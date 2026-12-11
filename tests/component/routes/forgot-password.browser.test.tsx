@@ -1,7 +1,9 @@
+import '~/client/styles/app.css'
 import { describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { Route } from '~/routes/forgot-password'
 import type { SignupMode } from '~/shared/signup/signup'
+import { expectNoAxeViolations } from '../../support/client/axe'
 import { mountRoute } from '../../support/client/router'
 
 const server = vi.hoisted(() => ({
@@ -26,6 +28,12 @@ const alert = page.getByRole('alert')
 const back = page.getByRole('link', { name: 'Back to sign in' })
 
 describe('the forgot-password page', () => {
+  it('has no accessibility problems', async () => {
+    await openForgot()
+    await expect.element(field).toBeVisible()
+    await expectNoAxeViolations()
+  })
+
   it('asks for a username or email address, with a way back to sign in', async () => {
     await openForgot()
     await expect.element(page.getByRole('heading', { level: 1, name: 'Reset your password' })).toBeVisible()

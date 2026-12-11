@@ -1,3 +1,4 @@
+import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { ToastProvider } from '~/client/components/Toast'
@@ -10,6 +11,7 @@ import {
 } from '~/shared/ask-prompts/prompts'
 import { isObject } from '~/shared/lib/json-shape'
 import type { ErrorAnswer } from '../../../../support/client/answers'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { mountAt } from '../../../../support/client/router'
 
 const PROMPTS_PAGE = '/account/prompts'
@@ -103,6 +105,13 @@ describe('PromptsPage', () => {
     await expect.element(page.getByText('You haven’t saved a prompt yet.', { exact: false })).not.toBeInTheDocument()
     await expect.element(announcement).toHaveRole('status')
     await expect.element(toast).toHaveRole('status')
+  })
+
+  it('has no accessibility problems', async () => {
+    await mountPrompts([SUMMARISE, EXPLAIN])
+    await expect.element(page.getByRole('heading', { name: 'Your prompts', level: 1 })).toBeVisible()
+    await expect.element(cardOf('Explain')).toBeVisible()
+    await expectNoAxeViolations()
   })
 
   it('offers starters when the reader has no prompts, and saves one they pick', async () => {

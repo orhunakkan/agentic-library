@@ -1,7 +1,9 @@
+import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { Route } from '~/routes/account/notes/new'
 import type { NewNoteState } from '~/shared/notes/contract'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { mountRoute } from '../../../../support/client/router'
 
 const server = vi.hoisted(() => ({
@@ -108,5 +110,14 @@ describe('the new note page', () => {
     expect(server.getNewNote).toHaveBeenCalledWith({ data: { book: 'no-such-book' } })
     await expect.element(page.getByRole('img', { name: 'Page 1 of 1' })).toBeVisible()
     expect(page.getByTestId('note-link').query()).toBeNull()
+  })
+
+  it('has no accessibility problems on a new note for a book', async () => {
+    server.getNewNote.mockResolvedValue({ kind: 'new', pageColor: 'auto', book: PRIDE, aiProvider: 'anthropic' })
+    const url = '/account/notes/new?book=pride-and-prejudice&chapter=chapter-6&page=2'
+    await mountRoute(Route, '/account/notes/new', { sourceUrl: null }, { url, context: signedIn })
+    await expect.element(page.getByRole('heading', { level: 1, name: 'New note' })).toBeVisible()
+    await expect.element(page.getByTestId('note-link')).toBeVisible()
+    await expectNoAxeViolations()
   })
 })

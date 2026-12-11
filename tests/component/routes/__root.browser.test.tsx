@@ -1,3 +1,4 @@
+import '~/client/styles/app.css'
 import { type AnyRouter, createMemoryHistory, createRoute, createRouter, RouterProvider } from '@tanstack/react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
@@ -6,6 +7,7 @@ import { Route as RootRoute } from '~/routes/__root'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import type { SyncState } from '~/shared/sync/sync'
 import { BOOK_ID } from '../../fixtures/private-books'
+import { expectNoAxeViolations } from '../../support/client/axe'
 import { mount } from '../../support/client/mount'
 
 /** What getNavData sends, as the shell's sidebar, top bar and footer read it. */
@@ -94,6 +96,14 @@ const menuButton = page.getByRole('button', { name: 'Open menu' })
 const sourceLink = page.getByRole('contentinfo').getByRole('link', { name: /source/i })
 
 describe('the app shell', () => {
+  it('has no accessibility problems, signed in', async () => {
+    server.getViewer.mockResolvedValue({ username: 'ada', role: 'member' })
+    await openAt('/library')
+    await expect.element(body).toBeVisible()
+    await expect.element(menuButton).toBeVisible()
+    await expectNoAxeViolations()
+  })
+
   it('puts the page in the app’s frame: a skip link, the top bar and the footer, from the server’s nav', async () => {
     const router = await openAt('/library')
     await expect.element(body).toBeVisible()

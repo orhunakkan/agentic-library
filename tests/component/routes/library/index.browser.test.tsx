@@ -1,3 +1,4 @@
+import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import type { SyncKind } from '~/client/features/sync/engine'
@@ -15,6 +16,7 @@ import type { ShelfView, ShelvesState } from '~/shared/shelves/contract'
 import { shelfFilter } from '~/shared/shelves/shelves'
 import { fixtureCatalog } from '../../../fixtures/catalog'
 import { BOOK_ID } from '../../../fixtures/private-books'
+import { expectNoAxeViolations } from '../../../support/client/axe'
 import { mountRoute, type TestRouteContext } from '../../../support/client/router'
 
 /** The loader's six server functions, and the reading summary the stats card asks for. */
@@ -129,6 +131,26 @@ function readRecently(books: Record<string, number>) {
 }
 
 describe('the library page', () => {
+  it('has no accessibility problems', async () => {
+    server.getMyShelf.mockResolvedValue(
+      myShelf([{ id: BOOK_ID, title: 'The Voyage Out', author: 'Virginia Woolf', cover: null }]),
+    )
+    server.getShelves.mockResolvedValue({ state: 'ready', shelves: [TO_READ, LATER] })
+    server.getReadingSummary.mockResolvedValue({
+      state: 'ready',
+      todaySeconds: 600,
+      goalMinutes: 15,
+      current: 3,
+      todayMet: false,
+      yearBooks: { done: 7, goal: 24, met: false, ahead: -2 },
+    })
+    server.getDailyReviewSummary.mockResolvedValue({ state: 'ready', left: 2, total: 5 })
+    await openLibrary(SIGNED_IN)
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible()
+    await expect.element(shelves.first()).toBeVisible()
+    await expectNoAxeViolations()
+  })
+
   it('shows every shelf, its counts and the filters, to a visitor who is signed out', async () => {
     await openLibrary()
     await expect.element(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible()

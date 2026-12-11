@@ -1,3 +1,4 @@
+import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { Route } from '~/routes/library/$series/$book'
@@ -9,6 +10,7 @@ import type { BookStatusState } from '~/shared/reading-status/status'
 import type { ShelvesState } from '~/shared/shelves/contract'
 import { chapterFixture, pagedFixture } from '../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { playAtOnce, withPlayer } from '../../../../support/client/player'
 import { mountRoute, type TestRouteContext } from '../../../../support/client/router'
 
@@ -97,6 +99,13 @@ const searchBox = contents.getByRole('searchbox', { name: 'Search in book' })
 const hits = page.getByTestId('book-text-hits')
 
 describe('a catalogue book’s page', () => {
+  it('has no accessibility problems', async () => {
+    await openBook(ESSAYS, { context: SIGNED_IN })
+    await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Essays')
+    await expect.element(contents).toBeVisible()
+    await expectNoAxeViolations()
+  })
+
   it('shows the book: its series, author, facts, contents, sources and more from its series', async () => {
     await openBook()
     expect(server.getBookPage).toHaveBeenCalledWith({ data: { series: 'emerson', book: 'essays' } })
@@ -112,10 +121,10 @@ describe('a catalogue book’s page', () => {
       .element(main.getByRole('link', { name: 'Start reading' }))
       .toHaveAttribute('href', '/read/essays/history')
     await expect
-      .element(contents.getByRole('link', { name: '01History' }))
+      .element(contents.getByRole('link', { name: '01 History' }))
       .toHaveAttribute('href', '/read/essays/history')
     await expect
-      .element(contents.getByRole('link', { name: '02Self-Reliance' }))
+      .element(contents.getByRole('link', { name: '02 Self-Reliance' }))
       .toHaveAttribute('href', '/read/essays/self-reliance')
     await expect.element(textTab).toHaveAttribute('aria-selected', 'true')
     const more = page.getByRole('complementary', { name: 'More from this series' })
@@ -151,7 +160,7 @@ describe('a catalogue book’s page', () => {
       .element(main.getByRole('link', { name: 'The Inner Path' }).first())
       .toHaveAttribute('href', '/library/inner-path')
     await expect
-      .element(contents.getByRole('link', { name: '02The Search' }))
+      .element(contents.getByRole('link', { name: '02 The Search' }))
       .toHaveAttribute('href', '/read/confessions/9')
   })
 
@@ -268,11 +277,11 @@ describe('a catalogue book’s search', () => {
   it('narrows the contents to the chapters whose titles match, and clears', async () => {
     await openBook()
     await userEvent.fill(searchBox, 'self')
-    await expect.element(contents.getByRole('link', { name: '02Self-Reliance' })).toBeVisible()
-    expect(contents.getByRole('link', { name: '01History' }).query()).toBeNull()
+    await expect.element(contents.getByRole('link', { name: '02 Self-Reliance' })).toBeVisible()
+    expect(contents.getByRole('link', { name: '01 History' }).query()).toBeNull()
     await userEvent.click(contents.getByRole('button', { name: 'Clear' }))
     await expect.element(searchBox).toHaveValue('')
-    await expect.element(contents.getByRole('link', { name: '01History' })).toBeVisible()
+    await expect.element(contents.getByRole('link', { name: '01 History' })).toBeVisible()
   })
 
   it('searches the text, showing each match with its chapter and page', async () => {
@@ -298,7 +307,7 @@ describe('a catalogue book’s search', () => {
   it('waits for two characters before searching the text', async () => {
     await openBook()
     await userEvent.fill(searchBox, 'h')
-    await expect.element(contents.getByRole('link', { name: '01History' })).toBeVisible()
+    await expect.element(contents.getByRole('link', { name: '01 History' })).toBeVisible()
     await new Promise((resolve) => setTimeout(resolve, 400))
     expect(server.searchInBook).not.toHaveBeenCalled()
     expect(hits.query()).toBeNull()

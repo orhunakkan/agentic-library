@@ -1,8 +1,10 @@
+import '~/client/styles/app.css'
 import { describe, expect, it } from 'vitest'
 import { page } from 'vitest/browser'
 import { HERO_LINE } from '~/client/features/home/Hero'
 import { HomePage } from '~/client/features/home/HomePage'
 import type { Viewer } from '~/server/auth'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { mountAt } from '../../../../support/client/router'
 
 const SOURCE = 'https://github.com/example/folio'
@@ -30,6 +32,12 @@ describe.each([
   ['signed out', null],
   ['signed in', SIGNED_IN],
 ] as const)('HomePage, %s', (_, viewer) => {
+  it('has no accessibility problems', async () => {
+    await mountHome(viewer, SOURCE)
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expectNoAxeViolations()
+  })
+
   it('names AI in the hero’s pill, and keeps one h1', async () => {
     await mountHome(viewer)
     await expect.element(page.getByText('A reading app with AI that won’t spoil the ending')).toBeVisible()

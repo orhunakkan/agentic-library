@@ -1,8 +1,10 @@
+import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { saveProblemText } from '~/client/features/flashcards/flashcard-problems'
 import { Route } from '~/routes/account/vocabulary/index'
 import type { BookVocabularyState, VocabularyBooksState } from '~/server/vocabulary/page'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { mountRoute } from '../../../../support/client/router'
 
 type Books = Extract<VocabularyBooksState, { kind: 'all' }>
@@ -81,5 +83,17 @@ describe('/account/vocabulary', () => {
   it('ignores a count or a scope it doesn’t know', async () => {
     await open('?book=walden&error=quota&scope=shelf&made=lots')
     await expect.element(page.getByRole('alert')).toHaveTextContent(saveProblemText('quota-book'))
+  })
+
+  it('has no accessibility problems listing the books', async () => {
+    await open()
+    await expect.element(page.getByRole('link', { name: 'Walden' })).toBeVisible()
+    await expectNoAxeViolations()
+  })
+
+  it('has no accessibility problems showing a book’s words', async () => {
+    await open('?book=walden')
+    await expect.element(page.getByRole('heading', { level: 2, name: 'Words (1)' })).toBeVisible()
+    await expectNoAxeViolations()
   })
 })

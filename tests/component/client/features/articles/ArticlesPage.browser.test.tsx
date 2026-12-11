@@ -1,3 +1,4 @@
+import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { type ArticlesNotice, ArticlesPage } from '~/client/features/articles/ArticlesPage'
@@ -7,6 +8,7 @@ import { privateBookSlug } from '~/shared/content/book-slug'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import type { QueueState } from '~/shared/listen-queue/contract'
 import type { MailItemView } from '~/shared/mail-in/contract'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { mountAt } from '../../../../support/client/router'
 
 /** The listening queue, which each card's Add to queue button reads. */
@@ -126,6 +128,13 @@ describe('ArticlesPage', () => {
     await expect.element(page.getByTestId('articles-url')).toBeInTheDocument()
     expect(cards()).toEqual([NEW.id, OLD.id])
     await expect.element(page.getByTestId('articles-count')).toHaveTextContent('4 of 500 articles')
+  })
+
+  it('has no accessibility problems', async () => {
+    await mountPage(ALL)
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect.element(page.getByTestId('article-card').first()).toBeVisible()
+    await expectNoAxeViolations()
   })
 
   it('shows the archive, newest archived first, without the save form', async () => {

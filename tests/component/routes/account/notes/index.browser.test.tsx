@@ -1,7 +1,9 @@
+import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { Route } from '~/routes/account/notes/index'
 import type { NotesListState } from '~/shared/notes/contract'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { mountRoute } from '../../../../support/client/router'
 
 const server = vi.hoisted(() => ({
@@ -90,5 +92,11 @@ describe('the notes page', () => {
     await expect.element(box).toHaveValue('')
     await expect.poll(() => cards().all().length).toBe(2)
     expect(count.query()).toBeNull()
+  })
+
+  it('has no accessibility problems with notes listed', async () => {
+    await open({ username: 'ada' })
+    await expect.poll(() => cards().all().length).toBe(2)
+    await expectNoAxeViolations()
   })
 })

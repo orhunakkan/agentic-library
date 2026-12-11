@@ -1,8 +1,10 @@
+import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { Route } from '~/routes/account/api-keys'
 import type { AiChoice } from '~/shared/lib/ai-models'
 import type { SpeechModelId } from '~/shared/lib/speech-models'
+import { expectNoAxeViolations } from '../../../support/client/axe'
 import { mountRoute, type TestRouteContext } from '../../../support/client/router'
 
 /** What getApiKeysPage sends: the chosen models, read aloud's usage, and each provider's saved key, if any. */
@@ -178,6 +180,44 @@ describe('the API keys page', () => {
     server.getApiKeysPage.mockResolvedValue(withKeys({ elevenlabs: SAVED }))
     await openPage()
     await expect.element(elevenlabs.getByText('Read aloud hasn’t used this key in the last 30 days.')).toBeVisible()
+  })
+
+  it('has no accessibility problems with no key saved', async () => {
+    await openPage()
+    await expect.element(page.getByRole('heading', { level: 1, name: 'API keys' })).toBeVisible()
+    await expectNoAxeViolations()
+  })
+
+  it('has no accessibility problems with keys, a Readwise token and an endpoint saved', async () => {
+    server.getApiKeysPage.mockResolvedValue(
+      withKeys(
+        { anthropic: SAVED, openai: { ...SAVED, last4: 'wxyz' }, elevenlabs: SAVED, readwise: SAVED },
+        {
+          speechUsage: { characters: 54_000, cost: 4.32 },
+          readwise: {
+            sent: 250,
+            lastSentAt: '2026-03-15T10:00:00Z',
+            waiting: 3,
+            paused: false,
+            lastError: null,
+            nextAttemptAt: null,
+          },
+          endpoint: {
+            baseUrl: 'https://openrouter.ai/api/v1',
+            model: 'llama3.3',
+            contextTokens: 64000,
+            speechModel: null,
+            speechVoices: [],
+            keyLast4: 'efgh',
+            savedAt: '2026-03-14T09:30:00Z',
+          },
+        },
+      ),
+    )
+    await openPage()
+    await expect.element(page.getByRole('heading', { level: 1, name: 'API keys' })).toBeVisible()
+    await expect.element(readwise.getByRole('button', { name: 'Send now' })).toBeVisible()
+    await expectNoAxeViolations()
   })
 })
 

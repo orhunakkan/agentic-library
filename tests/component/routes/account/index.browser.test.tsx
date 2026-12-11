@@ -1,9 +1,11 @@
+import '~/client/styles/app.css'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { Route } from '~/routes/account/index'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { privateAudiobook } from '../../../fixtures/private-books'
 import { clearAudioCopies, keepAudioCopy } from '../../../support/client/audio-copies'
+import { expectNoAxeViolations } from '../../../support/client/axe'
 import { mountRoute, type TestRouteContext } from '../../../support/client/router'
 
 /** What getAccountPage sends: the reader, their email, passkeys, sessions, access tokens and storage. */
@@ -148,6 +150,51 @@ describe('the account page', () => {
     await expect.element(section('On this device').getByText('The Waves')).toBeVisible()
     const order = [...document.querySelectorAll('section')].map((s) => s.id)
     expect(order.indexOf('device')).toBe(order.indexOf('storage') + 1)
+  })
+
+  it('has no accessibility problems with an email, a passkey, single sign-on, sessions, a token and an e-reader key', async () => {
+    await openAccount('', {
+      email: { confirmed: CONFIRMED, bounced: false, pending: null },
+      passkeys: [
+        {
+          id: '2b6d5c3e-9f1a-4c2b-8d7e-6a5b4c3d2e1f',
+          name: 'Laptop',
+          createdAt: '2026-03-01T09:00:00Z',
+          lastUsedAt: '2026-03-14T12:00:00Z',
+          backedUp: true,
+        },
+      ],
+      sso: LINKED_SSO,
+      sessions: [THIS_DEVICE, PHONE],
+      accessTokens: [
+        {
+          id: '0b6d5c3e-9f1a-4c2b-8d7e-6a5b4c3d2e1f',
+          name: 'Reader script',
+          createdAt: '2026-03-01T09:00:00Z',
+          lastUsedAt: null,
+          expiresAt: '2026-03-31T09:00:00Z',
+          current: false,
+          scope: 'read',
+        },
+      ],
+      opds: {
+        url: 'https://folio.example/opds',
+        syncUrl: 'https://folio.example/koreader',
+        keys: [
+          {
+            id: '1b6d5c3e-9f1a-4c2b-8d7e-6a5b4c3d2e1f',
+            name: 'Kobo',
+            createdAt: '2026-11-01T09:00:00Z',
+            lastUsedAt: null,
+            sync: true,
+          },
+        ],
+      },
+    })
+    await expect.element(page.getByRole('heading', { level: 1, name: 'ada' })).toBeVisible()
+    await expect.element(section('E-readers (OPDS)').getByTestId('opds-key')).toBeVisible()
+    await expect.element(section('Passkeys').getByText('Laptop')).toBeVisible()
+    await expectNoAxeViolations()
   })
 })
 

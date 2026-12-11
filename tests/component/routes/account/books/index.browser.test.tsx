@@ -1,3 +1,4 @@
+import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { bookQuotaText, SHARED_FILE_GONE } from '~/client/features/import/import-problems'
@@ -7,6 +8,7 @@ import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { SHARE_CACHE, SHARE_NAME_HEADER, SHARE_SAVED_HEADER, sharedFileUrl } from '~/shared/share/stash'
 import fieldNotesUrl from '../../../../fixtures/imports/field-notes.epub?url'
 import gardenDiaryUrl from '../../../../fixtures/imports/garden-diary.md?url'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { mountRoute, type TestRouteContext } from '../../../../support/client/router'
 
 const server = vi.hoisted(() => ({ getMyBooksPage: vi.fn() }))
@@ -58,6 +60,46 @@ const pathOf = (input: RequestInfo | URL) =>
 
 const review = page.getByRole('form', { name: 'Review before saving' })
 const pickError = page.getByTestId('import-pick-error')
+
+describe('My books', () => {
+  it('has no accessibility problems with books listed and a file waiting from email', async () => {
+    const book = (id: string, title: string, audioMs: number | null) => ({
+      id,
+      title,
+      author: 'Ada',
+      chapterCount: 3,
+      importedAt: '2026-12-04T10:00:00.000Z',
+      href: `/account/books/${id}`,
+      readHref: `/account/books/${id}/read`,
+      htmlBytes: 100,
+      cover: privateCover(title),
+      image: null,
+      audioMs,
+    })
+    server.getMyBooksPage.mockResolvedValue({
+      ...(await server.getMyBooksPage()),
+      books: [book('book-1', 'Garden Diary', null), book('book-2', 'Field Notes', 3_600_000)],
+      bookCount: 2,
+      audiobooks: true,
+      mailFiles: [
+        {
+          id: '7a8a5f1e-3c2d-4e6f-8a9b-1c2d3e4f5a6b',
+          kind: 'file',
+          subject: 'Fwd: a book',
+          sender: { name: 'Grace', address: 'grace@example.org' },
+          receivedAt: '2026-12-09T09:00:00.000Z',
+          bytes: 1_500_000,
+          fileName: 'field-notes.epub',
+        },
+      ],
+    })
+    await open('')
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect.element(page.getByRole('link', { name: 'Garden Diary', exact: true })).toBeVisible()
+    await expect.element(page.getByTestId('mail-file')).toBeVisible()
+    await expectNoAxeViolations()
+  })
+})
 
 describe('My books opened from a share', () => {
   it('opens the shared file’s review, deletes the file it kept, and takes the share out of the address', async () => {

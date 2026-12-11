@@ -1,7 +1,9 @@
+import '~/client/styles/app.css'
 import { describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { Route } from '~/routes/confirm-email'
 import type { ConfirmPage } from '~/server/email/actions'
+import { expectNoAxeViolations } from '../../support/client/axe'
 import { mountRoute } from '../../support/client/router'
 
 const server = vi.hoisted(() => ({
@@ -25,6 +27,12 @@ const alert = page.getByRole('alert')
 const confirmButton = page.getByRole('button', { name: 'Confirm address' })
 
 describe('the confirm-email page', () => {
+  it('has no accessibility problems', async () => {
+    await openConfirm({ state: 'ready', email: 'ada@example.com' })
+    await expect.element(confirmButton).toBeVisible()
+    await expectNoAxeViolations()
+  })
+
   it('asks to confirm the address the link was sent to', async () => {
     await openConfirm({ state: 'ready', email: 'ada@example.com' })
     await expect.element(page.getByRole('heading', { level: 1, name: 'Confirm your email address' })).toBeVisible()

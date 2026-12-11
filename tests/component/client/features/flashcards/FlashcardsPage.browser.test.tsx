@@ -1,7 +1,9 @@
+import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { BookFlashcardsPage, FlashcardBooksPage } from '~/client/features/flashcards/FlashcardsPage'
 import type { BookFlashcards, FlashcardBookSummary, FlashcardView } from '~/shared/flashcards/contract'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { mountAt } from '../../../../support/client/router'
 
 const WALDEN = {
@@ -83,6 +85,13 @@ describe('FlashcardBooksPage', () => {
     await expect.element(essays.getByRole('link', { name: /^Review/ })).not.toBeInTheDocument()
   })
 
+  it('has no accessibility problems', async () => {
+    await mountAt('/account/flashcards', <FlashcardBooksPage books={[WALDEN, ESSAYS]} />)
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Flashcards' })).toBeVisible()
+    await expect.element(bookItem('Walden')).toBeVisible()
+    await expectNoAxeViolations()
+  })
+
   it('shows a removed book’s title without a link, and offers only to delete its cards', async () => {
     await mountAt('/account/flashcards', <FlashcardBooksPage books={[GONE]} />)
     const gone = bookItem('A Removed Book')
@@ -143,6 +152,13 @@ describe('BookFlashcardsPage', () => {
     await expect.element(review.getByRole('button', { name: 'Start review (2)' })).toBeVisible()
     await expect.element(allCards.getByRole('heading', { name: 'All cards (3)' })).toBeVisible()
     expect(allCards.getByRole('listitem').elements()).toHaveLength(3)
+  })
+
+  it('has no accessibility problems', async () => {
+    await mountAt('/account/flashcards?book=walden', <BookFlashcardsPage data={BOOK} />)
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect.element(allCards.getByRole('heading', { name: 'All cards (3)' })).toBeVisible()
+    await expectNoAxeViolations()
   })
 
   it('shows a graded card’s next review in the list', async () => {

@@ -1,3 +1,4 @@
+import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { writeEpisode } from '~/client/features/player/position-store'
@@ -10,6 +11,7 @@ import type { BookStatusState } from '~/shared/reading-status/status'
 import type { ShelvesState } from '~/shared/shelves/contract'
 import { BOOK_ID, EBOOK_ID, privateAudiobook } from '../../../../fixtures/private-books'
 import { clearAudioCopies, keepAudioCopy } from '../../../../support/client/audio-copies'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { playAtOnce, withPlayer } from '../../../../support/client/player'
 import { mountRoute } from '../../../../support/client/router'
 
@@ -84,6 +86,13 @@ describe('the private audiobook page', () => {
         ),
       )
       .toBeVisible()
+  })
+
+  it('has no accessibility problems', async () => {
+    await openAudiobook()
+    await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('The Waves')
+    await expect.element(departure).toBeVisible()
+    await expectNoAxeViolations()
   })
 
   it('names its place in its series under the author, lists the series, and fills the series fields', async () => {

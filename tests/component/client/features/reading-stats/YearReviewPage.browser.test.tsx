@@ -1,3 +1,4 @@
+import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 
@@ -18,6 +19,7 @@ vi.mock('~/client/lib/share-file', () => ({
 import { YearReviewPage } from '~/client/features/reading-stats/YearReviewPage'
 import { yearImageAlt } from '~/shared/reading-stats/year-copy'
 import type { YearBook, YearReview } from '~/shared/reading-stats/year-review'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { mountAt } from '../../../../support/client/router'
 
 beforeEach(() => {
@@ -78,6 +80,13 @@ describe('YearReviewPage', () => {
   it('titles a finished year in reading', async () => {
     await mountReview(review())
     await expect.element(page.getByTestId('year-review-title')).toHaveTextContent('Your 2025 in reading')
+  })
+
+  it('has no accessibility problems', async () => {
+    await mountReview(review())
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect.element(page.getByTestId('year-review-stat').first()).toBeVisible()
+    await expectNoAxeViolations()
   })
 
   it('titles a year still running so far', async () => {

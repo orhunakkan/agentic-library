@@ -1,9 +1,11 @@
+import '~/client/styles/app.css'
 import { describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { Route as CopyrightRoute } from '~/routes/copyright'
 import { Route as CreditsRoute } from '~/routes/credits'
 import { Route as PrivacyRoute } from '~/routes/privacy'
 import { Route as TermsRoute } from '~/routes/terms'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { mountRoute } from '../../../../support/client/router'
 
 /** The legal pages load the site contact from a server function; here it answers with a fixed address. */
@@ -57,6 +59,12 @@ async function expectSourceLink(name: string) {
 }
 
 describe('Terms', () => {
+  it('has no accessibility problems', async () => {
+    await mountRoute(TermsRoute, '/terms', { sourceUrl: SOURCE })
+    await expect.element(page.getByTestId('terms-title')).toBeVisible()
+    await expectNoAxeViolations()
+  })
+
   it('has the twelve parts in order, the contact, and nothing about billing', async () => {
     await mountRoute(TermsRoute, '/terms', { sourceUrl: null })
     await expectMainAndTitle('terms-title', 'Terms')
@@ -94,6 +102,12 @@ describe('Terms', () => {
 })
 
 describe('Copyright', () => {
+  it('has no accessibility problems', async () => {
+    await mountRoute(CopyrightRoute, '/copyright', { sourceUrl: SOURCE })
+    await expect.element(page.getByTestId('copyright-title')).toBeVisible()
+    await expectNoAxeViolations()
+  })
+
   it('has its eight parts, the six notice elements and the contact, and nothing about billing', async () => {
     await mountRoute(CopyrightRoute, '/copyright', { sourceUrl: SOURCE })
     await expectMainAndTitle('copyright-title', 'Copyright')
@@ -120,6 +134,12 @@ describe('Copyright', () => {
 describe('Privacy', () => {
   /** The paragraph listing what an account holds: plain text in a part, with no role or name of its own to check. */
   const accountHolds = main.getByText(/It also holds what you add: your own books/)
+
+  it('has no accessibility problems', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: SOURCE })
+    await expect.element(page.getByTestId('privacy-title')).toBeVisible()
+    await expectNoAxeViolations()
+  })
 
   it('has its parts in order, the contact, and nothing about billing', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
@@ -320,6 +340,12 @@ describe('Privacy', () => {
 })
 
 describe('Credits', () => {
+  it('has no accessibility problems', async () => {
+    await mountRoute(CreditsRoute, '/credits', { sourceUrl: SOURCE })
+    await expect.element(page.getByTestId('credits-title')).toBeVisible()
+    await expectNoAxeViolations()
+  })
+
   it('links the third-party licences and says Folio’s own code is MIT', async () => {
     await mountRoute(CreditsRoute, '/credits', { sourceUrl: null })
     await expectMainAndTitle('credits-title', 'Credits')

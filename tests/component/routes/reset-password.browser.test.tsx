@@ -1,7 +1,9 @@
+import '~/client/styles/app.css'
 import { describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { Route } from '~/routes/reset-password'
 import type { ResetPage } from '~/server/email/actions'
+import { expectNoAxeViolations } from '../../support/client/axe'
 import { mountRoute } from '../../support/client/router'
 
 const server = vi.hoisted(() => ({
@@ -27,6 +29,12 @@ const newPassword = page.getByLabelText('New password')
 const confirm = page.getByLabelText('Confirm new password')
 
 describe('the reset-password page', () => {
+  it('has no accessibility problems', async () => {
+    await openReset(READY)
+    await expect.element(newPassword).toBeVisible()
+    await expectNoAxeViolations()
+  })
+
   it('asks for a new password twice for the account the link is for', async () => {
     await openReset(READY)
     await expect.element(page.getByRole('heading', { level: 1, name: 'Choose a new password' })).toBeVisible()

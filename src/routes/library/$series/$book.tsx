@@ -349,6 +349,7 @@ function AudioList() {
                 data-testid="book-episode"
                 data-key={episode.id}
                 aria-pressed={isCurrent}
+                aria-label={`${playing ? 'Pause' : 'Play'} ${episode.title}, Chapter ${episode.number}, ${formatDuration(episode.durationMs)}`}
                 className={cn(
                   'flex w-full items-center gap-4 rounded-2xl border px-4 py-3 text-left transition',
                   isCurrent ? 'border-accent-line bg-panel' : 'border-line bg-surface hover:border-accent-line',
@@ -362,17 +363,15 @@ function AudioList() {
                 >
                   <Icon className={cn('size-4', !playing && 'translate-x-[1px]')} fill="currentColor" aria-hidden />
                 </span>
+                {/** Named by its label: a screen reader would hear a space before each comma between these blocks. */}
                 <span className="min-w-0 flex-1">
-                  <span className="sr-only">{playing ? 'Pause' : 'Play'} </span>
                   <span
                     className={cn('block truncate text-[16px] font-semibold', isCurrent ? 'text-accent' : 'text-ink')}
                   >
                     {episode.title}
                   </span>
-                  <span className="sr-only">, </span>
                   <span className="block text-[13px] text-subtle">Chapter {episode.number}</span>
                 </span>
-                <span className="sr-only">, </span>
                 <span className="text-[13px] text-subtle tabular">{formatDuration(episode.durationMs)}</span>
               </button>
             </li>

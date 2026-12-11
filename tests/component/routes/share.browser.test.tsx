@@ -1,3 +1,4 @@
+import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { Route as ArticlesRoute } from '~/routes/account/articles/index'
@@ -5,6 +6,7 @@ import { Route as ShareRoute } from '~/routes/share'
 import type { ArticlesState } from '~/shared/articles/contract'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { SHARE_CACHE, SHARE_SAVED_HEADER, sharedLinkUrl } from '~/shared/share/stash'
+import { expectNoAxeViolations } from '../../support/client/axe'
 import { mountRoutes } from '../../support/client/router'
 
 const server = vi.hoisted(() => ({ getArticles: vi.fn<() => Promise<ArticlesState>>() }))
@@ -50,6 +52,12 @@ const share = (query: string) =>
   )
 
 describe('the share page', () => {
+  it('has no accessibility problems', async () => {
+    await share('?title=A+quote&text=It+is+a+truth+universally+acknowledged')
+    await expect.element(page.getByTestId('share-no-link')).toBeVisible()
+    await expectNoAxeViolations()
+  })
+
   it('takes an address shared in text to Articles, fills the field and starts the save', async () => {
     /** The service worker's mark that the share came from the share sheet. */
     await (await caches.open(SHARE_CACHE)).put(

@@ -1,8 +1,10 @@
+import '~/client/styles/app.css'
 import { notFound } from '@tanstack/react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { Route } from '~/routes/account/notes/$id/index'
 import type { NoteEditorState } from '~/shared/notes/contract'
+import { expectNoAxeViolations } from '../../../../../support/client/axe'
 import { mountRoute } from '../../../../../support/client/router'
 
 const server = vi.hoisted(() => ({
@@ -54,6 +56,13 @@ describe('the note page', () => {
     expect(server.getNoteEditor).toHaveBeenCalledWith({ data: { id: ID } })
     await expect.element(page.getByRole('img', { name: 'Page 1 of 1' })).toHaveAttribute('data-strokes', '1')
     await expect.element(page.getByRole('heading', { level: 1, name: 'Ideas' })).toBeVisible()
+  })
+
+  it('has no accessibility problems with a note open', async () => {
+    await open()
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Ideas' })).toBeVisible()
+    await expect.element(page.getByRole('img', { name: 'Page 1 of 1' })).toHaveAttribute('data-strokes', '1')
+    await expectNoAxeViolations()
   })
 
   it('shows a not-found page for a note that isn’t there', async () => {

@@ -1,3 +1,4 @@
+import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { Route } from '~/routes/account/highlights/index'
@@ -6,6 +7,7 @@ import { privateBookSlug } from '~/shared/content/book-slug'
 import { isFiltering, matchesHighlight, parseHighlightFilter } from '~/shared/highlights/filter'
 import type { HighlightView } from '~/shared/highlights/group'
 import { countTags } from '~/shared/highlights/tags'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { mountRoute } from '../../../../support/client/router'
 
 type PageData = Exclude<HighlightsPageState, { kind: 'signed_out' } | { kind: 'not_found' }>
@@ -97,6 +99,13 @@ const allTags = tagFilters.getByRole('button', { name: 'All tags', exact: true }
 const itemTags = page.getByTestId('my-highlights-item-tag')
 
 describe('filtering one book’s highlights', () => {
+  it('has no accessibility problems listing a book’s highlights', async () => {
+    await open()
+    await expect.element(search).toBeVisible()
+    await expect.poll(() => items.elements().length).toBe(3)
+    await expectNoAxeViolations()
+  })
+
   it('shows every highlight with the filters above them, and no count until something is filtered', async () => {
     await open()
     await expect.element(search).toBeVisible()
@@ -517,6 +526,18 @@ describe('searching every book from the main page', () => {
 
   const hits = page.getByTestId('my-highlights-hit')
   const bookLinks = page.getByTestId('my-highlights-hit-book')
+
+  it('has no accessibility problems listing the books', async () => {
+    await open('')
+    await expect.poll(() => page.getByTestId('my-highlights-book').elements().length).toBe(2)
+    await expectNoAxeViolations()
+  })
+
+  it('has no accessibility problems listing the matches from every book', async () => {
+    await open('?q=truth')
+    await expect.poll(() => hits.elements().length).toBe(3)
+    await expectNoAxeViolations()
+  })
 
   it('offers the tags in use as chips on the list of books, and a chip lists that tag’s highlights in every book', async () => {
     const router = await open('')
