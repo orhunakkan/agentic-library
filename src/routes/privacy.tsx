@@ -76,7 +76,8 @@ function PrivacyPage() {
       <Part id="with-account" title="With an account">
         <p>
           Signing up on this site needs an email address, which Folio confirms by sending you a link. If you ask for a
-          sign-up link and don’t finish, the address is deleted after 7 days.
+          sign-up link and don’t finish, the address is deleted after 7 days. A link Folio emails you later, to confirm
+          a new address or to reset your password, is deleted with the address it went to after 7 days, used or not.
         </p>
         <p>
           Your account holds your username, a hash of your password (Folio can’t read the password itself) and, if you
@@ -175,6 +176,10 @@ function PrivacyPage() {
             everywhere;
           </li>
           <li>sign-in attempts, with the IP address, for 30 days;</li>
+          <li>
+            while you sign in with a passkey or single sign-on, or add a passkey, the IP address it started from, for an
+            hour at most;
+          </li>
           <li>
             an activity log of events such as signing in, changing your password or address, importing a book or asking
             a question, with the IP address, for a year. It records counts and outcomes, never your text, a book’s
@@ -310,8 +315,9 @@ function PrivacyPage() {
           </Link>{' '}
           you can download everything your account holds, change or remove your email address, add or remove passkeys,
           link or unlink single sign-on, sign out other devices, and delete your account. Deleting it removes everything
-          in it at once. The activity log keeps a record of the deletion, with your username, until that record is a
-          year old.
+          in it at once, except from the activity log: your account’s entries there stay, no longer linked to any
+          account, and a record of the deletion with your username is added, each until it’s a year old. Folio’s logs
+          keep what they recorded for their 14 days.
         </p>
         <p>
           Every night, Folio makes an encrypted backup of its database and of the audiobooks you imported, to recover
