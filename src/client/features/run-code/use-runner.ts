@@ -43,6 +43,8 @@ export function useRunner(lang: RunLang, session: RunSession) {
   const [state, setState] = useState<RunnerState>(IDLE)
   const frame = useRef<RunFrame | null>(null)
   const currentRun = useRef<CurrentRun | null>(null)
+  /** The frame whose leaving this runner listens for, and its listener, so it listens to one frame once. */
+  const listening = useRef<{ frame: RunFrame; listener: () => void } | null>(null)
   const shared = isSessionLang(lang)
 
   /** Removes the frame this runner last used: for Python and SQL, the session's, if it still is. */
@@ -109,6 +111,8 @@ export function useRunner(lang: RunLang, session: RunSession) {
     window.addEventListener('message', onMessage)
     return () => {
       window.removeEventListener('message', onMessage)
+      listening.current?.frame.leftListeners.delete(listening.current.listener)
+      listening.current = null
       const run = takeRun(currentRun)
       /** A session's frame outlives the dialog, unless a run was going: its worker may never be free again. */
       if (run || !isSessionLang(lang)) removeFrame()
@@ -141,10 +145,15 @@ export function useRunner(lang: RunLang, session: RunSession) {
       const own = isSessionLang(lang) ? session.frame(lang) : createRunFrame()
       frame.current = own
       /** A frame that loaded another page stops the run going, and is let go, so the next run gets a new one. */
-      own.onLeft = () => {
-        if (frame.current !== own) return
-        if (currentRun.current) end('left')
-        else removeFrame()
+      if (listening.current?.frame !== own) {
+        listening.current?.frame.leftListeners.delete(listening.current.listener)
+        const listener = () => {
+          if (frame.current !== own) return
+          if (currentRun.current) end('left')
+          else removeFrame()
+        }
+        own.leftListeners.add(listener)
+        listening.current = { frame: own, listener }
       }
       started.timer = setTimeout(() => end(isSessionLang(lang) ? 'engine_failed' : 'failed'), ENGINE_LOAD_LIMIT)
       await own.ready

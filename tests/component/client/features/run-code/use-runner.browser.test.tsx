@@ -439,6 +439,28 @@ describe('useRunner', () => {
       expect(leaked).toEqual([])
     })
 
+    it('stops the runs of every example sharing the frame', async () => {
+      inertFrames('run-a', 'run-b')
+      const session = mountSession()
+      const first = mountRunnerIn(session.current)
+      const second = mountRunnerIn(session.current)
+      void first.current.run('while True: pass')
+      const frame = onlyFrame()
+      await nextLoad(frame)
+      speakForFrame(frame)({ kind: 'ready' })
+      await vi.waitFor(() => expect(first.current.busy).toBe(true))
+      void second.current.run('x = 1')
+      expect(onlyFrame()).toBe(frame)
+
+      const away = nextLoad(frame)
+      frame.srcdoc = ELSEWHERE
+      await away
+
+      await vi.waitFor(() => expect(first.current.status).toBe('left'))
+      await vi.waitFor(() => expect(second.current.status).toBe('left'))
+      expect(frame.isConnected).toBe(false)
+    })
+
     it('stops the run going, and says the session’s state is gone', async () => {
       inertFrames('run-1')
       const leaked = leaks()

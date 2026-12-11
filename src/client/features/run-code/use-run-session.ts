@@ -12,8 +12,11 @@ export interface RunFrame {
   send: (request: RunRequest) => void
   /** Whether the frame loaded another page since Folio's, so it can never run anything again. */
   left: boolean
-  /** Called once if the frame loads another page: the runner using it then stops its run and lets it go. */
-  onLeft: (() => void) | null
+  /**
+   * Called once if the frame loads another page. A session's frame serves every example in the book, so each runner
+   * that used it listens, and stops its run and lets the frame go.
+   */
+  leftListeners: Set<() => void>
 }
 
 /**
@@ -45,7 +48,7 @@ export function createRunFrame(): RunFrame {
       if (!frame.left) channel.port1.postMessage(request)
     },
     left: false,
-    onLeft: null,
+    leftListeners: new Set(),
   }
   let loads = 0
   el.addEventListener('load', () => {
@@ -57,7 +60,7 @@ export function createRunFrame(): RunFrame {
     if (frame.left) return
     frame.left = true
     channel.port1.close()
-    frame.onLeft?.()
+    for (const listener of frame.leftListeners) listener()
   })
   document.body.append(el)
   return frame
