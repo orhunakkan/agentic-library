@@ -162,8 +162,18 @@ const STATES: [string, (locale: TestLocale) => Promise<string>][] = [
         () => json(503, {}),
       )
       await review(await m4b(), locale)
-      await submit()
-      await expect.element(page.getByTestId('audiobook-import-stopped'), { timeout: 20_000 }).toBeVisible()
+      /** The upload tries again after 1, 3 and 9 seconds before it stops; the test moves the clock on rather than waiting. */
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        await submit()
+        await vi.waitFor(async () => {
+          await vi.advanceTimersByTimeAsync(9_000)
+          expect(page.getByTestId('audiobook-import-stopped').query()).not.toBeNull()
+        })
+      } finally {
+        vi.useRealTimers()
+      }
+      await expect.element(page.getByTestId('audiobook-import-stopped')).toBeVisible()
       return 'audiobook-import-resume'
     },
   ],
