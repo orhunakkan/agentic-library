@@ -15,6 +15,7 @@ export const ACCOUNT_STATUSES = [
   'welcome',
   'sso-linked',
   'sso-unlinked',
+  'language-saved',
 ] as const
 export type AccountStatus = (typeof ACCOUNT_STATUSES)[number]
 
@@ -57,6 +58,7 @@ export const ACCOUNT_STATUS_TEXT: Record<
   'passkey-removed': 'Passkey removed.',
   'sso-linked': 'Single sign-on is linked. You can sign in with it now.',
   'sso-unlinked': 'Single sign-on is unlinked.',
+  'language-saved': 'Language saved.',
 }
 
 /** Said in both places a link can end: the sign-in page and the account page. */

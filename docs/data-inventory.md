@@ -29,7 +29,7 @@ How to read the columns:
 
 | Table | What it holds | Personal | Kept | Deleting the account | In the download |
 | --- | --- | --- | --- | --- | --- |
-| `users` | Username, password hash, role, email and when it was confirmed or bounced, AI and voice models chosen, time zone, settings such as the notes page colour and whether to save looked-up words | Yes | Until the account is deleted | Removed | Yes (`account`), without the password hash |
+| `users` | Username, password hash, role, email and when it was confirmed or bounced, AI and voice models chosen, language for Folio’s pages, time zone, settings such as the notes page colour and whether to save looked-up words | Yes | Until the account is deleted | Removed | Yes (`account`), without the password hash |
 | `sessions` | A hash of each session's token, its device (user agent), IP address, when it started and was last seen | Yes | Until it ends: 30 days at most, 7 days idle; the sweep removes ended ones | Removed | Yes, without the token hash |
 | `login_attempts` | Each sign-in attempt's username, IP address, outcome and time | Yes | 30 days (sweep) | Removed, by username | No |
 | `pace_events` | One row per request a frequent-request limit counts (API and OPDS reads, quote cards, KOReader requests, Gutenberg searches and downloads, article and picture fetches, note saves, repository views), by reader id or e-reader key id; for a failed KOReader sign-in, the IP address and username, and the network alone | Yes | Its limit's window, an hour at most, then the hourly sweep: under two hours | Left to the sweep: gone within two hours | No: lasts an hour |

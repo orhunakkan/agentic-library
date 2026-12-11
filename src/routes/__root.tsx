@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { I18nProvider } from '@lingui/react'
 import {
   createRootRouteWithContext,
   HeadContent,
@@ -8,7 +9,7 @@ import {
   useRouterState,
 } from '@tanstack/react-router'
 import { MotionConfig } from 'motion/react'
-import { type ReactNode, useEffect } from 'react'
+import { type ReactNode, useEffect, useMemo } from 'react'
 import { AppSidebar, type NavData } from '~/client/components/AppSidebar'
 import { CommandPaletteProvider } from '~/client/components/CommandPalette'
 import { RouteError } from '~/client/components/ErrorPage'
@@ -28,8 +29,9 @@ import { useSync } from '~/client/features/sync/use-sync'
 import { BOOT_SCRIPT } from '~/client/lib/boot-script'
 import { isEmbedded } from '~/client/lib/embed'
 import appCss from '~/client/styles/app.css?url'
-import { getViewer } from '~/server/account-functions'
+import { getRootContext } from '~/server/account-functions'
 import { getNavData } from '~/server/functions'
+import { knownLocale, loadPageMessages, makeI18n } from '~/shared/i18n/catalogs'
 import { SITE_NAME, SITE_TAGLINE } from '~/shared/lib/site'
 import { APPLE_TOUCH_ICON, MANIFEST_PATH, THEME_COLOR } from '~/shared/pwa/manifest'
 
@@ -49,12 +51,19 @@ export interface RouterContext {
 }
 
 export const Route = createRootRouteWithContext<RouterContext>()({
+  /**
+   * Who is signed in, and the page's locale with its messages. The server loads the catalogue before rendering, and
+   * TanStack sends this context with the page, so the browser hydrates in the same language without asking again.
+   * Offline, the page keeps the language it was last shown in.
+   */
   beforeLoad: async () => {
     try {
-      return { viewer: await getViewer(), offline: false, shell: prerendering() }
+      const { viewer, locale } = await getRootContext()
+      return { viewer, offline: false, shell: prerendering(), locale, messages: await loadPageMessages(locale) }
     } catch (error) {
       if (!offlineFallback(error)) throw error
-      return { viewer: null, offline: true, shell: false }
+      const locale = knownLocale(typeof document === 'undefined' ? undefined : document.documentElement.lang)
+      return { viewer: null, offline: true, shell: false, locale, messages: await loadPageMessages(locale) }
     }
   },
   loader: async () => {
@@ -158,12 +167,17 @@ function SendChangesMadeOffline({ username }: { username: string | null }) {
 
 function RootDocument({ children }: { children: ReactNode }) {
   const { options } = useRouter()
+  /** Missing only when the root route itself failed, and its error page shows in English. */
+  const context = useRouterState({ select: (s) => s.matches[0]?.context })
+  const locale = context && 'locale' in context ? context.locale : 'en'
+  const messages = context && 'messages' in context ? context.messages : '{}'
+  const i18n = useMemo(() => makeI18n(locale, messages), [locale, messages])
   /** The response's CSP nonce on the server; the browser hides it once read, so the hydration check skips it. */
   const nonce = options.ssr?.nonce
   /** Written for `src/router.tsx` to read back in the browser, and for server function calls to send. */
   const requestId = options.context.requestId
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang={locale} suppressHydrationWarning>
       <head>
         {requestId && <meta name="request-id" content={requestId} />}
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static pre-paint script built from constants. */}
@@ -171,7 +185,7 @@ function RootDocument({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        {children}
+        <I18nProvider i18n={i18n}>{children}</I18nProvider>
         <Scripts />
       </body>
     </html>

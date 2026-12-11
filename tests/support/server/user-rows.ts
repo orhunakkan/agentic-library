@@ -193,7 +193,7 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
     insert into daily_review_picks (user_id, day, highlight_ids, done_ids)
     values (${userId}, '2026-12-08', ${[highlightId]}::uuid[], ${[highlightId]}::uuid[])`
   await raw`
-    update users set time_zone = 'Europe/Istanbul', notes_page_color = 'dark', daily_review_size = 10
+    update users set time_zone = 'Europe/Istanbul', notes_page_color = 'dark', daily_review_size = 10, locale = 'en'
     where id = ${userId}`
   await raw`
     insert into reading_time (user_id, id, kind, day, seconds, user_book_id, started_at, words, word_seconds)

@@ -37,6 +37,7 @@ const ACCOUNT: AccountAnswer = {
   username: 'ada',
   role: 'member',
   hasPassword: true,
+  language: { locale: null, choices: [{ locale: 'en', name: 'English' }] },
   confirmed: false,
   email: { confirmed: null, bounced: false, pending: null },
   passkeys: [],
@@ -109,6 +110,16 @@ describe('the account page', () => {
     await expect.element(section('Storage')).toBeVisible()
     await expect.element(section('Passkeys')).toBeVisible()
     await expect.element(section('Access tokens')).toBeVisible()
+  })
+
+  it('offers the language choice right after Profile, with the saved choice selected, and says when it’s saved', async () => {
+    await openAccount('?status=language-saved', {
+      language: { locale: 'en', choices: [{ locale: 'en', name: 'English' }] },
+    })
+    await expect.element(section('Language').getByRole('combobox', { name: 'Language' })).toHaveValue('en')
+    await expect.element(page.getByTestId('account-saved')).toHaveTextContent('Language saved.')
+    const order = [...document.querySelectorAll('section')].map((s) => s.id)
+    expect(order.indexOf('language')).toBe(order.indexOf('profile') + 1)
   })
 
   it('names an admin’s role', async () => {

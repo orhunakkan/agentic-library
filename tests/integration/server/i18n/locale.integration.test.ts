@@ -1,0 +1,106 @@
+import { afterAll, describe, expect } from 'vitest'
+import { handleAccount } from '~/server/account-actions'
+import { getConfig } from '~/server/config'
+import { closeDb, getDb } from '~/server/db'
+import { rootContextFor } from '~/server/i18n/locale'
+import { hashToken, newSessionToken } from '~/server/security'
+import { createSession } from '~/server/sessions'
+import { getUserLocale, type Role, setUserLocale } from '~/server/users'
+import { it, raw } from '../../../support/server/db-test'
+import { PASSWORD_HASH } from '../../../support/server/user-rows'
+import { testUser } from '../../../support/server/users'
+
+const origin = getConfig().appOrigin
+const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
+
+afterAll(async () => {
+  await closeDb()
+})
+
+async function signedIn(role: Role = 'member') {
+  const user = await testUser(getDb(), 'reader', PASSWORD_HASH, role)
+  const token = newSessionToken()
+  await createSession(getDb(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
+  return { user, cookie: `${cookieName}=${token}` }
+}
+
+const page = (headers: Record<string, string>) => new Request(`${origin}/`, { headers })
+
+describe('rootContextFor', () => {
+  it('shows a signed-out page in the language the browser asks for that has a catalogue, else English', async () => {
+    expect(await rootContextFor(page({ 'accept-language': 'en-GB, de;q=0.8' }))).toEqual({
+      viewer: null,
+      locale: 'en',
+    })
+    expect((await rootContextFor(page({ 'accept-language': 'ja' }))).locale).toBe('en')
+    expect((await rootContextFor(page({}))).locale).toBe('en')
+  })
+
+  it("names the signed-in reader, and uses the account's language before the browser's", async () => {
+    const { user, cookie } = await signedIn()
+    await setUserLocale(getDb(), user.id, 'en')
+    expect(await rootContextFor(page({ cookie, 'accept-language': 'ja' }))).toEqual({
+      viewer: { username: 'reader', role: 'member' },
+      locale: 'en',
+    })
+  })
+
+  it('ignores a saved language whose catalogue is gone', async () => {
+    const { user, cookie } = await signedIn()
+    await raw`update users set locale = 'fr' where id = ${user.id}`
+    expect((await rootContextFor(page({ cookie }))).locale).toBe('en')
+  })
+
+  it('never shows the pseudo-locale to a member who has it saved', async () => {
+    const { user, cookie } = await signedIn()
+    await raw`update users set locale = 'en-XA' where id = ${user.id}`
+    expect((await rootContextFor(page({ cookie }))).locale).toBe('en')
+  })
+})
+
+describe('users.locale', () => {
+  it('holds a language tag or nothing', async () => {
+    const user = await testUser(getDb(), 'reader', PASSWORD_HASH)
+    expect(await getUserLocale(getDb(), user.id)).toBeNull()
+    await setUserLocale(getDb(), user.id, 'en')
+    expect(await getUserLocale(getDb(), user.id)).toBe('en')
+    await setUserLocale(getDb(), user.id, null)
+    expect(await getUserLocale(getDb(), user.id)).toBeNull()
+    await expect(raw`update users set locale = 'english!' where id = ${user.id}`).rejects.toThrow(/check/)
+  })
+})
+
+describe('the account page’s language choice', () => {
+  const post = (cookie: string, locale: string) =>
+    handleAccount(
+      new Request(`${origin}/account`, {
+        method: 'POST',
+        headers: { origin, 'content-type': 'application/x-www-form-urlencoded', cookie },
+        body: new URLSearchParams({ intent: 'language', locale }),
+      }),
+    )
+
+  it('saves a locale with a catalogue, and goes back to the section', async () => {
+    const { user, cookie } = await signedIn()
+    const response = await post(cookie, 'en')
+    expect(response.status).toBe(303)
+    expect(response.headers.get('location')).toBe('/account?status=language-saved#language')
+    expect(await getUserLocale(getDb(), user.id)).toBe('en')
+  })
+
+  it("saves nothing for the browser's language", async () => {
+    const { user, cookie } = await signedIn()
+    await setUserLocale(getDb(), user.id, 'en')
+    await post(cookie, '')
+    expect(await getUserLocale(getDb(), user.id)).toBeNull()
+  })
+
+  it('refuses a locale with no catalogue, or one this reader may not choose', async () => {
+    const { user, cookie } = await signedIn()
+    for (const locale of ['fr', 'en-XA', 'not a tag']) {
+      const response = await post(cookie, locale)
+      expect(response.headers.get('location')).toBe('/account?error=invalid#language')
+    }
+    expect(await getUserLocale(getDb(), user.id)).toBeNull()
+  })
+})

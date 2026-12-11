@@ -21,6 +21,7 @@ import type { DailyReviewState, DailyReviewSummary } from '~/shared/daily-review
 import type { FeedState } from '~/shared/feeds/contract'
 import type { RepoFolderState, ReposState, RepoViewState } from '~/shared/github-repos/contract'
 import { parseHighlightFilter } from '~/shared/highlights/filter'
+import { localeName } from '~/shared/i18n/locales'
 import type { KoreaderState } from '~/shared/koreader/source'
 import { isObject } from '~/shared/lib/json-shape'
 import { costOf } from '~/shared/lib/speech-models'
@@ -48,7 +49,7 @@ import { askPromptsState } from './ask-prompts/actions.ts'
 import { audiobooksOn } from './audiobooks/files.ts'
 import { type ClipsOf, overlayClipsState } from './audiobooks/overlay-read.ts'
 import { audioBytesUsed } from './audiobooks/store.ts'
-import { loginHref, readSessionToken, sessionForRequest, viewerForRequest } from './auth.ts'
+import { loginHref, readSessionToken, sessionForRequest } from './auth.ts'
 import { loadPrivateBookPage } from './book-details/page.ts'
 import { imageBytesUsed } from './book-images/store.ts'
 import { journalPageState, journalSummaryState } from './book-journal/page.ts'
@@ -65,6 +66,7 @@ import { repoFolderState, reposState, repoViewState } from './github-repos/actio
 import { parseView } from './github-repos/input.ts'
 import { highlightsPageState } from './highlights/page.ts'
 import { bookHighlightsState } from './highlights/read.ts'
+import { choosableLocales, rootContextFor } from './i18n/locale.ts'
 import { koreaderState } from './koreader/link.ts'
 import { listenQueueState } from './listen-queue/read.ts'
 import { mailAvailable } from './mail/mail.ts'
@@ -92,10 +94,11 @@ import { usageLast30Days } from './speech/store.ts'
 import { type ReadingPlaceState, readingPlaceState, syncState } from './sync/read.ts'
 import { systemPage } from './tasks/status.ts'
 import { countedBooks, listArticles, listBooks, listSearchEntries } from './user-books.ts'
-import { findUserById, getAiModel, getSpeechModel } from './users.ts'
+import { findUserById, getAiModel, getSpeechModel, getUserLocale } from './users.ts'
 import { bookVocabularyState, vocabularyBooksState } from './vocabulary/page.ts'
 
-export const getViewer = createServerFn({ method: 'GET' }).handler(() => viewerForRequest(getRequest()))
+/** Who is signed in and the page's locale, for the root route: on the server first, then on each navigation. */
+export const getRootContext = createServerFn({ method: 'GET' }).handler(() => rootContextFor(getRequest()))
 
 export const getSignInAvailable = createServerFn({ method: 'GET' }).handler(() => ({
   signIn: isDatabaseConfigured(),
@@ -114,7 +117,7 @@ async function requireSession(next: string) {
 
 export const getAccountPage = createServerFn({ method: 'GET' }).handler(async () => {
   const { session, tokenHash } = await requireSession('/account')
-  const [user, confirmed, sessions, email, passkeys, accessTokens, identities, opdsKeys] = await Promise.all([
+  const [user, confirmed, sessions, email, passkeys, accessTokens, identities, opdsKeys, locale] = await Promise.all([
     findUserById(getDb(), session.userId),
     isReauthenticated(getDb(), tokenHash),
     listSessions(getDb(), session.userId, tokenHash),
@@ -123,11 +126,17 @@ export const getAccountPage = createServerFn({ method: 'GET' }).handler(async ()
     listAccessTokens(getDb(), session.userId),
     identitiesOf(getDb(), session.userId),
     listOpdsKeys(getDb(), session.userId),
+    getUserLocale(getDb(), session.userId),
   ])
   return {
     username: session.username,
     role: session.role,
     hasPassword: Boolean(user?.passwordHash),
+    /** The language the reader chose for Folio's pages, or null for the browser's, and what they may choose. */
+    language: {
+      locale,
+      choices: choosableLocales(session.role).map((choice) => ({ locale: choice, name: localeName(choice) })),
+    },
     /** Whether this session confirmed at the single sign-on provider in the last 5 minutes, for an account with no password. */
     confirmed,
     email: email && {

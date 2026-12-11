@@ -1,8 +1,9 @@
 import postgres, { type Sql } from 'postgres'
 import { afterAll, beforeEach, describe, expect, vi } from 'vitest'
-import { readerOf, sessionCookie, sessionCookieName, sessionForRequest, viewerForRequest } from '~/server/auth'
+import { readerOf, sessionCookie, sessionCookieName, sessionForRequest } from '~/server/auth'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb, isDatabaseConfigured } from '~/server/db'
+import { rootContextFor } from '~/server/i18n/locale'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { createUser } from '~/server/users'
@@ -75,7 +76,7 @@ describe('sessionForRequest', () => {
     const { user, cookie } = await signedIn('admin')
     const req = request(`theme=dark; ${cookie}`)
     expect(await sessionForRequest(req)).toMatchObject({ userId: user.id, username: 'reader', role: 'admin' })
-    expect(await viewerForRequest(req)).toEqual({ username: 'reader', role: 'admin' })
+    expect(await sessionForRequest(req)).toMatchObject({ userId: user.id })
     expect(getDb).toHaveBeenCalledTimes(1)
   })
 
@@ -103,7 +104,7 @@ describe('sessionForRequest', () => {
   it('counts a disabled user as signed out', async () => {
     const { user, cookie } = await signedIn()
     await raw`update users set disabled_at = now() where id = ${user.id}`
-    expect(await viewerForRequest(request(cookie))).toBeNull()
+    expect((await rootContextFor(request(cookie))).viewer).toBeNull()
   })
 
   it('writes last_seen_at at most every 10 minutes', async () => {
@@ -146,7 +147,7 @@ describe('sessionForRequest', () => {
     })
     vi.mocked(getDb).mockReturnValueOnce(unreachable)
     try {
-      expect(await viewerForRequest(request(cookie))).toBeNull()
+      expect((await rootContextFor(request(cookie))).viewer).toBeNull()
       expect(String(errors.mock.calls[0]?.[0])).toMatch(/^\[session lookup\]/)
     } finally {
       await unreachable.end({ timeout: 1 })

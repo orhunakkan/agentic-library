@@ -16,6 +16,7 @@ import {
   savedNoticeFor,
 } from '~/client/features/account/account-messages'
 import { type Confirmation, ConfirmFirst } from '~/client/features/account/ConfirmFirst'
+import { LanguageSection } from '~/client/features/account/LanguageSection'
 import { OpdsSection } from '~/client/features/account/OpdsSection'
 import { SsoSection } from '~/client/features/account/SsoSection'
 import { StorageSection } from '~/client/features/account/StorageSection'
@@ -88,6 +89,8 @@ function AccountScreen() {
           <dd className="font-medium text-ink">{ROLE_NAMES[account.role]}</dd>
         </dl>
       </Section>
+
+      <LanguageSection locale={account.language.locale} choices={account.language.choices} />
 
       <StorageSection storage={account.storage} />
 

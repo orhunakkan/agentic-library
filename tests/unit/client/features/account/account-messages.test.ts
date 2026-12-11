@@ -42,6 +42,7 @@ describe('/account messages', () => {
       'passkey-removed': 'Passkey removed.',
       'sso-linked': 'Single sign-on is linked. You can sign in with it now.',
       'sso-unlinked': 'Single sign-on is unlinked.',
+      'language-saved': 'Language saved.',
     })
   })
 

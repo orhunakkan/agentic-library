@@ -106,6 +106,16 @@ export async function setAiModel(db: Db, userId: number, model: AiChoice): Promi
   return resolveAiChoice(row?.previous)
 }
 
+/** The language the reader chose for Folio's pages, or null to follow the browser's. */
+export async function getUserLocale(db: Db, userId: number): Promise<string | null> {
+  const [row] = await db<{ locale: string | null }[]>`select locale from users where id = ${userId}`
+  return row?.locale ?? null
+}
+
+export async function setUserLocale(db: Db, userId: number, locale: string | null): Promise<void> {
+  await db`update users set locale = ${locale} where id = ${userId}`
+}
+
 export async function getSpeechModel(db: Db, userId: number): Promise<SpeechModelId> {
   const [row] = await db<{ speech_model: string | null }[]>`select speech_model from users where id = ${userId}`
   return resolveSpeechModel(row?.speech_model)

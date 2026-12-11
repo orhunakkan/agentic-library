@@ -36,6 +36,7 @@ import { getConfig } from './config.ts'
 import { checkCurrentPassword } from './current-password.ts'
 import { type Db, getDb, isDatabaseConfigured, type Pool } from './db.ts'
 import { handleEmailForm } from './email/actions.ts'
+import { choosableLocales } from './i18n/locale.ts'
 import { formField, readForm } from './json-body.ts'
 import { identitiesOf, unlinkIdentity } from './oidc/store.ts'
 import { providerIdentity } from './oidc/view.ts'
@@ -55,7 +56,7 @@ import { createSession, deleteSession } from './sessions.ts'
 import { checkSignIn, finishSignIn } from './sign-in.ts'
 import { signedInForm } from './signed-in.ts'
 import { checkKey as checkElevenLabsKey, elevenLabsKeyProblem } from './speech/elevenlabs.ts'
-import { findUserById, normalizeUsername, setAiModel, setPasswordHash, setSpeechModel } from './users.ts'
+import { findUserById, normalizeUsername, setAiModel, setPasswordHash, setSpeechModel, setUserLocale } from './users.ts'
 
 const loginError = (code: 'invalid' | 'unavailable', next: string) => seeOther(loginWith(code, next))
 
@@ -186,6 +187,14 @@ export const handleAccount = (request: Request) =>
         return await handleEmailForm(session, form, ip, (password) =>
           checkCurrentPassword(db, session, password, ip, 'email'),
         )
+      case 'language': {
+        const chosen = formField(form, 'locale')
+        const locale = chosen === '' ? null : chosen
+        if (locale !== null && !choosableLocales(session.role).includes(locale))
+          return seeOther('/account?error=invalid#language')
+        await setUserLocale(db, session.userId, locale)
+        return seeOther('/account?status=language-saved#language')
+      }
       default:
         return seeOther('/account?error=invalid')
     }

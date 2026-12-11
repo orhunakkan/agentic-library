@@ -89,6 +89,8 @@ export interface AccountRows {
     emailVerifiedAt: Date | null
     emailBouncedAt: Date | null
     timeZone: string | null
+    /** The language chosen for Folio's pages; null follows the browser's. */
+    locale: string | null
     /** Whether dictionary lookups are saved to the reader's words. */
     saveWords: boolean
     /** Whether Ask conversations are kept in the account. */
@@ -412,6 +414,7 @@ export function toAccountExport(
       emailVerifiedAt: isoOrNull(rows.account.emailVerifiedAt),
       emailBouncedAt: isoOrNull(rows.account.emailBouncedAt),
       timeZone: rows.account.timeZone,
+      locale: rows.account.locale,
       saveWords: rows.account.saveWords,
       keepAskHistory: rows.account.keepAskHistory,
       dailyReviewSize: rows.account.dailyReviewSize ?? DEFAULT_DAILY_SIZE,

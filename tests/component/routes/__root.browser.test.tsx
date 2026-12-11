@@ -1,6 +1,6 @@
 import '~/client/styles/app.css'
 import { type AnyRouter, createMemoryHistory, createRoute, createRouter, RouterProvider } from '@tanstack/react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { APP_CACHE_PREFIX, BOOKS_CACHE, saveNav } from '~/client/features/offline/store'
 import { Route as RootRoute } from '~/routes/__root'
@@ -15,11 +15,12 @@ type NavData = Awaited<ReturnType<typeof import('~/server/functions').getNavData
 
 /** The root's context and nav come from these; the search palette and sync ask through the others. */
 const server = vi.hoisted(() => ({
-  getViewer: vi.fn<() => Promise<{ username: string; role: 'admin' | 'member' } | null>>(),
+  getRootContext:
+    vi.fn<() => Promise<{ viewer: { username: string; role: 'admin' | 'member' } | null; locale: string }>>(),
   getNavData: vi.fn<() => Promise<NavData>>(),
 }))
 vi.mock('~/server/account-functions', () => ({
-  getViewer: server.getViewer,
+  getRootContext: server.getRootContext,
   /** A signed-in reader's sync asks for this once; nothing here is synced. */
   getSyncState: vi.fn(async (): Promise<SyncState> => ({ state: 'unavailable' })),
   /** The search palette asks for the reader's own books when it opens. */
@@ -83,7 +84,7 @@ beforeEach(async () => {
   delete document.documentElement.dataset.hydrated
   for (const name of await caches.keys())
     if (name === BOOKS_CACHE || name.startsWith(APP_CACHE_PREFIX)) await caches.delete(name)
-  server.getViewer.mockResolvedValue(null)
+  server.getRootContext.mockResolvedValue({ viewer: null, locale: 'en' })
   server.getNavData.mockResolvedValue(NAV)
   vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
 })
@@ -97,7 +98,7 @@ const sourceLink = page.getByRole('contentinfo').getByRole('link', { name: /sour
 
 describe('the app shell', () => {
   it('has no accessibility problems, signed in', async () => {
-    server.getViewer.mockResolvedValue({ username: 'ada', role: 'member' })
+    server.getRootContext.mockResolvedValue({ viewer: { username: 'ada', role: 'member' }, locale: 'en' })
     await openAt('/library')
     await expect.element(body).toBeVisible()
     await expect.element(menuButton).toBeVisible()
@@ -115,10 +116,19 @@ describe('the app shell', () => {
   })
 
   it('takes the reader from the server into the context', async () => {
-    server.getViewer.mockResolvedValue({ username: 'ada', role: 'member' })
+    server.getRootContext.mockResolvedValue({ viewer: { username: 'ada', role: 'member' }, locale: 'en' })
     const router = await openAt('/library')
     await expect.element(body).toBeVisible()
     expect(rootContext(router)).toMatchObject({ viewer: { username: 'ada' }, offline: false })
+  })
+
+  it('takes the locale the server chose into the context, with its messages', async () => {
+    server.getRootContext.mockResolvedValue({ viewer: null, locale: 'en-XA' })
+    const router = await openAt('/library')
+    await expect.element(body).toBeVisible()
+    const { locale, messages } = rootContext(router)
+    expect(locale).toBe('en-XA')
+    expect(JSON.parse(String(messages))).toEqual((await import('~/locales/en-XA/messages.po')).messages)
   })
 
   it('gives the home page the whole window, with no top bar or footer', async () => {
@@ -148,7 +158,7 @@ describe('the error page', () => {
 
 describe('the app shell offline', () => {
   it('opens with no reader and the nav this device kept when there’s no network', async () => {
-    server.getViewer.mockImplementation(NO_NETWORK)
+    server.getRootContext.mockImplementation(NO_NETWORK)
     server.getNavData.mockImplementation(NO_NETWORK)
     await saveNav({ ...NAV, sourceUrl: 'https://example.com/kept-source' })
     const router = await openAt('/library')
@@ -157,8 +167,20 @@ describe('the app shell offline', () => {
     await expect.element(sourceLink).toHaveAttribute('href', 'https://example.com/kept-source')
   })
 
+  it('keeps the language the page was shown in, when it has a catalogue', async () => {
+    server.getRootContext.mockImplementation(NO_NETWORK)
+    server.getNavData.mockImplementation(NO_NETWORK)
+    document.documentElement.lang = 'en-XA'
+    onTestFinished(() => {
+      document.documentElement.lang = 'en'
+    })
+    expect(rootContext(await openAt('/library'))).toMatchObject({ offline: true, locale: 'en-XA' })
+    document.documentElement.lang = 'fr'
+    expect(rootContext(await openAt('/library'))).toMatchObject({ offline: true, locale: 'en' })
+  })
+
   it('opens with an empty nav when this device kept none', async () => {
-    server.getViewer.mockImplementation(NO_NETWORK)
+    server.getRootContext.mockImplementation(NO_NETWORK)
     server.getNavData.mockImplementation(NO_NETWORK)
     await openAt('/library')
     await expect.element(body).toBeVisible()
@@ -168,7 +190,7 @@ describe('the app shell offline', () => {
   it('shows the error page, not the error’s text, for a failure that isn’t the network’s', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    server.getViewer.mockRejectedValue(new Error('The session store is down'))
+    server.getRootContext.mockRejectedValue(new Error('The session store is down'))
     await openAt('/library')
     await expect.element(page.getByRole('heading', { name: 'Something went wrong' })).toBeInTheDocument()
     expect(page.getByText('The session store is down').query()).toBeNull()

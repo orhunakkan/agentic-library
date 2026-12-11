@@ -44,13 +44,14 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       email_verified_at: Date | null
       email_bounced_at: Date | null
       time_zone: string | null
+      locale: string | null
       save_words: boolean
       keep_ask_history: boolean
       daily_review_size: number | null
     }[]
   >`
     select username, role, created_at, password_changed_at, ai_model, speech_model, notes_page_color, email, email_verified_at,
-      email_bounced_at, time_zone, save_words, keep_ask_history, daily_review_size
+      email_bounced_at, time_zone, locale, save_words, keep_ask_history, daily_review_size
     from users where id = ${userId}`
   if (!account) return null
 
@@ -590,6 +591,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       emailVerifiedAt: account.email_verified_at,
       emailBouncedAt: account.email_bounced_at,
       timeZone: account.time_zone,
+      locale: account.locale,
       saveWords: account.save_words,
       keepAskHistory: account.keep_ask_history,
       dailyReviewSize: account.daily_review_size,

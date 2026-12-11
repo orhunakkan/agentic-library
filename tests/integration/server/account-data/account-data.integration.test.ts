@@ -396,6 +396,7 @@ describe('GET /account/export', () => {
       updatedAt: expect.any(String),
     })
     expect(data.account.timeZone).toBe('Europe/Istanbul')
+    expect(data.account.locale).toBe('en')
     expect(data.account.saveWords).toBe(true)
     expect(data.account.keepAskHistory).toBe(false)
     expect(data.account.dailyReviewSize).toBe(10)

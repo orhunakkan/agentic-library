@@ -20,6 +20,7 @@ const rows = (): AccountRows => ({
     emailVerifiedAt: at(2),
     emailBouncedAt: null,
     timeZone: 'Europe/Istanbul',
+    locale: 'en',
     saveWords: false,
     keepAskHistory: true,
     dailyReviewSize: 10,
@@ -563,6 +564,7 @@ describe('toAccountExport', () => {
       'emailVerifiedAt',
       'emailBouncedAt',
       'timeZone',
+      'locale',
       'saveWords',
       'keepAskHistory',
       'dailyReviewSize',
@@ -945,6 +947,7 @@ describe('toAccountExport', () => {
       nextAttemptAt: at(28).toISOString(),
     })
     expect(out.account.timeZone).toBe('Europe/Istanbul')
+    expect(out.account.locale).toBe('en')
     expect(out.account.saveWords).toBe(false)
     expect(out.account.keepAskHistory).toBe(true)
     expect(keysOf(out.activity[0])).toEqual(['event', 'at', 'ip', 'detail'])

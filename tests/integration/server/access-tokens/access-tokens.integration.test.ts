@@ -8,10 +8,11 @@ import { readAccount } from '~/server/account-data/store'
 import { handleNewUser, handleUserChange } from '~/server/admin/actions'
 import { deleteAccount, setDisabledGuarded } from '~/server/admin/store'
 import { handleAsk } from '~/server/ask/ask'
-import { handleMe, sessionForRequest, viewerForRequest } from '~/server/auth'
+import { handleMe, sessionForRequest } from '~/server/auth'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb, isDatabaseConfigured } from '~/server/db'
 import { createToken, resetPassword } from '~/server/email/store'
+import { rootContextFor } from '~/server/i18n/locale'
 import { recordAttempt } from '~/server/login-attempts'
 import { handleAddOptions } from '~/server/passkeys/actions'
 import { hashPassword } from '~/server/passwords'
@@ -454,7 +455,7 @@ describe('the rules', () => {
     const { token } = await made('root')
     const bearer = { bearer: token, from: origin }
     expect(await sessionForRequest(req('/account', bearer))).toBeNull()
-    expect(await viewerForRequest(req('/library', { ...bearer, method: 'GET' }))).toBeNull()
+    expect((await rootContextFor(req('/library', { ...bearer, method: 'GET' }))).viewer).toBeNull()
     const account = await handleAccount(req('/account', { ...bearer, form: { intent: 'revoke-others' } }))
     expect(account.headers.get('location')).toMatch(/^\/login\?next=/)
     const keys = await handleApiKeys(req('/account/api-keys', { ...bearer, form: { intent: 'delete' } }))

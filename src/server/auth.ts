@@ -154,11 +154,6 @@ export function handleMe(request: Request): Promise<Response> {
   )
 }
 
-export async function viewerForRequest(request: Request): Promise<Viewer | null> {
-  const session = await sessionForRequest(request)
-  return session && { username: session.username, role: session.role }
-}
-
 export function seeOther(location: string, headers: Record<string, string> = {}): Response {
   return new Response(null, { status: 303, headers: { location, 'cache-control': NO_STORE, ...headers } })
 }
