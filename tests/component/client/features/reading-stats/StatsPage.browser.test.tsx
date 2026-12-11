@@ -1,3 +1,4 @@
+import '~/client/styles/app.css'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'

@@ -1,3 +1,4 @@
+import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import type { Applied, LookupMatch, UploadedCover } from '~/client/features/book-details/details-client'
@@ -158,9 +159,9 @@ describe('the private book page', () => {
       .element(main.getByRole('link', { name: 'Start reading' }))
       .toHaveAttribute('href', `/read/${SLUG}/chapter-1`)
     const contents = page.getByRole('region', { name: 'Contents' })
-    await expect.element(contents.getByRole('link', { name: '01The Thames' })).toBeVisible()
+    await expect.element(contents.getByRole('link', { name: '01 The Thames' })).toBeVisible()
     await expect
-      .element(contents.getByRole('link', { name: '02The Euphrosyne' }))
+      .element(contents.getByRole('link', { name: '02 The Euphrosyne' }))
       .toHaveAttribute('href', `/read/${SLUG}/chapter-2`)
     await expect
       .element(page.getByRole('region', { name: 'About this book' }).getByText('Rachel learns to think.'))
@@ -741,13 +742,13 @@ describe('the private book page’s search', () => {
   it('narrows the contents to the chapters whose titles match, and says when none do', async () => {
     await openBook()
     await userEvent.fill(searchBox, 'thames')
-    await expect.element(contents.getByRole('link', { name: '01The Thames' })).toBeVisible()
-    expect(contents.getByRole('link', { name: '02The Euphrosyne' }).query()).toBeNull()
+    await expect.element(contents.getByRole('link', { name: '01 The Thames' })).toBeVisible()
+    expect(contents.getByRole('link', { name: '02 The Euphrosyne' }).query()).toBeNull()
     await userEvent.fill(searchBox, 'embankment')
     await expect.element(contents.getByText('No chapters match “embankment”.')).toBeVisible()
     await userEvent.click(contents.getByRole('button', { name: 'Clear' }))
     await expect.element(searchBox).toHaveValue('')
-    await expect.element(contents.getByRole('link', { name: '02The Euphrosyne' })).toBeVisible()
+    await expect.element(contents.getByRole('link', { name: '02 The Euphrosyne' })).toBeVisible()
   })
 
   it('searches the book’s text, and each match opens the reader at its page', async () => {

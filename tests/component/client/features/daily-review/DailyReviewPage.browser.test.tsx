@@ -1,3 +1,4 @@
+import '~/client/styles/app.css'
 import { type ComponentProps, type ReactNode, useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'

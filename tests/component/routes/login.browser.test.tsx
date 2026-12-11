@@ -1,3 +1,4 @@
+import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { APP_CACHE_PREFIX, BOOKS_CACHE } from '~/client/features/offline/store'

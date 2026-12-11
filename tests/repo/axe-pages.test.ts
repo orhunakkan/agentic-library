@@ -3,21 +3,30 @@ import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
- * Keeps an axe check on every page (#152). A page is a `.tsx` route file under src/routes/, outside `api/`; its tests
- * are the component tests that import its route module, and, for a page whose screen is tested as a feature
- * component, that component's test. At least one of them must call `expectNoAxeViolations`. And no axe check skips a
- * rule without naming, in its reason, the issue that will bring it back.
+ * Keeps an axe check on every page (#152). A page is a `.tsx` route file under src/routes/, outside `api/`. Its tests
+ * are its route test, at the page's path under tests/component/routes/, and, for a page whose screen is tested
+ * elsewhere, the test `SCREEN_TESTS` names. One of them must load the app's CSS, without which axe checks neither real
+ * contrast nor target sizes, and call `expectNoAxeViolations`. And no axe check skips a rule without naming, in its
+ * reason, the issue that will bring it back.
  */
 
 const ROUTES = 'src/routes'
 const COMPONENT_TESTS = 'tests/component'
 const AXE_CALL = /\bexpectNoAxeViolations\(/
+const APP_CSS = "import '~/client/styles/app.css'"
 
 /**
- * Pages whose screen is tested as a feature component rather than through the route: the component the route renders,
- * and the test that mounts it. The check below also makes sure the route still renders that component.
+ * Pages whose screen is tested somewhere other than their route test: the component the route renders, and the test
+ * that mounts it. The check below also makes sure the route still renders that component.
  */
+/** The four legal pages, mounted through their routes in one file. */
+const LEGAL_TEST = 'tests/component/client/features/legal/legal-pages.browser.test.tsx'
+
 const SCREEN_TESTS: Record<string, { screen: string; test: string }> = {
+  'account/books/$id/index.tsx': {
+    screen: 'PrivateBookPage',
+    test: 'tests/component/client/features/book-details/PrivateBookPage.browser.test.tsx',
+  },
   'account/articles/index.tsx': {
     screen: 'ArticlesPage',
     test: 'tests/component/client/features/articles/ArticlesPage.browser.test.tsx',
@@ -47,9 +56,17 @@ const SCREEN_TESTS: Record<string, { screen: string; test: string }> = {
     test: 'tests/component/client/features/reading-stats/YearReviewPage.browser.test.tsx',
   },
   'index.tsx': { screen: 'HomePage', test: 'tests/component/client/features/home/HomePage.browser.test.tsx' },
+  'copyright.tsx': { screen: 'CopyrightPage', test: LEGAL_TEST },
+  'credits.tsx': { screen: 'CreditsPage', test: LEGAL_TEST },
+  'privacy.tsx': { screen: 'PrivacyPage', test: LEGAL_TEST },
+  'terms.tsx': { screen: 'TermsPage', test: LEGAL_TEST },
+  /**
+   * The Reader's own test checks it with axe, settings open too, but without the app's CSS, which its layout tests
+   * predate; this one checks its page and bar with the CSS, in every theme and tone.
+   */
   'read/$book/$part/{-$n}.tsx': {
     screen: 'Reader',
-    test: 'tests/component/client/features/reader/Reader.browser.test.tsx',
+    test: 'tests/component/client/styles/reader-themes.browser.test.tsx',
   },
 }
 
@@ -71,13 +88,13 @@ function pageFiles(files: readonly string[]): string[] {
     .sort()
 }
 
-/** The tests that import a page's route module, by its `~/routes/…` name, from the given test sources. */
-function routeTests(page: string, tests: ReadonlyMap<string, string>): string[] {
-  const module = `'~/routes/${page.replace(/\.tsx$/, '')}'`
-  return [...tests].filter(([, source]) => source.includes(module)).map(([file]) => file)
-}
+/** A page's route test: its path under src/routes/, under tests/component/routes/ instead. */
+const routeTest = (page: string) => `${COMPONENT_TESTS}/routes/${page.replace(/\.tsx$/, '')}.browser.test.tsx`
 
-/** The pages none of whose tests calls the axe check, and which the allowlist doesn't excuse. */
+/** Whether a test's source loads the app's CSS and runs the axe check. */
+const checksWithAxe = (source: string | undefined) => source?.includes(APP_CSS) === true && AXE_CALL.test(source)
+
+/** The pages none of whose tests loads the CSS and runs the axe check, and which the allowlist doesn't excuse. */
 function uncheckedPages(
   pages: readonly string[],
   tests: ReadonlyMap<string, string>,
@@ -86,23 +103,25 @@ function uncheckedPages(
 ): string[] {
   return pages.filter((page) => {
     if (page in excused) return false
-    const own = [...routeTests(page, tests), ...(screens[page] ? [screens[page].test] : [])]
-    return !own.some((file) => AXE_CALL.test(tests.get(file) ?? ''))
+    const own = [routeTest(page), ...(screens[page] ? [screens[page].test] : [])]
+    return !own.some((file) => checksWithAxe(tests.get(file)))
   })
 }
 
 /**
- * Each rule an axe check skips with a reason that names no issue, as `file: rule`. A reason is a string in the call,
- * or a constant the file declares; one the check can't resolve counts as naming none.
+ * Each rule an axe check skips with a reason that names no issue, as `file: rule`, in a file that calls the check. A
+ * reason is a string, or a constant the file declares; one the check can't resolve counts as naming none. A `skip:`
+ * that isn't an object written out in place can't be read, so it counts as one with no reason.
  */
 function unexplainedSkips(file: string, source: string): string[] {
-  const calls = [...source.matchAll(/expectNoAxeViolations\([^;]*?\bskip:\s*\{([^}]*)\}/g)]
-  return calls.flatMap(([, entries]) =>
-    [...(entries ?? '').matchAll(/(['"]?)([\w-]+)\1\s*:\s*([^,]+)/g)].flatMap(([, , rule, value]) => {
+  if (!AXE_CALL.test(source)) return []
+  return [...source.matchAll(/\bskip:\s*(\{[^{}]*\})?/g)].flatMap(([, entries]) => {
+    if (entries === undefined) return [`${file}: a skip not written out`]
+    return [...entries.matchAll(/(['"]?)([\w-]+)\1\s*:\s*([^,}]+)/g)].flatMap(([, , rule, value]) => {
       const reason = reasonText((value ?? '').trim(), source)
       return reason !== null && /#\d+/.test(reason) ? [] : [`${file}: ${rule}`]
-    }),
-  )
+    })
+  })
 }
 
 /** A skip's reason as text: a string literal as written, or the string a same-file constant of that name holds. */
@@ -156,9 +175,14 @@ describe('the axe checks', () => {
 
 describe('the axe page check fails on drift', () => {
   const tests = new Map([
-    ['tests/component/routes/a.browser.test.tsx', "import { Route } from '~/routes/a'\nexpectNoAxeViolations()"],
-    ['tests/component/routes/b.browser.test.tsx', "import { Route } from '~/routes/b/index'\nit('shows b')"],
-    ['tests/component/client/features/C.browser.test.tsx', 'await expectNoAxeViolations(document.body)'],
+    ['tests/component/routes/a.browser.test.tsx', `${APP_CSS}\nexpectNoAxeViolations()`],
+    ['tests/component/routes/b/index.browser.test.tsx', `${APP_CSS}\nit('shows b')`],
+    ['tests/component/routes/e.browser.test.tsx', 'expectNoAxeViolations()'],
+    [
+      'tests/component/routes/f.browser.test.tsx',
+      `import { Route } from '~/routes/a'\n${APP_CSS}\nexpectNoAxeViolations()`,
+    ],
+    ['tests/component/client/features/C.browser.test.tsx', `${APP_CSS}\nawait expectNoAxeViolations(document.body)`],
   ])
 
   it('finds the pages under src/routes, leaving out api/ and server-only .ts files', () => {
@@ -167,27 +191,38 @@ describe('the axe page check fails on drift', () => {
     ).toEqual(['a.tsx', 'b/index.tsx'])
   })
 
-  it('names a page whose tests make no axe check, and takes a screen test or an excuse in its place', () => {
-    const pages = ['a.tsx', 'b/index.tsx', 'c.tsx', 'd.tsx']
-    expect(uncheckedPages(pages, tests, {}, {})).toEqual(['b/index.tsx', 'c.tsx', 'd.tsx'])
+  it('names a page whose own tests make no axe check with the CSS, and takes a screen test or an excuse instead', () => {
+    const pages = ['a.tsx', 'b/index.tsx', 'c.tsx', 'd.tsx', 'e.tsx']
+    expect(uncheckedPages(pages, tests, {}, {})).toEqual(['b/index.tsx', 'c.tsx', 'd.tsx', 'e.tsx'])
     const screens = { 'c.tsx': { test: 'tests/component/client/features/C.browser.test.tsx' } }
     expect(uncheckedPages(pages, tests, screens, { 'd.tsx': 'a redirect, with nothing to render' })).toEqual([
       'b/index.tsx',
+      'e.tsx',
     ])
   })
 
-  it('names a skip whose reason, written out or in a constant, names no issue', () => {
+  it('doesn’t count a check in another page’s test that imports the route', () => {
+    expect(
+      uncheckedPages(['g.tsx'], new Map([['tests/component/routes/f.browser.test.tsx', "'~/routes/g'"]]), {}, {}),
+    ).toEqual(['g.tsx'])
+  })
+
+  it('names a skip whose reason, written out or in a constant, names no issue, and one it can’t read', () => {
     const source = [
       "const TRACKED = 'the dots are small, until #12 lands'",
       "const UNTRACKED = 'the dots are small'",
       "await expectNoAxeViolations(document.body, { skip: { 'target-size': TRACKED, label: 'see #7' } })",
       "await expectNoAxeViolations(document.body, { skip: { 'target-size': UNTRACKED, 'button-name': 'later' } })",
       'await expectNoAxeViolations(document.body, { skip: { region: reasonFor() } })',
+      'const options = { skip: SKIPS }',
+      'await expectNoAxeViolations(document.body, options)',
     ].join('\n')
     expect(unexplainedSkips('x.browser.test.tsx', source)).toEqual([
       'x.browser.test.tsx: target-size',
       'x.browser.test.tsx: button-name',
       'x.browser.test.tsx: region',
+      'x.browser.test.tsx: a skip not written out',
     ])
+    expect(unexplainedSkips('y.browser.test.tsx', "it.skip('has no axe check here', () => {})")).toEqual([])
   })
 })
