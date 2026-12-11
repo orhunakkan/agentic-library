@@ -10,11 +10,13 @@ import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { handleGutenbergFile, handleGutenbergSearch } from '~/server/gutenberg/actions'
 import { resetGutenberg } from '~/server/gutenberg/client'
-import { DOWNLOADS_IN_FLIGHT, enterDownload, resetGutenbergPacing, takeGutenberg } from '~/server/gutenberg/pacing'
+import { DOWNLOADS_IN_FLIGHT, enterDownload, resetGutenbergPacing } from '~/server/gutenberg/pacing'
+import { takePace } from '~/server/pace'
 import { GUTENBERG_FILE_LIMIT, GUTENBERG_SEARCH_LIMIT } from '~/server/rate-limit'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { gutenbergStub, STUB_BOOKS, STUB_EPUB, STUB_QUERIES } from '../../../stubs/gutenberg-stub'
+import { fillPace } from '../../../support/server/pace'
 import { testUser } from '../../../support/server/users'
 
 const config = getConfig()
@@ -110,7 +112,7 @@ describe('POST /account/books/gutenberg/search', () => {
   it('holds a reader to 60 searches an hour, and counts each reader apart', async () => {
     const { user, cookie } = await signedIn()
     const other = await signedIn()
-    for (let i = 0; i < GUTENBERG_SEARCH_LIMIT.max; i++) expect(takeGutenberg('search', user.id)).toBeNull()
+    await fillPace('gutenberg-search', String(user.id), GUTENBERG_SEARCH_LIMIT.max)
     expect(GUTENBERG_SEARCH_LIMIT.max).toBe(60)
     const [status, body] = await answer(await search(cookie, { query: STUB_QUERIES.found }))
     expect([status, body.error, Date.parse(body.retryAt) > Date.now()]).toEqual([429, 'limited', true])
@@ -157,7 +159,7 @@ describe('POST /account/books/gutenberg/file', () => {
 
   it('holds a reader to 20 downloads an hour, apart from their searches', async () => {
     const { user, cookie } = await signedIn()
-    for (let i = 0; i < GUTENBERG_FILE_LIMIT.max; i++) expect(takeGutenberg('file', user.id)).toBeNull()
+    await fillPace('gutenberg-file', String(user.id), GUTENBERG_FILE_LIMIT.max)
     expect(GUTENBERG_FILE_LIMIT.max).toBe(20)
     const [status, body] = await answer(await file(cookie, { id: 1342 }))
     expect([status, body.error, typeof body.retryAt]).toEqual([429, 'limited', 'string'])
@@ -250,8 +252,8 @@ describe('POST /account/books/gutenberg/file', () => {
     const sent = await file(cookie, { id: 1342 })
     expect(sent.status).toBe(200)
     await sent.arrayBuffer()
-    for (let i = 1; i < GUTENBERG_FILE_LIMIT.max; i++) expect(takeGutenberg('file', user.id)).toBeNull()
-    expect(takeGutenberg('file', user.id)).not.toBeNull()
+    await fillPace('gutenberg-file', String(user.id), GUTENBERG_FILE_LIMIT.max - 1)
+    expect(await takePace(getDb(), 'gutenberg-file', String(user.id))).not.toBeNull()
   })
 })
 

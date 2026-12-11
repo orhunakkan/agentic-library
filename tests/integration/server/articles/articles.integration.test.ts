@@ -19,7 +19,7 @@ import {
   myArticlesState,
 } from '~/server/articles/actions'
 import type { ResolvedAddress } from '~/server/articles/address-guard'
-import { enter, IN_FLIGHT_MAX, resetPacing, takeFetch } from '~/server/articles/pacing'
+import { enter, IN_FLIGHT_MAX, resetPacing } from '~/server/articles/pacing'
 import { find, hold, PENDING_TTL_MS, resetPending } from '~/server/articles/pending'
 import type { WebFetchOptions } from '~/server/articles/web-fetch'
 import { handleChapter, handleFinish, handleNewBook } from '~/server/book-actions'
@@ -43,6 +43,7 @@ import {
 } from '~/server/user-books'
 import { NO_DETAILS } from '~/shared/import/details'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
+import { fillPace } from '../../../support/server/pace'
 import { testUser } from '../../../support/server/users'
 
 type Handler = (req: IncomingMessage, res: ServerResponse) => void
@@ -230,11 +231,11 @@ describe('POST /account/articles/fetch', () => {
 
   it('holds a reader to 60 fetches an hour, and the server to 4 at once', async () => {
     const { user, cookie } = await signedIn()
-    for (let i = 0; i < ARTICLE_FETCH_LIMIT.max; i++) takeFetch('page', user.id)
+    await fillPace('article-page', String(user.id), ARTICLE_FETCH_LIMIT.max)
     const limited = await fetchArticle(cookie, 'http://news.test/article')
     expect(limited.status).toBe(429)
     expect(await limited.json()).toMatchObject({ error: 'limited', retryAt: expect.any(String) })
-    resetPacing()
+    await raw`delete from pace_events`
     const held = Array.from({ length: IN_FLIGHT_MAX.page }, () => enter('page'))
     expect(await answer(await fetchArticle(cookie, 'http://news.test/article'))).toEqual([503, 'busy'])
     for (const release of held) release?.()
@@ -318,7 +319,7 @@ describe('POST /account/articles/picture', () => {
     const held = Array.from({ length: IN_FLIGHT_MAX.picture }, () => enter('picture'))
     expect(await answer(await fetchPicture(cookie, fetch, 'http://news.test/p.png'))).toEqual([503, 'busy'])
     for (const release of held) release?.()
-    for (let i = 0; i < ARTICLE_PICTURE_LIMIT.max; i++) takeFetch('picture', user.id)
+    await fillPace('article-picture', String(user.id), ARTICLE_PICTURE_LIMIT.max)
     expect(await answer(await fetchPicture(cookie, fetch, 'http://news.test/p.png'))).toEqual([429, 'limited'])
   })
 

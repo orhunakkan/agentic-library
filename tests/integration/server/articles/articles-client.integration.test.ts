@@ -12,7 +12,7 @@ vi.mock('~/server/db', async (importOriginal) => {
 import { fetchArticle, fetchArticlePicture, startArticle } from '~/client/features/articles/articles-client'
 import { articlesState, handleArticleFetch, handleArticlePicture } from '~/server/articles/actions'
 import type { ResolvedAddress } from '~/server/articles/address-guard'
-import { enter, IN_FLIGHT_MAX, resetPacing, takeFetch } from '~/server/articles/pacing'
+import { enter, IN_FLIGHT_MAX, resetPacing } from '~/server/articles/pacing'
 import { resetPending } from '~/server/articles/pending'
 import type { WebFetchOptions } from '~/server/articles/web-fetch'
 import { handleNewBook } from '~/server/book-actions'
@@ -23,6 +23,7 @@ import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { NO_DETAILS } from '~/shared/import/details'
 import { brokenPool } from '../../../support/server/broken-db'
+import { fillPace } from '../../../support/server/pace'
 
 type Route = (request: IncomingMessage, response: ServerResponse) => void
 const routes = new Map<string, Route>()
@@ -198,7 +199,7 @@ describe('the articles client against the article endpoints', () => {
   it('reads the fetch and save limits as limited, with when to try again, and a full server as busy', async () => {
     const { user } = await signedIn()
     const page = await fetched()
-    for (let i = 0; i < ARTICLE_FETCH_LIMIT.max; i++) takeFetch('page', user.id)
+    await fillPace('article-page', String(user.id), ARTICLE_FETCH_LIMIT.max)
     const limited = { ok: false, problem: 'limited', failure: { problem: 'limited', retryAt: expect.any(String) } }
     expect(await fetchArticle(ARTICLE)).toEqual(limited)
     await raw`
@@ -206,7 +207,7 @@ describe('the articles client against the article endpoints', () => {
       select ${user.id}, 'article.saved', '{}'::jsonb from generate_series(1, ${ARTICLE_SAVE_LIMIT.max})`
     expect(await startArticle(book(page.fetch))).toEqual(limited)
 
-    resetPacing()
+    await raw`delete from pace_events`
     const held = Array.from({ length: IN_FLIGHT_MAX.page }, () => enter('page'))
     expect(await fetchArticle(ARTICLE)).toEqual({ ok: false, problem: 'busy', failure: { problem: 'busy' } })
     for (const release of held) release?.()

@@ -1,5 +1,4 @@
-import { afterAll, beforeEach, describe, expect } from 'vitest'
-import { resetApiPacing, takeApiRead } from '~/server/api/pacing'
+import { afterAll, describe, expect } from 'vitest'
 import { handleBook, handleBooks } from '~/server/api/v1/books'
 import { handleCards } from '~/server/api/v1/cards'
 import { handleHighlights } from '~/server/api/v1/highlights'
@@ -17,12 +16,11 @@ import { anthropicStub } from '../../../stubs/anthropic-stub'
 import { apiReader, get, origin, read } from '../../../support/server/api'
 import { readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
+import { fillPace } from '../../../support/server/pace'
 
 afterAll(async () => {
   await closeDb()
 })
-
-beforeEach(resetApiPacing)
 
 const MCP_URL = `${origin}/api/mcp`
 const LIST_TOOLS = [
@@ -396,7 +394,7 @@ describe('the MCP server at /api/mcp', () => {
 
   it('answers 429 with Retry-After once the reader is over the API’s pacing, each request counting', async () => {
     const { user, token } = await apiReader()
-    for (let i = 0; i < API_READ_LIMIT.max - 1; i++) takeApiRead(user.id)
+    await fillPace('api-read', String(user.id), API_READ_LIMIT.max - 1)
     expect((await post(INITIALIZE, { authorization: `Bearer ${token}` })).status).toBe(200)
     const limited = await post(INITIALIZE, { authorization: `Bearer ${token}` })
     expect(limited.status).toBe(429)

@@ -1,5 +1,4 @@
-import { afterAll, beforeEach, describe, expect } from 'vitest'
-import { resetApiPacing } from '~/server/api/pacing'
+import { afterAll, describe, expect } from 'vitest'
 import { handleProgress } from '~/server/api/v1/progress'
 import { refFor } from '~/server/books/ref'
 import { closeDb, getDb } from '~/server/db'
@@ -12,8 +11,6 @@ import { it, raw } from '../../../../support/server/db-test'
 afterAll(async () => {
   await closeDb()
 })
-
-beforeEach(resetApiPacing)
 
 const AT = Date.parse('2026-11-30T10:00:00Z')
 

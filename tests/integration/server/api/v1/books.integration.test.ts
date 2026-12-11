@@ -1,5 +1,4 @@
-import { afterAll, beforeEach, describe, expect } from 'vitest'
-import { resetApiPacing, takeApiRead } from '~/server/api/pacing'
+import { afterAll, describe, expect } from 'vitest'
 import { handleBook, handleBooks } from '~/server/api/v1/books'
 import { refFor } from '~/server/books/ref'
 import { closeDb, getDb } from '~/server/db'
@@ -10,12 +9,11 @@ import { privateBookSlug } from '~/shared/content/book-slug'
 import { apiReader, get, origin, read } from '../../../../support/server/api'
 import { readyAudiobook, readyEbook } from '../../../../support/server/audiobooks'
 import { it, raw } from '../../../../support/server/db-test'
+import { fillPace } from '../../../../support/server/pace'
 
 afterAll(async () => {
   await closeDb()
 })
-
-beforeEach(resetApiPacing)
 
 const CATALOGUE = [
   'confessions-of-al-ghazzali',
@@ -178,7 +176,7 @@ describe('GET /api/v1/books', () => {
 
   it('answers 429 limited with Retry-After past 600 reads an hour, cookie reads counting too', async () => {
     const { user, token, cookie } = await apiReader()
-    for (let i = 0; i < API_READ_LIMIT.max - 1; i++) takeApiRead(user.id)
+    await fillPace('api-read', String(user.id), API_READ_LIMIT.max - 1)
     expect((await handleBooks(get('/api/v1/books', { cookie }))).status).toBe(200)
     const limited = await handleBooks(get('/api/v1/books', { bearer: token }))
     expect(limited.status).toBe(429)

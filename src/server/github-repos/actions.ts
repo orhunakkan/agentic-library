@@ -136,7 +136,7 @@ export const handleRepoAdd = (request: Request, options: GitHubOptions = {}) =>
     { log: 'repo add', body: { json: ADD_BODY_BYTES }, parse: parseAddress },
     async ({ session, db, input: address }) => {
       const { userId } = session
-      if (takeView(userId)) return fail(429, 'limited')
+      if (await takeView(userId)) return fail(429, 'limited')
       const taken = await take(db, userId, 'repo-add', { ip: requestIp(request) })
       if (!taken.ok) return fail(429, 'limited')
       const info = await getRepo(address.owner, address.name, options)
@@ -271,7 +271,7 @@ export async function handleRepoRaw(request: Request, id: string, options: GitHu
     if (!session) return missing()
     const row = await findRepo(getDb(), session.userId, id)
     if (!row || row.commitSha === EMPTY_COMMIT) return missing()
-    if (takeView(session.userId)) return pictureText(429, 'Too many requests')
+    if (await takeView(session.userId)) return pictureText(429, 'Too many requests')
     const tree = await loadTree(treeKey(row), options)
     if (!tree.ok) return tree.problem === 'not-found' ? missing() : pictureText(503, 'Unavailable')
     await loadFolder(treeKey(row), tree.value, parentOf(path), options)
@@ -302,7 +302,7 @@ async function openRepo(db: Db, userId: number, id: string): Promise<Opened> {
   if (!isRepoId(id)) return { ok: false, state: { state: 'not_found' } }
   const row = await findRepo(db, userId, id)
   if (!row) return { ok: false, state: { state: 'not_found' } }
-  if (takeView(userId)) return { ok: false, state: { state: 'limited' } }
+  if (await takeView(userId)) return { ok: false, state: { state: 'limited' } }
   return { ok: true, row }
 }
 

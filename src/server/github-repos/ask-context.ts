@@ -203,7 +203,7 @@ export async function readRepoFile(
 ): Promise<FileRead> {
   const kind = classifyEntry(entry)
   if (kind.kind !== 'fetch') return { ok: false, unsent: UNSENT_ENTRY[kind.kind] }
-  const limited = takeView(userId)
+  const limited = await takeView(userId)
   if (limited) return { ok: false, limited }
   const raw = await getRaw(row.owner, row.name, row.commitSha, entry.path, VIEW_MAX_BYTES, options)
   if (!raw.ok) {
@@ -247,7 +247,7 @@ export async function loadRepoAsk(
   path: string | null,
   options: GitHubOptions = {},
 ): Promise<RepoAskLoad> {
-  const limited = takeView(userId)
+  const limited = await takeView(userId)
   if (limited) return { ok: false, problem: 'limited', retryAt: limited }
   const key = treeKey(row)
   const loaded = await loadTree(key, options)

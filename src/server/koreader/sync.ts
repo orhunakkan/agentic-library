@@ -7,11 +7,11 @@ import { refFor } from '../books/ref.ts'
 import { getDb, isDatabaseConfigured, type Pool } from '../db.ts'
 import { readJsonBody } from '../json-body.ts'
 import { findSyncKey, type SyncKeyOwner } from '../opds/keys.ts'
+import { takePace } from '../pace.ts'
 import { logError } from '../redact.ts'
 import { readingFor, saveBatch } from '../sync/store.ts'
 import { type BookOutline, loadOutlines } from '../user-books.ts'
 import { findByDigest, type KoreaderFile, saveKoPlace } from './files.ts'
-import { failedSignIns, takeSyncRequest } from './pacing.ts'
 
 /**
  * KOReader's progress sync (KOSync) under /koreader: KOReader's "Progress sync" plugin, given Folio's address as its
@@ -65,19 +65,19 @@ async function signedIn(request: Request, log: string, work: (ctx: SyncContext) 
   const username = request.headers.get('x-auth-user') ?? ''
   const keyMd5 = request.headers.get('x-auth-key') ?? ''
   const failures = `${requestIp(request) ?? ''} ${username.trim().toLowerCase().slice(0, USERNAME_HEADER_MAX)}`
-  const failed = () => {
-    const blockedUntil = failedSignIns.blocked(failures)
-    if (blockedUntil) return limited(blockedUntil)
-    failedSignIns.take(failures)
-    return unauthorized()
-  }
-  if (!username || username.length > USERNAME_HEADER_MAX || !keyMd5 || keyMd5.length > KEY_HEADER_MAX) return failed()
   if (!isDatabaseConfigured()) return json(503, { code: 2000, message: 'Unavailable. Try again later.' })
+  const db = getDb()
+  /** Counts the failure, unless the address and username are already at the limit: then 429, and it isn't counted. */
+  const failed = async () => {
+    const blockedUntil = await takePace(db, 'kosync-sign-in', failures)
+    return blockedUntil ? limited(blockedUntil) : unauthorized()
+  }
   try {
-    const db = getDb()
+    if (!username || username.length > USERNAME_HEADER_MAX || !keyMd5 || keyMd5.length > KEY_HEADER_MAX)
+      return await failed()
     const owner = await findSyncKey(db, username, keyMd5)
-    if (!owner) return failed()
-    const retryAt = takeSyncRequest(owner.keyId)
+    if (!owner) return await failed()
+    const retryAt = await takePace(db, 'kosync', owner.keyId)
     if (retryAt) return limited(retryAt)
     return await work({ db, owner })
   } catch (error) {

@@ -2,8 +2,8 @@ import '@tanstack/react-start/server-only'
 import type { ApiError } from '../../../shared/api/v1.ts'
 import { NO_STORE, noStoreJson, retryAfterHeader } from '../../auth.ts'
 import { getConfig } from '../../config.ts'
+import { takePace } from '../../pace.ts'
 import { type Gate, signedInEndpoints } from '../../signed-in.ts'
-import { takeApiRead } from '../pacing.ts'
 
 /** Every public API read: a token of read scope or more, or the session cookie, and no body. */
 const reads = signedInEndpoints<ApiError>({ via: 'api', scope: 'read', maxBytes: 0 })
@@ -19,8 +19,8 @@ function limited(retryAt: Date): Response {
 }
 
 /** Paces a read, as a gate's `before`: counts it for the reader, or refuses it when they are over the limit. */
-export function paceRead({ session }: Pick<Gate, 'session'>): Response | undefined {
-  const retryAt = takeApiRead(session.userId)
+export async function paceRead({ session, db }: Pick<Gate, 'session' | 'db'>): Promise<Response | undefined> {
+  const retryAt = await takePace(db, 'api-read', String(session.userId))
   return retryAt ? limited(retryAt) : undefined
 }
 

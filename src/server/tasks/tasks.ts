@@ -10,6 +10,7 @@ import { sweepAllMailItems } from '../mail-in/receive.ts'
 import { watchTasks } from '../metrics.ts'
 import { sweepStates } from '../oidc/store.ts'
 import { sweepOpdsKeys } from '../opds/keys.ts'
+import { sweepPaceEvents } from '../pace.ts'
 import { sweepChallenges } from '../passkeys/store.ts'
 import { logError } from '../redact.ts'
 import { sweepSessions } from '../sessions.ts'
@@ -39,6 +40,7 @@ const SWEEPS: Record<string, (db: Db) => Promise<unknown>> = {
   'online voice counts': sweepSpeechUsage,
   'passkey challenges': sweepChallenges,
   'single sign-on states': sweepStates,
+  'request counts': (db) => sweepPaceEvents(db),
 }
 
 /**

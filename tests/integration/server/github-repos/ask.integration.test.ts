@@ -6,7 +6,6 @@ import { closeDb, getDb } from '~/server/db'
 import { handleRepoAsk } from '~/server/github-repos/ask'
 import { resetRendered } from '~/server/github-repos/files'
 import { resetGitHub } from '~/server/github-repos/github'
-import { resetPacing, takeView } from '~/server/github-repos/pacing'
 import { addRepo, markGone } from '~/server/github-repos/store'
 import { resetTrees } from '~/server/github-repos/trees'
 import { EMPTY_COMMIT } from '~/server/github-repos/view'
@@ -19,6 +18,7 @@ import { MOVING_FIRST, SAMPLE_COMMIT } from '../../../stubs/github/fixture'
 import { githubStubFetch, githubStubState, resetGitHubStub } from '../../../stubs/github-stub'
 import { openAiKey, openAiStub } from '../../../stubs/openai-stub'
 import { it, raw } from '../../../support/server/db-test'
+import { fillPace } from '../../../support/server/pace'
 import { spend } from '../../../support/server/quota'
 import { testUser } from '../../../support/server/users'
 
@@ -32,7 +32,6 @@ beforeEach(() => {
   resetGitHubStub()
   resetTrees()
   resetRendered()
-  resetPacing()
 })
 
 const origin = getConfig().appOrigin
@@ -178,7 +177,7 @@ describe('refusals', () => {
   it('refuses a question over the view pacing, saying when to try again, and spends no Ask', async () => {
     const { user, cookie } = await reader()
     const id = await saved(user.id)
-    for (let i = 0; i < REPO_VIEW_LIMIT.max; i++) takeView(user.id)
+    await fillPace('repo-view', String(user.id), REPO_VIEW_LIMIT.max)
     const response = await ask(id, cookie)
     expect(response.status).toBe(429)
     const answer = (await response.json()) as { error: string; retryAt: string }
@@ -192,7 +191,7 @@ describe('refusals', () => {
   it('refuses when the pacing runs out between the tree and the README, saying when to try again', async () => {
     const { user, cookie } = await reader()
     const id = await saved(user.id)
-    for (let i = 0; i < REPO_VIEW_LIMIT.max - 1; i++) takeView(user.id)
+    await fillPace('repo-view', String(user.id), REPO_VIEW_LIMIT.max - 1)
     const response = await ask(id, cookie)
     expect(await refusal(response.clone())).toEqual([429, 'limit'])
     expect(((await response.json()) as { retryAt?: string }).retryAt).toEqual(expect.any(String))
@@ -416,7 +415,7 @@ describe('reading files when the answer needs them', () => {
   it('tells the model when the view pacing refuses a read', async () => {
     const { user, cookie } = await reader()
     const id = await saved(user.id)
-    for (let i = 0; i < REPO_VIEW_LIMIT.max - 2; i++) takeView(user.id)
+    await fillPace('repo-view', String(user.id), REPO_VIEW_LIMIT.max - 2)
     const { sent, fetch } = providers()
     await events(await ask(id, cookie, body({ path: null, question: 'Read it. read: src/index.ts' }), fetch))
     expect(toolResults(sent[1])).toEqual([

@@ -25,11 +25,12 @@ import type { Pool } from '../db.ts'
 import { listMailItems } from '../mail-in/actions.ts'
 import { getAddress, mailAddressText, makeAddress, removeAddress } from '../mail-in/address.ts'
 import { folioUserAgent } from '../outbound.ts'
+import { takePace } from '../pace.ts'
 import { libraryStatuses } from '../reading-status/read.ts'
 import { setStatus } from '../reading-status/store.ts'
 import { signedInEndpoints, signedInForm, signedInRead } from '../signed-in.ts'
 import { articleUrls, deleteArticle, findArticle, listArticles, setArchived, type UserArticle } from '../user-books.ts'
-import { enter, takeFetch } from './pacing.ts'
+import { enter } from './pacing.ts'
 import { decodePage, pictureAddresses } from './page.ts'
 import { hold, pictureAllowed } from './pending.ts'
 import { fetchPage, fetchPicture, type WebFetchOptions } from './web-fetch.ts'
@@ -77,7 +78,7 @@ export function handleArticleFetch(request: Request, extra: WebFetchOptions = {}
   }
   return articles.post(request, { log: 'article fetch', parse: parseAddress }, async ({ session, db, input }) => {
     const { userId } = session
-    const retryAt = takeFetch('page', userId)
+    const retryAt = await takePace(db, 'article-page', String(userId))
     if (retryAt) return limited(retryAt)
     const saved = await findArticle(db, userId, canonicalArticleUrl(input.url))
     if (saved) return fail(409, 'exists', { id: saved })
@@ -100,10 +101,10 @@ export const handleArticlePicture = (request: Request, extra: WebFetchOptions = 
   articles.post(
     request,
     { log: 'article picture', parse: (value) => stringFields(value, ['fetch', 'url']) },
-    async ({ session, input }) => {
+    async ({ session, db, input }) => {
       const { userId } = session
       if (!pictureAllowed(userId, input.fetch, input.url)) return pictureNotFound()
-      const retryAt = takeFetch('picture', userId)
+      const retryAt = await takePace(db, 'article-picture', String(userId))
       if (retryAt) return limited(retryAt)
       const release = enter('picture')
       if (!release) return fail(503, 'busy')

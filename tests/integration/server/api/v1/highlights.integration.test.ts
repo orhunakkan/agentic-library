@@ -1,5 +1,4 @@
-import { afterAll, beforeEach, describe, expect } from 'vitest'
-import { resetApiPacing } from '~/server/api/pacing'
+import { afterAll, describe, expect } from 'vitest'
 import { handleHighlights } from '~/server/api/v1/highlights'
 import { openTextBook } from '~/server/books/book'
 import { closeDb } from '~/server/db'
@@ -12,8 +11,6 @@ import { it, raw } from '../../../../support/server/db-test'
 afterAll(async () => {
   await closeDb()
 })
-
-beforeEach(resetApiPacing)
 
 async function page(token: string, query = ''): Promise<ApiPage<ApiHighlight>> {
   const response = await handleHighlights(get(`/api/v1/highlights${query}`, { bearer: token }))

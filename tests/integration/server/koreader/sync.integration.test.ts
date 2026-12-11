@@ -3,7 +3,6 @@ import { afterAll, beforeEach, describe, expect } from 'vitest'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { linkFile } from '~/server/koreader/files'
-import { resetKosyncPacing, takeSyncRequest } from '~/server/koreader/pacing'
 import {
   handleKoreaderAuth,
   handleKoreaderHealthcheck,
@@ -16,15 +15,14 @@ import { KOSYNC_LIMIT, KOSYNC_SIGN_IN_LIMIT } from '~/server/rate-limit'
 import { hashToken, newOpdsKey, newSessionToken, syncKeyHash } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { it, raw } from '../../../support/server/db-test'
+import { fillPace } from '../../../support/server/pace'
 import { testUser } from '../../../support/server/users'
 
 afterAll(async () => {
   await closeDb()
 })
 
-beforeEach(() => {
-  resetKosyncPacing()
-})
+beforeEach(() => {})
 
 const origin = getConfig().appOrigin
 const md5 = (text: string) => createHash('md5').update(text).digest('hex')
@@ -307,7 +305,7 @@ describe('the KOReader sync server', () => {
 
   it('answers 429 past 600 requests an hour for one key, with when to try again', async () => {
     const ada = await reader('ada')
-    for (let i = 0; i < KOSYNC_LIMIT.max; i++) expect(takeSyncRequest(ada.keyId)).toBeNull()
+    await fillPace('kosync', ada.keyId, KOSYNC_LIMIT.max)
     const limited = await auth(ada.headers)
     expect(limited.status).toBe(429)
     expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0)

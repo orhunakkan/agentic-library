@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, vi } from 'vitest'
+import { afterAll, describe, expect, vi } from 'vitest'
 import { NO_DETAILS } from '~/shared/import/details.ts'
 import { it } from '../../../support/server/db-test'
 import { privateRef } from '../../../support/server/refs'
@@ -19,13 +19,13 @@ import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { createHighlight, type NewHighlight } from '~/server/highlights/store'
 import { handleQuoteCard } from '~/server/quote-card/handler'
-import { resetQuoteCardPacing, takeQuoteCard } from '~/server/quote-card/pacing'
 import { renderQuoteSvg } from '~/server/quote-card/svg'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { finishImport, startImport, storeChapter } from '~/server/user-books'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { brokenPool } from '../../../support/server/broken-db'
+import { fillPace } from '../../../support/server/pace'
 
 const db = () => getDb()
 
@@ -34,8 +34,6 @@ afterAll(async () => {
 })
 
 /** Each test's database starts afresh, so a reader's id can come back in the next test: their cards must not. */
-beforeEach(resetQuoteCardPacing)
-
 let users = 0
 const newUser = () => testUser(db(), `quote-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
 
@@ -182,7 +180,7 @@ describe('handleQuoteCard', () => {
   it('refuses the 61st card in an hour, saying when to try again', async () => {
     const { user, cookie } = await signedIn()
     const id = await highlight(user.id, PRIDE)
-    for (let i = 0; i < 60; i++) expect(takeQuoteCard(user.id)).toBeNull()
+    await fillPace('quote-card', String(user.id), 60)
     const response = await get(cookie, id)
     expect(response.status).toBe(429)
     expect(Number(response.headers.get('retry-after'))).toBeGreaterThan(3500)

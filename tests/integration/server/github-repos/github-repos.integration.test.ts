@@ -21,7 +21,6 @@ import {
 } from '~/server/github-repos/actions'
 import { resetRendered } from '~/server/github-repos/files'
 import { MAX_IN_FLIGHT, requestsInFlight, resetGitHub } from '~/server/github-repos/github'
-import { resetPacing, takeView } from '~/server/github-repos/pacing'
 import { addRepo, findRepo, listRepos, markOpened, removeRepo } from '~/server/github-repos/store'
 import { resetTrees } from '~/server/github-repos/trees'
 import { EMPTY_COMMIT } from '~/server/github-repos/view'
@@ -33,6 +32,7 @@ import { MAX_REPOS } from '~/shared/github-repos/contract'
 import { MOVING_FIRST, MOVING_SECOND, SAMPLE_COMMIT } from '../../../stubs/github/fixture'
 import { githubStubFetch, githubStubState, resetGitHubStub } from '../../../stubs/github-stub'
 import { brokenPool } from '../../../support/server/broken-db'
+import { fillPace } from '../../../support/server/pace'
 import { spend } from '../../../support/server/quota'
 import { testUser } from '../../../support/server/users'
 
@@ -47,7 +47,6 @@ beforeEach(async () => {
   resetGitHubStub()
   resetTrees()
   resetRendered()
-  resetPacing()
 })
 
 const origin = getConfig().appOrigin
@@ -222,7 +221,7 @@ describe('adding', () => {
 
   it('counts each add as a view, so failed adds have a limit too', async () => {
     const { user, cookie } = await signedIn()
-    for (let i = 0; i < REPO_VIEW_LIMIT.max; i++) takeView(user.id)
+    await fillPace('repo-view', String(user.id), REPO_VIEW_LIMIT.max)
     expect(await answer(await add(cookie, 'https://github.com/folio-test/nothing-here'))).toEqual([429, 'limited'])
     expect(asked()).toBe(0)
   })
@@ -518,7 +517,7 @@ describe('reading', () => {
     const state = await repoViewState(get('/', cookie), repo.id, '', 'preview', { fetch: busy })
     expect(state).toMatchObject({ state: 'busy' })
     resetGitHub()
-    for (let i = 0; i < REPO_VIEW_LIMIT.max; i++) takeView(user.id)
+    await fillPace('repo-view', String(user.id), REPO_VIEW_LIMIT.max)
     expect(await view(cookie, repo.id)).toEqual({ state: 'limited' })
     expect(await repoFolderState(get('/', cookie), repo.id, '', options)).toEqual({ state: 'limited' })
     expect((await rawOf(cookie, repo.id, 'docs/img/logo.png')).status).toBe(429)

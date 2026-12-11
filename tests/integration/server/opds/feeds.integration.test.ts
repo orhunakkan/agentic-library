@@ -1,5 +1,4 @@
 import { afterAll, beforeEach, describe, expect } from 'vitest'
-import { resetApiPacing, takeApiRead } from '~/server/api/pacing'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import {
@@ -11,6 +10,7 @@ import {
 } from '~/server/opds/feeds'
 import { handleOpdsCover, handleOpdsDownload } from '~/server/opds/files'
 import { createOpdsKey, revokeOpdsKey } from '~/server/opds/keys'
+import { takePace } from '~/server/pace'
 import { BOOK_DOWNLOAD_LIMIT } from '~/server/rate-limit'
 import { hashToken, newOpdsKey, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
@@ -19,6 +19,7 @@ import { sniffImage } from '~/shared/import/image'
 import { OPDS_ACQUISITION, OPDS_NAVIGATION } from '~/shared/opds/atom'
 import { readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
+import { fillPace } from '../../../support/server/pace'
 import { spend } from '../../../support/server/quota'
 import { testUser } from '../../../support/server/users'
 
@@ -26,9 +27,7 @@ afterAll(async () => {
   await closeDb()
 })
 
-beforeEach(() => {
-  resetApiPacing()
-})
+beforeEach(() => {})
 
 const origin = getConfig().appOrigin
 const db = () => getDb()
@@ -124,13 +123,13 @@ describe('signing in to /opds', () => {
 
   it('shares the API’s 600 reads an hour, answering 429 with Retry-After past them', async () => {
     const ada = await reader()
-    for (let i = 0; i < 599; i++) takeApiRead(ada.id)
+    await fillPace('api-read', String(ada.id), 599)
     expect((await handleOpdsRoot(get('/opds', ada))).status).toBe(200)
     const response = await handleOpdsBooks(get('/opds/books', ada))
     expect(response.status).toBe(429)
     expect(Number(response.headers.get('retry-after'))).toBeGreaterThan(0)
     expect(response.headers.get('cache-control')).toBe('private, no-store')
-    expect(takeApiRead(ada.id)).not.toBeNull()
+    expect(await takePace(getDb(), 'api-read', String(ada.id))).not.toBeNull()
   })
 })
 

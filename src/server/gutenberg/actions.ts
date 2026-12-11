@@ -9,10 +9,12 @@ import {
 } from '../../shared/gutenberg/contract.ts'
 import { noStoreJson } from '../auth.ts'
 import { getConfig } from '../config.ts'
+import type { Pool } from '../db.ts'
 import type { OutboundProblem } from '../outbound.ts'
+import { takePace } from '../pace.ts'
 import { signedInEndpoints } from '../signed-in.ts'
 import { fetchEpub, type GutenbergOptions, searchBooks } from './client.ts'
-import { enterDownload, type GutenbergKind, takeGutenberg } from './pacing.ts'
+import { enterDownload, type GutenbergKind } from './pacing.ts'
 
 /**
  * The books page's search of Project Gutenberg, and the download of the book a reader picks. Nothing is stored and
@@ -38,16 +40,16 @@ function failure(problem: OutboundProblem): Response {
 const isOff = () => getConfig().gutenbergBase === null
 const notThere = () => noStoreJson(404, { error: 'not_found' })
 
-function limited(kind: GutenbergKind, userId: number): Response | null {
-  const retryAt = takeGutenberg(kind, userId)
+async function limited(db: Pool, kind: GutenbergKind, userId: number): Promise<Response | null> {
+  const retryAt = await takePace(db, kind === 'search' ? 'gutenberg-search' : 'gutenberg-file', String(userId))
   return retryAt ? fail(429, 'limited', { retryAt: retryAt.toISOString() }) : null
 }
 
 /** `POST /account/books/gutenberg/search`: one page of Gutenberg's search, `{ books, next }`. */
 export async function handleGutenbergSearch(request: Request, options: GutenbergOptions = {}): Promise<Response> {
   if (isOff()) return notThere()
-  return gutenberg.serve(GUTENBERG_SEARCH, request, { log: 'gutenberg search' }, async ({ session, input }) => {
-    const refused = limited('search', session.userId)
+  return gutenberg.serve(GUTENBERG_SEARCH, request, { log: 'gutenberg search' }, async ({ session, db, input }) => {
+    const refused = await limited(db, 'search', session.userId)
     if (refused) return refused
     const found = await searchBooks(input.query, input.page, { signal: request.signal, ...options })
     return found.ok ? { status: 200, answer: found.value } : failure(found.problem)
@@ -97,31 +99,35 @@ function sentThenFreed(bytes: Uint8Array<ArrayBuffer>, release: () => void): Rea
 /** `POST /account/books/gutenberg/file`: the EPUB of the book `{ id }`, for the reader's browser to import. */
 export async function handleGutenbergFile(request: Request, options: GutenbergOptions = {}): Promise<Response> {
   if (isOff()) return notThere()
-  return gutenberg.post(request, { log: 'gutenberg file', parse: GUTENBERG_FILE.parse }, async ({ session, input }) => {
-    /** A place first, so a busy answer doesn't count against the reader's hour. */
-    const release = enterDownload()
-    if (!release) return fail(503, 'busy')
-    try {
-      const refused = limited('file', session.userId)
-      if (refused) {
+  return gutenberg.post(
+    request,
+    { log: 'gutenberg file', parse: GUTENBERG_FILE.parse },
+    async ({ session, db, input }) => {
+      /** A place first, so a busy answer doesn't count against the reader's hour. */
+      const release = enterDownload()
+      if (!release) return fail(503, 'busy')
+      try {
+        const refused = await limited(db, 'file', session.userId)
+        if (refused) {
+          release()
+          return refused
+        }
+        const epub = await fetchEpub(input.id, { signal: request.signal, ...options })
+        if (!epub.ok) {
+          release()
+          return failure(epub.problem)
+        }
+        return new Response(sentThenFreed(epub.value, release), {
+          headers: {
+            ...FILE_HEADERS,
+            'content-length': String(epub.value.length),
+            'content-disposition': `attachment; filename="${gutenbergFileName(input.id)}"`,
+          },
+        })
+      } catch (error) {
         release()
-        return refused
+        throw error
       }
-      const epub = await fetchEpub(input.id, { signal: request.signal, ...options })
-      if (!epub.ok) {
-        release()
-        return failure(epub.problem)
-      }
-      return new Response(sentThenFreed(epub.value, release), {
-        headers: {
-          ...FILE_HEADERS,
-          'content-length': String(epub.value.length),
-          'content-disposition': `attachment; filename="${gutenbergFileName(input.id)}"`,
-        },
-      })
-    } catch (error) {
-      release()
-      throw error
-    }
-  })
+    },
+  )
 }

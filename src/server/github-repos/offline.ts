@@ -117,7 +117,7 @@ async function openForOffline(
   const row = await findRepo(db, userId, id)
   if (!row || row.commitSha === EMPTY_COMMIT) return { ok: false, response: notFound() }
   if (commit !== undefined && commit !== row.commitSha) return { ok: false, response: fail(409, 'changed') }
-  if (takeView(userId)) return { ok: false, response: fail(429, 'limited') }
+  if (await takeView(userId)) return { ok: false, response: fail(429, 'limited') }
   const tree = await loadTree(treeKey(row), options)
   if (!tree.ok) return { ok: false, response: tree.problem === 'not-found' ? notFound() : githubFailure(tree) }
   return { ok: true, row, tree: tree.value }

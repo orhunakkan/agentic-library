@@ -12,13 +12,14 @@ import {
 import { exactly, isObject, isOneOf, only } from '../../shared/lib/json-shape.ts'
 import { isUuid } from '../../shared/uuid.ts'
 import { fetchOptions, PROBLEM_STATUSES } from '../articles/actions.ts'
-import { enter, takeFetch } from '../articles/pacing.ts'
+import { enter } from '../articles/pacing.ts'
 import { decodePage } from '../articles/page.ts'
 import { type FeedFetchResult, fetchFeed, looksLikeHtml, type WebFetchOptions } from '../articles/web-fetch.ts'
 import { recordEvent } from '../audit.ts'
 import { noStoreJson, requestIp, seeOther } from '../auth.ts'
 import { imageBytesUsed } from '../book-images/store.ts'
 import { getConfig } from '../config.ts'
+import { takePace } from '../pace.ts'
 import { take } from '../quota.ts'
 import { signedInEndpoints, signedInForm, signedInRead } from '../signed-in.ts'
 import { feedLinks } from './discover.ts'
@@ -140,7 +141,7 @@ export function handleFeedFollow(request: Request, extra: WebFetchOptions = {}):
     { log: 'feed follow', parse: (value) => parseFollow(value, options) },
     async ({ session, db, input }) => {
       const { userId } = session
-      const retryAt = takeFetch('page', userId)
+      const retryAt = await takePace(db, 'article-page', String(userId))
       if (retryAt) return fail(429, 'limited', { retryAt: retryAt.toISOString() })
       const followed = await findFeedId(db, userId, input.href)
       if (followed) return fail(409, 'exists', { id: followed })

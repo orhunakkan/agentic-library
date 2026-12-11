@@ -13,7 +13,6 @@ import { closeDb, getDb } from '~/server/db'
 import { handleRepoAction, handleRepoAdd, reposState } from '~/server/github-repos/actions'
 import { resetRendered } from '~/server/github-repos/files'
 import { resetGitHub } from '~/server/github-repos/github'
-import { resetPacing } from '~/server/github-repos/pacing'
 import { resetTrees } from '~/server/github-repos/trees'
 import { EMPTY_COMMIT } from '~/server/github-repos/view'
 import { REPO_ADD_LIMIT, REPO_REFRESH_LIMIT } from '~/server/rate-limit'
@@ -40,7 +39,6 @@ beforeEach(() => {
   resetGitHubStub()
   resetTrees()
   resetRendered()
-  resetPacing()
 })
 
 let users = 0

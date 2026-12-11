@@ -1,7 +1,7 @@
 import '@tanstack/react-start/server-only'
-import { takeApiRead } from '../api/pacing.ts'
 import { NO_STORE, noStoreText, retryAfterHeader } from '../auth.ts'
 import { getDb, isDatabaseConfigured, type Pool } from '../db.ts'
+import { takePace } from '../pace.ts'
 import { logError } from '../redact.ts'
 import { hashToken } from '../security.ts'
 import { parseBasic } from './basic.ts'
@@ -54,7 +54,7 @@ async function answer(request: Request, log: string, work: (ctx: OpdsContext) =>
     const db = getDb()
     const owner = await findOpdsKey(db, hashToken(credentials.key))
     if (!owner || owner.username !== credentials.username) return challenge()
-    const retryAt = takeApiRead(owner.userId)
+    const retryAt = await takePace(db, 'api-read', String(owner.userId))
     if (retryAt) return limited(retryAt)
     return await work({ db, owner, url: new URL(request.url) })
   } catch (error) {

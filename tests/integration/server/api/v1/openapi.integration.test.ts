@@ -1,6 +1,5 @@
-import { afterAll, beforeEach, describe, expect } from 'vitest'
+import { afterAll, describe, expect } from 'vitest'
 import { handleTokenCreate, handleTokenList, handleTokenRevoke } from '~/server/access-tokens/actions'
-import { resetApiPacing, takeApiRead } from '~/server/api/pacing'
 import { handleBook, handleBooks } from '~/server/api/v1/books'
 import { handleCards } from '~/server/api/v1/cards'
 import { handleHighlights } from '~/server/api/v1/highlights'
@@ -18,6 +17,7 @@ import type { NotePage } from '~/shared/notes/format'
 import { apiReader, get, origin } from '../../../../support/server/api'
 import { readyAudiobook, readyEbook } from '../../../../support/server/audiobooks'
 import { it, raw } from '../../../../support/server/db-test'
+import { fillPace } from '../../../../support/server/pace'
 
 /**
  * Every endpoint the OpenAPI document describes, called as a reader with something of each kind, its answer parsed
@@ -28,8 +28,6 @@ import { it, raw } from '../../../../support/server/db-test'
 afterAll(async () => {
   await closeDb()
 })
-
-beforeEach(resetApiPacing)
 
 const PASSWORD = 'a long enough passphrase for tests'
 const CHEAP = { memory: 1024, passes: 1, parallelism: 1 }
@@ -145,7 +143,7 @@ describe('the answers, against the OpenAPI document', () => {
     const signedOut = await handleCards(get('/api/v1/cards'))
     expect(signedOut.headers.get('www-authenticate')).toBe('Bearer')
     expect(await parsed('/api/v1/cards', 'get', signedOut)).toEqual({ error: 'signed_out' })
-    for (let i = 0; i < API_READ_LIMIT.max; i++) takeApiRead(user.id)
+    await fillPace('api-read', String(user.id), API_READ_LIMIT.max)
     const limited = await handleNotes(get('/api/v1/notes', { bearer: token }))
     expect(Number(limited.headers.get('retry-after'))).toBeGreaterThanOrEqual(1)
     expect(await parsed('/api/v1/notes', 'get', limited)).toEqual({ error: 'limited', retryAt: expect.any(String) })

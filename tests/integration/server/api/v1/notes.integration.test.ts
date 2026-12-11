@@ -1,5 +1,4 @@
-import { afterAll, beforeEach, describe, expect } from 'vitest'
-import { resetApiPacing } from '~/server/api/pacing'
+import { afterAll, describe, expect } from 'vitest'
 import { handleNote, handleNotes } from '~/server/api/v1/notes'
 import { closeDb } from '~/server/db'
 import type { NotePage } from '~/shared/notes/format'
@@ -9,8 +8,6 @@ import { it, raw } from '../../../../support/server/db-test'
 afterAll(async () => {
   await closeDb()
 })
-
-beforeEach(resetApiPacing)
 
 const PAGE: NotePage = {
   version: 1,

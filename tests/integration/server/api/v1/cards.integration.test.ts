@@ -1,5 +1,4 @@
-import { afterAll, beforeEach, describe, expect } from 'vitest'
-import { resetApiPacing } from '~/server/api/pacing'
+import { afterAll, describe, expect } from 'vitest'
 import { handleCards } from '~/server/api/v1/cards'
 import { closeDb } from '~/server/db'
 import type { ApiCard, ApiPage } from '~/shared/api/v1'
@@ -11,8 +10,6 @@ import { it, raw } from '../../../../support/server/db-test'
 afterAll(async () => {
   await closeDb()
 })
-
-beforeEach(resetApiPacing)
 
 async function page(token: string, query = ''): Promise<ApiPage<ApiCard>> {
   const response = await handleCards(get(`/api/v1/cards${query}`, { bearer: token }))

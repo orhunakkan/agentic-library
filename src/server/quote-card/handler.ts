@@ -6,8 +6,8 @@ import { COVER_HEADERS } from '../book-details/actions.ts'
 import { renderCardPng } from '../card-image.ts'
 import { getDb, isDatabaseConfigured } from '../db.ts'
 import { highlightQuote } from '../highlights/resolve.ts'
+import { takePace } from '../pace.ts'
 import { logError } from '../redact.ts'
-import { takeQuoteCard } from './pacing.ts'
 import { renderQuoteSvg } from './svg.ts'
 
 /** The longest a card's file name may be before "-quote.png". */
@@ -42,7 +42,7 @@ export async function handleQuoteCard(request: Request, id: string): Promise<Res
   try {
     const quote = await highlightQuote(getDb(), session.userId, id)
     if (!quote) return noStoreText(404, 'Not found')
-    const retryAt = takeQuoteCard(session.userId)
+    const retryAt = await takePace(getDb(), 'quote-card', String(session.userId))
     if (retryAt) return limited(retryAt)
     const png = renderCardPng(renderQuoteSvg(quote), 1080)
     const disposition = new URL(request.url).searchParams.get('download') === '1' ? 'attachment' : 'inline'

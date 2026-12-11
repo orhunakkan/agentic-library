@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { afterAll, beforeEach, describe, expect } from 'vitest'
+import { afterAll, describe, expect } from 'vitest'
 import { refFor } from '~/server/books/ref'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
@@ -12,7 +12,6 @@ import {
   handleNotesPageColor,
 } from '~/server/notes/actions'
 import { getLink } from '~/server/notes/links'
-import { resetPacing } from '~/server/notes/pacing'
 import { getNotesPageColor } from '~/server/notes/store'
 import { NOTE_SAVE_LIMIT } from '~/server/rate-limit'
 import { hashToken, newSessionToken } from '~/server/security'
@@ -39,8 +38,6 @@ const db = () => getDb()
 afterAll(async () => {
   await closeDb()
 })
-
-beforeEach(resetPacing)
 
 const origin = getConfig().appOrigin
 const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'

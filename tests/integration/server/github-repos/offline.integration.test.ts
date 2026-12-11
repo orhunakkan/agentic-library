@@ -5,7 +5,6 @@ import { handleRepoAdd } from '~/server/github-repos/actions'
 import { resetRendered } from '~/server/github-repos/files'
 import { resetGitHub } from '~/server/github-repos/github'
 import { handleRepoOfflineBatch, handleRepoOfflinePlan } from '~/server/github-repos/offline'
-import { resetPacing, takeView } from '~/server/github-repos/pacing'
 import { resetTrees } from '~/server/github-repos/trees'
 import { REPO_VIEW_LIMIT } from '~/server/rate-limit'
 import { hashToken, newSessionToken } from '~/server/security'
@@ -21,6 +20,7 @@ import {
 import { MOVING_FIRST, SAMPLE_COMMIT } from '../../../stubs/github/fixture'
 import { githubStubFetch, githubStubState, resetGitHubStub } from '../../../stubs/github-stub'
 import { it } from '../../../support/server/db-test'
+import { fillPace } from '../../../support/server/pace'
 import { testUser } from '../../../support/server/users'
 
 const db = () => getDb()
@@ -34,7 +34,6 @@ beforeEach(() => {
   resetGitHubStub()
   resetTrees()
   resetRendered()
-  resetPacing()
 })
 
 const origin = getConfig().appOrigin
@@ -240,7 +239,7 @@ describe('both endpoints', () => {
     const { user, cookie } = await signedIn()
     const repo = await added(cookie)
     /** Adding the repository took one view. */
-    for (let i = 0; i < REPO_VIEW_LIMIT.max - 3; i++) takeView(user.id)
+    await fillPace('repo-view', String(user.id), REPO_VIEW_LIMIT.max - 3)
     expect((await planOf(cookie, repo.id)).status).toBe(200)
     expect((await batchOf(cookie, repo.id, { commit: SAMPLE_COMMIT, paths: ['README.md'] })).status).toBe(200)
     expect(await answer(await planOf(cookie, repo.id))).toEqual([429, 'limited'])

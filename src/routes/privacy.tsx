@@ -177,6 +177,10 @@ function PrivacyPage() {
           </li>
           <li>sign-in attempts, with the IP address, for 30 days;</li>
           <li>
+            the times of frequent requests, such as reads through the API, note saves and KOReader syncs, for a day, to
+            hold each to its limit; for a failed KOReader sign-in, with the IP address and username it gave;
+          </li>
+          <li>
             while you sign in with a passkey or single sign-on, or add a passkey, the IP address it started from, for up
             to two hours;
           </li>

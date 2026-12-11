@@ -5,7 +5,6 @@ import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { handleNoteCreate } from '~/server/notes/actions'
 import { handleNoteAi } from '~/server/notes/ai-actions'
-import { resetPacing } from '~/server/notes/pacing'
 import { pageImage } from '~/server/notes/page-image'
 import { saveNotePage } from '~/server/notes/store'
 import { NOTE_AI_LIMIT } from '~/server/rate-limit'
@@ -33,7 +32,6 @@ afterAll(async () => {
 })
 
 beforeEach(() => {
-  resetPacing()
   vi.mocked(pageImage).mockClear()
 })
 

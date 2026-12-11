@@ -17,9 +17,9 @@ import { NO_STORE, noStoreJson } from '../auth.ts'
 import { openTextBook } from '../books/book.ts'
 import type { Db, Pool } from '../db.ts'
 import { highlightInBook } from '../highlights/resolve.ts'
+import { takePace } from '../pace.ts'
 import { signedInEndpoints } from '../signed-in.ts'
 import { unlinkNote } from './links.ts'
-import { takeSave } from './pacing.ts'
 import {
   createNote,
   deleteNote,
@@ -48,8 +48,8 @@ const { fail } = notes
 const noteId = (id: string) => () => (isUuid(id) ? undefined : fail(404, 'not_found'))
 
 /** Refuses a write past the reader's saves for the minute, saying when the next is allowed. */
-function overPace(userId: number): Response | null {
-  const retryAt = takeSave(userId)
+async function overPace(db: Pool, userId: number): Promise<Response | null> {
+  const retryAt = await takePace(db, 'note-save', String(userId))
   return retryAt ? fail(429, 'limited', { retryAt: retryAt.toISOString() }) : null
 }
 
@@ -85,7 +85,7 @@ async function resolveLink(
 
 export const handleNoteCreate = (request: Request) =>
   notes.serve(NOTE_CREATE, request, { log: 'note create' }, async ({ session, db, input }) => {
-    const limited = overPace(session.userId)
+    const limited = await overPace(db, session.userId)
     if (limited) return limited
     const link = input.link ? await resolveLink(db, session.userId, input.link) : null
     if (link === 'not_found') return fail(404, 'not_found')
@@ -118,7 +118,7 @@ async function changeNote(db: Pool, userId: number, id: string, input: NoteChang
 
 export const handleNoteChange = (request: Request, id: string) =>
   notes.serve(noteChange(id), request, { log: 'note change', before: noteId(id) }, async ({ session, db, input }) => {
-    const limited = overPace(session.userId)
+    const limited = await overPace(db, session.userId)
     if (limited) return limited
     const saved = await changeNote(db, session.userId, id, input)
     if (saved === 'missing') return fail(404, 'not_found')
