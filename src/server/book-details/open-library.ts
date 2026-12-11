@@ -1,7 +1,9 @@
 import '@tanstack/react-start/server-only'
 import { KB, MB } from '../../shared/import/limits.ts'
 import { getConfig } from '../config.ts'
+import { getDb } from '../db.ts'
 import { answerCache, fetchCapped, folioUserAgent, type OutboundProblem } from '../outbound.ts'
+import { takeTurn } from '../outbound-turns.ts'
 import type { LookupQuery } from './input.ts'
 import { MAX_MATCHES, type OpenLibraryMatch, parseSearch, parseWork } from './open-library-parse.ts'
 
@@ -22,20 +24,22 @@ const CACHE_MAX = 200
 
 const spacing = () => (getConfig().openLibraryContact ? 334 : 1000)
 
-let nextStart = 0
 const cache = answerCache(CACHE_MS, CACHE_MAX)
 
 export function resetOpenLibrary(): void {
-  nextStart = 0
   cache.clear()
 }
 
-async function takeTurn(): Promise<boolean> {
-  const now = Date.now()
-  const start = Math.max(now, nextStart)
-  if (start - now > MAX_WAIT_MS) return false
-  nextStart = start + spacing()
-  if (start > now) await new Promise((resolve) => setTimeout(resolve, start - now))
+/**
+ * Waits for this request's turn, shared by every app process (`outbound-turns.ts`), so Open Library sees at most one
+ * request a spacing from Folio; false when the turn is over 5 s away.
+ */
+async function waitTurn(): Promise<boolean> {
+  const now = new Date()
+  const start = await takeTurn(getDb(), 'open-library', { spacingMs: spacing(), maxWaitMs: MAX_WAIT_MS }, now)
+  if (!start) return false
+  const wait = start.getTime() - now.getTime()
+  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
   return true
 }
 
@@ -54,7 +58,7 @@ async function request(
   max: number,
   options: OpenLibraryOptions,
 ): Promise<OpenLibraryResult<Uint8Array>> {
-  if (!(await takeTurn())) return { ok: false, problem: 'busy' }
+  if (!(await waitTurn())) return { ok: false, problem: 'busy' }
   const answer = await fetchCapped(url, {
     accept,
     maxBytes: max,

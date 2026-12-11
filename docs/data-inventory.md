@@ -114,6 +114,7 @@ How to read the columns:
 | Table | What it holds | Personal | Kept | Deleting the account | In the download |
 | --- | --- | --- | --- | --- | --- |
 | `task_runs` | Each scheduled task's last start, success and failure, with the last error, redacted | No | One row per task, replaced at each run | Not linked to accounts | No |
+| `outbound_turns` | When the next request to Open Library or Project Gutenberg may start, one row a site, so every process keeps to their rate together | No | One row per site, replaced at each request | Not linked to accounts | No |
 | `schema_migrations` | Which migrations ran, with their checksums. Made by `scripts/db/migrate.ts`, not by a migration | No | For good | Not linked to accounts | No |
 
 ## Outside the database

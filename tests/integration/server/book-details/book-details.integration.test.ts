@@ -27,6 +27,7 @@ import { sniffImage } from '~/shared/import/image'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { openLibraryStub, STUB_COVERS, STUB_TITLES } from '../../../stubs/open-library-stub'
 import { brokenPool } from '../../../support/server/broken-db'
+import { forgetTurns, turnAt } from '../../../support/server/pace'
 import { spend } from '../../../support/server/quota'
 import { testUser } from '../../../support/server/users'
 
@@ -540,8 +541,9 @@ interface Match {
 }
 
 describe('looking up a book', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     resetOpenLibrary()
+    await forgetTurns()
     sent.length = 0
   })
 
@@ -621,6 +623,7 @@ describe('looking up a book', () => {
     const cookie = await signIn(user.id)
     const answer = async (title: string) => {
       resetOpenLibrary()
+      await forgetTurns()
       const res = await lookup(cookie, { book: bookId, title })
       return [res.status, await res.json()]
     }
@@ -637,8 +640,9 @@ describe('looking up a book', () => {
 })
 
 describe('applying a match', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     resetOpenLibrary()
+    await forgetTurns()
     sent.length = 0
   })
 
@@ -649,6 +653,7 @@ describe('applying a match', () => {
     const cookie = await signIn(user.id)
     await lookup(cookie, { book: bookId, title: 'Pride and Prejudice' })
     resetOpenLibrary()
+    await forgetTurns()
     const res = await apply(cookie, bookId, body)
     expect(res.status).toBe(200)
     const answer = (await res.json()) as { changed: Record<string, boolean>; cover: { src: string; source: string } }
@@ -682,6 +687,7 @@ describe('applying a match', () => {
     await upload(cookie, bookId, image('wide.png'), 'image/png')
     await lookup(cookie, { book: bookId, isbn: '9780141439518' })
     resetOpenLibrary()
+    await forgetTurns()
     const res = await apply(cookie, bookId, { ...body, useCover: false })
     expect(((await res.json()) as { changed: object }).changed).toEqual({
       description: true,
@@ -717,6 +723,7 @@ describe('applying a match', () => {
     const within = await apply(cookie, bookId, { ...body, coverId: STUB_COVERS.redirect, useDescription: false })
     expect(await within.json()).toMatchObject({ changed: { cover: true } })
     resetOpenLibrary()
+    await forgetTurns()
     const away = await apply(cookie, bookId, { ...body, coverId: STUB_COVERS.away })
     expect(await away.json()).toMatchObject({ coverProblem: 'cover-failed' })
     const missing = await apply(cookie, bookId, { ...body, coverId: STUB_COVERS.missing })
@@ -753,35 +760,36 @@ describe('applying a match', () => {
 })
 
 describe('Open Library pacing', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     resetOpenLibrary()
+    await forgetTurns()
     sent.length = 0
   })
   afterEach(() => {
     vi.useRealTimers()
   })
 
-  it('starts two requests at least a second apart, and answers busy past a 5 s queue', async () => {
-    vi.useFakeTimers()
+  it('waits for the turn every process shares in Postgres, and answers busy when it is over 5 s away', async () => {
     const started: number[] = []
     const timed = ((input: RequestInfo | URL, init?: RequestInit) => {
       started.push(Date.now())
       return stubFetch(input, init)
     }) as typeof fetch
-    const queries = Array.from({ length: 7 }, (_, i) =>
-      search({ by: 'title', title: `Book ${i}`, author: '' }, { fetch: timed }),
-    )
-    await vi.advanceTimersByTimeAsync(7000)
-    const results = await Promise.all(queries)
-    expect(started.slice(1).map((t, i) => t - (started[i] as number))).toEqual([1000, 1000, 1000, 1000, 1000])
-    expect(results.slice(0, 6).every((r) => r.ok)).toBe(true)
-    expect(results[6]).toEqual({ ok: false, problem: 'busy' })
-    expect(started).toHaveLength(6)
+    const query = { by: 'title', title: 'Agent', author: '' } as const
+    await turnAt('open-library', Date.now() + 6000)
+    expect(await search(query, { fetch: timed })).toEqual({ ok: false, problem: 'busy' })
+    expect(started).toEqual([])
+    const turn = Date.now() + 300
+    await turnAt('open-library', turn)
+    expect((await search(query, { fetch: timed })).ok).toBe(true)
+    expect(started[0]).toBeGreaterThanOrEqual(turn)
   })
 
   it('gives up on an answer after 8 s', async () => {
     vi.useFakeTimers()
     const pending = search({ by: 'title', title: STUB_TITLES.slow, author: '' }, { fetch: stubFetch })
+    /** It takes its turn from Postgres first, so the clock moves only once the request has gone out. */
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
     await vi.advanceTimersByTimeAsync(8000)
     expect(await pending).toEqual({ ok: false, problem: 'unavailable' })
   })

@@ -16,7 +16,7 @@ import { GUTENBERG_FILE_LIMIT, GUTENBERG_SEARCH_LIMIT } from '~/server/rate-limi
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { gutenbergStub, STUB_BOOKS, STUB_EPUB, STUB_QUERIES } from '../../../stubs/gutenberg-stub'
-import { fillPace } from '../../../support/server/pace'
+import { fillPace, forgetTurns } from '../../../support/server/pace'
 import { testUser } from '../../../support/server/users'
 
 const config = getConfig()
@@ -30,8 +30,9 @@ const stubFetch = ((input: RequestInfo | URL, init?: RequestInit) => {
 }) as typeof fetch
 const options = { fetch: stubFetch }
 
-beforeEach(() => {
+beforeEach(async () => {
   resetGutenberg()
+  await forgetTurns()
   resetGutenbergPacing()
 })
 afterEach(() => {
@@ -185,6 +186,7 @@ describe('POST /account/books/gutenberg/file', () => {
     expect(sent.map((r) => r.status)).toEqual([200, 200])
     await Promise.all(sent.map((r) => r.arrayBuffer()))
     resetGutenberg()
+    await forgetTurns()
     expect((await file(third.cookie, { id: 161 })).status).toBe(200)
   })
 
