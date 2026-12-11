@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { ToastProvider } from '~/client/components/Toast'
 import { AskPanel } from '~/client/features/ask/AskPanel'
-import { failureText, PROBLEM_TEXT } from '~/client/features/ask/ask-problems'
+import { failureMessage, PROBLEM_MESSAGES } from '~/client/features/ask/ask-problems'
 import { HISTORY_OFFER_KEY } from '~/client/features/ask/history'
 import { PROMPTS_HINT } from '~/client/features/ask/prompts'
-import { REMIND, TUTOR_QUESTION } from '~/client/features/ask/suggestions'
+import { FLASHCARDS_QUESTION, QUIZ_QUESTION, REMIND, TUTOR_QUESTION } from '~/client/features/ask/suggestions'
 import { clearUnsavedThreads, loadThread, threadKey } from '~/client/features/ask/thread-store'
 import { useAsk } from '~/client/features/ask/use-ask'
 import type { AskSetup } from '~/server/ask/setup'
@@ -14,10 +14,12 @@ import type { AskEvent, QuizQuestion } from '~/shared/ask/events'
 import type { Thread } from '~/shared/ask/thread'
 import { buildReaderView, positionOf } from '~/shared/content/reader-view'
 import { aiModelName } from '~/shared/lib/ai-models'
+import { isObject as isRecord } from '~/shared/lib/json-shape'
 import '~/client/styles/app.css'
 import { chapterFixture, metaFor } from '../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
+import { type TestLocale, testI18n, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 
 /** Which model and key the reader has, as the server function reports it. The panel asks for it when it opens. */
@@ -70,6 +72,9 @@ const ENDPOINT: AskSetup = {
   provider: 'compatible',
 }
 
+/** English as the panel shows it, to find a problem's sentence by its message. */
+const english = testI18n('en')
+
 const CITATION = { pageHref: '/read/essays/history/1', label: 'Ch. 1 · p. 1', citedText: 'h1' }
 
 function Harness({
@@ -78,6 +83,7 @@ function Harness({
   onClose,
   width,
   active = true,
+  title = 'Ask this book',
 }: {
   signedIn: boolean
   initialQuote: string | null
@@ -86,17 +92,19 @@ function Harness({
   width?: number
   /** Whether the panel is open; the reader keeps its sidebar's panel mounted while closed. */
   active?: boolean
+  /** The sidebar's name and heading, which the reader gives the panel. */
+  title?: string
 }) {
   const ask = useAsk(VIEW.book.slug, positionOf(VIEW), { signedIn, active })
   const [quote, setQuote] = useState(initialQuote)
   return (
     <ToastProvider>
-      <aside aria-label="Ask this book" style={width ? { width } : undefined}>
+      <aside aria-label={title} style={width ? { width } : undefined}>
         <AskPanel
           view={VIEW}
           signedIn={signedIn}
           ask={ask}
-          heading={<h2>Ask this book</h2>}
+          heading={<h2>{title}</h2>}
           onClose={onClose}
           currentHref={VIEW.canonicalPath}
           quote={quote}
@@ -384,7 +392,7 @@ describe('AskPanel', () => {
       /** The essays' first chapter has no earlier chapter to recap. */
       await expect.element(panel.getByRole('button', { name: 'Recap the book so far' })).not.toBeInTheDocument()
       /** The hint is plain text before its link. */
-      await expect.element(panel.getByText(PROMPTS_HINT, { exact: false })).toBeVisible()
+      await expect.element(panel.getByText(english._(PROMPTS_HINT), { exact: false })).toBeVisible()
       await expect
         .element(panel.getByRole('link', { name: 'Your prompts' }))
         .toHaveAttribute('href', '/account/prompts')
@@ -441,7 +449,7 @@ describe('AskPanel', () => {
       await panel.getByRole('button', { name: 'Make flashcards from this chapter so far' }).click()
       await expect.element(thread.getByText('Writing your flashcards…')).toBeVisible()
       stream.send({ type: 'done', stop: 'end_turn' })
-      await expect.element(alert.getByText(PROBLEM_TEXT.failed)).toBeVisible()
+      await expect.element(alert.getByText(english._(PROBLEM_MESSAGES.failed))).toBeVisible()
       await expect.element(alert.getByRole('button', { name: 'Retry' })).toBeVisible()
     })
 
@@ -570,7 +578,7 @@ describe('AskPanel', () => {
       const stream = streamNextAnswer()
       await askByTyping('Why?')
       stream.send({ type: 'error', code: 'unreachable' })
-      await expect.element(alert.getByText(PROBLEM_TEXT.unreachable)).toBeVisible()
+      await expect.element(alert.getByText(english._(PROBLEM_MESSAGES.unreachable))).toBeVisible()
     })
   })
 
@@ -578,7 +586,7 @@ describe('AskPanel', () => {
     it('asks a signed-out reader to sign in, and returns them here after', async () => {
       await openPanel({ signedIn: false })
       /** The reason is plain text above the link. */
-      await expect.element(panel.getByText(PROBLEM_TEXT.signed_out)).toBeVisible()
+      await expect.element(panel.getByText(english._(PROBLEM_MESSAGES.signed_out))).toBeVisible()
       const signIn = panel.getByRole('link', { name: 'Sign in' })
       await expect.element(signIn).toHaveAttribute('href', `/login?next=${encodeURIComponent(VIEW.canonicalPath)}`)
       await expect.element(questionBox).not.toBeInTheDocument()
@@ -595,7 +603,7 @@ describe('AskPanel', () => {
 
     it('asks for an API key for the chosen model’s provider', async () => {
       await openPanel({ setup: { ...CLAUDE, hasKey: false } })
-      await expect.element(panel.getByText(PROBLEM_TEXT.no_key)).toBeVisible()
+      await expect.element(panel.getByText(english._(PROBLEM_MESSAGES.no_key))).toBeVisible()
       await expect
         .element(panel.getByRole('link', { name: 'Add an API key' }))
         .toHaveAttribute('href', '/account/api-keys')
@@ -623,7 +631,7 @@ describe('AskPanel', () => {
       await openReadyPanel()
       fetchSpy.mockResolvedValueOnce(json(429, { error: 'limit', retryAt }))
       await askByTyping('One more')
-      await expect.element(alert.getByText(failureText('limit', retryAt))).toBeVisible()
+      await expect.element(alert.getByText(english._(failureMessage('limit', retryAt)))).toBeVisible()
       await expect.element(alert.getByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
       await expect.element(sendButton).toBeVisible()
     })
@@ -633,7 +641,7 @@ describe('AskPanel', () => {
       const busy = streamNextAnswer()
       await askByTyping('Are you there?')
       busy.send({ type: 'error', code: 'busy' })
-      await expect.element(alert.getByText(PROBLEM_TEXT.busy)).toBeVisible()
+      await expect.element(alert.getByText(english._(PROBLEM_MESSAGES.busy))).toBeVisible()
 
       const answer = streamNextAnswer()
       await alert.getByRole('button', { name: 'Retry' }).click()
@@ -648,7 +656,7 @@ describe('AskPanel', () => {
       const stream = streamNextAnswer()
       await askByTyping('Hello?')
       stream.send({ type: 'error', code: 'key_rejected' })
-      await expect.element(alert.getByText(PROBLEM_TEXT.key_rejected)).toBeVisible()
+      await expect.element(alert.getByText(english._(PROBLEM_MESSAGES.key_rejected))).toBeVisible()
       await expect.element(alert.getByRole('link', { name: 'API keys' })).toHaveAttribute('href', '/account/api-keys')
       await expect.element(alert.getByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
     })
@@ -658,7 +666,7 @@ describe('AskPanel', () => {
       const stream = streamNextAnswer()
       await askByTyping('Something it won’t answer')
       stream.send({ type: 'done', stop: 'refusal' })
-      await expect.element(alert.getByText(PROBLEM_TEXT.refusal)).toBeVisible()
+      await expect.element(alert.getByText(english._(PROBLEM_MESSAGES.refusal))).toBeVisible()
     })
 
     it('fails an answer whose stream ends early, or that never arrives', async () => {
@@ -667,12 +675,12 @@ describe('AskPanel', () => {
       await askByTyping('Cut off')
       stream.send({ type: 'text', text: 'Half' })
       stream.end()
-      await expect.element(alert.getByText(PROBLEM_TEXT.failed)).toBeVisible()
+      await expect.element(alert.getByText(english._(PROBLEM_MESSAGES.failed))).toBeVisible()
 
       /** The stand-in server has no second answer set up, so the retry's request fails before it arrives. */
       await alert.getByRole('button', { name: 'Retry' }).click()
       await expect.poll(() => fetchSpy.mock.calls.filter(([input]) => input === ASK_URL)).toHaveLength(2)
-      await expect.element(alert.getByText(PROBLEM_TEXT.failed)).toBeVisible()
+      await expect.element(alert.getByText(english._(PROBLEM_MESSAGES.failed))).toBeVisible()
     })
   })
 
@@ -791,7 +799,7 @@ describe('AskPanel', () => {
           ],
         },
       })
-      await expect.element(panel.getByText(PROMPTS_HINT, { exact: false })).not.toBeInTheDocument()
+      await expect.element(panel.getByText(english._(PROMPTS_HINT), { exact: false })).not.toBeInTheDocument()
       const trigger = panel.getByRole('button', { name: 'Your prompts' })
       const menu = page.getByRole('menu', { name: 'Your prompts' })
 
@@ -1360,5 +1368,422 @@ describe('Quiz me on what I missed, under a quiz', () => {
     await expect.poll(() => quizMock.saveQuizResult.mock.calls.length).toBeGreaterThan(0)
     await expect.element(thread.getByRole('button', { name: 'Quiz me on what I missed' })).not.toBeInTheDocument()
     await expect.element(thread.getByRole('button', { name: 'New quiz' })).toBeVisible()
+  })
+})
+
+describe('the Ask panel’s text', () => {
+  /**
+   * The reader names the sidebar, not the panel, so the text tests give it an accented name: the pseudo-locale check
+   * then meets only the panel's own words.
+   */
+  const SIDEBAR = 'Àśķ ţĥĩś ƀōōķ'
+  const QUESTION = 'Ŵĥý đōēś ĥĩśţōŕý màţţēŕ?'
+  const ANSWER = 'Ēvēŕý mĩñđ ĩś ōñē mĩñđ.'
+  const KEEPING: AskSetup = { ...CLAUDE, keepAskHistory: true }
+  const PROMPTED: AskSetup = {
+    ...CLAUDE,
+    prompts: [
+      { id: 'plain', name: 'Ēxƥĺàĩñ ĺĩķē Ĩ’m ñēŵ', appliesTo: 'pages' },
+      { id: 'passage', name: 'Ŕēŵōŕđ ţĥĩś ƥàśśàĝē', appliesTo: 'passage' },
+    ],
+  }
+  const QUIZ: QuizQuestion[] = [
+    {
+      question: 'Ŵĥàţ ĩś ĥĩśţōŕý?',
+      choices: ['Ķĩñĝś', 'Ōñē mĩñđ', 'À ŵàŕ', 'À màƥ'],
+      answer: 1,
+      why: 'Ţĥē ēśśàý śàýś śō.',
+      citations: [CITATION],
+      source: { position: positionOf(VIEW), label: 'Ĉĥ. 1 · ƥ. 2' },
+    },
+    {
+      question: 'Ŵĥō ŵŕōţē ĩţ?',
+      choices: ['Ēmēŕśōñ', 'Ţĥōŕēàū', 'Ƥōē', 'Ŵĥĩţmàñ'],
+      answer: 0,
+      why: 'Ĩţ ĩś śĩĝñēđ.',
+      citations: [],
+      source: { position: positionOf(VIEW), label: 'Ĉĥ. 1 · ƥ. 2' },
+    },
+  ]
+  const RESULT = {
+    chapterIndex: 0,
+    chapterTitle: 'Ĥĩśţōŕý',
+    attempts: 2,
+    latest: {
+      id: '00000000-0000-4000-8000-000000000001',
+      correct: 2,
+      total: 5,
+      missed: 3,
+      createdAt: '2026-12-08T10:00:00.000Z',
+      label: 'Ĉĥ. 1 · ƥ. 1',
+    },
+    canFollowUp: true,
+  }
+
+  /** When asking works again after the hourly limit, which the panel writes as a time in the device's own zone. */
+  const RETRY_AT = '2026-11-26T15:30:00.000Z'
+
+  const textPanel = page.getByRole('complementary')
+
+  /** Opens the panel in `locale` as `setup`'s reader, and waits for the setup to arrive. */
+  async function openText(
+    locale: TestLocale,
+    { setup = CLAUDE, signedIn = true, quote = null }: { setup?: AskSetup; signedIn?: boolean; quote?: string | null },
+  ) {
+    setupMock.getAskSetup.mockResolvedValue(setup)
+    await mountAt(
+      VIEW.canonicalPath,
+      <Harness signedIn={signedIn} initialQuote={quote} onClose={vi.fn()} title={SIDEBAR} />,
+      { viewer: signedIn ? { username: 'ŕēàđēŕ' } : null, locale },
+    )
+    const settled = !setup.signedIn || !setup.hasKey ? 'ask-blocked' : 'ask-model'
+    await expect.element(textPanel.getByTestId(settled)).toBeVisible()
+  }
+
+  /** The suggestion with `key`, such as `quiz`, as a locator to press. */
+  function suggestion(key: string) {
+    const found = document.querySelector(`[data-testid="ask-suggestion"][data-key="${key}"]`)
+    if (!found) throw new Error(`No ${key} suggestion`)
+    return page.elementLocator(found)
+  }
+
+  const typed = async (question: string) => {
+    await textPanel.getByTestId('ask-question-input').fill(question)
+    await userEvent.keyboard('{Enter}')
+  }
+
+  /** Asks a question and lets its answer come in full, with a source. */
+  async function answered() {
+    const stream = streamNextAnswer()
+    await typed(QUESTION)
+    stream.send({ type: 'text', text: ANSWER }, { type: 'citation', ...CITATION }, { type: 'done', stop: 'end_turn' })
+    await expect.element(textPanel.getByTestId('ask-copy')).toBeVisible()
+  }
+
+  /** Asks for a quiz from the suggestions and lets it come; `picks` are the choices then made, question by question. */
+  async function quiz(picks: number[]) {
+    const stream = streamNextAnswer()
+    await suggestion('quiz').click()
+    stream.send({ type: 'quiz', span: 'two', questions: QUIZ }, { type: 'done', stop: 'end_turn' })
+    await expect.element(textPanel.getByTestId('quiz-heading')).toBeVisible()
+    for (const [i, choice] of picks.entries())
+      await textPanel.getByTestId('quiz-question').nth(i).getByTestId('quiz-choice').nth(choice).click()
+  }
+
+  /** When the two kept conversations last changed. */
+  const KEPT_DAYS = ['2026-12-08T12:00:00.000Z', '2026-12-01T12:00:00.000Z'] as const
+
+  /** What /account/ask-threads and /account/ask-history answer, with two kept conversations. */
+  function keptAccount(listed = true) {
+    fetchSpy.mockImplementation(async (_input, init) => {
+      const body: unknown = JSON.parse(String(init?.body ?? '{}'))
+      const action = isRecord(body) ? body.action : undefined
+      if (action === 'list') {
+        if (!listed) return json(500, { error: 'failed' })
+        return json(200, {
+          keep: true,
+          threads: [
+            {
+              id: '00000000-0000-4000-8000-000000000001',
+              title: QUESTION,
+              turns: 2,
+              updatedAt: KEPT_DAYS[0],
+            },
+            {
+              id: '00000000-0000-4000-8000-000000000002',
+              title: 'Ŵĥō?',
+              turns: 1,
+              updatedAt: KEPT_DAYS[1],
+            },
+          ],
+        })
+      }
+      if (action === 'save') return json(200, { updatedAt: '2026-12-08T12:00:00.000Z' })
+      return json(200, { keep: false, deleted: 0 })
+    })
+  }
+
+  const history = async () => {
+    await textPanel.getByTestId('ask-history').click()
+    await expect.element(textPanel.getByTestId('ask-history-view')).toBeVisible()
+  }
+
+  const STATES: [string, (locale: TestLocale) => Promise<void>][] = [
+    ['empty, on Claude', (locale) => openText(locale, {})],
+    ['empty, on a GPT model', (locale) => openText(locale, { setup: GPT })],
+    ['empty, on the reader’s own endpoint', (locale) => openText(locale, { setup: ENDPOINT })],
+    [
+      'empty, with quiz results in this book',
+      async (locale) => {
+        quizMock.listQuizResults.mockResolvedValue({ state: 'ready', chapters: [RESULT] })
+        await openText(locale, {})
+        await expect.element(textPanel.getByTestId('ask-quiz-result')).toBeVisible()
+      },
+    ],
+    [
+      'the whole book, in tutor mode',
+      async (locale) => {
+        await openText(locale, {})
+        await textPanel.getByTestId('ask-whole-book').click()
+        await textPanel.getByTestId('ask-tutor').click()
+        await expect.element(textPanel.getByTestId('ask-tutor')).toBeChecked()
+      },
+    ],
+    [
+      'a quoted passage and a long question',
+      async (locale) => {
+        await openText(locale, { setup: PROMPTED, quote: 'Ţĥēŕē ĩś ōñē mĩñđ ćōmmōñ ţō àĺĺ.' })
+        await textPanel.getByTestId('ask-question-input').fill('ŵ'.repeat(1_900))
+        await expect.element(textPanel.getByTestId('ask-count')).toBeVisible()
+      },
+    ],
+    [
+      'the prompts menu, open',
+      async (locale) => {
+        await openText(locale, { setup: PROMPTED })
+        await textPanel.getByTestId('ask-prompts-menu').click()
+        await expect.element(page.getByRole('menu')).toBeVisible()
+      },
+    ],
+    ['signed out', (locale) => openText(locale, { setup: { signedIn: false }, signedIn: false })],
+    ['no key', (locale) => openText(locale, { setup: { ...CLAUDE, hasKey: false } })],
+    ['no key, on a GPT model', (locale) => openText(locale, { setup: { ...GPT, hasKey: false } })],
+    ['no endpoint', (locale) => openText(locale, { setup: { ...ENDPOINT, hasKey: false } })],
+    [
+      'waiting for an answer',
+      async (locale) => {
+        await openText(locale, {})
+        streamNextAnswer()
+        await typed(QUESTION)
+        await expect.element(textPanel.getByTestId('ask-pending')).toBeVisible()
+      },
+    ],
+    [
+      'an answer with its source',
+      async (locale) => {
+        await openText(locale, {})
+        await answered()
+      },
+    ],
+    [
+      'an answer, then the offer to keep conversations',
+      async (locale) => {
+        await openText(locale, { setup: { ...CLAUDE, keepAskHistory: false } })
+        await answered()
+        await expect.element(textPanel.getByTestId('ask-history-offer')).toBeVisible()
+      },
+    ],
+    [
+      'an answer saved to the journal',
+      async (locale) => {
+        localStorage.setItem(HISTORY_OFFER_KEY, 'dismissed')
+        journalMock.addJournalEntry.mockResolvedValue({ ok: true, value: { id: 'ĵ' } as never })
+        await openText(locale, {})
+        await answered()
+        await textPanel.getByTestId('ask-save-journal').click()
+        await expect.element(page.getByRole('status').last()).toBeVisible()
+      },
+    ],
+    [
+      'a stopped answer',
+      async (locale) => {
+        await openText(locale, {})
+        const stream = streamNextAnswer()
+        await typed(QUESTION)
+        stream.send({ type: 'text', text: ANSWER })
+        await expect.element(textPanel.getByText(ANSWER)).toBeVisible()
+        await textPanel.getByTestId('ask-stop').click()
+        await expect.element(textPanel.getByTestId('ask-stopped')).toBeVisible()
+      },
+    ],
+    [
+      'writing a quiz',
+      async (locale) => {
+        await openText(locale, {})
+        streamNextAnswer()
+        await suggestion('quiz').click()
+        await expect.element(textPanel.getByTestId('ask-pending')).toBeVisible()
+      },
+    ],
+    [
+      'a quiz, half answered',
+      async (locale) => {
+        await openText(locale, {})
+        await quiz([0])
+      },
+    ],
+    [
+      'a quiz, answered and saved',
+      async (locale) => {
+        await openText(locale, {})
+        await quiz([0, 0])
+        await expect.element(textPanel.getByTestId('quiz-follow-up')).toBeVisible()
+      },
+    ],
+    [
+      'flashcards, one saved',
+      async (locale) => {
+        await openText(locale, {})
+        const stream = streamNextAnswer()
+        await suggestion('flashcards').click()
+        stream.send(
+          {
+            type: 'cards',
+            span: 'chapter',
+            cards: [
+              {
+                front: 'Ŵĥàţ ĩś ĥĩśţōŕý?',
+                back: 'Ōñē mĩñđ.',
+                citations: [],
+                source: { position: positionOf(VIEW), label: 'Ĉĥ. 1 · ƥ. 2' },
+              },
+              {
+                front: 'Ŵĥō ŵŕōţē ĩţ?',
+                back: 'Ēmēŕśōñ.',
+                citations: [],
+                source: { position: positionOf(VIEW), label: 'Ĉĥ. 1 · ƥ. 2' },
+              },
+            ],
+          },
+          { type: 'done', stop: 'end_turn' },
+        )
+        fetchSpy.mockResolvedValueOnce(json(201, { card: { id: 'ćàŕđ' }, existed: false }))
+        await textPanel.getByTestId('ask-save-card').first().click()
+        await expect.element(textPanel.getByTestId('cards-review-link')).toBeVisible()
+      },
+    ],
+    [
+      'the hourly limit',
+      async (locale) => {
+        await openText(locale, {})
+        fetchSpy.mockResolvedValueOnce(json(429, { error: 'limit', retryAt: RETRY_AT }))
+        await typed(QUESTION)
+        await expect.element(textPanel.getByTestId('ask-error')).toBeVisible()
+      },
+    ],
+    [
+      'the provider busy',
+      async (locale) => {
+        await openText(locale, { setup: GPT })
+        const stream = streamNextAnswer()
+        await typed(QUESTION)
+        stream.send({ type: 'error', code: 'busy' })
+        await expect.element(textPanel.getByTestId('ask-retry')).toBeVisible()
+      },
+    ],
+    [
+      'the key rejected',
+      async (locale) => {
+        await openText(locale, {})
+        const stream = streamNextAnswer()
+        await typed(QUESTION)
+        stream.send({ type: 'error', code: 'key_rejected' })
+        await expect.element(textPanel.getByTestId('ask-error-api-keys')).toBeVisible()
+      },
+    ],
+    [
+      'History, with keeping off',
+      async (locale) => {
+        await openText(locale, {})
+        await history()
+        await expect.element(textPanel.getByTestId('ask-history-browser-only')).toBeVisible()
+      },
+    ],
+    [
+      'History, with two conversations kept',
+      async (locale) => {
+        keptAccount()
+        await openText(locale, { setup: KEEPING })
+        await history()
+        await expect.element(textPanel.getByTestId('ask-history-list')).toBeVisible()
+      },
+    ],
+    [
+      'History, asking before deleting a conversation',
+      async (locale) => {
+        keptAccount()
+        await openText(locale, { setup: KEEPING })
+        await history()
+        await textPanel.getByTestId('ask-history-delete').first().click()
+        await expect.element(textPanel.getByTestId('ask-history-delete-confirm')).toBeVisible()
+      },
+    ],
+    [
+      'History, asking before turning keeping off',
+      async (locale) => {
+        keptAccount()
+        await openText(locale, { setup: KEEPING })
+        await history()
+        await expect.element(textPanel.getByTestId('ask-history-list')).toBeVisible()
+        await textPanel.getByTestId('ask-history-keep').click()
+        await expect.element(textPanel.getByTestId('ask-history-off')).toBeVisible()
+      },
+    ],
+    [
+      'History, when the list fails to load',
+      async (locale) => {
+        keptAccount(false)
+        await openText(locale, { setup: KEEPING })
+        await history()
+        await expect.element(textPanel.getByRole('alert')).toBeVisible()
+      },
+    ],
+  ]
+
+  /**
+   * The panel's text, with the time after the hourly limit written as its ISO timestamp: it's in the zone of whoever
+   * renders it, which differs between machines.
+   */
+  function panelText(): string[] {
+    const time = new Date(RETRY_AT).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+    return visibleText(document.body).map((line) => line.replace(time, RETRY_AT))
+  }
+
+  it.each(STATES)('reads in English as it did before translation: %s', async (_state, show) => {
+    await show('en')
+    expect(panelText()).toMatchSnapshot()
+  })
+
+  /**
+   * Allowed: the names of Folio, the providers and their models; and the built-in questions a quiz
+   * and flashcards send, which the thread shows as sent, in English, since they are what the model is asked.
+   */
+  const ALLOWED = [
+    ...['Folio', 'Claude', 'Opus', 'Anthropic', 'OpenAI', 'GPT', 'Astra', 'llama'],
+    ...`${QUIZ_QUESTION} ${FLASHCARDS_QUESTION}`.split(/\W+/),
+  ]
+
+  /**
+   * The text in the pseudo-locale, with the time after the hourly limit and each kept conversation's day written as
+   * their ISO timestamps: Intl writes them with words of its own, such as a month's name or AM, which the
+   * pseudo-locale's catalogue doesn't accent.
+   */
+  function pseudoText(): string[] {
+    const written: [string, string][] = [
+      [new Date(RETRY_AT).toLocaleTimeString('en-XA', { hour: '2-digit', minute: '2-digit' }), RETRY_AT],
+      ...KEPT_DAYS.map((day): [string, string] => [
+        new Date(day).toLocaleDateString('en-XA', { day: 'numeric', month: 'short' }),
+        day,
+      ]),
+    ]
+    return visibleText(document.body).map((line) => written.reduce((text, [from, to]) => text.replace(from, to), line))
+  }
+
+  it.each(STATES)('leaves no English in the pseudo-locale: %s', async (_state, show) => {
+    await show('en-XA')
+    expect(untranslatedWords(pseudoText(), ALLOWED)).toEqual([])
+  })
+
+  it('writes the time asking works again and the question’s length in the page’s locale', async () => {
+    await openText('en-XA', {})
+    await textPanel.getByTestId('ask-question-input').fill('ŵ'.repeat(1_900))
+    const numbers = new Intl.NumberFormat('en-XA')
+    await expect
+      .element(textPanel.getByTestId('ask-count'))
+      .toHaveTextContent(`${numbers.format(1_900)} / ${numbers.format(2_000)}`)
+    fetchSpy.mockResolvedValueOnce(json(429, { error: 'limit', retryAt: RETRY_AT }))
+    await typed(QUESTION)
+    const time = new Date(RETRY_AT).toLocaleTimeString('en-XA', { hour: '2-digit', minute: '2-digit' })
+    await expect.poll(() => textPanel.getByTestId('ask-error').element().textContent).toContain(time)
   })
 })

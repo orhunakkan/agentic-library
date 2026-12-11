@@ -1,6 +1,8 @@
+import { msg } from '@lingui/core/macro'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { PromptsPage } from '~/client/features/ask-prompts/PromptsPage'
 import { getAskPrompts } from '~/server/account-functions'
+import { pageI18n } from '~/shared/i18n/catalogs'
 import { SITE_NAME } from '~/shared/lib/site'
 
 export const Route = createFileRoute('/account/prompts/')({
@@ -9,7 +11,12 @@ export const Route = createFileRoute('/account/prompts/')({
   },
   loader: () => getAskPrompts(),
   gcTime: 0,
-  head: () => ({ meta: [{ title: `Your prompts | ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }] }),
+  head: ({ match }) => ({
+    meta: [
+      { title: `${pageI18n(match.context)._(msg`Your prompts`)} | ${SITE_NAME}` },
+      { name: 'robots', content: 'noindex' },
+    ],
+  }),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   component: PromptsScreen,
 })

@@ -6,6 +6,7 @@ import { rememberReading, resetVisits } from '~/client/features/reader/continue-
 import type { ReaderView } from '~/shared/content/reader-view'
 import { chapterFixture } from '../../../../fixtures/books'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
+import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
 import { readerViewAt } from '../../../../support/client/reader-view'
 
@@ -76,10 +77,11 @@ interface Options {
   embedded?: boolean
   storage?: Storage
   onRecap?: () => void
+  locale?: TestLocale
 }
 
 /** The offer as the reader renders it, with the page remembered in an effect that runs after the offer's own. */
-function Harness({ view, storage, ...props }: Required<Options>) {
+function Harness({ view, storage, ...props }: Required<Omit<Options, 'locale'>>) {
   useEffect(() => {
     rememberReading(view, storage)
   }, [view, storage])
@@ -94,6 +96,7 @@ function show({
   embedded = false,
   storage = readOnThisDevice(8),
   onRecap = () => {},
+  locale = 'en',
 }: Options = {}) {
   return mount(
     <Harness
@@ -105,6 +108,7 @@ function show({
       storage={storage}
       onRecap={onRecap}
     />,
+    { locale },
   )
 }
 
@@ -320,5 +324,30 @@ describe('RecapOffer', () => {
     await settle()
     await expect.element(offer).toBeEmptyDOMElement()
     expect(account.getReadingPlace).not.toHaveBeenCalled()
+  })
+})
+
+describe('the recap offer’s text', () => {
+  /** Each length of break the offer names, on each provider's key. */
+  const STATES: [string, { days: number; provider: string }][] = [
+    ['a week away, on Anthropic', { days: 8, provider: 'anthropic' }],
+    ['20 days away, on OpenAI', { days: 20, provider: 'openai' }],
+    ['over a month away, on the reader’s endpoint', { days: 40, provider: 'compatible' }],
+  ]
+
+  const offered = async (locale: TestLocale, { days, provider }: { days: number; provider: string }) => {
+    account.getAskSetup.mockResolvedValue(setup({ provider }))
+    show({ storage: readOnThisDevice(days), locale })
+    await expect.element(recapButton).toBeVisible()
+  }
+
+  it.each(STATES)('reads in English as it did before translation: %s', async (_state, at) => {
+    await offered('en', at)
+    expect(visibleText(document.body)).toMatchSnapshot()
+  })
+
+  it.each(STATES)('leaves no English in the pseudo-locale: %s', async (_state, at) => {
+    await offered('en-XA', at)
+    expect(untranslatedWords(visibleText(document.body), ['Anthropic', 'OpenAI'])).toEqual([])
   })
 })

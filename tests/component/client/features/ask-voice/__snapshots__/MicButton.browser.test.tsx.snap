@@ -1,0 +1,42 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the microphone’s text > reads in English as it did before translation: idle 1`] = `
+[
+  "Ask by voice",
+  "Ask by voice settings",
+]
+`;
+
+exports[`the microphone’s text > reads in English as it did before translation: its settings, recognised on the device 1`] = `
+[
+  "Ask by voice",
+  "Read answers aloud",
+  "Recognised on this device. Nothing you say leaves it.",
+  "Speech is recognised in Fŕēñćĥ, the book’s language.",
+  "Ask by voice",
+  "Ask by voice settings",
+  "Read answers aloud",
+]
+`;
+
+exports[`the microphone’s text > reads in English as it did before translation: its settings, recognised online 1`] = `
+[
+  "Ask by voice",
+  "Read answers aloud",
+  "Use online recognition",
+  "Your browser sends what you say to Google to turn it into text.",
+  "Speech is recognised in Fŕēñćĥ, the book’s language.",
+  "Ask by voice",
+  "Ask by voice settings",
+  "Read answers aloud",
+  "Use online recognition",
+]
+`;
+
+exports[`the microphone’s text > reads in English as it did before translation: listening 1`] = `
+[
+  "Cancel",
+  "Stop and send",
+  "Ask by voice settings",
+]
+`;

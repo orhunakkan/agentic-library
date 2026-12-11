@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
+import { beforeEach, describe, expect, it, type MockInstance, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { ToastProvider } from '~/client/components/Toast'
 import { RepoDownload } from '~/client/features/github-repos/RepoDownload'
@@ -23,6 +23,7 @@ import {
   repoPlan,
   repoView,
 } from '../../../../fixtures/offline-repos'
+import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt, type TestRouteContext } from '../../../../support/client/router'
 
 const SIGNED_IN: TestRouteContext = { viewer: { username: 'ada' } }
@@ -65,13 +66,13 @@ beforeEach(async () => {
   await clearCaches()
 })
 
-const mountControl = (repo: RepoView = repoView(), context = SIGNED_IN) =>
+const mountControl = (repo: RepoView = repoView(), context: TestRouteContext = SIGNED_IN) =>
   mountAt(
     `/account/repos/${repo.id}`,
     <ToastProvider>
       <RepoDownload repo={repo} />
     </ToastProvider>,
-    context,
+    { locale, ...context },
   )
 
 const downloadButton = page.getByRole('button', { name: 'Download for offline' })
@@ -228,5 +229,148 @@ describe('RepoDownload', () => {
     await mountControl(repoView(), { viewer: null })
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(downloadButton.query()).toBeNull()
+  })
+})
+
+/** The repository the text tests download, its owner and name accented so they never read as English left untranslated. */
+const TEXT_REPO = repoView({ owner: 'fōliō-tēst', name: 'sāmplē' })
+
+/** The locale the text tests mount the control in: English, until the pseudo-locale's tests set it. */
+let locale: TestLocale = 'en'
+
+/** The control's buttons by test id, which the text tests find in either locale. */
+const offerButton = page.getByTestId('repo-download-offline')
+const removeDownload = page.getByTestId('repo-download-remove')
+const cancelDownload = page.getByTestId('repo-download-cancel')
+
+/** Downloads the repository and waits for the line that says it's kept. */
+async function downloadIt(repo: RepoView = TEXT_REPO) {
+  await mountControl(repo)
+  await userEvent.click(offerButton)
+  await expect.element(removeDownload).toBeVisible()
+}
+
+/** Each state of the control, reached as a reader reaches it, with the toasts it shows. */
+const DOWNLOAD_STATES: [string, () => Promise<void>][] = [
+  [
+    'not downloaded',
+    async () => {
+      serve()
+      await mountControl(TEXT_REPO)
+      await expect.element(offerButton).toBeVisible()
+    },
+  ],
+  [
+    'downloading',
+    async () => {
+      serve({ batch: () => new Promise<Response>(() => {}) })
+      await mountControl(TEXT_REPO)
+      await userEvent.click(offerButton)
+      await expect.element(cancelDownload).toBeVisible()
+    },
+  ],
+  [
+    'downloaded',
+    async () => {
+      serve()
+      await downloadIt()
+      await expect.element(page.getByTestId('toast')).toBeVisible()
+    },
+  ],
+  [
+    'download removed',
+    async () => {
+      serve()
+      await downloadIt()
+      const toast = page.getByTestId('toast')
+      await expect.element(toast).toBeVisible()
+      await userEvent.click(removeDownload)
+      /** The new toast shows while the first one is still leaving, as it did when the English was recorded. */
+      await expect.poll(() => toast.element().childElementCount).toBe(2)
+    },
+  ],
+  [
+    'too big to download',
+    async () => {
+      serve({
+        plan: () =>
+          answer(413, {
+            error: 'too_large',
+            files: 2400,
+            bytes: 30 * 1024 * 1024,
+            maxFiles: MAX_OFFLINE_FILES,
+            maxBytes: MAX_OFFLINE_BYTES,
+          }),
+      })
+      await mountControl(TEXT_REPO)
+      await userEvent.click(offerButton)
+      await expect.element(page.getByTestId('repo-download-problem')).toBeVisible()
+    },
+  ],
+  [
+    'too big, with only part of its files listed',
+    async () => {
+      serve({
+        plan: () =>
+          answer(413, {
+            error: 'too_large',
+            files: null,
+            bytes: null,
+            maxFiles: MAX_OFFLINE_FILES,
+            maxBytes: MAX_OFFLINE_BYTES,
+          }),
+      })
+      await mountControl(TEXT_REPO)
+      await userEvent.click(offerButton)
+      await expect.element(page.getByTestId('repo-download-problem')).toBeVisible()
+    },
+  ],
+  [
+    'a download that failed',
+    async () => {
+      serve({ plan: () => answer(502, { error: 'unavailable' }) })
+      await mountControl(TEXT_REPO)
+      await userEvent.click(offerButton)
+      await expect.element(page.getByTestId('repo-download-problem')).toBeVisible()
+    },
+  ],
+  [
+    'an older download, with no pictures',
+    async () => {
+      const entries = Array.from({ length: 201 }, (_, i) => ({
+        name: `p${i}.png`,
+        path: `img/p${i}.png`,
+        kind: 'file' as const,
+        size: 10,
+      }))
+      serve({
+        plan: () => answer(200, repoPlan({ folders: [{ path: 'img', entries, readme: null }], files: REPO_FILES })),
+      })
+      await downloadIt()
+      document.body.replaceChildren()
+      await mountControl({ ...TEXT_REPO, commit: NEW_COMMIT })
+      await expect.element(page.getByTestId('repo-download-older')).toBeVisible()
+    },
+  ],
+]
+
+/** The control's text with each size written as `<size>`: a download's size depends on how the files are stored. */
+function downloadText(): string[] {
+  return visibleText(document.body).map((line) => line.replace(/^Downloaded · .+$/, 'Downloaded · <size>'))
+}
+
+describe('the download control’s text', () => {
+  it.each(DOWNLOAD_STATES)('reads in English as it did before translation: %s', async (_state, show) => {
+    await show()
+    expect(downloadText()).toMatchSnapshot()
+  })
+
+  it.each(DOWNLOAD_STATES)('leaves no English in the pseudo-locale: %s', async (_state, show) => {
+    locale = 'en-XA'
+    onTestFinished(() => {
+      locale = 'en'
+    })
+    await show()
+    expect(untranslatedWords(visibleText(document.body))).toEqual([])
   })
 })

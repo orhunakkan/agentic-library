@@ -1,4 +1,5 @@
 import { Switch } from '@base-ui/react/switch'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ArrowLeft, Trash2 } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
 import { useToast } from '~/client/components/Toast'
@@ -6,8 +7,6 @@ import type { AskThreadSummary } from '~/shared/ask/thread-contract'
 import { switchRoot, switchThumb } from '../ask-voice/MicButton'
 import type { AskState } from './AskPanel'
 import { threadMeta } from './history'
-
-const KEEP_LABEL = 'Keep conversations in your account'
 
 const textButton =
   'inline-flex min-h-9 items-center rounded-full px-3 text-[13px] font-medium transition hover:bg-r-line/60 disabled:opacity-50'
@@ -24,15 +23,17 @@ export function KeepSwitch({
   onChange: (checked: boolean) => void
   testId: string
 }) {
+  const { t } = useLingui()
+  const label = t`Keep conversations in your account`
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: Switch.Root renders the switch button this label wraps
     <label className="flex cursor-pointer items-center justify-between gap-3 text-[13.5px] text-r-ink">
-      <span>{KEEP_LABEL}</span>
+      <span>{label}</span>
       <Switch.Root
         checked={checked}
         disabled={disabled}
         onCheckedChange={(next) => onChange(next)}
-        aria-label={KEEP_LABEL}
+        aria-label={label}
         data-testid={testId}
         className={switchRoot}
       >
@@ -48,6 +49,7 @@ export function KeepSwitch({
  * conversation.
  */
 export function AskHistory({ ask, onClose }: { ask: AskState; onClose: () => void }) {
+  const { t } = useLingui()
   const toast = useToast()
   const headingId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
@@ -90,7 +92,7 @@ export function AskHistory({ ask, onClose }: { ask: AskState; onClose: () => voi
     const changed = await ask.setKeep(keep, deleteKept)
     setBusy(false)
     if (!changed) {
-      toast('Couldn’t change this setting. Try again.')
+      toast(t`Couldn’t change this setting. Try again.`)
       return
     }
     setTurningOff(false)
@@ -100,14 +102,14 @@ export function AskHistory({ ask, onClose }: { ask: AskState; onClose: () => voi
 
   const open = async (id: string) => {
     if (await ask.openThread(id)) onClose()
-    else toast('Couldn’t open this conversation.')
+    else toast(t`Couldn’t open this conversation.`)
   }
 
   const remove = async (id: string) => {
     if (await ask.removeThread(id)) {
       setThreads((list) => list?.filter((t) => t.id !== id) ?? null)
       heading.current?.focus()
-    } else toast('Couldn’t delete this conversation.')
+    } else toast(t`Couldn’t delete this conversation.`)
   }
 
   return (
@@ -121,14 +123,14 @@ export function AskHistory({ ask, onClose }: { ask: AskState; onClose: () => voi
         <button
           type="button"
           onClick={onClose}
-          aria-label="Back to the conversation"
+          aria-label={t`Back to the conversation`}
           data-testid="ask-history-back"
           className="-ml-2 grid size-9 shrink-0 place-items-center rounded-full transition hover:bg-r-line/60"
         >
           <ArrowLeft className="size-4.5" aria-hidden />
         </button>
         <h3 id={headingId} ref={heading} tabIndex={-1} className="text-[15px] font-semibold outline-none">
-          Your conversations
+          {t`Your conversations`}
         </h3>
       </div>
 
@@ -142,10 +144,18 @@ export function AskHistory({ ask, onClose }: { ask: AskState; onClose: () => voi
           onRetry={() => setVersion((v) => v + 1)}
         />
       )}
-      {keeping && <p className="text-[12.5px] text-r-muted">Folio keeps your latest 50 conversations for each book.</p>}
+      {keeping && (
+        <p className="text-[12.5px] text-r-muted">
+          <Trans>Folio keeps your latest 50 conversations for each book.</Trans>
+        </p>
+      )}
 
       <div className="space-y-2 border-t border-r-line pt-4">
-        {!known && <p className="animate-pulse text-[13.5px] text-r-muted">Loading your conversations…</p>}
+        {!known && (
+          <p className="animate-pulse text-[13.5px] text-r-muted">
+            <Trans>Loading your conversations…</Trans>
+          </p>
+        )}
         <KeepSwitch
           checked={keeping && !turningOff}
           disabled={busy || !known}
@@ -154,7 +164,7 @@ export function AskHistory({ ask, onClose }: { ask: AskState; onClose: () => voi
         />
         {known && !keeping && (
           <p className="text-[12.5px] text-r-muted" data-testid="ask-history-browser-only">
-            Your conversations are kept in this browser only.
+            <Trans>Your conversations are kept in this browser only.</Trans>
           </p>
         )}
         {keeping && turningOff && (
@@ -184,22 +194,34 @@ function ThreadList({
   onDelete: (id: string) => Promise<void>
   onRetry: () => void
 }) {
+  const { t } = useLingui()
   if (failed) {
     return (
       <div className="text-[13.5px]" role="alert">
-        <p>Couldn’t load your conversations.</p>
+        <p>
+          <Trans>Couldn’t load your conversations.</Trans>
+        </p>
         <button type="button" onClick={onRetry} className={`${textButton} -ml-3 text-r-accent`}>
-          Try again
+          {t`Try again`}
         </button>
       </div>
     )
   }
-  if (!threads) return <p className="animate-pulse text-[13.5px] text-r-muted">Loading your conversations…</p>
+  if (!threads)
+    return (
+      <p className="animate-pulse text-[13.5px] text-r-muted">
+        <Trans>Loading your conversations…</Trans>
+      </p>
+    )
   if (threads.length === 0) {
-    return <p className="text-[13.5px] text-r-muted">Your conversations about this book will appear here.</p>
+    return (
+      <p className="text-[13.5px] text-r-muted">
+        <Trans>Your conversations about this book will appear here.</Trans>
+      </p>
+    )
   }
   return (
-    <ol aria-label="Conversations about this book" data-testid="ask-history-list" className="space-y-1">
+    <ol aria-label={t`Conversations about this book`} data-testid="ask-history-list" className="space-y-1">
       {threads.map((summary) => (
         <ThreadRow
           key={summary.id}
@@ -224,6 +246,8 @@ function ThreadRow({
   onOpen: () => void
   onDelete: () => Promise<void>
 }) {
+  const { t, i18n } = useLingui()
+  const { title } = summary
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const deleteButton = useRef<HTMLButtonElement>(null)
@@ -246,7 +270,9 @@ function ThreadRow({
     <li data-testid="ask-history-thread" data-key={summary.id} className="rounded-xl border border-r-line">
       {confirming ? (
         <fieldset className="space-y-2 px-3.5 py-2.5 text-[13.5px]">
-          <legend className="float-left mb-2 w-full">Delete this conversation? This can’t be undone.</legend>
+          <legend className="float-left mb-2 w-full">
+            <Trans>Delete this conversation? This can’t be undone.</Trans>
+          </legend>
           <div className="clear-both flex gap-2">
             <button
               type="button"
@@ -255,7 +281,7 @@ function ThreadRow({
               data-testid="ask-history-delete-confirm"
               className="inline-flex min-h-9 items-center rounded-full bg-r-accent px-3.5 text-[13px] font-semibold text-r-paper transition hover:brightness-105 disabled:opacity-50"
             >
-              Delete
+              {t`Delete`}
             </button>
             <button
               type="button"
@@ -264,7 +290,7 @@ function ThreadRow({
               data-testid="ask-history-delete-cancel"
               className={textButton}
             >
-              Cancel
+              {t`Cancel`}
             </button>
           </div>
         </fieldset>
@@ -279,8 +305,8 @@ function ThreadRow({
           >
             <span className="block text-[14px] leading-snug [overflow-wrap:anywhere]">{summary.title}</span>
             <span className="mt-0.5 block text-[12px] text-r-muted">
-              {threadMeta(summary)}
-              {open && <span className="ml-2 font-medium text-r-accent">Open now</span>}
+              {t(threadMeta(summary, i18n.locale))}
+              {open && <span className="ml-2 font-medium text-r-accent">{t`Open now`}</span>}
             </span>
           </button>
           <button
@@ -290,7 +316,7 @@ function ThreadRow({
               asked.current = true
               setConfirming(true)
             }}
-            aria-label={`Delete “${summary.title}”`}
+            aria-label={t`Delete “${title}”`}
             data-testid="ask-history-delete"
             className="m-1 grid size-9 shrink-0 place-items-center rounded-full text-r-muted transition hover:bg-r-line/60 hover:text-r-ink"
           >
@@ -311,6 +337,7 @@ function TurnOff({
   onChoose: (deleteKept: boolean) => void
   onCancel: () => void
 }) {
+  const { t } = useLingui()
   /** Cancel, the choice that changes nothing, has focus first. */
   const cancel = useRef<HTMLButtonElement>(null)
   useEffect(() => cancel.current?.focus(), [])
@@ -320,7 +347,7 @@ function TurnOff({
       data-testid="ask-history-off"
     >
       <legend className="float-left mb-2 w-full">
-        Stop keeping conversations in your account? You can also delete the ones already kept.
+        <Trans>Stop keeping conversations in your account? You can also delete the ones already kept.</Trans>
       </legend>
       <div className="clear-both flex flex-wrap gap-2">
         <button
@@ -330,7 +357,7 @@ function TurnOff({
           data-testid="ask-history-off-delete"
           className={`${textButton} border border-r-line`}
         >
-          Turn off and delete them
+          {t`Turn off and delete them`}
         </button>
         <button
           type="button"
@@ -339,7 +366,7 @@ function TurnOff({
           data-testid="ask-history-off-keep"
           className={`${textButton} border border-r-line`}
         >
-          Turn off and keep them
+          {t`Turn off and keep them`}
         </button>
         <button
           type="button"
@@ -348,7 +375,7 @@ function TurnOff({
           data-testid="ask-history-off-cancel"
           className={textButton}
         >
-          Cancel
+          {t`Cancel`}
         </button>
       </div>
     </fieldset>

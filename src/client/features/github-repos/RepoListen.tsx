@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { AudioLines, Pause } from 'lucide-react'
 import { type RefObject, useCallback, useEffect } from 'react'
 import { rangeFor, readPage } from '~/client/features/highlights/dom-text'
@@ -67,6 +68,7 @@ export function useRepoListen(
 }
 
 export function ListenButton({ playing, onListen }: { playing: boolean; onListen: () => void }) {
+  const { t } = useLingui()
   return (
     <button
       type="button"
@@ -76,7 +78,7 @@ export function ListenButton({ playing, onListen }: { playing: boolean; onListen
       className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[14px] font-semibold text-ink transition hover:border-accent-line hover:bg-panel"
     >
       {playing ? <Pause className="size-3.5" aria-hidden /> : <AudioLines className="size-3.5" aria-hidden />}
-      {playing ? 'Pause' : 'Listen'}
+      {playing ? t`Pause` : t`Listen`}
     </button>
   )
 }

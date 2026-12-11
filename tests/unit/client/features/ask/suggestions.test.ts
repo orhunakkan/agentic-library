@@ -12,10 +12,21 @@ import {
   summaryQuestion,
   TUTOR_QUESTION,
 } from '~/client/features/ask/suggestions'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
 const at = { chapterIndex: 3, hasCode: true, highlights: 2, wholeBook: false }
 const ids = (list: Suggestion[]) => list.map((s) => s.id)
-const byId = (list: Suggestion[], id: Suggestion['id']) => list.find((s) => s.id === id)
+const english = testI18n('en')
+/** A suggestion as the panel shows it, with its label and hint in English. */
+const shown = (s: Suggestion) => ({
+  ...s,
+  label: english._(s.label),
+  ...(s.kind === 'ask' && s.hint ? { hint: english._(s.hint) } : {}),
+})
+const byId = (list: Suggestion[], id: Suggestion['id']) => {
+  const found = list.find((s) => s.id === id)
+  return found && shown(found)
+}
 
 describe('suggestions', () => {
   it('puts the tutor suggestion first only with tutor mode on, as a plain question with no action', () => {
@@ -29,7 +40,7 @@ describe('suggestions', () => {
       'remind',
       'highlights',
     ])
-    expect(suggestions({ ...at, tutor: true })[0]).toEqual({
+    expect(byId(suggestions({ ...at, tutor: true }).slice(0, 1), 'tutor')).toEqual({
       kind: 'ask',
       id: 'tutor',
       label: 'Tutor me on this chapter so far',
@@ -123,7 +134,7 @@ describe('suggestions', () => {
 
   it('labels have no full stop; the questions sent do', () => {
     for (const s of suggestions(at)) {
-      expect(s.label.endsWith('.')).toBe(false)
+      expect(english._(s.label).endsWith('.')).toBe(false)
       if (s.kind === 'ask') expect(s.question.endsWith('.')).toBe(true)
     }
     expect(EXPLAIN_QUESTION).toBe('Explain this passage in plain words.')
@@ -135,10 +146,15 @@ describe('quickQuestions', () => {
     for (const wholeBook of [false, true]) {
       const quick = quickQuestions({ chapterIndex: 2, wholeBook })
       const full = suggestions({ ...at, chapterIndex: 2, wholeBook })
-      expect(quick.map((s) => s.label)).toEqual(['Summarise chapter', 'Recap so far', 'Quiz me', 'Flashcards'])
+      expect(quick.map((s) => english._(s.label))).toEqual([
+        'Summarise chapter',
+        'Recap so far',
+        'Quiz me',
+        'Flashcards',
+      ])
       for (const id of ['summary', 'recap', 'quiz', 'flashcards'] as const) {
-        const { label: _q, ...quickRest } = byId(quick, id) as Suggestion
-        const { label: _f, ...fullRest } = byId(full, id) as Suggestion
+        const { label: _q, ...quickRest } = byId(quick, id) ?? {}
+        const { label: _f, ...fullRest } = byId(full, id) ?? {}
         expect(quickRest).toEqual(fullRest)
       }
     }
@@ -152,5 +168,15 @@ describe('quickQuestions', () => {
       'quiz',
       'flashcards',
     ])
+  })
+})
+
+describe('the suggestions’ labels', () => {
+  it('are translated, while the questions they send stay as they are', () => {
+    const pseudo = testI18n('en-XA')
+    const all = [...suggestions({ ...at, tutor: true }), ...quickQuestions({ chapterIndex: 2, wholeBook: true })]
+    const labels = all.flatMap((s) => [s.label, ...(s.kind === 'ask' && s.hint ? [s.hint] : [])])
+    expect(untranslatedWords(labels.map((label) => pseudo._(label)))).toEqual([])
+    expect(byId(all, 'quiz')).toMatchObject({ question: QUIZ_QUESTION })
   })
 })

@@ -1,10 +1,11 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { NotebookPen, Trash2 } from 'lucide-react'
 import { AppLink } from '~/client/components/AppLink'
+import { COLOR_MESSAGES, HIGHLIGHT_OF } from '~/client/features/highlights/color-names'
 import { SWATCH } from '~/client/features/highlights/HighlightPopover'
 import { NoteEditor } from '~/client/features/highlights/NoteEditor'
 import { cn } from '~/client/lib/cn'
 import type { RepoView } from '~/shared/github-repos/contract'
-import { COLOR_NAMES } from '~/shared/highlights/colors'
 import { highlightGroups, type Placed, type RepoHighlightItem } from './repo-highlight-list'
 import { repoHref } from './repos-client'
 import type { RepoHighlights } from './use-repo-highlights'
@@ -34,21 +35,19 @@ function Item({
   editing: EditingNote | null
   setEditing: (next: EditingNote | null) => void
 }) {
+  const { t } = useLingui()
   const editingNote = editing?.key === item.key
+  const color = t(COLOR_MESSAGES[item.color])
   return (
     <li className="py-3" data-testid="repo-highlight" data-key={item.key}>
       <div className="flex gap-2.5">
-        <span
-          aria-hidden
-          className={cn('mt-1.5 size-2.5 shrink-0 rounded-full', SWATCH[item.color])}
-          title={COLOR_NAMES[item.color]}
-        />
+        <span aria-hidden className={cn('mt-1.5 size-2.5 shrink-0 rounded-full', SWATCH[item.color])} title={color} />
         <div className="min-w-0 flex-1">
           <p className="line-clamp-4 text-[14px] leading-relaxed whitespace-pre-line text-ink [overflow-wrap:anywhere]">
-            <span className="sr-only">{COLOR_NAMES[item.color]} highlight: </span>
+            <span className="sr-only">{t(HIGHLIGHT_OF[item.color])} </span>
             <span>{item.text}</span>
           </p>
-          {earlier && <p className="mt-1 text-[12.5px] text-muted">From an earlier version of the file.</p>}
+          {earlier && <p className="mt-1 text-[12.5px] text-muted">{t`From an earlier version of the file.`}</p>}
           {fileHref && (
             <AppLink
               href={fileHref}
@@ -76,7 +75,7 @@ function Item({
                 className="mt-1.5 text-[13.5px] leading-relaxed whitespace-pre-line text-muted [overflow-wrap:anywhere]"
                 data-testid="repo-highlight-note"
               >
-                <span className="sr-only">Note: </span>
+                <span className="sr-only">{t`Note:`} </span>
                 {item.note}
               </p>
             )
@@ -90,7 +89,7 @@ function Item({
                 data-testid="repo-highlight-edit-note"
               >
                 <NotebookPen className="size-3.5" aria-hidden />
-                {item.note ? 'Edit note' : 'Add note'}
+                {item.note ? t`Edit note` : t`Add note`}
               </button>
               <button
                 type="button"
@@ -99,7 +98,7 @@ function Item({
                 data-testid="repo-highlight-delete"
               >
                 <Trash2 className="size-3.5" aria-hidden />
-                Delete
+                {t`Delete`}
               </button>
             </div>
           )}
@@ -126,14 +125,15 @@ export function RepoHighlightsTab({
   editing: EditingNote | null
   setEditing: (next: EditingNote | null) => void
 }) {
+  const { t } = useLingui()
   if (highlights.state === 'loading')
-    return <p className="animate-pulse px-5 py-4 text-[14px] text-muted">Loading highlights…</p>
+    return <p className="animate-pulse px-5 py-4 text-[14px] text-muted">{t`Loading highlights…`}</p>
   if (highlights.state !== 'ready')
     return (
       <div className="space-y-3 px-5 py-4 text-[14px] text-body" data-testid="repo-highlights-unavailable">
-        <p>Couldn’t load your highlights.</p>
+        <p>{t`Couldn’t load your highlights.`}</p>
         <button type="button" className={small} onClick={() => void highlights.list.retry()}>
-          Try again
+          {t`Try again`}
         </button>
       </div>
     )
@@ -141,7 +141,7 @@ export function RepoHighlightsTab({
   if (!files.length && !missing.length)
     return (
       <p className="px-5 py-4 text-[14px] leading-relaxed text-muted" data-testid="repo-highlights-empty">
-        Select a passage in a Markdown file’s preview and choose Highlight to keep it here.
+        <Trans>Select a passage in a Markdown file’s preview and choose Highlight to keep it here.</Trans>
       </p>
     )
   const itemProps = { highlights, editing, setEditing }
@@ -169,10 +169,12 @@ export function RepoHighlightsTab({
       {missing.length > 0 && (
         <section aria-labelledby="repo-highlights-missing" className="py-2" data-testid="repo-highlights-missing">
           <h3 id="repo-highlights-missing" className="pt-1 text-[13px] font-semibold text-ink">
-            Not found in this version
+            {t`Not found in this version`}
           </h3>
           <p className="mt-1 text-[12.5px] text-muted">
-            These passages changed or moved since you highlighted them, so they can’t be shown in the file.
+            <Trans>
+              These passages changed or moved since you highlighted them, so they can’t be shown in the file.
+            </Trans>
           </p>
           <ul className="divide-y divide-line-soft">
             {missing.map((item) => (

@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { useEffect, useState } from 'react'
 import { Button, Notice, TextField } from '~/client/features/account/ui'
 import {
@@ -32,6 +33,7 @@ export function PromptForm({
   onSave: (fields: PromptFields) => Promise<PromptResult<AskPromptView>>
   onCancel?: () => void
 }) {
+  const { t, i18n } = useLingui()
   const [name, setName] = useState(initial.name)
   const [appliesTo, setAppliesTo] = useState<AppliesTo>(initial.appliesTo)
   const [instruction, setInstruction] = useState(initial.instruction)
@@ -71,17 +73,17 @@ export function PromptForm({
       }}
     >
       <TextField
-        label="Name"
+        label={t`Name`}
         name="prompt-name"
         autoComplete="off"
-        placeholder="Explain like I’m new"
+        placeholder={t`Explain like I’m new`}
         value={name}
         onChange={(event) => setName(event.target.value)}
         aria-invalid={error?.problem.startsWith('name') || error?.problem === 'exists' ? true : undefined}
         aria-describedby={error ? 'prompt-error' : undefined}
       />
       <fieldset className="mt-5">
-        <legend className="text-[14px] font-medium text-ink">Use it on</legend>
+        <legend className="text-[14px] font-medium text-ink">{t`Use it on`}</legend>
         <div className="mt-2 flex flex-col gap-2">
           {APPLIES_TO_CHOICES.map((choice) => (
             <label key={choice.value} className="flex min-h-11 items-start gap-2.5 text-[15px] text-ink">
@@ -96,9 +98,9 @@ export function PromptForm({
                 className="mt-1 size-4 shrink-0 accent-[var(--color-accent)]"
               />
               <span>
-                {choice.label}
+                {t(choice.label)}
                 <span id={`prompt-applies-${choice.value}-hint`} className="block text-[13px] text-muted">
-                  {choice.hint}
+                  {t(choice.hint)}
                 </span>
               </span>
             </label>
@@ -107,10 +109,10 @@ export function PromptForm({
       </fieldset>
       <div className="mt-5">
         <label htmlFor="field-prompt-instruction" className="block text-[14px] font-medium text-ink">
-          What it asks
+          {t`What it asks`}
         </label>
         <p id="prompt-instruction-hint" className="mt-1 text-[13px] text-muted">
-          Write it as you’d ask Ask the book.
+          {t`Write it as you’d ask Ask the book.`}
         </p>
         <textarea
           id="field-prompt-instruction"
@@ -133,23 +135,23 @@ export function PromptForm({
             aria-live="polite"
             data-testid="prompt-count"
           >
-            {counterText(length)}
+            {t(counterText(length, i18n.locale))}
           </p>
         )}
       </div>
       <div className="mt-6 flex flex-wrap gap-3">
         <Button data-testid="prompt-save" disabled={saving} aria-busy={saving || undefined}>
-          {saving ? 'Saving…' : 'Save'}
+          {saving ? t`Saving…` : t`Save`}
         </Button>
         {onCancel && (
           <Button type="button" variant="secondary" onClick={onCancel} data-testid="prompt-cancel">
-            Cancel
+            {t`Cancel`}
           </Button>
         )}
       </div>
       {error && (
         <Notice kind="error" id="prompt-error" data-testid="prompt-error">
-          {promptProblemText(error.problem, error.name)}
+          {t(promptProblemText(error.problem, error.name))}
         </Notice>
       )}
     </form>

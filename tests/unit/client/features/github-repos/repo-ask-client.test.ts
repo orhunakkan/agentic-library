@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   readAnswer,
-  repoAskText,
+  repoAskMessage,
   repoThread,
   sendRepoQuestion,
   setRepoThread,
 } from '~/client/features/github-repos/repo-ask-client'
 import type { AskEvent } from '~/shared/ask/events'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
 const REPO = '7d4c1e2a-3b5f-4a6d-8e9f-0a1b2c3d4e5f'
 const request = { path: 'src/index.ts', question: 'What does add do?', quote: null, history: [] }
@@ -90,7 +91,11 @@ describe('readAnswer', () => {
   })
 })
 
-describe('repoAskText', () => {
+const english = testI18n('en')
+const pseudo = testI18n('en-XA')
+const repoAskText = (...args: Parameters<typeof repoAskMessage>) => english._(repoAskMessage(...args))
+
+describe('repoAskMessage', () => {
   it('words GitHub’s problems as the repository page does', () => {
     expect(repoAskText('github_busy', 'anthropic')).toBe(
       'GitHub is busy or Folio’s share of it is used up. Try again in a minute.',
@@ -109,6 +114,22 @@ describe('repoAskText', () => {
     expect(repoAskText('limit', 'anthropic', '2026-12-03T18:00:00.000Z')).toMatch(
       /^You’ve asked a lot this hour\. Try again at /,
     )
+  })
+
+  it('writes the time to try again as the page’s locale writes one', () => {
+    expect(repoAskText('github_busy', 'anthropic', '2026-12-03T18:00:00.000Z', 'en')).toMatch(/after \d\d:\d\d\.$/)
+  })
+
+  /** Intl writes a time in the pseudo-locale as English does, with its own PM, which the catalogue doesn't accent. */
+  it('leaves no English in the pseudo-locale', () => {
+    const problems = ['github_busy', 'github_unavailable', 'no_key', 'limit', 'busy'] as const
+    for (const problem of problems)
+      expect(
+        untranslatedWords(
+          [pseudo._(repoAskMessage(problem, 'compatible', '2026-12-03T18:00:00.000Z', 'en-XA'))],
+          ['GitHub', 'Folio', 'API', 'Claude', 'GPT', 'PM'],
+        ),
+      ).toEqual([])
   })
 })
 

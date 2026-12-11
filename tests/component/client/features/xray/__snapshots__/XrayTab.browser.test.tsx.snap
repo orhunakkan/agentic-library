@@ -1,0 +1,355 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the X-Ray tab’s text > reads in English as it did before translation: a filter that matches nothing 1`] = `
+[
+  "Filter people, places and terms",
+  "Nothing in the index matches “ńōƀōđŷ”.",
+  "Entries from this chapter appear when you finish it, or add it now up to your page. Adding it sends about 1,800 tokens.",
+  "Add this chapter up to your page",
+  "Delete X-Ray for this book",
+  "Filter by name",
+]
+`;
+
+exports[`the X-Ray tab’s text > reads in English as it did before translation: a refused load 1`] = `
+[
+  "X-Ray isn’t available for this book.",
+  "Try again",
+]
+`;
+
+exports[`the X-Ray tab’s text > reads in English as it did before translation: adding the reader’s chapter 1`] = `
+[
+  "Filter people, places and terms",
+  "People",
+  "Mŕ. ĐāŕçŷĐāŕçŷŴāţçĥēś Ēļĩźāƀēţĥ.",
+  "Places",
+  "ƤēmƀēŕļēŷĐāŕçŷ’ś ēśţāţē.",
+  "Terms",
+  "ēñţāĩļŴĥŷ ĩţ ƥāśśēś ōñ.",
+  "Entries from this chapter appear when you finish it, or add it now up to your page.",
+  "Adding this chapter…",
+  "Delete X-Ray for this book",
+  "Filter by name",
+]
+`;
+
+exports[`the X-Ray tab’s text > reads in English as it did before translation: an entry open with its mentions 1`] = `
+[
+  "Filter people, places and terms",
+  "People",
+  "Mŕ. ĐāŕçŷĐāŕçŷ",
+  "Chapter 1: ĀŕŕĩṽāļŢĥōūĝĥţ ƥŕōūđ āţ ţĥē āśśēmƀļŷ.",
+  "Chapter 2Ŵāţçĥēś Ēļĩźāƀēţĥ.",
+  "Mentions",
+  "Çĥ. 1 · ƥ. 1Mŕ. Đāŕçŷ śāĩđ",
+  "Places",
+  "ƤēmƀēŕļēŷĐāŕçŷ’ś ēśţāţē.",
+  "Terms",
+  "ēñţāĩļŴĥŷ ĩţ ƥāśśēś ōñ.",
+  "Entries from this chapter appear when you finish it, or add it now up to your page. Adding it sends about 1,800 tokens.",
+  "Add this chapter up to your page",
+  "Delete X-Ray for this book",
+  "Filter by name",
+  "Mentions of Mŕ. Đāŕçŷ",
+]
+`;
+
+exports[`the X-Ray tab’s text > reads in English as it did before translation: an entry open, finding its mentions 1`] = `
+[
+  "Filter people, places and terms",
+  "People",
+  "Mŕ. ĐāŕçŷĐāŕçŷ",
+  "Chapter 1: ĀŕŕĩṽāļŢĥōūĝĥţ ƥŕōūđ āţ ţĥē āśśēmƀļŷ.",
+  "Chapter 2Ŵāţçĥēś Ēļĩźāƀēţĥ.",
+  "Mentions",
+  "Finding mentions…",
+  "Places",
+  "ƤēmƀēŕļēŷĐāŕçŷ’ś ēśţāţē.",
+  "Terms",
+  "ēñţāĩļŴĥŷ ĩţ ƥāśśēś ōñ.",
+  "Entries from this chapter appear when you finish it, or add it now up to your page. Adding it sends about 1,800 tokens.",
+  "Add this chapter up to your page",
+  "Delete X-Ray for this book",
+  "Filter by name",
+  "Mentions of Mŕ. Đāŕçŷ",
+]
+`;
+
+exports[`the X-Ray tab’s text > reads in English as it did before translation: an entry open, its mentions not found 1`] = `
+[
+  "Filter people, places and terms",
+  "People",
+  "Mŕ. ĐāŕçŷĐāŕçŷ",
+  "Chapter 1: ĀŕŕĩṽāļŢĥōūĝĥţ ƥŕōūđ āţ ţĥē āśśēmƀļŷ.",
+  "Chapter 2Ŵāţçĥēś Ēļĩźāƀēţĥ.",
+  "Mentions",
+  "Couldn’t find the mentions. Close this and open it again to retry.",
+  "Places",
+  "ƤēmƀēŕļēŷĐāŕçŷ’ś ēśţāţē.",
+  "Terms",
+  "ēñţāĩļŴĥŷ ĩţ ƥāśśēś ōñ.",
+  "Entries from this chapter appear when you finish it, or add it now up to your page. Adding it sends about 1,800 tokens.",
+  "Add this chapter up to your page",
+  "Delete X-Ray for this book",
+  "Filter by name",
+  "Mentions of Mŕ. Đāŕçŷ",
+]
+`;
+
+exports[`the X-Ray tab’s text > reads in English as it did before translation: an entry open, named nowhere yet 1`] = `
+[
+  "Filter people, places and terms",
+  "People",
+  "Mŕ. ĐāŕçŷĐāŕçŷ",
+  "Chapter 1: ĀŕŕĩṽāļŢĥōūĝĥţ ƥŕōūđ āţ ţĥē āśśēmƀļŷ.",
+  "Chapter 2Ŵāţçĥēś Ēļĩźāƀēţĥ.",
+  "Mentions",
+  "Not named on the pages you’ve read.",
+  "Places",
+  "ƤēmƀēŕļēŷĐāŕçŷ’ś ēśţāţē.",
+  "Terms",
+  "ēñţāĩļŴĥŷ ĩţ ƥāśśēś ōñ.",
+  "Entries from this chapter appear when you finish it, or add it now up to your page. Adding it sends about 1,800 tokens.",
+  "Add this chapter up to your page",
+  "Delete X-Ray for this book",
+  "Filter by name",
+  "Mentions of Mŕ. Đāŕçŷ",
+]
+`;
+
+exports[`the X-Ray tab’s text > reads in English as it did before translation: building 1`] = `
+[
+  "X-Ray lists the people, places and terms in the chapters you’ve read. Building it sends those chapters to Çļāūđē Ĥāĩķū 5.5 on your Anthropic key: about 42,000 tokens.",
+  "Chapter 1 of 3",
+  "Stop",
+  "Entries from this chapter appear when you finish it, or add it now up to your page.",
+]
+`;
+
+exports[`the X-Ray tab’s text > reads in English as it did before translation: chapters to add 1`] = `
+[
+  "Add chapters 2–3",
+  "Sends them to Çļāūđē Ĥāĩķū 5.5 on your Anthropic key: about 42,000 tokens.",
+  "Filter people, places and terms",
+  "People",
+  "Mŕ. ĐāŕçŷĐāŕçŷŴāţçĥēś Ēļĩźāƀēţĥ.",
+  "Places",
+  "ƤēmƀēŕļēŷĐāŕçŷ’ś ēśţāţē.",
+  "Terms",
+  "ēñţāĩļŴĥŷ ĩţ ƥāśśēś ōñ.",
+  "Entries from this chapter appear when you finish it, or add it now up to your page. Adding it sends about 1,800 tokens.",
+  "Add this chapter up to your page",
+  "Delete X-Ray for this book",
+  "Filter by name",
+]
+`;
+
+exports[`the X-Ray tab’s text > reads in English as it did before translation: deleting 1`] = `
+[
+  "Filter people, places and terms",
+  "People",
+  "Mŕ. ĐāŕçŷĐāŕçŷŴāţçĥēś Ēļĩźāƀēţĥ.",
+  "Places",
+  "ƤēmƀēŕļēŷĐāŕçŷ’ś ēśţāţē.",
+  "Terms",
+  "ēñţāĩļŴĥŷ ĩţ ƥāśśēś ōñ.",
+  "Entries from this chapter appear when you finish it, or add it now up to your page. Adding it sends about 1,800 tokens.",
+  "Add this chapter up to your page",
+  "Delete this book’s X-Ray? You can build it again, at the same cost.",
+  "DeleteCancel",
+  "Filter by name",
+]
+`;
+
+exports[`the X-Ray tab’s text > reads in English as it did before translation: loading 1`] = `
+[
+  "Loading X-Ray…",
+]
+`;
+
+exports[`the X-Ray tab’s text > reads in English as it did before translation: no OpenAI key 1`] = `
+[
+  "X-Ray lists the people, places and terms in the chapters you’ve read. Building it sends those chapters to Çļāūđē Ĥāĩķū 5.5 on your OpenAI key: about 42,000 tokens.",
+  "Add an OpenAI API key to build X-Ray.",
+  "Go to API keys",
+  "Entries from this chapter appear when you finish it, or add it now up to your page.",
+]
+`;
+
+exports[`the X-Ray tab’s text > reads in English as it did before translation: no endpoint 1`] = `
+[
+  "X-Ray lists the people, places and terms in the chapters you’ve read. Building it sends those chapters to Çļāūđē Ĥāĩķū 5.5 on your endpoint: about 42,000 tokens.",
+  "Save your endpoint on the API keys page to build X-Ray with it.",
+  "Go to API keys",
+  "Entries from this chapter appear when you finish it, or add it now up to your page.",
+]
+`;
+
+exports[`the X-Ray tab’s text > reads in English as it did before translation: nothing built and no chapter finished 1`] = `
+[
+  "X-Ray lists the people, places and terms in the chapters you’ve read. Finish this chapter to build it.",
+  "Entries from this chapter appear when you finish it, or add it now up to your page. Adding it sends about 1,800 tokens.",
+  "Add this chapter up to your page",
+]
+`;
+
+exports[`the X-Ray tab’s text > reads in English as it did before translation: nothing built, on Anthropic 1`] = `
+[
+  "X-Ray lists the people, places and terms in the chapters you’ve read. Building it sends those chapters to Çļāūđē Ĥāĩķū 5.5 on your Anthropic key: about 42,000 tokens.",
+  "Build X-Ray",
+  "Entries from this chapter appear when you finish it, or add it now up to your page. Adding it sends about 1,800 tokens.",
+  "Add this chapter up to your page",
+]
+`;
+
+exports[`the X-Ray tab’s text > reads in English as it did before translation: nothing built, on the reader’s endpoint 1`] = `
+[
+  "X-Ray lists the people, places and terms in the chapters you’ve read. Building it sends those chapters to Çļāūđē Ĥāĩķū 5.5 on your endpoint: about 42,000 tokens.",
+  "Build X-Ray",
+  "Entries from this chapter appear when you finish it, or add it now up to your page. Adding it sends about 1,800 tokens.",
+  "Add this chapter up to your page",
+]
+`;
+
+exports[`the X-Ray tab’s text > reads in English as it did before translation: one chapter to add 1`] = `
+[
+  "Add chapter 3",
+  "Sends it to Çļāūđē Ĥāĩķū 5.5 on your Anthropic key: about 42,000 tokens.",
+  "Filter people, places and terms",
+  "People",
+  "Mŕ. ĐāŕçŷĐāŕçŷŴāţçĥēś Ēļĩźāƀēţĥ.",
+  "Places",
+  "ƤēmƀēŕļēŷĐāŕçŷ’ś ēśţāţē.",
+  "Terms",
+  "ēñţāĩļŴĥŷ ĩţ ƥāśśēś ōñ.",
+  "Entries from this chapter appear when you finish it, or add it now up to your page. Adding it sends about 1,800 tokens.",
+  "Add this chapter up to your page",
+  "Delete X-Ray for this book",
+  "Filter by name",
+]
+`;
+
+exports[`the X-Ray tab’s text > reads in English as it did before translation: signed out 1`] = `
+[
+  "Sign in to build an X-Ray of this book.",
+  "Sign in",
+]
+`;
+
+exports[`the X-Ray tab’s text > reads in English as it did before translation: stopped 1`] = `
+[
+  "Add chapters 2–3",
+  "Sends them to Çļāūđē Ĥāĩķū 5.5 on your Anthropic key: about 42,000 tokens.",
+  "Filter people, places and terms",
+  "People",
+  "Mŕ. ĐāŕçŷĐāŕçŷŴāţçĥēś Ēļĩźāƀēţĥ.",
+  "Entries from this chapter appear when you finish it, or add it now up to your page. Adding it sends about 1,800 tokens.",
+  "Add this chapter up to your page",
+  "Delete X-Ray for this book",
+  "Filter by name",
+]
+`;
+
+exports[`the X-Ray tab’s text > reads in English as it did before translation: the hourly limit 1`] = `
+[
+  "You’ve built a lot of X-Ray this hour. Try again at 16:05.",
+  "Add chapter 2",
+  "Sends it to Çļāūđē Ĥāĩķū 5.5 on your Anthropic key: about 42,000 tokens.",
+  "Filter people, places and terms",
+  "People",
+  "Mŕ. ĐāŕçŷĐāŕçŷŴāţçĥēś Ēļĩźāƀēţĥ.",
+  "Entries from this chapter appear when you finish it, or add it now up to your page. Adding it sends about 1,800 tokens.",
+  "Add this chapter up to your page",
+  "Delete X-Ray for this book",
+  "Filter by name",
+]
+`;
+
+exports[`the X-Ray tab’s text > reads in English as it did before translation: the index 1`] = `
+[
+  "Filter people, places and terms",
+  "People",
+  "Mŕ. ĐāŕçŷĐāŕçŷŴāţçĥēś Ēļĩźāƀēţĥ.",
+  "Places",
+  "ƤēmƀēŕļēŷĐāŕçŷ’ś ēśţāţē.",
+  "Terms",
+  "ēñţāĩļŴĥŷ ĩţ ƥāśśēś ōñ.",
+  "Entries from this chapter appear when you finish it, or add it now up to your page. Adding it sends about 1,800 tokens.",
+  "Add this chapter up to your page",
+  "Delete X-Ray for this book",
+  "Filter by name",
+]
+`;
+
+exports[`the X-Ray tab’s text > reads in English as it did before translation: the provider busy 1`] = `
+[
+  "X-Ray lists the people, places and terms in the chapters you’ve read. Building it sends those chapters to Çļāūđē Ĥāĩķū 5.5 on your Anthropic key: about 42,000 tokens.",
+  "Anthropic is busy. Try again in a moment.",
+  "Build X-Ray",
+  "Entries from this chapter appear when you finish it, or add it now up to your page. Adding it sends about 1,800 tokens.",
+  "Add this chapter up to your page",
+]
+`;
+
+exports[`the X-Ray tab’s text > reads in English as it did before translation: the reader’s chapter added up to an earlier page 1`] = `
+[
+  "Filter people, places and terms",
+  "People",
+  "Mŕ. ĐāŕçŷĐāŕçŷŴāţçĥēś Ēļĩźāƀēţĥ.",
+  "Places",
+  "ƤēmƀēŕļēŷĐāŕçŷ’ś ēśţāţē.",
+  "Terms",
+  "ēñţāĩļŴĥŷ ĩţ ƥāśśēś ōñ.",
+  "This chapter is in X-Ray up to Çĥ. 1 · ƥ. 1. Adding it sends about 900 tokens.",
+  "Add this chapter up to your page",
+  "Delete X-Ray for this book",
+  "Filter by name",
+]
+`;
+
+exports[`the X-Ray tab’s text > reads in English as it did before translation: the reader’s chapter added up to their page 1`] = `
+[
+  "Filter people, places and terms",
+  "People",
+  "Mŕ. ĐāŕçŷĐāŕçŷŴāţçĥēś Ēļĩźāƀēţĥ.",
+  "Places",
+  "ƤēmƀēŕļēŷĐāŕçŷ’ś ēśţāţē.",
+  "Terms",
+  "ēñţāĩļŴĥŷ ĩţ ƥāśśēś ōñ.",
+  "This chapter is in X-Ray up to Çĥ. 1 · ƥ. 2, the page you’re on.",
+  "Delete X-Ray for this book",
+  "Filter by name",
+]
+`;
+
+exports[`the X-Ray tab’s text > reads in English as it did before translation: the reader’s chapter built whole 1`] = `
+[
+  "Filter people, places and terms",
+  "People",
+  "Mŕ. ĐāŕçŷĐāŕçŷŴāţçĥēś Ēļĩźāƀēţĥ.",
+  "Places",
+  "ƤēmƀēŕļēŷĐāŕçŷ’ś ēśţāţē.",
+  "Terms",
+  "ēñţāĩļŴĥŷ ĩţ ƥāśśēś ōñ.",
+  "This chapter is built. Its entries appear when you finish it again.",
+  "Delete X-Ray for this book",
+  "Filter by name",
+]
+`;
+
+exports[`the X-Ray tab’s text > reads in English as it did before translation: the reader’s chapter not added 1`] = `
+[
+  "Filter people, places and terms",
+  "People",
+  "Mŕ. ĐāŕçŷĐāŕçŷŴāţçĥēś Ēļĩźāƀēţĥ.",
+  "Places",
+  "ƤēmƀēŕļēŷĐāŕçŷ’ś ēśţāţē.",
+  "Terms",
+  "ēñţāĩļŴĥŷ ĩţ ƥāśśēś ōñ.",
+  "Entries from this chapter appear when you finish it, or add it now up to your page. Adding it sends about 1,800 tokens.",
+  "Add this chapter up to your page",
+  "Delete X-Ray for this book",
+  "Filter by name",
+]
+`;

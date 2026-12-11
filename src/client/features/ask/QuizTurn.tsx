@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Check, X } from 'lucide-react'
 import { useState } from 'react'
 import { cn } from '~/client/lib/cn'
@@ -30,6 +31,7 @@ export function QuizTurn({
   onFollowUp?: (resultId: string) => void
   onNavigate?: () => void
 }) {
+  const { t } = useLingui()
   const saves = useCardSaves(study.questions.length)
   const [said, setSaid] = useState('')
   const quizScore = score(study)
@@ -37,7 +39,7 @@ export function QuizTurn({
   return (
     <li className="space-y-4">
       <p className="text-[13.5px] font-medium text-r-muted" data-testid="quiz-heading">
-        {studyHeading(study)}
+        {t(studyHeading(study))}
       </p>
       {study.questions.map((question, i) => (
         <Question
@@ -47,13 +49,13 @@ export function QuizTurn({
           question={question}
           onPick={(choice) => {
             onPick(i, choice)
-            setSaid(verdict({ ...question, picked: choice }))
+            setSaid(t(verdict({ ...question, picked: choice })))
           }}
           onNavigate={onNavigate}
           save={
             <SaveCardButton
               state={saves.states[i] ?? { state: 'idle' }}
-              label="Save as flashcard"
+              label={t`Save as flashcard`}
               onSave={() => {
                 const { front, back, source } = cardFromQuestion(question)
                 void saves.save(i, { book: bookSlug, front, back, position: source.position, origin: 'quiz' })
@@ -65,15 +67,15 @@ export function QuizTurn({
       {quizScore.done && (
         <div className="flex flex-wrap items-center gap-3 text-[14.5px]">
           <p className="font-medium" data-testid="quiz-score">
-            {scoreLine(study)}
+            {t(scoreLine(study))}
           </p>
           {study.saved && (
             <p className="text-[13px] text-r-muted" data-testid="quiz-saved">
-              Saved to your quiz results.
+              <Trans>Saved to your quiz results.</Trans>
             </p>
           )}
           <button type="button" onClick={onNewQuiz} disabled={busy} data-testid="quiz-new" className={quizButton}>
-            New quiz
+            {t`New quiz`}
           </button>
           {followUpOf && onFollowUp && (
             <button
@@ -83,7 +85,7 @@ export function QuizTurn({
               data-testid="quiz-follow-up"
               className={quizButton}
             >
-              Quiz me on what I missed
+              {t`Quiz me on what I missed`}
             </button>
           )}
         </div>
@@ -108,6 +110,7 @@ function Question({
   onNavigate?: () => void
   save: React.ReactNode
 }) {
+  const { t } = useLingui()
   const answered = question.picked !== null
   return (
     <fieldset
@@ -142,13 +145,13 @@ function Question({
               {right && (
                 <span className={answerMark} data-testid="quiz-right-answer">
                   <Check className="size-3.5" aria-hidden />
-                  Right answer
+                  {t`Right answer`}
                 </span>
               )}
               {wrong && (
                 <span className={answerMark} data-testid="quiz-your-answer">
                   <X className="size-3.5" aria-hidden />
-                  Your answer
+                  {t`Your answer`}
                 </span>
               )}
             </button>
@@ -158,10 +161,10 @@ function Question({
       {answered && (
         <div className="mt-2.5 text-[14px] leading-relaxed">
           <p className="font-medium" data-testid="quiz-verdict">
-            {verdict(question)}
+            {t(verdict(question))}
           </p>
           <div className="mt-1 flex gap-1">
-            <span className="shrink-0">Why:</span>
+            <span className="shrink-0">{t`Why:`}</span>
             <div className="min-w-0 flex-1">
               <AnswerText text={question.why} citations={question.citations} onNavigate={onNavigate} />
             </div>

@@ -6,6 +6,7 @@ import { positionOf } from '~/shared/content/reader-view'
 import { isObject } from '~/shared/lib/json-shape'
 import type { XrayEntry, XrayMentionsAnswer, XrayRefusal, XrayState } from '~/shared/xray/contract'
 import { chapterFixture } from '../../../../fixtures/books'
+import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { readerViewAt } from '../../../../support/client/reader-view'
 import { mountAt } from '../../../../support/client/router'
 
@@ -359,5 +360,297 @@ describe('XrayTab', () => {
     await expect.element(page.getByTestId('xray-problem')).toHaveTextContent('X-Ray isn’t available for this book.')
     await page.getByTestId('xray-retry').click()
     await expect.element(page.getByTestId('xray-entry').first()).toBeVisible()
+  })
+})
+
+/**
+ * The entries the text tests show. Their names, notes and chapter titles come from the book and the model, so they're
+ * accented, and so are the page labels and the model's name, which the server sends: data never reads as English left
+ * untranslated in the pseudo-locale.
+ */
+const TEXT_DARCY: XrayEntry = {
+  name: 'Mŕ. Đāŕçŷ',
+  kind: 'person',
+  aliases: ['Đāŕçŷ'],
+  firstChapter: 0,
+  notes: [
+    { chapter: 0, chapterTitle: 'Āŕŕĩṽāļ', note: 'Ţĥōūĝĥţ ƥŕōūđ āţ ţĥē āśśēmƀļŷ.' },
+    { chapter: 1, chapterTitle: '', note: 'Ŵāţçĥēś Ēļĩźāƀēţĥ.' },
+  ],
+}
+const TEXT_PLACE: XrayEntry = {
+  ...PEMBERLEY,
+  name: 'Ƥēmƀēŕļēŷ',
+  notes: [{ chapter: 1, chapterTitle: 'Ñēţĥēŕƒĩēļđ', note: 'Đāŕçŷ’ś ēśţāţē.' }],
+}
+const TEXT_TERM: XrayEntry = {
+  ...ENTAIL,
+  name: 'ēñţāĩļ',
+  notes: [{ chapter: 0, chapterTitle: 'Āŕŕĩṽāļ', note: 'Ŵĥŷ ĩţ ƥāśśēś ōñ.' }],
+}
+const TEXT_ESTIMATE = { ...state().estimate, modelName: 'Çļāūđē Ĥāĩķū 5.5' }
+const textState = (over: Partial<XrayState> = {}) => state({ estimate: TEXT_ESTIMATE, ...over })
+const TEXT_BUILT = textState({ entries: [TEXT_DARCY, TEXT_PLACE, TEXT_TERM], built: [0, 1, 2], missing: [] })
+/** A retry time at 16:05 on the renderer's own clock, so the line reads the same on every machine. */
+const RETRY_AT = new Date(2026, 11, 3, 16, 5).toISOString()
+
+/** Mounts the tab in `locale` after its first load answers `first`, then takes `steps`. */
+async function showTab(
+  locale: 'en' | 'en-XA',
+  first: XrayState | null,
+  steps: () => Promise<void> = async () => {},
+  { signedIn = true } = {},
+) {
+  if (first) fetchSpy.mockResolvedValueOnce(json(200, first))
+  else fetchSpy.mockImplementationOnce(() => new Promise(() => {}))
+  await mountAt(VIEW.canonicalPath, <XrayTab view={VIEW} signedIn={signedIn} />, { locale })
+  await steps()
+}
+
+const openFirstEntry = () => page.getByTestId('xray-entry-toggle').first().click()
+
+/**
+ * Every state of the X-Ray tab: signed out, loading, a refused load, before anything is built on each provider, with
+ * no key, building, stopped, the hourly limit, the index with its entries open, filtered and with mentions, the
+ * reader's chapter at each stage, and the delete step.
+ */
+const XRAY_STATES: [string, (locale: 'en' | 'en-XA') => Promise<void>][] = [
+  ['signed out', (locale) => showTab(locale, null, async () => {}, { signedIn: false })],
+  ['loading', (locale) => showTab(locale, null, () => expect.element(page.getByTestId('xray-loading')).toBeVisible())],
+  [
+    'a refused load',
+    async (locale) => {
+      fetchSpy.mockResolvedValueOnce(json(404, { error: 'not_found' }))
+      await mountAt(VIEW.canonicalPath, <XrayTab view={VIEW} signedIn />, { locale })
+      await expect.element(page.getByTestId('xray-retry')).toBeVisible()
+    },
+  ],
+  [
+    'nothing built, on Anthropic',
+    (locale) => showTab(locale, textState(), () => expect.element(page.getByTestId('xray-build')).toBeVisible()),
+  ],
+  [
+    'nothing built, on the reader’s endpoint',
+    (locale) =>
+      showTab(locale, textState({ estimate: { ...TEXT_ESTIMATE, provider: 'compatible' } }), () =>
+        expect.element(page.getByTestId('xray-build')).toBeVisible(),
+      ),
+  ],
+  [
+    'nothing built and no chapter finished',
+    (locale) =>
+      showTab(locale, textState({ missing: [] }), () => expect.element(page.getByTestId('xray-intro')).toBeVisible()),
+  ],
+  [
+    'no OpenAI key',
+    (locale) =>
+      showTab(locale, textState({ canBuild: false, estimate: { ...TEXT_ESTIMATE, provider: 'openai' } }), () =>
+        expect.element(page.getByTestId('xray-api-keys')).toBeVisible(),
+      ),
+  ],
+  [
+    'no endpoint',
+    (locale) =>
+      showTab(locale, textState({ canBuild: false, estimate: { ...TEXT_ESTIMATE, provider: 'compatible' } }), () =>
+        expect.element(page.getByTestId('xray-api-keys')).toBeVisible(),
+      ),
+  ],
+  [
+    'building',
+    (locale) =>
+      showTab(locale, textState(), async () => {
+        fetchSpy.mockImplementationOnce(() => new Promise(() => {}))
+        await page.getByTestId('xray-build').click()
+        await expect.element(page.getByTestId('xray-progress')).toBeVisible()
+      }),
+  ],
+  [
+    'stopped',
+    (locale) =>
+      showTab(locale, textState(), async () => {
+        fetchSpy.mockResolvedValueOnce(json(200, textState({ entries: [TEXT_DARCY], built: [0], missing: [1, 2] })))
+        fetchSpy.mockImplementationOnce(
+          (_input, init) =>
+            new Promise((_resolve, reject) =>
+              init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))),
+            ),
+        )
+        await page.getByTestId('xray-build').click()
+        await expect.poll(() => fetchSpy.mock.calls.length).toBe(3)
+        await page.getByTestId('xray-stop').click()
+        await expect.element(page.getByTestId('xray-update')).toBeVisible()
+      }),
+  ],
+  [
+    'the hourly limit',
+    (locale) =>
+      showTab(locale, textState(), async () => {
+        fetchSpy.mockResolvedValueOnce(
+          json(
+            200,
+            textState({
+              entries: [TEXT_DARCY],
+              built: [0],
+              missing: [1],
+              stopped: { error: 'rate', retryAt: RETRY_AT },
+            }),
+          ),
+        )
+        await page.getByTestId('xray-build').click()
+        await expect.element(page.getByTestId('xray-problem')).toBeVisible()
+      }),
+  ],
+  [
+    'the provider busy',
+    (locale) =>
+      showTab(locale, textState(), async () => {
+        fetchSpy.mockResolvedValueOnce(json(200, textState({ stopped: { error: 'busy', retryAt: null } })))
+        await page.getByTestId('xray-build').click()
+        await expect.element(page.getByTestId('xray-problem')).toBeVisible()
+      }),
+  ],
+  [
+    'the index',
+    (locale) => showTab(locale, TEXT_BUILT, () => expect.element(page.getByTestId('xray-entry').first()).toBeVisible()),
+  ],
+  [
+    'chapters to add',
+    (locale) =>
+      showTab(locale, textState({ ...TEXT_BUILT, built: [0], missing: [1, 2] }), () =>
+        expect.element(page.getByTestId('xray-update')).toBeVisible(),
+      ),
+  ],
+  [
+    'one chapter to add',
+    (locale) =>
+      showTab(locale, textState({ ...TEXT_BUILT, built: [0, 1], missing: [2] }), () =>
+        expect.element(page.getByTestId('xray-update')).toBeVisible(),
+      ),
+  ],
+  [
+    'an entry open with its mentions',
+    (locale) =>
+      showTab(locale, TEXT_BUILT, async () => {
+        fetchSpy.mockResolvedValueOnce(
+          json(200, {
+            mentions: [
+              {
+                href: '/read/essays/history',
+                label: 'Çĥ. 1 · ƥ. 1',
+                snippet: [
+                  { text: 'Mŕ. Đāŕçŷ', hit: true },
+                  { text: ' śāĩđ', hit: false },
+                ],
+              },
+            ],
+          }),
+        )
+        await openFirstEntry()
+        await expect.element(page.getByTestId('xray-mention')).toBeVisible()
+      }),
+  ],
+  [
+    'an entry open, finding its mentions',
+    (locale) =>
+      showTab(locale, TEXT_BUILT, async () => {
+        fetchSpy.mockImplementationOnce(() => new Promise(() => {}))
+        await openFirstEntry()
+        await expect.element(page.getByTestId('xray-note').first()).toBeVisible()
+      }),
+  ],
+  [
+    'an entry open, named nowhere yet',
+    (locale) =>
+      showTab(locale, TEXT_BUILT, async () => {
+        fetchSpy.mockResolvedValueOnce(json(200, { mentions: [] }))
+        await openFirstEntry()
+        await expect.poll(() => fetchSpy.mock.calls.length).toBe(2)
+        await expect.element(page.getByTestId('xray-note').first()).toBeVisible()
+      }),
+  ],
+  [
+    'an entry open, its mentions not found',
+    (locale) =>
+      showTab(locale, TEXT_BUILT, async () => {
+        fetchSpy.mockResolvedValueOnce(json(500, { error: 'failed' }))
+        await openFirstEntry()
+        await expect.element(page.getByTestId('xray-mentions-failed')).toBeVisible()
+      }),
+  ],
+  [
+    'a filter that matches nothing',
+    (locale) =>
+      showTab(locale, TEXT_BUILT, async () => {
+        await expect.element(page.getByTestId('xray-filter')).toBeVisible()
+        await userEvent.fill(page.getByTestId('xray-filter').element(), 'ńōƀōđŷ')
+        await expect.element(page.getByTestId('xray-no-match')).toBeVisible()
+      }),
+  ],
+  [
+    'the reader’s chapter not added',
+    (locale) => showTab(locale, TEXT_BUILT, () => expect.element(page.getByTestId('xray-build-current')).toBeVisible()),
+  ],
+  [
+    'the reader’s chapter added up to their page',
+    (locale) =>
+      showTab(
+        locale,
+        textState({
+          ...TEXT_BUILT,
+          current: { tokens: 900, builtTo: 'Çĥ. 1 · ƥ. 2', upToDate: true, builtWhole: false },
+        }),
+        () => expect.element(page.getByTestId('xray-current')).toBeVisible(),
+      ),
+  ],
+  [
+    'the reader’s chapter added up to an earlier page',
+    (locale) =>
+      showTab(
+        locale,
+        textState({
+          ...TEXT_BUILT,
+          current: { tokens: 900, builtTo: 'Çĥ. 1 · ƥ. 1', upToDate: false, builtWhole: false },
+        }),
+        () => expect.element(page.getByTestId('xray-build-current')).toBeVisible(),
+      ),
+  ],
+  [
+    'the reader’s chapter built whole',
+    (locale) =>
+      showTab(
+        locale,
+        textState({ ...TEXT_BUILT, current: { tokens: 900, builtTo: null, upToDate: false, builtWhole: true } }),
+        () => expect.element(page.getByTestId('xray-current')).toBeVisible(),
+      ),
+  ],
+  [
+    'adding the reader’s chapter',
+    (locale) =>
+      showTab(locale, TEXT_BUILT, async () => {
+        fetchSpy.mockImplementationOnce(() => new Promise(() => {}))
+        await page.getByTestId('xray-build-current').click()
+        await expect.element(page.getByTestId('xray-adding')).toBeVisible()
+      }),
+  ],
+  [
+    'deleting',
+    (locale) =>
+      showTab(locale, TEXT_BUILT, async () => {
+        await page.getByTestId('xray-delete').click()
+        await expect.element(page.getByTestId('xray-delete-confirm')).toBeVisible()
+      }),
+  ],
+]
+
+describe('the X-Ray tab’s text', () => {
+  it.each(XRAY_STATES)('reads in English as it did before translation: %s', async (_state, show) => {
+    await show('en')
+    expect(visibleText(document.body)).toMatchSnapshot()
+  })
+
+  it.each(XRAY_STATES)('leaves no English in the pseudo-locale: %s', async (_state, show) => {
+    await show('en-XA')
+    /** The time to try again is Intl's, on the locale's own clock, which in en-XA is English's 12-hour one. */
+    expect(untranslatedWords(visibleText(document.body), ['Anthropic', 'OpenAI', 'AM', 'PM'])).toEqual([])
   })
 })

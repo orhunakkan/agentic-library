@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { Button } from '~/client/features/account/ui'
 import type { AskPromptView } from '~/shared/ask-prompts/prompts'
@@ -21,6 +22,7 @@ export function PromptCard({
   onMove: (direction: 'up' | 'down') => void
   onDelete: () => void
 }) {
+  const { t } = useLingui()
   return (
     <li
       className="rounded-[22px] border border-line bg-surface p-5 md:p-6"
@@ -29,7 +31,7 @@ export function PromptCard({
     >
       <h2 className="text-[17px] font-bold break-words text-ink">{prompt.name}</h2>
       <p className="mt-1 text-[14px] text-muted" data-testid="prompt-applies-to">
-        {appliesToText(prompt.appliesTo)}
+        {t(appliesToText(prompt.appliesTo))}
       </p>
       <p className="mt-3 line-clamp-3 text-[15px] leading-relaxed break-words whitespace-pre-line text-body">
         {prompt.instruction}
@@ -42,13 +44,13 @@ export function PromptCard({
           data-testid="prompt-edit"
           data-prompt-edit={prompt.id}
         >
-          Edit
+          {t`Edit`}
         </Button>
         <button
           type="button"
           className={iconButton}
           disabled={first}
-          aria-label={moveLabel(prompt.name, 'up')}
+          aria-label={t(moveLabel(prompt.name, 'up'))}
           onClick={() => onMove('up')}
           data-testid="prompt-move-up"
         >
@@ -58,14 +60,14 @@ export function PromptCard({
           type="button"
           className={iconButton}
           disabled={last}
-          aria-label={moveLabel(prompt.name, 'down')}
+          aria-label={t(moveLabel(prompt.name, 'down'))}
           onClick={() => onMove('down')}
           data-testid="prompt-move-down"
         >
           <ArrowDown className="size-5" aria-hidden />
         </button>
         <Button type="button" variant="danger" onClick={onDelete} data-testid="prompt-delete">
-          Delete
+          {t`Delete`}
         </Button>
       </div>
     </li>

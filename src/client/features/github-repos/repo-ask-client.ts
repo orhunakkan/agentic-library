@@ -1,12 +1,14 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import type { AskEvent } from '~/shared/ask/events'
 import type { ThreadCitation, ThreadTurn } from '~/shared/ask/thread'
 import type { AiProvider } from '~/shared/lib/ai-models'
 import { isObject } from '~/shared/lib/json-shape'
 import { citationMarker, cleanModelText } from '../ask/answer-format'
 import { ASK_REFUSALS, type AskProblem, readEvents } from '../ask/ask-client'
-import { failureText } from '../ask/ask-problems'
+import { failureMessage } from '../ask/ask-problems'
 import { STREAM_ERRORS } from '../ask/use-ask'
-import { repoProblemText } from './repo-messages'
+import { repoProblemMessage } from './repo-messages'
 import { repoHref } from './repos-client'
 
 /** A question about a repository: the file or folder open (null for the root), and the conversation so far. */
@@ -72,14 +74,21 @@ export async function readAnswer(
   return { answer, problem: 'failed' }
 }
 
-const ENDPOINT_TEXT = 'Ask about a repository works with a Claude or GPT model. Choose one on the API keys page.'
-
-/** What the panel says for a problem: GitHub's as the repository page words them, the rest as Ask words them. */
-export function repoAskText(problem: RepoAskProblem, provider: AiProvider, retryAt?: string): string {
-  if (problem === 'github_busy') return repoProblemText('busy', retryAt)
-  if (problem === 'github_unavailable') return repoProblemText('unavailable')
-  if (problem === 'no_key' && provider === 'compatible') return ENDPOINT_TEXT
-  return failureText(problem, retryAt, null, provider)
+/**
+ * What the panel says for a problem: GitHub's as the repository page words them, the rest as Ask words them, with a
+ * time to try again written as `locale` writes one.
+ */
+export function repoAskMessage(
+  problem: RepoAskProblem,
+  provider: AiProvider,
+  retryAt?: string,
+  locale?: string,
+): MessageDescriptor {
+  if (problem === 'github_busy') return repoProblemMessage('busy', retryAt, { locale })
+  if (problem === 'github_unavailable') return repoProblemMessage('unavailable')
+  if (problem === 'no_key' && provider === 'compatible')
+    return msg`Ask about a repository works with a Claude or GPT model. Choose one on the API keys page.`
+  return failureMessage(problem, retryAt, null, provider, locale)
 }
 
 /** Each repository's conversation, kept in memory only: answers go stale with the next refresh. */

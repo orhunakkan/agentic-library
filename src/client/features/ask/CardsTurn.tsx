@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import type { CardDraft } from '~/shared/ask/events'
 import type { ThreadStudy } from '~/shared/ask/thread'
@@ -14,6 +15,7 @@ export function CardsTurn({
   bookSlug: string
   onNavigate?: () => void
 }) {
+  const { t } = useLingui()
   const saves = useCardSaves(study.cards.length)
   const request = (card: CardDraft) => ({
     book: bookSlug,
@@ -28,11 +30,11 @@ export function CardsTurn({
     <li className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[13.5px] font-medium text-r-muted" data-testid="cards-heading">
-          {studyHeading(study)}
+          {t(studyHeading(study))}
         </p>
         {allSaved ? (
           <p className="text-[13.5px]" role="status" data-testid="cards-saved">
-            Saved {saved}
+            {t`Saved ${saved}`}
           </p>
         ) : (
           <button
@@ -42,7 +44,7 @@ export function CardsTurn({
             data-testid="cards-save-all"
             className="inline-flex h-9 items-center rounded-full border border-r-line px-3.5 text-[13px] font-medium transition hover:border-r-accent/60 disabled:opacity-50"
           >
-            {saves.savingAll ? 'Saving…' : 'Save all'}
+            {saves.savingAll ? t`Saving…` : t`Save all`}
           </button>
         )}
       </div>
@@ -54,7 +56,7 @@ export function CardsTurn({
           data-testid="cards-review-link"
           className="inline-block text-[13.5px] text-r-accent underline underline-offset-2"
         >
-          Review them on the Flashcards page
+          {t`Review them on the Flashcards page`}
         </Link>
       )}
       <ul className="space-y-2.5">
@@ -67,7 +69,7 @@ export function CardsTurn({
             </div>
             <SaveCardButton
               state={saves.states[i] ?? { state: 'idle' }}
-              label="Save"
+              label={t`Save`}
               onSave={() => void saves.save(i, request(card))}
             />
           </li>

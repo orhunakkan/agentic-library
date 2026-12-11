@@ -1,0 +1,60 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the download control’s text > reads in English as it did before translation: a download that failed 1`] = `
+[
+  "Download for offline",
+  "Couldn’t download this repository. Check your connection and try again.",
+]
+`;
+
+exports[`the download control’s text > reads in English as it did before translation: an older download, with no pictures 1`] = `
+[
+  "Update downloadDownloaded · 13 KBRemove download",
+  "The download is of an older version (1111111). It still opens offline until you update it.",
+  "This download has no pictures: the repository has more than 200 of them, or more than 30 MB. They show when you’re online.",
+  "Removed when you sign out.",
+]
+`;
+
+exports[`the download control’s text > reads in English as it did before translation: download removed 1`] = `
+[
+  "Download for offline",
+  "Downloaded for offline reading.",
+  "Download removed.",
+]
+`;
+
+exports[`the download control’s text > reads in English as it did before translation: downloaded 1`] = `
+[
+  "Downloaded · <size>",
+  "Removed when you sign out.",
+  "Downloaded for offline reading.",
+]
+`;
+
+exports[`the download control’s text > reads in English as it did before translation: downloading 1`] = `
+[
+  "Downloading… 33%Cancel",
+  "Downloading fōliō-tēst/sāmplē",
+]
+`;
+
+exports[`the download control’s text > reads in English as it did before translation: not downloaded 1`] = `
+[
+  "Download for offline",
+]
+`;
+
+exports[`the download control’s text > reads in English as it did before translation: too big to download 1`] = `
+[
+  "Download for offline",
+  "This repository is too big to download: 2,400 files, 30 MB of source. Downloads hold up to 2,000 files and 20 MB of source.",
+]
+`;
+
+exports[`the download control’s text > reads in English as it did before translation: too big, with only part of its files listed 1`] = `
+[
+  "Download for offline",
+  "This repository is too big to download: GitHub lists only part of its files. Downloads hold up to 2,000 files and 20 MB of source.",
+]
+`;

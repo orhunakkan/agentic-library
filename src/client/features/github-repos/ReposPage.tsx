@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { AccountPage, Button, Notice, TextField } from '~/client/features/account/ui'
@@ -5,10 +6,11 @@ import { Modal } from '~/client/features/admin/ConfirmDialog'
 import { forgetUnlistedRepoCopies } from '~/client/features/offline/reconcile'
 import type { ReposState, RepoView } from '~/shared/github-repos/contract'
 import { parseRepoUrl } from '~/shared/github-repos/github-url'
+import { intlLocale } from '~/shared/i18n/intl-locale'
 import {
-  agoText,
+  agoMessage,
   canRetry,
-  countText,
+  countMessage,
   EMPTY_LIST_TEXT,
   GONE_TEXT,
   OFFLINE_EMPTY_LIST_TEXT,
@@ -16,21 +18,19 @@ import {
   type RepoProblem,
   refLabel,
   refName,
-  refreshedText,
+  refreshedMessage,
   removeQuestion,
-  repoProblemText,
+  repoProblemMessage,
   shortSha,
 } from './repo-messages'
 import { type RepoFailure, repoHref } from './repos-client'
 import { useRepos } from './use-repos'
 
-const INTRO =
-  'Read public GitHub repositories here. Folio shows them as they were at the last refresh, and never changes anything on GitHub.'
-
 function Ago({ iso }: { iso: string }) {
+  const { t, i18n } = useLingui()
   return (
-    <time dateTime={iso} title={new Date(iso).toLocaleString('en-GB')} suppressHydrationWarning>
-      {agoText(iso)}
+    <time dateTime={iso} title={new Date(iso).toLocaleString(intlLocale(i18n.locale))} suppressHydrationWarning>
+      {t(agoMessage(iso))}
     </time>
   )
 }
@@ -38,19 +38,22 @@ function Ago({ iso }: { iso: string }) {
 const code = 'rounded bg-inset px-1.5 py-0.5 font-mono text-[0.9em] text-ink'
 
 export function RefLine({ repo }: { repo: RepoView }) {
+  const { t } = useLingui()
   const name = refName(repo)
   return (
     <>
-      {refLabel(repo)} <code className={code}>{repo.refKind === 'commit' ? shortSha(name) : name}</code>
+      {t(refLabel(repo))} <code className={code}>{repo.refKind === 'commit' ? shortSha(name) : name}</code>
     </>
   )
 }
 
 export function VersionLine({ repo }: { repo: RepoView }) {
+  const sha = shortSha(repo.commit)
+  const checked = <Ago iso={repo.checkedAt} />
   return (
-    <>
-      Updated to <code className={code}>{shortSha(repo.commit)}</code> · checked <Ago iso={repo.checkedAt} />
-    </>
+    <Trans>
+      Updated to <code className={code}>{sha}</code> · checked {checked}
+    </Trans>
   )
 }
 
@@ -65,6 +68,7 @@ const problemOf = (failure: RepoFailure | undefined, problem: RepoProblem): Prob
 })
 
 function AddForm({ onAdd }: { onAdd: ReturnType<typeof useRepos>['add'] }) {
+  const { t, i18n } = useLingui()
   const [url, setUrl] = useState('')
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState<(Problem & { existingId?: string }) | null>(null)
@@ -94,13 +98,13 @@ function AddForm({ onAdd }: { onAdd: ReturnType<typeof useRepos>['add'] }) {
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <TextField
-          label="Repository address"
+          label={t`Repository address`}
           name="url"
           type="url"
           inputMode="url"
           autoComplete="off"
           spellCheck={false}
-          placeholder="https://github.com/owner/repository"
+          placeholder={t`https://github.com/owner/repository`}
           className="min-w-0 flex-1"
           value={url}
           onChange={(event) => setUrl(event.target.value)}
@@ -109,12 +113,12 @@ function AddForm({ onAdd }: { onAdd: ReturnType<typeof useRepos>['add'] }) {
           data-testid="repos-url"
         />
         <Button data-testid="repos-add" disabled={checking} aria-busy={checking || undefined} className="shrink-0">
-          {checking ? 'Checking…' : 'Add'}
+          {checking ? t`Checking…` : t`Add`}
         </Button>
       </div>
       {error && (
         <Notice kind="error" id="repos-add-error" data-testid="repos-add-error">
-          {repoProblemText(error.problem, error.retryAt)}
+          {t(repoProblemMessage(error.problem, error.retryAt, { locale: i18n.locale }))}
           {error.problem === 'exists' && error.existingId && (
             <>
               {' '}
@@ -123,7 +127,7 @@ function AddForm({ onAdd }: { onAdd: ReturnType<typeof useRepos>['add'] }) {
                 className="font-semibold underline underline-offset-2"
                 data-testid="repos-open-existing"
               >
-                Open it
+                {t`Open it`}
               </AppLink>
             </>
           )}
@@ -136,7 +140,7 @@ function AddForm({ onAdd }: { onAdd: ReturnType<typeof useRepos>['add'] }) {
                 onClick={() => void submit()}
                 data-testid="repos-add-retry"
               >
-                Retry
+                {t`Retry`}
               </button>
             </>
           )}
@@ -159,6 +163,7 @@ function RepoCard({
   onRefresh: ReturnType<typeof useRepos>['refresh']
   onRemove: (repo: RepoView) => void
 }) {
+  const { t, i18n } = useLingui()
   const [refreshing, setRefreshing] = useState(false)
   const [status, setStatus] = useState<{ changed: boolean } | null>(null)
   const [error, setError] = useState<Problem | null>(null)
@@ -193,17 +198,17 @@ function RepoCard({
       </p>
       {repo.goneAt && (
         <Notice kind="warning" data-testid="repo-gone">
-          {GONE_TEXT}
+          {t(GONE_TEXT)}
         </Notice>
       )}
       {status && (
         <Notice kind="success" data-testid="repo-refreshed">
-          {refreshedText(status.changed, repo.commit)}
+          {t(refreshedMessage(status.changed, repo.commit))}
         </Notice>
       )}
       {error && (
         <Notice kind="error" data-testid="repo-error">
-          {repoProblemText(error.problem, error.retryAt)}
+          {t(repoProblemMessage(error.problem, error.retryAt, { locale: i18n.locale }))}
         </Notice>
       )}
       {!offline && (
@@ -216,10 +221,10 @@ function RepoCard({
             onClick={() => void refresh()}
             data-testid="repo-refresh"
           >
-            {refreshing ? 'Refreshing…' : 'Refresh'}
+            {refreshing ? t`Refreshing…` : t`Refresh`}
           </Button>
           <Button type="button" variant="danger" onClick={() => onRemove(repo)} data-testid="repo-remove">
-            Remove
+            {t`Remove`}
           </Button>
         </div>
       )}
@@ -236,6 +241,7 @@ function RemoveDialog({
   onClose: () => void
   onRemove: ReturnType<typeof useRepos>['remove']
 }) {
+  const { t, i18n } = useLingui()
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<Problem | null>(null)
   const confirm = async () => {
@@ -259,12 +265,12 @@ function RemoveDialog({
       {repo && (
         <>
           <h2 id="repo-remove-title" className="font-display text-[22px] font-bold tracking-[-0.02em] text-ink">
-            Remove repository
+            {t`Remove repository`}
           </h2>
-          <p className="mt-3 text-[15px] leading-relaxed text-muted">{removeQuestion(repo)}</p>
+          <p className="mt-3 text-[15px] leading-relaxed text-muted">{t(removeQuestion(repo))}</p>
           {error && (
             <Notice kind="error" data-testid="repo-remove-error">
-              {repoProblemText(error.problem, error.retryAt)}
+              {t(repoProblemMessage(error.problem, error.retryAt, { locale: i18n.locale }))}
             </Notice>
           )}
           <div className="mt-6 flex flex-wrap gap-3">
@@ -276,10 +282,10 @@ function RemoveDialog({
               onClick={() => void confirm()}
               data-testid="repo-remove-confirm"
             >
-              Remove
+              {t`Remove`}
             </Button>
             <Button type="button" variant="secondary" onClick={onClose} data-testid="repo-remove-cancel">
-              Cancel
+              {t`Cancel`}
             </Button>
           </div>
         </>
@@ -289,6 +295,7 @@ function RemoveDialog({
 }
 
 function ReposList({ initial, offline }: { initial: readonly RepoView[]; offline: boolean }) {
+  const { t } = useLingui()
   const { repos, paths, add, refresh, remove } = useRepos(initial)
   const [removing, setRemoving] = useState<RepoView | null>(null)
   const listed = repos.map((r) => r.id).join(' ')
@@ -299,19 +306,19 @@ function ReposList({ initial, offline }: { initial: readonly RepoView[]; offline
     <>
       {offline ? (
         <Notice kind="warning" data-testid="repos-offline">
-          {OFFLINE_LIST_TEXT}
+          {t(OFFLINE_LIST_TEXT)}
         </Notice>
       ) : (
         <>
           <AddForm onAdd={add} />
           <p className="mt-10 text-[14px] font-medium text-muted" data-testid="repos-count">
-            {countText(repos.length)}
+            {t(countMessage(repos.length))}
           </p>
         </>
       )}
       {repos.length === 0 ? (
         <p className="mt-4 text-[15px] text-body" data-testid="repos-empty">
-          {offline ? OFFLINE_EMPTY_LIST_TEXT : EMPTY_LIST_TEXT}
+          {t(offline ? OFFLINE_EMPTY_LIST_TEXT : EMPTY_LIST_TEXT)}
         </p>
       ) : (
         <ul className="mt-4 flex flex-col gap-4">
@@ -333,8 +340,14 @@ function ReposList({ initial, offline }: { initial: readonly RepoView[]; offline
 }
 
 export function ReposPage({ state, offline = false }: { state: ReposState; offline?: boolean }) {
+  const { t } = useLingui()
   return (
-    <AccountPage eyebrow="Account" title="Repositories" titleTestId="repos-title" lead={INTRO}>
+    <AccountPage
+      eyebrow={t`Account`}
+      title={t`Repositories`}
+      titleTestId="repos-title"
+      lead={t`Read public GitHub repositories here. Folio shows them as they were at the last refresh, and never changes anything on GitHub.`}
+    >
       {state.state === 'ready' ? (
         <ReposList
           key={state.repos.map((r) => `${r.id}@${r.checkedAt}`).join()}
@@ -343,7 +356,7 @@ export function ReposPage({ state, offline = false }: { state: ReposState; offli
         />
       ) : (
         <Notice kind="error" data-testid="repos-error">
-          {repoProblemText(state.state === 'signed_out' ? 'signed_out' : 'failed')}
+          {t(repoProblemMessage(state.state === 'signed_out' ? 'signed_out' : 'failed'))}
         </Notice>
       )}
     </AccountPage>

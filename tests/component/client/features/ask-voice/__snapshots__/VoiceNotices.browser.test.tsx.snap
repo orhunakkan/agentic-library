@@ -1,0 +1,86 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the voice notices’ text > reads in English as it did before translation: a question too long 1`] = `
+[
+  "That was longer than a question can be (2,000 characters). Try a shorter one.",
+]
+`;
+
+exports[`the voice notices’ text > reads in English as it did before translation: an error 1`] = `
+[
+  "Folio can’t use the microphone. Allow it in your browser’s site settings, then try again.",
+]
+`;
+
+exports[`the voice notices’ text > reads in English as it did before translation: downloading 1`] = `
+[
+  "Downloading speech recognition for Fŕēñćĥ…",
+  "Cancel",
+]
+`;
+
+exports[`the voice notices’ text > reads in English as it did before translation: listening 1`] = `
+[
+  "Listening…",
+]
+`;
+
+exports[`the voice notices’ text > reads in English as it did before translation: recognition ready, with the online voice note 1`] = `
+[
+  "Speech recognition is ready.",
+  "Answers are read by your device’s voice. Your online voice reads only the book.",
+]
+`;
+
+exports[`the voice notices’ text > reads in English as it did before translation: sending 1`] = `
+[
+  "Sending your question…",
+]
+`;
+
+exports[`the voice notices’ text > reads in English as it did before translation: speaking 1`] = `
+[
+  "Reading the answer…",
+  "Stop speaking",
+]
+`;
+
+exports[`the voice notices’ text > reads in English as it did before translation: the book’s language not recognised 1`] = `
+[
+  "Your browser can’t recognise Fŕēñćĥ speech. You can still type your question.",
+]
+`;
+
+exports[`the voice notices’ text > reads in English as it did before translation: the note before online recognition 1`] = `
+[
+  "To turn your voice into text, your browser sends what you say to Google. Folio gets only the text.",
+  "Use voice",
+  "Cancel",
+]
+`;
+
+exports[`the voice notices’ text > reads in English as it did before translation: the note, from a browser of unknown make 1`] = `
+[
+  "To turn your voice into text, your browser sends what you say to your browser’s maker. Folio gets only the text.",
+  "Use voice",
+  "Cancel",
+]
+`;
+
+exports[`the voice notices’ text > reads in English as it did before translation: the offer to download recognition 1`] = `
+[
+  "Download speech recognition for Fŕēñćĥ? It’s recognised on this device, so nothing you say leaves it. Your browser downloads it once.",
+  "Download",
+  "Use online recognition",
+  "Not now",
+]
+`;
+
+exports[`the voice notices’ text > reads in English as it did before translation: the offer, after a download failed 1`] = `
+[
+  "Couldn’t download speech recognition. Try again, or use online recognition.",
+  "Download",
+  "Use online recognition",
+  "Not now",
+]
+`;

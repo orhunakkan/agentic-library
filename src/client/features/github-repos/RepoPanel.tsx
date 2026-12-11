@@ -1,12 +1,15 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import { X } from 'lucide-react'
 import { type KeyboardEvent, type ReactNode, useId, useRef } from 'react'
 import { cn } from '~/client/lib/cn'
 
 export type PanelTab = 'ask' | 'highlights'
 
-const TABS: { tab: PanelTab; label: string }[] = [
-  { tab: 'ask', label: 'Ask' },
-  { tab: 'highlights', label: 'Highlights' },
+const TABS: { tab: PanelTab; label: MessageDescriptor }[] = [
+  { tab: 'ask', label: msg`Ask` },
+  { tab: 'highlights', label: msg`Highlights` },
 ]
 
 /**
@@ -26,6 +29,7 @@ export function RepoPanel({
   ask: ReactNode
   highlights: ReactNode
 }) {
+  const { t } = useLingui()
   const id = useId()
   const buttons = useRef(new Map<PanelTab, HTMLButtonElement>())
   const move = (event: KeyboardEvent) => {
@@ -38,7 +42,7 @@ export function RepoPanel({
   return (
     <div data-tone="default" className="flex h-full min-h-0 flex-col bg-surface text-ink">
       <div className="flex items-center gap-1 border-b border-line py-1.5 pr-2 pl-3">
-        <div role="tablist" aria-label="Repository panel" className="flex flex-1 gap-1" onKeyDown={move}>
+        <div role="tablist" aria-label={t`Repository panel`} className="flex flex-1 gap-1" onKeyDown={move}>
           {TABS.map(({ tab: each, label }) => (
             <button
               key={each}
@@ -58,14 +62,14 @@ export function RepoPanel({
                 tab === each ? 'bg-inset text-ink' : 'text-muted hover:text-ink',
               )}
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close the panel"
+          aria-label={t`Close the panel`}
           data-testid="repo-ask-close"
           className="grid size-11 shrink-0 place-items-center rounded-full text-muted transition hover:bg-panel hover:text-ink"
         >

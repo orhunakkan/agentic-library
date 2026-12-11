@@ -1,0 +1,13 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Listen button’s text > reads in English as it did before translation: not playing 1`] = `
+[
+  "Listen",
+]
+`;
+
+exports[`the Listen button’s text > reads in English as it did before translation: playing 1`] = `
+[
+  "Pause",
+]
+`;

@@ -1,4 +1,12 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import type { AskAction } from './ask-client'
+
+/**
+ * The questions below are sent to the model as they are, and the thread shows each as it was sent, so they stay in
+ * English whatever the page's language: translating them would change the language the model is asked in. Only the
+ * labels and hints of the suggestions that send them are translated.
+ */
 
 export const EXPLAIN_QUESTION = 'Explain this passage in plain words.'
 export const RECAP_QUESTION = 'Recap the book so far.'
@@ -16,24 +24,25 @@ export type Suggestion =
   | {
       kind: 'ask'
       id: 'tutor' | 'summary' | 'recap' | 'quiz' | 'flashcards' | 'code' | 'highlights'
-      label: string
-      hint?: string
+      label: MessageDescriptor
+      hint?: MessageDescriptor
       question: string
       action?: Extract<AskAction, 'summary' | 'recap' | 'quiz' | 'flashcards'>
       highlights?: true
     }
-  | { kind: 'start'; id: 'remind'; label: string; text: string }
+  | { kind: 'start'; id: 'remind'; label: MessageDescriptor; text: string }
 
 const withAction = (
   action: 'summary' | 'recap' | 'quiz' | 'flashcards',
-  label: string,
+  label: MessageDescriptor,
   question: string,
 ): Suggestion => ({ kind: 'ask', id: action, label, question, action })
 
-const summary = (wholeBook: boolean, label: string) => withAction('summary', label, summaryQuestion(wholeBook))
-const recap = (label: string) => withAction('recap', label, RECAP_QUESTION)
-const quiz = (label: string) => withAction('quiz', label, QUIZ_QUESTION)
-const flashcards = (label: string) => withAction('flashcards', label, FLASHCARDS_QUESTION)
+const summary = (wholeBook: boolean, label: MessageDescriptor) =>
+  withAction('summary', label, summaryQuestion(wholeBook))
+const recap = (label: MessageDescriptor) => withAction('recap', label, RECAP_QUESTION)
+const quiz = (label: MessageDescriptor) => withAction('quiz', label, QUIZ_QUESTION)
+const flashcards = (label: MessageDescriptor) => withAction('flashcards', label, FLASHCARDS_QUESTION)
 
 export function suggestions(at: {
   chapterIndex: number
@@ -44,19 +53,20 @@ export function suggestions(at: {
   tutor?: boolean
 }): Suggestion[] {
   const list: Suggestion[] = at.tutor
-    ? [{ kind: 'ask', id: 'tutor', label: 'Tutor me on this chapter so far', question: TUTOR_QUESTION }]
+    ? [{ kind: 'ask', id: 'tutor', label: msg`Tutor me on this chapter so far`, question: TUTOR_QUESTION }]
     : []
-  list.push(summary(at.wholeBook, at.wholeBook ? 'Summarise this chapter' : 'Summarise this chapter so far'))
-  if (at.chapterIndex > 0) list.push(recap('Recap the book so far'))
-  list.push(quiz('Quiz me on this chapter so far'), flashcards('Make flashcards from this chapter so far'))
-  if (at.hasCode) list.push({ kind: 'ask', id: 'code', label: 'Explain the last code example', question: EXPLAIN_CODE })
-  list.push({ kind: 'start', id: 'remind', label: 'Remind me what the book has said about …', text: REMIND })
+  list.push(summary(at.wholeBook, at.wholeBook ? msg`Summarise this chapter` : msg`Summarise this chapter so far`))
+  if (at.chapterIndex > 0) list.push(recap(msg`Recap the book so far`))
+  list.push(quiz(msg`Quiz me on this chapter so far`), flashcards(msg`Make flashcards from this chapter so far`))
+  if (at.hasCode)
+    list.push({ kind: 'ask', id: 'code', label: msg`Explain the last code example`, question: EXPLAIN_CODE })
+  list.push({ kind: 'start', id: 'remind', label: msg`Remind me what the book has said about …`, text: REMIND })
   if (at.highlights > 0) {
     list.push({
       kind: 'ask',
       id: 'highlights',
-      label: 'Explain my highlights in this chapter',
-      hint: 'Sends your highlights and notes in this chapter with the question.',
+      label: msg`Explain my highlights in this chapter`,
+      hint: msg`Sends your highlights and notes in this chapter with the question.`,
       question: EXPLAIN_HIGHLIGHTS,
       highlights: true,
     })
@@ -66,9 +76,9 @@ export function suggestions(at: {
 
 export function quickQuestions(at: { chapterIndex: number; wholeBook: boolean }): Suggestion[] {
   return [
-    summary(at.wholeBook, 'Summarise chapter'),
-    ...(at.chapterIndex > 0 ? [recap('Recap so far')] : []),
-    quiz('Quiz me'),
-    flashcards('Flashcards'),
+    summary(at.wholeBook, msg`Summarise chapter`),
+    ...(at.chapterIndex > 0 ? [recap(msg`Recap so far`)] : []),
+    quiz(msg`Quiz me`),
+    flashcards(msg`Flashcards`),
   ]
 }

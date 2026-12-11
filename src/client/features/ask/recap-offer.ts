@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
 import { readItem, removeKeys, writeItem } from '~/client/lib/storage-keys'
 import { hasPrivateSlugPrefix } from '~/shared/content/book-slug'
 import { pageOf } from '~/shared/content/position'
@@ -53,10 +55,15 @@ export function readEnough(view: ReaderView): boolean {
   return view.chapterIndex > 0 || pageOf(positionOf(view)) >= ENOUGH_PAGES
 }
 
-export function recapOfferText(lastRead: number, now: number): string {
+/** The recap offer's question, naming how long ago the book was last read: a whole sentence for each length of break. */
+export function recapOfferText(lastRead: number, now: number): MessageDescriptor {
   const days = Math.floor((now - lastRead) / DAY_MS)
-  const ago = days < 14 ? 'a week ago' : days > 31 ? 'over a month ago' : `${days} days ago`
-  return `You last read this ${ago}. Want a recap of the story so far?`
+  if (days < 14) return msg`You last read this a week ago. Want a recap of the story so far?`
+  if (days > 31) return msg`You last read this over a month ago. Want a recap of the story so far?`
+  return msg`${plural(days, {
+    one: 'You last read this # day ago. Want a recap of the story so far?',
+    other: 'You last read this # days ago. Want a recap of the story so far?',
+  })}`
 }
 
 export function recapOffersOn(storage: Storage | null): boolean {

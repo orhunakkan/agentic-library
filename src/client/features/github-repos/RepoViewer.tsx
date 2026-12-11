@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { useRouteContext, useRouter } from '@tanstack/react-router'
 import { CloudOff, ExternalLink, FolderTree, MessagesSquare, Play, RefreshCw, X } from 'lucide-react'
 import { type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
@@ -32,19 +33,19 @@ import type { Placed } from './repo-highlight-list'
 import {
   CAPPED_TEXT,
   EMPTY_REPO_TEXT,
-  externalImagesText,
+  externalImagesMessage,
   GONE_TEXT,
-  linesText,
+  linesMessage,
   MISSING_FILE_TEXT,
-  noticeText,
+  noticeMessage,
   OFFLINE_CHIP_TEXT,
   OFFLINE_MISSING_TEXT,
   OFFLINE_TITLE,
   PICTURES_OFFLINE_TEXT,
   type RepoProblem,
-  refreshedText,
-  repoProblemText,
-  sizeText,
+  refreshedMessage,
+  repoProblemMessage,
+  sizeMessage,
 } from './repo-messages'
 import { refreshRepo, repoHref, repoRawHref } from './repos-client'
 import { useRepoHighlights } from './use-repo-highlights'
@@ -91,6 +92,7 @@ function useTree(repoId: string, data: Ready, path: string) {
 }
 
 function Drawer({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
+  const { t } = useLingui()
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const el = ref.current
@@ -102,7 +104,7 @@ function Drawer({ open, onClose, children }: { open: boolean; onClose: () => voi
     // biome-ignore lint/a11y/useKeyWithClickEvents: a click on the backdrop is a mouse shortcut; Escape closes it through the dialog's cancel event.
     <dialog
       ref={ref}
-      aria-label="Files"
+      aria-label={t`Files`}
       onCancel={(event) => {
         event.preventDefault()
         onClose()
@@ -115,12 +117,12 @@ function Drawer({ open, onClose, children }: { open: boolean; onClose: () => voi
       {open && (
         <div className="flex h-full flex-col">
           <div className="flex items-center justify-between border-b border-line px-4 py-3">
-            <p className="font-semibold text-ink">Files</p>
+            <p className="font-semibold text-ink">{t`Files`}</p>
             <button
               type="button"
               onClick={onClose}
               className="inline-flex size-10 items-center justify-center rounded-full text-muted hover:bg-panel hover:text-ink"
-              aria-label="Close files"
+              aria-label={t`Close files`}
               data-testid="repo-files-close"
             >
               <X className="size-5" aria-hidden />
@@ -134,12 +136,13 @@ function Drawer({ open, onClose, children }: { open: boolean; onClose: () => voi
 }
 
 function Breadcrumbs({ repo, path }: { repo: RepoView; path: string }) {
+  const { t } = useLingui()
   const crumbs = [
     { label: repo.name, path: '' },
     ...parentsOf(path).map((parent) => ({ label: parent.slice(parent.lastIndexOf('/') + 1), path: parent })),
   ]
   return (
-    <nav aria-label="Breadcrumbs" data-testid="repo-breadcrumbs" className="min-w-0">
+    <nav aria-label={t`Breadcrumbs`} data-testid="repo-breadcrumbs" className="min-w-0">
       <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[15px]">
         {crumbs.map((crumb, i) => {
           const last = i === crumbs.length - 1
@@ -181,12 +184,13 @@ function Rendered({
   testId: string
   offline: Offline
 }) {
+  const { t } = useLingui()
   const [showExternal, setShowExternal] = useState(false)
   return (
     <>
       {markdown.externalImages > 0 && !showExternal && (
         <div className="mb-5 flex flex-col gap-3 rounded-xl border border-line bg-inset px-4 py-3 text-[14.5px] text-body sm:flex-row sm:items-center sm:justify-between">
-          <p>{externalImagesText(markdown.externalImages)}</p>
+          <p>{t(externalImagesMessage(markdown.externalImages))}</p>
           <Button
             type="button"
             variant="secondary"
@@ -194,7 +198,7 @@ function Rendered({
             onClick={() => setShowExternal(true)}
             data-testid="repo-show-external"
           >
-            Show pictures from other sites
+            {t`Show pictures from other sites`}
           </Button>
         </div>
       )}
@@ -229,6 +233,7 @@ const tab = (active: boolean) =>
   )
 
 function FileBody({ repo, file, offline }: { repo: RepoView; file: RepoFile; offline: Offline }) {
+  const { t, i18n } = useLingui()
   const { content } = file
   if (content.kind === 'markdown' && content.view === 'preview')
     return (
@@ -239,14 +244,14 @@ function FileBody({ repo, file, offline }: { repo: RepoView; file: RepoFile; off
       <>
         {content.capped && (
           <p className="mb-3 text-[14px] text-muted" data-testid="repo-file-notice">
-            {CAPPED_TEXT}
+            {t(CAPPED_TEXT)}
           </p>
         )}
         <CodeLines code={content.code} data-testid="repo-file" />
       </>
     )
   if (content.kind === 'picture' && offline && !offline.pictures.has(file.path))
-    return <FileNotice>{PICTURES_OFFLINE_TEXT}.</FileNotice>
+    return <FileNotice>{t(PICTURES_OFFLINE_TEXT)}.</FileNotice>
   if (content.kind === 'picture')
     return (
       <div className="flex justify-center rounded-xl border border-line bg-inset p-4" data-testid="repo-file">
@@ -256,7 +261,7 @@ function FileBody({ repo, file, offline }: { repo: RepoView; file: RepoFile; off
   if (content.notice === 'link')
     return (
       <FileNotice>
-        {noticeText(content)}{' '}
+        {t(noticeMessage(content, i18n))}{' '}
         {content.targetPath !== null ? (
           <AppLink
             href={repoHref(repo.id, content.targetPath)}
@@ -270,13 +275,16 @@ function FileBody({ repo, file, offline }: { repo: RepoView; file: RepoFile; off
         )}
       </FileNotice>
     )
-  return <FileNotice>{noticeText(content)}</FileNotice>
+  return <FileNotice>{t(noticeMessage(content, i18n))}</FileNotice>
 }
 
 function FileView({ repo, file, offline }: { repo: RepoView; file: RepoFile; offline: Offline }) {
+  const { t } = useLingui()
   const { content } = file
   const markdown = content.kind === 'markdown'
-  const info = [sizeText(file.size), file.lines !== null ? linesText(file.lines) : null].filter(Boolean).join(' · ')
+  const info = [t(sizeMessage(file.size)), file.lines !== null ? t(linesMessage(file.lines)) : null]
+    .filter(Boolean)
+    .join(' · ')
   const run = useContext(RunCodeContext)
   const runLang = run && content.kind === 'code' && !content.capped ? fileLang(file.path) : null
 
@@ -290,25 +298,25 @@ function FileView({ repo, file, offline }: { repo: RepoView; file: RepoFile; off
           <button
             type="button"
             data-testid="repo-run"
-            aria-label={openLabel(runLang)}
+            aria-label={t(openLabel(runLang))}
             onClick={(e) =>
               run.open({ lang: runLang, code: codeText(content.code), key: 'file', opener: e.currentTarget })
             }
             className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[14px] font-semibold text-ink transition hover:border-accent-line hover:bg-panel"
           >
             <Play className="size-3.5" aria-hidden />
-            Run
+            {t`Run`}
           </button>
         )}
         {markdown && !offline && (
-          <nav className="flex gap-1 rounded-xl bg-inset p-1" aria-label="View">
+          <nav className="flex gap-1 rounded-xl bg-inset p-1" aria-label={t`View`}>
             <AppLink
               href={repoHref(repo.id, file.path)}
               className={tab(content.view === 'preview')}
               aria-current={content.view === 'preview' ? 'page' : undefined}
               data-testid="repo-view-preview"
             >
-              Preview
+              {t`Preview`}
             </AppLink>
             <AppLink
               href={repoHref(repo.id, file.path, 'code')}
@@ -316,7 +324,7 @@ function FileView({ repo, file, offline }: { repo: RepoView; file: RepoFile; off
               aria-current={content.view === 'code' ? 'page' : undefined}
               data-testid="repo-view-code"
             >
-              Code
+              {t`Code`}
             </AppLink>
           </nav>
         )}
@@ -327,6 +335,7 @@ function FileView({ repo, file, offline }: { repo: RepoView; file: RepoFile; off
 }
 
 function FolderView({ repo, folder, offline }: { repo: RepoView; folder: RepoFolder; offline: Offline }) {
+  const { t } = useLingui()
   return (
     <div>
       <ul className="divide-y divide-line-soft overflow-hidden rounded-xl border border-line bg-surface">
@@ -343,7 +352,7 @@ function FolderView({ repo, folder, offline }: { repo: RepoView; folder: RepoFol
                 {entry.kind === 'folder' && <span className="text-subtle">/</span>}
               </span>
               {entry.kind === 'file' && entry.size !== null && (
-                <span className="shrink-0 text-[13px] text-muted">{sizeText(entry.size)}</span>
+                <span className="shrink-0 text-[13px] text-muted">{t(sizeMessage(entry.size))}</span>
               )}
             </AppLink>
           </li>
@@ -365,16 +374,17 @@ function FolderView({ repo, folder, offline }: { repo: RepoView; folder: RepoFol
 }
 
 function Target({ data, repo, offline }: { data: Ready; repo: RepoView; offline: Offline }) {
+  const { t } = useLingui()
   const { target } = data
   if (target.kind === 'folder') return <FolderView repo={repo} folder={target.folder} offline={offline} />
   if (target.kind === 'file') return <FileView repo={repo} file={target.file} offline={offline} />
-  if (target.kind === 'empty') return <FileNotice>{EMPTY_REPO_TEXT}</FileNotice>
-  if (target.kind === 'gone') return <FileNotice>{GONE_TEXT}</FileNotice>
+  if (target.kind === 'empty') return <FileNotice>{t(EMPTY_REPO_TEXT)}</FileNotice>
+  if (target.kind === 'gone') return <FileNotice>{t(GONE_TEXT)}</FileNotice>
   return (
     <FileNotice>
-      {MISSING_FILE_TEXT}{' '}
+      {t(MISSING_FILE_TEXT)}{' '}
       <AppLink href={repoHref(repo.id)} className="font-semibold text-accent underline" data-testid="repo-back">
-        Back to the repository.
+        {t`Back to the repository.`}
       </AppLink>
     </FileNotice>
   )
@@ -410,6 +420,7 @@ export function RepoViewer({
   path: string
   offline?: { pictures: readonly string[] } | null
 }) {
+  const { t, i18n } = useLingui()
   const repo = data.repo
   const offline: Offline = useMemo(() => (copy ? { pictures: new Set(copy.pictures) } : null), [copy])
   const { state, toggle } = useTree(repo.id, data, path)
@@ -503,7 +514,7 @@ export function RepoViewer({
           <div className="min-w-0">
             <p className="eyebrow text-accent">
               <AppLink href="/account/repos" className="hover:underline" data-testid="repo-all">
-                Repositories
+                {t`Repositories`}
               </AppLink>
             </p>
             <h1
@@ -518,7 +529,7 @@ export function RepoViewer({
                 data-testid="repo-offline"
               >
                 <CloudOff className="size-4" aria-hidden />
-                {OFFLINE_CHIP_TEXT}
+                {t(OFFLINE_CHIP_TEXT)}
               </span>
             )}
             {repo.description && <p className="mt-2 max-w-[70ch] text-[15px] text-body">{repo.description}</p>}
@@ -538,7 +549,7 @@ export function RepoViewer({
               data-testid="repo-files-toggle"
             >
               <FolderTree className="size-4" aria-hidden />
-              Files
+              {t`Files`}
             </Button>
             {askable && (
               <Button
@@ -549,7 +560,7 @@ export function RepoViewer({
                 data-testid="repo-ask-toggle"
               >
                 <MessagesSquare className="size-4" aria-hidden />
-                Ask
+                {t`Ask`}
               </Button>
             )}
             {!offline && (
@@ -562,7 +573,7 @@ export function RepoViewer({
                 data-testid="repo-refresh"
               >
                 <RefreshCw className={cn('size-4', refreshing && 'animate-spin')} aria-hidden />
-                {refreshing ? 'Refreshing…' : 'Refresh'}
+                {refreshing ? t`Refreshing…` : t`Refresh`}
               </Button>
             )}
             <a
@@ -573,24 +584,24 @@ export function RepoViewer({
               data-testid="repo-on-github"
             >
               <ExternalLink className="size-4" aria-hidden />
-              Open on GitHub
+              {t`Open on GitHub`}
             </a>
           </div>
         </div>
         {askable && <RepoDownload repo={repo} />}
         {refreshed && (
           <Notice kind="success" data-testid="repo-refreshed">
-            {refreshedText(refreshed.changed, repo.commit)}
+            {t(refreshedMessage(refreshed.changed, repo.commit))}
           </Notice>
         )}
         {error && (
           <Notice kind="error" data-testid="repo-error">
-            {repoProblemText(error.problem, error.retryAt)}
+            {t(repoProblemMessage(error.problem, error.retryAt, { locale: i18n.locale }))}
           </Notice>
         )}
         {repo.goneAt && (
           <Notice kind="warning" data-testid="repo-gone">
-            {GONE_TEXT}
+            {t(GONE_TEXT)}
           </Notice>
         )}
       </header>
@@ -628,7 +639,7 @@ export function RepoViewer({
           </div>
         </div>
         {wide && panelView && (
-          <aside aria-label="Ask about this repository" className="w-[24rem] shrink-0">
+          <aside aria-label={t`Ask about this repository`} className="w-[24rem] shrink-0">
             <div className="sticky top-6 h-[calc(100dvh-3rem)] overflow-hidden rounded-xl border border-line">
               {panelView}
             </div>
@@ -666,23 +677,24 @@ export function RepoViewer({
 }
 
 export function RepoUnavailable({ state }: { state: Exclude<RepoViewState, Ready> }) {
+  const { t, i18n } = useLingui()
   const router = useRouter()
   const problem: RepoProblem = state.state === 'not_found' ? 'unavailable' : state.state
   return (
     <main id="main" className="mx-auto w-full max-w-[720px] px-4 pt-12 md:px-8 md:pt-16">
       <p className="eyebrow text-accent">
         <AppLink href="/account/repos" className="hover:underline" data-testid="repo-all">
-          Repositories
+          {t`Repositories`}
         </AppLink>
       </p>
       <h1
         className="mt-3 font-display text-[clamp(30px,4vw,42px)] font-bold tracking-[-0.03em] text-ink"
         data-testid="repo-title"
       >
-        Repository
+        {t`Repository`}
       </h1>
       <Notice kind="error" data-testid="repo-error">
-        {repoProblemText(problem, state.state === 'busy' ? state.retryAt : null)}
+        {t(repoProblemMessage(problem, state.state === 'busy' ? state.retryAt : null, { locale: i18n.locale }))}
       </Notice>
       <Button
         type="button"
@@ -691,7 +703,7 @@ export function RepoUnavailable({ state }: { state: Exclude<RepoViewState, Ready
         onClick={() => void router.invalidate()}
         data-testid="repo-retry"
       >
-        Retry
+        {t`Retry`}
       </Button>
     </main>
   )
@@ -699,11 +711,12 @@ export function RepoUnavailable({ state }: { state: Exclude<RepoViewState, Ready
 
 /** What the repository page shows offline when this device has no copy of it. */
 export function RepoOffline() {
+  const { t } = useLingui()
   return (
     <OfflineMissingPage
-      title={OFFLINE_TITLE}
-      text={OFFLINE_MISSING_TEXT}
-      downloadsLabel="Downloads"
+      title={t(OFFLINE_TITLE)}
+      text={t(OFFLINE_MISSING_TEXT)}
+      downloadsLabel={t`Downloads`}
       testId="repo-offline"
     />
   )

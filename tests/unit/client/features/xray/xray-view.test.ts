@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { chaptersLabel, groupEntries, latestNote, xrayProblemText } from '~/client/features/xray/xray-view'
 import type { XrayEntry } from '~/shared/xray/contract'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
+
+const english = testI18n('en')
+const pseudo = testI18n('en-XA')
 
 const entry = (name: string, kind: XrayEntry['kind'], aliases: string[] = [], notes = ['A note.']): XrayEntry => ({
   name,
@@ -19,7 +23,7 @@ const ENTRIES = [
 
 describe('groupEntries', () => {
   it('groups people, places and terms, in that order, leaving out an empty group', () => {
-    expect(groupEntries(ENTRIES, '').map((g) => [g.kind, g.title, g.entries.map((e) => e.name)])).toEqual([
+    expect(groupEntries(ENTRIES, '').map((g) => [g.kind, english._(g.title), g.entries.map((e) => e.name)])).toEqual([
       ['person', 'People', ['Elizabeth Bennet', 'Mr. Darcy']],
       ['place', 'Places', ['Netherfield']],
       ['term', 'Terms', ['entail']],
@@ -46,24 +50,26 @@ describe('latestNote', () => {
 
 describe('chaptersLabel', () => {
   it('names one chapter, or the first and last of several, counted from 1', () => {
-    expect(chaptersLabel([2])).toBe('Add chapter 3')
-    expect(chaptersLabel([2, 3, 4])).toBe('Add chapters 3–5')
-    expect(chaptersLabel([1, 4])).toBe('Add chapters 2–5')
+    expect(english._(chaptersLabel([2]))).toBe('Add chapter 3')
+    expect(english._(chaptersLabel([2, 3, 4]))).toBe('Add chapters 3–5')
+    expect(english._(chaptersLabel([1, 4]))).toBe('Add chapters 2–5')
   })
 })
 
 describe('xrayProblemText', () => {
   it('names the provider where the problem is theirs, as Ask does', () => {
-    expect(xrayProblemText('key_rejected', 'anthropic')).toBe(
+    expect(english._(xrayProblemText('key_rejected', 'anthropic'))).toBe(
       'Anthropic rejected your API key. Update it on the API keys page.',
     )
-    expect(xrayProblemText('billing', 'openai')).toMatch(/^OpenAI couldn’t bill your account/)
-    expect(xrayProblemText('busy', 'compatible')).toBe('Your endpoint is busy. Try again in a moment.')
+    expect(english._(xrayProblemText('billing', 'openai'))).toMatch(/^OpenAI couldn’t bill your account/)
+    expect(english._(xrayProblemText('busy', 'compatible'))).toBe('Your endpoint is busy. Try again in a moment.')
   })
 
   it('says when to try again after the hourly limit', () => {
-    expect(xrayProblemText('rate', 'anthropic', '2026-12-03T16:05:00Z')).toMatch(/this hour\. Try again at .+\.$/)
-    expect(xrayProblemText('rate', 'anthropic')).toMatch(/this hour\.$/)
+    expect(english._(xrayProblemText('rate', 'anthropic', '2026-12-03T16:05:00Z'))).toMatch(
+      /this hour\. Try again at .+\.$/,
+    )
+    expect(english._(xrayProblemText('rate', 'anthropic'))).toMatch(/this hour\.$/)
   })
 
   it('has a sentence for every other problem', () => {
@@ -79,8 +85,42 @@ describe('xrayProblemText', () => {
       'offline',
       'stopped',
     ] as const)
-      expect(xrayProblemText(problem, 'anthropic')).toMatch(/\.$/)
-    expect(xrayProblemText('no_key', 'openai')).toContain('OpenAI')
-    expect(xrayProblemText('no_key', 'compatible')).toContain('endpoint')
+      expect(english._(xrayProblemText(problem, 'anthropic'))).toMatch(/\.$/)
+    expect(english._(xrayProblemText('no_key', 'openai'))).toContain('OpenAI')
+    expect(english._(xrayProblemText('no_key', 'compatible'))).toContain('endpoint')
+  })
+
+  it('writes the time to try again as the page’s locale writes it', () => {
+    const at = new Date(2026, 11, 3, 16, 5).toISOString()
+    expect(english._(xrayProblemText('rate', 'anthropic', at))).toBe(
+      'You’ve built a lot of X-Ray this hour. Try again at 16:05.',
+    )
+    const time = new Date(at).toLocaleTimeString('en-XA', { hour: '2-digit', minute: '2-digit' })
+    expect(pseudo._(xrayProblemText('rate', 'anthropic', at, 'en-XA'))).toContain(time)
+  })
+
+  it('leaves no English in the pseudo-locale', () => {
+    const texts = [
+      ...(
+        [
+          'signed_out',
+          'not_found',
+          'invalid',
+          'rate',
+          'too_long',
+          'bad_format',
+          'failed',
+          'offline',
+          'stopped',
+        ] as const
+      ).map((problem) => pseudo._(xrayProblemText(problem, 'anthropic'))),
+      ...(['anthropic', 'openai', 'compatible'] as const).map((provider) =>
+        pseudo._(xrayProblemText('no_key', provider)),
+      ),
+      pseudo._(chaptersLabel([2])),
+      pseudo._(chaptersLabel([2, 4])),
+      ...groupEntries(ENTRIES, '').map((group) => pseudo._(group.title)),
+    ]
+    expect(untranslatedWords(texts, ['Anthropic', 'OpenAI'])).toEqual([])
   })
 })

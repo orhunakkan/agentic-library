@@ -1,10 +1,14 @@
 import { PreviewCard } from '@base-ui/react/preview-card'
+import { useLingui } from '@lingui/react/macro'
 import { Fragment } from 'react'
 import { AppLink } from '~/client/components/AppLink'
+import { pageLabelText } from '~/client/lib/page-label'
 import type { ThreadCitation } from '~/shared/ask/thread'
 import { type Block, type Inline, parseAnswer, readableCitation } from './answer-format'
 
 function CitationChip({ citation, onNavigate }: { citation: ThreadCitation; onNavigate?: () => void }) {
+  const { t, i18n } = useLingui()
+  const label = pageLabelText(i18n, citation.label)
   return (
     <PreviewCard.Root>
       <PreviewCard.Trigger
@@ -17,12 +21,12 @@ function CitationChip({ citation, onNavigate }: { citation: ThreadCitation; onNa
             onClick={onNavigate}
             data-testid="ask-citation"
             data-key={citation.label}
-            aria-label={`Source: ${citation.label}`}
+            aria-label={t`Source: ${label}`}
             className="mx-0.5 inline-flex items-center rounded-full border border-r-line bg-r-page px-2 py-px align-baseline font-sans text-[11.5px] font-medium whitespace-nowrap text-r-accent no-underline transition hover:border-r-accent/60 focus-visible:outline-2 focus-visible:outline-r-accent"
           />
         }
       >
-        {citation.label}
+        {label}
       </PreviewCard.Trigger>
       <PreviewCard.Portal>
         <PreviewCard.Positioner side="top" sideOffset={8} collisionPadding={12} className="z-[80]">

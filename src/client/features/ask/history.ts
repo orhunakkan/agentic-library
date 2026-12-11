@@ -1,5 +1,8 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
 import { readItem, writeItem } from '~/client/lib/storage-keys'
 import type { Thread } from '~/shared/ask/thread'
+import { intlLocale } from '~/shared/i18n/intl-locale'
 
 /** Set once the reader turns the offer down or takes it, so this browser doesn't offer again. */
 export const HISTORY_OFFER_KEY = 'ask-history-offer'
@@ -27,8 +30,14 @@ export function offersHistory({
   return signedIn && keep === false && !dismissed && thread.turns.some((t) => t.role === 'assistant')
 }
 
-/** A kept conversation's line under its title: the day it last changed and how many messages it has. */
-export function threadMeta({ turns, updatedAt }: { turns: number; updatedAt: string }): string {
-  const day = new Date(updatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-  return `${day} · ${turns} ${turns === 1 ? 'message' : 'messages'}`
+/**
+ * A kept conversation's line under its title: the day it last changed, written as `locale` writes a date, and how many
+ * messages it has.
+ */
+export function threadMeta(
+  { turns, updatedAt }: { turns: number; updatedAt: string },
+  locale: string,
+): MessageDescriptor {
+  const day = new Date(updatedAt).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short' })
+  return msg`${day} · ${plural(turns, { one: '# message', other: '# messages' })}`
 }

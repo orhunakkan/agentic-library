@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { ChevronRight, File, FileSymlink, Folder, FolderGit2, LoaderCircle } from 'lucide-react'
 import { AppLink } from '~/client/components/AppLink'
 import { cn } from '~/client/lib/cn'
@@ -112,8 +113,9 @@ export function RepoTree({
   onToggle: (path: string) => void
   onNavigate?: () => void
 }) {
+  const { t } = useLingui()
   return (
-    <nav aria-label="Files">
+    <nav aria-label={t`Files`}>
       <Entries
         repoId={repoId}
         folder=""

@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { TAB_MESSAGE } from '~/client/features/reader/TabNotice'
@@ -113,20 +116,54 @@ function useXray(view: ReaderView, signedIn: boolean) {
   }
 }
 
-/** Where building sends the chapters, as the reader is told before they press Build. */
-function sentTo(estimate: XrayEstimate): string {
-  const tokens = `about ${estimate.tokens.toLocaleString('en-US')} tokens`
-  if (estimate.provider === 'compatible') return `${estimate.modelName} on your endpoint: ${tokens}`
-  return `${estimate.modelName} on your ${providerName(estimate.provider)} key: ${tokens}`
+/** Where building sends the chapters, as the reader is told before they first press Build. */
+function buildIntro(estimate: XrayEstimate): MessageDescriptor {
+  const { modelName, tokens } = estimate
+  if (estimate.provider === 'compatible')
+    return msg`${plural(tokens, {
+      one: `Building it sends those chapters to ${modelName} on your endpoint: about # token.`,
+      other: `Building it sends those chapters to ${modelName} on your endpoint: about # tokens.`,
+    })}`
+  const provider = providerName(estimate.provider)
+  return msg`${plural(tokens, {
+    one: `Building it sends those chapters to ${modelName} on your ${provider} key: about # token.`,
+    other: `Building it sends those chapters to ${modelName} on your ${provider} key: about # tokens.`,
+  })}`
+}
+
+/** Where adding the missing chapters sends them: a sentence for one chapter and one for several. */
+function updateEstimate(estimate: XrayEstimate, chapters: number): MessageDescriptor {
+  const { modelName, tokens } = estimate
+  const provider = providerName(estimate.provider)
+  if (estimate.provider === 'compatible')
+    return chapters === 1
+      ? msg`${plural(tokens, {
+          one: `Sends it to ${modelName} on your endpoint: about # token.`,
+          other: `Sends it to ${modelName} on your endpoint: about # tokens.`,
+        })}`
+      : msg`${plural(tokens, {
+          one: `Sends them to ${modelName} on your endpoint: about # token.`,
+          other: `Sends them to ${modelName} on your endpoint: about # tokens.`,
+        })}`
+  return chapters === 1
+    ? msg`${plural(tokens, {
+        one: `Sends it to ${modelName} on your ${provider} key: about # token.`,
+        other: `Sends it to ${modelName} on your ${provider} key: about # tokens.`,
+      })}`
+    : msg`${plural(tokens, {
+        one: `Sends them to ${modelName} on your ${provider} key: about # token.`,
+        other: `Sends them to ${modelName} on your ${provider} key: about # tokens.`,
+      })}`
 }
 
 function Problem({ text, apiKeys = false }: { text: string; apiKeys?: boolean }) {
+  const { t } = useLingui()
   return (
     <div role="alert" className="space-y-2 rounded-xl border border-r-line px-3 py-2.5 text-[13.5px] leading-relaxed">
       <p data-testid="xray-problem">{text}</p>
       {apiKeys && (
         <Link to="/account/api-keys" data-testid="xray-api-keys" className={textButton}>
-          Go to API keys
+          {t`Go to API keys`}
         </Link>
       )}
     </div>
@@ -134,21 +171,22 @@ function Problem({ text, apiKeys = false }: { text: string; apiKeys?: boolean })
 }
 
 function DeleteXray({ onDelete }: { onDelete: () => void }) {
+  const { t } = useLingui()
   const [confirming, setConfirming] = useState(false)
   if (!confirming)
     return (
       <button type="button" data-testid="xray-delete" onClick={() => setConfirming(true)} className={textButton}>
-        Delete X-Ray for this book
+        {t`Delete X-Ray for this book`}
       </button>
     )
   return (
     <div className="space-y-2">
       <p className="text-[13.5px] leading-relaxed">
-        Delete this book’s X-Ray? You can build it again, at the same cost.
+        {t`Delete this book’s X-Ray? You can build it again, at the same cost.`}
       </p>
       <div className="flex gap-2">
         <button type="button" data-testid="xray-delete-confirm" onClick={onDelete} className={secondary}>
-          Delete
+          {t`Delete`}
         </button>
         <button
           type="button"
@@ -156,7 +194,7 @@ function DeleteXray({ onDelete }: { onDelete: () => void }) {
           onClick={() => setConfirming(false)}
           className={secondary}
         >
-          Cancel
+          {t`Cancel`}
         </button>
       </div>
     </div>
@@ -164,12 +202,13 @@ function DeleteXray({ onDelete }: { onDelete: () => void }) {
 }
 
 /** What the tab says of the reader's chapter: built whole, built up to a page, or not yet. */
-function currentText(current: XrayState['current']): string {
-  if (current.builtWhole) return 'This chapter is built. Its entries appear when you finish it again.'
-  if (!current.builtTo) return 'Entries from this chapter appear when you finish it, or add it now up to your page.'
+function currentText(current: XrayState['current']): MessageDescriptor {
+  if (current.builtWhole) return msg`This chapter is built. Its entries appear when you finish it again.`
+  const { builtTo } = current
+  if (!builtTo) return msg`Entries from this chapter appear when you finish it, or add it now up to your page.`
   return current.upToDate
-    ? `This chapter is in X-Ray up to ${current.builtTo}, the page you’re on.`
-    : `This chapter is in X-Ray up to ${current.builtTo}.`
+    ? msg`This chapter is in X-Ray up to ${builtTo}, the page you’re on.`
+    : msg`This chapter is in X-Ray up to ${builtTo}.`
 }
 
 /**
@@ -186,23 +225,26 @@ function CurrentChapter({
   adding: boolean
   onAdd: () => void
 }) {
+  const { t } = useLingui()
   const { current } = data
   if (current.tokens === 0) return null
+  const { tokens } = current
+  const addingCost = t`${plural(tokens, { one: 'Adding it sends about # token.', other: 'Adding it sends about # tokens.' })}`
   const canExtend = canAdd && !current.upToDate && !current.builtWhole
   return (
     <div className="space-y-2 rounded-xl bg-r-paper/60 px-3 py-2.5">
       <p data-testid="xray-current" className="text-[13px] leading-relaxed text-r-muted">
-        {currentText(current)}
-        {canExtend && ` Adding it sends about ${current.tokens.toLocaleString('en-US')} tokens.`}
+        {t(currentText(current))}
+        {canExtend && ` ${addingCost}`}
       </p>
       {adding ? (
         <p data-testid="xray-adding" role="status" className="text-[13.5px] font-medium">
-          Adding this chapter…
+          {t`Adding this chapter…`}
         </p>
       ) : (
         canExtend && (
           <button type="button" data-testid="xray-build-current" onClick={onAdd} className={secondary}>
-            Add this chapter up to your page
+            {t`Add this chapter up to your page`}
           </button>
         )
       )}
@@ -219,13 +261,14 @@ export function XrayTab({
   signedIn: boolean
   onNavigate?: () => void
 }) {
+  const { t, i18n } = useLingui()
   const xray = useXray(view, signedIn)
   if (!signedIn)
     return (
       <div className="space-y-3 px-2 py-4 text-[14px] leading-relaxed">
-        <p>Sign in to build an X-Ray of this book.</p>
+        <p>{t`Sign in to build an X-Ray of this book.`}</p>
         <Link to="/login" data-testid="xray-sign-in" search={{ next: view.canonicalPath }} className={primary}>
-          Sign in
+          {t`Sign in`}
         </Link>
       </div>
     )
@@ -233,15 +276,15 @@ export function XrayTab({
   if (loaded.state === 'loading')
     return (
       <p data-testid="xray-loading" className={TAB_MESSAGE}>
-        Loading X-Ray…
+        {t`Loading X-Ray…`}
       </p>
     )
   if (loaded.state === 'failed')
     return (
       <div className="space-y-3 px-2 py-4">
-        <Problem text={xrayProblemText(loaded.problem, 'anthropic')} />
+        <Problem text={t(xrayProblemText(loaded.problem, 'anthropic'))} />
         <button type="button" data-testid="xray-retry" onClick={xray.retry} className={secondary}>
-          Try again
+          {t`Try again`}
         </button>
       </div>
     )
@@ -250,25 +293,25 @@ export function XrayTab({
   const provider = data.estimate.provider
   const fresh = data.built.length === 0 && data.entries.length === 0 && data.current.builtTo === null
   const canBuild = data.canBuild && !progress && !adding
+  const chapter = (progress?.done ?? 0) + 1
+  const total = progress?.total ?? 0
   return (
     <div className="space-y-5 px-2 pt-2 pb-4">
       {fresh && (
         <p data-testid="xray-intro" className="text-[14px] leading-relaxed text-r-ink">
-          X-Ray lists the people, places and terms in the chapters you’ve read.{' '}
-          {data.missing.length > 0
-            ? `Building it sends those chapters to ${sentTo(data.estimate)}.`
-            : 'Finish this chapter to build it.'}
+          {t`X-Ray lists the people, places and terms in the chapters you’ve read.`}{' '}
+          {data.missing.length > 0 ? t(buildIntro(data.estimate)) : t`Finish this chapter to build it.`}
         </p>
       )}
-      {!data.canBuild && <Problem text={xrayProblemText('no_key', provider)} apiKeys />}
-      {ended?.problem && <Problem text={xrayProblemText(ended.problem, provider, ended.retryAt)} />}
+      {!data.canBuild && <Problem text={t(xrayProblemText('no_key', provider))} apiKeys />}
+      {ended?.problem && <Problem text={t(xrayProblemText(ended.problem, provider, ended.retryAt, i18n.locale))} />}
       {progress ? (
         <div className="flex items-center justify-between gap-3 rounded-xl bg-r-paper/60 px-3 py-2.5">
           <p data-testid="xray-progress" role="status" className="text-[14px] font-medium tabular">
-            Chapter {progress.done + 1} of {progress.total}
+            {t`Chapter ${chapter} of ${total}`}
           </p>
           <button type="button" data-testid="xray-stop" onClick={xray.stop} className={secondary}>
-            Stop
+            {t`Stop`}
           </button>
         </div>
       ) : (
@@ -281,7 +324,7 @@ export function XrayTab({
             onClick={() => void xray.build(data.missing.length)}
             className={primary}
           >
-            Build X-Ray
+            {t`Build X-Ray`}
           </button>
         ) : (
           <div className="space-y-1.5">
@@ -291,10 +334,10 @@ export function XrayTab({
               onClick={() => void xray.build(data.missing.length)}
               className={secondary}
             >
-              {chaptersLabel(data.missing)}
+              {t(chaptersLabel(data.missing))}
             </button>
             <p data-testid="xray-update-estimate" className="text-[12.5px] leading-relaxed text-r-muted">
-              Sends {data.missing.length === 1 ? 'it' : 'them'} to {sentTo(data.estimate)}.
+              {t(updateEstimate(data.estimate, data.missing.length))}
             </p>
           </div>
         ))

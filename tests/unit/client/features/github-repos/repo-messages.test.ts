@@ -1,26 +1,53 @@
+import type { MessageDescriptor } from '@lingui/core'
 import { describe, expect, it } from 'vitest'
 import {
+  agoMessage,
   agoText,
+  bytesMessage,
   canRetry,
-  countText,
-  downloadedText,
+  countMessage,
+  DOWNLOAD_FAILED_TEXT,
+  downloadedMessage,
   downloadingLabel,
-  externalImagesText,
-  linesText,
-  noRoomText,
-  noticeText,
-  olderDownloadText,
-  REPO_TEXT,
+  externalImagesMessage,
+  GONE_TEXT,
+  linesMessage,
+  noRoomMessage,
+  noticeMessage,
+  OFFLINE_LIST_TEXT,
+  olderDownloadMessage,
+  picturesSkippedMessage,
+  REPO_MESSAGES,
   type RepoProblem,
   refLabel,
   refName,
-  refreshedText,
+  refreshedMessage,
   removeQuestion,
-  repoProblemText,
+  repoProblemMessage,
   shortSha,
-  sizeText,
-  tooLargeText,
+  sizeMessage,
+  tooLargeMessage,
 } from '~/client/features/github-repos/repo-messages'
+import type { RepoFileNotice } from '~/shared/github-repos/contract'
+import type { RepoTooLarge } from '~/shared/github-repos/offline'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
+
+const english = testI18n('en')
+const pseudo = testI18n('en-XA')
+const say = (message: MessageDescriptor) => english._(message)
+
+const repoProblemText = (problem: RepoProblem, retryAt?: string | null, timeZone?: string) =>
+  say(repoProblemMessage(problem, retryAt, { timeZone }))
+const countText = (count: number) => say(countMessage(count))
+const refreshedText = (changed: boolean, commit: string) => say(refreshedMessage(changed, commit))
+const sizeText = (bytes: number) => say(sizeMessage(bytes))
+const linesText = (lines: number) => say(linesMessage(lines))
+const noticeText = (notice: RepoFileNotice) => say(noticeMessage(notice, english))
+const externalImagesText = (count: number) => say(externalImagesMessage(count))
+const tooLargeText = (tooLarge: RepoTooLarge) => say(tooLargeMessage(tooLarge, english))
+const noRoomText = (bytes: number) => say(noRoomMessage(bytes, english))
+const downloadedText = (bytes: number) => say(downloadedMessage(bytes, english))
+const olderDownloadText = (commit: string) => say(olderDownloadMessage(commit))
 
 describe('repoProblemText', () => {
   it.each<[RepoProblem, string]>([
@@ -52,7 +79,7 @@ describe('repoProblemText', () => {
   })
 
   it('has a sentence for every problem', () => {
-    for (const text of Object.values(REPO_TEXT)) expect(text).toMatch(/\.$/)
+    for (const message of Object.values(REPO_MESSAGES)) expect(say(message)).toMatch(/\.$/)
   })
 
   it('offers Retry only where a second try can help', () => {
@@ -65,10 +92,10 @@ describe('repoProblemText', () => {
 
 describe('the small lines', () => {
   it('names the ref', () => {
-    expect(refLabel({ refKind: 'default' })).toBe('Default branch')
-    expect(refLabel({ refKind: 'branch' })).toBe('Branch')
-    expect(refLabel({ refKind: 'tag' })).toBe('Tag')
-    expect(refLabel({ refKind: 'commit' })).toBe('Commit')
+    expect(say(refLabel({ refKind: 'default' }))).toBe('Default branch')
+    expect(say(refLabel({ refKind: 'branch' }))).toBe('Branch')
+    expect(say(refLabel({ refKind: 'tag' }))).toBe('Tag')
+    expect(say(refLabel({ refKind: 'commit' }))).toBe('Commit')
     expect(refName({ ref: null, defaultBranch: 'main' })).toBe('main')
     expect(refName({ ref: 'v1.2.0', defaultBranch: 'main' })).toBe('v1.2.0')
   })
@@ -78,7 +105,7 @@ describe('the small lines', () => {
     expect(shortSha('abc1234def')).toBe('abc1234')
     expect(refreshedText(true, 'def5678aaaa')).toBe('Updated to def5678.')
     expect(refreshedText(false, 'def5678aaaa')).toBe('Already up to date.')
-    expect(removeQuestion({ owner: 'o', name: 'r' })).toBe(
+    expect(say(removeQuestion({ owner: 'o', name: 'r' }))).toBe(
       'Remove o/r from your repositories? Your highlights in it are deleted too. Nothing changes on GitHub.',
     )
   })
@@ -114,6 +141,25 @@ describe('the small lines', () => {
   })
 })
 
+describe('agoMessage', () => {
+  const now = Date.parse('2026-11-21T12:00:00Z')
+  const ago = (ms: number) => say(agoMessage(new Date(now - ms).toISOString(), now))
+
+  it('says just now, minutes, hours and days, as agoText does', () => {
+    for (const ms of [
+      30_000,
+      -5000,
+      60_000,
+      5 * 60_000,
+      60 * 60_000,
+      3 * 60 * 60_000,
+      24 * 60 * 60_000,
+      3 * 86_400_000,
+    ])
+      expect(ago(ms)).toBe(agoText(new Date(now - ms).toISOString(), now))
+  })
+})
+
 describe('agoText', () => {
   const now = Date.parse('2026-11-21T12:00:00Z')
   const ago = (ms: number) => agoText(new Date(now - ms).toISOString(), now)
@@ -146,9 +192,77 @@ describe('the download lines', () => {
   it('say how much room a download needs, what it took, and what the progress is of', () => {
     expect(noRoomText(6 * 1024 * 1024)).toBe('There isn’t room on this device for this repository (about 6 MB).')
     expect(downloadedText(1536 * 1024)).toBe('Downloaded · 1.5 MB')
-    expect(downloadingLabel({ owner: 'folio-test', name: 'sample' })).toBe('Downloading folio-test/sample')
+    expect(say(downloadingLabel({ owner: 'folio-test', name: 'sample' }))).toBe('Downloading folio-test/sample')
     expect(olderDownloadText('a'.repeat(40))).toBe(
       'The download is of an older version (aaaaaaa). It still opens offline until you update it.',
     )
+  })
+})
+
+describe('the sizes of downloads', () => {
+  it('are written as formatBytes writes them', () => {
+    expect(say(bytesMessage(0))).toBe('0 KB')
+    expect(say(bytesMessage(100))).toBe('1 KB')
+    expect(say(bytesMessage(1536 * 1024))).toBe('1.5 MB')
+    expect(say(bytesMessage(2.5 * 1024 * 1024 * 1024))).toBe('2.5 GB')
+  })
+})
+
+describe('in the pseudo-locale', () => {
+  it('leaves no English in any line', () => {
+    const now = Date.now()
+    const caps = { maxFiles: 2000, maxBytes: 20 * 1024 * 1024 }
+    const messages: MessageDescriptor[] = [
+      ...Object.values(REPO_MESSAGES),
+      repoProblemMessage('busy', '2026-11-21T14:05:30Z', { locale: 'en-XA', timeZone: 'UTC' }),
+      ...(['default', 'branch', 'tag', 'commit'] as const).map((refKind) => refLabel({ refKind })),
+      countMessage(3),
+      refreshedMessage(true, '1234567'),
+      refreshedMessage(false, '1234567'),
+      removeQuestion({ owner: 'ō', name: 'r' }),
+      GONE_TEXT,
+      OFFLINE_LIST_TEXT,
+      DOWNLOAD_FAILED_TEXT,
+      sizeMessage(1),
+      sizeMessage(88 * 1024),
+      sizeMessage(3 * 1024 * 1024),
+      linesMessage(1),
+      linesMessage(12),
+      noticeMessage({ notice: 'too-large', size: 3 * 1024 * 1024 }, pseudo),
+      noticeMessage({ notice: 'binary', size: 3 }, pseudo),
+      noticeMessage({ notice: 'lfs' }, pseudo),
+      noticeMessage({ notice: 'submodule' }, pseudo),
+      noticeMessage({ notice: 'link', target: 'x', targetPath: null }, pseudo),
+      externalImagesMessage(2),
+      agoMessage(new Date(now).toISOString(), now),
+      agoMessage(new Date(now - 3 * 86_400_000).toISOString(), now),
+      tooLargeMessage({ files: 2500, bytes: 3 * 1024 * 1024, ...caps }, pseudo),
+      tooLargeMessage({ files: null, bytes: null, ...caps }, pseudo),
+      noRoomMessage(6 * 1024 * 1024, pseudo),
+      downloadedMessage(5 * 1024 * 1024 * 1024, pseudo),
+      downloadingLabel({ owner: 'ō', name: 'r' }),
+      picturesSkippedMessage(pseudo),
+      olderDownloadMessage('1'.repeat(40)),
+    ]
+    const said = messages.map((message) => pseudo._(message))
+    /**
+     * github.com and the example address are addresses, the same in every language. Intl writes a time in the
+     * pseudo-locale as English does, with its own PM, which the catalogue doesn't accent.
+     */
+    expect(
+      untranslatedWords(said, [
+        'GitHub',
+        'Folio',
+        'Git',
+        'LFS',
+        'https',
+        'github',
+        'com',
+        'addyosmani',
+        'agent',
+        'skills',
+        'PM',
+      ]),
+    ).toEqual([])
   })
 })

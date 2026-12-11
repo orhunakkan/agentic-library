@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
 import { type CardDraft, type QuizQuestion, type StudySpan, withoutMarkers } from '~/shared/ask/events'
 import type { ThreadQuestion, ThreadQuiz, ThreadStudy } from '~/shared/ask/thread'
 import type { PagePosition } from '~/shared/content/position'
@@ -8,13 +10,25 @@ export const letter = (index: number) => LETTERS[index] ?? '?'
 
 const where = (span: StudySpan) => (span === 'two' ? 'this chapter so far and the one before' : 'this chapter so far')
 
-export function studyHeading(study: ThreadStudy): string {
+/** A quiz's or flashcards' heading: how many there are, and what they're on, a whole sentence for each. */
+export function studyHeading(study: ThreadStudy): MessageDescriptor {
+  const two = study.span === 'two'
   if (study.kind === 'quiz') {
-    const n = study.questions.length
-    return `${n} ${n === 1 ? 'question' : 'questions'} on ${where(study.span)}`
+    const questions = study.questions.length
+    return two
+      ? msg`${plural(questions, {
+          one: '# question on this chapter so far and the one before',
+          other: '# questions on this chapter so far and the one before',
+        })}`
+      : msg`${plural(questions, { one: '# question on this chapter so far', other: '# questions on this chapter so far' })}`
   }
-  const n = study.cards.length
-  return `${n} ${n === 1 ? 'flashcard' : 'flashcards'} from ${where(study.span)}`
+  const cards = study.cards.length
+  return two
+    ? msg`${plural(cards, {
+        one: '# flashcard from this chapter so far and the one before',
+        other: '# flashcards from this chapter so far and the one before',
+      })}`
+    : msg`${plural(cards, { one: '# flashcard from this chapter so far', other: '# flashcards from this chapter so far' })}`
 }
 
 /**
@@ -52,11 +66,17 @@ export function score(study: ThreadStudy): { right: number; answered: number; to
   return { right: study.questions.filter(isRight).length, answered, total, done: answered === total }
 }
 
-export const verdict = (q: ThreadQuestion) => (isRight(q) ? 'Right.' : `Not quite. The answer is ${letter(q.answer)}.`)
+/** What the quiz says once a question is answered: right, or which choice was. */
+export function verdict(q: ThreadQuestion): MessageDescriptor {
+  if (isRight(q)) return msg`Right.`
+  const answer = letter(q.answer)
+  return msg`Not quite. The answer is ${answer}.`
+}
 
-export function scoreLine(study: ThreadStudy): string {
+/** The quiz's score once every question is answered. */
+export function scoreLine(study: ThreadStudy): MessageDescriptor {
   const { right, total } = score(study)
-  return `You got ${right} of ${total} right.`
+  return msg`You got ${right} of ${total} right.`
 }
 
 function cut(text: string, max: number): string {
@@ -72,6 +92,10 @@ export function cardFromQuestion(q: QuizQuestion): Pick<CardDraft, 'front' | 'ba
   return { front: q.question, back: cut(`${right}. ${withoutMarkers(q.why)}`, BACK_MAX), source: q.source }
 }
 
+/**
+ * A quiz or flashcards as the thread's text: never shown, it goes back to the model as the conversation so far, so it
+ * stays in English, as the questions sent do.
+ */
 export function studyText(study: ThreadStudy): string {
   if (study.kind === 'quiz') {
     const items = study.questions.map(

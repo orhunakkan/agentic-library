@@ -1,0 +1,28 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the recap offer’s text > reads in English as it did before translation: 20 days away, on OpenAI 1`] = `
+[
+  "You last read this 20 days ago. Want a recap of the story so far?",
+  "Uses your OpenAI key, with the pages up to here.",
+  "Recap",
+  "Not now",
+]
+`;
+
+exports[`the recap offer’s text > reads in English as it did before translation: a week away, on Anthropic 1`] = `
+[
+  "You last read this a week ago. Want a recap of the story so far?",
+  "Uses your Anthropic key, with the pages up to here.",
+  "Recap",
+  "Not now",
+]
+`;
+
+exports[`the recap offer’s text > reads in English as it did before translation: over a month away, on the reader’s endpoint 1`] = `
+[
+  "You last read this over a month ago. Want a recap of the story so far?",
+  "Uses your endpoint, with the pages up to here.",
+  "Recap",
+  "Not now",
+]
+`;

@@ -1,4 +1,7 @@
 import { Switch } from '@base-ui/react/switch'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import {
   ArrowUp,
@@ -17,10 +20,12 @@ import {
 import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { useToast } from '~/client/components/Toast'
 import { cn } from '~/client/lib/cn'
+import { pageLabelText } from '~/client/lib/page-label'
 import { questionWithQuote, type ThreadTurn } from '~/shared/ask/thread'
 import type { AskPromptChoice } from '~/shared/ask-prompts/prompts'
 import { pageOf } from '~/shared/content/position'
 import { labelOf, positionOf, type ReaderView } from '~/shared/content/reader-view'
+import { intlLocale } from '~/shared/i18n/intl-locale'
 import { AI_PROVIDERS, type AiProvider, aiModelName, providerName } from '~/shared/lib/ai-models'
 import { codePointCount } from '~/shared/lib/code-point-count'
 import { MicButton, switchRoot, switchThumb } from '../ask-voice/MicButton'
@@ -33,7 +38,7 @@ import { AskFailureNotice } from './AskFailureNotice'
 import { AskHistory } from './AskHistory'
 import { plainAnswer } from './answer-format'
 import { type AskAction, QUESTION_MAX } from './ask-client'
-import { failureText, problemText } from './ask-problems'
+import { failureMessage, problemMessage } from './ask-problems'
 import { CardsTurn } from './CardsTurn'
 import { HistoryOffer } from './HistoryOffer'
 import { PromptsMenu } from './PromptsMenu'
@@ -55,15 +60,24 @@ function blockedBy(setup: AskSetup | null): Blocker | null {
   return setup.hasKey ? null : 'no_key'
 }
 
-function waitingText(action: AskAction | null): string {
-  if (action === 'quiz') return 'Writing your quiz…'
-  if (action === 'flashcards') return 'Writing your flashcards…'
-  return 'Reading the book…'
+function waitingText(action: AskAction | null): MessageDescriptor {
+  if (action === 'quiz') return msg`Writing your quiz…`
+  if (action === 'flashcards') return msg`Writing your flashcards…`
+  return msg`Reading the book…`
 }
 
-function statusText(pending: AskState['pending'], failure: AskFailure | null, provider: AiProvider): string {
-  if (pending) return pending.text ? '' : waitingText(pending.action)
-  return failure ? failureText(failure.problem, undefined, failure.action, provider) : ''
+function StatusText({
+  pending,
+  failure,
+  provider,
+}: {
+  pending: AskState['pending']
+  failure: AskFailure | null
+  provider: AiProvider
+}) {
+  const { t } = useLingui()
+  if (pending) return pending.text ? '' : t(waitingText(pending.action))
+  return failure ? t(failureMessage(failure.problem, undefined, failure.action, provider)) : ''
 }
 
 /** Who gets the question: the chosen model's provider, or Anthropic until the setup says. */
@@ -98,6 +112,7 @@ export function AskPanel({
   onClearQuote,
   highlightPages = [],
 }: AskPanelProps) {
+  const { t } = useLingui()
   const { setup, refreshSetup } = ask
   const problem = ask.failure?.problem
   useEffect(() => {
@@ -108,6 +123,7 @@ export function AskPanel({
   const provider = providerFor(setup)
   const citesPages = AI_PROVIDERS[provider].citations
   const ready = setup?.signedIn === true && setup.hasKey
+  const endpointModel = setup?.signedIn ? setup.endpointModel : null
   const prompts: readonly AskPromptChoice[] | null = setup?.signedIn ? setup.prompts : null
   const [question, setQuestion] = useState('')
   const ownBox = useRef<HTMLTextAreaElement>(null)
@@ -146,7 +162,7 @@ export function AskPanel({
               className="block truncate text-[12px] text-r-muted underline-offset-2 hover:text-r-ink hover:underline"
             >
               {setup.model === 'compatible' && setup.endpointModel
-                ? `Your endpoint: ${setup.endpointModel}`
+                ? t`Your endpoint: ${endpointModel}`
                 : aiModelName(setup.model)}
             </Link>
           )}
@@ -161,7 +177,7 @@ export function AskPanel({
             className={headerButton}
           >
             <History className="size-4" aria-hidden />
-            History
+            {t`History`}
           </button>
         )}
         {canReset && ask.keptIn === 'account' && (
@@ -175,7 +191,7 @@ export function AskPanel({
             className={headerButton}
           >
             <SquarePen className="size-4" aria-hidden />
-            New
+            {t`New`}
           </button>
         )}
         {canReset && ask.keptIn === 'browser' && (
@@ -189,13 +205,13 @@ export function AskPanel({
             className={headerButton}
           >
             <Trash2 className="size-4" aria-hidden />
-            Clear
+            {t`Clear`}
           </button>
         )}
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close Ask this book"
+          aria-label={t`Close Ask this book`}
           data-testid="ask-close"
           className="grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-r-line/60"
         >
@@ -246,36 +262,51 @@ const blockedLink =
   'inline-flex h-11 items-center rounded-xl bg-r-accent px-5 text-[14.5px] font-semibold text-r-paper transition hover:brightness-105'
 
 function Blocked({ kind, currentHref, provider }: { kind: Blocker; currentHref: string; provider: AiProvider }) {
+  const { t } = useLingui()
   return (
     <div className="space-y-4 px-5 py-6 text-[14.5px] leading-relaxed">
-      <p data-testid="ask-blocked">{problemText(kind, provider)}</p>
+      <p data-testid="ask-blocked">{t(problemMessage(kind, provider))}</p>
       {kind === 'signed_out' ? (
         <Link to="/login" search={{ next: currentHref }} className={blockedLink} data-testid="ask-sign-in">
-          Sign in
+          {t`Sign in`}
         </Link>
       ) : (
         <Link to="/account/api-keys" className={blockedLink} data-testid="ask-add-key">
-          Add an API key
+          {t`Add an API key`}
         </Link>
       )}
     </div>
   )
 }
 
-const TUTOR_NOTE = 'Tutor mode: Ask answers with questions.'
+/** What the answers draw on, and in tutor mode how Ask answers: a whole sentence for each. */
+function scopeText(page: string, whole: boolean, tutor: boolean): MessageDescriptor {
+  if (whole)
+    return tutor
+      ? msg`Using the whole book (may include spoilers). Tutor mode: Ask answers with questions.`
+      : msg`Using the whole book (may include spoilers)`
+  return tutor
+    ? msg`Using pages up to ${page}. Tutor mode: Ask answers with questions.`
+    : msg`Using pages up to ${page}`
+}
 
 function ScopeLine({ view, ask }: { view: ReaderView; ask: AskState }) {
+  const { t, i18n } = useLingui()
   const whole = ask.thread.wholeBook
   const tutor = ask.thread.tutor === true
-  const scope = whole ? 'Using the whole book (may include spoilers)' : `Using pages up to ${labelOf(view)}`
   return (
     <div className="space-y-2 border-b border-r-line px-5 py-2.5 text-[13px]">
       <p className="text-r-muted" aria-live="polite" data-testid="ask-scope">
-        {tutor ? `${scope}. ${TUTOR_NOTE}` : scope}
+        {t(scopeText(pageLabelText(i18n, labelOf(view)), whole, tutor))}
       </p>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <ScopeSwitch label="Use the whole book" checked={whole} onChange={ask.setWholeBook} testId="ask-whole-book" />
-        <ScopeSwitch label="Tutor mode" checked={tutor} onChange={ask.setTutor} testId="ask-tutor" />
+        <ScopeSwitch
+          label={t`Use the whole book`}
+          checked={whole}
+          onChange={ask.setWholeBook}
+          testId="ask-whole-book"
+        />
+        <ScopeSwitch label={t`Tutor mode`} checked={tutor} onChange={ask.setTutor} testId="ask-tutor" />
       </div>
     </div>
   )
@@ -340,6 +371,7 @@ function Thread({
   /** Whether the chosen model's answers link to the pages they use: Claude's do. */
   citesPages: boolean
 }) {
+  const { t } = useLingui()
   const scroller = useRef<HTMLDivElement>(null)
   const { thread, pending, failure } = ask
   // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls on each change of the thread or answer
@@ -364,7 +396,7 @@ function Thread({
           signedIn={signedIn}
         />
       ) : (
-        <ol className="space-y-4" aria-label="Questions and answers">
+        <ol className="space-y-4" aria-label={t`Questions and answers`}>
           {thread.turns.map((turn, i) => (
             <Turn
               key={`${turn.role}-${turn.at}`}
@@ -384,7 +416,7 @@ function Thread({
                 {pending.text ? (
                   <AnswerText text={pending.text} citations={pending.citations} onNavigate={onNavigate} />
                 ) : (
-                  <p className="animate-pulse text-[14px] text-r-muted">{waitingText(pending.action)}</p>
+                  <p className="animate-pulse text-[14px] text-r-muted">{t(waitingText(pending.action))}</p>
                 )}
               </li>
             </>
@@ -393,17 +425,18 @@ function Thread({
         </ol>
       )}
       <p className="sr-only" role="status" data-testid="ask-status">
-        {statusText(pending, failure, provider)}
+        <StatusText pending={pending} failure={failure} provider={provider} />
       </p>
     </div>
   )
 }
 
 function Question({ text }: { text: string }) {
+  const { t } = useLingui()
   return (
     <li className="ml-8 flex justify-end" data-testid="ask-question">
       <p className="rounded-2xl rounded-br-md bg-r-accent/12 px-3.5 py-2 text-[14.5px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">
-        <span className="sr-only">You asked: </span>
+        <span className="sr-only">{t`You asked:`} </span>
         {text}
       </p>
     </li>
@@ -411,9 +444,10 @@ function Question({ text }: { text: string }) {
 }
 
 function StoppedBadge() {
+  const { t } = useLingui()
   return (
     <span className="rounded-full bg-r-line/60 px-2 py-0.5" data-testid="ask-stopped">
-      Stopped
+      {t`Stopped`}
     </span>
   )
 }
@@ -436,6 +470,7 @@ function Turn({
   /** Whether "Save to journal" is offered: signed in, under an answer that finished. */
   canSave: boolean
 }) {
+  const { t } = useLingui()
   const toast = useToast()
   if (turn.role === 'user') return <Question text={turn.text} />
   if (turn.study?.kind === 'quiz') {
@@ -462,9 +497,9 @@ function Turn({
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(plainAnswer(turn.text))
-      toast('Answer copied')
+      toast(t`Answer copied`)
     } catch {
-      toast('Couldn’t copy the answer')
+      toast(t`Couldn’t copy the answer`)
     }
   }
   return (
@@ -480,7 +515,7 @@ function Turn({
           className="-ml-2 inline-flex min-h-9 items-center gap-1 rounded-full px-2 transition hover:bg-r-line/60 hover:text-r-ink"
         >
           <Copy className="size-3.5" aria-hidden />
-          Copy
+          {t`Copy`}
         </button>
         {voice?.canListen && <ListenButton voice={voice} index={index} text={turn.text} />}
         {canSave && !turn.stopped && <SaveToJournal ask={ask} index={index} bookSlug={bookSlug} at={turn.at} />}
@@ -491,14 +526,15 @@ function Turn({
 
 type SaveState = 'idle' | 'saving' | 'saved'
 
-const SAVE_LABELS: Record<SaveState, string> = {
-  idle: 'Save to journal',
-  saving: 'Saving…',
-  saved: 'Saved to journal',
+const SAVE_LABELS: Record<SaveState, MessageDescriptor> = {
+  idle: msg`Save to journal`,
+  saving: msg`Saving…`,
+  saved: msg`Saved to journal`,
 }
 
 /** Saves an answer, with its question, to the book's journal: "Saving…", then "Saved to journal", or why not. */
 function SaveToJournal({ ask, index, bookSlug, at }: { ask: AskState; index: number; bookSlug: string; at: number }) {
+  const { t } = useLingui()
   const toast = useToast()
   const [state, setState] = useState<SaveState>('idle')
   const save = async () => {
@@ -507,7 +543,7 @@ function SaveToJournal({ ask, index, bookSlug, at }: { ask: AskState; index: num
     setState('saving')
     const result = await addJournalEntry(entry)
     setState(result.ok ? 'saved' : 'idle')
-    toast(result.ok ? 'Saved to journal' : savedProblemText(result.problem))
+    toast(t(result.ok ? SAVE_LABELS.saved : savedProblemText(result.problem)))
   }
   return (
     <button
@@ -523,12 +559,13 @@ function SaveToJournal({ ask, index, bookSlug, at }: { ask: AskState; index: num
       ) : (
         <NotebookPen className="size-3.5" aria-hidden />
       )}
-      {SAVE_LABELS[state]}
+      {t(SAVE_LABELS[state])}
     </button>
   )
 }
 
 function ListenButton({ voice, index, text }: { voice: AskVoice; index: number; text: string }) {
+  const { t } = useLingui()
   const playing = voice.turn.phase === 'speaking' && voice.turn.listen === index
   return (
     <button
@@ -540,7 +577,7 @@ function ListenButton({ voice, index, text }: { voice: AskVoice; index: number; 
       className="inline-flex min-h-9 items-center gap-1 rounded-full px-2 transition hover:bg-r-line/60 hover:text-r-ink"
     >
       {playing ? <Square className="size-3 fill-current" aria-hidden /> : <Volume2 className="size-3.5" aria-hidden />}
-      {playing ? 'Stop' : 'Listen'}
+      {playing ? t`Stop` : t`Listen`}
     </button>
   )
 }
@@ -570,6 +607,7 @@ function Suggestions({
   /** Signed in: the reader's quiz results in this book are listed below the suggestions. */
   signedIn: boolean
 }) {
+  const { t } = useLingui()
   const hasCode = view.page.kind === 'chapter' && view.page.html.includes('<pre>')
   const page = pageOf(positionOf(view))
   const highlights = ask.thread.wholeBook ? highlightPages.length : highlightPages.filter((p) => p <= page).length
@@ -585,7 +623,9 @@ function Suggestions({
   return (
     <div className="space-y-2">
       <p className="mb-3 text-[13.5px] text-r-muted" data-testid="ask-intro">
-        {citesPages ? 'Ask about what you’ve read. Answers link to the pages they use.' : 'Ask about what you’ve read.'}
+        {citesPages
+          ? t`Ask about what you’ve read. Answers link to the pages they use.`
+          : t`Ask about what you’ve read.`}
       </p>
       {list.map((suggestion) => (
         <button
@@ -598,21 +638,21 @@ function Suggestions({
         >
           {suggestion.id === 'quiz' && <ListChecks className="mr-2 -mt-0.5 inline size-4 text-r-muted" aria-hidden />}
           {suggestion.id === 'flashcards' && <Layers className="mr-2 -mt-0.5 inline size-4 text-r-muted" aria-hidden />}
-          {suggestion.label}
+          {t(suggestion.label)}
           {suggestion.kind === 'ask' && suggestion.hint && (
-            <span className="mt-0.5 block text-[12.5px] text-r-muted">{suggestion.hint}</span>
+            <span className="mt-0.5 block text-[12.5px] text-r-muted">{t(suggestion.hint)}</span>
           )}
         </button>
       ))}
       {noPrompts && (
         <p className="pt-2 text-[13px] text-r-muted" data-testid="ask-prompts-hint">
-          {PROMPTS_HINT}{' '}
+          {t(PROMPTS_HINT)}{' '}
           <Link
             to="/account/prompts"
             className="font-medium text-r-accent underline-offset-2 hover:underline"
             data-testid="ask-prompts-add"
           >
-            Your prompts
+            {t`Your prompts`}
           </Link>
         </p>
       )}
@@ -630,9 +670,10 @@ function Suggestions({
 }
 
 function QuickQuestions({ view, ask }: { view: ReaderView; ask: AskState }) {
+  const { t } = useLingui()
   const list = quickQuestions({ chapterIndex: view.chapterIndex, wholeBook: ask.thread.wholeBook })
   return (
-    <fieldset aria-label="Quick questions" className="flex min-w-0 flex-wrap gap-2">
+    <fieldset aria-label={t`Quick questions`} className="flex min-w-0 flex-wrap gap-2">
       {list.map((quickQuestion) => (
         <button
           key={quickQuestion.id}
@@ -642,7 +683,7 @@ function QuickQuestions({ view, ask }: { view: ReaderView; ask: AskState }) {
           data-key={quickQuestion.id}
           className="inline-flex min-h-9 items-center rounded-full border border-r-line px-3.5 text-[13px] transition hover:border-r-accent/60 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {quickQuestion.label}
+          {t(quickQuestion.label)}
         </button>
       ))}
     </fieldset>
@@ -672,6 +713,7 @@ function QuestionBox({
   prompts: readonly AskPromptChoice[]
   provider: AiProvider
 }) {
+  const { t, i18n } = useLingui()
   const id = useId()
   const fitting = promptsFor(prompts, quote !== null)
   const quick = ask.thread.turns.length > 0
@@ -687,6 +729,8 @@ function QuestionBox({
   }, [question])
 
   const listening = voice?.turn.phase === 'listening'
+  const providerLabel = providerName(provider)
+  const numbers = new Intl.NumberFormat(intlLocale(i18n.locale))
   const send = () => {
     if (ask.busy || !question.trim() || count > QUESTION_MAX) return
     voice?.typedSend()
@@ -713,7 +757,7 @@ function QuestionBox({
         <figure className="mb-2 flex items-start gap-2 rounded-xl border border-r-line bg-r-paper py-2 pr-1 pl-3">
           <div className="min-w-0 flex-1">
             <figcaption className="text-[11.5px] font-medium tracking-wide text-r-muted uppercase">
-              Asking about
+              {t`Asking about`}
             </figcaption>
             <blockquote
               data-testid="ask-quote"
@@ -725,7 +769,7 @@ function QuestionBox({
           <button
             type="button"
             onClick={onClearQuote}
-            aria-label="Remove the quoted passage"
+            aria-label={t`Remove the quoted passage`}
             data-testid="ask-quote-remove"
             className="grid size-9 shrink-0 place-items-center rounded-full text-r-muted transition hover:bg-r-line/60 hover:text-r-ink"
           >
@@ -735,7 +779,7 @@ function QuestionBox({
       )}
       {voice?.supported && <VoiceNotices voice={voice} />}
       <label htmlFor={id} className="sr-only">
-        Your question about this book
+        {t`Your question about this book`}
       </label>
       <div className="flex items-end gap-2 rounded-2xl border border-r-line bg-r-paper px-3 py-2 focus-within:border-r-accent">
         <textarea
@@ -745,7 +789,7 @@ function QuestionBox({
           value={listening ? voice.turn.heard : question}
           readOnly={listening}
           maxLength={QUESTION_MAX}
-          placeholder={ask.thread.tutor ? 'Ask, or answer the tutor' : 'Ask a question about the book'}
+          placeholder={ask.thread.tutor ? t`Ask, or answer the tutor` : t`Ask a question about the book`}
           aria-describedby={`${id}-note`}
           data-testid="ask-question-input"
           onChange={(e) => setQuestion(e.target.value)}
@@ -762,7 +806,7 @@ function QuestionBox({
           <button
             type="button"
             onClick={ask.stop}
-            aria-label="Stop the answer"
+            aria-label={t`Stop the answer`}
             data-testid="ask-stop"
             className="grid size-9 shrink-0 place-items-center rounded-full border border-r-line text-r-ink transition hover:border-r-accent/60"
           >
@@ -773,7 +817,7 @@ function QuestionBox({
             type="button"
             onClick={send}
             disabled={!question.trim()}
-            aria-label="Send question"
+            aria-label={t`Send question`}
             data-testid="ask-send"
             className="grid size-9 shrink-0 place-items-center rounded-full bg-r-accent text-r-paper transition hover:brightness-105 disabled:opacity-40"
           >
@@ -784,8 +828,8 @@ function QuestionBox({
       <div className="mt-1.5 flex items-start justify-between gap-3 text-[12px] text-r-muted">
         <p id={`${id}-note`} data-testid="ask-privacy">
           {provider === 'compatible'
-            ? 'Your question and the book’s text are sent to your endpoint.'
-            : `Your question and the book’s text are sent to ${providerName(provider)} with your API key.`}
+            ? t`Your question and the book’s text are sent to your endpoint.`
+            : t`Your question and the book’s text are sent to ${providerLabel} with your API key.`}
         </p>
         {count >= COUNT_FROM && (
           <p
@@ -793,7 +837,7 @@ function QuestionBox({
             data-testid="ask-count"
             className={cn('shrink-0 tabular', count >= QUESTION_MAX && 'text-r-ink')}
           >
-            {count.toLocaleString('en-GB')} / {QUESTION_MAX.toLocaleString('en-GB')}
+            {numbers.format(count)} / {numbers.format(QUESTION_MAX)}
           </p>
         )}
       </div>

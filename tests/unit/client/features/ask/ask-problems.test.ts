@@ -1,8 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import type { AskProblem } from '~/client/features/ask/ask-client'
-import { canRetry, failureText, PROBLEM_TEXT, problemText } from '~/client/features/ask/ask-problems'
+import { canRetry, failureMessage, PROBLEM_MESSAGES, problemMessage } from '~/client/features/ask/ask-problems'
+import type { AiProvider } from '~/shared/lib/ai-models'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
-describe('PROBLEM_TEXT', () => {
+const english = testI18n('en')
+/** Each problem's sentence as Ask shows it in English. */
+const PROBLEM_TEXT = Object.fromEntries(
+  Object.entries(PROBLEM_MESSAGES).map(([problem, message]) => [problem, english._(message)]),
+) as Record<AskProblem, string>
+/** `problemMessage` in English, as the panel shows it. */
+const said = (problem: AskProblem, provider?: AiProvider) => english._(problemMessage(problem, provider))
+/** `failureMessage` in English, as a failed answer's turn shows it. */
+const failureText = (...args: Parameters<typeof failureMessage>) => english._(failureMessage(...args))
+
+describe('PROBLEM_MESSAGES', () => {
   it('says each reason there is no answer in plain words', () => {
     expect(PROBLEM_TEXT).toEqual({
       signed_out: 'Sign in and add an Anthropic API key to ask questions about this book.',
@@ -24,10 +36,10 @@ describe('PROBLEM_TEXT', () => {
   })
 })
 
-describe('problemText', () => {
+describe('problemMessage', () => {
   it('names OpenAI and GPT when the question went to OpenAI', () => {
     const problems = Object.keys(PROBLEM_TEXT) as AskProblem[]
-    const openai = Object.fromEntries(problems.map((p) => [p, problemText(p, 'openai')]))
+    const openai = Object.fromEntries(problems.map((p) => [p, said(p, 'openai')]))
     expect(openai).toEqual({
       ...PROBLEM_TEXT,
       signed_out: 'Sign in and add an OpenAI API key to ask questions about this book.',
@@ -38,12 +50,12 @@ describe('problemText', () => {
       busy: 'OpenAI is busy. Try again in a moment.',
       refusal: 'GPT couldn’t answer that question.',
     })
-    for (const p of problems) expect(problemText(p, 'openai')).not.toMatch(/Anthropic|Claude Console/)
+    for (const p of problems) expect(said(p, 'openai')).not.toMatch(/Anthropic|Claude Console/)
   })
 
   it('names the reader’s own endpoint and model when the question went there', () => {
     const problems = Object.keys(PROBLEM_TEXT) as AskProblem[]
-    const own = Object.fromEntries(problems.map((p) => [p, problemText(p, 'compatible')]))
+    const own = Object.fromEntries(problems.map((p) => [p, said(p, 'compatible')]))
     expect(own).toEqual({
       ...PROBLEM_TEXT,
       signed_out: 'Sign in and save your endpoint to ask questions about this book.',
@@ -55,14 +67,35 @@ describe('problemText', () => {
       busy: 'Your endpoint is busy. Try again in a moment.',
       refusal: 'Your model couldn’t answer that question.',
     })
-    for (const p of problems) expect(problemText(p, 'compatible')).not.toMatch(/Anthropic|Claude Console/)
+    for (const p of problems) expect(said(p, 'compatible')).not.toMatch(/Anthropic|Claude Console/)
   })
 
   it('is Claude’s sentence by default and for Anthropic', () => {
     for (const p of Object.keys(PROBLEM_TEXT) as AskProblem[]) {
-      expect(problemText(p)).toBe(PROBLEM_TEXT[p])
-      expect(problemText(p, 'anthropic')).toBe(PROBLEM_TEXT[p])
+      expect(said(p)).toBe(PROBLEM_TEXT[p])
+      expect(said(p, 'anthropic')).toBe(PROBLEM_TEXT[p])
     }
+  })
+})
+
+describe('in another language', () => {
+  it('translates every problem for every provider, and the limit with its time', () => {
+    const pseudo = testI18n('en-XA')
+    const problems = Object.keys(PROBLEM_TEXT) as AskProblem[]
+    const texts = (['anthropic', 'openai', 'compatible'] as const).flatMap((provider) =>
+      problems.map((p) => pseudo._(problemMessage(p, provider))),
+    )
+    texts.push(pseudo._(failureMessage('bad_format', undefined, 'flashcards')))
+    texts.push(pseudo._(failureMessage('limit', '2026-11-26T15:30:00.000Z', null, 'anthropic', 'en-XA')))
+    expect(untranslatedWords(texts, ['Folio', 'Anthropic', 'OpenAI', 'Claude', 'GPT', 'API', 'AM', 'PM'])).toEqual([])
+  })
+
+  it('writes the time asking works again in the page’s locale', () => {
+    const at = '2026-11-26T15:30:00.000Z'
+    const time = new Date(at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+    expect(english._(failureMessage('limit', at, null, 'anthropic', 'en-US'))).toBe(
+      `You’ve asked a lot this hour. Try again at ${time}.`,
+    )
   })
 })
 

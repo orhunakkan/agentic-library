@@ -3,6 +3,7 @@ import { citationMarker } from '~/client/features/ask/answer-format'
 import { journalEntryFor, savedProblemText } from '~/client/features/ask/save-answer'
 import { questionWithQuote, type ThreadTurn } from '~/shared/ask/thread'
 import { ENTRY_MAX, QUESTION_MAX } from '~/shared/book-journal/limits'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
 const user = (text: string, at = 1): ThreadTurn => ({ role: 'user', text, citations: [], at })
 const answer = (text: string, at = 2): ThreadTurn => ({ role: 'assistant', text, citations: [], at })
@@ -46,10 +47,14 @@ describe('journalEntryFor', () => {
 
 describe('savedProblemText', () => {
   it('words a full journal by book or by account, and anything else as a failure to try again', () => {
-    expect(savedProblemText('quota-book')).toBe('This book’s journal is full.')
-    expect(savedProblemText('quota-user')).toBe('Your journal is full.')
+    const said = (problem: Parameters<typeof savedProblemText>[0]) => testI18n('en')._(savedProblemText(problem))
+    expect(said('quota-book')).toBe('This book’s journal is full.')
+    expect(said('quota-user')).toBe('Your journal is full.')
     for (const problem of ['failed', 'not_found', 'invalid', 'signed_out'] as const) {
-      expect(savedProblemText(problem)).toBe('Couldn’t save to your journal.')
+      expect(said(problem)).toBe('Couldn’t save to your journal.')
     }
+    const pseudo = testI18n('en-XA')
+    const all = (['quota-book', 'quota-user', 'failed'] as const).map((p) => pseudo._(savedProblemText(p)))
+    expect(untranslatedWords(all)).toEqual([])
   })
 })

@@ -1,10 +1,11 @@
+import { useLingui } from '@lingui/react/macro'
 import { useEffect, useRef, useState } from 'react'
 import type { useAsk } from '~/client/features/ask/use-ask'
 import { usePlayer } from '~/client/features/player/PlayerProvider'
 import { browserTimers } from '~/client/features/read-aloud/speaker'
-import { languageName } from '~/client/features/read-aloud/voices'
 import { browserStorage } from '~/client/lib/storage-keys'
 import { browserRecognition, createRecognition, vendorOf } from './recognition'
+import { bookLanguageName } from './voice-messages'
 import { type AnswerOutcome, createVoiceSession, type VoiceSession } from './voice-session'
 
 type AskState = ReturnType<typeof useAsk>
@@ -18,6 +19,7 @@ export interface AskVoiceOptions {
 }
 
 export function useAskVoice({ ask, lang, privateBook, active, send }: AskVoiceOptions) {
+  const { i18n } = useLingui()
   const { readAloud } = usePlayer()
   const latest = useRef({ ask, send, aside: readAloud.aside })
   latest.current = { ask, send, aside: readAloud.aside }
@@ -74,7 +76,7 @@ export function useAskVoice({ ask, lang, privateBook, active, send }: AskVoiceOp
     ...state,
     ...browser,
     canListen: readAloud.supported,
-    language: languageName(lang),
+    language: bookLanguageName(lang, i18n.locale),
     press: session.press,
     probe: session.probe,
     listen: session.listen,

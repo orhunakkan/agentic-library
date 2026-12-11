@@ -1,3 +1,6 @@
+import type { I18n, MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import { ImageOff } from 'lucide-react'
 import { createElement, Fragment, type ReactNode, useContext } from 'react'
 import { AppLink } from '~/client/components/AppLink'
@@ -9,12 +12,12 @@ import { CodeFence } from './CodeView'
 import { PICTURES_OFFLINE_TEXT } from './repo-messages'
 import { repoHref, repoRawHref } from './repos-client'
 
-const ALERT_TITLE: Record<AlertKind, string> = {
-  note: 'Note',
-  tip: 'Tip',
-  important: 'Important',
-  warning: 'Warning',
-  caution: 'Caution',
+const ALERT_TITLE: Record<AlertKind, MessageDescriptor> = {
+  note: msg`Note`,
+  tip: msg`Tip`,
+  important: msg`Important`,
+  warning: msg`Warning`,
+  caution: msg`Caution`,
 }
 
 /**
@@ -28,9 +31,12 @@ interface Context {
   pictureShows: (path: string) => boolean
   run: RunCode | null
   fences: { count: number }
+  /** The page's i18n, for the few words drawn here that aren't the file's. */
+  i18n: I18n
 }
 
 function PicturePlaceholder({ alt, note, testId }: { alt: string; note: string; testId: string }) {
+  const { t } = useLingui()
   return (
     <span
       className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-dashed border-line px-2 py-1 align-middle text-[13px] text-muted"
@@ -39,7 +45,7 @@ function PicturePlaceholder({ alt, note, testId }: { alt: string; note: string; 
     >
       <ImageOff className="size-3.5 shrink-0" aria-hidden />
       <span className="truncate">
-        {alt || 'Picture'} <span className="text-subtle">({note})</span>
+        {alt || t`Picture`} <span className="text-subtle">({note})</span>
       </span>
     </span>
   )
@@ -56,7 +62,14 @@ function renderNode(node: MdNode, context: Context): ReactNode {
       return node.v
     case 'task':
       return (
-        <input type="checkbox" checked={node.checked} disabled readOnly aria-label="Task" data-testid="repo-md-task" />
+        <input
+          type="checkbox"
+          checked={node.checked}
+          disabled
+          readOnly
+          aria-label={context.i18n._(msg`Task`)}
+          data-testid="repo-md-task"
+        />
       )
     case 'code': {
       const { run } = context
@@ -81,7 +94,7 @@ function renderNode(node: MdNode, context: Context): ReactNode {
       return (
         <div className="repo-alert" data-kind={node.kind}>
           <p className="repo-alert-title" data-highlight-skip>
-            {ALERT_TITLE[node.kind]}
+            {context.i18n._(ALERT_TITLE[node.kind])}
           </p>
           {render(node.c, context)}
         </div>
@@ -120,7 +133,13 @@ function renderNode(node: MdNode, context: Context): ReactNode {
     case 'img': {
       const size = { width: node.width, height: node.height, align: node.align }
       if (node.source.kind === 'repo' && !context.pictureShows(node.source.path))
-        return <PicturePlaceholder alt={node.alt} note={PICTURES_OFFLINE_TEXT} testId="repo-offline-picture" />
+        return (
+          <PicturePlaceholder
+            alt={node.alt}
+            note={context.i18n._(PICTURES_OFFLINE_TEXT)}
+            testId="repo-offline-picture"
+          />
+        )
       if (node.source.kind === 'repo')
         return (
           <img
@@ -192,10 +211,11 @@ export function MdView({
   pictureShows: (path: string) => boolean
 }) {
   const run = useContext(RunCodeContext)
+  const { i18n } = useLingui()
   return (
     <div className="repo-md">
       {frontMatter.length > 0 && <FrontMatter fields={frontMatter} />}
-      {render(nodes, { repoId, showExternal, pictureShows, run, fences: { count: 0 } })}
+      {render(nodes, { repoId, showExternal, pictureShows, run, fences: { count: 0 }, i18n })}
     </div>
   )
 }

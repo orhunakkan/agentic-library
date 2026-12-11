@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import { questionOf, type ThreadTurn } from '~/shared/ask/thread'
 import type { JournalEntryCreate } from '~/shared/book-journal/contract'
 import { ENTRY_MAX, QUESTION_MAX } from '~/shared/book-journal/limits'
@@ -26,8 +28,8 @@ export function journalEntryFor(book: string, turns: readonly ThreadTurn[], inde
 }
 
 /** Why an answer wasn't saved, as the toast says it. */
-export function savedProblemText(problem: JournalProblem): string {
-  if (problem === 'quota-book') return 'This book’s journal is full.'
-  if (problem === 'quota-user') return 'Your journal is full.'
-  return 'Couldn’t save to your journal.'
+export function savedProblemText(problem: JournalProblem): MessageDescriptor {
+  if (problem === 'quota-book') return msg`This book’s journal is full.`
+  if (problem === 'quota-user') return msg`Your journal is full.`
+  return msg`Couldn’t save to your journal.`
 }

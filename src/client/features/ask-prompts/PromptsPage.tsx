@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 import { useToast } from '~/client/components/Toast'
 import { AccountPage, Button, Notice, Section } from '~/client/features/account/ui'
@@ -23,34 +24,39 @@ const focusEdit = (id: string) =>
   requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-prompt-edit="${id}"]`)?.focus())
 
 function Starters({ onUse }: { onUse: (draft: PromptDraft) => void }) {
+  const { t } = useLingui()
   return (
     <>
       <p className="mt-10 text-[15px] text-body" data-testid="prompts-empty">
-        {EMPTY_TEXT}
+        {t(EMPTY_TEXT)}
       </p>
       <ul className="mt-4 flex flex-col gap-4">
-        {STARTER_PROMPTS.map((starter) => (
-          <li
-            key={starter.key}
-            className="rounded-[22px] border border-dashed border-line p-5 md:p-6"
-            data-testid="prompt-starter"
-            data-key={starter.key}
-          >
-            <h2 className="text-[17px] font-bold text-ink">{starter.name}</h2>
-            <p className="mt-1 text-[14px] text-muted">{appliesToText(starter.appliesTo)}</p>
-            <p className="mt-3 text-[15px] leading-relaxed text-body">{starter.instruction}</p>
-            <Button
-              type="button"
-              variant="secondary"
-              className="mt-4"
-              onClick={() => onUse(starter)}
-              aria-label={`Use “${starter.name}”`}
-              data-testid="prompt-starter-use"
+        {STARTER_PROMPTS.map((starter) => {
+          const name = t(starter.name)
+          const instruction = t(starter.instruction)
+          return (
+            <li
+              key={starter.key}
+              className="rounded-[22px] border border-dashed border-line p-5 md:p-6"
+              data-testid="prompt-starter"
+              data-key={starter.key}
             >
-              Use this
-            </Button>
-          </li>
-        ))}
+              <h2 className="text-[17px] font-bold text-ink">{name}</h2>
+              <p className="mt-1 text-[14px] text-muted">{t(appliesToText(starter.appliesTo))}</p>
+              <p className="mt-3 text-[15px] leading-relaxed text-body">{instruction}</p>
+              <Button
+                type="button"
+                variant="secondary"
+                className="mt-4"
+                onClick={() => onUse({ name, appliesTo: starter.appliesTo, instruction })}
+                aria-label={t`Use “${name}”`}
+                data-testid="prompt-starter-use"
+              >
+                {t`Use this`}
+              </Button>
+            </li>
+          )
+        })}
       </ul>
     </>
   )
@@ -65,18 +71,19 @@ function DeleteDialog({
   onClose: () => void
   onDelete: (prompt: AskPromptView) => void
 }) {
+  const { t } = useLingui()
   return (
     <Modal open={prompt !== null} labelledBy="prompt-delete-title" onClose={onClose}>
       {prompt && (
         <>
-          <DialogTitle id="prompt-delete-title">Delete prompt</DialogTitle>
-          <p className="mt-3 text-[15px] leading-relaxed text-muted">{deleteQuestion(prompt.name)}</p>
+          <DialogTitle id="prompt-delete-title">{t`Delete prompt`}</DialogTitle>
+          <p className="mt-3 text-[15px] leading-relaxed text-muted">{t(deleteQuestion(prompt.name))}</p>
           <div className="mt-6 flex flex-wrap gap-3">
             <Button type="button" variant="danger" onClick={() => onDelete(prompt)} data-testid="prompt-delete-confirm">
-              Delete
+              {t`Delete`}
             </Button>
             <Button type="button" variant="secondary" onClick={onClose} data-testid="prompt-delete-cancel">
-              Cancel
+              {t`Cancel`}
             </Button>
           </div>
         </>
@@ -86,6 +93,7 @@ function DeleteDialog({
 }
 
 function PromptsList({ initial }: { initial: readonly AskPromptView[] }) {
+  const { t } = useLingui()
   const { prompts, create, edit, move, remove } = useAskPrompts(initial)
   const toast = useToast()
   const [editing, setEditing] = useState<string | null>(null)
@@ -98,7 +106,7 @@ function PromptsList({ initial }: { initial: readonly AskPromptView[] }) {
 
   const report = (next: PromptStatus, name: string) =>
     setStatus((s) => ({ status: next, name, reportCount: (s?.reportCount ?? 0) + 1 }))
-  const refused = (problem: PromptProblem) => toast(promptProblemText(problem))
+  const refused = (problem: PromptProblem) => toast(t(promptProblemText(problem)))
 
   const onMove = async (prompt: AskPromptView, direction: 'up' | 'down') => {
     const result = await move(prompt.id, direction)
@@ -118,13 +126,13 @@ function PromptsList({ initial }: { initial: readonly AskPromptView[] }) {
   return (
     <>
       <p className="mt-8 text-[14px] font-medium text-muted" data-testid="prompts-count">
-        {countText(prompts.length)}
+        {t(countText(prompts.length))}
       </p>
       <p className="sr-only" role="status" aria-live="polite" data-testid="prompts-status" key={status?.reportCount}>
-        {status ? statusText(status.status, status.name) : ''}
+        {status ? t(statusText(status.status, status.name)) : ''}
       </p>
       {!full && editing === null && (
-        <Section id="new-prompt" title="New prompt">
+        <Section id="new-prompt" title={t`New prompt`}>
           <PromptForm
             key={draft.starterUses}
             initial={draft.draft}
@@ -144,7 +152,7 @@ function PromptsList({ initial }: { initial: readonly AskPromptView[] }) {
         <Starters onUse={(starter) => setDraft((d) => ({ draft: starter, starterUses: d.starterUses + 1 }))} />
       )}
       {prompts.length > 0 && (
-        <ul className="mt-6 flex flex-col gap-4" aria-label="Your prompts">
+        <ul className="mt-6 flex flex-col gap-4" aria-label={t`Your prompts`}>
           {prompts.map((prompt, i) =>
             editing === prompt.id ? (
               <li
@@ -194,13 +202,14 @@ function PromptsList({ initial }: { initial: readonly AskPromptView[] }) {
 }
 
 export function PromptsPage({ state }: { state: AskPromptsState }) {
+  const { t } = useLingui()
   return (
-    <AccountPage eyebrow="Account" title="Your prompts" titleTestId="prompts-title" lead={PROMPTS_INTRO} nav>
+    <AccountPage eyebrow={t`Account`} title={t`Your prompts`} titleTestId="prompts-title" lead={t(PROMPTS_INTRO)} nav>
       {state.state === 'ready' ? (
         <PromptsList key={state.prompts.map((p) => p.id).join()} initial={state.prompts} />
       ) : (
         <Notice kind="error" data-testid="prompts-error">
-          {promptProblemText(state.state === 'signed_out' ? 'signed_out' : 'failed')}
+          {t(promptProblemText(state.state === 'signed_out' ? 'signed_out' : 'failed'))}
         </Notice>
       )}
     </AccountPage>

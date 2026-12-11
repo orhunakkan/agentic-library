@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { visitOf } from '~/client/features/reader/continue-reading'
@@ -45,6 +46,7 @@ export function RecapOffer({
   embedded: boolean
   onRecap: () => void
 }) {
+  const { t } = useLingui()
   const [shown, setShown] = useState<Shown | null>(null)
   const latest = useRef(view)
   latest.current = view
@@ -93,6 +95,7 @@ export function RecapOffer({
   }, [view.canonicalPath])
 
   const visible = shown !== null && shown.path === view.canonicalPath ? shown : null
+  const provider = visible ? providerName(visible.provider) : ''
   const recap = () => {
     setShown(null)
     onRecap()
@@ -117,13 +120,13 @@ export function RecapOffer({
       >
         <div role="status" className={visible ? 'min-w-[12rem] flex-1 py-1.5' : undefined}>
           <p data-testid="recap-offer" className={visible ? 'text-[14.5px] leading-snug' : 'sr-only'}>
-            {visible ? recapOfferText(visible.lastRead, Date.now()) : ''}
+            {visible ? t(recapOfferText(visible.lastRead, Date.now())) : ''}
           </p>
           {visible && (
             <p className="mt-0.5 text-[12.5px] leading-snug text-r-muted">
               {visible.provider === 'compatible'
-                ? 'Uses your endpoint, with the pages up to here.'
-                : `Uses your ${providerName(visible.provider)} key, with the pages up to here.`}
+                ? t`Uses your endpoint, with the pages up to here.`
+                : t`Uses your ${provider} key, with the pages up to here.`}
             </p>
           )}
         </div>
@@ -135,11 +138,11 @@ export function RecapOffer({
               data-testid="recap-offer-go"
               className="inline-flex h-11 items-center gap-1.5 rounded-full bg-r-accent px-4 text-[14.5px] font-semibold text-r-paper transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-r-accent"
             >
-              Recap
+              {t`Recap`}
             </button>
             <button
               type="button"
-              aria-label="Not now"
+              aria-label={t`Not now`}
               onClick={dismiss}
               data-testid="recap-offer-dismiss"
               className="grid size-11 place-items-center rounded-full text-r-muted transition hover:bg-r-line/50 hover:text-r-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-r-accent"

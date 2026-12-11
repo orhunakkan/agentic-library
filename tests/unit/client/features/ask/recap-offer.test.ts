@@ -15,6 +15,7 @@ import { privateBookSlug } from '~/shared/content/book-slug'
 import { buildReaderView, type ReaderView } from '~/shared/content/reader-view'
 import { chapterFixture, metaFor, pagedFixture } from '../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
 const DAY = 24 * 60 * 60 * 1000
 const NOW = Date.UTC(2026, 11, 7, 12)
@@ -112,27 +113,30 @@ describe('readEnough', () => {
   })
 })
 
+/** The offer's question in English, `lastRead` before `now`. */
+const offered = (lastRead: number, now: number) => testI18n('en')._(recapOfferText(lastRead, now))
+
 describe('recapOfferText', () => {
+  it('is translated for every length of break', () => {
+    const pseudo = testI18n('en-XA')
+    const texts = [8, 20, 40].map((days) => pseudo._(recapOfferText(NOW - days * DAY, NOW)))
+    expect(untranslatedWords(texts)).toEqual([])
+  })
+
   it('says a week ago from seven to thirteen days', () => {
-    expect(recapOfferText(NOW - 7 * DAY, NOW)).toBe('You last read this a week ago. Want a recap of the story so far?')
-    expect(recapOfferText(NOW - 13 * DAY - 1000, NOW)).toBe(
-      'You last read this a week ago. Want a recap of the story so far?',
-    )
+    expect(offered(NOW - 7 * DAY, NOW)).toBe('You last read this a week ago. Want a recap of the story so far?')
+    expect(offered(NOW - 13 * DAY - 1000, NOW)).toBe('You last read this a week ago. Want a recap of the story so far?')
   })
 
   it('counts the days from two weeks to a month', () => {
-    expect(recapOfferText(NOW - 14 * DAY, NOW)).toBe(
-      'You last read this 14 days ago. Want a recap of the story so far?',
-    )
-    expect(recapOfferText(NOW - 31 * DAY - 1000, NOW)).toBe(
+    expect(offered(NOW - 14 * DAY, NOW)).toBe('You last read this 14 days ago. Want a recap of the story so far?')
+    expect(offered(NOW - 31 * DAY - 1000, NOW)).toBe(
       'You last read this 31 days ago. Want a recap of the story so far?',
     )
   })
 
   it('says over a month ago past 31 days', () => {
-    expect(recapOfferText(NOW - 32 * DAY, NOW)).toBe(
-      'You last read this over a month ago. Want a recap of the story so far?',
-    )
+    expect(offered(NOW - 32 * DAY, NOW)).toBe('You last read this over a month ago. Want a recap of the story so far?')
   })
 })
 

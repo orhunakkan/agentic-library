@@ -1,0 +1,469 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Repositories page’s text > reads in English as it did before translation: GitHub busy while adding 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Repositories",
+    "Read public GitHub repositories here. Folio shows them as they were at the last refresh, and never changes anything on GitHub.",
+    "Repository address",
+    "Add",
+    "GitHub is busy or Folio’s share of it is used up. Try again in a minute.",
+    "3 of 25 repositories",
+    "fōliō-tēst/sāmplē",
+    "Ā fīxtūrē rēpōsītōry.",
+    "Default branch main",
+    "Updated to 1111111 · checked 3 hours ago",
+    "Refresh",
+    "Remove",
+    "fōliō-tēst/nōtēs",
+    "Tag v1.0.0",
+    "Updated to 1111111 · checked 1 day ago",
+    "Refresh",
+    "Remove",
+    "ōthēr/pīnnēd",
+    "Commit abcdef1",
+    "Updated to 1111111 · checked just now",
+    "GitHub no longer shows this repository. It may have been deleted or made private.",
+    "Refresh",
+    "Remove",
+    "https://github.com/owner/repository",
+  ],
+  "title": "Repositories | Folio",
+}
+`;
+
+exports[`the Repositories page’s text > reads in English as it did before translation: GitHub unavailable 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Repositories",
+    "Read public GitHub repositories here. Folio shows them as they were at the last refresh, and never changes anything on GitHub.",
+    "Something went wrong. Try again.",
+  ],
+  "title": "Repositories | Folio",
+}
+`;
+
+exports[`the Repositories page’s text > reads in English as it did before translation: GitHub unreachable while adding 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Repositories",
+    "Read public GitHub repositories here. Folio shows them as they were at the last refresh, and never changes anything on GitHub.",
+    "Repository address",
+    "Add",
+    "Couldn’t reach GitHub. Try again. Retry",
+    "3 of 25 repositories",
+    "fōliō-tēst/sāmplē",
+    "Ā fīxtūrē rēpōsītōry.",
+    "Default branch main",
+    "Updated to 1111111 · checked 3 hours ago",
+    "Refresh",
+    "Remove",
+    "fōliō-tēst/nōtēs",
+    "Tag v1.0.0",
+    "Updated to 1111111 · checked 1 day ago",
+    "Refresh",
+    "Remove",
+    "ōthēr/pīnnēd",
+    "Commit abcdef1",
+    "Updated to 1111111 · checked just now",
+    "GitHub no longer shows this repository. It may have been deleted or made private.",
+    "Refresh",
+    "Remove",
+    "https://github.com/owner/repository",
+  ],
+  "title": "Repositories | Folio",
+}
+`;
+
+exports[`the Repositories page’s text > reads in English as it did before translation: a list of repositories 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Repositories",
+    "Read public GitHub repositories here. Folio shows them as they were at the last refresh, and never changes anything on GitHub.",
+    "Repository address",
+    "Add",
+    "3 of 25 repositories",
+    "fōliō-tēst/sāmplē",
+    "Ā fīxtūrē rēpōsītōry.",
+    "Default branch main",
+    "Updated to 1111111 · checked 3 hours ago",
+    "Refresh",
+    "Remove",
+    "fōliō-tēst/nōtēs",
+    "Tag v1.0.0",
+    "Updated to 1111111 · checked 1 day ago",
+    "Refresh",
+    "Remove",
+    "ōthēr/pīnnēd",
+    "Commit abcdef1",
+    "Updated to 1111111 · checked just now",
+    "GitHub no longer shows this repository. It may have been deleted or made private.",
+    "Refresh",
+    "Remove",
+    "https://github.com/owner/repository",
+  ],
+  "title": "Repositories | Folio",
+}
+`;
+
+exports[`the Repositories page’s text > reads in English as it did before translation: a refresh that failed 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Repositories",
+    "Read public GitHub repositories here. Folio shows them as they were at the last refresh, and never changes anything on GitHub.",
+    "Repository address",
+    "Add",
+    "3 of 25 repositories",
+    "fōliō-tēst/sāmplē",
+    "Ā fīxtūrē rēpōsītōry.",
+    "Default branch main",
+    "Updated to 1111111 · checked 3 hours ago",
+    "Something went wrong. Try again.",
+    "Refresh",
+    "Remove",
+    "fōliō-tēst/nōtēs",
+    "Tag v1.0.0",
+    "Updated to 1111111 · checked 1 day ago",
+    "Refresh",
+    "Remove",
+    "ōthēr/pīnnēd",
+    "Commit abcdef1",
+    "Updated to 1111111 · checked just now",
+    "GitHub no longer shows this repository. It may have been deleted or made private.",
+    "Refresh",
+    "Remove",
+    "https://github.com/owner/repository",
+  ],
+  "title": "Repositories | Folio",
+}
+`;
+
+exports[`the Repositories page’s text > reads in English as it did before translation: a removal that failed 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Repositories",
+    "Read public GitHub repositories here. Folio shows them as they were at the last refresh, and never changes anything on GitHub.",
+    "Repository address",
+    "Add",
+    "3 of 25 repositories",
+    "fōliō-tēst/sāmplē",
+    "Ā fīxtūrē rēpōsītōry.",
+    "Default branch main",
+    "Updated to 1111111 · checked 3 hours ago",
+    "Refresh",
+    "Remove",
+    "fōliō-tēst/nōtēs",
+    "Tag v1.0.0",
+    "Updated to 1111111 · checked 1 day ago",
+    "Refresh",
+    "Remove",
+    "ōthēr/pīnnēd",
+    "Commit abcdef1",
+    "Updated to 1111111 · checked just now",
+    "GitHub no longer shows this repository. It may have been deleted or made private.",
+    "Refresh",
+    "Remove",
+    "Remove repository",
+    "Remove fōliō-tēst/sāmplē from your repositories? Your highlights in it are deleted too. Nothing changes on GitHub.",
+    "Your session has ended. Sign in again.",
+    "Remove",
+    "Cancel",
+    "https://github.com/owner/repository",
+  ],
+  "title": "Repositories | Folio",
+}
+`;
+
+exports[`the Repositories page’s text > reads in English as it did before translation: a repository already added 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Repositories",
+    "Read public GitHub repositories here. Folio shows them as they were at the last refresh, and never changes anything on GitHub.",
+    "Repository address",
+    "Add",
+    "You already have this repository. Open it",
+    "3 of 25 repositories",
+    "fōliō-tēst/sāmplē",
+    "Ā fīxtūrē rēpōsītōry.",
+    "Default branch main",
+    "Updated to 1111111 · checked 3 hours ago",
+    "Refresh",
+    "Remove",
+    "fōliō-tēst/nōtēs",
+    "Tag v1.0.0",
+    "Updated to 1111111 · checked 1 day ago",
+    "Refresh",
+    "Remove",
+    "ōthēr/pīnnēd",
+    "Commit abcdef1",
+    "Updated to 1111111 · checked just now",
+    "GitHub no longer shows this repository. It may have been deleted or made private.",
+    "Refresh",
+    "Remove",
+    "https://github.com/owner/repository",
+  ],
+  "title": "Repositories | Folio",
+}
+`;
+
+exports[`the Repositories page’s text > reads in English as it did before translation: a repository already up to date 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Repositories",
+    "Read public GitHub repositories here. Folio shows them as they were at the last refresh, and never changes anything on GitHub.",
+    "Repository address",
+    "Add",
+    "3 of 25 repositories",
+    "fōliō-tēst/sāmplē",
+    "Ā fīxtūrē rēpōsītōry.",
+    "Default branch main",
+    "Updated to 1111111 · checked 3 hours ago",
+    "Already up to date.",
+    "Refresh",
+    "Remove",
+    "fōliō-tēst/nōtēs",
+    "Tag v1.0.0",
+    "Updated to 1111111 · checked 1 day ago",
+    "Refresh",
+    "Remove",
+    "ōthēr/pīnnēd",
+    "Commit abcdef1",
+    "Updated to 1111111 · checked just now",
+    "GitHub no longer shows this repository. It may have been deleted or made private.",
+    "Refresh",
+    "Remove",
+    "https://github.com/owner/repository",
+  ],
+  "title": "Repositories | Folio",
+}
+`;
+
+exports[`the Repositories page’s text > reads in English as it did before translation: a repository updated 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Repositories",
+    "Read public GitHub repositories here. Folio shows them as they were at the last refresh, and never changes anything on GitHub.",
+    "Repository address",
+    "Add",
+    "3 of 25 repositories",
+    "fōliō-tēst/sāmplē",
+    "Ā fīxtūrē rēpōsītōry.",
+    "Default branch main",
+    "Updated to ccccccc · checked 3 hours ago",
+    "Updated to ccccccc.",
+    "Refresh",
+    "Remove",
+    "fōliō-tēst/nōtēs",
+    "Tag v1.0.0",
+    "Updated to 1111111 · checked 1 day ago",
+    "Refresh",
+    "Remove",
+    "ōthēr/pīnnēd",
+    "Commit abcdef1",
+    "Updated to 1111111 · checked just now",
+    "GitHub no longer shows this repository. It may have been deleted or made private.",
+    "Refresh",
+    "Remove",
+    "https://github.com/owner/repository",
+  ],
+  "title": "Repositories | Folio",
+}
+`;
+
+exports[`the Repositories page’s text > reads in English as it did before translation: an address off GitHub 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Repositories",
+    "Read public GitHub repositories here. Folio shows them as they were at the last refresh, and never changes anything on GitHub.",
+    "Repository address",
+    "Add",
+    "Only github.com repositories can be added.",
+    "3 of 25 repositories",
+    "fōliō-tēst/sāmplē",
+    "Ā fīxtūrē rēpōsītōry.",
+    "Default branch main",
+    "Updated to 1111111 · checked 3 hours ago",
+    "Refresh",
+    "Remove",
+    "fōliō-tēst/nōtēs",
+    "Tag v1.0.0",
+    "Updated to 1111111 · checked 1 day ago",
+    "Refresh",
+    "Remove",
+    "ōthēr/pīnnēd",
+    "Commit abcdef1",
+    "Updated to 1111111 · checked just now",
+    "GitHub no longer shows this repository. It may have been deleted or made private.",
+    "Refresh",
+    "Remove",
+    "https://github.com/owner/repository",
+  ],
+  "title": "Repositories | Folio",
+}
+`;
+
+exports[`the Repositories page’s text > reads in English as it did before translation: an address that isn’t one 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Repositories",
+    "Read public GitHub repositories here. Folio shows them as they were at the last refresh, and never changes anything on GitHub.",
+    "Repository address",
+    "Add",
+    "Only github.com repositories can be added.",
+    "3 of 25 repositories",
+    "fōliō-tēst/sāmplē",
+    "Ā fīxtūrē rēpōsītōry.",
+    "Default branch main",
+    "Updated to 1111111 · checked 3 hours ago",
+    "Refresh",
+    "Remove",
+    "fōliō-tēst/nōtēs",
+    "Tag v1.0.0",
+    "Updated to 1111111 · checked 1 day ago",
+    "Refresh",
+    "Remove",
+    "ōthēr/pīnnēd",
+    "Commit abcdef1",
+    "Updated to 1111111 · checked just now",
+    "GitHub no longer shows this repository. It may have been deleted or made private.",
+    "Refresh",
+    "Remove",
+    "https://github.com/owner/repository",
+  ],
+  "title": "Repositories | Folio",
+}
+`;
+
+exports[`the Repositories page’s text > reads in English as it did before translation: no repositories yet 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Repositories",
+    "Read public GitHub repositories here. Folio shows them as they were at the last refresh, and never changes anything on GitHub.",
+    "Repository address",
+    "Add",
+    "0 of 25 repositories",
+    "You haven’t added a repository yet.",
+    "https://github.com/owner/repository",
+  ],
+  "title": "Repositories | Folio",
+}
+`;
+
+exports[`the Repositories page’s text > reads in English as it did before translation: offline, with downloads 1`] = `
+[
+  "ACCOUNT",
+  "Repositories",
+  "Read public GitHub repositories here. Folio shows them as they were at the last refresh, and never changes anything on GitHub.",
+  "You’re offline. These repositories are downloaded on this device.",
+  "fōliō-tēst/sāmplē",
+  "Ā fīxtūrē rēpōsītōry.",
+  "Default branch main",
+  "Updated to 1111111 · checked 3 hours ago",
+  "fōliō-tēst/nōtēs",
+  "Tag v1.0.0",
+  "Updated to 1111111 · checked 1 day ago",
+]
+`;
+
+exports[`the Repositories page’s text > reads in English as it did before translation: offline, with no downloads 1`] = `
+[
+  "ACCOUNT",
+  "Repositories",
+  "Read public GitHub repositories here. Folio shows them as they were at the last refresh, and never changes anything on GitHub.",
+  "You’re offline. These repositories are downloaded on this device.",
+  "No repository is downloaded on this device.",
+]
+`;
+
+exports[`the Repositories page’s text > reads in English as it did before translation: removing a repository 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Repositories",
+    "Read public GitHub repositories here. Folio shows them as they were at the last refresh, and never changes anything on GitHub.",
+    "Repository address",
+    "Add",
+    "3 of 25 repositories",
+    "fōliō-tēst/sāmplē",
+    "Ā fīxtūrē rēpōsītōry.",
+    "Default branch main",
+    "Updated to 1111111 · checked 3 hours ago",
+    "Refresh",
+    "Remove",
+    "fōliō-tēst/nōtēs",
+    "Tag v1.0.0",
+    "Updated to 1111111 · checked 1 day ago",
+    "Refresh",
+    "Remove",
+    "ōthēr/pīnnēd",
+    "Commit abcdef1",
+    "Updated to 1111111 · checked just now",
+    "GitHub no longer shows this repository. It may have been deleted or made private.",
+    "Refresh",
+    "Remove",
+    "Remove repository",
+    "Remove fōliō-tēst/sāmplē from your repositories? Your highlights in it are deleted too. Nothing changes on GitHub.",
+    "Remove",
+    "Cancel",
+    "https://github.com/owner/repository",
+  ],
+  "title": "Repositories | Folio",
+}
+`;
+
+exports[`the Repositories page’s text > reads in English as it did before translation: signed out 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Repositories",
+    "Read public GitHub repositories here. Folio shows them as they were at the last refresh, and never changes anything on GitHub.",
+    "Your session has ended. Sign in again.",
+  ],
+  "title": "Repositories | Folio",
+}
+`;
+
+exports[`the Repositories page’s text > reads in English as it did before translation: the most repositories 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Repositories",
+    "Read public GitHub repositories here. Folio shows them as they were at the last refresh, and never changes anything on GitHub.",
+    "Repository address",
+    "Add",
+    "You have 25 repositories, the most an account can keep. Remove one to add another.",
+    "3 of 25 repositories",
+    "fōliō-tēst/sāmplē",
+    "Ā fīxtūrē rēpōsītōry.",
+    "Default branch main",
+    "Updated to 1111111 · checked 3 hours ago",
+    "Refresh",
+    "Remove",
+    "fōliō-tēst/nōtēs",
+    "Tag v1.0.0",
+    "Updated to 1111111 · checked 1 day ago",
+    "Refresh",
+    "Remove",
+    "ōthēr/pīnnēd",
+    "Commit abcdef1",
+    "Updated to 1111111 · checked just now",
+    "GitHub no longer shows this repository. It may have been deleted or made private.",
+    "Refresh",
+    "Remove",
+    "https://github.com/owner/repository",
+  ],
+  "title": "Repositories | Folio",
+}
+`;

@@ -1,14 +1,17 @@
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { ToastProvider } from '~/client/components/Toast'
-import { problemText } from '~/client/features/ask/ask-problems'
+import { problemMessage } from '~/client/features/ask/ask-problems'
 import { RepoViewer } from '~/client/features/github-repos/RepoViewer'
 import { setRepoThread } from '~/client/features/github-repos/repo-ask-client'
 import type { AskSetup } from '~/server/ask/setup'
 import type { AskEvent } from '~/shared/ask/events'
 import type { RepoViewState } from '~/shared/github-repos/contract'
 import { REPO_ID, repoView } from '../../../../fixtures/offline-repos'
+import { testI18n } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
+
+const english = testI18n('en')
 
 const setupMock = vi.hoisted(() => ({ getAskSetup: vi.fn<() => Promise<AskSetup>>() }))
 vi.mock('~/server/account-functions', () => ({ getAskSetup: setupMock.getAskSetup, getRepoFolder: vi.fn() }))
@@ -143,7 +146,9 @@ describe('Ask on the repository page', () => {
     setupMock.getAskSetup.mockResolvedValue({ ...CLAUDE, hasKey: false, keys: { ...CLAUDE.keys, anthropic: false } })
     await open()
     await userEvent.click(page.getByTestId('repo-ask-toggle'))
-    await expect.element(page.getByTestId('repo-ask-blocked')).toHaveTextContent(problemText('no_key', 'anthropic'))
+    await expect
+      .element(page.getByTestId('repo-ask-blocked'))
+      .toHaveTextContent(english._(problemMessage('no_key', 'anthropic')))
     await expect.element(page.getByTestId('repo-ask-add-key')).toHaveAttribute('href', '/account/api-keys')
     await expect.element(page.getByTestId('repo-ask-question')).not.toBeInTheDocument()
   })

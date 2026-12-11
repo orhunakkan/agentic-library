@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useOnline } from '~/client/lib/use-online'
 import type { PagePosition } from '~/shared/content/position'
@@ -45,16 +48,25 @@ export const WEAK_SCORE = 0.6
 
 export const isWeak = (chapter: QuizChapterView) => chapter.latest.correct / chapter.latest.total < WEAK_SCORE
 
-/** "Chapter 3: The Ball", or "Chapter 3" alone when the title says no more than that. */
-export function chapterName(chapter: Pick<QuizChapterView, 'chapterIndex' | 'chapterTitle'>): string {
-  const number = `Chapter ${chapter.chapterIndex + 1}`
+/**
+ * "Chapter 3: The Ball", or "Chapter 3" alone when the title says no more than that. The book's own title is in the
+ * book's language, so it's compared with the English "Chapter 3".
+ */
+export function chapterName(chapter: Pick<QuizChapterView, 'chapterIndex' | 'chapterTitle'>): MessageDescriptor {
+  const number = chapter.chapterIndex + 1
   const title = chapter.chapterTitle.trim()
-  return title && title.toLowerCase() !== number.toLowerCase() ? `${number}: ${title}` : number
+  return title && title.toLowerCase() !== `chapter ${number}`
+    ? msg`Chapter ${number}: ${title}`
+    : msg`Chapter ${number}`
 }
 
 /** "3 of 5 right", and the number of tries when there was more than one. */
-export const scoreText = (chapter: QuizChapterView) =>
-  `${chapter.latest.correct} of ${chapter.latest.total} right${chapter.attempts > 1 ? ` · ${chapter.attempts} tries` : ''}`
+export function scoreText(chapter: QuizChapterView): MessageDescriptor {
+  const { correct, total } = chapter.latest
+  const { attempts } = chapter
+  if (attempts <= 1) return msg`${correct} of ${total} right`
+  return msg`${plural(attempts, { one: `${correct} of ${total} right · # try`, other: `${correct} of ${total} right · # tries` })}`
+}
 
 const textButton =
   'inline-flex min-h-9 items-center rounded-full px-3 text-[13px] text-r-muted transition hover:bg-r-line/60 hover:text-r-ink'
@@ -85,6 +97,7 @@ export function QuizResults({
   /** Called once the results are deleted and the list is gone, to move focus somewhere useful. */
   onDeleted?: () => void
 }) {
+  const { t } = useLingui()
   const { state, remove } = useQuizResults(book, position, { enabled, reloadKey })
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -108,7 +121,7 @@ export function QuizResults({
     asked.current = !deleted
     setConfirming(false)
     if (deleted) onDeleted?.()
-    setSaid(deleted ? 'Quiz results deleted.' : 'Couldn’t delete your quiz results. Try again.')
+    setSaid(deleted ? t`Quiz results deleted.` : t`Couldn’t delete your quiz results. Try again.`)
   }
 
   return (
@@ -116,44 +129,47 @@ export function QuizResults({
       {chapters.length > 0 && (
         <section className="mt-5 space-y-2" aria-labelledby={headingId} data-testid="ask-quiz-results">
           <h3 id={headingId} className="text-[13.5px] font-medium text-r-muted">
-            Your quizzes in this book
+            {t`Your quizzes in this book`}
           </h3>
           <ul className="space-y-1.5">
-            {chapters.map((chapter) => (
-              <li
-                key={chapter.chapterIndex}
-                className="rounded-xl border border-r-line px-3.5 py-2.5"
-                data-testid="ask-quiz-result"
-                data-key={chapter.chapterIndex}
-              >
-                <p className="text-[14px] leading-snug [overflow-wrap:anywhere]">{chapterName(chapter)}</p>
-                <p className="mt-0.5 text-[12.5px] text-r-muted">
-                  {scoreText(chapter)}
-                  {isWeak(chapter) && (
-                    <span className="ml-2 font-medium text-r-accent" data-testid="ask-quiz-weak">
-                      Worth another look
-                    </span>
+            {chapters.map((chapter) => {
+              const name = t(chapterName(chapter))
+              return (
+                <li
+                  key={chapter.chapterIndex}
+                  className="rounded-xl border border-r-line px-3.5 py-2.5"
+                  data-testid="ask-quiz-result"
+                  data-key={chapter.chapterIndex}
+                >
+                  <p className="text-[14px] leading-snug [overflow-wrap:anywhere]">{name}</p>
+                  <p className="mt-0.5 text-[12.5px] text-r-muted">
+                    {t(scoreText(chapter))}
+                    {isWeak(chapter) && (
+                      <span className="ml-2 font-medium text-r-accent" data-testid="ask-quiz-weak">
+                        {t`Worth another look`}
+                      </span>
+                    )}
+                  </p>
+                  {chapter.canFollowUp && onFollowUp && (
+                    <button
+                      type="button"
+                      onClick={() => onFollowUp(chapter.latest.id)}
+                      disabled={busy}
+                      aria-label={t`Quiz me on what I missed in ${name}`}
+                      data-testid="ask-quiz-follow-up"
+                      className="mt-1.5 -ml-3 inline-flex min-h-9 items-center rounded-full px-3 text-[13px] font-medium text-r-accent transition hover:bg-r-line/60 disabled:opacity-50"
+                    >
+                      {t`Quiz me on what I missed`}
+                    </button>
                   )}
-                </p>
-                {chapter.canFollowUp && onFollowUp && (
-                  <button
-                    type="button"
-                    onClick={() => onFollowUp(chapter.latest.id)}
-                    disabled={busy}
-                    aria-label={`Quiz me on what I missed in ${chapterName(chapter)}`}
-                    data-testid="ask-quiz-follow-up"
-                    className="mt-1.5 -ml-3 inline-flex min-h-9 items-center rounded-full px-3 text-[13px] font-medium text-r-accent transition hover:bg-r-line/60 disabled:opacity-50"
-                  >
-                    Quiz me on what I missed
-                  </button>
-                )}
-              </li>
-            ))}
+                </li>
+              )
+            })}
           </ul>
           {confirming ? (
             <fieldset className="space-y-2 rounded-xl border border-r-line px-3.5 py-2.5 text-[13.5px]">
               <legend className="float-left mb-2 w-full">
-                Delete your quiz results for this book? Your conversation stays.
+                {t`Delete your quiz results for this book? Your conversation stays.`}
               </legend>
               <div className="clear-both flex gap-2">
                 <button
@@ -163,7 +179,7 @@ export function QuizResults({
                   data-testid="ask-quiz-results-delete-confirm"
                   className="inline-flex min-h-9 items-center rounded-full bg-r-accent px-3.5 text-[13px] font-semibold text-r-paper transition hover:brightness-105 disabled:opacity-50"
                 >
-                  Delete
+                  {t`Delete`}
                 </button>
                 <button
                   type="button"
@@ -172,7 +188,7 @@ export function QuizResults({
                   data-testid="ask-quiz-results-delete-cancel"
                   className={textButton}
                 >
-                  Cancel
+                  {t`Cancel`}
                 </button>
               </div>
             </fieldset>
@@ -188,7 +204,7 @@ export function QuizResults({
               data-testid="ask-quiz-results-delete"
               className={`-ml-3 ${textButton}`}
             >
-              Delete quiz results
+              {t`Delete quiz results`}
             </button>
           )}
         </section>

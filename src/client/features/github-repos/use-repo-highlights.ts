@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { useToast } from '~/client/components/Toast'
 import { reloadOnReturn } from '~/client/lib/optimistic-collection'
@@ -11,8 +12,10 @@ import * as client from './repo-highlights-client'
  */
 export function useRepoHighlights(repoId: string, enabled: boolean) {
   const toast = useToast()
-  const toastRef = useRef(toast)
-  toastRef.current = toast
+  const { i18n } = useLingui()
+  /** The latest toast and language, read when a change is refused or done, long after the list was made. */
+  const toastRef = useRef({ toast, i18n })
+  toastRef.current = { toast, i18n }
   const list = useMemo(
     () =>
       new RepoHighlightList(
@@ -22,7 +25,7 @@ export function useRepoHighlights(repoId: string, enabled: boolean) {
           create: client.createRepoHighlight,
           update: client.updateRepoHighlight,
           remove: client.deleteRepoHighlight,
-          toast: (text) => toastRef.current(text),
+          toast: (message) => toastRef.current.toast(toastRef.current.i18n._(message)),
         },
         'off',
       ),

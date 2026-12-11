@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useId, useState } from 'react'
 import { useToast } from '~/client/components/Toast'
 import { browserStorage } from '~/client/lib/storage-keys'
@@ -23,6 +24,7 @@ export function HistoryOffer({
   /** Once the reader has answered: the offer's controls are gone, so focus goes back to the question box. */
   onSettled: () => void
 }) {
+  const { t } = useLingui()
   const toast = useToast()
   const headingId = useId()
   const [dismissed, setDismissed] = useState(() => offerDismissed(browserStorage()))
@@ -43,7 +45,7 @@ export function HistoryOffer({
           data-testid="ask-history-offer-done"
           className="mb-4 rounded-xl border border-r-line px-3.5 py-2.5 text-[13.5px]"
         >
-          Your conversations are now kept in your account.
+          <Trans>Your conversations are now kept in your account.</Trans>
         </p>
       )}
     </div>
@@ -62,7 +64,7 @@ export function HistoryOffer({
     const changed = await ask.setKeep(true)
     setBusy(false)
     if (!changed) {
-      toast('Couldn’t turn this on. Try again.')
+      toast(t`Couldn’t turn this on. Try again.`)
       return
     }
     dismiss()
@@ -78,12 +80,14 @@ export function HistoryOffer({
         className="mb-4 space-y-2.5 rounded-xl border border-r-line px-3.5 py-3 text-[13.5px] leading-relaxed"
       >
         <h3 id={headingId} className="text-[14px] font-semibold">
-          Keep your conversations in your account?
+          <Trans>Keep your conversations in your account?</Trans>
         </h3>
         <p className="text-r-muted">
-          Folio can keep your Ask conversations, the questions and the answers, in your account, so they follow you to
-          your other devices and you can come back to them. Only you can see them, and you can delete them or turn this
-          off at any time. Until then, they stay in this browser.
+          <Trans>
+            Folio can keep your Ask conversations, the questions and the answers, in your account, so they follow you to
+            your other devices and you can come back to them. Only you can see them, and you can delete them or turn
+            this off at any time. Until then, they stay in this browser.
+          </Trans>
         </p>
         <KeepSwitch
           checked={false}
@@ -97,7 +101,7 @@ export function HistoryOffer({
           data-testid="ask-history-offer-dismiss"
           className="-ml-3 inline-flex min-h-9 items-center rounded-full px-3 text-[13px] font-medium transition hover:bg-r-line/60"
         >
-          Not now
+          {t`Not now`}
         </button>
       </section>
     </>

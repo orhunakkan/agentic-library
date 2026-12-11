@@ -1,3 +1,4 @@
+import { msg } from '@lingui/core/macro'
 import { createFileRoute, type ErrorComponentProps, notFound, redirect } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { RouteError } from '~/client/components/ErrorPage'
@@ -8,6 +9,7 @@ import { forgetGoneRepoCopy } from '~/client/features/offline/reconcile'
 import { isRepoOfflineMissing, repoViewFromCopy } from '~/client/features/offline/repo-reader'
 import { getRepoView } from '~/server/account-functions'
 import { handleRepoAction } from '~/server/github-repos/actions'
+import { pageI18n } from '~/shared/i18n/catalogs'
 import { SITE_NAME } from '~/shared/lib/site'
 
 interface RepoSearch {
@@ -44,8 +46,11 @@ export const Route = createFileRoute('/account/repos/$id/')({
       return repoViewFromCopy(params.id, deps.path)
     }
   },
-  head: ({ loaderData }) => {
-    const pageName = loaderData?.state === 'ready' ? `${loaderData.repo.owner}/${loaderData.repo.name}` : 'Repository'
+  head: ({ loaderData, match }) => {
+    const pageName =
+      loaderData?.state === 'ready'
+        ? `${loaderData.repo.owner}/${loaderData.repo.name}`
+        : pageI18n(match.context)._(msg`Repository`)
     return { meta: [{ title: `${pageName} | ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }] }
   },
   headers: () => ({ 'cache-control': 'private, no-store' }),

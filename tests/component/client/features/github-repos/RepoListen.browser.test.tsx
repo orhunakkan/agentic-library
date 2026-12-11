@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { ToastProvider } from '~/client/components/Toast'
+import { ListenButton } from '~/client/features/github-repos/RepoListen'
 import { RepoViewer } from '~/client/features/github-repos/RepoViewer'
 import { PlayerDock } from '~/client/features/player/PlayerDock'
 import { PlayerProvider } from '~/client/features/player/PlayerProvider'
@@ -8,6 +9,7 @@ import type { ReadAloudParts } from '~/client/features/player/player'
 import { repoSpeechKey, withRepoSpeech } from '~/client/features/read-aloud/repo-speech'
 import type { RepoViewState } from '~/shared/github-repos/contract'
 import { OLD_COMMIT, REPO_ID, repoView } from '../../../../fixtures/offline-repos'
+import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { deviceVoice, type FakeSpeech, fakeSpeech } from '../../../../support/client/read-aloud'
 import { mountAt } from '../../../../support/client/router'
 
@@ -165,5 +167,27 @@ describe('Listening to a repository’s Markdown file', () => {
     await open(code)
     await expect.element(page.getByTestId('repo-title')).toBeVisible()
     await expect.element(page.getByTestId('repo-listen')).not.toBeInTheDocument()
+  })
+})
+
+describe('the Listen button’s text', () => {
+  it.each([
+    ['not playing', false],
+    ['playing', true],
+  ])('reads in English as it did before translation: %s', async (_state, playing) => {
+    await mountAt(`/account/repos/${REPO_ID}`, <ListenButton playing={playing} onListen={() => {}} />)
+    await expect.element(page.getByTestId('repo-listen')).toBeVisible()
+    expect(visibleText(document.body)).toMatchSnapshot()
+  })
+
+  it.each([
+    ['not playing', false],
+    ['playing', true],
+  ])('leaves no English in the pseudo-locale: %s', async (_state, playing) => {
+    await mountAt(`/account/repos/${REPO_ID}`, <ListenButton playing={playing} onListen={() => {}} />, {
+      locale: 'en-XA',
+    })
+    await expect.element(page.getByTestId('repo-listen')).toBeVisible()
+    expect(untranslatedWords(visibleText(document.body))).toEqual([])
   })
 })

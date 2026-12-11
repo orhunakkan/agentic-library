@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import type { ReactNode } from 'react'
 import { cn } from '~/client/lib/cn'
 import type { AskVoice } from './use-ask-voice'
@@ -23,6 +24,7 @@ function Actions({ children }: { children: ReactNode }) {
 }
 
 export function VoiceNotices({ voice }: { voice: AskVoice }) {
+  const { t } = useLingui()
   const { turn, language } = voice
   const status = statusOf(turn)
   return (
@@ -31,62 +33,62 @@ export function VoiceNotices({ voice }: { voice: AskVoice }) {
         <div className={card} data-testid="ask-voice-offer">
           {turn.failed ? (
             <p role="alert" data-testid="ask-voice-error">
-              {voiceErrorText('download-failed', language)}
+              {t(voiceErrorText('download-failed', language))}
             </p>
           ) : (
-            <p>{offerText(language)}</p>
+            <p>{t(offerText(language))}</p>
           )}
           <Actions>
             <button type="button" onClick={voice.download} className={primary} data-testid="ask-voice-download">
-              Download
+              {t`Download`}
             </button>
             {voice.online && (
               <button type="button" onClick={voice.useOnline} className={secondary} data-testid="ask-voice-use-online">
-                Use online recognition
+                {t`Use online recognition`}
               </button>
             )}
             <button type="button" onClick={voice.notNow} className={secondary} data-testid="ask-voice-not-now">
-              Not now
+              {t`Not now`}
             </button>
           </Actions>
         </div>
       )}
       {turn.phase === 'downloading' && (
         <div className={card} data-testid="ask-voice-downloading">
-          <p>{downloadingText(language)}</p>
+          <p>{t(downloadingText(language))}</p>
           <Actions>
             <button type="button" onClick={voice.cancel} className={secondary} data-testid="ask-voice-download-cancel">
-              Cancel
+              {t`Cancel`}
             </button>
           </Actions>
         </div>
       )}
       {turn.phase === 'consent' && (
         <div className={card} data-testid="ask-voice-online-note">
-          <p>{consentText(voice.vendor)}</p>
+          <p>{t(consentText(voice.vendor))}</p>
           <Actions>
             <button type="button" onClick={voice.consent} className={primary} data-testid="ask-voice-online-ok">
-              Use voice
+              {t`Use voice`}
             </button>
             <button type="button" onClick={voice.decline} className={secondary} data-testid="ask-voice-online-cancel">
-              Cancel
+              {t`Cancel`}
             </button>
           </Actions>
         </div>
       )}
       {turn.phase === 'error' && turn.error && (
         <p role="alert" className={card} data-testid="ask-voice-error">
-          {voiceErrorText(turn.error, language)}
+          {t(voiceErrorText(turn.error, language))}
         </p>
       )}
       {turn.ready && (
         <p className="mb-2 text-[12.5px] text-r-muted" data-testid="ask-voice-ready">
-          {READY_TEXT}
+          {t(READY_TEXT)}
         </p>
       )}
       {voice.elevenLabsNote && (
         <p className="mb-2 text-[12.5px] text-r-muted" data-testid="ask-voice-elevenlabs-note">
-          {ELEVENLABS_NOTE}
+          {t(ELEVENLABS_NOTE)}
         </p>
       )}
       <div className={cn('flex items-center gap-2 text-[13px] text-r-muted', status && 'mb-2')}>
@@ -94,7 +96,7 @@ export function VoiceNotices({ voice }: { voice: AskVoice }) {
           {status === 'listening' && (
             <span aria-hidden className="size-2 rounded-full bg-r-accent motion-safe:animate-pulse" />
           )}
-          {status ? STATUS[status] : ''}
+          {status ? t(STATUS[status]) : ''}
         </p>
         {status === 'speaking' && (
           <button
@@ -103,7 +105,7 @@ export function VoiceNotices({ voice }: { voice: AskVoice }) {
             data-testid="ask-voice-stop-speaking"
             className="ml-auto inline-flex min-h-9 items-center rounded-full border border-r-line px-3.5 text-[13px] text-r-ink transition hover:border-r-accent/60"
           >
-            Stop speaking
+            {t`Stop speaking`}
           </button>
         )}
       </div>

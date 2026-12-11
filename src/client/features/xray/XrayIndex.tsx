@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ChevronDown } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
@@ -8,24 +9,30 @@ import type { XrayEntry, XrayMention } from '~/shared/xray/contract'
 import { xrayMentions } from './xray-client'
 import { groupEntries, latestNote } from './xray-view'
 
-const chapterLabel = (chapter: number, title: string) => `Chapter ${chapter + 1}${title ? `: ${title}` : ''}`
-
 type Mentions = { state: 'loading' } | { state: 'ready'; mentions: XrayMention[] } | { state: 'failed' }
 
 /** An entry's mentions, with the page they were found up to. */
 type Found = Mentions & { at: string }
 
 /** The pages up to the reader's that name an entry, fetched when it is first opened. */
+/** A note's chapter, numbered from 1, with its title when it has one. */
+function ChapterLabel({ chapter, title }: { chapter: number; title: string }) {
+  const { t } = useLingui()
+  const number = chapter + 1
+  return title ? t`Chapter ${number}: ${title}` : t`Chapter ${number}`
+}
+
 function MentionList({ mentions, onNavigate }: { mentions: Mentions; onNavigate?: () => void }) {
-  if (mentions.state === 'loading') return <p className="text-[13px] text-r-muted">Finding mentions…</p>
+  const { t } = useLingui()
+  if (mentions.state === 'loading') return <p className="text-[13px] text-r-muted">{t`Finding mentions…`}</p>
   if (mentions.state === 'failed')
     return (
       <p data-testid="xray-mentions-failed" className="text-[13px] text-r-muted">
-        Couldn’t find the mentions. Close this and open it again to retry.
+        {t`Couldn’t find the mentions. Close this and open it again to retry.`}
       </p>
     )
   if (mentions.mentions.length === 0)
-    return <p className="text-[13px] text-r-muted">Not named on the pages you’ve read.</p>
+    return <p className="text-[13px] text-r-muted">{t`Not named on the pages you’ve read.`}</p>
   return (
     <ul className="space-y-1.5">
       {mentions.mentions.map((mention) => (
@@ -71,10 +78,12 @@ function Entry({
   positionKey: string
   onNavigate?: () => void
 }) {
+  const { t } = useLingui()
   const id = useId()
   const [open, setOpen] = useState(false)
   const [found, setFound] = useState<Found | null>(null)
   const latest = latestNote(entry)
+  const { name } = entry
   const fresh = found !== null && found.at === positionKey && found.state !== 'failed'
 
   /** Finds the mentions when the entry opens, and again when the reader's page changes while it is open. */
@@ -122,14 +131,14 @@ function Entry({
             {entry.notes.map((note) => (
               <li key={note.chapter} data-testid="xray-note" className="text-[13px] leading-relaxed">
                 <span className="block text-[11.5px] font-semibold tracking-wide text-r-muted uppercase">
-                  {chapterLabel(note.chapter, note.chapterTitle)}
+                  <ChapterLabel chapter={note.chapter} title={note.chapterTitle} />
                 </span>
                 <span className="block text-r-ink">{note.note}</span>
               </li>
             ))}
           </ol>
-          <section aria-label={`Mentions of ${entry.name}`} className="space-y-1.5">
-            <h4 className="text-[11.5px] font-semibold tracking-wide text-r-muted uppercase">Mentions</h4>
+          <section aria-label={t`Mentions of ${name}`} className="space-y-1.5">
+            <h4 className="text-[11.5px] font-semibold tracking-wide text-r-muted uppercase">{t`Mentions`}</h4>
             {found && <MentionList mentions={found} onNavigate={onNavigate} />}
           </section>
         </div>
@@ -154,31 +163,33 @@ export function XrayIndex({
   positionKey: string
   onNavigate?: () => void
 }) {
+  const { t } = useLingui()
   const id = useId()
   const [filter, setFilter] = useState('')
   const groups = groupEntries(entries, filter)
+  const wanted = filter.trim()
   return (
     <div className="space-y-4">
       <label className="block">
-        <span className="sr-only">Filter people, places and terms</span>
+        <span className="sr-only">{t`Filter people, places and terms`}</span>
         <input
           type="search"
           data-testid="xray-filter"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
-          placeholder="Filter by name"
+          placeholder={t`Filter by name`}
           className="h-10 w-full rounded-xl border border-r-line bg-r-paper px-3 text-[14px] text-r-ink placeholder:text-r-muted focus:border-r-accent focus:outline-none"
         />
       </label>
       {groups.length === 0 && (
         <p data-testid="xray-no-match" className={TAB_MESSAGE}>
-          Nothing in the index matches “{filter.trim()}”.
+          <Trans>Nothing in the index matches “{wanted}”.</Trans>
         </p>
       )}
       {groups.map((group) => (
         <section key={group.kind} aria-labelledby={`${id}-${group.kind}`}>
           <h3 id={`${id}-${group.kind}`} className="eyebrow mb-2 px-1 text-r-muted">
-            {group.title}
+            {t(group.title)}
           </h3>
           <ul className="space-y-1.5">
             {group.entries.map((entry) => (

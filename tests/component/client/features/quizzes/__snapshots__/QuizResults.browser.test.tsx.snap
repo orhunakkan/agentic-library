@@ -1,0 +1,54 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the quiz results’ text > reads in English as it did before translation: a delete that failed 1`] = `
+[
+  "Your quizzes in this book",
+  "Chapter 1: Ţĥē Ƀāļļ",
+  "2 of 5 right · 2 triesWorth another look",
+  "Quiz me on what I missed",
+  "Chapter 2",
+  "4 of 5 right",
+  "Chapter 3",
+  "5 of 5 right",
+  "Delete quiz results",
+  "Couldn’t delete your quiz results. Try again.",
+  "Quiz me on what I missed in Chapter 1: Ţĥē Ƀāļļ",
+]
+`;
+
+exports[`the quiz results’ text > reads in English as it did before translation: confirming a delete 1`] = `
+[
+  "Your quizzes in this book",
+  "Chapter 1: Ţĥē Ƀāļļ",
+  "2 of 5 right · 2 triesWorth another look",
+  "Quiz me on what I missed",
+  "Chapter 2",
+  "4 of 5 right",
+  "Chapter 3",
+  "5 of 5 right",
+  "Delete your quiz results for this book? Your conversation stays.",
+  "DeleteCancel",
+  "Quiz me on what I missed in Chapter 1: Ţĥē Ƀāļļ",
+]
+`;
+
+exports[`the quiz results’ text > reads in English as it did before translation: deleted 1`] = `
+[
+  "Quiz results deleted.",
+]
+`;
+
+exports[`the quiz results’ text > reads in English as it did before translation: the list 1`] = `
+[
+  "Your quizzes in this book",
+  "Chapter 1: Ţĥē Ƀāļļ",
+  "2 of 5 right · 2 triesWorth another look",
+  "Quiz me on what I missed",
+  "Chapter 2",
+  "4 of 5 right",
+  "Chapter 3",
+  "5 of 5 right",
+  "Delete quiz results",
+  "Quiz me on what I missed in Chapter 1: Ţĥē Ƀāļļ",
+]
+`;

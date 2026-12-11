@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { useToast } from '~/client/components/Toast'
 import { QUOTE_MAX } from '~/client/features/ask/ask-client'
@@ -51,6 +52,7 @@ export function RepoMarks({
   /** Reads the preview aloud from an offset in its text; left out where read aloud can't run. */
   onReadAloud?: (offset: number) => void
 }) {
+  const { t } = useLingui()
   const toast = useToast()
   const [popover, setPopover] = useState<{ key: string; rect: DOMRect } | null>(null)
   const ranges = useRef<{ key: string; range: Range }[]>([])
@@ -131,7 +133,7 @@ export function RepoMarks({
     const text = readPage(root).text
     const key = list.create(newRepoHighlight(preview, repo.commit, text, passage.start, passage.end))
     if (withNote) onNote(key)
-    else toast('Highlighted')
+    else toast(t`Highlighted`)
   }
 
   const item = (popover && items.find((h) => h.key === popover.key)) || null
@@ -173,9 +175,9 @@ export function RepoMarks({
           setPopover(null)
           try {
             await navigator.clipboard.writeText(text)
-            toast('Copied')
+            toast(t`Copied`)
           } catch {
-            toast('Couldn’t copy the passage')
+            toast(t`Couldn’t copy the passage`)
           }
         }}
         onDelete={() => {

@@ -1,5 +1,6 @@
 import { Popover } from '@base-ui/react/popover'
 import { Switch } from '@base-ui/react/switch'
+import { useLingui } from '@lingui/react/macro'
 import { ChevronDown, Mic, MicOff, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '~/client/lib/cn'
@@ -15,6 +16,7 @@ export const switchRoot =
 export const switchThumb = 'size-4.5 rounded-full bg-r-paper shadow transition-transform data-[checked]:translate-x-4'
 
 export function MicButton({ voice }: { voice: AskVoice }) {
+  const { t } = useLingui()
   const listening = voice.turn.phase === 'listening'
   return (
     <div className="flex shrink-0 items-center">
@@ -22,7 +24,7 @@ export function MicButton({ voice }: { voice: AskVoice }) {
         <button
           type="button"
           onClick={voice.cancel}
-          aria-label="Cancel"
+          aria-label={t`Cancel`}
           data-testid="ask-voice-cancel"
           className={cn(round, 'text-r-muted hover:text-r-ink')}
         >
@@ -34,7 +36,7 @@ export function MicButton({ voice }: { voice: AskVoice }) {
         onClick={voice.press}
         disabled={voice.turn.phase === 'downloading'}
         aria-pressed={listening}
-        aria-label={listening ? 'Stop and send' : 'Ask by voice'}
+        aria-label={listening ? t`Stop and send` : t`Ask by voice`}
         data-testid="ask-voice"
         className={cn(round, listening && 'bg-r-accent/15 text-r-accent hover:bg-r-accent/20')}
       >
@@ -79,10 +81,11 @@ function Row({
 }
 
 function VoiceMenu({ voice }: { voice: AskVoice }) {
+  const { t } = useLingui()
   return (
     <Popover.Root onOpenChange={(open) => open && voice.probe()}>
       <Popover.Trigger
-        aria-label="Ask by voice settings"
+        aria-label={t`Ask by voice settings`}
         data-testid="ask-voice-menu"
         className="grid h-9 w-6 shrink-0 place-items-center rounded-full text-r-muted transition hover:bg-r-line/60 hover:text-r-ink data-popup-open:text-r-ink"
       >
@@ -91,21 +94,26 @@ function VoiceMenu({ voice }: { voice: AskVoice }) {
       <Popover.Portal>
         <Popover.Positioner side="top" align="end" sideOffset={8} collisionPadding={12} className="z-[100]">
           <Popover.Popup className="w-[min(300px,calc(100vw-24px))] origin-[var(--transform-origin)] rounded-2xl border border-r-line bg-r-paper px-4 py-3 font-sans text-r-ink shadow-[0_30px_70px_-24px_rgba(9,13,27,.45)] transition duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
-            <Popover.Title className="sr-only">Ask by voice</Popover.Title>
-            <Row label="Read answers aloud" checked={voice.speak} onChange={voice.setSpeak} testId="ask-voice-speak" />
+            <Popover.Title className="sr-only">{t`Ask by voice`}</Popover.Title>
+            <Row
+              label={t`Read answers aloud`}
+              checked={voice.speak}
+              onChange={voice.setSpeak}
+              testId="ask-voice-speak"
+            />
             {voice.online && (
               <Row
-                label="Use online recognition"
+                label={t`Use online recognition`}
                 checked={voice.consented}
                 onChange={voice.setConsented}
                 testId="ask-voice-online-switch"
               >
-                <p className="mt-0.5 pr-12 text-[12.5px] leading-snug text-r-muted">{onlineLine(voice.vendor)}</p>
+                <p className="mt-0.5 pr-12 text-[12.5px] leading-snug text-r-muted">{t(onlineLine(voice.vendor))}</p>
               </Row>
             )}
             <div className="mt-2 space-y-1 border-t border-r-line pt-2.5 text-[12.5px] leading-snug text-r-muted">
-              {voice.mode === 'local' && <p data-testid="ask-voice-local">{LOCAL_LINE}</p>}
-              <p>{languageLine(voice.language)}</p>
+              {voice.mode === 'local' && <p data-testid="ask-voice-local">{t(LOCAL_LINE)}</p>}
+              <p>{t(languageLine(voice.language))}</p>
             </div>
           </Popover.Popup>
         </Popover.Positioner>

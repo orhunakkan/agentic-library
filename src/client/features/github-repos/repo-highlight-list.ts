@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
 import {
   type CollectionState,
   type Entry,
@@ -18,16 +20,21 @@ import type { RepoHighlightProblem, RepoHighlightRequest } from './repo-highligh
 
 export type RepoHighlightItem = Entry<RepoHighlightView>
 
-const count = (n: number) => n.toLocaleString('en-US')
-
-export const REPO_HIGHLIGHT_PROBLEM_TEXT: Record<RepoHighlightProblem, string> = {
-  'quota-repo': `You’ve reached ${count(MAX_REPO_HIGHLIGHTS_PER_REPO)} highlights in this repository.`,
-  'quota-user': `You’ve reached ${count(MAX_REPO_HIGHLIGHTS_PER_USER)} highlights in repositories.`,
-  changed: 'This repository was refreshed on another device. Reload the page to highlight.',
-  signed_out: 'You’ve been signed out. Sign in to keep highlights.',
-  not_found: 'That highlight was already deleted.',
-  invalid: 'Couldn’t highlight that passage.',
-  failed: 'Couldn’t save that. Try again.',
+/** Why a highlight wasn't kept, as the toast says it; translated where it's shown. */
+export const REPO_HIGHLIGHT_PROBLEM_TEXT: Record<RepoHighlightProblem, MessageDescriptor> = {
+  'quota-repo': msg`${plural(MAX_REPO_HIGHLIGHTS_PER_REPO, {
+    one: 'You’ve reached # highlight in this repository.',
+    other: 'You’ve reached # highlights in this repository.',
+  })}`,
+  'quota-user': msg`${plural(MAX_REPO_HIGHLIGHTS_PER_USER, {
+    one: 'You’ve reached # highlight in repositories.',
+    other: 'You’ve reached # highlights in repositories.',
+  })}`,
+  changed: msg`This repository was refreshed on another device. Reload the page to highlight.`,
+  signed_out: msg`You’ve been signed out. Sign in to keep highlights.`,
+  not_found: msg`That highlight was already deleted.`,
+  invalid: msg`Couldn’t highlight that passage.`,
+  failed: msg`Couldn’t save that. Try again.`,
 }
 
 /** A passage to highlight: where it is in the text of a file's rendered preview at `commit`, and the text around it. */
@@ -55,7 +62,8 @@ export interface RepoHighlightDeps {
   ) => Promise<ChangeResult<RepoHighlightView, RepoHighlightProblem>>
   update: (repoId: string, id: string, change: Change) => Promise<ChangeResult<RepoHighlightView, RepoHighlightProblem>>
   remove: (repoId: string, id: string) => Promise<ChangeResult<true, RepoHighlightProblem>>
-  toast: (text: string) => void
+  /** Shows a line in a toast, translated there. */
+  toast: (message: MessageDescriptor) => void
 }
 
 /** The reader's highlights in one repository, and the colour the next one is made in. */
@@ -76,7 +84,7 @@ export class RepoHighlightList extends OptimisticCollection<
         create: (request) => deps.create(repoId, request),
         update: (id, change) => deps.update(repoId, id, change),
         remove: (id) => deps.remove(repoId, id),
-        removed: () => deps.toast('Highlight deleted'),
+        removed: () => deps.toast(msg`Highlight deleted`),
         draft: (request, key) => {
           const now = new Date().toISOString()
           return { ...request, id: key, note: null, createdAt: now, updatedAt: now }
@@ -102,7 +110,7 @@ export class RepoHighlightList extends OptimisticCollection<
   async saveNote(key: string, note: string): Promise<boolean> {
     const text = note.trim()
     const ok = await this.update(key, { note: text || null })
-    if (ok) this.deps.toast('Note saved')
+    if (ok) this.deps.toast(msg`Note saved`)
     return ok
   }
 }

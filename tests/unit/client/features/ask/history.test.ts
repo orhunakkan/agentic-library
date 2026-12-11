@@ -8,6 +8,7 @@ import {
 } from '~/client/features/ask/history'
 import type { Thread } from '~/shared/ask/thread'
 import { memoryStorage } from '../../../../fixtures/cache-storage'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
 const blocked = new Proxy({} as Storage, {
   get() {
@@ -51,7 +52,16 @@ describe('the offer to keep conversations', () => {
 
 describe('threadMeta', () => {
   it('says when a conversation was last changed and how many messages it has', () => {
-    expect(threadMeta({ turns: 6, updatedAt: '2026-11-12T12:00:00.000Z' })).toBe('12 Nov · 6 messages')
-    expect(threadMeta({ turns: 1, updatedAt: '2026-03-02T12:00:00.000Z' })).toBe('2 Mar · 1 message')
+    const english = testI18n('en')
+    expect(english._(threadMeta({ turns: 6, updatedAt: '2026-11-12T12:00:00.000Z' }, 'en'))).toBe('12 Nov · 6 messages')
+    expect(english._(threadMeta({ turns: 1, updatedAt: '2026-03-02T12:00:00.000Z' }, 'en'))).toBe('2 Mar · 1 message')
+  })
+
+  it('writes the day in the page’s locale', () => {
+    const german = threadMeta({ turns: 2, updatedAt: '2026-03-02T12:00:00.000Z' }, 'de')
+    expect(testI18n('en')._(german)).toBe(
+      `${new Date('2026-03-02T12:00:00.000Z').toLocaleDateString('de', { day: 'numeric', month: 'short' })} · 2 messages`,
+    )
+    expect(untranslatedWords([testI18n('en-XA')._(german)])).toEqual([])
   })
 })

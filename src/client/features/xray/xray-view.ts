@@ -1,15 +1,18 @@
-import { failureText } from '~/client/features/ask/ask-problems'
-import { timeOfDay } from '~/client/lib/format'
-import { type AiProvider, providerName } from '~/shared/lib/ai-models'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { failureMessage } from '~/client/features/ask/ask-problems'
+import { intlLocale } from '~/shared/i18n/intl-locale'
+import { SOURCE_LOCALE } from '~/shared/i18n/locales'
+import type { AiProvider } from '~/shared/lib/ai-models'
 import { foldText } from '~/shared/lib/search'
 import { XRAY_KINDS, type XrayEntry, type XrayKind, type XrayNote } from '~/shared/xray/contract'
 import type { XrayProblem } from './xray-client'
 
-const TITLES: Record<XrayKind, string> = { person: 'People', place: 'Places', term: 'Terms' }
+const TITLES: Record<XrayKind, MessageDescriptor> = { person: msg`People`, place: msg`Places`, term: msg`Terms` }
 
 export interface EntryGroup {
   kind: XrayKind
-  title: string
+  title: MessageDescriptor
   entries: XrayEntry[]
 }
 
@@ -30,45 +33,58 @@ export function groupEntries(entries: readonly XrayEntry[], filter: string): Ent
 export const latestNote = (entry: XrayEntry): XrayNote => entry.notes.at(-1) as XrayNote
 
 /** The button that builds the missing chapters, numbered from 1: "Add chapter 3", or "Add chapters 3–5". */
-export function chaptersLabel(missing: readonly number[]): string {
+export function chaptersLabel(missing: readonly number[]): MessageDescriptor {
   const first = (missing[0] ?? 0) + 1
   const last = (missing.at(-1) ?? 0) + 1
-  return first === last ? `Add chapter ${first}` : `Add chapters ${first}–${last}`
+  return first === last ? msg`Add chapter ${first}` : msg`Add chapters ${first}–${last}`
 }
 
 /** The problems the tab words with a fixed text; xrayProblemText words the rest itself. */
 type FixedProblem = Exclude<XrayProblem, 'key_rejected' | 'billing' | 'busy' | 'unreachable' | 'no_key' | 'stopped'>
 
-const TEXT: Record<FixedProblem, string> = {
-  signed_out: 'Sign in to build an X-Ray of this book.',
-  not_found: 'X-Ray isn’t available for this book.',
-  invalid: 'X-Ray isn’t available for this page.',
-  rate: 'You’ve built a lot of X-Ray this hour.',
-  too_long: 'This book is too long for X-Ray for now.',
-  bad_format: 'A chapter didn’t come back as a list. Try again.',
-  failed: 'Couldn’t build X-Ray. Try again.',
-  offline: 'X-Ray needs a connection. Try again when you’re back online.',
+const TEXT: Record<FixedProblem, MessageDescriptor> = {
+  signed_out: msg`Sign in to build an X-Ray of this book.`,
+  not_found: msg`X-Ray isn’t available for this book.`,
+  invalid: msg`X-Ray isn’t available for this page.`,
+  rate: msg`You’ve built a lot of X-Ray this hour.`,
+  too_long: msg`This book is too long for X-Ray for now.`,
+  bad_format: msg`A chapter didn’t come back as a list. Try again.`,
+  failed: msg`Couldn’t build X-Ray. Try again.`,
+  offline: msg`X-Ray needs a connection. Try again when you’re back online.`,
+}
+
+/** Who to add a key for, as a whole sentence for each provider. */
+const NO_KEY: Record<AiProvider, MessageDescriptor> = {
+  anthropic: msg`Add an Anthropic API key to build X-Ray.`,
+  openai: msg`Add an OpenAI API key to build X-Ray.`,
+  compatible: msg`Save your endpoint on the API keys page to build X-Ray with it.`,
 }
 
 /**
- * What the tab says about a problem. The provider's own problems read as Ask's do, naming the provider; the hourly
- * limit says when to try again.
+ * What the tab says about a problem, translated where it's shown. The provider's own problems read as Ask's do, naming
+ * the provider; the hourly limit says when to try again, as `locale` writes a time.
  */
-export function xrayProblemText(problem: XrayProblem, provider: AiProvider, retryAt?: string | null): string {
+export function xrayProblemText(
+  problem: XrayProblem,
+  provider: AiProvider,
+  retryAt?: string | null,
+  locale: string = SOURCE_LOCALE,
+): MessageDescriptor {
   switch (problem) {
     case 'key_rejected':
     case 'billing':
     case 'busy':
     case 'unreachable':
-      return failureText(problem, undefined, null, provider)
+      return failureMessage(problem, undefined, null, provider)
     case 'no_key':
-      return provider === 'compatible'
-        ? 'Save your endpoint on the API keys page to build X-Ray with it.'
-        : `Add an ${providerName(provider)} API key to build X-Ray.`
+      return NO_KEY[provider]
     case 'stopped':
-      return 'Stopped. The chapters built so far are kept.'
-    case 'rate':
-      return retryAt ? `${TEXT.rate} Try again at ${timeOfDay(retryAt)}.` : TEXT.rate
+      return msg`Stopped. The chapters built so far are kept.`
+    case 'rate': {
+      if (!retryAt) return TEXT.rate
+      const time = new Date(retryAt).toLocaleTimeString(intlLocale(locale), { hour: '2-digit', minute: '2-digit' })
+      return msg`You’ve built a lot of X-Ray this hour. Try again at ${time}.`
+    }
     default:
       return TEXT[problem]
   }

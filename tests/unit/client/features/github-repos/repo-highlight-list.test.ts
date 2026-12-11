@@ -8,6 +8,7 @@ import {
   RepoHighlightList,
 } from '~/client/features/github-repos/repo-highlight-list'
 import type { RepoHighlightView } from '~/shared/github-repos/highlights'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
 const REPO = '7d4c1e2a-3b5f-4a6d-8e9f-0a1b2c3d4e5f'
 const OLD = '1'.repeat(40)
@@ -34,6 +35,8 @@ const saved = (n: number, over: Partial<RepoHighlightView> = {}): RepoHighlightV
 
 type Created = Awaited<ReturnType<RepoHighlightDeps['create']>>
 
+const english = testI18n('en')
+
 function setup(over: Partial<RepoHighlightDeps> = {}) {
   const toasts: string[] = []
   const deps: RepoHighlightDeps = {
@@ -41,7 +44,7 @@ function setup(over: Partial<RepoHighlightDeps> = {}) {
     create: vi.fn(async (_repo, input): Promise<Created> => ({ ok: true, value: saved(9, { ...input }) })),
     update: vi.fn(async (_repo, id, change) => ({ ok: true as const, value: { ...saved(1), id, ...change } })),
     remove: vi.fn(async () => ({ ok: true as const, value: true as const })),
-    toast: (text) => toasts.push(text),
+    toast: (message) => toasts.push(english._(message)),
     ...over,
   }
   const list = new RepoHighlightList(REPO, deps, 'loading')
@@ -108,16 +111,26 @@ describe('RepoHighlightList', () => {
     list.start({ signedIn: true, embedded: false })
     await list.load()
     list.create(newRepoHighlight('docs/guide.md', NEW, TEXT, 31, 39))
-    await vi.waitFor(() => expect(toasts).toEqual([REPO_HIGHLIGHT_PROBLEM_TEXT.changed]))
+    await vi.waitFor(() => expect(toasts).toEqual([english._(REPO_HIGHLIGHT_PROBLEM_TEXT.changed)]))
     expect(snap().items.map((i) => i.id)).toEqual([ID(1)])
   })
 
   it('words every problem', () => {
-    expect(REPO_HIGHLIGHT_PROBLEM_TEXT['quota-repo']).toBe('You’ve reached 1,000 highlights in this repository.')
-    expect(REPO_HIGHLIGHT_PROBLEM_TEXT['quota-user']).toBe('You’ve reached 10,000 highlights in repositories.')
-    expect(REPO_HIGHLIGHT_PROBLEM_TEXT.changed).toBe(
+    expect(english._(REPO_HIGHLIGHT_PROBLEM_TEXT['quota-repo'])).toBe(
+      'You’ve reached 1,000 highlights in this repository.',
+    )
+    expect(english._(REPO_HIGHLIGHT_PROBLEM_TEXT['quota-user'])).toBe(
+      'You’ve reached 10,000 highlights in repositories.',
+    )
+    expect(english._(REPO_HIGHLIGHT_PROBLEM_TEXT.changed)).toBe(
       'This repository was refreshed on another device. Reload the page to highlight.',
     )
+  })
+
+  it('leaves no English in the pseudo-locale', () => {
+    const pseudo = testI18n('en-XA')
+    const said = Object.values(REPO_HIGHLIGHT_PROBLEM_TEXT).map((message) => pseudo._(message))
+    expect(untranslatedWords(said)).toEqual([])
   })
 })
 

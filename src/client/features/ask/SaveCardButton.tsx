@@ -1,4 +1,6 @@
-import { useLingui } from '@lingui/react'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import { Check, Plus } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { saveProblemMessage } from '~/client/features/flashcards/flashcard-problems'
@@ -42,16 +44,17 @@ export function useCardSaves(count: number) {
   return { states, save, saveAll, savingAll, saved: states.filter(isSaved).length }
 }
 
-const LABEL: Record<Exclude<SaveState['state'], 'idle' | 'failed'>, string> = {
-  saving: 'Saving…',
-  saved: 'Saved',
-  existed: 'Already saved',
+const LABEL: Record<Exclude<SaveState['state'], 'idle' | 'failed'>, MessageDescriptor> = {
+  saving: msg`Saving…`,
+  saved: msg`Saved`,
+  existed: msg`Already saved`,
 }
 
+/** Saves a card, labelled `label` until it's saving or saved; the caller translates `label`. */
 export function SaveCardButton({ state, label, onSave }: { state: SaveState; label: string; onSave: () => void }) {
-  const { i18n } = useLingui()
+  const { t, i18n } = useLingui()
   const done = isSaved(state)
-  const text = state.state === 'idle' || state.state === 'failed' ? label : LABEL[state.state]
+  const text = state.state === 'idle' || state.state === 'failed' ? label : t(LABEL[state.state])
   return (
     <div className="mt-1.5">
       <button
