@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '~/client/features/account/ui'
 import { shownStyles } from '~/shared/import/pdf/styles'
@@ -15,8 +16,6 @@ import {
 } from './pdf-reading'
 import { StatusLine } from './StatusLine'
 
-const REREAD_WARNING = 'Reading the PDF again undoes your chapter changes.'
-
 export interface PdfReadingProps {
   styles: readonly PdfStyle[]
   report: PdfLayoutReport
@@ -28,6 +27,7 @@ export interface PdfReadingProps {
 }
 
 export function PdfReading({ styles, report, overrides, edited, rereading, disabled, onReread }: PdfReadingProps) {
+  const { t, i18n } = useLingui()
   const id = useId()
   const [pending, setPending] = useState<PdfOverrides | null>(null)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -54,14 +54,18 @@ export function PdfReading({ styles, report, overrides, edited, rereading, disab
       data-testid="pdf-reading"
     >
       <h4 id={`${id}-title`} className="text-[16px] font-semibold text-ink">
-        How the PDF was read
+        <Trans>How the PDF was read</Trans>
       </h4>
       <p className="mt-1 text-[13.5px] leading-relaxed text-muted" data-testid="pdf-summary">
-        {readingSummary(report)}
+        {`${readingSummary(report)
+          .map((part) => t(part))
+          .join(' · ')}.`}
       </p>
 
       <fieldset disabled={disabled || rereading} className="mt-4 min-w-0 space-y-4">
-        <legend className="sr-only">Corrections</legend>
+        <legend className="sr-only">
+          <Trans>Corrections</Trans>
+        </legend>
         {report.hasOutline && (
           <div
             role="radiogroup"
@@ -70,12 +74,12 @@ export function PdfReading({ styles, report, overrides, edited, rereading, disab
             data-testid="pdf-chapters-from"
           >
             <span id={`${id}-from`} className="text-[14px] font-medium text-ink">
-              Chapters from:
+              <Trans>Chapters from:</Trans>
             </span>
             {(
               [
-                ['outline', 'The PDF’s bookmarks'],
-                ['headings', 'The headings'],
+                ['outline', t`The PDF’s bookmarks`],
+                ['headings', t`The headings`],
               ] as const
             ).map(([value, label]) => (
               <label key={value} className="inline-flex min-h-11 items-center gap-2 text-[14px] text-ink">
@@ -97,28 +101,29 @@ export function PdfReading({ styles, report, overrides, edited, rereading, disab
 
         <div>
           <p id={`${id}-styles`} className="text-[14px] font-medium text-ink">
-            Text styles
+            <Trans>Text styles</Trans>
           </p>
           <table aria-labelledby={`${id}-styles`} className="mt-2 block w-full text-left text-[13.5px] sm:table">
             <thead className="sr-only sm:not-sr-only sm:table-header-group">
               <tr className="text-muted">
                 <th scope="col" className="py-2 pr-3 font-medium">
-                  Sample
+                  <Trans>Sample</Trans>
                 </th>
                 <th scope="col" className="py-2 pr-3 font-medium">
-                  Font
+                  <Trans>Font</Trans>
                 </th>
                 <th scope="col" className="py-2 pr-3 font-medium">
-                  Share
+                  <Trans>Share</Trans>
                 </th>
                 <th scope="col" className="py-2 font-medium">
-                  Read as
+                  <Trans>Read as</Trans>
                 </th>
               </tr>
             </thead>
             <tbody className="block divide-y divide-line sm:table-row-group">
               {shown.map((style) => {
                 const selectId = `${id}-${style.key}`
+                const font = t(fontText(style, i18n.locale))
                 return (
                   <tr
                     key={style.key}
@@ -134,16 +139,16 @@ export function PdfReading({ styles, report, overrides, edited, rereading, disab
                         {style.sample}
                       </span>
                     </td>
-                    <td className="inline sm:table-cell sm:py-2 sm:pr-3 text-muted">{fontText(style)}</td>
+                    <td className="inline sm:table-cell sm:py-2 sm:pr-3 text-muted">{font}</td>
                     <td className="inline pl-2 sm:table-cell sm:py-2 sm:pr-3 sm:pl-0 text-muted tabular">
                       <span className="sm:hidden" aria-hidden>
                         ·{' '}
                       </span>
-                      {shareText(style, styles)}
+                      {shareText(style, styles, i18n.locale)}
                     </td>
                     <td className="mt-2 block sm:mt-0 sm:table-cell sm:py-2">
                       <label htmlFor={selectId} className="sr-only">
-                        Read {fontText(style)} as
+                        <Trans>Read {font} as</Trans>
                       </label>
                       <select
                         id={selectId}
@@ -155,7 +160,7 @@ export function PdfReading({ styles, report, overrides, edited, rereading, disab
                       >
                         {KIND_LABELS.map(({ kind, label }) => (
                           <option key={kind} value={kind}>
-                            {label}
+                            {t(label)}
                           </option>
                         ))}
                       </select>
@@ -170,7 +175,9 @@ export function PdfReading({ styles, report, overrides, edited, rereading, disab
 
       {rereading && (
         <div className="absolute inset-0 grid place-items-center rounded-xl bg-surface/80">
-          <StatusLine testId="pdf-rereading">Reading again…</StatusLine>
+          <StatusLine testId="pdf-rereading">
+            <Trans>Reading again…</Trans>
+          </StatusLine>
         </div>
       )}
 
@@ -185,7 +192,7 @@ export function PdfReading({ styles, report, overrides, edited, rereading, disab
         className="m-auto max-w-[min(420px,calc(100vw-32px))] rounded-[22px] border border-line bg-surface p-6 text-ink backdrop:bg-black/40"
       >
         <p id={`${id}-confirm`} className="text-[15px] leading-relaxed">
-          {REREAD_WARNING}
+          <Trans>Reading the PDF again undoes your chapter changes.</Trans>
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
           <Button
@@ -197,10 +204,10 @@ export function PdfReading({ styles, report, overrides, edited, rereading, disab
               if (next) onReread(next)
             }}
           >
-            Read again
+            <Trans>Read again</Trans>
           </Button>
           <Button type="button" variant="secondary" onClick={() => setPending(null)} data-testid="pdf-reread-cancel">
-            Cancel
+            <Trans>Cancel</Trans>
           </Button>
         </div>
       </dialog>

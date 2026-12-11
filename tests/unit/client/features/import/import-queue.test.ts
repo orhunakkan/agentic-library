@@ -1,12 +1,38 @@
+import type { MessageDescriptor } from '@lingui/core'
 import { describe, expect, it } from 'vitest'
 import type { ImportProblem, Refusal } from '~/client/features/import/import-client'
-import { bookQuotaText, IMPORT_PROBLEM_TEXT, SOURCE_TOO_LARGE } from '~/client/features/import/import-problems'
-import { type QueueItem, type QueueSteps, queueFiles, runQueue } from '~/client/features/import/import-queue'
+import {
+  bookQuotaText as bookQuotaMessage,
+  IMPORT_PROBLEM_TEXT as IMPORT_PROBLEMS,
+  SOURCE_TOO_LARGE as SOURCE_TOO_LARGE_MESSAGE,
+} from '~/client/features/import/import-problems'
+import {
+  type QueueItem,
+  type QueueState,
+  type QueueSteps,
+  queueFiles,
+  runQueue,
+  TOO_MANY_TEXT,
+} from '~/client/features/import/import-queue'
 import type { PrivateBookSteps } from '~/client/features/import/private-book-save'
 import type { DraftBook } from '~/shared/import/blocks'
 import { NO_DETAILS } from '~/shared/import/details'
 import { ImportError, UNKNOWN_FILE_TEXT } from '~/shared/import/draft'
 import { MAX_SOURCE_BYTES } from '~/shared/import/limits'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
+
+const english = testI18n('en')
+const en = (message: MessageDescriptor) => english._(message)
+const bookQuotaText = (max: number) => en(bookQuotaMessage(max))
+const SOURCE_TOO_LARGE = en(SOURCE_TOO_LARGE_MESSAGE)
+const IMPORT_PROBLEM_TEXT = {
+  invalid: en(IMPORT_PROBLEMS.invalid),
+  failed: en(IMPORT_PROBLEMS.failed),
+  rate: (retryAt?: string) => en(IMPORT_PROBLEMS.rate(retryAt, 'en')),
+}
+
+/** A file's state with its message in English, as an English page shows it. */
+const inEnglish = (state: QueueState) => ('message' in state ? { ...state, message: en(state.message) } : state)
 
 const file = (name: string) => new File(['x'], name)
 const files = (n: number) => Array.from({ length: n }, (_, i) => file(`book ${i + 1}.epub`))
@@ -34,6 +60,7 @@ function stepsOf(
   const log: string[] = []
   let saved = 0
   const steps: QueueSteps = {
+    locale: 'en',
     imageBytesLeft: 1000,
     read:
       more.read ??
@@ -74,7 +101,7 @@ function stepsOf(
   return { steps, log }
 }
 
-const states = (items: readonly QueueItem[]) => items.map((item) => [item.fileName, item.state])
+const states = (items: readonly QueueItem[]) => items.map((item) => [item.fileName, inEnglish(item.state)])
 
 describe('queueFiles', () => {
   it('lists each file waiting, in the order chosen, with a key of its own', () => {
@@ -104,7 +131,7 @@ describe('queueFiles', () => {
 
   it('refuses the files past the room left in the library, naming the book limit', () => {
     const items = queueFiles(files(4), { bookCount: 23, maxBooks: 25 })
-    expect(items.map((item) => item.state)).toEqual([
+    expect(items.map((item) => inEnglish(item.state))).toEqual([
       { kind: 'waiting' },
       { kind: 'waiting' },
       { kind: 'refused', message: bookQuotaText(25) },
@@ -160,7 +187,7 @@ describe('runQueue', () => {
       'read book 3.epub',
       'start book 3',
     ])
-    expect(done.map((item) => item.state)).toEqual([
+    expect(done.map((item) => inEnglish(item.state))).toEqual([
       { kind: 'imported', id: 'book-1', title: 'book 1' },
       { kind: 'imported', id: 'book-2', title: 'book 2' },
       { kind: 'imported', id: 'book-3', title: 'book 3' },
@@ -178,12 +205,12 @@ describe('runQueue', () => {
     const { steps } = stepsOf()
     const read = steps.read
     steps.read = async (picked) => {
-      if (picked.name === 'book 1.epub') throw new ImportError('No text was found in this file.')
+      if (picked.name === 'book 1.epub') throw new ImportError('No text was found in this file.', { code: 'no-text' })
       if (picked.name === 'book 2.epub') throw new Error('out of memory')
       return read(picked)
     }
     const done = await runQueue(queueFiles(files(3), ROOM), steps, () => {}, new AbortController().signal)
-    expect(done.map((item) => item.state)).toEqual([
+    expect(done.map((item) => inEnglish(item.state))).toEqual([
       { kind: 'refused', message: 'No text was found in this file.' },
       { kind: 'refused', message: 'This file couldn’t be read.' },
       { kind: 'imported', id: 'book-1', title: 'book 3' },
@@ -197,7 +224,7 @@ describe('runQueue', () => {
     steps.prepare = async (draft) =>
       draft.title === 'book 2' ? { ok: false, problem: 'none' } : stepsOf().steps.prepare(draft, 0)
     const done = await runQueue(queueFiles(files(3), ROOM), steps, () => {}, new AbortController().signal)
-    expect(done.map((item) => item.state)).toEqual([
+    expect(done.map((item) => inEnglish(item.state))).toEqual([
       { kind: 'refused', message: IMPORT_PROBLEM_TEXT.invalid },
       { kind: 'refused', message: 'Keep at least one chapter.' },
       { kind: 'imported', id: 'book-1', title: 'book 3' },
@@ -210,7 +237,7 @@ describe('runQueue', () => {
       throw new TypeError('Failed to fetch')
     }
     const [item] = await runQueue(queueFiles(files(1), ROOM), steps, () => {}, new AbortController().signal)
-    expect(item?.state).toEqual({ kind: 'refused', message: IMPORT_PROBLEM_TEXT.failed })
+    expect(item && inEnglish(item.state)).toEqual({ kind: 'refused', message: IMPORT_PROBLEM_TEXT.failed })
   })
 
   it('lists a save that can’t even start as the general failure, and goes on', async () => {
@@ -221,7 +248,7 @@ describe('runQueue', () => {
       return start(book)
     }
     const done = await runQueue(queueFiles(files(2), ROOM), steps, () => {}, new AbortController().signal)
-    expect(done.map((item) => item.state)).toEqual([
+    expect(done.map((item) => inEnglish(item.state))).toEqual([
       { kind: 'refused', message: IMPORT_PROBLEM_TEXT.failed },
       { kind: 'imported', id: 'book-1', title: 'book 2' },
     ])
@@ -236,7 +263,7 @@ describe('runQueue', () => {
     const signal = new AbortController().signal
     const held = await runQueue(queueFiles(files(3), ROOM), steps, () => {}, signal)
     const message = IMPORT_PROBLEM_TEXT.rate(retryAt)
-    expect(held.map((item) => item.state)).toEqual([
+    expect(held.map((item) => inEnglish(item.state))).toEqual([
       { kind: 'imported', id: 'book-1', title: 'book 1' },
       { kind: 'held', message, retryAt },
       { kind: 'held', message, retryAt },
@@ -255,7 +282,7 @@ describe('runQueue', () => {
       start: (title) => (title === 'book 2' ? { ok: false, problem: 'quota', max: 25 } : undefined),
     })
     const done = await runQueue(queueFiles(files(3), ROOM), steps, () => {}, new AbortController().signal)
-    expect(done.map((item) => item.state)).toEqual([
+    expect(done.map((item) => inEnglish(item.state))).toEqual([
       { kind: 'imported', id: 'book-1', title: 'book 1' },
       { kind: 'refused', message: bookQuotaText(25) },
       { kind: 'refused', message: bookQuotaText(25) },
@@ -266,7 +293,7 @@ describe('runQueue', () => {
     const controller = new AbortController()
     const { steps, log } = stepsOf({ onSaved: () => controller.abort() })
     const done = await runQueue(queueFiles(files(3), ROOM), steps, () => {}, controller.signal)
-    expect(done.map((item) => item.state)).toEqual([
+    expect(done.map((item) => inEnglish(item.state))).toEqual([
       { kind: 'imported', id: 'book-1', title: 'book 1' },
       { kind: 'waiting' },
       { kind: 'waiting' },
@@ -296,5 +323,11 @@ describe('runQueue', () => {
     }
     await runQueue(queueFiles(files(3), ROOM), steps, () => {}, new AbortController().signal)
     expect(rooms).toEqual([1000, 700, 400])
+  })
+})
+
+describe('the queue’s own refusal in the pseudo-locale', () => {
+  it('leaves no English', () => {
+    expect(untranslatedWords([testI18n('en-XA')._(TOO_MANY_TEXT)])).toEqual([])
   })
 })

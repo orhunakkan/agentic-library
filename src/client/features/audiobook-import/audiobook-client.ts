@@ -2,6 +2,7 @@ import { isAbort } from '~/client/lib/abort'
 import { post } from '~/client/lib/post'
 import type { AudioChapter } from '~/shared/audiobooks/chapters'
 import type { AudioFileType } from '~/shared/audiobooks/limits'
+import { SERVER_UNREADABLE } from '~/shared/audiobooks/unreadable'
 import type { BookDetails } from '~/shared/import/details'
 import { type AudiobookProblem, problem } from './audiobook-problems'
 
@@ -40,7 +41,10 @@ export function problemOf(status: number, body: Body): AudiobookProblem {
   }
   if (body.error === 'drm') return problem('drm')
   if (body.error === 'unreadable')
-    return { code: 'server-unreadable', reason: typeof body.reason === 'string' ? body.reason : 'it couldn’t be read' }
+    return {
+      code: 'server-unreadable',
+      reason: typeof body.reason === 'string' ? body.reason : SERVER_UNREADABLE.unread,
+    }
   if (body.error === 'signed_out') return problem('signed-out')
   if (status === 404 || body.error === 'incomplete') return problem('interrupted')
   if (status === 400) return problem('invalid')

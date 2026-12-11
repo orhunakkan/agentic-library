@@ -22,8 +22,31 @@ import { NO_PICTURES, type RenderContext, renderBlocks } from './render.ts'
 import { readTextFile } from './text.ts'
 import { openZipBlob, ZipError } from './zip.ts'
 
+/**
+ * Why a file couldn't be read, as a code the browser words in the reader's language. An `unreadable` reason is the
+ * reading library's own, in English.
+ */
+export type ImportFileProblem =
+  | { code: 'unknown-file' }
+  | { code: 'too-large'; megabytes: number }
+  | { code: 'epub-too-large'; megabytes: number }
+  | { code: 'zip64' }
+  | { code: 'no-text' }
+  | { code: 'unreadable'; reason: string }
+  | { code: 'pdf-scanned' }
+  | { code: 'pdf-password' }
+  | { code: 'pdf-too-long'; pages: number }
+  | { code: 'pdf-closed' }
+
+/** A file the importer can't read: `message` says why in English, for scripts and logs; `problem` says it as a code. */
 export class ImportError extends Error {
   name = 'ImportError'
+  constructor(
+    message: string,
+    readonly problem: ImportFileProblem,
+  ) {
+    super(message)
+  }
 }
 
 export type SourceKind = 'epub' | 'pdf' | 'markdown' | 'zip' | 'text' | 'html' | 'docx' | 'fb2'
@@ -45,7 +68,10 @@ export const UNKNOWN_FILE_TEXT = 'Choose an EPUB, PDF, Markdown, text, HTML, Wor
 
 /** A reader's failure as the importer tells it, ended with a full stop unless the reader's message ends a sentence. */
 const unreadable = (message: string) =>
-  new ImportError(`This file couldn’t be read: ${message}${/[.?!]$/.test(message) ? '' : '.'}`)
+  new ImportError(`This file couldn’t be read: ${message}${/[.?!]$/.test(message) ? '' : '.'}`, {
+    code: 'unreadable',
+    reason: message,
+  })
 
 /**
  * `maths` loads the TeX converter for Markdown maths, and is only called for a book with maths in it; `mammoth` loads
@@ -57,9 +83,13 @@ export async function openBook(
   { maths = loadTemml, mammoth = loadMammoth }: { maths?: MathsLoader; mammoth?: MammothLoader } = {},
 ): Promise<DraftBook> {
   const kind = sourceKind(fileName)
-  if (!kind) throw new ImportError(UNKNOWN_FILE_TEXT)
+  if (!kind) throw new ImportError(UNKNOWN_FILE_TEXT, { code: 'unknown-file' })
   if (kind === 'pdf') throw new Error('openBook does not read PDFs; the browser opens them with pdf-open.ts')
-  if (bytes.length > MAX_SOURCE_BYTES) throw new ImportError(`The file is larger than ${MAX_SOURCE_BYTES / MB} MB.`)
+  if (bytes.length > MAX_SOURCE_BYTES)
+    throw new ImportError(`The file is larger than ${MAX_SOURCE_BYTES / MB} MB.`, {
+      code: 'too-large',
+      megabytes: MAX_SOURCE_BYTES / MB,
+    })
   let book: DraftBook
   try {
     book = await readSource(kind, bytes, fileName, { maths, mammoth })
@@ -89,11 +119,15 @@ export async function openEpub(
     for (const entry of (await openZipBlob(file)).values())
       if (AUDIO_ENTRY.test(entry.name) && entry.blob()) audio += entry.size
     const tooLarge = (narration: number) =>
-      new ImportError(
-        narration
-          ? `This EPUB is larger than ${megabytes(maxSourceBytes)} MB, not counting its narration.`
-          : `The file is larger than ${megabytes(maxSourceBytes)} MB.`,
-      )
+      narration
+        ? new ImportError(`This EPUB is larger than ${megabytes(maxSourceBytes)} MB, not counting its narration.`, {
+            code: 'epub-too-large',
+            megabytes: maxSourceBytes / MB,
+          })
+        : new ImportError(`The file is larger than ${megabytes(maxSourceBytes)} MB.`, {
+            code: 'too-large',
+            megabytes: maxSourceBytes / MB,
+          })
     if (file.size - audio > maxSourceBytes) throw tooLarge(audio)
     const { overlay, ...book } = await readEpub(file, { fileName: file.name })
     const narration = overlay?.audio.reduce((n, a) => n + (a.entry.blob() ? a.bytes : 0), 0) ?? 0
@@ -103,7 +137,7 @@ export async function openEpub(
     if (error instanceof ImportError) throw error
     const { message } = error as Error
     if (error instanceof ZipError && /ZIP64/.test(message))
-      throw new ImportError('This EPUB is too large to read (over 4 GB).')
+      throw new ImportError('This EPUB is too large to read (over 4 GB).', { code: 'zip64' })
     throw unreadable(message)
   }
 }
@@ -111,7 +145,7 @@ export async function openEpub(
 export function finishDraft(book: DraftBook): DraftBook {
   const { title, author, language, details, cover, pictures } = book
   const chapters = splitOversized(book.chapters)
-  if (!chapters.length) throw new ImportError('No text was found in this file.')
+  if (!chapters.length) throw new ImportError('No text was found in this file.', { code: 'no-text' })
   const pageProgression = book.pageProgression ?? null
   const textDirection = importDirection({ language, chapters, pageProgression })
   const finished = { title, author, language, details, cover, chapters, pictures, pageProgression, textDirection }

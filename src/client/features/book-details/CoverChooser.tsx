@@ -17,32 +17,6 @@ export const IMAGE_PROBLEMS = {
   small: msg`That image is too small. Choose one at least 64 pixels wide.`,
 } as const
 
-/**
- * The English twins of IMAGE_PROBLEMS and coverSource, for the import page until it is translated (#166's imports
- * half); a unit test keeps each equal to its message. Remove them once nothing imports them.
- */
-export const IMAGE_PROBLEM_TEXT = {
-  unreadable: 'That image couldn’t be read. Choose a JPEG, PNG or WebP image.',
-  small: 'That image is too small. Choose one at least 64 pixels wide.',
-} as const
-
-export function coverSourceText(source: CoverSource | null): string {
-  switch (source) {
-    case 'epub':
-    case 'zip':
-    case 'pdf':
-    case 'audio':
-    case 'fb2':
-      return 'From the book’s file'
-    case 'upload':
-      return 'Your image'
-    case 'open-library':
-      return 'Cover from Open Library'
-    default:
-      return 'Generated from the title'
-  }
-}
-
 /** Where a book's cover came from; a book with none has the cover generated from its title. */
 export function coverSource(source: CoverSource | null): MessageDescriptor {
   switch (source) {

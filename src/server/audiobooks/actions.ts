@@ -8,6 +8,7 @@ import {
   MIN_FREE_BYTES,
   MIN_FREE_BYTES_UPLOADING,
 } from '../../shared/audiobooks/limits.ts'
+import { SERVER_UNREADABLE } from '../../shared/audiobooks/unreadable.ts'
 import { isUuid } from '../../shared/uuid.ts'
 import { noStoreJson, requestIp } from '../auth.ts'
 import { getConfig } from '../config.ts'
@@ -165,7 +166,7 @@ export const handleAudioFinish = (request: Request, id: string) =>
       const chapters = fitToFiles(book.chapters, durations)
       if (!chapters) {
         await discard(db, root, userId, id)
-        return fail(400, 'unreadable', { reason: 'its chapters don’t fit its length' })
+        return fail(400, 'unreadable', { reason: SERVER_UNREADABLE.chapters })
       }
       if (!(await finishAudiobook(db, userId, id, { durations, chapters }, requestIp(request)))) return notFound()
       return noStoreJson(200, { ok: true })

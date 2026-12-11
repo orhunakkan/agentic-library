@@ -1,7 +1,10 @@
 import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { bookQuotaText, SHARED_FILE_GONE } from '~/client/features/import/import-problems'
+import {
+  bookQuotaText as bookQuotaMessage,
+  SHARED_FILE_GONE as SHARED_FILE_GONE_MESSAGE,
+} from '~/client/features/import/import-problems'
 import { Route } from '~/routes/account/books/index'
 import { privateCover } from '~/shared/content/private-book'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
@@ -9,8 +12,13 @@ import { SHARE_CACHE, SHARE_NAME_HEADER, SHARE_SAVED_HEADER, sharedFileUrl } fro
 import fieldNotesUrl from '../../../../fixtures/imports/field-notes.epub?url'
 import gardenDiaryUrl from '../../../../fixtures/imports/garden-diary.md?url'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
-import { pageTitle, type TestLocale, visibleText } from '../../../../support/client/i18n'
+import { pageTitle, type TestLocale, testI18n, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountRoute, type TestRouteContext } from '../../../../support/client/router'
+import { timesAsIso } from '../../../../support/client/text-states'
+
+const english = testI18n('en')
+const bookQuotaText = (max: number) => english._(bookQuotaMessage(max))
+const SHARED_FILE_GONE = english._(SHARED_FILE_GONE_MESSAGE)
 
 const server = vi.hoisted(() => ({ getMyBooksPage: vi.fn() }))
 vi.mock('~/server/account-functions', () => server)
@@ -470,12 +478,9 @@ const TEXT_STATES: [string, string, PageData, (() => Promise<string>)?][] = [
   ['with a shared file too large to keep', '?shared=too-large', {}, async () => 'import-pick-error'],
 ]
 
-/**
- * The page's text with each time written as its ISO value: a time is shown in the device's time zone, which a test
- * machine may set to anything, and Intl writes it in words of its own, such as a month's name.
- */
+/** The page's text with each time written as its ISO value, as the device's time zone and Intl decide its words. */
 function textWithoutTimes(): string[] {
-  for (const time of document.querySelectorAll<HTMLTimeElement>('time')) time.textContent = time.dateTime
+  timesAsIso()
   return visibleText(document.body)
 }
 
@@ -491,5 +496,13 @@ describe('My books’ text', () => {
   it.each(TEXT_STATES)('reads in English as it did before translation: %s', async (_state, query, data, act) => {
     const router = await openState(query, data, act, 'en')
     expect({ title: pageTitle(router), text: textWithoutTimes() }).toMatchSnapshot()
+  })
+
+  /** Brand names stay as they are, and so do the emailed files' extensions, which are data. */
+  it.each(TEXT_STATES)('leaves no English in the pseudo-locale: %s', async (_state, query, data, act) => {
+    const router = await openState(query, data, act, 'en-XA')
+    expect(
+      untranslatedWords([pageTitle(router), ...textWithoutTimes()], ['Folio', 'Project', 'Gutenberg', 'epub']),
+    ).toEqual([])
   })
 })

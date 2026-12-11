@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { CircleAlert, CircleCheck, Clock, LoaderCircle } from 'lucide-react'
 import { type ReactNode, useEffect, useId, useRef } from 'react'
 import { Button } from '~/client/features/account/ui'
@@ -5,25 +8,26 @@ import type { QueueItem, QueueState } from './import-queue'
 import type { SaveProgress } from './private-book-save'
 
 /** What a book being saved is doing, in the review and in the queue. */
-export function savingText({ stage, done, total }: SaveProgress): string {
-  if (stage === 'cover') return 'Saving the cover…'
-  if (stage === 'pictures') return `Uploading pictures… ${done} of ${total}`
-  return `Saving chapter ${Math.min(done + 1, total)} of ${total}…`
+export function savingText({ stage, done, total }: SaveProgress): MessageDescriptor {
+  if (stage === 'cover') return msg`Saving the cover…`
+  if (stage === 'pictures') return msg`Uploading pictures… ${done} of ${total}`
+  const chapter = Math.min(done + 1, total)
+  return msg`Saving chapter ${chapter} of ${total}…`
 }
 
 const ICON = 'size-4 shrink-0'
 
 /** A file's state as an icon, which only repeats the words, and the words. */
-function statusOf(state: QueueState): { icon: ReactNode; text: string } {
+function statusOf(state: QueueState): { icon: ReactNode; text: MessageDescriptor } {
   switch (state.kind) {
     case 'waiting':
-      return { icon: <Clock className={`${ICON} text-subtle`} aria-hidden />, text: 'Waiting' }
+      return { icon: <Clock className={`${ICON} text-subtle`} aria-hidden />, text: msg`Waiting` }
     case 'reading':
-      return { icon: <LoaderCircle className={`${ICON} animate-spin`} aria-hidden />, text: 'Reading…' }
+      return { icon: <LoaderCircle className={`${ICON} animate-spin`} aria-hidden />, text: msg`Reading…` }
     case 'saving':
       return { icon: <LoaderCircle className={`${ICON} animate-spin`} aria-hidden />, text: savingText(state.progress) }
     case 'imported':
-      return { icon: <CircleCheck className={`${ICON} text-accent`} aria-hidden />, text: 'Imported' }
+      return { icon: <CircleCheck className={`${ICON} text-accent`} aria-hidden />, text: msg`Imported` }
     case 'held':
       return { icon: <Clock className={ICON} aria-hidden />, text: state.message }
     case 'refused':
@@ -50,9 +54,11 @@ export function ImportQueue({
   onRetry: () => void
   onDone: () => void
 }) {
+  const { t } = useLingui()
   const headingId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
   const actions = useRef<HTMLDivElement>(null)
+  const total = items.length
   const imported = items.filter((item) => item.state.kind === 'imported').length
   const held = items.some((item) => item.state.kind === 'held')
 
@@ -72,10 +78,12 @@ export function ImportQueue({
           tabIndex={-1}
           className="font-display text-[20px] font-bold tracking-[-0.02em] text-ink outline-none"
         >
-          Importing {items.length} books
+          <Plural value={total} one="Importing # book" other="Importing # books" />
         </h3>
         <p role="status" className="mt-1 text-[14px] text-muted" data-testid="import-queue-summary">
-          {imported} of {items.length} imported
+          <Trans>
+            {imported} of {total} imported
+          </Trans>
         </p>
       </div>
       <ol
@@ -100,17 +108,9 @@ export function ImportQueue({
               data-testid="import-queue-status"
             >
               {statusOf(state).icon}
-              {statusOf(state).text}
+              {t(statusOf(state).text)}
             </span>
-            {state.kind === 'imported' && (
-              <a
-                href={`/account/books/${encodeURIComponent(state.id)}`}
-                className="inline-flex h-11 items-center rounded-full border border-line px-4 text-[13.5px] font-medium text-ink transition hover:border-accent hover:text-accent"
-                data-testid="import-queue-open"
-              >
-                Open<span className="sr-only"> {state.title}</span>
-              </a>
-            )}
+            {state.kind === 'imported' && <OpenLink id={state.id} title={state.title} />}
           </li>
         ))}
       </ol>
@@ -125,13 +125,13 @@ export function ImportQueue({
             }}
             data-testid="import-queue-stop"
           >
-            {stopping ? 'Stopping after this book…' : 'Stop after this book'}
+            {stopping ? t`Stopping after this book…` : t`Stop after this book`}
           </Button>
         ) : (
           <>
             {held && (
               <Button type="button" onClick={onRetry} data-testid="import-queue-retry">
-                Try the rest again
+                <Trans>Try the rest again</Trans>
               </Button>
             )}
             <Button
@@ -140,11 +140,26 @@ export function ImportQueue({
               onClick={onDone}
               data-testid="import-queue-done"
             >
-              Import more books
+              <Trans>Import more books</Trans>
             </Button>
           </>
         )}
       </div>
     </section>
+  )
+}
+
+/** The link to a book the queue imported, named for assistive tech by its title. */
+function OpenLink({ id, title }: { id: string; title: string }) {
+  return (
+    <a
+      href={`/account/books/${encodeURIComponent(id)}`}
+      className="inline-flex h-11 items-center rounded-full border border-line px-4 text-[13.5px] font-medium text-ink transition hover:border-accent hover:text-accent"
+      data-testid="import-queue-open"
+    >
+      <Trans>
+        Open<span className="sr-only"> {title}</span>
+      </Trans>
+    </a>
   )
 }

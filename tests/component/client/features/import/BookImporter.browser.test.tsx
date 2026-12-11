@@ -1,18 +1,24 @@
+import type { MessageDescriptor } from '@lingui/core'
 import { type ComponentProps, StrictMode, useState } from 'react'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { problem, problemText } from '~/client/features/audiobook-import/audiobook-problems'
-import { IMAGE_PROBLEM_TEXT } from '~/client/features/book-details/CoverChooser'
+import {
+  type AudiobookProblem,
+  problem,
+  problemText as problemMessage,
+} from '~/client/features/audiobook-import/audiobook-problems'
+import { IMAGE_PROBLEMS } from '~/client/features/book-details/CoverChooser'
 import { BookImporter } from '~/client/features/import/BookImporter'
 import {
-  BAD_ISBN,
-  bookQuotaText,
-  IMPORT_PROBLEM_TEXT,
-  PICTURE_FAILED,
-  SAVE_FAILED,
-  SHARED_FILE_GONE,
+  BAD_ISBN as BAD_ISBN_MESSAGE,
+  bookQuotaText as bookQuotaMessage,
+  IMPORT_PROBLEM_TEXT as IMPORT_PROBLEMS,
+  PICTURE_FAILED as PICTURE_FAILED_MESSAGE,
+  SAVE_FAILED as SAVE_FAILED_MESSAGE,
+  SHARED_FILE_GONE as SHARED_FILE_GONE_MESSAGE,
 } from '~/client/features/import/import-problems'
 import type { CoverRefusal } from '~/client/features/import/private-book-save'
+import { byteSize } from '~/client/lib/byte-size'
 import { MAX_SOURCE_BYTES } from '~/shared/import/limits'
 import { PDF_SCANNED } from '~/shared/import/pdf/extract'
 import { nameMd5, partialMd5 } from '~/shared/koreader/digest'
@@ -28,7 +34,25 @@ import pdfScannedUrl from '../../../../fixtures/imports/pdf-scanned.pdf?url'
 import readAlongUrl from '../../../../fixtures/imports/read-along.epub?url'
 import teamHandbookUrl from '../../../../fixtures/imports/team-handbook.zip?url'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
+import { testI18n } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
+
+/** The importer's messages as an English page says them. */
+const english = testI18n('en')
+const en = (message: MessageDescriptor) => english._(message)
+const problemText = (found: AudiobookProblem) => en(problemMessage(found, (bytes) => byteSize(english, bytes)))
+const bookQuotaText = (max: number) => en(bookQuotaMessage(max))
+const IMPORT_PROBLEM_TEXT = {
+  rate: (retryAt?: string) => en(IMPORT_PROBLEMS.rate(retryAt, 'en')),
+  'signed-out': en(IMPORT_PROBLEMS['signed-out']),
+  'request-too-large': en(IMPORT_PROBLEMS['request-too-large']),
+  incomplete: en(IMPORT_PROBLEMS.incomplete),
+  'quota-user': en(IMPORT_PROBLEMS['quota-user']),
+}
+const BAD_ISBN = en(BAD_ISBN_MESSAGE)
+const PICTURE_FAILED = en(PICTURE_FAILED_MESSAGE)
+const SAVE_FAILED = en(SAVE_FAILED_MESSAGE)
+const SHARED_FILE_GONE = en(SHARED_FILE_GONE_MESSAGE)
 
 /**
  * BookImporter reads the file in the browser with the real import pipeline, and only its uploads go over the network.
@@ -573,7 +597,7 @@ describe('BookImporter', () => {
         await fixture(notAnImageUrl, 'not-an-image.jpg', 'image/jpeg'),
       )
 
-      await expect.element(alert).toHaveTextContent(IMAGE_PROBLEM_TEXT.unreadable)
+      await expect.element(alert).toHaveTextContent(en(IMAGE_PROBLEMS.unreadable))
       await expect.element(page.getByText('Generated from the title')).toBeVisible()
       await expect.element(page.getByRole('button', { name: 'Use the generated cover' })).not.toBeInTheDocument()
     })

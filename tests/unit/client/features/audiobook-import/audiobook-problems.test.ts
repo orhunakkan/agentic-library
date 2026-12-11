@@ -3,8 +3,15 @@ import {
   type AudiobookProblem,
   isResumable,
   problem,
-  problemText,
+  problemText as problemMessage,
+  READ_REASONS,
 } from '~/client/features/audiobook-import/audiobook-problems'
+import { byteSize } from '~/client/lib/byte-size'
+import { SERVER_UNREADABLE } from '~/shared/audiobooks/unreadable'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
+
+const english = testI18n('en')
+const problemText = (p: AudiobookProblem) => english._(problemMessage(p, (bytes) => byteSize(english, bytes)))
 
 describe('problemText', () => {
   it('says each pick-time problem in the plan’s words', () => {
@@ -55,5 +62,52 @@ describe('problemText', () => {
   it('offers Resume only for a stopped upload', () => {
     expect(isResumable(problem('stopped'))).toBe(true)
     expect(isResumable(problem('server-full'))).toBe(false)
+  })
+})
+
+describe('the reasons a file couldn’t be read', () => {
+  it('says each of the browser’s and the server’s own reasons as a sentence', () => {
+    for (const reason of Object.values(READ_REASONS))
+      expect(problemText({ code: 'unreadable', reason })).toBe(`This file couldn’t be read: ${reason}.`)
+    for (const reason of Object.values(SERVER_UNREADABLE))
+      expect(problemText({ code: 'server-unreadable', reason })).toBe(
+        `Folio couldn’t read this audiobook on the server: ${reason}.`,
+      )
+  })
+})
+
+describe('the audiobook problems in the pseudo-locale', () => {
+  it('leave no English, but for Folio’s name and a format’s', () => {
+    const pseudo = testI18n('en-XA')
+    const size = (bytes: number) => byteSize(pseudo, bytes)
+    const problems: AudiobookProblem[] = [
+      ...(
+        [
+          'mixed',
+          'drm',
+          'aax',
+          'files',
+          'chapters',
+          'long',
+          'off',
+          'server-full',
+          'rate',
+          'signed-out',
+          'interrupted',
+          'invalid',
+          'stopped',
+          'failed',
+        ] as const
+      ).map(problem),
+      { code: 'books', max: 2 },
+      { code: 'large', max: 1024 ** 3 },
+      { code: 'room', max: 1024 ** 3 },
+      { code: 'type', type: null },
+      { code: 'type', type: 'FLAC' },
+      ...Object.values(READ_REASONS).map((reason): AudiobookProblem => ({ code: 'unreadable', reason })),
+      ...Object.values(SERVER_UNREADABLE).map((reason): AudiobookProblem => ({ code: 'server-unreadable', reason })),
+    ]
+    const texts = problems.map((p) => pseudo._(problemMessage(p, size)))
+    expect(untranslatedWords(texts, ['Folio', 'FLAC'])).toEqual([])
   })
 })

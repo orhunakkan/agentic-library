@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { isAudioName, pickerAccept, pickRefusal, routePick } from '~/client/features/import/pick'
+import { isAudioName, pickerAccept, pickRefusal as refusalOf, routePick } from '~/client/features/import/pick'
 import { webManifest } from '~/shared/pwa/manifest'
+import { testI18n } from '../../../../support/client/i18n'
 
 const file = (name: string) => new File(['x'], name)
 
@@ -45,6 +46,13 @@ describe('isAudioName and pickerAccept', () => {
     expect(pickerAccept(false)).toBe(shared.filter((accept) => accept.startsWith('.')).join(','))
   })
 })
+
+const english = testI18n('en')
+/** The refusal as an English page says it, or null for none. */
+const pickRefusal = (...args: Parameters<typeof refusalOf>) => {
+  const refusal = refusalOf(...args)
+  return refusal && english._(refusal)
+}
 
 describe('pickRefusal', () => {
   it('refuses a book or an audiobook at the book limit it is given, and names it', () => {

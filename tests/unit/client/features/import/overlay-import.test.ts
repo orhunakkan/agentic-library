@@ -1,24 +1,47 @@
 import { readFileSync } from 'node:fs'
+import type { MessageDescriptor } from '@lingui/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AudiobookDraft } from '~/client/features/audiobook-import/read-audiobook'
 import { AudiobookReadError } from '~/client/features/audiobook-import/read-audiobook'
+import { durationText } from '~/client/features/import/length-text'
 import {
   audioFiles,
-  checkNarration,
+  checkNarration as checkNarrationOf,
   clipBatches,
-  importNarration,
+  importNarration as importNarrationOf,
   matchNarration,
+  type NarrationCheck,
   type NarrationInput,
   type NarrationProgress,
+  type NarrationReason,
   type NarrationSteps,
-  narrationText,
+  narrationText as narrationMessage,
+  narrationReason,
   sendClips,
 } from '~/client/features/import/overlay-import'
+import { byteSize } from '~/client/lib/byte-size'
 import { CLIP_BATCH, MAX_OVERLAY_CLIPS, type OverlayClipInput } from '~/shared/audiobooks/overlay'
 import { NO_DETAILS } from '~/shared/import/details'
 import type { EpubOverlay } from '~/shared/import/epub'
 import type { ZipEntry } from '~/shared/import/zip'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
+
+const english = testI18n('en')
+const en = (message: MessageDescriptor) => english._(message)
+const size = (bytes: number) => byteSize(english, bytes)
+
+/** A check's or a result's reason in English, as an English page says it. */
+function inEnglish<T extends object>(value: T): T | (Omit<T, 'reason'> & { reason: string }) {
+  if (!('reason' in value)) return value
+  return { ...value, reason: en(narrationReason(value.reason as NarrationReason, size)) }
+}
+
+const checkNarration = async (...args: Parameters<typeof checkNarrationOf>) =>
+  inEnglish(await checkNarrationOf(...args))
+const importNarration = async (...args: Parameters<typeof importNarrationOf>) =>
+  inEnglish(await importNarrationOf(...args))
+const narrationText = (ms: number, check: NarrationCheck) => en(narrationMessage(en(durationText(ms)), check, en, size))
 
 const mp3 = new Uint8Array(readFileSync(new URL('../../../../fixtures/audio/chapter-1.mp3', import.meta.url)))
 const m4b = new Uint8Array(readFileSync(new URL('../../../../fixtures/audio/three-chapters.m4b', import.meta.url)))
@@ -116,9 +139,22 @@ describe('narrationText', () => {
     expect(narrationText(90_000, { kind: 'off' })).toBe(
       'Narrated: 1 min. Audiobooks aren’t turned on for this server, so the narration will be left out.',
     )
-    expect(narrationText(90_000, { kind: 'refused', reason: 'Its audio files are compressed inside the EPUB.' })).toBe(
-      'Narrated: 1 min. The narration will be left out: Its audio files are compressed inside the EPUB.',
+    expect(narrationText(90_000, { kind: 'refused', reason: { code: 'files' } })).toBe(
+      'Narrated: 1 min. The narration will be left out: An audiobook can have at most 500 MP3 files.',
     )
+  })
+
+  it('leaves no English in the pseudo-locale', () => {
+    const pseudo = testI18n('en-XA')
+    const xa = (message: MessageDescriptor) => pseudo._(message)
+    const sized = (bytes: number) => byteSize(pseudo, bytes)
+    const checks: NarrationCheck[] = [
+      { kind: 'ready' },
+      { kind: 'off' },
+      { kind: 'refused', reason: { code: 'files' } },
+    ]
+    const texts = checks.map((check) => xa(narrationMessage(xa(durationText(3_660_000)), check, xa, sized)))
+    expect(untranslatedWords(texts)).toEqual([])
   })
 })
 

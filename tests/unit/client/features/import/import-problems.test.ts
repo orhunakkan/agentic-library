@@ -1,13 +1,37 @@
+import type { MessageDescriptor } from '@lingui/core'
 import { describe, expect, it } from 'vitest'
 import {
   BAD_ISBN,
-  bookQuotaText,
-  IMPORT_PROBLEM_TEXT,
-  importSaveText,
-  PICTURE_FAILED,
-  SAVE_FAILED,
+  bookQuotaText as bookQuotaMessage,
+  IMPORT_PROBLEM_TEXT as IMPORT_PROBLEMS,
+  importFileText,
+  importSaveText as importSaveMessage,
+  PICTURE_FAILED as PICTURE_FAILED_MESSAGE,
+  READ_FAILED,
+  REREAD_FAILED,
+  SAVE_FAILED as SAVE_FAILED_MESSAGE,
+  SHARED_FILE_GONE,
+  SOURCE_TOO_LARGE,
+  UNKNOWN_FILE,
 } from '~/client/features/import/import-problems'
 import { timeOfDay } from '~/client/lib/format'
+import type { ImportFileProblem } from '~/shared/import/draft'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
+
+const english = testI18n('en')
+const en = (message: MessageDescriptor) => english._(message)
+const bookQuotaText = (max: number) => en(bookQuotaMessage(max))
+const importSaveText = (failure: Parameters<typeof importSaveMessage>[0]) => en(importSaveMessage(failure, 'en'))
+const SAVE_FAILED = en(SAVE_FAILED_MESSAGE)
+const PICTURE_FAILED = en(PICTURE_FAILED_MESSAGE)
+const { rate, ...plain } = IMPORT_PROBLEMS
+const IMPORT_PROBLEM_TEXT = {
+  ...(Object.fromEntries(Object.entries(plain).map(([code, message]) => [code, en(message)])) as Record<
+    keyof typeof plain,
+    string
+  >),
+  rate: (retryAt?: string) => en(rate(retryAt, 'en')),
+}
 
 describe('the importer’s save problems', () => {
   it('says the book limit it is given, and the hourly limit, with their numbers', () => {
@@ -41,7 +65,7 @@ describe('the importer’s save problems', () => {
       'article-too-large': 'Something went wrong while saving. Try again in a few minutes.',
       failed: 'Something went wrong while saving. Try again in a few minutes.',
     })
-    expect(Object.keys(IMPORT_PROBLEM_TEXT)).toHaveLength(12)
+    expect(Object.keys(IMPORT_PROBLEMS)).toHaveLength(12)
   })
 
   it('falls back to the general failure, and names a refused picture', () => {
@@ -59,7 +83,7 @@ describe('the importer’s save problems', () => {
     expect(importSaveText({ ok: false, problem: 'oversized' })).toBe(
       'A chapter is too long to upload. Drop it, or merge less into it, and try again.',
     )
-    expect(BAD_ISBN).toBe('Not a valid ISBN.')
+    expect(en(BAD_ISBN)).toBe('Not a valid ISBN.')
   })
 
   it('says what stopped a save, by the step', () => {
@@ -87,5 +111,78 @@ describe('the importer’s save problems', () => {
     const unknown = 'teapot' as 'failed'
     expect(importSaveText({ ok: false, at: 'start', refused: { ok: false, problem: unknown } })).toBe(SAVE_FAILED)
     expect(importSaveText({ ok: false, at: 'chapter', problem: unknown })).toBe(SAVE_FAILED)
+  })
+})
+
+describe('why a file couldn’t be read', () => {
+  const said: [ImportFileProblem, string][] = [
+    [{ code: 'unknown-file' }, 'Choose an EPUB, PDF, Markdown, text, HTML, Word or FictionBook file.'],
+    [{ code: 'too-large', megabytes: 100 }, 'The file is larger than 100 MB.'],
+    [{ code: 'epub-too-large', megabytes: 1500 }, 'This EPUB is larger than 1,500 MB, not counting its narration.'],
+    [{ code: 'zip64' }, 'This EPUB is too large to read (over 4 GB).'],
+    [{ code: 'no-text' }, 'No text was found in this file.'],
+    [{ code: 'unreadable', reason: 'bad xref' }, 'This file couldn’t be read: bad xref.'],
+    [{ code: 'unreadable', reason: 'Is it a ZIP?' }, 'This file couldn’t be read: Is it a ZIP?'],
+    [{ code: 'pdf-scanned' }, 'This PDF is scanned pages with no text in it. Folio can’t read those yet.'],
+    [
+      { code: 'pdf-password' },
+      'This PDF is protected by a password. Open it in a PDF app, save a copy without the password, and try that.',
+    ],
+    [{ code: 'pdf-too-long', pages: 2000 }, 'This PDF has more than 2,000 pages.'],
+    [{ code: 'pdf-closed' }, 'This PDF has been closed. Choose the file again.'],
+  ]
+
+  it.each(said)('says %o in English as the reading code does', (problem, text) => {
+    expect(en(importFileText(problem, 'en'))).toBe(text)
+  })
+
+  it('names the picker’s own refusals', () => {
+    expect(en(UNKNOWN_FILE)).toBe('Choose an EPUB, PDF, Markdown, text, HTML, Word or FictionBook file.')
+    expect(en(SOURCE_TOO_LARGE)).toBe('The file is larger than 100 MB.')
+    expect(en(READ_FAILED)).toBe('This file couldn’t be read.')
+    expect(en(REREAD_FAILED)).toBe('This file couldn’t be read again.')
+    expect(en(SHARED_FILE_GONE)).toBe('That shared file is no longer here. Share it again, or choose it below.')
+  })
+})
+
+describe('the import problems in the pseudo-locale', () => {
+  it('leave no English, but for the clock Intl writes and the reading library’s own words', () => {
+    const pseudo = testI18n('en-XA')
+    const at = '2026-12-04T14:32:00.000Z'
+    const messages = [
+      bookQuotaMessage(1),
+      bookQuotaMessage(25),
+      ...Object.values(plain),
+      rate(undefined, 'en-XA'),
+      rate(at, 'en-XA'),
+      importSaveMessage({ ok: false, problem: 'none' }, 'en-XA'),
+      importSaveMessage({ ok: false, problem: 'too-many' }, 'en-XA'),
+      importSaveMessage({ ok: false, at: 'start', refused: { ok: false, problem: 'quota' } }, 'en-XA'),
+      PICTURE_FAILED_MESSAGE,
+      BAD_ISBN,
+      READ_FAILED,
+      REREAD_FAILED,
+      SHARED_FILE_GONE,
+      ...(
+        [
+          { code: 'unknown-file' },
+          { code: 'too-large', megabytes: 100 },
+          { code: 'epub-too-large', megabytes: 100 },
+          { code: 'zip64' },
+          { code: 'no-text' },
+          { code: 'unreadable', reason: 'ẃŕóńğ' },
+          { code: 'pdf-scanned' },
+          { code: 'pdf-password' },
+          { code: 'pdf-too-long', pages: 2000 },
+          { code: 'pdf-closed' },
+        ] as const
+      ).map((problem) => importFileText(problem, 'en-XA')),
+    ]
+    expect(
+      untranslatedWords(
+        messages.map((message) => pseudo._(message)),
+        ['AM', 'PM'],
+      ),
+    ).toEqual([])
   })
 })

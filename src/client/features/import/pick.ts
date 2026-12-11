@@ -1,3 +1,4 @@
+import type { MessageDescriptor } from '@lingui/core'
 import { BOOK_FILE_EXTENSIONS } from '~/shared/import/book-files'
 import { bookQuotaText } from './import-problems'
 
@@ -35,7 +36,7 @@ export function pickRefusal(
   bookCount: number,
   maxBooks: number,
   needed = 1,
-): string | null {
+): MessageDescriptor | null {
   if (kind === 'mixed') return null
   return bookCount + needed > maxBooks ? bookQuotaText(maxBooks) : null
 }

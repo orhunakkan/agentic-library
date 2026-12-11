@@ -1,41 +1,49 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Button, Notice, TextField } from '~/client/features/account/ui'
+import { fileSizeMessage, lengthMessage } from '~/client/features/book-details/book-facts'
 import { uploadCover } from '~/client/features/book-details/details-client'
 import { CoverAndDetails, type ReviewCover } from '~/client/features/import/BookImporter'
 import { discardUpload } from '~/client/features/import/import-client'
+import { countText } from '~/client/features/import/import-problems'
 import { LanguageField } from '~/client/features/import/LanguageField'
-import { plural } from '~/client/features/import/pdf-reading'
 import { type CoverRefusal, refusalOf } from '~/client/features/import/private-book-save'
 import { StatusLine } from '~/client/features/import/StatusLine'
 import { isAbort } from '~/client/lib/abort'
-import { formatLength } from '~/shared/audiobooks/chapters'
-import { fileSize } from '~/shared/content/private-book'
+import { byteSize } from '~/client/lib/byte-size'
+import { intlLocale } from '~/shared/i18n/intl-locale'
 import { isBadIsbn } from '~/shared/import/isbn'
 import { seriesForUpload } from '~/shared/import/series'
 import type { InstanceLimits } from '~/shared/limits/limits'
 import { finishAudiobook, sendChunk, startAudiobook } from './audiobook-client'
-import { type AudiobookProblem, isResumable, problemText } from './audiobook-problems'
+import { type AudiobookProblem, isResumable, problemText, READ_REASONS } from './audiobook-problems'
 import { type AudiobookDraft, AudiobookReadError, readAudiobook } from './read-audiobook'
 import { type UploadResult, uploadAll } from './upload'
 
 type Stage =
   | { kind: 'reading'; done: number; total: number }
-  | { kind: 'review'; draft: AudiobookDraft; error?: string }
+  | { kind: 'review'; draft: AudiobookDraft; error?: MessageDescriptor }
   | { kind: 'uploading'; draft: AudiobookDraft; id: string; sent: number }
   | { kind: 'stopped'; draft: AudiobookDraft; id: string; received: number[]; sent: number }
   | { kind: 'checking'; draft: AudiobookDraft }
 
 const sum = (bytes: readonly number[]) => bytes.reduce((n, b) => n + b, 0)
 
-const FROM_TEXT: Record<AudiobookDraft['from'], string> = {
-  file: 'Chapters from the file.',
-  files: 'One chapter per file, in track order.',
-  parts: 'The file has no chapters, so it’s split into parts of an hour.',
+const FROM_TEXT: Record<AudiobookDraft['from'], MessageDescriptor> = {
+  file: msg`Chapters from the file.`,
+  files: msg`One chapter per file, in track order.`,
+  parts: msg`The file has no chapters, so it’s split into parts of an hour.`,
 }
 
-function summary(draft: AudiobookDraft): string {
-  const kind = draft.type === 'mp4' ? 'M4B' : plural(draft.files.length, 'MP3 file')
-  return `${formatLength(draft.totalMs)} · ${plural(draft.chapters.length, 'chapter')} · ${fileSize(draft.bytes)} · ${kind}`
+/** The audiobook in a line: its length and size (as the page writes them), chapters and files. */
+function summary(draft: AudiobookDraft, length: string, size: string): MessageDescriptor {
+  const chapters = draft.chapters.length
+  if (draft.type === 'mp4')
+    return msg`${length} · ${plural(chapters, { one: '# chapter', other: '# chapters' })} · ${size} · M4B`
+  const files = draft.files.length
+  return msg`${length} · ${plural(chapters, { one: '# chapter', other: '# chapters' })} · ${size} · ${plural(files, { one: '# MP3 file', other: '# MP3 files' })}`
 }
 
 export function AudiobookImporter({
@@ -49,8 +57,10 @@ export function AudiobookImporter({
   audioBytesUsed: number
   limits: InstanceLimits
   onImported: (id: string, coverRefusal?: CoverRefusal) => Promise<void>
-  onCancel: (error?: string) => void
+  onCancel: (error?: MessageDescriptor) => void
 }) {
+  const { i18n } = useLingui()
+  const size = (bytes: number) => byteSize(i18n, bytes)
   const [stage, setStage] = useState<Stage>({ kind: 'reading', done: 0, total: files.length })
   const [cover, setCover] = useState<ReviewCover | null>(null)
   const controller = useRef<AbortController | null>(null)
@@ -70,11 +80,15 @@ export function AudiobookImporter({
       (error) => {
         if (reading.signal.aborted || isAbort(error)) return
         const problem = error instanceof AudiobookReadError ? error.problem : null
-        cancelled.current(problemText(problem ?? { code: 'unreadable', reason: 'unknown error' }))
+        cancelled.current(
+          problemText(problem ?? { code: 'unreadable', reason: READ_REASONS.unknown }, (bytes) =>
+            byteSize(i18n, bytes),
+          ),
+        )
       },
     )
     return () => reading.abort()
-  }, [files, audioBytesUsed, limits])
+  }, [files, audioBytesUsed, limits, i18n])
 
   const busy = stage.kind === 'uploading' || stage.kind === 'stopped' || stage.kind === 'checking'
   useEffect(() => {
@@ -87,7 +101,7 @@ export function AudiobookImporter({
 
   const refused = (draft: AudiobookDraft, id: string | null, problem: AudiobookProblem) => {
     if (id) discardUpload(id)
-    setStage({ kind: 'review', draft, error: problemText(problem) })
+    setStage({ kind: 'review', draft, error: problemText(problem, size) })
   }
 
   async function upload(draft: AudiobookDraft, id: string, received: number[]) {
@@ -167,10 +181,10 @@ export function AudiobookImporter({
     return (
       <div className="mt-4 grid justify-items-center gap-3 rounded-xl border-2 border-dashed border-line px-5 py-10">
         <StatusLine testId="audiobook-import-reading">
-          Reading the files… {stage.done.toLocaleString('en-GB')} of {stage.total.toLocaleString('en-GB')}
+          <ReadingFiles done={countText(stage.done, i18n.locale)} total={countText(stage.total, i18n.locale)} />
         </StatusLine>
         <Button type="button" variant="secondary" onClick={() => onCancel()} data-testid="audiobook-import-cancel">
-          Cancel
+          <Trans>Cancel</Trans>
         </Button>
       </div>
     )
@@ -189,7 +203,11 @@ export function AudiobookImporter({
         />
       )
     if (stage.kind === 'checking')
-      return <StatusLine testId="audiobook-import-checking">Checking the audiobook…</StatusLine>
+      return (
+        <StatusLine testId="audiobook-import-checking">
+          <Trans>Checking the audiobook…</Trans>
+        </StatusLine>
+      )
     return null
   }
 
@@ -208,6 +226,15 @@ export function AudiobookImporter({
   )
 }
 
+/** How many of the files have been read, as the page writes numbers. */
+function ReadingFiles({ done, total }: { done: string; total: string }) {
+  return (
+    <Trans>
+      Reading the files… {done} of {total}
+    </Trans>
+  )
+}
+
 function UploadProgress({
   sent,
   total,
@@ -221,21 +248,26 @@ function UploadProgress({
   onResume?: () => void
   onCancel: () => void
 }) {
+  const { t, i18n } = useLingui()
   const mb = (bytes: number) => Math.round(bytes / (1024 * 1024))
+  const sentSize = t(fileSizeMessage(sent, intlLocale(i18n.locale)))
+  const totalSize = t(fileSizeMessage(total, intlLocale(i18n.locale)))
   return (
     <div className="grid gap-3 rounded-xl border border-line bg-surface p-4">
       {stopped ? (
         <Notice kind="error" data-testid="audiobook-import-stopped">
-          {problemText({ code: 'stopped' })}
+          {t(problemText({ code: 'stopped' }, String))}
         </Notice>
       ) : (
         <StatusLine testId="audiobook-import-uploading">
-          Uploading… {fileSize(sent)} of {fileSize(total)}
+          <Trans>
+            Uploading… {sentSize} of {totalSize}
+          </Trans>
         </StatusLine>
       )}
       <progress
-        aria-label="Uploading the audiobook"
-        aria-valuetext={`${fileSize(sent)} of ${fileSize(total)}`}
+        aria-label={t`Uploading the audiobook`}
+        aria-valuetext={t`${sentSize} of ${totalSize}`}
         max={Math.max(1, mb(total))}
         value={mb(sent)}
         className="h-2 w-full overflow-hidden rounded-full accent-accent"
@@ -244,11 +276,11 @@ function UploadProgress({
       <div className="flex flex-wrap gap-3">
         {onResume && (
           <Button type="button" onClick={onResume} data-testid="audiobook-import-resume">
-            Resume
+            <Trans>Resume</Trans>
           </Button>
         )}
         <Button type="button" variant="secondary" onClick={onCancel} data-testid="audiobook-import-cancel">
-          Cancel
+          <Trans>Cancel</Trans>
         </Button>
       </div>
     </div>
@@ -267,7 +299,7 @@ function Review({
   progress,
 }: {
   draft: AudiobookDraft
-  error?: string
+  error?: MessageDescriptor
   cover: ReviewCover | null
   onCover: (cover: ReviewCover | null) => void
   locked: boolean
@@ -276,7 +308,9 @@ function Review({
   onCancel: () => void
   progress: ReactNode
 }) {
+  const { t, i18n } = useLingui()
   const badIsbn = isBadIsbn(draft.details.isbn)
+  const chapterCount = draft.chapters.length
   const ready = Boolean(draft.title.trim() && draft.author.trim()) && !badIsbn
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -288,24 +322,26 @@ function Review({
     <form onSubmit={submit} aria-labelledby="audiobook-review-title" className="mt-4 space-y-6">
       <div>
         <h3 id="audiobook-review-title" className="font-display text-[20px] font-bold tracking-[-0.02em] text-ink">
-          Review the audiobook
+          <Trans>Review the audiobook</Trans>
         </h3>
         <p className="mt-1 text-[14px] text-muted tabular" data-testid="audiobook-summary">
-          {summary(draft)}
+          {t(summary(draft, t(lengthMessage(draft.totalMs)), t(fileSizeMessage(draft.bytes, intlLocale(i18n.locale)))))}
         </p>
-        <p className="mt-1 text-[14px] text-muted">{FROM_TEXT[draft.from]}</p>
+        <p className="mt-1 text-[14px] text-muted">{t(FROM_TEXT[draft.from])}</p>
       </div>
       {error && (
         <Notice kind="error" id="audiobook-error" data-testid="audiobook-import-error">
-          {error}
+          {t(error)}
         </Notice>
       )}
 
       <fieldset className="grid gap-4 sm:grid-cols-2" disabled={locked}>
-        <legend className="sr-only">Audiobook details</legend>
+        <legend className="sr-only">
+          <Trans>Audiobook details</Trans>
+        </legend>
         <TextField
           className="sm:col-span-2"
-          label="Title"
+          label={t`Title`}
           name="title"
           data-testid="audiobook-import-title"
           required
@@ -314,7 +350,7 @@ function Review({
           onChange={(e) => onChange({ ...draft, title: e.target.value })}
         />
         <TextField
-          label="Author"
+          label={t`Author`}
           name="author"
           data-testid="audiobook-import-author"
           required
@@ -323,10 +359,10 @@ function Review({
           onChange={(e) => onChange({ ...draft, author: e.target.value })}
         />
         <TextField
-          label="Read by"
+          label={t`Read by`}
           name="narrator"
           data-testid="audiobook-import-narrator"
-          hint="Optional"
+          hint={t`Optional`}
           maxLength={200}
           value={draft.narrator}
           onChange={(e) => onChange({ ...draft, narrator: e.target.value })}
@@ -349,10 +385,12 @@ function Review({
 
       <fieldset disabled={locked}>
         <legend className="text-[14px] font-medium text-ink">
-          Chapters{' '}
-          <span className="font-normal text-muted" data-testid="audiobook-import-chapter-count">
-            ({draft.chapters.length})
-          </span>
+          <Trans>
+            Chapters{' '}
+            <span className="font-normal text-muted" data-testid="audiobook-import-chapter-count">
+              ({chapterCount})
+            </span>
+          </Trans>
         </legend>
         <ol className="mt-3 divide-y divide-line rounded-xl border border-line">
           {draft.chapters.map((chapter, i) => {
@@ -370,7 +408,7 @@ function Review({
                 </span>
                 <div className="min-w-[160px] flex-1">
                   <label htmlFor={`audio-chapter-${chapterNumber}`} className="sr-only">
-                    Chapter {chapterNumber} title
+                    <Trans>Chapter {chapterNumber} title</Trans>
                   </label>
                   <input
                     id={`audio-chapter-${chapterNumber}`}
@@ -382,7 +420,7 @@ function Review({
                     className="h-11 w-full rounded-xl border border-line bg-page px-3 text-[15px] text-ink outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15"
                   />
                 </div>
-                <span className="shrink-0 text-[13px] text-muted tabular">{formatLength(chapter.durationMs)}</span>
+                <span className="shrink-0 text-[13px] text-muted tabular">{t(lengthMessage(chapter.durationMs))}</span>
               </li>
             )
           })}
@@ -392,10 +430,10 @@ function Review({
       {progress ?? (
         <div className="flex flex-wrap items-center gap-3">
           <Button disabled={locked || !ready} data-testid="audiobook-import-submit">
-            Import
+            <Trans>Import</Trans>
           </Button>
           <Button type="button" variant="secondary" onClick={onCancel} data-testid="audiobook-import-cancel">
-            Cancel
+            <Trans>Cancel</Trans>
           </Button>
         </div>
       )}

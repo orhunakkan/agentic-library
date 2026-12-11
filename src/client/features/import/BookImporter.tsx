@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { ChevronLeft, ChevronRight, Eye, FileUp, LoaderCircle, Merge, Trash2 } from 'lucide-react'
 import {
   type DragEvent,
@@ -13,10 +16,11 @@ import {
 } from 'react'
 import { Button, Notice, TextField } from '~/client/features/account/ui'
 import { problem, problemText } from '~/client/features/audiobook-import/audiobook-problems'
-import { CoverChooser, coverSourceText, IMAGE_PROBLEM_TEXT } from '~/client/features/book-details/CoverChooser'
+import { CoverChooser, coverSource, IMAGE_PROBLEMS } from '~/client/features/book-details/CoverChooser'
 import { drawCover } from '~/client/features/book-details/cover-image'
 import { LanguageField } from '~/client/features/import/LanguageField'
 import { isAbort } from '~/client/lib/abort'
+import { byteSize } from '~/client/lib/byte-size'
 import { cn } from '~/client/lib/cn'
 import { privateCover } from '~/shared/content/private-book'
 import type { DraftBook, DraftChapter } from '~/shared/import/blocks'
@@ -43,14 +47,17 @@ import type { PdfOverrides } from '~/shared/import/pdf/types'
 import type { RenderContext } from '~/shared/import/render'
 import { parseSeriesNumber, SERIES_MAX, SERIES_NUMBER_PATTERN, seriesNumberText } from '~/shared/import/series'
 import { fileSource, fileSourceOf, type KoreaderSource } from '~/shared/koreader/source'
-import { formatBytes } from '~/shared/lib/format-bytes'
 import type { InstanceLimits } from '~/shared/limits/limits'
 import { ImportQueue, savingText } from './ImportQueue'
 import { BOOK_STEPS } from './import-client'
 import {
   BAD_ISBN,
+  countText,
+  importFileText,
   importSaveText,
   PICTURE_FAILED,
+  READ_FAILED,
+  REREAD_FAILED,
   SAVE_FAILED,
   SHARED_FILE_GONE,
   SOURCE_TOO_LARGE,
@@ -63,11 +70,11 @@ import {
   importNarration,
   NARRATION_STEPS,
   type NarrationProgress,
+  type NarrationReason,
   type NarrationResult,
 } from './overlay-import'
 import { PdfReading } from './PdfReading'
 import type { PdfBook, PdfProgress, PdfRead } from './pdf-open'
-import { plural } from './pdf-reading'
 import { pickerAccept, pickRefusal, routePick } from './pick'
 import { drawPicture } from './picture-draw'
 import { drawPictures, isPicture, prepareDraft, type ReviewPicture } from './prepare-draft'
@@ -100,14 +107,14 @@ interface PdfReview {
 }
 
 type Stage =
-  | { kind: 'pick'; error?: string }
+  | { kind: 'pick'; error?: MessageDescriptor }
   | { kind: 'audio'; files: File[] }
   | { kind: 'reading'; fileName: string; progress?: PdfProgress; cancel?: () => void }
   | {
       kind: 'review'
       draft: DraftBook
       fileName: string
-      error?: string
+      error?: MessageDescriptor
       pdf?: PdfReview
       koreader?: KoreaderSource | null
       narration?: Narration
@@ -124,7 +131,7 @@ type Stage =
   | { kind: 'queue'; items: QueueItem[]; running: boolean }
   /** The book is saved, and its narration is being imported as an audiobook. */
   | { kind: 'narrating'; progress: NarrationProgress }
-  | { kind: 'narration-failed'; ebookId: string; reason: string }
+  | { kind: 'narration-failed'; ebookId: string; reason: NarrationReason }
 
 export function BookImporter({
   imageBytesUsed,
@@ -157,8 +164,13 @@ export function BookImporter({
   /** Told whether the importer is saving, uploading or running a queue, when an offered file has to wait. */
   onBusy?: (busy: boolean) => void
 }) {
+  const { i18n } = useLingui()
+  const size = (bytes: number) => byteSize(i18n, bytes)
   const [stage, setStage] = useState<Stage>({ kind: 'pick' })
-  const backToPicker = (error?: string) => setStage({ kind: 'pick', error })
+  const backToPicker = (error?: MessageDescriptor) => setStage({ kind: 'pick', error })
+  /** Why a file couldn't be read, in the page's language. */
+  const readProblem = (error: unknown, otherwise: MessageDescriptor) =>
+    error instanceof ImportError ? importFileText(error.problem, i18n.locale) : otherwise
   const [picks] = useState(latestPick)
 
   const pdfBook = stage.kind === 'review' || stage.kind === 'saving' ? stage.pdf?.book : undefined
@@ -195,7 +207,7 @@ export function BookImporter({
     } catch (error) {
       if (!picks.isCurrent(pick)) return
       if (isAbort(error)) return backToPicker()
-      backToPicker(error instanceof ImportError ? error.message : 'This file couldn’t be read.')
+      backToPicker(readProblem(error, READ_FAILED))
     }
   }
 
@@ -214,7 +226,7 @@ export function BookImporter({
     if (!overlay) return
     const check = await checkNarration(overlay, { audiobooks, audioBytesUsed, bookCount, limits }).catch(() => ({
       kind: 'refused' as const,
-      reason: 'Its audio couldn’t be read.',
+      reason: msg`Its audio couldn’t be read.`,
     }))
     setStage((s) =>
       s.kind === 'review' && s.narration?.overlay === overlay ? { ...s, narration: { ...s.narration, check } } : s,
@@ -276,7 +288,7 @@ export function BookImporter({
           : previousStage,
       )
     } catch (error) {
-      const message = error instanceof ImportError ? error.message : 'This file couldn’t be read again.'
+      const message = readProblem(error, REREAD_FAILED)
       setStage((s) => (current(s) ? { ...s, error: message, pdf: { ...pdf, rereading: false } } : s))
     }
   }
@@ -301,6 +313,7 @@ export function BookImporter({
     setStopping(false)
     setStage({ kind: 'queue', items, running: true })
     const steps: QueueSteps = {
+      locale: i18n.locale,
       imageBytesLeft: Math.max(0, limits.userPictureBytes - imageBytesUsed),
       read: readForQueue,
       prepare: (draft, left) => prepareDraft(draft, { imageBytesLeft: left }),
@@ -327,9 +340,10 @@ export function BookImporter({
     const pdf = stage.kind === 'review' ? stage.pdf : undefined
     const koreader = stage.kind === 'review' ? stage.koreader : undefined
     const narration = stage.kind === 'review' ? stage.narration : undefined
-    const fail = (error: string) => setStage({ kind: 'review', draft, fileName, error, pdf, koreader, narration })
+    const fail = (error: MessageDescriptor) =>
+      setStage({ kind: 'review', draft, fileName, error, pdf, koreader, narration })
     const saveable = saveableChapters(plan.chapters)
-    if (!saveable.ok) return fail(importSaveText(saveable))
+    if (!saveable.ok) return fail(importSaveText(saveable, i18n.locale))
     if (isBadIsbn(draft.details.isbn)) return fail(BAD_ISBN)
     const blobs = keptPictures(plan.uploads, (n) => pictures.get(n)?.blob)
     if (!blobs) return fail(PICTURE_FAILED)
@@ -348,7 +362,7 @@ export function BookImporter({
       (progress) => setStage({ kind: 'saving', draft, fileName, progress, pdf, koreader, narration }),
     ).catch(() => null)
     if (!saved) return fail(SAVE_FAILED)
-    if (!saved.ok) return fail(importSaveText(saved))
+    if (!saved.ok) return fail(importSaveText(saved, i18n.locale))
     if (keepsNarration(narration)) {
       const narrated = await saveNarration(narration, saved.id, { title, author, language, details }, cover)
       /** The importer was left, as by following a link: the book is saved, and the page is already moving on. */
@@ -381,7 +395,7 @@ export function BookImporter({
       )
     } catch (error) {
       if (isAbort(error)) return 'left'
-      result = { ok: false, reason: 'Something went wrong while it was imported.' }
+      result = { ok: false, reason: msg`Something went wrong while it was imported.` }
     } finally {
       if (narrationRun.current === abort) narrationRun.current = null
     }
@@ -399,8 +413,8 @@ export function BookImporter({
     if (route.kind === 'book') return void read(route.file)
     picks.invalidate()
     if (route.kind === 'books') return void runFiles(queueFiles(route.files, { bookCount, maxBooks: limits.books }))
-    if (route.kind === 'mixed') return backToPicker(problemText(problem('mixed')))
-    if (!audiobooks) return backToPicker(problemText(problem('off')))
+    if (route.kind === 'mixed') return backToPicker(problemText(problem('mixed'), size))
+    if (!audiobooks) return backToPicker(problemText(problem('off'), size))
     setStage({ kind: 'audio', files: route.files })
   }
 
@@ -456,7 +470,7 @@ export function BookImporter({
       <Suspense
         fallback={
           <p className="mt-4 text-[14.5px] text-muted" data-testid="audiobook-import-loading">
-            Loading the audiobook importer…
+            <Trans>Loading the audiobook importer…</Trans>
           </p>
         }
       >
@@ -541,15 +555,19 @@ interface Reading {
 
 const DRAWING_NOTICE_MS = 1000
 
-function progressText(progress: PdfProgress | undefined): string {
-  if (!progress) return 'Reading the file…'
-  const done = progress.done.toLocaleString('en-GB')
-  const total = progress.total.toLocaleString('en-GB')
-  if (progress.stage === 'drawing') return `Drawing pictures… ${done} of ${total}`
-  return `Reading page ${done} of ${total}…`
+/** The largest book file the picker takes, in megabytes. */
+const megabytes = MAX_SOURCE_BYTES / MB
+
+function progressText(progress: PdfProgress | undefined, locale: string): MessageDescriptor {
+  if (!progress) return msg`Reading the file…`
+  const done = countText(progress.done, locale)
+  const total = countText(progress.total, locale)
+  if (progress.stage === 'drawing') return msg`Drawing pictures… ${done} of ${total}`
+  return msg`Reading page ${done} of ${total}…`
 }
 
 function ReadingStatus({ reading }: { reading: Reading }) {
+  const { t, i18n } = useLingui()
   const { progress, cancel } = reading
   const drawing = progress?.stage === 'drawing'
   const [showDrawing, setShowDrawing] = useState(false)
@@ -562,20 +580,25 @@ function ReadingStatus({ reading }: { reading: Reading }) {
   useEffect(() => {
     if (progress?.stage === 'reading') setLastPage(progress)
   }, [progress])
-  if (!cancel) return <StatusLine testId="import-reading">Reading the file…</StatusLine>
+  if (!cancel)
+    return (
+      <StatusLine testId="import-reading">
+        <Trans>Reading the file…</Trans>
+      </StatusLine>
+    )
   const shown = drawing && showDrawing ? progress : (lastPage ?? progress)
   return (
     <div className="grid w-full max-w-[360px] justify-items-center gap-3">
-      <StatusLine testId="import-reading">{progressText(shown)}</StatusLine>
+      <StatusLine testId="import-reading">{t(progressText(shown, i18n.locale))}</StatusLine>
       <progress
-        aria-label="Reading the PDF"
+        aria-label={t`Reading the PDF`}
         max={shown?.total || 1}
         value={shown?.done ?? 0}
         className="h-2 w-full overflow-hidden rounded-full accent-accent"
         data-testid="import-reading-progress"
       />
       <Button type="button" variant="secondary" onClick={cancel} data-testid="import-reading-cancel">
-        Cancel
+        <Trans>Cancel</Trans>
       </Button>
     </div>
   )
@@ -587,11 +610,12 @@ function Picker({
   audiobooks,
   onFiles,
 }: {
-  error?: string
+  error?: MessageDescriptor
   reading: Reading | null
   audiobooks: boolean
   onFiles: (files: File[]) => void
 }) {
+  const { t } = useLingui()
   const [over, setOver] = useState(false)
   const id = useId()
   const drop = (e: DragEvent) => {
@@ -604,7 +628,7 @@ function Picker({
     <div>
       {error && (
         <Notice kind="error" id={`${id}-error`} data-testid="import-pick-error">
-          {error}
+          {t(error)}
         </Notice>
       )}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: a drop target only; the file input inside is the control. */}
@@ -645,20 +669,24 @@ function Picker({
                 htmlFor={`${id}-file`}
                 className="inline-flex h-12 cursor-pointer items-center rounded-xl bg-accent-fill px-5 text-[15px] font-semibold text-on-accent transition peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-surface hover:brightness-105"
               >
-                Choose book files
+                <Trans>Choose book files</Trans>
               </label>
             </div>
             <p id={`${id}-hint`} className="max-w-[46ch] text-[13.5px] leading-relaxed text-muted">
-              Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx) or FictionBook file, or a ZIP of Markdown files,
-              up to {MAX_SOURCE_BYTES / MB} MB, or drop it here. The file is read in your browser and is not uploaded.
+              <Trans>
+                Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx) or FictionBook file, or a ZIP of Markdown files,
+                up to {megabytes} MB, or drop it here. The file is read in your browser and is not uploaded.
+              </Trans>
             </p>
             <p id={`${id}-several-hint`} className="max-w-[46ch] text-[13.5px] leading-relaxed text-muted">
-              Choose several to import them one after another, as they are. Choose one to review it first.
+              <Trans>
+                Choose several to import them one after another, as they are. Choose one to review it first.
+              </Trans>
             </p>
             <p id={`${id}-audio-hint`} className="max-w-[46ch] text-[13.5px] leading-relaxed text-muted">
               {audiobooks
-                ? 'An audiobook is one M4B file, or all the MP3 files of one audiobook: pick them together. An EPUB with its own narration may be larger, up to your audiobook limit, and its narration is uploaded as an audiobook.'
-                : problemText(problem('off'))}
+                ? t`An audiobook is one M4B file, or all the MP3 files of one audiobook: pick them together. An EPUB with its own narration may be larger, up to your audiobook limit, and its narration is uploaded as an audiobook.`
+                : t(problemText(problem('off'), String))}
             </p>
           </>
         )}
@@ -669,7 +697,7 @@ function Picker({
 
 interface ReviewProps {
   draft: DraftBook
-  error?: string
+  error?: MessageDescriptor
   saving: SaveProgress | null
   imageBytesLeft: number
   userPictureBytes: number
@@ -730,9 +758,11 @@ function Review({
   onSave,
   onCancel,
 }: ReviewProps) {
+  const { t } = useLingui()
   const [preview, setPreview] = useState<number | null>(null)
   const [cover, setCover] = useState<ReviewCover | null>(null)
   const words = useMemo(() => draft.chapters.map(chapterWords), [draft.chapters])
+  const chapterCount = draft.chapters.length
   const setChapters = (chapters: DraftChapter[]) => onChange({ ...draft, chapters })
   const busy = saving !== null
   const badIsbn = isBadIsbn(draft.details.isbn)
@@ -769,23 +799,25 @@ function Review({
     <form onSubmit={submit} aria-labelledby="review-title" className="space-y-6">
       <div>
         <h3 id="review-title" className="font-display text-[20px] font-bold tracking-[-0.02em] text-ink">
-          Review before saving
+          <Trans>Review before saving</Trans>
         </h3>
         <p className="mt-1 text-[14px] text-muted">
-          Check the details and chapters. Nothing is saved until you choose Save to my shelf.
+          <Trans>Check the details and chapters. Nothing is saved until you choose Save to my shelf.</Trans>
         </p>
       </div>
       {error && (
         <Notice kind="error" id="import-error" data-testid="import-error">
-          {error}
+          {t(error)}
         </Notice>
       )}
 
       <fieldset className="grid gap-4 sm:grid-cols-2" disabled={busy}>
-        <legend className="sr-only">Book details</legend>
+        <legend className="sr-only">
+          <Trans>Book details</Trans>
+        </legend>
         <TextField
           className="sm:col-span-2"
-          label="Title"
+          label={t`Title`}
           name="title"
           data-testid="import-title"
           required
@@ -794,7 +826,7 @@ function Review({
           onChange={(e) => onChange({ ...draft, title: e.target.value })}
         />
         <TextField
-          label="Author"
+          label={t`Author`}
           name="author"
           data-testid="import-author"
           required
@@ -824,10 +856,12 @@ function Review({
 
       <fieldset disabled={busy || chaptersLocked}>
         <legend className="text-[14px] font-medium text-ink">
-          Chapters{' '}
-          <span className="font-normal text-muted" data-testid="import-chapter-count">
-            ({draft.chapters.length})
-          </span>
+          <Trans>
+            Chapters{' '}
+            <span className="font-normal text-muted" data-testid="import-chapter-count">
+              ({chapterCount})
+            </span>
+          </Trans>
         </legend>
         {hasPictures && (
           <PictureSummary
@@ -855,7 +889,7 @@ function Review({
         </ol>
         {draft.chapters.length === 0 && (
           <p className="mt-3 text-[14px] text-muted" data-testid="import-no-chapters">
-            Every chapter has been dropped.
+            <Trans>Every chapter has been dropped.</Trans>
           </p>
         )}
       </fieldset>
@@ -873,7 +907,7 @@ function Review({
       <div className="flex flex-wrap items-center gap-3">
         <Button disabled={busy || reading || draft.chapters.length === 0} data-testid="import-save">
           {busy && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
-          Save to my shelf
+          <Trans>Save to my shelf</Trans>
         </Button>
         <Button
           type="button"
@@ -882,11 +916,11 @@ function Review({
           onClick={onCancel}
           data-testid="import-choose-another"
         >
-          Choose another file
+          <Trans>Choose another file</Trans>
         </Button>
         {saving && (
           <p role="status" className="text-[14px] text-muted" data-testid="import-saving">
-            {savingText(saving)}
+            {t(savingText(saving))}
           </p>
         )}
       </div>
@@ -894,21 +928,33 @@ function Review({
   )
 }
 
-function reasonText(reason: LeftOutReason, n: number, imageBytesLeft: number, userPictureBytes: number): string {
-  const count = n.toLocaleString('en-GB')
+const maxPictures = MAX_BOOK_IMAGES
+
+function reasonText(
+  reason: LeftOutReason,
+  n: number,
+  imageBytesLeft: number,
+  userPictureBytes: number,
+  locale: string,
+  size: (bytes: number) => string,
+): MessageDescriptor {
+  const count = countText(n, locale)
   switch (reason) {
     case 'remote':
-      return `${count} from the web (Folio doesn’t fetch them)`
+      return msg`${count} from the web (Folio doesn’t fetch them)`
     case 'large':
-      return `${count} too large, even shrunk`
+      return msg`${count} too large, even shrunk`
     case 'unreadable':
-      return `${count} couldn’t be read`
+      return msg`${count} couldn’t be read`
     case 'missing':
-      return `${count} not in the file`
+      return msg`${count} not in the file`
     case 'book':
-      return `${count} past this book’s limit of ${MAX_BOOK_IMAGES} pictures or 30 MB`
-    case 'room':
-      return `${count} past the room left in your library (${formatBytes(imageBytesLeft)} of ${formatBytes(userPictureBytes)})`
+      return msg`${count} past this book’s limit of ${maxPictures} pictures or 30 MB`
+    case 'room': {
+      const left = size(imageBytesLeft)
+      const room = size(userPictureBytes)
+      return msg`${count} past the room left in your library (${left} of ${room})`
+    }
   }
 }
 
@@ -923,6 +969,7 @@ function PictureSummary({
   imageBytesLeft: number
   userPictureBytes: number
 }) {
+  const { t, i18n } = useLingui()
   if (reading)
     return (
       <p
@@ -931,26 +978,37 @@ function PictureSummary({
         data-testid="import-pictures-reading"
       >
         <LoaderCircle className="size-4 animate-spin" aria-hidden />
-        Reading pictures…
+        <Trans>Reading pictures…</Trans>
       </p>
     )
   const reasons = LEFT_OUT_REASONS.filter((r) => plan.leftOut[r] > 0)
   const leftOut = reasons.reduce((n, r) => n + plan.leftOut[r], 0)
-  const kept = plural(plan.uploads.length, 'picture')
+  const pictures = plan.uploads.length
+  const left = countText(leftOut, i18n.locale)
   return (
     <div className="mt-1 text-[13.5px] text-muted" data-testid="picture-summary">
-      <p>{leftOut ? `${kept} · ${leftOut.toLocaleString('en-GB')} left out` : kept}</p>
+      <p>
+        {leftOut
+          ? t`${plural(pictures, { one: '# picture', other: '# pictures' })} · ${left} left out`
+          : t`${plural(pictures, { one: '# picture', other: '# pictures' })}`}
+      </p>
       {leftOut > 0 && (
         <details className="mt-1">
           <summary
             className="cursor-pointer text-ink underline-offset-2 hover:underline"
             data-testid="import-pictures-why"
           >
-            Why?
+            <Trans>Why?</Trans>
           </summary>
           <ul className="mt-1 list-disc space-y-0.5 pl-5">
             {reasons.map((r) => (
-              <li key={r}>{reasonText(r, plan.leftOut[r], imageBytesLeft, userPictureBytes)}</li>
+              <li key={r}>
+                {t(
+                  reasonText(r, plan.leftOut[r], imageBytesLeft, userPictureBytes, i18n.locale, (bytes) =>
+                    byteSize(i18n, bytes),
+                  ),
+                )}
+              </li>
             ))}
           </ul>
         </details>
@@ -998,7 +1056,8 @@ export function CoverAndDetails<T extends ReviewBook>({
   onCover: (cover: ReviewCover | null) => void
   onChange: (draft: T) => void
 }) {
-  const [problem, setProblem] = useState<string | null>(null)
+  const { t, i18n } = useLingui()
+  const [problem, setProblem] = useState<MessageDescriptor | null>(null)
   const [drawing, setDrawing] = useState(false)
   const url = useObjectUrl(cover?.blob ?? null)
   const details = draft.details
@@ -1012,7 +1071,7 @@ export function CoverAndDetails<T extends ReviewBook>({
     void drawCover(new Blob([bytes], { type: source.info.type })).then((drawn) => {
       if (!live) return
       if ('problem' in drawn)
-        setProblem('This file’s cover couldn’t be read. Choose an image or keep the generated cover.')
+        setProblem(msg`This file’s cover couldn’t be read. Choose an image or keep the generated cover.`)
       else onCover({ ...drawn, from: source.from })
     })
     return () => {
@@ -1025,14 +1084,15 @@ export function CoverAndDetails<T extends ReviewBook>({
     const drawn = await drawCover(file)
     setDrawing(false)
     if ('problem' in drawn) {
-      setProblem(IMAGE_PROBLEM_TEXT[drawn.problem])
+      setProblem(IMAGE_PROBLEMS[drawn.problem])
       return
     }
     setProblem(null)
     onCover({ ...drawn, from: 'upload' })
   }
 
-  const descriptionLength = (details.description ?? '').length
+  const typed = countText((details.description ?? '').length, i18n.locale)
+  const most = countText(DESCRIPTION_MAX, i18n.locale)
   /** The number as typed, so "1." can be on its way to "1.5"; the draft holds what it parses to, or null. */
   const [seriesNumber, setSeriesNumber] = useState(
     details.seriesNumber === null ? '' : seriesNumberText(details.seriesNumber),
@@ -1041,25 +1101,27 @@ export function CoverAndDetails<T extends ReviewBook>({
   return (
     <fieldset disabled={busy} className="space-y-5">
       <legend className="text-[16px] font-semibold text-ink">
-        <h4>Cover and details</h4>
+        <h4>
+          <Trans>Cover and details</Trans>
+        </h4>
       </legend>
       <CoverChooser
         title={draft.title}
         author={draft.author}
         style={privateCover(draft.title)}
         cover={cover && url ? { src: url, width: cover.width, height: cover.height } : null}
-        sourceText={coverSourceText(cover?.from ?? null)}
+        sourceText={t(coverSource(cover?.from ?? null))}
         onChoose={(file) => void choose(file)}
         onGenerated={() => {
           setProblem(null)
           onCover(null)
         }}
-        busy={drawing ? 'Reading the image…' : null}
-        error={problem}
+        busy={drawing ? t`Reading the image…` : null}
+        error={problem && t(problem)}
       />
       <div>
         <label htmlFor="review-description" className="block text-[14px] font-medium text-ink">
-          Description
+          <Trans>Description</Trans>
         </label>
         <textarea
           id="review-description"
@@ -1076,13 +1138,15 @@ export function CoverAndDetails<T extends ReviewBook>({
           className="mt-1 text-[13px] text-muted tabular"
           data-testid="import-description-count"
         >
-          {descriptionLength.toLocaleString('en-GB')} of {DESCRIPTION_MAX.toLocaleString('en-GB')}
+          <Trans>
+            {typed} of {most}
+          </Trans>
         </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-[1fr_1fr_120px]">
         <div>
           <label htmlFor="review-isbn" className="block text-[14px] font-medium text-ink">
-            ISBN
+            <Trans>ISBN</Trans>
           </label>
           <input
             id="review-isbn"
@@ -1101,12 +1165,12 @@ export function CoverAndDetails<T extends ReviewBook>({
               className="mt-1 text-[13px] text-red-700 dark:text-red-300"
               data-testid="import-isbn-error"
             >
-              {BAD_ISBN}
+              {t(BAD_ISBN)}
             </p>
           )}
         </div>
         <label className="block text-[14px] font-medium text-ink">
-          Publisher
+          <Trans>Publisher</Trans>
           <input
             maxLength={PUBLISHER_MAX}
             value={details.publisher ?? ''}
@@ -1116,7 +1180,7 @@ export function CoverAndDetails<T extends ReviewBook>({
           />
         </label>
         <label className="block text-[14px] font-medium text-ink">
-          Year
+          <Trans>Year</Trans>
           <input
             inputMode="numeric"
             maxLength={4}
@@ -1132,7 +1196,7 @@ export function CoverAndDetails<T extends ReviewBook>({
       </div>
       <div className="grid gap-4 sm:grid-cols-[1fr_100px]">
         <label className="block text-[14px] font-medium text-ink">
-          Series
+          <Trans>Series</Trans>
           <input
             maxLength={SERIES_MAX}
             value={details.series ?? ''}
@@ -1143,7 +1207,7 @@ export function CoverAndDetails<T extends ReviewBook>({
         </label>
         <div>
           <label htmlFor="review-series-number" className="block text-[14px] font-medium text-ink">
-            Number in series
+            <Trans>Number in series</Trans>
           </label>
           <input
             id="review-series-number"
@@ -1168,7 +1232,7 @@ export function CoverAndDetails<T extends ReviewBook>({
           className="-mt-3 text-[13px] text-red-700 dark:text-red-300"
           data-testid="import-series-number-error"
         >
-          Write a number, such as 2 or 1.5.
+          <Trans>Write a number, such as 2 or 1.5.</Trans>
         </p>
       )}
     </fieldset>
@@ -1203,7 +1267,7 @@ function ChapterRow({ index, chapter, words, previewing, onRename, onPreview, on
       </span>
       <div className="min-w-[180px] flex-1">
         <label htmlFor={id} className="sr-only">
-          Chapter {chapterNumber} title
+          <Trans>Chapter {chapterNumber} title</Trans>
         </label>
         <input
           id={id}
@@ -1220,7 +1284,7 @@ function ChapterRow({ index, chapter, words, previewing, onRename, onPreview, on
         data-testid="import-chapter-words"
         data-key={chapterNumber}
       >
-        {words.toLocaleString('en')} words
+        <Plural value={words} one="# word" other="# words" />
       </span>
       <div className="flex gap-1.5">
         <button
@@ -1232,7 +1296,9 @@ function ChapterRow({ index, chapter, words, previewing, onRename, onPreview, on
           data-key={chapterNumber}
         >
           <Eye className="size-4" aria-hidden />
-          Preview<span className="sr-only"> chapter {chapterNumber}</span>
+          <Trans>
+            Preview<span className="sr-only"> chapter {chapterNumber}</span>
+          </Trans>
         </button>
         <button
           type="button"
@@ -1243,8 +1309,10 @@ function ChapterRow({ index, chapter, words, previewing, onRename, onPreview, on
           data-key={chapterNumber}
         >
           <Merge className="size-4" aria-hidden />
-          Merge
-          <span className="sr-only"> chapter {chapterNumber} into the one before</span>
+          <Trans>
+            Merge
+            <span className="sr-only"> chapter {chapterNumber} into the one before</span>
+          </Trans>
         </button>
         <button
           type="button"
@@ -1254,7 +1322,9 @@ function ChapterRow({ index, chapter, words, previewing, onRename, onPreview, on
           data-key={chapterNumber}
         >
           <Trash2 className="size-4" aria-hidden />
-          Drop<span className="sr-only"> chapter {chapterNumber}</span>
+          <Trans>
+            Drop<span className="sr-only"> chapter {chapterNumber}</span>
+          </Trans>
         </button>
       </div>
     </li>
@@ -1277,11 +1347,16 @@ function Preview({
   const pages = useMemo(() => previewPages(chapter, context), [chapter, context])
   const [page, setPage] = useState(0)
   const shown = Math.min(page, Math.max(0, pages.length - 1))
+  const chapterNumber = index + 1
+  const pageNumber = shown + 1
+  const pageCount = pages.length
   return (
     <section aria-labelledby="preview-title" className="rounded-xl border border-line bg-r-page p-3 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-3">
         <h3 id="preview-title" className="text-[14px] font-medium text-ink" data-testid="import-preview-label">
-          Preview: chapter {index + 1}, page {shown + 1} of {pages.length}
+          <Trans>
+            Preview: chapter {chapterNumber}, page {pageNumber} of {pageCount}
+          </Trans>
         </h3>
         <div className="flex gap-1.5">
           <button
@@ -1292,7 +1367,9 @@ function Preview({
             data-testid="import-preview-previous"
           >
             <ChevronLeft className="size-4" aria-hidden />
-            <span className="sr-only">Previous page</span>
+            <span className="sr-only">
+              <Trans>Previous page</Trans>
+            </span>
           </button>
           <button
             type="button"
@@ -1302,10 +1379,12 @@ function Preview({
             data-testid="import-preview-next"
           >
             <ChevronRight className="size-4" aria-hidden />
-            <span className="sr-only">Next page</span>
+            <span className="sr-only">
+              <Trans>Next page</Trans>
+            </span>
           </button>
           <button type="button" className={rowButton} onClick={onClose} data-testid="import-preview-close">
-            Close preview
+            <Trans>Close preview</Trans>
           </button>
         </div>
       </div>
@@ -1316,7 +1395,9 @@ function Preview({
       >
         {shown === 0 && (
           <div className="mb-8">
-            <p className="eyebrow font-sans text-r-accent">Chapter {index + 1}</p>
+            <p className="eyebrow font-sans text-r-accent">
+              <Trans>Chapter {chapterNumber}</Trans>
+            </p>
             <p className="mt-3 text-[clamp(26px,1.5em,36px)] leading-[1.15] font-medium text-r-ink">{chapter.title}</p>
             <div className="mt-6 h-[2px] w-16 bg-r-accent" aria-hidden />
           </div>

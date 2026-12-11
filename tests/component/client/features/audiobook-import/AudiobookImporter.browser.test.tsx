@@ -7,7 +7,7 @@ import chapter1Url from '../../../../fixtures/audio/chapter-1.mp3?url'
 import chapter2Url from '../../../../fixtures/audio/chapter-2.mp3?url'
 import chapter3Url from '../../../../fixtures/audio/chapter-3.mp3?url'
 import threeChaptersUrl from '../../../../fixtures/audio/three-chapters.m4b?url'
-import { type TestLocale, visibleText } from '../../../../support/client/i18n'
+import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
 
 const realFetch = globalThis.fetch.bind(globalThis)
@@ -190,6 +190,16 @@ describe('AudiobookImporter’s text', () => {
     async (_state, act) => {
       await show(act, 'en')
       expect(visibleText(document.body)).toMatchSnapshot()
+    },
+    30_000,
+  )
+
+  /** Folio's name stays as it is. */
+  it.each(STATES)(
+    'leaves no English in the pseudo-locale: %s',
+    async (_state, act) => {
+      await show(act, 'en-XA')
+      expect(untranslatedWords(visibleText(document.body), ['Folio'])).toEqual([])
     },
     30_000,
   )

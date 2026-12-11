@@ -1,8 +1,20 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Notice } from '~/client/features/account/ui'
-import { formatDuration } from '~/client/lib/format'
-import { fileSize } from '~/shared/content/private-book'
+import { fileSizeMessage } from '~/client/features/book-details/book-facts'
+import { byteSize } from '~/client/lib/byte-size'
+import { intlLocale } from '~/shared/i18n/intl-locale'
 import type { EpubOverlay } from '~/shared/import/epub'
-import { type NarrationCheck, type NarrationProgress, narrationText } from './overlay-import'
+import { countText } from './import-problems'
+import { durationText } from './length-text'
+import {
+  type NarrationCheck,
+  type NarrationProgress,
+  type NarrationReason,
+  narrationReason,
+  narrationText,
+} from './overlay-import'
 import { StatusLine } from './StatusLine'
 
 /** A narrated EPUB's narration in the review: the EPUB's overlay, whether it can be imported, and the reader's choice. */
@@ -30,19 +42,22 @@ export function NarrationNote({
   disabled: boolean
   onKeep: (keep: boolean) => void
 }) {
+  const { t, i18n } = useLingui()
   const { overlay, check, keep } = narration
+  const length = t(durationText(overlay.durationMs))
+  const size = (bytes: number) => byteSize(i18n, bytes)
   return (
     <section aria-labelledby="import-overlay-title" className="grid gap-2 rounded-xl border border-line p-4">
       <h4 id="import-overlay-title" className="text-[14px] font-medium text-ink">
-        Narration
+        <Trans>Narration</Trans>
       </h4>
       {check ? (
         <p className="text-[14px] leading-relaxed text-muted" data-testid="import-overlay">
-          {narrationText(overlay.durationMs, check)}
+          {t(narrationText(length, check, t, size))}
         </p>
       ) : (
         <StatusLine testId="import-overlay-checking">
-          Narrated: {formatDuration(overlay.durationMs)}. Checking its audio…
+          <Trans>Narrated: {length}. Checking its audio…</Trans>
         </StatusLine>
       )}
       {check?.kind === 'ready' && (
@@ -55,58 +70,79 @@ export function NarrationNote({
             className="size-5 shrink-0 accent-[var(--color-accent-fill)]"
             data-testid="import-overlay-keep"
           />
-          Import the narration too
+          <Trans>Import the narration too</Trans>
         </label>
       )}
     </section>
   )
 }
 
-function progressText(progress: NarrationProgress): string {
+/** What importing the narration is busy with; `size` writes a number of bytes as the page does. */
+function progressText(progress: NarrationProgress, locale: string, size: (bytes: number) => string): MessageDescriptor {
   switch (progress.step) {
-    case 'reading':
-      return `Reading the narration… ${progress.done.toLocaleString('en-GB')} of ${progress.total.toLocaleString('en-GB')} files`
-    case 'uploading':
-      return `Uploading the narration… ${fileSize(progress.sent)} of ${fileSize(progress.total)}`
+    case 'reading': {
+      const done = countText(progress.done, locale)
+      const total = countText(progress.total, locale)
+      return msg`Reading the narration… ${done} of ${total} files`
+    }
+    case 'uploading': {
+      const sent = size(progress.sent)
+      const total = size(progress.total)
+      return msg`Uploading the narration… ${sent} of ${total}`
+    }
     case 'checking':
-      return 'Checking the narration…'
+      return msg`Checking the narration…`
     case 'placing':
-      return 'Finding each narrated sentence in the book…'
+      return msg`Finding each narrated sentence in the book…`
   }
 }
 
 /** What importing the narration is busy with, once the book itself is saved. */
 export function NarrationStatus({ progress }: { progress: NarrationProgress }) {
+  const { t, i18n } = useLingui()
+  const size = (bytes: number) => t(fileSizeMessage(bytes, intlLocale(i18n.locale)))
   return (
     <div className="grid gap-3 rounded-xl border border-line bg-surface p-4">
-      <p className="text-[14px] text-muted">The book is saved. Its narration is being imported as an audiobook.</p>
-      <StatusLine testId="import-narration-status">{progressText(progress)}</StatusLine>
+      <p className="text-[14px] text-muted">
+        <Trans>The book is saved. Its narration is being imported as an audiobook.</Trans>
+      </p>
+      <StatusLine testId="import-narration-status">{t(progressText(progress, i18n.locale, size))}</StatusLine>
       {progress.step === 'uploading' && (
-        <progress
-          aria-label="Uploading the narration"
-          aria-valuetext={`${fileSize(progress.sent)} of ${fileSize(progress.total)}`}
-          max={progress.total || 1}
-          value={progress.sent}
-          className="h-2 w-full overflow-hidden rounded-full accent-accent"
-        />
+        <UploadBar sent={size(progress.sent)} total={size(progress.total)} value={progress.sent} max={progress.total} />
       )}
     </div>
   )
 }
 
+/** The narration's upload as a bar, read out as how much of it has gone. */
+function UploadBar({ sent, total, value, max }: { sent: string; total: string; value: number; max: number }) {
+  const { t } = useLingui()
+  return (
+    <progress
+      aria-label={t`Uploading the narration`}
+      aria-valuetext={t`${sent} of ${total}`}
+      max={max || 1}
+      value={value}
+      className="h-2 w-full overflow-hidden rounded-full accent-accent"
+    />
+  )
+}
+
 /** The book was saved, but its narration wasn't: why, and the way to the book. */
-export function NarrationFailed({ ebookId, reason }: { ebookId: string; reason: string }) {
+export function NarrationFailed({ ebookId, reason }: { ebookId: string; reason: NarrationReason }) {
+  const { t, i18n } = useLingui()
+  const why = t(narrationReason(reason, (bytes) => byteSize(i18n, bytes)))
   return (
     <div className="grid justify-items-start gap-3">
       <Notice kind="error" data-testid="import-narration-failed">
-        The book was imported, but its narration wasn’t. {reason} Import the file again to try once more.
+        <Trans>The book was imported, but its narration wasn’t. {why} Import the file again to try once more.</Trans>
       </Notice>
       <a
         href={`/account/books/${encodeURIComponent(ebookId)}?status=imported`}
         className="inline-flex h-11 items-center rounded-xl bg-accent-fill px-5 text-[15px] font-semibold text-on-accent hover:brightness-105 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:outline-none"
         data-testid="import-narration-book"
       >
-        Open the book
+        <Trans>Open the book</Trans>
       </a>
     </div>
   )

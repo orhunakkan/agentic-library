@@ -22,7 +22,7 @@ import { LANGUAGE_TAG, type SourceCover } from '~/shared/import/blocks'
 import { type BookDetails, cleanDescription, NO_DETAILS } from '~/shared/import/details'
 import { sniffImage } from '~/shared/import/image'
 import type { InstanceLimits } from '~/shared/limits/limits'
-import { type AudiobookProblem, problem } from './audiobook-problems'
+import { type AudiobookProblem, problem, READ_REASONS } from './audiobook-problems'
 
 export class AudiobookReadError extends Error {
   name = 'AudiobookReadError'
@@ -77,7 +77,7 @@ async function kindOf(file: File): Promise<{ type: AudioFileType; soundless: boo
   if (sniffed === 'mp3') return { type: 'mp3', soundless: false }
   const sound = await mp4Audio(blobRange(file), file.size)
   if (sound === 'drm') return fail(problem('drm'))
-  if (sound === 'other') return fail({ code: 'unreadable', reason: 'its sound isn’t AAC' })
+  if (sound === 'other') return fail({ code: 'unreadable', reason: READ_REASONS.notAac })
   return { type: 'mp4', soundless: sound === 'none' }
 }
 
@@ -94,13 +94,13 @@ async function readFile(file: File, parse: Parse): Promise<FileRead> {
   } catch (error) {
     return fail({
       code: 'unreadable',
-      reason: error instanceof Error && error.message ? error.message : 'unknown error',
+      reason: error instanceof Error && error.message ? error.message : READ_REASONS.unknown,
     })
   }
-  if (soundless) return fail({ code: 'unreadable', reason: 'it has no sound track' })
+  if (soundless) return fail({ code: 'unreadable', reason: READ_REASONS.noSound })
   const durationMs = Math.round((metadata.format.duration ?? 0) * 1000)
   if (!Number.isFinite(durationMs) || durationMs < MIN_FILE_MS)
-    return fail({ code: 'unreadable', reason: 'its length couldn’t be read' })
+    return fail({ code: 'unreadable', reason: READ_REASONS.noLength })
   const chapters = (metadata.format.chapters ?? []).map((c) => ({
     title: c.title ?? '',
     startMs: (c.start / (c.timeScale ?? 1)) * 1000,

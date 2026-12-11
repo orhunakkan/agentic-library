@@ -1,9 +1,19 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import type { DraftBook } from '~/shared/import/blocks'
-import { type ChapterProblem, ImportError, sourceKind, UNKNOWN_FILE_TEXT } from '~/shared/import/draft'
+import { type ChapterProblem, ImportError, sourceKind } from '~/shared/import/draft'
 import { IMPORTS_PER_HOUR, MAX_SOURCE_BYTES } from '~/shared/import/limits'
 import type { KoreaderSource } from '~/shared/koreader/source'
 import type { ImportProblem, Refusal } from './import-client'
-import { bookQuotaText, importSaveText, READ_FAILED, SAVE_FAILED, SOURCE_TOO_LARGE } from './import-problems'
+import {
+  bookQuotaText,
+  importFileText,
+  importSaveText,
+  READ_FAILED,
+  SAVE_FAILED,
+  SOURCE_TOO_LARGE,
+  UNKNOWN_FILE,
+} from './import-problems'
 import type { PreparedDraft } from './prepare-draft'
 import { type PrivateBookSteps, type SaveProgress, savePrivateBook } from './private-book-save'
 
@@ -12,8 +22,8 @@ export type QueueState =
   | { kind: 'reading' }
   | { kind: 'saving'; progress: SaveProgress }
   | { kind: 'imported'; id: string; title: string }
-  | { kind: 'refused'; message: string }
-  | { kind: 'held'; message: string; retryAt?: string }
+  | { kind: 'refused'; message: MessageDescriptor }
+  | { kind: 'held'; message: MessageDescriptor; retryAt?: string }
 
 export interface QueueItem {
   key: string
@@ -31,6 +41,8 @@ export interface QueueRead {
 }
 
 export interface QueueSteps {
+  /** The page's locale, which writes the numbers and times in what the queue says. */
+  locale: string
   /** The picture room left in the library when the queue starts; each saved book's pictures are taken off it. */
   imageBytesLeft: number
   read(file: File): Promise<QueueRead>
@@ -38,10 +50,12 @@ export interface QueueSteps {
   book: PrivateBookSteps<Refusal<ImportProblem>>
 }
 
-/** Why a file past the hourly limit wasn't queued: it would only wait an hour. */
-export const TOO_MANY_TEXT = `At most ${IMPORTS_PER_HOUR} books can be imported at once. Choose this one again later.`
+const books = IMPORTS_PER_HOUR
 
-const refused = (message: string): QueueState => ({ kind: 'refused', message })
+/** Why a file past the hourly limit wasn't queued: it would only wait an hour. */
+export const TOO_MANY_TEXT = msg`At most ${books} books can be imported at once. Choose this one again later.`
+
+const refused = (message: MessageDescriptor): QueueState => ({ kind: 'refused', message })
 
 /**
  * Lists the files chosen, in order. A file the importer can't read, or too large, is refused at once, with the
@@ -54,7 +68,7 @@ export function queueFiles(
   const room = Math.max(0, maxBooks - bookCount)
   let queued = 0
   const stateOf = (file: File): QueueState => {
-    if (!sourceKind(file.name)) return refused(UNKNOWN_FILE_TEXT)
+    if (!sourceKind(file.name)) return refused(UNKNOWN_FILE)
     if (file.size > MAX_SOURCE_BYTES) return refused(SOURCE_TOO_LARGE)
     if (queued >= room) return refused(bookQuotaText(maxBooks))
     if (queued >= IMPORTS_PER_HOUR) return refused(TOO_MANY_TEXT)
@@ -98,11 +112,11 @@ export async function runQueue(
         read = await steps.read(file)
         prepared = await steps.prepare(read.draft, imageBytesLeft)
       } catch (error) {
-        set(key, refused(error instanceof ImportError ? error.message : READ_FAILED))
+        set(key, refused(error instanceof ImportError ? importFileText(error.problem, steps.locale) : READ_FAILED))
         return false
       }
       if (!prepared.ok) {
-        set(key, refused(importSaveText(prepared)))
+        set(key, refused(importSaveText(prepared, steps.locale)))
         return false
       }
       const draft = { ...prepared.draft, koreader: read.koreader ?? null }
@@ -118,7 +132,7 @@ export async function runQueue(
         set(key, { kind: 'imported', id: saved.id, title: draft.book.title })
         return false
       }
-      const message = importSaveText(saved)
+      const message = importSaveText(saved, steps.locale)
       if (saved.at === 'start' && saved.refused.problem === 'rate') {
         const { retryAt } = saved.refused
         set(key, retryAt ? { kind: 'held', message, retryAt } : { kind: 'held', message }, true)

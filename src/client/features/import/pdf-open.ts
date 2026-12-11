@@ -120,7 +120,7 @@ function readError(error: unknown, signal?: AbortSignal): unknown {
   if (signal?.aborted) return signal.reason
   if (error instanceof ImportError) return error
   const message = error instanceof Error ? error.message : String(error)
-  return new ImportError(`This file couldn’t be read: ${message}.`)
+  return new ImportError(`This file couldn’t be read: ${message}.`, { code: 'unreadable', reason: message })
 }
 
 let workerSet = false
@@ -212,7 +212,7 @@ export async function openPdf(fileName: string, bytes: Uint8Array, options: Open
     return {
       ...first,
       reread: async (overrides, step = {}) => {
-        if (!source) throw new ImportError('This PDF has been closed. Choose the file again.')
+        if (!source) throw new ImportError('This PDF has been closed. Choose the file again.', { code: 'pdf-closed' })
         try {
           return await layOut(source, overrides, step)
         } catch (error) {

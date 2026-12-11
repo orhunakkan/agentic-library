@@ -1,9 +1,13 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { createFileRoute, redirect, useNavigate, useRouter } from '@tanstack/react-router'
 import { BookOpen, Headphones } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { BookCover } from '~/client/components/BookCover'
 import { AccountPage, Button, DateTime, Notice, Section } from '~/client/features/account/ui'
+import { lengthMessage } from '~/client/features/book-details/book-facts'
 import { FreeBooks } from '~/client/features/gutenberg/FreeBooks'
 import { bookQuotaText } from '~/client/features/import/import-problems'
 import type { CoverRefusal } from '~/client/features/import/private-book-save'
@@ -14,7 +18,7 @@ import { forgetUnlistedCopies } from '~/client/features/offline/reconcile'
 import { useMounted } from '~/client/lib/use-mounted'
 import { getMyBooksPage } from '~/server/account-functions'
 import { handleBooksForm } from '~/server/book-actions'
-import { formatLength } from '~/shared/audiobooks/chapters'
+import { pageI18n } from '~/shared/i18n/catalogs'
 import { SITE_NAME } from '~/shared/lib/site'
 import { SHARED_TOO_LARGE } from '~/shared/share/stash'
 import { isUuid } from '~/shared/uuid'
@@ -36,16 +40,16 @@ type SharedPick = { file: File } | { problem: 'gone' | 'too-large' }
 const STATUSES = ['imported', 'deleted'] as const
 const ERRORS = ['missing', 'invalid', 'unavailable'] as const
 
-const ERROR_TEXT: Record<NonNullable<BooksSearch['error']>, string> = {
-  missing: 'That book wasn’t found. It may have been deleted already.',
-  invalid: 'That request wasn’t understood. Try again.',
-  unavailable: 'Something went wrong. Try again in a few minutes.',
+const ERROR_TEXT: Record<NonNullable<BooksSearch['error']>, MessageDescriptor> = {
+  missing: msg`That book wasn’t found. It may have been deleted already.`,
+  invalid: msg`That request wasn’t understood. Try again.`,
+  unavailable: msg`Something went wrong. Try again in a few minutes.`,
 }
 
 /** Why a free book can't be imported just now: the library is full, or the importer is busy with another book. */
-function freeBookBlocked(importing: boolean, bookCount: number, maxBooks: number): string | undefined {
+function freeBookBlocked(importing: boolean, bookCount: number, maxBooks: number): MessageDescriptor | undefined {
   if (bookCount >= maxBooks) return bookQuotaText(maxBooks)
-  return importing ? 'Finish the import above first, then choose another book.' : undefined
+  return importing ? msg`Finish the import above first, then choose another book.` : undefined
 }
 
 export const Route = createFileRoute('/account/books/')({
@@ -62,7 +66,12 @@ export const Route = createFileRoute('/account/books/')({
     if (!context.viewer) throw redirect({ to: '/login', search: { next: location.href } })
   },
   loader: () => getMyBooksPage(),
-  head: () => ({ meta: [{ title: `My books | ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }] }),
+  head: ({ match }) => ({
+    meta: [
+      { title: `${pageI18n(match.context)._(msg`My books`)} | ${SITE_NAME}` },
+      { name: 'robots', content: 'noindex' },
+    ],
+  }),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   server: { handlers: { POST: ({ request }) => handleBooksForm(request) } },
   component: BooksScreen,
@@ -81,6 +90,7 @@ function BooksScreen() {
     mailFiles,
     mailOffer,
   } = Route.useLoaderData()
+  const { t } = useLingui()
   const { status, error, shared } = Route.useSearch()
   const navigate = useNavigate({ from: '/account/books/' })
   const router = useRouter()
@@ -116,6 +126,7 @@ function BooksScreen() {
     setOffer({ file, key: `mail:${mailId}:${Date.now()}`, mailId })
     document.getElementById('import')?.scrollIntoView({ block: 'start' })
   }
+  const freeBlocked = freeBookBlocked(importing, bookCount, limits.books)
   const sharedFile = sharedPick && 'file' in sharedPick ? { file: sharedPick.file, key: 'shared' } : undefined
 
   const imported = async (id: string, cover?: CoverRefusal, source?: File) => {
@@ -129,45 +140,45 @@ function BooksScreen() {
 
   return (
     <AccountPage
-      eyebrow="Account"
-      title="My books"
+      eyebrow={t`Account`}
+      title={t`My books`}
       titleTestId="my-books-title"
-      lead="Import your own EPUB, PDF, Markdown, text, HTML, Word and FictionBook books, and M4B and MP3 audiobooks, and read or listen to them here."
+      lead={t`Import your own EPUB, PDF, Markdown, text, HTML, Word and FictionBook books, and M4B and MP3 audiobooks, and read or listen to them here.`}
       nav
     >
       {status === 'imported' && (
         <Notice kind="success" data-testid="my-books-imported">
-          Book imported. It’s on your shelf.
+          <Trans>Book imported. It’s on your shelf.</Trans>
         </Notice>
       )}
       {status === 'deleted' && (
         <Notice kind="success" data-testid="my-books-deleted">
-          Book deleted.
+          <Trans>Book deleted.</Trans>
         </Notice>
       )}
       {error && (
         <Notice kind="error" data-testid="my-books-error">
-          {ERROR_TEXT[error]}
+          {t(ERROR_TEXT[error])}
         </Notice>
       )}
 
       {hydrated && (
         <MailFiles
           items={mailFiles}
-          importBlocked={importing ? 'Finish the import below first, then choose another book.' : undefined}
+          importBlocked={importing ? t`Finish the import below first, then choose another book.` : undefined}
           onFile={offerMailFile}
         />
       )}
 
-      <Section id="import" title="Import a book">
+      <Section id="import" title={t`Import a book`}>
         <p className="text-[14.5px] leading-relaxed text-muted">
-          Import only books you have the right to read. Imported books are private to your account.
+          <Trans>Import only books you have the right to read. Imported books are private to your account.</Trans>
         </p>
         {hydrated ? (
           <Suspense
             fallback={
               <p className="mt-4 text-[14.5px] text-muted" data-testid="import-loading">
-                Loading the importer…
+                <Trans>Loading the importer…</Trans>
               </p>
             }
           >
@@ -188,120 +199,153 @@ function BooksScreen() {
           </Suspense>
         ) : (
           <p className="mt-4 text-[14.5px] font-medium text-ink" data-testid="import-needs-javascript">
-            Importing needs JavaScript.
+            <Trans>Importing needs JavaScript.</Trans>
           </p>
         )}
         {mailOffer && (
           <p className="mt-4 text-[14px] text-muted" data-testid="mail-offer">
-            You can also email a book file to your Folio address. Get one on{' '}
-            <AppLink
-              href="/account/articles"
-              data-testid="mail-offer-articles"
-              className="font-semibold text-ink underline decoration-line underline-offset-4 transition hover:decoration-accent"
-            >
-              Articles
-            </AppLink>
-            .
+            <Trans>
+              You can also email a book file to your Folio address. Get one on{' '}
+              <AppLink
+                href="/account/articles"
+                data-testid="mail-offer-articles"
+                className="font-semibold text-ink underline decoration-line underline-offset-4 transition hover:decoration-accent"
+              >
+                Articles
+              </AppLink>
+              .
+            </Trans>
           </p>
         )}
       </Section>
 
       {freeBooks &&
         (hydrated ? (
-          <FreeBooks onFile={offerFreeBook} importBlocked={freeBookBlocked(importing, bookCount, limits.books)} />
+          <FreeBooks onFile={offerFreeBook} importBlocked={freeBlocked && t(freeBlocked)} />
         ) : (
-          <Section id="free-books" title="Free public-domain books">
+          <Section id="free-books" title={t`Free public-domain books`}>
             <p className="text-[14.5px] font-medium text-ink" data-testid="free-books-needs-javascript">
-              Searching needs JavaScript.
+              <Trans>Searching needs JavaScript.</Trans>
             </p>
           </Section>
         ))}
 
-      <Section id="books" title="Your books">
+      <Section id="books" title={t`Your books`}>
         {books.length === 0 ? (
           <p className="text-[14.5px] text-muted" data-testid="my-books-empty">
-            No books yet. Imported books appear here and on your shelf in the Library.
+            <Trans>No books yet. Imported books appear here and on your shelf in the Library.</Trans>
             {freeBooks && (
               <>
                 {' '}
-                Or{' '}
-                <a
-                  href="#free-books"
-                  data-testid="my-books-free-books"
-                  className="font-semibold text-ink underline decoration-line underline-offset-4 transition hover:decoration-accent"
-                >
-                  find a free public-domain book
-                </a>
-                .
+                <Trans>
+                  Or{' '}
+                  <a
+                    href="#free-books"
+                    data-testid="my-books-free-books"
+                    className="font-semibold text-ink underline decoration-line underline-offset-4 transition hover:decoration-accent"
+                  >
+                    find a free public-domain book
+                  </a>
+                  .
+                </Trans>
               </>
             )}
           </p>
         ) : (
           <ul className="divide-y divide-line">
             {books.map((book) => (
-              <li
-                key={book.id}
-                className="flex flex-wrap items-start gap-3 py-3 first:pt-0 last:pb-0"
-                data-testid="my-books-row"
-                data-key={book.id}
-              >
-                <BookCover
-                  title={book.title}
-                  author={book.author}
-                  cover={book.cover}
-                  image={book.image}
-                  className="w-10 shrink-0 rounded-md"
-                />
-                <div className="min-w-0 flex-[1_1_180px] text-[14.5px]">
-                  <AppLink
-                    href={book.href}
-                    preload={false}
-                    data-testid="my-books-open"
-                    data-key={book.id}
-                    className="font-medium break-words text-ink transition hover:text-accent"
-                  >
-                    {book.title}
-                  </AppLink>
-                  <p className="text-muted">
-                    {book.author} · {book.chapterCount} {book.chapterCount === 1 ? 'chapter' : 'chapters'} · imported{' '}
-                    <DateTime iso={book.importedAt} />
-                  </p>
-                  {book.audioMs !== null && <p className="text-muted">Audiobook · {formatLength(book.audioMs)}</p>}
-                </div>
-                <AppLink
-                  href={book.readHref}
-                  preload={false}
-                  data-testid="my-books-read"
-                  data-key={book.id}
-                  className="inline-flex h-12 items-center gap-2 rounded-xl border border-line bg-surface px-5 text-[15px] font-semibold text-ink transition hover:border-accent-line hover:bg-panel"
-                >
-                  {book.audioMs !== null ? (
-                    <>
-                      <Headphones className="size-4" aria-hidden />
-                      Listen<span className="sr-only"> to {book.title}</span>
-                    </>
-                  ) : (
-                    <>
-                      <BookOpen className="size-4" aria-hidden />
-                      Read<span className="sr-only"> {book.title}</span>
-                    </>
-                  )}
-                </AppLink>
-                <form method="post" action="/account/books">
-                  <input type="hidden" name="intent" value="delete" />
-                  <input type="hidden" name="id" value={book.id} />
-                  <Button variant="danger" data-testid="my-books-delete" data-key={book.id}>
-                    Delete<span className="sr-only"> {book.title}</span>
-                  </Button>
-                </form>
-              </li>
+              <BookRow key={book.id} book={book} />
             ))}
           </ul>
         )}
         <p className="mt-5 text-[13.5px] text-muted">
-          Deleted books are removed at once. Nightly backups keep a copy for up to eight months.
+          <Trans>Deleted books are removed at once. Nightly backups keep a copy for up to eight months.</Trans>
         </p>
       </Section>
     </AccountPage>
+  )
+}
+
+type ListedBook = ReturnType<typeof Route.useLoaderData>['books'][number]
+
+/** A book on the list: its cover, title, facts, and the ways to read or listen to it and to delete it. */
+function BookRow({ book }: { book: ListedBook }) {
+  const { title, author } = book
+  const chapters = book.chapterCount
+  return (
+    <li
+      className="flex flex-wrap items-start gap-3 py-3 first:pt-0 last:pb-0"
+      data-testid="my-books-row"
+      data-key={book.id}
+    >
+      <BookCover
+        title={title}
+        author={author}
+        cover={book.cover}
+        image={book.image}
+        className="w-10 shrink-0 rounded-md"
+      />
+      <div className="min-w-0 flex-[1_1_180px] text-[14.5px]">
+        <AppLink
+          href={book.href}
+          preload={false}
+          data-testid="my-books-open"
+          data-key={book.id}
+          className="font-medium break-words text-ink transition hover:text-accent"
+        >
+          {title}
+        </AppLink>
+        <p className="text-muted">
+          <Trans>
+            {author} · <Plural value={chapters} one="# chapter" other="# chapters" /> · imported{' '}
+            <DateTime iso={book.importedAt} />
+          </Trans>
+        </p>
+        {book.audioMs !== null && <AudioLength ms={book.audioMs} />}
+      </div>
+      <AppLink
+        href={book.readHref}
+        preload={false}
+        data-testid="my-books-read"
+        data-key={book.id}
+        className="inline-flex h-12 items-center gap-2 rounded-xl border border-line bg-surface px-5 text-[15px] font-semibold text-ink transition hover:border-accent-line hover:bg-panel"
+      >
+        {book.audioMs !== null ? (
+          <>
+            <Headphones className="size-4" aria-hidden />
+            <Trans>
+              Listen<span className="sr-only"> to {title}</span>
+            </Trans>
+          </>
+        ) : (
+          <>
+            <BookOpen className="size-4" aria-hidden />
+            <Trans>
+              Read<span className="sr-only"> {title}</span>
+            </Trans>
+          </>
+        )}
+      </AppLink>
+      <form method="post" action="/account/books">
+        <input type="hidden" name="intent" value="delete" />
+        <input type="hidden" name="id" value={book.id} />
+        <Button variant="danger" data-testid="my-books-delete" data-key={book.id}>
+          <Trans>
+            Delete<span className="sr-only"> {title}</span>
+          </Trans>
+        </Button>
+      </form>
+    </li>
+  )
+}
+
+/** An audiobook's length on its row. */
+function AudioLength({ ms }: { ms: number }) {
+  const { t } = useLingui()
+  const length = t(lengthMessage(ms))
+  return (
+    <p className="text-muted">
+      <Trans>Audiobook · {length}</Trans>
+    </p>
   )
 }

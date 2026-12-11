@@ -1,6 +1,7 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
 import { uploadCover } from '~/client/features/book-details/details-client'
 import { isAbort } from '~/client/lib/abort'
-import { formatDuration } from '~/client/lib/format'
 import { post } from '~/client/lib/post'
 import { type AudioFileType, MAX_AUDIO_FILES, SNIFF_BYTES } from '~/shared/audiobooks/limits'
 import {
@@ -22,7 +23,13 @@ import {
   sendChunk,
   startAudiobook,
 } from '../audiobook-import/audiobook-client'
-import { type AudiobookProblem, problem, problemText } from '../audiobook-import/audiobook-problems'
+import {
+  type AudiobookProblem,
+  problem,
+  problemText,
+  READ_REASONS,
+  type SizeText,
+} from '../audiobook-import/audiobook-problems'
 import {
   type AudiobookDraft,
   AudiobookReadError,
@@ -36,7 +43,14 @@ import { pickRefusal } from './pick'
 import type { CoverFrom } from './private-book-save'
 
 /** What becomes of a narrated EPUB's narration: imported, left out as the server takes no audiobooks, or refused. */
-export type NarrationCheck = { kind: 'ready' } | { kind: 'off' } | { kind: 'refused'; reason: string }
+/** Why a narration isn't imported: a message, or an audiobook problem, which the page words with its sizes. */
+export type NarrationReason = MessageDescriptor | AudiobookProblem
+
+/** A reason in the page's language; `size` writes a size as the page does. */
+export const narrationReason = (reason: NarrationReason, size: SizeText): MessageDescriptor =>
+  'code' in reason ? problemText(reason, size) : reason
+
+export type NarrationCheck = { kind: 'ready' } | { kind: 'off' } | { kind: 'refused'; reason: NarrationReason }
 
 export interface NarrationContext {
   audiobooks: boolean
@@ -45,10 +59,12 @@ export interface NarrationContext {
   limits: InstanceLimits
 }
 
-const COMPRESSED = 'Its audio files are compressed inside the EPUB.'
-const TOO_MANY_CLIPS = `It has more than ${MAX_OVERLAY_CLIPS.toLocaleString('en-GB')} narrated sentences.`
+const COMPRESSED = msg`Its audio files are compressed inside the EPUB.`
+const clips = MAX_OVERLAY_CLIPS
+/** A plural with only `other`, so the number is written as the page's locale writes numbers. */
+const TOO_MANY_CLIPS = msg`It has more than ${plural(clips, { other: '# narrated sentences' })}.`
 
-const refused = (reason: string): NarrationCheck => ({ kind: 'refused', reason })
+const refused = (reason: NarrationReason): NarrationCheck => ({ kind: 'refused', reason })
 
 /**
  * Whether a narrated EPUB's audio can be imported as an audiobook, checked before saving as `readAudiobook` checks an
@@ -61,31 +77,38 @@ export async function checkNarration(overlay: EpubOverlay, context: NarrationCon
   const bytes = overlay.audio.reduce((n, a) => n + a.bytes, 0)
   const blobs = overlay.audio.map((a) => a.entry.blob())
   if (blobs.some((blob) => blob === null)) return refused(COMPRESSED)
-  if (overlay.audio.length > MAX_AUDIO_FILES) return refused(problemText(problem('files')))
-  if (bytes > limits.audiobookBytes) return refused(problemText({ code: 'large', max: limits.audiobookBytes }))
-  if (audioBytesUsed + bytes > limits.userAudioBytes)
-    return refused(problemText({ code: 'room', max: limits.userAudioBytes }))
+  if (overlay.audio.length > MAX_AUDIO_FILES) return refused(problem('files'))
+  if (bytes > limits.audiobookBytes) return refused({ code: 'large', max: limits.audiobookBytes })
+  if (audioBytesUsed + bytes > limits.userAudioBytes) return refused({ code: 'room', max: limits.userAudioBytes })
   const books = pickRefusal('book', context.bookCount, limits.books, 2)
   if (books) return refused(books)
   if (overlay.clips.length > MAX_OVERLAY_CLIPS) return refused(TOO_MANY_CLIPS)
   const kinds = new Set<AudioFileType>()
   for (const blob of blobs as Blob[]) {
     const sniffed = sniffAudio(new Uint8Array(await blob.slice(0, SNIFF_BYTES).arrayBuffer()))
-    if (typeof sniffed === 'object') return refused(problemText({ code: 'type', type: sniffed.other }))
-    if (sniffed !== 'mp3' && sniffed !== 'mp4') return refused(problemText(problem(sniffed === 'aax' ? 'aax' : 'drm')))
+    if (typeof sniffed === 'object') return refused({ code: 'type', type: sniffed.other })
+    if (sniffed !== 'mp3' && sniffed !== 'mp4') return refused(problem(sniffed === 'aax' ? 'aax' : 'drm'))
     kinds.add(sniffed)
   }
-  return kinds.size > 1 ? refused('Its audio files aren’t all MP3 or all MP4.') : { kind: 'ready' }
+  return kinds.size > 1 ? refused(msg`Its audio files aren’t all MP3 or all MP4.`) : { kind: 'ready' }
 }
 
-/** The review's note on a narrated EPUB: how long its narration is, and what becomes of it. */
-export function narrationText(durationMs: number, check: NarrationCheck): string {
-  const narrated = `Narrated: ${formatDuration(durationMs)}.`
+/**
+ * The review's note on a narrated EPUB: how long its narration is (`length`, as the page writes it), and what becomes
+ * of it; `translate` and `size` say a refusal's reason in the page's language.
+ */
+export function narrationText(
+  length: string,
+  check: NarrationCheck,
+  translate: (message: MessageDescriptor) => string,
+  size: SizeText,
+): MessageDescriptor {
   if (check.kind === 'ready')
-    return `${narrated} The audio is imported as an audiobook paired with this book, and the sentence being read is marked as it plays.`
+    return msg`Narrated: ${length}. The audio is imported as an audiobook paired with this book, and the sentence being read is marked as it plays.`
   if (check.kind === 'off')
-    return `${narrated} Audiobooks aren’t turned on for this server, so the narration will be left out.`
-  return `${narrated} The narration will be left out: ${check.reason}`
+    return msg`Narrated: ${length}. Audiobooks aren’t turned on for this server, so the narration will be left out.`
+  const reason = translate(narrationReason(check.reason, size))
+  return msg`Narrated: ${length}. The narration will be left out: ${reason}`
 }
 
 const typeOf = (name: string) => (/\.mp3$/i.test(name) ? 'audio/mpeg' : 'audio/mp4')
@@ -210,12 +233,12 @@ export type NarrationProgress =
 
 export type NarrationResult =
   | { ok: true; audiobookId: string; matched: number; total: number }
-  | { ok: false; reason: string }
+  | { ok: false; reason: NarrationReason }
 
 /** Why the narration wasn't imported, for a problem met while reading, starting, uploading or finishing it. */
-function reasonOf(found: AudiobookProblem): string {
-  if (found.code === 'stopped' || found.code === 'interrupted') return 'The upload stopped before it finished.'
-  return problemText(found)
+function reasonOf(found: AudiobookProblem): NarrationReason {
+  if (found.code === 'stopped' || found.code === 'interrupted') return msg`The upload stopped before it finished.`
+  return found
 }
 
 /**
@@ -247,7 +270,7 @@ export async function importNarration(
   } catch (error) {
     if (isAbort(error)) throw error
     const found = error instanceof AudiobookReadError ? error.problem : null
-    return { ok: false, reason: reasonOf(found ?? { code: 'unreadable', reason: 'unknown error' }) }
+    return { ok: false, reason: reasonOf(found ?? { code: 'unreadable', reason: READ_REASONS.unknown }) }
   }
 
   const { description, isbn, publisher, publishedYear } = book.details
@@ -263,7 +286,7 @@ export async function importNarration(
   })
   if (!started.ok) return { ok: false, reason: reasonOf(started.problem) }
   const id = started.value.id
-  const failed = (reason: string): NarrationResult => {
+  const failed = (reason: NarrationReason): NarrationResult => {
     steps.discard(id)
     return { ok: false, reason }
   }
@@ -287,11 +310,11 @@ export async function importNarration(
     for (const batch of clipBatches(overlay.clips, fileNumbers)) {
       const sent = await steps.clips(id, from, batch)
       if (sent !== 'ok')
-        return failed(sent === 'quota' ? TOO_MANY_CLIPS : 'Folio couldn’t save the timing of its sentences.')
+        return failed(sent === 'quota' ? TOO_MANY_CLIPS : msg`Folio couldn’t save the timing of its sentences.`)
       from += batch.length
     }
     const matched = await steps.match(id, input.ebookId)
-    if (!matched) return failed('Folio couldn’t pair it with the book.')
+    if (!matched) return failed(msg`Folio couldn’t pair it with the book.`)
     return { ok: true, audiobookId: id, ...matched }
   } catch (error) {
     steps.discard(id)

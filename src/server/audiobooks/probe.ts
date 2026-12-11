@@ -4,6 +4,7 @@ import { parseFile } from 'music-metadata'
 import { mp4Audio, type ReadRange } from '../../shared/audiobooks/drm.ts'
 import { type AudioFileType, MAX_FILE_MS, MIN_FILE_MS, SNIFF_BYTES } from '../../shared/audiobooks/limits.ts'
 import { sniffAudio } from '../../shared/audiobooks/sniff.ts'
+import { SERVER_UNREADABLE } from '../../shared/audiobooks/unreadable.ts'
 import { redact } from '../redact.ts'
 
 export type Probe =
@@ -26,11 +27,11 @@ export async function probeFile(path: string, type: AudioFileType): Promise<Prob
     }
     const sniffed = sniffAudio(await read(0, SNIFF_BYTES))
     if (sniffed === 'aax' || sniffed === 'm4a-drm') return { ok: false, problem: 'drm' }
-    if (sniffed !== type) return unreadable(type === 'mp4' ? 'it isn’t an M4B file' : 'it isn’t an MP3 file')
+    if (sniffed !== type) return unreadable(type === 'mp4' ? SERVER_UNREADABLE.notM4b : SERVER_UNREADABLE.notMp3File)
     if (type === 'mp4') {
       const kind = await mp4Audio(read, size)
       if (kind === 'drm') return { ok: false, problem: 'drm' }
-      if (kind === 'other') return unreadable('its sound isn’t AAC')
+      if (kind === 'other') return unreadable(SERVER_UNREADABLE.notAac)
       soundless = kind === 'none'
     }
   } finally {
@@ -45,12 +46,12 @@ export async function probeFile(path: string, type: AudioFileType): Promise<Prob
     codec = format.codec
   } catch (error) {
     const message = error instanceof Error ? error.message : ''
-    return unreadable(redact(message).replace(/\s+/g, ' ').trim().slice(0, 200) || 'it couldn’t be read')
+    return unreadable(redact(message).replace(/\s+/g, ' ').trim().slice(0, 200) || SERVER_UNREADABLE.unread)
   }
-  if (soundless) return unreadable('it has no sound track')
-  if (type === 'mp3' && !/layer 3/i.test(codec ?? '')) return unreadable('its sound isn’t MP3')
+  if (soundless) return unreadable(SERVER_UNREADABLE.noSound)
+  if (type === 'mp3' && !/layer 3/i.test(codec ?? '')) return unreadable(SERVER_UNREADABLE.notMp3)
   const ms = Math.round((seconds ?? 0) * 1000)
-  if (!Number.isFinite(ms) || ms < MIN_FILE_MS) return unreadable('it’s shorter than a second')
-  if (ms > MAX_FILE_MS) return unreadable('it’s longer than 48 hours')
+  if (!Number.isFinite(ms) || ms < MIN_FILE_MS) return unreadable(SERVER_UNREADABLE.short)
+  if (ms > MAX_FILE_MS) return unreadable(SERVER_UNREADABLE.long)
   return { ok: true, durationMs: ms }
 }

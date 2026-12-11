@@ -300,7 +300,7 @@ describe('extractPdf: refusals and progress', () => {
 
   it('refuses a scan', async () => {
     const { doc } = stubDoc({ pages: [scanned, scanned] })
-    await expect(extractPdf(doc)).rejects.toThrow(new ImportError(PDF_SCANNED))
+    await expect(extractPdf(doc)).rejects.toThrow(new ImportError(PDF_SCANNED, { code: 'pdf-scanned' }))
   })
 
   it('decides a long scan after its first 20 drawn pages', async () => {
@@ -317,7 +317,7 @@ describe('extractPdf: refusals and progress', () => {
   it('refuses more than 2,000 pages before reading any', async () => {
     expect(PDF_TOO_LONG).toBe('This PDF has more than 2,000 pages.')
     const { doc, getPage } = stubDoc({ pages: [], numPages: 2001 })
-    await expect(extractPdf(doc)).rejects.toThrow(new ImportError(PDF_TOO_LONG))
+    await expect(extractPdf(doc)).rejects.toThrow(new ImportError(PDF_TOO_LONG, { code: 'pdf-too-long', pages: 2000 }))
     expect(getPage).not.toHaveBeenCalled()
   })
 
@@ -355,18 +355,25 @@ describe('extractPdf: refusals and progress', () => {
 describe('pdfOpenError', () => {
   it('names a password-protected PDF', () => {
     const error = Object.assign(new Error('No password given'), { name: 'PasswordException', code: 1 })
-    expect(pdfOpenError(error)).toEqual(new ImportError(PDF_PASSWORD))
+    expect(pdfOpenError(error)).toEqual(new ImportError(PDF_PASSWORD, { code: 'pdf-password' }))
     expect(PDF_PASSWORD).toBe(
       'This PDF is protected by a password. Open it in a PDF app, save a copy without the password, and try that.',
     )
   })
 
   it('passes an ImportError through and words anything else as unreadable', () => {
-    const refusal = new ImportError(PDF_TOO_LONG)
+    const refusal = new ImportError(PDF_TOO_LONG, { code: 'pdf-too-long', pages: 2000 })
     expect(pdfOpenError(refusal)).toBe(refusal)
     expect(pdfOpenError(new Error('Invalid PDF structure')).message).toBe(
       'This file couldn’t be read: Invalid PDF structure.',
     )
+    expect(pdfOpenError(new Error('Invalid PDF structure')).problem).toEqual({
+      code: 'unreadable',
+      reason: 'Invalid PDF structure',
+    })
+    expect(pdfOpenError(Object.assign(new Error('x'), { name: 'PasswordException' })).problem).toEqual({
+      code: 'pdf-password',
+    })
     expect(pdfOpenError('broken').message).toBe('This file couldn’t be read: broken.')
   })
 })

@@ -170,7 +170,7 @@ export interface ExtractOptions {
 
 export async function extractPdf(doc: PDFDocumentProxy, options: ExtractOptions = {}): Promise<PdfSource> {
   const { signal, onProgress } = options
-  if (doc.numPages > MAX_PDF_PAGES) throw new ImportError(PDF_TOO_LONG)
+  if (doc.numPages > MAX_PDF_PAGES) throw new ImportError(PDF_TOO_LONG, { code: 'pdf-too-long', pages: MAX_PDF_PAGES })
   const first = Math.max(1, options.pages?.first ?? 1)
   const last = Math.min(doc.numPages, options.pages?.last ?? doc.numPages)
   const total = Math.max(0, last - first + 1)
@@ -178,7 +178,8 @@ export async function extractPdf(doc: PDFDocumentProxy, options: ExtractOptions 
   const sample = { pages: 0, chars: 0, decided: false }
   const decide = () => {
     sample.decided = true
-    if (sample.pages && sample.chars / sample.pages < SCANNED_MIN_CHARS) throw new ImportError(PDF_SCANNED)
+    if (sample.pages && sample.chars / sample.pages < SCANNED_MIN_CHARS)
+      throw new ImportError(PDF_SCANNED, { code: 'pdf-scanned' })
   }
   for (let pageNumber = first; pageNumber <= last; pageNumber++) {
     signal?.throwIfAborted()
@@ -292,7 +293,8 @@ async function readInfo(doc: PDFDocumentProxy): Promise<PdfInfo> {
 
 export function pdfOpenError(error: unknown): ImportError {
   if (error instanceof ImportError) return error
-  if ((error as { name?: unknown } | null)?.name === 'PasswordException') return new ImportError(PDF_PASSWORD)
+  if ((error as { name?: unknown } | null)?.name === 'PasswordException')
+    return new ImportError(PDF_PASSWORD, { code: 'pdf-password' })
   const message = error instanceof Error ? error.message : String(error)
-  return new ImportError(`This file couldn’t be read: ${message}.`)
+  return new ImportError(`This file couldn’t be read: ${message}.`, { code: 'unreadable', reason: message })
 }

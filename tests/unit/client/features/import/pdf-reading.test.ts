@@ -1,3 +1,4 @@
+import type { MessageDescriptor } from '@lingui/core'
 import { describe, expect, it } from 'vitest'
 import {
   bodyOf,
@@ -5,12 +6,19 @@ import {
   fontText,
   KIND_LABELS,
   kindOf,
-  readingSummary,
   sampleScale,
-  shareText,
+  shareText as shareTextIn,
+  readingSummary as summaryParts,
   withKind,
 } from '~/client/features/import/pdf-reading'
 import type { PdfLayoutReport, PdfStyle } from '~/shared/import/pdf/types'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
+
+const english = testI18n('en')
+const en = (message: MessageDescriptor) => english._(message)
+/** The summary as an English page joins its parts. */
+const readingSummary = (report: PdfLayoutReport) => `${summaryParts(report).map(en).join(' · ')}.`
+const shareText = (style: PdfStyle, styles: readonly PdfStyle[]) => shareTextIn(style, styles, 'en')
 
 const report = (over: Partial<PdfLayoutReport> = {}): PdfLayoutReport => ({
   pages: 412,
@@ -56,7 +64,8 @@ describe('styles', () => {
   const styles = [body, title, style('rest', 2896)]
 
   it('names the font and its size, and the share of characters', () => {
-    expect(fontText(body)).toBe('Minion-Regular, 10.5pt')
+    expect(en(fontText(body, 'en'))).toBe('Minion-Regular, 10.5pt')
+    expect(en(fontText(body, 'de'))).toBe('Minion-Regular, 10,5pt')
     expect(shareText(body, styles)).toBe('71%')
     expect(shareText(style('x', 40), [style('x', 40), style('y', 9960)])).toBe('0.4%')
     expect(shareText(title, styles)).toBe('<0.1%')
@@ -76,7 +85,7 @@ describe('styles', () => {
     const corrected = withKind({ chapters: 'headings' }, title, 'body')
     expect(corrected).toEqual({ chapters: 'headings', styles: { [title.key]: 'body' } })
     expect(kindOf(title, corrected)).toBe('body')
-    expect(KIND_LABELS.map((k) => k.label)).toEqual([
+    expect(KIND_LABELS.map((k) => en(k.label))).toEqual([
       'Chapter title',
       'Section heading',
       'Subheading',
@@ -89,5 +98,18 @@ describe('styles', () => {
   it('shows the chapter source as bookmarks or headings', () => {
     expect(chapterSource(report())).toBe('outline')
     expect(chapterSource(report({ chapters: 'single' }))).toBe('headings')
+  })
+})
+
+describe('the PDF’s reading in the pseudo-locale', () => {
+  it('leaves no English', () => {
+    const pseudo = testI18n('en-XA')
+    const texts = [
+      ...(['outline', 'headings', 'single'] as const).flatMap((chapters) =>
+        summaryParts(report({ chapters })).map((part) => pseudo._(part)),
+      ),
+      ...KIND_LABELS.map((k) => pseudo._(k.label)),
+    ]
+    expect(untranslatedWords(texts)).toEqual([])
   })
 })

@@ -1,40 +1,51 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
+import { formatNumber } from '~/shared/i18n/intl-format'
 import type { PdfLayoutReport, PdfOverrides, PdfStyle, StyleKind } from '~/shared/import/pdf/types'
 
-/** `n` and the word for it, singular or plural: "1 page", "2,000 pages". */
-export const plural = (n: number, one: string, many = `${one}s`) =>
-  `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`
-
-const CHAPTERS_TEXT: Record<PdfLayoutReport['chapters'], string> = {
-  outline: 'chapters from the PDF’s bookmarks',
-  headings: 'chapters from the headings',
-  single: 'one chapter: no chapter headings were found',
+const CHAPTERS_TEXT: Record<PdfLayoutReport['chapters'], MessageDescriptor> = {
+  outline: msg`chapters from the PDF’s bookmarks`,
+  headings: msg`chapters from the headings`,
+  single: msg`one chapter: no chapter headings were found`,
 }
 
-export function readingSummary(report: PdfLayoutReport): string {
-  const parts = [plural(report.pages, 'page'), CHAPTERS_TEXT[report.chapters]]
-  if (report.twoColumnPages) parts.push(`two columns on ${plural(report.twoColumnPages, 'page')}`)
-  if (report.furniturePages)
-    parts.push(`page numbers and running headers left out on ${plural(report.furniturePages, 'page')}`)
-  if (report.pictures) parts.push(`${plural(report.pictures, 'picture')} cropped from the pages`)
-  return `${parts.join(' · ')}.`
+/** What reading the PDF found, part by part, which the page joins with middle dots. */
+export function readingSummary(report: PdfLayoutReport): MessageDescriptor[] {
+  const { pages, twoColumnPages, furniturePages, pictures } = report
+  const parts = [msg`${plural(pages, { one: '# page', other: '# pages' })}`, CHAPTERS_TEXT[report.chapters]]
+  if (twoColumnPages) parts.push(msg`two columns on ${plural(twoColumnPages, { one: '# page', other: '# pages' })}`)
+  if (furniturePages)
+    parts.push(
+      msg`page numbers and running headers left out on ${plural(furniturePages, { one: '# page', other: '# pages' })}`,
+    )
+  if (pictures) parts.push(msg`${plural(pictures, { one: '# picture', other: '# pictures' })} cropped from the pages`)
+  return parts
 }
 
-export const KIND_LABELS: readonly { kind: StyleKind; label: string }[] = [
-  { kind: 'chapter', label: 'Chapter title' },
-  { kind: 'h3', label: 'Section heading' },
-  { kind: 'h4', label: 'Subheading' },
-  { kind: 'body', label: 'Body text' },
-  { kind: 'code', label: 'Code' },
-  { kind: 'drop', label: 'Leave out' },
+export const KIND_LABELS: readonly { kind: StyleKind; label: MessageDescriptor }[] = [
+  { kind: 'chapter', label: msg`Chapter title` },
+  { kind: 'h3', label: msg`Section heading` },
+  { kind: 'h4', label: msg`Subheading` },
+  { kind: 'body', label: msg`Body text` },
+  { kind: 'code', label: msg`Code` },
+  { kind: 'drop', label: msg`Leave out` },
 ]
 
-export const fontText = (style: PdfStyle): string => `${style.font}, ${style.size.toLocaleString('en-GB')}pt`
+/** A style's font, as the PDF names it, and its size in points, written as the page's locale writes numbers. */
+export function fontText(style: PdfStyle, locale: string): MessageDescriptor {
+  const { font } = style
+  const size = formatNumber(locale, style.size)
+  return msg`${font}, ${size}pt`
+}
 
-export function shareText(style: PdfStyle, styles: readonly PdfStyle[]): string {
+/** A style's share of the text, as a percentage in the page's locale: 92%, 0.5% or <0.1%. */
+export function shareText(style: PdfStyle, styles: readonly PdfStyle[], locale: string): string {
   const total = styles.reduce((n, s) => n + s.chars, 0)
-  const share = total ? (style.chars / total) * 100 : 0
-  if (share >= 1) return `${Math.round(share)}%`
-  return `${share < 0.1 ? '<0.1' : share.toFixed(1)}%`
+  const share = total ? style.chars / total : 0
+  const percent = (value: number, digits: number) =>
+    formatNumber(locale, value, { style: 'percent', minimumFractionDigits: digits, maximumFractionDigits: digits })
+  if (share >= 0.01) return percent(share, 0)
+  return share < 0.001 ? `<${percent(0.001, 1)}` : percent(share, 1)
 }
 
 export const kindOf = (style: PdfStyle, overrides: PdfOverrides): StyleKind =>

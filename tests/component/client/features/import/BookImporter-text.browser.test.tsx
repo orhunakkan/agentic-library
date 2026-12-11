@@ -12,7 +12,7 @@ import gardenDiaryUrl from '../../../../fixtures/imports/garden-diary.md?url'
 import pdfPaperUrl from '../../../../fixtures/imports/pdf-paper.pdf?url'
 import pdfScannedUrl from '../../../../fixtures/imports/pdf-scanned.pdf?url'
 import readAlongUrl from '../../../../fixtures/imports/read-along.epub?url'
-import { type TestLocale, visibleText } from '../../../../support/client/i18n'
+import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
 
 /**
@@ -133,6 +133,12 @@ async function review(file: File, props: Partial<ComponentProps<typeof BookImpor
 }
 
 const save = () => page.getByTestId('import-save').click()
+
+/**
+ * Words the pseudo-locale leaves as they are, all of them data: the fixture PDF's font names, the title of the EPUB the
+ * queue imports without a review, and the files' extensions, which the importer reads them by.
+ */
+const ALLOWED = ['Geist', 'Source', 'Serif', 'pt', 'Bold', 'Italic', 'Field', 'Notes', 'epub', 'doc', 'md']
 
 /** Each state, with what puts the importer in it; each resolves to the test id of what shows it. */
 const STATES: [string, () => Promise<string>][] = [
@@ -480,6 +486,15 @@ describe('BookImporter’s text', () => {
     async (_state, act) => {
       await show(act, 'en')
       expect(visibleText(document.body)).toMatchSnapshot()
+    },
+    30_000,
+  )
+
+  it.each(STATES)(
+    'leaves no English in the pseudo-locale: %s',
+    async (_state, act) => {
+      await show(act, 'en-XA')
+      expect(untranslatedWords(visibleText(document.body), ['Folio', ...ALLOWED])).toEqual([])
     },
     30_000,
   )

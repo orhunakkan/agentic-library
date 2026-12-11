@@ -179,7 +179,9 @@ describe('openPdf', () => {
     const destroy = vi.fn(async () => {})
     const refused = Object.assign(new Error('No password given'), { name: 'PasswordException' })
     getDocument.mockReturnValue({ promise: Promise.reject(refused), destroy })
-    await expect(openPdf('locked.pdf', bytes())).rejects.toThrow(new ImportError(PDF_PASSWORD))
+    await expect(openPdf('locked.pdf', bytes())).rejects.toThrow(
+      new ImportError(PDF_PASSWORD, { code: 'pdf-password' }),
+    )
     expect(destroy).toHaveBeenCalled()
   })
 
@@ -200,14 +202,14 @@ describe('openPdf', () => {
     const { doc } = stubDocument([{}])
     doc.getPage.mockRejectedValueOnce(new Error('bad xref'))
     await expect(openPdf('broken.pdf', bytes())).rejects.toThrow(
-      new ImportError('This file couldn’t be read: bad xref.'),
+      new ImportError('This file couldn’t be read: bad xref.', { code: 'unreadable', reason: 'bad xref' }),
     )
 
     stubDocument([{ lines: Array(12).fill('word '.repeat(12)), images: [] }])
     const book = await openPdf('notes.pdf', bytes())
     const style = book.styles[0]?.key as string
     await expect(book.reread({ styles: { [style]: 'drop' } })).rejects.toThrow(
-      new ImportError('No text was found in this file.'),
+      new ImportError('No text was found in this file.', { code: 'no-text' }),
     )
   })
 })
@@ -251,7 +253,9 @@ describe('pdfPageCount', () => {
     const destroy = vi.fn(async () => {})
     const refused = Object.assign(new Error('No password given'), { name: 'PasswordException' })
     getDocument.mockReturnValue({ promise: Promise.reject(refused), destroy })
-    await expect(pdfPageCount(new Uint8Array([37, 80, 68, 70]))).rejects.toThrow(new ImportError(PDF_PASSWORD))
+    await expect(pdfPageCount(new Uint8Array([37, 80, 68, 70]))).rejects.toThrow(
+      new ImportError(PDF_PASSWORD, { code: 'pdf-password' }),
+    )
     expect(destroy).toHaveBeenCalled()
   })
 })

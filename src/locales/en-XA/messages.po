@@ -126,6 +126,10 @@ msgstr ""
 msgid "{at} of {total}"
 msgstr ""
 
+#: src/routes/account/books/index.tsx
+msgid "{author} · {chapters, plural, one {# chapter} other {# chapters}} · imported <0/>"
+msgstr ""
+
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "{best, plural, one {Best: # day} other {Best: # days}}"
 msgstr ""
@@ -227,8 +231,32 @@ msgstr ""
 msgid "{count} behind"
 msgstr ""
 
+#: src/client/features/import/BookImporter.tsx
+msgid "{count} couldn’t be read"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "{count} from the web (Folio doesn’t fetch them)"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "{count} not in the file"
+msgstr ""
+
 #: src/client/features/articles/article-messages.ts
 msgid "{count} of {max, plural, one {# article} other {# articles}}"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "{count} past the room left in your library ({left} of {room})"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "{count} past this book’s limit of {maxPictures} pictures or 30 MB"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "{count} too large, even shrunk"
 msgstr ""
 
 #: src/client/features/reading-stats/LibraryStatsCard.tsx
@@ -260,6 +288,10 @@ msgstr ""
 msgid "{done} of {0, plural, one {# book this year} other {# books this year}}"
 msgstr ""
 
+#: src/client/features/import/pdf-reading.ts
+msgid "{font}, {size}pt"
+msgstr ""
+
 #: src/client/features/gutenberg/FreeBooks.tsx
 msgid "{handed} is open for review under Import a book."
 msgstr ""
@@ -283,10 +315,12 @@ msgstr ""
 msgid "{hours} h {rest} min"
 msgstr ""
 
+#: src/client/features/import/length-text.ts
 #: src/client/features/library/book-page-text.ts
 msgid "{hours} hr"
 msgstr ""
 
+#: src/client/features/import/length-text.ts
 #: src/client/features/library/book-page-text.ts
 msgid "{hours} hr {minutes} min"
 msgstr ""
@@ -295,12 +329,24 @@ msgstr ""
 msgid "{hoursText} {restText}"
 msgstr ""
 
+#: src/client/features/import/ImportQueue.tsx
+msgid "{imported} of {total} imported"
+msgstr ""
+
 #: src/client/features/book-details/book-facts.ts
 msgid "{kilobytes} KB"
 msgstr ""
 
 #: src/client/features/daily-review/DailyReviewCard.tsx
 msgid "{left, plural, one {# highlight to look back on} other {# highlights to look back on}}"
+msgstr ""
+
+#: src/client/features/audiobook-import/AudiobookImporter.tsx
+msgid "{length} · {chapters, plural, one {# chapter} other {# chapters}} · {size} · {files, plural, one {# MP3 file} other {# MP3 files}}"
+msgstr ""
+
+#: src/client/features/audiobook-import/AudiobookImporter.tsx
+msgid "{length} · {chapters, plural, one {# chapter} other {# chapters}} · {size} · M4B"
 msgstr ""
 
 #: src/client/features/articles/ArticleCard.tsx
@@ -348,6 +394,7 @@ msgid "{minutes, plural, one {# minute today · goal met} other {# minutes today
 msgstr ""
 
 #: src/client/features/book-details/book-facts.ts
+#: src/client/features/import/length-text.ts
 #: src/client/features/library/book-page-text.ts
 msgid "{minutes} min"
 msgstr ""
@@ -378,6 +425,22 @@ msgstr ""
 
 #: src/client/features/reading-stats/year-text.ts
 msgid "{numbers} Most highlighted: {book}."
+msgstr ""
+
+#: src/client/features/import/pdf-reading.ts
+msgid "{pages, plural, one {# page} other {# pages}}"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "{pictures, plural, one {# picture} other {# pictures}}"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "{pictures, plural, one {# picture} other {# pictures}} · {left} left out"
+msgstr ""
+
+#: src/client/features/import/pdf-reading.ts
+msgid "{pictures, plural, one {# picture} other {# pictures}} cropped from the pages"
 msgstr ""
 
 #: src/client/features/reading-stats/calendar.ts
@@ -418,6 +481,14 @@ msgstr ""
 
 #: src/client/features/account/account-messages.ts
 msgid "{sent, plural, one {# highlight sent to Readwise.} other {# highlights sent to Readwise.}}"
+msgstr ""
+
+#: src/client/features/import/NarrationImport.tsx
+msgid "{sent} of {total}"
+msgstr ""
+
+#: src/client/features/audiobook-import/AudiobookImporter.tsx
+msgid "{sentSize} of {totalSize}"
 msgstr ""
 
 #: src/client/features/admin/UsersList.tsx
@@ -489,8 +560,16 @@ msgstr ""
 msgid "{tokens} tokens"
 msgstr ""
 
+#: src/client/features/import/ImportQueue.tsx
+msgid "{total, plural, one {Importing # book} other {Importing # books}}"
+msgstr ""
+
 #: src/routes/account/highlights/index.tsx
 msgid "{total, plural, one {This deletes the highlight and their notes. It can’t be undone.} other {This deletes all # highlights and their notes. It can’t be undone.}}"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "{typed} of {most}"
 msgstr ""
 
 #: src/client/features/admin/role-names.ts
@@ -547,6 +626,10 @@ msgstr ""
 
 #: src/client/features/account/account-messages.ts
 msgid "{waiting, plural, one {# highlight is waiting to be sent.} other {# highlights are waiting to be sent.}}"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "{words, plural, one {# word} other {# words}}"
 msgstr ""
 
 #: src/client/features/reading-stats/stats-copy.ts
@@ -607,8 +690,20 @@ msgstr ""
 msgid "A book"
 msgstr ""
 
+#: src/client/features/import/import-problems.ts
+msgid "A book can have at most {maxChapters} chapters. Merge some first."
+msgstr ""
+
 #: src/client/features/flashcards/flashcard-problems.ts
 msgid "A card with that front already exists in this book."
+msgstr ""
+
+#: src/client/features/import/import-problems.ts
+msgid "A chapter has no text the reader can show. Drop it and try again."
+msgstr ""
+
+#: src/client/features/import/import-problems.ts
+msgid "A chapter is too long to upload. Drop it, or merge less into it, and try again."
 msgstr ""
 
 #: src/client/features/daily-review/DailyReviewPage.tsx
@@ -629,6 +724,10 @@ msgstr ""
 
 #: src/client/features/account/OpdsSection.tsx
 msgid "A key ends when you revoke it, after 180 days unused, or when you change your password or sign out everywhere."
+msgstr ""
+
+#: src/client/features/import/import-problems.ts
+msgid "A picture couldn’t be saved, so the book wasn’t imported. Try again, or tell the owner if it keeps happening."
 msgstr ""
 
 #: src/client/features/import/LanguageField.tsx
@@ -669,6 +768,7 @@ msgstr ""
 #: src/client/features/vocabulary/VocabularyPage.tsx
 #: src/routes/account/activity.tsx
 #: src/routes/account/api-keys.tsx
+#: src/routes/account/books/index.tsx
 #: src/routes/account/highlights/index.tsx
 #: src/routes/account/index.tsx
 #: src/routes/account/system.tsx
@@ -865,6 +965,14 @@ msgstr ""
 msgid "An API key is at most 300 characters, with no spaces."
 msgstr ""
 
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "An audiobook can have at most 500 MP3 files."
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "An audiobook is one M4B file, or all the MP3 files of one audiobook: pick them together. An EPUB with its own narration may be larger, up to your audiobook limit, and its narration is uploaded as an audiobook."
+msgstr ""
+
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "An EPUB built from the article as Folio keeps it, with its pictures, footnotes and maths, and the address it was saved from. Highlights and notes aren’t in it: export them from <0>Highlights</0>."
 msgstr ""
@@ -1016,6 +1124,14 @@ msgstr ""
 msgid "At least 15 characters. A few unrelated words make a good one."
 msgstr ""
 
+#: src/client/features/import/import-queue.ts
+msgid "At most {books} books can be imported at once. Choose this one again later."
+msgstr ""
+
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "Audible’s AAX files are copy-protected (DRM), so Folio can’t play them."
+msgstr ""
+
 #: src/routes/library/index.tsx
 msgid "Audio"
 msgstr ""
@@ -1032,8 +1148,20 @@ msgstr ""
 msgid "Audiobook"
 msgstr ""
 
+#: src/routes/account/books/index.tsx
+msgid "Audiobook · {length}"
+msgstr ""
+
+#: src/client/features/audiobook-import/AudiobookImporter.tsx
+msgid "Audiobook details"
+msgstr ""
+
 #: src/client/features/book-details/page-notices.ts
 msgid "Audiobook imported. It’s on your shelf."
+msgstr ""
+
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "Audiobook imports aren’t turned on for this server yet."
 msgstr ""
 
 #: src/client/features/account/storage-text.ts
@@ -1045,8 +1173,10 @@ msgstr ""
 msgid "Auditor"
 msgstr ""
 
+#: src/client/features/audiobook-import/AudiobookImporter.tsx
 #: src/client/features/book-details/LookupPanel.tsx
 #: src/client/features/book-details/PrivateBookPage.tsx
+#: src/client/features/import/BookImporter.tsx
 #: src/client/features/library/sort.ts
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "Author"
@@ -1084,6 +1214,10 @@ msgstr ""
 msgid "Blue"
 msgstr ""
 
+#: src/client/features/import/pdf-reading.ts
+msgid "Body text"
+msgstr ""
+
 #: src/client/features/offline/DeviceDownloads.tsx
 msgid "Book"
 msgstr ""
@@ -1092,11 +1226,20 @@ msgstr ""
 msgid "Book {number} of {name}"
 msgstr ""
 
+#: src/routes/account/books/index.tsx
+msgid "Book deleted."
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "Book details"
+msgstr ""
+
 #: src/client/features/mail-in/MailFiles.tsx
 msgid "Book file"
 msgstr ""
 
 #: src/client/features/book-details/page-notices.ts
+#: src/routes/account/books/index.tsx
 msgid "Book imported. It’s on your shelf."
 msgstr ""
 
@@ -1237,9 +1380,12 @@ msgstr ""
 #: src/client/features/admin/ConfirmDialog.tsx
 #: src/client/features/admin/DeleteUserDialog.tsx
 #: src/client/features/admin/InviteDialog.tsx
+#: src/client/features/audiobook-import/AudiobookImporter.tsx
 #: src/client/features/book-details/ChapterMatches.tsx
 #: src/client/features/flashcards/CardEditor.tsx
 #: src/client/features/flashcards/CardList.tsx
+#: src/client/features/import/BookImporter.tsx
+#: src/client/features/import/PdfReading.tsx
 #: src/client/features/listen-queue/UpNext.tsx
 #: src/client/features/offline/AudioDownloadButton.tsx
 #: src/client/features/offline/DownloadButton.tsx
@@ -1289,6 +1435,15 @@ msgstr ""
 msgid "Changing it signs out every other session."
 msgstr ""
 
+#: src/client/features/import/BookImporter.tsx
+msgid "Chapter {chapterNumber}"
+msgstr ""
+
+#: src/client/features/audiobook-import/AudiobookImporter.tsx
+#: src/client/features/import/BookImporter.tsx
+msgid "Chapter {chapterNumber} title"
+msgstr ""
+
 #: src/routes/library/$series/$book.tsx
 msgid "Chapter {number}"
 msgstr ""
@@ -1297,10 +1452,39 @@ msgstr ""
 msgid "Chapter matches saved."
 msgstr ""
 
+#: src/client/features/import/pdf-reading.ts
+msgid "Chapter title"
+msgstr ""
+
 #: src/client/features/book-details/book-facts.ts
 #: src/client/features/book-details/PrivateAudiobookPage.tsx
 #: src/routes/library/$series/$book.tsx
 msgid "Chapters"
+msgstr ""
+
+#: src/client/features/audiobook-import/AudiobookImporter.tsx
+#: src/client/features/import/BookImporter.tsx
+msgid "Chapters <0>({chapterCount})</0>"
+msgstr ""
+
+#: src/client/features/audiobook-import/AudiobookImporter.tsx
+msgid "Chapters from the file."
+msgstr ""
+
+#: src/client/features/import/pdf-reading.ts
+msgid "chapters from the headings"
+msgstr ""
+
+#: src/client/features/import/pdf-reading.ts
+msgid "chapters from the PDF’s bookmarks"
+msgstr ""
+
+#: src/client/features/import/PdfReading.tsx
+msgid "Chapters from:"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "Check the details and chapters. Nothing is saved until you choose Save to my shelf."
 msgstr ""
 
 #: src/client/features/account/access-token-text.ts
@@ -1331,6 +1515,14 @@ msgstr ""
 msgid "Checked just now"
 msgstr ""
 
+#: src/client/features/audiobook-import/AudiobookImporter.tsx
+msgid "Checking the audiobook…"
+msgstr ""
+
+#: src/client/features/import/NarrationImport.tsx
+msgid "Checking the narration…"
+msgstr ""
+
 #: src/client/features/feeds/FeedPage.tsx
 msgid "Checking your feeds for new posts…"
 msgstr ""
@@ -1351,12 +1543,32 @@ msgstr ""
 msgid "Choose an ebook"
 msgstr ""
 
+#: src/client/features/import/BookImporter.tsx
+msgid "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx) or FictionBook file, or a ZIP of Markdown files, up to {megabytes} MB, or drop it here. The file is read in your browser and is not uploaded."
+msgstr ""
+
+#: src/client/features/import/import-problems.ts
+msgid "Choose an EPUB, PDF, Markdown, text, HTML, Word or FictionBook file."
+msgstr ""
+
 #: src/client/features/book-details/CoverChooser.tsx
 msgid "Choose an image…"
 msgstr ""
 
+#: src/client/features/import/BookImporter.tsx
+msgid "Choose another file"
+msgstr ""
+
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "Choose at least one rule."
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "Choose book files"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "Choose several to import them one after another, as they are. Choose one to review it first."
 msgstr ""
 
 #: src/client/features/book-details/ChapterMatches.tsx
@@ -1417,6 +1629,14 @@ msgstr ""
 #: src/client/features/book-details/LookupPanel.tsx
 #: src/client/features/shelves/AddToShelf.tsx
 msgid "Close"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "Close preview"
+msgstr ""
+
+#: src/client/features/import/pdf-reading.ts
+msgid "Code"
 msgstr ""
 
 #: src/client/features/highlights/HighlightPopover.tsx
@@ -1494,6 +1714,10 @@ msgstr ""
 
 #: src/routes/account/api-keys.tsx
 msgid "Copy your token from <0>readwise.io/access_token</0> while signed in to Readwise."
+msgstr ""
+
+#: src/client/features/import/PdfReading.tsx
+msgid "Corrections"
 msgstr ""
 
 #: src/client/features/reading-stats/stats-copy.ts
@@ -1608,6 +1832,7 @@ msgid "Cover and description added."
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
+#: src/client/features/import/BookImporter.tsx
 msgid "Cover and details"
 msgstr ""
 
@@ -1763,6 +1988,7 @@ msgid "Delete…"
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
+#: src/routes/account/books/index.tsx
 msgid "Delete<0> {title}</0>"
 msgstr ""
 
@@ -1792,6 +2018,7 @@ msgid "Deleted audiobooks are removed at once, file and all, so download them fi
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
+#: src/routes/account/books/index.tsx
 msgid "Deleted books are removed at once. Nightly backups keep a copy for up to eight months."
 msgstr ""
 
@@ -1812,6 +2039,7 @@ msgid "Deletes what has expired, such as old sessions, sign-up links and keys, e
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
+#: src/client/features/import/BookImporter.tsx
 msgid "Description"
 msgstr ""
 
@@ -1961,6 +2189,14 @@ msgstr ""
 
 #: src/client/features/highlights/HighlightPopover.tsx
 msgid "Draw a note"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "Drawing pictures… {done} of {total}"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "Drop<0> chapter {chapterNumber}</0>"
 msgstr ""
 
 #: src/client/features/flashcards/dates.ts
@@ -2176,6 +2412,10 @@ msgstr ""
 msgid "Events, newest first. Times are in {timeZone}."
 msgstr ""
 
+#: src/client/features/import/BookImporter.tsx
+msgid "Every chapter has been dropped."
+msgstr ""
+
 #: src/client/features/account/account-messages.ts
 msgid "Every other session has been signed out."
 msgstr ""
@@ -2302,8 +2542,20 @@ msgstr ""
 msgid "Find cover and details"
 msgstr ""
 
+#: src/client/features/import/NarrationImport.tsx
+msgid "Finding each narrated sentence in the book…"
+msgstr ""
+
 #: src/client/features/articles/article-messages.ts
 msgid "Finding the article…"
+msgstr ""
+
+#: src/routes/account/books/index.tsx
+msgid "Finish the import above first, then choose another book."
+msgstr ""
+
+#: src/routes/account/books/index.tsx
+msgid "Finish the import below first, then choose another book."
 msgstr ""
 
 #: src/client/features/shelves/rules-text.ts
@@ -2361,12 +2613,68 @@ msgstr ""
 msgid "Folio couldn’t find an article on that page. It may need a sign-in, or be mostly pictures or video."
 msgstr ""
 
+#: src/client/features/import/overlay-import.ts
+msgid "Folio couldn’t pair it with the book."
+msgstr ""
+
 #: src/client/features/account/account-messages.ts
 msgid "Folio couldn’t reach your endpoint. Check that it’s running and that this server can reach it."
 msgstr ""
 
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "Folio couldn’t read this audiobook on the server: {said}"
+msgstr ""
+
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "Folio couldn’t read this audiobook on the server: it couldn’t be read."
+msgstr ""
+
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "Folio couldn’t read this audiobook on the server: it has no sound track."
+msgstr ""
+
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "Folio couldn’t read this audiobook on the server: it isn’t an M4B file."
+msgstr ""
+
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "Folio couldn’t read this audiobook on the server: it isn’t an MP3 file."
+msgstr ""
+
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "Folio couldn’t read this audiobook on the server: it’s longer than 48 hours."
+msgstr ""
+
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "Folio couldn’t read this audiobook on the server: it’s shorter than a second."
+msgstr ""
+
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "Folio couldn’t read this audiobook on the server: its chapters don’t fit its length."
+msgstr ""
+
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "Folio couldn’t read this audiobook on the server: its sound isn’t AAC."
+msgstr ""
+
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "Folio couldn’t read this audiobook on the server: its sound isn’t MP3."
+msgstr ""
+
+#: src/client/features/import/overlay-import.ts
+msgid "Folio couldn’t save the timing of its sentences."
+msgstr ""
+
 #: src/client/features/feeds/feed-messages.ts
 msgid "Folio found no feed at that address."
+msgstr ""
+
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "Folio imports audiobooks as M4B or MP3 files. This one is {format}."
+msgstr ""
+
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "Folio imports audiobooks as M4B or MP3 files. This one is not an audio file."
 msgstr ""
 
 #: src/client/features/account/account-messages.ts
@@ -2421,6 +2729,10 @@ msgstr ""
 msgid "Following {title}."
 msgstr ""
 
+#: src/client/features/import/PdfReading.tsx
+msgid "Font"
+msgstr ""
+
 #: src/routes/signup.tsx
 msgid "For <0>{email}</0>."
 msgstr ""
@@ -2443,6 +2755,7 @@ msgid "Format"
 msgstr ""
 
 #: src/client/features/gutenberg/FreeBooks.tsx
+#: src/routes/account/books/index.tsx
 msgid "Free public-domain books"
 msgstr ""
 
@@ -2592,6 +2905,10 @@ msgstr ""
 msgid "How much text the model reads at once. Folio sends the pages nearest yours that fit."
 msgstr ""
 
+#: src/client/features/import/PdfReading.tsx
+msgid "How the PDF was read"
+msgstr ""
+
 #: src/client/features/articles/SaveArticleForm.tsx
 msgid "https://example.com/a-long-read"
 msgstr ""
@@ -2628,6 +2945,7 @@ msgstr ""
 msgid "Image saved"
 msgstr ""
 
+#: src/client/features/audiobook-import/AudiobookImporter.tsx
 #: src/client/features/mail-in/MailFiles.tsx
 msgid "Import"
 msgstr ""
@@ -2636,12 +2954,37 @@ msgstr ""
 msgid "Import {name}"
 msgstr ""
 
+#: src/routes/account/books/index.tsx
+msgid "Import a book"
+msgstr ""
+
+#: src/client/features/import/ImportQueue.tsx
+msgid "Import more books"
+msgstr ""
+
+#: src/routes/account/books/index.tsx
+msgid "Import only books you have the right to read. Imported books are private to your account."
+msgstr ""
+
+#: src/client/features/import/NarrationImport.tsx
+msgid "Import the narration too"
+msgstr ""
+
+#: src/routes/account/books/index.tsx
+msgid "Import your own EPUB, PDF, Markdown, text, HTML, Word and FictionBook books, and M4B and MP3 audiobooks, and read or listen to them here."
+msgstr ""
+
 #: src/client/features/gutenberg/FreeBooks.tsx
 msgid "Import<0> {title}</0>"
 msgstr ""
 
 #: src/client/features/book-details/book-facts.ts
+#: src/client/features/import/ImportQueue.tsx
 msgid "Imported"
+msgstr ""
+
+#: src/routes/account/books/index.tsx
+msgid "Importing needs JavaScript."
 msgstr ""
 
 #: src/client/features/listen-queue/AddToQueue.tsx
@@ -2715,11 +3058,28 @@ msgstr ""
 #: src/client/features/book-details/book-facts.ts
 #: src/client/features/book-details/LookupPanel.tsx
 #: src/client/features/book-details/PrivateBookPage.tsx
+#: src/client/features/import/BookImporter.tsx
 msgid "ISBN"
+msgstr ""
+
+#: src/client/features/import/overlay-import.ts
+msgid "It has more than {clips, plural, other {# narrated sentences}}."
 msgstr ""
 
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "It lists every book that meets all the rules you choose."
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "Its audio couldn’t be read."
+msgstr ""
+
+#: src/client/features/import/overlay-import.ts
+msgid "Its audio files are compressed inside the EPUB."
+msgstr ""
+
+#: src/client/features/import/overlay-import.ts
+msgid "Its audio files aren’t all MP3 or all MP4."
 msgstr ""
 
 #: src/client/features/book-journal/JournalPage.tsx
@@ -2733,6 +3093,10 @@ msgstr ""
 
 #: src/client/features/daily-review/DailyReviewPage.tsx
 msgid "Keep"
+msgstr ""
+
+#: src/client/features/import/import-problems.ts
+msgid "Keep at least one chapter."
 msgstr ""
 
 #: src/routes/account/api-keys.tsx
@@ -2830,6 +3194,10 @@ msgstr ""
 msgid "Leave it empty to keep the key you saved, or for a server that needs none, such as Ollama."
 msgstr ""
 
+#: src/client/features/import/pdf-reading.ts
+msgid "Leave out"
+msgstr ""
+
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Left to right"
 msgstr ""
@@ -2876,8 +3244,20 @@ msgstr ""
 msgid "Listen"
 msgstr ""
 
+#: src/routes/account/books/index.tsx
+msgid "Listen<0> to {title}</0>"
+msgstr ""
+
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "Listening"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "Loading the audiobook importer…"
+msgstr ""
+
+#: src/routes/account/books/index.tsx
+msgid "Loading the importer…"
 msgstr ""
 
 #: src/client/features/listen-queue/UpNext.tsx
@@ -3057,6 +3437,10 @@ msgstr ""
 msgid "Member"
 msgstr ""
 
+#: src/client/features/import/BookImporter.tsx
+msgid "Merge<0> chapter {chapterNumber} into the one before</0>"
+msgstr ""
+
 #: src/routes/account/api-keys.tsx
 msgid "Model for agent features"
 msgstr ""
@@ -3131,6 +3515,7 @@ msgstr ""
 #: src/client/features/articles/SaveArticleForm.tsx
 #: src/client/features/book-details/PrivateAudiobookPage.tsx
 #: src/client/features/book-details/PrivateBookPage.tsx
+#: src/routes/account/books/index.tsx
 msgid "My books"
 msgstr ""
 
@@ -3155,6 +3540,26 @@ msgstr ""
 
 #: src/client/features/account/account-messages.ts
 msgid "Name each voice with letters, digits and _ . + ( ) -, separated by commas, and give at most 50."
+msgstr ""
+
+#: src/client/features/import/overlay-import.ts
+msgid "Narrated: {length}. Audiobooks aren’t turned on for this server, so the narration will be left out."
+msgstr ""
+
+#: src/client/features/import/NarrationImport.tsx
+msgid "Narrated: {length}. Checking its audio…"
+msgstr ""
+
+#: src/client/features/import/overlay-import.ts
+msgid "Narrated: {length}. The audio is imported as an audiobook paired with this book, and the sentence being read is marked as it plays."
+msgstr ""
+
+#: src/client/features/import/overlay-import.ts
+msgid "Narrated: {length}. The narration will be left out: {reason}"
+msgstr ""
+
+#: src/client/features/import/NarrationImport.tsx
+msgid "Narration"
 msgstr ""
 
 #: src/client/features/account/SsoSection.tsx
@@ -3213,6 +3618,10 @@ msgstr ""
 msgid "New to Folio?"
 msgstr ""
 
+#: src/client/features/import/BookImporter.tsx
+msgid "Next page"
+msgstr ""
+
 #: src/client/features/flashcards/dates.ts
 msgid "Next review {day}"
 msgstr ""
@@ -3247,6 +3656,10 @@ msgstr ""
 
 #: src/routes/library/index.tsx
 msgid "No books on “{shelfName}” yet. Open a book and choose Add to shelf."
+msgstr ""
+
+#: src/routes/account/books/index.tsx
+msgid "No books yet. Imported books appear here and on your shelf in the Library."
 msgstr ""
 
 #: src/client/features/flashcards/dates.ts
@@ -3359,6 +3772,10 @@ msgstr ""
 msgid "No subject"
 msgstr ""
 
+#: src/client/features/import/import-problems.ts
+msgid "No text was found in this file."
+msgstr ""
+
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "No time on a book this year yet."
 msgstr ""
@@ -3378,6 +3795,7 @@ msgid "None"
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
+#: src/client/features/import/import-problems.ts
 msgid "Not a valid ISBN."
 msgstr ""
 
@@ -3464,6 +3882,7 @@ msgid "Nothing was waiting to go to Readwise."
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
+#: src/client/features/import/BookImporter.tsx
 msgid "Number in series"
 msgstr ""
 
@@ -3497,6 +3916,18 @@ msgstr ""
 
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "On track"
+msgstr ""
+
+#: src/client/features/audiobook-import/AudiobookImporter.tsx
+msgid "One chapter per file, in track order."
+msgstr ""
+
+#: src/client/features/import/pdf-reading.ts
+msgid "one chapter: no chapter headings were found"
+msgstr ""
+
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "One of this audiobook’s chapters is longer than 24 hours."
 msgstr ""
 
 #: src/client/features/articles/article-messages.ts
@@ -3538,6 +3969,14 @@ msgstr ""
 msgid "Open Library is busy. Try again in a moment."
 msgstr ""
 
+#: src/client/features/import/NarrationImport.tsx
+msgid "Open the book"
+msgstr ""
+
+#: src/client/features/import/ImportQueue.tsx
+msgid "Open<0> {title}</0>"
+msgstr ""
+
 #: src/routes/account/api-keys.tsx
 msgid "OpenAI API key"
 msgstr ""
@@ -3550,8 +3989,16 @@ msgstr ""
 msgid "OpenAI’s most capable. A first question on a long book costs about $2–6, follow-ups about 10 cents."
 msgstr ""
 
+#: src/client/features/audiobook-import/AudiobookImporter.tsx
+msgid "Optional"
+msgstr ""
+
 #: src/client/features/passkeys/PasskeySignIn.tsx
 msgid "or"
+msgstr ""
+
+#: src/routes/account/books/index.tsx
+msgid "Or <0>find a free public-domain book</0>."
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
@@ -3569,6 +4016,10 @@ msgstr ""
 #: src/client/features/highlights/highlight-text.ts
 #: src/client/features/reading-status/status-text.ts
 msgid "p. {page}"
+msgstr ""
+
+#: src/client/features/import/pdf-reading.ts
+msgid "page numbers and running headers left out on {furniturePages, plural, one {# page} other {# pages}}"
 msgstr ""
 
 #: src/client/features/book-details/PairedEbook.tsx
@@ -3593,6 +4044,10 @@ msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Part of {name}"
+msgstr ""
+
+#: src/client/features/import/import-problems.ts
+msgid "Part of this book is longer than the importer allows. Drop the chapter it is in and try again."
 msgstr ""
 
 #: src/routes/account/highlights/index.tsx
@@ -3685,6 +4140,10 @@ msgstr ""
 msgid "Pause reading"
 msgstr ""
 
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "Pick one M4B file, or the MP3 files of one audiobook."
+msgstr ""
+
 #: src/client/features/account/storage-text.ts
 #: src/client/features/book-details/book-facts.ts
 msgid "Pictures"
@@ -3720,6 +4179,18 @@ msgstr ""
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "Posts from the sites you follow. Save one to read it here, or dismiss it. Folio checks each feed about once an hour."
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "Preview: chapter {chapterNumber}, page {pageNumber} of {pageCount}"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "Preview<0> chapter {chapterNumber}</0>"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "Previous page"
 msgstr ""
 
 #: src/routes/account/api-keys.tsx
@@ -3761,6 +4232,7 @@ msgstr ""
 
 #: src/client/features/book-details/book-facts.ts
 #: src/client/features/book-details/PrivateBookPage.tsx
+#: src/client/features/import/BookImporter.tsx
 msgid "Publisher"
 msgstr ""
 
@@ -3785,6 +4257,10 @@ msgstr ""
 msgid "Read"
 msgstr ""
 
+#: src/client/features/import/PdfReading.tsx
+msgid "Read {font} as"
+msgstr ""
+
 #: src/client/features/book-details/PairedEbook.tsx
 msgid "Read {title}"
 msgstr ""
@@ -3793,6 +4269,7 @@ msgstr ""
 msgid "Read a few pages to see your speed."
 msgstr ""
 
+#: src/client/features/import/PdfReading.tsx
 #: src/client/features/reading-stats/YearReviewPage.tsx
 #: src/client/features/reading-status/status-text.ts
 msgid "Read again"
@@ -3814,6 +4291,14 @@ msgstr ""
 msgid "Read and write"
 msgstr ""
 
+#: src/client/features/import/PdfReading.tsx
+msgid "Read as"
+msgstr ""
+
+#: src/client/features/audiobook-import/AudiobookImporter.tsx
+msgid "Read by"
+msgstr ""
+
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Read by {narrator}"
 msgstr ""
@@ -3829,6 +4314,10 @@ msgstr ""
 
 #: src/client/features/account/access-token-text.ts
 msgid "Read only"
+msgstr ""
+
+#: src/routes/account/books/index.tsx
+msgid "Read<0> {title}</0>"
 msgstr ""
 
 #: src/client/features/shelves/rules-text.ts
@@ -3852,12 +4341,24 @@ msgstr ""
 msgid "Reading again"
 msgstr ""
 
+#: src/client/features/import/PdfReading.tsx
+msgid "Reading again…"
+msgstr ""
+
 #: src/routes/signup.tsx
 msgid "Reading and listening need no account. An account keeps your highlights, bookmarks and own books, and lets you ask the book on your own API key."
 msgstr ""
 
 #: src/routes/login.tsx
 msgid "Reading and listening need no account. Signing in opens your account settings and API keys."
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "Reading page {done} of {total}…"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "Reading pictures…"
 msgstr ""
 
 #: src/client/features/reading-stats/StatsPage.tsx
@@ -3868,6 +4369,34 @@ msgstr ""
 #: src/client/features/reading-stats/YearReviewPage.tsx
 #: src/routes/account/stats/index.tsx
 msgid "Reading stats"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "Reading the file…"
+msgstr ""
+
+#: src/client/features/audiobook-import/AudiobookImporter.tsx
+msgid "Reading the files… {done} of {total}"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "Reading the image…"
+msgstr ""
+
+#: src/client/features/import/NarrationImport.tsx
+msgid "Reading the narration… {done} of {total} files"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "Reading the PDF"
+msgstr ""
+
+#: src/client/features/import/PdfReading.tsx
+msgid "Reading the PDF again undoes your chapter changes."
+msgstr ""
+
+#: src/client/features/import/ImportQueue.tsx
+msgid "Reading…"
 msgstr ""
 
 #: src/routes/account/api-keys.tsx
@@ -4025,6 +4554,10 @@ msgstr ""
 msgid "Restore to library"
 msgstr ""
 
+#: src/client/features/audiobook-import/AudiobookImporter.tsx
+msgid "Resume"
+msgstr ""
+
 #: src/client/features/library/ContinueReading.tsx
 msgid "Resume<0> {firstTitle}</0>"
 msgstr ""
@@ -4046,6 +4579,14 @@ msgstr ""
 
 #: src/client/features/flashcards/FlashcardsPage.tsx
 msgid "Review {due}<0> cards in {title}</0>"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "Review before saving"
+msgstr ""
+
+#: src/client/features/audiobook-import/AudiobookImporter.tsx
+msgid "Review the audiobook"
 msgstr ""
 
 #: src/client/features/flashcards/ReviewSession.tsx
@@ -4102,6 +4643,10 @@ msgstr ""
 msgid "Same as this browser"
 msgstr ""
 
+#: src/client/features/import/PdfReading.tsx
+msgid "Sample"
+msgstr ""
+
 #: src/client/features/account/LanguageSection.tsx
 #: src/client/features/articles/SaveArticleForm.tsx
 #: src/client/features/book-details/ChapterMatches.tsx
@@ -4154,6 +4699,10 @@ msgstr ""
 
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "Save note"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "Save to my shelf"
 msgstr ""
 
 #: src/routes/account/api-keys.tsx
@@ -4247,11 +4796,16 @@ msgstr ""
 msgid "Saving articles needs JavaScript."
 msgstr ""
 
+#: src/client/features/import/ImportQueue.tsx
+msgid "Saving chapter {chapter} of {total}…"
+msgstr ""
+
 #: src/client/features/articles/article-messages.ts
 msgid "Saving pictures… {done} of {total}"
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
+#: src/client/features/import/ImportQueue.tsx
 msgid "Saving the cover…"
 msgstr ""
 
@@ -4288,9 +4842,17 @@ msgstr ""
 msgid "Search Project Gutenberg’s free public-domain books and import one into your library. Like any book you import, it’s private to your account."
 msgstr ""
 
+#: src/routes/account/books/index.tsx
+msgid "Searching needs JavaScript."
+msgstr ""
+
 #: src/client/features/book-details/LookupPanel.tsx
 #: src/client/features/gutenberg/FreeBooks.tsx
 msgid "Searching…"
+msgstr ""
+
+#: src/client/features/import/pdf-reading.ts
+msgid "Section heading"
 msgstr ""
 
 #: src/routes/library/$series/index.tsx
@@ -4344,6 +4906,7 @@ msgstr ""
 
 #: src/client/features/book-details/book-facts.ts
 #: src/client/features/book-details/PrivateBookPage.tsx
+#: src/client/features/import/BookImporter.tsx
 #: src/client/features/library/library-view.ts
 #: src/client/features/library/sort.ts
 #: src/routes/library/$series/index.tsx
@@ -4370,6 +4933,10 @@ msgstr ""
 
 #: src/routes/account/index.tsx
 msgid "Set password"
+msgstr ""
+
+#: src/client/features/import/PdfReading.tsx
+msgid "Share"
 msgstr ""
 
 #: src/client/features/highlights/HighlightPopover.tsx
@@ -4551,6 +5118,15 @@ msgstr ""
 msgid "So you know which script, app or agent uses it."
 msgstr ""
 
+#: src/client/features/import/BookImporter.tsx
+msgid "Something went wrong while it was imported."
+msgstr ""
+
+#: src/client/features/audiobook-import/audiobook-problems.ts
+#: src/client/features/import/import-problems.ts
+msgid "Something went wrong while saving. Try again in a few minutes."
+msgstr ""
+
 #: src/client/features/account/account-messages.ts
 #: src/client/features/admin/admin-client.ts
 #: src/client/features/articles/ArticlesPage.tsx
@@ -4559,6 +5135,7 @@ msgstr ""
 #: src/client/features/feeds/feed-messages.ts
 #: src/client/features/feeds/FeedPage.tsx
 #: src/client/features/gutenberg/gutenberg-client.ts
+#: src/routes/account/books/index.tsx
 #: src/routes/account/journal/index.tsx
 msgid "Something went wrong. Try again in a few minutes."
 msgstr ""
@@ -4611,6 +5188,10 @@ msgstr ""
 msgid "Status"
 msgstr ""
 
+#: src/client/features/import/ImportQueue.tsx
+msgid "Stop after this book"
+msgstr ""
+
 #: src/client/features/reading-status/status-text.ts
 msgid "Stopped"
 msgstr ""
@@ -4627,8 +5208,16 @@ msgstr ""
 msgid "Stopped: this feed hasn’t answered for over a week. Follow it again to try again."
 msgstr ""
 
+#: src/client/features/import/ImportQueue.tsx
+msgid "Stopping after this book…"
+msgstr ""
+
 #: src/client/features/account/StorageSection.tsx
 msgid "Storage"
+msgstr ""
+
+#: src/client/features/import/pdf-reading.ts
+msgid "Subheading"
 msgstr ""
 
 #: src/client/features/mail-in/MailAddressSection.tsx
@@ -4666,6 +5255,10 @@ msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Text direction"
+msgstr ""
+
+#: src/client/features/import/PdfReading.tsx
+msgid "Text styles"
 msgstr ""
 
 #: src/routes/library/$series/$book.tsx
@@ -4709,6 +5302,7 @@ msgid "That book or entry wasn’t found. It may have been deleted already."
 msgstr ""
 
 #: src/client/features/book-details/page-notices.ts
+#: src/routes/account/books/index.tsx
 msgid "That book wasn’t found. It may have been deleted already."
 msgstr ""
 
@@ -4815,7 +5409,12 @@ msgstr ""
 #: src/client/features/account/account-messages.ts
 #: src/client/features/articles/ArticlesPage.tsx
 #: src/client/features/feeds/feed-messages.ts
+#: src/routes/account/books/index.tsx
 msgid "That request wasn’t understood. Try again."
+msgstr ""
+
+#: src/client/features/import/import-problems.ts
+msgid "That shared file is no longer here. Share it again, or choose it below."
 msgstr ""
 
 #: src/client/features/shelves/shelf-list.ts
@@ -4886,6 +5485,18 @@ msgstr ""
 msgid "That’s today’s review. More tomorrow."
 msgstr ""
 
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "The audiobook couldn’t be saved as it is. Check the title, author and language, then try again."
+msgstr ""
+
+#: src/client/features/import/import-problems.ts
+msgid "The book couldn’t be saved as it is. Check the title, author and language, then try again."
+msgstr ""
+
+#: src/client/features/import/NarrationImport.tsx
+msgid "The book is saved. Its narration is being imported as an audiobook."
+msgstr ""
+
 #: src/client/features/book-details/page-notices.ts
 msgid "The book was imported without its cover: it couldn’t be saved."
 msgstr ""
@@ -4900,6 +5511,10 @@ msgstr ""
 
 #: src/client/features/book-details/page-notices.ts
 msgid "The book was imported without its cover: the image is too small."
+msgstr ""
+
+#: src/client/features/import/NarrationImport.tsx
+msgid "The book was imported, but its narration wasn’t. {why} Import the file again to try once more."
 msgstr ""
 
 #: src/client/features/shelves/ShelfActions.tsx
@@ -4922,12 +5537,33 @@ msgstr ""
 msgid "The Feed needs JavaScript."
 msgstr ""
 
+#: src/client/features/audiobook-import/AudiobookImporter.tsx
+msgid "The file has no chapters, so it’s split into parts of an hour."
+msgstr ""
+
+#: src/client/features/import/import-problems.ts
+msgid "The file is larger than {megabytes} MB."
+msgstr ""
+
+#: src/client/features/import/import-problems.ts
+msgid "The file is larger than {size} MB."
+msgstr ""
+
 #: src/client/features/book-details/page-notices.ts
 msgid "The generated cover is back."
 msgstr ""
 
+#: src/client/features/import/PdfReading.tsx
+msgid "The headings"
+msgstr ""
+
 #: src/client/features/install/InstallButton.tsx
 msgid "The Home Screen app keeps its own sign-in and settings, so sign in there once more."
+msgstr ""
+
+#: src/client/features/audiobook-import/audiobook-problems.ts
+#: src/client/features/import/import-problems.ts
+msgid "The import was interrupted. Try again."
 msgstr ""
 
 #: src/client/features/admin/users-store.ts
@@ -4998,6 +5634,22 @@ msgstr ""
 msgid "The new passwords don’t match."
 msgstr ""
 
+#: src/client/features/import/PdfReading.tsx
+msgid "The PDF’s bookmarks"
+msgstr ""
+
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "The server is short of space for audiobooks right now. Try again later."
+msgstr ""
+
+#: src/client/features/import/overlay-import.ts
+msgid "The upload stopped before it finished."
+msgstr ""
+
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "The upload stopped. Check your connection, then press Resume."
+msgstr ""
+
 #: src/client/features/reading-stats/YearReviewPage.tsx
 msgid "The year in numbers"
 msgstr ""
@@ -5034,8 +5686,20 @@ msgstr ""
 msgid "This article is over {size} of text, the most an article can hold."
 msgstr ""
 
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "This audiobook has more than 1,000 chapters."
+msgstr ""
+
 #: src/client/features/offline/AudioDownloadButton.tsx
 msgid "This audiobook is {size}. Download it to this device?"
+msgstr ""
+
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "This audiobook is copy-protected (DRM), so Folio can’t play it. Folio imports M4B and MP3 files without DRM."
+msgstr ""
+
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "This audiobook is larger than {most}."
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
@@ -5053,9 +5717,17 @@ msgstr ""
 msgid "This book is no longer in the library. Its journal is kept: you can change or delete what’s here, but not add to it."
 msgstr ""
 
+#: src/client/features/import/import-problems.ts
+msgid "This book is over 8 MB of text, the most a book can hold. Drop some chapters and try again."
+msgstr ""
+
 #: src/client/features/book-details/lookup-problems.ts
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "This book isn’t on your shelf any more."
+msgstr ""
+
+#: src/client/features/import/import-problems.ts
+msgid "This book’s pictures no longer fit the room left in your library. Choose the file again to review it."
 msgstr ""
 
 #: src/client/features/passkeys/PasskeysSection.tsx
@@ -5080,6 +5752,50 @@ msgstr ""
 
 #: src/client/features/passkeys/passkey-problems.ts
 msgid "This device already has a passkey for your account."
+msgstr ""
+
+#: src/client/features/import/import-problems.ts
+msgid "This EPUB is larger than {size} MB, not counting its narration."
+msgstr ""
+
+#: src/client/features/import/import-problems.ts
+msgid "This EPUB is too large to read (over 4 GB)."
+msgstr ""
+
+#: src/client/features/import/import-problems.ts
+msgid "This file couldn’t be read again."
+msgstr ""
+
+#: src/client/features/import/import-problems.ts
+msgid "This file couldn’t be read: {reason}"
+msgstr ""
+
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "This file couldn’t be read: {said}"
+msgstr ""
+
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "This file couldn’t be read: it has no sound track."
+msgstr ""
+
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "This file couldn’t be read: its length couldn’t be read."
+msgstr ""
+
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "This file couldn’t be read: its sound isn’t AAC."
+msgstr ""
+
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "This file couldn’t be read: unknown error."
+msgstr ""
+
+#: src/client/features/import/import-problems.ts
+msgid "This file couldn’t be read."
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "This file’s cover couldn’t be read. Choose an image or keep the generated cover."
 msgstr ""
 
 #: src/client/features/account/account-messages.ts
@@ -5112,6 +5828,22 @@ msgstr ""
 
 #: src/client/features/passkeys/passkey-problems.ts
 msgid "This passkey is already set up for a Folio account."
+msgstr ""
+
+#: src/client/features/import/import-problems.ts
+msgid "This PDF has been closed. Choose the file again."
+msgstr ""
+
+#: src/client/features/import/import-problems.ts
+msgid "This PDF has more than {pages} pages."
+msgstr ""
+
+#: src/client/features/import/import-problems.ts
+msgid "This PDF is protected by a password. Open it in a PDF app, save a copy without the password, and try that."
+msgstr ""
+
+#: src/client/features/import/import-problems.ts
+msgid "This PDF is scanned pages with no text in it. Folio can’t read those yet."
 msgstr ""
 
 #: src/client/features/account/account-messages.ts
@@ -5158,8 +5890,10 @@ msgstr ""
 msgid "Time you spend reading and listening while signed in, on every device, by your local day and by book."
 msgstr ""
 
+#: src/client/features/audiobook-import/AudiobookImporter.tsx
 #: src/client/features/book-details/LookupPanel.tsx
 #: src/client/features/book-details/PrivateBookPage.tsx
+#: src/client/features/import/BookImporter.tsx
 #: src/client/features/library/sort.ts
 msgid "Title"
 msgstr ""
@@ -5248,8 +5982,16 @@ msgstr ""
 msgid "Try again"
 msgstr ""
 
+#: src/client/features/import/ImportQueue.tsx
+msgid "Try the rest again"
+msgstr ""
+
 #: src/client/features/mail-in/MailAddressSection.tsx
 msgid "Turn off"
+msgstr ""
+
+#: src/client/features/import/pdf-reading.ts
+msgid "two columns on {twoColumnPages, plural, one {# page} other {# pages}}"
 msgstr ""
 
 #: src/client/features/admin/DeleteUserDialog.tsx
@@ -5303,6 +6045,26 @@ msgstr ""
 
 #: src/client/features/listen-queue/UpNext.tsx
 msgid "Up next"
+msgstr ""
+
+#: src/client/features/import/ImportQueue.tsx
+msgid "Uploading pictures… {done} of {total}"
+msgstr ""
+
+#: src/client/features/audiobook-import/AudiobookImporter.tsx
+msgid "Uploading the audiobook"
+msgstr ""
+
+#: src/client/features/import/NarrationImport.tsx
+msgid "Uploading the narration"
+msgstr ""
+
+#: src/client/features/import/NarrationImport.tsx
+msgid "Uploading the narration… {sent} of {total}"
+msgstr ""
+
+#: src/client/features/audiobook-import/AudiobookImporter.tsx
+msgid "Uploading… {sentSize} of {totalSize}"
 msgstr ""
 
 #: src/routes/confirm-email.tsx
@@ -5432,6 +6194,10 @@ msgstr ""
 msgid "Wait for the current answer to finish"
 msgstr ""
 
+#: src/client/features/import/ImportQueue.tsx
+msgid "Waiting"
+msgstr ""
+
 #: src/routes/account/index.tsx
 msgid "Waiting for confirmation: <0>{waiting}</0>. Open the link we sent within 24 hours, while signed in."
 msgstr ""
@@ -5479,6 +6245,10 @@ msgstr ""
 
 #: src/client/features/admin/InviteDialog.tsx
 msgid "Who it’s for. Only admins see it."
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "Why?"
 msgstr ""
 
 #: src/client/features/highlights/HighlightFilters.tsx
@@ -5539,7 +6309,12 @@ msgstr ""
 msgid "Words you looked up in the dictionary, by book, with the sentence you met them in."
 msgstr ""
 
+#: src/client/features/import/BookImporter.tsx
+msgid "Write a number, such as 2 or 1.5."
+msgstr ""
+
 #: src/client/features/book-details/PrivateBookPage.tsx
+#: src/client/features/import/BookImporter.tsx
 msgid "Year"
 msgstr ""
 
@@ -5571,6 +6346,10 @@ msgstr ""
 
 #: src/client/features/shelves/shelf-list.ts
 msgid "You already have a shelf called “{name}”."
+msgstr ""
+
+#: src/routes/account/books/index.tsx
+msgid "You can also email a book file to your Folio address. Get one on <0>Articles</0>."
 msgstr ""
 
 #: src/client/features/shelves/shelf-list.ts
@@ -5693,6 +6472,14 @@ msgstr ""
 msgid "You’ve been signed out. Sign in again to make a token."
 msgstr ""
 
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "You’ve been signed out. Sign in again, then import the audiobook again."
+msgstr ""
+
+#: src/client/features/import/import-problems.ts
+msgid "You’ve been signed out. Sign in again, then import the book again."
+msgstr ""
+
 #: src/client/features/book-details/lookup-problems.ts
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "You’ve been signed out. Sign in and try again."
@@ -5708,6 +6495,18 @@ msgstr ""
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "You’ve followed a lot of feeds in the last hour. Try again later."
+msgstr ""
+
+#: src/client/features/import/import-problems.ts
+msgid "You’ve imported {books} books in the last hour. Try again after {time}."
+msgstr ""
+
+#: src/client/features/import/import-problems.ts
+msgid "You’ve imported {books} books in the last hour. Try again later."
+msgstr ""
+
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "You’ve imported 10 books in the last hour. Try again later."
 msgstr ""
 
 #: src/client/features/book-details/lookup-problems.ts
@@ -5786,9 +6585,14 @@ msgstr ""
 msgid "Your address"
 msgstr ""
 
+#: src/client/features/audiobook-import/audiobook-problems.ts
+msgid "Your audiobooks would go over {most}. Delete one to make room."
+msgstr ""
+
 #: src/client/features/book-journal/JournalPage.tsx
 #: src/client/features/flashcards/FlashcardsPage.tsx
 #: src/client/features/vocabulary/VocabularyPage.tsx
+#: src/routes/account/books/index.tsx
 #: src/routes/account/highlights/index.tsx
 msgid "Your books"
 msgstr ""
@@ -5881,8 +6685,16 @@ msgstr ""
 msgid "Your journal couldn’t be loaded. Try again later."
 msgstr ""
 
+#: src/client/features/import/import-problems.ts
+msgid "Your library holds up to {max, plural, one {# book} other {# books}}. Delete one to import another."
+msgstr ""
+
 #: src/routes/library/index.tsx
 msgid "Your library is empty."
+msgstr ""
+
+#: src/client/features/import/import-problems.ts
+msgid "Your library is full. Delete a book to import another."
 msgstr ""
 
 #: src/client/features/account/NewAccessToken.tsx
