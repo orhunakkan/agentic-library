@@ -1,6 +1,6 @@
 import type { I18n } from '@lingui/core'
 import { msg, plural } from '@lingui/core/macro'
-import { formatDate } from '~/shared/i18n/intl-format'
+import { formatDate, formatList } from '~/shared/i18n/intl-format'
 import type { YearReview } from '~/shared/reading-stats/year-review'
 
 /** The year in review's words in the page's language; the card the server draws says them in `year-copy.ts`. */
@@ -61,7 +61,9 @@ export function yearImageAltText(i18n: I18n, review: YearReview, titles: boolean
     review.highlights > 0 ? highlightsText(i18n, review.highlights) : null,
   ].filter((line) => line !== null)
   const title = yearTitleText(i18n, review.year, review.complete)
-  const numbers = i18n._(msg`${title}: ${lines.join(', ')}.`)
+  /** A list of units, which English writes with commas alone, as the card's alt text always has: “2 hours, 5 days”. */
+  const list = formatList(i18n.locale, lines, { type: 'unit', style: 'short' })
+  const numbers = i18n._(msg`${title}: ${list}.`)
   const most = review.mostHighlighted
   if (!titles || !most) return numbers
   const { title: book } = most

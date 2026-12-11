@@ -58,7 +58,12 @@ msgstr ""
 
 #. placeholder {0}: book.entries
 #: src/client/features/book-journal/JournalPage.tsx
-msgid "{0, plural, one {# entry} other {# entries}}"
+msgid "{0, plural, one {# entry} other {# entries}} · Book note · changed <0/>"
+msgstr ""
+
+#. placeholder {0}: book.entries
+#: src/client/features/book-journal/JournalPage.tsx
+msgid "{0, plural, one {# entry} other {# entries}} · changed <0/>"
 msgstr ""
 
 #. placeholder {0}: hits.length
@@ -404,7 +409,19 @@ msgid "{minutes} of {goalMinutes} minutes today"
 msgstr ""
 
 #: src/routes/account/api-keys.tsx
-msgid "{model} at <0>{baseUrl}</0>"
+msgid "{model} at <0>{baseUrl}</0> · {contextTokens, plural, one {# token} other {# tokens}} · <1>key …{keyLast4}</1>"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "{model} at <0>{baseUrl}</0> · {contextTokens, plural, one {# token} other {# tokens}} · <1>key …{keyLast4}</1> · {voices, plural, one {reads aloud with {speechModel}, {voiceCount} voice} other {reads aloud with {speechModel}, {voiceCount} voices}}"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "{model} at <0>{baseUrl}</0> · {contextTokens, plural, one {# token} other {# tokens}} · no key"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "{model} at <0>{baseUrl}</0> · {contextTokens, plural, one {# token} other {# tokens}} · no key · {voices, plural, one {reads aloud with {speechModel}, {voiceCount} voice} other {reads aloud with {speechModel}, {voiceCount} voices}}"
 msgstr ""
 
 #: src/client/features/reading-stats/stats-copy.ts
@@ -461,10 +478,6 @@ msgstr ""
 
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "{rest} min"
-msgstr ""
-
-#: src/client/features/shelves/rules-text.ts
-msgid "{rest} or {last}"
 msgstr ""
 
 #: src/client/features/admin/task-text.ts
@@ -551,13 +564,8 @@ msgstr ""
 msgid "{title} removed"
 msgstr ""
 
-#. placeholder {0}: lines.join(', ')
 #: src/client/features/reading-stats/year-text.ts
-msgid "{title}: {0}."
-msgstr ""
-
-#: src/routes/account/api-keys.tsx
-msgid "{tokens} tokens"
+msgid "{title}: {list}."
 msgstr ""
 
 #: src/client/features/import/ImportQueue.tsx
@@ -614,10 +622,6 @@ msgstr ""
 
 #: src/client/features/admin/admin-client.ts
 msgid "{username}’s password was reset."
-msgstr ""
-
-#: src/routes/account/api-keys.tsx
-msgid "{voices, plural, one {reads aloud with {speechModel}, # voice} other {reads aloud with {speechModel}, # voices}}"
 msgstr ""
 
 #: src/routes/library/index.tsx
@@ -1426,7 +1430,6 @@ msgstr ""
 msgid "Change your own account on the Account page."
 msgstr ""
 
-#: src/client/features/book-journal/JournalPage.tsx
 #: src/routes/account/highlights/index.tsx
 msgid "changed <0/>"
 msgstr ""
@@ -3099,10 +3102,6 @@ msgstr ""
 msgid "Keep at least one chapter."
 msgstr ""
 
-#: src/routes/account/api-keys.tsx
-msgid "key …{keyLast4}"
-msgstr ""
-
 #: src/client/features/account/account-messages.ts
 msgid "Key deleted."
 msgstr ""
@@ -3726,10 +3725,6 @@ msgstr ""
 
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "No journal yet. Open a book’s page to write about it."
-msgstr ""
-
-#: src/routes/account/api-keys.tsx
-msgid "no key"
 msgstr ""
 
 #: src/client/features/admin/UsersList.tsx

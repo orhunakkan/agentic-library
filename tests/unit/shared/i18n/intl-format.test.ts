@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatNumber, formatShortDate, inPage } from '~/shared/i18n/intl-format'
+import { formatDate, formatList, formatNumber, formatShortDate, inPage } from '~/shared/i18n/intl-format'
 import { shortDate } from '~/shared/lib/site'
 
 const DAY = '2026-12-05T10:30:00Z'
@@ -47,5 +47,31 @@ describe('formatShortDate', () => {
 
   it('writes it in the page’s language', () => {
     expect(formatShortDate('de', '2026-12-05')).toBe('5. Dez. 2026')
+  })
+})
+
+describe('formatList', () => {
+  const OR: Intl.ListFormatOptions = { type: 'disjunction' }
+  const COMMAS: Intl.ListFormatOptions = { type: 'unit', style: 'short' }
+
+  it('joins a list in English as Folio always has', () => {
+    expect([['a'], ['a', 'b'], ['a', 'b', 'c']].map((items) => formatList('en', items, OR))).toEqual([
+      'a',
+      'a or b',
+      'a, b or c',
+    ])
+    expect([['a'], ['a', 'b'], ['a', 'b', 'c', 'd']].map((items) => formatList('en', items, COMMAS))).toEqual([
+      'a',
+      'a, b',
+      'a, b, c, d',
+    ])
+  })
+
+  it('joins it in the page’s language', () => {
+    expect(formatList('de', ['a', 'b', 'c'], OR)).toBe('a, b oder c')
+  })
+
+  it('accents the words it adds in the pseudo-locale, and leaves the items as they are', () => {
+    expect(formatList('en-XA', ['Ada', 'Bob'], OR)).toBe(`Ada ${inPage('en-XA', 'or')} Bob`)
   })
 })

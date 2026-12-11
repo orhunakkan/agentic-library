@@ -1,6 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
-import { msg, plural } from '@lingui/core/macro'
-import { Trans, useLingui } from '@lingui/react/macro'
+import { msg } from '@lingui/core/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { KeyRound } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -24,7 +24,7 @@ import { handleApiKeys } from '~/server/account-actions'
 import { getApiKeysPage } from '~/server/account-functions'
 import type { Provider } from '~/server/api-keys'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { formatNumber } from '~/shared/i18n/intl-format'
+import { formatCount } from '~/shared/i18n/intl-format'
 import { AI_MODELS, type AiChoice, type AiProvider, DEFAULT_AI_MODEL, providerName } from '~/shared/lib/ai-models'
 import { SITE_NAME } from '~/shared/lib/site'
 import { DEFAULT_SPEECH_MODEL, SPEECH_MODELS, type SpeechModelId } from '~/shared/lib/speech-models'
@@ -582,34 +582,61 @@ const ENDPOINT_EXAMPLES = [
   ['vLLM', 'http://localhost:8000/v1'],
 ] as const
 
-/** The saved endpoint in one line: its model, address, context size and key. */
+/**
+ * The saved endpoint in one line: its model, address, context size and key, and the voices it reads aloud with when it
+ * has a speech model. Each case is one message, so a translation can order its parts as its language needs.
+ */
 function SavedEndpoint({ endpoint }: { endpoint: EndpointData }) {
-  const { t, i18n } = useLingui()
-  const { model, baseUrl, keyLast4, speechModel } = endpoint
-  const tokens = formatNumber(i18n.locale, endpoint.contextTokens)
+  const { i18n } = useLingui()
+  const { model, baseUrl, keyLast4, speechModel, contextTokens } = endpoint
   const voices = endpoint.speechVoices.length
+  const voiceCount = formatCount(i18n.locale, voices)
+  let line: ReactNode
+  if (keyLast4 && speechModel)
+    line = (
+      <Trans>
+        {model} at <span className="font-mono">{baseUrl}</span> ·{' '}
+        <Plural value={contextTokens} one="# token" other="# tokens" /> ·{' '}
+        <span className="font-mono">key …{keyLast4}</span> ·{' '}
+        <Plural
+          value={voices}
+          one={`reads aloud with ${speechModel}, ${voiceCount} voice`}
+          other={`reads aloud with ${speechModel}, ${voiceCount} voices`}
+        />
+      </Trans>
+    )
+  else if (keyLast4)
+    line = (
+      <Trans>
+        {model} at <span className="font-mono">{baseUrl}</span> ·{' '}
+        <Plural value={contextTokens} one="# token" other="# tokens" /> ·{' '}
+        <span className="font-mono">key …{keyLast4}</span>
+      </Trans>
+    )
+  else if (speechModel)
+    line = (
+      <Trans>
+        {model} at <span className="font-mono">{baseUrl}</span> ·{' '}
+        <Plural value={contextTokens} one="# token" other="# tokens" /> · no key ·{' '}
+        <Plural
+          value={voices}
+          one={`reads aloud with ${speechModel}, ${voiceCount} voice`}
+          other={`reads aloud with ${speechModel}, ${voiceCount} voices`}
+        />
+      </Trans>
+    )
+  else
+    line = (
+      <Trans>
+        {model} at <span className="font-mono">{baseUrl}</span> ·{' '}
+        <Plural value={contextTokens} one="# token" other="# tokens" /> · no key
+      </Trans>
+    )
   return (
     <div className="mb-5 flex flex-wrap items-start gap-3">
       <KeyRound className="mt-0.5 size-5 shrink-0 text-subtle" aria-hidden />
       <p className="min-w-0 flex-1 text-[14.5px] text-ink [overflow-wrap:anywhere]" data-testid="saved-endpoint">
-        <Trans>
-          {model} at <span className="font-mono">{baseUrl}</span>
-        </Trans>{' '}
-        · {t`${tokens} tokens`} ·{' '}
-        {keyLast4 ? (
-          <span className="font-mono">
-            <Trans>key …{keyLast4}</Trans>
-          </span>
-        ) : (
-          t`no key`
-        )}
-        {speechModel &&
-          ` · ${t(
-            msg`${plural(voices, {
-              one: `reads aloud with ${speechModel}, # voice`,
-              other: `reads aloud with ${speechModel}, # voices`,
-            })}`,
-          )}`}
+        {line}
       </p>
     </div>
   )

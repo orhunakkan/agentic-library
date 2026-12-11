@@ -1,5 +1,6 @@
 import type { I18n, MessageDescriptor } from '@lingui/core'
 import { msg, plural } from '@lingui/core/macro'
+import { formatList } from '~/shared/i18n/intl-format'
 import { intlLocale } from '~/shared/i18n/intl-locale'
 import type { Stars } from '~/shared/ratings/ratings'
 import { SMART_STATUSES, type SmartRules, type SmartStatus } from '~/shared/shelves/smart-rules'
@@ -17,13 +18,8 @@ const STATUS_IN_RULES: Record<SmartStatus, MessageDescriptor> = {
 export const starsOrMore = (stars: Stars): MessageDescriptor =>
   stars === 5 ? msg`5 stars` : msg`${plural(stars, { one: '# star or more', other: '# stars or more' })}`
 
-/** Any of `names`: "a", "a or b", "a, b or c". */
-function either(names: readonly string[], i18n: I18n): string {
-  const last = names.at(-1) ?? ''
-  if (names.length < 2) return last
-  const rest = names.slice(0, -1).join(', ')
-  return i18n._(msg`${rest} or ${last}`)
-}
+/** Any of `names`, as the page's language lists them: "a", "a or b", "a, b or c" in English. */
+const either = (names: readonly string[], i18n: I18n): string => formatList(i18n.locale, names, { type: 'disjunction' })
 
 function ratingPart(rating: 'unrated' | Stars, i18n: I18n): string {
   if (rating === 'unrated') return i18n._(msg`unrated`)

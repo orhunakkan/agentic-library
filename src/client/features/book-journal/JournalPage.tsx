@@ -62,11 +62,17 @@ function JournalBooks({ books, zone, notices }: Omit<AllData, 'kind'> & { notice
                   </Link>
                   <p className="text-muted">
                     {book.author && `${book.author} · `}
-                    <Plural value={book.entries} one="# entry" other="# entries" />
-                    {book.hasNote && ` · ${t`Book note`}`} ·{' '}
-                    <Trans>
-                      changed <DateTime iso={book.updatedAt} timeZone={zone} />
-                    </Trans>
+                    {book.hasNote ? (
+                      <Trans>
+                        <Plural value={book.entries} one="# entry" other="# entries" /> · Book note · changed{' '}
+                        <DateTime iso={book.updatedAt} timeZone={zone} />
+                      </Trans>
+                    ) : (
+                      <Trans>
+                        <Plural value={book.entries} one="# entry" other="# entries" /> · changed{' '}
+                        <DateTime iso={book.updatedAt} timeZone={zone} />
+                      </Trans>
+                    )}
                   </p>
                 </div>
               </li>

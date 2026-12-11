@@ -21,6 +21,16 @@ export const formatNumber = (locale: string, value: number, options?: Intl.Numbe
   inPage(locale, new Intl.NumberFormat(intlLocale(locale), options).format(value))
 
 /**
+ * A list as a page in `locale` joins it, such as “a, b or c” for a disjunction. In the pseudo-locale the words the
+ * list adds are accented, as its messages are, and the items are left as they come.
+ */
+export const formatList = (locale: string, items: readonly string[], options: Intl.ListFormatOptions): string =>
+  new Intl.ListFormat(intlLocale(locale), options)
+    .formatToParts(items)
+    .map((part) => (part.type === 'literal' ? inPage(locale, part.value) : part.value))
+    .join('')
+
+/**
  * A count as Folio's messages write it: in the page's digits, without grouping, so English writes 1440 as it always
  * has rather than 1,440. A plural's `#` groups thousands, so a message shows this instead and uses `plural` only to
  * choose its form.
