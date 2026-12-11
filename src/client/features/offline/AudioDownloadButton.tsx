@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useLoaderData } from '@tanstack/react-router'
 import { ArrowDownToLine, CircleCheck } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -27,6 +28,7 @@ export function AudioDownloadButton({ page, offline = false }: { page: PrivateAu
   const { state, download, cancel, remove } = useAudioDownload(page, nav)
   const { offer } = useInstall()
   const toast = useToast()
+  const { t } = useLingui()
   const [confirming, setConfirming] = useState(false)
   const [room, setRoom] = useState<number | null>(null)
   const focusNext = useRef<Focus | null>(null)
@@ -50,17 +52,19 @@ export function AudioDownloadButton({ page, offline = false }: { page: PrivateAu
   if (state.kind === 'unavailable') return null
 
   const size = formatBytes(page.audioBytes)
+  const free = room === null ? '' : formatBytes(room)
 
   const start = async () => {
     setConfirming(false)
     focusNext.current = 'cancel'
     const outcome = await download()
     focusNext.current = outcome?.result === 'ok' ? 'remove' : 'download'
-    if (outcome?.result === 'ok') toast('Downloaded for offline listening.')
-    else if (outcome?.result === 'no_room')
-      toast(`There isn’t room on this device for this audiobook (${formatBytes(outcome.bytes)}).`)
-    else if (outcome?.result === 'failed')
-      toast('Couldn’t download this audiobook. Check your connection and try again.')
+    if (outcome?.result === 'ok') toast(t`Downloaded for offline listening.`)
+    else if (outcome?.result === 'no_room') {
+      const needed = formatBytes(outcome.bytes)
+      toast(t`There isn’t room on this device for this audiobook (${needed}).`)
+    } else if (outcome?.result === 'failed')
+      toast(t`Couldn’t download this audiobook. Check your connection and try again.`)
   }
 
   const ask = () => {
@@ -74,11 +78,11 @@ export function AudioDownloadButton({ page, offline = false }: { page: PrivateAu
     return (
       <div className="basis-full space-y-3 rounded-xl border border-line bg-surface p-4">
         <p className="text-[15px] font-semibold text-ink" data-testid="audio-download-confirm-text">
-          This audiobook is {size}. Download it to this device?
+          <Trans>This audiobook is {size}. Download it to this device?</Trans>
         </p>
         {room !== null && (
           <p className="text-[14px] text-muted" data-testid="audio-download-room">
-            This browser has about {formatBytes(room)} free.
+            <Trans>This browser has about {free} free.</Trans>
           </p>
         )}
         <div className="flex flex-wrap items-center gap-4">
@@ -90,7 +94,7 @@ export function AudioDownloadButton({ page, offline = false }: { page: PrivateAu
             data-testid="audio-download-confirm"
           >
             <ArrowDownToLine className="size-[18px]" aria-hidden />
-            Download
+            <Trans>Download</Trans>
           </button>
           <button
             type="button"
@@ -101,7 +105,7 @@ export function AudioDownloadButton({ page, offline = false }: { page: PrivateAu
             className={TEXT_BUTTON}
             data-testid="audio-download-dismiss"
           >
-            Cancel
+            <Trans>Cancel</Trans>
           </button>
         </div>
       </div>
@@ -117,20 +121,22 @@ export function AudioDownloadButton({ page, offline = false }: { page: PrivateAu
         data-testid="audio-download-offline"
       >
         <ArrowDownToLine className="size-[18px]" aria-hidden />
-        Download for offline · {size}
+        <Trans>Download for offline · {size}</Trans>
       </button>
     )
 
-  if (state.kind === 'downloading')
+  if (state.kind === 'downloading') {
+    const { percent } = state
+    const { title } = page
     return (
       <div className="inline-flex h-12 items-center gap-3 rounded-xl border border-line bg-surface px-4">
         <span className="text-[14.5px] font-semibold text-ink tabular-nums" data-testid="audio-download-progress">
-          Downloading… {state.percent}%
+          <Trans>Downloading… {percent}%</Trans>
         </span>
         <progress
           value={state.percent}
           max={100}
-          aria-label={`Downloading ${page.title}`}
+          aria-label={t`Downloading ${title}`}
           className="h-1.5 w-20 overflow-hidden rounded-full accent-accent"
         />
         <button
@@ -140,10 +146,11 @@ export function AudioDownloadButton({ page, offline = false }: { page: PrivateAu
           className={TEXT_BUTTON}
           data-testid="audio-download-cancel"
         >
-          Cancel
+          <Trans>Cancel</Trans>
         </button>
       </div>
     )
+  }
 
   return (
     <>
@@ -155,19 +162,23 @@ export function AudioDownloadButton({ page, offline = false }: { page: PrivateAu
           onClick={async () => {
             focusNext.current = 'download'
             await remove()
-            toast('Download removed.')
+            toast(t`Download removed.`)
           }}
           className={TEXT_BUTTON}
           data-testid="audio-download-remove"
         >
-          Remove download
+          <Trans>Remove download</Trans>
         </button>
       </div>
       <div className="basis-full space-y-1 text-[14px] text-muted">
-        <p data-testid="audio-download-private-note">Removed when you sign out.</p>
+        <p data-testid="audio-download-private-note">
+          <Trans>Removed when you sign out.</Trans>
+        </p>
         {offer === 'ios' && (
           <p data-testid="audio-download-safari-note">
-            Safari may remove downloads after 7 days without a visit. Add Folio to your Home Screen to keep them.
+            <Trans>
+              Safari may remove downloads after 7 days without a visit. Add Folio to your Home Screen to keep them.
+            </Trans>
           </p>
         )}
       </div>
@@ -176,13 +187,14 @@ export function AudioDownloadButton({ page, offline = false }: { page: PrivateAu
 }
 
 function Downloaded({ bytes }: { bytes: number }) {
+  const size = formatBytes(bytes)
   return (
     <span
       className="inline-flex h-12 items-center gap-2 text-[15px] font-semibold text-ink"
       data-testid="audio-download-done"
     >
       <CircleCheck className="size-[18px] text-accent" aria-hidden />
-      Downloaded · {formatBytes(bytes)}
+      <Trans>Downloaded · {size}</Trans>
     </span>
   )
 }
