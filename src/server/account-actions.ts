@@ -37,7 +37,7 @@ import { checkCurrentPassword } from './current-password.ts'
 import { type Db, getDb, isDatabaseConfigured, type Pool } from './db.ts'
 import { handleEmailForm } from './email/actions.ts'
 import { choosableLocales } from './i18n/locale.ts'
-import { formField, readForm } from './json-body.ts'
+import { formField, readForm, SIGNED_OUT_FORM_BYTES } from './json-body.ts'
 import { identitiesOf, unlinkIdentity } from './oidc/store.ts'
 import { providerIdentity } from './oidc/view.ts'
 import { revokeOpdsKey } from './opds/keys.ts'
@@ -75,7 +75,7 @@ export async function startSession(db: Db, request: Request, userId: number): Pr
 
 export async function handleLogin(request: Request): Promise<Response> {
   if (!isSameOrigin(request.headers, getConfig().appOrigin)) return forbidden()
-  const form = await readForm(request)
+  const form = await readForm(request, SIGNED_OUT_FORM_BYTES)
   const next = safeNext(form && formField(form, 'next'))
   if (!form) return loginError('invalid', next)
   if (!isDatabaseConfigured()) return loginError('unavailable', next)

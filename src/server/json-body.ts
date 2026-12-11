@@ -48,9 +48,15 @@ export async function readJsonOr(
   return body.ok ? body : { ok: false, response: refuse(PROBLEM_STATUS[body.reason], body.reason) }
 }
 
-export async function readForm(request: Request, maxBytes?: number): Promise<FormData | null> {
+/**
+ * The most the forms read before anyone signs in take (sign-in, sign-up, email confirmation, password reset, starting
+ * single sign-on): many times what they hold, and small enough that nobody can make the server parse megabytes.
+ */
+export const SIGNED_OUT_FORM_BYTES = 16 * 1024
+
+/** A form body of at most `maxBytes`, or null for a larger one, which is not read past the cap, or one not a form. */
+export async function readForm(request: Request, maxBytes: number): Promise<FormData | null> {
   try {
-    if (maxBytes === undefined) return await request.formData()
     const bytes = await readCapped(request, maxBytes)
     if (!bytes) return null
     const type = request.headers.get('content-type')

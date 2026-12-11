@@ -41,6 +41,12 @@ const voices =
 const noMetricsHere: ServerMiddleware = (request, next) =>
   new URL(request.url).pathname === '/metrics' ? new Response('Not found', { status: 404 }) : next()
 
+/**
+ * The largest request body the server takes, refused with 413 before the app reads it: above the largest Folio itself
+ * takes, a 25 MB message to an email-to-Folio address, so that limit and each endpoint's own smaller one decide.
+ */
+export const MAX_REQUEST_BODY_BYTES = 32 * 1024 * 1024
+
 export interface ServerOptions {
   /** The app's handler; the built one in `dist/server` unless given. */
   entry?: App
@@ -68,6 +74,7 @@ export async function startServer(options: ServerOptions = {}) {
     silent: true,
     port: options.port ?? Number(process.env.PORT ?? 3000),
     hostname: process.env.HOST ?? '127.0.0.1',
+    maxRequestBodySize: MAX_REQUEST_BODY_BYTES,
     middleware: [
       responseHeaders(config),
       noMetricsHere,

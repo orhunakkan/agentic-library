@@ -3,7 +3,7 @@ import { ipOverLimit, recordEvent } from '../audit.ts'
 import { forbidden, loginHref, requestIp, seeOther, sessionForRequest } from '../auth.ts'
 import { getConfig } from '../config.ts'
 import { getDb, type Pool } from '../db.ts'
-import { formField, readForm } from '../json-body.ts'
+import { formField, readForm, SIGNED_OUT_FORM_BYTES } from '../json-body.ts'
 import { afterAnswer, mailAvailable, sendMail } from '../mail/mail.ts'
 import { addressChangedNotice, confirmMessage, passwordResetNotice, resetMessage } from '../mail/messages.ts'
 import { hashPassword, passwordProblem } from '../passwords.ts'
@@ -120,7 +120,7 @@ export async function confirmPage(request: Request, token: string | undefined): 
 
 export async function handleConfirmEmail(request: Request): Promise<Response> {
   if (!isSameOrigin(request.headers, getConfig().appOrigin)) return forbidden()
-  const form = await readForm(request)
+  const form = await readForm(request, SIGNED_OUT_FORM_BYTES)
   const token = form ? formField(form, 'token') : ''
   if (!mailAvailable() || !isWellFormedToken(token)) return seeOther('/confirm-email')
   const page = `/confirm-email?token=${token}`
@@ -200,7 +200,7 @@ export const resetWorkSettled = resetWork.settled
 export async function handleForgotPassword(request: Request): Promise<Response> {
   if (!isSameOrigin(request.headers, getConfig().appOrigin)) return forbidden()
   if (!mailAvailable()) return seeOther('/forgot-password')
-  const form = await readForm(request)
+  const form = await readForm(request, SIGNED_OUT_FORM_BYTES)
   const input = form ? formField(form, 'identifier').trim() : ''
   if (!input || input.length > 254) return seeOther('/forgot-password?error=invalid')
   const ip = requestIp(request)
@@ -231,7 +231,7 @@ export async function resetPage(token: string | undefined): Promise<ResetPage> {
 
 export async function handleResetPassword(request: Request): Promise<Response> {
   if (!isSameOrigin(request.headers, getConfig().appOrigin)) return forbidden()
-  const form = await readForm(request)
+  const form = await readForm(request, SIGNED_OUT_FORM_BYTES)
   const token = form ? formField(form, 'token') : ''
   if (!form || !mailAvailable() || !isWellFormedToken(token)) return seeOther('/reset-password')
   const page = `/reset-password?token=${token}`

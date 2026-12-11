@@ -5,7 +5,7 @@ import { ipOverLimit, recordEvent } from '../audit.ts'
 import { forbidden, requestIp, seeOther, sessionForRequest } from '../auth.ts'
 import { getConfig } from '../config.ts'
 import { getDb, isDatabaseConfigured, type Pool } from '../db.ts'
-import { readForm } from '../json-body.ts'
+import { readForm, SIGNED_OUT_FORM_BYTES } from '../json-body.ts'
 import { afterAnswer, sendMail } from '../mail/mail.ts'
 import { signupMessage } from '../mail/messages.ts'
 import { hashPassword, passwordProblem } from '../passwords.ts'
@@ -144,7 +144,7 @@ async function handleFinish(request: Request, form: FormData): Promise<Response>
 
 export async function handleSignup(request: Request): Promise<Response> {
   if (!isSameOrigin(request.headers, getConfig().appOrigin)) return forbidden()
-  const form = await readForm(request)
+  const form = await readForm(request, SIGNED_OUT_FORM_BYTES)
   if (form?.has('token')) return handleFinish(request, form)
   return handleRequest(request, form)
 }

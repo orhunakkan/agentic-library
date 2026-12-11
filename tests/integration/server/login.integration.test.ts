@@ -234,6 +234,17 @@ describe('handleLogin', () => {
     expect((await raw`select 1 from login_attempts`).count).toBe(0)
   })
 
+  it('refuses a form over 16 KiB with the invalid error, before reading it (#158)', async () => {
+    await newUser()
+    const padded = { username: 'reader', password: PASSWORD, padding: 'x'.repeat(16 * 1024) }
+    const refused = await login(padded)
+    expect(refused.headers.get('location')).toBe('/login?error=invalid')
+    expect(refused.headers.get('set-cookie')).toBeNull()
+    expect((await raw`select 1 from login_attempts`).count).toBe(0)
+    const fits = { username: 'reader', password: PASSWORD, padding: 'x'.repeat(15 * 1024) }
+    expect(tokenFrom(await login(fits))).toBeDefined()
+  })
+
   it('answers a body that is not a form with the invalid error', async () => {
     const request = new Request(`${origin}/login`, {
       method: 'POST',

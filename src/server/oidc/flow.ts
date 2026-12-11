@@ -11,7 +11,7 @@ import { getConfig, type OidcConfig } from '../config.ts'
 import { checkCurrentPassword } from '../current-password.ts'
 import { getDb, isDatabaseConfigured, type Pool } from '../db.ts'
 import { parseEmail } from '../email/input.ts'
-import { formField, readForm } from '../json-body.ts'
+import { formField, readForm, SIGNED_OUT_FORM_BYTES } from '../json-body.ts'
 import { beginAttempt, discardAttempt, ipBlockedUntil } from '../login-attempts.ts'
 import { OIDC_START_LIMIT, overLimit } from '../rate-limit.ts'
 import { logError } from '../redact.ts'
@@ -120,7 +120,7 @@ export async function handleOidcStart(request: Request, options: OidcOptions = {
   const { oidc, appOrigin } = getConfig()
   if (!oidc) return notFound()
   if (!isSameOrigin(request.headers, appOrigin)) return forbidden()
-  const form = await readForm(request)
+  const form = await readForm(request, SIGNED_OUT_FORM_BYTES)
   const intent = form ? formField(form, 'intent') : ''
   if (!form || !isOneOf(intent, STARTABLE)) return redirect(loginWith('sso-failed', DEFAULT_AFTER_SIGN_IN))
   const next = startNext(intent, formField(form, 'next'))

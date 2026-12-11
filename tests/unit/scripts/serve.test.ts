@@ -3,7 +3,11 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { startServer } from '../../../scripts/serve.ts'
+import { MAX_MESSAGE_BYTES } from '~/server/mail-in/receive'
+import { CHUNK_BYTES } from '~/shared/audiobooks/limits'
+import { MAX_CHAPTER_REQUEST_BYTES } from '~/shared/import/limits'
+import { NOTE_REQUEST_MAX_BYTES } from '~/shared/notes/limits'
+import { MAX_REQUEST_BODY_BYTES, startServer } from '../../../scripts/serve.ts'
 
 /**
  * The production server, started on a free port with a stand-in for the built app and a folder of client files, so a
@@ -12,6 +16,17 @@ import { startServer } from '../../../scripts/serve.ts'
 let clientDir: string
 let server: Awaited<ReturnType<typeof startServer>>
 let base: string
+
+/** The built app's stand-in: a page for a GET; for a POST, the size of the body it read, or 413 when it couldn't. */
+async function standInApp(request: Request): Promise<Response> {
+  if (request.method !== 'POST')
+    return new Response('<!doctype html><p>Library</p>', { headers: { 'content-type': 'text/html' } })
+  const size = await request.arrayBuffer().then(
+    (body) => body.byteLength,
+    () => null,
+  )
+  return new Response(String(size), { status: size === null ? 413 : 200 })
+}
 
 beforeAll(async () => {
   clientDir = mkdtempSync(join(tmpdir(), 'folio-serve-'))
@@ -22,7 +37,7 @@ beforeAll(async () => {
   server = await startServer({
     port: 0,
     clientDir,
-    entry: { fetch: () => new Response('<!doctype html><p>Library</p>', { headers: { 'content-type': 'text/html' } }) },
+    entry: { fetch: standInApp },
   })
   await server.ready()
   base = (server.url ?? '').replace(/\/$/, '')
@@ -72,6 +87,21 @@ async function freePort(): Promise<number> {
   if (!address || typeof address === 'string') throw new Error('no port')
   return address.port
 }
+
+describe('the production server’s body limit (#158)', () => {
+  it('sits above the largest body Folio takes: mail to its addresses, then notes, uploads and chapters', () => {
+    for (const largest of [MAX_MESSAGE_BYTES, NOTE_REQUEST_MAX_BYTES, CHUNK_BYTES, MAX_CHAPTER_REQUEST_BYTES])
+      expect(MAX_REQUEST_BODY_BYTES).toBeGreaterThan(largest)
+    expect(MAX_REQUEST_BODY_BYTES).toBe(32 * 1024 * 1024)
+  })
+
+  it('lets the app read a body up to it, and no further', async () => {
+    const fits = await fetch(`${base}/mail/in`, { method: 'POST', body: new Uint8Array(MAX_REQUEST_BODY_BYTES) })
+    expect([fits.status, await fits.text()]).toEqual([200, String(MAX_REQUEST_BODY_BYTES)])
+    const over = await fetch(`${base}/mail/in`, { method: 'POST', body: new Uint8Array(MAX_REQUEST_BODY_BYTES + 1) })
+    expect(over.status).toBe(413)
+  })
+})
 
 describe('the production server’s metrics', () => {
   it('are never on the site’s port: /metrics there is 404, whatever the app would answer', async () => {

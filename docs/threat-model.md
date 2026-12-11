@@ -57,13 +57,11 @@ tracks it. [docs/data-inventory.md](data-inventory.md) lists the data itself. To
 | S | Stealing or forging a session | Random token, hashed at rest, `HttpOnly` `__Host-` cookie; reauthentication (password, or a fresh single sign-on) before sensitive changes (`src/server/current-password.ts`) |
 | T | Cross-site form posts | Origin check on every write; `SameSite=Lax`; server functions are GET and read-only |
 | I | Script injection reading a reader's books or notes | Server-rendered book HTML from typed blocks; CSP with a nonce; React's escaping elsewhere |
-| D | Large or many requests | Bodies of signed-in endpoints capped (`src/server/json-body.ts`); per-account hourly limits on imports, Ask, X-Ray and lookups in Postgres |
+| D | Large or many requests | Bodies of signed-in endpoints capped (`src/server/json-body.ts`), the forms read before sign-in at 16 KiB (`SIGNED_OUT_FORM_BYTES`), and every body at 32 MiB by the server (`scripts/serve.ts`); per-account hourly limits on imports, Ask, X-Ray and lookups in Postgres |
 | E | A member reaching admin pages or another reader's data | `requires(permission)` on admin routes; every query is scoped to the session's account (`ownedBook` in `src/server/books/book.ts`) |
 
 Open risks:
 
-- The forms read before sign-in (sign-in, sign-up, password reset, single sign-on) take a body of any size:
-  [#158](https://github.com/orhunakkan/agentic-library/issues/158).
 - Anyone who knows a username can lock its password sign-in by failing 5 times every 15 minutes:
   [#159](https://github.com/orhunakkan/agentic-library/issues/159).
 

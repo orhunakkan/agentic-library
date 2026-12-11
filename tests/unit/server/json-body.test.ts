@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { readBytesBody, readForm, readJsonBody, readJsonOr } from '~/server/json-body'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import { readBytesBody, readForm, readJsonBody, readJsonOr, SIGNED_OUT_FORM_BYTES } from '~/server/json-body'
 
 const encoder = new TextEncoder()
 
@@ -138,14 +138,19 @@ describe('readJsonOr', () => {
 })
 
 describe('readForm', () => {
-  it('gives the fields of a form post', async () => {
-    const form = await readForm(post('intent=delete&id=1', { 'content-type': 'application/x-www-form-urlencoded' }))
-    expect(form?.get('intent')).toBe('delete')
-    expect(form?.get('id')).toBe('1')
+  it('needs a cap, so no caller can read a body of any size (#158)', () => {
+    expectTypeOf(readForm).parameter(1).toEqualTypeOf<number>()
   })
 
-  it('answers null for a body that is not a form', async () => {
-    expect(await readForm(post('{}'))).toBeNull()
+  it('caps the forms read before sign-in at 16 KiB', () => {
+    expect(SIGNED_OUT_FORM_BYTES).toBe(16 * 1024)
+  })
+
+  it('gives the fields of a form post', async () => {
+    const body = 'intent=delete&id=1'
+    const form = await readForm(post(body, { 'content-type': 'application/x-www-form-urlencoded' }), body.length)
+    expect(form?.get('intent')).toBe('delete')
+    expect(form?.get('id')).toBe('1')
   })
 
   describe('with a cap', () => {
