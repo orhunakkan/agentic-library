@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { AdminResult, ChangedUser } from '~/client/features/admin/admin-client'
-import { type UsersRequests, UsersStore } from '~/client/features/admin/users-store'
+import { type Message, type UsersRequests, UsersStore } from '~/client/features/admin/users-store'
 import type { AdminProblem, AdminUserView, InviteView } from '~/shared/admin/users'
+import { testI18n } from '../../../../support/client/i18n'
 
 const view = (username: string, over: Partial<AdminUserView> = {}): AdminUserView => ({
   username,
@@ -32,6 +33,11 @@ const invite = (id: string, note: string | null, createdAt: string): InviteView 
   expiresAt: '2026-11-13T12:00:00.000Z',
 })
 
+const english = testI18n('en')
+
+/** A status line or a dialog's error with its text as the page shows it in English. */
+const inEnglish = <M extends Message>(message: M | null) => message && { ...message, text: english._(message.text) }
+
 const ids = (invites: readonly InviteView[]) => invites.map((i) => i.id)
 
 function setup(requests: Partial<UsersRequests> = {}) {
@@ -50,7 +56,11 @@ function setup(requests: Partial<UsersRequests> = {}) {
     [view('zed', { you: true, role: 'admin' }), view('ada'), view('bob')],
     [invite('older', 'for Bob', '2026-11-05T12:00:00.000Z'), invite('newer', null, '2026-11-06T12:00:00.000Z')],
   )
-  return { store, fakes, now: () => store.getSnapshot() }
+  const now = () => {
+    const snapshot = store.getSnapshot()
+    return { ...snapshot, status: inEnglish(snapshot.status), dialogError: inEnglish(snapshot.dialogError) }
+  }
+  return { store, fakes, now }
 }
 
 describe('UsersStore', () => {

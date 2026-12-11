@@ -1,4 +1,6 @@
-import { useLingui } from '@lingui/react/macro'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ShieldCheck } from 'lucide-react'
 import { DateTime } from '~/client/features/account/ui'
 import { cn } from '~/client/lib/cn'
@@ -14,11 +16,15 @@ interface ListProps {
   onChoose?: (username: string, action: RowAction) => void
 }
 
-const EMAIL_TEXT: Record<EmailStatus, string> = { confirmed: 'Confirmed', bounced: 'Bounced', none: 'None' }
-const EMAIL_CARD_TEXT: Record<EmailStatus, string> = {
-  confirmed: 'Email confirmed',
-  bounced: 'Email bounced',
-  none: 'No email',
+const EMAIL_TEXT: Record<EmailStatus, MessageDescriptor> = {
+  confirmed: msg`Confirmed`,
+  bounced: msg`Bounced`,
+  none: msg`None`,
+}
+const EMAIL_CARD_TEXT: Record<EmailStatus, MessageDescriptor> = {
+  confirmed: msg`Email confirmed`,
+  bounced: msg`Email bounced`,
+  none: msg`No email`,
 }
 
 function Role({ user }: { user: AdminUserView }) {
@@ -39,6 +45,8 @@ const STATUS_TONE: Record<AdminUserView['status'], string> = {
 }
 
 function Status({ user }: { user: AdminUserView }) {
+  const { t } = useLingui()
+  const until = <DateTime iso={user.lockedUntil ?? ''} timeOnly />
   return (
     <span
       data-testid="user-status"
@@ -47,31 +55,33 @@ function Status({ user }: { user: AdminUserView }) {
         STATUS_TONE[user.status],
       )}
     >
-      {user.status === 'active' && 'Active'}
-      {user.status === 'disabled' && 'Disabled'}
-      {user.status === 'locked' && (
-        <>
-          Locked until&nbsp;
-          <DateTime iso={user.lockedUntil ?? ''} timeOnly />
-        </>
-      )}
+      {user.status === 'active' && t`Active`}
+      {user.status === 'disabled' && t`Disabled`}
+      {user.status === 'locked' && <Trans>Locked until&nbsp;{until}</Trans>}
     </span>
   )
 }
 
 function You() {
+  const { t } = useLingui()
   return (
     <span className="ml-2 rounded-[4px] bg-accent-soft px-1.5 py-0.5 text-[11px] font-bold tracking-[0.08em] text-accent uppercase">
-      You
+      {t`You`}
     </span>
   )
 }
 
-const COLUMNS = ['Role', 'Status', 'Last active', 'Sessions', 'API key', 'Email'] as const
+const COLUMNS = [msg`Role`, msg`Status`, msg`Last active`, msg`Sessions`, msg`API key`, msg`Email`] as const
 
-function sessionsText(count: number): string {
-  if (count === 0) return 'No sessions'
-  return count === 1 ? '1 session' : `${count} sessions`
+/** How many sessions an account has open, as its card says it. */
+function sessionsText(sessions: number): MessageDescriptor {
+  return msg`${plural(sessions, { 0: 'No sessions', one: '# session', other: '# sessions' })}`
+}
+
+/** When the account was last active, as its card says it. */
+function LastActive({ iso }: { iso: string | null }) {
+  const when = iso ? <DateTime iso={iso} /> : '—'
+  return <Trans>Last active {when}</Trans>
 }
 
 function Actions({ user, busy, onChoose }: { user: AdminUserView } & Omit<ListProps, 'users'>) {
@@ -87,6 +97,7 @@ function Actions({ user, busy, onChoose }: { user: AdminUserView } & Omit<ListPr
 }
 
 export function UsersList({ users, busy, onChoose }: ListProps) {
+  const { t } = useLingui()
   return (
     <>
       <div className="relative hidden overflow-x-auto rounded-[22px] border border-line bg-surface md:block">
@@ -94,16 +105,16 @@ export function UsersList({ users, busy, onChoose }: ListProps) {
           <thead className="border-b border-line text-[13px] text-muted">
             <tr>
               <th scope="col" className="px-5 py-3 font-semibold">
-                User
+                {t`User`}
               </th>
               {COLUMNS.map((column) => (
-                <th key={column} scope="col" className="px-3 py-3 font-semibold">
-                  {column}
+                <th key={column.id} scope="col" className="px-3 py-3 font-semibold">
+                  {t(column)}
                 </th>
               ))}
               {onChoose && (
                 <th scope="col" className="px-3 py-3">
-                  <span className="sr-only">Actions</span>
+                  <span className="sr-only">{t`Actions`}</span>
                 </th>
               )}
             </tr>
@@ -131,14 +142,14 @@ export function UsersList({ users, busy, onChoose }: ListProps) {
                   {user.lastActiveAt ? <DateTime iso={user.lastActiveAt} /> : '—'}
                 </td>
                 <td className="px-3 py-2.5 text-muted">{user.sessions}</td>
-                <td className="px-3 py-2.5 text-muted">{user.hasKey ? 'Saved' : '—'}</td>
+                <td className="px-3 py-2.5 text-muted">{user.hasKey ? t`Saved` : '—'}</td>
                 <td
                   className={cn(
                     'px-3 py-2.5',
                     user.email === 'bounced' ? 'text-red-700 dark:text-red-300' : 'text-muted',
                   )}
                 >
-                  {EMAIL_TEXT[user.email]}
+                  {t(EMAIL_TEXT[user.email])}
                 </td>
                 {onChoose && (
                   <td className="px-3 py-1 text-right">
@@ -170,14 +181,14 @@ export function UsersList({ users, busy, onChoose }: ListProps) {
                   <span aria-hidden>·</span>
                   <Status user={user} />
                   <span aria-hidden>·</span>
-                  <span>{sessionsText(user.sessions)}</span>
+                  <span>{t(sessionsText(user.sessions))}</span>
                   <span aria-hidden>·</span>
-                  <span>{user.hasKey ? 'Key saved' : 'No key'}</span>
+                  <span>{user.hasKey ? t`Key saved` : t`No key`}</span>
                   <span aria-hidden>·</span>
-                  <span>{EMAIL_CARD_TEXT[user.email]}</span>
+                  <span>{t(EMAIL_CARD_TEXT[user.email])}</span>
                 </p>
                 <p className="mt-1 text-[14px] text-muted">
-                  Last active {user.lastActiveAt ? <DateTime iso={user.lastActiveAt} /> : '—'}
+                  <LastActive iso={user.lastActiveAt} />
                 </p>
               </div>
               <Actions user={user} busy={busy} onChoose={onChoose} />

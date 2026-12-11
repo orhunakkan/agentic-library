@@ -24,7 +24,10 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   member: [],
 }
 
-/** A role's name in a sentence, as in “ada is now an admin”. */
+/**
+ * A role's name in a sentence, as in “ada is now an admin”, for `pnpm db:users` on the command line, which is English.
+ * The pages say it with `roleChangedText` in `~/client/features/admin/role-names`, which a translation can change.
+ */
 export const ROLE_IN_SENTENCE: Record<Role, string> = { admin: 'an admin', auditor: 'an auditor', member: 'a member' }
 
 /** Whether an account with `role` may do what `permission` allows. A role this code doesn't know may do nothing. */

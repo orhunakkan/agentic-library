@@ -10,7 +10,14 @@ import {
   problemText,
   revokeInvite,
 } from '~/client/features/admin/admin-client'
-import { ADMIN_PROBLEMS, type AdminUserView, type InviteView } from '~/shared/admin/users'
+import {
+  ADMIN_PROBLEMS,
+  type AdminProblem,
+  type AdminUserView,
+  type InviteView,
+  type RowAction,
+} from '~/shared/admin/users'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
 const USER: AdminUserView = {
   username: 'ada',
@@ -148,18 +155,28 @@ describe('the problems', () => {
   })
 })
 
+const english = testI18n('en')
+const pseudo = testI18n('en-XA')
+
 describe('problemText', () => {
   it('has copy for every problem, and says what is wrong with a username on the add form', () => {
-    for (const code of ADMIN_PROBLEMS) expect(problemText(code, 'change')).toMatch(/\.$/)
-    expect(problemText('invalid', 'add')).toBe(
+    const said = (code: AdminProblem, on: 'add' | 'change') => english._(problemText(code, on))
+    for (const code of ADMIN_PROBLEMS) expect(said(code, 'change')).toMatch(/\.$/)
+    expect(said('invalid', 'add')).toBe(
       'Usernames are 3–32 characters: a–z, 0–9, _ and -, starting with a letter or digit.',
     )
-    expect(problemText('invalid', 'change')).toBe('That request wasn’t understood. Reload and try again.')
-    expect(problemText('last_admin', 'change')).toBe(
-      'Folio needs at least one admin. Make someone else an admin first.',
-    )
-    expect(problemText('quota', 'change')).toBe('There are already 20 open invites. Revoke one first.')
-    expect(problemText('closed', 'change')).toBe('Sign-up is turned off on this server, so invites can’t be made.')
+    expect(said('invalid', 'change')).toBe('That request wasn’t understood. Reload and try again.')
+    expect(said('last_admin', 'change')).toBe('Folio needs at least one admin. Make someone else an admin first.')
+    expect(said('quota', 'change')).toBe('There are already 20 open invites. Revoke one first.')
+    expect(said('closed', 'change')).toBe('Sign-up is turned off on this server, so invites can’t be made.')
+  })
+
+  it('is translated in the pseudo-locale', () => {
+    const texts = ADMIN_PROBLEMS.flatMap((code) => [
+      pseudo._(problemText(code, 'add')),
+      pseudo._(problemText(code, 'change')),
+    ])
+    expect(untranslatedWords(texts, ['Folio'])).toEqual([])
   })
 })
 
@@ -172,12 +189,23 @@ describe('the menu items', () => {
       expect(changeFor(action)).toEqual({ intent: action })
   })
 
+  const actions = Object.keys(ACTION_LABELS) as RowAction[]
+
   it('have a label and a status line each', () => {
-    expect(Object.keys(ACTION_LABELS)).toHaveLength(9)
-    expect(ACTION_LABELS.delete).toBe('Delete…')
-    const lines = (['add', ...Object.keys(ACTION_LABELS)] as Parameters<typeof doneText>[0][]).map((a) =>
-      doneText(a, 'ada'),
-    )
+    expect(actions).toHaveLength(9)
+    expect(english._(ACTION_LABELS.delete)).toBe('Delete…')
+    expect(actions.map((action) => english._(ACTION_LABELS[action]))).toEqual([
+      'Reset password',
+      'Make admin',
+      'Make auditor',
+      'Make member',
+      'Unlock',
+      'Sign out everywhere',
+      'Disable',
+      'Enable',
+      'Delete…',
+    ])
+    const lines = (['add', ...actions] as const).map((action) => english._(doneText(action, 'ada')))
     expect(lines).toEqual([
       'ada was added.',
       'ada’s password was reset.',
@@ -190,5 +218,11 @@ describe('the menu items', () => {
       'ada was enabled.',
       'ada was deleted.',
     ])
+  })
+
+  it('are translated in the pseudo-locale, with the username left as it is', () => {
+    const texts = actions.flatMap((action) => [pseudo._(ACTION_LABELS[action]), pseudo._(doneText(action, 'ādā'))])
+    expect(untranslatedWords([...texts, pseudo._(doneText('add', 'ādā'))])).toEqual([])
+    expect(pseudo._(doneText('add', 'ādā'))).toContain('ādā')
   })
 })

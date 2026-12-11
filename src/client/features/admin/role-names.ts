@@ -11,3 +11,18 @@ export const ROLE_NAMES: Record<Role, MessageDescriptor> = {
   auditor: msg`Auditor`,
   member: msg`Member`,
 }
+
+/**
+ * The Users page's line after an account's role changes, as in “ada is now an admin.”: a whole sentence for each role,
+ * so a translation can fit the role's name to the sentence.
+ */
+export function roleChangedText(role: Role, username: string): MessageDescriptor {
+  switch (role) {
+    case 'admin':
+      return msg`${username} is now an admin.`
+    case 'auditor':
+      return msg`${username} is now an auditor.`
+    case 'member':
+      return msg`${username} is now a member.`
+  }
+}

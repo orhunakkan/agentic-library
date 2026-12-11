@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { useUsers } from '~/client/features/admin/use-users'
 import type { AdminProblem, AdminUserView, InviteView } from '~/shared/admin/users'
 import type { ErrorAnswer } from '../../../../support/client/answers'
+import { testI18n } from '../../../../support/client/i18n'
 import { mountHook } from '../../../../support/client/mount'
 
 /**
@@ -83,7 +84,9 @@ describe('useUsers', () => {
     await choosing
     await vi.waitFor(() => expect(hook.current.busy.has('ada')).toBe(false))
     expect(hook.current.users[0]?.role).toBe('admin')
-    expect(hook.current.status).toEqual({ kind: 'success', text: 'ada is now an admin.', signedOut: false })
+    expect(hook.current.status).toMatchObject({ kind: 'success', signedOut: false })
+    const status = hook.current.status
+    expect(status && testI18n('en')._(status.text)).toBe('ada is now an admin.')
   })
 
   it('keeps the user as they were when the server refuses a change', async () => {

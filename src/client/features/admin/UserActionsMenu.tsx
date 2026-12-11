@@ -1,4 +1,5 @@
 import { Menu } from '@base-ui/react/menu'
+import { useLingui } from '@lingui/react/macro'
 import { Ellipsis } from 'lucide-react'
 import { menuItem, menuPopup } from '~/client/features/player/SleepMenu'
 import { cn } from '~/client/lib/cn'
@@ -16,12 +17,14 @@ export function UserActionsMenu({
   busy: boolean
   onChoose: (action: RowAction) => void
 }) {
+  const { t } = useLingui()
+  const label = t`Actions for ${username}`
   return (
     <Menu.Root>
       <Menu.Trigger
         data-testid="user-actions"
         data-key={username}
-        aria-label={`Actions for ${username}`}
+        aria-label={label}
         aria-busy={busy || undefined}
         className="grid size-11 shrink-0 place-items-center rounded-full text-muted transition hover:bg-panel hover:text-ink aria-busy:opacity-60 data-popup-open:bg-panel data-popup-open:text-ink"
       >
@@ -29,10 +32,7 @@ export function UserActionsMenu({
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner side="bottom" align="end" sideOffset={6} collisionPadding={12} className="z-[100]">
-          <Menu.Popup
-            aria-label={`Actions for ${username}`}
-            className={cn(menuPopup, 'w-[min(240px,calc(100vw-24px))]')}
-          >
+          <Menu.Popup aria-label={label} className={cn(menuPopup, 'w-[min(240px,calc(100vw-24px))]')}>
             {actions.map((action) => (
               <Menu.Item
                 key={action}
@@ -42,7 +42,7 @@ export function UserActionsMenu({
                 onClick={() => onChoose(action)}
                 className={cn(menuItem, action === 'delete' && 'text-red-700 dark:text-red-300')}
               >
-                {ACTION_LABELS[action]}
+                {t(ACTION_LABELS[action])}
               </Menu.Item>
             ))}
           </Menu.Popup>

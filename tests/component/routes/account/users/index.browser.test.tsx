@@ -5,7 +5,7 @@ import { page } from 'vitest/browser'
 import { Route } from '~/routes/account/users/index'
 import type { AdminUserView, InviteView } from '~/shared/admin/users'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
-import { pageTitle, visibleText } from '../../../../support/client/i18n'
+import { pageTitle, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountRoute, type TestRouteContext } from '../../../../support/client/router'
 
 /** What getUsersPage sends: every account, the open invites, sign-up's mode and what the viewer may change. */
@@ -322,4 +322,31 @@ describe('the Users page’s text', () => {
     const router = await show({})
     expect({ title: pageTitle(router), text: usersText() }).toMatchSnapshot()
   })
+
+  it.each(USERS_STATES)('leaves no English in the pseudo-locale: %s', async (_state, show) => {
+    const router = await show({ locale: 'en-XA' })
+    expect(untranslatedWords([pageTitle(router), ...textWithoutTimes()], ['Folio'])).toEqual([])
+  })
+
+  it('writes an invite’s expiry in the page’s locale', async () => {
+    await showUsers({ locale: 'en-XA' }, WIDE)
+    const expiry = new Intl.DateTimeFormat('en-XA', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC',
+    })
+    await expect
+      .element(page.getByTestId('invite').first().getByRole('time'))
+      .toHaveTextContent(expiry.format(new Date(OPEN_INVITE.expiresAt)))
+  })
 })
+
+/**
+ * The page's text with every time written as its ISO timestamp. Intl writes a date in the page's locale with words of
+ * its own, such as a month's name, which the pseudo-locale's catalogue doesn't accent.
+ */
+function textWithoutTimes(): string[] {
+  for (const time of document.querySelectorAll<HTMLTimeElement>('time')) time.textContent = time.dateTime
+  return visibleText(document.body)
+}

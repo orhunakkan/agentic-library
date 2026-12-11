@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { type ReactNode, useEffect, useRef } from 'react'
 import { Button, Notice } from '~/client/features/account/ui'
 import type { Message } from './use-users'
@@ -49,21 +50,23 @@ export function DialogTitle({ id, children }: { id: string; children: ReactNode 
 
 /** A “Sign in” link that comes back to the users page, after a notice saying the admin was signed out. */
 export function UsersSignIn({ testId }: { testId: string }) {
+  const { t } = useLingui()
   return (
     <>
       {' '}
       <a href="/login?next=/account/users" data-testid={testId} className="font-semibold underline underline-offset-2">
-        Sign in
+        {t`Sign in`}
       </a>
     </>
   )
 }
 
 export function DialogError({ error }: { error: Message | null }) {
+  const { t } = useLingui()
   if (!error) return null
   return (
     <Notice kind="error" data-testid="users-dialog-error">
-      {error.text}
+      {t(error.text)}
       {error.signedOut && <UsersSignIn testId="users-dialog-sign-in" />}
     </Notice>
   )
@@ -92,6 +95,7 @@ export function ConfirmDialog({
   onConfirm: () => void
   onCancel: () => void
 }) {
+  const { t } = useLingui()
   return (
     <>
       <DialogTitle id={titleId}>{title}</DialogTitle>
@@ -115,7 +119,7 @@ export function ConfirmDialog({
           data-key={testKey}
           onClick={onCancel}
         >
-          Cancel
+          {t`Cancel`}
         </Button>
       </div>
     </>

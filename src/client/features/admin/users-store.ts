@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import {
   type AdminProblem,
   type AdminRole,
@@ -24,8 +26,9 @@ export type UsersDialog =
   | { kind: 'invite-link'; link: string }
   | { kind: 'revoke'; id: string }
 
+/** A line the Users page shows, translated where it's shown, and whether it ends with a link to sign in again. */
 export interface Message {
-  text: string
+  text: MessageDescriptor
   signedOut: boolean
 }
 
@@ -54,7 +57,7 @@ const failure = (problem: AdminProblem, on: 'add' | 'change'): Message => ({
   signedOut: problem === 'signed_out',
 })
 
-const done = (text: string): StatusLine => ({ kind: 'success', text, signedOut: false })
+const done = (text: MessageDescriptor): StatusLine => ({ kind: 'success', text, signedOut: false })
 
 export class UsersStore {
   private snapshot: UsersSnapshot
@@ -197,7 +200,7 @@ export class UsersStore {
     this.set({ invites: this.snapshot.invites.filter((i) => i.id !== invite.id), dialog: null, status: null })
     const result = await this.requests.revokeInvite(invite.id)
     if (result.ok || result.problem === 'not_found') {
-      this.set({ status: done('The invite was revoked.') })
+      this.set({ status: done(msg`The invite was revoked.`) })
       return
     }
     this.set({

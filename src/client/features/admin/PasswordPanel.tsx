@@ -1,4 +1,4 @@
-import { useLingui } from '@lingui/react/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Check, Copy } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Button } from '~/client/features/account/ui'
@@ -17,7 +17,8 @@ export function PasswordPanel({
   password: string
   onDone: () => void
 }) {
-  const label = `${username}’s password`
+  const { t } = useLingui()
+  const label = t`${username}’s password`
   return (
     <>
       <DialogTitle id={titleId}>{label}</DialogTitle>
@@ -29,7 +30,7 @@ export function PasswordPanel({
         textSize="text-[15px]"
         onDone={onDone}
       >
-        Shown only this once. Send it to them privately; they can change it on their Account page.
+        <Trans>Shown only this once. Send it to them privately; they can change it on their Account page.</Trans>
       </ShownOnce>
     </>
   )

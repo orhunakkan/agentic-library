@@ -31,15 +31,15 @@ export function AddUserDialog({
   }
   return (
     <form onSubmit={submit}>
-      <DialogTitle id={titleId}>Add user</DialogTitle>
+      <DialogTitle id={titleId}>{t`Add user`}</DialogTitle>
       <DialogError error={error} />
       <TextField
         className="mt-5"
         id="add-user-username"
         data-testid="add-user-username"
-        label="Username"
+        label={t`Username`}
         name="username"
-        hint="3–32 characters: a–z, 0–9, _ and -, starting with a letter or digit."
+        hint={t`3–32 characters: a–z, 0–9, _ and -, starting with a letter or digit.`}
         autoComplete="off"
         autoCapitalize="none"
         autoCorrect="off"
@@ -51,7 +51,7 @@ export function AddUserDialog({
         aria-invalid={error && !error.signedOut ? true : undefined}
       />
       <fieldset className="mt-5">
-        <legend className="text-[14px] font-medium text-ink">Role</legend>
+        <legend className="text-[14px] font-medium text-ink">{t`Role`}</legend>
         <div className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
           {NEW_USER_ROLES.map((value) => (
             <label key={value} className="flex min-h-11 items-center gap-2.5 text-[15px] text-ink">
@@ -72,10 +72,10 @@ export function AddUserDialog({
       </fieldset>
       <div className="mt-6 flex flex-wrap gap-3">
         <Button data-testid="add-user-confirm" disabled={sending} aria-busy={sending || undefined}>
-          Add user
+          {t`Add user`}
         </Button>
         <Button type="button" variant="secondary" data-testid="add-user-cancel" onClick={onCancel}>
-          Cancel
+          {t`Cancel`}
         </Button>
       </div>
     </form>

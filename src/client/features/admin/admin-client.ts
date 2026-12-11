@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
 import { type ChangeResult, post, readChange } from '~/client/lib/post'
 import {
   ADMIN_PROBLEMS,
@@ -11,8 +13,8 @@ import {
   roleOfAction,
   type UserChange,
 } from '~/shared/admin/users'
-import { ROLE_IN_SENTENCE } from '~/shared/permissions'
 import { INVITE_MAX } from '~/shared/signup/signup'
+import { roleChangedText } from './role-names'
 
 export type AdminResult<T> = ChangeResult<T, AdminProblem>
 
@@ -71,41 +73,48 @@ export function revokeInvite(id: string): Promise<AdminResult<string>> {
   )
 }
 
-export function problemText(problem: AdminProblem, on: 'add' | 'change'): string {
+/** What the Users page says when the server refuses a change made `on` the add form or elsewhere. */
+export function problemText(problem: AdminProblem, on: 'add' | 'change'): MessageDescriptor {
   switch (problem) {
     case 'taken':
-      return 'That username is taken.'
+      return msg`That username is taken.`
     case 'invalid':
       return on === 'add'
-        ? 'Usernames are 3–32 characters: a–z, 0–9, _ and -, starting with a letter or digit.'
-        : 'That request wasn’t understood. Reload and try again.'
+        ? msg`Usernames are 3–32 characters: a–z, 0–9, _ and -, starting with a letter or digit.`
+        : msg`That request wasn’t understood. Reload and try again.`
     case 'last_admin':
-      return 'Folio needs at least one admin. Make someone else an admin first.'
+      return msg`Folio needs at least one admin. Make someone else an admin first.`
     case 'self':
-      return 'Change your own account on the Account page.'
+      return msg`Change your own account on the Account page.`
     case 'not_found':
-      return 'That user no longer exists. Reload the page.'
+      return msg`That user no longer exists. Reload the page.`
     case 'signed_out':
-      return 'Your session has ended. Sign in again.'
+      return msg`Your session has ended. Sign in again.`
     case 'failed':
-      return 'Something went wrong. Try again in a few minutes.'
-    case 'quota':
-      return `There are already ${INVITE_MAX} open invites. Revoke one first.`
+      return msg`Something went wrong. Try again in a few minutes.`
+    case 'quota': {
+      const max = INVITE_MAX
+      return msg`${plural(max, {
+        one: 'There is already # open invite. Revoke it first.',
+        other: 'There are already # open invites. Revoke one first.',
+      })}`
+    }
     case 'closed':
-      return 'Sign-up is turned off on this server, so invites can’t be made.'
+      return msg`Sign-up is turned off on this server, so invites can’t be made.`
   }
 }
 
-export const ACTION_LABELS: Record<RowAction, string> = {
-  'reset-password': 'Reset password',
-  'make-admin': 'Make admin',
-  'make-auditor': 'Make auditor',
-  'make-member': 'Make member',
-  unlock: 'Unlock',
-  'sign-out': 'Sign out everywhere',
-  disable: 'Disable',
-  enable: 'Enable',
-  delete: 'Delete…',
+/** Each item of a row's menu, as the menu names it. */
+export const ACTION_LABELS: Record<RowAction, MessageDescriptor> = {
+  'reset-password': msg`Reset password`,
+  'make-admin': msg`Make admin`,
+  'make-auditor': msg`Make auditor`,
+  'make-member': msg`Make member`,
+  unlock: msg`Unlock`,
+  'sign-out': msg`Sign out everywhere`,
+  disable: msg`Disable`,
+  enable: msg`Enable`,
+  delete: msg`Delete…`,
 }
 
 export function changeFor(action: Exclude<RowAction, 'delete'>): UserChange {
@@ -114,25 +123,26 @@ export function changeFor(action: Exclude<RowAction, 'delete'>): UserChange {
   return { intent: action as Exclude<RowAction, 'delete' | RoleAction> }
 }
 
-export function doneText(action: RowAction | 'add', username: string): string {
+/** The Users page's line once `action` is done to `username`'s account. */
+export function doneText(action: RowAction | 'add', username: string): MessageDescriptor {
   switch (action) {
     case 'add':
-      return `${username} was added.`
+      return msg`${username} was added.`
     case 'reset-password':
-      return `${username}’s password was reset.`
+      return msg`${username}’s password was reset.`
     case 'make-admin':
     case 'make-auditor':
     case 'make-member':
-      return `${username} is now ${ROLE_IN_SENTENCE[roleOfAction(action) ?? 'member']}.`
+      return roleChangedText(roleOfAction(action) ?? 'member', username)
     case 'unlock':
-      return `${username} was unlocked.`
+      return msg`${username} was unlocked.`
     case 'sign-out':
-      return `${username} was signed out everywhere.`
+      return msg`${username} was signed out everywhere.`
     case 'disable':
-      return `${username} was disabled.`
+      return msg`${username} was disabled.`
     case 'enable':
-      return `${username} was enabled.`
+      return msg`${username} was enabled.`
     case 'delete':
-      return `${username} was deleted.`
+      return msg`${username} was deleted.`
   }
 }
