@@ -92,6 +92,10 @@ msgstr "{0} KB"
 msgid "{0} MB"
 msgstr "{0} MB"
 
+#: src/client/features/daily-review/DailyReviewPage.tsx
+msgid "{at} of {total}"
+msgstr "{at} of {total}"
+
 #: src/routes/account/index.tsx
 msgid "{browser} on {os}"
 msgstr "{browser} on {os}"
@@ -104,6 +108,7 @@ msgstr "{chapterTitle} · p. {page}"
 msgid "{chapterTitle} · page {page}"
 msgstr "{chapterTitle} · page {page}"
 
+#: src/client/features/daily-review/DailyReviewPage.tsx
 #: src/routes/account/highlights/index.tsx
 msgid "{colour} highlight:"
 msgstr "{colour} highlight:"
@@ -407,6 +412,18 @@ msgstr "5 stars"
 #: src/client/features/flashcards/flashcard-problems.ts
 msgid "A card with that front already exists in this book."
 msgstr "A card with that front already exists in this book."
+
+#: src/client/features/daily-review/DailyReviewPage.tsx
+msgid "A day already under way keeps its highlights; a new number counts from tomorrow."
+msgstr "A day already under way keeps its highlights; a new number counts from tomorrow."
+
+#: src/client/features/daily-review/DailyReviewPage.tsx
+msgid "A few of your highlights each day, from across your books."
+msgstr "A few of your highlights each day, from across your books."
+
+#: src/client/features/daily-review/DailyReviewPage.tsx
+msgid "A highlight"
+msgstr "A highlight"
 
 #: src/client/features/account/OpdsSection.tsx
 msgid "A key ends when you revoke it, after 180 days unused, or when you change your password or sign out everywhere."
@@ -1241,6 +1258,7 @@ msgstr "Couldn’t make the image. Try again."
 msgid "Couldn’t reach Folio. Check your connection and try again."
 msgstr "Couldn’t reach Folio. Check your connection and try again."
 
+#: src/client/features/daily-review/DailyReviewPage.tsx
 #: src/client/features/flashcards/flashcard-problems.ts
 #: src/client/features/removed-books/removed-books-client.ts
 #: src/client/features/shelves/shelf-list.ts
@@ -1327,9 +1345,15 @@ msgid "Current password"
 msgstr "Current password"
 
 #: src/client/features/daily-review/DailyReviewCard.tsx
+#: src/client/features/daily-review/DailyReviewPage.tsx
 #: src/routes/account/highlights/index.tsx
+#: src/routes/account/review/index.tsx
 msgid "Daily review"
 msgstr "Daily review"
+
+#: src/client/features/daily-review/DailyReviewPage.tsx
+msgid "Daily review is off."
+msgstr "Daily review is off."
 
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "Day"
@@ -1499,6 +1523,10 @@ msgstr "Disable {username}?"
 #: src/client/features/admin/UsersList.tsx
 msgid "Disabled"
 msgstr "Disabled"
+
+#: src/client/features/daily-review/DailyReviewPage.tsx
+msgid "Don’t show again"
+msgstr "Don’t show again"
 
 #: src/client/features/account/password-text.ts
 msgid "Don’t use your username."
@@ -1999,6 +2027,10 @@ msgstr "From {place}"
 msgid "From {site} · saved <0/> · {minutes} min read"
 msgstr "From {site} · saved <0/> · {minutes} min read"
 
+#: src/client/features/daily-review/DailyReviewPage.tsx
+msgid "From {title}"
+msgstr "From {title}"
+
 #: src/client/features/account/NewAccessToken.tsx
 msgid "From 1 to 30. A token unused for 7 days ends sooner."
 msgstr "From 1 to 30. A token unused for 7 days ends sooner."
@@ -2065,11 +2097,24 @@ msgstr "Highlight"
 msgid "Highlight deleted."
 msgstr "Highlight deleted."
 
+#: src/client/features/daily-review/DailyReviewPage.tsx
+msgid "Highlight passages while you read, and a few will come back here each day. <0>Go to your library</0>"
+msgstr "Highlight passages while you read, and a few will come back here each day. <0>Go to your library</0>"
+
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
+#: src/client/features/daily-review/DailyReviewPage.tsx
 #: src/routes/account/highlights/index.tsx
 msgid "Highlights"
 msgstr "Highlights"
+
+#: src/client/features/daily-review/DailyReviewPage.tsx
+msgid "Highlights a day"
+msgstr "Highlights a day"
+
+#: src/routes/account/review/index.tsx
+msgid "Highlights a day saved."
+msgstr "Highlights a day saved."
 
 #: src/routes/account/index.tsx
 msgid "Highlights and notes are also on the <0>Highlights</0> page as Markdown."
@@ -2182,6 +2227,10 @@ msgstr "It lists every book that meets all the rules you choose."
 msgid "Journal"
 msgstr "Journal"
 
+#: src/client/features/daily-review/DailyReviewPage.tsx
+msgid "Keep"
+msgstr "Keep"
+
 #: src/routes/account/api-keys.tsx
 msgid "key …{keyLast4}"
 msgstr "key …{keyLast4}"
@@ -2273,6 +2322,10 @@ msgstr "Leave it empty to keep the key you saved, or for a server that needs non
 msgid "Left to right"
 msgstr "Left to right"
 
+#: src/client/features/daily-review/DailyReviewPage.tsx
+msgid "Less often"
+msgstr "Less often"
+
 #: src/routes/library/$series/$book.tsx
 #: src/routes/library/$series/index.tsx
 #: src/routes/library/index.tsx
@@ -2301,6 +2354,7 @@ msgstr "Linked. KOReader can find this book now."
 
 #: src/client/features/book-details/PrivateAudiobookPage.tsx
 #: src/client/features/book-details/PrivateBookPage.tsx
+#: src/client/features/daily-review/DailyReviewPage.tsx
 #: src/routes/library/$series/$book.tsx
 #: src/routes/library/index.tsx
 msgid "Listen"
@@ -2744,6 +2798,7 @@ msgstr "Not shared"
 msgid "Note (optional)"
 msgstr "Note (optional)"
 
+#: src/client/features/daily-review/DailyReviewPage.tsx
 #: src/routes/account/highlights/index.tsx
 msgid "Note:"
 msgstr "Note:"
@@ -2768,6 +2823,10 @@ msgstr "Nothing was waiting to go to Readwise."
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Number in series"
 msgstr "Number in series"
+
+#: src/client/features/daily-review/DailyReviewPage.tsx
+msgid "Off"
+msgstr "Off"
 
 #: src/client/features/book-details/PrivateAudiobookPage.tsx
 msgid "Offline"
@@ -2951,6 +3010,7 @@ msgid "password.reset_requested"
 msgstr "password.reset_requested"
 
 #: src/client/features/book-details/PrivateAudiobookPage.tsx
+#: src/client/features/daily-review/DailyReviewPage.tsx
 msgid "Pause"
 msgstr "Pause"
 
@@ -3321,6 +3381,7 @@ msgstr "Same as this browser"
 
 #: src/client/features/account/LanguageSection.tsx
 #: src/client/features/book-details/ChapterMatches.tsx
+#: src/client/features/daily-review/DailyReviewPage.tsx
 #: src/client/features/flashcards/CardEditor.tsx
 #: src/client/features/shelves/ShelfActions.tsx
 #: src/client/features/shelves/SmartShelfDialog.tsx
@@ -3809,6 +3870,10 @@ msgstr "That ebook is already paired with another audiobook. Unpair it there fir
 msgid "That file couldn’t be read. Choose the EPUB or PDF you imported."
 msgstr "That file couldn’t be read. Choose the EPUB or PDF you imported."
 
+#: src/client/features/daily-review/DailyReviewPage.tsx
+msgid "That highlight isn’t in today’s review any more. It may have been deleted, or a new day has begun."
+msgstr "That highlight isn’t in today’s review any more. It may have been deleted, or a new day has begun."
+
 #: src/routes/account/highlights/index.tsx
 msgid "That highlight wasn’t found. It may have been deleted already."
 msgstr "That highlight wasn’t found. It may have been deleted already."
@@ -3873,6 +3938,10 @@ msgstr "That username isn’t available. Try another."
 msgid "That wasn’t saved. A book note can be up to {noteMax} characters, and an entry needs some text, up to {entryMax}, and a day no later than tomorrow."
 msgstr "That wasn’t saved. A book note can be up to {noteMax} characters, and an entry needs some text, up to {entryMax}, and a day no later than tomorrow."
 
+#: src/routes/account/review/index.tsx
+msgid "That wasn’t saved. Try again."
+msgstr "That wasn’t saved. Try again."
+
 #: src/client/features/account/account-messages.ts
 msgid "That’s already your confirmed address."
 msgstr "That’s already your confirmed address."
@@ -3888,6 +3957,10 @@ msgstr "That’s an OpenAI key. Paste it in the OpenAI section below."
 #: src/client/features/account/account-messages.ts
 msgid "That’s this Folio server’s own address."
 msgstr "That’s this Folio server’s own address."
+
+#: src/client/features/daily-review/DailyReviewPage.tsx
+msgid "That’s today’s review. More tomorrow."
+msgstr "That’s today’s review. More tomorrow."
 
 #: src/client/features/book-details/page-notices.ts
 msgid "The book was imported without its cover: it couldn’t be saved."
@@ -4604,6 +4677,10 @@ msgstr "Your current address stays in use until you confirm the new one."
 #: src/client/features/account/account-messages.ts
 msgid "Your current password is incorrect."
 msgstr "Your current password is incorrect."
+
+#: src/client/features/daily-review/DailyReviewPage.tsx
+msgid "Your daily review couldn’t be read. Try again in a few minutes."
+msgstr "Your daily review couldn’t be read. Try again in a few minutes."
 
 #: src/routes/account/index.tsx
 msgid "Your data"

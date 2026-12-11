@@ -1,9 +1,14 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { createFileRoute, redirect } from '@tanstack/react-router'
+import { FAILED_MESSAGE } from '~/client/features/account/account-messages'
 import { Notice } from '~/client/features/account/ui'
-import { DailyReviewPage, MISSING_TEXT } from '~/client/features/daily-review/DailyReviewPage'
+import { DailyReviewPage, MISSING_MESSAGE } from '~/client/features/daily-review/DailyReviewPage'
 import { getDailyReview } from '~/server/account-functions'
 import { handleDailyReviewForm } from '~/server/daily-review/actions'
 import { DAILY_REVIEW_PATH } from '~/shared/daily-review/contract'
+import { pageI18n } from '~/shared/i18n/catalogs'
 import { SITE_NAME } from '~/shared/lib/site'
 
 const ERRORS = ['invalid', 'missing', 'unavailable'] as const
@@ -13,10 +18,10 @@ interface ReviewSearch {
   error?: (typeof ERRORS)[number]
 }
 
-const ERROR_TEXT: Record<NonNullable<ReviewSearch['error']>, string> = {
-  invalid: 'That wasn’t saved. Try again.',
-  missing: MISSING_TEXT,
-  unavailable: 'Something went wrong. Try again in a few minutes.',
+const ERROR_MESSAGES: Record<NonNullable<ReviewSearch['error']>, MessageDescriptor> = {
+  invalid: msg`That wasn’t saved. Try again.`,
+  missing: MISSING_MESSAGE,
+  unavailable: FAILED_MESSAGE,
 }
 
 export const Route = createFileRoute('/account/review/')({
@@ -32,25 +37,31 @@ export const Route = createFileRoute('/account/review/')({
     if (data.state === 'signed_out') throw redirect({ to: '/login', search: { next: DAILY_REVIEW_PATH } })
     return data
   },
-  head: () => ({ meta: [{ title: `Daily review | ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }] }),
+  head: ({ match }) => ({
+    meta: [
+      { title: `${pageI18n(match.context)._(msg`Daily review`)} | ${SITE_NAME}` },
+      { name: 'robots', content: 'noindex' },
+    ],
+  }),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   server: { handlers: { POST: ({ request }) => handleDailyReviewForm(request) } },
   component: DailyReviewScreen,
 })
 
 function DailyReviewScreen() {
+  const { t } = useLingui()
   const state = Route.useLoaderData()
   const { status, error } = Route.useSearch()
   const notices = (
     <>
       {status && (
         <Notice kind="success" data-testid="daily-review-saved">
-          Highlights a day saved.
+          <Trans>Highlights a day saved.</Trans>
         </Notice>
       )}
       {error && (
         <Notice kind="error" data-testid="daily-review-error">
-          {ERROR_TEXT[error]}
+          {t(ERROR_MESSAGES[error])}
         </Notice>
       )}
     </>

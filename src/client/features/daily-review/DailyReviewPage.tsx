@@ -1,9 +1,13 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Link, useRouter } from '@tanstack/react-router'
 import { AudioLines, Pause } from 'lucide-react'
 import { type MouseEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { AccountPage, Button, mutedText, Notice, Section } from '~/client/features/account/ui'
 import { SWATCH } from '~/client/features/highlights/HighlightPopover'
+import { COLOR_MESSAGES, placeLabel } from '~/client/features/highlights/highlight-text'
 import { usePlayerIfAny } from '~/client/features/player/player-context'
 import type { Status } from '~/client/features/read-aloud/controller'
 import { registerReviewSpeech, reviewSpeechData, reviewSpeechKey } from '~/client/features/read-aloud/review-speech'
@@ -15,24 +19,20 @@ import {
   type ReviewAction,
 } from '~/shared/daily-review/contract'
 import { DAILY_SIZES } from '~/shared/daily-review/pick'
-import { COLOR_NAMES } from '~/shared/highlights/colors'
 import { reviewHighlight } from './review-client'
 
 type Ready = Extract<DailyReviewState, { state: 'ready' }>
 
-const LEAD = 'A few of your highlights each day, from across your books.'
-
-const ACTIONS: { action: ReviewAction; label: string; variant: 'primary' | 'secondary' }[] = [
-  { action: 'keep', label: 'Keep', variant: 'primary' },
-  { action: 'less', label: 'Less often', variant: 'secondary' },
-  { action: 'retire', label: 'Don’t show again', variant: 'secondary' },
+const ACTIONS: { action: ReviewAction; label: MessageDescriptor; variant: 'primary' | 'secondary' }[] = [
+  { action: 'keep', label: msg`Keep`, variant: 'primary' },
+  { action: 'less', label: msg`Less often`, variant: 'secondary' },
+  { action: 'retire', label: msg`Don’t show again`, variant: 'secondary' },
 ]
 
 /** Said when a highlight isn't in today's review, here and when a plain form finds the same. */
-export const MISSING_TEXT =
-  'That highlight isn’t in today’s review any more. It may have been deleted, or a new day has begun.'
+export const MISSING_MESSAGE = msg`That highlight isn’t in today’s review any more. It may have been deleted, or a new day has begun.`
 
-const PROBLEM_TEXT = { failed: 'Couldn’t save that. Try again.', missing: MISSING_TEXT } as const
+const PROBLEM_MESSAGES = { failed: msg`Couldn’t save that. Try again.`, missing: MISSING_MESSAGE } as const
 
 export function DailyReviewPage({
   state,
@@ -41,12 +41,18 @@ export function DailyReviewPage({
   state: Exclude<DailyReviewState, { state: 'signed_out' }>
   notices?: ReactNode
 }) {
+  const { t } = useLingui()
   return (
-    <AccountPage eyebrow="Highlights" title="Daily review" titleTestId="daily-review-title" lead={LEAD}>
+    <AccountPage
+      eyebrow={t`Highlights`}
+      title={t`Daily review`}
+      titleTestId="daily-review-title"
+      lead={t`A few of your highlights each day, from across your books.`}
+    >
       {notices}
       {state.state === 'unavailable' ? (
         <Notice kind="error" data-testid="daily-review-unavailable">
-          Your daily review couldn’t be read. Try again in a few minutes.
+          <Trans>Your daily review couldn’t be read. Try again in a few minutes.</Trans>
         </Notice>
       ) : (
         <ReadyReview state={state} />
@@ -59,6 +65,7 @@ export function DailyReviewPage({
 const doneIn = (items: readonly DailyReviewItem[]) => new Set(items.filter((item) => item.done).map((item) => item.id))
 
 function ReadyReview({ state }: { state: Ready }) {
+  const { t } = useLingui()
   const [done, setDone] = useState(() => doneIn(state.items))
   const router = useRouter()
   /** Why the last save didn't happen: it failed, or the highlight isn't in today's review (deleted, or a new day). */
@@ -73,6 +80,7 @@ function ReadyReview({ state }: { state: Ready }) {
   }, [state])
 
   const total = state.items.length
+  const at = Math.min(done.size + 1, total)
   const listening = useReviewListen(state.day, state.items, done)
   const followed = listening?.reading && !done.has(listening.reading) ? listening.reading : null
   const current = state.items.find((item) => item.id === followed) ?? state.items.find((item) => !done.has(item.id))
@@ -103,26 +111,28 @@ function ReadyReview({ state }: { state: Ready }) {
     <>
       {state.size === 0 ? (
         <p className={cn(mutedText, 'mt-6')} data-testid="daily-review-off">
-          Daily review is off.
+          <Trans>Daily review is off.</Trans>
         </p>
       ) : total === 0 ? (
         <p className={cn(mutedText, 'mt-6')} data-testid="daily-review-empty">
-          Highlight passages while you read, and a few will come back here each day.{' '}
-          <Link to="/library" className="font-medium text-accent underline-offset-2 hover:underline">
-            Go to your library
-          </Link>
+          <Trans>
+            Highlight passages while you read, and a few will come back here each day.{' '}
+            <Link to="/library" className="font-medium text-accent underline-offset-2 hover:underline">
+              Go to your library
+            </Link>
+          </Trans>
         </p>
       ) : (
         <>
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
             <p role="status" className="text-[14px] font-medium text-muted" data-testid="daily-review-progress">
-              {Math.min(done.size + 1, total)} of {total}
+              {t`${at} of ${total}`}
             </p>
             {listening && current && <ListenButton playing={listening.playing} onListen={listening.listen} />}
           </div>
           {problem && (
             <Notice kind="error" data-testid="daily-review-failed">
-              {PROBLEM_TEXT[problem]}
+              {t(PROBLEM_MESSAGES[problem])}
             </Notice>
           )}
           {current ? (
@@ -134,7 +144,7 @@ function ReadyReview({ state }: { state: Ready }) {
               className="mt-4 font-display text-[22px] font-bold tracking-[-0.02em] text-ink outline-none"
               data-testid="daily-review-done"
             >
-              That’s today’s review. More tomorrow.
+              <Trans>That’s today’s review. More tomorrow.</Trans>
             </p>
           )}
         </>
@@ -200,6 +210,7 @@ function useReviewListen(day: string, items: readonly DailyReviewItem[], done: R
 }
 
 function ListenButton({ playing, onListen }: { playing: boolean; onListen: () => void }) {
+  const { t } = useLingui()
   return (
     <button
       type="button"
@@ -209,7 +220,7 @@ function ListenButton({ playing, onListen }: { playing: boolean; onListen: () =>
       className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-line bg-surface px-4 text-[14.5px] font-semibold text-ink transition hover:border-accent-line hover:bg-panel"
     >
       {playing ? <Pause className="size-4" aria-hidden /> : <AudioLines className="size-4" aria-hidden />}
-      {playing ? 'Pause' : 'Listen'}
+      {playing ? t`Pause` : t`Listen`}
     </button>
   )
 }
@@ -221,17 +232,20 @@ function ReviewCard({
   item: DailyReviewItem
   onAct: (event: MouseEvent<HTMLButtonElement>, id: string, action: ReviewAction) => void
 }) {
+  const { t, i18n } = useLingui()
+  const { title } = item.book
+  const colour = t(COLOR_MESSAGES[item.color])
   return (
     <article
       className="mt-4 rounded-[22px] border border-line bg-surface p-5 md:p-6"
       data-testid="daily-review-item"
       data-key={item.id}
-      aria-label={item.book.title ? `From ${item.book.title}` : 'A highlight'}
+      aria-label={title ? t`From ${title}` : t`A highlight`}
     >
       <div className="flex gap-3">
         <span aria-hidden className={cn('w-1 shrink-0 rounded-full', SWATCH[item.color])} />
         <div className="min-w-0 flex-1">
-          <span className="sr-only">{COLOR_NAMES[item.color]} highlight: </span>
+          <span className="sr-only">{t`${colour} highlight:`} </span>
           <blockquote className="font-serif text-[18px] leading-relaxed whitespace-pre-line text-ink [overflow-wrap:anywhere]">
             {item.text}
           </blockquote>
@@ -240,7 +254,7 @@ function ReviewCard({
               className="mt-3 leading-relaxed whitespace-pre-line text-muted [overflow-wrap:anywhere]"
               data-testid="daily-review-note"
             >
-              <span className="sr-only">Note: </span>
+              <span className="sr-only">{t`Note:`} </span>
               {item.note}
             </p>
           )}
@@ -260,7 +274,7 @@ function ReviewCard({
               data-testid="daily-review-open"
               className="mt-2 inline-flex min-h-9 items-center rounded-full bg-accent/12 px-3 text-[13px] font-medium text-accent transition hover:bg-accent/20"
             >
-              {item.label}
+              {item.label && placeLabel(i18n, item.label)}
             </AppLink>
           )}
         </div>
@@ -282,7 +296,7 @@ function ReviewCard({
             data-testid={`daily-review-${action}`}
             onClick={(event) => onAct(event, item.id, action)}
           >
-            {label}
+            {t(label)}
           </Button>
         ))}
       </form>
@@ -291,9 +305,10 @@ function ReviewCard({
 }
 
 function SizeForm({ size }: { size: number }) {
+  const { t } = useLingui()
   const id = useId()
   return (
-    <Section id="daily-size" title="Highlights a day">
+    <Section id="daily-size" title={t`Highlights a day`}>
       <form
         method="post"
         action={DAILY_REVIEW_PATH}
@@ -303,7 +318,7 @@ function SizeForm({ size }: { size: number }) {
         <input type="hidden" name="intent" value="size" />
         <div>
           <label htmlFor={id} className="block text-[13.5px] font-medium text-ink">
-            Highlights a day
+            <Trans>Highlights a day</Trans>
           </label>
           <select
             id={id}
@@ -314,17 +329,17 @@ function SizeForm({ size }: { size: number }) {
           >
             {DAILY_SIZES.map((option) => (
               <option key={option} value={option}>
-                {option === 0 ? 'Off' : option}
+                {option === 0 ? t`Off` : option}
               </option>
             ))}
           </select>
         </div>
         <Button variant="secondary" data-testid="daily-review-size-save" className="h-11">
-          Save
+          <Trans>Save</Trans>
         </Button>
       </form>
       <p className={cn(mutedText, 'mt-3')}>
-        A day already under way keeps its highlights; a new number counts from tomorrow.
+        <Trans>A day already under way keeps its highlights; a new number counts from tomorrow.</Trans>
       </p>
     </Section>
   )

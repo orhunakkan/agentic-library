@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { Route } from '~/routes/account/review/index'
 import type { DailyReviewItem, DailyReviewState } from '~/shared/daily-review/contract'
+import { pageTitle, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { pageText } from '../../../../support/client/page-text'
 import { mountRoute } from '../../../../support/client/router'
 
@@ -112,5 +113,31 @@ describe('the Daily review page’s text', () => {
     await page.getByTestId('daily-review-keep').click()
     await expect.element(page.getByTestId('daily-review-failed')).toBeVisible()
     expect(pageText(router)).toMatchSnapshot()
+  })
+})
+
+describe('the Daily review page in the pseudo-locale', () => {
+  const openPseudo = (query = '') =>
+    mountRoute(
+      Route,
+      '/account/review/',
+      { sourceUrl: null },
+      { url: `/account/review${query}`, context: { viewer: { username: 'ádá' }, locale: 'en-XA' } },
+    )
+
+  it.each(TEXT_STATES)('leaves no English: %s', async (_state, query, answer) => {
+    server.getDailyReview.mockResolvedValue(answer)
+    const router = await openPseudo(query)
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], ['Folio'])).toEqual([])
+  })
+
+  it('leaves no English: a save that failed', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 500 }))
+    server.getDailyReview.mockResolvedValue(ready([item('h1')]))
+    await openPseudo()
+    await page.getByTestId('daily-review-keep').click()
+    await expect.element(page.getByTestId('daily-review-failed')).toBeVisible()
+    expect(untranslatedWords(visibleText(document.body), ['Folio'])).toEqual([])
   })
 })

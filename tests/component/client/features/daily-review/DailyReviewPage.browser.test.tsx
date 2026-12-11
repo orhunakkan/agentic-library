@@ -11,6 +11,7 @@ import { type PlayerApi, PlayerContext, type ReadAloudApi } from '~/client/featu
 import { withReviewSpeech } from '~/client/features/read-aloud/review-speech'
 import type { DailyReviewItem } from '~/shared/daily-review/contract'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
+import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { shownText } from '../../../../support/client/page-text'
 import { mountAt } from '../../../../support/client/router'
 
@@ -353,5 +354,31 @@ describe('the daily review’s listening text', () => {
     }
     await expect.element(listen).toHaveAttribute('aria-pressed', String(label === 'Pause'))
     expect(shownText()).toMatchSnapshot()
+  })
+})
+
+describe('the daily review’s listening in the pseudo-locale', () => {
+  it.each(['Listen', 'Pause'])('leaves no English: %s', async (label) => {
+    fake = { supported: true, book: null, page: null, status: 'ended', ...controls() }
+    const accented = [item('h1', { text: 'Ƥáśśáĝé', book: { slug: 'emma', title: 'Éḿḿá', author: 'Áúśţéñ' } })]
+    await mountAt(
+      '/account/review',
+      <Player>
+        <DailyReviewPage state={ready(accented)} />
+      </Player>,
+      { viewer: VIEWER, locale: 'en-XA' },
+    )
+    const listen = page.getByTestId('daily-review-listen')
+    if (label === 'Pause') {
+      await listen.click()
+      setFake({
+        ...fake,
+        status: 'playing',
+        book: { slug: 'review:2026-12-08' } as Fake['book'],
+        page: { index: 0, href: '/account/review', label: '', position: { chapter: 'review', page: 1 } },
+      })
+    }
+    await expect.element(listen).toHaveAttribute('aria-pressed', String(label === 'Pause'))
+    expect(untranslatedWords(visibleText(document.body))).toEqual([])
   })
 })
