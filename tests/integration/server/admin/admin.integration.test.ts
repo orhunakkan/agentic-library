@@ -100,30 +100,61 @@ describe('deleteAccount', () => {
     ])
   })
 
-  it('leaves no row of the account in any table with a user_id column, after the seed put one in each', async () => {
+  it('leaves no row of the account in any user_id column or other key to users, after the seed put one in each', async () => {
     const gone = await userWithEveryRow(raw, 'gone')
     await userWithEveryRow(raw, 'kept')
-    const tables = (
-      await raw<{ table_name: string }[]>`
-        select table_name from information_schema.columns
+    /** Every user_id column, found through information_schema, and every other column with a foreign key to users. */
+    const columns = (
+      await raw<{ name: string }[]>`
+        select table_name || '.user_id' as name from information_schema.columns
         where table_schema = current_schema() and column_name = 'user_id'
-        order by table_name`
-    ).map((row) => row.table_name)
+        union
+        select con.conrelid::regclass::text || '.' || att.attname from pg_constraint con
+        join pg_attribute att on att.attrelid = con.conrelid and att.attnum = any(con.conkey)
+        where con.contype = 'f' and con.confrelid = 'users'::regclass
+        order by 1`
+    ).map((row) => row.name)
     const rowsOf = async (userId: number) => {
       const rows: Record<string, number> = {}
-      for (const table of tables)
-        rows[table] = Number(
-          (await raw<{ n: string }[]>`select count(*) as n from ${raw(table)} where user_id = ${userId}`)[0]?.n,
+      for (const column of columns) {
+        const [table = '', name = ''] = column.split('.')
+        rows[column] = Number(
+          (await raw<{ n: string }[]>`select count(*) as n from ${raw(table)} where ${raw(name)} = ${userId}`)[0]?.n,
         )
+      }
       return rows
     }
-    expect(tables.length).toBeGreaterThan(50)
+    expect(columns).toEqual(expect.arrayContaining(['signup_tokens.created_by', 'signup_tokens.used_by']))
+    expect(columns.length).toBeGreaterThan(50)
     const before = await rowsOf(gone.userId)
-    expect(tables.filter((table) => before[table] === 0)).toEqual([])
+    expect(columns.filter((column) => before[column] === 0)).toEqual([])
 
     expect(await deleteAccount(getDb(), gone.userId, { detail: { via: 'account page' } })).toBe('deleted')
     const after = await rowsOf(gone.userId)
-    expect(tables.filter((table) => after[table] !== 0)).toEqual([])
+    expect(columns.filter((column) => after[column] !== 0)).toEqual([])
+  })
+
+  it('takes the username out of the account’s activity, and leaves it in the record of the deletion and others’', async () => {
+    const gone = await userWithEveryRow(raw, 'gone')
+    await userWithEveryRow(raw, 'kept')
+    await raw`
+      insert into audit_events (user_id, event, ip, detail)
+      values (${gone.userId}, 'login.failed', '203.0.113.5', '{"username": "gone", "reason": "invalid"}'),
+        (null, 'login.locked', '203.0.113.6', '{"username": "GONE", "reason": "username locked"}'),
+        (null, 'login.failed', '203.0.113.7', '{"username": "kept", "reason": "invalid"}'),
+        (null, 'book.removed', null, '{"owner": "gone", "reason": "notice"}')`
+    expect(await deleteAccount(getDb(), gone.userId, { detail: { via: 'account page' } })).toBe('deleted')
+    const named = await raw<{ event: string; detail: Record<string, string> }[]>`
+      select event, detail from audit_events where detail ? 'username' order by id`
+    expect(named.map((row) => [row.event, row.detail.username])).toEqual([
+      ['login.failed', 'kept'],
+      ['user.deleted', 'gone'],
+    ])
+    const stripped = await raw<{ reason: string }[]>`
+      select detail->>'reason' as reason from audit_events where host(ip) in ('203.0.113.5', '203.0.113.6')
+        and event like 'login.%' and detail ? 'reason' order by id`
+    expect(stripped.map((row) => row.reason)).toEqual(['invalid', 'username locked'])
+    expect((await raw`select 1 from audit_events where detail->>'owner' = 'gone'`).count).toBe(1)
   })
 
   it('lets the username be used again', async () => {

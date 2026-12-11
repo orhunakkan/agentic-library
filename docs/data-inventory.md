@@ -33,16 +33,16 @@ How to read the columns:
 | `sessions` | A hash of each session's token, its device (user agent), IP address, when it started and was last seen | Yes | Until it ends: 30 days at most, 7 days idle; the sweep removes ended ones | Removed | Yes, without the token hash |
 | `login_attempts` | Each sign-in attempt's username, IP address, outcome and time | Yes | 30 days (sweep) | Removed, by username | No |
 | `passkeys` | Each passkey's public key, credential id, name, sign count, transports, whether it's synced, when added and last used | Yes | Until removed, or a password reset removes all | Removed | Yes, without the key |
-| `passkey_challenges` | A hash of a one-time passkey challenge, its kind, the account when known, the IP address | Yes (IP) | 1 hour (sweep) | Removed | No: lasts minutes |
-| `oidc_states` | A hash of a single sign-on attempt's state, its PKCE verifier and nonce, where to go after, the account when linking, the IP address | Yes (IP) | 1 hour (sweep) | Removed | No: lasts minutes |
+| `passkey_challenges` | A hash of a one-time passkey challenge, its kind, the account when known, the IP address | Yes (IP) | 1 hour, then the hourly sweep: under 2 hours | Removed | No: lasts minutes |
+| `oidc_states` | A hash of a single sign-on attempt's state, its PKCE verifier and nonce, where to go after, the account when linking, the IP address | Yes (IP) | 1 hour, then the hourly sweep: under 2 hours | Removed | No: lasts minutes |
 | `user_identities` | A linked single sign-on account: the provider's address, the id it gives the account, the email it shared, when linked and last used | Yes | Until unlinked | Removed | Yes (`identities`) |
 | `email_tokens` | A hash of an emailed link (confirm an address, reset a password), its purpose, the address it went to, when it was used or bounced | Yes | 7 days from creation (sweep) | Removed | No: lasts days |
-| `signup_tokens` | A hash of a sign-up link or invite, the address it was sent to, an admin's note, who made it and who used it | Yes | An emailed sign-up link 7 days from creation; an invite 30 days after it expires, is used or is revoked (sweep) | Invites the account made are removed. The link it signed up with stays, without the account, until the sweep removes it | No |
+| `signup_tokens` | A hash of a sign-up link or invite, the address it was sent to, an admin's note, who made it and who used it | Yes | An emailed sign-up link 7 days from creation; an invite 30 days after it expires, is used or is revoked (sweep) | Invites the account made are removed, and the emailed sign-up link it used. An invite it used stays, without the account, for the admin's list, until the sweep | No |
 | `access_tokens` | A hash of each access token, its name, scope, the device and IP address that made it, when last used | Yes | Until it ends: 30 days at most, 7 days unused (sweep), or revoked | Removed | Yes, without the hash |
 | `opds_keys` | A hash of each e-reader key, its name, when made and last used, a hash for KOReader's sync login | Yes | Until revoked, or 180 days unused (sweep) | Removed | Yes, name and dates only |
 | `api_keys` | Each AI or voice provider key, encrypted with the KEK, its last four characters, when added, used and checked | Yes | Until removed | Removed | Yes: provider, last four and dates, never the key |
 | `ai_endpoints` | The reader's own AI endpoint: its address, model, context size, speech model and voices | Yes | Until removed | Removed | Yes (`aiEndpoint`) |
-| `audit_events` | The activity log: an event (sign-in, password change, import, question asked…), the account, the IP address, and counts and outcomes in `detail`, never text a reader wrote. A book removed after a legal notice records its title and owner's username | Yes | 365 days (sweep) | Kept, with the account taken off, until 365 days old; deleting adds a `user.deleted` event that names the username | Yes (`activity`) |
+| `audit_events` | The activity log: an event (sign-in, password change, import, question asked…), the account, the IP address, and counts and outcomes in `detail`, never text a reader wrote. A book removed after a legal notice records its title and owner's username | Yes | 365 days (sweep) | Kept until 365 days old, with the account and the username taken off its events; deleting adds a `user.deleted` event that names the username. Legal-notice removals keep the owner's username, as the privacy page says | Yes (`activity`) |
 
 ### Books and reading
 
@@ -52,7 +52,7 @@ How to read the columns:
 | `user_book_chapters` | A private book's text, page by page, with each chapter's title and word counts | Yes | With its book | Removed with the books | Chapter titles only |
 | `user_book_covers` | A private book's cover image | Yes | With its book | Removed with the books | Its size and source only |
 | `user_book_images` | A private book's pictures | Yes | With its book | Removed with the books | How many only |
-| `user_book_audio_files` | An audiobook's files: their type, size, length and upload progress. The audio is on disk, below | Yes | With its book | Removed with the books | Yes, with the audiobook |
+| `user_book_audio_files` | An audiobook's files: their type, size, length and upload progress. The audio is on disk, below | Yes | With its book | Removed with the books | How many and how big, with the audiobook |
 | `user_book_audio_chapters` | An audiobook's chapters: title, file, start and length | Yes | With its book | Removed with the books | Yes, with the audiobook |
 | `user_book_overlay_clips` | A narrated EPUB's read-along timing: each sentence's text, its time in the audio and its place in the ebook | Yes | With its book | Removed with the books | No: rebuilt by matching the book again |
 | `removed_books` | Catalogue books the reader removed from their library | Yes | Until added back | Removed | Yes |
@@ -104,7 +104,7 @@ How to read the columns:
 | `mail_items` | Mail waiting to be saved: a newsletter's HTML, or an attached book file and its name, with subject and sender | Yes | Until saved or discarded, at most 30 days (sweep) | Removed | What waits, without the HTML or file (`mailWaiting`) |
 | `feeds` | Feeds followed: address, title, when checked, problems | Yes | Until unfollowed | Removed | Yes |
 | `feed_items` | Posts found in a feed: title, link, author, summary, dates, saved or dismissed | Yes | Until unfollowed; the 200 newest of each feed | Removed | Yes, with the feeds |
-| `speech_usage` | Characters an online voice spoke each minute, never the text | Yes | 31 days, trimmed at the account's next use of an online voice | Removed | Yes |
+| `speech_usage` | Characters an online voice spoke each minute, never the text | Yes | 31 days (sweep) | Removed | Yes |
 | `readwise_sync` | How many highlights went to Readwise and when, and the sync's state | Yes | Until the Readwise token is removed | Removed | Yes |
 
 ### The server's own
@@ -122,7 +122,7 @@ How to read the columns:
 | `VOICES_DIR` on disk | The Folio voice's model files, the same for everyone | No | Until replaced by `pnpm voices:fetch` | Not linked to accounts | No |
 | `CONTENT_DIR` and the built app | The built-in catalogue's books, their pictures, Python's packages | No | Shipped with the app | Not linked to accounts | No |
 | `MAIL_CAPTURE_DIR` (`.mail`) | Mail written to disk instead of sent, with `MAIL_TRANSPORT=capture`, for development | Yes | Until deleted by hand | Not removed | No |
-| Folio's log (journald, or `docker logs`) | One JSON line a request: the path without its query, status, time, request id and account number; errors with keys and tokens redacted; never request bodies or a reader's text | Yes | 14 days, set by journald's `MaxRetentionSec` or Docker's log options on the server | Not removed: ages out | No |
+| Folio's log (journald, or `docker logs`) | One JSON line a request: the path without its query, status, time, request id and account number; errors with keys and tokens redacted; never request bodies or a reader's text | Yes | 14 days on agenticlibrary.app, set by journald's `MaxRetentionSec` on the server. Docker's log drivers rotate by size, not age: set `max-size` and `max-file`, or send the logs to journald | Not removed: ages out | No |
 | The reverse proxy's access log | IP address and the path asked for | Yes | 14 days on agenticlibrary.app, set on the server | Not removed: ages out | No |
 | The error tracker (`ERROR_REPORTING_DSN`, optional) | An error, where in the code it happened, the request id and the page; never what was sent with the request | Yes | As the tracker its operator runs keeps them | Not removed: ages out | No |
 | Backups (restic, [scripts/backup/](../scripts/backup/)) | The database, `AUDIOBOOKS_DIR` and the KEK, encrypted | Yes | 7 daily, 4 weekly and 6 monthly copies on the server; the pull machine keeps its copies 2 months more (`MONTHS=2`) | **Not removed.** What a reader deletes stays in the backups for up to eight months | No |
@@ -133,7 +133,7 @@ How to read the columns:
 - **A copy of their data**: the download on their account page. Their books download as EPUB from each book's page,
   audiobooks from the files they uploaded.
 - **Delete it**: deleting the account removes every row in the tables above, except that the activity log keeps the
-  account's events, without the account, until they're a year old, and the sign-up link it used until the sweep. The
-  logs age out in 14 days, and the backups in up to eight months.
+  account's events, without the account or its username, until they're a year old, and a used invite, without the
+  account. The logs age out in 14 days, and the backups in up to eight months.
 - **Who else got it**: the privacy page's "Who else sees it" lists every outside service, and when each is sent
   anything.

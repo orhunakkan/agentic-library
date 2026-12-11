@@ -42,6 +42,10 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
   await raw`
     insert into signup_tokens (token_hash, kind, note, created_by, expires_at)
     values (${Buffer.from(`${username}-invite-hash`)}, 'invite', ${`${mark} invite`}, ${userId}, now() + interval '7 days')`
+  await raw`
+    insert into signup_tokens (token_hash, kind, email, expires_at, used_at, used_by)
+    values (${Buffer.from(`${username}-signup-hash`)}, 'email', ${`${username}@example.com`}, now() + interval '7 days',
+      now(), ${userId})`
   await raw`insert into login_attempts (username, ip, succeeded) values (${username}, '203.0.113.5', false)`
   await raw`
     insert into audit_events (user_id, event, ip, detail)
@@ -258,7 +262,7 @@ export const ROWS_PER_USER = {
   sessions: 1,
   api_keys: 1,
   email_tokens: 1,
-  signup_tokens: 1,
+  signup_tokens: 2,
   login_attempts: 1,
   user_books: 2,
   user_book_chapters: 1,

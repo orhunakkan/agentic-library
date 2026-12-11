@@ -177,8 +177,8 @@ function PrivacyPage() {
           </li>
           <li>sign-in attempts, with the IP address, for 30 days;</li>
           <li>
-            while you sign in with a passkey or single sign-on, or add a passkey, the IP address it started from, for an
-            hour at most;
+            while you sign in with a passkey or single sign-on, or add a passkey, the IP address it started from, for up
+            to two hours;
           </li>
           <li>
             an activity log of events such as signing in, changing your password or address, importing a book or asking
@@ -316,8 +316,8 @@ function PrivacyPage() {
           you can download everything your account holds, change or remove your email address, add or remove passkeys,
           link or unlink single sign-on, sign out other devices, and delete your account. Deleting it removes everything
           in it at once, except from the activity log: your account’s entries there stay, no longer linked to any
-          account, and a record of the deletion with your username is added, each until it’s a year old. Folio’s logs
-          keep what they recorded for their 14 days.
+          account or naming you, and a record of the deletion with your username is added, each until it’s a year old.
+          Folio’s logs keep what they recorded for their 14 days.
         </p>
         <p>
           Every night, Folio makes an encrypted backup of its database and of the audiobooks you imported, to recover

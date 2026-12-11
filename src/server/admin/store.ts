@@ -45,8 +45,17 @@ export async function deleteAccount(
     if (!locked) return 'missing'
     if (locked.onlyAdmin) return 'last_admin'
     const { target } = locked
+    /**
+     * The emailed sign-up link the account used, which holds its address, first, while it still names the account: the
+     * foreign key would only unlink it. A used invite holds no address and stays, for the admin's list.
+     */
+    await tx`delete from signup_tokens where used_by = ${target.id} and kind = 'email'`
     await tx`delete from users where id = ${target.id}`
     await tx`delete from login_attempts where username = ${target.username}`
+    /** The account's activity stays for its year, as the privacy page says, without the username that would name it. */
+    await tx`
+      update audit_events set detail = detail - 'username'
+      where lower(detail->>'username') = lower(${target.username})`
     await recordEvent(tx, 'user.deleted', {
       userId: null,
       ip: audit.ip ?? null,
