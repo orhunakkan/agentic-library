@@ -362,6 +362,8 @@ NODE_ENV=production pnpm start
 
 - `pnpm db:users` manages accounts from the server: `create`, `set-password`, `disable`, `enable`, `unlock`,
   `revoke-sessions`, `set-role`, `delete` and `list`. Run it with no command to see what each one takes.
+- An account is an `admin`, an `auditor` or a `member`. An auditor sees the Users page and every account on it, and
+  can change none; admins set roles there or with `pnpm db:users set-role`.
 - With `SIGNUP=invite`, the default, an admin invites readers from the Users page of their account
   (`/account/users`).
 - `pnpm db:books find <text> --reason <text>` finds books, audiobooks and articles by title or author across every
@@ -556,7 +558,8 @@ or made for anyone else.
   their email, add a passkey or delete themselves, readers confirm by signing in at the provider again, so they can't
   unlink it until they set a password.
 - With `OIDC_ADMIN_GROUPS` set, roles follow the groups at each single sign-on, and only then: password and passkey
-  sign-ins leave them alone. The last enabled admin is never made a member.
+  sign-ins leave them alone. The groups say only who is an admin, so an auditor stays one. The last enabled admin is
+  never made a member.
 - Password and passkey sign-in stay on, so an admin can still get in while the provider is down.
 
 **Authentik.** Make an OAuth2/OpenID provider with the client type Confidential, the redirect URI above (strict), and

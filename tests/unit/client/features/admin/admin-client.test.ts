@@ -167,12 +167,13 @@ describe('the menu items', () => {
   it('send the change each names', () => {
     expect(changeFor('make-admin')).toEqual({ intent: 'role', role: 'admin' })
     expect(changeFor('make-member')).toEqual({ intent: 'role', role: 'member' })
+    expect(changeFor('make-auditor')).toEqual({ intent: 'role', role: 'auditor' })
     for (const action of ['reset-password', 'unlock', 'sign-out', 'disable', 'enable'] as const)
       expect(changeFor(action)).toEqual({ intent: action })
   })
 
   it('have a label and a status line each', () => {
-    expect(Object.keys(ACTION_LABELS)).toHaveLength(8)
+    expect(Object.keys(ACTION_LABELS)).toHaveLength(9)
     expect(ACTION_LABELS.delete).toBe('Delete…')
     const lines = (['add', ...Object.keys(ACTION_LABELS)] as Parameters<typeof doneText>[0][]).map((a) =>
       doneText(a, 'ada'),
@@ -181,6 +182,7 @@ describe('the menu items', () => {
       'ada was added.',
       'ada’s password was reset.',
       'ada is now an admin.',
+      'ada is now an auditor.',
       'ada is now a member.',
       'ada was unlocked.',
       'ada was signed out everywhere.',

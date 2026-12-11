@@ -1,5 +1,5 @@
 /** The roles an account can have, in the order the Users page offers them. */
-export const ROLES = ['admin', 'member'] as const
+export const ROLES = ['admin', 'auditor', 'member'] as const
 export type Role = (typeof ROLES)[number]
 
 /** What a role can allow, from looking at accounts to running Folio. */
@@ -9,14 +9,16 @@ export type Permission = (typeof PERMISSIONS)[number]
 /** What each role may do. The only place that says what a role means. */
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   admin: PERMISSIONS,
+  /** Looks at accounts, activity and the system, and changes nothing. */
+  auditor: ['users.view', 'activity.view', 'system.view'],
   member: [],
 }
 
 /** A role's name as the pages show it. */
-export const ROLE_NAMES: Record<Role, string> = { admin: 'Admin', member: 'Member' }
+export const ROLE_NAMES: Record<Role, string> = { admin: 'Admin', auditor: 'Auditor', member: 'Member' }
 
 /** A role's name in a sentence, as in “ada is now an admin”. */
-export const ROLE_IN_SENTENCE: Record<Role, string> = { admin: 'an admin', member: 'a member' }
+export const ROLE_IN_SENTENCE: Record<Role, string> = { admin: 'an admin', auditor: 'an auditor', member: 'a member' }
 
 /** Whether an account with `role` may do what `permission` allows. A role this code doesn't know may do nothing. */
 export function can(role: Role, permission: Permission): boolean {

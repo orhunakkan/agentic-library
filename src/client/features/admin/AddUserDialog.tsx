@@ -6,7 +6,7 @@ import { DialogError, DialogTitle } from './ConfirmDialog'
 import type { Message } from './use-users'
 
 /** The roles a new account can be given, the default first. */
-const NEW_USER_ROLES: readonly AdminRole[] = ['member', 'admin']
+const NEW_USER_ROLES: readonly AdminRole[] = ['member', 'auditor', 'admin']
 
 export function AddUserDialog({
   titleId,

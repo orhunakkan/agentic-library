@@ -8,6 +8,7 @@ vi.mock('~/server/db', async (importOriginal) => {
   return { ...actual, getDb: vi.fn(actual.getDb) }
 })
 
+import { usersPage } from '~/server/admin/actions'
 import { requires } from '~/server/admin/caller'
 import { handleInviteChange, handleNewInvite, invitesForAdmin } from '~/server/admin/invites'
 import { deleteAccount } from '~/server/admin/store'
@@ -215,6 +216,20 @@ describe('the Invites list', () => {
     expect(Object.keys(list[0] ?? {}).sort()).toEqual(['by', 'createdAt', 'expiresAt', 'id', 'note'])
     config.signup = 'off'
     expect(await invitesForAdmin()).toEqual([])
+  })
+
+  it('is on the Users page of an admin, and not of an auditor, who can’t make or revoke one', async () => {
+    const admin = await signedIn('orhun')
+    const auditor = await signedIn('reader', 'auditor')
+    await make(admin.cookie, { note: 'open' })
+    const page = (user: { id: number; username: string; role: Role }) =>
+      usersPage({ userId: user.id, username: user.username, role: user.role, expiresAt: new Date() })
+    expect((await page(admin.user))?.invites.map((i) => i.note)).toEqual(['open'])
+    expect((await page(auditor.user))?.invites).toEqual([])
+    const [open] = await invitesForAdmin()
+    expect(await answer(await make(auditor.cookie, { note: 'mine' }))).toEqual([404, 'not_found'])
+    expect(await answer(await revoke(auditor.cookie, open?.id ?? ''))).toEqual([404, 'not_found'])
+    expect((await invitesForAdmin()).map((i) => i.note)).toEqual(['open'])
   })
 
   it('drops a deleted maker’s invites', async () => {

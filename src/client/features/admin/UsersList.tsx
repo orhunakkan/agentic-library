@@ -8,7 +8,8 @@ import { UserActionsMenu } from './UserActionsMenu'
 interface ListProps {
   users: readonly AdminUserView[]
   busy: ReadonlySet<string>
-  onChoose: (username: string, action: RowAction) => void
+  /** Offers each row's changes; left out for a viewer who may change no account, whose rows have no menu. */
+  onChoose?: (username: string, action: RowAction) => void
 }
 
 const EMAIL_TEXT: Record<EmailStatus, string> = { confirmed: 'Confirmed', bounced: 'Bounced', none: 'None' }
@@ -71,7 +72,7 @@ function sessionsText(count: number): string {
 }
 
 function Actions({ user, busy, onChoose }: { user: AdminUserView } & Omit<ListProps, 'users'>) {
-  if (user.you) return null
+  if (user.you || !onChoose) return null
   return (
     <UserActionsMenu
       username={user.username}
@@ -97,9 +98,11 @@ export function UsersList({ users, busy, onChoose }: ListProps) {
                   {column}
                 </th>
               ))}
-              <th scope="col" className="px-3 py-3">
-                <span className="sr-only">Actions</span>
-              </th>
+              {onChoose && (
+                <th scope="col" className="px-3 py-3">
+                  <span className="sr-only">Actions</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -128,9 +131,11 @@ export function UsersList({ users, busy, onChoose }: ListProps) {
                 >
                   {EMAIL_TEXT[user.email]}
                 </td>
-                <td className="px-3 py-1 text-right">
-                  <Actions user={user} busy={busy} onChoose={onChoose} />
-                </td>
+                {onChoose && (
+                  <td className="px-3 py-1 text-right">
+                    <Actions user={user} busy={busy} onChoose={onChoose} />
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>

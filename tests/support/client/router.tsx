@@ -9,6 +9,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import { type ReactNode, StrictMode } from 'react'
+import type { Role } from '~/shared/permissions'
 import { hookElement, type Mounted, type MountedHook, mount } from './mount'
 
 /** How to mount: `strict` puts the whole tree in React's strict mode, which runs every effect twice on mount. */
@@ -18,7 +19,7 @@ export interface MountOptions {
 
 /** What the app's root route puts in its context, as far as the components under test read it. */
 export interface TestRouteContext {
-  viewer?: { username: string; role?: 'admin' | 'member' } | null
+  viewer?: { username: string; role?: Role } | null
   /** True when the root route found no network, as `__root.tsx` sets it. */
   offline?: boolean
   /**

@@ -1,9 +1,11 @@
 import '@tanstack/react-start/server-only'
-import type { AdminUserView, UserChange } from '~/shared/admin/users'
+import type { AdminUserView, InviteView, UserChange } from '~/shared/admin/users'
 import { can } from '~/shared/permissions'
+import type { SignupMode } from '../../shared/signup/signup.ts'
 import { endedDetail, endUserAccess } from '../access-tokens/store.ts'
 import { type AuditEvent, recordEvent } from '../audit.ts'
 import { noStoreJson, requestIp } from '../auth.ts'
+import { getConfig } from '../config.ts'
 import { getDb } from '../db.ts'
 import { clearFailures } from '../login-attempts.ts'
 import { removePasskeysForReset } from '../passkeys/store.ts'
@@ -12,6 +14,7 @@ import type { SessionUser } from '../sessions.ts'
 import { findUserByUsername, isValidUsername, setPasswordHash, type User } from '../users.ts'
 import { admins, fail, requires } from './caller.ts'
 import { parseNewUser, parseUserChange } from './input.ts'
+import { invitesForAdmin } from './invites.ts'
 import { addUser, deleteAccount, listForAdmin, setDisabledGuarded, setRole } from './store.ts'
 import { toAdminUserView, toAdminUserViews } from './view.ts'
 
@@ -20,9 +23,25 @@ async function rowOf(admin: SessionUser, username: string, extra: { password?: s
   return row ? noStoreJson(200, { user: toAdminUserView(row), ...extra }) : fail(404, 'not_found')
 }
 
-export async function usersForAdmin(session: SessionUser): Promise<AdminUserView[] | null> {
+export interface UsersPage {
+  users: AdminUserView[]
+  /** The open invites, for an account that may manage them; empty for one that can't. */
+  invites: InviteView[]
+  signup: SignupMode
+  /** What the viewer may change, so the page offers only that. The handlers check again. */
+  manage: { users: boolean; invites: boolean }
+}
+
+/** What the Users page shows the viewer, or null for one who may not see the accounts. */
+export async function usersPage(session: SessionUser): Promise<UsersPage | null> {
   if (!can(session.role, 'users.view')) return null
-  return toAdminUserViews(await listForAdmin(getDb(), session.userId))
+  const manage = { users: can(session.role, 'users.manage'), invites: can(session.role, 'invites.manage') }
+  return {
+    users: toAdminUserViews(await listForAdmin(getDb(), session.userId)),
+    invites: manage.invites ? await invitesForAdmin() : [],
+    signup: getConfig().signup,
+    manage,
+  }
 }
 
 export const handleNewUser = (request: Request) =>

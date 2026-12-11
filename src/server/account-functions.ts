@@ -36,8 +36,7 @@ import { isUuid } from '../shared/uuid.ts'
 import { listAccessTokens } from './access-tokens/store.ts'
 import { toAccessTokenView } from './access-tokens/view.ts'
 import { accountStorage } from './account-storage.ts'
-import { usersForAdmin } from './admin/actions.ts'
-import { invitesForAdmin } from './admin/invites.ts'
+import { usersPage } from './admin/actions.ts'
 import { getEndpoint } from './ai-endpoint/store.ts'
 import { getKeyStatuses, PROVIDERS } from './api-keys.ts'
 import { articlesState, myArticlesState } from './articles/actions.ts'
@@ -183,9 +182,9 @@ export const getConfirmPage = createServerFn({ method: 'POST' })
 
 export const getUsersPage = createServerFn({ method: 'GET' }).handler(async () => {
   const { session } = await requireSession('/account/users')
-  const users = await usersForAdmin(session)
-  if (!users) throw notFound()
-  return { users, invites: await invitesForAdmin(), signup: getConfig().signup }
+  const page = await usersPage(session)
+  if (!page) throw notFound()
+  return page
 })
 
 export const getApiKeysPage = createServerFn({ method: 'GET' }).handler(async () => {

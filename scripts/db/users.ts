@@ -20,18 +20,22 @@ import { isOneOf } from '../../src/shared/lib/json-shape.ts'
 import { ROLE_IN_SENTENCE } from '../../src/shared/permissions.ts'
 
 const USAGE = `usage: node scripts/db/users.ts <command>
-  create <username> --role admin|member   create an account and print its generated password once
+  create <username> --role <role>         create an account and print its generated password once
   set-password <username>                 print a new generated password, end the user's sessions and access
                                           tokens and remove their passkeys
   disable <username> | enable <username>  disabling also ends the user's sessions and access tokens
   unlock <username>                       clear the sign-in lock after failed attempts
   revoke-sessions <username>              end every session and access token of the user
-  set-role <username> admin|member        change the role; refused for the only enabled admin
+  set-role <username> <role>              change the role; refused for the only enabled admin
   delete <username>                       delete the account and everything in it; refused for the only enabled admin
   list                                    every account with its role, sessions, whether a key is saved and its email
-                                          status`
+                                          status
+<role> is admin, auditor (sees every account, changes nothing) or member`
 
 class UsageError extends Error {}
+
+/** The roles, as a usage error names them: “admin, auditor or member”. */
+const ROLE_LIST = `${ROLES.slice(0, -1).join(', ')} or ${ROLES.at(-1)}`
 
 const detail = { via: 'users script', osUser: process.env.USER ?? process.env.USERNAME ?? null }
 
@@ -62,7 +66,7 @@ async function run(argv: string[]): Promise<void> {
       if (!isValidUsername(username))
         throw new Error('usernames are 3–32 characters: a-z, 0-9, _ and -, starting with a letter or digit')
       const role = values.role
-      if (!isOneOf(role, ROLES)) throw new UsageError('--role must be admin or member')
+      if (!isOneOf(role, ROLES)) throw new UsageError(`--role must be ${ROLE_LIST}`)
       const password = generatePassword()
       const user = await createUser(db, username, await hashPassword(password), role)
       await recordEvent(db, 'user.created', { userId: user.id, detail: { ...detail, role } })
@@ -117,7 +121,7 @@ async function run(argv: string[]): Promise<void> {
     case 'set-role': {
       const user = await existing(name)
       const role = positionals[2]
-      if (!isOneOf(role, ROLES)) throw new UsageError('the role must be admin or member')
+      if (!isOneOf(role, ROLES)) throw new UsageError(`the role must be ${ROLE_LIST}`)
       const result = await setRole(db, user.id, role)
       if (result === 'missing') throw new Error(`no user named "${user.username}"`)
       if (result === 'last_admin') throw new Error(`${user.username} is the only enabled admin`)

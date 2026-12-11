@@ -15,12 +15,18 @@ describe('inAllowedGroup', () => {
 
 describe('roleFromGroups', () => {
   it('leaves roles alone while no admin groups are set', () => {
-    expect(roleFromGroups([], ['admins'])).toBeNull()
+    expect(roleFromGroups([], ['admins'], 'member')).toBeNull()
   })
 
-  it('makes an admin of a reader in an admin group, and a member of anyone else', () => {
-    expect(roleFromGroups(['admins'], ['readers', 'admins'])).toBe('admin')
-    expect(roleFromGroups(['admins'], ['readers'])).toBe('member')
-    expect(roleFromGroups(['admins'], [])).toBe('member')
+  it('makes an admin of a reader in an admin group, and a member of an admin who isn’t in one', () => {
+    expect(roleFromGroups(['admins'], ['readers', 'admins'], 'member')).toBe('admin')
+    expect(roleFromGroups(['admins'], ['admins'], 'auditor')).toBe('admin')
+    expect(roleFromGroups(['admins'], ['readers'], 'admin')).toBe('member')
+    expect(roleFromGroups(['admins'], [], 'admin')).toBe('member')
+  })
+
+  it('leaves the role of anyone else as Folio has it, so an auditor stays one (#147)', () => {
+    expect(roleFromGroups(['admins'], ['readers'], 'member')).toBe('member')
+    expect(roleFromGroups(['admins'], [], 'auditor')).toBe('auditor')
   })
 })

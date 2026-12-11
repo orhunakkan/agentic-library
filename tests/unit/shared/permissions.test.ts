@@ -17,6 +17,10 @@ describe('ROLE_PERMISSIONS', () => {
     expect(ROLE_PERMISSIONS.member).toEqual([])
   })
 
+  it('lets an auditor look at accounts, activity and the system, and change nothing', () => {
+    expect(ROLE_PERMISSIONS.auditor).toEqual(['users.view', 'activity.view', 'system.view'])
+  })
+
   it('says what every role may do, naming each permission once', () => {
     expect(Object.keys(ROLE_PERMISSIONS).sort()).toEqual([...ROLES].sort())
     for (const role of ROLES) expect(new Set(ROLE_PERMISSIONS[role]).size).toBe(ROLE_PERMISSIONS[role].length)
@@ -33,13 +37,23 @@ describe('ROLE_NAMES and ROLE_IN_SENTENCE', () => {
 })
 
 describe('can', () => {
-  it.each(PERMISSIONS.map((permission) => [permission] as const))(
-    'lets an admin, and not a member, %s',
-    (permission) => {
-      expect(can('admin', permission)).toBe(true)
-      expect(can('member', permission)).toBe(false)
-    },
-  )
+  it.each([
+    ['users.view', true, true, false],
+    ['users.manage', true, false, false],
+    ['invites.manage', true, false, false],
+    ['activity.view', true, true, false],
+    ['system.view', true, true, false],
+  ] as const)('answers %s: admin %s, auditor %s, member %s', (permission, admin, auditor, member) => {
+    expect([can('admin', permission), can('auditor', permission), can('member', permission)]).toEqual([
+      admin,
+      auditor,
+      member,
+    ])
+  })
+
+  it('covers every permission in the table above', () => {
+    expect(PERMISSIONS).toEqual(['users.view', 'users.manage', 'invites.manage', 'activity.view', 'system.view'])
+  })
 
   it('refuses a permission no role knows', () => {
     expect(can('admin', 'books.burn' as Permission)).toBe(false)
@@ -55,5 +69,6 @@ describe('can', () => {
 describe('rolesWith', () => {
   it('names the roles that hold a permission, in the order of ROLES', () => {
     expect(rolesWith('users.manage')).toEqual(['admin'])
+    expect(rolesWith('users.view')).toEqual(['admin', 'auditor'])
   })
 })

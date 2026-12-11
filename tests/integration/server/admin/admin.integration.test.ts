@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { afterAll, describe, expect, expectTypeOf, vi } from 'vitest'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
@@ -10,7 +11,7 @@ vi.mock('~/server/db', async (importOriginal) => {
 
 import { handleLogin } from '~/server/account-actions'
 import { USER_TABLES } from '~/server/account-data/export'
-import { handleNewUser, handleUserChange, usersForAdmin } from '~/server/admin/actions'
+import { handleNewUser, handleUserChange, usersPage } from '~/server/admin/actions'
 import { type DeleteResult, deleteAccount, listForAdmin, setDisabledGuarded, setRole } from '~/server/admin/store'
 import { sessionForRequest } from '~/server/auth'
 import { recordAttempt } from '~/server/login-attempts'
@@ -18,8 +19,9 @@ import { hashPassword } from '~/server/passwords'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession, findSession } from '~/server/sessions'
 import { createUser, findUserByUsername, type Role } from '~/server/users'
-import type { AdminUserView } from '~/shared/admin/users'
+import { ADMIN_INTENTS, type AdminUserView } from '~/shared/admin/users'
 import { brokenPool } from '../../../support/server/broken-db'
+import { databaseUrl } from '../../../support/server/db'
 import { ROWS_PER_USER, userWithEveryRow } from '../../../support/server/user-rows'
 
 const db = () => getDb()
@@ -134,6 +136,7 @@ describe('at least one enabled admin', () => {
     await raw`update users set disabled_at = now() where id = ${disabled.id}`
     expect(await deleteAccount(getDb(), only.id, { detail: { via: 'account page' } })).toBe('last_admin')
     expect(await setRole(getDb(), only.id, 'member')).toBe('last_admin')
+    expect(await setRole(getDb(), only.id, 'auditor')).toBe('last_admin')
     expect(await setDisabledGuarded(getDb(), only.id, true)).toBe('last_admin')
     expect(await findUserByUsername(db(), 'only')).toMatchObject({ role: 'admin', disabledAt: null })
     expect(await count('audit_events')).toBe(0)
@@ -254,6 +257,42 @@ describe('the Users page handlers', () => {
     expect(await answer(await add(member.cookie, { username: 'ada' }))).toEqual([404, 'not_found'])
     expect(await answer(await change(member.cookie, 'member', { intent: 'delete' }))).toEqual([404, 'not_found'])
     expect(await findUserByUsername(db(), 'ada')).toBeNull()
+  })
+
+  it('refuses an auditor every change, the same way it refuses a member', async () => {
+    const auditor = await signedIn('reader', 'auditor')
+    await newUser('ada')
+    expect(await answer(await add(auditor.cookie, { username: 'eve' }))).toEqual([404, 'not_found'])
+    for (const intent of ADMIN_INTENTS) {
+      const body = intent === 'role' ? { intent, role: 'admin' } : { intent }
+      expect(await answer(await change(auditor.cookie, 'ada', body)), intent).toEqual([404, 'not_found'])
+      expect(await answer(await change(auditor.cookie, 'reader', body)), `${intent} on self`).toEqual([
+        404,
+        'not_found',
+      ])
+    }
+    expect(await findUserByUsername(db(), 'eve')).toBeNull()
+    expect(await findUserByUsername(db(), 'ada')).toMatchObject({ role: 'member', disabledAt: null })
+    expect(await findUserByUsername(db(), 'reader')).toMatchObject({ role: 'auditor', disabledAt: null })
+    expect(await count('audit_events')).toBe(0)
+  })
+
+  it('makes someone an auditor, which holds from their next request', async () => {
+    const admin = await signedIn('boss')
+    const ada = await signedIn('ada', 'member')
+    const made = await change(admin.cookie, 'ada', { intent: 'role', role: 'auditor' })
+    expect(((await made.json()) as { user: AdminUserView }).user.role).toBe('auditor')
+    expect((await findSession(db(), ada.tokenHash))?.role).toBe('auditor')
+    expect((await audited('user.role_changed')).map((e) => e.detail)).toEqual([
+      { via: 'users page', by: admin.user.id, from: 'member', to: 'auditor' },
+    ])
+  })
+
+  it('adds an account as an auditor', async () => {
+    const admin = await signedIn('boss')
+    const added = await add(admin.cookie, { username: 'ada', role: 'auditor' })
+    expect(((await added.json()) as { user: AdminUserView }).user.role).toBe('auditor')
+    expect(await findUserByUsername(db(), 'ada')).toMatchObject({ role: 'auditor' })
   })
 
   it('refuses a bad body, a malformed or unknown username, your own account and a taken name', async () => {
@@ -393,7 +432,7 @@ describe('the Users page handlers', () => {
   })
 })
 
-describe('usersForAdmin', () => {
+describe('usersPage', () => {
   it('is null for a member, and marks the admin’s own row and a locked user', async () => {
     const admin = await newUser('boss', 'admin')
     const member = await newUser('ada')
@@ -404,13 +443,61 @@ describe('usersForAdmin', () => {
       role: user.role,
       expiresAt: new Date(),
     })
-    expect(await usersForAdmin(session(member))).toBeNull()
-    const users = await usersForAdmin(session(admin))
+    expect(await usersPage(session(member))).toBeNull()
+    const users = (await usersPage(session(admin)))?.users
     expect(users?.map((u) => [u.username, u.status, u.you])).toEqual([
       ['ada', 'locked', false],
       ['boss', 'active', true],
     ])
     expect(users?.[0]?.lockedUntil).toMatch(/^\d{4}-\d{2}-\d{2}T/)
     expect(JSON.stringify(users)).not.toMatch(/"id"/)
+  })
+
+  it('shows an auditor every account, and says they may change none', async () => {
+    const admin = await newUser('boss', 'admin')
+    const auditor = await newUser('reader', 'auditor')
+    await newUser('ada')
+    const session = (user: { id: number; username: string; role: Role }) => ({
+      userId: user.id,
+      username: user.username,
+      role: user.role,
+      expiresAt: new Date(),
+    })
+    const seen = await usersPage(session(auditor))
+    expect(seen?.users.map((u) => [u.username, u.role, u.you])).toEqual([
+      ['ada', 'member', false],
+      ['boss', 'admin', false],
+      ['reader', 'auditor', true],
+    ])
+    expect(seen?.manage).toEqual({ users: false, invites: false })
+    expect((await usersPage(session(admin)))?.manage).toEqual({ users: true, invites: true })
+  })
+})
+
+describe('the users script', () => {
+  const run = (...args: string[]) =>
+    execFileSync(process.execPath, ['scripts/db/users.ts', ...args], {
+      env: { ...process.env, DATABASE_URL: databaseUrl },
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+  const failure = (...args: string[]) => {
+    try {
+      run(...args)
+    } catch (error) {
+      return String((error as { stderr?: string }).stderr)
+    }
+    throw new Error('the script succeeded')
+  }
+
+  it('makes an auditor, refuses to make the only admin one, and names the roles in its usage', async () => {
+    await newUser('boss', 'admin')
+    await newUser('ada')
+    expect(run('set-role', 'ada', 'auditor')).toContain('ada is now an auditor')
+    expect(await findUserByUsername(db(), 'ada')).toMatchObject({ role: 'auditor' })
+    expect(run('create', 'eve', '--role', 'auditor')).toContain('created eve (auditor)')
+    expect(failure('set-role', 'boss', 'auditor')).toContain('boss is the only enabled admin')
+    expect(await findUserByUsername(db(), 'boss')).toMatchObject({ role: 'admin' })
+    expect(failure('set-role', 'ada', 'owner')).toContain('the role must be admin, auditor or member')
   })
 })

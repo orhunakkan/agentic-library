@@ -761,6 +761,20 @@ describe('groups', () => {
     ])
   })
 
+  it('keep an auditor outside the admin groups an auditor, and make them an admin inside one (#147)', async () => {
+    config.oidc = { ...OIDC, adminGroups: ['admins'] }
+    await createUser(getDb(), 'boss', 'hash', 'admin')
+    const ann = await linked()
+    await raw`update users set role = 'auditor' where id = ${ann.id}`
+    oidcStubState.claims = { sub: 'sub-1', groups: ['readers'] }
+    await signIn()
+    expect(await roleOf('ann')).toBe('auditor')
+    expect(await events('user.role_changed')).toEqual([])
+    oidcStubState.claims = { sub: 'sub-1', groups: ['admins'] }
+    await signIn()
+    expect(await roleOf('ann')).toBe('admin')
+  })
+
   it('never demote the last enabled admin, and log that it was kept', async () => {
     config.oidc = { ...OIDC, adminGroups: ['admins'] }
     const ann = await createUser(getDb(), 'ann', 'hash', 'admin')

@@ -268,7 +268,7 @@ async function signInBack({ db, request, ip, taken, clear, finish }: Trip, oidc:
   const identity = first ? await findIdentity(db, issuer, claims.subject) : linked
   if (!identity) return refuse('unlinked', 'sso-unlinked')
   if (identity.disabled) return refuse('disabled', 'sso-failed', identity)
-  await followGroups(db, identity, roleFromGroups(oidc.adminGroups, claims.groups), ip)
+  await followGroups(db, identity, roleFromGroups(oidc.adminGroups, claims.groups, identity.role), ip)
   const cookie = await startSession(db, request, identity.userId)
   await finishSignIn(db, { attempt, userId: identity.userId, ip, via: 'oidc' })
   await touchIdentity(db, identity.id)

@@ -45,7 +45,11 @@ function UsersScreen() {
       eyebrow="Account"
       title="Users"
       titleTestId="users-title"
-      lead="Everyone who can sign in to Folio. Only admins see this page."
+      lead={
+        page.manage.users
+          ? 'Everyone who can sign in to Folio. Only admins and auditors see this page.'
+          : 'Everyone who can sign in to Folio. You can look at every account here, but not change one.'
+      }
       nav
     >
       <noscript>
@@ -53,21 +57,25 @@ function UsersScreen() {
           Managing users needs JavaScript.
         </Notice>
       </noscript>
-      <div className="mt-8 flex justify-end">
-        <Button type="button" variant="secondary" data-testid="users-add" onClick={users.openAdd}>
-          <UserPlus className="size-4" aria-hidden />
-          Add user
-        </Button>
+      {page.manage.users && (
+        <div className="mt-8 flex justify-end">
+          <Button type="button" variant="secondary" data-testid="users-add" onClick={users.openAdd}>
+            <UserPlus className="size-4" aria-hidden />
+            Add user
+          </Button>
+        </div>
+      )}
+      <div className={page.manage.users ? 'mt-4' : 'mt-8'}>
+        <UsersList users={users.users} busy={users.busy} onChoose={page.manage.users ? users.choose : undefined} />
       </div>
-      <div className="mt-4">
-        <UsersList users={users.users} busy={users.busy} onChoose={users.choose} />
-      </div>
-      <InvitesList
-        invites={users.invites}
-        signup={page.signup}
-        onInvite={users.openInvite}
-        onRevoke={users.chooseRevoke}
-      />
+      {page.manage.invites && (
+        <InvitesList
+          invites={users.invites}
+          signup={page.signup}
+          onInvite={users.openInvite}
+          onRevoke={users.chooseRevoke}
+        />
+      )}
       {users.status && (
         <Notice kind={users.status.kind} data-testid="users-status">
           {users.status.text}

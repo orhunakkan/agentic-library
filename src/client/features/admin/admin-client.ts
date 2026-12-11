@@ -99,6 +99,7 @@ export function problemText(problem: AdminProblem, on: 'add' | 'change'): string
 export const ACTION_LABELS: Record<RowAction, string> = {
   'reset-password': 'Reset password',
   'make-admin': 'Make admin',
+  'make-auditor': 'Make auditor',
   'make-member': 'Make member',
   unlock: 'Unlock',
   'sign-out': 'Sign out everywhere',
@@ -120,6 +121,7 @@ export function doneText(action: RowAction | 'add', username: string): string {
     case 'reset-password':
       return `${username}’s password was reset.`
     case 'make-admin':
+    case 'make-auditor':
     case 'make-member':
       return `${username} is now ${ROLE_IN_SENTENCE[roleOfAction(action) ?? 'member']}.`
     case 'unlock':

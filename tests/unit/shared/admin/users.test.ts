@@ -17,26 +17,55 @@ const view = (over: Partial<AdminUserView> = {}): AdminUserView => ({
 
 describe('rowActions', () => {
   it('offers an active member without sessions the basic set', () => {
-    expect(rowActions(view())).toEqual(['reset-password', 'make-admin', 'disable', 'delete'])
+    expect(rowActions(view())).toEqual(['reset-password', 'make-admin', 'make-auditor', 'disable', 'delete'])
+  })
+
+  it('offers an auditor Make admin and Make member', () => {
+    expect(rowActions(view({ role: 'auditor' }))).toEqual([
+      'reset-password',
+      'make-admin',
+      'make-member',
+      'disable',
+      'delete',
+    ])
   })
 
   it('offers an admin Make member instead', () => {
-    expect(rowActions(view({ role: 'admin' }))).toEqual(['reset-password', 'make-member', 'disable', 'delete'])
+    expect(rowActions(view({ role: 'admin' }))).toEqual([
+      'reset-password',
+      'make-auditor',
+      'make-member',
+      'disable',
+      'delete',
+    ])
   })
 
   it('offers Sign out everywhere only with a session', () => {
-    expect(rowActions(view({ sessions: 2 }))).toEqual(['reset-password', 'make-admin', 'sign-out', 'disable', 'delete'])
+    expect(rowActions(view({ sessions: 2 }))).toEqual([
+      'reset-password',
+      'make-admin',
+      'make-auditor',
+      'sign-out',
+      'disable',
+      'delete',
+    ])
   })
 
   it('offers Unlock only while locked', () => {
     const locked = view({ status: 'locked', lockedUntil: '2026-11-06T12:15:00.000Z' })
-    expect(rowActions(locked)).toEqual(['reset-password', 'make-admin', 'unlock', 'disable', 'delete'])
+    expect(rowActions(locked)).toEqual(['reset-password', 'make-admin', 'make-auditor', 'unlock', 'disable', 'delete'])
   })
 
   it('offers Enable for a disabled account, and still Unlock when its name is locked', () => {
-    expect(rowActions(view({ status: 'disabled' }))).toEqual(['reset-password', 'make-admin', 'enable', 'delete'])
+    expect(rowActions(view({ status: 'disabled' }))).toEqual([
+      'reset-password',
+      'make-admin',
+      'make-auditor',
+      'enable',
+      'delete',
+    ])
     const both = view({ status: 'disabled', role: 'admin', lockedUntil: '2026-11-06T12:15:00.000Z' })
-    expect(rowActions(both)).toEqual(['reset-password', 'make-member', 'unlock', 'enable', 'delete'])
+    expect(rowActions(both)).toEqual(['reset-password', 'make-auditor', 'make-member', 'unlock', 'enable', 'delete'])
   })
 
   it('offers nothing on your own row', () => {
@@ -48,6 +77,7 @@ describe('roleOfAction', () => {
   it('names the role a Make action gives, and null for any other action', () => {
     expect(roleOfAction('make-admin')).toBe('admin')
     expect(roleOfAction('make-member')).toBe('member')
+    expect(roleOfAction('make-auditor')).toBe('auditor')
     expect(roleOfAction('reset-password')).toBeNull()
   })
 })
