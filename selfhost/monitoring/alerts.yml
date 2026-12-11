@@ -1,0 +1,39 @@
+# The alerts Prometheus raises for Folio. Each names only metrics Folio exports (src/server/metrics.ts), `up`, or the
+# backup's textfile metric through node_exporter; tests/repo/monitoring.test.ts checks that.
+groups:
+  - name: folio
+    rules:
+      - alert: FolioDown
+        expr: up{job="folio"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Folio has not answered Prometheus for 2 minutes.
+          description: The metrics listener on {{ $labels.instance }} is down, so the site most likely is too.
+
+      - alert: FolioServerErrors
+        expr: >-
+          sum by (job, instance) (rate(http_requests_total{job="folio", status=~"5.."}[10m]))
+          / sum by (job, instance) (rate(http_requests_total{job="folio"}[10m])) > 0.05
+        labels:
+          severity: warning
+        annotations:
+          summary: More than 5% of Folio's requests failed with a 5xx in the last 10 minutes.
+          description: "{{ $value | humanizePercentage }} of requests on {{ $labels.instance }} answered 5xx. The server log and the error tracker say why."
+
+      - alert: FolioTaskLate
+        expr: time() - folio_task_last_success_timestamp_seconds > 3 * folio_task_interval_seconds
+        labels:
+          severity: warning
+        annotations:
+          summary: The scheduled task {{ $labels.task }} has not succeeded in 3 of its intervals.
+          description: The System page (/account/system) shows its last error.
+
+      - alert: FolioBackupLate
+        expr: time() - folio_backup_last_success_timestamp_seconds > 26 * 3600
+        labels:
+          severity: critical
+        annotations:
+          summary: No backup has succeeded in 26 hours.
+          description: Check `journalctl -u folio-backup` on the server. README.md, "Backups", explains the backup.

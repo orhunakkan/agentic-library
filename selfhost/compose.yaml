@@ -62,11 +62,39 @@ services:
       OIDC_GROUPS_CLAIM:
       OIDC_ADMIN_GROUPS:
       OIDC_ALLOWED_GROUPS:
+      # Prometheus metrics on 127.0.0.1 inside this container, which only the monitoring profile's Prometheus shares.
+      METRICS_PORT:
     volumes:
       - voices:/data/voices
       - audiobooks:/data/audiobooks
+
+  # The monitoring profile: `docker compose --profile monitoring up -d`, or COMPOSE_PROFILES=monitoring in .env so
+  # every `docker compose up` keeps it. Both share Folio's network, so they reach its metrics and each other on
+  # 127.0.0.1 and publish nothing. Set METRICS_PORT=9464 in .env, and a receiver in monitoring/alertmanager.yml.
+  prometheus:
+    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    profiles: [monitoring]
+    restart: unless-stopped
+    depends_on: [folio]
+    network_mode: service:folio
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus:/prometheus
+
+  alertmanager:
+    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+    profiles: [monitoring]
+    restart: unless-stopped
+    depends_on: [folio]
+    network_mode: service:folio
+    volumes:
+      - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager:/alertmanager
 
 volumes:
   postgres:
   voices:
   audiobooks:
+  prometheus:
+  alertmanager:

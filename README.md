@@ -530,6 +530,82 @@ private. To restore, start Postgres alone with `docker compose up -d postgres`, 
 `docker compose exec -T postgres pg_restore -U postgres --clean --if-exists --dbname=folio < backups/folio-<date>.dump`.
 The voices can be downloaded again.
 
+## Monitoring
+
+Folio can serve [Prometheus](https://prometheus.io) metrics, and [selfhost/monitoring/](selfhost/monitoring/) holds a
+Prometheus setup that alerts when the site or one of its jobs fails. All of it is free and runs on your own machines.
+
+### The metrics
+
+Set `METRICS_PORT` (such as `9464`) and the server answers `GET /metrics` on that port, on `METRICS_HOST`
+(`127.0.0.1` unless set), so only the machine itself can scrape it. With `METRICS_PORT` unset nothing listens, and the
+site's own port always answers `/metrics` with 404. The metrics are:
+
+- `http_requests_total{method,route,status}` and `http_request_duration_seconds{method,route}`: each request the app
+  answers. `route` is the route the request matched, such as `/read/$book/$part/{-$n}`, never the path, and
+  `unmatched` when none did.
+- `folio_ai_requests_total{provider,outcome}`: each call to Anthropic, OpenAI or a reader's own endpoint, with
+  `ok`, `rate_limited`, `auth`, `error` or `cancelled`.
+- `folio_task_runs_total{task,outcome}`, `folio_task_interval_seconds{task}` and
+  `folio_task_last_success_timestamp_seconds{task}`: the scheduled tasks the System page lists.
+- The Node process's memory, CPU, event-loop lag and garbage collection.
+
+No label holds an account, a book, a path or a key.
+
+### Alerts
+
+[alerts.yml](selfhost/monitoring/alerts.yml) raises four alerts:
+
+| Alert | When |
+|---|---|
+| `FolioDown` | Prometheus can't reach Folio's metrics for 2 minutes |
+| `FolioServerErrors` | More than 5% of requests answer 5xx over 10 minutes |
+| `FolioTaskLate` | A scheduled task hasn't succeeded for 3 of its intervals |
+| `FolioBackupLate` | No backup has succeeded for 26 hours |
+
+[prometheus.yml](selfhost/monitoring/prometheus.yml) scrapes Folio on `127.0.0.1:9464` and node_exporter on
+`127.0.0.1:9100`. A second Folio on the same machine, such as a dev site, needs a `METRICS_PORT` of its own, added as
+a second target. [alertmanager.yml](selfhost/monitoring/alertmanager.yml) sends alerts nowhere until you give its
+receiver an email address (through the SMTP server your mail already uses) or a webhook.
+
+### On a systemd install
+
+```sh
+sudo apt install prometheus prometheus-alertmanager prometheus-node-exporter
+sudo cp selfhost/monitoring/prometheus.yml selfhost/monitoring/alerts.yml /etc/prometheus/
+sudo cp selfhost/monitoring/alertmanager.yml /etc/prometheus/alertmanager.yml
+sudo systemctl restart prometheus prometheus-alertmanager
+```
+
+Set `METRICS_PORT=9464` in Folio's environment and restart it. The backup's state directory is closed to other users,
+since it holds the dumps, so copy its two `.prom` files to node_exporter's textfile directory with a root cron entry
+in `/etc/cron.d/folio-backup-metrics`:
+
+```sh
+*/5 * * * * root cp /var/lib/folio-backup/*.prom /var/lib/prometheus/node-exporter/
+```
+
+### With Docker
+
+Set `METRICS_PORT=9464` in `.env`, put the `monitoring` folder beside `compose.yaml`, give `alertmanager.yml` a
+receiver, and start the `monitoring` profile:
+
+```sh
+docker compose --profile monitoring up -d
+```
+
+Prometheus and Alertmanager share Folio's network, so they publish no port. Add `COMPOSE_PROFILES=monitoring` to
+`.env` so that every `docker compose up` starts them again with Folio. To see the alerts firing, run
+`docker compose exec prometheus wget -qO- http://127.0.0.1:9090/api/v1/alerts`. A Docker install has no backup
+timer, so `FolioBackupLate` never fires there.
+
+### A check from outside
+
+Prometheus runs on the server it watches, so it can't say when the whole machine is down. Run
+[Uptime Kuma](https://github.com/louislam/uptime-kuma), which is free and self-hosted, on another machine, such as the
+one that keeps the backup copies, and point an HTTP monitor at `https://<your site>/healthz`, which answers 200 while
+Folio and its database are up.
+
 ## Single sign-on
 
 Folio can sign readers in through an OpenID Connect provider, such as Authentik or Keycloak, beside passwords and

@@ -1,0 +1,29 @@
+# Prometheus for one Folio server: scrapes Folio's metrics and node_exporter on this machine, and sends the alerts in
+# alerts.yml to Alertmanager on this machine. README.md, "Monitoring", explains how to run it.
+#
+# On a systemd install, copy this file and alerts.yml to /etc/prometheus/. With Docker, `docker compose --profile
+# monitoring up -d` mounts them; Prometheus then shares Folio's network, so 127.0.0.1 here is Folio's container.
+# tests/repo/monitoring.test.ts checks the targets and that every alert names a metric Folio exports.
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+rule_files:
+  - alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["127.0.0.1:9093"]
+
+scrape_configs:
+  # Folio's own metrics, on METRICS_PORT (9464 here). A second Folio on this machine, such as a dev site, needs a
+  # METRICS_PORT of its own, added as a second target.
+  - job_name: folio
+    static_configs:
+      - targets: ["127.0.0.1:9464"]
+  # node_exporter, for the machine's disk, memory and CPU, and through its textfile collector the backup's last
+  # success (scripts/backup/). Docker installs without node_exporter will show this target as down.
+  - job_name: node
+    static_configs:
+      - targets: ["127.0.0.1:9100"]
