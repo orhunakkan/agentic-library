@@ -17,9 +17,9 @@ import { shelfFilter } from '~/shared/shelves/shelves'
 import { fixtureCatalog } from '../../../fixtures/catalog'
 import { BOOK_ID } from '../../../fixtures/private-books'
 import { expectNoAxeViolations } from '../../../support/client/axe'
-import { pageTitle, visibleText } from '../../../support/client/i18n'
+import { pageTitle, untranslatedWords, visibleText } from '../../../support/client/i18n'
 import { mountRoute, type TestRouteContext } from '../../../support/client/router'
-import { settleCovers } from '../../../support/client/text-states'
+import { accented, settleCovers } from '../../../support/client/text-states'
 
 /** The loader's six server functions, and the reading summary the stats card asks for. */
 const server = vi.hoisted(() => ({
@@ -909,5 +909,11 @@ describe('the library page’s text', () => {
   it.each(STATES)('records the English: %s', async (_state, state) => {
     const router = await openState(state, (text) => text)
     expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
+  })
+
+  it.each(STATES)('leaves no English in the pseudo-locale: %s', async (_state, state) => {
+    const router = await openState(state, accented, 'en-XA')
+    /** The site's name, and the search the reader typed, stay as they are. */
+    expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], ['Folio', 'zzz'])).toEqual([])
   })
 })

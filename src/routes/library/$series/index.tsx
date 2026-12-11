@@ -1,3 +1,4 @@
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { createFileRoute } from '@tanstack/react-router'
 import { AppLink } from '~/client/components/AppLink'
 import { BackLink } from '~/client/components/BackLink'
@@ -28,13 +29,14 @@ export const Route = createFileRoute('/library/$series/')({
 })
 
 function SeriesPage() {
+  const { t } = useLingui()
   const { series, books, collection, hue, removedCount } = Route.useLoaderData()
   const colors = HUE_CLASSES[hue]
   return (
     <main id="main" className="page-wrap pt-7" style={{ paddingBottom: 'var(--player-h)' }}>
-      <BackLink href="/library" label="Library" />
+      <BackLink href="/library" label={t`Library`} />
       <section aria-labelledby="series-title" className={cn('mt-5 rounded-[24px] border p-7 md:p-10', colors.tint)}>
-        <p className={cn('eyebrow', colors.ink)}>Series{collection ? ` · ${collection}` : ''}</p>
+        <p className={cn('eyebrow', colors.ink)}>{collection ? t`Series · ${collection}` : t`Series`}</p>
         <h1
           id="series-title"
           data-testid="series-title"
@@ -47,7 +49,7 @@ function SeriesPage() {
           data-testid="series-count"
           className="mt-6 inline-flex rounded-full bg-surface/70 px-3.5 py-1.5 text-[14px] font-semibold text-ink"
         >
-          {books.length} {books.length === 1 ? 'volume' : 'volumes'}
+          <Plural value={books.length} one="# volume" other="# volumes" />
         </p>
       </section>
       {removedCount > 0 && <RemovedNote all={books.length === 0} count={removedCount} />}
@@ -71,20 +73,22 @@ function RemovedNote({ all, count }: { all: boolean; count: number }) {
       data-testid="series-see-removed"
       className="font-semibold text-ink underline decoration-line underline-offset-4 transition hover:decoration-accent"
     >
-      See removed books
+      <Trans>See removed books</Trans>
     </AppLink>
   )
   if (all) {
     return (
       <div className="mt-10 rounded-[22px] bg-surface p-10 text-center" data-testid="series-removed-note">
-        <p className="font-display text-[22px] font-bold text-ink">You removed every book in this series.</p>
+        <p className="font-display text-[22px] font-bold text-ink">
+          <Trans>You removed every book in this series.</Trans>
+        </p>
         <p className="mt-2 text-[15px] text-muted">{link}</p>
       </div>
     )
   }
   return (
     <p className="mt-6 text-[14.5px] text-muted" data-testid="series-removed-note">
-      {count === 1 ? '1 book you removed isn’t shown.' : `${count} books you removed aren’t shown.`} {link}
+      <Plural value={count} one="# book you removed isn’t shown." other="# books you removed aren’t shown." /> {link}
     </p>
   )
 }

@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ArrowRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
@@ -7,6 +8,7 @@ import { onSynced } from '~/client/features/sync/engine'
 import type { ShelfBook } from '~/shared/content/library'
 
 export function ContinueReading({ covers }: { covers: ReadonlyMap<string, ShelfBook> }) {
+  const { t } = useLingui()
   const [recent, setRecent] = useState<RecentReading[]>([])
   useEffect(() => {
     const read = () => setRecent(inLibrary(readRecent(), new Set(covers.keys())).slice(0, 3))
@@ -18,9 +20,10 @@ export function ContinueReading({ covers }: { covers: ReadonlyMap<string, ShelfB
   const [first, ...rest] = recent
   if (!first) return null
   const firstBook = covers.get(first.bookSlug)
+  const firstTitle = first.bookTitle
 
   return (
-    <section aria-label="Continue reading" className="flex min-w-0 flex-[2_1_420px] flex-col gap-3">
+    <section aria-label={t`Continue reading`} className="flex min-w-0 flex-[2_1_420px] flex-col gap-3">
       <div className="flex flex-wrap items-center gap-5 rounded-[22px] bg-hue-violet p-6 text-on-hue">
         {firstBook && (
           <BookCover
@@ -32,7 +35,9 @@ export function ContinueReading({ covers }: { covers: ReadonlyMap<string, ShelfB
           />
         )}
         <div className="min-w-0 flex-[1_1_220px]">
-          <h2 className="eyebrow">Continue reading</h2>
+          <h2 className="eyebrow">
+            <Trans>Continue reading</Trans>
+          </h2>
           <p className="mt-2 font-display text-[28px] leading-[1.1] font-bold tracking-[-0.02em] text-balance">
             {first.bookTitle}
           </p>
@@ -45,7 +50,9 @@ export function ContinueReading({ covers }: { covers: ReadonlyMap<string, ShelfB
           data-key={first.bookSlug}
           className="inline-flex h-12 shrink-0 items-center rounded-xl bg-[#1A1033] px-6 text-[15px] font-semibold text-white transition hover:-translate-y-0.5"
         >
-          Resume<span className="sr-only"> {first.bookTitle}</span>
+          <Trans>
+            Resume<span className="sr-only"> {firstTitle}</span>
+          </Trans>
         </AppLink>
       </div>
       {rest.length > 0 && (

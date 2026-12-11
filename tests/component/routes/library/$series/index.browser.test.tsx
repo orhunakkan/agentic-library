@@ -6,9 +6,9 @@ import { collectionHues } from '~/shared/content/hues'
 import { seriesBooks, toShelfBook } from '~/shared/content/library'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
-import { pageTitle, visibleText } from '../../../../support/client/i18n'
+import { pageTitle, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountRoute, type TestRouteContext } from '../../../../support/client/router'
-import { settleCovers } from '../../../../support/client/text-states'
+import { accented, settleCovers } from '../../../../support/client/text-states'
 
 /** The loader is a server function; the search palette, which a removed book's link reaches, asks through the others. */
 const server = vi.hoisted(() => ({ getSeriesPage: vi.fn<() => Promise<unknown>>() }))
@@ -111,5 +111,10 @@ describe('a series’ page’s text', () => {
   it.each(STATES)('records the English: %s', async (_state, removed) => {
     const router = await openState(removed, (text) => text)
     expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
+  })
+
+  it.each(STATES)('leaves no English in the pseudo-locale: %s', async (_state, state) => {
+    const router = await openState(state, accented, 'en-XA')
+    expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], ['Folio'])).toEqual([])
   })
 })

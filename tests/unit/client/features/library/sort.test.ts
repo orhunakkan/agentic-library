@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { isLibrarySort, LIBRARY_SORTS, SORT_LABELS, sortShelfBooks } from '~/client/features/library/sort'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
+
+const english = testI18n('en')
+const pseudo = testI18n('en-XA')
+
 import type { Shelf, ShelfBook } from '~/shared/content/library'
 
 const book = (slug: string, title: string, author: string): ShelfBook => ({
@@ -38,7 +43,7 @@ const other = shelf('other', [book('persuasion', 'Persuasion', 'Jane Austen'), b
 
 describe('LIBRARY_SORTS', () => {
   it('lists shelf order, recently read, title, author and series, each with its label', () => {
-    expect(LIBRARY_SORTS.map((sort) => SORT_LABELS[sort])).toEqual([
+    expect(LIBRARY_SORTS.map((sort) => english._(SORT_LABELS[sort]))).toEqual([
       'Shelf order',
       'Recently read',
       'Title',
@@ -164,5 +169,11 @@ describe('the series sort', () => {
       ['walden', 'essays', 'emma'],
       ['persuasion', 'aeneid'],
     ])
+  })
+})
+
+describe('the sorts in the pseudo-locale', () => {
+  it('leaves no English', () => {
+    expect(untranslatedWords(LIBRARY_SORTS.map((sort) => pseudo._(SORT_LABELS[sort])))).toEqual([])
   })
 })

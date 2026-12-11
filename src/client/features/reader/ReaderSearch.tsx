@@ -1,7 +1,8 @@
+import { useLingui } from '@lingui/react'
 import { Search, X } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
-import { hitCountText, hitPlace } from '~/client/features/library/book-page-text'
+import { hitCount, hitPlace } from '~/client/features/library/book-page-text'
 import { HitSnippet } from '~/client/features/library/InBookSearch'
 import { useInBookSearch } from '~/client/features/library/use-in-book-search'
 import { searchCopy } from '~/client/features/offline/search-copy'
@@ -48,6 +49,7 @@ export function ReaderSearch({
   onNavigate?: () => void
   children: ReactNode
 }) {
+  const { i18n } = useLingui()
   const [query, setQuery] = useState('')
   const noCopy = useNoCopyOffline(slug, offline)
   const trimmed = noCopy ? '' : query.trim()
@@ -98,7 +100,7 @@ export function ReaderSearch({
           ) : (
             <>
               <p className="eyebrow px-2 pt-1 pb-2 text-r-muted" data-testid="reader-search-count">
-                {hitCountText(hits.length)}
+                {i18n._(hitCount(hits.length))}
               </p>
               <ul className="space-y-2">
                 {hits.map((hit) => (
@@ -112,7 +114,7 @@ export function ReaderSearch({
                       className="block rounded-xl border border-r-line bg-r-paper px-3 py-2.5 transition hover:border-r-accent"
                     >
                       <span className="block text-[12px] font-medium text-r-accent">
-                        {hitPlace(hit.chapterTitle, hit.page, paged)}
+                        {i18n._(hitPlace(hit.chapterTitle, hit.page, paged))}
                       </span>
                       <span
                         dir="auto"

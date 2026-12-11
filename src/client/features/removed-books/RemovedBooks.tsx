@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { BookCover } from '~/client/components/BookCover'
@@ -16,11 +17,13 @@ export function RemovedBooks({ books }: { books: readonly ShelfBook[] }) {
       className="mt-14 scroll-mt-[calc(var(--site-nav-h)+24px)] border-t border-line pt-8"
     >
       <h2 id="removed-books-title" className="font-display text-[22px] leading-tight font-bold text-ink">
-        Removed from your library
+        <Trans>Removed from your library</Trans>
       </h2>
       <p className="mt-2 max-w-[60ch] text-[14.5px] leading-relaxed text-muted">
-        You took these out of your library, its series and search. Everyone else still sees them. Restore one to put it
-        back.
+        <Trans>
+          You took these out of your library, its series and search. Everyone else still sees them. Restore one to put
+          it back.
+        </Trans>
       </p>
       <ul className="mt-5 grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(320px,1fr))]">
         {books.map((book) => (
@@ -32,6 +35,8 @@ export function RemovedBooks({ books }: { books: readonly ShelfBook[] }) {
 }
 
 function RemovedBook({ book }: { book: ShelfBook }) {
+  const { t } = useLingui()
+  const { title } = book
   const change = useBookRemoval()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<RemovedBookProblem | null>(null)
@@ -76,10 +81,10 @@ function RemovedBook({ book }: { book: ShelfBook }) {
         data-testid="removed-book-restore"
         data-key={book.slug}
         disabled={busy}
-        aria-label={`Restore ${book.title}`}
+        aria-label={t`Restore ${title}`}
         className="inline-flex h-11 shrink-0 items-center rounded-xl border border-line bg-surface px-4 text-[14px] font-semibold text-ink transition hover:bg-panel disabled:opacity-60"
       >
-        Restore
+        <Trans>Restore</Trans>
       </button>
     </li>
   )

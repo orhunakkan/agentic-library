@@ -7,6 +7,36 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en-XA\n"
 
+#. placeholder {0}: stats.books
+#: src/client/features/library/empty-state.ts
+msgid "{0, plural, one {# book to read and listen to.} other {# books to read and listen to.}}"
+msgstr ""
+
+#. placeholder {0}: books.length
+#: src/routes/library/$series/index.tsx
+msgid "{0, plural, one {# volume} other {# volumes}}"
+msgstr ""
+
+#: src/client/features/library/book-page-text.ts
+msgid "{chapterTitle} · p. {page}"
+msgstr ""
+
+#: src/client/features/library/book-page-text.ts
+msgid "{chapterTitle} · page {page}"
+msgstr ""
+
+#: src/routes/library/index.tsx
+msgid "{count, plural, one {# audiobook} other {# audiobooks}}"
+msgstr ""
+
+#: src/routes/library/$series/index.tsx
+msgid "{count, plural, one {# book you removed isn’t shown.} other {# books you removed aren’t shown.}}"
+msgstr ""
+
+#: src/routes/library/index.tsx
+msgid "{count, plural, one {# book} other {# books}}"
+msgstr ""
+
 #: src/client/features/admin/task-text.ts
 msgid "{count, plural, one {No success in a minute} other {No success in # minutes}}"
 msgstr ""
@@ -21,6 +51,19 @@ msgstr ""
 
 #: src/client/features/admin/task-text.ts
 msgid "{count, plural, one {Runs every minute.} other {Runs every # minutes.}}"
+msgstr ""
+
+#: src/client/features/reading-stats/LibraryStatsCard.tsx
+msgid "{current, plural, one {#-day streak} other {#-day streak}}"
+msgstr ""
+
+#. placeholder {0}: pace.goal
+#: src/client/features/reading-stats/LibraryStatsCard.tsx
+msgid "{done} of {0, plural, one {# book this year} other {# books this year}}"
+msgstr ""
+
+#: src/client/features/daily-review/DailyReviewCard.tsx
+msgid "{left, plural, one {# highlight to look back on} other {# highlights to look back on}}"
 msgstr ""
 
 #: src/routes/account/activity.tsx
@@ -41,6 +84,10 @@ msgstr ""
 
 #: src/client/features/admin/UsersList.tsx
 msgid "{sessions, plural, =0 {No sessions} one {# session} other {# sessions}}"
+msgstr ""
+
+#: src/routes/library/index.tsx
+msgid "{shown, plural, one {Showing # book} other {Showing # books}}"
 msgstr ""
 
 #: src/client/features/shelves/rules-text.ts
@@ -105,6 +152,18 @@ msgstr ""
 
 #: src/client/features/admin/admin-client.ts
 msgid "{username}’s password was reset."
+msgstr ""
+
+#: src/routes/library/index.tsx
+msgid "{volumes} vol."
+msgstr ""
+
+#: src/routes/library/index.tsx
+msgid "<0>Import a book</0> to start reading."
+msgstr ""
+
+#: src/routes/library/index.tsx
+msgid "<0>Import a book</0>, or <1>find a free public-domain book</1>, to start reading."
 msgstr ""
 
 #: src/routes/reset-password.tsx
@@ -245,6 +304,10 @@ msgctxt "activity event"
 msgid "ai_model.changed"
 msgstr ""
 
+#: src/client/features/library/library-view.ts
+msgid "All"
+msgstr ""
+
 #: src/routes/signup.tsx
 msgid "Already have an account? <0>Sign in</0>"
 msgstr ""
@@ -259,6 +322,10 @@ msgstr ""
 
 #: src/routes/account/activity.tsx
 msgid "Any event"
+msgstr ""
+
+#: src/client/features/library/library-view.ts
+msgid "Any status"
 msgstr ""
 
 #: src/client/features/admin/UsersList.tsx
@@ -296,6 +363,7 @@ msgid "article.saved"
 msgstr ""
 
 #: src/client/components/AccountMenu.tsx
+#: src/client/features/library/own-shelves.ts
 #: src/client/features/shelves/smart-form.ts
 msgid "Articles"
 msgstr ""
@@ -318,12 +386,29 @@ msgctxt "activity event"
 msgid "ask.history_changed"
 msgstr ""
 
+#: src/routes/library/index.tsx
+msgid "Audio"
+msgstr ""
+
+#: src/client/components/BookCard.tsx
+msgid "Audiobook"
+msgstr ""
+
+#: src/client/features/library/library-view.ts
+msgid "Audiobooks"
+msgstr ""
+
 #: src/client/features/admin/role-names.ts
 msgid "Auditor"
 msgstr ""
 
+#: src/client/features/library/sort.ts
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "Author"
+msgstr ""
+
+#: src/client/features/removed-books/RemoveFromLibrary.tsx
+msgid "Back in your library."
 msgstr ""
 
 #: src/routes/forgot-password.tsx
@@ -390,6 +475,7 @@ msgctxt "activity event"
 msgid "book.xray_built"
 msgstr ""
 
+#: src/client/features/library/library-view.ts
 #: src/client/features/shelves/smart-form.ts
 msgid "Books"
 msgstr ""
@@ -402,8 +488,24 @@ msgstr ""
 msgid "books only"
 msgstr ""
 
+#: src/routes/library/index.tsx
+msgid "Books to read and listen to, free and in your browser. Search the shelves, or add your own."
+msgstr ""
+
+#: src/client/features/library/own-shelves.ts
+msgid "Books you imported. Only you can see them."
+msgstr ""
+
 #: src/client/features/admin/UsersList.tsx
 msgid "Bounced"
+msgstr ""
+
+#: src/client/features/library/empty-state.ts
+msgid "Bring your own books."
+msgstr ""
+
+#: src/routes/library/index.tsx
+msgid "Browse audiobooks"
 msgstr ""
 
 #: src/client/features/shelves/rules-text.ts
@@ -456,7 +558,9 @@ msgstr ""
 msgid "Clean-up"
 msgstr ""
 
+#: src/client/features/library/InBookSearch.tsx
 #: src/client/features/listen-queue/UpNext.tsx
+#: src/routes/library/index.tsx
 msgid "Clear"
 msgstr ""
 
@@ -465,6 +569,7 @@ msgid "Clear all {count} from your queue?"
 msgstr ""
 
 #: src/routes/account/activity.tsx
+#: src/routes/library/index.tsx
 msgid "Clear filters"
 msgstr ""
 
@@ -492,6 +597,11 @@ msgstr ""
 msgid "Confirmed"
 msgstr ""
 
+#: src/client/features/library/ContinueReading.tsx
+#: src/client/features/library/StartOrContinue.tsx
+msgid "Continue reading"
+msgstr ""
+
 #: src/client/features/admin/PasswordPanel.tsx
 msgid "Copied"
 msgstr ""
@@ -512,6 +622,7 @@ msgstr ""
 msgid "Couldn’t reach Folio. Check your connection and try again."
 msgstr ""
 
+#: src/client/features/removed-books/removed-books-client.ts
 #: src/client/features/shelves/shelf-list.ts
 msgid "Couldn’t save that. Try again."
 msgstr ""
@@ -524,6 +635,11 @@ msgstr ""
 msgid "Couldn’t save your reading status. Try again."
 msgstr ""
 
+#: src/client/features/library/empty-state.ts
+msgid "Create a free account to import EPUB, PDF and Markdown books and save articles."
+msgstr ""
+
+#: src/client/features/library/empty-state.ts
 #: src/routes/signup.tsx
 msgid "Create account"
 msgstr ""
@@ -535,6 +651,10 @@ msgstr ""
 
 #: src/client/features/admin/InviteDialog.tsx
 msgid "Create link"
+msgstr ""
+
+#: src/client/features/daily-review/DailyReviewCard.tsx
+msgid "Daily review"
 msgstr ""
 
 #: src/client/features/shelves/ShelfActions.tsx
@@ -726,6 +846,10 @@ msgstr ""
 msgid "Filter"
 msgstr ""
 
+#: src/routes/library/index.tsx
+msgid "Filter books"
+msgstr ""
+
 #: src/client/features/shelves/rules-text.ts
 msgid "finished"
 msgstr ""
@@ -787,6 +911,7 @@ msgstr ""
 msgid "has audiobook"
 msgstr ""
 
+#: src/client/features/library/library-view.ts
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "Has audiobook"
 msgstr ""
@@ -826,6 +951,14 @@ msgstr ""
 
 #: src/client/features/listen-queue/AddToQueue.tsx
 msgid "In queue {name}"
+msgstr ""
+
+#: src/client/features/library/book-page-text.ts
+msgid "In the text · {count, plural, one {# match} other {# matches}}"
+msgstr ""
+
+#: src/client/features/library/book-page-text.ts
+msgid "In the text · {limit}+ matches"
 msgstr ""
 
 #: src/client/features/admin/InviteLinkPanel.tsx
@@ -894,6 +1027,19 @@ msgstr ""
 
 #: src/routes/account/system.tsx
 msgid "Last success"
+msgstr ""
+
+#: src/routes/library/$series/index.tsx
+#: src/routes/library/index.tsx
+msgid "Library"
+msgstr ""
+
+#: src/routes/library/index.tsx
+msgid "Library stats"
+msgstr ""
+
+#: src/routes/library/index.tsx
+msgid "Listen"
 msgstr ""
 
 #: src/client/features/listen-queue/UpNext.tsx
@@ -1002,6 +1148,10 @@ msgstr ""
 msgid "My books"
 msgstr ""
 
+#: src/client/features/library/own-shelves.ts
+msgid "My shelf"
+msgstr ""
+
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "Name"
 msgstr ""
@@ -1019,6 +1169,7 @@ msgid "New shelf"
 msgstr ""
 
 #: src/client/features/shelves/SmartShelfDialog.tsx
+#: src/routes/library/index.tsx
 msgid "New smart shelf"
 msgstr ""
 
@@ -1028,6 +1179,18 @@ msgstr ""
 
 #: src/routes/account/activity.tsx
 msgid "No account"
+msgstr ""
+
+#: src/routes/library/index.tsx
+msgid "No books match these filters."
+msgstr ""
+
+#: src/routes/library/index.tsx
+msgid "No books match these rules yet."
+msgstr ""
+
+#: src/routes/library/index.tsx
+msgid "No books on “{shelfName}” yet. Open a book and choose Add to shelf."
 msgstr ""
 
 #: src/client/features/admin/UsersList.tsx
@@ -1056,6 +1219,10 @@ msgstr ""
 
 #: src/client/features/admin/InvitesList.tsx
 msgid "No open invites."
+msgstr ""
+
+#: src/routes/library/index.tsx
+msgid "No results for “{searched}”. Try another word."
 msgstr ""
 
 #: src/client/features/shelves/rules-text.ts
@@ -1182,6 +1349,10 @@ msgctxt "activity event"
 msgid "password.reset_requested"
 msgstr ""
 
+#: src/client/features/library/ReadAloudButton.tsx
+msgid "Pause reading"
+msgstr ""
+
 #: src/client/features/listen-queue/UpNext.tsx
 msgid "Play {title} now"
 msgstr ""
@@ -1192,6 +1363,10 @@ msgstr ""
 
 #: src/client/features/listen-queue/UpNext.tsx
 msgid "Play the next one when a book ends"
+msgstr ""
+
+#: src/routes/library/index.tsx
+msgid "Private"
 msgstr ""
 
 #: src/client/components/AccountMenu.tsx
@@ -1215,6 +1390,10 @@ msgstr ""
 msgid "Read again"
 msgstr ""
 
+#: src/client/features/library/ReadAloudButton.tsx
+msgid "Read aloud"
+msgstr ""
+
 #: src/client/features/shelves/rules-text.ts
 msgid "reading"
 msgstr ""
@@ -1235,12 +1414,28 @@ msgstr ""
 msgid "Reading and listening need no account. Signing in opens your account settings and API keys."
 msgstr ""
 
+#: src/client/features/library/sort.ts
+msgid "Recently read"
+msgstr ""
+
 #: src/client/features/listen-queue/UpNext.tsx
 msgid "Remove"
 msgstr ""
 
 #: src/client/features/listen-queue/UpNext.tsx
 msgid "Remove {title}"
+msgstr ""
+
+#: src/client/features/removed-books/RemoveFromLibrary.tsx
+msgid "Remove from library"
+msgstr ""
+
+#: src/client/features/removed-books/RemovedBooks.tsx
+msgid "Removed from your library"
+msgstr ""
+
+#: src/client/features/removed-books/RemoveFromLibrary.tsx
+msgid "Removed from your library. It no longer shows in your library, its series or search; others still see it."
 msgstr ""
 
 #: src/client/features/shelves/ShelfActions.tsx
@@ -1288,6 +1483,26 @@ msgstr ""
 msgid "Reset your password"
 msgstr ""
 
+#: src/client/features/removed-books/RemovedBooks.tsx
+msgid "Restore"
+msgstr ""
+
+#: src/client/features/removed-books/RemovedBooks.tsx
+msgid "Restore {title}"
+msgstr ""
+
+#: src/routes/library/index.tsx
+msgid "Restore one below to put it back."
+msgstr ""
+
+#: src/client/features/removed-books/RemoveFromLibrary.tsx
+msgid "Restore to library"
+msgstr ""
+
+#: src/client/features/library/ContinueReading.tsx
+msgid "Resume<0> {firstTitle}</0>"
+msgstr ""
+
 #: src/client/features/listen-queue/UpNext.tsx
 msgid "Retry"
 msgstr ""
@@ -1331,6 +1546,18 @@ msgstr ""
 msgid "Saving…"
 msgstr ""
 
+#: src/routes/library/index.tsx
+msgid "Search books"
+msgstr ""
+
+#: src/client/features/library/InBookSearch.tsx
+msgid "Search in book"
+msgstr ""
+
+#: src/routes/library/$series/index.tsx
+msgid "See removed books"
+msgstr ""
+
 #: src/client/features/admin/InviteLinkPanel.tsx
 msgid "Send it to them yourself. Folio shows it only now."
 msgstr ""
@@ -1341,6 +1568,16 @@ msgstr ""
 
 #: src/routes/signup.tsx
 msgid "Send sign-up link"
+msgstr ""
+
+#: src/client/features/library/library-view.ts
+#: src/client/features/library/sort.ts
+#: src/routes/library/$series/index.tsx
+msgid "Series"
+msgstr ""
+
+#: src/routes/library/$series/index.tsx
+msgid "Series · {collection}"
 msgstr ""
 
 #: src/client/features/admin/UsersList.tsx
@@ -1356,6 +1593,10 @@ msgstr ""
 msgid "Shelf name"
 msgstr ""
 
+#: src/client/features/library/sort.ts
+msgid "Shelf order"
+msgstr ""
+
 #: src/client/features/admin/PasswordPanel.tsx
 msgid "Shown only this once. Send it to them privately; they can change it on their Account page."
 msgstr ""
@@ -1363,6 +1604,7 @@ msgstr ""
 #: src/client/components/AccountMenu.tsx
 #: src/client/components/SignInAgain.tsx
 #: src/client/features/admin/ConfirmDialog.tsx
+#: src/client/features/library/empty-state.ts
 #: src/routes/login.tsx
 #: src/routes/signup.tsx
 msgid "Sign in"
@@ -1428,13 +1670,29 @@ msgstr ""
 msgid "Single sign-on didn’t work. Try again, or sign in another way."
 msgstr ""
 
+#: src/routes/library/index.tsx
+msgid "Smart shelf"
+msgstr ""
+
 #: src/client/features/admin/admin-client.ts
 msgid "Something went wrong. Try again in a few minutes."
+msgstr ""
+
+#: src/routes/library/index.tsx
+msgid "Sort"
 msgstr ""
 
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event"
 msgid "speech_model.changed"
+msgstr ""
+
+#: src/client/features/library/StartOrContinue.tsx
+msgid "Start from the beginning"
+msgstr ""
+
+#: src/client/features/library/StartOrContinue.tsx
+msgid "Start reading"
 msgstr ""
 
 #: src/client/components/AccountMenu.tsx
@@ -1444,6 +1702,7 @@ msgstr ""
 #: src/client/features/admin/UsersList.tsx
 #: src/client/features/reading-status/status-text.ts
 #: src/client/features/shelves/SmartShelfDialog.tsx
+#: src/routes/library/index.tsx
 msgid "Status"
 msgstr ""
 
@@ -1524,6 +1783,10 @@ msgstr ""
 msgid "Their highlights, notes, bookmarks, shelves, private books, saved key and sessions are deleted for good. This can’t be undone."
 msgstr ""
 
+#: src/routes/library/index.tsx
+msgid "These rules can’t be read any more. Edit them to use this shelf."
+msgstr ""
+
 #: src/routes/account/users/index.tsx
 msgid "They are signed out everywhere and can’t sign in until you enable them."
 msgstr ""
@@ -1534,6 +1797,7 @@ msgstr ""
 
 #: src/client/features/ratings/rating-text.ts
 #: src/client/features/reading-status/status-text.ts
+#: src/client/features/removed-books/removed-books-client.ts
 #: src/client/features/shelves/shelf-list.ts
 msgid "This book is no longer available."
 msgstr ""
@@ -1546,6 +1810,14 @@ msgstr ""
 msgid "Time"
 msgstr ""
 
+#: src/client/features/library/sort.ts
+msgid "Title"
+msgstr ""
+
+#: src/routes/library/index.tsx
+msgid "Title, author or series"
+msgstr ""
+
 #: src/routes/account/activity.tsx
 msgid "To"
 msgstr ""
@@ -1556,6 +1828,18 @@ msgstr ""
 
 #: src/client/features/reading-status/status-text.ts
 msgid "To read"
+msgstr ""
+
+#: src/client/features/reading-stats/LibraryStatsCard.tsx
+msgid "Today: {minutes} min · goal met"
+msgstr ""
+
+#: src/client/features/reading-stats/LibraryStatsCard.tsx
+msgid "Today: {minutes} of {goalMinutes} min"
+msgstr ""
+
+#: src/client/features/daily-review/DailyReviewCard.tsx
+msgid "Today’s review is done"
 msgstr ""
 
 #: src/client/features/admin/activity-names.ts
@@ -1692,6 +1976,10 @@ msgstr ""
 msgid "Waiting for your passkey…"
 msgstr ""
 
+#: src/client/features/library/own-shelves.ts
+msgid "Web articles you saved. Only you can see them."
+msgstr ""
+
 #: src/routes/account/users/index.tsx
 msgid "What each account has done, from sign-ins to imports, is on the <0>Activity page</0>."
 msgstr ""
@@ -1752,6 +2040,18 @@ msgstr ""
 msgid "You have no shelves yet. Name one below."
 msgstr ""
 
+#: src/routes/library/index.tsx
+msgid "You removed every book from your library."
+msgstr ""
+
+#: src/routes/library/$series/index.tsx
+msgid "You removed every book in this series."
+msgstr ""
+
+#: src/client/features/removed-books/RemovedBooks.tsx
+msgid "You took these out of your library, its series and search. Everyone else still sees them. Restore one to put it back."
+msgstr ""
+
 #: src/client/features/listen-queue/queue-store.ts
 msgid "You’re offline. Try again when you’re back online."
 msgstr ""
@@ -1776,6 +2076,14 @@ msgstr ""
 msgid "Your account and everything in it have been deleted."
 msgstr ""
 
+#: src/client/features/library/empty-state.ts
+msgid "Your books, to read and listen to."
+msgstr ""
+
+#: src/routes/library/index.tsx
+msgid "Your library is empty."
+msgstr ""
+
 #: src/routes/login.tsx
 msgid "Your password has been changed and every session signed out. Sign in with the new one."
 msgstr ""
@@ -1796,18 +2104,31 @@ msgstr ""
 msgid "Your rating couldn’t be loaded."
 msgstr ""
 
+#: src/client/features/reading-stats/LibraryStatsCard.tsx
+msgid "Your reading"
+msgstr ""
+
 #: src/client/features/reading-status/status-text.ts
 msgid "Your reading status can’t be loaded right now."
 msgstr ""
 
 #: src/client/features/ratings/rating-text.ts
 #: src/client/features/reading-status/status-text.ts
+#: src/client/features/removed-books/removed-books-client.ts
 #: src/client/features/shelves/shelf-list.ts
 msgid "Your session ended."
 msgstr ""
 
 #: src/client/features/admin/admin-client.ts
 msgid "Your session has ended. Sign in again."
+msgstr ""
+
+#: src/routes/library/index.tsx
+msgid "Your shelf"
+msgstr ""
+
+#: src/routes/library/index.tsx
+msgid "Your shelves"
 msgstr ""
 
 #: src/client/features/shelves/shelf-list.ts

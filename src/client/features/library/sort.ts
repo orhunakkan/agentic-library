@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import type { Shelf, ShelfBook } from '~/shared/content/library'
 import { naturalOrder } from '~/shared/lib/natural-order'
 
@@ -6,12 +8,12 @@ export const LIBRARY_SORTS = ['shelf', 'recent', 'title', 'author', 'series'] as
 
 export type LibrarySort = (typeof LIBRARY_SORTS)[number]
 
-export const SORT_LABELS: Record<LibrarySort, string> = {
-  shelf: 'Shelf order',
-  recent: 'Recently read',
-  title: 'Title',
-  author: 'Author',
-  series: 'Series',
+export const SORT_LABELS: Record<LibrarySort, MessageDescriptor> = {
+  shelf: msg`Shelf order`,
+  recent: msg`Recently read`,
+  title: msg`Title`,
+  author: msg`Author`,
+  series: msg`Series`,
 }
 
 export function isLibrarySort(value: unknown): value is LibrarySort {

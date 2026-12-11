@@ -1,4 +1,5 @@
-import { useLingui } from '@lingui/react'
+import { msg, plural } from '@lingui/core/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { createFileRoute, Link, useNavigate, useRouter } from '@tanstack/react-router'
 import { Headphones, ListFilter, Plus, Search, X } from 'lucide-react'
 import { type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
@@ -27,6 +28,7 @@ import {
   libraryStats,
   privateShelfHref,
 } from '~/client/features/library/library-view'
+import { ownShelfText } from '~/client/features/library/own-shelves'
 import { QUERY_MAX, queryOf, textForQuery } from '~/client/features/library/search-text'
 import { LIBRARY_SORTS, type LibrarySort, SORT_LABELS, sortShelfBooks } from '~/client/features/library/sort'
 import { readRecent } from '~/client/features/reader/continue-reading'
@@ -43,6 +45,8 @@ import { HUE_CLASSES } from '~/client/lib/hue-classes'
 import { getMyArticles, getMyRatings, getMyShelf, getReadingStatuses, getShelves } from '~/server/account-functions'
 import { getLibrary } from '~/server/functions'
 import type { Shelf } from '~/shared/content/library'
+import { pageI18n } from '~/shared/i18n/catalogs'
+import { intlLocale } from '~/shared/i18n/intl-locale'
 import { SITE_NAME } from '~/shared/lib/site'
 import type { ReadingStatus } from '~/shared/reading-status/status'
 import { isSmartShelf, type ShelfView } from '~/shared/shelves/contract'
@@ -64,20 +68,26 @@ export const Route = createFileRoute('/library/')({
     return { ...library, myShelf, myArticles, readerShelves, statuses, ratings }
   },
   staleTime: Number.POSITIVE_INFINITY,
-  head: ({ loaderData }) => ({
-    meta: [
-      { title: `Library | ${SITE_NAME}` },
-      { name: 'description', content: libraryHeading(loaderData ?? { stats: { books: 0 }, removed: [] }).description },
-      { property: 'og:title', content: `Library | ${SITE_NAME}` },
-      { property: 'og:type', content: 'website' },
-      { property: 'og:image', content: '/og/library.png' },
-    ],
-    links: [{ rel: 'canonical', href: '/library' }],
-  }),
+  head: ({ loaderData, match }) => {
+    const i18n = pageI18n(match.context)
+    const title = `${i18n._(msg`Library`)} | ${SITE_NAME}`
+    const { description } = libraryHeading(loaderData ?? { stats: { books: 0 }, removed: [] })
+    return {
+      meta: [
+        { title },
+        { name: 'description', content: i18n._(description) },
+        { property: 'og:title', content: title },
+        { property: 'og:type', content: 'website' },
+        { property: 'og:image', content: '/og/library.png' },
+      ],
+      links: [{ rel: 'canonical', href: '/library' }],
+    }
+  },
   component: LibraryPage,
 })
 
 function LibraryPage() {
+  const { t, i18n } = useLingui()
   const library = Route.useLoaderData()
   const signedIn = Route.useRouteContext().viewer !== null
   const { q: urlQuery, filter: asked = 'all', sort = 'shelf', status: askedStatus } = Route.useSearch()
@@ -156,6 +166,7 @@ function LibraryPage() {
     smart: isSmartShelf(s),
   }))
   const stats = libraryStats(library.stats)
+  const locale = intlLocale(i18n.locale)
 
   return (
     <main id="main" className="page-wrap pt-7 md:pt-8" style={{ paddingBottom: 'var(--player-h)' }}>
@@ -166,20 +177,20 @@ function LibraryPage() {
           data-testid="library-title"
           className="font-display text-[clamp(44px,5vw,60px)] leading-none font-bold tracking-[-0.03em] text-ink"
         >
-          Library
+          <Trans>Library</Trans>
         </h1>
         {libraryHeading(library).showsStats && (
-          <aside aria-label="Library stats">
+          <aside aria-label={t`Library stats`}>
             <dl className="flex flex-wrap gap-2">
-              {stats.map(({ label, value }) => (
+              {stats.map(({ key, label, value }) => (
                 <div
-                  key={label}
+                  key={key}
                   data-testid="library-stat"
-                  data-key={label.toLowerCase()}
+                  data-key={key}
                   className="flex items-baseline gap-2 rounded-full border border-line bg-surface px-3.5 py-1.5"
                 >
-                  <dt className="text-[13px] text-subtle">{label}</dt>
-                  <dd className="text-[15px] font-semibold text-ink tabular">{value}</dd>
+                  <dt className="text-[13px] text-subtle">{t(label)}</dt>
+                  <dd className="text-[15px] font-semibold text-ink tabular">{value.toLocaleString(locale)}</dd>
                 </div>
               ))}
             </dl>
@@ -187,7 +198,7 @@ function LibraryPage() {
         )}
       </div>
       <p className="mt-3 max-w-[56ch] text-[17px] leading-relaxed text-body">
-        Books to read and listen to, free and in your browser. Search the shelves, or add your own.
+        <Trans>Books to read and listen to, free and in your browser. Search the shelves, or add your own.</Trans>
       </p>
 
       <FilterChips
@@ -260,7 +271,7 @@ function LibraryPage() {
             <ShelfRow
               key={shelf.slug}
               shelf={shelf}
-              collection={privateHref ? 'Private' : collectionTitles.get(shelf.collectionSlug)}
+              collection={privateHref ? t`Private` : collectionTitles.get(shelf.collectionSlug)}
               href={privateHref}
             />
           )
@@ -312,13 +323,14 @@ function EmptyCard({ testId, title, children }: { testId: string; title: ReactNo
 }
 
 function SignedOutEmpty() {
+  const { t } = useLingui()
   const { title, body, createAccount, signIn } = SIGNED_OUT_EMPTY
   return (
-    <EmptyCard testId="library-signed-out-empty" title={title}>
-      <p className="mx-auto mt-2 max-w-[48ch] text-[15px] text-muted">{body}</p>
+    <EmptyCard testId="library-signed-out-empty" title={t(title)}>
+      <p className="mx-auto mt-2 max-w-[48ch] text-[15px] text-muted">{t(body)}</p>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
         <Link to={createAccount.href} className={primaryButton()} data-testid="library-create-account">
-          {createAccount.label}
+          {t(createAccount.label)}
         </Link>
         <Link
           to={signIn.href}
@@ -326,7 +338,7 @@ function SignedOutEmpty() {
           className={secondaryButton()}
           data-testid="library-sign-in"
         >
-          {signIn.label}
+          {t(signIn.label)}
         </Link>
       </div>
     </EmptyCard>
@@ -334,9 +346,12 @@ function SignedOutEmpty() {
 }
 
 function EverythingRemoved() {
+  const { t } = useLingui()
   return (
-    <EmptyCard testId="library-everything-removed" title="You removed every book from your library.">
-      <p className="mt-2 text-[15px] text-muted">Restore one below to put it back.</p>
+    <EmptyCard testId="library-everything-removed" title={t`You removed every book from your library.`}>
+      <p className="mt-2 text-[15px] text-muted">
+        <Trans>Restore one below to put it back.</Trans>
+      </p>
     </EmptyCard>
   )
 }
@@ -345,28 +360,36 @@ const EMPTY_LINK =
   'font-semibold text-ink underline decoration-line underline-offset-4 transition hover:decoration-accent'
 
 function EmptyLibrary({ freeBooks }: { freeBooks: boolean }) {
+  const { t } = useLingui()
   return (
-    <EmptyCard testId="library-empty" title="Your library is empty.">
+    <EmptyCard testId="library-empty" title={t`Your library is empty.`}>
       <p className="mt-2 text-[15px] text-muted">
-        <AppLink href="/account/books" data-testid="library-import-book" className={EMPTY_LINK}>
-          Import a book
-        </AppLink>
-        {freeBooks && (
-          <>
+        {freeBooks ? (
+          <Trans>
+            <AppLink href="/account/books" data-testid="library-import-book" className={EMPTY_LINK}>
+              Import a book
+            </AppLink>
             , or{' '}
             <AppLink href="/account/books#free-books" data-testid="library-free-books" className={EMPTY_LINK}>
               find a free public-domain book
             </AppLink>
-            ,
-          </>
-        )}{' '}
-        to start reading.
+            , to start reading.
+          </Trans>
+        ) : (
+          <Trans>
+            <AppLink href="/account/books" data-testid="library-import-book" className={EMPTY_LINK}>
+              Import a book
+            </AppLink>{' '}
+            to start reading.
+          </Trans>
+        )}
       </p>
     </EmptyCard>
   )
 }
 
 function SearchBox({ query, onChange }: { query: string; onChange: (query: string) => void }) {
+  const { t } = useLingui()
   const inputRef = useRef<HTMLInputElement>(null)
   return (
     <div className="relative max-w-[640px]">
@@ -378,8 +401,8 @@ function SearchBox({ query, onChange }: { query: string; onChange: (query: strin
         value={query}
         maxLength={QUERY_MAX}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Title, author or series"
-        aria-label="Search books"
+        placeholder={t`Title, author or series`}
+        aria-label={t`Search books`}
         className="h-12 w-full rounded-[14px] border border-line bg-surface pr-24 pl-[46px] text-[15px] text-ink outline-none transition placeholder:text-subtle focus:border-accent focus:ring-4 focus:ring-accent/15 [&::-webkit-search-cancel-button]:hidden"
       />
       {query && (
@@ -393,7 +416,7 @@ function SearchBox({ query, onChange }: { query: string; onChange: (query: strin
           className="absolute top-1/2 right-1.5 flex h-9 -translate-y-1/2 items-center gap-1 rounded-[10px] px-3 text-[13px] font-medium text-subtle transition hover:bg-panel hover:text-ink"
         >
           <X className="size-3.5" aria-hidden />
-          Clear
+          <Trans>Clear</Trans>
         </button>
       )}
     </div>
@@ -454,6 +477,7 @@ function FilterChips({
   /** Opens the new smart shelf dialog; undefined leaves the button out, as for a visitor who is signed out. */
   onNewSmart: (() => void) | undefined
 }) {
+  const { t } = useLingui()
   const chip = (filterChip: FilterChip) => {
     const active = filter === filterChip.value
     return (
@@ -475,19 +499,21 @@ function FilterChips({
       >
         {filterChip.value === 'audio' && <Headphones className="size-3.5" aria-hidden />}
         {filterChip.smart && <ListFilter className="size-3.5" aria-hidden />}
-        <span className="truncate">{filterChip.label}</span>
+        <span className="truncate">
+          {typeof filterChip.label === 'string' ? filterChip.label : t(filterChip.label)}
+        </span>
       </button>
     )
   }
   return (
-    <fieldset aria-label="Filter books" className="mt-5 flex min-w-0 flex-wrap items-center gap-2">
+    <fieldset aria-label={t`Filter books`} className="mt-5 flex min-w-0 flex-wrap items-center gap-2">
       {chips.map(chip)}
       <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 pt-1 sm:ml-auto sm:w-auto sm:pt-0">
         <p className="text-[14px] text-subtle" aria-live="polite" data-testid="library-count">
-          Showing {shown} {shown === 1 ? 'book' : 'books'}
+          <Plural value={shown} one="Showing # book" other="Showing # books" />
         </p>
         <label className="flex items-center gap-2 text-[14px] text-subtle">
-          Sort
+          <Trans>Sort</Trans>
           <select
             data-testid="library-sort"
             value={sort}
@@ -499,24 +525,24 @@ function FilterChips({
           >
             {LIBRARY_SORTS.map((option) => (
               <option key={option} value={option}>
-                {SORT_LABELS[option]}
+                {t(SORT_LABELS[option])}
               </option>
             ))}
           </select>
         </label>
         {status !== undefined && (
           <label className="flex items-center gap-2 text-[14px] text-subtle">
-            Status
+            <Trans>Status</Trans>
             <select
               data-testid="library-status"
               value={status ?? ''}
               onChange={(e) => onStatus(LIBRARY_STATUS_FILTERS.find((s) => s === e.target.value) ?? null)}
               className={MENU_CLASS}
             >
-              <option value="">{ANY_STATUS_LABEL}</option>
+              <option value="">{t(ANY_STATUS_LABEL)}</option>
               {LIBRARY_STATUS_FILTERS.map((option) => (
                 <option key={option} value={option}>
-                  {LIBRARY_STATUS_LABELS[option]}
+                  {t(LIBRARY_STATUS_LABELS[option])}
                 </option>
               ))}
             </select>
@@ -526,7 +552,9 @@ function FilterChips({
       {(shelfChips.length > 0 || onNewSmart) && (
         <>
           <span aria-hidden className="basis-full" />
-          <span className="mr-1 text-[14px] text-subtle">Your shelves</span>
+          <span className="mr-1 text-[14px] text-subtle">
+            <Trans>Your shelves</Trans>
+          </span>
           {shelfChips.map(chip)}
           {onNewSmart && (
             <button
@@ -536,7 +564,7 @@ function FilterChips({
               className="inline-flex h-11 items-center gap-1.5 rounded-full border border-dashed border-line px-4 text-[14px] font-semibold text-subtle transition hover:border-accent-line hover:text-ink"
             >
               <Plus className="size-3.5" aria-hidden />
-              New smart shelf
+              <Trans>New smart shelf</Trans>
             </button>
           )}
         </>
@@ -546,10 +574,12 @@ function FilterChips({
 }
 
 function NoResults({ query, onClear }: { query: string; onClear: () => void }) {
+  const { t } = useLingui()
+  const searched = query.trim()
   return (
     <EmptyCard
       testId="library-no-results"
-      title={query.trim() ? <>No results for “{query.trim()}”. Try another word.</> : 'No books match these filters.'}
+      title={searched ? t`No results for “${searched}”. Try another word.` : t`No books match these filters.`}
     >
       <button
         type="button"
@@ -557,7 +587,7 @@ function NoResults({ query, onClear }: { query: string; onClear: () => void }) {
         data-testid="library-clear-filters"
         className="mt-5 inline-flex h-11 items-center rounded-xl bg-accent-fill px-5 text-[15px] font-semibold text-on-accent transition hover:brightness-105"
       >
-        Clear filters
+        <Trans>Clear filters</Trans>
       </button>
     </EmptyCard>
   )
@@ -571,13 +601,13 @@ function ListenCard({ count }: { count: number }) {
     >
       <div>
         <h2 id="listen-card-title" className="eyebrow text-hue-cyan-ink">
-          Listen
+          <Trans>Listen</Trans>
         </h2>
         <p
           className="mt-2 font-display text-[22px] font-bold tracking-[-0.02em] text-ink"
           data-testid="library-audiobook-count"
         >
-          {count} {count === 1 ? 'audiobook' : 'audiobooks'}
+          <Plural value={count} one="# audiobook" other="# audiobooks" />
         </p>
       </div>
       <AppLink
@@ -586,7 +616,7 @@ function ListenCard({ count }: { count: number }) {
         className="inline-flex h-11 w-fit items-center gap-2 rounded-xl bg-hue-cyan px-5 text-[15px] font-semibold text-on-hue transition hover:-translate-y-0.5"
       >
         <Headphones className="size-4" aria-hidden />
-        Browse audiobooks
+        <Trans>Browse audiobooks</Trans>
       </AppLink>
     </section>
   )
@@ -605,15 +635,18 @@ function ReaderShelfRow({
   searching: boolean
   onDeleted: () => void
 }) {
+  const { t } = useLingui()
+  const count = shelf.books.length
+  const shelfName = readerShelf.name
   return (
     <ShelfActions shelf={readerShelf} titleId={`${shelf.slug}-title`} api={api} onDeleted={onDeleted}>
       {({ heading, actions, notice }) => (
         <ShelfRow
           shelf={shelf}
-          collection={isSmartShelf(readerShelf) ? 'Smart shelf' : 'Your shelf'}
+          collection={isSmartShelf(readerShelf) ? t`Smart shelf` : t`Your shelf`}
           heading={heading}
           actions={actions}
-          count={`${shelf.books.length} ${shelf.books.length === 1 ? 'book' : 'books'}`}
+          count={t`${plural(count, { one: '# book', other: '# books' })}`}
         >
           {notice}
           {isSmartShelf(readerShelf) ? (
@@ -622,7 +655,7 @@ function ReaderShelfRow({
             readerShelf.books.length === 0 &&
             !searching && (
               <p className="mt-3 text-[15px] text-muted" data-testid="shelf-empty">
-                No books on “{readerShelf.name}” yet. Open a book and choose Add to shelf.
+                <Trans>No books on “{shelfName}” yet. Open a book and choose Add to shelf.</Trans>
               </p>
             )
           )}
@@ -638,7 +671,7 @@ function SmartShelfLines({ rules, empty }: { rules: SmartRules; empty: boolean }
   if (!hasRule(rules))
     return (
       <p className="mt-3 text-[15px] text-muted" data-testid="smart-shelf-empty">
-        These rules can’t be read any more. Edit them to use this shelf.
+        <Trans>These rules can’t be read any more. Edit them to use this shelf.</Trans>
       </p>
     )
   return (
@@ -648,7 +681,7 @@ function SmartShelfLines({ rules, empty }: { rules: SmartRules; empty: boolean }
       </p>
       {empty && (
         <p className="mt-3 text-[15px] text-muted" data-testid="smart-shelf-empty">
-          No books match these rules yet.
+          <Trans>No books match these rules yet.</Trans>
         </p>
       )}
     </>
@@ -672,6 +705,9 @@ function ShelfRow({
   count?: string
   children?: ReactNode
 }) {
+  const { t } = useLingui()
+  const own = ownShelfText(shelf.slug)
+  const volumes = shelf.books.length
   return (
     <section
       id={shelf.slug}
@@ -693,7 +729,7 @@ function ShelfRow({
               data-key={shelf.slug}
               className="transition hover:text-accent"
             >
-              {shelf.title}
+              {own ? t(own.title) : shelf.title}
             </AppLink>
           </h2>
         )}
@@ -703,16 +739,20 @@ function ShelfRow({
           data-key={shelf.slug}
           className="rounded-full bg-panel px-2.5 py-1 text-[12px] font-semibold text-body"
         >
-          {count ?? `${shelf.books.length} vol.`}
+          {count ?? t`${volumes} vol.`}
         </span>
         {shelf.hasAudio && (
-          <span className="rounded-full bg-hue-cyan px-2.5 py-1 text-[12px] font-semibold text-on-hue">Audio</span>
+          <span className="rounded-full bg-hue-cyan px-2.5 py-1 text-[12px] font-semibold text-on-hue">
+            <Trans>Audio</Trans>
+          </span>
         )}
         {actions}
       </div>
       {children}
       {shelf.description && (
-        <p className="mt-2 line-clamp-2 max-w-[72ch] text-[14.5px] leading-relaxed text-muted">{shelf.description}</p>
+        <p className="mt-2 line-clamp-2 max-w-[72ch] text-[14.5px] leading-relaxed text-muted">
+          {own ? t(own.description) : shelf.description}
+        </p>
       )}
       <ul className="mt-4 grid grid-cols-2 gap-x-5 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]">
         {shelf.books.map((book) => (

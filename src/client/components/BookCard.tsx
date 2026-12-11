@@ -1,11 +1,13 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Headphones } from 'lucide-react'
 import { cn } from '~/client/lib/cn'
 import type { ShelfBook } from '~/shared/content/library'
-import { seriesNumberText } from '~/shared/import/series'
+import { intlLocale } from '~/shared/i18n/intl-locale'
 import { AppLink } from './AppLink'
 import { BookCover } from './BookCover'
 
 export function BookCard({ book, large }: { book: ShelfBook; large?: boolean }) {
+  const { i18n } = useLingui()
   return (
     <AppLink
       href={book.href}
@@ -37,13 +39,13 @@ export function BookCard({ book, large }: { book: ShelfBook; large?: boolean }) 
         <p className="mt-0.5 truncate text-[13px] text-subtle" data-testid="book-card-series">
           {book.series.number === null
             ? book.series.name
-            : `${book.series.name} · ${seriesNumberText(book.series.number)}`}
+            : `${book.series.name} · ${book.series.number.toLocaleString(intlLocale(i18n.locale), { maximumFractionDigits: 2 })}`}
         </p>
       )}
       {book.hasAudio && (
         <p className="mt-1.5 inline-flex items-center gap-1.5 text-[12px] font-semibold text-hue-cyan-ink">
           <Headphones className="size-[13px]" aria-hidden />
-          Audiobook
+          <Trans>Audiobook</Trans>
         </p>
       )}
     </AppLink>

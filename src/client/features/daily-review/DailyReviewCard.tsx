@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { Highlighter } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -7,13 +10,14 @@ import type { DailyReviewSummary } from '~/shared/daily-review/contract'
 type Summary = Extract<DailyReviewSummary, { state: 'ready' }>
 
 /** What the card says is waiting: how many highlights are left today, or that the day is done. */
-export function leftLine(left: number): string {
-  if (left === 0) return 'Today’s review is done'
-  return `${left} ${left === 1 ? 'highlight' : 'highlights'} to look back on`
+export function leftLine(left: number): MessageDescriptor {
+  if (left === 0) return msg`Today’s review is done`
+  return msg`${plural(left, { one: '# highlight to look back on', other: '# highlights to look back on' })}`
 }
 
 /** The library's card for the Daily review, shown signed in when today has highlights picked. */
 export function DailyReviewCard() {
+  const { t } = useLingui()
   const [summary, setSummary] = useState<Summary | null>(null)
   useEffect(() => {
     let live = true
@@ -35,13 +39,13 @@ export function DailyReviewCard() {
     >
       <h2 className="eyebrow flex items-center gap-2 text-accent">
         <Highlighter className="size-4" aria-hidden />
-        Daily review
+        <Trans>Daily review</Trans>
       </h2>
       <p
         className="font-display text-[20px] font-bold tracking-[-0.02em] text-ink"
         data-testid="library-daily-review-left"
       >
-        {leftLine(summary.left)}
+        {t(leftLine(summary.left))}
       </p>
     </Link>
   )

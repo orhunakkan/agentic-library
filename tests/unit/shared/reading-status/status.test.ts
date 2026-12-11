@@ -6,21 +6,14 @@ import {
   MAX_READS_PER_BOOK,
   parseStatusBody,
   READING_STATUSES,
-  STATUS_LABELS,
 } from '~/shared/reading-status/status'
 
 const PRIVATE = privateBookSlug('6f1c0000-0000-4000-8000-000000000000')
 const at = (minute: number) => Date.UTC(2026, 11, 4, 9, minute)
 
 describe('the statuses', () => {
-  it('are four, each with its label, and only they pass the check', () => {
+  it('are four, and only they pass the check', () => {
     expect(READING_STATUSES).toEqual(['to_read', 'reading', 'finished', 'did_not_finish'])
-    expect(STATUS_LABELS).toEqual({
-      to_read: 'To read',
-      reading: 'Reading',
-      finished: 'Finished',
-      did_not_finish: 'Did not finish',
-    })
     for (const status of READING_STATUSES) expect(isReadingStatus(status)).toBe(true)
     for (const other of ['done', 'Reading', '', null, 1, undefined]) expect(isReadingStatus(other)).toBe(false)
     expect(MAX_READS_PER_BOOK).toBe(100)

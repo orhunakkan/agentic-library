@@ -8,13 +8,6 @@ export type ReadingStatus = (typeof READING_STATUSES)[number]
 
 export const isReadingStatus = (value: unknown): value is ReadingStatus => isOneOf(value, READING_STATUSES)
 
-export const STATUS_LABELS: Record<ReadingStatus, string> = {
-  to_read: 'To read',
-  reading: 'Reading',
-  finished: 'Finished',
-  did_not_finish: 'Did not finish',
-}
-
 /** The most finished reads kept for one book. Past it the status still changes and the read isn't logged. */
 export const MAX_READS_PER_BOOK = 100
 

@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import { type ChangeResult, post, readChange } from '~/client/lib/post'
 
 export type RemovedBookProblem = 'signed_out' | 'not_found' | 'failed' | 'offline'
@@ -21,13 +23,13 @@ export async function setRemoved(book: string, removed: boolean): Promise<Remove
   return readRemovedAnswer(response)
 }
 
-export function problemText(problem: RemovedBookProblem): string {
+export function problemMessage(problem: RemovedBookProblem): MessageDescriptor {
   switch (problem) {
     case 'signed_out':
-      return 'Your session ended.'
+      return msg`Your session ended.`
     case 'not_found':
-      return 'This book is no longer available.'
+      return msg`This book is no longer available.`
     default:
-      return 'Couldn’t save that. Try again.'
+      return msg`Couldn’t save that. Try again.`
   }
 }

@@ -1,20 +1,27 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import { defaultStringifySearch } from '@tanstack/react-router'
 import { queryOf } from '~/client/features/library/search-text'
 import { isLibrarySort, type LibrarySort } from '~/client/features/library/sort'
+import { NO_STATUS, STATUS_NAMES } from '~/client/features/reading-status/status-text'
 import type { CollectionSummary, Shelf } from '~/shared/content/library'
 import { ARTICLES_HREF, MY_BOOKS_HREF } from '~/shared/content/private-book'
 import { isOneOf } from '~/shared/lib/json-shape'
-import { READING_STATUSES, STATUS_LABELS } from '~/shared/reading-status/status'
+import { READING_STATUSES } from '~/shared/reading-status/status'
+import { ownShelfText } from './own-shelves'
 
 /** What the library's Status menu filters by: a reading status, or `none` for the books with no status. */
 export const LIBRARY_STATUS_FILTERS = [...READING_STATUSES, 'none'] as const
 
 export type LibraryStatusFilter = (typeof LIBRARY_STATUS_FILTERS)[number]
 
-export const LIBRARY_STATUS_LABELS: Record<LibraryStatusFilter, string> = { ...STATUS_LABELS, none: 'No status' }
+export const LIBRARY_STATUS_LABELS: Record<LibraryStatusFilter, MessageDescriptor> = {
+  ...STATUS_NAMES,
+  none: NO_STATUS,
+}
 
 /** The status menu's choice for any status, which keeps no `status` in the address. */
-export const ANY_STATUS_LABEL = 'Any status'
+export const ANY_STATUS_LABEL = msg`Any status`
 
 /**
  * The library page's query string: what's typed in the search box, the filter chip pressed, the sort chosen, and the
@@ -49,7 +56,8 @@ export const seriesHref = (name: string): string =>
 
 export interface FilterChip {
   value: string
-  label: string
+  /** Folio's own words for a chip, or a name that is data, such as a collection's or a shelf's, as it is. */
+  label: MessageDescriptor | string
   /** A smart shelf's chip, marked with an icon. */
   smart?: boolean
 }
@@ -65,19 +73,21 @@ export function libraryChips({
   audiobooks: number
 }): FilterChip[] {
   return [
-    { value: 'all', label: 'All' },
+    { value: 'all', label: msg`All` },
     ...collections.map((c) => ({ value: c.slug, label: c.title })),
-    ...(myArticles ? [{ value: myArticles.slug, label: myArticles.title }] : []),
-    ...(audiobooks > 0 ? [{ value: 'audio', label: 'Has audiobook' }] : []),
+    ...(myArticles
+      ? [{ value: myArticles.slug, label: ownShelfText(myArticles.slug)?.title ?? myArticles.title }]
+      : []),
+    ...(audiobooks > 0 ? [{ value: 'audio', label: msg`Has audiobook` }] : []),
   ]
 }
 
 /** The counts beside the page's title, with audiobooks only when there are some. */
 export function libraryStats(stats: { books: number; series: number; audiobooks: number }) {
   return [
-    { label: 'Books', value: stats.books },
-    { label: 'Series', value: stats.series },
-    ...(stats.audiobooks > 0 ? [{ label: 'Audiobooks', value: stats.audiobooks }] : []),
+    { key: 'books', label: msg`Books`, value: stats.books },
+    { key: 'series', label: msg`Series`, value: stats.series },
+    ...(stats.audiobooks > 0 ? [{ key: 'audiobooks', label: msg`Audiobooks`, value: stats.audiobooks }] : []),
   ]
 }
 

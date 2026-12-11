@@ -1,6 +1,7 @@
 import { defaultParseSearch } from '@tanstack/react-router'
 import { describe, expect, it } from 'vitest'
 import {
+  ANY_STATUS_LABEL,
   LIBRARY_STATUS_FILTERS,
   LIBRARY_STATUS_LABELS,
   libraryChips,
@@ -9,6 +10,11 @@ import {
   privateShelfHref,
   seriesHref,
 } from '~/client/features/library/library-view'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
+
+const english = testI18n('en')
+const pseudo = testI18n('en-XA')
+
 import { QUERY_MAX } from '~/client/features/library/search-text'
 
 describe('librarySearch', () => {
@@ -56,7 +62,7 @@ describe('librarySearch', () => {
   })
 
   it('names each status in the menu', () => {
-    expect(LIBRARY_STATUS_FILTERS.map((status) => LIBRARY_STATUS_LABELS[status])).toEqual([
+    expect(LIBRARY_STATUS_FILTERS.map((status) => english._(LIBRARY_STATUS_LABELS[status]))).toEqual([
       'To read',
       'Reading',
       'Finished',
@@ -70,6 +76,10 @@ describe('librarySearch', () => {
   })
 })
 
+/** The chips as the page names them, in English. */
+const chips = (made: ReturnType<typeof libraryChips>) =>
+  made.map(({ value, label }) => ({ value, label: typeof label === 'string' ? label : english._(label) }))
+
 describe('libraryChips', () => {
   const collections = [
     { slug: 'classics', title: 'Classics' },
@@ -77,7 +87,7 @@ describe('libraryChips', () => {
   ]
 
   it('starts with All, then each collection', () => {
-    expect(libraryChips({ collections, myArticles: null, audiobooks: 0 })).toEqual([
+    expect(chips(libraryChips({ collections, myArticles: null, audiobooks: 0 }))).toEqual([
       { value: 'all', label: 'All' },
       { value: 'classics', label: 'Classics' },
       { value: 'inner-path', label: 'The Inner Path' },
@@ -85,8 +95,8 @@ describe('libraryChips', () => {
   })
 
   it('adds the reader’s Articles, then audiobooks when the library has any', () => {
-    const chips = libraryChips({ collections: [], myArticles: { slug: 'articles', title: 'Articles' }, audiobooks: 2 })
-    expect(chips).toEqual([
+    const made = libraryChips({ collections: [], myArticles: { slug: 'articles', title: 'Articles' }, audiobooks: 2 })
+    expect(chips(made)).toEqual([
       { value: 'all', label: 'All' },
       { value: 'articles', label: 'Articles' },
       { value: 'audio', label: 'Has audiobook' },
@@ -96,14 +106,16 @@ describe('libraryChips', () => {
 
 describe('libraryStats', () => {
   it('counts books and series, and audiobooks only when there are some', () => {
-    expect(libraryStats({ books: 12, series: 4, audiobooks: 0 })).toEqual([
-      { label: 'Books', value: 12 },
-      { label: 'Series', value: 4 },
+    const stats = (made: ReturnType<typeof libraryStats>) =>
+      made.map(({ key, label, value }) => ({ key, label: english._(label), value }))
+    expect(stats(libraryStats({ books: 12, series: 4, audiobooks: 0 }))).toEqual([
+      { key: 'books', label: 'Books', value: 12 },
+      { key: 'series', label: 'Series', value: 4 },
     ])
-    expect(libraryStats({ books: 12, series: 4, audiobooks: 3 })).toEqual([
-      { label: 'Books', value: 12 },
-      { label: 'Series', value: 4 },
-      { label: 'Audiobooks', value: 3 },
+    expect(stats(libraryStats({ books: 12, series: 4, audiobooks: 3 }))).toEqual([
+      { key: 'books', label: 'Books', value: 12 },
+      { key: 'series', label: 'Series', value: 4 },
+      { key: 'audiobooks', label: 'Audiobooks', value: 3 },
     ])
   })
 })
@@ -134,5 +146,19 @@ describe('seriesHref', () => {
   it('keeps a name the address would otherwise read as a number or JSON as text', () => {
     for (const name of ['1984', 'true', 'null', '"Quoted"', 'Tom & Jerry #1'])
       expect(searchOf(seriesHref(name)).q, name).toBe(name)
+  })
+})
+
+describe('the library’s own words in the pseudo-locale', () => {
+  it('leaves no English in the status menu, the chips or the counts', () => {
+    const texts = [
+      ANY_STATUS_LABEL,
+      ...LIBRARY_STATUS_FILTERS.map((status) => LIBRARY_STATUS_LABELS[status]),
+      ...libraryChips({ collections: [], myArticles: { slug: 'articles', title: 'Articles' }, audiobooks: 1 }).map(
+        (chip) => chip.label,
+      ),
+      ...libraryStats({ books: 1, series: 1, audiobooks: 1 }).map((stat) => stat.label),
+    ].map((label) => (typeof label === 'string' ? label : pseudo._(label)))
+    expect(untranslatedWords(texts)).toEqual([])
   })
 })

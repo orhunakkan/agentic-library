@@ -1,9 +1,10 @@
+import { useLingui } from '@lingui/react/macro'
 import { useRouteContext, useRouter } from '@tanstack/react-router'
 import { EyeOff, Undo2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { forgetSearchIndex } from '~/client/components/CommandPalette'
 import { SignInAgain } from '~/client/components/SignInAgain'
-import { problemText, type RemovedBookProblem, setRemoved } from './removed-books-client'
+import { problemMessage, type RemovedBookProblem, setRemoved } from './removed-books-client'
 
 export function useBookRemoval() {
   const router = useRouter()
@@ -17,9 +18,10 @@ export function useBookRemoval() {
 }
 
 export function RemovalProblem({ problem }: { problem: RemovedBookProblem }) {
+  const { t } = useLingui()
   return (
     <>
-      {problemText(problem)}
+      {t(problemMessage(problem))}
       {problem === 'signed_out' && <SignInAgain testId="removal-sign-in" />}
     </>
   )
@@ -31,6 +33,7 @@ export function RemoveFromLibrary({ slug, removed }: { slug: string; removed: bo
 }
 
 function RemoveButton({ slug, removed: saved }: { slug: string; removed: boolean }) {
+  const { t } = useLingui()
   const change = useBookRemoval()
   const [removed, setRemovedState] = useState(saved)
   const [busy, setBusy] = useState(false)
@@ -64,13 +67,13 @@ function RemoveButton({ slug, removed: saved }: { slug: string; removed: boolean
         className="inline-flex h-12 items-center gap-2 rounded-xl border border-line bg-surface px-5 text-[15px] font-semibold text-ink transition hover:-translate-y-0.5 hover:bg-panel active:scale-[.98] disabled:opacity-60"
       >
         {removed ? <Undo2 className="size-[18px]" aria-hidden /> : <EyeOff className="size-[18px]" aria-hidden />}
-        {removed ? 'Restore to library' : 'Remove from library'}
+        {removed ? t`Restore to library` : t`Remove from library`}
       </button>
       <p role="status" data-testid="book-removal-status" className="basis-full text-[14px] text-muted empty:hidden">
         {!busy &&
           removed &&
-          'Removed from your library. It no longer shows in your library, its series or search; others still see it.'}
-        {!busy && !removed && changed && 'Back in your library.'}
+          t`Removed from your library. It no longer shows in your library, its series or search; others still see it.`}
+        {!busy && !removed && changed && t`Back in your library.`}
       </p>
       {problem && (
         <p

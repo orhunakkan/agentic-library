@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { emptyLibrary, libraryHeading, SIGNED_OUT_EMPTY } from '~/client/features/library/empty-state'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
+
+const english = testI18n('en')
+const pseudo = testI18n('en-XA')
 
 describe('emptyLibrary', () => {
   it('shows a signed-out visitor who is only browsing the sign-up panel', () => {
@@ -30,34 +34,49 @@ describe('emptyLibrary', () => {
 
 describe('SIGNED_OUT_EMPTY', () => {
   it('says what an account is for, and where to make one or sign in', () => {
-    expect(SIGNED_OUT_EMPTY).toEqual({
-      title: 'Bring your own books.',
-      body: 'Create a free account to import EPUB, PDF and Markdown books and save articles.',
-      createAccount: { label: 'Create account', href: '/signup' },
-      signIn: { label: 'Sign in', href: '/login', next: '/library' },
-    })
+    const { title, body, createAccount, signIn } = SIGNED_OUT_EMPTY
+    expect([title, body, createAccount.label, signIn.label].map((m) => english._(m))).toEqual([
+      'Bring your own books.',
+      'Create a free account to import EPUB, PDF and Markdown books and save articles.',
+      'Create account',
+      'Sign in',
+    ])
+    expect([createAccount.href, signIn.href, signIn.next]).toEqual(['/signup', '/login', '/library'])
+    expect(untranslatedWords([title, body, createAccount.label, signIn.label].map((m) => pseudo._(m)))).toEqual([])
   })
 })
 
+const heading = (library: Parameters<typeof libraryHeading>[0]) => {
+  const { showsStats, description } = libraryHeading(library)
+  return { showsStats, description: english._(description) }
+}
+
 describe('libraryHeading', () => {
   it('shows the counts and names the count while the catalogue has books', () => {
-    expect(libraryHeading({ stats: { books: 6 }, removed: [] })).toEqual({
+    expect(heading({ stats: { books: 6 }, removed: [] })).toEqual({
       showsStats: true,
       description: '6 books to read and listen to.',
     })
   })
 
   it('hides the counts and names none when the catalogue is empty', () => {
-    expect(libraryHeading({ stats: { books: 0 }, removed: [] })).toEqual({
+    expect(heading({ stats: { books: 0 }, removed: [] })).toEqual({
       showsStats: false,
       description: 'Your books, to read and listen to.',
     })
   })
 
   it('keeps the counts for a reader who removed every catalogue book', () => {
-    expect(libraryHeading({ stats: { books: 0 }, removed: [{ slug: 'rumi' }] })).toEqual({
+    expect(heading({ stats: { books: 0 }, removed: [{ slug: 'rumi' }] })).toEqual({
       showsStats: true,
       description: '0 books to read and listen to.',
     })
+  })
+})
+
+describe('libraryHeading in the pseudo-locale', () => {
+  it('leaves no English', () => {
+    const texts = [0, 1, 6].map((books) => pseudo._(libraryHeading({ stats: { books }, removed: [] }).description))
+    expect(untranslatedWords(texts)).toEqual([])
   })
 })

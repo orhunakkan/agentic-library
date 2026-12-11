@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { bookTab, hitCountText, hitPlace } from '~/client/features/library/book-page-text'
+import { bookTab, hitCount, hitPlace } from '~/client/features/library/book-page-text'
 import { IN_BOOK_HIT_LIMIT } from '~/shared/content/book-search'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
+
+const english = testI18n('en')
+const pseudo = testI18n('en-XA')
 
 describe('bookTab', () => {
   it('opens the audiobook only for tab=audio', () => {
@@ -10,21 +14,34 @@ describe('bookTab', () => {
   })
 })
 
-describe('hitCountText', () => {
+describe('hitCount', () => {
   it('counts the matches, one or many', () => {
-    expect(hitCountText(0)).toBe('In the text · 0 matches')
-    expect(hitCountText(1)).toBe('In the text · 1 match')
-    expect(hitCountText(7)).toBe('In the text · 7 matches')
+    expect(english._(hitCount(0))).toBe('In the text · 0 matches')
+    expect(english._(hitCount(1))).toBe('In the text · 1 match')
+    expect(english._(hitCount(7))).toBe('In the text · 7 matches')
   })
 
   it('says there may be more when the search hit its limit', () => {
-    expect(hitCountText(IN_BOOK_HIT_LIMIT)).toBe(`In the text · ${IN_BOOK_HIT_LIMIT}+ matches`)
+    expect(english._(hitCount(IN_BOOK_HIT_LIMIT))).toBe(`In the text · ${IN_BOOK_HIT_LIMIT}+ matches`)
   })
 })
 
 describe('hitPlace', () => {
   it('names the printed page of a paged book, and the chapter’s page of any other', () => {
-    expect(hitPlace('The Search', 10, true)).toBe('The Search · p. 10')
-    expect(hitPlace('History', 2, false)).toBe('History · page 2')
+    expect(english._(hitPlace('The Search', 10, true))).toBe('The Search · p. 10')
+    expect(english._(hitPlace('History', 2, false))).toBe('History · page 2')
+  })
+})
+
+describe('the matches’ text in the pseudo-locale', () => {
+  it('leaves no English', () => {
+    const texts = [
+      hitCount(1),
+      hitCount(3),
+      hitCount(IN_BOOK_HIT_LIMIT),
+      hitPlace('Ĥíšţóŕý', 2, false),
+      hitPlace('Ĥíšţóŕý', 2, true),
+    ]
+    expect(untranslatedWords(texts.map((m) => pseudo._(m)))).toEqual([])
   })
 })
