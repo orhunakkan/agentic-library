@@ -22,9 +22,13 @@ interface Reporting {
   starting: Promise<boolean> | null
 }
 export const REPORTING_KEY = Symbol.for('folio.error-reporting')
+/**
+ * The error reporter, on `globalThis` so the server and the app's copy of this module share it. Two processes: safe,
+ * as each process reports its own errors.
+ */
 const store = globalThis as unknown as Record<symbol, Reporting | undefined>
-store[REPORTING_KEY] ??= { sentry: null, starting: null }
-const state: Reporting = store[REPORTING_KEY]
+const state: Reporting = store[REPORTING_KEY] ?? { sentry: null, starting: null }
+store[REPORTING_KEY] = state
 
 export const errorReportingLoaded = (): boolean => state.sentry !== null
 

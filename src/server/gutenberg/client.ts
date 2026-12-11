@@ -35,6 +35,10 @@ const CACHE_MS = 60 * 60_000
 const CACHE_MAX = 200
 const ZIP_MAGIC = [0x50, 0x4b, 0x03, 0x04]
 
+/**
+ * Project Gutenberg's answers by URL, for an hour. Two processes: safe: each process may fetch its own copy, and none
+ * is kept longer than in one process. Nothing in Folio changes what Project Gutenberg answers.
+ */
 const cache = answerCache(CACHE_MS, CACHE_MAX)
 
 export function resetGutenberg(): void {

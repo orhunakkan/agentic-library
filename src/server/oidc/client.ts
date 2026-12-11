@@ -34,6 +34,10 @@ interface Discovery {
   configuration: Promise<client.Configuration>
 }
 
+/**
+ * The provider's configuration, discovered and kept for an hour. Two processes: safe: each process discovers its own
+ * copy.
+ */
 let discovered: Discovery | null = null
 
 /**

@@ -55,6 +55,10 @@ export function requestIp(request: Request): string | null {
   return clientIp(request.headers, (request as Request & { ip?: string }).ip)
 }
 
+/**
+ * The session lookup for each request, so one request looks it up once. Two processes: safe, as a request reaches one
+ * process.
+ */
 const lookups = new WeakMap<Request, Promise<SessionUser | null>>()
 
 export function sessionForRequest(request: Request): Promise<SessionUser | null> {
@@ -94,6 +98,7 @@ export async function signedInCaller(request: Request, signedOut: () => Response
   return session ? { ok: true, session } : { ok: false, response: signedOut() }
 }
 
+/** The access token lookup for each request. Two processes: safe, as a request reaches one process. */
 const tokenLookups = new WeakMap<Request, Promise<TokenUser | null>>()
 
 function tokenForRequest(request: Request, token: string): Promise<TokenUser | null> {

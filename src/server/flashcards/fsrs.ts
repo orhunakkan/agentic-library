@@ -25,6 +25,7 @@ const OPTIONS = {
   maximumInterval: 3650,
 } as const
 
+/** The FSRS scheduler, made once. Two processes: safe, as it holds only its fixed parameters. */
 let scheduler: ReturnType<typeof DefaultScheduler<'FSRS-6'>> | null = null
 
 /** The one scheduler, made on first use: `DefaultScheduler` answers a promise, as it loads the model. */

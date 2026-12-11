@@ -57,6 +57,10 @@ async function requestLink(email: string, ip: string | null): Promise<void> {
   await recordEvent(db, 'signup.requested', { ip, detail })
 }
 
+/**
+ * Sign-up mail started after the answer, so tests can wait for it. Two processes: safe, as it only tracks this
+ * process's own work.
+ */
 const signupWork = afterAnswer('sign-up request')
 
 export const signupWorkSettled = signupWork.settled

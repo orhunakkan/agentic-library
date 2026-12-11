@@ -30,6 +30,10 @@ interface Metrics {
 }
 
 const HOLDER = Symbol.for('folio.metrics')
+/**
+ * The metrics registry, on `globalThis` so the server and the app's copy of this module share it. Two processes: each
+ * process counts its own requests, so each needs its own METRICS_PORT and Prometheus scrapes both.
+ */
 const holder = globalThis as { [HOLDER]?: Metrics }
 
 /** Up to ten minutes: an Ask answer streams for minutes, and a page answers in milliseconds. */

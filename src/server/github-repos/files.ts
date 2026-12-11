@@ -142,6 +142,10 @@ export interface RenderTarget {
 }
 
 const RENDER_CACHE_MAX_BYTES = 64 * MB
+/**
+ * Files rendered for viewing, by blob sha (or, for a markdown preview, repository, commit and path), up to 64 MB.
+ * Two processes: safe, as what a sha or commit holds never changes; each process renders its own copy.
+ */
 let renderCacheMax = RENDER_CACHE_MAX_BYTES
 const rendered = new Map<string, { size: number; value: RepoFile }>()
 let renderedBytes = 0

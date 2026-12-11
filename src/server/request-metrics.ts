@@ -1,7 +1,10 @@
 import { getRouter } from '../router.tsx'
 import { measureRequest, type RouteMatcher, routeIdOf } from './metrics.ts'
 
-/** A router made for matching alone, once a process: its route ids label the metrics, so a book's id never does. */
+/**
+ * A router made for matching alone, once a process: its route ids label the metrics, so a book's id never does.
+ * Two processes: safe, as it is built from the code.
+ */
 let matcher: RouteMatcher | undefined
 
 /**

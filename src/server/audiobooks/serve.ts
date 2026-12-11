@@ -21,6 +21,10 @@ const audioText = (status: number, text: string) =>
 
 const notFound = () => audioText(404, 'Not found')
 
+/**
+ * Audiobook files found missing, so each is logged once. Two processes: safe: each process logs it once, so twice at
+ * most.
+ */
 const missingLogged = new Set<string>()
 
 /**

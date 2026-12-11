@@ -7,6 +7,7 @@ export interface ResolvedAddress {
   family: 4 | 6
 }
 
+/** Each list of ranges as a BlockList, built once. Two processes: safe, as the lists are constants of the code. */
 const built = new Map<readonly AddressRange[], BlockList>()
 
 /** A block list of `ranges`, built once for each list of ranges. */

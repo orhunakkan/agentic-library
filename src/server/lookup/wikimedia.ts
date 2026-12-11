@@ -28,6 +28,11 @@ export const wiktionaryPage = (term: string) => `${getConfig().wiktionaryBase}/w
 export const wikipediaSearch = (term: string, lang: string) =>
   `${wikipediaBase(lang)}/w/index.php?${new URLSearchParams({ search: term })}`
 
+/**
+ * Requests to Wikipedia and Wiktionary in flight, at most 8, and their answers by URL for an hour. Two processes: kept
+ * per process on purpose: the cap bounds this process's sockets, so two processes send up to twice as many at once, and
+ * each may fetch its own copy of an answer, none kept longer than in one process.
+ */
 let inFlight = 0
 const cache = answerCache(CACHE_MS, CACHE_MAX)
 

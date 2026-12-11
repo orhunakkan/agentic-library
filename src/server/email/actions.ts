@@ -189,6 +189,10 @@ async function requestReset(input: string, ip: string | null): Promise<void> {
   })
 }
 
+/**
+ * Password reset mail started after the answer, so tests can wait for it. Two processes: safe, as it only tracks this
+ * process's own work.
+ */
 const resetWork = afterAnswer('forgot password')
 
 export const resetWorkSettled = resetWork.settled

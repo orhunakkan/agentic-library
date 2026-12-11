@@ -7,6 +7,10 @@ import { isUuid } from '../../shared/uuid.ts'
 import { getConfig } from '../config.ts'
 import { logError } from '../redact.ts'
 
+/**
+ * Whether the audiobooks folder was usable, checked once per folder. Two processes: safe, as each process checks the
+ * same folder for itself.
+ */
 let checked: { dir: string; ok: Promise<boolean> } | null = null
 
 /** Whether `dir` is a directory Folio can read, write and enter; when it isn't, that is logged. */

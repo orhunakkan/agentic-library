@@ -19,7 +19,11 @@ const ADDRESSES_MAX = 10_000
 const FIELD_MAX = 200
 const TYPES = /^application\/(csp-report|reports\+json)\b/i
 
-/** Recent report times per address, in memory: losing them on a restart only lets a few more lines through. */
+/**
+ * Recent report times per address, in memory: losing them on a restart only lets a few more lines through.
+ * Two processes: kept per process on purpose. Two processes log at most twice as many lines, and in Postgres anyone
+ * could make the database write.
+ */
 const recent = new Map<string, number[]>()
 
 export function resetCspReportPacing(): void {

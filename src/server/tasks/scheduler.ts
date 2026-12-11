@@ -31,11 +31,12 @@ export interface TaskStore {
  */
 export const FIRST_RUN_AFTER_MS = 2 * 60 * 1000
 
+const HOLDER = Symbol.for('folio.task-scheduler')
 /**
  * Where each task's next timer is kept: on `globalThis`, so the dev server, which loads this module again after each
- * change, finds the scheduler already running instead of starting a second.
+ * change, finds the scheduler already running instead of starting a second. Two processes: each process keeps its own
+ * timers, and every task runs under an advisory lock, so only one process runs a task at a time.
  */
-const HOLDER = Symbol.for('folio.task-scheduler')
 const holder = globalThis as { [HOLDER]?: Map<string, NodeJS.Timeout> }
 
 export type RunOutcome = 'succeeded' | 'failed' | 'busy'

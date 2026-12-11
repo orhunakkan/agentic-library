@@ -12,6 +12,10 @@ import { catalogueOfflineBook } from './offline.ts'
 import { refFor } from './ref.ts'
 import { catalogueSpeechBook } from './views.ts'
 
+/**
+ * A catalogue book's pages, made once per loaded book. Two processes: safe, as they are derived from that book object
+ * alone.
+ */
 const cataloguePages = new WeakMap<BookContent, readonly BookPage[]>()
 
 /** A catalogue book's page texts, built once per content and shared by every reader. */

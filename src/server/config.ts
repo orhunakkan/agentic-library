@@ -539,6 +539,10 @@ function readOptionalFile(path: string): string | null {
   }
 }
 
+/**
+ * The configuration, read from the environment once. Two processes: safe, as every process starts with the same
+ * environment.
+ */
 let cached: Config | undefined
 
 export function getConfig(): Config {

@@ -20,6 +20,10 @@ export function oncePerSlug<T>(build: (slug: string) => Promise<T | null>): (slu
   }
 }
 
+/**
+ * Each catalogue book's download version, worked out once per slug. Two processes: safe, as the catalogue's files
+ * change only with a deploy, which restarts every process.
+ */
 export const catalogueVersion = oncePerSlug(async (slug) => {
   const [catalog, meta, content] = await Promise.all([loadCatalog(), catalogueBook(slug), loadBook(slug)])
   return meta && content ? hash([trimCatalog(catalog, meta), content]) : null

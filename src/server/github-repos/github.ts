@@ -25,6 +25,12 @@ const ETAGS_MAX = 5000
 const API_STATUSES = [304, 403, 409, 422, 429] as const
 const GITHUB_JSON = 'application/vnd.github+json'
 
+/**
+ * GitHub requests in flight (at most 6), when GitHub's rate limit lets requests go again, and each URL's ETag with the
+ * sha it named. Two processes: kept per process: the cap bounds this process's sockets, so two send up to twice as many
+ * at once; each process learns GitHub's limit from its own refused request; a stale ETag only costs a full answer
+ * instead of 304.
+ */
 let inFlight = 0
 let blockedUntil = 0
 const etags = new Map<string, { etag: string; sha: string }>()

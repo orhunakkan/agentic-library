@@ -62,6 +62,10 @@ export const handleAddOptions = (request: Request) =>
     return noStoreJson(200, { options })
   })
 
+/**
+ * Passkey mail started after the answer, so tests can wait for it. Two processes: safe, as it only tracks this
+ * process's own work.
+ */
 const passkeyMail = afterAnswer('passkey mail')
 
 export const passkeyMailSettled = passkeyMail.settled

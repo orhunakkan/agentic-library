@@ -23,6 +23,10 @@ class DatabaseNotConfiguredError extends Error {
   }
 }
 
+/**
+ * This process's pool of connections. Two processes: each has its own pool, so Postgres sees up to twice the
+ * connections.
+ */
 let client: Sql | undefined
 
 export function isDatabaseConfigured(): boolean {

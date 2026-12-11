@@ -10,6 +10,7 @@ const MAX_BODY_BYTES = 1024
 
 const removedBooks = signedInEndpoints<RemovedBookErrorCode>({ maxBytes: MAX_BODY_BYTES })
 
+/** No removed books, for a reader who has none. Two processes: safe, as it is never changed. */
 const NOTHING: ReadonlySet<string> = new Set()
 
 export const handleRemovedBook = (request: Request) =>

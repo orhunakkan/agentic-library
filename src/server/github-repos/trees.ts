@@ -4,8 +4,11 @@ import { addFolder, buildTree, type RepoTree, treeBytes } from './files.ts'
 import { type GitHubOptions, type GitHubResult, getTree } from './github.ts'
 
 const TREES_MAX_BYTES = 32 * MB
+/**
+ * Repository trees by repository and commit, up to 32 MB. Two processes: safe, as a commit's tree never changes; each
+ * process loads its own copy.
+ */
 let treesMax = TREES_MAX_BYTES
-
 const trees = new Map<string, RepoTree>()
 let bytes = 0
 

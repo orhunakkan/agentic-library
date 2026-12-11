@@ -7,9 +7,16 @@ import { readwiseStatus } from './sync.ts'
 /** How long after a highlight is saved Folio sends it to Readwise, so a burst of edits goes in one push. */
 export const PUSH_DELAY_MS = 15_000
 
-/** The readers with a push waiting to start. A restart loses them; the watermark keeps what they would have sent. */
+/**
+ * The readers with a push waiting to start. A restart loses them; the watermark keeps what they would have sent.
+ * Two processes: safe, as a push holds a lease in Postgres. A reader whose saves reach both processes gets a push from
+ * each, one after the other, and the second sends only what is still pending.
+ */
 const waiting = new Set<number>()
-/** The readers who wrote again while their push waited: that write may not have settled by the push, so one more runs. */
+/**
+ * The readers who wrote again while their push waited: that write may not have settled by the push, so one more runs.
+ * Two processes: safe, as `waiting` says.
+ */
 const wroteAgain = new Set<number>()
 
 /**

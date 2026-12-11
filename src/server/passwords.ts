@@ -84,6 +84,10 @@ export function needsRehash(encoded: string, params: Argon2Params = PARAMS): boo
   )
 }
 
+/**
+ * A hash of a random password, checked when a username doesn't exist so the answer takes as long. Two processes: safe:
+ * each process makes its own, with the same cost.
+ */
 let dummy: Promise<string> | undefined
 
 export function dummyHash(): Promise<string> {

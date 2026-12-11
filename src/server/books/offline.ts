@@ -28,7 +28,10 @@ async function catalogueFileBytes(meta: BookMeta, pictures: readonly string[]): 
   return sizes.reduce((a, b) => a + b, 0) + cover
 }
 
-/** A catalogue book whole, built once per slug for everyone. */
+/**
+ * A catalogue book whole, built once per slug for everyone. Two processes: safe, as the catalogue's files change only
+ * with a deploy, which restarts every process.
+ */
 export const catalogueOfflineBook = oncePerSlug(buildCatalogueBook)
 
 async function buildCatalogueBook(slug: string): Promise<OfflineBook | null> {

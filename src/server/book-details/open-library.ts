@@ -24,6 +24,10 @@ const CACHE_MAX = 200
 
 const spacing = () => (getConfig().openLibraryContact ? 334 : 1000)
 
+/**
+ * Open Library's answers by URL, for an hour. Two processes: safe: each process may fetch its own copy, and none is
+ * kept longer than in one process. Nothing in Folio changes what Open Library answers.
+ */
 const cache = answerCache(CACHE_MS, CACHE_MAX)
 
 export function resetOpenLibrary(): void {

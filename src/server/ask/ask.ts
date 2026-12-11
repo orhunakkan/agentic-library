@@ -190,6 +190,9 @@ async function askTarget(db: Db, userId: number, choice: AiChoice): Promise<AskT
 
 type AskMessages = ReturnType<typeof askMessages>
 
+/**
+ * A book's text for Ask, made once per loaded book. Two processes: safe, as it is derived from that book object alone.
+ */
 const texts = new WeakMap<BookContent, BookText>()
 
 function textOf(content: BookContent): BookText {

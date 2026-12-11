@@ -96,6 +96,10 @@ export function languageFor(fileName: string): string | null {
   return BY_EXTENSION.get(extension) ?? null
 }
 
+/**
+ * The syntax highlighter and the grammars it has loaded. Two processes: safe: each process loads its own, from the
+ * code.
+ */
 let highlighter: Promise<HighlighterCore> | null = null
 const loading = new Map<string, Promise<boolean>>()
 
