@@ -376,6 +376,54 @@ NODE_ENV=production pnpm start
   `node --env-file-if-exists=.env scripts/db/rotate-kek.ts`, which re-encrypts every saved API key with the new one.
   Then remove `KEK_PREVIOUS`.
 
+### Running two processes
+
+One process serves everything by default, so a restart, for a deploy or after a crash, drops the requests it was
+answering and refuses new ones for a few seconds. To deploy without dropping any, run two processes on different
+ports behind the proxy and restart them one at a time. What two processes have to agree on is in Postgres: the
+limits on frequent requests, what one request hands to the next, and the pacing of Open Library and Project
+Gutenberg. What each process keeps in memory says in its doc comment why that's safe
+(`tests/repo/process-state.test.ts` checks there is one).
+
+[selfhost/](selfhost/) has two examples to start from:
+
+- [selfhost/systemd/agentic-library@.service](selfhost/systemd/agentic-library@.service), a systemd template unit:
+  each instance is named by its port, so `agentic-library@3001` and `agentic-library@3002` listen on 3001 and 3002. Put
+  the shared configuration in `/etc/folio/folio.env`, and anything one process needs alone in
+  `/etc/folio/folio-<port>.env`.
+- [selfhost/nginx/folio.conf](selfhost/nginx/folio.conf), an nginx `upstream` with both, which sends a request the
+  restarting process can't take to the other one:
+
+  ```nginx
+  upstream folio {
+      server 127.0.0.1:3001 max_fails=1 fail_timeout=5s;
+      server 127.0.0.1:3002 max_fails=1 fail_timeout=5s;
+      keepalive 32;
+  }
+  ```
+
+Build each release in a directory of its own and point a symlink at it, such as `/opt/folio` (the unit's
+`WorkingDirectory=`), so the process still running keeps loading the files it started with. Then, for each deploy,
+after `pnpm build` and `pnpm db:migrate` in the new directory and switching the symlink:
+
+```sh
+sudo systemctl restart agentic-library@3001
+until curl -fsS http://127.0.0.1:3001/healthz; do sleep 1; done
+sudo systemctl restart agentic-library@3002
+until curl -fsS http://127.0.0.1:3002/healthz; do sleep 1; done
+```
+
+On `SIGTERM` a process stops taking connections and finishes the requests it has, for up to `SERVER_SHUTDOWN_TIMEOUT`
+seconds (5 by default; the unit sets 25), and nginx sends new ones to the other process. Don't restart the second until
+the first's `/healthz` answers `ok`. A migration runs while the old release still serves, so it has to work with the
+old code and the new.
+
+- Both processes start the scheduler. Each task runs under a Postgres advisory lock, so only one of them runs it at a
+  time, and the System page shows each run whichever process ran it.
+- With metrics on, give each process its own `METRICS_PORT` (9464 and 9465) in its own environment file, and add the
+  second to the `folio` job's `targets` in `prometheus.yml`.
+- Each process has its own pool of up to 5 database connections, so Postgres sees up to twice as many.
+
 ## Backups
 
 A backup holds three things. Without any one of them, a restore loses readers' data:

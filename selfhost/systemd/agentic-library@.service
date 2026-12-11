@@ -1,0 +1,46 @@
+# Folio as one of several app processes behind one proxy, one per instance, named by its port: agentic-library@3001
+# and agentic-library@3002 listen on 127.0.0.1:3001 and 127.0.0.1:3002, and selfhost/nginx/folio.conf sends requests
+# to both. An example: change the user, paths and credentials to your install's. README "Running two processes" says
+# how to switch to it, and how to restart the two one at a time so a deploy drops no request.
+#
+#   sudo cp selfhost/systemd/agentic-library@.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now agentic-library@3001 agentic-library@3002
+#
+# Both processes start the scheduler; each task runs under a Postgres advisory lock, so only one of them runs it.
+
+[Unit]
+Description=Folio app process on port %i
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=folio
+Group=folio
+WorkingDirectory=/opt/folio
+# What every process shares: DATABASE_URL, APP_ORIGIN and the rest of the configuration.
+EnvironmentFile=/etc/folio/folio.env
+# What differs by process, if anything: with metrics on, each needs its own METRICS_PORT, such as 9464 and 9465.
+EnvironmentFile=-/etc/folio/folio-%i.env
+Environment=NODE_ENV=production HOST=127.0.0.1 PORT=%i SERVER_SHUTDOWN_TIMEOUT=25
+LoadCredential=kek:/etc/folio/credentials/kek
+ExecStart=/usr/bin/node scripts/serve.ts
+Restart=always
+RestartSec=3
+# On SIGTERM the process stops taking connections and finishes the requests it has, for up to
+# SERVER_SHUTDOWN_TIMEOUT seconds; its idle database connections close within 30 seconds after that.
+TimeoutStopSec=60
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictRealtime=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target
