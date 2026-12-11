@@ -67,6 +67,7 @@ export const AUDIT_EVENTS = [
   'mail_address.removed',
   'feed.followed',
   'feed.unfollowed',
+  'activity.exported',
 ] as const
 
 export type AuditEvent = (typeof AUDIT_EVENTS)[number]

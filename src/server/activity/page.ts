@@ -13,7 +13,7 @@ import { decodeAuditCursor, encodeAuditCursor, ipRange } from './query.ts'
 import { type AuditQuery, listAuditEvents } from './store.ts'
 
 /** The viewer's time zone, or UTC when none is known. */
-async function zoneOf(db: Db, userId: number): Promise<string> {
+export async function zoneOf(db: Db, userId: number): Promise<string> {
   const zone = await timeZoneOf(db, userId)
   return zone && isTimeZone(zone) ? zone : 'UTC'
 }

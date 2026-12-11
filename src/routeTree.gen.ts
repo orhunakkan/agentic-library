@@ -27,6 +27,7 @@ import { Route as SignupRouteImport } from './routes/signup'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AccountIndexRouteImport } from './routes/account/index'
 import { Route as AccountActivityRouteImport } from './routes/account/activity'
+import { Route as AccountActivityDotcsvRouteImport } from './routes/account/activity[.]csv'
 import { Route as AccountApiKeysRouteImport } from './routes/account/api-keys'
 import { Route as AccountAskHistoryRouteImport } from './routes/account/ask-history'
 import { Route as AccountExportRouteImport } from './routes/account/export'
@@ -255,6 +256,11 @@ const AccountIndexRoute = AccountIndexRouteImport.update({
 const AccountActivityRoute = AccountActivityRouteImport.update({
   id: '/account/activity',
   path: '/account/activity',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountActivityDotcsvRoute = AccountActivityDotcsvRouteImport.update({
+  id: '/account/activity.csv',
+  path: '/account/activity.csv',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountApiKeysRoute = AccountApiKeysRouteImport.update({
@@ -991,6 +997,7 @@ export interface FileRoutesByFullPath {
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
   '/account/activity': typeof AccountActivityRoute
+  '/account/activity.csv': typeof AccountActivityDotcsvRoute
   '/account/api-keys': typeof AccountApiKeysRoute
   '/account/ask-history': typeof AccountAskHistoryRoute
   '/account/export': typeof AccountExportRoute
@@ -1150,6 +1157,7 @@ export interface FileRoutesByTo {
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
   '/account/activity': typeof AccountActivityRoute
+  '/account/activity.csv': typeof AccountActivityDotcsvRoute
   '/account/api-keys': typeof AccountApiKeysRoute
   '/account/ask-history': typeof AccountAskHistoryRoute
   '/account/export': typeof AccountExportRoute
@@ -1310,6 +1318,7 @@ export interface FileRoutesById {
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
   '/account/activity': typeof AccountActivityRoute
+  '/account/activity.csv': typeof AccountActivityDotcsvRoute
   '/account/api-keys': typeof AccountApiKeysRoute
   '/account/ask-history': typeof AccountAskHistoryRoute
   '/account/export': typeof AccountExportRoute
@@ -1471,6 +1480,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/terms'
     | '/account/activity'
+    | '/account/activity.csv'
     | '/account/api-keys'
     | '/account/ask-history'
     | '/account/export'
@@ -1630,6 +1640,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/terms'
     | '/account/activity'
+    | '/account/activity.csv'
     | '/account/api-keys'
     | '/account/ask-history'
     | '/account/export'
@@ -1789,6 +1800,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/terms'
     | '/account/activity'
+    | '/account/activity.csv'
     | '/account/api-keys'
     | '/account/ask-history'
     | '/account/export'
@@ -1949,6 +1961,7 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   TermsRoute: typeof TermsRoute
   AccountActivityRoute: typeof AccountActivityRoute
+  AccountActivityDotcsvRoute: typeof AccountActivityDotcsvRoute
   AccountApiKeysRoute: typeof AccountApiKeysRoute
   AccountAskHistoryRoute: typeof AccountAskHistoryRoute
   AccountExportRoute: typeof AccountExportRoute
@@ -2217,6 +2230,13 @@ declare module '@tanstack/react-router' {
       path: '/account/activity'
       fullPath: '/account/activity'
       preLoaderRoute: typeof AccountActivityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/activity.csv': {
+      id: '/account/activity.csv'
+      path: '/account/activity.csv'
+      fullPath: '/account/activity.csv'
+      preLoaderRoute: typeof AccountActivityDotcsvRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account/api-keys': {
@@ -3213,6 +3233,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   TermsRoute: TermsRoute,
   AccountActivityRoute: AccountActivityRoute,
+  AccountActivityDotcsvRoute: AccountActivityDotcsvRoute,
   AccountApiKeysRoute: AccountApiKeysRoute,
   AccountAskHistoryRoute: AccountAskHistoryRoute,
   AccountExportRoute: AccountExportRoute,

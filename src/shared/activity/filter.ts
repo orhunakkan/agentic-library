@@ -1,6 +1,9 @@
 import { type Day, isDay } from '../reading-stats/days.ts'
 import { EVENT_GROUPS, isAuditEvent } from './events.ts'
 
+/** The most events one CSV download holds: the newest that match. */
+export const ACTIVITY_EXPORT_MAX = 10_000
+
 /** The longest account name, as `USERNAME_PATTERN` allows. */
 const USER_MAX = 32
 /** Room for an IPv6 address with a range, such as `2001:0db8:0000:0000:0000:ffff:0000:0000/128`. */

@@ -90,6 +90,13 @@ describe('the Activity page', () => {
       .toHaveAttribute('href', '/account/activity?event=login.&after=b2xkZXI')
   })
 
+  it('offers the filtered events as a CSV download, from the newest whatever the page', async () => {
+    await openActivity(view({ filter: { event: 'login.', ip: '203.0.113.0/24', after: 'b2xkZXI' } }))
+    await expect
+      .element(page.getByRole('link', { name: 'Download as CSV' }))
+      .toHaveAttribute('href', '/account/activity.csv?event=login.&ip=203.0.113.0%2F24')
+  })
+
   it('says when nothing matches', async () => {
     await openActivity(view({ events: [], filter: { user: 'nobody' } }), '/account/activity?user=nobody')
     await expect.element(page.getByTestId('activity-empty')).toHaveTextContent('No events match these filters.')

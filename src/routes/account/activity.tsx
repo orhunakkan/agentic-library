@@ -4,7 +4,13 @@ import { AccountPage, Button, DateTime, Notice, TextField } from '~/client/featu
 import { getActivityPage } from '~/server/account-functions'
 import type { ActivityEventView } from '~/shared/activity/contract'
 import { AUDIT_EVENTS, EVENT_GROUPS } from '~/shared/activity/events'
-import { type ActivityFilter, IP_MAX, isFiltering, parseActivityFilter } from '~/shared/activity/filter'
+import {
+  ACTIVITY_EXPORT_MAX,
+  type ActivityFilter,
+  IP_MAX,
+  isFiltering,
+  parseActivityFilter,
+} from '~/shared/activity/filter'
 import { SITE_NAME } from '~/shared/lib/site'
 import { can } from '~/shared/permissions'
 
@@ -23,6 +29,15 @@ export const Route = createFileRoute('/account/activity')({
 })
 
 const IP_PROBLEM_ID = 'activity-ip-problem'
+
+/**
+ * The download of what `filter` matches, from the newest event whatever page is open. A plain link, without `download`,
+ * so a refusal the server answers in words is shown rather than saved.
+ */
+function csvHref({ after: _, ...filter }: ActivityFilter): string {
+  const query = new URLSearchParams(Object.entries(filter).filter((entry): entry is [string, string] => !!entry[1]))
+  return `${ACTION}.csv${query.size > 0 ? `?${query}` : ''}`
+}
 
 const selectClass =
   'mt-2 h-12 w-full rounded-xl border border-line bg-page px-3 text-[16px] text-ink outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15'
@@ -212,7 +227,21 @@ function ActivityScreen() {
           {isFiltering(filter) ? 'No events match these filters.' : 'No events yet.'}
         </p>
       )}
-      {page.events.length > 0 && <EventsTable events={page.events} timeZone={page.timeZone} />}
+      {page.events.length > 0 && (
+        <>
+          <p className="mt-6 text-[15px]">
+            <a
+              href={csvHref(page.filter)}
+              className="font-medium text-accent underline-offset-4 hover:underline"
+              data-testid="activity-csv"
+            >
+              Download as CSV
+            </a>{' '}
+            <span className="text-muted">(the newest {ACTIVITY_EXPORT_MAX.toLocaleString('en-GB')} at most)</span>
+          </p>
+          <EventsTable events={page.events} timeZone={page.timeZone} />
+        </>
+      )}
       {page.next && (
         <p className="mt-6">
           <Link
