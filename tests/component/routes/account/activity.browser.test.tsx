@@ -174,12 +174,15 @@ describe('the Activity page’s text', () => {
   it.each(ACTIVITY_STATES)('leaves no English in the pseudo-locale: %s', async (_state, answer, url) => {
     const router = await openActivity(answer, url, { ...AUDITOR, locale: 'en-XA' })
     await expect.element(page.getByTestId('activity-title')).toBeVisible()
-    /** The viewer's time zone, as Intl names it, such as Europe/Istanbul, and an IPv6 address's letters are data. */
-    const data = [answer.timeZone, ...answer.events.map((event) => event.ip ?? '')].flatMap((value) =>
-      value.split(/[^A-Za-z]+/),
+    /**
+     * The viewer's time zone as Intl names it, Europe/Istanbul, and the events' IP addresses are data. Each is taken
+     * out of the text whole, so a letter of an IPv6 address can't pass for a word elsewhere on the page.
+     */
+    const data = [answer.timeZone, ...answer.events.flatMap((event) => (event.ip ? [event.ip] : []))]
+    const text = [pageTitle(router), ...textWithoutTimes(), ...eventOptions()].map((line) =>
+      data.reduce((rest, value) => rest.replaceAll(value, ''), line),
     )
-    const text = [pageTitle(router), ...textWithoutTimes(), ...eventOptions()]
-    expect(untranslatedWords(text, ['Folio', ...data])).toEqual([])
+    expect(untranslatedWords(text, ['Folio'])).toEqual([])
   })
 })
 

@@ -149,11 +149,23 @@ async function review(file: File, props: Partial<ComponentProps<typeof BookImpor
 
 const save = () => page.getByTestId('import-save').click()
 
+/** The fixture PDF's fonts as its text styles name them, such as "Source Serif Italic, 11pt": data. */
+const PDF_FONTS = ['Geist', 'Source', 'Serif', 'Bold', 'Italic', 'pt']
+/** The title of the EPUB the queue imports without a review, Field Notes: data. */
+const QUEUED_TITLE = ['Field', 'Notes']
+
 /**
- * Words the pseudo-locale leaves as they are, all of them data: the fixture PDF's font names, the title of the EPUB the
- * queue imports without a review, and the files' extensions, which the importer reads them by.
+ * The words each state shows that the pseudo-locale leaves as they are, all of them data: the PDF's fonts, the
+ * queued EPUB's title, and the files' extensions, which the importer reads them by. A state not named here shows none.
  */
-const ALLOWED = ['Geist', 'Source', 'Serif', 'pt', 'Bold', 'Italic', 'Field', 'Notes', 'epub', 'doc', 'md']
+const DATA_WORDS: Record<string, readonly string[]> = {
+  'reviewing a PDF': PDF_FONTS,
+  'asking before reading a PDF again': PDF_FONTS,
+  'a queue saving its first book': ['epub'],
+  'a queue stopping': ['epub'],
+  'a queue done, with files refused': [...QUEUED_TITLE, 'epub', 'doc', 'md'],
+  'a queue held at the hourly limit': [...QUEUED_TITLE, 'epub'],
+}
 
 /** Each state, with what puts the importer in it; each resolves to the test id of what shows it. */
 const STATES: [string, () => Promise<string>][] = [
@@ -523,9 +535,9 @@ describe('BookImporter’s text', () => {
 
   it.each(STATES)(
     'leaves no English in the pseudo-locale: %s',
-    async (_state, act) => {
+    async (state, act) => {
       await show(act, 'en-XA')
-      expect(untranslatedWords(visibleText(document.body), ['Folio', ...ALLOWED])).toEqual([])
+      expect(untranslatedWords(visibleText(document.body), ['Folio', ...(DATA_WORDS[state] ?? [])])).toEqual([])
     },
     30_000,
   )
