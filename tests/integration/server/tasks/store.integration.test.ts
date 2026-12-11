@@ -128,6 +128,25 @@ describe('runTask with the Postgres store', () => {
     await feeds
   })
 
+  it('finishes a run whose lock connection died, logging it, and leaves the task free', async () => {
+    const run = vi.fn(async () => {
+      /** Only this worker's database: pg_locks is the whole server's, and other workers hold advisory locks too. */
+      await raw`
+        select pg_terminate_backend(l.pid) from pg_locks l join pg_database d on d.oid = l.database
+        where l.locktype = 'advisory' and l.granted and d.datname = current_database() and l.pid <> pg_backend_pid()`
+    })
+    expect(await runTask({ name: 'sweeps', everyMs: 1000, run }, postgresTaskStore(getDb()), getDb())).toBe('succeeded')
+    expect(vi.mocked(console.error).mock.calls.flat().join(' ')).toMatch(/task lock/)
+    expect((await rowOf('sweeps'))?.succeeded).toBe(true)
+    expect(
+      await runTask(
+        { name: 'sweeps', everyMs: 1000, run: async () => {} },
+        postgresTaskStore(otherProcess),
+        otherProcess,
+      ),
+    ).toBe('succeeded')
+  })
+
   it('gives the lock back when recording the start fails', async () => {
     const store = postgresTaskStore(getDb())
     const broken = { ...store, started: vi.fn().mockRejectedValue(new Error('no table')) }

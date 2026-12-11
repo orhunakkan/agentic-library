@@ -63,6 +63,13 @@ describe('the System page', () => {
     await expectNoAxeViolations()
   })
 
+  it('says a task that has only failed is failing, with no success yet', async () => {
+    await openSystem([{ ...SWEEPS, health: 'failing', lastSucceededAt: null, runs: 1, failures: 1 }])
+    await expect
+      .element(task('Clean-up').getByTestId('system-task-health'))
+      .toHaveTextContent('Failing, no success yet')
+  })
+
   it('says a task hasn’t run yet', async () => {
     await openSystem([WAITING])
     await expect.element(task('Feeds').getByTestId('system-task-health')).toHaveTextContent('Not run yet')

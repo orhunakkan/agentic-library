@@ -1,5 +1,6 @@
 import '@tanstack/react-start/server-only'
 import type { Db, Pool } from '../db.ts'
+import { logError } from '../redact.ts'
 import type { TaskStore } from './scheduler.ts'
 
 /** The longest error `task_runs` keeps; a longer one, such as a deep stack, is cut. */
@@ -26,7 +27,16 @@ export function postgresTaskStore(db: Pool): TaskStore {
       }
       return async () => {
         try {
-          await connection`select pg_advisory_unlock(hashtext('folio.task.' || ${name}))`
+          const [unlocked] = await connection<{ held: boolean }[]>`
+            select pg_advisory_unlock(hashtext('folio.task.' || ${name})) as held`
+          if (!unlocked?.held) logError('task lock', `${name}: the lock was gone before the run ended`)
+        } catch (error) {
+          /**
+           * The lock may still be held, and a connection holding it must not go back to the pool: end it, which ends
+           * the lock. If the connection is already gone, so is the lock.
+           */
+          logError('task lock', error)
+          await connection`select pg_terminate_backend(pg_backend_pid())`.catch(() => {})
         } finally {
           connection.release()
         }

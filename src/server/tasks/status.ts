@@ -19,14 +19,15 @@ export async function systemPage(session: SessionUser, now = new Date()): Promis
     tasks: TASKS.map((task) => {
       const run = runs.get(task.name)
       const lastSucceededAt = isoOf(run?.lastSucceededAt ?? null)
+      const lastFailedAt = isoOf(run?.lastFailedAt ?? null)
       return {
         name: task.name,
         title: task.title,
         about: task.about,
         everyMs: task.everyMs,
-        health: taskHealth(task.everyMs, run ? { lastSucceededAt, runs: run.runs } : null, now),
+        health: taskHealth(task.everyMs, run ? { lastSucceededAt, lastFailedAt, runs: run.runs } : null, now),
         lastSucceededAt,
-        lastFailedAt: isoOf(run?.lastFailedAt ?? null),
+        lastFailedAt,
         lastError: run?.lastError ?? null,
         runs: run?.runs ?? 0,
         failures: run?.failures ?? 0,

@@ -26,12 +26,14 @@ function spanText(ms: number): string {
 const HEALTH_TONE: Record<TaskHealth, string> = {
   ok: 'bg-hue-lime/15 text-hue-lime-ink',
   late: 'bg-red-600/10 text-red-700 dark:text-red-300',
+  failing: 'bg-red-600/10 text-red-700 dark:text-red-300',
   waiting: 'bg-panel text-muted',
 }
 
 function healthText(task: TaskStatusView): string {
   if (task.health === 'ok') return 'Running'
   if (task.health === 'waiting') return 'Not run yet'
+  if (task.health === 'failing') return 'Failing, no success yet'
   return `No success in ${spanText(LATE_AFTER_INTERVALS * task.everyMs)}`
 }
 

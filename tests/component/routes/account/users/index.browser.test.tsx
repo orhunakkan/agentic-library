@@ -71,6 +71,7 @@ describe('the Users page', () => {
       { viewer: { username: 'boss', role: 'admin' } },
     )
     await expect.element(page.getByTestId('users-add')).toBeVisible()
+    expect(document.querySelector('main noscript')).not.toBeNull()
     expect(rows().map((row) => row.querySelector('td')?.textContent)).toEqual(['Member', 'Admin', 'Auditor'])
     expect(rows().map(menusIn)).toEqual([1, 0, 1])
     await expect.element(page.getByText('For Ben')).toBeVisible()
@@ -89,6 +90,7 @@ describe('the Users page', () => {
     expect(rows()).toHaveLength(3)
     await expect.element(page.getByText(/you can look at every account here, but not change one/i)).toBeVisible()
     await expect.element(page.getByTestId('users-add')).not.toBeInTheDocument()
+    expect(document.querySelector('main noscript')).toBeNull()
     expect(page.getByTestId('user-actions').elements()).toHaveLength(0)
     await expect.element(page.getByRole('region', { name: 'Invites' })).not.toBeInTheDocument()
     expect(tabs()).toContain('users')

@@ -52,11 +52,13 @@ function UsersScreen() {
       }
       nav
     >
-      <noscript>
-        <Notice kind="error" data-testid="users-no-script">
-          Managing users needs JavaScript.
-        </Notice>
-      </noscript>
+      {page.manage.users && (
+        <noscript>
+          <Notice kind="error" data-testid="users-no-script">
+            Managing users needs JavaScript.
+          </Notice>
+        </noscript>
+      )}
       {page.manage.users && (
         <div className="mt-8 flex justify-end">
           <Button type="button" variant="secondary" data-testid="users-add" onClick={users.openAdd}>
