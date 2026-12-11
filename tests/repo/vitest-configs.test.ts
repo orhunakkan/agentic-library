@@ -22,6 +22,13 @@ describe.each([
   it('pins its root to the repo folder, so its paths mean the same wherever Vitest is started from', () => {
     expect(config.root).toBe(fileURLToPath(new URL('../..', import.meta.url)))
   })
+
+  it('compiles Lingui macros and message catalogues as the app build does', () => {
+    const names = [config.plugins ?? []].flat(3).map((plugin) => (plugin && 'name' in plugin ? plugin.name : null))
+    expect(names).toEqual(
+      expect.arrayContaining(['vite-plugin-lingui-macro-transform', 'vite-plugin-lingui-load-catalog']),
+    )
+  })
 })
 
 describe.each([

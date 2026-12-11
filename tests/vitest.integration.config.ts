@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url'
+import { lingui } from '@lingui/vite-plugin'
 import { defineConfig } from 'vitest/config'
 import { CONTENT_DIR } from './content-folders.ts'
 import { DATABASE_WORKERS, testDatabaseUrl } from './test-databases.ts'
@@ -8,6 +9,8 @@ const FULL = { statements: 100, branches: 100, functions: 100, lines: 100 }
 export default defineConfig({
   /** The repo folder, so every path below means the same wherever Vitest is started from. */
   root: fileURLToPath(new URL('..', import.meta.url)),
+  /** Lingui compiles its macros and catalogues as in the app. */
+  plugins: [lingui({ macroTransform: true })],
   resolve: { tsconfigPaths: true },
   test: {
     /**

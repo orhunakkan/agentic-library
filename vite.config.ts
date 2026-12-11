@@ -4,6 +4,7 @@ import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
+import { lingui } from '@lingui/vite-plugin'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import viteReact from '@vitejs/plugin-react'
@@ -37,6 +38,8 @@ export default defineConfig(({ command }) => {
       folioVoices(),
       runCodeEngines(),
       tailwindcss(),
+      /** Lingui's macros, transformed natively before React's plugin, and `.po` catalogues compiled when imported. */
+      lingui({ macroTransform: true }),
       tanstackStart({
         spa: { enabled: true, maskPath: '/', prerender: { outputPath: '/_shell', crawlLinks: false } },
         prerender: { autoStaticPathsDiscovery: false },

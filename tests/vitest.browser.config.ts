@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url'
+import { lingui } from '@lingui/vite-plugin'
 import tailwindcss from '@tailwindcss/vite'
 import viteReact from '@vitejs/plugin-react'
 import { playwright } from '@vitest/browser-playwright'
@@ -10,8 +11,11 @@ import { TRACES_DIR } from './browser-traces.ts'
 export default defineConfig({
   /** The repo folder, so every path below means the same wherever Vitest is started from. */
   root: fileURLToPath(new URL('..', import.meta.url)),
-  /** Tailwind builds only the stylesheets a test imports, so a test that measures layout can load the app's CSS. */
-  plugins: [tailwindcss(), viteReact()],
+  /**
+   * Tailwind builds only the stylesheets a test imports, so a test that measures layout can load the app's CSS. Lingui
+   * compiles its macros and catalogues as in the app.
+   */
+  plugins: [tailwindcss(), lingui({ macroTransform: true }), viteReact()],
   resolve: { tsconfigPaths: true },
   /**
    * Pre-bundle every dependency the tests reach before they start, so Vite never reloads the page mid-run. TanStack
