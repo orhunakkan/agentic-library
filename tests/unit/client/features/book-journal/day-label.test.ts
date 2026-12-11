@@ -3,7 +3,11 @@ import { dayLabel } from '~/client/features/book-journal/day-label'
 
 describe('dayLabel', () => {
   it('reads a calendar day with its weekday, the same in every zone', () => {
-    expect(dayLabel('2026-12-03')).toBe('Thursday, 3 December 2026')
-    expect(dayLabel('2027-01-01')).toBe('Friday, 1 January 2027')
+    expect(dayLabel('2026-12-03', 'en-GB')).toBe('Thursday, 3 December 2026')
+    expect(dayLabel('2027-01-01', 'en-GB')).toBe('Friday, 1 January 2027')
+  })
+
+  it('writes the day for the page’s locale', () => {
+    expect(dayLabel('2026-12-03', 'de')).toBe('Donnerstag, 3. Dezember 2026')
   })
 })

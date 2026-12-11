@@ -12,10 +12,20 @@ msgstr ""
 msgid "{0, plural, one {# book to read and listen to.} other {# books to read and listen to.}}"
 msgstr "{0, plural, one {# book to read and listen to.} other {# books to read and listen to.}}"
 
+#. placeholder {0}: book.entries
+#: src/client/features/book-journal/JournalPage.tsx
+msgid "{0, plural, one {# entry} other {# entries}}"
+msgstr "{0, plural, one {# entry} other {# entries}}"
+
 #. placeholder {0}: books.length
 #: src/routes/library/$series/index.tsx
 msgid "{0, plural, one {# volume} other {# volumes}}"
 msgstr "{0, plural, one {# volume} other {# volumes}}"
+
+#. placeholder {0}: journal.total
+#: src/client/features/book-journal/BookJournal.tsx
+msgid "{0, plural, one {Open journal (# entry)} other {Open journal (# entries)}}"
+msgstr "{0, plural, one {Open journal (# entry)} other {Open journal (# entries)}}"
 
 #: src/client/features/library/book-page-text.ts
 msgid "{chapterTitle} · p. {page}"
@@ -158,6 +168,10 @@ msgstr "{username}’s password was reset."
 msgid "{volumes} vol."
 msgstr "{volumes} vol."
 
+#: src/client/features/book-journal/JournalPage.tsx
+msgid "{written} / {max} characters"
+msgstr "{written} / {max} characters"
+
 #: src/routes/library/index.tsx
 msgid "<0>Import a book</0> to start reading."
 msgstr "<0>Import a book</0> to start reading."
@@ -185,6 +199,7 @@ msgstr "5 stars"
 
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
+#: src/client/features/book-journal/JournalPage.tsx
 #: src/routes/account/activity.tsx
 #: src/routes/account/system.tsx
 #: src/routes/account/users/index.tsx
@@ -250,6 +265,15 @@ msgstr "activity.exported"
 msgid "Add"
 msgstr "Add"
 
+#: src/client/features/book-journal/BookJournal.tsx
+msgid "Add a note about this book"
+msgstr "Add a note about this book"
+
+#: src/client/features/book-journal/BookJournal.tsx
+#: src/client/features/book-journal/JournalPage.tsx
+msgid "Add entry"
+msgstr "Add entry"
+
 #: src/client/features/shelves/AddToShelf.tsx
 msgid "Add to “{addsToName}”"
 msgstr "Add to “{addsToName}”"
@@ -307,6 +331,10 @@ msgstr "ai_model.changed"
 #: src/client/features/library/library-view.ts
 msgid "All"
 msgstr "All"
+
+#: src/client/features/book-journal/JournalPage.tsx
+msgid "All books"
+msgstr "All books"
 
 #: src/routes/signup.tsx
 msgid "Already have an account? <0>Sign in</0>"
@@ -386,6 +414,10 @@ msgctxt "activity event"
 msgid "ask.history_changed"
 msgstr "ask.history_changed"
 
+#: src/client/features/book-journal/JournalPage.tsx
+msgid "Asked: {question}"
+msgstr "Asked: {question}"
+
 #: src/routes/library/index.tsx
 msgid "Audio"
 msgstr "Audio"
@@ -414,6 +446,18 @@ msgstr "Back in your library."
 #: src/routes/forgot-password.tsx
 msgid "Back to sign in"
 msgstr "Back to sign in"
+
+#: src/client/features/book-journal/JournalPage.tsx
+msgid "Back to the book"
+msgstr "Back to the book"
+
+#: src/client/features/book-journal/JournalPage.tsx
+msgid "Book note"
+msgstr "Book note"
+
+#: src/routes/account/journal/index.tsx
+msgid "Book note saved."
+msgstr "Book note saved."
 
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event group"
@@ -533,6 +577,10 @@ msgstr "Change password"
 #: src/client/features/admin/admin-client.ts
 msgid "Change your own account on the Account page."
 msgstr "Change your own account on the Account page."
+
+#: src/client/features/book-journal/JournalPage.tsx
+msgid "changed <0/>"
+msgstr "changed <0/>"
 
 #: src/client/features/account/signup-messages.ts
 msgid "Check your inbox. If the address can receive mail, a link to finish signing up is on its way. It works for 24 hours."
@@ -657,6 +705,10 @@ msgstr "Create link"
 msgid "Daily review"
 msgstr "Daily review"
 
+#: src/client/features/book-journal/JournalPage.tsx
+msgid "Day"
+msgstr "Day"
+
 #: src/client/features/shelves/ShelfActions.tsx
 msgid "Delete"
 msgstr "Delete"
@@ -680,6 +732,10 @@ msgstr "Delete user"
 #: src/client/features/admin/admin-client.ts
 msgid "Delete…"
 msgstr "Delete…"
+
+#: src/client/features/book-journal/JournalPage.tsx
+msgid "Delete<0> the</0> entry<1> of {day}</1>"
+msgstr "Delete<0> the</0> entry<1> of {day}</1>"
 
 #: src/client/features/admin/task-text.ts
 msgid "Deletes what has expired, such as old sessions, sign-up links and keys, emailed files after 30 days, and activity older than a year."
@@ -733,6 +789,10 @@ msgstr "Edit rules"
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "Edit rules for “{editing}”"
 msgstr "Edit rules for “{editing}”"
+
+#: src/client/features/book-journal/JournalPage.tsx
+msgid "Edit<0> the entry of {day}</0>"
+msgstr "Edit<0> the entry of {day}</0>"
 
 #: src/client/features/admin/UsersList.tsx
 msgid "Email"
@@ -790,6 +850,26 @@ msgstr "Enter your username or email address."
 #: src/routes/forgot-password.tsx
 msgid "Enter your username or your account’s email address. If the account has a confirmed address, we’ll send it a link to choose a new password."
 msgstr "Enter your username or your account’s email address. If the account has a confirmed address, we’ll send it a link to choose a new password."
+
+#: src/client/features/book-journal/JournalPage.tsx
+msgid "Entries"
+msgstr "Entries"
+
+#: src/client/features/book-journal/JournalPage.tsx
+msgid "Entry"
+msgstr "Entry"
+
+#: src/routes/account/journal/index.tsx
+msgid "Entry added."
+msgstr "Entry added."
+
+#: src/routes/account/journal/index.tsx
+msgid "Entry deleted."
+msgstr "Entry deleted."
+
+#: src/routes/account/journal/index.tsx
+msgid "Entry saved."
+msgstr "Entry saved."
 
 #: src/routes/account/activity.tsx
 msgid "Event"
@@ -899,6 +979,15 @@ msgstr "Forgot your password?"
 msgid "From"
 msgstr "From"
 
+#: src/client/features/book-journal/BookJournal.tsx
+#: src/client/features/book-journal/JournalPage.tsx
+msgid "From Ask"
+msgstr "From Ask"
+
+#: src/client/features/book-journal/BookJournal.tsx
+msgid "From Ask: {question}"
+msgstr "From Ask: {question}"
+
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "Give the shelf a name."
 msgstr "Give the shelf a name."
@@ -1000,6 +1089,11 @@ msgstr "IP address or range"
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "It lists every book that meets all the rules you choose."
 msgstr "It lists every book that meets all the rules you choose."
+
+#: src/client/features/book-journal/JournalPage.tsx
+#: src/routes/account/journal/index.tsx
+msgid "Journal"
+msgstr "Journal"
 
 #: src/client/features/admin/UsersList.tsx
 msgid "Key saved"
@@ -1160,6 +1254,11 @@ msgstr "Name"
 msgid "Never"
 msgstr "Never"
 
+#: src/client/features/book-journal/BookJournal.tsx
+#: src/client/features/book-journal/JournalPage.tsx
+msgid "New entry"
+msgstr "New entry"
+
 #: src/routes/reset-password.tsx
 msgid "New password"
 msgstr "New password"
@@ -1197,6 +1296,10 @@ msgstr "No books on “{shelfName}” yet. Open a book and choose Add to shelf."
 msgid "No email"
 msgstr "No email"
 
+#: src/client/features/book-journal/JournalPage.tsx
+msgid "No entries yet."
+msgstr "No entries yet."
+
 #: src/routes/account/activity.tsx
 msgid "No events match these filters."
 msgstr "No events match these filters."
@@ -1208,6 +1311,10 @@ msgstr "No events yet."
 #: src/client/features/account/sign-in-text.ts
 msgid "No Folio account is linked to that sign-in. Sign in with your password, then link it on your account page."
 msgstr "No Folio account is linked to that sign-in. Sign in with your password, then link it on your account page."
+
+#: src/client/features/book-journal/JournalPage.tsx
+msgid "No journal yet. Open a book’s page to write about it."
+msgstr "No journal yet. Open a book’s page to write about it."
 
 #: src/client/features/admin/UsersList.tsx
 msgid "No key"
@@ -1538,6 +1645,18 @@ msgstr "Runs"
 msgid "Save"
 msgstr "Save"
 
+#: src/client/features/book-journal/JournalPage.tsx
+msgid "Save it empty to delete it."
+msgstr "Save it empty to delete it."
+
+#: src/client/features/book-journal/JournalPage.tsx
+msgid "Save note"
+msgstr "Save note"
+
+#: src/client/features/book-journal/JournalPage.tsx
+msgid "Save<0> the entry of {day}</0>"
+msgstr "Save<0> the entry of {day}</0>"
+
 #: src/client/features/admin/UsersList.tsx
 msgid "Saved"
 msgstr "Saved"
@@ -1675,6 +1794,7 @@ msgid "Smart shelf"
 msgstr "Smart shelf"
 
 #: src/client/features/admin/admin-client.ts
+#: src/routes/account/journal/index.tsx
 msgid "Something went wrong. Try again in a few minutes."
 msgstr "Something went wrong. Try again in a few minutes."
 
@@ -1723,6 +1843,10 @@ msgstr "System"
 msgid "That book isn’t finished any more. Reload the page to see its status."
 msgstr "That book isn’t finished any more. Reload the page to see its status."
 
+#: src/routes/account/journal/index.tsx
+msgid "That book or entry wasn’t found. It may have been deleted already."
+msgstr "That book or entry wasn’t found. It may have been deleted already."
+
 #: src/client/features/listen-queue/queue-store.ts
 msgid "That can’t be queued: it may have been removed, or be an audiobook."
 msgstr "That can’t be queued: it may have been removed, or be an audiobook."
@@ -1758,6 +1882,10 @@ msgstr "That username is taken."
 #: src/client/features/account/signup-messages.ts
 msgid "That username isn’t available. Try another."
 msgstr "That username isn’t available. Try another."
+
+#: src/routes/account/journal/index.tsx
+msgid "That wasn’t saved. A book note can be up to {noteMax} characters, and an entry needs some text, up to {entryMax}, and a day no later than tomorrow."
+msgstr "That wasn’t saved. A book note can be up to {noteMax} characters, and an entry needs some text, up to {entryMax}, and a day no later than tomorrow."
 
 #: src/client/features/shelves/ShelfActions.tsx
 msgid "The books stay in your library."
@@ -1801,6 +1929,10 @@ msgstr "They are signed out everywhere. You’ll see the new password once."
 #: src/client/features/shelves/shelf-list.ts
 msgid "This book is no longer available."
 msgstr "This book is no longer available."
+
+#: src/client/features/book-journal/JournalPage.tsx
+msgid "This book is no longer in the library. Its journal is kept: you can change or delete what’s here, but not add to it."
+msgstr "This book is no longer in the library. Its journal is kept: you can change or delete what’s here, but not add to it."
 
 #: src/client/features/account/sign-in-text.ts
 msgid "This link has expired or was already used."
@@ -2076,13 +2208,37 @@ msgstr "Your account"
 msgid "Your account and everything in it have been deleted."
 msgstr "Your account and everything in it have been deleted."
 
+#: src/client/features/book-journal/JournalPage.tsx
+msgid "Your books"
+msgstr "Your books"
+
 #: src/client/features/library/empty-state.ts
 msgid "Your books, to read and listen to."
 msgstr "Your books, to read and listen to."
 
+#: src/client/features/book-journal/BookJournal.tsx
+msgid "Your journal"
+msgstr "Your journal"
+
+#: src/routes/account/journal/index.tsx
+msgid "Your journal can’t hold more entries: a book takes {perBook} and your journal {perReader}. Delete some to add more."
+msgstr "Your journal can’t hold more entries: a book takes {perBook} and your journal {perReader}. Delete some to add more."
+
+#: src/client/features/book-journal/BookJournal.tsx
+msgid "Your journal couldn’t be loaded. Try again later."
+msgstr "Your journal couldn’t be loaded. Try again later."
+
 #: src/routes/library/index.tsx
 msgid "Your library is empty."
 msgstr "Your library is empty."
+
+#: src/client/features/book-journal/JournalPage.tsx
+msgid "Your notes on each book and a dated journal as you read. Private to your account."
+msgstr "Your notes on each book and a dated journal as you read. Private to your account."
+
+#: src/client/features/book-journal/JournalPage.tsx
+msgid "Your notes on the book as a whole"
+msgstr "Your notes on the book as a whole"
 
 #: src/routes/login.tsx
 msgid "Your password has been changed and every session signed out. Sign in with the new one."

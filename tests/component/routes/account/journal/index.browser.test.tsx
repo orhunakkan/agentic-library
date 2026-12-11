@@ -1,11 +1,13 @@
 import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
+import { dayLabel } from '~/client/features/book-journal/day-label'
 import { Route } from '~/routes/account/journal/index'
 import type { JournalEntryView, JournalPageState } from '~/shared/book-journal/contract'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
-import { pageTitle, visibleText } from '../../../../support/client/i18n'
+import { pageTitle, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountRoute } from '../../../../support/client/router'
+import { accented, intlWords, timesAsIso } from '../../../../support/client/text-states'
 
 type PageData = Extract<JournalPageState, { kind: 'all' } | { kind: 'book' }>
 
@@ -315,5 +317,13 @@ describe('the Journal page’s text', () => {
   it.each(STATES)('records the English: %s', async (_state, state) => {
     const router = await openState(state, (text) => text)
     expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
+  })
+
+  it.each(STATES)('leaves no English in the pseudo-locale: %s', async (_state, state) => {
+    const router = await openState(state, accented, 'en-XA')
+    timesAsIso()
+    /** The site's name, and the days' names, which `Intl` writes and no catalogue accents. */
+    const allowed = ['Folio', ...intlWords(...ENTRIES.map((e) => dayLabel(e.day, 'en-XA')))]
+    expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], allowed)).toEqual([])
   })
 })

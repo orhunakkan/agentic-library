@@ -1,3 +1,4 @@
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { NotebookText } from 'lucide-react'
 import { type ReactNode, useId, useState } from 'react'
@@ -5,6 +6,7 @@ import { AppLink } from '~/client/components/AppLink'
 import { AccountPage, Button, DateTime, Section } from '~/client/features/account/ui'
 import type { JournalEntryView, JournalPageState } from '~/shared/book-journal/contract'
 import { BOOK_NOTE_MAX, ENTRY_MAX } from '~/shared/book-journal/limits'
+import { intlLocale } from '~/shared/i18n/intl-locale'
 import { codePointCount } from '~/shared/lib/code-point-count'
 import { dayLabel } from './day-label'
 
@@ -17,8 +19,6 @@ const fieldClass =
   'w-full rounded-xl border border-line bg-page px-4 text-[16px] text-ink outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15'
 const labelClass = 'block text-[14px] font-medium text-ink'
 
-const count = (n: number, one: string, many: string) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
-
 export function JournalPage({ state, notices }: { state: AllData | BookData; notices: ReactNode }) {
   return state.kind === 'book' ? (
     <BookJournalPage key={state.book.slug} {...state} notices={notices} />
@@ -28,18 +28,19 @@ export function JournalPage({ state, notices }: { state: AllData | BookData; not
 }
 
 function JournalBooks({ books, zone, notices }: Omit<AllData, 'kind'> & { notices: ReactNode }) {
+  const { t } = useLingui()
   return (
     <AccountPage
-      eyebrow="Account"
-      title="Journal"
+      eyebrow={t`Account`}
+      title={t`Journal`}
       titleTestId="journal-title"
-      lead="Your notes on each book and a dated journal as you read. Private to your account."
+      lead={t`Your notes on each book and a dated journal as you read. Private to your account.`}
     >
       {notices}
-      <Section id="books" title="Your books">
+      <Section id="books" title={t`Your books`}>
         {books.length === 0 ? (
           <p className="text-[14.5px] text-muted" data-testid="journal-empty">
-            No journal yet. Open a book’s page to write about it.
+            <Trans>No journal yet. Open a book’s page to write about it.</Trans>
           </p>
         ) : (
           <ul className="divide-y divide-line">
@@ -61,8 +62,11 @@ function JournalBooks({ books, zone, notices }: Omit<AllData, 'kind'> & { notice
                   </Link>
                   <p className="text-muted">
                     {book.author && `${book.author} · `}
-                    {count(book.entries, 'entry', 'entries')}
-                    {book.hasNote && ' · Book note'} · changed <DateTime iso={book.updatedAt} timeZone={zone} />
+                    <Plural value={book.entries} one="# entry" other="# entries" />
+                    {book.hasNote && ` · ${t`Book note`}`} ·{' '}
+                    <Trans>
+                      changed <DateTime iso={book.updatedAt} timeZone={zone} />
+                    </Trans>
                   </p>
                 </div>
               </li>
@@ -82,11 +86,17 @@ function BookJournalPage({
   latest,
   notices,
 }: Omit<BookData, 'kind'> & { notices: ReactNode }) {
+  const { t } = useLingui()
   return (
-    <AccountPage eyebrow="Journal" title={book.title} titleTestId="journal-book-title" lead={book.author || undefined}>
+    <AccountPage
+      eyebrow={t`Journal`}
+      title={book.title}
+      titleTestId="journal-book-title"
+      lead={book.author || undefined}
+    >
       <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[14.5px]">
         <Link to={PAGE} className="font-medium text-accent underline-offset-2 hover:underline">
-          All books
+          <Trans>All books</Trans>
         </Link>
         {book.href && (
           <AppLink
@@ -94,27 +104,31 @@ function BookJournalPage({
             className="font-medium text-accent underline-offset-2 hover:underline"
             data-testid="journal-book-link"
           >
-            Back to the book
+            <Trans>Back to the book</Trans>
           </AppLink>
         )}
       </div>
       {notices}
       {book.removed && (
         <p className="mt-6 max-w-[60ch] text-[14.5px] text-muted" data-testid="journal-removed">
-          This book is no longer in the library. Its journal is kept: you can change or delete what’s here, but not add
-          to it.
+          <Trans>
+            This book is no longer in the library. Its journal is kept: you can change or delete what’s here, but not
+            add to it.
+          </Trans>
         </p>
       )}
       {(!book.removed || note) && <NoteForm slug={book.slug} note={note?.text ?? ''} />}
       {!book.removed && (
-        <Section id="new-entry" title="New entry">
+        <Section id="new-entry" title={t`New entry`}>
           <form method="post" action={PAGE} className="grid gap-4">
             <input type="hidden" name="intent" value="add-entry" />
             <input type="hidden" name="book" value={book.slug} />
             <DayField defaultValue={today} max={latest} testId="journal-entry-day" />
             <EntryText testId="journal-entry-input" />
             <div>
-              <Button data-testid="journal-entry-add">Add entry</Button>
+              <Button data-testid="journal-entry-add">
+                <Trans>Add entry</Trans>
+              </Button>
             </div>
           </form>
         </Section>
@@ -125,15 +139,19 @@ function BookJournalPage({
 }
 
 function NoteForm({ slug, note }: { slug: string; note: string }) {
+  const { t, i18n } = useLingui()
+  const locale = intlLocale(i18n.locale)
   const [length, setLength] = useState(() => codePointCount(note))
   const id = useId()
+  const written = length.toLocaleString(locale)
+  const max = BOOK_NOTE_MAX.toLocaleString(locale)
   return (
-    <Section id="book-note" title="Book note">
+    <Section id="book-note" title={t`Book note`}>
       <form method="post" action={PAGE} className="grid gap-3">
         <input type="hidden" name="intent" value="save-note" />
         <input type="hidden" name="book" value={slug} />
         <label htmlFor={`${id}-note`} className={labelClass}>
-          Your notes on the book as a whole
+          <Trans>Your notes on the book as a whole</Trans>
         </label>
         <textarea
           id={`${id}-note`}
@@ -147,13 +165,17 @@ function NoteForm({ slug, note }: { slug: string; note: string }) {
           className={`${fieldClass} py-3 leading-relaxed`}
         />
         <p id={`${id}-count`} className="text-[13px] text-subtle" data-testid="journal-note-count">
-          {length.toLocaleString('en-US')} / {BOOK_NOTE_MAX.toLocaleString('en-US')} characters
+          <Trans>
+            {written} / {max} characters
+          </Trans>
         </p>
         <p id={`${id}-hint`} className="text-[13px] text-subtle">
-          Save it empty to delete it.
+          <Trans>Save it empty to delete it.</Trans>
         </p>
         <div>
-          <Button data-testid="journal-note-save">Save note</Button>
+          <Button data-testid="journal-note-save">
+            <Trans>Save note</Trans>
+          </Button>
         </div>
       </form>
     </Section>
@@ -175,7 +197,7 @@ function DayField({
   return (
     <div>
       <label htmlFor={id} className={labelClass}>
-        Day
+        <Trans>Day</Trans>
       </label>
       <input
         id={id}
@@ -204,7 +226,7 @@ function EntryText({
   return (
     <div>
       <label htmlFor={id} className={labelClass}>
-        Entry
+        <Trans>Entry</Trans>
       </label>
       <textarea
         id={id}
@@ -223,6 +245,8 @@ function EntryText({
 
 /** The entries, newest day first, under a heading for each day. */
 function Entries({ slug, entries, latest }: { slug: string; entries: JournalEntryView[]; latest: string }) {
+  const { t, i18n } = useLingui()
+  const locale = intlLocale(i18n.locale)
   const days: { day: string; entries: JournalEntryView[] }[] = []
   for (const entry of entries) {
     const last = days.at(-1)
@@ -230,17 +254,17 @@ function Entries({ slug, entries, latest }: { slug: string; entries: JournalEntr
     else days.push({ day: entry.day, entries: [entry] })
   }
   return (
-    <Section id="entries" title="Entries">
+    <Section id="entries" title={t`Entries`}>
       {days.length === 0 ? (
         <p className="text-[14.5px] text-muted" data-testid="journal-entries-empty">
-          No entries yet.
+          <Trans>No entries yet.</Trans>
         </p>
       ) : (
         <div className="grid gap-8">
           {days.map(({ day, entries: onDay }) => (
             <section key={day} aria-labelledby={`day-${day}`}>
               <h3 id={`day-${day}`} className="text-[14px] font-semibold text-muted">
-                {dayLabel(day)}
+                {dayLabel(day, locale)}
               </h3>
               <ul className="mt-2 divide-y divide-line">
                 {onDay.map((entry) => (
@@ -256,16 +280,20 @@ function Entries({ slug, entries, latest }: { slug: string; entries: JournalEntr
 }
 
 function Entry({ slug, entry, latest }: { slug: string; entry: JournalEntryView; latest: string }) {
+  const { i18n } = useLingui()
   /** Each entry's controls name its day, so a screen reader's list of buttons tells them apart. */
-  const day = dayLabel(entry.day)
+  const day = dayLabel(entry.day, intlLocale(i18n.locale))
+  const { question } = entry
   return (
     <li className="py-4 first:pt-2 last:pb-0" data-testid="journal-entry" data-key={entry.id}>
       {entry.source === 'ask' && (
         <>
-          <p className="text-[12.5px] font-semibold tracking-wide text-accent uppercase">From Ask</p>
+          <p className="text-[12.5px] font-semibold tracking-wide text-accent uppercase">
+            <Trans>From Ask</Trans>
+          </p>
           {entry.question && (
             <p className="mt-1 text-[14px] text-muted [overflow-wrap:anywhere]" data-testid="journal-entry-question">
-              Asked: {entry.question}
+              <Trans>Asked: {question}</Trans>
             </p>
           )}
         </>
@@ -282,7 +310,9 @@ function Entry({ slug, entry, latest }: { slug: string; entry: JournalEntryView;
           data-key={entry.id}
           className="inline-flex min-h-9 cursor-pointer list-none items-center rounded-full px-3 text-[13px] font-medium text-accent transition hover:bg-accent/10 [&::-webkit-details-marker]:hidden"
         >
-          Edit<span className="sr-only"> the entry of {day}</span>
+          <Trans>
+            Edit<span className="sr-only"> the entry of {day}</span>
+          </Trans>
         </summary>
         <form method="post" action={PAGE} className="mt-3 grid gap-4">
           <input type="hidden" name="intent" value="edit-entry" />
@@ -292,7 +322,9 @@ function Entry({ slug, entry, latest }: { slug: string; entry: JournalEntryView;
           <EntryText defaultValue={entry.text} testId="journal-entry-edit-input" entryId={entry.id} />
           <div>
             <Button variant="secondary" data-testid="journal-entry-save">
-              Save<span className="sr-only"> the entry of {day}</span>
+              <Trans>
+                Save<span className="sr-only"> the entry of {day}</span>
+              </Trans>
             </Button>
           </div>
         </form>
@@ -301,7 +333,9 @@ function Entry({ slug, entry, latest }: { slug: string; entry: JournalEntryView;
           <input type="hidden" name="book" value={slug} />
           <input type="hidden" name="id" value={entry.id} />
           <Button variant="danger" data-testid="journal-entry-delete">
-            Delete<span className="sr-only"> the</span> entry<span className="sr-only"> of {day}</span>
+            <Trans>
+              Delete<span className="sr-only"> the</span> entry<span className="sr-only"> of {day}</span>
+            </Trans>
           </Button>
         </form>
       </details>
