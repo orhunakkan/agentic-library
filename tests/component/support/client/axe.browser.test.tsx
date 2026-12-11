@@ -81,9 +81,9 @@ describe('expectNoAxeViolations', () => {
         <button type="button" />
       </div>,
     )
-    await expectNoAxeViolations(document.body, { skip: { label: 'test', 'button-name': 'test' } })
-    await expect(expectNoAxeViolations(document.body, { skip: { label: 'Follow-up: "A label"' } })).rejects.toThrow(
-      /Skipped: label \(Follow-up: "A label"\)/,
+    await expectNoAxeViolations(document.body, { skip: { label: 'a test (#152)', 'button-name': 'a test (#152)' } })
+    await expect(expectNoAxeViolations(document.body, { skip: { label: 'Follow-up #152' } })).rejects.toThrow(
+      /Skipped: label \(Follow-up #152\)/,
     )
   })
 

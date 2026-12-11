@@ -133,10 +133,12 @@ and name explicitly with `toHaveRole` and `toHaveAccessibleName`, or say in a `/
 plain text.
 
 Check a screen with axe in its component test: `await expectNoAxeViolations()` from `tests/support/client/axe.ts` runs
-the WCAG A and AA rules over the page, Base UI's popups included. When you change a screen that has no such check, add
-one. Skip a rule only in that one check, with a reason that names a follow-up issue. A test that doesn't import
-`~/client/styles/app.css` sees the browser's own colours and sizes, so colour contrast says little there and target
-sizes aren't checked; the tests in `tests/component/client/styles/` load it, and `useForcedColors()` from
+the WCAG A and AA rules over the page, Base UI's popups included. Every page has one:
+[tests/repo/axe-pages.test.ts](tests/repo/axe-pages.test.ts) fails when no test of a page under `src/routes/` (one that
+imports its route, or the test its list names for the page's screen) makes the check, so a new page needs one too.
+Skip a rule only in that one check, with a reason that names its follow-up issue (`#123`), which the same test checks.
+A test that doesn't import `~/client/styles/app.css` sees the browser's own colours and sizes, so colour contrast says
+little there and target sizes aren't checked: page tests load it. `useForcedColors()` from
 `tests/support/client/forced-colors.ts` shows the page as a Windows contrast theme would.
 
 Vitest undoes every `vi.spyOn`, `vi.stubGlobal` and `vi.stubEnv` before each test, so don't clean them up by hand.
