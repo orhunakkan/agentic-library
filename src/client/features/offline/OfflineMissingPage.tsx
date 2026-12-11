@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 /**
  * The page shown offline in place of something this device has no copy of: a way to try again, and the way to what is
  * downloaded. `testId` names its parts: `<testId>-title`, `<testId>-retry` and `<testId>-downloads`.
@@ -33,7 +34,7 @@ export function OfflineMissingPage({
           onClick={() => window.location.reload()}
           className="inline-flex h-12 items-center rounded-xl bg-accent-fill px-6 text-[15px] font-semibold text-on-accent transition hover:brightness-105"
         >
-          Try again
+          <Trans>Try again</Trans>
         </button>
         <a
           href="/offline.html"
