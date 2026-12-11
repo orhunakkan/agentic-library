@@ -34,6 +34,14 @@ describe('parseActivityFilter', () => {
     expect(parseActivityFilter({ event: 'nope.' })).toEqual({})
   })
 
+  it('drops a day outside the years Postgres and the page can hold', () => {
+    expect(parseActivityFilter({ from: '1969-12-31', to: '9999-12-31' })).toEqual({})
+    expect(parseActivityFilter({ from: '1970-01-01', to: '9998-12-31' })).toEqual({
+      from: '1970-01-01',
+      to: '9998-12-31',
+    })
+  })
+
   it('drops a value too long to be what it names', () => {
     expect(parseActivityFilter({ user: 'a'.repeat(33), ip: '1'.repeat(50), after: 'a'.repeat(201) })).toEqual({})
   })

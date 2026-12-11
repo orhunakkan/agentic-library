@@ -19,6 +19,8 @@ describe('ipRange', () => {
     '203.0.113.0/024x',
     '203.0.113.0/-1',
     '2001:db8::1/64/1',
+    'fe80::1%eth0',
+    'fe80::1%eth0/64',
   ])('refuses %s', (ip) => {
     expect(ipRange(ip)).toBeNull()
   })

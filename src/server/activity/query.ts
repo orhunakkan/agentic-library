@@ -12,7 +12,8 @@ const PREFIX_LENGTH = /^\d{1,3}$/
 export function ipRange(ip: string): string | null {
   const [address = '', prefix, ...rest] = ip.split('/')
   const version = isIP(address)
-  if (version === 0 || rest.length > 0) return null
+  /** Node takes an IPv6 zone such as `fe80::1%eth0`, which Postgres's inet refuses. */
+  if (version === 0 || rest.length > 0 || address.includes('%')) return null
   if (prefix === undefined) return ip
   if (!PREFIX_LENGTH.test(prefix) || Number(prefix) > (version === 4 ? 32 : 128)) return null
   return ip

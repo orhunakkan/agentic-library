@@ -38,6 +38,12 @@ function textOf(value: unknown): string | undefined {
 
 const within = (text: string | undefined, max: number) => (text && text.length <= max ? text : undefined)
 
+/**
+ * A day the filter can use: from 1970 to 9998, as a day after 9999-12-31 is a year Postgres's timestamps can't hold,
+ * and the last day's end is the next day's start.
+ */
+const isFilterDay = (value: unknown): value is Day => isDay(value) && value >= '1970-01-01' && value <= '9998-12-31'
+
 /** The filter in a query string, as the router or a form reads it. Anything malformed is dropped. */
 export function parseActivityFilter(search: Record<string, unknown>): ActivityFilter {
   const filter: ActivityFilter = {}
@@ -47,8 +53,8 @@ export function parseActivityFilter(search: Record<string, unknown>): ActivityFi
   if (event && (isAuditEvent(event) || EVENT_GROUPS.includes(event))) filter.event = event
   const ip = within(textOf(search.ip), IP_MAX)
   if (ip) filter.ip = ip
-  if (isDay(search.from)) filter.from = search.from
-  if (isDay(search.to)) filter.to = search.to
+  if (isFilterDay(search.from)) filter.from = search.from
+  if (isFilterDay(search.to)) filter.to = search.to
   const after = within(textOf(search.after), CURSOR_MAX)
   if (after && BASE64URL.test(after)) filter.after = after
   return filter
