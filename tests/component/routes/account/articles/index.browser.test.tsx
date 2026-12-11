@@ -131,12 +131,6 @@ const STATES: [string, string, ArticlesState][] = [
 const textOf = (body: HTMLElement) =>
   visibleText(body).map((text) => text.replace(/^\d{2}\/\d{2}\/\d{4}, \d{2}:\d{2}:\d{2}$/, '(the time it was saved)'))
 
-/** The page's text with each time written as its ISO value, as `timesAsIso` explains. */
-function textWithoutTimes(): string[] {
-  timesAsIso()
-  return visibleText(document.body)
-}
-
 async function openArticles(query: string, state: ArticlesState, locale: TestLocale = 'en') {
   server.getArticles.mockResolvedValue(state)
   const router = await mountRoute(
@@ -163,6 +157,7 @@ describe('the Articles page’s text', () => {
 
   it.each(STATES)('leaves no English in the pseudo-locale: %s', async (_state, query, state) => {
     const router = await openArticles(query, state, 'en-XA')
-    expect(untranslatedWords([pageTitle(router), ...textWithoutTimes()], ['Folio'])).toEqual([])
+    timesAsIso()
+    expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], ['Folio'])).toEqual([])
   })
 })

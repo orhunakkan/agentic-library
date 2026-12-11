@@ -6,6 +6,7 @@ import { ReposPage } from '~/client/features/github-repos/ReposPage'
 import { Route } from '~/routes/account/repos/index'
 import type { ReposState, RepoView } from '~/shared/github-repos/contract'
 import { repoView } from '../../../../fixtures/offline-repos'
+import { answer } from '../../../../support/client/answers'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { pageTitle, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt, mountRoute, type TestRouteContext } from '../../../../support/client/router'
@@ -78,14 +79,6 @@ const TEXT_REPOS = [
   }),
 ]
 
-/** An answer of a repository endpoint, as `src/server/github-repos/actions.ts` sends it. */
-const repoAnswer = (status: number, body: Record<string, unknown>) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-
-/** The repository endpoints answer every request with `body`, at `status`. */
-const answerWith = (status: number, body: Record<string, unknown>) =>
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => repoAnswer(status, body))
-
 /** Opens the page with `state` from the loader, as `ada`, in the context's locale. */
 async function openWith(state: ReposState, context: TestRouteContext): Promise<AnyRouter> {
   server.getRepos.mockResolvedValue(state)
@@ -129,7 +122,7 @@ const REPOS_STATES: [string, (context: TestRouteContext) => Promise<AnyRouter>][
     'a repository already added',
     (context) =>
       listedThen(context, async () => {
-        answerWith(409, { error: 'exists', id: TEXT_REPOS[0]?.id })
+        answer(409, { error: 'exists', id: TEXT_REPOS[0]?.id })
         await addRepo('https://github.com/folio-test/sample')
         await expect.element(page.getByTestId('repos-open-existing')).toBeVisible()
       }),
@@ -138,7 +131,7 @@ const REPOS_STATES: [string, (context: TestRouteContext) => Promise<AnyRouter>][
     'GitHub unreachable while adding',
     (context) =>
       listedThen(context, async () => {
-        answerWith(502, { error: 'unavailable' })
+        answer(502, { error: 'unavailable' })
         await addRepo('https://github.com/folio-test/other')
         await expect.element(page.getByTestId('repos-add-retry')).toBeVisible()
       }),
@@ -147,7 +140,7 @@ const REPOS_STATES: [string, (context: TestRouteContext) => Promise<AnyRouter>][
     'GitHub busy while adding',
     (context) =>
       listedThen(context, async () => {
-        answerWith(429, { error: 'busy', retryAt: null })
+        answer(429, { error: 'busy', retryAt: null })
         await addRepo('https://github.com/folio-test/other')
       }),
   ],
@@ -155,7 +148,7 @@ const REPOS_STATES: [string, (context: TestRouteContext) => Promise<AnyRouter>][
     'the most repositories',
     (context) =>
       listedThen(context, async () => {
-        answerWith(409, { error: 'quota' })
+        answer(409, { error: 'quota' })
         await addRepo('https://github.com/folio-test/other')
       }),
   ],
@@ -163,7 +156,7 @@ const REPOS_STATES: [string, (context: TestRouteContext) => Promise<AnyRouter>][
     'a repository updated',
     (context) =>
       listedThen(context, async () => {
-        answerWith(200, { repo: { ...TEXT_REPOS[0], commit: 'c'.repeat(40) }, changed: true })
+        answer(200, { repo: { ...TEXT_REPOS[0], commit: 'c'.repeat(40) }, changed: true })
         await firstCard().getByTestId('repo-refresh').click()
         await expect.element(page.getByTestId('repo-refreshed')).toBeVisible()
       }),
@@ -172,7 +165,7 @@ const REPOS_STATES: [string, (context: TestRouteContext) => Promise<AnyRouter>][
     'a repository already up to date',
     (context) =>
       listedThen(context, async () => {
-        answerWith(200, { repo: TEXT_REPOS[0], changed: false })
+        answer(200, { repo: TEXT_REPOS[0], changed: false })
         await firstCard().getByTestId('repo-refresh').click()
         await expect.element(page.getByTestId('repo-refreshed')).toBeVisible()
       }),
@@ -181,7 +174,7 @@ const REPOS_STATES: [string, (context: TestRouteContext) => Promise<AnyRouter>][
     'a refresh that failed',
     (context) =>
       listedThen(context, async () => {
-        answerWith(500, { error: 'failed' })
+        answer(500, { error: 'failed' })
         await firstCard().getByTestId('repo-refresh').click()
         await expect.element(page.getByTestId('repo-error')).toBeVisible()
       }),
@@ -198,7 +191,7 @@ const REPOS_STATES: [string, (context: TestRouteContext) => Promise<AnyRouter>][
     'a removal that failed',
     (context) =>
       listedThen(context, async () => {
-        answerWith(401, { error: 'signed_out' })
+        answer(401, { error: 'signed_out' })
         await firstCard().getByTestId('repo-remove').click()
         await page.getByTestId('repo-remove-confirm').click()
         await expect.element(page.getByTestId('repo-remove-error')).toBeVisible()

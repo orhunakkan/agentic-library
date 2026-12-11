@@ -6,6 +6,7 @@ import type { ActivityEventView, ActivityPageView } from '~/shared/activity/cont
 import { expectNoAxeViolations } from '../../../support/client/axe'
 import { pageTitle, untranslatedWords, visibleText } from '../../../support/client/i18n'
 import { mountRoute, type TestRouteContext } from '../../../support/client/router'
+import { timesAsIso } from '../../../support/client/text-states'
 
 const server = vi.hoisted(() => ({ getActivityPage: vi.fn<(input: { data: unknown }) => Promise<ActivityPageView>>() }))
 vi.mock('~/server/account-functions', () => server)
@@ -179,18 +180,10 @@ describe('the Activity page’s text', () => {
      * out of the text whole, so a letter of an IPv6 address can't pass for a word elsewhere on the page.
      */
     const data = [answer.timeZone, ...answer.events.flatMap((event) => (event.ip ? [event.ip] : []))]
-    const text = [pageTitle(router), ...textWithoutTimes(), ...eventOptions()].map((line) =>
+    timesAsIso()
+    const text = [pageTitle(router), ...visibleText(document.body), ...eventOptions()].map((line) =>
       data.reduce((rest, value) => rest.replaceAll(value, ''), line),
     )
     expect(untranslatedWords(text, ['Folio'])).toEqual([])
   })
 })
-
-/**
- * The page's text with every time written as its ISO timestamp. Intl writes a date in the page's locale with words of
- * its own, such as a month's name, which the pseudo-locale's catalogue doesn't accent.
- */
-function textWithoutTimes(): string[] {
-  for (const time of document.querySelectorAll<HTMLTimeElement>('time')) time.textContent = time.dateTime
-  return visibleText(document.body)
-}

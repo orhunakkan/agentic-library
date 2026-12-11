@@ -5,6 +5,7 @@ import { Route } from '~/routes/account/notes/new'
 import type { NewNoteState } from '~/shared/notes/contract'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { pageTitle, type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
+import { pageText } from '../../../../support/client/page-text'
 import { mountRoute } from '../../../../support/client/router'
 
 const server = vi.hoisted(() => ({
@@ -143,7 +144,7 @@ const NEW_STATES: [string, boolean][] = [
 describe('the new note page’s text', () => {
   it.each(NEW_STATES)('reads in English as it did before translation: %s', async (_state, forBook) => {
     const router = await openText('en', forBook)
-    expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
+    expect(pageText(router)).toMatchSnapshot()
   })
 
   it.each(NEW_STATES)('leaves no English in the pseudo-locale: %s', async (_state, forBook) => {

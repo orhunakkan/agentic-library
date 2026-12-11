@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { HighlightPopover } from '~/client/features/highlights/HighlightPopover'
 import type { HighlightItem } from '~/client/features/highlights/use-highlights'
-import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
+import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { shownText } from '../../../../support/client/page-text'
 import { mountAt } from '../../../../support/client/router'
 
@@ -155,8 +155,8 @@ describe('HighlightPopover, Share as image', () => {
   })
 })
 
-/** The popover with every action offered, for a highlight with no note or tags, or one with both. */
-async function mountEverything(item: HighlightItem, drawn: boolean) {
+/** The popover with every action offered, for a highlight with no note or tags, or one with both, in `locale`. */
+async function mountEverything(item: HighlightItem, drawn: boolean, locale?: TestLocale) {
   await mountAt(
     '/read/essays/history/2',
     <HighlightPopover
@@ -176,6 +176,7 @@ async function mountEverything(item: HighlightItem, drawn: boolean) {
       onShareImage={() => {}}
       onDelete={() => {}}
     />,
+    { locale },
   )
   await expect.element(page.getByTestId('highlight-popover')).toBeInTheDocument()
 }
@@ -196,28 +197,7 @@ describe('HighlightPopover’s text', () => {
 
 describe('HighlightPopover in the pseudo-locale', () => {
   it.each([false, true])('leaves no English, with a note, tags and a drawn note: %s', async (full) => {
-    await mountAt(
-      '/read/essays/history/2',
-      <HighlightPopover
-        item={full ? { ...ITEM, note: 'Ńóţé', tags: ['ţáĝ'] } : ITEM}
-        drawnNote={{ exists: full, onOpen: () => {} }}
-        rect={new DOMRect(40, 40, 120, 20)}
-        tone="default"
-        onClose={() => {}}
-        onColor={() => {}}
-        onNote={() => {}}
-        onTags={() => {}}
-        onMakeCard={() => {}}
-        onAsk={() => {}}
-        onExplain={() => {}}
-        explainDisabled={full}
-        onCopy={() => {}}
-        onShareImage={() => {}}
-        onDelete={() => {}}
-      />,
-      { locale: 'en-XA' },
-    )
-    await expect.element(page.getByTestId('highlight-popover')).toBeInTheDocument()
+    await mountEverything(full ? { ...ITEM, note: 'Ńóţé', tags: ['ţáĝ'] } : ITEM, full, 'en-XA')
     if (full) press('highlight-popover-delete')
     await expect.element(page.getByTestId('highlight-popover-delete')).toBeInTheDocument()
     expect(untranslatedWords(visibleText(document.body))).toEqual([])

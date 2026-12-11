@@ -13,6 +13,7 @@ import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { catchDownloads } from '../../../../support/client/downloads'
 import { type TestLocale, testI18n, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
+import { timesAsIso } from '../../../../support/client/text-states'
 
 const notePage = page.getByRole('img', { name: 'Page 1 of 1' })
 /** Page `n` of a note of `total` pages, mounted near the viewport. */
@@ -2322,8 +2323,9 @@ describe('the note editor’s text', () => {
 
   it.each(EDITOR_STATES)('leaves no English in the pseudo-locale: %s', async (_state, show) => {
     await show('en-XA')
+    timesAsIso()
     /** The model's name, and the title of the notes of several pages, Ideas, which is the reader's own. */
-    expect(untranslatedWords(textWithoutDays(), ['Claude', 'Haiku', 'Ideas'])).toEqual([])
+    expect(untranslatedWords(visibleText(document.body), ['Claude', 'Haiku', 'Ideas'])).toEqual([])
   })
 
   it('says why saving stopped in the pseudo-locale, for every refusal, with its limits in the page’s locale', () => {
@@ -2379,12 +2381,3 @@ const NOTE_PROBLEMS: Exclude<NoteProblem, 'conflict'>[] = [
 /** A day written out, which Intl words in the page's locale and the device's zone: kept out of the snapshots. */
 const DAY = /\b(\d{1,2} \p{L}+ \d{4}|\p{L}+ \d{1,2}, \d{4})\b/gu
 const withoutDays = (texts: string[]) => texts.map((text) => text.replace(DAY, '‹day›'))
-
-/**
- * The page's text with each time written as its ISO timestamp: Intl writes a date with words of its own, such as a
- * month's name, which the pseudo-locale's catalogue doesn't accent.
- */
-function textWithoutDays(): string[] {
-  for (const time of document.querySelectorAll<HTMLTimeElement>('time')) time.textContent = time.dateTime
-  return visibleText(document.body)
-}

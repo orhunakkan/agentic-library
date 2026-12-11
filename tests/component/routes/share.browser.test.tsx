@@ -8,6 +8,7 @@ import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { SHARE_CACHE, SHARE_SAVED_HEADER, sharedLinkUrl } from '~/shared/share/stash'
 import { expectNoAxeViolations } from '../../support/client/axe'
 import { pageTitle, type TestLocale, untranslatedWords, visibleText } from '../../support/client/i18n'
+import { pageText } from '../../support/client/page-text'
 import { mountRoutes } from '../../support/client/router'
 
 const server = vi.hoisted(() => ({ getArticles: vi.fn<() => Promise<ArticlesState>>() }))
@@ -125,7 +126,7 @@ describe('the share page’s text', () => {
   it.each(SHARE_STATES)('reads in English as it did before translation: %s', async (_state, query) => {
     const router = await share(query)
     await expect.element(page.getByTestId('share-title')).toBeVisible()
-    expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
+    expect(pageText(router)).toMatchSnapshot()
   })
 
   it.each(SHARE_STATES)('leaves no English in the pseudo-locale: %s', async (_state, query) => {

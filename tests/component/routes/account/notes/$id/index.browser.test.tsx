@@ -5,9 +5,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { Route } from '~/routes/account/notes/$id/index'
 import type { EditorNote, NoteEditorState, NoteLinkView } from '~/shared/notes/contract'
+import type { Stroke } from '~/shared/notes/format'
 import { expectNoAxeViolations } from '../../../../../support/client/axe'
 import { pageTitle, type TestLocale, untranslatedWords, visibleText } from '../../../../../support/client/i18n'
-import { mountRoute } from '../../../../../support/client/router'
+import { mountRoute, type TestRouteContext } from '../../../../../support/client/router'
 
 const server = vi.hoisted(() => ({
   getNoteEditor: vi.fn<(options: { data: { id: string } }) => Promise<NoteEditorState>>(),
@@ -20,30 +21,31 @@ const ID = '6f1c0000-0000-4000-8000-0000000000aa'
 const PAGE_ID = '6f1c0000-0000-4000-8000-0000000000bb'
 const SIGNED_IN = { viewer: { username: 'ada' } }
 
-const open = (context: { viewer: { username: string } | null } = SIGNED_IN) =>
+const open = (context: TestRouteContext = SIGNED_IN) =>
   mountRoute(Route, '/account/notes/$id/', { sourceUrl: null }, { url: `/account/notes/${ID}`, context })
 
+const STROKE: Stroke = { tool: 'pen', color: 'ink', width: 'fine', points: [10, 10, 50] }
+
+/** What the server function answers for the note `ID`: one page with one stroke, with `note` over its fields. */
+const editorState = (note: Partial<EditorNote> = {}): NoteEditorState => ({
+  kind: 'note',
+  pageColor: 'light',
+  aiProvider: 'anthropic',
+  note: {
+    id: ID,
+    title: 'Ideas',
+    pages: [{ id: PAGE_ID, page: { version: 1, strokes: [STROKE] } }],
+    revision: 2,
+    createdAt: '2026-11-20T10:00:00.000Z',
+    updatedAt: '2026-11-29T10:00:00.000Z',
+    link: null,
+    texts: [],
+    ...note,
+  },
+})
+
 beforeEach(() => {
-  server.getNoteEditor.mockResolvedValue({
-    kind: 'note',
-    pageColor: 'light',
-    aiProvider: 'anthropic',
-    note: {
-      id: ID,
-      title: 'Ideas',
-      pages: [
-        {
-          id: PAGE_ID,
-          page: { version: 1, strokes: [{ tool: 'pen', color: 'ink', width: 'fine', points: [10, 10, 50] }] },
-        },
-      ],
-      revision: 2,
-      createdAt: '2026-11-20T10:00:00.000Z',
-      updatedAt: '2026-11-29T10:00:00.000Z',
-      link: null,
-      texts: [],
-    },
-  })
+  server.getNoteEditor.mockResolvedValue(editorState())
 })
 
 describe('the note page', () => {
@@ -83,32 +85,11 @@ describe('the note page', () => {
     /** The note was saved since, with a second stroke, and loading it again takes a moment. */
     server.getNoteEditor.mockImplementation(async () => {
       await new Promise((resolve) => setTimeout(resolve, 300))
-      return {
-        kind: 'note',
-        pageColor: 'light',
-        aiProvider: 'anthropic',
-        note: {
-          id: ID,
-          title: 'Ideas',
-          pages: [
-            {
-              id: PAGE_ID,
-              page: {
-                version: 1,
-                strokes: [
-                  { tool: 'pen', color: 'ink', width: 'fine', points: [10, 10, 50] },
-                  { tool: 'pen', color: 'ink', width: 'fine', points: [90, 90, 50] },
-                ],
-              },
-            },
-          ],
-          revision: 3,
-          createdAt: '2026-11-20T10:00:00.000Z',
-          updatedAt: '2026-11-30T10:00:00.000Z',
-          link: null,
-          texts: [],
-        },
-      }
+      return editorState({
+        pages: [{ id: PAGE_ID, page: { version: 1, strokes: [STROKE, { ...STROKE, points: [90, 90, 50] }] } }],
+        revision: 3,
+        updatedAt: '2026-11-30T10:00:00.000Z',
+      })
     })
     await router.navigate({ to: '/account/notes/$id', params: { id: ID } })
     expect(document.querySelector('[aria-label="Page 1 of 1"]')?.getAttribute('data-strokes')).toBe('2')
@@ -144,10 +125,7 @@ const TEXT_NOTE: EditorNote = {
   id: ID,
   title: 'Ŧĥé Ŵàŕ',
   pages: [
-    {
-      id: PAGE_ID,
-      page: { version: 1, strokes: [{ tool: 'pen', color: 'ink', width: 'fine', points: [10, 10, 50] }] },
-    },
+    { id: PAGE_ID, page: { version: 1, strokes: [STROKE] } },
     { id: '6f1c0000-0000-4000-8000-0000000000cc', page: { version: 1, strokes: [] } },
   ],
   revision: 2,
@@ -166,18 +144,8 @@ const NOTE_STATES: [string, Partial<EditorNote>][] = [
 ]
 
 async function openText(locale: TestLocale, over: Partial<EditorNote>): Promise<AnyRouter> {
-  server.getNoteEditor.mockResolvedValue({
-    kind: 'note',
-    pageColor: 'light',
-    aiProvider: 'anthropic',
-    note: { ...TEXT_NOTE, ...over },
-  })
-  const router = await mountRoute(
-    Route,
-    '/account/notes/$id/',
-    { sourceUrl: null },
-    { url: `/account/notes/${ID}`, context: { viewer: { username: 'ŵŕîţéŕ' }, locale } },
-  )
+  server.getNoteEditor.mockResolvedValue(editorState({ ...TEXT_NOTE, ...over }))
+  const router = await open({ viewer: { username: 'ŵŕîţéŕ' }, locale })
   await expect.element(page.getByRole('img', { name: /1/ }).first()).toHaveAttribute('data-strokes', '1')
   return router
 }

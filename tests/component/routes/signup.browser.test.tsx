@@ -6,6 +6,7 @@ import type { SignupPage } from '~/server/signup/actions'
 import type { SignupMode } from '~/shared/signup/signup'
 import { expectNoAxeViolations } from '../../support/client/axe'
 import { pageTitle, untranslatedWords, visibleText } from '../../support/client/i18n'
+import { pageText } from '../../support/client/page-text'
 import { mountRoute } from '../../support/client/router'
 
 const server = vi.hoisted(() => ({
@@ -248,7 +249,7 @@ describe('the sign-up page’s text', () => {
   it.each(STATES)('reads in English as it did before translation: %s', async (_state, state, query, mode) => {
     const router = await openSignup(state, query, mode)
     await expect.element(heading).toBeVisible()
-    expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
+    expect(pageText(router)).toMatchSnapshot()
   })
 
   it.each(STATES)('leaves no English in the pseudo-locale: %s', async (_state, state, query, mode) => {

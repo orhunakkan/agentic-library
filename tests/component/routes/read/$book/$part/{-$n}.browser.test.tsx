@@ -12,7 +12,8 @@ import { encodeSummary, SUMMARY_HEADER } from '~/shared/offline/summary'
 import { chapterFixture, metaFor } from '../../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../../fixtures/catalog'
 import { catalogueCopy, privateCopy } from '../../../../../fixtures/offline-books'
-import { pageTitle, untranslatedWords, visibleText } from '../../../../../support/client/i18n'
+import { pageTitle, untranslatedWords } from '../../../../../support/client/i18n'
+import { pageText } from '../../../../../support/client/page-text'
 import { withPlayer } from '../../../../../support/client/player'
 import { mountRoute, type TestRouteContext } from '../../../../../support/client/router'
 
@@ -237,7 +238,7 @@ const ROUTE_STATES: [string, (context: TestRouteContext) => Promise<unknown>][] 
       server.getReaderPage.mockImplementation(NO_NETWORK)
       const router = await openReader('/read/essays/history', context)
       await expect.element(page.getByTestId('reader-offline-title')).toBeVisible()
-      return { title: pageTitle(router), text: visibleText(document.body) }
+      return pageText(router)
     },
   ],
 ]

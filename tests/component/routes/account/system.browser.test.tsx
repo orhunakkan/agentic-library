@@ -6,6 +6,7 @@ import type { TaskStatusView } from '~/shared/system/tasks'
 import { expectNoAxeViolations } from '../../../support/client/axe'
 import { pageTitle, untranslatedWords, visibleText } from '../../../support/client/i18n'
 import { mountRoute, type TestRouteContext } from '../../../support/client/router'
+import { timesAsIso } from '../../../support/client/text-states'
 
 /** What getSystemPage sends: each scheduled task, with its last runs. */
 type SystemAnswer = Awaited<ReturnType<typeof import('~/server/account-functions').getSystemPage>>
@@ -114,7 +115,7 @@ describe('the System page’s text', () => {
   it.each(SYSTEM_STATES)('leaves no English in the pseudo-locale: %s', async (_state, tasks) => {
     const router = await openSystem(tasks, { ...AUDITOR, locale: 'en-XA' })
     await expect.element(page.getByTestId('system-title')).toBeVisible()
-    for (const time of document.querySelectorAll<HTMLTimeElement>('time')) time.textContent = time.dateTime
+    timesAsIso()
     /** A task's last error is what the task threw, kept as it was, in English or not. */
     for (const error of document.querySelectorAll('[data-testid="system-task-error"]')) error.textContent = ''
     expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], ['Folio'])).toEqual([])

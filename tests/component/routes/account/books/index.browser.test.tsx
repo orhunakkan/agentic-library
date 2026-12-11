@@ -479,15 +479,6 @@ const TEXT_STATES: [string, string, PageData, (() => Promise<string>)?][] = [
   ['with a shared file too large to keep', '?shared=too-large', {}, async () => 'import-pick-error'],
 ]
 
-/**
- * The page's text with each time written as its ISO value, for the pseudo-locale check: the device's time zone decides
- * a time's day.
- */
-function textWithoutTimes(): string[] {
-  timesAsIso()
-  return visibleText(document.body)
-}
-
 async function openState(query: string, data: PageData, act: (() => Promise<string>) | undefined, locale: TestLocale) {
   server.getMyBooksPage.mockResolvedValue({ ...(await server.getMyBooksPage()), ...data })
   const router = await open(query, { ...SIGNED_IN, viewer: { username: 'àðà' }, locale })
@@ -505,8 +496,9 @@ describe('My books’ text', () => {
   /** Brand names stay as they are, and so do the emailed files' extensions, which are data. */
   it.each(TEXT_STATES)('leaves no English in the pseudo-locale: %s', async (_state, query, data, act) => {
     const router = await openState(query, data, act, 'en-XA')
+    timesAsIso()
     expect(
-      untranslatedWords([pageTitle(router), ...textWithoutTimes()], ['Folio', 'Project', 'Gutenberg', 'epub']),
+      untranslatedWords([pageTitle(router), ...visibleText(document.body)], ['Folio', 'Project', 'Gutenberg', 'epub']),
     ).toEqual([])
   })
 })

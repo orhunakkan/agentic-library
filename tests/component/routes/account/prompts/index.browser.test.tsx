@@ -6,6 +6,7 @@ import { ToastProvider } from '~/client/components/Toast'
 import { Route } from '~/routes/account/prompts/index'
 import { type AskPromptsState, type AskPromptView, MAX_ASK_PROMPTS } from '~/shared/ask-prompts/prompts'
 import { pageTitle, untranslatedWords, visibleText } from '../../../../support/client/i18n'
+import { pageText } from '../../../../support/client/page-text'
 import { mountRoute, type TestRouteContext } from '../../../../support/client/router'
 
 const server = vi.hoisted(() => ({ getAskPrompts: vi.fn<() => Promise<AskPromptsState>>() }))
@@ -173,7 +174,7 @@ const ALLOWED = ['Folio', 'Anthropic', 'OpenAI']
 describe('the Prompts page’s text', () => {
   it.each(PROMPTS_STATES)('reads in English as it did before translation: %s', async (_state, show) => {
     const router = await show({})
-    expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
+    expect(pageText(router)).toMatchSnapshot()
   })
 
   it.each(PROMPTS_STATES)('leaves no English in the pseudo-locale: %s', async (_state, show) => {

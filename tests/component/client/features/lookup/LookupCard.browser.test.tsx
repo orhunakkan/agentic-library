@@ -26,6 +26,7 @@ import type { WordView } from '~/shared/vocabulary/contract'
 import type { ErrorAnswer } from '../../../../support/client/answers'
 import { type TestLocale, testI18n, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
+import { intlWords } from '../../../../support/client/text-states'
 
 /** Which model and key the reader has, as the server function reports it. The card asks for it when it first opens. */
 const setupMock = vi.hoisted(() => ({ getAskSetup: vi.fn<() => Promise<Setup>>() }))
@@ -1240,7 +1241,7 @@ const KEPT = [
   'Claude',
   'Opus',
   'de',
-  ...translateOptionsIn('en-XA').flatMap((option) => option.label.match(/\p{L}+/gu) ?? []),
+  ...intlWords(...translateOptionsIn('en-XA').map((option) => option.label)),
 ]
 
 describe('the lookup card’s text', () => {

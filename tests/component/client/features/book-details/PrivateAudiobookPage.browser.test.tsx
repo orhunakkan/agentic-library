@@ -13,6 +13,7 @@ import { BOOK_ID, EBOOK_ID, privateAudiobook } from '../../../../fixtures/privat
 import { clearAudioCopies, keepAudioCopy } from '../../../../support/client/audio-copies'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { pageTitle, untranslatedWords, visibleText } from '../../../../support/client/i18n'
+import { pageText } from '../../../../support/client/page-text'
 import { playAtOnce, withPlayer } from '../../../../support/client/player'
 import { mountRoute } from '../../../../support/client/router'
 import { accented, settleCovers } from '../../../../support/client/text-states'
@@ -490,7 +491,7 @@ describe('the private audiobook page’s text', () => {
 
   it.each(STATES)('records the English: %s', async (_state, state) => {
     const router = await openState(state, (text) => text)
-    expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
+    expect(pageText(router)).toMatchSnapshot()
   })
 
   it.each(STATES)('leaves no English in the pseudo-locale: %s', async (_state, state) => {

@@ -5,9 +5,11 @@ import { page } from 'vitest/browser'
 import { Route } from '~/routes/account/users/index'
 import type { AdminUserView, InviteView } from '~/shared/admin/users'
 import { formatShortDate } from '~/shared/i18n/intl-format'
+import { answer } from '../../../../support/client/answers'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { pageTitle, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountRoute, type TestRouteContext } from '../../../../support/client/router'
+import { timesAsIso } from '../../../../support/client/text-states'
 
 /** What getUsersPage sends: every account, the open invites, sign-up's mode and what the viewer may change. */
 type UsersAnswer = Awaited<ReturnType<typeof import('~/server/account-functions').getUsersPage>>
@@ -132,14 +134,6 @@ const TEXT_INVITES: InviteView[] = [
 const ADMIN_VIEWER: TestRouteContext = { viewer: { username: 'bōss', role: 'admin' } }
 const AUDITOR_VIEWER: TestRouteContext = { viewer: { username: 'rēadēr', role: 'auditor' } }
 
-/** An answer from a user or invite endpoint, as `src/server/admin/actions.ts` and `invites.ts` send it. */
-const answer = (status: number, body: Record<string, unknown>) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-
-/** The endpoints answer each request with `body`, at `status`. */
-const answerWith = (status: number, body: Record<string, unknown>) =>
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => answer(status, body))
-
 /** The element with `key` among those `testId` marks that a reader can see, as a locator to act on. */
 function visibleKeyed(testId: string, key: string) {
   const element = page
@@ -218,7 +212,7 @@ const USERS_STATES: [string, (context: TestRouteContext) => Promise<AnyRouter>][
     'adding a user whose name is taken',
     (context) =>
       adminThen(context, async () => {
-        answerWith(409, { error: 'taken' })
+        answer(409, { error: 'taken' })
         await page.getByTestId('users-add').click()
         await page.getByTestId('add-user-username').fill('ādā')
         await page.getByTestId('add-user-confirm').click()
@@ -245,7 +239,7 @@ const USERS_STATES: [string, (context: TestRouteContext) => Promise<AnyRouter>][
     'a new password',
     (context) =>
       adminThen(context, async () => {
-        answerWith(200, { user: TEXT_USERS[0], password: 'ūñgūēśśāblē-pāśśwōrd' })
+        answer(200, { user: TEXT_USERS[0], password: 'ūñgūēśśāblē-pāśśwōrd' })
         await chooseAction('ādā', 'reset-password')
         await page.getByTestId('user-action-confirm').click()
         await expect.element(page.getByTestId('user-password')).toBeVisible()
@@ -271,7 +265,7 @@ const USERS_STATES: [string, (context: TestRouteContext) => Promise<AnyRouter>][
     'an invite link',
     (context) =>
       adminThen(context, async () => {
-        answerWith(201, {
+        answer(201, {
           invite: { ...OPEN_INVITE, id: '2d9f8e4a-5b7c-4e3f-9a0b-9c8b7a6f5e4d', note: null, by: 'bōss' },
           link: 'https://ēxāmplē.ōrg/signup?invite=ābc',
         })
@@ -292,7 +286,7 @@ const USERS_STATES: [string, (context: TestRouteContext) => Promise<AnyRouter>][
     'a change made',
     (context) =>
       adminThen(context, async () => {
-        answerWith(200, { user: { ...TEXT_USERS[3], status: 'active', lockedUntil: null } })
+        answer(200, { user: { ...TEXT_USERS[3], status: 'active', lockedUntil: null } })
         await chooseAction('rēadēr', 'unlock')
         await expect.element(page.getByTestId('users-status')).toBeVisible()
       }),
@@ -301,7 +295,7 @@ const USERS_STATES: [string, (context: TestRouteContext) => Promise<AnyRouter>][
     'signed out during a change',
     (context) =>
       adminThen(context, async () => {
-        answerWith(401, { error: 'signed_out' })
+        answer(401, { error: 'signed_out' })
         await chooseAction('rēadēr', 'sign-out')
         await expect.element(page.getByTestId('users-sign-in')).toBeVisible()
       }),
@@ -326,7 +320,8 @@ describe('the Users page’s text', () => {
 
   it.each(USERS_STATES)('leaves no English in the pseudo-locale: %s', async (_state, show) => {
     const router = await show({ locale: 'en-XA' })
-    expect(untranslatedWords([pageTitle(router), ...textWithoutTimes()], ['Folio'])).toEqual([])
+    timesAsIso()
+    expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], ['Folio'])).toEqual([])
   })
 
   it('writes an invite’s expiry in the page’s locale', async () => {
@@ -351,12 +346,3 @@ describe('the Users page’s text', () => {
     await expect.element(page.getByTestId('invite').first().getByRole('time')).toHaveTextContent('5 Sep 2026')
   })
 })
-
-/**
- * The page's text with every time written as its ISO timestamp. Intl writes a date in the page's locale with words of
- * its own, such as a month's name, which the pseudo-locale's catalogue doesn't accent.
- */
-function textWithoutTimes(): string[] {
-  for (const time of document.querySelectorAll<HTMLTimeElement>('time')) time.textContent = time.dateTime
-  return visibleText(document.body)
-}

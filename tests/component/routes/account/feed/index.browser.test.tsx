@@ -5,6 +5,7 @@ import { Route } from '~/routes/account/feed/index'
 import type { FeedItemView, FeedProblem, FeedState, FeedView } from '~/shared/feeds/contract'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { pageTitle, type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
+import { pageText } from '../../../../support/client/page-text'
 import { mountRoute } from '../../../../support/client/router'
 import { timesAsIso } from '../../../../support/client/text-states'
 
@@ -123,20 +124,15 @@ async function openFeed(query: string, state: FeedState, locale: TestLocale = 'e
   return router
 }
 
-/** The page's text with each time written as its ISO value, as `timesAsIso` explains. */
-function textWithoutTimes(): string[] {
-  timesAsIso()
-  return visibleText(document.body)
-}
-
 describe('the Feed page’s text', () => {
   it.each(STATES)('reads in English as it did before translation: %s', async (_state, query, state) => {
     const router = await openFeed(query, state)
-    expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
+    expect(pageText(router)).toMatchSnapshot()
   })
 
   it.each(STATES)('leaves no English in the pseudo-locale: %s', async (_state, query, state) => {
     const router = await openFeed(query, state, 'en-XA')
-    expect(untranslatedWords([pageTitle(router), ...textWithoutTimes()], ['Folio'])).toEqual([])
+    timesAsIso()
+    expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], ['Folio'])).toEqual([])
   })
 })

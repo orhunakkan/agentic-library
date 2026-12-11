@@ -421,12 +421,6 @@ async function showState(act: () => Promise<string>, before?: () => void, locale
   await expect.element(page.getByTestId(await act())).toBeVisible()
 }
 
-/** The page's text with each time written as its ISO value, as `timesAsIso` explains. */
-function textWithoutTimes(): string[] {
-  timesAsIso()
-  return visibleText(document.body)
-}
-
 describe('FeedPage’s text', () => {
   it.each(TEXT_STATES)('reads in English as it did before translation: %s', async (_state, act, before) => {
     await showState(act, before)
@@ -435,6 +429,7 @@ describe('FeedPage’s text', () => {
 
   it.each(TEXT_STATES)('leaves no English in the pseudo-locale: %s', async (_state, act, before) => {
     await showState(act, before, 'en-XA')
-    expect(untranslatedWords(textWithoutTimes(), ['Folio'])).toEqual([])
+    timesAsIso()
+    expect(untranslatedWords(visibleText(document.body), ['Folio'])).toEqual([])
   })
 })

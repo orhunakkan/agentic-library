@@ -6,7 +6,9 @@ import { Route } from '~/routes/account/notes/index'
 import type { NotesListState } from '~/shared/notes/contract'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { pageTitle, type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
+import { pageText } from '../../../../support/client/page-text'
 import { mountRoute } from '../../../../support/client/router'
+import { timesAsIso } from '../../../../support/client/text-states'
 
 const server = vi.hoisted(() => ({
   getNotesList: vi.fn<(options: { data: { q: string | null } }) => Promise<NotesListState>>(),
@@ -193,24 +195,16 @@ async function openText(locale: TestLocale, notes: NotesListState['notes'], quer
   )
 }
 
-/**
- * The page's text with each time written as its ISO timestamp: Intl writes a date with words of its own, such as a
- * month's name, which the pseudo-locale's catalogue doesn't accent.
- */
-function textWithoutTimes(): string[] {
-  for (const time of document.querySelectorAll<HTMLTimeElement>('time')) time.textContent = time.dateTime
-  return visibleText(document.body)
-}
-
 describe('the notes page’s text', () => {
   it.each(LIST_STATES)('reads in English as it did before translation: %s', async (_state, show) => {
     const router = await show('en')
-    expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
+    expect(pageText(router)).toMatchSnapshot()
   })
 
   it.each(LIST_STATES)('leaves no English in the pseudo-locale: %s', async (_state, show) => {
     const router = await show('en-XA')
-    expect(untranslatedWords([pageTitle(router), ...textWithoutTimes()], ['Folio', 'AI'])).toEqual([])
+    timesAsIso()
+    expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], ['Folio', 'AI'])).toEqual([])
   })
 
   it('writes when each note was edited, and an untitled note’s day, in the page’s locale', async () => {

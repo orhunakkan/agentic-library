@@ -12,6 +12,7 @@ import type { SignupMode } from '~/shared/signup/signup'
 import { BOOK_ID } from '../../fixtures/private-books'
 import { expectNoAxeViolations } from '../../support/client/axe'
 import { pageTitle, untranslatedWords, visibleText } from '../../support/client/i18n'
+import { pageText } from '../../support/client/page-text'
 import { mountRoute, type TestRouteContext } from '../../support/client/router'
 
 /** What getSignInAvailable sends: whether sign-in, mail and sign-up are set up on this server. */
@@ -238,7 +239,7 @@ describe('the sign-in page’s text', () => {
     const router = await openLogin(query, available)
     await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
     if (available.signIn) await expect.element(page.getByTestId('passkey-sign-in')).toBeVisible()
-    expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
+    expect(pageText(router)).toMatchSnapshot()
   })
 
   it.each(STATES)('leaves no English in the pseudo-locale: %s', async (_state, query, available) => {

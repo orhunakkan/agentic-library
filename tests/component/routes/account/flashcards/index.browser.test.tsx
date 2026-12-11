@@ -64,6 +64,23 @@ function open(query = '', context: TestRouteContext = SIGNED_IN) {
   return mountRoute(Route, '/account/flashcards/', { sourceUrl: null }, { url: `/account/flashcards${query}`, context })
 }
 
+/** Writes a new card and saves it, and waits for the problem the server's answer is shown as. */
+async function saveRefusedCard() {
+  await page.getByTestId('flashcards-new').click()
+  await page.getByTestId('card-editor-front').fill('Ƒŕóñţ')
+  await page.getByTestId('card-editor-back').fill('Ɓáçķ')
+  await page.getByTestId('card-editor-save').click()
+  await expect.element(page.getByTestId('card-editor-problem')).toBeVisible()
+}
+
+/** Opens a book's flashcards with `answer` from the loader, once its heading shows. */
+async function openBook(answer: BookAnswer, context?: TestRouteContext) {
+  server.getBookFlashcards.mockResolvedValue(answer)
+  const router = await open('?book=walden', context)
+  await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+  return router
+}
+
 /** The book page's states past its first render, each reached by the reader's clicks. */
 const BOOK_STEPS: Record<string, () => Promise<void>> = {
   'as it opens': async () => {},
@@ -97,11 +114,7 @@ const BOOK_STEPS: Record<string, () => Promise<void>> = {
   },
   'a new card refused': async () => {
     fetchSpy.mockResolvedValue(json(409, { error: 'quota', scope: 'book' }))
-    await page.getByTestId('flashcards-new').click()
-    await page.getByTestId('card-editor-front').fill('Ƒŕóñţ')
-    await page.getByTestId('card-editor-back').fill('Ɓáçķ')
-    await page.getByTestId('card-editor-save').click()
-    await expect.element(page.getByTestId('card-editor-problem')).toBeVisible()
+    await saveRefusedCard()
   },
   'editing a card': async () => {
     await page.getByTestId('flashcards-card-edit').first().click()
@@ -126,51 +139,49 @@ const SAVE_REFUSALS: [problem: string, status: number, body: unknown][] = [
   ['failed', 500, { error: 'failed' }],
 ]
 
+/** The list of books with cards, and each notice it shows over it. */
+const LIST_STATES = [
+  ['no cards', [], undefined],
+  ['books with cards', [WÁĻĐÉŃ, ÉŚŚÁÝŚ, ĜÓŃÉ], undefined],
+  ...(['deleted-book', 'missing', 'invalid', 'unavailable'] as const).map(
+    (status) => [`notice ${status}`, [WÁĻĐÉŃ], status] as const,
+  ),
+] as const
+
+/** A book whose cards leave nothing to review. */
+const QUIET_BOOKS: [string, BookAnswer][] = [
+  ['no cards', { ...BOOK, cards: [], due: [] }],
+  ['nothing due', { ...BOOK, cards: [LATER], due: [] }],
+]
+
+/** Opens the list of `books`, with the notice for `status` if any, once its heading shows. */
+async function openList(books: readonly FlashcardBookSummary[], status?: string, context?: TestRouteContext) {
+  server.getFlashcardBooks.mockResolvedValue({ kind: 'books', books: [...books] })
+  const router = await open(status ? `?status=${status}` : '', context)
+  await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+  return router
+}
+
 describe('the flashcards page’s text', () => {
-  it.each([
-    ['no cards', [], undefined],
-    ['books with cards', [WÁĻĐÉŃ, ÉŚŚÁÝŚ, ĜÓŃÉ], undefined],
-    ...(['deleted-book', 'missing', 'invalid', 'unavailable'] as const).map(
-      (status) => [`notice ${status}`, [WÁĻĐÉŃ], status] as const,
-    ),
-  ] as const)('reads in English as it did before translation: %s', async (_state, books, status) => {
-    server.getFlashcardBooks.mockResolvedValue({ kind: 'books', books: [...books] })
-    const router = await open(status ? `?status=${status}` : '')
-    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
-    expect(pageText(router)).toMatchSnapshot()
+  it.each(LIST_STATES)('reads in English as it did before translation: %s', async (_state, books, status) => {
+    expect(pageText(await openList(books, status))).toMatchSnapshot()
   })
 
   it.each(Object.keys(BOOK_STEPS))('reads in English as it did before translation: a book, %s', async (step) => {
-    server.getBookFlashcards.mockResolvedValue(BOOK)
-    const router = await open('?book=walden')
-    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    const router = await openBook(BOOK)
     await BOOK_STEPS[step]?.()
     expect(pageText(router)).toMatchSnapshot()
   })
 
-  it('reads in English as it did before translation: a book with no cards', async () => {
-    server.getBookFlashcards.mockResolvedValue({ ...BOOK, cards: [], due: [] })
-    const router = await open('?book=walden')
-    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
-    expect(pageText(router)).toMatchSnapshot()
-  })
-
-  it('reads in English as it did before translation: a book with nothing due', async () => {
-    server.getBookFlashcards.mockResolvedValue({ ...BOOK, cards: [LATER], due: [] })
-    const router = await open('?book=walden')
-    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
-    expect(pageText(router)).toMatchSnapshot()
+  it.each(QUIET_BOOKS)('reads in English as it did before translation: a book with %s', async (_state, answer) => {
+    expect(pageText(await openBook(answer))).toMatchSnapshot()
   })
 
   it.each(SAVE_REFUSALS)('says each save problem in English as before: %s', async (_problem, status, body) => {
     fetchSpy.mockResolvedValue(json(status, body))
     server.getBookFlashcards.mockResolvedValue(BOOK)
     await open('?book=walden')
-    await page.getByTestId('flashcards-new').click()
-    await page.getByTestId('card-editor-front').fill('Ƒŕóñţ')
-    await page.getByTestId('card-editor-back').fill('Ɓáçķ')
-    await page.getByTestId('card-editor-save').click()
-    await expect.element(page.getByTestId('card-editor-problem')).toBeVisible()
+    await saveRefusedCard()
     expect(page.getByTestId('card-editor-problem').element().textContent).toMatchSnapshot()
   })
 })
@@ -180,46 +191,25 @@ const shownWords = (router: Awaited<ReturnType<typeof open>>) =>
   untranslatedWords([pageTitle(router), ...visibleText(document.body)], ['Folio', 'Anki'])
 
 describe('the flashcards page in the pseudo-locale', () => {
-  it.each([
-    ['no cards', [], undefined],
-    ['books with cards', [WÁĻĐÉŃ, ÉŚŚÁÝŚ, ĜÓŃÉ], undefined],
-    ...(['deleted-book', 'missing', 'invalid', 'unavailable'] as const).map(
-      (status) => [`notice ${status}`, [WÁĻĐÉŃ], status] as const,
-    ),
-  ] as const)('leaves no English: %s', async (_state, books, status) => {
-    server.getFlashcardBooks.mockResolvedValue({ kind: 'books', books: [...books] })
-    const router = await open(status ? `?status=${status}` : '', PSEUDO)
-    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
-    expect(shownWords(router)).toEqual([])
+  it.each(LIST_STATES)('leaves no English: %s', async (_state, books, status) => {
+    expect(shownWords(await openList(books, status, PSEUDO))).toEqual([])
   })
 
   it.each(Object.keys(BOOK_STEPS))('leaves no English: a book, %s', async (step) => {
-    server.getBookFlashcards.mockResolvedValue(BOOK)
-    const router = await open('?book=walden', PSEUDO)
-    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    const router = await openBook(BOOK, PSEUDO)
     await BOOK_STEPS[step]?.()
     expect(shownWords(router)).toEqual([])
   })
 
-  it.each([
-    ['no cards', { ...BOOK, cards: [], due: [] }],
-    ['nothing due', { ...BOOK, cards: [LATER], due: [] }],
-  ])('leaves no English: a book with %s', async (_state, answer) => {
-    server.getBookFlashcards.mockResolvedValue(answer)
-    const router = await open('?book=walden', PSEUDO)
-    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
-    expect(shownWords(router)).toEqual([])
+  it.each(QUIET_BOOKS)('leaves no English: a book with %s', async (_state, answer) => {
+    expect(shownWords(await openBook(answer, PSEUDO))).toEqual([])
   })
 
   it.each(SAVE_REFUSALS)('leaves no English in a save problem: %s', async (_problem, status, body) => {
     fetchSpy.mockResolvedValue(json(status, body))
     server.getBookFlashcards.mockResolvedValue(BOOK)
     await open('?book=walden', PSEUDO)
-    await page.getByTestId('flashcards-new').click()
-    await page.getByTestId('card-editor-front').fill('Ƒŕóñţ')
-    await page.getByTestId('card-editor-back').fill('Ɓáçķ')
-    await page.getByTestId('card-editor-save').click()
-    await expect.element(page.getByTestId('card-editor-problem')).toBeVisible()
+    await saveRefusedCard()
     expect(untranslatedWords(visibleText(document.body), ['Folio', 'Anki'])).toEqual([])
   })
 })

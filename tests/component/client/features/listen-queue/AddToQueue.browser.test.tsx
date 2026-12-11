@@ -8,7 +8,8 @@ import { QueueShelf } from '~/client/features/listen-queue/QueueShelf'
 import { listenQueue } from '~/client/features/listen-queue/use-listen-queue'
 import { isObject } from '~/shared/lib/json-shape'
 import type { QueueAnswer, QueueErrorAnswer, QueueItem, QueueState } from '~/shared/listen-queue/contract'
-import { pageTitle, untranslatedWords, visibleText } from '../../../../support/client/i18n'
+import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
+import { pageText } from '../../../../support/client/page-text'
 import { mountAt } from '../../../../support/client/router'
 import { accented } from '../../../../support/client/text-states'
 
@@ -184,7 +185,7 @@ describe('the queue buttons’ text', () => {
 
   it.each(STATES)('records the English: %s', async (_state, state) => {
     const router = await openState(state, (text) => text)
-    expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
+    expect(pageText(router)).toMatchSnapshot()
   })
 
   it.each(STATES)('leaves no English in the pseudo-locale: %s', async (_state, state) => {

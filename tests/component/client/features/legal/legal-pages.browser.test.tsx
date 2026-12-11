@@ -10,7 +10,9 @@ import type { SiteContact } from '~/server/config'
 import { BASES, ENGINE_SOFTWARE, FOLIO_VOICES, LICENCES } from '~/shared/read-aloud/folio-voices'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { pageTitle, type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
+import { pageText } from '../../../../support/client/page-text'
 import { mountRoute } from '../../../../support/client/router'
+import { intlWords, timesAsIso } from '../../../../support/client/text-states'
 
 /** The legal pages load the site contact from a server function; here it answers with a fixed address. */
 const server = vi.hoisted(() => ({
@@ -427,20 +429,11 @@ async function openLegal(
 }
 
 /**
- * The page's text with every date written as its ISO day. Intl writes a date in the page's locale with words of its
- * own, such as a month's name, which the pseudo-locale's catalogue doesn't accent.
- */
-function textWithoutDates(): string[] {
-  for (const time of document.querySelectorAll<HTMLTimeElement>('time')) time.textContent = time.dateTime
-  return visibleText(document.body)
-}
-
-/**
  * What the pages show as it is in every language: the site's name (in capitals as the eyebrow) and its owner's, the
  * contact, and the credits' data (each voice's name, language, dataset and licence, and each piece of software's name
  * and licence), which are names.
  */
-const LEGAL_DATA = [
+const LEGAL_DATA = intlWords(
   'Folio FOLIO Orhun Akkan agenticlibrary app notices example org https contact',
   'third party licenses txt',
   ...FOLIO_VOICES.flatMap((voice) => [
@@ -456,16 +449,17 @@ const LEGAL_DATA = [
     software.licence.name,
     ...software.parts.map((part) => part.name),
   ]),
-].flatMap((text) => text.match(/\p{L}+/gu) ?? [])
+)
 
 describe('the legal pages’ text', () => {
   it.each(LEGAL_STATES)('reads in English as it did before translation: %s', async (_state, state) => {
     const router = await openLegal('en', state)
-    expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
+    expect(pageText(router)).toMatchSnapshot()
   })
 
   it.each(LEGAL_STATES)('leaves no English in the pseudo-locale: %s', async (_state, state) => {
     const router = await openLegal('en-XA', state)
-    expect(untranslatedWords([pageTitle(router), ...textWithoutDates()], LEGAL_DATA)).toEqual([])
+    timesAsIso()
+    expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], LEGAL_DATA)).toEqual([])
   })
 })

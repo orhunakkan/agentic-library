@@ -4,6 +4,7 @@ import { page } from 'vitest/browser'
 import { Route } from '~/routes/account/books/index'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { pageTitle, type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
+import { pageText } from '../../../../support/client/page-text'
 import { mountRoute } from '../../../../support/client/router'
 
 /**
@@ -68,7 +69,7 @@ describe('My books’ text before the importer runs', () => {
     'reads in English: %s (recorded after translation, checked against the earlier code)',
     async (_state, running, shown) => {
       const router = await open(running, shown, 'en')
-      expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
+      expect(pageText(router)).toMatchSnapshot()
     },
   )
 
