@@ -39,6 +39,14 @@ msgstr ""
 msgid "{sessions, plural, =0 {No sessions} one {# session} other {# sessions}}"
 msgstr ""
 
+#: src/client/features/ratings/rating-text.ts
+msgid "{stars, plural, one {# star} other {# stars}}"
+msgstr ""
+
+#: src/client/features/ratings/rating-text.ts
+msgid "{stars} out of 5"
+msgstr ""
+
 #: src/client/features/admin/role-names.ts
 msgid "{username} is now a member."
 msgstr ""
@@ -336,6 +344,10 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
+#: src/client/features/reading-status/status-text.ts
+msgid "Ch. {chapter} · p. {page}"
+msgstr ""
+
 #: src/routes/reset-password.tsx
 msgid "Change password"
 msgstr ""
@@ -368,6 +380,10 @@ msgstr ""
 msgid "Clear filters"
 msgstr ""
 
+#: src/client/features/ratings/rating-text.ts
+msgid "Clear rating"
+msgstr ""
+
 #: src/routes/reset-password.tsx
 msgid "Confirm new password"
 msgstr ""
@@ -390,6 +406,14 @@ msgstr ""
 
 #: src/client/features/passkeys/passkey-problems.ts
 msgid "Couldn’t reach Folio. Check your connection and try again."
+msgstr ""
+
+#: src/client/features/ratings/rating-text.ts
+msgid "Couldn’t save your rating. Try again."
+msgstr ""
+
+#: src/client/features/reading-status/status-text.ts
+msgid "Couldn’t save your reading status. Try again."
 msgstr ""
 
 #: src/routes/signup.tsx
@@ -423,6 +447,10 @@ msgstr ""
 
 #: src/routes/account/activity.tsx
 msgid "Detail"
+msgstr ""
+
+#: src/client/features/reading-status/status-text.ts
+msgid "Did not finish"
 msgstr ""
 
 #: src/client/features/admin/admin-client.ts
@@ -556,6 +584,22 @@ msgstr ""
 
 #: src/routes/account/activity.tsx
 msgid "Filter"
+msgstr ""
+
+#: src/client/features/reading-status/status-text.ts
+msgid "Finished"
+msgstr ""
+
+#: src/client/features/reading-status/status-text.ts
+msgid "Finished · {reads, plural, one {read # time} other {read # times}}"
+msgstr ""
+
+#: src/client/features/reading-status/status-text.ts
+msgid "Finished {date}"
+msgstr ""
+
+#: src/client/features/reading-status/status-text.ts
+msgid "Finished {date} · {reads, plural, one {read # time} other {read # times}}"
 msgstr ""
 
 #: src/client/components/AccountMenu.tsx
@@ -806,8 +850,16 @@ msgstr ""
 msgid "No open invites."
 msgstr ""
 
+#: src/client/features/reading-status/status-text.ts
+msgid "No status"
+msgstr ""
+
 #: src/client/features/admin/UsersList.tsx
 msgid "None"
+msgstr ""
+
+#: src/client/features/ratings/rating-text.ts
+msgid "Not rated yet"
 msgstr ""
 
 #: src/client/features/admin/task-text.ts
@@ -848,6 +900,10 @@ msgstr ""
 
 #: src/client/features/passkeys/PasskeySignIn.tsx
 msgid "or"
+msgstr ""
+
+#: src/client/features/reading-status/status-text.ts
+msgid "p. {page}"
 msgstr ""
 
 #: src/client/features/admin/activity-names.ts
@@ -901,6 +957,18 @@ msgstr ""
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
 msgid "Prompts"
+msgstr ""
+
+#: src/client/features/reading-status/status-text.ts
+msgid "Read again"
+msgstr ""
+
+#: src/client/features/reading-status/status-text.ts
+msgid "Reading"
+msgstr ""
+
+#: src/client/features/reading-status/status-text.ts
+msgid "Reading again"
 msgstr ""
 
 #: src/routes/signup.tsx
@@ -1004,6 +1072,7 @@ msgid "Shown only this once. Send it to them privately; they can change it on th
 msgstr ""
 
 #: src/client/components/AccountMenu.tsx
+#: src/client/components/SignInAgain.tsx
 #: src/client/features/admin/ConfirmDialog.tsx
 #: src/routes/login.tsx
 #: src/routes/signup.tsx
@@ -1084,12 +1153,25 @@ msgid "Stats"
 msgstr ""
 
 #: src/client/features/admin/UsersList.tsx
+#: src/client/features/reading-status/status-text.ts
 msgid "Status"
+msgstr ""
+
+#: src/client/features/reading-status/status-text.ts
+msgid "Stopped"
+msgstr ""
+
+#: src/client/features/reading-status/BookStatus.tsx
+msgid "Stopped at <0>{place}</0>"
 msgstr ""
 
 #: src/client/features/account/ui.tsx
 #: src/routes/account/system.tsx
 msgid "System"
+msgstr ""
+
+#: src/client/features/reading-status/status-text.ts
+msgid "That book isn’t finished any more. Reload the page to see its status."
 msgstr ""
 
 #: src/routes/account/activity.tsx
@@ -1148,6 +1230,11 @@ msgstr ""
 msgid "They are signed out everywhere. You’ll see the new password once."
 msgstr ""
 
+#: src/client/features/ratings/rating-text.ts
+#: src/client/features/reading-status/status-text.ts
+msgid "This book is no longer available."
+msgstr ""
+
 #: src/client/features/account/sign-in-text.ts
 msgid "This link has expired or was already used."
 msgstr ""
@@ -1158,6 +1245,10 @@ msgstr ""
 
 #: src/routes/account/activity.tsx
 msgid "To"
+msgstr ""
+
+#: src/client/features/reading-status/status-text.ts
+msgid "To read"
 msgstr ""
 
 #: src/client/features/admin/activity-names.ts
@@ -1344,6 +1435,23 @@ msgstr ""
 
 #: src/routes/login.tsx
 msgid "Your password has been changed and every session signed out. Sign in with the new one."
+msgstr ""
+
+#: src/client/features/ratings/rating-text.ts
+msgid "Your rating"
+msgstr ""
+
+#: src/client/features/ratings/rating-text.ts
+msgid "Your rating couldn’t be loaded."
+msgstr ""
+
+#: src/client/features/reading-status/status-text.ts
+msgid "Your reading status can’t be loaded right now."
+msgstr ""
+
+#: src/client/features/ratings/rating-text.ts
+#: src/client/features/reading-status/status-text.ts
+msgid "Your session ended."
 msgstr ""
 
 #: src/client/features/admin/admin-client.ts

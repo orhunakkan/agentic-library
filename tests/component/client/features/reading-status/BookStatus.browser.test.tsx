@@ -1,3 +1,4 @@
+import '~/client/styles/app.css'
 import type { AnyRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
@@ -5,7 +6,9 @@ import { page, userEvent } from 'vitest/browser'
 import { BookStatus } from '~/client/features/reading-status/BookStatus'
 import { isObject } from '~/shared/lib/json-shape'
 import type { BookStatusState, StatusView } from '~/shared/reading-status/status'
+import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
+import { intlWords } from '../../../../support/client/text-states'
 
 /** The reader's note of a finish this visit, which a book leaving Finished must forget so its end finishes it again. */
 const finish = vi.hoisted(() => ({ forgetFinished: vi.fn<(book: string) => void>() }))
@@ -204,5 +207,43 @@ describe('BookStatus', () => {
     await expect.element(select).toHaveValue('to_read')
     await userEvent.click(page.getByRole('button', { name: 'Load the same again' }))
     await expect.element(select).toHaveValue('to_read')
+  })
+})
+
+describe('the reading status in the pseudo-locale', () => {
+  it('leaves no English in the menu, the finish line, Read again, or a refusal with its Sign in link', async () => {
+    fetchSpy.mockResolvedValueOnce(answer(401, { error: 'signed_out' }))
+    await mountAt(`/library/novels/${SLUG}`, <BookStatus slug={SLUG} status={ready({ ...FINISHED, reads: 3 })} />, {
+      viewer: { username: 'ada' },
+      locale: 'en-XA',
+    })
+    await userEvent.click(readAgain)
+    await expect.element(page.getByTestId('book-status-sign-in')).toBeVisible()
+    const date = new Date(THIRD).toLocaleDateString('en-XA', { day: 'numeric', month: 'short', year: 'numeric' })
+    expect(untranslatedWords(visibleText(document.body), intlWords(date))).toEqual([])
+  })
+
+  it.each([
+    [
+      'stopped at a place',
+      { status: 'did_not_finish', reads: 0, finishedAt: null, stopped: { label: 'Ch. 2 · p. 3', href: '/read/x' } },
+    ],
+    ['stopped', { status: 'did_not_finish', reads: 0, finishedAt: null, stopped: null }],
+    ['reading again', { status: 'reading', reads: 1, finishedAt: THIRD, stopped: null }],
+  ] satisfies [string, StatusView][])('leaves no English when %s', async (_state, view) => {
+    await mountAt(`/library/novels/${SLUG}`, <BookStatus slug={SLUG} status={ready(view)} />, {
+      viewer: { username: 'ada' },
+      locale: 'en-XA',
+    })
+    await expect.element(line).toBeVisible()
+    expect(untranslatedWords(visibleText(document.body))).toEqual([])
+  })
+
+  it('leaves no English when the status can’t be loaded', async () => {
+    await mountAt(`/library/novels/${SLUG}`, <BookStatus slug={SLUG} status={{ state: 'unavailable' }} />, {
+      locale: 'en-XA',
+    })
+    await expect.element(page.getByTestId('book-status-unavailable')).toBeVisible()
+    expect(untranslatedWords(visibleText(document.body))).toEqual([])
   })
 })

@@ -1,6 +1,11 @@
+/**
+ * No app.css here: with it, each star's radio is visually hidden under its icon, which takes the clicks these tests
+ * send to the radio. The stars' text is all on show without it, so the pseudo-locale checks read it the same.
+ */
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { BookRating } from '~/client/features/ratings/BookRating'
+import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 
 const SLUG = 'emma'
@@ -40,5 +45,26 @@ describe('BookRating', () => {
     await userEvent.click(page.getByRole('radio', { name: '4 stars' }))
     await expect.element(page.getByTestId('book-rating-error')).toBeVisible()
     expect(invalidate).not.toHaveBeenCalled()
+  })
+})
+
+describe('BookRating in the pseudo-locale', () => {
+  it('leaves no English in the stars, the rating, Clear rating and a refusal with its Sign in link', async () => {
+    await mountAt(`/library/novels/${SLUG}`, <BookRating slug={SLUG} rating={{ state: 'ready', stars: 2 }} />, {
+      viewer: { username: 'ada' },
+      locale: 'en-XA',
+    })
+    fetchSpy.mockResolvedValueOnce(answer(401, { error: 'signed_out' }))
+    await userEvent.click(page.getByTestId('book-rating-star').nth(3))
+    await expect.element(page.getByTestId('book-rating-sign-in')).toBeVisible()
+    expect(untranslatedWords(visibleText(document.body))).toEqual([])
+  })
+
+  it('leaves no English when the rating can’t be loaded', async () => {
+    await mountAt(`/library/novels/${SLUG}`, <BookRating slug={SLUG} rating={{ state: 'unavailable' }} />, {
+      locale: 'en-XA',
+    })
+    await expect.element(page.getByTestId('book-rating-unavailable')).toBeVisible()
+    expect(untranslatedWords(visibleText(document.body))).toEqual([])
   })
 })
