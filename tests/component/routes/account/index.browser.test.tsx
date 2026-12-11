@@ -7,6 +7,7 @@ import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { privateAudiobook } from '../../../fixtures/private-books'
 import { clearAudioCopies, keepAudioCopy } from '../../../support/client/audio-copies'
 import { expectNoAxeViolations } from '../../../support/client/axe'
+import { pageTitle, untranslatedWords, visibleText } from '../../../support/client/i18n'
 import { pageText, shownText } from '../../../support/client/page-text'
 import { mountRoute, type TestRouteContext } from '../../../support/client/router'
 
@@ -22,7 +23,8 @@ const SIGNED_IN: TestRouteContext = { viewer: { username: 'ada' } }
 
 const THIS_DEVICE = {
   current: true,
-  device: 'Chrome on Linux',
+  browser: 'Chrome',
+  os: 'Linux',
   ip: '203.0.113.7',
   createdAt: '2026-03-01T09:00:00Z',
   lastSeenAt: '2026-03-14T12:00:00Z',
@@ -30,7 +32,8 @@ const THIS_DEVICE = {
 const PHONE = {
   ...THIS_DEVICE,
   current: false,
-  device: 'Safari on iPhone',
+  browser: 'Safari',
+  os: 'iPhone',
   ip: null,
   createdAt: '2026-02-01T09:00:00Z',
 }
@@ -645,9 +648,7 @@ const STATES: [state: string, query: string, account: Partial<AccountAnswer>, co
 /** Waits for the page, and for the Passkeys section, which learns in an effect whether the browser makes passkeys. */
 async function settled() {
   await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
-  await expect
-    .poll(() => section('Passkeys').element().querySelector('.border-t')?.childElementCount ?? 0)
-    .toBeGreaterThan(0)
+  await expect.poll(() => document.querySelector('#passkeys .border-t')?.childElementCount ?? 0).toBeGreaterThan(0)
 }
 
 /** The text of the page's notices, in its sections too. */
@@ -677,4 +678,51 @@ describe('the account page’s text', () => {
     await settled()
     expect(noticeText()).toMatchSnapshot()
   })
+})
+
+/**
+ * Words that stay as they are in every language: the site's name, the browsers and systems a session names, the
+ * language's own name, and the words of the server's addresses.
+ */
+const NAMES = [
+  'Folio',
+  'Chrome',
+  'Linux',
+  'Safari',
+  'iPhone',
+  'English',
+  'https',
+  'folio',
+  'example',
+  'opds',
+  'koreader',
+]
+
+const PSEUDO = (role?: TestRouteContext) => ({
+  ...role,
+  viewer: role?.viewer ?? { username: 'ádá' },
+  locale: 'en-XA' as const,
+})
+
+describe('the account page in the pseudo-locale', () => {
+  it.each(STATES)('leaves no English: %s', async (_state, query, account, context) => {
+    const router = await openAccount(query, account, PSEUDO(context))
+    await settled()
+    expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], NAMES)).toEqual([])
+  })
+
+  it.each(ACCOUNT_STATUSES)('leaves no English in a status: %s', async (status) => {
+    await openAccount(`?status=${status}`, FULL, PSEUDO())
+    await settled()
+    expect(untranslatedWords(noticeText(), NAMES)).toEqual([])
+  })
+
+  it.each([...ACCOUNT_ERRORS.map((error) => `?error=${error}`), '?error=policy&reason=long'])(
+    'leaves no English in an error: %s',
+    async (query) => {
+      await openAccount(query, FULL, PSEUDO())
+      await settled()
+      expect(untranslatedWords(noticeText(), NAMES)).toEqual([])
+    },
+  )
 })

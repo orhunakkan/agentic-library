@@ -1,11 +1,12 @@
-import { useLingui } from '@lingui/react/macro'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
 import { Download, Laptop } from 'lucide-react'
 import { AccessTokensSection } from '~/client/features/account/AccessTokensSection'
 import {
-  ACCOUNT_STATUS_TEXT,
+  ACCOUNT_STATUS_MESSAGES,
   type AccountSearch,
-  accountErrorText,
+  accountErrorMessage,
   accountSearch,
   bouncedAddresses,
   EMAIL_ERRORS,
@@ -28,6 +29,7 @@ import { DeviceDownloads } from '~/client/features/offline/DeviceDownloads'
 import { PasskeysSection } from '~/client/features/passkeys/PasskeysSection'
 import { handleAccount } from '~/server/account-actions'
 import { getAccountPage } from '~/server/account-functions'
+import { pageI18n } from '~/shared/i18n/catalogs'
 import { SITE_NAME } from '~/shared/lib/site'
 
 type Session = Awaited<ReturnType<typeof getAccountPage>>['sessions'][number]
@@ -39,7 +41,12 @@ export const Route = createFileRoute('/account/')({
     if (!context.viewer) throw redirect({ to: '/login', search: { next: '/account' } })
   },
   loader: () => getAccountPage(),
-  head: () => ({ meta: [{ title: `Account | ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }] }),
+  head: ({ match }) => ({
+    meta: [
+      { title: `${pageI18n(match.context)._(msg`Account`)} | ${SITE_NAME}` },
+      { name: 'robots', content: 'noindex' },
+    ],
+  }),
   server: { handlers: { POST: ({ request }) => handleAccount(request) } },
   component: AccountScreen,
 })
@@ -52,42 +59,51 @@ function AccountScreen() {
     : { name: account.sso?.name ?? null, confirmed: account.confirmed }
   const { status, error, reason } = Route.useSearch()
   const saved = savedNoticeFor(status)
+  const { username } = account
   return (
-    <AccountPage eyebrow="Account" title={account.username} titleTestId="account-title" nav>
+    <AccountPage eyebrow={t`Account`} title={account.username} titleTestId="account-title" nav>
       {status === 'welcome' && (
         <Notice kind="success" data-testid="account-welcome">
-          Welcome to Folio, <strong className="font-semibold">{account.username}</strong>. Your account is ready.
+          <Trans>
+            Welcome to Folio, <strong className="font-semibold">{username}</strong>. Your account is ready.
+          </Trans>
           {account.email && !account.email.confirmed && (
             <>
               {' '}
-              <a
-                href="#email"
-                className="font-medium underline underline-offset-2"
-                data-testid="account-add-email-link"
-              >
-                Add an email address below
-              </a>{' '}
-              so you can reset a forgotten password.
+              <Trans>
+                <a
+                  href="#email"
+                  className="font-medium underline underline-offset-2"
+                  data-testid="account-add-email-link"
+                >
+                  Add an email address below
+                </a>{' '}
+                so you can reset a forgotten password.
+              </Trans>
             </>
           )}
         </Notice>
       )}
       {saved && (
         <Notice kind="success" data-testid="account-saved">
-          {ACCOUNT_STATUS_TEXT[saved]}
+          {t(ACCOUNT_STATUS_MESSAGES[saved])}
         </Notice>
       )}
       {isPageError(error) && (
         <Notice kind="error" data-testid="account-error">
-          {accountErrorText(error, reason)}
+          {t(accountErrorMessage(error, reason))}
         </Notice>
       )}
 
-      <Section id="profile" title="Profile">
+      <Section id="profile" title={t`Profile`}>
         <dl className="grid grid-cols-[auto_1fr] gap-x-8 gap-y-3 text-[15px]">
-          <dt className="text-muted">Username</dt>
+          <dt className="text-muted">
+            <Trans>Username</Trans>
+          </dt>
           <dd className="font-medium text-ink">{account.username}</dd>
-          <dt className="text-muted">Role</dt>
+          <dt className="text-muted">
+            <Trans>Role</Trans>
+          </dt>
           <dd className="font-medium text-ink">{t(ROLE_NAMES[account.role])}</dd>
         </dl>
       </Section>
@@ -110,7 +126,7 @@ function AccountScreen() {
         username={account.username}
         initial={account.passkeys}
         max={account.passkeyMax}
-        removed={status === 'passkey-removed' ? ACCOUNT_STATUS_TEXT['passkey-removed'] : null}
+        removed={status === 'passkey-removed'}
         confirmation={confirmation}
       />
 
@@ -135,7 +151,7 @@ function AccountScreen() {
 
       <form method="post" action="/logout" className="mt-10" onSubmit={signOutSubmit}>
         <Button variant="secondary" data-testid="account-page-sign-out">
-          Sign out
+          <Trans>Sign out</Trans>
         </Button>
       </form>
 
@@ -157,46 +173,58 @@ function EmailSection({
   error: AccountSearch['error']
   confirmation: Confirmation | null
 }) {
+  const { t } = useLingui()
   /** An account with no password never typed one: it is asked to confirm again instead. */
   const shown = isEmailError(error) && !(confirmation && error === 'email-current') ? error : undefined
   if (!email)
     return (
-      <Section id="email" title="Email">
+      <Section id="email" title={t`Email`}>
         <p className={mutedText} data-testid="account-email-off">
-          Email isn’t set up on this server, so Folio can’t send you anything yet. If you forget your password, the
-          site’s owner can reset it.
+          <Trans>
+            Email isn’t set up on this server, so Folio can’t send you anything yet. If you forget your password, the
+            site’s owner can reset it.
+          </Trans>
         </p>
       </Section>
     )
   const { confirmed, pending } = email
+  const waiting = pending?.email
   const bounced = bouncedAddresses(email)
   const heading = newAddressHeading(email)
   return (
-    <Section id="email" title="Email">
+    <Section id="email" title={t`Email`}>
       {!confirmed && !pending && (
         <p className={mutedText}>
-          Add an email address so you can reset your password if you forget it. Folio uses it for nothing else, and only
-          once you’ve confirmed it.
+          <Trans>
+            Add an email address so you can reset your password if you forget it. Folio uses it for nothing else, and
+            only once you’ve confirmed it.
+          </Trans>
         </p>
       )}
       {bounced.map((address) => (
         <Notice kind="error" key={address} data-testid="account-email-bounced">
-          Mail to {address} bounced or was marked as spam, so Folio has stopped sending to it. Use a different address,
-          or ask the site’s owner to clear it if it works again.
+          <Trans>
+            Mail to {address} bounced or was marked as spam, so Folio has stopped sending to it. Use a different
+            address, or ask the site’s owner to clear it if it works again.
+          </Trans>
         </Notice>
       ))}
       {shown && (
         <Notice kind="error" id="email-error" data-testid="account-email-error">
-          {EMAIL_ERRORS[shown]}
+          {t(EMAIL_ERRORS[shown])}
         </Notice>
       )}
       {confirmed && (
         <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-8 gap-y-3 text-[15px] first:mt-0">
-          <dt className="text-muted">Email</dt>
+          <dt className="text-muted">
+            <Trans>Email</Trans>
+          </dt>
           <dd className="font-medium break-all text-ink" data-testid="account-email-confirmed">
             {confirmed.email}
           </dd>
-          <dt className="text-muted">Confirmed</dt>
+          <dt className="text-muted">
+            <Trans>Confirmed</Trans>
+          </dt>
           <dd className="font-medium text-ink">
             <DateTime iso={confirmed.verifiedAt} />
           </dd>
@@ -205,15 +233,17 @@ function EmailSection({
       {pending && (
         <div className="mt-6 first:mt-0">
           <p className="text-[15px] leading-relaxed text-ink" data-testid="account-email-pending">
-            Waiting for confirmation: <strong className="font-semibold break-all">{pending.email}</strong>. Open the
-            link we sent within 24 hours, while signed in.
+            <Trans>
+              Waiting for confirmation: <strong className="font-semibold break-all">{waiting}</strong>. Open the link we
+              sent within 24 hours, while signed in.
+            </Trans>
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             {!pending.bounced && (
               <form method="post" action="/account">
                 <input type="hidden" name="intent" value="email-resend" />
                 <Button variant="secondary" data-testid="account-email-resend">
-                  Send it again
+                  <Trans>Send it again</Trans>
                 </Button>
               </form>
             )}
@@ -225,7 +255,7 @@ function EmailSection({
                 data-testid="account-email-cancel"
                 className="inline-flex h-12 items-center rounded-xl px-3 text-[15px] font-semibold text-accent underline-offset-2 hover:underline"
               >
-                Cancel
+                <Trans>Cancel</Trans>
               </button>
             </form>
           </div>
@@ -233,14 +263,16 @@ function EmailSection({
       )}
       <ConfirmFirst confirmation={confirmation} next="/account#email" testId="account-email-sso-confirm">
         <form method="post" action="/account" className="mt-6 space-y-5 first:mt-0">
-          {heading && <h3 className="font-display text-[17px] font-bold tracking-[-0.01em] text-ink">{heading}</h3>}
+          {heading && <h3 className="font-display text-[17px] font-bold tracking-[-0.01em] text-ink">{t(heading)}</h3>}
           {confirmed && (
-            <p className="text-[14px] text-muted">Your current address stays in use until you confirm the new one.</p>
+            <p className="text-[14px] text-muted">
+              <Trans>Your current address stays in use until you confirm the new one.</Trans>
+            </p>
           )}
           <input type="hidden" name="intent" value="email-add" />
           <input type="hidden" name="username" autoComplete="username" value={username} />
           <TextField
-            label="Email address"
+            label={t`Email address`}
             name="email"
             type="email"
             autoComplete="email"
@@ -253,7 +285,7 @@ function EmailSection({
             <TextField
               id="field-email-current"
               data-testid="account-email-current-password"
-              label="Current password"
+              label={t`Current password`}
               name="current"
               type="password"
               autoComplete="current-password"
@@ -263,16 +295,20 @@ function EmailSection({
               aria-describedby={shown ? 'email-error' : undefined}
             />
           )}
-          <Button data-testid="account-email-send">Send confirmation link</Button>
+          <Button data-testid="account-email-send">
+            <Trans>Send confirmation link</Trans>
+          </Button>
         </form>
       </ConfirmFirst>
       {confirmed && (
         <form method="post" action="/account" className="mt-8 border-t border-line pt-6">
           <input type="hidden" name="intent" value="email-remove" />
           <Button variant="secondary" data-testid="account-email-remove">
-            Remove address
+            <Trans>Remove address</Trans>
           </Button>
-          <p className="mt-3 text-[13.5px] text-muted">Without an address you can’t reset a forgotten password.</p>
+          <p className="mt-3 text-[13.5px] text-muted">
+            <Trans>Without an address you can’t reset a forgotten password.</Trans>
+          </p>
         </form>
       )}
     </Section>
@@ -280,13 +316,16 @@ function EmailSection({
 }
 
 function DataSection() {
+  const { t } = useLingui()
   return (
-    <Section id="data" title="Your data">
+    <Section id="data" title={t`Your data`}>
       <p className={mutedText}>
-        Everything your account holds, in one JSON file: your highlights and notes, your handwritten Notes pages (as
-        strokes), bookmarks, shelves, reading and listening places, settings, the details of your private books and
-        audiobooks (with their chapters), your sessions and your account’s activity. Your books’ text, pictures and
-        audio aren’t in this file: download each book as an EPUB, and each audiobook’s files, from its page.
+        <Trans>
+          Everything your account holds, in one JSON file: your highlights and notes, your handwritten Notes pages (as
+          strokes), bookmarks, shelves, reading and listening places, settings, the details of your private books and
+          audiobooks (with their chapters), your sessions and your account’s activity. Your books’ text, pictures and
+          audio aren’t in this file: download each book as an EPUB, and each audiobook’s files, from its page.
+        </Trans>
       </p>
       <a
         href="/account/export"
@@ -295,18 +334,20 @@ function DataSection() {
         className="mt-5 inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-5 text-[15px] font-semibold text-ink transition hover:border-accent-line hover:bg-panel"
       >
         <Download className="size-4" aria-hidden />
-        Download your data
+        <Trans>Download your data</Trans>
       </a>
       <p className="mt-4 text-[13.5px] text-muted">
-        Highlights and notes are also on the{' '}
-        <Link
-          to="/account/highlights"
-          data-testid="account-highlights-link"
-          className="font-medium text-accent underline-offset-2 hover:underline"
-        >
-          Highlights
-        </Link>{' '}
-        page as Markdown.
+        <Trans>
+          Highlights and notes are also on the{' '}
+          <Link
+            to="/account/highlights"
+            data-testid="account-highlights-link"
+            className="font-medium text-accent underline-offset-2 hover:underline"
+          >
+            Highlights
+          </Link>{' '}
+          page as Markdown.
+        </Trans>
       </p>
     </Section>
   )
@@ -321,16 +362,19 @@ function DeleteSection({
   error: AccountSearch['error']
   confirmation: Confirmation | null
 }) {
+  const { t } = useLingui()
   const shown = isDeleteError(error) && !(confirmation && error === 'delete-current') ? error : undefined
   return (
-    <Section id="delete" title="Delete account">
+    <Section id="delete" title={t`Delete account`}>
       <p className={mutedText}>
-        This deletes your account and everything in it for good: highlights, notes, bookmarks, shelves, private books,
-        your saved API key and every session. Download your data first if you want a copy. It can’t be undone.
+        <Trans>
+          This deletes your account and everything in it for good: highlights, notes, bookmarks, shelves, private books,
+          your saved API key and every session. Download your data first if you want a copy. It can’t be undone.
+        </Trans>
       </p>
       {shown && (
         <Notice kind="error" id="delete-error" data-testid="account-delete-error">
-          {accountErrorText(shown, undefined)}
+          {t(accountErrorMessage(shown, undefined))}
         </Notice>
       )}
       <ConfirmFirst confirmation={confirmation} next="/account#delete" testId="account-delete-sso-confirm">
@@ -341,7 +385,7 @@ function DeleteSection({
             <TextField
               id="field-delete-current"
               data-testid="account-delete-current-password"
-              label="Current password"
+              label={t`Current password`}
               name="current"
               type="password"
               autoComplete="current-password"
@@ -352,7 +396,7 @@ function DeleteSection({
             />
           )}
           <Button variant="danger" data-testid="account-delete">
-            Delete my account
+            <Trans>Delete my account</Trans>
           </Button>
         </form>
       </ConfirmFirst>
@@ -375,21 +419,26 @@ function NoPasswordSection({
   reason: AccountSearch['reason']
   confirmation: Confirmation
 }) {
+  const { t } = useLingui()
   const shown = error === 'mismatch' || error === 'policy' ? error : undefined
   return (
-    <Section id="password" title="Password">
-      <p className={mutedText}>Signs in with single sign-on only.</p>
+    <Section id="password" title={t`Password`}>
+      <p className={mutedText}>
+        <Trans>Signs in with single sign-on only.</Trans>
+      </p>
       <ConfirmFirst confirmation={confirmation} next="/account#password" testId="account-password-sso-confirm">
         {shown && (
           <Notice kind="error" id="password-error" data-testid="account-password-error">
-            {accountErrorText(shown, reason)}
+            {t(accountErrorMessage(shown, reason))}
           </Notice>
         )}
         <form method="post" action="/account" className="mt-5 space-y-5">
           <input type="hidden" name="intent" value="change-password" />
           <input type="hidden" name="username" autoComplete="username" value={username} />
           <NewPasswordFields error={shown} />
-          <Button data-testid="account-password-set">Set password</Button>
+          <Button data-testid="account-password-set">
+            <Trans>Set password</Trans>
+          </Button>
         </form>
       </ConfirmFirst>
     </Section>
@@ -405,18 +454,19 @@ function PasswordSection({
   error: AccountSearch['error']
   reason: AccountSearch['reason']
 }) {
+  const { t } = useLingui()
   return (
-    <Section id="password" title="Change password">
+    <Section id="password" title={t`Change password`}>
       {isPasswordError(error) && (
         <Notice kind="error" id="password-error" data-testid="account-password-error">
-          {accountErrorText(error, reason)}
+          {t(accountErrorMessage(error, reason))}
         </Notice>
       )}
       <form method="post" action="/account" className="space-y-5">
         <input type="hidden" name="intent" value="change-password" />
         <input type="hidden" name="username" autoComplete="username" value={username} />
         <TextField
-          label="Current password"
+          label={t`Current password`}
           name="current"
           type="password"
           data-testid="account-current-password"
@@ -426,8 +476,12 @@ function PasswordSection({
           aria-describedby={error === 'current' ? 'password-error' : undefined}
         />
         <NewPasswordFields error={error} />
-        <p className="text-[13.5px] text-muted">Changing it signs out every other session.</p>
-        <Button data-testid="account-change-password">Change password</Button>
+        <p className="text-[13.5px] text-muted">
+          <Trans>Changing it signs out every other session.</Trans>
+        </p>
+        <Button data-testid="account-change-password">
+          <Trans>Change password</Trans>
+        </Button>
       </form>
     </Section>
   )
@@ -435,22 +489,23 @@ function PasswordSection({
 
 /** The new password, twice, marked when it was refused or the two didn't match. */
 function NewPasswordFields({ error }: { error: AccountSearch['error'] }) {
+  const { t } = useLingui()
   return (
     <>
       <TextField
-        label="New password"
+        label={t`New password`}
         name="password"
         data-testid="account-new-password"
         type="password"
         autoComplete="new-password"
-        hint="At least 15 characters. A few unrelated words make a good one."
+        hint={t`At least 15 characters. A few unrelated words make a good one.`}
         required
         minLength={15}
         maxLength={256}
         aria-invalid={error === 'policy' || error === 'mismatch' || undefined}
       />
       <TextField
-        label="Repeat new password"
+        label={t`Repeat new password`}
         name="confirm"
         data-testid="account-confirm-password"
         type="password"
@@ -463,32 +518,38 @@ function NewPasswordFields({ error }: { error: AccountSearch['error'] }) {
 }
 
 function SessionsSection({ sessions }: { sessions: Session[] }) {
+  const { t } = useLingui()
   const others = sessions.filter((s) => !s.current).length
+  /** The browser and system, named in the page's language. */
+  const deviceName = ({ browser, os }: Session) =>
+    browser && os ? t`${browser} on ${os}` : (browser ?? os ?? t`Unknown device`)
   return (
-    <Section id="sessions" title="Sessions">
+    <Section id="sessions" title={t`Sessions`}>
       <ul className="divide-y divide-line">
         {sessions.map((session) => (
           <li
-            key={`${session.createdAt}-${session.device}`}
+            key={`${session.createdAt}-${session.browser}-${session.os}`}
             data-testid="account-session"
-            data-key={`${session.createdAt}-${session.device}`}
+            data-key={`${session.createdAt}-${session.browser}-${session.os}`}
             className="flex items-start gap-3 py-3 first:pt-0 last:pb-0"
           >
             <Laptop className="mt-0.5 size-5 shrink-0 text-subtle" aria-hidden />
             <div className="min-w-0 text-[14.5px]">
               <p className="font-medium text-ink">
-                {session.device}
+                {deviceName(session)}
                 {session.current && (
                   <span
                     data-testid="account-session-current"
                     className="ml-2 rounded-[4px] bg-accent-soft px-1.5 py-0.5 text-[11px] font-bold tracking-[0.08em] text-accent uppercase"
                   >
-                    This device
+                    <Trans>This device</Trans>
                   </span>
                 )}
               </p>
               <p className="text-muted">
-                Last active <DateTime iso={session.lastSeenAt} />
+                <Trans>
+                  Last active <DateTime iso={session.lastSeenAt} />
+                </Trans>
                 {session.ip && <> · {session.ip}</>}
               </p>
             </div>
@@ -499,7 +560,7 @@ function SessionsSection({ sessions }: { sessions: Session[] }) {
         <form method="post" action="/account" className="mt-5">
           <input type="hidden" name="intent" value="revoke-others" />
           <Button variant="secondary" data-testid="account-sign-out-others">
-            Sign out everywhere else
+            <Trans>Sign out everywhere else</Trans>
           </Button>
         </form>
       )}

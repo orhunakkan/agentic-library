@@ -7,6 +7,10 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en-XA\n"
 
+#: src/routes/account/api-keys.tsx
+msgid "(default)"
+msgstr ""
+
 #. placeholder {0}: stats.books
 #: src/client/features/library/empty-state.ts
 msgid "{0, plural, one {# book to read and listen to.} other {# books to read and listen to.}}"
@@ -32,6 +36,11 @@ msgstr ""
 msgid "{0, plural, one {Open journal (# entry)} other {Open journal (# entries)}}"
 msgstr ""
 
+#. placeholder {0}: usage.characters
+#: src/client/features/account/account-messages.ts
+msgid "{0, plural, one {Read aloud used # character on this key in the last 30 days (about {cost} at {name}’s pay-as-you-go price).} other {Read aloud used # characters on this key in the last 30 days (about {cost} at {name}’s pay-as-you-go price).}}"
+msgstr ""
+
 #. placeholder {0}: size(Math.round((bytes / GB) * 10) / 10)
 #: src/client/lib/byte-size.ts
 msgid "{0} GB"
@@ -46,6 +55,10 @@ msgstr ""
 #. placeholder {0}: size(megabytes)
 #: src/client/lib/byte-size.ts
 msgid "{0} MB"
+msgstr ""
+
+#: src/routes/account/index.tsx
+msgid "{browser} on {os}"
 msgstr ""
 
 #: src/client/features/library/book-page-text.ts
@@ -141,6 +154,14 @@ msgstr ""
 msgid "{max, plural, one {(the newest # at most)} other {(the newest # at most)}}"
 msgstr ""
 
+#: src/client/features/account/storage-text.ts
+msgid "{max, plural, one {{count} of # book} other {{count} of # books}}"
+msgstr ""
+
+#: src/client/features/account/storage-text.ts
+msgid "{max, plural, one {{count} of # saved article} other {{count} of # saved articles}}"
+msgstr ""
+
 #: src/client/features/admin/admin-client.ts
 msgid "{max, plural, one {There is already # open invite. Revoke it first.} other {There are already # open invites. Revoke one first.}}"
 msgstr ""
@@ -152,6 +173,10 @@ msgstr ""
 #: src/client/features/book-details/book-facts.ts
 #: src/client/features/library/book-page-text.ts
 msgid "{minutes} min"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "{model} at <0>{baseUrl}</0>"
 msgstr ""
 
 #: src/client/features/book-details/book-facts.ts
@@ -170,12 +195,28 @@ msgstr ""
 msgid "{seconds} s"
 msgstr ""
 
+#: src/client/features/account/account-messages.ts
+msgid "{sent, plural, one {# highlight sent to Readwise, last {last}.} other {# highlights sent to Readwise, last {last}.}}"
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "{sent, plural, one {# highlight sent to Readwise.} other {# highlights sent to Readwise.}}"
+msgstr ""
+
 #: src/client/features/admin/UsersList.tsx
 msgid "{sessions, plural, =0 {No sessions} one {# session} other {# sessions}}"
 msgstr ""
 
 #: src/routes/library/index.tsx
 msgid "{shown, plural, one {Showing # book} other {Showing # books}}"
+msgstr ""
+
+#: src/client/features/account/storage-text.ts
+msgid "{size} of {limit} of audiobooks"
+msgstr ""
+
+#: src/client/features/account/storage-text.ts
+msgid "{size} of {limit} of pictures"
 msgstr ""
 
 #: src/client/features/shelves/rules-text.ts
@@ -196,6 +237,10 @@ msgstr ""
 
 #: src/client/features/listen-queue/UpNext.tsx
 msgid "{title} removed"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "{tokens} tokens"
 msgstr ""
 
 #: src/client/features/admin/role-names.ts
@@ -242,8 +287,16 @@ msgstr ""
 msgid "{username}’s password was reset."
 msgstr ""
 
+#: src/routes/account/api-keys.tsx
+msgid "{voices, plural, one {reads aloud with {speechModel}, # voice} other {reads aloud with {speechModel}, # voices}}"
+msgstr ""
+
 #: src/routes/library/index.tsx
 msgid "{volumes} vol."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "{waiting, plural, one {# highlight is waiting to be sent.} other {# highlights are waiting to be sent.}}"
 msgstr ""
 
 #: src/client/features/book-journal/JournalPage.tsx
@@ -252,6 +305,14 @@ msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "{written} of {max}"
+msgstr ""
+
+#: src/client/features/account/StorageSection.tsx
+msgid "<0>{label}:</0> {text}"
+msgstr ""
+
+#: src/routes/account/index.tsx
+msgid "<0>Add an email address below</0> so you can reset a forgotten password."
 msgstr ""
 
 #: src/routes/library/index.tsx
@@ -283,6 +344,10 @@ msgstr ""
 msgid "5 stars"
 msgstr ""
 
+#: src/client/features/account/OpdsSection.tsx
+msgid "A key ends when you revoke it, after 180 days unused, or when you change your password or sign out everywhere."
+msgstr ""
+
 #: src/client/features/import/LanguageField.tsx
 msgid "A tag such as en or pt-BR"
 msgstr ""
@@ -295,10 +360,28 @@ msgstr ""
 msgid "About this book"
 msgstr ""
 
+#: src/client/features/account/NewAccessToken.tsx
+msgid "Access"
+msgstr ""
+
+#: src/client/features/account/access-token-text.ts
+msgid "Access token revoked."
+msgstr ""
+
+#: src/client/features/account/AccessTokensSection.tsx
+msgid "Access tokens"
+msgstr ""
+
+#: src/client/features/account/access-token-text.ts
+msgid "Access tokens let a script, an app or an AI agent read your library through Folio’s API. An AI agent can also connect to Folio’s MCP server, at /api/mcp on this site, to read your library and ask about your books on your own AI key. A read-only token can’t change anything. Changing your password or signing out everywhere else ends them all."
+msgstr ""
+
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
 #: src/client/features/book-journal/JournalPage.tsx
 #: src/routes/account/activity.tsx
+#: src/routes/account/api-keys.tsx
+#: src/routes/account/index.tsx
 #: src/routes/account/system.tsx
 #: src/routes/account/users/index.tsx
 #: src/routes/forgot-password.tsx
@@ -367,6 +450,14 @@ msgstr ""
 msgid "Add a note about this book"
 msgstr ""
 
+#: src/client/features/passkeys/PasskeysSection.tsx
+msgid "Add a passkey"
+msgstr ""
+
+#: src/routes/account/index.tsx
+msgid "Add an email address so you can reset your password if you forget it. Folio uses it for nothing else, and only once you’ve confirmed it."
+msgstr ""
+
 #: src/client/features/book-journal/BookJournal.tsx
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "Add entry"
@@ -395,6 +486,18 @@ msgstr ""
 
 #: src/client/features/listen-queue/queue-store.ts
 msgid "Added {added, plural, one {# book} other {# books}} to your queue"
+msgstr ""
+
+#: src/client/features/passkeys/PasskeysSection.tsx
+msgid "Added {addedOn} · Last used {used}"
+msgstr ""
+
+#: src/client/features/passkeys/PasskeysSection.tsx
+msgid "Added {addedOn} · Never used"
+msgstr ""
+
+#: src/client/features/account/OpdsSection.tsx
+msgid "Address"
 msgstr ""
 
 #: src/client/features/admin/role-names.ts
@@ -438,6 +541,10 @@ msgstr ""
 msgid "Already have an account? <0>Sign in</0>"
 msgstr ""
 
+#: src/client/features/account/account-messages.ts
+msgid "An API key is at most 300 characters, with no spaces."
+msgstr ""
+
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "An EPUB built from the article as Folio keeps it, with its pictures, footnotes and maths, and the address it was saved from. Highlights and notes aren’t in it: export them from <0>Highlights</0>."
 msgstr ""
@@ -448,6 +555,14 @@ msgstr ""
 
 #: src/client/features/admin/InvitesList.tsx
 msgid "An invite link lets one person create a member account. It works once, for 7 days."
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "An OpenAI key runs Ask the book and Translate when you choose a GPT model below. GPT answers don’t link to pages."
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Anthropic API key"
 msgstr ""
 
 #: src/client/features/shelves/smart-form.ts
@@ -466,8 +581,13 @@ msgstr ""
 msgid "API key"
 msgstr ""
 
+#: src/routes/account/api-keys.tsx
+msgid "API key (optional)"
+msgstr ""
+
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
+#: src/routes/account/api-keys.tsx
 msgid "API keys"
 msgstr ""
 
@@ -528,6 +648,10 @@ msgstr ""
 msgid "Ask for a new one"
 msgstr ""
 
+#: src/routes/account/api-keys.tsx
+msgid "Ask the book, quizzes, flashcards and Translate use this model with your key for its provider, and that provider bills you for it. Only Claude’s answers link to the pages they use. Costs are rough; your own endpoint costs what its provider charges, or nothing on your own machine."
+msgstr ""
+
 #: src/routes/signup.tsx
 msgid "Ask the site’s owner for a new invite."
 msgstr ""
@@ -539,6 +663,10 @@ msgstr ""
 
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "Asked: {question}"
+msgstr ""
+
+#: src/routes/account/index.tsx
+msgid "At least 15 characters. A few unrelated words make a good one."
 msgstr ""
 
 #: src/routes/library/index.tsx
@@ -561,6 +689,7 @@ msgstr ""
 msgid "Audiobook imported. It’s on your shelf."
 msgstr ""
 
+#: src/client/features/account/storage-text.ts
 #: src/client/features/library/library-view.ts
 msgid "Audiobooks"
 msgstr ""
@@ -590,6 +719,10 @@ msgstr ""
 
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "Back to the book"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Base URL"
 msgstr ""
 
 #: src/client/features/offline/DeviceDownloads.tsx
@@ -672,6 +805,7 @@ msgctxt "activity event"
 msgid "book.xray_built"
 msgstr ""
 
+#: src/client/features/account/storage-text.ts
 #: src/client/features/library/library-view.ts
 #: src/client/features/shelves/smart-form.ts
 msgid "Books"
@@ -701,6 +835,10 @@ msgstr ""
 msgid "Bring your own books."
 msgstr ""
 
+#: src/client/features/account/OpdsSection.tsx
+msgid "Browse and download your books from an e-reader app such as KOReader, Thorium, Readest or Foliate. Add an OPDS catalogue with this address, your username, and a key you make here as the password. It lists only your own books and articles."
+msgstr ""
+
 #: src/routes/library/index.tsx
 msgid "Browse audiobooks"
 msgstr ""
@@ -709,6 +847,8 @@ msgstr ""
 msgid "by {author}"
 msgstr ""
 
+#: src/client/features/account/NewAccessToken.tsx
+#: src/client/features/account/OpdsSection.tsx
 #: src/client/features/admin/AddUserDialog.tsx
 #: src/client/features/admin/ConfirmDialog.tsx
 #: src/client/features/admin/DeleteUserDialog.tsx
@@ -719,6 +859,7 @@ msgstr ""
 #: src/client/features/offline/DownloadButton.tsx
 #: src/client/features/shelves/ShelfActions.tsx
 #: src/client/features/shelves/SmartShelfDialog.tsx
+#: src/routes/account/index.tsx
 msgid "Cancel"
 msgstr ""
 
@@ -726,6 +867,11 @@ msgstr ""
 msgid "Ch. {chapter} · p. {page}"
 msgstr ""
 
+#: src/client/features/account/account-messages.ts
+msgid "Change address"
+msgstr ""
+
+#: src/routes/account/index.tsx
 #: src/routes/reset-password.tsx
 msgid "Change password"
 msgstr ""
@@ -736,6 +882,10 @@ msgstr ""
 
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "changed <0/>"
+msgstr ""
+
+#: src/routes/account/index.tsx
+msgid "Changing it signs out every other session."
 msgstr ""
 
 #: src/routes/library/$series/$book.tsx
@@ -750,6 +900,14 @@ msgstr ""
 #: src/client/features/book-details/PrivateAudiobookPage.tsx
 #: src/routes/library/$series/$book.tsx
 msgid "Chapters"
+msgstr ""
+
+#: src/client/features/account/access-token-text.ts
+msgid "Check the name and the number of days, from 1 to 30."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Check your inbox: the confirmation link works for 24 hours."
 msgstr ""
 
 #: src/client/features/account/signup-messages.ts
@@ -844,13 +1002,26 @@ msgstr ""
 msgid "Confirm password"
 msgstr ""
 
+#: src/client/features/account/ConfirmFirst.tsx
+msgid "Confirm with {name}"
+msgstr ""
+
 #: src/client/features/admin/UsersList.tsx
+#: src/routes/account/index.tsx
 msgid "Confirmed"
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 #: src/routes/library/$series/$book.tsx
 msgid "Contents"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Context size, in tokens"
+msgstr ""
+
+#: src/client/features/passkeys/PasskeysSection.tsx
+msgid "Continue"
 msgstr ""
 
 #: src/client/features/book-details/PrivateAudiobookPage.tsx
@@ -870,8 +1041,24 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
+#: src/client/features/account/access-token-text.ts
+msgid "Copy it now. Folio won’t show it again."
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Copy your token from <0>readwise.io/access_token</0> while signed in to Readwise."
+msgstr ""
+
 #: src/client/features/listen-queue/queue-store.ts
 msgid "Couldn’t change your queue. Try again."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Couldn’t check the key, try again."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Couldn’t check the token with Readwise, try again."
 msgstr ""
 
 #: src/client/features/shelves/ShelfActions.tsx
@@ -890,7 +1077,7 @@ msgstr ""
 msgid "Couldn’t link the file. Try again."
 msgstr ""
 
-#: src/client/features/passkeys/passkey-problems.ts
+#: src/client/features/account/access-token-text.ts
 msgid "Couldn’t reach Folio. Check your connection and try again."
 msgstr ""
 
@@ -936,6 +1123,14 @@ msgstr ""
 msgid "Create a free account to import EPUB, PDF and Markdown books and save articles."
 msgstr ""
 
+#: src/routes/account/api-keys.tsx
+msgid "Create a key in ElevenLabs under Developers → API keys. It needs Text to Speech and Voices (read). On ElevenLabs’ free plan, what it speaks is for your own non-commercial use."
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Create a key on the OpenAI platform under API keys. OpenAI bills you for what Folio asks on it."
+msgstr ""
+
 #: src/client/features/library/empty-state.ts
 #: src/routes/signup.tsx
 msgid "Create account"
@@ -950,6 +1145,22 @@ msgstr ""
 msgid "Create link"
 msgstr ""
 
+#: src/client/features/account/access-token-text.ts
+msgid "Created {created} · Last used {used}"
+msgstr ""
+
+#: src/client/features/account/access-token-text.ts
+msgid "Created {created} · Never used"
+msgstr ""
+
+#: src/client/features/account/NewAccessToken.tsx
+#: src/client/features/account/OpdsSection.tsx
+#: src/client/features/account/SsoSection.tsx
+#: src/client/features/passkeys/PasskeysSection.tsx
+#: src/routes/account/index.tsx
+msgid "Current password"
+msgstr ""
+
 #: src/client/features/daily-review/DailyReviewCard.tsx
 msgid "Daily review"
 msgstr ""
@@ -959,6 +1170,7 @@ msgid "Day"
 msgstr ""
 
 #: src/client/features/shelves/ShelfActions.tsx
+#: src/routes/account/api-keys.tsx
 msgid "Delete"
 msgstr ""
 
@@ -968,6 +1180,14 @@ msgstr ""
 
 #: src/client/features/admin/DeleteUserDialog.tsx
 msgid "Delete {username}?"
+msgstr ""
+
+#: src/routes/account/index.tsx
+msgid "Delete account"
+msgstr ""
+
+#: src/routes/account/index.tsx
+msgid "Delete my account"
 msgstr ""
 
 #: src/client/features/shelves/ShelfActions.tsx
@@ -1093,6 +1313,10 @@ msgstr ""
 msgid "Download removed."
 msgstr ""
 
+#: src/routes/account/index.tsx
+msgid "Download your data"
+msgstr ""
+
 #: src/client/features/offline/AudioDownloadButton.tsx
 #: src/client/features/offline/DownloadButton.tsx
 msgid "Downloaded · {size}"
@@ -1120,6 +1344,18 @@ msgstr ""
 msgid "Downloads"
 msgstr ""
 
+#: src/client/features/account/OpdsSection.tsx
+msgid "E-reader"
+msgstr ""
+
+#: src/client/features/account/OpdsSection.tsx
+msgid "E-reader key revoked."
+msgstr ""
+
+#: src/client/features/account/OpdsSection.tsx
+msgid "E-readers (OPDS)"
+msgstr ""
+
 #: src/client/features/shelves/AddToShelf.tsx
 msgid "e.g. To read"
 msgstr ""
@@ -1144,11 +1380,22 @@ msgstr ""
 msgid "Edit<0> the entry of {day}</0>"
 msgstr ""
 
+#: src/routes/account/api-keys.tsx
+msgid "ElevenLabs API key"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "ElevenLabs voices read books aloud in Read aloud, on your key."
+msgstr ""
+
+#: src/client/features/account/SsoSection.tsx
 #: src/client/features/admin/UsersList.tsx
 #: src/client/features/book-details/PrivateBookPage.tsx
+#: src/routes/account/index.tsx
 msgid "Email"
 msgstr ""
 
+#: src/routes/account/index.tsx
 #: src/routes/signup.tsx
 msgid "Email address"
 msgstr ""
@@ -1159,6 +1406,10 @@ msgstr ""
 
 #: src/client/features/admin/UsersList.tsx
 msgid "Email confirmed"
+msgstr ""
+
+#: src/routes/account/index.tsx
+msgid "Email isn’t set up on this server, so Folio can’t send you anything yet. If you forget your password, the site’s owner can reset it."
 msgstr ""
 
 #: src/client/features/admin/activity-names.ts
@@ -1190,12 +1441,44 @@ msgstr ""
 msgid "Enable"
 msgstr ""
 
+#: src/client/features/account/account-messages.ts
+msgid "Endpoint removed."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Endpoint saved."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Endpoint saved. Its list of models doesn’t name this one, but some servers don’t list every model they run, so check the name if answers fail."
+msgstr ""
+
 #: src/client/features/book-details/lookup-problems.ts
 msgid "Enter a title or an ISBN."
 msgstr ""
 
+#: src/client/features/account/account-messages.ts
+msgid "Enter an email address like name@example.com."
+msgstr ""
+
 #: src/client/features/account/signup-messages.ts
 msgid "Enter an email address, like name@example.com."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Enter the base URL your provider gives, such as https://openrouter.ai/api/v1, without a password or a query."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Enter the context size in tokens, a whole number from 4,000 to 2,000,000."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Enter the model’s name as your endpoint lists it, in at most 200 characters."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Enter the speech model as your endpoint names it, in at most 200 characters, or leave both read aloud fields empty."
 msgstr ""
 
 #: src/client/features/account/sign-in-text.ts
@@ -1238,6 +1521,10 @@ msgstr ""
 msgid "Events, newest first. Times are in {timeZone}."
 msgstr ""
 
+#: src/client/features/account/account-messages.ts
+msgid "Every other session has been signed out."
+msgstr ""
+
 #: src/routes/account/users/index.tsx
 msgid "Everyone who can sign in to Folio. Only admins and auditors see this page."
 msgstr ""
@@ -1250,8 +1537,24 @@ msgstr ""
 msgid "Everything on this shelf is already in your queue"
 msgstr ""
 
+#: src/routes/account/index.tsx
+msgid "Everything your account holds, in one JSON file: your highlights and notes, your handwritten Notes pages (as strokes), bookmarks, shelves, reading and listening places, settings, the details of your private books and audiobooks (with their chapters), your sessions and your account’s activity. Your books’ text, pictures and audio aren’t in this file: download each book as an EPUB, and each audiobook’s files, from its page."
+msgstr ""
+
+#: src/client/features/account/access-token-text.ts
+msgid "Expires {expires}"
+msgstr ""
+
 #: src/client/features/admin/task-text.ts
 msgid "Failing, no success yet"
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Fast and efficient: about $0.20–0.80 for a first question on a long book, a cent or two after that."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Fast, about {cost} an hour of listening"
 msgstr ""
 
 #: src/client/components/AccountMenu.tsx
@@ -1323,6 +1626,26 @@ msgstr ""
 msgid "Flashcards"
 msgstr ""
 
+#: src/routes/account/api-keys.tsx
+msgid "Folio can send again after <0/>, with your next highlight or when you send now."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Folio can’t send more mail right now. Try again later."
+msgstr ""
+
+#: src/client/features/passkeys/passkey-problems.ts
+msgid "Folio couldn’t check that passkey. Try again."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Folio couldn’t reach your endpoint. Check that it’s running and that this server can reach it."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Folio is already sending your highlights to Readwise."
+msgstr ""
+
 #: src/routes/signup.tsx
 msgid "Folio mails you a link to finish signing up. It uses the address only for that, for resetting a forgotten password and for notices about your account."
 msgstr ""
@@ -1331,12 +1654,24 @@ msgstr ""
 msgid "Folio needs at least one admin. Make someone else an admin first."
 msgstr ""
 
+#: src/routes/account/api-keys.tsx
+msgid "Folio will try again with your next highlight, or when you send now."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Folio won’t call that address: it is on a private, local or reserved network."
+msgstr ""
+
 #: src/client/features/book-details/LookupPanel.tsx
 msgid "Folio’s server sends the title and author, or the ISBN, below to Open Library to look for matches. Your browser then shows the covers it finds from Open Library. Nothing else about you or your books is sent."
 msgstr ""
 
 #: src/routes/signup.tsx
 msgid "For <0>{email}</0>."
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "For read aloud, give the speech model and its voices. Kokoro-FastAPI, for example, is <0>http://localhost:8880/v1</0> with the model <1>kokoro</1>. A server that only speaks still needs a model in the first field: use its speech model, and keep your chosen model for Ask as it is."
 msgstr ""
 
 #: src/routes/reset-password.tsx
@@ -1359,6 +1694,10 @@ msgstr ""
 msgid "From {site} · saved <0/> · {minutes} min read"
 msgstr ""
 
+#: src/client/features/account/NewAccessToken.tsx
+msgid "From 1 to 30. A token unused for 7 days ends sooner."
+msgstr ""
+
 #: src/client/features/book-journal/BookJournal.tsx
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "From Ask"
@@ -1374,6 +1713,10 @@ msgstr ""
 
 #: src/client/features/book-details/CoverChooser.tsx
 msgid "Generated from the title"
+msgstr ""
+
+#: src/client/features/account/OpdsSection.tsx
+msgid "Give the key a name of up to 60 characters."
 msgstr ""
 
 #: src/client/features/shelves/SmartShelfDialog.tsx
@@ -1396,6 +1739,14 @@ msgstr ""
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
 msgid "Highlights"
+msgstr ""
+
+#: src/routes/account/index.tsx
+msgid "Highlights and notes are also on the <0>Highlights</0> page as Markdown."
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "How much text the model reads at once. Folio sends the pages nearest yours that fit."
 msgstr ""
 
 #: src/client/features/admin/activity-names.ts
@@ -1497,22 +1848,51 @@ msgstr ""
 msgid "Journal"
 msgstr ""
 
+#: src/routes/account/api-keys.tsx
+msgid "key …{keyLast4}"
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Key deleted."
+msgstr ""
+
 #: src/client/features/admin/UsersList.tsx
 msgid "Key saved"
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Key saved."
 msgstr ""
 
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "Kind"
 msgstr ""
 
+#: src/client/features/account/OpdsSection.tsx
+msgid "KOReader can keep your place in a book in step with Folio. In KOReader, open Progress sync, then Custom sync server, and give it this server address. Sign in with your username, and an e-reader key as the password. Document matching method: Binary is the one to choose; Filename works too."
+msgstr ""
+
+#: src/client/features/account/OpdsSection.tsx
+msgid "KOReader finds a book by its file, so it syncs books you imported from the same EPUB or PDF file it opens."
+msgstr ""
+
+#: src/client/features/account/OpdsSection.tsx
+msgid "KOReader progress sync"
+msgstr ""
+
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "KOReader’s progress sync finds a book by its file. The file is read in your browser and isn’t uploaded."
 msgstr ""
 
+#: src/client/features/account/LanguageSection.tsx
 #: src/client/features/book-details/book-facts.ts
 #: src/client/features/import/LanguageField.tsx
 #: src/routes/library/$series/$book.tsx
 msgid "Language"
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Language saved."
 msgstr ""
 
 #: src/client/features/admin/UsersList.tsx
@@ -1521,6 +1901,10 @@ msgstr ""
 
 #: src/client/features/admin/UsersList.tsx
 msgid "Last active {when}"
+msgstr ""
+
+#: src/routes/account/index.tsx
+msgid "Last active <0/>"
 msgstr ""
 
 #: src/routes/account/system.tsx
@@ -1535,6 +1919,22 @@ msgstr ""
 msgid "Last success"
 msgstr ""
 
+#: src/client/features/account/SsoSection.tsx
+msgid "Last used"
+msgstr ""
+
+#: src/client/features/account/NewAccessToken.tsx
+msgid "Lasts (days)"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Leave it empty for a server that needs none, such as Ollama."
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Leave it empty to keep the key you saved, or for a server that needs none, such as Ollama."
+msgstr ""
+
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Left to right"
 msgstr ""
@@ -1547,6 +1947,14 @@ msgstr ""
 
 #: src/routes/library/index.tsx
 msgid "Library stats"
+msgstr ""
+
+#: src/client/features/account/SsoSection.tsx
+msgid "Link {name}"
+msgstr ""
+
+#: src/client/features/account/SsoSection.tsx
+msgid "Linked"
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
@@ -1605,12 +2013,24 @@ msgstr ""
 msgid "M4B · {size}"
 msgstr ""
 
+#: src/client/features/account/OpdsSection.tsx
+msgid "Made {made} · Last used {used}"
+msgstr ""
+
+#: src/client/features/account/OpdsSection.tsx
+msgid "Made {made} · Never used"
+msgstr ""
+
 #: src/client/features/admin/InvitesList.tsx
 msgid "Made by <0>{by}</0> · Expires {expires}"
 msgstr ""
 
 #: src/client/features/admin/InvitesList.tsx
 msgid "Made by a deleted account · Expires {expires}"
+msgstr ""
+
+#: src/routes/account/index.tsx
+msgid "Mail to {address} bounced or was marked as spam, so Folio has stopped sending to it. Use a different address, or ask the site’s owner to clear it if it works again."
 msgstr ""
 
 #: src/client/features/admin/activity-names.ts
@@ -1633,16 +2053,40 @@ msgctxt "activity event"
 msgid "mail.received"
 msgstr ""
 
+#: src/client/features/account/OpdsSection.tsx
+msgid "Make a key"
+msgstr ""
+
+#: src/client/features/account/NewAccessToken.tsx
+msgid "Make a token"
+msgstr ""
+
 #: src/client/features/admin/admin-client.ts
 msgid "Make admin"
+msgstr ""
+
+#: src/client/features/account/NewAccessToken.tsx
+msgid "Make an access token"
+msgstr ""
+
+#: src/client/features/account/OpdsSection.tsx
+msgid "Make an e-reader key"
 msgstr ""
 
 #: src/client/features/admin/admin-client.ts
 msgid "Make auditor"
 msgstr ""
 
+#: src/client/features/account/OpdsSection.tsx
+msgid "Make key"
+msgstr ""
+
 #: src/client/features/admin/admin-client.ts
 msgid "Make member"
+msgstr ""
+
+#: src/client/features/account/NewAccessToken.tsx
+msgid "Make token"
 msgstr ""
 
 #: src/routes/account/users/index.tsx
@@ -1659,6 +2103,18 @@ msgstr ""
 
 #: src/client/features/admin/role-names.ts
 msgid "Member"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Model for agent features"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Model name"
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Model saved."
 msgstr ""
 
 #: src/routes/library/$series/$book.tsx
@@ -1705,12 +2161,31 @@ msgstr ""
 msgid "My shelf · Audiobook"
 msgstr ""
 
+#: src/client/features/account/NewAccessToken.tsx
+#: src/client/features/account/OpdsSection.tsx
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "Name"
 msgstr ""
 
+#: src/client/features/account/account-messages.ts
+msgid "Name at least one voice for read aloud."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Name each voice with letters, digits and _ . + ( ) -, separated by commas, and give at most 50."
+msgstr ""
+
+#: src/client/features/account/SsoSection.tsx
 #: src/routes/account/system.tsx
 msgid "Never"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "New Anthropic API key"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "New ElevenLabs API key"
 msgstr ""
 
 #: src/client/features/book-journal/BookJournal.tsx
@@ -1718,8 +2193,17 @@ msgstr ""
 msgid "New entry"
 msgstr ""
 
+#: src/routes/account/api-keys.tsx
+msgid "New OpenAI API key"
+msgstr ""
+
+#: src/routes/account/index.tsx
 #: src/routes/reset-password.tsx
 msgid "New password"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "New Readwise access token"
 msgstr ""
 
 #: src/client/features/shelves/AddToShelf.tsx
@@ -1733,6 +2217,10 @@ msgstr ""
 
 #: src/client/features/account/sign-in-text.ts
 msgid "New to Folio?"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "No {name} key saved yet."
 msgstr ""
 
 #: src/routes/account/activity.tsx
@@ -1784,8 +2272,16 @@ msgstr ""
 msgid "No Folio account is linked to that sign-in. Sign in with your password, then link it on your account page."
 msgstr ""
 
+#: src/client/features/account/account-messages.ts
+msgid "No highlights sent to Readwise yet."
+msgstr ""
+
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "No journal yet. Open a book’s page to write about it."
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "no key"
 msgstr ""
 
 #: src/client/features/admin/UsersList.tsx
@@ -1802,6 +2298,10 @@ msgstr ""
 
 #: src/client/features/admin/InvitesList.tsx
 msgid "No open invites."
+msgstr ""
+
+#: src/client/features/passkeys/PasskeysSection.tsx
+msgid "No passkeys yet."
 msgstr ""
 
 #: src/routes/library/index.tsx
@@ -1844,6 +2344,10 @@ msgstr ""
 msgid "Not run yet"
 msgstr ""
 
+#: src/client/features/account/SsoSection.tsx
+msgid "Not shared"
+msgstr ""
+
 #: src/client/features/admin/InviteDialog.tsx
 msgid "Note (optional)"
 msgstr ""
@@ -1855,6 +2359,10 @@ msgstr ""
 
 #: src/client/features/listen-queue/UpNext.tsx
 msgid "Nothing queued. Add books and articles with Add to queue."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Nothing was waiting to go to Readwise."
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
@@ -1885,6 +2393,10 @@ msgstr ""
 msgid "On this device"
 msgstr ""
 
+#: src/client/features/account/OpdsSection.tsx
+msgid "OPDS only: make a new key for progress sync"
+msgstr ""
+
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event group"
 msgid "opds_key."
@@ -1912,12 +2424,28 @@ msgstr ""
 msgid "Open Library is busy. Try again in a moment."
 msgstr ""
 
+#: src/routes/account/api-keys.tsx
+msgid "OpenAI API key"
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "OpenAI’s fastest and cheapest: a few cents for a first question on a long book."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "OpenAI’s most capable. A first question on a long book costs about $2–6, follow-ups about 10 cents."
+msgstr ""
+
 #: src/client/features/passkeys/PasskeySignIn.tsx
 msgid "or"
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Original article"
+msgstr ""
+
+#: src/client/features/account/storage-text.ts
+msgid "Over the limit, delete some to add more."
 msgstr ""
 
 #: src/client/features/reading-status/status-text.ts
@@ -1948,6 +2476,14 @@ msgstr ""
 msgid "Part of {name}"
 msgstr ""
 
+#: src/client/features/passkeys/passkey-problems.ts
+msgid "Passkey added."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Passkey removed."
+msgstr ""
+
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event group"
 msgid "passkey."
@@ -1968,9 +2504,18 @@ msgctxt "activity event"
 msgid "passkey.removed"
 msgstr ""
 
+#: src/client/features/passkeys/PasskeysSection.tsx
+msgid "Passkeys"
+msgstr ""
+
+#: src/routes/account/index.tsx
 #: src/routes/login.tsx
 #: src/routes/signup.tsx
 msgid "Password"
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Password changed. Every other session has been signed out."
 msgstr ""
 
 #: src/client/features/account/sign-in-text.ts
@@ -2008,6 +2553,7 @@ msgstr ""
 msgid "Pause reading"
 msgstr ""
 
+#: src/client/features/account/storage-text.ts
 #: src/client/features/book-details/book-facts.ts
 msgid "Pictures"
 msgstr ""
@@ -2036,13 +2582,25 @@ msgstr ""
 msgid "Playing"
 msgstr ""
 
+#: src/routes/account/api-keys.tsx
+msgid "Prices are ElevenLabs’ pay-as-you-go rates; a subscription’s included characters cost less."
+msgstr ""
+
 #: src/routes/library/index.tsx
 msgid "Private"
+msgstr ""
+
+#: src/routes/account/index.tsx
+msgid "Profile"
 msgstr ""
 
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
 msgid "Prompts"
+msgstr ""
+
+#: src/client/features/account/SsoSection.tsx
+msgid "Provider"
 msgstr ""
 
 #: src/client/features/book-details/book-facts.ts
@@ -2056,6 +2614,10 @@ msgstr ""
 
 #: src/client/features/listen-queue/QueueShelf.tsx
 msgid "Queue this shelf"
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Quick and capable, about half the cost of Opus: $0.60–1 for a first question on a long book."
 msgstr ""
 
 #: src/client/features/shelves/rules-text.ts
@@ -2086,12 +2648,24 @@ msgstr ""
 msgid "Read aloud and Look up use this language too."
 msgstr ""
 
+#: src/client/features/account/account-messages.ts
+msgid "Read aloud hasn’t used this key in the last 30 days."
+msgstr ""
+
+#: src/client/features/account/access-token-text.ts
+msgid "Read and write"
+msgstr ""
+
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Read by {narrator}"
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Read more"
+msgstr ""
+
+#: src/client/features/account/access-token-text.ts
+msgid "Read only"
 msgstr ""
 
 #: src/client/features/shelves/rules-text.ts
@@ -2114,18 +2688,52 @@ msgstr ""
 msgid "Reading and listening need no account. Signing in opens your account settings and API keys."
 msgstr ""
 
+#: src/routes/account/api-keys.tsx
+msgid "Readwise access token"
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Readwise didn’t answer."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Readwise is busy."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Readwise isn’t taking highlights right now. Folio will try again later."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Readwise refused this token. Copy a new one from readwise.io/access_token."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Readwise refused your token. Save a new one."
+msgstr ""
+
 #: src/client/features/library/sort.ts
 msgid "Recently read"
 msgstr ""
 
 #: src/client/features/listen-queue/UpNext.tsx
 #: src/client/features/offline/DeviceDownloads.tsx
+#: src/client/features/passkeys/PasskeysSection.tsx
+#: src/routes/account/api-keys.tsx
 msgid "Remove"
+msgstr ""
+
+#: src/client/features/passkeys/PasskeysSection.tsx
+msgid "Remove {name}, added {addedOn}"
 msgstr ""
 
 #: src/client/features/listen-queue/UpNext.tsx
 #: src/client/features/offline/DeviceDownloads.tsx
 msgid "Remove {title}"
+msgstr ""
+
+#: src/routes/account/index.tsx
+msgid "Remove address"
 msgstr ""
 
 #: src/client/features/offline/AudioDownloadButton.tsx
@@ -2135,6 +2743,10 @@ msgstr ""
 
 #: src/client/features/removed-books/RemoveFromLibrary.tsx
 msgid "Remove from library"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Remove the saved key"
 msgstr ""
 
 #: src/client/features/removed-books/RemovedBooks.tsx
@@ -2156,6 +2768,14 @@ msgstr ""
 
 #: src/client/features/shelves/AddToShelf.tsx
 msgid "Rename or delete shelves in the <0>Library</0>"
+msgstr ""
+
+#: src/routes/account/index.tsx
+msgid "Repeat new password"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Replace"
 msgstr ""
 
 #: src/client/features/admin/activity-names.ts
@@ -2223,9 +2843,19 @@ msgstr ""
 msgid "Retry"
 msgstr ""
 
+#: src/client/features/account/AccessTokensSection.tsx
+#: src/client/features/account/OpdsSection.tsx
 #: src/client/features/admin/InvitesList.tsx
 #: src/routes/account/users/index.tsx
 msgid "Revoke"
+msgstr ""
+
+#: src/client/features/account/AccessTokensSection.tsx
+msgid "Revoke {name}, created {created}"
+msgstr ""
+
+#: src/client/features/account/OpdsSection.tsx
+msgid "Revoke {name}, made {made}"
 msgstr ""
 
 #: src/client/features/admin/InvitesList.tsx
@@ -2242,6 +2872,7 @@ msgstr ""
 
 #: src/client/features/admin/AddUserDialog.tsx
 #: src/client/features/admin/UsersList.tsx
+#: src/routes/account/index.tsx
 msgid "Role"
 msgstr ""
 
@@ -2258,9 +2889,15 @@ msgstr ""
 msgid "Safari may remove downloads after 7 days without a visit. Add Folio to your Home Screen to keep them."
 msgstr ""
 
+#: src/client/features/account/LanguageSection.tsx
+msgid "Same as this browser"
+msgstr ""
+
+#: src/client/features/account/LanguageSection.tsx
 #: src/client/features/book-details/ChapterMatches.tsx
 #: src/client/features/shelves/ShelfActions.tsx
 #: src/client/features/shelves/SmartShelfDialog.tsx
+#: src/routes/account/api-keys.tsx
 msgid "Save"
 msgstr ""
 
@@ -2272,8 +2909,36 @@ msgstr ""
 msgid "Save it empty to delete it."
 msgstr ""
 
+#: src/routes/account/api-keys.tsx
+msgid "Save key"
+msgstr ""
+
+#: src/client/features/account/LanguageSection.tsx
+msgid "Save language"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Save model"
+msgstr ""
+
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "Save note"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Save token"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Save voice model"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Save your endpoint above first."
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Save your own API keys for the agent features, or your own OpenAI-compatible endpoint, and keys for read aloud’s voices and for sending your highlights to Readwise. Each is checked with the provider, stored encrypted, and never shown again in full. With your own endpoint, what you ask goes to the address you save, under that service’s own terms."
 msgstr ""
 
 #: src/client/features/book-journal/JournalPage.tsx
@@ -2283,6 +2948,18 @@ msgstr ""
 #: src/client/features/admin/UsersList.tsx
 #: src/client/features/book-details/book-facts.ts
 msgid "Saved"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Saved <0/> · last used <1/>"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Saved <0/> · not used yet"
+msgstr ""
+
+#: src/client/features/account/storage-text.ts
+msgid "Saved articles"
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
@@ -2313,8 +2990,20 @@ msgstr ""
 msgid "See removed books"
 msgstr ""
 
+#: src/routes/account/index.tsx
+msgid "Send confirmation link"
+msgstr ""
+
+#: src/routes/account/index.tsx
+msgid "Send it again"
+msgstr ""
+
 #: src/client/features/admin/InviteLinkPanel.tsx
 msgid "Send it to them yourself. Folio shows it only now."
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Send now"
 msgstr ""
 
 #: src/routes/forgot-password.tsx
@@ -2323,6 +3012,10 @@ msgstr ""
 
 #: src/routes/signup.tsx
 msgid "Send sign-up link"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Separated by commas, such as af_heart, am_michael. Leave it empty to use the list a Kokoro-FastAPI server gives."
 msgstr ""
 
 #: src/client/features/book-details/book-facts.ts
@@ -2337,13 +3030,22 @@ msgstr ""
 msgid "Series · {collection}"
 msgstr ""
 
+#: src/client/features/account/OpdsSection.tsx
+msgid "Server"
+msgstr ""
+
 #: src/client/features/admin/UsersList.tsx
+#: src/routes/account/index.tsx
 msgid "Sessions"
 msgstr ""
 
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event"
 msgid "sessions.revoked"
+msgstr ""
+
+#: src/routes/account/index.tsx
+msgid "Set password"
 msgstr ""
 
 #: src/client/features/shelves/ShelfActions.tsx
@@ -2375,12 +3077,25 @@ msgstr ""
 msgid "Sign in with a passkey"
 msgstr ""
 
+#: src/client/features/passkeys/PasskeysSection.tsx
+msgid "Sign in with Face ID, Touch ID, Windows Hello, your phone or a security key instead of your password. Your password keeps working."
+msgstr ""
+
+#: src/client/features/passkeys/PasskeysSection.tsx
+msgid "Sign in with Face ID, Touch ID, Windows Hello, your phone or a security key."
+msgstr ""
+
 #: src/client/components/AccountMenu.tsx
+#: src/routes/account/index.tsx
 msgid "Sign out"
 msgstr ""
 
 #: src/client/features/admin/admin-client.ts
 msgid "Sign out everywhere"
+msgstr ""
+
+#: src/routes/account/index.tsx
+msgid "Sign out everywhere else"
 msgstr ""
 
 #: src/client/features/account/signup-messages.ts
@@ -2408,6 +3123,10 @@ msgstr ""
 msgid "Signing in isn’t working right now. Try again in a few minutes."
 msgstr ""
 
+#: src/routes/account/index.tsx
+msgid "Signs in with single sign-on only."
+msgstr ""
+
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event group"
 msgid "signup."
@@ -2423,14 +3142,39 @@ msgctxt "activity event"
 msgid "signup.requested"
 msgstr ""
 
+#: src/client/features/account/SsoSection.tsx
+msgid "Single sign-on"
+msgstr ""
+
 #: src/client/features/account/sign-in-text.ts
 msgid "Single sign-on didn’t work. Try again, or sign in another way."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Single sign-on didn’t work. Try again."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Single sign-on is linked. You can sign in with it now."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Single sign-on is unlinked."
 msgstr ""
 
 #: src/routes/library/index.tsx
 msgid "Smart shelf"
 msgstr ""
 
+#: src/client/features/account/OpdsSection.tsx
+msgid "So you know which e-reader uses it."
+msgstr ""
+
+#: src/client/features/account/NewAccessToken.tsx
+msgid "So you know which script, app or agent uses it."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
 #: src/client/features/admin/admin-client.ts
 #: src/client/features/book-details/page-notices.ts
 #: src/client/features/book-details/PrivateBookPage.tsx
@@ -2440,6 +3184,10 @@ msgstr ""
 
 #: src/routes/library/index.tsx
 msgid "Sort"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Speech model"
 msgstr ""
 
 #: src/client/features/admin/activity-names.ts
@@ -2474,6 +3222,14 @@ msgstr ""
 msgid "Stopped at <0>{place}</0>"
 msgstr ""
 
+#: src/client/features/account/StorageSection.tsx
+msgid "Storage"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Such as kokoro or tts-1."
+msgstr ""
+
 #: src/client/features/account/ui.tsx
 #: src/routes/account/system.tsx
 msgid "System"
@@ -2489,6 +3245,10 @@ msgstr ""
 
 #: src/routes/library/$series/$book.tsx
 msgid "Text:"
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "That address redirects somewhere else. Enter the address it redirects to."
 msgstr ""
 
 #: src/client/features/book-details/page-notices.ts
@@ -2517,6 +3277,22 @@ msgstr ""
 
 #: src/client/features/book-details/lookup-problems.ts
 msgid "That cover is too large to use. (The description is still applied.)"
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "That doesn’t look like a Readwise access token. Copy it from readwise.io/access_token."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "That doesn’t look like an Anthropic API key. Keys start with sk-ant- and have no spaces."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "That doesn’t look like an ElevenLabs API key."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "That doesn’t look like an OpenAI API key. Keys start with sk- and have no spaces."
 msgstr ""
 
 #: src/client/features/book-details/page-notices.ts
@@ -2555,12 +3331,20 @@ msgstr ""
 msgid "That request wasn’t understood. Reload and try again."
 msgstr ""
 
+#: src/client/features/account/account-messages.ts
+msgid "That request wasn’t understood. Try again."
+msgstr ""
+
 #: src/client/features/shelves/shelf-list.ts
 msgid "That shelf was deleted on another device."
 msgstr ""
 
 #: src/client/features/account/account-messages.ts
 msgid "That single sign-on account is already linked to another Folio account."
+msgstr ""
+
+#: src/client/features/passkeys/passkey-problems.ts
+msgid "That took too long. Try again."
 msgstr ""
 
 #: src/client/features/admin/admin-client.ts
@@ -2577,6 +3361,22 @@ msgstr ""
 
 #: src/routes/account/journal/index.tsx
 msgid "That wasn’t saved. A book note can be up to {noteMax} characters, and an entry needs some text, up to {entryMax}, and a day no later than tomorrow."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "That’s already your confirmed address."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "That’s an Anthropic key. Paste it in the Anthropic section above."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "That’s an OpenAI key. Paste it in the OpenAI section below."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "That’s this Folio server’s own address."
 msgstr ""
 
 #: src/client/features/book-details/page-notices.ts
@@ -2603,6 +3403,14 @@ msgstr ""
 msgid "The database isn’t configured on this server, so signing in isn’t available."
 msgstr ""
 
+#: src/client/features/account/account-messages.ts
+msgid "The email couldn’t be sent. Try again in a few minutes."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "The fastest and cheapest: about $0.25 for a first question on a long book, a cent after that."
+msgstr ""
+
 #: src/client/features/book-details/page-notices.ts
 msgid "The generated cover is back."
 msgstr ""
@@ -2611,8 +3419,24 @@ msgstr ""
 msgid "The invite was revoked."
 msgstr ""
 
+#: src/client/features/account/LanguageSection.tsx
+msgid "The language of Folio’s menus and pages. Books keep their own."
+msgstr ""
+
 #: src/routes/account/users/index.tsx
 msgid "The link stops working."
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "The model you saved under Your own endpoint, at the address you gave."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "The most capable. A first question on a long book costs about $1–2, follow-ups a few cents."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "The most natural, about {cost} an hour of listening"
 msgstr ""
 
 #: src/client/features/account/password-text.ts
@@ -2667,6 +3491,10 @@ msgstr ""
 msgid "This book isn’t on your shelf any more."
 msgstr ""
 
+#: src/client/features/passkeys/PasskeysSection.tsx
+msgid "This browser can’t make passkeys."
+msgstr ""
+
 #: src/client/features/offline/AudioDownloadButton.tsx
 msgid "This browser has about {free} free."
 msgstr ""
@@ -2675,12 +3503,44 @@ msgstr ""
 msgid "This browser lets Folio use about {allowed}; {used} is in use."
 msgstr ""
 
+#: src/routes/account/index.tsx
+msgid "This deletes your account and everything in it for good: highlights, notes, bookmarks, shelves, private books, your saved API key and every session. Download your data first if you want a copy. It can’t be undone."
+msgstr ""
+
+#: src/routes/account/index.tsx
+msgid "This device"
+msgstr ""
+
+#: src/client/features/passkeys/passkey-problems.ts
+msgid "This device already has a passkey for your account."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "This key can’t read your voices. In ElevenLabs, allow it Voices (read) and Text to Speech."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "This key was rejected."
+msgstr ""
+
 #: src/client/features/account/sign-in-text.ts
 msgid "This link has expired or was already used."
 msgstr ""
 
 #: src/routes/account/books/$id/index.tsx
 msgid "This page needs a connection, unless it’s an audiobook downloaded on this device."
+msgstr ""
+
+#: src/client/features/passkeys/passkey-problems.ts
+msgid "This passkey is already set up for a Folio account."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "This server calls endpoints over https:// only."
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "This server can only reach public HTTPS endpoints, so a model on your own computer needs a self-hosted Folio."
 msgstr ""
 
 #: src/client/features/book-details/page-notices.ts
@@ -2740,6 +3600,10 @@ msgctxt "activity event"
 msgid "token.revoked"
 msgstr ""
 
+#: src/client/features/account/account-messages.ts
+msgid "Too many key changes in the last hour. Try again later."
+msgstr ""
+
 #: src/client/features/account/sign-in-text.ts
 msgid "Too many reset requests from this network. Try again in an hour."
 msgstr ""
@@ -2752,6 +3616,10 @@ msgstr ""
 msgid "Too many sign-up requests from this network. Try again in an hour."
 msgstr ""
 
+#: src/client/features/account/access-token-text.ts
+msgid "Too many wrong passwords. Try again in 15 minutes."
+msgstr ""
+
 #: src/client/features/offline/OfflineMissingPage.tsx
 msgid "Try again"
 msgstr ""
@@ -2760,6 +3628,11 @@ msgstr ""
 msgid "Type {username} to confirm"
 msgstr ""
 
+#: src/routes/account/index.tsx
+msgid "Unknown device"
+msgstr ""
+
+#: src/client/features/account/SsoSection.tsx
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Unlink"
 msgstr ""
@@ -2792,8 +3665,13 @@ msgstr ""
 msgid "Up next"
 msgstr ""
 
+#: src/client/features/account/account-messages.ts
 #: src/routes/signup.tsx
 msgid "Use a different address"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Use any server that speaks OpenAI’s Chat Completions, such as OpenRouter or a model you run yourself. Give its base URL as its documentation does:"
 msgstr ""
 
 #: src/client/features/account/password-text.ts
@@ -2860,7 +3738,9 @@ msgctxt "activity event"
 msgid "user.unlocked"
 msgstr ""
 
+#: src/client/features/account/OpdsSection.tsx
 #: src/client/features/admin/AddUserDialog.tsx
+#: src/routes/account/index.tsx
 #: src/routes/login.tsx
 #: src/routes/signup.tsx
 msgid "Username"
@@ -2892,12 +3772,33 @@ msgctxt "activity event"
 msgid "vocabulary.saving_changed"
 msgstr ""
 
+#: src/routes/account/api-keys.tsx
+msgid "Voice model"
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Voice model saved."
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Voices"
+msgstr ""
+
+#: src/routes/account/index.tsx
+msgid "Waiting for confirmation: <0>{waiting}</0>. Open the link we sent within 24 hours, while signed in."
+msgstr ""
+
 #: src/client/features/passkeys/PasskeySignIn.tsx
+#: src/client/features/passkeys/PasskeysSection.tsx
 msgid "Waiting for your passkey…"
 msgstr ""
 
 #: src/client/features/library/own-shelves.ts
 msgid "Web articles you saved. Only you can see them."
+msgstr ""
+
+#: src/routes/account/index.tsx
+msgid "Welcome to Folio, <0>{username}</0>. Your account is ready."
 msgstr ""
 
 #: src/routes/account/users/index.tsx
@@ -2924,8 +3825,20 @@ msgstr ""
 msgid "What to use from a match"
 msgstr ""
 
+#: src/client/features/account/storage-text.ts
+msgid "What your account holds, and the most this server lets each account keep."
+msgstr ""
+
 #: src/client/features/admin/InviteDialog.tsx
 msgid "Who it’s for. Only admins see it."
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "With your Readwise token saved, Folio sends your highlights and their notes to your Readwise account: the ones you have now, then each new or edited one shortly after you save it. From Readwise they can go on to Obsidian, Notion and others. Removing the token stops it."
+msgstr ""
+
+#: src/routes/account/index.tsx
+msgid "Without an address you can’t reset a forgotten password."
 msgstr ""
 
 #: src/client/features/admin/activity-names.ts
@@ -2968,6 +3881,26 @@ msgstr ""
 msgid "You can have up to {MAX_SHELVES_PER_USER, plural, other {# shelves}}."
 msgstr ""
 
+#: src/client/features/account/access-token-text.ts
+msgid "You have {max} access tokens, the most an account can have. Revoke one to make another."
+msgstr ""
+
+#: src/client/features/account/OpdsSection.tsx
+msgid "You have {max} keys. Revoke one to make another."
+msgstr ""
+
+#: src/client/features/passkeys/passkey-problems.ts
+msgid "You have {max} passkeys, the most an account can have. Remove one to add another."
+msgstr ""
+
+#: src/client/features/account/access-token-text.ts
+msgid "You have no access tokens."
+msgstr ""
+
+#: src/client/features/account/OpdsSection.tsx
+msgid "You have no e-reader keys."
+msgstr ""
+
 #: src/client/features/shelves/AddToShelf.tsx
 msgid "You have no shelves yet. Name one below."
 msgstr ""
@@ -2996,8 +3929,28 @@ msgstr ""
 msgid "You’re signed in as <0>{username}</0>. Sign out first to create another account."
 msgstr ""
 
+#: src/client/features/account/account-messages.ts
+msgid "You’re the only admin. Make someone else an admin on the Users page first."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "You’ve asked for 5 links in the last hour. Try again later."
+msgstr ""
+
 #: src/routes/signup.tsx
 msgid "You’ve been invited to Folio."
+msgstr ""
+
+#: src/client/features/passkeys/passkey-problems.ts
+msgid "You’ve been signed out. Sign in again to add a passkey."
+msgstr ""
+
+#: src/client/features/account/OpdsSection.tsx
+msgid "You’ve been signed out. Sign in again to make a key."
+msgstr ""
+
+#: src/client/features/account/access-token-text.ts
+msgid "You’ve been signed out. Sign in again to make a token."
 msgstr ""
 
 #: src/client/features/book-details/lookup-problems.ts
@@ -3013,12 +3966,40 @@ msgstr ""
 msgid "You’ve looked up 30 times in the last hour. Try again later."
 msgstr ""
 
+#: src/client/features/account/AccessTokensSection.tsx
+msgid "Your access tokens"
+msgstr ""
+
 #: src/routes/signup.tsx
 msgid "Your account"
 msgstr ""
 
 #: src/routes/login.tsx
 msgid "Your account and everything in it have been deleted."
+msgstr ""
+
+#: src/client/features/account/SsoSection.tsx
+msgid "Your account has no password and isn’t linked to {name}. To link it, ask an admin to set a password first."
+msgstr ""
+
+#: src/client/features/account/ConfirmFirst.tsx
+msgid "Your account has no password, and this server has no single sign-on now. Ask an admin to set a password."
+msgstr ""
+
+#: src/client/features/account/ConfirmFirst.tsx
+msgid "Your account has no password, so confirm it’s you with {name} first. That covers one change, for 5 minutes."
+msgstr ""
+
+#: src/client/features/account/SsoSection.tsx
+msgid "Your account has no password, so it confirms changes with {name}. Set a password to unlink it."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Your account has no password, so single sign-on is how it confirms changes. Set a password before you unlink it."
+msgstr ""
+
+#: src/client/features/account/SsoSection.tsx
+msgid "Your account isn’t linked to {name}. Link it to sign in with {name} as well as your password and passkeys."
 msgstr ""
 
 #: src/client/features/book-journal/JournalPage.tsx
@@ -3031,6 +4012,46 @@ msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Your copy"
+msgstr ""
+
+#: src/routes/account/index.tsx
+msgid "Your current address stays in use until you confirm the new one."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Your current password is incorrect."
+msgstr ""
+
+#: src/routes/account/index.tsx
+msgid "Your data"
+msgstr ""
+
+#: src/client/features/account/OpdsSection.tsx
+msgid "Your e-reader keys"
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Your ElevenLabs API key"
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Your email address has been removed."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Your email address is confirmed."
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Your endpoint"
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Your endpoint refused this key."
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Your endpoint: {endpointModel}"
 msgstr ""
 
 #: src/client/features/book-details/PrivateAudiobookPage.tsx
@@ -3057,6 +4078,14 @@ msgstr ""
 msgid "Your library is empty."
 msgstr ""
 
+#: src/client/features/account/NewAccessToken.tsx
+msgid "Your new access token"
+msgstr ""
+
+#: src/client/features/account/OpdsSection.tsx
+msgid "Your new e-reader key"
+msgstr ""
+
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "Your notes on each book and a dated journal as you read. Private to your account."
 msgstr ""
@@ -3065,8 +4094,24 @@ msgstr ""
 msgid "Your notes on the book as a whole"
 msgstr ""
 
+#: src/routes/account/api-keys.tsx
+msgid "Your OpenAI key also reads aloud, with OpenAI’s voices, billed by OpenAI."
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Your own endpoint"
+msgstr ""
+
+#: src/client/features/passkeys/PasskeysSection.tsx
+msgid "Your passkeys"
+msgstr ""
+
 #: src/routes/login.tsx
 msgid "Your password has been changed and every session signed out. Sign in with the new one."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Your password is incorrect."
 msgstr ""
 
 #: src/client/features/listen-queue/UpNext.tsx
@@ -3091,6 +4136,10 @@ msgstr ""
 
 #: src/client/features/reading-status/status-text.ts
 msgid "Your reading status can’t be loaded right now."
+msgstr ""
+
+#: src/routes/account/api-keys.tsx
+msgid "Your Readwise access token"
 msgstr ""
 
 #: src/client/features/ratings/rating-text.ts
@@ -3122,4 +4171,8 @@ msgstr ""
 
 #: src/client/features/account/account-messages.ts
 msgid "Your single sign-on account isn’t in a group allowed to use Folio."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Your waiting highlights were sent to Readwise."
 msgstr ""

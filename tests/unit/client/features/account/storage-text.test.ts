@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { OVER_LIMIT_TEXT, storageLines } from '~/client/features/account/storage-text'
+import { storageLines as linesIn, OVER_LIMIT } from '~/client/features/account/storage-text'
 import { type AccountStorage, DEFAULT_LIMITS } from '~/shared/limits/limits'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
+
+const english = testI18n('en')
+const storageLines = (storage: AccountStorage) => linesIn(storage, english)
 
 const MiB = 1024 ** 2
 const GiB = 1024 ** 3
@@ -62,6 +66,13 @@ describe('storageLines', () => {
     expect(audio).toMatchObject({ text: '2 GB of 1 GB of audiobooks', value: GiB, max: GiB, over: true })
     const [full] = storageLines(storage({ bookCount: 25 }))
     expect(full).toMatchObject({ value: 25, over: false })
-    expect(OVER_LIMIT_TEXT).toBe('Over the limit, delete some to add more.')
+    expect(english._(OVER_LIMIT)).toBe('Over the limit, delete some to add more.')
+  })
+})
+
+describe('storageLines in the pseudo-locale', () => {
+  it('leaves no English in a label or a line', () => {
+    const lines = linesIn(storage({ bookCount: 1 }), testI18n('en-XA'))
+    expect(untranslatedWords(lines.flatMap((line) => [line.label, line.text]))).toEqual([])
   })
 })

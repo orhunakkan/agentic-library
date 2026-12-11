@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { NewAccessToken } from '~/client/features/account/NewAccessToken'
+import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
 import { shownText } from '../../../../support/client/page-text'
 
@@ -180,5 +181,21 @@ describe('NewAccessToken’s text', () => {
     mount(<NewAccessToken onMade={() => {}} />)
     await reach(state, response, submitted)
     expect(shownText()).toMatchSnapshot()
+  })
+})
+
+describe('NewAccessToken in the pseudo-locale', () => {
+  it.each(TEXT_STATES)('leaves no English: %s', async (state, response, submitted) => {
+    if (response instanceof Error) fetchSpy.mockRejectedValue(response)
+    else if (response) fetchSpy.mockResolvedValue(response)
+    mount(<NewAccessToken onMade={() => {}} />, { locale: 'en-XA' })
+    if (state !== 'closed') await page.getByTestId('new-access-token-open').click()
+    if (submitted) {
+      await page.getByTestId('new-access-token-name').fill('Áĝéñţ')
+      await page.getByTestId('new-access-token-password').fill('a long enough passphrase')
+      await page.getByTestId('new-access-token-make').click()
+      await expect.element(page.getByRole(state === 'made' ? 'textbox' : 'alert').first()).toBeVisible()
+    }
+    expect(untranslatedWords(visibleText(document.body), ['Folio'])).toEqual([])
   })
 })

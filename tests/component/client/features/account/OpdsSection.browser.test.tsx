@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { type OpdsKeyItem, OpdsSection } from '~/client/features/account/OpdsSection'
+import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { shownText } from '../../../../support/client/page-text'
 import { mountAt } from '../../../../support/client/router'
 
@@ -219,5 +220,59 @@ describe('OpdsSection’s text', () => {
     })
     await expect.element(page.getByTestId('opds-key-quota')).toBeVisible()
     expect(shownText()).toMatchSnapshot()
+  })
+})
+
+describe('OpdsSection in the pseudo-locale', () => {
+  const pseudo = (props: Partial<Parameters<typeof OpdsSection>[0]> = {}) =>
+    mountAt(
+      '/account',
+      <OpdsSection
+        username="ádá"
+        url="https://ƒóļíó.éxámƥļé/opds"
+        syncUrl="https://ƒóļíó.éxámƥļé/koreader"
+        keys={[
+          { ...KOBO, name: 'Ķóbó' },
+          { ...BOOX, name: 'Bóóẋ' },
+        ]}
+        revoked
+        confirmation={null}
+        {...props}
+      />,
+      { locale: 'en-XA' },
+    )
+  const NAMES = ['https', 'opds', 'koreader', 'Folio']
+
+  it.each(TEXT_STATES)('leaves no English: %s', async (state, response) => {
+    if (response instanceof Error) fetchSpy.mockRejectedValue(response)
+    else if (response) fetchSpy.mockResolvedValue(response)
+    await pseudo()
+    await page.getByTestId('opds-key-new').click()
+    if (response) {
+      await page.getByTestId('opds-key-password').fill('a long enough passphrase')
+      await page.getByTestId('opds-key-make').click()
+      await expect.element(page.getByRole(state === 'made' ? 'textbox' : 'alert').first()).toBeVisible()
+    }
+    expect(untranslatedWords(visibleText(document.body), NAMES)).toEqual([])
+  })
+
+  it('leaves no English: at the most keys, or for an account that confirms with single sign-on', async () => {
+    await pseudo({
+      keys: Array.from({ length: 5 }, (_, i) => ({
+        ...KOBO,
+        name: 'Ķóbó',
+        id: `${i}b6d5c3e-9f1a-4c2b-8d7e-6a5b4c3d2e1f`,
+      })),
+    })
+    await expect.element(page.getByTestId('opds-key-quota')).toBeVisible()
+    expect(untranslatedWords(visibleText(document.body), NAMES)).toEqual([])
+    document.body.replaceChildren()
+    await pseudo({ confirmation: { name: 'Ķéýçļóáķ', confirmed: false } })
+    await expect.element(page.getByTestId('opds-key-sso-confirm')).toBeVisible()
+    expect(untranslatedWords(visibleText(document.body), NAMES)).toEqual([])
+    document.body.replaceChildren()
+    await pseudo({ confirmation: { name: null, confirmed: false } })
+    await expect.element(page.getByTestId('opds-key-new')).not.toBeInTheDocument()
+    expect(untranslatedWords(visibleText(document.body), NAMES)).toEqual([])
   })
 })

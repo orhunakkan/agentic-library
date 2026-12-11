@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { PasskeysSection } from '~/client/features/passkeys/PasskeysSection'
+import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
 import { shownText } from '../../../../support/client/page-text'
 
@@ -21,7 +22,7 @@ describe('PasskeysSection', () => {
   it('says a wrong password beside the field, and adds no passkey', async () => {
     fetchSpy.mockResolvedValue(answer(400, { error: 'password' }))
     const create = vi.spyOn(navigator.credentials, 'create')
-    mount(<PasskeysSection username="reader" initial={[]} max={10} removed={null} />)
+    mount(<PasskeysSection username="reader" initial={[]} max={10} removed={false} />)
 
     await page.getByRole('button', { name: 'Add a passkey' }).click()
     /** Found by its label, so check it's a password box that a screen reader names after that label. */
@@ -49,7 +50,7 @@ describe('PasskeysSection', () => {
         username="reader"
         initial={[]}
         max={10}
-        removed={null}
+        removed={false}
         confirmation={{ name: 'Keycloak', confirmed: false }}
       />,
     )
@@ -71,7 +72,7 @@ describe('PasskeysSection', () => {
         username="reader"
         initial={[]}
         max={10}
-        removed={null}
+        removed={false}
         confirmation={{ name: 'Keycloak', confirmed: true }}
       />,
     )
@@ -103,7 +104,7 @@ const REFUSALS = ['password', 'quota', 'expired', 'taken', 'refused', 'invalid',
 describe('PasskeysSection’s text', () => {
   it.each(REFUSALS)('reads in English as it did before translation: refused with %s', async (code) => {
     fetchSpy.mockResolvedValue(answer(400, { error: code }))
-    mount(<PasskeysSection username="reader" initial={[LAPTOP]} max={10} removed={null} />)
+    mount(<PasskeysSection username="reader" initial={[LAPTOP]} max={10} removed={false} />)
     await page.getByRole('button', { name: 'Add a passkey' }).click()
     await password.fill('a long enough passphrase')
     await page.getByRole('button', { name: 'Continue' }).click()
@@ -113,7 +114,7 @@ describe('PasskeysSection’s text', () => {
 
   it('reads in English as it did before translation: no network', async () => {
     fetchSpy.mockRejectedValue(new TypeError('Failed to fetch'))
-    mount(<PasskeysSection username="reader" initial={[]} max={10} removed={null} />)
+    mount(<PasskeysSection username="reader" initial={[]} max={10} removed={false} />)
     await page.getByRole('button', { name: 'Add a passkey' }).click()
     await password.fill('a long enough passphrase')
     await page.getByRole('button', { name: 'Continue' }).click()
@@ -123,7 +124,7 @@ describe('PasskeysSection’s text', () => {
 
   it('reads in English as it did before translation: waiting for the passkey', async () => {
     fetchSpy.mockReturnValue(new Promise<Response>(() => {}))
-    mount(<PasskeysSection username="reader" initial={[]} max={10} removed={null} />)
+    mount(<PasskeysSection username="reader" initial={[]} max={10} removed={false} />)
     await page.getByRole('button', { name: 'Add a passkey' }).click()
     await password.fill('a long enough passphrase')
     await page.getByRole('button', { name: 'Continue' }).click()
@@ -133,14 +134,55 @@ describe('PasskeysSection’s text', () => {
 
   it('reads in English as it did before translation: a browser with no passkeys', async () => {
     vi.stubGlobal('PublicKeyCredential', undefined)
-    mount(<PasskeysSection username="reader" initial={[]} max={10} removed={null} />)
+    mount(<PasskeysSection username="reader" initial={[]} max={10} removed={false} />)
     await expect.element(page.getByTestId('passkey-unsupported')).toBeVisible()
     expect(shownText()).toMatchSnapshot()
   })
 
   it('reads in English as it did before translation: at the most passkeys', async () => {
-    mount(<PasskeysSection username="reader" initial={[LAPTOP]} max={1} removed={null} />)
+    mount(<PasskeysSection username="reader" initial={[LAPTOP]} max={1} removed={false} />)
     await expect.element(page.getByTestId('passkey-quota')).toBeVisible()
     expect(shownText()).toMatchSnapshot()
+  })
+})
+
+describe('PasskeysSection in the pseudo-locale', () => {
+  const show = (props: Partial<Parameters<typeof PasskeysSection>[0]> = {}) =>
+    mount(<PasskeysSection username="ádá" initial={[LAPTOP]} max={10} removed {...props} />, { locale: 'en-XA' })
+
+  it.each(REFUSALS)('leaves no English: refused with %s', async (code) => {
+    fetchSpy.mockResolvedValue(answer(400, { error: code }))
+    show()
+    await page.getByTestId('passkey-add').click()
+    await page.getByTestId('passkey-current-password').fill('a long enough passphrase')
+    await page.getByTestId('passkey-continue').click()
+    await expect.element(page.getByRole('alert')).toBeVisible()
+    expect(untranslatedWords(visibleText(document.body), ['Folio'])).toEqual([])
+  })
+
+  it('leaves no English: waiting, with no passkeys, unsupported, full, or confirming with single sign-on', async () => {
+    fetchSpy.mockReturnValue(new Promise<Response>(() => {}))
+    const waiting = show({ initial: [] })
+    await page.getByTestId('passkey-add').click()
+    await page.getByTestId('passkey-current-password').fill('a long enough passphrase')
+    await page.getByTestId('passkey-continue').click()
+    await expect.element(page.getByTestId('passkey-continue')).toBeDisabled()
+    expect(untranslatedWords(visibleText(document.body))).toEqual([])
+    waiting.unmount()
+    show({ max: 1 })
+    await expect.element(page.getByTestId('passkey-quota')).toBeVisible()
+    expect(untranslatedWords(visibleText(document.body))).toEqual([])
+  })
+
+  it('leaves no English: a browser with no passkeys, and an account that confirms with single sign-on', async () => {
+    vi.stubGlobal('PublicKeyCredential', undefined)
+    const unsupported = show()
+    await expect.element(page.getByTestId('passkey-unsupported')).toBeVisible()
+    expect(untranslatedWords(visibleText(document.body))).toEqual([])
+    unsupported.unmount()
+    vi.unstubAllGlobals()
+    show({ confirmation: { name: 'Ķéýçļóáķ', confirmed: false } })
+    await expect.element(page.getByTestId('passkey-sso-confirm')).toBeVisible()
+    expect(untranslatedWords(visibleText(document.body))).toEqual([])
   })
 })

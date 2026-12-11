@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { ShieldCheck } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button, mutedText } from './ui'
@@ -29,10 +30,13 @@ export function ConfirmFirst({
   children?: ReactNode
 }) {
   if (!confirmation || confirmation.confirmed) return children
-  if (!confirmation.name)
+  const { name } = confirmation
+  if (!name)
     return (
       <p className={`${mutedText} mt-5`}>
-        Your account has no password, and this server has no single sign-on now. Ask an admin to set a password.
+        <Trans>
+          Your account has no password, and this server has no single sign-on now. Ask an admin to set a password.
+        </Trans>
       </p>
     )
   return (
@@ -40,12 +44,13 @@ export function ConfirmFirst({
       <input type="hidden" name="intent" value="confirm" />
       <input type="hidden" name="next" value={next} />
       <p className={mutedText}>
-        Your account has no password, so confirm it’s you with {confirmation.name} first. That covers one change, for 5
-        minutes.
+        <Trans>
+          Your account has no password, so confirm it’s you with {name} first. That covers one change, for 5 minutes.
+        </Trans>
       </p>
       <Button variant="secondary" data-testid={testId}>
         <ShieldCheck className="size-4" aria-hidden />
-        Confirm with {confirmation.name}
+        <Trans>Confirm with {name}</Trans>
       </Button>
     </form>
   )

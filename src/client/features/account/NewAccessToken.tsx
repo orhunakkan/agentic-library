@@ -1,13 +1,14 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { KeySquare } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { ShownOnce } from '~/client/features/admin/PasswordPanel'
 import { type ChangeResult, post, readChange } from '~/client/lib/post'
 import {
   NEW_TOKEN_REFUSALS,
-  NEW_TOKEN_SHOWN_ONCE,
   type NewTokenProblem,
-  newTokenProblemText,
-  tokenScopeText,
+  newTokenProblemMessage,
+  SHOWN_ONCE,
+  tokenScopeMessage,
 } from './access-token-text'
 import { Button, Notice, TextField } from './ui'
 
@@ -23,6 +24,7 @@ const field = (form: FormData, name: string) => {
  * shown once, to copy; `onMade` then refreshes the list of tokens.
  */
 export function NewAccessToken({ username, onMade }: { username?: string; onMade: () => void }) {
+  const { t } = useLingui()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<NewTokenProblem | null>(null)
@@ -68,12 +70,12 @@ export function NewAccessToken({ username, onMade }: { username?: string; onMade
       <ShownOnce
         id="new-access-token"
         testId="new-access-token"
-        label="Your new access token"
+        label={t`Your new access token`}
         value={token}
         textSize="text-[13px]"
         onDone={close}
       >
-        {NEW_TOKEN_SHOWN_ONCE}
+        {t(SHOWN_ONCE)}
       </ShownOnce>
     )
 
@@ -81,20 +83,20 @@ export function NewAccessToken({ username, onMade }: { username?: string; onMade
     return (
       <Button type="button" variant="secondary" data-testid="new-access-token-open" onClick={() => setOpen(true)}>
         <KeySquare className="size-4" aria-hidden />
-        Make a token
+        <Trans>Make a token</Trans>
       </Button>
     )
 
   const wrongPassword = problem === 'invalid_credentials'
   return (
-    <form onSubmit={make} className="space-y-5" aria-label="Make an access token">
+    <form onSubmit={make} className="space-y-5" aria-label={t`Make an access token`}>
       {username && <input type="hidden" name="username" autoComplete="username" value={username} />}
       <TextField
         id="field-token-name"
         data-testid="new-access-token-name"
-        label="Name"
+        label={t`Name`}
         name="name"
-        hint="So you know which script, app or agent uses it."
+        hint={t`So you know which script, app or agent uses it.`}
         required
         maxLength={60}
         autoComplete="off"
@@ -103,10 +105,10 @@ export function NewAccessToken({ username, onMade }: { username?: string; onMade
       <TextField
         id="field-token-days"
         data-testid="new-access-token-days"
-        label="Lasts (days)"
+        label={t`Lasts (days)`}
         name="days"
         type="number"
-        hint="From 1 to 30. A token unused for 7 days ends sooner."
+        hint={t`From 1 to 30. A token unused for 7 days ends sooner.`}
         inputMode="numeric"
         min={1}
         max={30}
@@ -115,7 +117,9 @@ export function NewAccessToken({ username, onMade }: { username?: string; onMade
         required
       />
       <fieldset>
-        <legend className="text-[14px] font-medium text-ink">Access</legend>
+        <legend className="text-[14px] font-medium text-ink">
+          <Trans>Access</Trans>
+        </legend>
         <div className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
           {SCOPES.map((scope) => (
             <label key={scope} className="flex min-h-11 items-center gap-2.5 text-[15px] text-ink">
@@ -128,20 +132,20 @@ export function NewAccessToken({ username, onMade }: { username?: string; onMade
                 data-key={scope}
                 className="size-4 accent-[var(--color-accent)]"
               />
-              {tokenScopeText(scope)}
+              {t(tokenScopeMessage(scope))}
             </label>
           ))}
         </div>
       </fieldset>
       {wrongPassword && (
         <Notice kind="error" id="new-access-token-password-error" data-testid="new-access-token-password-error">
-          {newTokenProblemText(problem)}
+          {t(newTokenProblemMessage(problem))}
         </Notice>
       )}
       <TextField
         id="field-token-current"
         data-testid="new-access-token-password"
-        label="Current password"
+        label={t`Current password`}
         name="current"
         type="password"
         autoComplete="current-password"
@@ -152,15 +156,15 @@ export function NewAccessToken({ username, onMade }: { username?: string; onMade
       />
       {problem && !wrongPassword && (
         <Notice kind="error" data-testid="new-access-token-error">
-          {newTokenProblemText(problem)}
+          {t(newTokenProblemMessage(problem))}
         </Notice>
       )}
       <div className="flex flex-wrap gap-3">
         <Button data-testid="new-access-token-make" disabled={busy} aria-busy={busy || undefined}>
-          Make token
+          <Trans>Make token</Trans>
         </Button>
         <Button type="button" variant="secondary" data-testid="new-access-token-cancel" onClick={close}>
-          Cancel
+          <Trans>Cancel</Trans>
         </Button>
       </div>
     </form>

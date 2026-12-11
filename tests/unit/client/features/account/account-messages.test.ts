@@ -1,21 +1,23 @@
+import type { MessageDescriptor } from '@lingui/core'
 import { describe, expect, it } from 'vitest'
 import {
   ACCOUNT_ERRORS,
-  ACCOUNT_STATUS_TEXT,
+  ACCOUNT_STATUS_MESSAGES,
+  AI_MODEL_DESCRIPTIONS,
   API_KEY_ERRORS,
-  API_KEY_STATUS_TEXT,
-  accountErrorText,
+  API_KEY_STATUS_MESSAGES,
+  accountErrorMessage,
   accountSearch,
-  apiKeyErrorText,
-  apiKeysErrorText,
+  apiKeyErrorMessage,
+  apiKeysErrorMessage,
   apiKeysSearch,
-  apiKeysStatusText,
+  apiKeysStatusMessage,
   bouncedAddresses,
   EMAIL_ERROR_CODES,
   ENDPOINT_ERRORS,
-  ENDPOINT_STATUS_TEXT,
+  ENDPOINT_STATUS_MESSAGES,
   endpointErrorField,
-  endpointErrorText,
+  endpointErrorMessage,
   isDeleteError,
   isEmailError,
   isKeyError,
@@ -23,22 +25,36 @@ import {
   isPasswordError,
   isSsoError,
   newAddressHeading,
-  readwiseProblemText,
-  readwiseSentText,
-  readwiseWaitingText,
+  readwiseProblemMessage,
+  readwiseSentMessage,
+  readwiseWaitingMessage,
   SSO_ERROR_CODES,
-  SSO_NOT_ALLOWED_MESSAGE,
-  SSO_NOT_ALLOWED_TEXT,
-  SSO_TAKEN_MESSAGE,
-  SSO_TAKEN_TEXT,
   savedNoticeFor,
-  speechUsageText,
+  speechModelMessage,
+  speechUsageMessage,
 } from '~/client/features/account/account-messages'
-import { testI18n } from '../../../../support/client/i18n'
+import type { Provider } from '~/server/api-keys'
+import { AI_MODELS } from '~/shared/lib/ai-models'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
+
+const english = testI18n('en')
+const say = (message: MessageDescriptor) => english._(message)
+const sayMaybe = (message: MessageDescriptor | null) => message && english._(message)
+const sayAll = <K extends string>(messages: Record<K, MessageDescriptor>) =>
+  Object.fromEntries(Object.entries<MessageDescriptor>(messages).map(([key, message]) => [key, say(message)]))
+const accountErrorText = (...args: Parameters<typeof accountErrorMessage>) => say(accountErrorMessage(...args))
+const apiKeyErrorText = (...args: Parameters<typeof apiKeyErrorMessage>) => say(apiKeyErrorMessage(...args))
+const apiKeysErrorText = (...args: Parameters<typeof apiKeysErrorMessage>) => say(apiKeysErrorMessage(...args))
+const endpointErrorText = (...args: Parameters<typeof endpointErrorMessage>) => say(endpointErrorMessage(...args))
+const apiKeysStatusText = (...args: Parameters<typeof apiKeysStatusMessage>) => say(apiKeysStatusMessage(...args))
+const speechUsageText = (...args: Parameters<typeof speechUsageMessage>) => say(speechUsageMessage(...args))
+const readwiseProblemText = (...args: Parameters<typeof readwiseProblemMessage>) =>
+  sayMaybe(readwiseProblemMessage(...args))
+const readwiseWaitingText = (waiting: number) => sayMaybe(readwiseWaitingMessage(waiting))
 
 describe('/account messages', () => {
   it('has a sentence for every status but welcome, which has its own notice', () => {
-    expect(ACCOUNT_STATUS_TEXT).toEqual({
+    expect(sayAll(ACCOUNT_STATUS_MESSAGES)).toEqual({
       'password-changed': 'Password changed. Every other session has been signed out.',
       'signed-out-others': 'Every other session has been signed out.',
       'email-sent': 'Check your inbox: the confirmation link works for 24 hours.',
@@ -92,7 +108,7 @@ describe('/account messages', () => {
 
 describe('/account/api-keys messages', () => {
   it('has a sentence for every status', () => {
-    expect(API_KEY_STATUS_TEXT).toEqual({
+    expect(sayAll(API_KEY_STATUS_MESSAGES)).toEqual({
       saved: 'Key saved.',
       deleted: 'Key deleted.',
       'model-saved': 'Model saved.',
@@ -173,7 +189,7 @@ describe('/account/api-keys messages', () => {
 
 describe('the endpoint section’s messages', () => {
   it('has a sentence for every status', () => {
-    expect(ENDPOINT_STATUS_TEXT).toEqual({
+    expect(sayAll(ENDPOINT_STATUS_MESSAGES)).toEqual({
       'endpoint-saved': 'Endpoint saved.',
       'endpoint-unlisted':
         'Endpoint saved. Its list of models doesn’t name this one, but some servers don’t list every model they run, so check the name if answers fail.',
@@ -356,8 +372,8 @@ describe('the email section', () => {
   })
 
   it('heads the new-address form by what the account has', () => {
-    expect(newAddressHeading({ confirmed, bounced: false, pending })).toBe('Change address')
-    expect(newAddressHeading({ confirmed: null, bounced: false, pending })).toBe('Use a different address')
+    expect(sayMaybe(newAddressHeading({ confirmed, bounced: false, pending }))).toBe('Change address')
+    expect(sayMaybe(newAddressHeading({ confirmed: null, bounced: false, pending }))).toBe('Use a different address')
     expect(newAddressHeading({ confirmed: null, bounced: false, pending: null })).toBeNull()
   })
 })
@@ -365,10 +381,12 @@ describe('the email section', () => {
 describe('the Readwise status line', () => {
   const STATUS = { sent: 0, waiting: 0, paused: false, lastError: null }
 
-  it('says how many highlights went to Readwise', () => {
-    expect(readwiseSentText(0)).toBe('No highlights sent to Readwise yet.')
-    expect(readwiseSentText(1)).toBe('1 highlight sent to Readwise')
-    expect(readwiseSentText(12_345)).toBe('12,345 highlights sent to Readwise')
+  it('says how many highlights went to Readwise, and when the last did', () => {
+    expect(say(readwiseSentMessage(0, null))).toBe('No highlights sent to Readwise yet.')
+    expect(say(readwiseSentMessage(1, null))).toBe('1 highlight sent to Readwise.')
+    expect(say(readwiseSentMessage(12_345, '5 Mar 2026, 10:00'))).toBe(
+      '12,345 highlights sent to Readwise, last 5 Mar 2026, 10:00.',
+    )
   })
 
   it('says how many are waiting, or nothing when none are', () => {
@@ -387,10 +405,61 @@ describe('the Readwise status line', () => {
   })
 })
 
-describe('the single sign-on sentences', () => {
-  it('say in English just what the account page says, until it is translated', () => {
-    const english = testI18n('en')
-    expect(english._(SSO_TAKEN_MESSAGE)).toBe(SSO_TAKEN_TEXT)
-    expect(english._(SSO_NOT_ALLOWED_MESSAGE)).toBe(SSO_NOT_ALLOWED_TEXT)
+describe('the model choices’ descriptions', () => {
+  it('describe every model', () => {
+    expect(AI_MODELS.map((model) => say(AI_MODEL_DESCRIPTIONS[model.id]))).toEqual(
+      AI_MODELS.map((model) => model.description),
+    )
+  })
+
+  it('describe each voice model with what an hour of listening costs', () => {
+    expect(say(speechModelMessage('eleven_v4_turbo'))).toBe('Fast, about $2.20 an hour of listening')
+    expect(say(speechModelMessage('eleven_v4'))).toBe('The most natural, about $4.30 an hour of listening')
+  })
+})
+
+describe('the messages in the pseudo-locale', () => {
+  it('leave no English, but for names and addresses', () => {
+    const pseudo = testI18n('en-XA')
+    const providers: (Provider | undefined)[] = [
+      undefined,
+      'anthropic',
+      'openai',
+      'elevenlabs',
+      'readwise',
+      'compatible',
+    ]
+    const messages = [
+      ...Object.values(ACCOUNT_STATUS_MESSAGES),
+      ...ACCOUNT_ERRORS.map((error) => accountErrorMessage(error, 'short')),
+      ...providers.flatMap((provider) =>
+        [...API_KEY_ERRORS, ...ENDPOINT_ERRORS].map((error) => apiKeysErrorMessage(error, provider)),
+      ),
+      ...Object.values(API_KEY_STATUS_MESSAGES),
+      ...Object.values(ENDPOINT_STATUS_MESSAGES),
+      ...Object.values(AI_MODEL_DESCRIPTIONS),
+      speechModelMessage('eleven_v4'),
+      speechUsageMessage({ characters: 5, cost: 1 }, 'eleven_v4'),
+      readwiseSentMessage(2, 'ţíḿé'),
+      readwiseWaitingMessage(2),
+      readwiseProblemMessage({ paused: false, lastError: 'busy' }),
+    ]
+    const texts = messages.map((message) => (message ? pseudo._(message) : ''))
+    const names = ['Folio', 'Readwise', 'Anthropic', 'OpenAI', 'ElevenLabs', 'Opus', 'GPT', 'Claude', 'Eleven']
+    const addresses = [
+      'https',
+      'openrouter',
+      'ai',
+      'api',
+      'readwise',
+      'io',
+      'access_token',
+      'sk',
+      'ant',
+      'name',
+      'example',
+      'com',
+    ]
+    expect(untranslatedWords(texts, [...names, ...addresses])).toEqual([])
   })
 })

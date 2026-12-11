@@ -6,6 +6,7 @@ import { Route } from '~/routes/account/api-keys'
 import type { AiChoice } from '~/shared/lib/ai-models'
 import type { SpeechModelId } from '~/shared/lib/speech-models'
 import { expectNoAxeViolations } from '../../../support/client/axe'
+import { pageTitle, untranslatedWords, visibleText } from '../../../support/client/i18n'
 import { pageText, shownText } from '../../../support/client/page-text'
 import { mountRoute, type TestRouteContext } from '../../../support/client/router'
 
@@ -689,5 +690,35 @@ describe('the API keys page’s text', () => {
     await openPage(query)
     await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
     expect(noticeText()).toMatchSnapshot()
+  })
+})
+
+/**
+ * Names that stay as they are in every language: the providers, their models, the example servers, addresses, models
+ * and voices the fields hold as placeholders, and the saved keys' last characters.
+ */
+const NAMES = [
+  ...['Folio', 'Anthropic', 'OpenAI', 'ElevenLabs', 'Readwise', 'Claude', 'Opus', 'Sonnet', 'Haiku', 'GPT'],
+  ...['Astra', 'Terra', 'Luna', 'Eleven', 'Turbo', 'OpenRouter', 'Ollama', 'LM', 'Studio', 'vLLM'],
+  ...['https', 'http', 'openrouter', 'ai', 'api', 'localhost', 'sk', 'ant'],
+  ...['llama', 'kokoro', 'af', 'heart', 'am', 'michael', 'abcd', 'wxyz'],
+]
+
+const pseudoPage = (query = '') => openPage(query, { viewer: { username: 'ádá' }, locale: 'en-XA' })
+
+describe('the API keys page in the pseudo-locale', () => {
+  it.each(PAGE_STATES)('leaves no English: %s', async (_state, answer) => {
+    server.getApiKeysPage.mockResolvedValue(answer)
+    const router = await pseudoPage()
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    for (const summary of document.querySelectorAll('summary')) summary.click()
+    expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], NAMES)).toEqual([])
+  })
+
+  it.each(NOTICE_QUERIES)('leaves no English in a notice: %s', async (query) => {
+    server.getApiKeysPage.mockResolvedValue(EVERYTHING)
+    await pseudoPage(query)
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    expect(untranslatedWords(noticeText(), NAMES)).toEqual([])
   })
 })

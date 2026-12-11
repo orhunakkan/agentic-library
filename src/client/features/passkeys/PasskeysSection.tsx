@@ -1,10 +1,13 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { KeyRound } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
-import { shortDate } from '~/shared/lib/site'
+import { formatShortDate } from '~/shared/i18n/intl-format'
 import type { PasskeyView } from '~/shared/passkeys/passkeys'
+import { ACCOUNT_STATUS_MESSAGES } from '../account/account-messages'
 import { type Confirmation, ConfirmFirst } from '../account/ConfirmFirst'
 import { Button, mutedText, Notice, Section, TextField } from '../account/ui'
-import { addProblemText, QUOTA_TEXT } from './passkey-problems'
+import { ADDED_MESSAGE, addProblemMessage, QUOTA_MESSAGE } from './passkey-problems'
 import { addPasskey } from './passkeys-client'
 import { canUsePasskeys } from './support'
 
@@ -18,16 +21,18 @@ export function PasskeysSection({
   username: string
   initial: PasskeyView[]
   max: number
-  removed: string | null
+  /** Whether the page came back from removing a passkey, which the section says. */
+  removed: boolean
   /** For an account with no password: how it confirms instead. */
   confirmation?: Confirmation | null
 }) {
+  const { t, i18n } = useLingui()
   const [passkeys, setPasskeys] = useState(initial)
   const [supported, setSupported] = useState<boolean | null>(null)
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [added, setAdded] = useState(false)
-  const [problem, setProblem] = useState<{ text: string; password: boolean } | null>(null)
+  const [problem, setProblem] = useState<{ message: MessageDescriptor; password: boolean } | null>(null)
   /** A confirmation covers one change: once used, or lapsed, the reader confirms again. */
   const [confirmUsed, setConfirmUsed] = useState(false)
   useEffect(() => setSupported(canUsePasskeys()), [])
@@ -51,24 +56,24 @@ export function PasskeysSection({
       return
     }
     if (confirmation && passwordRefused) return
-    const text = addProblemText(result.problem)
-    if (text) setProblem({ text, password: passwordRefused })
+    const message = addProblemMessage(result.problem)
+    if (message) setProblem({ message, password: passwordRefused })
   }
 
   const full = passkeys.length >= max
-  const status = added ? 'Passkey added.' : removed
+  const status = added ? t(ADDED_MESSAGE) : removed ? t(ACCOUNT_STATUS_MESSAGES['passkey-removed']) : null
 
   function adding() {
     if (full)
       return (
         <p className={mutedText} data-testid="passkey-quota">
-          {QUOTA_TEXT}
+          {t(QUOTA_MESSAGE)}
         </p>
       )
     if (supported === false)
       return (
         <p className={mutedText} data-testid="passkey-unsupported">
-          This browser can’t make passkeys.
+          <Trans>This browser can’t make passkeys.</Trans>
         </p>
       )
     if (!supported) return null
@@ -84,7 +89,7 @@ export function PasskeysSection({
       return (
         <Button type="button" variant="secondary" data-testid="passkey-add" onClick={() => setOpen(true)}>
           <KeyRound className="size-4" aria-hidden />
-          Add a passkey
+          <Trans>Add a passkey</Trans>
         </Button>
       )
     return (
@@ -92,14 +97,14 @@ export function PasskeysSection({
         <input type="hidden" name="username" autoComplete="username" value={username} />
         {problem?.password && (
           <Notice kind="error" id="passkey-password-error" data-testid="passkey-password-error">
-            {problem.text}
+            {t(problem.message)}
           </Notice>
         )}
         {!confirmation && (
           <TextField
             id="field-passkey-current"
             data-testid="passkey-current-password"
-            label="Current password"
+            label={t`Current password`}
             name="current"
             type="password"
             autoComplete="current-password"
@@ -111,18 +116,18 @@ export function PasskeysSection({
           />
         )}
         <Button disabled={busy} data-testid="passkey-continue">
-          {busy ? 'Waiting for your passkey…' : 'Continue'}
+          {busy ? t`Waiting for your passkey…` : t`Continue`}
         </Button>
       </form>
     )
   }
 
   return (
-    <Section id="passkeys" title="Passkeys">
+    <Section id="passkeys" title={t`Passkeys`}>
       <p className={mutedText}>
         {confirmation
-          ? 'Sign in with Face ID, Touch ID, Windows Hello, your phone or a security key.'
-          : 'Sign in with Face ID, Touch ID, Windows Hello, your phone or a security key instead of your password. Your password keeps working.'}
+          ? t`Sign in with Face ID, Touch ID, Windows Hello, your phone or a security key.`
+          : t`Sign in with Face ID, Touch ID, Windows Hello, your phone or a security key instead of your password. Your password keeps working.`}
       </p>
       {status && (
         <Notice kind="success" data-testid="passkey-saved">
@@ -131,48 +136,52 @@ export function PasskeysSection({
       )}
       {passkeys.length === 0 ? (
         <p className="mt-5 text-[15px] text-ink" data-testid="passkey-empty">
-          No passkeys yet.
+          <Trans>No passkeys yet.</Trans>
         </p>
       ) : (
-        <ul className="mt-5 divide-y divide-line" aria-label="Your passkeys">
-          {passkeys.map((passkey) => (
-            <li
-              key={passkey.id}
-              data-testid="passkey"
-              data-key={passkey.id}
-              className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="flex min-w-0 items-start gap-3 text-[14.5px]">
-                <KeyRound className="mt-0.5 size-5 shrink-0 text-subtle" aria-hidden />
-                <div className="min-w-0">
-                  <p className="font-medium break-words text-ink" data-testid="passkey-name">
-                    {passkey.name}
-                  </p>
-                  <p className="text-muted">
-                    Added {shortDate(passkey.createdAt)} ·{' '}
-                    {passkey.lastUsedAt ? `Last used ${shortDate(passkey.lastUsedAt)}` : 'Never used'}
-                  </p>
+        <ul className="mt-5 divide-y divide-line" aria-label={t`Your passkeys`}>
+          {passkeys.map((passkey) => {
+            const { name } = passkey
+            const addedOn = formatShortDate(i18n.locale, passkey.createdAt)
+            const used = passkey.lastUsedAt && formatShortDate(i18n.locale, passkey.lastUsedAt)
+            return (
+              <li
+                key={passkey.id}
+                data-testid="passkey"
+                data-key={passkey.id}
+                className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex min-w-0 items-start gap-3 text-[14.5px]">
+                  <KeyRound className="mt-0.5 size-5 shrink-0 text-subtle" aria-hidden />
+                  <div className="min-w-0">
+                    <p className="font-medium break-words text-ink" data-testid="passkey-name">
+                      {passkey.name}
+                    </p>
+                    <p className="text-muted">
+                      {used ? t`Added ${addedOn} · Last used ${used}` : t`Added ${addedOn} · Never used`}
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <form method="post" action="/account" className="shrink-0">
-                <input type="hidden" name="intent" value="passkey-remove" />
-                <input type="hidden" name="passkey" value={passkey.id} />
-                <Button
-                  variant="secondary"
-                  data-testid="passkey-remove"
-                  data-key={passkey.id}
-                  aria-label={`Remove ${passkey.name}, added ${shortDate(passkey.createdAt)}`}
-                >
-                  Remove
-                </Button>
-              </form>
-            </li>
-          ))}
+                <form method="post" action="/account" className="shrink-0">
+                  <input type="hidden" name="intent" value="passkey-remove" />
+                  <input type="hidden" name="passkey" value={passkey.id} />
+                  <Button
+                    variant="secondary"
+                    data-testid="passkey-remove"
+                    data-key={passkey.id}
+                    aria-label={t`Remove ${name}, added ${addedOn}`}
+                  >
+                    <Trans>Remove</Trans>
+                  </Button>
+                </form>
+              </li>
+            )
+          })}
         </ul>
       )}
       {problem && !problem.password && (
         <Notice kind="error" id="passkey-add-error" data-testid="passkey-add-error">
-          {problem.text}
+          {t(problem.message)}
         </Notice>
       )}
       <div className="mt-6 border-t border-line pt-6">{adding()}</div>

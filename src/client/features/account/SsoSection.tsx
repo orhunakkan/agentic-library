@@ -1,5 +1,12 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Link2 } from 'lucide-react'
-import { ACCOUNT_STATUS_TEXT, type AccountError, type AccountStatus, isSsoError, SSO_ERRORS } from './account-messages'
+import {
+  ACCOUNT_STATUS_MESSAGES,
+  type AccountError,
+  type AccountStatus,
+  isSsoError,
+  SSO_ERRORS,
+} from './account-messages'
 import { Button, DateTime, mutedText, Notice, Section, TextField } from './ui'
 
 /** The account page's single sign-on, as `getAccountPage` sends it. */
@@ -24,11 +31,12 @@ export function SsoSection({
   status: AccountStatus | undefined
   error: AccountError | undefined
 }) {
+  const { t } = useLingui()
   const shown = isSsoError(error) ? error : undefined
-  const said = status === 'sso-linked' || status === 'sso-unlinked' ? ACCOUNT_STATUS_TEXT[status] : null
+  const said = status === 'sso-linked' || status === 'sso-unlinked' ? t(ACCOUNT_STATUS_MESSAGES[status]) : null
   const { name, identity } = sso
   return (
-    <Section id="sso" title="Single sign-on">
+    <Section id="sso" title={t`Single sign-on`}>
       {said && (
         <Notice kind="success" data-testid="account-sso-status">
           {said}
@@ -36,51 +44,63 @@ export function SsoSection({
       )}
       {shown && (
         <Notice kind="error" id="sso-error" data-testid="account-sso-error">
-          {SSO_ERRORS[shown]}
+          {t(SSO_ERRORS[shown])}
         </Notice>
       )}
       {identity ? (
         <>
           <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-8 gap-y-3 text-[15px] first:mt-0">
-            <dt className="text-muted">Provider</dt>
+            <dt className="text-muted">
+              <Trans>Provider</Trans>
+            </dt>
             <dd className="font-medium text-ink">{name}</dd>
-            <dt className="text-muted">Email</dt>
+            <dt className="text-muted">
+              <Trans>Email</Trans>
+            </dt>
             <dd className="font-medium break-all text-ink" data-testid="account-sso-email">
-              {identity.email ?? 'Not shared'}
+              {identity.email ?? t`Not shared`}
             </dd>
-            <dt className="text-muted">Linked</dt>
+            <dt className="text-muted">
+              <Trans>Linked</Trans>
+            </dt>
             <dd className="font-medium text-ink">
               <DateTime iso={identity.createdAt} />
             </dd>
-            <dt className="text-muted">Last used</dt>
+            <dt className="text-muted">
+              <Trans>Last used</Trans>
+            </dt>
             <dd className="font-medium text-ink">
-              {identity.lastUsedAt ? <DateTime iso={identity.lastUsedAt} /> : 'Never'}
+              {identity.lastUsedAt ? <DateTime iso={identity.lastUsedAt} /> : t`Never`}
             </dd>
           </dl>
           {hasPassword ? (
             <form method="post" action="/account" className="mt-6">
               <input type="hidden" name="intent" value="sso-unlink" />
               <Button variant="secondary" data-testid="account-sso-unlink">
-                Unlink
+                <Trans>Unlink</Trans>
               </Button>
             </form>
           ) : (
             <p className={`${mutedText} mt-6`}>
-              Your account has no password, so it confirms changes with {name}. Set a password to unlink it.
+              <Trans>
+                Your account has no password, so it confirms changes with {name}. Set a password to unlink it.
+              </Trans>
             </p>
           )}
         </>
       ) : hasPassword ? (
         <>
           <p className={`${mutedText} mt-6 first:mt-0`}>
-            Your account isn’t linked to {name}. Link it to sign in with {name} as well as your password and passkeys.
+            <Trans>
+              Your account isn’t linked to {name}. Link it to sign in with {name} as well as your password and passkeys.
+            </Trans>
           </p>
           <form method="post" action="/oidc/start" className="mt-5 space-y-5">
             <input type="hidden" name="intent" value="link" />
             <TextField
               id="field-sso-current"
               data-testid="account-sso-current-password"
-              label="Current password"
+              label={t`Current password`}
               name="current"
               type="password"
               autoComplete="current-password"
@@ -91,13 +111,15 @@ export function SsoSection({
             />
             <Button variant="secondary" data-testid="account-sso-link">
               <Link2 className="size-4" aria-hidden />
-              Link {name}
+              <Trans>Link {name}</Trans>
             </Button>
           </form>
         </>
       ) : (
         <p className={`${mutedText} mt-6 first:mt-0`}>
-          Your account has no password and isn’t linked to {name}. To link it, ask an admin to set a password first.
+          <Trans>
+            Your account has no password and isn’t linked to {name}. To link it, ask an admin to set a password first.
+          </Trans>
         </p>
       )}
     </Section>

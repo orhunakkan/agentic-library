@@ -58,7 +58,7 @@ import { bookBookmarksState } from './bookmarks/read.ts'
 import { getConfig } from './config.ts'
 import { dailyReviewState, dailyReviewSummary } from './daily-review/page.ts'
 import { getDb, isDatabaseConfigured } from './db.ts'
-import { describeDevice } from './device.ts'
+import { deviceParts } from './device.ts'
 import { type ConfirmPage, confirmPage, emailSection, type ResetPage, resetPage } from './email/actions.ts'
 import { feedState } from './feeds/actions.ts'
 import { bookFlashcardsState, flashcardBooksState } from './flashcards/page.ts'
@@ -152,7 +152,8 @@ export const getAccountPage = createServerFn({ method: 'GET' }).handler(async ()
     sso: ssoView(getConfig().oidc, identities),
     sessions: sessions.map((sessionInfo) => ({
       current: sessionInfo.current,
-      device: describeDevice(sessionInfo.userAgent),
+      /** The browser and system apart, for the page to name the device in its own language. */
+      ...deviceParts(sessionInfo.userAgent),
       ip: sessionInfo.ip,
       createdAt: sessionInfo.createdAt.toISOString(),
       lastSeenAt: sessionInfo.lastSeenAt.toISOString(),

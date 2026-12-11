@@ -1,31 +1,33 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { KeyRound } from 'lucide-react'
 import type { ReactNode } from 'react'
 import {
+  AI_MODEL_DESCRIPTIONS,
   type ApiKeysSearch,
-  apiKeysErrorText,
+  apiKeysErrorMessage,
   apiKeysSearch,
-  apiKeysStatusText,
+  apiKeysStatusMessage,
   type EndpointField,
   endpointErrorField,
   isKeyError,
-  readwiseProblemText,
-  readwiseSentText,
-  readwiseWaitingText,
-  speechUsageText,
+  readwiseProblemMessage,
+  readwiseSentMessage,
+  readwiseWaitingMessage,
+  speechModelMessage,
+  speechUsageMessage,
 } from '~/client/features/account/account-messages'
-import { AccountPage, Button, DateTime, Notice, Section, TextField } from '~/client/features/account/ui'
+import { AccountPage, Button, DateTime, dateTimeText, Notice, Section, TextField } from '~/client/features/account/ui'
 import { handleApiKeys } from '~/server/account-actions'
 import { getApiKeysPage } from '~/server/account-functions'
 import type { Provider } from '~/server/api-keys'
+import { pageI18n } from '~/shared/i18n/catalogs'
+import { formatNumber } from '~/shared/i18n/intl-format'
 import { AI_MODELS, type AiChoice, type AiProvider, DEFAULT_AI_MODEL, providerName } from '~/shared/lib/ai-models'
 import { SITE_NAME } from '~/shared/lib/site'
-import {
-  DEFAULT_SPEECH_MODEL,
-  SPEECH_MODELS,
-  type SpeechModelId,
-  speechModelDescription,
-} from '~/shared/lib/speech-models'
+import { DEFAULT_SPEECH_MODEL, SPEECH_MODELS, type SpeechModelId } from '~/shared/lib/speech-models'
 
 /** The providers with a key section of their own; the endpoint's key is part of its section. */
 type KeyProvider = Exclude<Provider, 'compatible'>
@@ -37,19 +39,27 @@ const PROVIDER_NAMES: Record<KeyProvider, string> = {
   readwise: 'Readwise',
 }
 
-/** What each provider calls the secret a reader pastes: Readwise calls it an access token. */
-const KEY_NOUN: Record<KeyProvider, string> = {
-  anthropic: 'API key',
-  openai: 'API key',
-  elevenlabs: 'API key',
-  readwise: 'access token',
+/** The key field's label, by what each provider calls the secret a reader pastes: Readwise calls it an access token. */
+const KEY_LABEL: Record<KeyProvider, MessageDescriptor> = {
+  anthropic: msg`Anthropic API key`,
+  openai: msg`OpenAI API key`,
+  elevenlabs: msg`ElevenLabs API key`,
+  readwise: msg`Readwise access token`,
 }
 
-const SAVE_LABEL: Record<KeyProvider, string> = {
-  anthropic: 'Save',
-  openai: 'Save',
-  elevenlabs: 'Save key',
-  readwise: 'Save token',
+/** The key field's label when it replaces a saved key. */
+const NEW_KEY_LABEL: Record<KeyProvider, MessageDescriptor> = {
+  anthropic: msg`New Anthropic API key`,
+  openai: msg`New OpenAI API key`,
+  elevenlabs: msg`New ElevenLabs API key`,
+  readwise: msg`New Readwise access token`,
+}
+
+const SAVE_LABEL: Record<KeyProvider, MessageDescriptor> = {
+  anthropic: msg`Save`,
+  openai: msg`Save`,
+  elevenlabs: msg`Save key`,
+  readwise: msg`Save token`,
 }
 
 type PageData = Awaited<ReturnType<typeof getApiKeysPage>>
@@ -61,12 +71,18 @@ export const Route = createFileRoute('/account/api-keys')({
     if (!context.viewer) throw redirect({ to: '/login', search: { next: '/account/api-keys' } })
   },
   loader: () => getApiKeysPage(),
-  head: () => ({ meta: [{ title: `API keys | ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }] }),
+  head: ({ match }) => ({
+    meta: [
+      { title: `${pageI18n(match.context)._(msg`API keys`)} | ${SITE_NAME}` },
+      { name: 'robots', content: 'noindex' },
+    ],
+  }),
   server: { handlers: { POST: ({ request }) => handleApiKeys(request) } },
   component: ApiKeysScreen,
 })
 
 function ApiKeysScreen() {
+  const { t } = useLingui()
   const page = Route.useLoaderData()
   const { status, error, provider } = Route.useSearch()
   const anthropic = page.keys.find((k) => k.provider === 'anthropic')
@@ -79,10 +95,10 @@ function ApiKeysScreen() {
   const invalid = (here: KeyProvider) => provider === here && isKeyError(error)
   return (
     <AccountPage
-      eyebrow="Account"
-      title="API keys"
+      eyebrow={t`Account`}
+      title={t`API keys`}
       titleTestId="api-keys-title"
-      lead="Save your own API keys for the agent features, or your own OpenAI-compatible endpoint, and keys for read aloud’s voices and for sending your highlights to Readwise. Each is checked with the provider, stored encrypted, and never shown again in full. With your own endpoint, what you ask goes to the address you save, under that service’s own terms."
+      lead={t`Save your own API keys for the agent features, or your own OpenAI-compatible endpoint, and keys for read aloud’s voices and for sending your highlights to Readwise. Each is checked with the provider, stored encrypted, and never shown again in full. With your own endpoint, what you ask goes to the address you save, under that service’s own terms.`}
       nav
     >
       {notices(undefined)}
@@ -103,7 +119,7 @@ function ApiKeysScreen() {
       >
         {notices('compatible')}
       </EndpointSection>
-      <Section id="model" title="Model for agent features">
+      <Section id="model" title={t`Model for agent features`}>
         <ModelForm current={page.model} saved={saved} endpointModel={page.endpoint?.model ?? null} />
       </Section>
       {elevenlabs && (
@@ -142,16 +158,17 @@ function Notices({
   error: ApiKeysSearch['error']
   provider: Provider | undefined
 }) {
+  const { t } = useLingui()
   return (
     <>
       {status && (
         <Notice kind="success" data-testid="api-keys-saved">
-          {apiKeysStatusText(status)}
+          {t(apiKeysStatusMessage(status))}
         </Notice>
       )}
       {error && (
         <Notice kind="error" id={`${provider ?? 'page'}-key-error`} data-testid="api-keys-error">
-          {apiKeysErrorText(error, provider)}
+          {t(apiKeysErrorMessage(error, provider))}
         </Notice>
       )}
     </>
@@ -167,14 +184,17 @@ function ModelForm({
   saved: ReadonlySet<Provider>
   endpointModel: string | null
 }) {
+  const { t } = useLingui()
   return (
     <form method="post" action="/account/api-keys" className="space-y-4">
       <input type="hidden" name="intent" value="model" />
       <fieldset>
         <legend className="text-[14.5px] leading-relaxed text-muted">
-          Ask the book, quizzes, flashcards and Translate use this model with your key for its provider, and that
-          provider bills you for it. Only Claude’s answers link to the pages they use. Costs are rough; your own
-          endpoint costs what its provider charges, or nothing on your own machine.
+          <Trans>
+            Ask the book, quizzes, flashcards and Translate use this model with your key for its provider, and that
+            provider bills you for it. Only Claude’s answers link to the pages they use. Costs are rough; your own
+            endpoint costs what its provider charges, or nothing on your own machine.
+          </Trans>
         </legend>
         <div className="mt-3 space-y-2">
           {AI_MODELS.map((model) => (
@@ -184,8 +204,8 @@ function ModelForm({
               id={model.id}
               name={model.name}
               provider={providerName(model.provider)}
-              description={model.description}
-              note={saved.has(model.provider) ? undefined : noKeyNote(model.provider)}
+              description={t(AI_MODEL_DESCRIPTIONS[model.id])}
+              note={saved.has(model.provider) ? undefined : t(noKeyNote(model.provider))}
               checked={model.id === current}
               isDefault={model.id === DEFAULT_AI_MODEL}
             />
@@ -193,21 +213,24 @@ function ModelForm({
           <ModelChoice
             testId="api-keys-model"
             id="compatible"
-            name={endpointModel ? `Your endpoint: ${endpointModel}` : 'Your endpoint'}
-            description="The model you saved under Your own endpoint, at the address you gave."
-            note={endpointModel ? undefined : 'Save your endpoint above first.'}
+            name={endpointModel ? t`Your endpoint: ${endpointModel}` : t`Your endpoint`}
+            description={t`The model you saved under Your own endpoint, at the address you gave.`}
+            note={endpointModel ? undefined : t`Save your endpoint above first.`}
             disabled={!endpointModel}
             checked={current === 'compatible'}
             isDefault={false}
           />
         </div>
       </fieldset>
-      <Button data-testid="api-keys-save-model">Save model</Button>
+      <Button data-testid="api-keys-save-model">
+        <Trans>Save model</Trans>
+      </Button>
     </form>
   )
 }
 
 function SpeechModelForm({ current }: { current: SpeechModelId }) {
+  const { t } = useLingui()
   return (
     <form
       id="speech-model"
@@ -217,9 +240,11 @@ function SpeechModelForm({ current }: { current: SpeechModelId }) {
     >
       <input type="hidden" name="intent" value="speech-model" />
       <fieldset>
-        <legend className="text-[15px] font-medium text-ink">Voice model</legend>
+        <legend className="text-[15px] font-medium text-ink">
+          <Trans>Voice model</Trans>
+        </legend>
         <p className="mt-1 text-[14.5px] leading-relaxed text-muted">
-          Prices are ElevenLabs’ pay-as-you-go rates; a subscription’s included characters cost less.
+          <Trans>Prices are ElevenLabs’ pay-as-you-go rates; a subscription’s included characters cost less.</Trans>
         </p>
         <div className="mt-3 space-y-2">
           {SPEECH_MODELS.map((speechModel) => (
@@ -228,19 +253,24 @@ function SpeechModelForm({ current }: { current: SpeechModelId }) {
               testId="api-keys-speech-model"
               id={speechModel.id}
               name={speechModel.name}
-              description={speechModelDescription(speechModel.id)}
+              description={t(speechModelMessage(speechModel.id))}
               checked={speechModel.id === current}
               isDefault={speechModel.id === DEFAULT_SPEECH_MODEL}
             />
           ))}
         </div>
       </fieldset>
-      <Button data-testid="api-keys-save-speech-model">Save voice model</Button>
+      <Button data-testid="api-keys-save-speech-model">
+        <Trans>Save voice model</Trans>
+      </Button>
     </form>
   )
 }
 
-const noKeyNote = (provider: AiProvider) => `No ${providerName(provider)} key saved yet.`
+function noKeyNote(provider: AiProvider): MessageDescriptor {
+  const name = providerName(provider)
+  return msg`No ${name} key saved yet.`
+}
 
 function ModelChoice({
   testId,
@@ -263,6 +293,7 @@ function ModelChoice({
   isDefault: boolean
   disabled?: boolean
 }) {
+  const { t } = useLingui()
   return (
     <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-page px-4 py-3 transition has-[:checked]:border-accent has-[:disabled]:cursor-not-allowed has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-accent/15">
       <input
@@ -280,7 +311,7 @@ function ModelChoice({
       <span className="min-w-0">
         <span id={`model-${id}-name`} className="block text-[15px] font-medium text-ink">
           {name}
-          {isDefault && <span className="font-normal text-muted"> (default)</span>}
+          {isDefault && <span className="font-normal text-muted"> {t`(default)`}</span>}
           {provider && (
             <span className="font-normal text-muted" data-testid="api-keys-model-provider" data-key={id}>
               {' '}
@@ -303,42 +334,39 @@ function ModelChoice({
 }
 
 function UsageLine({ usage, model }: { usage: PageData['speechUsage']; model: SpeechModelId }) {
+  const { t } = useLingui()
   return (
     <p className="mt-5 text-[14.5px] leading-relaxed text-muted" data-testid="speech-usage">
-      {speechUsageText(usage, model)}
+      {t(speechUsageMessage(usage, model))}
     </p>
   )
 }
 
 /** The Readwise section's status line, from the last pushes, and Send now, which pushes at once. */
 function ReadwiseSending({ status }: { status: NonNullable<PageData['readwise']> }) {
-  const waiting = readwiseWaitingText(status.waiting)
-  const problem = readwiseProblemText(status)
+  const { t, i18n } = useLingui()
+  const waiting = readwiseWaitingMessage(status.waiting)
+  const problem = readwiseProblemMessage(status)
+  const last = status.lastSentAt && dateTimeText(i18n.locale, status.lastSentAt)
   return (
     <div className="mt-6 space-y-4 border-t border-line pt-6">
       <div className="space-y-1 text-[14.5px] leading-relaxed text-muted" data-testid="readwise-status">
-        <p>
-          {readwiseSentText(status.sent)}
-          {status.lastSentAt && (
-            <>
-              , last <DateTime iso={status.lastSentAt} />
-            </>
-          )}
-          {status.sent > 0 && '.'}
-        </p>
-        {waiting && <p>{waiting}</p>}
+        <p>{t(readwiseSentMessage(status.sent, last))}</p>
+        {waiting && <p>{t(waiting)}</p>}
         {problem && (
           <p className="text-ink">
-            {problem}
+            {t(problem)}
             {!status.paused &&
               (status.nextAttemptAt ? (
                 <>
                   {' '}
-                  Folio can send again after <DateTime iso={status.nextAttemptAt} />, with your next highlight or when
-                  you send now.
+                  <Trans>
+                    Folio can send again after <DateTime iso={status.nextAttemptAt} />, with your next highlight or when
+                    you send now.
+                  </Trans>
                 </>
               ) : (
-                ' Folio will try again with your next highlight, or when you send now.'
+                <> {t`Folio will try again with your next highlight, or when you send now.`}</>
               ))}
           </p>
         )}
@@ -347,7 +375,7 @@ function ReadwiseSending({ status }: { status: NonNullable<PageData['readwise']>
         <input type="hidden" name="intent" value="readwise-send" />
         <input type="hidden" name="provider" value="readwise" />
         <Button variant="secondary" data-testid="api-keys-readwise-send">
-          Send now
+          <Trans>Send now</Trans>
         </Button>
       </form>
     </div>
@@ -359,22 +387,28 @@ const ABOUT: Record<KeyProvider, ReactNode> = {
   openai: (
     <div className="mb-4 space-y-2 text-[14.5px] leading-relaxed text-muted">
       <p>
-        An OpenAI key runs Ask the book and Translate when you choose a GPT model below. GPT answers don’t link to
-        pages.
+        <Trans>
+          An OpenAI key runs Ask the book and Translate when you choose a GPT model below. GPT answers don’t link to
+          pages.
+        </Trans>
       </p>
-      <p>Your OpenAI key also reads aloud, with OpenAI’s voices, billed by OpenAI.</p>
+      <p>
+        <Trans>Your OpenAI key also reads aloud, with OpenAI’s voices, billed by OpenAI.</Trans>
+      </p>
     </div>
   ),
   elevenlabs: (
     <p className="mb-4 text-[14.5px] leading-relaxed text-muted">
-      ElevenLabs voices read books aloud in Read aloud, on your key.
+      <Trans>ElevenLabs voices read books aloud in Read aloud, on your key.</Trans>
     </p>
   ),
   readwise: (
     <p className="mb-4 text-[14.5px] leading-relaxed text-muted">
-      With your Readwise token saved, Folio sends your highlights and their notes to your Readwise account: the ones you
-      have now, then each new or edited one shortly after you save it. From Readwise they can go on to Obsidian, Notion
-      and others. Removing the token stops it.
+      <Trans>
+        With your Readwise token saved, Folio sends your highlights and their notes to your Readwise account: the ones
+        you have now, then each new or edited one shortly after you save it. From Readwise they can go on to Obsidian,
+        Notion and others. Removing the token stops it.
+      </Trans>
     </p>
   ),
 }
@@ -383,28 +417,32 @@ const NOTE: Record<KeyProvider, ReactNode> = {
   anthropic: null,
   openai: (
     <p className="text-[13.5px] leading-relaxed text-muted">
-      Create a key on the OpenAI platform under API keys. OpenAI bills you for what Folio asks on it.
+      <Trans>Create a key on the OpenAI platform under API keys. OpenAI bills you for what Folio asks on it.</Trans>
     </p>
   ),
   elevenlabs: (
     <p className="text-[13.5px] leading-relaxed text-muted">
-      Create a key in ElevenLabs under Developers → API keys. It needs Text to Speech and Voices (read). On ElevenLabs’
-      free plan, what it speaks is for your own non-commercial use.
+      <Trans>
+        Create a key in ElevenLabs under Developers → API keys. It needs Text to Speech and Voices (read). On
+        ElevenLabs’ free plan, what it speaks is for your own non-commercial use.
+      </Trans>
     </p>
   ),
   readwise: (
     <p className="text-[13.5px] leading-relaxed text-muted">
-      Copy your token from{' '}
-      <a
-        href="https://readwise.io/access_token"
-        rel="noopener noreferrer"
-        target="_blank"
-        className="font-medium text-accent underline-offset-2 hover:underline"
-        data-testid="api-keys-readwise-token-link"
-      >
-        readwise.io/access_token
-      </a>{' '}
-      while signed in to Readwise.
+      <Trans>
+        Copy your token from{' '}
+        <a
+          href="https://readwise.io/access_token"
+          rel="noopener noreferrer"
+          target="_blank"
+          className="font-medium text-accent underline-offset-2 hover:underline"
+          data-testid="api-keys-readwise-token-link"
+        >
+          readwise.io/access_token
+        </a>{' '}
+        while signed in to Readwise.
+      </Trans>
     </p>
   ),
 }
@@ -425,11 +463,11 @@ function ProviderKey({
     <Section id={entry.provider} title={name}>
       {children && <div className="-mt-6 mb-5">{children}</div>}
       {entry.saved ? (
-        <SavedKey provider={entry.provider} name={name} saved={entry.saved} invalid={invalid} />
+        <SavedKey provider={entry.provider} saved={entry.saved} invalid={invalid} />
       ) : (
         <>
           {ABOUT[entry.provider]}
-          <KeyForm provider={entry.provider} label={`${name} ${KEY_NOUN[entry.provider]}`} invalid={invalid} />
+          <KeyForm provider={entry.provider} label={KEY_LABEL[entry.provider]} invalid={invalid} />
         </>
       )}
       {after}
@@ -439,12 +477,10 @@ function ProviderKey({
 
 function SavedKey({
   provider,
-  name,
   saved,
   invalid,
 }: {
   provider: KeyProvider
-  name: string
   saved: NonNullable<KeyEntry['saved']>
   invalid: boolean
 }) {
@@ -457,13 +493,14 @@ function SavedKey({
             {KEY_PREFIX[provider]}…{saved.last4}
           </p>
           <p className="text-muted">
-            Saved <DateTime iso={saved.createdAt} /> ·{' '}
             {saved.lastUsedAt ? (
-              <>
-                last used <DateTime iso={saved.lastUsedAt} />
-              </>
+              <Trans>
+                Saved <DateTime iso={saved.createdAt} /> · last used <DateTime iso={saved.lastUsedAt} />
+              </Trans>
             ) : (
-              'not used yet'
+              <Trans>
+                Saved <DateTime iso={saved.createdAt} /> · not used yet
+              </Trans>
             )}
           </p>
         </div>
@@ -475,9 +512,9 @@ function SavedKey({
             data-key={provider}
             className="inline-flex h-11 cursor-pointer list-none items-center rounded-full border border-line px-5 text-[14.5px] font-medium text-ink transition hover:border-accent hover:text-accent group-open:hidden [&::-webkit-details-marker]:hidden"
           >
-            Replace
+            <Trans>Replace</Trans>
           </summary>
-          <KeyForm provider={provider} label={`New ${name} ${KEY_NOUN[provider]}`} invalid={invalid} />
+          <KeyForm provider={provider} label={NEW_KEY_LABEL[provider]} invalid={invalid} />
         </details>
         <DeleteKeyForm provider={provider} />
       </div>
@@ -493,27 +530,29 @@ function DeleteKeyForm({ provider }: { provider: KeyProvider }) {
       <input type="hidden" name="intent" value="delete" />
       <input type="hidden" name="provider" value={provider} />
       <Button variant="danger" data-testid="api-keys-delete" data-key={provider}>
-        Delete
+        <Trans>Delete</Trans>
       </Button>
     </form>
   )
 }
 
-const PLACEHOLDER: Record<KeyProvider, string> = {
+const PLACEHOLDER: Record<KeyProvider, MessageDescriptor | string> = {
   anthropic: 'sk-ant-…',
   openai: 'sk-…',
-  elevenlabs: 'Your ElevenLabs API key',
-  readwise: 'Your Readwise access token',
+  elevenlabs: msg`Your ElevenLabs API key`,
+  readwise: msg`Your Readwise access token`,
 }
 
-function KeyForm({ provider, label, invalid }: { provider: KeyProvider; label: string; invalid: boolean }) {
+function KeyForm({ provider, label, invalid }: { provider: KeyProvider; label: MessageDescriptor; invalid: boolean }) {
+  const { t } = useLingui()
+  const placeholder = PLACEHOLDER[provider]
   return (
     <form method="post" action="/account/api-keys" className="space-y-4">
       <input type="hidden" name="intent" value="save" />
       <input type="hidden" name="provider" value={provider} />
       <TextField
         id={`${provider}-key`}
-        label={label}
+        label={t(label)}
         name="key"
         data-testid="api-keys-key"
         data-key={provider}
@@ -522,13 +561,13 @@ function KeyForm({ provider, label, invalid }: { provider: KeyProvider; label: s
         spellCheck={false}
         required
         maxLength={300}
-        placeholder={PLACEHOLDER[provider]}
+        placeholder={typeof placeholder === 'string' ? placeholder : t(placeholder)}
         aria-invalid={invalid || undefined}
         aria-describedby={invalid ? `${provider}-key-error` : undefined}
       />
       {NOTE[provider]}
       <Button data-testid="api-keys-save" data-key={provider}>
-        {SAVE_LABEL[provider]}
+        {t(SAVE_LABEL[provider])}
       </Button>
     </form>
   )
@@ -545,17 +584,32 @@ const ENDPOINT_EXAMPLES = [
 
 /** The saved endpoint in one line: its model, address, context size and key. */
 function SavedEndpoint({ endpoint }: { endpoint: EndpointData }) {
+  const { t, i18n } = useLingui()
+  const { model, baseUrl, keyLast4, speechModel } = endpoint
+  const tokens = formatNumber(i18n.locale, endpoint.contextTokens)
+  const voices = endpoint.speechVoices.length
   return (
     <div className="mb-5 flex flex-wrap items-start gap-3">
       <KeyRound className="mt-0.5 size-5 shrink-0 text-subtle" aria-hidden />
       <p className="min-w-0 flex-1 text-[14.5px] text-ink [overflow-wrap:anywhere]" data-testid="saved-endpoint">
-        {endpoint.model} at <span className="font-mono">{endpoint.baseUrl}</span> ·{' '}
-        {endpoint.contextTokens.toLocaleString('en-GB')} tokens ·{' '}
-        {endpoint.keyLast4 ? <span className="font-mono">key …{endpoint.keyLast4}</span> : 'no key'}
-        {endpoint.speechModel &&
-          ` · reads aloud with ${endpoint.speechModel}, ${endpoint.speechVoices.length} ${
-            endpoint.speechVoices.length === 1 ? 'voice' : 'voices'
-          }`}
+        <Trans>
+          {model} at <span className="font-mono">{baseUrl}</span>
+        </Trans>{' '}
+        · {t`${tokens} tokens`} ·{' '}
+        {keyLast4 ? (
+          <span className="font-mono">
+            <Trans>key …{keyLast4}</Trans>
+          </span>
+        ) : (
+          t`no key`
+        )}
+        {speechModel &&
+          ` · ${t(
+            msg`${plural(voices, {
+              one: `reads aloud with ${speechModel}, # voice`,
+              other: `reads aloud with ${speechModel}, # voices`,
+            })}`,
+          )}`}
       </p>
     </div>
   )
@@ -578,14 +632,17 @@ function EndpointSection({
 }) {
   const errorFor = (field: EndpointField) =>
     invalid === field ? { 'aria-invalid': true, 'aria-describedby': 'compatible-key-error' } : {}
+  const { t } = useLingui()
   return (
-    <Section id="compatible" title="Your own endpoint">
+    <Section id="compatible" title={t`Your own endpoint`}>
       {children && <div className="-mt-6 mb-5">{children}</div>}
       {endpoint && <SavedEndpoint endpoint={endpoint} />}
       <div className="mb-4 space-y-2 text-[14.5px] leading-relaxed text-muted">
         <p>
-          Use any server that speaks OpenAI’s Chat Completions, such as OpenRouter or a model you run yourself. Give its
-          base URL as its documentation does:
+          <Trans>
+            Use any server that speaks OpenAI’s Chat Completions, such as OpenRouter or a model you run yourself. Give
+            its base URL as its documentation does:
+          </Trans>
         </p>
         <ul className="space-y-1">
           {ENDPOINT_EXAMPLES.map(([name, url]) => (
@@ -596,8 +653,10 @@ function EndpointSection({
         </ul>
         {!allowsPrivate && (
           <p>
-            This server can only reach public HTTPS endpoints, so a model on your own computer needs a self-hosted
-            Folio.
+            <Trans>
+              This server can only reach public HTTPS endpoints, so a model on your own computer needs a self-hosted
+              Folio.
+            </Trans>
           </p>
         )}
       </div>
@@ -606,7 +665,7 @@ function EndpointSection({
         <input type="hidden" name="provider" value="compatible" />
         <TextField
           id="compatible-base-url"
-          label="Base URL"
+          label={t`Base URL`}
           name="base_url"
           type="url"
           inputMode="url"
@@ -620,7 +679,7 @@ function EndpointSection({
         />
         <TextField
           id="compatible-model"
-          label="Model name"
+          label={t`Model name`}
           name="model"
           autoComplete="off"
           spellCheck={false}
@@ -632,11 +691,11 @@ function EndpointSection({
         />
         <TextField
           id="compatible-key"
-          label="API key (optional)"
+          label={t`API key (optional)`}
           hint={
             endpoint?.keyLast4
-              ? 'Leave it empty to keep the key you saved, or for a server that needs none, such as Ollama.'
-              : 'Leave it empty for a server that needs none, such as Ollama.'
+              ? t`Leave it empty to keep the key you saved, or for a server that needs none, such as Ollama.`
+              : t`Leave it empty for a server that needs none, such as Ollama.`
           }
           name="key"
           type="password"
@@ -653,13 +712,13 @@ function EndpointSection({
               className="size-4 accent-accent"
               data-testid="api-keys-remove-key"
             />
-            Remove the saved key
+            <Trans>Remove the saved key</Trans>
           </label>
         )}
         <TextField
           id="compatible-context"
-          label="Context size, in tokens"
-          hint="How much text the model reads at once. Folio sends the pages nearest yours that fit."
+          label={t`Context size, in tokens`}
+          hint={t`How much text the model reads at once. Folio sends the pages nearest yours that fit.`}
           name="context"
           type="number"
           inputMode="numeric"
@@ -671,15 +730,17 @@ function EndpointSection({
           {...errorFor('context')}
         />
         <p className="text-[14.5px] leading-relaxed text-muted">
-          For read aloud, give the speech model and its voices. Kokoro-FastAPI, for example, is{' '}
-          <code className="font-mono text-[13.5px] text-ink">http://localhost:8880/v1</code> with the model{' '}
-          <code className="font-mono text-[13.5px] text-ink">kokoro</code>. A server that only speaks still needs a
-          model in the first field: use its speech model, and keep your chosen model for Ask as it is.
+          <Trans>
+            For read aloud, give the speech model and its voices. Kokoro-FastAPI, for example, is{' '}
+            <code className="font-mono text-[13.5px] text-ink">http://localhost:8880/v1</code> with the model{' '}
+            <code className="font-mono text-[13.5px] text-ink">kokoro</code>. A server that only speaks still needs a
+            model in the first field: use its speech model, and keep your chosen model for Ask as it is.
+          </Trans>
         </p>
         <TextField
           id="compatible-speech-model"
-          label="Speech model"
-          hint="Such as kokoro or tts-1."
+          label={t`Speech model`}
+          hint={t`Such as kokoro or tts-1.`}
           name="speech_model"
           autoComplete="off"
           spellCheck={false}
@@ -690,8 +751,8 @@ function EndpointSection({
         />
         <TextField
           id="compatible-speech-voices"
-          label="Voices"
-          hint="Separated by commas, such as af_heart, am_michael. Leave it empty to use the list a Kokoro-FastAPI server gives."
+          label={t`Voices`}
+          hint={t`Separated by commas, such as af_heart, am_michael. Leave it empty to use the list a Kokoro-FastAPI server gives.`}
           name="speech_voices"
           autoComplete="off"
           spellCheck={false}
@@ -700,7 +761,7 @@ function EndpointSection({
           {...errorFor('speech-voices')}
         />
         <Button data-testid="api-keys-save" data-key="compatible">
-          Save
+          <Trans>Save</Trans>
         </Button>
       </form>
       {endpoint && (
@@ -708,7 +769,7 @@ function EndpointSection({
           <input type="hidden" name="intent" value="delete" />
           <input type="hidden" name="provider" value="compatible" />
           <Button variant="danger" data-testid="api-keys-delete" data-key="compatible">
-            Remove
+            <Trans>Remove</Trans>
           </Button>
         </form>
       )}

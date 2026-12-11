@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeDevice } from '~/server/device'
+import { describeDevice, deviceParts } from '~/server/device'
 
 describe('describeDevice', () => {
   it('names the browser and system', () => {
@@ -18,5 +18,17 @@ describe('describeDevice', () => {
     )
     expect(describeDevice('curl/8.0')).toBe('Unknown device')
     expect(describeDevice(null)).toBe('Unknown device')
+  })
+})
+
+describe('deviceParts', () => {
+  it('gives the browser and system apart, for a page to name them in its own language', () => {
+    expect(
+      deviceParts(
+        'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36',
+      ),
+    ).toEqual({ browser: 'Chrome', os: 'Linux' })
+    expect(deviceParts('curl/8.0')).toEqual({ browser: null, os: null })
+    expect(deviceParts(null)).toEqual({ browser: null, os: null })
   })
 })
