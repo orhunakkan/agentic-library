@@ -141,6 +141,23 @@ A test that doesn't import `~/client/styles/app.css` sees the browser's own colo
 little there and target sizes aren't checked: page tests load it. `useForcedColors()` from
 `tests/support/client/forced-colors.ts` shows the page as a Windows contrast theme would.
 
+### Checking with a screen reader
+
+axe finds what can be checked by rule, not whether a page makes sense read aloud. When a change touches the reader or
+a form, go through it with a screen reader before you open the pull request: NVDA with Firefox on Windows, and
+VoiceOver with Safari on a Mac, iPhone or iPad. Say in the pull request which you used. For each, check that:
+
+- [ ] **Signing in**: the username and password fields are announced by name, an error is read out when the form comes
+      back with one, and focus lands somewhere sensible after signing in.
+- [ ] **Opening a book**: from the library, the book's page and its Read link are announced by name, and the reader
+      opens with the chapter's heading reachable by heading navigation (NVDA `H`, VoiceOver rotor).
+- [ ] **Turning pages**: the next and previous page links say where they go, the page label ("Page 2 of 12") is read
+      after a turn, and the new page's text is reachable without going back to the top.
+- [ ] **Making a highlight**: text can be selected with the keyboard (Shift and the arrows) and the highlight menu
+      reached and used; the new highlight is announced, and can be found again in the Highlights tab.
+- [ ] **Asking a question**: the Ask panel opens with focus in its field, the answer is read out when it arrives (or
+      can be reached right after the question), and its citations are links that say which page they open.
+
 Vitest undoes every `vi.spyOn`, `vi.stubGlobal` and `vi.stubEnv` before each test, so don't clean them up by hand.
 Change an env var with `vi.stubEnv`, never by writing to `process.env`. Make stubs in the test or a `beforeEach`: one
 made in `beforeAll` or at module level is undone before the first test runs.
