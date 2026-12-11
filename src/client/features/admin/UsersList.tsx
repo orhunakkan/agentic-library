@@ -1,8 +1,10 @@
+import { useLingui } from '@lingui/react/macro'
 import { ShieldCheck } from 'lucide-react'
 import { DateTime } from '~/client/features/account/ui'
 import { cn } from '~/client/lib/cn'
 import { type AdminUserView, type EmailStatus, type RowAction, rowActions } from '~/shared/admin/users'
-import { can, ROLE_NAMES } from '~/shared/permissions'
+import { can } from '~/shared/permissions'
+import { ROLE_NAMES } from './role-names'
 import { UserActionsMenu } from './UserActionsMenu'
 
 interface ListProps {
@@ -20,11 +22,12 @@ const EMAIL_CARD_TEXT: Record<EmailStatus, string> = {
 }
 
 function Role({ user }: { user: AdminUserView }) {
-  if (!can(user.role, 'users.manage')) return <>{ROLE_NAMES[user.role]}</>
+  const { t } = useLingui()
+  if (!can(user.role, 'users.manage')) return <>{t(ROLE_NAMES[user.role])}</>
   return (
     <span className="inline-flex items-center gap-1.5">
       <ShieldCheck className="size-4 text-accent" aria-hidden />
-      {ROLE_NAMES[user.role]}
+      {t(ROLE_NAMES[user.role])}
     </span>
   )
 }

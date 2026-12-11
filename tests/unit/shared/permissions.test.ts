@@ -5,7 +5,6 @@ import {
   PERMISSIONS,
   type Permission,
   ROLE_IN_SENTENCE,
-  ROLE_NAMES,
   ROLE_PERMISSIONS,
   ROLES,
   type Role,
@@ -28,12 +27,9 @@ describe('ROLE_PERMISSIONS', () => {
   })
 })
 
-describe('ROLE_NAMES and ROLE_IN_SENTENCE', () => {
-  it('name every role, with its article in a sentence', () => {
-    for (const role of ROLES) {
-      expect(ROLE_NAMES[role]).toBeTruthy()
-      expect(ROLE_IN_SENTENCE[role]).toMatch(new RegExp(`^an? ${ROLE_NAMES[role].toLowerCase()}$`))
-    }
+describe('ROLE_IN_SENTENCE', () => {
+  it('names every role with its article in a sentence', () => {
+    for (const role of ROLES) expect(ROLE_IN_SENTENCE[role]).toMatch(new RegExp(`^an? ${role}$`))
   })
 })
 

@@ -48,6 +48,10 @@ msgstr "Accounts are created by the site’s owner. There is no sign-up."
 msgid "Accounts on Folio are by invitation. If the site’s owner sent you an invite link, open it to create your account."
 msgstr "Accounts on Folio are by invitation. If the site’s owner sent you an invite link, open it to create your account."
 
+#: src/client/features/admin/role-names.ts
+msgid "Admin"
+msgstr "Admin"
+
 #: src/routes/signup.tsx
 msgid "Already have an account? <0>Sign in</0>"
 msgstr "Already have an account? <0>Sign in</0>"
@@ -68,6 +72,10 @@ msgstr "Ask for a new one"
 #: src/routes/signup.tsx
 msgid "Ask the site’s owner for a new invite."
 msgstr "Ask the site’s owner for a new invite."
+
+#: src/client/features/admin/role-names.ts
+msgid "Auditor"
+msgstr "Auditor"
 
 #: src/routes/forgot-password.tsx
 msgid "Back to sign in"
@@ -97,6 +105,14 @@ msgstr "Confirm new password"
 msgid "Confirm password"
 msgstr "Confirm password"
 
+#: src/client/features/admin/PasswordPanel.tsx
+msgid "Copied"
+msgstr "Copied"
+
+#: src/client/features/admin/PasswordPanel.tsx
+msgid "Copy"
+msgstr "Copy"
+
 #: src/client/features/passkeys/passkey-problems.ts
 msgid "Couldn’t reach Folio. Check your connection and try again."
 msgstr "Couldn’t reach Folio. Check your connection and try again."
@@ -113,6 +129,10 @@ msgstr "Create an account"
 #: src/client/features/account/password-text.ts
 msgid "Don’t use your username."
 msgstr "Don’t use your username."
+
+#: src/client/features/admin/PasswordPanel.tsx
+msgid "Done"
+msgstr "Done"
 
 #: src/routes/signup.tsx
 msgid "Email address"
@@ -161,6 +181,10 @@ msgstr "Highlights"
 #: src/routes/forgot-password.tsx
 msgid "If that account has a confirmed email address, a link is on its way. It works once, for 30 minutes. Check your spam folder if it doesn’t arrive."
 msgstr "If that account has a confirmed email address, a link is on its way. It works once, for 30 minutes. Check your spam folder if it doesn’t arrive."
+
+#: src/client/features/admin/role-names.ts
+msgid "Member"
+msgstr "Member"
 
 #: src/client/components/AccountMenu.tsx
 msgid "My books"

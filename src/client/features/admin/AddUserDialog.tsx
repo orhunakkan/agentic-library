@@ -1,8 +1,9 @@
+import { useLingui } from '@lingui/react/macro'
 import { type FormEvent, useState } from 'react'
 import { Button, TextField } from '~/client/features/account/ui'
 import type { AdminRole } from '~/shared/admin/users'
-import { ROLE_NAMES } from '~/shared/permissions'
 import { DialogError, DialogTitle } from './ConfirmDialog'
+import { ROLE_NAMES } from './role-names'
 import type { Message } from './use-users'
 
 /** The roles a new account can be given, the default first. */
@@ -21,6 +22,7 @@ export function AddUserDialog({
   onAdd: (username: string, role: AdminRole) => void
   onCancel: () => void
 }) {
+  const { t } = useLingui()
   const [username, setUsername] = useState('')
   const [role, setRole] = useState<AdminRole>('member')
   const submit = (event: FormEvent) => {
@@ -63,7 +65,7 @@ export function AddUserDialog({
                 onChange={() => setRole(value)}
                 className="size-4 accent-[var(--color-accent)]"
               />
-              {ROLE_NAMES[value]}
+              {t(ROLE_NAMES[value])}
             </label>
           ))}
         </div>

@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
 import { Download, Laptop } from 'lucide-react'
 import { AccessTokensSection } from '~/client/features/account/AccessTokensSection'
@@ -22,12 +23,12 @@ import { SsoSection } from '~/client/features/account/SsoSection'
 import { StorageSection } from '~/client/features/account/StorageSection'
 import { signOutSubmit } from '~/client/features/account/sign-out'
 import { AccountPage, Button, DateTime, mutedText, Notice, Section, TextField } from '~/client/features/account/ui'
+import { ROLE_NAMES } from '~/client/features/admin/role-names'
 import { DeviceDownloads } from '~/client/features/offline/DeviceDownloads'
 import { PasskeysSection } from '~/client/features/passkeys/PasskeysSection'
 import { handleAccount } from '~/server/account-actions'
 import { getAccountPage } from '~/server/account-functions'
 import { SITE_NAME } from '~/shared/lib/site'
-import { ROLE_NAMES } from '~/shared/permissions'
 
 type Session = Awaited<ReturnType<typeof getAccountPage>>['sessions'][number]
 type EmailState = Awaited<ReturnType<typeof getAccountPage>>['email']
@@ -44,6 +45,7 @@ export const Route = createFileRoute('/account/')({
 })
 
 function AccountScreen() {
+  const { t } = useLingui()
   const account = Route.useLoaderData()
   const confirmation: Confirmation | null = account.hasPassword
     ? null
@@ -86,7 +88,7 @@ function AccountScreen() {
           <dt className="text-muted">Username</dt>
           <dd className="font-medium text-ink">{account.username}</dd>
           <dt className="text-muted">Role</dt>
-          <dd className="font-medium text-ink">{ROLE_NAMES[account.role]}</dd>
+          <dd className="font-medium text-ink">{t(ROLE_NAMES[account.role])}</dd>
         </dl>
       </Section>
 

@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { Check, Copy } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Button } from '~/client/features/account/ui'
@@ -51,6 +52,7 @@ export function ShownOnce({
   onDone: () => void
   children: ReactNode
 }) {
+  const { t } = useLingui()
   const field = useRef<HTMLInputElement>(null)
   const [copied, setCopied] = useState(false)
   useEffect(() => {
@@ -91,10 +93,10 @@ export function ShownOnce({
       <div className="mt-6 flex flex-wrap gap-3">
         <Button type="button" variant="secondary" data-testid={`${testId}-copy`} onClick={copy}>
           {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
-          {copied ? 'Copied' : 'Copy'}
+          {copied ? t`Copied` : t`Copy`}
         </Button>
         <Button type="button" data-testid={`${testId}-done`} onClick={onDone}>
-          Done
+          {t`Done`}
         </Button>
       </div>
     </>

@@ -24,9 +24,6 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   member: [],
 }
 
-/** A role's name as the pages show it. */
-export const ROLE_NAMES: Record<Role, string> = { admin: 'Admin', auditor: 'Auditor', member: 'Member' }
-
 /** A role's name in a sentence, as in “ada is now an admin”. */
 export const ROLE_IN_SENTENCE: Record<Role, string> = { admin: 'an admin', auditor: 'an auditor', member: 'a member' }
 
