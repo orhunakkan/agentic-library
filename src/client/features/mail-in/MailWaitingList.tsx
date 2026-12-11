@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { articleProblemText } from '~/client/features/articles/article-messages'
 import { loadSaver } from '~/client/features/articles/article-saver'
 import type { ArticleFailure } from '~/client/features/articles/articles-client'
+import { byteSize } from '~/client/lib/byte-size'
 import { useMounted } from '~/client/lib/use-mounted'
 import type { InstanceLimits } from '~/shared/limits/limits'
 import type { MailItemView } from '~/shared/mail-in/contract'
@@ -139,6 +140,7 @@ export function MailWaitingList({
                             max: state.failure.max,
                             retryAt: state.failure.retryAt,
                             locale: i18n.locale,
+                            size: (bytes) => byteSize(i18n, bytes),
                           }),
                         )}
                   </p>

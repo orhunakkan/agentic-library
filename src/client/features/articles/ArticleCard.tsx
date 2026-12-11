@@ -4,13 +4,17 @@ import { AddToQueue } from '~/client/features/listen-queue/AddToQueue'
 import { cn } from '~/client/lib/cn'
 import type { ArticlesView, ArticleView } from '~/shared/articles/contract'
 import { privateBookSlug } from '~/shared/content/book-slug'
-import { intlLocale } from '~/shared/i18n/intl-locale'
+import { formatDate } from '~/shared/i18n/intl-format'
 import { agoText, cardLine, READ_STATE_TEXT } from './article-messages'
 
 function Ago({ iso }: { iso: string }) {
   const { t, i18n } = useLingui()
   return (
-    <time dateTime={iso} title={new Date(iso).toLocaleString(intlLocale(i18n.locale))} suppressHydrationWarning>
+    <time
+      dateTime={iso}
+      title={formatDate(i18n.locale, iso, { dateStyle: 'short', timeStyle: 'medium' })}
+      suppressHydrationWarning
+    >
       {t(agoText(iso))}
     </time>
   )

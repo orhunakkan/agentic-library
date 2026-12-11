@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { Button, Notice, TextField } from '~/client/features/account/ui'
 import { takeSharedLink } from '~/client/features/import/shared-files'
+import { byteSize } from '~/client/lib/byte-size'
 import { parseArticleUrl } from '~/shared/articles/article-url'
 import type { ArticleView } from '~/shared/articles/contract'
 import { privateBookHref } from '~/shared/content/private-book'
@@ -142,6 +143,7 @@ export function SaveArticleForm({
               max: failure.problem === 'quota' ? (failure.max ?? max) : failure.max,
               retryAt: failure.retryAt,
               locale: i18n.locale,
+              size: (bytes) => byteSize(i18n, bytes),
             }),
           )}
           {failure.problem === 'not_html' && (

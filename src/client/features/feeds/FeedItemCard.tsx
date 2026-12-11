@@ -5,6 +5,7 @@ import { LocalDate } from '~/client/features/account/ui'
 import { articleProblemText, progressText, type SaveStage } from '~/client/features/articles/article-messages'
 import { loadSaver } from '~/client/features/articles/article-saver'
 import type { ArticleFailure } from '~/client/features/articles/articles-client'
+import { byteSize } from '~/client/lib/byte-size'
 import { cn } from '~/client/lib/cn'
 import { privateBookHref } from '~/shared/content/private-book'
 import type { FeedItemView } from '~/shared/feeds/contract'
@@ -158,6 +159,7 @@ export function FeedItemCard({
               max: state.failure.max,
               retryAt: state.failure.retryAt,
               locale: i18n.locale,
+              size: (bytes) => byteSize(i18n, bytes),
             }),
           )}
         </p>

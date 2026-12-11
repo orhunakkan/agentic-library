@@ -8,7 +8,7 @@ import {
   type WebFetchProblem,
 } from '~/shared/articles/contract'
 import { minutesFor } from '~/shared/articles/read-time'
-import { intlLocale } from '~/shared/i18n/intl-locale'
+import { formatDate } from '~/shared/i18n/intl-format'
 import { formatBytes } from '~/shared/lib/format-bytes'
 
 export type ArticleProblem =
@@ -60,11 +60,13 @@ export interface ProblemContext {
   timeZone?: string
   /** The page's locale, which the time to try again is written in. */
   locale?: string
+  /** Writes the article size limit as the page does: `byteSize`. */
+  size?: (bytes: number) => string
 }
 
 /** A moment as a 24-hour clock time such as 14:05, in the page's locale, in `timeZone` or else the device's own. */
 export const clockTime = (at: string, locale = 'en', timeZone?: string) =>
-  new Date(at).toLocaleTimeString(intlLocale(locale), { hour: '2-digit', minute: '2-digit', timeZone })
+  formatDate(locale, at, { hour: '2-digit', minute: '2-digit', timeZone })
 
 export function articleProblemText(problem: ArticleProblem, context: ProblemContext = {}): MessageDescriptor {
   const { max, retryAt } = context
@@ -74,7 +76,7 @@ export function articleProblemText(problem: ArticleProblem, context: ProblemCont
       : msg`You have ${max} saved articles, the most an account can keep. Delete one to save another.`
   if (problem === 'article_too_large') {
     if (!max) return msg`This article has more text than an article can hold.`
-    const size = formatBytes(max)
+    const size = (context.size ?? formatBytes)(max)
     return msg`This article is over ${size} of text, the most an article can hold.`
   }
   if (problem === 'limited') {
