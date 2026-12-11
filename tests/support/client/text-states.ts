@@ -26,3 +26,13 @@ export async function settleCovers(): Promise<void> {
   for (const image of document.querySelectorAll('.cover img')) image.dispatchEvent(new Event('error'))
   await expect.poll(() => document.querySelectorAll('.cover img').length).toBe(0)
 }
+
+/**
+ * Writes each `<time>` on the page as its ISO value, as a pseudo-locale check reads the page: `Intl` writes month names
+ * in plain letters that no catalogue accents. Where a `<time>` holds a message around its date, as the reading status's
+ * "Finished 3 Dec 2026" does, a check keeps its text and allows the date's words with `intlWords` instead.
+ */
+export function timesAsIso(): void {
+  for (const time of document.querySelectorAll<HTMLTimeElement>('time'))
+    if (time.dateTime) time.textContent = time.dateTime
+}

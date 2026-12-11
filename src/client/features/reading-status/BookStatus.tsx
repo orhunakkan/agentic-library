@@ -4,7 +4,7 @@ import { type ReactNode, useId, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { SignInAgain } from '~/client/components/SignInAgain'
 import { forgetFinished } from '~/client/features/reading-stats/finish'
-import { useIntlLocale } from '~/client/lib/intl-locale'
+import { intlLocale } from '~/shared/i18n/intl-locale'
 import {
   type BookStatusState,
   READING_STATUSES,
@@ -43,8 +43,8 @@ export function BookStatus({ slug, status }: { slug: string; status: BookStatusS
 type Change = { status: ReadingStatus | null } | 'read_again'
 
 function StatusLine({ view }: { view: StatusView }) {
-  const { t } = useLingui()
-  const locale = useIntlLocale()
+  const { t, i18n } = useLingui()
+  const locale = intlLocale(i18n.locale)
   const line = (children: ReactNode) => (
     <p className="mt-1 text-[14px] text-muted" data-testid="book-status-line">
       {children}
