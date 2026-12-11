@@ -4,7 +4,8 @@ What Folio keeps, where, for how long, and whether deleting an account and the a
 [privacy page](../src/routes/privacy.tsx) promises readers what this page lists; when one changes, change the other.
 
 [tests/repo/data-inventory.test.ts](../tests/repo/data-inventory.test.ts) fails when a table created in
-`db/migrations/` has no row here, or a row names a table that no longer exists. An integration test in
+`db/migrations/`, and not dropped by a later one, has no row here, or a row names a table that doesn't exist. An
+integration test in
 [tests/integration/server/admin/admin.integration.test.ts](../tests/integration/server/admin/admin.integration.test.ts)
 deletes an account with a row in every table that has a `user_id` column, and checks that none of them keeps one.
 
@@ -112,7 +113,6 @@ How to read the columns:
 | --- | --- | --- | --- | --- | --- |
 | `task_runs` | Each scheduled task's last start, success and failure, with the last error, redacted | No | One row per task, replaced at each run | Not linked to accounts | No |
 | `schema_migrations` | Which migrations ran, with their checksums. Made by `scripts/db/migrate.ts`, not by a migration | No | For good | Not linked to accounts | No |
-| `paddle_events`, `subscriptions` | Billing, dropped by `0029_drop_billing.sql` | — | Gone | — | — |
 
 ## Outside the database
 

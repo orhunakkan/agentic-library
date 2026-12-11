@@ -100,6 +100,32 @@ describe('deleteAccount', () => {
     ])
   })
 
+  it('leaves no row of the account in any table with a user_id column, after the seed put one in each', async () => {
+    const gone = await userWithEveryRow(raw, 'gone')
+    await userWithEveryRow(raw, 'kept')
+    const tables = (
+      await raw<{ table_name: string }[]>`
+        select table_name from information_schema.columns
+        where table_schema = current_schema() and column_name = 'user_id'
+        order by table_name`
+    ).map((row) => row.table_name)
+    const rowsOf = async (userId: number) => {
+      const rows: Record<string, number> = {}
+      for (const table of tables)
+        rows[table] = Number(
+          (await raw<{ n: string }[]>`select count(*) as n from ${raw(table)} where user_id = ${userId}`)[0]?.n,
+        )
+      return rows
+    }
+    expect(tables.length).toBeGreaterThan(50)
+    const before = await rowsOf(gone.userId)
+    expect(tables.filter((table) => before[table] === 0)).toEqual([])
+
+    expect(await deleteAccount(getDb(), gone.userId, { detail: { via: 'account page' } })).toBe('deleted')
+    const after = await rowsOf(gone.userId)
+    expect(tables.filter((table) => after[table] !== 0)).toEqual([])
+  })
+
   it('lets the username be used again', async () => {
     const user = await newUser('again')
     await deleteAccount(getDb(), user.id, { detail: { via: 'users script' } })

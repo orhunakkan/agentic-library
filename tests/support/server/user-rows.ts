@@ -157,6 +157,11 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
     insert into github_repos (user_id, github_id, owner, name, default_branch, commit_sha)
     values (${userId}, 1001, 'folio-test', 'sample', 'main', repeat('1', 40))`
   await raw`
+    insert into repo_highlights (user_id, repo_id, path, commit_sha, start_offset, end_offset, exact, color, note)
+    select ${userId}, id, 'README.md', repeat('1', 40), 0, 9, ${`${mark} repo highlight`}, 'yellow',
+      ${`${mark} repo note`}
+    from github_repos where user_id = ${userId}`
+  await raw`
     insert into speech_usage (user_id, minute, characters, other_characters, requests)
     values (${userId}, date_trunc('minute', now()), 321, 45, 3)`
   const [note] = await raw<{ id: string }[]>`
@@ -228,6 +233,21 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
     values (${feed?.id as string}, ${userId}, 'post-1', ${`https://${mark}.example.com/1`}, ${`${mark} post`}, 'Ada',
       'A short summary', '2026-12-08T09:00:00Z', '2026-12-09T11:00:00Z', 'saved', ${bookId})`
   await raw`
+    insert into passkeys (user_id, credential_id, public_key, transports, backed_up, name)
+    values (${userId}, ${Buffer.from(`${username}-credential`)}, ${Buffer.from('public-key')}, '{internal}', true,
+      ${`${mark} passkey`})`
+  await raw`
+    insert into passkey_challenges (challenge_hash, kind, user_id, ip, expires_at)
+    values (${Buffer.from(`${username}-challenge`)}, 'register', ${userId}, '203.0.113.5', now() + interval '5 minutes')`
+  await raw`
+    insert into oidc_states (state_hash, intent, user_id, code_verifier, nonce, next, ip, expires_at)
+    values (${Buffer.from(`${username}-state`)}, 'link', ${userId}, 'verifier', 'nonce', '/account', '203.0.113.5',
+      now() + interval '10 minutes')`
+  await raw`
+    insert into access_tokens (user_id, token_hash, name, expires_at, ip, user_agent)
+    values (${userId}, ${Buffer.alloc(32, (userId % 255) + 1)}, ${`${mark} script`}, now() + interval '30 days',
+      '203.0.113.5', 'curl/8.0')`
+  await raw`
     insert into user_identities (user_id, issuer, subject, email)
     values (${userId}, 'https://id.example.org', ${`${username}-subject`}, ${`${username}@id.example.org`})`
 
@@ -273,6 +293,7 @@ export const ROWS_PER_USER = {
   note_page_texts: 1,
   note_links: 1,
   github_repos: 1,
+  repo_highlights: 1,
   speech_usage: 1,
   reading_time: 1,
   finished_books: 1,
@@ -283,6 +304,10 @@ export const ROWS_PER_USER = {
   readwise_sync: 1,
   ai_endpoints: 1,
   user_identities: 1,
+  passkeys: 1,
+  passkey_challenges: 1,
+  oidc_states: 1,
+  access_tokens: 1,
   opds_keys: 1,
   koreader_files: 1,
   listen_queue: 1,

@@ -9,7 +9,14 @@ import { parse } from 'yaml'
  * billing word comes back.
  */
 
-const DOCS = ['README.md', 'CONTRIBUTING.md', 'CODE_OF_CONDUCT.md', 'SECURITY.md', '.github/pull_request_template.md']
+const DOCS = [
+  'README.md',
+  'CONTRIBUTING.md',
+  'CODE_OF_CONDUCT.md',
+  'SECURITY.md',
+  '.github/pull_request_template.md',
+  'docs/data-inventory.md',
+]
 const ISSUE_FORMS = ['config.yml', 'bug_report.yml', 'feature_request.yml'].map(
   (name) => `.github/ISSUE_TEMPLATE/${name}`,
 )
