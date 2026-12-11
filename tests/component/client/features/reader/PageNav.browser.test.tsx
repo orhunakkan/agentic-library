@@ -1,7 +1,8 @@
 import '~/client/styles/app.css'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { BottomBar } from '~/client/features/reader/PageNav'
+import type { ProgressMode } from '~/client/features/reader/prefs'
 import { chapterFixture } from '../../../../fixtures/books'
 import { readerViewAt } from '../../../../support/client/reader-view'
 import { mountAt } from '../../../../support/client/router'
@@ -12,8 +13,22 @@ const LONG_TITLE = 'The Conduct of Life, with Notes on Fate, Power, Wealth and C
  * The bar on the second page of a chapter of `pages` pages, in a window `width` px wide. From 900 px the Contents rail
  * takes 288 px of it. With `chapterLinks`, the links go to chapters with long titles rather than to pages.
  */
-async function mountBar(pages: number, width: number, { chapterLinks = false } = {}) {
+async function mountBar(
+  pages: number,
+  width: number,
+  {
+    chapterLinks = false,
+    mode = 'page',
+    askOpen = false,
+  }: { chapterLinks?: boolean; mode?: ProgressMode; askOpen?: boolean } = {},
+) {
   await page.viewport(width, 800)
+  if (askOpen) {
+    document.documentElement.dataset.readerAsk = 'open'
+    onTestFinished(() => {
+      delete document.documentElement.dataset.readerAsk
+    })
+  }
   const href = '/read/essays/history/2'
   const view = readerViewAt(chapterFixture, href)
   const dots = Array.from({ length: pages }, (_, i) => ({ href: `/read/essays/history/${i + 1}`, current: i === 1 }))
@@ -33,8 +48,8 @@ async function mountBar(pages: number, width: number, { chapterLinks = false } =
       }}
       goTo={vi.fn()}
       onShare={vi.fn()}
-      progressMode="page"
-      wordsPerMinute={null}
+      progressMode={mode}
+      wordsPerMinute={250}
       onProgressMode={vi.fn()}
     />,
   )
@@ -70,15 +85,17 @@ describe('the page dots', () => {
   })
 
   it.each([
-    [22, 1600, false],
-    [14, 1200, false],
-    [14, 1200, true],
-    [6, 720, false],
-    [6, 720, true],
-  ])(
-    'show all %i of a chapter’s dots in a %i px window (chapter links: %s), clear of everything else',
-    async (pages, width, chapterLinks) => {
-      await mountBar(pages, width, { chapterLinks })
+    [20, 1600, false, 'page'],
+    [14, 1300, false, 'page'],
+    [14, 1300, true, 'page'],
+    [6, 800, false, 'page'],
+    [6, 800, true, 'page'],
+    [6, 1300, false, 'time'],
+    [10, 1600, true, 'time'],
+  ] as const)(
+    'show all %i of a chapter’s dots in a %i px window (chapter links: %s, showing %s), clear of everything else',
+    async (pages, width, chapterLinks, mode) => {
+      await mountBar(pages, width, { chapterLinks, mode })
       await expect.element(dotsList()).toBeVisible()
       expect(page.getByRole('list', { name: 'Pages in this chapter' }).elements()).toHaveLength(1)
       const list = rect(dotsList().element())
@@ -89,18 +106,45 @@ describe('the page dots', () => {
     },
   )
 
-  it('leave out a chapter of more than 22 pages’ dots, which no bar has room for', async () => {
-    await mountBar(23, 1600)
+  it.each([
+    [21, 'page'],
+    [11, 'time'],
+  ] as const)('leave out %i dots showing %s, which no bar has room for', async (pages, mode) => {
+    await mountBar(pages, 1600, { mode })
     expect(page.getByTestId('reader-progress-mode').element()).toBeVisible()
     expect(dotsList().query()).toBeNull()
   })
 
+  it.each<[number, number, ProgressMode]>([
+    [18, 1200, 'page'],
+    [10, 780, 'page'],
+    [6, 680, 'page'],
+    [6, 1200, 'time'],
+  ])(
+    'hide a chapter’s %i dots in a %i px window showing %s, which has no room for them all',
+    async (pages, width, mode) => {
+      await mountBar(pages, width, { mode })
+      await expect.element(dotsList()).not.toBeVisible()
+    },
+  )
+
   it.each([
-    [18, 1200],
-    [10, 780],
-    [6, 680],
-  ])('hide a chapter’s %i dots in a %i px window, which has no room for them all', async (pages, width) => {
-    await mountBar(pages, width)
-    await expect.element(dotsList()).not.toBeVisible()
+    ['time left, with the Contents rail', 6, 948, 'time', false],
+    ['time left, at the most dots', 22, 1600, 'time', false],
+    ['the page, with the rail and Ask open', 3, 1024, 'page', true],
+    ['time left, on a phone', 3, 360, 'time', false],
+    ['the page, on a 320 px phone', 3, 320, 'page', false],
+    ['time left, on a 320 px phone', 3, 320, 'time', false],
+  ] as const)('keep both page links inside the bar, showing %s', async (_, pages, width, mode, askOpen) => {
+    await mountBar(pages, width, { mode, askOpen })
+    const bar = rect(page.getByRole('navigation', { name: 'Page navigation' }).element())
+    for (const testId of ['reader-previous-page', 'reader-next-page']) {
+      const link = rect(page.getByTestId(testId).element())
+      expect([testId, link.left >= bar.left, link.right <= bar.right]).toEqual([testId, true, true])
+    }
+    const dots = dotsList().query()
+    if (dots && getComputedStyle(dots).display !== 'none')
+      for (const testId of ['reader-previous-page', 'reader-progress-mode', 'reader-next-page'])
+        expect([testId, overlaps(rect(dots), rect(page.getByTestId(testId).element()))]).toEqual([testId, false])
   })
 })

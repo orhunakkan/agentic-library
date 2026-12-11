@@ -10,19 +10,34 @@ import { type Direction, type Turn, turnFor } from './Page'
 import type { ProgressMode } from './prefs'
 import { nextProgress, progressLabel } from './progress-label'
 
+/** The classes for a chapter's dots: up to how many, the class that shows them, and the one that keeps their row's width. */
+type DotsTier = readonly [most: number, show: string, keep: string]
+
 /**
- * The classes that show a chapter's dots once the bar's row has room for them all, by how many there are, or null past
- * 22, which never fit. Each dot is a 24 px square to tap (WCAG 2.5.8). The row's content box needs 516 px besides: the
- * page label (148 px), Share (72), the gaps (48), and 124 px for each page link, which the dots and label never squeeze
- * past, as the links shrink first. The row is the bar's width, which the Contents rail and Ask narrow.
+ * From which width of the bar's row a chapter's dots all fit, by the label's kind and how many dots there are. Each dot
+ * is a 24 px square to tap (WCAG 2.5.8). Besides the dots, the row's content box needs 368 px (Share, the gaps, and 124
+ * px for each page link) and the label: 200 px for the page or percentage, 440 for the time left, which also names the
+ * book's. Only from there does the middle keep its width, squeezing the links; narrower, it shrinks as before, so the
+ * links stay in the bar. Written out in full, as Tailwind finds its classes in the source. The row is the bar's width,
+ * which the Contents rail and Ask narrow.
  */
-function dotsShownFrom(count: number): string | null {
-  if (count <= 6) return '@min-[660px]:flex'
-  if (count <= 10) return '@min-[760px]:flex'
-  if (count <= 14) return '@min-[860px]:flex'
-  if (count <= 18) return '@min-[950px]:flex'
-  if (count <= 22) return '@min-[1044px]:flex'
-  return null
+const DOTS_TIERS: Record<'short' | 'time', readonly DotsTier[]> = {
+  short: [
+    [6, '@min-[712px]:flex', '@min-[712px]:shrink-0'],
+    [10, '@min-[808px]:flex', '@min-[808px]:shrink-0'],
+    [14, '@min-[904px]:flex', '@min-[904px]:shrink-0'],
+    [18, '@min-[1000px]:flex', '@min-[1000px]:shrink-0'],
+    [20, '@min-[1048px]:flex', '@min-[1048px]:shrink-0'],
+  ],
+  time: [
+    [6, '@min-[952px]:flex', '@min-[952px]:shrink-0'],
+    [10, '@min-[1048px]:flex', '@min-[1048px]:shrink-0'],
+  ],
+}
+
+/** The tier a chapter's dots show in, or null when no bar has room for them all. */
+function dotsTier(count: number, mode: ProgressMode): DotsTier | null {
+  return DOTS_TIERS[mode === 'time' ? 'time' : 'short'].find(([most]) => count <= most) ?? null
 }
 
 function navLabel(target: NavTarget, direction: Direction): string {
@@ -53,6 +68,7 @@ export function BottomBar({
   const progression = view.book.direction
   const ratio = progress.position / progress.total
   const label = progressLabel(view, progressMode, wordsPerMinute)
+  const tier = dotsTier(dots.length, progressMode)
   /** Tailwind's `sm` width. Measured here rather than in CSS: the book's time only exists after mount anyway. */
   const wide = useMediaQuery('(min-width: 640px)')
   const hintId = useId()
@@ -87,8 +103,8 @@ export function BottomBar({
       >
         <PageLink target={prev} direction="prev" goTo={goTo} progression={progression} />
         {/** The interface is in English, so its label and Share stay left to right; only the dots follow the pages. */}
-        {/** It keeps its width, and the page links on either side shrink, as their titles truncate. */}
-        <div dir="ltr" className="flex shrink-0 items-center gap-4">
+        {/** Once its dots show, it keeps its width, and the page links on either side truncate their titles. */}
+        <div dir="ltr" className={cn('flex min-w-0 items-center gap-4', tier?.[2])}>
           <p aria-live="polite" className="text-[13px] whitespace-nowrap text-r-muted tabular">
             <button
               type="button"
@@ -107,11 +123,11 @@ export function BottomBar({
           <span id={hintId} hidden>
             Changes what progress shows: the page, the percentage or the time left
           </span>
-          {dots.length > 1 && dotsShownFrom(dots.length) && (
+          {dots.length > 1 && tier && (
             <ol
               dir={progression}
               data-testid="reader-page-dots"
-              className={cn('hidden items-center', dotsShownFrom(dots.length))}
+              className={cn('hidden items-center', tier[1])}
               aria-label="Pages in this chapter"
             >
               {dots.map((dot, i) => (
