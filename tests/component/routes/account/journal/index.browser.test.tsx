@@ -4,6 +4,7 @@ import { page, userEvent } from 'vitest/browser'
 import { Route } from '~/routes/account/journal/index'
 import type { JournalEntryView, JournalPageState } from '~/shared/book-journal/contract'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
+import { pageTitle, visibleText } from '../../../../support/client/i18n'
 import { mountRoute } from '../../../../support/client/router'
 
 type PageData = Extract<JournalPageState, { kind: 'all' } | { kind: 'book' }>
@@ -55,12 +56,12 @@ beforeEach(() => {
   server.getJournalPage.mockResolvedValue(BOOK_PAGE)
 })
 
-const open = (query = '?book=the-prophet') =>
+const open = (query = '?book=the-prophet', locale?: 'en-XA') =>
   mountRoute(
     Route,
     '/account/journal/',
     { sourceUrl: null },
-    { url: `/account/journal${query}`, context: { viewer: { username: 'ada' } } },
+    { url: `/account/journal${query}`, context: { viewer: { username: 'ada' }, ...(locale && { locale }) } },
   )
 
 describe('the Journal page', () => {
@@ -220,5 +221,99 @@ describe('the Journal page', () => {
   ] as const)('shows a notice for %s', async (query, testId, text) => {
     await open(query)
     await expect.poll(() => page.getByTestId(testId).query()?.textContent).toMatch(text)
+  })
+})
+
+describe('the Journal page’s text', () => {
+  /** How a state writes its data: as it is in English, accented in the pseudo-locale, so data is never plain A to Z. */
+  type Data = (text: string) => string
+
+  const book = (data: Data) => ({ ...BOOK, title: data(BOOK.title), author: data(BOOK.author) })
+  const entries = (data: Data) =>
+    ENTRIES.map((e) => ({ ...e, text: data(e.text), question: e.question && data(e.question) }))
+  const bookPage = (data: Data): PageData => ({
+    ...BOOK_PAGE,
+    book: book(data),
+    note: { text: data('A slow book.'), updatedAt: '2026-12-03T10:00:00.000Z' },
+    entries: entries(data),
+  })
+
+  const STATES: [
+    string,
+    { query: string; page: (data: Data) => PageData; act?: () => Promise<void>; ready: string },
+  ][] = [
+    [
+      'every book',
+      {
+        query: '?status=deleted',
+        page: (data) => ({
+          kind: 'all',
+          zone: 'UTC',
+          books: [
+            { ...book(data), entries: 3, hasNote: true, updatedAt: '2026-12-03T10:00:00.000Z' },
+            {
+              slug: 'gone-from-the-library',
+              title: data('A book no longer in the library'),
+              author: '',
+              removed: true,
+              entries: 1,
+              hasNote: false,
+              updatedAt: '2026-11-01T10:00:00.000Z',
+            },
+          ],
+        }),
+        ready: 'journal-book',
+      },
+    ],
+    [
+      'no journal yet',
+      { query: '?error=unavailable', page: () => ({ kind: 'all', zone: 'UTC', books: [] }), ready: 'journal-empty' },
+    ],
+    [
+      'a book’s journal, with an entry being edited',
+      {
+        query: '?book=the-prophet&status=added',
+        page: bookPage,
+        act: () => userEvent.click(page.getByTestId('journal-entry-edit').first()),
+        ready: 'journal-entry-save',
+      },
+    ],
+    [
+      'a book’s empty journal',
+      {
+        query: '?book=the-prophet&error=quota',
+        page: (data) => ({ ...bookPage(data), note: null, entries: [] }),
+        ready: 'journal-entries-empty',
+      },
+    ],
+    [
+      'a removed book’s journal',
+      {
+        query: '?book=the-prophet&error=invalid',
+        page: (data) => ({
+          ...bookPage(data),
+          book: { ...book(data), author: '', removed: true, href: null },
+          note: null,
+        }),
+        ready: 'journal-removed',
+      },
+    ],
+  ]
+
+  async function openState(
+    { query, page: built, act, ready }: (typeof STATES)[number][1],
+    data: Data,
+    locale?: 'en-XA',
+  ) {
+    server.getJournalPage.mockResolvedValue(built(data))
+    const router = await open(query, locale)
+    await act?.()
+    await expect.element(page.getByTestId(ready).first()).toBeVisible()
+    return router
+  }
+
+  it.each(STATES)('records the English: %s', async (_state, state) => {
+    const router = await openState(state, (text) => text)
+    expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
   })
 })

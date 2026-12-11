@@ -2,6 +2,7 @@ import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { Route } from '~/routes/library/$series/$book'
+import type { JournalSummaryState } from '~/shared/book-journal/contract'
 import { buildBookPage } from '~/shared/content/book-page'
 import { type BookSearchHit, searchBook } from '~/shared/content/book-search'
 import type { AudioBook, BookContent } from '~/shared/content/schema'
@@ -11,8 +12,10 @@ import type { ShelvesState } from '~/shared/shelves/contract'
 import { chapterFixture, pagedFixture } from '../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
+import { pageTitle, visibleText } from '../../../../support/client/i18n'
 import { playAtOnce, withPlayer } from '../../../../support/client/player'
 import { mountRoute, type TestRouteContext } from '../../../../support/client/router'
+import { settleCovers } from '../../../../support/client/text-states'
 
 /** The loader and the in-book search are server functions; read aloud's chapter text is one too, unused here. */
 const server = vi.hoisted(() => ({
@@ -326,5 +329,232 @@ describe('a catalogue book’s search', () => {
     await userEvent.fill(searchBox, 'history')
     await expect.element(hits.getByRole('heading', { level: 3 })).toHaveTextContent('In the text · 0 matches')
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+})
+
+describe('a catalogue book’s page’s text', () => {
+  /** How a state writes its data: as it is in English, accented in the pseudo-locale, so data is never plain A to Z. */
+  type Data = (text: string) => string
+
+  const journalOf = (data: Data): JournalSummaryState => ({
+    state: 'ready' as const,
+    note: data('Read slowly.'),
+    entries: [
+      {
+        id: 'e1',
+        book: 'essays',
+        day: '2026-12-01',
+        text: data('Self-reliance first.'),
+        source: 'ask' as const,
+        question: data('What is trust?'),
+        createdAt: '2026-12-01T10:00:00.000Z',
+        updatedAt: '2026-12-01T10:00:00.000Z',
+      },
+    ],
+    total: 1,
+  })
+
+  /** The page for `where`, built as the server builds it from the fixtures with their text written by `data`. */
+  /** What getBookPage sends: the page, and the reader's own marks on the book. */
+  type PageData = NonNullable<ReturnType<typeof buildBookPage>> & {
+    removed: boolean
+    rating: RatingState
+    status: BookStatusState
+    journal: JournalSummaryState
+  }
+
+  function written(
+    data: Data,
+    content: BookContent,
+    where: { series: string; book: string },
+    audio: AudioBook | null,
+  ): PageData {
+    const catalog = {
+      ...fixtureCatalog,
+      collections: fixtureCatalog.collections.map((c) => ({ ...c, title: data(c.title) })),
+      series: fixtureCatalog.series.map((s) => ({ ...s, title: data(s.title), description: data(s.description) })),
+      books: fixtureCatalog.books.map((b) => ({
+        ...b,
+        title: data(b.title),
+        author: data(b.author),
+        shortDescription: data(b.shortDescription || 'A book of essays.'),
+        source: { ...b.source, name: data(b.source.name), license: data(b.source.license) },
+      })),
+    }
+    const chapters =
+      content.kind === 'chapter'
+        ? { ...content, chapters: content.chapters.map((c) => ({ ...c, title: data(c.title) })) }
+        : { ...content, chapters: content.chapters.map((c) => ({ ...c, title: data(c.title) })) }
+    const sound = audio && {
+      ...audio,
+      credit: data(audio.credit),
+      episodes: audio.episodes.map((e) => ({ ...e, title: data(e.title) })),
+    }
+    const built = buildBookPage(catalog, chapters, sound, where.series, where.book)
+    if (!built) throw new Error(`No fixture book ${where.book}`)
+    return { ...built, removed: false, rating: RATING, status: HIDDEN, journal: { state: 'hidden' } }
+  }
+
+  interface TextState {
+    context: TestRouteContext
+    query?: string
+    page: (data: Data) => PageData
+    shelves?: (data: Data) => ShelvesState
+    act?: () => Promise<void>
+    ready: string
+  }
+
+  const shelf = (n: number, name: string, books: string[]) => ({
+    id: `6f1c0000-0000-4000-8000-00000000000${n}`,
+    name,
+    books,
+    rules: null,
+  })
+
+  const STATES: [string, TextState][] = [
+    [
+      'an ebook with an audiobook, signed out',
+      {
+        context: SIGNED_OUT,
+        page: (data) => written(data, chapterFixture, ESSAYS, ESSAYS_AUDIO),
+        ready: 'book-chapter',
+      },
+    ],
+    [
+      'the audiobook’s chapters, signed in, finished twice and rated',
+      {
+        context: SIGNED_IN,
+        query: '?tab=audio',
+        page: (data) => ({
+          ...written(data, chapterFixture, ESSAYS, ESSAYS_AUDIO),
+          rating: { state: 'ready', stars: 4 },
+          status: {
+            state: 'ready',
+            status: 'finished',
+            reads: 2,
+            finishedAt: '2026-12-03T12:00:00.000Z',
+            stopped: null,
+          },
+          journal: journalOf(data),
+        }),
+        shelves: (data) => ({ state: 'ready', shelves: [shelf(1, data('Favourites'), ['essays'])] }),
+        ready: 'book-episode',
+      },
+    ],
+    [
+      'signed in, stopped partway, on two shelves, with an empty journal',
+      {
+        context: SIGNED_IN,
+        page: (data) => ({
+          ...written(data, chapterFixture, ESSAYS, null),
+          rating: { state: 'ready', stars: 1 },
+          status: {
+            state: 'ready',
+            status: 'did_not_finish',
+            reads: 0,
+            finishedAt: null,
+            stopped: { label: 'Ch. 1 · p. 2', href: '/read/essays/history/2' },
+          },
+          journal: { state: 'ready', note: null, entries: [], total: 0 },
+        }),
+        shelves: (data) => ({
+          state: 'ready',
+          shelves: [shelf(1, data('Favourites'), ['essays']), shelf(2, data('Later'), ['essays'])],
+        }),
+        ready: 'book-status-stopped',
+      },
+    ],
+    [
+      'signed in, reading again, removed, with nothing loaded',
+      {
+        context: SIGNED_IN,
+        page: (data) => ({
+          ...written(data, chapterFixture, ESSAYS, null),
+          removed: true,
+          rating: { state: 'unavailable' },
+          status: {
+            state: 'ready',
+            status: 'reading',
+            reads: 1,
+            finishedAt: '2026-12-03T12:00:00.000Z',
+            stopped: null,
+          },
+          journal: { state: 'unavailable' },
+        }),
+        shelves: () => ({ state: 'unavailable' }),
+        ready: 'book-removal-status',
+      },
+    ],
+    [
+      'signed in, with the status unavailable',
+      {
+        context: SIGNED_IN,
+        page: (data) => ({ ...written(data, chapterFixture, ESSAYS, null), status: { state: 'unavailable' } }),
+        ready: 'book-status-unavailable',
+      },
+    ],
+    [
+      'signed in, stopped with no place',
+      {
+        context: SIGNED_IN,
+        page: (data) => ({
+          ...written(data, chapterFixture, ESSAYS, null),
+          status: { state: 'ready', status: 'did_not_finish', reads: 0, finishedAt: null, stopped: null },
+        }),
+        ready: 'book-status-line',
+      },
+    ],
+    [
+      'a paged book',
+      { context: SIGNED_OUT, page: (data) => written(data, pagedFixture, CONFESSIONS, null), ready: 'book-chapter' },
+    ],
+    [
+      'a search of the text',
+      {
+        context: SIGNED_OUT,
+        page: (data) => written(data, chapterFixture, ESSAYS, ESSAYS_AUDIO),
+        act: () => userEvent.fill(searchBox, 'h1'),
+        ready: 'book-hit',
+      },
+    ],
+    [
+      'the shelf picker',
+      {
+        context: SIGNED_IN,
+        page: (data) => written(data, chapterFixture, ESSAYS, null),
+        shelves: (data) => ({ state: 'ready', shelves: [shelf(1, data('Favourites'), ['essays'])] }),
+        act: () => userEvent.click(page.getByTestId('book-add-to-shelf')),
+        ready: 'shelf-picker-shelf',
+      },
+    ],
+    [
+      'the shelf picker with no shelves',
+      {
+        context: SIGNED_IN,
+        page: (data) => written(data, chapterFixture, ESSAYS, null),
+        act: () => userEvent.click(page.getByTestId('book-add-to-shelf')),
+        ready: 'shelf-picker-empty',
+      },
+    ],
+  ]
+
+  async function openState(
+    { context, query = '', page: built, shelves, act, ready }: TextState,
+    data: Data,
+    locale?: 'en-XA',
+  ) {
+    server.getBookPage.mockResolvedValue(built(data))
+    if (shelves) server.getShelves.mockResolvedValue(shelves(data))
+    const router = await openBook(ESSAYS, { context: { ...context, ...(locale && { locale }) }, query })
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await act?.()
+    await expect.element(page.getByTestId(ready).first()).toBeVisible()
+    await settleCovers()
+    return router
+  }
+
+  it.each(STATES)('records the English: %s', async (_state, state) => {
+    const router = await openState(state, (text) => text)
+    expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
   })
 })

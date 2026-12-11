@@ -6,7 +6,9 @@ import { collectionHues } from '~/shared/content/hues'
 import { seriesBooks, toShelfBook } from '~/shared/content/library'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
-import { mountRoute } from '../../../../support/client/router'
+import { pageTitle, visibleText } from '../../../../support/client/i18n'
+import { mountRoute, type TestRouteContext } from '../../../../support/client/router'
+import { settleCovers } from '../../../../support/client/text-states'
 
 /** The loader is a server function; the search palette, which a removed book's link reaches, asks through the others. */
 const server = vi.hoisted(() => ({ getSeriesPage: vi.fn<() => Promise<unknown>>() }))
@@ -34,8 +36,8 @@ beforeEach(() => {
   server.getSeriesPage.mockResolvedValue(seriesPage('emerson'))
 })
 
-const openSeries = (series = 'emerson') =>
-  mountRoute(Route, '/library/$series/', { sourceUrl: null }, { url: `/library/${series}`, context: { viewer: null } })
+const openSeries = (series = 'emerson', context: TestRouteContext = { viewer: null }) =>
+  mountRoute(Route, '/library/$series/', { sourceUrl: null }, { url: `/library/${series}`, context })
 
 const main = page.getByRole('main')
 const cards = page.getByTestId('book-card')
@@ -74,5 +76,40 @@ describe('a series’ page', () => {
     await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect.element(cards.first()).toBeVisible()
     await expectNoAxeViolations()
+  })
+})
+
+describe('a series’ page’s text', () => {
+  /** How a state writes its data: as it is in English, accented in the pseudo-locale, so data is never plain A to Z. */
+  type Data = (text: string) => string
+
+  /** The page for `removed` books gone from Emerson's series, with its titles and names written by `data`. */
+  function written(data: Data, removed: string[]) {
+    const built = seriesPage('emerson', removed)
+    return {
+      ...built,
+      series: { ...built.series, title: data(built.series.title), description: data(built.series.description) },
+      collection: data(built.collection),
+      books: built.books.map((book) => ({ ...book, title: data(book.title), author: data(book.author) })),
+    }
+  }
+
+  const STATES: [string, string[]][] = [
+    ['every book', []],
+    ['one book removed', ['essays']],
+    ['every book removed', ['essays', 'representative-men']],
+  ]
+
+  async function openState(removed: string[], data: Data, locale?: 'en-XA') {
+    server.getSeriesPage.mockResolvedValue(written(data, removed))
+    const router = await openSeries('emerson', { viewer: null, ...(locale && { locale }) })
+    await expect.element(page.getByTestId('series-count')).toBeVisible()
+    await settleCovers()
+    return router
+  }
+
+  it.each(STATES)('records the English: %s', async (_state, removed) => {
+    const router = await openState(removed, (text) => text)
+    expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
   })
 })

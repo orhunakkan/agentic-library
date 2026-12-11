@@ -1,5 +1,6 @@
+import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
-import { page, userEvent } from 'vitest/browser'
+import { type Locator, page, userEvent } from 'vitest/browser'
 import { ToastProvider } from '~/client/components/Toast'
 import { UpNext } from '~/client/features/listen-queue/UpNext'
 import { AUTOPLAY_KEY } from '~/client/features/listen-queue/up-next'
@@ -8,6 +9,7 @@ import { PlayerDock } from '~/client/features/player/PlayerDock'
 import { PlayerProvider } from '~/client/features/player/PlayerProvider'
 import { isObject } from '~/shared/lib/json-shape'
 import type { QueueAnswer, QueueErrorAnswer, QueueItem, QueueState } from '~/shared/listen-queue/contract'
+import { pageTitle, visibleText } from '../../../../support/client/i18n'
 import { deviceVoice, type FakeSpeech, fakeSpeech, readAloudDock } from '../../../../support/client/read-aloud'
 import { mountAt, type TestRouteContext } from '../../../../support/client/router'
 
@@ -184,5 +186,66 @@ describe('UpNext', () => {
   it('isn’t shown when signed out', async () => {
     await mountUpNext({ viewer: null })
     await expect.element(page.getByTestId('up-next')).not.toBeInTheDocument()
+  })
+})
+
+describe('Up next’s text', () => {
+  /** How a state writes its data: as it is in English, accented in the pseudo-locale, so data is never plain A to Z. */
+  type Data = (text: string) => string
+
+  const queue = (data: Data) =>
+    [EMMA, WALDEN, ESSAYS].map((queued) => ({ ...queued, title: data(queued.title), author: data(queued.author) }))
+
+  /** What shows once the state is on the page: an element by its test id, or a locator. */
+  type Ready = string | Locator
+
+  const STATES: [string, { load: (data: Data) => Promise<QueueState>; act?: () => Promise<void>; ready: Ready }][] = [
+    ['a queue', { load: async (data) => ({ state: 'ready', items: queue(data) }), ready: 'up-next-item' }],
+    [
+      'a book moved',
+      {
+        load: async (data) => ({ state: 'ready', items: queue(data) }),
+        act: async () => {
+          fetchSpy.mockImplementation(async () => answer(200, { items: [WALDEN, EMMA, ESSAYS] }))
+          await userEvent.click(page.getByTestId('up-next-down').first())
+        },
+        ready: 'up-next-item',
+      },
+    ],
+    [
+      'asking to clear it',
+      {
+        load: async (data) => ({ state: 'ready', items: queue(data) }),
+        act: () => userEvent.click(page.getByTestId('up-next-clear')),
+        ready: 'up-next-clear-confirm',
+      },
+    ],
+    ['an empty queue', { load: async () => ({ state: 'ready', items: [] }), ready: 'up-next-empty' }],
+    [
+      'a queue that can’t be read',
+      { load: async () => ({ state: 'unavailable' }), ready: section.getByRole('button') },
+    ],
+  ]
+
+  async function openState({ load, act, ready }: (typeof STATES)[number][1], data: Data, locale?: 'en-XA') {
+    const state = await load(data)
+    server.getListenQueue.mockResolvedValue(state)
+    const router = await mountAt(
+      '/library',
+      <ToastProvider>
+        <PlayerProvider>
+          <UpNext />
+        </PlayerProvider>
+      </ToastProvider>,
+      { viewer: { username: 'reader' }, ...(locale && { locale }) },
+    )
+    await act?.()
+    await expect.element((typeof ready === 'string' ? page.getByTestId(ready) : ready).first()).toBeVisible()
+    return router
+  }
+
+  it.each(STATES)('records the English: %s', async (_state, state) => {
+    const router = await openState(state, (text) => text)
+    expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
   })
 })

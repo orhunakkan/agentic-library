@@ -1,0 +1,131 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Journal page’s text > records the English: a book’s empty journal 1`] = `
+{
+  "text": [
+    "JOURNAL",
+    "The Prophet",
+    "Kahlil Gibran",
+    "All books",
+    "Back to the book",
+    "Your journal can’t hold more entries: a book takes 1,000 and your journal 10,000. Delete some to add more.",
+    "Book note",
+    "Your notes on the book as a whole",
+    "0 / 20,000 characters",
+    "Save it empty to delete it.",
+    "Save note",
+    "New entry",
+    "Day",
+    "Entry",
+    "Add entry",
+    "Entries",
+    "No entries yet.",
+  ],
+  "title": "Journal | Folio",
+}
+`;
+
+exports[`the Journal page’s text > records the English: a book’s journal, with an entry being edited 1`] = `
+{
+  "text": [
+    "JOURNAL",
+    "The Prophet",
+    "Kahlil Gibran",
+    "All books",
+    "Back to the book",
+    "Entry added.",
+    "Book note",
+    "Your notes on the book as a whole",
+    "12 / 20,000 characters",
+    "Save it empty to delete it.",
+    "Save note",
+    "New entry",
+    "Day",
+    "Entry",
+    "Add entry",
+    "Entries",
+    "Thursday, 3 December 2026",
+    "The narrator",
+    "can’t be trusted.",
+    "Edit",
+    "the entry of Thursday, 3 December 2026",
+    "Day",
+    "Entry",
+    "Save",
+    "the entry of Thursday, 3 December 2026",
+    "Delete",
+    "the",
+    "entry",
+    "of Thursday, 3 December 2026",
+    "Tuesday, 1 December 2026",
+    "FROM ASK",
+    "Asked: What does he say about love?",
+    "Love is its own reward.",
+    "Edit",
+    "the entry of Tuesday, 1 December 2026",
+    "Started today.",
+    "Edit",
+    "the entry of Tuesday, 1 December 2026",
+  ],
+  "title": "Journal | Folio",
+}
+`;
+
+exports[`the Journal page’s text > records the English: a removed book’s journal 1`] = `
+{
+  "text": [
+    "JOURNAL",
+    "The Prophet",
+    "All books",
+    "That wasn’t saved. A book note can be up to 20,000 characters, and an entry needs some text, up to 10,000, and a day no later than tomorrow.",
+    "This book is no longer in the library. Its journal is kept: you can change or delete what’s here, but not add to it.",
+    "Entries",
+    "Thursday, 3 December 2026",
+    "The narrator",
+    "can’t be trusted.",
+    "Edit",
+    "the entry of Thursday, 3 December 2026",
+    "Tuesday, 1 December 2026",
+    "FROM ASK",
+    "Asked: What does he say about love?",
+    "Love is its own reward.",
+    "Edit",
+    "the entry of Tuesday, 1 December 2026",
+    "Started today.",
+    "Edit",
+    "the entry of Tuesday, 1 December 2026",
+  ],
+  "title": "Journal | Folio",
+}
+`;
+
+exports[`the Journal page’s text > records the English: every book 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Journal",
+    "Your notes on each book and a dated journal as you read. Private to your account.",
+    "Entry deleted.",
+    "Your books",
+    "The Prophet",
+    "Kahlil Gibran · 3 entries · Book note · changed 3 Dec 2026, 10:00",
+    "A book no longer in the library",
+    "1 entry · changed 1 Nov 2026, 10:00",
+  ],
+  "title": "Journal | Folio",
+}
+`;
+
+exports[`the Journal page’s text > records the English: no journal yet 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Journal",
+    "Your notes on each book and a dated journal as you read. Private to your account.",
+    "Something went wrong. Try again in a few minutes.",
+    "Your books",
+    "No journal yet. Open a book’s page to write about it.",
+  ],
+  "title": "Journal | Folio",
+}
+`;

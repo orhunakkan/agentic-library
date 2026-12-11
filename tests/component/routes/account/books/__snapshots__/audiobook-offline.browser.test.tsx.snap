@@ -1,0 +1,49 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`an audiobook’s page offline: its text > records the English: downloaded 1`] = `
+{
+  "text": [
+    "My books",
+    "The Waves",
+    "VIRGINIA WOOLF",
+    "MY SHELF · AUDIOBOOK",
+    "The Waves",
+    "Virginia Woolf",
+    "Read by Juliet Stevenson",
+    "Six voices, one life.",
+    "Offline",
+    "Listen",
+    "Downloaded · 4 KB",
+    "Audiobook",
+    "30 min",
+    "Chapters",
+    "2",
+    "File",
+    "M4B · 4 KB",
+    "Language",
+    "English",
+    "Imported",
+    "14 Mar 2026",
+    "ABOUT THIS BOOK",
+    "Six voices, one life.",
+    "CHAPTERS",
+    "Play",
+    "1. Departure · 10 min",
+    "Play",
+    "2. At Sea · 20 min",
+  ],
+  "title": "The Waves | Folio",
+}
+`;
+
+exports[`an audiobook’s page offline: its text > records the English: not downloaded 1`] = `
+{
+  "text": [
+    "You’re offline",
+    "This page needs a connection, unless it’s an audiobook downloaded on this device.",
+    "Try again",
+    "Downloads",
+  ],
+  "title": "My book | Folio",
+}
+`;

@@ -1,3 +1,4 @@
+import '~/client/styles/app.css'
 import { notFound } from '@tanstack/react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
@@ -6,8 +7,10 @@ import type { PrivateAudiobookPage } from '~/shared/content/private-book'
 import { NO_DETAILS } from '~/shared/import/details'
 import { BOOK_ID, privateAudiobook } from '../../../../fixtures/private-books'
 import { audioFolderOf, clearAudioCopies, keepAudioCopy } from '../../../../support/client/audio-copies'
+import { pageTitle, visibleText } from '../../../../support/client/i18n'
 import { playAtOnce, withPlayer } from '../../../../support/client/player'
 import { mountRoute } from '../../../../support/client/router'
+import { settleCovers } from '../../../../support/client/text-states'
 
 /**
  * Offline, the page's server function fails as a fetch does with no network, and the page opens from the copy kept
@@ -37,7 +40,7 @@ beforeEach(async () => {
   playAtOnce()
 })
 
-const open = (context: { offline: boolean; shell?: boolean }) =>
+const open = (context: { offline: boolean; shell?: boolean; locale?: 'en-XA' }) =>
   mountRoute(
     Route,
     '/account/books/$id/',
@@ -119,5 +122,39 @@ describe('an audiobook the server says is gone', () => {
       { url: `/account/books/${BOOK_ID}`, context: { viewer: { username: 'ada' } }, wrap: (c) => withPlayer(c) },
     )
     await expect.poll(() => audioFolderOf(BOOK_ID)).toBeNull()
+  })
+})
+
+describe('an audiobook’s page offline: its text', () => {
+  /** How a state writes its data: as it is in English, accented in the pseudo-locale, so data is never plain A to Z. */
+  type Data = (text: string) => string
+
+  const STATES: [string, { downloaded: boolean; ready: string }][] = [
+    ['downloaded', { downloaded: true, ready: 'private-audiobook-offline' }],
+    ['not downloaded', { downloaded: false, ready: 'audiobook-offline-title' }],
+  ]
+
+  async function openState({ downloaded, ready }: (typeof STATES)[number][1], data: Data, locale?: 'en-XA') {
+    if (downloaded)
+      await keepAudioCopy({
+        ...BOOK,
+        title: data(BOOK.title),
+        author: data(BOOK.author),
+        narrator: BOOK.narrator && data(BOOK.narrator),
+        aboutParagraphs: BOOK.aboutParagraphs.map(data),
+        player: {
+          ...BOOK.player,
+          episodes: BOOK.player.episodes.map((episode) => ({ ...episode, title: data(episode.title) })),
+        },
+      })
+    const router = await open({ offline: true, ...(locale && { locale }) })
+    await expect.element(page.getByTestId(ready)).toBeVisible()
+    await settleCovers()
+    return router
+  }
+
+  it.each(STATES)('records the English: %s', async (_state, state) => {
+    const router = await openState(state, (text) => text)
+    expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
   })
 })

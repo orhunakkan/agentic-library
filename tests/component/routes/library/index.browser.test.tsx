@@ -17,7 +17,9 @@ import { shelfFilter } from '~/shared/shelves/shelves'
 import { fixtureCatalog } from '../../../fixtures/catalog'
 import { BOOK_ID } from '../../../fixtures/private-books'
 import { expectNoAxeViolations } from '../../../support/client/axe'
+import { pageTitle, visibleText } from '../../../support/client/i18n'
 import { mountRoute, type TestRouteContext } from '../../../support/client/router'
+import { settleCovers } from '../../../support/client/text-states'
 
 /** The loader's six server functions, and the reading summary the stats card asks for. */
 const server = vi.hoisted(() => ({
@@ -692,5 +694,220 @@ describe('the library’s daily review card', () => {
     await expect.element(count).toBeVisible()
     expect(server.getDailyReviewSummary).not.toHaveBeenCalled()
     await expect.element(page.getByTestId('library-daily-review')).not.toBeInTheDocument()
+  })
+})
+
+describe('the library page’s text', () => {
+  /** How a state writes its data: as it is in English, accented in the pseudo-locale, so data is never plain A to Z. */
+  type Data = (text: string) => string
+
+  /** The fixture catalogue with each title, author and description written by `data`. */
+  const catalogOf = (data: Data): Catalog => ({
+    collections: fixtureCatalog.collections.map((c) => ({ ...c, title: data(c.title) })),
+    series: fixtureCatalog.series.map((s) => ({ ...s, title: data(s.title), description: data(s.description) })),
+    books: fixtureCatalog.books.map((b) => ({
+      ...b,
+      title: data(b.title),
+      author: data(b.author),
+      shortDescription: data(b.shortDescription),
+    })),
+  })
+
+  const manualShelves = (data: Data): ShelfView[] => [
+    { ...TO_READ, name: data(TO_READ.name) },
+    { ...LATER, name: data(LATER.name) },
+  ]
+  const SMART: ShelfView = {
+    id: '6f1c0000-0000-4000-8000-000000000003',
+    name: 'Done',
+    books: [],
+    rules: {
+      statuses: ['finished', 'did_not_finish', 'none'],
+      rating: 3,
+      author: 'Thoreau',
+      audio: true,
+      kind: 'book',
+    },
+  }
+  const smart = (data: Data, rules: ShelfView['rules'] = SMART.rules): ShelfView => ({
+    ...SMART,
+    name: data(SMART.name),
+    rules: rules && 'author' in rules ? { ...rules, author: data(rules.author ?? '') } : rules,
+  })
+
+  /** A signed-in reader with books of their own, articles, shelves, reading stats, a review and a removed book. */
+  function everything(data: Data, left = 2) {
+    server.getLibrary.mockResolvedValue(libraryOf(catalogOf(data), ['meditations']))
+    server.getMyShelf.mockResolvedValue(
+      myShelf([
+        {
+          id: BOOK_ID,
+          title: data('The Voyage Out'),
+          author: data('Virginia Woolf'),
+          cover: null,
+          details: { series: data('Novels'), seriesNumber: 1.5 },
+        },
+      ]),
+    )
+    server.getMyArticles.mockResolvedValue(
+      myArticles([
+        { id: '1b7a1c3e-5d4f-4a2b-9c8d-1e2f3a4b5c6d', title: data('On Reading'), author: data('Ada'), cover: null },
+      ]),
+    )
+    server.getShelves.mockResolvedValue({ state: 'ready', shelves: [...manualShelves(data), smart(data)] })
+    server.getReadingSummary.mockResolvedValue({
+      state: 'ready',
+      todaySeconds: left === 0 ? 1500 : 600,
+      goalMinutes: 15,
+      current: left === 0 ? 1 : 3,
+      todayMet: left === 0,
+      yearBooks: { done: 7, goal: 24, met: false, ahead: -2 },
+    })
+    server.getDailyReviewSummary.mockResolvedValue({ state: 'ready', left, total: 5 })
+    localStorage.setItem(
+      'recent-reading',
+      JSON.stringify(
+        ['walden', 'essays', 'rumi'].map((bookSlug, i) => ({
+          bookSlug,
+          bookTitle: data(`Title of ${bookSlug}`),
+          chapterTitle: data('The first chapter'),
+          href: `/read/${bookSlug}`,
+          at: 1000 - i,
+        })),
+      ),
+    )
+  }
+
+  /** The cards above the shelves, which each load after the page. */
+  const CARDS = ['library-daily-review', 'library-stats', 'continue-reading-resume']
+
+  interface TextState {
+    context: TestRouteContext
+    query?: string
+    setup?: (data: Data) => void
+    /** What the reader does once the page is open, before its text is read. */
+    act?: () => Promise<void>
+    /** What shows once the state is on the page. */
+    ready: string | readonly string[]
+  }
+
+  const STATES: [string, TextState][] = [
+    ['signed out', { context: SIGNED_OUT, ready: 'library-browse-audiobooks' }],
+    [
+      'signed out, with no books',
+      {
+        context: SIGNED_OUT,
+        setup: () => server.getLibrary.mockResolvedValue(libraryOf(EMPTY_CATALOG)),
+        ready: 'library-signed-out-empty',
+      },
+    ],
+    ['signed in, with everything', { context: SIGNED_IN, setup: everything, ready: CARDS }],
+    ['signed in, with today’s review done', { context: SIGNED_IN, setup: (data) => everything(data, 0), ready: CARDS }],
+    [
+      'a shelf with no books',
+      { context: SIGNED_IN, setup: everything, query: `?filter=${shelfFilter(LATER.id)}`, ready: 'shelf-empty' },
+    ],
+    [
+      'a shelf with a book',
+      { context: SIGNED_IN, setup: everything, query: `?filter=${shelfFilter(TO_READ.id)}`, ready: 'shelf-rename' },
+    ],
+    [
+      'a smart shelf',
+      { context: SIGNED_IN, setup: everything, query: `?filter=${shelfFilter(SMART.id)}`, ready: 'smart-shelf-rules' },
+    ],
+    [
+      'a smart shelf whose rules can’t be read',
+      {
+        context: SIGNED_IN,
+        setup: (data) => {
+          everything(data)
+          server.getShelves.mockResolvedValue({ state: 'ready', shelves: [{ ...smart(data), rules: {} }] })
+        },
+        query: `?filter=${shelfFilter(SMART.id)}`,
+        ready: 'smart-shelf-empty',
+      },
+    ],
+    [
+      'renaming a shelf',
+      {
+        context: SIGNED_IN,
+        setup: everything,
+        query: `?filter=${shelfFilter(TO_READ.id)}`,
+        act: () => userEvent.click(page.getByTestId('shelf-rename')),
+        ready: 'shelf-rename-input',
+      },
+    ],
+    [
+      'deleting a shelf',
+      {
+        context: SIGNED_IN,
+        setup: everything,
+        query: `?filter=${shelfFilter(TO_READ.id)}`,
+        act: () => userEvent.click(page.getByTestId('shelf-delete')),
+        ready: 'shelf-delete-confirm',
+      },
+    ],
+    [
+      'making a smart shelf',
+      {
+        context: SIGNED_IN,
+        setup: everything,
+        act: () => userEvent.click(page.getByTestId('library-new-smart-shelf')),
+        ready: 'smart-shelf-dialog',
+      },
+    ],
+    [
+      'editing a smart shelf’s rules',
+      {
+        context: SIGNED_IN,
+        setup: everything,
+        query: `?filter=${shelfFilter(SMART.id)}`,
+        act: () => userEvent.click(page.getByTestId('smart-shelf-edit')),
+        ready: 'smart-shelf-dialog',
+      },
+    ],
+    ['a search with no results', { context: SIGNED_OUT, query: '?q=zzz', ready: 'library-no-results' }],
+    [
+      'filters with no results',
+      { context: SIGNED_IN, query: '?status=did_not_finish&sort=title', ready: 'library-no-results' },
+    ],
+    [
+      'signed in, with no books',
+      {
+        context: SIGNED_IN,
+        setup: () => server.getLibrary.mockResolvedValue({ ...libraryOf(EMPTY_CATALOG), freeBooks: true }),
+        ready: 'library-free-books',
+      },
+    ],
+    [
+      'signed in, with every book removed',
+      {
+        context: SIGNED_IN,
+        setup: (data) =>
+          server.getLibrary.mockResolvedValue(
+            libraryOf(
+              catalogOf(data),
+              fixtureCatalog.books.map((b) => b.slug),
+            ),
+          ),
+        ready: 'library-everything-removed',
+      },
+    ],
+  ]
+
+  async function openState({ context, query = '', setup, act, ready }: TextState, data: Data, locale?: 'en-XA') {
+    if (!setup) server.getLibrary.mockResolvedValue(libraryOf(catalogOf(data)))
+    setup?.(data)
+    const router = await openLibrary({ ...context, ...(locale && { locale }) }, query)
+    await act?.()
+    for (const testId of typeof ready === 'string' ? [ready] : ready)
+      await expect.element(page.getByTestId(testId)).toBeVisible()
+    await settleCovers()
+    return router
+  }
+
+  it.each(STATES)('records the English: %s', async (_state, state) => {
+    const router = await openState(state, (text) => text)
+    expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
   })
 })

@@ -1,0 +1,69 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the queue buttons’ text > records the English: a full queue 1`] = `
+{
+  "text": [
+    "Add to queue",
+    "Your queue is full (200)",
+  ],
+  "title": "",
+}
+`;
+
+exports[`the queue buttons’ text > records the English: a shelf queued 1`] = `
+{
+  "text": [
+    "Queue this shelf",
+    "Added 2 books to your queue",
+  ],
+  "title": "",
+}
+`;
+
+exports[`the queue buttons’ text > records the English: a shelf queued already 1`] = `
+{
+  "text": [
+    "Queue this shelf",
+    "Everything on this shelf is already in your queue",
+  ],
+  "title": "",
+}
+`;
+
+exports[`the queue buttons’ text > records the English: a shelf queued with one new book 1`] = `
+{
+  "text": [
+    "Queue this shelf",
+    "Added 1 book to your queue",
+  ],
+  "title": "",
+}
+`;
+
+exports[`the queue buttons’ text > records the English: an icon button 1`] = `
+{
+  "text": [
+    "Add to queue Moby-Dick",
+    "Add to queue",
+  ],
+  "title": "",
+}
+`;
+
+exports[`the queue buttons’ text > records the English: not queued 1`] = `
+{
+  "text": [
+    "Add to queue",
+  ],
+  "title": "",
+}
+`;
+
+exports[`the queue buttons’ text > records the English: queued 1`] = `
+{
+  "text": [
+    "In queue",
+  ],
+  "title": "",
+}
+`;

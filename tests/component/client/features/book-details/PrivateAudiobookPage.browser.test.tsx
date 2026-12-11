@@ -12,8 +12,10 @@ import type { ShelvesState } from '~/shared/shelves/contract'
 import { BOOK_ID, EBOOK_ID, privateAudiobook } from '../../../../fixtures/private-books'
 import { clearAudioCopies, keepAudioCopy } from '../../../../support/client/audio-copies'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
+import { pageTitle, visibleText } from '../../../../support/client/i18n'
 import { playAtOnce, withPlayer } from '../../../../support/client/player'
 import { mountRoute } from '../../../../support/client/router'
+import { settleCovers } from '../../../../support/client/text-states'
 
 /** The page's loader and the shelf picker's list are server functions; the page's POST is server code too. */
 const server = vi.hoisted(() => ({
@@ -40,19 +42,27 @@ beforeEach(async () => {
   playing = playAtOnce()
 })
 
-async function openAudiobook(book: PrivateAudiobookPage = privateAudiobook(), query = '') {
+async function openAudiobook(
+  book: PrivateAudiobookPage = privateAudiobook(),
+  query = '',
+  { status = STATUS, locale }: { status?: BookStatusState; locale?: 'en-XA' } = {},
+) {
   server.getPrivateBookPage.mockResolvedValue({
     format: 'audio',
     page: book,
     rating: READY,
-    status: STATUS,
+    status,
     journal: { state: 'ready', note: null, entries: [], total: 0 },
   })
-  await mountRoute(
+  return mountRoute(
     Route,
     '/account/books/$id/',
     { sourceUrl: null },
-    { url: `/account/books/${BOOK_ID}${query}`, context: { viewer: { username: 'ada' } }, wrap: withPlayer },
+    {
+      url: `/account/books/${BOOK_ID}${query}`,
+      context: { viewer: { username: 'ada' }, ...(locale && { locale }) },
+      wrap: withPlayer,
+    },
   )
 }
 
@@ -390,5 +400,96 @@ describe('the private audiobook page’s chapter matches', () => {
   it('says the matches were saved', async () => {
     await openAudiobook(paired(), '?status=chapters-saved')
     await expect.element(main.getByRole('status')).toHaveTextContent('Chapter matches saved.')
+  })
+})
+
+describe('the private audiobook page’s text', () => {
+  /** How a state writes its data: as it is in English, accented in the pseudo-locale, so data is never plain A to Z. */
+  type Data = (text: string) => string
+
+  /** The fixture audiobook with its title, names, description and chapters written by `data`. */
+  const audiobook = (data: Data, input: Parameters<typeof privateAudiobook>[0] = {}) =>
+    privateAudiobook({
+      title: data('The Waves'),
+      author: data('Virginia Woolf'),
+      narrator: data('Juliet Stevenson'),
+      details: { ...NO_DETAILS, description: data('Six voices, one life.') },
+      chapters: [
+        { position: 1, title: data('Departure'), fileN: 1, startMs: 0, durationMs: 600_000 },
+        { position: 2, title: data('At Sea'), fileN: 1, startMs: 600_000, durationMs: 1_200_000 },
+      ],
+      ...input,
+    })
+
+  const paired = (data: Data) => ({
+    ebook: { id: EBOOK_ID, title: data('The Waves'), author: data('V. Woolf') },
+    choices: [],
+    chapterMap: {
+      ebookId: EBOOK_ID,
+      ebookSlug: privateBookSlug(EBOOK_ID),
+      textChapters: [
+        { slug: 'contents', title: data('Contents') },
+        { slug: 'one', title: data('Chapter One') },
+      ],
+      map: [1, null],
+    },
+  })
+
+  const STATES: [string, { book: (data: Data) => PrivateAudiobookPage; query?: string; ready: string }][] = [
+    ['with no ebook to pair', { book: (data) => audiobook(data), ready: 'audiobook-pair-import' }],
+    [
+      'with ebooks to choose from, imported, its cover missing',
+      {
+        book: (data) =>
+          audiobook(data, {
+            pair: {
+              ebook: null,
+              choices: [
+                { id: BOOK_ID, title: data('Orlando'), author: data('Someone') },
+                { id: EBOOK_ID, title: data('Apple'), author: data('Someone') },
+              ],
+            },
+          }),
+        query: '?status=imported&cover=type',
+        ready: 'audiobook-pair-ebook',
+      },
+    ],
+    [
+      'paired, in MP3 files, with a cover',
+      {
+        book: (data) =>
+          audiobook(data, {
+            withCover: true,
+            type: 'mp3',
+            fileCount: 2,
+            files: [
+              { n: 1, bytes: 512 * 1024, mediaType: 'audio/mpeg' },
+              { n: 2, bytes: 12 * 1024 * 1024, mediaType: 'audio/mpeg' },
+            ],
+            audioBytes: 12.5 * 1024 * 1024,
+            audioMs: 4_000_000,
+            details: { ...NO_DETAILS, series: data('Novels'), seriesNumber: 3 },
+            pair: paired(data),
+          }),
+        ready: 'chapter-map-edit-link',
+      },
+    ],
+    [
+      'editing its chapter matches',
+      { book: (data) => audiobook(data, { pair: paired(data) }), query: '?edit=chapters', ready: 'chapter-map-save' },
+    ],
+  ]
+
+  async function openState({ book, query, ready }: (typeof STATES)[number][1], data: Data, locale?: 'en-XA') {
+    const router = await openAudiobook(book(data), query, { locale })
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect.element(page.getByTestId(ready)).toBeVisible()
+    await settleCovers()
+    return router
+  }
+
+  it.each(STATES)('records the English: %s', async (_state, state) => {
+    const router = await openState(state, (text) => text)
+    expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
   })
 })

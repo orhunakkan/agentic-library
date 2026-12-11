@@ -21,8 +21,10 @@ import fieldNotesUrl from '../../../../fixtures/imports/field-notes.epub?url'
 import { AUDIOBOOK_ID, BOOK_ID, PAIRED_AUDIOBOOK, privateBook } from '../../../../fixtures/private-books'
 import type { ErrorAnswer } from '../../../../support/client/answers'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
+import { pageTitle, visibleText } from '../../../../support/client/i18n'
 import { playAtOnce, withPlayer } from '../../../../support/client/player'
 import { mountRoute, type TestRouteContext } from '../../../../support/client/router'
+import { settleCovers } from '../../../../support/client/text-states'
 
 /** The page's loader and the shelf picker's list are server functions; the page's POST is server code too. */
 const server = vi.hoisted(() => ({
@@ -821,5 +823,237 @@ describe('the private book page’s paired audiobook', () => {
     )
     await expect.element(title).toHaveTextContent('The Voyage Out')
     expect(listen.query()).toBeNull()
+  })
+})
+
+describe('the private book page’s text', () => {
+  /** How a state writes its data: as it is in English, accented in the pseudo-locale, so data is never plain A to Z. */
+  type Data = (text: string) => string
+
+  /** The fixture book with its title, author, description and chapters written by `data`. */
+  const book = (data: Data, input: Parameters<typeof privateBook>[0] = {}) =>
+    privateBook({
+      title: data('The Voyage Out'),
+      author: data('Virginia Woolf'),
+      details: { ...NO_DETAILS, description: data('A ship sails for South America.\n\nRachel learns to think.') },
+      chapters: [
+        { slug: 'chapter-1', title: data('The Thames'), pageCount: 3 },
+        { slug: 'chapter-2', title: data('The Euphrosyne'), pageCount: 2 },
+      ],
+      ...input,
+    })
+
+  const audiobook = (data: Data) => ({
+    ...PAIRED_AUDIOBOOK,
+    title: data(PAIRED_AUDIOBOOK.title),
+    author: data(PAIRED_AUDIOBOOK.author),
+    chapters: PAIRED_AUDIOBOOK.chapters.map((c) => ({ ...c, title: data(c.title) })),
+  })
+
+  const journal = (data: Data): JournalSummaryState => ({
+    state: 'ready',
+    note: data('Read it slowly.'),
+    entries: [
+      {
+        id: 'e1',
+        book: SLUG,
+        day: '2026-12-01',
+        text: data('The sea, at last.'),
+        source: 'mine',
+        question: null,
+        createdAt: '2026-12-01T10:00:00.000Z',
+        updatedAt: '2026-12-01T10:00:00.000Z',
+      },
+    ],
+    total: 3,
+  })
+
+  const MATCH: LookupMatch = {
+    work: 'OL1W',
+    title: 'The Voyage Out',
+    author: 'Virginia Woolf',
+    year: 1915,
+    coverId: 7,
+    thumb: null,
+  }
+
+  interface TextState {
+    page: (data: Data) => PrivateBookPage
+    query?: string
+    rating?: RatingState
+    status?: BookStatusState
+    journal?: (data: Data) => JournalSummaryState
+    koreader?: KoreaderState
+    act?: (data: Data) => Promise<void>
+    ready: string
+  }
+
+  const STATES: [string, TextState][] = [
+    [
+      'a book with its details, a paired audiobook, a journal and a KOReader link',
+      {
+        page: (data) =>
+          book(data, {
+            imageCount: 4,
+            audiobook: audiobook(data),
+            details: {
+              ...NO_DETAILS,
+              description: data('A ship sails for South America.\n\nRachel learns to think.'),
+              isbn: '9780141182322',
+              publisher: data('Penguin'),
+              publishedYear: 1915,
+              series: data('Novels'),
+              seriesNumber: 2,
+            },
+          }),
+        rating: { state: 'ready', stars: 3 },
+        status: { state: 'ready', status: 'finished', reads: 1, finishedAt: '2026-12-03T12:00:00.000Z', stopped: null },
+        journal,
+        koreader: { enabled: true, linked: true, at: '2026-12-08T10:00:00.000Z' },
+        ready: 'private-book-koreader-unlink',
+      },
+    ],
+    [
+      'a book with a cover, notices and no description, stopped at a page',
+      {
+        page: (data) =>
+          book(data, {
+            withCover: true,
+            details: { ...NO_DETAILS, series: data('Novels'), seriesNumber: null },
+          }),
+        query: '?status=imported&error=invalid&cover=small',
+        status: {
+          state: 'ready',
+          status: 'did_not_finish',
+          reads: 0,
+          finishedAt: null,
+          stopped: { label: 'p. 12', href: `/account/books/${BOOK_ID}/chapters/chapter-1/2` },
+        },
+        journal: () => ({ state: 'unavailable' }),
+        koreader: { enabled: true, linked: false, at: null },
+        act: () => userEvent.fill(page.getByTestId('private-book-details-isbn'), '123'),
+        ready: 'private-book-details-isbn-error',
+      },
+    ],
+    [
+      'a saved article in the inbox',
+      {
+        page: (data) =>
+          book(data, { title: data('On Reading'), articleUrl: 'https://example.com/on-reading', articleWords: 900 }),
+        rating: { state: 'unavailable' },
+        ready: 'article-original',
+      },
+    ],
+    [
+      'an archived article that came by email',
+      {
+        page: (data) =>
+          book(data, {
+            title: data('Issue 42'),
+            articleUrl: 'mid:issue-42@weekly.example',
+            articleWords: 300,
+            archivedAt: new Date('2026-03-20T12:00:00Z'),
+            withCover: true,
+          }),
+        ready: 'article-page-archive',
+      },
+    ],
+    [
+      'finding a cover and details',
+      {
+        page: book,
+        act: async (data) => {
+          answerWith({
+            '/account/books/lookup': () =>
+              answer(200, {
+                matches: [
+                  { ...MATCH, title: data(MATCH.title), author: data(MATCH.author ?? '') },
+                  { ...MATCH, work: 'OL2W', title: data('The Voyage'), author: null, year: null },
+                ],
+              }),
+          })
+          await userEvent.click(findButton)
+          await userEvent.click(lookupPanel.getByTestId('book-lookup-search'))
+        },
+        ready: 'book-lookup-match',
+      },
+    ],
+    [
+      'finding no matches',
+      {
+        page: book,
+        act: async () => {
+          answerWith({ '/account/books/lookup': () => answer(200, { matches: [] }) })
+          await userEvent.click(page.getByTestId('cover-prompt-find'))
+          await userEvent.click(lookupPanel.getByTestId('book-lookup-search'))
+        },
+        ready: 'book-lookup-status',
+      },
+    ],
+    [
+      'searching the book',
+      {
+        page: book,
+        act: async (data) => {
+          functions.searchInBook.mockResolvedValue([
+            {
+              href: `/account/books/${BOOK_ID}/chapters/chapter-1/2`,
+              chapterTitle: data('The Thames'),
+              page: 2,
+              snippet: [
+                { text: data('a ship '), hit: false },
+                { text: data('sails'), hit: true },
+              ],
+            },
+          ])
+          await userEvent.fill(page.getByTestId('book-search'), 'zz')
+        },
+        ready: 'book-hit',
+      },
+    ],
+  ]
+
+  async function openState(
+    {
+      page: built,
+      query = '',
+      rating = READY,
+      status = STATUS,
+      journal: notes,
+      koreader = NO_KOREADER,
+      act,
+      ready,
+    }: TextState,
+    data: Data,
+    locale?: 'en-XA',
+  ) {
+    server.getPrivateBookPage.mockResolvedValue({
+      format: 'text',
+      page: built(data),
+      rating,
+      status,
+      journal: notes?.(data) ?? NO_JOURNAL,
+      koreader,
+    })
+    const router = await mountRoute(
+      Route,
+      '/account/books/$id/',
+      { sourceUrl: null },
+      {
+        url: `/account/books/${BOOK_ID}${query}`,
+        context: { ...SIGNED_IN, ...(locale && { locale }) },
+        wrap: withPlayer,
+      },
+    )
+    await expect.element(title).toBeVisible()
+    await act?.(data)
+    await expect.element(page.getByTestId(ready).first()).toBeVisible()
+    await settleCovers()
+    return router
+  }
+
+  it.each(STATES)('records the English: %s', async (_state, state) => {
+    const router = await openState(state, (text) => text)
+    expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
   })
 })

@@ -1,10 +1,14 @@
+import '~/client/styles/app.css'
+import type { ReactElement } from 'react'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { ToastProvider } from '~/client/components/Toast'
 import { AddToQueue } from '~/client/features/listen-queue/AddToQueue'
+import { QueueShelf } from '~/client/features/listen-queue/QueueShelf'
 import { listenQueue } from '~/client/features/listen-queue/use-listen-queue'
 import { isObject } from '~/shared/lib/json-shape'
 import type { QueueAnswer, QueueErrorAnswer, QueueItem, QueueState } from '~/shared/listen-queue/contract'
+import { pageTitle, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 
 /** The reader's queue, which the button's store loads through this server function. */
@@ -91,5 +95,94 @@ describe('AddToQueue', () => {
     await mountSignedIn()
     await vi.waitFor(() => expect(server.getListenQueue).toHaveBeenCalled())
     await expect.element(button).not.toBeInTheDocument()
+  })
+})
+
+describe('the queue buttons’ text', () => {
+  /** How a state writes its data: as it is in English, accented in the pseudo-locale, so data is never plain A to Z. */
+  type Data = (text: string) => string
+
+  const SHELF = '6f1c0000-0000-4000-8000-000000000001'
+
+  interface TextState {
+    queued: QueueItem[]
+    element: (data: Data) => ReactElement
+    /** The server's answer to the change the reader makes, if they make one. */
+    answer?: () => Response
+    press?: string
+    ready: string
+  }
+
+  const STATES: [string, TextState][] = [
+    ['not queued', { queued: [EMMA], element: () => <AddToQueue book={BOOK} />, ready: 'add-to-queue' }],
+    ['queued', { queued: [MOBY], element: () => <AddToQueue book={BOOK} />, ready: 'add-to-queue' }],
+    [
+      'an icon button',
+      {
+        queued: [],
+        element: (data) => <AddToQueue book={BOOK} compact name={data('Moby-Dick')} />,
+        ready: 'add-to-queue',
+      },
+    ],
+    [
+      'a full queue',
+      {
+        queued: [EMMA],
+        element: () => <AddToQueue book={BOOK} />,
+        answer: () => answer(409, { error: 'full', max: 200 }),
+        press: 'add-to-queue',
+        ready: 'toast',
+      },
+    ],
+    [
+      'a shelf queued',
+      {
+        queued: [],
+        element: () => <QueueShelf shelf={SHELF} className="" />,
+        answer: () => answer(200, { items: [EMMA, MOBY] }),
+        press: 'queue-shelf',
+        ready: 'toast',
+      },
+    ],
+    [
+      'a shelf queued already',
+      {
+        queued: [EMMA],
+        element: () => <QueueShelf shelf={SHELF} className="" />,
+        answer: () => answer(200, { items: [EMMA] }),
+        press: 'queue-shelf',
+        ready: 'toast',
+      },
+    ],
+    [
+      'a shelf queued with one new book',
+      {
+        queued: [EMMA],
+        element: () => <QueueShelf shelf={SHELF} className="" />,
+        answer: () => answer(200, { items: [EMMA, MOBY] }),
+        press: 'queue-shelf',
+        ready: 'toast',
+      },
+    ],
+  ]
+
+  async function openState({ queued, element, answer: reply, press, ready }: TextState, data: Data, locale?: 'en-XA') {
+    server.getListenQueue.mockResolvedValue({ state: 'ready', items: queued })
+    const router = await mountAt(`/library/sea-stories/${BOOK}`, <ToastProvider>{element(data)}</ToastProvider>, {
+      viewer: { username: 'reader' },
+      ...(locale && { locale }),
+    })
+    if (press) {
+      if (reply) fetchSpy.mockResolvedValueOnce(reply())
+      await expect.element(page.getByTestId(press)).not.toHaveAttribute('aria-disabled')
+      await userEvent.click(page.getByTestId(press))
+    }
+    await expect.element(page.getByTestId(ready)).toBeVisible()
+    return router
+  }
+
+  it.each(STATES)('records the English: %s', async (_state, state) => {
+    const router = await openState(state, (text) => text)
+    expect({ title: pageTitle(router), text: visibleText(document.body) }).toMatchSnapshot()
   })
 })

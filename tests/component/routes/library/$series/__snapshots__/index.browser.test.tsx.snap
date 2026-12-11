@@ -1,0 +1,56 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a series’ page’s text > records the English: every book 1`] = `
+{
+  "text": [
+    "Library",
+    "SERIES · CLASSICS OF WISDOM",
+    "Emerson",
+    "Essays.",
+    "2 volumes",
+    "Essays",
+    "AUTHOR",
+    "Essays",
+    "Author",
+    "Audiobook",
+    "RepresentativeMen",
+    "AUTHOR",
+    "Representative Men",
+    "Author",
+  ],
+  "title": "Emerson | Folio",
+}
+`;
+
+exports[`a series’ page’s text > records the English: every book removed 1`] = `
+{
+  "text": [
+    "Library",
+    "SERIES · CLASSICS OF WISDOM",
+    "Emerson",
+    "Essays.",
+    "0 volumes",
+    "You removed every book in this series.",
+    "See removed books",
+  ],
+  "title": "Emerson | Folio",
+}
+`;
+
+exports[`a series’ page’s text > records the English: one book removed 1`] = `
+{
+  "text": [
+    "Library",
+    "SERIES · CLASSICS OF WISDOM",
+    "Emerson",
+    "Essays.",
+    "1 volume",
+    "1 book you removed isn’t shown. See removed books",
+    "RepresentativeMen",
+    "AUTHOR",
+    "Representative Men",
+    "Author",
+  ],
+  "title": "Emerson | Folio",
+}
+`;

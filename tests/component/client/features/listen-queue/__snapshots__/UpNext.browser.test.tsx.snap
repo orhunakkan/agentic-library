@@ -1,0 +1,150 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Up next’s text > records the English: a book moved 1`] = `
+{
+  "text": [
+    "Up next",
+    "Clear",
+    "Play the next one when a book ends",
+    "Walden",
+    "Henry David Thoreau",
+    "Emma",
+    "Jane Austen",
+    "Essays",
+    "Ralph Waldo Emerson",
+    "Emma moved to 2 of 3",
+    "Play Walden now",
+    "Play now",
+    "Move up Walden",
+    "Move up",
+    "Move down Walden",
+    "Move down",
+    "Remove Walden",
+    "Remove",
+    "Play Emma now",
+    "Play now",
+    "Move up Emma",
+    "Move up",
+    "Move down Emma",
+    "Move down",
+    "Remove Emma",
+    "Remove",
+    "Play Essays now",
+    "Play now",
+    "Move up Essays",
+    "Move up",
+    "Move down Essays",
+    "Move down",
+    "Remove Essays",
+    "Remove",
+  ],
+  "title": "",
+}
+`;
+
+exports[`Up next’s text > records the English: a queue 1`] = `
+{
+  "text": [
+    "Up next",
+    "Clear",
+    "Play the next one when a book ends",
+    "Emma",
+    "Jane Austen",
+    "Walden",
+    "Henry David Thoreau",
+    "Essays",
+    "Ralph Waldo Emerson",
+    "Play Emma now",
+    "Play now",
+    "Move up Emma",
+    "Move up",
+    "Move down Emma",
+    "Move down",
+    "Remove Emma",
+    "Remove",
+    "Play Walden now",
+    "Play now",
+    "Move up Walden",
+    "Move up",
+    "Move down Walden",
+    "Move down",
+    "Remove Walden",
+    "Remove",
+    "Play Essays now",
+    "Play now",
+    "Move up Essays",
+    "Move up",
+    "Move down Essays",
+    "Move down",
+    "Remove Essays",
+    "Remove",
+  ],
+  "title": "",
+}
+`;
+
+exports[`Up next’s text > records the English: a queue that can’t be read 1`] = `
+{
+  "text": [
+    "Up next",
+    "Play the next one when a book ends",
+    "Your queue couldn’t be loaded.",
+    "Retry",
+  ],
+  "title": "",
+}
+`;
+
+exports[`Up next’s text > records the English: an empty queue 1`] = `
+{
+  "text": [
+    "Up next",
+    "Play the next one when a book ends",
+    "Nothing queued. Add books and articles with Add to queue.",
+  ],
+  "title": "",
+}
+`;
+
+exports[`Up next’s text > records the English: asking to clear it 1`] = `
+{
+  "text": [
+    "Up next",
+    "Clear all 3 from your queue?",
+    "Clear queue",
+    "Cancel",
+    "Play the next one when a book ends",
+    "Emma",
+    "Jane Austen",
+    "Walden",
+    "Henry David Thoreau",
+    "Essays",
+    "Ralph Waldo Emerson",
+    "Play Emma now",
+    "Play now",
+    "Move up Emma",
+    "Move up",
+    "Move down Emma",
+    "Move down",
+    "Remove Emma",
+    "Remove",
+    "Play Walden now",
+    "Play now",
+    "Move up Walden",
+    "Move up",
+    "Move down Walden",
+    "Move down",
+    "Remove Walden",
+    "Remove",
+    "Play Essays now",
+    "Play now",
+    "Move up Essays",
+    "Move up",
+    "Move down Essays",
+    "Move down",
+    "Remove Essays",
+    "Remove",
+  ],
+  "title": "",
+}
+`;
