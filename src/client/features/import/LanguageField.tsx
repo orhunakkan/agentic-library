@@ -1,6 +1,5 @@
+import { useLingui } from '@lingui/react/macro'
 import { TextField } from '~/client/features/account/ui'
-
-const TAG_HINT = 'A tag such as en or pt-BR'
 
 /**
  * A book's language, as the book and audiobook reviews and the book page's details take it; its pattern is the
@@ -17,12 +16,13 @@ export function LanguageField({
   note?: string
   'data-testid': string
 }) {
+  const { t } = useLingui()
   return (
     <TextField
-      label="Language"
+      label={t`Language`}
       name="language"
       data-testid={testId}
-      hint={note ? `${TAG_HINT}. ${note}` : TAG_HINT}
+      hint={note ? t`A tag such as en or pt-BR. ${note}` : t`A tag such as en or pt-BR`}
       required
       maxLength={35}
       pattern="[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,4}"
