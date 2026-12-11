@@ -4,7 +4,7 @@ import { page } from 'vitest/browser'
 import { Route } from '~/routes/account/activity'
 import type { ActivityEventView, ActivityPageView } from '~/shared/activity/contract'
 import { expectNoAxeViolations } from '../../../support/client/axe'
-import { pageTitle, visibleText } from '../../../support/client/i18n'
+import { pageTitle, untranslatedWords, visibleText } from '../../../support/client/i18n'
 import { mountRoute, type TestRouteContext } from '../../../support/client/router'
 
 const server = vi.hoisted(() => ({ getActivityPage: vi.fn<(input: { data: unknown }) => Promise<ActivityPageView>>() }))
@@ -170,4 +170,24 @@ describe('the Activity page’s text', () => {
     await expect.element(page.getByTestId('activity-title')).toBeVisible()
     expect({ title: pageTitle(router), text: visibleText(document.body), options: eventOptions() }).toMatchSnapshot()
   })
+
+  it.each(ACTIVITY_STATES)('leaves no English in the pseudo-locale: %s', async (_state, answer, url) => {
+    const router = await openActivity(answer, url, { ...AUDITOR, locale: 'en-XA' })
+    await expect.element(page.getByTestId('activity-title')).toBeVisible()
+    /** The viewer's time zone, as Intl names it, such as Europe/Istanbul, and an IPv6 address's letters are data. */
+    const data = [answer.timeZone, ...answer.events.map((event) => event.ip ?? '')].flatMap((value) =>
+      value.split(/[^A-Za-z]+/),
+    )
+    const text = [pageTitle(router), ...textWithoutTimes(), ...eventOptions()]
+    expect(untranslatedWords(text, ['Folio', ...data])).toEqual([])
+  })
 })
+
+/**
+ * The page's text with every time written as its ISO timestamp. Intl writes a date in the page's locale with words of
+ * its own, such as a month's name, which the pseudo-locale's catalogue doesn't accent.
+ */
+function textWithoutTimes(): string[] {
+  for (const time of document.querySelectorAll<HTMLTimeElement>('time')) time.textContent = time.dateTime
+  return visibleText(document.body)
+}

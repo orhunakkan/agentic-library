@@ -7,6 +7,10 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
+#: src/routes/account/activity.tsx
+msgid "{max, plural, one {(the newest # at most)} other {(the newest # at most)}}"
+msgstr "{max, plural, one {(the newest # at most)} other {(the newest # at most)}}"
+
 #: src/client/features/admin/admin-client.ts
 msgid "{max, plural, one {There is already # open invite. Revoke it first.} other {There are already # open invites. Revoke one first.}}"
 msgstr "{max, plural, one {There is already # open invite. Revoke it first.} other {There are already # open invites. Revoke one first.}}"
@@ -74,6 +78,7 @@ msgstr "3–32 characters: a–z, 0–9, _ and -, starting with a letter or digi
 
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
+#: src/routes/account/activity.tsx
 #: src/routes/account/users/index.tsx
 #: src/routes/forgot-password.tsx
 #: src/routes/login.tsx
@@ -85,6 +90,11 @@ msgstr "Account"
 #: src/client/components/AccountMenu.tsx
 msgid "Account menu, signed in as {username}"
 msgstr "Account menu, signed in as {username}"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "account.exported"
+msgstr "account.exported"
 
 #: src/client/features/account/sign-in-text.ts
 msgid "Accounts are by invitation: the site’s owner sends you a link to create one."
@@ -119,8 +129,14 @@ msgid "Active"
 msgstr "Active"
 
 #: src/client/features/account/ui.tsx
+#: src/routes/account/activity.tsx
 msgid "Activity"
 msgstr "Activity"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "activity.exported"
+msgstr "activity.exported"
 
 #: src/client/features/admin/AddUserDialog.tsx
 #: src/routes/account/users/index.tsx
@@ -131,6 +147,31 @@ msgstr "Add user"
 msgid "Admin"
 msgstr "Admin"
 
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event group"
+msgid "ai_endpoint."
+msgstr "ai_endpoint."
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "ai_endpoint.deleted"
+msgstr "ai_endpoint.deleted"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "ai_endpoint.rejected"
+msgstr "ai_endpoint.rejected"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "ai_endpoint.saved"
+msgstr "ai_endpoint.saved"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "ai_model.changed"
+msgstr "ai_model.changed"
+
 #: src/routes/signup.tsx
 msgid "Already have an account? <0>Sign in</0>"
 msgstr "Already have an account? <0>Sign in</0>"
@@ -138,6 +179,10 @@ msgstr "Already have an account? <0>Sign in</0>"
 #: src/client/features/admin/InvitesList.tsx
 msgid "An invite link lets one person create a member account. It works once, for 7 days."
 msgstr "An invite link lets one person create a member account. It works once, for 7 days."
+
+#: src/routes/account/activity.tsx
+msgid "Any event"
+msgstr "Any event"
 
 #: src/client/features/admin/UsersList.tsx
 msgid "API key"
@@ -147,6 +192,31 @@ msgstr "API key"
 #: src/client/features/account/ui.tsx
 msgid "API keys"
 msgstr "API keys"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event group"
+msgid "api_key."
+msgstr "api_key."
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "api_key.deleted"
+msgstr "api_key.deleted"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "api_key.rejected"
+msgstr "api_key.rejected"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "api_key.saved"
+msgstr "api_key.saved"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "article.saved"
+msgstr "article.saved"
 
 #: src/client/components/AccountMenu.tsx
 msgid "Articles"
@@ -161,6 +231,11 @@ msgstr "Ask for a new one"
 msgid "Ask the site’s owner for a new invite."
 msgstr "Ask the site’s owner for a new invite."
 
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "ask.history_changed"
+msgstr "ask.history_changed"
+
 #: src/client/features/admin/role-names.ts
 msgid "Auditor"
 msgstr "Auditor"
@@ -168,6 +243,66 @@ msgstr "Auditor"
 #: src/routes/forgot-password.tsx
 msgid "Back to sign in"
 msgstr "Back to sign in"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event group"
+msgid "book."
+msgstr "book."
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "book.asked"
+msgstr "book.asked"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "book.cover_changed"
+msgstr "book.cover_changed"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "book.deleted"
+msgstr "book.deleted"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "book.details_changed"
+msgstr "book.details_changed"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "book.downloaded"
+msgstr "book.downloaded"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "book.imported"
+msgstr "book.imported"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "book.looked_up"
+msgstr "book.looked_up"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "book.paired"
+msgstr "book.paired"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "book.removed"
+msgstr "book.removed"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "book.searched"
+msgstr "book.searched"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "book.xray_built"
+msgstr "book.xray_built"
 
 #: src/client/features/admin/UsersList.tsx
 msgid "Bounced"
@@ -199,6 +334,10 @@ msgstr "Choose a different password."
 #: src/routes/reset-password.tsx
 msgid "Choose a new password"
 msgstr "Choose a new password"
+
+#: src/routes/account/activity.tsx
+msgid "Clear filters"
+msgstr "Clear filters"
 
 #: src/routes/reset-password.tsx
 msgid "Confirm new password"
@@ -249,6 +388,10 @@ msgstr "Delete user"
 msgid "Delete…"
 msgstr "Delete…"
 
+#: src/routes/account/activity.tsx
+msgid "Detail"
+msgstr "Detail"
+
 #: src/client/features/admin/admin-client.ts
 #: src/routes/account/users/index.tsx
 msgid "Disable"
@@ -270,6 +413,10 @@ msgstr "Don’t use your username."
 msgid "Done"
 msgstr "Done"
 
+#: src/routes/account/activity.tsx
+msgid "Download as CSV"
+msgstr "Download as CSV"
+
 #: src/client/features/admin/UsersList.tsx
 msgid "Email"
 msgstr "Email"
@@ -285,6 +432,31 @@ msgstr "Email bounced"
 #: src/client/features/admin/UsersList.tsx
 msgid "Email confirmed"
 msgstr "Email confirmed"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event group"
+msgid "email."
+msgstr "email."
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "email.bounced"
+msgstr "email.bounced"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "email.removed"
+msgstr "email.removed"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "email.verification_sent"
+msgstr "email.verification_sent"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "email.verified"
+msgstr "email.verified"
 
 #: src/client/features/admin/admin-client.ts
 msgid "Enable"
@@ -302,6 +474,18 @@ msgstr "Enter your username or email address."
 msgid "Enter your username or your account’s email address. If the account has a confirmed address, we’ll send it a link to choose a new password."
 msgstr "Enter your username or your account’s email address. If the account has a confirmed address, we’ll send it a link to choose a new password."
 
+#: src/routes/account/activity.tsx
+msgid "Event"
+msgstr "Event"
+
+#: src/routes/account/activity.tsx
+msgid "Events"
+msgstr "Events"
+
+#: src/routes/account/activity.tsx
+msgid "Events, newest first. Times are in {timeZone}."
+msgstr "Events, newest first. Times are in {timeZone}."
+
 #: src/routes/account/users/index.tsx
 msgid "Everyone who can sign in to Folio. Only admins and auditors see this page."
 msgstr "Everyone who can sign in to Folio. Only admins and auditors see this page."
@@ -313,6 +497,25 @@ msgstr "Everyone who can sign in to Folio. You can look at every account here, b
 #: src/client/components/AccountMenu.tsx
 msgid "Feed"
 msgstr "Feed"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event group"
+msgid "feed."
+msgstr "feed."
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "feed.followed"
+msgstr "feed.followed"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "feed.unfollowed"
+msgstr "feed.unfollowed"
+
+#: src/routes/account/activity.tsx
+msgid "Filter"
+msgstr "Filter"
 
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
@@ -339,10 +542,38 @@ msgstr "For the account <0>{username}</0>. Changing it signs you out everywhere.
 msgid "Forgot your password?"
 msgstr "Forgot your password?"
 
+#: src/routes/account/activity.tsx
+msgid "From"
+msgstr "From"
+
+#: src/routes/account/activity.tsx
+msgid "Groups"
+msgstr "Groups"
+
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
 msgid "Highlights"
 msgstr "Highlights"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event group"
+msgid "identity."
+msgstr "identity."
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "identity.link_refused"
+msgstr "identity.link_refused"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "identity.linked"
+msgstr "identity.linked"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "identity.unlinked"
+msgstr "identity.unlinked"
 
 #: src/routes/forgot-password.tsx
 msgid "If that account has a confirmed email address, a link is on its way. It works once, for 30 minutes. Check your spam folder if it doesn’t arrive."
@@ -357,9 +588,32 @@ msgstr "Invite link"
 msgid "Invite someone"
 msgstr "Invite someone"
 
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event group"
+msgid "invite."
+msgstr "invite."
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "invite.created"
+msgstr "invite.created"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "invite.revoked"
+msgstr "invite.revoked"
+
 #: src/client/features/admin/InvitesList.tsx
 msgid "Invites"
 msgstr "Invites"
+
+#: src/routes/account/activity.tsx
+msgid "IP"
+msgstr "IP"
+
+#: src/routes/account/activity.tsx
+msgid "IP address or range"
+msgstr "IP address or range"
 
 #: src/client/features/admin/UsersList.tsx
 msgid "Key saved"
@@ -377,6 +631,31 @@ msgstr "Last active {when}"
 msgid "Locked until {until}"
 msgstr "Locked until {until}"
 
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event group"
+msgid "login."
+msgstr "login."
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "login.failed"
+msgstr "login.failed"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "login.locked"
+msgstr "login.locked"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "login.succeeded"
+msgstr "login.succeeded"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "logout"
+msgstr "logout"
+
 #: src/client/features/admin/InvitesList.tsx
 msgid "Made by <0>{by}</0> · Expires {expires}"
 msgstr "Made by <0>{by}</0> · Expires {expires}"
@@ -384,6 +663,26 @@ msgstr "Made by <0>{by}</0> · Expires {expires}"
 #: src/client/features/admin/InvitesList.tsx
 msgid "Made by a deleted account · Expires {expires}"
 msgstr "Made by a deleted account · Expires {expires}"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event group"
+msgid "mail_address."
+msgstr "mail_address."
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "mail_address.created"
+msgstr "mail_address.created"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "mail_address.removed"
+msgstr "mail_address.removed"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "mail.received"
+msgstr "mail.received"
 
 #: src/client/features/admin/admin-client.ts
 msgid "Make admin"
@@ -418,9 +717,21 @@ msgstr "New password"
 msgid "New to Folio?"
 msgstr "New to Folio?"
 
+#: src/routes/account/activity.tsx
+msgid "No account"
+msgstr "No account"
+
 #: src/client/features/admin/UsersList.tsx
 msgid "No email"
 msgstr "No email"
+
+#: src/routes/account/activity.tsx
+msgid "No events match these filters."
+msgstr "No events match these filters."
+
+#: src/routes/account/activity.tsx
+msgid "No events yet."
+msgstr "No events yet."
 
 #: src/client/features/account/sign-in-text.ts
 msgid "No Folio account is linked to that sign-in. Sign in with your password, then link it on your account page."
@@ -446,6 +757,30 @@ msgstr "None"
 msgid "Note (optional)"
 msgstr "Note (optional)"
 
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "note.ai_used"
+msgstr "note.ai_used"
+
+#: src/routes/account/activity.tsx
+msgid "Older events"
+msgstr "Older events"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event group"
+msgid "opds_key."
+msgstr "opds_key."
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "opds_key.created"
+msgstr "opds_key.created"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "opds_key.revoked"
+msgstr "opds_key.revoked"
+
 #: src/client/features/admin/InvitesList.tsx
 msgid "Open invites"
 msgstr "Open invites"
@@ -453,6 +788,26 @@ msgstr "Open invites"
 #: src/client/features/passkeys/PasskeySignIn.tsx
 msgid "or"
 msgstr "or"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event group"
+msgid "passkey."
+msgstr "passkey."
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "passkey.added"
+msgstr "passkey.added"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "passkey.refused"
+msgstr "passkey.refused"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "passkey.removed"
+msgstr "passkey.removed"
 
 #: src/routes/login.tsx
 #: src/routes/signup.tsx
@@ -467,6 +822,21 @@ msgstr "Password reset by email isn’t set up on this server. Ask the site’s 
 msgid "Password reset isn’t working right now. Try again in a few minutes."
 msgstr "Password reset isn’t working right now. Try again in a few minutes."
 
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event group"
+msgid "password."
+msgstr "password."
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "password.changed"
+msgstr "password.changed"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "password.reset_requested"
+msgstr "password.reset_requested"
+
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
 msgid "Prompts"
@@ -479,6 +849,26 @@ msgstr "Reading and listening need no account. An account keeps your highlights,
 #: src/routes/login.tsx
 msgid "Reading and listening need no account. Signing in opens your account settings and API keys."
 msgstr "Reading and listening need no account. Signing in opens your account settings and API keys."
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event group"
+msgid "repo."
+msgstr "repo."
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "repo.added"
+msgstr "repo.added"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "repo.refreshed"
+msgstr "repo.refreshed"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "repo.removed"
+msgstr "repo.removed"
 
 #: src/client/components/AccountMenu.tsx
 msgid "Repositories"
@@ -535,6 +925,11 @@ msgstr "Send sign-up link"
 msgid "Sessions"
 msgstr "Sessions"
 
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "sessions.revoked"
+msgstr "sessions.revoked"
+
 #: src/client/features/admin/PasswordPanel.tsx
 msgid "Shown only this once. Send it to them privately; they can change it on their Account page."
 msgstr "Shown only this once. Send it to them privately; they can change it on their Account page."
@@ -587,6 +982,21 @@ msgstr "Signed in as <0>{username}</0>"
 msgid "Signing in isn’t working right now. Try again in a few minutes."
 msgstr "Signing in isn’t working right now. Try again in a few minutes."
 
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event group"
+msgid "signup."
+msgstr "signup."
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "signup.refused"
+msgstr "signup.refused"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "signup.requested"
+msgstr "signup.requested"
+
 #: src/client/features/account/sign-in-text.ts
 msgid "Single sign-on didn’t work. Try again, or sign in another way."
 msgstr "Single sign-on didn’t work. Try again, or sign in another way."
@@ -594,6 +1004,11 @@ msgstr "Single sign-on didn’t work. Try again, or sign in another way."
 #: src/client/features/admin/admin-client.ts
 msgid "Something went wrong. Try again in a few minutes."
 msgstr "Something went wrong. Try again in a few minutes."
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "speech_model.changed"
+msgstr "speech_model.changed"
 
 #: src/client/components/AccountMenu.tsx
 msgid "Stats"
@@ -606,6 +1021,10 @@ msgstr "Status"
 #: src/client/features/account/ui.tsx
 msgid "System"
 msgstr "System"
+
+#: src/routes/account/activity.tsx
+msgid "That isn’t an IP address or a range such as 203.0.113.0/24."
+msgstr "That isn’t an IP address or a range such as 203.0.113.0/24."
 
 #: src/client/features/passkeys/passkey-problems.ts
 msgid "That passkey didn’t work. Try again, or sign in with your password."
@@ -663,6 +1082,29 @@ msgstr "They are signed out everywhere. You’ll see the new password once."
 msgid "This link has expired or was already used."
 msgstr "This link has expired or was already used."
 
+#: src/routes/account/activity.tsx
+msgid "Time"
+msgstr "Time"
+
+#: src/routes/account/activity.tsx
+msgid "To"
+msgstr "To"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event group"
+msgid "token."
+msgstr "token."
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "token.created"
+msgstr "token.created"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "token.revoked"
+msgstr "token.revoked"
+
 #: src/client/features/account/sign-in-text.ts
 msgid "Too many reset requests from this network. Try again in an hour."
 msgstr "Too many reset requests from this network. Try again in an hour."
@@ -699,6 +1141,41 @@ msgstr "Use at most 256 characters."
 msgid "User"
 msgstr "User"
 
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event group"
+msgid "user."
+msgstr "user."
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "user.created"
+msgstr "user.created"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "user.deleted"
+msgstr "user.deleted"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "user.disabled"
+msgstr "user.disabled"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "user.enabled"
+msgstr "user.enabled"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "user.role_changed"
+msgstr "user.role_changed"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "user.unlocked"
+msgstr "user.unlocked"
+
 #: src/client/features/admin/AddUserDialog.tsx
 #: src/routes/login.tsx
 #: src/routes/signup.tsx
@@ -726,6 +1203,11 @@ msgstr "Usernames are 3–32 characters: a–z, 0–9, _ and -, starting with a 
 msgid "Users"
 msgstr "Users"
 
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "vocabulary.saving_changed"
+msgstr "vocabulary.saving_changed"
+
 #: src/client/features/passkeys/PasskeySignIn.tsx
 msgid "Waiting for your passkey…"
 msgstr "Waiting for your passkey…"
@@ -734,6 +1216,10 @@ msgstr "Waiting for your passkey…"
 msgid "What each account has done, from sign-ins to imports, is on the <0>Activity page</0>."
 msgstr "What each account has done, from sign-ins to imports, is on the <0>Activity page</0>."
 
+#: src/routes/account/activity.tsx
+msgid "What every account has done: sign-ins, changes to accounts and keys, imports and AI use, kept for a year. Times are in {timeZone}."
+msgstr "What every account has done: sign-ins, changes to accounts and keys, imports and AI use, kept for a year. Times are in {timeZone}."
+
 #: src/routes/signup.tsx
 msgid "What Folio keeps: your username, a hash of your password, your email address and what you add to your account. Nothing is sold or shared. You can download or delete all of it from your account page. <0>Privacy</0> has the details. Making an account means you agree to the <1>Terms</1>."
 msgstr "What Folio keeps: your username, a hash of your password, your email address and what you add to your account. Nothing is sold or shared. You can download or delete all of it from your account page. <0>Privacy</0> has the details. Making an account means you agree to the <1>Terms</1>."
@@ -741,6 +1227,21 @@ msgstr "What Folio keeps: your username, a hash of your password, your email add
 #: src/client/features/admin/InviteDialog.tsx
 msgid "Who it’s for. Only admins see it."
 msgstr "Who it’s for. Only admins see it."
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event group"
+msgid "word."
+msgstr "word."
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "word.looked_up"
+msgstr "word.looked_up"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "word.translated"
+msgstr "word.translated"
 
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx

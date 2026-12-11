@@ -1,6 +1,9 @@
+import { msg, plural } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { createFileRoute, Link, redirect, useNavigate, useRouteContext } from '@tanstack/react-router'
 import type { FormEvent } from 'react'
 import { AccountPage, Button, DateTime, Notice, TextField } from '~/client/features/account/ui'
+import { eventGroupName, eventName } from '~/client/features/admin/activity-names'
 import { getActivityPage } from '~/server/account-functions'
 import type { ActivityEventView } from '~/shared/activity/contract'
 import { AUDIT_EVENTS, EVENT_GROUPS } from '~/shared/activity/events'
@@ -11,6 +14,7 @@ import {
   isFiltering,
   parseActivityFilter,
 } from '~/shared/activity/filter'
+import { pageI18n } from '~/shared/i18n/catalogs'
 import { SITE_NAME } from '~/shared/lib/site'
 import { can } from '~/shared/permissions'
 
@@ -23,7 +27,12 @@ export const Route = createFileRoute('/account/activity')({
   },
   loaderDeps: ({ search }) => search,
   loader: ({ deps }) => getActivityPage({ data: deps }),
-  head: () => ({ meta: [{ title: `Activity | ${SITE_NAME}` }, { name: 'robots', content: 'noindex' }] }),
+  head: ({ match }) => ({
+    meta: [
+      { title: `${pageI18n(match.context)._(msg`Activity`)} | ${SITE_NAME}` },
+      { name: 'robots', content: 'noindex' },
+    ],
+  }),
   headers: () => ({ 'cache-control': 'private, no-store' }),
   component: ActivityScreen,
 })
@@ -47,6 +56,7 @@ const selectClass =
  * URL's search without a reload. Keyed by the filter, so Clear filters and Back reset the fields.
  */
 function Filters({ filter, problem }: { filter: ActivityFilter; problem: boolean }) {
+  const { t } = useLingui()
   const navigate = useNavigate()
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -63,7 +73,7 @@ function Filters({ filter, problem }: { filter: ActivityFilter; problem: boolean
         className="grid gap-4 rounded-[22px] border border-line bg-surface p-5 sm:grid-cols-2 lg:grid-cols-3"
       >
         <TextField
-          label="Account"
+          label={t`Account`}
           name="user"
           defaultValue={filter.user ?? ''}
           autoComplete="off"
@@ -72,28 +82,28 @@ function Filters({ filter, problem }: { filter: ActivityFilter; problem: boolean
         />
         <div>
           <label htmlFor="activity-event" className="block text-[14px] font-medium text-ink">
-            Event
+            {t`Event`}
           </label>
           <select id="activity-event" name="event" defaultValue={filter.event ?? ''} className={selectClass}>
-            <option value="">Any event</option>
-            <optgroup label="Groups">
+            <option value="">{t`Any event`}</option>
+            <optgroup label={t`Groups`}>
               {EVENT_GROUPS.map((group) => (
                 <option key={group} value={group}>
-                  {group}*
+                  {t(eventGroupName(group))}*
                 </option>
               ))}
             </optgroup>
-            <optgroup label="Events">
+            <optgroup label={t`Events`}>
               {AUDIT_EVENTS.map((event) => (
                 <option key={event} value={event}>
-                  {event}
+                  {t(eventName(event))}
                 </option>
               ))}
             </optgroup>
           </select>
         </div>
         <TextField
-          label="IP address or range"
+          label={t`IP address or range`}
           name="ip"
           defaultValue={filter.ip ?? ''}
           placeholder="203.0.113.0/24"
@@ -104,13 +114,19 @@ function Filters({ filter, problem }: { filter: ActivityFilter; problem: boolean
           aria-describedby={problem ? IP_PROBLEM_ID : undefined}
           data-testid="activity-ip"
         />
-        <TextField label="From" name="from" type="date" defaultValue={filter.from ?? ''} data-testid="activity-from" />
-        <TextField label="To" name="to" type="date" defaultValue={filter.to ?? ''} data-testid="activity-to" />
+        <TextField
+          label={t`From`}
+          name="from"
+          type="date"
+          defaultValue={filter.from ?? ''}
+          data-testid="activity-from"
+        />
+        <TextField label={t`To`} name="to" type="date" defaultValue={filter.to ?? ''} data-testid="activity-to" />
         <div className="flex items-end gap-4">
-          <Button data-testid="activity-filter">Filter</Button>
+          <Button data-testid="activity-filter">{t`Filter`}</Button>
           {isFiltering(filter) && (
             <Link to={ACTION} className="text-[15px] font-medium text-accent underline-offset-4 hover:underline">
-              Clear filters
+              {t`Clear filters`}
             </Link>
           )}
         </div>
@@ -120,7 +136,8 @@ function Filters({ filter, problem }: { filter: ActivityFilter; problem: boolean
 }
 
 function Account({ username, linked }: { username: string | null; linked: boolean }) {
-  if (!username) return <span className="text-muted">No account</span>
+  const { t } = useLingui()
+  if (!username) return <span className="text-muted">{t`No account`}</span>
   if (!linked) return <>{username}</>
   return (
     <Link
@@ -150,33 +167,36 @@ function Detail({ pairs }: { pairs: ActivityEventView['detail'] }) {
 const cell = 'px-3 py-2.5 align-top'
 
 function EventsTable({ events, timeZone }: { events: ActivityEventView[]; timeZone: string }) {
+  const { t } = useLingui()
   const { viewer } = useRouteContext({ from: '__root__' })
   const linked = viewer !== null && can(viewer.role, 'users.view')
   return (
     <section
-      aria-label="Events"
+      aria-label={t`Events`}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: a table wider than a phone scrolls, so a keyboard must reach it.
       tabIndex={0}
       className="mt-6 overflow-x-auto rounded-[22px] border border-line bg-surface focus-visible:ring-4 focus-visible:ring-accent/15 focus-visible:outline-none"
     >
       <table className="w-full min-w-[760px] text-left text-[14.5px]">
-        <caption className="sr-only">Events, newest first. Times are in {timeZone}.</caption>
+        <caption className="sr-only">
+          <Trans>Events, newest first. Times are in {timeZone}.</Trans>
+        </caption>
         <thead className="border-b border-line text-[13px] text-muted">
           <tr>
             <th scope="col" className="px-5 py-3 font-semibold">
-              Time
+              {t`Time`}
             </th>
             <th scope="col" className="px-3 py-3 font-semibold">
-              Account
+              {t`Account`}
             </th>
             <th scope="col" className="px-3 py-3 font-semibold">
-              Event
+              {t`Event`}
             </th>
             <th scope="col" className="px-3 py-3 font-semibold">
-              IP
+              {t`IP`}
             </th>
             <th scope="col" className="px-3 py-3 font-semibold">
-              Detail
+              {t`Detail`}
             </th>
           </tr>
         </thead>
@@ -189,7 +209,7 @@ function EventsTable({ events, timeZone }: { events: ActivityEventView[]; timeZo
               <td className={cell}>
                 <Account username={event.username} linked={linked} />
               </td>
-              <td className={`${cell} font-mono text-[13.5px] text-ink`}>{event.event}</td>
+              <td className={`${cell} font-mono text-[13.5px] text-ink`}>{t(eventName(event.event))}</td>
               <td className={`${cell} font-mono text-[13.5px] whitespace-nowrap text-ink`}>
                 {event.ip ?? <span className="font-sans text-muted">—</span>}
               </td>
@@ -208,23 +228,26 @@ function ActivityScreen() {
   const page = Route.useLoaderData()
   const filter = Route.useSearch()
   const { after: _, ...narrowing } = filter
+  const { t } = useLingui()
+  const { timeZone } = page
+  const max = ACTIVITY_EXPORT_MAX
   return (
     <AccountPage
-      eyebrow="Account"
-      title="Activity"
+      eyebrow={t`Account`}
+      title={t`Activity`}
       titleTestId="activity-title"
-      lead={`What every account has done: sign-ins, changes to accounts and keys, imports and AI use, kept for a year. Times are in ${page.timeZone}.`}
+      lead={t`What every account has done: sign-ins, changes to accounts and keys, imports and AI use, kept for a year. Times are in ${timeZone}.`}
       nav
     >
       <Filters filter={filter} problem={page.problem === 'ip'} />
       {page.problem === 'ip' && (
         <Notice kind="error" id={IP_PROBLEM_ID} data-testid="activity-ip-problem">
-          That isn’t an IP address or a range such as 203.0.113.0/24.
+          <Trans>That isn’t an IP address or a range such as 203.0.113.0/24.</Trans>
         </Notice>
       )}
       {page.problem === null && page.events.length === 0 && (
         <p data-testid="activity-empty" className="mt-6 text-[15px] text-muted">
-          {isFiltering(filter) ? 'No events match these filters.' : 'No events yet.'}
+          {isFiltering(filter) ? t`No events match these filters.` : t`No events yet.`}
         </p>
       )}
       {page.events.length > 0 && (
@@ -235,9 +258,11 @@ function ActivityScreen() {
               className="font-medium text-accent underline-offset-4 hover:underline"
               data-testid="activity-csv"
             >
-              Download as CSV
+              {t`Download as CSV`}
             </a>{' '}
-            <span className="text-muted">(the newest {ACTIVITY_EXPORT_MAX.toLocaleString('en-GB')} at most)</span>
+            <span className="text-muted">
+              {t`${plural(max, { one: '(the newest # at most)', other: '(the newest # at most)' })}`}
+            </span>
           </p>
           <EventsTable events={page.events} timeZone={page.timeZone} />
         </>
@@ -249,7 +274,7 @@ function ActivityScreen() {
             search={{ ...narrowing, after: page.next }}
             className="text-[15px] font-medium text-accent underline-offset-4 hover:underline"
           >
-            Older events
+            {t`Older events`}
           </Link>
         </p>
       )}
