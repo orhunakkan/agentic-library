@@ -198,7 +198,7 @@ describe('making a token', () => {
     await raw`update users set disabled_at = now() where id = ${disabled.id}`
     await newUser('cat')
     for (let i = 0; i < USERNAME_LIMIT.max; i++)
-      await recordAttempt(getDb(), { username: 'cat', ip: '203.0.113.1', succeeded: false })
+      await recordAttempt(getDb(), { username: 'cat', ip: IP, succeeded: false })
 
     const bodies = []
     for (const [username, password] of [

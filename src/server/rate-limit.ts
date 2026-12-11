@@ -8,7 +8,13 @@ export interface Limit {
 
 const MINUTE = 60_000
 
+/** Failed sign-ins for one username from one network (an IPv4 address, or an IPv6 /64) before it is locked there. */
 export const USERNAME_LIMIT: Limit = { max: 5, windowMs: 15 * MINUTE, blockMs: 15 * MINUTE }
+/**
+ * Failed sign-ins for one username from all addresses before it is locked everywhere but the networks that signed in
+ * to it in the last 30 days: slows guessing from many addresses, without letting 5 failures lock anyone out.
+ */
+export const USERNAME_CEILING: Limit = { max: 50, windowMs: 60 * MINUTE, blockMs: 60 * MINUTE }
 export const IP_LIMIT: Limit = { max: 30, windowMs: 15 * MINUTE, blockMs: 15 * MINUTE }
 export const API_KEY_LIMIT: Limit = { max: 10, windowMs: 60 * MINUTE, blockMs: 0 }
 export const IMPORT_LIMIT: Limit = { max: IMPORTS_PER_HOUR, windowMs: 60 * MINUTE, blockMs: 0 }

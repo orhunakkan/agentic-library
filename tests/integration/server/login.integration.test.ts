@@ -5,7 +5,7 @@ import { checkCurrentPassword } from '~/server/current-password'
 import { closeDb, getDb } from '~/server/db'
 import { recordAttempt } from '~/server/login-attempts'
 import { hashPassword, PARAMS, verifyPassword } from '~/server/passwords'
-import { IP_LIMIT, USERNAME_LIMIT } from '~/server/rate-limit'
+import { IP_LIMIT, USERNAME_CEILING, USERNAME_LIMIT } from '~/server/rate-limit'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession, findSession } from '~/server/sessions'
 import { createUser, findUserByUsername } from '~/server/users'
@@ -150,12 +150,11 @@ describe('handleLogin', () => {
     expect(await checkCurrentPassword(db(), session, PASSWORD, null, 'delete account')).toBe(false)
   })
 
-  it('locks the username after the configured number of failures, even for the right password', async () => {
+  it('locks the username at the address that failed, even for the right password', async () => {
     await newUser()
-    for (let i = 0; i < USERNAME_LIMIT.max; i++) {
-      await login({ username: 'reader', password: `wrong password number ${i}` }, { ip: `203.0.113.${i + 1}` })
-    }
-    const locked = await login({ username: 'reader', password: PASSWORD }, { ip: '203.0.113.200' })
+    for (let i = 0; i < USERNAME_LIMIT.max; i++)
+      await login({ username: 'reader', password: `wrong password number ${i}` }, { ip: '203.0.113.1' })
+    const locked = await login({ username: 'reader', password: PASSWORD }, { ip: '203.0.113.1' })
     expect(locked.headers.get('location')).toBe('/login?error=invalid')
     expect(locked.headers.get('set-cookie')).toBeNull()
     const lockEvents = await raw<{ reason: string }[]>`
@@ -165,10 +164,70 @@ describe('handleLogin', () => {
     expect(attempts.count).toBe(USERNAME_LIMIT.max)
   })
 
+  it('lets the right password in from another address while one address is locked out (#159)', async () => {
+    await newUser()
+    for (let i = 0; i < USERNAME_LIMIT.max; i++)
+      await login({ username: 'reader', password: `wrong password number ${i}` }, { ip: '203.0.113.1' })
+    expect(tokenFrom(await login({ username: 'reader', password: PASSWORD }, { ip: '198.51.100.40' }))).toBeDefined()
+  })
+
+  it('counts an IPv6 /64 as one address for the lock', async () => {
+    await newUser()
+    for (let i = 0; i < USERNAME_LIMIT.max; i++)
+      await login({ username: 'reader', password: `wrong password number ${i}` }, { ip: `2001:db8:1:2::${i + 1}` })
+    expect(
+      tokenFrom(await login({ username: 'reader', password: PASSWORD }, { ip: '2001:db8:1:2::99' })),
+    ).toBeUndefined()
+    expect(tokenFrom(await login({ username: 'reader', password: PASSWORD }, { ip: '2001:db8:1:3::1' }))).toBeDefined()
+  })
+
   it('does not lock after one failure fewer than the limit', async () => {
     await newUser()
     for (let i = 0; i < USERNAME_LIMIT.max - 1; i++) await login({ username: 'reader', password: `wrong ${i} xxxxxxx` })
     expect(tokenFrom(await login({ username: 'reader', password: PASSWORD }))).toBeDefined()
+  })
+
+  describe('guessing one username from many addresses (#159)', () => {
+    const fromMany = async (count: number) => {
+      for (let i = 0; i < count; i++)
+        await recordAttempt(db(), { username: 'reader', ip: `203.0.113.${i + 1}`, succeeded: false })
+    }
+
+    it('locks the username everywhere after the ceiling, even for the right password', async () => {
+      await newUser()
+      await fromMany(USERNAME_CEILING.max)
+      const locked = await login({ username: 'reader', password: PASSWORD }, { ip: '198.51.100.40' })
+      expect(tokenFrom(locked)).toBeUndefined()
+      const [event] = await raw<{ reason: string }[]>`
+        select detail->>'reason' as reason from audit_events where event = 'login.locked'`
+      expect(event?.reason).toBe('username locked')
+    })
+
+    it('does not lock one failure short of the ceiling', async () => {
+      await newUser()
+      await fromMany(USERNAME_CEILING.max - 1)
+      expect(tokenFrom(await login({ username: 'reader', password: PASSWORD }, { ip: '198.51.100.40' }))).toBeDefined()
+    })
+
+    it('still lets the reader in from a network that signed in to the account in the last 30 days', async () => {
+      await newUser()
+      await recordAttempt(db(), { username: 'reader', ip: '2001:db8:5:6::1', succeeded: true })
+      await raw`update login_attempts set at = now() - interval '29 days'`
+      await fromMany(USERNAME_CEILING.max)
+      expect(
+        tokenFrom(await login({ username: 'reader', password: PASSWORD }, { ip: '2001:db8:5:6::77' })),
+      ).toBeDefined()
+    })
+
+    it('forgets a network that signed in more than 30 days ago', async () => {
+      await newUser()
+      await recordAttempt(db(), { username: 'reader', ip: '198.51.100.40', succeeded: true })
+      await raw`update login_attempts set at = now() - interval '31 days'`
+      await fromMany(USERNAME_CEILING.max)
+      expect(
+        tokenFrom(await login({ username: 'reader', password: PASSWORD }, { ip: '198.51.100.40' })),
+      ).toBeUndefined()
+    })
   })
 
   it('blocks an IP after the configured number of failures, whatever the username', async () => {

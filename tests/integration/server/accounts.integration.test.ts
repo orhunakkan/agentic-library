@@ -15,6 +15,7 @@ import {
   ipBlockedUntil,
   markSucceeded,
   recordAttempt,
+  signInLockedUntil,
   sweepAttempts,
   usernameLockedUntil,
 } from '~/server/login-attempts'
@@ -194,12 +195,15 @@ describe('sessions', () => {
 })
 
 describe('sign-in limits', () => {
-  it('locks a username after 5 failures in 15 minutes, ignoring failures before a success', async () => {
+  it('locks a username at one address after 5 failures from it in 15 minutes, ignoring failures before a success', async () => {
     for (let i = 0; i < 4; i++) await recordAttempt(db(), { username: 'Reader', ip: '198.51.100.1', succeeded: false })
-    expect(await usernameLockedUntil(db(), 'reader')).toBeNull()
     await recordAttempt(db(), { username: 'reader', ip: '198.51.100.2', succeeded: false })
+    expect(await usernameLockedUntil(db(), 'reader')).toBeNull()
+    await recordAttempt(db(), { username: 'reader', ip: '198.51.100.1', succeeded: false })
     const until = await usernameLockedUntil(db(), 'reader')
     expect((until?.getTime() ?? 0) - Date.now()).toBeGreaterThan(14 * 60_000)
+    expect(await signInLockedUntil(db(), 'reader', '198.51.100.1')).toEqual(until)
+    expect(await signInLockedUntil(db(), 'reader', '198.51.100.2')).toBeNull()
 
     await clearFailures(db(), 'reader')
     expect(await usernameLockedUntil(db(), 'reader')).toBeNull()
@@ -230,6 +234,18 @@ describe('sign-in limits', () => {
     await markSucceeded(db(), ok)
     await recordAttempt(db(), { username: 'reader', ip: null, succeeded: false })
     expect(await usernameLockedUntil(db(), 'reader')).toBeNull()
+  })
+
+  it('locks a username everywhere for an hour after 50 failures in an hour, from any addresses', async () => {
+    for (let i = 0; i < 49; i++)
+      await recordAttempt(db(), { username: 'reader', ip: `198.51.100.${i + 1}`, succeeded: false })
+    expect(await usernameLockedUntil(db(), 'reader')).toBeNull()
+    await recordAttempt(db(), { username: 'reader', ip: '203.0.113.9', succeeded: false })
+    const until = await signInLockedUntil(db(), 'reader', '192.0.2.1')
+    expect((until?.getTime() ?? 0) - Date.now()).toBeGreaterThan(59 * 60_000)
+    expect(await usernameLockedUntil(db(), 'reader')).toEqual(until)
+    await raw`update login_attempts set at = at - interval '121 minutes'`
+    expect(await signInLockedUntil(db(), 'reader', '192.0.2.1')).toBeNull()
   })
 
   it('stops counting failures once the lock has passed', async () => {
@@ -890,7 +906,7 @@ describe('deleting your own account', () => {
 
   it('refuses a locked username even with the right password, and audits it', async () => {
     const { user, cookie } = await signedIn()
-    for (let i = 0; i < 5; i++) await recordAttempt(db(), { username: 'leaver', ip: null, succeeded: false })
+    for (let i = 0; i < 5; i++) await recordAttempt(db(), { username: 'leaver', ip: '127.0.0.1', succeeded: false })
     const locked = await post(cookie, PASSWORD)
     expect(locked.headers.get('location')).toBe('/account?error=delete-current#delete')
     expect(await findUserByUsername(db(), 'leaver')).not.toBeNull()

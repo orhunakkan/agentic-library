@@ -109,7 +109,7 @@ describe('making a token on the account page', () => {
   it('answers 429 limited while the username is locked, even with the right password', async () => {
     const { cookie } = await signedIn()
     for (let i = 0; i < USERNAME_LIMIT.max; i++)
-      await recordAttempt(getDb(), { username: 'ann', ip: '203.0.113.1', succeeded: false })
+      await recordAttempt(getDb(), { username: 'ann', ip: IP, succeeded: false })
     const response = await create({ password: PASSWORD }, { cookie })
     expect(response.status).toBe(429)
     expect(await response.json()).toEqual({ error: 'limited' })

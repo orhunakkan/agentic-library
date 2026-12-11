@@ -24,8 +24,11 @@ tracks it. [docs/data-inventory.md](data-inventory.md) lists the data itself. To
   `src/server/sessions.ts`.
 - **Passwords.** argon2id (64 MiB, t=3), at least 15 characters, rehashed when the parameters change; a dummy hash for
   unknown usernames, so timing doesn't tell them apart. `src/server/passwords.ts`, `src/server/sign-in.ts`.
-- **Sign-in limits.** 5 failures per username or 30 per IP in 15 minutes block for 15 minutes, kept in Postgres.
-  `src/server/rate-limit.ts`, `src/server/login-attempts.ts`.
+- **Sign-in limits.** 5 failures for a username from one network (an IPv4 address or an IPv6 /64) in 15 minutes lock it
+  there for 15 minutes; 30 failures from one IP in 15 minutes block that IP for 15 minutes; 50 failures for a username
+  from anywhere in an hour lock it for an hour, except from a network that signed in to it in the last 30 days. So
+  failing on purpose can't lock a reader out of the networks they use, and guessing from many addresses is still
+  stopped. Kept in Postgres. `src/server/rate-limit.ts`, `src/server/login-attempts.ts`.
 - **Client addresses.** `X-Real-IP` counts only from a proxy in `TRUSTED_PROXIES` (127.0.0.1 and ::1 by default);
   any other request is known by its socket's address, so a client reaching Folio directly can't pick the IP the limits
   and the activity log see. `clientIp` in `src/server/security.ts`.
@@ -60,10 +63,9 @@ tracks it. [docs/data-inventory.md](data-inventory.md) lists the data itself. To
 | D | Large or many requests | Bodies of signed-in endpoints capped (`src/server/json-body.ts`), the forms read before sign-in at 16 KiB (`SIGNED_OUT_FORM_BYTES`), and every body at 32 MiB by the server (`scripts/serve.ts`); per-account hourly limits on imports, Ask, X-Ray and lookups in Postgres |
 | E | A member reaching admin pages or another reader's data | `requires(permission)` on admin routes; every query is scoped to the session's account (`ownedBook` in `src/server/books/book.ts`) |
 
-Open risks:
-
-- Anyone who knows a username can lock its password sign-in by failing 5 times every 15 minutes:
-  [#159](https://github.com/orhunakkan/agentic-library/issues/159).
+Accepted: someone failing 50 times an hour for a username, from many addresses, keeps its password sign-in shut on
+networks it hasn't signed in from in 30 days. The reader still gets in from a known network, with a passkey or single
+sign-on, or after a password reset, which clears the failures.
 
 ### API tokens, and OPDS and KOReader keys
 

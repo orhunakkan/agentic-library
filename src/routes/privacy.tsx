@@ -175,7 +175,10 @@ function PrivacyPage() {
             place with KOReader, until you revoke it, it goes 180 days unused, or you change your password or sign out
             everywhere;
           </li>
-          <li>sign-in attempts, with the IP address, for 30 days;</li>
+          <li>
+            sign-in attempts, with the IP address, for 30 days, to stop password guessing and to recognise the networks
+            you have signed in from, which can still sign in while guessing from elsewhere has your username locked;
+          </li>
           <li>
             the times of frequent requests, such as reads through the API, note saves and KOReader syncs, for under two
             hours, to hold each to its limit; for a failed KOReader sign-in, with the IP address and username it gave;

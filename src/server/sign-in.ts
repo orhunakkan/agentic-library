@@ -7,7 +7,7 @@ import {
   discardAttempt,
   ipBlockedUntil,
   markSucceeded,
-  usernameLockedUntil,
+  signInLockedUntil,
 } from './login-attempts.ts'
 import { dummyHash, hashPassword, needsRehash, verifyPassword } from './passwords.ts'
 import { findUserByUsername, isValidUsername, setPasswordHash, type User } from './users.ts'
@@ -25,7 +25,7 @@ async function lockReason(
   attempt: Attempt,
 ): Promise<'ip blocked' | 'username locked' | null> {
   if (await ipBlockedUntil(db, ip, attempt)) return 'ip blocked'
-  if (await usernameLockedUntil(db, username, attempt)) return 'username locked'
+  if (await signInLockedUntil(db, username, ip, attempt)) return 'username locked'
   return null
 }
 
@@ -44,7 +44,7 @@ export async function checkSignIn(
 
   const fail = async (userId: number | null, reason: string): Promise<SignInCheck> => {
     await recordEvent(db, 'login.failed', { userId, ip, detail: { username, reason, ...tag } })
-    if (await usernameLockedUntil(db, username))
+    if (await signInLockedUntil(db, username, ip))
       await recordEvent(db, 'login.locked', { userId, ip, detail: { username, reason: 'lock started', ...tag } })
     return { ok: false, refusal: 'invalid' }
   }
