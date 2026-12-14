@@ -201,7 +201,7 @@ function PageLink({
   )
   const testId = direction === 'prev' ? 'reader-previous-page' : 'reader-next-page'
   const cls = cn(
-    'flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-full px-2 text-[13.5px] transition sm:max-w-[30%]',
+    'flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-full px-2 text-[13.5px] transition sm:max-w-[30%] eink:min-h-12 eink:min-w-12',
     direction === 'next' ? 'sm:justify-end' : 'sm:justify-start',
   )
   if (target.kind === 'start' || target.kind === 'end') {
@@ -232,7 +232,7 @@ function PageLink({
 
 export function SideArrows({ view, turnPage }: { view: ReaderView; turnPage: (direction: Direction) => void }) {
   const cls =
-    'fixed top-1/2 z-30 hidden size-14 -translate-y-1/2 place-items-center rounded-full border border-r-line bg-r-paper/70 text-r-ink shadow-sm backdrop-blur-md transition hover:border-r-accent/50 hover:bg-r-paper disabled:pointer-events-none disabled:opacity-0 min-[1280px]:grid min-[1000px]:rail-hidden:grid min-[1000px]:fullscreen:grid min-[900px]:ask-open:hidden! scroll-mode:hidden!'
+    'fixed top-1/2 z-30 hidden size-14 eink:size-16 -translate-y-1/2 place-items-center rounded-full border border-r-line bg-r-paper/70 text-r-ink shadow-sm backdrop-blur-md transition hover:border-r-accent/50 hover:bg-r-paper disabled:pointer-events-none disabled:opacity-0 min-[1280px]:grid min-[1000px]:rail-hidden:grid min-[1000px]:fullscreen:grid min-[900px]:ask-open:hidden! scroll-mode:hidden!'
   const { i18n } = useLingui()
   const { prev, next } = view.nav
   /** The left arrow clears the Contents rail beside the page; in a right-to-left book it is the next one. */

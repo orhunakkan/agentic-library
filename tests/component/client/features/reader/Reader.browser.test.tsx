@@ -1348,6 +1348,35 @@ describe('Reader’s e-ink display', () => {
     expect(getComputedStyle(link).paddingTop).toBe(padding)
   })
 
+  it.each([
+    ['at least 48px with e-ink on', true, 48],
+    ['44px, as before, with e-ink off', false, 44],
+  ])('makes the reader’s buttons on a phone %s', async (_, eink, least) => {
+    withAppCss()
+    savePrefs({ eink })
+    await page.viewport(PHONE.width, PHONE.height)
+    await mountReader()
+    for (const [name, button] of [
+      ['Settings', settingsButton('phone')],
+      ['Ask this book', phoneAskButton],
+      ['Next page', nextLink],
+    ] as const) {
+      const box = button.element().getBoundingClientRect()
+      expect(box.width, `${name} width`).toBeGreaterThanOrEqual(least)
+      expect(box.height, `${name} height`).toBeGreaterThanOrEqual(least)
+      if (!eink) expect(box.height, name).toBe(44)
+    }
+    await settingsButton('phone').click()
+    await expect.element(settingsDialog).toBeVisible()
+    /** The settings open from 95% of their size, so they are measured once they have arrived. */
+    await expect.poll(() => document.getAnimations().length).toBe(0)
+    const tile = settingsDialog.getByRole('radio', { name: 'Narrow' }).element().closest('label')
+    if (!tile) throw new Error('No tile for Narrow')
+    expect(getComputedStyle(tile).minHeight, 'a settings tile').toBe(`${least}px`)
+    const step = settingsDialog.getByRole('button', { name: 'Increase font size' }).element()
+    expect(step.getBoundingClientRect().height, 'Increase font size').toBe(least)
+  })
+
   it('underlines a saved highlight instead of filling it', async () => {
     withAppCss()
     const saved = savedHighlight('7a1c0000-0000-4000-8000-000000000003', passage, 56)

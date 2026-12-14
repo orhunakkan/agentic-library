@@ -407,7 +407,7 @@ function ColorField({
     return () => input.removeEventListener('change', committed)
   }, [onCommit])
   return (
-    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-xl border border-r-line px-3 py-1.5 text-[13.5px]">
+    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-xl border border-r-line px-3 py-1.5 text-[13.5px] eink:min-h-12">
       {label}
       <input
         ref={field}
@@ -570,7 +570,7 @@ function RadioTile({
   return (
     <label
       className={cn(
-        'flex min-h-11 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-r-accent forced-colors:has-[:focus-visible]:outline-2 forced-colors:has-[:focus-visible]:outline-[Highlight]',
+        'flex min-h-11 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 transition eink:min-h-12 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-r-accent forced-colors:has-[:focus-visible]:outline-2 forced-colors:has-[:focus-visible]:outline-[Highlight]',
         checked
           ? 'border-r-accent bg-r-accent text-r-paper forced-colors:bg-[SelectedItem] forced-colors:text-[SelectedItemText] forced-colors:forced-color-adjust-none'
           : 'border-r-line hover:border-r-accent/50',
@@ -610,7 +610,7 @@ function StepButton({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className="flex h-11 items-center gap-0.5 rounded-xl border border-r-line px-2.5 transition hover:border-r-accent/50 disabled:opacity-35"
+      className="flex h-11 items-center gap-0.5 rounded-xl border border-r-line px-2.5 transition hover:border-r-accent/50 disabled:opacity-35 eink:h-12"
     >
       {children}
     </button>

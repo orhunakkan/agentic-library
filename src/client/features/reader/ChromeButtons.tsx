@@ -6,8 +6,8 @@ const pillClass = (compact: boolean | undefined) =>
   cn(
     'shrink-0 items-center gap-2 text-r-ink transition embed:hidden',
     compact
-      ? 'inline-grid size-11 place-items-center rounded-full hover:bg-r-line/60'
-      : 'inline-flex h-11 rounded-full border border-r-line bg-r-paper/90 px-3.5 text-[13.5px] shadow-sm backdrop-blur hover:border-r-accent/50',
+      ? 'inline-grid size-11 place-items-center rounded-full hover:bg-r-line/60 eink:size-12'
+      : 'inline-flex h-11 rounded-full border border-r-line bg-r-paper/90 px-3.5 text-[13.5px] shadow-sm backdrop-blur hover:border-r-accent/50 eink:h-12',
   )
 
 export function AskButton({
@@ -123,7 +123,7 @@ export function IconButton({
       aria-haspopup={expanded === undefined ? undefined : 'dialog'}
       onClick={onClick}
       className={cn(
-        'relative grid size-11 shrink-0 place-items-center rounded-full text-r-ink transition',
+        'relative grid size-11 shrink-0 place-items-center rounded-full text-r-ink transition eink:size-12',
         bordered
           ? 'border border-r-line bg-r-paper/90 shadow-sm backdrop-blur hover:border-r-accent/50'
           : 'hover:bg-r-line/60',

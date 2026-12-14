@@ -135,7 +135,7 @@ export function TocPanel({
             onClick={onCollapse}
             aria-label={t`Hide contents panel`}
             title={t`Hide contents panel`}
-            className="grid size-11 shrink-0 place-items-center rounded-full text-r-muted transition hover:bg-r-line/60 hover:text-r-ink"
+            className="grid size-11 shrink-0 place-items-center rounded-full text-r-muted transition hover:bg-r-line/60 hover:text-r-ink eink:size-12"
           >
             <ChevronsLeft className="size-4" />
           </button>
@@ -146,7 +146,7 @@ export function TocPanel({
             data-testid="contents-close"
             onClick={onClose}
             aria-label={t`Close`}
-            className="grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-r-line/60"
+            className="grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-r-line/60 eink:size-12"
           >
             <X className="size-5" />
           </button>

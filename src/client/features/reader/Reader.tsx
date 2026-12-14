@@ -603,7 +603,7 @@ export function Reader({
     <button
       type="button"
       data-testid="reader-settings"
-      className="inline-flex h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper/90 px-3.5 text-[13.5px] text-r-ink shadow-sm backdrop-blur transition hover:border-r-accent/50"
+      className="inline-flex h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper/90 px-3.5 text-[13.5px] text-r-ink shadow-sm backdrop-blur transition hover:border-r-accent/50 eink:h-12"
     >
       <span className="font-serif text-[16px]" aria-hidden>
         {t({
@@ -736,7 +736,7 @@ export function Reader({
               setTocTab('contents')
               update({ sidebarHidden: false })
             }}
-            className="fixed top-[calc(var(--site-nav-h)+16px)] left-4 z-20 hidden h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper/90 px-3.5 text-[13.5px] shadow-sm backdrop-blur transition hover:border-r-accent/50 min-[900px]:rail-hidden:inline-flex"
+            className="fixed top-[calc(var(--site-nav-h)+16px)] left-4 z-20 hidden h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper/90 px-3.5 text-[13.5px] shadow-sm backdrop-blur transition hover:border-r-accent/50 eink:h-12 min-[900px]:rail-hidden:inline-flex"
           >
             <List className="size-4" aria-hidden />
             {t`Contents`}
@@ -766,7 +766,7 @@ export function Reader({
               type="button"
               data-testid="reader-exit-fullscreen"
               onClick={toggleFullscreen}
-              className="fixed top-4 right-4 z-40 inline-flex h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper/90 px-3.5 text-[13.5px] shadow-sm backdrop-blur transition hover:border-r-accent/50"
+              className="fixed top-4 right-4 z-40 inline-flex h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper/90 px-3.5 text-[13.5px] shadow-sm backdrop-blur transition hover:border-r-accent/50 eink:h-12"
             >
               <Minimize className="size-4" aria-hidden />
               {t`Exit fullscreen`}

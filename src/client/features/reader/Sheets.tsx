@@ -69,7 +69,7 @@ export function FootnoteSheet({ tone, note, onClose }: { tone: Tone; note?: Open
         <Drawer.Close
           data-testid="reader-footnote-close"
           aria-label={t`Close`}
-          className="grid size-11 place-items-center rounded-full transition hover:bg-r-line"
+          className="grid size-11 place-items-center rounded-full transition hover:bg-r-line eink:size-12"
         >
           <X className="size-5" />
         </Drawer.Close>
