@@ -3,20 +3,7 @@ import { episodeKey } from '~/client/features/player/position-store'
 import { positionKey } from '~/client/features/read-aloud/position-store'
 import { DEFAULT_PREFS } from '~/client/features/reader/prefs'
 import { ACCOUNT_KEY, readLocal, writeLocal } from '~/client/features/sync/local'
-
-function memoryStorage(entries: Record<string, string> = {}): Storage {
-  const map = new Map(Object.entries(entries))
-  return {
-    get length() {
-      return map.size
-    },
-    key: (i) => [...map.keys()][i] ?? null,
-    getItem: (k) => map.get(k) ?? null,
-    setItem: (k, v) => void map.set(k, String(v)),
-    removeItem: (k) => void map.delete(k),
-    clear: () => map.clear(),
-  }
-}
+import { memoryStorage } from '../../../../fixtures/cache-storage'
 
 const blocked = new Proxy({} as Storage, {
   get() {

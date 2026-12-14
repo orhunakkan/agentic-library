@@ -348,7 +348,7 @@ describe('offline-checked', () => {
   })
 
   it('treats a blocked or malformed store as no memory, not an error', () => {
-    const blocked = { ...env, storage: memoryStorage(true) }
+    const blocked = { ...env, storage: memoryStorage({}, { blocked: true }) }
     expect(() => stampChecked([PRIVATE_SLUG], blocked)).not.toThrow()
     expect(readChecked(blocked.storage)).toEqual({})
     expect(mayOpen(PRIVATE_SLUG, blocked)).toBe(false)

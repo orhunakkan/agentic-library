@@ -14,25 +14,12 @@ import {
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { buildReaderView, type ReaderView } from '~/shared/content/reader-view'
 import { chapterFixture, metaFor, pagedFixture } from '../../../../fixtures/books'
+import { memoryStorage } from '../../../../fixtures/cache-storage'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
 import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
 const DAY = 24 * 60 * 60 * 1000
 const NOW = Date.UTC(2026, 11, 7, 12)
-
-function memoryStorage(entries: Record<string, string> = {}): Storage {
-  const map = new Map(Object.entries(entries))
-  return {
-    get length() {
-      return map.size
-    },
-    key: (i) => [...map.keys()][i] ?? null,
-    getItem: (k) => map.get(k) ?? null,
-    setItem: (k, v) => void map.set(k, String(v)),
-    removeItem: (k) => void map.delete(k),
-    clear: () => map.clear(),
-  }
-}
 
 /** The paged fixture as one long chapter, so only the page number can say how far the reader is. */
 const unchaptered = {

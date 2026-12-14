@@ -3,21 +3,8 @@ import { episodeKey, legacyEpisodeKey, SPEED_KEY } from '~/client/features/playe
 import { createTransport, FADE_MS } from '~/client/features/player/transport'
 import type { PlayerBook, PlayerEpisode } from '~/shared/content/book-page'
 import { privateBookSlug } from '~/shared/content/book-slug'
+import { memoryStorage } from '../../../../fixtures/cache-storage'
 import { fakeAudio } from '../../../../fixtures/fake-audio'
-
-function memoryStorage(entries: Record<string, string> = {}): Storage {
-  const map = new Map(Object.entries(entries))
-  return {
-    get length() {
-      return map.size
-    },
-    key: (i) => [...map.keys()][i] ?? null,
-    getItem: (k) => map.get(k) ?? null,
-    setItem: (k, v) => void map.set(k, String(v)),
-    removeItem: (k) => void map.delete(k),
-    clear: () => map.clear(),
-  }
-}
 
 const MIN = 60_000
 

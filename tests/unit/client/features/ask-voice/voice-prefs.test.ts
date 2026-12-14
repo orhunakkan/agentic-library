@@ -12,7 +12,7 @@ import {
 } from '~/client/features/ask-voice/voice-prefs'
 import { memoryStorage } from '../../../../fixtures/cache-storage'
 
-const broken = memoryStorage(true)
+const broken = memoryStorage({}, { blocked: true })
 
 describe('voice prefs', () => {
   it('remembers online consent as "yes", and forgets it when withdrawn', () => {

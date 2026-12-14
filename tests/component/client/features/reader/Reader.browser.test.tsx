@@ -28,6 +28,7 @@ import { fixtureCatalog } from '../../../../fixtures/catalog'
 import { catalogueCopy } from '../../../../fixtures/offline-books'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
+import { selectPhrase } from '../../../../support/client/page-text'
 import { playAtOnce, withPlayer } from '../../../../support/client/player'
 import { deviceVoice, ESSAYS, type FakeSpeech, fakeSpeech } from '../../../../support/client/read-aloud'
 import { mountAt, type TestRouteContext } from '../../../../support/client/router'
@@ -1419,22 +1420,7 @@ describe('Reader’s X-Ray tab', () => {
 })
 
 /** Selects `phrase` on the page, as a reader would by dragging over it. */
-function select(phrase: string) {
-  const root = document.querySelector('[data-highlight-root]')
-  if (!root) throw new Error('No page on screen')
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const start = node.textContent?.indexOf(phrase) ?? -1
-    if (start < 0) continue
-    const range = document.createRange()
-    range.setStart(node, start)
-    range.setEnd(node, start + phrase.length)
-    document.getSelection()?.removeAllRanges()
-    document.getSelection()?.addRange(range)
-    return
-  }
-  throw new Error(`“${phrase}” isn’t on the page`)
-}
+const select = (phrase: string) => selectPhrase(document.querySelector('[data-highlight-root]'), phrase)
 
 /** Browser tests load no CSS, so a popover sits off-screen: its controls are pressed through the DOM. */
 const press = (locator: ReturnType<typeof page.getByTestId>) => (locator.element() as HTMLElement).click()

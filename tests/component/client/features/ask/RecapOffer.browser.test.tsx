@@ -5,6 +5,7 @@ import { RecapOffer } from '~/client/features/ask/RecapOffer'
 import { rememberReading, resetVisits } from '~/client/features/reader/continue-reading'
 import type { ReaderView } from '~/shared/content/reader-view'
 import { chapterFixture } from '../../../../fixtures/books'
+import { memoryStorage } from '../../../../fixtures/cache-storage'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
@@ -21,20 +22,6 @@ const SECOND_CHAPTER = readerViewAt(chapterFixture, '/read/essays/self-reliance'
 const offer = page.getByTestId('recap-offer')
 const recapButton = page.getByTestId('recap-offer-go')
 const notNow = page.getByTestId('recap-offer-dismiss')
-
-function memoryStorage(entries: Record<string, string> = {}): Storage {
-  const map = new Map(Object.entries(entries))
-  return {
-    get length() {
-      return map.size
-    },
-    key: (i) => [...map.keys()][i] ?? null,
-    getItem: (k) => map.get(k) ?? null,
-    setItem: (k, v) => void map.set(k, String(v)),
-    removeItem: (k) => void map.delete(k),
-    clear: () => map.clear(),
-  }
-}
 
 /** This device's list of recent books as the page load finds it, with the essays last read at `at`. */
 const readHereAt = (at: number | null) =>

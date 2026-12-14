@@ -9,26 +9,12 @@ import { saveMarks } from '~/client/features/offline/marks-store'
 import { PENDING_KEY, pendingChanges } from '~/client/features/offline/pending-changes'
 import { ACCOUNT_KEY } from '~/client/features/sync/local'
 import { privateBookSlug } from '~/shared/content/book-slug'
-import { FakeCacheStorage } from '../../../../fixtures/cache-storage'
+import { FakeCacheStorage, memoryStorage } from '../../../../fixtures/cache-storage'
 
 const store = vi.hoisted(() => ({ forgetAccountFiles: vi.fn(async () => {}) }))
 vi.mock('~/client/features/offline/store', () => store)
 
 const PRIVATE_1234 = privateBookSlug('12341234-0000-4000-8000-000000000000')
-
-function memoryStorage(entries: Record<string, string> = {}): Storage {
-  const map = new Map(Object.entries(entries))
-  return {
-    get length() {
-      return map.size
-    },
-    key: (i) => [...map.keys()][i] ?? null,
-    getItem: (k) => map.get(k) ?? null,
-    setItem: (k, v) => void map.set(k, String(v)),
-    removeItem: (k) => void map.delete(k),
-    clear: () => map.clear(),
-  }
-}
 
 const entry = (slug: string) => ({ bookSlug: slug, bookTitle: slug, chapterTitle: 'c', href: `/read/${slug}/c`, at: 1 })
 const browser = () =>

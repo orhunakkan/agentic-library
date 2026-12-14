@@ -14,6 +14,7 @@ import {
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { buildReaderView, type ReaderView } from '~/shared/content/reader-view'
 import { chapterFixture, metaFor, pagedFixture } from '../../../../fixtures/books'
+import { memoryStorage } from '../../../../fixtures/cache-storage'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
 
 const PRIVATE_5678 = privateBookSlug('56785678-0000-4000-8000-000000000000')
@@ -27,20 +28,6 @@ const entry = (slug: string, at: number) => ({
   href: `/read/${slug}/1`,
   at,
 })
-
-function memoryStorage(entries: Record<string, string> = {}): Storage {
-  const map = new Map(Object.entries(entries))
-  return {
-    get length() {
-      return map.size
-    },
-    key: (i) => [...map.keys()][i] ?? null,
-    getItem: (k) => map.get(k) ?? null,
-    setItem: (k, v) => void map.set(k, String(v)),
-    removeItem: (k) => void map.delete(k),
-    clear: () => map.clear(),
-  }
-}
 
 const blocked = new Proxy({} as Storage, {
   get() {

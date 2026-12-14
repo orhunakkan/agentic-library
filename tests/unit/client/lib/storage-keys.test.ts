@@ -1,19 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { removeKeys } from '~/client/lib/storage-keys'
-
-function memoryStorage(entries: Record<string, string>): Storage {
-  const map = new Map(Object.entries(entries))
-  return {
-    get length() {
-      return map.size
-    },
-    key: (i: number) => [...map.keys()][i] ?? null,
-    getItem: (key: string) => map.get(key) ?? null,
-    setItem: (key: string, value: string) => void map.set(key, value),
-    removeItem: (key: string) => void map.delete(key),
-    clear: () => map.clear(),
-  }
-}
+import { memoryStorage } from '../../../fixtures/cache-storage'
 
 describe('removeKeys', () => {
   it('removes every matching key, including neighbours that renumber as others go', () => {

@@ -10,6 +10,7 @@ import { repoSpeechKey, withRepoSpeech } from '~/client/features/read-aloud/repo
 import type { RepoViewState } from '~/shared/github-repos/contract'
 import { OLD_COMMIT, REPO_ID, repoView } from '../../../../fixtures/offline-repos'
 import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
+import { selectPhrase } from '../../../../support/client/page-text'
 import { deviceVoice, type FakeSpeech, fakeSpeech } from '../../../../support/client/read-aloud'
 import { mountAt } from '../../../../support/client/router'
 
@@ -80,21 +81,7 @@ async function open(data: Ready = GUIDE, offline: { pictures: string[] } | null 
 const marked = () => [...(CSS.highlights.get('ra-sentence') ?? [])].map((r) => String(r))
 
 /** Selects `phrase` in the preview, as a reader would by dragging over it. */
-function select(phrase: string) {
-  const root = document.querySelector('[data-testid="repo-file"] .repo-md') as HTMLElement
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const start = node.textContent?.indexOf(phrase) ?? -1
-    if (start < 0) continue
-    const range = document.createRange()
-    range.setStart(node, start)
-    range.setEnd(node, start + phrase.length)
-    document.getSelection()?.removeAllRanges()
-    document.getSelection()?.addRange(range)
-    return
-  }
-  throw new Error(`“${phrase}” isn’t in the preview`)
-}
+const select = (phrase: string) => selectPhrase(document.querySelector('[data-testid="repo-file"] .repo-md'), phrase)
 
 beforeEach(async () => {
   speech.current = fakeSpeech({ voices: [deviceVoice('Samantha')] })

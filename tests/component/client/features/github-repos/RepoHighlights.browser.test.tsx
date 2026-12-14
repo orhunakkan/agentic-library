@@ -7,6 +7,7 @@ import type { AskSetup } from '~/server/ask/setup'
 import type { RepoViewState } from '~/shared/github-repos/contract'
 import type { RepoHighlightView } from '~/shared/github-repos/highlights'
 import { OLD_COMMIT, REPO_ID, repoView } from '../../../../fixtures/offline-repos'
+import { selectPhrase } from '../../../../support/client/page-text'
 import { mountAt } from '../../../../support/client/router'
 
 type HighlightsState = { state: 'ready'; highlights: RepoHighlightView[] } | { state: 'unavailable' }
@@ -113,20 +114,7 @@ async function open(data: Ready = guide()) {
 const preview = () => document.querySelector<HTMLElement>('[data-testid="repo-file"] .repo-md') as HTMLElement
 
 /** Selects `phrase` in the preview, as a reader would by dragging over it. */
-function select(phrase: string) {
-  const walker = document.createTreeWalker(preview(), NodeFilter.SHOW_TEXT)
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const start = node.textContent?.indexOf(phrase) ?? -1
-    if (start < 0) continue
-    const range = document.createRange()
-    range.setStart(node, start)
-    range.setEnd(node, start + phrase.length)
-    document.getSelection()?.removeAllRanges()
-    document.getSelection()?.addRange(range)
-    return
-  }
-  throw new Error(`“${phrase}” isn’t in the preview`)
-}
+const select = (phrase: string) => selectPhrase(preview(), phrase)
 
 /** What is painted in `colour`, as the text of each range. */
 const painted = (colour: string) => [...(CSS.highlights.get(`hl-${colour}`) ?? [])].map((r) => String(r))

@@ -3,20 +3,7 @@ import { createSync, onSynced, type SyncKind } from '~/client/features/sync/engi
 import { ACCOUNT_KEY } from '~/client/features/sync/local'
 import type { Outbox, OutboxItem } from '~/client/features/sync/outbox'
 import type { SyncState } from '~/shared/sync/sync'
-
-function memoryStorage(entries: Record<string, string> = {}): Storage {
-  const map = new Map(Object.entries(entries))
-  return {
-    get length() {
-      return map.size
-    },
-    key: (i) => [...map.keys()][i] ?? null,
-    getItem: (k) => map.get(k) ?? null,
-    setItem: (k, v) => void map.set(k, String(v)),
-    removeItem: (k) => void map.delete(k),
-    clear: () => map.clear(),
-  }
-}
+import { memoryStorage } from '../../../../fixtures/cache-storage'
 
 const ready = (over: Partial<Omit<Extract<SyncState, { state: 'ready' }>, 'state'>> = {}): SyncState => ({
   state: 'ready',

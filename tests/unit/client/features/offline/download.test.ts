@@ -111,7 +111,7 @@ describe('downloadBook', () => {
     await downloadBook('essays', { fetcher, storageManager: manager }, env)
     expect(manager.persist).toHaveBeenCalledTimes(1)
     expect(env.storage?.getItem(PERSIST_ASKED_KEY)).toBe('1')
-    const blocked = { ...env, storage: memoryStorage(true) }
+    const blocked = { ...env, storage: memoryStorage({}, { blocked: true }) }
     expect((await downloadBook('essays', { fetcher, storageManager: manager }, blocked)).result).toBe('ok')
     expect(manager.persist).toHaveBeenCalledTimes(1)
   })

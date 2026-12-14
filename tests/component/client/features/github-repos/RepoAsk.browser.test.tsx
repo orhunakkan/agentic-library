@@ -9,6 +9,7 @@ import type { AskEvent } from '~/shared/ask/events'
 import type { RepoViewState } from '~/shared/github-repos/contract'
 import { REPO_ID, repoView } from '../../../../fixtures/offline-repos'
 import { testI18n } from '../../../../support/client/i18n'
+import { selectPhrase } from '../../../../support/client/page-text'
 import { mountAt } from '../../../../support/client/router'
 
 const english = testI18n('en')
@@ -94,22 +95,7 @@ async function open(data: Ready = readme(), offline: { pictures: string[] } | nu
 }
 
 /** Selects `phrase` in the file, as a reader would by dragging over it. */
-function select(phrase: string) {
-  const root = document.querySelector('[data-testid="repo-file"]')
-  if (!root) throw new Error('No file on screen')
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const start = node.textContent?.indexOf(phrase) ?? -1
-    if (start < 0) continue
-    const range = document.createRange()
-    range.setStart(node, start)
-    range.setEnd(node, start + phrase.length)
-    document.getSelection()?.removeAllRanges()
-    document.getSelection()?.addRange(range)
-    return
-  }
-  throw new Error(`“${phrase}” isn’t in the file`)
-}
+const select = (phrase: string) => selectPhrase(document.querySelector('[data-testid="repo-file"]'), phrase)
 
 /** The text of the element with `testId`, polled, for checks on part of it. */
 const textOf = (testId: string) =>

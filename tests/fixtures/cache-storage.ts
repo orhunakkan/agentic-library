@@ -63,8 +63,9 @@ export class FakeCacheStorage {
   }
 }
 
-export function memoryStorage(blocked = false): Storage {
-  const map = new Map<string, string>()
+/** A Storage kept in memory, holding `entries` to start; when `blocked`, every use throws as a browser's blocked storage does. */
+export function memoryStorage(entries: Record<string, string> = {}, { blocked = false } = {}): Storage {
+  const map = new Map(Object.entries(entries))
   const guard = () => {
     if (blocked) throw new DOMException('blocked', 'SecurityError')
   }
