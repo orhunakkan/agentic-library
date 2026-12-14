@@ -124,6 +124,78 @@ describe('the e-ink display', () => {
   })
 })
 
+describe('the e-ink display’s fills', () => {
+  /**
+   * Every class string in src that paints a reader colour see-through at rest (`bg-r-line/60`, `bg-r-paper/90`), as
+   * [file, the fill, the whole string]. On e-ink such a fill is a grey that dithers, or ghost text under a bar.
+   */
+  function seeThroughFills(): [string, string, string][] {
+    const files = readdirSync('src', { recursive: true, encoding: 'utf8' })
+      .filter((name) => name.endsWith('.tsx'))
+      .map((name) => join('src', name))
+    return files.flatMap((file) =>
+      [...readFileSync(file, 'utf8').matchAll(/(['"`])([^'"`\n]*?)\1/g)].flatMap((match) => {
+        const classes = match[2] ?? ''
+        return classes
+          .split(/\s+/)
+          .filter((name) => /^bg-r-(line|accent|muted|ink|paper|page)\/\d+$/.test(name))
+          .map((fill): [string, string, string] => [file, fill, classes])
+      }),
+    )
+  }
+
+  it('finds the fills it checks', () => {
+    expect(seeThroughFills().length).toBeGreaterThan(5)
+  })
+
+  it('clears each hover fill of the line colour on e-ink, where it is a grey or black behind black text', () => {
+    const files = readdirSync('src', { recursive: true, encoding: 'utf8' })
+      .filter((name) => name.endsWith('.tsx') || name.endsWith('.ts'))
+      .map((name) => join('src', name))
+    const missing = files.flatMap((file) =>
+      [...readFileSync(file, 'utf8').matchAll(/(['"`])([^'"`\n]*?)\1/g)]
+        .map((match) => match[2] ?? '')
+        .filter((classes) => /(^|\s)hover:bg-r-line(\/\d+)?(\s|$)/.test(classes))
+        .filter((classes) => !/(^|\s)eink:hover:bg-/.test(classes))
+        .map((classes) => `${file}: ${classes}`),
+    )
+    expect(missing).toEqual([])
+  })
+
+  it('gives each see-through fill of a reader colour a solid one on e-ink', () => {
+    const missing = seeThroughFills()
+      .filter(([, , classes]) => !/(^|\s)eink:bg-/.test(classes))
+      .map(([file, fill]) => `${file}: ${fill}`)
+    expect(missing).toEqual([])
+  })
+})
+
+describe('the e-ink display’s highlight swatches', () => {
+  /** Each class string drawn with a highlight colour's swatch, as `cn('…', SWATCH[…])`, by file. */
+  function swatchClasses(): [string, string][] {
+    const files = readdirSync('src', { recursive: true, encoding: 'utf8' })
+      .filter((name) => name.endsWith('.tsx'))
+      .map((name) => join('src', name))
+    return files.flatMap((file) =>
+      [...readFileSync(file, 'utf8').matchAll(/cn\(\s*'([^']*)',\s*SWATCH\[/g)].map((match): [string, string] => [
+        file,
+        match[1] ?? '',
+      ]),
+    )
+  }
+
+  it('finds the swatches it checks', () => {
+    expect(swatchClasses().length).toBeGreaterThan(4)
+  })
+
+  it('draws each swatch black on e-ink, where every highlight colour is white, or hides it', () => {
+    const missing = swatchClasses()
+      .filter(([, classes]) => !/(^|\s)eink:(bg-|hidden)/.test(classes))
+      .map(([file, classes]) => `${file}: ${classes}`)
+    expect(missing).toEqual([])
+  })
+})
+
 describe('the site themes', () => {
   for (const [theme, selector] of [
     ['light', ':root'],

@@ -197,14 +197,14 @@ function Entry({
   }
   const long = item.text.length > 260 || item.text.split('\n').length > 4
   const small =
-    'inline-flex min-h-9 items-center rounded-full px-2.5 text-[12.5px] text-r-muted transition hover:bg-r-line/60 hover:text-r-ink'
+    'inline-flex min-h-9 items-center rounded-full px-2.5 text-[12.5px] text-r-muted transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink'
   return (
     <li
       data-testid="highlight-item"
       data-key={item.key}
       className="flex gap-3 rounded-xl border border-r-line bg-r-paper py-2.5 pr-2 pl-3"
     >
-      <span aria-hidden className={cn('w-1 shrink-0 rounded-full', SWATCH[item.color])} />
+      <span aria-hidden className={cn('w-1 shrink-0 rounded-full eink:bg-r-ink', SWATCH[item.color])} />
       <div className="min-w-0 flex-1">
         <span className="sr-only">{t(HIGHLIGHT_OF[item.color])} </span>
         <p
@@ -306,7 +306,7 @@ function Entry({
               data-key={item.key}
               preload={false}
               onClick={onNavigate}
-              className="mr-1 inline-flex min-h-9 items-center rounded-full bg-r-accent/12 px-2.5 text-[12px] font-medium text-r-accent transition hover:bg-r-accent/20"
+              className="mr-1 inline-flex min-h-9 items-center rounded-full bg-r-accent/12 px-2.5 text-[12px] font-medium text-r-accent transition hover:bg-r-accent/20 eink:bg-r-paper eink:ring-1 eink:ring-r-ink"
             >
               {pageLabelText(i18n, item.place.label)}
             </AppLink>

@@ -50,7 +50,7 @@ const providerFor = (setup: Setup | null): AiProvider => (setup?.signedIn ? setu
 const action =
   'inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-[14px] font-semibold transition focus-visible:outline-2 focus-visible:outline-r-accent'
 const primary = cn(action, 'bg-r-accent text-r-paper hover:brightness-105')
-const secondary = cn(action, 'border border-r-line text-r-ink hover:bg-r-line/60')
+const secondary = cn(action, 'border border-r-line text-r-ink hover:bg-r-line/60 eink:hover:bg-transparent')
 const textLink =
   'font-medium text-r-accent underline decoration-r-accent/40 underline-offset-2 hover:decoration-r-accent'
 const tabClass =
@@ -698,7 +698,7 @@ function CardBody({
       <Close
         data-testid="lookup-close"
         aria-label={t`Close`}
-        className="grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-r-line"
+        className="grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-r-line eink:hover:bg-transparent"
       >
         <X className="size-5" aria-hidden />
       </Close>

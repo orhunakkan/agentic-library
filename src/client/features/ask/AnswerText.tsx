@@ -60,7 +60,10 @@ function Inlines({
         return <strong key={key}>{inline.text}</strong>
       case 'code':
         return (
-          <code key={key} className="rounded bg-r-line/50 px-1 py-px font-mono text-[0.9em]">
+          <code
+            key={key}
+            className="rounded bg-r-line/50 px-1 py-px font-mono text-[0.9em] eink:bg-transparent eink:ring-1 eink:ring-r-ink"
+          >
             {inline.text}
           </code>
         )
@@ -84,7 +87,7 @@ function BlockView({
 }) {
   if (block.kind === 'code') {
     return (
-      <pre className="overflow-x-auto rounded-lg bg-r-line/40 px-3 py-2.5 font-mono text-[12.5px] leading-relaxed">
+      <pre className="overflow-x-auto rounded-lg bg-r-line/40 eink:bg-transparent eink:ring-1 eink:ring-r-ink px-3 py-2.5 font-mono text-[12.5px] leading-relaxed">
         <code>{block.text}</code>
       </pre>
     )

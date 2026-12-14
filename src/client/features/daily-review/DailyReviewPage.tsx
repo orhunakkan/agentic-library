@@ -244,7 +244,7 @@ function ReviewCard({
       aria-label={title ? t`From ${title}` : t`A highlight`}
     >
       <div className="flex gap-3">
-        <span aria-hidden className={cn('w-1 shrink-0 rounded-full', SWATCH[item.color])} />
+        <span aria-hidden className={cn('w-1 shrink-0 rounded-full eink:bg-r-ink', SWATCH[item.color])} />
         <div className="min-w-0 flex-1">
           <span className="sr-only">{t`${colour} highlight:`} </span>
           <blockquote className="font-serif text-[18px] leading-relaxed whitespace-pre-line text-ink [overflow-wrap:anywhere]">

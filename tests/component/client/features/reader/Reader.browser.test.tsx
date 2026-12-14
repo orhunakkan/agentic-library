@@ -1300,6 +1300,8 @@ describe('Reader’s justified text', () => {
 describe('Reader’s e-ink display', () => {
   beforeEach(() => {
     savePrefs({ eink: true })
+    /** As the boot script does before the page is first drawn. */
+    document.documentElement.setAttribute('data-reader-eink', 'on')
   })
   afterEach(() => {
     document.documentElement.removeAttribute('data-reader-eink')
@@ -1322,6 +1324,17 @@ describe('Reader’s e-ink display', () => {
     expect(getComputedStyle(turned.element()).opacity).toBe('1')
     await new Promise((resolve) => setTimeout(resolve, 400))
     expect(getComputedStyle(turned.element()).transform).toBe('none')
+  })
+
+  it('keeps the contents panel on the page at once as the pages turn, not smoothly', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    const scrolled = vi.spyOn(HTMLElement.prototype, 'scrollTo')
+    await mountReader()
+    await expect.element(words('h1')).toBeVisible()
+    await userEvent.keyboard('{ArrowRight}')
+    await expect.element(words('h2')).toBeVisible()
+    expect(scrolled).toHaveBeenCalled()
+    for (const [options] of scrolled.mock.calls) expect(options).toMatchObject({ behavior: 'auto' })
   })
 
   it('moves a screen on PageDown at once, not smoothly', async () => {
@@ -1375,6 +1388,20 @@ describe('Reader’s e-ink display', () => {
     expect(getComputedStyle(tile).minHeight, 'a settings tile').toBe(`${least}px`)
     const step = settingsDialog.getByRole('button', { name: 'Increase font size' }).element()
     expect(step.getBoundingClientRect().height, 'Increase font size').toBe(least)
+  })
+
+  it('gives the phone bar room for its larger buttons and their focus rings, and lets it scroll sideways when full', async () => {
+    withAppCss()
+    await page.viewport(PHONE.width, PHONE.height)
+    await mountReader()
+    const button = settingsButton('phone').element()
+    const bar = button.closest('[data-chrome]')
+    if (!bar) throw new Error('No phone bar')
+    const [barBox, buttonBox] = [bar.getBoundingClientRect(), button.getBoundingClientRect()]
+    /** The focus outline is 2px, 2px out from the button. */
+    expect(buttonBox.top - barBox.top, 'room above').toBeGreaterThanOrEqual(4)
+    expect(barBox.bottom - 1 - buttonBox.bottom, 'room below, inside the bar’s line').toBeGreaterThanOrEqual(4)
+    expect(getComputedStyle(bar).overflowX).toBe('auto')
   })
 
   it('underlines a saved highlight instead of filling it', async () => {

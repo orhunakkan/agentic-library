@@ -69,7 +69,7 @@ export function scoreText(chapter: QuizChapterView): MessageDescriptor {
 }
 
 const textButton =
-  'inline-flex min-h-9 items-center rounded-full px-3 text-[13px] text-r-muted transition hover:bg-r-line/60 hover:text-r-ink'
+  'inline-flex min-h-9 items-center rounded-full px-3 text-[13px] text-r-muted transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink'
 
 /**
  * "Your quizzes in this book": the latest score on each chapter the reader was quizzed on, marking the ones worth
@@ -157,7 +157,7 @@ export function QuizResults({
                       disabled={busy}
                       aria-label={t`Quiz me on what I missed in ${name}`}
                       data-testid="ask-quiz-follow-up"
-                      className="mt-1.5 -ml-3 inline-flex min-h-9 items-center rounded-full px-3 text-[13px] font-medium text-r-accent transition hover:bg-r-line/60 disabled:opacity-50"
+                      className="mt-1.5 -ml-3 inline-flex min-h-9 items-center rounded-full px-3 text-[13px] font-medium text-r-accent transition hover:bg-r-line/60 eink:hover:bg-transparent disabled:opacity-50"
                     >
                       {t`Quiz me on what I missed`}
                     </button>

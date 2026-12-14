@@ -17,7 +17,8 @@ type Loaded =
   | { state: 'failed' }
   | { state: 'ready'; note: EditorNote | null; pageColor: PageColorChoice }
 
-const HEADER_BUTTON = 'grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-r-line/60'
+const HEADER_BUTTON =
+  'grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-r-line/60 eink:hover:bg-transparent'
 
 /** Closes the reader's handwritten notes panel, from its list or from a note in it. */
 export function ClosePanelButton({ onClose }: { onClose: () => void }) {

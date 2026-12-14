@@ -368,7 +368,7 @@ function SearchResults({ hits, more, filter }: Pick<SearchData, 'hits' | 'more' 
             data-testid="my-highlights-hit"
             data-key={hit.id}
           >
-            <span aria-hidden className={cn('w-1 shrink-0 rounded-full', SWATCH[hit.color])} />
+            <span aria-hidden className={cn('w-1 shrink-0 rounded-full eink:bg-r-ink', SWATCH[hit.color])} />
             <div className="min-w-0 flex-1 text-[14.5px]">
               <HighlightBody color={hit.color} text={hit.text} note={hit.note} tags={hit.tags} />
               <p className="mt-2 text-[13.5px] text-muted">
@@ -590,7 +590,7 @@ function HighlightList({
           data-testid="my-highlights-item"
           data-key={highlight.id}
         >
-          <span aria-hidden className={cn('w-1 shrink-0 rounded-full', SWATCH[highlight.color])} />
+          <span aria-hidden className={cn('w-1 shrink-0 rounded-full eink:bg-r-ink', SWATCH[highlight.color])} />
           <div className="min-w-0 flex-1 text-[14.5px]">
             <HighlightBody color={highlight.color} text={highlight.text} note={highlight.note} tags={highlight.tags} />
             {highlight.status === 'missing' && (

@@ -1,6 +1,7 @@
 import '~/client/styles/app.css'
-import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
+import { beforeEach, describe, expect, it, type MockInstance, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
+import { SiteMotion } from '~/client/components/SiteMotion'
 import { Route } from '~/routes/library/$series/$book'
 import type { JournalSummaryState } from '~/shared/book-journal/contract'
 import { buildBookPage } from '~/shared/content/book-page'
@@ -274,6 +275,23 @@ describe('a catalogue book’s audiobook', () => {
     expect(router.state.location.search).toEqual({ tab: 'audio' })
     await userEvent.click(listen)
     expect(played).toEqual(['/audio/essays/1.mp3'])
+  })
+})
+
+describe('a catalogue book’s page on an e-ink display', () => {
+  it('jumps to the audiobook on Listen at once, not smoothly', async () => {
+    document.documentElement.setAttribute('data-reader-eink', 'on')
+    onTestFinished(() => document.documentElement.removeAttribute('data-reader-eink'))
+    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView')
+    await mountRoute(
+      Route,
+      '/library/$series/$book',
+      { sourceUrl: null },
+      { url: '/library/emerson/essays', context: SIGNED_OUT, wrap: (ui) => <SiteMotion>{withPlayer(ui)}</SiteMotion> },
+    )
+    await userEvent.click(main.getByRole('button', { name: 'Listen' }))
+    await expect.poll(() => scrolled.mock.calls.length).toBeGreaterThan(0)
+    expect(scrolled).toHaveBeenLastCalledWith(expect.objectContaining({ behavior: 'auto' }))
   })
 })
 

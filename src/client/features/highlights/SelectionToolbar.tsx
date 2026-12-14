@@ -208,7 +208,7 @@ export function SelectionToolbar({
 
   if (!spot) return null
   const button =
-    'inline-flex h-10 min-w-0 items-center justify-center gap-2 rounded-full px-3.5 max-[559px]:gap-1.5 max-[559px]:px-2.5 font-sans text-[13.5px] font-medium text-r-ink transition hover:bg-r-line/60 focus-visible:outline-2 focus-visible:outline-r-accent disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent'
+    'inline-flex h-10 min-w-0 items-center justify-center gap-2 rounded-full px-3.5 max-[559px]:gap-1.5 max-[559px]:px-2.5 font-sans text-[13.5px] font-medium text-r-ink transition hover:bg-r-line/60 eink:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-r-accent disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent'
   const keep = (e: React.MouseEvent) => e.preventDefault()
   const passage = spot.passage
   const path = spot.path ?? ''

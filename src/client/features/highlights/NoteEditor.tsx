@@ -101,7 +101,7 @@ export function NoteEditor({
           type="button"
           data-testid="note-cancel"
           onClick={onCancel}
-          className="inline-flex h-9 items-center rounded-full px-3 text-[13px] text-r-muted transition hover:bg-r-line/60 hover:text-r-ink"
+          className="inline-flex h-9 items-center rounded-full px-3 text-[13px] text-r-muted transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink"
         >
           {t`Cancel`}
         </button>

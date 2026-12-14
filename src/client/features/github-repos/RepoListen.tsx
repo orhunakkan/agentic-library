@@ -1,5 +1,6 @@
 import { useLingui } from '@lingui/react/macro'
 import { AudioLines, Pause } from 'lucide-react'
+import { useReducedMotionConfig } from 'motion/react'
 import { type RefObject, useCallback, useEffect } from 'react'
 import { rangeFor, readPage } from '~/client/features/highlights/dom-text'
 import { paintSpeaking } from '~/client/features/highlights/paint'
@@ -35,6 +36,8 @@ export function useRepoListen(
 
   const here = key !== null && readAloud?.book?.slug === key
   const utterance = here ? (readAloud?.utterance ?? null) : null
+  /** At once when the device asks for reduced motion, or on an e-ink display, as the site's MotionConfig says. */
+  const reduce = useReducedMotionConfig()
   useEffect(() => {
     const root = utterance ? previewRootIn(body.current) : null
     const range = root && utterance ? rangeFor(readPage(root), utterance.start, utterance.end) : null
@@ -42,8 +45,11 @@ export function useRepoListen(
     if (!range) return
     const rect = range.getBoundingClientRect()
     if (rect.top < 80 || rect.bottom > window.innerHeight - 160)
-      window.scrollBy({ top: rect.top + rect.height / 2 - window.innerHeight / 2, behavior: 'smooth' })
-  }, [body, utterance])
+      window.scrollBy({
+        top: rect.top + rect.height / 2 - window.innerHeight / 2,
+        behavior: reduce ? 'auto' : 'smooth',
+      })
+  }, [body, utterance, reduce])
   useEffect(() => () => paintSpeaking(null), [])
 
   const listenFrom = useCallback(

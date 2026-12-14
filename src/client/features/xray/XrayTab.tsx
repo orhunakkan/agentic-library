@@ -16,7 +16,7 @@ import { chaptersLabel, xrayProblemText } from './xray-view'
 const primary =
   'inline-flex min-h-11 items-center rounded-xl bg-r-accent px-5 text-[14.5px] font-semibold text-r-paper transition hover:brightness-105 disabled:opacity-60'
 const secondary =
-  'inline-flex min-h-10 items-center rounded-xl border border-r-line px-4 text-[13.5px] font-medium text-r-ink transition hover:bg-r-line/50'
+  'inline-flex min-h-10 items-center rounded-xl border border-r-line px-4 text-[13.5px] font-medium text-r-ink transition hover:bg-r-line/50 eink:hover:bg-transparent'
 const textButton = 'text-[13.5px] font-medium text-r-accent underline-offset-2 hover:underline'
 
 type Loaded = { state: 'loading' } | { state: 'failed'; problem: XrayProblem } | { state: 'ready'; data: XrayState }
@@ -233,7 +233,7 @@ function CurrentChapter({
   const addingCost = t`${plural(tokens, { one: 'Adding it sends about # token.', other: 'Adding it sends about # tokens.' })}`
   const canExtend = canAdd && !current.upToDate && !current.builtWhole
   return (
-    <div className="space-y-2 rounded-xl bg-r-paper/60 px-3 py-2.5">
+    <div className="space-y-2 rounded-xl bg-r-paper/60 eink:bg-r-paper px-3 py-2.5">
       <p data-testid="xray-current" className="text-[13px] leading-relaxed text-r-muted">
         {t(currentText(current))}
         {canExtend && ` ${addingCost}`}
@@ -307,7 +307,7 @@ export function XrayTab({
       {!data.canBuild && <Problem text={t(xrayProblemText('no_key', provider))} apiKeys />}
       {ended?.problem && <Problem text={t(xrayProblemText(ended.problem, provider, ended.retryAt, i18n.locale))} />}
       {progress ? (
-        <div className="flex items-center justify-between gap-3 rounded-xl bg-r-paper/60 px-3 py-2.5">
+        <div className="flex items-center justify-between gap-3 rounded-xl bg-r-paper/60 eink:bg-r-paper px-3 py-2.5">
           <p data-testid="xray-progress" role="status" className="text-[14px] font-medium tabular">
             {t`Chapter ${chapter} of ${total}`}
           </p>

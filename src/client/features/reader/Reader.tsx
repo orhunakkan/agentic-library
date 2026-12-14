@@ -603,7 +603,7 @@ export function Reader({
     <button
       type="button"
       data-testid="reader-settings"
-      className="inline-flex h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper/90 px-3.5 text-[13.5px] text-r-ink shadow-sm backdrop-blur transition hover:border-r-accent/50 eink:h-12"
+      className="inline-flex h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper/90 eink:bg-r-paper px-3.5 text-[13.5px] text-r-ink shadow-sm backdrop-blur transition hover:border-r-accent/50 eink:h-12"
     >
       <span className="font-serif text-[16px]" aria-hidden>
         {t({
@@ -692,7 +692,7 @@ export function Reader({
 
       <div
         data-chrome
-        className="sticky top-[var(--site-nav-h)] z-30 flex h-12 items-center gap-1 border-b border-r-line bg-r-page/92 px-2 backdrop-blur-md min-[900px]:hidden"
+        className="sticky top-[var(--site-nav-h)] z-30 flex h-12 items-center gap-1 border-b border-r-line bg-r-page/92 eink:bg-r-page px-2 backdrop-blur-md min-[900px]:hidden eink:h-[57px] eink:overflow-x-auto eink:[scrollbar-width:none]"
       >
         <IconButton label={t`Contents`} data-testid="reader-contents" onClick={openContents} expanded={tocOpen}>
           <List className="size-5" />
@@ -736,7 +736,7 @@ export function Reader({
               setTocTab('contents')
               update({ sidebarHidden: false })
             }}
-            className="fixed top-[calc(var(--site-nav-h)+16px)] left-4 z-20 hidden h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper/90 px-3.5 text-[13.5px] shadow-sm backdrop-blur transition hover:border-r-accent/50 eink:h-12 min-[900px]:rail-hidden:inline-flex"
+            className="fixed top-[calc(var(--site-nav-h)+16px)] left-4 z-20 hidden h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper/90 eink:bg-r-paper px-3.5 text-[13.5px] shadow-sm backdrop-blur transition hover:border-r-accent/50 eink:h-12 min-[900px]:rail-hidden:inline-flex"
           >
             <List className="size-4" aria-hidden />
             {t`Contents`}
@@ -766,7 +766,7 @@ export function Reader({
               type="button"
               data-testid="reader-exit-fullscreen"
               onClick={toggleFullscreen}
-              className="fixed top-4 right-4 z-40 inline-flex h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper/90 px-3.5 text-[13.5px] shadow-sm backdrop-blur transition hover:border-r-accent/50 eink:h-12"
+              className="fixed top-4 right-4 z-40 inline-flex h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper/90 eink:bg-r-paper px-3.5 text-[13.5px] shadow-sm backdrop-blur transition hover:border-r-accent/50 eink:h-12"
             >
               <Minimize className="size-4" aria-hidden />
               {t`Exit fullscreen`}
@@ -991,7 +991,7 @@ function OfflineChip() {
     <span
       data-chrome
       data-testid="reader-offline"
-      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-r-line bg-r-paper/90 px-3 text-[13px] font-medium text-r-muted"
+      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-r-line bg-r-paper/90 eink:bg-r-paper px-3 text-[13px] font-medium text-r-muted"
     >
       <CloudOff className="size-4" aria-hidden />
       {t`Offline`}
@@ -1512,7 +1512,7 @@ function LoadingBar({ shows }: { shows: () => boolean }) {
   if (!show) return null
   return (
     <div
-      className="fixed inset-x-0 top-0 z-[100] h-[2px] overflow-hidden bg-r-accent/15"
+      className="fixed inset-x-0 top-0 z-[100] h-[2px] overflow-hidden bg-r-accent/15 eink:bg-transparent"
       role="progressbar"
       data-testid="reader-loading"
       aria-label={t`Loading page`}

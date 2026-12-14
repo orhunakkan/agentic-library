@@ -82,7 +82,7 @@ export function BottomBar({
       aria-label={t`Page navigation`}
       data-testid="reader-page-nav"
       data-chrome
-      className="fixed right-0 left-0 z-40 h-[60px] border-t border-r-line bg-r-page/92 backdrop-blur-[14px] min-[900px]:rail-shown:left-[288px] min-[900px]:ask-open:right-[380px]"
+      className="fixed right-0 left-0 z-40 h-[60px] border-t border-r-line bg-r-page/92 eink:bg-r-page backdrop-blur-[14px] min-[900px]:rail-shown:left-[288px] min-[900px]:ask-open:right-[380px]"
       style={{ bottom: 'var(--player-h)' }}
     >
       <div
@@ -232,7 +232,7 @@ function PageLink({
 
 export function SideArrows({ view, turnPage }: { view: ReaderView; turnPage: (direction: Direction) => void }) {
   const cls =
-    'fixed top-1/2 z-30 hidden size-14 eink:size-16 -translate-y-1/2 place-items-center rounded-full border border-r-line bg-r-paper/70 text-r-ink shadow-sm backdrop-blur-md transition hover:border-r-accent/50 hover:bg-r-paper disabled:pointer-events-none disabled:opacity-0 min-[1280px]:grid min-[1000px]:rail-hidden:grid min-[1000px]:fullscreen:grid min-[900px]:ask-open:hidden! scroll-mode:hidden!'
+    'fixed top-1/2 z-30 hidden size-14 eink:size-16 -translate-y-1/2 place-items-center rounded-full border border-r-line bg-r-paper/70 eink:bg-r-paper text-r-ink shadow-sm backdrop-blur-md transition hover:border-r-accent/50 hover:bg-r-paper disabled:pointer-events-none disabled:opacity-0 min-[1280px]:grid min-[1000px]:rail-hidden:grid min-[1000px]:fullscreen:grid min-[900px]:ask-open:hidden! scroll-mode:hidden!'
   const { i18n } = useLingui()
   const { prev, next } = view.nav
   /** The left arrow clears the Contents rail beside the page; in a right-to-left book it is the next one. */

@@ -9,7 +9,7 @@ import type { AskState } from './AskPanel'
 import { threadMeta } from './history'
 
 const textButton =
-  'inline-flex min-h-9 items-center rounded-full px-3 text-[13px] font-medium transition hover:bg-r-line/60 disabled:opacity-50'
+  'inline-flex min-h-9 items-center rounded-full px-3 text-[13px] font-medium transition hover:bg-r-line/60 eink:hover:bg-transparent disabled:opacity-50'
 
 /** The switch that keeps Ask conversations in the account, as History and the one-time offer both show it. */
 export function KeepSwitch({
@@ -125,7 +125,7 @@ export function AskHistory({ ask, onClose }: { ask: AskState; onClose: () => voi
           onClick={onClose}
           aria-label={t`Back to the conversation`}
           data-testid="ask-history-back"
-          className="-ml-2 grid size-9 shrink-0 place-items-center rounded-full transition hover:bg-r-line/60"
+          className="-ml-2 grid size-9 shrink-0 place-items-center rounded-full transition hover:bg-r-line/60 eink:hover:bg-transparent"
         >
           <ArrowLeft className="size-4.5" aria-hidden />
         </button>
@@ -301,7 +301,7 @@ function ThreadRow({
             onClick={onOpen}
             aria-current={open || undefined}
             data-testid="ask-history-open"
-            className="min-w-0 flex-1 rounded-xl px-3.5 py-2.5 text-left transition hover:bg-r-line/40"
+            className="min-w-0 flex-1 rounded-xl px-3.5 py-2.5 text-left transition hover:bg-r-line/40 eink:hover:bg-transparent"
           >
             <span className="block text-[14px] leading-snug [overflow-wrap:anywhere]">{summary.title}</span>
             <span className="mt-0.5 block text-[12px] text-r-muted">
@@ -318,7 +318,7 @@ function ThreadRow({
             }}
             aria-label={t`Delete “${title}”`}
             data-testid="ask-history-delete"
-            className="m-1 grid size-9 shrink-0 place-items-center rounded-full text-r-muted transition hover:bg-r-line/60 hover:text-r-ink"
+            className="m-1 grid size-9 shrink-0 place-items-center rounded-full text-r-muted transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink"
           >
             <Trash2 className="size-4" aria-hidden />
           </button>

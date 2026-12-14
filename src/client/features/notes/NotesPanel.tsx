@@ -35,7 +35,8 @@ let sessions = 0
 /** The panel's view of one note, opened afresh. */
 export const panelViewOf = (view: PanelNoteView): PanelView => ({ ...view, session: ++sessions })
 
-const ROW = 'flex min-h-11 items-center gap-3 rounded-lg px-2 py-1.5 transition hover:bg-r-line/40'
+const ROW =
+  'flex min-h-11 items-center gap-3 rounded-lg px-2 py-1.5 transition hover:bg-r-line/40 eink:hover:bg-transparent'
 
 /**
  * A note's name, its title or the day it was made, and for a note on a highlight the first line of the passage, marked

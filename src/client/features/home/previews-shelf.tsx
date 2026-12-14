@@ -15,7 +15,8 @@ import {
 import { Chip, PreviewCard } from './previews'
 import { BOOK_FILE, CHAPTER_COUNT, FLASHCARD, HIGHLIGHTS, label } from './sample'
 
-const DOT = { yellow: 'bg-r-hl-yellow', pink: 'bg-r-hl-pink' } as const
+/** Black on e-ink, where every highlight colour is white. */
+const DOT = { yellow: 'bg-r-hl-yellow eink:bg-r-ink', pink: 'bg-r-hl-pink eink:bg-r-ink' } as const
 
 /** The reader themes the settings card shows: three tiles in one row, however many themes the reader offers. */
 const PREVIEW_THEMES: readonly ReaderTheme[] = ['light', 'sepia', 'dark']

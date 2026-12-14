@@ -152,7 +152,7 @@ export function HighlightFilters({
             pressed={filter.color === color}
             onClick={(event) => pick(event, { ...filter, color })}
           >
-            <span aria-hidden className={cn('size-3 rounded-full ring-1 ring-ink/15', SWATCH[color])} />
+            <span aria-hidden className={cn('size-3 rounded-full ring-1 ring-ink/15 eink:bg-r-ink', SWATCH[color])} />
             {t(COLOR_MESSAGES[color])}
           </Chip>
         ))}

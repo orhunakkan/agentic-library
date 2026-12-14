@@ -1,6 +1,6 @@
 import '~/client/styles/app.css'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { HighlightPopover } from '~/client/features/highlights/HighlightPopover'
 import { customTokens, THEME_TOKENS } from '~/client/features/reader/custom-theme'
 import { Page } from '~/client/features/reader/Page'
@@ -176,6 +176,13 @@ function shownShadowColors(element: Element): string[] {
   return colors.filter((color) => !/^rgba\(.*,\s*0\)$/.test(color))
 }
 
+/**
+ * Waits until nothing on the page is animating. On e-ink every change of style transitions in 1ms, a popup's move to its
+ * place among them, so for the frame a popup appears or moves in it is still on its way, where axe can take the dialog
+ * for hidden and its focus guards for focusable. The reader sees it only once it has arrived.
+ */
+const settled = () => expect.poll(() => document.getAnimations().length).toBe(0)
+
 describe('the reader’s e-ink display', () => {
   /** Puts the theme on the page with the e-ink display on over it, as the Reader does, until the test finishes. */
   async function showEink(theme: string, tone: Tone) {
@@ -208,19 +215,15 @@ describe('the reader’s e-ink display', () => {
       await popup.mount('warm', { ...DEFAULT_PREFS, theme: theme as ReaderPrefs['theme'], eink: true })
       const popupElement = page.getByTestId(popup.testId)
       await expect.element(popupElement).toBeVisible()
-      /**
-       * Every change of style transitions in 1ms on e-ink, the popup's move to its place among them, so for the frame it
-       * appears in it is still at the window's corner, where axe takes the dialog for hidden and its focus guards for
-       * focusable. The reader sees it only once it has arrived.
-       */
-      await expect.poll(() => document.getAnimations().length).toBe(0)
+      await settled()
       expect(getComputedStyle(popupElement.element()).backgroundColor).toBe('rgb(255, 255, 255)')
       expect(getComputedStyle(popupElement.element()).color).toBe('rgb(0, 0, 0)')
+      await settled()
       await expectNoAxeViolations(document.body)
     })
   })
 
-  it('takes the shadows and the frosted glass off the page and its bar', async () => {
+  it('takes the shadows and the frosted glass off the page, and leaves its bar opaque white', async () => {
     await showEink('light', 'default')
     await mountReaderPage()
     await expect.element(page.getByTestId('reader-page-dots')).toBeVisible()
@@ -228,15 +231,88 @@ describe('the reader’s e-ink display', () => {
     const bar = document.querySelector('[data-reader] .backdrop-blur-\\[14px\\]')
     if (!bar) throw new Error('No frosted bar on the page')
     expect(getComputedStyle(bar).backdropFilter).toBe('none')
+    expect(getComputedStyle(bar).backgroundColor, 'no text shows through it').toBe('rgb(255, 255, 255)')
   })
 
-  it('keeps the ring round the chosen highlight colour, as rings show state', async () => {
+  it('takes the shadows off every page, as a popup outside the reader casts one too', async () => {
+    await showEink('light', 'default')
+    await mountAt('/library', <div className="rounded-xl shadow-sm" data-testid="outside" />)
+    expect(shownShadowColors(page.getByTestId('outside').element())).toEqual([])
+  })
+
+  it('tells the marks apart: a highlight, one with a note, the open one, an arrival and the words read aloud', async () => {
+    await showEink('light', 'default')
+    await mountAt('/read/essays/history/2', <p data-testid="text">Words to mark.</p>)
+    const text = page.getByTestId('text').element()
+    const mark = (name: string) => getComputedStyle(text, `::highlight(${name})`)
+    const transparent = 'rgba(0, 0, 0, 0)'
+    expect(mark('hl-green').textDecorationStyle).toBe('solid')
+    expect(mark('hl-green').backgroundColor).toBe(transparent)
+    expect(mark('hl-note').textDecorationStyle, 'a note’s dotted line').toBe('dotted')
+    expect(mark('hl-note').textUnderlineOffset, 'below the highlight’s line').not.toBe(
+      mark('hl-green').textUnderlineOffset,
+    )
+    for (const inverted of ['hl-active', 'hl-flash']) {
+      expect(mark(inverted).backgroundColor, inverted).toBe('rgb(0, 0, 0)')
+      expect(mark(inverted).color, inverted).toBe('rgb(255, 255, 255)')
+    }
+    expect(mark('ra-sentence').textDecorationStyle).toBe('dashed')
+    expect(mark('ra-sentence').backgroundColor).toBe(transparent)
+    expect(mark('ra-word').textDecorationStyle).toBe('solid')
+    expect(mark('ra-word').textDecorationThickness).toBe('3px')
+    expect(mark('ra-word').backgroundColor).toBe(transparent)
+  })
+
+  it('draws no grey behind a button under the pointer, which would leave its black text unreadable', async () => {
     await showEink('light', 'default')
     await POPUPS['highlight popover']?.mount('default')
-    await expect.poll(() => document.getAnimations().length).toBe(0)
-    const chosen = document.querySelector('input[data-key="yellow"] + span')
-    if (!chosen) throw new Error('No swatch for the chosen colour')
-    expect(shownShadowColors(chosen)).toContain('rgb(0, 0, 0)')
+    const copy = page.getByTestId('highlight-popover-copy')
+    await userEvent.hover(copy)
+    await settled()
+    expect(copy.element().matches(':hover')).toBe(true)
+    expect(getComputedStyle(copy.element()).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+    await expectNoAxeViolations(document.body)
+  })
+
+  it('shows an open gloss by a solid underline, not a grey fill', async () => {
+    await showEink('light', 'default')
+    await mountAt(
+      '/read/essays/history/2',
+      <button type="button" className="gloss" aria-expanded="true" data-testid="gloss">
+        logos
+      </button>,
+    )
+    const gloss = getComputedStyle(page.getByTestId('gloss').element())
+    expect(gloss.backgroundColor).toBe('rgba(0, 0, 0, 0)')
+    expect(gloss.textDecorationStyle).toBe('solid')
+  })
+
+  it('names each highlight colour in its popover, as the swatches are all white', async () => {
+    await showEink('light', 'default')
+    await POPUPS['highlight popover']?.mount('default')
+    await settled()
+    const yellow = page.getByText('Yellow', { exact: true })
+    await expect.element(yellow).toBeVisible()
+    await expect.element(page.getByText('Pink', { exact: true })).toBeVisible()
+    const chosen = yellow.element().closest('label')
+    if (!chosen) throw new Error('No label for yellow')
+    expect(getComputedStyle(chosen).backgroundColor, 'the chosen colour inverted').toBe('rgb(0, 0, 0)')
+    const other = page.getByText('Pink', { exact: true }).element().closest('label')
+    if (!other) throw new Error('No label for pink')
+    expect(getComputedStyle(other).backgroundColor).not.toBe('rgb(0, 0, 0)')
+    await settled()
+    await expectNoAxeViolations(document.body)
+  })
+
+  it('keeps rings, which show focus and what is chosen', async () => {
+    await showEink('light', 'default')
+    await mountAt(
+      '/read/essays/history/2',
+      <div data-reader>
+        <span className="ring-2 ring-r-ink" data-testid="ringed" />
+      </div>,
+    )
+    expect(shownShadowColors(page.getByTestId('ringed').element())).toEqual(['rgb(0, 0, 0)'])
   })
 
   it('stops transitions everywhere, not only in the reader', async () => {

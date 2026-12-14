@@ -139,13 +139,13 @@ function PageLink({
       preload={false}
       onClick={onNavigate}
       aria-current={here ? 'page' : undefined}
-      className="block min-w-0 flex-1 rounded-lg px-1.5 py-1 transition hover:bg-r-line/40"
+      className="block min-w-0 flex-1 rounded-lg px-1.5 py-1 transition hover:bg-r-line/40 eink:hover:bg-transparent"
     >
       <span className="flex flex-wrap items-center gap-1.5">
         <span className="text-[12.5px] font-semibold text-r-muted">
           {place.chapterIndex + 1}. {place.chapterTitle}
         </span>
-        <span className="inline-flex min-h-6 items-center rounded-full bg-r-accent/12 px-2 text-[12px] font-medium text-r-accent">
+        <span className="inline-flex min-h-6 items-center rounded-full bg-r-accent/12 px-2 text-[12px] font-medium text-r-accent eink:bg-r-paper eink:ring-1 eink:ring-r-ink">
           {place.label}
         </span>
         {tag}
@@ -188,7 +188,7 @@ function Entry({
         onClick={() => api.remove(item.key)}
         aria-label={label ? t`Remove bookmark, ${label}` : t`Remove bookmark`}
         title={t`Remove bookmark`}
-        className="grid size-11 shrink-0 place-items-center rounded-full text-r-muted transition hover:bg-r-line/60 hover:text-r-ink"
+        className="grid size-11 shrink-0 place-items-center rounded-full text-r-muted transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink"
       >
         <X className="size-4" aria-hidden />
       </button>
@@ -225,7 +225,7 @@ function VoiceEntry({
     })
   }
   const iconButton =
-    'grid size-11 shrink-0 place-items-center rounded-full text-r-muted transition hover:bg-r-line/60 hover:text-r-ink disabled:opacity-40'
+    'grid size-11 shrink-0 place-items-center rounded-full text-r-muted transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink disabled:opacity-40'
   return (
     <li
       data-testid="bookmark-listening-item"

@@ -8,7 +8,7 @@ import type { AskVoice } from './use-ask-voice'
 import { LOCAL_LINE, languageLine, onlineLine } from './voice-messages'
 
 const round =
-  'grid size-9 shrink-0 place-items-center rounded-full text-r-ink transition hover:bg-r-line/60 disabled:opacity-40'
+  'grid size-9 shrink-0 place-items-center rounded-full text-r-ink transition hover:bg-r-line/60 eink:hover:bg-transparent disabled:opacity-40'
 
 /** The Ask panel's on/off switches, here and the whole-book switch above the thread: the track, then its thumb. */
 export const switchRoot =
@@ -39,7 +39,10 @@ export function MicButton({ voice }: { voice: AskVoice }) {
         aria-pressed={listening}
         aria-label={listening ? t`Stop and send` : t`Ask by voice`}
         data-testid="ask-voice"
-        className={cn(round, listening && 'bg-r-accent/15 text-r-accent hover:bg-r-accent/20')}
+        className={cn(
+          round,
+          listening && 'bg-r-accent/15 text-r-accent hover:bg-r-accent/20 eink:bg-r-ink eink:text-r-paper',
+        )}
       >
         {listening ? <MicOff className="size-4.5" aria-hidden /> : <Mic className="size-4.5" aria-hidden />}
       </button>
@@ -88,7 +91,7 @@ function VoiceMenu({ voice }: { voice: AskVoice }) {
       <Popover.Trigger
         aria-label={t`Ask by voice settings`}
         data-testid="ask-voice-menu"
-        className="grid h-9 w-6 shrink-0 place-items-center rounded-full text-r-muted transition hover:bg-r-line/60 hover:text-r-ink data-popup-open:text-r-ink"
+        className="grid h-9 w-6 shrink-0 place-items-center rounded-full text-r-muted transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink data-popup-open:text-r-ink"
       >
         <ChevronDown className="size-3.5" aria-hidden />
       </Popover.Trigger>

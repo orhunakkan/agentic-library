@@ -41,7 +41,11 @@ function Item({
   return (
     <li className="py-3" data-testid="repo-highlight" data-key={item.key}>
       <div className="flex gap-2.5">
-        <span aria-hidden className={cn('mt-1.5 size-2.5 shrink-0 rounded-full', SWATCH[item.color])} title={color} />
+        <span
+          aria-hidden
+          className={cn('mt-1.5 size-2.5 shrink-0 rounded-full eink:bg-r-ink', SWATCH[item.color])}
+          title={color}
+        />
         <div className="min-w-0 flex-1">
           <p className="line-clamp-4 text-[14px] leading-relaxed whitespace-pre-line text-ink [overflow-wrap:anywhere]">
             <span className="sr-only">{t(HIGHLIGHT_OF[item.color])} </span>

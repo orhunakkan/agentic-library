@@ -68,7 +68,7 @@ export function NewReaderCard({ book, position }: { book: string; position: Page
           setSaved(false)
           setWriting(true)
         }}
-        className="inline-flex min-h-9 items-center rounded-full border border-r-line px-3 text-[13px] font-medium text-r-ink transition hover:bg-r-line/60"
+        className="inline-flex min-h-9 items-center rounded-full border border-r-line px-3 text-[13px] font-medium text-r-ink transition hover:bg-r-line/60 eink:hover:bg-transparent"
       >
         {t`New card`}
       </button>

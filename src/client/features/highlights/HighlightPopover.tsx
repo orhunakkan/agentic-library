@@ -74,7 +74,7 @@ export function HighlightPopover({
 
   const open = item !== null && rect !== null
   const action =
-    'flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-[14px] text-r-ink transition hover:bg-r-line/60'
+    'flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-[14px] text-r-ink transition hover:bg-r-line/60 eink:hover:bg-transparent'
   return (
     <Popover.Root
       open={open}
@@ -106,12 +106,12 @@ export function HighlightPopover({
                   <legend className="eyebrow mb-2 text-r-muted">
                     <Trans>Colour</Trans>
                   </legend>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     {HIGHLIGHT_COLORS.map((color) => (
                       <label
                         key={color}
                         title={t(COLOR_MESSAGES[color])}
-                        className="relative grid size-11 place-items-center"
+                        className="relative grid size-11 place-items-center eink:h-12 eink:w-auto eink:rounded-full eink:border eink:border-r-ink eink:px-3 eink:has-[:checked]:bg-r-ink eink:has-[:checked]:text-r-paper eink:has-[:focus-visible]:outline-2 eink:has-[:focus-visible]:outline-offset-2 eink:has-[:focus-visible]:outline-r-ink"
                       >
                         <input
                           type="radio"
@@ -126,11 +126,14 @@ export function HighlightPopover({
                         <span
                           aria-hidden
                           className={cn(
-                            'size-7 rounded-full border border-r-ink/20 transition peer-checked:ring-2 peer-checked:ring-r-ink peer-checked:ring-offset-2 peer-checked:ring-offset-r-paper peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-r-accent',
+                            'size-7 rounded-full border border-r-ink/20 transition peer-checked:ring-2 peer-checked:ring-r-ink peer-checked:ring-offset-2 peer-checked:ring-offset-r-paper peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-r-accent eink:hidden',
                             SWATCH[color],
                           )}
                         />
-                        <span className="sr-only">{t(COLOR_MESSAGES[color])}</span>
+                        {/** On e-ink, where every swatch is white, the colour is named on the page instead. */}
+                        <span className="sr-only eink:not-sr-only eink:text-[13px] eink:font-medium">
+                          {t(COLOR_MESSAGES[color])}
+                        </span>
                       </label>
                     ))}
                   </div>

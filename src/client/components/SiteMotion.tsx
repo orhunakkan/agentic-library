@@ -1,4 +1,4 @@
-import { MotionConfig } from 'motion/react'
+import { MotionConfig, MotionGlobalConfig } from 'motion/react'
 import { useEffect, useState } from 'react'
 
 const einkOn = () => document.documentElement.getAttribute('data-reader-eink') === 'on'
@@ -12,11 +12,23 @@ function useEinkDisplay(): boolean {
   const [eink, setEink] = useState(() => typeof document !== 'undefined' && einkOn())
   useEffect(() => {
     const root = document.documentElement
-    const sync = () => setEink(einkOn())
+    const before = MotionGlobalConfig.skipAnimations
+    /**
+     * Motion reads MotionConfig's settings when it creates an element, so what is already on the page when the setting
+     * turns on would keep animating; its global setting is read as each animation starts, and reaches those too.
+     */
+    const sync = () => {
+      const on = einkOn()
+      MotionGlobalConfig.skipAnimations = on
+      setEink(on)
+    }
     sync()
     const observer = new MutationObserver(sync)
     observer.observe(root, { attributes: true, attributeFilter: ['data-reader-eink'] })
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      MotionGlobalConfig.skipAnimations = before
+    }
   }, [])
   return eink
 }

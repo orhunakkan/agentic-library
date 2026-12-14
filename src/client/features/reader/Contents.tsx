@@ -2,6 +2,7 @@ import { Drawer } from '@base-ui/react/drawer'
 import { Tabs } from '@base-ui/react/tabs'
 import { useLingui } from '@lingui/react/macro'
 import { ArrowLeft, Bookmark, BookUser, ChevronsLeft, Highlighter, List, X } from 'lucide-react'
+import { useReducedMotionConfig } from 'motion/react'
 import { useEffect, useRef } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { cn } from '~/client/lib/cn'
@@ -105,6 +106,8 @@ export function TocPanel({
   const listRef = useRef<HTMLElement>(null)
   const tab = highlights === null || (chosen === 'xray' && xray === null) ? 'contents' : chosen
 
+  /** At once when the device asks for reduced motion, or on an e-ink display, as the site's MotionConfig says. */
+  const reduce = useReducedMotionConfig()
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-centre per page.
   useEffect(() => {
     const list = listRef.current
@@ -114,7 +117,7 @@ export function TocPanel({
       list.querySelector<HTMLElement>('[aria-current="page"]')
     if (!active) return
     const top = active.offsetTop - list.clientHeight / 2 + active.clientHeight / 2
-    list.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
+    list.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' })
   }, [view.canonicalPath, tab])
 
   return (
@@ -135,7 +138,7 @@ export function TocPanel({
             onClick={onCollapse}
             aria-label={t`Hide contents panel`}
             title={t`Hide contents panel`}
-            className="grid size-11 shrink-0 place-items-center rounded-full text-r-muted transition hover:bg-r-line/60 hover:text-r-ink eink:size-12"
+            className="grid size-11 shrink-0 place-items-center rounded-full text-r-muted transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink eink:size-12"
           >
             <ChevronsLeft className="size-4" />
           </button>
@@ -146,7 +149,7 @@ export function TocPanel({
             data-testid="contents-close"
             onClick={onClose}
             aria-label={t`Close`}
-            className="grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-r-line/60 eink:size-12"
+            className="grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-r-line/60 eink:hover:bg-transparent eink:size-12"
           >
             <X className="size-5" />
           </button>

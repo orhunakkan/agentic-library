@@ -42,13 +42,13 @@ function MentionList({ mentions, onNavigate }: { mentions: Mentions; onNavigate?
             data-testid="xray-mention"
             preload={false}
             onClick={onNavigate}
-            className="block rounded-lg px-2 py-1.5 text-[13px] leading-snug text-r-ink transition hover:bg-r-line/50"
+            className="block rounded-lg px-2 py-1.5 text-[13px] leading-snug text-r-ink transition hover:bg-r-line/50 eink:hover:bg-transparent"
           >
             <span className="mr-1.5 font-medium text-r-accent">{mention.label}</span>
             {mention.snippet.map((part, i) =>
               part.hit ? (
                 // biome-ignore lint/suspicious/noArrayIndexKey: a snippet's parts never move.
-                <mark key={i} className="rounded-sm bg-r-accent/15 px-0.5 text-r-ink">
+                <mark key={i} className="rounded-sm bg-r-accent/15 px-0.5 text-r-ink eink:bg-r-ink eink:text-r-paper">
                   {part.text}
                 </mark>
               ) : (
@@ -104,14 +104,14 @@ function Entry({
   }, [open, positionKey, book, entry.name])
   const toggle = () => setOpen(!open)
   return (
-    <li data-testid="xray-entry" className="rounded-xl bg-r-paper/60">
+    <li data-testid="xray-entry" className="rounded-xl bg-r-paper/60 eink:bg-r-paper">
       <button
         type="button"
         data-testid="xray-entry-toggle"
         aria-expanded={open}
         aria-controls={id}
         onClick={toggle}
-        className="flex w-full items-start gap-2 rounded-xl px-3 py-2.5 text-left transition hover:bg-r-line/40"
+        className="flex w-full items-start gap-2 rounded-xl px-3 py-2.5 text-left transition hover:bg-r-line/40 eink:hover:bg-transparent"
       >
         <span className="min-w-0 flex-1">
           <span className="block text-[14px] font-semibold leading-snug text-r-ink">{entry.name}</span>

@@ -77,7 +77,7 @@ export function PagedContent({ blocks, footnotes, onFootnote, highlightRoot }: P
           data-key={inline.refId}
           onClick={() => onFootnote(inline.refId)}
           aria-label={footnoteLabel(inline.text)}
-          className="mx-0.5 inline-grid min-w-[1.35em] -translate-y-[0.45em] place-items-center rounded-[5px] bg-r-accent/12 px-1 align-baseline font-sans text-[0.62em] leading-[1.5] font-semibold text-r-accent transition hover:bg-r-accent hover:text-r-paper"
+          className="mx-0.5 inline-grid min-w-[1.35em] -translate-y-[0.45em] place-items-center rounded-[5px] bg-r-accent/12 px-1 align-baseline font-sans text-[0.62em] leading-[1.5] font-semibold text-r-accent transition hover:bg-r-accent hover:text-r-paper eink:bg-r-paper eink:ring-1 eink:ring-r-ink"
         >
           {inline.text}
         </button>

@@ -114,7 +114,7 @@ export function ReadElsewhere({
               aria-label="Dismiss"
               onClick={dismiss}
               data-testid="read-elsewhere-dismiss"
-              className="grid size-11 place-items-center rounded-full text-r-muted transition hover:bg-r-line/50 hover:text-r-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-r-accent"
+              className="grid size-11 place-items-center rounded-full text-r-muted transition hover:bg-r-line/50 eink:hover:bg-transparent hover:text-r-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-r-accent"
             >
               <X className="size-[18px]" aria-hidden />
             </button>

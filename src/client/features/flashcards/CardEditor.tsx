@@ -32,7 +32,7 @@ const LOOKS = {
     count: 'text-[12px] text-r-muted',
     over: 'text-[12px] font-medium text-r-emph',
     save: 'bg-r-accent text-r-paper hover:brightness-105',
-    cancel: 'text-r-muted hover:bg-r-line/60 hover:text-r-ink',
+    cancel: 'text-r-muted hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink',
     problem: 'text-[13px] text-r-ink',
   },
 } as const

@@ -99,7 +99,7 @@ export function HistoryOffer({
           type="button"
           onClick={dismiss}
           data-testid="ask-history-offer-dismiss"
-          className="-ml-3 inline-flex min-h-9 items-center rounded-full px-3 text-[13px] font-medium transition hover:bg-r-line/60"
+          className="-ml-3 inline-flex min-h-9 items-center rounded-full px-3 text-[13px] font-medium transition hover:bg-r-line/60 eink:hover:bg-transparent"
         >
           {t`Not now`}
         </button>

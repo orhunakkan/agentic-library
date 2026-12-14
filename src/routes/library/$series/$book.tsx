@@ -3,6 +3,7 @@ import { msg, plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { BookOpen, Headphones, Pause, Play } from 'lucide-react'
+import { useReducedMotionConfig } from 'motion/react'
 import { useMemo, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { BackLink } from '~/client/components/BackLink'
@@ -58,6 +59,8 @@ function BookPage() {
   const { tab } = Route.useSearch()
   const navigate = useNavigate({ from: '/library/$series/$book' })
   const player = usePlayer()
+  /** At once when the device asks for reduced motion, or on an e-ink display, as the site's MotionConfig says. */
+  const reduce = useReducedMotionConfig()
   const { meta, audio } = page
   const showAudio = tab === 'audio' && audio !== null
 
@@ -69,7 +72,7 @@ function BookPage() {
     const first = audio?.episodes[0]
     if (audio && first && player.book?.slug !== meta.slug) player.play(audio.book, audio.episodes, first.id)
     requestAnimationFrame(() =>
-      document.getElementById('contents')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      document.getElementById('contents')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }),
     )
   }
 

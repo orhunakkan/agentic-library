@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
+import { SiteMotion } from '~/client/components/SiteMotion'
 import { ToastProvider } from '~/client/components/Toast'
 import { ListenButton } from '~/client/features/github-repos/RepoListen'
 import { RepoViewer } from '~/client/features/github-repos/RepoViewer'
@@ -154,6 +155,32 @@ describe('Listening to a repository’s Markdown file', () => {
     await open(code)
     await expect.element(page.getByTestId('repo-title')).toBeVisible()
     await expect.element(page.getByTestId('repo-listen')).not.toBeInTheDocument()
+  })
+})
+
+describe('Listening to a repository’s Markdown file on an e-ink display', () => {
+  it('brings the sentence read into view at once, not smoothly', async () => {
+    document.documentElement.setAttribute('data-reader-eink', 'on')
+    onTestFinished(() => document.documentElement.removeAttribute('data-reader-eink'))
+    await page.viewport(1280, 300)
+    const scrolled = vi.spyOn(window, 'scrollBy')
+    await mountAt(
+      `/account/repos/${REPO_ID}?path=docs/guide.md`,
+      <SiteMotion>
+        <ToastProvider>
+          <PlayerProvider>
+            <RepoViewer data={GUIDE} path="docs/guide.md" offline={null} />
+          </PlayerProvider>
+        </ToastProvider>
+      </SiteMotion>,
+      { viewer: { username: 'ada' } },
+    )
+    await userEvent.click(page.getByTestId('repo-listen'))
+    await expect.poll(marked).toEqual(['Guide'])
+    speech.current?.finish()
+    await expect.poll(marked).toEqual(['Install the tools first.'])
+    await expect.poll(() => scrolled.mock.calls.length).toBeGreaterThan(0)
+    for (const [options] of scrolled.mock.calls) expect(options).toMatchObject({ behavior: 'auto' })
   })
 })
 

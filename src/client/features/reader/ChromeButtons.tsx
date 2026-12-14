@@ -6,8 +6,8 @@ const pillClass = (compact: boolean | undefined) =>
   cn(
     'shrink-0 items-center gap-2 text-r-ink transition embed:hidden',
     compact
-      ? 'inline-grid size-11 place-items-center rounded-full hover:bg-r-line/60 eink:size-12'
-      : 'inline-flex h-11 rounded-full border border-r-line bg-r-paper/90 px-3.5 text-[13.5px] shadow-sm backdrop-blur hover:border-r-accent/50 eink:h-12',
+      ? 'inline-grid size-11 place-items-center rounded-full hover:bg-r-line/60 eink:hover:bg-transparent eink:size-12'
+      : 'inline-flex h-11 rounded-full border border-r-line bg-r-paper/90 eink:bg-r-paper px-3.5 text-[13.5px] shadow-sm backdrop-blur hover:border-r-accent/50 eink:h-12',
   )
 
 export function AskButton({
@@ -125,8 +125,8 @@ export function IconButton({
       className={cn(
         'relative grid size-11 shrink-0 place-items-center rounded-full text-r-ink transition eink:size-12',
         bordered
-          ? 'border border-r-line bg-r-paper/90 shadow-sm backdrop-blur hover:border-r-accent/50'
-          : 'hover:bg-r-line/60',
+          ? 'border border-r-line bg-r-paper/90 eink:bg-r-paper shadow-sm backdrop-blur hover:border-r-accent/50'
+          : 'hover:bg-r-line/60 eink:hover:bg-transparent',
       )}
     >
       {children}

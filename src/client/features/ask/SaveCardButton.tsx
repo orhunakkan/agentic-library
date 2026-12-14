@@ -62,7 +62,7 @@ export function SaveCardButton({ state, label, onSave }: { state: SaveState; lab
         onClick={onSave}
         disabled={state.state === 'saving' || done}
         data-testid="ask-save-card"
-        className="-ml-2 inline-flex min-h-9 items-center gap-1 rounded-full px-2 text-[12.5px] text-r-muted transition hover:bg-r-line/60 hover:text-r-ink disabled:hover:bg-transparent"
+        className="-ml-2 inline-flex min-h-9 items-center gap-1 rounded-full px-2 text-[12.5px] text-r-muted transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink disabled:hover:bg-transparent"
       >
         {done ? <Check className="size-3.5" aria-hidden /> : <Plus className="size-3.5" aria-hidden />}
         {text}

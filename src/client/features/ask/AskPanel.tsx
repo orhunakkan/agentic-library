@@ -138,7 +138,7 @@ export function AskPanel({
     requestAnimationFrame(() => historyButton.current?.focus())
   }
   const headerButton =
-    'inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[13px] text-r-muted transition hover:bg-r-line/60 hover:text-r-ink'
+    'inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[13px] text-r-muted transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink'
   /** New in the account, Clear in this browser: both once the conversation has turns. */
   const canReset = !blocked && !showHistory && ask.thread.turns.length > 0
   const startQuestion = (text: string) => {
@@ -213,7 +213,7 @@ export function AskPanel({
           onClick={onClose}
           aria-label={t`Close Ask this book`}
           data-testid="ask-close"
-          className="grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-r-line/60"
+          className="grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-r-line/60 eink:hover:bg-transparent"
         >
           <X className="size-5" aria-hidden />
         </button>
@@ -435,7 +435,7 @@ function Question({ text }: { text: string }) {
   const { t } = useLingui()
   return (
     <li className="ml-8 flex justify-end" data-testid="ask-question">
-      <p className="rounded-2xl rounded-br-md bg-r-accent/12 px-3.5 py-2 text-[14.5px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">
+      <p className="rounded-2xl rounded-br-md bg-r-accent/12 eink:bg-r-paper eink:ring-1 eink:ring-r-ink px-3.5 py-2 text-[14.5px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">
         <span className="sr-only">{t`You asked:`} </span>
         {text}
       </p>
@@ -446,7 +446,10 @@ function Question({ text }: { text: string }) {
 function StoppedBadge() {
   const { t } = useLingui()
   return (
-    <span className="rounded-full bg-r-line/60 px-2 py-0.5" data-testid="ask-stopped">
+    <span
+      className="rounded-full bg-r-line/60 px-2 py-0.5 eink:bg-r-paper eink:ring-1 eink:ring-r-ink"
+      data-testid="ask-stopped"
+    >
       {t`Stopped`}
     </span>
   )
@@ -512,7 +515,7 @@ function Turn({
           onClick={copy}
           data-testid="ask-copy"
           data-key={turn.at}
-          className="-ml-2 inline-flex min-h-9 items-center gap-1 rounded-full px-2 transition hover:bg-r-line/60 hover:text-r-ink"
+          className="-ml-2 inline-flex min-h-9 items-center gap-1 rounded-full px-2 transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink"
         >
           <Copy className="size-3.5" aria-hidden />
           {t`Copy`}
@@ -552,7 +555,7 @@ function SaveToJournal({ ask, index, bookSlug, at }: { ask: AskState; index: num
       disabled={state !== 'idle'}
       data-testid="ask-save-journal"
       data-key={at}
-      className="inline-flex min-h-9 items-center gap-1 rounded-full px-2 transition hover:bg-r-line/60 hover:text-r-ink disabled:hover:bg-transparent"
+      className="inline-flex min-h-9 items-center gap-1 rounded-full px-2 transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink disabled:hover:bg-transparent"
     >
       {state === 'saved' ? (
         <Check className="size-3.5" aria-hidden />
@@ -574,7 +577,7 @@ function ListenButton({ voice, index, text }: { voice: AskVoice; index: number; 
       aria-pressed={playing}
       data-testid="ask-answer-listen"
       data-key={index}
-      className="inline-flex min-h-9 items-center gap-1 rounded-full px-2 transition hover:bg-r-line/60 hover:text-r-ink"
+      className="inline-flex min-h-9 items-center gap-1 rounded-full px-2 transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink"
     >
       {playing ? <Square className="size-3 fill-current" aria-hidden /> : <Volume2 className="size-3.5" aria-hidden />}
       {playing ? t`Stop` : t`Listen`}
@@ -771,7 +774,7 @@ function QuestionBox({
             onClick={onClearQuote}
             aria-label={t`Remove the quoted passage`}
             data-testid="ask-quote-remove"
-            className="grid size-9 shrink-0 place-items-center rounded-full text-r-muted transition hover:bg-r-line/60 hover:text-r-ink"
+            className="grid size-9 shrink-0 place-items-center rounded-full text-r-muted transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink"
           >
             <X className="size-4" aria-hidden />
           </button>

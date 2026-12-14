@@ -83,7 +83,7 @@ export function ReaderSearch({
               onClick={() => setQuery('')}
               data-testid="reader-search-clear"
               aria-label={t`Clear search`}
-              className="absolute top-1/2 right-0.5 grid size-10 -translate-y-1/2 place-items-center rounded-[10px] text-r-muted transition hover:bg-r-line/60 hover:text-r-ink"
+              className="absolute top-1/2 right-0.5 grid size-10 -translate-y-1/2 place-items-center rounded-[10px] text-r-muted transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink"
             >
               <X className="size-3.5" />
             </button>
@@ -120,7 +120,10 @@ export function ReaderSearch({
                         dir="auto"
                         className="mt-1 block font-serif text-[14px] leading-[1.55] text-r-ink [overflow-wrap:anywhere]"
                       >
-                        <HitSnippet snippet={hit.snippet} markClassName="rounded-sm bg-r-accent/20 px-0.5 text-r-ink" />
+                        <HitSnippet
+                          snippet={hit.snippet}
+                          markClassName="rounded-sm bg-r-accent/20 px-0.5 text-r-ink eink:bg-r-ink eink:text-r-paper"
+                        />
                       </span>
                     </AppLink>
                   </li>
