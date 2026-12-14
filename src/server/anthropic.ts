@@ -52,3 +52,13 @@ export function anthropicClient({
     fetch: countedFetch('anthropic', doFetch),
   })
 }
+
+/** A message's text, its text blocks joined, or null when the model refused; and the tokens it spent. */
+export function messageAnswer(message: Pick<Anthropic.Beta.BetaMessage, 'content' | 'stop_reason' | 'usage'>) {
+  const text = message.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('')
+  return {
+    text: message.stop_reason === 'refusal' ? null : text,
+    inputTokens: message.usage.input_tokens ?? 0,
+    outputTokens: message.usage.output_tokens ?? 0,
+  }
+}

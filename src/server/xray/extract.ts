@@ -8,17 +8,18 @@ import { KNOWN_NAMES_MAX } from '~/shared/xray/limits'
 import {
   compatibleClient,
   compatibleErrorCode,
+  completionAnswer,
   endpointFailure,
   refusesResponseFormat,
   schemaInstruction,
 } from '../ai-endpoint/client.ts'
 import { readerEndpointFetch } from '../ai-endpoint/guarded-fetch.ts'
 import type { AiEndpoint } from '../ai-endpoint/store.ts'
-import { anthropicClient } from '../anthropic.ts'
+import { anthropicClient, messageAnswer } from '../anthropic.ts'
 import { askErrorCode } from '../ask/stream.ts'
 import { parseStudyAnswer } from '../ask/study-json.ts'
 import { getConfig } from '../config.ts'
-import { openAiClient, openAiErrorCode, responseText } from '../openai.ts'
+import { openAiClient, openAiErrorCode, responseAnswer } from '../openai.ts'
 import { logError } from '../redact.ts'
 import { parseChapterEntries } from './parse.ts'
 import { XRAY_SCHEMA, XRAY_SYSTEM_PROMPT, xrayMessages } from './prompt.ts'
@@ -85,12 +86,7 @@ async function askClaude(
       { signal: job.signal },
     )
     .finalMessage()
-  const text = message.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('')
-  return {
-    text: message.stop_reason === 'refusal' ? null : text,
-    inputTokens: message.usage.input_tokens ?? 0,
-    outputTokens: message.usage.output_tokens ?? 0,
-  }
+  return messageAnswer(message)
 }
 
 /** GPT, to the strict schema, with nothing kept at OpenAI. */
@@ -113,11 +109,7 @@ async function askGpt(model: AiModelId, messages: Messages, apiKey: string, job:
     },
     { signal: job.signal },
   )
-  return {
-    text: responseText(response),
-    inputTokens: response.usage?.input_tokens ?? 0,
-    outputTokens: response.usage?.output_tokens ?? 0,
-  }
+  return responseAnswer(response)
 }
 
 type ChatParams = OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming
@@ -156,12 +148,7 @@ async function askEndpoint(
       response_format: { type: 'json_object' },
     })
   }
-  const choice = completion.choices[0]
-  return {
-    text: choice?.finish_reason === 'content_filter' ? null : (choice?.message.content ?? ''),
-    inputTokens: completion.usage?.prompt_tokens ?? 0,
-    outputTokens: completion.usage?.completion_tokens ?? 0,
-  }
+  return completionAnswer(completion)
 }
 
 function askPart(job: ExtractJob, messages: Messages, apiKey: string | null, options: ExtractOptions) {

@@ -8,18 +8,19 @@ import { isObject } from '~/shared/lib/json-shape'
 import {
   compatibleClient,
   compatibleErrorCode,
+  completionAnswer,
   endpointFailure,
   refusesResponseFormat,
   schemaInstruction,
 } from '../ai-endpoint/client.ts'
 import { readerEndpointFetch } from '../ai-endpoint/guarded-fetch.ts'
 import type { AiEndpoint } from '../ai-endpoint/store.ts'
-import { anthropicClient } from '../anthropic.ts'
+import { anthropicClient, messageAnswer } from '../anthropic.ts'
 import { CHARS_PER_TOKEN } from '../ask/context.ts'
 import { askErrorCode } from '../ask/stream.ts'
 import { parseStudyAnswer } from '../ask/study-json.ts'
 import { getConfig } from '../config.ts'
-import { openAiClient, openAiErrorCode, responseText } from '../openai.ts'
+import { openAiClient, openAiErrorCode, responseAnswer } from '../openai.ts'
 import { logError } from '../redact.ts'
 import {
   NOTE_CARDS_PROMPT,
@@ -109,12 +110,7 @@ async function askClaude(model: AiModelId, call: Call, apiKey: string, options: 
     },
     { signal: options.signal },
   )
-  const text = message.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('')
-  return {
-    text: message.stop_reason === 'refusal' ? null : text,
-    inputTokens: message.usage.input_tokens ?? 0,
-    outputTokens: message.usage.output_tokens ?? 0,
-  }
+  return messageAnswer(message)
 }
 
 async function askGpt(model: AiModelId, call: Call, apiKey: string, options: NoteAiOptions): Promise<Answer> {
@@ -137,11 +133,7 @@ async function askGpt(model: AiModelId, call: Call, apiKey: string, options: Not
     },
     { signal: options.signal },
   )
-  return {
-    text: responseText(response),
-    inputTokens: response.usage?.input_tokens ?? 0,
-    outputTokens: response.usage?.output_tokens ?? 0,
-  }
+  return responseAnswer(response)
 }
 
 type ChatParams = OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming
@@ -200,12 +192,7 @@ async function askEndpoint(
       response_format: { type: 'json_object' },
     })
   }
-  const choice = completion.choices[0]
-  return {
-    text: choice?.finish_reason === 'content_filter' ? null : (choice?.message.content ?? ''),
-    inputTokens: completion.usage?.prompt_tokens ?? 0,
-    outputTokens: completion.usage?.completion_tokens ?? 0,
-  }
+  return completionAnswer(completion)
 }
 
 const ERROR_CODES = { anthropic: askErrorCode, openai: openAiErrorCode, compatible: compatibleErrorCode }

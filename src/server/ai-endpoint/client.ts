@@ -77,3 +77,13 @@ export function endpointFailure(error: unknown): Error {
   if (error instanceof OpenAI.APIError) return new Error(`The endpoint answered ${error.status ?? 'without a status'}`)
   return new Error(`The endpoint failed (${error instanceof Error ? error.name : typeof error})`)
 }
+
+/** A completion's text, or null when the endpoint's content filter stopped it; and the tokens it spent. */
+export function completionAnswer(completion: Pick<OpenAI.Chat.Completions.ChatCompletion, 'choices' | 'usage'>) {
+  const choice = completion.choices[0]
+  return {
+    text: choice?.finish_reason === 'content_filter' ? null : (choice?.message.content ?? ''),
+    inputTokens: completion.usage?.prompt_tokens ?? 0,
+    outputTokens: completion.usage?.completion_tokens ?? 0,
+  }
+}
