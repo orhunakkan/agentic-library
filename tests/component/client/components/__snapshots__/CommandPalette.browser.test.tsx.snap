@@ -32,6 +32,7 @@ exports[`the search palette’s text > reads in English as it did before transla
   "Search your books, series and chapters",
   "Esc",
   "Ṽółúmé ţĥé ƑìŕşţChapter · Émmà",
+  "Nothing found in the text of your books",
   "Search your books, series and chapters",
   "Search your books, series and chapters",
   "Results",
@@ -44,6 +45,21 @@ exports[`the search palette’s text > reads in English as it did before transla
   "Search your books, series and chapters",
   "Esc",
   "No results for “zzz”. Try another word.",
+  "Nothing found in the text of your books",
+  "Search your books, series and chapters",
+  "Search your books, series and chapters",
+  "Results",
+]
+`;
+
+exports[`the search palette’s text > reads in English as it did before translation: signed in, with text found in a book 1`] = `
+[
+  "Open search",
+  "Search your books, series and chapters",
+  "Esc",
+  "In the text of your books",
+  "ÉmmàṼółúmé ţĥé Ƒìŕşţ · p. 3À çóḿƒóŕţàƀłé ĥómé",
+  "1 page found in the text of your books",
   "Search your books, series and chapters",
   "Search your books, series and chapters",
   "Results",

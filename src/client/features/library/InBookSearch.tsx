@@ -37,6 +37,9 @@ export function InBookSearchBox({ query, onQuery }: { query: string; onQuery: (q
   )
 }
 
+/** How the book page's text matches mark the words that matched; the ⌘K palette's text hits mark them the same way. */
+export const HIT_MARK_CLASS = 'rounded-sm bg-hue-amber/30 px-0.5 text-ink'
+
 /** A match's snippet, with the words that matched marked. `markClassName` colours the marks for where it's shown. */
 export function HitSnippet({ snippet, markClassName }: { snippet: BookSearchHit['snippet']; markClassName: string }) {
   return snippet.map((part, i) =>
@@ -74,7 +77,7 @@ export function TextHits({ hits, paged }: { hits: BookSearchHit[]; paged: boolea
                 {t(hitPlace(hit.chapterTitle, hit.page, paged))}
               </span>
               <span className="mt-1 block text-[15px] leading-relaxed break-words text-body">
-                <HitSnippet snippet={hit.snippet} markClassName="rounded-sm bg-hue-amber/30 px-0.5 text-ink" />
+                <HitSnippet snippet={hit.snippet} markClassName={HIT_MARK_CLASS} />
               </span>
             </AppLink>
           </li>

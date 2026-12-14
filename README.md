@@ -80,8 +80,10 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   you pick, and waits there until you import or discard it, for 30 days at most. Download each book or article as an
   EPUB that Folio
   builds from what it keeps (its text, cover, pictures, footnotes and maths, not your original file), and each
-  audiobook's files as you uploaded them. On Android, share a link or a book file to the installed
-  app to save or import it; iPhones and iPads don’t offer this to web apps.
+  audiobook's files as you uploaded them. ⌘K (Ctrl+K) searches the text of every book and article you have imported,
+  as well as their titles, and opens the page a passage is on. It finds words by their start, so in Chinese, Japanese
+  or Thai, written without spaces between words, it finds a run of text by its start only. On Android, share a link
+  or a book file to the installed app to save or import it; iPhones and iPads don’t offer this to web apps.
 - **Read your way.** Light, sepia or dark pages, five reading fonts, your own type size, line spacing, column width,
   turning or scrolling pages, and a progress line that shows the page, the percentage, or the time left in the chapter
   and the book at your own reading speed. Pages turn with the arrow keys, PageUp, PageDown, Space, a Bluetooth page

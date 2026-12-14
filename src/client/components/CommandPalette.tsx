@@ -3,13 +3,16 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useRouteContext, useRouter } from '@tanstack/react-router'
-import { BookOpen, CornerDownLeft, Layers, Search, TextQuote } from 'lucide-react'
+import { BookOpen, CornerDownLeft, Layers, Newspaper, Search, TextQuote } from 'lucide-react'
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { HIT_MARK_CLASS, HitSnippet } from '~/client/features/library/InBookSearch'
+import { searchesText, useLibrarySearch } from '~/client/features/library/use-library-search'
 import { cn } from '~/client/lib/cn'
 import { getMySearchIndex } from '~/server/account-functions'
 import { getSearchIndex } from '~/server/functions'
 import type { SearchEntry } from '~/shared/content/search-index'
 import { matchesQuery } from '~/shared/lib/search'
+import type { LibraryHit } from '~/shared/library-search/query'
 
 type Entry = SearchEntry
 
@@ -24,6 +27,19 @@ const KIND_ORDER: Record<Entry['kind'], number> = { book: 0, series: 1, chapter:
 const KIND_ICON = { book: BookOpen, series: Layers, chapter: TextQuote }
 /** A series' line under its title: its number of books. */
 const seriesBooks = (bookCount: number) => msg`${plural(bookCount, { one: '# book', other: '# books' })}`
+
+const HIT_ICON = { book: BookOpen, article: Newspaper }
+/** Where a text hit is: its chapter and page. */
+const hitPlace = (hit: LibraryHit) => msg`${hit.chapterTitle} · p. ${hit.page}`
+
+/** What the status line tells a screen reader once the text search has answered. */
+const textFound = (count: number) =>
+  count === 0
+    ? msg`Nothing found in the text of your books`
+    : msg`${plural(count, { one: '# page found in the text of your books', other: '# pages found in the text of your books' })}`
+
+/** What the palette lists, in the order the arrow keys go through it: title matches, then pages whose text matched. */
+type PaletteOption = { kind: 'entry'; entry: Entry } | { kind: 'text'; hit: LibraryHit }
 
 const KIND_LABEL: Record<Entry['kind'], MessageDescriptor> = {
   book: msg`Book`,
@@ -112,19 +128,42 @@ function PaletteBody({ signedIn, label, onClose }: { signedIn: boolean; label: s
     return [...pool].sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind]).slice(0, 40)
   }, [entries, query])
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset the highlight whenever the query changes.
-  useEffect(() => setActive(0), [query])
+  const shownQuery = query.trim()
+  /** Pages of the reader's own books whose text matched; null signed out, under two characters, or while searching. */
+  const textHits = useLibrarySearch(shownQuery, signedIn)
+  const searchingText = searchesText(shownQuery, signedIn) && textHits === null
+  const options = useMemo<PaletteOption[]>(
+    () => [
+      ...results.map((entry) => ({ kind: 'entry' as const, entry })),
+      ...(textHits ?? []).map((hit) => ({ kind: 'text' as const, hit })),
+    ],
+    [results, textHits],
+  )
+
+  /** The list the highlight is in changes under it when the query changes or the titles arrive after the text hits. */
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset the highlight whenever the query or the titles change.
+  useEffect(() => setActive(0), [query, entries])
   useEffect(() => {
     listRef.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [active])
 
-  const shownQuery = query.trim()
-
-  const go = (entry: Entry | undefined) => {
-    if (!entry) return
+  const go = (option: PaletteOption | undefined) => {
+    if (!option) return
     onClose()
-    void router.navigate({ href: entry.href })
+    void router.navigate({ href: option.kind === 'entry' ? option.entry.href : option.hit.href })
   }
+
+  /** The props every option shares, by its place in the list the arrow keys go through. */
+  const optionProps = (i: number) => ({
+    id: `palette-${i}`,
+    'data-index': i,
+    role: 'option',
+    tabIndex: -1,
+    'aria-selected': i === active,
+    onMouseMove: () => setActive(i),
+    onClick: () => go(options[i]),
+    onKeyDown: () => {},
+  })
 
   return (
     <div>
@@ -138,13 +177,13 @@ function PaletteBody({ signedIn, label, onClose }: { signedIn: boolean; label: s
           onKeyDown={(event) => {
             if (event.key === 'ArrowDown') {
               event.preventDefault()
-              setActive((i) => Math.min(results.length - 1, i + 1))
+              setActive((i) => Math.min(options.length - 1, i + 1))
             } else if (event.key === 'ArrowUp') {
               event.preventDefault()
               setActive((i) => Math.max(0, i - 1))
             } else if (event.key === 'Enter') {
               event.preventDefault()
-              go(results[active])
+              go(options[active])
             }
           }}
           placeholder={label}
@@ -153,7 +192,7 @@ function PaletteBody({ signedIn, label, onClose }: { signedIn: boolean; label: s
           data-testid="search-input"
           aria-expanded="true"
           aria-controls="palette-results"
-          aria-activedescendant={results[active] ? `palette-${active}` : undefined}
+          aria-activedescendant={options[active] ? `palette-${active}` : undefined}
           className="h-14 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-subtle"
         />
         <kbd className="rounded-md border border-line px-1.5 py-0.5 text-[11px] text-subtle">{t`Esc`}</kbd>
@@ -171,7 +210,7 @@ function PaletteBody({ signedIn, label, onClose }: { signedIn: boolean; label: s
             {t`Loading the catalogue…`}
           </p>
         )}
-        {entries && results.length === 0 && (
+        {entries && options.length === 0 && !searchingText && (
           <p className="px-3 py-6 text-center text-sm text-subtle" data-testid="search-empty">
             <Trans>No results for “{shownQuery}”. Try another word.</Trans>
           </p>
@@ -181,16 +220,9 @@ function PaletteBody({ signedIn, label, onClose }: { signedIn: boolean; label: s
           return (
             <div
               key={`${entry.kind}:${entry.href}`}
-              id={`palette-${i}`}
-              data-index={i}
-              role="option"
+              {...optionProps(i)}
               data-testid="search-result"
               data-key={`${entry.kind}:${entry.href}`}
-              tabIndex={-1}
-              aria-selected={i === active}
-              onMouseMove={() => setActive(i)}
-              onClick={() => go(entry)}
-              onKeyDown={() => {}}
               className={cn(
                 'flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5',
                 i === active ? 'bg-panel' : 'hover:bg-panel/60',
@@ -210,7 +242,52 @@ function PaletteBody({ signedIn, label, onClose }: { signedIn: boolean; label: s
             </div>
           )
         })}
+        {textHits && textHits.length > 0 && (
+          // biome-ignore lint/a11y/useSemanticElements: a group of options in a listbox, which a fieldset of form controls is not.
+          <div role="group" aria-labelledby="palette-text-hits" data-testid="search-text-hits" className="mt-1">
+            <div id="palette-text-hits" className="px-3 pt-3 pb-1.5 font-medium text-[12px] text-subtle">
+              {t`In the text of your books`}
+            </div>
+            {textHits.map((hit, n) => {
+              const i = results.length + n
+              const Icon = HIT_ICON[hit.kind]
+              return (
+                <div
+                  key={hit.href}
+                  {...optionProps(i)}
+                  data-testid="search-text-hit"
+                  className={cn(
+                    'flex cursor-pointer items-start gap-3 rounded-xl px-3 py-2.5',
+                    i === active ? 'bg-panel' : 'hover:bg-panel/60',
+                  )}
+                >
+                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-panel text-accent">
+                    <Icon className="size-[18px]" aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium text-ink">{hit.bookTitle}</span>
+                    <span className="block truncate text-[13px] text-subtle">{t(hitPlace(hit))}</span>
+                    <span className="mt-0.5 line-clamp-2 text-[13px] text-muted">
+                      <HitSnippet snippet={hit.snippet} markClassName={HIT_MARK_CLASS} />
+                    </span>
+                  </span>
+                  {i === active && <CornerDownLeft className="mt-2.5 size-4 shrink-0 text-subtle" aria-hidden />}
+                </div>
+              )
+            })}
+          </div>
+        )}
       </div>
+      {signedIn && (
+        <div role="status" className="empty:hidden">
+          {searchingText && entries && (
+            <p className="border-t border-line px-4 py-2.5 text-[13px] text-subtle" data-testid="search-text-loading">
+              {t`Searching the text of your books…`}
+            </p>
+          )}
+          {textHits && <span className="sr-only">{t(textFound(textHits.length))}</span>}
+        </div>
+      )}
     </div>
   )
 }

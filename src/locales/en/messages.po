@@ -124,6 +124,12 @@ msgstr "{0, plural, one {Open journal (# entry)} other {Open journal (# entries)
 msgid "{0, plural, one {Read aloud used # character on this key in the last 30 days (about {cost} at {name}’s pay-as-you-go price).} other {Read aloud used # characters on this key in the last 30 days (about {cost} at {name}’s pay-as-you-go price).}}"
 msgstr "{0, plural, one {Read aloud used # character on this key in the last 30 days (about {cost} at {name}’s pay-as-you-go price).} other {Read aloud used # characters on this key in the last 30 days (about {cost} at {name}’s pay-as-you-go price).}}"
 
+#. placeholder {0}: hit.chapterTitle
+#. placeholder {1}: hit.page
+#: src/client/components/CommandPalette.tsx
+msgid "{0} · p. {1}"
+msgstr "{0} · p. {1}"
+
 #. placeholder {0}: size(Math.round((bytes / GB) * 10) / 10)
 #: src/client/lib/byte-size.ts
 msgid "{0} GB"
@@ -352,6 +358,10 @@ msgstr "{count, plural, one {# highlight made offline couldn’t be saved: you�
 #: src/client/features/book-details/lookup-problems.ts
 msgid "{count, plural, one {# match} other {# matches}}"
 msgstr "{count, plural, one {# match} other {# matches}}"
+
+#: src/client/components/CommandPalette.tsx
+msgid "{count, plural, one {# page found in the text of your books} other {# pages found in the text of your books}}"
+msgstr "{count, plural, one {# page found in the text of your books} other {# pages found in the text of your books}}"
 
 #: src/client/features/notes/NoteEditor.tsx
 msgid "{count, plural, one {# stroke copied} other {# strokes copied}}"
@@ -5041,6 +5051,10 @@ msgstr "In the text · {count, plural, one {# match} other {# matches}}"
 msgid "In the text · {limit}+ matches"
 msgstr "In the text · {limit}+ matches"
 
+#: src/client/components/CommandPalette.tsx
+msgid "In the text of your books"
+msgstr "In the text of your books"
+
 #: src/client/features/articles/article-messages.ts
 msgid "Inbox ({count})"
 msgstr "Inbox ({count})"
@@ -6298,6 +6312,10 @@ msgstr "Nothing archived yet. Archive an article when you’re done with it."
 #: src/client/features/flashcards/dates.ts
 msgid "Nothing due. Next card due on {day}."
 msgstr "Nothing due. Next card due on {day}."
+
+#: src/client/components/CommandPalette.tsx
+msgid "Nothing found in the text of your books"
+msgstr "Nothing found in the text of your books"
 
 #: src/client/features/xray/XrayIndex.tsx
 msgid "Nothing in the index matches “{wanted}”."
@@ -8190,6 +8208,10 @@ msgstr "Search your books, series and chapters"
 #: src/routes/account/books/index.tsx
 msgid "Searching needs JavaScript."
 msgstr "Searching needs JavaScript."
+
+#: src/client/components/CommandPalette.tsx
+msgid "Searching the text of your books…"
+msgstr "Searching the text of your books…"
 
 #: src/client/features/book-details/LookupPanel.tsx
 #: src/client/features/gutenberg/FreeBooks.tsx

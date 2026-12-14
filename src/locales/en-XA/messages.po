@@ -124,6 +124,12 @@ msgstr ""
 msgid "{0, plural, one {Read aloud used # character on this key in the last 30 days (about {cost} at {name}’s pay-as-you-go price).} other {Read aloud used # characters on this key in the last 30 days (about {cost} at {name}’s pay-as-you-go price).}}"
 msgstr ""
 
+#. placeholder {0}: hit.chapterTitle
+#. placeholder {1}: hit.page
+#: src/client/components/CommandPalette.tsx
+msgid "{0} · p. {1}"
+msgstr ""
+
 #. placeholder {0}: size(Math.round((bytes / GB) * 10) / 10)
 #: src/client/lib/byte-size.ts
 msgid "{0} GB"
@@ -351,6 +357,10 @@ msgstr ""
 
 #: src/client/features/book-details/lookup-problems.ts
 msgid "{count, plural, one {# match} other {# matches}}"
+msgstr ""
+
+#: src/client/components/CommandPalette.tsx
+msgid "{count, plural, one {# page found in the text of your books} other {# pages found in the text of your books}}"
 msgstr ""
 
 #: src/client/features/notes/NoteEditor.tsx
@@ -5041,6 +5051,10 @@ msgstr ""
 msgid "In the text · {limit}+ matches"
 msgstr ""
 
+#: src/client/components/CommandPalette.tsx
+msgid "In the text of your books"
+msgstr ""
+
 #: src/client/features/articles/article-messages.ts
 msgid "Inbox ({count})"
 msgstr ""
@@ -6297,6 +6311,10 @@ msgstr ""
 
 #: src/client/features/flashcards/dates.ts
 msgid "Nothing due. Next card due on {day}."
+msgstr ""
+
+#: src/client/components/CommandPalette.tsx
+msgid "Nothing found in the text of your books"
 msgstr ""
 
 #: src/client/features/xray/XrayIndex.tsx
@@ -8189,6 +8207,10 @@ msgstr ""
 
 #: src/routes/account/books/index.tsx
 msgid "Searching needs JavaScript."
+msgstr ""
+
+#: src/client/components/CommandPalette.tsx
+msgid "Searching the text of your books…"
 msgstr ""
 
 #: src/client/features/book-details/LookupPanel.tsx
