@@ -17,7 +17,7 @@
     "test:browser": "vitest run --config tests/vitest.browser.config.ts --coverage",
     "test:all": "pnpm test && pnpm test:integration && pnpm test:browser",
     "typecheck": "tsc --noEmit",
-    "lint": "biome check .",
+    "lint": "biome check --error-on-warnings .",
     "lint:fix": "biome check --write .",
     "coverage:changed": "node scripts/coverage/changed-lines.ts --range origin/main..HEAD --label 'all suites' coverage/unit/lcov.info coverage/server/lcov.info coverage/browser/lcov.info",
     "coverage:ratchet": "node scripts/coverage/ratchet.ts",

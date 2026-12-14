@@ -42,7 +42,7 @@ jobs:
         with:
           cache: true
       - run: pnpm install --frozen-lockfile --prefer-offline
-      - run: pnpm exec biome ci .
+      - run: pnpm exec biome ci --error-on-warnings .
       - run: pnpm typecheck
       - run: pnpm test
       - name: Coverage summary

@@ -17,7 +17,7 @@ else
   echo "pre-commit: secrets scan skipped (no gitleaks on PATH and no Docker); only GitHub's push protection scans this commit" >&2
 fi
 
-pnpm exec biome check --staged --no-errors-on-unmatched
+pnpm exec biome check --staged --no-errors-on-unmatched --error-on-warnings
 pnpm typecheck
 pnpm exec vitest run tests/repo/ --config tests/vitest.config.ts --coverage.enabled=false --reporter=default
 

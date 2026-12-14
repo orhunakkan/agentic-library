@@ -170,7 +170,7 @@ function passedDmarc(headers: readonly Header[], authservId: string | null): boo
     const method = METHOD.exec(words[0]?.toLowerCase() ?? '')?.[1]
     if (method !== 'dmarc') continue
     const pairs = pairsOf(words)
-    if (!pairs || pairs[0]?.[1].toLowerCase() !== 'pass') return false
+    if (pairs?.[0]?.[1].toLowerCase() !== 'pass') return false
     if (!pairs.slice(1).every(([name]) => AFTER_RESULT.test(name))) return false
     passed = true
   }
