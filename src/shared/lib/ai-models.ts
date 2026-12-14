@@ -79,10 +79,6 @@ export function isAiModel(value: unknown): value is AiModelId {
   return AI_MODELS.some((m) => m.id === value)
 }
 
-export function resolveAiModel(stored: string | null | undefined): AiModelId {
-  return isAiModel(stored) ? stored : DEFAULT_AI_MODEL
-}
-
 /** What a reader can choose: a listed model, or the model on their own endpoint, whose name they saved with it. */
 export type AiChoice = AiModelId | 'compatible'
 

@@ -1927,7 +1927,6 @@ msgid "Because the new tenant is single and rich, and she has five daughters to 
 msgstr ""
 
 #: src/client/features/highlights/color-names.ts
-#: src/client/features/highlights/highlight-text.ts
 #: src/client/features/notes/Toolbar.tsx
 msgid "Blue"
 msgstr ""
@@ -4745,7 +4744,6 @@ msgid "GPT couldn’t answer that question."
 msgstr ""
 
 #: src/client/features/highlights/color-names.ts
-#: src/client/features/highlights/highlight-text.ts
 #: src/client/features/notes/Toolbar.tsx
 msgid "Green"
 msgstr ""
@@ -6948,7 +6946,6 @@ msgid "Pictures show when you’re back online"
 msgstr ""
 
 #: src/client/features/highlights/color-names.ts
-#: src/client/features/highlights/highlight-text.ts
 #: src/client/features/notes/Toolbar.tsx
 msgid "Pink"
 msgstr ""
@@ -10932,7 +10929,6 @@ msgid "Yearly goals"
 msgstr ""
 
 #: src/client/features/highlights/color-names.ts
-#: src/client/features/highlights/highlight-text.ts
 #: src/client/features/notes/Toolbar.tsx
 msgid "Yellow"
 msgstr ""

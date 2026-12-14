@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { durationMs, normalise, wav } from '~/client/features/read-aloud/piper/wav'
+import { normalise, wav } from '~/client/features/read-aloud/piper/wav'
 
 const ascii = (bytes: Uint8Array, at: number, n: number) => String.fromCharCode(...bytes.slice(at, at + n))
 
@@ -36,11 +36,5 @@ describe('normalise', () => {
 
   it('leaves silence silent', () => {
     expect([...normalise(new Float32Array([0, 1e-9]))]).toEqual([0, 0])
-  })
-})
-
-describe('durationMs', () => {
-  it('is samples over the rate', () => {
-    expect(durationMs(22050, 22050)).toBe(1000)
   })
 })

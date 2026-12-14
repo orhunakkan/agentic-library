@@ -8,12 +8,6 @@ export type SendChunk = (n: number, offset: number, bytes: Blob, signal: AbortSi
 
 export type UploadResult = { ok: true } | { ok: false; problem: AudiobookProblem; received: number[] }
 
-export function chunkPlan(size: number, from = 0, chunk = CHUNK_BYTES): [number, number][] {
-  const plan: [number, number][] = []
-  for (let start = Math.max(0, from); start < size; start += chunk) plan.push([start, Math.min(size, start + chunk)])
-  return plan
-}
-
 const abortError = () => new DOMException('The upload was cancelled.', 'AbortError')
 
 export function wait(ms: number, signal: AbortSignal): Promise<void> {

@@ -17,7 +17,6 @@ vi.mock('~/client/lib/share-file', () => ({
 }))
 
 import { YearReviewPage } from '~/client/features/reading-stats/YearReviewPage'
-import { yearImageAlt } from '~/shared/reading-stats/year-copy'
 import type { YearBook, YearReview } from '~/shared/reading-stats/year-review'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { mountAt } from '../../../../support/client/router'
@@ -51,6 +50,10 @@ const review = (fields: Partial<YearReview> = {}): YearReview => ({
   mostHighlighted: { book: 'emma', title: 'Title of emma', href: '/library/s/emma', count: 40 },
   ...fields,
 })
+
+const ALT =
+  'Your 2025 in reading: 2 hours reading and listening, 142 days with reading, 23 days in a row, 2 books finished, 318 highlights.'
+const ALT_WITH_TITLES = `${ALT} Most highlighted: Title of emma.`
 
 const EMPTY: YearReview = {
   year: 2026,
@@ -168,7 +171,7 @@ describe('YearReviewPage', () => {
     await mountReview(review())
     const image = page.getByTestId('year-review-image')
     await expect.element(image).toHaveAttribute('src', '/account/stats/year/2025/image')
-    await expect.element(image).toHaveAttribute('alt', yearImageAlt(review(), true))
+    await expect.element(image).toHaveAttribute('alt', ALT_WITH_TITLES)
     const order = image.element().compareDocumentPosition(page.getByTestId('year-review-stat').first().element())
     expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
@@ -182,7 +185,7 @@ describe('YearReviewPage', () => {
     await expect
       .element(page.getByTestId('year-review-image'))
       .toHaveAttribute('src', '/account/stats/year/2025/image?titles=0')
-    await expect.element(page.getByTestId('year-review-image')).toHaveAttribute('alt', yearImageAlt(review(), false))
+    await expect.element(page.getByTestId('year-review-image')).toHaveAttribute('alt', ALT)
     await expect
       .element(page.getByTestId('year-review-download'))
       .toHaveAttribute('href', '/account/stats/year/2025/image?titles=0')

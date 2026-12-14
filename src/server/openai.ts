@@ -36,6 +36,13 @@ export function openAiClient({ apiKey, apiBase, timeoutMs, fetch: doFetch }: Ope
   })
 }
 
+/** A response's text, its message parts joined; null when it has none because the model refused. */
+export function responseText(response: Pick<OpenAI.Responses.Response, 'output'>): string | null {
+  const parts = response.output.flatMap((item) => (item.type === 'message' ? item.content : []))
+  const text = parts.flatMap((part) => (part.type === 'output_text' ? [part.text] : [])).join('')
+  return !text && parts.some((part) => part.type === 'refusal') ? null : text
+}
+
 /** The error a failed stream reports in its `response.failed` event, which the SDK passes on as an event. */
 export class OpenAiResponseError extends Error {
   readonly code: string | null

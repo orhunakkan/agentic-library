@@ -105,10 +105,7 @@ export function sizeMessage(bytes: number): MessageDescriptor {
   return msg`${plural(megabytes, { other: '# MB' })}`
 }
 
-/**
- * A download's size as `formatBytes` (`~/shared/lib/format-bytes`) writes it, translated: whole KB, or MB and GB with
- * one decimal.
- */
+/** A download's size, translated: whole KB, or MB and GB with one decimal. */
 export function bytesMessage(bytes: number): MessageDescriptor {
   const kilobytes = bytes <= 0 ? 0 : Math.max(1, Math.round(bytes / KB))
   if (kilobytes < 1024) return msg`${plural(kilobytes, { other: '# KB' })}`
@@ -146,17 +143,6 @@ export const externalImagesMessage = (count: number): MessageDescriptor =>
     one: 'This file shows # picture from other sites. Showing them lets those sites see your visit.',
     other: 'This file shows # pictures from other sites. Showing them lets those sites see your visit.',
   })}`
-
-/** How long ago `iso` was, in English, for the articles and feeds, which aren't translated yet; see `agoMessage`. */
-export function agoText(iso: string, now = Date.now()): string {
-  const minutes = Math.floor(Math.max(0, now - new Date(iso).getTime()) / 60_000)
-  if (minutes < 1) return 'just now'
-  if (minutes < 60) return minutes === 1 ? '1 minute ago' : `${minutes} minutes ago`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return hours === 1 ? '1 hour ago' : `${hours} hours ago`
-  const days = Math.floor(hours / 24)
-  return days === 1 ? '1 day ago' : `${days} days ago`
-}
 
 /** How long ago `iso` was: just now, or how many minutes, hours or days ago. */
 export function agoMessage(iso: string, now = Date.now()): MessageDescriptor {

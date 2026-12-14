@@ -39,10 +39,3 @@ export const STARTER_PROMPTS: readonly StarterPrompt[] = [
     instruction: msg`Give me three open questions to think about from the chapter so far: questions with no single right answer, about the choices, ideas or themes in it.`,
   },
 ]
-
-export const starterKey = (name: string): string =>
-  name
-    .toLowerCase()
-    .replace(/['’]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')

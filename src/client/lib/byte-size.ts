@@ -6,7 +6,7 @@ import { KB, MB } from '~/shared/import/limits'
 
 /**
  * A size as people read it, in the page's language: whole KB, or MB and GB with one decimal, such as 512 KB, 100 MB
- * or 1.5 GB, as `formatBytes` writes it in English.
+ * or 1.5 GB.
  */
 export function byteSize(i18n: I18n, bytes: number): string {
   const size = (value: number) => formatNumber(i18n.locale, value, { maximumFractionDigits: 1, useGrouping: false })

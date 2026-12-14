@@ -3,7 +3,6 @@ import {
   CHARS_PER_HOUR,
   costOf,
   DEFAULT_SPEECH_MODEL,
-  hourlyCost,
   hourlyUsd,
   isSpeechModel,
   resolveSpeechModel,
@@ -30,9 +29,8 @@ describe('speech models', () => {
 
   it('says an hour of listening to ten cents', () => {
     expect(CHARS_PER_HOUR).toBe(54_000)
-    expect(hourlyCost('eleven_v4_turbo')).toBe('about $2.20')
-    expect(hourlyCost('eleven_v4')).toBe('about $4.30')
     expect(hourlyUsd('eleven_v4_turbo')).toBe('$2.20')
+    expect(hourlyUsd('eleven_v4')).toBe('$4.30')
   })
 
   it('costs characters to the cent', () => {

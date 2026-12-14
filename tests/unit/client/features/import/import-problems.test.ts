@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   BAD_ISBN,
   bookQuotaText as bookQuotaMessage,
+  clockTime,
   IMPORT_PROBLEM_TEXT as IMPORT_PROBLEMS,
   importFileText,
   importSaveText as importSaveMessage,
@@ -14,7 +15,6 @@ import {
   SOURCE_TOO_LARGE,
   UNKNOWN_FILE,
 } from '~/client/features/import/import-problems'
-import { timeOfDay } from '~/client/lib/format'
 import type { ImportFileProblem } from '~/shared/import/draft'
 import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
@@ -44,7 +44,7 @@ describe('the importer’s save problems', () => {
   it('says when the hourly limit lets the next import through, when the server named the time', () => {
     const at = '2026-12-04T14:32:00.000Z'
     expect(IMPORT_PROBLEM_TEXT.rate(at)).toBe(
-      `You’ve imported 10 books in the last hour. Try again after ${timeOfDay(at)}.`,
+      `You’ve imported 10 books in the last hour. Try again after ${clockTime(at, 'en')}.`,
     )
     expect(importSaveText({ ok: false, at: 'start', refused: { ok: false, problem: 'rate', retryAt: at } })).toBe(
       IMPORT_PROBLEM_TEXT.rate(at),

@@ -1,6 +1,6 @@
 import '@tanstack/react-start/server-only'
 import type Anthropic from '@anthropic-ai/sdk'
-import type { CitationLink, StudySpan } from '~/shared/ask/events'
+import type { StudySpan } from '~/shared/ask/events'
 import type { PagePosition } from '~/shared/content/position'
 import { type HighlightView, inReadingOrder } from '~/shared/highlights/group'
 import { codePointCount } from '~/shared/lib/code-point-count'
@@ -223,14 +223,6 @@ export function cut(text: string, max: number): string {
   const head = text.slice(0, max)
   const space = head.lastIndexOf(' ')
   return `${(space > max * 0.6 ? head.slice(0, space) : head).trimEnd()}…`
-}
-
-export function citationLink(
-  context: BookContext,
-  citation: { document_index: number; start_block_index: number; end_block_index: number },
-): CitationLink | null {
-  const found = studyCitation(context, citation)
-  return found && { pageHref: found.pageHref, label: found.label, citedText: found.citedText }
 }
 
 export function studyCitation(

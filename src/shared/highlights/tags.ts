@@ -7,9 +7,6 @@ export const MAX_TAGS = 10
 /** The longest tag, in characters. */
 export const TAG_MAX = 32
 
-/** What a reader is told when `tagsFromText` refuses what they typed. */
-export const TAG_ERROR = 'Tags are single words of up to 32 letters, numbers, hyphens or underscores, ten at most.'
-
 /**
  * One word: a letter or digit in any script, then letters, digits, the combining marks many scripts spell words with
  * (Devanagari's vowel signs, the dot on a lower-cased "İ"), hyphens or underscores. A valid Obsidian tag.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { minutesFor, readTimeText } from '~/shared/articles/read-time'
+import { minutesFor } from '~/shared/articles/read-time'
 
 describe('minutesFor', () => {
   it('is at least a minute', () => {
@@ -11,5 +11,4 @@ describe('minutesFor', () => {
     expect(minutesFor(1840)).toBe(8)
     expect(minutesFor(1955)).toBe(9)
   })
-  it('says it as the cards do', () => expect(readTimeText(1840)).toBe('8 min read'))
 })

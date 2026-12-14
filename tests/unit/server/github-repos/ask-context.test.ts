@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { citationLink } from '~/server/ask/context'
+import { studyCitation } from '~/server/ask/context'
 import {
   cutSource,
   REPO_ASK_TREE_CHARS,
@@ -89,7 +89,7 @@ describe('repoContext', () => {
         Array.isArray(source.content) &&
         source.content.map((b) => b.type === 'text' && b.text),
     ).toEqual(['# Title', 'First para.\nStill first.', '- item'])
-    expect(citationLink(context, { document_index: 0, start_block_index: 1, end_block_index: 2 })).toEqual({
+    expect(studyCitation(context, { document_index: 0, start_block_index: 1, end_block_index: 2 })).toMatchObject({
       pageHref: `/account/repos/${REPO}?path=README.md`,
       label: 'README.md',
       citedText: 'First para.\nStill first.',
@@ -106,7 +106,7 @@ describe('repoContext', () => {
       'src/index.ts, lines 81–85',
     ])
     expect(context.table[0]?.[1]?.text).toBe(lines(41, 80).join('\n'))
-    expect(citationLink(context, { document_index: 0, start_block_index: 2, end_block_index: 3 })).toMatchObject({
+    expect(studyCitation(context, { document_index: 0, start_block_index: 2, end_block_index: 3 })).toMatchObject({
       pageHref: `/account/repos/${REPO}?path=src%2Findex.ts`,
       label: 'src/index.ts, lines 81–85',
     })

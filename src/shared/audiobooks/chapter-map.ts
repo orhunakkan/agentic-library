@@ -308,11 +308,6 @@ export function parseChapterMap(value: unknown, audioCount: number, textCount: n
   return ok ? (value as ChapterMap) : null
 }
 
-/** The audio chapter positions, from 1, read in one text chapter. */
-export function audioFor(map: ChapterMap, textIndex: number): number[] {
-  return map.flatMap((entry, i) => (entry === textIndex ? [i + 1] : []))
-}
-
 /** The text chapter an audio chapter position, from 1, is read in, or null. */
 export function textFor(map: ChapterMap, audioPosition: number): number | null {
   return map[audioPosition - 1] ?? null

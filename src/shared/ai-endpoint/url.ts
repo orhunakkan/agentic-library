@@ -33,11 +33,5 @@ export function readEndpointUrl(text: string, { allowPrivate }: EndpointUrlOptio
   return { ok: true, url }
 }
 
-/** The base URL, or null when this server may not call it. */
-export function parseEndpointUrl(text: string, options: EndpointUrlOptions): URL | null {
-  const read = readEndpointUrl(text, options)
-  return read.ok ? read.url : null
-}
-
 /** The saved form of a base URL: its address without a trailing slash, ready to put a path after. */
 export const endpointBase = (url: URL) => url.href.replace(/\/+$/, '')

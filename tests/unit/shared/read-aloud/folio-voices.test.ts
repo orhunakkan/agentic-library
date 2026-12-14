@@ -2,14 +2,12 @@ import { readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
-  aboutMegabytes,
   ENGINE_BYTES,
   ENGINE_SOFTWARE,
   FOLIO_VOICES,
   folioVoice,
   folioVoicesFor,
   LICENCES,
-  megabytes,
   PIPER_VOICES_COMMIT,
   voiceFileName,
   voiceFiles,
@@ -158,14 +156,5 @@ describe('voiceUrl', () => {
     expect(voiceFileName(cori.files.onnx, cori.id)).toBe('en_GB-cori-medium.2e0a55e140de.onnx')
     expect(voiceFiles(cori).map((f) => f.url)).toHaveLength(3)
     expect(folioVoice('nope')).toBeNull()
-  })
-})
-
-describe('sizes', () => {
-  it('rounds to whole megabytes, at least one', () => {
-    expect(aboutMegabytes(63_228_626 + ENGINE_BYTES)).toBe('About 92 MB')
-    expect(aboutMegabytes(63_228_626)).toBe('About 60 MB')
-    expect(megabytes(63_228_626)).toBe('60 MB')
-    expect(megabytes(10)).toBe('1 MB')
   })
 })

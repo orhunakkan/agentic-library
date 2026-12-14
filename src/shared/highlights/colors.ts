@@ -6,13 +6,6 @@ export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number]
 
 export const DEFAULT_COLOR: HighlightColor = 'yellow'
 
-export const COLOR_NAMES: Record<HighlightColor, string> = {
-  yellow: 'Yellow',
-  green: 'Green',
-  blue: 'Blue',
-  pink: 'Pink',
-}
-
 export function isHighlightColor(value: unknown): value is HighlightColor {
   return isOneOf(value, HIGHLIGHT_COLORS)
 }

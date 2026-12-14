@@ -18,10 +18,6 @@ export function parseSeriesNumber(text: string): number | null {
 /** "2" or "1.5": the number as a reader writes it, without trailing zeros. */
 export const seriesNumberText = (number: number): string => String(Math.round(number * 100) / 100)
 
-/** "Book 2 of The Expanse", or "Part of The Expanse" when the book has no number. */
-export const seriesLine = (name: string, number: number | null): string =>
-  number === null ? `Part of ${name}` : `Book ${seriesNumberText(number)} of ${name}`
-
 /** A series' name as one line: control characters and bidi controls dropped, spaces collapsed; null when empty. */
 export function cleanSeriesName(value: string | null | undefined): string | null {
   const name = (value ?? '').normalize('NFC').replace(CONTROL, '').replace(/\s+/g, ' ').trim()

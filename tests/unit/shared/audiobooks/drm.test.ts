@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { mp4Audio, readBytes } from '~/shared/audiobooks/drm'
+import { mp4Audio } from '~/shared/audiobooks/drm'
 
 const text = (s: string) => [...s].map((c) => c.charCodeAt(0))
 const u32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]
@@ -27,7 +27,8 @@ const file = (...top: number[][]) => new Uint8Array(top.flat())
 const ftyp = box('ftyp', text('M4B '), u32(0))
 const mdat = box('mdat', new Array(64).fill(7))
 
-const check = (bytes: Uint8Array) => mp4Audio(readBytes(bytes), bytes.length)
+const check = (bytes: Uint8Array) =>
+  mp4Audio(async (start, end) => bytes.subarray(start, Math.min(end, bytes.length)), bytes.length)
 
 describe('mp4Audio', () => {
   it('finds an unprotected AAC track, with moov first or last', async () => {

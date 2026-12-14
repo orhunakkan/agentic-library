@@ -16,8 +16,6 @@ export interface SmartForm {
   audio: boolean
 }
 
-export const EMPTY_FORM: SmartForm = { statuses: [], kind: '', author: '', rating: '', audio: false }
-
 export const STATUS_OPTIONS: readonly { value: SmartStatus; label: MessageDescriptor }[] = SMART_STATUSES.map(
   (value) => ({ value, label: value === 'none' ? NO_STATUS : STATUS_NAMES[value] }),
 )

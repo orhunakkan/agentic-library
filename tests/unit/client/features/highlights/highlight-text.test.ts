@@ -1,22 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { COLOR_MESSAGES, placeLabel, TAG_ERROR_MESSAGE } from '~/client/features/highlights/highlight-text'
+import { COLOR_MESSAGES } from '~/client/features/highlights/color-names'
+import { placeLabel, TAG_ERROR_MESSAGE } from '~/client/features/highlights/highlight-text'
 import { pageLabel } from '~/shared/content/navigation'
-import { COLOR_NAMES, HIGHLIGHT_COLORS } from '~/shared/highlights/colors'
-import { TAG_ERROR } from '~/shared/highlights/tags'
+import { HIGHLIGHT_COLORS } from '~/shared/highlights/colors'
 import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
 const english = testI18n('en')
 const pseudo = testI18n('en-XA')
 
 describe('a highlight’s words', () => {
-  it('names each colour as the shared names do in English', () => {
-    expect(HIGHLIGHT_COLORS.map((color) => english._(COLOR_MESSAGES[color]))).toEqual(
-      HIGHLIGHT_COLORS.map((color) => COLOR_NAMES[color]),
-    )
-  })
-
   it('says what a tag may be as the server’s check does', () => {
-    expect(english._(TAG_ERROR_MESSAGE)).toBe(TAG_ERROR)
+    expect(english._(TAG_ERROR_MESSAGE)).toBe(
+      'Tags are single words of up to 32 letters, numbers, hyphens or underscores, ten at most.',
+    )
   })
 
   it('leaves no English in the pseudo-locale', () => {

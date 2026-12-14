@@ -2,7 +2,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import type { HighlightColor } from '~/shared/highlights/colors'
 
-/** Each highlight colour's name, as a chip or a swatch's tooltip shows it. */
+/** Each highlight colour's name, as a chip, a swatch's label or a screen reader says it. */
 export const COLOR_MESSAGES: Record<HighlightColor, MessageDescriptor> = {
   yellow: msg`Yellow`,
   green: msg`Green`,

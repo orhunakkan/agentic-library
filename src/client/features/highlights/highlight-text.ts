@@ -1,14 +1,5 @@
-import type { I18n, MessageDescriptor } from '@lingui/core'
+import type { I18n } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
-import type { HighlightColor } from '~/shared/highlights/colors'
-
-/** Each highlight colour's name, as a chip, a swatch's label or a screen reader says it. */
-export const COLOR_MESSAGES: Record<HighlightColor, MessageDescriptor> = {
-  yellow: msg`Yellow`,
-  green: msg`Green`,
-  blue: msg`Blue`,
-  pink: msg`Pink`,
-}
 
 /** Said when tags were refused, here as the server's check says it. */
 export const TAG_ERROR_MESSAGE = msg`Tags are single words of up to 32 letters, numbers, hyphens or underscores, ten at most.`

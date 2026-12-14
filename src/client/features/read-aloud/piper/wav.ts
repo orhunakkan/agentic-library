@@ -37,5 +37,3 @@ export function wav(pcm: Float32Array, sampleRate: number): Uint8Array<ArrayBuff
   }
   return bytes
 }
-
-export const durationMs = (samples: number, sampleRate: number) => Math.round((samples / sampleRate) * 1000)

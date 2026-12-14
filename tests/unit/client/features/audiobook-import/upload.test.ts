@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ChunkAnswer } from '~/client/features/audiobook-import/audiobook-client'
-import { chunkPlan, type SendChunk, uploadAll, wait } from '~/client/features/audiobook-import/upload'
+import { type SendChunk, uploadAll, wait } from '~/client/features/audiobook-import/upload'
 import { CHUNK_BYTES } from '~/shared/audiobooks/limits'
 
 afterEach(() => vi.useRealTimers())
@@ -22,22 +22,6 @@ function server(fail: (n: number, offset: number, call: number) => ChunkAnswer |
 
 const blob = (size: number) => new Blob([new Uint8Array(size)])
 const stopped = { ok: false, problem: { code: 'stopped' }, retry: true } as const
-
-describe('chunkPlan', () => {
-  it('cuts a file into chunks of 896 KiB from where it got to', () => {
-    expect(chunkPlan(10, 0, 4)).toEqual([
-      [0, 4],
-      [4, 8],
-      [8, 10],
-    ])
-    expect(chunkPlan(10, 6, 4)).toEqual([[6, 10]])
-    expect(chunkPlan(0)).toEqual([])
-    expect(chunkPlan(CHUNK_BYTES + 1)).toEqual([
-      [0, CHUNK_BYTES],
-      [CHUNK_BYTES, CHUNK_BYTES + 1],
-    ])
-  })
-})
 
 describe('uploadAll', () => {
   it('sends each file in order, chunk by chunk, and reports the bytes held', async () => {

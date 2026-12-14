@@ -11,7 +11,6 @@ import {
   finishedDateText,
   finishedReadsText,
   finishedToast,
-  formatDuration,
   GOAL_ERRORS,
   goalChoiceText,
   goalSavedText,
@@ -36,21 +35,16 @@ const e = testI18n('en')
 const sayAll = (messages: Record<string, MessageDescriptor>) =>
   Object.fromEntries(Object.entries(messages).map(([key, message]) => [key, e._(message)]))
 
-describe('formatDuration', () => {
-  it('says the same in English through the page’s i18n', () => {
-    for (const seconds of [0, 60, 2_700, 3_600, 3_900, 41 * 3_600 + 180])
-      expect(durationText(e, seconds)).toBe(formatDuration(seconds))
-  })
-
+describe('durationText', () => {
   it('reads whole minutes, rounded down, and hours past 60', () => {
-    expect(formatDuration(0)).toBe('0 min')
-    expect(formatDuration(59)).toBe('0 min')
-    expect(formatDuration(60)).toBe('1 min')
-    expect(formatDuration(2_700)).toBe('45 min')
-    expect(formatDuration(3_600)).toBe('1 h')
-    expect(formatDuration(3_660)).toBe('1 h 1 min')
-    expect(formatDuration(3_900)).toBe('1 h 5 min')
-    expect(formatDuration(41 * 3_600 + 180)).toBe('41 h 3 min')
+    expect(durationText(e, 0)).toBe('0 min')
+    expect(durationText(e, 59)).toBe('0 min')
+    expect(durationText(e, 60)).toBe('1 min')
+    expect(durationText(e, 2_700)).toBe('45 min')
+    expect(durationText(e, 3_600)).toBe('1 h')
+    expect(durationText(e, 3_660)).toBe('1 h 1 min')
+    expect(durationText(e, 3_900)).toBe('1 h 5 min')
+    expect(durationText(e, 41 * 3_600 + 180)).toBe('41 h 3 min')
   })
 })
 

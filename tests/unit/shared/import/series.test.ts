@@ -4,7 +4,6 @@ import {
   SERIES_MAX,
   SERIES_NUMBER_PATTERN,
   seriesForUpload,
-  seriesLine,
   seriesNumberText,
 } from '~/shared/import/series'
 
@@ -51,17 +50,6 @@ describe('seriesNumberText', () => {
     expect(seriesNumberText(2)).toBe('2')
     expect(seriesNumberText(1.5)).toBe('1.5')
     expect(seriesNumberText(1.25)).toBe('1.25')
-  })
-})
-
-describe('seriesLine', () => {
-  it('names the book’s place in its series', () => {
-    expect(seriesLine('The Expanse', 2)).toBe('Book 2 of The Expanse')
-    expect(seriesLine('The Expanse', 1.5)).toBe('Book 1.5 of The Expanse')
-  })
-
-  it('says only the series when the book has no number', () => {
-    expect(seriesLine('The Expanse', null)).toBe('Part of The Expanse')
   })
 })
 

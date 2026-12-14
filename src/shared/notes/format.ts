@@ -79,17 +79,6 @@ export function parseNotePage(value: unknown): NotePage | null {
   return { version: 1, strokes }
 }
 
-/** Splits a stroke into strokes of at most 2,000 points each, every one with the original tool, colour and width. */
-export function splitStroke<S extends Stroke>(stroke: S): S[] {
-  const size = MAX_POINTS_PER_STROKE * 3
-  if (stroke.points.length <= size) return [stroke]
-  const parts: S[] = []
-  for (let start = 0; start < stroke.points.length; start += size) {
-    parts.push({ ...stroke, points: stroke.points.slice(start, start + size) })
-  }
-  return parts
-}
-
 /**
  * Reads a note title: the cleaned text, null for no title (empty, blank or null), or undefined when it isn't a title
  * at all (not text, or over 100 characters once cleaned).

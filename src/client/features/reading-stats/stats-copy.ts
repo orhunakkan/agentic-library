@@ -13,15 +13,6 @@ import type { FinishedProblem, GoalProblem } from './stats-client'
 
 const minutesOf = (seconds: number) => Math.floor(seconds / 60)
 
-/** A duration in English, as the reader's progress line says it. */
-export function formatDuration(seconds: number): string {
-  const minutes = minutesOf(seconds)
-  const hours = Math.floor(minutes / 60)
-  const rest = minutes % 60
-  if (hours === 0) return `${rest} min`
-  return rest === 0 ? `${hours.toLocaleString('en-GB')} h` : `${hours.toLocaleString('en-GB')} h ${rest} min`
-}
-
 /** A duration in whole minutes, and hours past 60, such as "1 h 5 min". */
 export function durationText(i18n: I18n, seconds: number): string {
   const minutes = minutesOf(seconds)

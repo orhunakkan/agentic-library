@@ -18,7 +18,7 @@ import { anthropicClient } from '../anthropic.ts'
 import { askErrorCode } from '../ask/stream.ts'
 import { parseStudyAnswer } from '../ask/study-json.ts'
 import { getConfig } from '../config.ts'
-import { openAiClient, openAiErrorCode } from '../openai.ts'
+import { openAiClient, openAiErrorCode, responseText } from '../openai.ts'
 import { logError } from '../redact.ts'
 import { parseChapterEntries } from './parse.ts'
 import { XRAY_SCHEMA, XRAY_SYSTEM_PROMPT, xrayMessages } from './prompt.ts'
@@ -113,10 +113,8 @@ async function askGpt(model: AiModelId, messages: Messages, apiKey: string, job:
     },
     { signal: job.signal },
   )
-  const parts = response.output.flatMap((item) => (item.type === 'message' ? item.content : []))
-  const text = parts.flatMap((part) => (part.type === 'output_text' ? [part.text] : [])).join('')
   return {
-    text: !text && parts.some((part) => part.type === 'refusal') ? null : text,
+    text: responseText(response),
     inputTokens: response.usage?.input_tokens ?? 0,
     outputTokens: response.usage?.output_tokens ?? 0,
   }

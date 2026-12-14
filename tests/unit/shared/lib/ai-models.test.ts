@@ -9,7 +9,6 @@ import {
   providerName,
   providerOf,
   resolveAiChoice,
-  resolveAiModel,
 } from '~/shared/lib/ai-models'
 
 describe('ai models', () => {
@@ -39,15 +38,15 @@ describe('ai models', () => {
   })
 
   it('reads a GPT model as stored, like a Claude one', () => {
-    expect(resolveAiModel('gpt-6-luna')).toBe('gpt-6-luna')
+    expect(resolveAiChoice('gpt-6-luna')).toBe('gpt-6-luna')
     expect(aiModelName('gpt-6.2-astra')).toBe('GPT-6.2 Astra')
   })
 
   it('reads null and unknown stored values as the default', () => {
-    expect(resolveAiModel(null)).toBe('claude-opus-5-5')
-    expect(resolveAiModel(undefined)).toBe('claude-opus-5-5')
-    expect(resolveAiModel('claude-retired-1')).toBe('claude-opus-5-5')
-    expect(resolveAiModel('claude-haiku-5-5')).toBe('claude-haiku-5-5')
+    expect(resolveAiChoice(null)).toBe('claude-opus-5-5')
+    expect(resolveAiChoice(undefined)).toBe('claude-opus-5-5')
+    expect(resolveAiChoice('claude-retired-1')).toBe('claude-opus-5-5')
+    expect(resolveAiChoice('claude-haiku-5-5')).toBe('claude-haiku-5-5')
   })
 
   it('accepts only listed ids', () => {
@@ -82,7 +81,5 @@ describe('the reader’s own endpoint as a choice', () => {
     expect(resolveAiChoice('compatible')).toBe('compatible')
     expect(resolveAiChoice('claude-haiku-5-5')).toBe('claude-haiku-5-5')
     expect(resolveAiChoice('llama3')).toBe('claude-opus-5-5')
-    expect(resolveAiChoice(null)).toBe('claude-opus-5-5')
-    expect(resolveAiModel('compatible')).toBe('claude-opus-5-5')
   })
 })

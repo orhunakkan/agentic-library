@@ -128,9 +128,6 @@ export function parseEntryChange(value: unknown, now = new Date()): JournalEntry
 /** Where a feature posts a `JournalEntryCreate`. */
 export const JOURNAL_ENTRIES_PATH = '/account/journal/entries'
 
-/** Where a change to one entry is posted. */
-export const journalEntryPath = (id: string) => `${JOURNAL_ENTRIES_PATH}/${encodeURIComponent(id)}`
-
 /** A book with a journal, as the Journal page lists it. */
 export interface JournalBookSummary {
   slug: string

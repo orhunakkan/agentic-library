@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { checkPrompt } from '~/shared/ask-prompts/prompts.ts'
-import { STARTER_PROMPTS, starterKey } from '~/shared/ask-prompts/starters.ts'
+import { STARTER_PROMPTS } from '~/shared/ask-prompts/starters.ts'
 import { loadMessages, pageI18n } from '~/shared/i18n/catalogs'
 
 await loadMessages('en')
 const english = pageI18n({ locale: 'en' })
+
+/** A slug of an English name: lower-cased, apostrophes dropped and the rest hyphenated, as each starter's key is. */
+const starterKey = (name: string): string =>
+  name
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
 
 /** Each starter as the Prompts page shows it in English, and as it fills the form. */
 const STARTERS = STARTER_PROMPTS.map((starter) => ({
@@ -32,12 +40,5 @@ describe('STARTER_PROMPTS', () => {
 
   it('keys each one by a slug of its English name', () => {
     for (const starter of STARTERS) expect(starter.key).toBe(starterKey(starter.name))
-  })
-})
-
-describe('starterKey', () => {
-  it('lower-cases, drops apostrophes and hyphenates the rest', () => {
-    expect(starterKey("Who's who so far")).toBe('whos-who-so-far')
-    expect(starterKey('  A / B ’c ')).toBe('a-b-c')
   })
 })

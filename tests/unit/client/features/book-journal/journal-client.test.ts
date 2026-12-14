@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { addJournalEntry, changeJournalEntry } from '~/client/features/book-journal/journal-client'
+import { addJournalEntry } from '~/client/features/book-journal/journal-client'
 import { answer, sent } from '../../../../support/client/answers'
 
 const ENTRY = {
@@ -47,20 +47,5 @@ describe('addJournalEntry', () => {
       }),
     )
     expect(await addJournalEntry({ book: 'the-prophet', text: 'Hi' })).toEqual({ ok: false, problem: 'failed' })
-  })
-})
-
-describe('changeJournalEntry', () => {
-  it('posts a change to the entry’s own path and reads back the entry', async () => {
-    const fetch = answer(200, { entry: ENTRY })
-    expect(await changeJournalEntry('e 1', { text: 'New' })).toEqual({ ok: true, value: ENTRY })
-    expect(sent(fetch)).toEqual(['/account/journal/entries/e%201', 'POST', { text: 'New' }])
-  })
-
-  it('reads a delete as deleted, and a refusal as its problem', async () => {
-    answer(200, { deleted: true })
-    expect(await changeJournalEntry('e1', { delete: true })).toEqual({ ok: true, value: 'deleted' })
-    answer(404, { error: 'not_found' })
-    expect(await changeJournalEntry('e1', { delete: true })).toEqual({ ok: false, problem: 'not_found' })
   })
 })

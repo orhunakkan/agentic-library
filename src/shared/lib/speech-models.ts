@@ -32,7 +32,3 @@ export const usd = (dollars: number) => `$${dollars.toFixed(2)}`
 /** What an hour of listening costs on `model`, to ten cents, such as $2.20. */
 export const hourlyUsd = (model: SpeechModelId): string =>
   usd(Math.round((CHARS_PER_HOUR / 1000) * modelOf(model).usdPer1kChars * 10) / 10)
-
-export function hourlyCost(model: SpeechModelId): string {
-  return `about ${hourlyUsd(model)}`
-}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { audioFor, autoMap, parseChapterMap, textFor } from '~/shared/audiobooks/chapter-map'
+import { autoMap, parseChapterMap, textFor } from '~/shared/audiobooks/chapter-map'
 import { PART_MS } from '~/shared/audiobooks/limits'
 
 const MIN = 60_000
@@ -209,14 +209,8 @@ describe('parseChapterMap', () => {
   })
 })
 
-describe('audioFor and textFor', () => {
+describe('textFor', () => {
   const map = [null, 0, 1, 1, null]
-
-  it('lists the audio chapter positions read in one text chapter', () => {
-    expect(audioFor(map, 1)).toEqual([3, 4])
-    expect(audioFor(map, 0)).toEqual([2])
-    expect(audioFor(map, 2)).toEqual([])
-  })
 
   it('names the text chapter an audio chapter position is read in', () => {
     expect(textFor(map, 1)).toBeNull()

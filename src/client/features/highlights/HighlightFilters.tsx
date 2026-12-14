@@ -7,7 +7,7 @@ import { cn } from '~/client/lib/cn'
 import { HIGHLIGHT_COLORS } from '~/shared/highlights/colors'
 import { HIGHLIGHT_QUERY_MAX, type HighlightFilter, parseHighlightFilter } from '~/shared/highlights/filter'
 import type { TagCount } from '~/shared/highlights/tags'
-import { COLOR_MESSAGES } from './highlight-text'
+import { COLOR_MESSAGES } from './color-names'
 
 const ACTION = '/account/highlights'
 

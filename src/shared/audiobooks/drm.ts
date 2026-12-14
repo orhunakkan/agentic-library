@@ -77,8 +77,3 @@ export async function mp4Audio(read: ReadRange, size: number): Promise<Mp4Audio>
   if (kinds.includes('aac')) return 'aac'
   return kinds.includes('other') ? 'other' : 'none'
 }
-
-export const readBytes =
-  (bytes: Uint8Array): ReadRange =>
-  async (start, end) =>
-    bytes.subarray(start, Math.min(end, bytes.length))

@@ -13,7 +13,6 @@ import {
   CHARS_PER_TOKEN,
   CITED_TEXT_MAX,
   charsBesidesBook,
-  citationLink,
   followUpPart,
   highlightsForAsk,
   MAX_BOOK_TOKENS,
@@ -23,6 +22,7 @@ import {
   STUDY_MIN_CHARS,
   STUDY_TWO_CHAPTERS_UNDER,
   SYSTEM_PROMPT,
+  studyCitation,
   studyScope,
   TUTOR_PART,
 } from '~/server/ask/context'
@@ -253,15 +253,15 @@ describe('the size limit', () => {
   })
 })
 
-describe('citationLink', () => {
+describe('studyCitation', () => {
   const context = built(pride, at('chapter-3', 2))
   const currentStart = pride.chapters[2]?.firstPage ?? -1
   const page1 = pride.pages[currentStart]
   const page2 = pride.pages[currentStart + 1]
 
   it('links a citation to the page of its block, with the page text as cited text', () => {
-    const link = citationLink(context, { document_index: 1, start_block_index: 0, end_block_index: 1 })
-    expect(link).toEqual({
+    const link = studyCitation(context, { document_index: 1, start_block_index: 0, end_block_index: 1 })
+    expect(link).toMatchObject({
       pageHref: '/read/pride-and-prejudice/chapter-3',
       label: 'Ch. 3 · p. 1',
       citedText: expect.any(String),
@@ -272,7 +272,7 @@ describe('citationLink', () => {
 
   it('uses the first block when a citation spans pages, and joins the blocks it covers', () => {
     const last = page1?.blocks.length ?? 0
-    const link = citationLink(context, { document_index: 1, start_block_index: last - 1, end_block_index: last + 1 })
+    const link = studyCitation(context, { document_index: 1, start_block_index: last - 1, end_block_index: last + 1 })
     expect(link?.pageHref).toBe(page1?.href)
     const joined = `${page1?.blocks.at(-1)}\n\n${page2?.blocks[0]}`
     expect(link?.citedText).toEqual(joined.length <= CITED_TEXT_MAX ? joined : expect.stringMatching(/…$/))
@@ -280,7 +280,7 @@ describe('citationLink', () => {
   })
 
   it('maps the earlier-chapters document too', () => {
-    const link = citationLink(context, { document_index: 0, start_block_index: 0, end_block_index: 1 })
+    const link = studyCitation(context, { document_index: 0, start_block_index: 0, end_block_index: 1 })
     expect(link?.pageHref).toBe('/read/pride-and-prejudice/chapter-1')
   })
 
@@ -288,7 +288,7 @@ describe('citationLink', () => {
     const whole = built(pride, 0, true)
     const long = whole.table[0]?.findIndex((b) => b.text.length > CITED_TEXT_MAX + 50) ?? -1
     expect(long).toBeGreaterThanOrEqual(0)
-    const link = citationLink(whole, { document_index: 0, start_block_index: long, end_block_index: long + 1 })
+    const link = studyCitation(whole, { document_index: 0, start_block_index: long, end_block_index: long + 1 })
     expect(link?.citedText.length).toBeLessThanOrEqual(CITED_TEXT_MAX + 1)
     expect(link?.citedText.endsWith('…')).toBe(true)
   })
@@ -304,7 +304,7 @@ describe('citationLink', () => {
       { document_index: 1, start_block_index: -1, end_block_index: 1 },
       { document_index: 1, start_block_index: 0.5, end_block_index: 1 },
     ]) {
-      expect(citationLink(context, bad), JSON.stringify(bad)).toBeNull()
+      expect(studyCitation(context, bad), JSON.stringify(bad)).toBeNull()
     }
   })
 
@@ -313,22 +313,24 @@ describe('citationLink', () => {
     const blocksSent = whole.table[0] ?? []
     const table = blocksSent.findIndex((b) => b.text.includes('count') && b.text.includes('boolean'))
     const listing = blocksSent.findIndex((b) => b.text.startsWith('```\nlet ten = 10;'))
-    expect(citationLink(whole, { document_index: 0, start_block_index: table, end_block_index: table + 1 })).toEqual({
+    expect(
+      studyCitation(whole, { document_index: 0, start_block_index: table, end_block_index: table + 1 }),
+    ).toMatchObject({
       pageHref: '/read/fixture-code-book/lists-and-tables',
       label: 'Ch. 2 · p. 1',
       citedText: blocksSent[table]?.text,
     })
-    const cited = citationLink(whole, { document_index: 0, start_block_index: listing, end_block_index: listing + 1 })
+    const cited = studyCitation(whole, { document_index: 0, start_block_index: listing, end_block_index: listing + 1 })
     expect(cited?.pageHref).toBe('/read/fixture-code-book/values-and-names/2')
     expect(cited?.citedText).toBe('```\nlet ten = 10;\nconsole.log(ten * ten);\n// → 100\n```')
   })
 
   it('counts document indices over the documents actually sent', () => {
     const first = built(pride, 1)
-    expect(citationLink(first, { document_index: 0, start_block_index: 0, end_block_index: 1 })?.label).toBe(
+    expect(studyCitation(first, { document_index: 0, start_block_index: 0, end_block_index: 1 })?.label).toBe(
       'Ch. 1 · p. 1',
     )
-    expect(citationLink(first, { document_index: 1, start_block_index: 0, end_block_index: 1 })).toBeNull()
+    expect(studyCitation(first, { document_index: 1, start_block_index: 0, end_block_index: 1 })).toBeNull()
   })
 })
 

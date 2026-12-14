@@ -795,10 +795,6 @@ export const filesOfVoice = (v: FolioVoice): FolioVoiceFile[] => [v.files.onnx, 
 
 export const voiceFiles = (v: FolioVoice) => filesOfVoice(v).map((file) => ({ file, url: voiceUrl(file, v.id) }))
 
-export const aboutMegabytes = (bytes: number) => `About ${megabytes(bytes)}`
-
-export const megabytes = (bytes: number) => `${Math.max(1, Math.round(bytes / (1024 * 1024)))} MB`
-
 export const ENGINE_SOFTWARE = [
   {
     name: 'piper-wasm',

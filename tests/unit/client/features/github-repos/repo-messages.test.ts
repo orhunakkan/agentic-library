@@ -2,7 +2,6 @@ import type { MessageDescriptor } from '@lingui/core'
 import { describe, expect, it } from 'vitest'
 import {
   agoMessage,
-  agoText,
   bytesMessage,
   canRetry,
   countMessage,
@@ -145,25 +144,6 @@ describe('agoMessage', () => {
   const now = Date.parse('2026-11-21T12:00:00Z')
   const ago = (ms: number) => say(agoMessage(new Date(now - ms).toISOString(), now))
 
-  it('says just now, minutes, hours and days, as agoText does', () => {
-    for (const ms of [
-      30_000,
-      -5000,
-      60_000,
-      5 * 60_000,
-      60 * 60_000,
-      3 * 60 * 60_000,
-      24 * 60 * 60_000,
-      3 * 86_400_000,
-    ])
-      expect(ago(ms)).toBe(agoText(new Date(now - ms).toISOString(), now))
-  })
-})
-
-describe('agoText', () => {
-  const now = Date.parse('2026-11-21T12:00:00Z')
-  const ago = (ms: number) => agoText(new Date(now - ms).toISOString(), now)
-
   it('says just now, minutes, hours and days', () => {
     expect(ago(30_000)).toBe('just now')
     expect(ago(-5000)).toBe('just now')
@@ -200,7 +180,7 @@ describe('the download lines', () => {
 })
 
 describe('the sizes of downloads', () => {
-  it('are written as formatBytes writes them', () => {
+  it('are whole KB, or MB and GB with one decimal', () => {
     expect(say(bytesMessage(0))).toBe('0 KB')
     expect(say(bytesMessage(100))).toBe('1 KB')
     expect(say(bytesMessage(1536 * 1024))).toBe('1.5 MB')

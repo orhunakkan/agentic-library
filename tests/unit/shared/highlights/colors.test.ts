@@ -1,12 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import {
-  COLOR_NAMES,
-  DEFAULT_COLOR,
-  HIGHLIGHT_COLORS,
-  isHighlightColor,
-  knownColor,
-} from '~/shared/highlights/colors.ts'
+import { DEFAULT_COLOR, HIGHLIGHT_COLORS, isHighlightColor, knownColor } from '~/shared/highlights/colors.ts'
 import { contrast, type Rgb } from '../../../support/shared/contrast'
 
 const css = readFileSync('src/client/styles/app.css', 'utf8')
@@ -49,7 +43,6 @@ describe('highlight colours', () => {
   it('lists four named colours with yellow the default, and falls back to it for unknown ones', () => {
     expect(HIGHLIGHT_COLORS).toEqual(['yellow', 'green', 'blue', 'pink'])
     expect(DEFAULT_COLOR).toBe('yellow')
-    expect(Object.keys(COLOR_NAMES)).toEqual([...HIGHLIGHT_COLORS])
     expect(isHighlightColor('green')).toBe(true)
     expect(isHighlightColor('purple')).toBe(false)
     expect(knownColor('purple')).toBe('yellow')

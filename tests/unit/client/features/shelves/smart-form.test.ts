@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
-  EMPTY_FORM,
   formOf,
   KIND_OPTIONS,
   RATING_OPTIONS,
   rulesOf,
+  type SmartForm,
   STATUS_OPTIONS,
 } from '~/client/features/shelves/smart-form'
 import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
 const english = testI18n('en')
+const EMPTY_FORM: SmartForm = { statuses: [], kind: '', author: '', rating: '', audio: false }
 
 describe('the smart shelf form', () => {
   it('offers each status, kind and rating with the words the dialog shows', () => {

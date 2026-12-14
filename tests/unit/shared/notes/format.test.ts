@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type NotePage, parseNotePage, parseNoteTitle, type Stroke, splitStroke } from '~/shared/notes/format'
+import { type NotePage, parseNotePage, parseNoteTitle, type Stroke } from '~/shared/notes/format'
 import { MAX_POINTS_PER_PAGE, MAX_POINTS_PER_STROKE, MAX_STROKES_PER_PAGE, NOTE_TITLE_MAX } from '~/shared/notes/limits'
 import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
 
@@ -97,23 +97,6 @@ describe('parseNotePage', () => {
     const full = Array.from({ length: strokes }, () => penStroke(pointsOf(MAX_POINTS_PER_STROKE)))
     expect(parseNotePage(pageOf(full))).not.toBeNull()
     expect(parseNotePage(pageOf([...full, penStroke([1, 1, 1])]))).toBeNull()
-  })
-})
-
-describe('splitStroke', () => {
-  it('splits a stroke of 4,500 points into 2,000, 2,000 and 500, each keeping its tool, colour and width', () => {
-    const stroke: Stroke = { tool: 'highlighter', color: 'pink', width: 'bold', points: pointsOf(4500) }
-    const parts = splitStroke(stroke)
-    expect(parts.map((part) => part.points.length / 3)).toEqual([2000, 2000, 500])
-    for (const part of parts) {
-      expect(part).toMatchObject({ tool: 'highlighter', color: 'pink', width: 'bold' })
-    }
-    expect(parts.flatMap((part) => part.points)).toEqual(stroke.points)
-  })
-
-  it('leaves a stroke at or under the limit whole', () => {
-    const stroke = penStroke(pointsOf(MAX_POINTS_PER_STROKE))
-    expect(splitStroke(stroke)).toEqual([stroke])
   })
 })
 

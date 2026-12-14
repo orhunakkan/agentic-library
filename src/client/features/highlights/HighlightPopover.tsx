@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { cn } from '~/client/lib/cn'
 import type { Tone } from '~/shared/content/schema'
 import { HIGHLIGHT_COLORS, type HighlightColor } from '~/shared/highlights/colors'
-import { COLOR_MESSAGES } from './highlight-text'
+import { COLOR_MESSAGES } from './color-names'
 import type { HighlightItem } from './use-highlights'
 
 export const SWATCH: Record<HighlightColor, string> = {
