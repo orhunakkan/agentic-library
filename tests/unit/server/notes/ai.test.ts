@@ -3,7 +3,7 @@ import { getConfig } from '~/server/config'
 import { type NoteAiTarget, noteCards, PAGE_TEXT_MAX, parseNoteCards, readPage, summariseNote } from '~/server/notes/ai'
 import { NOTE_CARDS_PROMPT, NOTE_READ_PROMPT, NOTE_SUMMARY_PROMPT } from '~/server/notes/ai-prompt'
 import { BACK_MAX, FRONT_MAX } from '~/shared/flashcards/limits'
-import { anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
+import { anthropicKey, anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
 import {
   type CompatibleStub,
   STUB_ENDPOINT_BEHAVIOURS,
@@ -12,8 +12,6 @@ import {
 } from '../../../stubs/compatible-stub'
 import { openAiKey, openAiStub, STUB_OPENAI_KEYS } from '../../../stubs/openai-stub'
 import { NOTE_JUNK, NOTE_LONG_TEXT } from '../../../stubs/prompt-stub'
-
-const claudeKey = (ending = '0000') => `sk-ant-test-valid-${'x'.repeat(16)}${ending}`
 
 type Sent = Record<string, unknown>
 
@@ -38,7 +36,7 @@ const gpt: NoteAiTarget = { provider: 'openai', model: 'gpt-6.1-terra' }
 describe('readPage with Claude', () => {
   it('sends the page as a base64 PNG with the read prompt and schema, and answers the text', async () => {
     const { sent, fetch } = capturing()
-    expect(await readPage(claude, PNG, claudeKey(), { fetch })).toEqual({
+    expect(await readPage(claude, PNG, anthropicKey(), { fetch })).toEqual({
       text: 'Stub handwriting',
       model: 'claude-haiku-5-5',
       inputTokens: 1_600,
@@ -61,11 +59,11 @@ describe('readPage with Claude', () => {
 
   it('answers bad_format for a reply that isn’t the schema, and failed for a refusal', async () => {
     const { fetch } = capturing()
-    expect(await readPage(claude, PNG, claudeKey(STUB_KEYS.badFormat), { fetch })).toMatchObject({
+    expect(await readPage(claude, PNG, anthropicKey(STUB_KEYS.badFormat), { fetch })).toMatchObject({
       error: 'bad_format',
       inputTokens: 1_600,
     })
-    expect(await readPage(claude, PNG, claudeKey(STUB_KEYS.refusal), { fetch })).toMatchObject({ error: 'failed' })
+    expect(await readPage(claude, PNG, anthropicKey(STUB_KEYS.refusal), { fetch })).toMatchObject({ error: 'failed' })
   })
 
   it.each([
@@ -74,7 +72,7 @@ describe('readPage with Claude', () => {
     [STUB_KEYS.overloaded, 'busy'],
   ])('answers the error for a key ending %s: %s, with no tokens spent', async (ending, code) => {
     const { fetch } = capturing()
-    expect(await readPage(claude, PNG, claudeKey(ending), { fetch })).toEqual({
+    expect(await readPage(claude, PNG, anthropicKey(ending), { fetch })).toEqual({
       error: code,
       inputTokens: 0,
       outputTokens: 0,
@@ -232,7 +230,7 @@ describe('the reader’s endpoint', () => {
 describe('summariseNote and noteCards with Claude and GPT', () => {
   it('summarises with Claude in at most 2,000 tokens, the pages as numbered blocks', async () => {
     const { sent, fetch } = capturing()
-    expect(await summariseNote(claude, ['One', 'Two', 'Three'], claudeKey(), { fetch })).toMatchObject({
+    expect(await summariseNote(claude, ['One', 'Two', 'Three'], anthropicKey(), { fetch })).toMatchObject({
       summary: 'Stub summary of 3 pages.\n\n- Stub point',
       model: 'claude-haiku-5-5',
     })
@@ -252,7 +250,7 @@ describe('summariseNote and noteCards with Claude and GPT', () => {
 
   it('makes cards with Claude, dropping those past the limits, for the book named', async () => {
     const { sent, fetch } = capturing()
-    const result = await noteCards(claude, ['Supply and demand'], 'Economics', claudeKey(), { fetch })
+    const result = await noteCards(claude, ['Supply and demand'], 'Economics', anthropicKey(), { fetch })
     expect(result).toMatchObject({
       model: 'claude-haiku-5-5',
       cards: [
@@ -275,7 +273,7 @@ describe('summariseNote and noteCards with Claude and GPT', () => {
 
   it('answers bad_format for cards that aren’t the schema', async () => {
     const { fetch } = capturing()
-    expect(await noteCards(claude, [`One ${NOTE_JUNK}`], 'Walden', claudeKey(), { fetch })).toMatchObject({
+    expect(await noteCards(claude, [`One ${NOTE_JUNK}`], 'Walden', anthropicKey(), { fetch })).toMatchObject({
       error: 'bad_format',
     })
   })
@@ -284,7 +282,7 @@ describe('summariseNote and noteCards with Claude and GPT', () => {
 describe('the text read from a page', () => {
   it('is cut at the last line break before 5,000 characters', async () => {
     const { fetch } = capturing()
-    const result = await readPage(claude, PNG, claudeKey(STUB_KEYS.longPage), { fetch })
+    const result = await readPage(claude, PNG, anthropicKey(STUB_KEYS.longPage), { fetch })
     expect(PAGE_TEXT_MAX).toBe(5_000)
     if (!('text' in result)) throw new Error(JSON.stringify(result))
     expect(result.text.length).toBeLessThanOrEqual(5_000)
@@ -296,7 +294,7 @@ describe('the text read from a page', () => {
 describe('the text a model answers for a page', () => {
   it('keeps line breaks and tabs, and drops other control characters, which the database can’t all store', async () => {
     const { fetch } = capturing()
-    expect(await readPage(claude, PNG, claudeKey(STUB_KEYS.controlPage), { fetch })).toMatchObject({
+    expect(await readPage(claude, PNG, anthropicKey(STUB_KEYS.controlPage), { fetch })).toMatchObject({
       text: 'Line one\n\tTwo\nThree',
     })
   })

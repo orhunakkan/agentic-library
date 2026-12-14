@@ -20,7 +20,7 @@ import { setAiModel } from '~/server/users'
 import { NO_DETAILS } from '~/shared/import/details'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import type { DictionaryEntry } from '~/shared/lookup/contract'
-import { anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
+import { anthropicKey, anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
 import {
   type CompatibleStub,
   STUB_ENDPOINT_BEHAVIOURS,
@@ -43,11 +43,10 @@ beforeEach(async () => {
 })
 
 const origin = getConfig().appOrigin
-const key = (ending = '0000') => `sk-ant-test-valid-${'x'.repeat(16)}${ending}`
 const BOOK = 'pride-and-prejudice'
 
 /** A plain member: no grant and no subscription, so every case shows Translate works for any account with a key. */
-async function reader({ withKey = key() as string | null } = {}) {
+async function reader({ withKey = anthropicKey() as string | null } = {}) {
   const user = await newReader(db())
   if (withKey) await saveKey(db(), user.id, 'anthropic', withKey)
   return { user, cookie: await sessionCookie(db(), user.id) }
@@ -362,7 +361,7 @@ describe('POST /account/lookup/translate', () => {
       [STUB_KEYS.tooLong, 502, 'failed'],
     ] as const
     for (const [ending, status, error] of cases) {
-      const { user, cookie } = await reader({ withKey: key(ending) })
+      const { user, cookie } = await reader({ withKey: anthropicKey(ending) })
       const res = await translate(cookie, { book: BOOK, text: 'Netherfield is let at last', to: 'de' })
       expect(res.status).toBe(status)
       expect(await res.json()).toEqual({ error })
@@ -374,7 +373,7 @@ describe('POST /account/lookup/translate', () => {
   })
 
   it('stops when the browser goes away, and audits it as stopped', async () => {
-    const { user, cookie } = await reader({ withKey: key(STUB_KEYS.slow) })
+    const { user, cookie } = await reader({ withKey: anthropicKey(STUB_KEYS.slow) })
     const leave = new AbortController()
     const request = new Request(post('/account/lookup/translate', cookie, { book: BOOK, text: 'chaise', to: 'tr' }), {
       signal: leave.signal,
@@ -421,7 +420,7 @@ describe('POST /account/lookup/translate', () => {
 
 describe('POST /account/lookup/translate on a GPT model', () => {
   async function gptReader({ openai = openAiKey() as string | null, anthropic = false } = {}) {
-    const found = await reader({ withKey: anthropic ? key() : null })
+    const found = await reader({ withKey: anthropic ? anthropicKey() : null })
     if (openai) await saveKey(db(), found.user.id, 'openai', openai)
     await setAiModel(db(), found.user.id, 'gpt-6.1-terra')
     return found

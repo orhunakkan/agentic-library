@@ -18,7 +18,7 @@ import type { ChapterBook } from '~/shared/content/schema'
 import { bookPages } from '~/shared/highlights/page-text'
 import { NO_DETAILS } from '~/shared/import/details.ts'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
-import { anthropicStub, STUB_KEYS, STUB_RIGHT_ANSWER } from '../../../stubs/anthropic-stub'
+import { anthropicKey, anthropicStub, STUB_KEYS, STUB_RIGHT_ANSWER } from '../../../stubs/anthropic-stub'
 import {
   type CompatibleStub,
   STUB_ENDPOINT_BEHAVIOURS,
@@ -37,14 +37,13 @@ afterAll(async () => {
 })
 
 const origin = getConfig().appOrigin
-const key = (ending = '0000') => `sk-ant-test-valid-${'x'.repeat(16)}${ending}`
 const stubFetch = ((input: RequestInfo | URL, init?: RequestInit) => {
   const request = new Request(input, init)
   return request.url.startsWith(getConfig().openAiApiBase) ? openAiStub(request) : anthropicStub(request)
 }) as typeof fetch
 
 /** A plain member: no grant and no subscription, so every case shows Ask works for any account with a key. */
-async function reader({ withKey = key() as string | null } = {}) {
+async function reader({ withKey = anthropicKey() as string | null } = {}) {
   const user = await newReader(db())
   if (withKey) await saveKey(db(), user.id, 'anthropic', withKey)
   return { user, cookie: await sessionCookie(db(), user.id) }
@@ -313,7 +312,7 @@ describe('POST /read/<book>/ask', () => {
     ]
     for (const [ending, code] of cases) {
       it(`${ending} → ${code}`, async () => {
-        const { user, cookie } = await reader({ withKey: key(ending) })
+        const { user, cookie } = await reader({ withKey: anthropicKey(ending) })
         const out = await events(await ask('pride-and-prejudice', cookie))
         expect(out.at(-1)).toEqual({ type: 'error', code })
         expect((await askedEvents(user.id))[0]).toMatchObject({ error: code })
@@ -321,7 +320,7 @@ describe('POST /read/<book>/ask', () => {
     }
 
     it('a refusal ends with stop "refusal"', async () => {
-      const { user, cookie } = await reader({ withKey: key(STUB_KEYS.refusal) })
+      const { user, cookie } = await reader({ withKey: anthropicKey(STUB_KEYS.refusal) })
       const out = await events(await ask('pride-and-prejudice', cookie))
       expect(out).toEqual([{ type: 'done', stop: 'refusal' }])
       expect((await askedEvents(user.id))[0]).toMatchObject({ stop: 'refusal' })
@@ -329,7 +328,7 @@ describe('POST /read/<book>/ask', () => {
   })
 
   it('aborts the upstream call when the browser goes away, and audits it as stopped', async () => {
-    const { user, cookie } = await reader({ withKey: key(STUB_KEYS.slow) })
+    const { user, cookie } = await reader({ withKey: anthropicKey(STUB_KEYS.slow) })
     const stats = async () =>
       ((await (await anthropicStub(new Request('http://stub/stats'))).json()) as { aborted: number }).aborted
     const before = await stats()
@@ -737,7 +736,7 @@ describe('Ask for a quiz or flashcards', () => {
   })
 
   it('ends with bad_format when the answer is no quiz, and audits it', async () => {
-    const { user, cookie } = await reader({ withKey: key(STUB_KEYS.badFormat) })
+    const { user, cookie } = await reader({ withKey: anthropicKey(STUB_KEYS.badFormat) })
     const out = await events(await ask('pride-and-prejudice', cookie, body(QUIZ)))
     expect(out).toEqual([{ type: 'error', code: 'bad_format' }])
     expect((await askedEvents(user.id))[0]).toMatchObject({ action: 'quiz', items: null, error: 'bad_format' })
@@ -857,7 +856,7 @@ function expectQuizFromJson(event: Event | undefined) {
 
 describe('Ask on a GPT model', () => {
   async function gptReader({ model = 'gpt-6-luna', openai = openAiKey() as string | null, anthropic = false } = {}) {
-    const found = await reader({ withKey: anthropic ? key() : null })
+    const found = await reader({ withKey: anthropic ? anthropicKey() : null })
     if (openai) await saveKey(db(), found.user.id, 'openai', openai)
     await setAiModel(db(), found.user.id, model as Parameters<typeof setAiModel>[2])
     return found
@@ -875,7 +874,7 @@ describe('Ask on a GPT model', () => {
     })
     await setAiModel(db(), user.id, 'claude-sonnet-5-5')
     expect(await setup()).toMatchObject({ hasKey: false, provider: 'anthropic', model: 'claude-sonnet-5-5' })
-    await saveKey(db(), user.id, 'anthropic', key())
+    await saveKey(db(), user.id, 'anthropic', anthropicKey())
     expect(await setup()).toMatchObject({ hasKey: true, keys: { anthropic: true, openai: true } })
   })
 
@@ -1278,7 +1277,7 @@ describe('Ask on the reader’s own endpoint', () => {
   })
 
   it('is 409 no_key with the endpoint chosen but none saved', async () => {
-    const { user, cookie } = await reader({ withKey: key() })
+    const { user, cookie } = await reader({ withKey: anthropicKey() })
     await setAiModel(db(), user.id, 'compatible')
     const response = await ask('pride-and-prejudice', cookie)
     expect([response.status, await response.json()]).toEqual([409, { error: 'no_key' }])

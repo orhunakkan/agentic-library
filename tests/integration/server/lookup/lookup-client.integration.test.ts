@@ -13,14 +13,13 @@ import { closeDb, getDb } from '~/server/db'
 import { handleTranslate, handleWordLookup } from '~/server/lookup/actions'
 import { resetWikimedia } from '~/server/lookup/wikimedia'
 import { TRANSLATE_LIMIT, WORD_LOOKUP_LIMIT } from '~/server/rate-limit'
-import { anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
+import { anthropicKey, anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
 import { STUB_TERMS, wikimediaStub } from '../../../stubs/wikimedia-stub'
 import { brokenPool } from '../../../support/server/broken-db'
 import { spend } from '../../../support/server/quota'
 
 const db = () => getDb()
 const BOOK = 'pride-and-prejudice'
-const anthropicKey = (ending = '0000') => `sk-ant-test-valid-${'x'.repeat(16)}${ending}`
 
 afterAll(async () => {
   await closeDb()

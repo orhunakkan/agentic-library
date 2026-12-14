@@ -22,6 +22,7 @@ import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { OPENAI_SPEECH_MODEL, OPENAI_VOICES } from '~/shared/read-aloud/openai-voices'
 import { chapterIntro, utterances } from '~/shared/read-aloud/sentences'
 import type { SpeechChapter } from '~/shared/read-aloud/speech-text'
+import { anthropicKey } from '../../../stubs/anthropic-stub'
 import { type CompatibleStub, STUB_ENDPOINT_KEY, startCompatibleStub } from '../../../stubs/compatible-stub'
 import {
   elevenLabsKey,
@@ -249,7 +250,7 @@ describe('POST /account/read-aloud/speak', () => {
 
   it('is a 409 without an ElevenLabs key, even with an Anthropic one', async () => {
     const { user, cookie } = await reader({ key: null })
-    await saveKey(db(), user.id, 'anthropic', 'sk-ant-test-valid-xxxxxxxxxxxxxxxx0000')
+    await saveKey(db(), user.id, 'anthropic', anthropicKey())
     const response = await speak(cookie, spanOf(0))
     expect([response.status, await response.json()]).toEqual([409, { error: 'no_key' }])
     expect(calls).toEqual([])

@@ -12,7 +12,7 @@ import { NO_DETAILS } from '~/shared/import/details.ts'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import type { XrayMentionsAnswer, XrayState } from '~/shared/xray/contract'
 import { BUILD_CHAPTERS_PER_REQUEST, MENTIONS_MAX } from '~/shared/xray/limits'
-import { anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
+import { anthropicKey, anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
 import { type CompatibleStub, startCompatibleStub } from '../../../stubs/compatible-stub'
 import { openAiKey, openAiStub } from '../../../stubs/openai-stub'
 import { XRAY_JUNK } from '../../../stubs/prompt-stub'
@@ -28,7 +28,6 @@ afterAll(async () => {
 
 const config: Config = getConfig()
 const origin = config.appOrigin
-const claudeKey = (ending = '0000') => `sk-ant-test-valid-${'x'.repeat(16)}${ending}`
 
 type Sent = { url: string; body: Record<string, unknown> }
 
@@ -44,7 +43,7 @@ function capturing() {
   return { sent, fetch, text: () => JSON.stringify(sent.map((s) => s.body)) }
 }
 
-async function reader({ withKey = claudeKey() as string | null } = {}) {
+async function reader({ withKey = anthropicKey() as string | null } = {}) {
   const user = await newReader(db())
   if (withKey) await saveKey(db(), user.id, 'anthropic', withKey)
   return { user, cookie: await sessionCookie(db(), user.id) }
@@ -233,7 +232,7 @@ describe('POST /account/xray/<book>', () => {
     [STUB_KEYS.billing, 'billing'],
     [STUB_KEYS.overloaded, 'busy'],
   ])('stops with the provider’s error for a key ending %s, showing nothing half-built', async (ending, code) => {
-    const { user, cookie } = await reader({ withKey: claudeKey(ending) })
+    const { user, cookie } = await reader({ withKey: anthropicKey(ending) })
     const book = await importNovel(user.id)
     const built = await state(await post(book.slug, cookie, { position: at(3), action: 'build' }, capturing().fetch))
     expect(built).toMatchObject({ entries: [], built: [], missing: [0, 1], stopped: { error: code, retryAt: null } })
@@ -418,7 +417,7 @@ describe('POST /account/xray/<book>', () => {
   })
 
   it('stops with failed when the model declines a chapter', async () => {
-    const { user, cookie } = await reader({ withKey: claudeKey(STUB_KEYS.refusal) })
+    const { user, cookie } = await reader({ withKey: anthropicKey(STUB_KEYS.refusal) })
     const book = await importNovel(user.id)
     const built = await state(await post(book.slug, cookie, { position: at(2), action: 'build' }, capturing().fetch))
     expect(built).toMatchObject({ built: [], stopped: { error: 'failed' } })

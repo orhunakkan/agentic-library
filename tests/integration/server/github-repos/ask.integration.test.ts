@@ -11,7 +11,7 @@ import { resetTrees } from '~/server/github-repos/trees'
 import { EMPTY_COMMIT } from '~/server/github-repos/view'
 import { ASK_LIMIT, REPO_VIEW_LIMIT } from '~/server/rate-limit'
 import { setAiModel } from '~/server/users'
-import { anthropicStub } from '../../../stubs/anthropic-stub'
+import { anthropicKey, anthropicStub } from '../../../stubs/anthropic-stub'
 import { MOVING_FIRST, SAMPLE_COMMIT } from '../../../stubs/github/fixture'
 import { githubStubFetch, githubStubState, resetGitHubStub } from '../../../stubs/github-stub'
 import { openAiKey, openAiStub } from '../../../stubs/openai-stub'
@@ -33,7 +33,6 @@ beforeEach(() => {
 })
 
 const origin = getConfig().appOrigin
-const anthropicKey = `sk-ant-test-valid-${'x'.repeat(16)}0000`
 
 /** A fetch for the AI providers that keeps each body sent, so a test can read what went out. */
 function providers() {
@@ -48,7 +47,7 @@ function providers() {
 
 async function reader({ key = 'anthropic' as 'anthropic' | 'openai' | null } = {}) {
   const user = await newReader(db())
-  if (key === 'anthropic') await saveKey(db(), user.id, 'anthropic', anthropicKey)
+  if (key === 'anthropic') await saveKey(db(), user.id, 'anthropic', anthropicKey())
   if (key === 'openai') {
     await saveKey(db(), user.id, 'openai', openAiKey())
     await setAiModel(db(), user.id, 'gpt-6-luna')

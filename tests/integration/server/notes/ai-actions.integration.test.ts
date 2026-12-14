@@ -10,7 +10,7 @@ import { saveNotePage } from '~/server/notes/store'
 import { NOTE_AI_LIMIT } from '~/server/rate-limit'
 import { setAiModel } from '~/server/users'
 import { EMPTY_PAGE, type NotePage } from '~/shared/notes/format'
-import { anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
+import { anthropicKey, anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
 import { type CompatibleStub, STUB_ENDPOINT_BEHAVIOURS, startCompatibleStub } from '../../../stubs/compatible-stub'
 import { openAiStub } from '../../../stubs/openai-stub'
 import { it, raw } from '../../../support/server/db-test'
@@ -35,7 +35,6 @@ beforeEach(() => {
 
 const config = getConfig()
 const origin = config.appOrigin
-const claudeKey = (ending = '0000') => `sk-ant-test-valid-${'x'.repeat(16)}${ending}`
 
 /** A fetch to the Anthropic and OpenAI stubs that counts the calls it makes. */
 function capturing() {
@@ -49,7 +48,7 @@ function capturing() {
 }
 
 let users = 0
-async function reader({ withKey = claudeKey() as string | null } = {}) {
+async function reader({ withKey = anthropicKey() as string | null } = {}) {
   const user = await testUser(db(), `scribe-${++users}`, null, 'member')
   if (withKey) await saveKey(db(), user.id, 'anthropic', withKey)
   return { user, cookie: await sessionCookie(db(), user.id) }
@@ -144,7 +143,7 @@ describe('POST /account/notes/<id>/ai', () => {
   })
 
   it('settles the use with the error when the model fails, and keeps no text', async () => {
-    const { user, cookie } = await reader({ withKey: claudeKey(STUB_KEYS.rejected) })
+    const { user, cookie } = await reader({ withKey: anthropicKey(STUB_KEYS.rejected) })
     const made = await note(cookie, [inked(1)])
     expect(
       await json(await ask(made.id, cookie, { action: 'read', pageId: made.pageIds[0] }, capturing().fetch)),

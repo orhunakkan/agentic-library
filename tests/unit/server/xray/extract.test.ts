@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { getConfig } from '~/server/config'
 import { type ExtractJob, extractChapter } from '~/server/xray/extract'
 import { XRAY_SYSTEM_PROMPT } from '~/server/xray/prompt'
-import { anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
+import { anthropicKey, anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
 import {
   type CompatibleStub,
   STUB_ENDPOINT_BEHAVIOURS,
@@ -11,8 +11,6 @@ import {
 } from '../../../stubs/compatible-stub'
 import { openAiKey, openAiStub, STUB_OPENAI_KEYS } from '../../../stubs/openai-stub'
 import { XRAY_JUNK } from '../../../stubs/prompt-stub'
-
-const claudeKey = (ending = '0000') => `sk-ant-test-valid-${'x'.repeat(16)}${ending}`
 
 type Sent = Record<string, unknown>
 
@@ -46,7 +44,7 @@ function messageOf(body: Sent): string {
 describe('extractChapter with Claude', () => {
   it('asks Haiku for the schema at low effort, streamed, without citations or fallbacks, and reads the entries', async () => {
     const { sent, fetch } = capturing()
-    const result = await extractChapter(job(), claudeKey(), { fetch })
+    const result = await extractChapter(job(), anthropicKey(), { fetch })
     expect(result).toEqual({
       entries: expect.arrayContaining([
         { name: 'Person of chapter 2', kind: 'person', aliases: [], note: 'Met in chapter 2.' },
@@ -73,7 +71,7 @@ describe('extractChapter with Claude', () => {
     const { sent, fetch } = capturing()
     const result = await extractChapter(
       job({ parts: ['Chapter 2: Chapter 2, page 1\n\nFirst part.', 'Chapter 2: Chapter 2, page 9\n\nSecond part.'] }),
-      claudeKey(),
+      anthropicKey(),
       { fetch },
     )
     expect(sent).toHaveLength(2)
@@ -88,7 +86,7 @@ describe('extractChapter with Claude', () => {
 
   it('answers bad_format for a reply that isn’t the schema', async () => {
     const { fetch } = capturing()
-    expect(await extractChapter(job({ parts: [`A page. ${XRAY_JUNK}`] }), claudeKey(), { fetch })).toMatchObject({
+    expect(await extractChapter(job({ parts: [`A page. ${XRAY_JUNK}`] }), anthropicKey(), { fetch })).toMatchObject({
       error: 'bad_format',
     })
   })
@@ -100,25 +98,25 @@ describe('extractChapter with Claude', () => {
     [STUB_KEYS.refusal, 'failed'],
   ])('answers the error for a key ending %s: %s', async (ending, code) => {
     const { fetch } = capturing()
-    expect(await extractChapter(job(), claudeKey(ending), { fetch })).toMatchObject({ error: code })
+    expect(await extractChapter(job(), anthropicKey(ending), { fetch })).toMatchObject({ error: code })
   })
 
   it('stops at the first part that fails and sends no more', async () => {
     const { sent, fetch } = capturing()
-    const result = await extractChapter(job({ parts: [`One. ${XRAY_JUNK}`, 'Two.'] }), claudeKey(), { fetch })
+    const result = await extractChapter(job({ parts: [`One. ${XRAY_JUNK}`, 'Two.'] }), anthropicKey(), { fetch })
     expect(result).toMatchObject({ error: 'bad_format' })
     expect(sent).toHaveLength(1)
   })
 
   it('keeps the tokens spent on the parts before the one that failed, for the audit', async () => {
     const { fetch } = capturing()
-    const result = await extractChapter(job({ parts: ['One.', `Two. ${XRAY_JUNK}`] }), claudeKey(), { fetch })
+    const result = await extractChapter(job({ parts: ['One.', `Two. ${XRAY_JUNK}`] }), anthropicKey(), { fetch })
     expect(result).toMatchObject({ error: 'bad_format', inputTokens: 3_000, outputTokens: 600 })
   })
 
   it('makes no call for a chapter with no parts', async () => {
     const { sent, fetch } = capturing()
-    expect(await extractChapter(job({ parts: [] }), claudeKey(), { fetch })).toEqual({
+    expect(await extractChapter(job({ parts: [] }), anthropicKey(), { fetch })).toEqual({
       entries: [],
       model: 'claude-haiku-5-5',
       inputTokens: 0,

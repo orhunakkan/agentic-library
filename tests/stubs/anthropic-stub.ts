@@ -31,6 +31,11 @@ export const STUB_KEYS = {
 
 export const STUB_RIGHT_ANSWER = 'The stub’s right answer'
 
+const VALID_PREFIX = 'sk-ant-test-valid'
+
+/** A key the stub takes, ending in `ending`: one of STUB_KEYS makes the stub fail that way. */
+export const anthropicKey = (ending = '0000') => `${VALID_PREFIX}-${'x'.repeat(16)}${ending}`
+
 const stats = { aborted: 0 }
 
 const keyOf = (request: Request) =>
@@ -412,7 +417,7 @@ async function translation(request: Request, body: Record<string, unknown>, endi
 
 async function messages(request: Request): Promise<Response> {
   const key = keyOf(request)
-  if (!key.startsWith('sk-ant-test-valid')) return apiError(401, 'authentication_error', 'invalid x-api-key')
+  if (!key.startsWith(VALID_PREFIX)) return apiError(401, 'authentication_error', 'invalid x-api-key')
   const ending = Object.values(STUB_KEYS).find((e) => key.endsWith(e)) ?? ''
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
   if (!body) return apiError(400, 'invalid_request_error', 'body is not JSON')
@@ -456,7 +461,7 @@ export async function anthropicStub(request: Request): Promise<Response> {
   const path = new URL(request.url).pathname
   const key = keyOf(request)
   if (path.endsWith('/v1/models')) {
-    return key.startsWith('sk-ant-test-valid')
+    return key.startsWith(VALID_PREFIX)
       ? Response.json({ data: [], has_more: false })
       : Response.json({ type: 'error', error: { type: 'authentication_error' } }, { status: 401 })
   }

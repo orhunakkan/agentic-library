@@ -9,7 +9,7 @@ import { ASK_LIMIT } from '~/server/rate-limit'
 import { saveBatch } from '~/server/sync/store'
 import { setAiModel } from '~/server/users'
 import { privateBookSlug } from '~/shared/content/book-slug'
-import { anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
+import { anthropicKey, anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
 import { openAiKey, openAiStub } from '../../../stubs/openai-stub'
 import { readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
@@ -25,7 +25,6 @@ const db = () => getDb()
 const origin = getConfig().appOrigin
 const TOKEN_ID = '00000000-0000-4000-8000-000000000041'
 const QUESTION = 'Why is Mr. Darcy so proud at the assembly?'
-const key = (ending = '0000') => `sk-ant-test-valid-${'x'.repeat(16)}${ending}`
 
 /** The bodies sent to the provider, so a test can check what of the book went out. */
 function stubbed() {
@@ -39,7 +38,7 @@ function stubbed() {
 }
 
 let readers = 0
-async function reader({ withKey = key() as string | null } = {}) {
+async function reader({ withKey = anthropicKey() as string | null } = {}) {
   const user = await testUser(db(), `agent-reader-${++readers}`, PASSWORD_HASH, 'member')
   if (withKey) await saveKey(db(), user.id, 'anthropic', withKey)
   return user
@@ -169,7 +168,7 @@ describe('askForAgent', () => {
   })
 
   it('answers the provider’s failure as its code, and the quota is still spent', async () => {
-    const user = await reader({ withKey: key(STUB_KEYS.rejected) })
+    const user = await reader({ withKey: anthropicKey(STUB_KEYS.rejected) })
     await placeAt(user.id, 'pride-and-prejudice', 'chapter-1', 1)
     expect(await ask(user.id, 'pride-and-prejudice', stubbed().fetch)).toEqual({
       ok: false,
@@ -199,7 +198,7 @@ describe('askForAgent', () => {
   })
 
   it('stops the upstream call when the signal aborts', async () => {
-    const user = await reader({ withKey: key(STUB_KEYS.slow) })
+    const user = await reader({ withKey: anthropicKey(STUB_KEYS.slow) })
     await placeAt(user.id, 'pride-and-prejudice', 'chapter-1', 1)
     const stop = new AbortController()
     const answer = ask(user.id, 'pride-and-prejudice', stubbed().fetch, { signal: stop.signal })

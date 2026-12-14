@@ -12,7 +12,7 @@ import { NO_BOOK } from '~/server/mcp/tools'
 import { API_READ_LIMIT } from '~/server/rate-limit'
 import { saveBatch } from '~/server/sync/store'
 import { privateBookSlug } from '~/shared/content/book-slug'
-import { anthropicStub } from '../../../stubs/anthropic-stub'
+import { anthropicKey, anthropicStub } from '../../../stubs/anthropic-stub'
 import { apiReader, get, origin, read } from '../../../support/server/api'
 import { readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
@@ -313,7 +313,7 @@ describe('the MCP server at /api/mcp', () => {
 
   it('ask_book answers from the book up to the reader’s saved place on their key, citing pages with absolute links', async () => {
     const { user, token } = await apiReader()
-    await saveKey(getDb(), user.id, 'anthropic', `sk-ant-test-valid-${'x'.repeat(16)}0000`)
+    await saveKey(getDb(), user.id, 'anthropic', anthropicKey())
     await placeAt(user.id, 'chapter-3', 2)
     const client = await connect(token)
     const answer = await call(client, 'ask_book', { book: 'pride-and-prejudice', question: 'Why is Darcy proud?' })
