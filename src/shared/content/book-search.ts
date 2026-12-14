@@ -1,5 +1,6 @@
 import { chapterPageHref, pagedHref } from '~/shared/content/navigation'
 import { foldText } from '~/shared/lib/search'
+import { libraryQueryWords } from '~/shared/library-search/query'
 import { htmlParagraphs } from './html-text'
 import type { BookContent } from './schema'
 
@@ -168,4 +169,27 @@ export function searchBook(content: BookContent, query: string, options: SearchO
   return collectHits(content, options, (text, tokens) =>
     words.every((w) => tokens.some((t) => t.folded.startsWith(w))) ? snippetAround(text, tokens, isHit) : null,
   )
+}
+
+/** A token's folded text and, for a word with hyphens or apostrophes, each of its parts, as Postgres indexes them. */
+const tokenParts = (token: Token) => [token.folded, ...token.folded.split(/[-'’]/)]
+
+/**
+ * The snippet of a page's text that a library search shows: around the first block (blocks are split on blank lines)
+ * holding every word of `query`, or any word failing that, with the words marked as the in-book search marks them; or,
+ * when no block holds one, the first block's opening words, unmarked. The words are the ones `libraryTsQuery` sends,
+ * and a token is a hit when it, or a part of it between hyphens or apostrophes, starts with one.
+ */
+export function passageSnippet(text: string, query: string): BookSearchHit['snippet'] {
+  const words = libraryQueryWords(query)
+  const startsWith = (token: Token, word: string) => tokenParts(token).some((part) => part.startsWith(word))
+  const isHit = (token: Token) => words.some((word) => startsWith(token, word))
+  const blocks = text.split('\n\n').map((block) => ({ block, tokens: tokenize(block) }))
+  const holds = (tokens: Token[], word: string) => tokens.some((token) => startsWith(token, word))
+  /** Splitting always leaves a first block, if only an empty one. */
+  const chosen =
+    blocks.find(({ tokens }) => words.every((word) => holds(tokens, word))) ??
+    blocks.find(({ tokens }) => words.some((word) => holds(tokens, word))) ??
+    (blocks[0] as (typeof blocks)[number])
+  return snippetAround(chosen.block, chosen.tokens, isHit)
 }

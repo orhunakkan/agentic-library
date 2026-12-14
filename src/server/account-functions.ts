@@ -25,6 +25,7 @@ import { localeName } from '~/shared/i18n/locales'
 import type { KoreaderState } from '~/shared/koreader/source'
 import { isObject } from '~/shared/lib/json-shape'
 import { costOf } from '~/shared/lib/speech-models'
+import { type LibraryHit, MAX_LIBRARY_QUERY } from '~/shared/library-search/query'
 import type { QueueState } from '~/shared/listen-queue/contract'
 import { notesListInput } from '~/shared/notes/search'
 import { MAX_PASSKEYS } from '~/shared/passkeys/passkeys'
@@ -68,6 +69,7 @@ import { highlightsPageState } from './highlights/page.ts'
 import { bookHighlightsState } from './highlights/read.ts'
 import { choosableLocales, rootContextFor } from './i18n/locale.ts'
 import { koreaderState } from './koreader/link.ts'
+import { libraryHits } from './library-search/search.ts'
 import { listenQueueState } from './listen-queue/read.ts'
 import { mailAvailable } from './mail/mail.ts'
 import { myBooksMail } from './mail-in/actions.ts'
@@ -355,6 +357,19 @@ export const getMySearchIndex = createServerFn({ method: 'GET' }).handler(() =>
     unavailable: [] as SearchEntry[],
   }),
 )
+
+/**
+ * The ⌘K palette's text hits for `q`: pages of the signed-in reader's own books and articles holding every word, each
+ * with a marked snippet; signed out, or with the database down, none.
+ */
+export const searchMyLibrary = createServerFn({ method: 'GET' })
+  .validator((data: { q: string }) => ({ q: String(data?.q ?? '').slice(0, MAX_LIBRARY_QUERY) }))
+  .handler(({ data }) =>
+    signedInRead(getRequest(), 'library search', ({ session, db }) => libraryHits(db, session.userId, data.q), {
+      signedOut: [] as LibraryHit[],
+      unavailable: [] as LibraryHit[],
+    }),
+  )
 
 export const getArticles = createServerFn({ method: 'GET' }).handler(
   (): Promise<ArticlesState> => articlesState(getRequest()),

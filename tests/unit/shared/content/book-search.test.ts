@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { searchBook } from '~/shared/content/book-search'
+import { passageSnippet, searchBook } from '~/shared/content/book-search'
 import type { ChapterBook, PagedBook } from '~/shared/content/schema'
 
 const chapterBook: ChapterBook = {
@@ -134,5 +134,42 @@ describe('searchBook', () => {
       expect(searchBook(novel, 'Darcy', { phrase: true, upTo: 3 })).toHaveLength(2)
       expect(searchBook(pagedBook, 'reed', { upTo: 0 }).map((r) => r.href)).toEqual(['/read/mystics/7'])
     })
+  })
+})
+
+describe('passageSnippet', () => {
+  const marked = (snippet: { text: string; hit: boolean }[]) =>
+    snippet.map((part) => (part.hit ? `[${part.text}]` : part.text)).join('')
+
+  it('marks the words of the query as prefixes, with accents folded, in the first block holding them all', () => {
+    const text = 'A café on the corner.\n\nThe Café was full, and the crème was cold.'
+    expect(marked(passageSnippet(text, 'cafe crem'))).toBe('The [Café] was full, and the [crème] was cold.')
+  })
+
+  it('marks a hyphenated word by any of its parts, as Postgres indexes them', () => {
+    expect(marked(passageSnippet('Trust thyself: self-reliance is the aversion of conformity.', 'reli'))).toBe(
+      'Trust thyself: [self-reliance] is the aversion of conformity.',
+    )
+    expect(marked(passageSnippet('Ishmael’s story begins.', 'story ishmael'))).toBe('[Ishmael’s] [story] begins.')
+  })
+
+  it('falls back to the first block with any word, then to the first block’s opening words, unmarked', () => {
+    const text = 'Nothing here.\n\nOnly the whale.\n\nThe whale and the sea.'
+    expect(marked(passageSnippet(text, 'whale ship'))).toBe('Only the [whale].')
+    const long = Array.from({ length: 30 }, (_, i) => `w${i}`).join(' ')
+    expect(passageSnippet(`${long}\n\nMore.`, 'absent')).toEqual([
+      { text: `${Array.from({ length: 16 }, (_, i) => `w${i}`).join(' ')}…`, hit: false },
+    ])
+  })
+
+  it('keeps words around the first hit, with ellipses where it cuts', () => {
+    const words = Array.from({ length: 40 }, (_, i) => `w${i}`)
+    words[20] = 'target'
+    const snippet = marked(passageSnippet(words.join(' '), 'targ'))
+    expect(snippet).toBe(`…w10 w11 w12 w13 w14 w15 w16 w17 w18 w19 [target] ${words.slice(21, 37).join(' ')}…`)
+  })
+
+  it('is empty for an empty page', () => {
+    expect(passageSnippet('', 'anything')).toEqual([])
   })
 })
