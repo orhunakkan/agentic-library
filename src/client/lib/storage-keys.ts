@@ -27,6 +27,13 @@ export function writeItem(storage: Storage | null, key: string, value: string): 
   }
 }
 
+/** Removes what is stored under `key`, if there is storage and it allows it. */
+export function removeItem(storage: Storage | null, key: string): void {
+  try {
+    storage?.removeItem(key)
+  } catch {}
+}
+
 export function removeKeys(storage: Storage | null, matches: (key: string) => boolean): void {
   try {
     if (!storage) return

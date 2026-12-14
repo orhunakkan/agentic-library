@@ -265,6 +265,34 @@ describe('merge: settings', () => {
     )
     expect(agree.write).toEqual({})
   })
+  it('keeps the account’s custom colours on a tie, when they differ from the browser’s', () => {
+    const theirs = { ...values('dark'), theme: 'custom' as const, custom: { paper: '#000000', ink: '#ffff00' } }
+    const account = { ...remoteSettings(6), values: theirs }
+    const { custom: _, ...withoutColours } = theirs
+    const mine = (custom?: { paper: string; ink: string }) => ({
+      values: custom ? { ...withoutColours, custom } : withoutColours,
+      at: 6,
+    })
+    const differ = merge(
+      local({ settings: mine({ paper: '#000000', ink: '#ffffff' }) }),
+      remote({ settings: account }),
+      'ada',
+    )
+    expect(differ.write.settings).toEqual({ values: theirs, at: 6 })
+    expect(merge(local({ settings: mine() }), remote({ settings: account }), 'ada').write.settings).toEqual({
+      values: theirs,
+      at: 6,
+    })
+    expect(merge(local({ settings: mine(theirs.custom) }), remote({ settings: account }), 'ada').write).toEqual({})
+  })
+
+  it('settles a tie where the account has no custom colours and the browser kept its own, as withSynced keeps them', () => {
+    const plain = { ...remoteSettings(6), values: values('dark') }
+    const kept = { values: { ...values('dark'), custom: { paper: '#000000', ink: '#ffff00' } }, at: 6 }
+    const tie = merge(local({ settings: kept }), remote({ settings: plain }), 'ada')
+    expect(tie.write).toEqual({})
+    expect(tie.changed).toEqual([])
+  })
 })
 
 describe('merge: whose browser it is', () => {

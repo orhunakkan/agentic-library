@@ -2704,6 +2704,19 @@ msgstr "Continue listening"
 msgid "Continue reading"
 msgstr "Continue reading"
 
+#. How far apart the custom paper and text are, as 12.3:1
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Contrast {ratio}:1"
+msgstr "Contrast {ratio}:1"
+
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Contrast {ratio}:1. Custom colours need at least {least}:1. Choose a darker text or a lighter paper."
+msgstr "Contrast {ratio}:1. Custom colours need at least {least}:1. Choose a darker text or a lighter paper."
+
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Contrast {ratio}:1. Custom colours need at least {least}:1. Choose a lighter text or a darker paper."
+msgstr "Contrast {ratio}:1. Custom colours need at least {least}:1. Choose a lighter text or a darker paper."
+
 #: src/client/features/ask/AskHistory.tsx
 msgid "Conversations about this book"
 msgstr "Conversations about this book"
@@ -3076,6 +3089,11 @@ msgstr "Ctrl K"
 #: src/routes/account/index.tsx
 msgid "Current password"
 msgstr "Current password"
+
+#. A reading theme in the paper and text colours the reader chooses
+#: src/client/features/reader/prefs.ts
+msgid "Custom"
+msgstr "Custom"
 
 #: src/client/features/reading-stats/GoalForm.tsx
 msgid "Daily goal"
@@ -6813,6 +6831,11 @@ msgstr "Paired. Each book’s page now links to the other."
 msgid "Panel"
 msgstr "Panel"
 
+#. The custom theme’s background colour
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Paper colour"
+msgstr "Paper colour"
+
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Part of {name}"
 msgstr "Part of {name}"
@@ -9028,6 +9051,11 @@ msgstr "Terms"
 msgid "Text"
 msgstr "Text"
 
+#. The custom theme’s text colour
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Text colour"
+msgstr "Text colour"
+
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Text direction"
 msgstr "Text direction"
@@ -9611,8 +9639,8 @@ msgid "Theme"
 msgstr "Theme"
 
 #: src/client/features/reader/SettingsPopover.tsx
-msgid "Theme, font, line spacing and page width follow you to your other devices."
-msgstr "Theme, font, line spacing and page width follow you to your other devices."
+msgid "Theme (with its custom colours), font, line spacing and page width follow you to your other devices."
+msgstr "Theme (with its custom colours), font, line spacing and page width follow you to your other devices."
 
 #: src/client/features/read-aloud/messages.ts
 msgid "There isn’t room on this device for the Folio voice ({size} MB)."

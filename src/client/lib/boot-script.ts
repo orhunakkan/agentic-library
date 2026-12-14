@@ -1,4 +1,6 @@
+import { THEME_TOKENS } from '~/client/features/reader/custom-theme'
 import {
+  CUSTOM_TOKENS_KEY,
   DEFAULT_PREFS,
   defaultTheme,
   FONT_FAMILIES,
@@ -22,7 +24,7 @@ const DEFAULT_THEMES = [false, true].map((dark) =>
 )
 
 export const BOOT_SCRIPT = `(function(){
-var d=document.documentElement,D=${JSON.stringify(DEFAULT_PREFS)},L=${JSON.stringify(LEADING_VALUES)},M=${JSON.stringify(MEASURE_VALUES)},F=${JSON.stringify(FONT_SIZES)},R=${JSON.stringify(FONT_FAMILIES)},T=${JSON.stringify(DEFAULT_THEMES)},J=${JSON.stringify([textFlow(false), textFlow(true)])};
+var d=document.documentElement,D=${JSON.stringify(DEFAULT_PREFS)},L=${JSON.stringify(LEADING_VALUES)},M=${JSON.stringify(MEASURE_VALUES)},F=${JSON.stringify(FONT_SIZES)},R=${JSON.stringify(FONT_FAMILIES)},T=${JSON.stringify(DEFAULT_THEMES)},J=${JSON.stringify([textFlow(false), textFlow(true)])},N=${JSON.stringify(THEME_TOKENS)};
 function get(s,k){try{return s.getItem(k)}catch(e){return null}}
 var site=get(localStorage,${JSON.stringify(SITE_THEME_KEY)});
 var dark=site?site==='dark':true;
@@ -33,6 +35,8 @@ if(!p||typeof p!=='object'){p={theme:T[dark?1:0][more?1:0]}}
 var theme=${JSON.stringify(READER_THEMES)}.indexOf(p.theme)>=0?p.theme:D.theme;
 var size=F.indexOf(p.fontSize)>=0?p.fontSize:D.fontSize;
 d.setAttribute('data-reader-theme',theme);
+if(theme==='custom'){var k=null;try{k=JSON.parse(get(localStorage,${JSON.stringify(CUSTOM_TOKENS_KEY)})||'null')}catch(e){}
+if(k&&typeof k==='object')for(var i=0;i<N.length;i++){var v=k[N[i]];if(typeof v==='string'&&/^\\d{1,3} \\d{1,3} \\d{1,3}$/.test(v))d.style.setProperty('--r-'+N[i],v)}}
 d.setAttribute('data-reader-sidebar',p.sidebarHidden===true?'hidden':'shown');
 d.setAttribute('data-reader-ask',p.askOpen===true?'open':'closed');
 d.setAttribute('data-reader-layout',p.layout==='scroll'?'scroll':'pages');

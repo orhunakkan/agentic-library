@@ -249,6 +249,26 @@
   --r-hl-pink: 170 20 110;
   --r-speaking: 0 230 255;
 }
+/**
+ * The custom theme, whose tokens the reader's own paper and ink give and applyPrefs (or, before hydration, the boot
+ * script) sets inline on the root. This block is the light theme, shown only if those are missing.
+ */
+:root[data-reader-theme="custom"] {
+  --r-page: 245 246 251;
+  --r-paper: 255 255 255;
+  --r-ink: 42 52 80;
+  --r-muted: 92 101 128;
+  --r-line: 226 230 241;
+  --r-emph: 185 28 28;
+  --r-gloss: 251 191 36;
+  --r-accent-default: 109 40 217;
+  --r-accent-warm: 173 84 20;
+  --r-hl-yellow: 250 204 21;
+  --r-hl-green: 74 222 128;
+  --r-hl-blue: 96 165 250;
+  --r-hl-pink: 244 114 182;
+  --r-speaking: 139 92 246;
+}
 [data-tone="default"] {
   --r-accent: var(--r-accent-default);
 }
@@ -279,6 +299,13 @@
 }
 ::highlight(hl-flash) {
   background-color: rgb(var(--r-accent) / 0.3);
+}
+/**
+ * A custom theme's accent sits between its paper and ink, close enough to the ink that a tint of 0.3 could leave the
+ * ink under 4.5:1 on it; 0.2 is the strongest tint custom-theme.test.ts holds every pair to.
+ */
+:root[data-reader-theme="custom"] ::highlight(hl-flash) {
+  background-color: rgb(var(--r-accent) / 0.2);
 }
 
 ::highlight(ra-sentence) {

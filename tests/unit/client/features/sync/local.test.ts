@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { episodeKey } from '~/client/features/player/position-store'
 import { positionKey } from '~/client/features/read-aloud/position-store'
-import { DEFAULT_PREFS, type SiteLook } from '~/client/features/reader/prefs'
+import { customTokens } from '~/client/features/reader/custom-theme'
+import { CUSTOM_TOKENS_KEY, DEFAULT_PREFS, type SiteLook } from '~/client/features/reader/prefs'
 import { ACCOUNT_KEY, readLocal, writeLocal } from '~/client/features/sync/local'
 import { memoryStorage } from '../../../../fixtures/cache-storage'
 
@@ -144,6 +145,16 @@ describe('writeLocal', () => {
     const fresh = memoryStorage()
     writeLocal(fresh, { settings: { values: synced, at: 1 } }, DARK)
     expect(JSON.parse(fresh.getItem('reader-prefs') ?? '{}')).toEqual({ ...DEFAULT_PREFS, ...synced })
+  })
+
+  it('keeps a synced custom theme’s tokens for the next load, and drops them when another theme arrives', () => {
+    const custom = { paper: '#fdf6e3', ink: '#073642' }
+    const storage = memoryStorage({ 'reader-custom-tokens': JSON.stringify({ ink: '1 2 3' }) })
+    writeLocal(storage, { settings: { values: { ...synced, theme: 'custom', custom }, at: 5 } }, LIGHT)
+    expect(JSON.parse(storage.getItem(CUSTOM_TOKENS_KEY) ?? 'null')).toEqual(customTokens(custom))
+
+    writeLocal(storage, { settings: { values: synced, at: 6 } }, LIGHT)
+    expect(storage.getItem(CUSTOM_TOKENS_KEY)).toBeNull()
   })
 
   it('writes nothing to a blocked store, and doesn’t throw', () => {

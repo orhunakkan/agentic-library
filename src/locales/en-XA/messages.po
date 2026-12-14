@@ -2704,6 +2704,19 @@ msgstr ""
 msgid "Continue reading"
 msgstr ""
 
+#. How far apart the custom paper and text are, as 12.3:1
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Contrast {ratio}:1"
+msgstr ""
+
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Contrast {ratio}:1. Custom colours need at least {least}:1. Choose a darker text or a lighter paper."
+msgstr ""
+
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Contrast {ratio}:1. Custom colours need at least {least}:1. Choose a lighter text or a darker paper."
+msgstr ""
+
 #: src/client/features/ask/AskHistory.tsx
 msgid "Conversations about this book"
 msgstr ""
@@ -3075,6 +3088,11 @@ msgstr ""
 #: src/client/features/passkeys/PasskeysSection.tsx
 #: src/routes/account/index.tsx
 msgid "Current password"
+msgstr ""
+
+#. A reading theme in the paper and text colours the reader chooses
+#: src/client/features/reader/prefs.ts
+msgid "Custom"
 msgstr ""
 
 #: src/client/features/reading-stats/GoalForm.tsx
@@ -6813,6 +6831,11 @@ msgstr ""
 msgid "Panel"
 msgstr ""
 
+#. The custom theme’s background colour
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Paper colour"
+msgstr ""
+
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Part of {name}"
 msgstr ""
@@ -9028,6 +9051,11 @@ msgstr ""
 msgid "Text"
 msgstr ""
 
+#. The custom theme’s text colour
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Text colour"
+msgstr ""
+
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Text direction"
 msgstr ""
@@ -9611,7 +9639,7 @@ msgid "Theme"
 msgstr ""
 
 #: src/client/features/reader/SettingsPopover.tsx
-msgid "Theme, font, line spacing and page width follow you to your other devices."
+msgid "Theme (with its custom colours), font, line spacing and page width follow you to your other devices."
 msgstr ""
 
 #: src/client/features/read-aloud/messages.ts

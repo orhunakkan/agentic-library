@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { removeKeys } from '~/client/lib/storage-keys'
+import { removeItem, removeKeys } from '~/client/lib/storage-keys'
 import { memoryStorage } from '../../../fixtures/cache-storage'
 
 describe('removeKeys', () => {
@@ -27,5 +27,24 @@ describe('removeKeys', () => {
       },
     } as unknown as Storage
     expect(() => removeKeys(blocked, () => true)).not.toThrow()
+  })
+})
+
+describe('removeItem', () => {
+  it('removes the one key, and leaves the rest', () => {
+    const storage = memoryStorage({ 'reader-custom-tokens': '{}', 'reader-prefs': '{}' })
+    removeItem(storage, 'reader-custom-tokens')
+    expect(storage.getItem('reader-custom-tokens')).toBeNull()
+    expect(storage.getItem('reader-prefs')).toBe('{}')
+  })
+
+  it('does nothing without a store, or with one that throws', () => {
+    expect(() => removeItem(null, 'x')).not.toThrow()
+    const blocked = {
+      removeItem: () => {
+        throw new Error('SecurityError')
+      },
+    } as unknown as Storage
+    expect(() => removeItem(blocked, 'x')).not.toThrow()
   })
 })

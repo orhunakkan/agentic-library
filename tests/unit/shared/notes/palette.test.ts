@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { contrast as contrastOf, hexRgb, luminance as luminanceOf } from '~/shared/lib/contrast'
 import {
   HIGHLIGHTER_COLORS,
   inkShade,
@@ -7,7 +8,6 @@ import {
   pageShades,
   resolvePageColor,
 } from '~/shared/notes/palette'
-import { contrast as contrastOf, hexRgb, luminance as luminanceOf } from '../../../support/shared/contrast'
 
 const luminance = (hex: string) => luminanceOf(hexRgb(hex))
 const contrast = (first: string, second: string) => contrastOf(hexRgb(first), hexRgb(second))

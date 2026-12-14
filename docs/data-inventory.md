@@ -67,7 +67,7 @@ How to read the columns:
 | `reading_places` | The last page read in each book, with the device | Yes | Replaced as the reader reads | Removed | Yes |
 | `listening_places` | The last place listened to in each book, with the device | Yes | Replaced as the reader listens | Removed | Yes |
 | `listen_queue` | The books and articles queued to listen to, in order | Yes | Until cleared | Removed | Yes |
-| `reader_settings` | Theme, font and layout, with the device that set them | Yes | Replaced when changed | Removed | Yes |
+| `reader_settings` | Theme (with a custom theme's two colours), font and layout, with the device that set them | Yes | Replaced when changed | Removed | Yes |
 | `reading_time` | Seconds spent reading or listening in each stretch: day, book, start, words read | Yes | Until the account is deleted; a deleted book's rows stay, without the book | Removed | Yes |
 | `reading_goals` | Daily reading goal in minutes, from a day | Yes | Until changed | Removed | Yes |
 | `reading_year_goals` | Yearly goal in books or hours | Yes | Until changed | Removed | Yes |

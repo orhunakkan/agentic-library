@@ -6,6 +6,7 @@ import {
   writePosition,
 } from '~/client/features/read-aloud/position-store'
 import { type RecentReading, readRecent, writeRecent } from '~/client/features/reader/continue-reading'
+import { inlineTokens, rememberCustomTokens } from '~/client/features/reader/custom-theme'
 import {
   PREFS_AT_KEY,
   PREFS_KEY,
@@ -90,6 +91,8 @@ export function writeLocal(storage: Storage | null, changes: LocalChanges, site:
     const prefs = withSynced(parsePrefs(readItem(storage, PREFS_KEY), site), changes.settings.values)
     writeItem(storage, PREFS_KEY, JSON.stringify(prefs))
     writeItem(storage, PREFS_AT_KEY, String(changes.settings.at))
+    /** So the reader's next load opens in the synced colours, even when it isn't open to apply them now. */
+    rememberCustomTokens(storage, inlineTokens(prefs))
   }
   if (changes.account !== undefined) writeItem(storage, ACCOUNT_KEY, changes.account)
 }

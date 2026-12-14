@@ -2,8 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { HIGHLIGHT_COLORS } from '~/shared/highlights/colors'
+import { blend, contrast, type Rgb } from '~/shared/lib/contrast'
 import { READER_THEMES } from '~/shared/sync/sync'
-import { blend, contrast, type Rgb } from '../../../support/shared/contrast'
 
 const css = readFileSync('src/client/styles/app.css', 'utf8')
 

@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_PREFS, PREFS_AT_KEY, PREFS_KEY, type ReaderPrefs } from '~/client/features/reader/prefs'
+import { customTokens, DEFAULT_CUSTOM, THEME_TOKENS } from '~/client/features/reader/custom-theme'
+import {
+  CUSTOM_TOKENS_KEY,
+  DEFAULT_PREFS,
+  PREFS_AT_KEY,
+  PREFS_KEY,
+  type ReaderPrefs,
+} from '~/client/features/reader/prefs'
 import { useReaderPrefs } from '~/client/features/reader/use-reader-prefs'
 import type { SyncKind } from '~/client/features/sync/engine'
 import { useMoreContrast } from '../../../../support/client/more-contrast'
@@ -33,6 +40,7 @@ const sepiaPrefs: ReaderPrefs = {
   sidebarHidden: true,
   askOpen: true,
   justify: false,
+  custom: null,
 }
 
 const store = (prefs: ReaderPrefs) => localStorage.setItem(PREFS_KEY, JSON.stringify(prefs))
@@ -48,6 +56,8 @@ const storedPrefs = (): unknown => JSON.parse(localStorage.getItem(PREFS_KEY) ??
 function clearPrefs() {
   localStorage.removeItem(PREFS_KEY)
   localStorage.removeItem(PREFS_AT_KEY)
+  localStorage.removeItem(CUSTOM_TOKENS_KEY)
+  for (const token of THEME_TOKENS) root.style.removeProperty(`--r-${token}`)
   root.classList.remove('dark')
   for (const name of ['data-reader-theme', 'data-reader-sidebar', 'data-reader-ask', 'data-reader-layout'])
     root.removeAttribute(name)
@@ -159,6 +169,49 @@ describe('useReaderPrefs', () => {
     expect(storedPrefs()).toMatchObject({ fontSize: 25 })
     expect(localStorage.getItem(PREFS_AT_KEY)).toBeNull()
     expect(outbox.add).not.toHaveBeenCalled()
+  })
+
+  describe('a custom theme', () => {
+    const custom = { paper: '#fdf6e3', ink: '#073642' }
+    /** The `--r-*` tokens set on the page's root, by name. */
+    const inlineTokens = () =>
+      Object.fromEntries(
+        THEME_TOKENS.map((token) => [token, root.style.getPropertyValue(`--r-${token}`)]).filter(([, value]) => value),
+      )
+    const storedTokens = (): unknown => JSON.parse(localStorage.getItem(CUSTOM_TOKENS_KEY) ?? 'null')
+
+    it('sets each token from the reader’s colours on the page, keeps them for the next load, and syncs them', async () => {
+      const hook = mountHook(useReaderPrefs, undefined)
+      await vi.waitFor(() => expect(hook.current[0]).toEqual(DEFAULT_PREFS))
+
+      hook.current[1]({ theme: 'custom', custom })
+
+      await vi.waitFor(() => expect(root.getAttribute('data-reader-theme')).toBe('custom'))
+      expect(inlineTokens()).toEqual(customTokens(custom))
+      expect(storedTokens()).toEqual(customTokens(custom))
+      expect(outbox.add).toHaveBeenLastCalledWith(
+        expect.objectContaining({ values: expect.objectContaining({ theme: 'custom', custom }) }),
+      )
+    })
+
+    it('starts from the light theme’s paper and ink when no colours were chosen', async () => {
+      store({ ...DEFAULT_PREFS, theme: 'custom' })
+      mountHook(useReaderPrefs, undefined)
+      await vi.waitFor(() => expect(inlineTokens()).toEqual(customTokens(DEFAULT_CUSTOM)))
+    })
+
+    it('takes the tokens off the page, and out of storage, when the reader switches to another theme', async () => {
+      store({ ...DEFAULT_PREFS, theme: 'custom', custom })
+      const hook = mountHook(useReaderPrefs, undefined)
+      await vi.waitFor(() => expect(inlineTokens()).toEqual(customTokens(custom)))
+
+      hook.current[1]({ theme: 'light' })
+
+      await vi.waitFor(() => expect(root.getAttribute('data-reader-theme')).toBe('light'))
+      expect(inlineTokens()).toEqual({})
+      expect(localStorage.getItem(CUSTOM_TOKENS_KEY)).toBeNull()
+      expect(hook.current[0].custom).toEqual(custom)
+    })
   })
 
   it('reads the settings again when a sync brings new ones, and only then', async () => {

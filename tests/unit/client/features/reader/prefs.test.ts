@@ -207,9 +207,9 @@ describe('THEME_OPTIONS', () => {
       ? '#ffffff'
       : (new RegExp(`${prefix}-\\[(#[0-9a-f]{6})\\]`).exec(swatch)?.[1] ?? null)
 
-  it('paints each tile in its theme’s paper and ink', () => {
+  it('paints each tile in its theme’s paper and ink, but the custom one, which the reader’s colours paint', () => {
     expect(THEME_OPTIONS.map((t) => t.value)).toEqual([...READER_THEMES])
-    for (const t of THEME_OPTIONS) {
+    for (const t of THEME_OPTIONS.filter((option) => option.value !== 'custom')) {
       expect(hex(t.swatch, 'bg'), t.value).toBe(channels(t.value, 'r-paper'))
       expect(hex(t.swatch, 'text'), t.value).toBe(channels(t.value, 'r-ink'))
     }
@@ -265,6 +265,50 @@ describe('synced settings', () => {
     expect(sorted(THEME_OPTIONS.map((o) => o.value))).toEqual(sorted(READER_THEMES))
     expect(sorted(LEADING_OPTIONS.map((o) => o.value))).toEqual(sorted(LEADINGS))
     expect(sorted(Object.keys(MEASURE_VALUES))).toEqual(sorted(MEASURES))
+  })
+})
+
+describe('custom colours', () => {
+  const custom = { paper: '#fdf6e3', ink: '#073642' }
+  const device: ReaderPrefs = { ...DEFAULT_PREFS, fontSize: 23, justify: false }
+
+  it('are none until the reader chooses some, and are read back when readable', () => {
+    expect(DEFAULT_PREFS.custom).toBeNull()
+    expect(parsePrefs(JSON.stringify({ theme: 'custom', custom }), LIGHT)).toMatchObject({ theme: 'custom', custom })
+  })
+
+  it('are dropped when malformed or too close to read', () => {
+    for (const bad of [{ paper: '#ffffff', ink: '#eeeeee' }, { paper: 'white', ink: 'black' }, 'navy', 3])
+      expect(parsePrefs(JSON.stringify({ theme: 'custom', custom: bad }), LIGHT).custom, JSON.stringify(bad)).toBeNull()
+  })
+
+  it('are synced with the theme when set, and left out when not', () => {
+    expect(pickSynced({ ...device, theme: 'custom', custom })).toEqual({
+      ...pickSynced(device),
+      theme: 'custom',
+      custom,
+    })
+    expect(pickSynced(device)).not.toHaveProperty('custom')
+  })
+
+  it('are taken from the account when it has some, and kept from the device when it has none', () => {
+    const theirs = { paper: '#000000', ink: '#ffff00' }
+    const values = { theme: 'custom', font: 'literata', leading: 'normal', measure: 'normal' } as const
+    expect(withSynced({ ...device, custom }, { ...values, custom: theirs })).toEqual({
+      ...device,
+      theme: 'custom',
+      custom: theirs,
+    })
+    expect(withSynced({ ...device, custom }, values)).toEqual({ ...device, theme: 'custom', custom })
+  })
+
+  it('change the synced settings only when the paper or the ink differs', () => {
+    const current = { ...device, theme: 'custom' as const, custom }
+    expect(changesSynced({ custom: { ...custom } }, current)).toBe(false)
+    expect(changesSynced({ custom: { ...custom, ink: '#000000' } }, current)).toBe(true)
+    expect(changesSynced({ custom: { ...custom, paper: '#ffffff' } }, current)).toBe(true)
+    expect(changesSynced({ custom }, device)).toBe(true)
+    expect(changesSynced({ custom: null }, device)).toBe(false)
   })
 })
 

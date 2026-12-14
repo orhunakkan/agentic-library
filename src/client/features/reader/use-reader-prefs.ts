@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { onSynced } from '~/client/features/sync/engine'
 import { syncOutbox } from '~/client/features/sync/outbox'
 import { browserStorage, readItem, writeItem } from '~/client/lib/storage-keys'
+import { inlineTokens, rememberCustomTokens, THEME_TOKENS } from './custom-theme'
 import {
   changesSynced,
   DEFAULT_PREFS,
@@ -31,6 +32,21 @@ function applyPrefs(prefs: ReaderPrefs) {
   const flow = textFlow(prefs.justify)
   root.style.setProperty('--reader-align', flow.align)
   root.style.setProperty('--reader-hyphens', flow.hyphens)
+  applyCustomTheme(prefs)
+}
+
+/**
+ * Sets a custom theme's tokens inline on the page, and keeps them for the boot script to copy before the next load
+ * draws; for any other theme, takes both away so app.css's block for it shows.
+ */
+function applyCustomTheme(prefs: ReaderPrefs) {
+  const root = document.documentElement
+  const tokens = inlineTokens(prefs)
+  for (const token of THEME_TOKENS) {
+    if (tokens) root.style.setProperty(`--r-${token}`, tokens[token])
+    else root.style.removeProperty(`--r-${token}`)
+  }
+  rememberCustomTokens(browserStorage(), tokens)
 }
 
 export function useReaderPrefs() {

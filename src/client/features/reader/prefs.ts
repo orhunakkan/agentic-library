@@ -1,7 +1,16 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { isOneOf } from '~/shared/lib/json-shape'
-import { LEADINGS, MEASURES, READER_FONTS, READER_THEMES, type SyncedSettings } from '~/shared/sync/sync'
+import {
+  type CustomColors,
+  LEADINGS,
+  MEASURES,
+  parseCustomColors,
+  READER_FONTS,
+  READER_THEMES,
+  type SyncedSettings,
+  sameCustomColors,
+} from '~/shared/sync/sync'
 
 export type ReaderTheme = (typeof READER_THEMES)[number]
 export type Leading = (typeof LEADINGS)[number]
@@ -23,10 +32,14 @@ export interface ReaderPrefs {
   askOpen: boolean
   /** Whether paragraphs are justified and hyphenated, or ragged from where their lines start. On this device only. */
   justify: boolean
+  /** The custom theme's colours, once chosen; synced with the theme. */
+  custom: CustomColors | null
 }
 
 export const PREFS_KEY = 'reader-prefs'
 export const PREFS_AT_KEY = 'reader-prefs-at'
+/** The custom theme's tokens as `applyPrefs` last set them, which the boot script copies onto the page. */
+export const CUSTOM_TOKENS_KEY = 'reader-custom-tokens'
 const SYNCED_KEYS = ['theme', 'font', 'leading', 'measure'] as const
 export const FONT_SIZES = [15, 17, 19, 21, 23, 25, 27, 30, 34, 38, 44] as const
 export const LEADING_VALUES: Record<Leading, number> = { compact: 1.6, normal: 1.85, relaxed: 2.15 }
@@ -52,6 +65,8 @@ export const THEME_OPTIONS: { value: ReaderTheme; label: string; swatch: string 
   { value: 'dark', label: 'Dark', swatch: 'bg-[#171b33] text-[#c9cce3] border-[#2a3056]' },
   { value: 'contrast-light', label: 'Black on white', swatch: 'bg-[#ffffff] text-[#000000] border-[#000000]' },
   { value: 'contrast-dark', label: 'White on black', swatch: 'bg-[#000000] text-[#ffffff] border-[#ffffff]' },
+  /** Painted by the reader's own colours, which the settings set inline. */
+  { value: 'custom', label: 'Custom', swatch: '' },
 ]
 export const LEADING_OPTIONS: { value: Leading; label: string }[] = [
   { value: 'compact', label: 'Compact' },
@@ -83,6 +98,7 @@ export const THEME_NAMES: Record<ReaderTheme, MessageDescriptor> = {
   dark: msg`Dark`,
   'contrast-light': msg({ message: 'Black on white', comment: 'A high-contrast reading theme: black text on white' }),
   'contrast-dark': msg({ message: 'White on black', comment: 'A high-contrast reading theme: white text on black' }),
+  custom: msg({ message: 'Custom', comment: 'A reading theme in the paper and text colours the reader chooses' }),
 }
 export const LEADING_NAMES: Record<Leading, MessageDescriptor> = {
   compact: msg`Compact`,
@@ -115,6 +131,7 @@ export const DEFAULT_PREFS: ReaderPrefs = {
   sidebarHidden: false,
   askOpen: false,
   justify: true,
+  custom: null,
 }
 
 /** The media query a system matches when its user asks for more contrast, as with Increase contrast on macOS or iOS. */
@@ -166,6 +183,7 @@ export function parsePrefs(raw: string | null, site: SiteLook): ReaderPrefs {
     sidebarHidden: saved.sidebarHidden === true,
     askOpen: saved.askOpen === true,
     justify: saved.justify !== false,
+    custom: parseCustomColors(saved.custom),
   }
 }
 
@@ -181,12 +199,16 @@ export function stepFontSize(size: number, direction: 1 | -1): number {
 }
 
 export function pickSynced(prefs: ReaderPrefs): SyncedSettings {
-  return { theme: prefs.theme, font: prefs.font, leading: prefs.leading, measure: prefs.measure }
+  const { theme, font, leading, measure, custom } = prefs
+  return custom ? { theme, font, leading, measure, custom } : { theme, font, leading, measure }
 }
 
+/** The account's settings on this device's: its custom colours when it has some, and the device's otherwise. */
 export function withSynced(prefs: ReaderPrefs, values: SyncedSettings): ReaderPrefs {
-  return { ...prefs, theme: values.theme, font: values.font, leading: values.leading, measure: values.measure }
+  const { theme, font, leading, measure } = values
+  return { ...prefs, theme, font, leading, measure, custom: values.custom ?? prefs.custom }
 }
 
 export const changesSynced = (patch: Partial<ReaderPrefs>, current: ReaderPrefs) =>
-  SYNCED_KEYS.some((k) => k in patch && patch[k] !== current[k])
+  SYNCED_KEYS.some((k) => k in patch && patch[k] !== current[k]) ||
+  ('custom' in patch && !sameCustomColors(patch.custom, current.custom))

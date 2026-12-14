@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_PREFS, FONT_FAMILIES } from '~/client/features/reader/prefs'
+import { CUSTOM_TOKENS_KEY, DEFAULT_PREFS, FONT_FAMILIES } from '~/client/features/reader/prefs'
 import { BOOT_SCRIPT } from '~/client/lib/boot-script'
 import { READER_THEMES } from '~/shared/sync/sync'
 
@@ -143,6 +143,53 @@ describe('BOOT_SCRIPT', () => {
     expect(run({ local: { 'reader-prefs': '{"fontSize":46}' } }).vars['--reader-font-size']).toBe(
       `${DEFAULT_PREFS.fontSize}px`,
     )
+  })
+
+  describe('a custom theme', () => {
+    const custom = JSON.stringify({ theme: 'custom' })
+    const tokens = { page: '242 242 242', paper: '255 255 255', ink: '0 0 0', 'hl-yellow': '250 204 21' }
+    const tokenVars = (vars: Record<string, string>) =>
+      Object.fromEntries(Object.entries(vars).filter(([name]) => name.startsWith('--r-')))
+
+    it('copies the stored tokens onto the page before it is drawn', () => {
+      const { attrs, vars } = run({ local: { 'reader-prefs': custom, [CUSTOM_TOKENS_KEY]: JSON.stringify(tokens) } })
+      expect(attrs['data-reader-theme']).toBe('custom')
+      expect(tokenVars(vars)).toEqual({
+        '--r-page': '242 242 242',
+        '--r-paper': '255 255 255',
+        '--r-ink': '0 0 0',
+        '--r-hl-yellow': '250 204 21',
+      })
+    })
+
+    it('skips a name that isn’t a theme token and a value that isn’t an R G B triple', () => {
+      const stored = {
+        ink: '0 0 0',
+        font: 'red',
+        'reader-font-size': '99 99 99',
+        paper: 'url(x)',
+        page: '255 255 255;color:red',
+        line: '1000 0 0',
+        muted: 7,
+        constructor: '1 2 3',
+      }
+      const { vars } = run({ local: { 'reader-prefs': custom, [CUSTOM_TOKENS_KEY]: JSON.stringify(stored) } })
+      expect(tokenVars(vars)).toEqual({ '--r-ink': '0 0 0' })
+    })
+
+    it('leaves the tokens off for any other theme, and survives missing or corrupt ones', () => {
+      const light = run({
+        local: { 'reader-prefs': JSON.stringify({ theme: 'light' }), [CUSTOM_TOKENS_KEY]: JSON.stringify(tokens) },
+      })
+      expect(tokenVars(light.vars)).toEqual({})
+      for (const stored of [undefined, '{oops', '[1,2]', 'null', '"ink"']) {
+        const local: Record<string, string> = { 'reader-prefs': custom }
+        if (stored !== undefined) local[CUSTOM_TOKENS_KEY] = stored
+        const { attrs, vars } = run({ local })
+        expect(attrs['data-reader-theme'], String(stored)).toBe('custom')
+        expect(tokenVars(vars), String(stored)).toEqual({})
+      }
+    })
   })
 
   it('survives corrupt storage, with the reader following the dark default', () => {

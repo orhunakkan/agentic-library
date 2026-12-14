@@ -398,6 +398,22 @@ describe('POST /account/sync', () => {
     expect(found.settings).toEqual({ values: settings, at: 400, device: 'Safari on iPhone' })
   })
 
+  it('saves a custom theme with its two colours, reads them back, and refuses a pair too close to read', async () => {
+    const { cookie } = await signedIn()
+    const custom = { ...settings, theme: 'custom', custom: { paper: '#fdf6e3', ink: '#073642' } }
+    expect((await sync(cookie, { settings: { values: custom, at: 400 } })).status).toBe(200)
+    expect((await ready(cookie)).settings).toMatchObject({ values: custom, at: 400 })
+
+    const faint = { ...custom, custom: { paper: '#ffffff', ink: '#eeeeee' } }
+    expect(await answer(await sync(cookie, { settings: { values: faint, at: 500 } }))).toEqual([
+      400,
+      { error: 'invalid' },
+    ])
+
+    expect((await sync(cookie, { settings: { values: settings, at: 600 } })).status).toBe(200)
+    expect((await ready(cookie)).settings).toMatchObject({ values: settings, at: 600 })
+  })
+
   it('skips and counts what isn’t there, and saves the rest', async () => {
     const alice = await signedIn()
     const bob = await signedIn()

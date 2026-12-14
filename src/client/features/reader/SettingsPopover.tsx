@@ -2,12 +2,16 @@ import { Popover } from '@base-ui/react/popover'
 import { Switch } from '@base-ui/react/switch'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { BookOpen, Minus, Plus, ScrollText } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { recapOffersOn, setRecapOffers } from '~/client/features/ask/recap-offer'
 import { switchRoot, switchThumb } from '~/client/features/ask-voice/MicButton'
 import { cn } from '~/client/lib/cn'
 import { browserStorage } from '~/client/lib/storage-keys'
 import type { Tone } from '~/shared/content/schema'
+import { intlLocale } from '~/shared/i18n/intl-locale'
+import { contrast, hexRgb, luminance } from '~/shared/lib/contrast'
+import { type CustomColors, MIN_CUSTOM_CONTRAST, parseCustomColors, sameCustomColors } from '~/shared/sync/sync'
+import { DEFAULT_CUSTOM } from './custom-theme'
 import {
   FONT_FAMILIES,
   FONT_SIZES,
@@ -55,6 +59,7 @@ export function SettingsPopover({
   const { t } = useLingui()
   const sizeIndex = FONT_SIZES.indexOf(prefs.fontSize as never)
   const { fontSize } = prefs
+  const customColors = prefs.custom ?? DEFAULT_CUSTOM
   return (
     <Popover.Root
       open={open}
@@ -80,7 +85,14 @@ export function SettingsPopover({
               testId="reader-settings-theme"
               options={THEMES}
               value={prefs.theme}
-              onChange={(theme) => update({ theme })}
+              onChange={(theme) =>
+                update(theme === 'custom' && !prefs.custom ? { theme, custom: DEFAULT_CUSTOM } : { theme })
+              }
+              footer={
+                prefs.theme === 'custom' && (
+                  <CustomColorFields colors={customColors} onChange={(custom) => update({ custom })} />
+                )
+              }
             >
               {(theme) => (
                 <>
@@ -89,6 +101,15 @@ export function SettingsPopover({
                       'grid size-9 place-items-center rounded-full border font-serif text-[15px]',
                       theme.swatch,
                     )}
+                    style={
+                      theme.value === 'custom'
+                        ? {
+                            backgroundColor: customColors.paper,
+                            color: customColors.ink,
+                            borderColor: customColors.ink,
+                          }
+                        : undefined
+                    }
                     aria-hidden
                   >
                     {t({ message: 'Aa', comment: 'A sample of a theme’s text: a capital and a small letter' })}
@@ -262,13 +283,118 @@ export function SettingsPopover({
 
             {syncs && (
               <p className="mt-5 border-t border-r-line pt-3 text-[13px] leading-snug text-r-muted">
-                <Trans>Theme, font, line spacing and page width follow you to your other devices.</Trans>
+                <Trans>
+                  Theme (with its custom colours), font, line spacing and page width follow you to your other devices.
+                </Trans>
               </p>
             )}
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
     </Popover.Root>
+  )
+}
+
+/**
+ * The custom theme's paper and text colours, with how far apart they are. A colour applies when the picker commits it
+ * (its `change`), not at every step of a drag (each `input`), so dragging repaints only these fields. A pair under
+ * MIN_CUSTOM_CONTRAST stays in the fields with a note on which way to move, but isn't applied, so the page keeps the
+ * last pair that was.
+ */
+function CustomColorFields({ colors, onChange }: { colors: CustomColors; onChange: (colors: CustomColors) => void }) {
+  const { t, i18n } = useLingui()
+  const [draft, setDraft] = useState(colors)
+  const [applied, setApplied] = useState(colors)
+  if (!sameCustomColors(colors, applied)) {
+    /** New colours from elsewhere, such as another device through sync, replace whatever is in the fields. */
+    setApplied(colors)
+    setDraft(colors)
+  }
+  const numbers = new Intl.NumberFormat(intlLocale(i18n.locale), { maximumFractionDigits: 1 })
+  const paper = hexRgb(draft.paper)
+  const ink = hexRgb(draft.ink)
+  const ratio = numbers.format(Math.floor(contrast(paper, ink) * 10) / 10)
+  const least = numbers.format(MIN_CUSTOM_CONTRAST)
+  const edit = (patch: Partial<CustomColors>) => setDraft((current) => ({ ...current, ...patch }))
+  /** The other colour is the draft's: a reader commits one picker at a time, after its own input events. */
+  const commit = (patch: Partial<CustomColors>) => {
+    const next = { ...draft, ...patch }
+    setDraft(next)
+    const readable = parseCustomColors(next)
+    if (readable && !sameCustomColors(readable, colors)) onChange(readable)
+  }
+  let status = t({ message: `Contrast ${ratio}:1`, comment: 'How far apart the custom paper and text are, as 12.3:1' })
+  if (!parseCustomColors(draft))
+    status =
+      luminance(paper) >= luminance(ink)
+        ? t`Contrast ${ratio}:1. Custom colours need at least ${least}:1. Choose a darker text or a lighter paper.`
+        : t`Contrast ${ratio}:1. Custom colours need at least ${least}:1. Choose a lighter text or a darker paper.`
+  return (
+    <div className="mt-3">
+      <div className="grid grid-cols-2 gap-2">
+        <ColorField
+          label={t({ message: 'Paper colour', comment: 'The custom theme’s background colour' })}
+          testId="reader-settings-custom-paper"
+          value={draft.paper}
+          onInput={(value) => edit({ paper: value })}
+          onCommit={(value) => commit({ paper: value })}
+        />
+        <ColorField
+          label={t({ message: 'Text colour', comment: 'The custom theme’s text colour' })}
+          testId="reader-settings-custom-ink"
+          value={draft.ink}
+          onInput={(value) => edit({ ink: value })}
+          onCommit={(value) => commit({ ink: value })}
+        />
+      </div>
+      <p
+        role="status"
+        data-testid="reader-settings-custom-contrast"
+        className="mt-2 text-[13px] leading-snug text-r-muted"
+      >
+        {status}
+      </p>
+    </div>
+  )
+}
+
+/**
+ * A native colour picker with its label. React's `onChange` on an input is the DOM's `input`, which fires at each step
+ * of a drag, so the `change` the picker fires once a colour is chosen is listened for on the element itself.
+ */
+function ColorField({
+  label,
+  testId,
+  value,
+  onInput,
+  onCommit,
+}: {
+  label: string
+  testId: string
+  value: string
+  onInput: (value: string) => void
+  onCommit: (value: string) => void
+}) {
+  const field = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    const input = field.current
+    if (!input) return
+    const committed = () => onCommit(input.value.toLowerCase())
+    input.addEventListener('change', committed)
+    return () => input.removeEventListener('change', committed)
+  }, [onCommit])
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-xl border border-r-line px-3 py-1.5 text-[13.5px]">
+      {label}
+      <input
+        ref={field}
+        type="color"
+        data-testid={testId}
+        value={value}
+        onChange={(event) => onInput(event.target.value.toLowerCase())}
+        className="h-8 w-10 cursor-pointer rounded-md border border-r-line bg-transparent"
+      />
+    </label>
   )
 }
 
@@ -347,6 +473,7 @@ function RadioGroup<V extends string, O extends { value: V; label: string }>({
   onChange,
   columns = 3,
   last,
+  footer,
   children,
 }: {
   label: string
@@ -357,30 +484,35 @@ function RadioGroup<V extends string, O extends { value: V; label: string }>({
   onChange: (value: V) => void
   columns?: 2 | 3
   last?: boolean
+  /** What shows below the choices, such as the fields for the chosen one. */
+  footer?: React.ReactNode
   children: (option: O) => React.ReactNode
 }) {
   return (
     <Group label={label} last={last}>
       {(labelId) => (
-        <div
-          role="radiogroup"
-          data-testid={testId}
-          aria-labelledby={labelId}
-          className={cn('grid gap-2', columns === 2 ? 'grid-cols-2' : 'grid-cols-3')}
-        >
-          {options.map((option) => (
-            <RadioTile
-              key={option.value}
-              name={name}
-              testId={`${testId}-option`}
-              value={option.value}
-              checked={value === option.value}
-              onChange={() => onChange(option.value)}
-            >
-              {children(option)}
-            </RadioTile>
-          ))}
-        </div>
+        <>
+          <div
+            role="radiogroup"
+            data-testid={testId}
+            aria-labelledby={labelId}
+            className={cn('grid gap-2', columns === 2 ? 'grid-cols-2' : 'grid-cols-3')}
+          >
+            {options.map((option) => (
+              <RadioTile
+                key={option.value}
+                name={name}
+                testId={`${testId}-option`}
+                value={option.value}
+                checked={value === option.value}
+                onChange={() => onChange(option.value)}
+              >
+                {children(option)}
+              </RadioTile>
+            ))}
+          </div>
+          {footer}
+        </>
       )}
     </Group>
   )

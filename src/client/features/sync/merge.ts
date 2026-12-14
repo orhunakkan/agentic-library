@@ -12,6 +12,7 @@ import {
   type SyncBatch,
   type SyncedSettings,
   type SyncState,
+  sameCustomColors,
 } from '~/shared/sync/sync'
 import type { LocalChanges, LocalListening, LocalState } from './local'
 
@@ -163,5 +164,13 @@ export function merge(local: LocalState, remote: Ready, username: string): Merge
   return { write, push, replaced: false, changed }
 }
 
-const sameValues = ({ values: a }: { values: SyncedSettings }, { values: b }: { values: SyncedSettings }) =>
-  a.theme === b.theme && a.font === b.font && a.leading === b.leading && a.measure === b.measure
+/**
+ * Whether the account's settings would change nothing here. Colours the account lacks don't count: `withSynced` keeps
+ * this browser's when the account has none, so counting them would rewrite the same settings on every pull.
+ */
+const sameValues = ({ values: mine }: { values: SyncedSettings }, { values: theirs }: { values: SyncedSettings }) =>
+  mine.theme === theirs.theme &&
+  mine.font === theirs.font &&
+  mine.leading === theirs.leading &&
+  mine.measure === theirs.measure &&
+  (theirs.custom === undefined || sameCustomColors(mine.custom, theirs.custom))

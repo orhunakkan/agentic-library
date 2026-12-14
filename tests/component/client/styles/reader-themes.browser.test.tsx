@@ -2,9 +2,10 @@ import '~/client/styles/app.css'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { HighlightPopover } from '~/client/features/highlights/HighlightPopover'
+import { customTokens, THEME_TOKENS } from '~/client/features/reader/custom-theme'
 import { Page } from '~/client/features/reader/Page'
 import { BottomBar } from '~/client/features/reader/PageNav'
-import { DEFAULT_PREFS } from '~/client/features/reader/prefs'
+import { DEFAULT_PREFS, type ReaderPrefs } from '~/client/features/reader/prefs'
 import { SettingsPopover } from '~/client/features/reader/SettingsPopover'
 import { FootnoteSheet } from '~/client/features/reader/Sheets'
 import { READER_THEMES } from '~/shared/sync/sync'
@@ -57,15 +58,15 @@ async function showTheme(theme: string, tone: Tone) {
 }
 
 /** The reader's popups, each mounted open with a little of what it shows, where the reader's colours apply. */
-const POPUPS: Record<string, { mount: (tone: Tone) => Promise<unknown>; testId: string }> = {
+const POPUPS: Record<string, { mount: (tone: Tone, prefs?: ReaderPrefs) => Promise<unknown>; testId: string }> = {
   'reading settings': {
     testId: 'reader-settings-popover',
-    mount: (tone) =>
+    mount: (tone, prefs = DEFAULT_PREFS) =>
       mountAt(
         '/read/essays/history/2',
         <SettingsPopover
           tone={tone}
-          prefs={DEFAULT_PREFS}
+          prefs={prefs}
           update={vi.fn()}
           showPanel
           syncs
@@ -124,6 +125,45 @@ describe.each(READER_THEMES)('the reader’s %s theme', (theme) => {
     it.each(['default', 'warm'] as const)('has no accessibility problems in the %s tone', async (tone) => {
       await showTheme(theme, tone)
       await popup.mount(tone)
+      await expect.element(page.getByTestId(popup.testId)).toBeVisible()
+      await expectNoAxeViolations(document.body)
+    })
+  })
+})
+
+/**
+ * Custom pairs at the edge of what the settings accept, and a saturated one, with their tokens set inline on the root as
+ * applyPrefs sets them, so what is checked is what a reader who chose them sees.
+ */
+const CUSTOM_PAIRS = [
+  { paper: '#ffffff', ink: '#545454' },
+  { paper: '#535353', ink: '#ffffff' },
+  { paper: '#000000', ink: '#9e9e9e' },
+  { paper: '#31bd57', ink: '#000000' },
+]
+
+describe.each(CUSTOM_PAIRS)('the reader’s custom theme in $ink on $paper', (custom) => {
+  async function showCustom(tone: Tone) {
+    await showTheme('custom', tone)
+    const root = document.documentElement
+    const tokens = customTokens(custom)
+    for (const token of THEME_TOKENS) root.style.setProperty(`--r-${token}`, tokens[token])
+    onTestFinished(() => {
+      for (const token of THEME_TOKENS) root.style.removeProperty(`--r-${token}`)
+    })
+  }
+
+  it.each(['default', 'warm'] as const)('has no accessibility problems in the %s tone', async (tone) => {
+    await showCustom(tone)
+    await mountReaderPage()
+    await expect.element(page.getByTestId('reader-page-dots')).toBeVisible()
+    await expectNoAxeViolations(document.body)
+  })
+
+  describe.each(Object.entries(POPUPS))('with the %s open', (_, popup) => {
+    it.each(['default', 'warm'] as const)('has no accessibility problems in the %s tone', async (tone) => {
+      await showCustom(tone)
+      await popup.mount(tone, { ...DEFAULT_PREFS, theme: 'custom', custom })
       await expect.element(page.getByTestId(popup.testId)).toBeVisible()
       await expectNoAxeViolations(document.body)
     })

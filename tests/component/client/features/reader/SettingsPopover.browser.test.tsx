@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
+import { DEFAULT_CUSTOM } from '~/client/features/reader/custom-theme'
 import { DEFAULT_PREFS, FONT_SIZES, type ReaderPrefs } from '~/client/features/reader/prefs'
 import { SettingsPopover } from '~/client/features/reader/SettingsPopover'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
@@ -37,6 +38,32 @@ function Harness({
       onOpenChange={setOpen}
       trigger={<button type="button">Settings</button>}
     />
+  )
+}
+
+/** The colours another device brings in, in place of the light theme's pair the settings opened with. */
+const synced = { paper: '#000000', ink: '#ffff00' }
+
+/** The settings, open in the custom theme, beside a button that brings in other colours as a sync would. */
+function Syncing() {
+  const [prefs, setPrefs] = useState<ReaderPrefs>({ ...DEFAULT_PREFS, theme: 'custom', custom: DEFAULT_CUSTOM })
+  return (
+    <>
+      <button type="button" onClick={() => setPrefs((current) => ({ ...current, custom: synced }))}>
+        Bring in synced colours
+      </button>
+      <SettingsPopover
+        tone="default"
+        prefs={prefs}
+        update={vi.fn()}
+        showPanel={false}
+        syncs
+        offersRecap={false}
+        open
+        onOpenChange={vi.fn()}
+        trigger={<button type="button">Settings</button>}
+      />
+    </>
   )
 }
 
@@ -129,10 +156,10 @@ describe('SettingsPopover', () => {
     expect(update).toHaveBeenCalledExactlyOnceWith({ theme: 'dark' })
   })
 
-  it('offers five themes, the high-contrast pair among them, and chooses black on white', async () => {
+  it('offers six themes, the high-contrast pair among them, and chooses black on white', async () => {
     const update = await openSettings()
     const themes = group('Theme')
-    expect(themes.getByRole('radio').elements()).toHaveLength(5)
+    expect(themes.getByRole('radio').elements()).toHaveLength(6)
     await expect.element(themes.getByRole('radio', { name: 'White on black' })).toBeVisible()
     await themes.getByRole('radio', { name: 'Black on white' }).click()
     expect(update).toHaveBeenCalledExactlyOnceWith({ theme: 'contrast-light' })
@@ -238,6 +265,114 @@ describe('SettingsPopover', () => {
     await expect.element(dialog.getByRole('button', { name: /Contents panel/ })).not.toBeInTheDocument()
   })
 
+  describe('the custom theme', () => {
+    const paper = dialog.getByLabelText('Paper colour')
+    const ink = dialog.getByLabelText('Text colour')
+    const status = dialog.getByTestId('reader-settings-custom-contrast')
+
+    /** Moves a colour field as a drag in the browser's picker does: an input event, with no change yet. */
+    function drag(field: typeof paper, value: string) {
+      const input = field.element() as HTMLInputElement
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+
+    /** Chooses a colour as the picker does when it closes: its input event, then the change that commits it. */
+    function choose(field: typeof paper, value: string) {
+      drag(field, value)
+      field.element().dispatchEvent(new Event('change', { bubbles: true }))
+    }
+
+    it('shows the paper and text fields only while the theme is custom', async () => {
+      await openSettings({ prefs: { theme: 'sepia' } })
+      await expect.element(paper).not.toBeInTheDocument()
+      await expect.element(status).not.toBeInTheDocument()
+    })
+
+    it('starts from the light theme’s paper and ink the first time it is chosen', async () => {
+      const update = await openSettings()
+      await group('Theme').getByRole('radio', { name: 'Custom' }).click()
+      expect(update).toHaveBeenCalledExactlyOnceWith({ theme: 'custom', custom: DEFAULT_CUSTOM })
+      await expect.element(paper).toHaveValue(DEFAULT_CUSTOM.paper)
+      await expect.element(ink).toHaveValue(DEFAULT_CUSTOM.ink)
+      await expect.element(paper).toHaveAttribute('data-testid', 'reader-settings-custom-paper')
+      await expect.element(ink).toHaveAttribute('data-testid', 'reader-settings-custom-ink')
+    })
+
+    it('keeps the reader’s own colours when Custom is chosen again', async () => {
+      const custom = { paper: '#fdf6e3', ink: '#073642' }
+      const update = await openSettings({ prefs: { theme: 'light', custom } })
+      await group('Theme').getByRole('radio', { name: 'Custom' }).click()
+      expect(update).toHaveBeenCalledExactlyOnceWith({ theme: 'custom' })
+      await expect.element(paper).toHaveValue(custom.paper)
+    })
+
+    it('paints its tile in the reader’s colours', async () => {
+      await openSettings({ prefs: { theme: 'custom', custom: { paper: '#fdf6e3', ink: '#073642' } } })
+      const sample = group('Theme')
+        .getByRole('radio', { name: 'Custom' })
+        .element()
+        .parentElement?.querySelector('span')
+      expect(sample?.style.backgroundColor).toBe('rgb(253, 246, 227)')
+      expect(sample?.style.color).toBe('rgb(7, 54, 66)')
+    })
+
+    it('applies a readable pair once the picker commits it, and says its contrast', async () => {
+      const update = await openSettings({ prefs: { theme: 'custom', custom: DEFAULT_CUSTOM } })
+      await expect.element(status).toHaveRole('status')
+      await expect.element(status).toHaveTextContent('Contrast 12.3:1')
+      choose(ink, '#000000')
+      expect(update).toHaveBeenCalledExactlyOnceWith({ custom: { paper: '#ffffff', ink: '#000000' } })
+      await expect.element(status).toHaveTextContent('Contrast 21:1')
+      await expectNoAxeViolations()
+    })
+
+    it('shows each step of a drag in the fields, and applies nothing until the picker commits', async () => {
+      const update = await openSettings({ prefs: { theme: 'custom', custom: DEFAULT_CUSTOM } })
+      drag(ink, '#101010')
+      drag(ink, '#000000')
+      await expect.element(status).toHaveTextContent('Contrast 21:1')
+      expect(update).not.toHaveBeenCalled()
+      ink.element().dispatchEvent(new Event('change', { bubbles: true }))
+      expect(update).toHaveBeenCalledExactlyOnceWith({ custom: { paper: '#ffffff', ink: '#000000' } })
+    })
+
+    it('refuses a pair under 7.5:1, says why, and keeps the last readable pair', async () => {
+      const update = await openSettings({ prefs: { theme: 'custom', custom: DEFAULT_CUSTOM } })
+      choose(ink, '#555555')
+      await expect
+        .element(status)
+        .toHaveTextContent(
+          'Contrast 7.4:1. Custom colours need at least 7.5:1. Choose a darker text or a lighter paper.',
+        )
+      await expect.element(ink).toHaveValue('#555555')
+      expect(update).not.toHaveBeenCalled()
+      await expectNoAxeViolations()
+      choose(ink, '#545454')
+      expect(update).toHaveBeenCalledExactlyOnceWith({ custom: { paper: '#ffffff', ink: '#545454' } })
+    })
+
+    it('asks for a lighter text or a darker paper when the paper is the darker colour', async () => {
+      await openSettings({ prefs: { theme: 'custom', custom: { paper: '#000000', ink: '#ffffff' } } })
+      choose(ink, '#333333')
+      await expect
+        .element(status)
+        .toHaveTextContent(
+          'Contrast 1.6:1. Custom colours need at least 7.5:1. Choose a lighter text or a darker paper.',
+        )
+    })
+
+    it('shows colours that arrive from elsewhere, such as another device, in place of what is in the fields', async () => {
+      mount(<Syncing />)
+      await expect.element(paper).toHaveValue(DEFAULT_CUSTOM.paper)
+      drag(ink, '#eeeeee')
+      ;(page.getByRole('button', { name: 'Bring in synced colours' }).element() as HTMLButtonElement).click()
+      await expect.element(paper).toHaveValue(synced.paper)
+      await expect.element(ink).toHaveValue(synced.ink)
+      await expect.element(status).toHaveTextContent('Contrast 19.5:1')
+    })
+  })
+
   describe('the justify switch', () => {
     const justifySwitch = dialog.getByRole('switch', { name: 'Justify text' })
 
@@ -305,7 +440,11 @@ describe('SettingsPopover', () => {
   it('says which settings sync only when they sync', async () => {
     await openSettings({ syncs: true })
     /** Plain text in the dialog, with no role or name of its own to check. */
-    await expect.element(dialog.getByText(/follow you to your other devices/)).toBeVisible()
+    await expect
+      .element(dialog.getByText(/follow you to your other devices/))
+      .toHaveTextContent(
+        'Theme (with its custom colours), font, line spacing and page width follow you to your other devices.',
+      )
   })
 
   it('says nothing about syncing when settings stay on this device', async () => {
