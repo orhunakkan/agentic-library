@@ -34,6 +34,7 @@ describe('systemPage', () => {
       expect(page?.tasks.map((t) => [t.name, t.health, t.runs, t.failures])).toEqual([
         ['sweeps', 'late', 6, 2],
         ['feeds', 'waiting', 0, 0],
+        ['search index', 'waiting', 0, 0],
       ])
       const [sweeps, feeds] = page?.tasks ?? []
       expect(sweeps).toMatchObject({

@@ -17,6 +17,7 @@ import { recordEvent } from './audit.ts'
 import { type CoverColumns, coverMetaOf } from './book-details/store.ts'
 import { imageBytesUsed } from './book-images/store.ts'
 import type { Db, Pool } from './db.ts'
+import { indexChapter } from './library-search/index.ts'
 import { retryAtLocked } from './quota.ts'
 
 export interface UserBook {
@@ -188,6 +189,7 @@ export async function storeChapter(
       values (${bookId}, ${position}, ${slug}, ${chapter.title}, ${tx.json(chapter.pages)}, ${chapter.pages.map(countWords)})
       on conflict (book_id, position) do update
       set slug = excluded.slug, title = excluded.title, pages = excluded.pages, page_words = excluded.page_words`
+    await indexChapter(tx, bookId, position, chapter.pages)
     await tx`update user_books set html_bytes = ${total} where id = ${bookId}`
     return 'ok'
   })

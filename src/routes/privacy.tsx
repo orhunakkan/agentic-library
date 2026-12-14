@@ -141,7 +141,8 @@ function PrivacyPage() {
             is due again and whether you chose not to see it again, and which highlights it picked for today, the books
             you removed from your library, your listening queue (which books and articles, in which order, until you
             clear it or delete your account), reading and listening places, reader settings and the AI and voice models
-            you chose. An API key you save is kept encrypted, and is never shown or sent back to your browser.
+            you chose. Your own books’ text is also kept as plain text, page by page, so you can search it, and it goes
+            with the book. An API key you save is kept encrypted, and is never shown or sent back to your browser.
           </Trans>
         </p>
         <p>

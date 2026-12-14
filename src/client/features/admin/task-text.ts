@@ -13,6 +13,10 @@ export const TASK_TEXT: Record<TaskName, { title: MessageDescriptor; about: Mess
     about: msg`Deletes what has expired, such as old sessions, sign-up links and keys, emailed files after 30 days, and activity older than a year.`,
   },
   feeds: { title: msg`Feeds`, about: msg`Checks the feeds readers follow for new posts.` },
+  'search index': {
+    title: msg`Search index`,
+    about: msg`Indexes the text of books imported before full-text search.`,
+  },
 }
 
 const MINUTE = 60 * 1000

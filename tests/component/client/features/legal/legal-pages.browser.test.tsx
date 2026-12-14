@@ -166,7 +166,16 @@ describe('Privacy', () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
     await expect
       .element(accountHolds)
-      .toMatchTextContent('your own books (and whether you archived each saved article, and when), highlights')
+      .toMatchTextContent('and whether you archived each saved article, and when), highlights')
+  })
+
+  it('says the text of the reader’s own books is also kept as plain text to search it, and goes with the book', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    await expect
+      .element(accountHolds)
+      .toMatchTextContent(
+        'Your own books’ text is also kept as plain text, page by page, so you can search it, and it goes with the book.',
+      )
   })
 
   it('says Ask conversations are kept only if the reader chooses, and still that questions aren’t logged', async () => {

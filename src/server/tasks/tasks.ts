@@ -7,6 +7,7 @@ import { type Db, getDb, type Pool } from '../db.ts'
 import { sweepEmailTokens } from '../email/store.ts'
 import { pollDueFeeds } from '../feeds/poll.ts'
 import { sweepHandoffs } from '../handoffs.ts'
+import { indexMissing } from '../library-search/index.ts'
 import { sweepAttempts } from '../login-attempts.ts'
 import { sweepAllMailItems } from '../mail-in/receive.ts'
 import { watchTasks } from '../metrics.ts'
@@ -25,6 +26,9 @@ export const SWEEP_EVERY_MS = 60 * 60 * 1000
 
 /** How often the due feeds are checked. */
 export const POLL_EVERY_MS = 2 * 60 * 1000
+
+/** How often chapters stored without search index rows, such as books imported before full-text search, are indexed. */
+export const INDEX_EVERY_MS = 10 * 60 * 1000
 
 /**
  * What the sweeps delete once it has expired or outlived the privacy page's retention, by what the System page and a
@@ -81,6 +85,11 @@ export const TASKS: readonly ScheduledTask[] = [
     name: 'feeds',
     everyMs: POLL_EVERY_MS,
     run: (db) => pollDueFeeds(db, fetchOptions()),
+  },
+  {
+    name: 'search index',
+    everyMs: INDEX_EVERY_MS,
+    run: indexMissing,
   },
 ]
 

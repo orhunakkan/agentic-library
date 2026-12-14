@@ -3,8 +3,9 @@ import { closeDb, getDb } from '~/server/db'
 import { metricsText, resetMetrics } from '~/server/metrics'
 import { runTask, stopScheduler } from '~/server/tasks/scheduler'
 import { postgresTaskStore, taskRuns } from '~/server/tasks/store'
-import { POLL_EVERY_MS, SWEEP_EVERY_MS, startTasks, TASKS } from '~/server/tasks/tasks'
+import { INDEX_EVERY_MS, POLL_EVERY_MS, SWEEP_EVERY_MS, startTasks, TASKS } from '~/server/tasks/tasks'
 import { createUser } from '~/server/users'
+import { readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
 
 afterAll(async () => {
@@ -22,12 +23,13 @@ const taskNamed = (name: string) => {
 const run = (name: string) => runTask(taskNamed(name), postgresTaskStore(getDb()), getDb())
 
 describe('the tasks', () => {
-  it('sweep every hour and check due feeds every 2 minutes', () => {
+  it('sweep every hour, check due feeds every 2 minutes and index older books every 10 minutes', () => {
     expect(TASKS.map((task) => [task.name, task.everyMs])).toEqual([
       ['sweeps', SWEEP_EVERY_MS],
       ['feeds', POLL_EVERY_MS],
+      ['search index', INDEX_EVERY_MS],
     ])
-    expect([SWEEP_EVERY_MS, POLL_EVERY_MS]).toEqual([60 * 60 * 1000, 2 * 60 * 1000])
+    expect([SWEEP_EVERY_MS, POLL_EVERY_MS, INDEX_EVERY_MS]).toEqual([60 * 60 * 1000, 2 * 60 * 1000, 10 * 60 * 1000])
   })
 
   it('export their intervals, and their last successes as task_runs records them, once they start', async () => {
@@ -105,5 +107,15 @@ describe('the feeds task', () => {
   it('checks the due feeds, and records the run when there are none', async () => {
     expect(await run('feeds')).toBe('succeeded')
     expect((await taskRuns(getDb())).map((r) => [r.name, r.runs])).toEqual([['feeds', 1]])
+  })
+})
+
+describe('the search index task', () => {
+  it('indexes the pages of a book stored before full-text search', async () => {
+    const reader = await createUser(getDb(), 'older-reader', 'hash', 'member')
+    const bookId = await readyEbook(raw, reader.id, { pages: [['<p>Self-reliance.</p>']] })
+    expect(await run('search index')).toBe('succeeded')
+    expect(await raw`select body from user_book_pages where book_id = ${bookId}`).toEqual([{ body: 'Self-reliance.' }])
+    expect((await taskRuns(getDb())).map((r) => [r.name, r.runs])).toEqual([['search index', 1]])
   })
 })

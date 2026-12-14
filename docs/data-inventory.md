@@ -51,6 +51,7 @@ How to read the columns:
 | --- | --- | --- | --- | --- | --- |
 | `user_books` | Each private book, article and audiobook: title, author, details, series, an article's address, sizes, when imported and archived | Yes | Until removed | Removed | Yes (`privateBooks`), details only. The books themselves download as EPUB from each book's page |
 | `user_book_chapters` | A private book's text, page by page, with each chapter's title and word counts | Yes | With its book | Removed with the books | Chapter titles only |
+| `user_book_pages` | A private book's text as plain text, page by page, with its search index | Yes | With its book | Removed with the books | No: made from the book's text |
 | `user_book_covers` | A private book's cover image | Yes | With its book | Removed with the books | Its size and source only |
 | `user_book_images` | A private book's pictures | Yes | With its book | Removed with the books | How many only |
 | `user_book_audio_files` | An audiobook's files: their type, size, length and upload progress. The audio is on disk, below | Yes | With its book | Removed with the books | How many and how big, with the audiobook |

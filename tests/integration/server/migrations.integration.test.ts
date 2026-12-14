@@ -105,6 +105,7 @@ describe('migrations', () => {
       'user_book_covers',
       'user_book_images',
       'user_book_overlay_clips',
+      'user_book_pages',
       'user_books',
       'user_identities',
       'users',

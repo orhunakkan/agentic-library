@@ -10,6 +10,17 @@ export function foldText(value: string): string {
     .trim()
 }
 
+/**
+ * Text as the library's full-text search splits it, for both the index and the query: folded, with anything but
+ * letters and digits as a space. Postgres's parser would otherwise keep a host, an email address, a path or a decimal
+ * as one word, and drop text that looks like a tag, which the query, split on letters and digits, could never match.
+ */
+export function searchText(value: string): string {
+  return foldText(value)
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+}
+
 export function matchesQuery(query: string, fields: readonly string[]): boolean {
   const words = foldText(query).split(' ').filter(Boolean)
   if (words.length === 0) return true

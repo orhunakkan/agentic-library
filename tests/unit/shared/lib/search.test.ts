@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { foldText, matchesQuery } from '~/shared/lib/search'
+import { foldText, matchesQuery, searchText } from '~/shared/lib/search'
 
 describe('foldText', () => {
   it('lower-cases and strips Latin diacritics', () => {
@@ -38,5 +38,15 @@ describe('matchesQuery', () => {
 
   it('an empty or blank query matches everything', () => {
     expect(matchesQuery('   ', ['Anything'])).toBe(true)
+  })
+})
+
+describe('searchText', () => {
+  it('folds text and turns anything but letters and digits into a space, so Postgres sees only plain words', () => {
+    expect(searchText('See Example.com, a@b.org & /usr/local at 3.14 — List<String> &nbsp; Self-Reliance')).toBe(
+      'see example com a b org usr local at 3 14 list string nbsp self reliance',
+    )
+    expect(searchText('  Café  ')).toBe('cafe')
+    expect(searchText('?!')).toBe('')
   })
 })

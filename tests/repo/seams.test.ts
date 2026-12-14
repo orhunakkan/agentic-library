@@ -59,6 +59,7 @@ const SEAMS: Seam[] = [
       'src/server/book-details/store.ts': "a book's details",
       'src/server/book-images/store.ts': "a book's pictures",
       'src/server/books/book.ts': 'the one 404 rule (ownedBook, onReadableBook)',
+      'src/server/library-search/index.ts': "the search index of a book's pages",
     },
   },
   {

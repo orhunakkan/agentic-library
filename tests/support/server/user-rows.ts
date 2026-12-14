@@ -61,6 +61,9 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
     insert into user_book_chapters (book_id, position, slug, title, pages)
     values (${bookId}, 0, 'one', 'Chapter one', ${raw.json([`<p>${mark} page text</p>`])})`
   await raw`
+    insert into user_book_pages (book_id, position, page, body, search)
+    values (${bookId}, 0, 1, ${`${mark} page text`}, to_tsvector('simple', ${`${mark} page text`}))`
+  await raw`
     insert into user_book_covers (book_id, media_type, bytes, width, height, source, sha256)
     values (${bookId}, 'image/png', ${Buffer.from('cover-bytes')}, 600, 900, 'epub', ${'a'.repeat(64)})`
   await raw`
@@ -269,6 +272,7 @@ export const ROWS_PER_USER = {
   login_attempts: 1,
   user_books: 2,
   user_book_chapters: 1,
+  user_book_pages: 1,
   user_book_audio_files: 1,
   user_book_audio_chapters: 1,
   user_book_overlay_clips: 1,
