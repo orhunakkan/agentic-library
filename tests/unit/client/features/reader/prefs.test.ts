@@ -158,6 +158,20 @@ describe('layout', () => {
   })
 })
 
+describe('justify', () => {
+  it('justifies text unless it was saved as false', () => {
+    expect(DEFAULT_PREFS.justify).toBe(true)
+    expect(parsePrefs('{"justify":false}', LIGHT).justify).toBe(false)
+    expect(parsePrefs('{"justify":true}', LIGHT).justify).toBe(true)
+    for (const justify of ['false', 0, null]) expect(parsePrefs(JSON.stringify({ justify }), LIGHT).justify).toBe(true)
+  })
+
+  it('stays on this device', () => {
+    expect(changesSynced({ justify: false }, DEFAULT_PREFS)).toBe(false)
+    expect(pickSynced({ ...DEFAULT_PREFS, justify: false })).toEqual(pickSynced(DEFAULT_PREFS))
+  })
+})
+
 describe('stepFontSize', () => {
   it('moves in 2px steps from 15 to 27', () => {
     expect(FONT_SIZES).toEqual([15, 17, 19, 21, 23, 25, 27])

@@ -12,6 +12,8 @@ exports[`the reading settings’ text > reads in English as it did before transl
   "AFont size 19 pixels",
   "Line spacing",
   "CompactNormalRelaxed",
+  "Text",
+  "Justify text",
   "Page width",
   "NarrowNormalWide",
   "Reading mode",
@@ -25,6 +27,7 @@ exports[`the reading settings’ text > reads in English as it did before transl
   "Theme, font, line spacing and page width follow you to your other devices.",
   "Decrease font size",
   "Increase font size",
+  "Justify text",
   "Offer a recap after a week away",
 ]
 `;
@@ -41,6 +44,8 @@ exports[`the reading settings’ text > reads in English as it did before transl
   "AFont size 19 pixels",
   "Line spacing",
   "CompactNormalRelaxed",
+  "Text",
+  "Justify text",
   "Page width",
   "NarrowNormalWide",
   "Reading mode",
@@ -54,6 +59,7 @@ exports[`the reading settings’ text > reads in English as it did before transl
   "Theme, font, line spacing and page width follow you to your other devices.",
   "Decrease font size",
   "Increase font size",
+  "Justify text",
   "Offer a recap after a week away",
 ]
 `;
@@ -70,6 +76,8 @@ exports[`the reading settings’ text > reads in English as it did before transl
   "AFont size 19 pixels",
   "Line spacing",
   "CompactNormalRelaxed",
+  "Text",
+  "Justify text",
   "Page width",
   "NarrowNormalWide",
   "Reading mode",
@@ -78,5 +86,6 @@ exports[`the reading settings’ text > reads in English as it did before transl
   "PagePercentTime left",
   "Decrease font size",
   "Increase font size",
+  "Justify text",
 ]
 `;

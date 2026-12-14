@@ -15,6 +15,7 @@ import {
   pickSynced,
   type ReaderPrefs,
   siteLook,
+  textFlow,
 } from './prefs'
 
 function applyPrefs(prefs: ReaderPrefs) {
@@ -27,6 +28,9 @@ function applyPrefs(prefs: ReaderPrefs) {
   root.style.setProperty('--reader-font-size', `${prefs.fontSize}px`)
   root.style.setProperty('--reader-leading', String(LEADING_VALUES[prefs.leading]))
   root.style.setProperty('--reader-measure', `${MEASURE_VALUES[prefs.measure]}px`)
+  const flow = textFlow(prefs.justify)
+  root.style.setProperty('--reader-align', flow.align)
+  root.style.setProperty('--reader-hyphens', flow.hyphens)
 }
 
 export function useReaderPrefs() {

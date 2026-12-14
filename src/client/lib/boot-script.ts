@@ -7,6 +7,7 @@ import {
   MEASURE_VALUES,
   MORE_CONTRAST_QUERY,
   PREFS_KEY,
+  textFlow,
 } from '~/client/features/reader/prefs'
 import { READER_THEMES } from '~/shared/sync/sync'
 
@@ -21,7 +22,7 @@ const DEFAULT_THEMES = [false, true].map((dark) =>
 )
 
 export const BOOT_SCRIPT = `(function(){
-var d=document.documentElement,D=${JSON.stringify(DEFAULT_PREFS)},L=${JSON.stringify(LEADING_VALUES)},M=${JSON.stringify(MEASURE_VALUES)},F=${JSON.stringify(FONT_SIZES)},R=${JSON.stringify(FONT_FAMILIES)},T=${JSON.stringify(DEFAULT_THEMES)};
+var d=document.documentElement,D=${JSON.stringify(DEFAULT_PREFS)},L=${JSON.stringify(LEADING_VALUES)},M=${JSON.stringify(MEASURE_VALUES)},F=${JSON.stringify(FONT_SIZES)},R=${JSON.stringify(FONT_FAMILIES)},T=${JSON.stringify(DEFAULT_THEMES)},J=${JSON.stringify([textFlow(false), textFlow(true)])};
 function get(s,k){try{return s.getItem(k)}catch(e){return null}}
 var site=get(localStorage,${JSON.stringify(SITE_THEME_KEY)});
 var dark=site?site==='dark':true;
@@ -40,6 +41,9 @@ d.style.setProperty('--reader-font',R[font]);
 d.style.setProperty('--reader-font-size',size+'px');
 d.style.setProperty('--reader-leading',String(L[p.leading]||L[D.leading]));
 d.style.setProperty('--reader-measure',(M[p.measure]||M[D.measure])+'px');
+var flow=p.justify===false?J[0]:J[1];
+d.style.setProperty('--reader-align',flow.align);
+d.style.setProperty('--reader-hyphens',flow.hyphens);
 var q=location.search;
 if(/[?&]iframe=true(?:&|$)/.test(q))d.setAttribute('data-embed','on');
 if(/[?&]hideTopBar=true(?:&|$)/.test(q)){try{localStorage.setItem('hideTopBar','true')}catch(e){}}

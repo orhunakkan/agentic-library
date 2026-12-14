@@ -21,6 +21,8 @@ export interface ReaderPrefs {
   progress: ProgressMode
   sidebarHidden: boolean
   askOpen: boolean
+  /** Whether paragraphs are justified and hyphenated, or ragged from where their lines start. On this device only. */
+  justify: boolean
 }
 
 export const PREFS_KEY = 'reader-prefs'
@@ -112,6 +114,7 @@ export const DEFAULT_PREFS: ReaderPrefs = {
   progress: 'page',
   sidebarHidden: false,
   askOpen: false,
+  justify: true,
 }
 
 /** The media query a system matches when its user asks for more contrast, as with Increase contrast on macOS or iOS. */
@@ -162,7 +165,13 @@ export function parsePrefs(raw: string | null, site: SiteLook): ReaderPrefs {
     ),
     sidebarHidden: saved.sidebarHidden === true,
     askOpen: saved.askOpen === true,
+    justify: saved.justify !== false,
   }
+}
+
+/** The text alignment and hyphenation the reader's paragraphs get, as `--reader-align` and `--reader-hyphens`. */
+export function textFlow(justify: boolean): { align: string; hyphens: string } {
+  return justify ? { align: 'justify', hyphens: 'auto' } : { align: 'start', hyphens: 'manual' }
 }
 
 export function stepFontSize(size: number, direction: 1 | -1): number {

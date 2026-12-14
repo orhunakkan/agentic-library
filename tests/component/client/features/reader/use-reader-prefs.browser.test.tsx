@@ -32,6 +32,7 @@ const sepiaPrefs: ReaderPrefs = {
   progress: 'time',
   sidebarHidden: true,
   askOpen: true,
+  justify: false,
 }
 
 const store = (prefs: ReaderPrefs) => localStorage.setItem(PREFS_KEY, JSON.stringify(prefs))
@@ -50,7 +51,14 @@ function clearPrefs() {
   root.classList.remove('dark')
   for (const name of ['data-reader-theme', 'data-reader-sidebar', 'data-reader-ask', 'data-reader-layout'])
     root.removeAttribute(name)
-  for (const name of ['--reader-font', '--reader-font-size', '--reader-leading', '--reader-measure'])
+  for (const name of [
+    '--reader-font',
+    '--reader-font-size',
+    '--reader-leading',
+    '--reader-measure',
+    '--reader-align',
+    '--reader-hyphens',
+  ])
     root.style.removeProperty(name)
 }
 
@@ -118,6 +126,8 @@ describe('useReaderPrefs', () => {
     expect(root.style.getPropertyValue('--reader-font-size')).toBe('23px')
     expect(root.style.getPropertyValue('--reader-leading')).toBe('2.15')
     expect(root.style.getPropertyValue('--reader-measure')).toBe('780px')
+    expect(root.style.getPropertyValue('--reader-align')).toBe('start')
+    expect(root.style.getPropertyValue('--reader-hyphens')).toBe('manual')
   })
 
   it('shows, stores and applies a change, and sends a synced one to the server with its time', async () => {

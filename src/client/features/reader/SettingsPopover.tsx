@@ -174,6 +174,17 @@ export function SettingsPopover({
               {(l) => <span className="text-[13px]">{t(LEADING_NAMES[l.value])}</span>}
             </RadioGroup>
 
+            <Group label={t({ message: 'Text', comment: 'The settings for how the lines of text are set' })}>
+              {() => (
+                <SettingSwitch
+                  label={t`Justify text`}
+                  testId="reader-settings-justify"
+                  checked={prefs.justify}
+                  onChange={(justify) => update({ justify })}
+                />
+              )}
+            </Group>
+
             <RadioGroup
               label={t`Page width`}
               name="reader-measure"
@@ -265,19 +276,40 @@ export function SettingsPopover({
 function RecapSwitch() {
   const { t } = useLingui()
   const [on, setOn] = useState(() => recapOffersOn(browserStorage()))
-  const label = t`Offer a recap after a week away`
+  return (
+    <SettingSwitch
+      label={t`Offer a recap after a week away`}
+      testId="reader-settings-recap"
+      checked={on}
+      onChange={(next) => {
+        setOn(next)
+        setRecapOffers(browserStorage(), next)
+      }}
+    />
+  )
+}
+
+/** An on/off setting: its name, with the switch at the end of the row. */
+function SettingSwitch({
+  label,
+  testId,
+  checked,
+  onChange,
+}: {
+  label: string
+  testId: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+}) {
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: Switch.Root renders the switch button this label wraps
     <label className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-r-line px-3.5 py-2.5 text-[13.5px]">
       {label}
       <Switch.Root
-        checked={on}
-        onCheckedChange={(next) => {
-          setOn(next)
-          setRecapOffers(browserStorage(), next)
-        }}
+        checked={checked}
+        onCheckedChange={onChange}
         aria-label={label}
-        data-testid="reader-settings-recap"
+        data-testid={testId}
         className={switchRoot}
       >
         <Switch.Thumb className={switchThumb} />

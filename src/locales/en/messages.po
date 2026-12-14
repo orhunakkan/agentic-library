@@ -5177,6 +5177,10 @@ msgstr "Journal"
 msgid "just now"
 msgstr "just now"
 
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Justify text"
+msgstr "Justify text"
+
 #: src/client/features/daily-review/DailyReviewPage.tsx
 msgid "Keep"
 msgstr "Keep"
@@ -9017,7 +9021,9 @@ msgstr "Task"
 msgid "Terms"
 msgstr "Terms"
 
+#. The settings for how the lines of text are set
 #: src/client/features/notes/PageSlot.tsx
+#: src/client/features/reader/SettingsPopover.tsx
 #: src/routes/library/$series/$book.tsx
 msgid "Text"
 msgstr "Text"

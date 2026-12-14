@@ -13,6 +13,7 @@ import { resetVisits } from '~/client/features/reader/continue-reading'
 import { DEFAULT_PREFS, PREFS_AT_KEY, PREFS_KEY, type ReaderPrefs } from '~/client/features/reader/prefs'
 import { Reader } from '~/client/features/reader/Reader'
 import { SPEED_KEY } from '~/client/features/reader/reading-speed'
+import appCss from '~/client/styles/app.css?inline'
 import type { ReaderPage } from '~/server/books/book'
 import type { PlayerEpisode } from '~/shared/content/book-page'
 import { type BookSearchHit, searchBook } from '~/shared/content/book-search'
@@ -1232,6 +1233,64 @@ describe.each(SIZES)('Reader in the scroll layout at %s width', (size, { width, 
     await expect.element(page.getByRole('article', { name: /^Page/ })).not.toBeInTheDocument()
     expect(at(router)).toBe('/read/essays/history/2')
   })
+})
+
+/**
+ * Puts the app's stylesheet on the page for one test. The other tests run without it, as the bars and panels they
+ * press are laid out by it in ways they don't check.
+ */
+function withAppCss() {
+  const style = document.createElement('style')
+  style.textContent = appCss
+  document.head.append(style)
+  onTestFinished(() => style.remove())
+}
+
+/** A page of prose with a line of verse, which stays centred whether the prose is justified or not. */
+const verseBook: ChapterBook = {
+  kind: 'chapter',
+  slug: 'essays',
+  chapters: [
+    {
+      id: 'ch_1',
+      slug: 'history',
+      title: 'History',
+      pages: ['<p data-testid="prose">Prose words.</p><p class="verse" data-testid="verse">A line of verse.</p>'],
+    },
+    { id: 'ch_2', slug: 'self-reliance', title: 'Self-Reliance', pages: ['<p>s1</p>'] },
+  ],
+}
+
+describe('Reader’s justified text', () => {
+  const style = (testId: string) => getComputedStyle(page.getByTestId(testId).element())
+
+  it.each([
+    ['left-to-right', undefined],
+    ['right-to-left', 'ar'],
+  ])('justifies and hyphenates a %s book’s prose by default', async (_, language) => {
+    withAppCss()
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader({ content: verseBook, language })
+    expect(style('prose').textAlign).toBe('justify')
+    expect(style('prose').hyphens).toBe('auto')
+    expect(style('verse').textAlign).toBe('center')
+  })
+
+  it.each([
+    ['left-to-right', undefined],
+    ['right-to-left', 'ar'],
+  ])(
+    'sets a %s book’s prose ragged from where its lines start, with no hyphens, when justify is off',
+    async (_, language) => {
+      withAppCss()
+      await page.viewport(DESKTOP.width, DESKTOP.height)
+      savePrefs({ justify: false })
+      await mountReader({ content: verseBook, language })
+      expect(style('prose').textAlign).toBe('start')
+      expect(style('prose').hyphens).toBe('manual')
+      expect(style('verse').textAlign).toBe('center')
+    },
+  )
 })
 
 describe('Reader’s pictures', () => {

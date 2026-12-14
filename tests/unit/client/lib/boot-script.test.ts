@@ -95,7 +95,20 @@ describe('BOOT_SCRIPT', () => {
       '--reader-font-size': '23px',
       '--reader-leading': '2.15',
       '--reader-measure': '780px',
+      '--reader-align': 'justify',
+      '--reader-hyphens': 'auto',
     })
+  })
+
+  it('sets ragged, unhyphenated text when justify was saved as false, and justified text otherwise', () => {
+    const ragged = run({ local: { 'reader-prefs': JSON.stringify({ justify: false }) } }).vars
+    expect(ragged['--reader-align']).toBe('start')
+    expect(ragged['--reader-hyphens']).toBe('manual')
+    for (const justify of [true, 'false', null]) {
+      const { vars } = run({ local: { 'reader-prefs': JSON.stringify({ justify }) } })
+      expect(vars['--reader-align'], String(justify)).toBe('justify')
+      expect(vars['--reader-hyphens'], String(justify)).toBe('auto')
+    }
   })
 
   it('opens the reader in white on black when the system asks for more contrast and nothing is saved', () => {

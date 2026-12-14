@@ -229,6 +229,34 @@ describe('SettingsPopover', () => {
     await expect.element(dialog.getByRole('button', { name: /Contents panel/ })).not.toBeInTheDocument()
   })
 
+  describe('the justify switch', () => {
+    const justifySwitch = dialog.getByRole('switch', { name: 'Justify text' })
+
+    /** Without the app's CSS the switch has no width to click, so it is turned from the keyboard. */
+    const turn = async () => {
+      await justifySwitch.element().focus()
+      await userEvent.keyboard(' ')
+    }
+
+    it('is on by default, under the Text heading, and turns justified text off and back on', async () => {
+      const update = await openSettings()
+      await expect.element(justifySwitch).toHaveAttribute('data-testid', 'reader-settings-justify')
+      await expect.element(dialog.getByText('Text', { exact: true })).toBeVisible()
+      await expect.element(justifySwitch).toBeChecked()
+      await turn()
+      expect(update).toHaveBeenLastCalledWith({ justify: false })
+      await expect.element(justifySwitch).not.toBeChecked()
+      await turn()
+      expect(update).toHaveBeenLastCalledWith({ justify: true })
+      await expectNoAxeViolations()
+    })
+
+    it('opens off when the reader turned justified text off before', async () => {
+      await openSettings({ prefs: { justify: false } })
+      await expect.element(justifySwitch).not.toBeChecked()
+    })
+  })
+
   describe('the recap offer switch', () => {
     const recapSwitch = dialog.getByRole('switch', { name: 'Offer a recap after a week away' })
 

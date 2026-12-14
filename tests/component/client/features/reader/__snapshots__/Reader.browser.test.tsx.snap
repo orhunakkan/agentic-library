@@ -1665,6 +1665,8 @@ exports[`the reader’s text > reads in English as it did before translation: th
   "AFont size 19 pixels",
   "Line spacing",
   "CompactNormalRelaxed",
+  "Text",
+  "Justify text",
   "Page width",
   "NarrowNormalWide",
   "Reading mode",
@@ -1707,5 +1709,6 @@ exports[`the reader’s text > reads in English as it did before translation: th
   "Page 3",
   "Decrease font size",
   "Increase font size",
+  "Justify text",
 ]
 `;
