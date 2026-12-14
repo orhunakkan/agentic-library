@@ -1,17 +1,15 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useLoaderData } from '@tanstack/react-router'
 import { ArrowDownToLine, CircleCheck } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useToast } from '~/client/components/Toast'
 import { useInstall } from '~/client/features/install/use-install'
 import { byteSize } from '~/client/lib/byte-size'
 import type { PrivateAudiobookPage } from '~/shared/content/private-book'
 import { LARGE_AUDIO_BYTES } from './audio-download'
-import { SECONDARY, TEXT_BUTTON } from './DownloadButton'
+import { SECONDARY, TEXT_BUTTON, useFocusNext } from './DownloadButton'
 import { storageUse } from './device-downloads'
 import { useAudioDownload } from './use-audio-download'
-
-type Focus = 'cancel' | 'remove' | 'download' | 'confirm'
 
 /** The room this browser lets Folio use and hasn't, from its estimate; null when it gives none. */
 async function freeRoom(): Promise<number | null> {
@@ -31,21 +29,13 @@ export function AudioDownloadButton({ page, offline = false }: { page: PrivateAu
   const { t, i18n } = useLingui()
   const [confirming, setConfirming] = useState(false)
   const [room, setRoom] = useState<number | null>(null)
-  const focusNext = useRef<Focus | null>(null)
   const refs = {
     download: useRef<HTMLButtonElement>(null),
     confirm: useRef<HTMLButtonElement>(null),
     cancel: useRef<HTMLButtonElement>(null),
     remove: useRef<HTMLButtonElement>(null),
   }
-
-  useEffect(() => {
-    const target = focusNext.current
-    const el = target && refs[target].current
-    if (!el) return
-    focusNext.current = null
-    el.focus()
-  })
+  const focusNext = useFocusNext(refs)
 
   /** Offline the page opened from the copy, so it is downloaded; removing it waits for a connection to check with. */
   if (offline) return <Downloaded bytes={page.audioBytes} />

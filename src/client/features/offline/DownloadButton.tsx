@@ -1,7 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useLoaderData } from '@tanstack/react-router'
 import { ArrowDownToLine, CircleCheck } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { type RefObject, useEffect, useRef } from 'react'
 import { useToast } from '~/client/components/Toast'
 import { useInstall } from '~/client/features/install/use-install'
 import { byteSize } from '~/client/lib/byte-size'
@@ -13,25 +13,34 @@ export const SECONDARY =
 export const TEXT_BUTTON =
   'rounded-md text-[14.5px] font-semibold text-ink underline decoration-line underline-offset-4 transition hover:decoration-current'
 
+/**
+ * Moves focus, after the next render, to the button `focusNext` names. A download's buttons replace each other as it
+ * starts, ends or is removed, so without this focus would fall back to the page.
+ */
+export function useFocusNext<K extends string>(refs: Record<K, RefObject<HTMLButtonElement | null>>) {
+  const focusNext = useRef<K | null>(null)
+  useEffect(() => {
+    const target = focusNext.current
+    const button = target && refs[target].current
+    if (!button) return
+    focusNext.current = null
+    button.focus()
+  })
+  return focusNext
+}
+
 export function DownloadButton({ slug, title }: { slug: string; title: string }) {
   const nav = useLoaderData({ from: '__root__' })
   const { state, download, cancel, remove } = useDownload(slug, nav)
   const { offer } = useInstall()
   const toast = useToast()
   const { t, i18n } = useLingui()
-  const focusNext = useRef<'cancel' | 'remove' | 'download' | null>(null)
-  const downloadRef = useRef<HTMLButtonElement>(null)
-  const cancelRef = useRef<HTMLButtonElement>(null)
-  const removeRef = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    const target = focusNext.current
-    if (!target) return
-    const el = { cancel: cancelRef, remove: removeRef, download: downloadRef }[target].current
-    if (!el) return
-    focusNext.current = null
-    el.focus()
-  })
+  const refs = {
+    download: useRef<HTMLButtonElement>(null),
+    cancel: useRef<HTMLButtonElement>(null),
+    remove: useRef<HTMLButtonElement>(null),
+  }
+  const focusNext = useFocusNext(refs)
 
   if (state.kind === 'unavailable') return null
 
@@ -48,7 +57,7 @@ export function DownloadButton({ slug, title }: { slug: string; title: string })
 
   if (state.kind === 'idle')
     return (
-      <button ref={downloadRef} type="button" onClick={start} className={SECONDARY} data-testid="download-offline">
+      <button ref={refs.download} type="button" onClick={start} className={SECONDARY} data-testid="download-offline">
         <ArrowDownToLine className="size-[18px]" aria-hidden />
         <Trans>Download for offline</Trans>
       </button>
@@ -67,7 +76,7 @@ export function DownloadButton({ slug, title }: { slug: string; title: string })
           aria-label={t`Downloading ${title}`}
           className="h-1.5 w-20 overflow-hidden rounded-full accent-accent"
         />
-        <button ref={cancelRef} type="button" onClick={cancel} className={TEXT_BUTTON} data-testid="download-cancel">
+        <button ref={refs.cancel} type="button" onClick={cancel} className={TEXT_BUTTON} data-testid="download-cancel">
           <Trans>Cancel</Trans>
         </button>
       </div>
@@ -83,7 +92,7 @@ export function DownloadButton({ slug, title }: { slug: string; title: string })
           <Trans>Downloaded · {size}</Trans>
         </span>
         <button
-          ref={removeRef}
+          ref={refs.remove}
           type="button"
           onClick={async () => {
             focusNext.current = 'download'
