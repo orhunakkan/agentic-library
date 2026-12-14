@@ -32,7 +32,7 @@ import { githubStubFetch, githubStubState, resetGitHubStub } from '../../../stub
 import { brokenPool } from '../../../support/server/broken-db'
 import { fillPace } from '../../../support/server/pace'
 import { spend } from '../../../support/server/quota'
-import { sessionCookie, testUser } from '../../../support/server/users'
+import { signedInReader } from '../../../support/server/users'
 
 const db = () => getDb()
 const options = { fetch: githubStubFetch }
@@ -50,11 +50,7 @@ beforeEach(async () => {
 const origin = getConfig().appOrigin
 const NOWHERE = '6f1c0000-0000-4000-8000-000000000000'
 
-let users = 0
-async function signedIn() {
-  const user = await testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  return { user, cookie: await sessionCookie(db(), user.id) }
-}
+const signedIn = () => signedInReader(db())
 
 const post = (path: string, cookie: string | null, body: unknown, headers: Record<string, string> = {}) =>
   new Request(`${origin}${path}`, {

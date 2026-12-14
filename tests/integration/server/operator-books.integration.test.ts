@@ -2,10 +2,10 @@ import { afterAll, describe, expect } from 'vitest'
 import { closeDb, getDb } from '~/server/db'
 import { findBooks, OperatorInputError, removeBook } from '~/server/operator-books'
 import { it, raw } from '../../support/server/db-test'
+import { PASSWORD_HASH } from '../../support/server/user-rows'
 import { testUser } from '../../support/server/users'
 
 const db = () => getDb()
-const HASH = '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA'
 const REASON = 'notice 2026-12-01 from Example Press'
 
 afterAll(async () => {
@@ -32,8 +32,8 @@ const events = () => raw<{ event: string; user_id: number | null; detail: Record
 
 describe('findBooks', () => {
   it('matches title or author, ignoring case, across accounts, and never returns contents', async () => {
-    const ada = await testUser(db(), 'ada', HASH)
-    const bea = await testUser(db(), 'bea', HASH)
+    const ada = await testUser(db(), 'ada', PASSWORD_HASH)
+    const bea = await testUser(db(), 'bea', PASSWORD_HASH)
     await bookOf(ada.id, 'The Silent Sea', 'Jo Marlow')
     await bookOf(bea.id, 'Notes', 'JO MARLOW', 'audiobook')
     await bookOf(bea.id, 'Unrelated', 'Someone Else', 'article')
@@ -52,14 +52,14 @@ describe('findBooks', () => {
   })
 
   it('treats % and _ as plain text', async () => {
-    const ada = await testUser(db(), 'ada', HASH)
+    const ada = await testUser(db(), 'ada', PASSWORD_HASH)
     await bookOf(ada.id, 'Plain', 'Author')
     expect(await findBooks(db(), '%%%', REASON)).toEqual([])
     expect(await findBooks(db(), '___', REASON)).toEqual([])
   })
 
   it('records book.searched with the text and the reason', async () => {
-    const ada = await testUser(db(), 'ada', HASH)
+    const ada = await testUser(db(), 'ada', PASSWORD_HASH)
     await bookOf(ada.id, 'The Silent Sea', 'Jo Marlow')
     await findBooks(db(), ' silent ', ` ${REASON} `, { via: 'books script', reason: 'not this one' })
     expect(await events()).toEqual([
@@ -81,7 +81,7 @@ describe('findBooks', () => {
 
 describe('removeBook', () => {
   it('deletes the book, its pages and its pictures, records book.removed, and returns the owner', async () => {
-    const ada = await testUser(db(), 'ada', HASH)
+    const ada = await testUser(db(), 'ada', PASSWORD_HASH)
     await raw`update users set email = 'ada@example.org', email_verified_at = now() where id = ${ada.id}`
     const bookId = await bookOf(ada.id, 'The Silent Sea', 'Jo Marlow')
     const kept = await bookOf(ada.id, 'Another', 'Jo Marlow')
@@ -105,14 +105,14 @@ describe('removeBook', () => {
   })
 
   it('returns no address when the owner’s address isn’t confirmed', async () => {
-    const ada = await testUser(db(), 'ada', HASH)
+    const ada = await testUser(db(), 'ada', PASSWORD_HASH)
     await raw`update users set email = 'ada@example.org' where id = ${ada.id}`
     const bookId = await bookOf(ada.id, 'The Silent Sea', 'Jo Marlow')
     expect((await removeBook(db(), bookId, REASON))?.email).toBeNull()
   })
 
   it('changes nothing for a missing or malformed id', async () => {
-    const ada = await testUser(db(), 'ada', HASH)
+    const ada = await testUser(db(), 'ada', PASSWORD_HASH)
     await bookOf(ada.id, 'The Silent Sea', 'Jo Marlow')
     expect(await removeBook(db(), '0b6c0000-0000-4000-8000-000000000000', REASON)).toBeNull()
     expect(await removeBook(db(), 'not-a-uuid', REASON)).toBeNull()
@@ -121,7 +121,7 @@ describe('removeBook', () => {
   })
 
   it('refuses an empty reason, and changes nothing', async () => {
-    const ada = await testUser(db(), 'ada', HASH)
+    const ada = await testUser(db(), 'ada', PASSWORD_HASH)
     const bookId = await bookOf(ada.id, 'The Silent Sea', 'Jo Marlow')
     await expect(removeBook(db(), bookId, '')).rejects.toThrow(OperatorInputError)
     expect(await raw`select count(*)::int as n from user_books`).toEqual([{ n: 1 }])

@@ -7,6 +7,7 @@ import { deleteBook } from '~/server/user-books'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
+import { PASSWORD_HASH } from '../../../support/server/user-rows'
 import { sessionCookie, testUser } from '../../../support/server/users'
 
 const db = () => getDb()
@@ -15,7 +16,7 @@ afterAll(async () => {
   await closeDb()
 })
 
-const newUser = (username: string) => testUser(db(), username, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
+const newUser = (username: string) => testUser(db(), username, PASSWORD_HASH, 'member')
 
 const MIN = 60_000
 const AUDIO_TITLES = ['Opening Credits', 'Chapter 1', 'Chapter 2']

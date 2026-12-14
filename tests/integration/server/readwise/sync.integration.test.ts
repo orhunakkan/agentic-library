@@ -5,7 +5,7 @@ import { pushPending } from '~/server/readwise/push'
 import { readwiseStatus, readwiseTokenDeleted, readwiseTokenSaved } from '~/server/readwise/sync'
 import { readwiseKey, readwiseStubFetch } from '../../../stubs/readwise-stub'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { newReader } from '../../../support/server/users'
 
 const db = () => getDb()
 
@@ -13,8 +13,7 @@ afterAll(async () => {
   await closeDb()
 })
 
-let users = 0
-const newUser = () => testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
+const newUser = () => newReader(db())
 
 const stalled = (userId: number) => raw`
   insert into readwise_sync (user_id, sent, paused, last_error, next_attempt_at)

@@ -2,7 +2,7 @@ import { afterAll, describe, expect, vi } from 'vitest'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb, isDatabaseConfigured } from '~/server/db'
 import { it } from '../../support/server/db-test'
-import { sessionCookie, testUser } from '../../support/server/users'
+import { signedInReader } from '../../support/server/users'
 
 vi.mock('~/server/db.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db.ts')>()
@@ -21,11 +21,7 @@ afterAll(async () => {
   await closeDb()
 })
 
-let users = 0
-async function signedIn() {
-  const user = await testUser(getDb(), `gate-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA')
-  return { user, cookie: await sessionCookie(getDb(), user.id) }
-}
+const signedIn = () => signedInReader(getDb())
 
 interface Options {
   cookie?: string | null
@@ -257,7 +253,7 @@ describe('parse and before', () => {
         async ({ pre, input }) => noStoreJson(200, { name: pre.name, input }),
       )
     const [status, body] = await answer(await handle(req({ cookie, body: '{"n":2}' })))
-    expect([status, body]).toEqual([200, { name: expect.stringMatching(/^gate-/), input: 6 }])
+    expect([status, body]).toEqual([200, { name: expect.stringMatching(/^reader-/), input: 6 }])
   })
 })
 

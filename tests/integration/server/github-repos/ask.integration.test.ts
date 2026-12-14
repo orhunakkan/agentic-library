@@ -18,7 +18,7 @@ import { openAiKey, openAiStub } from '../../../stubs/openai-stub'
 import { it, raw } from '../../../support/server/db-test'
 import { fillPace } from '../../../support/server/pace'
 import { spend } from '../../../support/server/quota'
-import { sessionCookie, testUser } from '../../../support/server/users'
+import { newReader, sessionCookie } from '../../../support/server/users'
 
 const db = () => getDb()
 
@@ -46,9 +46,8 @@ function providers() {
   return { sent, fetch }
 }
 
-let users = 0
 async function reader({ key = 'anthropic' as 'anthropic' | 'openai' | null } = {}) {
-  const user = await testUser(db(), `repo-asker-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
+  const user = await newReader(db())
   if (key === 'anthropic') await saveKey(db(), user.id, 'anthropic', anthropicKey)
   if (key === 'openai') {
     await saveKey(db(), user.id, 'openai', openAiKey())

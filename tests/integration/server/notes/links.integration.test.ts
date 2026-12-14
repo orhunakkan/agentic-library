@@ -10,7 +10,7 @@ import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import type { NotePage } from '~/shared/notes/format'
 import { it, raw } from '../../../support/server/db-test'
 import { privateRef } from '../../../support/server/refs'
-import { testUser } from '../../../support/server/users'
+import { newReader } from '../../../support/server/users'
 
 const db = () => getDb()
 
@@ -18,8 +18,7 @@ afterAll(async () => {
   await closeDb()
 })
 
-let users = 0
-const newUser = () => testUser(db(), `linker-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
+const newUser = () => newReader(db())
 
 const PRIDE: BookRef = refFor('pride-and-prejudice')
 

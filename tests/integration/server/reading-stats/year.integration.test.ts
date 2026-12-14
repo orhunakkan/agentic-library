@@ -12,7 +12,7 @@ import { NO_DETAILS } from '~/shared/import/details.ts'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { dayIn } from '~/shared/reading-stats/days'
 import { it, raw } from '../../../support/server/db-test'
-import { sessionCookie, testUser } from '../../../support/server/users'
+import { newReader, sessionCookie } from '../../../support/server/users'
 
 const db = () => getDb()
 
@@ -20,8 +20,7 @@ afterAll(async () => {
   await closeDb()
 })
 
-let users = 0
-const newUser = () => testUser(db(), `year-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
+const newUser = () => newReader(db())
 
 const origin = getConfig().appOrigin
 const PRIDE = 'pride-and-prejudice'

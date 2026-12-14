@@ -36,6 +36,7 @@ import { NO_DETAILS } from '~/shared/import/details.ts'
 import { MAX_BOOK_HTML_BYTES } from '~/shared/import/limits'
 import { countWords } from '~/shared/import/render'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
+import { PASSWORD_HASH } from '../../support/server/user-rows'
 import { sessionCookie, testUser } from '../../support/server/users'
 
 const db = () => getDb()
@@ -47,7 +48,7 @@ afterAll(async () => {
 })
 
 /** A plain member: no grant and no subscription, so the limits here are every account's. */
-const newUser = (username: string) => testUser(db(), username, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
+const newUser = (username: string) => testUser(db(), username, PASSWORD_HASH, 'member')
 
 /** Starts an import of `book` that the test needs to be allowed, under the default limits. */
 async function started(userId: number, book: Parameters<typeof startImport>[2] = META) {

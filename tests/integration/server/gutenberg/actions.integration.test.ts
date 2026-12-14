@@ -15,7 +15,7 @@ import { takePace } from '~/server/pace'
 import { GUTENBERG_FILE_LIMIT, GUTENBERG_SEARCH_LIMIT } from '~/server/rate-limit'
 import { gutenbergStub, STUB_BOOKS, STUB_EPUB, STUB_QUERIES } from '../../../stubs/gutenberg-stub'
 import { fillPace, forgetTurns } from '../../../support/server/pace'
-import { sessionCookie, testUser } from '../../../support/server/users'
+import { signedInReader } from '../../../support/server/users'
 
 const config = getConfig()
 const BASE = config.gutenbergBase as string
@@ -40,11 +40,7 @@ afterAll(async () => {
   await closeDb()
 })
 
-let users = 0
-async function signedIn() {
-  const user = await testUser(getDb(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  return { user, cookie: await sessionCookie(getDb(), user.id) }
-}
+const signedIn = () => signedInReader(getDb())
 
 const post = (path: string, cookie: string | null, body: unknown) =>
   new Request(`${origin}/account/books/gutenberg/${path}`, {

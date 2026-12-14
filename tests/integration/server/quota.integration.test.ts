@@ -3,7 +3,7 @@ import { closeDb, getDb } from '~/server/db'
 import { take } from '~/server/quota'
 import { ASK_LIMIT, SPEECH_LIMIT } from '~/server/rate-limit'
 import { it, raw } from '../../support/server/db-test'
-import { testUser } from '../../support/server/users'
+import { newReader } from '../../support/server/users'
 
 const db = () => getDb()
 
@@ -14,8 +14,7 @@ afterAll(async () => {
 const T0 = new Date('2026-11-23T12:00:00Z')
 const at = (minutes: number) => new Date(T0.getTime() + minutes * 60_000)
 
-let users = 0
-const reader = () => testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA')
+const reader = () => newReader(db())
 
 describe('take', () => {
   it('takes units up to the limit, then names when the oldest frees up', async () => {

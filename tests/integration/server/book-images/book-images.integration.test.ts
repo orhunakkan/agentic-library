@@ -27,6 +27,7 @@ import { sniffImage } from '~/shared/import/image'
 import { MAX_IMAGE_BYTES } from '~/shared/import/limits'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { brokenPool } from '../../../support/server/broken-db'
+import { PASSWORD_HASH } from '../../../support/server/user-rows'
 
 const db = () => getDb()
 
@@ -46,7 +47,7 @@ afterAll(async () => {
   await closeDb()
 })
 
-const newUser = (username: string) => testUser(db(), username, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
+const newUser = (username: string) => testUser(db(), username, PASSWORD_HASH, 'member')
 
 async function uploading(userId: number, count = 3, bytes = 3 * MAX_IMAGE_BYTES) {
   const start = await startImport(db(), userId, { ...META, images: { count, bytes } }, new Date(), DEFAULT_LIMITS)

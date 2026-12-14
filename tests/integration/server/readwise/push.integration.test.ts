@@ -12,7 +12,7 @@ import {
   stubReadwiseBatches,
 } from '../../../stubs/readwise-stub'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { newReader } from '../../../support/server/users'
 
 const db = () => getDb()
 
@@ -24,8 +24,7 @@ beforeEach(() => {
   resetReadwiseStub()
 })
 
-let users = 0
-const newUser = () => testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
+const newUser = () => newReader(db())
 
 /** Readwise's stub, called the way `fetch` is, counting each call. */
 function stubFetch() {

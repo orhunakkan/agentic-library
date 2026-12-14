@@ -13,7 +13,7 @@ import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { dayIn } from '~/shared/reading-stats/days'
 import type { YearBook } from '~/shared/reading-stats/year-review'
 import { it, raw } from '../../../support/server/db-test'
-import { sessionCookie, testUser } from '../../../support/server/users'
+import { newReader, signedInReader } from '../../../support/server/users'
 
 const db = () => getDb()
 
@@ -21,8 +21,7 @@ afterAll(async () => {
   await closeDb()
 })
 
-let users = 0
-const newUser = () => testUser(db(), `card-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
+const newUser = () => newReader(db())
 
 const origin = getConfig().appOrigin
 const PRIDE = 'pride-and-prejudice'
@@ -31,10 +30,7 @@ const PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10]
 
 const jpeg = new Uint8Array(readFileSync(new URL('../../../fixtures/images/cover.jpg', import.meta.url)))
 
-async function signedIn() {
-  const user = await newUser()
-  return { user, cookie: await sessionCookie(db(), user.id) }
-}
+const signedIn = () => signedInReader(db())
 
 async function privateBook(userId: number, title: string, cover = false): Promise<string> {
   const start = await startImport(

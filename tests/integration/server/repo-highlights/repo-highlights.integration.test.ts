@@ -11,7 +11,7 @@ import {
 import { createRepoHighlight } from '~/server/repo-highlights/store'
 import type { RepoHighlightView } from '~/shared/github-repos/highlights'
 import { it, raw } from '../../../support/server/db-test'
-import { sessionCookie, testUser } from '../../../support/server/users'
+import { newReader, sessionCookie } from '../../../support/server/users'
 
 const db = () => getDb()
 
@@ -39,9 +39,8 @@ async function savedRepo(userId: number, githubId = 1001, name = 'sample') {
   return repo.id
 }
 
-let users = 0
 async function reader() {
-  const user = await testUser(db(), `repo-hl-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
+  const user = await newReader(db())
   const repo = await savedRepo(user.id)
   return { user, cookie: await sessionCookie(db(), user.id), repo }
 }

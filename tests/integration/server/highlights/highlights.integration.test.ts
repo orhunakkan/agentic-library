@@ -3,7 +3,7 @@ import { afterAll, describe, expect, vi } from 'vitest'
 import { NO_DETAILS } from '~/shared/import/details.ts'
 import { it, raw } from '../../../support/server/db-test'
 import { privateRef } from '../../../support/server/refs'
-import { sessionCookie, testUser } from '../../../support/server/users'
+import { newReader, signedInReader } from '../../../support/server/users'
 
 vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
@@ -56,9 +56,8 @@ afterAll(async () => {
   await closeDb()
 })
 
-let users = 0
 /** A plain member: no grant and no subscription, so the limits here are every account's. */
-const newUser = () => testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
+const newUser = () => newReader(db())
 
 const PRIDE: BookRef = refFor('pride-and-prejudice')
 const CODE_BOOK: BookRef = refFor('fixture-code-book')
@@ -415,10 +414,7 @@ describe('the endpoints', () => {
   if (!chapter6Page2) throw new Error('fixture page missing')
   const passage = chapter6Page2.text.slice(100, 160)
 
-  async function signedIn() {
-    const user = await newUser()
-    return { user, cookie: await sessionCookie(db(), user.id) }
-  }
+  const signedIn = () => signedInReader(db())
 
   const post = (path: string, cookie: string | null, body: unknown, headers: Record<string, string> = {}) =>
     new Request(`${origin}${path}`, {

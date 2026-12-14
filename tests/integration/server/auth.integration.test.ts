@@ -8,6 +8,7 @@ import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { createUser } from '~/server/users'
 import { it, raw } from '../../support/server/db-test'
+import { PASSWORD_HASH } from '../../support/server/user-rows'
 
 vi.mock('~/server/db.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db.ts')>()
@@ -27,7 +28,7 @@ const request = (cookie?: string) =>
   new Request(`${getConfig().appOrigin}/library`, { headers: cookie ? { cookie } : {} })
 
 async function signedIn(role: 'admin' | 'member' = 'member') {
-  const user = await createUser(getDb(), 'reader', '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', role)
+  const user = await createUser(getDb(), 'reader', PASSWORD_HASH, role)
   const token = newSessionToken()
   const hash = hashToken(token)
   await createSession(getDb(), { tokenHash: hash, userId: user.id, ip: null, userAgent: 'test' })

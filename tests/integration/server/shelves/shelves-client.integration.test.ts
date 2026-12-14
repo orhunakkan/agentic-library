@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, vi } from 'vitest'
+import { afterAll, describe, expect } from 'vitest'
 import { createShelf, deleteShelf, renameShelf, setShelfBook } from '~/client/features/shelves/shelves-client'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
@@ -7,7 +7,7 @@ import type { signedInEndpoints } from '~/server/signed-in'
 import type { ShelfErrorAnswer, ShelfErrorCode } from '~/shared/shelves/contract'
 import { MAX_SHELF_BOOKS_PER_USER, MAX_SHELVES_PER_USER } from '~/shared/shelves/shelves'
 import { it, raw } from '../../../support/server/db-test'
-import { sessionCookie, testUser } from '../../../support/server/users'
+import { clientSignedIn } from '../../../support/server/users'
 
 const db = () => getDb()
 const origin = getConfig().appOrigin
@@ -17,17 +17,9 @@ afterAll(async () => {
   await closeDb()
 })
 
-let users = 0
-
 /** Signs a reader in, and routes the client's fetch to the real shelves handlers with their cookie. */
 async function signedIn(signedOut = false) {
-  const user = await testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  const cookie = await sessionCookie(db(), user.id)
-  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
-    const headers = new Headers(init.headers)
-    headers.set('origin', origin)
-    if (!signedOut) headers.set('cookie', cookie)
-    const request = new Request(`${origin}${path}`, { ...init, headers })
+  const { user, cookie } = await clientSignedIn(db(), { signedOut }, (request, path) => {
     if (path === '/account/shelves/new') return handleShelfCreate(request)
     const [, id, books] = /^\/account\/shelves\/([^/]+)(\/books)?$/.exec(path) ?? []
     if (!id) throw new Error(`no shelves route at ${path}`)

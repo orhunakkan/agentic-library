@@ -27,6 +27,7 @@ import { openLibraryStub, STUB_COVERS, STUB_TITLES } from '../../../stubs/open-l
 import { brokenPool } from '../../../support/server/broken-db'
 import { forgetTurns, turnAt } from '../../../support/server/pace'
 import { spend } from '../../../support/server/quota'
+import { PASSWORD_HASH } from '../../../support/server/user-rows'
 import { sessionCookie, testUser } from '../../../support/server/users'
 
 const db = () => getDb()
@@ -52,7 +53,7 @@ afterAll(async () => {
   await closeDb()
 })
 
-const newUser = (username: string) => testUser(db(), username, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
+const newUser = (username: string) => testUser(db(), username, PASSWORD_HASH, 'member')
 
 async function uploading(username: string, details = NO_DETAILS) {
   const user = await newUser(username)

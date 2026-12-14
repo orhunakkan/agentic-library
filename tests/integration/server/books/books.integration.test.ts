@@ -31,7 +31,7 @@ import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { speechChapter } from '~/shared/read-aloud/speech-text'
 import { readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { newReader } from '../../../support/server/users'
 
 const missing = vi.hoisted(() => ({ content: new Set<string>() }))
 vi.mock('~/server/repository', async (importOriginal) => {
@@ -48,8 +48,7 @@ afterAll(async () => {
   await closeDb()
 })
 
-let users = 0
-const newUser = () => testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
+const newUser = () => newReader(db())
 
 const PRIDE = refFor('pride-and-prejudice')
 const pride = () =>

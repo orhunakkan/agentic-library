@@ -15,7 +15,7 @@ import {
 import { EMPTY_PAGE, type NotePage } from '~/shared/notes/format'
 import { MAX_NOTE_PAGES_PER_USER, MAX_NOTES_PER_USER, MAX_PAGES_PER_NOTE } from '~/shared/notes/limits'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { newReader } from '../../../support/server/users'
 
 const db = () => getDb()
 
@@ -23,8 +23,7 @@ afterAll(async () => {
   await closeDb()
 })
 
-let users = 0
-const newUser = () => testUser(db(), `writer-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
+const newUser = () => newReader(db())
 
 const NOWHERE = '6f1c0000-0000-4000-8000-000000000000'
 

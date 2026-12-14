@@ -42,7 +42,7 @@ import {
 import { NO_DETAILS } from '~/shared/import/details'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { fillPace } from '../../../support/server/pace'
-import { sessionCookie, testUser } from '../../../support/server/users'
+import { signedInReader } from '../../../support/server/users'
 
 type Handler = (req: IncomingMessage, res: ServerResponse) => void
 const routes = new Map<string, Handler>()
@@ -87,12 +87,8 @@ const WEB: WebFetchOptions = {
 
 const origin = getConfig().appOrigin
 
-let users = 0
 /** A plain member: no grant and no subscription, so the limits here are every account's. */
-async function signedIn() {
-  const user = await testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  return { user, cookie: await sessionCookie(db(), user.id) }
-}
+const signedIn = () => signedInReader(db())
 
 const post = (path: string, cookie: string | null, body: unknown, headers: Record<string, string> = {}) =>
   new Request(`${origin}${path}`, {

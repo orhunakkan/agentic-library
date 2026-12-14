@@ -7,7 +7,7 @@ import { NO_DETAILS } from '~/shared/import/details.ts'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { it, raw } from '../../../support/server/db-test'
 import { privateRef } from '../../../support/server/refs'
-import { testUser } from '../../../support/server/users'
+import { newReader } from '../../../support/server/users'
 
 const db = () => getDb()
 
@@ -17,8 +17,7 @@ afterAll(async () => {
 
 const PRIDE: BookRef = refFor('pride-and-prejudice')
 
-let users = 0
-const reader = () => testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
+const reader = () => newReader(db())
 
 async function privateBook(userId: number) {
   const start = await startImport(

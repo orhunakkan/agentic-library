@@ -3,7 +3,7 @@ import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { brokenPool } from '../../../support/server/broken-db'
 import { it, raw } from '../../../support/server/db-test'
-import { sessionCookie, testUser } from '../../../support/server/users'
+import { signedInReader } from '../../../support/server/users'
 
 vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
@@ -24,12 +24,8 @@ afterAll(async () => {
 const origin = getConfig().appOrigin
 const NOWHERE = '6f1c0000-0000-4000-8000-000000000000'
 
-let users = 0
 /** A plain member: no grant and no subscription, so every case shows prompts work for any account. */
-async function signedIn() {
-  const user = await testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  return { user, cookie: await sessionCookie(db(), user.id) }
-}
+const signedIn = () => signedInReader(db())
 
 const post = (path: string, cookie: string | null, body: unknown) =>
   new Request(`${origin}${path}`, {

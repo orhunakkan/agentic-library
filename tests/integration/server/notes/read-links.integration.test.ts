@@ -11,7 +11,7 @@ import type { ChapterBook } from '~/shared/content/schema'
 import { bookPages } from '~/shared/highlights/page-text'
 import { brokenPool } from '../../../support/server/broken-db'
 import { it } from '../../../support/server/db-test'
-import { sessionCookie, testUser } from '../../../support/server/users'
+import { signedInReader } from '../../../support/server/users'
 
 vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
@@ -35,11 +35,7 @@ const pageOf = (chapter: string, page: number) => {
   return found
 }
 
-let users = 0
-async function signedIn() {
-  const user = await testUser(db(), `lister-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  return { user, cookie: await sessionCookie(db(), user.id) }
-}
+const signedIn = () => signedInReader(db())
 
 const read = (cookie: string | null, book = 'pride-and-prejudice') =>
   bookNoteLinksState(new Request(`${origin}/`, { headers: cookie ? { cookie } : {} }), book)

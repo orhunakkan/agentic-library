@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, vi } from 'vitest'
 import { it } from '../../../support/server/db-test'
-import { sessionCookie, testUser } from '../../../support/server/users'
+import { clientSignedIn } from '../../../support/server/users'
 
 vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
@@ -9,7 +9,6 @@ vi.mock('~/server/db', async (importOriginal) => {
 
 import { lookUpWord, translate } from '~/client/features/lookup/lookup-client'
 import { saveKey } from '~/server/api-keys'
-import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { handleTranslate, handleWordLookup } from '~/server/lookup/actions'
 import { resetWikimedia } from '~/server/lookup/wikimedia'
@@ -20,7 +19,6 @@ import { brokenPool } from '../../../support/server/broken-db'
 import { spend } from '../../../support/server/quota'
 
 const db = () => getDb()
-const origin = getConfig().appOrigin
 const BOOK = 'pride-and-prejudice'
 const anthropicKey = (ending = '0000') => `sk-ant-test-valid-${'x'.repeat(16)}${ending}`
 
@@ -41,25 +39,17 @@ const wikimediaFetch = ((input: RequestInfo | URL, init?: RequestInit) => {
 const anthropicFetch = ((input: RequestInfo | URL, init?: RequestInit) =>
   anthropicStub(new Request(input, init))) as typeof fetch
 
-let users = 0
-
 /**
  * Signs a reader in, with an Anthropic key ending in `keyEnding` unless it is null, and routes the client's fetch to
  * the real lookup handlers with their cookie, the handlers' own requests going to the Wikimedia and Anthropic stubs.
  */
 async function signedIn({ signedOut = false, keyEnding = '0000' as string | null } = {}) {
-  const user = await testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  if (keyEnding !== null) await saveKey(db(), user.id, 'anthropic', anthropicKey(keyEnding))
-  const cookie = await sessionCookie(db(), user.id)
-  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
-    const headers = new Headers(init.headers)
-    headers.set('origin', origin)
-    if (!signedOut) headers.set('cookie', cookie)
-    const request = new Request(`${origin}${path}`, { ...init, headers })
+  const { user } = await clientSignedIn(db(), { signedOut }, (request, path) => {
     if (path === '/account/lookup/word') return handleWordLookup(request, { fetch: wikimediaFetch })
     if (path === '/account/lookup/translate') return handleTranslate(request, { fetch: anthropicFetch })
     throw new Error(`no lookup route at ${path}`)
   })
+  if (keyEnding !== null) await saveKey(db(), user.id, 'anthropic', anthropicKey(keyEnding))
   return { user }
 }
 

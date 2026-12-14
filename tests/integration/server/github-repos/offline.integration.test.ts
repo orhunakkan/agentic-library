@@ -19,7 +19,7 @@ import { MOVING_FIRST, SAMPLE_COMMIT } from '../../../stubs/github/fixture'
 import { githubStubFetch, githubStubState, resetGitHubStub } from '../../../stubs/github-stub'
 import { it } from '../../../support/server/db-test'
 import { fillPace } from '../../../support/server/pace'
-import { sessionCookie, testUser } from '../../../support/server/users'
+import { signedInReader } from '../../../support/server/users'
 
 const db = () => getDb()
 const options = { fetch: githubStubFetch }
@@ -37,11 +37,7 @@ beforeEach(() => {
 const origin = getConfig().appOrigin
 const NOWHERE = '6f1c0000-0000-4000-8000-000000000000'
 
-let users = 0
-async function signedIn() {
-  const user = await testUser(db(), `offline-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  return { user, cookie: await sessionCookie(db(), user.id) }
-}
+const signedIn = () => signedInReader(db())
 
 const headers = (cookie: string | null) => ({
   'sec-fetch-site': 'same-origin',

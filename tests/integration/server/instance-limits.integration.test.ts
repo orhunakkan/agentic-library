@@ -37,6 +37,7 @@ import { GB } from '~/shared/audiobooks/limits'
 import { NO_DETAILS } from '~/shared/import/details'
 import { MAX_BOOK_HTML_BYTES } from '~/shared/import/limits'
 import { DEFAULT_LIMITS, type InstanceLimits } from '~/shared/limits/limits'
+import { PASSWORD_HASH } from '../../support/server/user-rows'
 import { sessionCookie, testUser } from '../../support/server/users'
 
 const db = () => getDb()
@@ -56,7 +57,7 @@ beforeEach(async () => {
 const origin = getConfig().appOrigin
 
 async function signedIn(username = 'reader') {
-  const user = await testUser(db(), username, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
+  const user = await testUser(db(), username, PASSWORD_HASH, 'member')
   return { user, cookie: await sessionCookie(db(), user.id) }
 }
 

@@ -23,7 +23,7 @@ import { createUser, findUserByUsername, type Role } from '~/server/users'
 import { ADMIN_INTENTS, type AdminUserView } from '~/shared/admin/users'
 import { brokenPool } from '../../../support/server/broken-db'
 import { databaseUrl } from '../../../support/server/db'
-import { ROWS_PER_USER, userWithEveryRow } from '../../../support/server/user-rows'
+import { PASSWORD_HASH, ROWS_PER_USER, userWithEveryRow } from '../../../support/server/user-rows'
 
 const db = () => getDb()
 
@@ -37,8 +37,7 @@ afterAll(async () => {
   await closeDb()
 })
 
-const HASH = '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA'
-const newUser = (username: string, role: Role = 'member') => createUser(db(), username, HASH, role)
+const newUser = (username: string, role: Role = 'member') => createUser(db(), username, PASSWORD_HASH, role)
 
 async function newSession(userId: number) {
   const token = newSessionToken()

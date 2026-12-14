@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, vi } from 'vitest'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { it, raw } from '../../../support/server/db-test'
-import { sessionCookie, testUser } from '../../../support/server/users'
+import { newReader, sessionCookie } from '../../../support/server/users'
 
 vi.mock('~/server/repository', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/repository')>()
@@ -64,10 +64,9 @@ beforeEach(() => {
   calls.length = 0
 })
 
-let users = 0
 /** A plain member: no grant and no subscription, so every case shows ElevenLabs voices work for any account with a key. */
 async function reader({ key = elevenLabsKey() as string | null } = {}) {
-  const user = await testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
+  const user = await newReader(db())
   if (key) await saveKey(db(), user.id, 'elevenlabs', key)
   return { user, cookie: await sessionCookie(db(), user.id) }
 }

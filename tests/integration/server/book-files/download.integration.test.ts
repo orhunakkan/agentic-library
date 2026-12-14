@@ -23,7 +23,7 @@ import { readyAudiobook } from '../../../support/server/audiobooks'
 import { brokenPool } from '../../../support/server/broken-db'
 import { it, raw } from '../../../support/server/db-test'
 import { spend } from '../../../support/server/quota'
-import { sessionCookie, testUser } from '../../../support/server/users'
+import { newReader, sessionCookie } from '../../../support/server/users'
 import { paragraph, prose, SQUARE, storedPages } from '../../../support/shared/book-pages'
 
 afterAll(async () => {
@@ -38,9 +38,8 @@ const PICTURE = fixture('tiny.png')
 const COVER = fixture('cover.jpg')
 const info = (bytes: Uint8Array) => sniffImage(bytes) as NonNullable<ReturnType<typeof sniffImage>>
 
-let accounts = 0
 async function signedIn() {
-  const user = await testUser(db(), `reader${++accounts}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
+  const user = await newReader(db())
   return { userId: user.id, cookie: await sessionCookie(db(), user.id) }
 }
 

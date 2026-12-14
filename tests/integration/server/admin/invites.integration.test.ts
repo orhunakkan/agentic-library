@@ -17,11 +17,11 @@ import type { SessionUser } from '~/server/sessions'
 import { signupPage } from '~/server/signup/actions'
 import { createUser, type Role } from '~/server/users'
 import { viaProxy } from '../../../support/server/requests'
+import { PASSWORD_HASH } from '../../../support/server/user-rows'
 import { sessionCookie } from '../../../support/server/users'
 
 const config = getConfig()
 const origin = config.appOrigin
-const HASH = '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA'
 const IP = '198.51.100.20'
 
 afterAll(async () => {
@@ -33,7 +33,7 @@ beforeEach(async () => {
 })
 
 async function signedIn(username: string, role: Role = 'admin') {
-  const user = await createUser(getDb(), username, HASH, role)
+  const user = await createUser(getDb(), username, PASSWORD_HASH, role)
   return { user, cookie: await sessionCookie(getDb(), user.id) }
 }
 

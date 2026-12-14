@@ -28,7 +28,7 @@ import {
 import { openAiKey, openAiStub, STUB_OPENAI_KEYS } from '../../../stubs/openai-stub'
 import { it, raw } from '../../../support/server/db-test'
 import { spend } from '../../../support/server/quota'
-import { sessionCookie, testUser } from '../../../support/server/users'
+import { newReader, sessionCookie } from '../../../support/server/users'
 
 const db = () => getDb()
 
@@ -43,10 +43,9 @@ const stubFetch = ((input: RequestInfo | URL, init?: RequestInit) => {
   return request.url.startsWith(getConfig().openAiApiBase) ? openAiStub(request) : anthropicStub(request)
 }) as typeof fetch
 
-let users = 0
 /** A plain member: no grant and no subscription, so every case shows Ask works for any account with a key. */
 async function reader({ withKey = key() as string | null } = {}) {
-  const user = await testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
+  const user = await newReader(db())
   if (withKey) await saveKey(db(), user.id, 'anthropic', withKey)
   return { user, cookie: await sessionCookie(db(), user.id) }
 }

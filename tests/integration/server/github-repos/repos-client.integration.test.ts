@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, vi } from 'vitest'
 import { it, raw } from '../../../support/server/db-test'
-import { sessionCookie, testUser } from '../../../support/server/users'
+import { clientSignedIn } from '../../../support/server/users'
 
 vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
@@ -38,21 +38,13 @@ beforeEach(() => {
   resetRendered()
 })
 
-let users = 0
-
 /**
  * Signs a reader in, and routes the client's fetch to the real repository handlers with their cookie. The handlers ask
  * `github`, the GitHub stub unless a test says otherwise.
  */
 async function signedIn(signedOut = false) {
-  const user = await testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  const cookie = await sessionCookie(db(), user.id)
   const github = { fetch: githubStubFetch }
-  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
-    const headers = new Headers(init.headers)
-    headers.set('origin', origin)
-    if (!signedOut) headers.set('cookie', cookie)
-    const request = new Request(`${origin}${path}`, { ...init, headers })
+  const { user, cookie } = await clientSignedIn(db(), { signedOut }, (request, path) => {
     if (path === '/account/repos/new') return handleRepoAdd(request, github)
     const [, id] = /^\/account\/repos\/([^/]+)$/.exec(path) ?? []
     if (!id) throw new Error(`no repos route at ${path}`)

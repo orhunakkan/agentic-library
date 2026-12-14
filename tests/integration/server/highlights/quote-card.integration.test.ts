@@ -2,7 +2,7 @@ import { afterAll, describe, expect, vi } from 'vitest'
 import { NO_DETAILS } from '~/shared/import/details.ts'
 import { it } from '../../../support/server/db-test'
 import { privateRef } from '../../../support/server/refs'
-import { sessionCookie, testUser } from '../../../support/server/users'
+import { signedInReader } from '../../../support/server/users'
 
 vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
@@ -32,17 +32,12 @@ afterAll(async () => {
 })
 
 /** Each test's database starts afresh, so a reader's id can come back in the next test: their cards must not. */
-let users = 0
-const newUser = () => testUser(db(), `quote-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
 
 const origin = getConfig().appOrigin
 const PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10]
 const PRIDE: BookRef = refFor('pride-and-prejudice')
 
-async function signedIn() {
-  const user = await newUser()
-  return { user, cookie: await sessionCookie(db(), user.id) }
-}
+const signedIn = () => signedInReader(db())
 
 async function privateBook(userId: number, title: string): Promise<BookRef> {
   const start = await startImport(

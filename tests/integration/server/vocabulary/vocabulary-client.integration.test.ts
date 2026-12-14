@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, vi } from 'vitest'
 import { it, raw } from '../../../support/server/db-test'
-import { sessionCookie, testUser } from '../../../support/server/users'
+import { clientSignedIn } from '../../../support/server/users'
 
 vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
@@ -8,7 +8,6 @@ vi.mock('~/server/db', async (importOriginal) => {
 })
 
 import { deleteWord, makeCard, saveWord } from '~/client/features/vocabulary/vocabulary-client'
-import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { handleWordChange, handleWordSave } from '~/server/vocabulary/actions'
 import { MAX_CARDS_PER_BOOK } from '~/shared/flashcards/limits'
@@ -17,24 +16,15 @@ import { MAX_WORDS_PER_BOOK } from '~/shared/vocabulary/limits'
 import { brokenPool } from '../../../support/server/broken-db'
 
 const db = () => getDb()
-const origin = getConfig().appOrigin
 const NOWHERE = '6f1c0000-0000-4000-8000-000000000000'
 
 afterAll(async () => {
   await closeDb()
 })
 
-let users = 0
-
 /** Signs a reader in, and routes the client's fetch to the real vocabulary handlers with their cookie. */
 async function signedIn(signedOut = false) {
-  const user = await testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  const cookie = await sessionCookie(db(), user.id)
-  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
-    const headers = new Headers(init.headers)
-    headers.set('origin', origin)
-    if (!signedOut) headers.set('cookie', cookie)
-    const request = new Request(`${origin}${path}`, { ...init, headers })
+  const { user } = await clientSignedIn(db(), { signedOut }, (request, path) => {
     if (path === '/account/vocabulary/new') return handleWordSave(request)
     const [, id] = /^\/account\/vocabulary\/([^/]+)$/.exec(path) ?? []
     if (!id) throw new Error(`no vocabulary route at ${path}`)

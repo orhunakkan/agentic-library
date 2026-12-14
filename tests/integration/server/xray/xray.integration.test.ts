@@ -18,7 +18,7 @@ import { openAiKey, openAiStub } from '../../../stubs/openai-stub'
 import { XRAY_JUNK } from '../../../stubs/prompt-stub'
 import { it, raw } from '../../../support/server/db-test'
 import { spend } from '../../../support/server/quota'
-import { sessionCookie, testUser } from '../../../support/server/users'
+import { newReader, sessionCookie } from '../../../support/server/users'
 
 const db = () => getDb()
 
@@ -44,9 +44,8 @@ function capturing() {
   return { sent, fetch, text: () => JSON.stringify(sent.map((s) => s.body)) }
 }
 
-let users = 0
 async function reader({ withKey = claudeKey() as string | null } = {}) {
-  const user = await testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
+  const user = await newReader(db())
   if (withKey) await saveKey(db(), user.id, 'anthropic', withKey)
   return { user, cookie: await sessionCookie(db(), user.id) }
 }

@@ -17,7 +17,7 @@ import { setAiModel } from '~/server/users'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import type { NotePage } from '~/shared/notes/format'
 import { it, raw } from '../../../support/server/db-test'
-import { sessionCookie, testUser } from '../../../support/server/users'
+import { newReader, sessionCookie } from '../../../support/server/users'
 
 const db = () => getDb()
 
@@ -41,9 +41,8 @@ const LINK: NewNoteLink = {
   suffix: '',
 }
 
-let users = 0
 async function signedIn() {
-  const user = await testUser(db(), `opener-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
+  const user = await newReader(db())
   return {
     user,
     request: new Request(`${origin}/account/notes`, { headers: { cookie: await sessionCookie(db(), user.id) } }),

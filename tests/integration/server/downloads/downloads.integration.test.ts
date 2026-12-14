@@ -18,6 +18,7 @@ import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { type OfflineBook, parseOfflineBook } from '~/shared/offline/book'
 import { pictureUrls } from '~/shared/offline/pictures'
 import { it, raw } from '../../../support/server/db-test'
+import { PASSWORD_HASH } from '../../../support/server/user-rows'
 import { sessionCookie, testUser } from '../../../support/server/users'
 
 const failing = vi.hoisted(() => ({ owner: false }))
@@ -46,7 +47,7 @@ beforeEach(() => {
 })
 
 async function account(username: string) {
-  const user = await testUser(db(), username, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
+  const user = await testUser(db(), username, PASSWORD_HASH, 'member')
   return { user, cookie: await sessionCookie(db(), user.id) }
 }
 
