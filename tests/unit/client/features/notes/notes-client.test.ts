@@ -10,14 +10,12 @@ import {
   unlinkNote,
 } from '~/client/features/notes/notes-client'
 import type { NotePage } from '~/shared/notes/format'
+import { json } from '../../../../support/client/answers'
 
 const ID = '6f1c0000-0000-4000-8000-000000000000'
 const P1 = '6f1c0000-0000-4000-8000-000000000001'
 const P2 = '6f1c0000-0000-4000-8000-000000000002'
 const PAGE: NotePage = { version: 1, strokes: [{ tool: 'pen', color: 'ink', width: 'fine', points: [1, 2, 3] }] }
-
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 let fetchSpy: MockInstance<typeof fetch>
 

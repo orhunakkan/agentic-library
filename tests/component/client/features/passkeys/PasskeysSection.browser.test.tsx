@@ -6,8 +6,7 @@ import { mount } from '../../../../support/client/mount'
 import { shownText } from '../../../../support/client/page-text'
 
 /** The server's answer to the password, as POST /account/passkeys/options gives it for a wrong one. */
-const answer = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const answer = (status: number, body: unknown) => Response.json(body, { status })
 
 const section = page.getByRole('region', { name: 'Passkeys' })
 const password = section.getByLabelText('Current password')

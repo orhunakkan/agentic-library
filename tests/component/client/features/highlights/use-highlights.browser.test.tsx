@@ -14,7 +14,7 @@ import type { HighlightColor } from '~/shared/highlights/colors'
 import type { HighlightView } from '~/shared/highlights/group'
 import { offlineBookUrl } from '~/shared/offline/book'
 import { catalogueCopy } from '../../../../fixtures/offline-books'
-import type { ErrorAnswer } from '../../../../support/client/answers'
+import { type ErrorAnswer, requestsSent } from '../../../../support/client/answers'
 import { testI18n } from '../../../../support/client/i18n'
 import { mountHook } from '../../../../support/client/mount'
 
@@ -29,18 +29,12 @@ vi.mock('~/server/account-functions', () => server)
  * own type; the success body has no shared type, so it is written to match the handler.
  */
 const highlightJson = (status: number, body: { highlight: HighlightView } | ErrorAnswer<HighlightErrorCode>) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+  Response.json(body, { status })
 
 /** The network: each test says what the highlight endpoints answer, and a request it didn't expect gets no answer. */
 let fetchSpy: MockInstance<typeof fetch>
 
-/** Each request sent to the network, as its path, method and JSON body. */
-const sent = () =>
-  fetchSpy.mock.calls.map(([path, init]) => ({
-    path: String(path),
-    method: init?.method,
-    body: JSON.parse(String(init?.body)) as unknown,
-  }))
+const sent = () => requestsSent(fetchSpy)
 
 function highlight(id: string, color: HighlightColor = 'yellow'): HighlightView {
   return {

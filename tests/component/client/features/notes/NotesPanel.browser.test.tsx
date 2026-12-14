@@ -5,6 +5,7 @@ import { NotesPanel, type PanelView } from '~/client/features/notes/NotesPanel'
 import { splitNoteLinks } from '~/client/features/notes/note-links'
 import { forgetThumbnails } from '~/client/features/notes/thumbnails'
 import type { NewNoteState, NoteEditorState, NoteLinkView } from '~/shared/notes/contract'
+import { json } from '../../../../support/client/answers'
 import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 
@@ -53,9 +54,6 @@ const elsewhere = (n: number, title: string) =>
       position: 0,
     },
   })
-
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 let fetchSpy: MockInstance<typeof fetch>
 

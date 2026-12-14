@@ -6,9 +6,8 @@ import {
   movePrompt,
   readPromptAnswer,
 } from '~/client/features/ask-prompts/ask-prompts-client'
-import { answering } from '../../../../support/client/answers'
+import { answering, json } from '../../../../support/client/answers'
 
-const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
 const PROMPT = { id: 'p1', name: 'Who', appliesTo: 'pages', instruction: 'List them.' }
 const FIELDS = { name: 'Who', appliesTo: 'pages', instruction: 'List them.' }
 

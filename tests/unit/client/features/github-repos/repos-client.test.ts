@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { addRepo, readRepoAnswer, refreshRepo, removeRepo } from '~/client/features/github-repos/repos-client'
 import type { RepoErrorCode, RepoView } from '~/shared/github-repos/contract'
-import { answering, type ErrorAnswer } from '../../../../support/client/answers'
+import { answering, type ErrorAnswer, json } from '../../../../support/client/answers'
 
-const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
 const refusal = (status: number, body: ErrorAnswer<RepoErrorCode>) => json(status, body)
 const REPO = {
   id: 'r1',

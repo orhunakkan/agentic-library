@@ -12,8 +12,7 @@ const SLUG = 'emma'
 
 let fetchSpy: MockInstance<typeof fetch>
 
-const answer = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const answer = (status: number, body: unknown) => Response.json(body, { status })
 
 beforeEach(() => {
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))

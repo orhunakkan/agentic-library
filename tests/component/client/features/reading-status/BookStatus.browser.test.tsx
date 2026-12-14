@@ -4,8 +4,8 @@ import { useState } from 'react'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { BookStatus } from '~/client/features/reading-status/BookStatus'
-import { isObject } from '~/shared/lib/json-shape'
 import type { BookStatusState, StatusView } from '~/shared/reading-status/status'
+import { pathsAndBodies } from '../../../../support/client/answers'
 import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 
@@ -22,15 +22,9 @@ const ready = (view: StatusView): BookStatusState => ({ state: 'ready', ...view 
 
 let fetchSpy: MockInstance<typeof fetch>
 
-const answer = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const answer = (status: number, body: unknown) => Response.json(body, { status })
 
-/** The bodies posted, in order. */
-const sent = () =>
-  fetchSpy.mock.calls.map(([input, init]) => {
-    const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : null
-    return [String(input), isObject(body) ? body : null]
-  })
+const sent = () => pathsAndBodies(fetchSpy)
 
 beforeEach(() => {
   finish.forgetFinished.mockReset()

@@ -8,10 +8,7 @@ const PAGE: NotePage = { version: 1, strokes: [{ tool: 'pen', color: 'ink', widt
 const PAGE_ID = '6f1c0000-0000-4000-8000-0000000000ab'
 
 const answer = (revision: number, pages: unknown[] = [{ id: PAGE_ID, page: PAGE }]) =>
-  new Response(JSON.stringify({ title: null, pages, revision, updatedAt: '2026-11-30T10:00:00Z' }), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  })
+  Response.json({ title: null, pages, revision, updatedAt: '2026-11-30T10:00:00Z' })
 
 let fetchSpy: MockInstance<typeof fetch>
 

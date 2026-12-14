@@ -1,11 +1,8 @@
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { PasskeySignIn } from '~/client/features/passkeys/PasskeySignIn'
-import type { ErrorAnswer } from '../../../../support/client/answers'
+import { type ErrorAnswer, json } from '../../../../support/client/answers'
 import { mount } from '../../../../support/client/mount'
-
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 /** The challenge POST /passkeys/challenge sends in its `options`, as the browser’s passkey prompt takes it. */
 const CHALLENGE = { challenge: 'AAECAwQFBgcICQoLDA0ODw', rpId: 'localhost', timeout: 60_000, allowCredentials: [] }

@@ -8,8 +8,7 @@ import { mountAt } from '../../../../support/client/router'
 const KEY = `folio_ek_${'b'.repeat(43)}`
 const URL = 'https://folio.example/opds'
 
-const answer = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const answer = (status: number, body: unknown) => Response.json(body, { status })
 
 const KOBO: OpdsKeyItem = {
   id: '0b6d5c3e-9f1a-4c2b-8d7e-6a5b4c3d2e1f',

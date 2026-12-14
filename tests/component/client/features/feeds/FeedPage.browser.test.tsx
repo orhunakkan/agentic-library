@@ -6,6 +6,7 @@ import { FeedPage, RELOAD_AFTER_CHECK_MS } from '~/client/features/feeds/FeedPag
 import { privateBookHref } from '~/shared/content/private-book'
 import type { FeedItemView, FeedState, FeedView } from '~/shared/feeds/contract'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
+import { json } from '../../../../support/client/answers'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
@@ -59,8 +60,6 @@ const ready = (more: Partial<Extract<FeedState, { state: 'ready' }>> = {}): Feed
   testHosts: [],
   ...more,
 })
-
-const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
 
 /** The server, faked at `fetch`: each call answers the next of `answers`, and is kept with its path and body. */
 function server(...answers: Response[]) {

@@ -18,6 +18,7 @@ import { isObject as isRecord } from '~/shared/lib/json-shape'
 import '~/client/styles/app.css'
 import { chapterFixture, metaFor } from '../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
+import { json } from '../../../../support/client/answers'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { type TestLocale, testI18n, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
@@ -202,9 +203,6 @@ function streamNextAnswer() {
     end: () => writer.controller?.close(),
   }
 }
-
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 /** The body of the nth question sent to the ask route, parsed. */
 function sentQuestion(n = 0): unknown {

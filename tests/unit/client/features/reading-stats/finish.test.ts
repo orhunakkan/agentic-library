@@ -7,7 +7,7 @@ let embed: string | undefined
 let onLine = true
 
 function answer(body: unknown, status = 200) {
-  const fetch = vi.fn(async () => new Response(JSON.stringify(body), { status }))
+  const fetch = vi.fn(async () => Response.json(body, { status }))
   vi.stubGlobal('fetch', fetch)
   return fetch
 }

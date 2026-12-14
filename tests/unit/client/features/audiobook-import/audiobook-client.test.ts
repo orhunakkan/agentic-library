@@ -7,8 +7,7 @@ import {
 } from '~/client/features/audiobook-import/audiobook-client'
 import { NO_DETAILS } from '~/shared/import/details'
 
-const reply = (status: number, body: unknown) =>
-  vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }))
+const reply = (status: number, body: unknown) => vi.fn(async () => Response.json(body, { status }))
 
 const START = {
   title: 'T',

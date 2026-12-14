@@ -25,11 +25,7 @@ const FULL = Array.from({ length: MAX_ASK_PROMPTS }, (_, i) => prompt(i + 1))
 
 /** An answer from a prompt route, as `src/server/ask-prompts/actions.ts` sends it. */
 const answerWith = (status: number, body: Record<string, unknown>) =>
-  vi
-    .spyOn(globalThis, 'fetch')
-    .mockImplementation(
-      async () => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }),
-    )
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(body, { status }))
 
 function openPrompts(state: AskPromptsState, context: TestRouteContext): Promise<AnyRouter> {
   server.getAskPrompts.mockResolvedValue(state)

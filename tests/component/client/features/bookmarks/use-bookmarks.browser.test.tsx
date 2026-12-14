@@ -14,7 +14,7 @@ import { buildReaderView } from '~/shared/content/reader-view'
 import type { HighlightView } from '~/shared/highlights/group'
 import { offlineBookUrl } from '~/shared/offline/book'
 import { catalogueCopy } from '../../../../fixtures/offline-books'
-import type { ErrorAnswer } from '../../../../support/client/answers'
+import { type ErrorAnswer, requestsSent } from '../../../../support/client/answers'
 import { testI18n } from '../../../../support/client/i18n'
 import { mountHook } from '../../../../support/client/mount'
 
@@ -31,18 +31,12 @@ vi.mock('~/server/account-functions', () => server)
 const bookmarkJson = (
   status: number,
   body: { bookmark: BookmarkView } | { ok: true } | ErrorAnswer<BookmarkErrorCode>,
-) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+) => Response.json(body, { status })
 
 /** The network: each test says what the bookmark endpoints answer, and a request it didn't expect gets no answer. */
 let fetchSpy: MockInstance<typeof fetch>
 
-/** Each request sent to the network, as its path, method and JSON body. */
-const sent = () =>
-  fetchSpy.mock.calls.map(([path, init]) => ({
-    path: String(path),
-    method: init?.method,
-    body: JSON.parse(String(init?.body)) as unknown,
-  }))
+const sent = () => requestsSent(fetchSpy)
 
 const pageHref = (printedPage: number) => `/read/moby-dick/${printedPage}`
 

@@ -50,8 +50,7 @@ const realFetch = globalThis.fetch.bind(globalThis)
 let fetchSpy: MockInstance<typeof fetch>
 
 /** A JSON answer from one of the page's endpoints. */
-const answer = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const answer = (status: number, body: unknown) => Response.json(body, { status })
 
 /** Answers each request whose path starts with a key, in turn; any other request fails as the network would. */
 function answerWith(routes: Record<string, () => Response | Promise<Response>>) {

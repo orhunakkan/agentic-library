@@ -62,8 +62,7 @@ function streamedAnswer(input: RequestInfo | URL, init: RequestInit = {}): Promi
   return Promise.resolve(new Response(body, { status: 200, headers: { 'content-type': 'application/x-ndjson' } }))
 }
 
-const refusal = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const refusal = (status: number, body: unknown) => Response.json(body, { status })
 
 function lastCall(): AskCall {
   const call = calls.at(-1)
@@ -467,8 +466,7 @@ describe('useAsk with conversations kept in the account', () => {
   let accountCalls: { url: string; body: Record<string, unknown> }[]
   let failSaves: number
 
-  const json = (body: unknown, status = 200) =>
-    new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+  const json = (body: unknown, status = 200) => Response.json(body, { status })
 
   function account(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
     const url = String(input)

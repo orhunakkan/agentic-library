@@ -28,7 +28,7 @@ describe('setRemoved', () => {
 
 describe('readRemovedAnswer', () => {
   const read = (status: number, body: ErrorAnswer<RemovedBookErrorCode> | Record<string, never>) =>
-    readRemovedAnswer(new Response(JSON.stringify(body), { status }))
+    readRemovedAnswer(Response.json(body, { status }))
   /** A body that isn't JSON at all, as a proxy's error page is: untyped on purpose. */
   const readText = (status: number, body: string) => readRemovedAnswer(new Response(body, { status }))
 

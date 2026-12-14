@@ -6,8 +6,8 @@ import { ToastProvider } from '~/client/components/Toast'
 import { AddToQueue } from '~/client/features/listen-queue/AddToQueue'
 import { QueueShelf } from '~/client/features/listen-queue/QueueShelf'
 import { listenQueue } from '~/client/features/listen-queue/use-listen-queue'
-import { isObject } from '~/shared/lib/json-shape'
 import type { QueueAnswer, QueueErrorAnswer, QueueItem, QueueState } from '~/shared/listen-queue/contract'
+import { pathsAndBodies } from '../../../../support/client/answers'
 import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { pageText } from '../../../../support/client/page-text'
 import { mountAt } from '../../../../support/client/router'
@@ -27,16 +27,11 @@ const MOBY: QueueItem = {
 }
 const EMMA: QueueItem = { ...MOBY, book: 'emma', title: 'Emma', author: 'Jane Austen', href: '/library/a/emma' }
 
-const answer = (status: number, body: QueueAnswer | QueueErrorAnswer) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const answer = (status: number, body: QueueAnswer | QueueErrorAnswer) => Response.json(body, { status })
 
 let fetchSpy: MockInstance<typeof fetch>
 
-const sent = () =>
-  fetchSpy.mock.calls.map(([input, init]) => {
-    const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : null
-    return [String(input), isObject(body) ? body : null]
-  })
+const sent = () => pathsAndBodies(fetchSpy)
 
 const button = page.getByTestId('add-to-queue')
 

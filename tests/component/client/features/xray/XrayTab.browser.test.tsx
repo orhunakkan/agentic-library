@@ -32,8 +32,7 @@ function Turning() {
 }
 const PATH = `/account/xray/${VIEW.book.slug}`
 
-const json = (status: number, body: XrayState | XrayMentionsAnswer | XrayRefusal) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const json = (status: number, body: XrayState | XrayMentionsAnswer | XrayRefusal) => Response.json(body, { status })
 
 const DARCY: XrayEntry = {
   name: 'Mr. Darcy',

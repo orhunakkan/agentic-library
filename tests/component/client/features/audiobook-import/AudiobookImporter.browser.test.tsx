@@ -7,15 +7,13 @@ import chapter1Url from '../../../../fixtures/audio/chapter-1.mp3?url'
 import chapter2Url from '../../../../fixtures/audio/chapter-2.mp3?url'
 import chapter3Url from '../../../../fixtures/audio/chapter-3.mp3?url'
 import threeChaptersUrl from '../../../../fixtures/audio/three-chapters.m4b?url'
+import { json } from '../../../../support/client/answers'
 import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
 
 const realFetch = globalThis.fetch.bind(globalThis)
 
 type Answer = (path: string, init?: RequestInit) => Response | Promise<Response>
-
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 const AUDIO_ID = 'audio-1'
 

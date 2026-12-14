@@ -6,6 +6,7 @@ import type { AiProvider } from '~/shared/lib/ai-models'
 import type { PageText } from '~/shared/notes/ai-contract'
 import type { EditorNote, NoteLinkView } from '~/shared/notes/contract'
 import type { NotePage } from '~/shared/notes/format'
+import { json } from '../../../../support/client/answers'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { type TestLocale, testI18n, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
@@ -63,9 +64,6 @@ const LINK: NoteLinkView = {
     position: 0,
   },
 }
-
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 let fetchSpy: MockInstance<typeof fetch>
 

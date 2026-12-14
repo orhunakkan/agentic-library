@@ -7,6 +7,7 @@ vi.mock('~/client/features/reading-stats/reading-time', () => ({ flushReadingTim
 import { Route } from '~/routes/account/stats/index'
 import type { ReadingStatsState } from '~/shared/reading-stats/contract'
 import { addDays } from '~/shared/reading-stats/days'
+import { json } from '../../../../support/client/answers'
 import { pageTitle, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { pageText, shownText } from '../../../../support/client/page-text'
 import { mountRoute } from '../../../../support/client/router'
@@ -138,9 +139,6 @@ let fetchSpy: MockInstance<typeof fetch>
 beforeEach(() => {
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('No answer was set up'))
 })
-
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 const open = () =>
   mountRoute(

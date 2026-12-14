@@ -64,7 +64,7 @@ describe('the email worker', () => {
   })
 
   it('rejects a message Folio refuses as unverified, and retries any other 403, such as a proxy’s', async () => {
-    answering(new Response(JSON.stringify({ error: 'unverified' }), { status: 403 }))
+    answering(Response.json({ error: 'unverified' }, { status: 403 }))
     const refused = message()
     await worker.email(refused, ENV)
     expect(refused.rejected).toEqual(['Sender not verified'])

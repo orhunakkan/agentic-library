@@ -9,6 +9,7 @@ import type { EditorNote, NoteLinkView } from '~/shared/notes/contract'
 import type { NotePage, Stroke } from '~/shared/notes/format'
 import { MAX_STROKES_PER_PAGE } from '~/shared/notes/limits'
 import { inkShade, pageShades } from '~/shared/notes/palette'
+import { json } from '../../../../support/client/answers'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { catchDownloads } from '../../../../support/client/downloads'
 import { type TestLocale, testI18n, untranslatedWords, visibleText } from '../../../../support/client/i18n'
@@ -23,9 +24,6 @@ const saveStatus = page.getByRole('status', { name: 'Save status' })
 
 const NOTE_ID = '6f1c0000-0000-4000-8000-0000000000aa'
 const PAGE_ID = '6f1c0000-0000-4000-8000-0000000000bb'
-
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 let fetchSpy: MockInstance<typeof fetch>
 

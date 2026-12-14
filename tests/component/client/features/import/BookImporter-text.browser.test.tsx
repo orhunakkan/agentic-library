@@ -12,6 +12,7 @@ import gardenDiaryUrl from '../../../../fixtures/imports/garden-diary.md?url'
 import pdfPaperUrl from '../../../../fixtures/imports/pdf-paper.pdf?url'
 import pdfScannedUrl from '../../../../fixtures/imports/pdf-scanned.pdf?url'
 import readAlongUrl from '../../../../fixtures/imports/read-along.epub?url'
+import { json } from '../../../../support/client/answers'
 import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
 
@@ -36,9 +37,6 @@ vi.mock('~/client/features/import/overlay-import', async (importOriginal) => {
 vi.mock('~/client/features/audiobook-import/AudiobookImporter', () => new Promise(() => {}))
 
 type Answer = (path: string, init?: RequestInit) => Response | Promise<Response>
-
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 const AUDIO_ID = 'audio-1'
 

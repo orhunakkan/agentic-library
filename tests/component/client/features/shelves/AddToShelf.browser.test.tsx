@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { AddToShelf } from '~/client/features/shelves/AddToShelf'
-import { isObject } from '~/shared/lib/json-shape'
 import type { ShelfAnswer, ShelfErrorAnswer, ShelfView, ShelvesState } from '~/shared/shelves/contract'
+import { pathsAndBodies } from '../../../../support/client/answers'
 import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 import { intlWords } from '../../../../support/client/text-states'
@@ -39,19 +39,13 @@ const DONE = {
 const booksUrl = (shelf: ShelfView) => `/account/shelves/${shelf.id}/books`
 
 /** The shelf endpoints' answers, typed by their contract so a renamed code or field fails the typecheck. */
-const answer = (status: number, body: ShelfAnswer | ShelfErrorAnswer) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const answer = (status: number, body: ShelfAnswer | ShelfErrorAnswer) => Response.json(body, { status })
 
 const shelfAnswer = (shelf: ShelfView) => answer(200, { shelf })
 
 let fetchSpy: MockInstance<typeof fetch>
 
-/** The paths and bodies posted, in order. */
-const sent = () =>
-  fetchSpy.mock.calls.map(([input, init]) => {
-    const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : null
-    return [String(input), isObject(body) ? body : null]
-  })
+const sent = () => pathsAndBodies(fetchSpy)
 
 beforeEach(() => {
   server.getShelves.mockResolvedValue({ state: 'ready', shelves: [TO_READ, FAVOURITES] })

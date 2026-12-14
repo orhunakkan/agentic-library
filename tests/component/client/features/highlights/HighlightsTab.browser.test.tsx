@@ -5,9 +5,9 @@ import { type Editing, HighlightsTab } from '~/client/features/highlights/Highli
 import type { HighlightItem, HighlightsApi } from '~/client/features/highlights/use-highlights'
 import { buildReaderView, positionOf } from '~/shared/content/reader-view'
 import type { FlashcardView } from '~/shared/flashcards/contract'
-import { isObject } from '~/shared/lib/json-shape'
 import { chapterFixture, metaFor } from '../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
+import { json, pathsAndBodies } from '../../../../support/client/answers'
 import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 
@@ -24,18 +24,9 @@ const CARD = {
   createdAt: '2026-11-01T10:00:00Z',
 } satisfies FlashcardView
 
-/** The flashcard endpoints' answers, written by hand as no contract types them (#22). */
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-
 let fetchSpy: MockInstance<typeof fetch>
 
-/** The paths and bodies posted, in order. */
-const sent = () =>
-  fetchSpy.mock.calls.map(([input, init]) => {
-    const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : null
-    return [String(input), isObject(body) ? body : null]
-  })
+const sent = () => pathsAndBodies(fetchSpy)
 
 beforeEach(() => {
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('No answer was set up'))

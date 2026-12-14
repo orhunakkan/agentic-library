@@ -5,8 +5,7 @@ import { REVIEW_PROBLEM } from '~/client/features/flashcards/flashcard-problems'
 import { ReviewSession } from '~/client/features/flashcards/ReviewSession'
 import type { FlashcardErrorCode } from '~/server/flashcards/actions'
 import type { FlashcardView } from '~/shared/flashcards/contract'
-import { isObject } from '~/shared/lib/json-shape'
-import type { ErrorAnswer } from '../../../../support/client/answers'
+import { type ErrorAnswer, json, pathsAndBodies } from '../../../../support/client/answers'
 import { testI18n } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 
@@ -34,19 +33,12 @@ const reviewed = (view: FlashcardView) => ({ ...view, dueAt: '2099-01-15T12:00:0
  * The review endpoint's answers. A card's answer has no contract type of its own (#22 left the flashcards answers
  * hand-written), so it is checked against `FlashcardView`; a refusal is checked against the route's error codes.
  */
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 const cardAnswer = (view: FlashcardView) => json(200, { card: view } satisfies { card: FlashcardView })
 const refusal = (status: number, body: ErrorAnswer<FlashcardErrorCode>) => json(status, body)
 
 let fetchSpy: MockInstance<typeof fetch>
 
-/** The paths and bodies posted, in order. */
-const sent = () =>
-  fetchSpy.mock.calls.map(([input, init]) => {
-    const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : null
-    return [String(input), isObject(body) ? body : null]
-  })
+const sent = () => pathsAndBodies(fetchSpy)
 
 beforeEach(() => {
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('No answer was set up'))

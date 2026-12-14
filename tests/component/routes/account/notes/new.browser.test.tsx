@@ -33,8 +33,7 @@ describe('the new note page', () => {
 
   const PRIDE = { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' }
   const signedIn = { viewer: { username: 'ada' } }
-  const json = (status: number, body: unknown) =>
-    new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+  const json = (status: number, body: unknown) => Response.json(body, { status })
 
   /** Draws a short line on the page with a pen, as a reader starts a note. */
   async function draw() {

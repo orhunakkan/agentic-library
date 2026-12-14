@@ -96,9 +96,7 @@ function fields(testId: string, id: string): Record<string, FormDataEntryValue> 
 
 describe('ArticlesPage: the listening queue', () => {
   it('puts an Add to queue button on each card, named with the article, that adds it', async () => {
-    const fetchSpy = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response(JSON.stringify({ items: [] }), { status: 200 }))
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ items: [] }))
     await mountPage([NEW, OLD])
     const add = page.getByRole('button', { name: `Add to queue ${OLD.title}` })
     await expect.element(add).toBeVisible()
@@ -270,8 +268,7 @@ describe('ArticlesPage', () => {
       fileName: null,
     }
     const bookId = '6f7a1c3e-5d4f-4a2b-9c8d-1e2f3a4b5c6d'
-    const json = (status: number, body: unknown) =>
-      new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+    const json = (status: number, body: unknown) => Response.json(body, { status })
     const sent: [string, unknown][] = []
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const path = String(input)

@@ -4,6 +4,7 @@ import { saveProblemMessage } from '~/client/features/flashcards/flashcard-probl
 import type { FlashcardProblem } from '~/client/features/flashcards/flashcards-client'
 import { BookVocabularyPage, VocabularyBooksPage } from '~/client/features/vocabulary/VocabularyPage'
 import type { BookVocabulary, WordBookSummary, WordView } from '~/shared/vocabulary/contract'
+import { json } from '../../../../support/client/answers'
 import { testI18n } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 
@@ -41,10 +42,6 @@ const BOOK: BookVocabulary = {
   book: { slug: 'walden', title: 'Walden', href: '/library/walden/walden', language: 'en' },
   words: [SAUNTERING, POND],
 }
-
-/** The vocabulary endpoints' answers. */
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 let fetchSpy: MockInstance<typeof fetch>
 

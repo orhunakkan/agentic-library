@@ -259,9 +259,7 @@ describe('SpeechSheet: up next', () => {
 
   it('lists the queue in the sheet, and at the end of the book plays the queued one with a toast', async () => {
     server.getListenQueue.mockResolvedValue({ state: 'ready', items: [WALDEN] })
-    const fetchSpy = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response(JSON.stringify({ items: [] }), { status: 200 }))
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ items: [] }))
     await mountReadAloud()
     await openSheet()
     await expect.element(upNext.getByText('Walden', { exact: true })).toBeVisible()
@@ -293,9 +291,7 @@ describe('SpeechSheet: up next', () => {
 
   it('takes a queued book off the queue when the reader starts it by hand', async () => {
     server.getListenQueue.mockResolvedValue({ state: 'ready', items: [ESSAYS, WALDEN] })
-    const fetchSpy = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response(JSON.stringify({ items: [WALDEN] }), { status: 200 }))
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ items: [WALDEN] }))
     await mountReadAloud()
     await vi.waitFor(() => expect(listenQueue.has('essays')).toBe(true))
     await openSheet()

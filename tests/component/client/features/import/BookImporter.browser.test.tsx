@@ -33,6 +33,7 @@ import pdfPaperUrl from '../../../../fixtures/imports/pdf-paper.pdf?url'
 import pdfScannedUrl from '../../../../fixtures/imports/pdf-scanned.pdf?url'
 import readAlongUrl from '../../../../fixtures/imports/read-along.epub?url'
 import teamHandbookUrl from '../../../../fixtures/imports/team-handbook.zip?url'
+import { json } from '../../../../support/client/answers'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { testI18n } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
@@ -62,9 +63,6 @@ const SHARED_FILE_GONE = en(SHARED_FILE_GONE_MESSAGE)
 const realFetch = globalThis.fetch.bind(globalThis)
 
 type Answer = (path: string, init?: RequestInit) => Response | Promise<Response>
-
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 const BOOK_ID = 'book-1'
 

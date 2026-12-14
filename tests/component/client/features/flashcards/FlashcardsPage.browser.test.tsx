@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { BookFlashcardsPage, FlashcardBooksPage } from '~/client/features/flashcards/FlashcardsPage'
 import type { BookFlashcards, FlashcardBookSummary, FlashcardView } from '~/shared/flashcards/contract'
+import { json } from '../../../../support/client/answers'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { mountAt } from '../../../../support/client/router'
 
@@ -51,10 +52,6 @@ const BOOK = {
   cards: [WHO, WHERE, LATER],
   due: [WHO, WHERE],
 } satisfies BookFlashcards
-
-/** The flashcard endpoints' answers, written by hand as no contract types them (#22). */
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 let fetchSpy: MockInstance<typeof fetch>
 

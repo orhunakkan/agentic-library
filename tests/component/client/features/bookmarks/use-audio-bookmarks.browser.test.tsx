@@ -11,7 +11,7 @@ import {
 import { useAudioBookmarks } from '~/client/features/bookmarks/use-audio-bookmarks'
 import type { BookmarkErrorCode } from '~/server/bookmarks/actions'
 import { type AudioBookmarkView, type EpisodeRef, MAX_AUDIO_BOOKMARKS_PER_USER } from '~/shared/bookmarks/audio'
-import type { ErrorAnswer } from '../../../../support/client/answers'
+import { type ErrorAnswer, requestsSent } from '../../../../support/client/answers'
 import { testI18n } from '../../../../support/client/i18n'
 import { mountHookAt } from '../../../../support/client/router'
 
@@ -28,18 +28,12 @@ vi.mock('~/server/account-functions', () => server)
 const audioBookmarkJson = (
   status: number,
   body: { bookmark: AudioBookmarkView } | { ok: true } | ErrorAnswer<BookmarkErrorCode>,
-) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+) => Response.json(body, { status })
 
 /** The network: each test says what the audio bookmark endpoints answer, and an unexpected request gets no answer. */
 let fetchSpy: MockInstance<typeof fetch>
 
-/** Each request sent to the network, as its path, method and JSON body. */
-const sent = () =>
-  fetchSpy.mock.calls.map(([path, init]) => ({
-    path: String(path),
-    method: init?.method,
-    body: JSON.parse(String(init?.body)) as unknown,
-  }))
+const sent = () => requestsSent(fetchSpy)
 
 /**
  * The hook keeps one list per book for the whole page, as the player outlives the pages it plays on, so a list made

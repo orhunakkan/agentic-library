@@ -7,9 +7,7 @@ import {
 } from '~/client/features/articles/articles-client'
 import type { ArticleErrorCode, ArticleFetch } from '~/shared/articles/contract'
 import { NO_DETAILS } from '~/shared/import/details'
-import { answering, type ErrorAnswer } from '../../../../support/client/answers'
-
-const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
+import { answering, type ErrorAnswer, json } from '../../../../support/client/answers'
 
 const PAGE = { fetch: 'f1', finalUrl: 'https://a.test/x', html: '<p>' } satisfies ArticleFetch
 

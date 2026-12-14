@@ -581,9 +581,7 @@ describe('the library page, signed in', () => {
       await userEvent.fill(page.getByTestId('smart-shelf-name'), 'Done')
       await userEvent.click(smartDialog.getByRole('checkbox', { name: 'Finished' }))
       const made = { ...DONE, rules: { statuses: ['finished' as const] } }
-      fetchSpy.mockResolvedValueOnce(
-        new Response(JSON.stringify({ shelf: made }), { status: 201, headers: { 'content-type': 'application/json' } }),
-      )
+      fetchSpy.mockResolvedValueOnce(Response.json({ shelf: made }, { status: 201 }))
       server.getShelves.mockResolvedValue({ state: 'ready', shelves: [made] })
       await userEvent.click(page.getByTestId('smart-shelf-save'))
       await expect.element(smartDialog).not.toBeInTheDocument()
@@ -624,9 +622,7 @@ describe('the library page, signed in', () => {
 
   it('lists the books the reader removed, and restores one', async () => {
     server.getLibrary.mockResolvedValue(libraryOf(fixtureCatalog, ['meditations']))
-    fetchSpy.mockResolvedValue(
-      new Response(JSON.stringify({ removed: false }), { headers: { 'content-type': 'application/json' } }),
-    )
+    fetchSpy.mockResolvedValue(Response.json({ removed: false }))
     await openLibrary(SIGNED_IN)
     const removed = page.getByRole('region', { name: 'Removed from your library' })
     await expect.element(removed.getByRole('link', { name: 'Meditations' })).toBeVisible()

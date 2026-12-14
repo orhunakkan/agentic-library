@@ -26,7 +26,7 @@ const APPLIED: Applied = { changed: { cover: true, description: true, isbn: fals
 type LookupErrorCode = 'rate' | 'busy' | 'invalid' | 'unavailable' | 'not_found' | 'signed_out'
 
 const answer = (status: number, body: { matches: LookupMatch[] } | Applied | ErrorAnswer<LookupErrorCode>) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+  Response.json(body, { status })
 
 let fetchSpy: MockInstance<typeof fetch>
 

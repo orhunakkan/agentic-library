@@ -3,7 +3,7 @@ import type { LookupResult, TranslateProblem, WordProblem } from '~/client/featu
 import { LOOKUP_PREFS_KEY } from '~/client/features/lookup/lookup-prefs'
 import { type LookupTarget, type Setup, useLookup } from '~/client/features/lookup/use-lookup'
 import type { TranslateAnswer, TranslateErrorCode, WordAnswer, WordErrorCode } from '~/shared/lookup/contract'
-import type { ErrorAnswer } from '../../../../support/client/answers'
+import { type ErrorAnswer, json } from '../../../../support/client/answers'
 import { mountHook } from '../../../../support/client/mount'
 
 /** The setup the hook loads for Translate, from a server function that imports TanStack Start. */
@@ -13,8 +13,6 @@ vi.mock('~/server/account-functions', () => server)
 const WORD_URL = '/account/lookup/word'
 const TRANSLATE_URL = '/account/lookup/translate'
 
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 /** The word route's answers, typed by its contract so a renamed code or field fails the typecheck. */
 const wordJson = (status: number, body: WordAnswer | ErrorAnswer<WordErrorCode>) => json(status, body)
 /** The translate route's answers, typed the same way. */

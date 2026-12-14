@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { useAskPrompts } from '~/client/features/ask-prompts/use-ask-prompts'
 import type { AskPromptView, PromptErrorCode } from '~/shared/ask-prompts/prompts'
-import type { ErrorAnswer } from '../../../../support/client/answers'
+import { type ErrorAnswer, requestsSent } from '../../../../support/client/answers'
 import { mountHook } from '../../../../support/client/mount'
 
 /**
@@ -11,18 +11,12 @@ import { mountHook } from '../../../../support/client/mount'
 const promptJson = (
   status: number,
   body: { prompt: AskPromptView } | { prompts: AskPromptView[] } | { deleted: true } | ErrorAnswer<PromptErrorCode>,
-) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+) => Response.json(body, { status })
 
 /** The network: each test says how the prompt endpoints answer, and a request it didn't expect gets no answer. */
 let fetchSpy: MockInstance<typeof fetch>
 
-/** Each request sent to the network, as its path, method and JSON body. */
-const sent = () =>
-  fetchSpy.mock.calls.map(([path, init]) => ({
-    path: String(path),
-    method: init?.method,
-    body: JSON.parse(String(init?.body)) as unknown,
-  }))
+const sent = () => requestsSent(fetchSpy)
 
 beforeEach(() => {
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('No answer for this request'))

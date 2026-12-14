@@ -7,8 +7,8 @@ import { AUTOPLAY_KEY } from '~/client/features/listen-queue/up-next'
 import { listenQueue } from '~/client/features/listen-queue/use-listen-queue'
 import { PlayerDock } from '~/client/features/player/PlayerDock'
 import { PlayerProvider } from '~/client/features/player/PlayerProvider'
-import { isObject } from '~/shared/lib/json-shape'
 import type { QueueAnswer, QueueErrorAnswer, QueueItem, QueueState } from '~/shared/listen-queue/contract'
+import { pathsAndBodies } from '../../../../support/client/answers'
 import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { pageText } from '../../../../support/client/page-text'
 import { deviceVoice, type FakeSpeech, fakeSpeech, readAloudDock } from '../../../../support/client/read-aloud'
@@ -37,16 +37,11 @@ const EMMA = item('emma', 'Emma', 'Jane Austen')
 const WALDEN = item('walden', 'Walden', 'Henry David Thoreau')
 const ESSAYS = item('essays', 'Essays', 'Ralph Waldo Emerson')
 
-const answer = (status: number, body: QueueAnswer | QueueErrorAnswer) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const answer = (status: number, body: QueueAnswer | QueueErrorAnswer) => Response.json(body, { status })
 
 let fetchSpy: MockInstance<typeof fetch>
 
-const sent = () =>
-  fetchSpy.mock.calls.map(([input, init]) => {
-    const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : null
-    return [String(input), isObject(body) ? body : null]
-  })
+const sent = () => pathsAndBodies(fetchSpy)
 
 beforeEach(async () => {
   localStorage.clear()

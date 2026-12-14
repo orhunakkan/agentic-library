@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { noteCards, readPageText, summariseNote } from '~/client/features/notes/notes-ai-client'
+import { json } from '../../../../support/client/answers'
 
 const ID = '6f1c0000-0000-4000-8000-000000000000'
 const PAGE = '6f1c0000-0000-4000-8000-000000000001'
@@ -10,9 +11,6 @@ const TEXT = {
   readAt: '2026-12-08T10:00:00.000Z',
   current: true,
 }
-
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 let fetchSpy: MockInstance<typeof fetch>
 

@@ -4,9 +4,9 @@ import { ToastProvider } from '~/client/components/Toast'
 import { listenQueue } from '~/client/features/listen-queue/use-listen-queue'
 import { ShelfActions } from '~/client/features/shelves/ShelfActions'
 import { useShelves } from '~/client/features/shelves/use-shelves'
-import { isObject } from '~/shared/lib/json-shape'
 import type { QueueAnswer, QueueErrorAnswer, QueueItem, QueueState } from '~/shared/listen-queue/contract'
 import type { ShelfAnswer, ShelfDeletedAnswer, ShelfErrorAnswer, ShelfView } from '~/shared/shelves/contract'
+import { pathsAndBodies } from '../../../../support/client/answers'
 import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 import { intlWords } from '../../../../support/client/text-states'
@@ -44,16 +44,11 @@ const changeUrl = `/account/shelves/${TO_READ.id}`
 const answer = (
   status: number,
   body: ShelfAnswer | ShelfDeletedAnswer | ShelfErrorAnswer | QueueAnswer | QueueErrorAnswer,
-) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+) => Response.json(body, { status })
 
 let fetchSpy: MockInstance<typeof fetch>
 
-/** The paths and bodies posted, in order. */
-const sent = () =>
-  fetchSpy.mock.calls.map(([input, init]) => {
-    const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : null
-    return [String(input), isObject(body) ? body : null]
-  })
+const sent = () => pathsAndBodies(fetchSpy)
 
 beforeEach(async () => {
   await listenQueue.start(false)

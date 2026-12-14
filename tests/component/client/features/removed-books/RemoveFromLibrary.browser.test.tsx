@@ -13,7 +13,7 @@ const BOOK_PAGE = '/library/poetry-of-the-spirit/the-prophet'
 
 /** The server's answer to the change. */
 const answer = (status: number, body: ErrorAnswer<RemovedBookErrorCode> | { book: string; removed: boolean }) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+  Response.json(body, { status })
 
 const removeButton = page.getByRole('button', { name: 'Remove from library' })
 

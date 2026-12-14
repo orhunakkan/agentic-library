@@ -3,8 +3,7 @@ import { page } from 'vitest/browser'
 import { createPrompt, editPrompt } from '~/client/features/ask-prompts/ask-prompts-client'
 import { EMPTY_DRAFT, PromptForm } from '~/client/features/ask-prompts/PromptForm'
 import type { AskPromptView, PromptErrorCode } from '~/shared/ask-prompts/prompts'
-import { isObject } from '~/shared/lib/json-shape'
-import type { ErrorAnswer } from '../../../../support/client/answers'
+import { type ErrorAnswer, pathsAndBodies } from '../../../../support/client/answers'
 import { mount } from '../../../../support/client/mount'
 
 const NEW_URL = '/account/prompts/new'
@@ -21,16 +20,11 @@ const EXPLAIN: AskPromptView = {
  * a refusal with the code the server uses (`invalid` with a `reason`, `quota` with a `max`).
  */
 const answer = (status: number, body: { prompt: AskPromptView } | ErrorAnswer<PromptErrorCode>) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+  Response.json(body, { status })
 
 let fetchSpy: MockInstance<typeof fetch>
 
-/** The paths and bodies posted, in order. */
-const sent = () =>
-  fetchSpy.mock.calls.map(([input, init]) => {
-    const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : null
-    return [String(input), isObject(body) ? body : null]
-  })
+const sent = () => pathsAndBodies(fetchSpy)
 
 beforeEach(() => {
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('No answer was set up'))

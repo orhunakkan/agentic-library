@@ -2061,7 +2061,7 @@ describe('Reader’s Look up, signed in', () => {
     savePrefs({ layout: 'scroll' })
     keepBarsOnScreen()
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
+      const json = (body: unknown) => Response.json(body)
       if (input === '/account/lookup/word')
         return json({
           state: 'found',
@@ -2330,7 +2330,7 @@ describe('Reader’s recap offer, for a signed-in reader back after a week away'
     })
     const original = globalThis.fetch
     const unanswered = new Promise<Response>((resolve) => {
-      answerFirst = () => resolve(new Response(JSON.stringify({ error: 'failed' }), { status: 500 }))
+      answerFirst = () => resolve(Response.json({ error: 'failed' }, { status: 500 }))
     })
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')

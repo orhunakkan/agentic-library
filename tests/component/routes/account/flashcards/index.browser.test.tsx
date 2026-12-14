@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { Route } from '~/routes/account/flashcards/index'
 import type { BookFlashcards, FlashcardBookSummary, FlashcardView } from '~/shared/flashcards/contract'
+import { json } from '../../../../support/client/answers'
 import { pageTitle, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { pageText } from '../../../../support/client/page-text'
 import { mountRoute, type TestRouteContext } from '../../../../support/client/router'
@@ -56,9 +57,6 @@ let fetchSpy: MockInstance<typeof fetch>
 beforeEach(() => {
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('No answer was set up'))
 })
-
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 function open(query = '', context: TestRouteContext = SIGNED_IN) {
   return mountRoute(Route, '/account/flashcards/', { sourceUrl: null }, { url: `/account/flashcards${query}`, context })

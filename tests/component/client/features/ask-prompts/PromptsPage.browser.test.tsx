@@ -10,7 +10,7 @@ import {
   type PromptErrorCode,
 } from '~/shared/ask-prompts/prompts'
 import { isObject } from '~/shared/lib/json-shape'
-import type { ErrorAnswer } from '../../../../support/client/answers'
+import { type ErrorAnswer, pathsAndBodies } from '../../../../support/client/answers'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { mountAt } from '../../../../support/client/router'
 
@@ -42,17 +42,11 @@ type PromptAnswer =
   | { deleted: true }
   | ErrorAnswer<PromptErrorCode>
 
-const answer = (status: number, body: PromptAnswer) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const answer = (status: number, body: PromptAnswer) => Response.json(body, { status })
 
 let fetchSpy: MockInstance<typeof fetch>
 
-/** The paths and bodies posted, in order. */
-const sent = () =>
-  fetchSpy.mock.calls.map(([input, init]) => {
-    const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : null
-    return [String(input), isObject(body) ? body : null]
-  })
+const sent = () => pathsAndBodies(fetchSpy)
 
 beforeEach(() => {
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('No answer was set up'))

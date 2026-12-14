@@ -29,20 +29,13 @@ let fetchSpy: MockInstance<typeof fetch>
 
 beforeEach(() => {
   forgetThumbnails()
-  fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
-    async () =>
-      new Response(
-        JSON.stringify({
-          title: null,
-          pages: [{ id: '6f1c0000-0000-4000-8000-0000000000bb', page: PAGE }],
-          revision: 2,
-          updatedAt: '2026-11-29T10:00:00.000Z',
-        }),
-        {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        },
-      ),
+  fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+    Response.json({
+      title: null,
+      pages: [{ id: '6f1c0000-0000-4000-8000-0000000000bb', page: PAGE }],
+      revision: 2,
+      updatedAt: '2026-11-29T10:00:00.000Z',
+    }),
   )
 })
 
@@ -155,7 +148,7 @@ describe('NotesPage', () => {
 
   it("keeps a note whose delete didn't go through, and says so", async () => {
     await open([row(1, 'Stubborn')])
-    fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ error: 'failed' }), { status: 500 }))
+    fetchSpy.mockResolvedValueOnce(Response.json({ error: 'failed' }, { status: 500 }))
     await notes.getByRole('button', { name: 'Delete Stubborn' }).click()
     await page.getByRole('dialog', { name: 'Delete this note?' }).getByRole('button', { name: 'Delete' }).click()
     await expect.element(page.getByRole('dialog').getByRole('alert')).toBeVisible()

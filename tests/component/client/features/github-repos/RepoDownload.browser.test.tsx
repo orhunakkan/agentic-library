@@ -32,7 +32,7 @@ const MANIFEST = { build: 'bbbbbbbbbbbb', files: [] }
 
 /** An answer of the offline route, shaped as `src/shared/github-repos/offline.ts` types it. */
 const answer = (status: number, body: RepoOfflinePlan | RepoOfflineBatch | RepoOfflineRefusal) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+  Response.json(body, { status })
 
 let fetchSpy: MockInstance<typeof fetch>
 

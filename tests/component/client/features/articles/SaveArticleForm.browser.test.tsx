@@ -7,7 +7,7 @@ import { privateBookSlug } from '~/shared/content/book-slug'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { SHARE_CACHE, SHARE_SAVED_HEADER, sharedLinkUrl } from '~/shared/share/stash'
 import blogHtml from '../../../../fixtures/articles/blog.html?raw'
-import type { ErrorAnswer } from '../../../../support/client/answers'
+import { type ErrorAnswer, json } from '../../../../support/client/answers'
 import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 
@@ -26,9 +26,6 @@ const SAVED_ARTICLE: ArticleView = {
   archivedAt: null,
   read: 'unread',
 }
-
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 /** A refusal from the article endpoints, typed by their contract. */
 const refusal = (status: number, body: ErrorAnswer<ArticleErrorCode>) => json(status, body)

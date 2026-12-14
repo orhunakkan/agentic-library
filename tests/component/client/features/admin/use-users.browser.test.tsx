@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { useUsers } from '~/client/features/admin/use-users'
 import type { AdminProblem, AdminUserView, InviteView } from '~/shared/admin/users'
-import type { ErrorAnswer } from '../../../../support/client/answers'
+import { type ErrorAnswer, requestsSent } from '../../../../support/client/answers'
 import { testI18n } from '../../../../support/client/i18n'
 import { mountHook } from '../../../../support/client/mount'
 
@@ -12,18 +12,12 @@ import { mountHook } from '../../../../support/client/mount'
 const adminJson = (
   status: number,
   body: { user: AdminUserView } | { deleted: string } | { revoked: string } | ErrorAnswer<AdminProblem>,
-) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+) => Response.json(body, { status })
 
 /** The network: each test says what the admin endpoints answer, and a request it didn't expect gets no answer. */
 let fetchSpy: MockInstance<typeof fetch>
 
-/** Each request sent to the network, as its path, method and JSON body. */
-const sent = () =>
-  fetchSpy.mock.calls.map(([path, init]) => ({
-    path: String(path),
-    method: init?.method,
-    body: JSON.parse(String(init?.body)) as unknown,
-  }))
+const sent = () => requestsSent(fetchSpy)
 
 beforeEach(() => {
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('No answer for this request'))

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { useShelves } from '~/client/features/shelves/use-shelves'
 import type { ShelfAnswer, ShelfErrorAnswer, ShelfView, ShelvesState } from '~/shared/shelves/contract'
+import { requestsSent } from '../../../../support/client/answers'
 import { mountHookAt } from '../../../../support/client/router'
 
 /** The shelf list the hook loads itself when the page has none; each test says what the server answers. */
@@ -8,19 +9,12 @@ const server = vi.hoisted(() => ({ getShelves: vi.fn() }))
 vi.mock('~/server/account-functions', () => server)
 
 /** The shelf endpoints' answers, typed by their contract so a renamed code or field fails the typecheck. */
-const shelfJson = (status: number, body: ShelfAnswer | ShelfErrorAnswer) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const shelfJson = (status: number, body: ShelfAnswer | ShelfErrorAnswer) => Response.json(body, { status })
 
 /** The network: each test says what the shelf endpoints answer, and a request it didn't expect gets no answer. */
 let fetchSpy: MockInstance<typeof fetch>
 
-/** Each request sent to the network, as its path, method and JSON body. */
-const sent = () =>
-  fetchSpy.mock.calls.map(([path, init]) => ({
-    path: String(path),
-    method: init?.method,
-    body: JSON.parse(String(init?.body)) as unknown,
-  }))
+const sent = () => requestsSent(fetchSpy)
 
 const favourites: ShelfView = { id: 's1', name: 'Favourites', books: ['moby-dick'], rules: null }
 const toRead: ShelfView = { id: 's2', name: 'To read', books: [], rules: null }

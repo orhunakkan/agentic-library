@@ -8,8 +8,7 @@ import { shownText } from '../../../../support/client/page-text'
 const TOKEN = `folio_at_${'a'.repeat(43)}`
 
 /** The server's answer, as POST /account/tokens/new gives it. */
-const answer = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const answer = (status: number, body: unknown) => Response.json(body, { status })
 
 const MADE = {
   token: TOKEN,

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import type { RepoResult } from '~/client/features/github-repos/repos-client'
 import { useRepos } from '~/client/features/github-repos/use-repos'
 import type { RepoErrorCode, RepoView } from '~/shared/github-repos/contract'
-import type { ErrorAnswer } from '../../../../support/client/answers'
+import { type ErrorAnswer, requestsSent } from '../../../../support/client/answers'
 import { mountHook } from '../../../../support/client/mount'
 
 /**
@@ -16,18 +16,12 @@ const repoJson = (
     | { repo: RepoView; changed: boolean }
     | { removed: true }
     | ErrorAnswer<RepoErrorCode>,
-) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+) => Response.json(body, { status })
 
 /** The network: each test says what the repo endpoints answer, and a request it didn't expect gets no answer. */
 let fetchSpy: MockInstance<typeof fetch>
 
-/** Each request sent to the network, as its path, method and JSON body. */
-const sent = () =>
-  fetchSpy.mock.calls.map(([path, init]) => ({
-    path: String(path),
-    method: init?.method,
-    body: JSON.parse(String(init?.body)) as unknown,
-  }))
+const sent = () => requestsSent(fetchSpy)
 
 beforeEach(() => {
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('No answer for this request'))

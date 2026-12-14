@@ -165,9 +165,7 @@ const LIST_STATES: [string, (locale: TestLocale) => Promise<AnyRouter>][] = [
     'after a delete that failed',
     async (locale) => {
       const router = await openText(locale, TEXT_NOTES.slice(0, 1))
-      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-        new Response(JSON.stringify({ error: 'failed' }), { status: 500 }),
-      )
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ error: 'failed' }, { status: 500 }))
       await page.getByTestId('note-delete').click()
       await page.getByTestId('note-delete-confirm').click()
       await expect.element(page.getByTestId('note-delete-error')).toBeVisible()

@@ -23,7 +23,7 @@ import type {
   WordErrorCode,
 } from '~/shared/lookup/contract'
 import type { WordView } from '~/shared/vocabulary/contract'
-import type { ErrorAnswer } from '../../../../support/client/answers'
+import { type ErrorAnswer, json } from '../../../../support/client/answers'
 import { type TestLocale, testI18n, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 import { intlWords } from '../../../../support/client/text-states'
@@ -99,8 +99,6 @@ const WIKIPEDIA: WikipediaSummary = {
   url: 'https://en.wikipedia.org/wiki/Serendipity',
 }
 
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 /** The word route's answers, typed by its contract so a renamed code or field fails the typecheck. */
 const wordJson = (status: number, body: WordAnswer | ErrorAnswer<WordErrorCode>) => json(status, body)
 /** The translate route's answers, typed the same way. */

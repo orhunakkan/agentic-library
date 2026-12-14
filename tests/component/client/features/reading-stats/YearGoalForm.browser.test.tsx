@@ -15,7 +15,7 @@ const bothGoals: YearGoal = {
 
 /** Answers the form's POST as the server would, and keeps what it was sent. */
 function answer(status: number, body: unknown) {
-  const fetch = vi.fn(async (_path: string, _init: RequestInit) => new Response(JSON.stringify(body), { status }))
+  const fetch = vi.fn(async (_path: string, _init: RequestInit) => Response.json(body, { status }))
   vi.stubGlobal('fetch', fetch)
   return fetch
 }
