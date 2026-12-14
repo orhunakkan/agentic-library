@@ -1,22 +1,19 @@
 import { afterAll, describe, expect } from 'vitest'
-import { sessionCookieName } from '~/server/auth'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { fileFor, findByDigest } from '~/server/koreader/files'
 import { handleKoreaderLink, koreaderState } from '~/server/koreader/link'
 import { createOpdsKey } from '~/server/opds/keys'
-import { hashToken, newOpdsKey, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
+import { hashToken, newOpdsKey } from '~/server/security'
 import { readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 afterAll(async () => {
   await closeDb()
 })
 
 const origin = getConfig().appOrigin
-const cookieName = sessionCookieName()
 const PARTIAL = '0123456789abcdef0123456789abcdef'
 const NAME = 'fedcba9876543210fedcba9876543210'
 const TITLES = ['One', 'Two', 'Three']
@@ -24,9 +21,7 @@ const TITLES = ['One', 'Two', 'Three']
 let accounts = 0
 async function signedIn() {
   const user = await testUser(getDb(), `reader${++accounts}`, null, 'member')
-  const token = newSessionToken()
-  await createSession(getDb(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { userId: user.id, cookie: `${cookieName}=${token}` }
+  return { userId: user.id, cookie: await sessionCookie(getDb(), user.id) }
 }
 
 function link(id: string, body: unknown, cookie: string | null): Promise<Response> {

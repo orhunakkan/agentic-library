@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, vi } from 'vitest'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
@@ -12,14 +12,11 @@ import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { handleFinished, handleGoal, handleYearGoal } from '~/server/reading-stats/actions'
 import { statsState } from '~/server/reading-stats/read'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { dayIn } from '~/shared/reading-stats/days'
 import { brokenPool } from '../../../support/server/broken-db'
 
 const db = () => getDb()
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 const PRIDE = 'pride-and-prejudice'
 
 afterAll(async () => {
@@ -31,9 +28,7 @@ let users = 0
 /** Signs a reader in, and routes the client's fetch to the real reading-stats handlers with their cookie. */
 async function signedIn(signedOut = false) {
   const user = await testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  const cookie = `${cookieName}=${token}`
+  const cookie = await sessionCookie(db(), user.id)
   vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
     const headers = new Headers(init.headers)
     headers.set('origin', origin)

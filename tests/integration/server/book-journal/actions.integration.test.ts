@@ -4,7 +4,7 @@ import { closeDb, getDb } from '~/server/db'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
@@ -12,8 +12,6 @@ vi.mock('~/server/db', async (importOriginal) => {
 })
 
 import { handleEntryChange, handleEntryCreate } from '~/server/book-journal/actions'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { MAX_ENTRIES_PER_BOOK, MAX_ENTRIES_PER_USER } from '~/shared/book-journal/limits'
 import { brokenPool } from '../../../support/server/broken-db'
 
@@ -24,16 +22,13 @@ afterAll(async () => {
 })
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 const NOW = new Date('2026-12-07T12:00:00Z')
 
 let users = 0
 async function signedIn(zone: string | null = null) {
   const user = await testUser(db(), `journal-${++users}`, null)
   if (zone) await raw`update users set time_zone = ${zone} where id = ${user.id}`
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(db(), user.id) }
 }
 
 const post = (path: string, cookie: string | null, body: unknown) =>

@@ -8,6 +8,7 @@ vi.mock('~/server/db', async (importOriginal) => {
 })
 
 import { handleAccount } from '~/server/account-actions'
+import { sessionCookieName } from '~/server/auth'
 import { checkCurrentPassword } from '~/server/current-password'
 import { recordAttempt } from '~/server/login-attempts'
 import { handleOidcCallback, handleOidcStart } from '~/server/oidc/flow'
@@ -32,7 +33,7 @@ import { viaProxy } from '../../../support/server/requests'
 
 const config = getConfig()
 const origin = config.appOrigin
-const sessionName = config.cookieSecure ? '__Host-session' : 'session'
+const sessionName = sessionCookieName()
 const stateName = config.cookieSecure ? '__Host-oidc' : 'oidc'
 const IP = '203.0.113.9'
 const OIDC: OidcConfig = {

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { afterAll, describe, expect } from 'vitest'
+import { sessionCookieName } from '~/server/auth'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { linkFile } from '~/server/koreader/files'
@@ -160,7 +161,7 @@ describe('the KOReader sync server', () => {
       { ...ada.headers, 'x-auth-user': 'bea' },
       { ...ada.headers, 'x-auth-key': ada.key },
       { 'x-auth-user': 'ada' },
-      { cookie: `${getConfig().cookieSecure ? '__Host-session' : 'session'}=${token}` },
+      { cookie: `${sessionCookieName()}=${token}` },
       { ...bea.headers, 'x-auth-user': 'x'.repeat(200) },
     ]
     for (const headers of refused) {

@@ -7,8 +7,6 @@ import { resetGitHub } from '~/server/github-repos/github'
 import { handleRepoOfflineBatch, handleRepoOfflinePlan } from '~/server/github-repos/offline'
 import { resetTrees } from '~/server/github-repos/trees'
 import { REPO_VIEW_LIMIT } from '~/server/rate-limit'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import type { RepoView } from '~/shared/github-repos/contract'
 import {
   MAX_OFFLINE_BYTES,
@@ -21,7 +19,7 @@ import { MOVING_FIRST, SAMPLE_COMMIT } from '../../../stubs/github/fixture'
 import { githubStubFetch, githubStubState, resetGitHubStub } from '../../../stubs/github-stub'
 import { it } from '../../../support/server/db-test'
 import { fillPace } from '../../../support/server/pace'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 const db = () => getDb()
 const options = { fetch: githubStubFetch }
@@ -37,15 +35,12 @@ beforeEach(() => {
 })
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 const NOWHERE = '6f1c0000-0000-4000-8000-000000000000'
 
 let users = 0
 async function signedIn() {
   const user = await testUser(db(), `offline-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(db(), user.id) }
 }
 
 const headers = (cookie: string | null) => ({

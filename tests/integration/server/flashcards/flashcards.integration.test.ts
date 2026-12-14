@@ -3,7 +3,7 @@ import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
@@ -15,8 +15,6 @@ import { handleCardChange, handleCardSave, handleFlashcardsForm } from '~/server
 import { handleAnkiExport, handleAnkiExportAll } from '~/server/flashcards/export'
 import { bookFlashcardsState, flashcardBooksState } from '~/server/flashcards/page'
 import { bookCards, cardBooks, deleteBookCards, dueCards, reviewCard, saveCard } from '~/server/flashcards/store'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { deleteBook, finishImport, startImport, storeChapter } from '~/server/user-books'
 import type { FlashcardView } from '~/shared/flashcards/contract'
 import { MAX_CARDS_PER_BOOK, MAX_CARDS_PER_USER } from '~/shared/flashcards/limits'
@@ -31,7 +29,6 @@ afterAll(async () => {
 })
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 const PRIDE: BookRef = refFor('pride-and-prejudice')
 const DAY = 86_400_000
 
@@ -39,9 +36,7 @@ let users = 0
 /** A plain member: no grant and no subscription, so every case shows Flashcards work for any account. */
 async function signedIn() {
   const user = await testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(db(), user.id) }
 }
 
 async function privateBook(userId: number, title = 'Notes') {

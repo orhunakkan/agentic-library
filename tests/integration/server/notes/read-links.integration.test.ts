@@ -6,14 +6,12 @@ import { closeDb, getDb } from '~/server/db'
 import type { NewNoteLink } from '~/server/notes/links'
 import { bookNoteLinksState } from '~/server/notes/read-links'
 import { createNote } from '~/server/notes/store'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { pageAnchor } from '~/shared/bookmarks/bookmarks'
 import type { ChapterBook } from '~/shared/content/schema'
 import { bookPages } from '~/shared/highlights/page-text'
 import { brokenPool } from '../../../support/server/broken-db'
 import { it } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
@@ -27,7 +25,6 @@ afterAll(async () => {
 })
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 const PRIDE: BookRef = refFor('pride-and-prejudice')
 
 const pride = JSON.parse(readFileSync('tests/fixtures/content/books/pride-and-prejudice.json', 'utf8')) as ChapterBook
@@ -41,9 +38,7 @@ const pageOf = (chapter: string, page: number) => {
 let users = 0
 async function signedIn() {
   const user = await testUser(db(), `lister-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(db(), user.id) }
 }
 
 const read = (cookie: string | null, book = 'pride-and-prejudice') =>

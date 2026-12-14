@@ -2,7 +2,7 @@ import { afterAll, describe, expect, vi } from 'vitest'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb, isDatabaseConfigured } from '~/server/db'
 import { it } from '../../support/server/db-test'
-import { testUser } from '../../support/server/users'
+import { sessionCookie, testUser } from '../../support/server/users'
 
 vi.mock('~/server/db.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db.ts')>()
@@ -12,12 +12,10 @@ vi.mock('~/server/db.ts', async (importOriginal) => {
 import type { TokenScope } from '~/server/access-tokens/input.ts'
 import { createAccessToken } from '~/server/access-tokens/store.ts'
 import { noStoreJson, seeOther, sessionForRequest as sessionLookup } from '~/server/auth.ts'
-import { hashToken, newAccessToken, newSessionToken } from '~/server/security.ts'
-import { createSession } from '~/server/sessions.ts'
+import { hashToken, newAccessToken } from '~/server/security.ts'
 import { MAX_FORM_BYTES, signedInEndpoints, signedInForm, signedInRead } from '~/server/signed-in.ts'
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 
 afterAll(async () => {
   await closeDb()
@@ -26,9 +24,7 @@ afterAll(async () => {
 let users = 0
 async function signedIn() {
   const user = await testUser(getDb(), `gate-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA')
-  const token = newSessionToken()
-  await createSession(getDb(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(getDb(), user.id) }
 }
 
 interface Options {

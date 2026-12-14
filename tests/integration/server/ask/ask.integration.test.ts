@@ -11,8 +11,6 @@ import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { saveResult } from '~/server/quizzes/store'
 import { ASK_LIMIT } from '~/server/rate-limit'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { finishImport, startImport, storeChapter } from '~/server/user-books'
 import { setAiModel } from '~/server/users'
 import { privateBookSlug } from '~/shared/content/book-slug'
@@ -30,7 +28,7 @@ import {
 import { openAiKey, openAiStub, STUB_OPENAI_KEYS } from '../../../stubs/openai-stub'
 import { it, raw } from '../../../support/server/db-test'
 import { spend } from '../../../support/server/quota'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 const db = () => getDb()
 
@@ -39,7 +37,6 @@ afterAll(async () => {
 })
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 const key = (ending = '0000') => `sk-ant-test-valid-${'x'.repeat(16)}${ending}`
 const stubFetch = ((input: RequestInfo | URL, init?: RequestInit) => {
   const request = new Request(input, init)
@@ -50,10 +47,8 @@ let users = 0
 /** A plain member: no grant and no subscription, so every case shows Ask works for any account with a key. */
 async function reader({ withKey = key() as string | null } = {}) {
   const user = await testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
   if (withKey) await saveKey(db(), user.id, 'anthropic', withKey)
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(db(), user.id) }
 }
 
 const QUESTION = 'Why is Mr. Darcy so proud at the assembly?'

@@ -25,8 +25,6 @@ import { addRepo, findRepo, listRepos, markOpened, removeRepo } from '~/server/g
 import { resetTrees } from '~/server/github-repos/trees'
 import { EMPTY_COMMIT } from '~/server/github-repos/view'
 import { REPO_ADD_LIMIT, REPO_REFRESH_LIMIT, REPO_VIEW_LIMIT } from '~/server/rate-limit'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import type { RepoView, RepoViewState } from '~/shared/github-repos/contract'
 import { MAX_REPOS } from '~/shared/github-repos/contract'
 import { MOVING_FIRST, MOVING_SECOND, SAMPLE_COMMIT } from '../../../stubs/github/fixture'
@@ -34,7 +32,7 @@ import { githubStubFetch, githubStubState, resetGitHubStub } from '../../../stub
 import { brokenPool } from '../../../support/server/broken-db'
 import { fillPace } from '../../../support/server/pace'
 import { spend } from '../../../support/server/quota'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 const db = () => getDb()
 const options = { fetch: githubStubFetch }
@@ -50,15 +48,12 @@ beforeEach(async () => {
 })
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 const NOWHERE = '6f1c0000-0000-4000-8000-000000000000'
 
 let users = 0
 async function signedIn() {
   const user = await testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(db(), user.id) }
 }
 
 const post = (path: string, cookie: string | null, body: unknown, headers: Record<string, string> = {}) =>

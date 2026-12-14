@@ -4,8 +4,6 @@ import { closeDb, getDb } from '~/server/db'
 import { handleQueueChange } from '~/server/listen-queue/actions'
 import { listenQueueState } from '~/server/listen-queue/read'
 import { addToQueue } from '~/server/listen-queue/store'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { createShelf } from '~/server/shelves/store'
 import { deleteBook } from '~/server/user-books'
 import { privateBookSlug, refFor } from '~/shared/content/book-slug'
@@ -15,7 +13,7 @@ import { shelfNameKey } from '~/shared/shelves/shelves'
 import { readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
 import { privateRef } from '../../../support/server/refs'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 const db = () => getDb()
 
@@ -24,14 +22,11 @@ afterAll(async () => {
 })
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 
 let users = 0
 async function signedIn() {
   const user = await testUser(db(), `listener-${++users}`, null)
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(db(), user.id) }
 }
 
 const request = (cookie: string | null, body: unknown) =>

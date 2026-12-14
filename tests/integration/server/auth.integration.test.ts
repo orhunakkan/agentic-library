@@ -14,7 +14,7 @@ vi.mock('~/server/db.ts', async (importOriginal) => {
   return { ...actual, getDb: vi.fn(actual.getDb), isDatabaseConfigured: vi.fn(actual.isDatabaseConfigured) }
 })
 
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
+const cookieName = sessionCookieName()
 
 afterAll(async () => {
   await closeDb()

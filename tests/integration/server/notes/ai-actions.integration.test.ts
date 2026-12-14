@@ -8,8 +8,6 @@ import { handleNoteAi } from '~/server/notes/ai-actions'
 import { pageImage } from '~/server/notes/page-image'
 import { saveNotePage } from '~/server/notes/store'
 import { NOTE_AI_LIMIT } from '~/server/rate-limit'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { setAiModel } from '~/server/users'
 import { EMPTY_PAGE, type NotePage } from '~/shared/notes/format'
 import { anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
@@ -17,7 +15,7 @@ import { type CompatibleStub, STUB_ENDPOINT_BEHAVIOURS, startCompatibleStub } fr
 import { openAiStub } from '../../../stubs/openai-stub'
 import { it, raw } from '../../../support/server/db-test'
 import { spend } from '../../../support/server/quota'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 /** The page renderer, spied on so a test can see a page isn't drawn for a request the quota refuses. */
 vi.mock('~/server/notes/page-image', async (importOriginal) => {
@@ -37,7 +35,6 @@ beforeEach(() => {
 
 const config = getConfig()
 const origin = config.appOrigin
-const cookieName = config.cookieSecure ? '__Host-session' : 'session'
 const claudeKey = (ending = '0000') => `sk-ant-test-valid-${'x'.repeat(16)}${ending}`
 
 /** A fetch to the Anthropic and OpenAI stubs that counts the calls it makes. */
@@ -54,10 +51,8 @@ function capturing() {
 let users = 0
 async function reader({ withKey = claudeKey() as string | null } = {}) {
   const user = await testUser(db(), `scribe-${++users}`, null, 'member')
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
   if (withKey) await saveKey(db(), user.id, 'anthropic', withKey)
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(db(), user.id) }
 }
 
 const inked = (x: number): NotePage => ({

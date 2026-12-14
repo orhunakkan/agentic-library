@@ -2,6 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeEach, describe, expect, vi } from 'vitest'
+import { sessionCookieName } from '~/server/auth'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { it, raw } from '../../../support/server/db-test'
@@ -17,16 +18,17 @@ import type { CapturedMail } from '~/server/mail/capture'
 import { svixSignature } from '~/server/mail/signature'
 import { handleMailEvent } from '~/server/mail/webhook'
 import { hashPassword } from '~/server/passwords'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession, findSession } from '~/server/sessions'
+import { hashToken } from '~/server/security'
+import { findSession } from '~/server/sessions'
 import { handleSignup, signupPage, signupWorkSettled } from '~/server/signup/actions'
 import { createAccountFromToken, createInvite, createSignupToken } from '~/server/signup/store'
 import { createUser, findUserByUsername, type User } from '~/server/users'
 import { viaProxy } from '../../../support/server/requests'
+import { sessionCookie } from '../../../support/server/users'
 
 const config = getConfig()
 const origin = config.appOrigin
-const cookieName = config.cookieSecure ? '__Host-session' : 'session'
+const cookieName = sessionCookieName()
 const PASSWORD = 'a long new password for ann'
 const FROM = 'Folio <no-reply@folio.test>'
 const IP = '203.0.113.9'
@@ -114,11 +116,7 @@ async function account(username: string, email: string | null = null, role: 'adm
   return user
 }
 
-async function signedIn(user: User) {
-  const token = newSessionToken()
-  await createSession(getDb(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return `${cookieName}=${token}`
-}
+const signedIn = (user: User) => sessionCookie(getDb(), user.id)
 
 async function inviteBy(admin: User, note: string | null = null): Promise<string> {
   const made = await createInvite(getDb(), { by: admin.id, note })

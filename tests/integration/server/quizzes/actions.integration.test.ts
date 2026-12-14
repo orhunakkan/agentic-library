@@ -4,8 +4,6 @@ import { positionAt } from '~/server/ask/context'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { handleQuizResults } from '~/server/quizzes/actions'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { finishImport, startImport, storeChapter } from '~/server/user-books'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import type { PagePosition } from '~/shared/content/position'
@@ -13,7 +11,7 @@ import { NO_DETAILS } from '~/shared/import/details.ts'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import type { QuizResultQuestion } from '~/shared/quizzes/contract'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 const db = () => getDb()
 
@@ -22,14 +20,11 @@ afterAll(async () => {
 })
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 
 let users = 0
 async function signedIn() {
   const user = await testUser(db(), `quizzer-${++users}`, null)
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(db(), user.id) }
 }
 
 const TITLES = ['One', 'Two', 'Three']

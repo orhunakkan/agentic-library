@@ -12,8 +12,6 @@ import { newCover, setCover } from '~/server/book-details/store'
 import { handleEpubDownload } from '~/server/book-files/download'
 import { newImage, storeImage } from '~/server/book-images/store'
 import { BOOK_DOWNLOAD_LIMIT } from '~/server/rate-limit'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { finishImport, startImport, storeChapter } from '~/server/user-books'
 import type { BookBlock } from '~/shared/import/blocks'
 import { NO_DETAILS } from '~/shared/import/details'
@@ -25,7 +23,7 @@ import { readyAudiobook } from '../../../support/server/audiobooks'
 import { brokenPool } from '../../../support/server/broken-db'
 import { it, raw } from '../../../support/server/db-test'
 import { spend } from '../../../support/server/quota'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 import { paragraph, prose, SQUARE, storedPages } from '../../../support/shared/book-pages'
 
 afterAll(async () => {
@@ -34,7 +32,6 @@ afterAll(async () => {
 
 const db = () => getDb()
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 const fixture = (name: string) =>
   new Uint8Array(readFileSync(new URL(`../../../fixtures/images/${name}`, import.meta.url)))
 const PICTURE = fixture('tiny.png')
@@ -44,9 +41,7 @@ const info = (bytes: Uint8Array) => sniffImage(bytes) as NonNullable<ReturnType<
 let accounts = 0
 async function signedIn() {
   const user = await testUser(db(), `reader${++accounts}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { userId: user.id, cookie: `${cookieName}=${token}` }
+  return { userId: user.id, cookie: await sessionCookie(db(), user.id) }
 }
 
 const CHAPTERS: { title: string; blocks: BookBlock[] }[] = [

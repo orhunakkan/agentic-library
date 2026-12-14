@@ -5,14 +5,12 @@ import { overlayClipsState } from '~/server/audiobooks/overlay-read'
 import { chapterMap, pairAudiobook, rematch, unpairAudiobook } from '~/server/audiobooks/pairing'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { deleteBook } from '~/server/user-books'
 import { CLIP_BATCH, MAX_OVERLAY_CLIPS, type OverlayClipInput } from '~/shared/audiobooks/overlay'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 afterAll(async () => {
   await closeDb()
@@ -20,14 +18,11 @@ afterAll(async () => {
 
 const db = () => getDb()
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 
 let accounts = 0
 async function signedIn() {
   const user = await testUser(db(), `narrated${++accounts}`, null, 'member')
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { userId: user.id, cookie: `${cookieName}=${token}` }
+  return { userId: user.id, cookie: await sessionCookie(db(), user.id) }
 }
 
 const SENTENCES = [

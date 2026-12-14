@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, beforeEach, describe, expect, vi } from 'vitest'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
@@ -18,8 +18,6 @@ import { handleNewBook } from '~/server/book-actions'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { ARTICLE_FETCH_LIMIT, ARTICLE_SAVE_LIMIT } from '~/server/rate-limit'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { NO_DETAILS } from '~/shared/import/details'
 import { brokenPool } from '../../../support/server/broken-db'
 import { fillPace } from '../../../support/server/pace'
@@ -45,7 +43,6 @@ const WEB: WebFetchOptions = {
 
 const db = () => getDb()
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 const NOWHERE = '6f1c0000-0000-4000-8000-000000000000'
 
 beforeAll(async () => {
@@ -75,9 +72,7 @@ let users = 0
 /** Signs a reader in, and routes the client's fetch to the real article and book-start handlers with their cookie. */
 async function signedIn(signedOut = false) {
   const user = await testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  const cookie = `${cookieName}=${token}`
+  const cookie = await sessionCookie(db(), user.id)
   vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
     const headers = new Headers(init.headers)
     headers.set('origin', origin)

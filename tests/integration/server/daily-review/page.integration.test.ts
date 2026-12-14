@@ -4,7 +4,7 @@ import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
@@ -14,8 +14,6 @@ vi.mock('~/server/db', async (importOriginal) => {
 import { handleDailyReviewForm, handleReviewAction } from '~/server/daily-review/actions'
 import { dailyReviewState, dailyReviewSummary } from '~/server/daily-review/page'
 import { markReviewed, setDailySize, todaysPicks } from '~/server/daily-review/store'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import type { ChapterBook } from '~/shared/content/schema'
 import { bookPages } from '~/shared/highlights/page-text'
@@ -28,7 +26,6 @@ afterAll(async () => {
 })
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 
 const pride = JSON.parse(readFileSync('tests/fixtures/content/books/pride-and-prejudice.json', 'utf8')) as ChapterBook
 const page2 = bookPages(pride).find((p) => p.chapterSlug === 'chapter-6' && p.page === 2)
@@ -38,9 +35,7 @@ const passage = page2.text.slice(100, 160)
 let users = 0
 async function signedIn() {
   const user = await testUser(db(), `review-page-${++users}`, null)
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(db(), user.id) }
 }
 
 /** A highlight of chapter 6, page 2's passage in Pride and Prejudice, which the reader can find. */

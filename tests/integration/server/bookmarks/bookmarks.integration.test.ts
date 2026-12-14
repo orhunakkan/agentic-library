@@ -9,7 +9,7 @@ import { closeDb, getDb } from '~/server/db'
 import { NO_DETAILS } from '~/shared/import/details.ts'
 import { it, raw } from '../../../support/server/db-test'
 import { privateRef } from '../../../support/server/refs'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
@@ -18,8 +18,6 @@ vi.mock('~/server/db', async (importOriginal) => {
 
 import { openBook } from '~/server/books/book'
 import { type BookRef, refFor, slugOf } from '~/server/books/ref'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { deleteBook, finishImport, startImport, storeChapter } from '~/server/user-books'
 import {
   type BookmarkView,
@@ -204,16 +202,13 @@ describe('the limits', () => {
 
 describe('the endpoints', () => {
   const origin = getConfig().appOrigin
-  const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
   const pride = JSON.parse(readFileSync('tests/fixtures/content/books/pride-and-prejudice.json', 'utf8')) as ChapterBook
   const chapter6Page2 = bookPages(pride).find((p) => p.chapterSlug === 'chapter-6' && p.page === 2)
   if (!chapter6Page2) throw new Error('fixture page missing')
 
   async function signedIn() {
     const user = await newUser()
-    const token = newSessionToken()
-    await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-    return { user, cookie: `${cookieName}=${token}` }
+    return { user, cookie: await sessionCookie(db(), user.id) }
   }
 
   const post = (path: string, cookie: string | null, body: unknown, headers: Record<string, string> = {}) =>

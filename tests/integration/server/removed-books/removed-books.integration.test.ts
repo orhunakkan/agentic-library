@@ -3,7 +3,7 @@ import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
@@ -12,8 +12,6 @@ vi.mock('~/server/db', async (importOriginal) => {
 
 import { handleRemovedBook, libraryExclusionsFor, removedBooksState } from '~/server/removed-books/actions'
 import { listRemoved, setRemoved } from '~/server/removed-books/store'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { brokenPool } from '../../../support/server/broken-db'
 
 const db = () => getDb()
@@ -65,13 +63,10 @@ describe('the store', () => {
 
 describe('the endpoint and the reads', () => {
   const origin = getConfig().appOrigin
-  const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 
   async function signedIn() {
     const user = await newUser()
-    const token = newSessionToken()
-    await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-    return { user, cookie: `${cookieName}=${token}` }
+    return { user, cookie: await sessionCookie(db(), user.id) }
   }
 
   const post = (cookie: string | null, body: unknown) =>

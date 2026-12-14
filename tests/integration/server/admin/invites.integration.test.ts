@@ -1,5 +1,4 @@
 import { afterAll, beforeEach, describe, expect, vi } from 'vitest'
-import { sessionCookieName } from '~/server/auth'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { it, raw } from '../../../support/server/db-test'
@@ -13,15 +12,15 @@ import { usersPage } from '~/server/admin/actions'
 import { requires } from '~/server/admin/caller'
 import { handleInviteChange, handleNewInvite, invitesForAdmin } from '~/server/admin/invites'
 import { deleteAccount } from '~/server/admin/store'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession, type SessionUser } from '~/server/sessions'
+import { hashToken } from '~/server/security'
+import type { SessionUser } from '~/server/sessions'
 import { signupPage } from '~/server/signup/actions'
 import { createUser, type Role } from '~/server/users'
 import { viaProxy } from '../../../support/server/requests'
+import { sessionCookie } from '../../../support/server/users'
 
 const config = getConfig()
 const origin = config.appOrigin
-const cookieName = sessionCookieName()
 const HASH = '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA'
 const IP = '198.51.100.20'
 
@@ -35,9 +34,7 @@ beforeEach(async () => {
 
 async function signedIn(username: string, role: Role = 'admin') {
   const user = await createUser(getDb(), username, HASH, role)
-  const token = newSessionToken()
-  await createSession(getDb(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(getDb(), user.id) }
 }
 
 const request = (path: string, cookie: string | null, body: unknown, headers: Record<string, string> = {}) =>

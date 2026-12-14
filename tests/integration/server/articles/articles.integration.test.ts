@@ -27,8 +27,6 @@ import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { ARTICLE_FETCH_LIMIT, ARTICLE_PICTURE_LIMIT, ARTICLE_SAVE_LIMIT, IMPORT_LIMIT } from '~/server/rate-limit'
 import { finishBook, getStatus, setStatus } from '~/server/reading-status/store'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import {
   countedArticles,
   countedBooks,
@@ -44,7 +42,7 @@ import {
 import { NO_DETAILS } from '~/shared/import/details'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { fillPace } from '../../../support/server/pace'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 type Handler = (req: IncomingMessage, res: ServerResponse) => void
 const routes = new Map<string, Handler>()
@@ -88,15 +86,12 @@ const WEB: WebFetchOptions = {
 }
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 
 let users = 0
 /** A plain member: no grant and no subscription, so the limits here are every account's. */
 async function signedIn() {
   const user = await testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(db(), user.id) }
 }
 
 const post = (path: string, cookie: string | null, body: unknown, headers: Record<string, string> = {}) =>

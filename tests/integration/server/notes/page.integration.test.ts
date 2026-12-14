@@ -13,13 +13,11 @@ import {
   noteIdInput,
 } from '~/server/notes/page'
 import { createNote, type NewNote, setNotesPageColor } from '~/server/notes/store'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { setAiModel } from '~/server/users'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import type { NotePage } from '~/shared/notes/format'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 const db = () => getDb()
 
@@ -28,7 +26,6 @@ afterAll(async () => {
 })
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 const NOWHERE = '6f1c0000-0000-4000-8000-000000000000'
 const PAGE: NotePage = { version: 1, strokes: [{ tool: 'pen', color: 'red', width: 'bold', points: [5, 6, 70] }] }
 /** A highlight's passage found in no book, so its place is missing however the book's pages are. */
@@ -47,9 +44,10 @@ const LINK: NewNoteLink = {
 let users = 0
 async function signedIn() {
   const user = await testUser(db(), `opener-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { user, request: new Request(`${origin}/account/notes`, { headers: { cookie: `${cookieName}=${token}` } }) }
+  return {
+    user,
+    request: new Request(`${origin}/account/notes`, { headers: { cookie: await sessionCookie(db(), user.id) } }),
+  }
 }
 
 const signedOut = () => new Request(`${origin}/account/notes`)

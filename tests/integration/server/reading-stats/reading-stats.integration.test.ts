@@ -5,7 +5,7 @@ import { closeDb, getDb } from '~/server/db'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { NO_DETAILS } from '~/shared/import/details.ts'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
@@ -16,8 +16,6 @@ import { handleFinished, handleGoal, handleYearGoal } from '~/server/reading-sta
 import { statsState, summaryState } from '~/server/reading-stats/read'
 import { saveTime, yearGoalOf } from '~/server/reading-stats/store'
 import { readAgain } from '~/server/reading-status/store'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { deleteBook, finishImport, startImport, storeChapter } from '~/server/user-books'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import type { ReadingStatsState } from '~/shared/reading-stats/contract'
@@ -34,14 +32,11 @@ let users = 0
 const newUser = () => testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 const PRIDE = 'pride-and-prejudice'
 
 async function signedIn() {
   const user = await newUser()
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(db(), user.id) }
 }
 
 async function privateBook(userId: number, title = 'Notes'): Promise<string> {

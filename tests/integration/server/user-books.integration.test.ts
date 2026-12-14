@@ -7,13 +7,10 @@ vi.mock('~/shared/import/blocks.ts', async (importOriginal) => {
 })
 
 import { recordEvent } from '~/server/audit'
-import { sessionCookieName } from '~/server/auth'
 import { handleBooksForm, handleChapter, handleFinish, handleNewBook } from '~/server/book-actions'
 import { imageBytesUsed, newImage, storeImage } from '~/server/book-images/store'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import {
   articleUrls,
   countedArticles,
@@ -39,7 +36,7 @@ import { NO_DETAILS } from '~/shared/import/details.ts'
 import { MAX_BOOK_HTML_BYTES } from '~/shared/import/limits'
 import { countWords } from '~/shared/import/render'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
-import { testUser } from '../../support/server/users'
+import { sessionCookie, testUser } from '../../support/server/users'
 
 const db = () => getDb()
 const META = { title: 'My Notes', author: 'Ada', language: 'en', details: NO_DETAILS, chapterCount: 2 }
@@ -535,13 +532,10 @@ describe('deleting', () => {
 
 describe('the upload endpoints', () => {
   const origin = getConfig().appOrigin
-  const cookieName = sessionCookieName()
 
   async function signedIn(username: string) {
     const user = await newUser(username)
-    const token = newSessionToken()
-    await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-    return { user, cookie: `${cookieName}=${token}` }
+    return { user, cookie: await sessionCookie(db(), user.id) }
   }
 
   const post = (cookie: string | null, body: unknown, headers: Record<string, string> = {}) =>

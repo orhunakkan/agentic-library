@@ -32,14 +32,12 @@ import { handleImage } from '~/server/book-images/actions'
 import { newImage, storeImage } from '~/server/book-images/store'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { startImport, storeChapter } from '~/server/user-books'
 import { GB } from '~/shared/audiobooks/limits'
 import { NO_DETAILS } from '~/shared/import/details'
 import { MAX_BOOK_HTML_BYTES } from '~/shared/import/limits'
 import { DEFAULT_LIMITS, type InstanceLimits } from '~/shared/limits/limits'
-import { testUser } from '../../support/server/users'
+import { sessionCookie, testUser } from '../../support/server/users'
 
 const db = () => getDb()
 const META = { title: 'Limits', author: 'Ada', language: 'en', details: NO_DETAILS, chapterCount: 1 }
@@ -56,13 +54,10 @@ beforeEach(async () => {
 })
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 
 async function signedIn(username = 'reader') {
   const user = await testUser(db(), username, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(db(), user.id) }
 }
 
 const post = (cookie: string, body: unknown) =>

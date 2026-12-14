@@ -4,8 +4,6 @@ import { newCover, setCover } from '~/server/book-details/store'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { handleYearImage, yearCovers } from '~/server/reading-stats/year-image'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { finishImport, startImport, storeChapter } from '~/server/user-books'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { privateCover } from '~/shared/content/private-book'
@@ -15,7 +13,7 @@ import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { dayIn } from '~/shared/reading-stats/days'
 import type { YearBook } from '~/shared/reading-stats/year-review'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 const db = () => getDb()
 
@@ -27,7 +25,6 @@ let users = 0
 const newUser = () => testUser(db(), `card-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 const PRIDE = 'pride-and-prejudice'
 const THIS_YEAR = Number(dayIn(new Date(), 'UTC').slice(0, 4))
 const PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10]
@@ -36,9 +33,7 @@ const jpeg = new Uint8Array(readFileSync(new URL('../../../fixtures/images/cover
 
 async function signedIn() {
   const user = await newUser()
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(db(), user.id) }
 }
 
 async function privateBook(userId: number, title: string, cover = false): Promise<string> {

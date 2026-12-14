@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeEach, describe, expect, vi } from 'vitest'
+import { sessionCookieName } from '~/server/auth'
 import { newCover, saveDetails, setCover } from '~/server/book-details/store'
 import { newImage, storeImage } from '~/server/book-images/store'
 import { openBook } from '~/server/books/book'
@@ -9,8 +10,6 @@ import { closeDb, getDb } from '~/server/db'
 import { handleOfflineBook } from '~/server/downloads/handler'
 import { catalogueVersion, privateVersion } from '~/server/downloads/version'
 import { loadBook, loadCatalog } from '~/server/repository'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { finishImport, startImport, storeChapter } from '~/server/user-books'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { NO_DETAILS } from '~/shared/import/details'
@@ -19,7 +18,7 @@ import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { type OfflineBook, parseOfflineBook } from '~/shared/offline/book'
 import { pictureUrls } from '~/shared/offline/pictures'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 const failing = vi.hoisted(() => ({ owner: false }))
 vi.mock('~/server/books/book', async (importOriginal) => {
@@ -32,7 +31,7 @@ vi.mock('~/server/books/book', async (importOriginal) => {
 })
 
 const db = () => getDb()
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
+const cookieName = sessionCookieName()
 const META = { title: 'Field Notes', author: 'Ada', language: 'en', details: NO_DETAILS, chapterCount: 2 }
 
 const fixture = (name: string) =>
@@ -48,9 +47,7 @@ beforeEach(() => {
 
 async function account(username: string) {
   const user = await testUser(db(), username, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(db(), user.id) }
 }
 
 async function book(userId: number, finish = true) {

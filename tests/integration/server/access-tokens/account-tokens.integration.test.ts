@@ -1,7 +1,7 @@
 import { afterAll, describe, expect } from 'vitest'
 import { handleTokenCreateSignedIn } from '~/server/access-tokens/actions'
 import { MAX_ACCESS_TOKENS } from '~/server/access-tokens/store'
-import { handleMe } from '~/server/auth'
+import { handleMe, sessionCookieName } from '~/server/auth'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { recordAttempt } from '~/server/login-attempts'
@@ -14,7 +14,7 @@ import { it, raw } from '../../../support/server/db-test'
 import { viaProxy } from '../../../support/server/requests'
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
+const cookieName = sessionCookieName()
 const PASSWORD = 'a long enough passphrase for tests'
 const IP = '198.51.100.21'
 const CHEAP = { memory: 1024, passes: 1, parallelism: 1 }

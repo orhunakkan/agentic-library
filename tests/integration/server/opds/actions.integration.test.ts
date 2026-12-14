@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { afterAll, describe, expect } from 'vitest'
 import { handleAccount } from '~/server/account-actions'
+import { sessionCookieName } from '~/server/auth'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { recordAttempt } from '~/server/login-attempts'
@@ -15,7 +16,7 @@ import { createUser } from '~/server/users'
 import { it, raw } from '../../../support/server/db-test'
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
+const cookieName = sessionCookieName()
 const PASSWORD = 'a long enough passphrase for tests'
 const CHEAP = { memory: 1024, passes: 1, parallelism: 1 }
 

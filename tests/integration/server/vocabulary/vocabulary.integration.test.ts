@@ -3,7 +3,7 @@ import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
@@ -12,8 +12,6 @@ vi.mock('~/server/db', async (importOriginal) => {
 
 import { type BookRef, refFor } from '~/server/books/ref'
 import { bookFlashcardsState } from '~/server/flashcards/page'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { deleteBook, finishImport, startImport, storeChapter } from '~/server/user-books'
 import { handleVocabularyForm, handleWordChange, handleWordSave } from '~/server/vocabulary/actions'
 import { bookVocabularyState, vocabularyBooksState } from '~/server/vocabulary/page'
@@ -33,15 +31,12 @@ afterAll(async () => {
 })
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 const PRIDE: BookRef = refFor('pride-and-prejudice')
 
 let users = 0
 async function signedIn() {
   const user = await testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(db(), user.id) }
 }
 
 async function privateBook(userId: number, title = 'Notes', language = 'en') {

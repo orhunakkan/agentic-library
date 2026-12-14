@@ -3,12 +3,10 @@ import { handleAccount } from '~/server/account-actions'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { choosableLocales, rootContextFor } from '~/server/i18n/locale'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { getUserLocale, type Role, setUserLocale } from '~/server/users'
 import { it, raw } from '../../../support/server/db-test'
 import { PASSWORD_HASH } from '../../../support/server/user-rows'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 /** The real queries, with `getUserLocale` watched, to show a page never asks for the account's locale apart. */
 vi.mock('~/server/users', async (importOriginal) => {
@@ -17,7 +15,6 @@ vi.mock('~/server/users', async (importOriginal) => {
 })
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 
 afterAll(async () => {
   await closeDb()
@@ -25,9 +22,7 @@ afterAll(async () => {
 
 async function signedIn(role: Role = 'member') {
   const user = await testUser(getDb(), 'reader', PASSWORD_HASH, role)
-  const token = newSessionToken()
-  await createSession(getDb(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(getDb(), user.id) }
 }
 
 const page = (headers: Record<string, string>) => new Request(`${origin}/`, { headers })

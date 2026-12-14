@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, vi } from 'vitest'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
@@ -8,7 +8,6 @@ vi.mock('~/server/db', async (importOriginal) => {
 })
 
 import { addRepo, refreshRepo, removeRepo } from '~/client/features/github-repos/repos-client'
-import { sessionCookieName } from '~/server/auth'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { handleRepoAction, handleRepoAdd, reposState } from '~/server/github-repos/actions'
@@ -17,8 +16,6 @@ import { resetGitHub } from '~/server/github-repos/github'
 import { resetTrees } from '~/server/github-repos/trees'
 import { EMPTY_COMMIT } from '~/server/github-repos/view'
 import { REPO_ADD_LIMIT, REPO_REFRESH_LIMIT } from '~/server/rate-limit'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { MAX_REPOS } from '~/shared/github-repos/contract'
 import { MOVING_FIRST, MOVING_SECOND, SAMPLE_COMMIT } from '../../../stubs/github/fixture'
 import { githubStubFetch, githubStubState, resetGitHubStub } from '../../../stubs/github-stub'
@@ -27,7 +24,6 @@ import { spend } from '../../../support/server/quota'
 
 const db = () => getDb()
 const origin = getConfig().appOrigin
-const cookieName = sessionCookieName()
 const NOWHERE = '6f1c0000-0000-4000-8000-000000000000'
 const SAMPLE = 'https://github.com/folio-test/sample'
 const MOVING = 'https://github.com/folio-test/moving'
@@ -50,9 +46,7 @@ let users = 0
  */
 async function signedIn(signedOut = false) {
   const user = await testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  const cookie = `${cookieName}=${token}`
+  const cookie = await sessionCookie(db(), user.id)
   const github = { fetch: githubStubFetch }
   vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
     const headers = new Headers(init.headers)

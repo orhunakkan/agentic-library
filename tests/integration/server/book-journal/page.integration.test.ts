@@ -5,7 +5,7 @@ import { privateBookSlug } from '~/shared/content/book-slug'
 import { readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
 import { privateRef } from '../../../support/server/refs'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
@@ -16,8 +16,6 @@ import { handleJournalForm } from '~/server/book-journal/actions'
 import { journalPageState, journalSummaryState } from '~/server/book-journal/page'
 import { addEntry, saveBookNote } from '~/server/book-journal/store'
 import { refFor } from '~/server/books/ref'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { BOOK_NOTE_MAX, ENTRY_MAX, MAX_ENTRIES_PER_BOOK } from '~/shared/book-journal/limits'
 import { dayIn } from '~/shared/reading-stats/days'
 import { brokenPool } from '../../../support/server/broken-db'
@@ -29,15 +27,12 @@ afterAll(async () => {
 })
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 const PROPHET = refFor('the-prophet')
 
 let users = 0
 async function signedIn() {
   const user = await testUser(db(), `journal-${++users}`, null)
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(db(), user.id) }
 }
 
 const page = (cookie: string | null, book?: string) =>

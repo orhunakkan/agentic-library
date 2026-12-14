@@ -5,7 +5,7 @@ import { privateBookSlug } from '~/shared/content/book-slug'
 import { NO_DETAILS } from '~/shared/import/details.ts'
 import { it, raw } from '../../../support/server/db-test'
 import { privateRef } from '../../../support/server/refs'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
@@ -13,8 +13,6 @@ vi.mock('~/server/db', async (importOriginal) => {
 })
 
 import { type BookRef, refFor, slugOf } from '~/server/books/ref'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { handleSync } from '~/server/sync/actions'
 import { newPlaceCache, placeForRead, resolveEpisode, resolvePlace } from '~/server/sync/places'
 import { readingPlaceState, syncState } from '~/server/sync/read'
@@ -273,15 +271,12 @@ describe('loadOutlines', () => {
 })
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
 
 async function signedIn() {
   const user = await newUser()
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(db(), user.id) }
 }
 
 const post = (cookie: string | null, body: unknown, headers: Record<string, string> = {}) =>

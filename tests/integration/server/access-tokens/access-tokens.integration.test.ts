@@ -8,7 +8,7 @@ import { readAccount } from '~/server/account-data/store'
 import { handleNewUser, handleUserChange } from '~/server/admin/actions'
 import { deleteAccount, setDisabledGuarded } from '~/server/admin/store'
 import { handleAsk } from '~/server/ask/ask'
-import { handleMe, sessionForRequest } from '~/server/auth'
+import { handleMe, sessionCookieName, sessionForRequest } from '~/server/auth'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb, isDatabaseConfigured } from '~/server/db'
 import { createToken, resetPassword } from '~/server/email/store'
@@ -33,7 +33,7 @@ vi.mock('~/server/db.ts', async (importOriginal) => {
 })
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
+const cookieName = sessionCookieName()
 const PASSWORD = 'a long enough passphrase for tests'
 const IP = '198.51.100.9'
 const CHEAP = { memory: 1024, passes: 1, parallelism: 1 }

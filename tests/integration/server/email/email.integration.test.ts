@@ -12,13 +12,12 @@ import type { CapturedMail } from '~/server/mail/capture'
 import { hashPassword } from '~/server/passwords'
 import { EMAIL_VERIFY_LIMIT } from '~/server/rate-limit'
 import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { createUser, findUserById } from '~/server/users'
 import { it, raw } from '../../../support/server/db-test'
+import { sessionCookie } from '../../../support/server/users'
 
 const config = getConfig()
 const origin = config.appOrigin
-const cookieName = config.cookieSecure ? '__Host-session' : 'session'
 const PASSWORD = 'the reader’s own long password'
 const FROM = 'Folio <no-reply@folio.test>'
 let dir = ''
@@ -49,9 +48,7 @@ const firstToken = (email: string) => tokenIn(mailTo(email)[0]?.text ?? '')
 
 async function signedIn(username = 'ann') {
   const user = await createUser(getDb(), username, await hashPassword(PASSWORD), 'member')
-  const token = newSessionToken()
-  await createSession(getDb(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(getDb(), user.id) }
 }
 
 const form = (

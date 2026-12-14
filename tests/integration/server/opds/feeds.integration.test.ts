@@ -12,8 +12,7 @@ import { handleOpdsCover, handleOpdsDownload } from '~/server/opds/files'
 import { createOpdsKey, revokeOpdsKey } from '~/server/opds/keys'
 import { takePace } from '~/server/pace'
 import { BOOK_DOWNLOAD_LIMIT } from '~/server/rate-limit'
-import { hashToken, newOpdsKey, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
+import { hashToken, newOpdsKey } from '~/server/security'
 import { readEpub } from '~/shared/import/epub'
 import { sniffImage } from '~/shared/import/image'
 import { OPDS_ACQUISITION, OPDS_NAVIGATION } from '~/shared/opds/atom'
@@ -21,7 +20,7 @@ import { readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
 import { fillPace } from '../../../support/server/pace'
 import { spend } from '../../../support/server/quota'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 afterAll(async () => {
   await closeDb()
@@ -114,10 +113,7 @@ describe('signing in to /opds', () => {
 
   it('doesn’t take the session cookie', async () => {
     const ada = await reader()
-    const token = newSessionToken()
-    await createSession(db(), { tokenHash: hashToken(token), userId: ada.id, ip: null, userAgent: 'test' })
-    const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
-    const response = await handleOpdsRoot(get('/opds', undefined, { cookie: `${cookieName}=${token}` }))
+    const response = await handleOpdsRoot(get('/opds', undefined, { cookie: await sessionCookie(db(), ada.id) }))
     expect(response.status).toBe(401)
   })
 

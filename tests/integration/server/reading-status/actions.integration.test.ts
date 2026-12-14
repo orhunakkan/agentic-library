@@ -4,7 +4,7 @@ import { closeDb, getDb } from '~/server/db'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
@@ -13,8 +13,6 @@ vi.mock('~/server/db', async (importOriginal) => {
 
 import { handleReadingStatus } from '~/server/reading-status/actions'
 import { statusState } from '~/server/reading-status/read'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { brokenPool } from '../../../support/server/broken-db'
 
 const db = () => getDb()
@@ -24,15 +22,12 @@ afterAll(async () => {
 })
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 const PRIDE = 'pride-and-prejudice'
 
 let users = 0
 async function signedIn() {
   const user = await testUser(db(), `status-reader-${++users}`, null)
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(db(), user.id) }
 }
 
 const post = (cookie: string | null, body: unknown) =>

@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, vi } from 'vitest'
 import { it } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
@@ -14,8 +14,6 @@ import { closeDb, getDb } from '~/server/db'
 import { handleTranslate, handleWordLookup } from '~/server/lookup/actions'
 import { resetWikimedia } from '~/server/lookup/wikimedia'
 import { TRANSLATE_LIMIT, WORD_LOOKUP_LIMIT } from '~/server/rate-limit'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
 import { STUB_TERMS, wikimediaStub } from '../../../stubs/wikimedia-stub'
 import { brokenPool } from '../../../support/server/broken-db'
@@ -23,7 +21,6 @@ import { spend } from '../../../support/server/quota'
 
 const db = () => getDb()
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 const BOOK = 'pride-and-prejudice'
 const anthropicKey = (ending = '0000') => `sk-ant-test-valid-${'x'.repeat(16)}${ending}`
 
@@ -52,10 +49,8 @@ let users = 0
  */
 async function signedIn({ signedOut = false, keyEnding = '0000' as string | null } = {}) {
   const user = await testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
   if (keyEnding !== null) await saveKey(db(), user.id, 'anthropic', anthropicKey(keyEnding))
-  const cookie = `${cookieName}=${token}`
+  const cookie = await sessionCookie(db(), user.id)
   vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
     const headers = new Headers(init.headers)
     headers.set('origin', origin)

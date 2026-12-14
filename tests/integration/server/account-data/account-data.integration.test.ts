@@ -12,24 +12,20 @@ vi.mock('~/server/db', async (importOriginal) => {
 import { handleAccountExport } from '~/server/account-data/handler'
 import { readAccount } from '~/server/account-data/store'
 import { EXPORT_LIMIT } from '~/server/rate-limit'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { brokenPool } from '../../../support/server/broken-db'
 import { spend } from '../../../support/server/quota'
 import { KEY_CIPHERTEXT, mailToken, PASSWORD_HASH, userWithEveryRow } from '../../../support/server/user-rows'
+import { sessionCookie } from '../../../support/server/users'
 
 afterAll(async () => {
   await closeDb()
 })
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 
 async function signedIn(username = 'ada') {
   const user = await userWithEveryRow(raw, username)
-  const token = newSessionToken()
-  await createSession(getDb(), { tokenHash: hashToken(token), userId: user.userId, ip: null, userAgent: 'test' })
-  return { ...user, cookie: `${cookieName}=${token}` }
+  return { ...user, cookie: await sessionCookie(getDb(), user.userId) }
 }
 
 const download = (cookie: string | null) =>

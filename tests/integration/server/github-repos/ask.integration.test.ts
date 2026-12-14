@@ -1,7 +1,6 @@
 import { afterAll, beforeEach, describe, expect } from 'vitest'
 import { saveEndpoint } from '~/server/ai-endpoint/store'
 import { saveKey } from '~/server/api-keys'
-import { sessionCookieName } from '~/server/auth'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { handleRepoAsk } from '~/server/github-repos/ask'
@@ -11,8 +10,6 @@ import { addRepo, markGone } from '~/server/github-repos/store'
 import { resetTrees } from '~/server/github-repos/trees'
 import { EMPTY_COMMIT } from '~/server/github-repos/view'
 import { ASK_LIMIT, REPO_VIEW_LIMIT } from '~/server/rate-limit'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { setAiModel } from '~/server/users'
 import { anthropicStub } from '../../../stubs/anthropic-stub'
 import { MOVING_FIRST, SAMPLE_COMMIT } from '../../../stubs/github/fixture'
@@ -21,7 +18,7 @@ import { openAiKey, openAiStub } from '../../../stubs/openai-stub'
 import { it, raw } from '../../../support/server/db-test'
 import { fillPace } from '../../../support/server/pace'
 import { spend } from '../../../support/server/quota'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 const db = () => getDb()
 
@@ -36,7 +33,6 @@ beforeEach(() => {
 })
 
 const origin = getConfig().appOrigin
-const cookieName = sessionCookieName()
 const anthropicKey = `sk-ant-test-valid-${'x'.repeat(16)}0000`
 
 /** A fetch for the AI providers that keeps each body sent, so a test can read what went out. */
@@ -53,14 +49,12 @@ function providers() {
 let users = 0
 async function reader({ key = 'anthropic' as 'anthropic' | 'openai' | null } = {}) {
   const user = await testUser(db(), `repo-asker-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
   if (key === 'anthropic') await saveKey(db(), user.id, 'anthropic', anthropicKey)
   if (key === 'openai') {
     await saveKey(db(), user.id, 'openai', openAiKey())
     await setAiModel(db(), user.id, 'gpt-6-luna')
   }
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(db(), user.id) }
 }
 
 /** Saves a fixture repository for `userId` at `commit`, as adding it would, without asking GitHub. */

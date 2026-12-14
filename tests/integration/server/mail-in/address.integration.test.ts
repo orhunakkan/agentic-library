@@ -4,23 +4,18 @@ import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { getAddress, mailAddressText, makeAddress, removeAddress } from '~/server/mail-in/address'
 import { handleMailIn } from '~/server/mail-in/receive'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { origin } from '../../../support/server/api'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 const config = getConfig()
 const SECRET = 'a-mail-route-secret-of-at-least-32-characters'
 const DOMAIN = 'in.folio.test'
-const cookieName = config.cookieSecure ? '__Host-session' : 'session'
 let users = 0
 
 async function signedIn() {
   const user = await testUser(getDb(), `reader-${++users}`, null)
-  const token = newSessionToken()
-  await createSession(getDb(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { userId: user.id, cookie: `${cookieName}=${token}` }
+  return { userId: user.id, cookie: await sessionCookie(getDb(), user.id) }
 }
 
 const form = (cookie: string | null, fields: Record<string, string>) =>

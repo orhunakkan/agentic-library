@@ -6,6 +6,7 @@ vi.mock('~/server/readwise/schedule', () => ({ scheduleReadwisePush: vi.fn(), ca
 import { handleAccount, handleApiKeys } from '~/server/account-actions'
 import { deleteKey, getKeyStatuses, rotateKeys, saveKey, withApiKey } from '~/server/api-keys'
 import { recordEvent } from '~/server/audit'
+import { sessionCookieName } from '~/server/auth'
 import { getConfig, type Kek, kekId } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import {
@@ -49,12 +50,12 @@ import { it, raw } from '../../support/server/db-test'
 import { spend } from '../../support/server/quota'
 import { viaProxy } from '../../support/server/requests'
 import { PASSWORD_HASH } from '../../support/server/user-rows'
-import { testUser } from '../../support/server/users'
+import { sessionCookie, testUser } from '../../support/server/users'
 
 const db = () => getDb()
 const KEY = 'sk-ant-api03-a-test-key-that-is-long-enough-0001'
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
+const cookieName = sessionCookieName()
 
 afterAll(async () => {
   await closeDb()
@@ -71,9 +72,7 @@ async function newSession(userId: number) {
 
 async function signedIn() {
   const user = await newUser()
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(db(), user.id) }
 }
 
 describe('users', () => {
@@ -929,9 +928,7 @@ describe('deleting your own account', () => {
 
   async function signedIn(username = 'leaver', role: 'admin' | 'member' = 'member') {
     const user = await testUser(db(), username, await hashPassword(PASSWORD), role)
-    const token = newSessionToken()
-    await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-    return { user, cookie: `${cookieName}=${token}` }
+    return { user, cookie: await sessionCookie(db(), user.id) }
   }
 
   const post = (cookie: string, current: string, headers: Record<string, string> = {}) =>
@@ -1045,9 +1042,7 @@ describe('unlinking single sign-on', () => {
 
   it('refuses to unlink single sign-on from an account with no password, even one with a passkey', async () => {
     const user = await testUser(db(), 'ssoonly', null)
-    const token = newSessionToken()
-    await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-    const cookie = `${cookieName}=${token}`
+    const cookie = await sessionCookie(db(), user.id)
     await linkIdentity(db(), { userId: user.id, issuer: ISSUER, subject: 'sub', email: null, via: 'account' })
     expect((await unlink(cookie)).headers.get('location')).toBe('/account?error=sso-last-way-in#sso')
     expect(await identitiesOf(db(), user.id)).toHaveLength(1)

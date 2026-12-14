@@ -19,8 +19,6 @@ import { applyMatch, newCover, readCover, removeCover, saveDetails, setCover } f
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { LOOKUP_LIMIT } from '~/server/rate-limit'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { deleteBook, finishImport, listBooks, loadBookPage, startImport, storeChapter } from '~/server/user-books'
 import { NO_DETAILS } from '~/shared/import/details'
 import { sniffImage } from '~/shared/import/image'
@@ -29,7 +27,7 @@ import { openLibraryStub, STUB_COVERS, STUB_TITLES } from '../../../stubs/open-l
 import { brokenPool } from '../../../support/server/broken-db'
 import { forgetTurns, turnAt } from '../../../support/server/pace'
 import { spend } from '../../../support/server/quota'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 const db = () => getDb()
 
@@ -194,13 +192,8 @@ describe('the store', () => {
 })
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 
-async function signIn(userId: number) {
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId, ip: null, userAgent: 'test' })
-  return `${cookieName}=${token}`
-}
+const signIn = (userId: number) => sessionCookie(db(), userId)
 
 const upload = (cookie: string | null, id: string, bytes: Uint8Array<ArrayBuffer>, type = 'image/jpeg', query = '') =>
   handleCoverUpload(

@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, vi } from 'vitest'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 vi.mock('~/server/repository', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/repository')>()
@@ -13,8 +13,6 @@ import { openBook } from '~/server/books/book'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { loadBook } from '~/server/repository'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { handleSpeak, keyVoicesState, speechVoicesState } from '~/server/speech/actions'
 import { charactersSince, KEEP_DAYS, recordUsage, usageLast30Days, usageSince } from '~/server/speech/store'
 import { finishImport, startImport, storeChapter } from '~/server/user-books'
@@ -52,7 +50,6 @@ beforeEach(async () => {
 })
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 const BOOK = 'pride-and-prejudice'
 const VOICE = 'StubVoiceAria01'
 
@@ -71,10 +68,8 @@ let users = 0
 /** A plain member: no grant and no subscription, so every case shows ElevenLabs voices work for any account with a key. */
 async function reader({ key = elevenLabsKey() as string | null } = {}) {
   const user = await testUser(db(), `reader-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
   if (key) await saveKey(db(), user.id, 'elevenlabs', key)
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(db(), user.id) }
 }
 
 async function privateBook(userId: number, ready = true) {

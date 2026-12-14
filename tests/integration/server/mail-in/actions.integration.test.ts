@@ -6,24 +6,19 @@ import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { handleMailDiscard, handleMailFile, handleMailOpen, myBooksMail } from '~/server/mail-in/actions'
 import { makeAddress } from '~/server/mail-in/address'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { listArticles } from '~/server/user-books'
 import { origin } from '../../../support/server/api'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 const config = getConfig()
-const cookieName = config.cookieSecure ? '__Host-session' : 'session'
 const NEWSLETTER = `<h1>On slow reading</h1><p>Read a page a day.</p>
 <img src="https://weekly.example/p.png"><img src="/relative.png"><img src="cid:logo@weekly">`
 let users = 0
 
 async function signedIn() {
   const user = await testUser(getDb(), `reader-${++users}`, null)
-  const token = newSessionToken()
-  await createSession(getDb(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { userId: user.id, cookie: `${cookieName}=${token}` }
+  return { userId: user.id, cookie: await sessionCookie(getDb(), user.id) }
 }
 
 const post = (path: string, cookie: string | null, body: unknown) =>

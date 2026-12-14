@@ -9,11 +9,9 @@ import {
   repoHighlightsState,
 } from '~/server/repo-highlights/actions'
 import { createRepoHighlight } from '~/server/repo-highlights/store'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import type { RepoHighlightView } from '~/shared/github-repos/highlights'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 const db = () => getDb()
 
@@ -22,7 +20,6 @@ afterAll(async () => {
 })
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 const COMMIT = '1'.repeat(40)
 const NEWER = '2'.repeat(40)
 
@@ -45,10 +42,8 @@ async function savedRepo(userId: number, githubId = 1001, name = 'sample') {
 let users = 0
 async function reader() {
   const user = await testUser(db(), `repo-hl-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
   const repo = await savedRepo(user.id)
-  return { user, cookie: `${cookieName}=${token}`, repo }
+  return { user, cookie: await sessionCookie(db(), user.id), repo }
 }
 
 const post = (path: string, cookie: string | null, body: unknown) =>

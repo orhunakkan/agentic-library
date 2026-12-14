@@ -4,7 +4,7 @@ import { closeDb, getDb } from '~/server/db'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
@@ -13,8 +13,6 @@ vi.mock('~/server/db', async (importOriginal) => {
 
 import { askSetup } from '~/server/ask/setup'
 import { handleAskHistorySetting, handleAskThreads } from '~/server/ask-threads/actions'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { THREAD_TURNS_MAX } from '~/shared/ask/thread'
 import { brokenPool } from '../../../support/server/broken-db'
 
@@ -25,15 +23,12 @@ afterAll(async () => {
 })
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 
 let users = 0
 async function signedIn({ keep = true } = {}) {
   const user = await testUser(db(), `asker-${++users}`, null)
   if (keep) await raw`update users set keep_ask_history = true where id = ${user.id}`
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(db(), user.id) }
 }
 
 const post = (path: string, cookie: string | null, body: unknown) =>

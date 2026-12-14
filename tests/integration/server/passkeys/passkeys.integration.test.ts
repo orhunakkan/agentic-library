@@ -34,8 +34,8 @@ import {
 import { toPasskeyView } from '~/server/passkeys/view'
 import { hashPassword } from '~/server/passwords'
 import { RESET_ACCOUNT_LIMIT } from '~/server/rate-limit'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession, findSession } from '~/server/sessions'
+import { hashToken } from '~/server/security'
+import { findSession } from '~/server/sessions'
 import { createUser, type Role, type User } from '~/server/users'
 import {
   type AuthenticationCredentialJSON,
@@ -47,10 +47,10 @@ import {
 import { SoftAuthenticator, strayKey } from '../../../support/server/authenticator'
 import { brokenPool } from '../../../support/server/broken-db'
 import { viaProxy } from '../../../support/server/requests'
+import { sessionCookie } from '../../../support/server/users'
 
 const config = getConfig()
 const origin = config.appOrigin
-const cookieName = config.cookieSecure ? '__Host-session' : 'session'
 const PASSWORD = 'the reader’s own long password'
 const CHROME_MAC =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36'
@@ -80,9 +80,7 @@ function mailTo(to: string): CapturedMail[] {
 
 async function signedIn(username = 'ann', role: Role = 'member'): Promise<{ user: User; cookie: string }> {
   const user = await createUser(getDb(), username, hash, role)
-  const token = newSessionToken()
-  await createSession(getDb(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(getDb(), user.id) }
 }
 
 const post = (path: string, cookie: string | null, body: unknown, headers: Record<string, string> = {}) =>

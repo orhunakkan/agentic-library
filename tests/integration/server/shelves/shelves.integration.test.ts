@@ -4,7 +4,7 @@ import { closeDb, getDb } from '~/server/db'
 import { NO_DETAILS } from '~/shared/import/details.ts'
 import { it, raw } from '../../../support/server/db-test'
 import { privateRef } from '../../../support/server/refs'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
@@ -14,8 +14,7 @@ vi.mock('~/server/db', async (importOriginal) => {
 import type { TokenScope } from '~/server/access-tokens/input.ts'
 import { createAccessToken } from '~/server/access-tokens/store.ts'
 import { type BookRef, refFor, slugOf } from '~/server/books/ref'
-import { hashToken, newAccessToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
+import { hashToken, newAccessToken } from '~/server/security'
 import { handleShelfBook, handleShelfChange, handleShelfCreate, shelvesState } from '~/server/shelves/actions'
 import {
   createShelf,
@@ -390,13 +389,10 @@ describe('the view', () => {
 
 describe('the endpoints', () => {
   const origin = getConfig().appOrigin
-  const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 
   async function signedIn() {
     const user = await newUser()
-    const token = newSessionToken()
-    await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-    return { user, cookie: `${cookieName}=${token}` }
+    return { user, cookie: await sessionCookie(db(), user.id) }
   }
 
   const post = (path: string, cookie: string | null, body: unknown, headers: Record<string, string> = {}) =>

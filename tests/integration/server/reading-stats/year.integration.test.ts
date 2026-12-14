@@ -6,15 +6,13 @@ import { statsState } from '~/server/reading-stats/read'
 import { activeYears, saveTime, yearHighlights } from '~/server/reading-stats/store'
 import { yearReviewState } from '~/server/reading-stats/year'
 import { finishBook, readAgain, unfinish } from '~/server/reading-status/store'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { deleteBook, finishImport, startImport, storeChapter } from '~/server/user-books'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { NO_DETAILS } from '~/shared/import/details.ts'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { dayIn } from '~/shared/reading-stats/days'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 const db = () => getDb()
 
@@ -26,7 +24,6 @@ let users = 0
 const newUser = () => testUser(db(), `year-${++users}`, '$argon2id$v=19$m=1024,t=1,p=1$c2FsdA$aGFzaA', 'member')
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 const PRIDE = 'pride-and-prejudice'
 const THIS_YEAR = Number(dayIn(new Date(), 'UTC').slice(0, 4))
 const LAST_YEAR = THIS_YEAR - 1
@@ -34,9 +31,7 @@ const LAST_YEAR = THIS_YEAR - 1
 async function signedIn(zone: string | null = null) {
   const user = await newUser()
   if (zone) await raw`update users set time_zone = ${zone} where id = ${user.id}`
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(db(), user.id) }
 }
 
 async function privateBook(userId: number, title: string): Promise<string> {

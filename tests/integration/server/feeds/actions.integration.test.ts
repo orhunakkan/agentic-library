@@ -7,11 +7,9 @@ import { closeDb, getDb } from '~/server/db'
 import { feedState, handleFeedFollow, handleFeedForm, handleFeedItems } from '~/server/feeds/actions'
 import { listNewItems } from '~/server/feeds/store'
 import { FEED_FOLLOW_LIMIT } from '~/server/rate-limit'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { MAX_FEEDS } from '~/shared/feeds/contract'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 type Handler = (req: IncomingMessage, res: ServerResponse) => void
 const routes = new Map<string, Handler>()
@@ -50,14 +48,11 @@ beforeEach(() => {
 })
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 let users = 0
 
 async function signedIn() {
   const user = await testUser(getDb(), `follower-${++users}`, null)
-  const token = newSessionToken()
-  await createSession(getDb(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { userId: user.id, cookie: `${cookieName}=${token}` }
+  return { userId: user.id, cookie: await sessionCookie(getDb(), user.id) }
 }
 
 const post = (path: string, cookie: string | null, body: unknown) =>

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterAll, describe, expect, vi } from 'vitest'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 vi.mock('~/server/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db')>()
@@ -21,8 +21,6 @@ import {
 } from '~/server/book-images/store'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { deleteBook, finishImport, loadBookPage, startImport, storeChapter } from '~/server/user-books'
 import { NO_DETAILS } from '~/shared/import/details'
 import { sniffImage } from '~/shared/import/image'
@@ -154,13 +152,8 @@ describe('the store', () => {
 })
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 
-async function signIn(userId: number) {
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId, ip: null, userAgent: 'test' })
-  return `${cookieName}=${token}`
-}
+const signIn = (userId: number) => sessionCookie(db(), userId)
 
 const json = (cookie: string | null, body: unknown, extra = {}) =>
   new Request(`${origin}/account/books/new`, {

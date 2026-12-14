@@ -3,12 +3,10 @@ import { ebookChoices, pairAudiobook, pairedAudiobook, pairedEbook, unpairAudiob
 import { handleBookForm } from '~/server/book-details/actions'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { deleteBook } from '~/server/user-books'
 import { readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 const db = () => getDb()
 
@@ -172,13 +170,8 @@ describe('ebookChoices', () => {
 })
 
 const origin = getConfig().appOrigin
-const cookieName = getConfig().cookieSecure ? '__Host-session' : 'session'
 
-async function signIn(userId: number) {
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId, ip: null, userAgent: 'test' })
-  return `${cookieName}=${token}`
-}
+const signIn = (userId: number) => sessionCookie(db(), userId)
 
 const post = (cookie: string | null, id: string, fields: Record<string, string>) =>
   handleBookForm(

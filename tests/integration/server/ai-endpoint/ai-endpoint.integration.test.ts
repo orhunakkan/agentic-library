@@ -7,19 +7,16 @@ import { canUse, getKeyStatuses, saveKey, withApiKey } from '~/server/api-keys'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { API_KEY_LIMIT } from '~/server/rate-limit'
-import { hashToken, newSessionToken } from '~/server/security'
-import { createSession } from '~/server/sessions'
 import { getAiModel, setAiModel } from '~/server/users'
 import { type CompatibleStub, STUB_ENDPOINT_KEY, startCompatibleStub } from '../../../stubs/compatible-stub'
 import { it, raw } from '../../../support/server/db-test'
 import { spend } from '../../../support/server/quota'
 import { PASSWORD_HASH } from '../../../support/server/user-rows'
-import { testUser } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 const db = () => getDb()
 const config = getConfig()
 const origin = config.appOrigin
-const cookieName = config.cookieSecure ? '__Host-session' : 'session'
 
 let stub: CompatibleStub
 beforeAll(async () => {
@@ -41,9 +38,7 @@ const host = () => new URL(stub.base).host
 
 async function signedIn() {
   const user = await testUser(db(), 'local', PASSWORD_HASH)
-  const token = newSessionToken()
-  await createSession(db(), { tokenHash: hashToken(token), userId: user.id, ip: null, userAgent: 'test' })
-  return { user, cookie: `${cookieName}=${token}` }
+  return { user, cookie: await sessionCookie(db(), user.id) }
 }
 
 const post = (cookie: string, body: Record<string, string>) =>
