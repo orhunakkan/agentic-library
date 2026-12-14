@@ -173,3 +173,29 @@ describe('passageSnippet', () => {
     expect(passageSnippet('', 'anything')).toEqual([])
   })
 })
+
+describe('words with combining marks', () => {
+  const marked = (snippet: { text: string; hit: boolean }[]) =>
+    snippet.map((part) => (part.hit ? `[${part.text}]` : part.text)).join('')
+  /** "résumé" stored decomposed, as e followed by a combining acute accent. */
+  const resume = 'résumé'.normalize('NFD')
+
+  it('keeps a decomposed accent inside its word, so a passage marks it', () => {
+    expect(marked(passageSnippet(`First block.\n\nHer ${resume} was long.`, 'resume'))).toBe(
+      `Her [${resume}] was long.`,
+    )
+  })
+
+  it('marks a word written with vowel signs, as Hindi is', () => {
+    expect(marked(passageSnippet('पहला।\n\nमैं हिन्दी पढ़ता हूँ', 'हिन्दी'))).toBe('मैं [हिन्दी] पढ़ता हूँ')
+  })
+
+  it('finds a decomposed word inside one book', () => {
+    const book: ChapterBook = {
+      kind: 'chapter',
+      slug: 'cv',
+      chapters: [{ id: 'ch_1', slug: 'one', title: 'One', pages: [`<p>Her ${resume} was long.</p>`] }],
+    }
+    expect(searchBook(book, 'resume was').map((hit) => marked(hit.snippet))).toEqual([`Her [${resume}] [was] long.`])
+  })
+})

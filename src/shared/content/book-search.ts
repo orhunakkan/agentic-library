@@ -50,7 +50,8 @@ function* paragraphs(
   }
 }
 
-const WORD = /[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu
+/** A word: a letter or digit, then letters, combining marks (a decomposed accent, an Indic vowel sign), digits, ' and -. */
+const WORD = /[\p{L}\p{N}][\p{L}\p{M}\p{N}'’-]*/gu
 
 interface Token {
   start: number
