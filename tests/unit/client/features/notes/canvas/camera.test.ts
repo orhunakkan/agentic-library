@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  type CameraSpace,
   clampCamera,
   FIT,
   MAX_ZOOM,
   MIN_ZOOM,
+  NOTE_PAGE,
   panBy,
   visibleBox,
   ZOOM_STEP,
@@ -99,5 +101,46 @@ describe('visibleBox', () => {
       maxX: 1000 + PAGE_WIDTH / 4,
       maxY: 2000 + PAGE_HEIGHT / 4,
     })
+  })
+})
+
+describe('a camera over another space', () => {
+  /** A picture 400 by 300 units that zooms to 600%. */
+  const SPACE: CameraSpace = { width: 400, height: 300, maxZoom: 6 }
+  const pointAt = (
+    camera: { zoom: number; x: number; y: number },
+    [across, down]: [number, number],
+  ): [number, number] => [
+    camera.x + (across * SPACE.width) / camera.zoom,
+    camera.y + (down * SPACE.height) / camera.zoom,
+  ]
+
+  it('is the note page unless another is given', () => {
+    expect(NOTE_PAGE).toEqual({ width: PAGE_WIDTH, height: PAGE_HEIGHT, maxZoom: MAX_ZOOM })
+  })
+
+  it('clamps at each edge of the space and at its own deepest zoom', () => {
+    expect(clampCamera({ zoom: 2, x: -10, y: -10 }, SPACE)).toEqual({ zoom: 2, x: 0, y: 0 })
+    expect(clampCamera({ zoom: 2, x: 5000, y: 5000 }, SPACE)).toEqual({ zoom: 2, x: 200, y: 150 })
+    expect(clampCamera({ zoom: 9, x: 1000, y: 1000 }, SPACE)).toEqual({ zoom: 6, x: 400 - 400 / 6, y: 250 })
+    expect(clampCamera({ zoom: 5, x: 0, y: 0 }, SPACE).zoom).toBe(5)
+  })
+
+  it('zooms around an anchor past the note page’s 400%, keeping the point under it', () => {
+    const before = { zoom: 1.5, x: 20, y: 30 }
+    const anchor: [number, number] = [0.3, 0.6]
+    const after = zoomAround(before, 3, anchor, SPACE)
+    expect(after.zoom).toBe(4.5)
+    expect(pointAt(after, anchor)[0]).toBeCloseTo(pointAt(before, anchor)[0], 9)
+    expect(pointAt(after, anchor)[1]).toBeCloseTo(pointAt(before, anchor)[1], 9)
+    expect(zoomAround(before, 10, anchor, SPACE).zoom).toBe(6)
+  })
+
+  it('pans as far as the space’s edges', () => {
+    expect(panBy({ zoom: 2, x: 100, y: 100 }, 500, -500, SPACE)).toEqual({ zoom: 2, x: 200, y: 0 })
+  })
+
+  it('shows the part of the space in view', () => {
+    expect(visibleBox({ zoom: 4, x: 100, y: 50 }, SPACE)).toEqual({ minX: 100, minY: 50, maxX: 200, maxY: 125 })
   })
 })

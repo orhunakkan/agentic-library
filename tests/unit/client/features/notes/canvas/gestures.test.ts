@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FIT, MAX_ZOOM } from '~/client/features/notes/canvas/camera'
+import { type CameraSpace, FIT, MAX_ZOOM } from '~/client/features/notes/canvas/camera'
 import {
   fingersOf,
   frameAnchor,
@@ -136,5 +136,33 @@ describe('previewTransform', () => {
 
   it('is no transform at all when the cameras are the same', () => {
     expect(previewTransform({ zoom: 3, x: 10, y: 20 }, { zoom: 3, x: 10, y: 20 }, 700)).toBe('')
+  })
+})
+
+describe('gestures over another space', () => {
+  /** A picture 400 by 300 units that zooms to 600%, in a frame 800 by 600 pixels, so at 100% a pixel is half a unit. */
+  const SPACE: CameraSpace = { width: 400, height: 300, maxZoom: 6 }
+  const frame = { left: 0, top: 0, width: 800, height: 600 }
+  const at = (clientX: number, clientY: number) => ({ clientX, clientY })
+
+  it('pinches around the midpoint, keeping its point of the space under it, up to the space’s deepest zoom', () => {
+    const zoomed = pinchCamera(FIT, [at(350, 300), at(450, 300)], [at(250, 300), at(550, 300)], frame, SPACE)
+    expect(zoomed.zoom).toBe(3)
+    /** The midpoint, (400, 300), showed the space's (200, 150), and at 300% a pixel is a sixth of a unit. */
+    expect(zoomed.x).toBeCloseTo(200 - 400 / 6, 9)
+    expect(zoomed.y).toBeCloseTo(150 - 300 / 6, 9)
+    expect(pinchCamera(FIT, [at(350, 300), at(450, 300)], [at(0, 300), at(800, 300)], frame, SPACE).zoom).toBe(6)
+  })
+
+  it('pans by the wheel’s pixels over the zoom, in the space’s units', () => {
+    const camera = { zoom: 2, x: 100, y: 50 }
+    const pan = wheel(40, { deltaX: -20 })
+    /** At 200% on an 800-pixel frame over 400 units, a pixel is a quarter of a unit. */
+    expect(wheelCamera(camera, pan, frame, SPACE)).toEqual({ zoom: 2, x: 95, y: 60 })
+    expect(wheelCamera(camera, wheel(-300 * Math.log(10), { ctrlKey: true }), frame, SPACE)?.zoom).toBe(6)
+  })
+
+  it('previews a camera in the space’s units', () => {
+    expect(previewTransform(FIT, { zoom: 2, x: 100, y: 75 }, 800, SPACE)).toBe('translate(-400px, -300px) scale(2)')
   })
 })

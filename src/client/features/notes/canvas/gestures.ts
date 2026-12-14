@@ -1,5 +1,4 @@
-import { PAGE_WIDTH } from '~/shared/notes/page'
-import { type Camera, clampCamera, panBy, zoomAround } from './camera'
+import { type Camera, type CameraSpace, clampCamera, NOTE_PAGE, panBy, zoomAround } from './camera'
 
 /** Where the page's frame is on the screen, in CSS pixels. */
 export interface FrameRect {
@@ -31,25 +30,30 @@ export interface WheelInput {
 const LINE_PIXELS = 16
 
 /**
- * What a wheel does to a page's camera: the camera it moves to, with the event to be cancelled, or null to leave the
- * event to the browser.
+ * What a wheel does to a camera over a space, a note page unless another is given: the camera it moves to, with the
+ * event to be cancelled, or null to leave the event to the browser.
  *
  * - With Ctrl or ⌘ held, it zooms by e^(−deltaY / 300) around the pointer. Chrome, Edge and Firefox send a trackpad
  *   pinch this way. It always answers a camera, even at a limit, so the browser never zooms the document.
  * - Without them, while zoomed in, it pans by its deltas. At an edge, where the camera can't move, it answers null so
  *   the column scrolls on, and at 100% it answers null.
  */
-export function wheelCamera(camera: Camera, wheel: WheelInput, frame: FrameRect): Camera | null {
+export function wheelCamera(
+  camera: Camera,
+  wheel: WheelInput,
+  frame: FrameRect,
+  space: CameraSpace = NOTE_PAGE,
+): Camera | null {
   const perDelta = wheel.deltaMode === 1 ? LINE_PIXELS : wheel.deltaMode === 2 ? frame.height : 1
   const deltaX = wheel.deltaX * perDelta
   const deltaY = wheel.deltaY * perDelta
   if (wheel.ctrlKey || wheel.metaKey) {
-    return zoomAround(camera, Math.exp(-deltaY / 300), frameAnchor(frame, wheel.clientX, wheel.clientY))
+    return zoomAround(camera, Math.exp(-deltaY / 300), frameAnchor(frame, wheel.clientX, wheel.clientY), space)
   }
   if (camera.zoom <= 1) return null
-  const unitsPerPixel = PAGE_WIDTH / (frame.width * camera.zoom)
-  const next = panBy(camera, deltaX * unitsPerPixel, deltaY * unitsPerPixel)
-  const from = clampCamera(camera)
+  const unitsPerPixel = space.width / (frame.width * camera.zoom)
+  const next = panBy(camera, deltaX * unitsPerPixel, deltaY * unitsPerPixel, space)
+  const from = clampCamera(camera, space)
   return next.x === from.x && next.y === from.y ? null : next
 }
 
@@ -91,28 +95,43 @@ const midpoint = ([a, b]: ScreenPair) => [(a.clientX + b.clientX) / 2, (a.client
 const spread = ([a, b]: ScreenPair) => Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY)
 
 /**
- * The camera two fingers move a page to: from `start`, where they were `from`, to where they are now, `to`. The zoom
- * follows the distance between them, and the page point under their midpoint at the start stays under their midpoint.
+ * The camera two fingers move a space to, a note page unless another is given: from `start`, where they were `from`,
+ * to where they are now, `to`. The zoom follows the distance between them, and the space's point under their midpoint
+ * at the start stays under their midpoint.
  */
-export function pinchCamera(start: Camera, from: ScreenPair, to: ScreenPair, frame: FrameRect): Camera {
+export function pinchCamera(
+  start: Camera,
+  from: ScreenPair,
+  to: ScreenPair,
+  frame: FrameRect,
+  space: CameraSpace = NOTE_PAGE,
+): Camera {
   const before = spread(from)
-  const zoom = clampCamera({ ...start, zoom: before === 0 ? start.zoom : (start.zoom * spread(to)) / before }).zoom
+  const zoom = clampCamera(
+    { ...start, zoom: before === 0 ? start.zoom : (start.zoom * spread(to)) / before },
+    space,
+  ).zoom
   const [fromX, fromY] = midpoint(from)
   const [toX, toY] = midpoint(to)
-  const startUnits = PAGE_WIDTH / (frame.width * start.zoom)
-  const units = PAGE_WIDTH / (frame.width * zoom)
-  const pageX = start.x + (fromX - frame.left) * startUnits
-  const pageY = start.y + (fromY - frame.top) * startUnits
-  return clampCamera({ zoom, x: pageX - (toX - frame.left) * units, y: pageY - (toY - frame.top) * units })
+  const startUnits = space.width / (frame.width * start.zoom)
+  const units = space.width / (frame.width * zoom)
+  const pointX = start.x + (fromX - frame.left) * startUnits
+  const pointY = start.y + (fromY - frame.top) * startUnits
+  return clampCamera({ zoom, x: pointX - (toX - frame.left) * units, y: pointY - (toY - frame.top) * units }, space)
 }
 
 /**
  * The CSS transform, from the top left, that shows a canvas drawn at camera `shown` as it would be drawn at `next`, on
  * a frame `frameWidth` CSS pixels wide: how a pinch is shown while it moves, without drawing the page again.
  */
-export function previewTransform(shown: Camera, next: Camera, frameWidth: number): string {
+export function previewTransform(
+  shown: Camera,
+  next: Camera,
+  frameWidth: number,
+  space: CameraSpace = NOTE_PAGE,
+): string {
   if (shown.zoom === next.zoom && shown.x === next.x && shown.y === next.y) return ''
-  const pixelsPerUnit = (frameWidth * next.zoom) / PAGE_WIDTH
+  const pixelsPerUnit = (frameWidth * next.zoom) / space.width
   const moveX = (shown.x - next.x) * pixelsPerUnit
   const moveY = (shown.y - next.y) * pixelsPerUnit
   return `translate(${moveX}px, ${moveY}px) scale(${next.zoom / shown.zoom})`
