@@ -1293,6 +1293,21 @@ describe('Reader’s justified text', () => {
   )
 })
 
+describe('Reader at the largest type size', () => {
+  it.each([
+    ['a chapter’s page', { at: '/read/essays/history', content: longEssays }],
+    ['a printed page', { at: '/read/confessions/7', content: confessions }],
+  ] as const)('keeps %s from scrolling sideways at 44px on a phone', async (_, book) => {
+    withAppCss()
+    await page.viewport(PHONE.width, PHONE.height)
+    savePrefs({ fontSize: 44 })
+    await mountReader(book)
+    expect(document.documentElement.style.getPropertyValue('--reader-font-size')).toBe('44px')
+    expect(Number.parseFloat(getComputedStyle(page.getByTestId('reader-page').element()).fontSize)).toBe(44)
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
+  })
+})
+
 describe('Reader’s pictures', () => {
   it.each(SIZES)('opens a picture full size at %s width, and closes it again', async (_, { width, height }) => {
     await page.viewport(width, height)

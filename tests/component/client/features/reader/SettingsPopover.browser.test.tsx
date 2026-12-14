@@ -187,6 +187,15 @@ describe('SettingsPopover', () => {
     await expect.element(group('Theme').getByRole('radio', { name: 'Sepia' })).toBeChecked()
   })
 
+  it('steps up from 38px to 44px, and draws one segment of the size bar for each size', async () => {
+    const update = await openSettings({ prefs: { fontSize: 38 } })
+    await dialog.getByRole('button', { name: 'Increase font size' }).click()
+    expect(update).toHaveBeenLastCalledWith({ fontSize: 44 })
+    await expect.element(dialog.getByText('Font size 44 pixels')).toBeInTheDocument()
+    const bar = dialog.getByRole('button', { name: 'Increase font size' }).element().previousElementSibling
+    expect(bar?.children).toHaveLength(FONT_SIZES.length)
+  })
+
   it('steps the font size up and down one size at a time', async () => {
     const update = await openSettings({ prefs: { fontSize: 19 } })
     await dialog.getByRole('button', { name: 'Increase font size' }).click()
@@ -199,8 +208,8 @@ describe('SettingsPopover', () => {
     expect(update).toHaveBeenLastCalledWith({ fontSize: 19 })
   })
 
-  it('disables Increase font size at the largest size', async () => {
-    await openSettings({ prefs: { fontSize: FONT_SIZES[FONT_SIZES.length - 1] } })
+  it('disables Increase font size at the largest size, 44px', async () => {
+    await openSettings({ prefs: { fontSize: 44 } })
     await expect.element(dialog.getByRole('button', { name: 'Increase font size' })).toBeDisabled()
     await expect.element(dialog.getByRole('button', { name: 'Decrease font size' })).toBeEnabled()
   })

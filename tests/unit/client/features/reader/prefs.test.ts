@@ -173,15 +173,24 @@ describe('justify', () => {
 })
 
 describe('stepFontSize', () => {
-  it('moves in 2px steps from 15 to 27', () => {
-    expect(FONT_SIZES).toEqual([15, 17, 19, 21, 23, 25, 27])
+  it('moves in 2px steps from 15 to 27, then in larger ones up to 44', () => {
+    expect(FONT_SIZES).toEqual([15, 17, 19, 21, 23, 25, 27, 30, 34, 38, 44])
     expect(stepFontSize(19, 1)).toBe(21)
     expect(stepFontSize(19, -1)).toBe(17)
+    expect(stepFontSize(27, 1)).toBe(30)
+    expect(stepFontSize(38, 1)).toBe(44)
+    expect(stepFontSize(30, -1)).toBe(27)
   })
 
   it('stops at the bounds', () => {
-    expect(stepFontSize(27, 1)).toBe(27)
+    expect(stepFontSize(44, 1)).toBe(44)
     expect(stepFontSize(15, -1)).toBe(15)
+  })
+
+  it('keeps a saved size from the larger steps', () => {
+    expect(parsePrefs('{"fontSize":44}', LIGHT).fontSize).toBe(44)
+    expect(parsePrefs('{"fontSize":34}', LIGHT).fontSize).toBe(34)
+    expect(parsePrefs('{"fontSize":45}', LIGHT).fontSize).toBe(DEFAULT_PREFS.fontSize)
   })
 })
 

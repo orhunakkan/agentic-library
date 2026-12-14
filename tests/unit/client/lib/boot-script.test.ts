@@ -138,6 +138,13 @@ describe('BOOT_SCRIPT', () => {
     }
   })
 
+  it('applies a saved size up to 44px, and falls back to the default past it', () => {
+    expect(run({ local: { 'reader-prefs': '{"fontSize":44}' } }).vars['--reader-font-size']).toBe('44px')
+    expect(run({ local: { 'reader-prefs': '{"fontSize":46}' } }).vars['--reader-font-size']).toBe(
+      `${DEFAULT_PREFS.fontSize}px`,
+    )
+  })
+
   it('survives corrupt storage, with the reader following the dark default', () => {
     const { attrs, vars } = run({ local: { 'reader-prefs': '{oops' } })
     expect(attrs['data-reader-theme']).toBe('dark')
