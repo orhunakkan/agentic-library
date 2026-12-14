@@ -41,6 +41,7 @@ const sepiaPrefs: ReaderPrefs = {
   askOpen: true,
   justify: false,
   custom: null,
+  eink: false,
 }
 
 const store = (prefs: ReaderPrefs) => localStorage.setItem(PREFS_KEY, JSON.stringify(prefs))
@@ -59,7 +60,13 @@ function clearPrefs() {
   localStorage.removeItem(CUSTOM_TOKENS_KEY)
   for (const token of THEME_TOKENS) root.style.removeProperty(`--r-${token}`)
   root.classList.remove('dark')
-  for (const name of ['data-reader-theme', 'data-reader-sidebar', 'data-reader-ask', 'data-reader-layout'])
+  for (const name of [
+    'data-reader-theme',
+    'data-reader-sidebar',
+    'data-reader-ask',
+    'data-reader-layout',
+    'data-reader-eink',
+  ])
     root.removeAttribute(name)
   for (const name of [
     '--reader-font',
@@ -132,6 +139,7 @@ describe('useReaderPrefs', () => {
     expect(root.getAttribute('data-reader-sidebar')).toBe('hidden')
     expect(root.getAttribute('data-reader-ask')).toBe('open')
     expect(root.getAttribute('data-reader-layout')).toBe('scroll')
+    expect(root.getAttribute('data-reader-eink')).toBe('off')
     expect(root.style.getPropertyValue('--reader-font')).toContain('Atkinson Hyperlegible Next Variable')
     expect(root.style.getPropertyValue('--reader-font-size')).toBe('23px')
     expect(root.style.getPropertyValue('--reader-leading')).toBe('2.15')
@@ -198,6 +206,33 @@ describe('useReaderPrefs', () => {
       store({ ...DEFAULT_PREFS, theme: 'custom' })
       mountHook(useReaderPrefs, undefined)
       await vi.waitFor(() => expect(inlineTokens()).toEqual(customTokens(DEFAULT_CUSTOM)))
+    })
+
+    it('takes the tokens off the page while the e-ink display is on, and puts them back when it turns off', async () => {
+      store({ ...DEFAULT_PREFS, theme: 'custom', custom })
+      const hook = mountHook(useReaderPrefs, undefined)
+      await vi.waitFor(() => expect(inlineTokens()).toEqual(customTokens(custom)))
+
+      hook.current[1]({ eink: true })
+
+      await vi.waitFor(() => expect(root.getAttribute('data-reader-eink')).toBe('on'))
+      expect(inlineTokens()).toEqual({})
+      expect(root.getAttribute('data-reader-theme')).toBe('custom')
+      expect(storedTokens(), 'kept for when e-ink turns off').toEqual(customTokens(custom))
+      expect(outbox.add).not.toHaveBeenCalled()
+
+      hook.current[1]({ eink: false })
+
+      await vi.waitFor(() => expect(root.getAttribute('data-reader-eink')).toBe('off'))
+      expect(inlineTokens()).toEqual(customTokens(custom))
+    })
+
+    it('starts with the tokens off the page when the e-ink display was left on', async () => {
+      store({ ...DEFAULT_PREFS, theme: 'custom', custom, eink: true })
+      const hook = mountHook(useReaderPrefs, undefined)
+      await vi.waitFor(() => expect(hook.current[0].eink).toBe(true))
+      expect(root.getAttribute('data-reader-eink')).toBe('on')
+      expect(inlineTokens()).toEqual({})
     })
 
     it('takes the tokens off the page, and out of storage, when the reader switches to another theme', async () => {

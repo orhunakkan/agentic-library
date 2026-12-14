@@ -89,9 +89,16 @@ export function SettingsPopover({
                 update(theme === 'custom' && !prefs.custom ? { theme, custom: DEFAULT_CUSTOM } : { theme })
               }
               footer={
-                prefs.theme === 'custom' && (
-                  <CustomColorFields colors={customColors} onChange={(custom) => update({ custom })} />
-                )
+                <>
+                  {prefs.eink && (
+                    <p data-testid="reader-settings-eink-note" className="mt-2 text-[12.5px] leading-snug text-r-muted">
+                      {t`E-ink display is on, so pages are black on white.`}
+                    </p>
+                  )}
+                  {prefs.theme === 'custom' && (
+                    <CustomColorFields colors={customColors} onChange={(custom) => update({ custom })} />
+                  )}
+                </>
               }
             >
               {(theme) => (
@@ -158,7 +165,7 @@ export function SettingsPopover({
                         key={size}
                         className={cn(
                           'h-1 flex-1 rounded-full transition',
-                          i <= sizeIndex ? 'bg-r-accent' : 'bg-r-line',
+                          i <= sizeIndex ? 'bg-r-accent' : 'bg-r-line eink:bg-r-paper eink:ring-1 eink:ring-r-ink',
                         )}
                       />
                     ))}
@@ -246,10 +253,24 @@ export function SettingsPopover({
               value={prefs.progress}
               onChange={(progress) => update({ progress })}
               columns={3}
-              last={!showPanel && !offersRecap}
             >
               {(option) => <span className="text-[13px]">{t(PROGRESS_NAMES[option.value])}</span>}
             </RadioGroup>
+
+            <Group
+              label={t({ message: 'Display', comment: 'The settings for the kind of screen the book is read on' })}
+              last={!showPanel && !offersRecap}
+            >
+              {() => (
+                <SettingSwitch
+                  label={t`E-ink display`}
+                  hint={t`Black on white, no animation, larger buttons. For Boox and other e-ink tablets.`}
+                  testId="reader-settings-eink"
+                  checked={prefs.eink}
+                  onChange={(eink) => update({ eink })}
+                />
+              )}
+            </Group>
 
             {showPanel && (
               <Group label={t`Panel`} last={!offersRecap}>
@@ -265,7 +286,9 @@ export function SettingsPopover({
                     <span
                       className={cn(
                         'rounded-full px-2.5 py-0.5 text-[12px] font-semibold',
-                        prefs.sidebarHidden ? 'bg-r-line text-r-muted' : 'bg-r-accent text-r-paper',
+                        prefs.sidebarHidden
+                          ? 'bg-r-line text-r-muted eink:bg-r-paper eink:ring-1 eink:ring-r-ink'
+                          : 'bg-r-accent text-r-paper',
                       )}
                     >
                       {prefs.sidebarHidden ? t`Off` : t`On`}
@@ -415,26 +438,37 @@ function RecapSwitch() {
   )
 }
 
-/** An on/off setting: its name, with the switch at the end of the row. */
+/** An on/off setting: its name, with the switch at the end of the row, and a line on what it does if it needs one. */
 function SettingSwitch({
   label,
+  hint,
   testId,
   checked,
   onChange,
 }: {
   label: string
+  hint?: string
   testId: string
   checked: boolean
   onChange: (checked: boolean) => void
 }) {
+  const hintId = useId()
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: Switch.Root renders the switch button this label wraps
     <label className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-r-line px-3.5 py-2.5 text-[13.5px]">
-      {label}
+      <span className="flex flex-col gap-0.5">
+        {label}
+        {hint && (
+          <span id={hintId} className="text-[12.5px] leading-snug text-r-muted">
+            {hint}
+          </span>
+        )}
+      </span>
       <Switch.Root
         checked={checked}
         onCheckedChange={onChange}
         aria-label={label}
+        aria-describedby={hint ? hintId : undefined}
         data-testid={testId}
         className={switchRoot}
       >

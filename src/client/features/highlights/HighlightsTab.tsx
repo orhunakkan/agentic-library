@@ -290,7 +290,7 @@ function Entry({
                   key={tag}
                   data-testid="highlight-tag"
                   data-key={tag}
-                  className="max-w-full rounded-full bg-r-line/60 px-2 py-0.5 text-[12px] text-r-muted [overflow-wrap:anywhere]"
+                  className="max-w-full rounded-full bg-r-line/60 px-2 py-0.5 text-[12px] text-r-muted [overflow-wrap:anywhere] eink:bg-r-paper eink:ring-1 eink:ring-r-ink"
                 >
                   #{tag}
                 </li>

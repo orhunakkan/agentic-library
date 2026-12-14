@@ -25,6 +25,7 @@ function applyPrefs(prefs: ReaderPrefs) {
   root.setAttribute('data-reader-sidebar', prefs.sidebarHidden ? 'hidden' : 'shown')
   root.setAttribute('data-reader-ask', prefs.askOpen ? 'open' : 'closed')
   root.setAttribute('data-reader-layout', prefs.layout)
+  root.setAttribute('data-reader-eink', prefs.eink ? 'on' : 'off')
   root.style.setProperty('--reader-font', FONT_FAMILIES[prefs.font])
   root.style.setProperty('--reader-font-size', `${prefs.fontSize}px`)
   root.style.setProperty('--reader-leading', String(LEADING_VALUES[prefs.leading]))
@@ -37,13 +38,14 @@ function applyPrefs(prefs: ReaderPrefs) {
 
 /**
  * Sets a custom theme's tokens inline on the page, and keeps them for the boot script to copy before the next load
- * draws; for any other theme, takes both away so app.css's block for it shows.
+ * draws; for any other theme, takes both away so app.css's block for it shows. While the e-ink display is on, the
+ * tokens stay off the page, as inline tokens would beat app.css's black on white, but are kept for when it turns off.
  */
 function applyCustomTheme(prefs: ReaderPrefs) {
   const root = document.documentElement
   const tokens = inlineTokens(prefs)
   for (const token of THEME_TOKENS) {
-    if (tokens) root.style.setProperty(`--r-${token}`, tokens[token])
+    if (tokens && !prefs.eink) root.style.setProperty(`--r-${token}`, tokens[token])
     else root.style.removeProperty(`--r-${token}`)
   }
   rememberCustomTokens(browserStorage(), tokens)

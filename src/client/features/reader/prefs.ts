@@ -34,6 +34,11 @@ export interface ReaderPrefs {
   justify: boolean
   /** The custom theme's colours, once chosen; synced with the theme. */
   custom: CustomColors | null
+  /**
+   * Whether the reader is drawn for an e-ink screen: black on white, without motion, with larger buttons. A property of
+   * the screen, so it stays on this device.
+   */
+  eink: boolean
 }
 
 export const PREFS_KEY = 'reader-prefs'
@@ -132,27 +137,39 @@ export const DEFAULT_PREFS: ReaderPrefs = {
   askOpen: false,
   justify: true,
   custom: null,
+  eink: false,
 }
 
 /** The media query a system matches when its user asks for more contrast, as with Increase contrast on macOS or iOS. */
 export const MORE_CONTRAST_QUERY = '(prefers-contrast: more)'
 
-/** How the site looks when the reader opens: dark or light, and whether the system asks for more contrast. */
+/**
+ * The media query a screen that redraws slowly matches, as CSS Media Queries 4 defines it for e-ink. Few e-ink browsers
+ * report it yet; where one does, the e-ink display starts on.
+ */
+export const SLOW_SCREEN_QUERY = '(update: slow)'
+
+/**
+ * How the site looks when the reader opens: dark or light, whether the system asks for more contrast, and whether the
+ * screen redraws slowly.
+ */
 export interface SiteLook {
   dark: boolean
   moreContrast: boolean
+  slowScreen: boolean
 }
 
-/** How the site looks now: its dark class, and whether the system asks for more contrast. Browser only. */
+/** How the site looks now: its dark class, and what the system says of contrast and the screen. Browser only. */
 export function siteLook(): SiteLook {
   return {
     dark: document.documentElement.classList.contains('dark'),
     moreContrast: window.matchMedia(MORE_CONTRAST_QUERY).matches,
+    slowScreen: window.matchMedia(SLOW_SCREEN_QUERY).matches,
   }
 }
 
 /** The theme the reader starts in when nothing is saved: the site's own dark or light, in high contrast if asked. */
-export function defaultTheme(site: SiteLook): ReaderTheme {
+export function defaultTheme(site: Pick<SiteLook, 'dark' | 'moreContrast'>): ReaderTheme {
   if (site.moreContrast) return site.dark ? 'contrast-dark' : 'contrast-light'
   return site.dark ? 'dark' : 'light'
 }
@@ -167,7 +184,7 @@ export function parsePrefs(raw: string | null, site: SiteLook): ReaderPrefs {
     const value: unknown = raw ? JSON.parse(raw) : null
     if (value && typeof value === 'object') saved = value as Record<string, unknown>
   } catch {}
-  if (!saved) return { ...DEFAULT_PREFS, theme: defaultTheme(site) }
+  if (!saved) return { ...DEFAULT_PREFS, theme: defaultTheme(site), eink: site.slowScreen }
   return {
     theme: oneOf(saved.theme, READER_THEMES, DEFAULT_PREFS.theme),
     font: oneOf(saved.font, READER_FONTS, DEFAULT_PREFS.font),
@@ -184,6 +201,8 @@ export function parsePrefs(raw: string | null, site: SiteLook): ReaderPrefs {
     askOpen: saved.askOpen === true,
     justify: saved.justify !== false,
     custom: parseCustomColors(saved.custom),
+    /** A saved choice wins; prefs saved before the setting existed follow the screen, as no prefs do. */
+    eink: typeof saved.eink === 'boolean' ? saved.eink : site.slowScreen,
   }
 }
 

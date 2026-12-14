@@ -9,6 +9,7 @@ import {
   MEASURE_VALUES,
   MORE_CONTRAST_QUERY,
   PREFS_KEY,
+  SLOW_SCREEN_QUERY,
   textFlow,
 } from '~/client/features/reader/prefs'
 import { READER_THEMES } from '~/shared/sync/sync'
@@ -31,11 +32,14 @@ var dark=site?site==='dark':true;
 d.classList.toggle('dark',dark);
 var p=null;try{p=JSON.parse(get(localStorage,${JSON.stringify(PREFS_KEY)})||'null')}catch(e){}
 var more=false;try{more=matchMedia(${JSON.stringify(MORE_CONTRAST_QUERY)}).matches}catch(e){}
+var slow=false;try{slow=matchMedia(${JSON.stringify(SLOW_SCREEN_QUERY)}).matches}catch(e){}
 if(!p||typeof p!=='object'){p={theme:T[dark?1:0][more?1:0]}}
+var eink=typeof p.eink==='boolean'?p.eink:slow;
+d.setAttribute('data-reader-eink',eink?'on':'off');
 var theme=${JSON.stringify(READER_THEMES)}.indexOf(p.theme)>=0?p.theme:D.theme;
 var size=F.indexOf(p.fontSize)>=0?p.fontSize:D.fontSize;
 d.setAttribute('data-reader-theme',theme);
-if(theme==='custom'){var k=null;try{k=JSON.parse(get(localStorage,${JSON.stringify(CUSTOM_TOKENS_KEY)})||'null')}catch(e){}
+if(theme==='custom'&&!eink){var k=null;try{k=JSON.parse(get(localStorage,${JSON.stringify(CUSTOM_TOKENS_KEY)})||'null')}catch(e){}
 if(k&&typeof k==='object')for(var i=0;i<N.length;i++){var v=k[N[i]];if(typeof v==='string'&&/^\\d{1,3} \\d{1,3} \\d{1,3}$/.test(v))d.style.setProperty('--r-'+N[i],v)}}
 d.setAttribute('data-reader-sidebar',p.sidebarHidden===true?'hidden':'shown');
 d.setAttribute('data-reader-ask',p.askOpen===true?'open':'closed');

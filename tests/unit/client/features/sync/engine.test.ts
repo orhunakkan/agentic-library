@@ -41,7 +41,7 @@ function setup(answers: SyncState[], storage = memoryStorage()) {
     read,
     outbox,
     now: () => clock,
-    site: () => ({ dark: false, moreContrast: false }),
+    site: () => ({ dark: false, moreContrast: false, slowScreen: false }),
   })
   const heard: SyncKind[][] = []
   const off = onSynced((kinds) => void heard.push([...kinds]))

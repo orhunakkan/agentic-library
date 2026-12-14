@@ -169,3 +169,87 @@ describe.each(CUSTOM_PAIRS)('the reader’s custom theme in $ink on $paper', (cu
     })
   })
 })
+
+/** The colours in a computed box-shadow that show: any but a fully transparent one. */
+function shownShadowColors(element: Element): string[] {
+  const colors = getComputedStyle(element).boxShadow.match(/rgba?\([^)]*\)/g) ?? []
+  return colors.filter((color) => !/^rgba\(.*,\s*0\)$/.test(color))
+}
+
+describe('the reader’s e-ink display', () => {
+  /** Puts the theme on the page with the e-ink display on over it, as the Reader does, until the test finishes. */
+  async function showEink(theme: string, tone: Tone) {
+    await showTheme(theme, tone)
+    const root = document.documentElement
+    root.dataset.readerEink = 'on'
+    onTestFinished(() => {
+      delete root.dataset.readerEink
+    })
+  }
+
+  describe.each(READER_THEMES)('over the %s theme', (theme) => {
+    it('draws the page and its bar in black on white, with no accessibility problems', async () => {
+      await showEink(theme, 'default')
+      await mountReaderPage()
+      await expect.element(page.getByTestId('reader-page-dots')).toBeVisible()
+      const article = page.getByTestId('reader-page').element()
+      expect(getComputedStyle(article).color).toBe('rgb(0, 0, 0)')
+      expect(getComputedStyle(article).backgroundColor).toBe('rgb(255, 255, 255)')
+      const reader = document.querySelector('[data-reader]')
+      if (!reader) throw new Error('No reader on the page')
+      expect(getComputedStyle(reader).backgroundColor).toBe('rgb(255, 255, 255)')
+      const progress = page.getByText(/Page 2 of 3/).element()
+      expect(getComputedStyle(progress).color, 'muted text is black too').toBe('rgb(0, 0, 0)')
+      await expectNoAxeViolations(document.body)
+    })
+
+    it.each(Object.entries(POPUPS))('has no accessibility problems with the %s open', async (_, popup) => {
+      await showEink(theme, 'warm')
+      await popup.mount('warm', { ...DEFAULT_PREFS, theme: theme as ReaderPrefs['theme'], eink: true })
+      const popupElement = page.getByTestId(popup.testId)
+      await expect.element(popupElement).toBeVisible()
+      /**
+       * Every change of style transitions in 1ms on e-ink, the popup's move to its place among them, so for the frame it
+       * appears in it is still at the window's corner, where axe takes the dialog for hidden and its focus guards for
+       * focusable. The reader sees it only once it has arrived.
+       */
+      await expect.poll(() => document.getAnimations().length).toBe(0)
+      expect(getComputedStyle(popupElement.element()).backgroundColor).toBe('rgb(255, 255, 255)')
+      expect(getComputedStyle(popupElement.element()).color).toBe('rgb(0, 0, 0)')
+      await expectNoAxeViolations(document.body)
+    })
+  })
+
+  it('takes the shadows and the frosted glass off the page and its bar', async () => {
+    await showEink('light', 'default')
+    await mountReaderPage()
+    await expect.element(page.getByTestId('reader-page-dots')).toBeVisible()
+    expect(shownShadowColors(page.getByTestId('reader-page').element())).toEqual([])
+    const bar = document.querySelector('[data-reader] .backdrop-blur-\\[14px\\]')
+    if (!bar) throw new Error('No frosted bar on the page')
+    expect(getComputedStyle(bar).backdropFilter).toBe('none')
+  })
+
+  it('keeps the ring round the chosen highlight colour, as rings show state', async () => {
+    await showEink('light', 'default')
+    await POPUPS['highlight popover']?.mount('default')
+    await expect.poll(() => document.getAnimations().length).toBe(0)
+    const chosen = document.querySelector('input[data-key="yellow"] + span')
+    if (!chosen) throw new Error('No swatch for the chosen colour')
+    expect(shownShadowColors(chosen)).toContain('rgb(0, 0, 0)')
+  })
+
+  it('stops transitions everywhere, not only in the reader', async () => {
+    await showEink('light', 'default')
+    await mountAt('/library', <div className="transition duration-300" data-testid="outside" />)
+    const outside = page.getByTestId('outside').element()
+    expect(outside.closest('[data-reader]')).toBeNull()
+    expect(getComputedStyle(outside).transitionDuration).toBe('0.001s')
+  })
+
+  it('leaves transitions alone while it is off', async () => {
+    await showTheme('light', 'default')
+    await mountAt('/library', <div className="transition duration-300" data-testid="outside" />)
+    expect(getComputedStyle(page.getByTestId('outside').element()).transitionDuration).toBe('0.3s')
+  })
+})

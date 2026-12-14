@@ -10,13 +10,13 @@ import {
   useRouter,
   useRouterState,
 } from '@tanstack/react-router'
-import { MotionConfig } from 'motion/react'
 import { type ReactNode, useEffect } from 'react'
 import { AppSidebar, type NavData } from '~/client/components/AppSidebar'
 import { CommandPaletteProvider } from '~/client/components/CommandPalette'
 import { RouteError } from '~/client/components/ErrorPage'
 import { isPrivateBookPath, shellFor } from '~/client/components/nav-state'
 import { SiteFooter } from '~/client/components/SiteFooter'
+import { SiteMotion } from '~/client/components/SiteMotion'
 import { ToastProvider } from '~/client/components/Toast'
 import { TopBar } from '~/client/components/TopBar'
 import { registerServiceWorker } from '~/client/features/install/service-worker'
@@ -138,7 +138,7 @@ function RootComponent() {
     if (!offline && !fromShell) void reconcileDownloads(username === null ? null : { username })
   }, [username, offline, fromShell])
   return (
-    <MotionConfig reducedMotion="user">
+    <SiteMotion>
       <ToastProvider>
         <SendChangesMadeOffline username={username} />
         <PlayerProvider signedIn={viewer !== null}>
@@ -168,7 +168,7 @@ function RootComponent() {
           </CommandPaletteProvider>
         </PlayerProvider>
       </ToastProvider>
-    </MotionConfig>
+    </SiteMotion>
   )
 }
 

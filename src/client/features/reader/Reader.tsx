@@ -129,7 +129,8 @@ export function Reader({
       setAskQuote(null)
     },
   })
-  const reduce = useReducedMotion()
+  /** No smooth scrolls or pulses when the device asks for reduced motion, or on an e-ink screen, where they smear. */
+  const reduce = useReducedMotion() || prefs.eink
   /** Learns the reader's pace on this device from the pages they turn, not while read aloud or an audiobook plays. */
   const wordsPerMinute = useReadingSpeed(view, usePlayer().playing)
 
@@ -229,6 +230,7 @@ export function Reader({
     embedded,
     scrollMode ? column : null,
     intent,
+    reduce,
   )
   const overlayClips = useOverlayClips(view, audio, !embedded && !offline)
   const narrated = useNarratedClip(audio, overlayClips)
@@ -250,6 +252,7 @@ export function Reader({
     intent,
     followed,
     follow,
+    reduce,
   })
 
   const toggleAsk = () => {
@@ -1030,7 +1033,7 @@ function useHighlightArrival(
   path: string,
   pageItems: readonly HighlightItem[],
   pageRoot: HTMLElement | null,
-  reduce: boolean | null,
+  reduce: boolean,
   setFlash: (key: string | null) => void,
 ) {
   const hash = useRouterState({ select: (s) => s.location.hash })
@@ -1195,6 +1198,7 @@ function useOverlayFollow({
   intent,
   followed,
   follow,
+  reduce,
 }: {
   view: ReaderView
   audio: AudiobookPlayer | null
@@ -1206,9 +1210,10 @@ function useOverlayFollow({
   intent: NavigationIntent
   followed: string | null
   follow: (chapter: string | null) => void
+  /** Whether to scroll the narrated sentence into view at once, not smoothly. */
+  reduce: boolean
 }) {
   const router = useRouter()
-  const reduce = useReducedMotion()
   const player = usePlayer()
   const following = followed !== null
   const readingAloud = player.readAloud.book !== null
@@ -1294,7 +1299,7 @@ function useOverlayFollow({
  * Keeps the passage being spoken in view as it moves on: once it nears the top of the window, or the bars at its
  * foot, it is scrolled to the middle.
  */
-function keepSpokenInView(range: Range, reduce: boolean | null) {
+function keepSpokenInView(range: Range, reduce: boolean) {
   const rect = range.getBoundingClientRect()
   if (rect.top < 80 || rect.bottom > window.innerHeight - 160)
     window.scrollBy({ top: rect.top + rect.height / 2 - window.innerHeight / 2, behavior: reduce ? 'auto' : 'smooth' })
@@ -1338,9 +1343,9 @@ function useVoiceOnPage(
   embedded: boolean,
   column: React.RefObject<ColumnHandle | null> | null,
   intent: NavigationIntent,
+  reduce: boolean,
 ) {
   const router = useRouter()
-  const reduce = useReducedMotion()
   const { readAloud } = usePlayer()
   const canReadAloud = readAloud.supported && !embedded
   const voiceOnBook = readAloud.book?.slug === view.book.slug

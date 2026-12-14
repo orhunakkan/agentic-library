@@ -3,7 +3,7 @@ import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import { useRouter, useRouterState } from '@tanstack/react-router'
 import { ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react'
-import { useReducedMotion } from 'motion/react'
+import { useReducedMotionConfig } from 'motion/react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { useToast } from '~/client/components/Toast'
@@ -98,7 +98,8 @@ export function ScrollColumn({
   handle: React.RefObject<ColumnHandle | null>
 }) {
   const { t, i18n } = useLingui()
-  const reduce = useReducedMotion()
+  /** Reduced as the device asks, or always on an e-ink display, as the Reader's MotionConfig says. */
+  const reduce = useReducedMotionConfig()
   const toast = useToast()
   const router = useRouter()
   const loadPage = useLoadPage()

@@ -21,6 +21,7 @@ import {
   pickSynced,
   type ReaderPrefs,
   type SiteLook,
+  SLOW_SCREEN_QUERY,
   siteLook,
   stepFontSize,
   THEME_NAMES,
@@ -30,8 +31,8 @@ import {
 import { LEADINGS, MEASURES, READER_FONTS, READER_THEMES } from '~/shared/sync/sync'
 import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
-const LIGHT: SiteLook = { dark: false, moreContrast: false }
-const DARK: SiteLook = { dark: true, moreContrast: false }
+const LIGHT: SiteLook = { dark: false, moreContrast: false, slowScreen: false }
+const DARK: SiteLook = { dark: true, moreContrast: false, slowScreen: false }
 
 describe('defaultTheme', () => {
   it('follows the site’s light or dark, in high contrast when the system asks for more contrast', () => {
@@ -57,14 +58,20 @@ describe('siteLook', () => {
 
   it('reads the site’s dark class and the system’s request for more contrast', () => {
     showPage([], [])
-    expect(siteLook()).toEqual({ dark: false, moreContrast: false })
+    expect(siteLook()).toEqual({ dark: false, moreContrast: false, slowScreen: false })
     showPage(['dark'], [MORE_CONTRAST_QUERY])
-    expect(siteLook()).toEqual({ dark: true, moreContrast: true })
+    expect(siteLook()).toEqual({ dark: true, moreContrast: true, slowScreen: false })
   })
 
-  it('answers only the contrast query, not another one that matches', () => {
-    showPage([], ['(prefers-contrast: less)', '(prefers-color-scheme: dark)'])
-    expect(siteLook()).toEqual({ dark: false, moreContrast: false })
+  it('reads whether the screen updates slowly, as an e-ink panel says it does', () => {
+    expect(SLOW_SCREEN_QUERY).toBe('(update: slow)')
+    showPage([], [SLOW_SCREEN_QUERY])
+    expect(siteLook()).toEqual({ dark: false, moreContrast: false, slowScreen: true })
+  })
+
+  it('answers only the contrast and update queries, not another one that matches', () => {
+    showPage([], ['(prefers-contrast: less)', '(prefers-color-scheme: dark)', '(update: fast)'])
+    expect(siteLook()).toEqual({ dark: false, moreContrast: false, slowScreen: false })
   })
 })
 
@@ -78,14 +85,14 @@ describe('parsePrefs', () => {
   })
 
   it('starts in a high-contrast theme when the system asks for more contrast and nothing is saved', () => {
-    expect(parsePrefs(null, { dark: true, moreContrast: true })).toEqual({ ...DEFAULT_PREFS, theme: 'contrast-dark' })
-    expect(parsePrefs(null, { dark: false, moreContrast: true }).theme).toBe('contrast-light')
+    expect(parsePrefs(null, { ...DARK, moreContrast: true })).toEqual({ ...DEFAULT_PREFS, theme: 'contrast-dark' })
+    expect(parsePrefs(null, { ...LIGHT, moreContrast: true }).theme).toBe('contrast-light')
   })
 
   it('keeps a saved theme regardless of the site theme and the contrast setting', () => {
     expect(parsePrefs(JSON.stringify({ ...DEFAULT_PREFS, theme: 'sepia' }), DARK).theme).toBe('sepia')
     expect(
-      parsePrefs(JSON.stringify({ ...DEFAULT_PREFS, theme: 'light' }), { dark: true, moreContrast: true }).theme,
+      parsePrefs(JSON.stringify({ ...DEFAULT_PREFS, theme: 'light' }), { ...DARK, moreContrast: true }).theme,
     ).toBe('light')
     expect(parsePrefs(JSON.stringify({ ...DEFAULT_PREFS, theme: 'contrast-dark' }), LIGHT).theme).toBe('contrast-dark')
   })
@@ -169,6 +176,37 @@ describe('justify', () => {
   it('stays on this device', () => {
     expect(changesSynced({ justify: false }, DEFAULT_PREFS)).toBe(false)
     expect(pickSynced({ ...DEFAULT_PREFS, justify: false })).toEqual(pickSynced(DEFAULT_PREFS))
+  })
+})
+
+describe('eink', () => {
+  const SLOW: SiteLook = { ...LIGHT, slowScreen: true }
+
+  it('is off by default', () => {
+    expect(DEFAULT_PREFS.eink).toBe(false)
+    expect(parsePrefs(null, LIGHT).eink).toBe(false)
+    expect(parsePrefs('{"theme":"sepia"}', DARK).eink).toBe(false)
+  })
+
+  it('is on when nothing is saved and the screen says it updates slowly', () => {
+    expect(parsePrefs(null, SLOW)).toEqual({ ...DEFAULT_PREFS, eink: true })
+    expect(parsePrefs('{"theme":"sepia"}', SLOW).eink).toBe(true)
+    expect(parsePrefs('{"eink":"yes"}', SLOW).eink).toBe(true)
+  })
+
+  it('keeps a saved choice, whatever the screen says', () => {
+    expect(parsePrefs('{"eink":false}', SLOW).eink).toBe(false)
+    expect(parsePrefs('{"eink":true}', LIGHT).eink).toBe(true)
+  })
+
+  it('leaves the default theme alone', () => {
+    expect(parsePrefs(null, SLOW).theme).toBe('light')
+    expect(parsePrefs(null, { ...DARK, slowScreen: true }).theme).toBe('dark')
+  })
+
+  it('stays on this device', () => {
+    expect(changesSynced({ eink: true }, DEFAULT_PREFS)).toBe(false)
+    expect(pickSynced({ ...DEFAULT_PREFS, eink: true })).toEqual(pickSynced(DEFAULT_PREFS))
   })
 })
 

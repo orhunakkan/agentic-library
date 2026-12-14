@@ -1941,6 +1941,10 @@ msgstr ""
 msgid "Black on white"
 msgstr ""
 
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Black on white, no animation, larger buttons. For Boox and other e-ink tablets."
+msgstr ""
+
 #: src/client/features/highlights/color-names.ts
 #: src/client/features/notes/Toolbar.tsx
 msgid "Blue"
@@ -3427,6 +3431,11 @@ msgstr ""
 msgid "Dismiss all"
 msgstr ""
 
+#. The settings for the kind of screen the book is read on
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Display"
+msgstr ""
+
 #: src/client/features/home/Faq.tsx
 msgid "Do I need an account to read?"
 msgstr ""
@@ -3614,6 +3623,14 @@ msgstr ""
 
 #: src/client/features/notes/SelectionBox.tsx
 msgid "Duplicate selection"
+msgstr ""
+
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "E-ink display"
+msgstr ""
+
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "E-ink display is on, so pages are black on white."
 msgstr ""
 
 #: src/client/features/account/OpdsSection.tsx

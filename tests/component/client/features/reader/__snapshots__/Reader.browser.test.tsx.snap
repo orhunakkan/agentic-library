@@ -1673,6 +1673,8 @@ exports[`the reader’s text > reads in English as it did before translation: th
   "PagesScroll",
   "Progress",
   "PagePercentTime left",
+  "Display",
+  "E-ink displayBlack on white, no animation, larger buttons. For Boox and other e-ink tablets.",
   "Panel",
   "Contents panelOn",
   "Contents",
@@ -1710,5 +1712,6 @@ exports[`the reader’s text > reads in English as it did before translation: th
   "Decrease font size",
   "Increase font size",
   "Justify text",
+  "E-ink display",
 ]
 `;

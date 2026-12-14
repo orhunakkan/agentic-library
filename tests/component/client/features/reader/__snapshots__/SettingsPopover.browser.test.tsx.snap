@@ -20,6 +20,8 @@ exports[`the reading settings’ text > reads in English as it did before transl
   "PagesScroll",
   "Progress",
   "PagePercentTime left",
+  "Display",
+  "E-ink displayBlack on white, no animation, larger buttons. For Boox and other e-ink tablets.",
   "Panel",
   "Contents panelOff",
   "Ask",
@@ -28,6 +30,7 @@ exports[`the reading settings’ text > reads in English as it did before transl
   "Decrease font size",
   "Increase font size",
   "Justify text",
+  "E-ink display",
   "Offer a recap after a week away",
 ]
 `;
@@ -52,6 +55,8 @@ exports[`the reading settings’ text > reads in English as it did before transl
   "PagesScroll",
   "Progress",
   "PagePercentTime left",
+  "Display",
+  "E-ink displayBlack on white, no animation, larger buttons. For Boox and other e-ink tablets.",
   "Panel",
   "Contents panelOn",
   "Ask",
@@ -60,6 +65,7 @@ exports[`the reading settings’ text > reads in English as it did before transl
   "Decrease font size",
   "Increase font size",
   "Justify text",
+  "E-ink display",
   "Offer a recap after a week away",
 ]
 `;
@@ -84,8 +90,11 @@ exports[`the reading settings’ text > reads in English as it did before transl
   "PagesScroll",
   "Progress",
   "PagePercentTime left",
+  "Display",
+  "E-ink displayBlack on white, no animation, larger buttons. For Boox and other e-ink tablets.",
   "Decrease font size",
   "Increase font size",
   "Justify text",
+  "E-ink display",
 ]
 `;

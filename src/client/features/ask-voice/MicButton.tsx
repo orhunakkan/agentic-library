@@ -12,8 +12,9 @@ const round =
 
 /** The Ask panel's on/off switches, here and the whole-book switch above the thread: the track, then its thumb. */
 export const switchRoot =
-  'relative inline-flex h-6 w-10 shrink-0 items-center rounded-full border border-r-line bg-r-line/70 p-0.5 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-r-accent data-[checked]:border-r-accent data-[checked]:bg-r-accent'
-export const switchThumb = 'size-4.5 rounded-full bg-r-paper shadow transition-transform data-[checked]:translate-x-4'
+  'relative inline-flex h-6 w-10 shrink-0 items-center rounded-full border border-r-line bg-r-line/70 p-0.5 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-r-accent data-[checked]:border-r-accent data-[checked]:bg-r-accent eink:bg-r-paper eink:data-[checked]:bg-r-accent'
+export const switchThumb =
+  'size-4.5 rounded-full bg-r-paper shadow transition-transform data-[checked]:translate-x-4 eink:bg-r-ink eink:data-[checked]:bg-r-paper'
 
 export function MicButton({ voice }: { voice: AskVoice }) {
   const { t } = useLingui()

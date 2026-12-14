@@ -33,6 +33,7 @@
 @custom-variant ask-open (&:where([data-reader-ask="open"] *));
 @custom-variant embed (&:where([data-embed="on"] *));
 @custom-variant scroll-mode (&:where([data-reader-layout="scroll"] *));
+@custom-variant eink (&:where([data-reader-eink="on"] *));
 
 :root {
   --c-page: 245 246 251;
@@ -269,6 +270,27 @@
   --r-hl-pink: 244 114 182;
   --r-speaking: 139 92 246;
 }
+/**
+ * The e-ink display, over whichever theme is chosen: white paper, page and highlights, and every other token black,
+ * as greys dither on an e-ink panel. It comes after every theme block, so it wins at the same specificity; applyPrefs
+ * and the boot script leave a custom theme's inline tokens off while it is on. reader-themes.test.ts checks it.
+ */
+:root[data-reader-eink="on"] {
+  --r-page: 255 255 255;
+  --r-paper: 255 255 255;
+  --r-ink: 0 0 0;
+  --r-muted: 0 0 0;
+  --r-line: 0 0 0;
+  --r-emph: 0 0 0;
+  --r-gloss: 0 0 0;
+  --r-accent-default: 0 0 0;
+  --r-accent-warm: 0 0 0;
+  --r-hl-yellow: 255 255 255;
+  --r-hl-green: 255 255 255;
+  --r-hl-blue: 255 255 255;
+  --r-hl-pink: 255 255 255;
+  --r-speaking: 0 0 0;
+}
 [data-tone="default"] {
   --r-accent: var(--r-accent-default);
 }
@@ -364,6 +386,45 @@
     background-color: Highlight;
     color: HighlightText;
   }
+}
+
+/**
+ * The e-ink display's marks, as forced colours draws them: on a black-and-white panel every fill shows as one grey that
+ * hides the text under it, so saved highlights are a solid underline, all alike (their colour is named in the popover
+ * and the Highlights tab), and the read-aloud sentence and word are underlines of their own weights. The active
+ * highlight keeps its own underline.
+ */
+:root[data-reader-eink="on"] ::highlight(hl-yellow),
+:root[data-reader-eink="on"] ::highlight(hl-green),
+:root[data-reader-eink="on"] ::highlight(hl-blue),
+:root[data-reader-eink="on"] ::highlight(hl-pink) {
+  background-color: transparent;
+  text-decoration: underline solid 2px rgb(var(--r-ink));
+  text-underline-offset: 3px;
+}
+:root[data-reader-eink="on"] ::highlight(hl-note) {
+  text-decoration-color: rgb(var(--r-ink));
+}
+:root[data-reader-eink="on"] ::highlight(ra-sentence) {
+  background-color: transparent;
+  text-decoration: underline solid 2px rgb(var(--r-ink));
+  text-underline-offset: 4px;
+}
+:root[data-reader-eink="on"] ::highlight(ra-word) {
+  background-color: transparent;
+  text-decoration: underline solid 3px rgb(var(--r-ink));
+  text-underline-offset: 4px;
+}
+/**
+ * No soft shadows or frosted glass on e-ink, so the reader's bars and popups (which carry its tone) are plain white.
+ * Only Tailwind's shadow layers are cleared: its rings, which show focus and the chosen swatch, are drawn with
+ * box-shadow too, and stay. Being outside Tailwind's layers, the rule wins over its shadow classes at any specificity.
+ */
+:root[data-reader-eink="on"] :where([data-reader], [data-tone]),
+:root[data-reader-eink="on"] :where([data-reader], [data-tone]) * {
+  --tw-shadow: 0 0 #0000;
+  --tw-inset-shadow: 0 0 #0000;
+  backdrop-filter: none;
 }
 
 :root {
@@ -724,7 +785,12 @@
   vertical-align: top;
   border-radius: 6px;
 }
-:where(:root[data-reader-theme="sepia"], :root[data-reader-theme="dark"], :root[data-reader-theme="contrast-dark"])
+/** Not on e-ink, where the paper is already white and the panel shows pictures in its own greys. */
+:where(
+    :root[data-reader-theme="sepia"],
+    :root[data-reader-theme="dark"],
+    :root[data-reader-theme="contrast-dark"]
+  ):where(:not([data-reader-eink="on"]))
   .prose-reader
   :where(figure)
   > a {
@@ -797,6 +863,24 @@
     animation: none;
   }
 }
+/**
+ * The e-ink display stops motion as reduced motion does, on every page, since the boot script sets it everywhere and a
+ * fade smears an e-ink panel wherever it is.
+ */
+:root[data-reader-eink="on"],
+:root[data-reader-eink="on"] *,
+:root[data-reader-eink="on"] *::before,
+:root[data-reader-eink="on"] *::after {
+  animation-duration: 1ms;
+  animation-iteration-count: 1;
+  transition-duration: 1ms;
+  scroll-behavior: auto;
+}
+:root[data-reader-eink="on"]::view-transition-group(*),
+:root[data-reader-eink="on"]::view-transition-old(*),
+:root[data-reader-eink="on"]::view-transition-new(*) {
+  animation: none;
+}
 
 html[data-reader-fullscreen="on"] {
   --site-nav-h: 0px;
@@ -842,6 +926,9 @@ html[data-embed="on"] [data-site-chrome] {
   .picture-viewer[open] {
     animation: none;
   }
+}
+:root[data-reader-eink="on"] .picture-viewer[open] {
+  animation: none;
 }
 
 .repo-md {

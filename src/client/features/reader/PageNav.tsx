@@ -93,7 +93,7 @@ export function BottomBar({
         aria-valuemax={progress.total}
         aria-valuenow={progress.position}
         dir={progression}
-        className="absolute inset-x-0 -top-px h-[3px] bg-r-line/60"
+        className="absolute inset-x-0 -top-px h-[3px] bg-r-line/60 eink:bg-transparent"
       >
         <div
           className="h-full bg-r-accent transition-[width] duration-500 ease-out forced-colors:bg-[Highlight] forced-colors:forced-color-adjust-none"

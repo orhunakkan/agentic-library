@@ -1,5 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { AnimatePresence, motion, useReducedMotionConfig } from 'motion/react'
 import { useCallback, useRef } from 'react'
 import { RunButtons } from '~/client/features/run-code/RunButtons'
 import type { TextDirection } from '~/shared/content/direction'
@@ -51,7 +51,8 @@ export function Page({
   onRoot: OnRoot
   corner?: React.ReactNode
 }) {
-  const reduce = useReducedMotion()
+  /** Reduced as the device asks, or always on an e-ink display, as the Reader's MotionConfig says. */
+  const reduce = useReducedMotionConfig()
   const touches = useTouchTurns({ onSwipe, onTap, progression: view.book.direction })
 
   return (

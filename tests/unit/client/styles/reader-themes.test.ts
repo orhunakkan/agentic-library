@@ -100,6 +100,30 @@ describe('the high-contrast reader themes', () => {
   }
 })
 
+describe('the e-ink display', () => {
+  const declarations = block(':root[data-reader-eink="on"]')
+  const names = (rule: string) => [...rule.matchAll(/--(r-[\w-]+):/g)].map((match) => match[1] ?? '')
+
+  it('sets every token the light theme sets, so no theme’s colour shows through', () => {
+    expect(names(declarations).sort()).toEqual(names(block(':root[data-reader-theme="light"]')).sort())
+  })
+
+  it('comes after every theme block, so it wins over each of them', () => {
+    const at = css.indexOf('\n:root[data-reader-eink="on"] {')
+    for (const theme of READER_THEMES)
+      expect(css.lastIndexOf(`:root[data-reader-theme="${theme}"] {`), theme).toBeLessThan(at)
+  })
+
+  it('is pure black on white: white paper, page and highlights, and every other token black', () => {
+    const white: Rgb = [255, 255, 255]
+    for (const name of ['r-page', 'r-paper', 'r-hl-yellow', 'r-hl-green', 'r-hl-blue', 'r-hl-pink'])
+      expect(token(declarations, name), name).toEqual(white)
+    for (const name of names(declarations).filter((name) => !/^r-(page|paper|hl-)/.test(name)))
+      expect(token(declarations, name), name).toEqual([0, 0, 0])
+    for (const text of READER_TEXT) expect(contrast(token(declarations, text), white), text).toBe(21)
+  })
+})
+
 describe('the site themes', () => {
   for (const [theme, selector] of [
     ['light', ':root'],

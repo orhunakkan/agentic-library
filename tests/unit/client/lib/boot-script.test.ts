@@ -8,12 +8,14 @@ function run(options: {
   session?: Record<string, string>
   systemDark?: boolean
   moreContrast?: boolean
+  slowScreen?: boolean
   search?: string
 }) {
   /** Answers each media query the script asks as the options say, and no to any other. */
   const media: Record<string, boolean> = {
     '(prefers-color-scheme: dark)': options.systemDark ?? false,
     '(prefers-contrast: more)': options.moreContrast ?? false,
+    '(update: slow)': options.slowScreen ?? false,
   }
   const attrs: Record<string, string> = {}
   const vars: Record<string, string> = {}
@@ -189,6 +191,38 @@ describe('BOOT_SCRIPT', () => {
         expect(attrs['data-reader-theme'], String(stored)).toBe('custom')
         expect(tokenVars(vars), String(stored)).toEqual({})
       }
+    })
+  })
+
+  describe('the e-ink display', () => {
+    it('is off unless it was saved as on', () => {
+      expect(run({}).attrs['data-reader-eink']).toBe('off')
+      expect(run({ local: { 'reader-prefs': '{"eink":true}' } }).attrs['data-reader-eink']).toBe('on')
+      for (const eink of [false, 'true', 1, null])
+        expect(
+          run({ local: { 'reader-prefs': JSON.stringify({ eink }) } }).attrs['data-reader-eink'],
+          String(eink),
+        ).toBe('off')
+    })
+
+    it('follows a screen that says it updates slowly when nothing is saved, as parsePrefs does', () => {
+      expect(run({ slowScreen: true }).attrs['data-reader-eink']).toBe('on')
+      expect(run({ slowScreen: true, local: { 'reader-prefs': '{"theme":"sepia"}' } }).attrs['data-reader-eink']).toBe(
+        'on',
+      )
+      expect(run({ slowScreen: true, local: { 'reader-prefs': '{"eink":false}' } }).attrs['data-reader-eink']).toBe(
+        'off',
+      )
+      expect(run({ slowScreen: true, local: { 'reader-prefs': '{oops' } }).attrs['data-reader-eink']).toBe('on')
+    })
+
+    it('leaves a custom theme’s stored tokens off the page, so it is first drawn black on white', () => {
+      const tokens = JSON.stringify({ paper: '255 255 255', ink: '0 0 0' })
+      const { attrs, vars } = run({
+        local: { 'reader-prefs': JSON.stringify({ theme: 'custom', eink: true }), [CUSTOM_TOKENS_KEY]: tokens },
+      })
+      expect(attrs['data-reader-theme']).toBe('custom')
+      expect(Object.keys(vars).filter((name) => name.startsWith('--r-'))).toEqual([])
     })
   })
 

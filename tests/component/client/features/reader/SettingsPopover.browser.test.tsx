@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { DEFAULT_CUSTOM } from '~/client/features/reader/custom-theme'
 import { DEFAULT_PREFS, FONT_SIZES, type ReaderPrefs } from '~/client/features/reader/prefs'
@@ -401,6 +401,48 @@ describe('SettingsPopover', () => {
     })
   })
 
+  describe('the e-ink display switch', () => {
+    const einkSwitch = dialog.getByRole('switch', { name: 'E-ink display' })
+    const note = dialog.getByTestId('reader-settings-eink-note')
+
+    /** Without the app's CSS the switch has no width to click, so it is turned from the keyboard. */
+    const turn = async () => {
+      await einkSwitch.element().focus()
+      await userEvent.keyboard(' ')
+    }
+
+    it('is off by default, under the Display heading after Progress, and says what it does', async () => {
+      await openSettings()
+      await expect.element(einkSwitch).toHaveAttribute('data-testid', 'reader-settings-eink')
+      await expect.element(einkSwitch).not.toBeChecked()
+      await expect
+        .element(einkSwitch)
+        .toHaveAccessibleDescription('Black on white, no animation, larger buttons. For Boox and other e-ink tablets.')
+      const headings = [...dialog.element().querySelectorAll('p[id]')].map((p) => p.textContent)
+      expect(headings.indexOf('Display')).toBe(headings.indexOf('Progress') + 1)
+      await expect.element(note).not.toBeInTheDocument()
+    })
+
+    it('turns the e-ink display on and off, saying under Theme that pages are black on white while it is on', async () => {
+      const update = await openSettings({ prefs: { theme: 'sepia' } })
+      await turn()
+      expect(update).toHaveBeenLastCalledWith({ eink: true })
+      await expect.element(einkSwitch).toBeChecked()
+      await expect.element(note).toHaveTextContent('E-ink display is on, so pages are black on white.')
+      await expect.element(group('Theme').getByRole('radio', { name: 'Sepia' })).toBeChecked()
+      await expectNoAxeViolations()
+      await turn()
+      expect(update).toHaveBeenLastCalledWith({ eink: false })
+      await expect.element(note).not.toBeInTheDocument()
+    })
+
+    it('opens on, with the note, when the reader turned it on before', async () => {
+      await openSettings({ prefs: { eink: true } })
+      await expect.element(einkSwitch).toBeChecked()
+      await expect.element(note).toBeVisible()
+    })
+  })
+
   describe('the recap offer switch', () => {
     const recapSwitch = dialog.getByRole('switch', { name: 'Offer a recap after a week away' })
 
@@ -462,8 +504,17 @@ const SCREEN_EDGE = 12 - 1
 const rectOf = (element: Element) => element.getBoundingClientRect()
 const overlap = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 
-/** Opens the settings from a Settings button where the Reader puts it: at the right end of the bar across the top. */
+/**
+ * Opens the settings from a Settings button where the Reader puts it: at the right end of the bar across the top. The
+ * popover's Tailwind classes cap its height at the room Base UI gives it and scroll the rest, and these tests don't
+ * load Tailwind, so a stand-in for that rule keeps a list of settings taller than the screen inside it.
+ */
 async function openFromTopRight() {
+  const style = document.createElement('style')
+  style.textContent =
+    '[data-testid="reader-settings-popover"] { max-height: var(--available-height); overflow-y: auto; }'
+  document.head.append(style)
+  onTestFinished(() => style.remove())
   mount(
     <div style={{ position: 'fixed', top: 8, right: 8 }}>
       <Harness initial={DEFAULT_PREFS} update={vi.fn()} showPanel syncs={false} />

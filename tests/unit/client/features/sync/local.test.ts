@@ -21,8 +21,8 @@ const entry = {
   position: { chapter: 'chapter-2', page: 1 },
   label: 'Ch. 2 · p. 1',
 }
-const LIGHT: SiteLook = { dark: false, moreContrast: false }
-const DARK: SiteLook = { dark: true, moreContrast: false }
+const LIGHT: SiteLook = { dark: false, moreContrast: false, slowScreen: false }
+const DARK: SiteLook = { dark: true, moreContrast: false, slowScreen: false }
 const synced = { theme: 'sepia', font: 'opendyslexic', leading: 'relaxed', measure: 'wide' } as const
 
 describe('readLocal', () => {
@@ -145,6 +145,17 @@ describe('writeLocal', () => {
     const fresh = memoryStorage()
     writeLocal(fresh, { settings: { values: synced, at: 1 } }, DARK)
     expect(JSON.parse(fresh.getItem('reader-prefs') ?? '{}')).toEqual({ ...DEFAULT_PREFS, ...synced })
+  })
+
+  it('keeps this device’s e-ink display through a sync, and leaves it out of what is sent', () => {
+    const storage = memoryStorage({ 'reader-prefs': JSON.stringify({ ...DEFAULT_PREFS, eink: true }) })
+    writeLocal(storage, { settings: { values: synced, at: 7 } }, LIGHT)
+    expect(JSON.parse(storage.getItem('reader-prefs') ?? '{}')).toMatchObject({ ...synced, eink: true })
+    expect(readLocal(storage, LIGHT).settings?.values).toEqual(synced)
+
+    const slow = memoryStorage()
+    writeLocal(slow, { settings: { values: synced, at: 8 } }, { ...LIGHT, slowScreen: true })
+    expect(JSON.parse(slow.getItem('reader-prefs') ?? '{}')).toMatchObject({ eink: true })
   })
 
   it('keeps a synced custom theme’s tokens for the next load, and drops them when another theme arrives', () => {

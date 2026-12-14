@@ -2,6 +2,7 @@ import { useRouterState } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
+import { SiteMotion } from '~/client/components/SiteMotion'
 import { RECAP_QUESTION } from '~/client/features/ask/suggestions'
 import { MARKS_CACHE, saveMarks } from '~/client/features/offline/marks-store'
 import { PENDING_KEY, pendingChanges } from '~/client/features/offline/pending-changes'
@@ -240,18 +241,21 @@ async function mountReader({
   serve(content, language)
   const router = await mountAt(
     at,
-    withPlayer(
-      <RoutedReader
-        content={content}
-        offline={offline}
-        signedIn={signedIn}
-        offlineAccount={offlineAccount}
-        audio={audio}
-        loadMs={loadMs}
-        language={language}
-      />,
-      false,
-    ),
+    /** The site's motion, as the root route gives every page. */
+    <SiteMotion>
+      {withPlayer(
+        <RoutedReader
+          content={content}
+          offline={offline}
+          signedIn={signedIn}
+          offlineAccount={offlineAccount}
+          audio={audio}
+          loadMs={loadMs}
+          language={language}
+        />,
+        false,
+      )}
+    </SiteMotion>,
     { locale },
   )
   await expect.element(page.getByTestId('reader-page-nav')).toBeInTheDocument()
@@ -1291,6 +1295,72 @@ describe('Reader’s justified text', () => {
       expect(style('verse').textAlign).toBe('center')
     },
   )
+})
+
+describe('Reader’s e-ink display', () => {
+  beforeEach(() => {
+    savePrefs({ eink: true })
+  })
+  afterEach(() => {
+    document.documentElement.removeAttribute('data-reader-eink')
+  })
+
+  /** Waits for the next frame to be drawn, where a page turn that animates is part way. */
+  const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+
+  it('turns the page at once: no slide, tilt or fade, mid-turn or after', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader()
+    expect(document.documentElement.getAttribute('data-reader-eink')).toBe('on')
+    await expect.element(words('h1')).toBeVisible()
+    await userEvent.keyboard('{ArrowRight}')
+    await expect.element(words('h2')).toBeInTheDocument()
+    await nextFrame()
+    const turned = page.getByTestId('reader-page')
+    expect(turned.elements(), 'the old page is gone').toHaveLength(1)
+    expect(getComputedStyle(turned.element()).transform).toBe('none')
+    expect(getComputedStyle(turned.element()).opacity).toBe('1')
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(getComputedStyle(turned.element()).transform).toBe('none')
+  })
+
+  it('moves a screen on PageDown at once, not smoothly', async () => {
+    await page.viewport(PHONE.width, PHONE.height)
+    keepBarsOnScreen()
+    fixPageBar()
+    window.scrollTo({ top: 0 })
+    const scrollBy = vi.spyOn(window, 'scrollBy')
+    await mountReader({ content: tallEssays })
+    await expect.element(words('History page 1, paragraph 1.')).toBeVisible()
+    await userEvent.keyboard('{PageDown}')
+    expect(scrollBy).toHaveBeenLastCalledWith(expect.objectContaining({ behavior: 'auto' }))
+  })
+
+  it.each([
+    ['with no white frame on e-ink', true, '0px'],
+    ['in a white frame on the dark theme’s paper otherwise', false, '8px'],
+  ])('shows a picture %s', async (_, eink, padding) => {
+    withAppCss()
+    savePrefs({ theme: 'dark', eink })
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader({ at: '/read/essays/self-reliance', content: longEssays })
+    const link = page.getByRole('link', { name: 'A map of Concord' }).element()
+    expect(getComputedStyle(link).paddingTop).toBe(padding)
+  })
+
+  it('underlines a saved highlight instead of filling it', async () => {
+    withAppCss()
+    const saved = savedHighlight('7a1c0000-0000-4000-8000-000000000003', passage, 56)
+    serveHighlights([saved])
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader({ content: longEssays, signedIn: true })
+    await vi.waitFor(() => expect(CSS.highlights.get('hl-green')?.size).toBe(1))
+    const paragraph = words(passage).element()
+    const painted = getComputedStyle(paragraph, '::highlight(hl-green)')
+    expect(painted.backgroundColor).toBe('rgba(0, 0, 0, 0)')
+    expect(painted.textDecorationLine).toBe('underline')
+    expect(painted.textDecorationColor).toBe('rgb(0, 0, 0)')
+  })
 })
 
 describe('Reader at the largest type size', () => {
