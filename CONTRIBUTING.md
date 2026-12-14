@@ -139,12 +139,12 @@ the WCAG A and AA rules over the page, Base UI's popups included. A test that do
 sizes aren't checked. Every page has a check with the CSS loaded: [tests/repo/axe-pages.test.ts](tests/repo/axe-pages.test.ts)
 fails when neither a page's route test (its path under `src/routes/`, under `tests/component/routes/`) nor the test
 its list names for the page's screen loads the CSS and makes the check, so a new page needs one too. A closed popup
-isn't in the page, so a page's check misses it: every file under `src/client/` that renders a Base UI dialog, popover,
-menu or drawer popup, or a `<dialog>`, needs a check with the popup open, in its own component test or the one the
-same test's `POPUP_TESTS` names, and a new popup needs one too. Skip a rule only in that one check, with a reason that
-names its follow-up issue (`#123`), written out in the call, which the same test checks. `useForcedColors()` from
-`tests/support/client/forced-colors.ts` shows the page as a Windows contrast theme would, and `useMoreContrast()` from
-`tests/support/client/more-contrast.ts` as a system set to more contrast would.
+isn't in the page, so a page's check misses it: every file under `src/client/` that renders a Base UI popup, a
+`<dialog>`, or an element with a dialog or menu role needs a check with the popup open, in its own component test or in
+the test the same repo test's `POPUP_TESTS` names, by file and title, so a new popup needs one too. Skip a rule only in
+that one check, with a reason that names its follow-up issue (`#123`), written out in the call, which the same test
+checks. `useForcedColors()` from `tests/support/client/forced-colors.ts` shows the page as a Windows contrast theme
+would, and `useMoreContrast()` from `tests/support/client/more-contrast.ts` as a system set to more contrast would.
 
 ### Checking with a screen reader
 

@@ -233,6 +233,20 @@ describe('AskPanel', () => {
     await expectNoAxeViolations()
   })
 
+  it('has no accessibility problems with a source’s preview open', async () => {
+    await openReadyPanel()
+    const stream = streamNextAnswer()
+    await askByTyping('Why does history matter?')
+    stream.send({ type: 'text', text: 'Every mind is one mind.' }, { type: 'citation', ...CITATION })
+    stream.send({ type: 'done', stop: 'end_turn' })
+    await thread.getByRole('link', { name: 'Source: Ch. 1 · p. 1' }).hover()
+    const preview = page.getByTestId('ask-citation-preview')
+    await expect.element(preview).toBeVisible()
+    /** The preview fades in from transparent, and axe would read its colours part-way through the fade. */
+    await expect.poll(() => getComputedStyle(preview.element()).opacity).toBe('1')
+    await expectNoAxeViolations(document.body)
+  })
+
   it('streams the answer in as it comes, with its source, and keeps it in the thread', async () => {
     await openReadyPanel()
     const stream = streamNextAnswer()

@@ -3,6 +3,7 @@ import { page, userEvent } from 'vitest/browser'
 import { AddToShelf } from '~/client/features/shelves/AddToShelf'
 import type { ShelfAnswer, ShelfErrorAnswer, ShelfView, ShelvesState } from '~/shared/shelves/contract'
 import { pathsAndBodies } from '../../../../support/client/answers'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 import { intlWords } from '../../../../support/client/text-states'
@@ -99,6 +100,12 @@ describe('AddToShelf', () => {
     await expect.element(toReadBox).not.toBeChecked()
     const library = picker.getByRole('link', { name: 'Library' })
     expect(new URL(library.element().getAttribute('href') ?? '', location.origin).pathname).toBe('/library')
+  })
+
+  it('has no accessibility problems with the picker open, listing the shelves', async () => {
+    await openPicker()
+    await expect.element(favouritesBox).toBeVisible()
+    await expectNoAxeViolations(document.body)
   })
 
   it('doesn’t offer a smart shelf', async () => {
