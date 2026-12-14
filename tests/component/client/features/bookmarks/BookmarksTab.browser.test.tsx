@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
+import { page } from 'vitest/browser'
 import { BookmarksTab } from '~/client/features/bookmarks/BookmarksTab'
 import type { AudioBookmarkItem, AudioBookmarksApi } from '~/client/features/bookmarks/use-audio-bookmarks'
 import type { BookmarkItem, BookmarksApi } from '~/client/features/bookmarks/use-bookmarks'
 import { buildReaderView } from '~/shared/content/reader-view'
 import { chapterFixture, metaFor } from '../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { withPlayer } from '../../../../support/client/player'
 import { mountAt } from '../../../../support/client/router'
@@ -115,6 +117,15 @@ async function mountTab(
     { locale },
   )
 }
+
+describe('BookmarksTab', () => {
+  it('has no accessibility problems with page and listening bookmarks, some no longer found', async () => {
+    await mountTab({ items: [PAGE, ELSEWHERE, GONE], audio: [VOICE, VOICE_GONE] }, 'en')
+    await expect.poll(() => page.getByTestId('bookmark-item').elements().length).toBe(3)
+    await expect.poll(() => page.getByTestId('bookmark-listening-item').elements().length).toBe(2)
+    await expectNoAxeViolations(document.body)
+  })
+})
 
 describe('the Bookmarks tab’s text', () => {
   it.each(STATES)('reads in English as it did before translation: %s', async (_name, state) => {

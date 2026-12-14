@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { page } from 'vitest/browser'
 import { OfflineMissingPage } from '~/client/features/offline/OfflineMissingPage'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
 
@@ -15,6 +16,14 @@ const show = (locale: TestLocale) =>
     />,
     { locale },
   )
+
+describe('OfflineMissingPage', () => {
+  it('has no accessibility problems', async () => {
+    show('en')
+    await expect.element(page.getByTestId('missing-retry')).toBeVisible()
+    await expectNoAxeViolations(document.body)
+  })
+})
 
 describe('OfflineMissingPage’s text', () => {
   it('reads in English as it did before translation', async () => {

@@ -6,6 +6,7 @@ import { ReviewSession } from '~/client/features/flashcards/ReviewSession'
 import type { FlashcardErrorCode } from '~/server/flashcards/actions'
 import type { FlashcardView } from '~/shared/flashcards/contract'
 import { type ErrorAnswer, json, pathsAndBodies } from '../../../../support/client/answers'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { testI18n } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 
@@ -127,6 +128,15 @@ describe('ReviewSession', () => {
     await expect.element(words(WHERE.front)).toHaveFocus()
     expect(sent()).toEqual([[`/account/flashcards/${WHO.id}`, { review: 'good' }]])
     expect(onGraded).toHaveBeenCalledExactlyOnceWith(reviewed(WHO))
+  })
+
+  it('has no accessibility problems with a card’s answer and the grades shown', async () => {
+    await mountReview()
+    await start.click()
+    await showAnswer.click()
+    await expect.element(answer).toHaveTextContent('Answer: Thoreau')
+    await expect.element(easy).toBeVisible()
+    await expectNoAxeViolations(document.body)
   })
 
   it('brings a card graded Again back once at the end of the queue', async () => {

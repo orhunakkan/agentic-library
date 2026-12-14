@@ -312,6 +312,23 @@ function usersText(): string[] {
   return visibleText(document.body)
 }
 
+describe('the Users page’s popups', () => {
+  it('has no accessibility problems with a row’s menu open', async () => {
+    await showUsers({}, WIDE)
+    await openMenu('rēadēr')
+    /** The menu fades in from transparent, and axe reads no colours on an element that isn't shown yet. */
+    await expect.poll(() => getComputedStyle(page.getByRole('menu').element()).opacity).toBe('1')
+    await expectNoAxeViolations(document.body)
+  })
+
+  it('has no accessibility problems with a change to confirm open', async () => {
+    await showUsers({}, WIDE)
+    await chooseAction('ādā', 'disable')
+    await expect.element(dialog()).toBeVisible()
+    await expectNoAxeViolations(document.body)
+  })
+})
+
 describe('the Users page’s text', () => {
   it.each(USERS_STATES)('reads in English as it did before translation: %s', async (_state, show) => {
     const router = await show({})

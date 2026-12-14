@@ -13,6 +13,7 @@ import pdfPaperUrl from '../../../../fixtures/imports/pdf-paper.pdf?url'
 import pdfScannedUrl from '../../../../fixtures/imports/pdf-scanned.pdf?url'
 import readAlongUrl from '../../../../fixtures/imports/read-along.epub?url'
 import { json } from '../../../../support/client/answers'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
 
@@ -554,4 +555,15 @@ describe('BookImporter’s text', () => {
     },
     30_000,
   )
+})
+
+describe('BookImporter’s PDF review', () => {
+  it('has no accessibility problems with the question before reading a PDF again open', async () => {
+    locale = 'en'
+    await review(await pdfPaper())
+    await page.getByTestId('import-chapter-drop').first().click()
+    await page.getByTestId('pdf-style-kind').first().selectOptions('drop')
+    await expect.element(page.getByTestId('pdf-reread-dialog')).toBeVisible()
+    await expectNoAxeViolations(document.body)
+  }, 30_000)
 })

@@ -3,11 +3,13 @@ import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
- * Keeps an axe check on every page (#152). A page is a `.tsx` route file under src/routes/, outside `api/`. Its tests
+ * Keeps an axe check on every page (#152) and every popup (#173). A page is a `.tsx` route file under src/routes/, outside `api/`. Its tests
  * are its route test, at the page's path under tests/component/routes/, and, for a page whose screen is tested
  * elsewhere, the test `SCREEN_TESTS` names. One of them must load the app's CSS, without which axe checks neither real
- * contrast nor target sizes, and call `expectNoAxeViolations`. And no axe check skips a rule without naming, in its
- * reason, the issue that will bring it back.
+ * contrast nor target sizes, and call `expectNoAxeViolations`. A popup is a file under src/client/ that renders a Base
+ * UI dialog, popover, menu or drawer popup, or a `<dialog>`: a closed popup isn't in the DOM, so a page's check misses
+ * it. Its test, at its path under tests/component/ or the one `POPUP_TESTS` names, must call `expectNoAxeViolations`
+ * with it open. And no axe check skips a rule without naming, in its reason, the issue that will bring it back.
  */
 
 const ROUTES = 'src/routes'
@@ -68,6 +70,36 @@ const SCREEN_TESTS: Record<string, { screen: string; test: string }> = {
     screen: 'Reader',
     test: 'tests/component/client/styles/reader-themes.browser.test.tsx',
   },
+}
+
+const CLIENT = 'src/client'
+/** What a file renders when it has a popup: a Base UI dialog, popover, menu or drawer popup, or a `<dialog>`. */
+const POPUP = /\b(?:Dialog|Popover|Menu|Drawer)\.Popup\b|<dialog\b/
+
+/** The Reader's test opens its contents drawer, its footnote sheet and its picture viewer. */
+const READER_TEST = 'tests/component/client/features/reader/Reader.browser.test.tsx'
+/** The player's dock opens its chapters, sleep timer and speed menus. */
+const PLAYER_DOCK_TEST = 'tests/component/client/features/player/PlayerDock.browser.test.tsx'
+/** The users page opens a user's actions menu and the dialog that confirms one. */
+const USERS_TEST = 'tests/component/routes/account/users/index.browser.test.tsx'
+
+/**
+ * Popups whose axe check, with the popup open, is in a test other than their own: the screen that opens them. Keys are
+ * paths under src/client/.
+ */
+const POPUP_TESTS: Record<string, string> = {
+  'components/NavDrawer.tsx': 'tests/component/client/components/TopBar.browser.test.tsx',
+  'features/admin/ConfirmDialog.tsx': USERS_TEST,
+  'features/admin/UserActionsMenu.tsx': USERS_TEST,
+  'features/ask/PromptsMenu.tsx': 'tests/component/client/features/ask/AskPanel.browser.test.tsx',
+  'features/github-repos/RepoViewer.tsx': 'tests/component/routes/account/repos/$id/index.browser.test.tsx',
+  'features/import/PdfReading.tsx': 'tests/component/client/features/import/BookImporter-text.browser.test.tsx',
+  'features/player/ChaptersMenu.tsx': PLAYER_DOCK_TEST,
+  'features/player/SleepMenu.tsx': PLAYER_DOCK_TEST,
+  'features/player/SpeedMenu.tsx': PLAYER_DOCK_TEST,
+  'features/reader/Contents.tsx': READER_TEST,
+  'features/reader/PictureViewer.tsx': READER_TEST,
+  'features/reader/Sheets.tsx': READER_TEST,
 }
 
 /** Pages no test can check with axe, each with why. Keep it short: a page that renders can be mounted. */
@@ -133,6 +165,31 @@ function reasonText(value: string, source: string): string | null {
   return constant ? (constant[2] ?? '') : null
 }
 
+/** The files under src/client/ that render a popup, as paths under src/client/. */
+function popupFiles(sources: ReadonlyMap<string, string>): string[] {
+  return [...sources]
+    .filter(([file, source]) => file.endsWith('.tsx') && POPUP.test(source))
+    .map(([file]) => relative(CLIENT, file))
+    .sort()
+}
+
+/** A popup's own component test: its path under src/, under tests/component/ instead. */
+const popupTest = (popup: string) => `${COMPONENT_TESTS}/client/${popup.replace(/\.tsx$/, '')}.browser.test.tsx`
+
+/** The popups neither whose own test nor the test `POPUP_TESTS` names for them runs the axe check. */
+function uncheckedPopups(
+  popups: readonly string[],
+  tests: ReadonlyMap<string, string>,
+  named: Readonly<Record<string, string>>,
+): string[] {
+  return popups.filter((popup) => {
+    const own = [popupTest(popup), ...(named[popup] ? [named[popup]] : [])]
+    return !own.some((file) => AXE_CALL.test(tests.get(file) ?? ''))
+  })
+}
+
+const clientSources = () => new Map(filesUnder(CLIENT).map((file) => [file, readFileSync(file, 'utf8')] as const))
+
 const componentTests = () =>
   new Map(
     filesUnder(COMPONENT_TESTS)
@@ -166,6 +223,22 @@ describe('the axe checks', () => {
       expect(reason.length).toBeGreaterThan(20)
       expect(uncheckedPages([page], tests, SCREEN_TESTS, {})).toEqual([page])
     }
+  })
+
+  it('cover every popup', () => {
+    const popups = popupFiles(clientSources())
+    expect(popups.length).toBeGreaterThan(20)
+    expect(uncheckedPopups(popups, componentTests(), POPUP_TESTS)).toEqual([])
+  })
+
+  it('map each popup checked elsewhere to a file that still renders a popup, and a test that exists', () => {
+    const popups = new Set(popupFiles(clientSources()))
+    const tests = componentTests()
+    const problems = Object.entries(POPUP_TESTS).flatMap(([popup, test]) => [
+      ...(popups.has(popup) ? [] : [`${popup} renders no popup`]),
+      ...(tests.has(test) ? [] : [`${test} doesn't exist`]),
+    ])
+    expect(problems).toEqual([])
   })
 
   it('skip a rule only with a reason that names an issue', () => {
@@ -205,6 +278,36 @@ describe('the axe page check fails on drift', () => {
     expect(
       uncheckedPages(['g.tsx'], new Map([['tests/component/routes/f.browser.test.tsx', "'~/routes/g'"]]), {}, {}),
     ).toEqual(['g.tsx'])
+  })
+
+  it('finds the popups: Base UI popups and <dialog>s in .tsx files under src/client', () => {
+    const sources = new Map([
+      ['src/client/a/Menu.tsx', '<Menu.Popup className="x">'],
+      ['src/client/a/Sheet.tsx', '<Drawer.Popup>'],
+      ['src/client/b/Box.tsx', '<Dialog.Popup>'],
+      ['src/client/b/Tip.tsx', '<Popover.Popup>'],
+      ['src/client/c/Native.tsx', '<dialog ref={ref}>'],
+      ['src/client/c/Plain.tsx', '<div>no popup, though it imports Menu</div>'],
+      ['src/client/c/Ui.tsx', '<ContextMenu.Popup>'],
+      ['src/client/c/helpers.ts', '<Dialog.Popup>'],
+    ])
+    expect(popupFiles(sources)).toEqual(['a/Menu.tsx', 'a/Sheet.tsx', 'b/Box.tsx', 'b/Tip.tsx', 'c/Native.tsx'])
+  })
+
+  it('names a popup whose own test makes no axe check, and takes the test POPUP_TESTS names instead', () => {
+    const popupTests = new Map([
+      ['tests/component/client/a/Menu.browser.test.tsx', 'await expectNoAxeViolations(document.body)'],
+      ['tests/component/client/a/Sheet.browser.test.tsx', "it('opens the sheet')"],
+      ['tests/component/client/b/Screen.browser.test.tsx', 'await expectNoAxeViolations(document.body)'],
+    ])
+    const popups = ['a/Menu.tsx', 'a/Sheet.tsx', 'b/Box.tsx', 'c/Native.tsx']
+    expect(uncheckedPopups(popups, popupTests, {})).toEqual(['a/Sheet.tsx', 'b/Box.tsx', 'c/Native.tsx'])
+    expect(
+      uncheckedPopups(popups, popupTests, {
+        'b/Box.tsx': 'tests/component/client/b/Screen.browser.test.tsx',
+        'c/Native.tsx': 'tests/component/client/a/Sheet.browser.test.tsx',
+      }),
+    ).toEqual(['a/Sheet.tsx', 'c/Native.tsx'])
   })
 
   it('names a skip whose reason, written out or in a constant, names no issue, and one it can’t read', () => {

@@ -6,6 +6,7 @@ import { positionOf } from '~/shared/content/reader-view'
 import { isObject } from '~/shared/lib/json-shape'
 import type { XrayEntry, XrayMentionsAnswer, XrayRefusal, XrayState } from '~/shared/xray/contract'
 import { chapterFixture } from '../../../../fixtures/books'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { readerViewAt } from '../../../../support/client/reader-view'
 import { mountAt } from '../../../../support/client/router'
@@ -155,6 +156,14 @@ describe('XrayTab', () => {
     await expect.poll(() => textOf(page.getByTestId('xray-entry'))).toContain('Pemberley')
     await userEvent.fill(page.getByTestId('xray-filter').element(), 'nobody')
     await expect.element(page.getByTestId('xray-no-match')).toBeVisible()
+  })
+
+  it('has no accessibility problems with people, places and terms listed', async () => {
+    fetchSpy.mockResolvedValueOnce(json(200, BUILT))
+    await mountTab()
+    await expect.element(page.getByRole('heading', { name: 'Terms' })).toBeVisible()
+    await expect.poll(() => page.getByTestId('xray-entry').elements().length).toBe(3)
+    await expectNoAxeViolations(document.body)
   })
 
   it('opens an entry to every note by chapter and its mentions, each a link to its page', async () => {

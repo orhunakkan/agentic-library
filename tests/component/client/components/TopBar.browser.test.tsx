@@ -4,6 +4,7 @@ import { page, userEvent } from 'vitest/browser'
 import type { NavData } from '~/client/components/AppSidebar'
 import { CommandPaletteProvider } from '~/client/components/CommandPalette'
 import { TopBar } from '~/client/components/TopBar'
+import { expectNoAxeViolations } from '../../../support/client/axe'
 import { type TestLocale, untranslatedWords, visibleText } from '../../../support/client/i18n'
 import { mountAt } from '../../../support/client/router'
 
@@ -112,5 +113,18 @@ describe('the top bar’s text', () => {
     await openTopBar({ locale: 'en-XA', signedIn: state.signedIn, dark: state.dark })
     await state.act?.()
     expect(untranslatedWords(visibleText(document.body), ['Folio'])).toEqual([])
+  })
+})
+
+describe('the top bar’s menu', () => {
+  it('has no accessibility problems with the menu open', async () => {
+    await page.viewport(390, 800)
+    await openTopBar({ locale: 'en', signedIn: true })
+    await userEvent.click(page.getByTestId('nav-menu-open'))
+    const drawer = page.getByRole('dialog', { name: 'Menu' })
+    await expect.element(drawer).toBeVisible()
+    /** The menu slides in from off the screen, and axe reads no colours on an element that isn't on it yet. */
+    await expect.poll(() => drawer.element().getBoundingClientRect().x).toBe(0)
+    await expectNoAxeViolations(document.body)
   })
 })

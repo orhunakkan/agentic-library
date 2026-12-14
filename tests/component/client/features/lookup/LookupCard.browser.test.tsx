@@ -24,6 +24,7 @@ import type {
 } from '~/shared/lookup/contract'
 import type { WordView } from '~/shared/vocabulary/contract'
 import { type ErrorAnswer, json } from '../../../../support/client/answers'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { type TestLocale, testI18n, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 import { intlWords } from '../../../../support/client/text-states'
@@ -321,6 +322,15 @@ describe('LookupCard', () => {
     await expect.element(panel.getByText('From Wiktionary · CC BY-SA')).toBeVisible()
     await expect.element(wordCard.getByRole('button', { name: 'Explain in context' })).toBeEnabled()
     await expect.element(wordCard.getByText('Uses Ask with your Anthropic key.')).toBeVisible()
+  })
+
+  it('has no accessibility problems open, on the Dictionary tab and on Translate', async () => {
+    await openCard()
+    await expect.element(panel.getByRole('heading', { name: 'Noun' })).toBeVisible()
+    await expectNoAxeViolations(document.body)
+    await tab('Translate').click()
+    await expect.element(panel.getByRole('combobox', { name: 'Translate to' })).toBeVisible()
+    await expectNoAxeViolations(document.body)
   })
 
   it('shows Wikipedia’s summary on its tab, loading each source once', async () => {

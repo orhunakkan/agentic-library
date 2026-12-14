@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { page } from 'vitest/browser'
 import { NotFound } from '~/client/components/NotFound'
+import { expectNoAxeViolations } from '../../../support/client/axe'
 import { type TestLocale, untranslatedWords, visibleText } from '../../../support/client/i18n'
 import { mountAt } from '../../../support/client/router'
 
@@ -13,6 +14,11 @@ describe('NotFound', () => {
   it('links back to the library', async () => {
     await openNotFound('en')
     await expect.element(page.getByTestId('not-found-library')).toHaveAttribute('href', '/library')
+  })
+
+  it('has no accessibility problems', async () => {
+    await openNotFound('en')
+    await expectNoAxeViolations(document.body)
   })
 })
 

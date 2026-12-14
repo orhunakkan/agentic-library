@@ -100,6 +100,13 @@ describe('/account/repos/$id', () => {
     await expect.element(page.getByRole('region', { name: 'README.md' })).toBeVisible()
     await expectNoAxeViolations()
   })
+
+  it('has no accessibility problems with the files open on a phone', async () => {
+    await showRepo(TOP, {}, { phone: true })
+    await page.getByTestId('repo-files-toggle').click()
+    await expect.element(page.getByRole('dialog', { name: 'Files' })).toBeVisible()
+    await expectNoAxeViolations(document.body)
+  })
 })
 
 /** A line of code as the highlighter gives it: one run in the palette's first colour. */

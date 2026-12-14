@@ -3,6 +3,7 @@ import { page, userEvent } from 'vitest/browser'
 import { listenQueue } from '~/client/features/listen-queue/use-listen-queue'
 import { UP_NEXT_DELAY_MS } from '~/client/features/player/player'
 import type { QueueItem, QueueState } from '~/shared/listen-queue/contract'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { type TestLocale, untranslatedWords } from '../../../../support/client/i18n'
 import {
   deviceVoice,
@@ -273,6 +274,15 @@ describe('SpeechSheet: up next', () => {
     expect(posted(fetchSpy)).toEqual([['/account/listen-queue', { intent: 'remove', book: 'walden' }]])
     /** Starting another book closes the sheet to the dock, as it always has; the queue is now empty. */
     await vi.waitFor(() => expect(listenQueue.getSnapshot().items).toEqual([]))
+  })
+
+  it('has no accessibility problems with the queue shown', async () => {
+    server.getListenQueue.mockResolvedValue({ state: 'ready', items: [WALDEN, ESSAYS] })
+    await mountReadAloud()
+    await openSheet()
+    await expect.element(upNext.getByText('Walden', { exact: true })).toBeVisible()
+    await expect.element(upNext.getByText('Essays', { exact: true })).toBeVisible()
+    await expectNoAxeViolations(document.body)
   })
 
   it('cancels Clear’s question on Escape, leaving the sheet open', async () => {

@@ -6,6 +6,7 @@ import { splitNoteLinks } from '~/client/features/notes/note-links'
 import { forgetThumbnails } from '~/client/features/notes/thumbnails'
 import type { NewNoteState, NoteEditorState, NoteLinkView } from '~/shared/notes/contract'
 import { json } from '../../../../support/client/answers'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 
@@ -163,6 +164,22 @@ describe('NotesPanel', () => {
     await expect.element(passages.nth(1)).toHaveTextContent('universally known')
     expect(passages.nth(1).element().hasAttribute('data-color')).toBe(false)
     await expect.element(panel.getByRole('link', { name: /^Marked/ })).toBeVisible()
+  })
+
+  it('has no accessibility problems with notes here, elsewhere in the book and no longer found', async () => {
+    const onHighlight = link(5, { title: 'Marked', kind: 'passage', highlightId: idOf(80), passage: 'It is a truth' })
+    await open(
+      [
+        link(1, { title: 'Darcy' }),
+        onHighlight,
+        elsewhere(3, 'Opening'),
+        link(4, { title: 'Lost', status: 'missing', place: null }),
+      ],
+      { highlightColor: (id) => (id === idOf(80) ? 'green' : undefined) },
+    )
+    await expect.element(panel.getByRole('list', { name: 'Not found in this book' })).toBeVisible()
+    await expect.poll(() => fetchSpy.mock.calls.length).toBeGreaterThan(0)
+    await expectNoAxeViolations(document.body)
   })
 
   it('closes', async () => {

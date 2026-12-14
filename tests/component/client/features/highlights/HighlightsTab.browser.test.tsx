@@ -8,6 +8,7 @@ import type { FlashcardView } from '~/shared/flashcards/contract'
 import { chapterFixture, metaFor } from '../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
 import { json, pathsAndBodies } from '../../../../support/client/answers'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 
@@ -402,6 +403,14 @@ async function mountTextState(
   await act?.()
   return router
 }
+
+describe('HighlightsTab, the list', () => {
+  it('has no accessibility problems with highlights here, in a chapter and no longer found', async () => {
+    await mountTextState({ items: ALL }, 'en')
+    await expect.poll(() => page.getByTestId('highlight-item').elements().length).toBe(ALL.length)
+    await expectNoAxeViolations(document.body)
+  })
+})
 
 describe('the Highlights tab’s text', () => {
   it.each(TAB_STATES)('reads in English as it did before translation: %s', async (_name, state) => {

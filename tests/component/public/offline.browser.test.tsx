@@ -1,3 +1,4 @@
+import axe from 'axe-core'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { CHECK_WINDOW_MS, CHECKED_KEY } from '~/client/features/offline/store'
 import {
@@ -7,6 +8,7 @@ import {
   encodeAudioSummary,
   offlineAudioUrl,
 } from '~/shared/offline/audio'
+import { expectNoAxeViolations } from '../../support/client/axe'
 
 /**
  * `public/offline.html` as the service worker shows it with no connection, in a frame of the same origin, so it reads
@@ -25,10 +27,21 @@ async function keepEntry(id: string, title: string, savedAt: number) {
 
 async function openOfflinePage(): Promise<Document> {
   const frame = document.createElement('iframe')
+  frame.title = 'Offline page'
   frame.src = '/offline.html'
   document.body.append(frame)
   await new Promise((resolve) => frame.addEventListener('load', resolve, { once: true }))
   return frame.contentDocument as Document
+}
+
+/**
+ * axe takes only nodes of its own window, so it checks the frame's document through a copy of itself loaded in the
+ * frame, as it checks any frame on a page, and reports the frame's elements with the iframe in their selector.
+ */
+function loadAxeInto(frameDocument: Document) {
+  const script = frameDocument.createElement('script')
+  script.textContent = axe.source
+  frameDocument.head.append(script)
 }
 
 beforeEach(async () => {
@@ -55,6 +68,15 @@ describe('offline.html', () => {
       ['The Waves', `/account/books/${FRESH}`],
     ])
     expect(section()?.querySelector('li p')?.textContent).toBe('Virginia Woolf')
+  })
+
+  it('has no accessibility problems with a downloaded audiobook listed', async () => {
+    await keepEntry(FRESH, 'The Waves', 1)
+    localStorage.setItem(CHECKED_KEY, JSON.stringify({ [audioCheckKey(FRESH)]: Date.now() }))
+    const offline = await openOfflinePage()
+    await expect.poll(() => offline.getElementById('audiobooks')?.hidden).toBe(false)
+    loadAxeInto(offline)
+    await expectNoAxeViolations(document.body)
   })
 
   it('shows no audiobooks section when none is downloaded', async () => {

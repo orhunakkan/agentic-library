@@ -4,6 +4,7 @@ import { page } from 'vitest/browser'
 import { MicButton } from '~/client/features/ask-voice/MicButton'
 import type { AskVoice } from '~/client/features/ask-voice/use-ask-voice'
 import { voiceAt } from '../../../../support/client/ask-voice'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
 
@@ -25,6 +26,16 @@ async function show(voice: AskVoice, menu: boolean, locale: TestLocale) {
   mount(<MicButton voice={voice} />, { locale })
   if (menu) await openMenu()
 }
+
+describe('the microphone’s settings', () => {
+  it('has no accessibility problems with the settings open', async () => {
+    mount(<MicButton voice={voiceAt({}, { mode: 'local' })} />)
+    await openMenu()
+    /** The settings fade in from transparent, so axe would read their colours part-way through the fade. */
+    await expect.poll(() => getComputedStyle(page.getByRole('dialog').element()).opacity).toBe('1')
+    await expectNoAxeViolations(document.body)
+  })
+})
 
 describe('the microphone’s text', () => {
   it.each(STATES)('reads in English as it did before translation: %s', async (_state, voice, menu) => {

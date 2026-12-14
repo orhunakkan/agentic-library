@@ -4,6 +4,7 @@ import { page } from 'vitest/browser'
 import { SelectionToolbar } from '~/client/features/highlights/SelectionToolbar'
 import type { LookupTarget } from '~/client/features/lookup/lookup-answers'
 import type { PageRoot } from '~/client/features/reader/Page'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
 
@@ -123,6 +124,16 @@ describe('SelectionToolbar at desktop width', () => {
     expect(box.width).toBe(770)
     expect(box.bottom).toBeLessThanOrEqual(selected.top)
     expectOnScreen(box)
+  })
+})
+
+describe('SelectionToolbar, accessibility', () => {
+  it('has no accessibility problems with the toolbar open', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    mount(<ReadingPage offsetTop={400} align="left" />)
+    selectWord()
+    await expectEveryAction()
+    await expectNoAxeViolations(document.body)
   })
 })
 

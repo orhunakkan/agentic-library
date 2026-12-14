@@ -1,3 +1,4 @@
+import '~/client/styles/app.css'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
@@ -5,6 +6,7 @@ import { SmartShelfDialog } from '~/client/features/shelves/SmartShelfDialog'
 import type { ShelfProblem } from '~/client/features/shelves/shelves-client'
 import type { ShelfView } from '~/shared/shelves/contract'
 import type { SmartRules } from '~/shared/shelves/smart-rules'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 import { intlWords } from '../../../../support/client/text-states'
@@ -57,6 +59,11 @@ const save = page.getByTestId('smart-shelf-save')
 const error = page.getByTestId('smart-shelf-error')
 
 describe('SmartShelfDialog', () => {
+  it('has no accessibility problems open', async () => {
+    await open({ save: vi.fn<Save>() })
+    await expectNoAxeViolations(document.body)
+  })
+
   it('sends each field as its rule, with the shelf’s name, and closes once the shelf is kept', async () => {
     const saved = vi.fn<Save>(async () => null)
     await open({ save: saved })

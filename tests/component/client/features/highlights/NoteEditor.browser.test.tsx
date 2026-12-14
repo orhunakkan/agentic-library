@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { NoteEditor } from '~/client/features/highlights/NoteEditor'
 import { MAX_NOTE, NOTE_COUNT_FROM } from '~/shared/highlights/limits'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
 
@@ -141,6 +142,12 @@ describe('NoteEditor', () => {
     expect(onSave).toHaveBeenCalledOnce()
     resolve(true)
     await expect.element(save).toBeEnabled()
+  })
+
+  it('has no accessibility problems open, with the character count showing', async () => {
+    const { box } = renderEditor({ initial: 'x'.repeat(NOTE_COUNT_FROM), autoFocus: true })
+    await expect.element(box).toHaveAccessibleDescription(/\//)
+    await expectNoAxeViolations(document.body)
   })
 
   it('returns focus to the note box when the save fails', async () => {

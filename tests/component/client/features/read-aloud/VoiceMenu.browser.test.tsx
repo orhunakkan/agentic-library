@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { LOCAL_NOTE } from '~/client/features/read-aloud/messages'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { type TestLocale, testI18n, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import {
   deviceVoice,
@@ -176,6 +177,24 @@ describe('VoiceMenu', () => {
     await vi.waitFor(() => expect(speech.current?.lastVoice()).toBe('af_heart'))
     await expect.element(voiceReading).toHaveTextContent('af_heart')
     expect(JSON.parse(localStorage.getItem('read-aloud-voice') ?? '{}')).toEqual({ en: 'endpoint:af_heart' })
+  })
+
+  it('has no accessibility problems with the menu open, offering every group of voices', async () => {
+    speech.current = fakeSpeech({
+      voices: [SAMANTHA, DANIEL, ARIA],
+      folio: true,
+      downloaded: ['en_GB-cori-medium'],
+      keys: {
+        state: 'ready',
+        openai: ['alloy', 'marin'],
+        endpoint: { host: 'kokoro.example:8880', voices: ['af_heart'] },
+      },
+    })
+    await mountReadAloud()
+    await openSheet()
+    await openMenu()
+    await expect.element(menu.getByTestId('voice-group-endpoint')).toBeVisible()
+    await expectNoAxeViolations(document.body)
   })
 
   it('shows neither group when the reader has no OpenAI key and no speech model', async () => {

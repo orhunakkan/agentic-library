@@ -1,3 +1,4 @@
+import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, type Mock, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { ToastProvider } from '~/client/components/Toast'
@@ -7,6 +8,7 @@ import { useShelves } from '~/client/features/shelves/use-shelves'
 import type { QueueAnswer, QueueErrorAnswer, QueueItem, QueueState } from '~/shared/listen-queue/contract'
 import type { ShelfAnswer, ShelfDeletedAnswer, ShelfErrorAnswer, ShelfView } from '~/shared/shelves/contract'
 import { pathsAndBodies } from '../../../../support/client/answers'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
 import { intlWords } from '../../../../support/client/text-states'
@@ -292,6 +294,13 @@ describe('ShelfActions: renaming', () => {
 })
 
 describe('ShelfActions: deleting', () => {
+  it('has no accessibility problems with the delete question open', async () => {
+    await mountShelves()
+    await deleteButton.click()
+    await expect.element(confirm).toBeVisible()
+    await expectNoAxeViolations(document.body)
+  })
+
   it('asks first, with Cancel focused, and Cancel or Escape keeps the shelf', async () => {
     await mountShelves()
     await deleteButton.click()

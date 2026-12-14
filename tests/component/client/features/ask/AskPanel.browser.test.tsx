@@ -821,6 +821,18 @@ describe('AskPanel', () => {
       stream.send({ type: 'text', text: 'The argument is…' }, { type: 'done', stop: 'end_turn' })
       await expect.element(thread.getByText('The argument is…')).toBeVisible()
     })
+
+    it('has no accessibility problems with the prompts menu open', async () => {
+      await openReadyPanel({
+        setup: { ...CLAUDE, prompts: [{ id: 'plain', name: 'Explain like I’m new', appliesTo: 'pages' }] },
+      })
+      await panel.getByRole('button', { name: 'Your prompts' }).click()
+      const menu = page.getByRole('menu', { name: 'Your prompts' })
+      await expect.element(menu).toBeVisible()
+      /** The menu fades in from transparent, and axe reads no colours on an element that isn't shown yet. */
+      await expect.poll(() => getComputedStyle(menu.element()).opacity).toBe('1')
+      await expectNoAxeViolations(document.body)
+    })
   })
 })
 

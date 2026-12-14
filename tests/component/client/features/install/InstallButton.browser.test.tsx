@@ -7,6 +7,7 @@ const install = vi.hoisted(() => ({ offer: 'ios' as InstallOffer, promptInstall:
 vi.mock('~/client/features/install/use-install', () => ({ useInstall: () => install }))
 
 import { InstallButton } from '~/client/features/install/InstallButton'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
 import { shownText } from '../../../../support/client/page-text'
@@ -34,6 +35,14 @@ describe('InstallButton', () => {
     await steps.getByRole('button', { name: 'Done' }).click()
     await expect.element(steps).not.toBeInTheDocument()
     await expect.element(page.getByRole('button', { name: 'Install app' })).toHaveFocus()
+  })
+
+  it('has no accessibility problems with the steps open', async () => {
+    install.offer = 'ios'
+    mount(<InstallButton />)
+    await page.getByRole('button', { name: 'Install app' }).click()
+    await expect.element(page.getByRole('dialog', { name: 'Install Folio' })).toBeVisible()
+    await expectNoAxeViolations(document.body)
   })
 })
 

@@ -7,6 +7,7 @@ import { PlayerProvider, usePlayer } from '~/client/features/player/PlayerProvid
 import { privateBookSlug } from '~/shared/content/book-slug'
 import type { AudiobookPlayer } from '~/shared/content/private-book'
 import { EBOOK_ID, privateAudiobook } from '../../../../fixtures/private-books'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { type TestLocale, untranslatedWords } from '../../../../support/client/i18n'
 import { playAtOnce } from '../../../../support/client/player'
 import { playerText } from '../../../../support/client/read-aloud'
@@ -141,6 +142,18 @@ describe('the expanded player’s speed menu', () => {
     await userEvent.click(page.getByRole('button', { name: 'Speed 2.5x' }))
     await expect.element(menu.getByRole('menuitemradio', { name: '2.5×' })).toHaveAttribute('aria-checked', 'true')
     await expect.element(menu.getByRole('menuitemradio', { name: '1×' })).toHaveAttribute('aria-checked', 'false')
+  })
+})
+
+describe('the expanded player’s menus', () => {
+  it.each([
+    ['chapters', 'player-chapters'],
+    ['sleep timer', 'player-sleep'],
+    ['speed', 'player-speed'],
+  ])('has no accessibility problems with the %s menu open', async (_menuName, testId) => {
+    await openSheet(paired())
+    await openMenu(testId)
+    await expectNoAxeViolations(document.body)
   })
 })
 

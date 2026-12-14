@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { ErrorPage } from '~/client/components/ErrorPage'
+import { expectNoAxeViolations } from '../../../support/client/axe'
 import { type TestLocale, untranslatedWords, visibleText } from '../../../support/client/i18n'
 import { mountAt } from '../../../support/client/router'
 
@@ -23,6 +24,12 @@ describe('ErrorPage', () => {
     await mountAt('/library', <ErrorPage requestId="abc" onRetry={onRetry} />)
     await page.getByRole('button', { name: 'Try again' }).click()
     expect(onRetry).toHaveBeenCalledOnce()
+  })
+
+  it('has no accessibility problems with a reference shown', async () => {
+    await mountAt('/library', <ErrorPage requestId="3f2a9c1e-7b4d-4e8a-9c1f-2d3e4f5a6b7c" onRetry={() => {}} />)
+    await expect.element(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible()
+    await expectNoAxeViolations(document.body)
   })
 })
 

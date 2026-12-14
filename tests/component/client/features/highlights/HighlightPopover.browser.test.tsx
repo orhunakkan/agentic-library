@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { HighlightPopover } from '~/client/features/highlights/HighlightPopover'
 import type { HighlightItem } from '~/client/features/highlights/use-highlights'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { shownText } from '../../../../support/client/page-text'
 import { mountAt } from '../../../../support/client/router'
@@ -180,6 +181,13 @@ async function mountEverything(item: HighlightItem, drawn: boolean, locale?: Tes
   )
   await expect.element(page.getByTestId('highlight-popover')).toBeInTheDocument()
 }
+
+describe('HighlightPopover, accessibility', () => {
+  it('has no accessibility problems with the popover open', async () => {
+    await mountEverything({ ...ITEM, note: 'A note', tags: ['stoicism'] }, true)
+    await expectNoAxeViolations(document.body)
+  })
+})
 
 describe('HighlightPopover’s text', () => {
   it('reads in English as it did before translation: a plain highlight', async () => {

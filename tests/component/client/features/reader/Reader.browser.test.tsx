@@ -1259,6 +1259,15 @@ describe('Reader’s pictures', () => {
     await expect.element(viewer).not.toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/read/essays/self-reliance')
   })
+
+  it('has no accessibility problems with a picture open', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader({ at: '/read/essays/self-reliance', content: longEssays })
+    await page.getByRole('link', { name: 'A map of Concord' }).click()
+    const viewer = page.getByRole('dialog', { name: 'Concord in 1840' })
+    await expect.element(viewer.getByRole('img', { name: 'A map of Concord' })).toBeVisible()
+    await expectNoAxeViolations(document.body)
+  })
 })
 
 describe('Reader’s links between chapters', () => {
@@ -1386,6 +1395,15 @@ describe('Reader’s printed pages', () => {
     await expect.element(sheet).not.toBeInTheDocument()
     await footnotes.getByRole('button', { name: /Kalam is the study/ }).click()
     await expect.element(sheet).toBeVisible()
+  })
+
+  it('has no accessibility problems with a footnote open', async () => {
+    await page.viewport(PHONE.width, PHONE.height)
+    await mountReader({ at, content: confessions })
+    await page.getByRole('button', { name: 'Footnote 1' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Footnote' })
+    await expect.element(sheet.getByText('Kalam is the study of belief through reason.')).toBeVisible()
+    await expectNoAxeViolations(document.body)
   })
 
   it('hides the meaning shown on a page when the reader turns to the next', async () => {

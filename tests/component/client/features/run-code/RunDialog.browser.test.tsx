@@ -8,6 +8,7 @@ import type { SessionPlace } from '~/client/features/run-code/run-session'
 import type { RunSession } from '~/client/features/run-code/use-run-session'
 import type { useRunner } from '~/client/features/run-code/use-runner'
 import type { RunLang } from '~/shared/run-code/langs'
+import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { type TestLocale, testI18n, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
 import { mountAt } from '../../../../support/client/router'
@@ -114,6 +115,11 @@ describe('RunDialog', () => {
     await expect.element(dialog.getByRole('button', { name: 'Close' })).toHaveAccessibleName('Close')
     await expect.element(editor).toHaveAccessibleName('Code')
     await expect.element(output).toHaveRole('region')
+  })
+
+  it('has no accessibility problems open', async () => {
+    await openDialog()
+    await expectNoAxeViolations(document.body)
   })
 
   it('focuses the code editor when it opens', async () => {
