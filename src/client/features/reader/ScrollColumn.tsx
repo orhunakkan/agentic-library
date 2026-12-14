@@ -34,6 +34,12 @@ const SELF_SCROLL_CAP_MS = 1500
 const SETTLE_AFTER_INSERT_MS = 2000
 const USER_SCROLL = ['wheel', 'touchstart', 'keydown'] as const
 
+/** A place in a page: how far the window's top sits below the top of the page at `href`. */
+interface Place {
+  href: string
+  offset: number
+}
+
 export interface ColumnHandle {
   reveal: (href: string, options: { scroll: boolean }) => void
   pageAtLine: () => string | null
@@ -117,6 +123,50 @@ export function ScrollColumn({
   const selfScroll = useRef<{ settle: number; cap: number } | null>(null)
   const routeHref = useRef(view.canonicalPath)
   routeHref.current = view.canonicalPath
+  /**
+   * Where the reader was on each page they left for another address, as how far the window's top sat below the
+   * page's top, and the address a move back or forward in the history is going to. Going back to a page comes back to
+   * that place, not to the page's top, so a reader who follows a link in the text loses no ground coming back.
+   */
+  const placesLeft = useRef(new Map<string, number>())
+  const returningTo = useRef<string | null>(null)
+  useEffect(
+    () =>
+      router.history.subscribe(({ location, action }) => {
+        if (action.type === 'REPLACE') return
+        if (action.type !== 'PUSH') {
+          returningTo.current = location.pathname
+          return
+        }
+        const el = articles.current.get(routeHref.current)
+        if (el) placesLeft.current.set(routeHref.current, -el.getBoundingClientRect().top)
+      }),
+    [router],
+  )
+  const placeOnReturn = (href: string): Place | null => {
+    const returning = returningTo.current === href
+    returningTo.current = null
+    const offset = returning ? placesLeft.current.get(href) : undefined
+    return offset === undefined ? null : { href, offset }
+  }
+  /**
+   * The place being gone back to. The column is put there once its page is on screen, and again after the router's
+   * own scrolling for the move, which may come before or after; it lets go when the reader scrolls, or after a while.
+   */
+  const placeTo = useRef<(Place & { stop: () => void }) | null>(null)
+  const holdPlace = useCallback((place: Place | null) => {
+    placeTo.current?.stop()
+    if (!place) return
+    const stop = () => {
+      window.clearTimeout(timer)
+      for (const type of USER_SCROLL) window.removeEventListener(type, stop)
+      if (placeTo.current?.stop === stop) placeTo.current = null
+    }
+    const timer = window.setTimeout(stop, SETTLE_AFTER_INSERT_MS)
+    for (const type of USER_SCROLL) window.addEventListener(type, stop, { passive: true })
+    placeTo.current = { ...place, stop }
+  }, [])
+  useEffect(() => () => placeTo.current?.stop(), [])
 
   useEffect(() => onPages(column.pages), [column.pages, onPages])
 
@@ -162,6 +212,16 @@ export function ScrollColumn({
     selfScroll.current = null
   }, [])
 
+  const putAtPlace = useCallback((): boolean => {
+    const place = placeTo.current
+    const el = place && articles.current.get(place.href)
+    if (!place || !el) return false
+    endSelfScroll()
+    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY + place.offset })
+    return true
+  }, [endSelfScroll])
+  useEffect(() => router.subscribe('onRendered', putAtPlace), [router, putAtPlace])
+
   const scrollToPage = useCallback(
     (href: string) => {
       const el = articles.current.get(href)
@@ -194,7 +254,10 @@ export function ScrollColumn({
       const chapter = columnRef.current.pages[0]?.view.nav.dots.map((d) => d.href) ?? []
       const target = chapter.indexOf(href)
       if (target < 0) return
-      if (scroll) scrollTarget.current = href
+      if (scroll) {
+        placeTo.current?.stop()
+        scrollTarget.current = href
+      }
       void (async () => {
         for (let guard = 0; guard <= chapter.length; guard++) {
           const pages = columnRef.current.pages
@@ -242,6 +305,7 @@ export function ScrollColumn({
       for (const type of USER_SCROLL) window.addEventListener(type, stop, { passive: true })
       holding.current = stop
     }
+    if (putAtPlace()) return
     if (scrollTarget.current && articles.current.has(scrollTarget.current)) scrollToPage(scrollTarget.current)
   }, [column.pages])
 
@@ -254,14 +318,15 @@ export function ScrollColumn({
     const arrival = intent.arrival(view.canonicalPath)
     const change = onRouteChange(columnRef.current, view, arrival === 'leave')
     const toHighlight = /^#?highlight-/.test(hash)
+    holdPlace(toHighlight ? null : placeOnReturn(view.canonicalPath))
     if (change.kind === 'reset') {
       endSelfScroll()
       scrollTarget.current = null
       setColumn(change.column)
-      if (!toHighlight) window.scrollTo({ top: 0 })
+      if (!toHighlight && !placeTo.current) window.scrollTo({ top: 0 })
       return
     }
-    if (change.kind === 'scroll' && arrival === 'place' && !toHighlight) {
+    if (change.kind === 'scroll' && arrival === 'place' && !toHighlight && !putAtPlace()) {
       const page = columnRef.current.pages[change.index]
       if (page) scrollToPage(page.href)
     }

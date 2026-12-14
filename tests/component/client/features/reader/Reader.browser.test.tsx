@@ -1193,6 +1193,35 @@ describe.each(SIZES)('Reader in the scroll layout at %s width', (size, { width, 
     await expect.element(end).toHaveAttribute('href', '/library/emerson/essays')
   })
 
+  it('comes back to where a link in the text was followed from, when the reader goes back', async () => {
+    /** The long essays, with a link to the second chapter halfway down the first chapter's second page. */
+    const linked: ChapterBook = {
+      ...longEssays,
+      chapters: longEssays.chapters.map((chapter, i) =>
+        i === 0
+          ? {
+              ...chapter,
+              pages: chapter.pages.map((html, p) =>
+                p === 1 ? `${html}<p><a data-chapter="2">On to Self-Reliance</a></p>${paragraphs('Below')}` : html,
+              ),
+            }
+          : chapter,
+      ),
+    }
+    const router = await mountReader({ content: linked })
+    await scrollDownTo('Page 2 of 3')
+    const link = page.getByRole('link', { name: 'On to Self-Reliance' })
+    link.element().scrollIntoView({ block: 'center' })
+    await expect.poll(() => at(router), { timeout: 3000 }).toBe('/read/essays/history/2')
+    const before = Math.round(link.element().getBoundingClientRect().top)
+    await link.click()
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Self-Reliance' })).toBeVisible()
+    router.history.back()
+    await expect.element(link).toBeInTheDocument()
+    expect(at(router)).toBe('/read/essays/history/2')
+    await expect.poll(() => Math.round(link.element().getBoundingClientRect().top)).toBe(before)
+  })
+
   it('switches to the pages layout on the page the reader has scrolled to', async () => {
     const router = await mountReader({ content: longEssays })
     await scrollDownTo('Page 2 of 3')
