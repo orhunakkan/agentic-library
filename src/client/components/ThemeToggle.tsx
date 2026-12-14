@@ -1,7 +1,7 @@
 import { useLingui } from '@lingui/react/macro'
 import { Moon, Sun } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { defaultTheme, MORE_CONTRAST_QUERY, PREFS_KEY } from '~/client/features/reader/prefs'
+import { PREFS_KEY, parsePrefs, siteLook } from '~/client/features/reader/prefs'
 import { SITE_THEME_KEY } from '~/client/lib/boot-script'
 
 export function ThemeToggle({ className }: { className?: string }) {
@@ -22,10 +22,8 @@ export function ThemeToggle({ className }: { className?: string }) {
     root.classList.toggle('dark', next)
     try {
       localStorage.setItem(SITE_THEME_KEY, next ? 'dark' : 'light')
-      if (!localStorage.getItem(PREFS_KEY)) {
-        const moreContrast = window.matchMedia(MORE_CONTRAST_QUERY).matches
-        root.setAttribute('data-reader-theme', defaultTheme({ dark: next, moreContrast }))
-      }
+      /** The reader keeps a saved theme, and follows the site's new look when it has none, as the boot script does. */
+      root.setAttribute('data-reader-theme', parsePrefs(localStorage.getItem(PREFS_KEY), siteLook()).theme)
     } catch {}
     setDark(next)
   }

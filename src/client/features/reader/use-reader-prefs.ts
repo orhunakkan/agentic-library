@@ -14,16 +14,8 @@ import {
   parsePrefs,
   pickSynced,
   type ReaderPrefs,
-  type SiteLook,
+  siteLook,
 } from './prefs'
-
-/** How the site looks now: its dark class, and whether the system asks for more contrast. */
-export function siteLook(): SiteLook {
-  return {
-    dark: document.documentElement.classList.contains('dark'),
-    moreContrast: window.matchMedia(MORE_CONTRAST_QUERY).matches,
-  }
-}
 
 function applyPrefs(prefs: ReaderPrefs) {
   const root = document.documentElement

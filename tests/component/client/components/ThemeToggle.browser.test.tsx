@@ -53,6 +53,14 @@ describe('ThemeToggle', () => {
     expect(root.getAttribute('data-reader-theme')).toBe('contrast-dark')
   })
 
+  it('treats unreadable reader settings as none saved, as the boot script does', async () => {
+    localStorage.setItem(PREFS_KEY, '{oops')
+    await mountOnDarkSite()
+
+    await page.getByRole('button', { name: 'Light theme' }).click()
+    expect(root.getAttribute('data-reader-theme')).toBe('light')
+  })
+
   it('leaves the reader’s saved theme alone', async () => {
     localStorage.setItem(PREFS_KEY, JSON.stringify({ theme: 'sepia' }))
     root.setAttribute('data-reader-theme', 'sepia')

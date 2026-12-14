@@ -123,6 +123,14 @@ export interface SiteLook {
   moreContrast: boolean
 }
 
+/** How the site looks now: its dark class, and whether the system asks for more contrast. Browser only. */
+export function siteLook(): SiteLook {
+  return {
+    dark: document.documentElement.classList.contains('dark'),
+    moreContrast: window.matchMedia(MORE_CONTRAST_QUERY).matches,
+  }
+}
+
 /** The theme the reader starts in when nothing is saved: the site's own dark or light, in high contrast if asked. */
 export function defaultTheme(site: SiteLook): ReaderTheme {
   if (site.moreContrast) return site.dark ? 'contrast-dark' : 'contrast-light'

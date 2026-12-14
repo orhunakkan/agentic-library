@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   changesSynced,
   DEFAULT_PREFS,
@@ -14,12 +14,14 @@ import {
   MEASURE_NAMES,
   MEASURE_OPTIONS,
   MEASURE_VALUES,
+  MORE_CONTRAST_QUERY,
   PROGRESS_NAMES,
   PROGRESS_OPTIONS,
   parsePrefs,
   pickSynced,
   type ReaderPrefs,
   type SiteLook,
+  siteLook,
   stepFontSize,
   THEME_NAMES,
   THEME_OPTIONS,
@@ -37,6 +39,32 @@ describe('defaultTheme', () => {
     expect(defaultTheme({ dark: true, moreContrast: false })).toBe('dark')
     expect(defaultTheme({ dark: false, moreContrast: true })).toBe('contrast-light')
     expect(defaultTheme({ dark: true, moreContrast: true })).toBe('contrast-dark')
+  })
+})
+
+describe('siteLook', () => {
+  /** Puts a page in place whose root has the given classes, on a system that answers the given media queries. */
+  function showPage(classes: string[], matching: string[]) {
+    vi.stubGlobal('document', {
+      documentElement: { classList: { contains: (name: string) => classes.includes(name) } },
+    })
+    vi.stubGlobal('window', { matchMedia: (query: string) => ({ matches: matching.includes(query) }) })
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('reads the site’s dark class and the system’s request for more contrast', () => {
+    showPage([], [])
+    expect(siteLook()).toEqual({ dark: false, moreContrast: false })
+    showPage(['dark'], [MORE_CONTRAST_QUERY])
+    expect(siteLook()).toEqual({ dark: true, moreContrast: true })
+  })
+
+  it('answers only the contrast query, not another one that matches', () => {
+    showPage([], ['(prefers-contrast: less)', '(prefers-color-scheme: dark)'])
+    expect(siteLook()).toEqual({ dark: false, moreContrast: false })
   })
 })
 

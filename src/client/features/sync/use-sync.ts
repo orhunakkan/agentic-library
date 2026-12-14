@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { siteLook } from '~/client/features/reader/use-reader-prefs'
+import { siteLook } from '~/client/features/reader/prefs'
 import { isEmbedded } from '~/client/lib/embed'
 import { browserStorage } from '~/client/lib/storage-keys'
 import { getSyncState } from '~/server/account-functions'
