@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_COLOR, HIGHLIGHT_COLORS, isHighlightColor, knownColor } from '~/shared/highlights/colors.ts'
+import { READER_THEMES } from '~/shared/sync/sync'
 import { contrast, type Rgb } from '../../../support/shared/contrast'
 
 const css = readFileSync('src/client/styles/app.css', 'utf8')
-const THEMES = ['light', 'sepia', 'dark'] as const
 
 function themeBlock(theme: string): string {
   const at = css.indexOf(`:root[data-reader-theme="${theme}"] {`)
@@ -49,7 +49,7 @@ describe('highlight colours', () => {
     expect(knownColor('pink')).toBe('pink')
   })
 
-  for (const theme of THEMES) {
+  for (const theme of READER_THEMES) {
     it(`keep reader ink at 4.5:1 or better in the ${theme} theme, and stay apart from each other`, () => {
       const block = themeBlock(theme)
       const paper = token(block, 'r-paper')
@@ -67,7 +67,7 @@ describe('highlight colours', () => {
     })
   }
 
-  for (const theme of THEMES) {
+  for (const theme of READER_THEMES) {
     it(`keeps reader ink at 4.5:1 or better on the read-aloud mark in the ${theme} theme, visibly apart from the paper`, () => {
       const block = themeBlock(theme)
       const paper = token(block, 'r-paper')
@@ -77,7 +77,7 @@ describe('highlight colours', () => {
     })
   }
 
-  for (const theme of THEMES) {
+  for (const theme of READER_THEMES) {
     it(`keeps reader ink at 4.5:1 or better on an ElevenLabs voice's word in the ${theme} theme, apart from its sentence`, () => {
       const block = themeBlock(theme)
       const paper = token(block, 'r-paper')

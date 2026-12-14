@@ -3087,7 +3087,6 @@ msgstr ""
 msgid "Daily review is off."
 msgstr ""
 
-#: src/client/features/home/previews-shelf.tsx
 #: src/client/features/notes/Toolbar.tsx
 #: src/client/features/reader/prefs.ts
 msgid "Dark"
@@ -5328,7 +5327,6 @@ msgstr ""
 msgid "Library stats"
 msgstr ""
 
-#: src/client/features/home/previews-shelf.tsx
 #: src/client/features/notes/Toolbar.tsx
 #: src/client/features/reader/prefs.ts
 msgid "Light"
@@ -8336,7 +8334,6 @@ msgstr ""
 msgid "Separated by commas, such as af_heart, am_michael. Leave it empty to use the list a Kokoro-FastAPI server gives."
 msgstr ""
 
-#: src/client/features/home/previews-shelf.tsx
 #: src/client/features/reader/prefs.ts
 msgid "Sepia"
 msgstr ""

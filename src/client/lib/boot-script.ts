@@ -6,6 +6,7 @@ import {
   MEASURE_VALUES,
   PREFS_KEY,
 } from '~/client/features/reader/prefs'
+import { READER_THEMES } from '~/shared/sync/sync'
 
 export const SITE_THEME_KEY = 'folio-theme'
 
@@ -17,7 +18,7 @@ var dark=site?site==='dark':true;
 d.classList.toggle('dark',dark);
 var p=null;try{p=JSON.parse(get(localStorage,${JSON.stringify(PREFS_KEY)})||'null')}catch(e){}
 if(!p||typeof p!=='object'){p={theme:dark?'dark':'light'}}
-var theme=['light','sepia','dark'].indexOf(p.theme)>=0?p.theme:D.theme;
+var theme=${JSON.stringify(READER_THEMES)}.indexOf(p.theme)>=0?p.theme:D.theme;
 var size=F.indexOf(p.fontSize)>=0?p.fontSize:D.fontSize;
 d.setAttribute('data-reader-theme',theme);
 d.setAttribute('data-reader-sidebar',p.sidebarHidden===true?'hidden':'shown');

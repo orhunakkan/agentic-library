@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { FONT_FAMILIES } from '~/client/features/reader/prefs'
+import { DEFAULT_PREFS, FONT_FAMILIES } from '~/client/features/reader/prefs'
 import { BOOT_SCRIPT } from '~/client/lib/boot-script'
+import { READER_THEMES } from '~/shared/sync/sync'
 
 function run(options: {
   local?: Record<string, string>
@@ -89,6 +90,17 @@ describe('BOOT_SCRIPT', () => {
       '--reader-leading': '2.15',
       '--reader-measure': '780px',
     })
+  })
+
+  it('accepts each of the reader themes, and falls back to the default for an unknown one', () => {
+    for (const theme of READER_THEMES) {
+      const { attrs } = run({ local: { 'reader-prefs': JSON.stringify({ theme }) } })
+      expect(attrs['data-reader-theme'], theme).toBe(theme)
+    }
+    for (const theme of ['neon', 'toString', 7, null]) {
+      const { attrs } = run({ local: { 'reader-prefs': JSON.stringify({ theme }) } })
+      expect(attrs['data-reader-theme'], String(theme)).toBe(DEFAULT_PREFS.theme)
+    }
   })
 
   it('survives corrupt storage, with the reader following the dark default', () => {

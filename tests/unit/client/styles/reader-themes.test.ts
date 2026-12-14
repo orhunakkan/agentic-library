@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { READER_THEMES } from '~/shared/sync/sync'
 import { contrast, type Rgb } from '../../../support/shared/contrast'
 
 const css = readFileSync('src/client/styles/app.css', 'utf8')
@@ -18,7 +19,6 @@ function token(declarations: string, name: string): Rgb {
   return [Number(match[1]), Number(match[2]), Number(match[3])]
 }
 
-const READER_THEMES = ['light', 'sepia', 'dark'] as const
 const READER_TEXT = ['r-ink', 'r-muted', 'r-emph', 'r-accent-default', 'r-accent-warm'] as const
 const ACCENTS = ['r-accent-default', 'r-accent-warm'] as const
 

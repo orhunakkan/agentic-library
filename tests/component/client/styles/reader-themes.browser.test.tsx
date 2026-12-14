@@ -3,6 +3,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { Page } from '~/client/features/reader/Page'
 import { BottomBar } from '~/client/features/reader/PageNav'
+import { READER_THEMES } from '~/shared/sync/sync'
 import { chapterFixture } from '../../../fixtures/books'
 import { expectNoAxeViolations } from '../../../support/client/axe'
 import { readerViewAt } from '../../../support/client/reader-view'
@@ -37,7 +38,7 @@ async function mountReaderPage() {
   await expect.element(page.getByText('h2', { exact: true })).toBeVisible()
 }
 
-describe.each(['light', 'sepia', 'dark'] as const)('the reader’s %s theme', (theme) => {
+describe.each(READER_THEMES)('the reader’s %s theme', (theme) => {
   it.each(['default', 'warm'] as const)('has no accessibility problems in the %s tone', async (tone) => {
     await page.viewport(1280, 800)
     const root = document.documentElement

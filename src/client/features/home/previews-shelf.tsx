@@ -9,6 +9,7 @@ import {
   LEADING_OPTIONS,
   type Leading,
   type ReaderTheme,
+  THEME_NAMES,
   THEME_OPTIONS,
 } from '../reader/prefs'
 import { Chip, PreviewCard } from './previews'
@@ -16,8 +17,10 @@ import { BOOK_FILE, CHAPTER_COUNT, FLASHCARD, HIGHLIGHTS, label } from './sample
 
 const DOT = { yellow: 'bg-r-hl-yellow', pink: 'bg-r-hl-pink' } as const
 
-/** The reader's theme and spacing choices, named as its settings name them. */
-const THEME_NAMES: Record<ReaderTheme, MessageDescriptor> = { light: msg`Light`, sepia: msg`Sepia`, dark: msg`Dark` }
+/** The reader themes the settings card shows: three tiles in one row, however many themes the reader offers. */
+const PREVIEW_THEMES: readonly ReaderTheme[] = ['light', 'sepia', 'dark']
+
+/** The reader's spacing choices, named as its settings name them. */
 const LEADING_NAMES: Record<Leading, MessageDescriptor> = {
   compact: msg`Compact`,
   normal: msg`Normal`,
@@ -106,7 +109,7 @@ export function SettingsPreview() {
   return (
     <PreviewCard className="flex flex-col gap-5 text-[13px]">
       <div className="grid grid-cols-3 gap-2">
-        {THEME_OPTIONS.map((theme) => (
+        {THEME_OPTIONS.filter((theme) => PREVIEW_THEMES.includes(theme.value)).map((theme) => (
           <span
             key={theme.value}
             className={cn(
