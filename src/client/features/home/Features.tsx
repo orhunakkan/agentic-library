@@ -110,7 +110,7 @@ export function Features() {
         <FeatureRow
           hue="coral"
           label={t`Read your way`}
-          title={t`Light, sepia or dark. Your font, your size, your spacing.`}
+          title={t`Light, sepia, dark or high contrast. Your font, your size, your spacing.`}
           preview={<SettingsPreview />}
         >
           <p>

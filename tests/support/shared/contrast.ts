@@ -20,3 +20,8 @@ export function contrast(first: Rgb, second: Rgb): number {
   const [lighter, darker] = [luminance(first), luminance(second)].sort((a, b) => b - a) as [number, number]
   return (lighter + 0.05) / (darker + 0.05)
 }
+
+/** The colour `top` shows at opacity `alpha` (0 to 1) over `bottom`, as the browser paints `rgb(top / alpha)`. */
+export function blend(top: Rgb, bottom: Rgb, alpha: number): Rgb {
+  return top.map((channel, i) => channel * alpha + (bottom[i] as number) * (1 - alpha)) as Rgb
+}

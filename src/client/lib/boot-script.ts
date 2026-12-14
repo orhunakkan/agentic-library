@@ -1,23 +1,34 @@
 import {
   DEFAULT_PREFS,
+  defaultTheme,
   FONT_FAMILIES,
   FONT_SIZES,
   LEADING_VALUES,
   MEASURE_VALUES,
+  MORE_CONTRAST_QUERY,
   PREFS_KEY,
 } from '~/client/features/reader/prefs'
 import { READER_THEMES } from '~/shared/sync/sync'
 
 export const SITE_THEME_KEY = 'folio-theme'
 
+/**
+ * The theme the reader starts in when nothing is saved, as `defaultTheme` picks it, indexed by whether the site is dark
+ * and then by whether the system asks for more contrast, so the boot script can't disagree with `parsePrefs`.
+ */
+const DEFAULT_THEMES = [false, true].map((dark) =>
+  [false, true].map((moreContrast) => defaultTheme({ dark, moreContrast })),
+)
+
 export const BOOT_SCRIPT = `(function(){
-var d=document.documentElement,D=${JSON.stringify(DEFAULT_PREFS)},L=${JSON.stringify(LEADING_VALUES)},M=${JSON.stringify(MEASURE_VALUES)},F=${JSON.stringify(FONT_SIZES)},R=${JSON.stringify(FONT_FAMILIES)};
+var d=document.documentElement,D=${JSON.stringify(DEFAULT_PREFS)},L=${JSON.stringify(LEADING_VALUES)},M=${JSON.stringify(MEASURE_VALUES)},F=${JSON.stringify(FONT_SIZES)},R=${JSON.stringify(FONT_FAMILIES)},T=${JSON.stringify(DEFAULT_THEMES)};
 function get(s,k){try{return s.getItem(k)}catch(e){return null}}
 var site=get(localStorage,${JSON.stringify(SITE_THEME_KEY)});
 var dark=site?site==='dark':true;
 d.classList.toggle('dark',dark);
 var p=null;try{p=JSON.parse(get(localStorage,${JSON.stringify(PREFS_KEY)})||'null')}catch(e){}
-if(!p||typeof p!=='object'){p={theme:dark?'dark':'light'}}
+var more=false;try{more=matchMedia(${JSON.stringify(MORE_CONTRAST_QUERY)}).matches}catch(e){}
+if(!p||typeof p!=='object'){p={theme:T[dark?1:0][more?1:0]}}
 var theme=${JSON.stringify(READER_THEMES)}.indexOf(p.theme)>=0?p.theme:D.theme;
 var size=F.indexOf(p.fontSize)>=0?p.fontSize:D.fontSize;
 d.setAttribute('data-reader-theme',theme);

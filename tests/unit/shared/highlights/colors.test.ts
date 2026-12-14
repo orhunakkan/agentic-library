@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_COLOR, HIGHLIGHT_COLORS, isHighlightColor, knownColor } from '~/shared/highlights/colors.ts'
 import { READER_THEMES } from '~/shared/sync/sync'
-import { contrast, type Rgb } from '../../../support/shared/contrast'
+import { blend, contrast, type Rgb } from '../../../support/shared/contrast'
 
 const css = readFileSync('src/client/styles/app.css', 'utf8')
 
@@ -32,9 +32,6 @@ function alphaOf(name: string): number {
   if (!m) throw new Error(`no ::highlight(${name}) rule`)
   return Number(m[1])
 }
-
-const blend = (top: Rgb, bottom: Rgb, a: number): Rgb =>
-  top.map((v, i) => v * a + (bottom[i] as number) * (1 - a)) as Rgb
 
 /** The widest gap between two colours in any one channel: red, green or blue. */
 const channelGap = (first: Rgb, second: Rgb) => Math.max(...first.map((v, i) => Math.abs(v - (second[i] as number))))

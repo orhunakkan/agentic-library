@@ -1,7 +1,7 @@
 import type { PagePosition } from '../content/position.ts'
 import { exactly, isObject, isOneOf } from '../lib/json-shape.ts'
 
-export const READER_THEMES = ['light', 'sepia', 'dark'] as const
+export const READER_THEMES = ['light', 'sepia', 'dark', 'contrast-light', 'contrast-dark'] as const
 export const READER_FONTS = ['literata', 'source-serif', 'geist', 'atkinson', 'opendyslexic'] as const
 export const LEADINGS = ['compact', 'normal', 'relaxed'] as const
 export const MEASURES = ['narrow', 'normal', 'wide'] as const

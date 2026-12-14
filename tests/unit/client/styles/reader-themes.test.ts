@@ -1,8 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { HIGHLIGHT_COLORS } from '~/shared/highlights/colors'
 import { READER_THEMES } from '~/shared/sync/sync'
-import { contrast, type Rgb } from '../../../support/shared/contrast'
+import { blend, contrast, type Rgb } from '../../../support/shared/contrast'
 
 const css = readFileSync('src/client/styles/app.css', 'utf8')
 
@@ -21,6 +22,17 @@ function token(declarations: string, name: string): Rgb {
 
 const READER_TEXT = ['r-ink', 'r-muted', 'r-emph', 'r-accent-default', 'r-accent-warm'] as const
 const ACCENTS = ['r-accent-default', 'r-accent-warm'] as const
+/** The high-contrast themes, held to WCAG's enhanced contrast (AAA) rather than the 4.5:1 of the others. */
+const CONTRAST_THEMES = READER_THEMES.filter((theme) => theme.startsWith('contrast-'))
+
+/** The opacity a highlight colour is painted at, from its `::highlight(hl-…)` rule. */
+function highlightAlpha(color: string): number {
+  const match = new RegExp(
+    `::highlight\\(hl-${color}\\)\\s*\\{[^}]*rgb\\(var\\(--r-hl-${color}\\) / ([\\d.]+)\\)`,
+  ).exec(css)
+  if (!match) throw new Error(`no ::highlight(hl-${color}) rule`)
+  return Number(match[1])
+}
 
 describe('the reader themes', () => {
   for (const theme of READER_THEMES) {
@@ -41,6 +53,49 @@ describe('the reader themes', () => {
           contrast(token(declarations, 'r-paper'), token(declarations, accent)),
           `${theme} --r-paper on --${accent}`,
         ).toBeGreaterThanOrEqual(4.5)
+    })
+  }
+})
+
+describe('the high-contrast reader themes', () => {
+  it('are black on white and white on black', () => {
+    expect(CONTRAST_THEMES).toEqual(['contrast-light', 'contrast-dark'])
+  })
+
+  for (const theme of CONTRAST_THEMES) {
+    const declarations = block(`:root[data-reader-theme="${theme}"]`)
+
+    it(`keep every text colour at 7:1 or better on the page and the paper in the ${theme} theme`, () => {
+      for (const ground of ['r-page', 'r-paper'] as const)
+        for (const text of READER_TEXT)
+          expect(
+            contrast(token(declarations, text), token(declarations, ground)),
+            `${theme} --${text} on --${ground}`,
+          ).toBeGreaterThanOrEqual(7)
+    })
+
+    it(`keep lines at 3:1 or better on the page and the paper in the ${theme} theme`, () => {
+      for (const ground of ['r-page', 'r-paper'] as const)
+        expect(
+          contrast(token(declarations, 'r-line'), token(declarations, ground)),
+          `${theme} --r-line on --${ground}`,
+        ).toBeGreaterThanOrEqual(3)
+    })
+
+    it(`keep the paper at 7:1 or better on both accents in the ${theme} theme`, () => {
+      for (const accent of ACCENTS)
+        expect(
+          contrast(token(declarations, 'r-paper'), token(declarations, accent)),
+          `${theme} --r-paper on --${accent}`,
+        ).toBeGreaterThanOrEqual(7)
+    })
+
+    it(`keep the ink at 7:1 or better on every highlight colour in the ${theme} theme`, () => {
+      const paper = token(declarations, 'r-paper')
+      for (const color of HIGHLIGHT_COLORS) {
+        const ground = blend(token(declarations, `r-hl-${color}`), paper, highlightAlpha(color))
+        expect(contrast(token(declarations, 'r-ink'), ground), `${theme} --r-ink on ${color}`).toBeGreaterThanOrEqual(7)
+      }
     })
   }
 })

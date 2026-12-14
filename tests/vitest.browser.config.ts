@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import viteReact from '@vitejs/plugin-react'
 import { playwright } from '@vitest/browser-playwright'
 import { defineConfig } from 'vitest/config'
-import { forcedColors } from './browser-commands.ts'
+import { forcedColors, moreContrast } from './browser-commands.ts'
 import { TRACES_DIR } from './browser-traces.ts'
 
 /** Component tests: real components in headless Chromium, through the Playwright already installed. No simulated DOM. */
@@ -57,7 +57,7 @@ export default defineConfig({
       trace: { mode: 'retain-on-failure', tracesDir: TRACES_DIR },
       instances: [{ browser: 'chromium' }],
       /** Commands a test runs in Node, on the Playwright page around it: forced colours, for the forced-colours tests. */
-      commands: { forcedColors },
+      commands: { forcedColors, moreContrast },
     },
     coverage: {
       enabled: false,

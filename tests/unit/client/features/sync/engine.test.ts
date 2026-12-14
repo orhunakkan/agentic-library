@@ -36,7 +36,13 @@ function setup(answers: SyncState[], storage = memoryStorage()) {
   }
   let clock = 1000
   const read = vi.fn(async () => answers.shift() ?? ready())
-  const sync = createSync({ storage, read, outbox, now: () => clock, siteDark: () => false })
+  const sync = createSync({
+    storage,
+    read,
+    outbox,
+    now: () => clock,
+    site: () => ({ dark: false, moreContrast: false }),
+  })
   const heard: SyncKind[][] = []
   const off = onSynced((kinds) => void heard.push([...kinds]))
   unsubscribes.push(off)

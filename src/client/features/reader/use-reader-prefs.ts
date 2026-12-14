@@ -8,12 +8,22 @@ import {
   FONT_FAMILIES,
   LEADING_VALUES,
   MEASURE_VALUES,
+  MORE_CONTRAST_QUERY,
   PREFS_AT_KEY,
   PREFS_KEY,
   parsePrefs,
   pickSynced,
   type ReaderPrefs,
+  type SiteLook,
 } from './prefs'
+
+/** How the site looks now: its dark class, and whether the system asks for more contrast. */
+export function siteLook(): SiteLook {
+  return {
+    dark: document.documentElement.classList.contains('dark'),
+    moreContrast: window.matchMedia(MORE_CONTRAST_QUERY).matches,
+  }
+}
 
 function applyPrefs(prefs: ReaderPrefs) {
   const root = document.documentElement
@@ -33,14 +43,21 @@ export function useReaderPrefs() {
   useEffect(() => {
     const load = () => {
       const raw = readItem(browserStorage(), PREFS_KEY)
-      const stored = parsePrefs(raw, document.documentElement.classList.contains('dark'))
+      const stored = parsePrefs(raw, siteLook())
       applyPrefs(stored)
       setPrefs(stored)
     }
     load()
-    return onSynced((kinds) => {
+    /** With nothing saved, the theme follows the system's contrast setting as it changes; a saved theme ignores it. */
+    const contrast = window.matchMedia(MORE_CONTRAST_QUERY)
+    contrast.addEventListener('change', load)
+    const stopSync = onSynced((kinds) => {
       if (kinds.includes('settings')) load()
     })
+    return () => {
+      contrast.removeEventListener('change', load)
+      stopSync()
+    }
   }, [])
 
   const update = useCallback((patch: Partial<ReaderPrefs>) => {

@@ -1,3 +1,4 @@
+import type { SiteLook } from '~/client/features/reader/prefs'
 import type { SyncState } from '~/shared/sync/sync'
 import { readLocal, writeLocal } from './local'
 import { merge, type SyncKind } from './merge'
@@ -26,7 +27,8 @@ export interface SyncDeps {
   read: () => Promise<SyncState>
   outbox: Outbox
   now: () => number
-  siteDark: () => boolean
+  /** How the site looks, for the theme of settings this device has never saved. */
+  site: () => SiteLook
 }
 
 export interface Sync {
@@ -55,8 +57,8 @@ export function createSync(deps: SyncDeps): Sync {
     if (username !== name) return
     if (state.state === 'signed_out') return stop()
     if (state.state !== 'ready') return
-    const result = merge(readLocal(deps.storage, deps.siteDark()), state, name)
-    writeLocal(deps.storage, result.write, deps.siteDark())
+    const result = merge(readLocal(deps.storage, deps.site()), state, name)
+    writeLocal(deps.storage, result.write, deps.site())
     for (const item of result.push.reading ?? []) deps.outbox.add(item)
     for (const item of result.push.listening ?? []) deps.outbox.add(item)
     if (result.push.settings) deps.outbox.add(result.push.settings)

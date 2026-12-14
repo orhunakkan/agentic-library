@@ -8,6 +8,11 @@ describe('parseSyncedSettings', () => {
     expect(parseSyncedSettings(settings)).toEqual(settings)
   })
 
+  it('accepts the high-contrast themes, so the choice syncs', () => {
+    for (const theme of ['contrast-light', 'contrast-dark'])
+      expect(parseSyncedSettings({ ...settings, theme }), theme).toEqual({ ...settings, theme })
+  })
+
   it('refuses a missing key, an extra key, a wrong value and a non-object', () => {
     const { measure: _, ...missing } = settings
     expect(parseSyncedSettings(missing)).toBeNull()

@@ -1936,6 +1936,11 @@ msgstr ""
 msgid "Because the new tenant is single and rich, and she has five daughters to marry. As she tells her husband,"
 msgstr ""
 
+#. A high-contrast reading theme: black text on white
+#: src/client/features/reader/prefs.ts
+msgid "Black on white"
+msgstr ""
+
 #: src/client/features/highlights/color-names.ts
 #: src/client/features/notes/Toolbar.tsx
 msgid "Blue"
@@ -5337,7 +5342,7 @@ msgid "Light theme"
 msgstr ""
 
 #: src/client/features/home/Features.tsx
-msgid "Light, sepia or dark. Your font, your size, your spacing."
+msgid "Light, sepia, dark or high contrast. Your font, your size, your spacing."
 msgstr ""
 
 #: src/client/features/ask-prompts/prompt-messages.ts
@@ -10740,6 +10745,11 @@ msgstr ""
 
 #: src/routes/privacy.tsx
 msgid "While you’re signed in, Folio counts the time you spend reading and listening for your reading stats: how many seconds in each stretch of reading or listening, on which day, which book it was and when it started, and how many words you read through in it, never which page. It also keeps the books you finished and when, each book’s reading status (to read, reading, finished or did not finish), the page you stopped at when you didn’t finish one, and each time you finished a book again, your daily and yearly goals, and your device’s time zone, to know which day is today for you. They’re in your data’s download, they’re deleted with your account, and nobody else sees them. Your year in review is worked out from these when you open it. Its image is made when you ask for it, and Folio doesn’t keep it or share it."
+msgstr ""
+
+#. A high-contrast reading theme: white text on black
+#: src/client/features/reader/prefs.ts
+msgid "White on black"
 msgstr ""
 
 #: src/routes/privacy.tsx

@@ -129,6 +129,15 @@ describe('SettingsPopover', () => {
     expect(update).toHaveBeenCalledExactlyOnceWith({ theme: 'dark' })
   })
 
+  it('offers five themes, the high-contrast pair among them, and chooses black on white', async () => {
+    const update = await openSettings()
+    const themes = group('Theme')
+    expect(themes.getByRole('radio').elements()).toHaveLength(5)
+    await expect.element(themes.getByRole('radio', { name: 'White on black' })).toBeVisible()
+    await themes.getByRole('radio', { name: 'Black on white' }).click()
+    expect(update).toHaveBeenCalledExactlyOnceWith({ theme: 'contrast-light' })
+  })
+
   it('changes the font when a font is chosen', async () => {
     const update = await openSettings()
     await group('Font').getByRole('radio', { name: 'OpenDyslexic' }).click()

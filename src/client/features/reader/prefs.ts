@@ -48,6 +48,8 @@ export const THEME_OPTIONS: { value: ReaderTheme; label: string; swatch: string 
   { value: 'light', label: 'Light', swatch: 'bg-white text-[#2a3450] border-[#d9dceb]' },
   { value: 'sepia', label: 'Sepia', swatch: 'bg-[#fbf5e9] text-[#443728] border-[#e2d4bc]' },
   { value: 'dark', label: 'Dark', swatch: 'bg-[#171b33] text-[#c9cce3] border-[#2a3056]' },
+  { value: 'contrast-light', label: 'Black on white', swatch: 'bg-[#ffffff] text-[#000000] border-[#000000]' },
+  { value: 'contrast-dark', label: 'White on black', swatch: 'bg-[#000000] text-[#ffffff] border-[#ffffff]' },
 ]
 export const LEADING_OPTIONS: { value: Leading; label: string }[] = [
   { value: 'compact', label: 'Compact' },
@@ -77,6 +79,8 @@ export const THEME_NAMES: Record<ReaderTheme, MessageDescriptor> = {
   light: msg`Light`,
   sepia: msg`Sepia`,
   dark: msg`Dark`,
+  'contrast-light': msg({ message: 'Black on white', comment: 'A high-contrast reading theme: black text on white' }),
+  'contrast-dark': msg({ message: 'White on black', comment: 'A high-contrast reading theme: white text on black' }),
 }
 export const LEADING_NAMES: Record<Leading, MessageDescriptor> = {
   compact: msg`Compact`,
@@ -110,17 +114,32 @@ export const DEFAULT_PREFS: ReaderPrefs = {
   askOpen: false,
 }
 
+/** The media query a system matches when its user asks for more contrast, as with Increase contrast on macOS or iOS. */
+export const MORE_CONTRAST_QUERY = '(prefers-contrast: more)'
+
+/** How the site looks when the reader opens: dark or light, and whether the system asks for more contrast. */
+export interface SiteLook {
+  dark: boolean
+  moreContrast: boolean
+}
+
+/** The theme the reader starts in when nothing is saved: the site's own dark or light, in high contrast if asked. */
+export function defaultTheme(site: SiteLook): ReaderTheme {
+  if (site.moreContrast) return site.dark ? 'contrast-dark' : 'contrast-light'
+  return site.dark ? 'dark' : 'light'
+}
+
 function oneOf<T extends string>(value: unknown, options: readonly T[], fallback: T): T {
   return isOneOf(value, options) ? value : fallback
 }
 
-export function parsePrefs(raw: string | null, siteDark: boolean): ReaderPrefs {
+export function parsePrefs(raw: string | null, site: SiteLook): ReaderPrefs {
   let saved: Record<string, unknown> | null = null
   try {
     const value: unknown = raw ? JSON.parse(raw) : null
     if (value && typeof value === 'object') saved = value as Record<string, unknown>
   } catch {}
-  if (!saved) return { ...DEFAULT_PREFS, theme: siteDark ? 'dark' : 'light' }
+  if (!saved) return { ...DEFAULT_PREFS, theme: defaultTheme(site) }
   return {
     theme: oneOf(saved.theme, READER_THEMES, DEFAULT_PREFS.theme),
     font: oneOf(saved.font, READER_FONTS, DEFAULT_PREFS.font),

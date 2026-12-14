@@ -6,7 +6,14 @@ import {
   writePosition,
 } from '~/client/features/read-aloud/position-store'
 import { type RecentReading, readRecent, writeRecent } from '~/client/features/reader/continue-reading'
-import { PREFS_AT_KEY, PREFS_KEY, parsePrefs, pickSynced, withSynced } from '~/client/features/reader/prefs'
+import {
+  PREFS_AT_KEY,
+  PREFS_KEY,
+  parsePrefs,
+  pickSynced,
+  type SiteLook,
+  withSynced,
+} from '~/client/features/reader/prefs'
 import { readItem, removeKeys, writeItem } from '~/client/lib/storage-keys'
 import type { ListeningPlace, SyncedSettings } from '~/shared/sync/sync'
 
@@ -36,7 +43,7 @@ export interface LocalChanges {
   settings?: LocalSettings
 }
 
-export function readLocal(storage: Storage | null, siteDark: boolean): LocalState {
+export function readLocal(storage: Storage | null, site: SiteLook): LocalState {
   const prefs = readItem(storage, PREFS_KEY)
   const at = Number(readItem(storage, PREFS_AT_KEY))
   return {
@@ -49,7 +56,7 @@ export function readLocal(storage: Storage | null, siteDark: boolean): LocalStat
     settings:
       prefs === null
         ? null
-        : { values: pickSynced(parsePrefs(prefs, siteDark)), at: Number.isInteger(at) && at > 0 ? at : 0 },
+        : { values: pickSynced(parsePrefs(prefs, site)), at: Number.isInteger(at) && at > 0 ? at : 0 },
   }
 }
 
@@ -73,14 +80,14 @@ function writeListening(storage: Storage | null, item: ListeningPlace) {
     })
 }
 
-export function writeLocal(storage: Storage | null, changes: LocalChanges, siteDark: boolean): void {
+export function writeLocal(storage: Storage | null, changes: LocalChanges, site: SiteLook): void {
   if (changes.reading) writeRecent(storage, changes.reading)
   if (changes.listening) {
     if (changes.listening.replace) forgetListening(storage)
     for (const item of changes.listening.items) writeListening(storage, item)
   }
   if (changes.settings) {
-    const prefs = withSynced(parsePrefs(readItem(storage, PREFS_KEY), siteDark), changes.settings.values)
+    const prefs = withSynced(parsePrefs(readItem(storage, PREFS_KEY), site), changes.settings.values)
     writeItem(storage, PREFS_KEY, JSON.stringify(prefs))
     writeItem(storage, PREFS_AT_KEY, String(changes.settings.at))
   }

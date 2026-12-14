@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { episodeKey } from '~/client/features/player/position-store'
 import { positionKey } from '~/client/features/read-aloud/position-store'
-import { DEFAULT_PREFS } from '~/client/features/reader/prefs'
+import { DEFAULT_PREFS, type SiteLook } from '~/client/features/reader/prefs'
 import { ACCOUNT_KEY, readLocal, writeLocal } from '~/client/features/sync/local'
 import { memoryStorage } from '../../../../fixtures/cache-storage'
 
@@ -20,6 +20,8 @@ const entry = {
   position: { chapter: 'chapter-2', page: 1 },
   label: 'Ch. 2 · p. 1',
 }
+const LIGHT: SiteLook = { dark: false, moreContrast: false }
+const DARK: SiteLook = { dark: true, moreContrast: false }
 const synced = { theme: 'sepia', font: 'opendyslexic', leading: 'relaxed', measure: 'wide' } as const
 
 describe('readLocal', () => {
@@ -33,7 +35,7 @@ describe('readLocal', () => {
       'reader-prefs': JSON.stringify({ ...DEFAULT_PREFS, ...synced, fontSize: 23 }),
       'reader-prefs-at': '42',
     })
-    const local = readLocal(storage, false)
+    const local = readLocal(storage, LIGHT)
     expect(local.account).toBe('ada')
     expect(local.reading).toEqual([entry])
     expect(local.listening).toEqual(
@@ -53,17 +55,17 @@ describe('readLocal', () => {
   })
 
   it('has no settings when no prefs were ever saved, and at 0 for prefs saved before sync', () => {
-    expect(readLocal(memoryStorage(), true).settings).toBeNull()
+    expect(readLocal(memoryStorage(), DARK).settings).toBeNull()
     const old = memoryStorage({ 'reader-prefs': JSON.stringify(DEFAULT_PREFS) })
-    expect(readLocal(old, false).settings).toEqual({
+    expect(readLocal(old, LIGHT).settings).toEqual({
       values: { theme: 'light', font: 'literata', leading: 'normal', measure: 'normal' },
       at: 0,
     })
   })
 
   it('reads a blocked store as empty', () => {
-    expect(readLocal(blocked, false)).toEqual({ account: null, reading: [], listening: [], settings: null })
-    expect(readLocal(null, false)).toEqual({ account: null, reading: [], listening: [], settings: null })
+    expect(readLocal(blocked, LIGHT)).toEqual({ account: null, reading: [], listening: [], settings: null })
+    expect(readLocal(null, LIGHT)).toEqual({ account: null, reading: [], listening: [], settings: null })
   })
 })
 
@@ -93,9 +95,9 @@ describe('writeLocal', () => {
           ],
         },
       },
-      false,
+      LIGHT,
     )
-    const local = readLocal(storage, false)
+    const local = readLocal(storage, LIGHT)
     expect(local.account).toBe('ada')
     expect(local.reading).toEqual([entry])
     expect(local.listening).toEqual(
@@ -123,9 +125,9 @@ describe('writeLocal', () => {
           items: [{ book: 'the-prophet', kind: 'episode', episode: 'ep_1', positionMs: 2, at: 2, device: 'x' }],
         },
       },
-      false,
+      LIGHT,
     )
-    expect(readLocal(storage, false).listening).toEqual([
+    expect(readLocal(storage, LIGHT).listening).toEqual([
       { kind: 'episode', book: 'the-prophet', episode: 'ep_1', ms: 2, at: 2 },
     ])
     expect(storage.getItem('player-pos:https://a/b.mp3')).toBeNull()
@@ -135,12 +137,12 @@ describe('writeLocal', () => {
   it('writes the settings into the stored prefs, keeping this device’s font size, mode and panel', () => {
     const own = { ...DEFAULT_PREFS, fontSize: 15, layout: 'scroll', sidebarHidden: true, askOpen: true }
     const storage = memoryStorage({ 'reader-prefs': JSON.stringify(own) })
-    writeLocal(storage, { settings: { values: synced, at: 99 } }, false)
+    writeLocal(storage, { settings: { values: synced, at: 99 } }, LIGHT)
     expect(JSON.parse(storage.getItem('reader-prefs') ?? '{}')).toEqual({ ...own, ...synced })
     expect(storage.getItem('reader-prefs-at')).toBe('99')
 
     const fresh = memoryStorage()
-    writeLocal(fresh, { settings: { values: synced, at: 1 } }, true)
+    writeLocal(fresh, { settings: { values: synced, at: 1 } }, DARK)
     expect(JSON.parse(fresh.getItem('reader-prefs') ?? '{}')).toEqual({ ...DEFAULT_PREFS, ...synced })
   })
 
@@ -154,7 +156,7 @@ describe('writeLocal', () => {
           listening: { replace: true, items: [] },
           settings: { values: synced, at: 1 },
         },
-        false,
+        LIGHT,
       ),
     ).not.toThrow()
   })

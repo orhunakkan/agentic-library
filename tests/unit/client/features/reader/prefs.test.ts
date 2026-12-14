@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   changesSynced,
   DEFAULT_PREFS,
+  defaultTheme,
   FONT_FAMILIES,
   FONT_OPTIONS,
   FONT_SIZES,
@@ -18,6 +19,7 @@ import {
   parsePrefs,
   pickSynced,
   type ReaderPrefs,
+  type SiteLook,
   stepFontSize,
   THEME_NAMES,
   THEME_OPTIONS,
@@ -26,41 +28,62 @@ import {
 import { LEADINGS, MEASURES, READER_FONTS, READER_THEMES } from '~/shared/sync/sync'
 import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
+const LIGHT: SiteLook = { dark: false, moreContrast: false }
+const DARK: SiteLook = { dark: true, moreContrast: false }
+
+describe('defaultTheme', () => {
+  it('follows the site’s light or dark, in high contrast when the system asks for more contrast', () => {
+    expect(defaultTheme({ dark: false, moreContrast: false })).toBe('light')
+    expect(defaultTheme({ dark: true, moreContrast: false })).toBe('dark')
+    expect(defaultTheme({ dark: false, moreContrast: true })).toBe('contrast-light')
+    expect(defaultTheme({ dark: true, moreContrast: true })).toBe('contrast-dark')
+  })
+})
+
 describe('parsePrefs', () => {
   it('uses defaults on first visit', () => {
-    expect(parsePrefs(null, false)).toEqual(DEFAULT_PREFS)
+    expect(parsePrefs(null, LIGHT)).toEqual(DEFAULT_PREFS)
   })
 
   it('starts in dark when the site is dark and nothing is saved', () => {
-    expect(parsePrefs(null, true).theme).toBe('dark')
+    expect(parsePrefs(null, DARK).theme).toBe('dark')
   })
 
-  it('keeps a saved theme regardless of the site theme', () => {
-    expect(parsePrefs(JSON.stringify({ ...DEFAULT_PREFS, theme: 'sepia' }), true).theme).toBe('sepia')
+  it('starts in a high-contrast theme when the system asks for more contrast and nothing is saved', () => {
+    expect(parsePrefs(null, { dark: true, moreContrast: true })).toEqual({ ...DEFAULT_PREFS, theme: 'contrast-dark' })
+    expect(parsePrefs(null, { dark: false, moreContrast: true }).theme).toBe('contrast-light')
+  })
+
+  it('keeps a saved theme regardless of the site theme and the contrast setting', () => {
+    expect(parsePrefs(JSON.stringify({ ...DEFAULT_PREFS, theme: 'sepia' }), DARK).theme).toBe('sepia')
+    expect(
+      parsePrefs(JSON.stringify({ ...DEFAULT_PREFS, theme: 'light' }), { dark: true, moreContrast: true }).theme,
+    ).toBe('light')
+    expect(parsePrefs(JSON.stringify({ ...DEFAULT_PREFS, theme: 'contrast-dark' }), LIGHT).theme).toBe('contrast-dark')
   })
 
   it('replaces invalid fields with defaults and ignores garbage', () => {
-    expect(parsePrefs('{"theme":"neon","fontSize":18,"leading":"relaxed"}', false)).toEqual({
+    expect(parsePrefs('{"theme":"neon","fontSize":18,"leading":"relaxed"}', LIGHT)).toEqual({
       ...DEFAULT_PREFS,
       leading: 'relaxed',
     })
-    expect(parsePrefs('not json', false)).toEqual(DEFAULT_PREFS)
+    expect(parsePrefs('not json', LIGHT)).toEqual(DEFAULT_PREFS)
   })
 
   it('remembers whether the Ask panel was open, closed unless saved as true', () => {
     expect(DEFAULT_PREFS.askOpen).toBe(false)
-    expect(parsePrefs('{"askOpen":true}', false).askOpen).toBe(true)
-    expect(parsePrefs('{"askOpen":"yes"}', false).askOpen).toBe(false)
+    expect(parsePrefs('{"askOpen":true}', LIGHT).askOpen).toBe(true)
+    expect(parsePrefs('{"askOpen":"yes"}', LIGHT).askOpen).toBe(false)
   })
 })
 
 describe('font', () => {
   it('is Literata unless another of the five was saved', () => {
     expect(DEFAULT_PREFS.font).toBe('literata')
-    expect(parsePrefs('{"font":"opendyslexic"}', false).font).toBe('opendyslexic')
-    expect(parsePrefs('{"font":"comic-sans"}', false).font).toBe('literata')
-    expect(parsePrefs('{"font":3}', false).font).toBe('literata')
-    expect(parsePrefs('{"font":"toString"}', false).font).toBe('literata')
+    expect(parsePrefs('{"font":"opendyslexic"}', LIGHT).font).toBe('opendyslexic')
+    expect(parsePrefs('{"font":"comic-sans"}', LIGHT).font).toBe('literata')
+    expect(parsePrefs('{"font":3}', LIGHT).font).toBe('literata')
+    expect(parsePrefs('{"font":"toString"}', LIGHT).font).toBe('literata')
   })
 
   it('offers the five fonts in order, each with a CSS stack', () => {
@@ -94,9 +117,9 @@ describe('font', () => {
 describe('layout', () => {
   it('is pages unless scroll was saved', () => {
     expect(DEFAULT_PREFS.layout).toBe('pages')
-    expect(parsePrefs('{"layout":"scroll"}', false).layout).toBe('scroll')
-    expect(parsePrefs('{"layout":"columns"}', false).layout).toBe('pages')
-    expect(parsePrefs('{"layout":true}', false).layout).toBe('pages')
+    expect(parsePrefs('{"layout":"scroll"}', LIGHT).layout).toBe('scroll')
+    expect(parsePrefs('{"layout":"columns"}', LIGHT).layout).toBe('pages')
+    expect(parsePrefs('{"layout":true}', LIGHT).layout).toBe('pages')
   })
 
   it('offers Pages and Scroll', () => {
@@ -134,11 +157,19 @@ describe('THEME_OPTIONS', () => {
       : (new RegExp(`${prefix}-\\[(#[0-9a-f]{6})\\]`).exec(swatch)?.[1] ?? null)
 
   it('paints each tile in its theme’s paper and ink', () => {
-    expect(THEME_OPTIONS.map((t) => t.value)).toEqual(['light', 'sepia', 'dark'])
+    expect(THEME_OPTIONS.map((t) => t.value)).toEqual([...READER_THEMES])
     for (const t of THEME_OPTIONS) {
       expect(hex(t.swatch, 'bg'), t.value).toBe(channels(t.value, 'r-paper'))
       expect(hex(t.swatch, 'text'), t.value).toBe(channels(t.value, 'r-ink'))
     }
+  })
+})
+
+describe('the high-contrast themes', () => {
+  it('are named for their colours, black on white and white on black', () => {
+    const labels = Object.fromEntries(THEME_OPTIONS.map((t) => [t.value, t.label]))
+    expect(labels['contrast-light']).toBe('Black on white')
+    expect(labels['contrast-dark']).toBe('White on black')
   })
 })
 
@@ -190,13 +221,13 @@ describe('progress', () => {
   it('shows the page by default, and keeps a saved page, percent or time left', () => {
     expect(DEFAULT_PREFS.progress).toBe('page')
     for (const progress of ['page', 'percent', 'time'] as const) {
-      expect(parsePrefs(JSON.stringify({ progress }), false).progress).toBe(progress)
+      expect(parsePrefs(JSON.stringify({ progress }), LIGHT).progress).toBe(progress)
     }
   })
 
   it('falls back to the page for any other value', () => {
     for (const progress of ['minutes', 3, null, 'toString']) {
-      expect(parsePrefs(JSON.stringify({ progress }), false).progress).toBe('page')
+      expect(parsePrefs(JSON.stringify({ progress }), LIGHT).progress).toBe('page')
     }
   })
 

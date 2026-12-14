@@ -84,12 +84,13 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   as well as their titles, and opens the page a passage is on. It finds words by their start, so in Chinese, Japanese
   or Thai, written without spaces between words, it finds a run of text by its start only. On Android, share a link
   or a book file to the installed app to save or import it; iPhones and iPads don’t offer this to web apps.
-- **Read your way.** Light, sepia or dark pages, five reading fonts, your own type size, line spacing, column width,
-  turning or scrolling pages, and a progress line that shows the page, the percentage, or the time left in the chapter
-  and the book at your own reading speed. Pages turn with the arrow keys, PageUp, PageDown, Space, a Bluetooth page
-  turner, or a tap on the edge of the page. Arabic, Hebrew, Persian and other right-to-left books read and turn right to
-  left, and a book's page lets you correct its language and text direction. With an account, your theme, font, line
-  spacing and column width follow you to every device.
+- **Read your way.** Light, sepia, dark or high-contrast pages, which a system set to more contrast opens in, five
+  reading fonts, your own type size, line spacing, column width, turning or scrolling pages, and a progress line that
+  shows the page, the percentage, or the time left in the chapter and the book at your own reading speed. Pages turn
+  with the arrow keys, PageUp, PageDown, Space, a Bluetooth page turner, or a tap on the edge of the page. Arabic,
+  Hebrew, Persian and other right-to-left books read and turn right to left, and a book's page lets you correct its
+  language and text direction. With an account, your theme, font, line spacing and column width follow you to every
+  device.
 - **And everything around the reading**, with an account:
   - **Look up any word** in Wiktionary and Wikipedia, or have the AI translate it or explain it in context. The words
     you look up in the dictionary gather on a Words page, by book, with the sentence you met them in, and turn into

@@ -7,8 +7,14 @@ function run(options: {
   local?: Record<string, string>
   session?: Record<string, string>
   systemDark?: boolean
+  moreContrast?: boolean
   search?: string
 }) {
+  /** Answers each media query the script asks as the options say, and no to any other. */
+  const media: Record<string, boolean> = {
+    '(prefers-color-scheme: dark)': options.systemDark ?? false,
+    '(prefers-contrast: more)': options.moreContrast ?? false,
+  }
   const attrs: Record<string, string> = {}
   const vars: Record<string, string> = {}
   const classes = new Set<string>()
@@ -44,7 +50,7 @@ function run(options: {
     { documentElement: el },
     local,
     store(options.session),
-    () => ({ matches: options.systemDark ?? false }),
+    (query: string) => ({ matches: media[query] ?? false }),
     { search: options.search ?? '' },
     (type: string, listener: (event: unknown) => void) => {
       listeners[type] = listener
@@ -90,6 +96,22 @@ describe('BOOT_SCRIPT', () => {
       '--reader-leading': '2.15',
       '--reader-measure': '780px',
     })
+  })
+
+  it('opens the reader in white on black when the system asks for more contrast and nothing is saved', () => {
+    const { classes, attrs } = run({ moreContrast: true })
+    expect(classes.has('dark')).toBe(true)
+    expect(attrs['data-reader-theme']).toBe('contrast-dark')
+  })
+
+  it('opens the reader in black on white when the site is light and the system asks for more contrast', () => {
+    const { attrs } = run({ local: { 'folio-theme': 'light' }, moreContrast: true })
+    expect(attrs['data-reader-theme']).toBe('contrast-light')
+  })
+
+  it('keeps a saved reader theme when the system asks for more contrast', () => {
+    const { attrs } = run({ local: { 'reader-prefs': JSON.stringify({ theme: 'sepia' }) }, moreContrast: true })
+    expect(attrs['data-reader-theme']).toBe('sepia')
   })
 
   it('accepts each of the reader themes, and falls back to the default for an unknown one', () => {

@@ -213,6 +213,42 @@
   --r-hl-pink: 184 56 128;
   --r-speaking: 112 150 40;
 }
+/**
+ * The high-contrast themes, which a system set to more contrast opens the reader in. Text is at 7:1 or better on the
+ * page (WCAG 1.4.6), lines at 3:1 (1.4.11), and the ink at 7:1 on every highlight; reader-themes.test.ts checks it.
+ */
+:root[data-reader-theme="contrast-light"] {
+  --r-page: 255 255 255;
+  --r-paper: 255 255 255;
+  --r-ink: 0 0 0;
+  --r-muted: 56 56 56;
+  --r-line: 89 89 89;
+  --r-emph: 160 0 0;
+  --r-gloss: 120 72 0;
+  --r-accent-default: 0 0 170;
+  --r-accent-warm: 130 50 0;
+  --r-hl-yellow: 255 221 0;
+  --r-hl-green: 0 200 83;
+  --r-hl-blue: 80 160 255;
+  --r-hl-pink: 255 105 180;
+  --r-speaking: 0 0 170;
+}
+:root[data-reader-theme="contrast-dark"] {
+  --r-page: 0 0 0;
+  --r-paper: 0 0 0;
+  --r-ink: 255 255 255;
+  --r-muted: 215 215 215;
+  --r-line: 166 166 166;
+  --r-emph: 255 140 140;
+  --r-gloss: 255 200 0;
+  --r-accent-default: 255 230 0;
+  --r-accent-warm: 255 170 60;
+  --r-hl-yellow: 140 110 0;
+  --r-hl-green: 0 110 40;
+  --r-hl-blue: 30 70 200;
+  --r-hl-pink: 170 20 110;
+  --r-speaking: 0 230 255;
+}
 [data-tone="default"] {
   --r-accent: var(--r-accent-default);
 }
@@ -659,7 +695,10 @@
   vertical-align: top;
   border-radius: 6px;
 }
-:where(:root[data-reader-theme="sepia"], :root[data-reader-theme="dark"]) .prose-reader :where(figure) > a {
+:where(:root[data-reader-theme="sepia"], :root[data-reader-theme="dark"], :root[data-reader-theme="contrast-dark"])
+  .prose-reader
+  :where(figure)
+  > a {
   padding: 8px;
   background: #fff;
 }

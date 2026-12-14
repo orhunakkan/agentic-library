@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_PREFS, PREFS_AT_KEY, PREFS_KEY, type ReaderPrefs } from '~/client/features/reader/prefs'
 import { useReaderPrefs } from '~/client/features/reader/use-reader-prefs'
 import type { SyncKind } from '~/client/features/sync/engine'
+import { useMoreContrast } from '../../../../support/client/more-contrast'
 import { mountHook } from '../../../../support/client/mount'
 
 /** Who listens for a sync's changes, so a test can bring one in as the sync engine would. */
@@ -71,6 +72,39 @@ describe('useReaderPrefs', () => {
     expect(root.getAttribute('data-reader-theme')).toBe('dark')
   })
 
+  it('starts in white on black when the system asks for more contrast and nothing is stored, and follows the setting', async () => {
+    await useMoreContrast()
+    root.classList.add('dark')
+    const hook = mountHook(useReaderPrefs, undefined)
+    await vi.waitFor(() => expect(hook.current[0]).toEqual({ ...DEFAULT_PREFS, theme: 'contrast-dark' }))
+    expect(root.getAttribute('data-reader-theme')).toBe('contrast-dark')
+
+    await useMoreContrast(false)
+    await vi.waitFor(() => expect(hook.current[0].theme).toBe('dark'))
+    expect(root.getAttribute('data-reader-theme')).toBe('dark')
+
+    await useMoreContrast()
+    await vi.waitFor(() => expect(hook.current[0].theme).toBe('contrast-dark'))
+  })
+
+  it('starts in black on white when the site is light and the system asks for more contrast', async () => {
+    await useMoreContrast()
+    const hook = mountHook(useReaderPrefs, undefined)
+    await vi.waitFor(() => expect(hook.current[0].theme).toBe('contrast-light'))
+  })
+
+  it('keeps a stored theme whatever the system’s contrast setting', async () => {
+    store(sepiaPrefs)
+    await useMoreContrast()
+    const hook = mountHook(useReaderPrefs, undefined)
+    await vi.waitFor(() => expect(hook.current[0]).toEqual(sepiaPrefs))
+
+    await useMoreContrast(false)
+    await useMoreContrast()
+    expect(hook.current[0].theme).toBe('sepia')
+    expect(root.getAttribute('data-reader-theme')).toBe('sepia')
+  })
+
   it('starts from the stored settings, and puts them on the page', async () => {
     store(sepiaPrefs)
     const hook = mountHook(useReaderPrefs, undefined)
@@ -136,5 +170,14 @@ describe('useReaderPrefs', () => {
 
     hook.unmount()
     expect(synced.listeners.size).toBe(0)
+  })
+
+  it('stops following the system’s contrast setting when it unmounts', async () => {
+    const hook = mountHook(useReaderPrefs, undefined)
+    await vi.waitFor(() => expect(root.getAttribute('data-reader-theme')).toBe('light'))
+    hook.unmount()
+
+    await useMoreContrast()
+    expect(root.getAttribute('data-reader-theme')).toBe('light')
   })
 })
