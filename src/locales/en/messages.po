@@ -7035,6 +7035,7 @@ msgstr "Pause {title}, Chapter {number}, {length}"
 msgid "Pause listening"
 msgstr "Pause listening"
 
+#: src/client/features/reader/AutoScroll.tsx
 #: src/client/features/reader/SettingsPopover.tsx
 msgid "Pause listening first."
 msgstr "Pause listening first."

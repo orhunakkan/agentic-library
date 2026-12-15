@@ -1,7 +1,8 @@
 import { useLingui } from '@lingui/react/macro'
 import { Minus, Pause, Play, Plus, X } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { browserStorage, readItem, writeItem } from '~/client/lib/storage-keys'
+import type { NavTarget } from '~/shared/content/navigation'
 import type { Direction } from './Page'
 import { TYPING_OR_DIALOG } from './page-keys'
 import { screenStep } from './page-turns'
@@ -28,13 +29,17 @@ type Status = 'off' | 'running' | 'paused'
 /** Where a running auto-scroll is: moving the page, waiting to turn at its end, or waiting for the next page. */
 type Phase = 'scrolling' | 'turning' | 'arriving'
 
+/** How often the loop measures the page in view and the free band again, rather than at every frame. */
+const MEASURE_MS = 250
+
 /**
  * Auto-scroll: moves the window down the page at a pace in words per minute, on `requestAnimationFrame`, by the page
- * in view's words and height. In the pages layout it waits at the page's end, turns, and goes on once the next page
- * has been there a moment; in the scroll layout it goes on through the pages the column loads. It stops at the book's
- * end, on Escape while no overlay is open, and on `stop`; it pauses while `blocked` (an overlay open, or something
- * playing) and while the tab is hidden. The pace starts from the one saved on this device, else the reader's learnt
- * one, and is saved as it changes.
+ * in view's words and height. At a page's end in the pages layout, and at a chapter's end in the scroll layout, it
+ * waits, turns, and goes on once the next page has been there a moment; within a chapter in the scroll layout it goes
+ * on through the pages the column loads. It stops at the book's end, on Escape while no overlay is open, and on
+ * `stop`; it pauses while `blocked` (an overlay open, or something playing), and can't be played again until that
+ * ends, and while the tab is hidden. The pace starts from the one saved on this device, else the reader's learnt one,
+ * and is saved as it changes.
  */
 export function useAutoScroll({
   pageInView,
@@ -42,7 +47,7 @@ export function useAutoScroll({
   turnPage,
   paged,
   path,
-  atEnd,
+  next,
   blocked,
   overlayOpen,
 }: {
@@ -53,50 +58,71 @@ export function useAutoScroll({
   paged: boolean
   /** The address of the page shown, which changes as a turn arrives. */
   path: string
-  /** Whether the page shown is the book's last. */
-  atEnd: boolean
+  /** What comes after the page shown: another page, the next chapter, or the book's end. */
+  next: NavTarget['kind']
   blocked: boolean
   overlayOpen: boolean
 }) {
   const [status, setStatus] = useState<Status>('off')
   const [pace, setPace] = useState(0)
   const phase = useRef<Phase>('scrolling')
+  /** The page a turn left, so its arrival can be told from a restart of the loop on the same page. */
+  const turnedFrom = useRef<string | null>(null)
+  /** The timer that gives up on a turn that doesn't arrive; it outlives restarts of the loop. */
+  const giveUp = useRef<number | null>(null)
   /** Read through a ref, so the loop isn't restarted by every render of the Reader. */
-  const live = useRef({ pageInView, freeBand, turnPage, paged, atEnd })
-  live.current = { pageInView, freeBand, turnPage, paged, atEnd }
+  const live = useRef({ pageInView, freeBand, turnPage, paged, next })
+  live.current = { pageInView, freeBand, turnPage, paged, next }
 
-  const start = useCallback((learnt: number | null) => {
-    phase.current = 'scrolling'
-    setPace(autoScrollPace(readItem(browserStorage(), AUTO_SCROLL_KEY), learnt))
-    setStatus('running')
+  const clearGiveUp = useCallback(() => {
+    if (giveUp.current !== null) window.clearTimeout(giveUp.current)
+    giveUp.current = null
   }, [])
+  const start = useCallback(
+    (learnt: number | null) => {
+      phase.current = 'scrolling'
+      clearGiveUp()
+      setPace(autoScrollPace(readItem(browserStorage(), AUTO_SCROLL_KEY), learnt))
+      setStatus('running')
+    },
+    [clearGiveUp],
+  )
   const stop = useCallback(() => setStatus('off'), [])
   const pause = useCallback(() => setStatus((current) => (current === 'running' ? 'paused' : current)), [])
-  const toggle = useCallback(() => setStatus((current) => (current === 'running' ? 'paused' : 'running')), [])
-  const step = useCallback((direction: 1 | -1) => {
-    setPace((current) => {
-      const next = stepPace(current, direction)
-      writeItem(browserStorage(), AUTO_SCROLL_KEY, String(next))
-      return next
-    })
-  }, [])
+  const toggle = useCallback(() => {
+    if (!blocked) setStatus((current) => (current === 'running' ? 'paused' : 'running'))
+  }, [blocked])
+  const step = (direction: 1 | -1) => {
+    const stepped = stepPace(pace, direction)
+    setPace(stepped)
+    writeItem(browserStorage(), AUTO_SCROLL_KEY, String(stepped))
+  }
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: path restarts the loop as a turned page arrives
   useEffect(() => {
-    if (status !== 'running') return
+    if (status === 'off') clearGiveUp()
+  }, [status, clearGiveUp])
+  useEffect(() => clearGiveUp, [clearGiveUp])
+
+  useEffect(() => {
+    if (status !== 'running' || blocked) return
     const timers: number[] = []
     const later = (ms: number, run: () => void) => timers.push(window.setTimeout(run, ms))
-    /** A turn that was waiting when the loop stopped is looked for again, from the page as it is now. */
-    if (phase.current === 'turning') phase.current = 'scrolling'
     const goOn = () => {
       phase.current = 'scrolling'
     }
-    if (phase.current === 'arriving') later(ARRIVE_WAIT_MS, goOn)
+    /** A turn that was waiting when the loop stopped is looked for again, from the page as it is now. */
+    if (phase.current === 'turning') phase.current = 'scrolling'
+    /** The turned page has arrived: auto-scroll goes on after a moment. Until then, the turn is still awaited. */
+    if (phase.current === 'arriving' && path !== turnedFrom.current) {
+      clearGiveUp()
+      later(ARRIVE_WAIT_MS, goOn)
+    }
 
     let frame = 0
     let last: number | null = null
     let carry = 0
     let measured: { href: string; speed: number } | null = null
+    let seen: { at: number; page: PageInView | null; free: FreeBand } | null = null
     const tick = (now: number) => {
       frame = window.requestAnimationFrame(tick)
       if (phase.current !== 'scrolling') {
@@ -105,30 +131,29 @@ export function useAutoScroll({
       }
       const seconds = last === null ? 0 : Math.min((now - last) / 1000, MAX_FRAME_S)
       last = now
-      const { pageInView: current, freeBand: band, turnPage: turn, paged: pages, atEnd: end } = live.current
-      const page = current()
+      const { turnPage: turn, paged: pages, next: after } = live.current
+      if (!seen || now - seen.at >= MEASURE_MS) {
+        seen = { at: now, page: live.current.pageInView(), free: live.current.freeBand() }
+      }
+      const { page, free } = seen
       if (!page) return
-      if (pages) {
-        const box = page.article.getBoundingClientRect()
-        const free = band()
-        const move = screenStep('next', {
-          pageTop: box.top,
-          pageBottom: box.bottom,
-          viewTop: free.top,
-          viewBottom: free.bottom,
+      const box = page.article.getBoundingClientRect()
+      const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1
+      const atEnd = pages
+        ? screenStep('next', { pageTop: box.top, pageBottom: box.bottom, viewTop: free.top, viewBottom: free.bottom })
+            .kind === 'turn'
+        : atBottom && after !== 'page'
+      if (atEnd) {
+        if (after === 'end') return setStatus('off')
+        phase.current = 'turning'
+        later(TURN_WAIT_MS, () => {
+          phase.current = 'arriving'
+          turnedFrom.current = path
+          clearGiveUp()
+          giveUp.current = window.setTimeout(goOn, TURN_GIVE_UP_MS)
+          turn('next')
         })
-        if (move.kind === 'turn') {
-          if (end) return setStatus('off')
-          phase.current = 'turning'
-          later(TURN_WAIT_MS, () => {
-            phase.current = 'arriving'
-            turn('next')
-            later(TURN_GIVE_UP_MS, goOn)
-          })
-          return
-        }
-      } else if (end && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1) {
-        return setStatus('off')
+        return
       }
       if (measured?.href !== page.href) {
         measured = { href: page.href, speed: scrollSpeed(pace, page.words, page.article.offsetHeight) }
@@ -144,7 +169,7 @@ export function useAutoScroll({
       window.cancelAnimationFrame(frame)
       for (const timer of timers) window.clearTimeout(timer)
     }
-  }, [status, pace, path])
+  }, [status, pace, path, blocked, clearGiveUp])
 
   useEffect(() => {
     if (blocked) pause()
@@ -172,6 +197,8 @@ export function useAutoScroll({
     /** Whether auto-scroll is on, running or paused. */
     active: status !== 'off',
     running: status === 'running',
+    /** Whether something keeps it paused, so Play does nothing. */
+    blocked,
     pace,
     start,
     stop,
@@ -193,8 +220,10 @@ const BAR_BUTTON =
  */
 export function AutoScrollBar({ scroller }: { scroller: AutoScroller }) {
   const { t } = useLingui()
+  const blockedId = useId()
   if (!scroller.active) return null
   const { pace } = scroller
+  const blockedHint = t`Pause listening first.`
   return (
     <div
       data-chrome
@@ -211,6 +240,9 @@ export function AutoScrollBar({ scroller }: { scroller: AutoScroller }) {
           data-testid="reader-auto-scroll-toggle"
           aria-label={t({ message: 'Pause', comment: 'Pauses auto-scroll; pressed while it is paused' })}
           aria-pressed={!scroller.running}
+          aria-describedby={scroller.blocked ? blockedId : undefined}
+          title={scroller.blocked ? blockedHint : undefined}
+          disabled={scroller.blocked}
           onClick={scroller.toggle}
           className={BAR_BUTTON}
         >
@@ -252,6 +284,11 @@ export function AutoScrollBar({ scroller }: { scroller: AutoScroller }) {
         >
           <X className="size-5" aria-hidden />
         </button>
+        {scroller.blocked && (
+          <span id={blockedId} className="sr-only">
+            {blockedHint}
+          </span>
+        )}
       </fieldset>
     </div>
   )

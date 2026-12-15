@@ -7035,6 +7035,7 @@ msgstr ""
 msgid "Pause listening"
 msgstr ""
 
+#: src/client/features/reader/AutoScroll.tsx
 #: src/client/features/reader/SettingsPopover.tsx
 msgid "Pause listening first."
 msgstr ""

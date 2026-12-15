@@ -1514,6 +1514,44 @@ describe('Reader’s auto-scroll', () => {
     expect(window.scrollY).toBeGreaterThan(0)
   })
 
+  it('goes on into the next chapter in the scroll layout', async () => {
+    savePrefs({ layout: 'scroll' })
+    withAppCss()
+    await page.viewport(PHONE.width, PHONE.height)
+    window.scrollTo({ top: 0 })
+    const router = await mountReader({ at: '/read/essays/history/3', content: longEssays })
+    await expect.element(words('History page 3, paragraph 1.')).toBeVisible()
+    await settingsButton('phone').click()
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'setTimeout', 'clearTimeout'] })
+    await autoScrollButton.click()
+    await untilSettingsClose()
+    window.scrollTo({ top: document.documentElement.scrollHeight })
+    await run(2000)
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/read/essays/self-reliance'))
+    await expect.element(words('Self-Reliance page 1, paragraph 1.')).toBeInTheDocument()
+    await expect.element(bar).toBeVisible()
+    await run(1500)
+    expect(window.scrollY).toBeGreaterThan(0)
+  })
+
+  it('can’t be played again while read aloud plays, which paused it', async () => {
+    speech.current = fakeSpeech({ voices: [deviceVoice('Samantha')], content: longEssays })
+    onTestFinished(() => {
+      speech.current = null
+    })
+    await startAutoScroll()
+    await run(300)
+    await page.getByRole('button', { name: 'Read aloud' }).last().click()
+    await vi.waitFor(() => expect(speech.current?.said).toEqual(['Chapter 1. History.']))
+    await expect.element(pause).toHaveAttribute('aria-pressed', 'true')
+    await expect.element(pause).toBeDisabled()
+    await expect.element(pause).toHaveAccessibleDescription('Pause listening first.')
+    const stoppedAt = window.scrollY
+    ;(pause.element() as HTMLButtonElement).click()
+    await run(1000)
+    expect(window.scrollY).toBe(stoppedAt)
+  })
+
   it('has no accessibility problems with auto-scroll on', async () => {
     await startAutoScroll()
     vi.useRealTimers()
@@ -1681,6 +1719,23 @@ describe('Reader’s speed reading', () => {
       expect(box.bottom).toBeLessThanOrEqual(window.innerHeight - 60)
     })
     await expect.element(settingsButton('desktop')).toHaveFocus()
+  })
+
+  it('opens playing from the first word on screen again after it was paused and closed', async () => {
+    await openSpeedReading()
+    await userEvent.keyboard('{ArrowRight}')
+    await userEvent.keyboard(' ')
+    await expect.element(toggle).toHaveAttribute('aria-pressed', 'true')
+    await speedReader.getByRole('button', { name: 'Close speed reading' }).click()
+    await expect.element(speedReader).not.toBeInTheDocument()
+    window.scrollBy({
+      top: paragraphAt('History page 1, paragraph 5.').getBoundingClientRect().top + 4 - siteBarHeight(),
+    })
+    await settingsButton('desktop').click()
+    ;(speedReadButton.element() as HTMLButtonElement).click()
+    await expect.element(speedReader).toBeVisible()
+    await expect.element(progress).toHaveAttribute('value', '21')
+    await expect.element(toggle).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('gives focus back to the phone bar’s Settings when opened from there', async () => {

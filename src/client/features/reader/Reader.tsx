@@ -563,7 +563,7 @@ export function Reader({
     turnPage,
     paged: !scrollMode,
     path: view.canonicalPath,
-    atEnd: view.nav.next.kind === 'end',
+    next: view.nav.next.kind,
     blocked: overlayOpen || playing,
     overlayOpen,
   })
