@@ -150,6 +150,18 @@ describe('chapterPageBlocks', () => {
     ])
   })
 
+  it('skips a superscript citation beside a note’s marker or a bracketed one, but not a formula’s exponent', () => {
+    const marker = '<sup class="note-ref"><button type="button" data-note="1">1</button></sup>'
+    const unsaid = (html: string) =>
+      spans(chapterPageBlocks(html))
+        .filter(([, kind]) => kind !== 'skip')
+        .map(([text]) => text)
+    expect(unsaid(`<p>Word${marker}<sup>2</sup> more.</p>`)).toEqual(['Word', ' more.'])
+    expect(unsaid('<p>Word[1]<sup>2</sup> more.</p>')).toEqual(['Word', ' more.'])
+    expect(unsaid('<p>Word [1]<sup>2</sup> more.</p>')).toEqual(['Word ', ' more.'])
+    expect(unsaid('<p>So <math><mi>sin</mi></math><sup>2</sup> grows.</p>')).toEqual(['So ', 'sin', '2 grows.'])
+  })
+
   it('skips citations apart by spaces as one, with the space before them when punctuation follows', () => {
     expect(spans(chapterPageBlocks('<p>Seals bark [1] [2].</p>'))).toEqual([
       ['Seals bark', 'text'],

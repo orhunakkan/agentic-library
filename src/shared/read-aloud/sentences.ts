@@ -177,8 +177,9 @@ function spoken(text: string, start: number, end: number, gaps: readonly SayGap[
 }
 
 /**
- * The reading's sentences. The reader's replacements go in only once the sentences are found, so a sentence's span is
- * the same whatever the list holds, and a list that changed since a page was planned still names it.
+ * The reading's sentences. The reader's replacements go in only once the sentences are found, so they never move a
+ * sentence's span: a list that changed since a page was planned still names it. They can only leave out a sentence
+ * nothing is said of, or add one that was only marks.
  */
 function readingUtterances(page: SpeechPageText, reading: Reading, lang: string, options: UtteranceOptions) {
   const out: Utterance[] = []

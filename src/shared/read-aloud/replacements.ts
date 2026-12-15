@@ -25,8 +25,14 @@ export interface CompiledReplacements {
 
 const singleSpaced = (text: string) => text.replace(/\s+/g, ' ')
 
-/** The form two spellings of a phrase share: lower case, single spaces, and straight apostrophes, as readers type. */
-const keyOf = (phrase: string) => singleSpaced(phrase.toLowerCase()).replaceAll('’', "'")
+/** A Turkish "İ" in lower case: two characters, "i" and a dot above. */
+const DOTTED_I = 'i\u0307'
+
+/**
+ * The form two spellings of a phrase share: lower case, with "İ" as a plain "i", single spaces, and straight
+ * apostrophes, as readers type.
+ */
+const keyOf = (phrase: string) => singleSpaced(phrase.toLowerCase()).replaceAll(DOTTED_I, 'i').replaceAll('’', "'")
 
 const escaped = (phrase: string) => phrase.replace(/[\\^$.*+?()[\]{}|/]/g, String.raw`\$&`)
 
@@ -43,7 +49,9 @@ export function compileReplacements(list: readonly SpeechReplacement[]): Compile
   const says = new Map(list.map(({ phrase, say }) => [keyOf(phrase), say]))
   const phrases = [...says.keys()]
     .toSorted((a, b) => b.length - a.length)
-    .map((phrase) => escaped(phrase).replaceAll(' ', String.raw`\s+`).replaceAll("'", "['’]"))
+    .map((phrase) =>
+      escaped(phrase).replaceAll('i', `(?:${DOTTED_I}|İ|i)`).replaceAll(' ', String.raw`\s+`).replaceAll("'", "['’]"),
+    )
   return { pattern: new RegExp(`(?<!${WORD})(?:${phrases.join('|')})(?!${WORD})`, 'giu'), says }
 }
 

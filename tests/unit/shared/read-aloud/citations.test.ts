@@ -18,12 +18,21 @@ describe('bracketCitations', () => {
 })
 
 describe('isSuperscriptCitation', () => {
-  it.each(['The word', 'The word.', 'a word,', '“A word”', '"A word"', 'the cats’', '(a word)', 'Sözcük', 'Is it?'])(
-    'takes a number after “%s” for a citation',
-    (before) => {
-      expect(isSuperscriptCitation('12', before)).toBe(true)
-    },
-  )
+  it.each([
+    'The word',
+    'The word.',
+    'a word,',
+    '“A word”',
+    '"A word"',
+    'the cats’',
+    '(a word)',
+    'Sözcük',
+    'Is it?',
+    'Word…',
+    '«Mot»',
+  ])('takes a number after “%s” for a citation', (before) => {
+    expect(isSuperscriptCitation('12', before)).toBe(true)
+  })
 
   it.each(['12', '3, 7', '4–6', '[3]', '[4-6]', '*', '**', '†', '‡', '[*]', ' 5 '])(
     'takes %s after a word',

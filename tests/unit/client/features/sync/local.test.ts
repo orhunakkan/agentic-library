@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { episodeKey } from '~/client/features/player/position-store'
-import { positionKey } from '~/client/features/read-aloud/position-store'
+import { positionKey, readReplacements, writeReplacements } from '~/client/features/read-aloud/position-store'
 import { customTokens } from '~/client/features/reader/custom-theme'
 import { CUSTOM_TOKENS_KEY, DEFAULT_PREFS, type SiteLook } from '~/client/features/reader/prefs'
 import { ACCOUNT_KEY, readLocal, writeLocal } from '~/client/features/sync/local'
@@ -71,6 +71,20 @@ describe('readLocal', () => {
 })
 
 describe('writeLocal', () => {
+  it('forgets another account’s pronunciation list, and keeps this account’s', () => {
+    const list = [{ phrase: 'Nguyen', say: 'win' }]
+    const storage = memoryStorage({ [ACCOUNT_KEY]: 'ada' })
+    writeReplacements(storage, list)
+    writeLocal(storage, { account: 'ada' }, LIGHT)
+    expect(readReplacements(storage)).toEqual(list)
+    writeLocal(storage, { account: 'bob' }, LIGHT)
+    expect(readReplacements(storage)).toEqual([])
+    storage.removeItem(ACCOUNT_KEY)
+    writeReplacements(storage, list)
+    writeLocal(storage, { account: 'bob' }, LIGHT)
+    expect(readReplacements(storage)).toEqual(list)
+  })
+
   it('writes reading places, listening of both kinds and the account', () => {
     const storage = memoryStorage()
     writeLocal(

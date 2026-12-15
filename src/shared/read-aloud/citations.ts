@@ -6,7 +6,7 @@ const BRACKETED = new RegExp(String.raw`\[${NUMBERS}\]`, 'g')
 const SUPERSCRIPT = new RegExp(String.raw`^(?:${NUMBERS}|\s*[*†‡]+\s*|\s*\[(?:${NUMBERS}|\s*[*†‡]+\s*)\]\s*)$`)
 
 /** A word of three or more letters, or the punctuation that ends a clause or a quotation. */
-const BEFORE_CITATION = /(?:[\p{L}\p{M}]{3}|[.,;:!?)”’"])$/u
+const BEFORE_CITATION = /(?:[\p{L}\p{M}]{3}|[.,;:!?…)”’»"])$/u
 
 export interface TextSpan {
   start: number

@@ -1,6 +1,7 @@
 import { finishEpisode, listEpisodes, writeEpisode } from '~/client/features/player/position-store'
 import {
   finishPosition,
+  forgetReplacements,
   listPositions,
   type SavedPosition,
   writePosition,
@@ -94,5 +95,9 @@ export function writeLocal(storage: Storage | null, changes: LocalChanges, site:
     /** So the reader's next load opens in the synced colours, even when it isn't open to apply them now. */
     rememberCustomTokens(storage, inlineTokens(prefs))
   }
-  if (changes.account !== undefined) writeItem(storage, ACCOUNT_KEY, changes.account)
+  if (changes.account === undefined) return
+  const previous = readItem(storage, ACCOUNT_KEY)
+  /** Another account signed in here without the last one signing out, as after its session ended. */
+  if (previous !== null && previous !== changes.account) forgetReplacements(storage)
+  writeItem(storage, ACCOUNT_KEY, changes.account)
 }

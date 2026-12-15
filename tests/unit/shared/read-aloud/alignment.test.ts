@@ -43,10 +43,11 @@ describe('sayMap', () => {
     const map = sayMap(text, 2, 19)
     expect(map.say).toBe('It is true.')
     expect(map.offsets).toEqual([4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 16])
+    expect(map.ends).toEqual([5, 6, 7, 9, 10, 11, 13, 14, 15, 16, 17])
   })
 
   it('gives nothing for a span of whitespace', () => {
-    expect(sayMap('a   b', 1, 4)).toEqual({ say: '', offsets: [] })
+    expect(sayMap('a   b', 1, 4)).toEqual({ say: '', offsets: [], ends: [] })
   })
 })
 
@@ -114,7 +115,7 @@ describe('sayMap with notes and maths', () => {
       'for',
       'all,',
       'and',
-      'x',
+      'x2',
       'x2',
       'grows.',
     ])
@@ -135,6 +136,18 @@ describe('sayMap with the reader’s replacements', () => {
 
   it('marks the page’s word while its replacement is said, with the marks around it', () => {
     expect(marked('<p>Dr. Nguyen’s cat, Nguyen.</p>', 'nguyen', 'win')).toEqual(['Dr.', 'Nguyen’s', 'cat,', 'Nguyen.'])
+  })
+
+  it('marks the whole of the page’s words for each word said, and for a single letter', () => {
+    expect(marked('<p>Meet Siobhan now.</p>', 'siobhan', 'shi vawn')).toEqual(['Meet', 'Siobhan', 'Siobhan', 'now.'])
+    expect(marked('<p>In New York now.</p>', 'new york', 'the big city')).toEqual([
+      'In',
+      'New York',
+      'New York',
+      'New York',
+      'now.',
+    ])
+    expect(marked('<p>Meet Siobhan now.</p>', 'siobhan', 'S')).toEqual(['Meet', 'Siobhan', 'now.'])
   })
 
   it('keeps the words after an emoji in step', () => {

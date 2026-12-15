@@ -94,8 +94,9 @@ function runsOf(text: string, citations: readonly TextSpan[]): TextSpan[] {
 }
 
 /**
- * A block split around the citations in it: each run of them becomes a `skip` block, and the pieces join into one sentence. The
- * space before a citation that punctuation follows is skipped with it, so "bark [2]." is said "bark." and not "bark .".
+ * A block split around the citations in it: each run of them becomes a `skip` block, and the pieces join into one
+ * sentence. The space before a citation that punctuation follows is skipped with it, so "bark [2]." is said "bark."
+ * and not "bark .".
  */
 function splitCitations(text: string, block: SpeechBlock, citations: readonly TextSpan[]): SpeechBlock[] {
   const out: SpeechBlock[] = []
@@ -135,6 +136,16 @@ function withoutCitations(
   return { text: page.text, blocks }
 }
 
+/** How much of the line before a superscript is looked at: more than a word and the citations after it take. */
+const BEFORE_MAX = 200
+
+/** The text without the bracketed citations that end it, nor the space before them. */
+function uncited(text: string): string {
+  let end = text.length
+  for (const citation of bracketCitations(text).reverse()) if (citation.end === end) end = citation.start
+  return end < text.length ? text.slice(0, end).trimEnd() : text
+}
+
 /** Finds a page's superscript citations and its code while its tags are walked. */
 function inlineSpans() {
   const superscripts: (TextSpan & { before: string })[] = []
@@ -143,8 +154,8 @@ function inlineSpans() {
   return {
     superscripts,
     code,
-    /** Takes a `sup` or `code` tag met at the end of `text`, whose block began at `blockStart`. */
-    tag(name: string, closing: boolean, text: string, blockStart: number) {
+    /** Takes a `sup` or `code` tag met at the end of `text`, whose line of prose began at `lineStart`. */
+    tag(name: string, closing: boolean, text: string, lineStart: number) {
       if (name !== 'sup' && name !== 'code') return
       const starts = opened.get(name) ?? []
       opened.set(name, starts)
@@ -161,7 +172,10 @@ function inlineSpans() {
       }
       /** A superscript right after a citation belongs to the same word. */
       const beside = superscripts.at(-1)
-      const before = beside?.end === start ? beside.before : text.slice(Math.min(blockStart, start), start)
+      const before =
+        beside?.end === start
+          ? beside.before
+          : uncited(text.slice(Math.max(Math.min(lineStart, start), start - BEFORE_MAX), start))
       if (isSuperscriptCitation(text.slice(start), before)) superscripts.push({ ...span, before })
     },
   }
@@ -178,6 +192,8 @@ export function chapterPageBlocks(html: string): SpeechPageText {
   let current = null as { block: SpeechBlock; id: number } | null
   /** The element the last text was in, and whether a line break came after it. */
   const last = { id: Number.NaN, broken: true }
+  /** Where the text in one element since its last line break or formula began: what a superscript can follow. */
+  let lineStart = 0
 
   const addText = (raw: string) => {
     const chunk = decodeEntities(raw.replace(/&nbsp;/gi, ' '))
@@ -186,6 +202,7 @@ export function chapterPageBlocks(html: string): SpeechPageText {
     const start = text.length
     text += chunk
     const id = owner?.id ?? -1
+    if (last.id !== id || last.broken) lineStart = start
     if (current && current.id === id && current.block.end === start) current.block.end = text.length
     else {
       const kind = skipping.length ? 'skip' : formula !== null ? 'math' : kindOf(owner?.tag ?? 'p')
@@ -208,7 +225,7 @@ export function chapterPageBlocks(html: string): SpeechPageText {
     at = m.index + m[0].length
     const tag = /^<(\/?)([a-z][a-z0-9]*)/i.exec(m[0])
     const name = tag?.[2]?.toLowerCase() ?? ''
-    inline.tag(name, Boolean(tag?.[1]), text, current?.block.start ?? text.length)
+    inline.tag(name, Boolean(tag?.[1]), text, lineStart)
     if (name === 'br') {
       current = null
       last.broken = true
@@ -217,6 +234,7 @@ export function chapterPageBlocks(html: string): SpeechPageText {
     if (name === 'math') {
       formula = tag?.[1] ? null : formulaSay(m[0])
       current = null
+      lineStart = text.length
     }
     if (tag?.[1] ? skipping.at(-1) === name : skipStart(m[0], name)) {
       if (tag?.[1]) skipping.pop()

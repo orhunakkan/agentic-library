@@ -41,6 +41,12 @@ describe('replaceSpoken', () => {
     expect(spoken('ŞILE şıle', { phrase: 'şile', say: 'shee-leh' })).toBe('shee-leh şıle')
   })
 
+  it('finds a phrase with a Turkish İ, whose lower case is two characters', () => {
+    expect(spoken('İstanbul, İSTANBUL', { phrase: 'İstanbul', say: 'is-tan-bull' })).toBe('is-tan-bull, is-tan-bull')
+    expect(spoken('ŞİŞLİ, Şişli', { phrase: 'Şişli', say: 'shish-lee' })).toBe('shish-lee, shish-lee')
+    expect(spoken('Şişli', { phrase: 'ŞİŞLİ', say: 'shish-lee' })).toBe('shish-lee')
+  })
+
   it('finds a phrase across a line break', () => {
     expect(spoken('In New\n  York now', { phrase: 'new york', say: 'the city' })).toBe('In the city now')
   })
