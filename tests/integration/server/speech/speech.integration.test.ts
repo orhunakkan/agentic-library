@@ -12,6 +12,7 @@ import { saveKey } from '~/server/api-keys'
 import { openBook } from '~/server/books/book'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
+import { SPEECH_LIMIT } from '~/server/rate-limit'
 import { loadBook } from '~/server/repository'
 import { handleSpeak, keyVoicesState, speechVoicesState } from '~/server/speech/actions'
 import { charactersSince, KEEP_DAYS, recordUsage, usageLast30Days, usageSince } from '~/server/speech/store'
@@ -256,11 +257,11 @@ describe('POST /account/read-aloud/speak', () => {
     expect(calls).toEqual([])
   })
 
-  it('is a 429 with retryAt once the hour’s 180,000 characters are used', async () => {
+  it('is a 429 with retryAt once the hour’s 240,000 characters are used', async () => {
     const { user, cookie } = await reader()
     await raw`
       insert into speech_usage (user_id, minute, characters, requests)
-      values (${user.id}, date_trunc('minute', now()), 180000, 900)`
+      values (${user.id}, date_trunc('minute', now()), ${SPEECH_LIMIT.max}, 900)`
     const response = await speak(cookie, spanOf(0))
     expect(response.status).toBe(429)
     const body = await response.json()
@@ -633,17 +634,19 @@ describe('read aloud on OpenAI and the reader’s own endpoint', () => {
   it('counts every online voice toward the hour’s limit, and only ElevenLabs toward its cost', async () => {
     const { user, cookie } = await reader()
     await saveKey(db(), user.id, 'openai', openAiKey())
+    const elevenLabs = 100_000
+    const other = SPEECH_LIMIT.max - elevenLabs
     await raw`
       insert into speech_usage (user_id, minute, characters, other_characters, requests)
-      values (${user.id}, date_trunc('minute', now()), 100000, 80000, 900)`
+      values (${user.id}, date_trunc('minute', now()), ${elevenLabs}, ${other}, 900)`
     for (const body of [spanOf(0), openAi(0)]) {
       const response = await speak(cookie, body)
       expect([response.status, (await response.json()).error], JSON.stringify(body)).toEqual([429, 'rate'])
     }
     expect(calls).toEqual([])
-    expect(await usageLast30Days(db(), user.id)).toBe(100000)
+    expect(await usageLast30Days(db(), user.id)).toBe(elevenLabs)
     const hourAgo = new Date(Date.now() - 60 * 60_000)
-    expect((await usageSince(db(), user.id, hourAgo)).map((m) => m.characters)).toEqual([180000])
+    expect((await usageSince(db(), user.id, hourAgo)).map((m) => m.characters)).toEqual([SPEECH_LIMIT.max])
   })
 })
 
