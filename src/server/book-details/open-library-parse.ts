@@ -11,6 +11,8 @@ export interface OpenLibraryMatch {
 }
 
 export const MAX_MATCHES = 5
+/** The last year a book can be stored with (`user_books.published_year`). */
+const LAST_YEAR = 2100
 
 const text = (value: unknown, max: number): string | null =>
   typeof value === 'string' && value.trim() ? value.replace(/\s+/g, ' ').trim().slice(0, max) : null
@@ -33,7 +35,7 @@ export function parseSearch(json: unknown): OpenLibraryMatch[] {
       work,
       title,
       author: text(authors[0], 200),
-      year: year && year <= 9999 ? year : null,
+      year: year && year <= LAST_YEAR ? year : null,
       coverId: positive(doc.cover_i),
     })
   }

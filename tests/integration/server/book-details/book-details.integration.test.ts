@@ -12,10 +12,20 @@ import {
   handleBookForm,
   handleCoverGet,
   handleCoverUpload,
+  handleFillDetails,
   handleLookup,
 } from '~/server/book-details/actions'
+import { findByIsbn } from '~/server/book-details/auto'
 import { resetOpenLibrary, search } from '~/server/book-details/open-library'
-import { applyMatch, newCover, readCover, removeCover, saveDetails, setCover } from '~/server/book-details/store'
+import {
+  applyMatch,
+  fillMissing,
+  newCover,
+  readCover,
+  removeCover,
+  saveDetails,
+  setCover,
+} from '~/server/book-details/store'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { LOOKUP_LIMIT } from '~/server/rate-limit'
@@ -23,7 +33,7 @@ import { deleteBook, finishImport, listBooks, loadBookPage, startImport, storeCh
 import { NO_DETAILS } from '~/shared/import/details'
 import { sniffImage } from '~/shared/import/image'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
-import { openLibraryStub, STUB_COVERS, STUB_TITLES } from '../../../stubs/open-library-stub'
+import { openLibraryStub, STUB_COVERS, STUB_ISBNS, STUB_TITLES } from '../../../stubs/open-library-stub'
 import { brokenPool } from '../../../support/server/broken-db'
 import { forgetTurns, turnAt } from '../../../support/server/pace'
 import { spend } from '../../../support/server/quota'
@@ -189,6 +199,52 @@ describe('the store', () => {
       changed: { description: false, cover: false, isbn: false, year: false },
     })
     expect((await loadBookPage(db(), user.id, bookId))?.details.description).toBe('From Open Library.')
+  })
+
+  const FOUND = {
+    source: 'open-library',
+    description: 'From Open Library.',
+    publishedYear: 1813,
+    work: 'OL66554W',
+  } as const
+
+  it('fills what a book lacks: its cover, description and year, with the work for the link back', async () => {
+    const { user, bookId } = await ready('reader', { ...NO_DETAILS, isbn: '9780141439518' })
+    const cover = coverOf('cover.jpg', 'open-library')
+    expect(await fillMissing(db(), user.id, bookId, { ...FOUND, cover })).toEqual({
+      changed: { cover: true, description: true, year: true },
+    })
+    expect(await loadBookPage(db(), user.id, bookId)).toMatchObject({
+      title: 'Field Notes',
+      author: 'Ada',
+      openLibraryWork: 'OL66554W',
+      details: { description: 'From Open Library.', isbn: '9780141439518', publisher: null, publishedYear: 1813 },
+      cover: { source: 'open-library', sha256: cover.sha256 },
+    })
+  })
+
+  it('fills nothing a book already has, and links no work it took nothing from', async () => {
+    const { user, bookId } = await ready('reader', DETAILS)
+    const mine = coverOf('wide.png')
+    await setCover(db(), user.id, bookId, mine)
+    const cover = coverOf('cover.jpg', 'open-library')
+    expect(await fillMissing(db(), user.id, bookId, { ...FOUND, cover })).toEqual({
+      changed: { cover: false, description: false, year: false },
+    })
+    expect(await loadBookPage(db(), user.id, bookId)).toMatchObject({
+      openLibraryWork: null,
+      details: DETAILS,
+      cover: { source: 'upload', sha256: mine.sha256 },
+    })
+  })
+
+  it('keeps the work a reader chose, and fills no book of another user', async () => {
+    const { user, bookId } = await ready('reader')
+    await applyMatch(db(), user.id, bookId, { work: 'OL1W' })
+    await fillMissing(db(), user.id, bookId, { ...FOUND, cover: null })
+    expect((await loadBookPage(db(), user.id, bookId))?.openLibraryWork).toBe('OL1W')
+    const other = await newUser('other')
+    expect(await fillMissing(db(), other.id, bookId, { ...FOUND, cover: null })).toBe('missing')
   })
 })
 
@@ -750,6 +806,137 @@ describe('applying a match', () => {
     const cookie = await signIn(user.id)
     await spend(db(), user.id, 'book-lookup', LOOKUP_LIMIT.max)
     expect((await apply(cookie, bookId, body)).status).toBe(429)
+  })
+})
+
+const fill = (cookie: string | null, id: string) =>
+  handleFillDetails(
+    new Request(`${origin}/account/books/${id}/fill-details`, {
+      method: 'POST',
+      headers: { origin, ...(cookie ? { cookie } : {}) },
+    }),
+    id,
+    { fetch: stubFetch },
+  )
+
+const NOTHING = { cover: false, description: false, year: false }
+
+describe('filling in a new book’s missing details from its ISBN', () => {
+  beforeEach(async () => {
+    resetOpenLibrary()
+    await forgetTurns()
+    sent.length = 0
+  })
+
+  const ISBN = '9780141439518'
+  const paths = () => sent.map((url) => new URL(url).pathname)
+
+  it('adds Open Library’s cover, description and year to a book with only an ISBN, and audits it', async () => {
+    const { user, bookId } = await ready('reader', { ...NO_DETAILS, isbn: ISBN })
+    const res = await fill(await signIn(user.id), bookId)
+    expect([res.status, await res.json()]).toEqual([
+      200,
+      { changed: { cover: true, description: true, year: true }, source: 'open-library' },
+    ])
+    expect(new URL(sent[0] as string).searchParams.get('q')).toBe(`isbn:${ISBN}`)
+    const page = await loadBookPage(db(), user.id, bookId)
+    expect(page?.details.description).toMatch(/^Pride and Prejudice is an 1813 novel/)
+    expect(page).toMatchObject({
+      title: 'Field Notes',
+      author: 'Ada',
+      openLibraryWork: 'OL66554W',
+      details: { isbn: ISBN, publishedYear: 1813, publisher: null },
+      cover: { source: 'open-library', width: 400, height: 600 },
+    })
+    expect((await events('book.looked_up')).map((e) => e.detail)).toEqual([
+      { bookId, kind: 'fill', cover: true, description: true, year: true },
+    ])
+    expect((await events('book.details_changed')).map((e) => e.detail)).toEqual([
+      { bookId, fields: ['description', 'publishedYear'] },
+    ])
+    expect((await events('book.cover_changed')).map((e) => e.detail)).toEqual([{ bookId, source: 'open-library' }])
+  })
+
+  it('keeps the book’s own description and year, and asks only for the cover it lacks', async () => {
+    const { user, bookId } = await ready('reader', DETAILS)
+    const res = await fill(await signIn(user.id), bookId)
+    expect(await res.json()).toMatchObject({ changed: { cover: true, description: false, year: false } })
+    expect(paths()).toEqual(['/search.json', '/b/id/14348537-L.jpg'])
+    expect((await loadBookPage(db(), user.id, bookId))?.details).toEqual(DETAILS)
+    expect(await events('book.details_changed')).toEqual([])
+  })
+
+  it('makes no request and takes no quota for a book with no ISBN, or with nothing missing', async () => {
+    const bare = await ready('reader')
+    const cookie = await signIn(bare.user.id)
+    const res = await fill(cookie, bare.bookId)
+    expect([res.status, await res.json()]).toEqual([200, { changed: NOTHING }])
+    const whole = await ready('other', DETAILS)
+    await setCover(db(), whole.user.id, whole.bookId, coverOf('wide.png'))
+    expect(await (await fill(await signIn(whole.user.id), whole.bookId)).json()).toEqual({ changed: NOTHING })
+    expect(sent).toEqual([])
+    expect(await events('book.looked_up')).toEqual([])
+  })
+
+  it.each([
+    ['down', STUB_ISBNS.error, 'unavailable'],
+    ['busy', STUB_ISBNS.busy, 'busy'],
+  ])('answers 200 with the problem and nothing changed when Open Library is %s', async (_how, isbn, problem) => {
+    const { user, bookId } = await ready('reader', { ...NO_DETAILS, isbn })
+    const res = await fill(await signIn(user.id), bookId)
+    expect([res.status, await res.json()]).toEqual([200, { changed: NOTHING, problem }])
+    expect((await events('book.looked_up'))[0]?.detail).toEqual({ bookId, kind: 'fill', ...NOTHING, problem })
+  })
+
+  it('changes nothing when Open Library doesn’t know the ISBN', async () => {
+    const { user, bookId } = await ready('reader', { ...NO_DETAILS, isbn: STUB_ISBNS.none })
+    const res = await fill(await signIn(user.id), bookId)
+    expect([res.status, await res.json()]).toEqual([200, { changed: NOTHING }])
+    expect((await loadBookPage(db(), user.id, bookId))?.openLibraryWork).toBeNull()
+  })
+
+  it('adds the cover and year when only the work can’t be fetched', async () => {
+    const { user, bookId } = await ready('reader', { ...NO_DETAILS, isbn: STUB_ISBNS.lost })
+    const res = await fill(await signIn(user.id), bookId)
+    expect(await res.json()).toMatchObject({ changed: { cover: true, description: false, year: true } })
+  })
+
+  it('gives only what the book is missing, and only what Open Library has', async () => {
+    expect(await findByIsbn(ISBN, ['description'], { fetch: stubFetch })).toEqual({
+      found: {
+        source: 'open-library',
+        description: expect.stringMatching(/^Pride and Prejudice is an 1813 novel/),
+        publishedYear: null,
+        cover: null,
+        work: 'OL66554W',
+      },
+      problem: null,
+    })
+    expect(paths()).toEqual(['/search.json', '/works/OL66554W.json'])
+    expect(await findByIsbn(STUB_ISBNS.bare, ['cover', 'description', 'year'], { fetch: stubFetch })).toEqual({
+      found: { source: 'open-library', description: null, publishedYear: 1950, cover: null, work: 'OL405W' },
+      problem: null,
+    })
+  })
+
+  it('spends the hourly lookup quota, and is refused once it is spent', async () => {
+    const { user, bookId } = await ready('reader', { ...NO_DETAILS, isbn: ISBN })
+    await spend(db(), user.id, 'book-lookup', LOOKUP_LIMIT.max)
+    const res = await fill(await signIn(user.id), bookId)
+    expect(res.status).toBe(429)
+    expect(await res.json()).toEqual({ error: 'rate', retryAt: expect.any(String) })
+    expect(sent).toEqual([])
+  })
+
+  it('is a 404 for another user’s book, an unfinished one and a bad id, and a 401 signed out', async () => {
+    const { user, bookId } = await ready('reader', { ...NO_DETAILS, isbn: ISBN })
+    const other = await signIn((await newUser('other')).id)
+    expect((await fill(other, bookId)).status).toBe(404)
+    expect((await fill(await signIn(user.id), 'not-a-uuid')).status).toBe(404)
+    expect((await fill(null, bookId)).status).toBe(401)
+    const draft = await uploading('writer', { ...NO_DETAILS, isbn: ISBN })
+    expect((await fill(await signIn(draft.user.id), draft.bookId)).status).toBe(404)
+    expect(sent).toEqual([])
   })
 })
 

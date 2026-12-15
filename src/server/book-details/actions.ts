@@ -1,5 +1,6 @@
 import '@tanstack/react-start/server-only'
 import { type CoverSource, privateCoverImage } from '../../shared/content/private-book.ts'
+import type { FilledField } from '../../shared/import/details.ts'
 import { checkCoverImage } from '../../shared/import/image.ts'
 import { MAX_COVER_BYTES } from '../../shared/import/limits.ts'
 import { isObject, isOneOf } from '../../shared/lib/json-shape.ts'
@@ -14,6 +15,7 @@ import { readBytesBody } from '../json-body.ts'
 import { take } from '../quota.ts'
 import { logError } from '../redact.ts'
 import { signedInEndpoints, signedInForm } from '../signed-in.ts'
+import { findByIsbn } from './auto.ts'
 import { type ApplyInput, parseApply, parseDetailsForm, parseLookup } from './input.ts'
 import {
   cover as fetchCover,
@@ -26,10 +28,14 @@ import {
 import type { OpenLibraryMatch } from './open-library-parse.ts'
 import {
   applyMatch,
+  type CoverProblem,
+  fetchedCover,
+  fillMissing,
   isReadyBook,
   type NewCover,
   newCover,
   readCover,
+  readMissing,
   removeCover,
   saveDetails,
   setCover,
@@ -216,8 +222,6 @@ export const handleLookup = (request: Request, options: OpenLibraryOptions = {})
     })
   })
 
-export type CoverProblem = 'cover-too-large' | 'cover-failed'
-
 /** The work's description when the reader asked for it, or why Open Library couldn't give it. */
 async function matchDescription(
   input: ApplyInput,
@@ -235,13 +239,7 @@ async function matchCover(
   options: OpenLibraryOptions,
 ): Promise<{ cover: NewCover | null; coverProblem?: CoverProblem }> {
   if (!input.useCover || input.coverId === null) return { cover: null }
-  const fetched = await fetchCover(input.coverId, options)
-  if (!fetched.ok)
-    return { cover: null, coverProblem: fetched.problem === 'too-large' ? 'cover-too-large' : 'cover-failed' }
-  const checked = checkCoverImage(fetched.value)
-  if (!checked.ok)
-    return { cover: null, coverProblem: checked.problem === 'large' ? 'cover-too-large' : 'cover-failed' }
-  return { cover: newCover(fetched.value, checked.info, 'open-library') }
+  return fetchedCover(await fetchCover(input.coverId, options), 'open-library')
 }
 
 export const handleApply = (request: Request, id: string, options: OpenLibraryOptions = {}) =>
@@ -295,5 +293,42 @@ export const handleApply = (request: Request, id: string, options: OpenLibraryOp
         cover: image ? { ...image, source: 'open-library' } : null,
         ...(coverProblem ? { coverProblem } : {}),
       })
+    },
+  )
+
+const NOTHING_FILLED: Record<FilledField, boolean> = { cover: false, description: false, year: false }
+
+/**
+ * Looks a saved book's ISBN up and fills in the cover, description and year it lacks; the importer asks once a book is
+ * saved. A site that is busy or down is answered 200 with nothing changed and the `problem`, as the book is imported
+ * either way.
+ */
+export const handleFillDetails = (request: Request, id: string, options: OpenLibraryOptions = {}) =>
+  details.post(
+    request,
+    { log: 'book fill details', body: 'none', before: () => (isUuid(id) ? undefined : notFound()) },
+    async ({ session, db }) => {
+      const { userId } = session
+      const book = await readMissing(db, userId, id)
+      if (!book) return notFound()
+      const { isbn, missing } = book
+      if (!isbn || !missing.length) return noStoreJson(200, { changed: NOTHING_FILLED })
+      const ip = requestIp(request)
+      const taken = await take(db, userId, 'book-lookup', { ip, detail: { bookId: id, kind: 'fill' } })
+      if (!taken.ok) return fail(429, 'rate', { retryAt: taken.retryAt.toISOString() })
+
+      const { found, problem } = await findByIsbn(isbn, missing, options)
+      const filled = found ? await fillMissing(db, userId, id, found) : { changed: NOTHING_FILLED }
+      if (filled === 'missing') return notFound()
+      const { changed } = filled
+      const outcome = problem ? { problem } : {}
+      await taken.settle({ ...changed, ...outcome })
+
+      const audit = { userId, ip }
+      const fields = [changed.description && 'description', changed.year && 'publishedYear'].filter(Boolean)
+      if (fields.length) await recordEvent(db, 'book.details_changed', { ...audit, detail: { bookId: id, fields } })
+      if (found && changed.cover)
+        await recordEvent(db, 'book.cover_changed', { ...audit, detail: { bookId: id, source: found.source } })
+      return noStoreJson(200, { changed, ...(found ? { source: found.source } : {}), ...outcome })
     },
   )

@@ -44,6 +44,15 @@ describe('parseSearch', () => {
   })
 })
 
+describe('a match’s year', () => {
+  it('is null past 2100, the last year a book can be stored with', () => {
+    const yearOf = (first_publish_year: number) =>
+      parseSearch({ docs: [{ key: '/works/OL1W', title: 'A', first_publish_year }] })[0]?.year
+    expect(yearOf(2100)).toBe(2100)
+    expect(yearOf(2101)).toBeNull()
+  })
+})
+
 describe('parseWork', () => {
   it('reads the saved work’s description as a string', () => {
     const { description } = parseWork(fixture('work-OL66554W'))

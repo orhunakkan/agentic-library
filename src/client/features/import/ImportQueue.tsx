@@ -12,6 +12,7 @@ import type { SaveProgress } from './private-book-save'
 /** What a book being saved is doing, in the review and in the queue. */
 export function savingText({ stage, done, total }: SaveProgress): MessageDescriptor {
   if (stage === 'cover') return msg`Saving the cover…`
+  if (stage === 'details') return msg`Looking up the cover and details…`
   if (stage === 'pictures') return msg`Uploading pictures… ${done} of ${total}`
   const chapter = Math.min(done + 1, total)
   return msg`Saving chapter ${chapter} of ${total}…`

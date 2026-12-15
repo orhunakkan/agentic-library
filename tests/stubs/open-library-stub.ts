@@ -11,6 +11,17 @@ export const STUB_TITLES = {
   away: 'Open Library Away',
 } as const
 
+/** ISBNs whose search answers differently; any other finds Pride and Prejudice. */
+export const STUB_ISBNS = {
+  none: '9780000000002',
+  error: '9780000000019',
+  busy: '9780000000026',
+  /** A match with a year, and neither a cover nor a description. */
+  bare: '9780000000033',
+  /** A match whose work can't be fetched. */
+  lost: '9780000000040',
+} as const
+
 export const STUB_COVERS = { huge: 2, missing: 3, redirect: 4, away: 5 } as const
 
 const SLOW_MS = 10_000
@@ -28,6 +39,23 @@ function waitOrAbort(ms: number, signal: AbortSignal | null): Promise<void> {
 const image = (name: string) =>
   new Response(new Uint8Array(read(`../fixtures/images/${name}`)), { headers: { 'content-type': 'image/jpeg' } })
 
+function isbnSearch(isbn: string): Response {
+  switch (isbn) {
+    case STUB_ISBNS.none:
+      return Response.json({ numFound: 0, docs: [] })
+    case STUB_ISBNS.error:
+      return new Response('Error', { status: 500 })
+    case STUB_ISBNS.busy:
+      return new Response('Busy', { status: 503 })
+    case STUB_ISBNS.bare:
+      return Response.json({ docs: [{ key: '/works/OL405W', title: 'Bare', first_publish_year: 1950 }] })
+    case STUB_ISBNS.lost:
+      return Response.json({ docs: [{ key: '/works/OL404W', title: 'Lost', first_publish_year: 1951, cover_i: 1 }] })
+    default:
+      return Response.json(json('search-isbn'))
+  }
+}
+
 export async function openLibraryStub(request: Request): Promise<Response> {
   const url = new URL(request.url)
   const at = url.pathname.search(/\/(api|covers)\//)
@@ -39,7 +67,7 @@ export async function openLibraryStub(request: Request): Promise<Response> {
 
   if (kind === 'api' && rest === '/search.json') {
     const q = url.searchParams.get('q')
-    if (q?.startsWith('isbn:')) return Response.json(json('search-isbn'))
+    if (q?.startsWith('isbn:')) return isbnSearch(q.slice('isbn:'.length))
     switch (url.searchParams.get('title')) {
       case STUB_TITLES.none:
         return Response.json({ numFound: 0, docs: [] })
@@ -62,6 +90,7 @@ export async function openLibraryStub(request: Request): Promise<Response> {
     const id = workMatch[1] as string
     if (id === 'OL66554W') return Response.json(json('work-OL66554W'))
     if (id === 'OL404W') return new Response('Not found', { status: 404 })
+    if (id === 'OL405W') return Response.json({ key: '/works/OL405W' })
     return Response.json({ key: `/works/${id}`, description: { type: '/type/text', value: `About the work ${id}.` } })
   }
 

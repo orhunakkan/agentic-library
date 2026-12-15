@@ -21,6 +21,27 @@ export const NO_DETAILS: BookDetails = {
   seriesNumber: null,
 }
 
+/** The details an ISBN can fill in for a book that lacks them, in the order the book's page names them. */
+export const FILLED_FIELDS = ['cover', 'description', 'year'] as const
+export type FilledField = (typeof FILLED_FIELDS)[number]
+
+/**
+ * What a book lacks of the details an ISBN can fill in. The importer and the server both ask it, so the importer asks
+ * for a lookup only when the server would make one.
+ */
+export function missingDetails(book: {
+  hasCover: boolean
+  description: string | null
+  publishedYear: number | null
+}): FilledField[] {
+  const lacks: Record<FilledField, boolean> = {
+    cover: !book.hasCover,
+    description: book.description === null,
+    year: book.publishedYear === null,
+  }
+  return FILLED_FIELDS.filter((field) => lacks[field])
+}
+
 /** A metadata field's text on one line, each run of whitespace one space, trimmed; null when nothing is left. */
 export const oneLine = (text: string | null | undefined): string | null => text?.replace(/\s+/g, ' ').trim() || null
 

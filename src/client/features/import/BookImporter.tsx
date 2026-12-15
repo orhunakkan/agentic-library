@@ -25,6 +25,7 @@ import { cn } from '~/client/lib/cn'
 import { privateBookHref } from '~/shared/content/book-slug'
 import { privateCover } from '~/shared/content/private-book'
 import type { DraftBook, DraftChapter } from '~/shared/import/blocks'
+import type { FilledField } from '~/shared/import/details'
 import {
   BOOK_ROOM,
   chapterWords,
@@ -159,8 +160,11 @@ export function BookImporter({
   limits: InstanceLimits
   audiobooks?: boolean
   audioBytesUsed?: number
-  /** Told each book saved, with the file it was read from when it was a single book file (not an audiobook). */
-  onImported: (id: string, coverRefusal?: CoverRefusal, source?: File) => Promise<void>
+  /**
+   * Told each book saved, with the file it was read from when it was a single book file (not an audiobook), and what
+   * was filled in from its ISBN.
+   */
+  onImported: (id: string, coverRefusal?: CoverRefusal, source?: File, filled?: FilledField[]) => Promise<void>
   /** Called each time a queue of several files stops, so the page can list the books it imported. */
   onQueueDone?: () => void
   /** Told whether the importer is saving, uploading or running a queue, when an offered file has to wait. */
@@ -396,7 +400,7 @@ export function BookImporter({
       if (narrated === 'left') return
       if (!narrated.ok) return setStage({ kind: 'narration-failed', ebookId: saved.id, reason: narrated.reason })
     }
-    await onImported(saved.id, saved.coverRefusal, source.current)
+    await onImported(saved.id, saved.coverRefusal, source.current, saved.filled)
   }
 
   /** Imports a saved book's narration as its paired audiobook; 'left' when the importer was left meanwhile. */

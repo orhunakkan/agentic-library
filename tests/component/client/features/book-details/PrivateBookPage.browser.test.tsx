@@ -174,6 +174,14 @@ describe('the private book page', () => {
       .toBeVisible()
   })
 
+  it('says what an import filled in from the book’s ISBN', async () => {
+    await openBook(privateBook({ withCover: true }), '?status=imported&filled=cover,description')
+    await expect.element(page.getByTestId('private-book-imported')).toBeVisible()
+    await expect
+      .element(page.getByTestId('book-details-filled'))
+      .toHaveTextContent('Added a cover and a description from the book’s ISBN. Change them under Cover and details.')
+  })
+
   it('sends a visitor who is signed out to sign in, and back here after', async () => {
     const router = await mountRoute(
       Route,
@@ -921,7 +929,7 @@ describe('the private book page’s text', () => {
             withCover: true,
             details: { ...NO_DETAILS, series: data('Novels'), seriesNumber: null },
           }),
-        query: '?status=imported&error=invalid&cover=small',
+        query: '?status=imported&error=invalid&cover=small&filled=cover,description,year',
         status: {
           state: 'ready',
           status: 'did_not_finish',

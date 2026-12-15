@@ -104,6 +104,11 @@ msgstr ""
 msgid "{0, plural, one {About # word a minute, over the last {days} days} other {About # words a minute, over the last {days} days}}"
 msgstr ""
 
+#. placeholder {0}: fields.length
+#: src/client/features/book-details/page-notices.ts
+msgid "{0, plural, one {Added {list} from the book’s ISBN. Change it under Cover and details.} other {Added {list} from the book’s ISBN. Change them under Cover and details.}}"
+msgstr ""
+
 #. placeholder {0}: packages.length
 #: src/client/features/run-code/run-messages.ts
 msgid "{0, plural, one {Loading {list}. The first time downloads it once.} other {Loading {list}. The first time downloads them once.}}"
@@ -1122,8 +1127,16 @@ msgstr ""
 msgid "A chapter is too long to upload. Drop it, or merge less into it, and try again."
 msgstr ""
 
+#: src/client/features/book-details/page-notices.ts
+msgid "a cover"
+msgstr ""
+
 #: src/client/features/daily-review/DailyReviewPage.tsx
 msgid "A day already under way keeps its highlights; a new number counts from tomorrow."
+msgstr ""
+
+#: src/client/features/book-details/page-notices.ts
+msgid "a description"
 msgstr ""
 
 #: src/client/features/feeds/FollowFeedForm.tsx
@@ -5636,6 +5649,10 @@ msgstr ""
 msgid "Looking it up…"
 msgstr ""
 
+#: src/client/features/import/ImportQueue.tsx
+msgid "Looking up the cover and details…"
+msgstr ""
+
 #: src/client/features/book-details/book-facts.ts
 msgid "M4B · {size}"
 msgstr ""
@@ -9776,6 +9793,10 @@ msgstr ""
 msgid "the work you own;"
 msgstr ""
 
+#: src/client/features/book-details/page-notices.ts
+msgid "the year"
+msgstr ""
+
 #: src/client/features/reading-stats/YearReviewPage.tsx
 msgid "The year in numbers"
 msgstr ""
@@ -10904,7 +10925,7 @@ msgid "When you build X-Ray for a book, the text of the chapters you’ve read g
 msgstr ""
 
 #: src/routes/privacy.tsx
-msgid "When you look up a book’s details or a word, Folio’s server asks Open Library, Wiktionary or Wikipedia for the title, ISBN or word. Your IP address isn’t sent to them."
+msgid "When you look up a book’s details or a word, Folio’s server asks Open Library, Wiktionary or Wikipedia for the title, ISBN or word. When a book you import has an ISBN and lacks a cover, a description or a year, the server asks Open Library for that ISBN, to fill them in. Your IP address isn’t sent to them, except that your browser loads the covers a search of yours finds from Open Library, which then sees it."
 msgstr ""
 
 #: src/routes/privacy.tsx

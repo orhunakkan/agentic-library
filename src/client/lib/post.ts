@@ -20,11 +20,19 @@ type PostAnswer =
   | { ok: true; data: Record<string, unknown> }
   | { ok: false; status: number; data: Record<string, unknown> }
 
-/** Posts a body of `type` and reads its JSON answer, `{}` when there is none; null when the request never arrived. */
-export async function postBody(url: string, body: BodyInit, type: string): Promise<PostAnswer | null> {
+/**
+ * Posts a body of `type` and reads its JSON answer, `{}` when there is none; null when the request never arrived, or
+ * `signal` gave up on it.
+ */
+export async function postBody(
+  url: string,
+  body: BodyInit,
+  type: string,
+  signal?: AbortSignal,
+): Promise<PostAnswer | null> {
   let response: Response
   try {
-    response = await fetch(url, { method: 'POST', headers: { 'content-type': type }, body })
+    response = await fetch(url, { method: 'POST', headers: { 'content-type': type }, body, signal })
   } catch {
     return null
   }

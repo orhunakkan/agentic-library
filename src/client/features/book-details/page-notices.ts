@@ -1,5 +1,7 @@
-import type { MessageDescriptor } from '@lingui/core'
+import type { I18n, MessageDescriptor } from '@lingui/core'
 import { msg, plural } from '@lingui/core/macro'
+import { formatList } from '~/shared/i18n/intl-format'
+import { FILLED_FIELDS, type FilledField } from '~/shared/import/details'
 import { DESCRIPTION_MAX } from '~/shared/import/limits'
 
 /** A notice shown at the top of a private book's page, after one of its forms posted back. */
@@ -18,15 +20,23 @@ export interface BookSearch {
   status?: (typeof STATUSES)[number]
   error?: (typeof ERRORS)[number]
   cover?: (typeof COVER_PROBLEMS)[number]
+  /** What an import filled in from the book's ISBN, in the page's order, such as `cover,year`. */
+  filled?: string
   /** `chapters` opens the audiobook's chapter match editor, which is rendered only when asked for. */
   edit?: 'chapters'
 }
 
-/** Keeps the query's `status`, `error`, `cover` and `edit` only when each is one the page knows, and drops the rest. */
+const filledFields = (text: unknown): FilledField[] => {
+  const named = typeof text === 'string' ? text.split(',') : []
+  return FILLED_FIELDS.filter((field) => named.includes(field))
+}
+
+/** Keeps the query's `status`, `error`, `cover`, `filled` and `edit` only when each is one the page knows, and drops the rest. */
 export const bookSearch = (search: Record<string, unknown>): BookSearch => ({
   status: STATUSES.find((s) => s === search.status),
   error: ERRORS.find((e) => e === search.error),
   cover: COVER_PROBLEMS.find((c) => c === search.cover),
+  filled: filledFields(search.filled).join(',') || undefined,
   edit: search.edit === 'chapters' ? 'chapters' : undefined,
 })
 
@@ -56,14 +66,36 @@ const COVER_MESSAGES: Record<NonNullable<BookSearch['cover']>, MessageDescriptor
   unavailable: msg`The book was imported without its cover: it couldn’t be saved.`,
 }
 
-/** The notices for `search`, in the order the page shows them: what happened, then the cover, then what failed. */
-export function noticesFor(search: BookSearch, audio: boolean): PageNotice[] {
+const FILLED_NAMES: Record<FilledField, MessageDescriptor> = {
+  cover: msg`a cover`,
+  description: msg`a description`,
+  year: msg`the year`,
+}
+
+/** What an import filled in from the ISBN. It names no source: Cover and details says where a cover came from. */
+function filledMessage(fields: readonly FilledField[], i18n: I18n): MessageDescriptor {
+  const names = fields.map((field) => i18n._(FILLED_NAMES[field]))
+  const list = formatList(i18n.locale, names, { type: 'conjunction' })
+  return msg`${plural(fields.length, {
+    one: `Added ${list} from the book’s ISBN. Change it under Cover and details.`,
+    other: `Added ${list} from the book’s ISBN. Change them under Cover and details.`,
+  })}`
+}
+
+/**
+ * The notices for `search`, in the order the page shows them: what happened, then what was filled in, then the cover,
+ * then what failed. `i18n` is the page's, which joins the names of what was filled in as its language does.
+ */
+export function noticesFor(search: BookSearch, audio: boolean, i18n: I18n): PageNotice[] {
   const notices: PageNotice[] = []
   const area = audio ? 'private-audiobook' : 'private-book'
   if (search.status === 'imported' && audio)
     notices.push({ kind: 'success', message: msg`Audiobook imported. It’s on your shelf.`, testId: `${area}-imported` })
   else if (search.status)
     notices.push({ kind: 'success', message: STATUS_MESSAGES[search.status], testId: `${area}-${search.status}` })
+  const filled = filledFields(search.filled)
+  if (search.status === 'imported' && !audio && filled.length)
+    notices.push({ kind: 'success', message: filledMessage(filled, i18n), testId: 'book-details-filled' })
   if (search.cover)
     notices.push({ kind: 'error', message: COVER_MESSAGES[search.cover], testId: `${area}-cover-error` })
   if (search.error) notices.push({ kind: 'error', message: ERROR_MESSAGES[search.error], testId: `${area}-error` })

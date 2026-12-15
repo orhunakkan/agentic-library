@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   discardUpload,
+  fillDetails,
   findDuplicate,
   finishBook,
   startBook,
@@ -197,5 +198,51 @@ describe('network failures and discarding', () => {
     expect(String(calls[0]?.init.body)).toBe(`intent=delete&id=${ID}`)
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
     expect(() => discardUpload(ID)).not.toThrow()
+  })
+})
+
+describe('fillDetails', () => {
+  it('asks the server to look the book up, and gives the fields it filled in order', async () => {
+    answer(200, { changed: { year: true, description: false, cover: true }, source: 'open-library' })
+    expect(await fillDetails(ID)).toEqual(['cover', 'year'])
+    expect(calls[0]?.url).toBe(`/account/books/${ID}/fill-details`)
+    expect(calls[0]?.init.method).toBe('POST')
+  })
+
+  it('filled nothing when the lookup changed nothing, was refused, or never arrived', async () => {
+    answer(200, { changed: { year: false, description: false, cover: false }, problem: 'busy' })
+    expect(await fillDetails(ID)).toEqual([])
+    answer(200, { changed: 'all of it' })
+    expect(await fillDetails(ID)).toEqual([])
+    answer(429, { error: 'rate' })
+    expect(await fillDetails(ID)).toEqual([])
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
+    expect(await fillDetails(ID)).toEqual([])
+  })
+
+  it('stops waiting for a lookup that takes too long, as the book is already saved', async () => {
+    vi.useFakeTimers()
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      const controller = new AbortController()
+      setTimeout(() => controller.abort(), ms)
+      return controller.signal
+    })
+    try {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          (_url: string, init: RequestInit) =>
+            new Promise((_resolve, reject) => {
+              init.signal?.addEventListener('abort', () => reject(new DOMException('late', 'TimeoutError')))
+            }),
+        ),
+      )
+      const filling = fillDetails(ID)
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(await filling).toEqual([])
+    } finally {
+      timeout.mockRestore()
+      vi.useRealTimers()
+    }
   })
 })

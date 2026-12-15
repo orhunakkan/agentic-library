@@ -2,9 +2,10 @@ import '@tanstack/react-start/server-only'
 import { createHash } from 'node:crypto'
 import type { TextDirection } from '../../shared/content/direction.ts'
 import type { CoverSource, PrivateCoverMeta } from '../../shared/content/private-book.ts'
-import type { BookDetails } from '../../shared/import/details.ts'
-import type { ImageInfo } from '../../shared/import/image.ts'
+import { type BookDetails, type FilledField, missingDetails } from '../../shared/import/details.ts'
+import { checkCoverImage, type ImageInfo } from '../../shared/import/image.ts'
 import type { Db, Pool } from '../db.ts'
+import type { OpenLibraryResult } from './open-library.ts'
 
 export interface NewCover {
   bytes: Uint8Array
@@ -19,6 +20,21 @@ export const newCover = (bytes: Uint8Array, info: ImageInfo, source: CoverSource
   source,
   sha256: createHash('sha256').update(bytes).digest('hex'),
 })
+
+export type CoverProblem = 'cover-too-large' | 'cover-failed'
+
+/** The cover another site answered with, when it is a usable image, or why it isn't. */
+export function fetchedCover(
+  fetched: OpenLibraryResult<Uint8Array>,
+  source: CoverSource,
+): { cover: NewCover } | { cover: null; coverProblem: CoverProblem } {
+  if (!fetched.ok)
+    return { cover: null, coverProblem: fetched.problem === 'too-large' ? 'cover-too-large' : 'cover-failed' }
+  const checked = checkCoverImage(fetched.value)
+  if (!checked.ok)
+    return { cover: null, coverProblem: checked.problem === 'large' ? 'cover-too-large' : 'cover-failed' }
+  return { cover: newCover(fetched.value, checked.info, source) }
+}
 
 export interface CoverColumns {
   cover_width: number | null
@@ -193,5 +209,60 @@ export function applyMatch(pool: Pool, userId: number, bookId: string, match: Ap
         year: year !== book.published_year,
       },
     }
+  })
+}
+
+/** A ready book's ISBN and what it lacks of the details an ISBN can fill in, or null when the reader has no such book. */
+export async function readMissing(
+  db: Db,
+  userId: number,
+  bookId: string,
+): Promise<{ isbn: string | null; missing: FilledField[] } | null> {
+  const [book] = await db<
+    { isbn: string | null; description: string | null; publishedYear: number | null; hasCover: boolean }[]
+  >`
+    select isbn, description, published_year as "publishedYear",
+      exists (select 1 from user_book_covers where book_id = user_books.id) as "hasCover"
+    from user_books
+    where id = ${bookId} and user_id = ${userId} and status = 'ready'`
+  return book ? { isbn: book.isbn, missing: missingDetails(book) } : null
+}
+
+/** What a site gave for a book's ISBN, with nothing the book already had when it was asked. */
+export interface FoundDetails {
+  source: 'open-library'
+  description: string | null
+  publishedYear: number | null
+  cover: NewCover | null
+  /** Open Library's work id, kept in open_library_work for the link back. */
+  work: string | null
+}
+
+export type FillResult = { changed: Record<FilledField, boolean> } | 'missing'
+
+/**
+ * Writes what was found into the fields the book still lacks, read again under its lock, so a detail the reader gave
+ * while the sites were asked is kept. Nothing the book has is replaced, its Open Library work included.
+ */
+export function fillMissing(pool: Pool, userId: number, bookId: string, found: FoundDetails): Promise<FillResult> {
+  return pool.begin(async (tx): Promise<FillResult> => {
+    const [locked] = await tx`
+      select 1 from user_books where id = ${bookId} and user_id = ${userId} and status = 'ready' for update`
+    const book = locked && (await readMissing(tx, userId, bookId))
+    if (!book) return 'missing'
+    const fills = (field: FilledField, value: unknown) => value !== null && book.missing.includes(field)
+    const changed = {
+      cover: fills('cover', found.cover),
+      description: fills('description', found.description),
+      year: fills('year', found.publishedYear),
+    }
+    if (changed.cover || changed.description || changed.year)
+      await tx`
+        update user_books set description = coalesce(description, ${found.description}),
+          published_year = coalesce(published_year, ${found.publishedYear}),
+          open_library_work = coalesce(open_library_work, ${found.work})
+        where id = ${bookId}`
+    if (changed.cover && found.cover) await upsertCover(tx, bookId, found.cover)
+    return { changed }
   })
 }

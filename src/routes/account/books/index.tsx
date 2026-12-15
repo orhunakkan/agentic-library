@@ -20,6 +20,7 @@ import { getMyBooksPage } from '~/server/account-functions'
 import { handleBooksForm } from '~/server/book-actions'
 import { pageI18n } from '~/shared/i18n/catalogs'
 import { formatCount } from '~/shared/i18n/intl-format'
+import type { FilledField } from '~/shared/import/details'
 import { SITE_NAME } from '~/shared/lib/site'
 import { SHARED_TOO_LARGE } from '~/shared/share/stash'
 import { isUuid } from '~/shared/uuid'
@@ -135,12 +136,12 @@ function BooksScreen() {
   const freeBlocked = freeBookBlocked(importing, bookCount, limits.books, i18n.locale)
   const sharedFile = sharedPick && 'file' in sharedPick ? { file: sharedPick.file, key: 'shared' } : undefined
 
-  const imported = async (id: string, cover?: CoverRefusal, source?: File) => {
+  const imported = async (id: string, cover?: CoverRefusal, source?: File, filled?: FilledField[]) => {
     if (offer?.mailId && source === offer.file) await discardMailItem(offer.mailId)
     await navigate({
       to: '/account/books/$id',
       params: { id },
-      search: { status: 'imported', ...(cover ? { cover } : {}) },
+      search: { status: 'imported', ...(cover ? { cover } : {}), ...(filled ? { filled: filled.join(',') } : {}) },
     })
   }
 

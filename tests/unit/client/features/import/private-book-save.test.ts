@@ -163,6 +163,75 @@ describe('savePrivateBook', () => {
     expect(unfinished).not.toHaveBeenCalled()
   })
 
+  const bare = (more: Partial<PrivateBookDraft['book']> = {}) => ({
+    ...draftOf().book,
+    description: null,
+    publishedYear: null,
+    ...more,
+  })
+
+  it('looks up what the book lacks once it is saved and linked, and says what was added', async () => {
+    const order: string[] = []
+    const { steps } = stepsOf({
+      finish: vi.fn(async () => {
+        order.push('finish')
+        return ok
+      }),
+      linkFile: vi.fn(async () => {
+        order.push('link')
+        return true
+      }),
+      fillDetails: vi.fn(async (id: string) => {
+        order.push(`fill ${id}`)
+        return ['cover' as const, 'year' as const]
+      }),
+    })
+    const koreader = { partialMd5: 'a'.repeat(32), nameMd5: 'b'.repeat(32), format: 'pdf' as const, pdfPages: 3 }
+    const { result, progress } = await run(draftOf({ book: bare(), cover: null, koreader }), steps)
+    expect(result).toEqual({ ok: true, id: 'b1', filled: ['cover', 'year'] })
+    expect(order).toEqual(['finish', 'link', 'fill b1'])
+    expect(progress.at(-1)).toEqual({ stage: 'details', done: 0, total: 1 })
+  })
+
+  it.each([
+    ['no ISBN', draftOf({ book: bare({ isbn: ' ' }), cover: null }), false],
+    ['nothing missing', draftOf(), false],
+    ['no cover', draftOf({ cover: null }), true],
+    ['no description', draftOf({ book: { ...draftOf().book, description: '  ' } }), true],
+    ['no year', draftOf({ book: { ...draftOf().book, publishedYear: null } }), true],
+  ])('asks for a lookup only with an ISBN and something missing: %s', async (_what, draft, asked) => {
+    const fillDetails = vi.fn(async () => [])
+    const { result } = await run(draft, stepsOf({ fillDetails }).steps)
+    expect(result).toEqual({ ok: true, id: 'b1' })
+    expect(fillDetails).toHaveBeenCalledTimes(asked ? 1 : 0)
+  })
+
+  it('looks up a cover when the file’s own was refused', async () => {
+    const { steps } = stepsOf({
+      uploadCover: vi.fn(async () => ({ ok: false as const, problem: 'small' as const })),
+      fillDetails: vi.fn(async () => ['cover' as const]),
+    })
+    expect((await run(draftOf(), steps)).result).toEqual({
+      ok: true,
+      id: 'b1',
+      coverRefusal: 'small',
+      filled: ['cover'],
+    })
+  })
+
+  it('saves the book when the lookup fails, and looks nothing up for a book that isn’t saved', async () => {
+    const failing = stepsOf({ fillDetails: vi.fn(async () => Promise.reject(new Error('offline'))) })
+    expect((await run(draftOf({ cover: null }), failing.steps)).result).toEqual({ ok: true, id: 'b1' })
+    expect(failing.steps.discard).not.toHaveBeenCalled()
+    const fillDetails = vi.fn(async () => [])
+    const unfinished = stepsOf({
+      fillDetails,
+      finish: vi.fn(async () => ({ ok: false as const, problem: 'failed' as const })),
+    })
+    await run(draftOf({ cover: null }), unfinished.steps)
+    expect(fillDetails).not.toHaveBeenCalled()
+  })
+
   it('passes a refused start back untouched, and asks nothing more', async () => {
     const refused: Refused = { ok: false, problem: 'quota', note: 'kept' }
     const { steps, calls } = stepsOf({ start: vi.fn(async () => refused) })

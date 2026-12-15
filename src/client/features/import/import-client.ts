@@ -2,7 +2,9 @@ import { uploadCover } from '~/client/features/book-details/details-client'
 import { sendLink } from '~/client/features/koreader/koreader-client'
 import { postBody } from '~/client/lib/post'
 import type { TextDirection } from '~/shared/content/direction'
+import { FILLED_FIELDS, type FilledField } from '~/shared/import/details'
 import { type Duplicate, type DuplicateQuery, parseDuplicate, parseDuplicateQuery } from '~/shared/import/same-book'
+import { isObject } from '~/shared/lib/json-shape'
 import type { PrivateBookSteps } from './private-book-save'
 
 export type ImportProblem =
@@ -139,6 +141,20 @@ export async function uploadPicture(
   return failed
 }
 
+/**
+ * How long the importer waits for a lookup of a book it has saved. The server asks the sites one after another and may
+ * wait its turn before each, and it still fills the book in when the importer has stopped waiting.
+ */
+const FILL_WAIT_MS = 30_000
+
+/** Asks the server to fill in what a saved book lacks from its ISBN, and gives what it filled; nothing when it fails. */
+export async function fillDetails(id: string): Promise<FilledField[]> {
+  const url = `/account/books/${encodeURIComponent(id)}/fill-details`
+  const answer = await postBody(url, '', 'application/json', AbortSignal.timeout(FILL_WAIT_MS))
+  const changed = answer?.ok ? answer.data.changed : null
+  return isObject(changed) ? FILLED_FIELDS.filter((field) => changed[field] === true) : []
+}
+
 export function discardUpload(id: string): void {
   void fetch('/account/books', {
     method: 'POST',
@@ -155,4 +171,5 @@ export const BOOK_STEPS: PrivateBookSteps<Refusal<ImportProblem>> = {
   finish: finishBook,
   discard: discardUpload,
   linkFile: async (id, body) => (await sendLink(id, body)).ok,
+  fillDetails,
 }

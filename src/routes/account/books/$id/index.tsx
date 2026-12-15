@@ -50,11 +50,12 @@ export const Route = createFileRoute('/account/books/$id/')({
 function BookScreen() {
   const data = Route.useLoaderData()
   const search = Route.useSearch()
+  const { i18n } = useLingui()
   if (data.format === 'audio')
     return (
       <PrivateAudiobookPage
         page={data.page}
-        notices={noticesFor(search, true)}
+        notices={noticesFor(search, true, i18n)}
         rating={data.rating}
         status={data.status}
         journal={data.journal}
@@ -65,7 +66,7 @@ function BookScreen() {
   return (
     <PrivateBookPage
       page={data.page}
-      notices={noticesFor(search, false)}
+      notices={noticesFor(search, false, i18n)}
       rating={data.rating}
       status={data.status}
       journal={data.journal}

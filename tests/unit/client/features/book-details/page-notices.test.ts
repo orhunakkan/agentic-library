@@ -6,7 +6,7 @@ const english = testI18n('en')
 
 /** The notices as the page shows them in English. */
 const notices = (search: BookSearch, audio: boolean) =>
-  noticesFor(search, audio).map(({ kind, message, testId }) => ({ kind, text: english._(message), testId }))
+  noticesFor(search, audio, english).map(({ kind, message, testId }) => ({ kind, text: english._(message), testId }))
 
 describe('bookSearch', () => {
   it('keeps the pair’s statuses and errors', () => {
@@ -29,6 +29,13 @@ describe('bookSearch', () => {
   it('keeps a request to edit the chapter matches, and nothing else to edit', () => {
     expect(bookSearch({ edit: 'chapters' }).edit).toBe('chapters')
     expect(bookSearch({ edit: 'details' }).edit).toBeUndefined()
+  })
+
+  it('keeps the details filled in that the page knows, in its own order, as one text', () => {
+    expect(bookSearch({ filled: 'cover,description' }).filled).toBe('cover,description')
+    expect(bookSearch({ filled: 'year,title,cover,cover' }).filled).toBe('cover,year')
+    expect(bookSearch({ filled: 'publisher' }).filled).toBeUndefined()
+    expect(bookSearch({ filled: ['cover'] }).filled).toBeUndefined()
   })
 
   it('drops values it doesn’t know, and anything else in the query', () => {
@@ -114,6 +121,24 @@ describe('noticesFor', () => {
     })
   })
 
+  it('names what was filled in from the ISBN, joined as a list', () => {
+    const said = (filled: string) => notices({ status: 'imported', filled }, false)[1]
+    expect(said('cover,description,year')).toEqual({
+      kind: 'success',
+      text: 'Added a cover, a description and the year from the book’s ISBN. Change them under Cover and details.',
+      testId: 'book-details-filled',
+    })
+    expect(said('cover,year')?.text).toMatch(/^Added a cover and the year from/)
+    expect(said('description')?.text).toBe(
+      'Added a description from the book’s ISBN. Change it under Cover and details.',
+    )
+  })
+
+  it('names what was filled in only after an import, and never on an audiobook', () => {
+    expect(notices({ filled: 'cover' }, false)).toEqual([])
+    expect(notices({ status: 'imported', filled: 'cover' }, true)).toHaveLength(1)
+  })
+
   it('says what went wrong with the details', () => {
     const text = (error: NonNullable<Parameters<typeof noticesFor>[0]['error']>) => notices({ error }, false)[0]?.text
     expect(text('invalid')).toBe('Those details couldn’t be saved. Check the title and author, then try again.')
@@ -144,9 +169,11 @@ describe('the notices in the pseudo-locale', () => {
         (error) => ({ error }),
       ),
       ...(['type', 'small', 'large', 'unavailable'] as const).map((cover) => ({ cover })),
+      { status: 'imported', filled: 'cover,description,year' },
+      { status: 'imported', filled: 'year' },
     ]
     const texts = [false, true].flatMap((audio) =>
-      searches.flatMap((search) => noticesFor(search, audio).map((notice) => pseudo._(notice.message))),
+      searches.flatMap((search) => noticesFor(search, audio, pseudo).map((notice) => pseudo._(notice.message))),
     )
     expect(untranslatedWords(texts)).toEqual([])
   })

@@ -1,6 +1,7 @@
 import type { UploadProblem } from '~/client/features/book-details/details-client'
 import type { CoverSource } from '~/shared/content/private-book'
 import type { DraftChapter } from '~/shared/import/blocks'
+import { type FilledField, missingDetails } from '~/shared/import/details'
 import { chapterRequest, chapterTargets } from '~/shared/import/draft'
 import { seriesForUpload } from '~/shared/import/series'
 import { type KoreaderLinkBody, type KoreaderSource, linkBody } from '~/shared/koreader/source'
@@ -35,16 +36,18 @@ export interface PrivateBookSteps<R extends { ok: false }> {
   discard(id: string): void
   /** Links the saved book to its file for KOReader; answers whether it was linked. */
   linkFile?(id: string, body: KoreaderLinkBody): Promise<boolean>
+  /** Looks the saved book's ISBN up to fill in the cover, description and year it lacks; answers what was filled. */
+  fillDetails?(id: string): Promise<FilledField[]>
 }
 
 export interface SaveProgress {
-  stage: 'cover' | 'pictures' | 'chapters'
+  stage: 'cover' | 'pictures' | 'chapters' | 'details'
   done: number
   total: number
 }
 
 export type PrivateBookResult<R> =
-  | { ok: true; id: string; coverRefusal?: CoverRefusal }
+  | { ok: true; id: string; coverRefusal?: CoverRefusal; filled?: FilledField[] }
   | { ok: false; at: 'start'; refused: R }
   | { ok: false; at: 'picture'; problem: PictureProblem; max?: number }
   | { ok: false; at: 'chapter' | 'finish'; problem: ImportProblem; max?: number }
@@ -91,11 +94,13 @@ export async function savePrivateBook<R extends { ok: false }>(
   }
   onProgress(first)
 
+  const description = trimmed(book.description)
+  const isbn = trimmed(book.isbn)
   const started = await steps.start({
     ...book,
     chapterCount: chapters.length,
-    description: trimmed(book.description),
-    isbn: trimmed(book.isbn),
+    description,
+    isbn,
     publisher: trimmed(book.publisher),
     ...seriesForUpload(book),
     images: { count: pictures.length, bytes: pictures.reduce((sum, p) => sum + p.size, 0) },
@@ -151,5 +156,12 @@ export async function savePrivateBook<R extends { ok: false }>(
     return error instanceof Stop ? error.failure : { ok: false, at, problem: 'failed' }
   }
   if (draft.koreader && steps.linkFile) await steps.linkFile(id, linkBody(draft.koreader, chapters)).catch(() => false)
-  return coverRefusal ? { ok: true, id, coverRefusal } : { ok: true, id }
+
+  let filled: FilledField[] = []
+  const hasCover = Boolean(cover) && !coverRefusal
+  if (steps.fillDetails && isbn && missingDetails({ ...book, description, hasCover }).length) {
+    begin('details', 1)
+    filled = await steps.fillDetails(id).catch(() => [])
+  }
+  return { ok: true, id, ...(coverRefusal ? { coverRefusal } : {}), ...(filled.length ? { filled } : {}) }
 }

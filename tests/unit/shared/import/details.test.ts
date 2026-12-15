@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanDescription, NO_DETAILS, paragraphs, yearFrom } from '~/shared/import/details'
+import { cleanDescription, missingDetails, NO_DETAILS, paragraphs, yearFrom } from '~/shared/import/details'
 
 describe('cleanDescription', () => {
   it('strips HTML tags, keeps its paragraphs and decodes entities', () => {
@@ -88,5 +88,17 @@ describe('paragraphs', () => {
 describe('NO_DETAILS', () => {
   it('has every detail empty', () => {
     expect(Object.values(NO_DETAILS).every((v) => v === null)).toBe(true)
+  })
+})
+
+describe('missingDetails', () => {
+  it('names what a book lacks of a cover, a description and a year, in that order', () => {
+    expect(missingDetails({ hasCover: false, description: null, publishedYear: null })).toEqual([
+      'cover',
+      'description',
+      'year',
+    ])
+    expect(missingDetails({ hasCover: true, description: null, publishedYear: 1915 })).toEqual(['description'])
+    expect(missingDetails({ hasCover: true, description: 'Mine.', publishedYear: 1915 })).toEqual([])
   })
 })
