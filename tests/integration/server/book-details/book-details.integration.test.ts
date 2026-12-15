@@ -964,7 +964,8 @@ describe('Open Library pacing', () => {
     const turn = Date.now() + 300
     await turnAt('open-library', turn)
     expect((await search(query, { fetch: timed })).ok).toBe(true)
-    expect(started[0]).toBeGreaterThanOrEqual(turn)
+    /** A timer may fire up to a millisecond early by the wall clock. */
+    expect(started[0]).toBeGreaterThanOrEqual(turn - 1)
   })
 
   it('gives up on an answer after 8 s', async () => {

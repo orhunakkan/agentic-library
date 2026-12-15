@@ -156,6 +156,7 @@ describe('spacing', () => {
       return stubFetch(input, init)
     }) as typeof fetch
     expect((await searchBooks('book', 1, { fetch: timed })).ok).toBe(true)
-    expect(started[0]).toBeGreaterThanOrEqual(turn)
+    /** A timer may fire up to a millisecond early by the wall clock. */
+    expect(started[0]).toBeGreaterThanOrEqual(turn - 1)
   })
 })
