@@ -1,4 +1,5 @@
 import '~/client/styles/app.css'
+import { useState } from 'react'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { ReadingRuler } from '~/client/features/reader/ReadingRuler'
@@ -15,7 +16,7 @@ const LINE = 19 * 1.85
 const band = () => BAND
 
 /** Eighty paragraphs, taller than the window, with a link in the first and the reading ruler over them. */
-function RuledPage() {
+function RuledPage({ lineHeight = LINE, freeBand = band }: { lineHeight?: number; freeBand?: () => typeof BAND }) {
   return (
     <>
       <main data-reader className="bg-r-page text-r-ink">
@@ -27,7 +28,20 @@ function RuledPage() {
           <p key={i}>Paragraph {i + 2} of the ruled page, long enough to read across.</p>
         ))}
       </main>
-      <ReadingRuler band={band} />
+      <ReadingRuler band={freeBand} lineHeight={lineHeight} />
+    </>
+  )
+}
+
+/** The ruled page with a button that sets the type larger, as the reading settings would. */
+function Growing() {
+  const [line, setLine] = useState(LINE)
+  return (
+    <>
+      <button type="button" onClick={() => setLine(30 * 1.85)}>
+        Larger type
+      </button>
+      <RuledPage lineHeight={line} />
     </>
   )
 }
@@ -116,6 +130,34 @@ describe('ReadingRuler', () => {
     expect(getComputedStyle(above()).borderBottomWidth).toBe('2px')
     expect(getComputedStyle(below()).borderTopWidth).toBe('2px')
     expect(getComputedStyle(above()).backgroundColor).toMatch(/, 0\)$/)
+  })
+
+  it('grows with the line as the type grows', async () => {
+    await page.viewport(PHONE.width, PHONE.height)
+    touchScreen()
+    mount(<Growing />)
+    await vi.waitFor(() => expect(clear().bottom - clear().top).toBeCloseTo(1.6 * LINE, 0))
+    ;(page.getByRole('button', { name: 'Larger type' }).element() as HTMLButtonElement).click()
+    await vi.waitFor(() => expect(clear().bottom - clear().top).toBeCloseTo(1.6 * 30 * 1.85, 0))
+  })
+
+  it('moves with the free band as the page bar comes and goes', async () => {
+    await page.viewport(PHONE.width, PHONE.height)
+    touchScreen()
+    const bar = document.createElement('nav')
+    bar.setAttribute('data-testid', 'reader-page-nav')
+    bar.style.cssText = 'position: fixed; bottom: 0; left: 0; right: 0; height: 60px'
+    document.body.append(bar)
+    onTestFinished(() => bar.remove())
+    const freeBand = () => {
+      const box = bar.getBoundingClientRect()
+      return { top: 0, bottom: box.height > 0 ? box.top : window.innerHeight }
+    }
+    mount(<RuledPage freeBand={freeBand} />)
+    const centre = () => (clear().top + clear().bottom) / 2
+    await vi.waitFor(() => expect(centre()).toBeCloseTo(0.38 * (PHONE.height - 60), 0))
+    bar.style.height = '0px'
+    await vi.waitFor(() => expect(centre()).toBeCloseTo(0.38 * PHONE.height, 0))
   })
 
   it('takes no space from the text and hides from assistive technology', async () => {

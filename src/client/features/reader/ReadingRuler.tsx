@@ -13,14 +13,6 @@ const TOUCH_AT = 0.38
 
 const POINTER_QUERY = '(hover: hover) and (pointer: fine)'
 
-/** The book's line height in pixels, from the type size and line spacing the reader chose. */
-function lineHeight(): number {
-  const style = getComputedStyle(document.documentElement)
-  const size = Number.parseFloat(style.getPropertyValue('--reader-font-size')) || 19
-  const leading = Number.parseFloat(style.getPropertyValue('--reader-leading')) || 1.85
-  return size * leading
-}
-
 const PANE =
   'absolute inset-x-0 bg-r-page/80 eink:bg-transparent eink:border-r-ink forced-colors:bg-transparent forced-colors:border-[CanvasText]'
 
@@ -31,7 +23,14 @@ const PANE =
  * under it stays clickable and selectable. On an e-ink display, and under forced colours, where a dimmed fill would be
  * grey or lost, each pane draws a 2px edge at the band instead.
  */
-export function ReadingRuler({ band }: { band: () => FreeBand }) {
+export function ReadingRuler({
+  band,
+  lineHeight,
+}: {
+  band: () => FreeBand
+  /** The book's line height in pixels: its type size times its line spacing. */
+  lineHeight: number
+}) {
   const mouse = useMediaQuery(POINTER_QUERY)
   const [clear, setClear] = useState<FreeBand | null>(null)
 
@@ -40,7 +39,7 @@ export function ReadingRuler({ band }: { band: () => FreeBand }) {
     const place = () => {
       const free = band()
       const y = mouse && pointerY !== null ? pointerY : free.top + TOUCH_AT * (free.bottom - free.top)
-      const next = rulerBand(y, lineHeight(), free)
+      const next = rulerBand(y, lineHeight, free)
       setClear((current) => (current?.top === next.top && current.bottom === next.bottom ? current : next))
     }
     const onPointer = (event: PointerEvent) => {
@@ -49,13 +48,18 @@ export function ReadingRuler({ band }: { band: () => FreeBand }) {
       place()
     }
     place()
+    /** The page bar takes its room, and gives it back in fullscreen, without the window resizing. */
+    const bars = new ResizeObserver(place)
+    const pageBar = document.querySelector('[data-testid="reader-page-nav"]')
+    if (pageBar) bars.observe(pageBar)
     window.addEventListener('resize', place)
     if (mouse) window.addEventListener('pointermove', onPointer, { passive: true })
     return () => {
+      bars.disconnect()
       window.removeEventListener('resize', place)
       window.removeEventListener('pointermove', onPointer)
     }
-  }, [band, mouse])
+  }, [band, mouse, lineHeight])
 
   return (
     <div data-testid="reader-ruler" aria-hidden className="pointer-events-none fixed inset-0 z-[15]">

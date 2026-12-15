@@ -73,7 +73,7 @@ import { BottomBar, SideArrows } from './PageNav'
 import { PictureViewer, usePictureLinks } from './PictureViewer'
 import { keyStep, type PageStep, type ReaderOverlays, TYPING_OR_DIALOG } from './page-keys'
 import { screenStep, tapZone } from './page-turns'
-import { MEASURE_VALUES, type ReaderPrefs } from './prefs'
+import { LEADING_VALUES, MEASURE_VALUES, type ReaderPrefs } from './prefs'
 import { type FreeBand, ReadingRuler } from './ReadingRuler'
 import { nextPageHref } from './reading-speed'
 import { type ColumnHandle, ScrollColumn } from './ScrollColumn'
@@ -633,8 +633,9 @@ export function Reader({
     const opener = speedOpener.current
     if (speedReading || !opener) return
     speedOpener.current = null
-    const buttons = document.querySelectorAll<HTMLElement>('[data-testid="reader-settings"]')
-    ;(opener === 'toolbar' ? buttons[0] : buttons[buttons.length - 1])?.focus({ preventScroll: true })
+    document
+      .querySelector<HTMLElement>(`[data-testid="reader-settings"][data-where="${opener}"]`)
+      ?.focus({ preventScroll: true })
   }, [speedReading])
 
   /**
@@ -744,10 +745,12 @@ export function Reader({
       : undefined
   const openNote: OpenNote | undefined =
     footnoteAt?.kind === 'html' ? footnoteAt : pagedFootnote && { kind: 'paged', footnote: pagedFootnote }
-  const settingsButton = (
+  /** The Settings button in the phone's bar or among the floating buttons, marked by where, for focus to come back. */
+  const settingsButton = (where: 'toolbar' | 'floating') => (
     <button
       type="button"
       data-testid="reader-settings"
+      data-where={where}
       className="inline-flex h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper/90 eink:bg-r-paper px-3.5 text-[13.5px] text-r-ink shadow-sm backdrop-blur transition hover:border-r-accent/50 eink:h-12"
     >
       <span className="font-serif text-[16px]" aria-hidden>
@@ -770,7 +773,7 @@ export function Reader({
       open={settingsOpen === where}
       onOpenChange={(open) => setSettingsOpen(open ? where : null)}
       onClosed={settingsClosed}
-      trigger={settingsButton}
+      trigger={settingsButton(where)}
       playing={playing}
       twoColumns={spread.layout !== null}
       onAutoScroll={() => autoScroll.start(wordsPerMinute)}
@@ -981,7 +984,7 @@ export function Reader({
             />
           )}
 
-          {prefs.ruler && <ReadingRuler band={freeBand} />}
+          {prefs.ruler && <ReadingRuler band={freeBand} lineHeight={prefs.fontSize * LEADING_VALUES[prefs.leading]} />}
           <AutoScrollBar scroller={autoScroll} />
           <SpeedReader
             open={speedReading !== null}
