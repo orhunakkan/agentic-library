@@ -51,8 +51,8 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   dated journal as you read it, on the book’s page and the Journal page. Flashcards come from Ask, from a highlight or
   from your own hand, and you can edit them. They come back for review when they’re due: grade each Again, Hard, Good or
   Easy, and FSRS schedules the next review. Export them for Anki as a text file.
-- **Notes.** With an account, write or draw by hand on A4 pages with a square grid, with a pen (an Apple Pencil first)
-  or a mouse. A note holds up to 50 pages, one under the other: add a page, move one up or down, or delete one. A
+- **Notes.** With an account, write or draw by hand on A4 pages ruled as a grid, lines, dots or a Cornell layout, or
+  blank, chosen for each page, with a pen (an Apple Pencil first) or a mouse. A note holds up to 50 pages, one under the other: add a page, move one up or down, or delete one. A
   resting palm leaves no mark and a finger scrolls. Pinch a page with two fingers, or use its zoom buttons (Ctrl or ⌘
   with the wheel, or a trackpad pinch, on a computer), to zoom up to 400% for fine writing: a finger still scrolls and
   the pen still draws. Pen and highlighter colours, an eraser, undo and redo across every page, and light or dark pages

@@ -4,6 +4,7 @@ import { ExportNote } from '~/client/features/notes/ExportNote'
 import type { Stroke } from '~/shared/notes/format'
 import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
 import { inkShade, type PageColor, pageShades } from '~/shared/notes/palette'
+import type { PageTemplate } from '~/shared/notes/templates'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { catchDownloads, firstBytes } from '../../../../support/client/downloads'
 import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
@@ -41,10 +42,13 @@ const pdfText = (value: string): string =>
 const format = (value: string) => page.getByRole('radio', { name: new RegExp(`^${value}`) })
 
 /** Opens the dialog for a note of the given pages, with downloads caught and requests watched. */
-async function openDialog(pages: Stroke[][], { name = 'Lecture 4', pageColor = 'light' as PageColor } = {}) {
+async function openDialog(
+  pages: Stroke[][],
+  { name = 'Lecture 4', pageColor = 'light' as PageColor, template = 'grid' as PageTemplate } = {},
+) {
   const downloads = catchDownloads()
   const fetchSpy = vi.spyOn(globalThis, 'fetch')
-  mount(<ExportNote pages={pages.map((strokes) => ({ strokes }))} pageColor={pageColor} name={name} />)
+  mount(<ExportNote pages={pages.map((strokes) => ({ strokes, template }))} pageColor={pageColor} name={name} />)
   await exportButton.click()
   await expect.element(dialog).toBeVisible()
   return { downloads, fetchSpy }
@@ -56,7 +60,7 @@ describe('ExportNote', () => {
     await expect
       .element(
         dialog.getByText(
-          'Exports the page as you see it, with its grid, on your page colour. It’s made on this device; nothing is sent to Folio.',
+          'Exports the page as you see it, with its template, on your page colour. It’s made on this device; nothing is sent to Folio.',
         ),
       )
       .toBeVisible()
@@ -99,6 +103,16 @@ describe('ExportNote', () => {
     expect(await pixelOf(png, 610, 305)).toBe(pageShades('light').paper)
     expect(fetchSpy).not.toHaveBeenCalled()
     await expect.element(dialog).not.toBeInTheDocument()
+  })
+
+  it('rules the PNG with the page’s template', async () => {
+    const { downloads } = await openDialog([[]], { template: 'lined' })
+    await format('PNG').click()
+    await download.click()
+    await expect.poll(() => downloads.length, { timeout: MAKE_FILE_MS }).toBe(1)
+    const png = downloads[0]?.blob ?? new Blob()
+    const { paper, grid } = pageShades('light')
+    expect([await pixelOf(png, 625, 250), await pixelOf(png, 650, 225)]).toEqual([grid, paper])
   })
 
   it('draws the PNG on the page colour in use, a pixel per page unit', async () => {
@@ -234,7 +248,11 @@ describe('ExportNote’s text', () => {
   /** Opens the dialog in `locale` for a note of `count` pages, named in the reader's own accented words. */
   async function openText(locale: TestLocale, count: number) {
     mount(
-      <ExportNote pages={Array.from({ length: count }, () => ({ strokes: [pen] }))} pageColor="light" name="Ŀéçţûŕé" />,
+      <ExportNote
+        pages={Array.from({ length: count }, () => ({ strokes: [pen], template: 'grid' }))}
+        pageColor="light"
+        name="Ŀéçţûŕé"
+      />,
       {
         locale,
       },

@@ -2054,6 +2054,10 @@ msgstr ""
 msgid "Black on white, no animation, larger buttons. For Boox and other e-ink tablets."
 msgstr ""
 
+#: src/client/features/notes/PageMenu.tsx
+msgid "Blank"
+msgstr ""
+
 #: src/client/features/highlights/color-names.ts
 #: src/client/features/notes/Toolbar.tsx
 msgid "Blue"
@@ -2890,6 +2894,10 @@ msgstr ""
 msgid "Copyright"
 msgstr ""
 
+#: src/client/features/notes/PageMenu.tsx
+msgid "Cornell"
+msgstr ""
+
 #: src/routes/privacy.tsx
 msgid "correct it, on your account page;"
 msgstr ""
@@ -3630,6 +3638,10 @@ msgstr ""
 msgid "Done for now. You’ve reviewed every card."
 msgstr ""
 
+#: src/client/features/notes/PageMenu.tsx
+msgid "Dotted"
+msgstr ""
+
 #: src/client/features/ask-voice/VoiceNotices.tsx
 #: src/client/features/notes/ExportNote.tsx
 #: src/client/features/offline/AudioDownloadButton.tsx
@@ -4222,7 +4234,7 @@ msgid "Export this book’s highlights"
 msgstr ""
 
 #: src/client/features/notes/ExportNote.tsx
-msgid "Exports the page as you see it, with its grid, on your page colour. It’s made on this device; nothing is sent to Folio."
+msgid "Exports the page as you see it, with its template, on your page colour. It’s made on this device; nothing is sent to Folio."
 msgstr ""
 
 #: src/client/features/admin/task-text.ts
@@ -5002,6 +5014,10 @@ msgstr ""
 msgid "Green underline:"
 msgstr ""
 
+#: src/client/features/notes/PageMenu.tsx
+msgid "Grid"
+msgstr ""
+
 #: src/routes/account/activity.tsx
 msgid "Groups"
 msgstr ""
@@ -5611,6 +5627,10 @@ msgstr ""
 
 #: src/client/features/reader/SettingsPopover.tsx
 msgid "Line spacing"
+msgstr ""
+
+#: src/client/features/notes/PageMenu.tsx
+msgid "Lined"
 msgstr ""
 
 #: src/client/features/account/SsoSection.tsx
@@ -9425,6 +9445,14 @@ msgstr ""
 
 #: src/client/features/github-repos/MdView.tsx
 msgid "Task"
+msgstr ""
+
+#: src/client/features/notes/PageMenu.tsx
+msgid "Template"
+msgstr ""
+
+#: src/client/features/notes/PageMenu.tsx
+msgid "Template of page {number}"
 msgstr ""
 
 #: src/client/components/SiteFooter.tsx

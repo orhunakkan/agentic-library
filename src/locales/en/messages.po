@@ -2054,6 +2054,10 @@ msgstr "Black on white"
 msgid "Black on white, no animation, larger buttons. For Boox and other e-ink tablets."
 msgstr "Black on white, no animation, larger buttons. For Boox and other e-ink tablets."
 
+#: src/client/features/notes/PageMenu.tsx
+msgid "Blank"
+msgstr "Blank"
+
 #: src/client/features/highlights/color-names.ts
 #: src/client/features/notes/Toolbar.tsx
 msgid "Blue"
@@ -2890,6 +2894,10 @@ msgstr "Copy your token from <0>readwise.io/access_token</0> while signed in to 
 msgid "Copyright"
 msgstr "Copyright"
 
+#: src/client/features/notes/PageMenu.tsx
+msgid "Cornell"
+msgstr "Cornell"
+
 #: src/routes/privacy.tsx
 msgid "correct it, on your account page;"
 msgstr "correct it, on your account page;"
@@ -3630,6 +3638,10 @@ msgstr "Done for now. Next card due on {day}."
 msgid "Done for now. You’ve reviewed every card."
 msgstr "Done for now. You’ve reviewed every card."
 
+#: src/client/features/notes/PageMenu.tsx
+msgid "Dotted"
+msgstr "Dotted"
+
 #: src/client/features/ask-voice/VoiceNotices.tsx
 #: src/client/features/notes/ExportNote.tsx
 #: src/client/features/offline/AudioDownloadButton.tsx
@@ -4222,8 +4234,8 @@ msgid "Export this book’s highlights"
 msgstr "Export this book’s highlights"
 
 #: src/client/features/notes/ExportNote.tsx
-msgid "Exports the page as you see it, with its grid, on your page colour. It’s made on this device; nothing is sent to Folio."
-msgstr "Exports the page as you see it, with its grid, on your page colour. It’s made on this device; nothing is sent to Folio."
+msgid "Exports the page as you see it, with its template, on your page colour. It’s made on this device; nothing is sent to Folio."
+msgstr "Exports the page as you see it, with its template, on your page colour. It’s made on this device; nothing is sent to Folio."
 
 #: src/client/features/admin/task-text.ts
 msgid "Failing, no success yet"
@@ -5002,6 +5014,10 @@ msgstr "Green strikethrough:"
 msgid "Green underline:"
 msgstr "Green underline:"
 
+#: src/client/features/notes/PageMenu.tsx
+msgid "Grid"
+msgstr "Grid"
+
 #: src/routes/account/activity.tsx
 msgid "Groups"
 msgstr "Groups"
@@ -5612,6 +5628,10 @@ msgstr "Like Summarise: the book up to your page, or the whole book with the swi
 #: src/client/features/reader/SettingsPopover.tsx
 msgid "Line spacing"
 msgstr "Line spacing"
+
+#: src/client/features/notes/PageMenu.tsx
+msgid "Lined"
+msgstr "Lined"
 
 #: src/client/features/account/SsoSection.tsx
 msgid "Link {name}"
@@ -9426,6 +9446,14 @@ msgstr "Tap the Share button<0/>, then <1>Add to Home Screen</1>. Folio then ope
 #: src/client/features/github-repos/MdView.tsx
 msgid "Task"
 msgstr "Task"
+
+#: src/client/features/notes/PageMenu.tsx
+msgid "Template"
+msgstr "Template"
+
+#: src/client/features/notes/PageMenu.tsx
+msgid "Template of page {number}"
+msgstr "Template of page {number}"
 
 #: src/client/components/SiteFooter.tsx
 #: src/client/features/home/HomeFooter.tsx

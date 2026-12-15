@@ -97,6 +97,9 @@ exports[`NotesPanel’s text > reads in English as it did before translation: wi
   "Fit the page",
   "Zoom in on page 1",
   "Zoom in",
+  "Page 1",
+  "Template of page 1",
+  "Template",
   "Page 1 of 1",
 ]
 `;
@@ -148,6 +151,9 @@ exports[`NotesPanel’s text > reads in English as it did before translation: wi
   "Fit the page",
   "Zoom in on page 1",
   "Zoom in",
+  "Page 1",
+  "Template of page 1",
+  "Template",
   "Page 1 of 1",
 ]
 `;

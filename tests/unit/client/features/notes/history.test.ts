@@ -12,11 +12,13 @@ import {
   redoPageId,
   removePage,
   replaceStrokes,
+  setTemplate,
   startHistory,
   undo,
   undoPageId,
 } from '~/client/features/notes/history'
 import type { Stroke } from '~/shared/notes/format'
+import type { PageTemplate } from '~/shared/notes/templates'
 
 const stroke = (x: number): Stroke => ({ tool: 'pen', color: 'ink', width: 'fine', points: [x, 10, 50] })
 const [a, b, c, d, e] = [stroke(1), stroke(2), stroke(3), stroke(4), stroke(5)]
@@ -25,29 +27,28 @@ const P1 = 'page-1'
 const P2 = 'page-2'
 const P3 = 'page-3'
 
+/** A page of the editor, a grid unless `template` says otherwise. */
+const pageWith = (id: string, strokes: Stroke[], template: PageTemplate = 'grid'): EditorPage => ({
+  id,
+  strokes,
+  template,
+})
+
 /** The ids of the pages, in order. */
 const order = (history: History) => history.pages.map((page) => page.id)
 
 /** A history of three pages, P1 to P3, holding a, b and c. */
-const threePages = () =>
-  startHistory([
-    { id: P1, strokes: [a] },
-    { id: P2, strokes: [b] },
-    { id: P3, strokes: [c] },
-  ])
+const threePages = () => startHistory([pageWith(P1, [a]), pageWith(P2, [b]), pageWith(P3, [c])])
 
 /** A history of one page, P1, holding `strokes`. */
-const onePage = (strokes: Stroke[]) => startHistory([{ id: P1, strokes }])
+const onePage = (strokes: Stroke[]) => startHistory([pageWith(P1, strokes)])
 
 /** The strokes of page `id`. */
 const strokesOf = (history: History, id = P1) => history.pages.find((page) => page.id === id)?.strokes
 
 describe('the editing history', () => {
   it('starts from the stored pages with nothing to undo or redo', () => {
-    const pages: EditorPage[] = [
-      { id: P1, strokes: [a, b] },
-      { id: P2, strokes: [] },
-    ]
+    const pages: EditorPage[] = [pageWith(P1, [a, b]), pageWith(P2, [])]
     const history = startHistory(pages)
     expect(history.pages).toEqual(pages)
     expect(canUndo(history)).toBe(false)
@@ -108,10 +109,7 @@ describe('the editing history', () => {
   })
 
   it('keeps strokes on two pages apart, and undoes and redoes across them in order', () => {
-    let history = startHistory([
-      { id: P1, strokes: [a] },
-      { id: P2, strokes: [] },
-    ])
+    let history = startHistory([pageWith(P1, [a]), pageWith(P2, [])])
     history = addStrokes(history, P2, [b])
     history = addStrokes(history, P1, [c])
     history = eraseStrokes(history, P2, new Set([0]))
@@ -130,10 +128,7 @@ describe('the editing history', () => {
   })
 
   it('makes a new stroke list for the page a change touches, and keeps the others as they were', () => {
-    const history = startHistory([
-      { id: P1, strokes: [a] },
-      { id: P2, strokes: [b] },
-    ])
+    const history = startHistory([pageWith(P1, [a]), pageWith(P2, [b])])
     const drawn = addStrokes(history, P2, [c])
     expect(strokesOf(drawn, P1)).toBe(strokesOf(history, P1))
     expect(strokesOf(drawn, P2)).not.toBe(strokesOf(history, P2))
@@ -142,10 +137,7 @@ describe('the editing history', () => {
 
   it('adds an empty page at the end, which undo takes away and redo brings back', () => {
     const history = addPage(onePage([a]), P2)
-    expect(history.pages).toEqual([
-      { id: P1, strokes: [a] },
-      { id: P2, strokes: [] },
-    ])
+    expect(history.pages).toEqual([pageWith(P1, [a]), pageWith(P2, [])])
     expect(undoPageId(history)).toBeNull()
     const undone = undo(history)
     expect(order(undone)).toEqual([P1])
@@ -157,10 +149,7 @@ describe('the editing history', () => {
     let history = addPage(onePage([]), P2)
     history = addStrokes(history, P2, [a])
     history = undo(history)
-    expect(history.pages).toEqual([
-      { id: P1, strokes: [] },
-      { id: P2, strokes: [] },
-    ])
+    expect(history.pages).toEqual([pageWith(P1, []), pageWith(P2, [])])
     history = undo(history)
     expect(order(history)).toEqual([P1])
     expect(canUndo(history)).toBe(false)
@@ -284,5 +273,60 @@ describe('replacing strokes', () => {
     const history = onePage([a])
     const replaced = replaceStrokes(history, P1, [0], [moved(a)])
     expect(strokesOf(replaced)).not.toBe(strokesOf(history))
+  })
+})
+
+describe('choosing a page’s template', () => {
+  /** The template of each page, in order. */
+  const templates = (history: History) => history.pages.map((page) => page.template)
+
+  it('sets one page’s template, which undo takes back and redo sets again', () => {
+    const lined = setTemplate(threePages(), P2, 'lined')
+    expect(templates(lined)).toEqual(['grid', 'lined', 'grid'])
+    expect(templates(undo(lined))).toEqual(['grid', 'grid', 'grid'])
+    expect(templates(redo(undo(lined)))).toEqual(['grid', 'lined', 'grid'])
+  })
+
+  it('goes back through each template chosen, one at a time', () => {
+    const blank = setTemplate(setTemplate(threePages(), P1, 'cornell'), P1, 'blank')
+    expect(templates(undo(blank))).toEqual(['cornell', 'grid', 'grid'])
+    expect(templates(undo(undo(blank)))).toEqual(['grid', 'grid', 'grid'])
+  })
+
+  it('records nothing for the template the page has, or a page it doesn’t have', () => {
+    const history = threePages()
+    expect(setTemplate(history, P1, 'grid')).toBe(history)
+    expect(setTemplate(history, 'page-9', 'lined')).toBe(history)
+  })
+
+  it('shows its page for undo and redo', () => {
+    const lined = setTemplate(threePages(), P3, 'lined')
+    expect(undoPageId(lined)).toBe(P3)
+    expect(redoPageId(undo(lined))).toBe(P3)
+  })
+
+  it('leaves the page’s stroke list as it was, so its read text stays current', () => {
+    const history = threePages()
+    expect(strokesOf(setTemplate(history, P2, 'dotted'), P2)).toBe(strokesOf(history, P2))
+  })
+
+  it('keeps the page’s template through every change to its strokes', () => {
+    const lined = startHistory([pageWith(P1, [a, b], 'lined')])
+    const drawn = addStrokes(lined, P1, [c])
+    const erased = eraseStrokes(drawn, P1, new Set([0]))
+    const replaced = replaceStrokes(erased, P1, [0], [d])
+    for (const history of [drawn, erased, replaced, undo(replaced), undo(undo(undo(replaced)))]) {
+      expect(templates(history)).toEqual(['lined'])
+    }
+  })
+
+  it('gives an added page the last page’s template', () => {
+    const history = startHistory([pageWith(P1, [a], 'lined'), pageWith(P2, [], 'dotted')])
+    expect(addPage(history, P3).pages.at(-1)).toEqual(pageWith(P3, [], 'dotted'))
+  })
+
+  it('brings a removed page back with its template', () => {
+    const lined = setTemplate(threePages(), P2, 'lined')
+    expect(templates(undo(removePage(lined, P2)))).toEqual(['grid', 'lined', 'grid'])
   })
 })

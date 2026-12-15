@@ -9,11 +9,12 @@ import {
   useRef,
   useState,
 } from 'react'
-import { pointCount, type Stroke } from '~/shared/notes/format'
+import { notePageOf, pointCount, type Stroke } from '~/shared/notes/format'
 import { MAX_POINTS_PER_STROKE } from '~/shared/notes/limits'
 import { inDrawOrder } from '~/shared/notes/outline'
 import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
 import { type Ink, inkShade, type PageColor } from '~/shared/notes/palette'
+import { DEFAULT_TEMPLATE, type PageTemplate } from '~/shared/notes/templates'
 import type { Box } from './canvas/bounds'
 import { type Camera, FIT, zoomAround } from './canvas/camera'
 import {
@@ -191,6 +192,7 @@ function pointsOf(event: PointerEvent): PointerEvent[] {
 export function PageCanvas({
   label,
   strokes,
+  template = DEFAULT_TEMPLATE,
   pageColor,
   mode,
   room = FULL_ROOM,
@@ -207,6 +209,8 @@ export function PageCanvas({
   /** The page's accessible name, such as "Page 2 of 5"; "Note page" without one. */
   label?: string
   strokes: readonly Stroke[]
+  /** What the page is ruled with: the grid by default. */
+  template?: PageTemplate
   pageColor: PageColor
   /** What the pen or the mouse does: draw in an ink, erase, or select. */
   mode: PointerMode
@@ -287,10 +291,10 @@ export function PageCanvas({
     const context = canvas?.getContext('2d')
     if (!canvas || !context || width === 0) return
     const scale = sizeCanvas(canvas, width)
-    renderPage(context, { version: 1, strokes: [...shown] }, { pageColor, scale, camera })
+    renderPage(context, notePageOf(shown, template), { pageColor, scale, camera })
     /** A pinch that ended is shown with a transform until the page is drawn at its camera, which is now. */
     if (!pinchRef.current) canvas.style.transform = ''
-  }, [shown, pageColor, width, camera])
+  }, [shown, template, pageColor, width, camera])
 
   const drawLive = () => {
     frameRequest.current = 0

@@ -998,9 +998,11 @@ describe('NoteEditor', () => {
       expect(button('Delete page 1').query()).not.toBeNull()
     })
 
-    it("offers no Delete on a note's only page", async () => {
+    it("offers the template but no Move or Delete on a note's only page", async () => {
       await openEditor(STORED)
-      expect(page.getByTestId('note-page-menu').query()).toBeNull()
+      await expect.element(button('Template of page 1')).toBeVisible()
+      expect(button('Move page 1 up').query()).toBeNull()
+      expect(button('Move page 1 down').query()).toBeNull()
       expect(button('Delete page 1').query()).toBeNull()
     })
 
@@ -1045,6 +1047,152 @@ describe('NoteEditor', () => {
         { path: `/account/notes/${NOTE_ID}`, body: { pageId: ids[1], page: note.pages[1]?.page, revision: 4 } },
       ])
     })
+  })
+})
+
+describe('choosing a page’s template', () => {
+  const trigger = (number: number) => page.getByRole('button', { name: `Template of page ${number}`, exact: true })
+  const menu = page.getByRole('menu')
+  const choice = (name: string) => menu.getByRole('menuitemradio', { name, exact: true })
+  const undoButton = page.getByRole('button', { name: 'Undo', exact: true })
+
+  /** Opens the menu of page `number`, chooses `name` and waits for the menu to close. */
+  async function choose(number: number, name: string) {
+    await trigger(number).click()
+    await choice(name).click()
+    await expect.element(menu).not.toBeInTheDocument()
+  }
+
+  /** Expects page `number` to be ruled with `name`, as its menu says. */
+  async function expectTemplate(number: number, name: string) {
+    await trigger(number).click()
+    await expect.element(choice(name)).toHaveAttribute('aria-checked', 'true')
+    const checked = menu.getByRole('menuitemradio', { checked: true })
+    expect(checked.elements()).toHaveLength(1)
+    await userEvent.keyboard('{Escape}')
+    await expect.element(menu).not.toBeInTheDocument()
+  }
+
+  /** The colours of a page's canvas in a strip 0.5% of its height, clear of the ink in STORED. */
+  const coloursAt = (down: number) =>
+    new Set(Array.from({ length: 40 }, (_, i) => hex(pixelAt(0.02 + i * 0.02, down + (i % 2) * 0.005))))
+
+  it('saves the template chosen with the page’s ink, and Undo and Redo change it back and forth', async () => {
+    await openEditor(STORED)
+    fetchSpy
+      .mockImplementationOnce(async () => json(200, { revision: 4 }))
+      .mockImplementationOnce(async () => json(200, { revision: 5 }))
+    await expectTemplate(1, 'Grid')
+    await choose(1, 'Lined')
+    await expectTemplate(1, 'Lined')
+    await expect.element(saveStatus, { timeout: 3000 }).toHaveTextContent('Saved')
+    const strokes = STORED.pages[0]?.page.strokes ?? []
+    expect(sent()).toEqual([
+      {
+        path: `/account/notes/${NOTE_ID}`,
+        body: { pageId: PAGE_ID, page: { version: 1, strokes, template: 'lined' }, revision: 3 },
+      },
+    ])
+    await undoButton.click()
+    await expectTemplate(1, 'Grid')
+    await expect.poll(() => fetchSpy.mock.calls.length, { timeout: 3000 }).toBe(2)
+    expect(sent()[1]?.body).toEqual({ pageId: PAGE_ID, page: { version: 1, strokes }, revision: 4 })
+    fetchSpy.mockImplementation(async () => json(200, { revision: 6 }))
+    await page.getByRole('button', { name: 'Redo', exact: true }).click()
+    await expectTemplate(1, 'Lined')
+  })
+
+  it('opens a stored page with its template, and draws the page again when another is chosen', async () => {
+    const strokes = STORED.pages[0]?.page.strokes ?? []
+    await openEditor({ ...STORED, pages: [{ id: PAGE_ID, page: { version: 1, strokes, template: 'blank' } }] })
+    fetchSpy.mockImplementation(async () => json(200, { revision: 4 }))
+    await expectTemplate(1, 'Blank')
+    const { paper } = pageShades('light')
+    await expect.poll(() => [...coloursAt(0.5)]).toEqual([paper])
+    await choose(1, 'Grid')
+    await expect.poll(() => coloursAt(0.5).size).toBeGreaterThan(1)
+  })
+
+  it('gives an added page the last page’s template, and saves it there', async () => {
+    const [entry] = STORED.pages
+    const dotted: NotePage = { ...(entry?.page as NotePage), template: 'dotted' }
+    await openEditor({ ...STORED, pages: [{ id: PAGE_ID, page: dotted }] })
+    fetchSpy
+      .mockImplementationOnce(async () => json(200, { revision: 4 }))
+      .mockImplementationOnce(async () => json(200, { revision: 5 }))
+    await addPageButton.click()
+    await expectTemplate(2, 'Dotted')
+    await expect.element(saveStatus, { timeout: 3000 }).toHaveTextContent('Saved')
+    const added = sent()[0]?.body.pages[1]
+    expect(sent().map((request) => request.body)).toEqual([
+      { pages: [PAGE_ID, added], revision: 3 },
+      { pageId: added, page: { version: 1, strokes: [], template: 'dotted' }, revision: 4 },
+    ])
+  })
+
+  it('starts a new note on a grid, and makes the note when its first change is a template', async () => {
+    const { onCreated } = await openEditor()
+    fetchSpy.mockImplementationOnce(answerCreated).mockImplementationOnce(async () => json(200, { revision: 2 }))
+    await expectTemplate(1, 'Grid')
+    await choose(1, 'Cornell')
+    await expect.element(saveStatus, { timeout: 3000 }).toHaveTextContent('Saved')
+    const [created, ruled] = sent()
+    expect(created?.body.pages[0].page).toEqual({ version: 1, strokes: [] })
+    expect(ruled?.body).toEqual({
+      pageId: created?.body.pages[0].id,
+      page: { version: 1, strokes: [], template: 'cornell' },
+      revision: 1,
+    })
+    expect(onCreated).toHaveBeenCalledWith(created?.body.id)
+  })
+
+  it('is a menu of five named choices that a keyboard alone can use, and gives focus back to its button', async () => {
+    await openEditor(STORED)
+    fetchSpy.mockImplementation(async () => json(200, { revision: 4 }))
+    ;(trigger(1).element() as HTMLElement).focus()
+    await userEvent.keyboard('{Enter}')
+    await expect.element(menu).toHaveAccessibleName('Template of page 1')
+    expect(
+      menu
+        .getByRole('menuitemradio')
+        .elements()
+        .map((item) => item.textContent),
+    ).toEqual(['Grid', 'Lined', 'Dotted', 'Cornell', 'Blank'])
+    await expect.element(choice('Grid')).toHaveFocus()
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}')
+    await expect.element(choice('Dotted')).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    await expect.element(menu).not.toBeInTheDocument()
+    await expect.element(trigger(1)).toHaveFocus()
+    await expectTemplate(1, 'Dotted')
+  })
+
+  it('has no accessibility problems with the template menu open', async () => {
+    await openEditor(STORED)
+    await trigger(1).click()
+    await expect.element(choice('Grid')).toBeVisible()
+    await expectNoAxeViolations(menu.element())
+  })
+
+  it('closes on Escape without clearing the selected ink', async () => {
+    await openEditor(STORED)
+    await page.getByRole('button', { name: 'Select', exact: true }).click()
+    await page.getByRole('button', { name: 'Select all on page 1' }).click()
+    await expect.element(page.getByTestId('note-selection-copy')).toBeVisible()
+    await expectTemplate(1, 'Grid')
+    await expect.element(page.getByTestId('note-selection-copy')).toBeVisible()
+  })
+
+  it('is offered in the panel beside the reader too', async () => {
+    await mountAt(
+      `/account/notes/${NOTE_ID}`,
+      <NoteEditor note={STORED} layout="panel" pageColor="auto" onCreated={vi.fn()} onReload={vi.fn()} />,
+      { viewer: { username: 'ada' } },
+    )
+    await expect.element(page.getByTestId('note-page').first()).toBeVisible()
+    fetchSpy.mockImplementation(async () => json(200, { revision: 4 }))
+    await choose(1, 'Lined')
+    await expectTemplate(1, 'Lined')
   })
 })
 
@@ -1212,6 +1360,15 @@ describe('exporting a note', () => {
     expect(name).toBe('Ideas - page 1.svg')
     /** The grid's path and one for each of the three strokes. */
     expect(svg.match(/<path/g)).toHaveLength(4)
+  })
+
+  it('exports the template chosen a moment ago, before it was saved', async () => {
+    await openEditor(STORED)
+    await page.getByRole('button', { name: 'Template of page 1' }).click()
+    await page.getByRole('menuitemradio', { name: 'Blank' }).click()
+    const { svg } = await exportSvg()
+    /** One path for each of the two strokes, and none for a ruling. */
+    expect(svg.match(/<path/g)).toHaveLength(2)
   })
 
   it('names the file for the day the note was made when it has no title', async () => {
@@ -1971,6 +2128,15 @@ describe('the text read from a page', () => {
     expect(sent()[0]).toMatchObject({ path: `/account/notes/${NOTE_ID}`, body: { pageId: PAGE_ID } })
   })
 
+  it('stays current when only the page’s template changes, as the ink it was read from is the same', async () => {
+    await openEditor(READ)
+    fetchSpy.mockImplementation(async () => json(200, { revision: 4 }))
+    await page.getByRole('button', { name: 'Template of page 1' }).click()
+    await page.getByRole('menuitemradio', { name: 'Lined' }).click()
+    await expect.element(saveStatus, { timeout: 3000 }).toHaveTextContent('Saved')
+    expect(page.getByTestId('note-page-text-stale').query()).toBeNull()
+  })
+
   it('drops a page’s text when the page is deleted, so Undo brings the page back without it', async () => {
     const second = { id: '6f1c0000-0000-4000-8000-0000000000cc', page: STORED.pages[0]?.page as NotePage }
     await openEditor({
@@ -2178,6 +2344,14 @@ describe('the note editor’s text', () => {
         await openText(locale, noteOfPages(2, [ink]))
         await page.getByTestId('note-page-delete').first().click()
         await expect.element(page.getByRole('dialog')).toBeVisible()
+      },
+    ],
+    [
+      'choosing a page’s template',
+      async (locale) => {
+        await openText(locale, TITLED)
+        await page.getByTestId('note-page-template').click()
+        await expect.element(page.getByRole('menu')).toBeVisible()
       },
     ],
     [

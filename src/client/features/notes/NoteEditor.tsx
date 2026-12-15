@@ -19,9 +19,10 @@ import { cn } from '~/client/lib/cn'
 import { intlLocale } from '~/shared/i18n/intl-locale'
 import type { AiProvider } from '~/shared/lib/ai-models'
 import type { EditorNote, NoteLinkRequest } from '~/shared/notes/contract'
-import { pointCount, type Stroke } from '~/shared/notes/format'
+import { EMPTY_PAGE, pointCount, type Stroke } from '~/shared/notes/format'
 import { MAX_NOTE_PAGES_PER_USER, MAX_NOTES_PER_USER, MAX_PAGES_PER_NOTE } from '~/shared/notes/limits'
 import { type PageColorChoice, resolvePageColor } from '~/shared/notes/palette'
+import { DEFAULT_TEMPLATE, type PageTemplate, templateOf } from '~/shared/notes/templates'
 import { Autosave, type SaveResult, type SaveStatus } from './autosave'
 import { ERASER_RADIUS, strokesHitBy } from './canvas/eraser'
 import { clampMove, clampScale, moveStrokes, recolourStrokes, scaleStrokes, selectionBox } from './canvas/transform'
@@ -40,6 +41,7 @@ import {
   redoPageId,
   removePage,
   replaceStrokes,
+  setTemplate,
   startHistory,
   undo,
   undoPageId,
@@ -144,21 +146,22 @@ async function lostStep(id: string, revision: number, sent: SaveStep) {
   return stored.value.revision === revision + 1 && storedMatches(sent, stored.value.pages) ? 'stored' : 'conflict'
 }
 
-/** The pages a note opens with: its stored ones, or one empty page with a new id. */
+/** The pages a note opens with: its stored ones, or one empty grid page with a new id. */
 function openingPages(note: EditorNote | null): EditorPage[] {
   const stored = note?.pages ?? []
-  if (stored.length === 0) return [{ id: newSessionId(), strokes: [] }]
-  return stored.map((entry) => ({ id: entry.id, strokes: entry.page.strokes }))
+  if (stored.length === 0) return [{ id: newSessionId(), strokes: [], template: DEFAULT_TEMPLATE }]
+  return stored.map(({ id, page }) => ({ id, strokes: page.strokes, template: templateOf(page) }))
 }
 
 /** What the server holds once `pages` are stored, sharing their stroke lists so a save plan sees them as saved. */
 const savedAs = (pages: readonly EditorPage[]): SavedNote => ({
   order: pages.map((page) => page.id),
   strokes: new Map(pages.map((page) => [page.id, page.strokes])),
+  templates: new Map(pages.map((page) => [page.id, page.template])),
 })
 
 /** A note whose pages aren't known: every page is sent, the page list first. */
-const UNKNOWN: SavedNote = { order: [], strokes: new Map() }
+const UNKNOWN: SavedNote = { order: [], strokes: new Map(), templates: new Map() }
 
 const strokesOn = (pages: readonly EditorPage[], pageId: string) =>
   pages.find((page) => page.id === pageId)?.strokes ?? []
@@ -191,13 +194,13 @@ function showPage({ pageId, always, focus }: Shown): void {
 }
 
 /**
- * The note editor: up to 50 A4 pages with a square grid, one under the other, drawn on with a pen or a mouse. Each page
- * zooms from 100% to 400% inside its own frame, with two fingers, the wheel or its zoom buttons, while the toolbar and
+ * The note editor: up to 50 A4 pages, one under the other, each ruled with the template its menu chooses and drawn on
+ * with a pen or a mouse. Each page zooms from 100% to 400% inside its own frame, with two fingers, the wheel or its zoom buttons, while the toolbar and
  * the column stay put; zoom is a view, never saved. With the Select tool, a lasso selects strokes on one page, which
  * can then be moved, resized, recoloured, duplicated, copied or deleted, each as one change Undo takes back; copied ink
  * pastes onto any page of any note open in the tab, at the place it came from, unless the page hasn't room for it. Each
  * change saves itself a second later, sending only the pages that changed. A new note (`note` null) is stored with its
- * first change, a stroke or an added page, and `onCreated` gets its id for the address.
+ * first change, a stroke, a template or an added page, and `onCreated` gets its id for the address.
  */
 export function NoteEditor({
   note,
@@ -322,15 +325,17 @@ export function NoteEditor({
       const { pages } = historyRef.current
       const { id } = savedRef.current
       if (id !== null) return sendSteps(id)
-      if (pages.length === 1 && pages[0]?.strokes.length === 0) return { ok: true }
+      /** A new note as it opened, or put back so by Undo, isn't worth keeping. */
+      const [first] = pages
+      if (pages.length === 1 && first?.strokes.length === 0 && first.template === DEFAULT_TEMPLATE) return { ok: true }
       const newId = newIdRef.current as string
       const sentTitle = titleRef.current
       /**
        * The create names the pages and holds no ink: with several pages drawn before it goes, as offline, their ink could
-       * outgrow the request limit. The ink follows one page a request.
+       * outgrow the request limit. The ink follows one page a request, with the page's template.
        */
-      const blank = pages.map((page) => ({ id: page.id, strokes: [] }))
-      const sentPages = blank.map((page) => ({ id: page.id, page: { version: 1 as const, strokes: [] } }))
+      const blank = pages.map((page) => ({ id: page.id, strokes: [], template: DEFAULT_TEMPLATE }))
+      const sentPages = blank.map((page) => ({ id: page.id, page: EMPTY_PAGE }))
       const sentLink = attachRef.current?.link
       const body = {
         id: newId,
@@ -617,6 +622,9 @@ export function NoteEditor({
     setShown({ pageId, always: true })
   }
 
+  const onTemplate = (pageId: string, template: PageTemplate) =>
+    change((current) => setTemplate(current, pageId, template))
+
   const onMovePage = (pageId: string, by: -1 | 1) => {
     change((current) => movePage(current, pageId, by))
     setShown({ pageId, always: false, focus: by < 0 ? 'up' : 'down' })
@@ -858,6 +866,8 @@ export function NoteEditor({
                     number={number}
                     total={total}
                     inked={page.strokes.length > 0}
+                    template={page.template}
+                    onTemplate={(template) => onTemplate(page.id, template)}
                     onMove={(by) => onMovePage(page.id, by)}
                     onDelete={() => onDeletePage(page.id)}
                   />
@@ -865,6 +875,7 @@ export function NoteEditor({
               }
               canvas={{
                 strokes: shown,
+                template: page.template,
                 pageColor,
                 mode: modeOf(tools),
                 room: pageRoom(page.strokes),

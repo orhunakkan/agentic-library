@@ -1,21 +1,24 @@
 import type { Stroke } from '~/shared/notes/format'
+import { DEFAULT_TEMPLATE, type PageTemplate } from '~/shared/notes/templates'
 
-/** One page as the editor holds it: the id it keeps however the pages move, and its strokes. */
+/** One page as the editor holds it: the id it keeps however the pages move, its strokes, and what it is ruled with. */
 export interface EditorPage {
   readonly id: string
   readonly strokes: readonly Stroke[]
+  readonly template: PageTemplate
 }
 
 /**
  * One change to the note: strokes drawn on a page (more than one when a long stroke was split, or copies pasted),
  * strokes the eraser took off a page, strokes replaced in place (moved, resized or recoloured: `after[i]` takes the
- * place of `before[i]`, so the order that decides what is drawn on top stays), a page added or removed at `index` (a
- * removed page is kept whole, so undo puts it back), or a page moved from one place to another.
+ * place of `before[i]`, so the order that decides what is drawn on top stays), another template for a page, a page added
+ * or removed at `index` (a removed page is kept whole, so undo puts it back), or a page moved from one place to another.
  */
 type Change =
   | { kind: 'add'; pageId: string; strokes: Stroke[] }
   | { kind: 'erase'; pageId: string; removed: { index: number; stroke: Stroke }[] }
   | { kind: 'replace'; pageId: string; before: { index: number; stroke: Stroke }[]; after: Stroke[] }
+  | { kind: 'template'; pageId: string; before: PageTemplate; after: PageTemplate }
   | { kind: 'addPage'; page: EditorPage; index: number }
   | { kind: 'removePage'; page: EditorPage; index: number }
   | { kind: 'movePage'; pageId: string; from: number; to: number }
@@ -32,14 +35,21 @@ export const startHistory = (pages: readonly EditorPage[]): History => ({ pages,
 export const canUndo = (history: History): boolean => history.done.length > 0
 export const canRedo = (history: History): boolean => history.undone.length > 0
 
-/** Gives page `pageId` the strokes `change` makes of its own, as a new list, and keeps every other page as it was. */
+/**
+ * Gives page `pageId` the strokes `change` makes of its own, as a new list, and keeps its template and every other page
+ * as they were.
+ */
 function onPage(
   pages: readonly EditorPage[],
   pageId: string,
   change: (strokes: readonly Stroke[]) => Stroke[],
 ): EditorPage[] {
-  return pages.map((page) => (page.id === pageId ? { id: page.id, strokes: change(page.strokes) } : page))
+  return pages.map((page) => (page.id === pageId ? { ...page, strokes: change(page.strokes) } : page))
 }
+
+/** Rules page `pageId` with `template`, keeping its stroke list, so a save or its read text sees the ink unchanged. */
+const ruledWith = (pages: readonly EditorPage[], pageId: string, template: PageTemplate): EditorPage[] =>
+  pages.map((page) => (page.id === pageId ? { ...page, template } : page))
 
 /** The strokes with each of `places` put at its index. */
 function placed(strokes: readonly Stroke[], places: readonly { index: number; stroke: Stroke }[]): Stroke[] {
@@ -56,6 +66,7 @@ function apply(pages: readonly EditorPage[], change: Change): EditorPage[] {
   if (change.kind === 'addPage') return pages.toSpliced(change.index, 0, change.page)
   if (change.kind === 'removePage') return pages.toSpliced(change.index, 1)
   if (change.kind === 'movePage') return moved(pages, change.from, change.to)
+  if (change.kind === 'template') return ruledWith(pages, change.pageId, change.after)
   if (change.kind === 'add') return onPage(pages, change.pageId, (strokes) => [...strokes, ...change.strokes])
   if (change.kind === 'replace') {
     const after = change.before.map(({ index }, i) => ({ index, stroke: change.after[i] as Stroke }))
@@ -69,6 +80,7 @@ function revert(pages: readonly EditorPage[], change: Change): EditorPage[] {
   if (change.kind === 'addPage') return pages.toSpliced(change.index, 1)
   if (change.kind === 'removePage') return pages.toSpliced(change.index, 0, change.page)
   if (change.kind === 'movePage') return moved(pages, change.to, change.from)
+  if (change.kind === 'template') return ruledWith(pages, change.pageId, change.before)
   if (change.kind === 'add') {
     return onPage(pages, change.pageId, (strokes) => strokes.slice(0, strokes.length - change.strokes.length))
   }
@@ -112,9 +124,18 @@ export function replaceStrokes(
   return record(history, { kind: 'replace', pageId, before, after: [...next] })
 }
 
-/** Adds an empty page with id `id` after the last one. */
-export const addPage = (history: History, id: string): History =>
-  record(history, { kind: 'addPage', page: { id, strokes: [] }, index: history.pages.length })
+/** Rules page `pageId` with `template` as one change. It records nothing when it is already, or the page isn't there. */
+export function setTemplate(history: History, pageId: string, template: PageTemplate): History {
+  const page = history.pages.find((candidate) => candidate.id === pageId)
+  if (!page || page.template === template) return history
+  return record(history, { kind: 'template', pageId, before: page.template, after: template })
+}
+
+/** Adds an empty page with id `id` after the last one, ruled as that one is. */
+export function addPage(history: History, id: string): History {
+  const template = history.pages.at(-1)?.template ?? DEFAULT_TEMPLATE
+  return record(history, { kind: 'addPage', page: { id, strokes: [], template }, index: history.pages.length })
+}
 
 /** Takes page `pageId` out of the note, keeping it whole so undo puts it back. A note's only page stays. */
 export function removePage(history: History, pageId: string): History {

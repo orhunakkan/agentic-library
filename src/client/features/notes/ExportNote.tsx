@@ -7,7 +7,7 @@ import { Button, Notice } from '~/client/features/account/ui'
 import { DialogTitle, Modal } from '~/client/features/admin/ConfirmDialog'
 import { downloadFile } from '~/client/features/highlights/share-image'
 import { type ExportFormat, exportFileName } from '~/shared/notes/export'
-import type { NotePage } from '~/shared/notes/format'
+import { EMPTY_PAGE, type NotePage, notePageOf } from '~/shared/notes/format'
 import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
 import type { PageColor } from '~/shared/notes/palette'
 import { notePdf } from '~/shared/notes/pdf'
@@ -49,7 +49,7 @@ export function ExportNote({
   name,
 }: {
   /** The pages as the editor holds them, saved or not. */
-  pages: readonly Pick<EditorPage, 'strokes'>[]
+  pages: readonly Pick<EditorPage, 'strokes' | 'template'>[]
   /** The page colour in use, which the export is drawn on. */
   pageColor: PageColor
   /** The note's name, its title or the day it was made, which the file is named for. */
@@ -84,12 +84,12 @@ export function ExportNote({
 
   /** The file, named for the note: every page for a PDF, the chosen page for PNG and SVG. */
   const makeFile = async (): Promise<File> => {
-    const notePages: NotePage[] = pages.map((page) => ({ version: 1, strokes: [...page.strokes] }))
+    const notePages = pages.map((page) => notePageOf(page.strokes, page.template))
     if (format === 'pdf') {
       const pdf = await notePdf(notePages, { pageColor, title: name })
       return new File([pdf], exportFileName(name, format), { type: 'application/pdf' })
     }
-    const page = notePages[pageIndex] ?? { version: 1, strokes: [] }
+    const page = notePages[pageIndex] ?? EMPTY_PAGE
     const fileName = exportFileName(name, format, pageIndex + 1)
     if (format === 'svg') return new File([pageSvg(page, { pageColor })], fileName, { type: 'image/svg+xml' })
     return new File([await pagePng(page, pageColor)], fileName, { type: 'image/png' })
@@ -174,7 +174,7 @@ export function ExportNote({
         )}
         <p className="mt-4 text-[14px] leading-relaxed text-muted">
           <Trans>
-            Exports the page as you see it, with its grid, on your page colour. It’s made on this device; nothing is
+            Exports the page as you see it, with its template, on your page colour. It’s made on this device; nothing is
             sent to Folio.
           </Trans>
         </p>

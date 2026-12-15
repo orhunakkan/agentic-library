@@ -132,6 +132,10 @@ const POPUP_TESTS: Record<string, PopupCheck> = {
     test: 'tests/component/client/features/import/BookImporter-text.browser.test.tsx',
     title: 'has no accessibility problems with the question before reading a PDF again open',
   },
+  'features/notes/PageMenu.tsx': {
+    test: 'tests/component/client/features/notes/NoteEditor.browser.test.tsx',
+    title: 'has no accessibility problems with the template menu open',
+  },
   'features/player/ChaptersMenu.tsx': PLAYER_MENUS,
   'features/player/PlayerFrames.tsx': PLAYER_MENUS,
   'features/player/SleepMenu.tsx': PLAYER_MENUS,
