@@ -4,6 +4,7 @@ import type { NotePage, Stroke } from '~/shared/notes/format'
 import { outlineCurves, strokeOutline } from '~/shared/notes/outline'
 import { HIGHLIGHTER_OPACITY, inkShade, pageShades } from '~/shared/notes/palette'
 import { notePdf } from '~/shared/notes/pdf'
+import { ruling } from '~/shared/notes/templates'
 
 const A4 = [0, 0, 595.276, 841.89]
 
@@ -35,6 +36,20 @@ function paints({ fnArray, argsArray }: { fnArray: number[]; argsArray: unknown[
 function fillColors({ fnArray, argsArray }: { fnArray: number[]; argsArray: unknown[] }): string[] {
   return fnArray.flatMap((fn, index) => (fn === OPS.setFillRGBColor ? [(argsArray[index] as [string])[0]] : []))
 }
+
+/** What a PDF of `notePage` alone draws, as PDF operators, uncompressed. */
+async function drawing(notePage: NotePage): Promise<string> {
+  const bytes = await notePdf([notePage], { pageColor: 'light', title: 'Page' })
+  const stream = /\/Length (\d+) \/Filter \/FlateDecode >>\nstream\n/.exec(text(bytes))
+  const start = (stream?.index ?? 0) + (stream?.[0].length ?? 0)
+  const inflated = new Blob([bytes.slice(start, start + Number(stream?.[1]))])
+    .stream()
+    .pipeThrough(new DecompressionStream('deflate'))
+  return new Response(inflated).text()
+}
+
+const PAPER = '0.283465 0 0 -0.283465 0 841.89 cm\n1 1 1 rg\n0 0 2100 2970 re f'
+const GRID_STROKE = '0.867 0.89 0.918 RG'
 
 describe('notePdf', () => {
   it('starts as a PDF 1.7 file and ends with the end-of-file marker', async () => {
@@ -141,6 +156,35 @@ describe('notePdf', () => {
       expect(doc.numPages).toBe(1)
       expect(paints(await (await doc.getPage(1)).getOperatorList())).toEqual([OPS.fill, OPS.stroke])
     })
+  })
+
+  it('draws a grid page exactly as it did before templates', async () => {
+    const lines = ruling('grid').lines.map(({ x1, y1, x2, y2 }) => `${x1} ${y1} m ${x2} ${y2} l`)
+    expect(await drawing(page([]))).toBe([PAPER, GRID_STROKE, '1 w', ...lines, 'S'].join('\n'))
+  })
+
+  it('draws a lined page with rules across it', async () => {
+    const rules = ruling('lined').lines.map(({ y1 }) => `0 ${y1} m 2100 ${y1} l`)
+    expect(await drawing({ version: 1, strokes: [], template: 'lined' })).toBe(
+      [PAPER, GRID_STROKE, '1 w', ...rules, 'S'].join('\n'),
+    )
+  })
+
+  it('draws a dotted page as lines of no length with round caps, 6 units wide', async () => {
+    const dots = ruling('dotted').dots.map(({ x, y }) => `${x} ${y} m ${x} ${y} l`)
+    expect(await drawing({ version: 1, strokes: [], template: 'dotted' })).toBe(
+      [PAPER, GRID_STROKE, '1 J', '6 w', ...dots, 'S'].join('\n'),
+    )
+  })
+
+  it('draws a Cornell page’s dividers twice as wide as its rules', async () => {
+    const operators = await drawing({ version: 1, strokes: [], template: 'cornell' })
+    expect(operators.split('\nS').length - 1).toBe(2)
+    expect(operators).toMatch(/\n2 w\n0 300 m 2100 300 l\n0 2400 m 2100 2400 l\n630 300 m 630 2400 l\nS$/)
+  })
+
+  it('draws a blank page as its paper alone', async () => {
+    expect(await drawing({ version: 1, strokes: [], template: 'blank' })).toBe(PAPER)
   })
 
   it('holds a note of 50 pages', async () => {

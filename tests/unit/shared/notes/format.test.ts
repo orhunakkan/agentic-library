@@ -31,6 +31,26 @@ describe('parseNotePage', () => {
     expect(parseNotePage(pageOf([]))).toEqual({ version: 1, strokes: [] })
   })
 
+  it.each(['lined', 'dotted', 'cornell', 'blank'])('keeps the %s template', (template) => {
+    expect(parseNotePage({ version: 1, strokes: [penStroke()], template })).toEqual({
+      version: 1,
+      strokes: [penStroke()],
+      template,
+    })
+  })
+
+  it('drops the grid template, so a grid page is stored as it was before templates', () => {
+    const parsed = parseNotePage({ version: 1, strokes: [penStroke()], template: 'grid' })
+    expect(JSON.stringify(parsed)).toBe(JSON.stringify({ version: 1, strokes: [penStroke()] }))
+    expect(JSON.stringify(parseNotePage(pageOf([penStroke()])))).toBe(JSON.stringify(parsed))
+  })
+
+  it('refuses a template it does not know', () => {
+    for (const template of ['planner', 'Lined', '', null, 1, ['lined'], 'toString']) {
+      expect(parseNotePage({ version: 1, strokes: [], template })).toBeNull()
+    }
+  })
+
   it('refuses a value that is not a page', () => {
     expect(parseNotePage(null)).toBeNull()
     expect(parseNotePage([])).toBeNull()

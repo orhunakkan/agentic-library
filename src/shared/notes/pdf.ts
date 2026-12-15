@@ -1,7 +1,8 @@
 import type { NotePage, Stroke } from './format.ts'
 import { inDrawOrder, outlineCurves, outlineOf } from './outline.ts'
-import { GRID_SPACING, PAGE_HEIGHT, PAGE_WIDTH } from './page.ts'
+import { PAGE_HEIGHT, PAGE_WIDTH } from './page.ts'
 import { HIGHLIGHTER_OPACITY, inkShade, type PageColor, pageShades } from './palette.ts'
+import { DOT_SIZE, type Ruling, ruling, templateOf } from './templates.ts'
 
 /** A4 in PDF points (1/72 inch): 210 × 297 mm. */
 const MEDIA_BOX = '0 0 595.276 841.89'
@@ -57,14 +58,27 @@ function strokeOps(stroke: Stroke): string {
   return ops.join('\n')
 }
 
-/** What one page draws: the paper, the grid, then the highlighter strokes under `/GS0` and the pen under `/GS1`. */
+/** A template's ruling: its thin lines, its heavy ones, then its dots, each a line of no length with round ends. */
+function rulingOps({ lines, dots }: Ruling): string[] {
+  const linesOf = (heavy: boolean) =>
+    lines.filter((line) => line.heavy === heavy).map(({ x1, y1, x2, y2 }) => `${x1} ${y1} m ${x2} ${y2} l`)
+  const stroked = (state: string[], paths: string[]) => (paths.length > 0 ? [...state, ...paths, 'S'] : [])
+  return [
+    ...stroked(['1 w'], linesOf(false)),
+    ...stroked(['2 w'], linesOf(true)),
+    ...stroked(
+      ['1 J', `${DOT_SIZE} w`],
+      dots.map(({ x, y }) => `${x} ${y} m ${x} ${y} l`),
+    ),
+  ]
+}
+
+/** What one page draws: the paper, its ruling, then the highlighter strokes under `/GS0` and the pen under `/GS1`. */
 function pageOps(page: NotePage, pageColor: PageColor): string {
   const shades = pageShades(pageColor)
   const ops = [PAGE_UNITS, `${rgb(shades.paper)} rg`, `0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT} re f`]
-  ops.push(`${rgb(shades.grid)} RG`, '1 w')
-  for (let x = GRID_SPACING; x < PAGE_WIDTH; x += GRID_SPACING) ops.push(`${x} 0 m ${x} ${PAGE_HEIGHT} l`)
-  for (let y = GRID_SPACING; y < PAGE_HEIGHT; y += GRID_SPACING) ops.push(`0 ${y} m ${PAGE_WIDTH} ${y} l`)
-  ops.push('S')
+  const ruled = rulingOps(ruling(templateOf(page)))
+  if (ruled.length > 0) ops.push(`${rgb(shades.grid)} RG`, ...ruled)
   let tool: Stroke['tool'] | null = null
   for (const stroke of inDrawOrder(page.strokes)) {
     if (stroke.tool !== tool) {
@@ -93,8 +107,8 @@ function textString(value: string): string {
 const pdfDate = (date: Date): string => `D:${date.toISOString().replace(/[-:T]/g, '').slice(0, 14)}Z`
 
 /**
- * Every page of a note as a PDF of vector A4 pages, in order, drawn as the editor draws them: the paper and grid in
- * the page colour, then the highlighter strokes, translucent, and the pen. It is titled with the note's name. It needs
+ * Every page of a note as a PDF of vector A4 pages, in order, drawn as the editor draws them: the paper and ruling
+ * in the page colour, then the highlighter strokes, translucent, and the pen. It is titled with the note's name. It needs
  * no PDF library: a note page is filled paths, lines, colours and one opacity. A note has at least one page; a PDF of
  * none wouldn't open, so it is refused.
  */

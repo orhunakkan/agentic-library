@@ -10,11 +10,11 @@ import { pageSvg } from '~/shared/notes/svg'
 export const PAGE_IMAGE_HEIGHT = 1568
 
 /**
- * A note page as a PNG for a model to read: dark ink on a plain light page, without the grid, whatever colour the
- * reader writes on. The drawing holds no text, so no fonts are loaded.
+ * A note page as a PNG for a model to read: dark ink on a plain light page, without its ruling, whatever colour
+ * the reader writes on. The drawing holds no text, so no fonts are loaded.
  */
 export function pageImage(page: NotePage): Uint8Array {
-  const svg = pageSvg(page, { pageColor: 'light', grid: false })
+  const svg = pageSvg(page, { pageColor: 'light', ruled: false })
   return new Resvg(svg, { fitTo: { mode: 'height', value: PAGE_IMAGE_HEIGHT }, font: { loadSystemFonts: false } })
     .render()
     .asPng()

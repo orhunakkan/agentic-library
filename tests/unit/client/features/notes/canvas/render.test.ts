@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { drawStroke, type PageContext, renderPage } from '~/client/features/notes/canvas/render'
 import type { NotePage, Stroke } from '~/shared/notes/format'
-import { GRID_SPACING, PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
+import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
 import { HIGHLIGHTER_OPACITY, inkShade, pageShades } from '~/shared/notes/palette'
+import { GRID_SPACING } from '~/shared/notes/templates'
 
 type Call = { name: string; args: unknown[] }
 
@@ -47,8 +48,9 @@ function recordingContext() {
     lineTo: record('lineTo'),
     quadraticCurveTo: record('quadraticCurveTo'),
     closePath: record('closePath'),
+    arc: record('arc'),
     fill: () => calls.push({ name: 'fill', args: [state.fillStyle, state.globalAlpha] }),
-    stroke: () => calls.push({ name: 'stroke', args: [state.strokeStyle] }),
+    stroke: () => calls.push({ name: 'stroke', args: [state.strokeStyle, state.lineWidth] }),
   }
   return { context, calls }
 }
@@ -61,6 +63,10 @@ const line = (tool: Stroke['tool'], y: number): Stroke =>
 /** The grid lines drawn: each `moveTo` that starts a line, as [x, y]. */
 const gridStarts = (calls: Call[]) =>
   calls.filter((call) => call.name === 'moveTo').map((call) => call.args as [number, number])
+
+/** Each straight line drawn, from a `moveTo` to the `lineTo` after it, as [x1, y1, x2, y2]. */
+const linesOf = (calls: Call[]) =>
+  calls.flatMap((call, i) => (call.name === 'lineTo' ? [[...(calls[i - 1] as Call).args, ...call.args]] : []))
 
 describe('renderPage', () => {
   it('scales to the canvas and fills the paper in the page colour', () => {
@@ -79,8 +85,7 @@ describe('renderPage', () => {
     /** Each line sits half a canvas pixel (2 page units at this scale) past its grid mark, to stay crisp. */
     expect(columns).toEqual(Array.from({ length: 41 }, (_, i) => (i + 1) * GRID_SPACING + 2))
     expect(rows).toEqual(Array.from({ length: 59 }, (_, i) => (i + 1) * GRID_SPACING + 2))
-    expect(calls).toContainEqual({ name: 'stroke', args: [pageShades('dark').grid] })
-    expect(context.lineWidth).toBe(4)
+    expect(calls).toContainEqual({ name: 'stroke', args: [pageShades('dark').grid, 4] })
   })
 
   it('draws the highlighter under the pen, translucent, even when it was drawn after', () => {
@@ -127,6 +132,60 @@ describe('renderPage', () => {
     expect(rows).toEqual(Array.from({ length: 15 }, (_, i) => 2000 + i * GRID_SPACING + 0.5))
     expect(starts).toHaveLength(26)
     expect(context.lineWidth).toBe(1)
+  })
+
+  it('rules a lined page across and not down, in the grid colour', () => {
+    const { context, calls } = recordingContext()
+    renderPage(context, { version: 1, strokes: [], template: 'lined' }, { pageColor: 'light', scale: 1 })
+    expect(linesOf(calls)).toEqual(
+      Array.from({ length: 34 }, (_, i) => [0, 250.5 + i * 80, PAGE_WIDTH, 250.5 + i * 80]),
+    )
+    expect(calls.filter((call) => call.name === 'stroke')).toEqual([
+      { name: 'stroke', args: [pageShades('light').grid, 1] },
+    ])
+  })
+
+  it('draws only the rules and the parts of the Cornell dividers in view, the dividers two device pixels wide', () => {
+    const { context, calls } = recordingContext()
+    /** Page units 400 to 925 across and 250 to 992.5 down, at half a page unit a canvas pixel. */
+    const camera = { zoom: 4, x: 400, y: 250 }
+    renderPage(context, { version: 1, strokes: [], template: 'cornell' }, { pageColor: 'dark', scale: 0.5, camera })
+    const rules = [380, 460, 540, 620, 700, 780, 860, 940].map((y) => [400, y + 0.25, 925, y + 0.25])
+    const dividers = [
+      [400, 300, 925, 300],
+      [630, 300, 630, 992.5],
+    ]
+    expect(linesOf(calls)).toEqual([...rules, ...dividers])
+    expect(calls.filter((call) => call.name === 'stroke')).toEqual([
+      { name: 'stroke', args: [pageShades('dark').grid, 0.5] },
+      { name: 'stroke', args: [pageShades('dark').grid, 1] },
+    ])
+  })
+
+  it('draws only the dots in view, 3 page units in radius, with one fill in the grid colour', () => {
+    const { context, calls } = recordingContext()
+    /** Page units 998 to 1523 across and 2002 to 2744.5 down: a dot just past an edge still shows its near half. */
+    const camera = { zoom: 4, x: 998, y: 2002 }
+    renderPage(context, { version: 1, strokes: [], template: 'dotted' }, { pageColor: 'light', scale: 1, camera })
+    const dots = calls.filter((call) => call.name === 'arc').map((call) => call.args)
+    expect(dots).toHaveLength(11 * 15)
+    expect(dots[0]).toEqual([1000, 2000, 3, 0, 2 * Math.PI])
+    expect(dots.at(-1)).toEqual([1500, 2700, 3, 0, 2 * Math.PI])
+    expect(calls.filter((call) => call.name === 'fill')).toEqual([
+      { name: 'fill', args: [pageShades('light').grid, 1] },
+    ])
+  })
+
+  it('draws a dot at least one device pixel across on a thumbnail', () => {
+    const { context, calls } = recordingContext()
+    renderPage(context, { version: 1, strokes: [], template: 'dotted' }, { pageColor: 'light', scale: 0.1 })
+    expect(calls.find((call) => call.name === 'arc')?.args.slice(0, 3)).toEqual([50, 50, 5])
+  })
+
+  it('draws nothing under the ink of a blank page', () => {
+    const { context, calls } = recordingContext()
+    renderPage(context, { version: 1, strokes: [], template: 'blank' }, { pageColor: 'light', scale: 1 })
+    expect(calls.map((call) => call.name)).toEqual(['setTransform', 'fillRect'])
   })
 
   it('skips the strokes out of view, but draws one whose ink reaches into it', () => {

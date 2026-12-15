@@ -33,6 +33,13 @@ describe('pageImage', () => {
     expect(pngSize(png)).toMatchObject({ width: 1109, height: 1568 })
   })
 
+  it('leaves out a page’s ruling, so a model reads the ink alone', () => {
+    const image = pageImage(written)
+    for (const template of ['lined', 'dotted', 'cornell', 'blank'] as const) {
+      expect(pageImage({ ...written, template })).toEqual(image)
+    }
+  })
+
   it('draws ink on a page, so an inked page differs from an empty one', () => {
     expect(pageImage(written).length).toBeGreaterThan(pageImage(EMPTY_PAGE).length)
   })

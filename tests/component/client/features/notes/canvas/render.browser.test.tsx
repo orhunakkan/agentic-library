@@ -45,6 +45,29 @@ describe('renderPage on a canvas', () => {
     expect(pixel(10, 2950)).toBe(grid)
   })
 
+  it('draws a lined page with rules across it only', () => {
+    const pixel = drawn({ version: 1, strokes: [], template: 'lined' }, 'light')
+    const { paper, grid } = pageShades('light')
+    expect([pixel(25, 250), pixel(1337, 2890)]).toEqual([grid, grid])
+    expect([pixel(50, 225), pixel(25, 200), pixel(25, 290)]).toEqual([paper, paper, paper])
+  })
+
+  it('draws a dot at each crossing of the grid, apart from each other', () => {
+    const pixel = drawn({ version: 1, strokes: [], template: 'dotted' }, 'dark')
+    const { paper, grid } = pageShades('dark')
+    expect([pixel(50, 50), pixel(1051, 1499), pixel(2050, 2950)]).toEqual([grid, grid, grid])
+    expect([pixel(75, 50), pixel(50, 75), pixel(75, 75)]).toEqual([paper, paper, paper])
+  })
+
+  it('draws a Cornell page’s dividers two pixels wide, and its rules one', () => {
+    const pixel = drawn({ version: 1, strokes: [], template: 'cornell' }, 'light')
+    const { paper, grid } = pageShades('light')
+    expect([298, 299, 300, 301].map((y) => pixel(25, y))).toEqual([paper, grid, grid, paper])
+    expect([628, 629, 630, 631].map((x) => pixel(x, 400))).toEqual([paper, grid, grid, paper])
+    expect([379, 380, 381].map((y) => pixel(25, y))).toEqual([paper, grid, paper])
+    expect([pixel(630, 200), pixel(630, 2500)]).toEqual([paper, paper])
+  })
+
   it("draws the same page in the dark page's shades", () => {
     const pixel = drawn(CROSSING, 'dark')
     expect(pixel(500, 1100)).toBe(inkShade({ tool: 'pen', color: 'blue' }, 'dark'))
