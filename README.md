@@ -69,9 +69,11 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   (a Project Gutenberg text keeps its title, author and language, without Gutenberg's header and footer), a saved web
   page, a Word document (.docx), a FictionBook file (.fb2 or .fb2.zip) or a DRM-free Kindle book (.mobi, .azw3 or
   .azw). Your browser reads the file, so a file you pick is never uploaded, and the book is yours alone: no one else
-  can open it. With no files to hand, search
-  Project Gutenberg's free public-domain books on the books page and import one: Folio's server fetches the file, keeps
-  no copy, and your browser imports it like any other, into your own library (`FREE_BOOKS=off` turns the search off).
+  can open it. Folio says when you already have the book, by its file, its ISBN or its title and author, with a link
+  to it, and you can import a second copy anyway; several files imported at once skip those. With no files to hand,
+  search Project Gutenberg's free public-domain books on the books page and import one: Folio's server fetches the
+  file, keeps no copy, and your browser imports it like any other, into your own library (`FREE_BOOKS=off` turns the
+  search off).
   An EPUB or FictionBook file keeps its footnotes, which open from their markers, an EPUB its equations, and
   Markdown's `$…$` and `$$…$$` maths shows as equations too. Add an audiobook as one M4B file or the MP3 files of one
   book (its audio is uploaded to your account), and save web articles and newsletters to read later, in an inbox you

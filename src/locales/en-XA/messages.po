@@ -548,6 +548,10 @@ msgstr ""
 msgid "{imported} of {total} imported"
 msgstr ""
 
+#: src/client/features/import/ImportQueue.tsx
+msgid "{imported} of {total} imported, {duplicates} already in your library"
+msgstr ""
+
 #: src/client/features/github-repos/repo-messages.ts
 msgid "{kilobytes, plural, other {# KB}}"
 msgstr ""
@@ -1494,6 +1498,10 @@ msgstr ""
 msgid "Already have an account? <0>Sign in</0>"
 msgstr ""
 
+#: src/client/features/import/ImportQueue.tsx
+msgid "Already in your library"
+msgstr ""
+
 #: src/client/features/ask/SaveCardButton.tsx
 msgid "Already saved"
 msgstr ""
@@ -2408,6 +2416,10 @@ msgstr ""
 
 #: src/client/features/import/PdfReading.tsx
 msgid "Chapters from:"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "Check the details and chapters. Nothing is saved until you choose Import anyway."
 msgstr ""
 
 #: src/client/features/import/BookImporter.tsx
@@ -4637,7 +4649,7 @@ msgid "For <0>{email}</0>."
 msgstr ""
 
 #: src/routes/privacy.tsx
-msgid "For each EPUB or PDF you import, Folio keeps a fingerprint of the file (an MD5 of small samples of it and of its name, as KOReader computes them), never the file, so KOReader’s progress sync can find the book. It says nothing about the book’s text. If you use KOReader’s progress sync, Folio also keeps the last place KOReader sent for the book, with its device id. Both go with the book, they’re in your data’s download, and you can unlink a book on its page."
+msgid "For each EPUB or PDF you import, Folio keeps a fingerprint of the file (an MD5 of small samples of it and of its name, as KOReader computes them), never the file, so KOReader’s progress sync can find the book and Folio can tell you when you pick a file you already have. It says nothing about the book’s text. When you pick a file to import, your browser sends the fingerprint of its samples and the book’s title, author and ISBN, to check them against your own books; that check keeps nothing. If you use KOReader’s progress sync, Folio also keeps the last place KOReader sent for the book, with its device id. Both go with the book, they’re in your data’s download, and you can unlink a book on its page."
 msgstr ""
 
 #: src/routes/account/api-keys.tsx
@@ -5085,6 +5097,10 @@ msgstr ""
 
 #: src/routes/account/books/index.tsx
 msgid "Import a book"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "Import anyway"
 msgstr ""
 
 #: src/client/features/import/ImportQueue.tsx
@@ -6682,7 +6698,12 @@ msgid "Open invites"
 msgstr ""
 
 #: src/client/features/github-repos/ReposPage.tsx
+#: src/client/features/import/BookImporter.tsx
 msgid "Open it"
+msgstr ""
+
+#: src/client/features/import/ImportQueue.tsx
+msgid "Open it<0>: {title}</0>"
 msgstr ""
 
 #: src/client/features/book-details/lookup-problems.ts
@@ -11185,8 +11206,16 @@ msgstr ""
 msgid "You already follow that feed."
 msgstr ""
 
+#: src/client/features/import/BookImporter.tsx
+msgid "You already have “{title}” by {author}."
+msgstr ""
+
 #: src/client/features/notes/NoteEditor.tsx
 msgid "You already have {notes} notes, the most one account can keep, so this one wasn’t saved. Delete a note you no longer need, then start this one again."
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "You already have a book with this ISBN: “{title}” by {author}."
 msgstr ""
 
 #: src/client/features/ask-prompts/prompt-messages.ts
@@ -11199,6 +11228,10 @@ msgstr ""
 
 #: src/client/features/shelves/shelf-list.ts
 msgid "You already have a shelf called “{name}”."
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "You already have this file: “{title}” by {author}."
 msgstr ""
 
 #: src/client/features/github-repos/repo-messages.ts

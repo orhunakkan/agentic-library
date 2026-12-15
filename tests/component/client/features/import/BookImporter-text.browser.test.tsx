@@ -146,6 +146,15 @@ async function review(file: File, props: Partial<ComponentProps<typeof BookImpor
   await userEvent.fill(page.getByTestId('import-author'), 'Àðà Ŀóvéłàćé')
 }
 
+/** Answers that the reader already has every book, found in the way given. */
+function alreadyHas(by: 'file' | 'isbn' | 'title') {
+  const duplicate = { id: 'had-1', title: 'Ţĥé Ółð Ŝàḿṕłé', author: 'Àðà Ŀóvéłàćé', by }
+  refuse(
+    (path) => path === '/account/books/duplicates',
+    () => json(200, { duplicate }),
+  )
+}
+
 const save = () => page.getByTestId('import-save').click()
 
 /** The fixture PDF's fonts as its text styles name them, such as "Source Serif Italic, 11pt": data. */
@@ -164,6 +173,7 @@ const DATA_WORDS: Record<string, readonly string[]> = {
   'a queue stopping': ['epub'],
   'a queue done, with files refused': [...QUEUED_TITLE, 'epub', 'doc', 'md'],
   'a queue held at the hourly limit': [...QUEUED_TITLE, 'epub'],
+  'a queue done, with books the reader already has': ['epub'],
 }
 
 /** Each state, with what puts the importer in it; each resolves to the test id of what shows it. */
@@ -310,6 +320,14 @@ const STATES: [string, () => Promise<string>][] = [
       return 'import-series-number-error'
     },
   ],
+  ...(['file', 'isbn', 'title'] as const).map((by): [string, () => Promise<string>] => [
+    `reviewing a book the reader already has, by its ${by}`,
+    async () => {
+      alreadyHas(by)
+      await review(await gardenDiary())
+      return 'import-duplicate'
+    },
+  ]),
   [
     'every chapter dropped',
     async () => {
@@ -436,6 +454,15 @@ const STATES: [string, () => Promise<string>][] = [
     },
   ],
   [
+    'a queue done, with books the reader already has',
+    async () => {
+      alreadyHas('title')
+      importer()
+      drop(await numbered('óńé.epub'), await numbered('ţŵó.epub'))
+      return 'import-queue-done'
+    },
+  ],
+  [
     'a queue held at the hourly limit',
     async () => {
       const accept = acceptEverything()
@@ -528,8 +555,14 @@ async function show(act: () => Promise<string>, shownIn: TestLocale) {
  */
 const RECORDED_AFTER = new Set(['checking a narration’s audio', 'loading the audiobook importer'])
 
+/** The states added since the conversion, which have no earlier text to compare with. */
+const ADDED_SINCE = new Set([
+  ...['file', 'isbn', 'title'].map((by) => `reviewing a book the reader already has, by its ${by}`),
+  'a queue done, with books the reader already has',
+])
+
 describe('BookImporter’s text', () => {
-  it.each(STATES.filter(([state]) => !RECORDED_AFTER.has(state)))(
+  it.each(STATES.filter(([state]) => !RECORDED_AFTER.has(state) && !ADDED_SINCE.has(state)))(
     'reads in English as it did before translation: %s',
     async (_state, act) => {
       await show(act, 'en')
@@ -540,6 +573,15 @@ describe('BookImporter’s text', () => {
 
   it.each(STATES.filter(([state]) => RECORDED_AFTER.has(state)))(
     'reads in English: %s (recorded after translation, checked against the earlier code)',
+    async (_state, act) => {
+      await show(act, 'en')
+      expect(visibleText(document.body)).toMatchSnapshot()
+    },
+    30_000,
+  )
+
+  it.each(STATES.filter(([state]) => ADDED_SINCE.has(state)))(
+    'reads in English: %s',
     async (_state, act) => {
       await show(act, 'en')
       expect(visibleText(document.body)).toMatchSnapshot()
@@ -566,4 +608,16 @@ describe('BookImporter’s PDF review', () => {
     await expect.element(page.getByTestId('pdf-reread-dialog')).toBeVisible()
     await expectNoAxeViolations(document.body)
   }, 30_000)
+})
+
+describe('BookImporter’s notice of a book the reader already has', () => {
+  it.each(STATES.filter(([state]) => ADDED_SINCE.has(state)))(
+    'has no accessibility problems: %s',
+    async (_state, act) => {
+      locale = 'en'
+      await expect.element(page.getByTestId(await act()).first()).toBeVisible()
+      await expectNoAxeViolations(document.body)
+    },
+    30_000,
+  )
 })

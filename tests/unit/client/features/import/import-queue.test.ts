@@ -68,6 +68,7 @@ function stepsOf(
         log.push(`read ${picked.name}`)
         return { draft: draftOf(picked.name.replace(/\.\w+$/, '')) }
       }),
+    duplicate: async () => null,
     prepare: async (draft) => ({
       ok: true,
       picturesLeftOut: 0,
@@ -299,6 +300,62 @@ describe('runQueue', () => {
       { kind: 'waiting' },
     ])
     expect(log).toEqual(['read book 1.epub', 'start book 1'])
+  })
+
+  it('skips a book the reader already has, naming the one they have, closes its file, and goes on', async () => {
+    const closed: string[] = []
+    const koreader = { partialMd5: 'a'.repeat(32), nameMd5: 'b'.repeat(32), format: 'pdf' as const }
+    const { steps, log } = stepsOf({
+      read: async (picked) => ({ draft: draftOf(picked.name), koreader, close: () => closed.push(picked.name) }),
+    })
+    const asked: unknown[] = []
+    steps.duplicate = async (draft, source) => {
+      asked.push([draft.title, source])
+      return draft.title === 'a.pdf' ? { id: 'had', title: 'The A Book', author: 'Ada', by: 'file' } : null
+    }
+    const prepared: string[] = []
+    const { prepare } = steps
+    steps.prepare = (draft, left) => {
+      prepared.push(draft.title)
+      return prepare(draft, left)
+    }
+    const done = await runQueue(
+      queueFiles([file('a.pdf'), file('b.pdf')], ROOM),
+      steps,
+      () => {},
+      new AbortController().signal,
+    )
+    expect(done.map((item) => item.state)).toEqual([
+      { kind: 'duplicate', id: 'had', title: 'The A Book' },
+      { kind: 'imported', id: 'book-1', title: 'b.pdf' },
+    ])
+    expect(asked).toEqual([
+      ['a.pdf', koreader],
+      ['b.pdf', koreader],
+    ])
+    expect(prepared).toEqual(['b.pdf'])
+    expect(log).toEqual(['start b.pdf'])
+    expect(closed).toEqual(['a.pdf', 'b.pdf'])
+  })
+
+  it('finds the second of two files of one book once the first is saved', async () => {
+    const { steps, log } = stepsOf({ read: async () => ({ draft: draftOf('Emma') }) })
+    steps.duplicate = async () =>
+      log.includes('start Emma') ? { id: 'book-1', title: 'Emma', author: 'Ada', by: 'title' } : null
+    const done = await runQueue(queueFiles(files(2), ROOM), steps, () => {}, new AbortController().signal)
+    expect(done.map((item) => item.state)).toEqual([
+      { kind: 'imported', id: 'book-1', title: 'Emma' },
+      { kind: 'duplicate', id: 'book-1', title: 'Emma' },
+    ])
+  })
+
+  it('imports a file whose check fails', async () => {
+    const { steps } = stepsOf()
+    steps.duplicate = async () => {
+      throw new TypeError('Failed to fetch')
+    }
+    const [item] = await runQueue(queueFiles(files(1), ROOM), steps, () => {}, new AbortController().signal)
+    expect(item?.state).toEqual({ kind: 'imported', id: 'book-1', title: 'book 1' })
   })
 
   it('closes a PDF once it is saved or refused', async () => {

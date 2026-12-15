@@ -67,6 +67,8 @@ const realFetch = globalThis.fetch.bind(globalThis)
 type Answer = (path: string, init?: RequestInit) => Response | Promise<Response>
 
 const BOOK_ID = 'book-1'
+/** Where the importer asks whether the reader already has the book. */
+const DUPLICATES = '/account/books/duplicates'
 
 /** The server accepting every step of an import. */
 const acceptEverything: Answer = (path) => {
@@ -75,6 +77,7 @@ const acceptEverything: Answer = (path) => {
   if (/\/images\/\d+$/.test(path)) return json(200, { width: 800, height: 600 })
   if (/\/chapters\/\d+$/.test(path) || path.endsWith('/finish')) return json(200, { ok: true })
   if (path.endsWith('/koreader')) return json(200, { linked: true, at: '2026-12-08T10:00:00.000Z' })
+  if (path === DUPLICATES) return json(200, { duplicate: null })
   return new Response(null, { status: 303 })
 }
 
@@ -92,11 +95,16 @@ beforeEach(() => {
   })
 })
 
-/** The requests the importer sent to the server, in order. */
-const sent = () =>
-  fetchSpy.mock.calls
-    .map(([input, init]) => ({ path: pathOf(input), init }))
-    .filter((request) => request.path.startsWith('/account/'))
+const requests = () => fetchSpy.mock.calls.map(([input, init]) => ({ path: pathOf(input), init }))
+
+/** The requests the importer saves with, in order: not its question whether the reader has the book, which saves nothing. */
+const sent = () => requests().filter((request) => request.path.startsWith('/account/') && request.path !== DUPLICATES)
+
+/** What the importer asked of each book: whether the reader already has it. */
+const asked = (): unknown[] =>
+  requests()
+    .filter((request) => request.path === DUPLICATES)
+    .map((request) => JSON.parse(String(request.init?.body)))
 
 const sentPaths = () => sent().map((request) => request.path)
 
@@ -659,6 +667,156 @@ describe('BookImporter', () => {
     }, 30_000)
   })
 
+  describe('a book the reader already has', () => {
+    const HAD = { id: 'had-1', title: 'Old Field Notes', author: 'Ada Archer', by: 'file' as const }
+    const notice = page.getByTestId('import-duplicate')
+    const importAnyway = page.getByRole('button', { name: 'Import anyway' })
+    const title = page.getByRole('textbox', { name: 'Title' })
+
+    const answerDuplicate = (reply: () => Response | Promise<Response>) => {
+      answer = (path, init) => (path === DUPLICATES ? reply() : acceptEverything(path, init))
+    }
+    const alreadyHas = (duplicate: object = HAD) => answerDuplicate(() => json(200, { duplicate }))
+
+    it('says so once the file is read, links to the book they have, and still imports a second copy', async () => {
+      alreadyHas()
+      const onImported = renderImporter()
+      const file = await fieldNotes()
+      await choose(file)
+
+      await expect
+        .element(notice)
+        .toHaveTextContent('You already have this file: “Old Field Notes” by Ada Archer. Open it')
+      await expect.element(notice).toHaveAttribute('role', 'status')
+      await expect
+        .element(notice.getByRole('link', { name: 'Open it' }))
+        .toHaveAttribute('href', '/account/books/had-1')
+      expect(asked()).toEqual([
+        {
+          partialMd5: partialMd5(new Uint8Array(await file.arrayBuffer())),
+          isbn: '9780141439518',
+          title: 'Field Notes',
+          author: 'Ada Tester',
+        },
+      ])
+      await expect.element(saveButton).not.toBeInTheDocument()
+      await expect.element(importAnyway).toHaveAccessibleDescription(expect.stringContaining('Old Field Notes'))
+      await expect.element(page.getByText(/Nothing is saved until you choose Import anyway\./)).toBeVisible()
+      expect(sent()).toEqual([])
+
+      await importAnyway.click()
+      await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith(BOOK_ID, undefined, file))
+    })
+
+    it.each([
+      { by: 'isbn', text: 'You already have a book with this ISBN: “Old Field Notes” by Ada Archer. Open it' },
+      { by: 'title', text: 'You already have “Old Field Notes” by Ada Archer. Open it' },
+    ])('says how it was found: $by', async ({ by, text }) => {
+      alreadyHas({ ...HAD, by })
+      renderImporter()
+      await choose(await fieldNotes())
+      await expect.element(notice).toHaveTextContent(text)
+    })
+
+    it('asks about a PDF by its fingerprint, and about other files by what they say of the book', async () => {
+      renderImporter()
+      const pdf = await pdfPaper()
+      await choose(pdf)
+      await expect.element(review).toBeVisible()
+      await vi.waitFor(() => expect(asked()).toHaveLength(1))
+      expect(asked()[0]).toMatchObject({ partialMd5: partialMd5(new Uint8Array(await pdf.arrayBuffer())) })
+      await chooseAnother.click()
+
+      await choose(await gardenDiary())
+      await vi.waitFor(() => expect(asked()).toHaveLength(2))
+      expect(asked()[1]).toMatchObject({ partialMd5: null, title: 'Garden Diary' })
+      await chooseAnother.click()
+
+      const sections = [{ html: '<p><b>Ebb</b></p><p>Words.</p>', toc: 'Ebb' }]
+      await choose(new File([makeMobi({ title: 'Tides', author: 'Ada Tester', sections })], 'tides.mobi'))
+      await vi.waitFor(() => expect(asked()).toHaveLength(3))
+      expect(asked()[2]).toMatchObject({ partialMd5: null, title: 'Tides', author: 'Ada Tester' })
+    }, 30_000)
+
+    it('shows no notice for a book they don’t have, and doesn’t ask again as the title is edited', async () => {
+      renderImporter()
+      await choose(await fieldNotes())
+      await title.fill('Field Notes, Revised')
+      await expect.element(saveButton).toBeEnabled()
+      await expect.element(notice).not.toBeInTheDocument()
+      expect(asked()).toHaveLength(1)
+    })
+
+    it('keeps the notice as the reader edits the details', async () => {
+      alreadyHas()
+      renderImporter()
+      await choose(await fieldNotes())
+      await expect.element(notice).toBeVisible()
+      await title.fill('Field Notes, Revised')
+      await expect.element(title).toHaveValue('Field Notes, Revised')
+      await expect.element(notice).toBeVisible()
+    })
+
+    it('imports the book when the check fails, with no notice', async () => {
+      const checked = vi.fn(() => json(500, { error: 'failed' }))
+      answerDuplicate(checked)
+      const onImported = renderImporter()
+      await choose(await fieldNotes())
+      await vi.waitFor(() => expect(checked).toHaveBeenCalled())
+      await saveButton.click()
+      await vi.waitFor(() => expect(onImported).toHaveBeenCalled())
+      await expect.element(notice).not.toBeInTheDocument()
+    })
+
+    it('drops an answer about a file the reader has since changed for another', async () => {
+      const first = Promise.withResolvers<Response>()
+      const replies = [first.promise, Promise.resolve(json(200, { duplicate: null }))]
+      answerDuplicate(() => replies.shift() ?? json(200, { duplicate: null }))
+      renderImporter()
+      await choose(await fieldNotes())
+      await expect.element(title).toHaveValue('Field Notes')
+      await chooseAnother.click()
+      await choose(await gardenDiary())
+      await expect.element(title).toHaveValue('Garden Diary')
+      first.resolve(json(200, { duplicate: HAD }))
+      await vi.waitFor(() => expect(asked()).toHaveLength(2))
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      await expect.element(notice).not.toBeInTheDocument()
+    })
+
+    it('forgets the last file’s notice when another file is chosen', async () => {
+      const replies = [json(200, { duplicate: HAD }), json(200, { duplicate: null })]
+      answerDuplicate(() => replies.shift() ?? json(200, { duplicate: null }))
+      renderImporter()
+      await choose(await fieldNotes())
+      await expect.element(notice).toBeVisible()
+      await chooseAnother.click()
+      await choose(await gardenDiary())
+      await expect.element(title).toHaveValue('Garden Diary')
+      await expect.element(notice).not.toBeInTheDocument()
+      await expect.element(saveButton).toBeVisible()
+    })
+
+    it('still shows an answer that came while a save that failed was running', async () => {
+      const checking = Promise.withResolvers<Response>()
+      const starting = Promise.withResolvers<Response>()
+      answer = (path, init) => {
+        if (path === DUPLICATES) return checking.promise
+        return path === '/account/books/new' ? starting.promise : acceptEverything(path, init)
+      }
+      renderImporter()
+      await choose(await fieldNotes())
+      await saveButton.click()
+      await expect.element(title).toBeDisabled()
+      checking.resolve(json(200, { duplicate: HAD }))
+      await expect.element(notice).toBeVisible()
+      starting.resolve(json(500, { error: 'failed' }))
+      await expect.element(title).toBeEnabled()
+      await expect.element(notice).toBeVisible()
+      await expect.element(importAnyway).toBeEnabled()
+    })
+  })
+
   describe('when the file can’t be used', () => {
     it.each([
       {
@@ -1052,6 +1210,27 @@ describe('BookImporter', () => {
         .element(row('broken.epub').getByTestId('import-queue-status'))
         .toMatchTextContent(/^This file couldn’t be read: .+\.$/)
       await expect.element(row('garden-diary.md').getByTestId('import-queue-status')).toHaveTextContent('Imported')
+    }, 30_000)
+
+    it('skips a file of a book the reader already has, and links to the one they have', async () => {
+      const accept = numberedBooks()
+      answer = (path, init) => {
+        if (path !== DUPLICATES) return accept(path, init)
+        const { title } = JSON.parse(String(init?.body)) as { title: string }
+        const had = { id: 'had-1', title: 'Field Notes, First Printing', author: 'Ada Tester', by: 'isbn' }
+        return json(200, { duplicate: title === 'Field Notes' ? had : null })
+      }
+      renderImporter()
+      await userEvent.upload(picker, [await named('one.epub'), await gardenDiary()])
+
+      await expect.element(summary).toHaveTextContent('1 of 2 imported, 1 already in your library')
+      const had = row('one.epub')
+      await expect.element(had.getByTestId('import-queue-status')).toHaveTextContent('Already in your library')
+      await expect
+        .element(had.getByRole('link', { name: 'Open it: Field Notes, First Printing' }))
+        .toHaveAttribute('href', '/account/books/had-1')
+      await expect.element(row('garden-diary.md').getByTestId('import-queue-status')).toHaveTextContent('Imported')
+      expect(sentPaths().filter((path) => path === '/account/books/new')).toHaveLength(1)
     }, 30_000)
 
     it('holds the rest at the hourly limit with the time, and tries them again', async () => {

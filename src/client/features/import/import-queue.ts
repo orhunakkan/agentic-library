@@ -3,6 +3,7 @@ import { msg } from '@lingui/core/macro'
 import type { DraftBook } from '~/shared/import/blocks'
 import { type ChapterProblem, ImportError, sourceKind } from '~/shared/import/draft'
 import { IMPORTS_PER_HOUR, MAX_SOURCE_BYTES } from '~/shared/import/limits'
+import type { Duplicate } from '~/shared/import/same-book'
 import type { KoreaderSource } from '~/shared/koreader/source'
 import type { ImportProblem, Refusal } from './import-client'
 import {
@@ -22,6 +23,8 @@ export type QueueState =
   | { kind: 'reading' }
   | { kind: 'saving'; progress: SaveProgress }
   | { kind: 'imported'; id: string; title: string }
+  /** Not imported, as the reader already has the book: the id and title of the one they have. */
+  | { kind: 'duplicate'; id: string; title: string }
   | { kind: 'refused'; message: MessageDescriptor }
   | { kind: 'held'; message: MessageDescriptor; retryAt?: string }
 
@@ -46,6 +49,8 @@ export interface QueueSteps {
   /** The picture room left in the library when the queue starts; each saved book's pictures are taken off it. */
   imageBytesLeft: number
   read(file: File): Promise<QueueRead>
+  /** The book the reader already has of a file, or null; asked just before each save, so one queue's copies are found. */
+  duplicate(draft: DraftBook, koreader: KoreaderSource | null): Promise<Duplicate | null>
   prepare(draft: DraftBook, imageBytesLeft: number): Promise<PreparedDraft | { ok: false; problem: ChapterProblem }>
   book: PrivateBookSteps<Refusal<ImportProblem>>
 }
@@ -82,7 +87,7 @@ const runnable = (item: QueueItem) => item.state.kind === 'waiting'
 
 /**
  * Imports the waiting files, and those held at the hourly limit, one after another, as they were read. A file that
- * can't be read or saved is refused and the next one starts. The hourly limit holds the rest, with the time it lets
+ * can't be read or saved is refused and the next one starts, and a book the reader already has is skipped. The hourly limit holds the rest, with the time it lets
  * the next import through; the book limit refuses the rest. Stopping lets the book being saved finish and leaves
  * the rest waiting.
  */
@@ -110,6 +115,11 @@ export async function runQueue(
       let prepared: Awaited<ReturnType<QueueSteps['prepare']>>
       try {
         read = await steps.read(file)
+        const had = await steps.duplicate(read.draft, read.koreader ?? null).catch(() => null)
+        if (had) {
+          set(key, { kind: 'duplicate', id: had.id, title: had.title })
+          return false
+        }
         prepared = await steps.prepare(read.draft, imageBytesLeft)
       } catch (error) {
         set(key, refused(error instanceof ImportError ? importFileText(error.problem, steps.locale) : READ_FAILED))

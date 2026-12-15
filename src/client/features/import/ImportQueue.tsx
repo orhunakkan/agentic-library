@@ -1,9 +1,10 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
-import { CircleAlert, CircleCheck, Clock, LoaderCircle } from 'lucide-react'
+import { CircleAlert, CircleCheck, Clock, LibraryBig, LoaderCircle } from 'lucide-react'
 import { type ReactNode, useEffect, useId, useRef } from 'react'
 import { Button } from '~/client/features/account/ui'
+import { privateBookHref } from '~/shared/content/book-slug'
 import { formatCount } from '~/shared/i18n/intl-format'
 import type { QueueItem, QueueState } from './import-queue'
 import type { SaveProgress } from './private-book-save'
@@ -29,6 +30,8 @@ function statusOf(state: QueueState): { icon: ReactNode; text: MessageDescriptor
       return { icon: <LoaderCircle className={`${ICON} animate-spin`} aria-hidden />, text: savingText(state.progress) }
     case 'imported':
       return { icon: <CircleCheck className={`${ICON} text-accent`} aria-hidden />, text: msg`Imported` }
+    case 'duplicate':
+      return { icon: <LibraryBig className={`${ICON} text-subtle`} aria-hidden />, text: msg`Already in your library` }
     case 'held':
       return { icon: <Clock className={ICON} aria-hidden />, text: state.message }
     case 'refused':
@@ -38,7 +41,7 @@ function statusOf(state: QueueState): { icon: ReactNode; text: MessageDescriptor
 
 /**
  * The files a reader chose together, imported one after another: each with what is happening to it, a link to it once
- * imported, or why it wasn't. The summary is a polite live region, so a screen reader hears each book as it lands.
+ * imported, a link to the one they have when it is already in their library, or why it wasn't imported. The summary is a polite live region, so a screen reader hears each book as it lands.
  */
 export function ImportQueue({
   items,
@@ -62,6 +65,7 @@ export function ImportQueue({
   const total = items.length
   const books = formatCount(i18n.locale, total)
   const imported = items.filter((item) => item.state.kind === 'imported').length
+  const duplicates = items.filter((item) => item.state.kind === 'duplicate').length
   const held = items.some((item) => item.state.kind === 'held')
 
   /** The picker that started the queue is gone, so focus moves to what replaced it. */
@@ -83,9 +87,15 @@ export function ImportQueue({
           <Plural value={total} one={`Importing ${books} book`} other={`Importing ${books} books`} />
         </h3>
         <p role="status" className="mt-1 text-[14px] text-muted" data-testid="import-queue-summary">
-          <Trans>
-            {imported} of {total} imported
-          </Trans>
+          {duplicates ? (
+            <Trans>
+              {imported} of {total} imported, {duplicates} already in your library
+            </Trans>
+          ) : (
+            <Trans>
+              {imported} of {total} imported
+            </Trans>
+          )}
         </p>
       </div>
       <ol
@@ -113,6 +123,7 @@ export function ImportQueue({
               {t(statusOf(state).text)}
             </span>
             {state.kind === 'imported' && <OpenLink id={state.id} title={state.title} />}
+            {state.kind === 'duplicate' && <OpenLink id={state.id} title={state.title} had />}
           </li>
         ))}
       </ol>
@@ -151,17 +162,23 @@ export function ImportQueue({
   )
 }
 
-/** The link to a book the queue imported, named for assistive tech by its title. */
-function OpenLink({ id, title }: { id: string; title: string }) {
+/** The link to a book the queue imported, or to the one the reader `had`, named for assistive tech by its title. */
+function OpenLink({ id, title, had = false }: { id: string; title: string; had?: boolean }) {
   return (
     <a
-      href={`/account/books/${encodeURIComponent(id)}`}
+      href={privateBookHref(id)}
       className="inline-flex h-11 items-center rounded-full border border-line px-4 text-[13.5px] font-medium text-ink transition hover:border-accent hover:text-accent"
       data-testid="import-queue-open"
     >
-      <Trans>
-        Open<span className="sr-only"> {title}</span>
-      </Trans>
+      {had ? (
+        <Trans>
+          Open it<span className="sr-only">: {title}</span>
+        </Trans>
+      ) : (
+        <Trans>
+          Open<span className="sr-only"> {title}</span>
+        </Trans>
+      )}
     </a>
   )
 }

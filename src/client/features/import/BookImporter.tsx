@@ -22,6 +22,7 @@ import { LanguageField } from '~/client/features/import/LanguageField'
 import { isAbort } from '~/client/lib/abort'
 import { byteSize } from '~/client/lib/byte-size'
 import { cn } from '~/client/lib/cn'
+import { privateBookHref } from '~/shared/content/book-slug'
 import { privateCover } from '~/shared/content/private-book'
 import type { DraftBook, DraftChapter } from '~/shared/import/blocks'
 import {
@@ -45,11 +46,12 @@ import { isBadIsbn } from '~/shared/import/isbn'
 import { DESCRIPTION_MAX, MAX_BOOK_IMAGES, MAX_SOURCE_BYTES, MB, PUBLISHER_MAX } from '~/shared/import/limits'
 import type { PdfOverrides } from '~/shared/import/pdf/types'
 import type { RenderContext } from '~/shared/import/render'
+import type { Duplicate } from '~/shared/import/same-book'
 import { parseSeriesNumber, SERIES_MAX, SERIES_NUMBER_PATTERN, seriesNumberText } from '~/shared/import/series'
 import { fileSource, fileSourceOf, type KoreaderSource } from '~/shared/koreader/source'
 import type { InstanceLimits } from '~/shared/limits/limits'
 import { ImportQueue, savingText } from './ImportQueue'
-import { BOOK_STEPS } from './import-client'
+import { BOOK_STEPS, findDuplicate } from './import-client'
 import {
   BAD_ISBN,
   countText,
@@ -181,12 +183,27 @@ export function BookImporter({
   }, [pdfBook])
   useEffect(() => () => openPdfBook.current?.close(), [])
 
+  /**
+   * The book the reader already has of the file being reviewed, once the server has said. It is kept apart from the
+   * stage, so an answer that comes while a save runs is still there if the save fails.
+   */
+  const [duplicate, setDuplicate] = useState<Duplicate | null>(null)
+
+  /** Shows a file as read for review, and asks meanwhile whether the reader already has its book. */
+  function startReview(pick: PickToken, read: Omit<Extract<Stage, { kind: 'review' }>, 'kind'>) {
+    setStage({ kind: 'review', ...read })
+    void duplicateOf(read.draft, read.koreader ?? null).then((found) => {
+      if (picks.isCurrent(pick)) setDuplicate(found)
+    })
+  }
+
   /** The book file being read or reviewed, which `onImported` names once it is saved. */
   const source = useRef<File | undefined>(undefined)
 
   async function read(file: File) {
     const pick = picks.start()
     source.current = file
+    setDuplicate(null)
     const kind = sourceKind(file.name)
     /** An EPUB is held to the limit without its narration's audio, which only reading its directory tells. */
     if (kind !== 'epub' && file.size > MAX_SOURCE_BYTES) return backToPicker(SOURCE_TOO_LARGE)
@@ -202,13 +219,13 @@ export function BookImporter({
       }
       if (kind === 'mobi') {
         const draft = await readKindleFile(file)
-        if (picks.isCurrent(pick)) setStage({ kind: 'review', draft, fileName: file.name })
+        if (picks.isCurrent(pick)) startReview(pick, { draft, fileName: file.name })
         return
       }
       const bytes = new Uint8Array(await file.arrayBuffer())
       const draft = await openBook(file.name, bytes)
       const koreader = epubSource(fileSource(file.name, bytes), draft)
-      if (picks.isCurrent(pick)) setStage({ kind: 'review', draft, fileName: file.name, koreader })
+      if (picks.isCurrent(pick)) startReview(pick, { draft, fileName: file.name, koreader })
     } catch (error) {
       if (!picks.isCurrent(pick)) return
       if (isAbort(error)) return backToPicker()
@@ -221,8 +238,7 @@ export function BookImporter({
     const { draft, overlay } = await openEpub(file)
     const koreader = epubSource(await fileSourceOf(file), draft)
     if (!picks.isCurrent(pick)) return
-    setStage({
-      kind: 'review',
+    startReview(pick, {
       draft,
       fileName: file.name,
       koreader,
@@ -267,8 +283,7 @@ export function BookImporter({
       return
     }
     const { draft, styles, report, overrides } = book
-    setStage({
-      kind: 'review',
+    startReview(pick, {
       draft,
       fileName: file.name,
       pdf: { book, read: { styles, report, overrides }, edited: false, rereading: false, run: 0 },
@@ -327,6 +342,7 @@ export function BookImporter({
       locale: i18n.locale,
       imageBytesLeft: Math.max(0, limits.userPictureBytes - imageBytesUsed),
       read: readForQueue,
+      duplicate: duplicateOf,
       prepare: (draft, left) => prepareDraft(draft, { imageBytesLeft: left }),
       book: BOOK_STEPS,
     }
@@ -504,6 +520,7 @@ export function BookImporter({
       saving={stage.kind === 'saving' ? stage.progress : null}
       imageBytesLeft={Math.max(0, limits.userPictureBytes - imageBytesUsed)}
       userPictureBytes={limits.userPictureBytes}
+      duplicate={duplicate}
       chaptersLocked={pdf?.rereading ?? false}
       narration={stage.narration}
       onNarration={(keep) =>
@@ -543,6 +560,10 @@ export function BookImporter({
 
 /** Reads a Kindle book with mobi-open.ts, downloaded when one is first picked. It has no fingerprints: KOReader can't sync it. */
 const readKindleFile = async (file: File) => (await import('./mobi-open')).openMobi(file)
+
+/** The book the reader already has of a file as it was read, or null. */
+const duplicateOf = ({ title, author, details }: DraftBook, koreader: KoreaderSource | null) =>
+  findDuplicate({ partialMd5: koreader?.partialMd5 ?? null, isbn: details.isbn, title, author })
 
 /** Reads a file for the queue as the review would first read it, keeping a PDF open until its book is saved. */
 async function readForQueue(file: File): Promise<QueueRead> {
@@ -719,6 +740,8 @@ interface ReviewProps {
   saving: SaveProgress | null
   imageBytesLeft: number
   userPictureBytes: number
+  /** The book the reader already has of this file, if any. */
+  duplicate: Duplicate | null
   howRead?: ReactNode
   chaptersLocked?: boolean
   /** A narrated EPUB's narration, and the reader's choice to import it or not. */
@@ -768,6 +791,7 @@ function Review({
   saving,
   imageBytesLeft,
   userPictureBytes,
+  duplicate,
   howRead,
   chaptersLocked = false,
   narration,
@@ -820,7 +844,11 @@ function Review({
           <Trans>Review before saving</Trans>
         </h3>
         <p className="mt-1 text-[14px] text-muted">
-          <Trans>Check the details and chapters. Nothing is saved until you choose Save to my shelf.</Trans>
+          {duplicate ? (
+            <Trans>Check the details and chapters. Nothing is saved until you choose Import anyway.</Trans>
+          ) : (
+            <Trans>Check the details and chapters. Nothing is saved until you choose Save to my shelf.</Trans>
+          )}
         </p>
       </div>
       {error && (
@@ -922,10 +950,16 @@ function Review({
         />
       )}
 
+      {duplicate && <DuplicateNotice id="import-duplicate" duplicate={duplicate} />}
+
       <div className="flex flex-wrap items-center gap-3">
-        <Button disabled={busy || reading || draft.chapters.length === 0} data-testid="import-save">
+        <Button
+          disabled={busy || reading || draft.chapters.length === 0}
+          aria-describedby={duplicate ? 'import-duplicate' : undefined}
+          data-testid="import-save"
+        >
           {busy && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
-          <Trans>Save to my shelf</Trans>
+          {duplicate ? <Trans>Import anyway</Trans> : <Trans>Save to my shelf</Trans>}
         </Button>
         <Button
           type="button"
@@ -943,6 +977,37 @@ function Review({
         )}
       </div>
     </form>
+  )
+}
+
+/** Says the reader already has the book, and how it was found, with a link to the one they have. */
+function DuplicateNotice({ id, duplicate }: { id: string; duplicate: Duplicate }) {
+  const { title, author, by } = duplicate
+  return (
+    <Notice kind="warning" id={id} data-testid="import-duplicate">
+      {by === 'file' && (
+        <Trans>
+          You already have this file: “{title}” by {author}.
+        </Trans>
+      )}
+      {by === 'isbn' && (
+        <Trans>
+          You already have a book with this ISBN: “{title}” by {author}.
+        </Trans>
+      )}
+      {by === 'title' && (
+        <Trans>
+          You already have “{title}” by {author}.
+        </Trans>
+      )}{' '}
+      <a
+        href={privateBookHref(duplicate.id)}
+        className="font-medium underline underline-offset-2"
+        data-testid="import-duplicate-open"
+      >
+        <Trans>Open it</Trans>
+      </a>
+    </Notice>
   )
 }
 

@@ -285,6 +285,11 @@ describe('Privacy', () => {
     await expect
       .element(fingerprint)
       .toMatchTextContent('the last place KOReader sent for the book, with its device id')
+    await expect
+      .element(fingerprint)
+      .toMatchTextContent(
+        'your browser sends the fingerprint of its samples and the book’s title, author and ISBN, to check them against your own books; that check keeps nothing',
+      )
   })
 
   it('says a free book search sends the words to Project Gutenberg from Folio’s server, and keeps neither them nor the file', async () => {

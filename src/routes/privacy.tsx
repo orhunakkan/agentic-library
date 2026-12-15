@@ -148,10 +148,12 @@ function PrivacyPage() {
         <p>
           <Trans>
             For each EPUB or PDF you import, Folio keeps a fingerprint of the file (an MD5 of small samples of it and of
-            its name, as KOReader computes them), never the file, so KOReader’s progress sync can find the book. It says
-            nothing about the book’s text. If you use KOReader’s progress sync, Folio also keeps the last place KOReader
-            sent for the book, with its device id. Both go with the book, they’re in your data’s download, and you can
-            unlink a book on its page.
+            its name, as KOReader computes them), never the file, so KOReader’s progress sync can find the book and
+            Folio can tell you when you pick a file you already have. It says nothing about the book’s text. When you
+            pick a file to import, your browser sends the fingerprint of its samples and the book’s title, author and
+            ISBN, to check them against your own books; that check keeps nothing. If you use KOReader’s progress sync,
+            Folio also keeps the last place KOReader sent for the book, with its device id. Both go with the book,
+            they’re in your data’s download, and you can unlink a book on its page.
           </Trans>
         </p>
         <p>
