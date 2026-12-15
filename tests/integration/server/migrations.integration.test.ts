@@ -921,6 +921,21 @@ describe('migrations', () => {
     expect(await sql`select 1 from note_page_texts`).toHaveLength(0)
   })
 
+  it('make the previous release’s highlights fills, and leave the rest of each alone', async () => {
+    await migrateBefore('0083')
+    const userId = await newMember('styler')
+    await sql`
+      insert into highlights (user_id, book_slug, page, start_offset, end_offset, exact, color, note, tags)
+      values (${userId}, 'pride-and-prejudice', 1, 0, 1, 'x', 'pink', 'kept', '{quotes}')`
+    const kept = () => sql`select book_slug, exact, color, note, tags, updated_at from highlights`
+    const before = await kept()
+
+    await migrate({ url: databaseUrl })
+    expect(await kept()).toEqual(before)
+    expect(await sql`select style from highlights`).toEqual([{ style: 'fill' }])
+    await expect(sql`update highlights set style = null`).rejects.toThrow(/null/)
+  })
+
   it('give each of the previous release’s ratings twice its stars in halves, and still take that release’s ratings', async () => {
     await migrateBefore('0080')
     const userId = await newMember('reader')

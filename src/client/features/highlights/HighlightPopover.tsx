@@ -46,6 +46,13 @@ const CHOICE =
 const SHOWN =
   'border border-r-ink/20 transition peer-checked:ring-2 peer-checked:ring-r-ink peer-checked:ring-offset-2 peer-checked:ring-offset-r-paper peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-r-accent forced-colors:peer-checked:border-2 forced-colors:peer-checked:border-[Highlight] eink:hidden'
 
+/**
+ * A fill in forced colours, as app.css draws it on the page. It forces none of its own, as Chromium would put a block of
+ * the page's colour behind the letters, so its border is given a system colour too.
+ */
+const FORCED_FILL =
+  'forced-colors:border-[CanvasText] forced-colors:bg-[Mark] forced-colors:text-[MarkText] forced-colors:forced-color-adjust-none'
+
 /** A choice's name: for screen readers, and on e-ink, where no colour shows, on the page. */
 const NAME = 'sr-only eink:not-sr-only eink:text-[13px] eink:font-medium'
 
@@ -189,7 +196,7 @@ export function HighlightPopover({
                               'rounded-md px-1.5 pt-0.5 pb-1 font-serif text-[17px] leading-tight decoration-2 underline-offset-4',
                               SHOWN,
                               SAMPLE[style][item.color],
-                              style === 'fill' && 'forced-colors:bg-[Mark] forced-colors:text-[MarkText]',
+                              style === 'fill' && FORCED_FILL,
                             )}
                           >
                             {t({

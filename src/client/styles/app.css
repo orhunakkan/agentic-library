@@ -345,41 +345,63 @@
 /**
  * A highlight drawn as an underline or a line through the text, in a deeper shade of its colour that shows at 3:1 or
  * better on the paper. The underline sits below a note's dotted line and the open highlight's, so both show.
+ *
+ * Every mark sets its line part by part: Safari before 26.2 drops a whole `text-decoration` with a thickness or a var()
+ * in it, and a highlight that is only a line would then not show at all.
  */
 ::highlight(hl-yellow-underline) {
-  text-decoration: underline 2px rgb(var(--r-hl-yellow-line));
+  text-decoration-line: underline;
+  text-decoration-color: rgb(var(--r-hl-yellow-line));
+  text-decoration-thickness: 2px;
   text-underline-offset: 6px;
 }
 ::highlight(hl-green-underline) {
-  text-decoration: underline 2px rgb(var(--r-hl-green-line));
+  text-decoration-line: underline;
+  text-decoration-color: rgb(var(--r-hl-green-line));
+  text-decoration-thickness: 2px;
   text-underline-offset: 6px;
 }
 ::highlight(hl-blue-underline) {
-  text-decoration: underline 2px rgb(var(--r-hl-blue-line));
+  text-decoration-line: underline;
+  text-decoration-color: rgb(var(--r-hl-blue-line));
+  text-decoration-thickness: 2px;
   text-underline-offset: 6px;
 }
 ::highlight(hl-pink-underline) {
-  text-decoration: underline 2px rgb(var(--r-hl-pink-line));
+  text-decoration-line: underline;
+  text-decoration-color: rgb(var(--r-hl-pink-line));
+  text-decoration-thickness: 2px;
   text-underline-offset: 6px;
 }
 ::highlight(hl-yellow-strikethrough) {
-  text-decoration: line-through 2px rgb(var(--r-hl-yellow-line));
+  text-decoration-line: line-through;
+  text-decoration-color: rgb(var(--r-hl-yellow-line));
+  text-decoration-thickness: 2px;
 }
 ::highlight(hl-green-strikethrough) {
-  text-decoration: line-through 2px rgb(var(--r-hl-green-line));
+  text-decoration-line: line-through;
+  text-decoration-color: rgb(var(--r-hl-green-line));
+  text-decoration-thickness: 2px;
 }
 ::highlight(hl-blue-strikethrough) {
-  text-decoration: line-through 2px rgb(var(--r-hl-blue-line));
+  text-decoration-line: line-through;
+  text-decoration-color: rgb(var(--r-hl-blue-line));
+  text-decoration-thickness: 2px;
 }
 ::highlight(hl-pink-strikethrough) {
-  text-decoration: line-through 2px rgb(var(--r-hl-pink-line));
+  text-decoration-line: line-through;
+  text-decoration-color: rgb(var(--r-hl-pink-line));
+  text-decoration-thickness: 2px;
 }
 ::highlight(hl-note) {
-  text-decoration: underline dotted rgb(var(--r-ink) / 0.6);
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: rgb(var(--r-ink) / 0.6);
   text-underline-offset: 3px;
 }
 ::highlight(hl-active) {
-  text-decoration: underline solid rgb(var(--r-accent));
+  text-decoration-line: underline;
+  text-decoration-color: rgb(var(--r-accent));
   text-decoration-thickness: 2px;
   text-underline-offset: 3px;
 }
@@ -396,7 +418,9 @@
 
 ::highlight(ra-sentence) {
   background-color: rgb(var(--r-speaking) / 0.35);
-  text-decoration: underline 2px rgb(var(--r-accent));
+  text-decoration-line: underline;
+  text-decoration-color: rgb(var(--r-accent));
+  text-decoration-thickness: 2px;
   text-underline-offset: 4px;
 }
 
@@ -443,15 +467,18 @@
  * The e-ink display's marks. On a black-and-white panel every fill shows as one grey that hides the text under it, so
  * saved highlights are a solid underline, all alike as under forced colours (their colour, and whether one is a fill or
  * an underline, is named in the popover and the Highlights tab), unless drawn as a line through the text, which shows as
- * it is. Each other mark keeps a look of its own: a note's dotted line below the highlight's, the
- * open highlight and an arrival inverted, the sentence read aloud dashed and its word in a heavier line.
+ * it is. An open highlight hides its own line, being inverted, and its popover says the style. Each other mark keeps a
+ * look of its own: a note's dotted line below the highlight's, the open highlight and an arrival inverted, the sentence
+ * read aloud dashed and its word in a heavier line.
  */
 :root[data-reader-eink="on"] ::highlight(hl-yellow),
 :root[data-reader-eink="on"] ::highlight(hl-green),
 :root[data-reader-eink="on"] ::highlight(hl-blue),
 :root[data-reader-eink="on"] ::highlight(hl-pink) {
   background-color: transparent;
-  text-decoration: underline solid 2px rgb(var(--r-ink));
+  text-decoration-line: underline;
+  text-decoration-color: rgb(var(--r-ink));
+  text-decoration-thickness: 2px;
   text-underline-offset: 3px;
 }
 :root[data-reader-eink="on"] ::highlight(hl-yellow-underline),
@@ -461,7 +488,10 @@
   text-underline-offset: 3px;
 }
 :root[data-reader-eink="on"] ::highlight(hl-note) {
-  text-decoration: underline dotted 2px rgb(var(--r-ink));
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: rgb(var(--r-ink));
+  text-decoration-thickness: 2px;
   text-underline-offset: 7px;
 }
 :root[data-reader-eink="on"] ::highlight(hl-active),
@@ -471,12 +501,17 @@
 }
 :root[data-reader-eink="on"] ::highlight(ra-sentence) {
   background-color: transparent;
-  text-decoration: underline dashed 2px rgb(var(--r-ink));
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
+  text-decoration-color: rgb(var(--r-ink));
+  text-decoration-thickness: 2px;
   text-underline-offset: 4px;
 }
 :root[data-reader-eink="on"] ::highlight(ra-word) {
   background-color: transparent;
-  text-decoration: underline solid 3px rgb(var(--r-ink));
+  text-decoration-line: underline;
+  text-decoration-color: rgb(var(--r-ink));
+  text-decoration-thickness: 3px;
   text-underline-offset: 4px;
 }
 
@@ -502,9 +537,12 @@
     color: CanvasText !important;
     text-decoration-color: currentcolor !important;
   }
-  :is([data-highlight-root], .repo-md) :is(a[href], button),
-  :is([data-highlight-root], .repo-md) :is(a[href], button) :not(svg, svg *) {
+  :is([data-highlight-root], .repo-md) :is(a[href], summary),
+  :is([data-highlight-root], .repo-md) :is(a[href], summary) :not(svg, svg *) {
     color: LinkText !important;
+  }
+  :is([data-highlight-root], .repo-md) button {
+    color: ButtonText !important;
   }
   /* biome-ignore-end lint/complexity/noImportantStyles: system colours must win over any colour the text is given */
   :is([data-highlight-root], .repo-md) input {
@@ -521,7 +559,7 @@
   :root:root ::highlight(hl-pink) {
     background-color: Mark;
     color: MarkText;
-    text-decoration: none;
+    text-decoration-line: none;
   }
   :root:root ::highlight(hl-yellow-underline),
   :root:root ::highlight(hl-green-underline),
@@ -539,6 +577,7 @@
   :root:root ::highlight(hl-active) {
     text-decoration-color: Highlight;
   }
+  :root[data-reader-eink="on"] ::highlight(hl-active),
   :root:root ::highlight(hl-flash),
   :root:root ::highlight(ra-sentence),
   :root:root ::highlight(ra-word) {

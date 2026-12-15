@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { BookCard } from '~/client/components/BookCard'
+import { HighlightPopover } from '~/client/features/highlights/HighlightPopover'
 import { BottomBar } from '~/client/features/reader/PageNav'
 import { DEFAULT_PREFS } from '~/client/features/reader/prefs'
 import { ReaderSearch } from '~/client/features/reader/ReaderSearch'
@@ -297,11 +298,49 @@ describe('with forced colours on', () => {
     expect(pixels.get(shownColor('Highlight')) ?? 0).toBeGreaterThan(500)
   })
 
+  it('marks the open highlight in Highlight on an e-ink display too, not in the reader’s own black', () => {
+    const root = document.documentElement
+    root.dataset.readerEink = 'on'
+    onTestFinished(() => {
+      delete root.dataset.readerEink
+    })
+    const open = style(markedPage(['hl-yellow', 'hl-active']), '::highlight(hl-active)')
+    expect(open.backgroundColor).toBe(systemColor('Highlight'))
+    expect(open.color).toBe(systemColor('HighlightText'))
+  })
+
+  it('shows the popover’s sample of a fill on Mark to its edges, with no block of Canvas behind its letters', async () => {
+    await mountAt(
+      '/read/essays/history/2',
+      <HighlightPopover
+        item={{ key: 'h1', color: 'yellow', style: 'fill', note: null }}
+        rect={new DOMRect(200, 200, 120, 20)}
+        tone="default"
+        onClose={vi.fn()}
+        onColor={vi.fn()}
+        onStyle={vi.fn()}
+        onNote={vi.fn()}
+        explainDisabled={false}
+        onCopy={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    )
+    const fill = page.getByRole('radio', { name: 'Fill' })
+    await expect.element(fill).toBeChecked()
+    const sample = fill.element().nextElementSibling
+    if (!(sample instanceof HTMLElement)) throw new Error('no sample beside Fill')
+    const pixels = await pixelsByColor(sample)
+    expect(pixels.get(shownColor('Mark')) ?? 0).toBeGreaterThan(300)
+    /** Only the corners outside its rounded border are Canvas. */
+    expect(pixels.get(shownColor('Canvas')) ?? 0).toBeLessThan(60)
+    expect(style(sample).borderTopColor, 'chosen').toBe(systemColor('Highlight'))
+  })
+
   it('keeps the page’s own text, links and lines in the system’s colours, though it forces none itself', () => {
     const text = markedPage([])
     text.className = 'prose-reader'
     text.innerHTML =
-      '<p style="color: red">Plain <em>stressed</em> <a href="#x">a <b>link</b></a> <code>code</code></p><aside class="notes"><p>Note</p></aside>'
+      '<details><summary>More</summary></details><button type="button" class="gloss">logos</button><p style="color: red">Plain <em>stressed</em> <a href="#x">a <b>link</b></a> <code>code</code></p><aside class="notes"><p>Note</p></aside>'
     const of = (selector: string) => {
       const element = text.querySelector(selector)
       if (!element) throw new Error(`no ${selector}`)
@@ -311,7 +350,8 @@ describe('with forced colours on', () => {
       expect(of(selector).color, selector).toBe(systemColor('CanvasText'))
       expect(of(selector).backgroundColor, selector).toBe('rgba(0, 0, 0, 0)')
     }
-    for (const selector of ['a', 'a b']) expect(of(selector).color, selector).toBe(systemColor('LinkText'))
+    for (const selector of ['a', 'a b', 'summary']) expect(of(selector).color, selector).toBe(systemColor('LinkText'))
+    expect(of('button').color).toBe(systemColor('ButtonText'))
     expect(of('aside').borderTopColor).toBe(systemColor('CanvasText'))
   })
 

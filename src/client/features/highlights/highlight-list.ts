@@ -77,8 +77,9 @@ export class HighlightList extends OptimisticCollection<HighlightView, NewHighli
     super(
       {
         load: () => itemsUnder('highlights', deps.load(book)),
+        /** A fill goes unsaid: it is what no style means, and a server from before styles refuses the word. */
         create: ({ position, start, end, text, color, style }) =>
-          deps.create({ book, position, start, end, text, color, style }),
+          deps.create({ book, position, start, end, text, color, ...(style === DEFAULT_STYLE ? {} : { style }) }),
         update: deps.update,
         remove: deps.remove,
         removed: () => deps.toast(translate(msg`Highlight deleted`)),

@@ -75,9 +75,10 @@ export function Features() {
         >
           <p>
             <Trans>
-              With an account, highlight a passage in one of four colours and add a note to it. Your highlights follow
-              you to every device and gather on one page across your books. Bookmark a page to come back to, and export
-              your highlights as Markdown, CSV or JSON, with a citation under each if you want one.
+              With an account, highlight a passage in one of four colours, as a fill, an underline or a line through,
+              and add a note to it. Your highlights follow you to every device and gather on one page across your books.
+              Bookmark a page to come back to, and export your highlights as Markdown, CSV or JSON, with a citation
+              under each if you want one.
             </Trans>
           </p>
           <p>

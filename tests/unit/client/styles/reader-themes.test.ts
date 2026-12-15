@@ -100,6 +100,14 @@ describe('the high-contrast reader themes', () => {
   }
 })
 
+describe('the marks’ lines', () => {
+  it('are set part by part, as Safari before 26.2 drops a whole `text-decoration` with a thickness or a var() in it', () => {
+    const rules = [...css.matchAll(/[^{}]*::highlight\([^{}]*\{[^{}]*\}/g)].map(([rule]) => rule)
+    expect(rules.length).toBeGreaterThan(20)
+    expect(rules.filter((rule) => /text-decoration:/.test(rule))).toEqual([])
+  })
+})
+
 describe('the e-ink display', () => {
   const declarations = block(':root[data-reader-eink="on"]')
   const names = (rule: string) => [...rule.matchAll(/--(r-[\w-]+):/g)].map((match) => match[1] ?? '')

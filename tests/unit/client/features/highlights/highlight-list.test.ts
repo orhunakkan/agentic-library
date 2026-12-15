@@ -173,7 +173,7 @@ describe('HighlightList, changes', () => {
     const { list, deps, snap } = setup(undefined, { create })
     await list.load()
     const key = list.create(passageOn(2))
-    expect(create).toHaveBeenLastCalledWith(expect.objectContaining({ color: 'yellow', style: 'fill' }))
+    expect(snap().items).toMatchObject([{ color: 'yellow', style: 'fill' }])
     list.recolor(key, 'blue')
     list.restyle(key, 'underline')
     expect(snap().style).toBe('underline')
@@ -184,6 +184,16 @@ describe('HighlightList, changes', () => {
     const next = list.create(passageOn(3))
     expect(create).toHaveBeenLastCalledWith(expect.objectContaining({ color: 'blue', style: 'underline' }))
     expect(snap().items.find((h) => h.key === next)).toMatchObject({ color: 'blue', style: 'underline' })
+  })
+
+  it('leaves a fill out of the create, so a server from before styles still takes it', async () => {
+    const { list, deps } = setup()
+    await list.load()
+    const key = list.create(passageOn(2))
+    expect(vi.mocked(deps.create).mock.calls[0]?.[0]).not.toHaveProperty('style')
+    list.restyle(key, 'underline')
+    list.create(passageOn(3))
+    expect(deps.create).toHaveBeenLastCalledWith(expect.objectContaining({ style: 'underline' }))
   })
 
   it('keeps a style chosen while the create was on its way, before the change is answered', async () => {
