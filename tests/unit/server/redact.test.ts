@@ -125,3 +125,12 @@ describe('GitHub tokens', () => {
     expect(text).toBe('using github_pat_[redacted] and token ghp_[redacted].')
   })
 })
+
+describe('Google API keys', () => {
+  it('masks a key by its shape, as in an address', () => {
+    const key = `AIza${'Sy-_1'.repeat(7)}`
+    expect(redact(`GET /volumes?q=isbn:1&key=${key}&maxResults=5`)).toBe(
+      'GET /volumes?q=isbn:1&key=AIza[redacted]&maxResults=5',
+    )
+  })
+})

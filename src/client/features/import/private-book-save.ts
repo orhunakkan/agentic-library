@@ -1,5 +1,5 @@
 import type { UploadProblem } from '~/client/features/book-details/details-client'
-import type { CoverSource } from '~/shared/content/private-book'
+import type { CoverSource, LookupSource } from '~/shared/content/private-book'
 import type { DraftChapter } from '~/shared/import/blocks'
 import { type FilledField, missingDetails } from '~/shared/import/details'
 import { chapterRequest, chapterTargets } from '~/shared/import/draft'
@@ -7,7 +7,7 @@ import { seriesForUpload } from '~/shared/import/series'
 import { type KoreaderLinkBody, type KoreaderSource, linkBody } from '~/shared/koreader/source'
 import type { BookStart, ImportProblem, PictureProblem, Refusal } from './import-client'
 
-export type CoverFrom = Exclude<CoverSource, 'open-library'>
+export type CoverFrom = Exclude<CoverSource, LookupSource>
 
 export type CoverRefusal = 'type' | 'small' | 'unavailable'
 

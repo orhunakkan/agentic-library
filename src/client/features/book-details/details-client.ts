@@ -1,5 +1,5 @@
 import { type ChangeResult, postBody } from '~/client/lib/post'
-import type { CoverSource } from '~/shared/content/private-book'
+import type { CoverSource, LookupSource } from '~/shared/content/private-book'
 
 export type CommonProblem = 'not_found' | 'signed_out' | 'unavailable'
 export type UploadProblem = CommonProblem | 'unreadable' | 'small'
@@ -34,7 +34,7 @@ const errorOf = (data: Record<string, unknown>) => (typeof data.error === 'strin
 export async function uploadCover(
   id: string,
   blob: Blob,
-  source: Exclude<CoverSource, 'open-library'>,
+  source: Exclude<CoverSource, LookupSource>,
 ): Promise<ChangeResult<UploadedCover, UploadProblem>> {
   const answer = await postBody(
     `/account/books/${encodeURIComponent(id)}/cover?source=${source}`,

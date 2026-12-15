@@ -1,11 +1,11 @@
 import '@tanstack/react-start/server-only'
 import { createHash } from 'node:crypto'
 import type { TextDirection } from '../../shared/content/direction.ts'
-import type { CoverSource, PrivateCoverMeta } from '../../shared/content/private-book.ts'
+import type { CoverSource, LookupSource, PrivateCoverMeta } from '../../shared/content/private-book.ts'
 import { type BookDetails, type FilledField, missingDetails } from '../../shared/import/details.ts'
 import { checkCoverImage, type ImageInfo } from '../../shared/import/image.ts'
 import type { Db, Pool } from '../db.ts'
-import type { OpenLibraryResult } from './open-library.ts'
+import type { Fetched } from '../outbound.ts'
 
 export interface NewCover {
   bytes: Uint8Array
@@ -25,7 +25,7 @@ export type CoverProblem = 'cover-too-large' | 'cover-failed'
 
 /** The cover another site answered with, when it is a usable image, or why it isn't. */
 export function fetchedCover(
-  fetched: OpenLibraryResult<Uint8Array>,
+  fetched: Fetched<Uint8Array>,
   source: CoverSource,
 ): { cover: NewCover } | { cover: null; coverProblem: CoverProblem } {
   if (!fetched.ok)
@@ -230,11 +230,11 @@ export async function readMissing(
 
 /** What a site gave for a book's ISBN, with nothing the book already had when it was asked. */
 export interface FoundDetails {
-  source: 'open-library'
+  source: LookupSource
   description: string | null
   publishedYear: number | null
   cover: NewCover | null
-  /** Open Library's work id, kept in open_library_work for the link back. */
+  /** Open Library's work id, kept in open_library_work for the link back; null from Google Books. */
   work: string | null
 }
 

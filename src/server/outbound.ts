@@ -22,6 +22,14 @@ export interface OutboundOptions {
   signal?: AbortSignal
 }
 
+/** What a site's client read from an answer, or why it has none. */
+export type Fetched<T> = { ok: true; value: T } | { ok: false; problem: OutboundProblem }
+
+/** What a site's client may be given: a stand-in for `fetch`, which tests pass. */
+export interface SiteOptions {
+  fetch?: typeof fetch
+}
+
 /** How Folio names itself to other sites: its origin, and a contact when one is configured. */
 export function folioUserAgent(contact: string | null = null): string {
   const { appOrigin } = getConfig()

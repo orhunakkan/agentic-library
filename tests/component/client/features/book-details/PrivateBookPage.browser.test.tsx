@@ -436,6 +436,21 @@ describe('the private book page’s cover', () => {
       .toHaveAttribute('href', 'https://openlibrary.org/works/OL9W')
   })
 
+  it('links a cover from Google Books to the book there by its ISBN', async () => {
+    const book = privateBook({ withCover: true, details: { ...NO_DETAILS, isbn: '9780141182827' } })
+    await openBook({ ...book, coverSource: 'google-books' })
+    await expect
+      .element(main.getByRole('link', { name: 'Cover from Google Books' }))
+      .toHaveAttribute('href', 'https://books.google.com/books?vid=ISBN9780141182827')
+  })
+
+  it('names Google Books without a link when the book has no ISBN', async () => {
+    const book = privateBook({ withCover: true, details: NO_DETAILS })
+    await openBook({ ...book, coverSource: 'google-books' })
+    await expect.element(main.getByText('Cover from Google Books')).toBeVisible()
+    expect(main.getByRole('link', { name: 'Cover from Google Books' }).query()).toBeNull()
+  })
+
   it('opens and closes Find cover and details, giving focus back to its button', async () => {
     await openBook()
     await expect.element(findButton).toHaveAttribute('aria-expanded', 'false')

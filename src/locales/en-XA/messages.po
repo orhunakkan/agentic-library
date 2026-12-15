@@ -3081,7 +3081,10 @@ msgid "Cover and details"
 msgstr ""
 
 #: src/client/features/book-details/CoverChooser.tsx
-#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Cover from Google Books"
+msgstr ""
+
+#: src/client/features/book-details/CoverChooser.tsx
 msgid "Cover from Open Library"
 msgstr ""
 
@@ -10925,7 +10928,7 @@ msgid "When you build X-Ray for a book, the text of the chapters you’ve read g
 msgstr ""
 
 #: src/routes/privacy.tsx
-msgid "When you look up a book’s details or a word, Folio’s server asks Open Library, Wiktionary or Wikipedia for the title, ISBN or word. When a book you import has an ISBN and lacks a cover, a description or a year, the server asks Open Library for that ISBN, to fill them in. Your IP address isn’t sent to them, except that your browser loads the covers a search of yours finds from Open Library, which then sees it."
+msgid "When you look up a book’s details or a word, Folio’s server asks Open Library, Wiktionary or Wikipedia for the title, ISBN or word. When a book you import has an ISBN and lacks a cover, a description or a year, the server asks Open Library for that ISBN, and Google Books too if this site is set up to use it, to fill them in. Your IP address isn’t sent to them, except that your browser loads the covers a search of yours finds from Open Library, which then sees it."
 msgstr ""
 
 #: src/routes/privacy.tsx

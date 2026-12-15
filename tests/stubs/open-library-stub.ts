@@ -20,6 +20,8 @@ export const STUB_ISBNS = {
   bare: '9780000000033',
   /** A match whose work can't be fetched. */
   lost: '9780000000040',
+  /** One it doesn't know, for which Google Books finds only another book. */
+  other: '9780000000057',
 } as const
 
 export const STUB_COVERS = { huge: 2, missing: 3, redirect: 4, away: 5 } as const
@@ -42,6 +44,7 @@ const image = (name: string) =>
 function isbnSearch(isbn: string): Response {
   switch (isbn) {
     case STUB_ISBNS.none:
+    case STUB_ISBNS.other:
       return Response.json({ numFound: 0, docs: [] })
     case STUB_ISBNS.error:
       return new Response('Error', { status: 500 })

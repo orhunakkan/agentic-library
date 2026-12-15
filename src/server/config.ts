@@ -28,6 +28,9 @@ export interface Config {
   openLibraryBase: string
   openLibraryCoversBase: string
   openLibraryContact: string | null
+  /** The operator's Google Books key; null, the default, never asks Google Books. */
+  googleBooksApiKey: string | null
+  googleBooksBase: string
   /** Project Gutenberg, searched for free public-domain books on /account/books; null when FREE_BOOKS=off. */
   gutenbergBase: string | null
   wiktionaryBase: string
@@ -186,6 +189,14 @@ function parseGitHubToken(value: string | null | undefined): string | null {
   if (!text) return null
   if (!/^github_pat_[A-Za-z0-9_]{22,255}$/.test(text))
     throw new ConfigError('GITHUB_TOKEN (the github_token credential) must be a fine-grained token, github_pat_…')
+  return text
+}
+
+function parseGoogleBooksKey(value: string | null | undefined): string | null {
+  const text = value?.trim()
+  if (!text) return null
+  if (!/^[\w.-]{20,200}$/.test(text))
+    throw new ConfigError('GOOGLE_BOOKS_API_KEY (the google_books_api_key credential) must be a Google API key')
   return text
 }
 
@@ -398,6 +409,8 @@ export function parseConfig(env: Env, readFile: ReadFile = readOptionalFile): Co
       'OPEN_LIBRARY_COVERS_BASE',
     ),
     openLibraryContact: parseContact(env.OPEN_LIBRARY_CONTACT, 'OPEN_LIBRARY_CONTACT'),
+    googleBooksApiKey: parseGoogleBooksKey(credential('google_books_api_key') ?? env.GOOGLE_BOOKS_API_KEY),
+    googleBooksBase: parseBase(env.GOOGLE_BOOKS_BASE, 'https://www.googleapis.com/books/v1', 'GOOGLE_BOOKS_BASE'),
     gutenbergBase: parseGutenbergBase(env),
     wiktionaryBase: parseBase(env.WIKTIONARY_BASE, 'https://en.wiktionary.org', 'WIKTIONARY_BASE'),
     wikipediaBase: parseWikipediaBase(env.WIKIPEDIA_BASE),

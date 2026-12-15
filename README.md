@@ -201,8 +201,8 @@ request bodies and no reader content are sent. Unset, nothing is sent and `@sent
 your copy to other people, the privacy page says this; keep it true for your service.
 
 Keep secrets out of the environment with systemd credentials: with `LoadCredential=`, the server reads `kek`,
-`kek_previous`, `resend_api_key`, `resend_webhook_secret`, `mail_in_secret`, `github_token` and `oidc_client_secret`
-from the credentials directory instead of the matching variables.
+`kek_previous`, `resend_api_key`, `resend_webhook_secret`, `mail_in_secret`, `github_token`,
+`google_books_api_key` and `oidc_client_secret` from the credentials directory instead of the matching variables.
 
 ### Readers’ own AI endpoints
 
@@ -426,8 +426,8 @@ NODE_ENV=production pnpm start
 One process serves everything by default, so a restart, for a deploy or after a crash, drops the requests it was
 answering and refuses new ones for a few seconds. To deploy without dropping any, run two processes on different
 ports behind the proxy and restart them one at a time. What two processes have to agree on is in Postgres: the
-limits on frequent requests, what one request hands to the next, and the pacing of Open Library and Project
-Gutenberg. The state each module in `src/server/` keeps in memory says in its doc comment why that's safe
+limits on frequent requests, what one request hands to the next, and the pacing of Open Library, Google
+Books and Project Gutenberg. The state each module in `src/server/` keeps in memory says in its doc comment why that's safe
 (`tests/repo/process-state.test.ts` checks the module-level state it can find).
 
 [selfhost/](selfhost/) has two examples to start from:

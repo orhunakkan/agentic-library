@@ -377,8 +377,9 @@ function PrivacyPage() {
           <Trans>
             When you look up a book’s details or a word, Folio’s server asks Open Library, Wiktionary or Wikipedia for
             the title, ISBN or word. When a book you import has an ISBN and lacks a cover, a description or a year, the
-            server asks Open Library for that ISBN, to fill them in. Your IP address isn’t sent to them, except that
-            your browser loads the covers a search of yours finds from Open Library, which then sees it.
+            server asks Open Library for that ISBN, and Google Books too if this site is set up to use it, to fill them
+            in. Your IP address isn’t sent to them, except that your browser loads the covers a search of yours finds
+            from Open Library, which then sees it.
           </Trans>
         </p>
         <p>

@@ -665,22 +665,31 @@ function FindButton({ actions }: { actions: CoverActions }) {
   )
 }
 
+/** The book on the site its cover came from: its Open Library work, or Google Books' page for its ISBN. */
+function coverSourceUrl({ coverSource, openLibraryUrl, details }: DetailsPage): string | null {
+  if (coverSource === 'open-library') return openLibraryUrl
+  return coverSource === 'google-books' && details.isbn
+    ? `https://books.google.com/books?vid=ISBN${details.isbn}`
+    : null
+}
+
 export function CoverAndDetails({ page, actions }: { page: DetailsPage; actions: CoverActions | null }) {
   const { t } = useLingui()
-  const source =
-    page.coverSource === 'open-library' && page.openLibraryUrl ? (
-      <a
-        href={page.openLibraryUrl}
-        rel="noreferrer"
-        target="_blank"
-        className="underline underline-offset-2"
-        data-testid="cover-open-library"
-      >
-        <Trans>Cover from Open Library</Trans>
-      </a>
-    ) : (
-      t(coverSource(page.coverSource))
-    )
+  const sourceText = t(coverSource(page.coverSource))
+  const sourceUrl = coverSourceUrl(page)
+  const source = sourceUrl ? (
+    <a
+      href={sourceUrl}
+      rel="noreferrer"
+      target="_blank"
+      className="underline underline-offset-2"
+      data-testid={`cover-${page.coverSource}`}
+    >
+      {sourceText}
+    </a>
+  ) : (
+    sourceText
+  )
   return (
     <section id="details" aria-labelledby="details-title" className="scroll-mt-[calc(var(--site-nav-h)+24px)]">
       <h2

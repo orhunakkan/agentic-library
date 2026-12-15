@@ -127,6 +127,8 @@ export interface ApplyInput {
 }
 
 export const WORK_ID = /^OL\d{1,12}W$/
+/** A Google Books volume's id. */
+export const VOLUME_ID = /^[A-Za-z0-9_-]{12}$/
 
 export function parseApply(value: unknown): ApplyInput | null {
   if (!isObject(value) || !only(value, ['work', 'coverId', 'useCover', 'useDescription'])) return null

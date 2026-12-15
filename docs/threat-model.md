@@ -105,9 +105,11 @@ reader to look at, within the limits above. A file is parsed in the reader's bro
 | D | Huge or slow pages | 15 s in all, 8 s to headers, 5 s stalled; 5 MiB a page or feed and 10 MiB a picture, counted after decompression; per-reader limits |
 | I | Readers' own AI endpoints reaching inside | https only, never Folio's host, the same address check with redirects refused, link-local and cloud metadata addresses refused even with `AI_ENDPOINT_PRIVATE_ADDRESSES=allow` (`src/server/ai-endpoint/guarded-fetch.ts`) |
 
-Accepted: GitHub, Project Gutenberg, Wikimedia and Open Library calls (`fetchCapped`, `src/server/outbound.ts`) go only
-to bases the operator sets, with same-host redirects, so they skip the address check. `ARTICLE_TEST_HOSTS` turns the
-check off for named hosts, and only with a localhost `APP_ORIGIN`.
+Accepted: GitHub, Project Gutenberg, Wikimedia, Open Library and Google Books calls (`fetchCapped`,
+`src/server/outbound.ts`) go only to bases the operator sets, with same-host redirects, so they skip the address check.
+A Google Books answer names its cover's address, which is fetched, at first and by a redirect, only over https from
+`books.google.com` or a `googleusercontent.com` host (`isCoverUrl`, `src/server/book-details/google-books-parse.ts`).
+`ARTICLE_TEST_HOSTS` turns the check off for named hosts, and only with a localhost `APP_ORIGIN`.
 
 ### The run-code sandbox
 

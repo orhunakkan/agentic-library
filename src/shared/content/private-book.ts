@@ -61,7 +61,10 @@ export function privateCoverUrl(title: string, author: string): string {
 export const coverUrlOf = (image: CoverImage | null, title: string, author: string) =>
   image?.src ?? privateCoverUrl(title, author)
 
-export type CoverSource = 'epub' | 'zip' | 'pdf' | 'audio' | 'fb2' | 'mobi' | 'upload' | 'open-library'
+/** The sites a book's cover and details are looked up on. */
+export type LookupSource = 'open-library' | 'google-books'
+
+export type CoverSource = 'epub' | 'zip' | 'pdf' | 'audio' | 'fb2' | 'mobi' | 'upload' | LookupSource
 
 export interface PrivateCoverMeta {
   width: number

@@ -12,19 +12,13 @@ import { noStoreJson, requestIp, seeOther, sessionForRequest } from '../auth.ts'
 import { type Db, getDb, isDatabaseConfigured } from '../db.ts'
 import { handOff, pickUp } from '../handoffs.ts'
 import { readBytesBody } from '../json-body.ts'
+import type { OutboundProblem, SiteOptions } from '../outbound.ts'
 import { take } from '../quota.ts'
 import { logError } from '../redact.ts'
 import { signedInEndpoints, signedInForm } from '../signed-in.ts'
 import { findByIsbn } from './auto.ts'
 import { type ApplyInput, parseApply, parseDetailsForm, parseLookup } from './input.ts'
-import {
-  cover as fetchCover,
-  type OpenLibraryOptions,
-  type OpenLibraryProblem,
-  search,
-  thumbUrl,
-  work,
-} from './open-library.ts'
+import { cover as fetchCover, search, thumbUrl, work } from './open-library.ts'
 import type { OpenLibraryMatch } from './open-library-parse.ts'
 import {
   applyMatch,
@@ -192,7 +186,7 @@ async function recentFacts(
   }
 }
 
-const openLibraryFailure = (problem: OpenLibraryProblem) =>
+const openLibraryFailure = (problem: OutboundProblem) =>
   problem === 'busy' ? fail(503, 'busy') : fail(502, 'unavailable')
 
 function parseLookupBody(value: unknown) {
@@ -201,7 +195,7 @@ function parseLookupBody(value: unknown) {
   return typeof book === 'string' && isUuid(book) ? { book, fields } : notFound()
 }
 
-export const handleLookup = (request: Request, options: OpenLibraryOptions = {}) =>
+export const handleLookup = (request: Request, options: SiteOptions = {}) =>
   details.post(request, { log: 'book lookup', parse: parseLookupBody }, async ({ session, db, input }) => {
     const { book, fields } = input
     const { userId } = session
@@ -225,8 +219,8 @@ export const handleLookup = (request: Request, options: OpenLibraryOptions = {})
 /** The work's description when the reader asked for it, or why Open Library couldn't give it. */
 async function matchDescription(
   input: ApplyInput,
-  options: OpenLibraryOptions,
-): Promise<{ description: string | null; workProblem: OpenLibraryProblem | null }> {
+  options: SiteOptions,
+): Promise<{ description: string | null; workProblem: OutboundProblem | null }> {
   if (!input.useDescription) return { description: null, workProblem: null }
   const found = await work(input.work, options)
   if (!found.ok) return { description: null, workProblem: found.problem }
@@ -236,13 +230,13 @@ async function matchDescription(
 /** The match's cover when the reader asked for it and it is a usable image, or why it isn't. */
 async function matchCover(
   input: ApplyInput,
-  options: OpenLibraryOptions,
+  options: SiteOptions,
 ): Promise<{ cover: NewCover | null; coverProblem?: CoverProblem }> {
   if (!input.useCover || input.coverId === null) return { cover: null }
   return fetchedCover(await fetchCover(input.coverId, options), 'open-library')
 }
 
-export const handleApply = (request: Request, id: string, options: OpenLibraryOptions = {}) =>
+export const handleApply = (request: Request, id: string, options: SiteOptions = {}) =>
   details.post(
     request,
     {
@@ -303,7 +297,7 @@ const NOTHING_FILLED: Record<FilledField, boolean> = { cover: false, description
  * saved. A site that is busy or down is answered 200 with nothing changed and the `problem`, as the book is imported
  * either way.
  */
-export const handleFillDetails = (request: Request, id: string, options: OpenLibraryOptions = {}) =>
+export const handleFillDetails = (request: Request, id: string, options: SiteOptions = {}) =>
   details.post(
     request,
     { log: 'book fill details', body: 'none', before: () => (isUuid(id) ? undefined : notFound()) },

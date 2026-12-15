@@ -20,9 +20,21 @@ const LISTED = /^#?\s*([A-Z][A-Z0-9_]*)=(.*)$/gm
  * `import.meta.env.MODE` itself: `development` under `pnpm dev`, `production` in a build.
  */
 const NOT_SETTINGS = new Set(['USER', 'USERNAME', 'CREDENTIALS_DIRECTORY', 'MODE'])
-const SECRETS = ['KEK', 'KEK_PREVIOUS', 'RESEND_API_KEY', 'RESEND_WEBHOOK_SECRET', 'GITHUB_TOKEN', 'OIDC_CLIENT_SECRET']
-/** Shapes of real keys: Resend, GitHub fine-grained and classic tokens, Svix webhook secrets, and sk- API keys. */
-const KEY_SHAPED = /\b(re_[A-Za-z0-9]{6,}|github_pat_\w{10,}|gh[pousr]_\w{20,}|whsec_[A-Za-z0-9+/]{8,}|sk-[\w-]{10,})/
+const SECRETS = [
+  'KEK',
+  'KEK_PREVIOUS',
+  'RESEND_API_KEY',
+  'RESEND_WEBHOOK_SECRET',
+  'GITHUB_TOKEN',
+  'GOOGLE_BOOKS_API_KEY',
+  'OIDC_CLIENT_SECRET',
+]
+/**
+ * Shapes of real keys: Resend, GitHub fine-grained and classic tokens, Svix webhook secrets, Google API keys, and sk-
+ * API keys.
+ */
+const KEY_SHAPED =
+  /\b(re_[A-Za-z0-9]{6,}|github_pat_\w{10,}|gh[pousr]_\w{20,}|whsec_[A-Za-z0-9+/]{8,}|AIza[\w-]{20,}|sk-[\w-]{10,})/
 
 function settingsReadByCode(): Set<string> {
   const sources = SETTING_SOURCES.flatMap((pattern) => globSync(pattern)).filter((file) => !file.endsWith('.test.ts'))

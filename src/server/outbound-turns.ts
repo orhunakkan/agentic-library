@@ -2,7 +2,7 @@ import '@tanstack/react-start/server-only'
 import type { Db } from './db.ts'
 
 /** The sites Folio spaces its requests to, by the row each has in `outbound_turns`. */
-export type OutboundService = 'open-library' | 'gutenberg'
+export type OutboundService = 'open-library' | 'google-books' | 'gutenberg'
 
 export interface Spacing {
   /** The time between two requests' starts. */

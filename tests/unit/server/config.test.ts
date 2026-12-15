@@ -123,6 +123,36 @@ describe('Open Library settings', () => {
   })
 })
 
+describe('Google Books settings', () => {
+  const KEY = `AIza${'Sy-_1'.repeat(7)}`
+
+  it('default to no key, so Google Books is never asked', () => {
+    const config = parseConfig({}, noFiles)
+    expect(config.googleBooksApiKey).toBeNull()
+    expect(config.googleBooksBase).toBe('https://www.googleapis.com/books/v1')
+  })
+
+  it('take a key, from the environment or a systemd credential, and a base', () => {
+    const config = parseConfig(
+      { GOOGLE_BOOKS_API_KEY: ` ${KEY} `, GOOGLE_BOOKS_BASE: 'http://127.0.0.1:3100/test-google-books/' },
+      noFiles,
+    )
+    expect(config.googleBooksApiKey).toBe(KEY)
+    expect(config.googleBooksBase).toBe('http://127.0.0.1:3100/test-google-books')
+    const fromCredential = parseConfig({ CREDENTIALS_DIRECTORY: '/run/creds' }, (path) =>
+      path === '/run/creds/google_books_api_key' ? `${KEY}\n` : null,
+    )
+    expect(fromCredential.googleBooksApiKey).toBe(KEY)
+  })
+
+  it('refuse a malformed key, without repeating it, and a bad base', () => {
+    const bad = 'AIza key with spaces and more'
+    expect(() => parseConfig({ GOOGLE_BOOKS_API_KEY: bad }, noFiles)).toThrow(ConfigError)
+    expect(() => parseConfig({ GOOGLE_BOOKS_API_KEY: bad }, noFiles)).not.toThrow(new RegExp(bad))
+    expect(() => parseConfig({ GOOGLE_BOOKS_BASE: 'ftp://x' }, noFiles)).toThrow(ConfigError)
+  })
+})
+
 describe('Wikimedia settings', () => {
   it('default to Wiktionary and Wikipedia themselves and no contact', () => {
     const config = parseConfig({}, noFiles)

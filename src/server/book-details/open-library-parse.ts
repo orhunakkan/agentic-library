@@ -14,7 +14,8 @@ export const MAX_MATCHES = 5
 /** The last year a book can be stored with (`user_books.published_year`). */
 const LAST_YEAR = 2100
 
-const text = (value: unknown, max: number): string | null =>
+/** A text field on one line, cut to `max`; null when it is empty or isn't text. */
+export const fieldText = (value: unknown, max: number): string | null =>
   typeof value === 'string' && value.trim() ? value.replace(/\s+/g, ' ').trim().slice(0, max) : null
 
 const positive = (value: unknown): number | null =>
@@ -27,14 +28,14 @@ export function parseSearch(json: unknown): OpenLibraryMatch[] {
     if (matches.length >= MAX_MATCHES) break
     if (!isObject(doc) || typeof doc.key !== 'string') continue
     const work = doc.key.replace(/^\/works\//, '')
-    const title = text(doc.title, 300)
+    const title = fieldText(doc.title, 300)
     if (!WORK_ID.test(work) || !title) continue
     const authors = Array.isArray(doc.author_name) ? doc.author_name : []
     const year = positive(doc.first_publish_year)
     matches.push({
       work,
       title,
-      author: text(authors[0], 200),
+      author: fieldText(authors[0], 200),
       year: year && year <= LAST_YEAR ? year : null,
       coverId: positive(doc.cover_i),
     })

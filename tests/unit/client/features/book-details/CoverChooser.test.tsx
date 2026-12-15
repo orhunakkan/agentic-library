@@ -15,6 +15,7 @@ describe('coverSourceText', () => {
   it('names an uploaded, looked-up or generated cover', () => {
     expect(coverSourceText('upload')).toBe('Your image')
     expect(coverSourceText('open-library')).toBe('Cover from Open Library')
+    expect(coverSourceText('google-books')).toBe('Cover from Google Books')
     expect(coverSourceText(null)).toBe('Generated from the title')
   })
 })
@@ -23,7 +24,9 @@ describe('the cover’s words in the pseudo-locale', () => {
   it('leave no English', () => {
     const pseudo = testI18n('en-XA')
     const texts = [
-      ...(['epub', 'upload', 'open-library', null] as const).map((source) => pseudo._(coverSource(source))),
+      ...(['epub', 'upload', 'open-library', 'google-books', null] as const).map((source) =>
+        pseudo._(coverSource(source)),
+      ),
       ...Object.values(IMAGE_PROBLEMS).map((m) => pseudo._(m)),
     ]
     expect(untranslatedWords(texts)).toEqual([])

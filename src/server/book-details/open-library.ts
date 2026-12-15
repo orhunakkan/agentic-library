@@ -2,17 +2,10 @@ import '@tanstack/react-start/server-only'
 import { KB, MB } from '../../shared/import/limits.ts'
 import { getConfig } from '../config.ts'
 import { getDb } from '../db.ts'
-import { answerCache, fetchCapped, folioUserAgent, type OutboundProblem } from '../outbound.ts'
+import { answerCache, type Fetched, fetchCapped, folioUserAgent, type SiteOptions } from '../outbound.ts'
 import { waitTurn } from '../outbound-turns.ts'
 import type { LookupQuery } from './input.ts'
 import { MAX_MATCHES, type OpenLibraryMatch, parseSearch, parseWork } from './open-library-parse.ts'
-
-export type OpenLibraryProblem = OutboundProblem
-export type OpenLibraryResult<T> = { ok: true; value: T } | { ok: false; problem: OpenLibraryProblem }
-
-export interface OpenLibraryOptions {
-  fetch?: typeof fetch
-}
 
 const TIMEOUT_MS = 8000
 const MAX_JSON_BYTES = 256 * KB
@@ -43,12 +36,7 @@ function allowedRedirect(target: URL): boolean {
   return target.protocol === 'https:' && (target.hostname === 'archive.org' || target.hostname.endsWith('.archive.org'))
 }
 
-async function request(
-  url: string,
-  accept: string,
-  max: number,
-  options: OpenLibraryOptions,
-): Promise<OpenLibraryResult<Uint8Array>> {
+async function request(url: string, accept: string, max: number, options: SiteOptions): Promise<Fetched<Uint8Array>> {
   /** A turn shared by every app process, so Open Library sees at most one request a spacing from Folio. */
   if (!(await waitTurn(getDb(), 'open-library', { spacingMs: spacing(), maxWaitMs: MAX_WAIT_MS })))
     return { ok: false, problem: 'busy' }
@@ -65,7 +53,7 @@ async function request(
   return answer.ok ? { ok: true, value: answer.body } : answer
 }
 
-async function getJson(url: string, options: OpenLibraryOptions): Promise<OpenLibraryResult<unknown>> {
+async function getJson(url: string, options: SiteOptions): Promise<Fetched<unknown>> {
   const hit = cache.get(url)
   if (hit) return { ok: true, value: hit.value }
   const body = await request(url, 'application/json', MAX_JSON_BYTES, options)
@@ -79,10 +67,7 @@ async function getJson(url: string, options: OpenLibraryOptions): Promise<OpenLi
   }
 }
 
-export async function search(
-  query: LookupQuery,
-  options: OpenLibraryOptions = {},
-): Promise<OpenLibraryResult<OpenLibraryMatch[]>> {
+export async function search(query: LookupQuery, options: SiteOptions = {}): Promise<Fetched<OpenLibraryMatch[]>> {
   const params = new URLSearchParams()
   if (query.by === 'isbn') params.set('q', `isbn:${query.isbn}`)
   else {
@@ -95,15 +80,12 @@ export async function search(
   return answer.ok ? { ok: true, value: parseSearch(answer.value) } : answer
 }
 
-export async function work(
-  id: string,
-  options: OpenLibraryOptions = {},
-): Promise<OpenLibraryResult<{ description: string | null }>> {
+export async function work(id: string, options: SiteOptions = {}): Promise<Fetched<{ description: string | null }>> {
   const answer = await getJson(`${getConfig().openLibraryBase}/works/${id}.json`, options)
   return answer.ok ? { ok: true, value: parseWork(answer.value) } : answer
 }
 
-export function cover(coverId: number, options: OpenLibraryOptions = {}): Promise<OpenLibraryResult<Uint8Array>> {
+export function cover(coverId: number, options: SiteOptions = {}): Promise<Fetched<Uint8Array>> {
   return request(
     `${getConfig().openLibraryCoversBase}/b/id/${coverId}-L.jpg?default=false`,
     'image/*',
