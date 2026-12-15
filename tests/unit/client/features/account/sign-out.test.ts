@@ -31,6 +31,7 @@ const browser = () =>
     'recap-dismissed:emma': '1',
     'recap-offers': 'off',
     'page-locale': 'en-XA',
+    'read-aloud-replacements': '[{"phrase":"Nguyen","say":"win"}]',
   })
 const keys = (storage: Storage) => [...Array(storage.length)].map((_, i) => storage.key(i)).sort()
 

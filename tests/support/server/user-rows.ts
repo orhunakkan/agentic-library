@@ -199,6 +199,9 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
     update users set time_zone = 'Europe/Istanbul', notes_page_color = 'dark', daily_review_size = 10, locale = 'en'
     where id = ${userId}`
   await raw`
+    insert into speech_replacements (user_id, phrase, say, created_at)
+    values (${userId}, ${`${mark} name`}, 'said so', '2026-12-15T09:00:00Z')`
+  await raw`
     insert into reading_time (user_id, id, kind, day, seconds, user_book_id, started_at, words, word_seconds)
     values (${userId}, gen_random_uuid(), 'reading', '2026-11-20', 1234, ${bookId}, '2026-11-20T08:00:00Z', 2000, 480)`
   await raw`insert into finished_books (user_id, user_book_id) values (${userId}, ${bookId})`
@@ -306,6 +309,7 @@ export const ROWS_PER_USER = {
   github_repos: 1,
   repo_highlights: 1,
   speech_usage: 1,
+  speech_replacements: 1,
   reading_time: 1,
   finished_books: 1,
   book_status: 1,

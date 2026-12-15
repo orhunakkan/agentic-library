@@ -102,6 +102,12 @@ function PrivacyPage() {
         </p>
         <p>
           <Trans>
+            Once you’re signed in, this browser keeps a copy of your pronunciation list, the words you ask read aloud to
+            say differently, so voices use it offline too. It’s deleted when you sign out.
+          </Trans>
+        </p>
+        <p>
+          <Trans>
             When you run a book’s Python or SQL code, Python, SQLite and Python’s packages download from Folio’s own
             server and stay in this browser’s cache. The code you run stays in your browser, with no network access, and
             isn’t sent to Folio or anyone else.
@@ -140,10 +146,11 @@ function PrivacyPage() {
             the book or your account), for the daily review, for each highlight it has shown you, when it was last
             shown, when it is due again and whether you chose not to see it again, and which highlights it picked for
             today, the books you removed from your library, your listening queue (which books and articles, in which
-            order, until you clear it or delete your account), reading and listening places, reader settings and the AI
-            and voice models you chose. Your own books’ text is also kept as plain text, page by page, so you can search
-            it, and it goes with the book. An API key you save is kept encrypted, and is never shown or sent back to
-            your browser.
+            order, until you clear it or delete your account), the words you ask read aloud to say differently, and what
+            to say for each, until you delete them, reading and listening places, reader settings and the AI and voice
+            models you chose. Your own books’ text is also kept as plain text, page by page, so you can search it, and
+            it goes with the book. An API key you save is kept encrypted, and is never shown or sent back to your
+            browser.
           </Trans>
         </p>
         <p>

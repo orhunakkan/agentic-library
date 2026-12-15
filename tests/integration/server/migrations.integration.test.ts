@@ -97,6 +97,7 @@ describe('migrations', () => {
       'shelf_books',
       'shelves',
       'signup_tokens',
+      'speech_replacements',
       'speech_usage',
       'task_runs',
       'user_book_audio_chapters',

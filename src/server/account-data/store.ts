@@ -9,6 +9,7 @@ import { identitiesOf } from '../oidc/store.ts'
 import { listOpdsKeys } from '../opds/keys.ts'
 import { starsOfRow } from '../ratings/store.ts'
 import { SESSION_IDLE } from '../sessions.ts'
+import { listReplacements } from '../speech/replacements.ts'
 import type { AccountRows } from './export.ts'
 
 /** The text read from a note page as the export query builds it, a row of `note_page_texts` as JSON. */
@@ -91,6 +92,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     askPrompts,
     notes,
     speechUsage,
+    speechReplacements,
     readingTime,
     readingSessions,
     finishedBooks,
@@ -477,6 +479,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     db<{ minute: Date; characters: number; otherCharacters: number; requests: number }[]>`
       select minute, characters, other_characters as "otherCharacters", requests
       from speech_usage where user_id = ${userId} order by minute`,
+    listReplacements(db, userId),
     db<{ day: string; reading: string; listening: string }[]>`
       select day::text as day,
         coalesce(sum(seconds) filter (where kind = 'reading'), 0) as reading,
@@ -862,6 +865,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       },
     })),
     speechUsage,
+    speechReplacements,
     readingTime: readingTime.map((r) => ({
       day: r.day,
       readingSeconds: Number(r.reading),

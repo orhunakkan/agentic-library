@@ -380,6 +380,7 @@ const rows = (): AccountRows => ({
     },
   ],
   speechUsage: [{ minute: at(21), characters: 1234, otherCharacters: 56, requests: 12 }],
+  speechReplacements: [{ phrase: 'Nguyen', say: 'win', createdAt: at(33) }],
   readingTime: [
     { day: '2026-11-06', readingSeconds: 1800, listeningSeconds: 600 },
     { day: '2026-11-05', readingSeconds: 60, listeningSeconds: 0 },
@@ -541,6 +542,7 @@ describe('toAccountExport', () => {
       'askPrompts',
       'notes',
       'speechUsage',
+      'speechReplacements',
       'readingTime',
       'readingSessions',
       'finishedBooks',
@@ -881,6 +883,7 @@ describe('toAccountExport', () => {
       },
     ])
     expect(keysOf(out.speechUsage[0])).toEqual(['minute', 'characters', 'otherCharacters', 'requests'])
+    expect(out.speechReplacements).toEqual([{ phrase: 'Nguyen', say: 'win', createdAt: at(33).toISOString() }])
     expect(out.readingTime).toEqual([
       { day: '2026-11-06', readingSeconds: 1800, listeningSeconds: 600 },
       { day: '2026-11-05', readingSeconds: 60, listeningSeconds: 0 },
@@ -1174,6 +1177,7 @@ describe('toAccountExport', () => {
         askPrompts: [],
         notes: [],
         speechUsage: [],
+        speechReplacements: [],
         readingTime: [],
         readingSessions: [],
         finishedBooks: [],

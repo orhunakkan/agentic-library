@@ -1,3 +1,4 @@
+import type { CompiledReplacements } from '~/shared/read-aloud/replacements'
 import { type Utterance, utterances } from '~/shared/read-aloud/sentences'
 import type { SpeechChapter } from '~/shared/read-aloud/speech-text'
 
@@ -10,8 +11,12 @@ export interface Cursor {
 
 export const CHARS_PER_SECOND = 15
 
-export function planChapter(chapter: Pick<SpeechChapter, 'pages'>, lang: string): Plan {
-  return chapter.pages.map((page) => utterances(page, lang))
+export function planChapter(
+  chapter: Pick<SpeechChapter, 'pages'>,
+  lang: string,
+  replacements: CompiledReplacements | null = null,
+): Plan {
+  return chapter.pages.map((page) => utterances(page, lang, { replacements }))
 }
 
 export function utteranceAt(plan: Plan, cursor: Cursor): Utterance | null {

@@ -203,6 +203,19 @@ describe('Privacy', () => {
       )
   })
 
+  it('says the account holds the pronunciation list, and the browser a copy until sign-out', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    await expect
+      .element(accountHolds)
+      .toMatchTextContent(
+        'the words you ask read aloud to say differently, and what to say for each, until you delete them',
+      )
+    /** Plain text in a part, with no role or name of its own to check. */
+    await expect
+      .element(main.getByText(/Once you’re signed in, this browser keeps a copy of your pronunciation list/))
+      .toMatchTextContent('It’s deleted when you sign out.')
+  })
+
   it('says the account holds the listening queue, and until when', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
     await expect

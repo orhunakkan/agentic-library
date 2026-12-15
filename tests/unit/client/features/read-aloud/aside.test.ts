@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createAside, forwardAside } from '~/client/features/read-aloud/aside'
-import { rememberVoice, SPEED_KEY, voiceChoiceKey } from '~/client/features/read-aloud/position-store'
+import {
+  rememberVoice,
+  SPEED_KEY,
+  voiceChoiceKey,
+  writeReplacements,
+} from '~/client/features/read-aloud/position-store'
 import type { Speaker, SpeakHandlers, SpeakOptions } from '~/client/features/read-aloud/speaker'
 import type { VoiceLike } from '~/client/features/read-aloud/voices'
 import { FOLIO_VOICES } from '~/shared/read-aloud/folio-voices'
@@ -240,6 +245,26 @@ describe('forwardAside', () => {
     forward.say(['Three.'], t.book, handlers)
     forward.stop()
     expect(forward.active()).toBe(false)
+  })
+})
+
+describe('the reader’s pronunciation list', () => {
+  it('is said from the copy in this browser, in what is added too, passing over what it leaves empty', async () => {
+    const storage = memoryStorage()
+    writeReplacements(storage, [
+      { phrase: 'Nguyen', say: 'win' },
+      { phrase: 'ahem', say: '' },
+    ])
+    const t = setup({ storage })
+    t.aside.say(['Ask Nguyen.', 'Ahem.', 'Nguyen knows.'], t.book, t.handlers)
+    await flush()
+    expect(t.device.said[0]?.options.ahead).toEqual([{ text: 'win knows.' }])
+    t.aside.append(['Ahem!', 'So does Nguyen.'])
+    await t.device.end()
+    await t.device.end()
+    await t.device.end()
+    expect(t.device.said.map((s) => s.text)).toEqual(['Ask win.', 'win knows.', 'So does win.'])
+    expect(t.handlers.onIdle).toHaveBeenCalledTimes(1)
   })
 })
 

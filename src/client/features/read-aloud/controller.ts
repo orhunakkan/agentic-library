@@ -9,6 +9,7 @@ import {
   type SpeechVoicesState,
 } from '~/shared/read-aloud/cloud'
 import type { FolioVoice } from '~/shared/read-aloud/folio-voices'
+import { type CompiledReplacements, compileReplacements } from '~/shared/read-aloud/replacements'
 import { chapterIntro } from '~/shared/read-aloud/sentences'
 import type { SpeechBook, SpeechChapter, SpeechChapterData } from '~/shared/read-aloud/speech-text'
 import { CLOUD_VOICE_PREFIX } from './cloud-speaker'
@@ -34,11 +35,13 @@ import {
   finishPosition,
   forgetVoice,
   readPosition,
+  readReplacements,
   readSpeed,
   rememberVoice,
   type SavedPosition,
   voiceChoiceKey,
   writePosition,
+  writeReplacements,
   writeSpeed,
 } from './position-store'
 import {
@@ -232,7 +235,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
   let session = 0
   let slug: string | null = null
   let chapters = new Map<number, Promise<FetchResult>>()
-  let current: { data: SpeechChapterData; plan: Plan } | null = null
+  let current: { data: SpeechChapterData; plan: Plan; replacements: CompiledReplacements | null } | null = null
   let cursor: Cursor | null = null
   let intro = false
   let failures = 0
@@ -289,6 +292,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
       chapters.set(index, found)
       void found.then((r) => {
         if (!r.ok && chapters.get(index) === found) chapters.delete(index)
+        if (r.ok && r.data.replacements) writeReplacements(deps.storage, r.data.replacements)
       })
     }
     return found
@@ -435,7 +439,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     for (const s of speakers) if (s !== active) s.stop()
     if (intro) {
       emit({ status: 'playing', problem: null })
-      active.speak(chapterIntro(chapter), options(), {
+      active.speak(chapterIntro(chapter, current.replacements), options(), {
         onEnd: () => {
           if (mine !== session) return
           failures = 0
@@ -513,8 +517,9 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
       return
     }
     const { book, chapter } = fetched.data
-    const plan = planChapter(chapter, book.language)
-    current = { data: fetched.data, plan }
+    const replacements = compileReplacements(fetched.data.replacements ?? readReplacements(deps.storage))
+    const plan = planChapter(chapter, book.language, replacements)
+    current = { data: fetched.data, plan, replacements }
     const start = first(plan)
     cursor = to.at === 'start' ? start : (atOffset(plan, to.at.pageIndex, to.at.offset) ?? start)
     if (!cursor) {

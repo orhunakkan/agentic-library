@@ -1,7 +1,9 @@
 import { playedSpeed } from '~/client/features/player/speed'
 import type { FolioVoice } from '~/shared/read-aloud/folio-voices'
+import { type CompiledReplacements, compileReplacements, replaceSpoken } from '~/shared/read-aloud/replacements'
+import { hasWord } from '~/shared/read-aloud/sentences'
 import { LOOK_AHEAD, MAX_FAILURES } from './controller'
-import { readSpeed } from './position-store'
+import { readReplacements, readSpeed } from './position-store'
 import { type Speaker, speakersFor } from './speaker'
 import { resolveVoice, type VoiceLike } from './voices'
 
@@ -52,6 +54,8 @@ export function forwardAside(get: () => Aside | null): Aside {
 
 interface Run {
   queue: string[]
+  /** The reader's pronunciation list, as this browser last had it. */
+  replacements: CompiledReplacements | null
   at: number
   voice: AsideVoice | null
   lang: string
@@ -59,6 +63,10 @@ interface Run {
   failures: number
   handlers: AsideHandlers
 }
+
+/** What is said of the sentences: each with the reader's replacements, unless they leave nothing to say. */
+const spokenOf = (utterances: readonly string[], replacements: CompiledReplacements | null) =>
+  replacements ? utterances.map((text) => replaceSpoken(text, replacements)).filter(hasWord) : utterances
 
 export function createAside(deps: AsideDeps): Aside {
   let run: Run | null = null
@@ -140,8 +148,10 @@ export function createAside(deps: AsideDeps): Aside {
     say: (utterances, book, handlers) => {
       stop()
       deps.pauseBook()
+      const replacements = compileReplacements(readReplacements(deps.storage))
       const mine: Run = {
-        queue: [...utterances],
+        queue: [...spokenOf(utterances, replacements)],
+        replacements,
         at: 0,
         voice: null,
         lang: book.lang,
@@ -158,7 +168,7 @@ export function createAside(deps: AsideDeps): Aside {
     },
     append: (utterances) => {
       if (!run || utterances.length === 0) return
-      run.queue.push(...utterances)
+      run.queue.push(...spokenOf(utterances, run.replacements))
       next()
     },
     stop,

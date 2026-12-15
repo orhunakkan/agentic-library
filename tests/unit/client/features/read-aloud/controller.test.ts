@@ -12,10 +12,12 @@ import {
 import {
   positionKey,
   readPosition,
+  readReplacements,
   SPEED_KEY,
   VOICE_KEY,
   voiceChoiceKey,
   writePosition,
+  writeReplacements,
 } from '~/client/features/read-aloud/position-store'
 import { repoSpeechData, repoSpeechKey } from '~/client/features/read-aloud/repo-speech'
 import { reviewSpeechData } from '~/client/features/read-aloud/review-speech'
@@ -557,6 +559,48 @@ describe('reading on', () => {
     await t.start(page(0, 'history', 2))
     await t.end()
     expect(t.state()).toMatchObject({ book: null, problem: { kind: 'unavailable' } })
+  })
+})
+
+describe('the reader’s pronunciation list', () => {
+  const list = [{ phrase: 'two', say: 'too' }]
+  const answering =
+    (replacements?: SpeechChapterData['replacements']) =>
+    async (_slug: string, index: number): Promise<FetchResult> => {
+      const chapter = speechChapter(book, index)
+      if (!chapter) return { ok: false, reason: 'not-found' }
+      return { ok: true, data: { book: bookInfo, chapter, ...(replacements ? { replacements } : {}) } }
+    }
+
+  it('is said by a device voice as the server sent it, the page’s own words still marked, and kept for later', async () => {
+    const t = setup({ fetch: answering(list) })
+    await t.start(page(0, 'history', 1))
+    await t.end()
+    await t.end()
+    expect(t.texts()).toEqual(['Chapter 1. History.', 'One.', 'too.'])
+    expect(t.state().utterance?.text).toBe('Two.')
+    expect(readReplacements(t.storage)).toEqual(list)
+  })
+
+  it('is the copy kept in this browser when a chapter comes without one, as offline', async () => {
+    const storage = memoryStorage()
+    writeReplacements(storage, [...list, { phrase: 'history', say: 'his story' }])
+    const t = setup({ fetch: answering(), storage })
+    await t.start(page(0, 'history', 1))
+    await t.end()
+    await t.end()
+    expect(t.texts()).toEqual(['Chapter 1. his story.', 'One.', 'too.'])
+  })
+
+  it('is empty once the server says so, whatever the copy held', async () => {
+    const storage = memoryStorage()
+    writeReplacements(storage, list)
+    const t = setup({ fetch: answering([]), storage })
+    await t.start(page(0, 'history', 1))
+    await t.end()
+    await t.end()
+    expect(t.texts().at(-1)).toBe('Two.')
+    expect(readReplacements(storage)).toEqual([])
   })
 })
 

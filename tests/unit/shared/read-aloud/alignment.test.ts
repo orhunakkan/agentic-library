@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type Alignment, sayMap, wordsFrom } from '~/shared/read-aloud/alignment.ts'
+import { compileReplacements } from '~/shared/read-aloud/replacements.ts'
 import { CODE_SAY, utterances } from '~/shared/read-aloud/sentences.ts'
 import { chapterPageBlocks, pagedPageBlocks, type SpeechPageText } from '~/shared/read-aloud/speech-text.ts'
 import { servedBooks } from '../../../fixtures/served-books'
@@ -118,5 +119,29 @@ describe('sayMap with notes and maths', () => {
       'grows.',
     ])
     expect(words[5]?.start).toBe(formula)
+  })
+})
+
+describe('sayMap with the reader’s replacements', () => {
+  const marked = (html: string, phrase: string, say: string) => {
+    const page = chapterPageBlocks(html)
+    const [u] = utterances(page, 'en', { replacements: compileReplacements([{ phrase, say }]) })
+    if (!u) throw new Error('no utterance')
+    const map = sayMap(page.text, u.start, u.end, u.gaps)
+    expect(map.say).toBe(u.say)
+    expect(map.offsets).toHaveLength(map.say.length)
+    return wordsFrom(map, evenly(map.say)).map((w) => page.text.slice(w.start, w.end))
+  }
+
+  it('marks the page’s word while its replacement is said, with the marks around it', () => {
+    expect(marked('<p>Dr. Nguyen’s cat, Nguyen.</p>', 'nguyen', 'win')).toEqual(['Dr.', 'Nguyen’s', 'cat,', 'Nguyen.'])
+  })
+
+  it('keeps the words after an emoji in step', () => {
+    expect(marked('<p>A star is born.</p>', 'star', 'st🌟r')).toEqual(['A', 'star', 'is', 'born.'])
+  })
+
+  it('marks no word for one said as nothing', () => {
+    expect(marked('<p>Well ahem yes.</p>', 'ahem', '')).toEqual(['Well', 'yes.'])
   })
 })

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { compileReplacements, type SpeechReplacement } from '~/shared/read-aloud/replacements.ts'
 import {
   CODE_SAY,
   chapterIntro,
@@ -189,7 +190,46 @@ describe('utterances', () => {
   })
 })
 
+describe('utterances with the reader’s replacements', () => {
+  const page = chapterPageBlocks(
+    '<h3>Nguyen</h3><p>Dr. Nguyen[1] wrote Nguyen’s “Law”. So <math alttext="nguyen"><mi>n</mi></math> is. Ahem. Bye.</p><pre>Nguyen</pre>',
+  )
+  const planned = (list: SpeechReplacement[]) =>
+    utterances(page, 'en', { replacements: compileReplacements(list) }).map((u) => [u.start, u.end, u.say])
+  const plain = utterances(page, 'en').map((u) => [u.start, u.end, u.say])
+
+  it('says the words differently in the same sentences, code and formulas aside', () => {
+    const list = planned([{ phrase: 'nguyen', say: 'win. Win? Win' }])
+    expect(list.map(([start, end]) => [start, end])).toEqual(plain.map(([start, end]) => [start, end]))
+    expect(list.map(([, , say]) => say)).toEqual([
+      'win. Win? Win',
+      'Dr. win. Win? Win wrote win. Win? Win’s “Law”.',
+      'So nguyen is.',
+      'Ahem.',
+      'Bye.',
+      CODE_SAY,
+    ])
+  })
+
+  it('leaves out a sentence with nothing left to say, and no other', () => {
+    expect(planned([{ phrase: 'ahem', say: '' }])).toEqual(plain.filter(([, , say]) => say !== 'Ahem.'))
+  })
+
+  it('changes nothing without a list', () => {
+    expect(planned([])).toEqual(plain)
+  })
+})
+
 describe('chapterIntro', () => {
+  it('says the reader’s replacements, unless they leave nothing to say', () => {
+    const rules = compileReplacements([
+      { phrase: 'Nguyen', say: 'win' },
+      { phrase: 'Preface', say: '' },
+    ])
+    expect(chapterIntro({ number: 3, title: 'Nguyen' }, rules)).toBe('Chapter 3. win.')
+    expect(chapterIntro({ number: null, title: 'Preface' }, rules)).toBe('Preface.')
+  })
+
   it('names the chapter by number and title, ending with a full stop', () => {
     expect(chapterIntro({ number: 3, title: 'Functions' })).toBe('Chapter 3. Functions.')
     expect(chapterIntro({ number: 1, title: 'What  now?' })).toBe('Chapter 1. What now?')

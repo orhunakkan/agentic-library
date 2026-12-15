@@ -13,6 +13,7 @@ import {
   type SpeechVoicesState,
 } from '../../shared/read-aloud/cloud.ts'
 import { OPENAI_SPEECH_MODEL, OPENAI_VOICES } from '../../shared/read-aloud/openai-voices.ts'
+import type { CompiledReplacements } from '../../shared/read-aloud/replacements.ts'
 import { CODE_SAY, chapterIntro, type Utterance, utterances } from '../../shared/read-aloud/sentences.ts'
 import type { SpeechChapter } from '../../shared/read-aloud/speech-text.ts'
 import { compatibleClient } from '../ai-endpoint/client.ts'
@@ -31,6 +32,7 @@ import { getSpeechModel } from '../users.ts'
 import { type ElevenLabsOptions, listVoices, SPEECH_TIMEOUT_MS, type SpeechResult, synthesize } from './elevenlabs.ts'
 import { parseSpeakInput, type SpeakInput } from './input.ts'
 import { synthesizeWith } from './openai-speech.ts'
+import { compiledReplacementsOf } from './replacements.ts'
 
 const SPEAK_BODY_BYTES = 2 * 1024
 
@@ -88,13 +90,19 @@ function around(list: readonly Utterance[], want: number, fromEnd: boolean): str
   return (fromEnd ? picked.reverse() : picked).join(' ')
 }
 
-function spokenFor(input: SpeakInput, loaded: LoadedChapter): Spoken | null {
+/**
+ * What to say for the request, or null when its span isn't one of the page's sentences. The span of a sentence the
+ * reader's list now leaves nothing of is refused too: a page planned before the list changed passes over it.
+ */
+function spokenFor(input: SpeakInput, loaded: LoadedChapter, replacements: CompiledReplacements | null): Spoken | null {
   const { chapter, language } = loaded
-  const all = chapter.pages.flatMap((page, pageIndex) => utterances(page, language).map((u) => ({ u, pageIndex })))
+  const all = chapter.pages.flatMap((page, pageIndex) =>
+    utterances(page, language, { replacements }).map((u) => ({ u, pageIndex })),
+  )
   const flat = all.map((a) => a.u)
   const enough = 400
   if (input.kind === 'intro')
-    return { say: chapterIntro(chapter), previous: '', next: around(flat, enough, false), words: null }
+    return { say: chapterIntro(chapter, replacements), previous: '', next: around(flat, enough, false), words: null }
   const pageIndex = chapter.pages.findIndex((p) => samePosition(p.position, input.position))
   const page = chapter.pages[pageIndex]
   if (!page) return null
@@ -218,9 +226,12 @@ export const handleSpeak = (request: Request, options: SpeechOptions = {}) =>
     },
     async ({ session, db, input }) => {
       const { userId } = session
-      const loaded = await chapterFor(db, userId, input.book, input.chapter)
+      const [loaded, replacements] = await Promise.all([
+        chapterFor(db, userId, input.book, input.chapter),
+        compiledReplacementsOf(db, userId),
+      ])
       if (!loaded) return fail(404, 'not_found')
-      const spoken = spokenFor(input, loaded)
+      const spoken = spokenFor(input, loaded, replacements)
       if (!spoken) return fail(400, 'invalid')
       let endpoint: { baseUrl: string; model: string } | null = null
       if (input.provider === 'compatible') {

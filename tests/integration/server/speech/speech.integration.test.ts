@@ -15,6 +15,7 @@ import { closeDb, getDb } from '~/server/db'
 import { SPEECH_LIMIT } from '~/server/rate-limit'
 import { loadBook } from '~/server/repository'
 import { handleSpeak, keyVoicesState, speechVoicesState } from '~/server/speech/actions'
+import { addReplacement } from '~/server/speech/replacements'
 import { charactersSince, KEEP_DAYS, recordUsage, usageLast30Days, usageSince } from '~/server/speech/store'
 import { finishImport, startImport, storeChapter } from '~/server/user-books'
 import { setSpeechModel } from '~/server/users'
@@ -343,6 +344,31 @@ describe('POST /account/read-aloud/speak', () => {
     expect(words.slice(0, 3).map((word) => text.slice(word.start, word.end))).toEqual(['Cats', 'purr', 'at'])
     expect(words).toHaveLength(4)
     expect(words[3]).toMatchObject({ start: text.indexOf('night'), end })
+  })
+
+  it('says the reader’s replacements, counts them, and maps the words back to the page', async () => {
+    const { user, cookie } = await reader()
+    const other = await reader()
+    await addReplacement(db(), user.id, { phrase: 'Nguyen', say: 'win' })
+    await addReplacement(db(), other.user.id, { phrase: 'purred', say: 'never said' })
+    const text = 'Nguyen’s cat[1] purred. Nguyen smiled.'
+    const book = await privateBook(user.id, true, [`<p>${text}</p>`])
+    const end = text.indexOf(' Nguyen smiled')
+    const sentence = { book, chapter: 0, voice: VOICE, position: { chapter: 'one', page: 1 }, start: 0, end }
+    const response = await speak(cookie, sentence)
+    expect(response.status).toBe(200)
+    const { words } = (await response.json()) as { words: { start: number; end: number }[] }
+    expect(stubSpeechRequests()[0]?.body).toMatchObject({ text: 'win’s cat purred.', next_text: 'win smiled.' })
+    expect(words.map((word) => text.slice(word.start, word.end))).toEqual(['Nguyen’s', 'cat', 'purred.'])
+    expect(await usageRows(user.id)).toEqual([{ characters: 'win’s cat purred.'.length, requests: 1 }])
+  })
+
+  it('says the reader’s replacements in a chapter’s intro', async () => {
+    const { user, cookie } = await reader()
+    await addReplacement(db(), user.id, { phrase: 'one', say: 'the first' })
+    const book = await privateBook(user.id)
+    expect((await speak(cookie, { book, chapter: 0, voice: VOICE, intro: true })).status).toBe(200)
+    expect(stubSpeechRequests()[0]?.body.text).toBe('Chapter 1. the first.')
   })
 
   it('answers each ElevenLabs failure with its code, logs only the status, and still counts the characters', async () => {

@@ -50,6 +50,7 @@ export const USER_TABLES: Record<string, string | null> = {
   notes: 'notes',
   note_links: 'notes',
   speech_usage: 'speechUsage',
+  speech_replacements: 'speechReplacements',
   reading_time: 'readingTime',
   book_reads: 'finishedBooks',
   book_status: 'readingStatus',
@@ -320,6 +321,8 @@ export interface AccountRows {
       | null
   }[]
   speechUsage: { minute: Date; characters: number; otherCharacters: number; requests: number }[]
+  /** The words the reader wants read aloud differently. */
+  speechReplacements: { phrase: string; say: string; createdAt: Date }[]
   readingTime: { day: string; readingSeconds: number; listeningSeconds: number }[]
   /** Each stretch of reading or listening, newest first; one from before sessions named a book has no book and no start. */
   readingSessions: (BookKey & {
@@ -702,6 +705,11 @@ export function toAccountExport(
       characters: u.characters,
       otherCharacters: u.otherCharacters,
       requests: u.requests,
+    })),
+    speechReplacements: rows.speechReplacements.map((replacement) => ({
+      phrase: replacement.phrase,
+      say: replacement.say,
+      createdAt: iso(replacement.createdAt),
     })),
     readingTime: rows.readingTime.map((t) => ({
       day: t.day,

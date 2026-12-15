@@ -1,4 +1,5 @@
 import { gapSaid, type SayGap } from './alignment.ts'
+import { type CompiledReplacements, replacementGaps, replaceSpoken } from './replacements.ts'
 import type { SpeechBlock, SpeechChapter, SpeechPageText } from './speech-text.ts'
 
 export const MAX_UTTERANCE = 200
@@ -10,7 +11,7 @@ export interface Utterance {
   end: number
   say: string
   kind: Exclude<SpeechBlock['kind'], 'skip' | 'math'>
-  /** The markers and formulas inside the span, said as `say` instead of their text; see sayMap. */
+  /** The markers, formulas and replaced words inside the span, said as `say` instead of their text; see sayMap. */
   gaps?: SayGap[]
 }
 
@@ -33,7 +34,8 @@ const ABBREVIATIONS = new Set([
   'pp',
 ])
 
-const HAS_WORD = /[\p{L}\p{N}]/u
+/** Whether there is a letter or a digit to say. */
+export const hasWord = (text: string) => /[\p{L}\p{N}]/u.test(text)
 
 const segmenters = new Map<string, Intl.Segmenter>()
 
@@ -153,46 +155,59 @@ function readings(blocks: readonly SpeechBlock[]): (Reading | SpeechBlock)[] {
   return out
 }
 
+export interface UtteranceOptions {
+  intl?: boolean
+  /** The reader's replacements, compiled once for a chapter. */
+  replacements?: CompiledReplacements | null
+}
+
 /**
- * What is said for `body` from `start` to `end`: its text, with each gap said as its `say` where the gap starts in
- * that stretch. The gaps are in order and count from 0.
+ * What is said for `text` from `start` to `end`: that text, with each gap said as its `say` where the gap starts in
+ * that stretch. The gaps are in order.
  */
-function spoken(body: string, start: number, end: number, gaps: readonly SayGap[]): string {
+function spoken(text: string, start: number, end: number, gaps: readonly SayGap[]): string {
   let out = ''
   let at = start
   for (const gap of gaps) {
     if (gap.end <= at || gap.start >= end) continue
-    out += body.slice(at, Math.max(at, gap.start)) + gapSaid(gap, start)
+    out += text.slice(at, Math.max(at, gap.start)) + gapSaid(gap, start)
     at = Math.min(end, gap.end)
   }
-  return out + body.slice(at, end)
+  return collapse(out + text.slice(at, end))
 }
 
-function readingUtterances(page: SpeechPageText, reading: Reading, lang: string, intl: boolean | undefined) {
+/**
+ * The reading's sentences. The reader's replacements go in only once the sentences are found, so a sentence's span is
+ * the same whatever the list holds, and a list that changed since a page was planned still names it.
+ */
+function readingUtterances(page: SpeechPageText, reading: Reading, lang: string, options: UtteranceOptions) {
   const out: Utterance[] = []
   if (reading.kind === null && !reading.gaps.some((gap) => gap.say)) return out
   const kind = reading.kind ?? 'text'
   const offset = reading.start
-  const body = page.text.slice(reading.start, reading.end)
-  const gaps = reading.gaps.map((gap) => ({ ...gap, start: gap.start - offset, end: gap.end - offset }))
   /** Markers become spaces and formulas digits, so a sentence is found around them and a formula is never trimmed. */
-  let spaced = body
-  for (const { start, end, say } of gaps)
-    spaced = spaced.slice(0, start) + (say ? '0' : ' ').repeat(end - start) + spaced.slice(end)
-  for (const [a, b] of sentenceSpans(spaced, lang, { intl })) {
-    for (const [s, e] of cutLong(spaced, a, b)) {
-      const say = collapse(spoken(body, s, e, gaps))
-      if (!HAS_WORD.test(say)) continue
-      const utterance: Utterance = { start: offset + s, end: offset + e, say, kind }
-      const inside = reading.gaps.filter((gap) => gap.end > utterance.start && gap.start < utterance.end)
-      if (inside.length) utterance.gaps = inside
-      out.push(utterance)
+  let spaced = page.text.slice(reading.start, reading.end)
+  for (const gap of reading.gaps)
+    spaced =
+      spaced.slice(0, gap.start - offset) +
+      (gap.say ? '0' : ' ').repeat(gap.end - gap.start) +
+      spaced.slice(gap.end - offset)
+  for (const [sentenceStart, sentenceEnd] of sentenceSpans(spaced, lang, { intl: options.intl })) {
+    for (const piece of cutLong(spaced, sentenceStart, sentenceEnd)) {
+      const start = offset + piece[0]
+      const end = offset + piece[1]
+      const inside = reading.gaps.filter((gap) => gap.end > start && gap.start < end)
+      const replaced = options.replacements ? replacementGaps(page.text, start, end, options.replacements, inside) : []
+      const gaps = replaced.length ? [...inside, ...replaced].sort((a, b) => a.start - b.start) : inside
+      const say = spoken(page.text, start, end, gaps)
+      if (!hasWord(say)) continue
+      out.push({ start, end, say, kind, ...(gaps.length ? { gaps } : {}) })
     }
   }
   return out
 }
 
-export function utterances(page: SpeechPageText, lang: string, options: { intl?: boolean } = {}): Utterance[] {
+export function utterances(page: SpeechPageText, lang: string, options: UtteranceOptions = {}): Utterance[] {
   const out: Utterance[] = []
   for (const part of readings(page.blocks)) {
     if (!('gaps' in part)) {
@@ -203,12 +218,22 @@ export function utterances(page: SpeechPageText, lang: string, options: { intl?:
       out.push({ start: part.start + lead, end: part.end - trail, say: CODE_SAY, kind: 'code' })
       continue
     }
-    out.push(...readingUtterances(page, part, lang, options.intl))
+    out.push(...readingUtterances(page, part, lang, options))
   }
   return out
 }
 
-export function chapterIntro(chapter: Pick<SpeechChapter, 'number' | 'title'>): string {
+/** The chapter's number and title as read aloud says them, with the reader's replacements unless they leave nothing. */
+export function chapterIntro(
+  chapter: Pick<SpeechChapter, 'number' | 'title'>,
+  replacements: CompiledReplacements | null = null,
+): string {
+  const intro = plainIntro(chapter)
+  const said = replaceSpoken(intro, replacements)
+  return hasWord(said) ? said : intro
+}
+
+function plainIntro(chapter: Pick<SpeechChapter, 'number' | 'title'>): string {
   const title = collapse(chapter.title)
   const ended = /[.!?…]$/.test(title) ? title : `${title}.`
   if (chapter.number === null) return ended

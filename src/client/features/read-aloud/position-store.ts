@@ -1,8 +1,9 @@
 import { isSpeed } from '~/client/features/player/speed'
-import { readItem, removeKeys, writeItem } from '~/client/lib/storage-keys'
+import { readItem, removeItem, removeKeys, writeItem } from '~/client/lib/storage-keys'
 import { hasPrivateSlugPrefix } from '~/shared/content/book-slug'
 import { type PagePosition, parsePosition as parsePagePosition } from '~/shared/content/position'
 import { isObject } from '~/shared/lib/json-shape'
+import { MAX_REPLACEMENTS, type SpeechReplacement } from '~/shared/read-aloud/replacements'
 import type { ListeningWrite } from '~/shared/sync/sync'
 import { providerOf } from './cloud-speaker'
 import { isMemorySpeechKey } from './memory-speech'
@@ -27,6 +28,7 @@ export const positionKey = (bookSlug: string) => `${PREFIX}${bookSlug}`
 export const SPEED_KEY = 'read-aloud-speed'
 export const VOICE_KEY = 'read-aloud-voice'
 export const FOLIO_OFFER_KEY = 'read-aloud-folio-offer'
+export const REPLACEMENTS_KEY = 'read-aloud-replacements'
 
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0
 
@@ -149,4 +151,32 @@ export function offerDismissed(storage: Storage | null): boolean {
 
 export function dismissOffer(storage: Storage | null): void {
   writeItem(storage, FOLIO_OFFER_KEY, JSON.stringify({ v: 1, dismissed: true }))
+}
+
+const isReplacement = (value: unknown): value is SpeechReplacement =>
+  isObject(value) && typeof value.phrase === 'string' && value.phrase !== '' && typeof value.say === 'string'
+
+/**
+ * The copy of the reader's pronunciation list this browser keeps, for speech the server sends no list with: a
+ * downloaded book, a daily review, a repository file and an answer from Ask. Empty when there is none.
+ */
+export function readReplacements(storage: Storage | null): SpeechReplacement[] {
+  try {
+    const value: unknown = JSON.parse(readItem(storage, REPLACEMENTS_KEY) ?? 'null')
+    if (!Array.isArray(value)) return []
+    return value
+      .filter(isReplacement)
+      .slice(0, MAX_REPLACEMENTS)
+      .map(({ phrase, say }) => ({ phrase, say }))
+  } catch {
+    return []
+  }
+}
+
+export function writeReplacements(storage: Storage | null, list: readonly SpeechReplacement[]): void {
+  writeItem(storage, REPLACEMENTS_KEY, JSON.stringify(list))
+}
+
+export function forgetReplacements(storage: Storage | null): void {
+  removeItem(storage, REPLACEMENTS_KEY)
 }

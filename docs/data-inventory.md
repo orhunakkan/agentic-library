@@ -108,6 +108,7 @@ How to read the columns:
 | `feed_items` | Posts found in a feed: title, link, author, summary, dates, saved or dismissed | Yes | Until unfollowed; the 200 newest of each feed | Removed | Yes, with the feeds |
 | `handoffs` | What one request hands to the reader's next: an article fetched for its preview, waiting to be saved (its address and the pictures it may load), and an Open Library search's ISBN and years, waiting for Apply | Yes | 30 minutes (an article) or an hour (a search), the reader's newest only; swept within two hours | Removed | No: lasts an hour |
 | `speech_usage` | Characters an online voice spoke each minute, never the text | Yes | 31 days (sweep) | Removed | Yes |
+| `speech_replacements` | The pronunciation list: words the reader wants read aloud differently, and what to say for each | Yes | Until removed | Removed | Yes (`speechReplacements`) |
 | `readwise_sync` | How many highlights went to Readwise and when, and the sync's state | Yes | Until the Readwise token is removed | Removed | Yes |
 
 ### The server's own
@@ -130,7 +131,7 @@ How to read the columns:
 | The reverse proxy's access log | IP address and the path asked for | Yes | 14 days on agenticlibrary.app, set on the server | Not removed: ages out | No |
 | The error tracker (`ERROR_REPORTING_DSN`, optional) | An error, where in the code it happened, the request id and the page; never what was sent with the request | Yes | As the tracker its operator runs keeps them | Not removed: ages out | No |
 | Backups (restic, [scripts/backup/](../scripts/backup/)) | The database, `AUDIOBOOKS_DIR` and the KEK, encrypted | Yes | 7 daily, 4 weekly and 6 monthly copies on the server; the pull machine keeps its copies 2 months more (`MONTHS=2`) | **Not removed.** What a reader deletes stays in the backups for up to eight months | No |
-| The reader's browser | Downloaded books, audiobooks and repositories, offline highlights waiting to sync, reading speed, settings and places before sign-in, the Folio voice and Python's files | Yes | Until removed, sign-out, or 30 days offline, as the privacy page says for each | Private downloads are removed the next time Folio opens in that browser signed out, as it is after the deletion | No: they're on the reader's device |
+| The reader's browser | Downloaded books, audiobooks and repositories, offline highlights waiting to sync, a copy of the pronunciation list, reading speed, settings and places before sign-in, the Folio voice and Python's files | Yes | Until removed, sign-out, or 30 days offline, as the privacy page says for each | Private downloads are removed the next time Folio opens in that browser signed out, as it is after the deletion | No: they're on the reader's device |
 
 ## Answering a reader's request
 

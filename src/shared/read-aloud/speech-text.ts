@@ -5,6 +5,7 @@ import type { PagePosition } from '../content/position.ts'
 import type { Block, BookContent } from '../content/schema.ts'
 import { pagedBlockText } from '../highlights/page-text.ts'
 import { bracketCitations, isSuperscriptCitation, type TextSpan } from './citations.ts'
+import type { SpeechReplacement } from './replacements.ts'
 
 /**
  * `skip` is text read aloud passes over: a note's marker, a citation's number and the list of notes at a page's end.
@@ -299,4 +300,6 @@ export interface SpeechBook extends PlayerBook {
 export interface SpeechChapterData {
   book: SpeechBook
   chapter: SpeechChapter
+  /** The signed-in reader's pronunciation list, as the server has it now. Left out when signed out or offline. */
+  replacements?: SpeechReplacement[]
 }

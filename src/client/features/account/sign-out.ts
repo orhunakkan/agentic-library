@@ -4,7 +4,7 @@ import { stopSavingMarks } from '~/client/features/offline/marks-store'
 import { clientSenders, pendingChanges } from '~/client/features/offline/pending-changes'
 import { forgetAccountFiles } from '~/client/features/offline/store'
 import { forgetPrivateEpisodes } from '~/client/features/player/position-store'
-import { clearPrivatePositions } from '~/client/features/read-aloud/position-store'
+import { clearPrivatePositions, forgetReplacements } from '~/client/features/read-aloud/position-store'
 import { clearPrivateReading } from '~/client/features/reader/continue-reading'
 import { readingTime } from '~/client/features/reading-stats/reading-time'
 import { ACCOUNT_KEY } from '~/client/features/sync/local'
@@ -36,6 +36,7 @@ export function clearBrowserAccountData(storage: Storage | null): void {
   clearUnsavedThreads(storage)
   clearPrivateRecapDismissals(storage)
   clearPrivatePositions(storage)
+  forgetReplacements(storage)
   forgetPrivateEpisodes(storage)
   forgetPageLocale(storage)
 }

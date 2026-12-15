@@ -11,21 +11,29 @@ export interface SayMap {
   offsets: number[]
 }
 
-/** A stretch of page text read aloud as `say` instead: a note's marker, said as nothing, or a formula. */
+/**
+ * A stretch of page text read aloud as `say` instead: a note's marker or a citation, said as nothing, a formula, or a
+ * word the reader replaced.
+ */
 export interface SayGap {
   start: number
   end: number
   say: string
+  /** Said with no space set around it, as a replaced word is, so "Nguyen’s" keeps its ending. */
+  inWord?: true
 }
 
 const SPACE = /\s/
 
 /**
- * What an utterance from `start` says for a gap: its `say`, set off by spaces, when the gap starts in the utterance,
- * and nothing for a marker or the rest of a formula begun before it. `utterances` and `sayMap` both say gaps this way,
+ * What an utterance from `start` says for a gap: its `say`, set off by spaces unless it is `inWord`, when the gap starts
+ * in the utterance, and nothing for a marker or the rest of a formula begun before it. `utterances` and `sayMap` both say gaps this way,
  * so the text a voice is sent is the text its timings are mapped back onto.
  */
-export const gapSaid = (gap: SayGap, start: number) => (gap.say && gap.start >= start ? ` ${gap.say} ` : '')
+export function gapSaid(gap: SayGap, start: number): string {
+  if (!gap.say || gap.start < start) return ''
+  return gap.inWord ? gap.say : ` ${gap.say} `
+}
 
 /**
  * The text an utterance says, each character mapped to its place in the page. A gap that starts in the span is said
@@ -55,7 +63,8 @@ export function sayMap(pageText: string, start: number, end: number, gaps: reado
       continue
     }
     const said = gapSaid(gap, start)
-    for (const [k, character] of [...said].entries()) add(character, k >= said.length - 2 ? gap.end - 1 : gap.start)
+    const last = said.trimEnd().length - 1
+    for (let k = 0; k < said.length; k++) add(said[k] ?? '', k >= last ? gap.end - 1 : gap.start)
     i = gap.end - 1
   }
   return { say, offsets }

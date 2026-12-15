@@ -4,12 +4,15 @@ import {
   dismissOffer,
   FOLIO_OFFER_KEY,
   finishPosition,
+  forgetReplacements,
   forgetVoice,
   listPositions,
   offerDismissed,
   parsePosition,
   positionKey,
+  REPLACEMENTS_KEY,
   readPosition,
+  readReplacements,
   readSpeed,
   readStamp,
   readVoices,
@@ -20,6 +23,7 @@ import {
   voiceChoiceKey,
   voiceItem,
   writePosition,
+  writeReplacements,
   writeSpeed,
 } from '~/client/features/read-aloud/position-store'
 import { privateBookSlug } from '~/shared/content/book-slug'
@@ -275,5 +279,39 @@ describe('the Folio voice’s offer', () => {
     } as unknown as Storage
     expect(offerDismissed(blocked)).toBe(false)
     expect(() => dismissOffer(blocked)).not.toThrow()
+  })
+})
+
+describe('the copy of the pronunciation list', () => {
+  const list = [
+    { phrase: 'Nguyen', say: 'win' },
+    { phrase: 'ahem', say: '' },
+  ]
+
+  it('is the last one written, until it is forgotten', () => {
+    const storage = memoryStorage()
+    expect(readReplacements(storage)).toEqual([])
+    writeReplacements(storage, list)
+    expect(readReplacements(storage)).toEqual(list)
+    writeReplacements(storage, [])
+    expect(readReplacements(storage)).toEqual([])
+    writeReplacements(storage, list)
+    forgetReplacements(storage)
+    expect(storage.getItem(REPLACEMENTS_KEY)).toBeNull()
+  })
+
+  it('leaves out anything that is no replacement, and is empty when malformed or blocked', () => {
+    const storage = memoryStorage()
+    storage.setItem(REPLACEMENTS_KEY, JSON.stringify([list[0], { phrase: '', say: 'x' }, { phrase: 'a' }, 'b', null]))
+    expect(readReplacements(storage)).toEqual([list[0]])
+    for (const raw of ['{nope', '{"phrase":"a","say":"b"}', 'null']) {
+      storage.setItem(REPLACEMENTS_KEY, raw)
+      expect(readReplacements(storage)).toEqual([])
+    }
+    for (const none of [null, blocked]) {
+      expect(readReplacements(none)).toEqual([])
+      expect(() => writeReplacements(none, list)).not.toThrow()
+      expect(() => forgetReplacements(none)).not.toThrow()
+    }
   })
 })
