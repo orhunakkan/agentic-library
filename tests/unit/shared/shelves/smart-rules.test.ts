@@ -73,6 +73,7 @@ describe('parseSmartRules', () => {
     expect(parseSmartRules({ rating: 0 })).toBeNull()
     expect(parseSmartRules({ rating: 6 })).toBeNull()
     expect(parseSmartRules({ rating: 2.5 })).toBeNull()
+    expect(parseSmartRules({ rating: 4.5 })).toBeNull()
     expect(parseSmartRules({ rating: 'rated' })).toBeNull()
     expect(parseSmartRules({ audio: false })).toBeNull()
     expect(parseSmartRules({ audio: 'yes' })).toBeNull()
@@ -117,6 +118,14 @@ describe('matchesRules', () => {
     expect(matchesRules(emma, { rating: 5 }, shelf)).toBe(false)
     expect(matchesRules(dune, { rating: 3 }, shelf)).toBe(false)
     expect(matchesRules(essay, { rating: 1 }, shelf)).toBe(false)
+  })
+
+  it('counts a half star towards the whole stars below it, not those above', () => {
+    const shelf = marks({}, { emma: 4.5, dune: 0.5 })
+    expect(matchesRules(emma, { rating: 4 }, shelf)).toBe(true)
+    expect(matchesRules(emma, { rating: 5 }, shelf)).toBe(false)
+    expect(matchesRules(dune, { rating: 1 }, shelf)).toBe(false)
+    expect(matchesRules(dune, { rating: 'unrated' }, shelf)).toBe(false)
   })
 
   it('matches a book with an audiobook', () => {

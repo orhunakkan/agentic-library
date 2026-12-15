@@ -1,11 +1,11 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { NO_STATUS, STATUS_NAMES } from '~/client/features/reading-status/status-text'
-import { STAR_VALUES } from '~/shared/ratings/ratings'
+import { WHOLE_STARS } from '~/shared/ratings/ratings'
 import { parseSmartRules, SMART_STATUSES, type SmartRules, type SmartStatus } from '~/shared/shelves/smart-rules'
 import { starsOrMore } from './rules-text'
 
-type RatingChoice = '' | 'unrated' | `${(typeof STAR_VALUES)[number]}`
+type RatingChoice = '' | 'unrated' | `${(typeof WHOLE_STARS)[number]}`
 
 /** The smart shelf dialog's fields as the reader leaves them: '' is "any" for the kind and the rating. */
 export interface SmartForm {
@@ -29,7 +29,7 @@ export const KIND_OPTIONS: readonly { value: SmartForm['kind']; label: MessageDe
 export const RATING_OPTIONS: readonly { value: RatingChoice; label: MessageDescriptor }[] = [
   { value: '', label: msg`Any` },
   { value: 'unrated', label: msg`Unrated` },
-  ...STAR_VALUES.map((stars) => ({ value: `${stars}` as const, label: starsOrMore(stars) })),
+  ...WHOLE_STARS.map((stars) => ({ value: `${stars}` as const, label: starsOrMore(stars) })),
 ]
 
 /** The rules the form asks for, read as the server reads them; null when it asks for none. */

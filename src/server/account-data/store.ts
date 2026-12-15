@@ -7,6 +7,7 @@ import { koreaderPlaceOf } from '../koreader/files.ts'
 import { mailAddressText } from '../mail-in/address.ts'
 import { identitiesOf } from '../oidc/store.ts'
 import { listOpdsKeys } from '../opds/keys.ts'
+import { starsOfRow } from '../ratings/store.ts'
 import { SESSION_IDLE } from '../sessions.ts'
 import type { AccountRows } from './export.ts'
 
@@ -381,7 +382,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     db<{ book_slug: string; removed_at: Date }[]>`
       select book_slug, removed_at from removed_books where user_id = ${userId} order by removed_at desc, book_slug`,
     db<{ book_slug: string | null; user_book_id: string | null; stars: number; rated_at: Date }[]>`
-      select book_slug, user_book_id, stars, rated_at from book_ratings
+      select book_slug, user_book_id, ${starsOfRow(db)}, rated_at from book_ratings
       where user_id = ${userId} order by rated_at desc, book_slug, user_book_id`,
     db<{ book_slug: string | null; user_book_id: string | null; body: string; created_at: Date; updated_at: Date }[]>`
       select book_slug, user_book_id, body, created_at, updated_at from book_notes

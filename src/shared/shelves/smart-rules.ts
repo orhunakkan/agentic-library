@@ -3,7 +3,7 @@ import { cleanText } from '../import/blocks.ts'
 import { codePointCount } from '../lib/code-point-count.ts'
 import { isObject, isOneOf, only } from '../lib/json-shape.ts'
 import { matchesQuery } from '../lib/search.ts'
-import { isStars, type Stars } from '../ratings/ratings.ts'
+import { isWholeStars, type Stars, type WholeStars } from '../ratings/ratings.ts'
 import { READING_STATUSES, type ReadingStatus } from '../reading-status/status.ts'
 
 export type SmartStatus = ReadingStatus | 'none'
@@ -22,8 +22,8 @@ export interface SmartRules {
   kind?: (typeof SMART_KINDS)[number]
   /** Matched against the author as the library search matches text. */
   author?: string
-  /** 'unrated', or rated at least this many stars. */
-  rating?: 'unrated' | Stars
+  /** 'unrated', or rated at least this many stars, in whole stars: a 4.5 meets 4 and not 5. */
+  rating?: 'unrated' | WholeStars
   audio?: true
 }
 
@@ -72,7 +72,7 @@ export function parseSmartRules(value: unknown): SmartRules | null {
     rules.author = author
   }
   if ('rating' in value) {
-    if (value.rating !== 'unrated' && !isStars(value.rating)) return null
+    if (value.rating !== 'unrated' && !isWholeStars(value.rating)) return null
     rules.rating = value.rating
   }
   if ('audio' in value) {

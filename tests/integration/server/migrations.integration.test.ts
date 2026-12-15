@@ -920,6 +920,20 @@ describe('migrations', () => {
     expect(await sql`select 1 from note_page_texts`).toHaveLength(0)
   })
 
+  it('give each of the previous release’s ratings twice its stars in halves, and still take that release’s ratings', async () => {
+    await migrateBefore('0080')
+    const userId = await newMember('reader')
+    const rate = (slug: string, stars: number) => sql`
+      insert into book_ratings (user_id, book_slug, stars) values (${userId}, ${slug}, ${stars})`
+    for (const stars of [1, 2, 3, 4, 5]) await rate(`book-${stars}`, stars)
+    const before = await sql`select * from book_ratings order by stars`
+    await migrate({ url: databaseUrl })
+    const ratings = () => sql`select * from book_ratings order by stars, book_slug`
+    expect(await ratings()).toEqual(before.map((row) => ({ ...row, half_stars: row.stars * 2 })))
+    await rate('book-6', 5)
+    expect((await ratings()).at(-1)).toMatchObject({ book_slug: 'book-6', stars: 5, half_stars: null })
+  })
+
   it('roll a failing file back completely', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'migrations-'))
     try {

@@ -1,14 +1,24 @@
 import { isInt } from '../lib/json-shape.ts'
 
-export const MIN_STARS = 1
+export const MIN_STARS = 0.5
 export const MAX_STARS = 5
 
-export type Stars = 1 | 2 | 3 | 4 | 5
+/** A rating: a half step from 0.5 to 5, as `isStars` checks. */
+export type Stars = number
 
-export const STAR_VALUES: readonly Stars[] = [1, 2, 3, 4, 5]
+export const STAR_VALUES: readonly Stars[] = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5]
 
 export function isStars(value: unknown): value is Stars {
-  return isInt(value, MIN_STARS, MAX_STARS)
+  return typeof value === 'number' && isInt(value * 2, MIN_STARS * 2, MAX_STARS * 2)
+}
+
+/** The stars a smart shelf's rule can ask for, which stay whole. */
+export const WHOLE_STARS = [1, 2, 3, 4, 5] as const
+
+export type WholeStars = (typeof WHOLE_STARS)[number]
+
+export function isWholeStars(value: unknown): value is WholeStars {
+  return WHOLE_STARS.some((stars) => stars === value)
 }
 
 export interface RatingBody {

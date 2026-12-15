@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { describeRules, starsOrMore } from '~/client/features/shelves/rules-text'
-import { STAR_VALUES } from '~/shared/ratings/ratings'
+import { WHOLE_STARS } from '~/shared/ratings/ratings'
 import type { SmartRules } from '~/shared/shelves/smart-rules'
 import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
@@ -57,7 +57,7 @@ describe('describeRules', () => {
 
 describe('starsOrMore', () => {
   it('names a rating rule’s stars', () => {
-    expect(STAR_VALUES.map((stars) => english._(starsOrMore(stars)))).toEqual([
+    expect(WHOLE_STARS.map((stars) => english._(starsOrMore(stars)))).toEqual([
       '1 star or more',
       '2 stars or more',
       '3 stars or more',

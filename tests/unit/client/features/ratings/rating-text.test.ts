@@ -7,7 +7,7 @@ import {
   ratingValue,
   starLabel,
 } from '~/client/features/ratings/rating-text'
-import { STAR_VALUES } from '~/shared/ratings/ratings'
+import { WHOLE_STARS } from '~/shared/ratings/ratings'
 import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
 const english = testI18n('en')
@@ -15,7 +15,7 @@ const pseudo = testI18n('en-XA')
 
 describe('rating text', () => {
   it('names each star', () => {
-    expect(STAR_VALUES.map((stars) => english._(starLabel(stars)))).toEqual([
+    expect(WHOLE_STARS.map((stars) => english._(starLabel(stars)))).toEqual([
       '1 star',
       '2 stars',
       '3 stars',
@@ -52,7 +52,7 @@ describe('rating text', () => {
       RATING_UNAVAILABLE,
       ratingValue(null),
       ratingValue(3),
-      ...STAR_VALUES.map(starLabel),
+      ...WHOLE_STARS.map(starLabel),
       ...(['signed_out', 'not_found', 'failed'] as const).map(problemMessage),
     ].map((message) => pseudo._(message))
     expect(untranslatedWords(texts)).toEqual([])

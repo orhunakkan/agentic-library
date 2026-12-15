@@ -11,12 +11,17 @@ describe('parseRating', () => {
     expect(parseRating({ book: 'the-prophet', stars: 5 })).toEqual({ book: 'the-prophet', stars: 5 })
   })
 
+  it('takes a half star', () => {
+    expect(parseRating({ book: 'the-prophet', stars: 3.5 })).toEqual({ book: 'the-prophet', stars: 3.5 })
+    expect(parseRating({ book: PRIVATE, stars: 0.5 })).toEqual({ book: PRIVATE, stars: 0.5 })
+  })
+
   it('takes null stars, which clears the rating', () => {
     expect(parseRating({ book: 'the-prophet', stars: null })).toEqual({ book: 'the-prophet', stars: null })
   })
 
   it('refuses every other value of stars, a missing one included', () => {
-    for (const stars of [0, 6, 2.5, -1, '4', true, false, [4], {}]) {
+    for (const stars of [0, 6, 2.25, 5.5, -1, '4', true, false, [4], {}]) {
       expect(parseRating({ book: 'the-prophet', stars })).toBeNull()
     }
     expect(parseRating({ book: 'the-prophet' })).toBeNull()

@@ -4,7 +4,7 @@ import { Star } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { SignInAgain } from '~/client/components/SignInAgain'
 import { cn } from '~/client/lib/cn'
-import { type RatingState, STAR_VALUES, type Stars } from '~/shared/ratings/ratings'
+import { type RatingState, type Stars, WHOLE_STARS } from '~/shared/ratings/ratings'
 import { createRatingSender, type RatingSender, type RatingSnapshot } from './rating-sender'
 import { CLEAR_RATING, problemMessage, RATING_LEGEND, RATING_UNAVAILABLE, ratingValue, starLabel } from './rating-text'
 import { setRating } from './ratings-client'
@@ -56,7 +56,7 @@ function RatingControl({ slug, saved }: { slug: string; saved: Stars | null }) {
             {t(RATING_LEGEND)}
           </span>
           <div className="flex" onPointerLeave={() => setHovered(null)}>
-            {STAR_VALUES.map((stars) => (
+            {WHOLE_STARS.map((stars) => (
               <label
                 key={stars}
                 title={t(starLabel(stars))}

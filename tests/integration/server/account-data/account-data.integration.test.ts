@@ -61,6 +61,7 @@ describe('GET /account/export', () => {
     await raw`insert into reading_year_goals (user_id, year, books, hours) values (${ada.userId}, 2025, null, 150)`
     await raw`update user_books set ebook_id = ${ada.bookId} where id = ${ada.audiobookId}`
     await raw`update user_books set series = 'ada-mark series', series_number = 2.5 where id = ${ada.bookId}`
+    await raw`update book_ratings set stars = 5, half_stars = 9 where user_id = ${ada.userId} and book_slug is not null`
     await raw`update user_books set page_progression = 'rtl', text_direction = 'ltr' where id = ${ada.bookId}`
     const response = await download(ada.cookie)
     expect(response.status).toBe(200)
@@ -227,7 +228,11 @@ describe('GET /account/export', () => {
     expect(data.ratings).toHaveLength(2)
     expect(data.ratings).toEqual(
       expect.arrayContaining([
-        { book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' }, stars: 4, ratedAt: expect.any(String) },
+        {
+          book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },
+          stars: 4.5,
+          ratedAt: expect.any(String),
+        },
         { book: { slug: privateBookSlug(ada.bookId), title: 'ada-mark book' }, stars: 2, ratedAt: expect.any(String) },
       ]),
     )
