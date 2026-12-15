@@ -151,8 +151,14 @@ export function Reader({
   })
   /** No smooth scrolls or pulses when the device asks for reduced motion, or on an e-ink screen, where they smear. */
   const reduce = useReducedMotion() || prefs.eink
+  /**
+   * Whether read aloud or an audiobook plays: the player's own `playing` is the audiobook's alone, so the source now
+   * playing is asked.
+   */
+  const { now } = usePlayer()
+  const playing = now.source !== null && now.playing
   /** Learns the reader's pace on this device from the pages they turn, not while read aloud or an audiobook plays. */
-  const wordsPerMinute = useReadingSpeed(view, usePlayer().playing)
+  const wordsPerMinute = useReadingSpeed(view, playing)
 
   const embedded = useEmbedded()
   /** Highlights and bookmarks offline, from the copy's snapshot, with changes queued to send later. */

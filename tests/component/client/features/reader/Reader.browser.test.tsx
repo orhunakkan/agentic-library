@@ -3012,6 +3012,27 @@ describe('Reader’s recap offer, for a signed-in reader back after a week away'
   })
 })
 
+describe('Reader’s reading speed while the book is read aloud', () => {
+  it('learns nothing from a page turned while read aloud plays', async () => {
+    speech.current = fakeSpeech({ voices: [deviceVoice('Samantha')], content: longEssays })
+    onTestFinished(() => {
+      speech.current = null
+      vi.useRealTimers()
+    })
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-01T10:00:00.000Z') })
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader({ content: longEssays })
+    await page.getByRole('button', { name: 'Read aloud' }).first().click()
+    await vi.waitFor(() => expect(speech.current?.said).toEqual(['Chapter 1. History.']))
+    await expect.element(page.getByRole('button', { name: 'Pause reading' }).first()).toBeInTheDocument()
+    /** A minute on the page's 150 words: a pace that would count, had the reader read it. */
+    vi.setSystemTime(new Date('2026-12-01T10:01:00.000Z'))
+    await userEvent.keyboard('{ArrowRight}')
+    await expect.element(words('History page 2, paragraph 1.')).toBeInTheDocument()
+    expect(localStorage.getItem(SPEED_KEY)).toBeNull()
+  })
+})
+
 describe('Reader with the book read aloud, highlighting from the player', () => {
   const panel = page.getByRole('complementary', { name: 'Book contents panel' })
   const dock = page.getByRole('region', { name: 'Read aloud' })
