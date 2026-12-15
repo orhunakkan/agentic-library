@@ -7,6 +7,7 @@ import { handleAccountExport } from '~/server/account-data/handler'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { loadSpeechChapterData } from '~/server/read-aloud'
+import { handleReplacementForm, speechReplacementsState } from '~/server/speech/replacement-actions'
 import { addReplacement, deleteReplacement, listReplacements } from '~/server/speech/replacements'
 import { MAX_REPLACEMENTS } from '~/shared/read-aloud/replacements'
 import { it, raw } from '../../../support/server/db-test'
@@ -96,5 +97,75 @@ describe('the pronunciation list', () => {
     expect(response.status).toBe(200)
     const data: unknown = await response.json()
     expect(data).toMatchObject({ speechReplacements: [{ ...NGUYEN, createdAt: expect.any(String) }] })
+  })
+})
+
+describe('the Pronunciation page’s form', () => {
+  const PATH = '/account/pronunciation'
+  const post = async (cookie: string | null, fields: Record<string, string>, from = origin) => {
+    const response = await handleReplacementForm(
+      new Request(`${origin}${PATH}`, {
+        method: 'POST',
+        headers: {
+          origin: from,
+          'content-type': 'application/x-www-form-urlencoded',
+          ...(cookie ? { cookie } : {}),
+        },
+        body: new URLSearchParams(fields),
+      }),
+    )
+    return [response.status, response.headers.get('location')]
+  }
+
+  it('adds a word and deletes it, back to the page each time', async () => {
+    const { userId, cookie } = await reader()
+    expect(await post(cookie, { intent: 'add', phrase: ' Nguyen ', say: 'win' })).toEqual([303, `${PATH}?status=added`])
+    const [row] = await listReplacements(db(), userId)
+    expect(row).toMatchObject(NGUYEN)
+    expect(await post(cookie, { intent: 'delete', id: row?.id ?? '' })).toEqual([303, `${PATH}?status=deleted`])
+    expect(await listReplacements(db(), userId)).toEqual([])
+  })
+
+  it('says why it added or deleted nothing', async () => {
+    const { userId, cookie } = await reader()
+    await added(userId)
+    expect(await post(cookie, { intent: 'add', phrase: 'nguyen', say: '' })).toEqual([303, `${PATH}?error=exists`])
+    for (const fields of [
+      { intent: 'add', phrase: ' ', say: 'x' },
+      { intent: 'add', phrase: 'x'.repeat(101), say: '' },
+      { intent: 'other', phrase: 'a', say: '' },
+    ])
+      expect(await post(cookie, fields), JSON.stringify(fields)).toEqual([303, `${PATH}?error=invalid`])
+    for (const id of ['6f1c0000-0000-4000-8000-000000000000', 'no-id'])
+      expect(await post(cookie, { intent: 'delete', id })).toEqual([303, `${PATH}?error=missing`])
+    expect(await post(cookie, { intent: 'delete' })).toEqual([303, `${PATH}?error=missing`])
+    await raw`
+      insert into speech_replacements (user_id, phrase, say)
+      select ${userId}, 'word ' || n, 'x' from generate_series(2, ${MAX_REPLACEMENTS}) n`
+    expect(await post(cookie, { intent: 'add', phrase: 'more', say: '' })).toEqual([303, `${PATH}?error=quota`])
+  })
+
+  it('can’t delete another reader’s word', async () => {
+    const ada = await reader()
+    const bob = await reader()
+    const { id } = await added(ada.userId)
+    expect(await post(bob.cookie, { intent: 'delete', id })).toEqual([303, `${PATH}?error=missing`])
+    expect(await phrases(ada.userId)).toEqual(['Nguyen'])
+  })
+
+  it('sends a signed-out reader to sign in, and refuses a form from another site', async () => {
+    const { userId, cookie } = await reader()
+    expect(await post(null, { intent: 'add', ...NGUYEN })).toEqual([303, '/login?next=%2Faccount%2Fpronunciation'])
+    expect((await post(cookie, { intent: 'add', ...NGUYEN }, 'https://elsewhere.example'))[0]).toBe(403)
+    expect(await phrases(userId)).toEqual([])
+  })
+
+  it('is filled from the reader’s list, without its dates, and from none when signed out', async () => {
+    const { userId, cookie } = await reader()
+    const { id } = await added(userId)
+    const read = (headers: Record<string, string>) =>
+      speechReplacementsState(new Request(`${origin}${PATH}`, { headers }))
+    expect(await read({ cookie })).toEqual([{ id, ...NGUYEN }])
+    expect(await read({})).toBeNull()
   })
 })

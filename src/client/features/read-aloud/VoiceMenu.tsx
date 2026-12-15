@@ -2,6 +2,7 @@ import { Menu } from '@base-ui/react/menu'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { AudioLines, Check, Download, RotateCw, Trash2 } from 'lucide-react'
+import { useSignedIn } from '~/client/features/bookmarks/use-audio-bookmarks'
 import { pill } from '~/client/features/player/PlayerFrames'
 import { usePlayer } from '~/client/features/player/PlayerProvider'
 import { menuItem, menuPopup } from '~/client/features/player/SleepMenu'
@@ -13,6 +14,8 @@ import { cloudNote, onlineNote, regionName, type VoiceLike, voiceName } from './
 
 const groupLabel = 'px-3 pt-2 pb-1 text-[12px] font-semibold tracking-[0.08em] text-muted uppercase'
 const note = 'mx-1.5 mt-1 border-t border-line px-1.5 pt-2.5 pb-1.5 text-[12.5px] leading-snug text-muted'
+
+const noteLink = 'font-medium text-accent underline underline-offset-2 outline-none data-highlighted:bg-panel'
 
 function VoiceItem({ voice, details }: { voice: VoiceLike; details: (string | null)[] }) {
   return (
@@ -85,12 +88,7 @@ function FolioGroup({ value, pick }: { value: string | null; pick: (uri: string)
       </Menu.RadioGroup>
       <p className={note}>
         {t(LOCAL_NOTE)}{' '}
-        <Menu.LinkItem
-          closeOnClick
-          render={<Link to="/credits" />}
-          data-testid="voice-credits"
-          className="font-medium text-accent underline underline-offset-2 outline-none data-highlighted:bg-panel"
-        >
+        <Menu.LinkItem closeOnClick render={<Link to="/credits" />} data-testid="voice-credits" className={noteLink}>
           {t`Credits`}
         </Menu.LinkItem>
       </p>
@@ -147,6 +145,7 @@ function KeyGroup({
 export function VoiceMenu() {
   const { t, i18n } = useLingui()
   const { readAloud } = usePlayer()
+  const signedIn = useSignedIn()
   const current = readAloud.voice
   const cloud = readAloud.cloudVoices
   const openai = readAloud.keyVoices.filter((v) => v.voiceURI.startsWith(OPENAI_VOICE_PREFIX))
@@ -195,7 +194,7 @@ export function VoiceMenu() {
                       closeOnClick
                       render={<Link to="/account/api-keys" hash="elevenlabs" />}
                       data-testid="voice-add-key"
-                      className="font-medium text-accent underline underline-offset-2 outline-none data-highlighted:bg-panel"
+                      className={noteLink}
                     >
                       add your key on the API keys page
                     </Menu.LinkItem>
@@ -268,6 +267,22 @@ export function VoiceMenu() {
               value={value}
               pick={pick}
             />
+            {signedIn && (
+              <p className={note}>
+                <Trans>
+                  If a voice gets a word wrong, fix it in{' '}
+                  <Menu.LinkItem
+                    closeOnClick
+                    render={<Link to="/account/pronunciation" />}
+                    data-testid="voice-pronunciation"
+                    className={noteLink}
+                  >
+                    Pronunciation
+                  </Menu.LinkItem>
+                  .
+                </Trans>
+              </p>
+            )}
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>

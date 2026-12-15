@@ -581,6 +581,10 @@ msgstr "{imported} of {total} imported, {duplicates} already in your library"
 msgid "{kept, plural, one {{keptBooks} of your own books was kept; tick “Also delete my own books for good” to delete it.} other {{keptBooks} of your own books were kept; tick “Also delete my own books for good” to delete them.}}"
 msgstr "{kept, plural, one {{keptBooks} of your own books was kept; tick “Also delete my own books for good” to delete it.} other {{keptBooks} of your own books were kept; tick “Also delete my own books for good” to delete them.}}"
 
+#: src/client/features/read-aloud/PronunciationPage.tsx
+msgid "{kept} of {most}"
+msgstr "{kept} of {most}"
+
 #: src/client/features/github-repos/repo-messages.ts
 msgid "{kilobytes, plural, other {# KB}}"
 msgstr "{kilobytes, plural, other {# KB}}"
@@ -1291,6 +1295,7 @@ msgstr "Access tokens let a script, an app or an AI agent read your library thro
 #: src/client/features/feeds/FeedPage.tsx
 #: src/client/features/flashcards/FlashcardsPage.tsx
 #: src/client/features/github-repos/ReposPage.tsx
+#: src/client/features/read-aloud/PronunciationPage.tsx
 #: src/client/features/reading-stats/StatsPage.tsx
 #: src/client/features/vocabulary/VocabularyPage.tsx
 #: src/routes/account/activity.tsx
@@ -1360,6 +1365,7 @@ msgid "activity.exported"
 msgstr "activity.exported"
 
 #: src/client/features/github-repos/ReposPage.tsx
+#: src/client/features/read-aloud/PronunciationPage.tsx
 #: src/client/features/shelves/AddToShelf.tsx
 msgid "Add"
 msgstr "Add"
@@ -1375,6 +1381,10 @@ msgstr "Add a note about this book"
 #: src/client/features/passkeys/PasskeysSection.tsx
 msgid "Add a passkey"
 msgstr "Add a passkey"
+
+#: src/client/features/read-aloud/PronunciationPage.tsx
+msgid "Add a word"
+msgstr "Add a word"
 
 #: src/client/features/ask/ask-problems.ts
 msgid "Add an Anthropic API key to ask questions."
@@ -1473,6 +1483,10 @@ msgstr "Added {addedOn} · Last used {used}"
 #: src/client/features/passkeys/PasskeysSection.tsx
 msgid "Added {addedOn} · Never used"
 msgstr "Added {addedOn} · Never used"
+
+#: src/client/features/read-aloud/PronunciationPage.tsx
+msgid "Added. Voices say it from the next chapter you listen to."
+msgstr "Added. Voices say it from the next chapter you listen to."
 
 #: src/client/features/xray/XrayTab.tsx
 msgid "Adding this chapter…"
@@ -3389,6 +3403,10 @@ msgstr "Delete your quiz results for this book? Your conversation stays."
 msgid "Delete…"
 msgstr "Delete…"
 
+#: src/client/features/read-aloud/PronunciationPage.tsx
+msgid "Delete<0> {phrase}</0>"
+msgstr "Delete<0> {phrase}</0>"
+
 #: src/client/features/book-details/PrivateBookPage.tsx
 #: src/routes/account/books/index.tsx
 msgid "Delete<0> {title}</0>"
@@ -3443,6 +3461,10 @@ msgstr "Deleted every highlight in this book."
 #: src/client/features/vocabulary/VocabularyPage.tsx
 msgid "Deleted every word in that book."
 msgstr "Deleted every word in that book."
+
+#: src/client/features/read-aloud/PronunciationPage.tsx
+msgid "Deleted. Voices say the word as written from the next chapter you listen to."
+msgstr "Deleted. Voices say the word as written from the next chapter you listen to."
 
 #: src/client/features/admin/task-text.ts
 msgid "Deletes what has expired, such as old sessions, sign-up links and keys, emailed files after 30 days, and activity older than a year."
@@ -4879,6 +4901,10 @@ msgstr "GitHub no longer shows this repository. It may have been deleted or made
 msgid "GitHub repositories you download stay in this browser until you remove them. They’re deleted when you sign out, when you remove the repository from your account, and after 30 days without a connection."
 msgstr "GitHub repositories you download stay in this browser until you remove them. They’re deleted when you sign out, when you remove the repository from your account, and after 30 days without a connection."
 
+#: src/client/features/read-aloud/PronunciationPage.tsx
+msgid "Give a word or phrase, and what to say, each of up to 100 characters on one line."
+msgstr "Give a word or phrase, and what to say, each of up to 100 characters on one line."
+
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Give an agent such as Claude Code an access token, and it reads your library over MCP and asks about a book only up to your place."
 msgstr "Give an agent such as Claude Code an access token, and it reads your library over MCP and asks about a book only up to your place."
@@ -5099,6 +5125,10 @@ msgstr "identity.linked"
 msgctxt "activity event"
 msgid "identity.unlinked"
 msgstr "identity.unlinked"
+
+#: src/client/features/read-aloud/VoiceMenu.tsx
+msgid "If a voice gets a word wrong, fix it in <0>Pronunciation</0>."
+msgstr "If a voice gets a word wrong, fix it in <0>Pronunciation</0>."
 
 #: src/routes/terms.tsx
 msgid "If Folio ever closes, the site says so, and readers with an address are emailed, at least 30 days before, so you can download everything."
@@ -5479,6 +5509,10 @@ msgstr "Leave it empty for a server that needs none, such as Ollama."
 #: src/routes/account/api-keys.tsx
 msgid "Leave it empty to keep the key you saved, or for a server that needs none, such as Ollama."
 msgstr "Leave it empty to keep the key you saved, or for a server that needs none, such as Ollama."
+
+#: src/client/features/read-aloud/PronunciationPage.tsx
+msgid "Leave it empty to skip the word."
+msgstr "Leave it empty to skip the word."
 
 #: src/client/features/import/pdf-reading.ts
 msgid "Leave out"
@@ -6044,6 +6078,10 @@ msgstr "Name at least one voice for read aloud."
 msgid "Name each voice with letters, digits and _ . + ( ) -, separated by commas, and give at most 50."
 msgstr "Name each voice with letters, digits and _ . + ( ) -, separated by commas, and give at most 50."
 
+#: src/client/features/read-aloud/PronunciationPage.tsx
+msgid "Names and words you want read aloud differently, by every voice and in every book."
+msgstr "Names and words you want read aloud differently, by every voice and in every book."
+
 #: src/client/features/import/overlay-import.ts
 msgid "Narrated: {length}. Audiobooks aren’t turned on for this server, so the narration will be left out."
 msgstr "Narrated: {length}. Audiobooks aren’t turned on for this server, so the narration will be left out."
@@ -6378,6 +6416,10 @@ msgstr "No warranty"
 #: src/client/features/vocabulary/VocabularyPage.tsx
 msgid "No words left in this book."
 msgstr "No words left in this book."
+
+#: src/client/features/read-aloud/PronunciationPage.tsx
+msgid "No words yet."
+msgstr "No words yet."
 
 #: src/client/features/vocabulary/VocabularyPage.tsx
 msgid "No words yet. Select a word in a book and look it up in the dictionary."
@@ -7364,6 +7406,12 @@ msgstr "Project Gutenberg is busy. Try again in a minute."
 msgid "Prompts"
 msgstr "Prompts"
 
+#: src/client/features/account/ui.tsx
+#: src/client/features/read-aloud/PronunciationPage.tsx
+#: src/routes/account/pronunciation.tsx
+msgid "Pronunciation"
+msgstr "Pronunciation"
+
 #: src/client/features/account/SsoSection.tsx
 msgid "Provider"
 msgstr "Provider"
@@ -8140,6 +8188,10 @@ msgstr "runs the voice’s model, by Microsoft"
 msgid "Safari may remove downloads after 7 days without a visit. Add Folio to your Home Screen to keep them."
 msgstr "Safari may remove downloads after 7 days without a visit. Add Folio to your Home Screen to keep them."
 
+#: src/client/features/read-aloud/PronunciationPage.tsx
+msgid "Said as “{say}”"
+msgstr "Said as “{say}”"
+
 #: src/client/features/account/LanguageSection.tsx
 msgid "Same as this browser"
 msgstr "Same as this browser"
@@ -8397,6 +8449,10 @@ msgstr "Saving the note…"
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "Saving…"
 msgstr "Saving…"
+
+#: src/client/features/read-aloud/PronunciationPage.tsx
+msgid "Say it as"
+msgstr "Say it as"
 
 #. Reading mode: the pages in one scrolling column
 #: src/client/features/reader/prefs.ts
@@ -8949,6 +9005,10 @@ msgstr "Site navigation"
 #: src/routes/__root.tsx
 msgid "Skip to content"
 msgstr "Skip to content"
+
+#: src/client/features/read-aloud/PronunciationPage.tsx
+msgid "Skipped"
+msgstr "Skipped"
 
 #: src/client/features/home/previews.tsx
 msgid "Sleep"
@@ -9568,6 +9628,14 @@ msgstr "That wasn’t saved. A book note can be up to {noteMax} characters, and 
 #: src/routes/account/review/index.tsx
 msgid "That wasn’t saved. Try again."
 msgstr "That wasn’t saved. Try again."
+
+#: src/client/features/read-aloud/PronunciationPage.tsx
+msgid "That word is already in your list. Delete it first to change how it’s said."
+msgstr "That word is already in your list. Delete it first to change how it’s said."
+
+#: src/client/features/read-aloud/PronunciationPage.tsx
+msgid "That word wasn’t found. It may have been deleted already."
+msgstr "That word wasn’t found. It may have been deleted already."
 
 #: src/client/features/articles/article-messages.ts
 msgid "That’s a Folio address. Open it in Folio instead."
@@ -11186,6 +11254,10 @@ msgstr "With your Readwise token saved, Folio sends your highlights and their no
 msgid "Without an address you can’t reset a forgotten password."
 msgstr "Without an address you can’t reset a forgotten password."
 
+#: src/client/features/read-aloud/PronunciationPage.tsx
+msgid "Word or phrase"
+msgstr "Word or phrase"
+
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event group"
 msgid "word."
@@ -11239,6 +11311,10 @@ msgstr "Worth another look"
 #: src/client/features/import/BookImporter.tsx
 msgid "Write a number, such as 2 or 1.5."
 msgstr "Write a number, such as 2 or 1.5."
+
+#: src/client/features/read-aloud/PronunciationPage.tsx
+msgid "Write a word or phrase as the book does, then how it sounds, such as “win” for “Nguyen”. Only whole words match, in capitals or not."
+msgstr "Write a word or phrase as the book does, then how it sounds, such as “win” for “Nguyen”. Only whole words match, in capitals or not."
 
 #: src/client/features/ask-prompts/PromptForm.tsx
 msgid "Write it as you’d ask Ask the book."
@@ -12008,6 +12084,10 @@ msgstr "Your library is empty."
 msgid "Your library is full. Delete a book to import another."
 msgstr "Your library is full. Delete a book to import another."
 
+#: src/client/features/read-aloud/PronunciationPage.tsx
+msgid "Your list is full. Delete a word to add another."
+msgstr "Your list is full. Delete a word to add another."
+
 #: src/client/features/ask/ask-problems.ts
 msgid "Your model couldn’t answer that question."
 msgstr "Your model couldn’t answer that question."
@@ -12210,6 +12290,10 @@ msgstr "Your stats can’t be loaded right now. Try again in a moment."
 #: src/client/features/account/account-messages.ts
 msgid "Your waiting highlights were sent to Readwise."
 msgstr "Your waiting highlights were sent to Readwise."
+
+#: src/client/features/read-aloud/PronunciationPage.tsx
+msgid "Your words"
+msgstr "Your words"
 
 #: src/client/features/reading-stats/YearReviewPage.tsx
 msgid "Your year in review can’t be loaded right now. Try again in a moment."

@@ -46,6 +46,10 @@ const SCREEN_TESTS: Record<string, { screen: string; test: string }> = {
     screen: 'PromptsPage',
     test: 'tests/component/client/features/ask-prompts/PromptsPage.browser.test.tsx',
   },
+  'account/pronunciation.tsx': {
+    screen: 'PronunciationPage',
+    test: 'tests/component/client/features/read-aloud/PronunciationPage.browser.test.tsx',
+  },
   'account/review/index.tsx': {
     screen: 'DailyReviewPage',
     test: 'tests/component/client/features/daily-review/DailyReviewPage.browser.test.tsx',

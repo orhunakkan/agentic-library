@@ -6,6 +6,11 @@ export interface SpeechReplacement {
   say: string
 }
 
+/** One as the Pronunciation page lists it. */
+export interface SpeechReplacementView extends SpeechReplacement {
+  id: string
+}
+
 /** How many a reader may keep. */
 export const MAX_REPLACEMENTS = 200
 

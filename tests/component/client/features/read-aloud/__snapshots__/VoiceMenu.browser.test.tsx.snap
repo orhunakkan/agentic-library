@@ -8,6 +8,7 @@ exports[`VoiceMenu’s text > reads in English as it did before translation: loa
   "Voices come from your device. Add more in your system’s speech settings.",
   "ElevenLabs",
   "Loading your ElevenLabs voices…",
+  "If a voice gets a word wrong, fix it in Pronunciation.",
 ]
 `;
 
@@ -27,6 +28,7 @@ exports[`VoiceMenu’s text > reads in English as it did before translation: off
   "On this device",
   "ŚàḿàńţĥàUnited States",
   "Voices come from your device. Add more in your system’s speech settings.",
+  "If a voice gets a word wrong, fix it in Pronunciation.",
 ]
 `;
 
@@ -52,6 +54,7 @@ exports[`VoiceMenu’s text > reads in English as it did before translation: off
   "Your endpoint",
   "àƒ_ĥéàŕţ",
   "Online: sent to ķőķőŕő.éxàḿƥĺé",
+  "If a voice gets a word wrong, fix it in Pronunciation.",
 ]
 `;
 
@@ -63,6 +66,7 @@ exports[`VoiceMenu’s text > reads in English as it did before translation: whe
   "Voices come from your device. Add more in your system’s speech settings.",
   "ElevenLabs",
   "This key can’t read your voices. In ElevenLabs, allow it Voices (read) and Text to Speech.",
+  "If a voice gets a word wrong, fix it in Pronunciation.",
 ]
 `;
 
@@ -75,6 +79,7 @@ exports[`VoiceMenu’s text > reads in English as it did before translation: whe
   "ElevenLabs",
   "Couldn’t load your ElevenLabs voices.",
   "Retry",
+  "If a voice gets a word wrong, fix it in Pronunciation.",
 ]
 `;
 
@@ -95,6 +100,7 @@ exports[`VoiceMenu’s text > reads in English as it did before translation: wit
   "On this device",
   "ŚàḿàńţĥàUnited States",
   "Voices come from your device. Add more in your system’s speech settings.",
+  "If a voice gets a word wrong, fix it in Pronunciation.",
 ]
 `;
 
@@ -105,6 +111,7 @@ exports[`VoiceMenu’s text > reads in English as it did before translation: wit
   "ŚàḿàńţĥàUnited States",
   "Voices come from your device. Add more in your system’s speech settings.",
   "Use an ElevenLabs voice: add your key on the API keys page.",
+  "If a voice gets a word wrong, fix it in Pronunciation.",
 ]
 `;
 
@@ -116,6 +123,7 @@ exports[`VoiceMenu’s text > reads in English as it did before translation: wit
   "Voices come from your device. Add more in your system’s speech settings.",
   "ElevenLabs",
   "Your ElevenLabs account has no voices yet.",
+  "If a voice gets a word wrong, fix it in Pronunciation.",
 ]
 `;
 
@@ -125,6 +133,7 @@ exports[`VoiceMenu’s text > reads in English as it did before translation: wit
   "On this device",
   "The browser’s default voice",
   "Voices come from your device. Add more in your system’s speech settings.",
+  "If a voice gets a word wrong, fix it in Pronunciation.",
 ]
 `;
 
@@ -136,6 +145,7 @@ exports[`VoiceMenu’s text > reads in English as it did before translation: wit
   "Voices come from your device. Add more in your system’s speech settings.",
   "ElevenLabs",
   "ŔàćĥéĺÀḿéŕĩćàń · ƒéḿàĺéOnline: sent to ElevenLabs on your key · about $2.20 an hour",
+  "If a voice gets a word wrong, fix it in Pronunciation.",
 ]
 `;
 
@@ -147,5 +157,6 @@ exports[`VoiceMenu’s text > reads in English as it did before translation: wit
   "Ḿĩćŕőśőƒţ ÀŕĩàUnited States · Online: the text is sent to Microsoft to be spoken",
   "ĐàńĩéĺUnited Kingdom",
   "Voices come from your device. Add more in your system’s speech settings.",
+  "If a voice gets a word wrong, fix it in Pronunciation.",
 ]
 `;

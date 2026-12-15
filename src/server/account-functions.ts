@@ -92,6 +92,7 @@ import { shelvesState } from './shelves/actions.ts'
 import { signedInRead } from './signed-in.ts'
 import { type SignupPage, signupPage } from './signup/actions.ts'
 import { keyVoicesState, speechVoicesState } from './speech/actions.ts'
+import { speechReplacementsState } from './speech/replacement-actions.ts'
 import { usageLast30Days } from './speech/store.ts'
 import { type ReadingPlaceState, readingPlaceState, syncState } from './sync/read.ts'
 import { systemPage } from './tasks/status.ts'
@@ -559,6 +560,12 @@ export const getVocabularyBooks = createServerFn({ method: 'GET' }).handler(asyn
   const state = await vocabularyBooksState(getRequest())
   if (state.kind === 'signed_out') throw redirect({ href: loginHref('/account/vocabulary') })
   return state
+})
+
+export const getSpeechReplacements = createServerFn({ method: 'GET' }).handler(async () => {
+  const replacements = await speechReplacementsState(getRequest())
+  if (!replacements) throw redirect({ href: loginHref('/account/pronunciation') })
+  return replacements
 })
 
 export const getBookVocabulary = createServerFn({ method: 'GET' })

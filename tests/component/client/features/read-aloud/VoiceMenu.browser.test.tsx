@@ -118,6 +118,22 @@ describe('VoiceMenu', () => {
     expect(speech.current?.downloads.map((d) => d.id)).toEqual(['en_GB-cori-medium'])
   })
 
+  it('links a signed-in reader to the Pronunciation page', async () => {
+    await mountReadAloud(undefined, { viewer: { username: 'ada' } })
+    await openSheet()
+    await openMenu()
+    await expect
+      .element(menu.getByRole('menuitem', { name: 'Pronunciation' }))
+      .toHaveAttribute('href', '/account/pronunciation')
+  })
+
+  it('has no link to it for a signed-out reader', async () => {
+    await mountReadAloud(undefined, { viewer: null })
+    await openSheet()
+    await openMenu()
+    await expect.element(menu.getByRole('menuitem', { name: 'Pronunciation' })).not.toBeInTheDocument()
+  })
+
   it('says a Folio voice can’t be downloaded offline', async () => {
     speech.current = fakeSpeech({ voices: [SAMANTHA], folio: true })
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)

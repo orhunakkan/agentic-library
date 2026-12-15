@@ -32,6 +32,7 @@ import { Route as AccountApiKeysRouteImport } from './routes/account/api-keys'
 import { Route as AccountAskHistoryRouteImport } from './routes/account/ask-history'
 import { Route as AccountExportRouteImport } from './routes/account/export'
 import { Route as AccountListenQueueRouteImport } from './routes/account/listen-queue'
+import { Route as AccountPronunciationRouteImport } from './routes/account/pronunciation'
 import { Route as AccountRatingsRouteImport } from './routes/account/ratings'
 import { Route as AccountReadingStatusRouteImport } from './routes/account/reading-status'
 import { Route as AccountRemovedBooksRouteImport } from './routes/account/removed-books'
@@ -285,6 +286,11 @@ const AccountExportRoute = AccountExportRouteImport.update({
 const AccountListenQueueRoute = AccountListenQueueRouteImport.update({
   id: '/account/listen-queue',
   path: '/account/listen-queue',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountPronunciationRoute = AccountPronunciationRouteImport.update({
+  id: '/account/pronunciation',
+  path: '/account/pronunciation',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountRatingsRoute = AccountRatingsRouteImport.update({
@@ -1027,6 +1033,7 @@ export interface FileRoutesByFullPath {
   '/account/ask-history': typeof AccountAskHistoryRoute
   '/account/export': typeof AccountExportRoute
   '/account/listen-queue': typeof AccountListenQueueRoute
+  '/account/pronunciation': typeof AccountPronunciationRoute
   '/account/ratings': typeof AccountRatingsRoute
   '/account/reading-status': typeof AccountReadingStatusRoute
   '/account/removed-books': typeof AccountRemovedBooksRoute
@@ -1191,6 +1198,7 @@ export interface FileRoutesByTo {
   '/account/ask-history': typeof AccountAskHistoryRoute
   '/account/export': typeof AccountExportRoute
   '/account/listen-queue': typeof AccountListenQueueRoute
+  '/account/pronunciation': typeof AccountPronunciationRoute
   '/account/ratings': typeof AccountRatingsRoute
   '/account/reading-status': typeof AccountReadingStatusRoute
   '/account/removed-books': typeof AccountRemovedBooksRoute
@@ -1356,6 +1364,7 @@ export interface FileRoutesById {
   '/account/ask-history': typeof AccountAskHistoryRoute
   '/account/export': typeof AccountExportRoute
   '/account/listen-queue': typeof AccountListenQueueRoute
+  '/account/pronunciation': typeof AccountPronunciationRoute
   '/account/ratings': typeof AccountRatingsRoute
   '/account/reading-status': typeof AccountReadingStatusRoute
   '/account/removed-books': typeof AccountRemovedBooksRoute
@@ -1522,6 +1531,7 @@ export interface FileRouteTypes {
     | '/account/ask-history'
     | '/account/export'
     | '/account/listen-queue'
+    | '/account/pronunciation'
     | '/account/ratings'
     | '/account/reading-status'
     | '/account/removed-books'
@@ -1686,6 +1696,7 @@ export interface FileRouteTypes {
     | '/account/ask-history'
     | '/account/export'
     | '/account/listen-queue'
+    | '/account/pronunciation'
     | '/account/ratings'
     | '/account/reading-status'
     | '/account/removed-books'
@@ -1850,6 +1861,7 @@ export interface FileRouteTypes {
     | '/account/ask-history'
     | '/account/export'
     | '/account/listen-queue'
+    | '/account/pronunciation'
     | '/account/ratings'
     | '/account/reading-status'
     | '/account/removed-books'
@@ -2015,6 +2027,7 @@ export interface RootRouteChildren {
   AccountAskHistoryRoute: typeof AccountAskHistoryRoute
   AccountExportRoute: typeof AccountExportRoute
   AccountListenQueueRoute: typeof AccountListenQueueRoute
+  AccountPronunciationRoute: typeof AccountPronunciationRoute
   AccountRatingsRoute: typeof AccountRatingsRoute
   AccountReadingStatusRoute: typeof AccountReadingStatusRoute
   AccountRemovedBooksRoute: typeof AccountRemovedBooksRoute
@@ -2318,6 +2331,13 @@ declare module '@tanstack/react-router' {
       path: '/account/listen-queue'
       fullPath: '/account/listen-queue'
       preLoaderRoute: typeof AccountListenQueueRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/pronunciation': {
+      id: '/account/pronunciation'
+      path: '/account/pronunciation'
+      fullPath: '/account/pronunciation'
+      preLoaderRoute: typeof AccountPronunciationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account/ratings': {
@@ -3319,6 +3339,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountAskHistoryRoute: AccountAskHistoryRoute,
   AccountExportRoute: AccountExportRoute,
   AccountListenQueueRoute: AccountListenQueueRoute,
+  AccountPronunciationRoute: AccountPronunciationRoute,
   AccountRatingsRoute: AccountRatingsRoute,
   AccountReadingStatusRoute: AccountReadingStatusRoute,
   AccountRemovedBooksRoute: AccountRemovedBooksRoute,
