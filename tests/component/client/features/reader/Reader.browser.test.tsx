@@ -1555,6 +1555,12 @@ describe('Reader’s auto-scroll', () => {
   it('has no accessibility problems with auto-scroll on', async () => {
     await startAutoScroll()
     vi.useRealTimers()
+    /**
+     * Without the site's bar, which holds the floating buttons lower, they cover half the bookmark ribbon near the
+     * page's top, and how far the click on Auto-scroll scrolls the page varies. Past the ribbon, nothing overlaps.
+     */
+    window.scrollTo({ top: 400 })
+    await expect.poll(() => window.scrollY).toBe(400)
     await expectNoAxeViolations()
   })
 
