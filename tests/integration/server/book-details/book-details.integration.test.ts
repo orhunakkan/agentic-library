@@ -605,6 +605,7 @@ describe('looking up a book', () => {
     const { matches } = (await res.json()) as { matches: Match[] }
     expect(matches).toHaveLength(5)
     expect(matches[0]).toEqual({
+      source: 'open-library',
       work: 'OL66554W',
       title: 'Pride and Prejudice',
       author: 'Jane Austen',

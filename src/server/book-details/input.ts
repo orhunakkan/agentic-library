@@ -119,24 +119,33 @@ export function parseLookup(value: unknown): LookupQuery | null {
   return { by: 'title', title: t, author: a }
 }
 
-export interface ApplyInput {
-  work: string
-  coverId: number | null
-  useCover: boolean
-  useDescription: boolean
-}
+/** The match the reader chose, on the site it is from, and what to use from it. */
+export type ApplyInput = { useCover: boolean; useDescription: boolean } & (
+  | { source: 'open-library'; work: string; coverId: number | null }
+  | { source: 'google-books'; volume: string }
+)
 
 export const WORK_ID = /^OL\d{1,12}W$/
 /** A Google Books volume's id. */
 export const VOLUME_ID = /^[A-Za-z0-9_-]{12}$/
 
+/** A body with no `source` is an Open Library match, as a page opened before Google Books was added sends it. */
 export function parseApply(value: unknown): ApplyInput | null {
-  if (!isObject(value) || !only(value, ['work', 'coverId', 'useCover', 'useDescription'])) return null
-  const { work, coverId, useCover, useDescription } = value
-  if (typeof work !== 'string' || !WORK_ID.test(work)) return null
+  if (!isObject(value)) return null
+  const { source = 'open-library', useCover, useDescription } = value
   if (typeof useCover !== 'boolean' || typeof useDescription !== 'boolean') return null
+  if (source === 'google-books') {
+    const { volume } = value
+    if (!only(value, ['source', 'volume', 'useCover', 'useDescription'])) return null
+    if (typeof volume !== 'string' || !VOLUME_ID.test(volume)) return null
+    return { source, volume, useCover, useDescription }
+  }
+  if (source !== 'open-library') return null
+  if (!only(value, ['source', 'work', 'coverId', 'useCover', 'useDescription'])) return null
+  const { work, coverId } = value
+  if (typeof work !== 'string' || !WORK_ID.test(work)) return null
   if (coverId !== null && coverId !== undefined) {
     if (typeof coverId !== 'number' || !Number.isSafeInteger(coverId) || coverId < 1) return null
   }
-  return { work, coverId: typeof coverId === 'number' ? coverId : null, useCover, useDescription }
+  return { source, work, coverId: typeof coverId === 'number' ? coverId : null, useCover, useDescription }
 }

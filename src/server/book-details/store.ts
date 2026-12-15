@@ -23,11 +23,12 @@ export const newCover = (bytes: Uint8Array, info: ImageInfo, source: CoverSource
 
 export type CoverProblem = 'cover-too-large' | 'cover-failed'
 
-/** The cover another site answered with, when it is a usable image, or why it isn't. */
+/** The cover another site answered with, when it is a usable image, or why it isn't; null when none was asked for. */
 export function fetchedCover(
-  fetched: Fetched<Uint8Array>,
+  fetched: Fetched<Uint8Array> | null,
   source: CoverSource,
-): { cover: NewCover } | { cover: null; coverProblem: CoverProblem } {
+): { cover: NewCover | null; coverProblem?: CoverProblem } {
+  if (!fetched) return { cover: null }
   if (!fetched.ok)
     return { cover: null, coverProblem: fetched.problem === 'too-large' ? 'cover-too-large' : 'cover-failed' }
   const checked = checkCoverImage(fetched.value)
@@ -178,7 +179,8 @@ export interface AppliedMatch {
   description?: string | null
   isbn?: string | null
   publishedYear?: number | null
-  work: string
+  /** The Open Library work to link back to; null, from Google Books, leaves the book's as it is. */
+  work: string | null
   cover?: NewCover | null
 }
 
@@ -198,7 +200,7 @@ export function applyMatch(pool: Pool, userId: number, bookId: string, match: Ap
     const year = book.published_year ?? match.publishedYear ?? null
     await tx`
       update user_books set description = ${description ?? book.description}, isbn = ${isbn},
-        published_year = ${year}, open_library_work = ${match.work}
+        published_year = ${year}, open_library_work = coalesce(${match.work}, open_library_work)
       where id = ${bookId}`
     if (match.cover) await upsertCover(tx, bookId, match.cover)
     return {

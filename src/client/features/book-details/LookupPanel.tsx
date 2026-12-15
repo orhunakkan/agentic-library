@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { LoaderCircle, Search, X } from 'lucide-react'
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
@@ -11,6 +13,14 @@ const field =
   'mt-2 h-12 w-full rounded-xl border border-line bg-page px-4 text-[16px] text-ink outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15'
 const button =
   'inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-[14.5px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-60'
+
+const SITES: Record<LookupMatch['source'], MessageDescriptor> = {
+  'open-library': msg`Open Library`,
+  'google-books': msg`Google Books`,
+}
+
+/** The id the match's own site knows it by; the two sites' ids never look alike. */
+const idOf = (match: LookupMatch) => (match.source === 'open-library' ? match.work : match.volume)
 
 export interface LookupBook {
   id: string
@@ -64,14 +74,13 @@ export function LookupPanel({
 
   async function use(match: LookupMatch) {
     if (applying) return
-    setApplying(match.work)
+    setApplying(idOf(match))
     setStatus('')
-    const applied = await applyMatch(book.id, {
-      work: match.work,
-      coverId: match.coverId,
-      useCover,
-      useDescription,
-    })
+    const chosen =
+      match.source === 'open-library'
+        ? { source: match.source, work: match.work, coverId: match.coverId }
+        : { source: match.source, volume: match.volume }
+    const applied = await applyMatch(book.id, { ...chosen, useCover, useDescription })
     setApplying(null)
     if (!applied.ok) {
       setStatus(t(LOOKUP_PROBLEMS[applied.problem]))
@@ -108,8 +117,9 @@ export function LookupPanel({
       </div>
       <p className="mt-2 max-w-[68ch] text-[14px] leading-relaxed text-muted">
         <Trans>
-          Folio’s server sends the title and author, or the ISBN, below to Open Library to look for matches. Your
-          browser then shows the covers it finds from Open Library. Nothing else about you or your books is sent.
+          Folio’s server sends the title and author, or the ISBN, below to Open Library to look for matches, and an ISBN
+          to Google Books too if this site is set up to use it. Your browser then shows the covers found from those
+          sites. Nothing else about you or your books is sent.
         </Trans>
       </p>
 
@@ -195,12 +205,13 @@ export function LookupPanel({
             <ul className="mt-3 divide-y divide-line rounded-xl border border-line">
               {matches.map((match) => {
                 const matchTitle = match.title
+                const matchId = idOf(match)
                 return (
                   <li
-                    key={match.work}
+                    key={matchId}
                     className="flex flex-wrap items-center gap-3 p-3"
                     data-testid="book-lookup-match"
-                    data-key={match.work}
+                    data-key={matchId}
                   >
                     {match.thumb ? (
                       <img
@@ -223,20 +234,21 @@ export function LookupPanel({
                     <div className="min-w-0 flex-[1_1_160px] text-[14.5px]">
                       <p className="font-semibold break-words text-ink">{match.title}</p>
                       <p className="text-muted">{[match.author, match.year].filter(Boolean).join(' · ')}</p>
+                      <p className="text-[13px] text-subtle">{t(SITES[match.source])}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => use(match)}
                       disabled={applying !== null}
                       data-testid="book-lookup-use-match"
-                      data-key={match.work}
+                      data-key={matchId}
                       className={cn(
                         button,
                         'border border-line bg-surface text-ink hover:border-accent-line hover:bg-panel',
                       )}
                     >
-                      {applying === match.work && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
-                      {applying === match.work ? (
+                      {applying === matchId && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
+                      {applying === matchId ? (
                         <Trans>
                           Applying…<span className="sr-only"> for {matchTitle}</span>
                         </Trans>

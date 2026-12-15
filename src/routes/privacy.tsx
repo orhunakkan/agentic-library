@@ -379,7 +379,7 @@ function PrivacyPage() {
             the title, ISBN or word. When a book you import has an ISBN and lacks a cover, a description or a year, the
             server asks Open Library for that ISBN, and Google Books too if this site is set up to use it, to fill them
             in. Your IP address isn’t sent to them, except that your browser loads the covers a search of yours finds
-            from Open Library, which then sees it.
+            from Open Library or Google Books, which then see it.
           </Trans>
         </p>
         <p>

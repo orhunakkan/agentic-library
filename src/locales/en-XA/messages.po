@@ -4604,7 +4604,7 @@ msgid "Folio’s own log records each request too, for up to 14 days: the page, 
 msgstr ""
 
 #: src/client/features/book-details/LookupPanel.tsx
-msgid "Folio’s server sends the title and author, or the ISBN, below to Open Library to look for matches. Your browser then shows the covers it finds from Open Library. Nothing else about you or your books is sent."
+msgid "Folio’s server sends the title and author, or the ISBN, below to Open Library to look for matches, and an ISBN to Google Books too if this site is set up to use it. Your browser then shows the covers found from those sites. Nothing else about you or your books is sent."
 msgstr ""
 
 #: src/client/features/feeds/FollowFeedForm.tsx
@@ -4864,6 +4864,10 @@ msgstr ""
 
 #: src/client/features/flashcards/ReviewSession.tsx
 msgid "Good"
+msgstr ""
+
+#: src/client/features/book-details/LookupPanel.tsx
+msgid "Google Books"
 msgstr ""
 
 #: src/client/features/ask/ask-problems.ts
@@ -6238,7 +6242,7 @@ msgid "No longer found"
 msgstr ""
 
 #: src/client/features/book-details/lookup-problems.ts
-msgid "No matches on Open Library. Try fewer words, or the ISBN."
+msgid "No matches. Try fewer words, or the ISBN."
 msgstr ""
 
 #: src/client/features/ask-voice/voice-messages.ts
@@ -6726,12 +6730,8 @@ msgstr ""
 msgid "Open it<0>: {title}</0>"
 msgstr ""
 
-#: src/client/features/book-details/lookup-problems.ts
-msgid "Open Library couldn’t be reached. Try again later."
-msgstr ""
-
-#: src/client/features/book-details/lookup-problems.ts
-msgid "Open Library is busy. Try again in a moment."
+#: src/client/features/book-details/LookupPanel.tsx
+msgid "Open Library"
 msgstr ""
 
 #: src/client/components/TopBar.tsx
@@ -9519,6 +9519,14 @@ msgstr ""
 msgid "The book is saved. Its narration is being imported as an audiobook."
 msgstr ""
 
+#: src/client/features/book-details/lookup-problems.ts
+msgid "The book lookup couldn’t be reached. Try again later."
+msgstr ""
+
+#: src/client/features/book-details/lookup-problems.ts
+msgid "The book lookup is busy. Try again in a moment."
+msgstr ""
+
 #: src/client/features/book-details/page-notices.ts
 msgid "The book was imported without its cover: it couldn’t be saved."
 msgstr ""
@@ -10928,7 +10936,7 @@ msgid "When you build X-Ray for a book, the text of the chapters you’ve read g
 msgstr ""
 
 #: src/routes/privacy.tsx
-msgid "When you look up a book’s details or a word, Folio’s server asks Open Library, Wiktionary or Wikipedia for the title, ISBN or word. When a book you import has an ISBN and lacks a cover, a description or a year, the server asks Open Library for that ISBN, and Google Books too if this site is set up to use it, to fill them in. Your IP address isn’t sent to them, except that your browser loads the covers a search of yours finds from Open Library, which then sees it."
+msgid "When you look up a book’s details or a word, Folio’s server asks Open Library, Wiktionary or Wikipedia for the title, ISBN or word. When a book you import has an ISBN and lacks a cover, a description or a year, the server asks Open Library for that ISBN, and Google Books too if this site is set up to use it, to fill them in. Your IP address isn’t sent to them, except that your browser loads the covers a search of yours finds from Open Library or Google Books, which then see it."
 msgstr ""
 
 #: src/routes/privacy.tsx

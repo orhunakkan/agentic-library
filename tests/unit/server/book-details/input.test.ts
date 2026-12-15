@@ -155,9 +155,38 @@ describe('parseLookup', () => {
 describe('parseApply', () => {
   it('takes a work id, a cover id or null, and the two choices', () => {
     const body = { work: 'OL66554W', coverId: 14348537, useCover: true, useDescription: false }
-    expect(parseApply(body)).toEqual(body)
-    expect(parseApply({ ...body, coverId: null })).toEqual({ ...body, coverId: null })
+    const parsed = { source: 'open-library', ...body }
+    expect(parseApply(parsed)).toEqual(parsed)
+    expect(parseApply({ ...body, coverId: null })).toEqual({ ...parsed, coverId: null })
     expect(parseApply({ work: 'OL1W', useCover: false, useDescription: true })).toMatchObject({ coverId: null })
+  })
+
+  it('takes a body that names no source, as an older page sends it, as Open Library’s', () => {
+    const body = { work: 'OL66554W', coverId: 1, useCover: true, useDescription: false }
+    expect(parseApply(body)).toEqual({ source: 'open-library', ...body })
+  })
+
+  it('takes a Google Books volume and the two choices', () => {
+    const body = { source: 'google-books', volume: 's1gVAAAAYA-_', useCover: true, useDescription: false }
+    expect(parseApply(body)).toEqual(body)
+  })
+
+  it('refuses a bad volume id, another source, and one source’s fields with the other', () => {
+    const body = { source: 'google-books', volume: 's1gVAAAAYAAJ', useCover: true, useDescription: true }
+    for (const bad of [
+      { ...body, volume: 's1gVAAAAYAA' },
+      { ...body, volume: '../../../etc' },
+      { ...body, volume: 12 },
+      { ...body, volume: undefined },
+      { ...body, source: 'amazon' },
+      { ...body, source: 'open-library' },
+      { ...body, source: undefined },
+      { ...body, work: 'OL1W' },
+      { ...body, coverId: 1 },
+      { ...body, useCover: 'yes' },
+      { source: 'google-books', work: 'OL1W', coverId: null, useCover: true, useDescription: true },
+    ])
+      expect(parseApply(bad), JSON.stringify(bad)).toBeNull()
   })
 
   it('refuses a work id that isn’t OL…W, a bad cover id and anything else', () => {

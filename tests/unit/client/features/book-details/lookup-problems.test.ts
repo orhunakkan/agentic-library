@@ -13,8 +13,8 @@ describe('Find cover and details copy', () => {
   it('says each problem in plain words', () => {
     expect(Object.fromEntries(Object.entries(LOOKUP_PROBLEMS).map(([key, m]) => [key, english._(m)]))).toEqual({
       rate: 'You’ve looked up 30 times in the last hour. Try again later.',
-      busy: 'Open Library is busy. Try again in a moment.',
-      unavailable: 'Open Library couldn’t be reached. Try again later.',
+      busy: 'The book lookup is busy. Try again in a moment.',
+      unavailable: 'The book lookup couldn’t be reached. Try again later.',
       'cover-too-large': 'That cover is too large to use. (The description is still applied.)',
       'cover-failed': 'That cover couldn’t be fetched. (The description is still applied.)',
       not_found: 'This book isn’t on your shelf any more.',
@@ -24,7 +24,7 @@ describe('Find cover and details copy', () => {
   })
 
   it('counts the matches, and says what to try when there are none', () => {
-    expect(english._(NO_MATCHES)).toBe('No matches on Open Library. Try fewer words, or the ISBN.')
+    expect(english._(NO_MATCHES)).toBe('No matches. Try fewer words, or the ISBN.')
     expect(matchesMessage(0)).toBe(NO_MATCHES)
     expect(english._(matchesMessage(1))).toBe('1 match')
     expect(english._(matchesMessage(5))).toBe('5 matches')

@@ -4,7 +4,7 @@ import { getConfig } from '../config.ts'
 import { getDb } from '../db.ts'
 import { answerCache, type Fetched, fetchCapped, folioUserAgent, type SiteOptions } from '../outbound.ts'
 import { waitTurn } from '../outbound-turns.ts'
-import { type GoogleVolume, isCoverUrl, parseVolumes } from './google-books-parse.ts'
+import { type GoogleVolume, isCoverUrl, parseVolume, parseVolumes } from './google-books-parse.ts'
 import { MAX_MATCHES } from './open-library-parse.ts'
 
 const TIMEOUT_MS = 8000
@@ -71,6 +71,14 @@ export async function searchIsbn(isbn: string, options: SiteOptions = {}): Promi
   const params = { q: `isbn:${isbn}`, maxResults: String(MAX_MATCHES), fields: `items(${VOLUME_FIELDS})` }
   const answer = await getJson('/volumes', params, options)
   return answer?.ok ? { ok: true, value: parseVolumes(answer.value) } : answer
+}
+
+/** One volume by its id; unavailable when the operator set no key. */
+export async function volumeById(id: string, options: SiteOptions = {}): Promise<Fetched<GoogleVolume>> {
+  const answer = await getJson(`/volumes/${id}`, { fields: VOLUME_FIELDS }, options)
+  if (answer && !answer.ok) return answer
+  const volume = answer && parseVolume(answer.value)
+  return volume ? { ok: true, value: volume } : { ok: false, problem: 'unavailable' }
 }
 
 /** The cover at a volume's `thumb`. */

@@ -46,7 +46,9 @@ describe('uploadCover', () => {
 
 describe('lookup', () => {
   it('gives the matches', async () => {
-    const matches = [{ work: 'OL1W', title: 'A', author: null, year: null, coverId: null, thumb: null }]
+    const matches = [
+      { source: 'open-library', work: 'OL1W', title: 'A', author: null, year: null, coverId: null, thumb: null },
+    ]
     answer(200, { matches })
     expect(await lookup(query)).toEqual({ ok: true, value: matches })
     expect(JSON.parse(calls[0]?.init.body as string)).toEqual(query)
@@ -69,7 +71,15 @@ describe('lookup', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
     expect(await lookup(query)).toEqual({ ok: false, problem: 'unavailable' })
     expect(await uploadCover(ID, new Blob([]), 'upload')).toEqual({ ok: false, problem: 'unavailable' })
-    expect(await applyMatch(ID, { work: 'OL1W', coverId: null, useCover: true, useDescription: true })).toEqual({
+    expect(
+      await applyMatch(ID, {
+        source: 'open-library',
+        work: 'OL1W',
+        coverId: null,
+        useCover: true,
+        useDescription: true,
+      }),
+    ).toEqual({
       ok: false,
       problem: 'unavailable',
     })
@@ -77,7 +87,7 @@ describe('lookup', () => {
 })
 
 describe('applyMatch', () => {
-  const body = { work: 'OL66554W', coverId: 1, useCover: true, useDescription: false }
+  const body = { source: 'open-library', work: 'OL66554W', coverId: 1, useCover: true, useDescription: false } as const
 
   it('posts the ids and choices, and gives what changed', async () => {
     const applied = { changed: { description: false, cover: true, isbn: false, year: false }, cover: null }

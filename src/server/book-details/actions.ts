@@ -17,16 +17,17 @@ import { take } from '../quota.ts'
 import { logError } from '../redact.ts'
 import { signedInEndpoints, signedInForm } from '../signed-in.ts'
 import { findByIsbn } from './auto.ts'
+import { googleCover, searchIsbn, volumeById } from './google-books.ts'
 import { type ApplyInput, parseApply, parseDetailsForm, parseLookup } from './input.ts'
 import { cover as fetchCover, search, thumbUrl, work } from './open-library.ts'
 import type { OpenLibraryMatch } from './open-library-parse.ts'
 import {
+  type AppliedMatch,
   applyMatch,
   type CoverProblem,
   fetchedCover,
   fillMissing,
   isReadyBook,
-  type NewCover,
   newCover,
   readCover,
   readMissing,
@@ -186,8 +187,7 @@ async function recentFacts(
   }
 }
 
-const openLibraryFailure = (problem: OutboundProblem) =>
-  problem === 'busy' ? fail(503, 'busy') : fail(502, 'unavailable')
+const lookupFailure = (problem: OutboundProblem) => (problem === 'busy' ? fail(503, 'busy') : fail(502, 'unavailable'))
 
 function parseLookupBody(value: unknown) {
   if (!isObject(value)) return null
@@ -207,33 +207,88 @@ export const handleLookup = (request: Request, options: SiteOptions = {}) =>
       detail: { bookId: book, kind: 'search', by: query.by },
     })
     if (!taken.ok) return fail(429, 'rate', { retryAt: taken.retryAt.toISOString() })
-    const found = await search(query, options)
-    await taken.settle(found.ok ? { matches: found.value.length } : { problem: found.problem })
-    if (!found.ok) return openLibraryFailure(found.problem)
-    await rememberSearch(db, userId, query.by === 'isbn' ? query.isbn : null, found.value)
-    return noStoreJson(200, {
-      matches: found.value.map((m) => ({ ...m, thumb: m.coverId ? thumbUrl(m.coverId) : null })),
-    })
+    const [openLibrary, google] = await Promise.all([
+      search(query, options),
+      query.by === 'isbn' ? searchIsbn(query.isbn, options) : null,
+    ])
+    const works = openLibrary.ok ? openLibrary.value : []
+    const volumes = google?.ok ? google.value : []
+    /** One site's matches are worth giving without the other's, so a search fails only when every site asked did. */
+    const problem = openLibrary.ok ? (google?.ok === false ? google.problem : null) : openLibrary.problem
+    if (problem && !openLibrary.ok && !google?.ok) {
+      await taken.settle({ problem })
+      return lookupFailure(problem)
+    }
+    const matches = [
+      ...works.map((match) => ({
+        source: 'open-library',
+        ...match,
+        thumb: match.coverId ? thumbUrl(match.coverId) : null,
+      })),
+      ...volumes.map(({ volume, title, author, year, thumb }) => ({
+        source: 'google-books',
+        volume,
+        title,
+        author,
+        year,
+        thumb,
+      })),
+    ]
+    await taken.settle({ matches: matches.length, ...(problem ? { problem } : {}) })
+    await rememberSearch(db, userId, query.by === 'isbn' ? query.isbn : null, works)
+    return noStoreJson(200, { matches })
   })
 
-/** The work's description when the reader asked for it, or why Open Library couldn't give it. */
-async function matchDescription(
-  input: ApplyInput,
-  options: SiteOptions,
-): Promise<{ description: string | null; workProblem: OutboundProblem | null }> {
-  if (!input.useDescription) return { description: null, workProblem: null }
-  const found = await work(input.work, options)
-  if (!found.ok) return { description: null, workProblem: found.problem }
-  return { description: found.value.description, workProblem: null }
+/** What a chosen match gives the book, with the problem that kept back its description or its cover. */
+interface ChosenMatch {
+  match: AppliedMatch
+  problem: OutboundProblem | null
+  coverProblem: CoverProblem | undefined
 }
 
-/** The match's cover when the reader asked for it and it is a usable image, or why it isn't. */
-async function matchCover(
-  input: ApplyInput,
+async function openLibraryMatch(
+  db: Db,
+  userId: number,
+  input: Extract<ApplyInput, { source: 'open-library' }>,
   options: SiteOptions,
-): Promise<{ cover: NewCover | null; coverProblem?: CoverProblem }> {
-  if (!input.useCover || input.coverId === null) return { cover: null }
-  return fetchedCover(await fetchCover(input.coverId, options), 'open-library')
+): Promise<ChosenMatch> {
+  const described = input.useDescription ? await work(input.work, options) : null
+  const pictured = input.useCover && input.coverId !== null ? await fetchCover(input.coverId, options) : null
+  const { cover, coverProblem } = fetchedCover(pictured, 'open-library')
+  const facts = await recentFacts(db, userId, input.work)
+  return {
+    match: {
+      work: input.work,
+      description: described?.ok ? described.value.description : null,
+      isbn: facts.isbn,
+      publishedYear: facts.year,
+      cover,
+    },
+    problem: described?.ok === false ? described.problem : null,
+    coverProblem,
+  }
+}
+
+async function googleBooksMatch(
+  input: Extract<ApplyInput, { source: 'google-books' }>,
+  options: SiteOptions,
+): Promise<ChosenMatch> {
+  const found = await volumeById(input.volume, options)
+  if (!found.ok) return { match: { work: null }, problem: found.problem, coverProblem: undefined }
+  const { description, year, isbns, thumb } = found.value
+  const pictured = input.useCover && thumb ? await googleCover(thumb, options) : null
+  const { cover, coverProblem } = fetchedCover(pictured, 'google-books')
+  return {
+    match: {
+      work: null,
+      description: input.useDescription ? description : null,
+      isbn: isbns[0] ?? null,
+      publishedYear: year,
+      cover,
+    },
+    problem: null,
+    coverProblem,
+  }
 }
 
 export const handleApply = (request: Request, id: string, options: SiteOptions = {}) =>
@@ -246,30 +301,28 @@ export const handleApply = (request: Request, id: string, options: SiteOptions =
     },
     async ({ session, db, input }) => {
       const { userId } = session
+      const { source } = input
       if (!(await isReadyBook(db, userId, id))) return notFound()
       const ip = requestIp(request)
       const taken = await take(db, userId, 'book-lookup', { ip, detail: { bookId: id, kind: 'apply' } })
       if (!taken.ok) return fail(429, 'rate', { retryAt: taken.retryAt.toISOString() })
 
-      const { description, workProblem } = await matchDescription(input, options)
-      const { cover, coverProblem } = await matchCover(input, options)
+      const chosen =
+        input.source === 'open-library'
+          ? await openLibraryMatch(db, userId, input, options)
+          : await googleBooksMatch(input, options)
+      const { match, coverProblem } = chosen
+      const cover = match.cover ?? null
 
       const audit = { userId, ip }
-      if (workProblem && !cover) {
-        await taken.settle({ problem: workProblem })
-        return openLibraryFailure(workProblem)
+      if (chosen.problem && !cover) {
+        await taken.settle({ problem: chosen.problem })
+        return lookupFailure(chosen.problem)
       }
-      const facts = await recentFacts(db, userId, input.work)
-      const applied = await applyMatch(db, userId, id, {
-        work: input.work,
-        description,
-        isbn: facts.isbn,
-        publishedYear: facts.year,
-        cover,
-      })
+      const applied = await applyMatch(db, userId, id, match)
       if (applied === 'missing') return notFound()
       const { changed } = applied
-      const problem = coverProblem ?? workProblem
+      const problem = coverProblem ?? chosen.problem
       await taken.settle({
         cover: changed.cover,
         description: changed.description,
@@ -279,12 +332,11 @@ export const handleApply = (request: Request, id: string, options: SiteOptions =
       const named = fields.filter((f): f is string => typeof f === 'string')
       if (named.length)
         await recordEvent(db, 'book.details_changed', { ...audit, detail: { bookId: id, fields: named } })
-      if (changed.cover)
-        await recordEvent(db, 'book.cover_changed', { ...audit, detail: { bookId: id, source: 'open-library' } })
-      const image = cover && privateCoverImage(id, { ...cover.info, sha256: cover.sha256, source: 'open-library' })
+      if (changed.cover) await recordEvent(db, 'book.cover_changed', { ...audit, detail: { bookId: id, source } })
+      const image = cover && privateCoverImage(id, { ...cover.info, sha256: cover.sha256, source })
       return noStoreJson(200, {
         changed,
-        cover: image ? { ...image, source: 'open-library' } : null,
+        cover: image ? { ...image, source } : null,
         ...(coverProblem ? { coverProblem } : {}),
       })
     },

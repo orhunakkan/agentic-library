@@ -468,6 +468,7 @@ describe('the private book page’s cover', () => {
 
   it('applies a match from Open Library, reloads the page and says what it added', async () => {
     const match: LookupMatch = {
+      source: 'open-library',
       work: 'OL1W',
       title: 'The Voyage Out',
       author: 'Virginia Woolf',
@@ -502,7 +503,17 @@ describe('the private book page’s cover', () => {
     answerWith({
       '/account/books/lookup': () =>
         answer(200, {
-          matches: [{ work: 'OL1W', title: 'Voyage', author: null, year: null, coverId: 7, thumb: null }],
+          matches: [
+            {
+              source: 'open-library',
+              work: 'OL1W',
+              title: 'Voyage',
+              author: null,
+              year: null,
+              coverId: 7,
+              thumb: null,
+            },
+          ],
         }),
       [`/account/books/${BOOK_ID}/open-library`]: () => answer(200, applied),
     })
@@ -892,6 +903,7 @@ describe('the private book page’s text', () => {
   })
 
   const MATCH: LookupMatch = {
+    source: 'open-library',
     work: 'OL1W',
     title: 'The Voyage Out',
     author: 'Virginia Woolf',

@@ -6,8 +6,8 @@ export type LookupPanelProblem = LookupProblem | 'cover-too-large' | 'cover-fail
 
 export const LOOKUP_PROBLEMS: Record<LookupPanelProblem, MessageDescriptor> = {
   rate: msg`You’ve looked up 30 times in the last hour. Try again later.`,
-  busy: msg`Open Library is busy. Try again in a moment.`,
-  unavailable: msg`Open Library couldn’t be reached. Try again later.`,
+  busy: msg`The book lookup is busy. Try again in a moment.`,
+  unavailable: msg`The book lookup couldn’t be reached. Try again later.`,
   'cover-too-large': msg`That cover is too large to use. (The description is still applied.)`,
   'cover-failed': msg`That cover couldn’t be fetched. (The description is still applied.)`,
   not_found: msg`This book isn’t on your shelf any more.`,
@@ -15,7 +15,7 @@ export const LOOKUP_PROBLEMS: Record<LookupPanelProblem, MessageDescriptor> = {
   invalid: msg`Enter a title or an ISBN.`,
 }
 
-export const NO_MATCHES = msg`No matches on Open Library. Try fewer words, or the ISBN.`
+export const NO_MATCHES = msg`No matches. Try fewer words, or the ISBN.`
 
 export function matchesMessage(count: number): MessageDescriptor {
   if (count === 0) return NO_MATCHES

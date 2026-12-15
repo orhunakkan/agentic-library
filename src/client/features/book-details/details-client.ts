@@ -12,14 +12,17 @@ export interface UploadedCover {
   source: CoverSource
 }
 
-export interface LookupMatch {
-  work: string
-  title: string
-  author: string | null
-  year: number | null
-  coverId: number | null
-  thumb: string | null
-}
+/** A book one of the sites found, with the id that site knows it by. */
+export type LookupMatch = { title: string; author: string | null; year: number | null; thumb: string | null } & (
+  | { source: 'open-library'; work: string; coverId: number | null }
+  | { source: 'google-books'; volume: string }
+)
+
+/** The match to apply, by its site's id, and what to use from it. */
+export type ApplyBody = { useCover: boolean; useDescription: boolean } & (
+  | { source: 'open-library'; work: string; coverId: number | null }
+  | { source: 'google-books'; volume: string }
+)
 
 export type Applied = {
   changed: { description: boolean; cover: boolean; isbn: boolean; year: boolean }
@@ -68,10 +71,7 @@ export async function lookup(query: {
   return { ok: false, problem: LOOKUP_PROBLEMS[errorOf(answer.data)] ?? 'unavailable' }
 }
 
-export async function applyMatch(
-  id: string,
-  body: { work: string; coverId: number | null; useCover: boolean; useDescription: boolean },
-): Promise<ChangeResult<Applied, LookupProblem>> {
+export async function applyMatch(id: string, body: ApplyBody): Promise<ChangeResult<Applied, LookupProblem>> {
   const answer = await postBody(
     `/account/books/${encodeURIComponent(id)}/open-library`,
     JSON.stringify(body),

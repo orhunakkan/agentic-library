@@ -11,18 +11,20 @@ vi.mock('~/server/config.ts', async (importOriginal) => {
   return { ...actual, getConfig: () => ({ ...parsed, googleBooksApiKey: configured.key }) }
 })
 
-import { handleFillDetails } from '~/server/book-details/actions'
+import { handleApply, handleFillDetails, handleLookup } from '~/server/book-details/actions'
 import { googleCover, resetGoogleBooks, searchIsbn } from '~/server/book-details/google-books'
 import { resetOpenLibrary } from '~/server/book-details/open-library'
-import { fetchedCover, setCover } from '~/server/book-details/store'
+import { applyMatch, fetchedCover, setCover } from '~/server/book-details/store'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
+import { LOOKUP_LIMIT } from '~/server/rate-limit'
 import { finishImport, loadBookPage, startImport, storeChapter } from '~/server/user-books'
 import { type BookDetails, NO_DETAILS } from '~/shared/import/details'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { googleBooksStub, STUB_VOLUMES } from '../../../stubs/google-books-stub'
 import { openLibraryStub, STUB_ISBNS } from '../../../stubs/open-library-stub'
 import { forgetTurns, turnAt } from '../../../support/server/pace'
+import { spend } from '../../../support/server/quota'
 import { PASSWORD_HASH } from '../../../support/server/user-rows'
 import { sessionCookie, testUser } from '../../../support/server/users'
 
@@ -203,5 +205,132 @@ describe('asking Google Books', () => {
     await turnAt('google-books', Date.now() + 6000)
     expect(await searchIsbn(STUB_ISBNS.none, { fetch: stubFetch })).toEqual({ ok: false, problem: 'busy' })
     expect(sent).toEqual([])
+  })
+})
+
+const posting = (cookie: string, path: string, body: object) =>
+  new Request(`${origin}/account/books/${path}`, {
+    method: 'POST',
+    headers: { origin, cookie, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+
+async function lookup(cookie: string, body: object) {
+  const response = await handleLookup(posting(cookie, 'lookup', body), { fetch: stubFetch })
+  return { status: response.status, body: (await response.json()) as Record<string, unknown> }
+}
+
+async function apply(cookie: string, id: string, body: object) {
+  const response = await handleApply(posting(cookie, `${id}/open-library`, body), id, { fetch: stubFetch })
+  return { status: response.status, body: (await response.json()) as Record<string, unknown> }
+}
+
+const FROM_GOOGLE = {
+  source: 'google-books',
+  volume: STUB_VOLUMES.full,
+  title: 'The Harbour Year',
+  author: 'Ada Archer',
+  year: 2019,
+  thumb: expect.stringMatching(/^https:\/\/books\.google\.com\/books\/content\?id=fullVolume01&/),
+}
+
+describe('Google Books in Find cover and details', () => {
+  it('lists Google Books’ matches after Open Library’s for an ISBN, for one unit of the quota', async () => {
+    const { bookId, cookie } = await ready({})
+    const found = await lookup(cookie, { book: bookId, title: '', isbn: STUB_ISBNS.bare })
+    expect(found).toEqual({
+      status: 200,
+      body: { matches: [expect.objectContaining({ source: 'open-library', work: 'OL405W' }), FROM_GOOGLE] },
+    })
+    expect((await events('book.looked_up')).map((event) => event.detail)).toEqual([
+      { bookId, kind: 'search', by: 'isbn', matches: 2 },
+    ])
+  })
+
+  it('asks Open Library alone for a title, and for an ISBN without a key', async () => {
+    const { bookId, cookie } = await ready({})
+    await lookup(cookie, { book: bookId, title: 'Pride and Prejudice' })
+    configured.key = null
+    const { body } = await lookup(cookie, { book: bookId, title: '', isbn: STUB_ISBNS.none })
+    expect(body).toEqual({ matches: [] })
+    expect(askedGoogle()).toEqual([])
+  })
+
+  it('answers with Google Books’ matches when Open Library is down, and fails when both are', async () => {
+    const { bookId, cookie } = await ready({})
+    const google = await lookup(cookie, { book: bookId, title: '', isbn: STUB_ISBNS.error })
+    expect(google).toEqual({ status: 200, body: { matches: [FROM_GOOGLE] } })
+    expect((await events('book.looked_up')).at(-1)?.detail).toMatchObject({ matches: 1, problem: 'unavailable' })
+    expect(await lookup(cookie, { book: bookId, title: '', isbn: STUB_ISBNS.busy })).toEqual({
+      status: 503,
+      body: { error: 'busy' },
+    })
+  })
+
+  it('still fails when Open Library is down and there is no key', async () => {
+    configured.key = null
+    const { bookId, cookie } = await ready({})
+    expect(await lookup(cookie, { book: bookId, title: '', isbn: STUB_ISBNS.error })).toEqual({
+      status: 502,
+      body: { error: 'unavailable' },
+    })
+  })
+
+  const volume = { source: 'google-books', volume: STUB_VOLUMES.full, useCover: true, useDescription: true }
+
+  it('applies a volume’s description and cover, and fills an empty ISBN and year from it', async () => {
+    const { user, bookId, cookie } = await ready({ description: 'Mine.' })
+    const { status, body } = await apply(cookie, bookId, volume)
+    expect(status).toBe(200)
+    expect(body).toMatchObject({
+      changed: { description: true, cover: true, isbn: true, year: true },
+      cover: { source: 'google-books', width: 400, height: 600 },
+    })
+    expect(await loadBookPage(db(), user.id, bookId)).toMatchObject({
+      openLibraryWork: null,
+      details: {
+        description: 'A year by the harbour.\n\nWith gulls.',
+        isbn: STUB_ISBNS.none,
+        publishedYear: 2019,
+      },
+      cover: { source: 'google-books' },
+    })
+    expect(askedGoogle()[0]?.pathname).toBe(`/books/v1/volumes/${STUB_VOLUMES.full}`)
+    expect((await events('book.cover_changed')).map((event) => event.detail)).toEqual([
+      { bookId, source: 'google-books' },
+    ])
+  })
+
+  it('keeps the book’s ISBN, year and Open Library work, and takes only what the reader chose', async () => {
+    const { user, bookId, cookie } = await ready({ isbn: '9780141439518', publishedYear: 1813, description: 'Mine.' })
+    await applyMatch(db(), user.id, bookId, { work: 'OL66554W' })
+    const { body } = await apply(cookie, bookId, { ...volume, useCover: false, useDescription: false })
+    expect(body).toEqual({ changed: { description: false, cover: false, isbn: false, year: false }, cover: null })
+    expect(await loadBookPage(db(), user.id, bookId)).toMatchObject({
+      openLibraryWork: 'OL66554W',
+      details: { isbn: '9780141439518', publishedYear: 1813, description: 'Mine.' },
+      cover: null,
+    })
+    expect(askedGoogle()).toHaveLength(1)
+  })
+
+  it('applies a volume with no cover, and says when its cover couldn’t be fetched', async () => {
+    const { bookId, cookie } = await ready({})
+    const bare = await apply(cookie, bookId, { ...volume, volume: STUB_VOLUMES.bare })
+    expect(bare.body).toEqual({ changed: { description: false, cover: false, isbn: false, year: false }, cover: null })
+    const away = await apply(cookie, bookId, { ...volume, volume: STUB_VOLUMES.away })
+    expect(away.body).toMatchObject({ changed: { description: true, cover: false }, coverProblem: 'cover-failed' })
+  })
+
+  it('is 502 for a volume that can’t be fetched, or once there is no key, and 429 over the quota', async () => {
+    const { user, bookId, cookie } = await ready({})
+    const refused = { status: 502, body: { error: 'unavailable' } }
+    expect(await apply(cookie, bookId, { ...volume, volume: 'noSuchVolume' })).toEqual(refused)
+    configured.key = null
+    expect(await apply(cookie, bookId, volume)).toEqual(refused)
+    expect((await loadBookPage(db(), user.id, bookId))?.details).toEqual(NO_DETAILS)
+    /** The two refused applies above each took a unit. */
+    await spend(db(), user.id, 'book-lookup', LOOKUP_LIMIT.max - 2)
+    expect((await apply(cookie, bookId, volume)).status).toBe(429)
   })
 })

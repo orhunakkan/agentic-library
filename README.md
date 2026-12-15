@@ -70,7 +70,10 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   page, a Word document (.docx), a FictionBook file (.fb2 or .fb2.zip) or a DRM-free Kindle book (.mobi, .azw3 or
   .azw). Your browser reads the file, so a file you pick is never uploaded, and the book is yours alone: no one else
   can open it. Folio says when you already have the book, by its file, its ISBN or its title and author, with a link
-  to it, and you can import a second copy anyway; several files imported at once skip those. With no files to hand,
+  to it, and you can import a second copy anyway; several files imported at once skip those. When a saved book has an
+  ISBN but lacks a cover, a description or a year, Folio's server looks the ISBN up on Open Library and fills in only
+  what is missing; "Find cover and details" on the book's page searches again by title or ISBN. Both use
+  [Google Books](#google-books) as well when the server has a key for it. With no files to hand,
   search Project Gutenberg's free public-domain books on the books page and import one: Folio's server fetches the
   file, keeps no copy, and your browser imports it like any other, into your own library (`FREE_BOOKS=off` turns the
   search off).
@@ -203,6 +206,16 @@ your copy to other people, the privacy page says this; keep it true for your ser
 Keep secrets out of the environment with systemd credentials: with `LoadCredential=`, the server reads `kek`,
 `kek_previous`, `resend_api_key`, `resend_webhook_secret`, `mail_in_secret`, `github_token`,
 `google_books_api_key` and `oidc_client_secret` from the credentials directory instead of the matching variables.
+
+### Google Books
+
+Folio looks up a book's cover and details on Open Library, which needs no key. Set `OPEN_LIBRARY_CONTACT` to an email
+address or URL and Open Library allows faster requests. To look ISBNs up on Google Books too, which has more recent
+and non-English books, set `GOOGLE_BOOKS_API_KEY`. The key is free: make a Google Cloud project, turn on its Books API
+and create an API key; no billing is needed. After an import, Google Books is asked only when Open Library doesn't
+have the book, can't be reached, or has neither a cover nor a description the book lacks. "Find cover and details"
+lists its matches after Open Library's when the reader searches by ISBN. Google then sees the ISBN from your server,
+and the reader's browser loads the matches' covers from Google. Unset, Google is never asked.
 
 ### Readers’ own AI endpoints
 

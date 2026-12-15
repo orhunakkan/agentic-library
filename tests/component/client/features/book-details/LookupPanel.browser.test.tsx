@@ -11,6 +11,7 @@ const LOOKUP_URL = '/account/books/lookup'
 const APPLY_URL = '/account/books/b1/open-library'
 
 const VOYAGE: LookupMatch = {
+  source: 'open-library',
   work: 'OL1W',
   title: 'The Voyage Out',
   author: 'Virginia Woolf',
@@ -18,7 +19,24 @@ const VOYAGE: LookupMatch = {
   coverId: 7,
   thumb: 'https://covers.openlibrary.org/b/id/7-M.jpg',
 }
-const WAVES: LookupMatch = { work: 'OL2W', title: 'The Waves', author: null, year: null, coverId: null, thumb: null }
+const WAVES: LookupMatch = {
+  source: 'open-library',
+  work: 'OL2W',
+  title: 'The Waves',
+  author: null,
+  year: null,
+  coverId: null,
+  thumb: null,
+}
+
+const HARBOUR: LookupMatch = {
+  source: 'google-books',
+  volume: 's1gVAAAAYAAJ',
+  title: 'The Harbour Year',
+  author: 'Ada Archer',
+  year: 2019,
+  thumb: null,
+}
 
 const APPLIED: Applied = { changed: { cover: true, description: true, isbn: false, year: false }, cover: null }
 
@@ -108,7 +126,7 @@ describe('LookupPanel', () => {
     await expect.element(status).toHaveTextContent('1 match')
     answerWith({ lookup: () => answer(200, { matches: [] }) })
     await userEvent.click(searchButton)
-    await expect.element(status).toHaveTextContent('No matches on Open Library. Try fewer words, or the ISBN.')
+    await expect.element(status).toHaveTextContent('No matches. Try fewer words, or the ISBN.')
     expect(matches.query()).toBeNull()
     expect(panel.getByRole('checkbox', { name: 'Use its cover' }).query()).toBeNull()
   })
@@ -151,10 +169,10 @@ describe('LookupPanel', () => {
 
   it.each([
     [429, 'rate', 'You’ve looked up 30 times in the last hour. Try again later.'],
-    [503, 'busy', 'Open Library is busy. Try again in a moment.'],
+    [503, 'busy', 'The book lookup is busy. Try again in a moment.'],
     [401, 'signed_out', 'You’ve been signed out. Sign in and try again.'],
     [404, 'not_found', 'This book isn’t on your shelf any more.'],
-    [500, 'unavailable', 'Open Library couldn’t be reached. Try again later.'],
+    [500, 'unavailable', 'The book lookup couldn’t be reached. Try again later.'],
   ] as const)('says why a search was refused (%s %s)', async (code, error, text) => {
     answerWith({ lookup: () => answer(code, { error }) })
     mountPanel()
@@ -162,10 +180,10 @@ describe('LookupPanel', () => {
     await expect.element(status).toHaveTextContent(text)
   })
 
-  it('says Open Library couldn’t be reached when the network fails', async () => {
+  it('says the lookup couldn’t be reached when the network fails', async () => {
     mountPanel()
     await userEvent.click(searchButton)
-    await expect.element(status).toHaveTextContent('Open Library couldn’t be reached. Try again later.')
+    await expect.element(status).toHaveTextContent('The book lookup couldn’t be reached. Try again later.')
   })
 
   it('applies a match with what the reader chose to use from it', async () => {
@@ -175,8 +193,23 @@ describe('LookupPanel', () => {
     await userEvent.click(panel.getByRole('checkbox', { name: 'Use its description' }))
     await userEvent.click(panel.getByRole('button', { name: 'Use this match for The Voyage Out' }))
     await expect.poll(() => onApplied.mock.calls).toEqual([[APPLIED]])
-    expect(sentTo(APPLY_URL)).toEqual([{ work: 'OL1W', coverId: 7, useCover: true, useDescription: false }])
+    expect(sentTo(APPLY_URL)).toEqual([
+      { source: 'open-library', work: 'OL1W', coverId: 7, useCover: true, useDescription: false },
+    ])
     await expect.element(status).toBeEmptyDOMElement()
+  })
+
+  it('says which site each match is from, and applies a Google Books one by its volume', async () => {
+    answerWith({ lookup: () => answer(200, { matches: [VOYAGE, HARBOUR] }), apply: () => answer(200, APPLIED) })
+    const { onApplied } = mountPanel()
+    await userEvent.click(searchButton)
+    await expect.element(matches.nth(0).getByText('Open Library', { exact: true })).toBeVisible()
+    await expect.element(matches.nth(1).getByText('Google Books', { exact: true })).toBeVisible()
+    await userEvent.click(panel.getByRole('button', { name: 'Use this match for The Harbour Year' }))
+    await expect.poll(() => onApplied.mock.calls).toEqual([[APPLIED]])
+    expect(sentTo(APPLY_URL)).toEqual([
+      { source: 'google-books', volume: 's1gVAAAAYAAJ', useCover: true, useDescription: true },
+    ])
   })
 
   it('shows the match being applied, and holds the others until it’s done', async () => {
