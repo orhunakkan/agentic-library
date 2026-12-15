@@ -1,7 +1,7 @@
 import { Menu } from '@base-ui/react/menu'
 import { useLingui } from '@lingui/react/macro'
 import { Ellipsis } from 'lucide-react'
-import { menuItem, menuPopup } from '~/client/components/menu-styles'
+import { menuItem, narrowMenuPopup } from '~/client/components/menu-styles'
 import { cn } from '~/client/lib/cn'
 import type { RowAction } from '~/shared/admin/users'
 import { ACTION_LABELS } from './admin-client'
@@ -32,7 +32,7 @@ export function UserActionsMenu({
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner side="bottom" align="end" sideOffset={6} collisionPadding={12} className="z-[100]">
-          <Menu.Popup aria-label={label} className={cn(menuPopup, 'w-[min(240px,calc(100vw-24px))]')}>
+          <Menu.Popup aria-label={label} className={narrowMenuPopup}>
             {actions.map((action) => (
               <Menu.Item
                 key={action}

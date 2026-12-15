@@ -4,10 +4,9 @@ import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { ArrowDown, ArrowUp, Check, LayoutTemplate, Trash2 } from 'lucide-react'
 import { useId, useState } from 'react'
-import { menuItem, menuPopup } from '~/client/components/menu-styles'
+import { menuItem, narrowMenuPopup } from '~/client/components/menu-styles'
 import { Button } from '~/client/features/account/ui'
 import { DialogTitle, Modal } from '~/client/features/admin/ConfirmDialog'
-import { cn } from '~/client/lib/cn'
 import { PAGE_TEMPLATES, type PageTemplate } from '~/shared/notes/templates'
 
 const ICON_BUTTON =
@@ -40,7 +39,7 @@ function TemplateMenu({
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner side="bottom" align="end" sideOffset={4} collisionPadding={12} className="z-[100]">
-          <Menu.Popup aria-label={label} className={cn(menuPopup, 'w-[min(200px,calc(100vw-24px))]')}>
+          <Menu.Popup aria-label={label} className={narrowMenuPopup}>
             <Menu.RadioGroup value={template} onValueChange={onTemplate}>
               {PAGE_TEMPLATES.map((choice) => (
                 <Menu.RadioItem
