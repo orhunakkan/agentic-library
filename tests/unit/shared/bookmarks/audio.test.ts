@@ -23,6 +23,7 @@ const place = (position: number, start = 0) => ({
 
 const voice = (id: string, at: [number, number] | null, createdAt = '2026-11-05T10:00:00Z'): VoiceBookmarkView => ({
   kind: 'voice',
+  note: null,
   id,
   status: at ? 'ok' : 'missing',
   opening: id,
@@ -32,6 +33,7 @@ const voice = (id: string, at: [number, number] | null, createdAt = '2026-11-05T
 
 const episode = (id: string, at: [number, number] | null, createdAt = '2026-11-05T10:00:00Z'): EpisodeBookmarkView => ({
   kind: 'episode',
+  note: null,
   id,
   status: at ? 'ok' : 'missing',
   positionMs: at?.[1] ?? 5000,

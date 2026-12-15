@@ -13,6 +13,14 @@ export function createAudioBookmark(
   return postChange('/account/bookmarks/audio/new', request, createdOf<AudioBookmarkView>)
 }
 
+const bookmarkOf = (body: Record<string, unknown>) =>
+  body.bookmark && typeof body.bookmark === 'object' ? (body.bookmark as AudioBookmarkView) : undefined
+
+/** Sets the bookmark's note, or clears it with null. */
+export function setAudioBookmarkNote(id: string, note: string | null): Promise<BookmarkResult<AudioBookmarkView>> {
+  return postChange(`/account/bookmarks/audio/${encodeURIComponent(id)}`, { intent: 'note', note }, bookmarkOf)
+}
+
 export function deleteAudioBookmark(id: string): Promise<BookmarkResult<true>> {
   return postChange(`/account/bookmarks/audio/${encodeURIComponent(id)}`, { intent: 'delete' }, deletedOf)
 }

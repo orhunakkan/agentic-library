@@ -232,6 +232,7 @@ const rows = (): AccountRows => ({
       chapter: null,
       page: null,
       text: null,
+      note: 'Ask Sam.',
       createdAt: at(13),
     },
   ],
@@ -758,8 +759,10 @@ describe('toAccountExport', () => {
       'chapter',
       'page',
       'text',
+      'note',
       'createdAt',
     ])
+    expect(out.audioBookmarks[0]?.note).toBe('Ask Sam.')
     expect(keysOf(out.readingPlaces[0])).toEqual(['book', 'chapter', 'page', 'at', 'device'])
     expect(out.koreaderFiles).toEqual([
       {

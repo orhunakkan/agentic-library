@@ -6,6 +6,7 @@ import {
   type Entry,
   itemsUnder,
   type NamedLoadAnswer,
+  type NoExtra,
   OptimisticCollection,
 } from '~/client/lib/optimistic-collection'
 import {
@@ -58,9 +59,13 @@ export const AUDIO_PROBLEM_TEXT: Record<BookmarkProblem, MessageDescriptor> = {
 
 export type AudioLoadAnswer = NamedLoadAnswer<'bookmarks', AudioBookmarkView>
 
+/** The one thing that can change about a listening bookmark. */
+export type AudioBookmarkChange = { note: string | null }
+
 export interface AudioDeps {
   load: (book: string) => Promise<AudioLoadAnswer>
   create: (request: AudioBookmarkRequest) => Promise<BookmarkResult<{ bookmark: AudioBookmarkView; created: boolean }>>
+  update: (id: string, change: AudioBookmarkChange) => Promise<BookmarkResult<AudioBookmarkView>>
   remove: (id: string) => Promise<BookmarkResult<true>>
   /** Shows a toast in the page's language. */
   toast: (message: MessageDescriptor) => void
@@ -72,7 +77,13 @@ const ordered = (items: readonly AudioBookmarkItem[]) => [
 ]
 
 /** The reader's audio bookmarks in one book. */
-export class AudioBookmarkList extends OptimisticCollection<AudioBookmarkView, NewAudioBookmark, BookmarkProblem> {
+export class AudioBookmarkList extends OptimisticCollection<
+  AudioBookmarkView,
+  NewAudioBookmark,
+  BookmarkProblem,
+  NoExtra,
+  AudioBookmarkChange
+> {
   constructor(
     book: string,
     private readonly deps: AudioDeps,
@@ -86,9 +97,16 @@ export class AudioBookmarkList extends OptimisticCollection<AudioBookmarkView, N
           if (result.ok) return { ok: true, value: result.value.bookmark }
           return { ok: false, problem: result.problem === 'not_found' ? 'failed' : result.problem }
         },
+        update: deps.update,
         remove: deps.remove,
         removed: () => deps.toast(msg`Bookmark removed`),
-        draft: (input, key) => ({ ...input.view, id: key, status: 'ok', createdAt: new Date().toISOString() }),
+        draft: (input, key) => ({
+          ...input.view,
+          id: key,
+          status: 'ok',
+          note: null,
+          createdAt: new Date().toISOString(),
+        }),
         refused: (problem) => deps.toast(AUDIO_PROBLEM_TEXT[problem]),
         order: ordered,
       },
@@ -110,6 +128,13 @@ export class AudioBookmarkList extends OptimisticCollection<AudioBookmarkView, N
     const { label } = input
     this.deps.toast(msg`Moment bookmarked · ${label}`)
     await saved
+  }
+
+  /** Shows the note at once and says when it is kept; an empty one clears it. True when the server kept it. */
+  async saveNote(key: string, note: string): Promise<boolean> {
+    const kept = await this.update(key, { note: note.trim() || null })
+    if (kept) this.deps.toast(msg`Note saved`)
+    return kept
   }
 }
 

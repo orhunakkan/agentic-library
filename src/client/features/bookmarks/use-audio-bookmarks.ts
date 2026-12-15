@@ -15,6 +15,7 @@ let toastNow: (message: MessageDescriptor) => void = () => {}
 const registry = new AudioBookmarkRegistry({
   load: (slug) => getAudioBookmarks({ data: { book: slug } }),
   create: client.createAudioBookmark,
+  update: (id, { note }) => client.setAudioBookmarkNote(id, note),
   remove: client.deleteAudioBookmark,
   toast: (message) => toastNow(message),
 })
@@ -43,9 +44,10 @@ export function useAudioBookmarks(book: string) {
 
   const add = useCallback((input: NewAudioBookmark) => void list.bookmark(input), [list])
   const remove = useCallback((key: string) => void list.remove(key), [list])
+  const setNote = useCallback((key: string, note: string) => list.saveNote(key, note), [list])
   const retry = useCallback(() => list.retry(), [list])
 
-  return { book, state: snapshot.state, items: snapshot.items, add, remove, retry }
+  return { book, state: snapshot.state, items: snapshot.items, add, remove, setNote, retry }
 }
 
 export type AudioBookmarksApi = ReturnType<typeof useAudioBookmarks>

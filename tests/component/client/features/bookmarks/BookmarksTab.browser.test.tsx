@@ -50,9 +50,11 @@ const VOICE: AudioBookmarkItem = {
   status: 'ok',
   opening: 'Óƒ ţĥé ţéхţ',
   place: { ...place('/read/essays/history/3'), start: 12 },
+  note: null,
   createdAt: '2026-11-01T10:00:00.000Z',
 }
 const VOICE_GONE: AudioBookmarkItem = { ...VOICE, key: 'v-2', id: 'v-2', status: 'missing', place: null }
+const VOICE_NOTED: AudioBookmarkItem = { ...VOICE, key: 'v-3', id: 'v-3', note: 'Ŵĥŷ şĥé ĺéƒţ' }
 
 const pages = (items: BookmarkItem[], state: BookmarksApi['state'] = 'ready'): BookmarksApi => ({
   state,
@@ -68,6 +70,7 @@ const voices = (items: AudioBookmarkItem[]): AudioBookmarksApi => ({
   items,
   add: vi.fn(),
   remove: vi.fn(),
+  setNote: vi.fn(),
   retry: vi.fn(),
 })
 
@@ -89,6 +92,7 @@ const STATES: TabState[] = [
     'with page and listening bookmarks, some no longer found',
     { items: [PAGE, ELSEWHERE, GONE], audio: [VOICE, VOICE_GONE] },
   ],
+  ['with a note on a listening bookmark', { audio: [VOICE_NOTED] }],
   ['offline, with changes saved later', { items: [PAGE], savedLater: true }],
   ['offline with no bookmarks, with changes saved later', { savedLater: true }],
   ['signed out', { state: 'signed_out' }],
@@ -124,6 +128,16 @@ describe('BookmarksTab', () => {
     await expect.poll(() => page.getByTestId('bookmark-item').elements().length).toBe(3)
     await expect.poll(() => page.getByTestId('bookmark-listening-item').elements().length).toBe(2)
     await expectNoAxeViolations(document.body)
+  })
+})
+
+describe('a read-aloud bookmark’s note', () => {
+  it('shows under the bookmark, with nothing to edit it, and not where there is none', async () => {
+    await mountTab({ audio: [{ ...VOICE, note: 'Ask Sam.\nThen Ada.' }, VOICE_GONE] }, 'en')
+    const item = page.getByTestId('bookmark-listening-item').first()
+    await expect.element(item.getByTestId('bookmark-listening-note')).toMatchTextContent('Ask Sam.')
+    expect(page.getByTestId('bookmark-listening-note').elements()).toHaveLength(1)
+    expect(page.getByRole('button', { name: /note/i }).query()).toBeNull()
   })
 })
 

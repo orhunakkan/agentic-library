@@ -22,6 +22,7 @@ export function toAudioBookmarkView(
       episode: episode
         ? { id: episode.id, number: episode.number, title: episode.title, durationMs: episode.durationMs }
         : null,
+      note: row.note,
       createdAt,
     }
   }
@@ -33,6 +34,7 @@ export function toAudioBookmarkView(
     status: page && found.status !== 'missing' ? found.status : 'missing',
     opening: row.exact.replace(/\s+/g, ' ').trim(),
     place: page && found.status !== 'missing' ? { ...bookmarkPlace(page, found.pageIndex), start: found.start } : null,
+    note: row.note,
     createdAt,
   }
 }

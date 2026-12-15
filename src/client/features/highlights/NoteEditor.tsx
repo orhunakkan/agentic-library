@@ -21,18 +21,39 @@ export function useFocusOnOpen(
   }, [])
 }
 
+/** The editor's colours, as `CardEditor`'s: the app's own pages', or the reader's, which follow its theme. */
+const LOOKS = {
+  page: {
+    field: 'border-line bg-page text-ink focus:border-accent',
+    save: 'bg-accent-fill text-on-accent',
+    cancel: 'text-ink hover:bg-panel/60',
+    count: 'text-muted',
+    over: 'text-red-700 dark:text-red-300',
+  },
+  reader: {
+    field: 'border-r-line bg-r-paper text-r-ink focus:border-r-accent/70',
+    save: 'bg-r-accent text-r-paper',
+    cancel: 'text-r-muted hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink',
+    count: 'text-r-muted',
+    over: 'text-r-emph',
+  },
+} as const
+
 export function NoteEditor({
   initial,
+  look = 'reader',
   autoFocus,
   onSave,
   onCancel,
 }: {
   initial: string
+  look?: keyof typeof LOOKS
   autoFocus: boolean
   onSave: (note: string) => Promise<boolean>
   onCancel: () => void
 }) {
   const { t, i18n } = useLingui()
+  const classes = LOOKS[look]
   const id = useId()
   const box = useRef<HTMLTextAreaElement>(null)
   const [text, setText] = useState(initial)
@@ -85,7 +106,7 @@ export function NoteEditor({
           }
         }}
         aria-describedby={count >= NOTE_COUNT_FROM ? `${id}-count` : undefined}
-        className="block w-full resize-none rounded-lg border border-r-line bg-r-paper px-3 py-2 font-sans text-[14px] leading-[22px] text-r-ink outline-none focus:border-r-accent/70"
+        className={`block w-full resize-none rounded-lg border px-3 py-2 font-sans text-[14px] leading-[22px] outline-none ${classes.field}`}
       />
       <div className="flex items-center gap-2">
         <button
@@ -93,7 +114,7 @@ export function NoteEditor({
           data-testid="note-save"
           onClick={() => void save()}
           disabled={saving || over}
-          className="inline-flex h-9 items-center rounded-full bg-r-accent px-4 text-[13px] font-semibold text-r-paper transition hover:brightness-105 disabled:opacity-50"
+          className={`inline-flex h-9 items-center rounded-full px-4 text-[13px] font-semibold transition hover:brightness-105 disabled:opacity-50 ${classes.save}`}
         >
           {t`Save`}
         </button>
@@ -101,7 +122,7 @@ export function NoteEditor({
           type="button"
           data-testid="note-cancel"
           onClick={onCancel}
-          className="inline-flex h-9 items-center rounded-full px-3 text-[13px] text-r-muted transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink"
+          className={`inline-flex h-9 items-center rounded-full px-3 text-[13px] transition ${classes.cancel}`}
         >
           {t`Cancel`}
         </button>
@@ -109,7 +130,7 @@ export function NoteEditor({
           <p
             id={`${id}-count`}
             data-testid="note-count"
-            className={over ? 'ml-auto text-[12px] text-r-emph' : 'ml-auto text-[12px] text-r-muted'}
+            className={`ml-auto text-[12px] ${over ? classes.over : classes.count}`}
           >
             {t`${typed} / ${limit}`}
           </p>

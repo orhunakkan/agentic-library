@@ -11,6 +11,7 @@ import {
   deleteAudioBookmark,
   listAudioForBook,
   type NewAudioBookmark,
+  setAudioBookmarkNote,
 } from '~/server/bookmarks/audio-store'
 import { toAudioBookmarkViews } from '~/server/bookmarks/audio-view'
 import { getConfig } from '~/server/config'
@@ -36,6 +37,7 @@ import {
   momentAnchor,
 } from '~/shared/bookmarks/audio'
 import type { ChapterBook } from '~/shared/content/schema'
+import { MAX_NOTE } from '~/shared/highlights/limits'
 import { bookPages } from '~/shared/highlights/page-text'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { readyAudiobook } from '../../../support/server/audiobooks'
@@ -139,6 +141,16 @@ describe('the audio_bookmarks table', () => {
     await insertVoice('pride-and-prejudice', null)
     await insertVoice(null, book.userBookId)
   })
+
+  it('holds no note until one is set, and then one to 5,000 characters', async () => {
+    const user = await newUser()
+    const { row } = await created(user.id, PRIDE, voice())
+    expect(row.note).toBeNull()
+    const set = (note: string) => raw`update audio_bookmarks set note = ${note} where id = ${row.id}`
+    await expect(set('')).rejects.toThrow(/check/)
+    await expect(set('😀'.repeat(MAX_NOTE + 1))).rejects.toThrow(/check/)
+    await set('😀'.repeat(MAX_NOTE))
+  })
 })
 
 describe('the store', () => {
@@ -208,6 +220,24 @@ describe('the store', () => {
     expect(await deleteAudioBookmark(db(), alice.id, 'not-a-uuid')).toBe(false)
     expect(await deleteAudioBookmark(db(), alice.id, mine.row.id)).toBe(true)
     expect(await deleteAudioBookmark(db(), alice.id, mine.row.id)).toBe(false)
+  })
+
+  it('sets, changes and clears a note on the reader’s own bookmark, answering it with its book', async () => {
+    const alice = await newUser()
+    const bob = await newUser()
+    const { row } = await created(alice.id, PROPHET, episode())
+    expect(await setAudioBookmarkNote(db(), alice.id, row.id, 'Ask Sam.')).toEqual({
+      row: { ...row, note: 'Ask Sam.' },
+      ref: PROPHET,
+    })
+    expect(await setAudioBookmarkNote(db(), bob.id, row.id, 'Mine now')).toBeNull()
+    expect(await setAudioBookmarkNote(db(), alice.id, 'not-a-uuid', 'x')).toBeNull()
+    expect((await listAudioForBook(db(), alice.id, PROPHET)).map((b) => b.note)).toEqual(['Ask Sam.'])
+    expect((await setAudioBookmarkNote(db(), alice.id, row.id, null))?.row.note).toBeNull()
+
+    const book = await privateBook(alice.id)
+    const own = await created(alice.id, book, voice({ chapter: 'only', page: 1, start: 0 }))
+    expect((await setAudioBookmarkNote(db(), alice.id, own.row.id, 'x'))?.ref).toEqual(book)
   })
 
   it('refuses one on a private book that is still uploading', async () => {
@@ -358,6 +388,60 @@ describe('the endpoints', () => {
     const deleted = await remove(cookie, bookmark.id)
     expect([deleted.status, await deleted.json()]).toEqual([200, { ok: true }])
     expect(await answer(await remove(cookie, bookmark.id))).toEqual([404, 'not_found'])
+  })
+
+  it('sets, edits and clears a note, answering the whole bookmark, for both kinds', async () => {
+    const { user, cookie } = await signedIn()
+    const note = (id: string, text: string | null) => remove(cookie, id, { intent: 'note', note: text })
+    const voiceMark = await bookmarkOf(await create(cookie, voiceBody()))
+    const episodeMark = await bookmarkOf(await create(cookie, episodeBody()))
+    const privateMark = await bookmarkOf(
+      await create(
+        cookie,
+        episodeBody({
+          book: privateBookSlug(await readyAudiobook(raw, user.id, [60_000])),
+          episode: '1',
+          positionMs: 5000,
+        }),
+      ),
+    )
+    for (const bookmark of [voiceMark, episodeMark, privateMark]) {
+      expect(bookmark.note).toBeNull()
+      const set = await note(bookmark.id, '  Ask Sam. ')
+      expect([set.status, await bookmarkOf(set)]).toEqual([200, { ...bookmark, note: 'Ask Sam.' }])
+      expect(await bookmarkOf(await note(bookmark.id, 'Ask Ada.'))).toEqual({ ...bookmark, note: 'Ask Ada.' })
+      expect(await bookmarkOf(await note(bookmark.id, ''))).toEqual(bookmark)
+    }
+    await note(voiceMark.id, 'Kept')
+    const state = await audioBookmarksState(
+      new Request(`${origin}/read/pride-and-prejudice`, { headers: { cookie } }),
+      'pride-and-prejudice',
+    )
+    expect(state).toMatchObject({ state: 'ready', bookmarks: [{ id: voiceMark.id, note: 'Kept' }] })
+  })
+
+  it('takes a note of 5,000 four-byte characters, and not one more', async () => {
+    const { cookie } = await signedIn()
+    const { id } = await bookmarkOf(await create(cookie, episodeBody()))
+    const longest = '😀'.repeat(MAX_NOTE)
+    const set = await remove(cookie, id, { intent: 'note', note: longest })
+    expect([set.status, (await bookmarkOf(set)).note]).toEqual([200, longest])
+    expect(await answer(await remove(cookie, id, { intent: 'note', note: `${longest}!` }))).toEqual([400, 'invalid'])
+  })
+
+  it('answers 404 to a note on another reader’s bookmark, or on one whose book no longer opens', async () => {
+    const alice = await signedIn()
+    const bob = await signedIn()
+    const { id } = await bookmarkOf(await create(alice.cookie, episodeBody()))
+    expect(await answer(await remove(bob.cookie, id, { intent: 'note', note: 'Mine now' }))).toEqual([404, 'not_found'])
+    expect((await listAudioForBook(db(), alice.user.id, PROPHET)).map((b) => b.note)).toEqual([null])
+    const [gone] = await raw<{ id: string }[]>`
+      insert into audio_bookmarks (user_id, book_slug, kind, episode, position_ms)
+      values (${alice.user.id}, 'no-such-book', 'episode', 'ep_1', 0) returning id`
+    expect(await answer(await remove(alice.cookie, gone?.id ?? '', { intent: 'note', note: 'x' }))).toEqual([
+      404,
+      'not_found',
+    ])
   })
 
   it('bookmarks an episode at the whole second, idempotently', async () => {

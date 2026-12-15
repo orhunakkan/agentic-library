@@ -238,6 +238,7 @@ export interface AccountRows {
     chapter: string | null
     page: number | null
     text: string | null
+    note: string | null
     createdAt: Date
   })[]
   readingPlaces: (BookKey & { chapter: string | null; page: number; at: Date; device: string })[]
@@ -602,6 +603,7 @@ export function toAccountExport(
       chapter: audioBookmark.chapter,
       page: audioBookmark.page,
       text: audioBookmark.text,
+      note: audioBookmark.note,
       createdAt: iso(audioBookmark.createdAt),
     })),
     readingPlaces: rows.readingPlaces.map((readingPlace) => ({

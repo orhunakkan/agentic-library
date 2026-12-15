@@ -42,6 +42,17 @@ exports[`the Bookmarks tab’s text > reads in English as it did before translat
 ]
 `;
 
+exports[`the Bookmarks tab’s text > reads in English as it did before translation: with a note on a listening bookmark 1`] = `
+[
+  "1. ĤíšţóŕýĆĥ. 1 · ṕ. 2ListeningÓƒ ţĥé ţéхţ…",
+  "Note: Ŵĥŷ şĥé ĺéƒţ",
+  "Play from here, Ćĥ. 1 · ṕ. 2",
+  "Play from here",
+  "Remove bookmark, Ćĥ. 1 · ṕ. 2",
+  "Remove bookmark",
+]
+`;
+
 exports[`the Bookmarks tab’s text > reads in English as it did before translation: with no bookmarks 1`] = `
 [
   "No bookmarks yet. Press the ribbon at the top of a page to bookmark it, or Bookmark in the player to mark a moment while listening.",

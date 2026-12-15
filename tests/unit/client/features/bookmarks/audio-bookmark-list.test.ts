@@ -32,6 +32,7 @@ const saved = (n: number, page: number, start = 0): VoiceBookmarkView => ({
   status: 'ok',
   opening: `Sentence ${n}`,
   place: place(page, start),
+  note: null,
   createdAt: `2026-11-05T10:0${n}:00.000Z`,
 })
 
@@ -46,6 +47,7 @@ function setup(answer: AudioLoadAnswer = { state: 'ready', bookmarks: [] }, over
   const deps: AudioDeps = {
     load: vi.fn(async () => answer),
     create: vi.fn(async () => ({ ok: true as const, value: { bookmark: saved(9, 2, 50), created: true } })),
+    update: vi.fn(async (id: string, { note }) => ({ ok: true as const, value: { ...saved(1, 2), id, note } })),
     remove: vi.fn(async () => ({ ok: true as const, value: true as const })),
     toast: (message) => toasts.push(english._(message)),
     ...over,
@@ -246,11 +248,58 @@ describe('AudioBookmarkList, remove', () => {
   })
 })
 
+describe('AudioBookmarkList, notes', () => {
+  it('shows a note at once, trimmed, and says it was saved once the server keeps it', async () => {
+    const answer = Promise.withResolvers<Awaited<ReturnType<AudioDeps['update']>>>()
+    const { list, deps, snap, toasts } = setup(
+      { state: 'ready', bookmarks: [saved(1, 2)] },
+      { update: vi.fn(() => answer.promise) },
+    )
+    await list.load()
+    const saving = list.saveNote(ID(1), '  Ask Sam. ')
+    expect(snap().items[0]?.note).toBe('Ask Sam.')
+    expect(toasts).toEqual([])
+    answer.resolve({ ok: true, value: { ...saved(1, 2), note: 'Ask Sam.' } })
+    expect(await saving).toBe(true)
+    expect(deps.update).toHaveBeenCalledWith(ID(1), { note: 'Ask Sam.' })
+    expect(snap().items[0]).toMatchObject({ note: 'Ask Sam.', pending: false })
+    expect(toasts).toEqual(['Note saved'])
+  })
+
+  it('clears the note when it is saved empty', async () => {
+    const { list, deps, snap } = setup({ state: 'ready', bookmarks: [{ ...saved(1, 2), note: 'Old' }] })
+    await list.load()
+    expect(await list.saveNote(ID(1), '  ')).toBe(true)
+    expect(deps.update).toHaveBeenCalledWith(ID(1), { note: null })
+    expect(snap().items[0]?.note).toBeNull()
+  })
+
+  it('puts the old note back when the new one is refused, and says why', async () => {
+    const { list, snap, toasts } = setup(
+      { state: 'ready', bookmarks: [{ ...saved(1, 2), note: 'Old' }] },
+      { update: vi.fn(async () => ({ ok: false as const, problem: 'failed' as const })) },
+    )
+    await list.load()
+    expect(await list.saveNote(ID(1), 'New')).toBe(false)
+    expect(snap().items[0]?.note).toBe('Old')
+    expect(toasts).toEqual([english._(AUDIO_PROBLEM_TEXT.failed)])
+  })
+
+  it('gives a moment just bookmarked no note', async () => {
+    const created = Promise.withResolvers<Awaited<ReturnType<AudioDeps['create']>>>()
+    const { list, snap } = setup(undefined, { create: vi.fn(() => created.promise) })
+    await list.load()
+    void list.bookmark(moment(2, 50))
+    expect(snap().items[0]).toMatchObject({ pending: true, note: null })
+  })
+})
+
 describe('AudioBookmarkRegistry', () => {
   function registry() {
     const deps: AudioDeps = {
       load: vi.fn(async (book: string) => ({ state: 'ready' as const, bookmarks: book === 'a' ? [saved(1, 2)] : [] })),
       create: vi.fn(async () => ({ ok: true as const, value: { bookmark: saved(9, 2, 50), created: true } })),
+      update: vi.fn(async () => ({ ok: true as const, value: saved(1, 2) })),
       remove: vi.fn(async () => ({ ok: true as const, value: true as const })),
       toast: () => {},
     }

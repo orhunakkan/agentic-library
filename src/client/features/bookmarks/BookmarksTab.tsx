@@ -230,46 +230,57 @@ function VoiceEntry({
     <li
       data-testid="bookmark-listening-item"
       data-key={item.key}
-      className="flex items-start gap-1 rounded-xl border border-r-line bg-r-paper py-1.5 pr-1 pl-1.5"
+      className="rounded-xl border border-r-line bg-r-paper py-1.5 pr-1 pl-1.5"
     >
-      <PageLink
-        itemKey={item.key}
-        place={place}
-        opening={item.opening}
-        current={current}
-        tag={
-          <span className="inline-flex items-center gap-1 text-[12px] font-medium text-r-muted">
-            <Headphones className="size-3" aria-hidden />
-            <Trans>Listening</Trans>
-          </span>
-        }
-        onNavigate={onNavigate}
-      />
-      {place && canPlay && (
+      <div className="flex items-start gap-1">
+        <PageLink
+          itemKey={item.key}
+          place={place}
+          opening={item.opening}
+          current={current}
+          tag={
+            <span className="inline-flex items-center gap-1 text-[12px] font-medium text-r-muted">
+              <Headphones className="size-3" aria-hidden />
+              <Trans>Listening</Trans>
+            </span>
+          }
+          onNavigate={onNavigate}
+        />
+        {place && canPlay && (
+          <button
+            type="button"
+            data-testid="bookmark-play"
+            data-key={item.key}
+            onClick={play}
+            disabled={item.pending}
+            aria-label={t`Play from here, ${label}`}
+            title={t`Play from here`}
+            className={iconButton}
+          >
+            <Play className="size-4" aria-hidden />
+          </button>
+        )}
         <button
           type="button"
-          data-testid="bookmark-play"
+          data-testid="bookmark-remove"
           data-key={item.key}
-          onClick={play}
-          disabled={item.pending}
-          aria-label={t`Play from here, ${label}`}
-          title={t`Play from here`}
+          onClick={() => audio?.remove(item.key)}
+          aria-label={label ? t`Remove bookmark, ${label}` : t`Remove bookmark`}
+          title={t`Remove bookmark`}
           className={iconButton}
         >
-          <Play className="size-4" aria-hidden />
+          <X className="size-4" aria-hidden />
         </button>
+      </div>
+      {item.note && (
+        <p
+          data-testid="bookmark-listening-note"
+          className="px-1.5 pt-0.5 pb-1 text-[13.5px] leading-relaxed whitespace-pre-line text-r-muted [overflow-wrap:anywhere]"
+        >
+          <span className="sr-only">{t`Note:`} </span>
+          {item.note}
+        </p>
       )}
-      <button
-        type="button"
-        data-testid="bookmark-remove"
-        data-key={item.key}
-        onClick={() => audio?.remove(item.key)}
-        aria-label={label ? t`Remove bookmark, ${label}` : t`Remove bookmark`}
-        title={t`Remove bookmark`}
-        className={iconButton}
-      >
-        <X className="size-4" aria-hidden />
-      </button>
     </li>
   )
 }

@@ -112,8 +112,8 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
     values (${userId}, ${bookId}, 0, ${'a'.repeat(64)}, 'claude-haiku-5-5',
       ${raw.json([{ name: `${mark} name`, kind: 'person', aliases: [], note: `${mark} note` }])}, 1200, 90)`
   await raw`
-    insert into audio_bookmarks (user_id, book_slug, kind, episode, position_ms)
-    values (${userId}, 'fixture-audio-book', 'episode', 'episode-1', 61000)`
+    insert into audio_bookmarks (user_id, book_slug, kind, episode, position_ms, note)
+    values (${userId}, 'fixture-audio-book', 'episode', 'episode-1', 61000, ${`${mark} listening note`})`
   await raw`
     insert into reading_places (user_id, book_slug, chapter, page, at, device)
     values (${userId}, 'pride-and-prejudice', 'chapter-1', 3, now(), 'Safari on Mac')`

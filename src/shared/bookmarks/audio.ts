@@ -21,6 +21,7 @@ export type AudioBookmarkView =
       status: 'ok' | 'moved' | 'missing'
       opening: string
       place: VoicePlace | null
+      note: string | null
       createdAt: string
     }
   | {
@@ -29,6 +30,7 @@ export type AudioBookmarkView =
       status: 'ok' | 'missing'
       positionMs: number
       episode: EpisodeRef | null
+      note: string | null
       createdAt: string
     }
 

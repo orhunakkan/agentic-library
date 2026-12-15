@@ -317,6 +317,7 @@ describe('moving within what plays', () => {
     t.playAudiobook()
     t.player.playBookmark({
       kind: 'episode',
+      note: null,
       id: 'b',
       status: 'ok',
       positionMs: 60_000,
@@ -336,7 +337,7 @@ describe('moving within what plays', () => {
       position: 0,
       start: 0,
     }
-    t.player.playBookmark({ kind: 'voice', id: 'v', status: 'ok', opening: 'Three', place, createdAt: '' })
+    t.player.playBookmark({ kind: 'voice', id: 'v', status: 'ok', opening: 'Three', place, note: null, createdAt: '' })
     await flush()
     expect(t.player.state().readAloud).toMatchObject({ following: true, chapter: { index: 1 } })
     expect(t.said.at(-1)).toBe('Three.')

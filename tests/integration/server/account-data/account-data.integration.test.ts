@@ -190,7 +190,11 @@ describe('GET /account/export', () => {
         createdAt: expect.any(String),
       },
     ])
-    expect(data.audioBookmarks[0]).toMatchObject({ kind: 'episode', positionMs: 61000 })
+    expect(data.audioBookmarks[0]).toMatchObject({
+      kind: 'episode',
+      positionMs: 61000,
+      note: 'ada-mark listening note',
+    })
     expect(data.readingPlaces[0]).toMatchObject({ page: 3, device: 'Safari on Mac' })
     expect(data.listeningPlaces[0]).toMatchObject({ kind: 'voice', chapter: 'one' })
     expect(data.koreaderFiles).toEqual([

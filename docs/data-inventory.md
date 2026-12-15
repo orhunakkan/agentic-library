@@ -72,7 +72,7 @@ How to read the columns:
 | `reading_goals` | Daily reading goal in minutes, from a day | Yes | Until changed | Removed | Yes |
 | `reading_year_goals` | Yearly goal in books or hours | Yes | Until changed | Removed | Yes |
 | `bookmarks` | Bookmarks: the page and a short passage around it | Yes | Until removed | Removed | Yes |
-| `audio_bookmarks` | Bookmarks in an audiobook or narrated book | Yes | Until removed | Removed | Yes |
+| `audio_bookmarks` | Bookmarks in an audiobook or narrated book, with an optional note | Yes | Until removed | Removed | Yes |
 | `koreader_files` | For each imported EPUB or PDF, a fingerprint of the file (KOReader's partial MD5) and of its name, and the last place KOReader synced, with its device id | Yes | Until unlinked or the book is removed | Removed | Yes |
 | `shelves` | Shelves: name, and a smart shelf's rules | Yes | Until removed | Removed | Yes |
 | `shelf_books` | Which books are on which shelf | Yes | Until removed | Removed | Yes, with the shelves |

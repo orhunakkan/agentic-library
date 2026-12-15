@@ -1,9 +1,10 @@
 import type { AnyRouter } from '@tanstack/react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { ToastProvider } from '~/client/components/Toast'
 import { PlayerDock } from '~/client/features/player/PlayerDock'
 import { PlayerProvider, usePlayer } from '~/client/features/player/PlayerProvider'
+import appCss from '~/client/styles/app.css?inline'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import type { AudiobookPlayer } from '~/shared/content/private-book'
 import { EBOOK_ID, privateAudiobook } from '../../../../fixtures/private-books'
@@ -185,6 +186,7 @@ const SOME_BOOKMARKS = {
       status: 'ok',
       positionMs: 65_000,
       episode: { id: '1', number: 1, title: 'Đéƥàŕţũŕé', durationMs: 600_000 },
+      note: 'Ŵĥŷ şĥé ĺéƒţ',
       createdAt: '2026-12-01T10:00:00.000Z',
     },
     {
@@ -193,6 +195,7 @@ const SOME_BOOKMARKS = {
       status: 'missing',
       positionMs: 0,
       episode: null,
+      note: null,
       createdAt: '2026-12-01T11:00:00.000Z',
     },
   ],
@@ -212,6 +215,107 @@ async function expand() {
   await expect.element(page.getByTestId('player-sheet')).toBeVisible()
   await expect.element(page.getByTestId('player-dock')).not.toBeInTheDocument()
 }
+
+describe('a listening bookmark’s note', () => {
+  /** The server's side of bookmark b1: it keeps each note it is sent, unless `refuse` says not to. */
+  function serveNotes({ refuse = false } = {}) {
+    const [first] = SOME_BOOKMARKS.bookmarks
+    const sent: unknown[] = []
+    bookmarks.answer = { state: 'ready', bookmarks: [{ ...first, note: null }] }
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (String(input) !== '/account/bookmarks/audio/b1') throw new TypeError(`no answer for ${String(input)}`)
+      const body: { note: string | null } = JSON.parse(String(init?.body))
+      sent.push(body)
+      if (refuse) return Response.json({ error: 'failed' }, { status: 500 })
+      return Response.json({ bookmark: { ...first, note: body.note } })
+    })
+    return sent
+  }
+
+  const note = page.getByTestId('player-bookmark-note')
+  const box = page.getByRole('textbox', { name: 'Note' })
+  const add = page.getByRole('button', { name: 'Add note, Chapter 1 · 01:05' })
+  const edit = page.getByRole('button', { name: 'Edit note, Chapter 1 · 01:05' })
+
+  it('is added, shown, edited and cleared in the sheet', async () => {
+    const sent = serveNotes()
+    await openSheet(accented(undefined, 'b0000000-0000-4000-8000-000000000011'))
+    expect(note.query()).toBeNull()
+    await userEvent.click(add)
+    await expect.element(box).toHaveFocus()
+    await userEvent.keyboard('Ask Sam.')
+    await userEvent.click(page.getByRole('button', { name: 'Save' }))
+    await expect.element(note).toMatchTextContent('Ask Sam.')
+    expect(box.query()).toBeNull()
+    await expect.element(edit).toHaveFocus()
+
+    await userEvent.click(edit)
+    await expect.element(box).toHaveValue('Ask Sam.')
+    expect(note.query()).toBeNull()
+    await userEvent.fill(box, 'Ask Ada.')
+    await userEvent.click(page.getByRole('button', { name: 'Save' }))
+    await expect.element(note).toMatchTextContent('Ask Ada.')
+
+    await userEvent.click(edit)
+    await userEvent.clear(box)
+    await userEvent.click(page.getByRole('button', { name: 'Save' }))
+    await expect.element(add).toBeVisible()
+    expect(note.query()).toBeNull()
+    expect(sent).toEqual(['Ask Sam.', 'Ask Ada.', null].map((text) => ({ intent: 'note', note: text })))
+  })
+
+  it('takes spaces as typed, rather than pausing the book, and Escape closes only the editor', async () => {
+    serveNotes()
+    await openSheet(accented(undefined, 'b0000000-0000-4000-8000-000000000012'))
+    await userEvent.click(add)
+    await expect.element(box).toHaveFocus()
+    await userEvent.keyboard('a b')
+    await expect.element(box).toHaveValue('a b')
+    await expect.element(page.getByTestId('player-play')).toHaveAccessibleName('Pause')
+    await userEvent.keyboard('{Escape}')
+    await expect.element(box).not.toBeInTheDocument()
+    await expect.element(page.getByTestId('player-sheet')).toBeVisible()
+    await expect.element(add).toHaveFocus()
+  })
+
+  it('keeps the editor open, with what was typed, when the note is refused', async () => {
+    serveNotes({ refuse: true })
+    await openSheet(accented(undefined, 'b0000000-0000-4000-8000-000000000013'))
+    await userEvent.click(add)
+    await userEvent.fill(box, 'Ask Sam.')
+    await userEvent.click(page.getByRole('button', { name: 'Save' }))
+    await expect.element(page.getByRole('status')).toMatchTextContent('Couldn’t save that. Try again.')
+    await expect.element(box).toHaveValue('Ask Sam.')
+  })
+
+  it('can’t be added until the bookmark is saved', async () => {
+    serveNotes()
+    const created = Promise.withResolvers<Response>()
+    vi.mocked(fetch).mockReturnValue(created.promise)
+    bookmarks.answer = { state: 'ready', bookmarks: [] }
+    await openSheet(accented(undefined, 'b0000000-0000-4000-8000-000000000014'))
+    await userEvent.click(page.getByTestId('player-sheet').getByTestId('player-bookmark-moment'))
+    const pencil = page.getByTestId('player-bookmark-note-edit')
+    await expect.element(pencil).toBeDisabled()
+    created.resolve(Response.json({ bookmark: { ...SOME_BOOKMARKS.bookmarks[0], note: null } }, { status: 201 }))
+    await expect.element(pencil).toBeEnabled()
+  })
+
+  it('has no accessibility problems with its editor open, in the app’s own colours', async () => {
+    const style = document.createElement('style')
+    style.textContent = appCss
+    document.head.append(style)
+    onTestFinished(() => style.remove())
+    serveNotes()
+    await openSheet(accented(undefined, 'b0000000-0000-4000-8000-000000000015'))
+    await userEvent.click(add)
+    await expect.element(box).toHaveFocus()
+    const save = page.getByRole('button', { name: 'Save' }).element()
+    expect(getComputedStyle(save).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
+    await Promise.allSettled(document.getAnimations().map((animation) => animation.finished))
+    await expectNoAxeViolations(page.getByTestId('player-bookmark').element())
+  })
+})
 
 /**
  * Every state the audiobook player shows, for its text in English and in the pseudo-locale: the audiobook, the root

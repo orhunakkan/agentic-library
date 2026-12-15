@@ -225,8 +225,16 @@ describe('bookmarks', () => {
     position: 5,
     start: 140,
   }
-  const voiceMark = { kind: 'voice', id: 'v', status: 'ok', opening: 'Trust', place, createdAt: '' } as const
-  const episodeMark = { kind: 'episode', id: 'p', status: 'ok', positionMs: 60_000, createdAt: '' } as const
+  const voiceMark = {
+    kind: 'voice',
+    id: 'v',
+    status: 'ok',
+    opening: 'Trust',
+    place,
+    note: null,
+    createdAt: '',
+  } as const
+  const episodeMark = { kind: 'episode', id: 'p', status: 'ok', positionMs: 60_000, note: null, createdAt: '' } as const
   const ep = { id: 'e1', number: 1, title: 'The Coming', durationMs: 8 * 60_000 }
 
   it('shows the kind that is playing', () => {

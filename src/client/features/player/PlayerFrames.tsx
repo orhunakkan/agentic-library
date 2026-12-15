@@ -144,10 +144,15 @@ export function SheetFrame({
     minimizeRef.current?.focus()
     const onKey = (event: KeyboardEvent) => {
       if (document.querySelector('[role="menu"][data-open]')) return
+      const { target } = event
       if (event.key === 'Escape') setExpanded(false)
       else if (
         event.key === ' ' &&
-        !(event.target instanceof HTMLButtonElement || event.target instanceof HTMLInputElement)
+        !(
+          target instanceof HTMLButtonElement ||
+          target instanceof HTMLInputElement ||
+          target instanceof HTMLTextAreaElement
+        )
       ) {
         event.preventDefault()
         toggleRef.current()

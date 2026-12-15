@@ -327,10 +327,11 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
         chapter: string | null
         page: number | null
         exact: string | null
+        note: string | null
         created_at: Date
       }[]
     >`
-      select book_slug, user_book_id, kind, episode, position_ms, chapter, page, exact, created_at
+      select book_slug, user_book_id, kind, episode, position_ms, chapter, page, exact, note, created_at
       from audio_bookmarks where user_id = ${userId} order by created_at`,
     db<
       {
@@ -766,6 +767,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       chapter: audioBookmark.chapter,
       page: audioBookmark.page,
       text: audioBookmark.exact,
+      note: audioBookmark.note,
       createdAt: audioBookmark.created_at,
     })),
     readingPlaces: readingPlaces.map((readingPlace) => ({

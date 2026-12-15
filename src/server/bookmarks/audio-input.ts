@@ -1,6 +1,8 @@
 import { type PagePosition, parsePosition } from '~/shared/content/position'
 import { isBookSlug } from '../../shared/content/book-slug.ts'
 import { isInt, isObject, only } from '../../shared/lib/json-shape.ts'
+import { parseNote } from '../highlights/change.ts'
+import { parseBookmarkChange } from './input.ts'
 
 export type AudioBookmarkCreateInput =
   | { book: string; kind: 'voice'; position: PagePosition; offset: number }
@@ -27,4 +29,13 @@ export function parseAudioBookmarkCreate(value: unknown): AudioBookmarkCreateInp
   return null
 }
 
-export { parseBookmarkChange as parseAudioBookmarkChange } from './input.ts'
+/** A change to a listening bookmark: its note (null to clear it), or removing it. */
+export type AudioBookmarkChangeInput = { intent: 'delete' } | { intent: 'note'; note: string | null }
+
+export function parseAudioBookmarkChange(value: unknown): AudioBookmarkChangeInput | null {
+  if (!isObject(value) || value.intent !== 'note') return parseBookmarkChange(value)
+  if (!only(value, ['intent', 'note']) || value.note === undefined) return null
+  if (typeof value.note === 'string' && !value.note.isWellFormed()) return null
+  const note = parseNote(value.note)
+  return note === undefined ? null : { intent: 'note', note }
+}

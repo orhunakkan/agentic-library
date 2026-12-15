@@ -2,7 +2,7 @@ import '@tanstack/react-start/server-only'
 import { MAX_AUDIO_BOOKMARKS_PER_BOOK, MAX_AUDIO_BOOKMARKS_PER_USER } from '~/shared/bookmarks/audio'
 import { isUuid } from '../../shared/uuid.ts'
 import { type Capped, type CappedRaw, insertCapped, onBook } from '../books/book.ts'
-import type { BookRef } from '../books/ref.ts'
+import { type BookRef, bookOf } from '../books/ref.ts'
 import type { Db, Pool } from '../db.ts'
 
 export interface VoiceMoment {
@@ -24,7 +24,7 @@ export interface EpisodeMoment {
 
 export type NewAudioBookmark = VoiceMoment | EpisodeMoment
 
-export type AudioBookmarkRow = NewAudioBookmark & { id: string; createdAt: Date }
+export type AudioBookmarkRow = NewAudioBookmark & { id: string; note: string | null; createdAt: Date }
 
 const COLUMNS = [
   'id',
@@ -38,8 +38,11 @@ const COLUMNS = [
   'exact',
   'prefix',
   'suffix',
+  'note',
   'created_at',
 ] as const
+
+const WITH_BOOK = [...COLUMNS, 'book_slug', 'user_book_id'] as const
 
 type Raw = CappedRaw<'audio_bookmarks', (typeof COLUMNS)[number]>
 
@@ -50,6 +53,7 @@ function toRow(bookmark: Raw): AudioBookmarkRow {
       kind: 'episode',
       episode: bookmark.episode ?? '',
       positionMs: bookmark.position_ms ?? 0,
+      note: bookmark.note,
       createdAt: bookmark.created_at,
     }
   return {
@@ -62,6 +66,7 @@ function toRow(bookmark: Raw): AudioBookmarkRow {
     exact: bookmark.exact ?? '',
     prefix: bookmark.prefix ?? '',
     suffix: bookmark.suffix ?? '',
+    note: bookmark.note,
     createdAt: bookmark.created_at,
   }
 }
@@ -110,6 +115,23 @@ export async function listAudioForBook(db: Db, userId: number, book: BookRef): P
     where user_id = ${userId} and ${onBook(db, book)}
     order by created_at, id`
   return rows.map(toRow)
+}
+
+/**
+ * Sets the note on the reader's own bookmark, or clears it with null. Answers the row and the book it is in, which the
+ * row doesn't name; null when the reader has no such bookmark.
+ */
+export async function setAudioBookmarkNote(
+  db: Db,
+  userId: number,
+  id: string,
+  note: string | null,
+): Promise<{ row: AudioBookmarkRow; ref: BookRef } | null> {
+  if (!isUuid(id)) return null
+  const [changed] = await db<CappedRaw<'audio_bookmarks', (typeof WITH_BOOK)[number]>[]>`
+    update audio_bookmarks set note = ${note} where id = ${id} and user_id = ${userId}
+    returning ${db(WITH_BOOK)}`
+  return changed ? { row: toRow(changed), ref: bookOf(changed) } : null
 }
 
 export async function deleteAudioBookmark(db: Db, userId: number, id: string): Promise<boolean> {

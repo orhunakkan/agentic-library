@@ -45,7 +45,15 @@ const nextBook = () => `podcast-${++books}`
 const episodeOne: EpisodeRef = { id: 'ep1', number: 1, title: 'Pilot', durationMs: 1_800_000 }
 
 function moment(id: string, positionMs: number): AudioBookmarkView {
-  return { kind: 'episode', id, status: 'ok', positionMs, episode: episodeOne, createdAt: '2026-11-01T10:00:00.000Z' }
+  return {
+    kind: 'episode',
+    id,
+    status: 'ok',
+    positionMs,
+    episode: episodeOne,
+    note: null,
+    createdAt: '2026-11-01T10:00:00.000Z',
+  }
 }
 
 function newMoment(book: string, positionMs: number): NewAudioBookmark {

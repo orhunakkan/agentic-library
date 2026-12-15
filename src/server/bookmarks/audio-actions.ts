@@ -9,16 +9,23 @@ import type { AudioBook } from '~/shared/content/schema'
 import { type BookPage, pageIndexOf } from '~/shared/highlights/page-text'
 import { isUuid } from '../../shared/uuid.ts'
 import { noStoreJson } from '../auth.ts'
-import { openBook } from '../books/book.ts'
-import type { BookRef } from '../books/ref.ts'
+import { type Book, openBook } from '../books/book.ts'
+import { type BookRef, slugOf } from '../books/ref.ts'
 import type { Pool } from '../db.ts'
 import { signedInEndpoints, signedInRead } from '../signed-in.ts'
 import type { BookmarkErrorCode } from './actions.ts'
 import { type AudioBookmarkCreateInput, parseAudioBookmarkChange, parseAudioBookmarkCreate } from './audio-input.ts'
-import { createAudioBookmark, deleteAudioBookmark, listAudioForBook, type NewAudioBookmark } from './audio-store.ts'
+import {
+  createAudioBookmark,
+  deleteAudioBookmark,
+  listAudioForBook,
+  type NewAudioBookmark,
+  setAudioBookmarkNote,
+} from './audio-store.ts'
 import { toAudioBookmarkView, toAudioBookmarkViews } from './audio-view.ts'
 
-const MAX_BODY_BYTES = 2 * 1024
+/** A note of 5,000 characters can take 20,000 bytes, and more once JSON escapes it. */
+const MAX_BODY_BYTES = 32 * 1024
 
 const audioBookmarks = signedInEndpoints<BookmarkErrorCode>({ maxBytes: MAX_BODY_BYTES })
 const { fail } = audioBookmarks
@@ -51,6 +58,22 @@ async function momentFor(db: Pool, userId: number, input: AudioBookmarkCreateInp
   return { ok: true, ref: book.ref, moment, pages: [], audio }
 }
 
+/** What a book's listening bookmarks are shown with: its text's pages, and its recording. */
+interface Sources {
+  pages: readonly BookPage[]
+  audio: AudioBook | null
+}
+
+/** Null for an audiobook whose recording is gone. */
+async function sourcesOf(book: Book): Promise<Sources | null> {
+  if (book.format === 'audio') {
+    const audio = await book.audio()
+    return audio && { pages: [], audio }
+  }
+  const [pages, audio] = await Promise.all([book.pages(), book.ref.slug === null ? null : book.audio()])
+  return { pages, audio }
+}
+
 export const handleAudioBookmarkCreate = (request: Request) =>
   audioBookmarks.post(
     request,
@@ -75,8 +98,16 @@ export const handleAudioBookmarkChange = (request: Request, id: string) =>
       before: () => (isUuid(id) ? undefined : fail(404, 'not_found')),
       parse: parseAudioBookmarkChange,
     },
-    async ({ session, db }) =>
-      (await deleteAudioBookmark(db, session.userId, id)) ? noStoreJson(200, { ok: true }) : fail(404, 'not_found'),
+    async ({ session, db, input }) => {
+      const { userId } = session
+      if (input.intent === 'delete')
+        return (await deleteAudioBookmark(db, userId, id)) ? noStoreJson(200, { ok: true }) : fail(404, 'not_found')
+      const changed = await setAudioBookmarkNote(db, userId, id, input.note)
+      const book = changed && (await openBook(db, userId, slugOf(changed.ref)))
+      const sources = book && (await sourcesOf(book))
+      if (!changed || !sources) return fail(404, 'not_found')
+      return noStoreJson(200, { bookmark: toAudioBookmarkView(changed.row, sources.pages, sources.audio) })
+    },
   )
 
 export type AudioBookmarksState =
@@ -89,17 +120,8 @@ export function audioBookmarksState(request: Request, slug: string): Promise<Aud
   return signedInRead(request, 'audio bookmarks', async ({ session, db }) => {
     const book = await openBook(db, session.userId, slug)
     if (!book) return { state: 'not_found' }
-    if (book.format === 'audio') {
-      const audio = await book.audio()
-      if (!audio) return { state: 'not_found' }
-      const rows = await listAudioForBook(db, session.userId, book.ref)
-      return { state: 'ready', bookmarks: toAudioBookmarkViews(rows, [], audio) }
-    }
-    const [rows, audio, pages] = await Promise.all([
-      listAudioForBook(db, session.userId, book.ref),
-      book.ref.slug === null ? null : book.audio(),
-      book.pages(),
-    ])
-    return { state: 'ready', bookmarks: toAudioBookmarkViews(rows, pages, audio) }
+    const [rows, sources] = await Promise.all([listAudioForBook(db, session.userId, book.ref), sourcesOf(book)])
+    if (!sources) return { state: 'not_found' }
+    return { state: 'ready', bookmarks: toAudioBookmarkViews(rows, sources.pages, sources.audio) }
   })
 }

@@ -2,13 +2,14 @@ import type { I18n } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import { Link, useRouterState } from '@tanstack/react-router'
-import { X } from 'lucide-react'
-import { useEffect, useId, useRef } from 'react'
+import { Pencil, X } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
 import {
   type AudioBookmarkItem,
   type AudioBookmarksApi,
   useAudioBookmarks,
 } from '~/client/features/bookmarks/use-audio-bookmarks'
+import { NoteEditor } from '~/client/features/highlights/NoteEditor'
 import { formatClock } from '~/client/lib/format'
 import { pageLabelText } from '~/client/lib/page-label'
 import { bookmarkKind } from './now-playing'
@@ -159,11 +160,23 @@ function BookmarksBody({
   )
 }
 
+const iconButton =
+  'grid size-11 shrink-0 place-items-center rounded-full text-muted transition hover:bg-panel hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent'
+
 function Row({ item, api }: { item: AudioBookmarkItem; api: AudioBookmarksApi }) {
   const { t, i18n } = useLingui()
   const player = usePlayer()
   const label = momentLabel(item, i18n)
   const play = () => player.playBookmark(item)
+  const [editing, setEditing] = useState(false)
+  const pencil = useRef<HTMLButtonElement>(null)
+  /** Focus goes back to the pencil, which stays where the editor opened from. */
+  const closeEditor = () => {
+    setEditing(false)
+    pencil.current?.focus()
+  }
+  const addLabel = label ? t`Add note, ${label}` : t`Add note`
+  const editLabel = label ? t`Edit note, ${label}` : t`Edit note`
   const second =
     item.kind === 'voice'
       ? item.opening && <span className="mt-0.5 line-clamp-2 text-[14px] leading-snug text-body">{item.opening}…</span>
@@ -172,43 +185,83 @@ function Row({ item, api }: { item: AudioBookmarkItem; api: AudioBookmarksApi })
         )
   return (
     <li
-      className="flex items-start gap-1 rounded-2xl border border-line bg-surface py-1.5 pr-1 pl-1.5"
+      className="rounded-2xl border border-line bg-surface py-1.5 pr-1 pl-1.5"
       data-testid="player-bookmark"
       data-key={item.key}
     >
-      {label ? (
+      <div className="flex items-start gap-1">
+        {label ? (
+          <button
+            type="button"
+            onClick={play}
+            disabled={item.pending}
+            data-testid="player-bookmark-play"
+            data-key={item.key}
+            className="block min-h-11 min-w-0 flex-1 rounded-xl px-2 py-1 text-left transition hover:bg-panel disabled:opacity-70"
+          >
+            <span className="block text-[13px] font-semibold text-muted tabular">{label}</span>
+            {second}
+          </button>
+        ) : (
+          <div className="min-w-0 flex-1 px-2 py-1">
+            <span className="block line-clamp-2 text-[14px] leading-snug text-body">
+              {item.kind === 'voice' ? `${item.opening}…` : t`Episode removed`}
+            </span>
+            <p className="mt-1 text-[13px] text-muted" data-testid="player-bookmark-missing" data-key={item.key}>
+              {t`This part of the book changed, so the bookmark can’t play it.`}
+            </p>
+          </div>
+        )}
+        <button
+          ref={pencil}
+          type="button"
+          onClick={() => setEditing(true)}
+          disabled={item.pending}
+          aria-label={item.note ? editLabel : addLabel}
+          title={item.note ? t`Edit note` : t`Add note`}
+          data-testid="player-bookmark-note-edit"
+          data-key={item.key}
+          className={iconButton}
+        >
+          <Pencil className="size-4" aria-hidden />
+        </button>
         <button
           type="button"
-          onClick={play}
-          disabled={item.pending}
-          data-testid="player-bookmark-play"
+          onClick={() => api.remove(item.key)}
+          aria-label={label ? t`Remove bookmark, ${label}` : t`Remove bookmark`}
+          title={t`Remove bookmark`}
+          data-testid="player-bookmark-remove"
           data-key={item.key}
-          className="block min-h-11 min-w-0 flex-1 rounded-xl px-2 py-1 text-left transition hover:bg-panel disabled:opacity-70"
+          className={iconButton}
         >
-          <span className="block text-[13px] font-semibold text-muted tabular">{label}</span>
-          {second}
+          <X className="size-4" aria-hidden />
         </button>
-      ) : (
-        <div className="min-w-0 flex-1 px-2 py-1">
-          <span className="block line-clamp-2 text-[14px] leading-snug text-body">
-            {item.kind === 'voice' ? `${item.opening}…` : t`Episode removed`}
-          </span>
-          <p className="mt-1 text-[13px] text-muted" data-testid="player-bookmark-missing" data-key={item.key}>
-            {t`This part of the book changed, so the bookmark can’t play it.`}
-          </p>
+      </div>
+      {editing ? (
+        <div className="px-2 pb-1.5">
+          <NoteEditor
+            initial={item.note ?? ''}
+            look="page"
+            autoFocus
+            onSave={async (note) => {
+              const kept = await api.setNote(item.key, note)
+              if (kept) closeEditor()
+              return kept
+            }}
+            onCancel={closeEditor}
+          />
         </div>
+      ) : (
+        item.note && (
+          <p
+            className="line-clamp-3 px-2 pt-0.5 pb-1.5 text-[14px] leading-snug whitespace-pre-line text-ink [overflow-wrap:anywhere]"
+            data-testid="player-bookmark-note"
+          >
+            <span className="sr-only">{t`Note:`} </span>
+            {item.note}
+          </p>
+        )
       )}
-      <button
-        type="button"
-        onClick={() => api.remove(item.key)}
-        aria-label={label ? t`Remove bookmark, ${label}` : t`Remove bookmark`}
-        title={t`Remove bookmark`}
-        data-testid="player-bookmark-remove"
-        data-key={item.key}
-        className="grid size-11 shrink-0 place-items-center rounded-full text-muted transition hover:bg-panel hover:text-ink"
-      >
-        <X className="size-4" aria-hidden />
-      </button>
     </li>
   )
 }

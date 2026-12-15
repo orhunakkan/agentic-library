@@ -3,6 +3,7 @@ import {
   type AudioBookmarkRequest,
   createAudioBookmark,
   deleteAudioBookmark,
+  setAudioBookmarkNote,
 } from '~/client/features/bookmarks/audio-bookmarks-client'
 import { answer } from '../../../../support/client/answers'
 
@@ -12,6 +13,7 @@ const BOOKMARK = {
   status: 'ok',
   positionMs: 15_000,
   episode: { id: 'ep_1', number: 1, title: 'The Coming of the Ship', durationMs: 484_000 },
+  note: null,
   createdAt: '2026-11-05T10:00:00Z',
 }
 const voice: AudioBookmarkRequest = {
@@ -83,5 +85,30 @@ describe('deleteAudioBookmark', () => {
     )
     answer(404, { error: 'not_found' })
     expect(await deleteAudioBookmark('b1')).toEqual({ ok: false, problem: 'not_found' })
+  })
+})
+
+describe('setAudioBookmarkNote', () => {
+  it('posts the note, or null to clear it, to the bookmark’s address, and reads the bookmark back', async () => {
+    const noted = { ...BOOKMARK, note: 'Ask Sam.' }
+    const fetch = answer(200, { bookmark: noted })
+    expect(await setAudioBookmarkNote('a b', 'Ask Sam.')).toEqual({ ok: true, value: noted })
+    expect(fetch).toHaveBeenCalledWith(
+      '/account/bookmarks/audio/a%20b',
+      expect.objectContaining({ body: JSON.stringify({ intent: 'note', note: 'Ask Sam.' }) }),
+    )
+    const cleared = answer(200, { bookmark: BOOKMARK })
+    expect(await setAudioBookmarkNote('b1', null)).toEqual({ ok: true, value: BOOKMARK })
+    expect(cleared).toHaveBeenCalledWith(
+      '/account/bookmarks/audio/b1',
+      expect.objectContaining({ body: JSON.stringify({ intent: 'note', note: null }) }),
+    )
+  })
+
+  it('reads a refusal, and an answer without the bookmark as failed', async () => {
+    answer(404, { error: 'not_found' })
+    expect(await setAudioBookmarkNote('b1', 'x')).toEqual({ ok: false, problem: 'not_found' })
+    answer(200, { ok: true })
+    expect(await setAudioBookmarkNote('b1', 'x')).toEqual({ ok: false, problem: 'failed' })
   })
 })

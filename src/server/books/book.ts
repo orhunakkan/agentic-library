@@ -263,6 +263,7 @@ export interface CappedColumns {
     kind: 'voice' | 'episode'
     episode: string | null
     position_ms: number | null
+    note: string | null
     created_at: Date
   }
   flashcards: KeyColumns & {

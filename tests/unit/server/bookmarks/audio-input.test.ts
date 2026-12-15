@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseAudioBookmarkChange, parseAudioBookmarkCreate } from '~/server/bookmarks/audio-input.ts'
 import { privateBookSlug } from '~/shared/content/book-slug'
+import { MAX_NOTE } from '~/shared/highlights/limits'
 
 const BOOK_ID = '6f1c2a4e-0000-4000-8000-000000000000'
 const VOICE = { book: 'pride-and-prejudice', kind: 'voice', position: { chapter: 'chapter-6', page: 2 }, offset: 120 }
@@ -63,11 +64,33 @@ describe('parseAudioBookmarkCreate', () => {
 })
 
 describe('parseAudioBookmarkChange', () => {
-  it('takes only { intent: "delete" }', () => {
+  it('takes a delete, with nothing else', () => {
     expect(parseAudioBookmarkChange({ intent: 'delete' })).toEqual({ intent: 'delete' })
     expect(parseAudioBookmarkChange({ intent: 'update' })).toBeNull()
     expect(parseAudioBookmarkChange({ intent: 'delete', id: 'x' })).toBeNull()
+    expect(parseAudioBookmarkChange({ intent: 'delete', note: 'x' })).toBeNull()
     expect(parseAudioBookmarkChange({})).toBeNull()
     expect(parseAudioBookmarkChange(null)).toBeNull()
+  })
+
+  it('takes a note, trimmed, and reads an empty one as none', () => {
+    const note = (value: unknown) => parseAudioBookmarkChange({ intent: 'note', note: value })
+    expect(note('  Why she left.\nAsk Sam. ')).toEqual({ intent: 'note', note: 'Why she left.\nAsk Sam.' })
+    expect(note(null)).toEqual({ intent: 'note', note: null })
+    expect(note('')).toEqual({ intent: 'note', note: null })
+    expect(note(' \n ')).toEqual({ intent: 'note', note: null })
+  })
+
+  it('counts a note’s characters as a reader does, up to MAX_NOTE', () => {
+    const longest = '😀'.repeat(MAX_NOTE)
+    expect(parseAudioBookmarkChange({ intent: 'note', note: longest })).toEqual({ intent: 'note', note: longest })
+    expect(parseAudioBookmarkChange({ intent: 'note', note: `${longest}!` })).toBeNull()
+  })
+
+  it('refuses malformed text, a note that isn’t text, a missing note and an unknown field', () => {
+    expect(parseAudioBookmarkChange({ intent: 'note', note: 'half a pair \ud83d' })).toBeNull()
+    expect(parseAudioBookmarkChange({ intent: 'note', note: 7 })).toBeNull()
+    expect(parseAudioBookmarkChange({ intent: 'note' })).toBeNull()
+    expect(parseAudioBookmarkChange({ intent: 'note', note: 'x', color: 'blue' })).toBeNull()
   })
 })
