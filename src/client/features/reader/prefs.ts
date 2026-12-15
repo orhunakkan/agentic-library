@@ -44,6 +44,11 @@ export interface ReaderPrefs {
    * belongs to the device, so it stays on this device.
    */
   spread: boolean
+  /**
+   * Whether the reading ruler shows: a clear band a line and a half tall, with the page above and below it dimmed. A
+   * help for keeping one's place on this device, so it stays here.
+   */
+  ruler: boolean
 }
 
 export const PREFS_KEY = 'reader-prefs'
@@ -144,6 +149,7 @@ export const DEFAULT_PREFS: ReaderPrefs = {
   custom: null,
   eink: false,
   spread: false,
+  ruler: false,
 }
 
 /** The media query a system matches when its user asks for more contrast, as with Increase contrast on macOS or iOS. */
@@ -210,6 +216,7 @@ export function parsePrefs(raw: string | null, site: SiteLook): ReaderPrefs {
     /** A saved choice wins; prefs saved before the setting existed follow the screen, as no prefs do. */
     eink: typeof saved.eink === 'boolean' ? saved.eink : site.slowScreen,
     spread: saved.spread === true,
+    ruler: saved.ruler === true,
   }
 }
 

@@ -194,6 +194,20 @@ describe('spread', () => {
   })
 })
 
+describe('ruler', () => {
+  it('is off unless it was saved as true', () => {
+    expect(DEFAULT_PREFS.ruler).toBe(false)
+    expect(parsePrefs(null, LIGHT).ruler).toBe(false)
+    expect(parsePrefs('{"ruler":true}', LIGHT).ruler).toBe(true)
+    for (const ruler of [false, 'true', 1, null]) expect(parsePrefs(JSON.stringify({ ruler }), LIGHT).ruler).toBe(false)
+  })
+
+  it('stays on this device', () => {
+    expect(changesSynced({ ruler: true }, DEFAULT_PREFS)).toBe(false)
+    expect(pickSynced({ ...DEFAULT_PREFS, ruler: true })).toEqual(pickSynced(DEFAULT_PREFS))
+  })
+})
+
 describe('eink', () => {
   const SLOW: SiteLook = { ...LIGHT, slowScreen: true }
 

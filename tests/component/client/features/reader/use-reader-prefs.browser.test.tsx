@@ -43,6 +43,7 @@ const sepiaPrefs: ReaderPrefs = {
   custom: null,
   eink: false,
   spread: true,
+  ruler: true,
 }
 
 const store = (prefs: ReaderPrefs) => localStorage.setItem(PREFS_KEY, JSON.stringify(prefs))

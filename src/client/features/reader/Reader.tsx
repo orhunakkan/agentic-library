@@ -73,6 +73,7 @@ import { PictureViewer, usePictureLinks } from './PictureViewer'
 import { keyStep, type PageStep, type ReaderOverlays, TYPING_OR_DIALOG } from './page-keys'
 import { screenStep, tapZone } from './page-turns'
 import { MEASURE_VALUES, type ReaderPrefs } from './prefs'
+import { type FreeBand, ReadingRuler } from './ReadingRuler'
 import { type ColumnHandle, ScrollColumn } from './ScrollColumn'
 import { SettingsPopover } from './SettingsPopover'
 import { AskSheet, FootnoteSheet, NotesSheet, type OpenNote } from './Sheets'
@@ -488,15 +489,12 @@ export function Reader({
     (direction: Direction) => {
       const page = document.getElementById('reader-content')?.getBoundingClientRect()
       if (!page) return
-      const root = document.documentElement
-      /** Fullscreen hides the page bar, which then has no box: the window is free to its bottom. */
-      const bar = document.querySelector('[data-testid="reader-page-nav"]')?.getBoundingClientRect()
-      const barTop = bar && bar.height > 0 ? bar.top : Number.POSITIVE_INFINITY
+      const free = freeBand()
       const move = screenStep(direction, {
         pageTop: page.top,
         pageBottom: page.bottom,
-        viewTop: Number.parseFloat(getComputedStyle(root).getPropertyValue('--site-nav-h')) || 0,
-        viewBottom: Math.min(window.innerHeight, barTop),
+        viewTop: free.top,
+        viewBottom: free.bottom,
       })
       if (move.kind === 'turn') turnPage(direction)
       else window.scrollBy({ top: move.by, behavior: reduce ? 'auto' : 'smooth' })
@@ -763,7 +761,7 @@ export function Reader({
         <aside
           aria-label={t`Book contents panel`}
           data-chrome
-          className="sticky top-[var(--site-nav-h)] flex h-[calc(100dvh-var(--site-nav-h)-var(--player-h))] w-[288px] shrink-0 flex-col border-r border-r-line bg-r-page max-[899px]:hidden rail-hidden:hidden"
+          className="sticky top-[var(--site-nav-h)] z-20 flex h-[calc(100dvh-var(--site-nav-h)-var(--player-h))] w-[288px] shrink-0 flex-col border-r border-r-line bg-r-page max-[899px]:hidden rail-hidden:hidden"
         >
           <TocPanel view={view} onCollapse={() => update({ sidebarHidden: true })} {...tocTabs()} />
         </aside>
@@ -873,6 +871,7 @@ export function Reader({
             />
           )}
 
+          {prefs.ruler && <ReadingRuler band={freeBand} />}
           <SideArrows view={view} step={(direction) => step(direction, 'page')} more={spread.more} />
           <PictureViewer picture={picture} onClose={closePicture} />
           <RunDialog
@@ -888,7 +887,7 @@ export function Reader({
           <aside
             aria-label={t`Ask this book`}
             data-chrome
-            className="sticky top-[var(--site-nav-h)] hidden h-[calc(100dvh-var(--site-nav-h)-var(--player-h))] w-[380px] shrink-0 flex-col border-l border-r-line bg-r-page min-[900px]:ask-open:flex embed:hidden!"
+            className="sticky top-[var(--site-nav-h)] z-20 hidden h-[calc(100dvh-var(--site-nav-h)-var(--player-h))] w-[380px] shrink-0 flex-col border-l border-r-line bg-r-page min-[900px]:ask-open:flex embed:hidden!"
           >
             <AskPanel
               {...askPanelProps}
@@ -904,7 +903,7 @@ export function Reader({
             data-chrome
             data-testid="reader-notes-panel"
             className={cn(
-              'sticky top-[var(--site-nav-h)] flex h-[calc(100dvh-var(--site-nav-h)-var(--player-h))] shrink-0 flex-col border-l border-r-line bg-r-page',
+              'sticky top-[var(--site-nav-h)] z-20 flex h-[calc(100dvh-var(--site-nav-h)-var(--player-h))] shrink-0 flex-col border-l border-r-line bg-r-page',
               notesView.kind === 'list' ? 'w-[380px]' : 'w-[440px]',
             )}
           >
@@ -1494,6 +1493,9 @@ function bandBottom(): number {
   const bar = document.querySelector('[data-testid="reader-page-nav"]')?.getBoundingClientRect()
   return bar && bar.height > 0 ? Math.min(window.innerHeight, bar.top) : window.innerHeight
 }
+
+/** The part of the window the bars leave free for the page, in viewport pixels. */
+const freeBand = (): FreeBand => ({ top: bandTop(), bottom: bandBottom() })
 
 const px = (value: string) => Number.parseFloat(value) || 0
 

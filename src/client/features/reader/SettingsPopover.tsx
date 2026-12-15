@@ -270,6 +270,18 @@ export function SettingsPopover({
               {(option) => <span className="text-[13px]">{t(PROGRESS_NAMES[option.value])}</span>}
             </RadioGroup>
 
+            <Group label={t({ message: 'Reading aids', comment: 'The settings that help a reader follow the text' })}>
+              {() => (
+                <SettingSwitch
+                  label={t`Reading ruler`}
+                  hint={t`Dims the page above and below the line you read.`}
+                  testId="reader-settings-ruler"
+                  checked={prefs.ruler}
+                  onChange={(ruler) => update({ ruler })}
+                />
+              )}
+            </Group>
+
             <Group
               label={t({ message: 'Display', comment: 'The settings for the kind of screen the book is read on' })}
               last={!showPanel && !offersRecap}

@@ -3401,6 +3401,10 @@ msgstr "Did not finish"
 msgid "Didn’t catch anything. Press the microphone and try again."
 msgstr "Didn’t catch anything. Press the microphone and try again."
 
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Dims the page above and below the line you read."
+msgstr "Dims the page above and below the line you read."
+
 #: src/client/features/admin/admin-client.ts
 #: src/routes/account/users/index.tsx
 msgid "Disable"
@@ -7431,6 +7435,11 @@ msgstr "Reading again"
 msgid "Reading again…"
 msgstr "Reading again…"
 
+#. The settings that help a reader follow the text
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Reading aids"
+msgstr "Reading aids"
+
 #: src/client/features/home/ReaderPreview.tsx
 msgid "Reading aloud marks each sentence as it’s spoken. Ask the book answers from the pages so far, with a link to the page."
 msgstr "Reading aloud marks each sentence as it’s spoken. Ask the book answers from the pages so far, with a link to the page."
@@ -7462,6 +7471,10 @@ msgstr "Reading page {reading} of {total}…"
 #: src/client/features/import/BookImporter.tsx
 msgid "Reading pictures…"
 msgstr "Reading pictures…"
+
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Reading ruler"
+msgstr "Reading ruler"
 
 #: src/client/features/reader/SettingsPopover.tsx
 msgid "Reading settings"

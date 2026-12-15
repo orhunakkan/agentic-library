@@ -1314,6 +1314,32 @@ describe('Reader’s justified text', () => {
   )
 })
 
+describe('Reader’s reading ruler', () => {
+  const ruler = page.getByTestId('reader-ruler')
+  const rulerSwitch = settingsDialog.getByRole('switch', { name: 'Reading ruler' })
+
+  it('shows over the page once the setting is on, and goes when it is turned off', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader({ content: longEssays })
+    await expect.element(ruler).not.toBeInTheDocument()
+    await settingsButton('desktop').click()
+    /** Without the app's CSS the switch has no width to click, so it is turned from the keyboard. */
+    await rulerSwitch.element().focus()
+    await userEvent.keyboard(' ')
+    await expect.element(ruler).toBeInTheDocument()
+    await expect.element(ruler).toHaveAttribute('aria-hidden', 'true')
+    await userEvent.keyboard(' ')
+    await expect.element(ruler).not.toBeInTheDocument()
+  })
+
+  it('stays on when the reader opens the book again', async () => {
+    savePrefs({ ruler: true })
+    await page.viewport(PHONE.width, PHONE.height)
+    await mountReader({ content: longEssays })
+    await expect.element(ruler).toBeInTheDocument()
+  })
+})
+
 describe('Reader’s e-ink display', () => {
   beforeEach(() => {
     savePrefs({ eink: true })

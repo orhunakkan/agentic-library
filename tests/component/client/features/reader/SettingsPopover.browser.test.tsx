@@ -439,6 +439,36 @@ describe('SettingsPopover', () => {
     })
   })
 
+  describe('the reading aids', () => {
+    const rulerSwitch = dialog.getByRole('switch', { name: 'Reading ruler' })
+
+    it('come in a group after Progress, with the reading ruler off by default', async () => {
+      await openSettings()
+      const headings = [...dialog.element().querySelectorAll('p[id]')].map((p) => p.textContent)
+      expect(headings.indexOf('Reading aids')).toBe(headings.indexOf('Progress') + 1)
+      await expect.element(rulerSwitch).toHaveAttribute('data-testid', 'reader-settings-ruler')
+      await expect.element(rulerSwitch).not.toBeChecked()
+      await expect.element(rulerSwitch).toHaveAccessibleDescription('Dims the page above and below the line you read.')
+    })
+
+    it('turns the reading ruler on and off', async () => {
+      const update = await openSettings()
+      /** Without the app's CSS the switch has no width to click, so it is turned from the keyboard. */
+      await rulerSwitch.element().focus()
+      await userEvent.keyboard(' ')
+      expect(update).toHaveBeenLastCalledWith({ ruler: true })
+      await expect.element(rulerSwitch).toBeChecked()
+      await expectNoAxeViolations()
+      await userEvent.keyboard(' ')
+      expect(update).toHaveBeenLastCalledWith({ ruler: false })
+    })
+
+    it('opens with the ruler on when the reader turned it on before', async () => {
+      await openSettings({ prefs: { ruler: true } })
+      await expect.element(rulerSwitch).toBeChecked()
+    })
+  })
+
   describe('the e-ink display switch', () => {
     const einkSwitch = dialog.getByRole('switch', { name: 'E-ink display' })
     const note = dialog.getByTestId('reader-settings-eink-note')
@@ -449,7 +479,7 @@ describe('SettingsPopover', () => {
       await userEvent.keyboard(' ')
     }
 
-    it('is off by default, under the Display heading after Progress, and says what it does', async () => {
+    it('is off by default, under the Display heading after Reading aids, and says what it does', async () => {
       await openSettings()
       await expect.element(einkSwitch).toHaveAttribute('data-testid', 'reader-settings-eink')
       await expect.element(einkSwitch).not.toBeChecked()
@@ -457,7 +487,7 @@ describe('SettingsPopover', () => {
         .element(einkSwitch)
         .toHaveAccessibleDescription('Black on white, no animation, larger buttons. For Boox and other e-ink tablets.')
       const headings = [...dialog.element().querySelectorAll('p[id]')].map((p) => p.textContent)
-      expect(headings.indexOf('Display')).toBe(headings.indexOf('Progress') + 1)
+      expect(headings.indexOf('Display')).toBe(headings.indexOf('Reading aids') + 1)
       await expect.element(note).not.toBeInTheDocument()
     })
 
