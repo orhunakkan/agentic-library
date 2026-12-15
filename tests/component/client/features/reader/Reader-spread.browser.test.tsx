@@ -372,6 +372,32 @@ describe('Reader in two columns on a wide screen', () => {
   })
 })
 
+describe('Reader’s auto-scroll with two columns', () => {
+  const settings = page.getByRole('button', { name: 'Settings', exact: true }).last()
+  const autoScroll = page.getByRole('dialog', { name: 'Reading settings' }).getByRole('button', { name: 'Auto-scroll' })
+  const bar = page.getByRole('group', { name: 'Auto-scroll' })
+
+  it('can’t start while two columns show, which don’t scroll', async () => {
+    await mountReader()
+    await expect.element(spreadFlow).toBeInTheDocument()
+    await settings.click()
+    await expect.element(autoScroll).toBeDisabled()
+    await expect.element(autoScroll).toHaveAccessibleDescription('Not with two columns.')
+  })
+
+  it('stops when the window widens enough for two columns', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader()
+    await expect.element(spreadFlow).not.toBeInTheDocument()
+    await settings.click()
+    await autoScroll.click()
+    await expect.element(bar).toBeVisible()
+    await page.viewport(WIDE.width, WIDE.height)
+    await expect.element(spreadFlow).toBeInTheDocument()
+    await expect.element(bar).not.toBeInTheDocument()
+  })
+})
+
 describe('Reader with no room for two columns', () => {
   it.each([
     ['a 1280 × 800 window with the rail shown', DESKTOP, {}],

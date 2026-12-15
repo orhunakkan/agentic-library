@@ -50,6 +50,7 @@ import type { NavTarget } from '~/shared/content/navigation'
 import { toStored } from '~/shared/content/position'
 import type { AudiobookPlayer } from '~/shared/content/private-book'
 import { labelOf, positionOf, type ReaderView } from '~/shared/content/reader-view'
+import { AutoScrollBar, type PageInView, useAutoScroll } from './AutoScroll'
 import { AskButton, IconButton, ListenButton, ReadAloudButton } from './ChromeButtons'
 import { ContentsDrawer, TocPanel, type TocTab } from './Contents'
 import { useChapterLinks } from './chapter-links'
@@ -157,8 +158,6 @@ export function Reader({
    */
   const { now } = usePlayer()
   const playing = now.source !== null && now.playing
-  /** Learns the reader's pace on this device from the pages they turn, not while read aloud or an audiobook plays. */
-  const wordsPerMinute = useReadingSpeed(view, playing)
 
   const embedded = useEmbedded()
   /** Highlights and bookmarks offline, from the copy's snapshot, with changes queued to send later. */
@@ -536,6 +535,40 @@ export function Reader({
     }),
     [settingsOpen, tocOpen, footnoteAt, askSheetOpen, popover, lookup.target, picture, runTarget],
   )
+  const overlayOpen = Object.values(overlays).some(Boolean)
+
+  /** The page the reader is in: the one shown, or in the scroll layout the one at the reading line. */
+  const pageInView = useCallback((): PageInView | null => {
+    if (!scrollMode) {
+      const article = document.getElementById('reader-content')
+      return article ? { href: view.canonicalPath, article, words: view.words.page } : null
+    }
+    const href = column.current?.pageAtLine() ?? null
+    const page = href ? viewFor(href) : null
+    const article = href ? document.querySelector<HTMLElement>(`[data-page-href="${CSS.escape(href)}"]`) : null
+    return href && page && article ? { href, article, words: page.words.page } : null
+  }, [scrollMode, view, viewFor])
+  const autoScroll = useAutoScroll({
+    pageInView,
+    freeBand,
+    turnPage,
+    paged: !scrollMode,
+    path: view.canonicalPath,
+    atEnd: view.nav.next.kind === 'end',
+    blocked: overlayOpen || playing,
+    overlayOpen,
+  })
+  useScrollAway(autoScroll.running, autoScroll.pause)
+  /** Two columns don't scroll, so auto-scroll ends when they show, as when the window widens. */
+  const { stop: stopAutoScroll } = autoScroll
+  useEffect(() => {
+    if (spread.layout) stopAutoScroll()
+  }, [spread.layout, stopAutoScroll])
+  /**
+   * Learns the reader's pace on this device from the pages they turn, not while read aloud or an audiobook plays, nor
+   * while auto-scroll sets the pace.
+   */
+  const wordsPerMinute = useReadingSpeed(view, playing || autoScroll.active)
 
   /**
    * A tap on the page's left or right edge steps back or forward a screen, as PageUp and PageDown do, the other way
@@ -671,6 +704,9 @@ export function Reader({
       onOpenChange={(open) => setSettingsOpen(open ? where : null)}
       onClosed={settingsClosed}
       trigger={settingsButton}
+      playing={playing}
+      twoColumns={spread.layout !== null}
+      onAutoScroll={() => autoScroll.start(wordsPerMinute)}
     />
   )
   const tocTabs = (onNavigate?: () => void) => ({
@@ -878,6 +914,7 @@ export function Reader({
           )}
 
           {prefs.ruler && <ReadingRuler band={freeBand} />}
+          <AutoScrollBar scroller={autoScroll} />
           <SideArrows view={view} step={(direction) => step(direction, 'page')} more={spread.more} />
           <PictureViewer picture={picture} onClose={closePicture} />
           <RunDialog

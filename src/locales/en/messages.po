@@ -737,6 +737,10 @@ msgstr "{name}, book {number}"
 msgid "{numbers} Most highlighted: {book}."
 msgstr "{numbers} Most highlighted: {book}."
 
+#: src/client/features/reader/AutoScroll.tsx
+msgid "{pace} words a minute"
+msgstr "{pace} words a minute"
+
 #: src/client/features/notes/NoteCard.tsx
 msgid "{pageCount, plural, one {# page} other {# pages}}"
 msgstr "{pageCount, plural, one {# page} other {# pages}}"
@@ -1882,6 +1886,12 @@ msgstr "Author"
 #: src/client/features/notes/Toolbar.tsx
 msgid "Auto"
 msgstr "Auto"
+
+#. Starts moving the page down by itself
+#: src/client/features/reader/AutoScroll.tsx
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Auto-scroll"
+msgstr "Auto-scroll"
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Automatic, from the language"
@@ -4082,6 +4092,11 @@ msgstr "Fast and efficient: about $0.20–0.80 for a first question on a long bo
 #: src/client/features/account/account-messages.ts
 msgid "Fast, about {cost} an hour of listening"
 msgstr "Fast, about {cost} an hour of listening"
+
+#. Makes auto-scroll move more quickly
+#: src/client/features/reader/AutoScroll.tsx
+msgid "Faster"
+msgstr "Faster"
 
 #: src/client/components/AppSidebar.tsx
 msgid "Featured series"
@@ -6319,6 +6334,10 @@ msgstr "Not saved"
 msgid "Not shared"
 msgstr "Not shared"
 
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Not with two columns."
+msgstr "Not with two columns."
+
 #: src/client/features/github-repos/MdView.tsx
 #: src/client/features/highlights/NoteEditor.tsx
 #: src/client/features/highlights/SelectionToolbar.tsx
@@ -6972,10 +6991,12 @@ msgstr "Paste an article’s address."
 msgid "Paste on page {number}"
 msgstr "Paste on page {number}"
 
+#. Pauses auto-scroll; pressed while it is paused
 #: src/client/features/book-details/PrivateAudiobookPage.tsx
 #: src/client/features/daily-review/DailyReviewPage.tsx
 #: src/client/features/github-repos/RepoListen.tsx
 #: src/client/features/player/PlayerFrames.tsx
+#: src/client/features/reader/AutoScroll.tsx
 msgid "Pause"
 msgstr "Pause"
 
@@ -6986,6 +7007,10 @@ msgstr "Pause {title}, Chapter {number}, {length}"
 #: src/client/features/reader/ChromeButtons.tsx
 msgid "Pause listening"
 msgstr "Pause listening"
+
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Pause listening first."
+msgstr "Pause listening first."
 
 #: src/client/features/home/ReaderPreview.tsx
 #: src/client/features/library/ReadAloudButton.tsx
@@ -8779,6 +8804,11 @@ msgstr "Sleep timer"
 msgid "Sleep timer ended"
 msgstr "Sleep timer ended"
 
+#. Makes auto-scroll move more slowly
+#: src/client/features/reader/AutoScroll.tsx
+msgid "Slower"
+msgstr "Slower"
+
 #: src/routes/library/index.tsx
 msgid "Smart shelf"
 msgstr "Smart shelf"
@@ -8949,6 +8979,10 @@ msgstr "Stop after this book"
 #: src/client/features/ask-voice/MicButton.tsx
 msgid "Stop and send"
 msgstr "Stop and send"
+
+#: src/client/features/reader/AutoScroll.tsx
+msgid "Stop auto-scroll"
+msgstr "Stop auto-scroll"
 
 #: src/client/features/ask/AskHistory.tsx
 msgid "Stop keeping conversations in your account? You can also delete the ones already kept."

@@ -737,6 +737,10 @@ msgstr ""
 msgid "{numbers} Most highlighted: {book}."
 msgstr ""
 
+#: src/client/features/reader/AutoScroll.tsx
+msgid "{pace} words a minute"
+msgstr ""
+
 #: src/client/features/notes/NoteCard.tsx
 msgid "{pageCount, plural, one {# page} other {# pages}}"
 msgstr ""
@@ -1881,6 +1885,12 @@ msgstr ""
 
 #: src/client/features/notes/Toolbar.tsx
 msgid "Auto"
+msgstr ""
+
+#. Starts moving the page down by itself
+#: src/client/features/reader/AutoScroll.tsx
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Auto-scroll"
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
@@ -4081,6 +4091,11 @@ msgstr ""
 
 #: src/client/features/account/account-messages.ts
 msgid "Fast, about {cost} an hour of listening"
+msgstr ""
+
+#. Makes auto-scroll move more quickly
+#: src/client/features/reader/AutoScroll.tsx
+msgid "Faster"
 msgstr ""
 
 #: src/client/components/AppSidebar.tsx
@@ -6319,6 +6334,10 @@ msgstr ""
 msgid "Not shared"
 msgstr ""
 
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Not with two columns."
+msgstr ""
+
 #: src/client/features/github-repos/MdView.tsx
 #: src/client/features/highlights/NoteEditor.tsx
 #: src/client/features/highlights/SelectionToolbar.tsx
@@ -6972,10 +6991,12 @@ msgstr ""
 msgid "Paste on page {number}"
 msgstr ""
 
+#. Pauses auto-scroll; pressed while it is paused
 #: src/client/features/book-details/PrivateAudiobookPage.tsx
 #: src/client/features/daily-review/DailyReviewPage.tsx
 #: src/client/features/github-repos/RepoListen.tsx
 #: src/client/features/player/PlayerFrames.tsx
+#: src/client/features/reader/AutoScroll.tsx
 msgid "Pause"
 msgstr ""
 
@@ -6985,6 +7006,10 @@ msgstr ""
 
 #: src/client/features/reader/ChromeButtons.tsx
 msgid "Pause listening"
+msgstr ""
+
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Pause listening first."
 msgstr ""
 
 #: src/client/features/home/ReaderPreview.tsx
@@ -8779,6 +8804,11 @@ msgstr ""
 msgid "Sleep timer ended"
 msgstr ""
 
+#. Makes auto-scroll move more slowly
+#: src/client/features/reader/AutoScroll.tsx
+msgid "Slower"
+msgstr ""
+
 #: src/routes/library/index.tsx
 msgid "Smart shelf"
 msgstr ""
@@ -8948,6 +8978,10 @@ msgstr ""
 
 #: src/client/features/ask-voice/MicButton.tsx
 msgid "Stop and send"
+msgstr ""
+
+#: src/client/features/reader/AutoScroll.tsx
+msgid "Stop auto-scroll"
 msgstr ""
 
 #: src/client/features/ask/AskHistory.tsx

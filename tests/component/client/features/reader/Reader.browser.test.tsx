@@ -13,6 +13,7 @@ import type * as BrowserReadAloud from '~/client/features/read-aloud/browser-rea
 import { resetVisits } from '~/client/features/reader/continue-reading'
 import { DEFAULT_PREFS, PREFS_AT_KEY, PREFS_KEY, type ReaderPrefs } from '~/client/features/reader/prefs'
 import { Reader } from '~/client/features/reader/Reader'
+import { AUTO_SCROLL_KEY } from '~/client/features/reader/reading-aids'
 import { SPEED_KEY } from '~/client/features/reader/reading-speed'
 import appCss from '~/client/styles/app.css?inline'
 import type { ReaderPage } from '~/server/books/book'
@@ -1337,6 +1338,199 @@ describe('Reader’s reading ruler', () => {
     await page.viewport(PHONE.width, PHONE.height)
     await mountReader({ content: longEssays })
     await expect.element(ruler).toBeInTheDocument()
+  })
+})
+
+describe('Reader’s auto-scroll', () => {
+  const bar = page.getByRole('group', { name: 'Auto-scroll' })
+  const autoScrollButton = settingsDialog.getByRole('button', { name: 'Auto-scroll' })
+  const pause = bar.getByRole('button', { name: 'Pause' })
+  const pace = page.getByTestId('reader-auto-scroll-pace')
+
+  beforeEach(() => {
+    localStorage.removeItem(AUTO_SCROLL_KEY)
+    onTestFinished(() => {
+      vi.useRealTimers()
+      window.scrollTo({ top: 0 })
+    })
+  })
+
+  /** A real task, after the faked frames, so React commits what they did. */
+  const nextTask = () =>
+    new Promise<void>((resolve) => {
+      const channel = new MessageChannel()
+      channel.port1.onmessage = () => resolve()
+      channel.port2.postMessage(null)
+    })
+
+  /** Runs `ms` of faked frames and timers, a frame at a time, letting React commit between them. */
+  async function run(ms: number) {
+    for (let at = 0; at < ms; at += 16) {
+      vi.advanceTimersByTime(16)
+      await nextTask()
+    }
+  }
+
+  /** The browser's own timer, which still runs real time while the test fakes `setTimeout`. */
+  const realSetTimeout = globalThis.setTimeout.bind(globalThis)
+
+  /**
+   * Runs faked frames until the settings have closed, in real time too, as their closing transition does: then focus
+   * is back on their button.
+   */
+  async function untilSettingsClose() {
+    for (let i = 0; i < 100 && document.querySelector('[data-testid="reader-settings-popover"]'); i++) {
+      vi.advanceTimersByTime(16)
+      await new Promise((resolve) => realSetTimeout(resolve, 10))
+    }
+    await expect.element(settingsDialog).not.toBeInTheDocument()
+  }
+
+  /** Opens the essays at `size`, with the app's CSS, and starts auto-scroll from the settings with frames faked. */
+  async function startAutoScroll(size: 'phone' | 'desktop' = 'desktop') {
+    withAppCss()
+    const { width, height } = size === 'phone' ? PHONE : DESKTOP
+    await page.viewport(width, height)
+    window.scrollTo({ top: 0 })
+    const router = await mountReader({ content: longEssays })
+    await expect.element(words('History page 1, paragraph 1.')).toBeVisible()
+    await settingsButton(size).click()
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'setTimeout', 'clearTimeout'] })
+    await autoScrollButton.click()
+    await expect.element(bar).toBeVisible()
+    await untilSettingsClose()
+    return router
+  }
+
+  it('moves the page down by itself at the reader’s learnt pace', async () => {
+    await startAutoScroll()
+    await expect.element(pace).toHaveTextContent('230 words a minute')
+    await run(1000)
+    expect(window.scrollY).toBeGreaterThan(0)
+    await expect.element(pause).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('stops moving on Pause, and goes on with Play', async () => {
+    await startAutoScroll()
+    await run(500)
+    await pause.click()
+    await expect.element(pause).toHaveAttribute('aria-pressed', 'true')
+    const stoppedAt = window.scrollY
+    await run(1000)
+    expect(window.scrollY).toBe(stoppedAt)
+    await pause.click()
+    await run(1000)
+    expect(window.scrollY).toBeGreaterThan(stoppedAt)
+  })
+
+  it('pauses when the reader scrolls the page with the wheel', async () => {
+    await startAutoScroll()
+    await run(500)
+    document.getElementById('reader-content')?.dispatchEvent(new WheelEvent('wheel', { deltaY: 40, bubbles: true }))
+    await expect.element(pause).toHaveAttribute('aria-pressed', 'true')
+    const stoppedAt = window.scrollY
+    await run(1000)
+    expect(window.scrollY).toBe(stoppedAt)
+  })
+
+  it('pauses while an overlay opens over the page, as the settings', async () => {
+    await startAutoScroll()
+    await settingsButton('desktop').click()
+    await expect.element(pause).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('pauses when the tab is hidden', async () => {
+    await startAutoScroll()
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    await expect.element(pause).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('goes faster with Faster, keeps the pace for next time, and slower with Slower', async () => {
+    await startAutoScroll()
+    await bar.getByRole('button', { name: 'Faster' }).click()
+    await expect.element(pace).toHaveTextContent('250 words a minute')
+    expect(localStorage.getItem(AUTO_SCROLL_KEY)).toBe('250')
+    await bar.getByRole('button', { name: 'Slower' }).click()
+    await expect.element(pace).toHaveTextContent('230 words a minute')
+    expect(localStorage.getItem(AUTO_SCROLL_KEY)).toBe('230')
+  })
+
+  it('starts from the pace kept last time', async () => {
+    localStorage.setItem(AUTO_SCROLL_KEY, '400')
+    await startAutoScroll()
+    await expect.element(pace).toHaveTextContent('400 words a minute')
+  })
+
+  it('waits at the page’s end, turns to the next page, and goes on there', async () => {
+    const router = await startAutoScroll()
+    window.scrollTo({ top: document.documentElement.scrollHeight })
+    await run(1000)
+    expect(router.state.location.pathname).toBe('/read/essays/history')
+    await run(800)
+    expect(router.state.location.pathname).toBe('/read/essays/history/2')
+    await expect.element(words('History page 2, paragraph 1.')).toBeInTheDocument()
+    await expect.element(bar).toBeVisible()
+    const arrivedAt = window.scrollY
+    await run(400)
+    expect(window.scrollY).toBe(arrivedAt)
+    await run(1500)
+    expect(window.scrollY).toBeGreaterThan(arrivedAt)
+  })
+
+  it('stops at the book’s end', async () => {
+    withAppCss()
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader({ at: '/read/essays/self-reliance', content: longEssays })
+    await settingsButton('desktop').click()
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'setTimeout', 'clearTimeout'] })
+    await autoScrollButton.click()
+    window.scrollTo({ top: document.documentElement.scrollHeight })
+    await run(200)
+    await expect.element(bar).not.toBeInTheDocument()
+  })
+
+  it('goes away on Stop, and on Escape', async () => {
+    await startAutoScroll()
+    await bar.getByRole('button', { name: 'Stop auto-scroll' }).click()
+    await expect.element(bar).not.toBeInTheDocument()
+    await settingsButton('desktop').click()
+    await run(300)
+    await autoScrollButton.click()
+    await expect.element(bar).toBeVisible()
+    await untilSettingsClose()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(bar).not.toBeInTheDocument()
+    const stoppedAt = window.scrollY
+    await run(500)
+    expect(window.scrollY).toBe(stoppedAt)
+  })
+
+  it('moves through the pages in the scroll layout', async () => {
+    savePrefs({ layout: 'scroll' })
+    await startAutoScroll('phone')
+    await run(1000)
+    expect(window.scrollY).toBeGreaterThan(0)
+  })
+
+  it('has no accessibility problems', async () => {
+    await startAutoScroll()
+    vi.useRealTimers()
+    await expectNoAxeViolations()
+  })
+
+  it('can’t start while the book is read aloud', async () => {
+    speech.current = fakeSpeech({ voices: [deviceVoice('Samantha')] })
+    onTestFinished(() => {
+      speech.current = null
+    })
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader({ content: ESSAYS })
+    await page.getByRole('button', { name: 'Read aloud' }).first().click()
+    await vi.waitFor(() => expect(speech.current?.said).toEqual(['Chapter 1. History.']))
+    await settingsButton('desktop').click()
+    await expect.element(autoScrollButton).toBeDisabled()
+    await expect.element(autoScrollButton).toHaveAccessibleDescription('Pause listening first.')
   })
 })
 

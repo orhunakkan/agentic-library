@@ -14,12 +14,14 @@ function Harness({
   showPanel,
   syncs,
   offersRecap = false,
+  aids = {},
 }: {
   initial: ReaderPrefs
   update: (patch: Partial<ReaderPrefs>) => void
   showPanel: boolean
   syncs: boolean
   offersRecap?: boolean
+  aids?: ReadingAids
 }) {
   const [open, setOpen] = useState(false)
   const [prefs, setPrefs] = useState(initial)
@@ -37,9 +39,13 @@ function Harness({
       open={open}
       onOpenChange={setOpen}
       trigger={<button type="button">Settings</button>}
+      {...aids}
     />
   )
 }
+
+/** What the Reader tells the settings about the reading aids it can start. */
+type ReadingAids = Pick<React.ComponentProps<typeof SettingsPopover>, 'playing' | 'twoColumns' | 'onAutoScroll'>
 
 /** The colours another device brings in, in place of the light theme's pair the settings opened with. */
 const synced = { paper: '#000000', ink: '#ffff00' }
@@ -76,12 +82,14 @@ async function openSettings({
   showPanel = true,
   syncs = false,
   offersRecap = false,
+  aids,
   locale,
 }: {
   prefs?: Partial<ReaderPrefs>
   showPanel?: boolean
   syncs?: boolean
   offersRecap?: boolean
+  aids?: ReadingAids
   locale?: TestLocale
 } = {}) {
   const update = vi.fn<(patch: Partial<ReaderPrefs>) => void>()
@@ -92,6 +100,7 @@ async function openSettings({
       showPanel={showPanel}
       syncs={syncs}
       offersRecap={offersRecap}
+      aids={aids}
     />,
     { locale },
   )
@@ -466,6 +475,33 @@ describe('SettingsPopover', () => {
     it('opens with the ruler on when the reader turned it on before', async () => {
       await openSettings({ prefs: { ruler: true } })
       await expect.element(rulerSwitch).toBeChecked()
+    })
+
+    const autoScroll = dialog.getByRole('button', { name: 'Auto-scroll' })
+
+    it('starts auto-scroll from its button, closing the settings', async () => {
+      const onAutoScroll = vi.fn()
+      await openSettings({ aids: { onAutoScroll } })
+      await expect.element(autoScroll).toHaveAttribute('data-testid', 'reader-settings-auto-scroll')
+      await expect.element(autoScroll).toBeEnabled()
+      await expectNoAxeViolations()
+      await autoScroll.click()
+      expect(onAutoScroll).toHaveBeenCalledOnce()
+      await expect.element(dialog).not.toBeInTheDocument()
+    })
+
+    it('keeps auto-scroll off while something plays, and says to pause it first', async () => {
+      const onAutoScroll = vi.fn()
+      await openSettings({ aids: { onAutoScroll, playing: true } })
+      await expect.element(autoScroll).toBeDisabled()
+      await expect.element(autoScroll).toHaveAccessibleDescription('Pause listening first.')
+      await expectNoAxeViolations()
+    })
+
+    it('keeps auto-scroll off while two columns show, which don’t scroll', async () => {
+      await openSettings({ aids: { onAutoScroll: vi.fn(), twoColumns: true } })
+      await expect.element(autoScroll).toBeDisabled()
+      await expect.element(autoScroll).toHaveAccessibleDescription('Not with two columns.')
     })
   })
 

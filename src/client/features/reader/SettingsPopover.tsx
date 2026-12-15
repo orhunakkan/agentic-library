@@ -42,6 +42,12 @@ interface Props {
   onOpenChange: (open: boolean) => void
   onClosed?: () => void
   trigger: React.ReactElement
+  /** Whether read aloud or an audiobook plays, while which the reading aids that move the page can't start. */
+  playing?: boolean
+  /** Whether two columns show, which don't scroll, so auto-scroll can't start. */
+  twoColumns?: boolean
+  /** Starts auto-scroll; the button shows only when given. */
+  onAutoScroll?: () => void
 }
 
 export function SettingsPopover({
@@ -55,6 +61,9 @@ export function SettingsPopover({
   onOpenChange,
   onClosed,
   trigger,
+  playing = false,
+  twoColumns = false,
+  onAutoScroll,
 }: Props) {
   const { t } = useLingui()
   const sizeIndex = FONT_SIZES.indexOf(prefs.fontSize as never)
@@ -272,13 +281,26 @@ export function SettingsPopover({
 
             <Group label={t({ message: 'Reading aids', comment: 'The settings that help a reader follow the text' })}>
               {() => (
-                <SettingSwitch
-                  label={t`Reading ruler`}
-                  hint={t`Dims the page above and below the line you read.`}
-                  testId="reader-settings-ruler"
-                  checked={prefs.ruler}
-                  onChange={(ruler) => update({ ruler })}
-                />
+                <div className="flex flex-col gap-2">
+                  <SettingSwitch
+                    label={t`Reading ruler`}
+                    hint={t`Dims the page above and below the line you read.`}
+                    testId="reader-settings-ruler"
+                    checked={prefs.ruler}
+                    onChange={(ruler) => update({ ruler })}
+                  />
+                  {onAutoScroll && (
+                    <AidButton
+                      label={t({ message: 'Auto-scroll', comment: 'Starts moving the page down by itself' })}
+                      testId="reader-settings-auto-scroll"
+                      off={playing ? t`Pause listening first.` : twoColumns ? t`Not with two columns.` : null}
+                      onClick={() => {
+                        onOpenChange(false)
+                        onAutoScroll()
+                      }}
+                    />
+                  )}
+                </div>
               )}
             </Group>
 
@@ -500,6 +522,42 @@ function SettingSwitch({
         <Switch.Thumb className={switchThumb} />
       </Switch.Root>
     </label>
+  )
+}
+
+/**
+ * A reading aid that starts from the settings, as a button; while it can't start, it is disabled, with why below it.
+ */
+function AidButton({
+  label,
+  testId,
+  off,
+  onClick,
+}: {
+  label: string
+  testId: string
+  off: string | null
+  onClick: () => void
+}) {
+  const offId = useId()
+  return (
+    <div>
+      <button
+        type="button"
+        data-testid={testId}
+        disabled={off !== null}
+        aria-describedby={off ? offId : undefined}
+        onClick={onClick}
+        className="flex min-h-11 w-full items-center rounded-xl border border-r-line px-3.5 py-2.5 text-start text-[13.5px] transition hover:border-r-accent/50 disabled:cursor-default disabled:opacity-50 disabled:hover:border-r-line eink:min-h-12"
+      >
+        {label}
+      </button>
+      {off && (
+        <p id={offId} className="mt-1 px-1 text-[12.5px] leading-snug text-r-muted">
+          {off}
+        </p>
+      )}
+    </div>
   )
 }
 
