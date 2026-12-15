@@ -113,7 +113,7 @@ exports[`BookImporter’s text > reads in English as it did before translation: 
 
 exports[`BookImporter’s text > reads in English as it did before translation: a file it doesn’t read 1`] = `
 [
-  "Choose an EPUB, PDF, Markdown, text, HTML, Word or FictionBook file.",
+  "Choose an EPUB, PDF, Markdown, text, HTML, Word, FictionBook or Kindle (MOBI, AZW3) file.",
   "Choose book files",
   "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx) or FictionBook file, or a ZIP of Markdown files, up to 100 MB, or drop it here. The file is read in your browser and is not uploaded.",
   "Choose several to import them one after another, as they are. Choose one to review it first.",
@@ -336,7 +336,7 @@ exports[`BookImporter’s text > reads in English as it did before translation: 
   "Open",
   "Field Notes",
   "ńóţéŝ.doc",
-  "Choose an EPUB, PDF, Markdown, text, HTML, Word or FictionBook file.",
+  "Choose an EPUB, PDF, Markdown, text, HTML, Word, FictionBook or Kindle (MOBI, AZW3) file.",
   "ĥúğé.md",
   "The file is larger than 100 MB.",
   "éḿṕţý.md",

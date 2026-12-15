@@ -117,7 +117,10 @@ describe('the importer’s save problems', () => {
 
 describe('why a file couldn’t be read', () => {
   const said: [ImportFileProblem, string][] = [
-    [{ code: 'unknown-file' }, 'Choose an EPUB, PDF, Markdown, text, HTML, Word or FictionBook file.'],
+    [
+      { code: 'unknown-file' },
+      'Choose an EPUB, PDF, Markdown, text, HTML, Word, FictionBook or Kindle (MOBI, AZW3) file.',
+    ],
     [{ code: 'too-large', megabytes: 100 }, 'The file is larger than 100 MB.'],
     [{ code: 'epub-too-large', megabytes: 1500 }, 'This EPUB is larger than 1,500 MB, not counting its narration.'],
     [{ code: 'zip64' }, 'This EPUB is too large to read (over 4 GB).'],
@@ -138,7 +141,9 @@ describe('why a file couldn’t be read', () => {
   })
 
   it('names the picker’s own refusals', () => {
-    expect(en(UNKNOWN_FILE)).toBe('Choose an EPUB, PDF, Markdown, text, HTML, Word or FictionBook file.')
+    expect(en(UNKNOWN_FILE)).toBe(
+      'Choose an EPUB, PDF, Markdown, text, HTML, Word, FictionBook or Kindle (MOBI, AZW3) file.',
+    )
     expect(en(SOURCE_TOO_LARGE)).toBe('The file is larger than 100 MB.')
     expect(en(READ_FAILED)).toBe('This file couldn’t be read.')
     expect(en(REREAD_FAILED)).toBe('This file couldn’t be read again.')

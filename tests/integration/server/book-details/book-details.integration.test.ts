@@ -281,13 +281,13 @@ describe('uploading a cover', () => {
     expect(((await res.json()) as { cover: { source: string } }).cover.source).toBe('pdf')
   })
 
-  it('keeps a cover from a FictionBook file with that source', async () => {
+  it.each(['fb2', 'mobi'])('keeps a cover from a book file with its source, as %s', async (source) => {
     const { user, bookId } = await uploading('reader')
     const cookie = await signIn(user.id)
-    const res = await upload(cookie, bookId, image('cover.jpg'), 'image/jpeg', '?source=fb2')
+    const res = await upload(cookie, bookId, image('cover.jpg'), 'image/jpeg', `?source=${source}`)
     expect(res.status).toBe(200)
-    expect(((await res.json()) as { cover: { source: string } }).cover.source).toBe('fb2')
-    expect((await events('book.cover_changed'))[0]?.detail).toEqual({ bookId, source: 'fb2' })
+    expect(((await res.json()) as { cover: { source: string } }).cover.source).toBe(source)
+    expect((await events('book.cover_changed'))[0]?.detail).toEqual({ bookId, source })
   })
 })
 

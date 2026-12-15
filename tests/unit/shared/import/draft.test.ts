@@ -166,7 +166,10 @@ describe('openBook', () => {
     expect(sourceKind('book.fb2')).toBe('fb2')
     expect(sourceKind('book.fb2.zip')).toBe('fb2')
     expect(sourceKind('book.FB2.ZIP')).toBe('fb2')
-    for (const name of ['old.doc', 'book.mobi', 'book.azw3', 'notes']) expect(sourceKind(name)).toBeNull()
+    expect(sourceKind('book.mobi')).toBe('mobi')
+    expect(sourceKind('Book.AZW3')).toBe('mobi')
+    expect(sourceKind('book.azw')).toBe('mobi')
+    for (const name of ['old.doc', 'book.prc', 'book.azw4', 'notes']) expect(sourceKind(name)).toBeNull()
     const book = await openBook('notes.md', new TextEncoder().encode('# Notes\n\nHello.'))
     expect(book).toMatchObject({ title: 'Notes', language: 'en', chapters: [{ title: 'Notes' }] })
   })
@@ -183,6 +186,11 @@ describe('openBook', () => {
     expect(await openBook('tale.fb2', fb2)).toMatchObject({ title: 'Tale', chapters: [{ title: 'Tale' }] })
     const zipped = await openBook('tale.fb2.zip', makeZip([{ name: 'tale.fb2', data: fb2 }]))
     expect(zipped).toMatchObject({ title: 'Tale' })
+  })
+
+  it('leaves PDFs and Kindle books to their browser readers', async () => {
+    await expect(openBook('paper.pdf', new Uint8Array(1))).rejects.toThrow('pdf-open.ts')
+    await expect(openBook('novel.azw3', new Uint8Array(1))).rejects.toThrow('mobi-open.ts')
   })
 
   it('loads the Word converter only to read a Word document', async () => {
@@ -216,7 +224,7 @@ describe('openBook', () => {
 
   it('explains what went wrong', async () => {
     await expect(openBook('old.doc', new Uint8Array(1))).rejects.toThrow(
-      'Choose an EPUB, PDF, Markdown, text, HTML, Word or FictionBook file.',
+      'Choose an EPUB, PDF, Markdown, text, HTML, Word, FictionBook or Kindle (MOBI, AZW3) file.',
     )
     await expect(openBook('broken.epub', new Uint8Array(10))).rejects.toThrow(/couldn’t be read/)
     /** mammoth's own message ends in a question mark, and gains no full stop after it. */

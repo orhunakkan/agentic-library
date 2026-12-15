@@ -84,7 +84,7 @@ export interface DraftChapter {
 export interface SourceCover {
   bytes: Uint8Array
   info: ImageInfo
-  from: 'epub' | 'zip' | 'pdf' | 'audio' | 'fb2'
+  from: 'epub' | 'zip' | 'pdf' | 'audio' | 'fb2' | 'mobi'
 }
 
 export interface BookMetadata {

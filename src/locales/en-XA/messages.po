@@ -2495,7 +2495,7 @@ msgid "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx) or FictionBook fi
 msgstr ""
 
 #: src/client/features/import/import-problems.ts
-msgid "Choose an EPUB, PDF, Markdown, text, HTML, Word or FictionBook file."
+msgid "Choose an EPUB, PDF, Markdown, text, HTML, Word, FictionBook or Kindle (MOBI, AZW3) file."
 msgstr ""
 
 #: src/client/features/book-details/CoverChooser.tsx

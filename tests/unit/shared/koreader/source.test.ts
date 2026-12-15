@@ -22,7 +22,16 @@ describe('fileSource', () => {
   })
 
   it('leaves out every other format', () => {
-    for (const name of ['notes.md', 'notes.zip', 'story.txt', 'page.html', 'letter.docx', 'tale.fb2'])
+    for (const name of [
+      'notes.md',
+      'notes.zip',
+      'story.txt',
+      'page.html',
+      'letter.docx',
+      'tale.fb2',
+      'novel.mobi',
+      'novel.azw3',
+    ])
       expect(fileSource(name, bytes)).toBeNull()
   })
 })

@@ -93,7 +93,12 @@ function withText(chapters: readonly DraftChapter[]): DraftChapter[] {
   return kept
 }
 
-function singleChapter(items: readonly HtmlItem[], title: string, starts: readonly FileStart[] = []): DraftChapter[] {
+/** Every item as one chapter, its headings kept as headings inside it. */
+export function singleChapter(
+  items: readonly HtmlItem[],
+  title: string,
+  starts: readonly FileStart[] = [],
+): DraftChapter[] {
   const top = items.reduce((least, item) => (item.kind === 'heading' && item.level < least ? item.level : least), 7)
   const blocks: BookBlock[] = []
   for (const item of items) {

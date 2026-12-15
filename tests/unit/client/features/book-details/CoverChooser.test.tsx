@@ -8,7 +8,7 @@ const coverSourceText = (source: CoverSource | null) => english._(coverSource(so
 
 describe('coverSourceText', () => {
   it('says a cover taken from any kind of book file came from the book’s file', () => {
-    for (const source of ['epub', 'zip', 'pdf', 'audio', 'fb2'] as const)
+    for (const source of ['epub', 'zip', 'pdf', 'audio', 'fb2', 'mobi'] as const)
       expect(coverSourceText(source)).toBe('From the book’s file')
   })
 

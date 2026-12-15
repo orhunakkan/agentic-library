@@ -49,7 +49,7 @@ export class ImportError extends Error {
   }
 }
 
-export type SourceKind = 'epub' | 'pdf' | 'markdown' | 'zip' | 'text' | 'html' | 'docx' | 'fb2'
+export type SourceKind = 'epub' | 'pdf' | 'markdown' | 'zip' | 'text' | 'html' | 'docx' | 'fb2' | 'mobi'
 
 export function sourceKind(fileName: string): SourceKind | null {
   if (/\.epub$/i.test(fileName)) return 'epub'
@@ -60,11 +60,13 @@ export function sourceKind(fileName: string): SourceKind | null {
   if (/\.txt$/i.test(fileName)) return 'text'
   if (/\.(html?|xhtml)$/i.test(fileName)) return 'html'
   if (/\.docx$/i.test(fileName)) return 'docx'
+  if (/\.(mobi|azw3|azw)$/i.test(fileName)) return 'mobi'
   return null
 }
 
 /** What a reader is told about a file the importer doesn't read. */
-export const UNKNOWN_FILE_TEXT = 'Choose an EPUB, PDF, Markdown, text, HTML, Word or FictionBook file.'
+export const UNKNOWN_FILE_TEXT =
+  'Choose an EPUB, PDF, Markdown, text, HTML, Word, FictionBook or Kindle (MOBI, AZW3) file.'
 
 /** A reader's failure as the importer tells it, ended with a full stop unless the reader's message ends a sentence. */
 const unreadable = (message: string) =>
@@ -85,6 +87,7 @@ export async function openBook(
   const kind = sourceKind(fileName)
   if (!kind) throw new ImportError(UNKNOWN_FILE_TEXT, { code: 'unknown-file' })
   if (kind === 'pdf') throw new Error('openBook does not read PDFs; the browser opens them with pdf-open.ts')
+  if (kind === 'mobi') throw new Error('openBook does not read Kindle books; the browser opens them with mobi-open.ts')
   if (bytes.length > MAX_SOURCE_BYTES)
     throw new ImportError(`The file is larger than ${MAX_SOURCE_BYTES / MB} MB.`, {
       code: 'too-large',
@@ -153,7 +156,7 @@ export function finishDraft(book: DraftBook): DraftBook {
 }
 
 async function readSource(
-  kind: Exclude<SourceKind, 'pdf'>,
+  kind: Exclude<SourceKind, 'pdf' | 'mobi'>,
   bytes: Uint8Array,
   fileName: string,
   { maths, mammoth }: { maths: MathsLoader; mammoth: MammothLoader },

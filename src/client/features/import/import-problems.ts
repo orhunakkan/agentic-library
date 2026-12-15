@@ -33,7 +33,7 @@ export const REREAD_FAILED = msg`This file couldn’t be read again.`
 export const SHARED_FILE_GONE = msg`That shared file is no longer here. Share it again, or choose it below.`
 
 /** What a reader is told about a file the importer doesn't read. */
-export const UNKNOWN_FILE = msg`Choose an EPUB, PDF, Markdown, text, HTML, Word or FictionBook file.`
+export const UNKNOWN_FILE = msg`Choose an EPUB, PDF, Markdown, text, HTML, Word, FictionBook or Kindle (MOBI, AZW3) file.`
 
 /** For a quota refusal that doesn't name its limit, which the server always does. */
 const LIBRARY_FULL = msg`Your library is full. Delete a book to import another.`

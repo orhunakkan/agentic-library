@@ -643,7 +643,7 @@ describe('BookImporter', () => {
       {
         problemName: 'is not a kind it reads',
         file: () => new File(['old words'], 'notes.doc', { type: 'application/msword' }),
-        message: 'Choose an EPUB, PDF, Markdown, text, HTML, Word or FictionBook file.',
+        message: 'Choose an EPUB, PDF, Markdown, text, HTML, Word, FictionBook or Kindle (MOBI, AZW3) file.',
       },
       {
         problemName: 'is broken',

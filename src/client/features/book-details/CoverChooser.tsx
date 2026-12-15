@@ -25,6 +25,7 @@ export function coverSource(source: CoverSource | null): MessageDescriptor {
     case 'pdf':
     case 'audio':
     case 'fb2':
+    case 'mobi':
       return msg`From the book’s file`
     case 'upload':
       return msg`Your image`
