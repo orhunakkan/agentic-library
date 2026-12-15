@@ -580,6 +580,10 @@ msgstr ""
 msgid "{level}, fit page {number}"
 msgstr ""
 
+#: src/client/features/reader/PictureViewer.tsx
+msgid "{level}, fit the picture"
+msgstr ""
+
 #: src/client/features/ask-voice/voice-messages.ts
 msgid "{limit, plural, one {That was longer than a question can be (# character). Try a shorter one.} other {That was longer than a question can be (# characters). Try a shorter one.}}"
 msgstr ""
@@ -4248,6 +4252,10 @@ msgstr ""
 msgid "Fit the page"
 msgstr ""
 
+#: src/client/features/reader/PictureViewer.tsx
+msgid "Fit the picture"
+msgstr ""
+
 #: src/client/features/home/previews-shelf.tsx
 msgid "Flashcard"
 msgstr ""
@@ -7003,6 +7011,10 @@ msgstr ""
 #: src/client/features/github-repos/MdView.tsx
 #: src/client/features/reader/PictureViewer.tsx
 msgid "Picture"
+msgstr ""
+
+#: src/client/features/reader/PictureViewer.tsx
+msgid "Picture at {announced}"
 msgstr ""
 
 #: src/client/features/account/storage-text.ts
@@ -11909,6 +11921,7 @@ msgid "Your year in review can’t be loaded right now. Try again in a moment."
 msgstr ""
 
 #: src/client/features/notes/PageSlot.tsx
+#: src/client/features/reader/PictureViewer.tsx
 msgid "Zoom in"
 msgstr ""
 
@@ -11916,7 +11929,12 @@ msgstr ""
 msgid "Zoom in on page {number}"
 msgstr ""
 
+#: src/client/features/reader/PictureViewer.tsx
+msgid "Zoom in on the picture"
+msgstr ""
+
 #: src/client/features/notes/PageSlot.tsx
+#: src/client/features/reader/PictureViewer.tsx
 msgid "Zoom out"
 msgstr ""
 
@@ -11924,6 +11942,14 @@ msgstr ""
 msgid "Zoom out of page {number}"
 msgstr ""
 
+#: src/client/features/reader/PictureViewer.tsx
+msgid "Zoom out of the picture"
+msgstr ""
+
 #: src/client/features/notes/PageSlot.tsx
 msgid "Zoom page {number}"
+msgstr ""
+
+#: src/client/features/reader/PictureViewer.tsx
+msgid "Zoom the picture"
 msgstr ""

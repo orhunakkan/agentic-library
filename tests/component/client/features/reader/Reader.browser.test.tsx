@@ -98,6 +98,10 @@ const paragraphs = (label: string, count = 30) =>
 const PICTURE =
   '<figure><a href="/images/essays/concord.svg"><img src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2240%22 height=%2230%22/%3E" alt="A map of Concord"></a><figcaption>Concord in 1840</figcaption></figure>'
 
+/** A survey 2000 by 1500 pixels, large enough to fit the window and to zoom to its actual size. */
+const survey = (caption: string) =>
+  `<figure><a href="/images/essays/walden.svg"><img src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%222000%22 height=%221500%22 viewBox=%220 0 2000 1500%22%3E%3Crect width=%222000%22 height=%221500%22 fill=%22%23cde%22/%3E%3Ccircle cx=%221000%22 cy=%22750%22 r=%22600%22 fill=%22%2357a%22/%3E%3C/svg%3E" alt="A survey of Walden Pond"></a><figcaption>${caption}</figcaption></figure>`
+
 /** The essays again, with pages long enough to scroll through and a picture on the last one. */
 const longEssays: ChapterBook = {
   kind: 'chapter',
@@ -117,6 +121,19 @@ const longEssays: ChapterBook = {
     },
   ],
 }
+
+/** The essays with the survey, under `caption`, on Self-Reliance's page. */
+const surveyEssays = (caption = 'Walden in 1846'): ChapterBook => ({
+  ...longEssays,
+  chapters: longEssays.chapters.map((chapter) =>
+    chapter.slug === 'self-reliance'
+      ? { ...chapter, pages: [`<p>Self-Reliance page 1.</p>${survey(caption)}`] }
+      : chapter,
+  ),
+})
+
+/** A caption of eight lines or so in the viewer, which takes more room than the 4.5rem kept for one or two. */
+const LONG_CAPTION = `Walden in 1846, ${Array.from({ length: 12 }, (_, i) => `with the cove and the ridge marked ${i + 1}`).join(', ')}.`
 
 const text = (t: string) => ({ type: 'text' as const, text: t })
 
@@ -1467,6 +1484,353 @@ describe('Reader’s pictures', () => {
     const viewer = page.getByRole('dialog', { name: 'Concord in 1840' })
     await expect.element(viewer.getByRole('img', { name: 'A map of Concord' })).toBeVisible()
     await expectNoAxeViolations(document.body)
+  })
+})
+
+describe('Reader’s picture zoom', () => {
+  /** The viewer is named by its caption, which one test makes long, as the tests above check. */
+  const viewer = page.getByRole('dialog')
+  const image = viewer.getByRole('img', { name: 'A survey of Walden Pond' })
+  const status = page.getByTestId('reader-picture-zoom-status')
+  const zoomIn = page.getByRole('button', { name: 'Zoom in on the picture' })
+  const zoomOut = page.getByRole('button', { name: 'Zoom out of the picture' })
+  const zoomBar = page.getByTestId('reader-picture-zoom')
+  const width = () => image.element().getBoundingClientRect().width
+  const shift = () => new DOMMatrix(getComputedStyle(image.element()).transform)
+  const frameBox = () => page.getByTestId('reader-picture-frame').element().getBoundingClientRect()
+  /** The level the survey shows at its actual size, 2000 pixels wide, from its fitted width. */
+  const actualLevel = (fitted: number) => `Picture at ${Math.round((2000 / fitted) * 100)}%`
+
+  /**
+   * Opens the survey, a 2000 by 1500 picture, and waits for it to be fitted. At desktop size it is 640 high: 800 less
+   * the area's 1rem of padding on top, 4.5rem for the zoom buttons below and 4.5rem for the caption.
+   */
+  async function openSurvey(size: { width: number; height: number } = DESKTOP, caption?: string) {
+    withAppCss()
+    await page.viewport(size.width, size.height)
+    const router = await mountReader({ at: '/read/essays/self-reliance', content: surveyEssays(caption) })
+    const link = page.getByRole('link', { name: 'A survey of Walden Pond' })
+    await link.click()
+    await expect.element(image).toBeVisible()
+    await expect.poll(width).toBeGreaterThan(1)
+    return { router, link, fitted: width() }
+  }
+
+  /** Waits for a frame, so React has drawn what the events before it did, before checking that nothing changed. */
+  const drawn = () => new Promise((resolve) => requestAnimationFrame(resolve))
+
+  /** A Safari gesture event on the picture, as a Mac's trackpad sends it. */
+  function gesture(type: string, scale: number) {
+    const frame = frameBox()
+    const event = new Event(type, { bubbles: true, cancelable: true })
+    Object.assign(event, { scale, clientX: frame.left + frame.width / 2, clientY: frame.top + frame.height / 2 })
+    image.element().dispatchEvent(event)
+    return event
+  }
+
+  /** A pointer event on the picture, as a finger or a mouse sends it. */
+  function point(type: string, pointerId: number, clientX: number, clientY: number, pointerType = 'touch') {
+    const event = new PointerEvent(type, {
+      pointerId,
+      pointerType,
+      clientX,
+      clientY,
+      isPrimary: pointerId === 1,
+      button: type === 'pointermove' ? -1 : 0,
+      bubbles: true,
+      cancelable: true,
+    })
+    image.element().dispatchEvent(event)
+  }
+
+  it('fits a large picture to the window, and zooms it with Zoom in, Zoom out and the level, announcing each', async () => {
+    const { fitted } = await openSurvey()
+    expect(fitted).toBeCloseTo((2000 * 640) / 1500, 0)
+    await expect.element(status).toHaveTextContent('Picture at 100%')
+    await expect.element(zoomOut).toHaveAttribute('aria-disabled', 'true')
+    await zoomIn.click()
+    await expect.poll(width).toBeCloseTo(fitted * 1.25, 0)
+    await expect.element(status).toHaveTextContent('Picture at 125%')
+    await zoomOut.click()
+    await expect.poll(width).toBeCloseTo(fitted, 0)
+    await zoomIn.click()
+    await zoomIn.click()
+    await page.getByRole('button', { name: '156%, fit the picture' }).click()
+    await expect.poll(width).toBeCloseTo(fitted, 0)
+    await expect.element(status).toHaveTextContent('Picture at 100%')
+    for (let i = 0; i < 7; i++) await zoomIn.click()
+    await expect.element(status).toHaveTextContent('Picture at 400%')
+    await expect.element(zoomIn).toHaveAttribute('aria-disabled', 'true')
+    expect(zoomIn.element().hasAttribute('disabled'), 'Zoom in stays focusable').toBe(false)
+    expect(width()).toBeCloseTo(fitted * 4, 0)
+  })
+
+  it('zooms around the pointer with Ctrl and the wheel, and keeps the browser from zooming the page', async () => {
+    const { fitted } = await openSurvey()
+    const before = image.element().getBoundingClientRect()
+    /** Chromium truncates a made-up mouse event's point to whole pixels. */
+    const [clientX, clientY] = [Math.round(before.left + before.width / 4), Math.round(before.top + before.height / 4)]
+    const wheel = new WheelEvent('wheel', {
+      deltaY: -300 * Math.log(2),
+      ctrlKey: true,
+      clientX,
+      clientY,
+      bubbles: true,
+      cancelable: true,
+    })
+    image.element().dispatchEvent(wheel)
+    expect(wheel.defaultPrevented).toBe(true)
+    await expect.poll(width).toBeCloseTo(fitted * 2, 0)
+    /** The point of the picture under the pointer stays under it. */
+    const after = image.element().getBoundingClientRect()
+    expect((clientX - after.left) / after.width).toBeCloseTo((clientX - before.left) / before.width, 3)
+    expect((clientY - after.top) / after.height).toBeCloseTo((clientY - before.top) / before.height, 3)
+    await expect.element(status).toHaveTextContent('Picture at 200%')
+  })
+
+  it('zooms with two fingers moving apart around their midpoint, pans with one, and lifting it doesn’t toggle the zoom', async () => {
+    const { fitted } = await openSurvey()
+    const before = image.element().getBoundingClientRect()
+    /** Chromium truncates a made-up pointer event's point to whole pixels. */
+    const [middleX, middleY] = [Math.round(before.left + before.width / 4), Math.round(before.top + before.height / 3)]
+    point('pointerdown', 1, middleX - 50, middleY)
+    point('pointerdown', 2, middleX + 50, middleY)
+    point('pointermove', 1, middleX - 150, middleY)
+    point('pointermove', 2, middleX + 150, middleY)
+    point('pointerup', 1, middleX - 150, middleY)
+    point('pointerup', 2, middleX + 150, middleY)
+    await expect.poll(width).toBeCloseTo(fitted * 3, 0)
+    const after = image.element().getBoundingClientRect()
+    expect((middleX - after.left) / after.width).toBeCloseTo((middleX - before.left) / before.width, 3)
+    expect((middleY - after.top) / after.height).toBeCloseTo((middleY - before.top) / before.height, 3)
+    const pinched = shift()
+    point('pointerdown', 3, middleX, middleY)
+    point('pointermove', 3, middleX - 40, middleY - 30)
+    point('pointermove', 3, middleX - 100, middleY - 60)
+    point('pointerup', 3, middleX - 100, middleY - 60)
+    await expect.poll(() => shift().e).toBeCloseTo(pinched.e - 100, 0)
+    expect(shift().f).toBeCloseTo(pinched.f - 60, 0)
+    await drawn()
+    expect(width()).toBeCloseTo(fitted * 3, 0)
+  })
+
+  it('drags on with the finger left after a pinch, without a jump or a toggle', async () => {
+    const { fitted } = await openSurvey()
+    const frame = frameBox()
+    const [middleX, middleY] = [Math.round(frame.left + frame.width / 2), Math.round(frame.top + frame.height / 2)]
+    point('pointerdown', 1, middleX - 50, middleY)
+    point('pointerdown', 2, middleX + 50, middleY)
+    point('pointermove', 2, middleX + 150, middleY)
+    await expect.poll(width).toBeCloseTo(fitted * 2, 0)
+    point('pointerup', 1, middleX - 50, middleY)
+    const pinched = shift()
+    point('pointermove', 2, middleX + 110, middleY - 30)
+    await expect.poll(() => shift().e).toBeCloseTo(pinched.e - 40, 0)
+    expect(shift().f).toBeCloseTo(pinched.f - 30, 0)
+    point('pointerup', 2, middleX + 110, middleY - 30)
+    await drawn()
+    expect(width()).toBeCloseTo(fitted * 2, 0)
+  })
+
+  it('pinches on with two fingers when a third lifts', async () => {
+    const { fitted } = await openSurvey()
+    const frame = frameBox()
+    const [middleX, middleY] = [Math.round(frame.left + frame.width / 2), Math.round(frame.top + frame.height / 2)]
+    point('pointerdown', 1, middleX - 50, middleY)
+    point('pointerdown', 2, middleX + 50, middleY)
+    point('pointerdown', 3, middleX, middleY + 80)
+    point('pointerup', 3, middleX, middleY + 80)
+    point('pointermove', 1, middleX - 100, middleY)
+    point('pointermove', 2, middleX + 100, middleY)
+    await expect.poll(width).toBeCloseTo(fitted * 2, 0)
+    point('pointerup', 1, middleX - 100, middleY)
+    point('pointerup', 2, middleX + 100, middleY)
+  })
+
+  it('zooms with Safari’s trackpad gesture when no finger is down, cancelling it, and leaves it to the pinch otherwise', async () => {
+    const { fitted } = await openSurvey()
+    const frame = frameBox()
+    point('pointerdown', 1, frame.left + 10, frame.top + 10)
+    expect(gesture('gesturestart', 1).defaultPrevented).toBe(true)
+    expect(gesture('gesturechange', 2).defaultPrevented).toBe(true)
+    gesture('gestureend', 2)
+    point('pointercancel', 1, frame.left + 10, frame.top + 10)
+    await drawn()
+    expect(width()).toBeCloseTo(fitted, 0)
+    gesture('gesturestart', 1)
+    gesture('gesturechange', 2)
+    expect(gesture('gestureend', 2).defaultPrevented).toBe(true)
+    await expect.poll(width).toBeCloseTo(fitted * 2, 0)
+    await expect.element(status).toHaveTextContent('Picture at 200%')
+  })
+
+  it('keeps the zoom and the view’s place when the window is resized', async () => {
+    const { fitted } = await openSurvey()
+    await zoomIn.click()
+    await zoomIn.click()
+    await expect.poll(width).toBeCloseTo(fitted * 1.5625, 0)
+    await userEvent.keyboard('{ArrowRight}{ArrowDown}')
+    await expect.poll(() => shift().f).toBeLessThan(0)
+    const before = shift()
+    /** 700 high leaves 540 for the picture, so it fits at 720 by 540. */
+    await page.viewport(1000, 700)
+    const refitted = 720
+    await expect.poll(width).toBeCloseTo(refitted * 1.5625, 0)
+    expect(shift().e).toBeCloseTo((before.e * refitted) / fitted, 0)
+    expect(shift().f).toBeCloseTo((before.f * refitted) / fitted, 0)
+    await expect.element(status).toHaveTextContent('Picture at 156%')
+  })
+
+  it('keeps the caption and the picture clear of the zoom buttons', async () => {
+    await openSurvey()
+    const caption = viewer.getByText('Walden in 1846').element().getBoundingClientRect()
+    expect(frameBox().bottom).toBeLessThanOrEqual(caption.top)
+    expect(caption.bottom).toBeLessThanOrEqual(zoomBar.element().getBoundingClientRect().top)
+  })
+
+  it('leaves a long caption its room, so the picture isn’t clipped', async () => {
+    await openSurvey(DESKTOP, LONG_CAPTION)
+    const caption = viewer.getByText(LONG_CAPTION).element().getBoundingClientRect()
+    expect(caption.height, 'several lines').toBeGreaterThan(100)
+    const frame = frameBox()
+    expect(frame.top).toBeGreaterThanOrEqual(16)
+    expect(frame.bottom).toBeLessThanOrEqual(caption.top)
+    expect(caption.bottom).toBeLessThanOrEqual(zoomBar.element().getBoundingClientRect().top)
+  })
+
+  it('pans with a mouse drag while zoomed, without the click toggling the zoom', async () => {
+    const { fitted } = await openSurvey()
+    await zoomIn.click()
+    await zoomIn.click()
+    await expect.poll(width).toBeCloseTo(fitted * 1.5625, 0)
+    const frame = page.getByTestId('reader-picture-frame').element().getBoundingClientRect()
+    const [middleX, middleY] = [frame.left + frame.width / 2, frame.top + frame.height / 2]
+    const start = shift()
+    point('pointerdown', 1, middleX, middleY, 'mouse')
+    point('pointermove', 1, middleX + 30, middleY + 20, 'mouse')
+    point('pointerup', 1, middleX + 30, middleY + 20, 'mouse')
+    await expect.poll(() => shift().e).toBeCloseTo(start.e + 30, 0)
+    await drawn()
+    expect(width()).toBeCloseTo(fitted * 1.5625, 0)
+  })
+
+  it('keeps a zoom made during a drag', async () => {
+    const { fitted } = await openSurvey()
+    await zoomIn.click()
+    const frame = frameBox()
+    const [middleX, middleY] = [frame.left + frame.width / 2, frame.top + frame.height / 2]
+    point('pointerdown', 1, middleX, middleY, 'mouse')
+    point('pointermove', 1, middleX + 10, middleY, 'mouse')
+    await userEvent.keyboard('+')
+    await expect.poll(width).toBeCloseTo(fitted * 1.5625, 0)
+    point('pointermove', 1, middleX + 20, middleY, 'mouse')
+    point('pointerup', 1, middleX + 20, middleY, 'mouse')
+    await drawn()
+    expect(width()).toBeCloseTo(fitted * 1.5625, 0)
+  })
+
+  it('stays open when a drag from the picture ends over the backdrop, as a browser may send its click there', async () => {
+    await openSurvey()
+    const frame = frameBox()
+    const backdrop = page.getByTestId('reader-picture-frame').element().parentElement
+    if (!backdrop) throw new Error('No backdrop around the picture')
+    point('pointerdown', 1, frame.left + 20, frame.top + 20, 'mouse')
+    point('pointermove', 1, frame.left - 10, frame.top + 20, 'mouse')
+    point('pointerup', 1, frame.left - 10, frame.top + 20, 'mouse')
+    backdrop.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, clientX: frame.left - 10, clientY: frame.top + 20 }),
+    )
+    await expect.element(viewer).toBeVisible()
+  })
+
+  it('toggles between fit and actual size with a click', async () => {
+    const { fitted } = await openSurvey()
+    await image.click()
+    await expect.poll(width).toBeCloseTo(2000, 0)
+    await expect.element(status).toHaveTextContent(actualLevel(fitted))
+    await image.click()
+    await expect.poll(width).toBeCloseTo(fitted, 0)
+  })
+
+  it('zooms with + - and 0 and pans with the arrows, and the page behind doesn’t turn', async () => {
+    const { router, fitted } = await openSurvey()
+    const reached: string[] = []
+    const listen = (event: KeyboardEvent) => reached.push(event.key)
+    document.addEventListener('keydown', listen)
+    onTestFinished(() => document.removeEventListener('keydown', listen))
+    await userEvent.keyboard('+')
+    await expect.poll(width).toBeCloseTo(fitted * 1.25, 0)
+    await userEvent.keyboard('=')
+    await expect.poll(width).toBeCloseTo(fitted * 1.5625, 0)
+    await userEvent.keyboard('-')
+    await expect.poll(width).toBeCloseTo(fitted * 1.25, 0)
+    const before = shift()
+    await userEvent.keyboard('{ArrowRight}')
+    await expect.poll(() => shift().e).toBeLessThan(before.e)
+    await userEvent.keyboard('{ArrowDown}')
+    await expect.poll(() => shift().f).toBeLessThan(before.f)
+    await userEvent.keyboard('0')
+    await expect.poll(width).toBeCloseTo(fitted, 0)
+    await userEvent.keyboard('{ArrowLeft}')
+    await userEvent.keyboard('{ArrowRight}')
+    expect(router.state.location.pathname).toBe('/read/essays/self-reliance')
+    expect(reached, 'keys that reached the page behind').toEqual([])
+  })
+
+  it('hides the caption while zoomed in, and shows it again at fit', async () => {
+    await openSurvey()
+    const caption = viewer.getByText('Walden in 1846')
+    await expect.element(caption).toBeVisible()
+    await zoomIn.click()
+    await expect.element(caption).not.toBeVisible()
+    await page.getByRole('button', { name: '125%, fit the picture' }).click()
+    await expect.element(caption).toBeVisible()
+  })
+
+  it.each([
+    ['Escape', () => userEvent.keyboard('{Escape}')],
+    ['Close', () => page.getByRole('button', { name: 'Close picture' }).click()],
+  ])('closes a zoomed picture with %s and gives focus back to its link', async (_, close) => {
+    const { link } = await openSurvey()
+    await zoomIn.click()
+    await expect.element(status).toHaveTextContent('Picture at 125%')
+    await close()
+    await expect.element(viewer).not.toBeInTheDocument()
+    await expect.element(link).toHaveFocus()
+  })
+
+  it('closes on a click on the backdrop outside the picture, but not on the picture', async () => {
+    const { fitted } = await openSurvey()
+    const frame = frameBox()
+    await image.click()
+    await expect.element(status).toHaveTextContent(actualLevel(fitted))
+    await expect.element(viewer).toBeVisible()
+    await image.click()
+    await expect.element(status).toHaveTextContent('Picture at 100%')
+    await userEvent.click(page.getByTestId('reader-picture-viewer'), { position: { x: 4, y: frame.top + 10 } })
+    await expect.element(viewer).not.toBeInTheDocument()
+  })
+
+  it('opens each picture at fit', async () => {
+    const { link } = await openSurvey()
+    await zoomIn.click()
+    await expect.element(status).toHaveTextContent('Picture at 125%')
+    await userEvent.keyboard('{Escape}')
+    await link.click()
+    await expect.element(status).toHaveTextContent('Picture at 100%')
+  })
+
+  it.each(SIZES)('has no accessibility problems at %s width, at fit and zoomed', async (_, size) => {
+    await openSurvey(size)
+    /**
+     * The viewer is a modal dialog, so the page behind it is inert. axe's target-size rule still measures the page's
+     * buttons, such as the bookmark ribbon under Close on a phone, so the check is of the dialog alone.
+     */
+    const dialog = viewer.element()
+    await expectNoAxeViolations(dialog)
+    await zoomIn.click()
+    await expect.element(status).toHaveTextContent('Picture at 125%')
+    await expectNoAxeViolations(dialog)
   })
 })
 
