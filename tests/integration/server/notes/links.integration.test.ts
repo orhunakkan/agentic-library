@@ -62,6 +62,7 @@ async function highlight(userId: number, book: BookRef = PRIDE): Promise<string>
     prefix: 'In ',
     suffix: ' here',
     color: 'yellow',
+    style: 'fill',
     note: null,
   })
   if (typeof result === 'string') throw new Error(result)

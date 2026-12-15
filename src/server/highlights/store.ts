@@ -18,6 +18,7 @@ export interface HighlightRow {
   prefix: string
   suffix: string
   color: string
+  style: string
   note: string | null
   tags: string[]
   createdAt: Date
@@ -43,6 +44,7 @@ const COLUMNS = [
   'prefix',
   'suffix',
   'color',
+  'style',
   'note',
   'tags',
   'created_at',
@@ -65,6 +67,7 @@ const toRow = (highlight: Raw): HighlightRow => ({
   prefix: highlight.prefix,
   suffix: highlight.suffix,
   color: highlight.color,
+  style: highlight.style,
   note: highlight.note,
   tags: highlight.tags,
   createdAt: highlight.created_at,
@@ -99,6 +102,7 @@ export function createHighlight(
       prefix: row.prefix,
       suffix: row.suffix,
       color: row.color,
+      style: row.style,
       note: row.note,
       ...(row.tags ? { tags: row.tags } : {}),
     },
@@ -135,13 +139,15 @@ export async function updateHighlight(
   db: Db,
   userId: number,
   id: string,
-  change: { color?: string; note?: string | null; tags?: readonly string[] },
+  change: { color?: string; style?: string; note?: string | null; tags?: readonly string[] },
 ): Promise<HighlightWithBook | null> {
-  const { color, note, tags } = change
-  if (!isHighlightId(id) || (color === undefined && note === undefined && tags === undefined)) return null
+  const { color, style, note, tags } = change
+  if (!isHighlightId(id)) return null
+  if (color === undefined && style === undefined && note === undefined && tags === undefined) return null
   const [row] = await db<RawWithBook[]>`
     update highlights set
       color = coalesce(${color ?? null}, color),
+      style = coalesce(${style ?? null}, style),
       note = ${note === undefined ? db`note` : note},
       tags = ${tags === undefined ? db`tags` : db`${[...tags]}::text[]`},
       updated_at = now()
@@ -263,6 +269,7 @@ export interface SearchRow {
   id: string
   book: BookRef
   color: string
+  style: string
   exact: string
   note: string | null
   tags: string[]
@@ -285,13 +292,14 @@ export async function listForSearch(
       book_slug: string | null
       user_book_id: string | null
       color: string
+      style: string
       exact: string
       note: string | null
       tags: string[]
       updated_at: Date
     }[]
   >`
-    select id, book_slug, user_book_id, color, exact, note, tags, updated_at
+    select id, book_slug, user_book_id, color, style, exact, note, tags, updated_at
     from highlights
     where user_id = ${userId}
       ${color === undefined ? db`` : db`and color = ${color}`}
@@ -302,6 +310,7 @@ export async function listForSearch(
     id: row.id,
     book: bookOf(row),
     color: row.color,
+    style: row.style,
     exact: row.exact,
     note: row.note,
     tags: row.tags,

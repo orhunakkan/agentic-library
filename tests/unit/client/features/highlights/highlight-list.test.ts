@@ -45,6 +45,7 @@ function place(page: number, start: number) {
 const saved = (n: number, page: number, over: Partial<HighlightView> = {}): HighlightView => ({
   id: ID(n),
   color: 'yellow',
+  style: 'fill',
   note: null,
   tags: [],
   text: `Passage ${n}`,

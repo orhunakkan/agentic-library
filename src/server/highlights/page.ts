@@ -2,6 +2,7 @@ import '@tanstack/react-start/server-only'
 import { type HighlightColor, knownColor } from '~/shared/highlights/colors'
 import { type HighlightFilter, isFiltering, matchesHighlight } from '~/shared/highlights/filter'
 import { MAX_SEARCH_HITS } from '~/shared/highlights/limits'
+import { type HighlightStyle, knownStyle } from '~/shared/highlights/styles'
 import { countTags, type TagCount } from '~/shared/highlights/tags'
 import { canUse } from '../api-keys.ts'
 import { sessionForRequest } from '../auth.ts'
@@ -15,6 +16,7 @@ import { bookSummaries, listForSearch, tagsInUse } from './store.ts'
 export interface HighlightHit {
   id: string
   color: HighlightColor
+  style: HighlightStyle
   text: string
   note: string | null
   tags: string[]
@@ -102,6 +104,7 @@ async function searchEveryBook(
     ({ row, slug, label: { title, author, removed } }): HighlightHit => ({
       id: row.id,
       color: knownColor(row.color),
+      style: knownStyle(row.style),
       text: row.exact,
       note: row.note,
       tags: row.tags,

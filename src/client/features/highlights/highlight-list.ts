@@ -12,6 +12,7 @@ import type { PagePosition } from '~/shared/content/position'
 import { DEFAULT_COLOR, type HighlightColor } from '~/shared/highlights/colors'
 import type { HighlightPlace, HighlightView } from '~/shared/highlights/group'
 import { MAX_HIGHLIGHTS_PER_BOOK, MAX_HIGHLIGHTS_PER_USER } from '~/shared/highlights/limits'
+import { DEFAULT_STYLE } from '~/shared/highlights/styles'
 import type { HighlightChange, HighlightProblem, NewHighlightRequest } from './highlights-client'
 
 export type HighlightsState = CollectionSnapshot<HighlightView>['state']
@@ -84,6 +85,7 @@ export class HighlightList extends OptimisticCollection<
           return {
             id: key,
             color: input.color,
+            style: DEFAULT_STYLE,
             note: null,
             tags: [],
             text: input.text,

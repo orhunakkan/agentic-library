@@ -63,6 +63,7 @@ async function highlight(userId: number, book: BookRef, over: Partial<NewHighlig
     prefix: '',
     suffix: '',
     color: 'green',
+    style: 'fill',
     note: 'My own private thought',
     ...over,
   })

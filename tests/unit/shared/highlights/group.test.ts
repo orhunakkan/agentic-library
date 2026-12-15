@@ -9,6 +9,7 @@ function view(
   return {
     id,
     color: 'yellow',
+    style: 'fill',
     note: null,
     tags: [],
     text: id,

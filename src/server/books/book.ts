@@ -257,7 +257,14 @@ interface AnchorColumns {
  */
 export interface CappedColumns {
   highlights: KeyColumns &
-    AnchorColumns & { color: string; note: string | null; tags: string[]; created_at: Date; updated_at: Date }
+    AnchorColumns & {
+      color: string
+      style: string
+      note: string | null
+      tags: string[]
+      created_at: Date
+      updated_at: Date
+    }
   bookmarks: KeyColumns & AnchorColumns & { created_at: Date }
   audio_bookmarks: KeyColumns & { [C in keyof AnchorColumns]: AnchorColumns[C] | null } & {
     kind: 'voice' | 'episode'

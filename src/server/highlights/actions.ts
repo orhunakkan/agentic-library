@@ -51,6 +51,7 @@ export const handleCreate = (request: Request) =>
         end: input.end,
         ...context,
         color: input.color,
+        style: input.style,
         note: input.note,
         tags: input.tags,
       })
@@ -76,7 +77,8 @@ export const handleChange = (request: Request, id: string) =>
       if (input.intent === 'delete') {
         return (await deleteHighlight(db, userId, id)) ? noStoreJson(200, { ok: true }) : fail(404, 'not_found')
       }
-      const row = await updateHighlight(db, userId, id, { color: input.color, note: input.note, tags: input.tags })
+      const { color, style, note, tags } = input
+      const row = await updateHighlight(db, userId, id, { color, style, note, tags })
       if (!row) return fail(404, 'not_found')
       scheduleReadwisePush(userId)
       const book = await openTextBook(db, userId, slugOf(row.book))

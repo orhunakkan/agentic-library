@@ -44,6 +44,7 @@ const saved = (book: string, start = 140, end = 154): HighlightView => {
   return {
     id: ID,
     color: 'blue',
+    style: 'fill',
     note: null,
     tags: [],
     text: 'Trust thyself.',

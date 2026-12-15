@@ -34,6 +34,7 @@ const row = (over: Partial<HighlightRow> = {}): HighlightRow => ({
   prefix: 'the ',
   suffix: ' brown',
   color: 'green',
+  style: 'underline',
   note: 'a note',
   tags: [],
   createdAt: new Date('2026-01-01T00:00:00Z'),
@@ -47,6 +48,7 @@ describe('toView', () => {
     expect(view).toEqual({
       id: 'h1',
       color: 'green',
+      style: 'underline',
       note: 'a note',
       tags: ['stoicism', 'quotes'],
       text: 'quick',
@@ -75,6 +77,10 @@ describe('toView', () => {
 
   it('shows a colour the code no longer knows as the default one', () => {
     expect(toView(row({ color: 'ultraviolet' }), pages).color).toBe('yellow')
+  })
+
+  it('shows a style the code no longer knows as a fill', () => {
+    expect(toView(row({ style: 'wavy' }), pages).style).toBe('fill')
   })
 })
 

@@ -28,6 +28,7 @@ const create: Extract<PendingChange, { kind: 'highlight-create' }> = {
   view: {
     id: ID,
     color: 'yellow',
+    style: 'fill',
     note: null,
     tags: [],
     text: 'one mind',

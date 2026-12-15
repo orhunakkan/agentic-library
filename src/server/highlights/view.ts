@@ -3,6 +3,7 @@ import { resolve } from '~/shared/highlights/anchor'
 import { knownColor } from '~/shared/highlights/colors'
 import { type HighlightView, inReadingOrder } from '~/shared/highlights/group'
 import type { BookPage } from '~/shared/highlights/page-text'
+import { knownStyle } from '~/shared/highlights/styles'
 import type { HighlightRow } from './store.ts'
 
 export function toView(row: HighlightRow, pages: readonly BookPage[] | null): HighlightView {
@@ -11,6 +12,7 @@ export function toView(row: HighlightRow, pages: readonly BookPage[] | null): Hi
   return {
     id: row.id,
     color: knownColor(row.color),
+    style: knownStyle(row.style),
     note: row.note,
     tags: row.tags,
     text: row.exact,

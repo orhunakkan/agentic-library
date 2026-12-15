@@ -1012,6 +1012,7 @@ function savedHighlight(id: string, text: string, start: number, tags: string[] 
   return {
     id,
     color: 'green',
+    style: 'fill',
     note: null,
     tags,
     text,

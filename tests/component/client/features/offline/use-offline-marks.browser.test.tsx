@@ -21,6 +21,7 @@ function highlight(id: string): HighlightView {
   return {
     id,
     color: 'yellow',
+    style: 'fill',
     note: null,
     tags: [],
     text: `Passage ${id}`,

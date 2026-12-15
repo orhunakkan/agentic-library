@@ -22,6 +22,7 @@ const place = (chapterIndex: number, position: number): HighlightPlace => ({
 const highlight = (over: Partial<HighlightView> = {}): HighlightView => ({
   id: 'h1',
   color: 'yellow',
+  style: 'fill',
   note: null,
   tags: [],
   text: 'A passage.',

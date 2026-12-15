@@ -51,6 +51,7 @@ describe('highlightViewAt', () => {
     expect(highlightViewAt(pages, request, ID, AT)).toEqual({
       id: ID,
       color: 'green',
+      style: 'fill',
       note: null,
       tags: [],
       text: 'one mind',

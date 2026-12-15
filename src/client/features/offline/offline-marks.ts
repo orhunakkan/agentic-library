@@ -7,6 +7,7 @@ import type { PagePosition } from '~/shared/content/position'
 import { contextAt } from '~/shared/highlights/anchor'
 import type { HighlightView } from '~/shared/highlights/group'
 import { type BookPage, bookPages, pageIndexOf } from '~/shared/highlights/page-text'
+import { DEFAULT_STYLE } from '~/shared/highlights/styles'
 import { readMarks } from './marks-store'
 import {
   type AddAnswer,
@@ -37,6 +38,7 @@ export function highlightViewAt(
   return {
     id,
     color: request.color,
+    style: DEFAULT_STYLE,
     note: request.note ?? null,
     tags: request.tags ?? [],
     text: request.text,

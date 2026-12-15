@@ -21,6 +21,7 @@ const PAGE = '/read/pride-and-prejudice/chapter-6/2'
 const highlightView = (id = ID, over: Partial<HighlightView> = {}): HighlightView => ({
   id,
   color: 'yellow',
+  style: 'fill',
   note: null,
   tags: [],
   text: 'a passage',

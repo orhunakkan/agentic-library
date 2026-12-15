@@ -33,6 +33,7 @@ function view(
   const highlight: HighlightView = {
     id: `6f1c0000-0000-4000-8000-00000000000${id}`,
     color,
+    style: 'fill',
     note,
     tags,
     text,
@@ -482,6 +483,7 @@ describe('searching every book from the main page', () => {
     {
       id: '6f1c0000-0000-4000-8000-0000000000c1',
       color: 'yellow',
+      style: 'fill',
       text: 'It is a truth universally acknowledged',
       note: 'The café opening',
       tags: ['stoicism'],
@@ -491,6 +493,7 @@ describe('searching every book from the main page', () => {
     {
       id: '6f1c0000-0000-4000-8000-0000000000c2',
       color: 'green',
+      style: 'fill',
       text: 'The truth in my own notes',
       note: null,
       tags: [],
@@ -500,6 +503,7 @@ describe('searching every book from the main page', () => {
     {
       id: '6f1c0000-0000-4000-8000-0000000000c3',
       color: 'pink',
+      style: 'fill',
       text: 'A truth from a removed book',
       note: null,
       tags: ['stoicism', 'later'],
@@ -729,6 +733,7 @@ const bookPage = (highlights: HighlightView[], book = ÉMMÁ, total = ÉMMÁ_HIG
 const ÉMMÁ_HIT = {
   id: '6f1c0000-0000-4000-8000-0000000000d1',
   color: 'yellow' as const,
+  style: 'fill' as const,
   text: 'Ŵíţĥ á çóḿƒóŕţáƀļé ĥóḿé',
   note: 'Á ńóţé',
   tags: ['ţáĝ'],

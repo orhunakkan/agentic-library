@@ -8,6 +8,7 @@ const ID = '0b9e2c1a-3f4d-4e5a-8b6c-7d8e9f0a1b2c'
 const view = (patch: Partial<HighlightView> = {}): HighlightView => ({
   id: ID,
   color: 'yellow',
+  style: 'fill',
   note: null,
   tags: [],
   text: 'It is a truth universally acknowledged.',

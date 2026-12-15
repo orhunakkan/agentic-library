@@ -345,6 +345,7 @@ describe('highlightsForAsk', () => {
   ): HighlightView => ({
     id: `h${n}-${position}`,
     color: 'yellow',
+    style: 'fill',
     note,
     tags: [],
     text,

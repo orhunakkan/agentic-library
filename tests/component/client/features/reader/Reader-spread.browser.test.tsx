@@ -512,6 +512,7 @@ describe('Reader in two columns, bringing a place into view', () => {
     const highlight: HighlightView = {
       id,
       color: 'green',
+      style: 'fill',
       note: null,
       tags: [],
       text,

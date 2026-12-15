@@ -1,4 +1,5 @@
 import type { HighlightColor } from './colors.ts'
+import type { HighlightStyle } from './styles.ts'
 
 export interface HighlightPlace {
   chapterIndex: number
@@ -16,6 +17,7 @@ export interface HighlightPlace {
 export interface HighlightView {
   id: string
   color: HighlightColor
+  style: HighlightStyle
   note: string | null
   /** Its tags, as `normaliseTag` keeps them, in the order the reader gave them. */
   tags: string[]

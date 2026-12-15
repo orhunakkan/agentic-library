@@ -22,6 +22,7 @@ function highlight(
   return {
     id,
     color: 'yellow',
+    style: 'fill',
     note,
     tags: [],
     text,

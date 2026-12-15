@@ -401,6 +401,7 @@ describe('attaching a note to a book', () => {
       prefix: 'the ',
       suffix: ' and',
       color: 'green',
+      style: 'fill',
       note: 'typed',
     })
     if (typeof made === 'string') throw new Error(made)

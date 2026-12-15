@@ -71,6 +71,7 @@ const row = (over: Partial<NewHighlight> = {}): NewHighlight => ({
   prefix: 'before ',
   suffix: ' after',
   color: 'yellow',
+  style: 'fill',
   note: null,
   ...over,
 })
@@ -491,6 +492,32 @@ describe('the endpoints', () => {
     expect((await listForBook(db(), user.id, PRIDE)).map((h) => h.tags)).toEqual([['stoicism', 'quotes'], []])
   })
 
+  it('creates an underlined highlight, changes its style alone, and makes one without a style a fill', async () => {
+    const { user, cookie } = await signedIn()
+    const underlined = await highlightOf(await create(cookie, { style: 'underline', color: 'green', note: 'Kept.' }))
+    expect(underlined).toMatchObject({ style: 'underline', color: 'green' })
+    const struck = await change(cookie, underlined.id, { intent: 'update', style: 'strikethrough' })
+    expect(struck.status).toBe(200)
+    expect(await highlightOf(struck)).toMatchObject({ style: 'strikethrough', color: 'green', note: 'Kept.' })
+    const recoloured = await highlightOf(await change(cookie, underlined.id, { intent: 'update', color: 'pink' }))
+    expect(recoloured).toMatchObject({ style: 'strikethrough', color: 'pink' })
+    expect((await getHighlight(db(), user.id, underlined.id))?.style).toBe('strikethrough')
+
+    expect((await highlightOf(await create(cookie))).style).toBe('fill')
+    expect((await listForBook(db(), user.id, PRIDE)).map((h) => h.style)).toEqual(['strikethrough', 'fill'])
+  })
+
+  it('answers 400 invalid for a style it doesn’t know, and keeps the one it had', async () => {
+    const { user, cookie } = await signedIn()
+    expect(await answer(await create(cookie, { style: 'wavy' }))).toEqual([400, 'invalid'])
+    const highlight = await highlightOf(await create(cookie, { style: 'underline' }))
+    expect(await answer(await change(cookie, highlight.id, { intent: 'update', style: 'wavy' }))).toEqual([
+      400,
+      'invalid',
+    ])
+    expect((await getHighlight(db(), user.id, highlight.id))?.style).toBe('underline')
+  })
+
   it('changes a highlight’s tags, alone or with its colour, clears them with [], and moves its updatedAt', async () => {
     const { user, cookie } = await signedIn()
     const highlight = await highlightOf(await create(cookie, { note: 'Kept.' }))
@@ -824,7 +851,12 @@ describe('the endpoints', () => {
     const gone = await privateBook(user.id)
     const hidden = await privateBook(user.id)
     const pride = await created(user.id, PRIDE, { exact: 'A truth universally acknowledged', color: 'yellow' })
-    const code = await created(user.id, CODE_BOOK, { exact: 'Some code', color: 'green', note: 'The truth of it' })
+    const code = await created(user.id, CODE_BOOK, {
+      exact: 'Some code',
+      color: 'green',
+      style: 'underline',
+      note: 'The truth of it',
+    })
     await created(user.id, book, { exact: 'Truth in my own notes', color: 'green' })
     const removed = await created(user.id, refFor('gone-book'), { exact: 'A truth from a removed book', color: 'pink' })
     await created(user.id, gone, { exact: 'A truth in a deleted book' })
@@ -862,6 +894,7 @@ describe('the endpoints', () => {
         { slug: 'gone-book', title: 'A book no longer in the library', author: '', removed: true },
       ],
     ])
+    expect(found.hits.map((h) => h.style)).toEqual(['underline', 'fill', 'fill', 'fill'])
     expect(found.hits[0]).toMatchObject({ id: code.id, updatedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) })
 
     const green = await highlightsPage(cookie, undefined, { color: 'green', noted: true })

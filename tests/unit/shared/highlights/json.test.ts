@@ -9,6 +9,7 @@ const now = new Date('2026-11-04T23:30:00.000Z')
 const highlight = (over: Partial<HighlightView> = {}): HighlightView => ({
   id: 'h1',
   color: 'blue',
+  style: 'fill',
   note: 'A note.',
   tags: ['quotes'],
   text: 'A passage.',

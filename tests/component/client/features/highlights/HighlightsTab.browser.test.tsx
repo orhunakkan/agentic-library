@@ -86,6 +86,7 @@ const highlight = (over: Partial<HighlightItem> = {}): HighlightItem => ({
   pending: false,
   id: '7a1c0000-0000-4000-8000-000000000001',
   color: 'yellow',
+  style: 'fill',
   note: null,
   tags: [],
   text: 'History is the memory of things said and done.',

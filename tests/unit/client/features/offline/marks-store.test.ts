@@ -31,6 +31,7 @@ beforeEach(() => {
 const highlight: HighlightView = {
   id: '0b6f3c1e-2a4d-4e8f-9a1b-3c5d7e9f1a2b',
   color: 'green',
+  style: 'fill',
   note: 'Mine.',
   tags: [],
   text: 'a passage',
