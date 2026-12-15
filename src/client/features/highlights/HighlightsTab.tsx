@@ -206,7 +206,7 @@ function Entry({
     >
       <span aria-hidden className={cn('w-1 shrink-0 rounded-full eink:bg-r-ink', SWATCH[item.color])} />
       <div className="min-w-0 flex-1">
-        <span className="sr-only">{t(HIGHLIGHT_OF[item.color])} </span>
+        <span className="sr-only">{t(HIGHLIGHT_OF[item.style][item.color])} </span>
         <p
           dir="auto"
           className={cn(

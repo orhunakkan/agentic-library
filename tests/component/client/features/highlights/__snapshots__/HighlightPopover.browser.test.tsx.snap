@@ -5,11 +5,16 @@ exports[`HighlightPopover’s text > reads in English as it did before translati
   "Highlight",
   "Colour",
   "YellowGreenBluePink",
+  "Style",
+  "AaFillAaUnderlineAaStrikethrough",
   "Edit noteEdit tagsOpen drawn noteMake cardAsk about thisExplainCopyShare as imageDelete highlight and note?",
   "Yellow",
   "Green",
   "Blue",
   "Pink",
+  "Fill",
+  "Underline",
+  "Strikethrough",
   "Wait for the current answer to finish",
 ]
 `;
@@ -19,10 +24,15 @@ exports[`HighlightPopover’s text > reads in English as it did before translati
   "Highlight",
   "Colour",
   "YellowGreenBluePink",
+  "Style",
+  "AaFillAaUnderlineAaStrikethrough",
   "Add noteAdd tagsDraw a noteMake cardAsk about thisExplainCopyShare as imageDelete",
   "Yellow",
   "Green",
   "Blue",
   "Pink",
+  "Fill",
+  "Underline",
+  "Strikethrough",
 ]
 `;

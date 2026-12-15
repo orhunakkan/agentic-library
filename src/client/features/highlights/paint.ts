@@ -1,8 +1,18 @@
-import { HIGHLIGHT_COLORS } from '~/shared/highlights/colors'
+import { HIGHLIGHT_COLORS, type HighlightColor } from '~/shared/highlights/colors'
 import type { HighlightPlace, HighlightView } from '~/shared/highlights/group'
+import { DEFAULT_STYLE, HIGHLIGHT_STYLES, type HighlightStyle } from '~/shared/highlights/styles'
 import { type PageText, rangeFor } from './dom-text'
 
-const NAMES = [...HIGHLIGHT_COLORS.map((c) => `hl-${c}`), 'hl-note', 'hl-active', 'hl-flash']
+/** The name app.css draws a highlight of this colour and style under: the colour alone for a fill. */
+export const paintName = (color: HighlightColor, style: HighlightStyle) =>
+  style === 'fill' ? `hl-${color}` : `hl-${color}-${style}`
+
+const NAMES = [
+  ...HIGHLIGHT_COLORS.flatMap((color) => HIGHLIGHT_STYLES.map((style) => paintName(color, style))),
+  'hl-note',
+  'hl-active',
+  'hl-flash',
+]
 
 function canPaint(): boolean {
   return typeof CSS !== 'undefined' && 'highlights' in CSS && typeof Highlight === 'function'
@@ -13,9 +23,13 @@ export function clearPaint(): void {
   for (const name of NAMES) CSS.highlights.delete(name)
 }
 
-/** What painting reads of a highlight: where it is on the page, its colour and whether it has a note. */
+/**
+ * What painting reads of a highlight: where it is on the page, its colour and style, and whether it has a note. A
+ * repository's highlight has no style, and is a fill.
+ */
 export interface Paintable extends Pick<HighlightView, 'color' | 'note' | 'createdAt'> {
   key: string
+  style?: HighlightStyle
   place: Pick<HighlightPlace, 'start' | 'end'> | null
 }
 
@@ -45,19 +59,19 @@ interface PaintedRange {
 function paint(ranges: readonly PaintedRange[], active: string | null, flash: string | null): void {
   if (!canPaint()) return
   clearPaint()
-  const byColour = new Map<string, Highlight>()
+  const byName = new Map<string, Highlight>()
   let rank = 0
   for (const { range, item } of [...ranges].reverse()) {
-    const name = `hl-${item.color}`
-    let highlight = byColour.get(name)
+    const name = paintName(item.color, item.style ?? DEFAULT_STYLE)
+    let highlight = byName.get(name)
     if (!highlight) {
       highlight = new Highlight()
-      byColour.set(name, highlight)
+      byName.set(name, highlight)
     }
     highlight.add(range)
     highlight.priority = ++rank
   }
-  for (const [name, highlight] of byColour) CSS.highlights.set(name, highlight)
+  for (const [name, highlight] of byName) CSS.highlights.set(name, highlight)
   const extra = (name: string, keep: (key: string, item: Paintable) => boolean, priority: number) => {
     const picked = ranges.filter((r) => keep(r.key, r.item)).map((r) => r.range)
     if (!picked.length) return

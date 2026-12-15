@@ -12,7 +12,7 @@ import type { PagePosition } from '~/shared/content/position'
 import { DEFAULT_COLOR, type HighlightColor } from '~/shared/highlights/colors'
 import type { HighlightPlace, HighlightView } from '~/shared/highlights/group'
 import { MAX_HIGHLIGHTS_PER_BOOK, MAX_HIGHLIGHTS_PER_USER } from '~/shared/highlights/limits'
-import { DEFAULT_STYLE } from '~/shared/highlights/styles'
+import { DEFAULT_STYLE, type HighlightStyle } from '~/shared/highlights/styles'
 import type { HighlightChange, HighlightProblem, NewHighlightRequest } from './highlights-client'
 
 export type HighlightsState = CollectionSnapshot<HighlightView>['state']
@@ -59,13 +59,14 @@ export interface HighlightDeps {
   toast: (text: string) => void
 }
 
-/** The reader's highlights in one book, and the color the next one is made in. */
-export class HighlightList extends OptimisticCollection<
-  HighlightView,
-  NewHighlight & { color: HighlightColor },
-  HighlightProblem,
-  { color: HighlightColor }
-> {
+/** How a highlight looks: the colour and style the next one is made in. */
+interface Look {
+  color: HighlightColor
+  style: HighlightStyle
+}
+
+/** The reader's highlights in one book, and the color and style the next one is made in. */
+export class HighlightList extends OptimisticCollection<HighlightView, NewHighlight & Look, HighlightProblem, Look> {
   constructor(
     book: string,
     private readonly deps: HighlightDeps,
@@ -76,7 +77,8 @@ export class HighlightList extends OptimisticCollection<
     super(
       {
         load: () => itemsUnder('highlights', deps.load(book)),
-        create: ({ position, start, end, text, color }) => deps.create({ book, position, start, end, text, color }),
+        create: ({ position, start, end, text, color, style }) =>
+          deps.create({ book, position, start, end, text, color, style }),
         update: deps.update,
         remove: deps.remove,
         removed: () => deps.toast(translate(msg`Highlight deleted`)),
@@ -85,7 +87,7 @@ export class HighlightList extends OptimisticCollection<
           return {
             id: key,
             color: input.color,
-            style: DEFAULT_STYLE,
+            style: input.style,
             note: null,
             tags: [],
             text: input.text,
@@ -96,26 +98,38 @@ export class HighlightList extends OptimisticCollection<
           }
         },
         refused: (problem) => deps.toast(translate(PROBLEM_MESSAGES[problem])),
-        settle: (shown, saved) => ({ ...saved, color: shown.color, note: shown.note, tags: shown.tags }),
+        settle: (shown, saved) => ({
+          ...saved,
+          color: shown.color,
+          style: shown.style,
+          note: shown.note,
+          tags: shown.tags,
+        }),
       },
       state,
-      { color: DEFAULT_COLOR },
+      { color: DEFAULT_COLOR, style: DEFAULT_STYLE },
     )
   }
 
-  /** Shows the new highlight at once, in the current color, and returns the key it is shown by. */
+  /** Shows the new highlight at once, in the current color and style, and returns the key it is shown by. */
   create(input: NewHighlight): string {
     return this.createSaving(input).key
   }
 
   /** As `create`, and also when the server saved it: its id, or null when it was refused. */
   createSaving(input: NewHighlight): { key: string; saved: Promise<string | null> } {
-    return this.add({ ...input, color: this.snapshot.color })
+    const { color, style } = this.snapshot
+    return this.add({ ...input, color, style })
   }
 
   recolor(key: string, color: HighlightColor): void {
     this.extend({ color })
     void this.update(key, { color })
+  }
+
+  restyle(key: string, style: HighlightStyle): void {
+    this.extend({ style })
+    void this.update(key, { style })
   }
 
   async saveNote(key: string, note: string): Promise<boolean> {

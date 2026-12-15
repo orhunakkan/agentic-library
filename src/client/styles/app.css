@@ -163,6 +163,10 @@
   --color-r-hl-green: rgb(var(--r-hl-green));
   --color-r-hl-blue: rgb(var(--r-hl-blue));
   --color-r-hl-pink: rgb(var(--r-hl-pink));
+  --color-r-hl-yellow-line: rgb(var(--r-hl-yellow-line));
+  --color-r-hl-green-line: rgb(var(--r-hl-green-line));
+  --color-r-hl-blue-line: rgb(var(--r-hl-blue-line));
+  --color-r-hl-pink-line: rgb(var(--r-hl-pink-line));
 }
 
 :root,
@@ -180,6 +184,10 @@
   --r-hl-green: 74 222 128;
   --r-hl-blue: 96 165 250;
   --r-hl-pink: 244 114 182;
+  --r-hl-yellow-line: 176 124 0;
+  --r-hl-green-line: 22 140 70;
+  --r-hl-blue-line: 37 99 235;
+  --r-hl-pink-line: 206 40 124;
   --r-speaking: 139 92 246;
 }
 :root[data-reader-theme="sepia"] {
@@ -196,6 +204,10 @@
   --r-hl-green: 101 190 110;
   --r-hl-blue: 112 160 220;
   --r-hl-pink: 230 120 160;
+  --r-hl-yellow-line: 166 110 0;
+  --r-hl-green-line: 44 126 58;
+  --r-hl-blue-line: 40 96 190;
+  --r-hl-pink-line: 186 48 108;
   --r-speaking: 196 132 52;
 }
 :root[data-reader-theme="dark"] {
@@ -212,6 +224,10 @@
   --r-hl-green: 44 150 88;
   --r-hl-blue: 56 104 204;
   --r-hl-pink: 184 56 128;
+  --r-hl-yellow-line: 234 179 8;
+  --r-hl-green-line: 74 200 120;
+  --r-hl-blue-line: 110 168 255;
+  --r-hl-pink-line: 244 114 182;
   --r-speaking: 112 150 40;
 }
 /**
@@ -232,6 +248,10 @@
   --r-hl-green: 0 200 83;
   --r-hl-blue: 80 160 255;
   --r-hl-pink: 255 105 180;
+  --r-hl-yellow-line: 138 96 0;
+  --r-hl-green-line: 0 110 45;
+  --r-hl-blue-line: 0 70 200;
+  --r-hl-pink-line: 180 0 105;
   --r-speaking: 0 0 170;
 }
 :root[data-reader-theme="contrast-dark"] {
@@ -248,6 +268,10 @@
   --r-hl-green: 0 110 40;
   --r-hl-blue: 30 70 200;
   --r-hl-pink: 170 20 110;
+  --r-hl-yellow-line: 255 221 0;
+  --r-hl-green-line: 0 220 100;
+  --r-hl-blue-line: 110 175 255;
+  --r-hl-pink-line: 255 125 195;
   --r-speaking: 0 230 255;
 }
 /**
@@ -268,6 +292,10 @@
   --r-hl-green: 74 222 128;
   --r-hl-blue: 96 165 250;
   --r-hl-pink: 244 114 182;
+  --r-hl-yellow-line: 176 124 0;
+  --r-hl-green-line: 22 140 70;
+  --r-hl-blue-line: 37 99 235;
+  --r-hl-pink-line: 206 40 124;
   --r-speaking: 139 92 246;
 }
 /**
@@ -289,6 +317,10 @@
   --r-hl-green: 255 255 255;
   --r-hl-blue: 255 255 255;
   --r-hl-pink: 255 255 255;
+  --r-hl-yellow-line: 0 0 0;
+  --r-hl-green-line: 0 0 0;
+  --r-hl-blue-line: 0 0 0;
+  --r-hl-pink-line: 0 0 0;
   --r-speaking: 0 0 0;
 }
 [data-tone="default"] {
@@ -309,6 +341,38 @@
 }
 ::highlight(hl-pink) {
   background-color: rgb(var(--r-hl-pink) / 0.45);
+}
+/**
+ * A highlight drawn as an underline or a line through the text, in a deeper shade of its colour that shows at 3:1 or
+ * better on the paper. The underline sits below a note's dotted line and the open highlight's, so both show.
+ */
+::highlight(hl-yellow-underline) {
+  text-decoration: underline 2px rgb(var(--r-hl-yellow-line));
+  text-underline-offset: 6px;
+}
+::highlight(hl-green-underline) {
+  text-decoration: underline 2px rgb(var(--r-hl-green-line));
+  text-underline-offset: 6px;
+}
+::highlight(hl-blue-underline) {
+  text-decoration: underline 2px rgb(var(--r-hl-blue-line));
+  text-underline-offset: 6px;
+}
+::highlight(hl-pink-underline) {
+  text-decoration: underline 2px rgb(var(--r-hl-pink-line));
+  text-underline-offset: 6px;
+}
+::highlight(hl-yellow-strikethrough) {
+  text-decoration: line-through 2px rgb(var(--r-hl-yellow-line));
+}
+::highlight(hl-green-strikethrough) {
+  text-decoration: line-through 2px rgb(var(--r-hl-green-line));
+}
+::highlight(hl-blue-strikethrough) {
+  text-decoration: line-through 2px rgb(var(--r-hl-blue-line));
+}
+::highlight(hl-pink-strikethrough) {
+  text-decoration: line-through 2px rgb(var(--r-hl-pink-line));
 }
 ::highlight(hl-note) {
   text-decoration: underline dotted rgb(var(--r-ink) / 0.6);
@@ -350,8 +414,7 @@
  * - Menu items Base UI marks as highlighted, and the open tab, which otherwise only differ by background or border
  *   colour. Base UI's `Tabs.Tab` renders `role="tab"` and `aria-selected`.
  * - The current page in a list of links, underlined.
- * - Saved highlights in Mark, all alike (their colour is named in the popover and the Highlights tab), and the
- *   read-aloud marks in Highlight, so they stand apart from saved ones.
+ * Highlights and the read-aloud marks have a block of their own below, after the e-ink display's, which it must win over.
  * Components that show state some other way add `forced-colors:` classes of their own.
  */
 @media (forced-colors: active) {
@@ -374,24 +437,13 @@
   a[aria-current="page"] {
     text-decoration: underline 2px;
   }
-  ::highlight(hl-yellow),
-  ::highlight(hl-green),
-  ::highlight(hl-blue),
-  ::highlight(hl-pink) {
-    background-color: Mark;
-    color: MarkText;
-  }
-  ::highlight(ra-sentence),
-  ::highlight(ra-word) {
-    background-color: Highlight;
-    color: HighlightText;
-  }
 }
 
 /**
  * The e-ink display's marks. On a black-and-white panel every fill shows as one grey that hides the text under it, so
- * saved highlights are a solid underline, all alike as under forced colours (their colour is named in the popover and
- * the Highlights tab), and each other mark keeps a look of its own: a note's dotted line below the highlight's, the
+ * saved highlights are a solid underline, all alike as under forced colours (their colour, and whether one is a fill or
+ * an underline, is named in the popover and the Highlights tab), unless drawn as a line through the text, which shows as
+ * it is. Each other mark keeps a look of its own: a note's dotted line below the highlight's, the
  * open highlight and an arrival inverted, the sentence read aloud dashed and its word in a heavier line.
  */
 :root[data-reader-eink="on"] ::highlight(hl-yellow),
@@ -400,6 +452,12 @@
 :root[data-reader-eink="on"] ::highlight(hl-pink) {
   background-color: transparent;
   text-decoration: underline solid 2px rgb(var(--r-ink));
+  text-underline-offset: 3px;
+}
+:root[data-reader-eink="on"] ::highlight(hl-yellow-underline),
+:root[data-reader-eink="on"] ::highlight(hl-green-underline),
+:root[data-reader-eink="on"] ::highlight(hl-blue-underline),
+:root[data-reader-eink="on"] ::highlight(hl-pink-underline) {
   text-underline-offset: 3px;
 }
 :root[data-reader-eink="on"] ::highlight(hl-note) {
@@ -420,6 +478,73 @@
   background-color: transparent;
   text-decoration: underline solid 3px rgb(var(--r-ink));
   text-underline-offset: 4px;
+}
+
+/**
+ * The marks under forced colours. Chromium paints any highlight as a block of Highlight on text whose colours it forces,
+ * whatever the rules for it say, so the text that is marked, a book's page and a repository's preview, forces none and is
+ * given the same system colours here. `!important` beats the colours the prose, a book's own styles and an alert set.
+ *
+ * - Saved fills are Mark, all alike (their colour is named in the popover and the Highlights tab). One drawn as a line has
+ *   no fill, and its line is the text's colour, so its shape shows it. A note's dots are the colour of the text they are
+ *   under, on a fill or off it.
+ * - The open highlight's line, an arrival and the read-aloud marks are Highlight, so they stand apart from saved ones.
+ *
+ * `:root:root` matches the weight of the e-ink display's rules above and the custom theme's flash, so these win.
+ */
+@media (forced-colors: active) {
+  /* biome-ignore-start lint/complexity/noImportantStyles: system colours must win over any colour the text is given */
+  :is([data-highlight-root], .repo-md),
+  :is([data-highlight-root], .repo-md) :not(svg, svg *, input) {
+    forced-color-adjust: none;
+    border-color: CanvasText !important;
+    background-color: transparent !important;
+    color: CanvasText !important;
+    text-decoration-color: currentcolor !important;
+  }
+  :is([data-highlight-root], .repo-md) :is(a[href], button),
+  :is([data-highlight-root], .repo-md) :is(a[href], button) :not(svg, svg *) {
+    color: LinkText !important;
+  }
+  /* biome-ignore-end lint/complexity/noImportantStyles: system colours must win over any colour the text is given */
+  :is([data-highlight-root], .repo-md) input {
+    forced-color-adjust: auto;
+  }
+  :is([data-highlight-root], .repo-md)::selection,
+  :is([data-highlight-root], .repo-md) ::selection {
+    background-color: Highlight;
+    color: HighlightText;
+  }
+  :root:root ::highlight(hl-yellow),
+  :root:root ::highlight(hl-green),
+  :root:root ::highlight(hl-blue),
+  :root:root ::highlight(hl-pink) {
+    background-color: Mark;
+    color: MarkText;
+    text-decoration: none;
+  }
+  :root:root ::highlight(hl-yellow-underline),
+  :root:root ::highlight(hl-green-underline),
+  :root:root ::highlight(hl-blue-underline),
+  :root:root ::highlight(hl-pink-underline),
+  :root:root ::highlight(hl-yellow-strikethrough),
+  :root:root ::highlight(hl-green-strikethrough),
+  :root:root ::highlight(hl-blue-strikethrough),
+  :root:root ::highlight(hl-pink-strikethrough) {
+    text-decoration-color: CanvasText;
+  }
+  :root:root ::highlight(hl-note) {
+    text-decoration-color: currentcolor;
+  }
+  :root:root ::highlight(hl-active) {
+    text-decoration-color: Highlight;
+  }
+  :root:root ::highlight(hl-flash),
+  :root:root ::highlight(ra-sentence),
+  :root:root ::highlight(ra-word) {
+    background-color: Highlight;
+    color: HighlightText;
+  }
 }
 
 :root {

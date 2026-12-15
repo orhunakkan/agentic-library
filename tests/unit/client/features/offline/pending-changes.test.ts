@@ -11,6 +11,7 @@ import {
 import { RETRY_MS } from '~/client/features/sync/outbox'
 import type { BookmarkView } from '~/shared/bookmarks/bookmarks'
 import type { HighlightView } from '~/shared/highlights/group'
+import type { HighlightStyle } from '~/shared/highlights/styles'
 import { memoryStorage } from '../../../../fixtures/cache-storage'
 
 const BOOK = 'pride-and-prejudice'
@@ -78,7 +79,7 @@ const highlightCreate = (id = ID, at = 1, book = BOOK): Extract<PendingChange, {
 
 const highlightUpdate = (
   id: string,
-  change: { color?: 'pink' | 'green'; note?: string | null; tags?: string[] },
+  change: { color?: 'pink' | 'green'; style?: HighlightStyle; note?: string | null; tags?: string[] },
   at = 2,
 ) => ({ kind: 'highlight-update', id, book: BOOK, change, at }) as const satisfies PendingChange
 
@@ -164,6 +165,25 @@ describe('adding a change', () => {
     changes.add('ada', highlightUpdate(ID, { tags: [] }, 7))
     expect(stored().changes[0].request.tags).toEqual([])
     expect(stored().changes[0].view.tags).toEqual([])
+  })
+
+  it('folds a style given to a highlight still queued for create into its request and its view', () => {
+    const changes = queue()
+    changes.add('ada', highlightCreate())
+    changes.add('ada', highlightUpdate(ID, { style: 'underline' }, 5))
+    changes.add('ada', highlightUpdate(ID, { color: 'pink' }, 6))
+    const [only, ...rest] = stored().changes
+    expect(rest).toEqual([])
+    expect(only.request).toEqual({ ...highlightCreate().request, color: 'pink', style: 'underline' })
+    expect(only.view).toMatchObject({ color: 'pink', style: 'underline' })
+  })
+
+  it('leaves a queued create without a style when none is given', () => {
+    const changes = queue()
+    changes.add('ada', highlightCreate())
+    changes.add('ada', highlightUpdate(ID, { note: 'Mine.' }, 5))
+    expect(stored().changes[0].request).not.toHaveProperty('style')
+    expect(stored().changes[0].view.style).toBe('fill')
   })
 
   it('leaves a queued create without tags when none are given', () => {
@@ -283,6 +303,9 @@ describe('reading the queue back', () => {
           { ...highlightUpdate(ID, { tags: [] }), change: { tags: 'stoicism' } },
           { ...highlightCreate(), request: { ...highlightCreate().request, tags: ['what?'] } },
           { ...highlightCreate(), view: { ...highlightView(), tags: [5] } },
+          { ...highlightUpdate(ID, { style: 'fill' }), change: { style: 'wavy' } },
+          { ...highlightCreate(), request: { ...highlightCreate().request, style: 'wavy' } },
+          { ...highlightCreate(), view: { ...highlightView(), style: 'wavy' } },
           { ...bookmarkCreate('key-1'), position: { page: 0 } },
           { ...bookmarkCreate('key-1'), view: { ...bookmarkView('key-1'), place: 'x' } },
           { ...bookmarkDelete('server-1'), page: 5 },
@@ -296,6 +319,15 @@ describe('reading the queue back', () => {
 
   it('reads a create queued before highlights had tags as one with none', () => {
     const { tags: _, ...older } = highlightView()
+    storage.setItem(
+      PENDING_KEY,
+      JSON.stringify({ v: 1, account: 'ada', changes: [{ ...highlightCreate(), view: older }] }),
+    )
+    expect(queue().pendingFor(BOOK, 'ada').highlights.created).toEqual([highlightView()])
+  })
+
+  it('reads a create queued before highlights had styles as a fill', () => {
+    const { style: _, ...older } = highlightView()
     storage.setItem(
       PENDING_KEY,
       JSON.stringify({ v: 1, account: 'ada', changes: [{ ...highlightCreate(), view: older }] }),

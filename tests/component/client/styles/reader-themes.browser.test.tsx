@@ -8,6 +8,7 @@ import { BottomBar } from '~/client/features/reader/PageNav'
 import { DEFAULT_PREFS, type ReaderPrefs } from '~/client/features/reader/prefs'
 import { SettingsPopover } from '~/client/features/reader/SettingsPopover'
 import { FootnoteSheet } from '~/client/features/reader/Sheets'
+import { HIGHLIGHT_COLORS } from '~/shared/highlights/colors'
 import { READER_THEMES } from '~/shared/sync/sync'
 import { chapterFixture } from '../../../fixtures/books'
 import { expectNoAxeViolations } from '../../../support/client/axe'
@@ -83,11 +84,12 @@ const POPUPS: Record<string, { mount: (tone: Tone, prefs?: ReaderPrefs) => Promi
       mountAt(
         '/read/essays/history/2',
         <HighlightPopover
-          item={{ key: 'h1', color: 'yellow', note: 'Worth reading again.', tags: ['history'] }}
+          item={{ key: 'h1', color: 'yellow', style: 'underline', note: 'Worth reading again.', tags: ['history'] }}
           rect={new DOMRect(200, 200, 120, 20)}
           tone={tone}
           onClose={vi.fn()}
           onColor={vi.fn()}
+          onStyle={vi.fn()}
           onNote={vi.fn()}
           onTags={vi.fn()}
           explainDisabled={false}
@@ -167,6 +169,49 @@ describe.each(CUSTOM_PAIRS)('the reader’s custom theme in $ink on $paper', (cu
       await expect.element(page.getByTestId(popup.testId)).toBeVisible()
       await expectNoAxeViolations(document.body)
     })
+  })
+})
+
+describe('a highlight drawn as a line', () => {
+  it.each(READER_THEMES)(
+    'shows its own line and a note’s or the open highlight’s, apart, in the %s theme',
+    async (theme) => {
+      await showTheme(theme, 'default')
+      await mountAt('/read/essays/history/2', <p data-testid="text">Words to mark.</p>)
+      const text = page.getByTestId('text').element()
+      const mark = (name: string) => getComputedStyle(text, `::highlight(${name})`)
+      for (const color of HIGHLIGHT_COLORS) {
+        const underline = mark(`hl-${color}-underline`)
+        expect(underline.textDecorationLine).toBe('underline')
+        expect(underline.backgroundColor, 'no fill behind it').toBe('rgba(0, 0, 0, 0)')
+        /** 2px of line from 3px down, as the open highlight's, ends where this one starts or above it. */
+        expect(Number.parseFloat(underline.textUnderlineOffset)).toBeGreaterThanOrEqual(
+          Number.parseFloat(mark('hl-active').textUnderlineOffset) + 2,
+        )
+        expect(Number.parseFloat(underline.textUnderlineOffset)).toBeGreaterThanOrEqual(
+          Number.parseFloat(mark('hl-note').textUnderlineOffset) + 2,
+        )
+        expect(mark(`hl-${color}-strikethrough`).textDecorationLine).toBe('line-through')
+        expect(mark(`hl-${color}-strikethrough`).textDecorationColor).toBe(underline.textDecorationColor)
+      }
+    },
+  )
+})
+
+describe('the highlight popover on a small screen', () => {
+  it('stays inside the window and scrolls to its last action', async () => {
+    await showTheme('light', 'default')
+    await page.viewport(390, 480)
+    await POPUPS['highlight popover']?.mount('default')
+    const popup = page.getByTestId('highlight-popover')
+    await expect.element(popup).toBeVisible()
+    await settled()
+    const box = popup.element().getBoundingClientRect()
+    expect(box.top).toBeGreaterThanOrEqual(0)
+    expect(box.bottom).toBeLessThanOrEqual(480)
+    page.getByTestId('highlight-popover-delete').element().scrollIntoView({ block: 'end' })
+    const last = page.getByTestId('highlight-popover-delete').element().getBoundingClientRect()
+    expect(last.bottom).toBeLessThanOrEqual(480)
   })
 })
 
@@ -252,6 +297,12 @@ describe('the reader’s e-ink display', () => {
     expect(mark('hl-note').textUnderlineOffset, 'below the highlight’s line').not.toBe(
       mark('hl-green').textUnderlineOffset,
     )
+    expect(mark('hl-green-underline').textUnderlineOffset, 'an underline clear of the note’s line').toBe(
+      mark('hl-green').textUnderlineOffset,
+    )
+    expect(mark('hl-green-underline').textDecorationColor).toBe('rgb(0, 0, 0)')
+    expect(mark('hl-green-strikethrough').textDecorationLine).toBe('line-through')
+    expect(mark('hl-green-strikethrough').textDecorationColor).toBe('rgb(0, 0, 0)')
     for (const inverted of ['hl-active', 'hl-flash']) {
       expect(mark(inverted).backgroundColor, inverted).toBe('rgb(0, 0, 0)')
       expect(mark(inverted).color, inverted).toBe('rgb(255, 255, 255)')
@@ -302,6 +353,18 @@ describe('the reader’s e-ink display', () => {
     expect(getComputedStyle(other).backgroundColor).not.toBe('rgb(0, 0, 0)')
     await settled()
     await expectNoAxeViolations(document.body)
+  })
+
+  it('names each highlight style in its popover, as a fill and an underline look alike on the page', async () => {
+    await showEink('light', 'default')
+    await POPUPS['highlight popover']?.mount('default')
+    await settled()
+    const chosen = page.getByText('Underline', { exact: true })
+    await expect.element(chosen).toBeVisible()
+    await expect.element(page.getByText('Fill', { exact: true })).toBeVisible()
+    const label = chosen.element().closest('label')
+    if (!label) throw new Error('No label for Underline')
+    expect(getComputedStyle(label).backgroundColor, 'the chosen style inverted').toBe('rgb(0, 0, 0)')
   })
 
   it('keeps rings, which show focus and what is chosen', async () => {

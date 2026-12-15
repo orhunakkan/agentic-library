@@ -8,7 +8,7 @@ import { AppLink } from '~/client/components/AppLink'
 import { useToast } from '~/client/components/Toast'
 import { FAILED_MESSAGE, INVALID_MESSAGE } from '~/client/features/account/account-messages'
 import { AccountPage, Button, DateTime, Notice, Section } from '~/client/features/account/ui'
-import { COLOR_MESSAGES } from '~/client/features/highlights/color-names'
+import { HIGHLIGHT_OF } from '~/client/features/highlights/color-names'
 import { ExportForm } from '~/client/features/highlights/ExportForm'
 import { HighlightFilters } from '~/client/features/highlights/HighlightFilters'
 import { SWATCH } from '~/client/features/highlights/HighlightPopover'
@@ -21,6 +21,7 @@ import type { HighlightColor } from '~/shared/highlights/colors'
 import { type HighlightFilter, isFiltering, parseHighlightFilter } from '~/shared/highlights/filter'
 import { groupByChapter, type HighlightView } from '~/shared/highlights/group'
 import { MAX_SEARCH_HITS } from '~/shared/highlights/limits'
+import type { HighlightStyle } from '~/shared/highlights/styles'
 import { pageI18n } from '~/shared/i18n/catalogs'
 import { formatNumber } from '~/shared/i18n/intl-format'
 import { SITE_NAME } from '~/shared/lib/site'
@@ -370,7 +371,7 @@ function SearchResults({ hits, more, filter }: Pick<SearchData, 'hits' | 'more' 
           >
             <span aria-hidden className={cn('w-1 shrink-0 rounded-full eink:bg-r-ink', SWATCH[hit.color])} />
             <div className="min-w-0 flex-1 text-[14.5px]">
-              <HighlightBody color={hit.color} text={hit.text} note={hit.note} tags={hit.tags} />
+              <HighlightBody color={hit.color} style={hit.style} text={hit.text} note={hit.note} tags={hit.tags} />
               <p className="mt-2 text-[13.5px] text-muted">
                 {hit.book.removed ? (
                   <span className="font-medium text-ink">{hit.book.title}</span>
@@ -420,23 +421,24 @@ function NoMatch({ book }: { book?: string }) {
   )
 }
 
-/** A highlight's colour for screen readers, its passage, its note, and its tags, each a link to that tag's list. */
+/** A highlight's colour and style for screen readers, its passage, its note, and its tags, each a link to that tag's list. */
 function HighlightBody({
   color,
+  style,
   text,
   note,
   tags,
 }: {
   color: HighlightColor
+  style: HighlightStyle
   text: string
   note: string | null
   tags: readonly string[]
 }) {
   const { t } = useLingui()
-  const colour = t(COLOR_MESSAGES[color])
   return (
     <>
-      <span className="sr-only">{t`${colour} highlight:`} </span>
+      <span className="sr-only">{t(HIGHLIGHT_OF[style][color])} </span>
       <blockquote className="font-serif leading-relaxed whitespace-pre-line text-ink [overflow-wrap:anywhere]">
         {text}
       </blockquote>
@@ -592,7 +594,13 @@ function HighlightList({
         >
           <span aria-hidden className={cn('w-1 shrink-0 rounded-full eink:bg-r-ink', SWATCH[highlight.color])} />
           <div className="min-w-0 flex-1 text-[14.5px]">
-            <HighlightBody color={highlight.color} text={highlight.text} note={highlight.note} tags={highlight.tags} />
+            <HighlightBody
+              color={highlight.color}
+              style={highlight.style}
+              text={highlight.text}
+              note={highlight.note}
+              tags={highlight.tags}
+            />
             {highlight.status === 'missing' && (
               <p className="mt-2 text-[13.5px] text-muted" data-testid="my-highlights-missing" data-key={highlight.id}>
                 <Trans>This passage changed or moved, so it can’t be shown on the page.</Trans>

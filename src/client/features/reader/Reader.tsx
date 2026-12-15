@@ -1063,6 +1063,7 @@ export function Reader({
         tone={view.book.tone}
         onClose={() => setPopover(null)}
         onColor={(color) => popoverItem && highlights.recolor(popoverItem.key, color)}
+        onStyle={(style) => popoverItem && highlights.restyle(popoverItem.key, style)}
         onNote={() => editPopoverItem()}
         onTags={() => editPopoverItem({ tags: true })}
         drawnNote={

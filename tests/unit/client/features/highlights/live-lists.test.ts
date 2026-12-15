@@ -77,9 +77,10 @@ function direct(answer: Awaited<ReturnType<SentenceDeps['create']>> = { ok: true
 }
 
 describe('highlightSentence with the reader’s list open', () => {
-  it('adds the sentence to the list in its colour, and stops once the list is unregistered', async () => {
+  it('adds the sentence to the list in its colour and style, and stops once the list is unregistered', async () => {
     const { list, deps: listDeps } = await readerList('nature')
     list.recolor('none', 'blue')
+    list.restyle('none', 'underline')
     const unregister = registerList('nature', list)
     const post = direct()
     expect(highlightSentence(sentence('nature'), post.toast, post.deps)).toBe('shown')
@@ -91,6 +92,7 @@ describe('highlightSentence with the reader’s list open', () => {
       end: 154,
       text: 'Trust thyself.',
       color: 'blue',
+      style: 'underline',
     })
     expect(post.deps.create).not.toHaveBeenCalled()
 

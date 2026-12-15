@@ -66,9 +66,9 @@ export function subscribeLists(listener: () => void): () => void {
 }
 
 /**
- * Keeps `sentence` as a highlight. With the reader's list for the book open, it is added there in the list's colour,
- * shown on the page at once, and queued offline as the list does; the list says why a refused one was refused.
- * Without it, it is posted in yellow, and `toast` says why a refused post was refused.
+ * Keeps `sentence` as a highlight. With the reader's list for the book open, it is added there in the list's colour
+ * and style, shown on the page at once, and queued offline as the list does; the list says why a refused one was refused.
+ * Without it, it is posted as a yellow fill, and `toast` says why a refused post was refused.
  */
 export function highlightSentence(
   sentence: Sentence,

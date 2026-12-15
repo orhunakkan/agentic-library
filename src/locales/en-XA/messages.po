@@ -248,7 +248,6 @@ msgid "{color} pen"
 msgstr ""
 
 #: src/client/features/daily-review/DailyReviewPage.tsx
-#: src/routes/account/highlights/index.tsx
 msgid "{colour} highlight:"
 msgstr ""
 
@@ -1252,7 +1251,9 @@ msgid "A tag such as en or pt-BR. {note}"
 msgstr ""
 
 #. A sample of a theme’s text: a capital and a small letter
+#. A sample of highlighted text: a capital and a small letter
 #. A sample of the book’s text on the reading settings button: a capital and a small letter
+#: src/client/features/highlights/HighlightPopover.tsx
 #: src/client/features/reader/Reader.tsx
 #: src/client/features/reader/SettingsPopover.tsx
 msgid "Aa"
@@ -2060,6 +2061,14 @@ msgstr ""
 
 #: src/client/features/highlights/color-names.ts
 msgid "Blue highlight:"
+msgstr ""
+
+#: src/client/features/highlights/color-names.ts
+msgid "Blue strikethrough:"
+msgstr ""
+
+#: src/client/features/highlights/color-names.ts
+msgid "Blue underline:"
 msgstr ""
 
 #: src/client/features/import/pdf-reading.ts
@@ -4298,6 +4307,10 @@ msgstr ""
 msgid "Files"
 msgstr ""
 
+#: src/client/features/highlights/color-names.ts
+msgid "Fill"
+msgstr ""
+
 #: src/routes/account/activity.tsx
 msgid "Filter"
 msgstr ""
@@ -4979,6 +4992,14 @@ msgstr ""
 
 #: src/client/features/highlights/color-names.ts
 msgid "Green highlight:"
+msgstr ""
+
+#: src/client/features/highlights/color-names.ts
+msgid "Green strikethrough:"
+msgstr ""
+
+#: src/client/features/highlights/color-names.ts
+msgid "Green underline:"
 msgstr ""
 
 #: src/routes/account/activity.tsx
@@ -7279,6 +7300,14 @@ msgstr ""
 msgid "Pink highlight:"
 msgstr ""
 
+#: src/client/features/highlights/color-names.ts
+msgid "Pink strikethrough:"
+msgstr ""
+
+#: src/client/features/highlights/color-names.ts
+msgid "Pink underline:"
+msgstr ""
+
 #: src/routes/credits.tsx
 msgid "piper-phonemize and espeak-ng, compiled to WebAssembly by Diffusion Studio"
 msgstr ""
@@ -9314,6 +9343,14 @@ msgstr ""
 msgid "Storage"
 msgstr ""
 
+#: src/client/features/highlights/color-names.ts
+msgid "Strikethrough"
+msgstr ""
+
+#: src/client/features/highlights/HighlightPopover.tsx
+msgid "Style"
+msgstr ""
+
 #: src/client/features/import/pdf-reading.ts
 msgid "Subheading"
 msgstr ""
@@ -10686,6 +10723,10 @@ msgstr ""
 msgid "under a minute"
 msgstr ""
 
+#: src/client/features/highlights/color-names.ts
+msgid "Underline"
+msgstr ""
+
 #: src/client/features/notes/Toolbar.tsx
 msgid "Undo"
 msgstr ""
@@ -11403,6 +11444,14 @@ msgstr ""
 
 #: src/client/features/highlights/color-names.ts
 msgid "Yellow highlight:"
+msgstr ""
+
+#: src/client/features/highlights/color-names.ts
+msgid "Yellow strikethrough:"
+msgstr ""
+
+#: src/client/features/highlights/color-names.ts
+msgid "Yellow underline:"
 msgstr ""
 
 #: src/client/features/home/Faq.tsx

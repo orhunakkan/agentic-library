@@ -5,7 +5,8 @@ import { useEffect, useState } from 'react'
 import { cn } from '~/client/lib/cn'
 import type { Tone } from '~/shared/content/schema'
 import { HIGHLIGHT_COLORS, type HighlightColor } from '~/shared/highlights/colors'
-import { COLOR_MESSAGES } from './color-names'
+import { DEFAULT_STYLE, HIGHLIGHT_STYLES, type HighlightStyle } from '~/shared/highlights/styles'
+import { COLOR_MESSAGES, STYLE_MESSAGES } from './color-names'
 import type { HighlightItem } from './use-highlights'
 
 export const SWATCH: Record<HighlightColor, string> = {
@@ -15,12 +16,46 @@ export const SWATCH: Record<HighlightColor, string> = {
   pink: 'bg-r-hl-pink',
 }
 
+/** Sample text in each style and colour, as app.css draws it on the page. */
+const SAMPLE: Record<HighlightStyle, Record<HighlightColor, string>> = {
+  fill: {
+    yellow: 'bg-r-hl-yellow/45',
+    green: 'bg-r-hl-green/45',
+    blue: 'bg-r-hl-blue/45',
+    pink: 'bg-r-hl-pink/45',
+  },
+  underline: {
+    yellow: 'underline decoration-r-hl-yellow-line',
+    green: 'underline decoration-r-hl-green-line',
+    blue: 'underline decoration-r-hl-blue-line',
+    pink: 'underline decoration-r-hl-pink-line',
+  },
+  strikethrough: {
+    yellow: 'line-through decoration-r-hl-yellow-line',
+    green: 'line-through decoration-r-hl-green-line',
+    blue: 'line-through decoration-r-hl-blue-line',
+    pink: 'line-through decoration-r-hl-pink-line',
+  },
+}
+
+/** A choice of colour or style: a 44px target, and on e-ink a pill with its name, inverted when chosen. */
+const CHOICE =
+  'relative grid size-11 place-items-center eink:h-12 eink:w-auto eink:rounded-full eink:border eink:border-r-ink eink:px-3 eink:has-[:checked]:bg-r-ink eink:has-[:checked]:text-r-paper eink:has-[:focus-visible]:outline-2 eink:has-[:focus-visible]:outline-offset-2 eink:has-[:focus-visible]:outline-r-ink'
+
+/** What a choice shows, ringed when chosen; forced colours take the ring away, so the border says it there. */
+const SHOWN =
+  'border border-r-ink/20 transition peer-checked:ring-2 peer-checked:ring-r-ink peer-checked:ring-offset-2 peer-checked:ring-offset-r-paper peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-r-accent forced-colors:peer-checked:border-2 forced-colors:peer-checked:border-[Highlight] eink:hidden'
+
+/** A choice's name: for screen readers, and on e-ink, where no colour shows, on the page. */
+const NAME = 'sr-only eink:not-sr-only eink:text-[13px] eink:font-medium'
+
 export function HighlightPopover({
   item,
   rect,
   tone,
   onClose,
   onColor,
+  onStyle,
   onNote,
   onTags,
   drawnNote,
@@ -37,11 +72,16 @@ export function HighlightPopover({
    * What the popover reads of a highlight, so a repository highlight fits as a book highlight does. One still
    * `pending` has no id on the server yet, so no handwritten note can be attached to it.
    */
-  item: (Pick<HighlightItem, 'key' | 'color' | 'note'> & { pending?: boolean; tags?: readonly string[] }) | null
+  item:
+    | (Pick<HighlightItem, 'key' | 'color' | 'note'> &
+        Partial<Pick<HighlightItem, 'pending' | 'style'>> & { tags?: readonly string[] })
+    | null
   rect: DOMRect | null
   tone: Tone
   onClose: () => void
   onColor: (color: HighlightColor) => void
+  /** Left out where every highlight is a fill: a repository's. */
+  onStyle?: (style: HighlightStyle) => void
   onNote: () => void
   /** "Add tags", or "Edit tags" when it has some. Left out where highlights can't be tagged: a repository's. */
   onTags?: () => void
@@ -95,7 +135,7 @@ export function HighlightPopover({
             data-chrome
             data-testid="highlight-popover"
             finalFocus={() => document.getElementById('reader-content')}
-            className="w-[min(272px,calc(100vw-24px))] rounded-2xl border border-r-line bg-r-paper p-2 font-sans text-r-ink shadow-[0_18px_40px_-14px_rgba(18,28,58,.35)] outline-none"
+            className="max-h-[var(--available-height)] w-[min(272px,calc(100vw-24px))] overflow-y-auto overscroll-contain rounded-2xl border border-r-line bg-r-paper p-2 font-sans text-r-ink shadow-[0_18px_40px_-14px_rgba(18,28,58,.35)] outline-none"
           >
             <Popover.Title className="sr-only">
               <Trans>Highlight</Trans>
@@ -108,11 +148,7 @@ export function HighlightPopover({
                   </legend>
                   <div className="flex flex-wrap gap-2">
                     {HIGHLIGHT_COLORS.map((color) => (
-                      <label
-                        key={color}
-                        title={t(COLOR_MESSAGES[color])}
-                        className="relative grid size-11 place-items-center eink:h-12 eink:w-auto eink:rounded-full eink:border eink:border-r-ink eink:px-3 eink:has-[:checked]:bg-r-ink eink:has-[:checked]:text-r-paper eink:has-[:focus-visible]:outline-2 eink:has-[:focus-visible]:outline-offset-2 eink:has-[:focus-visible]:outline-r-ink"
-                      >
+                      <label key={color} title={t(COLOR_MESSAGES[color])} className={CHOICE}>
                         <input
                           type="radio"
                           data-testid="highlight-popover-color"
@@ -123,21 +159,50 @@ export function HighlightPopover({
                           onChange={() => onColor(color)}
                           className="peer sr-only"
                         />
-                        <span
-                          aria-hidden
-                          className={cn(
-                            'size-7 rounded-full border border-r-ink/20 transition peer-checked:ring-2 peer-checked:ring-r-ink peer-checked:ring-offset-2 peer-checked:ring-offset-r-paper peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-r-accent eink:hidden',
-                            SWATCH[color],
-                          )}
-                        />
-                        {/** On e-ink, where every swatch is white, the colour is named on the page instead. */}
-                        <span className="sr-only eink:not-sr-only eink:text-[13px] eink:font-medium">
-                          {t(COLOR_MESSAGES[color])}
-                        </span>
+                        <span aria-hidden className={cn('size-7 rounded-full', SHOWN, SWATCH[color])} />
+                        <span className={NAME}>{t(COLOR_MESSAGES[color])}</span>
                       </label>
                     ))}
                   </div>
                 </fieldset>
+                {onStyle && (
+                  <fieldset className="px-3 pt-1.5 pb-2">
+                    <legend className="eyebrow mb-2 text-r-muted">
+                      <Trans>Style</Trans>
+                    </legend>
+                    <div className="flex flex-wrap gap-2">
+                      {HIGHLIGHT_STYLES.map((style) => (
+                        <label key={style} title={t(STYLE_MESSAGES[style])} className={CHOICE}>
+                          <input
+                            type="radio"
+                            data-testid="highlight-popover-style"
+                            data-key={style}
+                            name="highlight-style"
+                            value={style}
+                            checked={(item.style ?? DEFAULT_STYLE) === style}
+                            onChange={() => onStyle(style)}
+                            className="peer sr-only"
+                          />
+                          <span
+                            aria-hidden
+                            className={cn(
+                              'rounded-md px-1.5 pt-0.5 pb-1 font-serif text-[17px] leading-tight decoration-2 underline-offset-4',
+                              SHOWN,
+                              SAMPLE[style][item.color],
+                              style === 'fill' && 'forced-colors:bg-[Mark] forced-colors:text-[MarkText]',
+                            )}
+                          >
+                            {t({
+                              message: 'Aa',
+                              comment: 'A sample of highlighted text: a capital and a small letter',
+                            })}
+                          </span>
+                          <span className={NAME}>{t(STYLE_MESSAGES[style])}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                )}
                 <div className="border-t border-r-line pt-1">
                   <button type="button" data-testid="highlight-popover-note" onClick={onNote} className={action}>
                     <NotebookPen className="size-4 text-r-muted" aria-hidden />

@@ -118,7 +118,7 @@ describe('the e-ink display', () => {
     const white: Rgb = [255, 255, 255]
     for (const name of ['r-page', 'r-paper', 'r-hl-yellow', 'r-hl-green', 'r-hl-blue', 'r-hl-pink'])
       expect(token(declarations, name), name).toEqual(white)
-    for (const name of names(declarations).filter((name) => !/^r-(page|paper|hl-)/.test(name)))
+    for (const name of names(declarations).filter((name) => !/^r-(page|paper|hl-[a-z]+)$/.test(name)))
       expect(token(declarations, name), name).toEqual([0, 0, 0])
     for (const text of READER_TEXT) expect(contrast(token(declarations, text), white), text).toBe(21)
   })

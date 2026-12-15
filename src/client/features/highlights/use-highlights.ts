@@ -7,6 +7,7 @@ import { onPendingSent } from '~/client/features/offline/pending-changes'
 import { reloadOnReturn } from '~/client/lib/optimistic-collection'
 import { getBookHighlights } from '~/server/account-functions'
 import type { HighlightColor } from '~/shared/highlights/colors'
+import type { HighlightStyle } from '~/shared/highlights/styles'
 import { HighlightList, type NewHighlight } from './highlight-list'
 import * as client from './highlights-client'
 import { registerList } from './live-lists'
@@ -50,7 +51,7 @@ export function useHighlights(
       i18nRef.current._(message),
     )
   }, [book, account])
-  const { state, items, color } = useSyncExternalStore(list.subscribe, list.getSnapshot, list.getSnapshot)
+  const { state, items, color, style } = useSyncExternalStore(list.subscribe, list.getSnapshot, list.getSnapshot)
 
   useEffect(() => list.start({ signedIn, embedded }), [list, signedIn, embedded])
 
@@ -71,12 +72,13 @@ export function useHighlights(
 
   const create = useCallback((input: NewHighlight) => list.create(input), [list])
   const recolor = useCallback((key: string, next: HighlightColor) => list.recolor(key, next), [list])
+  const restyle = useCallback((key: string, next: HighlightStyle) => list.restyle(key, next), [list])
   const saveNote = useCallback((key: string, note: string) => list.saveNote(key, note), [list])
   const saveTags = useCallback((key: string, tags: string[]) => list.saveTags(key, tags), [list])
   const remove = useCallback((key: string) => list.remove(key), [list])
   const retry = useCallback(() => list.retry(), [list])
 
-  return { state, items, color, create, recolor, saveNote, saveTags, remove, retry }
+  return { state, items, color, style, create, recolor, restyle, saveNote, saveTags, remove, retry }
 }
 
 export type HighlightsApi = ReturnType<typeof useHighlights>

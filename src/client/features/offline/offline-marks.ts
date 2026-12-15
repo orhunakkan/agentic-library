@@ -38,7 +38,7 @@ export function highlightViewAt(
   return {
     id,
     color: request.color,
-    style: DEFAULT_STYLE,
+    style: request.style ?? DEFAULT_STYLE,
     note: request.note ?? null,
     tags: request.tags ?? [],
     text: request.text,
@@ -87,10 +87,11 @@ export function bookmarkViewAt(
   }
 }
 
-/** `highlight` with a change's color, note and tags laid over it: what the change leaves out stays as it was. */
+/** `highlight` with a change's color, style, note and tags laid over it: what the change leaves out stays as it was. */
 const withChange = (highlight: HighlightView, change: HighlightChange): HighlightView => ({
   ...highlight,
   color: change.color ?? highlight.color,
+  style: change.style ?? highlight.style,
   note: change.note === undefined ? highlight.note : change.note,
   tags: change.tags ?? highlight.tags,
 })

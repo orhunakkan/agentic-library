@@ -109,6 +109,26 @@ describe('filtering one book’s highlights', () => {
     await expectNoAxeViolations()
   })
 
+  it('says each highlight’s colour and style before its passage, for a screen reader', async () => {
+    const [first, ...others] = HIGHLIGHTS
+    if (!first) throw new Error('No highlights')
+    server.getHighlightsPage.mockResolvedValue({
+      kind: 'book',
+      book: BOOK,
+      total: HIGHLIGHTS.length,
+      highlights: [{ ...first, style: 'underline' }, ...others],
+      tags: [],
+      tagsInUse: [],
+    })
+    await open()
+    await expect.poll(() => items.elements().length).toBe(3)
+    expect(items.elements().map((item) => item.querySelector('.sr-only')?.textContent?.trim())).toEqual([
+      'Yellow underline:',
+      'Green highlight:',
+      'Green highlight:',
+    ])
+  })
+
   it('shows every highlight with the filters above them, and no count until something is filtered', async () => {
     await open()
     await expect.element(search).toBeVisible()
@@ -543,6 +563,25 @@ describe('searching every book from the main page', () => {
     await open('?q=truth')
     await expect.poll(() => hits.elements().length).toBe(3)
     await expectNoAxeViolations()
+  })
+
+  it('says each match’s colour and style before its passage, for a screen reader', async () => {
+    const [first, ...others] = HITS
+    if (!first) throw new Error('No matches')
+    server.getHighlightsPage.mockResolvedValue({
+      kind: 'search',
+      filter: { q: 'truth' },
+      hits: [{ ...first, style: 'strikethrough' }, ...others],
+      more: false,
+      tags: [],
+    })
+    await open('?q=truth')
+    await expect.poll(() => hits.elements().length).toBe(3)
+    expect(hits.elements().map((hit) => hit.querySelector('.sr-only')?.textContent?.trim())).toEqual([
+      'Yellow strikethrough:',
+      'Green highlight:',
+      'Pink highlight:',
+    ])
   })
 
   it('offers the tags in use as chips on the list of books, and a chip lists that tag’s highlights in every book', async () => {

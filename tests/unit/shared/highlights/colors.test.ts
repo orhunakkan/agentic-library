@@ -65,6 +65,17 @@ describe('highlight colours', () => {
   }
 
   for (const theme of READER_THEMES) {
+    it(`draw lines at 3:1 or better on the paper in the ${theme} theme, apart from each other`, () => {
+      const block = themeBlock(theme)
+      const lines = HIGHLIGHT_COLORS.map((color) => token(block, `r-hl-${color}-line`))
+      for (const [i, line] of lines.entries()) {
+        expect(contrast(line, token(block, 'r-paper')), `${theme} ${HIGHLIGHT_COLORS[i]}`).toBeGreaterThanOrEqual(3)
+        for (const other of lines.slice(i + 1)) expect(channelGap(line, other), `${theme} ${i}`).toBeGreaterThan(20)
+      }
+    })
+  }
+
+  for (const theme of READER_THEMES) {
     it(`keeps reader ink at 4.5:1 or better on the read-aloud mark in the ${theme} theme, visibly apart from the paper`, () => {
       const block = themeBlock(theme)
       const paper = token(block, 'r-paper')

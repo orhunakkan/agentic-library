@@ -48,7 +48,7 @@ function Item({
         />
         <div className="min-w-0 flex-1">
           <p className="line-clamp-4 text-[14px] leading-relaxed whitespace-pre-line text-ink [overflow-wrap:anywhere]">
-            <span className="sr-only">{t(HIGHLIGHT_OF[item.color])} </span>
+            <span className="sr-only">{t(HIGHLIGHT_OF.fill[item.color])} </span>
             <span>{item.text}</span>
           </p>
           {earlier && <p className="mt-1 text-[12.5px] text-muted">{t`From an earlier version of the file.`}</p>}

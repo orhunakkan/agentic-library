@@ -167,6 +167,38 @@ describe('HighlightList, changes', () => {
     await vi.waitFor(() => expect(snap().items).toMatchObject([{ key, id: ID(9), color: 'blue' }]))
   })
 
+  it('restyles at once, sends only the style, and makes the next highlight in it and the colour last chosen', async () => {
+    const answer = Promise.withResolvers<Created>()
+    const create = vi.fn(() => answer.promise)
+    const { list, deps, snap } = setup(undefined, { create })
+    await list.load()
+    const key = list.create(passageOn(2))
+    expect(create).toHaveBeenLastCalledWith(expect.objectContaining({ color: 'yellow', style: 'fill' }))
+    list.recolor(key, 'blue')
+    list.restyle(key, 'underline')
+    expect(snap().style).toBe('underline')
+    expect(snap().items).toMatchObject([{ color: 'blue', style: 'underline' }])
+    answer.resolve({ ok: true, value: saved(9, 2) })
+    await vi.waitFor(() => expect(deps.update).toHaveBeenCalledWith(ID(9), { style: 'underline' }))
+    await vi.waitFor(() => expect(snap().items).toMatchObject([{ key, id: ID(9), style: 'underline' }]))
+    const next = list.create(passageOn(3))
+    expect(create).toHaveBeenLastCalledWith(expect.objectContaining({ color: 'blue', style: 'underline' }))
+    expect(snap().items.find((h) => h.key === next)).toMatchObject({ color: 'blue', style: 'underline' })
+  })
+
+  it('keeps a style chosen while the create was on its way, before the change is answered', async () => {
+    const answer = Promise.withResolvers<Created>()
+    const changed = Promise.withResolvers<Awaited<ReturnType<HighlightDeps['update']>>>()
+    const { list, snap } = setup(undefined, { create: () => answer.promise, update: vi.fn(() => changed.promise) })
+    await list.load()
+    const key = list.create(passageOn(2))
+    list.restyle(key, 'strikethrough')
+    answer.resolve({ ok: true, value: saved(9, 2) })
+    await vi.waitFor(() => expect(snap().items).toMatchObject([{ key, id: ID(9), pending: false }]))
+    expect(snap().items[0]?.style).toBe('strikethrough')
+    changed.resolve({ ok: true, value: saved(9, 2, { style: 'strikethrough' }) })
+  })
+
   it('saves a trimmed note and says so; an empty note clears it', async () => {
     const { list, deps, toasts } = setup({ state: 'ready', highlights: [saved(1, 2)] })
     await list.load()

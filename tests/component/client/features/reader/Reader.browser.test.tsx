@@ -1052,6 +1052,45 @@ function serveHighlights(highlights: HighlightView[]) {
   account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [] })
 }
 
+describe('Reader’s highlight styles', () => {
+  it('draws a highlight as an underline when its popover asks, saves that, and makes the next one alike', async () => {
+    const saved = savedHighlight('7a1c0000-0000-4000-8000-000000000004', passage, 56)
+    serveHighlights([saved])
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    const posts: { path: string; body: unknown }[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const path = String(input)
+      if (!path.startsWith('/account/highlights/')) return Response.json({}, { status: 500 })
+      posts.push({ path, body: JSON.parse(String(init?.body)) })
+      return Response.json({ highlight: { ...saved, style: 'underline' } })
+    })
+    await mountReader({ content: longEssays, signedIn: true })
+    await vi.waitFor(() => expect(CSS.highlights.get('hl-green')?.size).toBe(1))
+    select(passage)
+    await page.getByRole('button', { name: 'Highlight', exact: true }).click()
+    await expect.element(page.getByTestId('highlight-popover')).toBeVisible()
+    press(page.getByRole('radio', { name: 'Underline' }))
+    await vi.waitFor(() => {
+      const [range] = [...(CSS.highlights.get('hl-green-underline') ?? [])]
+      expect(range?.toString()).toBe(passage)
+    })
+    expect(CSS.highlights.get('hl-green')?.size ?? 0).toBe(0)
+    expect(posts).toEqual([
+      {
+        path: '/account/highlights/7a1c0000-0000-4000-8000-000000000004',
+        body: { intent: 'update', style: 'underline' },
+      },
+    ])
+    await userEvent.keyboard('{Escape}')
+    await expect.element(page.getByTestId('highlight-popover')).not.toBeInTheDocument()
+    const next = 'History page 1, paragraph 5.'
+    select(next)
+    await page.getByRole('button', { name: 'Highlight', exact: true }).click()
+    await vi.waitFor(() => expect(CSS.highlights.get('hl-yellow-underline')?.size).toBe(1))
+    expect(posts.at(-1)).toMatchObject({ path: '/account/highlights/new', body: { text: next, style: 'underline' } })
+  })
+})
+
 describe('Reader’s tap zones on a highlight, signed in', () => {
   /** Paragraph 30 of the first page, after nine paragraphs of 28 characters and twenty of 29: far enough down to scroll. */
   const deep = 'History page 1, paragraph 30.'
@@ -2641,8 +2680,15 @@ describe('Reader offline, with the book’s highlights and bookmarks kept on thi
     press(popover.getByTitle('Green'))
     await vi.waitFor(() => expect(CSS.highlights.get('hl-green')?.size).toBe(1))
     await vi.waitFor(() => expect(queued()).toMatchObject([{ kind: 'highlight-create', view: { color: 'green' } }]))
+    press(page.getByRole('radio', { name: 'Strikethrough' }))
+    await vi.waitFor(() => expect(CSS.highlights.get('hl-green-strikethrough')?.size).toBe(1))
+    await vi.waitFor(() =>
+      expect(queued()).toMatchObject([
+        { kind: 'highlight-create', request: { style: 'strikethrough' }, view: { style: 'strikethrough' } },
+      ]),
+    )
     press(page.getByTestId('highlight-popover-delete'))
-    await vi.waitFor(() => expect(CSS.highlights.get('hl-green')?.size ?? 0).toBe(0))
+    await vi.waitFor(() => expect(CSS.highlights.get('hl-green-strikethrough')?.size ?? 0).toBe(0))
     await vi.waitFor(() => expect(queued()).toEqual([]))
   })
 

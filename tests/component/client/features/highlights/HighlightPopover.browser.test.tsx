@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { HighlightPopover } from '~/client/features/highlights/HighlightPopover'
 import type { HighlightItem } from '~/client/features/highlights/use-highlights'
+import type { HighlightStyle } from '~/shared/highlights/styles'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { shownText } from '../../../../support/client/page-text'
@@ -28,12 +29,14 @@ async function mountPopover({
   onTags,
   onMakeCard,
   onShareImage,
+  onStyle,
 }: {
   item?: HighlightItem
   drawnNote?: { exists: boolean; onOpen: () => void }
   onTags?: () => void
   onMakeCard?: () => void
   onShareImage?: () => void
+  onStyle?: (style: HighlightStyle) => void
 } = {}) {
   await mountAt(
     '/read/essays/history/2',
@@ -44,6 +47,7 @@ async function mountPopover({
       tone="default"
       onClose={() => {}}
       onColor={() => {}}
+      onStyle={onStyle}
       onNote={() => {}}
       onTags={onTags}
       onMakeCard={onMakeCard}
@@ -71,6 +75,41 @@ describe('HighlightPopover, Make card', () => {
     await mountPopover()
     await expect.element(page.getByTestId('highlight-popover-note')).toBeInTheDocument()
     await expect.element(page.getByTestId('highlight-popover-card')).not.toBeInTheDocument()
+  })
+})
+
+describe('HighlightPopover, the style', () => {
+  const styles = page.getByRole('group', { name: 'Style' })
+  const radio = (name: string) => styles.getByRole('radio', { name, exact: true })
+
+  it('offers Fill, Underline and Strikethrough below the colour, with the highlight’s own chosen', async () => {
+    await mountPopover({ item: { ...ITEM, style: 'underline' }, onStyle: () => {} })
+    await expect.element(radio('Underline')).toBeChecked()
+    await expect.element(radio('Fill')).not.toBeChecked()
+    await expect.element(radio('Strikethrough')).not.toBeChecked()
+    const keys = page
+      .getByTestId('highlight-popover-style')
+      .elements()
+      .map((input) => input.getAttribute('data-key'))
+    expect(keys).toEqual(['fill', 'underline', 'strikethrough'])
+    const colour = page.getByRole('group', { name: 'Colour' }).element()
+    expect(colour.compareDocumentPosition(styles.element()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('hands the style chosen to the reader, by the arrow keys too', async () => {
+    const onStyle = vi.fn()
+    await mountPopover({ onStyle })
+    ;(radio('Strikethrough').element() as HTMLInputElement).click()
+    expect(onStyle).toHaveBeenLastCalledWith('strikethrough')
+    ;(radio('Fill').element() as HTMLInputElement).focus()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(onStyle).toHaveBeenLastCalledWith('underline')
+  })
+
+  it('leaves it out where highlights have one style, as a repository’s do', async () => {
+    await mountPopover()
+    await expect.element(page.getByRole('group', { name: 'Colour' })).toBeInTheDocument()
+    expect(styles.query()).toBeNull()
   })
 })
 
@@ -168,6 +207,7 @@ async function mountEverything(item: HighlightItem, drawn: boolean, locale?: Tes
       tone="default"
       onClose={() => {}}
       onColor={() => {}}
+      onStyle={() => {}}
       onNote={() => {}}
       onTags={() => {}}
       onMakeCard={() => {}}

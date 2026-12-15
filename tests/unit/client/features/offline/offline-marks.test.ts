@@ -47,6 +47,11 @@ describe('highlightViewAt', () => {
     expect(highlightViewAt(pages, request, ID, AT)).toMatchObject({ tags: [] })
   })
 
+  it('shows the style a create carries, and a fill when it carries none', () => {
+    expect(highlightViewAt(pages, { ...request, style: 'underline' }, ID, AT)).toMatchObject({ style: 'underline' })
+    expect(highlightViewAt(pages, request, ID, AT)).toMatchObject({ style: 'fill' })
+  })
+
   it('places a new highlight on the copy’s page, as the server would show it', () => {
     expect(highlightViewAt(pages, request, ID, AT)).toEqual({
       id: ID,
@@ -144,6 +149,22 @@ describe('laying the queue over a snapshot', () => {
     ])
     const recoloured = { ...pending, changed: new Map([['b', { color: 'pink' as const }]]) }
     expect(withPendingHighlights(snapshot, recoloured)[1]?.tags).toEqual(['kept'])
+  })
+
+  it('lays a queued style over a highlight, and keeps the one it had when the change names none', () => {
+    const snapshot = [saved('a'), saved('b', { style: 'underline' })]
+    const pending = {
+      created: [],
+      changed: new Map([
+        ['a', { style: 'strikethrough' as const }],
+        ['b', { color: 'pink' as const }],
+      ]),
+      deleted: new Set<string>(),
+    }
+    expect(withPendingHighlights(snapshot, pending)).toEqual([
+      saved('a', { style: 'strikethrough' }),
+      saved('b', { style: 'underline', color: 'pink' }),
+    ])
   })
 
   it('applies changes and deletes queued after a create to that create too', () => {

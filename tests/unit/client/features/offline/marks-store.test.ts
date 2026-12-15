@@ -97,6 +97,7 @@ describe('saveMarks and readMarks', () => {
       { v: 1, ...marks(), highlights: [{ id: 'x' }], savedAt: 1 },
       { v: 1, ...marks(), highlights: [{ ...highlight, tags: 'stoicism' }], savedAt: 1 },
       { v: 1, ...marks(), highlights: [{ ...highlight, tags: [5] }], savedAt: 1 },
+      { v: 1, ...marks(), highlights: [{ ...highlight, style: 'wavy' }], savedAt: 1 },
       { v: 1, ...marks(), bookmarks: 'none', savedAt: 1 },
       { v: 1, ...marks('ada', 'other'), savedAt: 1 },
     ]) {
@@ -112,6 +113,18 @@ describe('saveMarks and readMarks', () => {
     const cache = await storage.open(MARKS_CACHE)
     await cache.put(marksUrl('essays'), Response.json({ v: 1, ...marks(), highlights: [older], savedAt: 7 }))
     expect(await readMarks('essays', env)).toEqual({ v: 1, ...marks(), savedAt: 7 })
+  })
+
+  it('read a download made before highlights had styles, showing each highlight as a fill', async () => {
+    const { style: _, ...older } = highlight
+    const cache = await storage.open(MARKS_CACHE)
+    await cache.put(marksUrl('essays'), Response.json({ v: 1, ...marks(), highlights: [older], savedAt: 7 }))
+    expect(await readMarks('essays', env)).toEqual({ v: 1, ...marks(), savedAt: 7 })
+  })
+
+  it('keep a highlight’s style', async () => {
+    await saveMarks({ ...marks(), highlights: [{ ...highlight, style: 'underline' }] }, env)
+    expect((await readMarks('essays', env))?.highlights[0]?.style).toBe('underline')
   })
 
   it('keep a highlight’s tags', async () => {

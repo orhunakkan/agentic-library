@@ -20,9 +20,10 @@ import type { BookmarkView } from '~/shared/bookmarks/bookmarks'
 import { type PagePosition, parsePosition } from '~/shared/content/position'
 import { isHighlightColor } from '~/shared/highlights/colors'
 import type { HighlightView } from '~/shared/highlights/group'
+import { isHighlightStyle } from '~/shared/highlights/styles'
 import { parseTags } from '~/shared/highlights/tags'
 import { isObject, isString } from '~/shared/lib/json-shape'
-import { isBookmarkView, isHighlightView, isNote, withTags } from './marks-store'
+import { isBookmarkView, isHighlightView, isNote, withDefaults } from './marks-store'
 
 /** Where the queue is kept in `localStorage`. */
 export const PENDING_KEY = 'offline-changes'
@@ -123,6 +124,8 @@ export interface PendingQueue {
 
 const isTagsOrNone = (value: unknown) => value === undefined || parseTags(value) !== null
 
+const isStyleOrNone = (value: unknown) => value === undefined || isHighlightStyle(value)
+
 const isHighlightRequest = (value: unknown): value is NewHighlightRequest =>
   isObject(value) &&
   isString(value.book) &&
@@ -131,12 +134,14 @@ const isHighlightRequest = (value: unknown): value is NewHighlightRequest =>
   Number.isInteger(value.end) &&
   isString(value.text) &&
   isHighlightColor(value.color) &&
+  isStyleOrNone(value.style) &&
   (value.note === undefined || isNote(value.note)) &&
   isTagsOrNone(value.tags)
 
 const isHighlightChange = (value: unknown): value is HighlightChange =>
   isObject(value) &&
   (value.color === undefined || isHighlightColor(value.color)) &&
+  isStyleOrNone(value.style) &&
   (value.note === undefined || isNote(value.note)) &&
   isTagsOrNone(value.tags)
 
@@ -170,7 +175,7 @@ function parseStored(text: string | null): Stored | null {
   if (!isObject(value) || value.v !== 1 || !isString(value.account) || !Array.isArray(value.changes)) return null
   const changes = value.changes
     .filter(isChange)
-    .map((change) => (change.kind === 'highlight-create' ? { ...change, view: withTags(change.view) } : change))
+    .map((change) => (change.kind === 'highlight-create' ? { ...change, view: withDefaults(change.view) } : change))
   const stored: Stored = { v: 1, account: value.account, changes }
   const { sending } = value
   if (isObject(sending) && isString(sending.kind) && isString(sending.subject) && typeof sending.at === 'number') {
@@ -208,15 +213,28 @@ function fold(
     const creating = out[created]
     if (creating?.kind === 'highlight-create') {
       const { request, view } = creating
-      const { color, note, tags } = merged(
-        { color: request.color, note: request.note, tags: request.tags },
+      const { color, style, note, tags } = merged(
+        { color: request.color, style: request.style, note: request.note, tags: request.tags },
         change.change,
       )
       const updatedAt = new Date(change.at).toISOString()
       out[created] = {
         ...creating,
-        request: { ...request, color: color ?? request.color, note: note ?? null, ...(tags ? { tags } : {}) },
-        view: { ...view, color: color ?? view.color, note: note ?? null, tags: tags ?? view.tags, updatedAt },
+        request: {
+          ...request,
+          color: color ?? request.color,
+          note: note ?? null,
+          ...(style ? { style } : {}),
+          ...(tags ? { tags } : {}),
+        },
+        view: {
+          ...view,
+          color: color ?? view.color,
+          style: style ?? view.style,
+          note: note ?? null,
+          tags: tags ?? view.tags,
+          updatedAt,
+        },
       }
       return { changes: out, answer: 'ok' }
     }

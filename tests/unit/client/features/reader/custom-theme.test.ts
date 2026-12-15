@@ -6,6 +6,7 @@ import {
   customTokens,
   DEFAULT_CUSTOM,
   inlineTokens,
+  LINE_CONTRAST,
   PAINT_ALPHAS,
   rememberCustomTokens,
   TEXT_CONTRAST,
@@ -70,6 +71,14 @@ function brokenRules(tokens: ThemeTokens): string[] {
     apart(`${HIGHLIGHT_COLORS[i]} and the paper`, ground, paper)
     for (const [j, other] of highlights.slice(i + 1).entries())
       apart(`${HIGHLIGHT_COLORS[i]} and ${HIGHLIGHT_COLORS[i + 1 + j]}`, ground, other)
+  }
+
+  const lines = HIGHLIGHT_COLORS.map((name) => color(`hl-${name}-line`))
+  for (const [i, line] of lines.entries()) {
+    const ratio = contrast(line, paper)
+    if (ratio < LINE_CONTRAST) broken.push(`the ${HIGHLIGHT_COLORS[i]} line at ${ratio.toFixed(2)}:1`)
+    for (const [j, other] of lines.slice(i + 1).entries())
+      apart(`the ${HIGHLIGHT_COLORS[i]} and ${HIGHLIGHT_COLORS[i + 1 + j]} lines`, line, other)
   }
 
   const sentence = blend(color('speaking'), paper, PAINT_ALPHAS.sentence)
@@ -218,7 +227,10 @@ describe('customTokens', () => {
   })
 
   it('keeps the light theme’s highlights and read-aloud colour on a light paper, and the dark theme’s on a dark one', () => {
-    const marks = ['hl-yellow', 'hl-green', 'hl-blue', 'hl-pink', 'speaking'] as const
+    const marks = [
+      ...HIGHLIGHT_COLORS.flatMap((color) => [`hl-${color}`, `hl-${color}-line`] as const),
+      'speaking',
+    ] as const
     const light = customTokens({ paper: '#fdf6e3', ink: '#073642' })
     const dark = customTokens({ paper: '#002b36', ink: '#eee8d5' })
     for (const token of marks) {
@@ -234,6 +246,15 @@ describe('customTokens', () => {
     expect(luminance(hexRgb(grey(0xa9)))).toBeLessThan(0.4)
     expect(customTokens({ paper: grey(0xaa), ink: '#000000' })['hl-yellow']).toBe(cssToken('light', 'hl-yellow'))
     expect(customTokens({ paper: grey(0xa9), ink: '#000000' })['hl-yellow']).toBe(cssToken('dark', 'hl-yellow'))
+  })
+
+  it('moves a line toward the ink only as far as it takes to stand out on the paper', () => {
+    /** A mid grey, which the light theme's yellow line is too close to: 3:1 is the least a line needs. */
+    const tokens = customTokens({ paper: '#aaaaaa', ink: '#000000' })
+    const line = rgb(tokens['hl-yellow-line'])
+    expect(tokens['hl-yellow-line']).not.toBe(cssToken('light', 'hl-yellow-line'))
+    expect(contrast(line, hexRgb('#aaaaaa'))).toBeGreaterThanOrEqual(3)
+    expect(contrast(line, hexRgb('#aaaaaa'))).toBeLessThan(3.2)
   })
 
   it('borrows another colour for a highlight that would vanish into a paper of its own colour', () => {

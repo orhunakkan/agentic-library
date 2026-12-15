@@ -39,8 +39,10 @@ function highlights(items: HighlightItem[] = []): HighlightsApi {
     state: 'ready',
     items,
     color: 'yellow',
+    style: 'fill',
     create: vi.fn(() => 'new'),
     recolor: vi.fn(),
+    restyle: vi.fn(),
     saveNote: vi.fn(async () => true),
     saveTags: vi.fn(async () => true),
     remove: vi.fn(),
@@ -234,6 +236,25 @@ describe('HighlightsTab, Make card', () => {
     await mountTab({ items: [highlight()], savedLater: true })
     await expect.element(entry.getByRole('button', { name: 'Delete' })).toBeVisible()
     await expect.element(entry.getByRole('button', { name: 'Make card' })).not.toBeInTheDocument()
+  })
+})
+
+describe('HighlightsTab, how a highlight is drawn', () => {
+  it('says the colour and the style before the passage, for a screen reader', async () => {
+    await mountTab({
+      items: [
+        highlight({ color: 'green', style: 'underline' }),
+        highlight({ key: 'h2', id: 'h2', color: 'pink', style: 'strikethrough' }),
+        highlight({ key: 'h3', id: 'h3' }),
+      ],
+    })
+    const entries = page.getByTestId('highlight-item')
+    await expect.element(entries.first()).toBeVisible()
+    expect(entries.elements().map((entry) => entry.querySelector('.sr-only')?.textContent?.trim())).toEqual([
+      'Green underline:',
+      'Pink strikethrough:',
+      'Yellow highlight:',
+    ])
   })
 })
 

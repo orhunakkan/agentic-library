@@ -205,6 +205,23 @@ describe('useHighlights', () => {
     await expect.element(page.getByRole('status')).toHaveTextContent(english._(PROBLEM_MESSAGES.failed))
   })
 
+  it('shows a new style at once, and puts the old one back when the server refuses it', async () => {
+    server.getBookHighlights.mockResolvedValue(ready(highlight('h1')))
+    const answer = Promise.withResolvers<Response>()
+    fetchSpy.mockReturnValue(answer.promise)
+    const hook = mountHighlights(signedInTo('moby-dick'))
+    await vi.waitFor(() => expect(hook.current.state).toBe('ready'))
+
+    hook.current.restyle('h1', 'underline')
+    await vi.waitFor(() => expect(hook.current.items[0]?.style).toBe('underline'))
+    expect(hook.current.style).toBe('underline')
+    expect(sent()).toEqual([
+      { path: '/account/highlights/h1', method: 'POST', body: { intent: 'update', style: 'underline' } },
+    ])
+    answer.resolve(highlightJson(500, { error: 'failed' }))
+    await vi.waitFor(() => expect(hook.current.items[0]?.style).toBe('fill'))
+  })
+
   it('says so when a note is saved', async () => {
     server.getBookHighlights.mockResolvedValue(ready(highlight('h1')))
     fetchSpy.mockResolvedValue(highlightJson(200, { highlight: { ...highlight('h1'), note: 'Call me Ishmael' } }))

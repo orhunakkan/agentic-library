@@ -132,12 +132,62 @@ function markText(): HTMLElement {
   document.body.append(paragraph)
   const range = new Range()
   range.selectNodeContents(paragraph)
-  for (const name of ['hl-yellow', 'ra-sentence', 'ra-word']) CSS.highlights.set(name, new Highlight(range))
+  for (const name of ['hl-yellow', 'hl-yellow-underline', 'hl-yellow-strikethrough', 'ra-sentence', 'ra-word'])
+    CSS.highlights.set(name, new Highlight(range))
   onTestFinished(() => {
     CSS.highlights.clear()
     paragraph.remove()
   })
   return paragraph
+}
+
+/**
+ * How many pixels of a picture of `element` are each colour, as `rgb(…)`. Chromium paints every highlight on text whose
+ * colours it forces as a block of Highlight, whatever its computed style says, so only the pixels tell.
+ */
+async function pixelsByColor(element: HTMLElement): Promise<Map<string, number>> {
+  const picture = await page.screenshot({ element, save: false })
+  const bytes = Uint8Array.from(atob(picture), (char) => char.charCodeAt(0))
+  const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+  const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')
+  if (!context) throw new Error('no canvas to read the picture with')
+  context.drawImage(bitmap, 0, 0)
+  const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height)
+  const counts = new Map<string, number>()
+  for (let i = 0; i < data.length; i += 4) {
+    const color = `rgb(${data[i]}, ${data[i + 1]}, ${data[i + 2]})`
+    counts.set(color, (counts.get(color) ?? 0) + 1)
+  }
+  return counts
+}
+
+/** A system colour as it shows on the page, opaque: Chromium's emulated Highlight lets the Canvas under it through. */
+function shownColor(keyword: string): string {
+  const context = new OffscreenCanvas(1, 1).getContext('2d')
+  if (!context) throw new Error('no canvas to mix the colour with')
+  for (const color of [systemColor('Canvas'), systemColor(keyword)]) {
+    context.fillStyle = color
+    context.fillRect(0, 0, 1, 1)
+  }
+  const [red, green, blue] = context.getImageData(0, 0, 1, 1).data
+  return `rgb(${red}, ${green}, ${blue})`
+}
+
+/** A page's text under `root`'s attributes, with `names` painted on all of it, until the test finishes. */
+function markedPage(names: readonly string[], root: 'data-highlight-root' | 'repo-md' = 'data-highlight-root') {
+  const text = document.createElement('div')
+  if (root === 'repo-md') text.className = root
+  else text.setAttribute(root, '')
+  text.innerHTML = '<p>Every <em>mind</em> is one mind.</p>'
+  document.body.append(text)
+  const range = new Range()
+  range.selectNodeContents(text)
+  for (const name of names) CSS.highlights.set(name, new Highlight(range))
+  onTestFinished(() => {
+    CSS.highlights.clear()
+    text.remove()
+  })
+  return text
 }
 
 describe('with forced colours on', () => {
@@ -221,6 +271,59 @@ describe('with forced colours on', () => {
     expect(style(paragraph, '::highlight(ra-sentence)').backgroundColor).toBe(systemColor('Highlight'))
     expect(style(paragraph, '::highlight(ra-word)').backgroundColor).toBe(systemColor('Highlight'))
   })
+
+  it.each(['data-highlight-root', 'repo-md'] as const)('shows a fill on the page as Mark, under %s', async (root) => {
+    const pixels = await pixelsByColor(markedPage(['hl-yellow'], root))
+    expect(pixels.get(shownColor('Mark')) ?? 0).toBeGreaterThan(500)
+    expect(pixels.get(shownColor('Highlight')) ?? 0).toBe(0)
+  })
+
+  it.each(['underline', 'strikethrough'])(
+    'shows a highlight’s %s on the page as a line, with no block behind it',
+    async (name) => {
+      const text = markedPage([`hl-yellow-${name}`])
+      const lined = await pixelsByColor(text)
+      expect(lined.get(shownColor('Highlight')) ?? 0).toBe(0)
+      CSS.highlights.clear()
+      const plain = await pixelsByColor(text)
+      /** The line runs the width of the words, 2px deep: far more of the text's colour than the words alone. */
+      const inTextColor = (pixels: Map<string, number>) => pixels.get(shownColor('CanvasText')) ?? 0
+      expect(inTextColor(lined) - inTextColor(plain)).toBeGreaterThan(150)
+    },
+  )
+
+  it('shows the sentence read aloud on the page in Highlight', async () => {
+    const pixels = await pixelsByColor(markedPage(['ra-sentence']))
+    expect(pixels.get(shownColor('Highlight')) ?? 0).toBeGreaterThan(500)
+  })
+
+  it('keeps the page’s own text, links and lines in the system’s colours, though it forces none itself', () => {
+    const text = markedPage([])
+    text.className = 'prose-reader'
+    text.innerHTML =
+      '<p style="color: red">Plain <em>stressed</em> <a href="#x">a <b>link</b></a> <code>code</code></p><aside class="notes"><p>Note</p></aside>'
+    const of = (selector: string) => {
+      const element = text.querySelector(selector)
+      if (!element) throw new Error(`no ${selector}`)
+      return style(element)
+    }
+    for (const selector of ['p', 'em', 'code', 'aside p']) {
+      expect(of(selector).color, selector).toBe(systemColor('CanvasText'))
+      expect(of(selector).backgroundColor, selector).toBe('rgba(0, 0, 0, 0)')
+    }
+    for (const selector of ['a', 'a b']) expect(of(selector).color, selector).toBe(systemColor('LinkText'))
+    expect(of('aside').borderTopColor).toBe(systemColor('CanvasText'))
+  })
+
+  it.each([
+    ['underline', 'underline'],
+    ['strikethrough', 'line-through'],
+  ])('draws a highlight’s %s as that line in the text’s colour, with no Mark behind it', (name, line) => {
+    const painted = style(markText(), `::highlight(hl-yellow-${name})`)
+    expect(painted.textDecorationLine).toBe(line)
+    expect(painted.textDecorationColor).toBe(systemColor('CanvasText'))
+    expect(painted.backgroundColor).not.toBe(systemColor('Mark'))
+  })
 })
 
 describe('with forced colours off', () => {
@@ -236,5 +339,7 @@ describe('with forced colours off', () => {
   it('leaves highlights in their own colours', () => {
     const paragraph = markText()
     expect(style(paragraph, '::highlight(hl-yellow)').backgroundColor).not.toBe(systemColor('Mark'))
+    /** The light theme's yellow line, `--r-hl-yellow-line`. */
+    expect(style(paragraph, '::highlight(hl-yellow-underline)').textDecorationColor).toBe('rgb(176, 124, 0)')
   })
 })

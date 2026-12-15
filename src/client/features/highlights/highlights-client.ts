@@ -2,6 +2,7 @@ import { type AnswerProblem, type ChangeResult, post, readAnswer } from '~/clien
 import type { PagePosition } from '~/shared/content/position'
 import type { HighlightColor } from '~/shared/highlights/colors'
 import type { HighlightView } from '~/shared/highlights/group'
+import type { HighlightStyle } from '~/shared/highlights/styles'
 
 export type HighlightProblem = AnswerProblem
 
@@ -14,12 +15,14 @@ export interface NewHighlightRequest {
   end: number
   text: string
   color: HighlightColor
+  /** A fill when left out. */
+  style?: HighlightStyle
   note?: string | null
   tags?: string[]
 }
 
-/** A change to a highlight: its colour, its note (null to clear it), or its tags, the whole list. */
-export type HighlightChange = { color?: HighlightColor; note?: string | null; tags?: string[] }
+/** A change to a highlight: its colour, its style, its note (null to clear it), or its tags, the whole list. */
+export type HighlightChange = { color?: HighlightColor; style?: HighlightStyle; note?: string | null; tags?: string[] }
 
 const highlightOf = (body: Record<string, unknown>) =>
   body.highlight && typeof body.highlight === 'object' ? (body.highlight as HighlightView) : undefined

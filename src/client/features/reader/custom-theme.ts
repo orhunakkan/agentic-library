@@ -18,6 +18,10 @@ export const THEME_TOKENS = [
   'hl-green',
   'hl-blue',
   'hl-pink',
+  'hl-yellow-line',
+  'hl-green-line',
+  'hl-blue-line',
+  'hl-pink-line',
   'speaking',
 ] as const
 
@@ -29,6 +33,9 @@ export const DEFAULT_CUSTOM: CustomColors = { paper: '#ffffff', ink: '#2a3450' }
 
 /** The least contrast every text colour keeps on whatever is under it: WCAG AA for body text. */
 export const TEXT_CONTRAST = 4.5
+
+/** The least contrast a highlight drawn as a line keeps on the paper: WCAG 1.4.11's, for what isn't text. */
+export const LINE_CONTRAST = 3
 
 /** The least gap, in any one channel, that keeps a mark visibly apart from the paper or from another mark. */
 export const VISIBLE_GAP = 20
@@ -57,6 +64,22 @@ const DARK_PALETTE: Record<Mark, Rgb> = {
   'hl-blue': [56, 104, 204],
   'hl-pink': [184, 56, 128],
   speaking: [112, 150, 40],
+}
+
+type Line = `${(typeof HIGHLIGHT_MARKS)[number]}-line`
+
+/** The light and dark themes' colours for a highlight drawn as a line, kept in step as the palettes are. */
+const LIGHT_LINES: Record<Line, Rgb> = {
+  'hl-yellow-line': [176, 124, 0],
+  'hl-green-line': [22, 140, 70],
+  'hl-blue-line': [37, 99, 235],
+  'hl-pink-line': [206, 40, 124],
+}
+const DARK_LINES: Record<Line, Rgb> = {
+  'hl-yellow-line': [234, 179, 8],
+  'hl-green-line': [74, 200, 120],
+  'hl-blue-line': [110, 168, 255],
+  'hl-pink-line': [244, 114, 182],
 }
 
 /** The paper luminance at or above which the light theme's palette comes first, and below which the dark theme's does. */
@@ -136,10 +159,29 @@ function marks(paper: Rgb, ink: Rgb): Record<Mark, string> {
 }
 
 /**
+ * Each highlight's colour as a line, under or through the text: its own in the palette for the paper's lightness, moved
+ * toward the ink only as far as it takes to stand out on the paper, which the ink itself always does.
+ */
+function lines(paper: Rgb, ink: Rgb): Record<Line, string> {
+  const palette = luminance(paper) >= LIGHT_PAPER ? LIGHT_LINES : DARK_LINES
+  const lineFor = (base: Rgb): Rgb => {
+    for (let step = 0; step < STEPS; step++) {
+      const line = mix(base, ink, step / STEPS)
+      if (contrast(line, paper) >= LINE_CONTRAST) return line
+    }
+    return ink
+  }
+  return Object.fromEntries(Object.entries(palette).map(([name, base]) => [name, triple(lineFor(base))])) as Record<
+    Line,
+    string
+  >
+}
+
+/**
  * Every reader token from a paper and ink at least MIN_CUSTOM_CONTRAST apart. The page and lines are the paper tinted
  * toward the ink, muted text the ink faded toward the paper, and each falls back to the plain colour where the tint
  * would cost readability. Emphasis is the ink; glosses and both accents are `accentFor`'s colour. Highlights and the
- * read-aloud colour are as `marks` picks them.
+ * read-aloud colour are as `marks` picks them, and highlights drawn as a line as `lines` does.
  */
 export function customTokens(colors: CustomColors): ThemeTokens {
   const paper = hexRgb(colors.paper)
@@ -161,6 +203,7 @@ export function customTokens(colors: CustomColors): ThemeTokens {
     'accent-default': accent,
     'accent-warm': accent,
     ...highlights,
+    ...lines(paper, ink),
     speaking,
   }
 }

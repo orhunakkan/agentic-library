@@ -4,6 +4,7 @@ import type { CollectionState, Entry } from '~/client/lib/optimistic-collection'
 import type { BookmarkView } from '~/shared/bookmarks/bookmarks'
 import { isHighlightColor } from '~/shared/highlights/colors'
 import type { HighlightView } from '~/shared/highlights/group'
+import { DEFAULT_STYLE, isHighlightStyle } from '~/shared/highlights/styles'
 import { parseTags } from '~/shared/highlights/tags'
 import { isObject, isString } from '~/shared/lib/json-shape'
 import { offlineBookUrl } from '~/shared/offline/book'
@@ -30,17 +31,22 @@ export const isNote = (value: unknown): value is string | null => value === null
 const isStatus = (value: unknown) => value === 'ok' || value === 'moved' || value === 'missing'
 const isPlace = (value: unknown) => value === null || (isObject(value) && isString(value.pageHref))
 
-/** A highlight as a device keeps it: one kept before highlights had tags has none. */
-export type StoredHighlightView = Omit<HighlightView, 'tags'> & { tags?: string[] }
+/** A highlight as a device keeps it: one kept before highlights had tags or styles has none. */
+export type StoredHighlightView = Omit<HighlightView, 'tags' | 'style'> & Partial<Pick<HighlightView, 'tags' | 'style'>>
 
-/** A highlight kept on the device, as the app shows it: with no tags when it was kept before highlights had them. */
-export const withTags = (view: StoredHighlightView): HighlightView => ({ ...view, tags: view.tags ?? [] })
+/** A highlight kept on the device, as the app shows it: with no tags, and a fill, when it was kept before either. */
+export const withDefaults = (view: StoredHighlightView): HighlightView => ({
+  ...view,
+  tags: view.tags ?? [],
+  style: view.style ?? DEFAULT_STYLE,
+})
 
 export const isHighlightView = (value: unknown): value is StoredHighlightView =>
   isObject(value) &&
   (value.tags === undefined || parseTags(value.tags) !== null) &&
   isString(value.id) &&
   isHighlightColor(value.color) &&
+  (value.style === undefined || isHighlightStyle(value.style)) &&
   isNote(value.note) &&
   isString(value.text) &&
   isStatus(value.status) &&
@@ -61,7 +67,14 @@ export function parseOfflineMarks(value: unknown): OfflineMarks | null {
   const { highlights, bookmarks, savedAt } = value
   if (typeof savedAt !== 'number' || !Array.isArray(highlights) || !Array.isArray(bookmarks)) return null
   if (!highlights.every(isHighlightView) || !bookmarks.every(isBookmarkView)) return null
-  return { v: 1, account: value.account, book: value.book, highlights: highlights.map(withTags), bookmarks, savedAt }
+  return {
+    v: 1,
+    account: value.account,
+    book: value.book,
+    highlights: highlights.map(withDefaults),
+    bookmarks,
+    savedAt,
+  }
 }
 
 const marksCache = (env: OfflineEnv) => existingCache(env, MARKS_CACHE)
