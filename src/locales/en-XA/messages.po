@@ -738,6 +738,7 @@ msgid "{numbers} Most highlighted: {book}."
 msgstr ""
 
 #: src/client/features/reader/AutoScroll.tsx
+#: src/client/features/reader/SpeedReader.tsx
 msgid "{pace} words a minute"
 msgstr ""
 
@@ -1909,6 +1910,10 @@ msgstr ""
 msgid "Back 15s"
 msgstr ""
 
+#: src/client/features/reader/SpeedReader.tsx
+msgid "Back a sentence"
+msgstr ""
+
 #: src/client/features/removed-books/RemoveFromLibrary.tsx
 msgid "Back in your library."
 msgstr ""
@@ -2616,6 +2621,10 @@ msgstr ""
 
 #: src/client/features/import/BookImporter.tsx
 msgid "Close preview"
+msgstr ""
+
+#: src/client/features/reader/SpeedReader.tsx
+msgid "Close speed reading"
 msgstr ""
 
 #: src/client/features/github-repos/RepoPanel.tsx
@@ -3827,8 +3836,16 @@ msgstr ""
 msgid "End of episode"
 msgstr ""
 
+#: src/client/features/reader/SpeedReader.tsx
+msgid "End of page"
+msgstr ""
+
 #: src/client/features/read-aloud/messages.ts
 msgid "End of the book"
+msgstr ""
+
+#: src/client/features/reader/SpeedReader.tsx
+msgid "End of the book."
 msgstr ""
 
 #: src/routes/terms.tsx
@@ -4094,7 +4111,9 @@ msgid "Fast, about {cost} an hour of listening"
 msgstr ""
 
 #. Makes auto-scroll move more quickly
+#. Shows the words of speed reading more quickly
 #: src/client/features/reader/AutoScroll.tsx
+#: src/client/features/reader/SpeedReader.tsx
 msgid "Faster"
 msgstr ""
 
@@ -4653,6 +4672,10 @@ msgstr ""
 
 #: src/client/features/player/PlayerDock.tsx
 msgid "Forward 15s"
+msgstr ""
+
+#: src/client/features/reader/SpeedReader.tsx
+msgid "Forward a sentence"
 msgstr ""
 
 #: src/routes/credits.tsx
@@ -5506,6 +5529,7 @@ msgid "Loading the importer…"
 msgstr ""
 
 #: src/client/features/reader/ScrollColumn.tsx
+#: src/client/features/reader/SpeedReader.tsx
 msgid "Loading the next page…"
 msgstr ""
 
@@ -6042,6 +6066,7 @@ msgstr ""
 
 #: src/client/features/import/BookImporter.tsx
 #: src/client/features/reader/PageNav.tsx
+#: src/client/features/reader/SpeedReader.tsx
 msgid "Next page"
 msgstr ""
 
@@ -6992,11 +7017,13 @@ msgid "Paste on page {number}"
 msgstr ""
 
 #. Pauses auto-scroll; pressed while it is paused
+#. Pauses speed reading; pressed while it is paused
 #: src/client/features/book-details/PrivateAudiobookPage.tsx
 #: src/client/features/daily-review/DailyReviewPage.tsx
 #: src/client/features/github-repos/RepoListen.tsx
 #: src/client/features/player/PlayerFrames.tsx
 #: src/client/features/reader/AutoScroll.tsx
+#: src/client/features/reader/SpeedReader.tsx
 msgid "Pause"
 msgstr ""
 
@@ -7190,6 +7217,10 @@ msgstr ""
 
 #: src/client/features/reader/PageNav.tsx
 msgid "Progress in book"
+msgstr ""
+
+#: src/client/features/reader/SpeedReader.tsx
+msgid "Progress through the page"
 msgstr ""
 
 #: src/client/features/gutenberg/gutenberg-client.ts
@@ -8805,7 +8836,9 @@ msgid "Sleep timer ended"
 msgstr ""
 
 #. Makes auto-scroll move more slowly
+#. Shows the words of speed reading more slowly
 #: src/client/features/reader/AutoScroll.tsx
+#: src/client/features/reader/SpeedReader.tsx
 msgid "Slower"
 msgstr ""
 
@@ -8917,6 +8950,15 @@ msgstr ""
 
 #: src/client/features/home/previews.tsx
 msgid "Speed 1.0x"
+msgstr ""
+
+#. Opens the page shown one word at a time
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Speed read"
+msgstr ""
+
+#: src/client/features/reader/SpeedReader.tsx
+msgid "Speed reading"
 msgstr ""
 
 #: src/client/features/run-code/run-messages.ts

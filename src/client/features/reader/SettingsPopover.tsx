@@ -48,6 +48,8 @@ interface Props {
   twoColumns?: boolean
   /** Starts auto-scroll; the button shows only when given. */
   onAutoScroll?: () => void
+  /** Opens speed reading; the button shows only when given. */
+  onSpeedRead?: () => void
 }
 
 export function SettingsPopover({
@@ -64,6 +66,7 @@ export function SettingsPopover({
   playing = false,
   twoColumns = false,
   onAutoScroll,
+  onSpeedRead,
 }: Props) {
   const { t } = useLingui()
   const sizeIndex = FONT_SIZES.indexOf(prefs.fontSize as never)
@@ -297,6 +300,17 @@ export function SettingsPopover({
                       onClick={() => {
                         onOpenChange(false)
                         onAutoScroll()
+                      }}
+                    />
+                  )}
+                  {onSpeedRead && (
+                    <AidButton
+                      label={t({ message: 'Speed read', comment: 'Opens the page shown one word at a time' })}
+                      testId="reader-settings-speed-read"
+                      off={playing ? t`Pause listening first.` : null}
+                      onClick={() => {
+                        onOpenChange(false)
+                        onSpeedRead()
                       }}
                     />
                   )}

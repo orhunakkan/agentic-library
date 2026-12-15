@@ -141,6 +141,10 @@ const POPUP_TESTS: Record<string, PopupCheck> = {
     title: 'has no accessibility problems with a picture open',
   },
   'features/reader/Sheets.tsx': { test: READER_TEST, title: 'has no accessibility problems with a footnote open' },
+  'features/reader/SpeedReader.tsx': {
+    test: READER_TEST,
+    title: 'has no accessibility problems with speed reading open',
+  },
 }
 
 /** Pages no test can check with axe, each with why. Keep it short: a page that renders can be mounted. */

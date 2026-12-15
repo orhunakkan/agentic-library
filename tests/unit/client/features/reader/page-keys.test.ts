@@ -17,6 +17,7 @@ const NONE_OPEN: ReaderOverlays = {
   lookup: false,
   picture: false,
   runCode: false,
+  speedReading: false,
 }
 
 const PAGES = { layout: 'pages', progression: 'ltr' } as const

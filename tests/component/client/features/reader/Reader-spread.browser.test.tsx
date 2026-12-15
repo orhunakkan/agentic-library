@@ -372,7 +372,7 @@ describe('Reader in two columns on a wide screen', () => {
   })
 })
 
-describe('Reader’s auto-scroll with two columns', () => {
+describe('Reader’s reading aids with two columns', () => {
   const settings = page.getByRole('button', { name: 'Settings', exact: true }).last()
   const autoScroll = page.getByRole('dialog', { name: 'Reading settings' }).getByRole('button', { name: 'Auto-scroll' })
   const bar = page.getByRole('group', { name: 'Auto-scroll' })
@@ -383,6 +383,28 @@ describe('Reader’s auto-scroll with two columns', () => {
     await settings.click()
     await expect.element(autoScroll).toBeDisabled()
     await expect.element(autoScroll).toHaveAccessibleDescription('Not with two columns.')
+  })
+
+  it('speed reads from the spread’s first word, and shows the spread holding the last word on close', async () => {
+    const speedReader = page.getByRole('dialog', { name: 'Speed reading' })
+    await mountReader()
+    await expect.element(spreadFlow).toBeInTheDocument()
+    await userEvent.keyboard('{ArrowRight}')
+    await vi.waitFor(() => expect(shownIndex()).toBe(1))
+    const first = shownParagraphs()[0]?.textContent ?? ''
+    await settings.click()
+    ;(page.getByRole('button', { name: 'Speed read' }).element() as HTMLButtonElement).click()
+    await expect.element(speedReader).toBeVisible()
+    await userEvent.keyboard(' ')
+    const firstNumber = Number(/paragraph (\d+)\./.exec(first)?.[1])
+    const progress = page.getByTestId('reader-speed-progress')
+    await expect.element(progress).toHaveAttribute('value', String((firstNumber - 1) * 5 + 1))
+    for (let i = 0; i < 60; i++) await userEvent.keyboard('{ArrowRight}')
+    const last = `History page 1, paragraph ${firstNumber + 60}.`
+    await userEvent.keyboard('{Escape}')
+    await expect.element(speedReader).not.toBeInTheDocument()
+    await vi.waitFor(() => expect(inFlow(paragraph(last))).toBe(true))
+    expect(shownIndex()).toBeGreaterThan(1)
   })
 
   it('stops when the window widens enough for two columns', async () => {

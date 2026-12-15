@@ -45,7 +45,10 @@ function Harness({
 }
 
 /** What the Reader tells the settings about the reading aids it can start. */
-type ReadingAids = Pick<React.ComponentProps<typeof SettingsPopover>, 'playing' | 'twoColumns' | 'onAutoScroll'>
+type ReadingAids = Pick<
+  React.ComponentProps<typeof SettingsPopover>,
+  'playing' | 'twoColumns' | 'onAutoScroll' | 'onSpeedRead'
+>
 
 /** The colours another device brings in, in place of the light theme's pair the settings opened with. */
 const synced = { paper: '#000000', ink: '#ffff00' }
@@ -498,10 +501,35 @@ describe('SettingsPopover', () => {
       await expectNoAxeViolations()
     })
 
+    const speedRead = dialog.getByRole('button', { name: 'Speed read' })
+
+    it('opens speed reading from its button, closing the settings', async () => {
+      const onSpeedRead = vi.fn()
+      await openSettings({ aids: { onAutoScroll: vi.fn(), onSpeedRead } })
+      await expect.element(speedRead).toHaveAttribute('data-testid', 'reader-settings-speed-read')
+      const buttons = dialog
+        .getByRole('button')
+        .elements()
+        .map((b) => b.textContent)
+      expect(buttons.indexOf('Speed read')).toBe(buttons.indexOf('Auto-scroll') + 1)
+      await speedRead.click()
+      expect(onSpeedRead).toHaveBeenCalledOnce()
+      await expect.element(dialog).not.toBeInTheDocument()
+    })
+
+    it('keeps both auto-scroll and speed reading off while something plays', async () => {
+      await openSettings({ aids: { onAutoScroll: vi.fn(), onSpeedRead: vi.fn(), playing: true } })
+      for (const button of [autoScroll, speedRead]) {
+        await expect.element(button).toBeDisabled()
+        await expect.element(button).toHaveAccessibleDescription('Pause listening first.')
+      }
+    })
+
     it('keeps auto-scroll off while two columns show, which don’t scroll', async () => {
-      await openSettings({ aids: { onAutoScroll: vi.fn(), twoColumns: true } })
+      await openSettings({ aids: { onAutoScroll: vi.fn(), onSpeedRead: vi.fn(), twoColumns: true } })
       await expect.element(autoScroll).toBeDisabled()
       await expect.element(autoScroll).toHaveAccessibleDescription('Not with two columns.')
+      await expect.element(speedRead).toBeEnabled()
     })
   })
 

@@ -75,9 +75,11 @@ import { keyStep, type PageStep, type ReaderOverlays, TYPING_OR_DIALOG } from '.
 import { screenStep, tapZone } from './page-turns'
 import { MEASURE_VALUES, type ReaderPrefs } from './prefs'
 import { type FreeBand, ReadingRuler } from './ReadingRuler'
+import { nextPageHref } from './reading-speed'
 import { type ColumnHandle, ScrollColumn } from './ScrollColumn'
 import { SettingsPopover } from './SettingsPopover'
 import { AskSheet, FootnoteSheet, NotesSheet, type OpenNote } from './Sheets'
+import { type ShownWord, SpeedReader } from './SpeedReader'
 import type { ColumnPage } from './scroll-column'
 import {
   SPREAD_GAP,
@@ -124,6 +126,12 @@ export function Reader({
   const [columnPages, setColumnPages] = useState<readonly ColumnPage[]>([])
   const column = useRef<ColumnHandle | null>(null)
   const [settingsOpen, setSettingsOpen] = useState<'toolbar' | 'floating' | null>(null)
+  /** The page speed reading reads, the offset it starts from, and the Settings button it was opened from. */
+  const [speedReading, setSpeedReading] = useState<{
+    href: string
+    from: number
+    opener: 'toolbar' | 'floating'
+  } | null>(null)
   const [tocOpen, setTocOpen] = useState(false)
   /** The note open in the sheet: a printed page's footnote by its page and id, or an imported book's note. */
   const [footnoteAt, setFootnoteAt] = useState<
@@ -532,8 +540,9 @@ export function Reader({
       lookup: Boolean(lookup.target),
       picture: Boolean(picture),
       runCode: Boolean(runTarget),
+      speedReading: Boolean(speedReading),
     }),
-    [settingsOpen, tocOpen, footnoteAt, askSheetOpen, popover, lookup.target, picture, runTarget],
+    [settingsOpen, tocOpen, footnoteAt, askSheetOpen, popover, lookup.target, picture, runTarget, speedReading],
   )
   const overlayOpen = Object.values(overlays).some(Boolean)
 
@@ -568,7 +577,52 @@ export function Reader({
    * Learns the reader's pace on this device from the pages they turn, not while read aloud or an audiobook plays, nor
    * while auto-scroll sets the pace.
    */
-  const wordsPerMinute = useReadingSpeed(view, playing || autoScroll.active)
+  const wordsPerMinute = useReadingSpeed(view, playing || autoScroll.active || speedReading !== null)
+
+  /**
+   * Opens speed reading on the page in view, at the first word on screen: the first in the spread while two columns
+   * show, or else the first whose box reaches below the free band's top.
+   */
+  const openSpeedReading = (opener: 'toolbar' | 'floating') => {
+    const page = pageInView()
+    const root = page ? roots.get(page.href) : undefined
+    if (!page || !root) return
+    const top = bandTop()
+    const from = spread.firstShown() ?? firstTextReached(root, (box) => box.bottom > top) ?? 0
+    setSpeedReading({ href: page.href, from, opener })
+  }
+  const speedRoot = speedReading ? (roots.get(speedReading.href) ?? null) : null
+  const speedView = speedReading ? viewFor(speedReading.href) : null
+  const speedSource = useMemo(
+    () =>
+      speedReading && speedRoot && speedView
+        ? { root: speedRoot, href: speedReading.href, from: speedReading.from }
+        : null,
+    [speedReading, speedRoot, speedView],
+  )
+  /** Turns to the page after the one read, and reads it from its start once it is laid out. */
+  const speedNextPage = () => {
+    const next = speedView ? nextPageHref(speedView.nav.next) : null
+    if (!speedReading || !speedView || !next) return
+    goTo(speedView.nav.next, turnFor('next'))
+    setSpeedReading({ ...speedReading, href: next, from: 0 })
+  }
+  /** Where focus goes once speed reading has closed: the Settings button it was opened from. */
+  const speedOpener = useRef<'toolbar' | 'floating' | null>(null)
+  /** Closes speed reading, leaving the last word shown a third of the way down the screen, or in its spread. */
+  const closeSpeedReading = (last: ShownWord | null) => {
+    speedOpener.current = speedReading?.opener ?? null
+    setSpeedReading(null)
+    const range = last?.root.isConnected ? rangeFor(readPage(last.root), last.start, last.end) : null
+    if (range) spread.revealRange(range, 'third')
+  }
+  useEffect(() => {
+    const opener = speedOpener.current
+    if (speedReading || !opener) return
+    speedOpener.current = null
+    const buttons = document.querySelectorAll<HTMLElement>('[data-testid="reader-settings"]')
+    ;(opener === 'toolbar' ? buttons[0] : buttons[buttons.length - 1])?.focus({ preventScroll: true })
+  }, [speedReading])
 
   /**
    * A tap on the page's left or right edge steps back or forward a screen, as PageUp and PageDown do, the other way
@@ -707,6 +761,7 @@ export function Reader({
       playing={playing}
       twoColumns={spread.layout !== null}
       onAutoScroll={() => autoScroll.start(wordsPerMinute)}
+      onSpeedRead={() => openSpeedReading(where)}
     />
   )
   const tocTabs = (onNavigate?: () => void) => ({
@@ -915,6 +970,15 @@ export function Reader({
 
           {prefs.ruler && <ReadingRuler band={freeBand} />}
           <AutoScrollBar scroller={autoScroll} />
+          <SpeedReader
+            open={speedReading !== null}
+            source={speedSource}
+            lang={view.book.language}
+            dir={view.book.direction}
+            atBookEnd={speedView?.nav.next.kind === 'end'}
+            onNextPage={speedNextPage}
+            onClose={closeSpeedReading}
+          />
           <SideArrows view={view} step={(direction) => step(direction, 'page')} more={spread.more} />
           <PictureViewer picture={picture} onClose={closePicture} />
           <RunDialog
@@ -1841,7 +1905,10 @@ function useSpread(
     [show, note, reduce],
   )
 
-  return { layout, root: laidRoot, move, revealRange, more }
+  /** The page-text offset of the first text in the spread shown, or null while no spreads show. */
+  const firstShown = useCallback(() => (shown.current ? anchor.current : null), [])
+
+  return { layout, root: laidRoot, move, revealRange, more, firstShown }
 }
 
 const NO_MORE = { prev: false, next: false }

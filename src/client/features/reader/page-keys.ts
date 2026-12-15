@@ -24,6 +24,7 @@ export interface ReaderOverlays {
   lookup: boolean
   picture: boolean
   runCode: boolean
+  speedReading: boolean
 }
 
 /** How far a key, a tap or a swipe moves: a whole page, or one screen of the page and then the next page. */

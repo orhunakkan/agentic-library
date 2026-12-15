@@ -89,7 +89,9 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   reading fonts, type sizes from 15 to 44 px, justified or ragged text, line spacing, column width, turning or
   scrolling pages, and a progress line that shows the page, the percentage, or the time left in the chapter and the book at your own
   reading speed. Pages turn with the arrow keys, PageUp, PageDown, Space, a Bluetooth page turner, or a tap on the
-  edge of the page. On a wide screen, pages can show as two columns side by side, turned a spread at a time. A book's
+  edge of the page. On a wide screen, pages can show as two columns side by side, turned a spread at a time. Reading
+  aids add a reading ruler that dims all but the line you read, auto-scroll at your own pace in words per minute, and
+  speed reading one word at a time. A book's
   pictures open full screen and zoom with a pinch, the wheel, the keys or the buttons, up to 400% or their actual
   size. Arabic, Hebrew, Persian and other right-to-left books read and turn right to left, and a book's page lets you
   correct its language and text direction. An e-ink display setting for Boox and other e-ink tablets

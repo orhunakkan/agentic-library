@@ -15,6 +15,7 @@ import { DEFAULT_PREFS, PREFS_AT_KEY, PREFS_KEY, type ReaderPrefs } from '~/clie
 import { Reader } from '~/client/features/reader/Reader'
 import { AUTO_SCROLL_KEY } from '~/client/features/reader/reading-aids'
 import { SPEED_KEY } from '~/client/features/reader/reading-speed'
+import { SPEED_READING_KEY } from '~/client/features/reader/speed-reading'
 import appCss from '~/client/styles/app.css?inline'
 import type { ReaderPage } from '~/server/books/book'
 import type { PlayerEpisode } from '~/shared/content/book-page'
@@ -1513,7 +1514,7 @@ describe('Reader’s auto-scroll', () => {
     expect(window.scrollY).toBeGreaterThan(0)
   })
 
-  it('has no accessibility problems', async () => {
+  it('has no accessibility problems with auto-scroll on', async () => {
     await startAutoScroll()
     vi.useRealTimers()
     await expectNoAxeViolations()
@@ -1531,6 +1532,192 @@ describe('Reader’s auto-scroll', () => {
     await settingsButton('desktop').click()
     await expect.element(autoScrollButton).toBeDisabled()
     await expect.element(autoScrollButton).toHaveAccessibleDescription('Pause listening first.')
+  })
+})
+
+describe('Reader’s speed reading', () => {
+  const speedReader = page.getByRole('dialog', { name: 'Speed reading' })
+  const shownWord = page.getByTestId('reader-speed-word')
+  const progress = page.getByTestId('reader-speed-progress')
+  const speedReadButton = settingsDialog.getByRole('button', { name: 'Speed read' })
+  const toggle = speedReader.getByRole('button', { name: 'Pause' })
+
+  beforeEach(() => {
+    localStorage.removeItem(SPEED_READING_KEY)
+    onTestFinished(() => {
+      vi.useRealTimers()
+      window.scrollTo({ top: 0 })
+    })
+  })
+
+  /** The site's bar's height, the top of the free band, which the app's CSS sets. */
+  const siteBarHeight = () =>
+    Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--site-nav-h')) || 0
+
+  /** The paragraph whose text is `text`, on the page. */
+  const paragraphAt = (text: string) => {
+    const found = [...document.querySelectorAll('#reader-content p')].find((p) => p.textContent === text)
+    if (!found) throw new Error(`No paragraph “${text}”`)
+    return found
+  }
+
+  /**
+   * Opens the essays with the app's CSS, scrolls paragraph `from` to the window's top, and opens speed reading from the
+   * settings, with timers faked from then on. Answers the router.
+   */
+  async function openSpeedReading({
+    from = 5,
+    size = 'desktop',
+    language,
+  }: {
+    from?: number
+    size?: 'phone' | 'desktop'
+    language?: string
+  } = {}) {
+    withAppCss()
+    const { width, height } = size === 'phone' ? PHONE : DESKTOP
+    await page.viewport(width, height)
+    window.scrollTo({ top: 0 })
+    const router = await mountReader({ content: longEssays, language })
+    await expect.element(words('History page 1, paragraph 1.')).toBeVisible()
+    const top = paragraphAt(`History page 1, paragraph ${from}.`).getBoundingClientRect().top
+    window.scrollBy({ top: top + 4 - siteBarHeight() })
+    await settingsButton(size).click()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    /** Pressed in place: a click by the test's pointer would first scroll the button into view, and the page with it. */
+    ;(speedReadButton.element() as HTMLButtonElement).click()
+    await expect.element(speedReader).toBeVisible()
+    return router
+  }
+
+  it('opens on the first word on screen, playing', async () => {
+    await openSpeedReading()
+    await expect.element(shownWord).toHaveTextContent('History')
+    /** Four paragraphs of five words before the fifth. */
+    await expect.element(progress).toHaveAttribute('value', '21')
+    await expect.element(toggle).toHaveAttribute('aria-pressed', 'false')
+    await expect.element(toggle).toHaveFocus()
+  })
+
+  it('shows each word for its time at the pace, and Space pauses', async () => {
+    await openSpeedReading()
+    await expect.element(shownWord).toHaveTextContent('History')
+    vi.advanceTimersByTime(200)
+    await expect.element(shownWord).toHaveTextContent('page')
+    vi.advanceTimersByTime(200)
+    await expect.element(shownWord).toHaveTextContent('1,')
+    await userEvent.keyboard(' ')
+    await expect.element(toggle).toHaveAttribute('aria-pressed', 'true')
+    vi.advanceTimersByTime(2000)
+    await expect.element(shownWord).toHaveTextContent('1,')
+    await userEvent.keyboard(' ')
+    vi.advanceTimersByTime(300)
+    await expect.element(shownWord).toHaveTextContent('paragraph')
+  })
+
+  it('jumps a sentence with the arrows, and leaves the page behind where it is', async () => {
+    const router = await openSpeedReading()
+    await userEvent.keyboard('{ArrowRight}')
+    await expect.element(progress).toHaveAttribute('value', '26')
+    await expect.element(shownWord).toHaveTextContent('History')
+    await userEvent.keyboard('{ArrowLeft}')
+    await expect.element(progress).toHaveAttribute('value', '21')
+    expect(router.state.location.pathname).toBe('/read/essays/history')
+  })
+
+  it('changes the pace with ArrowUp and ArrowDown, a step of 25 at a time, and keeps it', async () => {
+    await openSpeedReading()
+    await userEvent.keyboard('{ArrowUp}')
+    await expect.element(speedReader.getByTestId('reader-speed-pace')).toHaveTextContent('325 words a minute')
+    expect(localStorage.getItem(SPEED_READING_KEY)).toBe('325')
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}')
+    await expect.element(speedReader.getByTestId('reader-speed-pace')).toHaveTextContent('275 words a minute')
+  })
+
+  it('moves forward a sentence with ArrowLeft in a right-to-left book', async () => {
+    await openSpeedReading({ language: 'ar' })
+    await userEvent.keyboard('{ArrowLeft}')
+    await expect.element(progress).toHaveAttribute('value', '26')
+  })
+
+  it('offers the next page at the page’s end, and goes on from its first word', async () => {
+    const router = await openSpeedReading()
+    for (let i = 0; i < 30; i++) await userEvent.keyboard('{ArrowRight}')
+    await expect.element(shownWord).toHaveTextContent('30.')
+    vi.advanceTimersByTime(400)
+    await expect.element(speedReader.getByText('End of page')).toBeVisible()
+    await speedReader.getByRole('button', { name: 'Next page' }).click()
+    vi.useRealTimers()
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/read/essays/history/2'))
+    await expect.element(shownWord).toHaveTextContent('History')
+    await expect.element(progress).toHaveAttribute('value', '1')
+    await expect.element(speedReader).toBeVisible()
+  })
+
+  it('says so at the book’s end', async () => {
+    withAppCss()
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader({ at: '/read/essays/self-reliance', content: longEssays })
+    await settingsButton('desktop').click()
+    await speedReadButton.click()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    for (let i = 0; i < 35; i++) await userEvent.keyboard('{ArrowRight}')
+    vi.advanceTimersByTime(400)
+    await expect.element(speedReader.getByText('End of the book.')).toBeVisible()
+    await expect.element(speedReader.getByRole('button', { name: 'Next page' })).not.toBeInTheDocument()
+  })
+
+  it('closes on Escape, with the last word shown in view and focus back on Settings', async () => {
+    await openSpeedReading()
+    for (let i = 0; i < 20; i++) await userEvent.keyboard('{ArrowRight}')
+    await expect.element(progress).toHaveAttribute('value', '121')
+    vi.useRealTimers()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(speedReader).not.toBeInTheDocument()
+    const last = paragraphAt('History page 1, paragraph 25.')
+    await vi.waitFor(() => {
+      const box = last.getBoundingClientRect()
+      expect(box.top).toBeGreaterThanOrEqual(0)
+      expect(box.bottom).toBeLessThanOrEqual(window.innerHeight - 60)
+    })
+    await expect.element(settingsButton('desktop')).toHaveFocus()
+  })
+
+  it('gives focus back to the phone bar’s Settings when opened from there', async () => {
+    await openSpeedReading({ size: 'phone' })
+    vi.useRealTimers()
+    await speedReader.getByRole('button', { name: 'Close speed reading' }).click()
+    await expect.element(speedReader).not.toBeInTheDocument()
+    await expect.element(settingsButton('phone')).toHaveFocus()
+  })
+
+  it('opens on the first word on screen in the scroll layout', async () => {
+    savePrefs({ layout: 'scroll' })
+    await openSpeedReading({ size: 'phone', from: 8 })
+    await expect.element(shownWord).toHaveTextContent('History')
+    await expect.element(progress).toHaveAttribute('value', '36')
+  })
+
+  it('has no accessibility problems with speed reading open', async () => {
+    await openSpeedReading()
+    vi.useRealTimers()
+    await userEvent.keyboard(' ')
+    /** The dialog fades in, and axe would read the colours mid-fade. */
+    await Promise.all(document.getAnimations().map((animation) => animation.finished))
+    await expectNoAxeViolations()
+  })
+
+  it('can’t open while the book is read aloud', async () => {
+    speech.current = fakeSpeech({ voices: [deviceVoice('Samantha')] })
+    onTestFinished(() => {
+      speech.current = null
+    })
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader({ content: ESSAYS })
+    await page.getByRole('button', { name: 'Read aloud' }).first().click()
+    await vi.waitFor(() => expect(speech.current?.said).toEqual(['Chapter 1. History.']))
+    await settingsButton('desktop').click()
+    await expect.element(speedReadButton).toBeDisabled()
   })
 })
 
