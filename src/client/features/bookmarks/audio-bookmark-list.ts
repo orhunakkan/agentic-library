@@ -132,7 +132,9 @@ export class AudioBookmarkList extends OptimisticCollection<
 
   /** Shows the note at once and says when it is kept; an empty one clears it. True when the server kept it. */
   async saveNote(key: string, note: string): Promise<boolean> {
-    const kept = await this.update(key, { note: note.trim() || null })
+    const kept = await this.update(key, { note: note.trim() || null }, (problem) =>
+      this.deps.toast(problem === 'invalid' ? msg`Couldn’t save that note.` : AUDIO_PROBLEM_TEXT[problem]),
+    )
     if (kept) this.deps.toast(msg`Note saved`)
     return kept
   }

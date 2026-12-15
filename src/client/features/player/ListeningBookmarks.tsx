@@ -9,7 +9,7 @@ import {
   type AudioBookmarksApi,
   useAudioBookmarks,
 } from '~/client/features/bookmarks/use-audio-bookmarks'
-import { NoteEditor } from '~/client/features/highlights/NoteEditor'
+import { focusIsFree, NoteEditor } from '~/client/features/highlights/NoteEditor'
 import { formatClock } from '~/client/lib/format'
 import { pageLabelText } from '~/client/lib/page-label'
 import { bookmarkKind } from './now-playing'
@@ -170,10 +170,14 @@ function Row({ item, api }: { item: AudioBookmarkItem; api: AudioBookmarksApi })
   const play = () => player.playBookmark(item)
   const [editing, setEditing] = useState(false)
   const pencil = useRef<HTMLButtonElement>(null)
-  /** Focus goes back to the pencil, which stays where the editor opened from. */
+  const row = useRef<HTMLLIElement>(null)
+  /** Counts the editors closed, so a note saved late closes the editor it was sent from and not one opened since. */
+  const closed = useRef(0)
+  /** Focus goes back to the pencil, unless the reader has moved on to something outside this row. */
   const closeEditor = () => {
+    closed.current++
+    if (focusIsFree(row.current)) pencil.current?.focus()
     setEditing(false)
-    pencil.current?.focus()
   }
   const addLabel = label ? t`Add note, ${label}` : t`Add note`
   const editLabel = label ? t`Edit note, ${label}` : t`Edit note`
@@ -185,6 +189,7 @@ function Row({ item, api }: { item: AudioBookmarkItem; api: AudioBookmarksApi })
         )
   return (
     <li
+      ref={row}
       className="rounded-2xl border border-line bg-surface py-1.5 pr-1 pl-1.5"
       data-testid="player-bookmark"
       data-key={item.key}
@@ -215,8 +220,9 @@ function Row({ item, api }: { item: AudioBookmarkItem; api: AudioBookmarksApi })
         <button
           ref={pencil}
           type="button"
-          onClick={() => setEditing(true)}
+          onClick={() => (editing ? closeEditor() : setEditing(true))}
           disabled={item.pending}
+          aria-expanded={editing}
           aria-label={item.note ? editLabel : addLabel}
           title={item.note ? t`Edit note` : t`Add note`}
           data-testid="player-bookmark-note-edit"
@@ -244,8 +250,9 @@ function Row({ item, api }: { item: AudioBookmarkItem; api: AudioBookmarksApi })
             look="page"
             autoFocus
             onSave={async (note) => {
+              const sentFrom = closed.current
               const kept = await api.setNote(item.key, note)
-              if (kept) closeEditor()
+              if (kept && closed.current === sentFrom) closeEditor()
               return kept
             }}
             onCancel={closeEditor}
@@ -254,7 +261,7 @@ function Row({ item, api }: { item: AudioBookmarkItem; api: AudioBookmarksApi })
       ) : (
         item.note && (
           <p
-            className="line-clamp-3 px-2 pt-0.5 pb-1.5 text-[14px] leading-snug whitespace-pre-line text-ink [overflow-wrap:anywhere]"
+            className="mx-2 mt-0.5 mb-1.5 line-clamp-3 text-[14px] leading-snug whitespace-pre-line text-ink [overflow-wrap:anywhere]"
             data-testid="player-bookmark-note"
           >
             <span className="sr-only">{t`Note:`} </span>

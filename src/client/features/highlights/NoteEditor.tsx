@@ -1,5 +1,5 @@
 import { useLingui } from '@lingui/react/macro'
-import { type RefObject, useEffect, useId, useRef, useState } from 'react'
+import { type KeyboardEvent, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { MAX_NOTE, NOTE_COUNT_FROM } from '~/shared/highlights/limits'
 import { intlLocale } from '~/shared/i18n/intl-locale'
 import { codePointCount } from '~/shared/lib/code-point-count'
@@ -19,6 +19,12 @@ export function useFocusOnOpen(
     })
     return () => cancelAnimationFrame(frame)
   }, [])
+}
+
+/** Whether focus can be moved without taking it from something else: it is inside `within`, or nowhere. */
+export function focusIsFree(within: Element | null): boolean {
+  const { activeElement, body } = document
+  return activeElement === null || activeElement === body || within?.contains(activeElement) === true
 }
 
 /** The editor's colours, as `CardEditor`'s: the app's own pages', or the reader's, which follow its theme. */
@@ -55,6 +61,7 @@ export function NoteEditor({
   const { t, i18n } = useLingui()
   const classes = LOOKS[look]
   const id = useId()
+  const editor = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLTextAreaElement>(null)
   const [text, setText] = useState(initial)
   const [saving, setSaving] = useState(false)
@@ -80,11 +87,19 @@ export function NoteEditor({
     setSaving(true)
     const ok = await onSave(text)
     setSaving(false)
-    if (!ok) box.current?.focus()
+    if (!ok && focusIsFree(editor.current)) box.current?.focus()
+  }
+
+  /** Escape closes the editor from its buttons as from its text, and never what it is open in. */
+  const cancelOnEscape = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape') return
+    event.preventDefault()
+    event.stopPropagation()
+    onCancel()
   }
 
   return (
-    <div data-note-editor className="mt-2 space-y-2">
+    <div ref={editor} data-note-editor className="mt-2 space-y-2">
       <label htmlFor={id} className="sr-only">
         {t`Note`}
       </label>
@@ -99,11 +114,7 @@ export function NoteEditor({
           if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
             event.preventDefault()
             void save()
-          } else if (event.key === 'Escape') {
-            event.preventDefault()
-            event.stopPropagation()
-            onCancel()
-          }
+          } else cancelOnEscape(event)
         }}
         aria-describedby={count >= NOTE_COUNT_FROM ? `${id}-count` : undefined}
         className={`block w-full resize-none rounded-lg border px-3 py-2 font-sans text-[14px] leading-[22px] outline-none ${classes.field}`}
@@ -113,6 +124,7 @@ export function NoteEditor({
           type="button"
           data-testid="note-save"
           onClick={() => void save()}
+          onKeyDown={cancelOnEscape}
           disabled={saving || over}
           className={`inline-flex h-9 items-center rounded-full px-4 text-[13px] font-semibold transition hover:brightness-105 disabled:opacity-50 ${classes.save}`}
         >
@@ -122,6 +134,7 @@ export function NoteEditor({
           type="button"
           data-testid="note-cancel"
           onClick={onCancel}
+          onKeyDown={cancelOnEscape}
           className={`inline-flex h-9 items-center rounded-full px-3 text-[13px] transition ${classes.cancel}`}
         >
           {t`Cancel`}

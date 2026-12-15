@@ -298,6 +298,89 @@ describe('a listening bookmark’s note', () => {
     await expect.element(box).toHaveValue('Ask Sam.')
   })
 
+  /** Two bookmarks of one chapter, each of whose notes the server keeps only when `answer` is called with its id. */
+  function serveTwoSlowly() {
+    const [first] = SOME_BOOKMARKS.bookmarks
+    const marks = [
+      { ...first, id: 'b1', note: null },
+      { ...first, id: 'b3', positionMs: 99_000, note: null },
+    ]
+    bookmarks.answer = { state: 'ready', bookmarks: marks }
+    const waiting = new Map<string, () => void>()
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const id = String(input).split('/').at(-1) ?? ''
+      const { note: text }: { note: string | null } = JSON.parse(String(init?.body))
+      const { promise, resolve } = Promise.withResolvers<Response>()
+      const mark = marks.find((bookmark) => bookmark.id === id)
+      waiting.set(id, () => resolve(Response.json({ bookmark: { ...mark, note: text } })))
+      return promise
+    })
+    return (id: string) => waiting.get(id)?.()
+  }
+
+  it('leaves focus in another bookmark’s editor when an earlier note is saved late', async () => {
+    const answer = serveTwoSlowly()
+    await openSheet(accented(undefined, 'b0000000-0000-4000-8000-000000000016'))
+    await userEvent.click(add)
+    await userEvent.fill(box, 'Ask Sam.')
+    await userEvent.click(page.getByRole('button', { name: 'Save' }))
+    await userEvent.click(page.getByRole('button', { name: 'Add note, Chapter 1 · 01:39' }))
+    await expect.element(box.last()).toHaveFocus()
+    answer('b1')
+    await expect.element(page.getByRole('status')).toMatchTextContent('Note saved')
+    await expect.element(note).toMatchTextContent('Ask Sam.')
+    await expect.element(box).toHaveFocus()
+  })
+
+  it('keeps an editor opened again while the note it sent before is saved', async () => {
+    const answer = serveTwoSlowly()
+    await openSheet(accented(undefined, 'b0000000-0000-4000-8000-000000000017'))
+    await userEvent.click(add)
+    await userEvent.fill(box, 'one')
+    await userEvent.click(page.getByRole('button', { name: 'Save' }))
+    await userEvent.click(page.getByRole('button', { name: 'Cancel' }))
+    await userEvent.click(edit)
+    await userEvent.fill(box, 'one and more')
+    answer('b1')
+    await expect.element(page.getByRole('status')).toMatchTextContent('Note saved')
+    await expect.element(box).toHaveValue('one and more')
+  })
+
+  it('closes only the editor on Escape from its buttons too, and on a second press of the pencil', async () => {
+    serveNotes()
+    await openSheet(accented(undefined, 'b0000000-0000-4000-8000-000000000018'))
+    for (const name of ['Save', 'Cancel']) {
+      await userEvent.click(add)
+      await expect.element(box).toHaveFocus()
+      const button = page.getByRole('button', { name }).element() as HTMLButtonElement
+      button.focus()
+      await userEvent.keyboard('{Escape}')
+      await expect.element(box).not.toBeInTheDocument()
+      await expect.element(page.getByTestId('player-sheet')).toBeVisible()
+      await expect.element(add).toHaveFocus()
+    }
+    await expect.element(add).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(add)
+    await expect.element(add).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(add)
+    await expect.element(box).not.toBeInTheDocument()
+  })
+
+  it('shows three lines of a long note, and no part of a fourth', async () => {
+    const style = document.createElement('style')
+    style.textContent = appCss
+    document.head.append(style)
+    onTestFinished(() => style.remove())
+    const [first] = SOME_BOOKMARKS.bookmarks
+    bookmarks.answer = { state: 'ready', bookmarks: [{ ...first, note: 'Ask Sam about it. '.repeat(200) }] }
+    await openSheet(accented(undefined, 'b0000000-0000-4000-8000-000000000019'))
+    await expect.element(note).toBeVisible()
+    const shown = note.element()
+    const line = Number.parseFloat(getComputedStyle(shown).lineHeight)
+    expect(shown.scrollHeight).toBeGreaterThan(4 * line)
+    expect(shown.clientHeight).toBeLessThan(3 * line + 1.5)
+  })
+
   it('can’t be added until the bookmark is saved', async () => {
     serveNotes()
     const created = Promise.withResolvers<Response>()
@@ -404,6 +487,33 @@ describe('Highlight this sentence, for a narrated EPUB’s audiobook', () => {
     await expect.element(button).toHaveAttribute('title', 'Nothing to highlight yet')
     await button.click({ force: true })
     expect(sent).toEqual([])
+  })
+
+  it('stays, disabled, while the next chapter’s clips load', async () => {
+    const next = Promise.withResolvers<OverlayState>()
+    overlay.getOverlayClips.mockImplementation(({ data }: { data: { episode: string } }) =>
+      data.episode === '1' ? Promise.resolve(NARRATED) : next.promise,
+    )
+    await openSheet(accented(`/read/${EBOOK}/one`))
+    narrateTo(500)
+    await expect.element(button).not.toHaveAttribute('aria-disabled')
+    await userEvent.click(page.getByRole('button', { name: 'Next' }))
+    await expect.element(page.getByTestId('player-chapter-number')).toMatchTextContent('Chapter 2')
+    await expect.element(button).toHaveAttribute('aria-disabled', 'true')
+    next.resolve({ state: 'ready', clips: [{ ...clip(0, 0, 'Morning came.'), episode: '2' }] })
+    await expect.element(button).not.toHaveAttribute('aria-disabled')
+  })
+
+  it('comes once the connection is back, when the clips couldn’t be loaded without it', async () => {
+    overlay.getOverlayClips.mockRejectedValue(new TypeError('offline'))
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    await openSheet(paired())
+    await vi.waitFor(() => expect(overlay.getOverlayClips).toHaveBeenCalled())
+    expect(button.query()).toBeNull()
+    overlay.getOverlayClips.mockResolvedValue(NARRATED)
+    onLine.mockReturnValue(true)
+    window.dispatchEvent(new Event('online'))
+    await expect.element(button).toBeVisible()
   })
 
   it('isn’t there for an audiobook paired chapter by chapter', async () => {

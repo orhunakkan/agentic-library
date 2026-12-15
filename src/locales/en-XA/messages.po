@@ -3077,6 +3077,10 @@ msgid "Couldn’t remove the word"
 msgstr ""
 
 #: src/client/features/bookmarks/audio-bookmark-list.ts
+msgid "Couldn’t save that note."
+msgstr ""
+
+#: src/client/features/bookmarks/audio-bookmark-list.ts
 #: src/client/features/bookmarks/bookmark-list.ts
 #: src/client/features/daily-review/DailyReviewPage.tsx
 #: src/client/features/flashcards/flashcard-problems.ts

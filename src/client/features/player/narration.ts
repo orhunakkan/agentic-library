@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { clipAt } from '~/client/features/reader/overlay-follow'
+import { useOnline } from '~/client/lib/use-online'
 import { getOverlayClips } from '~/server/account-functions'
 import type { OverlayClip, OverlayState } from '~/shared/audiobooks/overlay'
 import { readerParams } from '~/shared/content/position'
@@ -73,6 +74,8 @@ export function useNarration(): Narration | null {
   const episode = audiobook?.episode.id ?? null
   const ebook = audiobook && narratedEbook(audiobook.episode.pageHref, audiobook.book.slug)
   const [loaded, setLoaded] = useState<{ ebook: string; episode: string; clips: OverlayClip[] } | null>(null)
+  const online = useOnline()
+  // biome-ignore lint/correctness/useExhaustiveDependencies: clips that failed to load are asked for again once the connection is back
   useEffect(() => {
     if (ebook === null || episode === null) return
     let wanted = true
@@ -82,7 +85,7 @@ export function useNarration(): Narration | null {
     return () => {
       wanted = false
     }
-  }, [ebook, episode])
+  }, [ebook, episode, online])
   if (!audiobook || loaded === null || loaded.ebook !== ebook) return null
   /** While the next episode's clips load, the ebook is known to have some, so only the clip is missing. */
   const clip = loaded.episode === episode ? clipNow(loaded.clips, loaded.episode, audiobook.positionMs) : null

@@ -1297,7 +1297,8 @@ const NO_CLIPS: OverlayClips = { byChapter: new Map(), byEpisode: new Map() }
 /**
  * The read-along clips the reader needs, loaded once each, through the audiobook paired with the ebook: the chapter on
  * screen's, for "Listen from here", and the playing episode's, in every chapter it reads, for marking it, while the
- * paired audiobook is loaded in the player, which shares that request (`narratedClips`). Once the server says the pair has none, it asks no more.
+ * paired audiobook is loaded in the player, which shares that request (`narratedClips`). Once the server says the pair
+ * has none, it asks no more.
  */
 function useOverlayClips(view: ReaderView, audio: AudiobookPlayer | null, enabled: boolean): OverlayClips {
   const player = usePlayer()

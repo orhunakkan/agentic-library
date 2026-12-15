@@ -285,6 +285,16 @@ describe('AudioBookmarkList, notes', () => {
     expect(toasts).toEqual([english._(AUDIO_PROBLEM_TEXT.failed)])
   })
 
+  it('says a note the server won’t take as a note, not as a place', async () => {
+    const { list, toasts } = setup(
+      { state: 'ready', bookmarks: [saved(1, 2)] },
+      { update: vi.fn(async () => ({ ok: false as const, problem: 'invalid' as const })) },
+    )
+    await list.load()
+    expect(await list.saveNote(ID(1), 'New')).toBe(false)
+    expect(toasts).toEqual(['Couldn’t save that note.'])
+  })
+
   it('gives a moment just bookmarked no note', async () => {
     const created = Promise.withResolvers<Awaited<ReturnType<AudioDeps['create']>>>()
     const { list, snap } = setup(undefined, { create: vi.fn(() => created.promise) })

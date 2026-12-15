@@ -103,7 +103,7 @@ export function overlayClipsState(request: Request, ebookSlug: string, of: Clips
         end: clip.end,
       })
     }
-    if ('chapter' in of) return { state: 'ready', clips }
+    if ('chapter' in of || !clips.length) return { state: 'ready', clips }
     const passageOf = await passagesIn(db, session.userId, ebookSlug)
     const withText = clips.map((clip) => {
       const passage = passageOf(clip)
