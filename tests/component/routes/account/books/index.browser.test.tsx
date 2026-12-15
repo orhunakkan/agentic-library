@@ -214,6 +214,31 @@ describe('My books after importing one file', () => {
   })
 })
 
+describe('My books left while a saved book is being looked up', () => {
+  it('doesn’t take the reader from the page they went to', async () => {
+    const epub = new File([await (await fetch(fieldNotesUrl)).arrayBuffer()], 'field-notes.epub')
+    const lookup = Promise.withResolvers<Response>()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const path = pathOf(input)
+      if (path === '/account/books/new') return Response.json({ id: 'book-1', imageBytesLeft: 0 }, { status: 201 })
+      if (path === '/account/books/book-1/fill-details') return lookup.promise
+      if (path.startsWith('/account/books/book-1/')) return Response.json({ ok: true })
+      return Response.json({}, { status: 404 })
+    })
+    const router = await open('')
+    await userEvent.upload(page.getByRole('button', { name: 'Choose book files' }), [epub])
+    await expect.element(review).toBeVisible()
+    await page.getByRole('textbox', { name: 'Year' }).fill('')
+    await page.getByRole('button', { name: 'Save to my shelf' }).click()
+    await expect.element(page.getByText('Looking up the cover and details…')).toBeVisible()
+    await router.navigate({ to: '/library' })
+    lookup.resolve(Response.json({ changed: { cover: false, description: false, year: true } }))
+    /** Long enough for the importer to have finished, were it going to move the page. */
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(router.state.location.pathname).toBe('/library')
+  })
+})
+
 describe('My books’ free public-domain books', () => {
   const section = page.getByRole('region', { name: 'Free public-domain books' })
 

@@ -238,7 +238,7 @@ describe('fillDetails', () => {
         ),
       )
       const filling = fillDetails(ID)
-      await vi.advanceTimersByTimeAsync(30_000)
+      await vi.advanceTimersByTimeAsync(20_000)
       expect(await filling).toEqual([])
     } finally {
       timeout.mockRestore()

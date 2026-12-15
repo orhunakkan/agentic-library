@@ -145,7 +145,7 @@ export async function uploadPicture(
  * How long the importer waits for a lookup of a book it has saved. The server asks the sites one after another and may
  * wait its turn before each, and it still fills the book in when the importer has stopped waiting.
  */
-const FILL_WAIT_MS = 30_000
+const FILL_WAIT_MS = 20_000
 
 /** Asks the server to fill in what a saved book lacks from its ISBN, and gives what it filled; nothing when it fails. */
 export async function fillDetails(id: string): Promise<FilledField[]> {

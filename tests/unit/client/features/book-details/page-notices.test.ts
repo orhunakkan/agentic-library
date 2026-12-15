@@ -134,6 +134,13 @@ describe('noticesFor', () => {
     )
   })
 
+  it('doesn’t say the file’s cover was left out once another was added in its place', () => {
+    const ids = (filled: string) =>
+      notices({ status: 'imported', cover: 'small', filled }, false).map((notice) => notice.testId)
+    expect(ids('cover')).toEqual(['private-book-imported', 'book-details-filled'])
+    expect(ids('year')).toEqual(['private-book-imported', 'book-details-filled', 'private-book-cover-error'])
+  })
+
   it('names what was filled in only after an import, and never on an audiobook', () => {
     expect(notices({ filled: 'cover' }, false)).toEqual([])
     expect(notices({ status: 'imported', filled: 'cover' }, true)).toHaveLength(1)

@@ -233,6 +233,8 @@ export async function readMissing(
 /** What a site gave for a book's ISBN, with nothing the book already had when it was asked. */
 export interface FoundDetails {
   source: LookupSource
+  /** The ISBN it was found by. */
+  isbn: string
   description: string | null
   publishedYear: number | null
   cover: NewCover | null
@@ -244,7 +246,8 @@ export type FillResult = { changed: Record<FilledField, boolean> } | 'missing'
 
 /**
  * Writes what was found into the fields the book still lacks, read again under its lock, so a detail the reader gave
- * while the sites were asked is kept. Nothing the book has is replaced, its Open Library work included.
+ * while the sites were asked is kept. Nothing the book has is replaced, its Open Library work included. Nothing is
+ * written once the reader has changed the ISBN, as what was found is then another book's.
  */
 export function fillMissing(pool: Pool, userId: number, bookId: string, found: FoundDetails): Promise<FillResult> {
   return pool.begin(async (tx): Promise<FillResult> => {
@@ -252,7 +255,8 @@ export function fillMissing(pool: Pool, userId: number, bookId: string, found: F
       select 1 from user_books where id = ${bookId} and user_id = ${userId} and status = 'ready' for update`
     const book = locked && (await readMissing(tx, userId, bookId))
     if (!book) return 'missing'
-    const fills = (field: FilledField, value: unknown) => value !== null && book.missing.includes(field)
+    const fills = (field: FilledField, value: unknown) =>
+      value !== null && book.isbn === found.isbn && book.missing.includes(field)
     const changed = {
       cover: fills('cover', found.cover),
       description: fills('description', found.description),

@@ -267,6 +267,24 @@ describe('Google Books in Find cover and details', () => {
     })
   })
 
+  it('fails when one site is down and the other found nothing, rather than saying there are no matches', async () => {
+    const down = { status: 502, body: { error: 'unavailable' } }
+    const { bookId, cookie } = await ready({})
+    const failingAt = (host: RegExp) =>
+      (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(input instanceof Request ? input.url : input)
+        if (host.test(url.hostname)) return new Response('Error', { status: 500 })
+        return url.hostname === 'www.googleapis.com' ? Response.json({}) : stubFetch(input, init)
+      }) as typeof fetch
+    for (const host of [/openlibrary/, /googleapis/]) {
+      resetOpenLibrary()
+      resetGoogleBooks()
+      const request = posting(cookie, 'lookup', { book: bookId, title: '', isbn: STUB_ISBNS.none })
+      const response = await handleLookup(request, { fetch: failingAt(host) })
+      expect({ status: response.status, body: await response.json() }, String(host)).toEqual(down)
+    }
+  })
+
   it('still fails when Open Library is down and there is no key', async () => {
     configured.key = null
     const { bookId, cookie } = await ready({})

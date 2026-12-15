@@ -211,7 +211,7 @@ describe('the store', () => {
   it('fills what a book lacks: its cover, description and year, with the work for the link back', async () => {
     const { user, bookId } = await ready('reader', { ...NO_DETAILS, isbn: '9780141439518' })
     const cover = coverOf('cover.jpg', 'open-library')
-    expect(await fillMissing(db(), user.id, bookId, { ...FOUND, cover })).toEqual({
+    expect(await fillMissing(db(), user.id, bookId, { ...FOUND, isbn: '9780141439518', cover })).toEqual({
       changed: { cover: true, description: true, year: true },
     })
     expect(await loadBookPage(db(), user.id, bookId)).toMatchObject({
@@ -228,7 +228,7 @@ describe('the store', () => {
     const mine = coverOf('wide.png')
     await setCover(db(), user.id, bookId, mine)
     const cover = coverOf('cover.jpg', 'open-library')
-    expect(await fillMissing(db(), user.id, bookId, { ...FOUND, cover })).toEqual({
+    expect(await fillMissing(db(), user.id, bookId, { ...FOUND, isbn: DETAILS.isbn, cover })).toEqual({
       changed: { cover: false, description: false, year: false },
     })
     expect(await loadBookPage(db(), user.id, bookId)).toMatchObject({
@@ -239,12 +239,24 @@ describe('the store', () => {
   })
 
   it('keeps the work a reader chose, and fills no book of another user', async () => {
-    const { user, bookId } = await ready('reader')
+    const isbn = '9780141439518'
+    const { user, bookId } = await ready('reader', { ...NO_DETAILS, isbn })
     await applyMatch(db(), user.id, bookId, { work: 'OL1W' })
-    await fillMissing(db(), user.id, bookId, { ...FOUND, cover: null })
+    await fillMissing(db(), user.id, bookId, { ...FOUND, isbn, cover: null })
     expect((await loadBookPage(db(), user.id, bookId))?.openLibraryWork).toBe('OL1W')
     const other = await newUser('other')
-    expect(await fillMissing(db(), other.id, bookId, { ...FOUND, cover: null })).toBe('missing')
+    expect(await fillMissing(db(), other.id, bookId, { ...FOUND, isbn, cover: null })).toBe('missing')
+  })
+
+  it('fills nothing found by an ISBN the reader has since corrected or removed', async () => {
+    const { user, bookId } = await ready('reader', { ...NO_DETAILS, isbn: STUB_ISBNS.none })
+    expect(await fillMissing(db(), user.id, bookId, { ...FOUND, isbn: '9780141439518', cover: null })).toEqual({
+      changed: { cover: false, description: false, year: false },
+    })
+    expect(await loadBookPage(db(), user.id, bookId)).toMatchObject({
+      openLibraryWork: null,
+      details: { ...NO_DETAILS, isbn: STUB_ISBNS.none },
+    })
   })
 })
 
@@ -906,6 +918,7 @@ describe('filling in a new book’s missing details from its ISBN', () => {
     expect(await findByIsbn(ISBN, ['description'], { fetch: stubFetch })).toEqual({
       found: {
         source: 'open-library',
+        isbn: ISBN,
         description: expect.stringMatching(/^Pride and Prejudice is an 1813 novel/),
         publishedYear: null,
         cover: null,
@@ -915,7 +928,14 @@ describe('filling in a new book’s missing details from its ISBN', () => {
     })
     expect(paths()).toEqual(['/search.json', '/works/OL66554W.json'])
     expect(await findByIsbn(STUB_ISBNS.bare, ['cover', 'description', 'year'], { fetch: stubFetch })).toEqual({
-      found: { source: 'open-library', description: null, publishedYear: 1950, cover: null, work: 'OL405W' },
+      found: {
+        source: 'open-library',
+        isbn: STUB_ISBNS.bare,
+        description: null,
+        publishedYear: 1950,
+        cover: null,
+        work: 'OL405W',
+      },
       problem: null,
     })
   })

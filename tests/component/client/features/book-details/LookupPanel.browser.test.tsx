@@ -191,7 +191,7 @@ describe('LookupPanel', () => {
     const { onApplied } = mountPanel()
     await userEvent.click(searchButton)
     await userEvent.click(panel.getByRole('checkbox', { name: 'Use its description' }))
-    await userEvent.click(panel.getByRole('button', { name: 'Use this match for The Voyage Out' }))
+    await userEvent.click(panel.getByRole('button', { name: 'Use this match for The Voyage Out, from Open Library' }))
     await expect.poll(() => onApplied.mock.calls).toEqual([[APPLIED]])
     expect(sentTo(APPLY_URL)).toEqual([
       { source: 'open-library', work: 'OL1W', coverId: 7, useCover: true, useDescription: false },
@@ -205,7 +205,9 @@ describe('LookupPanel', () => {
     await userEvent.click(searchButton)
     await expect.element(matches.nth(0).getByText('Open Library', { exact: true })).toBeVisible()
     await expect.element(matches.nth(1).getByText('Google Books', { exact: true })).toBeVisible()
-    await userEvent.click(panel.getByRole('button', { name: 'Use this match for The Harbour Year' }))
+    await userEvent.click(
+      panel.getByRole('button', { name: 'Use this match for The Harbour Year, from Google Books', exact: true }),
+    )
     await expect.poll(() => onApplied.mock.calls).toEqual([[APPLIED]])
     expect(sentTo(APPLY_URL)).toEqual([
       { source: 'google-books', volume: 's1gVAAAAYAAJ', useCover: true, useDescription: true },
@@ -223,11 +225,17 @@ describe('LookupPanel', () => {
           release = resolve
         }),
     )
-    await userEvent.click(panel.getByRole('button', { name: 'Use this match for The Waves' }))
-    await expect.element(panel.getByRole('button', { name: 'Applying… for The Waves' })).toBeDisabled()
-    await expect.element(panel.getByRole('button', { name: 'Use this match for The Voyage Out' })).toBeDisabled()
+    await userEvent.click(panel.getByRole('button', { name: 'Use this match for The Waves, from Open Library' }))
+    await expect
+      .element(panel.getByRole('button', { name: 'Applying… for The Waves, from Open Library' }))
+      .toBeDisabled()
+    await expect
+      .element(panel.getByRole('button', { name: 'Use this match for The Voyage Out, from Open Library' }))
+      .toBeDisabled()
     release(answer(200, APPLIED))
-    await expect.element(panel.getByRole('button', { name: 'Use this match for The Waves' })).toBeEnabled()
+    await expect
+      .element(panel.getByRole('button', { name: 'Use this match for The Waves, from Open Library' }))
+      .toBeEnabled()
   })
 
   it('says why a match couldn’t be applied, and doesn’t report it applied', async () => {
@@ -237,7 +245,7 @@ describe('LookupPanel', () => {
     })
     const { onApplied } = mountPanel()
     await userEvent.click(searchButton)
-    await userEvent.click(panel.getByRole('button', { name: 'Use this match for The Voyage Out' }))
+    await userEvent.click(panel.getByRole('button', { name: 'Use this match for The Voyage Out, from Open Library' }))
     await expect.element(status).toHaveTextContent('You’ve looked up 30 times in the last hour. Try again later.')
     expect(onApplied).not.toHaveBeenCalled()
   })
@@ -247,7 +255,7 @@ describe('LookupPanel', () => {
     answerWith({ lookup: () => answer(200, { matches: [VOYAGE] }), apply: () => answer(200, applied) })
     const { onApplied } = mountPanel()
     await userEvent.click(searchButton)
-    await userEvent.click(panel.getByRole('button', { name: 'Use this match for The Voyage Out' }))
+    await userEvent.click(panel.getByRole('button', { name: 'Use this match for The Voyage Out, from Open Library' }))
     await expect
       .element(status)
       .toHaveTextContent('That cover is too large to use. (The description is still applied.)')

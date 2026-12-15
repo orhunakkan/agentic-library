@@ -326,15 +326,18 @@ export function BookImporter({
   const queueRun = useRef<AbortController | null>(null)
   const [stopping, setStopping] = useState(false)
   useEffect(() => () => queueRun.current?.abort(), [])
-  const queueRunning = (stage.kind === 'queue' && stage.running) || stage.kind === 'narrating'
+  /** A saved book whose narration is still to come: leaving now would keep the book and lose its audiobook. */
+  const narrationToCome =
+    stage.kind === 'saving' && stage.progress.stage === 'details' && keepsNarration(stage.narration)
+  const asksBeforeLeaving = (stage.kind === 'queue' && stage.running) || stage.kind === 'narrating' || narrationToCome
   const narrationRun = useRef<AbortController | null>(null)
   useEffect(() => () => narrationRun.current?.abort(), [])
   useEffect(() => {
-    if (!queueRunning) return
+    if (!asksBeforeLeaving) return
     const ask = (event: BeforeUnloadEvent) => event.preventDefault()
     window.addEventListener('beforeunload', ask)
     return () => window.removeEventListener('beforeunload', ask)
-  }, [queueRunning])
+  }, [asksBeforeLeaving])
 
   /** Imports the waiting files one after another, as they were read, and lists what came of each. */
   async function runFiles(items: QueueItem[]) {

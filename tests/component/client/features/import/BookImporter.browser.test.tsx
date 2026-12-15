@@ -1569,6 +1569,23 @@ describe('BookImporter: a narrated EPUB', () => {
     expect(overlays[1]).toEqual({ intent: 'match', ebook: BOOK_ID })
   }, 30_000)
 
+  it('asks before closing during the lookup, as the narration is still to be saved', async () => {
+    const lookup = Promise.withResolvers<Response>()
+    answer = (path, init) => (path.endsWith('/fill-details') ? lookup.promise : acceptNarration(path, init))
+    const onImported = renderImporter({ audiobooks: true })
+    await choose(await readAlong())
+    await expect.element(keep).toBeChecked()
+    await page.getByRole('textbox', { name: 'ISBN' }).fill('9780141439518')
+    await saveButton.click()
+    await expect.element(page.getByText('Looking up the cover and details…')).toBeVisible()
+    expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false)
+    lookup.resolve(json(200, { changed: { cover: true, description: true, year: true } }))
+    const filled = ['cover', 'description', 'year']
+    await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith(BOOK_ID, undefined, expect.any(File), filled), {
+      timeout: 15_000,
+    })
+  }, 30_000)
+
   it('stops, without going to the ebook, when the page is left during the narration’s upload', async () => {
     const chunk = Promise.withResolvers<Response>()
     answer = (path, init) => (/\/audio\/\d+\?offset=/.test(path) ? chunk.promise : acceptNarration(path, init))

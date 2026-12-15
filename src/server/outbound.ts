@@ -59,7 +59,11 @@ export function answerCache(maxAgeMs: number, max: number) {
 }
 
 class Failure extends Error {
-  constructor(readonly problem: OutboundProblem) {
+  /** `status` is the HTTP status refused with, for the log, which tells a bad key from a site that is down. */
+  constructor(
+    readonly problem: OutboundProblem,
+    readonly status?: number,
+  ) {
     super(problem)
   }
 }
@@ -97,16 +101,14 @@ export async function fetchCapped(url: string, options: OutboundOptions): Promis
         await response.body?.cancel().catch(() => {})
         return { ok: false, problem: 'not-found' }
       }
-      if (response.status === 429 || response.status === 503) throw new Failure('busy')
-      if (!response.ok) throw new Failure('unavailable')
+      if (response.status === 429 || response.status === 503) throw new Failure('busy', response.status)
+      if (!response.ok) throw new Failure('unavailable', response.status)
       return await okAnswer(response, options.maxBytes)
     }
   } catch (error) {
-    const problem = error instanceof Failure ? error.problem : 'unavailable'
-    logError(
-      options.log.label,
-      new Error(`${options.log.path(current)}: ${problem}${deadline.signal.aborted ? ' (timed out)' : ''}`),
-    )
+    const { problem, status } = error instanceof Failure ? error : new Failure('unavailable')
+    const why = deadline.signal.aborted ? ' (timed out)' : status ? ` (HTTP ${status})` : ''
+    logError(options.log.label, new Error(`${options.log.path(current)}: ${problem}${why}`))
     return { ok: false, problem }
   } finally {
     clearTimeout(timer)

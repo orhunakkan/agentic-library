@@ -136,7 +136,7 @@ describe('fetchCapped', () => {
     const { fn } = table({ '/api/rest_v1/page/definition/secret': () => new Response('x', { status: 500 }) })
     await fetchCapped(`${HOST}/api/rest_v1/page/definition/secret`, options(fn))
     const logged = errors.mock.calls.flat().join(' ')
-    expect(logged).toContain('[service] Error: /api: unavailable')
+    expect(logged).toContain('[service] Error: /api: unavailable (HTTP 500)')
     expect(logged).not.toContain('secret')
   })
 

@@ -388,3 +388,37 @@ describe('the queue’s own refusal in the pseudo-locale', () => {
     expect(untranslatedWords([testI18n('en-XA')._(TOO_MANY_TEXT)])).toEqual([])
   })
 })
+
+describe('runQueue: filling in details from the ISBN', () => {
+  it('looks each saved book up, and imports every one though a lookup fails', async () => {
+    const { steps } = stepsOf()
+    const asked: string[] = []
+    const withIsbn: QueueSteps = {
+      ...steps,
+      prepare: async (draft, left) => {
+        const prepared = await steps.prepare(draft, left)
+        if (!prepared.ok) return prepared
+        const book = { ...prepared.draft.book, isbn: '9780141439518' }
+        return { ...prepared, draft: { ...prepared.draft, book } }
+      },
+      book: {
+        ...steps.book,
+        fillDetails: async (id) => {
+          asked.push(id)
+          if (id === 'book-1') throw new Error('offline')
+          return ['cover']
+        },
+      },
+    }
+    const seen: QueueState[] = []
+    const done = await runQueue(
+      queueFiles(files(2), ROOM),
+      withIsbn,
+      (items) => seen.push(...items.map((item) => item.state)),
+      new AbortController().signal,
+    )
+    expect(asked).toEqual(['book-1', 'book-2'])
+    expect(done.map((item) => item.state.kind)).toEqual(['imported', 'imported'])
+    expect(seen).toContainEqual({ kind: 'saving', progress: { stage: 'details', done: 0, total: 1 } })
+  })
+})

@@ -1648,8 +1648,8 @@ msgid "api_key.saved"
 msgstr "api_key.saved"
 
 #: src/client/features/book-details/LookupPanel.tsx
-msgid "Applying…<0> for {matchTitle}</0>"
-msgstr "Applying…<0> for {matchTitle}</0>"
+msgid "Applying…<0> for {matchTitle}, from {site}</0>"
+msgstr "Applying…<0> for {matchTitle}, from {site}</0>"
 
 #: src/client/features/articles/ArticleCard.tsx
 #: src/client/features/book-details/PrivateBookPage.tsx
@@ -10645,8 +10645,8 @@ msgid "Use this"
 msgstr "Use this"
 
 #: src/client/features/book-details/LookupPanel.tsx
-msgid "Use this match<0> for {matchTitle}</0>"
-msgstr "Use this match<0> for {matchTitle}</0>"
+msgid "Use this match<0> for {matchTitle}, from {site}</0>"
+msgstr "Use this match<0> for {matchTitle}, from {site}</0>"
 
 #: src/client/features/ask-voice/VoiceNotices.tsx
 msgid "Use voice"

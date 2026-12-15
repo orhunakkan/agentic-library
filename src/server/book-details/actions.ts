@@ -213,9 +213,12 @@ export const handleLookup = (request: Request, options: SiteOptions = {}) =>
     ])
     const works = openLibrary.ok ? openLibrary.value : []
     const volumes = google?.ok ? google.value : []
-    /** One site's matches are worth giving without the other's, so a search fails only when every site asked did. */
-    const problem = openLibrary.ok ? (google?.ok === false ? google.problem : null) : openLibrary.problem
-    if (problem && !openLibrary.ok && !google?.ok) {
+    const problem = [openLibrary, google].find((answer) => answer?.ok === false)?.problem
+    /**
+     * One site's matches are worth giving without the other's. With none, a site that failed may have had the book, so
+     * the search fails rather than say there are no matches.
+     */
+    if (problem && !works.length && !volumes.length) {
       await taken.settle({ problem })
       return lookupFailure(problem)
     }

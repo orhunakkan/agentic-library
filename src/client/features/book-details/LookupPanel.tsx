@@ -206,6 +206,7 @@ export function LookupPanel({
               {matches.map((match) => {
                 const matchTitle = match.title
                 const matchId = idOf(match)
+                const site = t(SITES[match.source])
                 return (
                   <li
                     key={matchId}
@@ -234,7 +235,7 @@ export function LookupPanel({
                     <div className="min-w-0 flex-[1_1_160px] text-[14.5px]">
                       <p className="font-semibold break-words text-ink">{match.title}</p>
                       <p className="text-muted">{[match.author, match.year].filter(Boolean).join(' · ')}</p>
-                      <p className="text-[13px] text-subtle">{t(SITES[match.source])}</p>
+                      <p className="text-[13px] text-subtle">{site}</p>
                     </div>
                     <button
                       type="button"
@@ -250,11 +251,19 @@ export function LookupPanel({
                       {applying === matchId && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
                       {applying === matchId ? (
                         <Trans>
-                          Applying…<span className="sr-only"> for {matchTitle}</span>
+                          Applying…
+                          <span className="sr-only">
+                            {' '}
+                            for {matchTitle}, from {site}
+                          </span>
                         </Trans>
                       ) : (
                         <Trans>
-                          Use this match<span className="sr-only"> for {matchTitle}</span>
+                          Use this match
+                          <span className="sr-only">
+                            {' '}
+                            for {matchTitle}, from {site}
+                          </span>
                         </Trans>
                       )}
                     </button>

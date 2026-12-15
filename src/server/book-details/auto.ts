@@ -33,6 +33,7 @@ async function fromOpenLibrary(
   return lookupOf(
     {
       source: 'open-library',
+      isbn,
       description: described?.ok ? described.value.description : null,
       publishedYear: missing.includes('year') ? match.year : null,
       cover: fetchedCover(pictured, 'open-library').cover,
@@ -57,6 +58,7 @@ async function fromGoogleBooks(
   return lookupOf(
     {
       source: 'google-books',
+      isbn,
       description: missing.includes('description') ? match.description : null,
       publishedYear: missing.includes('year') ? match.year : null,
       cover: fetchedCover(pictured, 'google-books').cover,

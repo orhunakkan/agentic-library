@@ -96,7 +96,8 @@ export function noticesFor(search: BookSearch, audio: boolean, i18n: I18n): Page
   const filled = filledFields(search.filled)
   if (search.status === 'imported' && !audio && filled.length)
     notices.push({ kind: 'success', message: filledMessage(filled, i18n), testId: 'book-details-filled' })
-  if (search.cover)
+  /** A cover added from the ISBN took the place of the one that was left out, so that is no longer a problem. */
+  if (search.cover && !filled.includes('cover'))
     notices.push({ kind: 'error', message: COVER_MESSAGES[search.cover], testId: `${area}-cover-error` })
   if (search.error) notices.push({ kind: 'error', message: ERROR_MESSAGES[search.error], testId: `${area}-error` })
   return notices

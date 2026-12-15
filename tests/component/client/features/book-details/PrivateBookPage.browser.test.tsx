@@ -487,7 +487,9 @@ describe('the private book page’s cover', () => {
     await openBook()
     await userEvent.click(findButton)
     await userEvent.click(lookupPanel.getByRole('button', { name: 'Search' }))
-    await userEvent.click(lookupPanel.getByRole('button', { name: 'Use this match for The Voyage Out' }))
+    await userEvent.click(
+      lookupPanel.getByRole('button', { name: 'Use this match for The Voyage Out, from Open Library' }),
+    )
     await expect.element(toast).toHaveTextContent('Cover added.')
     await expect.element(lookupPanel).not.toBeInTheDocument()
     expect(server.getPrivateBookPage).toHaveBeenCalledTimes(2)
@@ -520,7 +522,7 @@ describe('the private book page’s cover', () => {
     await openBook()
     await userEvent.click(findButton)
     await userEvent.click(lookupPanel.getByRole('button', { name: 'Search' }))
-    await userEvent.click(lookupPanel.getByRole('button', { name: 'Use this match for Voyage' }))
+    await userEvent.click(lookupPanel.getByRole('button', { name: 'Use this match for Voyage, from Open Library' }))
     await expect
       .element(lookupPanel.getByRole('status'))
       .toHaveTextContent('That cover couldn’t be fetched. (The description is still applied.)')
@@ -956,7 +958,7 @@ describe('the private book page’s text', () => {
             withCover: true,
             details: { ...NO_DETAILS, series: data('Novels'), seriesNumber: null },
           }),
-        query: '?status=imported&error=invalid&cover=small&filled=cover,description,year',
+        query: '?status=imported&error=invalid&cover=small&filled=description,year',
         status: {
           state: 'ready',
           status: 'did_not_finish',

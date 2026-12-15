@@ -136,8 +136,18 @@ function BooksScreen() {
   const freeBlocked = freeBookBlocked(importing, bookCount, limits.books, i18n.locale)
   const sharedFile = sharedPick && 'file' in sharedPick ? { file: sharedPick.file, key: 'shared' } : undefined
 
+  /** Whether the reader has gone to another page, where a book that finishes importing doesn't take them back. */
+  const left = useRef(false)
+  useEffect(() => {
+    left.current = false
+    return () => {
+      left.current = true
+    }
+  }, [])
+
   const imported = async (id: string, cover?: CoverRefusal, source?: File, filled?: FilledField[]) => {
     if (offer?.mailId && source === offer.file) await discardMailItem(offer.mailId)
+    if (left.current) return
     await navigate({
       to: '/account/books/$id',
       params: { id },
