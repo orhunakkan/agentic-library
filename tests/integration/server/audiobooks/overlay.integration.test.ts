@@ -3,6 +3,7 @@ import { addClips, handleOverlay, matchOverlay } from '~/server/audiobooks/overl
 import { placeClips } from '~/server/audiobooks/overlay-place'
 import { overlayClipsState } from '~/server/audiobooks/overlay-read'
 import { chapterMap, pairAudiobook, rematch, unpairAudiobook } from '~/server/audiobooks/pairing'
+import { openTextBook } from '~/server/books/book'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { deleteBook } from '~/server/user-books'
@@ -264,11 +265,55 @@ describe('reading the clips through the pair', () => {
     expect(await overlayClipsState(request(cookie), slug, { episode: '1' })).toEqual({
       state: 'ready',
       clips: [
-        { episode: '1', fromMs: 0, toMs: 2000, pageHref: `/read/${slug}/one`, start: 0, end: 18 },
-        { episode: '1', fromMs: 12_000, toMs: 14_000, pageHref: `/read/${slug}/two`, start: 0, end: 19 },
+        {
+          ...{ episode: '1', fromMs: 0, toMs: 2000, pageHref: `/read/${slug}/one`, start: 0, end: 18 },
+          passage: {
+            ...{ chapter: 'one', page: 1, chapterIndex: 0, chapterTitle: 'One', label: 'Ch. 1 · p. 1', pageIndex: 0 },
+            text: 'The first chapter.',
+          },
+        },
+        {
+          ...{ episode: '1', fromMs: 12_000, toMs: 14_000, pageHref: `/read/${slug}/two`, start: 0, end: 19 },
+          passage: {
+            ...{ chapter: 'two', page: 1, chapterIndex: 1, chapterTitle: 'Two', label: 'Ch. 2 · p. 1', pageIndex: 1 },
+            text: 'The second chapter.',
+          },
+        },
       ],
     })
     expect(await overlayClipsState(request(cookie), slug, { episode: '2' })).toEqual({ state: 'ready', clips: [] })
+  })
+
+  it('gives an episode’s clip the page’s own text, which a highlight of it must match, spacing and all', async () => {
+    const { userId, cookie } = await signedIn()
+    const audiobookId = await readyAudiobook(raw, userId, [20_000], ['Chapter 1'])
+    const ebookId = await readyEbook(raw, userId, {
+      chapters: ['One'],
+      pages: [['<p>Before it.</p>', '<p>Late &amp;\n  slow, it came.</p>']],
+    })
+    await addClips(db(), userId, audiobookId, 0, [{ text: 'Late & slow, it came.', file: 1, beginMs: 0, endMs: 2000 }])
+    await matchOverlay(db(), userId, audiobookId, ebookId)
+    const slug = privateBookSlug(ebookId)
+    const state = await overlayClipsState(request(cookie), slug, { episode: '1' })
+    const book = await openTextBook(db(), userId, slug)
+    const [clip] = state.state === 'ready' ? state.clips : []
+    const page = (await book?.pages())?.[clip?.passage?.pageIndex ?? -1]
+    expect(clip?.passage).toMatchObject({ page: 2, pageIndex: 1 })
+    expect(clip?.passage?.text).toBe(page?.text.slice(clip?.start, clip?.end))
+    expect(clip?.passage?.text).not.toBe('Late & slow, it came.')
+    expect(clip?.passage?.text.replace(/\s+/g, ' ')).toBe('Late & slow, it came.')
+  })
+
+  it('gives a clip no text when its page is gone from the ebook', async () => {
+    const { userId, cookie } = await signedIn()
+    const { audiobookId, ebookId } = await narrated(userId)
+    await addClips(db(), userId, audiobookId, 0, CLIPS)
+    await matchOverlay(db(), userId, audiobookId, ebookId)
+    await raw`update user_book_overlay_clips set page = 9 where book_id = ${audiobookId} and seq = 1`
+    const state = await overlayClipsState(request(cookie), privateBookSlug(ebookId), { episode: '1' })
+    const clips = state.state === 'ready' ? state.clips : []
+    expect(clips.map((clip) => clip.passage?.text)).toEqual(['The harbour was quiet.', undefined])
+    expect(clips[1]).not.toHaveProperty('passage')
   })
 
   it('answers none for a chapter or episode that can’t be one, and for a pair with no clips', async () => {

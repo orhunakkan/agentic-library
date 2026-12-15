@@ -65,6 +65,19 @@ export interface OverlayClip {
   pageHref: string
   start: number
   end: number
+  /** Only on an episode's clips, for a highlight of the sentence; none when the page is gone. */
+  passage?: ClipPassage
+}
+
+/** Where a clip's text is on its page, and the page's text there, which a highlight of it must match. */
+export interface ClipPassage {
+  chapter: string | null
+  page: number
+  chapterIndex: number
+  chapterTitle: string
+  label: string
+  pageIndex: number
+  text: string
 }
 
 export type OverlayState = { state: 'ready'; clips: OverlayClip[] } | { state: 'none' | 'signed_out' | 'unavailable' }

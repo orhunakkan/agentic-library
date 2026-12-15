@@ -29,6 +29,7 @@ import { newNoteSearch } from '~/client/features/notes/link-search'
 import { NotesPanel, type PanelView, panelViewOf } from '~/client/features/notes/NotesPanel'
 import { useHandwrittenNotes } from '~/client/features/notes/use-note-links'
 import { useOfflineMarks } from '~/client/features/offline/use-offline-marks'
+import { narratedClips } from '~/client/features/player/narration'
 import { usePlayer } from '~/client/features/player/PlayerProvider'
 import { type WordSpan, wordMark } from '~/client/features/read-aloud/word-mark'
 import { noteFinished } from '~/client/features/reading-stats/finish'
@@ -1296,7 +1297,7 @@ const NO_CLIPS: OverlayClips = { byChapter: new Map(), byEpisode: new Map() }
 /**
  * The read-along clips the reader needs, loaded once each, through the audiobook paired with the ebook: the chapter on
  * screen's, for "Listen from here", and the playing episode's, in every chapter it reads, for marking it, while the
- * paired audiobook is loaded in the player. Once the server says the pair has none, it asks no more.
+ * paired audiobook is loaded in the player, which shares that request (`narratedClips`). Once the server says the pair has none, it asks no more.
  */
 function useOverlayClips(view: ReaderView, audio: AudiobookPlayer | null, enabled: boolean): OverlayClips {
   const player = usePlayer()
@@ -1317,8 +1318,10 @@ function useOverlayClips(view: ReaderView, audio: AudiobookPlayer | null, enable
       if (ask.none || ask.keys.has(key)) continue
       ask.keys.add(key)
       /** Started in a promise, so a call that throws at once only means no clips, never a broken reader. */
-      Promise.resolve({ data: { book, ...of } })
-        .then((options) => getOverlayClips(options))
+      Promise.resolve()
+        .then(() =>
+          'episode' in of ? narratedClips(book, of.episode) : getOverlayClips({ data: { book, chapter: of.chapter } }),
+        )
         .then(
           (state) => {
             if (state?.state === 'none') ask.none = true

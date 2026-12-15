@@ -115,6 +115,34 @@ exports[`the audiobook player’s text > reads in English as it did before trans
 ]
 `;
 
+exports[`the audiobook player’s text > reads in English as it did before translation: the sheet, with a sentence of the paired ebook to highlight 1`] = `
+[
+  "Now playing",
+  "Ŧĥé Ŵàvéş",
+  "Close",
+  "Ŧĥé Ŵàvéş",
+  "VĨŔĜĨŃĨÀ ŴŐŐĹƑ",
+  "Chapter 1",
+  "Đéƥàŕţũŕé",
+  "10 min",
+  "00:00−10:00",
+  "15s15s",
+  "ChaptersSpeed 1.0xSleep timerBookmarkHighlightRead this chapterEsc to minimize",
+  "Bookmarks in this book",
+  "No bookmarks yet. Press Bookmark to mark a moment.",
+  "Minimize",
+  "Progress",
+  "Previous",
+  "Back 15s",
+  "Pause",
+  "Forward 15s",
+  "Next",
+  "Speed 1.0x",
+  "Bookmark this moment",
+  "Highlight this sentence",
+]
+`;
+
 exports[`the audiobook player’s text > reads in English as it did before translation: the sheet, with bookmarks, one no longer found 1`] = `
 [
   "Now playing",

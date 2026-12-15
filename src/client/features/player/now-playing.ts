@@ -1,8 +1,9 @@
 import type { NewAudioBookmark } from '~/client/features/bookmarks/audio-bookmark-list'
-import type { NewHighlight } from '~/client/features/highlights/highlight-list'
+import type { Sentence } from '~/client/features/highlights/live-lists'
 import type { ReadAloudState, StartAt } from '~/client/features/read-aloud/controller'
 import { isMemorySpeechKey } from '~/client/features/read-aloud/memory-speech'
 import { formatClock, formatDuration } from '~/client/lib/format'
+import type { OverlayClip } from '~/shared/audiobooks/overlay'
 import type { AudioBookmarkView } from '~/shared/bookmarks/audio'
 import type { PlayerBook, PlayerEpisode } from '~/shared/content/book-page'
 import { fromStored, toStored } from '~/shared/content/position'
@@ -79,17 +80,20 @@ export function momentOf(now: NowPlaying): NewAudioBookmark | null {
   return null
 }
 
+/** Whether a highlight can hold `text`: some words, and no more than a passage may be. */
+const isPassage = (text: string) => text.trim() !== '' && codePointCount(text) <= MAX_PASSAGE
+
 /**
  * The sentence read aloud is speaking, or is paused on, as a highlight of its book: none during a chapter's spoken
  * title, in a repository file or the daily review, or while an audiobook plays. `position` is only the list's draft until the server
  * answers with the saved highlight.
  */
-export function sentenceOf(now: NowPlaying): (NewHighlight & { book: string }) | null {
+export function sentenceOf(now: NowPlaying): Sentence | null {
   if (now.source !== 'read-aloud') return null
   const { book, chapter, page, utterance } = now
   if (!chapter || !page || !utterance || isMemorySpeechKey(book.slug)) return null
   const { start, end, text } = utterance
-  if (!text.trim() || codePointCount(text) > MAX_PASSAGE) return null
+  if (!isPassage(text)) return null
   return {
     book: book.slug,
     position: page.position,
@@ -106,6 +110,24 @@ export function sentenceOf(now: NowPlaying): (NewHighlight & { book: string }) |
       start,
       end,
     },
+  }
+}
+
+/**
+ * The sentence an audiobook's clip narrates, as a highlight of `ebook`, in the page's own text; none when the clip's
+ * page is gone.
+ */
+export function narratedSentenceOf(clip: OverlayClip, ebook: string): Sentence | null {
+  const { passage, pageHref, start, end } = clip
+  if (!passage || !isPassage(passage.text)) return null
+  const { chapter, page, chapterIndex, chapterTitle, label, pageIndex, text } = passage
+  return {
+    book: ebook,
+    position: fromStored(chapter, page),
+    start,
+    end,
+    text,
+    place: { chapterIndex, chapterTitle, chapter, page, pageHref, label, position: pageIndex, start, end },
   }
 }
 

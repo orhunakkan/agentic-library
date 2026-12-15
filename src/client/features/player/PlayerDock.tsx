@@ -7,6 +7,7 @@ import { SpeechSheet } from '~/client/features/read-aloud/SpeechSheet'
 import { formatClock, lengthText } from '~/client/lib/format'
 import { BookmarkMomentButton } from './BookmarkMomentButton'
 import { ChaptersMenu } from './ChaptersMenu'
+import { HighlightSentenceButton } from './HighlightSentenceButton'
 import { ListeningBookmarks } from './ListeningBookmarks'
 import {
   DockFrame,
@@ -82,6 +83,7 @@ function AudioDock() {
         </button>
       </div>
       <BookmarkMomentButton variant="dock" book={book.slug} />
+      <HighlightSentenceButton variant="dock" className="max-sm:hidden" />
       <SleepBadge sleep={player.sleep} part="episode" />
       <span
         className="hidden min-w-[96px] text-right text-[13px] text-subtle tabular sm:block"
@@ -193,6 +195,7 @@ function ExpandedPlayer() {
         <SpeedMenu speed={player.speed} onChange={player.setSpeed} />
         <SleepMenu part="episode" />
         <BookmarkMomentButton variant="sheet" book={book.slug} />
+        <HighlightSentenceButton variant="sheet" />
       </SheetSettings>
       <ListeningBookmarks book={book.slug} />
     </SheetFrame>

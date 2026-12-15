@@ -3,6 +3,7 @@ import {
   bookmarkKind,
   bookmarkPlay,
   momentOf,
+  narratedSentenceOf,
   nowPlaying,
   partsOf,
   sentenceOf,
@@ -10,6 +11,7 @@ import {
 import type { TransportState } from '~/client/features/player/transport'
 import type { ReadAloudState } from '~/client/features/read-aloud/controller'
 import { repoSpeechKey } from '~/client/features/read-aloud/repo-speech'
+import type { ClipPassage, OverlayClip } from '~/shared/audiobooks/overlay'
 import type { PlayerBook, PlayerEpisode } from '~/shared/content/book-page'
 import { MAX_PASSAGE } from '~/shared/highlights/limits'
 import type { SpeechBook } from '~/shared/read-aloud/speech-text'
@@ -182,6 +184,65 @@ describe('sentenceOf', () => {
     expect(sentenceOf(nowPlaying(idleAudio, long as ReadAloudState))).toBeNull()
     const longest = { ...voice, utterance: { start: 0, end: MAX_PASSAGE, text: '😀'.repeat(MAX_PASSAGE) } }
     expect(sentenceOf(nowPlaying(idleAudio, longest as ReadAloudState))?.text).toHaveLength(2 * MAX_PASSAGE)
+  })
+})
+
+describe('narratedSentenceOf', () => {
+  const passage: ClipPassage = {
+    chapter: 'two',
+    page: 2,
+    chapterIndex: 1,
+    chapterTitle: 'Two',
+    label: 'Ch. 2 · p. 2',
+    pageIndex: 4,
+    text: 'The harbour was quiet.',
+  }
+  const clip: OverlayClip = {
+    episode: '1',
+    fromMs: 0,
+    toMs: 2000,
+    pageHref: '/read/waves/two/2',
+    start: 11,
+    end: 33,
+    passage,
+  }
+  const saying = (text: string): OverlayClip => ({ ...clip, passage: { ...passage, text } })
+
+  it('is the narrated sentence as a highlight of the ebook, with the page’s own text', () => {
+    expect(narratedSentenceOf(clip, 'waves')).toEqual({
+      book: 'waves',
+      position: { chapter: 'two', page: 2 },
+      start: 11,
+      end: 33,
+      text: 'The harbour was quiet.',
+      place: {
+        chapterIndex: 1,
+        chapterTitle: 'Two',
+        chapter: 'two',
+        page: 2,
+        pageHref: '/read/waves/two/2',
+        label: 'Ch. 2 · p. 2',
+        position: 4,
+        start: 11,
+        end: 33,
+      },
+    })
+  })
+
+  it('is a printed page’s in an ebook without chapters', () => {
+    const printed = { ...clip, passage: { ...passage, chapter: null, page: 112 } }
+    expect(narratedSentenceOf(printed, 'waves')).toMatchObject({
+      position: { printedPage: 112 },
+      place: { chapter: null, page: 112 },
+    })
+  })
+
+  it('is nothing without the page’s text, for only spaces, or for more than a highlight may hold', () => {
+    const { passage: _, ...bare } = clip
+    expect(narratedSentenceOf(bare, 'waves')).toBeNull()
+    expect(narratedSentenceOf(saying(' \n '), 'waves')).toBeNull()
+    expect(narratedSentenceOf(saying('😀'.repeat(MAX_PASSAGE + 1)), 'waves')).toBeNull()
+    expect(narratedSentenceOf(saying('😀'.repeat(MAX_PASSAGE)), 'waves')).not.toBeNull()
   })
 })
 

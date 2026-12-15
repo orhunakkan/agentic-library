@@ -1,8 +1,15 @@
 import '@tanstack/react-start/server-only'
-import { chapterHolding, type OverlayClip, type OverlayState } from '../../shared/audiobooks/overlay.ts'
+import {
+  type ClipPassage,
+  chapterHolding,
+  type OverlayClip,
+  type OverlayState,
+} from '../../shared/audiobooks/overlay.ts'
 import { parseBookSlug, privateBookSlug } from '../../shared/content/book-slug.ts'
 import { chapterPageHref } from '../../shared/content/navigation.ts'
 import { isInt } from '../../shared/lib/json-shape.ts'
+import { openTextBook } from '../books/book.ts'
+import type { Db } from '../db.ts'
 import { signedInRead } from '../signed-in.ts'
 import { audioWindows } from './overlay-place.ts'
 import { pairedAudiobook } from './pairing.ts'
@@ -32,10 +39,32 @@ function placeOf(of: ClipsOf): { chapter: number | null; position: number | null
   return isInt(position, 1, MAX_POSITION) ? { chapter: null, position } : null
 }
 
+/** Reads the text of clips from the ebook's pages: each one's passage, or undefined when its page is gone. */
+async function passagesIn(db: Db, userId: number, ebookSlug: string) {
+  const book = await openTextBook(db, userId, ebookSlug)
+  const pages = book ? await book.pages() : []
+  const byHref = new Map(pages.map((page, pageIndex) => [page.href, { page, pageIndex }]))
+  return ({ pageHref, start, end }: OverlayClip): ClipPassage | undefined => {
+    const found = byHref.get(pageHref)
+    if (!found) return undefined
+    const { chapterSlug, page, chapterIndex, chapterTitle, label, text } = found.page
+    return {
+      chapter: chapterSlug,
+      page,
+      chapterIndex,
+      chapterTitle,
+      label,
+      pageIndex: found.pageIndex,
+      text: text.slice(start, end),
+    }
+  }
+}
+
 /**
  * The read-along clips of the reader's ebook found in one ebook chapter, or narrated by one audio chapter, through the
  * audiobook paired with it, in reading order. Each is timed within the audio chapter whose window holds its start, as
- * the player's episodes count. 'none' when the ebook has no paired audiobook with clips, or isn't the reader's.
+ * the player's episodes count. An audio chapter's clips carry their text, so the player can highlight the sentence
+ * it narrates without the reader open. 'none' when the ebook has no paired audiobook with clips, or isn't the reader's.
  */
 export function overlayClipsState(request: Request, ebookSlug: string, of: ClipsOf): Promise<OverlayState> {
   return signedInRead(request, 'read-along clips', async ({ session, db }): Promise<OverlayState> => {
@@ -74,6 +103,12 @@ export function overlayClipsState(request: Request, ebookSlug: string, of: Clips
         end: clip.end,
       })
     }
-    return { state: 'ready', clips }
+    if ('chapter' in of) return { state: 'ready', clips }
+    const passageOf = await passagesIn(db, session.userId, ebookSlug)
+    const withText = clips.map((clip) => {
+      const passage = passageOf(clip)
+      return passage ? { ...clip, passage } : clip
+    })
+    return { state: 'ready', clips: withText }
   })
 }

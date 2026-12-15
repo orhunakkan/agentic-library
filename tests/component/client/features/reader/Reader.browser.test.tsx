@@ -7,6 +7,7 @@ import { RECAP_QUESTION } from '~/client/features/ask/suggestions'
 import { MARKS_CACHE, saveMarks } from '~/client/features/offline/marks-store'
 import { PENDING_KEY, pendingChanges } from '~/client/features/offline/pending-changes'
 import { BOOKS_CACHE } from '~/client/features/offline/store'
+import { forgetNarration } from '~/client/features/player/narration'
 import { PlayerDock } from '~/client/features/player/PlayerDock'
 import { writeEpisode } from '~/client/features/player/position-store'
 import type * as BrowserReadAloud from '~/client/features/read-aloud/browser-read-aloud'
@@ -3624,6 +3625,7 @@ describe('Reader following a narrated EPUB’s audiobook sentence by sentence', 
   beforeEach(() => {
     localStorage.clear()
     CSS.highlights.clear()
+    forgetNarration()
     played = playAtOnce()
     answerClips(CLIPS)
   })
@@ -3638,6 +3640,7 @@ describe('Reader following a narrated EPUB’s audiobook sentence by sentence', 
     await vi.waitFor(() => expect(marked()).toBe('Boats slept.'))
     expect(account.getOverlayClips).toHaveBeenCalledWith({ data: { book: 'essays', chapter: 0 } })
     expect(account.getOverlayClips).toHaveBeenCalledWith({ data: { book: 'essays', episode: '1' } })
+    expect(account.getOverlayClips).toHaveBeenCalledTimes(2)
   })
 
   it('follows one audio chapter into the next ebook chapter, and marks its sentence there', async () => {
@@ -3690,6 +3693,46 @@ describe('Reader following a narrated EPUB’s audiobook sentence by sentence', 
     await new Promise((resolve) => setTimeout(resolve, 300))
     expect(pathname(router)).toBe('/read/essays/history/2')
     expect(marked()).toBeNull()
+  })
+
+  it('paints the narrated sentence highlighted from the player, with one clip request for the episode', async () => {
+    serveHighlights([])
+    const passage = {
+      chapter: 'history',
+      page: 1,
+      chapterIndex: 0,
+      chapterTitle: 'History',
+      label: 'Ch. 1 · p. 1',
+      pageIndex: 0,
+      text: 'The harbour was quiet.',
+    }
+    account.getOverlayClips.mockImplementation(async ({ data }: { data: { episode?: string } }) => ({
+      state: 'ready',
+      clips: data.episode === undefined ? CLIPS : CLIPS.map((c, index) => (index === 0 ? { ...c, passage } : c)),
+    }))
+    vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}))
+    serve(narrated)
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountAt(
+      '/read/essays/history',
+      withPlayer(
+        <>
+          <RoutedReader content={narrated} offline={false} signedIn audio={audio} />
+          <PlayerDock />
+        </>,
+        false,
+      ),
+      { viewer: { username: 'ada' } },
+    )
+    await vi.waitFor(() => expect(account.getBookHighlights).toHaveBeenCalled())
+    await listen.click()
+    narrateTo(500)
+    await vi.waitFor(() => expect(marked()).toBe('The harbour was quiet.'))
+    await page.getByRole('button', { name: 'Highlight this sentence' }).click()
+    await vi.waitFor(() => expect(CSS.highlights.get('hl-yellow')?.size).toBe(1))
+    expect([...(CSS.highlights.get('hl-yellow') ?? [])][0]?.toString()).toBe('The harbour was quiet.')
+    const forEpisode = account.getOverlayClips.mock.calls.filter(([{ data }]) => data.episode !== undefined)
+    expect(forEpisode).toEqual([[{ data: { book: 'essays', episode: '1' } }]])
   })
 
   it('clears the mark when the audiobook closes', async () => {

@@ -2,9 +2,11 @@ import type { AnyRouter } from '@tanstack/react-router'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { ToastProvider } from '~/client/components/Toast'
+import { forgetNarration } from '~/client/features/player/narration'
 import { PlayerDock } from '~/client/features/player/PlayerDock'
 import { PlayerProvider, usePlayer } from '~/client/features/player/PlayerProvider'
 import appCss from '~/client/styles/app.css?inline'
+import type { OverlayClip, OverlayState } from '~/shared/audiobooks/overlay'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import type { AudiobookPlayer } from '~/shared/content/private-book'
 import { EBOOK_ID, privateAudiobook } from '../../../../fixtures/private-books'
@@ -16,8 +18,11 @@ import { mountAt, type TestRouteContext } from '../../../../support/client/route
 
 /** The expanded player lists the book's listening bookmarks: none, unless a test gives the server another answer. */
 const bookmarks = vi.hoisted(() => ({ answer: { state: 'ready', bookmarks: [] } as unknown }))
+/** The read-along clips of the paired ebook: it has none, unless a test says otherwise. */
+const overlay = vi.hoisted(() => ({ getOverlayClips: vi.fn() }))
 vi.mock('~/server/account-functions', () => ({
   getAudioBookmarks: vi.fn(async () => bookmarks.answer),
+  getOverlayClips: overlay.getOverlayClips,
 }))
 /** Read aloud, which the player provider holds, fetches a chapter's text through this one; nothing here reads aloud. */
 vi.mock('~/server/functions', () => ({ getSpeechChapter: vi.fn() }))
@@ -51,8 +56,8 @@ function Start({ audio, episode }: { audio: AudiobookPlayer; episode: string }) 
   )
 }
 
-async function openSheet(audio: AudiobookPlayer, episode = '1'): Promise<AnyRouter> {
-  const router = await mountAt(
+const mountPlayer = (audio: AudiobookPlayer, episode = '1'): Promise<AnyRouter> =>
+  mountAt(
     '/account/books/x',
     <ToastProvider>
       <PlayerProvider>
@@ -61,6 +66,9 @@ async function openSheet(audio: AudiobookPlayer, episode = '1'): Promise<AnyRout
       </PlayerProvider>
     </ToastProvider>,
   )
+
+async function openSheet(audio: AudiobookPlayer, episode = '1'): Promise<AnyRouter> {
+  const router = await mountPlayer(audio, episode)
   await userEvent.click(page.getByRole('button', { name: 'Start' }))
   await userEvent.click(page.getByRole('button', { name: /^Open player: / }))
   await expect.element(page.getByRole('dialog', { name: 'Now playing' })).toBeVisible()
@@ -79,6 +87,8 @@ beforeEach(() => {
   localStorage.clear()
   playAtOnce()
   bookmarks.answer = { state: 'ready', bookmarks: [] }
+  forgetNarration()
+  overlay.getOverlayClips.mockReset().mockResolvedValue({ state: 'none' })
 })
 
 describe('the expanded player’s read button', () => {
@@ -317,6 +327,120 @@ describe('a listening bookmark’s note', () => {
   })
 })
 
+/** Two sentences of the paired ebook's chapter, narrated with a second between them. */
+const clip = (fromMs: number, start: number, text: string): OverlayClip => ({
+  episode: '1',
+  fromMs,
+  toMs: fromMs + 2000,
+  pageHref: `/read/${EBOOK}/one`,
+  start,
+  end: start + text.length,
+  passage: {
+    chapter: 'one',
+    page: 1,
+    chapterIndex: 1,
+    chapterTitle: 'Chapter One',
+    label: 'Ch. 2 · p. 1',
+    pageIndex: 1,
+    text,
+  },
+})
+const NARRATED: OverlayState = {
+  state: 'ready',
+  clips: [clip(0, 0, 'The harbour was quiet.'), clip(3000, 23, 'Boats slept.')],
+}
+
+describe('Highlight this sentence, for a narrated EPUB’s audiobook', () => {
+  const button = page.getByTestId('player-sheet').getByRole('button', { name: 'Highlight this sentence' })
+
+  /** The narration reaches `ms` into the chapter. */
+  const narrateTo = (ms: number) => {
+    const audio = page.getByTestId('audio-element').element() as HTMLAudioElement
+    audio.currentTime = ms / 1000
+    audio.dispatchEvent(new Event('timeupdate'))
+  }
+
+  function keepHighlights() {
+    const sent: [string, unknown][] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      sent.push([String(input), JSON.parse(String(init?.body))])
+      return Response.json({ highlight: {} }, { status: 201 })
+    })
+    return sent
+  }
+
+  it('keeps the sentence being narrated as a highlight of the ebook, and says which', async () => {
+    overlay.getOverlayClips.mockResolvedValue(NARRATED)
+    const sent = keepHighlights()
+    await openSheet(paired())
+    narrateTo(3500)
+    await userEvent.click(button)
+    await expect.element(page.getByRole('status')).toMatchTextContent('Highlighted: “Boats slept.”')
+    expect(sent).toEqual([
+      [
+        '/account/highlights/new',
+        {
+          id: expect.any(String),
+          book: EBOOK,
+          position: { chapter: 'one', page: 1 },
+          start: 23,
+          end: 35,
+          text: 'Boats slept.',
+          color: 'yellow',
+        },
+      ],
+    ])
+    expect(overlay.getOverlayClips.mock.calls).toEqual([[{ data: { book: EBOOK, episode: '1' } }]])
+  })
+
+  it('is disabled between two sentences, and keeps nothing then', async () => {
+    overlay.getOverlayClips.mockResolvedValue(NARRATED)
+    const sent = keepHighlights()
+    await openSheet(paired())
+    narrateTo(500)
+    await expect.element(button).not.toHaveAttribute('aria-disabled')
+    narrateTo(2500)
+    await expect.element(button).toHaveAttribute('aria-disabled', 'true')
+    await expect.element(button).toHaveAttribute('title', 'Nothing to highlight yet')
+    await button.click({ force: true })
+    expect(sent).toEqual([])
+  })
+
+  it('isn’t there for an audiobook paired chapter by chapter', async () => {
+    await openSheet(paired())
+    await vi.waitFor(() => expect(overlay.getOverlayClips).toHaveBeenCalledTimes(1))
+    await expect.element(page.getByTestId('player-chapters')).toBeVisible()
+    expect(button.query()).toBeNull()
+  })
+
+  it('isn’t there, and asks for nothing, for an audiobook with no ebook', async () => {
+    overlay.getOverlayClips.mockResolvedValue(NARRATED)
+    await openSheet(privateAudiobook().player)
+    await expect.element(page.getByTestId('player-chapters')).toBeVisible()
+    expect(button.query()).toBeNull()
+    expect(overlay.getOverlayClips).not.toHaveBeenCalled()
+  })
+
+  it('is in the dock from 640 px up, and hidden on phones, where the dock is full', async () => {
+    const style = document.createElement('style')
+    style.textContent = appCss
+    document.head.append(style)
+    const { innerWidth, innerHeight } = window
+    onTestFinished(async () => {
+      style.remove()
+      await page.viewport(innerWidth, innerHeight)
+    })
+    overlay.getOverlayClips.mockResolvedValue(NARRATED)
+    await page.viewport(640, 800)
+    await mountPlayer(paired())
+    await userEvent.click(page.getByRole('button', { name: 'Start' }))
+    const inDock = page.getByTestId('player-dock').getByTestId('player-highlight-sentence')
+    await expect.element(inDock).toBeVisible()
+    await page.viewport(639, 800)
+    await expect.element(inDock).not.toBeVisible()
+  })
+})
+
 /**
  * Every state the audiobook player shows, for its text in English and in the pseudo-locale: the audiobook, the root
  * context, the server's bookmarks, and how to reach the state once the dock shows it playing.
@@ -356,6 +480,16 @@ const TEXT_STATES: [string, () => AudiobookPlayer, TestRouteContext, unknown, ()
     async () => {
       await expand()
       await expect.element(page.getByTestId('player-go-to-page')).toBeVisible()
+    },
+  ],
+  [
+    'the sheet, with a sentence of the paired ebook to highlight',
+    () => accented(`/read/${EBOOK}/one`),
+    SIGNED_IN,
+    undefined,
+    async () => {
+      await expand()
+      await expect.element(page.getByTestId('player-highlight-sentence')).toBeVisible()
     },
   ],
   [
@@ -421,8 +555,9 @@ const TEXT_STATES: [string, () => AudiobookPlayer, TestRouteContext, unknown, ()
 ]
 
 describe('the audiobook player’s text', () => {
-  async function reach(locale: TestLocale, [, audio, context, answer, then]: (typeof TEXT_STATES)[number]) {
+  async function reach(locale: TestLocale, [name, audio, context, answer, then]: (typeof TEXT_STATES)[number]) {
     if (answer) bookmarks.answer = answer
+    if (name.includes('to highlight')) overlay.getOverlayClips.mockResolvedValue(NARRATED)
     const audiobook = audio()
     await mountAt(
       '/account/books/x',
