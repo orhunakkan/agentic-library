@@ -52,6 +52,13 @@ describe('createSpeaker', () => {
     expect(fake.last()).toMatchObject({ text: 'Hello there.', lang: 'en', rate: 1.5, voice })
   })
 
+  it('clamps rates above 3× to 3× on the utterance', () => {
+    const fake = fakeSynth()
+    const speaker = createSpeaker(fake.synth, makeUtterance)
+    speaker.speak('Fast.', { lang: 'en', rate: 4, voice, ahead: [] }, { onEnd: vi.fn(), onError: vi.fn() })
+    expect(fake.last().rate).toBe(3)
+  })
+
   it('reports the start and end of the utterance it is speaking', () => {
     const fake = fakeSynth()
     const speaker = createSpeaker(fake.synth, makeUtterance)

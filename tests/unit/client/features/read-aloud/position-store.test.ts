@@ -146,7 +146,11 @@ describe('speed', () => {
     expect(readSpeed(storage)).toBe(2.5)
     storage.setItem(SPEED_KEY, '3')
     expect(readSpeed(storage)).toBe(3)
-    for (const refused of ['3.5', '0.5', 'fast']) {
+    storage.setItem(SPEED_KEY, '3.5')
+    expect(readSpeed(storage)).toBe(3.5)
+    storage.setItem(SPEED_KEY, '4')
+    expect(readSpeed(storage)).toBe(4)
+    for (const refused of ['3.25', '4.5', '0.5', 'fast']) {
       storage.setItem(SPEED_KEY, refused)
       expect(readSpeed(storage)).toBe(1)
     }

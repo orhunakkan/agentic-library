@@ -1219,13 +1219,27 @@ describe('the Folio voice', () => {
   const LJ = 'folio:en_US-ljspeech-medium'
   const ljBytes = FOLIO_VOICES.find((v) => v.id === 'en_US-ljspeech-medium')?.bytes ?? 0
 
-  function localSetup(options: { downloaded?: string[]; storage?: Storage; slug?: string; voices?: VoiceLike[] } = {}) {
-    const said: { text: string; engine: 'device' | 'local'; voice: string | null; upcoming?: string[] }[] = []
+  function localSetup(
+    options: {
+      downloaded?: string[]
+      storage?: Storage
+      slug?: string
+      voices?: VoiceLike[]
+      content?: ChapterBook
+    } = {},
+  ) {
+    const said: {
+      text: string
+      engine: 'device' | 'local'
+      voice: string | null
+      rate: number
+      upcoming?: string[]
+    }[] = []
     let handlers: SpeakHandlers | null = null
     const primes = { count: 0 }
     const device: Speaker = {
       speak: (text, opts, h) => {
-        said.push({ text, engine: 'device', voice: opts.voice?.name ?? null })
+        said.push({ text, engine: 'device', voice: opts.voice?.name ?? null, rate: opts.rate })
         handlers = h
       },
       stop: () => {
@@ -1237,7 +1251,7 @@ describe('the Folio voice', () => {
     const localSpeaker = {
       speak: (text: string, opts: SpeakOptions, h: SpeakHandlers) => {
         const upcoming = opts.ahead.flatMap((u) => ('text' in u ? [u.text] : []))
-        said.push({ text, engine: 'local', voice: opts.voice?.voiceURI ?? null, upcoming })
+        said.push({ text, engine: 'local', voice: opts.voice?.voiceURI ?? null, rate: opts.rate, upcoming })
         handlers = h
       },
       stop: () => {
@@ -1250,13 +1264,14 @@ describe('the Folio voice', () => {
     const storage = options.storage ?? memoryStorage()
     const notices: unknown[] = []
     const slug = options.slug ?? 'essays'
+    const content = options.content ?? book
     const readAloud = createReadAloud({
       speaker: device,
       localSpeaker,
       voiceStore,
       loadVoices: async () => options.voices ?? [local, online],
       fetchChapter: async (_s, index) => {
-        const chapter = speechChapter(book, index)
+        const chapter = speechChapter(content, index)
         return chapter ? { ok: true, data: { book: { ...bookInfo, slug }, chapter } } : { ok: false, reason: 'failed' }
       },
       storage,
@@ -1295,7 +1310,7 @@ describe('the Folio voice', () => {
   it('is the automatic choice once downloaded, for catalogue and private books, made two ahead', async () => {
     const t = localSetup({ downloaded: ['en_US-ljspeech-medium'] })
     await t.start()
-    expect(t.said[0]).toEqual({ text: 'Three.', engine: 'local', voice: LJ, upcoming: [] })
+    expect(t.said[0]).toEqual({ text: 'Three.', engine: 'local', voice: LJ, rate: 1, upcoming: [] })
     expect(t.readAloud.state().engine).toBe('local')
     expect(t.readAloud.state().local).toMatchObject({ offer: false, removable: ljBytes })
     expect(t.voiceStore.ensureEngine).toHaveBeenCalled()
@@ -1475,6 +1490,36 @@ describe('the Folio voice', () => {
     await t.start()
     expect(t.readAloud.state().problem).toBeNull()
     expect(t.said[0]).toMatchObject({ engine: 'local' })
+  })
+
+  it('plays a stored 4× speed at 4× with a Folio voice and 3× with a device voice, keeping 4× when switching back', async () => {
+    const long: ChapterBook = {
+      kind: 'chapter',
+      slug: 'essays',
+      chapters: [
+        {
+          id: 'c1',
+          slug: 'history',
+          title: 'History',
+          pages: [`<p>${'This is a sentence of words. '.repeat(300)}</p>`],
+        },
+      ],
+    }
+    const storage = memoryStorage()
+    storage.setItem(SPEED_KEY, '4')
+    const t = localSetup({ downloaded: ['en_US-ljspeech-medium'], storage, content: long })
+    await t.start(page(0, 'history', 1))
+    expect(t.said.at(-1)).toMatchObject({ engine: 'local', rate: 4 })
+    expect(t.readAloud.state().rate).toBe(4)
+    const minutesAt4 = t.readAloud.state().minutesLeft
+    t.readAloud.setVoice('Local')
+    expect(t.said.at(-1)).toMatchObject({ engine: 'device', rate: 3 })
+    expect(t.readAloud.state().rate).toBe(4)
+    expect(t.storage.getItem(SPEED_KEY)).toBe('4')
+    expect(t.readAloud.state().minutesLeft).toBeGreaterThan(minutesAt4)
+    t.readAloud.setVoice(LJ)
+    expect(t.said.at(-1)).toMatchObject({ engine: 'local', rate: 4 })
+    expect(t.readAloud.state().minutesLeft).toBe(minutesAt4)
   })
 
   it('is chosen the same way by read aloud and the aside', async () => {

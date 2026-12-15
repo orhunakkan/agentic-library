@@ -160,26 +160,37 @@ describe('SpeechSheet', () => {
     await expect.element(speedMenu.getByRole('menuitemradio', { name: '3×' })).toHaveAttribute('aria-checked', 'true')
   })
 
-  it('warns that some device voices stop at 2×, and doesn’t for a Folio voice', async () => {
+  it('warns that some device voices stop at 2×, offers 12 speeds for Folio and 10 for device, and shows 3× on device when 4× is stored', async () => {
     /** With a Folio voice on the device, read aloud starts in it. */
     speech.current = fakeSpeech({ voices: [deviceVoice('Samantha')], folio: true, downloaded: ['en_GB-cori-medium'] })
     await mountReadAloud()
     await openSheet()
     await expect.element(sheet.getByTestId('voice-current')).toHaveTextContent('Cori')
     await sheet.getByRole('button', { name: /^Speed / }).click()
-    await expect.element(speedMenu.getByRole('menuitemradio', { name: '3×' })).toBeVisible()
+    await expect.poll(() => speedMenu.getByRole('menuitemradio').elements().length).toBe(12)
     expect(speedMenu.getByText(deviceNote).query()).toBeNull()
-    await userEvent.keyboard('{Escape}')
-    await expect.element(speedMenu).not.toBeInTheDocument()
+    await speedMenu.getByRole('menuitemradio', { name: '4×' }).click()
+    await expect.element(sheet.getByRole('button', { name: 'Speed 4.0x' })).toBeVisible()
+    await vi.waitFor(() => expect(speech.current?.lastRate()).toBe(4))
     await sheet.getByRole('button', { name: /^Voice/ }).click()
     await page
       .getByRole('menu', { name: 'Voice' })
       .getByRole('menuitemradio', { name: /^Samantha/ })
       .click()
     await expect.element(sheet.getByTestId('voice-current')).toHaveTextContent('Samantha')
+    await expect.element(sheet.getByRole('button', { name: 'Speed 3.0x' })).toBeVisible()
+    await vi.waitFor(() => expect(speech.current?.lastRate()).toBe(3))
     await sheet.getByRole('button', { name: /^Speed / }).click()
+    await expect.poll(() => speedMenu.getByRole('menuitemradio').elements().length).toBe(10)
+    await expect.element(speedMenu.getByRole('menuitemradio', { name: '3×' })).toHaveAttribute('aria-checked', 'true')
     await expect.element(speedMenu.getByText(deviceNote)).toBeVisible()
     await expect.element(speedMenu).toHaveAccessibleDescription(deviceNote)
+    await userEvent.keyboard('{Escape}')
+    await expect.element(speedMenu).not.toBeInTheDocument()
+    await sheet.getByRole('button', { name: /^Voice/ }).click()
+    await page.getByRole('menu', { name: 'Voice' }).getByRole('menuitemradio', { name: /^Cori/ }).click()
+    await expect.element(sheet.getByRole('button', { name: 'Speed 4.0x' })).toBeVisible()
+    await vi.waitFor(() => expect(speech.current?.lastRate()).toBe(4))
   })
 
   it('says the next part couldn’t be loaded, and tries again on Retry', async () => {

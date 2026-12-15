@@ -121,7 +121,7 @@ describe('the expanded player’s read button', () => {
 })
 
 describe('the expanded player’s speed menu', () => {
-  it('plays the audiobook at the speed chosen, from 0.75× to 3×', async () => {
+  it('plays the audiobook at the speed chosen, from 0.75× to 4×', async () => {
     await openSheet(paired())
     const speed = page.getByRole('button', { name: 'Speed 1.0x' })
     await userEvent.click(speed)
@@ -133,14 +133,14 @@ describe('the expanded player’s speed menu', () => {
           .elements()
           .map((item) => item.textContent),
       )
-      .toEqual(['0.75×', '1×', '1.25×', '1.5×', '1.75×', '2×', '2.25×', '2.5×', '2.75×', '3×'])
-    await userEvent.click(menu.getByRole('menuitemradio', { name: '2.5×' }))
-    await expect.element(page.getByRole('button', { name: 'Speed 2.5x' })).toBeVisible()
+      .toEqual(['0.75×', '1×', '1.25×', '1.5×', '1.75×', '2×', '2.25×', '2.5×', '2.75×', '3×', '3.5×', '4×'])
+    await userEvent.click(menu.getByRole('menuitemradio', { name: '4×' }))
+    await expect.element(page.getByRole('button', { name: 'Speed 4.0x' })).toBeVisible()
     const audio = page.getByTestId('audio-element').element() as HTMLAudioElement
-    expect(audio.playbackRate).toBe(2.5)
-    expect(localStorage.getItem('player-speed')).toBe('2.5')
-    await userEvent.click(page.getByRole('button', { name: 'Speed 2.5x' }))
-    await expect.element(menu.getByRole('menuitemradio', { name: '2.5×' })).toHaveAttribute('aria-checked', 'true')
+    expect(audio.playbackRate).toBe(4)
+    expect(localStorage.getItem('player-speed')).toBe('4')
+    await userEvent.click(page.getByRole('button', { name: 'Speed 4.0x' }))
+    await expect.element(menu.getByRole('menuitemradio', { name: '4×' })).toHaveAttribute('aria-checked', 'true')
     await expect.element(menu.getByRole('menuitemradio', { name: '1×' })).toHaveAttribute('aria-checked', 'false')
   })
 })

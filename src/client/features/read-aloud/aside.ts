@@ -1,3 +1,4 @@
+import { playedSpeed } from '~/client/features/player/speed'
 import type { FolioVoice } from '~/shared/read-aloud/folio-voices'
 import { LOOK_AHEAD, MAX_FAILURES } from './controller'
 import { readSpeed } from './position-store'
@@ -111,7 +112,7 @@ export function createAside(deps: AsideDeps): Aside {
       text,
       {
         lang: voice?.lang ?? mine.lang,
-        rate: readSpeed(deps.storage),
+        rate: playedSpeed(readSpeed(deps.storage), voice?.engine ?? 'device'),
         voice,
         ahead: mine.queue.slice(mine.at + 1, mine.at + 1 + LOOK_AHEAD).map((text) => ({ text })),
       },

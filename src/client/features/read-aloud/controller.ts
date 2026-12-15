@@ -1,4 +1,5 @@
 import type { Arbiter } from '~/client/features/player/arbitration'
+import { playedSpeed } from '~/client/features/player/speed'
 import { isPrivateBookSlug } from '~/shared/content/book-slug'
 import { type PagePosition, samePosition } from '~/shared/content/position'
 import {
@@ -257,7 +258,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
             ? { start: utterance.start, end: utterance.end, text: page.text.slice(utterance.start, utterance.end) }
             : null,
         fraction: fraction(current.plan, cursor),
-        minutesLeft: minutesLeft(current.plan, cursor, state.rate),
+        minutesLeft: minutesLeft(current.plan, cursor, playedSpeed(state.rate, state.engine)),
       }
     }
     publish()
@@ -361,7 +362,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     const ref = cursor ? refAt(cursor, intro) : null
     return {
       lang: state.voice?.lang ?? state.book?.language ?? 'en',
-      rate: state.rate,
+      rate: playedSpeed(state.rate, state.engine),
       voice: state.voice,
       ahead: ahead(),
       ...(ref ? { ref } : {}),

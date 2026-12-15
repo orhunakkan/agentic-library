@@ -1,3 +1,4 @@
+import { playedSpeed } from '~/client/features/player/speed'
 import type { SpeakErrorCode, SpeakIntro, SpeakSpan, SpeechProvider } from '~/shared/read-aloud/cloud'
 import type { VoiceLike } from './voices'
 
@@ -134,7 +135,7 @@ export function createSpeaker(
     stop()
     const utterance = makeUtterance(text)
     utterance.lang = options.lang
-    utterance.rate = options.rate
+    utterance.rate = playedSpeed(options.rate, 'device')
     utterance.voice = options.voice
     utterance.onstart = () => {
       if (current?.utterance === utterance) handlers.onStart?.()

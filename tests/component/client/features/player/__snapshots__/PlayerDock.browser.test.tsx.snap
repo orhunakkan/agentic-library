@@ -277,5 +277,7 @@ exports[`the audiobook player’s text > reads in English as it did before trans
   "2.5×",
   "2.75×",
   "3×",
+  "3.5×",
+  "4×",
 ]
 `;

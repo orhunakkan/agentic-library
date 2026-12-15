@@ -171,6 +171,20 @@ describe('say', () => {
     expect(t.local.said[0]?.options.ahead).toEqual([{ text: 'Two.' }, { text: 'Three.' }])
   })
 
+  it('caps a stored 4× speed at 3× for a device voice, and plays a Folio voice at 4×', async () => {
+    const deviceRun = setup()
+    deviceRun.storage.setItem(SPEED_KEY, '4')
+    deviceRun.aside.say(['One.'], deviceRun.book, deviceRun.handlers)
+    await flush()
+    expect(deviceRun.device.said[0]?.options.rate).toBe(3)
+
+    const folioRun = setup({ downloaded: cori ? [cori] : [] })
+    folioRun.storage.setItem(SPEED_KEY, '4')
+    folioRun.aside.say(['One.'], folioRun.book, folioRun.handlers)
+    await flush()
+    expect(folioRun.local.said[0]?.options.rate).toBe(4)
+  })
+
   it('skips a failed utterance, and stops after three in a row', async () => {
     const t = setup()
     t.aside.say(['A.', 'B.', 'C.', 'D.', 'E.'], t.book, t.handlers)

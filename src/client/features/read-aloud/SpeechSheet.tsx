@@ -18,6 +18,7 @@ import {
 import { usePlayer } from '~/client/features/player/PlayerProvider'
 import { SleepMenu } from '~/client/features/player/SleepMenu'
 import { SpeedMenu } from '~/client/features/player/SpeedMenu'
+import { DEVICE_MAX_SPEED, playedSpeed } from '~/client/features/player/speed'
 import { pageLabelText } from '~/client/lib/page-label'
 import { FolioOffer } from './FolioOffer'
 import { isMemorySpeechKey } from './memory-speech'
@@ -149,7 +150,12 @@ export function SpeechSheet() {
       <FolioOffer />
       <SheetSettings onGoToPage={goToPage}>
         <ChaptersMenu />
-        <SpeedMenu speed={ra.rate} onChange={ra.setRate} note={ra.engine === 'device' ? t(DEVICE_SPEED_NOTE) : null} />
+        <SpeedMenu
+          speed={playedSpeed(ra.rate, ra.engine)}
+          max={ra.engine === 'device' ? DEVICE_MAX_SPEED : undefined}
+          onChange={ra.setRate}
+          note={ra.engine === 'device' ? t(DEVICE_SPEED_NOTE) : null}
+        />
         <VoiceMenu />
         <SleepMenu part="chapter" />
         {bookmarkable && (
