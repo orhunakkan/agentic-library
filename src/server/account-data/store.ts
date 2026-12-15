@@ -466,7 +466,8 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
         coalesce(
           (select json_agg(
               case when t.page_id is null then null else json_build_object(
-                'text', t.text, 'model', t.model, 'read_at', t.read_at, 'current', t.page_md5 = md5(p.page::text)
+                'text', t.text, 'model', t.model, 'read_at', t.read_at,
+                'current', t.page_md5 = md5((p.page - 'template')::text)
               ) end
               order by p.position)
            from note_pages p left join note_page_texts t on t.page_id = p.id where p.note_id = n.id),

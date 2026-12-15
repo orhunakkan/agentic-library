@@ -133,7 +133,7 @@ describe('the answers, against the OpenAPI document', () => {
     const notes = await handleNotes(get('/api/v1/notes', { bearer: token }))
     expect(at(await parsed('/api/v1/notes', 'get', notes), 'items')).toHaveLength(1)
     const note = await handleNote(get(`/api/v1/notes/${noteId}`, { bearer: token }), noteId)
-    expect(at(await parsed('/api/v1/notes/{id}', 'get', note), 'pages')).toEqual([PAGE])
+    expect(at(await parsed('/api/v1/notes/{id}', 'get', note), 'pages')).toEqual([{ ...PAGE, template: 'grid' }])
   })
 
   it('refuses a bad query, no token, and a reader over the pacing limit, as the document says', async () => {

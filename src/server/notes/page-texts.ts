@@ -4,7 +4,11 @@ import type { NotePage } from '~/shared/notes/format'
 import { isUuid } from '../../shared/uuid.ts'
 import type { Db } from '../db.ts'
 
-/** A page of the reader's note as stored, with the md5 of its JSON read in the same query. */
+/**
+ * A page of the reader's note as stored, with the md5 its text is compared by, read in the same query: of the page's
+ * JSON without its template, as a model reads the ink alone. For a page with no template that is the whole JSON, so the
+ * texts stored before there were templates still match.
+ */
 export interface StoredPage {
   page: NotePage
   md5: string
@@ -26,7 +30,7 @@ export const pageTextView = (stored: StoredPageText): PageText => ({ ...stored, 
 export async function storedPage(db: Db, userId: number, noteId: string, pageId: string): Promise<StoredPage | null> {
   if (!isUuid(noteId) || !isUuid(pageId)) return null
   const [row] = await db<StoredPage[]>`
-    select p.page, md5(p.page::text) as md5
+    select p.page, md5((p.page - 'template')::text) as md5
     from note_pages p join notes n on n.id = p.note_id
     where p.id = ${pageId} and p.note_id = ${noteId} and n.user_id = ${userId}`
   return row ?? null
@@ -53,8 +57,8 @@ export async function savePageText(
     where p.id = ${pageId} and p.note_id = ${noteId} and n.user_id = ${userId}
     on conflict (page_id) do update
       set text = excluded.text, page_md5 = excluded.page_md5, model = excluded.model, read_at = now()
-      where excluded.page_md5 = (select md5(page::text) from note_pages where id = excluded.page_id)
-        or note_page_texts.page_md5 <> (select md5(page::text) from note_pages where id = excluded.page_id)`
+      where excluded.page_md5 = (select md5((page - 'template')::text) from note_pages where id = excluded.page_id)
+        or note_page_texts.page_md5 <> (select md5((page - 'template')::text) from note_pages where id = excluded.page_id)`
   if (saved.count > 0) return 'saved'
   return (await storedPage(db, userId, noteId, pageId)) ? 'kept' : 'missing'
 }
@@ -63,7 +67,7 @@ export async function savePageText(
 export async function pageTexts(db: Db, userId: number, noteId: string): Promise<StoredPageText[]> {
   if (!isUuid(noteId)) return []
   return db<StoredPageText[]>`
-    select t.page_id as "pageId", t.text, t.model, t.read_at as "readAt", t.page_md5 = md5(p.page::text) as current
+    select t.page_id as "pageId", t.text, t.model, t.read_at as "readAt", t.page_md5 = md5((p.page - 'template')::text) as current
     from note_page_texts t
       join note_pages p on p.id = t.page_id
       join notes n on n.id = p.note_id

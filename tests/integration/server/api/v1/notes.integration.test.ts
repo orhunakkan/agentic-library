@@ -90,9 +90,21 @@ describe('GET /api/v1/notes/<id>', () => {
         createdAt: mine.createdAt,
         updatedAt: '2026-11-01T10:00:00.000Z',
         url: `${origin}/account/notes/${mine.id}`,
-        pages: [BLANK, PAGE],
+        pages: [
+          { ...BLANK, template: 'grid' },
+          { ...PAGE, template: 'grid' },
+        ],
       },
     ])
+  })
+
+  it('answers each page’s template, a grid for a page stored without one', async () => {
+    const { user, token } = await apiReader()
+    const lined: NotePage = { ...PAGE, template: 'lined' }
+    const mine = await note(user.id, 'Ruled', '2026-11-01T10:00:00Z', [lined, PAGE])
+    const [status, body] = await read(await handleNote(get(`/api/v1/notes/${mine.id}`, { bearer: token }), mine.id))
+    expect(status).toBe(200)
+    expect(body).toMatchObject({ pages: [lined, { ...PAGE, template: 'grid' }] })
   })
 
   it('answers 404 for another reader’s note, one that isn’t there and an id that isn’t one', async () => {

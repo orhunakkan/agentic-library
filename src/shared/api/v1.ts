@@ -5,6 +5,7 @@ import { HIGHLIGHT_STYLES } from '../highlights/styles.ts'
 import { STROKE_WIDTHS } from '../notes/format.ts'
 import { MAX_PRESSURE } from '../notes/limits.ts'
 import { HIGHLIGHTER_COLORS, PEN_COLORS } from '../notes/palette.ts'
+import { PAGE_TEMPLATES } from '../notes/templates.ts'
 
 /**
  * The shapes the public API answers under /api/v1/, and the token endpoints under /api/tokens/, as Zod schemas: the
@@ -173,7 +174,11 @@ export const apiStrokeSchema = z.discriminatedUnion('tool', [
 ])
 
 /** One page of a handwritten note. */
-export const apiNotePageSchema = z.strictObject({ version: z.literal(1), strokes: z.array(apiStrokeSchema) })
+export const apiNotePageSchema = z.strictObject({
+  version: z.literal(1),
+  strokes: z.array(apiStrokeSchema),
+  template: z.enum(PAGE_TEMPLATES).describe('The page’s ruling under the ink; "grid" for pages made before templates.'),
+})
 
 /** One note with every page, in order. */
 export const apiNoteDetailSchema = apiNoteSchema.extend({ pages: z.array(apiNotePageSchema) })

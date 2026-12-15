@@ -1,5 +1,6 @@
 import '@tanstack/react-start/server-only'
 import type { ApiNote, ApiNoteDetail, ApiPage } from '../../../shared/api/v1.ts'
+import { templateOf } from '../../../shared/notes/templates.ts'
 import type { Db } from '../../db.ts'
 import { getNote, listNotes, type NoteSummary } from '../../notes/store.ts'
 import { absolute, apiRead, fail } from './gate.ts'
@@ -22,7 +23,7 @@ export async function notesData(db: Db, userId: number): Promise<ApiPage<ApiNote
 /** One note with every page in order, or null when it isn't the reader's or isn't there. */
 export async function noteData(db: Db, userId: number, id: string): Promise<ApiNoteDetail | null> {
   const note = await getNote(db, userId, id)
-  return note && { ...toApiNote(note), pages: note.pages.map((stored) => stored.page) }
+  return note && { ...toApiNote(note), pages: note.pages.map(({ page }) => ({ ...page, template: templateOf(page) })) }
 }
 
 export const handleNotes = (request: Request) =>

@@ -3,7 +3,7 @@ import { closeDb, getDb } from '~/server/db'
 import { noteTexts, pageTexts, savePageText, storedPage } from '~/server/notes/page-texts'
 import { createNote, deleteNote, saveNotePage, setNotePages } from '~/server/notes/store'
 import type { NotePage } from '~/shared/notes/format'
-import { it } from '../../../support/server/db-test'
+import { it, raw } from '../../../support/server/db-test'
 import { testUser } from '../../../support/server/users'
 
 const db = () => getDb()
@@ -71,6 +71,49 @@ describe('note page texts', () => {
 
     expect(await read(owner, note.id, first, 'Read again')).toBe('saved')
     expect((await pageTexts(db(), owner, note.id))[0]).toMatchObject({ text: 'Read again', current: true })
+  })
+
+  it('keeps a page’s text current when only its template changes, as a model reads the ink alone', async () => {
+    const owner = await newUser()
+    const note = await noteWithPages(owner, 1)
+    const [first = ''] = note.pageIds
+    const grid = await storedPage(db(), owner, note.id, first)
+    await read(owner, note.id, first, 'The ink')
+    const current = async () => (await pageTexts(db(), owner, note.id)).map((text) => text.current)
+
+    const lined = { ...pageWith(1), template: 'lined' as const }
+    await saveNotePage(db(), owner, note.id, first, lined, note.revision)
+    expect(await storedPage(db(), owner, note.id, first)).toEqual({ page: lined, md5: grid?.md5 })
+    expect(await current()).toEqual([true])
+    await saveNotePage(db(), owner, note.id, first, { ...pageWith(8), template: 'lined' }, note.revision + 1)
+    expect(await current()).toEqual([false])
+
+    expect(await read(owner, note.id, first, 'The new ink')).toBe('saved')
+    expect(await current()).toEqual([true])
+    await saveNotePage(db(), owner, note.id, first, pageWith(8), note.revision + 2)
+    expect(await current()).toEqual([true])
+  })
+
+  it('keeps the text of a read under way while the page’s template changed', async () => {
+    const owner = await newUser()
+    const note = await noteWithPages(owner, 1)
+    const [first = ''] = note.pageIds
+    const before = await storedPage(db(), owner, note.id, first)
+    expect(await read(owner, note.id, first, 'Earlier')).toBe('saved')
+    await saveNotePage(db(), owner, note.id, first, { ...pageWith(1), template: 'dotted' }, note.revision)
+    const later = { text: 'Later', model: 'm', pageMd5: before?.md5 ?? '' }
+    expect(await savePageText(db(), owner, note.id, first, later)).toBe('saved')
+    expect((await pageTexts(db(), owner, note.id))[0]).toMatchObject({ text: 'Later', current: true })
+  })
+
+  it('still matches a text stored before pages had templates, by the md5 of the whole page', async () => {
+    const owner = await newUser()
+    const note = await noteWithPages(owner, 1)
+    const [first = ''] = note.pageIds
+    await raw`
+      insert into note_page_texts (page_id, text, page_md5, model)
+      select id, 'Before', md5(page::text), 'm' from note_pages where id = ${first}`
+    expect((await pageTexts(db(), owner, note.id))[0]).toMatchObject({ text: 'Before', current: true })
   })
 
   it('stores text read from an older page as out of date', async () => {

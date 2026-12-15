@@ -898,7 +898,7 @@ against it.
 | `GET /api/v1/highlights` | Your highlights with their notes, tags, colours and styles, oldest change first | `book` (a book slug), `updatedAfter` (an ISO time), `cursor`, `limit` (1 to 200, 100 by default) |
 | `GET /api/v1/cards` | Your flashcards, oldest first | `book`, `due=true` for the cards due now, `cursor`, `limit` (1 to 200, 100 by default) |
 | `GET /api/v1/notes` | Your handwritten notes, newest change first, without their pages | none |
-| `GET /api/v1/notes/<id>` | One note, with its pages of strokes | none |
+| `GET /api/v1/notes/<id>` | One note, with its pages of strokes and each page's template | none |
 
 A book is named by its slug: `u-` and an id for your own, the library's slug otherwise, as in
 `pride-and-prejudice`.

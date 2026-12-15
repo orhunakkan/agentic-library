@@ -99,8 +99,16 @@ describe('the public API’s schemas', () => {
         { tool: 'pen', color: 'ink', width: 'fine', points: [10, 20, 50] },
         { tool: 'highlighter', color: 'pink', width: 'bold', points: [1, 2, 3, 4, 5, 6] },
       ],
+      template: 'grid',
     }
-    expect(apiNoteDetailSchema.parse({ ...NOTE, pages: [page] }).pages).toEqual([page])
+    const lined = { ...page, template: 'lined' }
+    expect(apiNoteDetailSchema.parse({ ...NOTE, pages: [page, lined] }).pages).toEqual([page, lined])
+  })
+
+  it('refuse a note page without a template, or with one Folio doesn’t have', () => {
+    const page = { version: 1, strokes: [] }
+    expect(apiNoteDetailSchema.safeParse({ ...NOTE, pages: [page] }).success).toBe(false)
+    expect(apiNoteDetailSchema.safeParse({ ...NOTE, pages: [{ ...page, template: 'planner' }] }).success).toBe(false)
   })
 
   it('accept the token endpoints’ answers', () => {

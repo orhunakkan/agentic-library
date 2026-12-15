@@ -456,6 +456,18 @@ describe('GET /account/export', () => {
 })
 
 describe('readAccount', () => {
+  it('keeps a note page’s text current when only the page’s template changed since it was read', async () => {
+    const ada = await userWithEveryRow(raw, 'ada')
+    const exported = async () => (await readAccount(getDb(), ada.userId))?.notes[0]
+    expect((await exported())?.pageTexts[0]?.current).toBe(true)
+    await raw`
+      update note_pages set page = page || '{"template": "lined"}'
+      where note_id in (select id from notes where user_id = ${ada.userId})`
+    const note = await exported()
+    expect(note?.pages[0]).toMatchObject({ template: 'lined' })
+    expect(note?.pageTexts[0]?.current).toBe(true)
+  })
+
   it('is null for an unknown user', async () => {
     expect(await readAccount(getDb(), 999)).toBeNull()
   })
