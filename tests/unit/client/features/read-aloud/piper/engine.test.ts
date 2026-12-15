@@ -3,7 +3,7 @@ import { createEngine, type EngineError, type WorkerLike } from '~/client/featur
 import type { FromWorker, ToWorker } from '~/client/features/read-aloud/piper/protocol'
 
 const FILES = { ortWasm: '/assets/ort.wasm', piperWasm: '/assets/p.wasm', piperData: '/assets/p.data' }
-const CORI = { id: 'en_GB-cori-medium', model: '/voices/c.onnx', config: '/voices/c.json' }
+const CORI = { engine: 'piper' as const, id: 'en_GB-cori-medium', model: '/voices/c.onnx', config: '/voices/c.json' }
 
 function fakeWorkers() {
   const made: (WorkerLike & { sent: ToWorker[]; answer: (m: FromWorker) => void; crash: () => void })[] = []

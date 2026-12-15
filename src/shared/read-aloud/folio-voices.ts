@@ -1,10 +1,12 @@
 export const PIPER_VOICES_COMMIT = 'cf910fb59f1d79ab3b625a63993a108751c6c25d'
+export const KOKORO_COMMIT = '1939ad2a8e416c0acfeecc08a694d14ef25f2231'
 
-export type FolioLicence = 'CC0-1.0' | 'CC-BY-4.0' | 'public-domain'
+export type FolioLicence = 'CC0-1.0' | 'CC-BY-4.0' | 'Apache-2.0' | 'public-domain'
 
 export const LICENCES: Record<FolioLicence, { name: string; url: string | null }> = {
   'CC0-1.0': { name: 'CC0 1.0', url: 'https://creativecommons.org/publicdomain/zero/1.0/' },
   'CC-BY-4.0': { name: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' },
+  'Apache-2.0': { name: 'Apache 2.0', url: 'https://www.apache.org/licenses/LICENSE-2.0' },
   'public-domain': { name: 'Public domain', url: null },
 }
 
@@ -22,21 +24,45 @@ export interface FolioVoiceFile {
   path: string
   bytes: number
   sha256: string
+  shared?: 'kokoro-82m'
 }
 
 export interface FolioVoice {
   id: string
+  engine: 'piper' | 'kokoro'
   name: string
   lang: string
   gender: 'female' | 'male' | null
   licence: FolioLicence
   base: keyof typeof BASES | null
   dataset: { name: string; url: string; by: string | null }
-  files: { onnx: FolioVoiceFile; config: FolioVoiceFile; card: FolioVoiceFile }
+  files: { onnx: FolioVoiceFile; config: FolioVoiceFile; card: FolioVoiceFile; style?: FolioVoiceFile }
   bytes: number
 }
 
-export const FOLIO_VOICES: readonly FolioVoice[] = [
+/** Files every Kokoro-82M voice shares, stored and cached once under `kokoro-82m`. */
+export const KOKORO_FILES = {
+  onnx: {
+    path: 'onnx/model_quantized.onnx',
+    bytes: 92_361_116,
+    sha256: 'fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478',
+    shared: 'kokoro-82m',
+  },
+  config: {
+    path: 'tokenizer.json',
+    bytes: 3_497,
+    sha256: '77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34',
+    shared: 'kokoro-82m',
+  },
+  card: {
+    path: 'README.md',
+    bytes: 10_627,
+    sha256: 'b8fd888b4782f4d4ae85e2f1587cafd727037f4f138f72429ef1bd5908c0e9d8',
+    shared: 'kokoro-82m',
+  },
+} as const satisfies Record<'onnx' | 'config' | 'card', FolioVoiceFile>
+
+const PIPER_VOICES: readonly Omit<FolioVoice, 'engine'>[] = [
   {
     id: 'en_GB-cori-medium',
     bytes: 63228626,
@@ -754,6 +780,8 @@ export const FOLIO_VOICES: readonly FolioVoice[] = [
   },
 ]
 
+export const FOLIO_VOICES: readonly FolioVoice[] = PIPER_VOICES.map((voice) => ({ engine: 'piper', ...voice }))
+
 export const ENGINE_BYTES = 14_848_852 + 635_212 + 18_077_249
 
 const SAME_LANGUAGE = new Map([
@@ -779,7 +807,8 @@ export const folioVoice = (id: string): FolioVoice | null => FOLIO_VOICES.find((
 
 function extension(file: FolioVoiceFile): string {
   if (file.path.endsWith('.onnx')) return 'onnx'
-  if (file.path.endsWith('.onnx.json')) return 'json'
+  if (file.path.endsWith('.bin')) return 'bin'
+  if (file.path.endsWith('.json')) return 'json'
   return 'md'
 }
 
@@ -787,11 +816,16 @@ function extension(file: FolioVoiceFile): string {
 export const VOICES_CACHE = 'folio-voices-v1'
 
 export const voiceUrl = (file: FolioVoiceFile, id: string) =>
-  `/voices/${id}.${file.sha256.slice(0, 12)}.${extension(file)}`
+  `/voices/${file.shared ?? id}.${file.sha256.slice(0, 12)}.${extension(file)}`
 
 export const voiceFileName = (file: FolioVoiceFile, id: string) => voiceUrl(file, id).slice('/voices/'.length)
 
-export const filesOfVoice = (v: FolioVoice): FolioVoiceFile[] => [v.files.onnx, v.files.config, v.files.card]
+export const filesOfVoice = (v: FolioVoice): FolioVoiceFile[] => [
+  v.files.onnx,
+  v.files.config,
+  v.files.card,
+  ...(v.files.style ? [v.files.style] : []),
+]
 
 export const voiceFiles = (v: FolioVoice) => filesOfVoice(v).map((file) => ({ file, url: voiceUrl(file, v.id) }))
 

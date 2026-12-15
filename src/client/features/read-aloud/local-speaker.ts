@@ -27,10 +27,22 @@ export interface LocalSpeakerDeps {
   timers?: Timers
 }
 
-export function workerVoice(voiceURI: string | undefined): WorkerVoice | null {
-  const voice = voiceURI?.startsWith(LOCAL_VOICE_PREFIX) ? folioVoice(voiceURI.slice(LOCAL_VOICE_PREFIX.length)) : null
+export function workerVoice(voiceURI: string | undefined, lookup: typeof folioVoice = folioVoice): WorkerVoice | null {
+  const voice = voiceURI?.startsWith(LOCAL_VOICE_PREFIX) ? lookup(voiceURI.slice(LOCAL_VOICE_PREFIX.length)) : null
   if (!voice) return null
+  if (voice.engine === 'kokoro') {
+    if (!voice.files.style) return null
+    return {
+      engine: 'kokoro',
+      id: voice.id,
+      model: voiceUrl(voice.files.onnx, voice.id),
+      tokenizer: voiceUrl(voice.files.config, voice.id),
+      style: voiceUrl(voice.files.style, voice.id),
+      espeak: voice.lang === 'en-US' ? 'en-us' : 'en',
+    }
+  }
   return {
+    engine: 'piper',
     id: voice.id,
     model: voiceUrl(voice.files.onnx, voice.id),
     config: voiceUrl(voice.files.config, voice.id),

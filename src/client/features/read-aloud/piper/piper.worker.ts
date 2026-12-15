@@ -1,12 +1,17 @@
 /// <reference lib="webworker" />
 import createPiperPhonemize from '@diffusionstudio/piper-wasm/build/piper_phonemize.js'
 import * as ort from 'onnxruntime-web/wasm'
+import { isObject } from '~/shared/lib/json-shape'
 import { VOICES_CACHE } from '~/shared/read-aloud/folio-voices'
+import { kokoroIds, kokoroParts, kokoroPhonemes, styleRow } from './kokoro'
 import { type PiperPhonemeConfig, phonemeIds, sentences, splitPhonemes, textPhonemes } from './phonemes'
 import type { FromWorker, ToWorker, WorkerErrorCode, WorkerVoice } from './protocol'
 import { normalise, wav } from './wav'
 
 declare const self: DedicatedWorkerGlobalScope
+
+const KOKORO_SAMPLE_RATE = 24_000
+const KOKORO_STYLE_DIM = 256
 
 interface VoiceConfig extends PiperPhonemeConfig {
   audio: { sample_rate: number }
@@ -16,12 +21,23 @@ interface VoiceConfig extends PiperPhonemeConfig {
   default_speaker_id?: number
 }
 
-interface Loaded {
-  id: string
-  session: ort.InferenceSession
-  config: VoiceConfig
-  phonemize: ((text: string) => string) | null
-}
+type Loaded =
+  | {
+      engine: 'piper'
+      id: string
+      session: ort.InferenceSession
+      config: VoiceConfig
+      phonemize: ((text: string) => string) | null
+    }
+  | {
+      engine: 'kokoro'
+      id: string
+      session: ort.InferenceSession
+      vocab: Record<string, number>
+      style: Float32Array
+      accent: 'us' | 'gb'
+      phonemize: (text: string) => string
+    }
 
 class LoadError extends Error {
   constructor(readonly code: WorkerErrorCode) {
@@ -68,35 +84,86 @@ function startPhonemizer(engine: { piperWasm: string; piperData: string }) {
   return phonemizer
 }
 
+async function espeakPhonemizer(
+  engine: { piperWasm: string; piperData: string },
+  espeakVoice: string,
+): Promise<(text: string) => string> {
+  const loadedPhonemizer = await startPhonemizer(engine)
+  return (text) => {
+    loadedPhonemizer.out.line = ''
+    loadedPhonemizer.callMain([
+      '-l',
+      espeakVoice,
+      '--input',
+      JSON.stringify([{ text }]),
+      '--espeak_data',
+      '/espeak-ng-data',
+    ])
+    const answer: unknown = JSON.parse(loadedPhonemizer.out.line || '{"phonemes":[]}')
+    const phonemes = isObject(answer) && Array.isArray(answer.phonemes) ? answer.phonemes : []
+    return phonemes.filter((p): p is string => typeof p === 'string').join('')
+  }
+}
+
+async function createSession(model: Response, ortWasm: string): Promise<ort.InferenceSession> {
+  ort.env.wasm.numThreads = 1
+  ort.env.wasm.proxy = false
+  ort.env.wasm.wasmBinary = await engineBytes(ortWasm)
+  return ort.InferenceSession.create(new Uint8Array(await model.arrayBuffer()))
+}
+
+function readTokenizerVocab(raw: unknown): Record<string, number> {
+  if (!isObject(raw) || !isObject(raw.model) || !isObject(raw.model.vocab)) throw new LoadError('local_failed')
+  const vocab: Record<string, number> = {}
+  for (const [token, id] of Object.entries(raw.model.vocab)) if (typeof id === 'number') vocab[token] = id
+  return vocab
+}
+
+function readFloat32LE(buffer: ArrayBuffer): Float32Array {
+  const count = Math.floor(buffer.byteLength / 4)
+  const view = new DataView(buffer)
+  const out = new Float32Array(count)
+  for (let i = 0; i < count; i++) out[i] = view.getFloat32(i * 4, true)
+  return out
+}
+
 let loaded: Promise<Loaded> | null = null
 
 async function load(voice: WorkerVoice, engine: Extract<ToWorker, { type: 'load' }>['engine']): Promise<Loaded> {
+  if (voice.engine === 'kokoro') {
+    const [model, tokenizerResponse, styleResponse] = await Promise.all([
+      kept(voice.model),
+      kept(voice.tokenizer),
+      kept(voice.style),
+    ])
+    if (!model || !tokenizerResponse || !styleResponse) throw new LoadError('local_missing')
+    try {
+      const [vocabRaw, styleBuffer, session, phonemize] = await Promise.all([
+        tokenizerResponse.json() as Promise<unknown>,
+        styleResponse.arrayBuffer(),
+        createSession(model, engine.ortWasm),
+        espeakPhonemizer(engine, voice.espeak),
+      ])
+      return {
+        engine: 'kokoro',
+        id: voice.id,
+        session,
+        vocab: readTokenizerVocab(vocabRaw),
+        style: readFloat32LE(styleBuffer),
+        accent: voice.espeak === 'en-us' ? 'us' : 'gb',
+        phonemize,
+      }
+    } catch (error) {
+      throw error instanceof LoadError ? error : new LoadError('local_failed')
+    }
+  }
   const [model, configResponse] = await Promise.all([kept(voice.model), kept(voice.config)])
   if (!model || !configResponse) throw new LoadError('local_missing')
   try {
     const config = (await configResponse.json()) as VoiceConfig
-    ort.env.wasm.numThreads = 1
-    ort.env.wasm.proxy = false
-    ort.env.wasm.wasmBinary = await engineBytes(engine.ortWasm)
-    const session = await ort.InferenceSession.create(new Uint8Array(await model.arrayBuffer()))
-    let phonemize: Loaded['phonemize'] = null
-    if (config.phoneme_type !== 'text') {
-      const phonemizer = await startPhonemizer(engine)
-      phonemize = (text) => {
-        phonemizer.out.line = ''
-        phonemizer.callMain([
-          '-l',
-          config.espeak.voice,
-          '--input',
-          JSON.stringify([{ text }]),
-          '--espeak_data',
-          '/espeak-ng-data',
-        ])
-        const answer = JSON.parse(phonemizer.out.line || '{"phonemes":[]}') as { phonemes?: string[] }
-        return (answer.phonemes ?? []).join('')
-      }
-    }
-    return { id: voice.id, session, config, phonemize }
+    const session = await createSession(model, engine.ortWasm)
+    const phonemize = config.phoneme_type !== 'text' ? await espeakPhonemizer(engine, config.espeak.voice) : null
+    return { engine: 'piper', id: voice.id, session, config, phonemize }
   } catch (error) {
     throw error instanceof LoadError ? error : new LoadError('local_failed')
   }
@@ -104,7 +171,18 @@ async function load(voice: WorkerVoice, engine: Extract<ToWorker, { type: 'load'
 
 const quiet = (rate: number) => new Float32Array(Math.round(rate / 10))
 
-async function synth(voice: Loaded, text: string): Promise<Float32Array> {
+function concatPcm(parts: Float32Array[], sampleRate: number): Float32Array {
+  if (parts.length === 0) return quiet(sampleRate)
+  const all = new Float32Array(parts.reduce((n, p) => n + p.length, 0))
+  let at = 0
+  for (const part of parts) {
+    all.set(part, at)
+    at += part.length
+  }
+  return all
+}
+
+async function synthPiper(voice: Extract<Loaded, { engine: 'piper' }>, text: string): Promise<Float32Array> {
   const { config } = voice
   const phonemes = voice.phonemize ? splitPhonemes(voice.phonemize(text), config) : textPhonemes(text)
   const groups = voice.phonemize ? sentences(phonemes) : [phonemes]
@@ -128,14 +206,34 @@ async function synth(voice: Loaded, text: string): Promise<Float32Array> {
     const output = result.output
     if (output) parts.push(normalise(output.data as Float32Array))
   }
-  if (parts.length === 0) return quiet(config.audio.sample_rate)
-  const all = new Float32Array(parts.reduce((n, p) => n + p.length, 0))
-  let at = 0
-  for (const p of parts) {
-    all.set(p, at)
-    at += p.length
+  return concatPcm(parts, config.audio.sample_rate)
+}
+
+async function synthKokoro(voice: Extract<Loaded, { engine: 'kokoro' }>, text: string): Promise<Float32Array> {
+  const cleaned = kokoroPhonemes(voice.phonemize(text), voice.accent)
+  const chunks = kokoroParts(cleaned)
+  const speed = new ort.Tensor('float32', new Float32Array([1]), [1])
+  const parts: Float32Array[] = []
+  for (const chunk of chunks) {
+    const ids = kokoroIds(chunk, voice.vocab)
+    if (ids.length <= 2) continue
+    const feeds: Record<string, ort.Tensor> = {
+      input_ids: new ort.Tensor('int64', BigInt64Array.from(ids, BigInt), [1, ids.length]),
+      style: new ort.Tensor('float32', styleRow(voice.style, ids.length - 2), [1, KOKORO_STYLE_DIM]),
+      speed,
+    }
+    const result = await voice.session.run(feeds)
+    const waveform = result.waveform
+    if (waveform) parts.push(waveform.data as Float32Array)
   }
-  return all
+  return concatPcm(parts, KOKORO_SAMPLE_RATE)
+}
+
+const sampleRateOf = (voice: Loaded): number =>
+  voice.engine === 'kokoro' ? KOKORO_SAMPLE_RATE : voice.config.audio.sample_rate
+
+async function synth(voice: Loaded, text: string): Promise<Float32Array> {
+  return voice.engine === 'kokoro' ? synthKokoro(voice, text) : synthPiper(voice, text)
 }
 
 const queue: { id: string; text: string }[] = []
@@ -157,7 +255,7 @@ async function pump() {
     try {
       const started = performance.now()
       const pcm = await synth(voice, job.text)
-      const bytes = wav(pcm, voice.config.audio.sample_rate)
+      const bytes = wav(pcm, sampleRateOf(voice))
       post({ type: 'audio', id: job.id, wav: bytes.buffer, ms: Math.round(performance.now() - started) }, [
         bytes.buffer,
       ])

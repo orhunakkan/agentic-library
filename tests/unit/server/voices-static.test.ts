@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { VOICE_CACHE_CONTROL, voiceFile, voiceHeaders, voiceResponse } from '~/server/voices-static'
-import { FOLIO_VOICES, voiceUrl } from '~/shared/read-aloud/folio-voices'
+import { FOLIO_VOICES, type FolioVoice, KOKORO_FILES, voiceUrl } from '~/shared/read-aloud/folio-voices'
 
 const DIR = '/srv/voices'
 
@@ -18,7 +18,36 @@ describe('voiceFile', () => {
       })
       expect(voiceFile(voiceUrl(v.files.config, v.id), DIR)?.type).toBe('application/json')
       expect(voiceFile(voiceUrl(v.files.card, v.id), DIR)?.type).toBe('text/markdown; charset=utf-8')
+      if (v.files.style) expect(voiceFile(voiceUrl(v.files.style, v.id), DIR)?.type).toBe('application/octet-stream')
     }
+  })
+
+  it('serves the shared Kokoro model files and .bin style tables', () => {
+    expect(voiceFile(voiceUrl(KOKORO_FILES.onnx, 'en_US-kokoro-heart'), DIR)).toEqual({
+      path: join(DIR, `kokoro-82m.${KOKORO_FILES.onnx.sha256.slice(0, 12)}.onnx`),
+      type: 'application/octet-stream',
+      bytes: KOKORO_FILES.onnx.bytes,
+    })
+    expect(voiceFile(voiceUrl(KOKORO_FILES.config, 'en_US-kokoro-heart'), DIR)?.type).toBe('application/json')
+    expect(voiceFile(voiceUrl(KOKORO_FILES.card, 'en_US-kokoro-heart'), DIR)?.type).toBe('text/markdown; charset=utf-8')
+    const style = { path: 'voices/af_heart.bin', bytes: 522_240, sha256: 'b'.repeat(64) }
+    const kokoro: FolioVoice = {
+      id: 'en_US-kokoro-heart',
+      engine: 'kokoro',
+      name: 'Heart',
+      lang: 'en-US',
+      gender: 'female',
+      licence: 'Apache-2.0',
+      base: null,
+      dataset: { name: 'Kokoro-82M by hexgrad', url: 'https://huggingface.co/hexgrad/Kokoro-82M', by: null },
+      files: { ...KOKORO_FILES, style },
+      bytes: KOKORO_FILES.onnx.bytes + KOKORO_FILES.config.bytes + KOKORO_FILES.card.bytes + style.bytes,
+    }
+    expect(voiceFile(voiceUrl(style, kokoro.id), DIR, [kokoro])).toEqual({
+      path: join(DIR, `en_US-kokoro-heart.${'b'.repeat(12)}.bin`),
+      type: 'application/octet-stream',
+      bytes: style.bytes,
+    })
   })
 
   it('refuses anything that isn’t one of them', () => {

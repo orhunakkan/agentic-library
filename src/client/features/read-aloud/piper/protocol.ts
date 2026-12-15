@@ -1,8 +1,6 @@
-export interface WorkerVoice {
-  id: string
-  model: string
-  config: string
-}
+export type WorkerVoice =
+  | { engine: 'piper'; id: string; model: string; config: string }
+  | { engine: 'kokoro'; id: string; model: string; tokenizer: string; style: string; espeak: 'en-us' | 'en' }
 
 export type ToWorker =
   | { type: 'load'; voice: WorkerVoice; engine: { ortWasm: string; piperWasm: string; piperData: string } }

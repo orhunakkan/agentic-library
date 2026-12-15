@@ -5,8 +5,12 @@ import {
   ENGINE_BYTES,
   ENGINE_SOFTWARE,
   FOLIO_VOICES,
+  type FolioVoice,
+  filesOfVoice,
   folioVoice,
   folioVoicesFor,
+  KOKORO_COMMIT,
+  KOKORO_FILES,
   LICENCES,
   PIPER_VOICES_COMMIT,
   voiceFileName,
@@ -17,8 +21,13 @@ import {
 const ids = (lang: string, locale?: string) => folioVoicesFor(lang, locale).map((v) => v.id)
 
 describe('the catalogue', () => {
-  it('is pinned to one commit', () => {
+  it('is pinned to one commit per upstream repository', () => {
     expect(PIPER_VOICES_COMMIT).toMatch(/^[0-9a-f]{40}$/)
+    expect(KOKORO_COMMIT).toMatch(/^[0-9a-f]{40}$/)
+    expect(LICENCES['Apache-2.0']).toEqual({
+      name: 'Apache 2.0',
+      url: 'https://www.apache.org/licenses/LICENSE-2.0',
+    })
   })
 
   it('has unique ids, valid BCP 47 tags and allowed licences', () => {
@@ -33,15 +42,25 @@ describe('the catalogue', () => {
 
   it('gives each voice its files’ total size and 64-hex-digit hashes', () => {
     for (const v of FOLIO_VOICES) {
-      const files = [v.files.onnx, v.files.config, v.files.card]
+      const files = filesOfVoice(v)
       expect(v.bytes).toBe(files.reduce((sum, f) => sum + f.bytes, 0))
       for (const f of files) {
+        expect(f.bytes).toBeGreaterThan(0)
         expect(f.sha256).toMatch(/^[0-9a-f]{64}$/)
-        expect(f.path.startsWith(`${v.lang.split('-')[0]}/`)).toBe(true)
       }
-      expect(v.files.onnx.path).toMatch(new RegExp(`/${v.id}\\.onnx$`))
-      expect(v.files.config.path).toMatch(new RegExp(`/${v.id}\\.onnx\\.json$`))
-      expect(v.files.card.path).toMatch(/\/MODEL_CARD$/)
+      if (v.engine === 'piper') {
+        for (const f of files) expect(f.path.startsWith(`${v.lang.split('-')[0]}/`)).toBe(true)
+        expect(v.files.onnx.path).toMatch(new RegExp(`/${v.id}\\.onnx$`))
+        expect(v.files.config.path).toMatch(new RegExp(`/${v.id}\\.onnx\\.json$`))
+        expect(v.files.card.path).toMatch(/\/MODEL_CARD$/)
+      } else {
+        expect(v.files.style?.path).toMatch(/^voices\/.*\.bin$/)
+      }
+    }
+    for (const shared of Object.values(KOKORO_FILES)) {
+      expect(shared.shared).toBe('kokoro-82m')
+      expect(shared.bytes).toBeGreaterThan(0)
+      expect(shared.sha256).toMatch(/^[0-9a-f]{64}$/)
     }
   })
 
@@ -156,5 +175,33 @@ describe('voiceUrl', () => {
     expect(voiceFileName(cori.files.onnx, cori.id)).toBe('en_GB-cori-medium.2e0a55e140de.onnx')
     expect(voiceFiles(cori).map((f) => f.url)).toHaveLength(3)
     expect(folioVoice('nope')).toBeNull()
+  })
+
+  it('gives shared Kokoro files one URL regardless of voice id, and handles .bin and .json', () => {
+    const style = { path: 'voices/af_heart.bin', bytes: 522_240, sha256: 'a'.repeat(64) }
+    const sample: FolioVoice = {
+      id: 'en_US-kokoro-heart',
+      engine: 'kokoro',
+      name: 'Heart',
+      lang: 'en-US',
+      gender: 'female',
+      licence: 'Apache-2.0',
+      base: null,
+      dataset: { name: 'Kokoro-82M by hexgrad', url: 'https://huggingface.co/hexgrad/Kokoro-82M', by: null },
+      files: { ...KOKORO_FILES, style },
+      bytes: KOKORO_FILES.onnx.bytes + KOKORO_FILES.config.bytes + KOKORO_FILES.card.bytes + style.bytes,
+    }
+    expect(voiceUrl(KOKORO_FILES.onnx, 'en_US-kokoro-heart')).toBe(voiceUrl(KOKORO_FILES.onnx, 'en_GB-kokoro-george'))
+    expect(voiceUrl(KOKORO_FILES.onnx, sample.id)).toBe(
+      `/voices/kokoro-82m.${KOKORO_FILES.onnx.sha256.slice(0, 12)}.onnx`,
+    )
+    expect(voiceUrl(KOKORO_FILES.config, sample.id)).toBe(
+      `/voices/kokoro-82m.${KOKORO_FILES.config.sha256.slice(0, 12)}.json`,
+    )
+    expect(voiceUrl(KOKORO_FILES.card, sample.id)).toBe(
+      `/voices/kokoro-82m.${KOKORO_FILES.card.sha256.slice(0, 12)}.md`,
+    )
+    expect(voiceUrl(style, sample.id)).toBe(`/voices/en_US-kokoro-heart.${'a'.repeat(12)}.bin`)
+    expect(filesOfVoice(sample)).toHaveLength(4)
   })
 })

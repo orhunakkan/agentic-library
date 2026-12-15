@@ -10,6 +10,7 @@ import {
 import { type Engine, EngineError, type Made } from '~/client/features/read-aloud/piper/engine'
 import { wav } from '~/client/features/read-aloud/piper/wav'
 import type { SpeakOptions } from '~/client/features/read-aloud/speaker'
+import { type FolioVoice, KOKORO_FILES } from '~/shared/read-aloud/folio-voices'
 import { fakeAudio } from '../../../../fixtures/fake-audio'
 
 const CORI = `${LOCAL_VOICE_PREFIX}en_GB-cori-medium`
@@ -66,8 +67,9 @@ beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
 
 describe('workerVoice', () => {
-  it('finds a Folio voice’s files, and nothing for another voice', () => {
+  it('finds a Folio Piper voice’s files, and nothing for another voice', () => {
     expect(workerVoice(CORI)).toEqual({
+      engine: 'piper',
       id: 'en_GB-cori-medium',
       model: '/voices/en_GB-cori-medium.2e0a55e140de.onnx',
       config: '/voices/en_GB-cori-medium.f89b01c5e483.json',
@@ -75,6 +77,36 @@ describe('workerVoice', () => {
     expect(workerVoice('folio:nope')).toBeNull()
     expect(workerVoice('Google UK English')).toBeNull()
     expect(workerVoice(undefined)).toBeNull()
+  })
+
+  it('builds the Kokoro variant with its shared model, tokenizer, style file and espeak accent', () => {
+    const style = { path: 'voices/af_heart.bin', bytes: 522_240, sha256: 'c'.repeat(64) }
+    const make = (id: string, lang: string, withStyle = true): FolioVoice => ({
+      id,
+      engine: 'kokoro',
+      name: 'Voice',
+      lang,
+      gender: 'female',
+      licence: 'Apache-2.0',
+      base: null,
+      dataset: { name: 'Kokoro-82M by hexgrad', url: 'https://huggingface.co/hexgrad/Kokoro-82M', by: null },
+      files: withStyle ? { ...KOKORO_FILES, style } : { ...KOKORO_FILES },
+      bytes: 1,
+    })
+    const us = make('en_US-kokoro-heart', 'en-US')
+    const gb = make('en_GB-kokoro-emma', 'en-GB')
+    const missingStyle = make('en_US-kokoro-broken', 'en-US', false)
+    const lookup = (id: string) => [us, gb, missingStyle].find((v) => v.id === id) ?? null
+    expect(workerVoice('folio:en_US-kokoro-heart', lookup)).toEqual({
+      engine: 'kokoro',
+      id: 'en_US-kokoro-heart',
+      model: `/voices/kokoro-82m.${KOKORO_FILES.onnx.sha256.slice(0, 12)}.onnx`,
+      tokenizer: `/voices/kokoro-82m.${KOKORO_FILES.config.sha256.slice(0, 12)}.json`,
+      style: `/voices/en_US-kokoro-heart.${'c'.repeat(12)}.bin`,
+      espeak: 'en-us',
+    })
+    expect(workerVoice('folio:en_GB-kokoro-emma', lookup)).toMatchObject({ engine: 'kokoro', espeak: 'en' })
+    expect(workerVoice('folio:en_US-kokoro-broken', lookup)).toBeNull()
   })
 })
 
