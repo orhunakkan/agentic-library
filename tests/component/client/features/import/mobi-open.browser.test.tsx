@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { openMobi } from '~/client/features/import/mobi-open'
+import { type FoliateMobiLoader, loadFoliateMobi, openMobi } from '~/client/features/import/mobi-open'
 import { openEpub } from '~/shared/import/draft'
 import coverUrl from '../../../../fixtures/images/cover.jpg?url'
 import pictureUrl from '../../../../fixtures/images/wide.png?url'
@@ -12,6 +12,22 @@ import { type MobiFile, makeMobi } from '../../../../fixtures/mobi'
 /** foliate-js itself, which needs DOMParser; mobi-open.test.ts covers the rest under Node. */
 const bytesAt = async (url: string) => new Uint8Array(await (await fetch(url)).arrayBuffer())
 const mobi = (given: MobiFile, name = 'tides.mobi') => new File([makeMobi(given)], name)
+
+/** foliate itself, reading each section's text as `change` leaves it, as a file from another tool might hold it. */
+const changing =
+  (change: (text: string) => string): FoliateMobiLoader =>
+  async () => {
+    const { isMOBI, MOBI } = await loadFoliateMobi()
+    class ChangedMobi extends MOBI {
+      async open(file: Blob) {
+        const book = await super.open(file)
+        const loadText = book.loadText.bind(book)
+        book.loadText = async (section) => change(await loadText(section))
+        return book
+      }
+    }
+    return { isMOBI, MOBI: ChangedMobi }
+  }
 
 describe('openMobi', () => {
   it('reads a MOBI 6 file with no headings: its details, chapters, picture and cover', async () => {
@@ -43,10 +59,7 @@ describe('openMobi', () => {
       },
       {
         title: 'Flood',
-        blocks: [
-          { type: 'paragraph', runs: [{ text: 'Flood', style: 'strong' }] },
-          { type: 'image', image: 1, alt: 'A wide view' },
-        ],
+        blocks: [{ type: 'image', image: 1, alt: 'A wide view' }],
       },
       { title: 'Slack', blocks: [{ type: 'paragraph', runs: [{ text: 'It came back.' }] }] },
     ])
@@ -68,6 +81,27 @@ describe('openMobi', () => {
     expect(draft).toMatchObject({ title: 'Field Notes', author: 'Ada Tester', language: 'en' })
     expect(draft.details).toEqual(original.details)
     expect(draft.cover?.info).toEqual(original.cover?.info)
+  })
+
+  it('reads every section of an AZW3 file in which one isn’t valid XHTML', async () => {
+    const azw3 = new File([await bytesAt(azw3Url)], 'field-notes.azw3')
+    /** `&nbsp;` isn't XHTML. Once foliate turns to HTML, an empty `<title/>` would swallow the rest of its section. */
+    const load = changing((text) =>
+      text.replace('Lighthouse keepers', 'Lighthouse&nbsp;keepers').replace(/<title>.*?<\/title>/s, '<title/>'),
+    )
+    const draft = await openMobi(azw3, { load })
+    const original = await openMobi(azw3)
+    expect(draft.chapters.map((c) => [c.title, c.blocks.length])).toEqual(
+      original.chapters.map((c) => [c.title, c.blocks.length]),
+    )
+  })
+
+  it('reads an AZW3 file that shows an SVG picture it doesn’t have', async () => {
+    const azw3 = new File([await bytesAt(azw3Url)], 'field-notes.azw3')
+    const load = changing((text) => text.replace('</body>', '<img src="kindle:flow:00VV?mime=image/svg+xml"/></body>'))
+    const draft = await openMobi(azw3, { load })
+    expect(draft.chapters).toHaveLength(4)
+    expect(draft.pictures).toContainEqual({ key: 'kindle:flow:00VV?mime=image/svg+xml', problem: 'missing' })
   })
 
   it('keeps an AZW3 file’s PNG, JPEG and SVG pictures where its EPUB has them', async () => {

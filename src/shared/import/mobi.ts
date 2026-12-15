@@ -59,9 +59,9 @@ function inParagraphs(parent: Node): string {
     if (whole || holdsBlocks(child)) {
       endRun()
       const { rawTagName, rawAttrs } = child as HTMLElement
-      html += whole
-        ? child.toString()
-        : `<${rawTagName}${rawAttrs ? ` ${rawAttrs}` : ''}>${inParagraphs(child)}</${rawTagName}>`
+      if (tagOf(child) === 'blockquote') html += quoted(child)
+      else if (whole) html += child.toString()
+      else html += `<${rawTagName}${rawAttrs ? ` ${rawAttrs}` : ''}>${inParagraphs(child)}</${rawTagName}>`
     } else if (child.nodeType !== NodeType.COMMENT_NODE) {
       run += child.toString()
       runHasText ||= Boolean(child.text.trim())
@@ -71,25 +71,60 @@ function inParagraphs(parent: Node): string {
   return html
 }
 
+const PICTURE = new Set(['img', 'svg'])
+
+/**
+ * A blockquote as one of paragraphs only, with anything else in it, such as a heading, a list or a quote inside it,
+ * beside it in its place. MOBI 6 has no CSS, so its files indent all kinds of text with a blockquote, and the walker
+ * keeps only the paragraphs of one.
+ */
+function quoted(quote: Node): string {
+  let html = ''
+  let paragraphs = ''
+  const endQuote = () => {
+    if (paragraphs) html += `<blockquote>${paragraphs}</blockquote>`
+    paragraphs = ''
+  }
+  const read = (parent: Node) => {
+    for (const child of parent.childNodes) {
+      const tag = tagOf(child)
+      if (tag === 'p') paragraphs += child.toString()
+      else if (WHOLE.has(tag) || PICTURE.has(tag)) {
+        endQuote()
+        html += child.toString()
+      } else read(child)
+    }
+  }
+  read(parseHtml(inParagraphs(quote)))
+  endQuote()
+  return html
+}
+
 interface Section {
   items: HtmlItem[]
   tocTitle: string | null
 }
 
+/** A heading's or a paragraph's text, to compare with a chapter's title; empty for anything else. */
+function itemText(item: HtmlItem | undefined): string {
+  if (item?.kind === 'heading') return item.title
+  if (item?.block.type !== 'paragraph') return ''
+  return oneLine(item.block.runs.map((run) => ('text' in run ? run.text : ' ')).join('')) ?? ''
+}
+
 /**
  * A chapter for each section the table of contents names, holding the unnamed sections after it. What comes before the
- * first one, such as a title page, is left out, as it is in a book split at its headings. A chapter's first heading is
- * left out when it only repeats the title.
+ * first one, such as a title page, is left out, as it is in a book split at its headings. A chapter's first heading or
+ * paragraph is left out when it only repeats the title.
  */
 function tocChapters(sections: readonly Section[]): DraftChapter[] {
   const named: { title: string; items: HtmlItem[] }[] = []
   for (const { items, tocTitle } of sections) {
     if (tocTitle) named.push({ title: tocTitle, items: [...items] })
-    else named.at(-1)?.items.push(...items)
+    else for (const item of items) named.at(-1)?.items.push(item)
   }
   return named.flatMap(({ title, items }) => {
-    const first = items[0]
-    const repeated = first?.kind === 'heading' && first.title.toLowerCase() === title.toLowerCase()
+    const repeated = itemText(items[0]).toLowerCase() === title.toLowerCase()
     return singleChapter(repeated ? items.slice(1) : items, title)
   })
 }

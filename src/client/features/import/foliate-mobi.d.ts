@@ -35,7 +35,12 @@ declare module 'foliate-js/mobi.js' {
     resolveHref(href: string): { index: number } | Promise<{ index: number } | undefined>
     /** Makes a `blob:` URL of a resource a section shows. */
     loadResource(resource: unknown): Promise<string>
-    /** KF8 only: a part of the text kept apart from the sections, such as an SVG picture or a stylesheet, by its number. */
+    /** A section's markup, which its `createDocument` and `load` parse. */
+    loadText(section: unknown): Promise<string>
+    /**
+     * KF8 only: a part of the text kept apart from the sections, such as an SVG picture or a stylesheet, by its number.
+     * It throws at once, not through the promise, for a number the file doesn't have.
+     */
     loadFlow?: (index: number) => Promise<Uint8Array> | undefined
     /** Frees the `blob:` URLs. */
     destroy(): void

@@ -39,7 +39,8 @@ describe('readMobiParts: chapters', () => {
     const sections = ['One', 'Two', 'Three'].map((title) => section(`<p><b>${title}</b></p><p>Text.</p>`, title))
     const book = await readMobiParts(parts({ sections }), 'tides.mobi')
     expect(book.chapters.map((c) => c.title)).toEqual(['One', 'Two', 'Three'])
-    expect(book.chapters[0]?.blocks).toHaveLength(2)
+    /** The bold paragraph that marks the chapter isn't repeated under its title. */
+    expect(book.chapters[0]?.blocks).toEqual([{ type: 'paragraph', runs: [{ text: 'Text.' }] }])
   })
 
   it('joins a section the contents don’t name to the chapter before it, and leaves out what comes before the first', async () => {
@@ -60,6 +61,12 @@ describe('readMobiParts: chapters', () => {
       },
       { title: 'Two', blocks: [{ type: 'paragraph', runs: [{ text: 'Second.' }] }] },
     ])
+  })
+
+  it('joins a section of more paragraphs than a call takes arguments', async () => {
+    const sections = [section('<p>a</p>', 'One'), section('<p>b</p>'.repeat(150_000)), section('<p>c</p>', 'Two')]
+    const { chapters } = await readMobiParts(parts({ sections }), 'tides.mobi')
+    expect(chapters[0]?.blocks).toHaveLength(150_001)
   })
 
   it('doesn’t repeat a chapter’s title as its first heading, and drops a named section with no text', async () => {
@@ -98,6 +105,35 @@ describe('readMobiParts: text and pictures', () => {
       { type: 'paragraph', runs: [{ text: 'After it.' }] },
       { type: 'paragraph', runs: [{ text: 'In a font.' }] },
       { type: 'paragraph', runs: [{ text: 'Loose ' }, { text: 'bold', style: 'strong' }] },
+    ])
+  })
+
+  it('keeps everything in a blockquote, which MOBI 6 files use to indent', async () => {
+    const quote = (...texts: string[]) => ({
+      type: 'blockquote',
+      paragraphs: texts.map((words) => [{ text: words }]),
+    })
+    const blocksOf = async (html: string) =>
+      (await readMobiParts(parts({ sections: [section(html)], pictures: new Map([['mobi/1', png]]) }), 'a.mobi'))
+        .chapters[0]?.blocks
+    expect(await blocksOf('<blockquote>Only text.</blockquote>')).toEqual([quote('Only text.')])
+    expect(await blocksOf('<blockquote>Loose.<p>One.</p> <br> <p>Two.</p></blockquote>')).toEqual([
+      quote('Loose.', 'One.', 'Two.'),
+    ])
+    expect(await blocksOf('<blockquote><div>In a div.</div><font><p>In a font.</p></font></blockquote>')).toEqual([
+      quote('In a div.', 'In a font.'),
+    ])
+    expect(await blocksOf('<blockquote><p>a</p><blockquote><p>b</p></blockquote><p>c</p></blockquote>')).toEqual([
+      quote('a'),
+      quote('b'),
+      quote('c'),
+    ])
+    const mixed = '<h2>Chapter</h2><p>Text.</p><ul><li>Item</li></ul><a><img src="mobi/1" alt="A view"></a>'
+    expect(await blocksOf(`<blockquote>${mixed}</blockquote>`)).toEqual([
+      { type: 'heading', level: 3, runs: [{ text: 'Chapter' }] },
+      quote('Text.'),
+      { type: 'list', ordered: false, items: [{ runs: [{ text: 'Item' }] }] },
+      { type: 'image', image: 1, alt: 'A view' },
     ])
   })
 

@@ -50,7 +50,12 @@ async function placeDrawings(root: HTMLElement, book: MobiBook): Promise<void> {
   for (const img of root.querySelectorAll('img')) {
     const flow = FLOW.exec(img.getAttribute('src') ?? '')?.[1]
     if (!flow) continue
-    const bytes = await Promise.resolve(book.loadFlow?.(Number.parseInt(flow, 32))).catch(() => undefined)
+    let bytes: Uint8Array | undefined
+    try {
+      bytes = await book.loadFlow?.(Number.parseInt(flow, 32))
+    } catch {
+      continue
+    }
     const svg = bytes && parseHtml(new TextDecoder().decode(bytes)).querySelector('svg')
     if (!svg) continue
     const alt = img.getAttribute('alt')
@@ -76,6 +81,16 @@ async function namePictures(root: HTMLElement, mobi: MOBI, pictures: Map<string,
     const bytes = await mobi.loadResource(number - 1).catch(() => null)
     pictures.set(name, bytes && new Uint8Array(bytes))
   }
+}
+
+/** The most text, in characters, a contents page has outside its links when they hold less than that: its heading. */
+const CONTENTS_HEADING_MAX = 30
+
+/** Whether a section is little but links, as a contents page is, and not one with text of the book's in it too. */
+function isMostlyLinks(root: HTMLElement): boolean {
+  const lengthOf = (text: string) => text.replace(/\s+/g, '').length
+  const inLinks = root.querySelectorAll('a').reduce((n, link) => n + lengthOf(link.text), 0)
+  return lengthOf(root.text) - inLinks <= Math.max(inLinks, CONTENTS_HEADING_MAX)
 }
 
 /** The index of the section a link lands on, or null when it leads nowhere. */
@@ -108,17 +123,24 @@ async function contentsPage(book: MobiBook, titles: ReadonlyMap<number, string>)
   return at === null || titles.has(at) ? null : at
 }
 
+/** An empty element written `<title/>`, of those whose text HTML reads as it stands, up to a closing tag. */
+const EMPTY_RAW_TEXT = /<(title|style|script|textarea|iframe|noscript)(\s[^<>]*)?\/>/gi
+
 async function partsOf(mobi: MOBI, book: MobiBook): Promise<MobiParts> {
   /** Rendering a section would make a `blob:` URL of all it shows, and stop at one that won't load; none is used. */
   book.loadResource = async () => ''
+  /** Once foliate turns to HTML, an empty element written `<title/>` would swallow the rest of its section. */
+  const loadText = book.loadText.bind(book)
+  book.loadText = async (section) => (await loadText(section)).replace(EMPTY_RAW_TEXT, '<$1$2></$1>')
   const titles = await tocTitles(book)
   const contents = await contentsPage(book, titles)
   const loaded = new Map<string, Uint8Array | null>()
   const sections: MobiParts['sections'] = []
   for (const [i, section] of book.sections.entries()) {
-    const html = i === contents ? null : await sectionHtml(section)
+    const html = await sectionHtml(section)
     if (html === null) continue
     const root = parseHtml(html)
+    if (i === contents && isMostlyLinks(root)) continue
     await placeDrawings(root, book)
     await namePictures(root, mobi, loaded)
     sections.push({ html: root.toString(), tocTitle: titles.get(i) ?? null })
@@ -146,9 +168,10 @@ export async function openMobi(
   file: File,
   { load = loadFoliateMobi }: { load?: FoliateMobiLoader } = {},
 ): Promise<DraftBook> {
+  /** Outside the `try`, so a failed download isn't told as the file's fault. */
+  const { isMOBI, MOBI } = await load()
   let book: MobiBook | undefined
   try {
-    const { isMOBI, MOBI } = await load()
     if (!(await isMOBI(file))) {
       if (await isLockedContainer(file)) throw locked()
       throw unreadable('This isn’t a Kindle book file')

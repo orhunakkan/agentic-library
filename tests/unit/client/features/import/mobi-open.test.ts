@@ -53,6 +53,7 @@ function stub({ isMOBI = true, headers, book, fails, resources = {} }: Stub = {}
         loadResource: async () => {
           throw new Error('no blob URLs under Node')
         },
+        loadText: async () => '',
         destroy,
         ...book,
       }
@@ -95,6 +96,11 @@ describe('openMobi: refusals', () => {
       problem: { code: 'unreadable', reason: 'Missing MOBI header' },
     })
     await expect(open({ fails: 'odd' })).rejects.toMatchObject({ problem: { code: 'unreadable', reason: 'odd' } })
+  })
+
+  it('doesn’t blame the file when the reader itself can’t be downloaded', async () => {
+    const offline = new TypeError('Failed to fetch dynamically imported module')
+    await expect(openMobi(file(), { load: () => Promise.reject(offline) })).rejects.toBe(offline)
   })
 
   it('refuses a book with no text', async () => {
@@ -161,8 +167,9 @@ describe('openMobi: sections', () => {
   })
 
   it('leaves out the book’s own contents page, unless a chapter shares its section', async () => {
+    const contentsPage = '<p>Contents</p><p><a filepos="1">One</a></p>'
     const book = {
-      sections: [section('<p>First.</p>'), section('<p>Second.</p>'), section('<p>Contents</p><p>One</p>')],
+      sections: [section('<p>First.</p>'), section('<p>Second.</p>'), section(contentsPage)],
       toc: [entry(0, 'One'), entry(1, 'Two')],
     }
     const apart = await open({ book: { ...book, landmarks: [{ href: 'x' }, { type: ['toc'], href: 'filepos:2' }] } })
@@ -175,6 +182,18 @@ describe('openMobi: sections', () => {
       ['One', 1],
       ['Two', 3],
     ])
+  })
+
+  it('keeps a section that holds more of the text than of the contents', async () => {
+    const shared = '<p>The last page of chapter two, before the contents.</p><p><a filepos="1">One</a></p>'
+    const draft = await open({
+      book: {
+        sections: [section('<p>First.</p>'), section('<p>Second.</p>'), section(shared)],
+        toc: [entry(0, 'One'), entry(1, 'Two')],
+        landmarks: [{ type: ['toc'], href: 'filepos:2' }],
+      },
+    })
+    expect(draft.chapters[1]?.blocks).toHaveLength(3)
   })
 
   it('keeps a contents page when the contents name too few sections to tell it from the text', async () => {
@@ -239,10 +258,11 @@ describe('openMobi: pictures', () => {
     const draft = await open({
       book: {
         sections: [section(html)],
-        loadFlow: async (index) => {
+        /** foliate throws here at once, not through the promise, for a part the file doesn't have. */
+        loadFlow: (index) => {
           const flow = flows[index]
           if (!flow) throw new TypeError('no such flow')
-          return new TextEncoder().encode(flow)
+          return Promise.resolve(new TextEncoder().encode(flow))
         },
       },
       resources: { 0: png },
