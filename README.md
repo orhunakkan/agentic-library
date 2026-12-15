@@ -52,23 +52,24 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   from your own hand, and you can edit them. They come back for review when they’re due: grade each Again, Hard, Good or
   Easy, and FSRS schedules the next review. Export them for Anki as a text file.
 - **Notes.** With an account, write or draw by hand on A4 pages ruled as a grid, lines, dots or a Cornell layout, or
-  blank, chosen for each page, with a pen (an Apple Pencil first) or a mouse. A note holds up to 50 pages, one under the other: add a page, move one up or down, or delete one. A
-  resting palm leaves no mark and a finger scrolls. Pinch a page with two fingers, or use its zoom buttons (Ctrl or ⌘
-  with the wheel, or a trackpad pinch, on a computer), to zoom up to 400% for fine writing: a finger still scrolls and
-  the pen still draws. Pen and highlighter colours, an eraser, undo and redo across every page, and light or dark pages
-  that follow you to every device. Lasso ink with the Select tool to move, resize, recolour, duplicate or delete it, or
-  copy it and paste it onto another page or another note, at the same place; the keyboard can select all of a page and
-  move, resize or delete it too. Each note saves itself, sending only the page that changed, and the list shows each
-  note's first page and how many pages it has. Start a note from the page you're reading, or with Draw a note on a
-  highlight, and it stays attached there: the reader's Notes button lists the notes on this page and elsewhere in the
-  book, and on a wide screen opens them in a panel beside the text to draw in as the pages turn. A note's own page links
-  back to its place in the book, which is found again after a re-import. Export a note from its own page as a PDF of
-  every page, in A4 and sharp at any size, or one page as a PNG or an SVG, drawn as you see it. The file is made on your
-  device, with changes not saved yet, and nothing is sent to Folio. On a note's own page, Read with AI has your own AI
-  model (the one you chose for Ask, on your key, or your own endpoint) read the handwriting a page at a time: Folio's
-  server draws each page as an image and sends it, and keeps the text that comes back under the page, saying when the
-  page has changed since. Search your notes by title and by that text on the Notes page, summarise a note, and make
-  flashcards from a note attached to a book, which save to that book. Nothing is sent until you press a button.
+  blank, chosen for each page, with a pen (an Apple Pencil first) or a mouse. A note holds up to 50 pages, one under the
+  other: add a page, move one up or down, or delete one. A resting palm leaves no mark and a finger scrolls. Pinch a
+  page with two fingers, or use its zoom buttons (Ctrl or ⌘ with the wheel, or a trackpad pinch, on a computer), to zoom
+  up to 400% for fine writing: a finger still scrolls and the pen still draws. Pen and highlighter colours, an eraser,
+  undo and redo across every page, and light or dark pages that follow you to every device. Lasso ink with the Select
+  tool to move, resize, recolour, duplicate or delete it, or copy it and paste it onto another page or another note, at
+  the same place; the keyboard can select all of a page and move, resize or delete it too. Each note saves itself,
+  sending only the page that changed, and the list shows each note's first page and how many pages it has. Start a note
+  from the page you're reading, or with Draw a note on a highlight, and it stays attached there: the reader's Notes
+  button lists the notes on this page and elsewhere in the book, and on a wide screen opens them in a panel beside the
+  text to draw in as the pages turn. A note's own page links back to its place in the book, which is found again after a
+  re-import. Export a note from its own page as a PDF of every page, in A4 and sharp at any size, or one page as a PNG
+  or an SVG, drawn as you see it. The file is made on your device, with changes not saved yet, and nothing is sent to
+  Folio. On a note's own page, Read with AI has your own AI model (the one you chose for Ask, on your key, or your own
+  endpoint) read the handwriting a page at a time: Folio's server draws each page as an image and sends it, and keeps
+  the text that comes back under the page, saying when the page has changed since. Search your notes by title and by
+  that text on the Notes page, summarise a note, and make flashcards from a note attached to a book, which save to that
+  book. Nothing is sent until you press a button.
 - **Your own books.** With an account, import an EPUB, a PDF, a Markdown file or a ZIP of Markdown, a plain text file
   (a Project Gutenberg text keeps its title, author and language, without Gutenberg's header and footer), a saved web
   page, a Word document (.docx), a FictionBook file (.fb2 or .fb2.zip) or a DRM-free Kindle book (.mobi, .azw3 or

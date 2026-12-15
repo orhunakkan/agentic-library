@@ -88,7 +88,8 @@ function samePage(a: NotePage, b: NotePage): boolean {
 }
 
 /**
- * Whether the stored pages hold what `step` sent: the page with its id is the same page, or the pages are in its order. A save whose answer was lost went through when they do.
+ * Whether the stored pages hold what `step` sent: the page with its id is the same page, or the pages are in its order.
+ * A save whose answer was lost went through when they do.
  */
 export function storedMatches(step: SaveStep, stored: readonly NotePageEntry[]): boolean {
   if (step.kind === 'order')

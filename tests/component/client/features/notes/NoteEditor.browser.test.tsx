@@ -1146,6 +1146,15 @@ describe('choosing a page’s template', () => {
     expect(onCreated).toHaveBeenCalledWith(created?.body.id)
   })
 
+  it('saves nothing, and says nothing of saving, when the template chosen is the one the page has', async () => {
+    await openEditor()
+    await choose(1, 'Grid')
+    expect(saveStatus.element().textContent).toBe('')
+    await new Promise((resolve) => setTimeout(resolve, 1200))
+    expect(saveStatus.element().textContent).toBe('')
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
   it('is a menu of five named choices that a keyboard alone can use, and gives focus back to its button', async () => {
     await openEditor(STORED)
     fetchSpy.mockImplementation(async () => json(200, { revision: 4 }))

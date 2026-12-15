@@ -39,7 +39,7 @@ export function ClosePanelButton({ onClose }: { onClose: () => void }) {
 /**
  * One note beside the reader: a header with the way back to the list, the note's name and a link to its full page, and
  * the editor in its panel layout. A stored note is loaded as its page loads it; a new note opens blank, in the
- * account's page colour, and is stored attached with its first stroke. `onChanged` is called once the note is made,
+ * account's page colour, and is stored attached with its first change. `onChanged` is called once the note is made,
  * detached or deleted, so the list behind it can load again.
  */
 export function PanelNote({

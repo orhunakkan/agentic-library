@@ -195,12 +195,13 @@ function showPage({ pageId, always, focus }: Shown): void {
 
 /**
  * The note editor: up to 50 A4 pages, one under the other, each ruled with the template its menu chooses and drawn on
- * with a pen or a mouse. Each page zooms from 100% to 400% inside its own frame, with two fingers, the wheel or its zoom buttons, while the toolbar and
- * the column stay put; zoom is a view, never saved. With the Select tool, a lasso selects strokes on one page, which
- * can then be moved, resized, recoloured, duplicated, copied or deleted, each as one change Undo takes back; copied ink
- * pastes onto any page of any note open in the tab, at the place it came from, unless the page hasn't room for it. Each
- * change saves itself a second later, sending only the pages that changed. A new note (`note` null) is stored with its
- * first change, a stroke, a template or an added page, and `onCreated` gets its id for the address.
+ * with a pen or a mouse. Each page zooms from 100% to 400% inside its own frame, with two fingers, the wheel or its
+ * zoom buttons, while the toolbar and the column stay put; zoom is a view, never saved. With the Select tool, a lasso
+ * selects strokes on one page, which can then be moved, resized, recoloured, duplicated, copied or deleted, each as one
+ * change Undo takes back; copied ink pastes onto any page of any note open in the tab, at the place it came from,
+ * unless the page hasn't room for it. Each change saves itself a second later, sending only the pages that changed. A
+ * new note (`note` null) is stored with its first change, a stroke, a template or an added page, and `onCreated` gets
+ * its id for the address.
  */
 export function NoteEditor({
   note,
@@ -285,7 +286,7 @@ export function NoteEditor({
   })
   /** The id the note will have, chosen here so that a create sent again after a lost answer finds the same note. */
   const newIdRef = useRef(note === null ? newSessionId() : null)
-  /** A title given before the first stroke goes with the note when it is made. */
+  /** A title given before the first change goes with the note when it is made. */
   const titleRef = useRef(title)
   titleRef.current = title
   const attachRef = useRef(attach)
@@ -433,8 +434,11 @@ export function NoteEditor({
 
   const change = (next: (current: History) => History) => {
     setNoRoom(null)
-    historyRef.current = next(historyRef.current)
-    setHistory(historyRef.current)
+    const changed = next(historyRef.current)
+    /** Nothing changed, as when the template chosen is the one the page has, so there is nothing to save. */
+    if (changed === historyRef.current) return
+    historyRef.current = changed
+    setHistory(changed)
     autosaveRef.current?.changed()
   }
 

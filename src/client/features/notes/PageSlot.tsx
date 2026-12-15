@@ -150,7 +150,7 @@ export function PageSlot({
   const full = canvas.room !== undefined && isFull(canvas.room)
   return (
     <section ref={slotRef} aria-label={t`Page ${number}`} data-page-id={id} tabIndex={-1} className="outline-none">
-      <div className="mx-auto mb-2 flex max-w-[900px] flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="mx-auto mb-2 flex max-w-[900px] flex-wrap items-center justify-end gap-x-3 gap-y-1">
         <p className="mr-auto text-[13.5px] font-medium text-muted" data-testid="note-page-caption">
           <Trans>Page {number}</Trans>
         </p>
