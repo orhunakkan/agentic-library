@@ -89,8 +89,9 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
 
   const [highlight] = await raw<{ id: string }[]>`
     insert into highlights (user_id, book_slug, chapter, page, start_offset, end_offset, exact, prefix, suffix, color,
-      note, tags)
+      style, note, tags)
     values (${userId}, 'pride-and-prejudice', 'chapter-1', 1, 0, 9, ${`${mark} highlight`}, 'pre', 'suf', 'yellow',
+      'underline',
       ${`${mark} note`}, '{quotes}')
     returning id`
   const highlightId = highlight?.id ?? ''

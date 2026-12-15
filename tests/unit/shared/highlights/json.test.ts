@@ -49,12 +49,13 @@ const gone: ExportAllBook = {
 
 describe('highlightFields', () => {
   it('names a highlight as the API does, with absolute links, and nulls where the passage is gone', () => {
-    expect(highlightFields(highlight(), origin)).toEqual({
+    expect(highlightFields(highlight({ style: 'underline' }), origin)).toEqual({
       id: 'h1',
       text: 'A passage.',
       note: 'A note.',
       tags: ['quotes'],
       color: 'blue',
+      style: 'underline',
       chapterTitle: 'Chapter 3',
       label: 'Ch. 3 · p. 2',
       url: 'https://agenticlibrary.app/read/pride-and-prejudice/chapter-3/2#highlight-h1',

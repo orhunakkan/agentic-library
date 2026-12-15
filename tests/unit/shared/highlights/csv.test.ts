@@ -47,11 +47,13 @@ const rows = (csv: string) => csv.slice(1).split('\r\n').slice(0, -1)
 describe('toCsv', () => {
   it('starts with a byte order mark and a header row, and ends every row with CRLF', () => {
     const csv = toCsv([pride([highlight()])], { origin, now })
-    expect(csv.startsWith('\uFEFF"book_title","author","chapter","location","text","note","tags","color",')).toBe(true)
+    expect(
+      csv.startsWith('\uFEFF"book_title","author","chapter","location","text","note","tags","color","style",'),
+    ).toBe(true)
     expect(csv.endsWith('\r\n')).toBe(true)
     expect(rows(csv)).toEqual([
-      '"book_title","author","chapter","location","text","note","tags","color","created_at","updated_at","url","book"',
-      '"Pride and Prejudice","Jane Austen","Chapter 3","Ch. 3 · p. 2","A passage.","","","yellow","2026-11-04T10:00:00.000Z","2026-11-04T11:00:00.000Z","https://agenticlibrary.app/read/pride-and-prejudice/chapter-3/2#highlight-h1","pride-and-prejudice"',
+      '"book_title","author","chapter","location","text","note","tags","color","style","created_at","updated_at","url","book"',
+      '"Pride and Prejudice","Jane Austen","Chapter 3","Ch. 3 · p. 2","A passage.","","","yellow","fill","2026-11-04T10:00:00.000Z","2026-11-04T11:00:00.000Z","https://agenticlibrary.app/read/pride-and-prejudice/chapter-3/2#highlight-h1","pride-and-prejudice"',
     ])
   })
 
@@ -60,7 +62,7 @@ describe('toCsv', () => {
       origin,
       now,
     })
-    expect(csv).toContain(',"A passage.","She said, ""No.""\nThen left.","quotes café","yellow",')
+    expect(csv).toContain(',"A passage.","She said, ""No.""\nThen left.","quotes café","yellow","fill",')
   })
 
   it('puts an apostrophe before a field a spreadsheet would run as a formula', () => {
@@ -76,8 +78,13 @@ describe('toCsv', () => {
   it('leaves chapter, location and url empty for a passage no longer found', () => {
     const csv = toCsv([pride([highlight({ status: 'missing', place: null })])], { origin, now })
     expect(rows(csv)[1]).toBe(
-      '"Pride and Prejudice","Jane Austen","","","A passage.","","","yellow","2026-11-04T10:00:00.000Z","2026-11-04T11:00:00.000Z","","pride-and-prejudice"',
+      '"Pride and Prejudice","Jane Austen","","","A passage.","","","yellow","fill","2026-11-04T10:00:00.000Z","2026-11-04T11:00:00.000Z","","pride-and-prejudice"',
     )
+  })
+
+  it('says how each highlight is drawn, right after its colour', () => {
+    const csv = toCsv([pride([highlight({ color: 'pink', style: 'strikethrough' })])], { origin, now })
+    expect(rows(csv)[1]).toContain(',"pink","strikethrough","2026-11-04T10:00:00.000Z",')
   })
 
   it('lists highlights in reading order, and books in title order with removed books last', () => {

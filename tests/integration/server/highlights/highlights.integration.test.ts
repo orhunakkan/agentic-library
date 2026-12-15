@@ -1049,7 +1049,7 @@ describe('the endpoints', () => {
     const csv = await one.text()
     const [header, row, end] = csv.split('\r\n')
     expect(header).toBe(
-      '"book_title","author","chapter","location","text","note","tags","color","created_at","updated_at","url","book","citation"',
+      '"book_title","author","chapter","location","text","note","tags","color","style","created_at","updated_at","url","book","citation"',
     )
     expect(row).toMatch(/^"Pride and Prejudice","Jane Austen","Chapter 6","Ch\. 6 · p\. 2",/)
     expect(row).toContain(`,"'=SUM(A1)",`)

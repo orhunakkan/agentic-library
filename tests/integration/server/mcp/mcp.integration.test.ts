@@ -229,6 +229,7 @@ describe('the MCP server at /api/mcp', () => {
       await api(handleHighlights(get('/api/v1/highlights?book=pride-and-prejudice&limit=1', { bearer: token }))),
     )
     expect(first.items).toHaveLength(1)
+    expect(first.items[0]).toMatchObject({ color: 'yellow', style: 'fill' })
     const second = (await data(client, 'list_highlights', {
       book: 'pride-and-prejudice',
       limit: 1,

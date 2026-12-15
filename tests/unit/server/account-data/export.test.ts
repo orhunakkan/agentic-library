@@ -150,6 +150,7 @@ const rows = (): AccountRows => ({
       page: 1,
       text: 'It is a truth',
       color: 'yellow',
+      style: 'underline',
       note: 'A note',
       tags: ['stoicism', 'quotes'],
       createdAt: at(9),
@@ -163,6 +164,7 @@ const rows = (): AccountRows => ({
       page: 4,
       text: 'Old text',
       color: 'blue',
+      style: 'fill',
       note: null,
       tags: [],
       createdAt: at(11),
@@ -694,11 +696,16 @@ describe('toAccountExport', () => {
       'page',
       'text',
       'color',
+      'style',
       'note',
       'tags',
       'createdAt',
       'updatedAt',
       'review',
+    ])
+    expect(out.highlights.map((h) => [h.color, h.style])).toEqual([
+      ['yellow', 'underline'],
+      ['blue', 'fill'],
     ])
     expect(out.highlights.map((h) => h.tags)).toEqual([['stoicism', 'quotes'], []])
     expect(out.highlights.map((h) => h.review)).toEqual([

@@ -256,7 +256,7 @@ function paths(): Json {
     '/api/v1/highlights': {
       get: read(
         'listHighlights',
-        'The reader’s highlights with their notes and tags, oldest change first.',
+        'The reader’s highlights with their notes, tags, colours and styles, oldest change first.',
         'ApiHighlightList',
         {
           parameters: [

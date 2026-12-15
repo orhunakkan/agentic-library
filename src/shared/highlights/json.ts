@@ -13,6 +13,7 @@ export function highlightFields(view: HighlightView, origin: string): HighlightF
     note: view.note,
     tags: view.tags,
     color: view.color,
+    style: view.style,
     chapterTitle: view.place?.chapterTitle ?? null,
     label: view.place?.label ?? null,
     url: view.place ? `${origin}${view.place.href}` : null,

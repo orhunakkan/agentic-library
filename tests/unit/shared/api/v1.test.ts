@@ -44,6 +44,7 @@ const HIGHLIGHT = {
   note: null,
   tags: ['opening'],
   color: 'yellow',
+  style: 'underline',
   chapterTitle: 'Chapter 1',
   label: '1',
   url: URL_OF('/read/pride-and-prejudice/1'),
@@ -130,11 +131,12 @@ describe('the public API’s schemas', () => {
     expect(apiTokenListSchema.safeParse({ tokens: [{ ...TOKEN, ip: null }] }).success).toBe(false)
   })
 
-  it('refuse a missing field, a bad time, a relative link and a colour outside the palette', () => {
+  it('refuse a missing field, a bad time, a relative link and a colour or style outside its list', () => {
     const { cards: _, ...noCards } = BOOK
     expect(apiBookSchema.safeParse(noCards).success).toBe(false)
     expect(apiHighlightSchema.safeParse({ ...HIGHLIGHT, createdAt: 'yesterday' }).success).toBe(false)
     expect(apiNoteSchema.safeParse({ ...NOTE, url: '/account/notes/x' }).success).toBe(false)
     expect(apiHighlightSchema.safeParse({ ...HIGHLIGHT, color: 'orange' }).success).toBe(false)
+    expect(apiHighlightSchema.safeParse({ ...HIGHLIGHT, style: 'wavy' }).success).toBe(false)
   })
 })

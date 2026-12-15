@@ -275,7 +275,7 @@ export function folioServer(reader: McpReader): McpServer {
     {
       title: 'List highlights',
       description:
-        'The reader’s highlights, with their notes, colours and links to the page, oldest change first. Answers up to `limit` at a time; when `next` is not null, pass it as `cursor` for the next page.',
+        'The reader’s highlights, with their notes, colours, styles and links to the page, oldest change first. Answers up to `limit` at a time; when `next` is not null, pass it as `cursor` for the next page.',
       inputSchema: highlightsInput,
       annotations: READ_ONLY,
     },

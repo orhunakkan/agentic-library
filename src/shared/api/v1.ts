@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { privateBookSlug } from '../content/book-slug.ts'
 import { HIGHLIGHT_COLORS } from '../highlights/colors.ts'
+import { HIGHLIGHT_STYLES } from '../highlights/styles.ts'
 import { STROKE_WIDTHS } from '../notes/format.ts'
 import { MAX_PRESSURE } from '../notes/limits.ts'
 import { HIGHLIGHTER_COLORS, PEN_COLORS } from '../notes/palette.ts'
@@ -102,6 +103,9 @@ export const apiHighlightSchema = z.strictObject({
   note: z.string().nullable(),
   tags: z.array(z.string()).describe('Its tags, lower case, in the order the reader gave them.'),
   color: z.enum(HIGHLIGHT_COLORS),
+  style: z
+    .enum(HIGHLIGHT_STYLES)
+    .describe('How it is drawn in its colour: a fill behind the text, an underline, or a line through it.'),
   chapterTitle: z.string().nullable(),
   label: z.string().nullable().describe('The page label the reader sees, null when the passage can’t be found.'),
   url: link()

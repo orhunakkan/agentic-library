@@ -137,6 +137,8 @@ describe('GET /account/export', () => {
       expect.objectContaining({
         book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },
         text: 'ada-mark highlight',
+        color: 'yellow',
+        style: 'underline',
         note: 'ada-mark note',
         tags: ['quotes'],
         review: { dueAt: '2026-12-11T09:00:00.000Z', reviewedAt: '2026-12-08T09:00:00.000Z', retired: false },

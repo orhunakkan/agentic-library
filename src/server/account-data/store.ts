@@ -231,6 +231,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
         page: number
         exact: string
         color: string
+        style: string
         note: string | null
         tags: string[]
         created_at: Date
@@ -240,8 +241,8 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
         retired_at: Date | null
       }[]
     >`
-      select h.book_slug, h.user_book_id, h.chapter, h.page, h.exact, h.color, h.note, h.tags, h.created_at,
-        h.updated_at, r.due_at, r.reviewed_at, r.retired_at
+      select h.book_slug, h.user_book_id, h.chapter, h.page, h.exact, h.color, h.style, h.note, h.tags,
+        h.created_at, h.updated_at, r.due_at, r.reviewed_at, r.retired_at
       from highlights h left join highlight_reviews r on r.highlight_id = h.id
       where h.user_id = ${userId} order by h.created_at`,
     db<
@@ -704,6 +705,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       page: highlight.page,
       text: highlight.exact,
       color: highlight.color,
+      style: highlight.style,
       note: highlight.note,
       tags: highlight.tags,
       createdAt: highlight.created_at,

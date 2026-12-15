@@ -81,7 +81,7 @@ How to read the columns:
 
 | Table | What it holds | Personal | Kept | Deleting the account | In the download |
 | --- | --- | --- | --- | --- | --- |
-| `highlights` | Highlights: the passage, a little text either side, colour, note and tags | Yes | Until removed | Removed | Yes |
+| `highlights` | Highlights: the passage, a little text either side, colour, style, note and tags | Yes | Until removed | Removed | Yes |
 | `highlight_reviews` | The daily review's schedule for each highlight it has shown: when shown, when due, whether retired | Yes | Until the highlight is removed | Removed | Yes, with the highlights |
 | `daily_review_picks` | Which highlights today's daily review picked, and which are done | Yes | Replaced each day | Removed | No: today's picks only |
 | `repo_highlights` | Highlights in a GitHub repository's files: path, commit, passage, colour, note | Yes | Until removed, or the repository is | Removed | Yes |
