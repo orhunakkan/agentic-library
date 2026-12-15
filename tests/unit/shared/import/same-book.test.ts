@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { AUTHOR_MAX, TITLE_MAX } from '~/shared/import/blocks'
-import { comparable, parseDuplicateQuery, sameTitleAndAuthor, titleKey } from '~/shared/import/same-book'
+import { NO_DETAILS } from '~/shared/import/details'
+import {
+  comparable,
+  duplicateQuery,
+  parseDuplicateQuery,
+  sameTitleAndAuthor,
+  skipQuery,
+  titleKey,
+} from '~/shared/import/same-book'
 
 const PARTIAL = '0123456789abcdef0123456789abcdef'
 
@@ -16,6 +24,12 @@ describe('comparable', () => {
 
   it('reads an ampersand as "and"', () => {
     expect(comparable('Pride & Prejudice')).toBe('pride and prejudice')
+  })
+
+  it('tells C, C++ and C# apart', () => {
+    expect(comparable('C++ Primer Plus')).toBe('c plus plus primer plus')
+    expect(comparable('Programming in C#')).toBe('programming in c sharp')
+    expect(comparable('#Girlboss')).toBe('girlboss')
   })
 
   it('keeps the letters of other scripts', () => {
@@ -34,6 +48,7 @@ describe('titleKey', () => {
     expect(titleKey('A Room with a View')).toBe('room with a view')
     expect(titleKey('An Essay: On Man')).toBe('essay')
     expect(titleKey('Pride and Prejudice: Annotated')).toBe('pride and prejudice')
+    expect(titleKey('三体：黑暗森林')).toBe('三体')
   })
 
   it('keeps an article that is the whole title, and a word that only starts like one', () => {
@@ -61,6 +76,10 @@ describe('sameTitleAndAuthor', () => {
     expect(same(['Emma', 'Jane Austen'], ['Emma', 'Alexander McCall Smith'])).toBe(false)
   })
 
+  it('doesn’t match books on C and C++ by one author', () => {
+    expect(same(['C Primer Plus', 'Stephen Prata'], ['C++ Primer Plus', 'Stephen Prata'])).toBe(false)
+  })
+
   it('matches by title alone when either author is missing', () => {
     expect(same(['Emma', ''], ['Emma', 'Jane Austen'])).toBe(true)
     expect(same(['Emma', 'Jane Austen'], ['Emma', ' — '])).toBe(true)
@@ -77,6 +96,32 @@ describe('sameTitleAndAuthor', () => {
     expect(same([towers, tolkien], ['The Lord of the Rings: The Return of the King', tolkien])).toBe(false)
     expect(same([towers, tolkien], ['Lord of the Rings: the two towers', tolkien])).toBe(true)
     expect(same([towers, tolkien], ['The Lord of the Rings', tolkien])).toBe(true)
+  })
+})
+
+describe('what a file is checked by', () => {
+  const draft = { title: 'Emma', author: 'Jane Austen', details: { ...NO_DETAILS, isbn: '9780141439518' } }
+  const epub = { partialMd5: PARTIAL, nameMd5: PARTIAL, format: 'epub' as const }
+  const pdf = { ...epub, format: 'pdf' as const }
+  const all = { partialMd5: PARTIAL, isbn: '9780141439518', title: 'Emma', author: 'Jane Austen' }
+
+  it('is everything the file tells, on the review', () => {
+    expect(duplicateQuery(draft, epub)).toEqual(all)
+    expect(duplicateQuery(draft, pdf)).toEqual(all)
+    expect(duplicateQuery(draft, null)).toEqual({ ...all, partialMd5: null })
+  })
+
+  it('is the same in the queue for a file that names its book', () => {
+    expect(skipQuery(draft, epub)).toEqual(all)
+    expect(skipQuery(draft, null)).toEqual({ ...all, partialMd5: null })
+  })
+
+  it('leaves out a PDF’s ISBN in the queue, which the papers of one conference share', () => {
+    expect(skipQuery(draft, pdf)).toEqual({ ...all, isbn: null })
+  })
+
+  it('leaves out the title in the queue when the file names no author, as two files called "Notes" are two books', () => {
+    expect(skipQuery({ ...draft, author: ' ' }, epub)).toEqual({ ...all, title: '', author: ' ' })
   })
 })
 

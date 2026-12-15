@@ -49,7 +49,10 @@ export interface QueueSteps {
   /** The picture room left in the library when the queue starts; each saved book's pictures are taken off it. */
   imageBytesLeft: number
   read(file: File): Promise<QueueRead>
-  /** The book the reader already has of a file, or null; asked just before each save, so one queue's copies are found. */
+  /**
+   * The book the reader already has of a file, when it is sure enough to skip the file, or null. Asked just before each
+   * save, so two files of one book in one queue are found.
+   */
   duplicate(draft: DraftBook, koreader: KoreaderSource | null): Promise<Duplicate | null>
   prepare(draft: DraftBook, imageBytesLeft: number): Promise<PreparedDraft | { ok: false; problem: ChapterProblem }>
   book: PrivateBookSteps<Refusal<ImportProblem>>
@@ -87,9 +90,9 @@ const runnable = (item: QueueItem) => item.state.kind === 'waiting'
 
 /**
  * Imports the waiting files, and those held at the hourly limit, one after another, as they were read. A file that
- * can't be read or saved is refused and the next one starts, and a book the reader already has is skipped. The hourly limit holds the rest, with the time it lets
- * the next import through; the book limit refuses the rest. Stopping lets the book being saved finish and leaves
- * the rest waiting.
+ * can't be read or saved is refused and the next one starts, and a book the reader already has is skipped. The hourly
+ * limit holds the rest, with the time it lets the next import through; the book limit refuses the rest. Stopping lets
+ * the book being saved finish and leaves the rest waiting.
  */
 export async function runQueue(
   items: readonly QueueItem[],

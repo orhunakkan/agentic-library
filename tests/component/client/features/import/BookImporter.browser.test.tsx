@@ -1289,6 +1289,11 @@ describe('BookImporter', () => {
 
       await expect.element(summary).toHaveTextContent('2 of 2 imported')
       expect(sentPaths().filter((path) => path === '/account/books/new')).toHaveLength(2)
+      /** The PDF names no author, so its title alone isn't asked about: it would be skipped for any book called that. */
+      expect(asked()).toMatchObject([
+        { partialMd5: expect.any(String), isbn: null, title: '', author: '' },
+        { partialMd5: expect.any(String), isbn: '9780141439518', title: 'Field Notes', author: 'Ada Tester' },
+      ])
     }, 60_000)
 
     it('queues several files dropped together', async () => {

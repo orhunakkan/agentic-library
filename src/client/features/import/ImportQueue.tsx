@@ -41,7 +41,8 @@ function statusOf(state: QueueState): { icon: ReactNode; text: MessageDescriptor
 
 /**
  * The files a reader chose together, imported one after another: each with what is happening to it, a link to it once
- * imported, a link to the one they have when it is already in their library, or why it wasn't imported. The summary is a polite live region, so a screen reader hears each book as it lands.
+ * imported, a link to the one they have when it is already in their library, or why it wasn't imported. The summary is
+ * a polite live region, so a screen reader hears each book as it lands.
  */
 export function ImportQueue({
   items,

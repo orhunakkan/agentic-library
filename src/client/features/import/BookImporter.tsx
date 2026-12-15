@@ -46,7 +46,7 @@ import { isBadIsbn } from '~/shared/import/isbn'
 import { DESCRIPTION_MAX, MAX_BOOK_IMAGES, MAX_SOURCE_BYTES, MB, PUBLISHER_MAX } from '~/shared/import/limits'
 import type { PdfOverrides } from '~/shared/import/pdf/types'
 import type { RenderContext } from '~/shared/import/render'
-import type { Duplicate } from '~/shared/import/same-book'
+import { type Duplicate, duplicateQuery, skipQuery } from '~/shared/import/same-book'
 import { parseSeriesNumber, SERIES_MAX, SERIES_NUMBER_PATTERN, seriesNumberText } from '~/shared/import/series'
 import { fileSource, fileSourceOf, type KoreaderSource } from '~/shared/koreader/source'
 import type { InstanceLimits } from '~/shared/limits/limits'
@@ -192,7 +192,7 @@ export function BookImporter({
   /** Shows a file as read for review, and asks meanwhile whether the reader already has its book. */
   function startReview(pick: PickToken, read: Omit<Extract<Stage, { kind: 'review' }>, 'kind'>) {
     setStage({ kind: 'review', ...read })
-    void duplicateOf(read.draft, read.koreader ?? null).then((found) => {
+    void findDuplicate(duplicateQuery(read.draft, read.koreader ?? null)).then((found) => {
       if (picks.isCurrent(pick)) setDuplicate(found)
     })
   }
@@ -342,7 +342,7 @@ export function BookImporter({
       locale: i18n.locale,
       imageBytesLeft: Math.max(0, limits.userPictureBytes - imageBytesUsed),
       read: readForQueue,
-      duplicate: duplicateOf,
+      duplicate: (draft, koreader) => findDuplicate(skipQuery(draft, koreader)),
       prepare: (draft, left) => prepareDraft(draft, { imageBytesLeft: left }),
       book: BOOK_STEPS,
     }
@@ -560,10 +560,6 @@ export function BookImporter({
 
 /** Reads a Kindle book with mobi-open.ts, downloaded when one is first picked. It has no fingerprints: KOReader can't sync it. */
 const readKindleFile = async (file: File) => (await import('./mobi-open')).openMobi(file)
-
-/** The book the reader already has of a file as it was read, or null. */
-const duplicateOf = ({ title, author, details }: DraftBook, koreader: KoreaderSource | null) =>
-  findDuplicate({ partialMd5: koreader?.partialMd5 ?? null, isbn: details.isbn, title, author })
 
 /** Reads a file for the queue as the review would first read it, keeping a PDF open until its book is saved. */
 async function readForQueue(file: File): Promise<QueueRead> {
@@ -801,6 +797,7 @@ function Review({
   onCancel,
 }: ReviewProps) {
   const { t } = useLingui()
+  const duplicateId = useId()
   const [preview, setPreview] = useState<number | null>(null)
   const [cover, setCover] = useState<ReviewCover | null>(null)
   const words = useMemo(() => draft.chapters.map(chapterWords), [draft.chapters])
@@ -950,12 +947,12 @@ function Review({
         />
       )}
 
-      {duplicate && <DuplicateNotice id="import-duplicate" duplicate={duplicate} />}
+      {duplicate && <DuplicateNotice id={duplicateId} duplicate={duplicate} />}
 
       <div className="flex flex-wrap items-center gap-3">
         <Button
           disabled={busy || reading || draft.chapters.length === 0}
-          aria-describedby={duplicate ? 'import-duplicate' : undefined}
+          aria-describedby={duplicate ? duplicateId : undefined}
           data-testid="import-save"
         >
           {busy && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
