@@ -1,12 +1,15 @@
 import { msg, plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { createFileRoute, Link, useNavigate, useRouter } from '@tanstack/react-router'
-import { Headphones, ListFilter, Plus, Search, X } from 'lucide-react'
+import { CheckCheck, Headphones, ListChecks, ListFilter, Plus, Search, X } from 'lucide-react'
 import { type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
-import { BookCard } from '~/client/components/BookCard'
+import { BookCard, type SelectableCard } from '~/client/components/BookCard'
+import { Notice } from '~/client/features/account/ui'
 import { DailyReviewCard } from '~/client/features/daily-review/DailyReviewCard'
 import { primaryButton, secondaryButton } from '~/client/features/home/buttons'
+import { BULK_FORM_ID, BulkBar } from '~/client/features/library/BulkBar'
+import { bulkNotice } from '~/client/features/library/bulk-notice'
 import { ContinueReading } from '~/client/features/library/ContinueReading'
 import { emptyLibrary, libraryHeading, SIGNED_OUT_EMPTY } from '~/client/features/library/empty-state'
 import {
@@ -18,6 +21,7 @@ import {
 } from '~/client/features/library/filter'
 import {
   ANY_STATUS_LABEL,
+  bulkBackField,
   type FilterChip,
   LIBRARY_STATUS_FILTERS,
   LIBRARY_STATUS_LABELS,
@@ -27,13 +31,14 @@ import {
   librarySearch,
   libraryStats,
   privateShelfHref,
+  withoutOutcome,
 } from '~/client/features/library/library-view'
 import { ownShelfText } from '~/client/features/library/own-shelves'
 import { QUERY_MAX, queryOf, textForQuery } from '~/client/features/library/search-text'
 import { LIBRARY_SORTS, type LibrarySort, SORT_LABELS, sortShelfBooks } from '~/client/features/library/sort'
 import { readRecent } from '~/client/features/reader/continue-reading'
 import { LibraryStatsCard } from '~/client/features/reading-stats/LibraryStatsCard'
-import { RemovedBooks } from '~/client/features/removed-books/RemovedBooks'
+import { REMOVED_BOOKS_ID, RemovedBooks } from '~/client/features/removed-books/RemovedBooks'
 import { describeRules } from '~/client/features/shelves/rules-text'
 import { ShelfActions } from '~/client/features/shelves/ShelfActions'
 import { SmartShelfDialog } from '~/client/features/shelves/SmartShelfDialog'
@@ -42,6 +47,7 @@ import { type ShelvesApi, useShelves } from '~/client/features/shelves/use-shelv
 import { onSynced } from '~/client/features/sync/engine'
 import { cn } from '~/client/lib/cn'
 import { HUE_CLASSES } from '~/client/lib/hue-classes'
+import { useMounted } from '~/client/lib/use-mounted'
 import { getMyArticles, getMyRatings, getMyShelf, getReadingStatuses, getShelves } from '~/server/account-functions'
 import { getLibrary } from '~/server/functions'
 import type { Shelf } from '~/shared/content/library'
@@ -90,7 +96,9 @@ function LibraryPage() {
   const { t, i18n } = useLingui()
   const library = Route.useLoaderData()
   const signedIn = Route.useRouteContext().viewer !== null
-  const { q: urlQuery, filter: asked = 'all', sort = 'shelf', status: askedStatus } = Route.useSearch()
+  const urlSearch = Route.useSearch()
+  const { q: urlQuery, filter: asked = 'all', sort = 'shelf', status: askedStatus } = urlSearch
+  const selecting = signedIn && urlSearch.select === 1
   /** Signed out there are no statuses to filter by, so a status in the address is ignored. */
   const status = signedIn ? askedStatus : undefined
   const statuses = useStatuses(library.statuses, status)
@@ -142,8 +150,25 @@ function LibraryPage() {
     [library.collections],
   )
 
+  const shownSlugs = useMemo(() => new Set(shelves.flatMap((s) => s.books.map((b) => b.slug))), [shelves])
+  const [picked, setPicked] = usePickedBooks(selecting)
+  /** What a book's card needs to be ticked; a book on two shelves is ticked on both. */
+  const pick: PickBook | undefined = selecting
+    ? (slug) => ({
+        form: BULK_FORM_ID,
+        checked: picked.has(slug),
+        onChange: (checked) =>
+          setPicked((before) => {
+            const after = new Set(before)
+            if (checked) after.add(slug)
+            else after.delete(slug)
+            return after
+          }),
+      })
+    : undefined
+
   const setSearch = (next: LibrarySearch) =>
-    navigate({ search: (prev) => ({ ...prev, ...next }), replace: true, resetScroll: false })
+    navigate({ search: (prev) => ({ ...withoutOutcome(prev), ...next }), replace: true, resetScroll: false })
   const typed = (next: string) => {
     setText(next)
     setSearch({ q: queryOf(next) })
@@ -200,6 +225,10 @@ function LibraryPage() {
         <Trans>Books to read and listen to, free and in your browser. Search the shelves, or add your own.</Trans>
       </p>
 
+      {signedIn && (
+        <BulkNoticeLine search={urlSearch} shelves={readerShelves.shelves} removedAny={library.removed.length > 0} />
+      )}
+
       <FilterChips
         chips={chips}
         shelfChips={shelfChips}
@@ -211,6 +240,7 @@ function LibraryPage() {
         status={signedIn ? (status ?? null) : undefined}
         onStatus={(next) => setSearch({ status: next ?? undefined })}
         onNewSmart={signedIn ? () => setMakingSmart(true) : undefined}
+        selecting={signedIn && (selecting || allShelves.length > 0) ? selecting : undefined}
       />
       {makingSmart && (
         <SmartShelfDialog
@@ -258,6 +288,7 @@ function LibraryPage() {
                 readerShelf={pressedShelf}
                 api={readerShelves}
                 searching={deferredQuery.trim() !== ''}
+                pick={pick}
                 onDeleted={() => {
                   setSearch({ filter: undefined })
                   requestAnimationFrame(() => document.getElementById(ALL_CHIP_ID)?.focus())
@@ -272,13 +303,92 @@ function LibraryPage() {
               shelf={shelf}
               collection={privateHref ? t`Private` : collectionTitles.get(shelf.collectionSlug)}
               href={privateHref}
+              pick={pick}
             />
           )
         })
       )}
 
+      {selecting && (
+        <BulkBar
+          shelves={readerShelves.shelves.filter((s) => !isSmartShelf(s))}
+          picked={[...shownSlugs].filter((slug) => picked.has(slug)).length}
+          back={bulkBackField(urlSearch)}
+          onAll={() => setPicked((before) => new Set([...before, ...shownSlugs]))}
+        />
+      )}
+
       {browsing && <RemovedBooks books={library.removed} />}
     </main>
+  )
+}
+
+type PickBook = (slug: string) => SelectableCard
+
+/**
+ * The books ticked in select mode, by slug. Leaving it unticks them all. A box ticked in the server's page before the
+ * scripts ran, or put back by the browser's Back button, stays ticked through hydration, so it is read from the page.
+ */
+function usePickedBooks(selecting: boolean) {
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set())
+  useEffect(() => {
+    const ticked = selecting
+      ? document.querySelectorAll<HTMLInputElement>(`input[name="book"][form="${BULK_FORM_ID}"]:checked`)
+      : []
+    setPicked(new Set(Array.from(ticked, (box) => box.value)))
+  }, [selecting])
+  return [picked, setPicked] as const
+}
+
+/** What the last bulk action came to, with a link to Removed books once it has put a catalogue book there. */
+function BulkNoticeLine({
+  search,
+  shelves,
+  removedAny,
+}: {
+  search: LibrarySearch
+  shelves: readonly { id: string; name: string }[]
+  removedAny: boolean
+}) {
+  const { i18n } = useLingui()
+  const mounted = useMounted()
+  /** The server doesn't know the reader's zone, so it writes a time in UTC until the browser writes its own. */
+  const notice = bulkNotice(search, { shelves, i18n, timeZone: mounted ? undefined : 'UTC' })
+  if (!notice) return null
+  return (
+    <Notice kind={notice.kind} data-testid="library-bulk-notice">
+      {notice.text}
+      {search.done === 'remove' && removedAny && (
+        <>
+          {' '}
+          <AppLink
+            href={`/library#${REMOVED_BOOKS_ID}`}
+            data-testid="library-see-removed"
+            className="font-semibold underline"
+          >
+            <Trans>See removed books</Trans>
+          </AppLink>
+        </>
+      )}
+    </Notice>
+  )
+}
+
+/** Turns select mode on and off, at the same search: one link, so it keeps the focus when it changes. */
+function SelectLink({ selecting }: { selecting: boolean }) {
+  return (
+    <Link
+      from="/library/"
+      to="/library"
+      search={(prev) => ({ ...withoutOutcome(prev), select: selecting ? undefined : 1 })}
+      resetScroll={false}
+      activeOptions={{ exact: true, includeSearch: true }}
+      data-testid={selecting ? 'library-select-done' : 'library-select'}
+      className={cn(MENU_CLASS, 'inline-flex items-center gap-1.5')}
+    >
+      {selecting ? <CheckCheck className="size-4" aria-hidden /> : <ListChecks className="size-4" aria-hidden />}
+      {selecting ? <Trans>Done</Trans> : <Trans>Select</Trans>}
+    </Link>
   )
 }
 
@@ -462,6 +572,7 @@ function FilterChips({
   status,
   onStatus,
   onNewSmart,
+  selecting,
 }: {
   chips: FilterChip[]
   shelfChips: FilterChip[]
@@ -475,6 +586,8 @@ function FilterChips({
   onStatus: (status: LibraryStatusFilter | null) => void
   /** Opens the new smart shelf dialog; undefined leaves the button out, as for a visitor who is signed out. */
   onNewSmart: (() => void) | undefined
+  /** Whether books are being ticked; undefined leaves the link out, as signed out or with no books. */
+  selecting: boolean | undefined
 }) {
   const { t, i18n } = useLingui()
   const shownCount = formatCount(i18n.locale, shown)
@@ -548,6 +661,7 @@ function FilterChips({
             </select>
           </label>
         )}
+        {selecting !== undefined && <SelectLink selecting={selecting} />}
       </div>
       {(shelfChips.length > 0 || onNewSmart) && (
         <>
@@ -629,12 +743,14 @@ function ReaderShelfRow({
   readerShelf,
   api,
   searching,
+  pick,
   onDeleted,
 }: {
   shelf: Shelf
   readerShelf: ShelfItem
   api: ShelvesApi
   searching: boolean
+  pick: PickBook | undefined
   onDeleted: () => void
 }) {
   const { t, i18n } = useLingui()
@@ -646,6 +762,7 @@ function ReaderShelfRow({
       {({ heading, actions, notice }) => (
         <ShelfRow
           shelf={shelf}
+          pick={pick}
           collection={isSmartShelf(readerShelf) ? t`Smart shelf` : t`Your shelf`}
           heading={heading}
           actions={actions}
@@ -698,6 +815,7 @@ function ShelfRow({
   heading,
   actions,
   count,
+  pick,
   children,
 }: {
   shelf: Shelf
@@ -706,6 +824,8 @@ function ShelfRow({
   heading?: ReactNode
   actions?: ReactNode
   count?: string
+  /** In select mode, what each book's card needs to be ticked instead of opened. */
+  pick: PickBook | undefined
   children?: ReactNode
 }) {
   const { t } = useLingui()
@@ -760,7 +880,7 @@ function ShelfRow({
       <ul className="mt-4 grid grid-cols-2 gap-x-5 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]">
         {shelf.books.map((book) => (
           <li key={book.slug}>
-            <BookCard book={book} />
+            <BookCard book={book} selectable={pick?.(book.slug)} />
           </li>
         ))}
       </ul>

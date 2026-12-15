@@ -18,6 +18,9 @@ export const STALE_UPLOAD_HOURS = 24
 /** Books and audiobooks a reader can import in an hour, checked on the server and named in the importer. */
 export const IMPORTS_PER_HOUR = 10
 
+/** The most books a reader downloads as EPUB in an hour, one at a time or several in a ZIP. */
+export const BOOK_DOWNLOADS_PER_HOUR = 30
+
 export const MAX_COVER_BYTES = 512 * KB
 export const COVER_MAX_WIDTH = 600
 export const COVER_MAX_HEIGHT = 900

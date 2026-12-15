@@ -49,7 +49,7 @@ How to read the columns:
 
 | Table | What it holds | Personal | Kept | Deleting the account | In the download |
 | --- | --- | --- | --- | --- | --- |
-| `user_books` | Each private book, article and audiobook: title, author, details, series, an article's address, sizes, when imported and archived | Yes | Until removed | Removed | Yes (`privateBooks`), details only. The books themselves download as EPUB from each book's page |
+| `user_books` | Each private book, article and audiobook: title, author, details, series, an article's address, sizes, when imported and archived | Yes | Until removed | Removed | Yes (`privateBooks`), details only. The books themselves download as EPUB from each book's page, or several at once from the library |
 | `user_book_chapters` | A private book's text, page by page, with each chapter's title and word counts | Yes | With its book | Removed with the books | Chapter titles only |
 | `user_book_pages` | A private book's text as plain text, page by page, with its search index | Yes | With its book | Removed with the books | No: made from the book's text |
 | `user_book_covers` | A private book's cover image | Yes | With its book | Removed with the books | Its size and source only |
@@ -135,7 +135,7 @@ How to read the columns:
 ## Answering a reader's request
 
 - **A copy of their data**: the download on their account page. Their books download as EPUB from each book's page,
-  audiobooks from the files they uploaded.
+  or up to 30 at once from Select in the library, and audiobooks from the files they uploaded.
 - **Delete it**: deleting the account removes every row in the tables above, except that the activity log keeps the
   account's events, without the account or its username, until they're a year old, and a used invite, without the
   account. The logs age out in 14 days, and the backups in up to eight months.

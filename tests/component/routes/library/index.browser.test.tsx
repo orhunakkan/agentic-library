@@ -1,5 +1,5 @@
 import '~/client/styles/app.css'
-import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
+import { beforeEach, describe, expect, it, type MockInstance, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import type { SyncKind } from '~/client/features/sync/engine'
 import { Route } from '~/routes/library/index'
@@ -694,6 +694,261 @@ describe('the library’s daily review card', () => {
   })
 })
 
+describe('the library’s select mode', () => {
+  const OWN = privateBookSlug(BOOK_ID)
+  const DONE: ShelfView = {
+    id: '6f1c0000-0000-4000-8000-000000000003',
+    name: 'Done',
+    books: [],
+    rules: { statuses: ['finished'] },
+  }
+  const select = page.getByTestId('library-select')
+  const done = page.getByTestId('library-select-done')
+  const bar = page.getByTestId('library-bulk-bar')
+  const notice = page.getByTestId('library-bulk-notice')
+  const boxes = page.getByTestId('book-card-select')
+  const box = (name: RegExp) => page.getByRole('checkbox', { name })
+  const button = (name: string) => bar.getByRole('button', { name })
+
+  beforeEach(() => {
+    server.getMyShelf.mockResolvedValue(
+      myShelf([{ id: BOOK_ID, title: 'The Voyage Out', author: 'Virginia Woolf', cover: null }]),
+    )
+    server.getShelves.mockResolvedValue({ state: 'ready', shelves: [TO_READ, LATER, DONE] })
+  })
+
+  /** Stops the page's form from being sent, and gives what each button would have sent. */
+  function watchForm() {
+    const sent: { action: string; method: string; fields: [string, FormDataEntryValue][] }[] = []
+    const stop = (event: SubmitEvent) => {
+      event.preventDefault()
+      const form = event.target as HTMLFormElement
+      sent.push({
+        action: new URL(form.action).pathname,
+        method: form.method,
+        fields: [...new FormData(form, event.submitter)],
+      })
+    }
+    document.addEventListener('submit', stop)
+    onTestFinished(() => document.removeEventListener('submit', stop))
+    return sent
+  }
+
+  it('has no accessibility problems, with books ticked and a notice', async () => {
+    await openLibrary(SIGNED_IN, '?select=1&done=remove&count=1&skipped=0&kept=1')
+    await userEvent.click(box(/The Voyage Out/))
+    await expect.element(bar.getByText('1 selected')).toBeVisible()
+    await expect.element(notice).toBeVisible()
+    /** The buttons fade in as they are enabled, and a half-faded one fails on contrast. */
+    await Promise.all(document.getAnimations().map((animation) => animation.finished))
+    await expectNoAxeViolations()
+  })
+
+  it('isn’t offered to a visitor who is signed out, even from the address', async () => {
+    await openLibrary(SIGNED_OUT, '?select=1&error=invalid')
+    await expect.element(count).toHaveTextContent('Showing 6 books')
+    for (const part of [select, done, bar, notice, boxes]) expect(part.elements()).toHaveLength(0)
+  })
+
+  it('isn’t offered when there are no books', async () => {
+    server.getLibrary.mockResolvedValue(libraryOf(EMPTY_CATALOG))
+    server.getMyShelf.mockResolvedValue(null)
+    await openLibrary(SIGNED_IN)
+    await expect.element(page.getByText('Your library is empty.')).toBeVisible()
+    expect(select.query()).toBeNull()
+  })
+
+  it('opens from Select at the same search, with a checkbox for each book, and closes with Done', async () => {
+    const router = await openLibrary(SIGNED_IN, '?filter=classics&sort=title')
+    await expect.element(select).toHaveAttribute('href', '/library?filter=classics&sort=title&select=1')
+    expect(boxes.elements()).toHaveLength(0)
+    expect(bar.query()).toBeNull()
+    await userEvent.click(select)
+    await expect.element(bar).toBeVisible()
+    expect(router.state.location.search).toEqual({ filter: 'classics', sort: 'title', select: 1 })
+    await expect.element(box(/Walden/)).toBeVisible()
+    expect(page.getByRole('link', { name: /Walden/ }).elements()).toHaveLength(1)
+    await expect.element(done).toHaveFocus()
+    await expect.element(done).not.toHaveAttribute('aria-current')
+    await userEvent.click(box(/Walden/))
+    await userEvent.click(done)
+    await expect.element(bar).not.toBeInTheDocument()
+    expect(router.state.location.search).toEqual({ filter: 'classics', sort: 'title' })
+    await userEvent.click(select)
+    await expect.element(box(/Walden/)).not.toBeChecked()
+  })
+
+  it('counts the ticked books, and offers its actions only once there is one', async () => {
+    await openLibrary(SIGNED_IN, '?select=1')
+    await expect.element(bar.getByText('0 selected')).toBeVisible()
+    const actions = ['Add to shelf', 'Set status', 'Remove', 'Download EPUBs']
+    for (const name of actions) await expect.element(button(name)).toBeDisabled()
+    await userEvent.click(box(/Walden/))
+    await expect.element(bar.getByText('1 selected')).toBeVisible()
+    for (const name of actions) await expect.element(button(name)).toBeEnabled()
+    await userEvent.click(box(/Essays/))
+    await expect.element(bar.getByText('2 selected')).toBeVisible()
+    await userEvent.click(box(/Walden/))
+    await expect.element(bar.getByText('1 selected')).toBeVisible()
+  })
+
+  it('counts only ticked books the search shows, which are all it sends, and keeps the others ticked', async () => {
+    const sent = watchForm()
+    await openLibrary(SIGNED_IN, '?select=1')
+    await userEvent.click(box(/Walden/))
+    await userEvent.click(box(/Essays/))
+    await userEvent.fill(search, 'essays')
+    await expect.element(bar.getByText('1 selected')).toBeVisible()
+    await userEvent.click(button('Download EPUBs'))
+    expect(sent[0]?.fields.filter(([name]) => name === 'book')).toEqual([['book', 'essays']])
+    await userEvent.click(page.getByRole('button', { name: 'Clear' }))
+    await expect.element(bar.getByText('2 selected')).toBeVisible()
+    await expect.element(box(/Walden/)).toBeChecked()
+  })
+
+  it('ticks every book shown with Select all shown', async () => {
+    await openLibrary(SIGNED_IN, '?select=1')
+    await userEvent.click(bar.getByRole('button', { name: 'Select all shown' }))
+    await expect.element(bar.getByText('7 selected')).toBeVisible()
+    for (const each of boxes.all()) await expect.element(each).toBeChecked()
+  })
+
+  it('keeps ticks made before the page’s scripts ran', async () => {
+    await openLibrary(SIGNED_IN)
+    /** Stands in for a box ticked in the server's page, which hydration leaves as it is. */
+    const early = document.createElement('input')
+    Object.assign(early, { type: 'checkbox', name: 'book', value: 'walden', checked: true })
+    early.setAttribute('form', 'library-bulk')
+    document.body.append(early)
+    onTestFinished(() => early.remove())
+    await userEvent.click(select)
+    await expect.element(bar.getByText('1 selected')).toBeVisible()
+    await expect.element(box(/Walden/)).toBeChecked()
+  })
+
+  it('holds its actions back past 200 books', async () => {
+    const ids = Array.from({ length: 201 }, (_, i) => `1b7a1c3e-5d4f-4a2b-9c8d-${String(i).padStart(12, '0')}`)
+    server.getLibrary.mockResolvedValue(libraryOf(EMPTY_CATALOG))
+    server.getMyShelf.mockResolvedValue(
+      myShelf(ids.map((id, i) => ({ id, title: `Book ${i}`, author: 'Ada', cover: null }))),
+    )
+    await openLibrary(SIGNED_IN, '?select=1')
+    await userEvent.click(bar.getByRole('button', { name: 'Select all shown' }))
+    await expect.element(bar.getByText('201 selected. Choose 200 at most.')).toBeVisible()
+    await expect.element(button('Remove')).toBeDisabled()
+  })
+
+  it('sends the ticked books, the pressed action and the page’s search', async () => {
+    const sent = watchForm()
+    await openLibrary(SIGNED_IN, '?select=1&sort=title&done=shelve&count=1')
+    await userEvent.click(box(/The Voyage Out/))
+    await userEvent.click(box(/Walden/))
+    await userEvent.selectOptions(bar.getByRole('combobox', { name: 'Shelf' }), 'To read')
+    await userEvent.selectOptions(bar.getByRole('combobox', { name: 'Status' }), 'No status')
+    await userEvent.click(button('Add to shelf'))
+    await userEvent.click(button('Set status'))
+    await userEvent.click(bar.getByRole('checkbox', { name: 'Also delete my own books for good' }))
+    await userEvent.click(button('Remove'))
+    await userEvent.click(button('Download EPUBs'))
+    expect(sent.map(({ action, method }) => [action, method])).toEqual(Array(4).fill(['/account/library/bulk', 'post']))
+    const common = { back: '?sort=title', shelf: TO_READ.id, status: 'none' }
+    expect(sent.map(({ fields }) => Object.fromEntries(fields.filter(([name]) => name !== 'book')))).toEqual([
+      { ...common, intent: 'shelve' },
+      { ...common, intent: 'status' },
+      { ...common, intent: 'remove', 'delete-own': 'on' },
+      { ...common, intent: 'download', 'delete-own': 'on' },
+    ])
+    for (const { fields } of sent)
+      expect(fields.filter(([name]) => name === 'book').map(([, value]) => value)).toEqual([OWN, 'walden'])
+  })
+
+  it('does nothing when Enter is pressed on a checkbox, rather than the first action', async () => {
+    const sent = watchForm()
+    await openLibrary(SIGNED_IN, '?select=1')
+    await userEvent.click(box(/Walden/))
+    await userEvent.keyboard('{Enter}')
+    await userEvent.click(bar.getByRole('checkbox', { name: 'Also delete my own books for good' }))
+    await userEvent.keyboard('{Enter}')
+    expect(sent).toEqual([])
+    await expect.element(box(/Walden/)).toBeChecked()
+  })
+
+  it('offers only shelves the reader fills, and says how to make one when there are none', async () => {
+    await openLibrary(SIGNED_IN, '?select=1')
+    const options = bar.getByRole('combobox', { name: 'Shelf' }).getByRole('option')
+    expect(options.elements().map((option) => option.textContent)).toEqual(['Later', 'To read'])
+  })
+
+  it('has no shelf menu for a reader with no shelf to fill', async () => {
+    server.getShelves.mockResolvedValue({ state: 'ready', shelves: [DONE] })
+    await openLibrary(SIGNED_IN, '?select=1')
+    await expect.element(button('Set status')).toBeVisible()
+    expect(bar.getByRole('combobox', { name: 'Shelf' }).query()).toBeNull()
+    expect(button('Add to shelf').query()).toBeNull()
+  })
+
+  it('works on a shelf the reader pressed, beside its own rename form', async () => {
+    const sent = watchForm()
+    await openLibrary(SIGNED_IN, `?select=1&filter=${shelfFilter(TO_READ.id)}`)
+    await userEvent.click(page.getByTestId('shelf-rename'))
+    await expect.element(page.getByTestId('shelf-rename-input')).toBeVisible()
+    await userEvent.click(box(/Walden/))
+    await userEvent.click(button('Remove'))
+    expect(sent.map(({ action }) => action)).toEqual(['/account/library/bulk'])
+  })
+
+  describe('its notice', () => {
+    const NOTICES: [string, string, string][] = [
+      ['shelve', `done=shelve&count=4&skipped=0&shelf=${TO_READ.id}`, 'Added 4 books to To read.'],
+      ['status', 'done=status&count=3&skipped=1&set=finished', 'Set 3 books to Finished. 1 skipped.'],
+      ['too many', 'error=too-many', 'A download holds 30 books at most. Tick fewer and try again.'],
+    ]
+
+    it.each(NOTICES)('says what happened: %s', async (_name, query, text) => {
+      await openLibrary(SIGNED_IN, `?select=1&${query}`)
+      await expect.element(notice).toHaveTextContent(text)
+      await expect.element(notice).toHaveRole('status')
+    })
+
+    it('shows a form that failed outright, with no select mode in the address', async () => {
+      await openLibrary(SIGNED_IN, '?error=unavailable')
+      await expect
+        .element(notice)
+        .toHaveTextContent(
+          'Something went wrong, and some of the books may not have changed. Check them, then try again.',
+        )
+      expect(bar.query()).toBeNull()
+    })
+
+    it('points to Removed books once a catalogue book is there', async () => {
+      server.getLibrary.mockResolvedValue(libraryOf(fixtureCatalog, ['meditations']))
+      await openLibrary(SIGNED_IN, '?select=1&done=remove&count=1&skipped=0&kept=0')
+      await expect.element(notice).toHaveTextContent('Removed 1 book. See removed books')
+      await expect
+        .element(notice.getByRole('link', { name: 'See removed books' }))
+        .toHaveAttribute('href', '/library#removed-books')
+    })
+
+    it('says when downloads can start again, in the reader’s own time', async () => {
+      const retry = '2026-12-15T10:05:00.000Z'
+      const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }).format(new Date(retry))
+      await openLibrary(SIGNED_IN, `?select=1&error=rate&retry=${encodeURIComponent(retry)}`)
+      await expect
+        .element(notice)
+        .toHaveTextContent(`You can download 30 books an hour, and these don’t all fit. Try again after ${time}.`)
+    })
+
+    it('goes once the reader searches, filters or leaves select mode', async () => {
+      const router = await openLibrary(SIGNED_IN, '?select=1&done=status&count=3&skipped=1&set=finished')
+      await expect.element(notice).toBeVisible()
+      await expect.element(done).toHaveAttribute('href', '/library')
+      await userEvent.click(chip('Classics of Wisdom'))
+      await expect.element(notice).not.toBeInTheDocument()
+      expect(router.state.location.search).toEqual({ select: 1, filter: 'classics' })
+    })
+  })
+})
+
 describe('the library page’s text', () => {
   /** How a state writes its data: as it is in English, accented in the pseudo-locale, so data is never plain A to Z. */
   type Data = (text: string) => string
@@ -861,6 +1116,16 @@ describe('the library page’s text', () => {
         query: `?filter=${shelfFilter(SMART.id)}`,
         act: () => userEvent.click(page.getByTestId('smart-shelf-edit')),
         ready: 'smart-shelf-dialog',
+      },
+    ],
+    [
+      'choosing books',
+      {
+        context: SIGNED_IN,
+        setup: everything,
+        query: '?select=1&done=remove&count=1&skipped=1&kept=2',
+        act: () => userEvent.click(page.getByTestId('book-card-select').first()),
+        ready: 'library-bulk-bar',
       },
     ],
     ['a search with no results', { context: SIGNED_OUT, query: '?q=zzz', ready: 'library-no-results' }],

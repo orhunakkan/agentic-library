@@ -376,6 +376,14 @@ msgstr "{count, plural, one {# stroke copied} other {# strokes copied}}"
 msgid "{count, plural, one {# stroke selected} other {# strokes selected}}"
 msgstr "{count, plural, one {# stroke selected} other {# strokes selected}}"
 
+#: src/client/features/library/bulk-notice.ts
+msgid "{count, plural, one {Added {books} book to {name}.} other {Added {books} books to {name}.}}"
+msgstr "{count, plural, one {Added {books} book to {name}.} other {Added {books} books to {name}.}}"
+
+#: src/client/features/library/bulk-notice.ts
+msgid "{count, plural, one {Added {books} book to your shelf.} other {Added {books} books to your shelf.}}"
+msgstr "{count, plural, one {Added {books} book to your shelf.} other {Added {books} books to your shelf.}}"
+
 #: src/client/features/book-details/book-facts.ts
 msgid "{count, plural, one {File} other {Files}}"
 msgstr "{count, plural, one {File} other {Files}}"
@@ -392,6 +400,10 @@ msgstr "{count, plural, one {No success in a minute} other {No success in {span}
 msgid "{count, plural, one {No success in an hour} other {No success in {span} hours}}"
 msgstr "{count, plural, one {No success in an hour} other {No success in {span} hours}}"
 
+#: src/client/features/library/bulk-notice.ts
+msgid "{count, plural, one {Removed {books} book.} other {Removed {books} books.}}"
+msgstr "{count, plural, one {Removed {books} book.} other {Removed {books} books.}}"
+
 #: src/client/features/admin/task-text.ts
 msgid "{count, plural, one {Runs every hour.} other {Runs every {span} hours.}}"
 msgstr "{count, plural, one {Runs every hour.} other {Runs every {span} hours.}}"
@@ -399,6 +411,10 @@ msgstr "{count, plural, one {Runs every hour.} other {Runs every {span} hours.}}
 #: src/client/features/admin/task-text.ts
 msgid "{count, plural, one {Runs every minute.} other {Runs every {span} minutes.}}"
 msgstr "{count, plural, one {Runs every minute.} other {Runs every {span} minutes.}}"
+
+#: src/client/features/library/bulk-notice.ts
+msgid "{count, plural, one {Set {books} book to {status}.} other {Set {books} books to {status}.}}"
+msgstr "{count, plural, one {Set {books} book to {status}.} other {Set {books} books to {status}.}}"
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "{count, plural, one {This file shows # picture from other sites. Showing them lets those sites see your visit.} other {This file shows # pictures from other sites. Showing them lets those sites see your visit.}}"
@@ -556,6 +572,10 @@ msgstr "{imported} of {total} imported"
 #: src/client/features/import/ImportQueue.tsx
 msgid "{imported} of {total} imported, {duplicates} already in your library"
 msgstr "{imported} of {total} imported, {duplicates} already in your library"
+
+#: src/client/features/library/bulk-notice.ts
+msgid "{kept, plural, one {{keptBooks} of your own books was kept; tick “Also delete my own books for good” to delete it.} other {{keptBooks} of your own books were kept; tick “Also delete my own books for good” to delete them.}}"
+msgstr "{kept, plural, one {{keptBooks} of your own books was kept; tick “Also delete my own books for good” to delete it.} other {{keptBooks} of your own books were kept; tick “Also delete my own books for good” to delete them.}}"
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "{kilobytes, plural, other {# KB}}"
@@ -827,6 +847,14 @@ msgstr "{seconds, plural, one {Stopped after # second. A loop or a timer may nev
 msgid "{seconds} s"
 msgstr "{seconds} s"
 
+#: src/client/features/library/BulkBar.tsx
+msgid "{selected} selected"
+msgstr "{selected} selected"
+
+#: src/client/features/library/BulkBar.tsx
+msgid "{selected} selected. Choose {MAX_BULK_BOOKS} at most."
+msgstr "{selected} selected. Choose {MAX_BULK_BOOKS} at most."
+
 #: src/client/features/account/account-messages.ts
 msgid "{sent, plural, one {# highlight sent to Readwise, last {last}.} other {# highlights sent to Readwise, last {last}.}}"
 msgstr "{sent, plural, one {# highlight sent to Readwise, last {last}.} other {# highlights sent to Readwise, last {last}.}}"
@@ -870,6 +898,10 @@ msgstr "{size} of {limit} of audiobooks"
 #: src/client/features/account/storage-text.ts
 msgid "{size} of {limit} of pictures"
 msgstr "{size} of {limit} of pictures"
+
+#: src/client/features/library/bulk-notice.ts
+msgid "{skippedBooks} skipped."
+msgstr "{skippedBooks} skipped."
 
 #: src/client/features/shelves/rules-text.ts
 msgid "{stars, plural, one {# star or more} other {# stars or more}}"
@@ -1138,6 +1170,10 @@ msgstr "A day already under way keeps its highlights; a new number counts from t
 #: src/client/features/book-details/page-notices.ts
 msgid "a description"
 msgstr "a description"
+
+#: src/client/features/library/bulk-notice.ts
+msgid "A download holds {downloads} books at most. Tick fewer and try again."
+msgstr "A download holds {downloads} books at most. Tick fewer and try again."
 
 #: src/client/features/feeds/FollowFeedForm.tsx
 msgid "A feed’s address, or a site’s that links to one."
@@ -1408,6 +1444,7 @@ msgstr "Add to queue"
 msgid "Add to queue {name}"
 msgstr "Add to queue {name}"
 
+#: src/client/features/library/BulkBar.tsx
 #: src/client/features/shelves/AddToShelf.tsx
 msgid "Add to shelf"
 msgstr "Add to shelf"
@@ -1522,6 +1559,10 @@ msgstr "Already saved"
 #: src/client/features/github-repos/repo-messages.ts
 msgid "Already up to date."
 msgstr "Already up to date."
+
+#: src/client/features/library/BulkBar.tsx
+msgid "Also delete my own books for good"
+msgstr "Also delete my own books for good"
 
 #: src/routes/privacy.tsx
 msgid "an activity log of events such as signing in, changing your password or address, importing a book or asking a question, with the IP address, for a year. It records counts and outcomes, never your text, a book’s contents or a password. The one exception is a book removed after a legal notice, described below. The site’s admins and auditors can look through this log, by account, event, IP address and date, on an Activity page, and download it; each download is recorded in the log too;"
@@ -3525,6 +3566,7 @@ msgstr "Don’t use your username."
 
 #: src/client/features/admin/PasswordPanel.tsx
 #: src/client/features/install/InstallButton.tsx
+#: src/routes/library/index.tsx
 msgid "Done"
 msgstr "Done"
 
@@ -3562,6 +3604,10 @@ msgstr "Download as CSV"
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Download as EPUB"
 msgstr "Download as EPUB"
+
+#: src/client/features/library/BulkBar.tsx
+msgid "Download EPUBs"
+msgstr "Download EPUBs"
 
 #: src/client/features/github-repos/repo-messages.ts
 #: src/client/features/offline/DownloadButton.tsx
@@ -6327,6 +6373,10 @@ msgstr "No words yet. Select a word in a book and look it up in the dictionary."
 msgid "None"
 msgstr "None"
 
+#: src/client/features/library/bulk-notice.ts
+msgid "None of those books can be downloaded. Only the books and articles you added yourself can, and not audiobooks."
+msgstr "None of those books can be downloaded. Only the books and articles you added yourself can, and not audiobooks."
+
 #. Line spacing between compact and relaxed
 #. Page width between narrow and wide
 #: src/client/features/home/previews-shelf.tsx
@@ -6452,6 +6502,10 @@ msgstr "Notes you write and draw by hand, with a pen or a mouse, on up to 50 pag
 msgid "Nothing archived yet. Archive an article when you’re done with it."
 msgstr "Nothing archived yet. Archive an article when you’re done with it."
 
+#: src/client/features/library/bulk-notice.ts
+msgid "Nothing changed. Tick from 1 to {MAX_BULK_BOOKS} books, then choose what to do with them."
+msgstr "Nothing changed. Tick from 1 to {MAX_BULK_BOOKS} books, then choose what to do with them."
+
 #: src/client/features/flashcards/dates.ts
 msgid "Nothing due. Next card due on {day}."
 msgstr "Nothing due. Next card due on {day}."
@@ -6491,6 +6545,14 @@ msgstr "Nothing to highlight yet"
 #: src/routes/share.tsx
 msgid "Nothing to save"
 msgstr "Nothing to save"
+
+#: src/client/features/library/bulk-notice.ts
+msgid "Nothing was added. That shelf is gone."
+msgstr "Nothing was added. That shelf is gone."
+
+#: src/client/features/library/bulk-notice.ts
+msgid "Nothing was added. Your shelves hold {MAX_SHELF_BOOKS_PER_USER} books at most, and these don’t all fit."
+msgstr "Nothing was added. Your shelves hold {MAX_SHELF_BOOKS_PER_USER} books at most, and these don’t all fit."
 
 #: src/client/features/account/account-messages.ts
 msgid "Nothing was waiting to go to Readwise."
@@ -7713,6 +7775,7 @@ msgid "Remind me what the book has said about …"
 msgstr "Remind me what the book has said about …"
 
 #: src/client/features/github-repos/ReposPage.tsx
+#: src/client/features/library/BulkBar.tsx
 #: src/client/features/listen-queue/UpNext.tsx
 #: src/client/features/lookup/LookupCard.tsx
 #: src/client/features/offline/DeviceDownloads.tsx
@@ -8408,6 +8471,7 @@ msgid "See it in Wiktionary and Wikipedia, or have the AI translate it or explai
 msgstr "See it in Wiktionary and Wikipedia, or have the AI translate it or explain it in context."
 
 #: src/routes/library/$series/index.tsx
+#: src/routes/library/index.tsx
 msgid "See removed books"
 msgstr "See removed books"
 
@@ -8424,6 +8488,7 @@ msgid "See your {current} in reading"
 msgstr "See your {current} in reading"
 
 #: src/client/features/notes/Toolbar.tsx
+#: src/routes/library/index.tsx
 msgid "Select"
 msgstr "Select"
 
@@ -8439,6 +8504,10 @@ msgstr "Select all"
 msgid "Select all on page {number}"
 msgstr "Select all on page {number}"
 
+#: src/client/features/library/BulkBar.tsx
+msgid "Select all shown"
+msgstr "Select all shown"
+
 #: src/client/features/highlights/SelectionToolbar.tsx
 msgid "Select less than about a page to highlight it"
 msgstr "Select less than about a page to highlight it"
@@ -8446,6 +8515,10 @@ msgstr "Select less than about a page to highlight it"
 #: src/client/features/highlights/HighlightsTab.tsx
 msgid "Select text on the page to highlight it or add a note."
 msgstr "Select text on the page to highlight it or add a note."
+
+#: src/client/features/library/BulkBar.tsx
+msgid "Selected books"
+msgstr "Selected books"
 
 #: src/client/features/notes/SelectionBox.tsx
 msgid "Selection"
@@ -8556,6 +8629,10 @@ msgstr "Set a daily goal, keep your streak going, and see the books you finished
 msgid "Set password"
 msgstr "Set password"
 
+#: src/client/features/library/BulkBar.tsx
+msgid "Set status"
+msgstr "Set status"
+
 #: src/client/features/reader/Reader.tsx
 msgid "Settings"
 msgstr "Settings"
@@ -8582,6 +8659,10 @@ msgstr "Share as image<0> of this highlight</0>"
 #: src/client/features/reading-stats/YearImage.tsx
 msgid "Share image"
 msgstr "Share image"
+
+#: src/client/features/library/BulkBar.tsx
+msgid "Shelf"
+msgstr "Shelf"
 
 #: src/client/features/shelves/ShelfActions.tsx
 msgid "Shelf name"
@@ -8917,6 +8998,10 @@ msgstr "Something went wrong while it was imported."
 msgid "Something went wrong while saving. Try again in a few minutes."
 msgstr "Something went wrong while saving. Try again in a few minutes."
 
+#: src/client/features/library/bulk-notice.ts
+msgid "Something went wrong, and some of the books may not have changed. Check them, then try again."
+msgstr "Something went wrong, and some of the books may not have changed. Check them, then try again."
+
 #: src/client/features/account/account-messages.ts
 #: src/client/features/admin/admin-client.ts
 #: src/client/features/articles/ArticlesPage.tsx
@@ -9043,6 +9128,7 @@ msgid "Stats"
 msgstr "Stats"
 
 #: src/client/features/admin/UsersList.tsx
+#: src/client/features/library/BulkBar.tsx
 #: src/client/features/reading-status/status-text.ts
 #: src/client/features/shelves/SmartShelfDialog.tsx
 #: src/routes/library/index.tsx
@@ -11282,6 +11368,14 @@ msgstr "You can also email a book file to your Folio address. Get one on <0>Arti
 #: src/routes/terms.tsx
 msgid "You can delete your account at any time, from your account page. Folio may close an account that breaks these terms. Where it can, Folio says why first and gives you time to download your data, but not for illegal content."
 msgstr "You can delete your account at any time, from your account page. Folio may close an account that breaks these terms. Where it can, Folio says why first and gives you time to download your data, but not for illegal content."
+
+#: src/client/features/library/bulk-notice.ts
+msgid "You can download {downloads} books an hour, and these don’t all fit. Try again after {time}."
+msgstr "You can download {downloads} books an hour, and these don’t all fit. Try again after {time}."
+
+#: src/client/features/library/bulk-notice.ts
+msgid "You can download {downloads} books an hour, and these don’t all fit. Try again later."
+msgstr "You can download {downloads} books an hour, and these don’t all fit. Try again later."
 
 #: src/client/features/shelves/shelf-list.ts
 msgid "You can have up to {MAX_SHELVES_PER_USER, plural, other {# shelves}}."

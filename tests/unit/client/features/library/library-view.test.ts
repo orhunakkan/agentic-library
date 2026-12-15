@@ -2,6 +2,7 @@ import { defaultParseSearch } from '@tanstack/react-router'
 import { describe, expect, it } from 'vitest'
 import {
   ANY_STATUS_LABEL,
+  bulkBackField,
   LIBRARY_STATUS_FILTERS,
   LIBRARY_STATUS_LABELS,
   libraryChips,
@@ -9,7 +10,9 @@ import {
   libraryStats,
   privateShelfHref,
   seriesHref,
+  withoutOutcome,
 } from '~/client/features/library/library-view'
+import { bulkBack } from '~/shared/library/bulk'
 import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
 const english = testI18n('en')
@@ -73,6 +76,83 @@ describe('librarySearch', () => {
 
   it('cuts a long search to the box’s limit', () => {
     expect(librarySearch({ q: 'a'.repeat(QUERY_MAX + 5) }).q).toBe('a'.repeat(QUERY_MAX))
+  })
+})
+
+describe('librarySearch in select mode', () => {
+  const SHELF = '6f1c0000-0000-4000-8000-000000000001'
+  /** The search as the router reads it from an address, then as the page checks it. */
+  const searchAt = (query: string) => librarySearch(defaultParseSearch(query))
+
+  it('is on for select=1, as a number or text, and off for anything else', () => {
+    expect(searchAt('?select=1').select).toBe(1)
+    expect(librarySearch({ select: '1' }).select).toBe(1)
+    for (const select of ['true', '0', '2', 'yes']) expect(searchAt(`?select=${select}`).select).toBeUndefined()
+  })
+
+  it('reads what a bulk action came to, as the server writes it', () => {
+    expect(searchAt(`?select=1&done=shelve&count=4&skipped=2&shelf=${SHELF}`)).toEqual({
+      select: 1,
+      done: 'shelve',
+      count: 4,
+      skipped: 2,
+      shelf: SHELF,
+    })
+    expect(searchAt('?done=status&count=1&skipped=0&set=none')).toEqual({
+      done: 'status',
+      count: 1,
+      skipped: 0,
+      set: 'none',
+    })
+    expect(searchAt('?done=remove&count=200&skipped=0&kept=3')).toMatchObject({ count: 200, kept: 3 })
+    expect(librarySearch({ count: '7' }).count).toBe(7)
+  })
+
+  it('reads why one was refused, and when downloads start again', () => {
+    for (const error of ['invalid', 'limit', 'missing', 'no-epubs', 'too-many', 'rate', 'unavailable'])
+      expect(searchAt(`?error=${error}`).error).toBe(error)
+    expect(searchAt('?error=rate&retry=2026-12-15T10%3A05%3A00.000Z')).toEqual({
+      error: 'rate',
+      retry: '2026-12-15T10:05:00.000Z',
+    })
+  })
+
+  it('drops values no bulk action gives', () => {
+    const made = librarySearch({
+      select: true,
+      done: 'burn',
+      error: 'oops',
+      count: 201,
+      skipped: -1,
+      kept: 1.5,
+      shelf: 'poetry',
+      set: 'abandoned',
+      retry: 'soon',
+    })
+    expect(Object.values(made).filter((value) => value !== undefined)).toEqual([])
+    expect(librarySearch({ count: '', skipped: '1e1', kept: [2], retry: '1', set: null })).toEqual({})
+  })
+})
+
+describe('withoutOutcome', () => {
+  it('takes off what a bulk action came to, and keeps the search and select mode', () => {
+    const search = { q: 'sea', select: 1, done: 'shelve', count: 1, skipped: 0, kept: 0 } as const
+    expect(withoutOutcome({ ...search, shelf: 'x', set: 'none', error: 'rate', retry: 'x' })).toEqual({
+      q: 'sea',
+      select: 1,
+    })
+  })
+})
+
+describe('bulkBackField', () => {
+  it('writes the search, filter, sort and status as the address has them, and nothing else', () => {
+    const field = bulkBackField({ q: '1984', filter: 'audio', sort: 'title', status: 'none', select: 1, count: 3 })
+    expect(field).toBe('?q=%221984%22&filter=audio&sort=title&status=none')
+    expect(bulkBack(field)).toEqual({ q: '1984', filter: 'audio', sort: 'title', status: 'none' })
+  })
+
+  it('is empty when there is no search', () => {
+    expect(bulkBackField({ select: 1 })).toBe('')
   })
 })
 
