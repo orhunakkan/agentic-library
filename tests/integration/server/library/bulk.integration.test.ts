@@ -2,20 +2,24 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { defaultParseSearch } from '@tanstack/react-router'
-import { afterAll, beforeEach, describe, expect } from 'vitest'
+import { afterAll, beforeEach, describe, expect, vi } from 'vitest'
 import { bookDir, makeBookDir } from '~/server/audiobooks/files'
 import { refFor } from '~/server/books/ref'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { handleLibraryBulk } from '~/server/library/bulk'
+import { BOOK_DOWNLOAD_LIMIT } from '~/server/rate-limit'
 import { getStatus } from '~/server/reading-status/store'
 import { listRemoved } from '~/server/removed-books/store'
 import { createShelf, listShelves } from '~/server/shelves/store'
 import { privateBookSlug } from '~/shared/content/book-slug'
+import { readEpub } from '~/shared/import/epub'
+import { readZip } from '~/shared/import/zip'
 import { MAX_SHELF_BOOKS_PER_USER, shelfNameKey } from '~/shared/shelves/shelves'
 import type { SmartRules } from '~/shared/shelves/smart-rules'
 import { readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
+import { spend } from '../../../support/server/quota'
 import { signedInReader } from '../../../support/server/users'
 
 const db = () => getDb()
@@ -197,5 +201,107 @@ describe('removing', () => {
     expect(existsSync(bookDir(audiobooks, user.id, heard))).toBe(false)
     expect((await deletions(user.id)).map((row) => row.book)).toEqual([book, article, heard])
     expect(await deletions(bob.id)).toEqual([])
+  })
+})
+
+describe('downloading', () => {
+  const downloads = (userId: number) => raw<{ detail: Record<string, unknown> }[]>`
+    select detail from audit_events where user_id = ${userId} and event = 'book.downloaded'`
+  const epubs = (count: number, userId: number) =>
+    Promise.all(Array.from({ length: count }, (_, i) => readyEbook(raw, userId, { title: `Book ${i}` })))
+
+  it('sends the reader’s own books and articles as one ZIP of EPUBs, each with a name of its own', async () => {
+    const { user, cookie } = await signedInReader(db())
+    const { user: bob } = await signedInReader(db())
+    const first = await readyEbook(raw, user.id, { title: 'Field Notes' })
+    const second = await readyEbook(raw, user.id, { title: 'Field notes!', author: 'Bo' })
+    const article = await readyEbook(raw, user.id, { title: 'A Post', articleUrl: 'https://example.com/post' })
+    const skipped = [
+      await readyAudiobook(raw, user.id),
+      await readyEbook(raw, user.id, { uploading: true }),
+      await readyEbook(raw, bob.id),
+    ]
+    const response = await post(cookie, [PRIDE, ...[first, second, article, ...skipped].map(privateBookSlug)], {
+      intent: 'download',
+    })
+    expect(response.status).toBe(200)
+    const today = new Date().toISOString().slice(0, 10)
+    expect(Object.fromEntries(response.headers)).toMatchObject({
+      'content-type': 'application/zip',
+      'content-disposition': `attachment; filename="folio-books-${today}.zip"`,
+      'cache-control': 'private, no-store',
+      'x-content-type-options': 'nosniff',
+    })
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    const files = await readZip(bytes)
+    expect([...files.keys()]).toEqual(['field-notes.epub', 'field-notes (2).epub', 'a-post.epub'])
+    const authors = await Promise.all([...files.values()].map(async (file) => (await readEpub(file)).author))
+    expect(authors).toEqual(['Ada', 'Bo', 'Ada'])
+
+    const detail = { books: [first, second, article], bulk: true, bytes: bytes.length }
+    expect(await downloads(user.id)).toEqual([{ detail }, { detail }, { detail }])
+  })
+
+  it('says so when none of the books has an EPUB, and spends nothing', async () => {
+    const { user, cookie } = await signedInReader(db())
+    const heard = privateBookSlug(await readyAudiobook(raw, user.id))
+    const response = await post(cookie, [PRIDE, heard], { intent: 'download', back: '?sort=title' })
+    expect(backAt(response)).toEqual({ sort: 'title', select: 1, error: 'no-epubs' })
+    expect(await downloads(user.id)).toEqual([])
+  })
+
+  it('takes 30 books that have an EPUB, not counting the rest, and no more', async () => {
+    const { user, cookie } = await signedInReader(db())
+    const books = (await epubs(BOOK_DOWNLOAD_LIMIT.max + 1, user.id)).map(privateBookSlug)
+    expect(backAt(await post(cookie, books, { intent: 'download' }))).toEqual({ select: 1, error: 'too-many' })
+    expect(await downloads(user.id)).toEqual([])
+    const response = await post(cookie, [PRIDE, ...books.slice(1)], { intent: 'download' })
+    expect((await readZip(new Uint8Array(await response.arrayBuffer()))).size).toBe(BOOK_DOWNLOAD_LIMIT.max)
+    expect(await downloads(user.id)).toHaveLength(BOOK_DOWNLOAD_LIMIT.max)
+  })
+
+  it('refuses the whole ZIP when it doesn’t fit in the hour, and says when it will', async () => {
+    const { user, cookie } = await signedInReader(db())
+    const earlier = new Date(Date.now() - 20 * 60_000)
+    await spend(db(), user.id, 'book-download', BOOK_DOWNLOAD_LIMIT.max - 1, earlier)
+    const books = (await epubs(2, user.id)).map(privateBookSlug)
+    expect(backAt(await post(cookie, books, { intent: 'download' }))).toEqual({
+      select: 1,
+      error: 'rate',
+      retry: new Date(earlier.getTime() + BOOK_DOWNLOAD_LIMIT.windowMs).toISOString(),
+    })
+    expect(await downloads(user.id)).toHaveLength(BOOK_DOWNLOAD_LIMIT.max - 1)
+  })
+
+  it('leaves out a book deleted while the ZIP is being sent', async () => {
+    const { user, cookie } = await signedInReader(db())
+    const [first, second, third] = await epubs(3, user.id)
+    const response = await post(cookie, [first, second, third].map(String).map(privateBookSlug), { intent: 'download' })
+    await raw`delete from user_books where id = ${second as string}`
+    const files = await readZip(new Uint8Array(await response.arrayBuffer()))
+    expect([...files.keys()]).toEqual(['book-0.epub', 'book-2.epub'])
+  })
+
+  it('keeps the units spent, with the bytes sent, when the reader stops the download', async () => {
+    const { user, cookie } = await signedInReader(db())
+    const books = (await epubs(2, user.id)).map(privateBookSlug)
+    const response = await post(cookie, books, { intent: 'download' })
+    const reader = response.body?.getReader()
+    const first = await reader?.read()
+    await reader?.cancel()
+    const detail = { books: expect.any(Array), bulk: true, bytes: first?.value?.length }
+    expect(await downloads(user.id)).toEqual([{ detail }, { detail }])
+  })
+
+  it('cuts the download short and logs it when a book can’t be built', async () => {
+    const { user, cookie } = await signedInReader(db())
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const books = await epubs(2, user.id)
+    const response = await post(cookie, books.map(privateBookSlug), { intent: 'download' })
+    await raw`update user_book_chapters set pages = '[1]'::jsonb where book_id = ${books[1] as string}`
+    await expect(response.arrayBuffer()).rejects.toThrow()
+    expect(errors.mock.calls.map((call) => String(call[0]))).toEqual([expect.stringMatching(/^\[library bulk\] /)])
+    const detail = { books, bulk: true, bytes: expect.any(Number) }
+    expect(await downloads(user.id)).toEqual([{ detail }, { detail }])
   })
 })

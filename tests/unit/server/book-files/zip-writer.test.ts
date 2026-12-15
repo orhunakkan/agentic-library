@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { writeZip } from '~/server/book-files/zip-writer'
+import { writeZip, type ZipWriteEntry, zipStream } from '~/server/book-files/zip-writer'
 import { openZip, readZip } from '~/shared/import/zip'
 
 const MODIFIED = new Date(2026, 11, 8, 14, 30, 42)
@@ -82,5 +82,72 @@ describe('writeZip', () => {
     const entries = Array.from({ length: 65_535 }, (_, i) => ({ name: `${i}`, data: '', store: true }))
     expect(() => writeZip(entries, MODIFIED)).toThrow(/fewer than 65,535 entries/)
     expect(openZip(writeZip(entries.slice(1), MODIFIED)).size).toBe(65_534)
+  })
+})
+
+describe('zipStream', () => {
+  const ENTRIES: ZipWriteEntry[] = [
+    { name: 'first.epub', data: new Uint8Array([80, 75, 3, 4, 1, 2, 3]), store: true },
+    { name: 'çiçek (2).epub', data: 'A book, stored as it is. '.repeat(50), store: true },
+    { name: 'empty.epub', data: '', store: true },
+  ]
+
+  async function* each(entries: readonly ZipWriteEntry[]) {
+    yield* entries
+  }
+
+  const bytesOf = async (stream: ReadableStream<Uint8Array>) =>
+    new Uint8Array(await new Response(stream as ReadableStream<Uint8Array<ArrayBuffer>>).arrayBuffer())
+
+  it('writes the same archive as writeZip for stored entries, which the ZIP reader reads back', async () => {
+    const zip = await bytesOf(zipStream(each(ENTRIES), MODIFIED))
+    expect(zip).toEqual(writeZip(ENTRIES, MODIFIED))
+    const files = await readZip(zip)
+    expect([...files.keys()]).toEqual(['first.epub', 'çiçek (2).epub', 'empty.epub'])
+    expect(files.get('first.epub')).toEqual(new Uint8Array([80, 75, 3, 4, 1, 2, 3]))
+  })
+
+  it('stores every entry, marked or not, as what it holds is compressed already', async () => {
+    const unmarked = ENTRIES.map(({ name, data }) => ({ name, data }))
+    expect(await bytesOf(zipStream(each(unmarked), MODIFIED))).toEqual(writeZip(ENTRIES, MODIFIED))
+  })
+
+  it('writes an empty archive when there are no entries', async () => {
+    expect(openZip(await bytesOf(zipStream(each([]), MODIFIED))).size).toBe(0)
+  })
+
+  it('asks for an entry only once the one before it is read, and stops asking when the reader leaves', async () => {
+    const asked: string[] = []
+    let stopped = false
+    async function* watched() {
+      try {
+        for (const entry of ENTRIES) {
+          asked.push(entry.name)
+          yield entry
+        }
+      } finally {
+        stopped = true
+      }
+    }
+    const reader = zipStream(watched(), MODIFIED).getReader()
+    expect(asked).toEqual([])
+    await reader.read()
+    expect(asked).toEqual(['first.epub'])
+    await reader.cancel()
+    expect(asked).toEqual(['first.epub'])
+    expect(stopped).toBe(true)
+  })
+
+  it('fails the stream when an entry can’t be made, so the file never looks whole', async () => {
+    async function* failing() {
+      yield { name: 'first.epub', data: 'a' }
+      throw new Error('gone')
+    }
+    await expect(bytesOf(zipStream(failing(), MODIFIED))).rejects.toThrow('gone')
+  })
+
+  it('refuses as many entries as writeZip does', async () => {
+    const entries = Array.from({ length: 65_535 }, (_, i) => ({ name: `${i}`, data: '' }))
+    await expect(bytesOf(zipStream(each(entries), MODIFIED))).rejects.toThrow(/fewer than 65,535 entries/)
   })
 })

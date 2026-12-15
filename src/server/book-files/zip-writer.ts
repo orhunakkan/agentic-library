@@ -28,67 +28,107 @@ function dosDateTime(when: Date): { date: number; time: number } {
 }
 
 /**
- * A ZIP archive of `entries`, in the order given: UTF-8 names, no extra fields, every entry dated `modified`, and no
- * ZIP64, so it throws at 65,535 entries or 4 GB. Entries are deflated unless marked `store`.
+ * The parts of an archive as its entries come: each entry's local header, name and body to write, and its directory
+ * record kept for the end. UTF-8 names, no extra fields, every entry dated `modified`, and no ZIP64, so it throws at
+ * 65,535 entries or 4 GB.
  */
-export function writeZip(entries: readonly ZipWriteEntry[], modified: Date): Uint8Array<ArrayBuffer> {
-  if (entries.length >= ZIP64_COUNT) throw new RangeError('A ZIP without ZIP64 holds fewer than 65,535 entries')
+function zipWriter(modified: Date) {
   const { date, time } = dosDateTime(modified)
-  const local: Buffer[] = []
   const central: Buffer[] = []
+  let count = 0
   let offset = 0
-  for (const entry of entries) {
-    /** A view of the caller's bytes, not a copy: a book's pictures can come to 30 MB. */
-    const data =
-      typeof entry.data === 'string'
-        ? Buffer.from(entry.data, 'utf8')
-        : Buffer.from(entry.data.buffer, entry.data.byteOffset, entry.data.byteLength)
-    const body = entry.store ? data : deflateRawSync(data)
-    const name = Buffer.from(entry.name, 'utf8')
-    const method = entry.store ? 0 : 8
-    const crc = crc32(data)
+  return {
+    entry({ name: entryName, data: content, store }: ZipWriteEntry): Buffer[] {
+      count += 1
+      if (count >= ZIP64_COUNT) throw new RangeError('A ZIP without ZIP64 holds fewer than 65,535 entries')
+      /** A view of the caller's bytes, not a copy: a book's pictures can come to 30 MB. */
+      const data =
+        typeof content === 'string'
+          ? Buffer.from(content, 'utf8')
+          : Buffer.from(content.buffer, content.byteOffset, content.byteLength)
+      const body = store ? data : deflateRawSync(data)
+      const name = Buffer.from(entryName, 'utf8')
+      const method = store ? 0 : 8
+      const crc = crc32(data)
 
-    const header = Buffer.alloc(30)
-    header.writeUInt32LE(LOCAL_HEADER, 0)
-    header.writeUInt16LE(VERSION, 4)
-    header.writeUInt16LE(UTF8_NAMES, 6)
-    header.writeUInt16LE(method, 8)
-    header.writeUInt16LE(time, 10)
-    header.writeUInt16LE(date, 12)
-    header.writeUInt32LE(crc, 14)
-    header.writeUInt32LE(body.length, 18)
-    header.writeUInt32LE(data.length, 22)
-    header.writeUInt16LE(name.length, 26)
+      const header = Buffer.alloc(30)
+      header.writeUInt32LE(LOCAL_HEADER, 0)
+      header.writeUInt16LE(VERSION, 4)
+      header.writeUInt16LE(UTF8_NAMES, 6)
+      header.writeUInt16LE(method, 8)
+      header.writeUInt16LE(time, 10)
+      header.writeUInt16LE(date, 12)
+      header.writeUInt32LE(crc, 14)
+      header.writeUInt32LE(body.length, 18)
+      header.writeUInt32LE(data.length, 22)
+      header.writeUInt16LE(name.length, 26)
 
-    const record = Buffer.alloc(46)
-    record.writeUInt32LE(DIRECTORY_ENTRY, 0)
-    record.writeUInt16LE(VERSION, 4)
-    record.writeUInt16LE(VERSION, 6)
-    record.writeUInt16LE(UTF8_NAMES, 8)
-    record.writeUInt16LE(method, 10)
-    record.writeUInt16LE(time, 12)
-    record.writeUInt16LE(date, 14)
-    record.writeUInt32LE(crc, 16)
-    record.writeUInt32LE(body.length, 20)
-    record.writeUInt32LE(data.length, 24)
-    record.writeUInt16LE(name.length, 28)
-    record.writeUInt32LE(offset, 42)
+      const record = Buffer.alloc(46)
+      record.writeUInt32LE(DIRECTORY_ENTRY, 0)
+      record.writeUInt16LE(VERSION, 4)
+      record.writeUInt16LE(VERSION, 6)
+      record.writeUInt16LE(UTF8_NAMES, 8)
+      record.writeUInt16LE(method, 10)
+      record.writeUInt16LE(time, 12)
+      record.writeUInt16LE(date, 14)
+      record.writeUInt32LE(crc, 16)
+      record.writeUInt32LE(body.length, 20)
+      record.writeUInt32LE(data.length, 24)
+      record.writeUInt16LE(name.length, 28)
+      record.writeUInt32LE(offset, 42)
 
-    local.push(header, name, body)
-    central.push(record, name)
-    offset += header.length + name.length + body.length
-    if (offset >= ZIP64_OFFSET || data.length >= ZIP64_OFFSET)
-      throw new RangeError('A ZIP without ZIP64 holds under 4 GB')
+      central.push(record, name)
+      offset += header.length + name.length + body.length
+      if (offset >= ZIP64_OFFSET || data.length >= ZIP64_OFFSET)
+        throw new RangeError('A ZIP without ZIP64 holds under 4 GB')
+      return [header, name, body]
+    },
+    end(): Buffer[] {
+      const directory = Buffer.concat(central)
+      if (offset + directory.length >= ZIP64_OFFSET) throw new RangeError('A ZIP without ZIP64 holds under 4 GB')
+      const end = Buffer.alloc(22)
+      end.writeUInt32LE(END_OF_DIRECTORY, 0)
+      end.writeUInt16LE(count, 8)
+      end.writeUInt16LE(count, 10)
+      end.writeUInt32LE(directory.length, 12)
+      end.writeUInt32LE(offset, 16)
+      return [directory, end]
+    },
   }
-  const directory = Buffer.concat(central)
-  if (offset + directory.length >= ZIP64_OFFSET) throw new RangeError('A ZIP without ZIP64 holds under 4 GB')
-  const end = Buffer.alloc(22)
-  end.writeUInt32LE(END_OF_DIRECTORY, 0)
-  end.writeUInt16LE(entries.length, 8)
-  end.writeUInt16LE(entries.length, 10)
-  end.writeUInt32LE(directory.length, 12)
-  end.writeUInt32LE(offset, 16)
-  const archive = Buffer.concat([...local, directory, end])
+}
+
+/** A ZIP archive of `entries`, in the order given and in memory. Entries are deflated unless marked `store`. */
+export function writeZip(entries: readonly ZipWriteEntry[], modified: Date): Uint8Array<ArrayBuffer> {
+  const writer = zipWriter(modified)
+  const archive = Buffer.concat([...entries.flatMap((entry) => writer.entry(entry)), ...writer.end()])
   /** A plain view of the archive, not a second copy of it. */
   return new Uint8Array(archive.buffer, archive.byteOffset, archive.byteLength)
+}
+
+async function* zipChunks(entries: AsyncIterable<ZipWriteEntry>, modified: Date): AsyncGenerator<Uint8Array, void> {
+  const writer = zipWriter(modified)
+  for await (const entry of entries) yield* writer.entry({ ...entry, store: true })
+  yield* writer.end()
+}
+
+/**
+ * A ZIP archive sent as its entries are made, each stored as it is. An entry is asked for only once the one before it
+ * has been read, so one is in memory at a time, and no more are asked for once the reader stops. An entry that can't be
+ * made fails the stream, so a cut-off archive never looks whole.
+ */
+export function zipStream(entries: AsyncIterable<ZipWriteEntry>, modified: Date): ReadableStream<Uint8Array> {
+  const chunks = zipChunks(entries, modified)
+  return new ReadableStream<Uint8Array>(
+    {
+      async pull(controller) {
+        const next = await chunks.next()
+        if (next.done) controller.close()
+        else controller.enqueue(next.value)
+      },
+      async cancel() {
+        await chunks.return()
+      },
+    },
+    { highWaterMark: 0 },
+  )
 }

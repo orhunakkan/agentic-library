@@ -86,7 +86,8 @@ export type Taken =
     }
   | Refused
 
-async function eventRetryAt(db: Db, userId: number, kind: EventKind, now: Date): Promise<Date | null> {
+/** When `count` more units of `kind` fit in its window: null when they fit now. */
+async function eventRetryAt(db: Db, userId: number, kind: EventKind, now: Date, count = 1): Promise<Date | null> {
   const { limit, events } = EVENT_QUOTAS[kind]
   const rows = await db<{ at: Date }[]>`
     select at from audit_events
@@ -94,7 +95,7 @@ async function eventRetryAt(db: Db, userId: number, kind: EventKind, now: Date):
       and at > ${new Date(now.getTime() - limit.windowMs)}::timestamptz`
   return nextAllowedAt(
     rows.map((r) => r.at),
-    limit,
+    { ...limit, max: limit.max - count + 1 },
     now,
   )
 }
@@ -105,6 +106,38 @@ function locked<T>(pool: Pool, userId: number, spend: (tx: Db) => Promise<T>): P
     await tx`select id from users where id = ${userId} for update`
     return spend(tx)
   }) as Promise<T>
+}
+
+/**
+ * Checks that `count` units fit and writes a reservation for each, or none of them. `settle` adds the one outcome to
+ * them all.
+ */
+function reserve(
+  pool: Pool,
+  userId: number,
+  kind: EventTakeKind,
+  count: number,
+  { now = new Date(), ip = null, detail = {}, as }: TakeOptions,
+): Promise<Taken> {
+  return locked(pool, userId, async (tx): Promise<Taken> => {
+    const retryAt = await eventRetryAt(tx, userId, kind, now, count)
+    if (retryAt) return { ok: false, retryAt }
+    const rows = await tx<{ id: string }[]>`
+      insert into audit_events (user_id, event, ip, detail, at)
+      select ${userId}::bigint, ${as ?? EVENT_QUOTAS[kind].events[0]}::text, ${ip}::inet,
+        ${tx.json(detail as never)}::jsonb, ${now}::timestamptz
+      from generate_series(1, ${count}::int)
+      returning id`
+    const ids = rows.map((row) => row.id)
+    return {
+      ok: true,
+      settle: async (outcome, event) => {
+        await pool`
+          update audit_events set detail = detail || ${pool.json(outcome as never)}, event = coalesce(${event ?? null}, event)
+          where id = any(${ids}::bigint[])`
+      },
+    }
+  })
 }
 
 /**
@@ -139,24 +172,22 @@ export function take(
       return { ok: true }
     })
   }
-  const { ip = null, detail = {}, as } = options
-  return locked(pool, userId, async (tx): Promise<Taken> => {
-    const retryAt = await eventRetryAt(tx, userId, kind, now)
-    if (retryAt) return { ok: false, retryAt }
-    /** An insert with returning yields exactly its one row. */
-    const [{ id }] = await tx<[{ id: string }]>`
-      insert into audit_events (user_id, event, ip, detail, at)
-      values (${userId}, ${as ?? EVENT_QUOTAS[kind].events[0]}, ${ip}, ${tx.json(detail as never)}, ${now})
-      returning id`
-    return {
-      ok: true,
-      settle: async (outcome, event) => {
-        await pool`
-          update audit_events set detail = detail || ${pool.json(outcome as never)}, event = coalesce(${event ?? null}, event)
-          where id = ${id}`
-      },
-    }
-  })
+  return reserve(pool, userId, kind, 1, { ...options, now })
+}
+
+/**
+ * Takes `count` units of `kind` at once, all or none, as `take` takes one: for a request that does as much as `count`
+ * of them. Asking for more than the limit could ever hold is the caller's mistake, so it throws.
+ */
+export function takeMany(
+  pool: Pool,
+  userId: number,
+  kind: EventTakeKind,
+  count: number,
+  options: TakeOptions = {},
+): Promise<{ ok: true; settle: (detail: object) => Promise<void> } | Refused> {
+  if (count < 1 || count > EVENT_QUOTAS[kind].limit.max) throw new RangeError(`can't take ${count} units of ${kind}`)
+  return reserve(pool, userId, kind, count, options)
 }
 
 /**

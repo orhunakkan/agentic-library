@@ -3,16 +3,21 @@ import { defaultStringifySearch } from '@tanstack/react-router'
 import { type BulkBack, type BulkError, type BulkForm, bulkBack, parseBulkForm } from '~/shared/library/bulk'
 import { forgetBookAudio } from '../audiobooks/files.ts'
 import { recordEvent } from '../audit.ts'
-import { requestIp, seeOther } from '../auth.ts'
+import { NO_STORE, requestIp, seeOther } from '../auth.ts'
+import { epubFile } from '../book-files/download.ts'
+import { type ZipWriteEntry, zipStream } from '../book-files/zip-writer.ts'
 import { openBook } from '../books/book.ts'
 import { refFor } from '../books/ref.ts'
 import type { Pool } from '../db.ts'
+import { takeMany } from '../quota.ts'
+import { BOOK_DOWNLOAD_LIMIT } from '../rate-limit.ts'
 import { setStatus } from '../reading-status/store.ts'
+import { logError } from '../redact.ts'
 import { setRemoved } from '../removed-books/store.ts'
 import { catalogueBook, catalogueBooks } from '../repository.ts'
 import { addShelfBooks } from '../shelves/store.ts'
 import { signedInForm } from '../signed-in.ts'
-import { deleteBook } from '../user-books.ts'
+import { deleteBook, isReadyTextBook } from '../user-books.ts'
 
 type FormOf<I extends BulkForm['intent']> = Extract<BulkForm, { intent: I }>
 
@@ -25,7 +30,8 @@ interface Reader {
 
 /** What a bulk action came to, as the library's address tells the page. */
 type Outcome =
-  | { error: BulkError }
+  | { error: Exclude<BulkError, 'rate'> }
+  | { error: 'rate'; retry: string }
   | { done: 'shelve'; count: number; skipped: number; shelf: string }
   | { done: 'status'; count: number; skipped: number; set: string }
   | { done: 'remove'; count: number; skipped: number; kept: number }
@@ -74,6 +80,86 @@ async function remove({ db, userId, ip }: Reader, { books, deleteOwn }: FormOf<'
   return { done: 'remove', count, skipped: books.length - count - kept, kept }
 }
 
+/** Each book's EPUB, built only when the ZIP asks for it, under a name of its own. A book deleted since is left out. */
+async function* epubEntries({ db, userId }: Reader, ids: readonly string[], now: Date): AsyncGenerator<ZipWriteEntry> {
+  const uses = new Map<string, number>()
+  for (const id of ids) {
+    const file = await epubFile(db, userId, id, now)
+    if (!file) continue
+    const use = (uses.get(file.fileName) ?? 0) + 1
+    uses.set(file.fileName, use)
+    yield { name: use === 1 ? file.fileName : file.fileName.replace(/\.epub$/, ` (${use}).epub`), data: file.bytes }
+  }
+}
+
+/** Passes `stream` on, then calls `ended` once with the bytes sent: at its end, when it fails, or when the reader stops. */
+function whenEnded(
+  stream: ReadableStream<Uint8Array>,
+  ended: (bytes: number) => Promise<void>,
+): ReadableStream<Uint8Array> {
+  const reader = stream.getReader()
+  let bytes = 0
+  let end: Promise<void> | null = null
+  const finish = () => {
+    end ??= ended(bytes)
+    return end
+  }
+  return new ReadableStream<Uint8Array>(
+    {
+      async pull(controller) {
+        try {
+          const { done, value } = await reader.read()
+          if (!done) {
+            bytes += value.length
+            controller.enqueue(value)
+            return
+          }
+        } catch (error) {
+          logError('library bulk', error)
+          await finish()
+          throw error
+        }
+        await finish()
+        controller.close()
+      },
+      async cancel(reason) {
+        await reader.cancel(reason)
+        await finish()
+      },
+    },
+    { highWaterMark: 0 },
+  )
+}
+
+/**
+ * The reader's own text books and articles as one ZIP of EPUBs, built and sent one at a time. It spends one
+ * `book-download` unit a book, as downloading each from its page would.
+ */
+async function download(reader: Reader, { books }: FormOf<'download'>): Promise<Outcome | Response> {
+  const { db, userId, ip } = reader
+  const ids: string[] = []
+  for (const slug of books) {
+    const { userBookId } = refFor(slug)
+    if (userBookId !== null && (await isReadyTextBook(db, userId, userBookId))) ids.push(userBookId)
+  }
+  if (ids.length === 0) return { error: 'no-epubs' }
+  if (ids.length > BOOK_DOWNLOAD_LIMIT.max) return { error: 'too-many' }
+  const now = new Date()
+  const taken = await takeMany(db, userId, 'book-download', ids.length, { now, ip, detail: { books: ids, bulk: true } })
+  if (!taken.ok) return { error: 'rate', retry: taken.retryAt.toISOString() }
+  const zip = whenEnded(zipStream(epubEntries(reader, ids, now), now), (bytes) =>
+    taken.settle({ bytes }).catch((error) => logError('library bulk', error)),
+  )
+  return new Response(zip as ReadableStream<Uint8Array<ArrayBuffer>>, {
+    headers: {
+      'content-type': 'application/zip',
+      'content-disposition': `attachment; filename="folio-books-${now.toISOString().slice(0, 10)}.zip"`,
+      'cache-control': NO_STORE,
+      'x-content-type-options': 'nosniff',
+    },
+  })
+}
+
 /** `POST /account/library/bulk`: the library's select mode form, which acts on every ticked book. */
 export const handleLibraryBulk = (request: Request) =>
   signedInForm(request, { log: 'library bulk', next: '/library' }, async ({ session, db, form }) => {
@@ -87,7 +173,9 @@ export const handleLibraryBulk = (request: Request) =>
         return toLibrary(input.back, await changeStatuses(reader, input))
       case 'remove':
         return toLibrary(input.back, await remove(reader, input))
-      case 'download':
-        return toLibrary(input.back, { error: 'invalid' })
+      case 'download': {
+        const result = await download(reader, input)
+        return result instanceof Response ? result : toLibrary(input.back, result)
+      }
     }
   })
