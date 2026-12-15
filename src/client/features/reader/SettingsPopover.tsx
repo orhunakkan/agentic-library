@@ -232,6 +232,19 @@ export function SettingsPopover({
               value={prefs.layout}
               onChange={(layout) => update({ layout })}
               columns={2}
+              footer={
+                prefs.layout === 'pages' && (
+                  <div className="mt-2">
+                    <SettingSwitch
+                      label={t`Two columns on wide screens`}
+                      hint={t`When the window has room for two.`}
+                      testId="reader-settings-spread"
+                      checked={prefs.spread}
+                      onChange={(spread) => update({ spread })}
+                    />
+                  </div>
+                )
+              }
             >
               {(layout) => (
                 <>

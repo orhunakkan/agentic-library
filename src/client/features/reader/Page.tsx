@@ -29,6 +29,12 @@ export interface PageRoot {
 
 export type OnRoot = (root: PageRoot, mounted: boolean) => void
 
+/** A spread's column width and height, in pixels, as `useSpread` measures them; null shows the page in one column. */
+export interface SpreadLayout {
+  column: number
+  height: number
+}
+
 export const ARTICLE_CLASS =
   'prose-reader relative mx-auto w-full max-w-[calc(var(--reader-measure)+184px)] bg-r-paper px-5 pt-12 pb-12 outline-none sm:px-10 md:rounded-[3px] md:border md:border-r-line md:px-[84px] md:pt-[76px] md:pb-[92px] md:shadow-[0_24px_60px_-34px_rgba(18,28,58,.35)]'
 
@@ -41,6 +47,7 @@ export function Page({
   areaRef,
   onRoot,
   corner,
+  spread = null,
 }: {
   view: ReaderView
   turn: Turn
@@ -50,6 +57,7 @@ export function Page({
   areaRef: React.Ref<HTMLDivElement>
   onRoot: OnRoot
   corner?: React.ReactNode
+  spread?: SpreadLayout | null
 }) {
   /** Reduced as the device asks, or always on an e-ink display, as the Reader's MotionConfig says. */
   const reduce = useReducedMotionConfig()
@@ -74,8 +82,27 @@ export function Page({
           onTouchStart={touches.onTouchStart}
           onTouchEnd={touches.onTouchEnd}
           className={`${ARTICLE_CLASS} md:mt-12 fullscreen:md:mt-6`}
+          data-spread={spread ? 'on' : undefined}
+          style={
+            spread
+              ? ({
+                  '--reader-spread-column': `${spread.column}px`,
+                  '--reader-spread-h': `${spread.height}px`,
+                } as React.CSSProperties)
+              : undefined
+          }
         >
-          <PageBody view={view} onFootnote={onFootnote} onRoot={onRoot} corner={corner} />
+          {spread ? (
+            <>
+              {corner}
+              <div data-testid="reader-spread" className="reader-spread">
+                <PageBody view={view} onFootnote={onFootnote} onRoot={onRoot} />
+                <div className="reader-spread-end" aria-hidden />
+              </div>
+            </>
+          ) : (
+            <PageBody view={view} onFootnote={onFootnote} onRoot={onRoot} corner={corner} />
+          )}
         </motion.article>
       </AnimatePresence>
     </div>

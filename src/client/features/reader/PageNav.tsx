@@ -230,7 +230,27 @@ function PageLink({
   )
 }
 
-export function SideArrows({ view, turnPage }: { view: ReaderView; turnPage: (direction: Direction) => void }) {
+/** What a side arrow is called while it shows the page's next or previous two columns, rather than another page. */
+const NEXT_COLUMNS = msg({ message: 'Next columns', comment: 'A button showing the page’s next two columns of text' })
+const PREVIOUS_COLUMNS = msg({
+  message: 'Previous columns',
+  comment: 'A button showing the page’s previous two columns of text',
+})
+
+/**
+ * The arrows beside the page, which step back and forward: a page, or a spread while two columns show. `more` says
+ * whether spreads are left before and after the one shown, so the arrows still step on a book's first or last page,
+ * and are named for the columns they show rather than for the page beyond.
+ */
+export function SideArrows({
+  view,
+  step,
+  more,
+}: {
+  view: ReaderView
+  step: (direction: Direction) => void
+  more: { prev: boolean; next: boolean }
+}) {
   const cls =
     'fixed top-1/2 z-30 hidden size-14 eink:size-16 -translate-y-1/2 place-items-center rounded-full border border-r-line bg-r-paper/70 eink:bg-r-paper text-r-ink shadow-sm backdrop-blur-md transition hover:border-r-accent/50 hover:bg-r-paper disabled:pointer-events-none disabled:opacity-0 min-[1280px]:grid min-[1000px]:rail-hidden:grid min-[1000px]:fullscreen:grid min-[900px]:ask-open:hidden! scroll-mode:hidden!'
   const { i18n } = useLingui()
@@ -243,9 +263,9 @@ export function SideArrows({ view, turnPage }: { view: ReaderView; turnPage: (di
       <button
         type="button"
         data-testid="reader-previous-arrow"
-        aria-label={navLabel(i18n, prev, 'prev')}
-        disabled={prev.kind === 'start'}
-        onClick={() => turnPage('prev')}
+        aria-label={more.prev ? i18n._(PREVIOUS_COLUMNS) : navLabel(i18n, prev, 'prev')}
+        disabled={prev.kind === 'start' && !more.prev}
+        onClick={() => step('prev')}
         className={cn(cls, rtl ? 'right-5' : leftSide)}
       >
         {rtl ? <ChevronRight className="size-6" /> : <ChevronLeft className="size-6" />}
@@ -253,9 +273,9 @@ export function SideArrows({ view, turnPage }: { view: ReaderView; turnPage: (di
       <button
         type="button"
         data-testid="reader-next-arrow"
-        aria-label={navLabel(i18n, next, 'next')}
-        disabled={next.kind === 'end'}
-        onClick={() => turnPage('next')}
+        aria-label={more.next ? i18n._(NEXT_COLUMNS) : navLabel(i18n, next, 'next')}
+        disabled={next.kind === 'end' && !more.next}
+        onClick={() => step('next')}
         className={cn(cls, rtl ? leftSide : 'right-5')}
       >
         {rtl ? <ChevronLeft className="size-6" /> : <ChevronRight className="size-6" />}

@@ -6016,6 +6016,11 @@ msgstr "Next"
 msgid "Next chapter"
 msgstr "Next chapter"
 
+#. A button showing the page’s next two columns of text
+#: src/client/features/reader/PageNav.tsx
+msgid "Next columns"
+msgstr "Next columns"
+
 #: src/client/features/import/BookImporter.tsx
 #: src/client/features/reader/PageNav.tsx
 msgid "Next page"
@@ -7115,6 +7120,11 @@ msgstr "Previous"
 #: src/client/features/read-aloud/SpeechSheet.tsx
 msgid "Previous chapter"
 msgstr "Previous chapter"
+
+#. A button showing the page’s previous two columns of text
+#: src/client/features/reader/PageNav.tsx
+msgid "Previous columns"
+msgstr "Previous columns"
 
 #: src/client/features/import/BookImporter.tsx
 #: src/client/features/reader/PageNav.tsx
@@ -10318,6 +10328,10 @@ msgstr "Tutor mode"
 msgid "two columns on {twoColumnPages, plural, one {# page} other {# pages}}"
 msgstr "two columns on {twoColumnPages, plural, one {# page} other {# pages}}"
 
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Two columns on wide screens"
+msgstr "Two columns on wide screens"
+
 #: src/client/features/admin/DeleteUserDialog.tsx
 msgid "Type {username} to confirm"
 msgstr "Type {username} to confirm"
@@ -10753,6 +10767,10 @@ msgstr "What your account holds, and the most this server lets each account keep
 #: src/routes/copyright.tsx
 msgid "What’s on Folio"
 msgstr "What’s on Folio"
+
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "When the window has room for two."
+msgstr "When the window has room for two."
 
 #: src/routes/terms.tsx
 msgid "When these terms change, this page says so, with a new date at the top. A change that takes away something you rely on is announced on the site at least 14 days before it applies."

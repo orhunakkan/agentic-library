@@ -3,6 +3,8 @@ import type { Direction } from './Page'
 
 /** The article's side padding while it shows a spread, in pixels. */
 export const SPREAD_PADDING = 48
+/** The article's top and bottom padding while it shows a spread, in pixels. */
+export const SPREAD_PADDING_Y = 32
 /** The gap between a spread's two columns, and between one spread and the next, in pixels. */
 export const SPREAD_GAP = 64
 /** The narrowest readable column, in multiples of the type size: about 55 characters. */

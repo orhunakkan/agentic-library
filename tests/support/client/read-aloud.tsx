@@ -107,10 +107,10 @@ function fakeSpeaker(said: string[], speaking: Speaking): Speaker {
 }
 
 /**
- * Speech for read aloud without a real voice: the device's voices are `voices`, the book is `ESSAYS`, with `folio` the
- * Folio voice can be downloaded, as where Piper runs, and with `keys` the reader's OpenAI and endpoint voices are
- * listed, as when signed in. Nothing is heard: each speaker only records what it was asked to say, and an utterance
- * ends when the test calls `finish`.
+ * Speech for read aloud without a real voice: the device's voices are `voices`, the book is `content` (`ESSAYS`
+ * unless a test gives another), with `folio` the Folio voice can be downloaded, as where Piper runs, and with `keys`
+ * the reader's OpenAI and endpoint voices are listed, as when signed in. Nothing is heard: each speaker only records
+ * what it was asked to say, and an utterance ends when the test calls `finish`.
  */
 export function fakeSpeech({
   voices = [],
@@ -119,6 +119,7 @@ export function fakeSpeech({
   keys,
   cloud,
   accented = false,
+  content = ESSAYS,
 }: {
   voices?: VoiceLike[]
   folio?: boolean
@@ -128,6 +129,8 @@ export function fakeSpeech({
   cloud?: SpeechVoicesState | 'loading'
   /** Reads `ACCENTED_ESSAYS` in place of `ESSAYS`. */
   accented?: boolean
+  /** The book read, under `ESSAYS`' title and chapter titles: a longer essays book, say. */
+  content?: ChapterBook
 } = {}): FakeSpeech {
   const said: string[] = []
   const speaking: Speaking = { handlers: null, voice: null, rate: null }
@@ -141,7 +144,7 @@ export function fakeSpeech({
       speaker,
       loadVoices,
       fetchChapter: async (_book, index) => {
-        const chapter = speechChapter(accented ? ACCENTED_ESSAYS : ESSAYS, index)
+        const chapter = speechChapter(accented ? ACCENTED_ESSAYS : content, index)
         const book = accented ? ACCENTED_BOOK : ESSAYS_BOOK
         return chapter ? { ok: true, data: { book, chapter } } : { ok: false, reason: 'not-found' }
       },

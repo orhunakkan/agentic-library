@@ -6016,6 +6016,11 @@ msgstr ""
 msgid "Next chapter"
 msgstr ""
 
+#. A button showing the page’s next two columns of text
+#: src/client/features/reader/PageNav.tsx
+msgid "Next columns"
+msgstr ""
+
 #: src/client/features/import/BookImporter.tsx
 #: src/client/features/reader/PageNav.tsx
 msgid "Next page"
@@ -7114,6 +7119,11 @@ msgstr ""
 
 #: src/client/features/read-aloud/SpeechSheet.tsx
 msgid "Previous chapter"
+msgstr ""
+
+#. A button showing the page’s previous two columns of text
+#: src/client/features/reader/PageNav.tsx
+msgid "Previous columns"
 msgstr ""
 
 #: src/client/features/import/BookImporter.tsx
@@ -10318,6 +10328,10 @@ msgstr ""
 msgid "two columns on {twoColumnPages, plural, one {# page} other {# pages}}"
 msgstr ""
 
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Two columns on wide screens"
+msgstr ""
+
 #: src/client/features/admin/DeleteUserDialog.tsx
 msgid "Type {username} to confirm"
 msgstr ""
@@ -10752,6 +10766,10 @@ msgstr ""
 
 #: src/routes/copyright.tsx
 msgid "What’s on Folio"
+msgstr ""
+
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "When the window has room for two."
 msgstr ""
 
 #: src/routes/terms.tsx

@@ -1679,6 +1679,7 @@ exports[`the reader’s text > reads in English as it did before translation: th
   "NarrowNormalWide",
   "Reading mode",
   "PagesScroll",
+  "Two columns on wide screensWhen the window has room for two.",
   "Progress",
   "PagePercentTime left",
   "Display",
@@ -1720,6 +1721,7 @@ exports[`the reader’s text > reads in English as it did before translation: th
   "Decrease font size",
   "Increase font size",
   "Justify text",
+  "Two columns on wide screens",
   "E-ink display",
 ]
 `;

@@ -800,6 +800,50 @@
   margin: 0 auto;
   object-fit: contain;
 }
+/**
+ * Two columns side by side on a wide screen (spread.ts): the page flows into columns exactly as tall as the free band,
+ * two show at a time, and the rest of the page waits in further spreads beside them, which the reader brings into view
+ * by setting the flow's scrollLeft. `--reader-spread-column` and `--reader-spread-h` are set on the article.
+ *
+ * The id outranks the padding and width classes the article carries, at every width.
+ */
+#reader-content[data-spread="on"] {
+  max-width: calc(2 * var(--reader-spread-column) + 64px + 2 * 48px);
+  padding: 32px 48px;
+}
+/**
+ * Two columns to a spread by count, not by `column-width`: the article's 1px border leaves the flow 2px short of two
+ * whole columns and the gap, which `column-width` would answer with one column. Positioned, so the code runner's
+ * buttons are placed in the flow and move with it.
+ */
+.reader-spread {
+  position: relative;
+  height: var(--reader-spread-h);
+  column-count: 2;
+  column-gap: 64px;
+  column-fill: auto;
+  overflow: hidden;
+}
+/**
+ * Reaches to the end of the last spread, which the reader sets as `--reader-spread-end`, so a last spread holding a
+ * single column can still be scrolled to: the flow's scrollable width otherwise ends at its last column.
+ */
+.reader-spread-end {
+  position: absolute;
+  top: 0;
+  inset-inline-start: var(--reader-spread-end, 0px);
+  width: 1px;
+  height: 1px;
+}
+.reader-spread :where(header, figure, pre, table, blockquote) {
+  break-inside: avoid;
+}
+.reader-spread :where(h1, h2, h3, h4, h5, h6) {
+  break-after: avoid;
+}
+.reader-spread :where(figure) img {
+  max-height: calc(var(--reader-spread-h) - 4em);
+}
 .prose-reader figcaption {
   max-width: 40em;
   margin: 0.6em auto 0;

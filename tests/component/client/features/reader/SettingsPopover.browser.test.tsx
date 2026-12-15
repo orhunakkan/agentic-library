@@ -401,6 +401,44 @@ describe('SettingsPopover', () => {
     })
   })
 
+  describe('the two columns switch', () => {
+    const spreadSwitch = dialog.getByRole('switch', { name: 'Two columns on wide screens' })
+
+    /** Without the app's CSS the switch has no width to click, so it is turned from the keyboard. */
+    const turn = async () => {
+      await spreadSwitch.element().focus()
+      await userEvent.keyboard(' ')
+    }
+
+    it('is off by default, under Reading mode while it is Pages, says when it applies, and turns on', async () => {
+      const update = await openSettings()
+      await expect.element(spreadSwitch).toHaveAttribute('data-testid', 'reader-settings-spread')
+      await expect.element(spreadSwitch).not.toBeChecked()
+      await expect.element(spreadSwitch).toHaveAccessibleDescription('When the window has room for two.')
+      const mode = group('Reading mode').element()
+      expect(mode.compareDocumentPosition(spreadSwitch.element()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      const progress = group('Progress').element()
+      expect(spreadSwitch.element().compareDocumentPosition(progress) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      await turn()
+      expect(update).toHaveBeenLastCalledWith({ spread: true })
+      await expect.element(spreadSwitch).toBeChecked()
+      await expectNoAxeViolations()
+    })
+
+    it('shows only while the reading mode is Pages', async () => {
+      await openSettings({ prefs: { layout: 'scroll' } })
+      await expect.element(group('Reading mode')).toBeVisible()
+      await expect.element(spreadSwitch).not.toBeInTheDocument()
+      await group('Reading mode').getByRole('radio', { name: 'Pages' }).click()
+      await expect.element(spreadSwitch).toBeInTheDocument()
+    })
+
+    it('opens on when the reader turned it on before', async () => {
+      await openSettings({ prefs: { spread: true } })
+      await expect.element(spreadSwitch).toBeChecked()
+    })
+  })
+
   describe('the e-ink display switch', () => {
     const einkSwitch = dialog.getByRole('switch', { name: 'E-ink display' })
     const note = dialog.getByTestId('reader-settings-eink-note')

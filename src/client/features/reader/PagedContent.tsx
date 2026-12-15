@@ -44,16 +44,23 @@ export function PagedContent({ blocks, footnotes, onFootnote, highlightRoot }: P
       setOpen(null)
       return
     }
-    const root = rootRef.current?.getBoundingClientRect()
+    const root = rootRef.current
     if (!root) return
+    /**
+     * In two columns the page is split across them, so the meaning is placed in the columns' flow, which it is then
+     * positioned in, as the flow scrolls: across the spread shown, below the word in whichever column it is.
+     */
+    const flow = root.closest<HTMLElement>('.reader-spread')
+    const box = (flow ?? root).getBoundingClientRect()
+    const scrolled = flow?.scrollLeft ?? 0
     const rect = target.getBoundingClientRect()
-    const width = Math.min(280, root.width)
-    const center = rect.left + rect.width / 2 - root.left
+    const width = Math.min(280, box.width)
+    const center = rect.left + rect.width / 2 - box.left
     setOpen({
       key,
       meaning,
-      left: Math.max(0, Math.min(root.width - width, center - width / 2)),
-      top: rect.bottom - root.top + 8,
+      left: scrolled + Math.max(0, Math.min(box.width - width, center - width / 2)),
+      top: rect.bottom - box.top + 8,
     })
   }
 
@@ -108,7 +115,7 @@ export function PagedContent({ blocks, footnotes, onFootnote, highlightRoot }: P
   }
 
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} className="relative [.reader-spread_&]:static">
       <div ref={highlightRoot} data-highlight-root={highlightRoot ? '' : undefined}>
         {blocks.map((block) => {
           const children = block.content.map((inline, i) => renderInline(inline, `${block.id}:${i}`))

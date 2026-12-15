@@ -3,7 +3,7 @@ import { useLingui } from '@lingui/react/macro'
 import { useRouteContext, useRouter, useRouterState } from '@tanstack/react-router'
 import { ArrowLeft, CloudOff, List, Maximize, Minimize, PenLine, Share2 } from 'lucide-react'
 import { useReducedMotion } from 'motion/react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AppLink, isPlainClick } from '~/client/components/AppLink'
 import { useToast } from '~/client/components/Toast'
 import { AskPanel } from '~/client/features/ask/AskPanel'
@@ -16,7 +16,7 @@ import { BookmarkRibbon } from '~/client/features/bookmarks/BookmarkRibbon'
 import { BookmarksTab, bookmarkCount } from '~/client/features/bookmarks/BookmarksTab'
 import { useAudioBookmarks } from '~/client/features/bookmarks/use-audio-bookmarks'
 import { useBookmarks } from '~/client/features/bookmarks/use-bookmarks'
-import { rangeFor, readPage } from '~/client/features/highlights/dom-text'
+import { offsetOf, rangeFor, readPage } from '~/client/features/highlights/dom-text'
 import { HighlightPopover } from '~/client/features/highlights/HighlightPopover'
 import { type Editing, HighlightsTab } from '~/client/features/highlights/HighlightsTab'
 import { clearPaint, hitTest, paintPages, paintSpeaking, paintWord } from '~/client/features/highlights/paint'
@@ -58,15 +58,34 @@ import { episodeForChapter } from './listen'
 import * as navigation from './navigation-intent'
 import { useNoteLinks } from './note-links'
 import { clipAt, clipFrom } from './overlay-follow'
-import { type Direction, type OnRoot, type OnTap, Page, type PageRoot, type Turn, turnFor } from './Page'
+import {
+  type Direction,
+  type OnRoot,
+  type OnTap,
+  Page,
+  type PageRoot,
+  type SpreadLayout,
+  type Turn,
+  turnFor,
+} from './Page'
 import { BottomBar, SideArrows } from './PageNav'
 import { PictureViewer, usePictureLinks } from './PictureViewer'
-import { keyStep, type ReaderOverlays, TYPING_OR_DIALOG } from './page-keys'
+import { keyStep, type PageStep, type ReaderOverlays, TYPING_OR_DIALOG } from './page-keys'
 import { screenStep, tapZone } from './page-turns'
+import { MEASURE_VALUES, type ReaderPrefs } from './prefs'
 import { type ColumnHandle, ScrollColumn } from './ScrollColumn'
 import { SettingsPopover } from './SettingsPopover'
 import { AskSheet, FootnoteSheet, NotesSheet, type OpenNote } from './Sheets'
 import type { ColumnPage } from './scroll-column'
+import {
+  SPREAD_GAP,
+  SPREAD_PADDING_Y,
+  spreadAt,
+  spreadColumn,
+  spreadCount,
+  spreadScrollLeft,
+  spreadStep,
+} from './spread'
 import { useReaderPrefs } from './use-reader-prefs'
 import { useReadingSpeed } from './use-reading-speed'
 
@@ -194,6 +213,7 @@ export function Reader({
     })
   }, [])
   const pageRoot = roots.get(view.canonicalPath) ?? null
+  const spread = useSpread(readingArea, prefs, view, { pageRoot, turn, reduce })
   const rootOf = useCallback(
     (node: Node): PageRoot | null => {
       for (const [path, el] of roots) if (viewFor(path) && el.contains(node)) return { el, path }
@@ -230,7 +250,7 @@ export function Reader({
     embedded,
     scrollMode ? column : null,
     intent,
-    reduce,
+    spread.revealRange,
   )
   const overlayClips = useOverlayClips(view, audio, !embedded && !offline)
   const narrated = useNarratedClip(audio, overlayClips)
@@ -252,7 +272,7 @@ export function Reader({
     intent,
     followed,
     follow,
-    reduce,
+    reveal: spread.revealRange,
   })
 
   const toggleAsk = () => {
@@ -424,7 +444,14 @@ export function Reader({
     return () => area.removeEventListener('click', onClick)
   }, [openPopover])
 
-  useHighlightArrival(view.canonicalPath, pageItems, pageRoot, reduce, setFlash)
+  useHighlightArrival(
+    view.canonicalPath,
+    pageItems,
+    spread.root === pageRoot ? pageRoot : null,
+    reduce,
+    spread.revealRange,
+    setFlash,
+  )
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the panel opens or closes
   useEffect(() => {
@@ -477,6 +504,21 @@ export function Reader({
     [turnPage, reduce],
   )
 
+  /**
+   * A step forward or back, from a key, a tap, a swipe or a side arrow: the next or previous spread while two columns
+   * show, turning the page past its first or last; otherwise a whole page, or a screen down or up it, as `by` says.
+   */
+  const { move: moveSpread } = spread
+  const step = useCallback(
+    (direction: Direction, by: PageStep['by']) => {
+      const moved = moveSpread(direction)
+      if (moved === 'shown') return
+      if (moved === 'turn' || by === 'page') turnPage(direction)
+      else stepScreen(direction)
+    },
+    [moveSpread, turnPage, stepScreen],
+  )
+
   const overlays: ReaderOverlays = useMemo(
     () => ({
       settings: Boolean(settingsOpen),
@@ -501,7 +543,7 @@ export function Reader({
     if ((target as Element | null)?.closest?.(TAP_KEEPS) || hitTest(ranges.current, x, y)) return false
     const direction = tapZone(x, window.innerWidth, view.book.direction)
     if (!direction) return false
-    stepScreen(direction)
+    step(direction, 'screen')
     return true
   }
 
@@ -523,15 +565,14 @@ export function Reader({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      const step = keyStep(event, overlays, { layout: prefs.layout, progression: view.book.direction })
-      if (!step) return
+      const pressed = keyStep(event, overlays, { layout: prefs.layout, progression: view.book.direction })
+      if (!pressed) return
       event.preventDefault()
-      if (step.by === 'page') turnPage(step.direction)
-      else stepScreen(step.direction)
+      step(pressed.direction, pressed.by)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [turnPage, stepScreen, overlays, prefs.layout, view.book.direction])
+  }, [step, overlays, prefs.layout, view.book.direction])
 
   const [fullscreen, toggleFullscreen] = useFullscreen()
 
@@ -727,7 +768,7 @@ export function Reader({
           <TocPanel view={view} onCollapse={() => update({ sidebarHidden: true })} {...tocTabs()} />
         </aside>
 
-        <div className="relative min-w-0 flex-1 pb-[calc(60px+var(--player-h)+40px)]">
+        <div className={cn('relative min-w-0 flex-1', !spread.layout && 'pb-[calc(60px+var(--player-h)+40px)]')}>
           <button
             type="button"
             data-chrome
@@ -799,11 +840,12 @@ export function Reader({
                 view={view}
                 turn={turn}
                 onFootnote={(id) => setFootnoteAt({ kind: 'paged', path: view.canonicalPath, id })}
-                onSwipe={turnPage}
+                onSwipe={(direction) => step(direction, 'page')}
                 onTap={tapPage}
                 areaRef={readingArea}
                 onRoot={onRoot}
                 corner={ribbonFor(view)}
+                spread={spread.layout}
               />
             )}
           </RunCodeContext.Provider>
@@ -831,7 +873,7 @@ export function Reader({
             />
           )}
 
-          <SideArrows view={view} turnPage={turnPage} />
+          <SideArrows view={view} step={(direction) => step(direction, 'page')} more={spread.more} />
           <PictureViewer picture={picture} onClose={closePicture} />
           <RunDialog
             target={runTarget}
@@ -1028,12 +1070,16 @@ function newHighlight(view: ReaderView, passage: Selected): NewHighlight {
 const FLASH_MS = 2000
 const FLASH_PULSES = [0, 400, 700, 1100, 1400]
 
-/** Scrolls to the highlight a `#highlight-<id>` hash names on this page and flashes it, once per page and highlight. */
+/**
+ * Brings the highlight a `#highlight-<id>` hash names on this page into view and flashes it, once per page and
+ * highlight. `pageRoot` is null until the page is laid out, in one column or as spreads.
+ */
 function useHighlightArrival(
   path: string,
   pageItems: readonly HighlightItem[],
   pageRoot: HTMLElement | null,
   reduce: boolean,
+  revealRange: RevealRange,
   setFlash: (key: string | null) => void,
 ) {
   const hash = useRouterState({ select: (s) => s.location.hash })
@@ -1045,8 +1091,7 @@ function useHighlightArrival(
     const range = rangeFor(readPage(pageRoot), item.place.start, item.place.end)
     if (!range) return
     arrived.current = `${path}#${item.id}`
-    const rect = range.getBoundingClientRect()
-    window.scrollBy({ top: rect.top - window.innerHeight / 3, behavior: reduce ? 'auto' : 'smooth' })
+    revealRange(range, 'third')
     const timers = (reduce ? [0] : FLASH_PULSES).map((at, i) =>
       window.setTimeout(() => setFlash(i % 2 === 0 ? item.key : null), at),
     )
@@ -1055,7 +1100,7 @@ function useHighlightArrival(
       for (const t of timers) window.clearTimeout(t)
       setFlash(null)
     }
-  }, [hash, pageItems, pageRoot, path, reduce, setFlash])
+  }, [hash, pageItems, pageRoot, path, reduce, revealRange, setFlash])
 }
 
 /**
@@ -1198,7 +1243,7 @@ function useOverlayFollow({
   intent,
   followed,
   follow,
-  reduce,
+  reveal,
 }: {
   view: ReaderView
   audio: AudiobookPlayer | null
@@ -1210,8 +1255,8 @@ function useOverlayFollow({
   intent: NavigationIntent
   followed: string | null
   follow: (chapter: string | null) => void
-  /** Whether to scroll the narrated sentence into view at once, not smoothly. */
-  reduce: boolean
+  /** Brings the narrated sentence into view. */
+  reveal: RevealRange
 }) {
   const router = useRouter()
   const player = usePlayer()
@@ -1230,8 +1275,8 @@ function useOverlayFollow({
     const range = rangeFor(readPage(markRoot), narrated.start, narrated.end)
     paintSpeaking(range)
     painted.current = range !== null
-    if (range && following) keepSpokenInView(range, reduce)
-  }, [markRoot, narrated, following, reduce, readingAloud])
+    if (range && following) keepSpokenInView(range, reveal)
+  }, [markRoot, narrated, following, reveal, readingAloud])
   useEffect(
     () => () => {
       if (painted.current) paintSpeaking(null)
@@ -1297,12 +1342,11 @@ function useOverlayFollow({
 
 /**
  * Keeps the passage being spoken in view as it moves on: once it nears the top of the window, or the bars at its
- * foot, it is scrolled to the middle.
+ * foot, it is scrolled to the middle. While two columns show, the spread holding it is shown.
  */
-function keepSpokenInView(range: Range, reduce: boolean) {
+function keepSpokenInView(range: Range, reveal: RevealRange) {
   const rect = range.getBoundingClientRect()
-  if (rect.top < 80 || rect.bottom > window.innerHeight - 160)
-    window.scrollBy({ top: rect.top + rect.height / 2 - window.innerHeight / 2, behavior: reduce ? 'auto' : 'smooth' })
+  reveal(range, rect.top < 80 || rect.bottom > window.innerHeight - 160 ? 'middle' : null)
 }
 
 const SCROLL_KEYS = new Set(['PageUp', 'PageDown', ' ', 'Home', 'End', 'ArrowUp', 'ArrowDown'])
@@ -1343,7 +1387,7 @@ function useVoiceOnPage(
   embedded: boolean,
   column: React.RefObject<ColumnHandle | null> | null,
   intent: NavigationIntent,
-  reduce: boolean,
+  reveal: RevealRange,
 ) {
   const router = useRouter()
   const { readAloud } = usePlayer()
@@ -1388,8 +1432,8 @@ function useVoiceOnPage(
     }
     const range = rangeFor(readPage(voiceRoot), utterance.start, utterance.end)
     paintSpeaking(range)
-    if (range && following) keepSpokenInView(range, reduce)
-  }, [voiceRoot, utterance, following, reduce])
+    if (range && following) keepSpokenInView(range, reveal)
+  }, [voiceRoot, utterance, following, reveal])
   useEffect(() => () => paintSpeaking(null), [])
 
   useEffect(() => {
@@ -1434,6 +1478,328 @@ function useVoiceOnPage(
 
   return { canReadAloud, readingHere, readAloudHere, readAloudFrom, stopFollowing, voicePlacesPage }
 }
+
+/**
+ * Brings a passage into view: while two columns show, the spread holding it; otherwise the window, scrolled to put it
+ * a third of the way down or in the middle, or left where it is when `at` is null.
+ */
+type RevealRange = (range: Range, at: 'third' | 'middle' | null) => void
+
+/** Where the window's free band begins, below the site's bar. */
+const bandTop = () =>
+  Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--site-nav-h')) || 0
+
+/** Where the window's free band ends: the page bar's top, or the window's foot in fullscreen, where the bar hides. */
+function bandBottom(): number {
+  const bar = document.querySelector('[data-testid="reader-page-nav"]')?.getBoundingClientRect()
+  return bar && bar.height > 0 ? Math.min(window.innerHeight, bar.top) : window.innerHeight
+}
+
+const px = (value: string) => Number.parseFloat(value) || 0
+
+/**
+ * The room kept on each side of a spread for the side arrows (PageNav), which reach a few pixels past the article's
+ * side padding when it fills the reading area, so they never cover its text.
+ */
+const SIDE_ARROW_CLEARANCE = 8
+
+/**
+ * The spread the reading area has room for, or null. The free height runs from the article's top, as it lays out with
+ * the window at scroll 0, to the page bar, less a spread's own top and bottom padding and the article's border. It
+ * reads that padding as the constant, so measuring doesn't depend on whether a spread shows. The width keeps clear of
+ * the side arrows. Undefined while there's no article to measure, as between two pages.
+ */
+function measureSpread(area: HTMLElement, fontSize: number, measure: number): SpreadLayout | null | undefined {
+  const article = area.querySelector('#reader-content')
+  if (!article) return undefined
+  const style = getComputedStyle(area)
+  const box = getComputedStyle(article)
+  const top = area.getBoundingClientRect().top + window.scrollY + px(style.paddingTop) + px(box.marginTop)
+  const border = px(box.borderTopWidth) + px(box.borderBottomWidth)
+  const freeHeight = Math.floor(bandBottom() - top - 2 * SPREAD_PADDING_Y - border)
+  const areaWidth = area.clientWidth - px(style.paddingLeft) - px(style.paddingRight) - 2 * SIDE_ARROW_CLEARANCE
+  const column = spreadColumn({ areaWidth, freeHeight, fontSize, measure })
+  return column === null ? null : { column, height: freeHeight }
+}
+
+/** The boxes a range's text is drawn in, without the empty ones collapsed white space leaves. */
+const drawnBoxes = (range: Range) => [...range.getClientRects()].filter((box) => box.width > 0 || box.height > 0)
+
+/**
+ * The page-text offset of the first character in `root` whose box has `reached` a place, or null when none has, as
+ * the first character at the top of the window or in a spread. `reached` must hold from some character to the page's
+ * end, as "at or below the band's top" or "at or past the spread's start edge" do, so a text node running into the
+ * place, as a long paragraph does, is searched by halves.
+ */
+function firstTextReached(root: HTMLElement, reached: (box: DOMRect) => boolean): number | null {
+  const page = readPage(root)
+  const range = document.createRange()
+  for (const [i, node] of page.nodes.entries()) {
+    range.selectNodeContents(node)
+    const boxes = drawnBoxes(range)
+    const last = boxes.at(-1)
+    if (!last || !reached(last)) continue
+    /** The first character from `k` on with a box, and whether that box has reached the place. */
+    const hasReached = (k: number) => {
+      for (let j = k; j < node.length; j++) {
+        range.setStart(node, j)
+        range.setEnd(node, j + 1)
+        const box = drawnBoxes(range)[0]
+        if (box) return reached(box)
+      }
+      return true
+    }
+    let [low, high] = [0, node.length - 1]
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2)
+      if (hasReached(mid)) high = mid
+      else low = mid + 1
+    }
+    return offsetOf(page.lengths, i, low)
+  }
+  return null
+}
+
+/** A one-character range at a page-text offset in `root`. */
+const rangeAt = (root: HTMLElement, offset: number) => {
+  const page = readPage(root)
+  return rangeFor(page, offset, Math.min(offset + 1, page.text.length))
+}
+
+/** The page shown as spreads: its flow, where in it the reader is, and how far apart its spreads are. */
+interface ShownSpreads {
+  flow: HTMLElement
+  root: HTMLElement
+  progression: ReaderView['book']['direction']
+  pitch: number
+  index: number
+  count: number
+}
+
+/**
+ * Measures the flow again: the spreads' pitch and how many the page holds now. The marker at the end of the flow is
+ * moved back to its start while the text's own width is read, and then to the last spread's end, so even a last spread
+ * of one column can be scrolled to.
+ */
+function recount(shown: ShownSpreads) {
+  const { flow } = shown
+  /** Reading the text's width lays the flow out without the marker, which pulls its scroll back from a last spread. */
+  const left = flow.scrollLeft
+  flow.style.setProperty('--reader-spread-end', '0px')
+  shown.pitch = flow.clientWidth + SPREAD_GAP
+  shown.count = spreadCount(flow.scrollWidth, shown.pitch)
+  flow.style.setProperty('--reader-spread-end', `${shown.count * shown.pitch - SPREAD_GAP - 1}px`)
+  if (flow.scrollLeft !== left) flow.scrollLeft = left
+}
+
+/** How far a box on screen is from the flow's start edge (its right in a right-to-left book), a pixel inside it. */
+function inlineOf(shown: ShownSpreads, box: DOMRect): number {
+  const flow = shown.flow.getBoundingClientRect()
+  const fromStart = shown.progression === 'rtl' ? flow.right - box.right : box.left - flow.left
+  return fromStart + Math.abs(shown.flow.scrollLeft) + 1
+}
+
+/** The spread holding a passage. */
+const spreadOf = (shown: ShownSpreads, range: Range) =>
+  spreadAt(inlineOf(shown, range.getClientRects()[0] ?? range.getBoundingClientRect()), shown.pitch)
+
+/**
+ * Two columns side by side on a wide screen, in the pages layout, while the reader asks for them (spread.ts). Measures
+ * the room the reading area has whenever it, the page bar or the window resizes, and returns:
+ *
+ * - `layout`, the column width and height the page is laid out in, or null for one column;
+ * - `root`, the page root once it is laid out, in one column or as spreads, so nothing scrolls to a place before;
+ * - `move`, which shows the next or previous spread and answers `'shown'`, or answers `'turn'` past either end, or
+ *   `'off'` while no spreads show;
+ * - `revealRange`, which brings a passage into view (see RevealRange);
+ * - `more`, whether there are spreads before and after the one shown, for the side arrows on a book's first or last
+ *   page.
+ *
+ * A page reached by turning back opens at its last spread, and any other at its first. After each move it notes the
+ * first text in the spread, and after any re-layout (the window, the type, the rail or a panel) shows the spread
+ * holding that text; when the re-layout ends the spreads, it scrolls the window to that text instead, and when it
+ * starts them, it notes the first text below the free band's top first. A scroll of the flow it didn't make (Tab into
+ * a link in a hidden column, find in page) is snapped to a whole spread.
+ */
+function useSpread(
+  readingArea: React.RefObject<HTMLDivElement | null>,
+  prefs: ReaderPrefs,
+  view: ReaderView,
+  { pageRoot, turn, reduce }: { pageRoot: HTMLElement | null; turn: Turn; reduce: boolean },
+) {
+  const wanted = prefs.spread && prefs.layout === 'pages'
+  const [layout, setLayout] = useState<SpreadLayout | null>(null)
+  /** The page root last laid out, in one column or as spreads, once its layout is settled. */
+  const [laidRoot, setLaidRoot] = useState<HTMLElement | null>(null)
+  const [more, setMore] = useState<{ prev: boolean; next: boolean }>(NO_MORE)
+  const layoutRef = useRef(layout)
+  const rootRef = useRef(pageRoot)
+  rootRef.current = pageRoot
+  /**
+   * The turn that brought the reader to the page, read when its article is laid out. The Reader sets it as the address
+   * changes, and the page turn's exit animation runs before the new page's article mounts, so it is the new page's.
+   */
+  const turnRef = useRef(turn)
+  turnRef.current = turn
+  /** The page-text offset of the text the reader was at, kept across re-layouts. */
+  const anchor = useRef<number | null>(null)
+  const shown = useRef<ShownSpreads | null>(null)
+  /** The page's article laid out last, and whether it showed as spreads. */
+  const laidOut = useRef<{ article: Element | null; spreads: boolean } | null>(null)
+
+  const { fontSize, measure } = prefs
+  useLayoutEffect(() => {
+    const area = readingArea.current
+    const apply = (next: SpreadLayout | null) => {
+      const current = layoutRef.current
+      if (current?.column === next?.column && current?.height === next?.height) return
+      const root = rootRef.current
+      if (!current && root?.isConnected) {
+        const top = bandTop()
+        anchor.current = firstTextReached(root, (box) => box.bottom > top)
+      }
+      layoutRef.current = next
+      setLayout(next)
+    }
+    if (!wanted || !area) {
+      apply(null)
+      return
+    }
+    const remeasure = () => {
+      const next = measureSpread(area, fontSize, MEASURE_VALUES[measure])
+      if (next !== undefined) apply(next)
+    }
+    remeasure()
+    const observer = new ResizeObserver(remeasure)
+    observer.observe(area)
+    if (area.parentElement) observer.observe(area.parentElement)
+    const bar = document.querySelector('[data-testid="reader-page-nav"]')
+    if (bar) observer.observe(bar)
+    window.addEventListener('resize', remeasure)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', remeasure)
+    }
+  }, [wanted, fontSize, measure, readingArea])
+
+  const show = useCallback((spreads: ShownSpreads, index: number) => {
+    spreads.index = Math.min(Math.max(0, index), spreads.count - 1)
+    const left = spreadScrollLeft(spreads.index, spreads.pitch, spreads.progression)
+    if (Math.abs(spreads.flow.scrollLeft - left) >= 1) spreads.flow.scrollLeft = left
+    const next = { prev: spreads.index > 0, next: spreads.index < spreads.count - 1 }
+    setMore((current) => (current.prev === next.prev && current.next === next.next ? current : next))
+  }, [])
+
+  const note = useCallback((spreads: ShownSpreads) => {
+    const flow = spreads.flow.getBoundingClientRect()
+    anchor.current = firstTextReached(spreads.root, (box) =>
+      spreads.progression === 'rtl' ? box.right <= flow.right + 1 : box.left >= flow.left - 1,
+    )
+  }, [])
+
+  const progression = view.book.direction
+  useLayoutEffect(() => {
+    const root = pageRoot
+    if (!root?.isConnected) return
+    const before = laidOut.current
+    const flow = layout ? root.closest<HTMLElement>('.reader-spread') : null
+    const article = root.closest('#reader-content')
+    laidOut.current = { article, spreads: flow !== null }
+    setLaidRoot(root)
+    const samePage = before !== null && article === before.article
+    if (!flow) {
+      shown.current = null
+      setMore(NO_MORE)
+      const range = samePage && before?.spreads && anchor.current !== null ? rangeAt(root, anchor.current) : null
+      /** The spreads ended on this page: the window scrolls to the text the reader was at, just below the bars. */
+      if (range) window.scrollBy({ top: range.getBoundingClientRect().top - bandTop() - 24 })
+      if (!samePage) anchor.current = null
+      return
+    }
+    if (window.scrollY !== 0) window.scrollTo({ top: 0 })
+    const spreads: ShownSpreads = { flow, root, progression, pitch: 1, index: 0, count: 1 }
+    shown.current = spreads
+    recount(spreads)
+    if (samePage) {
+      const range = anchor.current === null ? null : rangeAt(root, anchor.current)
+      show(spreads, range ? spreadOf(spreads, range) : 0)
+    } else {
+      show(spreads, turnRef.current === 'back' ? spreads.count - 1 : 0)
+      note(spreads)
+    }
+    /** The flow or its text resized, as when the window does or a picture loads: back to the noted text. */
+    const relayout = () => {
+      recount(spreads)
+      const range = anchor.current === null ? null : rangeAt(root, anchor.current)
+      show(spreads, range ? spreadOf(spreads, range) : spreads.index)
+    }
+    const observer = new ResizeObserver(relayout)
+    observer.observe(flow)
+    observer.observe(root)
+    const onScroll = () => {
+      if (Math.abs(flow.scrollLeft - spreadScrollLeft(spreads.index, spreads.pitch, progression)) < 1) return
+      recount(spreads)
+      const box = flow.getBoundingClientRect()
+      const focused = document.activeElement
+      const target = focused instanceof HTMLElement && focused !== flow && flow.contains(focused) ? focused : null
+      const rect = target?.getBoundingClientRect()
+      /**
+       * To a link focused into view, the spread holding it. Otherwise, as find in page scrolls, the spread nearest
+       * the scroll, a half spread's tie going the way it moved: a scroll that only just brings its target in leaves
+       * it at the edge it moved towards, half a spread from that spread's start.
+       */
+      if (rect && rect.right > box.left && rect.left < box.right)
+        show(spreads, spreadAt(inlineOf(spreads, rect), spreads.pitch))
+      else {
+        const at = Math.abs(flow.scrollLeft) / spreads.pitch
+        show(spreads, at > spreads.index ? Math.round(at) : Math.ceil(at - 0.5))
+      }
+      note(spreads)
+    }
+    flow.addEventListener('scroll', onScroll)
+    return () => {
+      observer.disconnect()
+      flow.removeEventListener('scroll', onScroll)
+      if (shown.current === spreads) shown.current = null
+    }
+  }, [pageRoot, layout, progression, show, note])
+
+  const move = useCallback(
+    (direction: Direction): 'shown' | 'turn' | 'off' => {
+      const spreads = shown.current
+      if (!spreads) return 'off'
+      recount(spreads)
+      const next = spreadStep(direction, spreads)
+      if (next.kind === 'turn') return 'turn'
+      show(spreads, next.index)
+      note(spreads)
+      return 'shown'
+    },
+    [show, note],
+  )
+
+  const revealRange: RevealRange = useCallback(
+    (range, at) => {
+      const spreads = shown.current
+      if (spreads?.flow.contains(range.startContainer)) {
+        recount(spreads)
+        show(spreads, spreadOf(spreads, range))
+        note(spreads)
+        return
+      }
+      if (!at) return
+      const rect = range.getBoundingClientRect()
+      const top =
+        at === 'third' ? rect.top - window.innerHeight / 3 : rect.top + rect.height / 2 - window.innerHeight / 2
+      window.scrollBy({ top, behavior: reduce ? 'auto' : 'smooth' })
+    },
+    [show, note, reduce],
+  )
+
+  return { layout, root: laidRoot, move, revealRange, more }
+}
+
+const NO_MORE = { prev: false, next: false }
 
 const FULLSCREEN_KEY = 'reader-fullscreen'
 

@@ -39,6 +39,11 @@ export interface ReaderPrefs {
    * the screen, so it stays on this device.
    */
   eink: boolean
+  /**
+   * Whether the pages layout shows two columns side by side when the reading area has room for them. A window's width
+   * belongs to the device, so it stays on this device.
+   */
+  spread: boolean
 }
 
 export const PREFS_KEY = 'reader-prefs'
@@ -138,6 +143,7 @@ export const DEFAULT_PREFS: ReaderPrefs = {
   justify: true,
   custom: null,
   eink: false,
+  spread: false,
 }
 
 /** The media query a system matches when its user asks for more contrast, as with Increase contrast on macOS or iOS. */
@@ -203,6 +209,7 @@ export function parsePrefs(raw: string | null, site: SiteLook): ReaderPrefs {
     custom: parseCustomColors(saved.custom),
     /** A saved choice wins; prefs saved before the setting existed follow the screen, as no prefs do. */
     eink: typeof saved.eink === 'boolean' ? saved.eink : site.slowScreen,
+    spread: saved.spread === true,
   }
 }
 
