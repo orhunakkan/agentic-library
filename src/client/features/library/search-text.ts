@@ -1,4 +1,6 @@
-export const QUERY_MAX = 120
+import { QUERY_MAX } from '~/shared/library/bulk'
+
+export { QUERY_MAX }
 
 export function queryOf(text: string): string | undefined {
   return text === '' ? undefined : text.slice(0, QUERY_MAX)

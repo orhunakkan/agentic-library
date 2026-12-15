@@ -74,6 +74,7 @@ import { Route as AccountHighlightsIndexRouteImport } from './routes/account/hig
 import { Route as AccountHighlightsIdRouteImport } from './routes/account/highlights/$id'
 import { Route as AccountHighlightsNewRouteImport } from './routes/account/highlights/new'
 import { Route as AccountJournalIndexRouteImport } from './routes/account/journal/index'
+import { Route as AccountLibraryBulkRouteImport } from './routes/account/library/bulk'
 import { Route as AccountLookupTranslateRouteImport } from './routes/account/lookup/translate'
 import { Route as AccountLookupWordRouteImport } from './routes/account/lookup/word'
 import { Route as AccountMailDiscardRouteImport } from './routes/account/mail/discard'
@@ -495,6 +496,11 @@ const AccountHighlightsNewRoute = AccountHighlightsNewRouteImport.update({
 const AccountJournalIndexRoute = AccountJournalIndexRouteImport.update({
   id: '/account/journal/',
   path: '/account/journal/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountLibraryBulkRoute = AccountLibraryBulkRouteImport.update({
+  id: '/account/library/bulk',
+  path: '/account/library/bulk',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountLookupTranslateRoute = AccountLookupTranslateRouteImport.update({
@@ -1058,6 +1064,7 @@ export interface FileRoutesByFullPath {
   '/account/flashcards/new': typeof AccountFlashcardsNewRoute
   '/account/highlights/$id': typeof AccountHighlightsIdRoute
   '/account/highlights/new': typeof AccountHighlightsNewRoute
+  '/account/library/bulk': typeof AccountLibraryBulkRoute
   '/account/lookup/translate': typeof AccountLookupTranslateRoute
   '/account/lookup/word': typeof AccountLookupWordRoute
   '/account/mail/discard': typeof AccountMailDiscardRoute
@@ -1221,6 +1228,7 @@ export interface FileRoutesByTo {
   '/account/flashcards/new': typeof AccountFlashcardsNewRoute
   '/account/highlights/$id': typeof AccountHighlightsIdRoute
   '/account/highlights/new': typeof AccountHighlightsNewRoute
+  '/account/library/bulk': typeof AccountLibraryBulkRoute
   '/account/lookup/translate': typeof AccountLookupTranslateRoute
   '/account/lookup/word': typeof AccountLookupWordRoute
   '/account/mail/discard': typeof AccountMailDiscardRoute
@@ -1385,6 +1393,7 @@ export interface FileRoutesById {
   '/account/flashcards/new': typeof AccountFlashcardsNewRoute
   '/account/highlights/$id': typeof AccountHighlightsIdRoute
   '/account/highlights/new': typeof AccountHighlightsNewRoute
+  '/account/library/bulk': typeof AccountLibraryBulkRoute
   '/account/lookup/translate': typeof AccountLookupTranslateRoute
   '/account/lookup/word': typeof AccountLookupWordRoute
   '/account/mail/discard': typeof AccountMailDiscardRoute
@@ -1550,6 +1559,7 @@ export interface FileRouteTypes {
     | '/account/flashcards/new'
     | '/account/highlights/$id'
     | '/account/highlights/new'
+    | '/account/library/bulk'
     | '/account/lookup/translate'
     | '/account/lookup/word'
     | '/account/mail/discard'
@@ -1713,6 +1723,7 @@ export interface FileRouteTypes {
     | '/account/flashcards/new'
     | '/account/highlights/$id'
     | '/account/highlights/new'
+    | '/account/library/bulk'
     | '/account/lookup/translate'
     | '/account/lookup/word'
     | '/account/mail/discard'
@@ -1876,6 +1887,7 @@ export interface FileRouteTypes {
     | '/account/flashcards/new'
     | '/account/highlights/$id'
     | '/account/highlights/new'
+    | '/account/library/bulk'
     | '/account/lookup/translate'
     | '/account/lookup/word'
     | '/account/mail/discard'
@@ -2040,6 +2052,7 @@ export interface RootRouteChildren {
   AccountFlashcardsNewRoute: typeof AccountFlashcardsNewRoute
   AccountHighlightsIdRoute: typeof AccountHighlightsIdRoute
   AccountHighlightsNewRoute: typeof AccountHighlightsNewRoute
+  AccountLibraryBulkRoute: typeof AccountLibraryBulkRoute
   AccountLookupTranslateRoute: typeof AccountLookupTranslateRoute
   AccountLookupWordRoute: typeof AccountLookupWordRoute
   AccountMailDiscardRoute: typeof AccountMailDiscardRoute
@@ -2599,6 +2612,13 @@ declare module '@tanstack/react-router' {
       path: '/account/journal'
       fullPath: '/account/journal/'
       preLoaderRoute: typeof AccountJournalIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/library/bulk': {
+      id: '/account/library/bulk'
+      path: '/account/library/bulk'
+      fullPath: '/account/library/bulk'
+      preLoaderRoute: typeof AccountLibraryBulkRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account/lookup/translate': {
@@ -3336,6 +3356,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountFlashcardsNewRoute: AccountFlashcardsNewRoute,
   AccountHighlightsIdRoute: AccountHighlightsIdRoute,
   AccountHighlightsNewRoute: AccountHighlightsNewRoute,
+  AccountLibraryBulkRoute: AccountLibraryBulkRoute,
   AccountLookupTranslateRoute: AccountLookupTranslateRoute,
   AccountLookupWordRoute: AccountLookupWordRoute,
   AccountMailDiscardRoute: AccountMailDiscardRoute,

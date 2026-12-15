@@ -17,6 +17,7 @@ import { type BookRef, refFor, slugOf } from '~/server/books/ref'
 import { hashToken, newAccessToken } from '~/server/security'
 import { handleShelfBook, handleShelfChange, handleShelfCreate, shelvesState } from '~/server/shelves/actions'
 import {
+  addShelfBooks,
   createShelf,
   deleteShelf,
   listShelves,
@@ -245,6 +246,53 @@ describe('the store', () => {
     await raw`delete from users where id = ${user.id}`
     expect(await raw`select 1 from shelves`).toHaveLength(0)
     expect(await raw`select 1 from shelf_books`).toHaveLength(0)
+  })
+})
+
+describe('addShelfBooks', () => {
+  it('adds several books at once, catalogue and own, and skips those already there', async () => {
+    const alice = await newUser()
+    const mine = await privateBook(alice.id)
+    const { id } = await shelf(alice.id, 'Poetry', PRIDE)
+    expect(await addShelfBooks(db(), alice.id, id, [PRIDE, CODE_BOOK, mine])).toEqual({ added: 2, skipped: 1 })
+    const [row] = await listShelves(db(), alice.id)
+    expect(row?.books.map(slugOf).sort()).toEqual([PRIDE, CODE_BOOK, mine].map(slugOf).sort())
+    expect(await addShelfBooks(db(), alice.id, id, [CODE_BOOK, mine])).toEqual({ added: 0, skipped: 2 })
+  })
+
+  it('skips another reader’s book and one still uploading, and adds the rest', async () => {
+    const alice = await newUser()
+    const bob = await newUser()
+    const his = await privateBook(bob.id)
+    const uploading = await privateBook(alice.id, false)
+    const { id } = await shelf(alice.id, 'Poetry')
+    expect(await addShelfBooks(db(), alice.id, id, [his, uploading, PRIDE])).toEqual({ added: 1, skipped: 2 })
+    expect(await raw`select book_slug, user_book_id from shelf_books`).toEqual([
+      { book_slug: PRIDE.slug, user_book_id: null },
+    ])
+  })
+
+  it('refuses a smart shelf, another reader’s shelf, and an id that isn’t a UUID', async () => {
+    const alice = await newUser()
+    const bob = await newUser()
+    const smart = await createShelf(db(), alice.id, named('Done'), null, { statuses: ['finished'] })
+    if (typeof smart === 'string') throw new Error(smart)
+    const his = await shelf(bob.id, 'His')
+    expect(await addShelfBooks(db(), alice.id, smart.id, [PRIDE])).toBe('smart')
+    expect(await addShelfBooks(db(), alice.id, his.id, [PRIDE])).toBe('missing')
+    expect(await addShelfBooks(db(), alice.id, 'nope', [PRIDE])).toBe('missing')
+    expect(await raw`select 1 from shelf_books`).toHaveLength(0)
+  })
+
+  it('adds none when they don’t all fit under the limit, counting only those it would add', async () => {
+    const alice = await newUser()
+    await fillBooks(alice.id, MAX_SHELF_BOOKS_PER_USER - 2)
+    const { id } = await shelf(alice.id, 'Poetry', PRIDE)
+    const another = refFor('walden')
+    expect(await addShelfBooks(db(), alice.id, id, [CODE_BOOK, another])).toBe('limit-books')
+    expect((await listShelves(db(), alice.id)).find((s) => s.id === id)?.books).toEqual([PRIDE])
+    expect(await addShelfBooks(db(), alice.id, id, [PRIDE, CODE_BOOK])).toEqual({ added: 1, skipped: 1 })
+    expect(await addShelfBooks(db(), alice.id, id, [PRIDE, CODE_BOOK])).toEqual({ added: 0, skipped: 2 })
   })
 })
 

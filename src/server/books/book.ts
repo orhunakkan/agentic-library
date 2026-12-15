@@ -188,6 +188,17 @@ export async function ownsBook(db: Db, userId: number, ref: BookRef): Promise<bo
   return row?.owned === true
 }
 
+/** The books of `refs` that `ownsBook` is true of, in their order. One query, however many books. */
+export async function ownedRefs(db: Db, userId: number, refs: readonly BookRef[]): Promise<BookRef[]> {
+  const ids = refs.flatMap((ref) => (ref.userBookId === null ? [] : [ref.userBookId]))
+  const rows = ids.length
+    ? await db<{ id: string }[]>`
+        select id from user_books where id = any(${ids}::uuid[]) and user_id = ${userId} and status = 'ready'`
+    : []
+  const own = new Set(rows.map((row) => row.id))
+  return refs.filter((ref) => ref.userBookId === null || own.has(ref.userBookId))
+}
+
 /**
  * The books of `refs` read aloud can play for this reader, in their order: catalogue books still in the catalogue, and
  * the reader's own text books that are ready. Audiobooks, other readers' books and books not ready are left out. One

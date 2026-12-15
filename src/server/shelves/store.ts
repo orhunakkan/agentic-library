@@ -2,8 +2,8 @@ import '@tanstack/react-start/server-only'
 import { MAX_SHELF_BOOKS_PER_USER, MAX_SHELVES_PER_USER } from '~/shared/shelves/shelves'
 import { parseSmartRules, type SmartRules } from '~/shared/shelves/smart-rules'
 import { isUuid } from '../../shared/uuid.ts'
-import { onBook, onReadableBook, ownsBook } from '../books/book.ts'
-import { type BookRef, bookOf } from '../books/ref.ts'
+import { onBook, onReadableBook, ownedRefs, ownsBook } from '../books/book.ts'
+import { type BookRef, bookOf, slugOf } from '../books/ref.ts'
 import { type Db, isUniqueViolation, type Pool } from '../db.ts'
 
 export interface ShelfRow {
@@ -183,5 +183,42 @@ export function setShelfBook(
       }
     }
     return (await shelfOf(tx, userId, id)) ?? 'missing'
+  })
+}
+
+/**
+ * Puts several books on a manual shelf at once. Books that aren't the reader's or are already on it are skipped, and
+ * when the rest don't all fit under the limit, none is added.
+ */
+export function addShelfBooks(
+  pool: Pool,
+  userId: number,
+  id: string,
+  books: readonly BookRef[],
+): Promise<{ added: number; skipped: number } | 'missing' | 'smart' | 'limit-books'> {
+  if (!isUuid(id)) return Promise.resolve('missing')
+  return pool.begin(async (tx): Promise<{ added: number; skipped: number } | 'missing' | 'smart' | 'limit-books'> => {
+    await tx`select id from users where id = ${userId} for update`
+    const [shelf] = await tx<{ smart: boolean }[]>`
+      select rules is not null as smart from shelves where id = ${id} and user_id = ${userId}`
+    if (!shelf) return 'missing'
+    if (shelf.smart) return 'smart'
+    const rows = await tx<RawBook[]>`
+      select shelf_id, book_slug, user_book_id from shelf_books where shelf_id = ${id} and user_id = ${userId}`
+    const already = new Set(rows.map((row) => slugOf(bookOf(row))))
+    const adding = (await ownedRefs(tx, userId, books)).filter((book) => !already.has(slugOf(book)))
+    if (adding.length > 0) {
+      if ((await shelfBookCount(tx, userId)) + adding.length > MAX_SHELF_BOOKS_PER_USER) return 'limit-books'
+      await tx`
+        insert into shelf_books ${tx(
+          adding.map((book) => ({
+            shelf_id: id,
+            user_id: userId,
+            book_slug: book.slug,
+            user_book_id: book.userBookId,
+          })),
+        )}`
+    }
+    return { added: adding.length, skipped: books.length - adding.length }
   })
 }
