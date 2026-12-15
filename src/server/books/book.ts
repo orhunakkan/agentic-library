@@ -200,7 +200,7 @@ export async function ownedRefs(db: Db, userId: number, refs: readonly BookRef[]
 }
 
 /**
- * The books of `refs` read aloud can play for this reader, in their order: catalogue books still in the catalogue, and
+ * The books of `refs` with text for this reader, to play read aloud or download, in their order: catalogue books still in the catalogue, and
  * the reader's own text books that are ready. Audiobooks, other readers' books and books not ready are left out. One
  * query, however many books.
  */

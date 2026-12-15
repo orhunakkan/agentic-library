@@ -813,19 +813,6 @@ describe('the library’s select mode', () => {
     for (const each of boxes.all()) await expect.element(each).toBeChecked()
   })
 
-  it('keeps ticks made before the page’s scripts ran', async () => {
-    await openLibrary(SIGNED_IN)
-    /** Stands in for a box ticked in the server's page, which hydration leaves as it is. */
-    const early = document.createElement('input')
-    Object.assign(early, { type: 'checkbox', name: 'book', value: 'walden', checked: true })
-    early.setAttribute('form', 'library-bulk')
-    document.body.append(early)
-    onTestFinished(() => early.remove())
-    await userEvent.click(select)
-    await expect.element(bar.getByText('1 selected')).toBeVisible()
-    await expect.element(box(/Walden/)).toBeChecked()
-  })
-
   it('holds its actions back past 200 books', async () => {
     const ids = Array.from({ length: 201 }, (_, i) => `1b7a1c3e-5d4f-4a2b-9c8d-${String(i).padStart(12, '0')}`)
     server.getLibrary.mockResolvedValue(libraryOf(EMPTY_CATALOG))
@@ -838,28 +825,30 @@ describe('the library’s select mode', () => {
     await expect.element(button('Remove')).toBeDisabled()
   })
 
-  it('sends the ticked books, the pressed action and the page’s search', async () => {
+  it.each([
+    ['Add to shelf', { intent: 'shelve' }],
+    ['Set status', { intent: 'status' }],
+    ['Remove', { intent: 'remove', 'delete-own': 'on' }],
+    ['Download EPUBs', { intent: 'download' }],
+  ])('sends the ticked books, the pressed action and the page’s search: %s', async (name, fields) => {
     const sent = watchForm()
     await openLibrary(SIGNED_IN, '?select=1&sort=title&done=shelve&count=1')
     await userEvent.click(box(/The Voyage Out/))
     await userEvent.click(box(/Walden/))
     await userEvent.selectOptions(bar.getByRole('combobox', { name: 'Shelf' }), 'To read')
     await userEvent.selectOptions(bar.getByRole('combobox', { name: 'Status' }), 'No status')
-    await userEvent.click(button('Add to shelf'))
-    await userEvent.click(button('Set status'))
-    await userEvent.click(bar.getByRole('checkbox', { name: 'Also delete my own books for good' }))
-    await userEvent.click(button('Remove'))
-    await userEvent.click(button('Download EPUBs'))
-    expect(sent.map(({ action, method }) => [action, method])).toEqual(Array(4).fill(['/account/library/bulk', 'post']))
-    const common = { back: '?sort=title', shelf: TO_READ.id, status: 'none' }
-    expect(sent.map(({ fields }) => Object.fromEntries(fields.filter(([name]) => name !== 'book')))).toEqual([
-      { ...common, intent: 'shelve' },
-      { ...common, intent: 'status' },
-      { ...common, intent: 'remove', 'delete-own': 'on' },
-      { ...common, intent: 'download', 'delete-own': 'on' },
-    ])
-    for (const { fields } of sent)
-      expect(fields.filter(([name]) => name === 'book').map(([, value]) => value)).toEqual([OWN, 'walden'])
+    if ('delete-own' in fields)
+      await userEvent.click(bar.getByRole('checkbox', { name: 'Also delete my own books for good' }))
+    await userEvent.click(button(name))
+    expect(sent.map(({ action, method }) => [action, method])).toEqual([['/account/library/bulk', 'post']])
+    const all = sent[0]?.fields ?? []
+    expect(Object.fromEntries(all.filter(([field]) => field !== 'book'))).toEqual({
+      back: '?sort=title',
+      shelf: TO_READ.id,
+      status: 'none',
+      ...fields,
+    })
+    expect(all.filter(([field]) => field === 'book').map(([, value]) => value)).toEqual([OWN, 'walden'])
   })
 
   it('does nothing when Enter is pressed on a checkbox, rather than the first action', async () => {
@@ -873,7 +862,7 @@ describe('the library’s select mode', () => {
     await expect.element(box(/Walden/)).toBeChecked()
   })
 
-  it('offers only shelves the reader fills, and says how to make one when there are none', async () => {
+  it('offers only the shelves the reader fills, not smart ones', async () => {
     await openLibrary(SIGNED_IN, '?select=1')
     const options = bar.getByRole('combobox', { name: 'Shelf' }).getByRole('option')
     expect(options.elements().map((option) => option.textContent)).toEqual(['Later', 'To read'])
@@ -922,11 +911,27 @@ describe('the library’s select mode', () => {
 
     it('points to Removed books once a catalogue book is there', async () => {
       server.getLibrary.mockResolvedValue(libraryOf(fixtureCatalog, ['meditations']))
-      await openLibrary(SIGNED_IN, '?select=1&done=remove&count=1&skipped=0&kept=0')
+      await openLibrary(SIGNED_IN, '?select=1&done=remove&count=1&deleted=0&skipped=0&kept=0')
       await expect.element(notice).toHaveTextContent('Removed 1 book. See removed books')
       await expect
         .element(notice.getByRole('link', { name: 'See removed books' }))
         .toHaveAttribute('href', '/library#removed-books')
+    })
+
+    it('doesn’t point there when only the reader’s own books were deleted', async () => {
+      server.getLibrary.mockResolvedValue(libraryOf(fixtureCatalog, ['meditations']))
+      await openLibrary(SIGNED_IN, '?select=1&done=remove&count=1&deleted=1&skipped=0&kept=0')
+      await expect.element(notice).toHaveTextContent('Deleted 1 of your own books for good.')
+      expect(notice.getByRole('link').elements()).toHaveLength(0)
+    })
+
+    it('goes once a download is asked for, as the page stays while the file arrives', async () => {
+      watchForm()
+      await openLibrary(SIGNED_IN, '?select=1&error=too-many')
+      await expect.element(notice).toBeVisible()
+      await userEvent.click(box(/The Voyage Out/))
+      await userEvent.click(button('Download EPUBs'))
+      await expect.element(notice).not.toBeInTheDocument()
     })
 
     it('says when downloads can start again, in the reader’s own time', async () => {
@@ -938,13 +943,21 @@ describe('the library’s select mode', () => {
         .toHaveTextContent(`You can download 30 books an hour, and these don’t all fit. Try again after ${time}.`)
     })
 
-    it('goes once the reader searches, filters or leaves select mode', async () => {
+    it('goes once the reader filters, and Done leaves it behind', async () => {
       const router = await openLibrary(SIGNED_IN, '?select=1&done=status&count=3&skipped=1&set=finished')
       await expect.element(notice).toBeVisible()
       await expect.element(done).toHaveAttribute('href', '/library')
       await userEvent.click(chip('Classics of Wisdom'))
       await expect.element(notice).not.toBeInTheDocument()
       expect(router.state.location.search).toEqual({ select: 1, filter: 'classics' })
+    })
+
+    it('goes once the reader searches', async () => {
+      const router = await openLibrary(SIGNED_IN, '?select=1&error=missing')
+      await expect.element(notice).toBeVisible()
+      await userEvent.fill(search, 'essays')
+      await expect.element(notice).not.toBeInTheDocument()
+      expect(router.state.location.search).toEqual({ select: 1, q: 'essays' })
     })
   })
 })

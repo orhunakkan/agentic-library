@@ -8,7 +8,7 @@ import { BookCard, type SelectableCard } from '~/client/components/BookCard'
 import { Notice } from '~/client/features/account/ui'
 import { DailyReviewCard } from '~/client/features/daily-review/DailyReviewCard'
 import { primaryButton, secondaryButton } from '~/client/features/home/buttons'
-import { BULK_FORM_ID, BulkBar } from '~/client/features/library/BulkBar'
+import { BULK_FORM_ID, BulkBar, usePickedBooks } from '~/client/features/library/BulkBar'
 import { bulkNotice } from '~/client/features/library/bulk-notice'
 import { ContinueReading } from '~/client/features/library/ContinueReading'
 import { emptyLibrary, libraryHeading, SIGNED_OUT_EMPTY } from '~/client/features/library/empty-state'
@@ -152,6 +152,8 @@ function LibraryPage() {
 
   const shownSlugs = useMemo(() => new Set(shelves.flatMap((s) => s.books.map((b) => b.slug))), [shelves])
   const [picked, setPicked] = usePickedBooks(selecting)
+  /** The answer the notice no longer shows: a download leaves the page as it is, so an old refusal would stay. */
+  const [pastOutcome, setPastOutcome] = useState<LibrarySearch | null>(null)
   /** What a book's card needs to be ticked; a book on two shelves is ticked on both. */
   const pick: PickBook | undefined = selecting
     ? (slug) => ({
@@ -225,7 +227,7 @@ function LibraryPage() {
         <Trans>Books to read and listen to, free and in your browser. Search the shelves, or add your own.</Trans>
       </p>
 
-      {signedIn && (
+      {signedIn && pastOutcome !== urlSearch && (
         <BulkNoticeLine search={urlSearch} shelves={readerShelves.shelves} removedAny={library.removed.length > 0} />
       )}
 
@@ -315,6 +317,7 @@ function LibraryPage() {
           picked={[...shownSlugs].filter((slug) => picked.has(slug)).length}
           back={bulkBackField(urlSearch)}
           onAll={() => setPicked((before) => new Set([...before, ...shownSlugs]))}
+          onDownload={() => setPastOutcome(urlSearch)}
         />
       )}
 
@@ -324,21 +327,6 @@ function LibraryPage() {
 }
 
 type PickBook = (slug: string) => SelectableCard
-
-/**
- * The books ticked in select mode, by slug. Leaving it unticks them all. A box ticked in the server's page before the
- * scripts ran, or put back by the browser's Back button, stays ticked through hydration, so it is read from the page.
- */
-function usePickedBooks(selecting: boolean) {
-  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set())
-  useEffect(() => {
-    const ticked = selecting
-      ? document.querySelectorAll<HTMLInputElement>(`input[name="book"][form="${BULK_FORM_ID}"]:checked`)
-      : []
-    setPicked(new Set(Array.from(ticked, (box) => box.value)))
-  }, [selecting])
-  return [picked, setPicked] as const
-}
 
 /** What the last bulk action came to, with a link to Removed books once it has put a catalogue book there. */
 function BulkNoticeLine({
@@ -358,7 +346,7 @@ function BulkNoticeLine({
   return (
     <Notice kind={notice.kind} data-testid="library-bulk-notice">
       {notice.text}
-      {search.done === 'remove' && removedAny && (
+      {notice.seeRemoved && removedAny && (
         <>
           {' '}
           <AppLink

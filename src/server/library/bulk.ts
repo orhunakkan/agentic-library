@@ -6,7 +6,7 @@ import { recordEvent } from '../audit.ts'
 import { NO_STORE, requestIp, seeOther } from '../auth.ts'
 import { epubFile } from '../book-files/download.ts'
 import { type ZipWriteEntry, zipStream } from '../book-files/zip-writer.ts'
-import { openBook } from '../books/book.ts'
+import { ownedRefs, playableRefs } from '../books/book.ts'
 import { refFor } from '../books/ref.ts'
 import type { Pool } from '../db.ts'
 import { takeMany } from '../quota.ts'
@@ -17,7 +17,7 @@ import { setRemoved } from '../removed-books/store.ts'
 import { catalogueBook, catalogueBooks } from '../repository.ts'
 import { addShelfBooks } from '../shelves/store.ts'
 import { signedInForm } from '../signed-in.ts'
-import { deleteBook, isReadyTextBook } from '../user-books.ts'
+import { deleteBook } from '../user-books.ts'
 
 type FormOf<I extends BulkForm['intent']> = Extract<BulkForm, { intent: I }>
 
@@ -34,7 +34,7 @@ type Outcome =
   | { error: 'rate'; retry: string }
   | { done: 'shelve'; count: number; skipped: number; shelf: string }
   | { done: 'status'; count: number; skipped: number; set: string }
-  | { done: 'remove'; count: number; skipped: number; kept: number }
+  | { done: 'remove'; count: number; deleted: number; skipped: number; kept: number }
 
 /** The library in select mode, at the search the reader came from, with the outcome for its notice. */
 const toLibrary = (back: BulkBack, outcome: Outcome) =>
@@ -51,33 +51,39 @@ async function shelve({ db, userId }: Reader, { books, shelf }: FormOf<'shelve'>
 }
 
 async function changeStatuses({ db, userId }: Reader, { books, status }: FormOf<'status'>): Promise<Outcome> {
+  const catalogue = await catalogueBooks()
   let count = 0
-  for (const slug of books) {
-    const book = await openBook(db, userId, slug)
-    if (book && (await setStatus(db, userId, book.ref, status)) === 'ok') count += 1
+  for (const ref of books.map(refFor)) {
+    if (ref.slug !== null && !catalogue.has(ref.slug)) continue
+    if ((await setStatus(db, userId, ref, status)) === 'ok') count += 1
   }
   return { done: 'status', count, skipped: books.length - count, set: status ?? 'none' }
 }
 
-/** Hides catalogue books, which the reader can restore, and deletes their own for good only when they asked to. */
+/**
+ * Hides catalogue books, which the reader can restore, and deletes their own for good only when they asked to. `count`
+ * is both together.
+ */
 async function remove({ db, userId, ip }: Reader, { books, deleteOwn }: FormOf<'remove'>): Promise<Outcome> {
-  let count = 0
-  let kept = 0
+  const kept = deleteOwn
+    ? 0
+    : (await ownedRefs(db, userId, books.map(refFor))).filter((ref) => ref.userBookId !== null).length
+  let hidden = 0
+  let deleted = 0
   for (const slug of books) {
     const { userBookId } = refFor(slug)
     if (userBookId === null) {
       if (!(await catalogueBook(slug))) continue
       await setRemoved(db, userId, slug, true)
-      count += 1
-    } else if (!deleteOwn) {
-      kept += 1
-    } else if (await deleteBook(db, userId, userBookId)) {
+      hidden += 1
+    } else if (deleteOwn && (await deleteBook(db, userId, userBookId))) {
       await forgetBookAudio(userId, userBookId)
       await recordEvent(db, 'book.deleted', { userId, ip, detail: { bookId: userBookId } })
-      count += 1
+      deleted += 1
     }
   }
-  return { done: 'remove', count, skipped: books.length - count - kept, kept }
+  const count = hidden + deleted
+  return { done: 'remove', count, deleted, skipped: books.length - count - kept, kept }
 }
 
 /** Each book's EPUB, built only when the ZIP asks for it, under a name of its own. A book deleted since is left out. */
@@ -137,11 +143,8 @@ function whenEnded(
  */
 async function download(reader: Reader, { books }: FormOf<'download'>): Promise<Outcome | Response> {
   const { db, userId, ip } = reader
-  const ids: string[] = []
-  for (const slug of books) {
-    const { userBookId } = refFor(slug)
-    if (userBookId !== null && (await isReadyTextBook(db, userId, userBookId))) ids.push(userBookId)
-  }
+  const refs = await playableRefs(db, userId, books.map(refFor))
+  const ids = refs.flatMap((ref) => (ref.userBookId === null ? [] : [ref.userBookId]))
   if (ids.length === 0) return { error: 'no-epubs' }
   if (ids.length > BOOK_DOWNLOAD_LIMIT.max) return { error: 'too-many' }
   const now = new Date()

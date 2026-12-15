@@ -24,6 +24,7 @@ describe('bulkNotice', () => {
     expect(notice({ done: 'shelve', count: 4, skipped: 0, shelf: POETRY.id })).toEqual({
       kind: 'success',
       text: 'Added 4 books to Poetry.',
+      seeRemoved: false,
     })
     expect(text({ done: 'shelve', count: 1, skipped: 0, shelf: POETRY.id })).toBe('Added 1 book to Poetry.')
     expect(text({ done: 'shelve', count: 4, skipped: 0 })).toBe('Added 4 books to your shelf.')
@@ -44,6 +45,21 @@ describe('bulkNotice', () => {
     )
   })
 
+  it('tells books hidden, which can be restored, from books deleted for good', () => {
+    expect(notice({ done: 'remove', count: 5, deleted: 2 })).toEqual({
+      kind: 'success',
+      text: 'Removed 3 books. Deleted 2 of your own books for good.',
+      seeRemoved: true,
+    })
+    expect(notice({ done: 'remove', count: 1, deleted: 1 })).toEqual({
+      kind: 'success',
+      text: 'Deleted 1 of your own books for good.',
+      seeRemoved: false,
+    })
+    expect(notice({ done: 'remove', count: 1, deleted: 0 })?.seeRemoved).toBe(true)
+    expect(notice({ done: 'remove', count: 0, deleted: 0, skipped: 1 })?.seeRemoved).toBe(false)
+  })
+
   it('adds how many were skipped', () => {
     expect(text({ done: 'shelve', count: 4, skipped: 2, shelf: POETRY.id })).toBe('Added 4 books to Poetry. 2 skipped.')
   })
@@ -52,6 +68,7 @@ describe('bulkNotice', () => {
     expect(notice({ done: 'shelve', count: 0, skipped: 2, shelf: POETRY.id })).toEqual({
       kind: 'warning',
       text: 'Added 0 books to Poetry. 2 skipped.',
+      seeRemoved: false,
     })
     expect(notice({ done: 'remove', count: 0, kept: 2 })?.kind).toBe('warning')
   })
@@ -90,7 +107,7 @@ describe('bulkNotice', () => {
       { done: 'shelve', count: 4, skipped: 2, shelf: POETRY.id },
       { done: 'shelve', count: 4 },
       { done: 'status', count: 3, set: 'finished' },
-      { done: 'remove', count: 5, skipped: 1, kept: 2 },
+      { done: 'remove', count: 5, deleted: 1, skipped: 1, kept: 2 },
       ...(['invalid', 'limit', 'missing', 'no-epubs', 'too-many', 'unavailable', 'rate'] as const).map((error) => ({
         error,
       })),

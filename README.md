@@ -121,8 +121,8 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   - **Shelves, ratings and reading status** (to read, reading, finished, did not finish, and re-reads) for your books,
     and smart shelves that fill themselves from rules: status, kind, author, rating and audiobook. Choose Select in the
     library to pick up to 200 books and add them to a shelf, set their status, remove them, or download up to 30 of
-    your own as one ZIP of EPUBs. Removing hides books that everyone on the server
-    shares, which you can restore, and deletes your own only when you tick the box for it.
+    your own as one ZIP of EPUBs. Removing hides the books everyone on the server shares, which you can restore, and
+    deletes your own only when you tick the box for it.
   - **Read and listen offline**: download a book, an audiobook, or a GitHub repository you’ve added, to read or listen
     without a connection. Highlight, add notes and bookmark in a downloaded book offline too: the changes are saved to
     your account once you’re back online. Your account page lists what each device keeps. Downloads are removed when

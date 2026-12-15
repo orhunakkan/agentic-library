@@ -400,10 +400,6 @@ msgstr "{count, plural, one {No success in a minute} other {No success in {span}
 msgid "{count, plural, one {No success in an hour} other {No success in {span} hours}}"
 msgstr "{count, plural, one {No success in an hour} other {No success in {span} hours}}"
 
-#: src/client/features/library/bulk-notice.ts
-msgid "{count, plural, one {Removed {books} book.} other {Removed {books} books.}}"
-msgstr "{count, plural, one {Removed {books} book.} other {Removed {books} books.}}"
-
 #: src/client/features/admin/task-text.ts
 msgid "{count, plural, one {Runs every hour.} other {Runs every {span} hours.}}"
 msgstr "{count, plural, one {Runs every hour.} other {Runs every {span} hours.}}"
@@ -520,6 +516,10 @@ msgstr "{gigabytes, plural, other {# GB}}"
 #: src/client/features/gutenberg/FreeBooks.tsx
 msgid "{handed} is open for review under Import a book."
 msgstr "{handed} is open for review under Import a book."
+
+#: src/client/features/library/bulk-notice.ts
+msgid "{hidden, plural, one {Removed {hiddenBooks} book.} other {Removed {hiddenBooks} books.}}"
+msgstr "{hidden, plural, one {Removed {hiddenBooks} book.} other {Removed {hiddenBooks} books.}}"
 
 #: src/client/features/reading-stats/year-text.ts
 msgid "{highlights, plural, one {# highlight} other {# highlights}}"
@@ -854,6 +854,10 @@ msgstr "{selected} selected"
 #: src/client/features/library/BulkBar.tsx
 msgid "{selected} selected. Choose {MAX_BULK_BOOKS} at most."
 msgstr "{selected} selected. Choose {MAX_BULK_BOOKS} at most."
+
+#: src/client/features/library/BulkBar.tsx
+msgid "{selected} selected. Preparing a ZIP of your own books and articles…"
+msgstr "{selected} selected. Preparing a ZIP of your own books and articles…"
 
 #: src/client/features/account/account-messages.ts
 msgid "{sent, plural, one {# highlight sent to Readwise, last {last}.} other {# highlights sent to Readwise, last {last}.}}"
@@ -3405,6 +3409,10 @@ msgstr "Delete<0> this word</0>"
 #: src/client/features/ask-prompts/prompt-messages.ts
 msgid "Deleted “{name}”."
 msgstr "Deleted “{name}”."
+
+#: src/client/features/library/bulk-notice.ts
+msgid "Deleted {deletedBooks} of your own books for good."
+msgstr "Deleted {deletedBooks} of your own books for good."
 
 #: src/client/features/articles/article-messages.ts
 #: src/client/features/book-details/PrivateBookPage.tsx

@@ -36,9 +36,13 @@ export interface LibrarySearch {
   status?: LibraryStatusFilter
   /** Select mode, as the number the address has: `true` would turn `select=1` into `select=true`. */
   select?: 1
-  /** The bulk action that was done, how many books it changed, left as they were and kept, and its shelf or status. */
+  /**
+   * The bulk action that was done, how many books it changed, how many of those it deleted for good, how many it left as
+   * they were and kept, and its shelf or status.
+   */
   done?: BulkIntent
   count?: number
+  deleted?: number
   skipped?: number
   kept?: number
   shelf?: string
@@ -74,6 +78,7 @@ export function librarySearch(search: Record<string, unknown>): LibrarySearch {
     select: search.select === 1 || search.select === '1' ? 1 : undefined,
     done: isOneOf(search.done, BULK_INTENTS) ? search.done : undefined,
     count: countOf(search.count),
+    deleted: countOf(search.deleted),
     skipped: countOf(search.skipped),
     kept: countOf(search.kept),
     shelf: isString(search.shelf) && isUuid(search.shelf) ? search.shelf : undefined,
@@ -87,6 +92,7 @@ export function librarySearch(search: Record<string, unknown>): LibrarySearch {
 export function withoutOutcome({
   done: _done,
   count: _count,
+  deleted: _deleted,
   skipped: _skipped,
   kept: _kept,
   shelf: _shelf,

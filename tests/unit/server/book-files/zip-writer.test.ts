@@ -138,6 +138,33 @@ describe('zipStream', () => {
     expect(stopped).toBe(true)
   })
 
+  it('stops after the entry being made when the reader leaves in the middle of it', async () => {
+    const begun = Promise.withResolvers<void>()
+    const made = Promise.withResolvers<void>()
+    let asked = 0
+    let stopped = false
+    async function* slow() {
+      try {
+        for (const entry of ENTRIES) {
+          asked += 1
+          begun.resolve()
+          await made.promise
+          yield entry
+        }
+      } finally {
+        stopped = true
+      }
+    }
+    const reader = zipStream(slow(), MODIFIED).getReader()
+    const reading = reader.read()
+    await begun.promise
+    const leaving = reader.cancel()
+    made.resolve()
+    await leaving
+    expect((await reading).done).toBe(true)
+    expect([asked, stopped]).toEqual([1, true])
+  })
+
   it('fails the stream when an entry can’t be made, so the file never looks whole', async () => {
     async function* failing() {
       yield { name: 'first.epub', data: 'a' }

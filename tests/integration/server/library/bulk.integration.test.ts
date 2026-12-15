@@ -175,10 +175,20 @@ describe('removing', () => {
     const response = await post(cookie, [PRIDE, CODE_BOOK, privateBookSlug(mine), 'not-in-the-catalogue'], {
       intent: 'remove',
     })
-    expect(backAt(response)).toEqual({ select: 1, done: 'remove', count: 2, skipped: 1, kept: 1 })
+    expect(backAt(response)).toEqual({ select: 1, done: 'remove', count: 2, deleted: 0, skipped: 1, kept: 1 })
     expect((await listRemoved(db(), user.id)).sort()).toEqual([CODE_BOOK, PRIDE])
     expect(await raw`select id from user_books`).toEqual([{ id: mine }])
     expect(await deletions(user.id)).toEqual([])
+  })
+
+  it('counts a book that is gone, or another reader’s, as skipped rather than kept', async () => {
+    const { user, cookie } = await signedInReader(db())
+    const { user: bob } = await signedInReader(db())
+    const gone = await readyEbook(raw, user.id)
+    await raw`delete from user_books where id = ${gone}`
+    const his = await readyEbook(raw, bob.id)
+    const response = await post(cookie, [gone, his].map(privateBookSlug), { intent: 'remove' })
+    expect(backAt(response)).toEqual({ select: 1, done: 'remove', count: 0, deleted: 0, skipped: 2, kept: 0 })
   })
 
   it('deletes the reader’s own books, articles and audiobooks with their audio, when they ask to', async () => {
@@ -194,7 +204,7 @@ describe('removing', () => {
       intent: 'remove',
       'delete-own': 'on',
     })
-    expect(backAt(response)).toEqual({ select: 1, done: 'remove', count: 4, skipped: 1, kept: 0 })
+    expect(backAt(response)).toEqual({ select: 1, done: 'remove', count: 4, deleted: 3, skipped: 1, kept: 0 })
     expect(await listRemoved(db(), user.id)).toEqual([PRIDE])
     const left = await raw<{ id: string }[]>`select id from user_books`
     expect(left.map((row) => row.id).sort()).toEqual([his, unticked].sort())
@@ -290,6 +300,20 @@ describe('downloading', () => {
     const first = await reader?.read()
     await reader?.cancel()
     const detail = { books: expect.any(Array), bulk: true, bytes: first?.value?.length }
+    expect(await downloads(user.id)).toEqual([{ detail }, { detail }])
+  })
+
+  it('settles the units when the reader stops while a book is being built', async () => {
+    const { user, cookie } = await signedInReader(db())
+    const books = (await epubs(2, user.id)).map(privateBookSlug)
+    const response = await post(cookie, books, { intent: 'download' })
+    const reader = response.body?.getReader()
+    const building = reader?.read()
+    /** Lets the stream ask for the first book, whose rows then take longer to load than the cancel takes to come. */
+    await new Promise((resolve) => setImmediate(resolve))
+    await reader?.cancel()
+    expect((await building)?.done).toBe(true)
+    const detail = { books: expect.any(Array), bulk: true, bytes: expect.any(Number) }
     expect(await downloads(user.id)).toEqual([{ detail }, { detail }])
   })
 

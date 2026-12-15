@@ -9,6 +9,8 @@ import { LIBRARY_STATUS_LABELS, type LibrarySearch } from './library-view'
 export interface BulkNotice {
   kind: 'success' | 'warning'
   text: string
+  /** Whether the action put books among Removed books, where they can be restored. */
+  seeRemoved: boolean
 }
 
 interface NoticeContext {
@@ -49,38 +51,55 @@ function refusal(
   }
 }
 
-/** What an action did to `count` books, or null for a download, whose answer is its file. */
-function outcome(search: LibrarySearch, count: number, { shelves, i18n }: NoticeContext): MessageDescriptor | null {
+/** What an action did to `count` books, or nothing for a download, whose answer is its file. */
+function outcome(search: LibrarySearch, count: number, { shelves, i18n }: NoticeContext): MessageDescriptor[] {
   const books = formatCount(i18n.locale, count)
   switch (search.done) {
     case 'shelve': {
       const name = shelves.find((shelf) => shelf.id === search.shelf)?.name
-      return name === undefined
-        ? msg`${plural(count, { one: `Added ${books} book to your shelf.`, other: `Added ${books} books to your shelf.` })}`
-        : msg`${plural(count, { one: `Added ${books} book to ${name}.`, other: `Added ${books} books to ${name}.` })}`
+      return [
+        name === undefined
+          ? msg`${plural(count, { one: `Added ${books} book to your shelf.`, other: `Added ${books} books to your shelf.` })}`
+          : msg`${plural(count, { one: `Added ${books} book to ${name}.`, other: `Added ${books} books to ${name}.` })}`,
+      ]
     }
     case 'status': {
       const status = i18n._(LIBRARY_STATUS_LABELS[search.set ?? 'none'])
-      return msg`${plural(count, { one: `Set ${books} book to ${status}.`, other: `Set ${books} books to ${status}.` })}`
+      return [
+        msg`${plural(count, { one: `Set ${books} book to ${status}.`, other: `Set ${books} books to ${status}.` })}`,
+      ]
     }
-    case 'remove':
-      return msg`${plural(count, { one: `Removed ${books} book.`, other: `Removed ${books} books.` })}`
+    case 'remove': {
+      const { deleted = 0 } = search
+      const hidden = count - deleted
+      const hiddenBooks = formatCount(i18n.locale, hidden)
+      const deletedBooks = formatCount(i18n.locale, deleted)
+      return [
+        ...(hidden > 0 || deleted === 0
+          ? [msg`${plural(hidden, { one: `Removed ${hiddenBooks} book.`, other: `Removed ${hiddenBooks} books.` })}`]
+          : []),
+        ...(deleted > 0 ? [msg`Deleted ${deletedBooks} of your own books for good.`] : []),
+      ]
+    }
     default:
-      return null
+      return []
   }
 }
 
 /** What to tell the reader about the bulk action the library's address carries back, or null when there is none. */
 export function bulkNotice(search: LibrarySearch, context: NoticeContext): BulkNotice | null {
   const { i18n, timeZone } = context
-  if (search.error) return { kind: 'warning', text: i18n._(refusal(search.error, search.retry, i18n.locale, timeZone)) }
-  const { count = 0, kept = 0, skipped = 0 } = search
+  if (search.error) {
+    const text = i18n._(refusal(search.error, search.retry, i18n.locale, timeZone))
+    return { kind: 'warning', text, seeRemoved: false }
+  }
+  const { count = 0, deleted = 0, kept = 0, skipped = 0 } = search
   const did = outcome(search, count, context)
-  if (!did) return null
+  if (did.length === 0) return null
   const keptBooks = formatCount(i18n.locale, kept)
   const skippedBooks = formatCount(i18n.locale, skipped)
   const sentences = [
-    did,
+    ...did,
     ...(kept > 0
       ? [
           msg`${plural(kept, {
@@ -94,5 +113,6 @@ export function bulkNotice(search: LibrarySearch, context: NoticeContext): BulkN
   return {
     kind: count > 0 ? 'success' : 'warning',
     text: sentences.map((sentence) => i18n._(sentence)).join(' '),
+    seeRemoved: search.done === 'remove' && count > deleted,
   }
 }

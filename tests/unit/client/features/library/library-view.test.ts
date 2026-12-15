@@ -104,7 +104,11 @@ describe('librarySearch in select mode', () => {
       skipped: 0,
       set: 'none',
     })
-    expect(searchAt('?done=remove&count=200&skipped=0&kept=3')).toMatchObject({ count: 200, kept: 3 })
+    expect(searchAt('?done=remove&count=200&deleted=4&skipped=0&kept=3')).toMatchObject({
+      count: 200,
+      deleted: 4,
+      kept: 3,
+    })
     expect(librarySearch({ count: '7' }).count).toBe(7)
   })
 
@@ -124,6 +128,7 @@ describe('librarySearch in select mode', () => {
       error: 'oops',
       count: 201,
       skipped: -1,
+      deleted: 999,
       kept: 1.5,
       shelf: 'poetry',
       set: 'abandoned',
@@ -136,7 +141,7 @@ describe('librarySearch in select mode', () => {
 
 describe('withoutOutcome', () => {
   it('takes off what a bulk action came to, and keeps the search and select mode', () => {
-    const search = { q: 'sea', select: 1, done: 'shelve', count: 1, skipped: 0, kept: 0 } as const
+    const search = { q: 'sea', select: 1, done: 'shelve', count: 1, skipped: 0, kept: 0, deleted: 0 } as const
     expect(withoutOutcome({ ...search, shelf: 'x', set: 'none', error: 'rate', retry: 'x' })).toEqual({
       q: 'sea',
       select: 1,
