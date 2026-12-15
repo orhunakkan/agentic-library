@@ -5,7 +5,8 @@ import { isObject } from '~/shared/lib/json-shape'
 /**
  * The reader's own reading speed, learnt on this device from the pages they read and kept only here: it is never sent
  * to the server. A page counts when the reader turns forward to the next page, it holds at least MIN_PAGE_WORDS, and
- * the time it was visible with nothing playing gives a speed between MIN_WPM and MAX_WPM.
+ * the time it was visible gives a speed between MIN_WPM and MAX_WPM. A page during which anything played or moved the
+ * page (read aloud, an audiobook, auto-scroll, speed reading) counts not at all.
  */
 export const SPEED_KEY = 'reading-speed'
 export const MAX_SAMPLES = 50
@@ -74,6 +75,11 @@ export function createPageTimer({ now }: { now: () => number }): PageTimer {
   let current: ShownPage | null = null
   let visible = true
   let paused = false
+  /**
+   * Whether something played or moved the page while the current page showed: its words were then not all the
+   * reader's own, so it teaches nothing.
+   */
+  let tainted = false
   let shownMs = 0
   let runningSince: number | null = null
 
@@ -93,8 +99,9 @@ export function createPageTimer({ now }: { now: () => number }): PageTimer {
       }
       stop()
       const sample =
-        current && page.href === current.nextHref ? { words: current.words, seconds: shownMs / 1000 } : null
+        current && !tainted && page.href === current.nextHref ? { words: current.words, seconds: shownMs / 1000 } : null
       current = page
+      tainted = paused
       shownMs = 0
       start()
       return sample
@@ -107,6 +114,7 @@ export function createPageTimer({ now }: { now: () => number }): PageTimer {
     setPaused: (next) => {
       stop()
       paused = next
+      if (next) tainted = true
       start()
     },
   }

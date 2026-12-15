@@ -159,7 +159,7 @@ describe('createPageTimer', () => {
     expect(pages.show(page2)).toEqual({ words: 300, seconds: 60 })
   })
 
-  it('leaves out the time something was playing, and counts nothing for a page shown while it plays', () => {
+  it('counts nothing for a page during which something played or moved the page, even for a moment', () => {
     const { pages, wait } = timer()
     pages.show(page1)
     wait(10)
@@ -168,10 +168,21 @@ describe('createPageTimer', () => {
     wait(300)
     pages.setPaused(false)
     wait(50)
-    expect(pages.show(page2)).toEqual({ words: 300, seconds: 60 })
+    expect(pages.show(page2)).toBeNull()
     pages.setPaused(true)
     wait(90)
-    expect(pages.show(page3)).toEqual({ words: 250, seconds: 0 })
+    expect(pages.show(page3)).toBeNull()
+  })
+
+  it('counts the next page again once nothing plays', () => {
+    const { pages, wait } = timer()
+    pages.show(page1)
+    pages.setPaused(true)
+    wait(30)
+    pages.setPaused(false)
+    pages.show(page2)
+    wait(60)
+    expect(pages.show(page3)).toEqual({ words: 250, seconds: 60 })
   })
 
   it('starts a page shown while hidden only once the page is visible', () => {
