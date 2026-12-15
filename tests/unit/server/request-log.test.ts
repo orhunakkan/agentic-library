@@ -48,11 +48,14 @@ describe('logRequest', () => {
   })
 
   it('logs one line for the request, its path without the query, which can carry tokens', async () => {
-    await logRequest(get('/library?token=abc'), async () => ({ response: new Response('ok', { status: 201 }) }))
+    /** Not letters a random request id, in hexadecimal, could hold by chance. */
+    await logRequest(get('/library?token=sign-in-link'), async () => ({
+      response: new Response('ok', { status: 201 }),
+    }))
     expect(lines).toHaveLength(1)
     expect(lines[0]).toMatchObject({ level: 'info', event: 'request', method: 'GET', path: '/library', status: 201 })
     expect(typeof lines[0]?.ms).toBe('number')
-    expect(JSON.stringify(lines)).not.toContain('abc')
+    expect(JSON.stringify(lines)).not.toContain('sign-in-link')
   })
 
   it('puts the request id on every line logged while it is served, and on its own line', async () => {
