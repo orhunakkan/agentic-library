@@ -149,6 +149,15 @@ writeFileSync(
   }),
 )
 
+/**
+ * field-notes.azw3 and figures.azw3 are field-notes.epub and figures.epub converted once by hand with Calibre, so they
+ * aren't written here. To convert one again, run this from the repo root, with its name for field-notes:
+ *
+ * docker run --rm -e QT_QPA_PLATFORM=offscreen -v "$PWD/tests/fixtures/imports:/work" -w /work debian:trixie sh -c \
+ *   'apt-get update && apt-get install -y --no-install-recommends calibre && \
+ *   ebook-convert field-notes.epub field-notes.azw3 && chown $(stat -c %u:%g field-notes.epub) field-notes.azw3'
+ */
+
 const fixtureImage = (name: string) => new Uint8Array(readFileSync(join(DIR, '../images', name)))
 
 writeFileSync(

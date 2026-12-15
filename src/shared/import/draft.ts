@@ -33,6 +33,7 @@ export type ImportFileProblem =
   | { code: 'zip64' }
   | { code: 'no-text' }
   | { code: 'unreadable'; reason: string }
+  | { code: 'drm' }
   | { code: 'pdf-scanned' }
   | { code: 'pdf-password' }
   | { code: 'pdf-too-long'; pages: number }
@@ -69,7 +70,7 @@ export const UNKNOWN_FILE_TEXT =
   'Choose an EPUB, PDF, Markdown, text, HTML, Word, FictionBook or Kindle (MOBI, AZW3) file.'
 
 /** A reader's failure as the importer tells it, ended with a full stop unless the reader's message ends a sentence. */
-const unreadable = (message: string) =>
+export const unreadable = (message: string) =>
   new ImportError(`This file couldn’t be read: ${message}${/[.?!]$/.test(message) ? '' : '.'}`, {
     code: 'unreadable',
     reason: message,

@@ -25,6 +25,7 @@ import { nameMd5, partialMd5 } from '~/shared/koreader/digest'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import coverJpgUrl from '../../../../fixtures/images/cover.jpg?url'
 import notAnImageUrl from '../../../../fixtures/images/not-an-image.jpg?url'
+import fieldNotesAzw3Url from '../../../../fixtures/imports/field-notes.azw3?url'
 import fieldNotesDocxUrl from '../../../../fixtures/imports/field-notes.docx?url'
 import fieldNotesUrl from '../../../../fixtures/imports/field-notes.epub?url'
 import figuresUrl from '../../../../fixtures/imports/figures.epub?url'
@@ -33,6 +34,7 @@ import pdfPaperUrl from '../../../../fixtures/imports/pdf-paper.pdf?url'
 import pdfScannedUrl from '../../../../fixtures/imports/pdf-scanned.pdf?url'
 import readAlongUrl from '../../../../fixtures/imports/read-along.epub?url'
 import teamHandbookUrl from '../../../../fixtures/imports/team-handbook.zip?url'
+import { makeMobi } from '../../../../fixtures/mobi'
 import { json } from '../../../../support/client/answers'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { testI18n } from '../../../../support/client/i18n'
@@ -206,11 +208,14 @@ describe('BookImporter', () => {
       await expect.element(picker).toHaveAttribute('type', 'file')
       await expect
         .element(picker)
-        .toHaveAttribute('accept', '.epub,.pdf,.md,.markdown,.zip,.txt,.html,.htm,.xhtml,.docx,.fb2,.fb2.zip')
+        .toHaveAttribute(
+          'accept',
+          '.epub,.pdf,.md,.markdown,.zip,.txt,.html,.htm,.xhtml,.docx,.fb2,.fb2.zip,.mobi,.azw,.azw3',
+        )
       await expect
         .element(picker)
         .toHaveAccessibleDescription(
-          /Choose an EPUB, PDF, Markdown, text, HTML, Word \(\.docx\) or FictionBook file, or a ZIP of Markdown files, up to 100 MB, or drop it here\. The file is read in your browser and is not uploaded\./,
+          /Choose an EPUB, PDF, Markdown, text, HTML, Word \(\.docx\), FictionBook or DRM-free Kindle \(\.mobi, \.azw3\) file, or a ZIP of Markdown files, up to 100 MB, or drop it here\. The file is read in your browser and is not uploaded\./,
         )
       await expect
         .element(picker)
@@ -297,6 +302,22 @@ describe('BookImporter', () => {
       await expect.element(page.getByRole('group', { name: 'Chapters (4)' })).toBeVisible()
       await expect.element(chapterTitle(1)).toHaveValue('Getting Started')
       await expect.element(page.getByText('1 picture', { exact: true })).toBeVisible()
+    })
+
+    it('reads a Kindle book’s chapters into the review, and links it to no file for KOReader', async () => {
+      const onImported = renderImporter()
+      const chapter = (title: string) => ({ html: `<p><b>${title}</b></p><p>Words.</p>`, toc: title })
+      const sections = [chapter('Ebb'), chapter('Flood')]
+      await choose(new File([makeMobi({ title: 'Tides', author: 'Ada Tester', sections })], 'tides.mobi'))
+
+      await expect.element(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Tides')
+      await expect.element(page.getByRole('group', { name: 'Chapters (2)' })).toBeVisible()
+      await expect.element(chapterTitle(2)).toHaveValue('Flood')
+
+      await saveButton.click()
+
+      await vi.waitFor(() => expect(onImported).toHaveBeenCalled())
+      expect(sentPaths().filter((path) => path.endsWith('/koreader'))).toEqual([])
     })
 
     it('has no accessibility problems in the review', async () => {
@@ -651,6 +672,11 @@ describe('BookImporter', () => {
         message: /This file couldn’t be read: .+\./,
       },
       {
+        problemName: 'is a Kindle book locked with DRM',
+        file: () => new File([makeMobi({ sections: [{ html: '<p>Locked.</p>' }], encrypted: true })], 'novel.azw'),
+        message: 'This Kindle book is locked with DRM, so Folio can’t read it. Only DRM-free files can be imported.',
+      },
+      {
         problemName: 'holds no text',
         file: () => new File(['---\ntitle: Empty\n---\n'], 'empty.md', { type: 'text/markdown' }),
         message: 'No text was found in this file.',
@@ -726,7 +752,10 @@ describe('BookImporter', () => {
       renderImporter({ audiobooks: true })
       await expect
         .element(picker)
-        .toHaveAttribute('accept', '.epub,.pdf,.md,.markdown,.zip,.txt,.html,.htm,.xhtml,.docx,.fb2,.fb2.zip,.m4b,.mp3')
+        .toHaveAttribute(
+          'accept',
+          '.epub,.pdf,.md,.markdown,.zip,.txt,.html,.htm,.xhtml,.docx,.fb2,.fb2.zip,.mobi,.azw,.azw3,.m4b,.mp3',
+        )
       await expect.element(picker).toHaveAccessibleDescription(/An audiobook is one M4B file/)
       await expect
         .element(picker)
@@ -1090,6 +1119,17 @@ describe('BookImporter', () => {
 
       await expect.element(page.getByRole('heading', { name: 'Importing 2 books' })).toBeVisible()
       await expect.element(summary).toHaveTextContent('2 of 2 imported')
+    }, 30_000)
+
+    it('imports a Kindle book in the queue, with its cover, and links it to no file for KOReader', async () => {
+      answer = numberedBooks()
+      renderImporter()
+      drop(await fixture(fieldNotesAzw3Url, 'field-notes.azw3'), await gardenDiary())
+
+      await expect.element(summary).toHaveTextContent('2 of 2 imported')
+      expect(bodySentTo('/account/books/new')).toMatchObject({ title: 'Field Notes', chapterCount: 4 })
+      expect(sentPaths()).toContain('/account/books/book-1/cover?source=mobi')
+      expect(sentPaths()).not.toContain('/account/books/book-1/koreader')
     }, 30_000)
 
     it('lists the files past the room left in the library as not imported, naming the limit', async () => {

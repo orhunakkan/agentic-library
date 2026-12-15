@@ -5,7 +5,7 @@ exports[`My books’ text before the importer runs > reads in English: while the
   "text": [
     "ACCOUNT",
     "My books",
-    "Import your own EPUB, PDF, Markdown, text, HTML, Word and FictionBook books, and M4B and MP3 audiobooks, and read or listen to them here.",
+    "Import your own EPUB, PDF, Markdown, text, HTML, Word, FictionBook and DRM-free Kindle books, and M4B and MP3 audiobooks, and read or listen to them here.",
     "Account",
     "My books",
     "Highlights",
@@ -34,7 +34,7 @@ exports[`My books’ text before the importer runs > reads in English: without J
   "text": [
     "ACCOUNT",
     "My books",
-    "Import your own EPUB, PDF, Markdown, text, HTML, Word and FictionBook books, and M4B and MP3 audiobooks, and read or listen to them here.",
+    "Import your own EPUB, PDF, Markdown, text, HTML, Word, FictionBook and DRM-free Kindle books, and M4B and MP3 audiobooks, and read or listen to them here.",
     "Account",
     "My books",
     "Highlights",

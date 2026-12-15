@@ -86,7 +86,7 @@ describe('readMessage', () => {
   })
 
   it('keeps at most five book files', async () => {
-    const names = ['1.epub', '2.pdf', '3.md', '4.zip', '5.epub', '6.epub']
+    const names = ['1.epub', '2.pdf', '3.mobi', '4.azw3', '5.azw', '6.epub']
     const mail = await readMessage(withAttachments(names.map((name) => ({ name, size: 5 }))))
     expect(MAX_MAIL_FILES).toBe(5)
     expect(mail?.files.map((file) => file.name)).toEqual(names.slice(0, 5))

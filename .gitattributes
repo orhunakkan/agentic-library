@@ -1,3 +1,4 @@
 * text=auto eol=lf
 *.epub binary
 *.zip binary
+*.azw3 binary

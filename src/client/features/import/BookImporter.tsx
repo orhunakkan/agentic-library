@@ -200,6 +200,11 @@ export function BookImporter({
         await readEpubFile(file, pick)
         return
       }
+      if (kind === 'mobi') {
+        const draft = await readKindleFile(file)
+        if (picks.isCurrent(pick)) setStage({ kind: 'review', draft, fileName: file.name })
+        return
+      }
       const bytes = new Uint8Array(await file.arrayBuffer())
       const draft = await openBook(file.name, bytes)
       const koreader = epubSource(fileSource(file.name, bytes), draft)
@@ -536,10 +541,15 @@ export function BookImporter({
   )
 }
 
+/** Reads a Kindle book with mobi-open.ts, downloaded when one is first picked. It has no fingerprints: KOReader can't sync it. */
+const readKindleFile = async (file: File) => (await import('./mobi-open')).openMobi(file)
+
 /** Reads a file for the queue as the review would first read it, keeping a PDF open until its book is saved. */
 async function readForQueue(file: File): Promise<QueueRead> {
+  const kind = sourceKind(file.name)
+  if (kind === 'mobi') return { draft: await readKindleFile(file) }
   const bytes = new Uint8Array(await file.arrayBuffer())
-  if (sourceKind(file.name) !== 'pdf') {
+  if (kind !== 'pdf') {
     const draft = await openBook(file.name, bytes)
     return { draft, koreader: epubSource(fileSource(file.name, bytes), draft) }
   }
@@ -681,8 +691,9 @@ function Picker({
             </div>
             <p id={`${id}-hint`} className="max-w-[46ch] text-[13.5px] leading-relaxed text-muted">
               <Trans>
-                Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx) or FictionBook file, or a ZIP of Markdown files,
-                up to {megabytes} MB, or drop it here. The file is read in your browser and is not uploaded.
+                Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx), FictionBook or DRM-free Kindle (.mobi, .azw3)
+                file, or a ZIP of Markdown files, up to {megabytes} MB, or drop it here. The file is read in your
+                browser and is not uploaded.
               </Trans>
             </p>
             <p id={`${id}-several-hint`} className="max-w-[46ch] text-[13.5px] leading-relaxed text-muted">

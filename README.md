@@ -67,8 +67,9 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   flashcards from a note attached to a book, which save to that book. Nothing is sent until you press a button.
 - **Your own books.** With an account, import an EPUB, a PDF, a Markdown file or a ZIP of Markdown, a plain text file
   (a Project Gutenberg text keeps its title, author and language, without Gutenberg's header and footer), a saved web
-  page, a Word document (.docx) or a FictionBook file (.fb2 or .fb2.zip). Your browser reads the file, so a file you
-  pick is never uploaded, and the book is yours alone: no one else can open it. With no files to hand, search
+  page, a Word document (.docx), a FictionBook file (.fb2 or .fb2.zip) or a DRM-free Kindle book (.mobi, .azw3 or
+  .azw). Your browser reads the file, so a file you pick is never uploaded, and the book is yours alone: no one else
+  can open it. With no files to hand, search
   Project Gutenberg's free public-domain books on the books page and import one: Folio's server fetches the file, keeps
   no copy, and your browser imports it like any other, into your own library (`FREE_BOOKS=off` turns the search off).
   An EPUB or FictionBook file keeps its footnotes, which open from their markers, an EPUB its equations, and

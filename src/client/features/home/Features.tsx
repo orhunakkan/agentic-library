@@ -96,8 +96,8 @@ export function Features() {
           <p>
             <Trans>
               With an account, import an EPUB, a PDF, a Markdown file or a ZIP of Markdown, a plain text file, a saved
-              web page, a Word document or a FictionBook file. Your browser reads the file, so the file itself is never
-              uploaded, and the book is yours alone: no one else can open it.
+              web page, a Word document, a FictionBook file or a DRM-free Kindle book. Your browser reads the file, so
+              the file itself is never uploaded, and the book is yours alone: no one else can open it.
             </Trans>
           </p>
           <p>

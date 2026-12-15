@@ -2491,7 +2491,7 @@ msgid "Choose an ebook"
 msgstr ""
 
 #: src/client/features/import/BookImporter.tsx
-msgid "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx) or FictionBook file, or a ZIP of Markdown files, up to {megabytes} MB, or drop it here. The file is read in your browser and is not uploaded."
+msgid "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx), FictionBook or DRM-free Kindle (.mobi, .azw3) file, or a ZIP of Markdown files, up to {megabytes} MB, or drop it here. The file is read in your browser and is not uploaded."
 msgstr ""
 
 #: src/client/features/import/import-problems.ts
@@ -5100,7 +5100,7 @@ msgid "Import the narration too"
 msgstr ""
 
 #: src/routes/account/books/index.tsx
-msgid "Import your own EPUB, PDF, Markdown, text, HTML, Word and FictionBook books, and M4B and MP3 audiobooks, and read or listen to them here."
+msgid "Import your own EPUB, PDF, Markdown, text, HTML, Word, FictionBook and DRM-free Kindle books, and M4B and MP3 audiobooks, and read or listen to them here."
 msgstr ""
 
 #: src/client/features/gutenberg/FreeBooks.tsx
@@ -10022,6 +10022,10 @@ msgstr ""
 msgid "This key was rejected."
 msgstr ""
 
+#: src/client/features/import/import-problems.ts
+msgid "This Kindle book is locked with DRM, so Folio can’t read it. Only DRM-free files can be imported."
+msgstr ""
+
 #: src/client/features/account/sign-in-text.ts
 msgid "This link has expired or was already used."
 msgstr ""
@@ -11000,7 +11004,7 @@ msgid "With an account, highlight a passage in one of four colours and add a not
 msgstr ""
 
 #: src/client/features/home/Features.tsx
-msgid "With an account, import an EPUB, a PDF, a Markdown file or a ZIP of Markdown, a plain text file, a saved web page, a Word document or a FictionBook file. Your browser reads the file, so the file itself is never uploaded, and the book is yours alone: no one else can open it."
+msgid "With an account, import an EPUB, a PDF, a Markdown file or a ZIP of Markdown, a plain text file, a saved web page, a Word document, a FictionBook file or a DRM-free Kindle book. Your browser reads the file, so the file itself is never uploaded, and the book is yours alone: no one else can open it."
 msgstr ""
 
 #: src/client/features/home/Features.tsx

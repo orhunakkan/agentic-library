@@ -115,7 +115,7 @@ exports[`BookImporter’s text > reads in English as it did before translation: 
 [
   "Choose an EPUB, PDF, Markdown, text, HTML, Word, FictionBook or Kindle (MOBI, AZW3) file.",
   "Choose book files",
-  "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx) or FictionBook file, or a ZIP of Markdown files, up to 100 MB, or drop it here. The file is read in your browser and is not uploaded.",
+  "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx), FictionBook or DRM-free Kindle (.mobi, .azw3) file, or a ZIP of Markdown files, up to 100 MB, or drop it here. The file is read in your browser and is not uploaded.",
   "Choose several to import them one after another, as they are. Choose one to review it first.",
   "Audiobook imports aren’t turned on for this server yet.",
 ]
@@ -125,7 +125,7 @@ exports[`BookImporter’s text > reads in English as it did before translation: 
 [
   "The file is larger than 100 MB.",
   "Choose book files",
-  "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx) or FictionBook file, or a ZIP of Markdown files, up to 100 MB, or drop it here. The file is read in your browser and is not uploaded.",
+  "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx), FictionBook or DRM-free Kindle (.mobi, .azw3) file, or a ZIP of Markdown files, up to 100 MB, or drop it here. The file is read in your browser and is not uploaded.",
   "Choose several to import them one after another, as they are. Choose one to review it first.",
   "Audiobook imports aren’t turned on for this server yet.",
 ]
@@ -135,7 +135,7 @@ exports[`BookImporter’s text > reads in English as it did before translation: 
 [
   "No text was found in this file.",
   "Choose book files",
-  "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx) or FictionBook file, or a ZIP of Markdown files, up to 100 MB, or drop it here. The file is read in your browser and is not uploaded.",
+  "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx), FictionBook or DRM-free Kindle (.mobi, .azw3) file, or a ZIP of Markdown files, up to 100 MB, or drop it here. The file is read in your browser and is not uploaded.",
   "Choose several to import them one after another, as they are. Choose one to review it first.",
   "Audiobook imports aren’t turned on for this server yet.",
 ]
@@ -145,7 +145,7 @@ exports[`BookImporter’s text > reads in English as it did before translation: 
 [
   "Your library holds up to 25 books. Delete one to import another.",
   "Choose book files",
-  "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx) or FictionBook file, or a ZIP of Markdown files, up to 100 MB, or drop it here. The file is read in your browser and is not uploaded.",
+  "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx), FictionBook or DRM-free Kindle (.mobi, .azw3) file, or a ZIP of Markdown files, up to 100 MB, or drop it here. The file is read in your browser and is not uploaded.",
   "Choose several to import them one after another, as they are. Choose one to review it first.",
   "Audiobook imports aren’t turned on for this server yet.",
 ]
@@ -394,7 +394,7 @@ exports[`BookImporter’s text > reads in English as it did before translation: 
 [
   "This PDF is scanned pages with no text in it. Folio can’t read those yet.",
   "Choose book files",
-  "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx) or FictionBook file, or a ZIP of Markdown files, up to 100 MB, or drop it here. The file is read in your browser and is not uploaded.",
+  "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx), FictionBook or DRM-free Kindle (.mobi, .azw3) file, or a ZIP of Markdown files, up to 100 MB, or drop it here. The file is read in your browser and is not uploaded.",
   "Choose several to import them one after another, as they are. Choose one to review it first.",
   "Audiobook imports aren’t turned on for this server yet.",
 ]
@@ -404,7 +404,7 @@ exports[`BookImporter’s text > reads in English as it did before translation: 
 [
   "That shared file is no longer here. Share it again, or choose it below.",
   "Choose book files",
-  "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx) or FictionBook file, or a ZIP of Markdown files, up to 100 MB, or drop it here. The file is read in your browser and is not uploaded.",
+  "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx), FictionBook or DRM-free Kindle (.mobi, .azw3) file, or a ZIP of Markdown files, up to 100 MB, or drop it here. The file is read in your browser and is not uploaded.",
   "Choose several to import them one after another, as they are. Choose one to review it first.",
   "Audiobook imports aren’t turned on for this server yet.",
 ]
@@ -414,7 +414,7 @@ exports[`BookImporter’s text > reads in English as it did before translation: 
 [
   "The file is larger than 100 MB.",
   "Choose book files",
-  "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx) or FictionBook file, or a ZIP of Markdown files, up to 100 MB, or drop it here. The file is read in your browser and is not uploaded.",
+  "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx), FictionBook or DRM-free Kindle (.mobi, .azw3) file, or a ZIP of Markdown files, up to 100 MB, or drop it here. The file is read in your browser and is not uploaded.",
   "Choose several to import them one after another, as they are. Choose one to review it first.",
   "Audiobook imports aren’t turned on for this server yet.",
 ]
@@ -544,7 +544,7 @@ exports[`BookImporter’s text > reads in English as it did before translation: 
 [
   "Audiobook imports aren’t turned on for this server yet.",
   "Choose book files",
-  "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx) or FictionBook file, or a ZIP of Markdown files, up to 100 MB, or drop it here. The file is read in your browser and is not uploaded.",
+  "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx), FictionBook or DRM-free Kindle (.mobi, .azw3) file, or a ZIP of Markdown files, up to 100 MB, or drop it here. The file is read in your browser and is not uploaded.",
   "Choose several to import them one after another, as they are. Choose one to review it first.",
   "Audiobook imports aren’t turned on for this server yet.",
 ]
@@ -554,7 +554,7 @@ exports[`BookImporter’s text > reads in English as it did before translation: 
 [
   "Pick one M4B file, or the MP3 files of one audiobook.",
   "Choose book files",
-  "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx) or FictionBook file, or a ZIP of Markdown files, up to 100 MB, or drop it here. The file is read in your browser and is not uploaded.",
+  "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx), FictionBook or DRM-free Kindle (.mobi, .azw3) file, or a ZIP of Markdown files, up to 100 MB, or drop it here. The file is read in your browser and is not uploaded.",
   "Choose several to import them one after another, as they are. Choose one to review it first.",
   "An audiobook is one M4B file, or all the MP3 files of one audiobook: pick them together. An EPUB with its own narration may be larger, up to your audiobook limit, and its narration is uploaded as an audiobook.",
 ]
@@ -1889,7 +1889,7 @@ exports[`BookImporter’s text > reads in English as it did before translation: 
 exports[`BookImporter’s text > reads in English as it did before translation: the picker, with audiobooks off 1`] = `
 [
   "Choose book files",
-  "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx) or FictionBook file, or a ZIP of Markdown files, up to 100 MB, or drop it here. The file is read in your browser and is not uploaded.",
+  "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx), FictionBook or DRM-free Kindle (.mobi, .azw3) file, or a ZIP of Markdown files, up to 100 MB, or drop it here. The file is read in your browser and is not uploaded.",
   "Choose several to import them one after another, as they are. Choose one to review it first.",
   "Audiobook imports aren’t turned on for this server yet.",
 ]
@@ -1898,7 +1898,7 @@ exports[`BookImporter’s text > reads in English as it did before translation: 
 exports[`BookImporter’s text > reads in English as it did before translation: the picker, with audiobooks on 1`] = `
 [
   "Choose book files",
-  "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx) or FictionBook file, or a ZIP of Markdown files, up to 100 MB, or drop it here. The file is read in your browser and is not uploaded.",
+  "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx), FictionBook or DRM-free Kindle (.mobi, .azw3) file, or a ZIP of Markdown files, up to 100 MB, or drop it here. The file is read in your browser and is not uploaded.",
   "Choose several to import them one after another, as they are. Choose one to review it first.",
   "An audiobook is one M4B file, or all the MP3 files of one audiobook: pick them together. An EPUB with its own narration may be larger, up to your audiobook limit, and its narration is uploaded as an audiobook.",
 ]

@@ -127,6 +127,8 @@ export function importFileText(problem: ImportFileProblem, locale: string): Mess
       const reason = /[.?!]$/.test(problem.reason) ? problem.reason : `${problem.reason}.`
       return msg`This file couldn’t be read: ${reason}`
     }
+    case 'drm':
+      return msg`This Kindle book is locked with DRM, so Folio can’t read it. Only DRM-free files can be imported.`
     case 'pdf-scanned':
       return msg`This PDF is scanned pages with no text in it. Folio can’t read those yet.`
     case 'pdf-password':

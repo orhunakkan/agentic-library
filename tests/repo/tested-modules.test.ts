@@ -26,6 +26,7 @@ const ALLOWLIST: Record<string, string> = {
   'src/client/features/read-aloud/piper/piper.worker.ts': 'runs only in a real browser with WASM; no test runs it',
   'src/client/features/read-aloud/piper/protocol.ts': 'types only: the messages to and from the Folio voice’s worker',
   'src/client/features/read-aloud/piper/piper-phonemize.d.ts': 'types only, for piper-wasm’s Emscripten build',
+  'src/client/features/import/foliate-mobi.d.ts': 'types only, for foliate-js’s MOBI reader',
   'src/client/features/articles/readability.ts':
     'DOMParser and Readability, browser only (a DOM for Vitest would be a second dependency); its result goes through article-draft.ts, unit-tested; no test runs it',
   'src/client/features/book-details/cover-image.ts':

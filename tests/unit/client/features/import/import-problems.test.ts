@@ -127,6 +127,10 @@ describe('why a file couldn’t be read', () => {
     [{ code: 'no-text' }, 'No text was found in this file.'],
     [{ code: 'unreadable', reason: 'bad xref' }, 'This file couldn’t be read: bad xref.'],
     [{ code: 'unreadable', reason: 'Is it a ZIP?' }, 'This file couldn’t be read: Is it a ZIP?'],
+    [
+      { code: 'drm' },
+      'This Kindle book is locked with DRM, so Folio can’t read it. Only DRM-free files can be imported.',
+    ],
     [{ code: 'pdf-scanned' }, 'This PDF is scanned pages with no text in it. Folio can’t read those yet.'],
     [
       { code: 'pdf-password' },
@@ -177,6 +181,7 @@ describe('the import problems in the pseudo-locale', () => {
           { code: 'zip64' },
           { code: 'no-text' },
           { code: 'unreadable', reason: 'ẃŕóńğ' },
+          { code: 'drm' },
           { code: 'pdf-scanned' },
           { code: 'pdf-password' },
           { code: 'pdf-too-long', pages: 2000 },
