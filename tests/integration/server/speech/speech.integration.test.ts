@@ -73,7 +73,9 @@ async function reader({ key = elevenLabsKey() as string | null } = {}) {
   return { user, cookie: await sessionCookie(db(), user.id) }
 }
 
-async function privateBook(userId: number, ready = true) {
+const CARNET = ['<p>The first page ends here.</p>', '<p>The second page begins. It goes on.</p>']
+
+async function privateBook(userId: number, ready = true, pages = CARNET) {
   const start = await startImport(
     db(),
     userId,
@@ -89,17 +91,7 @@ async function privateBook(userId: number, ready = true) {
   )
   if (!start.ok) throw new Error('could not start')
   if (ready) {
-    await storeChapter(
-      db(),
-      userId,
-      start.id,
-      0,
-      {
-        title: 'One',
-        pages: ['<p>The first page ends here.</p>', '<p>The second page begins. It goes on.</p>'],
-      },
-      DEFAULT_LIMITS,
-    )
+    await storeChapter(db(), userId, start.id, 0, { title: 'One', pages }, DEFAULT_LIMITS)
     expect(await finishImport(db(), userId, start.id, null)).toBe('ok')
   }
   return privateBookSlug(start.id)
@@ -330,6 +322,27 @@ describe('POST /account/read-aloud/speak', () => {
       next_text: 'It goes on.',
       language_code: 'en',
     })
+  })
+
+  it('is sent a sentence without its citation numbers, and still maps the words back to the page', async () => {
+    const { user, cookie } = await reader()
+    const text = 'Cats[1] purr at night [2–4]. Dogs bark.'
+    const book = await privateBook(user.id, true, [`<p>${text}</p>`])
+    const end = 'Cats[1] purr at night [2–4].'.length
+    const response = await speak(cookie, {
+      book,
+      chapter: 0,
+      voice: VOICE,
+      position: { chapter: 'one', page: 1 },
+      start: 0,
+      end,
+    })
+    expect(response.status).toBe(200)
+    const { words } = (await response.json()) as { words: { start: number; end: number }[] }
+    expect(stubSpeechRequests()[0]?.body.text).toBe('Cats purr at night.')
+    expect(words.slice(0, 3).map((word) => text.slice(word.start, word.end))).toEqual(['Cats', 'purr', 'at'])
+    expect(words).toHaveLength(4)
+    expect(words[3]).toMatchObject({ start: text.indexOf('night'), end })
   })
 
   it('answers each ElevenLabs failure with its code, logs only the status, and still counts the characters', async () => {

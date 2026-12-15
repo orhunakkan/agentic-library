@@ -140,6 +140,25 @@ describe('utterances', () => {
     ])
   })
 
+  it('reads sentences without their citation numbers, each as one, with the citations in its gaps', () => {
+    const page = chapterPageBlocks('<p>Cats purr.[1] Dogs bark [2, 3]. Seals<sup>4</sup> do both.</p>')
+    const list = utterances(page, 'en')
+    expect(list.map((u) => [u.say, page.text.slice(u.start, u.end)])).toEqual([
+      ['Cats purr.', 'Cats purr.'],
+      ['Dogs bark.', 'Dogs bark [2, 3].'],
+      ['Seals do both.', 'Seals4 do both.'],
+    ])
+    expect(list.map((u) => u.gaps?.map((gap) => [page.text.slice(gap.start, gap.end), gap.say]))).toEqual([
+      undefined,
+      [[' [2, 3]', '']],
+      [['4', '']],
+    ])
+  })
+
+  it('says nothing for a block that is only a citation', () => {
+    expect(said('<p>One.</p><p>[1]</p><table><tr><td>[2]</td><td>Two</td></tr></table>')).toEqual(['One.', 'Two'])
+  })
+
   it('keeps a marker at the end of one item from joining it to the next', () => {
     expect(
       said(

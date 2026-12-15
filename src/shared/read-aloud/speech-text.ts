@@ -4,10 +4,11 @@ import { chapterPageHref, pagedHref, pageLabel } from '../content/navigation.ts'
 import type { PagePosition } from '../content/position.ts'
 import type { Block, BookContent } from '../content/schema.ts'
 import { pagedBlockText } from '../highlights/page-text.ts'
+import { bracketCitations, isSuperscriptCitation, type TextSpan } from './citations.ts'
 
 /**
- * `skip` is text read aloud passes over: a note's marker and the list of notes at a page's end. `math` is a formula,
- * said as its `say`.
+ * `skip` is text read aloud passes over: a note's marker, a citation's number and the list of notes at a page's end.
+ * `math` is a formula, said as its `say`.
  */
 export type SpeechBlockKind = 'text' | 'heading' | 'code' | 'skip' | 'math'
 
@@ -78,14 +79,102 @@ function formulaSay(tag: string): string {
   return (alt && decodeEntities(alt).replace(/\s+/g, ' ').trim()) || MATH_SAY
 }
 
+const overlaps = (a: TextSpan, b: TextSpan) => a.start < b.end && b.start < a.end
+
+/** The citations in order, those with only spaces between them as one. */
+function runsOf(text: string, citations: readonly TextSpan[]): TextSpan[] {
+  const runs: TextSpan[] = []
+  for (const { start, end } of citations.toSorted((a, b) => a.start - b.start)) {
+    const last = runs.at(-1)
+    if (last && !text.slice(last.end, start).trim()) last.end = end
+    else runs.push({ start, end })
+  }
+  return runs
+}
+
+/**
+ * A block split around the citations in it: each run of them becomes a `skip` block, and the pieces join into one sentence. The
+ * space before a citation that punctuation follows is skipped with it, so "bark [2]." is said "bark." and not "bark .".
+ */
+function splitCitations(text: string, block: SpeechBlock, citations: readonly TextSpan[]): SpeechBlock[] {
+  const out: SpeechBlock[] = []
+  let at = block.start
+  const add = (end: number, kind: SpeechBlockKind) => {
+    if (end <= at) return
+    const piece: SpeechBlock = { start: at, end, kind }
+    if (out.length || block.joins) piece.joins = true
+    out.push(piece)
+    at = end
+  }
+  for (const { start, end } of runsOf(text, citations)) {
+    const lead = text.slice(at, start)
+    add(/[.,;:!?)”’]/.test(text[end] ?? '') ? at + lead.trimEnd().length : start, block.kind)
+    add(end, 'skip')
+  }
+  add(block.end, block.kind)
+  return out
+}
+
+/** The page's prose and heading blocks split around their citations: the superscript ones given, and the bracketed. */
+function withoutCitations(
+  page: SpeechPageText,
+  superscripts: readonly TextSpan[] = [],
+  code: readonly TextSpan[] = [],
+): SpeechPageText {
+  const blocks = page.blocks.flatMap((block) => {
+    if (block.kind !== 'text' && block.kind !== 'heading') return block
+    const bracketed = bracketCitations(page.text.slice(block.start, block.end))
+      .map(({ start, end }) => ({ start: block.start + start, end: block.start + end }))
+      .filter((citation) => !superscripts.some((superscript) => overlaps(citation, superscript)))
+    const citations = [...superscripts.filter((superscript) => overlaps(superscript, block)), ...bracketed].filter(
+      (citation) => !code.some((span) => overlaps(citation, span)),
+    )
+    return citations.length ? splitCitations(page.text, block, citations) : block
+  })
+  return { text: page.text, blocks }
+}
+
+/** Finds a page's superscript citations and its code while its tags are walked. */
+function inlineSpans() {
+  const superscripts: (TextSpan & { before: string })[] = []
+  const code: TextSpan[] = []
+  const opened = new Map<string, number[]>()
+  return {
+    superscripts,
+    code,
+    /** Takes a `sup` or `code` tag met at the end of `text`, whose block began at `blockStart`. */
+    tag(name: string, closing: boolean, text: string, blockStart: number) {
+      if (name !== 'sup' && name !== 'code') return
+      const starts = opened.get(name) ?? []
+      opened.set(name, starts)
+      if (!closing) {
+        starts.push(text.length)
+        return
+      }
+      const start = starts.pop()
+      if (start === undefined) return
+      const span = { start, end: text.length }
+      if (name === 'code') {
+        code.push(span)
+        return
+      }
+      /** A superscript right after a citation belongs to the same word. */
+      const beside = superscripts.at(-1)
+      const before = beside?.end === start ? beside.before : text.slice(Math.min(blockStart, start), start)
+      if (isSuperscriptCitation(text.slice(start), before)) superscripts.push({ ...span, before })
+    },
+  }
+}
+
 export function chapterPageBlocks(html: string): SpeechPageText {
   let text = ''
+  const inline = inlineSpans()
   const blocks: SpeechBlock[] = []
   const open: { tag: string; id: number }[] = []
   const skipping: string[] = []
   let formula: string | null = null
   let nextId = 0
-  let current: { block: SpeechBlock; id: number } | null = null
+  let current = null as { block: SpeechBlock; id: number } | null
   /** The element the last text was in, and whether a line break came after it. */
   const last = { id: Number.NaN, broken: true }
 
@@ -102,8 +191,8 @@ export function chapterPageBlocks(html: string): SpeechPageText {
       const block: SpeechBlock = { start, end: text.length, kind }
       if (kind === 'math') block.say = formula ?? MATH_SAY
       const before = blocks.at(-1)
-      const inline = (k: SpeechBlockKind | undefined) => k === 'skip' || k === 'math'
-      const marker = inline(kind) || inline(before?.kind)
+      const isInline = (k: SpeechBlockKind | undefined) => k === 'skip' || k === 'math'
+      const marker = isInline(kind) || isInline(before?.kind)
       if (marker && before && last.id === id && !last.broken && before.end === start) block.joins = true
       blocks.push(block)
       current = { block, id }
@@ -118,6 +207,7 @@ export function chapterPageBlocks(html: string): SpeechPageText {
     at = m.index + m[0].length
     const tag = /^<(\/?)([a-z][a-z0-9]*)/i.exec(m[0])
     const name = tag?.[2]?.toLowerCase() ?? ''
+    inline.tag(name, Boolean(tag?.[1]), text, current?.block.start ?? text.length)
     if (name === 'br') {
       current = null
       last.broken = true
@@ -140,7 +230,7 @@ export function chapterPageBlocks(html: string): SpeechPageText {
     current = null
   }
   addText(html.slice(at))
-  return { text, blocks }
+  return withoutCitations({ text, blocks }, inline.superscripts, inline.code)
 }
 
 export function pagedPageBlocks(blocks: readonly Block[]): SpeechPageText {
@@ -152,7 +242,7 @@ export function pagedPageBlocks(blocks: readonly Block[]): SpeechPageText {
     if (text.length > start)
       spans.push({ start, end: text.length, kind: block.type === 'heading' ? 'heading' : 'text' })
   }
-  return { text, blocks: spans }
+  return withoutCitations({ text, blocks: spans })
 }
 
 export function speechChapter(content: BookContent, chapterIndex: number): SpeechChapter | null {

@@ -114,6 +114,75 @@ describe('chapterPageBlocks', () => {
     ])
   })
 
+  it('marks bracketed and superscript citations to be skipped, joined to the sentence they sit in', () => {
+    const html = '<p>Cats purr.[1] Dogs<sup>12</sup> bark<sup>[3]</sup> at x<sup>2</sup> and 10<sup>6</sup>.</p>'
+    const page = chapterPageBlocks(html)
+    expect(page.text).toBe(chapterPageText(html))
+    expectWellFormed(page, 'citations')
+    expect(page.blocks.map((b) => [page.text.slice(b.start, b.end), b.kind, b.joins])).toEqual([
+      ['Cats purr.', 'text', undefined],
+      ['[1]', 'skip', true],
+      [' Dogs', 'text', true],
+      ['12', 'skip', true],
+      [' bark', 'text', true],
+      ['[3]', 'skip', true],
+      [' at x2 and 106.', 'text', true],
+    ])
+  })
+
+  it('skips the space before a citation that punctuation follows, so the mark is said with its word', () => {
+    expect(spans(chapterPageBlocks('<p>Dogs bark [2, 3]. So [4] do seals.</p>'))).toEqual([
+      ['Dogs bark', 'text'],
+      [' [2, 3]', 'skip'],
+      ['. So ', 'text'],
+      ['[4]', 'skip'],
+      [' do seals.', 'text'],
+    ])
+  })
+
+  it('skips superscript citations side by side, and a bracketed one whose number is marked up', () => {
+    expect(spans(chapterPageBlocks('<p>Seals<sup>1</sup><sup>2</sup> bark [<em>3</em>] too.</p>'))).toEqual([
+      ['Seals', 'text'],
+      ['12', 'skip'],
+      [' bark ', 'text'],
+      ['[3]', 'skip'],
+      [' too.', 'text'],
+    ])
+  })
+
+  it('skips citations apart by spaces as one, with the space before them when punctuation follows', () => {
+    expect(spans(chapterPageBlocks('<p>Seals bark [1] [2].</p>'))).toEqual([
+      ['Seals bark', 'text'],
+      [' [1] [2]', 'skip'],
+      ['.', 'text'],
+    ])
+  })
+
+  it('looks for the word before a superscript in its own block only', () => {
+    expect(spans(chapterPageBlocks('<p>Sources</p><p><sup>1</sup> Smith</p>'))).toEqual([
+      ['Sources', 'text'],
+      ['1 Smith', 'text'],
+    ])
+  })
+
+  it('skips nothing in inline code, a code block or a formula', () => {
+    expect(
+      spans(
+        chapterPageBlocks(
+          '<p>Use <code>list[0]</code> or <code>list<sup>1</sup></code>.</p><pre>a[1]</pre><pre><code>b[2]</code></pre>' +
+            '<p>So <math><mi>set</mi><mtext>[3]</mtext></math>.</p>',
+        ),
+      ),
+    ).toEqual([
+      ['Use list[0] or list1.', 'text'],
+      ['a[1]', 'code'],
+      ['b[2]', 'code'],
+      ['So ', 'text'],
+      ['set[3]', 'math'],
+      ['.', 'text'],
+    ])
+  })
+
   it('marks a formula as maths to say by its alt text, or as an equation, keeping its text in place', () => {
     const html =
       '<p>So <math alttext="x squared"><msup><mi>x</mi><mn>2</mn></msup></math> grows.</p><p><math display="block"><mi>y</mi></math></p>'
@@ -159,6 +228,27 @@ describe('pagedPageBlocks', () => {
     expect(spans(page)).toEqual([
       ['On Doubt', 'heading'],
       ['The Sufis said بسم الله.', 'text'],
+    ])
+  })
+
+  it('marks bracketed citations to be skipped, joined to the sentence they sit in', () => {
+    const cited: Block[] = [
+      { id: 'b1', type: 'heading', alignment: 'center', depth: 2, content: [{ type: 'text', text: 'On Doubt [1]' }] },
+      {
+        id: 'b2',
+        type: 'paragraph',
+        alignment: 'justify',
+        content: [{ type: 'text', text: 'He doubted.[2–4] Then he knew.' }],
+      },
+    ]
+    const page = pagedPageBlocks(cited)
+    expect(page.text).toBe(pagedPageText(cited))
+    expect(page.blocks.map((b) => [page.text.slice(b.start, b.end), b.kind, b.joins])).toEqual([
+      ['On Doubt ', 'heading', undefined],
+      ['[1]', 'skip', true],
+      ['He doubted.', 'text', undefined],
+      ['[2–4]', 'skip', true],
+      [' Then he knew.', 'text', true],
     ])
   })
 })
