@@ -385,6 +385,23 @@ describe('Credits', () => {
     await expect.element(gutenberg).toHaveAttribute('href', 'https://www.gutenberg.org')
     await expect.element(main.getByText(/The free public-domain books you can search for/)).toBeVisible()
   })
+
+  it('names the Kokoro-82M voices with their Apache 2.0 licence and kokoro.js', async () => {
+    await mountRoute(CreditsRoute, '/credits', { sourceUrl: null })
+    const heartLicence = page
+      .getByTestId('credits-voice-licence')
+      .elements()
+      .find((el) => el.getAttribute('data-key') === 'en_US-kokoro-heart')
+    expect(heartLicence?.textContent).toBe('Apache 2.0')
+    expect(heartLicence?.getAttribute('href')).toBe('https://www.apache.org/licenses/LICENSE-2.0')
+    const kokoroJs = page
+      .getByTestId('credits-software-licence')
+      .elements()
+      .find((el) => el.getAttribute('data-key') === 'kokoro.js')
+    expect(kokoroJs?.textContent).toBe('Apache-2.0')
+    expect(kokoroJs?.getAttribute('href')).toBe('https://www.apache.org/licenses/LICENSE-2.0')
+    await expect.element(main.getByText(/ported from kokoro\.js by hexgrad/)).toBeVisible()
+  })
 })
 
 const EMAIL: SiteContact = { kind: 'email', value: 'notices@example.org' }

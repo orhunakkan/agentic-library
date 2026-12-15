@@ -6,6 +6,7 @@ import {
   DOWNLOADING_LABEL,
   downloadingText,
   GENDER_TEXT,
+  KOKORO_NOTE,
   keysSection,
   LOCAL_NOTE,
   localVoiceDetail,
@@ -187,6 +188,7 @@ describe('the Folio voice', () => {
     expect(said(localVoiceDetail({ ...voice, state: 'absent' }, false))).toBe('Connect to the internet to download it.')
     expect(said(localVoiceDetail({ ...voice, state: 'downloading', percent: 12 }, true))).toBe('Downloading… 12%')
     expect(said(LOCAL_NOTE)).toBe('Plays on this device. The book’s text isn’t sent anywhere.')
+    expect(said(KOKORO_NOTE)).toBe('Kokoro · larger download, for faster devices')
     expect(said(SLOW_NOTE)).toMatch(/^This device makes the Folio voice more slowly than it reads/)
     expect(said(removeLabel(63_228_626))).toBe('Remove Folio voices from this device (60 MB)')
   })
@@ -255,6 +257,7 @@ describe('in the pseudo-locale', () => {
       GENDER_TEXT.female,
       GENDER_TEXT.male,
       DEVICE_SPEED_NOTE,
+      KOKORO_NOTE,
       LOCAL_NOTE,
       SLOW_NOTE,
       removeLabel(63_228_626),
@@ -264,6 +267,6 @@ describe('in the pseudo-locale', () => {
       timeLeft(14),
       timeLeft(0),
     ].map((message) => pseudo._(message))
-    expect(untranslatedWords(texts, ['Folio', 'MB'])).toEqual([])
+    expect(untranslatedWords(texts, ['Folio', 'Kokoro', 'MB'])).toEqual([])
   })
 })

@@ -6,7 +6,9 @@ import { FakeCacheStorage, memoryStorage } from '../../../../../fixtures/cache-s
 
 const CORI = folioVoice('en_GB-cori-medium')
 const LJ = folioVoice('en_US-ljspeech-medium')
-if (!CORI || !LJ) throw new Error('both English voices are in the catalogue')
+const HEART = folioVoice('en_US-kokoro-heart')
+const MICHAEL = folioVoice('en_US-kokoro-michael')
+if (!CORI || !LJ || !HEART || !MICHAEL) throw new Error('English Piper and Kokoro voices are in the catalogue')
 const ENGINE = ['/assets/ort-1.wasm', '/assets/piper-1.wasm', '/assets/piper-1.data', '/assets/piper.worker-1.js']
 
 let storage: FakeCacheStorage
@@ -35,7 +37,9 @@ const store = (overrides: Partial<Parameters<typeof createVoiceStore>[0]> = {}) 
 beforeEach(() => {
   storage = new FakeCacheStorage()
   requested = []
-  files = new Map([...ENGINE, ...[CORI, LJ].flatMap((v) => voiceFiles(v).map((f) => f.url))].map((u) => [u, 1000]))
+  files = new Map(
+    [...ENGINE, ...[CORI, LJ, HEART, MICHAEL].flatMap((v) => voiceFiles(v).map((f) => f.url))].map((u) => [u, 1000]),
+  )
 })
 
 const kept = () => storage.caches.get(VOICES_CACHE)?.paths() ?? []
@@ -61,6 +65,39 @@ describe('download', () => {
     requested = []
     expect(await voices.download(LJ, () => {})).toBe('ok')
     expect(requested).toEqual(voiceFiles(LJ).map((f) => f.url))
+  })
+
+  it('skips shared Kokoro files already cached, and keeps them if a second voice fails', async () => {
+    const voices = store()
+    expect(await voices.download(HEART, () => {})).toBe('ok')
+    const sharedUrls = voiceFiles(HEART)
+      .filter((f) => f.file.shared)
+      .map((f) => f.url)
+    const michaelStyleUrl = voiceFiles(MICHAEL).find((f) => !f.file.shared)?.url as string
+    requested = []
+    expect(await voices.download(MICHAEL, () => {})).toBe('ok')
+    expect(requested).toEqual([michaelStyleUrl])
+    expect(await voices.downloaded()).toEqual([HEART, MICHAEL])
+
+    /** Removing one Kokoro voice keeps the shared model for the remaining one. */
+    await voices.remove([HEART])
+    expect(await voices.status(HEART)).toBe('absent')
+    expect(await voices.status(MICHAEL)).toBe('ready')
+    for (const url of sharedUrls) expect(kept()).toContain(url)
+
+    /** A missing shared file makes a Kokoro voice absent even if its own style file is cached. */
+    const cache = await storage.open(VOICES_CACHE)
+    await cache.delete(sharedUrls[0] as string)
+    expect(await voices.downloaded()).toEqual([])
+  })
+
+  it('removes shared Kokoro files when the last Kokoro voice is removed, keeping Piper voices', async () => {
+    const voices = store()
+    await voices.download(CORI, () => {})
+    await voices.download(HEART, () => {})
+    await voices.remove([HEART])
+    expect(await voices.downloaded()).toEqual([CORI])
+    expect(kept()).toEqual([...ENGINE, ...voiceFiles(CORI).map((f) => f.url)].sort())
   })
 
   it('deletes what it saved when a file fails, and never keeps a 404', async () => {

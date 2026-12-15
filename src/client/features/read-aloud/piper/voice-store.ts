@@ -95,8 +95,13 @@ export function createVoiceStore(deps: VoiceStoreDeps): VoiceStore {
     downloaded,
     download: async (voice, onProgress, signal) => {
       if (!deps.caches) return 'failed'
-      const engine = await missingEngine(await existing())
-      const total = voice.bytes + (engine.length ? ENGINE_BYTES : 0)
+      const currentCache = await existing()
+      const engine = await missingEngine(currentCache)
+      const missingVoiceFiles: { url: string; bytes: number }[] = []
+      for (const { file, url } of voiceFiles(voice)) {
+        if (!currentCache || !(await has(currentCache, url))) missingVoiceFiles.push({ url, bytes: file.bytes })
+      }
+      const total = missingVoiceFiles.reduce((sum, f) => sum + f.bytes, 0) + (engine.length ? ENGINE_BYTES : 0)
       if (!(await hasRoom(total, manager))) return 'no_room'
       await askPersistOnce({ storage: deps.storage }, manager)
       const saved: string[] = []
@@ -105,7 +110,7 @@ export function createVoiceStore(deps: VoiceStoreDeps): VoiceStore {
       onProgress(0)
       try {
         cache = await deps.caches.open(VOICES_CACHE)
-        const urls = [...engine, ...voiceFiles(voice).map((f) => f.url)]
+        const urls = [...engine, ...missingVoiceFiles.map((f) => f.url)]
         for (const url of urls) {
           if (signal?.aborted) throw new Cancelled()
           await keep(
@@ -113,7 +118,7 @@ export function createVoiceStore(deps: VoiceStoreDeps): VoiceStore {
             url,
             (n) => {
               received += n
-              onProgress(Math.min(99, Math.floor((received / total) * 100)))
+              onProgress(total > 0 ? Math.min(99, Math.floor((received / total) * 100)) : 99)
             },
             signal,
           )
@@ -131,10 +136,13 @@ export function createVoiceStore(deps: VoiceStoreDeps): VoiceStore {
     remove: async (voices) => {
       const cache = await existing()
       if (!cache) return
-      await deleteUrls(
-        cache,
-        voices.flatMap((v) => voiceFiles(v).map((f) => f.url)),
+      const removingIds = new Set(voices.map((v) => v.id))
+      const remaining = (await downloaded()).filter((v) => !removingIds.has(v.id))
+      const needed = new Set(remaining.flatMap((v) => voiceFiles(v).map((f) => f.url)))
+      const drop = [...new Set(voices.flatMap((v) => voiceFiles(v).map((f) => f.url)))].filter(
+        (url) => !needed.has(url),
       )
+      await deleteUrls(cache, drop)
       if ((await downloaded()).length === 0) await deps.caches?.delete(VOICES_CACHE)
     },
     ensureEngine: async () => {

@@ -780,7 +780,75 @@ const PIPER_VOICES: readonly Omit<FolioVoice, 'engine'>[] = [
   },
 ]
 
-export const FOLIO_VOICES: readonly FolioVoice[] = PIPER_VOICES.map((voice) => ({ engine: 'piper', ...voice }))
+const KOKORO_STYLE_BYTES = 522_240
+const KOKORO_SHARED_BYTES = KOKORO_FILES.onnx.bytes + KOKORO_FILES.config.bytes + KOKORO_FILES.card.bytes
+const KOKORO_DATASET = {
+  name: 'Kokoro-82M by hexgrad',
+  url: 'https://huggingface.co/hexgrad/Kokoro-82M',
+  by: null,
+} as const
+
+function kokoroVoice(
+  id: string,
+  name: string,
+  lang: 'en-US' | 'en-GB',
+  gender: 'female' | 'male',
+  file: string,
+  sha256: string,
+): FolioVoice {
+  return {
+    id,
+    engine: 'kokoro',
+    name,
+    lang,
+    gender,
+    licence: 'Apache-2.0',
+    base: null,
+    dataset: KOKORO_DATASET,
+    files: { ...KOKORO_FILES, style: { path: `voices/${file}`, bytes: KOKORO_STYLE_BYTES, sha256 } },
+    bytes: KOKORO_SHARED_BYTES + KOKORO_STYLE_BYTES,
+  }
+}
+
+const KOKORO_VOICES: readonly FolioVoice[] = [
+  kokoroVoice(
+    'en_US-kokoro-heart',
+    'Heart',
+    'en-US',
+    'female',
+    'af_heart.bin',
+    'd583ccff3cdca2f7fae535cb998ac07e9fcb90f09737b9a41fa2734ec44a8f0b',
+  ),
+  kokoroVoice(
+    'en_US-kokoro-michael',
+    'Michael',
+    'en-US',
+    'male',
+    'am_michael.bin',
+    '1d1f21dd8da39c30705cd4c75d039d265e9bc4a2a93ed09bc9e1b1225eb95ba1',
+  ),
+  kokoroVoice(
+    'en_GB-kokoro-emma',
+    'Emma',
+    'en-GB',
+    'female',
+    'bf_emma.bin',
+    '669fe0647f9dd04fcab92f1439a40eeb4c8b4ab1f82e4996fe3d918ce4a63b73',
+  ),
+  kokoroVoice(
+    'en_GB-kokoro-george',
+    'George',
+    'en-GB',
+    'male',
+    'bm_george.bin',
+    'c4b235a4c1f2cd3b939fed08b899ce9385638b763f7b73a59616c4fc9bd6c9bc',
+  ),
+]
+
+export const FOLIO_VOICES: readonly FolioVoice[] = [
+  ...PIPER_VOICES.map((voice): FolioVoice => ({ engine: 'piper', ...voice })),
+  ...KOKORO_VOICES,
+]
 
 export const ENGINE_BYTES = 14_848_852 + 635_212 + 18_077_249
 
@@ -794,13 +862,19 @@ function tagParts(tag: string): { base: string; region: string | null } {
   return { base: SAME_LANGUAGE.get(first) ?? first, region: rest.find((p) => /^[a-z]{2}$|^\d{3}$/.test(p)) ?? null }
 }
 
+const piperFirst = (voices: FolioVoice[]): FolioVoice[] => [
+  ...voices.filter((v) => v.engine === 'piper'),
+  ...voices.filter((v) => v.engine !== 'piper'),
+]
+
 export function folioVoicesFor(lang: string, locale?: string): FolioVoice[] {
   const book = tagParts(lang)
   const reader = tagParts(locale ?? '')
   const region = book.region ?? (reader.base === book.base ? reader.region : null)
   const matching = FOLIO_VOICES.filter((v) => tagParts(v.lang).base === book.base)
   const own = matching.filter((v) => region !== null && tagParts(v.lang).region === region)
-  return [...own, ...matching.filter((v) => !own.includes(v))]
+  const rest = matching.filter((v) => !own.includes(v))
+  return [...piperFirst(own), ...piperFirst(rest)]
 }
 
 export const folioVoice = (id: string): FolioVoice | null => FOLIO_VOICES.find((v) => v.id === id) ?? null
@@ -855,6 +929,14 @@ export const ENGINE_SOFTWARE = [
     what: 'runs the voice’s model, by Microsoft',
     licence: { name: 'MIT', url: '/third-party-licenses.txt' },
     source: 'https://pypi.org/project/onnxruntime/1.31.1/',
+    parts: [],
+  },
+  {
+    name: 'kokoro.js',
+    version: null,
+    what: 'the phoneme rules Kokoro’s voices need, ported from kokoro.js by hexgrad',
+    licence: { name: 'Apache-2.0', url: 'https://www.apache.org/licenses/LICENSE-2.0' },
+    source: 'https://github.com/hexgrad/kokoro',
     parts: [],
   },
 ] as const

@@ -169,6 +169,9 @@ export const DEVICE_SPEED_NOTE: MessageDescriptor = msg`Some device voices can�
 
 export const LOCAL_NOTE: MessageDescriptor = msg`Plays on this device. The book’s text isn’t sent anywhere.`
 
+/** Shown under a Kokoro voice in the voice menu. */
+export const KOKORO_NOTE: MessageDescriptor = msg`Kokoro · larger download, for faster devices`
+
 export const SLOW_NOTE: MessageDescriptor = msg`This device makes the Folio voice more slowly than it reads, so there may be pauses. A device voice may sound smoother.`
 
 /** The voice menu's item that removes the Folio voices, which take `bytes`. */

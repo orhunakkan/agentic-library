@@ -1343,8 +1343,12 @@ describe('the Folio voice', () => {
     expect(state.voices.map((v) => [v.id, v.state])).toEqual([
       ['en_US-ljspeech-medium', 'absent'],
       ['en_US-mike-medium', 'absent'],
+      ['en_US-kokoro-heart', 'absent'],
+      ['en_US-kokoro-michael', 'absent'],
       ['en_GB-cori-medium', 'absent'],
       ['en_GB-alba-medium', 'absent'],
+      ['en_GB-kokoro-emma', 'absent'],
+      ['en_GB-kokoro-george', 'absent'],
     ])
     expect(state.voices[0]?.bytes).toBe(ljBytes + ENGINE_BYTES)
     t.readAloud.dismissOffer()

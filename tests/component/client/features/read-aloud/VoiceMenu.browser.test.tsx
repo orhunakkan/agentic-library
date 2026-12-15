@@ -109,6 +109,11 @@ describe('VoiceMenu', () => {
     await expect.element(menu.getByRole('menuitem', { name: 'Credits' })).toBeVisible()
     const cori = download('Cori')
     await expect.element(cori.getByText(/^Download · About \d+ MB$/)).toBeVisible()
+    for (const name of ['Heart', 'Michael', 'Emma', 'George']) {
+      const item = download(name)
+      await expect.element(item.getByText(/^Download · About \d+ MB$/)).toBeVisible()
+      await expect.element(item.getByText('Kokoro · larger download, for faster devices')).toBeVisible()
+    }
     await cori.click()
     expect(speech.current?.downloads.map((d) => d.id)).toEqual(['en_GB-cori-medium'])
   })
@@ -223,7 +228,8 @@ const ACCENTED_VOICES = [
  * Cori's name runs into its region.
  */
 const NOT_THE_MENUS = [
-  ...['Folio', 'ElevenLabs', 'OpenAI', 'Microsoft', 'LJSpeech', 'Mike', 'Cori', 'Alba'],
+  ...['Folio', 'Kokoro', 'ElevenLabs', 'OpenAI', 'Microsoft'],
+  ...['LJSpeech', 'Mike', 'Cori', 'Alba', 'Heart', 'Michael', 'Emma', 'George'],
   ...['United', 'States', 'Kingdom', 'CoriUnited'],
 ]
 

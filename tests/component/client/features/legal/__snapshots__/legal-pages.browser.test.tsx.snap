@@ -73,7 +73,7 @@ exports[`the legal pages’ text > reads in English as it did before translation
   "text": [
     "FOLIO",
     "Credits",
-    "The Folio voice reads books aloud on your device with Piper neural voices. These are the people and projects behind it. See also Privacy.",
+    "The Folio voice reads books aloud on your device with Piper and Kokoro neural voices. These are the people and projects behind it. See also Privacy.",
     "Voices",
     "Each voice’s licence allows commercial use along its whole training chain. Our copy of each model card is linked beside it.",
     "Cori, British English, by Cori Samuel, a LibriVox reader, and NVIDIA Corporation, from the Hi-Fi Multi-Speaker English TTS (reader 92, Cori Samuel) dataset, CC BY 4.0. Fine-tuned from Piper’s hifi_tts_92 voice, trained on Hi-Fi Multi-Speaker English TTS, NVIDIA Corporation, CC BY 4.0. Model card",
@@ -101,6 +101,10 @@ exports[`the legal pages’ text > reads in English as it did before translation
     "Rapunzelina, Greek (Greece), from the Greek Single Speaker Speech Dataset dataset, CC0 1.0. Model card",
     "Chitwan, Nepali (Nepal), from the OHF-Voice voice datasets dataset, CC0 1.0. Fine-tuned from Piper’s rdh voice (CC0). Model card",
     "ISSAI, Kazakh (Kazakhstan), by ISSAI, from the Kazakh TTS dataset, CC BY 4.0. Model card",
+    "Heart, American English, from Kokoro-82M by hexgrad, Apache 2.0. Model card",
+    "Michael, American English, from Kokoro-82M by hexgrad, Apache 2.0. Model card",
+    "Emma, British English, from Kokoro-82M by hexgrad, Apache 2.0. Model card",
+    "George, British English, from Kokoro-82M by hexgrad, Apache 2.0. Model card",
     "Free books",
     "The free public-domain books you can search for on My books come from Project Gutenberg, which has offered free ebooks since 1971. Folio fetches the book you choose from it, and you import it into your own library.",
     "Software Folio is built on",
@@ -109,6 +113,7 @@ exports[`the legal pages’ text > reads in English as it did before translation
     "piper-wasm 1.0.0: piper-phonemize and espeak-ng, compiled to WebAssembly by Diffusion Studio. GPL-3.0, source, espeak-ng, piper-phonemize.",
     "Piper: the voices’ model format and the way their phonemes become ids, from the Open Home Foundation. GPL-3.0, source.",
     "onnxruntime-web 1.31.1: runs the voice’s model, by Microsoft. MIT, source.",
+    "kokoro.js: the phoneme rules Kokoro’s voices need, ported from kokoro.js by hexgrad. Apache-2.0, source.",
   ],
   "title": "Credits | Folio",
 }

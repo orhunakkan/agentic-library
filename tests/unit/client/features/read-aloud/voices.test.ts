@@ -242,8 +242,23 @@ describe('Folio voices', () => {
     expect(isLocalVoice(null)).toBe(false)
   })
 
-  it('rank the downloaded ones for the book’s language, by region', () => {
+  it('rank the downloaded ones for the book’s language, by region, with Piper before Kokoro in each group', () => {
+    const heart = folioVoice('en_US-kokoro-heart')
+    const emma = folioVoice('en_GB-kokoro-emma')
+    if (!heart || !emma) throw new Error('Kokoro English voices are in the catalogue')
     expect(rankLocalVoices([lj, cori, thorsten], 'en', 'en-GB').map((v) => v.name)).toEqual(['Cori', 'LJSpeech'])
+    expect(rankLocalVoices([heart, emma, cori, lj], 'en', 'en-GB').map((v) => v.name)).toEqual([
+      'Cori',
+      'Emma',
+      'LJSpeech',
+      'Heart',
+    ])
+    expect(rankLocalVoices([heart, emma, cori, lj], 'en', 'en-US').map((v) => v.name)).toEqual([
+      'LJSpeech',
+      'Heart',
+      'Cori',
+      'Emma',
+    ])
     expect(rankLocalVoices([lj], 'en-GB').map((v) => v.name)).toEqual(['LJSpeech'])
     expect(rankLocalVoices([cori], 'de')).toEqual([])
   })

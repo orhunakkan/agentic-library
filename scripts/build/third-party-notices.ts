@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
 import { isObject } from '../../src/shared/lib/json-shape.ts'
 import { LICENCE_OVERRIDES, type LicenceOverride } from './licence-overrides.ts'
@@ -144,6 +145,22 @@ export function noticesText(packages: readonly PackageNotice[], sourceUrl: strin
 }
 
 const gplLine = (notice: PackageNotice) => `- ${notice.name} ${notice.version}${notice.note ? `: ${notice.note}` : ''}`
+
+/** Commit of `hexgrad/kokoro` whose `kokoro.js/src/phonemize.js` rules Folio ports. */
+export const KOKORO_JS_COMMIT = 'dfb907a02bba8152ca444717ca5d78747ccb4bec'
+
+const APACHE_LICENCE_PATH = fileURLToPath(new URL('./licences/Apache-2.0.txt', import.meta.url))
+
+/** Notice for the phoneme rules ported from kokoro.js, which aren't an npm package. */
+export function kokoroNotice(licencePath = APACHE_LICENCE_PATH): PackageNotice {
+  return {
+    name: 'kokoro.js',
+    version: KOKORO_JS_COMMIT,
+    licence: 'Apache-2.0',
+    texts: [{ file: 'Apache-2.0.txt', text: readFileSync(licencePath, 'utf8') }],
+    note: `Phoneme rules ported from kokoro.js/src/phonemize.js. Source: https://github.com/hexgrad/kokoro/blob/${KOKORO_JS_COMMIT}/kokoro.js/src/phonemize.js`,
+  }
+}
 
 export interface NoticesOptions {
   /** The project root, whose `node_modules` holds the extra packages. */

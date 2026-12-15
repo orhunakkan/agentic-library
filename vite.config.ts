@@ -10,7 +10,7 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import viteReact from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { pythonNotices } from './scripts/build/python-licences.ts'
-import { thirdPartyNotices } from './scripts/build/third-party-notices.ts'
+import { kokoroNotice, thirdPartyNotices } from './scripts/build/third-party-notices.ts'
 import { fetchPackages, installedLock, packagesCacheDir } from './scripts/run-code/fetch-packages.ts'
 import { ConfigError, parseConfig, parseHttpsUrl, voicesDirOf } from './src/server/config.ts'
 import { headersFor } from './src/server/static-cache.ts'
@@ -23,7 +23,7 @@ export default defineConfig(({ command }) => {
     root: fileURLToPath(new URL('.', import.meta.url)),
     extraPackages: Object.values(ENGINES).map((engine) => engine.package),
     sourceUrl: sourceUrlForNotices(),
-    extraNotices: () => pythonNotices(closureEntries(installedLock(), PYTHON_PACKAGES)),
+    extraNotices: () => [...pythonNotices(closureEntries(installedLock(), PYTHON_PACKAGES)), kokoroNotice()],
   })
   if (command === 'build') prerenderEnv()
   else refuseBadConfig()

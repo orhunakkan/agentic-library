@@ -98,14 +98,24 @@ describe('the engine’s software', () => {
 })
 
 describe('folioVoicesFor', () => {
-  it('puts the book’s region first, else the reader’s, else catalogue order', () => {
-    const british = ['en_GB-cori-medium', 'en_GB-alba-medium']
-    const american = ['en_US-ljspeech-medium', 'en_US-mike-medium']
+  it('puts the book’s region first, else the reader’s, else catalogue order, with Piper before Kokoro in each group', () => {
+    const british = ['en_GB-cori-medium', 'en_GB-alba-medium', 'en_GB-kokoro-emma', 'en_GB-kokoro-george']
+    const american = ['en_US-ljspeech-medium', 'en_US-mike-medium', 'en_US-kokoro-heart', 'en_US-kokoro-michael']
+    const allPiperThenKokoro = [
+      'en_GB-cori-medium',
+      'en_GB-alba-medium',
+      'en_US-ljspeech-medium',
+      'en_US-mike-medium',
+      'en_US-kokoro-heart',
+      'en_US-kokoro-michael',
+      'en_GB-kokoro-emma',
+      'en_GB-kokoro-george',
+    ]
     expect(ids('en-GB', 'en-US')).toEqual([...british, ...american])
     expect(ids('en-US', 'en-GB')).toEqual([...american, ...british])
     expect(ids('en', 'en-GB')).toEqual([...british, ...american])
     expect(ids('en', 'en-US')).toEqual([...american, ...british])
-    expect(ids('en', 'de-AT')).toEqual([...british, ...american])
+    expect(ids('en', 'de-AT')).toEqual(allPiperThenKokoro)
     expect(ids('en_US')).toEqual([...american, ...british])
   })
 

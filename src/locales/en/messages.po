@@ -1081,6 +1081,10 @@ msgid "<0>{name}</0>, {language}, by {by}, from the {datasetLink} dataset, {lice
 msgstr "<0>{name}</0>, {language}, by {by}, from the {datasetLink} dataset, {licence}."
 
 #: src/routes/credits.tsx
+msgid "<0>{name}</0>, {language}, from {datasetLink}, {licence}."
+msgstr "<0>{name}</0>, {language}, from {datasetLink}, {licence}."
+
+#: src/routes/credits.tsx
 msgid "<0>{name}</0>, {language}, from the {datasetLink} dataset, {licence}."
 msgstr "<0>{name}</0>, {language}, from the {datasetLink} dataset, {licence}."
 
@@ -5392,6 +5396,10 @@ msgstr "Kind"
 msgid "Knowingly sending a false notice or reply may make you liable for the harm it causes."
 msgstr "Knowingly sending a false notice or reply may make you liable for the harm it causes."
 
+#: src/client/features/read-aloud/messages.ts
+msgid "Kokoro · larger download, for faster devices"
+msgstr "Kokoro · larger download, for faster devices"
+
 #: src/client/features/account/OpdsSection.tsx
 msgid "KOReader can keep your place in a book in step with Folio. In KOReader, open Progress sync, then Custom sync server, and give it this server address. Sign in with your username, and an e-reader key as the password. Document matching method: Binary is the one to choose; Filename works too."
 msgstr "KOReader can keep your place in a book in step with Folio. In KOReader, open Progress sync, then Custom sync server, and give it this server address. Sign in with your username, and an e-reader key as the password. Document matching method: Binary is the one to choose; Filename works too."
@@ -9702,8 +9710,8 @@ msgid "The Folio voice is ready."
 msgstr "The Folio voice is ready."
 
 #: src/routes/credits.tsx
-msgid "The Folio voice reads books aloud on your device with Piper neural voices. These are the people and projects behind it. See also <0>Privacy</0>."
-msgstr "The Folio voice reads books aloud on your device with Piper neural voices. These are the people and projects behind it. See also <0>Privacy</0>."
+msgid "The Folio voice reads books aloud on your device with Piper and Kokoro neural voices. These are the people and projects behind it. See also <0>Privacy</0>."
+msgstr "The Folio voice reads books aloud on your device with Piper and Kokoro neural voices. These are the people and projects behind it. See also <0>Privacy</0>."
 
 #: src/routes/credits.tsx
 msgid "The Folio voice runs on:"
@@ -9837,6 +9845,10 @@ msgstr "The PDF’s bookmarks"
 #: src/client/features/home/MoreFeatures.tsx
 msgid "The people, places and terms in the chapters you’ve read, with the pages that name them, built on your own AI key."
 msgstr "The people, places and terms in the chapters you’ve read, with the pages that name them, built on your own AI key."
+
+#: src/routes/credits.tsx
+msgid "the phoneme rules Kokoro’s voices need, ported from kokoro.js by hexgrad"
+msgstr "the phoneme rules Kokoro’s voices need, ported from kokoro.js by hexgrad"
 
 #: src/client/features/notes/NoteEditor.tsx
 msgid "The place in the book this note was for can’t be found, so the note wasn’t saved. Start it again from the book."

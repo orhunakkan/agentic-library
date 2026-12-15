@@ -1,16 +1,23 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createFolioDownloads } from '~/client/features/read-aloud/piper/folio-downloads'
-import { ENGINE_BYTES, folioVoice } from '~/shared/read-aloud/folio-voices'
+import { ENGINE_BYTES, folioVoice, KOKORO_FILES } from '~/shared/read-aloud/folio-voices'
 import { memoryStorage } from '../../../../../fixtures/cache-storage'
 import { fakeVoiceStore } from '../../../../../support/client/voice-store'
 
 const LJ = folioVoice('en_US-ljspeech-medium')
 const MIKE = folioVoice('en_US-mike-medium')
+const HEART = folioVoice('en_US-kokoro-heart')
+const MICHAEL = folioVoice('en_US-kokoro-michael')
 const CORI = folioVoice('en_GB-cori-medium')
 const ALBA = folioVoice('en_GB-alba-medium')
-if (!LJ || !MIKE || !CORI || !ALBA) throw new Error('the four English voices are in the catalogue')
-/** English's Folio voices for a reader in the US: theirs first, then the British ones. */
-const ENGLISH = [LJ, MIKE, CORI, ALBA]
+const EMMA = folioVoice('en_GB-kokoro-emma')
+const GEORGE = folioVoice('en_GB-kokoro-george')
+if (!LJ || !MIKE || !HEART || !MICHAEL || !CORI || !ALBA || !EMMA || !GEORGE)
+  throw new Error('the eight English voices are in the catalogue')
+/** English's Folio voices for a reader in the US: US Piper, US Kokoro, then GB Piper, GB Kokoro. */
+const ENGLISH = [LJ, MIKE, HEART, MICHAEL, CORI, ALBA, EMMA, GEORGE]
+const KOKORO_SHARED_BYTES = KOKORO_FILES.onnx.bytes + KOKORO_FILES.config.bytes + KOKORO_FILES.card.bytes
+const KOKORO_STYLE_BYTES = HEART.files.style?.bytes ?? 0
 
 function setup(options: { downloaded?: string[]; storage?: Storage } = {}) {
   const { voiceStore: store, downloads } = fakeVoiceStore(options.downloaded)
@@ -44,6 +51,23 @@ describe('Folio downloads', () => {
     const local = t.folio.local('en')
     expect(local).toMatchObject({ offer: false, removable: LJ.bytes })
     expect(local.voices.find((v) => v.id === CORI.id)).toMatchObject({ state: 'absent', bytes: CORI.bytes })
+    expect(local.voices.find((v) => v.id === HEART.id)).toMatchObject({ state: 'absent', bytes: HEART.bytes })
+  })
+
+  it('counts Kokoro’s shared model once for sizing a second Kokoro voice and for removal', async () => {
+    const t = setup({ downloaded: [HEART.id] })
+    await t.folio.refresh()
+    const afterOne = t.folio.local('en')
+    expect(afterOne.voices.find((v) => v.id === MICHAEL.id)).toMatchObject({
+      state: 'absent',
+      engine: 'kokoro',
+      bytes: KOKORO_STYLE_BYTES,
+    })
+    expect(afterOne.removable).toBe(HEART.bytes)
+
+    const both = setup({ downloaded: [HEART.id, MICHAEL.id] })
+    await both.folio.refresh()
+    expect(both.folio.local('en').removable).toBe(KOKORO_SHARED_BYTES + KOKORO_STYLE_BYTES * 2)
   })
 
   it('reports progress, and finishes with the outcome and the size it offered', async () => {

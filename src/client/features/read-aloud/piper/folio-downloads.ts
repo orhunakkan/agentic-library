@@ -1,10 +1,11 @@
 import { dismissOffer, offerDismissed } from '~/client/features/read-aloud/position-store'
 import { folioVoiceLike, type VoiceLike } from '~/client/features/read-aloud/voices'
-import { ENGINE_BYTES, type FolioVoice, folioVoicesFor } from '~/shared/read-aloud/folio-voices'
+import { ENGINE_BYTES, type FolioVoice, folioVoicesFor, voiceFiles } from '~/shared/read-aloud/folio-voices'
 import type { DownloadOutcome, VoiceStore } from './voice-store'
 
 export interface LocalVoiceState {
   id: string
+  engine: FolioVoice['engine']
   voice: VoiceLike
   state: 'absent' | 'downloading' | 'ready'
   percent: number
@@ -64,21 +65,40 @@ export function createFolioDownloads(deps: FolioDownloadsDeps): FolioDownloads {
 
   const local = (lang: string): LocalState => {
     const ready = new Set(downloaded.map((v) => v.id))
+    const downloadedShared = new Set(
+      downloaded.flatMap((v) => voiceFiles(v).flatMap((f) => (f.file.shared ? [f.url] : []))),
+    )
     const stateOf = (id: string): LocalVoiceState['state'] => {
       if (ready.has(id)) return 'ready'
       return inFlight?.id === id ? 'downloading' : 'absent'
+    }
+    const downloadBytes = (folioVoice: FolioVoice): number => {
+      const voiceBytes = voiceFiles(folioVoice)
+        .filter(({ file, url }) => !(file.shared && downloadedShared.has(url)))
+        .reduce((sum, { file }) => sum + file.bytes, 0)
+      return voiceBytes + (downloaded.length > 0 ? 0 : ENGINE_BYTES)
     }
     const folioVoices = folioVoicesFor(lang, deps.locale)
     const voices = folioVoices.map(
       (folioVoice): LocalVoiceState => ({
         id: folioVoice.id,
+        engine: folioVoice.engine,
         voice: folioVoiceLike(folioVoice),
         state: stateOf(folioVoice.id),
         percent: inFlight?.id === folioVoice.id ? inFlight.percent : 0,
-        bytes: folioVoice.bytes + (downloaded.length > 0 ? 0 : ENGINE_BYTES),
+        bytes: downloadBytes(folioVoice),
       }),
     )
-    const removable = folioVoices.filter((v) => ready.has(v.id)).reduce((n, v) => n + v.bytes, 0)
+    const removingIds = new Set(folioVoices.filter((v) => ready.has(v.id)).map((v) => v.id))
+    const keptUrls = new Set(
+      downloaded.filter((v) => !removingIds.has(v.id)).flatMap((v) => voiceFiles(v).map((f) => f.url)),
+    )
+    const removableFiles = new Map<string, number>()
+    for (const v of folioVoices) {
+      if (!ready.has(v.id)) continue
+      for (const { file, url } of voiceFiles(v)) if (!keptUrls.has(url)) removableFiles.set(url, file.bytes)
+    }
+    const removable = [...removableFiles.values()].reduce((n, bytes) => n + bytes, 0)
     const offer =
       voices.length > 0 && voices.every((v) => v.state !== 'ready') && !inFlight && !offerDismissed(deps.storage)
     return { voices, offer, slow, removable }

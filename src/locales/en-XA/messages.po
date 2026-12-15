@@ -1081,6 +1081,10 @@ msgid "<0>{name}</0>, {language}, by {by}, from the {datasetLink} dataset, {lice
 msgstr ""
 
 #: src/routes/credits.tsx
+msgid "<0>{name}</0>, {language}, from {datasetLink}, {licence}."
+msgstr ""
+
+#: src/routes/credits.tsx
 msgid "<0>{name}</0>, {language}, from the {datasetLink} dataset, {licence}."
 msgstr ""
 
@@ -5390,6 +5394,10 @@ msgstr ""
 
 #: src/routes/copyright.tsx
 msgid "Knowingly sending a false notice or reply may make you liable for the harm it causes."
+msgstr ""
+
+#: src/client/features/read-aloud/messages.ts
+msgid "Kokoro · larger download, for faster devices"
 msgstr ""
 
 #: src/client/features/account/OpdsSection.tsx
@@ -9702,7 +9710,7 @@ msgid "The Folio voice is ready."
 msgstr ""
 
 #: src/routes/credits.tsx
-msgid "The Folio voice reads books aloud on your device with Piper neural voices. These are the people and projects behind it. See also <0>Privacy</0>."
+msgid "The Folio voice reads books aloud on your device with Piper and Kokoro neural voices. These are the people and projects behind it. See also <0>Privacy</0>."
 msgstr ""
 
 #: src/routes/credits.tsx
@@ -9836,6 +9844,10 @@ msgstr ""
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "The people, places and terms in the chapters you’ve read, with the pages that name them, built on your own AI key."
+msgstr ""
+
+#: src/routes/credits.tsx
+msgid "the phoneme rules Kokoro’s voices need, ported from kokoro.js by hexgrad"
 msgstr ""
 
 #: src/client/features/notes/NoteEditor.tsx

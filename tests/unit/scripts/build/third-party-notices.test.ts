@@ -5,6 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { LicenceOverride } from '../../../../scripts/build/licence-overrides.ts'
 import {
   collectPackages,
+  KOKORO_JS_COMMIT,
+  kokoroNotice,
   modulePath,
   noticesText,
   packageRootOf,
@@ -212,5 +214,22 @@ describe('thirdPartyNotices', () => {
       },
     })
     expect(() => runHook(notices.client.generateBundle, {})).toThrow('scipy has no entry')
+  })
+})
+
+describe('kokoroNotice', () => {
+  it('builds an Apache-2.0 PackageNotice for the ported kokoro.js phoneme rules and renders in noticesText', () => {
+    const notice = kokoroNotice()
+    expect(KOKORO_JS_COMMIT).toMatch(/^[0-9a-f]{40}$/)
+    expect(notice).toMatchObject({
+      name: 'kokoro.js',
+      version: KOKORO_JS_COMMIT,
+      licence: 'Apache-2.0',
+    })
+    expect(notice.texts).toHaveLength(1)
+    expect(notice.texts[0]?.text).toContain('Apache License')
+    const rendered = noticesText([notice], null)
+    expect(rendered).toContain(`kokoro.js ${KOKORO_JS_COMMIT}\nLicense: Apache-2.0`)
+    expect(rendered).toContain('Apache License')
   })
 })

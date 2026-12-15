@@ -8,7 +8,7 @@ import { menuItem, menuPopup } from '~/client/features/player/SleepMenu'
 import { useOnline } from '~/client/lib/use-online'
 import { intlLocale } from '~/shared/i18n/intl-locale'
 import { ENDPOINT_VOICE_PREFIX, OPENAI_VOICE_PREFIX } from './cloud-speaker'
-import { GENDER_TEXT, LOCAL_NOTE, localVoiceDetail, removeLabel, SLOW_NOTE } from './messages'
+import { GENDER_TEXT, KOKORO_NOTE, LOCAL_NOTE, localVoiceDetail, removeLabel, SLOW_NOTE } from './messages'
 import { cloudNote, onlineNote, regionName, type VoiceLike, voiceName } from './voices'
 
 const groupLabel = 'px-3 pt-2 pb-1 text-[12px] font-semibold tracking-[0.08em] text-muted uppercase'
@@ -57,8 +57,9 @@ function FolioGroup({ value, pick }: { value: string | null; pick: (uri: string)
           const detail = t(
             localVoiceDetail({ ...localVoice, labels: labels.filter(Boolean).join(' · ') || null }, online),
           )
+          const kokoroNote = localVoice.engine === 'kokoro' ? t(KOKORO_NOTE) : null
           if (localVoice.state === 'ready')
-            return <VoiceItem key={localVoice.id} voice={localVoice.voice} details={[detail]} />
+            return <VoiceItem key={localVoice.id} voice={localVoice.voice} details={[detail, kokoroNote]} />
           return (
             <Menu.Item
               key={localVoice.id}
@@ -76,6 +77,7 @@ function FolioGroup({ value, pick }: { value: string | null; pick: (uri: string)
               <span className="min-w-0">
                 <span className="block">{localVoice.voice.name}</span>
                 <span className="block text-[12.5px] leading-snug text-muted">{detail}</span>
+                {kokoroNote && <span className="block text-[12.5px] leading-snug text-muted">{kokoroNote}</span>}
               </span>
             </Menu.Item>
           )

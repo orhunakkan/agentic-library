@@ -32,6 +32,7 @@ const SOFTWARE_WHAT: Record<(typeof ENGINE_SOFTWARE)[number]['name'], MessageDes
   'piper-wasm': msg`piper-phonemize and espeak-ng, compiled to WebAssembly by Diffusion Studio`,
   Piper: msg`the voices’ model format and the way their phonemes become ids, from the Open Home Foundation`,
   'onnxruntime-web': msg`runs the voice’s model, by Microsoft`,
+  'kokoro.js': msg`the phoneme rules Kokoro’s voices need, ported from kokoro.js by hexgrad`,
 }
 
 /** The file that lists the open source packages' licences, named as it is in every language. */
@@ -80,7 +81,11 @@ function VoiceCredit({ voice }: { voice: FolioVoice }) {
   const baseName = base?.name
   return (
     <li>
-      {by ? (
+      {voice.engine === 'kokoro' ? (
+        <Trans>
+          <strong>{name}</strong>, {language}, from {datasetLink}, {licence}.
+        </Trans>
+      ) : by ? (
         <Trans>
           <strong>{name}</strong>, {language}, by {by}, from the {datasetLink} dataset, {licence}.
         </Trans>
@@ -184,8 +189,8 @@ function CreditsPage() {
       titleTestId="credits-title"
       lead={
         <Trans>
-          The Folio voice reads books aloud on your device with Piper neural voices. These are the people and projects
-          behind it. See also{' '}
+          The Folio voice reads books aloud on your device with Piper and Kokoro neural voices. These are the people and
+          projects behind it. See also{' '}
           <Link to="/privacy" className={legalLink} data-testid="credits-privacy-link">
             Privacy
           </Link>
