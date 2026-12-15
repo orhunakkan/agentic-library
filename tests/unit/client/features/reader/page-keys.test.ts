@@ -130,9 +130,9 @@ describe('keyStep', () => {
     expect(keyStep(press('PageDown', { target: null }), NONE_OPEN, PAGES)).toEqual(NEXT_SCREEN)
   })
 
-  it('counts form fields, editable text and dialogs as typing or dialog', () => {
-    for (const selector of ['input', 'textarea', 'select', '[contenteditable="true"]', '[role="dialog"]', 'dialog'])
-      expect(TYPING_OR_DIALOG, selector).toContain(selector)
+  it('counts form fields, editable text, dialogs and menus as typing or dialog', () => {
+    const selectors = ['input', 'textarea', 'select', '[contenteditable="true"]', '[role="dialog"]', 'dialog']
+    for (const selector of [...selectors, '[role="menu"]']) expect(TYPING_OR_DIALOG, selector).toContain(selector)
   })
 
   it('counts buttons, links, disclosure summaries, sliders and tabs as what Space presses', () => {

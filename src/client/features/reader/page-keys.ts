@@ -1,9 +1,12 @@
 import type { TextDirection } from '~/shared/content/direction'
 import type { Direction } from './Page'
 
-/** Where a key press is typing, or belongs to a dialog, rather than to the page. */
+/**
+ * Where a key press is typing, or belongs to a dialog or an open menu, rather than to the page. A menu opened from a
+ * panel beside the page is drawn outside the panel, so it is named here.
+ */
 export const TYPING_OR_DIALOG =
-  'input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="dialog"], dialog'
+  'input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="dialog"], dialog, [role="menu"]'
 
 /** What Space presses when it has focus, so Space is left to it. */
 export const PRESSABLE = 'button, a, summary, [role="button"], [role="slider"], [role="tab"]'
