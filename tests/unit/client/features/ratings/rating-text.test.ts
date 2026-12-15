@@ -7,27 +7,38 @@ import {
   ratingValue,
   starLabel,
 } from '~/client/features/ratings/rating-text'
-import { WHOLE_STARS } from '~/shared/ratings/ratings'
+import { STAR_VALUES } from '~/shared/ratings/ratings'
 import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
 const english = testI18n('en')
 const pseudo = testI18n('en-XA')
 
 describe('rating text', () => {
-  it('names each star', () => {
-    expect(WHOLE_STARS.map((stars) => english._(starLabel(stars)))).toEqual([
+  it('names each half step, one star alone in the singular', () => {
+    expect(STAR_VALUES.map((stars) => english._(starLabel(stars, 'en')))).toEqual([
+      '0.5 stars',
       '1 star',
+      '1.5 stars',
       '2 stars',
+      '2.5 stars',
       '3 stars',
+      '3.5 stars',
       '4 stars',
+      '4.5 stars',
       '5 stars',
     ])
   })
 
+  it('writes a half as the page’s language does', () => {
+    expect(english._(starLabel(4.5, 'fr'))).toBe('4,5 stars')
+    expect(english._(ratingValue(4.5, 'fr'))).toBe('4,5 out of 5')
+  })
+
   it('says the rating, or that there is none', () => {
-    expect(english._(ratingValue(null))).toBe('Not rated yet')
-    expect(english._(ratingValue(4))).toBe('4 out of 5')
-    expect(english._(ratingValue(1))).toBe('1 out of 5')
+    expect(english._(ratingValue(null, 'en'))).toBe('Not rated yet')
+    expect(english._(ratingValue(4, 'en'))).toBe('4 out of 5')
+    expect(english._(ratingValue(1, 'en'))).toBe('1 out of 5')
+    expect(english._(ratingValue(3.5, 'en'))).toBe('3.5 out of 5')
   })
 
   it('says what went wrong in the reader’s words', () => {
@@ -50,9 +61,9 @@ describe('rating text', () => {
       RATING_LEGEND,
       CLEAR_RATING,
       RATING_UNAVAILABLE,
-      ratingValue(null),
-      ratingValue(3),
-      ...WHOLE_STARS.map(starLabel),
+      ratingValue(null, 'en-XA'),
+      ratingValue(3.5, 'en-XA'),
+      ...STAR_VALUES.map((stars) => starLabel(stars, 'en-XA')),
       ...(['signed_out', 'not_found', 'failed'] as const).map(problemMessage),
     ].map((message) => pseudo._(message))
     expect(untranslatedWords(texts)).toEqual([])

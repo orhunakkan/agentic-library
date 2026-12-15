@@ -440,6 +440,10 @@ msgstr ""
 msgid "{count} of {most} repositories"
 msgstr ""
 
+#: src/client/features/ratings/rating-text.ts
+msgid "{count} out of 5"
+msgstr ""
+
 #: src/client/features/import/BookImporter.tsx
 msgid "{count} past the room left in your library ({left} of {room})"
 msgstr ""
@@ -907,16 +911,12 @@ msgstr ""
 msgid "{skippedBooks} skipped."
 msgstr ""
 
+#: src/client/features/ratings/rating-text.ts
+msgid "{stars, plural, one {{count} star} other {{count} stars}}"
+msgstr ""
+
 #: src/client/features/shelves/rules-text.ts
 msgid "{stars, plural, one {# star or more} other {# stars or more}}"
-msgstr ""
-
-#: src/client/features/ratings/rating-text.ts
-msgid "{stars, plural, one {# star} other {# stars}}"
-msgstr ""
-
-#: src/client/features/ratings/rating-text.ts
-msgid "{stars} out of 5"
 msgstr ""
 
 #: src/client/features/mail-in/MailWaitingList.tsx

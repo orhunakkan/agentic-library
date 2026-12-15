@@ -440,6 +440,10 @@ msgstr "{count} not in the file"
 msgid "{count} of {most} repositories"
 msgstr "{count} of {most} repositories"
 
+#: src/client/features/ratings/rating-text.ts
+msgid "{count} out of 5"
+msgstr "{count} out of 5"
+
 #: src/client/features/import/BookImporter.tsx
 msgid "{count} past the room left in your library ({left} of {room})"
 msgstr "{count} past the room left in your library ({left} of {room})"
@@ -907,17 +911,13 @@ msgstr "{size} of {limit} of pictures"
 msgid "{skippedBooks} skipped."
 msgstr "{skippedBooks} skipped."
 
+#: src/client/features/ratings/rating-text.ts
+msgid "{stars, plural, one {{count} star} other {{count} stars}}"
+msgstr "{stars, plural, one {{count} star} other {{count} stars}}"
+
 #: src/client/features/shelves/rules-text.ts
 msgid "{stars, plural, one {# star or more} other {# stars or more}}"
 msgstr "{stars, plural, one {# star or more} other {# stars or more}}"
-
-#: src/client/features/ratings/rating-text.ts
-msgid "{stars, plural, one {# star} other {# stars}}"
-msgstr "{stars, plural, one {# star} other {# stars}}"
-
-#: src/client/features/ratings/rating-text.ts
-msgid "{stars} out of 5"
-msgstr "{stars} out of 5"
 
 #: src/client/features/mail-in/MailWaitingList.tsx
 msgid "{subject}<0> · from {sender}</0>"

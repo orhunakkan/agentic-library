@@ -47,6 +47,14 @@ describe('createRatingSender', () => {
     expect(sender.snapshot()).toEqual({ shown: 4, saved: 4, problem: null })
   })
 
+  it('sends and keeps a half star', async () => {
+    const { sender, send, requests, ok } = harness(3)
+    sender.choose(3.5)
+    expect(send.mock.calls).toEqual([[3.5]])
+    await requests[0]?.answer(ok(3.5))
+    expect(sender.snapshot()).toEqual({ shown: 3.5, saved: 3.5, problem: null })
+  })
+
   it('sends only the newest of the choices made during one request', async () => {
     const { sender, send, requests, ok } = harness()
     sender.choose(1)
