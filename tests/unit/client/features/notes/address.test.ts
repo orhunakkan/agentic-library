@@ -10,7 +10,8 @@ describe('the note address', () => {
 
   it('replaces the address of a new note with the note’s own, keeping the router’s state, without a navigation', () => {
     const replaceState = vi.fn()
-    vi.stubGlobal('window', { history: { state: { key: 'k1' }, replaceState } })
+    vi.stubGlobal('History', { prototype: { replaceState } })
+    vi.stubGlobal('window', { history: { state: { key: 'k1' } } })
     showNoteAddress(ID)
     expect(replaceState).toHaveBeenCalledWith({ key: 'k1' }, '', `/account/notes/${ID}`)
   })
