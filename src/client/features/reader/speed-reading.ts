@@ -23,7 +23,7 @@ const LONG_WEIGHT = 1.3
 /** A word longer than this many letters is long. */
 const LONG_LETTERS = 8
 /** A word ending in one of these comes before a pause. */
-const PAUSE_MARK = /[,;:，、；：]\P{L}*$/u
+const PAUSE_MARK = /[,;:，、；：—–]\P{L}*$/u
 /** Marks that hold two words together as one, as in "self-reliance" or "and/or". */
 const JOINER = /[-‐‑/'’]$/u
 
@@ -43,32 +43,52 @@ function wordSegmenter(lang: string): Intl.Segmenter {
   return found
 }
 
+/** A word's place in the text, before it is weighed. */
+type WordSpan = Pick<RsvpWord, 'start' | 'end'>
+
+/** Marks that open what follows, so they start a word even when they touch the one before: brackets and quotes. */
+const OPENING = /^[\p{Ps}\p{Pi}]+$/u
+
 /**
- * The page's words, by Intl.Segmenter in the book's language, so Chinese and Japanese split into words too. Marks
- * after a word stay on it ("thyself:", "string.”"); marks after a space go on the next word ("“iron"); words held
- * together by a hyphen, a slash or an apostrophe stay one word. Each is weighed for how long it shows.
+ * The words of `text`, by Intl.Segmenter in the book's language, so Chinese and Japanese split into words too. Marks
+ * after a word stay on it ("thyself:", "string.”"); marks after a space, and opening brackets and quotes, go on the
+ * next word ("“iron", "「こんにちは」"); a mark between spaces, as a spaced dash, stays on the word before; words held
+ * together by a hyphen, a slash or an apostrophe stay one word.
  */
-export function rsvpWords(text: string, lang: string): RsvpWord[] {
-  const words: Omit<RsvpWord, 'weight'>[] = []
-  /** Marks after a space, waiting for the word they open. */
-  let opening: number | null = null
+function segmentWords(text: string, lang: string): WordSpan[] {
+  const words: WordSpan[] = []
+  /** Marks waiting for the word they open: where they start and end. */
+  const waiting: { marks: WordSpan | null } = { marks: null }
+  /** A run of marks with spaces on both sides goes on the word before it. */
+  const settleMarks = () => {
+    const last = words.at(-1)
+    if (waiting.marks && last) last.end = waiting.marks.end
+    waiting.marks = null
+  }
   for (const { segment, index, isWordLike } of wordSegmenter(lang).segment(text)) {
+    const end = index + segment.length
     if (/^\s+$/u.test(segment)) {
-      opening = null
+      settleMarks()
       continue
     }
     const last = words.at(-1)
-    const touches = last !== undefined && last.end === index && opening === null
+    const opensAt = waiting.marks?.start ?? null
+    const touches = last !== undefined && last.end === index && opensAt === null
     if (!isWordLike) {
-      if (touches) last.end = index + segment.length
-      else opening ??= index
+      if (touches && !OPENING.test(segment)) last.end = end
+      else waiting.marks = { start: opensAt ?? index, end }
       continue
     }
-    if (touches && JOINER.test(text.slice(last.start, last.end))) last.end = index + segment.length
-    else words.push({ start: opening ?? index, end: index + segment.length, text: '' })
-    opening = null
+    if (touches && JOINER.test(text.slice(last.start, last.end))) last.end = end
+    else words.push({ start: opensAt ?? index, end })
+    waiting.marks = null
   }
-  const sentenceEnds = sentenceSpans(text, lang).map(([, end]) => end)
+  settleMarks()
+  return words
+}
+
+/** The words with their text, each weighed for how long it shows, given where the text's sentences end. */
+function weigh(words: readonly WordSpan[], text: string, sentenceEnds: readonly number[]): RsvpWord[] {
   return words.map((word, i) => {
     const shown = text.slice(word.start, word.end)
     const next = words[i + 1]
@@ -82,23 +102,49 @@ export function rsvpWords(text: string, lang: string): RsvpWord[] {
   })
 }
 
+/** The words of `text` (see segmentWords), each weighed for how long it shows. */
+export function rsvpWords(text: string, lang: string): RsvpWord[] {
+  const sentenceEnds = sentenceSpans(text, lang).map(([, end]) => end)
+  return weigh(segmentWords(text, lang), text, sentenceEnds)
+}
+
+/** `text` cut at `cuts`, as [start, end] pairs covering it all. */
+function pieces(text: string, cuts: readonly number[], from = 0, to = text.length): [number, number][] {
+  const inside = [...new Set(cuts)].filter((at) => at > from && at < to).sort((a, b) => a - b)
+  const edges = [from, ...inside, to]
+  return edges.slice(0, -1).map((start, i) => [start, edges[i + 1] ?? to])
+}
+
 /**
- * The page's words and sentences, each block of the page read apart: `breaks` are the offsets where a block starts,
- * as the page's text runs one paragraph into the next with no space between.
+ * The page's words and sentences, each block of the page read apart. `breaks` are the offsets where a block or a line
+ * starts, which ends a sentence, as the page's text runs one paragraph into the next with no space between.
+ * `wordBreaks` are offsets that only part two words, as before and after a footnote's marker.
  */
 export function rsvpPage(
   text: string,
   lang: string,
   breaks: readonly number[],
+  wordBreaks: readonly number[] = [],
 ): { words: RsvpWord[]; sentences: [number, number][] } {
-  const cuts = [0, ...breaks.filter((at) => at > 0 && at < text.length), text.length]
   const words: RsvpWord[] = []
   const sentences: [number, number][] = []
-  for (let i = 0; i < cuts.length - 1; i++) {
-    const from = cuts[i] ?? 0
-    const block = text.slice(from, cuts[i + 1])
-    for (const word of rsvpWords(block, lang)) words.push({ ...word, start: word.start + from, end: word.end + from })
-    for (const [start, end] of sentenceSpans(block, lang)) sentences.push([start + from, end + from])
+  for (const [from, to] of pieces(text, breaks)) {
+    const block = text.slice(from, to)
+    const blockSentences = sentenceSpans(block, lang).map(([start, end]): [number, number] => [
+      start + from,
+      end + from,
+    ])
+    sentences.push(...blockSentences)
+    const spans = pieces(text, wordBreaks, from, to).flatMap(([start, end]) =>
+      segmentWords(text.slice(start, end), lang).map((word) => ({ start: word.start + start, end: word.end + start })),
+    )
+    words.push(
+      ...weigh(
+        spans,
+        text,
+        blockSentences.map(([, end]) => end),
+      ),
+    )
   }
   return { words, sentences }
 }

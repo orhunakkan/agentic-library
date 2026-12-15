@@ -59,6 +59,19 @@ describe('rsvpWords', () => {
     ])
   })
 
+  it('keeps a dash between spaces on the word before it, as a pause', () => {
+    const words = rsvpWords('He paused — then went on.', 'en')
+    expect(texts(words)).toEqual(['He', 'paused —', 'then', 'went', 'on.'])
+    expect(words[1]?.weight).toBe(1.5)
+  })
+
+  it('opens a word at an opening bracket or quote that touches the word before, as in Japanese', () => {
+    const words = rsvpWords('彼は「こんにちは」と言った。', 'ja')
+    expect(texts(words).join('')).toBe('彼は「こんにちは」と言った。')
+    expect(texts(words).some((word) => word.endsWith('「'))).toBe(false)
+    expect(texts(words)).toContain('「こんにちは」')
+  })
+
   it('finds no words in a text of only spaces and marks', () => {
     expect(rsvpWords('  — … ', 'en')).toEqual([])
   })
@@ -75,6 +88,14 @@ describe('rsvpPage', () => {
       [0, 24],
       [24, 42],
     ])
+  })
+
+  it('splits words at a word break without ending a sentence there, as at a footnote marker', () => {
+    const text = 'A word1 and more.'
+    const { words, sentences } = rsvpPage(text, 'en', [], [6, 7])
+    expect(texts(words)).toEqual(['A', 'word', '1', 'and', 'more.'])
+    expect(words.map((w) => w.weight)).toEqual([1, 1, 1, 1, 2])
+    expect(sentences).toEqual([[0, 17]])
   })
 
   it('reads a page of one block whole', () => {

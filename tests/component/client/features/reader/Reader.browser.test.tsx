@@ -1692,6 +1692,18 @@ describe('Reader’s speed reading', () => {
     await expect.element(speedReader).toBeVisible()
   })
 
+  it('offers the next page again when the turn fails, rather than waiting for it', async () => {
+    const router = await openSpeedReading()
+    vi.spyOn(router, 'navigate').mockRejectedValueOnce(new Error('Offline'))
+    for (let i = 0; i < 30; i++) await userEvent.keyboard('{ArrowRight}')
+    vi.advanceTimersByTime(400)
+    await speedReader.getByRole('button', { name: 'Next page' }).click()
+    await expect.element(shownWord).toHaveTextContent('30.')
+    vi.advanceTimersByTime(400)
+    await expect.element(speedReader.getByRole('button', { name: 'Next page' })).toBeVisible()
+    expect(router.state.location.pathname).toBe('/read/essays/history')
+  })
+
   it('says so at the book’s end', async () => {
     withAppCss()
     await page.viewport(DESKTOP.width, DESKTOP.height)

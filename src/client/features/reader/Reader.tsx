@@ -478,16 +478,23 @@ export function Reader({
   const navRef = useRef(view.nav)
   navRef.current = view.nav
 
+  /** Turns to `target`; answers whether the turn went, false when it was refused or failed. */
   const goTo = useCallback(
-    (target: NavTarget, direction: Turn) => {
-      if (target.kind === 'start' || target.kind === 'end' || !intent.canTurn()) return
+    async (target: NavTarget, direction: Turn): Promise<boolean> => {
+      if (target.kind === 'start' || target.kind === 'end' || !intent.canTurn()) return false
       stopFollowing()
       if (scrollMode && target.kind === 'page' && column.current) {
         column.current.reveal(target.href, { scroll: true })
-        return
+        return true
       }
       intent.send({ type: 'turned', turn: direction })
-      router.navigate({ href: target.href }).catch(() => intent.send({ type: 'turnFailed' }))
+      try {
+        await router.navigate({ href: target.href })
+        return true
+      } catch {
+        intent.send({ type: 'turnFailed' })
+        return false
+      }
     },
     [router, stopFollowing, scrollMode, intent],
   )
@@ -600,12 +607,18 @@ export function Reader({
         : null,
     [speedReading, speedRoot, speedView],
   )
-  /** Turns to the page after the one read, and reads it from its start once it is laid out. */
+  /**
+   * Turns to the page after the one read, and reads it from its start once it is laid out. A turn refused or failed,
+   * as offline, goes back to the page's last word, so its end, and Next page, show again.
+   */
   const speedNextPage = () => {
     const next = speedView ? nextPageHref(speedView.nav.next) : null
     if (!speedReading || !speedView || !next) return
-    goTo(speedView.nav.next, turnFor('next'))
+    const left = { ...speedReading, from: Number.POSITIVE_INFINITY }
     setSpeedReading({ ...speedReading, href: next, from: 0 })
+    void goTo(speedView.nav.next, turnFor('next')).then((went) => {
+      if (!went) setSpeedReading((current) => (current?.href === next ? left : current))
+    })
   }
   /** Where focus goes once speed reading has closed: the Settings button it was opened from. */
   const speedOpener = useRef<'toolbar' | 'floating' | null>(null)

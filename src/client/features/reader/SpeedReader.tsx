@@ -34,23 +34,40 @@ export interface ShownWord {
 /** The elements whose text is a block of its own, so a paragraph's end is a sentence's end. */
 const BLOCK = 'p, li, h1, h2, h3, h4, h5, h6, blockquote, pre, figcaption, td, th, dt, dd, div, section'
 
-/** The page's words and sentences, each block read apart. */
+/** Raised or lowered text, as a footnote's marker, which is a word apart from the one it touches. */
+const RAISED = 'sup, sub'
+
+/** Whether a line break lies between two text nodes, as between the lines of a verse. */
+function brokenBetween(before: Text, after: Text): boolean {
+  const between = document.createRange()
+  between.setStartAfter(before)
+  between.setEndBefore(after)
+  return between.cloneContents().querySelector('br') !== null
+}
+
+/**
+ * The page's words and sentences, each block and each line after a line break read apart, as the page's text runs
+ * them together, and the words of a footnote's marker apart from the word it touches.
+ */
 function readWords(root: HTMLElement, lang: string) {
   const page = readPage(root)
   const breaks: number[] = []
+  const wordBreaks: number[] = []
   let offset = 0
-  let block: Element | null = null
   for (const [i, node] of page.nodes.entries()) {
-    const own = node.parentElement?.closest(BLOCK) ?? null
-    if (i > 0 && own !== block) breaks.push(offset)
-    block = own
+    const before = page.nodes[i - 1]
+    if (before) {
+      const block = node.parentElement?.closest(BLOCK) ?? null
+      if (block !== (before.parentElement?.closest(BLOCK) ?? null) || brokenBetween(before, node)) breaks.push(offset)
+      else if (node.parentElement?.closest(RAISED) !== before.parentElement?.closest(RAISED)) wordBreaks.push(offset)
+    }
     offset += page.lengths[i] ?? 0
   }
-  return rsvpPage(page.text, lang, breaks)
+  return rsvpPage(page.text, lang, breaks, wordBreaks)
 }
 
 const ROUND_BUTTON =
-  'grid size-11 shrink-0 place-items-center rounded-full text-r-ink transition hover:bg-r-line/60 eink:hover:bg-transparent disabled:opacity-35 eink:size-12 forced-colors:border forced-colors:border-[ButtonText]'
+  'grid size-11 shrink-0 place-items-center rounded-full text-r-ink transition hover:bg-r-line/60 eink:hover:bg-transparent aria-disabled:cursor-default aria-disabled:opacity-35 eink:size-12 forced-colors:border forced-colors:border-[ButtonText]'
 
 /**
  * Speed reading: the page one word at a time, large and centred in the book's type, in a modal dialog over the reader.
@@ -94,11 +111,15 @@ export function SpeedReader({
     [root, lang],
   )
 
-  /** A new page, or the same page opened again, starts playing from where it was opened. */
+  /**
+   * A new page, or the same page opened again, starts playing from where it was opened, with focus on Pause: the Next
+   * page button that turned to it is gone, and the keys work only with focus in the dialog.
+   */
   useEffect(() => {
     setIndex(Math.max(0, wordIndexAt(words, from)))
     setPlaying(true)
     setEnded(false)
+    toggleButton.current?.focus({ preventScroll: true })
   }, [words, from])
 
   useEffect(() => {
@@ -154,6 +175,9 @@ export function SpeedReader({
     event.stopPropagation()
     if (event.altKey || event.ctrlKey || event.metaKey) return
     const key = event.key
+    /** Space presses a focused button, as it always does, unless that button is Pause itself. */
+    const button = (event.target as Element).closest?.('button')
+    if (key === ' ' && button && button !== toggleButton.current) return
     let run: (() => void) | null = null
     if (key === ' ') run = toggle
     else if (key === forwardKey) run = () => toSentence(1)
@@ -262,7 +286,7 @@ export function SpeedReader({
               type="button"
               data-testid="reader-speed-slower"
               aria-label={t({ message: 'Slower', comment: 'Shows the words of speed reading more slowly' })}
-              disabled={pace <= MIN_SPEED_PACE}
+              aria-disabled={pace <= MIN_SPEED_PACE}
               onClick={() => changePace(-1)}
               className={ROUND_BUTTON}
             >
@@ -279,7 +303,7 @@ export function SpeedReader({
               type="button"
               data-testid="reader-speed-faster"
               aria-label={t({ message: 'Faster', comment: 'Shows the words of speed reading more quickly' })}
-              disabled={pace >= MAX_SPEED_PACE}
+              aria-disabled={pace >= MAX_SPEED_PACE}
               onClick={() => changePace(1)}
               className={ROUND_BUTTON}
             >
