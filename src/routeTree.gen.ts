@@ -60,6 +60,7 @@ import { Route as AccountAskThreadsBookRouteImport } from './routes/account/ask-
 import { Route as AccountBookmarksIdRouteImport } from './routes/account/bookmarks/$id'
 import { Route as AccountBookmarksNewRouteImport } from './routes/account/bookmarks/new'
 import { Route as AccountBooksIndexRouteImport } from './routes/account/books/index'
+import { Route as AccountBooksDuplicatesRouteImport } from './routes/account/books/duplicates'
 import { Route as AccountBooksLookupRouteImport } from './routes/account/books/lookup'
 import { Route as AccountBooksNewRouteImport } from './routes/account/books/new'
 import { Route as AccountBooksNewAudiobookRouteImport } from './routes/account/books/new-audiobook'
@@ -422,6 +423,11 @@ const AccountBookmarksNewRoute = AccountBookmarksNewRouteImport.update({
 const AccountBooksIndexRoute = AccountBooksIndexRouteImport.update({
   id: '/account/books/',
   path: '/account/books/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountBooksDuplicatesRoute = AccountBooksDuplicatesRouteImport.update({
+  id: '/account/books/duplicates',
+  path: '/account/books/duplicates',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountBooksLookupRoute = AccountBooksLookupRouteImport.update({
@@ -1035,6 +1041,7 @@ export interface FileRoutesByFullPath {
   '/account/ask-threads/$book': typeof AccountAskThreadsBookRoute
   '/account/bookmarks/$id': typeof AccountBookmarksIdRoute
   '/account/bookmarks/new': typeof AccountBookmarksNewRoute
+  '/account/books/duplicates': typeof AccountBooksDuplicatesRoute
   '/account/books/lookup': typeof AccountBooksLookupRoute
   '/account/books/new': typeof AccountBooksNewRoute
   '/account/books/new-audiobook': typeof AccountBooksNewAudiobookRoute
@@ -1196,6 +1203,7 @@ export interface FileRoutesByTo {
   '/account/ask-threads/$book': typeof AccountAskThreadsBookRoute
   '/account/bookmarks/$id': typeof AccountBookmarksIdRoute
   '/account/bookmarks/new': typeof AccountBookmarksNewRoute
+  '/account/books/duplicates': typeof AccountBooksDuplicatesRoute
   '/account/books/lookup': typeof AccountBooksLookupRoute
   '/account/books/new': typeof AccountBooksNewRoute
   '/account/books/new-audiobook': typeof AccountBooksNewAudiobookRoute
@@ -1358,6 +1366,7 @@ export interface FileRoutesById {
   '/account/ask-threads/$book': typeof AccountAskThreadsBookRoute
   '/account/bookmarks/$id': typeof AccountBookmarksIdRoute
   '/account/bookmarks/new': typeof AccountBookmarksNewRoute
+  '/account/books/duplicates': typeof AccountBooksDuplicatesRoute
   '/account/books/lookup': typeof AccountBooksLookupRoute
   '/account/books/new': typeof AccountBooksNewRoute
   '/account/books/new-audiobook': typeof AccountBooksNewAudiobookRoute
@@ -1521,6 +1530,7 @@ export interface FileRouteTypes {
     | '/account/ask-threads/$book'
     | '/account/bookmarks/$id'
     | '/account/bookmarks/new'
+    | '/account/books/duplicates'
     | '/account/books/lookup'
     | '/account/books/new'
     | '/account/books/new-audiobook'
@@ -1682,6 +1692,7 @@ export interface FileRouteTypes {
     | '/account/ask-threads/$book'
     | '/account/bookmarks/$id'
     | '/account/bookmarks/new'
+    | '/account/books/duplicates'
     | '/account/books/lookup'
     | '/account/books/new'
     | '/account/books/new-audiobook'
@@ -1843,6 +1854,7 @@ export interface FileRouteTypes {
     | '/account/ask-threads/$book'
     | '/account/bookmarks/$id'
     | '/account/bookmarks/new'
+    | '/account/books/duplicates'
     | '/account/books/lookup'
     | '/account/books/new'
     | '/account/books/new-audiobook'
@@ -2005,6 +2017,7 @@ export interface RootRouteChildren {
   AccountAskThreadsBookRoute: typeof AccountAskThreadsBookRoute
   AccountBookmarksIdRoute: typeof AccountBookmarksIdRoute
   AccountBookmarksNewRoute: typeof AccountBookmarksNewRoute
+  AccountBooksDuplicatesRoute: typeof AccountBooksDuplicatesRoute
   AccountBooksLookupRoute: typeof AccountBooksLookupRoute
   AccountBooksNewRoute: typeof AccountBooksNewRoute
   AccountBooksNewAudiobookRoute: typeof AccountBooksNewAudiobookRoute
@@ -2474,6 +2487,13 @@ declare module '@tanstack/react-router' {
       path: '/account/books'
       fullPath: '/account/books/'
       preLoaderRoute: typeof AccountBooksIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/books/duplicates': {
+      id: '/account/books/duplicates'
+      path: '/account/books/duplicates'
+      fullPath: '/account/books/duplicates'
+      preLoaderRoute: typeof AccountBooksDuplicatesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account/books/lookup': {
@@ -3285,6 +3305,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountAskThreadsBookRoute: AccountAskThreadsBookRoute,
   AccountBookmarksIdRoute: AccountBookmarksIdRoute,
   AccountBookmarksNewRoute: AccountBookmarksNewRoute,
+  AccountBooksDuplicatesRoute: AccountBooksDuplicatesRoute,
   AccountBooksLookupRoute: AccountBooksLookupRoute,
   AccountBooksNewRoute: AccountBooksNewRoute,
   AccountBooksNewAudiobookRoute: AccountBooksNewAudiobookRoute,

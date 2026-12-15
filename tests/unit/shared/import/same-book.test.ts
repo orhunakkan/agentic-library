@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest'
+import { AUTHOR_MAX, TITLE_MAX } from '~/shared/import/blocks'
+import { comparable, parseDuplicateQuery, sameTitleAndAuthor, titleKey } from '~/shared/import/same-book'
+
+const PARTIAL = '0123456789abcdef0123456789abcdef'
+
+describe('comparable', () => {
+  it('folds case and accents, and makes anything but letters and digits one space', () => {
+    expect(comparable('  Émile   ZOLA — “Nana” (1880)! ')).toBe('emile zola nana 1880')
+  })
+
+  it('folds a letter the same in either case, though it has no accent to strip', () => {
+    expect(comparable('ŁÓDŹ, ØRSTED, ÆSOP')).toBe('lodz orsted aesop')
+    expect(comparable('łódź, ørsted, æsop')).toBe('lodz orsted aesop')
+  })
+
+  it('reads an ampersand as "and"', () => {
+    expect(comparable('Pride & Prejudice')).toBe('pride and prejudice')
+  })
+
+  it('keeps the letters of other scripts', () => {
+    expect(comparable('Мёртвые души')).toBe('мертвые души')
+    expect(comparable('道德經')).toBe('道德經')
+  })
+
+  it('is empty for a text with no letters or digits', () => {
+    expect(comparable(' —?! ')).toBe('')
+  })
+})
+
+describe('titleKey', () => {
+  it('drops a leading article, and a subtitle after a colon', () => {
+    expect(titleKey('The Waves')).toBe('waves')
+    expect(titleKey('A Room with a View')).toBe('room with a view')
+    expect(titleKey('An Essay: On Man')).toBe('essay')
+    expect(titleKey('Pride and Prejudice: Annotated')).toBe('pride and prejudice')
+  })
+
+  it('keeps an article that is the whole title, and a word that only starts like one', () => {
+    expect(titleKey('A')).toBe('a')
+    expect(titleKey('Theatre')).toBe('theatre')
+    expect(titleKey('Anathem')).toBe('anathem')
+  })
+
+  it('is empty for a title with nothing to compare', () => {
+    expect(titleKey('')).toBe('')
+    expect(titleKey('???')).toBe('')
+  })
+})
+
+describe('sameTitleAndAuthor', () => {
+  const same = (a: [string, string], b: [string, string]) =>
+    sameTitleAndAuthor({ title: a[0], author: a[1] }, { title: b[0], author: b[1] })
+
+  it('matches an edition’s title written another way, by the same author', () => {
+    expect(same(['Pride and Prejudice: Annotated', 'Jane Austen'], ['pride & prejudice', 'JANE AUSTEN'])).toBe(true)
+    expect(same(['The Waves', 'Virginia Woolf'], ['Waves', 'Virginia Woolf'])).toBe(true)
+  })
+
+  it('doesn’t match the same title by another author', () => {
+    expect(same(['Emma', 'Jane Austen'], ['Emma', 'Alexander McCall Smith'])).toBe(false)
+  })
+
+  it('matches by title alone when either author is missing', () => {
+    expect(same(['Emma', ''], ['Emma', 'Jane Austen'])).toBe(true)
+    expect(same(['Emma', 'Jane Austen'], ['Emma', ' — '])).toBe(true)
+  })
+
+  it('never matches titles with nothing to compare', () => {
+    expect(same(['', 'Jane Austen'], ['', 'Jane Austen'])).toBe(false)
+    expect(same(['???', ''], ['!!!', ''])).toBe(false)
+  })
+
+  it('tells the volumes of a series apart by their subtitles', () => {
+    const tolkien = 'J. R. R. Tolkien'
+    const towers = 'The Lord of the Rings: The Two Towers'
+    expect(same([towers, tolkien], ['The Lord of the Rings: The Return of the King', tolkien])).toBe(false)
+    expect(same([towers, tolkien], ['Lord of the Rings: the two towers', tolkien])).toBe(true)
+    expect(same([towers, tolkien], ['The Lord of the Rings', tolkien])).toBe(true)
+  })
+})
+
+describe('parseDuplicateQuery', () => {
+  const QUERY = { partialMd5: PARTIAL, isbn: '9780141439518', title: 'Emma', author: 'Jane Austen' }
+
+  it('takes a book’s fingerprint, ISBN, title and author', () => {
+    expect(parseDuplicateQuery(QUERY)).toEqual(QUERY)
+    const bare = { partialMd5: null, isbn: null, title: '', author: '' }
+    expect(parseDuplicateQuery(bare)).toEqual(bare)
+  })
+
+  it('stores an ISBN as the library does, and drops one that isn’t valid', () => {
+    expect(parseDuplicateQuery({ ...QUERY, isbn: 'ISBN 0-14-143951-3' })?.isbn).toBe('9780141439518')
+    expect(parseDuplicateQuery({ ...QUERY, isbn: '123' })?.isbn).toBeNull()
+  })
+
+  it('cuts a title or an author too long for the library, rather than refusing it', () => {
+    const query = parseDuplicateQuery({ ...QUERY, title: 't'.repeat(1000), author: 'a'.repeat(1000) })
+    expect(query?.title).toBe('t'.repeat(TITLE_MAX))
+    expect(query?.author).toBe('a'.repeat(AUTHOR_MAX))
+  })
+
+  it('refuses anything else', () => {
+    const bad = [
+      null,
+      [],
+      'Emma',
+      { ...QUERY, partialMd5: PARTIAL.toUpperCase() },
+      { ...QUERY, partialMd5: 'abc' },
+      { ...QUERY, partialMd5: undefined },
+      { ...QUERY, isbn: 9780141439518 },
+      { ...QUERY, title: null },
+      { ...QUERY, author: 1 },
+      { ...QUERY, extra: true },
+    ]
+    for (const value of bad) expect(parseDuplicateQuery(value), JSON.stringify(value)).toBeNull()
+  })
+})

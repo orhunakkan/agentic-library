@@ -702,6 +702,24 @@ export async function importedBookChapters(db: Db, userId: number, bookId: strin
   return rows.flatMap((row) => (row.title === null ? [] : [row.title]))
 }
 
+/** A text book imported from a file, with its ISBN and KOReader's fingerprint of the file, where it has them. */
+export interface ImportedBook {
+  id: string
+  title: string
+  author: string
+  isbn: string | null
+  partialMd5: string | null
+}
+
+/** The reader's own ready text books imported from files, newest first: no articles, and no audiobooks. */
+export async function importedBooks(db: Db, userId: number): Promise<ImportedBook[]> {
+  return db<ImportedBook[]>`
+    select b.id, b.title, b.author, b.isbn, k.partial_md5 as "partialMd5"
+    from user_books b left join koreader_files k on k.user_book_id = b.id
+    where b.user_id = ${userId} and b.status = 'ready' and b.format is null and b.article_url is null
+    order by b.created_at desc, b.id`
+}
+
 /** The title and author of the reader's own ready text book or article, or null when it isn't one. */
 export async function readyTextBookName(
   db: Db,

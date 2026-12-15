@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   discardUpload,
+  findDuplicate,
   finishBook,
   startBook,
   uploadChapter,
@@ -142,6 +143,41 @@ describe('uploadPicture', () => {
   ])('answers %i %j as %s', async (status, body, problem) => {
     answer(status, body)
     expect(await uploadPicture(ID, 1, new Blob([], { type: 'image/jpeg' }))).toEqual({ ok: false, problem })
+  })
+})
+
+describe('findDuplicate', () => {
+  const QUERY = { partialMd5: 'a'.repeat(32), isbn: null, title: 'Emma', author: 'Jane Austen' }
+  const DUPLICATE = { id: ID, title: 'Emma', author: 'Jane Austen', by: 'file' }
+
+  it('asks whether the reader has the book, and answers the one they have', async () => {
+    answer(200, { duplicate: DUPLICATE })
+    expect(await findDuplicate(QUERY)).toEqual(DUPLICATE)
+    expect(calls[0]?.url).toBe('/account/books/duplicates')
+    expect(JSON.parse(calls[0]?.init.body as string)).toEqual(QUERY)
+    answer(200, { duplicate: null })
+    expect(await findDuplicate(QUERY)).toBeNull()
+  })
+
+  it('sends a title and author the server takes, however long the file’s are', async () => {
+    answer(200, { duplicate: null })
+    await findDuplicate({ ...QUERY, title: '道'.repeat(5000), author: '經'.repeat(5000) })
+    const body = calls[0]?.init.body as string
+    expect(new TextEncoder().encode(body).length).toBeLessThan(2048)
+    expect(JSON.parse(body)).toMatchObject({ title: '道'.repeat(300), author: '經'.repeat(200) })
+  })
+
+  it('answers null on a refusal, an answer it can’t read or a network error, so an import goes on', async () => {
+    answer(401, { error: 'signed_out' })
+    expect(await findDuplicate(QUERY)).toBeNull()
+    answer(502, 'not json')
+    expect(await findDuplicate(QUERY)).toBeNull()
+    for (const duplicate of ['Emma', { ...DUPLICATE, id: 1 }, { ...DUPLICATE, by: 'name' }, { id: ID, by: 'file' }]) {
+      answer(200, { duplicate })
+      expect(await findDuplicate(QUERY)).toBeNull()
+    }
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
+    expect(await findDuplicate(QUERY)).toBeNull()
   })
 })
 

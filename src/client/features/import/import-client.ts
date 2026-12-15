@@ -2,6 +2,7 @@ import { uploadCover } from '~/client/features/book-details/details-client'
 import { sendLink } from '~/client/features/koreader/koreader-client'
 import { postBody } from '~/client/lib/post'
 import type { TextDirection } from '~/shared/content/direction'
+import { type Duplicate, type DuplicateQuery, parseDuplicate, parseDuplicateQuery } from '~/shared/import/same-book'
 import type { PrivateBookSteps } from './private-book-save'
 
 export type ImportProblem =
@@ -94,6 +95,17 @@ export const startedOf = (data: Record<string, unknown>) =>
 
 export function startBook(book: BookStart): Promise<ImportResult<{ id: string; imageBytesLeft: number }>> {
   return send('/account/books/new', JSON.stringify(book), startedOf)
+}
+
+/**
+ * The book the reader already has of a file they are about to import, or null. Null too when the check fails, so it
+ * never stops an import.
+ */
+export async function findDuplicate(query: DuplicateQuery): Promise<Duplicate | null> {
+  /** Cut as the server cuts it, so a long title isn't refused for its size. */
+  const body = JSON.stringify(parseDuplicateQuery(query))
+  const answer = await postBody('/account/books/duplicates', body, 'application/json')
+  return answer?.ok ? parseDuplicate(answer.data.duplicate) : null
 }
 
 const done = (data: Record<string, unknown>) => (data.ok === true ? true : undefined)
