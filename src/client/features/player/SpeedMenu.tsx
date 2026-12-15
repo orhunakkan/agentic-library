@@ -2,8 +2,8 @@ import { Menu } from '@base-ui/react/menu'
 import { useLingui } from '@lingui/react/macro'
 import { Check } from 'lucide-react'
 import { useId } from 'react'
+import { menuItem, menuPopup } from '~/client/components/menu-styles'
 import { pill } from './PlayerFrames'
-import { menuItem, menuPopup } from './SleepMenu'
 import { speedsUpTo, speedText } from './speed'
 
 /**

@@ -2,11 +2,11 @@ import { Menu } from '@base-ui/react/menu'
 import { useLingui } from '@lingui/react/macro'
 import { Check, ListOrdered } from 'lucide-react'
 import { useCallback } from 'react'
+import { menuItem, menuPopup } from '~/client/components/menu-styles'
 import { lengthText } from '~/client/lib/format'
 import { partsOf } from './now-playing'
 import { pill } from './PlayerFrames'
 import { usePlayer } from './PlayerProvider'
-import { menuItem, menuPopup } from './SleepMenu'
 
 const chaptersPopup = menuPopup.replace(
   'max-h-[var(--available-height)]',

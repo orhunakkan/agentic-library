@@ -2,7 +2,7 @@ import { Menu } from '@base-ui/react/menu'
 import { useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { ChevronDown, Settings2, Sparkles } from 'lucide-react'
-import { menuItem, menuPopup } from '~/client/features/player/SleepMenu'
+import { menuItem, menuPopup } from '~/client/components/menu-styles'
 import type { AskPromptChoice } from '~/shared/ask-prompts/prompts'
 import { menuHeading } from './prompts'
 

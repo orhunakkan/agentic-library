@@ -1,7 +1,7 @@
 import { Menu } from '@base-ui/react/menu'
 import { useLingui } from '@lingui/react/macro'
 import { Ellipsis } from 'lucide-react'
-import { menuItem, menuPopup } from '~/client/features/player/SleepMenu'
+import { menuItem, menuPopup } from '~/client/components/menu-styles'
 import { cn } from '~/client/lib/cn'
 import type { RowAction } from '~/shared/admin/users'
 import { ACTION_LABELS } from './admin-client'
