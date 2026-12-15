@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { kokoroIds, kokoroParts, kokoroPhonemes, styleRow } from '~/client/features/read-aloud/piper/kokoro'
+import {
+  kokoroIds,
+  kokoroParts,
+  kokoroPhonemes,
+  readStyleTable,
+  readTokenizerVocab,
+  styleRow,
+} from '~/client/features/read-aloud/piper/kokoro'
 
 describe('kokoroPhonemes', () => {
   it('fixes the pronunciation of "kokoro" in US and GB English', () => {
@@ -34,6 +41,10 @@ describe('kokoroPhonemes', () => {
 
   it('trims leading and trailing whitespace', () => {
     expect(kokoroPhonemes('  həloʊ  ', 'us')).toBe('həloʊ')
+  })
+
+  it('strips espeak-ng language-switch markers before rewriting phonemes', () => {
+    expect(kokoroPhonemes('(fr)bɔ̃(en)həloʊ', 'us')).toBe('bɔ̃həloʊ')
   })
 })
 
@@ -96,5 +107,43 @@ describe('styleRow', () => {
     expect(styleRow(table, -5)[0]).toBe(0.5)
     expect(styleRow(table, 509)[0]).toBe(509.5)
     expect(styleRow(table, 999)[0]).toBe(509.5)
+  })
+})
+
+describe('readTokenizerVocab', () => {
+  it('reads a valid tokenizer vocab into a null-prototype map', () => {
+    const vocab = readTokenizerVocab({ model: { vocab: { $: 0, a: 43 } } })
+    expect(vocab).toEqual({ $: 0, a: 43 })
+    expect(Object.getPrototypeOf(vocab)).toBeNull()
+  })
+
+  it('rejects missing, empty or non-integer vocabs', () => {
+    expect(readTokenizerVocab(null)).toBeNull()
+    expect(readTokenizerVocab({})).toBeNull()
+    expect(readTokenizerVocab({ model: { vocab: {} } })).toBeNull()
+    expect(readTokenizerVocab({ model: { vocab: { a: 1.5 } } })).toBeNull()
+    expect(readTokenizerVocab({ model: { vocab: { a: -1 } } })).toBeNull()
+    expect(readTokenizerVocab({ model: { vocab: { a: Number.NaN } } })).toBeNull()
+    expect(readTokenizerVocab({ model: { vocab: { a: Number.POSITIVE_INFINITY } } })).toBeNull()
+    expect(readTokenizerVocab({ model: { vocab: { a: '1' } } })).toBeNull()
+  })
+})
+
+describe('readStyleTable', () => {
+  it('decodes a 510×256 little-endian float32 style table', () => {
+    const buffer = new ArrayBuffer(510 * 256 * 4)
+    const view = new DataView(buffer)
+    view.setFloat32(0, 1.25, true)
+    view.setFloat32(509 * 256 * 4, -2.5, true)
+    const table = readStyleTable(buffer)
+    expect(table).toHaveLength(510 * 256)
+    expect(table?.[0]).toBe(1.25)
+    expect(table?.[509 * 256]).toBe(-2.5)
+  })
+
+  it('rejects truncated or misaligned style buffers', () => {
+    expect(readStyleTable(new ArrayBuffer(510 * 256 * 4 - 4))).toBeNull()
+    expect(readStyleTable(new ArrayBuffer(510 * 256 * 4 + 2))).toBeNull()
+    expect(readStyleTable(new ArrayBuffer(0))).toBeNull()
   })
 })

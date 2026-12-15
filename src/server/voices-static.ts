@@ -5,7 +5,6 @@ import {
   type FolioVoice,
   type FolioVoiceFile,
   filesOfVoice,
-  KOKORO_FILES,
   voiceFileName,
 } from '../shared/read-aloud/folio-voices.ts'
 import { rangeResponse } from './byte-range.ts'
@@ -22,10 +21,9 @@ const TYPES = {
 } as const
 
 function indexVoices(voices: readonly FolioVoice[]): Map<string, FolioVoiceFile> {
-  return new Map<string, FolioVoiceFile>([
-    ...Object.values(KOKORO_FILES).map((file): [string, FolioVoiceFile] => [voiceFileName(file, file.shared), file]),
-    ...voices.flatMap((v) => filesOfVoice(v).map((f): [string, FolioVoiceFile] => [voiceFileName(f, v.id), f])),
-  ])
+  return new Map<string, FolioVoiceFile>(
+    voices.flatMap((v) => filesOfVoice(v).map((f): [string, FolioVoiceFile] => [voiceFileName(f, v.id), f])),
+  )
 }
 
 const BY_NAME = indexVoices(FOLIO_VOICES)

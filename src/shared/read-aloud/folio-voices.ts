@@ -894,11 +894,11 @@ export const voiceUrl = (file: FolioVoiceFile, id: string) =>
 
 export const voiceFileName = (file: FolioVoiceFile, id: string) => voiceUrl(file, id).slice('/voices/'.length)
 
-export const filesOfVoice = (v: FolioVoice): FolioVoiceFile[] => [
-  v.files.onnx,
-  v.files.config,
-  v.files.card,
-  ...(v.files.style ? [v.files.style] : []),
+export const filesOfVoice = (voice: FolioVoice): FolioVoiceFile[] => [
+  voice.files.onnx,
+  voice.files.config,
+  voice.files.card,
+  ...(voice.files.style ? [voice.files.style] : []),
 ]
 
 export const voiceFiles = (v: FolioVoice) => filesOfVoice(v).map((file) => ({ file, url: voiceUrl(file, v.id) }))

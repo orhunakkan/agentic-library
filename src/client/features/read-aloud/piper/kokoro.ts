@@ -1,5 +1,7 @@
+import { isObject } from '~/shared/lib/json-shape'
+
 /**
- * Pure Kokoro-82M phoneme post-processing, chunking, tokenisation and style selection.
+ * Pure Kokoro-82M phoneme post-processing, chunking, tokenisation, vocab/style parsing and style selection.
  *
  * `kokoroPhonemes` ports the post-processing rules from kokoro.js's `src/phonemize.js`
  * (https://github.com/hexgrad/kokoro, commit dfb907a02bba8152ca444717ca5d78747ccb4bec, Apache-2.0).
@@ -7,12 +9,14 @@
 
 const STYLE_DIM = 256
 const MAX_STYLE_ROW = 509
+const MIN_STYLE_BYTES = (MAX_STYLE_ROW + 1) * STYLE_DIM * 4
 /** Maximum phoneme characters per part so `kokoroIds` (with two `$` boundary tokens) has at most 510 ids. */
 const MAX_PART_PHONEMES = 508
 
 /** Kokoro's phoneme clean-up after espeak-ng, ported from kokoro.js's phonemize.js (Apache-2.0). */
 export function kokoroPhonemes(ipa: string, accent: 'us' | 'gb'): string {
   let processed = ipa
+    .replace(/\([^)]+\)/g, '')
     .replace(/kəkˈoːɹoʊ/g, 'kˈoʊkəɹoʊ')
     .replace(/kəkˈɔːɹəʊ/g, 'kˈəʊkəɹəʊ')
     .replace(/ʲ/g, 'j')
@@ -34,29 +38,36 @@ function sliceOversized(token: string): string[] {
   return out
 }
 
-function splitAtSpaces(sentence: string): string[] {
-  const words = sentence.split(/\s+/).filter(Boolean)
+function pack(items: readonly string[], overflow: (item: string) => string[]): string[] {
   const parts: string[] = []
   let current = ''
-  for (const word of words) {
-    if (charCount(word) > MAX_PART_PHONEMES) {
+  let currentLen = 0
+  for (const item of items) {
+    const itemLen = charCount(item)
+    if (itemLen > MAX_PART_PHONEMES) {
       if (current) {
         parts.push(current)
         current = ''
+        currentLen = 0
       }
-      parts.push(...sliceOversized(word))
+      parts.push(...overflow(item))
       continue
     }
-    const next = current ? `${current} ${word}` : word
-    if (charCount(next) <= MAX_PART_PHONEMES) current = next
-    else {
-      if (current) parts.push(current)
-      current = word
+    const nextLen = current ? currentLen + 1 + itemLen : itemLen
+    if (nextLen <= MAX_PART_PHONEMES) {
+      current = current ? `${current} ${item}` : item
+      currentLen = nextLen
+    } else {
+      parts.push(current)
+      current = item
+      currentLen = itemLen
     }
   }
   if (current) parts.push(current)
   return parts
 }
+
+const splitAtSpaces = (sentence: string): string[] => pack(sentence.split(/\s+/).filter(Boolean), sliceOversized)
 
 /** Splits at sentence ends, then at spaces, so each part has at most 510 ids. */
 export function kokoroParts(phonemes: string): string[] {
@@ -67,26 +78,7 @@ export function kokoroParts(phonemes: string): string[] {
     .split(/(?<=[.!?…])\s+/)
     .map((sentence) => sentence.trim())
     .filter(Boolean)
-  const parts: string[] = []
-  let current = ''
-  for (const sentence of sentences) {
-    if (charCount(sentence) > MAX_PART_PHONEMES) {
-      if (current) {
-        parts.push(current)
-        current = ''
-      }
-      parts.push(...splitAtSpaces(sentence))
-      continue
-    }
-    const next = current ? `${current} ${sentence}` : sentence
-    if (charCount(next) <= MAX_PART_PHONEMES) current = next
-    else {
-      if (current) parts.push(current)
-      current = sentence
-    }
-  }
-  if (current) parts.push(current)
-  return parts
+  return pack(sentences, splitAtSpaces)
 }
 
 /** `$` (0), each character in the tokenizer's `model.vocab` (others dropped), `$`. */
@@ -108,4 +100,27 @@ export function styleRow(table: Float32Array, tokens: number): Float32Array {
   const row = Math.min(Math.max(Math.trunc(tokens), 0), MAX_STYLE_ROW)
   const offset = row * STYLE_DIM
   return table.slice(offset, offset + STYLE_DIM)
+}
+
+/** Extracts and validates `model.vocab` from parsed `tokenizer.json`, returning null if malformed or empty. */
+export function readTokenizerVocab(raw: unknown): Record<string, number> | null {
+  if (!isObject(raw) || !isObject(raw.model) || !isObject(raw.model.vocab)) return null
+  const entries = Object.entries(raw.model.vocab)
+  if (entries.length === 0) return null
+  const vocab = Object.create(null) as Record<string, number>
+  for (const [token, id] of entries) {
+    if (typeof id !== 'number' || !Number.isInteger(id) || id < 0) return null
+    vocab[token] = id
+  }
+  return vocab
+}
+
+/** Decodes a little-endian float32 style table of at least 510×256 entries, returning null if truncated or misaligned. */
+export function readStyleTable(buffer: ArrayBuffer): Float32Array | null {
+  if (buffer.byteLength < MIN_STYLE_BYTES || buffer.byteLength % 4 !== 0) return null
+  const count = buffer.byteLength / 4
+  const view = new DataView(buffer)
+  const out = new Float32Array(count)
+  for (let i = 0; i < count; i++) out[i] = view.getFloat32(i * 4, true)
+  return out
 }

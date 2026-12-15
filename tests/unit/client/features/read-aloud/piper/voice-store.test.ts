@@ -74,6 +74,16 @@ describe('download', () => {
       .filter((f) => f.file.shared)
       .map((f) => f.url)
     const michaelStyleUrl = voiceFiles(MICHAEL).find((f) => !f.file.shared)?.url as string
+    /** A failed second Kokoro download must not delete shared files already cached for Heart. */
+    files.delete(michaelStyleUrl)
+    requested = []
+    expect(await voices.download(MICHAEL, () => {})).toBe('failed')
+    expect(requested).toEqual([michaelStyleUrl])
+    expect(await voices.status(HEART)).toBe('ready')
+    expect(await voices.status(MICHAEL)).toBe('absent')
+    for (const url of sharedUrls) expect(kept()).toContain(url)
+
+    files.set(michaelStyleUrl, 1000)
     requested = []
     expect(await voices.download(MICHAEL, () => {})).toBe('ok')
     expect(requested).toEqual([michaelStyleUrl])

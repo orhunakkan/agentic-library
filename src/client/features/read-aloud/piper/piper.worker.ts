@@ -3,7 +3,7 @@ import createPiperPhonemize from '@diffusionstudio/piper-wasm/build/piper_phonem
 import * as ort from 'onnxruntime-web/wasm'
 import { isObject } from '~/shared/lib/json-shape'
 import { VOICES_CACHE } from '~/shared/read-aloud/folio-voices'
-import { kokoroIds, kokoroParts, kokoroPhonemes, styleRow } from './kokoro'
+import { kokoroIds, kokoroParts, kokoroPhonemes, readStyleTable, readTokenizerVocab, styleRow } from './kokoro'
 import { type PiperPhonemeConfig, phonemeIds, sentences, splitPhonemes, textPhonemes } from './phonemes'
 import type { FromWorker, ToWorker, WorkerErrorCode, WorkerVoice } from './protocol'
 import { normalise, wav } from './wav'
@@ -25,6 +25,7 @@ type Loaded =
   | {
       engine: 'piper'
       id: string
+      modelUrl: string
       session: ort.InferenceSession
       config: VoiceConfig
       phonemize: ((text: string) => string) | null
@@ -32,6 +33,7 @@ type Loaded =
   | {
       engine: 'kokoro'
       id: string
+      modelUrl: string
       session: ort.InferenceSession
       vocab: Record<string, number>
       style: Float32Array
@@ -112,59 +114,99 @@ async function createSession(model: Response, ortWasm: string): Promise<ort.Infe
   return ort.InferenceSession.create(new Uint8Array(await model.arrayBuffer()))
 }
 
-function readTokenizerVocab(raw: unknown): Record<string, number> {
-  if (!isObject(raw) || !isObject(raw.model) || !isObject(raw.model.vocab)) throw new LoadError('local_failed')
-  const vocab: Record<string, number> = {}
-  for (const [token, id] of Object.entries(raw.model.vocab)) if (typeof id === 'number') vocab[token] = id
-  return vocab
-}
-
-function readFloat32LE(buffer: ArrayBuffer): Float32Array {
-  const count = Math.floor(buffer.byteLength / 4)
-  const view = new DataView(buffer)
-  const out = new Float32Array(count)
-  for (let i = 0; i < count; i++) out[i] = view.getFloat32(i * 4, true)
-  return out
+const releaseSession = (session: ort.InferenceSession) => {
+  void session.release().catch(() => {})
 }
 
 let loaded: Promise<Loaded> | null = null
+let activeVoice: Loaded | null = null
+let activeSynth: Promise<void> = Promise.resolve()
 
-async function load(voice: WorkerVoice, engine: Extract<ToWorker, { type: 'load' }>['engine']): Promise<Loaded> {
+async function load(
+  voice: WorkerVoice,
+  engine: Extract<ToWorker, { type: 'load' }>['engine'],
+  previous: Promise<Loaded> | null,
+): Promise<Loaded> {
+  if (previous) await previous.catch(() => null)
+  await activeSynth
+  const prev = activeVoice
   if (voice.engine === 'kokoro') {
+    const reuse = prev?.engine === 'kokoro' && prev.modelUrl === voice.model ? prev : null
+    if (reuse) {
+      const styleResponse = await kept(voice.style)
+      if (!styleResponse) throw new LoadError('local_missing')
+      try {
+        const [styleBuffer, phonemize] = await Promise.all([
+          styleResponse.arrayBuffer(),
+          espeakPhonemizer(engine, voice.espeak),
+        ])
+        const style = readStyleTable(styleBuffer)
+        if (!style) throw new LoadError('local_failed')
+        const next: Loaded = {
+          engine: 'kokoro',
+          id: voice.id,
+          modelUrl: voice.model,
+          session: reuse.session,
+          vocab: reuse.vocab,
+          style,
+          accent: voice.espeak === 'en-us' ? 'us' : 'gb',
+          phonemize,
+        }
+        activeVoice = next
+        return next
+      } catch (error) {
+        throw error instanceof LoadError ? error : new LoadError('local_failed')
+      }
+    }
     const [model, tokenizerResponse, styleResponse] = await Promise.all([
       kept(voice.model),
       kept(voice.tokenizer),
       kept(voice.style),
     ])
     if (!model || !tokenizerResponse || !styleResponse) throw new LoadError('local_missing')
+    let session: ort.InferenceSession | null = null
     try {
-      const [vocabRaw, styleBuffer, session, phonemize] = await Promise.all([
+      const [vocabRaw, styleBuffer, createdSession, phonemize] = await Promise.all([
         tokenizerResponse.json() as Promise<unknown>,
         styleResponse.arrayBuffer(),
         createSession(model, engine.ortWasm),
         espeakPhonemizer(engine, voice.espeak),
       ])
-      return {
+      session = createdSession
+      const vocab = readTokenizerVocab(vocabRaw)
+      const style = readStyleTable(styleBuffer)
+      if (!vocab || !style) throw new LoadError('local_failed')
+      if (prev) releaseSession(prev.session)
+      const next: Loaded = {
         engine: 'kokoro',
         id: voice.id,
+        modelUrl: voice.model,
         session,
-        vocab: readTokenizerVocab(vocabRaw),
-        style: readFloat32LE(styleBuffer),
+        vocab,
+        style,
         accent: voice.espeak === 'en-us' ? 'us' : 'gb',
         phonemize,
       }
+      activeVoice = next
+      return next
     } catch (error) {
+      if (session) releaseSession(session)
       throw error instanceof LoadError ? error : new LoadError('local_failed')
     }
   }
   const [model, configResponse] = await Promise.all([kept(voice.model), kept(voice.config)])
   if (!model || !configResponse) throw new LoadError('local_missing')
+  let session: ort.InferenceSession | null = null
   try {
     const config = (await configResponse.json()) as VoiceConfig
-    const session = await createSession(model, engine.ortWasm)
+    session = await createSession(model, engine.ortWasm)
     const phonemize = config.phoneme_type !== 'text' ? await espeakPhonemizer(engine, config.espeak.voice) : null
-    return { engine: 'piper', id: voice.id, session, config, phonemize }
+    if (prev) releaseSession(prev.session)
+    const next: Loaded = { engine: 'piper', id: voice.id, modelUrl: voice.model, session, config, phonemize }
+    activeVoice = next
+    return next
   } catch (error) {
+    if (session) releaseSession(session)
     throw error instanceof LoadError ? error : new LoadError('local_failed')
   }
 }
@@ -204,7 +246,7 @@ async function synthPiper(voice: Extract<Loaded, { engine: 'piper' }>, text: str
       feeds.sid = new ort.Tensor('int64', BigInt64Array.from([BigInt(config.default_speaker_id ?? 0)]), [1])
     const result = await voice.session.run(feeds)
     const output = result.output
-    if (output) parts.push(normalise(output.data as Float32Array))
+    if (output?.data instanceof Float32Array) parts.push(normalise(output.data))
   }
   return concatPcm(parts, config.audio.sample_rate)
 }
@@ -224,7 +266,7 @@ async function synthKokoro(voice: Extract<Loaded, { engine: 'kokoro' }>, text: s
     }
     const result = await voice.session.run(feeds)
     const waveform = result.waveform
-    if (waveform) parts.push(waveform.data as Float32Array)
+    if (waveform?.data instanceof Float32Array) parts.push(waveform.data)
   }
   return concatPcm(parts, KOKORO_SAMPLE_RATE)
 }
@@ -252,6 +294,10 @@ async function pump() {
       post({ type: 'error', id: job.id, code: error instanceof LoadError ? error.code : 'local_failed' })
       continue
     }
+    let finishSynth: () => void = () => {}
+    activeSynth = new Promise<void>((resolve) => {
+      finishSynth = resolve
+    })
     try {
       const started = performance.now()
       const pcm = await synth(voice, job.text)
@@ -261,6 +307,8 @@ async function pump() {
       ])
     } catch {
       post({ type: 'error', id: job.id, code: 'synth_failed' })
+    } finally {
+      finishSynth()
     }
   }
   running = false
@@ -269,7 +317,8 @@ async function pump() {
 self.onmessage = (event: MessageEvent<ToWorker>) => {
   const message = event.data
   if (message.type === 'load') {
-    const mine = load(message.voice, message.engine)
+    const previous = loaded
+    const mine = load(message.voice, message.engine, previous)
     loaded = mine
     mine.then(
       (voice) => loaded === mine && post({ type: 'ready', voice: voice.id }),

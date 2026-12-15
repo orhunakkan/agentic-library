@@ -48,6 +48,8 @@ describe('voiceFile', () => {
       type: 'application/octet-stream',
       bytes: style.bytes,
     })
+    const piperOnly = FOLIO_VOICES.filter((v) => v.engine === 'piper')
+    expect(voiceFile(voiceUrl(KOKORO_FILES.onnx, 'en_US-kokoro-heart'), DIR, piperOnly)).toBeNull()
   })
 
   it('refuses anything that isn’t one of them', () => {
