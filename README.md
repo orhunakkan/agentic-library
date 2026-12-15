@@ -118,11 +118,11 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   - **Reading goals and streaks**: a daily goal, a yearly goal for books and hours, your streak, time by book, your
     sessions, a calendar of the last year and your reading speed, the books you finished this year, and a year in
     review, as a page and an image to share.
-  - **Shelves, ratings and reading status** (to read, reading, finished, did not finish, and re-reads) for your books,
-    and smart shelves that fill themselves from rules: status, kind, author, rating and audiobook. Choose Select in the
-    library to pick up to 200 books and add them to a shelf, set their status, remove them, or download up to 30 of
-    your own as one ZIP of EPUBs. Removing hides the books everyone on the server shares, which you can restore, and
-    deletes your own only when you tick the box for it.
+  - **Shelves, ratings and reading status** for your books: ratings from ½ to 5 stars in half stars, statuses (to read,
+    reading, finished, did not finish, and re-reads), and smart shelves that fill themselves from rules: status, kind,
+    author, rating and audiobook. Choose Select in the library to pick up to 200 books and add them to a shelf, set
+    their status, remove them, or download up to 30 of your own as one ZIP of EPUBs. Removing hides the books everyone
+    on the server shares, which you can restore, and deletes your own only when you tick the box for it.
   - **Read and listen offline**: download a book, an audiobook, or a GitHub repository you’ve added, to read or listen
     without a connection. Highlight, add notes and bookmark in a downloaded book offline too: the changes are saved to
     your account once you’re back online. Your account page lists what each device keeps. Downloads are removed when

@@ -58,7 +58,7 @@ How to read the columns:
 | `user_book_audio_chapters` | An audiobook's chapters: title, file, start and length | Yes | With its book | Removed with the books | Yes, with the audiobook |
 | `user_book_overlay_clips` | A narrated EPUB's read-along timing: each sentence's text, its time in the audio and its place in the ebook | Yes | With its book | Removed with the books | No: rebuilt by matching the book again |
 | `removed_books` | Catalogue books the reader removed from their library | Yes | Until added back | Removed | Yes |
-| `book_ratings` | The stars given to a book | Yes | Until changed or the book is removed | Removed | Yes |
+| `book_ratings` | The stars given to a book, in half stars | Yes | Until changed or the book is removed | Removed | Yes |
 | `book_notes` | A note on a whole book | Yes | Until removed | Removed | Yes |
 | `journal_entries` | A book's dated journal entries, and a saved Ask answer's question | Yes | Until removed | Removed | Yes (`journal`) |
 | `book_status` | Each book's reading status, and the page a reader stopped at | Yes | Until changed | Removed | Yes (`readingStatus`) |

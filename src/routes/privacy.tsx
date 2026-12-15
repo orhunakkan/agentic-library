@@ -131,18 +131,19 @@ function PrivacyPage() {
             image, and for a page you had your AI model read, the text it answered, the model, when, and a fingerprint
             of the page to see whether it changed) and the page colour you chose for them, where a note is attached in a
             book (the book, the page, and a short passage of its text, as a bookmark keeps, or the highlight it was
-            drawn from), shelves (and the rules of a smart shelf), the stars you gave books (nobody else ever sees them,
-            and deleting a book you imported, or your account, deletes them), the book notes and journal entries you
-            write (with the book and the day each is about, and for an answer you saved from Ask the book, its question;
-            deleting a book you imported deletes its notes and entries), your Ask conversations (each question and
-            answer, with the pages they link to), if you choose to keep them in Ask, your quiz results from Ask (each
-            question, the answer you picked and the chapter it was on, until you delete them in Ask, or delete the book
-            or your account), for the daily review, for each highlight it has shown you, when it was last shown, when it
-            is due again and whether you chose not to see it again, and which highlights it picked for today, the books
-            you removed from your library, your listening queue (which books and articles, in which order, until you
-            clear it or delete your account), reading and listening places, reader settings and the AI and voice models
-            you chose. Your own books’ text is also kept as plain text, page by page, so you can search it, and it goes
-            with the book. An API key you save is kept encrypted, and is never shown or sent back to your browser.
+            drawn from), shelves (and the rules of a smart shelf), the stars you gave books, in half stars (nobody else
+            ever sees them, and deleting a book you imported, or your account, deletes them), the book notes and journal
+            entries you write (with the book and the day each is about, and for an answer you saved from Ask the book,
+            its question; deleting a book you imported deletes its notes and entries), your Ask conversations (each
+            question and answer, with the pages they link to), if you choose to keep them in Ask, your quiz results from
+            Ask (each question, the answer you picked and the chapter it was on, until you delete them in Ask, or delete
+            the book or your account), for the daily review, for each highlight it has shown you, when it was last
+            shown, when it is due again and whether you chose not to see it again, and which highlights it picked for
+            today, the books you removed from your library, your listening queue (which books and articles, in which
+            order, until you clear it or delete your account), reading and listening places, reader settings and the AI
+            and voice models you chose. Your own books’ text is also kept as plain text, page by page, so you can search
+            it, and it goes with the book. An API key you save is kept encrypted, and is never shown or sent back to
+            your browser.
           </Trans>
         </p>
         <p>
