@@ -13,6 +13,7 @@ import {
   xrayJson,
 } from './prompt-stub.ts'
 import { type StubEvent, sseResponse } from './sse-stub.ts'
+import { readTranscription, type SeenTranscription, type TranscriptionAnswer } from './transcription.ts'
 
 /** Key endings that make the stub fail, or answer, in a given way. Valid keys start with OPENAI_VALID_PREFIX. */
 export const STUB_OPENAI_KEYS = {
@@ -458,6 +459,37 @@ async function speech(request: Request): Promise<Response> {
   return new Response(new Uint8Array(STUB_SPEECH_MP3), { headers: { 'content-type': 'audio/mpeg' } })
 }
 
+/** What OpenAI answers for the stub's audio, which has no speech in it, unless a test sets another. */
+const NO_SPEECH: TranscriptionAnswer = () => ({ body: { text: '', languages: [], usage: { type: 'duration' } } })
+const transcriptions = { seen: [] as SeenTranscription[], answer: NO_SPEECH }
+
+/** The transcription requests the stub was sent, oldest first. */
+export const stubOpenAiTranscriptions = () => [...transcriptions.seen]
+
+/** Sets what /v1/audio/transcriptions answers to a request it takes, or puts its own answer back; forgets those seen. */
+export function answerOpenAiTranscriptions(answer: TranscriptionAnswer = NO_SPEECH): void {
+  transcriptions.seen = []
+  transcriptions.answer = answer
+}
+
+/** Transcribes as /v1/audio/transcriptions does with gpt-transcribe: JSON with no times, and one or more languages. */
+async function transcribe(request: Request): Promise<Response> {
+  const key = keyOf(request)
+  if (!key.startsWith(OPENAI_VALID_PREFIX)) return invalidKey()
+  const bytes = new Uint8Array(await request.arrayBuffer())
+  const sent = await readTranscription(bytes, request.headers.get('content-type') ?? '')
+  if (!sent) return apiError(400, 'invalid_request_error', null, 'stub: not a file and its fields')
+  transcriptions.seen.push(sent)
+  const failure = endingFailure(Object.values(STUB_OPENAI_KEYS).find((e) => key.endsWith(e)) ?? '')
+  if (failure) return failure
+  if (sent.fields.model !== 'gpt-transcribe')
+    return apiError(404, 'invalid_request_error', 'model_not_found', 'The model does not exist')
+  if (sent.fields.response_format !== 'json' || 'language' in sent.fields || 'timestamp_granularities[]' in sent.fields)
+    return apiError(400, 'invalid_request_error', null, 'stub: unexpected transcription request')
+  const { status = 200, body } = await transcriptions.answer(sent, request.signal)
+  return Response.json(body, { status, headers: RETRY_NOW })
+}
+
 export async function openAiStub(request: Request): Promise<Response> {
   const path = new URL(request.url).pathname
   if (path.endsWith('/v1/models') && request.method === 'GET') {
@@ -467,6 +499,7 @@ export async function openAiStub(request: Request): Promise<Response> {
   }
   if (path.endsWith('/v1/responses') && request.method === 'POST') return responses(request)
   if (path.endsWith('/v1/audio/speech') && request.method === 'POST') return speech(request)
+  if (path.endsWith('/v1/audio/transcriptions') && request.method === 'POST') return transcribe(request)
   if (path.endsWith('/stats')) return Response.json(stats)
   return new Response('not found', { status: 404 })
 }

@@ -96,6 +96,31 @@ describe('guardedFetch', () => {
     expect(bodies).toEqual(['POST application/json {"a":1}', 'POST text/plain two'])
   })
 
+  it('sends a form with a file, whose content type names its boundary, unless the caller gave one', async () => {
+    const received: { type: string | undefined; body: Buffer }[] = []
+    handler = async (req, res) => {
+      const chunks: Buffer[] = []
+      for await (const chunk of req) chunks.push(chunk as Buffer)
+      received.push({ type: req.headers['content-type'], body: Buffer.concat(chunks) })
+      json(res, 200, {})
+    }
+    const form = new FormData()
+    form.set('model', 'whisper-1')
+    form.set('file', new File([new Uint8Array([0, 255, 13, 10, 128])], 'piece.mp3', { type: 'audio/mpeg' }))
+    const url = `http://127.0.0.1:${port}/v1/audio/transcriptions`
+    await selfHosted()(url, { method: 'POST', body: form })
+    const [sent] = received
+    expect(sent?.type).toMatch(/^multipart\/form-data; boundary=./)
+    const read = await new Response(new Uint8Array(sent?.body ?? []), {
+      headers: { 'content-type': sent?.type ?? '' },
+    }).formData()
+    expect(read.get('model')).toBe('whisper-1')
+    expect([...new Uint8Array(await (read.get('file') as File).arrayBuffer())]).toEqual([0, 255, 13, 10, 128])
+
+    await selfHosted()(url, { method: 'POST', headers: { 'content-type': 'text/x-own' }, body: 'plain' })
+    expect(received[1]?.type).toBe('text/x-own')
+  })
+
   it('refuses a method other than GET and POST', async () => {
     await expect(selfHosted()(`http://127.0.0.1:${port}/v1/models`, { method: 'DELETE' })).rejects.toThrow(TypeError)
   })

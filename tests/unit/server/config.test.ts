@@ -714,6 +714,35 @@ describe('WEBHOOK_PRIVATE_ADDRESSES', () => {
   })
 })
 
+describe('TRANSCRIPTION_URL', () => {
+  it('turns transcribing on this server off unless set', () => {
+    expect(parseConfig({}, noFiles).transcription).toBeNull()
+    expect(parseConfig({ TRANSCRIPTION_URL: ' ', TRANSCRIPTION_MODEL: '' }, noFiles).transcription).toBeNull()
+  })
+  it('takes a base URL and a model, whisper-1 unless named', () => {
+    expect(parseConfig({ TRANSCRIPTION_URL: ' http://whisper:8080/v1/ ' }, noFiles).transcription).toEqual({
+      baseUrl: 'http://whisper:8080/v1',
+      model: 'whisper-1',
+    })
+    const named = { TRANSCRIPTION_URL: 'https://speech.example.com/v1', TRANSCRIPTION_MODEL: ' large-v3 ' }
+    expect(parseConfig({ ...PROD, ...named }, noFiles).transcription).toEqual({
+      baseUrl: 'https://speech.example.com/v1',
+      model: 'large-v3',
+    })
+  })
+  it('stops the server on an address that isn’t one, or that carries a password or a query', () => {
+    for (const value of ['whisper:8080', 'ftp://whisper/v1', 'http://me:secret@whisper/v1', 'http://whisper/v1?key=1'])
+      expect(() => parseConfig({ TRANSCRIPTION_URL: value }, noFiles), value).toThrow(/TRANSCRIPTION_URL/)
+    expect(() => parseConfig({ TRANSCRIPTION_URL: 'http://me:secret@whisper/v1' }, noFiles)).not.toThrow(/secret/)
+  })
+  it('stops the server on a model name too long to keep, or with no address to ask', () => {
+    const url = { TRANSCRIPTION_URL: 'http://whisper:8080/v1' }
+    expect(() => parseConfig({ ...url, TRANSCRIPTION_MODEL: 'x'.repeat(201) }, noFiles)).toThrow(/TRANSCRIPTION_MODEL/)
+    expect(() => parseConfig({ ...url, TRANSCRIPTION_MODEL: 'a\u0000b' }, noFiles)).toThrow(/TRANSCRIPTION_MODEL/)
+    expect(() => parseConfig({ TRANSCRIPTION_MODEL: 'large-v3' }, noFiles)).toThrow(/TRANSCRIPTION_URL/)
+  })
+})
+
 describe('the free books search', () => {
   it('searches Project Gutenberg by default', () => {
     expect(parseConfig({}, noFiles).gutenbergBase).toBe('https://www.gutenberg.org')

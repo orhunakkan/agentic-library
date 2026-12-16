@@ -14,6 +14,7 @@ import {
   translationAsk,
   xrayJson,
 } from './prompt-stub.ts'
+import { readTranscription, type TranscriptionAnswer, WHISPER_ANSWER } from './transcription.ts'
 
 /** The key the stub's keyed paths take. Its other paths need none, as a local Ollama doesn't. */
 export const STUB_ENDPOINT_KEY = 'sk-stub-endpoint-key-0042'
@@ -69,8 +70,10 @@ export interface CompatibleStub {
   redirecting: string
   broken: string
   silent: string
-  /** Every request the stub was sent, oldest first. */
+  /** Every request the stub was sent, oldest first. A transcription's `body` is a `SeenTranscription`. */
   seen: SeenRequest[]
+  /** What /audio/transcriptions answers: WHISPER_ANSWER, as whisper.cpp would, unless a test sets another. */
+  transcribe: TranscriptionAnswer
   close: () => Promise<void>
 }
 
@@ -80,8 +83,12 @@ function json(res: ServerResponse, status: number, body: unknown): void {
 }
 
 async function bodyOf(req: IncomingMessage): Promise<unknown> {
-  let text = ''
-  for await (const chunk of req) text += chunk
+  const chunks: Buffer[] = []
+  for await (const chunk of req) chunks.push(chunk as Buffer)
+  const bytes = Buffer.concat(chunks)
+  const type = req.headers['content-type'] ?? ''
+  if (type.startsWith('multipart/form-data')) return readTranscription(bytes, type)
+  const text = bytes.toString('utf8')
   if (!text) return null
   try {
     return JSON.parse(text) as unknown
@@ -303,6 +310,21 @@ function speech(res: ServerResponse, body: unknown): void {
   }
 }
 
+/** Transcribes as `stub.transcribe` says, and a body that isn't a file and its fields is a 400, as whisper.cpp's is. */
+async function transcribe(stub: CompatibleStub, res: ServerResponse, body: unknown): Promise<void> {
+  if (typeof body !== 'object' || body === null || !('file' in body)) {
+    json(res, 400, { error: "no 'file' field in the request" })
+    return
+  }
+  const hungUp = new AbortController()
+  res.on('close', () => hungUp.abort())
+  const { status = 200, body: answer } = await stub.transcribe(
+    body as Parameters<TranscriptionAnswer>[0],
+    hungUp.signal,
+  )
+  if (!res.destroyed) json(res, status, answer)
+}
+
 async function handle(req: IncomingMessage, res: ServerResponse, rest: string, body: unknown): Promise<void> {
   if (rest === '/audio/speech' && req.method === 'POST') speech(res, body)
   else if (rest === '/audio/voices' && req.method === 'GET') json(res, 200, { voices: STUB_ENDPOINT_VOICES })
@@ -339,17 +361,20 @@ export async function startCompatibleStub(): Promise<CompatibleStub> {
     else if (prefix === '/silent' && rest === '/audio/voices') json(res, 404, { detail: 'Not Found' })
     else if (prefix !== '' && prefix !== '/keyed' && prefix !== '/silent')
       json(res, 404, { error: { message: 'not found' } })
+    else if (rest === '/audio/transcriptions' && req.method === 'POST') await transcribe(stub, res, body)
     else await handle(req, res, rest, body)
   })
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
-  return {
+  const stub: CompatibleStub = {
     base: `${origin}/v1`,
     keyed: `${origin}/keyed/v1`,
     redirecting: `${origin}/redirect/v1`,
     broken: `${origin}/broken/v1`,
     silent: `${origin}/silent/v1`,
     seen,
+    transcribe: () => ({ body: WHISPER_ANSWER }),
     close: () => new Promise<void>((done) => server.close(() => done())),
   }
+  return stub
 }

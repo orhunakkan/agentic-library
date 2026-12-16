@@ -1,3 +1,4 @@
+import OpenAI from 'openai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   countedFetch,
@@ -111,6 +112,20 @@ describe('countedFetch', () => {
     const init = { method: 'POST', body: '{}' }
     await countedFetch('openai', doFetch)('https://api.example/v1/responses', init)
     expect(doFetch).toHaveBeenCalledWith('https://api.example/v1/responses', init)
+  })
+
+  it('counts one request when the OpenAI SDK sends a file, not its check of the fetch before it', async () => {
+    const doFetch = vi.fn(async (_input: string | URL | Request) => Response.json({ text: 'Once.' }))
+    const client = new OpenAI({
+      apiKey: 'sk-test',
+      baseURL: 'https://api.example/v1',
+      fetch: countedFetch('openai', doFetch),
+    })
+    await client.audio.transcriptions.create({ model: 'gpt-transcribe', file: new File(['x'], 'piece.mp3') })
+    expect(doFetch.mock.calls.map(([input]) => String(input))).toEqual(['https://api.example/v1/audio/transcriptions'])
+    expect(await lines('folio_ai_requests_total')).toEqual([
+      'folio_ai_requests_total{provider="openai",outcome="ok"} 1',
+    ])
   })
 
   it('uses the global fetch when given none, looked up at each call', async () => {

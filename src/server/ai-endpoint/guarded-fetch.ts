@@ -194,8 +194,12 @@ async function outgoing(input: string | URL | Request, init: RequestInit): Promi
   if (method !== 'GET' && method !== 'POST')
     throw new TypeError(`An AI endpoint is sent GET and POST only, not ${method}`)
   const source = init.body ?? (request?.body ? await request.arrayBuffer() : null)
-  const body = source == null ? null : Buffer.from(await new Response(source).arrayBuffer())
+  const sent = source == null ? null : new Response(source)
   const headers = new Headers(init.headers ?? request?.headers)
+  /** As fetch does: a form's type, say, names the boundary between its parts, which only the encoded body knows. */
+  const type = sent?.headers.get('content-type')
+  if (type && !headers.has('content-type')) headers.set('content-type', type)
+  const body = sent && Buffer.from(await sent.arrayBuffer())
   return { url, method, headers, body, signal: init.signal ?? request?.signal ?? undefined }
 }
 

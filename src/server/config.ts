@@ -64,6 +64,11 @@ export interface Config {
   aiEndpointPrivate: boolean
   /** Whether readers' webhooks may go to private and loopback addresses, such as a Home Assistant on this network. */
   webhookPrivate: boolean
+  /**
+   * The operator's own transcription server, such as whisper.cpp's, which readers' audiobooks may be sent to: the base
+   * of its OpenAI-compatible API, TRANSCRIPTION_URL, and the model it is asked for. Null, the default, turns it off.
+   */
+  transcription: { baseUrl: string; model: string } | null
   limits: InstanceLimits
   /** Single sign-on through OpenID Connect, or null when OIDC_ISSUER is unset, which turns it off. */
   oidc: OidcConfig | null
@@ -289,6 +294,28 @@ function parsePrivateAddresses(value: string | undefined, name: string): boolean
   return true
 }
 
+/** The longest model name that is kept with a transcript. */
+const MODEL_MAX = 200
+
+/**
+ * The transcription server, off unless TRANSCRIPTION_URL is set. It is sent no key, so an address with a password in it
+ * is refused, without repeating it, rather than silently called without.
+ */
+function parseTranscription(env: Env): Config['transcription'] {
+  const address = env.TRANSCRIPTION_URL?.trim()
+  const model = env.TRANSCRIPTION_MODEL?.trim()
+  if (!address) {
+    if (model) throw new ConfigError('TRANSCRIPTION_MODEL is set, but TRANSCRIPTION_URL is missing')
+    return null
+  }
+  const url = URL.parse(address)
+  if (url?.username || url?.password || url?.search || url?.hash)
+    throw new ConfigError('TRANSCRIPTION_URL must have no user name, password, query or fragment')
+  if (model && (model.length > MODEL_MAX || hasControlCharacter(model)))
+    throw new ConfigError(`TRANSCRIPTION_MODEL must be at most ${MODEL_MAX} characters, without control characters`)
+  return { baseUrl: parseBase(address, '', 'TRANSCRIPTION_URL'), model: model || 'whisper-1' }
+}
+
 function parseGutenbergBase(env: Env): string | null {
   const freeBooks = env.FREE_BOOKS?.trim().toLowerCase()
   if (freeBooks === 'off') return null
@@ -431,6 +458,7 @@ export function parseConfig(env: Env, readFile: ReadFile = readOptionalFile): Co
     articleTestHosts: parseArticleTestHosts(env.ARTICLE_TEST_HOSTS, appOrigin),
     aiEndpointPrivate: parsePrivateAddresses(env.AI_ENDPOINT_PRIVATE_ADDRESSES, 'AI_ENDPOINT_PRIVATE_ADDRESSES'),
     webhookPrivate: parsePrivateAddresses(env.WEBHOOK_PRIVATE_ADDRESSES, 'WEBHOOK_PRIVATE_ADDRESSES'),
+    transcription: parseTranscription(env),
     limits: parseLimits(env),
     oidc: parseOidc(env, credential, production),
     logFormat: checkedLogFormat(env),

@@ -166,10 +166,11 @@ function aiOutcomeOf(status: number): AiOutcome {
 
 /**
  * `doFetch`, or the global fetch looked up at each call, counting each call under `provider` and its outcome. The AI
- * clients send every request through it, so a retry counts as a call of its own.
+ * clients send every request through it, so a retry counts as a call of its own. It carries `Response`, where the
+ * OpenAI SDK looks before it sends a file: without it, the SDK tries the fetch on `data:,` first, which would count.
  */
 export function countedFetch(provider: AiProvider, doFetch?: typeof fetch): typeof fetch {
-  return async (input, init) => {
+  const counted: typeof fetch = async (input, init) => {
     const { aiRequests } = metrics()
     try {
       const response = await (doFetch ?? globalThis.fetch)(input, init)
@@ -182,6 +183,7 @@ export function countedFetch(provider: AiProvider, doFetch?: typeof fetch): type
       throw error
     }
   }
+  return Object.assign(counted, { Response })
 }
 
 export function countTaskRun(task: string, outcome: TaskOutcome): void {

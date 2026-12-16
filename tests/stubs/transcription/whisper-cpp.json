@@ -1,0 +1,43 @@
+{
+  "task": "transcribe",
+  "language": "english",
+  "duration": 6.0,
+  "text": " It was a storm-\ny night. Nobody came.\n",
+  "segments": [
+    {
+      "id": 0,
+      "text": " It was a storm-",
+      "start": 0.0,
+      "end": 2.4,
+      "tokens": [467, 390, 257, 6388, 12],
+      "words": [
+        { "word": " It", "start": 0.1, "end": 0.4, "t_dtw": -1, "probability": 0.98 },
+        { "word": " was", "start": 0.4, "end": 0.8, "t_dtw": -1, "probability": 0.99 },
+        { "word": " a", "start": 0.8, "end": 1.0, "t_dtw": -1, "probability": 0.99 },
+        { "word": " sto", "start": 1.0, "end": 1.6, "t_dtw": -1, "probability": 0.7 },
+        { "word": "rm", "start": 1.6, "end": 2.4, "t_dtw": -1, "probability": 0.8 }
+      ],
+      "temperature": 0.0,
+      "avg_logprob": -0.2,
+      "no_speech_prob": 0.01
+    },
+    {
+      "id": 1,
+      "text": "y night. Nobody came.",
+      "start": 2.4,
+      "end": 6.0,
+      "tokens": [88, 1755, 13, 15658, 1625, 13],
+      "words": [
+        { "word": "y", "start": 2.4, "end": 2.6, "t_dtw": -1, "probability": 0.9 },
+        { "word": " night", "start": 2.6, "end": 3.2, "t_dtw": -1, "probability": 0.9 },
+        { "word": ".", "start": 3.2, "end": 3.4, "t_dtw": -1, "probability": 0.9 },
+        { "word": " Nobody", "start": 4.0, "end": 4.8, "t_dtw": -1, "probability": 0.9 },
+        { "word": " came", "start": 4.8, "end": 5.4, "t_dtw": -1, "probability": 0.9 },
+        { "word": ".", "start": 5.4, "end": 5.6, "t_dtw": -1, "probability": 0.9 }
+      ],
+      "temperature": 0.0,
+      "avg_logprob": -0.1,
+      "no_speech_prob": 0.01
+    }
+  ]
+}
