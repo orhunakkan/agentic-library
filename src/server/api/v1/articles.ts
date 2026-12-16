@@ -4,7 +4,7 @@ import { MAX_PAGE_BYTES } from '../../../shared/articles/contract.ts'
 import { isBookSlug, privateBookSlug, refFor } from '../../../shared/content/book-slug.ts'
 import { isObject, isString, only } from '../../../shared/lib/json-shape.ts'
 import { changeArticle, fetchOptions, removeArticle } from '../../articles/actions.ts'
-import { type ArticleInput, saveArticleFor } from '../../articles/save.ts'
+import { type ArticleInput, type SavedArticle, saveArticleFor } from '../../articles/save.ts'
 import type { WebFetchOptions } from '../../articles/web-fetch.ts'
 import { requestIp } from '../../auth.ts'
 import type { Pool } from '../../db.ts'
@@ -27,6 +27,16 @@ function parseArticleSave(value: unknown): ArticleInput | null | Response {
   return { url, html, title }
 }
 
+/** An article just saved, or saved already, as the API answers it; null when it was deleted meanwhile. */
+export async function savedArticleData(
+  db: Pool,
+  userId: number,
+  { id, picturesLeftOut }: SavedArticle,
+): Promise<ApiArticleSaved | null> {
+  const article = await listedBook(db, userId, privateBookSlug(id))
+  return article && { article, picturesLeftOut }
+}
+
 /** `extra` stands in for the web in tests. */
 export const handleArticleSave = (request: Request, extra: WebFetchOptions = {}) =>
   apiWrite(
@@ -36,10 +46,7 @@ export const handleArticleSave = (request: Request, extra: WebFetchOptions = {})
       const context = { ip: requestIp(request), via: 'api' as const, web: fetchOptions(extra) }
       const saved = await saveArticleFor(db, userId, input, context)
       if ('error' in saved) return saved
-      const article = await listedBook(db, userId, privateBookSlug(saved.id))
-      if (!article) return NOT_FOUND
-      const answer: ApiArticleSaved = { article, picturesLeftOut: saved.picturesLeftOut }
-      return reply(saved.created ? 201 : 200, answer)
+      return reply(saved.created ? 201 : 200, (await savedArticleData(db, userId, saved)) ?? NOT_FOUND)
     },
   )
 

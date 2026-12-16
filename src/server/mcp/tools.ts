@@ -2,7 +2,6 @@ import '@tanstack/react-start/server-only'
 import { type CallToolResult, McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import type { BookSearchHit } from '../../shared/content/book-search.ts'
-import { isBookSlug } from '../../shared/content/book-slug.ts'
 import { AI_PROVIDERS, type AiProvider, providerName } from '../../shared/lib/ai-models.ts'
 import { decodeCursor } from '../api/cursor.ts'
 import { bookData, booksData } from '../api/v1/books.ts'
@@ -18,37 +17,21 @@ import {
   parseHighlightsQuery,
   timeOf,
 } from '../api/v1/query.ts'
+import { shelvesData } from '../api/v1/shelves.ts'
 import { type AgentAnswer, type AgentRefusal, askForAgent } from '../ask/collect.ts'
 import { QUESTION_MAX } from '../ask/input.ts'
 import { openBook } from '../books/book.ts'
-import type { Pool } from '../db.ts'
 import { ASK_LIMIT } from '../rate-limit.ts'
-import { logError } from '../redact.ts'
 import { SEARCH_KINDS, searchReaderLibrary, snippetText } from './search.ts'
+import { bookId, guarded, jsonResult, type McpReader, NO_BOOK, READ_ONLY, retryTime, toolError } from './tool.ts'
+import { registerWriteTools } from './write-tools.ts'
 
 /** The version of the tools this server offers, which an agent sees when it connects. */
-export const MCP_SERVER_VERSION = '1.0.0'
+export const MCP_SERVER_VERSION = '1.1.0'
 
-export const NO_BOOK = 'No book with that id in this library.'
 const NO_TEXT = 'That book is an audiobook, with no text to search.'
 const NO_TEXT_TO_ASK = 'That book is an audiobook, with no text to ask about.'
-const FAILED = 'Folio couldn’t answer that just now. Try again in a moment.'
 
-/** Who the tools act for: the token's reader, the database, and what ask_book records and calls with. */
-export interface McpReader {
-  db: Pool
-  userId: number
-  /** The access token the request came with, recorded with each question. */
-  tokenId: string | null
-  ip: string | null
-  /** Stands in for the provider's API in tests. */
-  fetch?: typeof fetch
-}
-
-const bookId = z
-  .string()
-  .refine(isBookSlug, 'Not a book id. Take one from list_books.')
-  .describe('The book’s id, the `book` field from list_books.')
 const cursor = z
   .string()
   .refine((value) => decodeCursor(value) !== null, 'Not a cursor this server made. Pass `next` from an earlier answer.')
@@ -177,9 +160,6 @@ const TOO_LONG: Record<AiProvider, string> = {
     'That’s more than your endpoint’s model can read at once. Raise its context size on the API keys page in Folio, or ask about less.',
 }
 
-/** A time to try again, to the second and never early, as an agent can read it. */
-const retryTime = (at: Date) => `${new Date(Math.ceil(at.getTime() / 1000) * 1000).toISOString().slice(0, 19)}Z`
-
 /** What a refused question means and what to do, as the reader's Ask panel says it. */
 function refusalText(answer: Extract<AgentAnswer, { ok: false }>): string {
   const provider = answer.provider ?? 'anthropic'
@@ -213,35 +193,13 @@ export function askResult(answer: AgentAnswer): CallToolResult {
   return { content: [{ type: 'text', text }], structuredContent: { text: answer.text, citations: answer.citations } }
 }
 
-/** A tool's data, as JSON text for any client and as structured content for those that read it. */
-export function jsonResult(data: object): CallToolResult & { structuredContent: object } {
-  return { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: { ...data } }
-}
-
-/** A refusal the agent reads and can recover from: a tool error, not a protocol error. */
-export function toolError(text: string): CallToolResult {
-  return { content: [{ type: 'text', text }], isError: true }
-}
-
-/**
- * Runs a tool's work, answering a plain tool error when it throws. The SDK would put the error's own message in the
- * answer, and a database error's message is not for an agent to read.
- */
-async function guarded(name: string, work: () => Promise<CallToolResult>): Promise<CallToolResult> {
-  try {
-    return await work()
-  } catch (error) {
-    logError(`mcp ${name}`, error)
-    return toolError(FAILED)
-  }
-}
-
 /** Whether the reader can open the book: one of their own that is ready, or a catalogue book. */
 const canOpen = async ({ db, userId }: McpReader, book: string) => (await openBook(db, userId, book)) !== null
 
-const READ_ONLY = { readOnlyHint: true } as const
-
-/** A new server with every tool bound to one reader. Each request gets its own, so nothing is kept between calls. */
+/**
+ * A new server with the tools bound to one reader: the read tools, and the write tools only for a caller that may
+ * write, so an agent that may not never sees them. Each request gets its own, so nothing is kept between calls.
+ */
 export function folioServer(reader: McpReader): McpServer {
   const { db, userId, tokenId, ip } = reader
   /**
@@ -335,6 +293,17 @@ export function folioServer(reader: McpReader): McpServer {
   )
 
   server.registerTool(
+    'list_shelves',
+    {
+      title: 'List shelves',
+      description:
+        'The reader’s shelves by name, each with its id and the ids of its books. A manual shelf holds the books put on it; a smart shelf shows the books its rules pick now, so none can be put on it by hand.',
+      annotations: READ_ONLY,
+    },
+    () => guarded('list_shelves', async () => jsonResult(await shelvesData(db, userId))),
+  )
+
+  server.registerTool(
     'search_library',
     {
       title: 'Search the library',
@@ -392,5 +361,6 @@ export function folioServer(reader: McpReader): McpServer {
       }),
   )
 
+  if (reader.scope === 'write') registerWriteTools(server, reader)
   return server
 }

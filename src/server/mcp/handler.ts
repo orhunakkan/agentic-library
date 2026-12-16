@@ -3,12 +3,14 @@ import { createMcpHandler } from '@modelcontextprotocol/server'
 import type { ApiError } from '../../shared/api/v1.ts'
 import { parseAuthorization } from '../access-tokens/input.ts'
 import { paceRead } from '../api/v1/gate.ts'
+import type { WebFetchOptions } from '../articles/web-fetch.ts'
 import { NO_STORE, noStoreJson, requestIp } from '../auth.ts'
 import { logError } from '../redact.ts'
 import { signedInEndpoints } from '../signed-in.ts'
+import type { McpReader } from './tool.ts'
 import { folioServer } from './tools.ts'
 
-/** The largest JSON-RPC message taken: a tool call's arguments are a book id and a question at most. */
+/** The largest JSON-RPC message taken: the longest is a highlight to save, with its words, the ones around it and a note. */
 export const MCP_MAX_BODY_BYTES = 64 * 1024
 
 /**
@@ -27,6 +29,8 @@ function signedOut(): Response {
 export interface McpOptions {
   /** Stands in for the AI provider's API in tests. */
   fetch?: typeof fetch
+  /** Stands in for the web an article is fetched from, in tests. */
+  web?: WebFetchOptions
 }
 
 /**
@@ -48,8 +52,16 @@ export function handleMcp(request: Request, options: McpOptions = {}): Promise<R
       /** MCP dropped JSON-RPC batches in 2025-06-18; the SDK still runs them, and each would be a call unpaced. */
       parse: (value) => (Array.isArray(value) ? null : value),
     },
-    async ({ session, db, tokenId, input }) => {
-      const reader = { db, userId: session.userId, tokenId, ip: requestIp(request), fetch: options.fetch }
+    async ({ session, db, tokenId, scope, input }) => {
+      const reader: McpReader = {
+        db,
+        userId: session.userId,
+        scope: scope ?? 'read',
+        tokenId,
+        ip: requestIp(request),
+        fetch: options.fetch,
+        web: options.web,
+      }
       const mcp = createMcpHandler(() => folioServer(reader), {
         onerror: (error) => logError('mcp', error),
       })

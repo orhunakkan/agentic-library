@@ -81,7 +81,7 @@ const isWords = (value: unknown, max: number): value is string =>
 const isContext = (value: unknown): value is string | undefined => value === undefined || isWords(value, MAX_CONTEXT)
 
 /** Reads the body of a highlight to make: yellow and filled unless it says otherwise. */
-function parseHighlightCreate(value: unknown): PassageInput | null {
+export function parseHighlightCreate(value: unknown): PassageInput | null {
   if (!isObject(value) || !only(value, CREATE_FIELDS)) return null
   const { book, text, before, after, color = 'yellow', style = DEFAULT_STYLE, id } = value
   if (!isBookSlug(book) || !isWords(text, MAX_PASSAGE) || !text.trim()) return null
@@ -108,7 +108,7 @@ export const handleHighlightCreate = (request: Request) =>
 type HighlightEdit = Exclude<BookUpdateInput, { intent: 'delete' }>
 
 /** Reads a change as the app reads it, but for the `intent` the app's one address needs and PATCH doesn't. */
-function parseHighlightChange(value: unknown): HighlightEdit | null {
+export function parseHighlightChange(value: unknown): HighlightEdit | null {
   if (!isObject(value) || 'intent' in value) return null
   const change = parseBookUpdate({ ...value, intent: 'update' })
   return change?.intent === 'update' ? change : null

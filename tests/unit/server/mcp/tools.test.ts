@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { encodeCursor } from '~/server/api/cursor'
 import { getConfig } from '~/server/config'
+import { jsonResult, NO_BOOK, toolError } from '~/server/mcp/tool'
 import {
   askInput,
   askResult,
@@ -9,12 +10,9 @@ import {
   cardsQueryOf,
   highlightsInput,
   highlightsQueryOf,
-  jsonResult,
-  NO_BOOK,
   searchHitsOf,
   searchInput,
   searchLibraryInput,
-  toolError,
 } from '~/server/mcp/tools'
 import { privateBookSlug } from '~/shared/content/book-slug'
 

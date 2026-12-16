@@ -1,27 +1,34 @@
-import { afterAll, describe, expect } from 'vitest'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { afterAll, beforeAll, describe, expect } from 'vitest'
 import { handleBook, handleBooks } from '~/server/api/v1/books'
 import { handleCards } from '~/server/api/v1/cards'
 import { handleHighlights } from '~/server/api/v1/highlights'
 import { handleNotes } from '~/server/api/v1/notes'
 import { handleProgress } from '~/server/api/v1/progress'
+import { handleApiShelves } from '~/server/api/v1/shelves'
 import { saveKey } from '~/server/api-keys'
+import type { WebFetchOptions } from '~/server/articles/web-fetch'
 import { refFor } from '~/server/books/ref'
 import { closeDb, getDb } from '~/server/db'
 import { indexMissing } from '~/server/library-search/index'
 import { handleMcp } from '~/server/mcp/handler'
-import { NO_BOOK } from '~/server/mcp/tools'
+import { NO_BOOK } from '~/server/mcp/tool'
 import { savePageText, storedPage } from '~/server/notes/page-texts'
 import { createNote } from '~/server/notes/store'
-import { API_READ_LIMIT } from '~/server/rate-limit'
+import { API_READ_LIMIT, API_WRITE_LIMIT } from '~/server/rate-limit'
 import { saveBatch } from '~/server/sync/store'
+import { apiArticleSavedSchema } from '~/shared/api/v1'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { anthropicKey, anthropicStub } from '../../../stubs/anthropic-stub'
 import { apiReader, get, origin, read } from '../../../support/server/api'
 import { readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
 import { fillPace } from '../../../support/server/pace'
+import { queuedEvents, webhookFor } from '../../../support/server/webhooks'
 
 afterAll(async () => {
+  await new Promise<void>((resolve) => site.close(() => resolve()))
   await closeDb()
 })
 
@@ -35,12 +42,32 @@ const LIST_TOOLS = [
   'list_notes',
   'search_library',
   'search_book',
+  'list_shelves',
   'ask_book',
 ]
+const WRITE_TOOLS = ['save_highlight', 'update_highlight', 'save_article', 'create_shelf', 'set_shelf_book']
 
 /** Anthropic's stub, standing in for the provider ask_book calls. */
 const providerFetch = ((input: RequestInfo | URL, init?: RequestInit) =>
   anthropicStub(new Request(input, init))) as typeof fetch
+
+/** Every site is the test's own server, but for one that answers from inside a private network. */
+const WEB: WebFetchOptions = {
+  resolve: async (host) => [{ address: host === 'intranet.example' ? '10.0.0.5' : '93.184.216.34', family: 4 }],
+  connect: () => ({ address: '127.0.0.1', family: 4, port: (site.address() as AddressInfo).port }),
+}
+
+const PROSE = '<p>Words of the quiet article, kept for later. </p>'.repeat(30)
+const site = createServer((req, res) => {
+  if (req.url !== '/article') return void res.writeHead(404).end()
+  res
+    .writeHead(200, { 'content-type': 'text/html' })
+    .end(`<!doctype html><title>A long read</title><article><h1>A long read</h1>${PROSE}</article>`)
+})
+
+beforeAll(async () => {
+  await new Promise<void>((resolve) => site.listen(0, '127.0.0.1', resolve))
+})
 
 const INITIALIZE = {
   jsonrpc: '2.0',
@@ -57,7 +84,7 @@ function post(body: unknown, headers: Record<string, string> = {}): Promise<Resp
       headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...headers },
       body: typeof body === 'string' ? body : JSON.stringify(body),
     }),
-    { fetch: providerFetch },
+    { fetch: providerFetch, web: WEB },
   )
 }
 
@@ -73,7 +100,12 @@ function messageOf(body: string): { result?: unknown; error?: unknown } {
 interface McpTool {
   name: string
   description?: string
-  annotations?: { readOnlyHint?: boolean; openWorldHint?: boolean }
+  annotations?: {
+    readOnlyHint?: boolean
+    destructiveHint?: boolean
+    idempotentHint?: boolean
+    openWorldHint?: boolean
+  }
 }
 
 /** What the tests ask of an MCP client: the server's name, its tools, and a tool call. */
@@ -182,7 +214,7 @@ describe('the MCP server at /api/mcp', () => {
     const client = await connect(token)
     expect(client.serverName).toBe('folio')
     const { tools } = await client.listTools()
-    expect(tools.map((tool) => tool.name)).toEqual(expect.arrayContaining(LIST_TOOLS))
+    expect(tools.map((tool) => tool.name).sort()).toEqual([...LIST_TOOLS].sort())
     for (const tool of tools) {
       expect(tool.annotations?.readOnlyHint, tool.name).toBe(true)
       expect(tool.annotations?.openWorldHint, tool.name).toBe(tool.name === 'ask_book' ? true : undefined)
@@ -190,10 +222,37 @@ describe('the MCP server at /api/mcp', () => {
     }
   })
 
-  it('takes a write token too, since write covers read', async () => {
+  it('offers a write token the write tools too, each with every hint', async () => {
     const { token } = await apiReader('write')
     const client = await connect(token)
-    expect((await client.listTools()).tools.length).toBeGreaterThanOrEqual(LIST_TOOLS.length)
+    const { tools } = await client.listTools()
+    expect(tools.map((tool) => tool.name).sort()).toEqual([...LIST_TOOLS, ...WRITE_TOOLS].sort())
+    const hints = Object.fromEntries(tools.map((tool) => [tool.name, tool.annotations]))
+    const hint = (destructiveHint: boolean, idempotentHint: boolean, openWorldHint = false) => ({
+      readOnlyHint: false,
+      destructiveHint,
+      idempotentHint,
+      openWorldHint,
+    })
+    expect(hints).toMatchObject({
+      save_highlight: hint(false, true),
+      update_highlight: hint(true, true),
+      save_article: hint(false, true, true),
+      create_shelf: hint(false, false),
+      set_shelf_book: hint(true, true),
+    })
+  })
+
+  it('knows no write tool for a read token', async () => {
+    const { user, token } = await apiReader('read')
+    for (const name of WRITE_TOOLS) {
+      const response = await post(
+        { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name, arguments: { name: 'Sea' } } },
+        { authorization: `Bearer ${token}` },
+      )
+      expect(messageOf(await response.text()).error, name).toMatchObject({ message: `Tool ${name} not found` })
+    }
+    expect(await raw`select id from shelves where user_id = ${user.id}`).toHaveLength(0)
   })
 
   it('list_books answers the reader’s books as /api/v1/books does, and none of another reader’s', async () => {
@@ -589,5 +648,144 @@ describe('the MCP server at /api/mcp', () => {
     expect(response.status).toBe(200)
     expect(response.headers.get('mcp-session-id')).toBeNull()
     expect(await response.text()).toContain('"kind\\":\\"audiobook\\"')
+  })
+})
+
+describe('the MCP server’s write tools', () => {
+  const OPENING = 'It is a truth universally acknowledged'
+
+  async function writer() {
+    const { user, token } = await apiReader('write')
+    await webhookFor(user.id)
+    return { user, token, client: await connect(token) }
+  }
+
+  const refused = (text: unknown) => ({ isError: true, content: [{ type: 'text', text }] })
+
+  it('save_highlight finds the words, saves them and queues the webhook; sent again it answers the same one', async () => {
+    const { user, token, client } = await writer()
+    const passage = { book: 'pride-and-prejudice', text: OPENING }
+    const saved = (await data(client, 'save_highlight', { ...passage, color: 'green', note: 'So it begins' })) as {
+      id: string
+    }
+    expect(saved).toMatchObject({
+      ...passage,
+      color: 'green',
+      style: 'fill',
+      note: 'So it begins',
+      tags: [],
+      url: expect.stringMatching(`^${origin}/read/pride-and-prejudice/chapter-1`),
+    })
+    expect(await queuedEvents(user.id)).toEqual([{ event: 'highlight.created', subject: saved.id }])
+    expect(await data(client, 'save_highlight', passage)).toEqual(saved)
+    expect(await api(handleHighlights(get('/api/v1/highlights', { bearer: token })))).toMatchObject({ items: [saved] })
+  })
+
+  it('save_highlight says what to send when the words are there twice, aren’t there, or are too many', async () => {
+    const { user, client } = await writer()
+    const twice = privateBookSlug(
+      await readyEbook(raw, user.id, { pages: [['<p>First the sea. Then the sea again.</p>']] }),
+    )
+    const ambiguous = await call(client, 'save_highlight', { book: twice, text: 'the sea' })
+    expect(ambiguous.isError).toBe(true)
+    expect(ambiguous.content[0]?.text).toContain('before: "First ", after: ". Then the sea again."')
+    expect(
+      await data(client, 'save_highlight', { book: twice, text: 'the sea', before: 'First ', after: '. Then' }),
+    ).toMatchObject({ text: 'the sea' })
+    expect(await call(client, 'save_highlight', { book: twice, text: 'the land' })).toEqual(
+      refused(expect.stringMatching(/aren’t together on one page.*exactly/)),
+    )
+    expect(await call(client, 'save_highlight', { book: 'no-such-book', text: 'x' })).toEqual(refused(NO_BOOK))
+    expect(await call(client, 'save_highlight', { book: twice, text: 'x'.repeat(4001) })).toEqual(
+      refused(expect.stringMatching(/4,000 characters/)),
+    )
+  })
+
+  it('update_highlight changes what it is given and leaves the rest, and queues the webhook', async () => {
+    const { user, client } = await writer()
+    const { id } = (await data(client, 'save_highlight', {
+      book: 'pride-and-prejudice',
+      text: OPENING,
+      note: 'Kept',
+    })) as { id: string }
+    expect(await data(client, 'update_highlight', { id, color: 'blue', tags: ['Opening'] })).toMatchObject({
+      id,
+      color: 'blue',
+      note: 'Kept',
+      tags: ['opening'],
+    })
+    expect(await queuedEvents(user.id)).toContainEqual({ event: 'highlight.updated', subject: id })
+    const other = await writer()
+    expect(await call(other.client, 'update_highlight', { id, note: 'Mine now' })).toEqual(
+      refused(expect.stringMatching(/No highlight with that id/)),
+    )
+    expect(await call(client, 'update_highlight', { id, tags: ['two words'] })).toEqual(
+      refused(expect.stringMatching(/10 tags/)),
+    )
+  })
+
+  it('save_article saves the page as POST /api/v1/articles does, queues the webhook, and is safe to repeat', async () => {
+    const { user, client } = await writer()
+    const url = 'http://news.example/article'
+    const saved = (await data(client, 'save_article', { url })) as { article: { book: string } }
+    expect(saved).toMatchObject({
+      article: { kind: 'article', title: 'A long read', articleUrl: url },
+      picturesLeftOut: 0,
+    })
+    expect(apiArticleSavedSchema.safeParse(saved).success).toBe(true)
+    expect(await queuedEvents(user.id)).toEqual([
+      { event: 'article.saved', subject: refFor(saved.article.book).userBookId },
+    ])
+    expect(await data(client, 'save_article', { url })).toEqual(saved)
+    const [audit] = await raw<{ detail: Record<string, unknown> }[]>`
+      select detail from audit_events where user_id = ${user.id} and detail ->> 'via' = 'mcp'`
+    expect(audit).toBeDefined()
+  })
+
+  it('save_article says why an address can’t be saved', async () => {
+    const { client } = await writer()
+    const text = async (url: string) => (await call(client, 'save_article', { url })).content[0]?.text
+    expect(await text('http://news.example/missing')).toBe('That site has no page at that address.')
+    expect(await text('http://intranet.example/')).toMatch(/private network/)
+    expect(await text('ftp://news.example/article')).toMatch(/Only http and https/)
+  })
+
+  it('create_shelf and set_shelf_book fill a shelf, and list_shelves answers it as /api/v1/shelves does', async () => {
+    const { user, token, client } = await writer()
+    const mine = privateBookSlug(await readyEbook(raw, user.id, { title: 'Mine' }))
+    const shelf = (await data(client, 'create_shelf', { name: ' Sea ', book: 'pride-and-prejudice' })) as { id: string }
+    expect(shelf).toMatchObject({ name: 'Sea', kind: 'manual', books: ['pride-and-prejudice'] })
+    const put = (book: string, on: boolean) => data(client, 'set_shelf_book', { shelf: shelf.id, book, on })
+    expect(await put(mine, true)).toMatchObject({ books: [mine, 'pride-and-prejudice'] })
+    expect(await put('pride-and-prejudice', false)).toMatchObject({ books: [mine] })
+    const listed = await data(client, 'list_shelves')
+    expect(listed).toMatchObject({ items: [{ id: shelf.id, books: [mine] }] })
+    expect(listed).toEqual(await api(handleApiShelves(get('/api/v1/shelves', { bearer: token }))))
+  })
+
+  it('the shelf tools say what is wrong with a name, a book or a shelf', async () => {
+    const { user, client } = await writer()
+    await data(client, 'create_shelf', { name: 'Sea' })
+    const [smart] = await raw<{ id: string }[]>`
+      insert into shelves (user_id, name, name_key, rules)
+      values (${user.id}, 'Listen', 'listen', ${raw.json({ audio: true })}) returning id`
+    const text = async (name: string, args: Record<string, unknown>) =>
+      (await call(client, name, args)).content[0]?.text
+    expect(await text('create_shelf', { name: 'SEA' })).toMatch(/already.*list_shelves/)
+    expect(await text('create_shelf', { name: 'x'.repeat(41) })).toMatch(/1 to 40 characters/)
+    expect(await text('create_shelf', { name: 'Land', book: 'no-such-book' })).toBe(NO_BOOK)
+    const book = 'pride-and-prejudice'
+    expect(await text('set_shelf_book', { shelf: smart?.id, book, on: true })).toMatch(/smart shelf/)
+    expect(await text('set_shelf_book', { shelf: crypto.randomUUID(), book, on: true })).toMatch(/list_shelves/)
+  })
+
+  it('counts each call with the API’s writes, and says when to try again at the limit', async () => {
+    const { user, client } = await writer()
+    await fillPace('api-write', String(user.id), API_WRITE_LIMIT.max - 1)
+    await data(client, 'create_shelf', { name: 'One' })
+    expect(await call(client, 'create_shelf', { name: 'Two' })).toEqual(
+      refused(expect.stringMatching(/Try again after \d{4}-\d\d-\d\dT[\d:]+Z\.$/)),
+    )
+    expect(await raw`select id from shelves where user_id = ${user.id}`).toHaveLength(1)
   })
 })
