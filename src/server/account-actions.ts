@@ -38,6 +38,7 @@ import { type Db, getDb, isDatabaseConfigured, type Pool } from './db.ts'
 import { handleEmailForm } from './email/actions.ts'
 import { choosableLocales } from './i18n/locale.ts'
 import { formField, readForm, SIGNED_OUT_FORM_BYTES } from './json-body.ts'
+import { endApp } from './oauth/store.ts'
 import { identitiesOf, unlinkIdentity } from './oidc/store.ts'
 import { providerIdentity } from './oidc/view.ts'
 import { revokeOpdsKey } from './opds/keys.ts'
@@ -165,6 +166,10 @@ export const handleAccount = (request: Request) =>
             detail: { id, name, via: 'account page' },
           })
         return seeOther('/account?status=opds-key-revoked#e-readers')
+      }
+      case 'app-disconnect': {
+        await endApp(db, session.userId, formField(form, 'app'), ip)
+        return seeOther('/account?status=app-disconnected#connected-apps')
       }
       case 'delete-account': {
         if (!(await checkCurrentPassword(db, session, formField(form, 'current'), ip, 'delete account')))

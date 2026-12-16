@@ -1174,6 +1174,10 @@ msgstr ""
 msgid "A chapter is too long to upload. Drop it, or merge less into it, and try again."
 msgstr ""
 
+#: src/client/features/account/ConnectedAppsSection.tsx
+msgid "A connection ends when you disconnect it, after 30 days unused, or when you change your password or sign out everywhere."
+msgstr ""
+
 #: src/client/features/book-details/page-notices.ts
 msgid "a cover"
 msgstr ""
@@ -1289,7 +1293,7 @@ msgid "Access tokens"
 msgstr ""
 
 #: src/client/features/account/access-token-text.ts
-msgid "Access tokens let a script, an app or an AI agent read your library through Folio’s API. An AI agent can also connect to Folio’s MCP server, at /api/mcp on this site, to read your library and ask about your books on your own AI key. A read and write token can also add, change and delete your highlights, saved articles and shelves. A read-only token can’t change anything. Changing your password or signing out everywhere else ends them all."
+msgid "Access tokens let a script, an app or an AI agent read your library through Folio’s API. An AI agent can also connect to Folio’s MCP server, at /api/mcp on this site, to read your library and ask about your books on your own AI key. Claude can connect by signing in instead, with no token: see Connected apps below. A read and write token can also add, change and delete your highlights, saved articles and shelves. A read-only token can’t change anything. Changing your password or signing out everywhere else ends them all."
 msgstr ""
 
 #: src/client/components/AccountMenu.tsx
@@ -1525,6 +1529,7 @@ msgstr ""
 msgid "Adding this chapter…"
 msgstr ""
 
+#: src/client/features/account/ConnectedAppsSection.tsx
 #: src/client/features/account/OpdsSection.tsx
 #: src/client/features/webhooks/WebhooksPage.tsx
 msgid "Address"
@@ -1750,6 +1755,10 @@ msgstr ""
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event"
 msgid "api_key.saved"
+msgstr ""
+
+#: src/client/features/account/ConnectedAppsSection.tsx
+msgid "App disconnected."
 msgstr ""
 
 #: src/client/features/book-details/LookupPanel.tsx
@@ -2717,6 +2726,10 @@ msgstr ""
 msgid "Citation"
 msgstr ""
 
+#: src/client/features/home/MoreFeatures.tsx
+msgid "Claude can sign in to Folio, and another agent can use an access token. It searches your library over MCP, asks about a book only up to your place, and saves highlights if you let it."
+msgstr ""
+
 #: src/client/features/ask/ask-problems.ts
 msgid "Claude couldn’t answer that question."
 msgstr ""
@@ -2887,6 +2900,18 @@ msgstr ""
 
 #: src/client/features/account/TwoStepSection.tsx
 msgid "Connect your authenticator app"
+msgstr ""
+
+#: src/client/features/account/ConnectedAppsSection.tsx
+msgid "Connected {connected} · Last used {used}"
+msgstr ""
+
+#: src/client/features/account/ConnectedAppsSection.tsx
+msgid "Connected {connected} · Never used"
+msgstr ""
+
+#: src/client/features/account/ConnectedAppsSection.tsx
+msgid "Connected apps"
 msgstr ""
 
 #: src/client/features/admin/activity-names.ts
@@ -3679,6 +3704,14 @@ msgstr ""
 
 #: src/client/features/mail-in/MailWaitingList.tsx
 msgid "Discard {subject}"
+msgstr ""
+
+#: src/client/features/account/ConnectedAppsSection.tsx
+msgid "Disconnect"
+msgstr ""
+
+#: src/client/features/account/ConnectedAppsSection.tsx
+msgid "Disconnect {name}, at {host}"
 msgstr ""
 
 #: src/client/features/articles/ArticleCard.tsx
@@ -5079,10 +5112,6 @@ msgstr ""
 msgid "Give a word or phrase, and what to say, each of up to 100 characters on one line."
 msgstr ""
 
-#: src/client/features/home/MoreFeatures.tsx
-msgid "Give an agent such as Claude Code an access token, and it reads your library over MCP and asks about a book only up to your place."
-msgstr ""
-
 #: src/shared/ask-prompts/starters.ts
 msgid "Give me three open questions to think about from the chapter so far: questions with no single right answer, about the choices, ideas or themes in it."
 msgstr ""
@@ -5387,6 +5416,10 @@ msgstr ""
 
 #: src/routes/privacy.tsx
 msgid "If you choose your own endpoint instead, they go to the address you saved, with your key if you saved one. Folio doesn’t know how that service treats them: its own terms and privacy policy say."
+msgstr ""
+
+#: src/routes/privacy.tsx
+msgid "If you connect an app such as Claude, or give an AI agent an access token, what it asks Folio for goes to the company that runs the app: your books’ titles and places, passages it finds by searching, your highlights, notes’ titles and the handwriting read from them, flashcards and shelves, and the answers to questions it asks about a book. It gets only what it asks for while you use it, and that company’s own terms then apply. If you let it write, it can also save and change highlights, save articles, and make and fill shelves. Disconnecting it on your account page stops it; what it has already received stays with that company."
 msgstr ""
 
 #: src/routes/privacy.tsx
@@ -5787,6 +5820,10 @@ msgstr ""
 
 #: src/client/features/read-aloud/messages.ts
 msgid "Less than a minute left in this chapter"
+msgstr ""
+
+#: src/client/features/account/ConnectedAppsSection.tsx
+msgid "Let Claude, or another AI app that signs in, read your library, search it and ask about your books. In Claude, add a custom connector with this address, leave everything else empty, and allow it on the page Folio shows."
 msgstr ""
 
 #: src/routes/terms.tsx
@@ -10178,6 +10215,10 @@ msgstr ""
 msgid "The app sent an address too long for Folio to use. Nothing was connected."
 msgstr ""
 
+#: src/routes/privacy.tsx
+msgid "the apps you connect by signing in, such as Claude, with the address and name each goes by, whether it can only read or also change things, and when you connected it and it was last used, never its tokens, until you disconnect it, it goes 30 days unused, or you change your password or sign out everywhere;"
+msgstr ""
+
 #: src/client/features/audiobook-import/audiobook-problems.ts
 msgid "The audiobook couldn’t be saved as it is. Check the title, author and language, then try again."
 msgstr ""
@@ -12072,7 +12113,7 @@ msgid "Yellow underline:"
 msgstr ""
 
 #: src/client/features/home/Faq.tsx
-msgid "Yes, through Folio’s API. Make an access token on your account page, and a script, an app or an AI agent can read your books, reading progress, highlights, notes and flashcards with it. An agent such as Claude Code can also connect to Folio’s MCP server at {mcpPath} with the token, to search your books and ask about them on your own AI key, only up to your place. With a read and write token, the API can also add, change and delete highlights, saved articles and shelves. A read-only token can’t change anything, and you can revoke a token at any time."
+msgid "Yes, through Folio’s API. Make an access token on your account page, and a script, an app or an AI agent can read your books, reading progress, highlights, notes and flashcards with it. An agent such as Claude Code can also connect to Folio’s MCP server at {mcpPath} with the token, to search your books and ask about them on your own AI key, only up to your place. Claude can connect by signing in, with no token: add a custom connector with that address, and choose what it may do. With a read and write token, the API can also add, change and delete highlights, saved articles and shelves. A read-only token can’t change anything, and you can revoke a token or disconnect an app at any time."
 msgstr ""
 
 #: src/client/features/home/Faq.tsx
@@ -12210,6 +12251,10 @@ msgstr ""
 
 #: src/client/features/account/access-token-text.ts
 msgid "You have no access tokens."
+msgstr ""
+
+#: src/client/features/account/ConnectedAppsSection.tsx
+msgid "You have no connected apps."
 msgstr ""
 
 #: src/client/features/account/OpdsSection.tsx
@@ -12602,6 +12647,10 @@ msgstr ""
 
 #: src/client/features/account/account-messages.ts
 msgid "Your confirmation ran out. Confirm again first."
+msgstr ""
+
+#: src/client/features/account/ConnectedAppsSection.tsx
+msgid "Your connected apps"
 msgstr ""
 
 #: src/client/features/ask/AskHistory.tsx

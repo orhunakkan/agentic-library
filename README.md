@@ -144,9 +144,9 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   - **Read on an e-reader**: an e-reader app such as KOReader, Thorium, Readest or Foliate browses your own books
     and articles over OPDS and downloads them as EPUB files, with a key you make on the account page. KOReader can
     also keep its place in a book in step with Folio's. See [E-readers (OPDS)](#e-readers-opds).
-  - **Connect an AI agent**: an agent such as Claude Code connects to Folio's MCP server with the same token, to
-    read your library, search your books and ask about them on your own AI key, only up to your place. See
-    [Use Folio from an AI agent](#use-folio-from-an-ai-agent).
+  - **Connect an AI agent**: add Folio to Claude by its address and sign in, or give another agent the same token. It
+    searches your whole library, asks about a book on your own AI key, only up to your place, and, if you let it write,
+    saves highlights, articles and shelves. See [Use Folio from an AI agent](#use-folio-from-an-ai-agent).
   - **Send highlights to Readwise**: save your Readwise access token, and Folio sends your highlights and notes to
     your Readwise account, the ones you have and then each new or edited one shortly after. From Readwise they can go
     on to Obsidian, Notion and others.
@@ -1095,19 +1095,39 @@ chapter's file in an EPUB, or the page in a PDF. It keeps your place, not highli
 
 ## Use Folio from an AI agent
 
-Folio serves an [MCP](https://modelcontextprotocol.io) server at `/api/mcp`, so an AI agent can read your library and
-ask about your books. It uses the Streamable HTTP transport and the same access tokens as the [API](#api), and it
-only reads: no tool changes anything in Folio.
+Folio serves an [MCP](https://modelcontextprotocol.io) server at `/api/mcp`, over the Streamable HTTP transport, so an
+AI agent can read your library, search it and ask about your books, and, if you let it, save highlights, articles and
+shelves. An app that can sign you in needs only that address. Anything else takes an access token from the
+[API](#api).
 
-**Connect.** Make a read-only token on the account page (see [API](#api)), then add the server to your agent. For
-Claude Code:
+**Connect Claude.** On claude.ai or in the Claude apps, open the settings for connectors, add a custom connector, and
+give it `https://<your Folio>/api/mcp`. Leave the client ID and secret empty. Claude opens a page of your Folio that
+says which site wants in, to which account, and what it may do: choose **Read only** or **Read and write**, type your
+password, and allow it. The connection is listed on your account page, under **Connected apps**, with when it was last
+used. It ends when you disconnect it there, after 30 days unused, or when you change your password or sign out
+everywhere.
+
+Claude's servers make the requests, not your computer, so your Folio has to be reachable from the internet, over https.
+If a firewall or a proxy stands in front, let `/api/mcp`, `/oauth/token` and everything under `/.well-known/` through to
+Folio. A request refused for coming from a page that isn't Claude's or Folio's leaves `mcp origin refused` in the log.
+
+**Connect Claude Code.** It can sign in the same way, from your own computer:
+
+```sh
+claude mcp add --transport http folio https://<your Folio>/api/mcp
+```
+
+Then run `/mcp` in Claude Code and choose to sign in. Or give it a token, made on the account page (see [API](#api)),
+read-only unless you want it to write:
 
 ```sh
 claude mcp add --transport http folio https://<your Folio>/api/mcp --header "Authorization: Bearer folio_at_…"
 ```
 
-Other clients that take a remote MCP server by URL take the same address and header. Most read a config like this one,
-though the key names differ a little from client to client:
+**Connect anything else.** A client that signs in has to describe itself with a
+[client ID metadata document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/); Folio
+doesn't register clients. Any other that takes a remote MCP server by URL takes the same address, and a token as a
+header. Most read a config like this one, though the key names differ a little from client to client:
 
 ```json
 {
@@ -1121,13 +1141,13 @@ though the key names differ a little from client to client:
 }
 ```
 
-The server takes only a token, not the session cookie, and keeps no session between requests. Each request counts
-toward the API's 600 reads an hour, and the answers to a missing or ended token, a request from another site's page
-and too many requests are the API's: `401`, `403` and `429`. claude.ai's custom connectors need OAuth, which the server
-doesn't offer yet.
+The server takes a token or a connection, not the session cookie, and keeps no session between requests. A connection
+works only here, not on the rest of the API. Each request counts toward the API's 600 reads an hour, and each call of a
+tool that writes toward its 600 writes too. The answers to a missing or ended token, a request from another site's page
+and too many requests are `401`, `403` and `429`.
 
-**Tools.** Each answers for the token's account only, with absolute links: the list and search tools as JSON,
-`ask_book` as text. A book that isn't yours is a tool error the agent can read, not a failure.
+**Tools.** Each answers for your account only, with absolute links: as JSON, but for `ask_book`, which answers text. A
+book that isn't yours is a tool error the agent can read, not a failure.
 
 | Tool | Does | Input |
 |---|---|---|
@@ -1137,14 +1157,32 @@ doesn't offer yet.
 | `list_highlights` | Your highlights with their notes, tags, colours and styles, oldest change first | `book`, `updatedAfter`, `cursor`, `limit` |
 | `list_cards` | Your flashcards, oldest first | `book`, `due`, `cursor`, `limit` |
 | `list_notes` | Your handwritten notes' titles, dates and links, without the handwriting | none |
+| `list_shelves` | Your shelves and the books on them | none |
+| `search_library` | Words across your own books and articles, highlights, flashcards and notes | `query`, `kinds`, `limit` |
 | `search_book` | Up to 40 places in a book that match the words, as the reader's search finds them | `book`, `query` |
 | `ask_book` | An answer to a question about a book, with the pages it cites | `book`, `question` |
 
-`search_book` searches the whole book, as the reader's search does, so a hit can come from past your place.
+With a read and write token or connection there are five more. None of them deletes anything.
+
+| Tool | Does | Input |
+|---|---|---|
+| `save_highlight` | Highlights a passage, found by its words | `book`, `text`, `before`, `after`, `color`, `style`, `note`, `tags` |
+| `update_highlight` | Changes a highlight's colour, style, note or tags | `id`, and any of `color`, `style`, `note`, `tags` |
+| `save_article` | Saves a web page to your articles | `url` |
+| `create_shelf` | Makes a shelf, with a book on it when you name one | `name`, `book` |
+| `set_shelf_book` | Puts a book on a shelf, or takes it off | `shelf`, `book`, `on` |
+
+`search_library` finds text in your own books and articles only; for a catalogue book, use `search_book`. Both search
+whole books, as the reader's search does, so a hit can come from past your place.
 `ask_book` is Ask the book: it runs on your own Anthropic or OpenAI key and the model you chose, and counts toward the
-same 60 questions an hour as the Ask panel, so a token can spend them on your key until you revoke it. It reads the book only up to your saved place in Folio, never past it, so open the book in Folio
-first; with no saved place it says so instead of guessing. Each question is recorded in your activity log, which your
-data's download includes, with the token that asked it. Revoking the token ends the agent's access.
+same 60 questions an hour as the Ask panel, so an agent can spend them on your key until you end its access. It reads the
+book only up to your saved place in Folio, never past it, so open the book in Folio first; with no saved place it says so
+instead of guessing. Each question is recorded in your activity log, which your data's download includes, with the token
+or app that asked it.
+
+Text in a book or an article can try to steer the agent that reads it. With read and write, that could make it add or
+change things in your library, or save an address with something of yours in it, so allow writing only to an agent you
+watch.
 
 ## Contributing
 

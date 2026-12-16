@@ -369,6 +369,7 @@ describe('savedNoticeFor', () => {
     expect(savedNoticeFor('passkey-removed')).toBeNull()
     expect(savedNoticeFor('token-revoked')).toBeNull()
     expect(savedNoticeFor('opds-key-revoked')).toBeNull()
+    expect(savedNoticeFor('app-disconnected')).toBeNull()
     expect(savedNoticeFor('sso-linked')).toBeNull()
     expect(savedNoticeFor('sso-unlinked')).toBeNull()
     expect(savedNoticeFor(undefined)).toBeNull()

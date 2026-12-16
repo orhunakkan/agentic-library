@@ -83,9 +83,10 @@ function questions(sourceUrl: string | null): { key: string; question: MessageDe
           Yes, through Folio’s API. Make an access token on your account page, and a script, an app or an AI agent can
           read your books, reading progress, highlights, notes and flashcards with it. An agent such as Claude Code can
           also connect to Folio’s MCP server at {mcpPath} with the token, to search your books and ask about them on
-          your own AI key, only up to your place. With a read and write token, the API can also add, change and delete
-          highlights, saved articles and shelves. A read-only token can’t change anything, and you can revoke a token at
-          any time.
+          your own AI key, only up to your place. Claude can connect by signing in, with no token: add a custom
+          connector with that address, and choose what it may do. With a read and write token, the API can also add,
+          change and delete highlights, saved articles and shelves. A read-only token can’t change anything, and you can
+          revoke a token or disconnect an app at any time.
         </Trans>
       ),
     },

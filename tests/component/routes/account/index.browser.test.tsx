@@ -51,6 +51,7 @@ const ACCOUNT: AccountAnswer = {
   sso: null,
   sessions: [THIS_DEVICE],
   accessTokens: [],
+  apps: { url: 'https://folio.example/api/mcp', connected: [] },
   opds: { url: 'https://folio.example/opds', syncUrl: 'https://folio.example/koreader', keys: [] },
   storage: {
     bookCount: 2,
@@ -298,7 +299,36 @@ describe('the account page’s notices', () => {
     await expect.element(section('Access tokens').getByRole('button', { name: 'Make a token' })).toBeVisible()
   })
 
-  it('has the E-readers (OPDS) section after Access tokens, with the address and the reader’s keys', async () => {
+  it('has the Connected apps section after Access tokens, with the address and the reader’s apps', async () => {
+    await openAccount('', {
+      apps: {
+        url: 'https://folio.example/api/mcp',
+        connected: [
+          {
+            id: '0b6d5c3e-9f1a-4c2b-8d7e-6a5b4c3d2e1f',
+            name: 'Claude',
+            host: 'claude.ai',
+            scope: 'read',
+            connectedAt: '2026-12-16T09:00:00Z',
+            lastUsedAt: null,
+          },
+        ],
+      },
+    })
+    const apps = section('Connected apps')
+    await expect.element(apps.getByTestId('connected-apps-url')).toHaveTextContent('https://folio.example/api/mcp')
+    await expect.element(apps.getByTestId('connected-app')).toMatchTextContent(/claude\.ai/)
+    const ids = [...document.querySelectorAll('section[id]')].map((element) => element.id)
+    expect(ids.indexOf('connected-apps')).toBe(ids.indexOf('access-tokens') + 1)
+  })
+
+  it('says an app was disconnected in its section, not at the top', async () => {
+    await openAccount('?status=app-disconnected')
+    await expect.element(section('Connected apps').getByRole('status')).toHaveTextContent('App disconnected.')
+    expect(page.getByTestId('account-saved').query()).toBeNull()
+  })
+
+  it('has the E-readers (OPDS) section after Connected apps, with the address and the reader’s keys', async () => {
     await openAccount('', {
       opds: {
         url: 'https://folio.example/opds',
@@ -318,7 +348,7 @@ describe('the account page’s notices', () => {
     await expect.element(readers).toBeVisible()
     expect(readers.element().id).toBe('e-readers')
     const ids = [...document.querySelectorAll('section[id]')].map((element) => element.id)
-    expect(ids.indexOf('e-readers')).toBe(ids.indexOf('access-tokens') + 1)
+    expect(ids.indexOf('e-readers')).toBe(ids.indexOf('connected-apps') + 1)
     await expect.element(readers.getByTestId('opds-url')).toHaveTextContent('https://folio.example/opds')
     await expect.element(readers.getByTestId('opds-username')).toHaveTextContent('ada')
     await expect.element(readers.getByTestId('opds-key')).toMatchTextContent(/Kobo/)
@@ -589,6 +619,19 @@ const FULL: Partial<AccountAnswer> = {
       scope: 'write',
     },
   ],
+  apps: {
+    url: 'https://ƒóļíó.éxámƥļé/api/mcp',
+    connected: [
+      {
+        id: '5b6d5c3e-9f1a-4c2b-8d7e-6a5b4c3d2e1f',
+        name: 'Áƥƥ',
+        host: 'áƥƥ.éxámƥļé',
+        scope: 'write',
+        connectedAt: '2026-03-01T09:00:00Z',
+        lastUsedAt: '2026-03-14T12:00:00Z',
+      },
+    ],
+  },
   opds: {
     url: 'https://ƒóļíó.éxámƥļé/opds',
     syncUrl: 'https://ƒóļíó.éxámƥļé/koreader',
@@ -709,6 +752,8 @@ const NAMES = [
   'https',
   'folio',
   'example',
+  'api',
+  'mcp',
   'opds',
   'koreader',
 ]

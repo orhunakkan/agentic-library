@@ -117,6 +117,7 @@ describe.each([
       .toMatchTextContent('On Android, the installed app is in the share menu, for links and book files.')
     await expect.element(tile('Read and listen offline')).toMatchTextContent('a GitHub repository you’ve added')
     await expect.element(tile('Read and listen offline')).toMatchTextContent('an audiobook')
+    await expect.element(tile('Connect an AI agent')).toMatchTextContent('Claude can sign in to Folio')
     await expect.element(tile('Connect an AI agent')).toMatchTextContent('access token')
     await expect.element(tile('Connect an AI agent')).toMatchTextContent('only up to your place')
     await expect.element(tile('Send highlights to Readwise')).toMatchTextContent('Obsidian, Notion and others')
@@ -150,6 +151,7 @@ describe.each([
     await expect.element(answer).toMatchTextContent('change and delete highlights, saved articles and shelves')
     await expect.element(answer).toMatchTextContent('Folio’s MCP server at /api/mcp')
     await expect.element(answer).toMatchTextContent('on your own AI key, only up to your place')
+    await expect.element(answer).toMatchTextContent('Claude can connect by signing in, with no token')
   })
 
   it('answers whether highlights can go to Readwise, and on to other apps', async () => {

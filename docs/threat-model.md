@@ -9,7 +9,7 @@ tracks it. [docs/data-inventory.md](data-inventory.md) lists the data itself. To
 ## Assets
 
 - **Accounts**: usernames, password hashes, two-step sign-in secrets, sessions, passkeys, access tokens, e-reader keys,
-  roles. An admin account reaches every other account's metadata and can delete accounts.
+  connected apps, roles. An admin account reaches every other account's metadata and can delete accounts.
 - **Books**: readers' private books, articles and their pictures, kept in Postgres.
 - **Readers' AI keys**: Anthropic, OpenAI, ElevenLabs and endpoint keys, which cost the reader money if stolen.
 - **Notes**: highlights, notes, journals, Ask conversations, flashcards: what a reader thinks, which they'd least want
@@ -47,7 +47,7 @@ tracks it. [docs/data-inventory.md](data-inventory.md) lists the data itself. To
   (`isSameOrigin`, `src/server/security.ts`), on the cookie routes in `src/server/signed-in.ts` and the account,
   sign-up, email, passkey, single sign-on and two-step code forms. Server functions only read.
 - **Headers.** CSP with a script nonce, `object-src 'none'` and `frame-ancestors 'none'`, enforced in production; HSTS,
-  `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, COOP. `src/server/security-headers.ts`,
+  `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, and COOP but on the pages of an app's sign-in (below). `src/server/security-headers.ts`,
   applied in `src/start.ts` and `scripts/serve.ts`. Private pages are `Cache-Control: private, no-store`
   (`src/server/private-pages.ts`).
 - **Book content.** Imports are parsed in the browser into typed blocks; the server checks every block and renders the
@@ -80,12 +80,12 @@ sign-on, or after a password reset, which clears the failures (wrong two-step co
 Accepted: two-step sign-in has limits of its own.
 
 - It guards the password only. A passkey is two factors already, and single sign-on relies on its provider's. An
-  e-reader key or access token made earlier keeps working without a code.
+  e-reader key, access token or connected app made earlier keeps working without a code.
 - Someone with the password and many addresses gets about 40 codes an hour before the username's ceiling, a chance of
   about 1 in 8,000 an hour. Each shows in the activity log, as does a right password with no code
   (`login.code_required`).
 - A phishing page can ask for a code and use it at once, as with any TOTP. A passkey can't be phished that way.
-- A signed-in session with the password can still add a passkey or make a token without a code.
+- A signed-in session with the password can still add a passkey, make a token or connect an app without a code.
 - An admin's password reset turns it off: that is the way back from a lost phone and lost codes, so an admin can get
   into an account either way. The emailed reset link leaves it on, so reading someone's email isn't enough.
 - Recovery codes are 50 random bits kept as plain SHA-256. Someone with the database could search for one, and would
@@ -183,14 +183,44 @@ the port carried, so the most it can do is leave a run waiting until its time is
 
 | | Threat | In place |
 | --- | --- | --- |
-| S | Using it with a browser's session | Bearer tokens only; the cookie is refused, and so is a foreign `Origin` (`src/server/mcp/handler.ts`) |
-| E | An agent changing or deleting data | All 8 tools only read (`src/server/mcp/tools.ts`), behind the `read` scope |
-| D | Running up the reader's AI bill | `ask_book` counts toward the reader's 60 questions an hour, kept in Postgres, and is logged as a question with the token that asked |
-| D | Large requests | Bodies capped at 64 KB, batches refused, each call counted as an API read |
+| S | Using it with a browser's session, or from another site's page | Bearer tokens only: the cookie is refused, and no CORS header is sent. An `Origin` other than Folio's, claude.ai's and claude.com's is refused, which stops DNS rebinding too, as such a page sends its own (`src/server/mcp/handler.ts`) |
+| E | An agent changing data it was only let read | The write tools are registered only for a `write` token or connection (`src/server/mcp/tools.ts`), so a read one can't call them |
+| T | Text in a book or article steering an agent that can write | No tool deletes. The most it can do is add or edit: highlights, articles and shelves, each bounded by the account's limits and 600 writes an hour, in the same functions the API uses (`src/server/mcp/write-tools.ts`). Changing a highlight replaces its note, and taking a book off a shelf leaves it in the library |
+| I | That text having the agent save an article whose address carries the reader's data to its own site | `save_article` goes through the address guard, so only to the public web, and its description tells the agent never to put the reader's data in an address. Nothing can tell such an address from an ordinary one, so see Accepted |
+| D | Running up the reader's AI bill | `ask_book` counts toward the reader's 60 questions an hour, kept in Postgres, and is logged as a question with the token or app that asked |
+| D | Large requests, or a search over a huge library | Bodies capped at 64 KB, batches refused, each call counted as an API read. The text search is stopped after 2 s, and one call's searches use one connection at a time (`src/server/mcp/search.ts`) |
 
-Accepted: a book's text reaches the model, so a book can try to steer the answer (prompt injection); the tools can't
-write, so the most it can do is mislead the reader. Any read token can spend the reader's key, up to the hourly limit;
-the reader chooses what to give it.
+Accepted: a book's text reaches the model, so it can try to steer it (prompt injection). An agent that may read can be
+led to mislead the reader, and one that may write to add or edit, or to send some of what it has read to a site in an
+article's address. Read only is the choice the page offers first, articles saved are in the activity log with
+`via: mcp`, and the README says what allowing writing risks. Any read token or connection can spend the reader's key, up
+to the hourly limit; the reader chooses what to give it.
+
+### Connecting an app (OAuth)
+
+Folio is the authorization server for its own MCP endpoint and nothing else (`src/server/oauth/`). An app sends the
+reader to `/oauth/authorize`, and exchanges the code it gets back at `/oauth/token`.
+
+| | Threat | In place |
+| --- | --- | --- |
+| S | A lookalike app asking to be let in | An app is known by the https address of its document, and the page leads with that host; the name beside it is said to be only what it calls itself, with control and text-turning characters removed. The page names the account and the host the reader goes back to, and warns when that is their own computer, where any program can listen (`src/server/oauth/client-document.ts`, `ConsentPage.tsx`) |
+| S | The reader being sent on to an address the app doesn't own | Only to one its document lists, exactly, but for the port on `localhost` and `127.0.0.1`. An untrusted app or address shows an error and never redirects, so `/oauth/authorize` is no open redirect |
+| S | A stolen code | It lasts 2 minutes, works once, and only with the PKCE verifier (S256 required) its app kept. Used twice, it ends the connection and its tokens |
+| S | A stolen access or refresh token | 32 random bytes, stored as SHA-256. An access token lasts an hour and works only at `/api/mcp`. A refresh token is replaced each time it is used; one used more than a minute after that ends the connection, whoever sends it. Both end at once with a disconnection, a password change or reset, signing out everywhere or disabling the account (`src/server/oauth/store.ts`) |
+| E | A stolen session letting an app in, which outlasts it | Allow takes the password, through the sign-in limits, or a fresh confirmation at the single sign-on provider, which is used up. Each connection made or ended is in the activity log, with its app's host |
+| T | Another site allowing an app with the reader's cookie, or framing the page | The form checks `Origin`; `X-Frame-Options: DENY` and `frame-ancestors 'none'` |
+| T | An app's `state`, or who answered, changed on the way | The query is kept as it came, through signing in and the form. The answer names Folio (`iss`, RFC 9207), so an app that uses several servers can't mix them up |
+| E | The document's address reaching into the server's network | The guarded fetch, with private addresses refused whatever the server allows elsewhere, names asked of public DNS, no redirects, 5 KB and 5 s. Only a signed-in reader's request fetches one, 30 in 15 minutes (`src/server/oauth/client-document.ts`) |
+| D | Filling the tables | Rows are made only for a reader who gave their password, 20 connections each; nothing registers an app. The hourly sweep deletes expired tokens and the connections left with none |
+
+Accepted:
+
+- Any app with a valid document may ask. The reader decides, by its host.
+- The pages of the sign-in (`/oauth/authorize`, `/login`, `/login-code`, `/oidc/start`, `/oidc/callback`) are sent with
+  `Cross-Origin-Opener-Policy: unsafe-none`, as Claude opens them in a popup and would otherwise see it as closed. A page
+  that opens one can tell that it is open and send it elsewhere, but not read or frame it.
+- Someone holding an old refresh token can end the connection by using it. That costs the reader a new sign-in.
+- Failed token requests aren't limited: each would have to guess 256 bits, and Claude's readers share its addresses.
 
 ### Single sign-on (OIDC)
 
@@ -207,8 +237,9 @@ matches it, so the provider's checks on addresses are trusted for members.
 
 ## Accepted, across the app
 
-- **The CSP allows `https:` images, `'unsafe-inline'` styles, and with single sign-on `https:` form targets.** Saved
-  articles show pictures from their own sites, and the provider's sign-in page is wherever the operator points it.
+- **The CSP allows `https:` images, `'unsafe-inline'` styles, and with single sign-on, or on the page that connects an
+  app, `https:` form targets.** Saved articles show pictures from their own sites, and the provider's sign-in page and
+  the apps are wherever they are.
   Scripts still need the nonce.
 - **The KEK can be an environment variable.** `.env.example` describes the systemd credential, which keeps it out of the
   environment; `KEK` is for Docker and development.

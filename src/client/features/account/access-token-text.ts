@@ -4,7 +4,7 @@ import { MAX_ACCESS_TOKENS } from '~/shared/access-tokens/limits'
 import { formatShortDate } from '~/shared/i18n/intl-format'
 import { FAILED_MESSAGE, WRONG_PASSWORD_MESSAGE } from './account-messages'
 
-export const ACCESS_TOKENS_INTRO = msg`Access tokens let a script, an app or an AI agent read your library through Folio’s API. An AI agent can also connect to Folio’s MCP server, at /api/mcp on this site, to read your library and ask about your books on your own AI key. A read and write token can also add, change and delete your highlights, saved articles and shelves. A read-only token can’t change anything. Changing your password or signing out everywhere else ends them all.`
+export const ACCESS_TOKENS_INTRO = msg`Access tokens let a script, an app or an AI agent read your library through Folio’s API. An AI agent can also connect to Folio’s MCP server, at /api/mcp on this site, to read your library and ask about your books on your own AI key. Claude can connect by signing in instead, with no token: see Connected apps below. A read and write token can also add, change and delete your highlights, saved articles and shelves. A read-only token can’t change anything. Changing your password or signing out everywhere else ends them all.`
 
 export const SHOWN_ONCE = msg`Copy it now. Folio won’t show it again.`
 

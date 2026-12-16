@@ -257,6 +257,13 @@ function PrivacyPage() {
           </li>
           <li>
             <Trans>
+              the apps you connect by signing in, such as Claude, with the address and name each goes by, whether it can
+              only read or also change things, and when you connected it and it was last used, never its tokens, until
+              you disconnect it, it goes 30 days unused, or you change your password or sign out everywhere;
+            </Trans>
+          </li>
+          <li>
+            <Trans>
               the e-reader keys you make, with the name you gave each, when it was made and last used, never the key
               itself. A key can list your own books and articles and download them as EPUB files, and sync your reading
               place with KOReader, until you revoke it, it goes 180 days unused, or you change your password or sign out
@@ -455,6 +462,17 @@ function PrivacyPage() {
             the token, then each new or changed one shortly after. Readwise’s own terms then apply. Folio keeps how many
             it has sent and when, which is in your data’s download. Removing the token stops it; highlights already sent
             stay in Readwise until you delete them there.
+          </Trans>
+        </p>
+        <p>
+          <Trans>
+            If you connect an app such as Claude, or give an AI agent an access token, what it asks Folio for goes to
+            the company that runs the app: your books’ titles and places, passages it finds by searching, your
+            highlights, notes’ titles and the handwriting read from them, flashcards and shelves, and the answers to
+            questions it asks about a book. It gets only what it asks for while you use it, and that company’s own terms
+            then apply. If you let it write, it can also save and change highlights, save articles, and make and fill
+            shelves. Disconnecting it on your account page stops it; what it has already received stays with that
+            company.
           </Trans>
         </p>
         <p>

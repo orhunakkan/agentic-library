@@ -75,6 +75,8 @@ import { mailAvailable } from './mail/mail.ts'
 import { myBooksMail } from './mail-in/actions.ts'
 import { loadNewNote, loadNoteEditor, loadNotesList, newNoteInput, noteIdInput } from './notes/page.ts'
 import { bookNoteLinksState } from './notes/read-links.ts'
+import { clientHost, listApps } from './oauth/store.ts'
+import { mcpResource } from './oauth/token.ts'
 import { identitiesOf } from './oidc/store.ts'
 import { signInSso, ssoView } from './oidc/view.ts'
 import { listOpdsKeys } from './opds/keys.ts'
@@ -122,17 +124,19 @@ async function requireSession(next: string) {
 
 export const getAccountPage = createServerFn({ method: 'GET' }).handler(async () => {
   const { session, tokenHash } = await requireSession('/account')
-  const [user, confirmed, sessions, email, passkeys, accessTokens, identities, opdsKeys, locale] = await Promise.all([
-    findUserById(getDb(), session.userId),
-    isReauthenticated(getDb(), tokenHash),
-    listSessions(getDb(), session.userId, tokenHash),
-    emailSection(session.userId),
-    listPasskeys(getDb(), session.userId),
-    listAccessTokens(getDb(), session.userId),
-    identitiesOf(getDb(), session.userId),
-    listOpdsKeys(getDb(), session.userId),
-    getUserLocale(getDb(), session.userId),
-  ])
+  const [user, confirmed, sessions, email, passkeys, accessTokens, identities, opdsKeys, apps, locale] =
+    await Promise.all([
+      findUserById(getDb(), session.userId),
+      isReauthenticated(getDb(), tokenHash),
+      listSessions(getDb(), session.userId, tokenHash),
+      emailSection(session.userId),
+      listPasskeys(getDb(), session.userId),
+      listAccessTokens(getDb(), session.userId),
+      identitiesOf(getDb(), session.userId),
+      listOpdsKeys(getDb(), session.userId),
+      listApps(getDb(), session.userId),
+      getUserLocale(getDb(), session.userId),
+    ])
   return {
     username: session.username,
     role: session.role,
@@ -165,6 +169,18 @@ export const getAccountPage = createServerFn({ method: 'GET' }).handler(async ()
       lastSeenAt: sessionInfo.lastSeenAt.toISOString(),
     })),
     accessTokens: accessTokens.map((t) => toAccessTokenView(t)),
+    /** The MCP server's address, to add to an app, and the apps the reader let in to it by signing in. */
+    apps: {
+      url: mcpResource(),
+      connected: apps.map(({ id, name, clientId, scope, connectedAt, lastUsedAt }) => ({
+        id,
+        name,
+        host: clientHost(clientId),
+        scope,
+        connectedAt: connectedAt.toISOString(),
+        lastUsedAt: lastUsedAt?.toISOString() ?? null,
+      })),
+    },
     /**
      * The OPDS catalogue's address, KOReader's progress sync server, and the reader's e-reader keys by name and dates,
      * each saying whether progress sync takes it.

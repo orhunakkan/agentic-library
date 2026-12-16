@@ -18,6 +18,7 @@ import {
   savedNoticeFor,
 } from '~/client/features/account/account-messages'
 import { type Confirmation, ConfirmFirst } from '~/client/features/account/ConfirmFirst'
+import { ConnectedAppsSection } from '~/client/features/account/ConnectedAppsSection'
 import { LanguageSection } from '~/client/features/account/LanguageSection'
 import { OpdsSection } from '~/client/features/account/OpdsSection'
 import { SsoSection } from '~/client/features/account/SsoSection'
@@ -143,6 +144,12 @@ function AccountScreen() {
         username={account.username}
         tokens={account.accessTokens}
         revoked={status === 'token-revoked'}
+      />
+
+      <ConnectedAppsSection
+        url={account.apps.url}
+        apps={account.apps.connected}
+        ended={status === 'app-disconnected'}
       />
 
       <OpdsSection

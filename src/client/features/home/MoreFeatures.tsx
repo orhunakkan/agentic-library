@@ -57,7 +57,7 @@ const TILES: readonly Tile[] = [
     icon: Bot,
     hue: 'pink',
     title: msg`Connect an AI agent`,
-    text: msg`Give an agent such as Claude Code an access token, and it reads your library over MCP and asks about a book only up to your place.`,
+    text: msg`Claude can sign in to Folio, and another agent can use an access token. It searches your library over MCP, asks about a book only up to your place, and saves highlights if you let it.`,
   },
   {
     icon: Send,

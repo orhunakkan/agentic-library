@@ -341,6 +341,18 @@ describe('Privacy', () => {
     await expect.element(tokens).toMatchTextContent('Revoking the token ends it')
   })
 
+  it('says what a connected app’s company receives, what Folio keeps of it, and how it ends', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    /** Plain text in a part, with no role or name of its own to check. */
+    const kept = main.getByText(/the apps you connect by signing in/)
+    await expect.element(kept).toMatchTextContent('never its tokens')
+    await expect.element(kept).toMatchTextContent('30 days unused')
+    const sent = main.getByText(/If you connect an app such as Claude/)
+    await expect.element(sent).toMatchTextContent('goes to the company that runs the app')
+    await expect.element(sent).toMatchTextContent('that company’s own terms then apply')
+    await expect.element(sent).toMatchTextContent('Disconnecting it on your account page stops it')
+  })
+
   it('says what goes to Readwise with a saved token, that its terms then apply, and what removing it does', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
     /** Plain text in a part, with no role or name of its own to check. */

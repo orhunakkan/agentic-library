@@ -21,6 +21,7 @@ import {
   sweepAttempts,
   usernameLockedUntil,
 } from '~/server/login-attempts'
+import { findAppToken } from '~/server/oauth/store'
 import { identitiesOf, linkIdentity } from '~/server/oidc/store'
 import { hashPassword } from '~/server/passwords'
 import { API_KEY_LIMIT } from '~/server/rate-limit'
@@ -50,6 +51,7 @@ import { openAiKey, openAiStub, STUB_OPENAI_KEYS } from '../../stubs/openai-stub
 import { readwiseKey, readwiseStub, STUB_READWISE_KEYS } from '../../stubs/readwise-stub'
 import { databaseUrl } from '../../support/server/db'
 import { it, raw } from '../../support/server/db-test'
+import { connectedApp } from '../../support/server/oauth'
 import { spend } from '../../support/server/quota'
 import { viaProxy } from '../../support/server/requests'
 import { turnOnTwoStep } from '../../support/server/two-step'
@@ -984,6 +986,40 @@ describe('deleting your own account', () => {
     const [event] = await raw<{ user_id: string | null; detail: unknown }[]>`
       select user_id, detail from audit_events where event = 'user.deleted'`
     expect(event).toEqual({ user_id: null, detail: { username: 'leaver', role: 'member', via: 'account page' } })
+  })
+})
+
+describe('disconnecting an app', () => {
+  const disconnect = async (userId: number, app: string) =>
+    handleAccount(
+      new Request(`${origin}/account`, {
+        method: 'POST',
+        headers: {
+          origin,
+          cookie: await sessionCookie(db(), userId),
+          'content-type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({ intent: 'app-disconnect', app }),
+      }),
+    )
+  const BACK = '/account?status=app-disconnected#connected-apps'
+
+  it('ends the reader’s own connection at once, records it, and leaves another’s alone', async () => {
+    const reader = await newUser()
+    const other = await newUser('other')
+    const mine = await connectedApp(reader.id)
+    const theirs = await connectedApp(other.id)
+    for (const id of [theirs.id, 'nonsense', mine.id]) {
+      const response = await disconnect(reader.id, id)
+      expect([response.status, response.headers.get('location')]).toEqual([303, BACK])
+    }
+    expect(await findAppToken(db(), hashToken(mine.accessToken))).toBeNull()
+    expect(await findAppToken(db(), hashToken(theirs.accessToken))).not.toBeNull()
+    const events = await raw<{ user_id: string; detail: object }[]>`
+      select user_id, detail from audit_events where event = 'connected_app.removed'`
+    expect(events.map((event) => [Number(event.user_id), event.detail])).toEqual([
+      [reader.id, { id: mine.id, name: 'Claude', client: 'claude.ai', via: 'account page' }],
+    ])
   })
 })
 

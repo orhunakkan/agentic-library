@@ -15,6 +15,7 @@ export const ACCOUNT_STATUSES = [
   'passkey-removed',
   'token-revoked',
   'opds-key-revoked',
+  'app-disconnected',
   'welcome',
   'sso-linked',
   'sso-unlinked',
@@ -61,7 +62,7 @@ export const ACCOUNT_ERRORS = [
 export type AccountError = (typeof ACCOUNT_ERRORS)[number]
 
 export const ACCOUNT_STATUS_MESSAGES: Record<
-  Exclude<AccountStatus, 'welcome' | 'token-revoked' | 'opds-key-revoked'>,
+  Exclude<AccountStatus, 'welcome' | 'token-revoked' | 'opds-key-revoked' | 'app-disconnected'>,
   MessageDescriptor
 > = {
   'password-changed': msg`Password changed. Every other session has been signed out.`,
@@ -439,6 +440,7 @@ export const savedNoticeFor = (status: AccountStatus | undefined): keyof typeof 
   status !== 'welcome' &&
   status !== 'token-revoked' &&
   status !== 'opds-key-revoked' &&
+  status !== 'app-disconnected' &&
   !SAID_IN_SECTION.includes(status)
     ? status
     : null
