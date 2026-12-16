@@ -12,6 +12,7 @@ describe('privateHeaders', () => {
     for (const path of [
       '/login',
       '/login/',
+      '/login-code',
       '/logout',
       '/account',
       '/passkeys/challenge',

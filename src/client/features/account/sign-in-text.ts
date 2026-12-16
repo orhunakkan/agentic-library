@@ -45,7 +45,15 @@ export function signInFooter(mode: SignupMode, mail: boolean): SignInFooter {
 }
 
 const LOGIN_STATUSES = ['account-deleted', 'password-reset'] as const
-const LOGIN_ERRORS = ['invalid', 'unavailable', 'sso-unlinked', 'sso-failed', 'sso-not-allowed', 'sso-taken'] as const
+const LOGIN_ERRORS = [
+  'invalid',
+  'unavailable',
+  'expired',
+  'sso-unlinked',
+  'sso-failed',
+  'sso-not-allowed',
+  'sso-taken',
+] as const
 
 /** The sign-in page's query: where to go after, what went wrong, and what just happened. */
 export interface LoginSearch {
@@ -64,11 +72,17 @@ export const loginSearch = (search: Record<string, unknown>): LoginSearch => ({
 export const LOGIN_ERROR_MESSAGES: Record<NonNullable<LoginSearch['error']>, MessageDescriptor> = {
   invalid: msg`Username or password is incorrect.`,
   unavailable: UNAVAILABLE_MESSAGE,
+  expired: msg`That sign-in ran out, or had too many wrong codes. Sign in again.`,
   'sso-unlinked': msg`No Folio account is linked to that sign-in. Sign in with your password, then link it on your account page.`,
   'sso-failed': msg`Single sign-on didn’t work. Try again, or sign in another way.`,
   'sso-not-allowed': SSO_NOT_ALLOWED_MESSAGE,
   'sso-taken': SSO_TAKEN_MESSAGE,
 }
+
+/** The two-step code page's query: whether the code before was wrong. */
+export const loginCodeSearch = (search: Record<string, unknown>): { error?: 'wrong' } => ({
+  error: search.error === 'wrong' ? 'wrong' : undefined,
+})
 
 const FORGOT_ERRORS = ['invalid', 'limited', 'unavailable'] as const
 

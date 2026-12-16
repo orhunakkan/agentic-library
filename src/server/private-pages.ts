@@ -1,7 +1,8 @@
 import { hasPrivateSlugPrefix } from '../shared/content/book-slug.ts'
 import { withHeaders } from './security-headers.ts'
 
-const PRIVATE_PATH = /^\/(login|logout|account|passkeys|api|confirm-email|forgot-password|reset-password|signup)(\/|$)/
+const PRIVATE_PATH =
+  /^\/(login|login-code|logout|account|passkeys|api|confirm-email|forgot-password|reset-password|signup)(\/|$)/
 const BOOK_PATH = /^\/(?:read|offline)\/([^/]+)/
 const TOKEN_PATH = /^\/(confirm-email|forgot-password|reset-password|signup)\/?$/
 const SESSION_COOKIE = /(^|;\s*)(__Host-session|session)=/

@@ -38,6 +38,25 @@ exports[`the sign-in page’s text > reads in English as it did before translati
 }
 `;
 
+exports[`the sign-in page’s text > reads in English as it did before translation: after the error expired 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Sign in",
+    "Reading and listening need no account. Signing in opens your account settings and API keys.",
+    "That sign-in ran out, or had too many wrong codes. Sign in again.",
+    "Username",
+    "Password",
+    "Forgot your password?",
+    "Sign in",
+    "or",
+    "Sign in with a passkey",
+    "New to Folio? Create an account",
+  ],
+  "title": "Sign in | Folio",
+}
+`;
+
 exports[`the sign-in page’s text > reads in English as it did before translation: after the error invalid 1`] = `
 {
   "text": [

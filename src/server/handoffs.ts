@@ -11,6 +11,8 @@ export const HANDOFFS = {
   'article-fetch': { maxAgeMs: 30 * 60_000, keep: 10 },
   /** An Open Library search's ISBN and years, waiting for Apply (`book-details/actions.ts`). */
   'book-search': { maxAgeMs: 60 * 60_000, keep: 1 },
+  /** A sign-in whose password was right, waiting for its two-step code (`totp/sign-in-code.ts`). */
+  'sign-in-code': { maxAgeMs: 5 * 60_000, keep: 1 },
 } satisfies Record<string, { maxAgeMs: number; keep: number }>
 
 export type HandoffKind = keyof typeof HANDOFFS
@@ -58,6 +60,28 @@ export async function takeUp(db: Db, userId: number, kind: HandoffKind, token: s
     returning value, at`
   const row = rows[0]
   return row && row.at > since(kind, now) ? row.value : null
+}
+
+/**
+ * As `takeUp`, for a request no session names the reader of: the token alone finds it, so it must reach only the
+ * reader's own browser. Answers whose it was too.
+ */
+export async function takeUpByToken(
+  db: Db,
+  kind: HandoffKind,
+  token: string,
+  now = new Date(),
+): Promise<{ userId: number; value: unknown } | null> {
+  if (!isUuid(token)) return null
+  const [row] = await db<{ user_id: string; value: unknown; at: Date }[]>`
+    delete from handoffs where kind = ${kind} and token = ${token}
+    returning user_id, value, at`
+  return row && row.at > since(kind, now) ? { userId: Number(row.user_id), value: row.value } : null
+}
+
+/** Deletes everything of one kind a reader has waiting. */
+export async function dropHandoffs(db: Db, userId: number, kind: HandoffKind): Promise<void> {
+  await db`delete from handoffs where user_id = ${userId} and kind = ${kind}`
 }
 
 /** Deletes what has outlived every kind. */

@@ -30,6 +30,7 @@ import {
 import { brokenPool } from '../../../support/server/broken-db'
 import { it, raw } from '../../../support/server/db-test'
 import { viaProxy } from '../../../support/server/requests'
+import { turnOnTwoStep } from '../../../support/server/two-step'
 
 const config = getConfig()
 const origin = config.appOrigin
@@ -207,6 +208,15 @@ describe('signing in', () => {
     expect(await events('login.succeeded')).toEqual([{ userId: ann.id, detail: { via: 'oidc' } }])
     expect((await findIdentity(getDb(), STUB_ISSUER, 'sub-1'))?.lastUsedAt).toBeInstanceOf(Date)
     expect(await raw`select succeeded from login_attempts`).toEqual([{ succeeded: true }])
+  })
+
+  it('asks for no code from an account with two-step sign-in on', async () => {
+    const ann = await linked()
+    await turnOnTwoStep(getDb(), ann.id)
+    const trip = await toProvider({ intent: 'sign-in', next: '/library/1' })
+    const response = await callback(trip.query, trip.stateCookie)
+    expect(response.headers.get('location')).toBe('/library/1')
+    expect(setCookie(response, sessionName)).toBeDefined()
   })
 
   it('works with a confidential client, which authenticates with its secret', async () => {

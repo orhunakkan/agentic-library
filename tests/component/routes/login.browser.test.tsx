@@ -227,7 +227,7 @@ const STATES: [string, string, SignInAvailable][] = [
   ['with no sign-up, with mail', '', { ...OPEN, signup: 'off' }],
   ['with no sign-up, without mail', '', { ...OPEN, mail: false, signup: 'off' }],
   ['without a database', '', { ...OPEN, signIn: false }],
-  ...['invalid', 'unavailable', 'sso-unlinked', 'sso-failed', 'sso-not-allowed', 'sso-taken'].map(
+  ...['invalid', 'unavailable', 'expired', 'sso-unlinked', 'sso-failed', 'sso-not-allowed', 'sso-taken'].map(
     (error): [string, string, SignInAvailable] => [`after the error ${error}`, `?error=${error}`, OPEN],
   ),
   ['after deleting the account', '?status=account-deleted', OPEN],

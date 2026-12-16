@@ -1309,6 +1309,7 @@ msgstr "Access tokens let a script, an app or an AI agent read your library thro
 #: src/routes/account/users/index.tsx
 #: src/routes/confirm-email.tsx
 #: src/routes/forgot-password.tsx
+#: src/routes/login-code.tsx
 #: src/routes/login.tsx
 #: src/routes/reset-password.tsx
 #: src/routes/signup.tsx
@@ -2049,6 +2050,7 @@ msgid "Back to notes"
 msgstr "Back to notes"
 
 #: src/routes/forgot-password.tsx
+#: src/routes/login-code.tsx
 msgid "Back to sign in"
 msgstr "Back to sign in"
 
@@ -2777,6 +2779,7 @@ msgstr "Close the panel"
 #: src/client/features/github-repos/RepoViewer.tsx
 #: src/client/features/import/pdf-reading.ts
 #: src/client/features/run-code/RunDialog.tsx
+#: src/routes/login-code.tsx
 msgid "Code"
 msgstr "Code"
 
@@ -4089,6 +4092,10 @@ msgstr "Enter the speech model as your endpoint names it, in at most 200 charact
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "Enter whole numbers: up to {books} books and {hours} hours."
 msgstr "Enter whole numbers: up to {books} books and {hours} hours."
+
+#: src/routes/login-code.tsx
+msgid "Enter your code"
+msgstr "Enter your code"
 
 #: src/client/features/account/sign-in-text.ts
 msgid "Enter your username or email address."
@@ -6502,6 +6509,10 @@ msgstr "No open invites."
 #: src/client/features/passkeys/PasskeysSection.tsx
 msgid "No passkeys yet."
 msgstr "No passkeys yet."
+
+#: src/routes/login-code.tsx
+msgid "No phone? Use a recovery code instead: type it in the same field. Without either, ask the site’s owner to reset your password, which also turns two-step sign-in off."
+msgstr "No phone? Use a recovery code instead: type it in the same field. Without either, ask the site’s owner to reset your password, which also turns two-step sign-in off."
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "No repository is downloaded on this device."
@@ -8974,6 +8985,7 @@ msgstr "Shown only this once. Send it to them privately; they can change it on t
 #: src/client/features/run-code/RunDialog.tsx
 #: src/client/features/xray/XrayTab.tsx
 #: src/routes/confirm-email.tsx
+#: src/routes/login-code.tsx
 #: src/routes/login.tsx
 #: src/routes/signup.tsx
 msgid "Sign in"
@@ -9807,6 +9819,10 @@ msgstr "That shared file is no longer here. Share it again, or choose it below."
 #: src/client/features/shelves/shelf-list.ts
 msgid "That shelf was deleted on another device."
 msgstr "That shelf was deleted on another device."
+
+#: src/client/features/account/sign-in-text.ts
+msgid "That sign-in ran out, or had too many wrong codes. Sign in again."
+msgstr "That sign-in ran out, or had too many wrong codes. Sign in again."
 
 #: src/client/features/account/account-messages.ts
 msgid "That single sign-on account is already linked to another Folio account."
@@ -10954,6 +10970,10 @@ msgstr "Two-step sign-in is on."
 #: src/client/features/admin/DeleteUserDialog.tsx
 msgid "Type {username} to confirm"
 msgstr "Type {username} to confirm"
+
+#: src/routes/login-code.tsx
+msgid "Type the six-digit code your authenticator app shows for Folio."
+msgstr "Type the six-digit code your authenticator app shows for Folio."
 
 #: src/client/features/run-code/run-messages.ts
 msgid "Types aren’t checked here. They’re removed, and the code runs as JavaScript."

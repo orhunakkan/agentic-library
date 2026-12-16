@@ -27,6 +27,7 @@ import {
 } from '../../../shared/api/v1.ts'
 import { MAX_CREATE_BYTES, MAX_REVOKE_BYTES } from '../../access-tokens/actions.ts'
 import {
+  CODE_FIELD_MAX,
   DEFAULT_TOKEN_NAME,
   MAX_TOKEN_DAYS,
   PASSWORD_FIELD_MAX,
@@ -50,6 +51,13 @@ type Json = Record<string, unknown>
 const tokenCreateBodySchema = z.strictObject({
   username: z.string().max(USERNAME_FIELD_MAX),
   password: z.string().max(PASSWORD_FIELD_MAX),
+  code: z
+    .string()
+    .max(CODE_FIELD_MAX)
+    .optional()
+    .describe(
+      'For an account with two-step sign-in on: the six-digit code its authenticator app shows now, or an unused recovery code. Each works once. Ignored for any other account.',
+    ),
   name: z
     .string()
     .min(1)
@@ -330,7 +338,9 @@ function paths(): Json {
         responses: {
           201: answer('The new token.', 'ApiTokenCreated'),
           400: tokenRefusal('A body that isn’t the fields above: `invalid`.'),
-          401: tokenRefusal('A wrong username or password: `invalid_credentials`.'),
+          401: tokenRefusal(
+            'A wrong username, password or two-step code: `invalid_credentials`. The right password without the code the account needs: `code_required`.',
+          ),
           403: {
             description:
               'A request from another site’s page (an `Origin` other than Folio’s): `Forbidden`, as plain text.',

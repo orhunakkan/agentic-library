@@ -2,6 +2,7 @@ import '@tanstack/react-start/server-only'
 import { MAX_ACCESS_TOKENS } from '../../shared/access-tokens/limits.ts'
 import { recordEvent } from '../audit.ts'
 import type { Db, Pool } from '../db.ts'
+import { dropHandoffs } from '../handoffs.ts'
 import { endOpdsKeys } from '../opds/keys.ts'
 import { deleteUserSessions, SESSION_IDLE, type SessionUser } from '../sessions.ts'
 import type { Role } from '../users.ts'
@@ -155,6 +156,8 @@ export async function endUserAccess(
   const sessionsEnded = await deleteUserSessions(db, userId, keep)
   const tokens = await db<{ id: string }[]>`delete from access_tokens where user_id = ${userId} returning id`
   for (const { id } of tokens) await recordEvent(db, 'token.revoked', { userId, ip, detail: { id, via } })
+  /** And a sign-in with the old password, still waiting for its two-step code. */
+  await dropHandoffs(db, userId, 'sign-in-code')
   const opdsKeysEnded = await endOpdsKeys(db, userId, { via, ip })
   return { sessionsEnded, tokensEnded: tokens.length, opdsKeysEnded }
 }

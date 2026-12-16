@@ -216,10 +216,12 @@ export const apiTokenCreatedSchema = z.strictObject({
 
 export const apiTokenRevokedSchema = z.strictObject({ revoked: z.literal(true) })
 
-/** The refusals of the token endpoints, which also refuse a wrong password and an account at its most tokens. */
+/** The refusals of the token endpoints, which also refuse a wrong password or code, a password sent without the two-step
+ * code its account needs, and an account at its most tokens. */
 export const apiTokenErrorSchema = z.enum([
   'invalid',
   'invalid_credentials',
+  'code_required',
   'limited',
   'quota',
   'signed_out',

@@ -26,6 +26,7 @@ import { brokenPool } from '../../../support/server/broken-db'
 import { databaseUrl } from '../../../support/server/db'
 import { it, raw } from '../../../support/server/db-test'
 import { viaProxy } from '../../../support/server/requests'
+import { turnOnTwoStep } from '../../../support/server/two-step'
 
 vi.mock('~/server/db.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/db.ts')>()
@@ -133,6 +134,56 @@ describe('the shared sign-in check', () => {
     await finishSignIn(db, { attempt: check.attempt, userId: ann.id, ip: IP })
     expect(await events('login.succeeded')).toEqual([{}])
     expect((await raw`select 1 from login_attempts where succeeded`).count).toBe(1)
+  })
+})
+
+describe('making a token with two-step sign-in on', () => {
+  async function withTwoStep() {
+    const ann = await newUser()
+    const app = await turnOnTwoStep(getDb(), ann.id)
+    return app
+  }
+  const body = { username: 'ann', password: PASSWORD }
+
+  it('asks for a code when the password comes alone, and counts it as a failed sign-in', async () => {
+    await withTwoStep()
+    const response = await create(body)
+    expect([response.status, await response.json()]).toEqual([401, { error: 'code_required' }])
+    expect(await tokenRows()).toBe(0)
+    expect((await raw`select 1 from login_attempts where not succeeded`).count).toBe(1)
+  })
+
+  it('never says a code is needed for a wrong password', async () => {
+    await withTwoStep()
+    expect(await (await create({ ...body, password: 'not the password' })).json()).toEqual({
+      error: 'invalid_credentials',
+    })
+  })
+
+  it('makes one for the password and the app’s code, or a recovery code', async () => {
+    const app = await withTwoStep()
+    const response = await create({ ...body, code: app.code() })
+    expect(response.status).toBe(201)
+    expect((await create({ ...body, code: app.recoveryCodes[0] })).status).toBe(201)
+    expect((await raw`select 1 from login_attempts where not succeeded`).count).toBe(0)
+    expect(await events('login.succeeded')).toEqual([{ via: 'token' }, { via: 'token' }])
+  })
+
+  it('refuses a wrong or used code as a wrong password, and locks after five failures', async () => {
+    const app = await withTwoStep()
+    const code = app.code()
+    expect((await create({ ...body, code })).status).toBe(201)
+    const replayed = await create({ ...body, code })
+    expect([replayed.status, await replayed.json()]).toEqual([401, { error: 'invalid_credentials' }])
+    expect(await events('login.failed')).toEqual([{ username: 'ann', reason: 'wrong code', via: 'token' }])
+    for (let i = 0; i < 2; i++) await create({ ...body, code: '000000' })
+    expect((await create({ ...body, code: app.recoveryCodes[0] })).status).toBe(401)
+    expect(await tokenRows()).toBe(1)
+  })
+
+  it('ignores a code for an account without it', async () => {
+    await newUser()
+    expect((await create({ ...body, code: '000000' })).status).toBe(201)
   })
 })
 

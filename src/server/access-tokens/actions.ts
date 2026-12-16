@@ -9,8 +9,9 @@ import { readJsonOr } from '../json-body.ts'
 import { markSucceeded } from '../login-attempts.ts'
 import { logError } from '../redact.ts'
 import { hashToken, newAccessToken } from '../security.ts'
-import { checkSignIn, finishSignIn } from '../sign-in.ts'
+import { checkSignIn, checkSignInCode, finishSignIn, type SignInRefusal } from '../sign-in.ts'
 import { insufficientScope, signedInEndpoints } from '../signed-in.ts'
+import { twoStepOn } from '../totp/store.ts'
 import { normalizeUsername } from '../users.ts'
 import { isTokenId, parseAccountTokenCreate, parseTokenCreate, parseTokenRevoke, scopeCovers } from './input.ts'
 import {
@@ -37,6 +38,10 @@ function sweepSoon(db: Db): void {
 const tokens = signedInEndpoints<TokenProblem>({ via: 'api', scope: 'read', maxBytes: MAX_REVOKE_BYTES })
 const { fail } = tokens
 
+/** A sign-in refused: a blocked address is told so, and any other isn't told why. */
+const refused = (refusal: SignInRefusal) =>
+  refusal === 'ip blocked' ? fail(429, 'limited') : fail(401, 'invalid_credentials')
+
 export async function handleTokenCreate(request: Request): Promise<Response> {
   const origin = request.headers.get('origin')
   if (origin !== null && origin !== getConfig().appOrigin) return forbidden()
@@ -50,7 +55,20 @@ export async function handleTokenCreate(request: Request): Promise<Response> {
   try {
     const username = normalizeUsername(input.username).slice(0, 64)
     const check = await checkSignIn(db, { username, password: input.password, ip, via: 'token' })
-    if (!check.ok) return check.refusal === 'ip blocked' ? fail(429, 'limited') : fail(401, 'invalid_credentials')
+    if (!check.ok) return refused(check.refusal)
+    let { attempt } = check
+    if (await twoStepOn(db, check.user.id)) {
+      if (input.code === undefined) return fail(401, 'code_required')
+      const second = await checkSignInCode(db, {
+        user: check.user,
+        code: input.code,
+        passwordAttempt: attempt,
+        ip,
+        via: 'token',
+      })
+      if (!second.ok) return refused(second.refusal)
+      attempt = second.attempt
+    }
     const token = newAccessToken()
     const made = await createAccessToken(db, {
       userId: check.user.id,
@@ -62,10 +80,10 @@ export async function handleTokenCreate(request: Request): Promise<Response> {
       userAgent: request.headers.get('user-agent') ?? '',
     })
     if (made === 'quota') {
-      await markSucceeded(db, check.attempt)
+      await markSucceeded(db, attempt)
       return fail(409, 'quota', { max: MAX_ACCESS_TOKENS })
     }
-    await finishSignIn(db, { attempt: check.attempt, userId: check.user.id, ip, via: 'token' })
+    await finishSignIn(db, { attempt, userId: check.user.id, ip, via: 'token' })
     await recordEvent(db, 'token.created', {
       userId: check.user.id,
       ip,

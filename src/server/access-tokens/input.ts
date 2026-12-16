@@ -7,6 +7,7 @@ export const DEFAULT_TOKEN_NAME = 'Access token'
 export const MAX_TOKEN_DAYS = 30
 export const USERNAME_FIELD_MAX = 64
 export const PASSWORD_FIELD_MAX = 1024
+export const CODE_FIELD_MAX = 64
 
 /** What a token may do: `read` reaches the read endpoints, `write` those and the writes too. */
 export type TokenScope = 'read' | 'write'
@@ -30,6 +31,8 @@ export function parseAuthorization(value: string | null): Authorization {
 export interface TokenCreateInput {
   username: string
   password: string
+  /** The two-step code, when one was sent. */
+  code?: string
   name: string
   days: number
   scope: TokenScope
@@ -55,7 +58,7 @@ function tokenScope(value: unknown): TokenScope | null {
 }
 
 /** The fields both ways of making a token share: the current password, the name, the lifetime and the scope. */
-function tokenFields(value: Record<string, unknown>): Omit<TokenCreateInput, 'username'> | null {
+function tokenFields(value: Record<string, unknown>): Omit<TokenCreateInput, 'username' | 'code'> | null {
   const { password } = value
   if (typeof password !== 'string' || password.length > PASSWORD_FIELD_MAX) return null
   const name = tokenName(value.name)
@@ -66,15 +69,16 @@ function tokenFields(value: Record<string, unknown>): Omit<TokenCreateInput, 'us
 }
 
 export function parseTokenCreate(value: unknown): TokenCreateInput | null {
-  if (!isObject(value) || !only(value, ['username', 'password', 'name', 'expiresInDays', 'scope'])) return null
-  const { username } = value
+  if (!isObject(value) || !only(value, ['username', 'password', 'code', 'name', 'expiresInDays', 'scope'])) return null
+  const { username, code } = value
   if (typeof username !== 'string' || username.length > USERNAME_FIELD_MAX) return null
+  if (code !== undefined && (typeof code !== 'string' || code.length > CODE_FIELD_MAX)) return null
   const fields = tokenFields(value)
-  return fields && { username, ...fields }
+  return fields && { username, ...fields, ...(code === undefined ? {} : { code }) }
 }
 
 /** A token made on the account page: the reader is signed in, so it takes the current password and no username. */
-export function parseAccountTokenCreate(value: unknown): Omit<TokenCreateInput, 'username'> | null {
+export function parseAccountTokenCreate(value: unknown): Omit<TokenCreateInput, 'username' | 'code'> | null {
   if (!isObject(value) || !only(value, ['password', 'name', 'expiresInDays', 'scope'])) return null
   return tokenFields(value)
 }

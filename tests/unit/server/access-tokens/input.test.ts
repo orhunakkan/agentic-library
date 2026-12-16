@@ -101,6 +101,14 @@ describe('parseTokenCreate', () => {
       expect(parseTokenCreate({ ...base, expiresInDays }), String(expiresInDays)).toBeNull()
   })
 
+  it('takes a two-step code of up to 64 characters', () => {
+    expect(parseTokenCreate({ ...base, code: '081804' })?.code).toBe('081804')
+    expect(parseTokenCreate({ ...base, code: 'x'.repeat(64) })).not.toBeNull()
+    expect(parseTokenCreate(base)).not.toHaveProperty('code')
+    for (const code of [81804, null, ['081804'], 'x'.repeat(65)])
+      expect(parseTokenCreate({ ...base, code }), String(code)).toBeNull()
+  })
+
   it('refuses unknown fields, missing or non-string credentials, and an overlong password', () => {
     expect(parseTokenCreate({ ...base, scope: 'all' })).toBeNull()
     expect(parseTokenCreate({ username: 'ann' })).toBeNull()

@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, vi } from 'vitest'
+import { endUserAccess } from '~/server/access-tokens/store'
 import { handleAccount, handleLogin, handleLogout } from '~/server/account-actions'
 import { sessionCookieName } from '~/server/auth'
 import { getConfig } from '~/server/config'
@@ -9,10 +10,13 @@ import { hashPassword, PARAMS, verifyPassword } from '~/server/passwords'
 import { IP_LIMIT, USERNAME_CEILING, USERNAME_LIMIT } from '~/server/rate-limit'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession, findSession } from '~/server/sessions'
-import { createUser, findUserByUsername } from '~/server/users'
+import { handleSignInCode } from '~/server/totp/sign-in'
+import { beginSetup } from '~/server/totp/store'
+import { createUser, findUserByUsername, setDisabled } from '~/server/users'
 import { DEFAULT_AFTER_SIGN_IN } from '~/shared/lib/safe-next'
 import { it, raw } from '../../support/server/db-test'
 import { fromAddress, viaProxy } from '../../support/server/requests'
+import { turnOnTwoStep } from '../../support/server/two-step'
 
 const db = () => getDb()
 const origin = getConfig().appOrigin
@@ -66,6 +70,182 @@ async function signedIn(username = 'reader') {
 }
 
 const sessionCount = async () => (await raw`select 1 from sessions`).count
+
+const codeCookieName = secure ? '__Host-sign-in-code' : 'sign-in-code'
+
+/** The cookie the code page posts back, from an answer that asks for a code. */
+function codeCookie(response: Response): string {
+  const cookie = response.headers.getSetCookie().find((set) => set.startsWith(`${codeCookieName}=`))
+  return cookie?.split(';')[0] ?? ''
+}
+
+const sendCode = (code: string, cookie: string, options: Parameters<typeof formPost>[2] = {}) =>
+  handleSignInCode(formPost('/login-code', { code }, { cookie, ...options }))
+
+const attempts = () =>
+  raw<{ succeeded: boolean }[]>`select succeeded from login_attempts order by id`.then((rows) =>
+    rows.map((row) => row.succeeded),
+  )
+
+const goesTo = (response: Response) => [response.status, response.headers.get('location')]
+
+describe('signing in with two-step sign-in on', () => {
+  /** A reader with two-step sign-in on, and the answer to their right password. */
+  async function askedForCode(next = '') {
+    const user = await newUser()
+    const app = await turnOnTwoStep(db(), user.id)
+    await raw`delete from audit_events`
+    const asked = await login({ username: 'reader', password: PASSWORD, next })
+    return { user, app, asked, cookie: codeCookie(asked) }
+  }
+
+  it('gives no session for the password alone, and asks for a code', async () => {
+    const { asked } = await askedForCode()
+    expect(goesTo(asked)).toEqual([303, '/login-code'])
+    const [set, ...others] = asked.headers.getSetCookie()
+    expect(others).toEqual([])
+    const parts = (set ?? '').split('; ')
+    expect(parts[0]).toMatch(new RegExp(`^${codeCookieName}=[0-9a-f-]{36}$`))
+    expect(parts).toEqual(expect.arrayContaining(['Path=/', 'Max-Age=300', 'HttpOnly', 'SameSite=Lax']))
+    expect(parts.includes('Secure')).toBe(secure)
+    expect(await sessionCount()).toBe(0)
+    expect(await attempts()).toEqual([false])
+    expect((await raw`select 1 from audit_events`).count).toBe(0)
+  })
+
+  it('signs in with the app’s code, goes where the reader was going, and counts both attempts as right', async () => {
+    const { user, app, cookie } = await askedForCode('/account/books')
+    const response = await sendCode(app.code(), cookie)
+    expect(goesTo(response)).toEqual([303, '/account/books'])
+    const set = response.headers.getSetCookie()
+    expect(set).toHaveLength(2)
+    expect(set.find((one) => one.startsWith(`${codeCookieName}=;`))).toContain('Max-Age=0')
+    const token = tokenFrom(response) ?? ''
+    expect(await findSession(db(), hashToken(token))).toMatchObject({ userId: user.id })
+    expect(await attempts()).toEqual([true, true])
+    expect(await raw`select event, detail from audit_events`).toEqual([
+      { event: 'login.succeeded', detail: { via: 'code' } },
+    ])
+  })
+
+  it('takes a code and a page’s token once', async () => {
+    const { app, cookie } = await askedForCode()
+    const code = app.code()
+    await sendCode(code, cookie)
+    expect(goesTo(await sendCode(app.code(1), cookie))).toEqual([303, '/login?error=expired'])
+    const again = codeCookie(await login({ username: 'reader', password: PASSWORD }))
+    expect(goesTo(await sendCode(code, again))).toEqual([303, '/login-code?error=wrong'])
+    expect(await sessionCount()).toBe(1)
+  })
+
+  it('takes each recovery code once', async () => {
+    const { app, cookie } = await askedForCode()
+    const recovery = app.recoveryCodes[0] ?? ''
+    expect(tokenFrom(await sendCode(recovery.toLowerCase(), cookie))).toBeDefined()
+    const events = await raw<{ event: string; detail: unknown }[]>`select event, detail from audit_events order by id`
+    expect(events).toEqual([
+      { event: 'two_step.recovery_used', detail: { left: 9 } },
+      { event: 'login.succeeded', detail: { via: 'recovery code' } },
+    ])
+    const again = codeCookie(await login({ username: 'reader', password: PASSWORD }))
+    expect(goesTo(await sendCode(recovery, again))).toEqual([303, '/login-code?error=wrong'])
+  })
+
+  it('asks again after a wrong code, under a new token, and records the failure', async () => {
+    const { app, cookie } = await askedForCode('/account/books')
+    const wrong = await sendCode('000000', cookie)
+    expect(goesTo(wrong)).toEqual([303, '/login-code?error=wrong'])
+    expect(codeCookie(wrong)).not.toBe(cookie)
+    expect(await attempts()).toEqual([false, false])
+    const [event] = await raw`select event, detail from audit_events`
+    expect(event).toEqual({ event: 'login.failed', detail: { username: 'reader', reason: 'wrong code' } })
+    expect(goesTo(await sendCode(app.code(), codeCookie(wrong)))).toEqual([303, '/account/books'])
+  })
+
+  it('locks the username at that network after five wrong codes, even for the right one', async () => {
+    const { app, cookie } = await askedForCode()
+    let asked = cookie
+    for (let i = 0; i < USERNAME_LIMIT.max; i++) {
+      const wrong = await sendCode('000000', asked)
+      asked = codeCookie(wrong)
+      expect(goesTo(wrong)).toEqual([
+        303,
+        i < USERNAME_LIMIT.max - 1 ? '/login-code?error=wrong' : '/login?error=expired',
+      ])
+    }
+    expect((await raw`select 1 from handoffs`).count).toBe(0)
+    expect(goesTo(await login({ username: 'reader', password: PASSWORD }))).toEqual([303, '/login?error=invalid'])
+    const elsewhere = codeCookie(await login({ username: 'reader', password: PASSWORD }, { ip: '203.0.113.9' }))
+    expect(tokenFrom(await sendCode(app.code(), elsewhere, { ip: '203.0.113.9' }))).toBeDefined()
+  })
+
+  it('doesn’t check a code while its network is locked', async () => {
+    const { app, cookie } = await askedForCode()
+    for (let i = 0; i < USERNAME_LIMIT.max; i++)
+      await recordAttempt(db(), { username: 'reader', ip: IP, succeeded: false })
+    expect(goesTo(await sendCode(app.code(), cookie))).toEqual([303, '/login?error=expired'])
+    expect(await sessionCount()).toBe(0)
+    const [event] = await raw`select event, detail from audit_events`
+    expect(event).toEqual({ event: 'login.locked', detail: { username: 'reader', reason: 'username locked' } })
+  })
+
+  it('lets a right password and code in after four wrong passwords, as without two-step', async () => {
+    const user = await newUser()
+    const app = await turnOnTwoStep(db(), user.id)
+    for (let i = 0; i < USERNAME_LIMIT.max - 1; i++) await login({ username: 'reader', password: `wrong ${i} xxxxxxx` })
+    const asked = await login({ username: 'reader', password: PASSWORD })
+    expect(tokenFrom(await sendCode(app.code(), codeCookie(asked)))).toBeDefined()
+  })
+
+  it('counts a password with no code as a failure, so it can’t clear the wrong codes', async () => {
+    await askedForCode()
+    for (let i = 0; i < USERNAME_LIMIT.max - 1; i++) await login({ username: 'reader', password: PASSWORD })
+    expect(goesTo(await login({ username: 'reader', password: PASSWORD }))).toEqual([303, '/login?error=invalid'])
+  })
+
+  it('sends a late code, or one with no sign-in behind it, back to sign in', async () => {
+    const { app, cookie } = await askedForCode()
+    await raw`update handoffs set at = at - interval '5 minutes'`
+    expect(goesTo(await sendCode(app.code(), cookie))).toEqual([303, '/login?error=expired'])
+    expect(goesTo(await sendCode(app.code(), ''))).toEqual([303, '/login?error=expired'])
+    expect(await sessionCount()).toBe(0)
+  })
+
+  it('ends a half-finished sign-in when the account is disabled or its access ended', async () => {
+    const { user, app, cookie } = await askedForCode()
+    await setDisabled(db(), user.id, true)
+    expect(goesTo(await sendCode(app.code(), cookie))).toEqual([303, '/login?error=expired'])
+    await setDisabled(db(), user.id, false)
+    const asked = codeCookie(await login({ username: 'reader', password: PASSWORD }))
+    await endUserAccess(db(), user.id, { via: 'admin' })
+    expect(goesTo(await sendCode(app.code(), asked))).toEqual([303, '/login?error=expired'])
+    expect(await sessionCount()).toBe(0)
+  })
+
+  it('refuses another site’s form', async () => {
+    const { app, cookie } = await askedForCode()
+    expect((await sendCode(app.code(), cookie, { from: 'https://evil.example' })).status).toBe(403)
+    expect(await sessionCount()).toBe(0)
+  })
+
+  it('says signing in isn’t working when the code can’t be checked, rather than that it was wrong', async () => {
+    const { app, cookie } = await askedForCode()
+    await raw`update totp_credentials set kek_id = kek_id + 1`
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      expect(goesTo(await sendCode(app.code(), cookie))).toEqual([303, '/login?error=unavailable'])
+      expect(logged).toHaveBeenCalled()
+    } finally {
+      logged.mockRestore()
+    }
+  })
+
+  it('changes nothing for an account still setting it up', async () => {
+    const user = await newUser()
+    await beginSetup(db(), user.id)
+    expect(tokenFrom(await login({ username: 'reader', password: PASSWORD }))).toBeDefined()
+  })
+})
 
 describe('handleLogin', () => {
   it('signs in with the right password and sets a session cookie with the right flags', async () => {

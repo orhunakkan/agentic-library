@@ -47,6 +47,7 @@ import {
 import { SoftAuthenticator, strayKey } from '../../../support/server/authenticator'
 import { brokenPool } from '../../../support/server/broken-db'
 import { viaProxy } from '../../../support/server/requests'
+import { turnOnTwoStep } from '../../../support/server/two-step'
 import { sessionCookie } from '../../../support/server/users'
 
 const config = getConfig()
@@ -389,6 +390,14 @@ describe('signing in with a passkey', () => {
       { username: string; succeeded: boolean }[]
     >`select username, succeeded from login_attempts where username = ''`
     expect(attempt).toEqual({ username: '', succeeded: true })
+  })
+
+  it('asks for no code from an account with two-step sign-in on', async () => {
+    const { user, authenticator } = await withPasskey()
+    await turnOnTwoStep(getDb(), user.id)
+    const response = await signIn(await assertion(authenticator))
+    expect(response.status).toBe(200)
+    expect(response.headers.get('set-cookie')).toMatch(/session=[^;]+;/)
   })
 
   it('sends an outside next, or none, to the library', async () => {

@@ -74,4 +74,13 @@ describe('SignInLink’s text', () => {
     const text = visibleText(document.body)
     expect(locale === 'en' ? text : untranslatedWords(text)).toEqual(locale === 'en' ? ['Sign in'] : [])
   })
+
+  it.each([
+    ['/account/books', '/login?next=%2Faccount%2Fbooks'],
+    ['/login', '/login'],
+    ['/login-code', '/login'],
+  ])('comes back to the page it is on, but not to a sign-in page: %s', async (at, href) => {
+    await mountAt(at, <SignInLink />, { viewer: null })
+    await expect.element(page.getByTestId('sign-in-link')).toHaveAttribute('href', href)
+  })
 })

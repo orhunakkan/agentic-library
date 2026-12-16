@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, vi } from 'vitest'
 import { closeDb, getDb } from '~/server/db'
-import { HANDOFFS, handOff, pickUp, sweepHandoffs, takeUp } from '~/server/handoffs'
+import { dropHandoffs, HANDOFFS, handOff, pickUp, sweepHandoffs, takeUp, takeUpByToken } from '~/server/handoffs'
 import { it, raw } from '../../support/server/db-test'
 import { testUser } from '../../support/server/users'
 
@@ -57,6 +57,43 @@ describe('takeUp', () => {
     const token = await handOff(getDb(), ann.id, 'article-fetch', { url: 'https://a.test/x' }, NOW)
     expect(await takeUp(getDb(), ann.id, 'article-fetch', token, NOW)).toEqual({ url: 'https://a.test/x' })
     expect(await takeUp(getDb(), ann.id, 'article-fetch', token, NOW)).toBeNull()
+  })
+})
+
+describe('takeUpByToken', () => {
+  it('hands the value over once, with whose it is, to whoever holds the token', async () => {
+    const ann = await testUser(getDb(), 'ann', null)
+    const token = await handOff(getDb(), ann.id, 'sign-in-code', { next: '/library' }, NOW)
+    expect(await takeUpByToken(getDb(), 'article-fetch', token, NOW)).toBeNull()
+    expect(await takeUpByToken(getDb(), 'sign-in-code', UNKNOWN, NOW)).toBeNull()
+    expect(await takeUpByToken(getDb(), 'sign-in-code', 'not a token', NOW)).toBeNull()
+    expect(await takeUpByToken(getDb(), 'sign-in-code', token, NOW)).toEqual({
+      userId: ann.id,
+      value: { next: '/library' },
+    })
+    expect(await takeUpByToken(getDb(), 'sign-in-code', token, NOW)).toBeNull()
+  })
+
+  it('hands over nothing once it has run out', async () => {
+    const ann = await testUser(getDb(), 'ann', null)
+    const token = await handOff(getDb(), ann.id, 'sign-in-code', {}, NOW)
+    expect(HANDOFFS['sign-in-code'].maxAgeMs).toBe(5 * 60_000)
+    expect(await takeUpByToken(getDb(), 'sign-in-code', token, later(5 * 60_000))).toBeNull()
+  })
+})
+
+describe('dropHandoffs', () => {
+  it('deletes one reader’s of one kind', async () => {
+    const ann = await testUser(getDb(), 'ann', null)
+    const bob = await testUser(getDb(), 'bob', null)
+    await handOff(getDb(), ann.id, 'sign-in-code', { of: 'ann' }, NOW)
+    await handOff(getDb(), ann.id, 'book-search', { of: 'ann too' }, NOW)
+    await handOff(getDb(), bob.id, 'sign-in-code', { of: 'bob' }, NOW)
+    await dropHandoffs(getDb(), ann.id, 'sign-in-code')
+    expect(await raw`select value from handoffs order by id`).toEqual([
+      { value: { of: 'ann too' } },
+      { value: { of: 'bob' } },
+    ])
   })
 })
 

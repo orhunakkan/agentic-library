@@ -24,7 +24,7 @@ import type { Viewer } from '~/server/auth'
 
 export function SignInLink({ className, onClick }: { className?: string; onClick?: () => void }) {
   const location = useRouterState({ select: (s) => s.location })
-  const next = location.pathname === '/login' ? undefined : location.href
+  const next = ['/login', '/login-code'].includes(location.pathname) ? undefined : location.href
   return (
     <Link
       to="/login"

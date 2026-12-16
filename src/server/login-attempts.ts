@@ -8,20 +8,26 @@ const normalize = (username: string) => username.toLowerCase().slice(0, 64)
 
 export interface Attempt {
   id: string
+  /**
+   * For a two-step code's attempt, the id of the attempt its password was. That one stays a failure until the code is
+   * right, so it isn't held against the code, and the two are marked succeeded together.
+   */
+  passwordId?: string
 }
 
 export async function beginAttempt(
   db: Db,
-  { username, ip }: { username: string; ip: string | null },
+  { username, ip, passwordId }: { username: string; ip: string | null; passwordId?: string },
 ): Promise<Attempt> {
   const [row] = await db<{ id: string }[]>`
     insert into login_attempts (username, ip, succeeded) values (${normalize(username)}, ${ip}, false) returning id`
   if (!row) throw new Error('insert returned no row')
-  return { id: row.id }
+  return { id: row.id, passwordId }
 }
 
 export async function markSucceeded(db: Db, attempt: Attempt): Promise<void> {
-  await db`update login_attempts set succeeded = true where id = ${attempt.id}`
+  await db`
+    update login_attempts set succeeded = true where id in ${db([attempt.id, attempt.passwordId ?? attempt.id])}`
 }
 
 export async function discardAttempt(db: Db, attempt: Attempt): Promise<void> {
@@ -42,11 +48,13 @@ export const ATTEMPT_DAYS = 30
 async function failuresOf(db: Db, username: string, before: Attempt | undefined, now: Date) {
   const name = normalize(username)
   const beforeId = before?.id ?? null
+  const passwordId = before?.passwordId ?? null
   const since = new Date(Math.min(sinceFor(USERNAME_LIMIT, now).getTime(), sinceFor(USERNAME_CEILING, now).getTime()))
   const rows = await db<{ at: Date; ip: string | null }[]>`
     select at, host(ip) as ip from login_attempts
     where username = ${name} and not succeeded and at > ${since}::timestamptz
       and (${beforeId}::bigint is null or id < ${beforeId}::bigint)
+      and id is distinct from ${passwordId}::bigint
       and at > coalesce(
         (select max(at) from login_attempts
           where username = ${name} and succeeded and (${beforeId}::bigint is null or id < ${beforeId}::bigint)),
@@ -136,10 +144,12 @@ export async function ipBlockedUntil(
   const network = networkOf(ip)
   if (!network) return null
   const beforeId = before?.id ?? null
+  const passwordId = before?.passwordId ?? null
   const rows = await db<{ at: Date }[]>`
     select at from login_attempts
     where ip <<= ${network}::inet and not succeeded and at > ${sinceFor(IP_LIMIT, now)}::timestamptz
-      and (${beforeId}::bigint is null or id < ${beforeId}::bigint)`
+      and (${beforeId}::bigint is null or id < ${beforeId}::bigint)
+      and id is distinct from ${passwordId}::bigint`
   return blockedUntil(
     rows.map((r) => r.at),
     IP_LIMIT,

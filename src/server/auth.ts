@@ -36,14 +36,18 @@ export function readSessionToken(headers: Headers): string | undefined {
 }
 
 export function sessionCookie(token: string, maxAgeSeconds: number): string {
-  const secure = getConfig().cookieSecure
+  return httpOnlyCookie(sessionCookieName(), token, maxAgeSeconds)
+}
+
+/** A cookie for the whole site that scripts can't read, and that other sites' forms don't send. */
+export function httpOnlyCookie(name: string, value: string, maxAgeSeconds: number): string {
   return [
-    `${sessionCookieName(secure)}=${token}`,
+    `${name}=${value}`,
     'Path=/',
     `Max-Age=${Math.max(0, Math.floor(maxAgeSeconds))}`,
     'HttpOnly',
     'SameSite=Lax',
-    ...(secure ? ['Secure'] : []),
+    ...(getConfig().cookieSecure ? ['Secure'] : []),
   ].join('; ')
 }
 

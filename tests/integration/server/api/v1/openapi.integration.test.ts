@@ -18,6 +18,7 @@ import { apiReader, get, origin } from '../../../../support/server/api'
 import { readyAudiobook, readyEbook } from '../../../../support/server/audiobooks'
 import { it, raw } from '../../../../support/server/db-test'
 import { fillPace } from '../../../../support/server/pace'
+import { turnOnTwoStep } from '../../../../support/server/two-step'
 
 /**
  * Every endpoint the OpenAPI document describes, called as a reader with something of each kind, its answer parsed
@@ -165,6 +166,11 @@ describe('the token endpoints, against the OpenAPI document', () => {
     const token = String(at(created, 'token'))
     const wrong = await handleTokenCreate(post('/api/tokens', { username: 'ann', password: 'not it' }))
     expect(await parsed('/api/tokens', 'post', wrong)).toEqual({ error: 'invalid_credentials' })
+
+    const { id: userId } = await createUser(getDb(), 'bob', await hashPassword(PASSWORD, CHEAP), 'member')
+    await turnOnTwoStep(getDb(), userId)
+    const alone = await handleTokenCreate(post('/api/tokens', { username: 'bob', password: PASSWORD }))
+    expect(await parsed('/api/tokens', 'post', alone)).toEqual({ error: 'code_required' })
 
     const listed = await parsed('/api/tokens', 'get', await handleTokenList(get('/api/tokens', { bearer: token })))
     expect(at(listed, 'tokens')).toEqual([expect.objectContaining({ name: 'Script', scope: 'read', current: true })])

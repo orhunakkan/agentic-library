@@ -10,6 +10,7 @@ import {
   signInLockedUntil,
 } from './login-attempts.ts'
 import { dummyHash, hashPassword, needsRehash, verifyPassword } from './passwords.ts'
+import { checkSecondStep } from './totp/store.ts'
 import { findUserByUsername, isValidUsername, setPasswordHash, type User } from './users.ts'
 
 const MAX_PASSWORD_FIELD = 1024
@@ -33,25 +34,53 @@ async function lockReason(
   return null
 }
 
+interface Tried {
+  username: string
+  ip: string | null
+  /** What an event adds when the sign-in isn't the form's, as `{ via: 'token' }`. */
+  tag: { via?: string }
+}
+
+/** Records an attempt and answers it, or why it is refused before anything is checked. */
+async function begin(
+  db: Db,
+  { username, ip, tag }: Tried,
+  passwordId?: string,
+): Promise<{ attempt: Attempt; refusal: null } | { refusal: 'ip blocked' | 'username locked' }> {
+  const attempt = await beginAttempt(db, { username, ip, passwordId })
+  const refusal = await lockReason(db, username, ip, attempt)
+  if (!refusal) return { attempt, refusal }
+  await discardAttempt(db, attempt)
+  await recordEvent(db, 'login.locked', { ip, detail: { username, reason: refusal, ...tag } })
+  return { refusal }
+}
+
+/** Records why an attempt failed, and that the username is locked from here on when it is. */
+async function failed(
+  db: Db,
+  { username, ip, tag }: Tried,
+  userId: number | null,
+  reason: string,
+): Promise<{ ok: false; refusal: 'invalid' }> {
+  await recordEvent(db, 'login.failed', { userId, ip, detail: { username, reason, ...tag } })
+  if (isValidUsername(username) && (await signInLockedUntil(db, username, ip)))
+    await recordEvent(db, 'login.locked', { userId, ip, detail: { username, reason: 'lock started', ...tag } })
+  return { ok: false, refusal: 'invalid' }
+}
+
+/**
+ * Checks a username and password. The attempt stays a failure until `finishSignIn`: for an account with two-step
+ * sign-in on, only a right code (`checkSignInCode`) may come before that.
+ */
 export async function checkSignIn(
   db: Db,
   { username, password, ip, via }: { username: string; password: string; ip: string | null; via?: string },
 ): Promise<SignInCheck> {
-  const tag = via === undefined ? {} : { via }
-  const attempt = await beginAttempt(db, { username, ip })
-  const refusal = await lockReason(db, username, ip, attempt)
-  if (refusal) {
-    await discardAttempt(db, attempt)
-    await recordEvent(db, 'login.locked', { ip, detail: { username, reason: refusal, ...tag } })
-    return { ok: false, refusal }
-  }
-
-  const fail = async (userId: number | null, reason: string): Promise<SignInCheck> => {
-    await recordEvent(db, 'login.failed', { userId, ip, detail: { username, reason, ...tag } })
-    if (isValidUsername(username) && (await signInLockedUntil(db, username, ip)))
-      await recordEvent(db, 'login.locked', { userId, ip, detail: { username, reason: 'lock started', ...tag } })
-    return { ok: false, refusal: 'invalid' }
-  }
+  const tried: Tried = { username, ip, tag: via === undefined ? {} : { via } }
+  const begun = await begin(db, tried)
+  if (begun.refusal) return { ok: false, refusal: begun.refusal }
+  const { attempt } = begun
+  const fail = (userId: number | null, reason: string) => failed(db, tried, userId, reason)
 
   if (!isValidUsername(username) || password.length > MAX_PASSWORD_FIELD) {
     await verifyPassword(password.slice(0, MAX_PASSWORD_FIELD), await dummyHash())
@@ -71,6 +100,28 @@ export async function checkSignIn(
 
   if (needsRehash(user.passwordHash)) await setPasswordHash(db, user.id, await hashPassword(password), false)
   return { ok: true, user, attempt }
+}
+
+/**
+ * Checks the two-step code of a sign-in whose password was right in `passwordAttempt`, using the code up. It is an
+ * attempt of its own, under the same locks, so six digits can't be tried one after another.
+ */
+export async function checkSignInCode(
+  db: Db,
+  {
+    user,
+    code,
+    passwordAttempt,
+    ip,
+    via,
+  }: { user: User; code: string; passwordAttempt: Attempt; ip: string | null; via?: string },
+): Promise<{ ok: true; attempt: Attempt; used: 'code' | 'recovery code' } | { ok: false; refusal: SignInRefusal }> {
+  const tried: Tried = { username: user.username, ip, tag: via === undefined ? {} : { via } }
+  const begun = await begin(db, tried, passwordAttempt.id)
+  if (begun.refusal) return { ok: false, refusal: begun.refusal }
+  const step = await checkSecondStep(db, user.id, code, { ip })
+  if (step === 'wrong') return failed(db, tried, user.id, 'wrong code')
+  return { ok: true, attempt: begun.attempt, used: step === 'code' ? 'code' : 'recovery code' }
 }
 
 export async function finishSignIn(

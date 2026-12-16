@@ -91,9 +91,12 @@ export const SSO_ERRORS: Record<SsoError, MessageDescriptor> = {
   'sso-last-way-in': msg`Your account has no password, so single sign-on is how it confirms changes. Set a password before you unlink it.`,
 }
 
+/** Said wherever a two-step code typed was wrong. */
+export const CODE_WRONG_MESSAGE = msg`That code is incorrect, or was already used.`
+
 export const TWO_STEP_ERRORS: Record<TwoStepError, MessageDescriptor> = {
   'two-step-current': WRONG_PASSWORD_MESSAGE,
-  'two-step-code': msg`That code is incorrect, or was already used.`,
+  'two-step-code': CODE_WRONG_MESSAGE,
   'two-step-locked': msg`Too many wrong passwords or codes. Try again in 15 minutes.`,
   'two-step-expired': msg`That setup has run out. Turn on two-step sign-in again for a new code to scan.`,
 }

@@ -17,6 +17,7 @@ import { Route as CspReportRouteImport } from './routes/csp-report'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as HealthzRouteImport } from './routes/healthz'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as LoginCodeRouteImport } from './routes/login-code'
 import { Route as LogoutRouteImport } from './routes/logout'
 import { Route as ManifestDotwebmanifestRouteImport } from './routes/manifest[.]webmanifest'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -212,6 +213,11 @@ const HealthzRoute = HealthzRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginCodeRoute = LoginCodeRouteImport.update({
+  id: '/login-code',
+  path: '/login-code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LogoutRoute = LogoutRouteImport.update({
@@ -1025,6 +1031,7 @@ export interface FileRoutesByFullPath {
   '/forgot-password': typeof ForgotPasswordRoute
   '/healthz': typeof HealthzRoute
   '/login': typeof LoginRoute
+  '/login-code': typeof LoginCodeRoute
   '/logout': typeof LogoutRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/privacy': typeof PrivacyRoute
@@ -1191,6 +1198,7 @@ export interface FileRoutesByTo {
   '/forgot-password': typeof ForgotPasswordRoute
   '/healthz': typeof HealthzRoute
   '/login': typeof LoginRoute
+  '/login-code': typeof LoginCodeRoute
   '/logout': typeof LogoutRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/privacy': typeof PrivacyRoute
@@ -1358,6 +1366,7 @@ export interface FileRoutesById {
   '/forgot-password': typeof ForgotPasswordRoute
   '/healthz': typeof HealthzRoute
   '/login': typeof LoginRoute
+  '/login-code': typeof LoginCodeRoute
   '/logout': typeof LogoutRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/privacy': typeof PrivacyRoute
@@ -1526,6 +1535,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/healthz'
     | '/login'
+    | '/login-code'
     | '/logout'
     | '/manifest.webmanifest'
     | '/privacy'
@@ -1692,6 +1702,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/healthz'
     | '/login'
+    | '/login-code'
     | '/logout'
     | '/manifest.webmanifest'
     | '/privacy'
@@ -1858,6 +1869,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/healthz'
     | '/login'
+    | '/login-code'
     | '/logout'
     | '/manifest.webmanifest'
     | '/privacy'
@@ -2025,6 +2037,7 @@ export interface RootRouteChildren {
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   HealthzRoute: typeof HealthzRoute
   LoginRoute: typeof LoginRoute
+  LoginCodeRoute: typeof LoginCodeRoute
   LogoutRoute: typeof LogoutRoute
   ManifestDotwebmanifestRoute: typeof ManifestDotwebmanifestRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -2239,6 +2252,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login-code': {
+      id: '/login-code'
+      path: '/login-code'
+      fullPath: '/login-code'
+      preLoaderRoute: typeof LoginCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/logout': {
@@ -3345,6 +3365,7 @@ const rootRouteChildren: RootRouteChildren = {
   ForgotPasswordRoute: ForgotPasswordRoute,
   HealthzRoute: HealthzRoute,
   LoginRoute: LoginRoute,
+  LoginCodeRoute: LoginCodeRoute,
   LogoutRoute: LogoutRoute,
   ManifestDotwebmanifestRoute: ManifestDotwebmanifestRoute,
   PrivacyRoute: PrivacyRoute,
