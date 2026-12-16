@@ -55,6 +55,8 @@ services:
       OPEN_LIBRARY_CONTACT:
       GOOGLE_BOOKS_API_KEY:
       WEBHOOK_PRIVATE_ADDRESSES:
+      TRANSCRIPTION_URL:
+      TRANSCRIPTION_MODEL:
       FETCH_VOICES:
       LIMIT_USER_AUDIO:
       LIMIT_AUDIOBOOK_SIZE:
@@ -101,9 +103,35 @@ services:
       - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
       - alertmanager:/alertmanager
 
+  # The transcription profile: `docker compose --profile transcription up -d`, or COMPOSE_PROFILES=transcription in
+  # .env, with TRANSCRIPTION_URL=http://whisper:8080/v1. whisper.cpp's server writes down what readers' audiobooks say,
+  # one piece at a time, on this machine's processor. Only Folio, on the compose network, reaches it. The first start
+  # downloads the model (148 MB, every language Whisper knows) into its volume, and no start runs one whose checksum is
+  # wrong. The image is for amd64; README.md, "Transcribing audiobooks", names the others, and larger models.
+  whisper:
+    image: ghcr.io/ggml-org/whisper.cpp:main@sha256:b3410a4dab3232bf53ff7b475d151d5f343000a87e3b988fd5c66b289ded510a
+    profiles: [transcription]
+    restart: unless-stopped
+    volumes:
+      - whisper-models:/models
+    # One string, as the image's entrypoint is bash -c. --convert has the image's own ffmpeg read M4B audio.
+    command:
+      - >-
+        set -e;
+        model=/models/ggml-base.bin;
+        sha256=60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe;
+        if [ ! -f "$$model" ]; then
+        curl -fL --retry 5 -o "$$model.part" https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.bin;
+        mv "$$model.part" "$$model";
+        fi;
+        echo "$$sha256  $$model" | sha256sum -c - || { rm -f "$$model"; exit 1; };
+        exec whisper-server -m "$$model" --host 0.0.0.0 --port 8080 --convert --language auto
+        --no-language-probabilities --inference-path /v1/audio/transcriptions
+
 volumes:
   postgres:
   voices:
   audiobooks:
   prometheus:
   alertmanager:
+  whisper-models:

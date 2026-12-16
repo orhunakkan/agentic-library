@@ -320,6 +320,13 @@ function PrivacyPage() {
         </p>
         <p>
           <Trans>
+            If you have an audiobook transcribed, Folio keeps the transcript, every word with its time, to find where
+            each sentence of the paired ebook is read. It’s kept until you delete it on the audiobook’s page, or delete
+            the audiobook or your account.
+          </Trans>
+        </p>
+        <p>
+          <Trans>
             Signed in, Folio sets one cookie, which keeps you signed in. While you sign in with a two-step code or
             single sign-on, or link or confirm with single sign-on, another lasts up to 10 minutes, so that only your
             browser can finish what it started. Folio has no other cookies.
@@ -455,6 +462,14 @@ function PrivacyPage() {
             sentence being read, on your own OpenAI key, under your own agreement with OpenAI. If you pick a voice of
             your own endpoint, the sentence goes to the address you saved, with your key if you saved one. Folio never
             picks one for you.
+          </Trans>
+        </p>
+        <p>
+          <Trans>
+            When you have an audiobook transcribed, Folio’s server sends its audio, in short pieces, and its language to
+            what you chose: OpenAI, on your own key and under your own agreement with OpenAI, or a transcription service
+            set up by whoever runs this Folio. Nothing is sent until you press Transcribe, and nothing more once you
+            press Stop, but for what is already on its way.
           </Trans>
         </p>
         <p>

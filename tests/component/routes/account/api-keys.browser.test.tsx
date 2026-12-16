@@ -225,10 +225,14 @@ describe('the API keys page', () => {
 })
 
 describe('the OpenAI section', () => {
-  it('says the key also reads aloud, billed by OpenAI', async () => {
+  it('says the key also reads aloud and transcribes, billed by OpenAI', async () => {
     await openPage()
     await expect
-      .element(openai.getByText('Your OpenAI key also reads aloud, with OpenAI’s voices, billed by OpenAI.'))
+      .element(
+        openai.getByText(
+          'Your OpenAI key also reads aloud, with OpenAI’s voices, and transcribes an audiobook when you ask for it on the audiobook’s page. OpenAI bills you for both.',
+        ),
+      )
       .toBeVisible()
   })
 })

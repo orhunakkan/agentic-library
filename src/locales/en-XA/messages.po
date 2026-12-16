@@ -1645,6 +1645,10 @@ msgstr ""
 msgid "An API key is at most 300 characters, with no spaces."
 msgstr ""
 
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "An audio file is missing from this Folio."
+msgstr ""
+
 #: src/client/features/audiobook-import/audiobook-problems.ts
 msgid "An audiobook can have at most 500 MP3 files."
 msgstr ""
@@ -2979,6 +2983,7 @@ msgstr ""
 msgid "Context size, in tokens"
 msgstr ""
 
+#: src/client/features/book-details/AudiobookTranscript.tsx
 #: src/client/features/passkeys/PasskeysSection.tsx
 msgid "Continue"
 msgstr ""
@@ -3570,6 +3575,10 @@ msgstr ""
 
 #: src/client/features/vocabulary/VocabularyPage.tsx
 msgid "Delete this word?"
+msgstr ""
+
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "Delete transcript"
 msgstr ""
 
 #: src/client/features/admin/DeleteUserDialog.tsx
@@ -4430,6 +4439,10 @@ msgstr ""
 msgid "Failed"
 msgstr ""
 
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "Failed after {doneText} of {pieces, plural, one {# part} other {# parts}}."
+msgstr ""
+
 #: src/client/features/admin/task-text.ts
 msgid "Failing, no success yet"
 msgstr ""
@@ -4887,6 +4900,10 @@ msgstr ""
 
 #: src/routes/privacy.tsx
 msgid "Folio sets no cookie until you sign in. Your settings and reading places are kept in this browser’s storage, on your device, and Folio’s server doesn’t receive them until you sign in and they’re saved to your account."
+msgstr ""
+
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "Folio tries again by itself."
 msgstr ""
 
 #: src/client/features/read-aloud/FolioOffer.tsx
@@ -5486,6 +5503,10 @@ msgstr ""
 
 #: src/routes/privacy.tsx
 msgid "If you get a Folio email address on Articles, mail sent to it passes through Cloudflare’s Email Routing to Folio’s server. Folio keeps a newsletter’s text, subject and sender, or an attached book file with its name, the subject and the sender, only until you save or discard it, and deletes it after 30 days. It also keeps whether the sender’s domain passed DMARC, a check that the mail really came from that domain. A newsletter you save is kept like any article. For each message, Folio counts how many items and bytes it kept, never the subject or sender, to hold each address to 100 messages a day. Turning the address off, or making a new one, stops mail to the old one at once. Your address and what waits (without its text or file) are in your data’s download, and deleting your account deletes them."
+msgstr ""
+
+#: src/routes/privacy.tsx
+msgid "If you have an audiobook transcribed, Folio keeps the transcript, every word with its time, to find where each sentence of the paired ebook is read. It’s kept until you delete it on the audiobook’s page, or delete the audiobook or your account."
 msgstr ""
 
 #: src/routes/privacy.tsx
@@ -6265,6 +6286,11 @@ msgstr ""
 msgid "Marked as unread."
 msgstr ""
 
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "Marks {matchedText} of {sentences, plural, one {# sentence} other {# sentences}} as the narrator reads."
+msgstr ""
+
+#: src/client/features/book-details/AudiobookTranscript.tsx
 #: src/client/features/book-details/ChapterMatches.tsx
 msgid "Match again"
 msgstr ""
@@ -7341,8 +7367,20 @@ msgstr ""
 msgid "OpenAI API key"
 msgstr ""
 
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "OpenAI couldn’t be reached."
+msgstr ""
+
 #: src/client/features/ask/ask-problems.ts
 msgid "OpenAI couldn’t bill your account. Check your billing and credits on the OpenAI platform."
+msgstr ""
+
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "OpenAI didn’t accept your key."
+msgstr ""
+
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "OpenAI is busy, or your key has reached its limit for now."
 msgstr ""
 
 #: src/client/features/read-aloud/messages.ts
@@ -7359,6 +7397,10 @@ msgstr ""
 
 #: src/client/features/read-aloud/messages.ts
 msgid "OpenAI rejected your key. Check it on the API keys page."
+msgstr ""
+
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "OpenAI, on your key"
 msgstr ""
 
 #: src/client/features/account/account-messages.ts
@@ -7525,6 +7567,10 @@ msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Part of {name}"
+msgstr ""
+
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "Part of the audio couldn’t be read."
 msgstr ""
 
 #: src/client/features/import/import-problems.ts
@@ -9614,6 +9660,10 @@ msgstr ""
 msgid "Something went wrong, and some of the books may not have changed. Check them, then try again."
 msgstr ""
 
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "Something went wrong."
+msgstr ""
+
 #: src/client/features/account/account-messages.ts
 #: src/client/features/admin/admin-client.ts
 #: src/client/features/articles/article-messages.ts
@@ -9756,6 +9806,7 @@ msgid "Status"
 msgstr ""
 
 #: src/client/features/ask/AskPanel.tsx
+#: src/client/features/book-details/AudiobookTranscript.tsx
 #: src/client/features/notes/NoteAi.tsx
 #: src/client/features/run-code/RunDialog.tsx
 #: src/client/features/xray/XrayTab.tsx
@@ -9790,6 +9841,10 @@ msgstr ""
 #: src/client/features/ask/AskPanel.tsx
 #: src/client/features/reading-status/status-text.ts
 msgid "Stopped"
+msgstr ""
+
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "Stopped after {doneText} of {pieces, plural, one {# part} other {# parts}}."
 msgstr ""
 
 #: src/client/features/reading-status/BookStatus.tsx
@@ -9827,6 +9882,10 @@ msgstr ""
 
 #: src/client/features/xray/xray-view.ts
 msgid "Stopped. The chapters built so far are kept."
+msgstr ""
+
+#: src/client/features/book-details/page-notices.ts
+msgid "Stopped. What is transcribed is kept, so you can continue later."
 msgstr ""
 
 #: src/client/features/import/ImportQueue.tsx
@@ -10335,6 +10394,14 @@ msgstr ""
 msgid "the apps you connect by signing in, such as Claude, with the address and name each goes by, whether it can only read or also change things, and when you connected it and it was last used, never its tokens, until you disconnect it, it goes 30 days unused, or you change your password or sign out everywhere. Each question it asks about a book counts toward your hourly limit and is logged as one you asked, with the app that asked it;"
 msgstr ""
 
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "The audio goes to OpenAI. OpenAI bills you by the minute, and sentence marks are less exact."
+msgstr ""
+
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "The audio goes to the transcription service that this Folio’s operator set up. A long book can take hours."
+msgstr ""
+
 #: src/client/features/audiobook-import/audiobook-problems.ts
 msgid "The audiobook couldn’t be saved as it is. Check the title, author and language, then try again."
 msgstr ""
@@ -10624,6 +10691,34 @@ msgstr ""
 msgid "the times of frequent requests, such as reads and changes through the API, note saves and KOReader syncs, for under two hours, to hold each to its limit; for a failed KOReader sign-in, with the IP address and username it gave;"
 msgstr ""
 
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "The transcript doesn’t match this ebook, so no sentence is marked. It may be another book, or another translation."
+msgstr ""
+
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "The transcription service asked to be paid."
+msgstr ""
+
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "The transcription service couldn’t be reached."
+msgstr ""
+
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "The transcription service doesn’t have the model, or isn’t at the address this Folio has for it."
+msgstr ""
+
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "The transcription service doesn’t say when each word is said, which Folio needs."
+msgstr ""
+
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "The transcription service is busy."
+msgstr ""
+
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "The transcription service refused this Folio."
+msgstr ""
+
 #: src/client/features/import/overlay-import.ts
 msgid "The upload stopped before it finished."
 msgstr ""
@@ -10724,6 +10819,14 @@ msgstr ""
 msgid "This article is over {size} of text, the most an article can hold."
 msgstr ""
 
+#: src/client/features/book-details/page-notices.ts
+msgid "This audiobook already has a transcript. Delete it first to make another."
+msgstr ""
+
+#: src/client/features/book-details/page-notices.ts
+msgid "This audiobook came with its own timings, so it needs no transcript."
+msgstr ""
+
 #: src/client/features/audiobook-import/audiobook-problems.ts
 msgid "This audiobook has more than 1,000 chapters."
 msgstr ""
@@ -10738,6 +10841,10 @@ msgstr ""
 
 #: src/client/features/audiobook-import/audiobook-problems.ts
 msgid "This audiobook is larger than {most}."
+msgstr ""
+
+#: src/client/features/book-details/page-notices.ts
+msgid "This audiobook is too long to transcribe. The most is 60 hours."
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
@@ -10908,6 +11015,10 @@ msgstr ""
 
 #: src/client/features/import/BookImporter.tsx
 msgid "This file’s cover couldn’t be read. Choose an image or keep the generated cover."
+msgstr ""
+
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "This Folio no longer has a transcription service."
 msgstr ""
 
 #: src/client/features/notes/NoteEditor.tsx
@@ -11095,6 +11206,10 @@ msgstr ""
 msgid "This sentence is already highlighted."
 msgstr ""
 
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "This server"
+msgstr ""
+
 #: src/client/features/account/account-messages.ts
 msgid "This server calls endpoints over https:// only."
 msgstr ""
@@ -11196,6 +11311,10 @@ msgstr ""
 msgid "To show the time left, Folio learns how fast you read from how long you spend on each page. That stays in this browser and is never sent to Folio."
 msgstr ""
 
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "To transcribe it, add your OpenAI key under <0>API keys</0>. Whoever runs this Folio can also set up a transcription service for everyone on it."
+msgstr ""
+
 #: src/client/features/ask-voice/voice-messages.ts
 msgid "To turn your voice into text, your browser sends what you say to {vendor}. Folio gets only the text."
 msgstr ""
@@ -11270,6 +11389,42 @@ msgstr ""
 
 #: src/client/features/reading-stats/StatsPage.tsx
 msgid "Totals"
+msgstr ""
+
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "Transcribe"
+msgstr ""
+
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "Transcribe it with"
+msgstr ""
+
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "Transcribed {doneText} of {pieces, plural, one {# part} other {# parts}}"
+msgstr ""
+
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "Transcribed. Pair an ebook, and its sentences are marked as the narrator reads."
+msgstr ""
+
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "Transcribed. The ebook’s sentences aren’t marked yet."
+msgstr ""
+
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "Transcribing the audiobook"
+msgstr ""
+
+#: src/client/features/book-details/page-notices.ts
+msgid "Transcribing the audiobook. It goes on when you leave this page."
+msgstr ""
+
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "Transcript"
+msgstr ""
+
+#: src/client/features/book-details/page-notices.ts
+msgid "Transcript deleted, with the sentence marks made from it."
 msgstr ""
 
 #: src/client/features/admin/task-text.ts
@@ -11941,6 +12096,10 @@ msgstr ""
 msgid "What to use from a match"
 msgstr ""
 
+#: src/client/features/book-details/page-notices.ts
+msgid "What you chose to transcribe with isn’t set up. Choose another way, or add your OpenAI key first."
+msgstr ""
+
 #: src/routes/terms.tsx
 msgid "What you upload"
 msgstr ""
@@ -11971,6 +12130,10 @@ msgstr ""
 
 #: src/routes/privacy.tsx
 msgid "When you build X-Ray for a book, the text of the chapters you’ve read goes to that provider in the same way, on your own key, and so does the chapter you’re in, up to your page, if you add it. Nothing is sent until you press Build or Add. The index it makes is kept in your account until you delete it in the X-Ray tab, or delete the book or your account."
+msgstr ""
+
+#: src/routes/privacy.tsx
+msgid "When you have an audiobook transcribed, Folio’s server sends its audio, in short pieces, and its language to what you chose: OpenAI, on your own key and under your own agreement with OpenAI, or a transcription service set up by whoever runs this Folio. Nothing is sent until you press Transcribe, and nothing more once you press Stop, but for what is already on its way."
 msgstr ""
 
 #: src/routes/privacy.tsx
@@ -12076,6 +12239,10 @@ msgstr ""
 
 #: src/client/features/highlights/HighlightFilters.tsx
 msgid "With a note"
+msgstr ""
+
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "With a transcript, Folio marks each sentence of the paired ebook as the narrator reads it, and can start listening from any of them."
 msgstr ""
 
 #: src/routes/privacy.tsx
@@ -12667,6 +12834,10 @@ msgstr ""
 msgid "You’ve sent ten tests in the last hour. Try again later."
 msgstr ""
 
+#: src/client/features/book-details/page-notices.ts
+msgid "You’ve started as many transcripts as a day allows. Try again tomorrow."
+msgstr ""
+
 #: src/client/features/lookup/lookup-messages.ts
 msgid "You’ve translated 120 times this hour. Try again at {time}."
 msgstr ""
@@ -13080,12 +13251,24 @@ msgstr ""
 msgid "Your notes on the book as a whole"
 msgstr ""
 
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "Your OpenAI account has no credit left."
+msgstr ""
+
 #: src/client/features/read-aloud/messages.ts
 msgid "Your OpenAI account is out of credits."
 msgstr ""
 
 #: src/routes/account/api-keys.tsx
-msgid "Your OpenAI key also reads aloud, with OpenAI’s voices, billed by OpenAI."
+msgid "Your OpenAI key also reads aloud, with OpenAI’s voices, and transcribes an audiobook when you ask for it on the audiobook’s page. OpenAI bills you for both."
+msgstr ""
+
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "Your OpenAI key can’t use the transcription model."
+msgstr ""
+
+#: src/client/features/book-details/AudiobookTranscript.tsx
+msgid "Your OpenAI key is gone. Add it again under API keys."
 msgstr ""
 
 #: src/client/features/read-aloud/messages.ts

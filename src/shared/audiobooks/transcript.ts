@@ -20,6 +20,21 @@ export type TranscribeProblem =
  */
 export type TranscriptRefusal = 'missing' | 'exists' | 'narrated' | 'too_long' | 'no_source' | 'limit'
 
+/** An audiobook's transcript as its page shows it, or what could make one. */
+export type TranscriptView =
+  | { state: 'none'; sources: TranscriptSource[] }
+  | {
+      state: 'waiting' | 'stopped' | 'failed' | 'done'
+      source: TranscriptSource
+      /** How many of its pieces are transcribed, of how many. */
+      done: number
+      pieces: number
+      /** Why the last try failed, or the whole; null when nothing has. */
+      problem: TranscribeProblem | null
+      /** How many of the paired ebook's sentences it marks, of how many; null until that was tried. */
+      marks: { matched: number; sentences: number } | null
+    }
+
 /** A character of a script written without spaces between words, so each is matched to what was said on its own. */
 export const UNSPACED =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u

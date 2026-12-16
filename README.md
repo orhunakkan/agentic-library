@@ -39,7 +39,9 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   An EPUB 3 book with its own narration, such as one Storyteller makes, imports as the ebook and a paired audiobook
   of its MP3 or MP4 audio, and plays with each sentence marked as it’s narrated: the page turns with the narrator, and
   “Listen from here” starts at a sentence you select. From the player, highlight the sentence you’re hearing, and it is
-  kept in the ebook.
+  kept in the ebook. An audiobook you paired yourself can do the same once Folio has transcribed it, with a
+  [transcription server](#transcribing-audiobooks) whoever runs Folio set up, or on your own OpenAI key: the work goes on
+  in the background, and Folio then finds each of the ebook’s sentences in what the narrator said.
   Ask a question out loud while you listen: the reading pauses, and you hear the answer.
 - **Remember.** With an account, highlight a passage in one of four colours, as a fill, an underline or a line through,
   add a note to it and tag it. Highlights follow you to every device and gather on one page, where a tag gathers its
@@ -160,7 +162,8 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   passage, and explaining a word) runs on the reader’s own Anthropic or OpenAI key, or on any OpenAI-compatible endpoint they save, such as
   OpenRouter, or a model they run with Ollama, LM Studio or vLLM (asking about a repository needs a Claude or GPT
   model). ElevenLabs voices run on their own ElevenLabs key, OpenAI’s voices on their OpenAI key, and their endpoint
-  can read aloud too when they give it a speech model, such as Kokoro-FastAPI’s `kokoro`.
+  can read aloud too when they give it a speech model, such as Kokoro-FastAPI’s `kokoro`. Transcribing an audiobook
+  runs on their OpenAI key, or on a transcription server you set up.
   Readers save these in the app. Asking out loud uses the browser’s own speech recognition and voices. Words and
   passages can also be translated on the device, without a key, in browsers that offer it (Chrome on desktop): the
   browser downloads a translation model once, and the text isn’t sent anywhere. Folio has no AI key of its own, and
@@ -254,6 +257,30 @@ addresses, following no redirects, and never to its own host. When you run Folio
 `WEBHOOK_PRIVATE_ADDRESSES=allow` to let readers send them to this machine or its network, such as Home Assistant at
 `http://homeassistant.local:8123`. Link-local addresses stay refused, and so does Folio’s own address. Leave it unset
 on a server open to sign-ups, for the reason above.
+
+### Transcribing audiobooks
+
+Folio can transcribe a reader's audiobook, to mark each sentence of its paired ebook as the narrator reads it. The
+reader starts it on the audiobook's page, and chooses what transcribes it: OpenAI on their own key, or a transcription
+server of yours, which is off unless you set it up.
+
+| Setting | What it is | Default |
+| --- | --- | --- |
+| `TRANSCRIPTION_URL` | The base URL of a server with OpenAI's `/audio/transcriptions`, such as `http://whisper:8080/v1`. It may be on this machine or its network, over plain `http://`. Link-local addresses and Folio's own are refused | Unset: only a reader's OpenAI key works |
+| `TRANSCRIPTION_MODEL` | The model it is asked for. whisper.cpp's server runs the one it was started with | `whisper-1` |
+
+- The server has to give the time of each word or segment (`response_format=verbose_json`), as
+  [whisper.cpp](https://github.com/ggml-org/whisper.cpp)'s does. Folio cuts the audio itself, into pieces of five
+  minutes, and needs no ffmpeg. The server does, to read M4B audio: run whisper.cpp's with `--convert`.
+- It is sent the audio and the book's language, and no key, so keep it where only Folio reaches it.
+- It works on one piece at a time, for all readers together, who take turns. A restart, of either, loses only that piece.
+- With Docker, [selfhost/compose.yaml](selfhost/compose.yaml) has one ready: put `COMPOSE_PROFILES=transcription` and
+  `TRANSCRIPTION_URL=http://whisper:8080/v1` in `.env`, then run `docker compose up -d`. The first start downloads the
+  image and Whisper's `base` model (148 MB, every language it knows), and checks the model.
+- It uses the processor for as long as it works, so time an hour of audio on your server before you offer it to others.
+  A larger model hears better and takes longer: name another file, with its checksum, in the service's `command`.
+  The image is for amd64. `main-arm64` and `main-cuda` are whisper.cpp's images for ARM and for NVIDIA cards.
+- OpenAI's model gives no times, so on a reader's key the pieces are 20 seconds long, and the marks less exact.
 
 ### Email to Folio
 
@@ -399,7 +426,8 @@ Folio answers at http://localhost:3000, on this machine only.
 - **Voices.** On the first start, Folio downloads its voices in the background, about 1.7 GB, once, into the `voices`
   volume. The site works meanwhile, and read aloud uses the device’s voices until they arrive. A failed download is
   tried again at the next start. `FETCH_VOICES=false` turns the download off.
-- **Audiobooks.** Uploads are on, and the audio is kept in the `audiobooks` volume.
+- **Audiobooks.** Uploads are on, and the audio is kept in the `audiobooks` volume. The `transcription` profile adds a
+  server that [transcribes them](#transcribing-audiobooks).
 - **Settings.** [selfhost/.env.example](selfhost/.env.example) lists the settings the compose file passes on, such as
   `SIGNUP`, `SITE_CONTACT`, mail and the [limits](#limits).
 - **Upgrades.** `docker compose pull && docker compose up -d`. The migrations run on every start.
@@ -712,8 +740,8 @@ site's own port always answers `/metrics` with 404. The metrics are:
 - `http_requests_total{method,route,status}` and `http_request_duration_seconds{method,route}`: each request the app
   answers. `route` is the route the request matched, such as `/read/$book/$part/{-$n}`, never the path, and
   `unmatched` when none did.
-- `folio_ai_requests_total{provider,outcome}`: each request Folio's AI features send to Anthropic, OpenAI or a
-  reader's own endpoint, retries included, with `ok`, `rate_limited`, `auth`, `error` or `cancelled`. `cancelled`
+- `folio_ai_requests_total{provider,outcome}`: each request Folio's AI features send to Anthropic, OpenAI, or a
+  reader's own endpoint or your transcription server (both `endpoint`), retries included, with `ok`, `rate_limited`, `auth`, `error` or `cancelled`. `cancelled`
   counts a request the reader stopped and one that timed out, which the providers' libraries stop the same way. The
   check made when a reader saves a key isn't counted.
 - `folio_task_runs_total{task,outcome}`, `folio_task_interval_seconds{task}` and

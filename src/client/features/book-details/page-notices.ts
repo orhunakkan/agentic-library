@@ -11,8 +11,31 @@ export interface PageNotice {
   testId: string
 }
 
-const STATUSES = ['imported', 'saved', 'cover-removed', 'paired', 'unpaired', 'chapters-saved'] as const
-const ERRORS = ['invalid', 'invalid-isbn', 'too-long', 'missing', 'not-ebook', 'taken', 'unavailable'] as const
+const STATUSES = [
+  'imported',
+  'saved',
+  'cover-removed',
+  'paired',
+  'unpaired',
+  'chapters-saved',
+  'transcribing',
+  'transcript-stopped',
+  'transcript-deleted',
+] as const
+const ERRORS = [
+  'invalid',
+  'invalid-isbn',
+  'too-long',
+  'missing',
+  'not-ebook',
+  'taken',
+  'transcript-exists',
+  'transcript-narrated',
+  'transcript-too-long',
+  'transcript-no-source',
+  'transcript-limit',
+  'unavailable',
+] as const
 const COVER_PROBLEMS = ['type', 'small', 'large', 'unavailable'] as const
 
 /** What a form's redirect back to the page says happened, in its query string. */
@@ -47,6 +70,9 @@ const STATUS_MESSAGES: Record<NonNullable<BookSearch['status']>, MessageDescript
   paired: msg`Paired. Each book’s page now links to the other.`,
   unpaired: msg`Unpaired. The two books are separate again.`,
   'chapters-saved': msg`Chapter matches saved.`,
+  transcribing: msg`Transcribing the audiobook. It goes on when you leave this page.`,
+  'transcript-stopped': msg`Stopped. What is transcribed is kept, so you can continue later.`,
+  'transcript-deleted': msg`Transcript deleted, with the sentence marks made from it.`,
 }
 
 const ERROR_MESSAGES: Record<NonNullable<BookSearch['error']>, MessageDescriptor> = {
@@ -56,6 +82,11 @@ const ERROR_MESSAGES: Record<NonNullable<BookSearch['error']>, MessageDescriptor
   missing: msg`That book wasn’t found. It may have been deleted already.`,
   'not-ebook': msg`That book can’t be paired. Choose one of your own ebooks that has finished importing, not an article.`,
   taken: msg`That ebook is already paired with another audiobook. Unpair it there first.`,
+  'transcript-exists': msg`This audiobook already has a transcript. Delete it first to make another.`,
+  'transcript-narrated': msg`This audiobook came with its own timings, so it needs no transcript.`,
+  'transcript-too-long': msg`This audiobook is too long to transcribe. The most is 60 hours.`,
+  'transcript-no-source': msg`What you chose to transcribe with isn’t set up. Choose another way, or add your OpenAI key first.`,
+  'transcript-limit': msg`You’ve started as many transcripts as a day allows. Try again tomorrow.`,
   unavailable: msg`Something went wrong. Try again in a few minutes.`,
 }
 

@@ -1,8 +1,10 @@
 import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
+import { RELOAD_EVERY_MS } from '~/client/features/book-details/AudiobookTranscript'
 import { writeEpisode } from '~/client/features/player/position-store'
 import { Route } from '~/routes/account/books/$id/index'
+import type { TranscriptView } from '~/shared/audiobooks/transcript'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import type { PrivateAudiobookPage } from '~/shared/content/private-book'
 import { NO_DETAILS } from '~/shared/import/details'
@@ -498,4 +500,178 @@ describe('the private audiobook page’s text', () => {
     const router = await openState(state, accented, 'en-XA')
     expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], ['Folio'])).toEqual([])
   })
+})
+
+describe('the private audiobook page’s transcript', () => {
+  const region = page.getByTestId('audiobook-transcript')
+  const EBOOK = { id: EBOOK_ID, title: 'The Waves', author: 'V. Woolf' }
+  const PART: Extract<TranscriptView, { state: 'waiting' | 'stopped' | 'failed' | 'done' }> = {
+    state: 'waiting',
+    source: 'server',
+    done: 34,
+    pieces: 120,
+    problem: null,
+    marks: null,
+  }
+  const withTranscript = (transcript: TranscriptView | null, paired = true) =>
+    privateAudiobook({ pair: { ebook: paired ? EBOOK : null, choices: [], transcript } })
+  const open = (transcript: TranscriptView | null, paired = true, query = '') =>
+    openAudiobook(withTranscript(transcript, paired), query)
+  /** What the form of a button posts. */
+  const posts = (name: string) => {
+    const form = region.getByRole('button', { name }).element().closest('form')
+    expect(form?.getAttribute('method')).toBe('post')
+    return form && Object.fromEntries(new FormData(form))
+  }
+
+  it('offers what is set up, says where the audio goes, and starts through a form', async () => {
+    await open({ state: 'none', sources: ['server', 'openai'] })
+    const choice = region.getByRole('group', { name: 'Transcribe it with' })
+    await expect.element(choice.getByRole('radio', { name: 'This server' })).toBeChecked()
+    await expect
+      .element(choice.getByRole('radio', { name: 'This server' }))
+      .toHaveAccessibleDescription(/goes to the transcription service that this Folio’s operator set up/)
+    const openAi = choice.getByRole('radio', { name: 'OpenAI, on your key' })
+    await expect
+      .element(openAi)
+      .toHaveAccessibleDescription(
+        'The audio goes to OpenAI. OpenAI bills you by the minute, and sentence marks are less exact.',
+      )
+    expect(posts('Transcribe')).toEqual({ intent: 'transcribe', source: 'server' })
+    await userEvent.click(openAi)
+    expect(posts('Transcribe')).toEqual({ intent: 'transcribe', source: 'openai' })
+    const sections = [...main.element().querySelectorAll('section')].map((s) => s.getAttribute('aria-labelledby'))
+    expect(sections.indexOf('transcript-title')).toBe(sections.indexOf('pair-title') + 1)
+  })
+
+  it('offers only what is set up, and says what is missing when nothing is', async () => {
+    await open({ state: 'none', sources: ['openai'] })
+    await expect.element(region.getByRole('radio')).toHaveAccessibleName('OpenAI, on your key')
+    document.body.replaceChildren()
+    await open({ state: 'none', sources: [] })
+    await expect.element(region.getByRole('link', { name: 'API keys' })).toHaveAttribute('href', '/account/api-keys')
+    expect(region.getByRole('button').query()).toBeNull()
+  })
+
+  it('shows how far it got, and stops through a form', async () => {
+    await open(PART)
+    await expect.element(region.getByText('Transcribed 34 of 120 parts')).toBeVisible()
+    const progress = region.getByRole('progressbar', { name: 'Transcribing the audiobook' })
+    expect((progress.element() as HTMLProgressElement).position).toBeCloseTo(34 / 120)
+    expect(posts('Stop')).toEqual({ intent: 'transcript-stop' })
+    expect(region.getByRole('button', { name: 'Delete transcript' }).query()).toBeNull()
+  })
+
+  it('says why the last try failed while it goes on trying', async () => {
+    await open({ ...PART, problem: 'unreachable' })
+    await expect
+      .element(region.getByTestId('audiobook-transcript-problem'))
+      .toHaveTextContent('The transcription service couldn’t be reached. Folio tries again by itself.')
+  })
+
+  it('says how far a stopped one got, to continue or delete', async () => {
+    await open({ ...PART, state: 'stopped' })
+    await expect.element(region.getByText('Stopped after 34 of 120 parts.')).toBeVisible()
+    expect(posts('Continue')).toEqual({ intent: 'transcript-resume' })
+    expect(posts('Delete transcript')).toEqual({ intent: 'transcript-delete' })
+  })
+
+  it.each([
+    ['server', 'no_model', /doesn’t have the model, or isn’t at the address/],
+    ['server', 'no_times', /doesn’t say when each word is said/],
+    ['openai', 'key_rejected', /OpenAI didn’t accept your key/],
+    ['openai', 'billing', /no credit left/],
+    ['openai', 'bad_audio', /couldn’t be read/],
+  ] as const)('says why one made with %s failed: %s', async (source, problem, reason) => {
+    await open({ ...PART, state: 'failed', source, problem, done: 1, pieces: 1 })
+    const text = region.getByTestId('audiobook-transcript-progress')
+    await expect.element(text).toBeVisible()
+    expect(text.element().textContent).toMatch(/^Failed after 1 of 1 part\./)
+    expect(text.element().textContent).toMatch(reason)
+    await expect.element(region.getByRole('button', { name: 'Continue' })).toBeVisible()
+  })
+
+  it('counts the sentences a finished one marks', async () => {
+    await open({ ...PART, state: 'done', done: 120, marks: { matched: 4812, sentences: 5003 } })
+    await expect.element(region.getByText('Marks 4,812 of 5,003 sentences as the narrator reads.')).toBeVisible()
+    await expect.element(region.getByRole('button')).toHaveAccessibleName('Delete transcript')
+  })
+
+  it('says when the transcript is of another book, and when there is no ebook to mark', async () => {
+    await open({ ...PART, state: 'done', marks: { matched: 0, sentences: 5003 } })
+    await expect.element(region.getByText(/The transcript doesn’t match this ebook/)).toBeVisible()
+    document.body.replaceChildren()
+    await open({ ...PART, state: 'done' }, false)
+    await expect.element(region.getByText(/Pair an ebook, and its sentences are marked/)).toBeVisible()
+    expect(region.getByRole('button', { name: 'Match again' }).query()).toBeNull()
+  })
+
+  it('offers to match again when the marks weren’t made', async () => {
+    await open({ ...PART, state: 'done' })
+    await expect.element(region.getByText(/sentences aren’t marked yet/)).toBeVisible()
+    expect(posts('Match again')).toEqual({ intent: 'rematch' })
+  })
+
+  it('leaves the section out of an audiobook with timings of its own', async () => {
+    await open(null)
+    await expect.element(page.getByRole('region', { name: 'Paired ebook' })).toBeVisible()
+    expect(region.query()).toBeNull()
+  })
+
+  it('reloads while one is under way and the tab is in view, and not once it is done', async () => {
+    /** Only the interval is faked: everything else on the page keeps its real clock. */
+    const real = globalThis.setInterval
+    let tick = () => {}
+    vi.spyOn(globalThis, 'setInterval').mockImplementation(((run: () => void, ms?: number) => {
+      if (ms !== RELOAD_EVERY_MS) return real(run, ms)
+      tick = run
+      return 0
+    }) as typeof setInterval)
+    await open(PART)
+    await expect.element(region.getByText('Transcribed 34 of 120 parts')).toBeVisible()
+    const loads = server.getPrivateBookPage.mock.calls.length
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    tick()
+    expect(server.getPrivateBookPage).toHaveBeenCalledTimes(loads)
+    visibility.mockReturnValue('visible')
+    server.getPrivateBookPage.mockResolvedValue({
+      format: 'audio',
+      page: withTranscript({ ...PART, state: 'done', done: 120, marks: { matched: 1, sentences: 1 } }),
+      rating: READY,
+      status: STATUS,
+      journal: { state: 'ready', note: null, entries: [], total: 0 },
+    })
+    tick()
+    await expect.element(region.getByText('Marks 1 of 1 sentence as the narrator reads.')).toBeVisible()
+    expect(server.getPrivateBookPage).toHaveBeenCalledTimes(loads + 1)
+  })
+
+  it.each([
+    ['?status=transcribing', 'status', 'Transcribing the audiobook. It goes on when you leave this page.'],
+    ['?status=transcript-stopped', 'status', 'Stopped. What is transcribed is kept, so you can continue later.'],
+    ['?status=transcript-deleted', 'status', 'Transcript deleted, with the sentence marks made from it.'],
+    ['?error=transcript-limit', 'alert', 'You’ve started as many transcripts as a day allows. Try again tomorrow.'],
+  ] as const)('says what came of a form: %s', async (query, role, text) => {
+    await open(null, true, query)
+    await expect.element(main.getByRole(role).first()).toHaveTextContent(text)
+  })
+
+  it.each([
+    ['to start', { state: 'none', sources: ['server', 'openai'] }],
+    ['with nothing set up', { state: 'none', sources: [] }],
+    ['under way', { ...PART, problem: 'busy' }],
+    ['failed', { ...PART, state: 'failed', problem: 'billing' }],
+    ['done', { ...PART, state: 'done', marks: { matched: 4812, sentences: 5003 } }],
+  ] satisfies [string, TranscriptView][])(
+    'has no accessibility problems %s, and is translated',
+    async (_name, view) => {
+      await open(view)
+      await expect.element(region).toBeVisible()
+      await expectNoAxeViolations()
+      document.body.replaceChildren()
+      await openAudiobook(withTranscript(view), '', { locale: 'en-XA' })
+      await expect.element(region).toBeVisible()
+      expect(untranslatedWords(visibleText(region.element() as HTMLElement))).toEqual([])
+    },
+  )
 })

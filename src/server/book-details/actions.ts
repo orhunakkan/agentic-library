@@ -7,6 +7,7 @@ import { isObject, isOneOf } from '../../shared/lib/json-shape.ts'
 import { isUuid } from '../../shared/uuid.ts'
 import { parsePairForm } from '../audiobooks/pair-input.ts'
 import { pairAudiobook, rematch, saveChapterMap, unpairAudiobook } from '../audiobooks/pairing.ts'
+import { postTranscript, TRANSCRIPT_INTENTS } from '../audiobooks/transcript-form.ts'
 import { recordEvent } from '../audit.ts'
 import { noStoreJson, requestIp, seeOther, sessionForRequest } from '../auth.ts'
 import { type Db, getDb, isDatabaseConfigured } from '../db.ts'
@@ -121,6 +122,7 @@ export function handleBookForm(request: Request, id: string): Promise<Response> 
   return signedInForm(request, { log: 'book details form', next: page, before }, async ({ session, db, form }) => {
     const audit = { userId: session.userId, ip: requestIp(request) }
     const intent = form.get('intent')
+    if (isOneOf(intent, TRANSCRIPT_INTENTS)) return back(await postTranscript(db, audit, id, intent, form))
     if (intent === 'pair' || intent === 'unpair' || intent === 'chapter-map' || intent === 'rematch') {
       const pair = parsePairForm(form)
       if ('problem' in pair) return back(`error=${pair.problem}`)

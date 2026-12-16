@@ -393,7 +393,10 @@ const ABOUT: Record<KeyProvider, ReactNode> = {
         </Trans>
       </p>
       <p>
-        <Trans>Your OpenAI key also reads aloud, with OpenAI’s voices, billed by OpenAI.</Trans>
+        <Trans>
+          Your OpenAI key also reads aloud, with OpenAI’s voices, and transcribes an audiobook when you ask for it on
+          the audiobook’s page. OpenAI bills you for both.
+        </Trans>
       </p>
     </div>
   ),

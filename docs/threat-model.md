@@ -166,6 +166,23 @@ Accepted:
 - With private addresses allowed, another name for this machine reaches Folio's own port, with no session and only to
   POST.
 
+### Transcribing audiobooks
+
+A reader has their audiobook transcribed by the operator's server (`TRANSCRIPTION_URL`) or by OpenAI on their own key,
+for hours in the background (`src/server/audiobooks/`).
+
+| | Threat | In place |
+| --- | --- | --- |
+| E | The transcription server's address reaching into the server's network | Only the operator sets it, and a reader only chooses to use it. The guarded fetch still refuses redirects, link-local and cloud metadata addresses, and Folio's own host (`src/server/audiobooks/transcribe.ts`) |
+| I | Audio or words going to the wrong place | Nothing is sent until the reader starts it. Their OpenAI key goes only to OpenAI, and the operator's server is sent no key. Every read of a transcript is scoped to its owner's book. Failures are logged by their status alone, never the answer, which may hold the book's words |
+| T | An answer made to harm | Read as data: its words are kept as text without what Postgres refuses, its times are held within the piece, and the operator's server is read to 16 MiB at most. A mark's text is the ebook's own, never the transcript's (`readWords`, `src/server/audiobooks/align-place.ts`) |
+| D | An audio file made to exhaust the parser | Files pass the import's checks first. Cutting reads 1 MB, or Mediabunny's 8 MB cache, at a time, decodes nothing, and gives up on a piece past 25 MB or 100,000 packets (`src/server/audiobooks/pieces.ts`, `mp3-frames.ts`) |
+| D | Filling the server, or the operator's, with work | 20 starts and resumes a day and 60 hours an audiobook; one piece at a time with the operator's server, across processes, with readers taking turns piece by piece; four at once for OpenAI |
+| D | Matching a long book holding up every other request | It stops every few milliseconds to let others in, and matches no stretch over 4 million cells (`src/shared/audiobooks/align.ts`) |
+| E | A stolen session spending the reader's OpenAI credit | The same as Ask: the day's limit, and a start in the activity log with its pieces. The page says OpenAI bills by the minute |
+
+Accepted: the operator's server hears the audio of whoever uses it, and may keep it. The privacy page says who gets it.
+
 ### The run-code sandbox
 
 | | Threat | In place |

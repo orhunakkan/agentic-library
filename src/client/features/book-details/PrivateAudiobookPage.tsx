@@ -25,6 +25,7 @@ import {
 import { intlLocale } from '~/shared/i18n/intl-locale'
 import type { RatingState } from '~/shared/ratings/ratings'
 import type { BookStatusState } from '~/shared/reading-status/status'
+import { AudiobookTranscript } from './AudiobookTranscript'
 import { fileSizeMessage, lengthMessage } from './book-facts'
 import { ChapterMatch, ChapterMatchEditLink, ChapterMatchEditor } from './ChapterMatches'
 import { chooserButton } from './CoverChooser'
@@ -232,8 +233,8 @@ function YourFiles({ page }: { page: Page }) {
 
 /**
  * A private audiobook's page. Offline, opened from this device's copy, it keeps what plays from the device, Listen and
- * the chapters, and leaves out what needs the server: rating, reading status, shelves, pairing, the cover and details,
- * and deleting.
+ * the chapters, and leaves out what needs the server: rating, reading status, shelves, pairing, the transcript, the
+ * cover and details, and deleting.
  */
 export function PrivateAudiobookPage({
   page,
@@ -271,6 +272,7 @@ export function PrivateAudiobookPage({
         <About page={page} />
         <BookJournal slug={page.slug} journal={journal} />
         {!offline && <PairedEbook page={page} />}
+        {!offline && <AudiobookTranscript page={page} />}
         <Chapters page={page} offline={offline} editing={editChapters} />
         {!offline && <CoverAndDetails page={page} actions={hydrated ? actions : null} />}
         {!offline && <YourFiles page={page} />}

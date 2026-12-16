@@ -7,6 +7,7 @@ import {
 } from '../../shared/content/private-book.ts'
 import { chapterMap, ebookChoices, pairedEbook, pairedListening } from '../audiobooks/pairing.ts'
 import { loadAudiobook } from '../audiobooks/store.ts'
+import { transcriptView } from '../audiobooks/transcripts.ts'
 import type { Db } from '../db.ts'
 import { loadBookPage } from '../user-books.ts'
 
@@ -14,17 +15,18 @@ export type PrivatePage = { format: 'text'; page: PrivateBookPage } | { format: 
 
 /**
  * The page of one of the reader's ready books, with its pair: an ebook's paired audiobook to listen to, or an
- * audiobook's paired ebook, or the ebooks it could pair with. Null when the reader has no such book.
+ * audiobook's paired ebook, or the ebooks it could pair with, and its transcript. Null when the reader has no such book.
  */
 export async function loadPrivateBookPage(db: Db, userId: number, id: string): Promise<PrivatePage | null> {
   const [book, audiobook] = await Promise.all([loadBookPage(db, userId, id), pairedListening(db, userId, id)])
   if (book) return { format: 'text', page: buildPrivateBookPage(book, audiobook) }
-  const [audio, ebook, choices, map] = await Promise.all([
+  const [audio, ebook, choices, map, transcript] = await Promise.all([
     loadAudiobook(db, userId, id),
     pairedEbook(db, userId, id),
     ebookChoices(db, userId),
     chapterMap(db, userId, id),
+    transcriptView(db, userId, id),
   ])
   if (!audio) return null
-  return { format: 'audio', page: buildPrivateAudiobookPage(audio, { ebook, choices, chapterMap: map }) }
+  return { format: 'audio', page: buildPrivateAudiobookPage(audio, { ebook, choices, chapterMap: map, transcript }) }
 }

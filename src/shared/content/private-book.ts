@@ -4,6 +4,7 @@ import { type ChapterMap, textFor } from '../audiobooks/chapter-map'
 import { formatLength } from '../audiobooks/chapters'
 import type { AudioMediaType } from '../audiobooks/limits'
 import { type RankedChoice, rankEbookChoices } from '../audiobooks/pairing'
+import type { TranscriptView } from '../audiobooks/transcript'
 import { type BookDetails, paragraphs } from '../import/details'
 import { shortHash } from '../import/image'
 import { seriesNumberText } from '../import/series'
@@ -411,6 +412,11 @@ export interface PrivateAudiobookPage
   ebookChoices: RankedChoice<PairedBookInfo>[]
   /** While paired: the ebook chapter each audio chapter is read in, and the ebook's chapters to choose from. */
   chapterMap: { ebookHref: string; textChapters: { title: string }[]; map: ChapterMap } | null
+  /**
+   * Its transcript, or what could make one. Null when it came from a narrated EPUB, whose own timings mark the
+   * sentences, and absent from a copy downloaded before there were transcripts.
+   */
+  transcript?: TranscriptView | null
 }
 
 /** What the player needs of a private audiobook: the book and its chapters. */
@@ -461,6 +467,7 @@ export interface AudiobookPair {
   ebook: PairedBookInfo | null
   choices: readonly PairedBookInfo[]
   chapterMap?: PairChapterMap | null
+  transcript?: TranscriptView | null
 }
 
 const UNPAIRED: AudiobookPair = { ebook: null, choices: [] }
@@ -513,5 +520,6 @@ export function buildPrivateAudiobookPage(
           map: pair.chapterMap.map,
         }
       : null,
+    transcript: pair.transcript ?? null,
   }
 }

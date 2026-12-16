@@ -1,5 +1,10 @@
 import '@tanstack/react-start/server-only'
-import type { TranscribeProblem, TranscriptRefusal, TranscriptSource } from '../../shared/audiobooks/transcript.ts'
+import type {
+  TranscribeProblem,
+  TranscriptRefusal,
+  TranscriptSource,
+  TranscriptView,
+} from '../../shared/audiobooks/transcript.ts'
 import { canUse } from '../api-keys.ts'
 import { recordEvent } from '../audit.ts'
 import { getConfig } from '../config.ts'
@@ -158,6 +163,39 @@ export function deleteTranscript(pool: Pool, userId: number, bookId: string): Pr
     await tx`delete from user_book_overlay_clips where book_id = ${bookId} and aligned`
     return 'ok'
   })
+}
+
+interface TranscriptRow {
+  state: Exclude<TranscriptView['state'], 'none'>
+  source: TranscriptSource
+  done: number
+  pieces: number
+  problem: TranscribeProblem | null
+  matched: number | null
+  sentences: number | null
+}
+
+/**
+ * The transcript of the reader's ready audiobook as its page shows it: how far it got, or what could make one. Null
+ * when the reader has no such audiobook, or it has a narrated EPUB's own timings.
+ */
+export async function transcriptView(db: Db, userId: number, bookId: string): Promise<TranscriptView | null> {
+  const [audiobook] = await db<{ narrated: boolean }[]>`
+    select exists (select 1 from user_book_overlay_clips c where c.book_id = b.id and not c.aligned) as narrated
+    from user_books b
+    where b.id = ${bookId} and b.user_id = ${userId} and b.status = 'ready' and b.format = 'audio'`
+  if (!audiobook || audiobook.narrated) return null
+  const [row] = await db<TranscriptRow[]>`
+    select t.state, t.source, t.problem, t.matched, t.sentences, count(p.seq)::int as pieces,
+      count(p.done_at)::int as done
+    from audio_transcripts t left join audio_transcript_pieces p on p.book_id = t.book_id
+    where t.book_id = ${bookId} group by t.book_id`
+  if (!row) {
+    const targets = await Promise.all([targetFor(db, userId, 'server'), targetFor(db, userId, 'openai')])
+    return { state: 'none', sources: targets.flatMap((target) => (target ? [target.source] : [])) }
+  }
+  const { matched, sentences, ...transcript } = row
+  return { ...transcript, marks: matched === null || sentences === null ? null : { matched, sentences } }
 }
 
 /** A stretch of an audio file and the words said in it, none until it is done. */

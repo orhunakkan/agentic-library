@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, vi } from 'vitest'
 import { deleteKey, saveKey } from '~/server/api-keys'
+import { postTranscript } from '~/server/audiobooks/transcript-form'
 import { wakeTranscripts, workTranscripts } from '~/server/audiobooks/transcript-worker'
 import {
   deleteTranscript,
@@ -15,6 +16,8 @@ import {
   transcriptWords,
 } from '~/server/audiobooks/transcripts'
 import { recordEvent } from '~/server/audit'
+import { handleBookForm } from '~/server/book-details/actions'
+import { loadPrivateBookPage } from '~/server/book-details/page'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { TRANSCRIPT_LIMIT } from '~/server/rate-limit'
@@ -31,7 +34,7 @@ import {
 import { WHISPER_ANSWER } from '../../../stubs/transcription'
 import { audibleAudiobook, MP3_MS, readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
-import { newReader } from '../../../support/server/users'
+import { newReader, sessionCookie } from '../../../support/server/users'
 
 const db = () => getDb()
 const config = getConfig()
@@ -551,5 +554,97 @@ describe('stopping, resuming and deleting', () => {
       startTranscript(db(), userId, bookId, 'server'),
     ])
     expect(both.sort()).toEqual(['exists', 'ok'])
+  })
+})
+
+describe('the audiobook page’s forms, without JavaScript', () => {
+  async function posting() {
+    const made = await reader(2)
+    const cookie = await sessionCookie(db(), made.userId)
+    const post = async (fields: Record<string, string>, as = cookie) => {
+      const response = await handleBookForm(
+        new Request(`${config.appOrigin}/account/books/${made.bookId}`, {
+          method: 'POST',
+          headers: { cookie: as, origin: config.appOrigin },
+          body: new URLSearchParams(fields),
+        }),
+        made.bookId,
+      )
+      expect(response.status).toBe(303)
+      return response.headers.get('location')?.split('?')[1]
+    }
+    const view = async () => {
+      const book = await loadPrivateBookPage(db(), made.userId, made.bookId)
+      return book?.format === 'audio' ? book.page.transcript : undefined
+    }
+    return { ...made, post, view }
+  }
+
+  it('start, stop, continue and delete a transcript, and the page shows each', async () => {
+    const { post, view } = await posting()
+    expect(await view()).toEqual({ state: 'none', sources: ['server'] })
+    const stopped = gate()
+    const asked = gate()
+    server.transcribe = async () => {
+      asked.open()
+      await stopped.opened
+      return { body: WHISPER_ANSWER }
+    }
+    expect(await post({ intent: 'transcribe', source: 'server' })).toBe('status=transcribing')
+    /** The form starts the work itself, rather than leave it to the next minute's task. */
+    await asked.opened
+    const begun = { source: 'server', done: 0, pieces: 2, problem: null, marks: null }
+    expect(await view()).toEqual({ state: 'waiting', ...begun })
+    expect(await post({ intent: 'transcribe', source: 'server' })).toBe('error=transcript-exists')
+    expect(await post({ intent: 'transcript-stop' })).toBe('status=transcript-stopped')
+    expect(await view()).toEqual({ state: 'stopped', ...begun })
+    expect(await post({ intent: 'transcript-stop' })).toBe('error=missing')
+    stopped.open()
+    server.transcribe = () => ({ body: WHISPER_ANSWER })
+    expect(await post({ intent: 'transcript-resume' })).toBe('status=transcribing')
+    await vi.waitFor(async () => expect(await view()).toMatchObject({ state: 'done', done: 2 }), 5000)
+    expect(await post({ intent: 'transcript-delete' })).toBe('status=transcript-deleted')
+    expect(await post({ intent: 'transcript-delete' })).toBe('error=missing')
+    expect(await view()).toEqual({ state: 'none', sources: ['server'] })
+  })
+
+  it('refuse a source that isn’t one or isn’t set up, and another reader’s audiobook', async () => {
+    const { userId, post, view } = await posting()
+    for (const source of ['', 'endpoint', 'openai'])
+      expect(await post({ intent: 'transcribe', source })).toBe('error=transcript-no-source')
+    const stranger = await newReader(db())
+    const theirs = await sessionCookie(db(), stranger.id)
+    expect(await post({ intent: 'transcribe', source: 'server' }, theirs)).toBe('error=missing')
+    config.transcription = null
+    expect(await view()).toEqual({ state: 'none', sources: [] })
+    await saveKey(db(), userId, 'openai', openAiKey())
+    expect(await view()).toEqual({ state: 'none', sources: ['openai'] })
+    expect(server.seen).toEqual([])
+    expect(stubOpenAiTranscriptions()).toEqual([])
+  })
+
+  it('name each other refusal, and start nothing', async () => {
+    const { userId, bookId } = await reader()
+    const form = new FormData()
+    form.set('source', 'server')
+    const start = () => postTranscript(db(), { userId, ip: null }, bookId, 'transcribe', form)
+    await raw`update user_book_audio_files set duration_ms = 172800000 where book_id = ${bookId}`
+    await raw`
+      insert into user_book_audio_files (book_id, n, media_type, bytes, received, duration_ms)
+      values (${bookId}, 2, 'audio/mpeg', 1000, 1000, 172800000)`
+    expect(await start()).toBe('error=transcript-too-long')
+    await raw`delete from user_book_audio_files where book_id = ${bookId} and n = 2`
+    for (let i = 0; i < TRANSCRIPT_LIMIT.max; i++) await recordEvent(raw, 'book.transcript_started', { userId })
+    expect(await start()).toBe('error=transcript-limit')
+    expect(await job(bookId)).toBeUndefined()
+  })
+
+  it('show no transcript for an audiobook with a narrated EPUB’s timings', async () => {
+    const { bookId, post, view } = await posting()
+    await raw`
+      insert into user_book_overlay_clips (book_id, seq, file_n, start_ms, end_ms, text)
+      values (${bookId}, 0, 1, 0, 1000, 'Words.')`
+    expect(await view()).toBeNull()
+    expect(await post({ intent: 'transcribe', source: 'server' })).toBe('error=transcript-narrated')
   })
 })
