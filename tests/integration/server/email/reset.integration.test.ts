@@ -11,6 +11,7 @@ vi.mock('~/server/db', async (importOriginal) => {
   return { ...actual, getDb: vi.fn(actual.getDb) }
 })
 
+import { handleLogin } from '~/server/account-actions'
 import { recordEvent } from '~/server/audit'
 import { handleForgotPassword, handleResetPassword, resetPage, resetWorkSettled } from '~/server/email/actions'
 import { createToken } from '~/server/email/store'
@@ -20,8 +21,10 @@ import { hashPassword, verifyPassword } from '~/server/passwords'
 import { RESET_ACCOUNT_LIMIT } from '~/server/rate-limit'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession, findSession } from '~/server/sessions'
+import { checkSecondStep } from '~/server/totp/store'
 import { createUser, findUserById, type User } from '~/server/users'
 import { viaProxy } from '../../../support/server/requests'
+import { turnOnTwoStep } from '../../../support/server/two-step'
 
 const config = getConfig()
 const origin = config.appOrigin
@@ -256,8 +259,8 @@ describe('the reset link', () => {
   it('shows who it is for, and opening it uses nothing', async () => {
     await reader('ann')
     const token = await resetToken('ann')
-    expect(await resetPage(token)).toEqual({ state: 'ready', username: 'ann' })
-    expect(await resetPage(token)).toEqual({ state: 'ready', username: 'ann' })
+    expect(await resetPage(token)).toEqual({ state: 'ready', username: 'ann', twoStep: false })
+    expect(await resetPage(token)).toEqual({ state: 'ready', username: 'ann', twoStep: false })
     expect(await resetPage('short')).toEqual({ state: 'invalid' })
     expect(await resetPage(newSessionToken())).toEqual({ state: 'invalid' })
   })
@@ -287,6 +290,18 @@ describe('the reset link', () => {
     expect(await verifyPassword(NEW_PASSWORD, (await findUserById(getDb(), ann.id))?.passwordHash ?? '')).toBe(true)
   })
 
+  it('keeps two-step sign-in on, so the email alone doesn’t pass the second step, and says so', async () => {
+    const ann = await reader('ann')
+    const app = await turnOnTwoStep(getDb(), ann.id)
+    const token = await resetToken('ann')
+    expect(await resetPage(token)).toEqual({ state: 'ready', username: 'ann', twoStep: true })
+    expect(where(await reset(token))).toEqual([303, '/login?status=password-reset'])
+    const signedIn = await handleLogin(post('/login', { username: 'ann', password: NEW_PASSWORD }))
+    expect(where(signedIn)).toEqual([303, '/login-code'])
+    expect((await raw`select 1 from sessions`).count).toBe(0)
+    expect(await checkSecondStep(getDb(), ann.id, app.code(), { ip: null })).toBe('code')
+  })
+
   it('leaves the link unused when the new password is refused', async () => {
     await reader('ann')
     const token = await resetToken('ann')
@@ -298,7 +313,7 @@ describe('the reset link', () => {
       303,
       `/reset-password?token=${token}&error=policy&reason=short`,
     ])
-    expect(await resetPage(token)).toEqual({ state: 'ready', username: 'ann' })
+    expect(await resetPage(token)).toEqual({ state: 'ready', username: 'ann', twoStep: false })
     expect(where(await reset(token))).toEqual([303, '/login?status=password-reset'])
   })
 
@@ -324,7 +339,7 @@ describe('the reset link', () => {
     const ann = await reader('ann')
     const token = await resetToken('ann')
     await raw`update users set email = 'ANN@example.com' where id = ${ann.id}`
-    expect(await resetPage(token)).toEqual({ state: 'ready', username: 'ann' })
+    expect(await resetPage(token)).toEqual({ state: 'ready', username: 'ann', twoStep: false })
     const foreign = handleResetPassword(
       post(
         '/reset-password',

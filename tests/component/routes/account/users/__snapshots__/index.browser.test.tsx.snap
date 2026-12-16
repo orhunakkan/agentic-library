@@ -810,7 +810,7 @@ exports[`the Users page’s text > reads in English as it did before translation
     "Made by a deleted account · Expires 9 Nov 2026",
     "Revoke",
     "Reset ādā’s password?",
-    "They are signed out everywhere. You’ll see the new password once.",
+    "They are signed out everywhere, their passkeys are removed and two-step sign-in is turned off. You’ll see the new password once.",
     "Reset password",
     "Cancel",
     "Account",

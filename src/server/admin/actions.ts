@@ -11,6 +11,7 @@ import { clearFailures } from '../login-attempts.ts'
 import { removePasskeysForReset } from '../passkeys/store.ts'
 import { generatePassword, hashPassword } from '../passwords.ts'
 import type { SessionUser } from '../sessions.ts'
+import { turnOff } from '../totp/store.ts'
 import { findUserByUsername, isValidUsername, setPasswordHash, type User } from '../users.ts'
 import { admins, fail, requires } from './caller.ts'
 import { parseNewUser, parseUserChange } from './input.ts'
@@ -92,6 +93,8 @@ async function apply(request: Request, admin: SessionUser, target: User, change:
       await db.begin(async (tx) => {
         await setPasswordHash(tx, target.id, passwordHash)
         await removePasskeysForReset(tx, target.id, { ip, detail: changedBy })
+        /** A reader who lost their phone and their recovery codes comes to an admin for this. */
+        await turnOff(tx, target.id, { ip, detail: changedBy })
       })
       const ended = await endUserAccess(db, target.id, { via: 'admin', ip })
       const failuresCleared = await clearFailures(db, target.username)

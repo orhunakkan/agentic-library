@@ -196,6 +196,15 @@ function PrivacyPage() {
         </p>
         <p>
           <Trans>
+            If you turn on two-step sign-in, Folio keeps the key it shares with your authenticator app, encrypted, when
+            you turned it on and when the last code was used, and a hash of each recovery code (Folio can’t read the
+            codes themselves) with when you used it. They’re deleted when you turn it off, when an admin resets your
+            password, or with your account; a setup you don’t finish is deleted within two hours. Your data’s download
+            says whether it’s on and how many recovery codes are left, never the key or the codes.
+          </Trans>
+        </p>
+        <p>
+          <Trans>
             If you link single sign-on, on a server that offers it, Folio keeps the provider’s address, the id it gives
             your account and the email it shared, and when you linked it and last used it: never the provider’s tokens.
             Unlinking it, or deleting your account, removes them.
@@ -471,10 +480,10 @@ function PrivacyPage() {
               account page
             </Link>{' '}
             you can download everything your account holds, change or remove your email address, add or remove passkeys,
-            link or unlink single sign-on, sign out other devices, and delete your account. Deleting it removes
-            everything in it at once, except from the activity log: your account’s entries there stay, no longer linked
-            to any account or naming you, and a record of the deletion with your username is added, each until it’s a
-            year old. Folio’s logs keep what they recorded for their 14 days.
+            turn two-step sign-in on or off, link or unlink single sign-on, sign out other devices, and delete your
+            account. Deleting it removes everything in it at once, except from the activity log: your account’s entries
+            there stay, no longer linked to any account or naming you, and a record of the deletion with your username
+            is added, each until it’s a year old. Folio’s logs keep what they recorded for their 14 days.
           </Trans>
         </p>
         <p>

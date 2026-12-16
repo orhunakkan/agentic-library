@@ -11,6 +11,7 @@ import { EMAIL_VERIFY_LIMIT, RESET_ACCOUNT_LIMIT, RESET_IP_LIMIT } from '../rate
 import { logError } from '../redact.ts'
 import { hashToken, isSameOrigin, isWellFormedToken } from '../security.ts'
 import type { SessionUser } from '../sessions.ts'
+import { twoStepOn } from '../totp/store.ts'
 import { findUserById } from '../users.ts'
 import { parseEmail, parseResetIdentifier, sameAddress } from './input.ts'
 import {
@@ -215,14 +216,22 @@ export async function handleForgotPassword(request: Request): Promise<Response> 
   return seeOther('/forgot-password?status=sent')
 }
 
-export type ResetPage = { state: 'off' | 'invalid' | 'unavailable' } | { state: 'ready'; username: string }
+export type ResetPage =
+  | { state: 'off' | 'invalid' | 'unavailable' }
+  | {
+      state: 'ready'
+      username: string
+      /** Whether signing in will still ask for a two-step code, which a reset by email doesn't turn off. */
+      twoStep: boolean
+    }
 
 export async function resetPage(token: string | undefined): Promise<ResetPage> {
   if (!mailAvailable()) return { state: 'off' }
   if (!isWellFormedToken(token)) return { state: 'invalid' }
   try {
     const live = await findLiveResetToken(getDb(), hashToken(token))
-    return live ? { state: 'ready', username: live.username } : { state: 'invalid' }
+    if (!live) return { state: 'invalid' }
+    return { state: 'ready', username: live.username, twoStep: await twoStepOn(getDb(), live.userId) }
   } catch (error) {
     logError('reset page', error)
     return { state: 'unavailable' }

@@ -6,6 +6,7 @@ import { closeDb, getDb } from '../../src/server/db.ts'
 import { clearFailures } from '../../src/server/login-attempts.ts'
 import { removePasskeysForReset } from '../../src/server/passkeys/store.ts'
 import { generatePassword, hashPassword } from '../../src/server/passwords.ts'
+import { turnOff } from '../../src/server/totp/store.ts'
 import {
   createUser,
   findUserByUsername,
@@ -22,7 +23,8 @@ import { ROLE_IN_SENTENCE } from '../../src/shared/permissions.ts'
 const USAGE = `usage: node scripts/db/users.ts <command>
   create <username> --role <role>         create an account and print its generated password once
   set-password <username>                 print a new generated password, end the user's sessions and access
-                                          tokens and remove their passkeys
+                                          tokens, remove their passkeys and turn off two-step
+                                          sign-in
   disable <username> | enable <username>  disabling also ends the user's sessions and access tokens
   unlock <username>                       clear the sign-in lock after failed attempts
   revoke-sessions <username>              end every session and access token of the user
@@ -77,15 +79,18 @@ async function run(argv: string[]): Promise<void> {
       const user = await existing(name)
       const password = generatePassword()
       const passwordHash = await hashPassword(password)
-      const passkeys = await db.begin(async (tx) => {
+      const { passkeys, twoStep } = await db.begin(async (tx) => {
         await setPasswordHash(tx, user.id, passwordHash)
-        return removePasskeysForReset(tx, user.id, { detail })
+        return {
+          passkeys: await removePasskeysForReset(tx, user.id, { detail }),
+          twoStep: await turnOff(tx, user.id, { detail }),
+        }
       })
       const ended = await endUserAccess(db, user.id, { via: 'script' })
       await recordEvent(db, 'password.changed', { userId: user.id, detail: { ...detail, ...endedDetail(ended) } })
       console.log(
         `new password for ${user.username}: ${password}\nIt is shown only this once. ${endedText(ended)}, ` +
-          `${passkeys} passkey(s) removed.`,
+          `${passkeys} passkey(s) removed.${twoStep ? ' Two-step sign-in was turned off.' : ''}`,
       )
       return
     }

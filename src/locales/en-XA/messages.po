@@ -4943,7 +4943,7 @@ msgid "From the book’s file"
 msgstr ""
 
 #: src/routes/privacy.tsx
-msgid "From your <0>account page</0> you can download everything your account holds, change or remove your email address, add or remove passkeys, link or unlink single sign-on, sign out other devices, and delete your account. Deleting it removes everything in it at once, except from the activity log: your account’s entries there stay, no longer linked to any account or naming you, and a record of the deletion with your username is added, each until it’s a year old. Folio’s logs keep what they recorded for their 14 days."
+msgid "From your <0>account page</0> you can download everything your account holds, change or remove your email address, add or remove passkeys, turn two-step sign-in on or off, link or unlink single sign-on, sign out other devices, and delete your account. Deleting it removes everything in it at once, except from the activity log: your account’s entries there stay, no longer linked to any account or naming you, and a record of the deletion with your username is added, each until it’s a year old. Folio’s logs keep what they recorded for their 14 days."
 msgstr ""
 
 #: src/client/features/mail-in/MailFiles.tsx
@@ -5301,6 +5301,10 @@ msgstr ""
 
 #: src/routes/privacy.tsx
 msgid "If you turn on article summaries on the Articles page, or press Summarise on an article there, the article’s title, site, language and text, and the names of your shelves, go to that provider in the same way, on your own key. With the setting on, that happens once for each article you save, from the save form, a feed or an emailed newsletter, without asking again. It is off until you turn it on. Folio keeps the summary that comes back, the model’s name and the shelves it suggests with the article, until you delete the article or your account, and puts an article on a suggested shelf only when you press it."
+msgstr ""
+
+#: src/routes/privacy.tsx
+msgid "If you turn on two-step sign-in, Folio keeps the key it shares with your authenticator app, encrypted, when you turned it on and when the last code was used, and a hash of each recovery code (Folio can’t read the codes themselves) with when you used it. They’re deleted when you turn it off, when an admin resets your password, or with your account; a setup you don’t finish is deleted within two hours. Your data’s download says whether it’s on and how many recovery codes are left, never the key or the codes."
 msgstr ""
 
 #: src/routes/copyright.tsx
@@ -10282,7 +10286,7 @@ msgid "They are signed out everywhere and can’t sign in until you enable them.
 msgstr ""
 
 #: src/routes/account/users/index.tsx
-msgid "They are signed out everywhere. You’ll see the new password once."
+msgid "They are signed out everywhere, their passkeys are removed and two-step sign-in is turned off. You’ll see the new password once."
 msgstr ""
 
 #: src/client/features/articles/article-messages.ts
@@ -10965,6 +10969,10 @@ msgstr ""
 
 #: src/client/features/account/TwoStepSection.tsx
 msgid "Two-step sign-in is on."
+msgstr ""
+
+#: src/routes/reset-password.tsx
+msgid "Two-step sign-in stays on: you’ll still need a code from your authenticator app, or a recovery code, to sign in."
 msgstr ""
 
 #: src/client/features/admin/DeleteUserDialog.tsx

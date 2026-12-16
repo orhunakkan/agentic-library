@@ -19,10 +19,12 @@ import { hashPassword } from '~/server/passwords'
 import { USERNAME_CEILING } from '~/server/rate-limit'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession, findSession } from '~/server/sessions'
+import { twoStepState } from '~/server/totp/store'
 import { createUser, findUserByUsername, type Role } from '~/server/users'
 import { ADMIN_INTENTS, type AdminUserView } from '~/shared/admin/users'
 import { brokenPool } from '../../../support/server/broken-db'
 import { databaseUrl } from '../../../support/server/db'
+import { turnOnTwoStep } from '../../../support/server/two-step'
 import { PASSWORD_HASH, ROWS_PER_USER, userWithEveryRow } from '../../../support/server/user-rows'
 
 const db = () => getDb()
@@ -404,6 +406,18 @@ describe('the Users page handlers', () => {
       sessionsEnded: 1,
       failuresCleared: USERNAME_CEILING.max,
     })
+  })
+
+  it('turns two-step sign-in off with a reset, the way back for a lost phone, and records who did', async () => {
+    const admin = await signedIn('boss')
+    const ada = await createUser(db(), 'ada', PASSWORD_HASH, 'member')
+    await turnOnTwoStep(db(), ada.id)
+    const response = await change(admin.cookie, 'ada', { intent: 'reset-password' })
+    expect(response.status).toBe(200)
+    expect(await twoStepState(db(), ada.id)).toBeNull()
+    expect(await audited('two_step.disabled')).toEqual([
+      { user_id: String(ada.id), detail: { via: 'users page', by: admin.user.id } },
+    ])
   })
 
   it('disables, enables, unlocks and signs out, each audited', async () => {

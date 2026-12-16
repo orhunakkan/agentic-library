@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { afterAll, afterEach, beforeEach, describe, expect, vi } from 'vitest'
 
 /** Pushing to Readwise later is the schedule's own test's; here, only that saving a token asks for one. */
@@ -33,6 +34,7 @@ import {
   listSessions,
   sweepSessions,
 } from '~/server/sessions'
+import { twoStepState } from '~/server/totp/store'
 import {
   findUserByUsername,
   getAiModel,
@@ -46,9 +48,11 @@ import { anthropicStub } from '../../stubs/anthropic-stub'
 import { elevenLabsKey, elevenLabsStub, STUB_ELEVENLABS_KEYS } from '../../stubs/elevenlabs-stub'
 import { openAiKey, openAiStub, STUB_OPENAI_KEYS } from '../../stubs/openai-stub'
 import { readwiseKey, readwiseStub, STUB_READWISE_KEYS } from '../../stubs/readwise-stub'
+import { databaseUrl } from '../../support/server/db'
 import { it, raw } from '../../support/server/db-test'
 import { spend } from '../../support/server/quota'
 import { viaProxy } from '../../support/server/requests'
+import { turnOnTwoStep } from '../../support/server/two-step'
 import { PASSWORD_HASH } from '../../support/server/user-rows'
 import { sessionCookie, testUser } from '../../support/server/users'
 
@@ -1060,5 +1064,27 @@ describe('unlinking single sign-on', () => {
     await linkIdentity(db(), { userId: user.id, issuer: ISSUER, subject: 'sub', email: null, via: 'account' })
     expect((await unlink(cookie)).headers.get('location')).toBe('/account?error=invalid')
     expect(await identitiesOf(db(), user.id)).toHaveLength(1)
+  })
+})
+
+describe('users.ts set-password', () => {
+  const setPassword = (username: string) =>
+    execFileSync(process.execPath, ['scripts/db/users.ts', 'set-password', username], {
+      env: { ...process.env, DATABASE_URL: databaseUrl },
+      encoding: 'utf8',
+    })
+
+  it('turns two-step sign-in off, says so and records it', async () => {
+    const user = await testUser(db(), 'locked-out', PASSWORD_HASH)
+    await turnOnTwoStep(db(), user.id)
+    expect(setPassword('locked-out')).toContain('Two-step sign-in was turned off.')
+    expect(await twoStepState(db(), user.id)).toBeNull()
+    const [event] = await raw`select detail from audit_events where event = 'two_step.disabled'`
+    expect(event?.detail).toMatchObject({ via: 'users script' })
+  })
+
+  it('says nothing of it for an account without it', async () => {
+    await testUser(db(), 'plain', PASSWORD_HASH)
+    expect(setPassword('plain')).not.toContain('wo-step')
   })
 })

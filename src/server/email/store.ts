@@ -151,6 +151,7 @@ export function resetPassword(
     if (!row) return 'invalid' as const
     await tx`update users set password_hash = ${passwordHash}, password_changed_at = now() where id = ${userId}`
     await tx`update email_tokens set used_at = now() where id = ${tokenId}`
+    /** Two-step sign-in stays on: whoever reads the reader's email doesn't have their app. */
     await removePasskeysForReset(tx, userId, { ip, detail: { via: 'reset link' } })
     const ended = await endUserAccess(tx, userId, { via: 'reset', ip })
     await clearFailures(tx, row.username)

@@ -135,7 +135,8 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
     your account once you’re back online. Your account page lists what each device keeps. Downloads are removed when
     you sign out.
   - **Pick up on any device**: Folio offers the place you reached on another device.
-  - **Sign in with a passkey.**
+  - **Sign in with a passkey**, or turn on two-step sign-in, so your password also needs a code from an authenticator
+    app or a recovery code.
   - **Use the API**: a script, an app or an AI agent can read your books, progress, highlights, notes and flashcards
     with a token you make on the account page. A read-only token can't change anything. See [API](#api).
   - **Read on an e-reader**: an e-reader app such as KOReader, Thorium, Readest or Foliate browses your own books
@@ -427,6 +428,8 @@ NODE_ENV=production pnpm start
 
 - `pnpm db:users` manages accounts from the server: `create`, `set-password`, `disable`, `enable`, `unlock`,
   `revoke-sessions`, `set-role`, `delete` and `list`. Run it with no command to see what each one takes.
+- A reader who lost their phone and their recovery codes gets back in with a new password from an admin, on the Users
+  page, or from `pnpm db:users set-password`: both turn two-step sign-in off. The emailed reset link keeps it on.
 - An account is an `admin`, an `auditor` or a `member`. An auditor sees the Users page and every account on it, and
   can change none; admins set roles there or with `pnpm db:users set-role`.
 - Each reader picks the language of Folio's own pages under Language on the account page; until they do, it follows
@@ -867,6 +870,9 @@ can also make one with `POST /api/tokens` and the username and password in a JSO
 curl -X POST https://agenticlibrary.app/api/tokens -H 'content-type: application/json' \
   -d '{"username":"you","password":"…","name":"My script","expiresInDays":30,"scope":"read"}'
 ```
+
+With two-step sign-in on, add `"code"`: the six digits your authenticator app shows, or a recovery code. Without it, the
+answer is `401` with `{"error":"code_required"}`. Making a token on the account page needs no code.
 
 A token ends at the end of its lifetime, after 7 days without use, when you revoke it on the account page, or when you
 change your password or sign out everywhere else. An account has at most 10.

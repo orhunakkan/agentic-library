@@ -8,7 +8,8 @@ tracks it. [docs/data-inventory.md](data-inventory.md) lists the data itself. To
 
 ## Assets
 
-- **Accounts**: usernames, password hashes, sessions, passkeys, access tokens, e-reader keys, roles. An admin account
+- **Accounts**: usernames, password hashes, two-step sign-in secrets, sessions, passkeys, access tokens, e-reader keys,
+  roles. An admin account
   reaches every other account's metadata and can delete accounts.
 - **Books**: readers' private books, articles and their pictures, kept in Postgres.
 - **Readers' AI keys**: Anthropic, OpenAI, ElevenLabs and endpoint keys, which cost the reader money if stolen.
@@ -24,6 +25,12 @@ tracks it. [docs/data-inventory.md](data-inventory.md) lists the data itself. To
   `src/server/sessions.ts`.
 - **Passwords.** argon2id (64 MiB, t=3), at least 15 characters, rehashed when the parameters change; a dummy hash for
   unknown usernames, so timing doesn't tell them apart. `src/server/passwords.ts`, `src/server/sign-in.ts`.
+- **Two-step sign-in.** Optional, for accounts with a password: a password sign-in, and a token made with a password, also
+  need a TOTP code (RFC 6238, one 30-second step either side) or one of ten single-use recovery codes. Each code works
+  once. Between the two steps no session exists: the sign-in waits 5 minutes under a random token in an `HttpOnly`
+  cookie, for 5 tries. The password's attempt stays a failure until the code is right, and each wrong code is a failed
+  sign-in under the limits below, so six digits can't be walked. Turning it off, or making new recovery codes, takes the
+  password and a code. `src/server/totp/`, `src/server/sign-in.ts`.
 - **Sign-in limits.** 5 failures for a username from one network (an IPv4 address or an IPv6 /64) in 15 minutes lock it
   there for 15 minutes; 30 failures from one network in 15 minutes block it for 15 minutes; 50 failures for a username
   from anywhere in an hour lock it for an hour, except from a network the account uses: a password sign-in from it in
@@ -38,7 +45,7 @@ tracks it. [docs/data-inventory.md](data-inventory.md) lists the data itself. To
   the server; a repo test refuses `role === 'admin'`.
 - **Cross-site requests.** Every write checks `Origin` (or `Sec-Fetch-Site`) against the app's origin
   (`isSameOrigin`, `src/server/security.ts`), on the cookie routes in `src/server/signed-in.ts` and the account,
-  sign-up, email, passkey and single sign-on forms. Server functions only read.
+  sign-up, email, passkey, single sign-on and two-step code forms. Server functions only read.
 - **Headers.** CSP with a script nonce, `object-src 'none'` and `frame-ancestors 'none'`, enforced in production; HSTS,
   `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, COOP. `src/server/security-headers.ts`,
   applied in `src/start.ts` and `scripts/serve.ts`. Private pages are `Cache-Control: private, no-store`
@@ -49,8 +56,9 @@ tracks it. [docs/data-inventory.md](data-inventory.md) lists the data itself. To
 - **Repudiation.** The activity log records sign-ins, failures, locks, key and token changes, imports, questions asked,
   admin actions and exports, with the IP, for a year (`src/server/audit.ts`, the Activity page). Admins and auditors
   read it; nobody can edit it from the app.
-- **Secrets at rest.** Readers' AI keys are sealed with AES-256-GCM under the KEK, with the account and provider as
-  associated data, so a key can't be moved to another account (`src/server/key-crypto.ts`, `src/server/api-keys.ts`).
+- **Secrets at rest.** Readers' AI keys and two-step sign-in secrets are sealed with AES-256-GCM under the KEK, with the
+  account and what the secret is for as associated data, so one can't be moved to another account
+  (`src/server/key-crypto.ts`, `src/server/api-keys.ts`, `src/server/totp/store.ts`).
   The KEK comes from a systemd credential or `KEK`, with `KEK_PREVIOUS` for rotation. Backups are encrypted by restic.
 
 ## Entry points
@@ -69,6 +77,17 @@ Accepted: someone failing 50 times an hour for a username, from many addresses, 
 networks the account doesn't use (no password sign-in from them in 30 days, and no live session). The reader still gets in from a known network, with a passkey or single
 sign-on, or after a password reset, which clears the failures.
 
+Accepted: two-step sign-in has limits of its own.
+
+- It guards the password only. A passkey is two factors already, and single sign-on relies on its provider's. An
+  e-reader key or access token made earlier keeps working without a code.
+- A phishing page can ask for a code and use it at once, as with any TOTP. A passkey can't be phished that way.
+- A signed-in session with the password can still add a passkey or make a token without a code.
+- An admin's password reset turns it off: that is the way back from a lost phone and lost codes, so an admin can get
+  into an account either way. The emailed reset link leaves it on, so reading someone's email isn't enough.
+- Recovery codes are 50 random bits kept as plain SHA-256. Someone with the database could search for one, and would
+  still need the password.
+
 ### API tokens, and OPDS and KOReader keys
 
 | | Threat | In place |
@@ -77,7 +96,7 @@ sign-on, or after a password reset, which clears the failures.
 | T | A read token changing data | Scope `read` or `write`, checked by the gate in `src/server/signed-in.ts`; OPDS keys only read the catalogue |
 | I | A token used from another site's page | A bearer request with a foreign `Origin` is refused (`src/server/auth.ts`); the cookie never works on OPDS or KOReader |
 | D | Flooding the API | 600 API reads an hour per account; KOReader failures limited per IP and username, and per network (an IPv6 /64) so new usernames can't make rows without end, requests per key; all counted in Postgres, so they hold across restarts and processes (`src/server/pace.ts`); KOReader pushes capped at 8 KB |
-| E | Making a token without the account's password | Creating a token or key asks for the password, through the sign-in limits (`src/server/access-tokens/actions.ts`) |
+| E | Making a token without the account's password | Creating a token or key asks for the password, through the sign-in limits, and `POST /api/tokens` for the two-step code too when it is on (`src/server/access-tokens/actions.ts`) |
 
 Accepted: KOReader's protocol sends the same MD5 of the key on every request, like a password; Folio stores only a hash
 of it, and the key can be revoked. OPDS doesn't limit failed attempts, as its keys are 256 bits.

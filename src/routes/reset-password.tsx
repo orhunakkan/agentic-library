@@ -72,6 +72,17 @@ function ResetPasswordPage() {
               everywhere.
             </Trans>
           </p>
+          {page.twoStep && (
+            <p
+              className="mt-3 max-w-[60ch] text-[16px] leading-relaxed text-muted"
+              data-testid="reset-password-two-step"
+            >
+              <Trans>
+                Two-step sign-in stays on: you’ll still need a code from your authenticator app, or a recovery code, to
+                sign in.
+              </Trans>
+            </p>
+          )}
           {fieldError && (
             <Notice kind="error" id="reset-error" data-testid="reset-password-error">
               {t(newPasswordMessage(fieldError, reason))}

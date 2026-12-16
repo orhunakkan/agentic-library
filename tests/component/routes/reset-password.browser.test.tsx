@@ -25,7 +25,7 @@ function openReset(state: ResetPage, query = '?token=t1', locale: 'en' | 'en-XA'
   )
 }
 
-const READY: ResetPage = { state: 'ready', username: 'ada' }
+const READY: ResetPage = { state: 'ready', username: 'ada', twoStep: false }
 const alert = page.getByRole('alert')
 const newPassword = page.getByLabelText('New password')
 const confirm = page.getByLabelText('Confirm new password')
@@ -51,6 +51,15 @@ describe('the reset-password page', () => {
     expect(form.get('token')).toBe('t1')
     expect(form.get('username')).toBe('ada')
     expect(alert.query()).toBeNull()
+  })
+
+  it('says the two-step code will still be asked for, when it is on', async () => {
+    await openReset({ ...READY, twoStep: true })
+    await expect
+      .element(page.getByTestId('reset-password-two-step'))
+      .toHaveTextContent(
+        'Two-step sign-in stays on: you’ll still need a code from your authenticator app, or a recovery code, to sign in.',
+      )
   })
 
   it('marks both fields when the passwords didn’t match', async () => {
@@ -102,7 +111,7 @@ describe('the reset-password page', () => {
 })
 
 /** A reader's name stays as it is in every language, so it's accented here. */
-const ACCENTED: ResetPage = { state: 'ready', username: 'émïlé' }
+const ACCENTED: ResetPage = { state: 'ready', username: 'émïlé', twoStep: false }
 
 /** Every state the page shows, for its text in English and in the pseudo-locale. */
 const STATES: [string, ResetPage, string][] = [
@@ -110,6 +119,7 @@ const STATES: [string, ResetPage, string][] = [
   ['unavailable', { state: 'unavailable' }, ''],
   ['with a dead link', { state: 'invalid' }, ''],
   ['asking for a new password', ACCENTED, '?token=t1'],
+  ['with two-step sign-in on', { ...ACCENTED, twoStep: true }, '?token=t1'],
   ['after the passwords differed', ACCENTED, '?token=t1&error=mismatch'],
   ['after the reset failed', ACCENTED, '?token=t1&error=unavailable'],
   ...['', 'short', 'long', 'username'].map((reason): [string, ResetPage, string] => [

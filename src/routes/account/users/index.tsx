@@ -46,7 +46,7 @@ const CONFIRM: Record<
   },
   'reset-password': {
     title: (username) => msg`Reset ${username}’s password?`,
-    body: msg`They are signed out everywhere. You’ll see the new password once.`,
+    body: msg`They are signed out everywhere, their passkeys are removed and two-step sign-in is turned off. You’ll see the new password once.`,
     confirm: msg`Reset password`,
   },
 }
