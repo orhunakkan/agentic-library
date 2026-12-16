@@ -60,7 +60,7 @@ How to read the columns:
 | `user_book_images` | A private book's pictures | Yes | With its book | Removed with the books | How many only |
 | `user_book_audio_files` | An audiobook's files: their type, size, length and upload progress. The audio is on disk, below | Yes | With its book | Removed with the books | How many and how big, with the audiobook |
 | `user_book_audio_chapters` | An audiobook's chapters: title, file, start and length | Yes | With its book | Removed with the books | Yes, with the audiobook |
-| `user_book_overlay_clips` | A narrated EPUB's read-along timing: each sentence's text, its time in the audio and its place in the ebook | Yes | With its book | Removed with the books | No: rebuilt by matching the book again |
+| `user_book_overlay_clips` | Read-along timing, from a narrated EPUB or found with an audiobook's transcript: each sentence's text, its time in the audio and its place in the ebook | Yes | With its book; those found with a transcript, until it is deleted or the books are unpaired | Removed with the books | No: rebuilt by matching the book again |
 | `audio_transcripts` | An audiobook's transcript: what makes it, its model and language, how far it got, and how much of the paired ebook was found in it | Yes | Until the reader deletes it, or with its book | Removed with the books | No, as the audio isn't either |
 | `audio_transcript_pieces` | What was said in each stretch of the audio, word by word with its times | Yes | With its transcript | Removed with the books | No, as the audio isn't either |
 | `removed_books` | Catalogue books the reader removed from their library | Yes | Until added back | Removed | Yes |

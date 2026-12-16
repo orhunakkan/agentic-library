@@ -5,6 +5,7 @@ import type { AudiobookPlayerInput, PairChapterMap, PrivateCoverMeta } from '../
 import { type CoverColumns, coverMetaOf } from '../book-details/store.ts'
 import type { Db, Pool } from '../db.ts'
 import { COVER_COLUMNS } from '../user-books.ts'
+import { alignAudiobook } from './align-place.ts'
 import { placeClips } from './overlay-place.ts'
 import { audiobookChapters } from './store.ts'
 
@@ -21,8 +22,8 @@ export type PairResult = 'ok' | 'missing' | 'not_ebook' | 'taken'
  * Pairs the reader's ready audiobook with one of their own ready text books that isn't an article, moving the
  * audiobook off any ebook it had. Refused when another of their audiobooks has that ebook already. Postgres keeps the
  * two books with one reader and one audiobook per ebook (`0031_audiobook_ebook.sql`); the rest is checked here, under
- * the user-row lock. An audiobook with read-along clips then has them found on the ebook's pages, and its chapter map
- * made from them.
+ * the user-row lock. An audiobook with read-along clips then has them found on the ebook's pages, and one with a
+ * transcript has the ebook's sentences found in it; either makes the chapter map too.
  */
 export async function pairAudiobook(
   pool: Pool,
@@ -46,6 +47,9 @@ export async function pairAudiobook(
       select 1 from user_books where ebook_id = ${ebookId} and user_id = ${userId} and id <> ${audiobookId}`
     if (holder.length) return 'taken'
     await tx`update user_books set ebook_id = ${ebookId} where id = ${audiobookId}`
+    /** Marks made from a transcript are places in the ebook it had, which may be another. */
+    await tx`delete from user_book_overlay_clips where book_id = ${audiobookId} and aligned`
+    await tx`update audio_transcripts set matched = null, sentences = null where book_id = ${audiobookId}`
     await writeMap(tx, audiobookId, await matchChapters(tx, audiobookId, ebookId))
     return 'ok'
   })
@@ -54,11 +58,12 @@ export async function pairAudiobook(
 }
 
 /**
- * Places a narrated audiobook's clips on its ebook's pages and stores the chapter map they give, while the two are
- * still paired. Done outside the pairing's transaction, as opening and searching a long book takes a while; a pair
+ * Marks the ebook's sentences from the audiobook's transcript, when it has one, or else places a narrated audiobook's
+ * own clips on the ebook's pages, and stores the chapter map either gives, while the two are still paired. Done outside the pairing's transaction, as opening and searching a long book takes a while; a pair
  * changed meanwhile keeps its own map.
  */
-async function placeNarration(db: Db, userId: number, audiobookId: string, ebookId: string): Promise<void> {
+async function placeNarration(db: Pool, userId: number, audiobookId: string, ebookId: string): Promise<void> {
+  if (await alignAudiobook(db, userId, audiobookId, ebookId)) return
   const placed = await placeClips(db, userId, audiobookId, ebookId)
   /** With no clip found, as in another edition, the title match stays rather than a map of nothing. */
   if (!placed?.matched) return
@@ -69,7 +74,10 @@ async function placeNarration(db: Db, userId: number, audiobookId: string, ebook
       and exists (select 1 from user_books a where a.id = ${audiobookId} and a.ebook_id = ${ebookId})`
 }
 
-/** Unpairs the reader's ready audiobook and clears its chapter map; false when there is no such audiobook. */
+/**
+ * Unpairs the reader's ready audiobook and clears its chapter map, and the marks made from its transcript; false when
+ * there is no such audiobook.
+ */
 export async function unpairAudiobook(db: Db, userId: number, audiobookId: string): Promise<boolean> {
   /** One statement, so the pair and its map go together. */
   const result = await db`
@@ -80,6 +88,10 @@ export async function unpairAudiobook(db: Db, userId: number, audiobookId: strin
     ), cleared as (
       update user_book_audio_chapters set ebook_chapter = null
       where book_id in (select id from unpaired) and ebook_chapter is not null
+    ), unmarked as (
+      delete from user_book_overlay_clips where book_id in (select id from unpaired) and aligned
+    ), uncounted as (
+      update audio_transcripts set matched = null, sentences = null where book_id in (select id from unpaired)
     )
     select 1 from unpaired`
   return result.length > 0
@@ -169,7 +181,8 @@ export function saveChapterMap(
 
 /**
  * Matches the reader's paired audiobook to its ebook again, undoing their own matches; 'missing' when unpaired. A
- * narrated audiobook's clips are found on the ebook's pages again, and its map made from them.
+ * narrated audiobook's clips are found on the ebook's pages again, or the ebook's sentences in its transcript, and its
+ * map made from them.
  */
 export async function rematch(pool: Pool, userId: number, audiobookId: string): Promise<'ok' | 'missing'> {
   const ebookId = await pool.begin(async (tx) => {

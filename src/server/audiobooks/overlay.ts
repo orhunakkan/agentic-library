@@ -19,7 +19,8 @@ export type AddClipsResult = 'ok' | 'missing' | 'invalid' | 'quota'
 
 /**
  * Stores a batch of the reader's ready audiobook's read-along clips, numbered on from `from`. Refused as 'invalid'
- * when `from` isn't the number of clips stored (a gap or a repeat), or a clip names a file the audiobook hasn't;
+ * when `from` isn't the number of clips stored (a gap or a repeat), a clip names a file the audiobook hasn't, or the
+ * audiobook has a transcript, whose marks these would mix with;
  * 'quota' past `MAX_OVERLAY_CLIPS`. The audiobook's row is locked, so two batches can't both take one number.
  */
 export function addClips(
@@ -38,6 +39,7 @@ export function addClips(
     const [{ stored } = { stored: 0 }] = await tx<{ stored: number }[]>`
       select count(*)::int as stored from user_book_overlay_clips where book_id = ${audiobookId}`
     if (from !== stored) return 'invalid'
+    if ((await tx`select 1 from audio_transcripts where book_id = ${audiobookId}`).length) return 'invalid'
     if (from + clips.length > MAX_OVERLAY_CLIPS) return 'quota'
     const files = new Set(
       (await tx<{ n: number }[]>`select n from user_book_audio_files where book_id = ${audiobookId}`).map((f) => f.n),

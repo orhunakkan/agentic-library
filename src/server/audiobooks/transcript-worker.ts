@@ -5,7 +5,9 @@ import { withOptionalKey } from '../api-keys.ts'
 import { type Db, getDb, type Pool } from '../db.ts'
 import { logError } from '../redact.ts'
 import { requestContext } from '../request-context.ts'
+import { alignAudiobook } from './align-place.ts'
 import { audiobooksDir, audioPath } from './files.ts'
+import { pairedEbook } from './pairing.ts'
 import { type Cutter, openCutter } from './pieces.ts'
 import { type MediaType, typeOfMedia } from './store.ts'
 import { failure, type ReadyPiece, SEAM_MS, type TranscribeAnswer, transcribePiece } from './transcribe.ts'
@@ -238,6 +240,20 @@ async function end(db: Db, job: Job, outcome: 'done' | 'failed', problem: Transc
   return true
 }
 
+/**
+ * Ends a job whose every piece is done, and marks the sentences of the ebook the audiobook is paired with, if any. That
+ * failing leaves the transcript done: matching the books again tries it once more.
+ */
+async function finish(db: Pool, job: Job): Promise<void> {
+  if (!(await end(db, job, 'done', null))) return
+  try {
+    const ebook = await pairedEbook(db, job.userId, job.bookId)
+    if (ebook) await alignAudiobook(db, job.userId, job.bookId, ebook.id)
+  } catch (error) {
+    logError('transcript marks', error)
+  }
+}
+
 /** Puts a failed try off for longer each time, or fails the job when it can't pass or has been tried enough. */
 async function fail(db: Db, job: Job, { problem, retry }: { problem: TranscribeProblem; retry: boolean }) {
   if (retry) {
@@ -264,7 +280,7 @@ async function work(db: Pool, source: TranscriptSource, root: string, options: W
         logError('transcript', error)
         turn = { problem: 'failed', retry: true }
       }
-      if (turn === 'finished') await end(db, job, 'done', null)
+      if (turn === 'finished') await finish(db, job)
       else if (turn === 'stored' || turn === 'cut short') await release(db, job)
       else await fail(db, job, turn)
     }

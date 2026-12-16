@@ -22,13 +22,13 @@ export const audioWindows = (db: Db, audiobookId: string) =>
  * Finds the reader's audiobook's clips on the pages of their ebook, as `matchClips` does, and stores each clip's place
  * in one statement (none for a clip not found, or for every clip when the ebook can't be opened), only while the two
  * are still paired, so a pairing that took over meanwhile keeps its own places. Answers the chapter
- * map the clips give, for the caller to store through the pair; null when the audiobook has no clips, so a plain
- * audiobook keeps its title match.
+ * map the clips give, for the caller to store through the pair; null when the audiobook has no clips of its own, so a
+ * plain audiobook keeps its title match.
  */
 export async function placeClips(db: Db, userId: number, audiobookId: string, ebookId: string): Promise<Placed | null> {
   const clips = await db<{ seq: number; text: string; fileN: number; startMs: number }[]>`
     select seq, text, file_n as "fileN", start_ms as "startMs" from user_book_overlay_clips
-    where book_id = ${audiobookId} order by seq`
+    where book_id = ${audiobookId} and not aligned order by seq`
   if (!clips.length) return null
   const book = await openTextBook(db, userId, privateBookSlug(ebookId))
   const pages = book ? await book.pages() : []
