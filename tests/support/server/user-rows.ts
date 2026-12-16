@@ -3,6 +3,7 @@ import type { Sql } from 'postgres'
 
 export const PASSWORD_HASH = '$argon2id$v=19$m=1024,t=1,p=1$c2FsdHNhbHQ$aGFzaGhhc2g'
 export const KEY_CIPHERTEXT = Buffer.from('ciphertext-that-must-not-leak')
+export const TOTP_CIPHERTEXT = Buffer.from('two-step-secret-that-must-not-leak')
 
 /** A Folio email address's token for `username`, 26 letters from a-p, so each user's differs. */
 export const mailToken = (username: string) =>
@@ -254,6 +255,11 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
     insert into passkey_challenges (challenge_hash, kind, user_id, ip, expires_at)
     values (${Buffer.from(`${username}-challenge`)}, 'register', ${userId}, '203.0.113.5', now() + interval '5 minutes')`
   await raw`
+    insert into totp_credentials (user_id, ciphertext, iv, auth_tag, kek_id, confirmed_at)
+    values (${userId}, ${TOTP_CIPHERTEXT}, ${Buffer.alloc(12, 1)}, ${Buffer.alloc(16, 2)}, 1, '2026-12-15T09:00:00Z')`
+  await raw`
+    insert into totp_recovery_codes (user_id, code_hash) values (${userId}, ${Buffer.from('recovery-hash-must-not-leak')})`
+  await raw`
     insert into oidc_states (state_hash, intent, user_id, code_verifier, nonce, next, ip, expires_at)
     values (${Buffer.from(`${username}-state`)}, 'link', ${userId}, 'verifier', 'nonce', '/account', '203.0.113.5',
       now() + interval '10 minutes')`
@@ -332,4 +338,6 @@ export const ROWS_PER_USER = {
   feeds: 1,
   feed_items: 1,
   handoffs: 1,
+  totp_credentials: 1,
+  totp_recovery_codes: 1,
 } as const

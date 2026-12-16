@@ -45,6 +45,7 @@ const rows = (): AccountRows => ({
     createdAt: at(5),
     updatedAt: at(6),
   },
+  twoStep: { since: at(6), recoveryCodesLeft: 9 },
   passkeys: [{ name: 'Chrome on macOS', createdAt: at(7), lastUsedAt: null, backedUp: true, transports: ['internal'] }],
   identities: [
     {
@@ -523,6 +524,7 @@ describe('toAccountExport', () => {
       'sessions',
       'apiKeys',
       'aiEndpoint',
+      'twoStep',
       'passkeys',
       'identities',
       'accessTokens',
@@ -594,6 +596,7 @@ describe('toAccountExport', () => {
       'createdAt',
       'updatedAt',
     ])
+    expect(out.twoStep).toEqual({ on: true, since: at(6).toISOString(), recoveryCodesLeft: 9 })
     expect(keysOf(out.passkeys[0])).toEqual(['name', 'createdAt', 'lastUsedAt', 'backedUp', 'transports'])
     expect(out.passkeys[0]).toEqual({
       name: 'Chrome on macOS',
@@ -1177,6 +1180,7 @@ describe('toAccountExport', () => {
         sessions: [],
         apiKeys: [],
         aiEndpoint: null,
+        twoStep: null,
         passkeys: [],
         identities: [],
         accessTokens: [],

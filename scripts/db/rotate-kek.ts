@@ -1,15 +1,20 @@
 import { rotateKeys } from '../../src/server/api-keys.ts'
 import { getConfig } from '../../src/server/config.ts'
 import { closeDb, getDb } from '../../src/server/db.ts'
+import { rotateTotpSecrets } from '../../src/server/totp/store.ts'
 
 try {
   const { kek, kekPrevious } = getConfig()
   if (!kek) throw new Error('no KEK configured (the kek credential or the KEK variable)')
-  const { rotated, unreadable } = await getDb().begin((tx) => rotateKeys(tx, kek, kekPrevious))
-  console.log(`rotate-kek: ${rotated} key(s) re-encrypted with KEK ${kek.id}`)
-  if (unreadable > 0) {
+  const results = await getDb().begin(async (tx) => [
+    { what: 'key(s)', ...(await rotateKeys(tx, kek, kekPrevious)) },
+    { what: 'two-step secret(s)', ...(await rotateTotpSecrets(tx, kek, kekPrevious)) },
+  ])
+  for (const { what, rotated } of results) console.log(`rotate-kek: ${rotated} ${what} re-encrypted with KEK ${kek.id}`)
+  for (const { what, unreadable } of results) {
+    if (unreadable === 0) continue
     console.error(
-      `rotate-kek: ${unreadable} key(s) are under a KEK that is neither KEK nor KEK_PREVIOUS; left as they are`,
+      `rotate-kek: ${unreadable} ${what} are under a KEK that is neither KEK nor KEK_PREVIOUS; left as they are`,
     )
     process.exitCode = 1
   }

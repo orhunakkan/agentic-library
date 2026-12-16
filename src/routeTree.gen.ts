@@ -38,6 +38,7 @@ import { Route as AccountReadingStatusRouteImport } from './routes/account/readi
 import { Route as AccountRemovedBooksRouteImport } from './routes/account/removed-books'
 import { Route as AccountSyncRouteImport } from './routes/account/sync'
 import { Route as AccountSystemRouteImport } from './routes/account/system'
+import { Route as AccountTwoStepRouteImport } from './routes/account/two-step'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as ApiMeRouteImport } from './routes/api/me'
 import { Route as CoversFileRouteImport } from './routes/covers/$file'
@@ -316,6 +317,11 @@ const AccountSyncRoute = AccountSyncRouteImport.update({
 const AccountSystemRoute = AccountSystemRouteImport.update({
   id: '/account/system',
   path: '/account/system',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountTwoStepRoute = AccountTwoStepRouteImport.update({
+  id: '/account/two-step',
+  path: '/account/two-step',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMcpRoute = ApiMcpRouteImport.update({
@@ -1039,6 +1045,7 @@ export interface FileRoutesByFullPath {
   '/account/removed-books': typeof AccountRemovedBooksRoute
   '/account/sync': typeof AccountSyncRoute
   '/account/system': typeof AccountSystemRoute
+  '/account/two-step': typeof AccountTwoStepRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/me': typeof ApiMeRoute
   '/covers/$file': typeof CoversFileRoute
@@ -1204,6 +1211,7 @@ export interface FileRoutesByTo {
   '/account/removed-books': typeof AccountRemovedBooksRoute
   '/account/sync': typeof AccountSyncRoute
   '/account/system': typeof AccountSystemRoute
+  '/account/two-step': typeof AccountTwoStepRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/me': typeof ApiMeRoute
   '/covers/$file': typeof CoversFileRoute
@@ -1370,6 +1378,7 @@ export interface FileRoutesById {
   '/account/removed-books': typeof AccountRemovedBooksRoute
   '/account/sync': typeof AccountSyncRoute
   '/account/system': typeof AccountSystemRoute
+  '/account/two-step': typeof AccountTwoStepRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/me': typeof ApiMeRoute
   '/covers/$file': typeof CoversFileRoute
@@ -1537,6 +1546,7 @@ export interface FileRouteTypes {
     | '/account/removed-books'
     | '/account/sync'
     | '/account/system'
+    | '/account/two-step'
     | '/api/mcp'
     | '/api/me'
     | '/covers/$file'
@@ -1702,6 +1712,7 @@ export interface FileRouteTypes {
     | '/account/removed-books'
     | '/account/sync'
     | '/account/system'
+    | '/account/two-step'
     | '/api/mcp'
     | '/api/me'
     | '/covers/$file'
@@ -1867,6 +1878,7 @@ export interface FileRouteTypes {
     | '/account/removed-books'
     | '/account/sync'
     | '/account/system'
+    | '/account/two-step'
     | '/api/mcp'
     | '/api/me'
     | '/covers/$file'
@@ -2033,6 +2045,7 @@ export interface RootRouteChildren {
   AccountRemovedBooksRoute: typeof AccountRemovedBooksRoute
   AccountSyncRoute: typeof AccountSyncRoute
   AccountSystemRoute: typeof AccountSystemRoute
+  AccountTwoStepRoute: typeof AccountTwoStepRoute
   ApiMcpRoute: typeof ApiMcpRoute
   ApiMeRoute: typeof ApiMeRoute
   CoversFileRoute: typeof CoversFileRoute
@@ -2373,6 +2386,13 @@ declare module '@tanstack/react-router' {
       path: '/account/system'
       fullPath: '/account/system'
       preLoaderRoute: typeof AccountSystemRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/two-step': {
+      id: '/account/two-step'
+      path: '/account/two-step'
+      fullPath: '/account/two-step'
+      preLoaderRoute: typeof AccountTwoStepRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/mcp': {
@@ -3345,6 +3365,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRemovedBooksRoute: AccountRemovedBooksRoute,
   AccountSyncRoute: AccountSyncRoute,
   AccountSystemRoute: AccountSystemRoute,
+  AccountTwoStepRoute: AccountTwoStepRoute,
   ApiMcpRoute: ApiMcpRoute,
   ApiMeRoute: ApiMeRoute,
   CoversFileRoute: CoversFileRoute,

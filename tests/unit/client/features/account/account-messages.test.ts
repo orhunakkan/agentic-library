@@ -24,6 +24,7 @@ import {
   isPageError,
   isPasswordError,
   isSsoError,
+  isTwoStepError,
   newAddressHeading,
   readwiseProblemMessage,
   readwiseSentMessage,
@@ -32,6 +33,7 @@ import {
   savedNoticeFor,
   speechModelMessage,
   speechUsageMessage,
+  TWO_STEP_ERROR_CODES,
 } from '~/client/features/account/account-messages'
 import type { Provider } from '~/server/api-keys'
 import { AI_MODELS } from '~/shared/lib/ai-models'
@@ -64,6 +66,7 @@ describe('/account messages', () => {
       'sso-linked': 'Single sign-on is linked. You can sign in with it now.',
       'sso-unlinked': 'Single sign-on is unlinked.',
       'language-saved': 'Language saved.',
+      'two-step-off': 'Two-step sign-in is off.',
     })
   })
 
@@ -88,6 +91,10 @@ describe('/account messages', () => {
       'sso-not-allowed': 'Your single sign-on account isn’t in a group allowed to use Folio.',
       'sso-last-way-in':
         'Your account has no password, so single sign-on is how it confirms changes. Set a password before you unlink it.',
+      'two-step-current': 'Your password is incorrect.',
+      'two-step-code': 'That code is incorrect, or was already used.',
+      'two-step-locked': 'Too many wrong passwords or codes. Try again in 15 minutes.',
+      'two-step-expired': 'That setup has run out. Turn on two-step sign-in again for a new code to scan.',
     })
   })
 
@@ -103,6 +110,11 @@ describe('/account messages', () => {
   it('tells the Single sign-on section’s errors from the rest', () => {
     expect(ACCOUNT_ERRORS.filter(isSsoError)).toEqual([...SSO_ERROR_CODES])
     expect(isSsoError(undefined)).toBe(false)
+  })
+
+  it('tells the Two-step sign-in section’s errors from the rest', () => {
+    expect(ACCOUNT_ERRORS.filter(isTwoStepError)).toEqual([...TWO_STEP_ERROR_CODES])
+    expect(isTwoStepError(undefined)).toBe(false)
   })
 })
 
@@ -328,11 +340,16 @@ describe('accountSearch', () => {
 })
 
 describe('where the account page shows an error', () => {
-  it('shows each error in exactly one place: password, delete, email, single sign-on or the top of the page', () => {
+  it('shows each error in exactly one place: password, delete, email, single sign-on, two-step or the top of the page', () => {
     const placeOf = (error: (typeof ACCOUNT_ERRORS)[number]) =>
-      [isPasswordError(error), isDeleteError(error), isEmailError(error), isSsoError(error), isPageError(error)].filter(
-        Boolean,
-      ).length
+      [
+        isPasswordError(error),
+        isDeleteError(error),
+        isEmailError(error),
+        isSsoError(error),
+        isTwoStepError(error),
+        isPageError(error),
+      ].filter(Boolean).length
     expect(ACCOUNT_ERRORS.map(placeOf)).toEqual(ACCOUNT_ERRORS.map(() => 1))
   })
 

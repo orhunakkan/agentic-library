@@ -187,11 +187,12 @@ export interface FormSpec {
   failed?: (form: FormData) => Response
 }
 
-export async function signedInForm(
+/** Serves a signed-in form post. `work` answers with a response, or with an `R` for the route to render itself. */
+export async function signedInForm<R = never>(
   request: Request,
   spec: FormSpec,
-  work: (ctx: Gate & { form: FormData }) => Promise<Response>,
-): Promise<Response> {
+  work: (ctx: Gate & { form: FormData }) => Promise<Response | R>,
+): Promise<Response | R> {
   const who = await signedInCaller(request, () => seeOther(loginHref(spec.next)))
   if (!who.ok) return who.response
   let form: FormData | null = null

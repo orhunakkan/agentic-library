@@ -96,6 +96,7 @@ import { speechReplacementsState } from './speech/replacement-actions.ts'
 import { usageLast30Days } from './speech/store.ts'
 import { type ReadingPlaceState, readingPlaceState, syncState } from './sync/read.ts'
 import { systemPage } from './tasks/status.ts'
+import { twoStepView } from './totp/view.ts'
 import { countedBooks, listArticles, listBooks, listSearchEntries } from './user-books.ts'
 import { findUserById, getAiModel, getSpeechModel, getUserLocale } from './users.ts'
 import { bookVocabularyState, vocabularyBooksState } from './vocabulary/page.ts'
@@ -150,6 +151,7 @@ export const getAccountPage = createServerFn({ method: 'GET' }).handler(async ()
       bounced: email.bounced,
       pending: email.pending && { email: email.pending.email, bounced: email.pending.bounced },
     },
+    twoStep: await twoStepView(getDb(), session.userId, Boolean(user?.passwordHash)),
     passkeys: passkeys.map(toPasskeyView),
     passkeyMax: MAX_PASSKEYS,
     sso: ssoView(getConfig().oidc, identities),

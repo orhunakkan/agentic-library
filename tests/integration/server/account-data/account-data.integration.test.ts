@@ -14,7 +14,13 @@ import { readAccount } from '~/server/account-data/store'
 import { EXPORT_LIMIT } from '~/server/rate-limit'
 import { brokenPool } from '../../../support/server/broken-db'
 import { spend } from '../../../support/server/quota'
-import { KEY_CIPHERTEXT, mailToken, PASSWORD_HASH, userWithEveryRow } from '../../../support/server/user-rows'
+import {
+  KEY_CIPHERTEXT,
+  mailToken,
+  PASSWORD_HASH,
+  TOTP_CIPHERTEXT,
+  userWithEveryRow,
+} from '../../../support/server/user-rows'
 import { sessionCookie } from '../../../support/server/users'
 
 afterAll(async () => {
@@ -87,6 +93,7 @@ describe('GET /account/export', () => {
     expect(JSON.stringify(data)).not.toContain('ada-pending@example.com')
     expect(data.sessions.map((s: { device: string }) => s.device)).toEqual(['Safari on macOS', 'Unknown device'])
     expect(data.apiKeys).toEqual([expect.objectContaining({ provider: 'anthropic', last4: 'ab12' })])
+    expect(data.twoStep).toEqual({ on: true, since: '2026-12-15T09:00:00.000Z', recoveryCodesLeft: 1 })
     expect(data.opdsKeys).toEqual([
       { name: 'ada-mark e-reader', createdAt: expect.any(String), lastUsedAt: '2026-12-01T09:00:00.000Z' },
     ])
@@ -423,6 +430,8 @@ describe('GET /account/export', () => {
     expect(text).not.toContain(PASSWORD_HASH)
     expect(text).not.toContain(KEY_CIPHERTEXT.toString('utf8'))
     expect(text).not.toContain(KEY_CIPHERTEXT.toString('base64'))
+    for (const secret of [TOTP_CIPHERTEXT, Buffer.from('recovery-hash-must-not-leak')])
+      for (const encoding of ['utf8', 'base64', 'hex'] as const) expect(text).not.toContain(secret.toString(encoding))
     expect(text).not.toContain('page text')
     expect(text).not.toContain('token-hash')
 

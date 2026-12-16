@@ -19,6 +19,7 @@ import { logError } from '../redact.ts'
 import { sweepSessions } from '../sessions.ts'
 import { sweepSignupTokens } from '../signup/store.ts'
 import { sweepSpeechUsage } from '../speech/store.ts'
+import { sweepTwoStepSetups } from '../totp/store.ts'
 import { startScheduler, type Task } from './scheduler.ts'
 import { taskRuns } from './store.ts'
 
@@ -48,6 +49,7 @@ const SWEEPS: Record<string, (db: Db) => Promise<unknown>> = {
   'single sign-on states': sweepStates,
   'request counts': sweepPaceEvents,
   'hand-offs between requests': sweepHandoffs,
+  'unfinished two-step setups': sweepTwoStepSetups,
 }
 
 /**

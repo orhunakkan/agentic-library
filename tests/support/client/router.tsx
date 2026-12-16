@@ -16,6 +16,8 @@ import { hookElement, type Mounted, type MountedHook, mount } from './mount'
 /** How to mount: `strict` puts the whole tree in React's strict mode, which runs every effect twice on mount. */
 export interface MountOptions {
   strict?: boolean
+  /** What the route's own POST handler put in the context with `next`, as a loader reads it on the server. */
+  serverContext?: object
 }
 
 /** What the app's root route puts in its context, as far as the components under test read it. */
@@ -62,13 +64,14 @@ async function mountRouter(
   routeTree: AnyRoute,
   url: string,
   context: TestRouteContext,
-  { strict = false }: MountOptions = {},
+  { strict = false, serverContext }: MountOptions = {},
 ): Promise<{ router: AnyRouter; mounted: Mounted }> {
   const locale = context.locale ?? 'en'
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: [url] }),
     context: { ...context, locale },
+    additionalContext: { serverContext },
   })
   await router.load()
   const app = <RouterProvider router={router} />
@@ -112,9 +115,15 @@ export async function mountRoute(
     url = path,
     context = {},
     wrap = (children) => children,
-  }: { url?: string; context?: TestRouteContext; wrap?: (children: ReactNode) => ReactNode } = {},
+    serverContext,
+  }: {
+    url?: string
+    context?: TestRouteContext
+    wrap?: (children: ReactNode) => ReactNode
+    serverContext?: object
+  } = {},
 ): Promise<AnyRouter> {
-  return mountRoutes([{ route, path }], nav, { url, context, wrap })
+  return mountRoutes([{ route, path }], nav, { url, context, wrap, serverContext })
 }
 
 /**
@@ -128,12 +137,18 @@ export async function mountRoutes(
     url,
     context = {},
     wrap = (children) => children,
-  }: { url: string; context?: TestRouteContext; wrap?: (children: ReactNode) => ReactNode },
+    serverContext,
+  }: {
+    url: string
+    context?: TestRouteContext
+    wrap?: (children: ReactNode) => ReactNode
+    serverContext?: object
+  },
 ): Promise<AnyRouter> {
   const root = createRootRouteWithContext<TestRouteContext>()({ loader: () => nav, component: () => wrap(<Outlet />) })
   /** The generated tree attaches each file route this way; its types only fit inside that tree. */
   const attached = routes.map(({ route, path }) =>
     route.update({ id: path, path, getParentRoute: () => root } as never),
   )
-  return (await mountRouter(root.addChildren(attached), url, context)).router
+  return (await mountRouter(root.addChildren(attached), url, context, { serverContext })).router
 }

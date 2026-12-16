@@ -1305,6 +1305,7 @@ msgstr ""
 #: src/routes/account/highlights/index.tsx
 #: src/routes/account/index.tsx
 #: src/routes/account/system.tsx
+#: src/routes/account/two-step.tsx
 #: src/routes/account/users/index.tsx
 #: src/routes/confirm-email.tsx
 #: src/routes/forgot-password.tsx
@@ -1516,6 +1517,10 @@ msgstr ""
 
 #: src/client/features/admin/role-names.ts
 msgid "Admin"
+msgstr ""
+
+#: src/client/features/account/TwoStepSection.tsx
+msgid "After your password, Folio also asks for a six-digit code from an authenticator app on your phone, so a stolen password isn’t enough to sign in. Passkeys and single sign-on don’t ask for a code: a passkey already proves it’s you, and single sign-on has its own checks."
 msgstr ""
 
 #: src/client/features/flashcards/ReviewSession.tsx
@@ -2348,6 +2353,10 @@ msgstr ""
 msgid "Can my highlights go to Readwise, Obsidian or Notion?"
 msgstr ""
 
+#: src/client/features/account/TwoStepSection.tsx
+msgid "Can’t scan it? Type this key into the app instead:"
+msgstr ""
+
 #: src/client/features/account/NewAccessToken.tsx
 #: src/client/features/account/OpdsSection.tsx
 #: src/client/features/admin/AddUserDialog.tsx
@@ -2764,10 +2773,15 @@ msgstr ""
 msgid "Close the panel"
 msgstr ""
 
+#: src/client/features/account/TwoStepSection.tsx
 #: src/client/features/github-repos/RepoViewer.tsx
 #: src/client/features/import/pdf-reading.ts
 #: src/client/features/run-code/RunDialog.tsx
 msgid "Code"
+msgstr ""
+
+#: src/client/features/account/TwoStepSection.tsx
+msgid "Code from the app"
 msgstr ""
 
 #: src/client/features/run-code/run-messages.ts
@@ -2834,6 +2848,10 @@ msgstr ""
 
 #: src/client/features/read-aloud/messages.ts
 msgid "Connect to the internet to download it."
+msgstr ""
+
+#: src/client/features/account/TwoStepSection.tsx
+msgid "Connect your authenticator app"
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
@@ -3256,6 +3274,7 @@ msgstr ""
 #: src/client/features/account/NewAccessToken.tsx
 #: src/client/features/account/OpdsSection.tsx
 #: src/client/features/account/SsoSection.tsx
+#: src/client/features/account/TwoStepSection.tsx
 #: src/client/features/passkeys/PasskeysSection.tsx
 #: src/routes/account/index.tsx
 msgid "Current password"
@@ -3840,6 +3859,10 @@ msgstr ""
 
 #: src/client/features/shelves/AddToShelf.tsx
 msgid "e.g. To read"
+msgstr ""
+
+#: src/client/features/account/TwoStepSection.tsx
+msgid "Each code signs you in once, with your password, when you don’t have your phone. Keep them somewhere safe, such as your password manager or on paper. Folio can’t show them again."
 msgstr ""
 
 #: src/routes/credits.tsx
@@ -5185,6 +5208,10 @@ msgstr ""
 msgid "https://github.com/owner/repository"
 msgstr ""
 
+#: src/client/features/account/TwoStepSection.tsx
+msgid "I’ve saved them"
+msgstr ""
+
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event group"
 msgid "identity."
@@ -6272,6 +6299,10 @@ msgstr ""
 msgid "New Readwise access token"
 msgstr ""
 
+#: src/client/features/account/TwoStepSection.tsx
+msgid "New recovery codes"
+msgstr ""
+
 #: src/client/features/shelves/AddToShelf.tsx
 msgid "New shelf"
 msgstr ""
@@ -6806,6 +6837,10 @@ msgstr ""
 
 #: src/client/features/ask-prompts/prompt-messages.ts
 msgid "On a passage you select"
+msgstr ""
+
+#: src/client/features/account/TwoStepSection.tsx
+msgid "On since"
 msgstr ""
 
 #: src/client/features/ask-prompts/prompt-messages.ts
@@ -7552,6 +7587,10 @@ msgstr ""
 msgid "Python restarted, so earlier variables are gone."
 msgstr ""
 
+#: src/client/features/account/TwoStepSection.tsx
+msgid "QR code for your authenticator app"
+msgstr ""
+
 #: src/client/features/home/Faq.tsx
 #: src/client/features/home/HomeHeader.tsx
 #: src/routes/privacy.tsx
@@ -7923,6 +7962,10 @@ msgstr ""
 
 #: src/client/features/ask-voice/voice-messages.ts
 msgid "Recognised on this device. Nothing you say leaves it."
+msgstr ""
+
+#: src/client/features/account/TwoStepSection.tsx
+msgid "Recovery codes left"
 msgstr ""
 
 #: src/client/features/notes/Toolbar.tsx
@@ -8448,6 +8491,10 @@ msgstr ""
 msgid "Save your Readwise token, and your highlights and notes go to Readwise, and from there to Obsidian, Notion and others."
 msgstr ""
 
+#: src/client/features/account/TwoStepSection.tsx
+msgid "Save your recovery codes"
+msgstr ""
+
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "Save<0> the entry of {day}</0>"
 msgstr ""
@@ -8570,6 +8617,10 @@ msgstr ""
 
 #: src/client/features/read-aloud/PronunciationPage.tsx
 msgid "Say it as"
+msgstr ""
+
+#: src/client/features/account/TwoStepSection.tsx
+msgid "Scan this with an authenticator app on your phone, then type the six-digit code it shows."
 msgstr ""
 
 #. Reading mode: the pages in one scrolling column
@@ -9119,6 +9170,10 @@ msgstr ""
 msgid "Site navigation"
 msgstr ""
 
+#: src/client/features/account/TwoStepSection.tsx
+msgid "Six digits from your authenticator app, or a recovery code."
+msgstr ""
+
 #: src/client/features/reader/Reader.tsx
 #: src/routes/__root.tsx
 msgid "Skip to content"
@@ -9616,6 +9671,14 @@ msgstr ""
 msgid "That can’t be queued: it may have been removed, or be an audiobook."
 msgstr ""
 
+#: src/client/features/account/TwoStepSection.tsx
+msgid "That code doesn’t match. Check that your phone’s clock is right, then type the code it shows now."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "That code is incorrect, or was already used."
+msgstr ""
+
 #: src/client/features/book-details/lookup-problems.ts
 msgid "That cover couldn’t be fetched. (The description is still applied.)"
 msgstr ""
@@ -9731,6 +9794,10 @@ msgstr ""
 #: src/client/features/feeds/feed-messages.ts
 #: src/routes/account/books/index.tsx
 msgid "That request wasn’t understood. Try again."
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "That setup has run out. Turn on two-step sign-in again for a new code to scan."
 msgstr ""
 
 #: src/client/features/import/import-problems.ts
@@ -10180,6 +10247,10 @@ msgstr ""
 
 #: src/client/features/notes/NoteAi.tsx
 msgid "There’s no handwriting on this note to read yet."
+msgstr ""
+
+#: src/client/features/account/TwoStepSection.tsx
+msgid "These are your new recovery codes. The old ones no longer work."
 msgstr ""
 
 #: src/client/features/github-repos/RepoHighlightsTab.tsx
@@ -10719,6 +10790,10 @@ msgstr ""
 msgid "Too many sign-up requests from this network. Try again in an hour."
 msgstr ""
 
+#: src/client/features/account/account-messages.ts
+msgid "Too many wrong passwords or codes. Try again in 15 minutes."
+msgstr ""
+
 #: src/client/features/account/access-token-text.ts
 msgid "Too many wrong passwords. Try again in 15 minutes."
 msgstr ""
@@ -10793,6 +10868,7 @@ msgstr ""
 msgid "Try the Wikipedia tab or Explain in context."
 msgstr ""
 
+#: src/client/features/account/TwoStepSection.tsx
 #: src/client/features/mail-in/MailAddressSection.tsx
 msgid "Turn off"
 msgstr ""
@@ -10809,8 +10885,16 @@ msgstr ""
 msgid "Turn off summaries"
 msgstr ""
 
+#: src/client/features/account/TwoStepSection.tsx
+msgid "Turn on"
+msgstr ""
+
 #: src/client/features/articles/SummarySetting.tsx
 msgid "Turn on summaries"
+msgstr ""
+
+#: src/client/features/account/TwoStepSection.tsx
+msgid "Turn on two-step sign-in"
 msgstr ""
 
 #: src/client/features/ask/suggestions.ts
@@ -10827,6 +10911,44 @@ msgstr ""
 
 #: src/client/features/reader/SettingsPopover.tsx
 msgid "Two columns on wide screens"
+msgstr ""
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event group"
+msgid "two_step."
+msgstr ""
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "two_step.disabled"
+msgstr ""
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "two_step.enabled"
+msgstr ""
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "two_step.recovery_renewed"
+msgstr ""
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "two_step.recovery_used"
+msgstr ""
+
+#: src/client/features/account/TwoStepSection.tsx
+#: src/routes/account/two-step.tsx
+msgid "Two-step sign-in"
+msgstr ""
+
+#: src/client/features/account/account-messages.ts
+msgid "Two-step sign-in is off."
+msgstr ""
+
+#: src/client/features/account/TwoStepSection.tsx
+msgid "Two-step sign-in is on."
 msgstr ""
 
 #: src/client/features/admin/DeleteUserDialog.tsx

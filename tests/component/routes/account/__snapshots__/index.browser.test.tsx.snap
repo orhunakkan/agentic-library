@@ -46,6 +46,10 @@ exports[`the account page’s text > reads in English as it did before translati
     "Sign in with Face ID, Touch ID, Windows Hello, your phone or a security key instead of your password. Your password keeps working.",
     "No passkeys yet.",
     "Add a passkey",
+    "Two-step sign-in",
+    "After your password, Folio also asks for a six-digit code from an authenticator app on your phone, so a stolen password isn’t enough to sign in. Passkeys and single sign-on don’t ask for a code: a passkey already proves it’s you, and single sign-on has its own checks.",
+    "Current password",
+    "Turn on",
     "Sessions",
     "Chrome on LinuxTHIS DEVICE",
     "Last active 14 Mar 2026, hh:mm · 203.0.113.7",
@@ -134,6 +138,17 @@ exports[`the account page’s text > reads in English as it did before translati
     "Added 1 Apr 2026 · Never used",
     "Remove",
     "Add a passkey",
+    "Two-step sign-in",
+    "After your password, Folio also asks for a six-digit code from an authenticator app on your phone, so a stolen password isn’t enough to sign in. Passkeys and single sign-on don’t ask for a code: a passkey already proves it’s you, and single sign-on has its own checks.",
+    "On since",
+    "15 Dec 2026, hh:mm",
+    "Recovery codes left",
+    "9",
+    "Current password",
+    "Code",
+    "Six digits from your authenticator app, or a recovery code.",
+    "New recovery codes",
+    "Turn off",
     "Single sign-on",
     "Provider",
     "Ķéýçļóáķ",
@@ -272,6 +287,17 @@ exports[`the account page’s text > reads in English as it did before translati
     "Added 1 Apr 2026 · Never used",
     "Remove",
     "Add a passkey",
+    "Two-step sign-in",
+    "After your password, Folio also asks for a six-digit code from an authenticator app on your phone, so a stolen password isn’t enough to sign in. Passkeys and single sign-on don’t ask for a code: a passkey already proves it’s you, and single sign-on has its own checks.",
+    "On since",
+    "15 Dec 2026, hh:mm",
+    "Recovery codes left",
+    "9",
+    "Current password",
+    "Code",
+    "Six digits from your authenticator app, or a recovery code.",
+    "New recovery codes",
+    "Turn off",
     "Single sign-on",
     "Provider",
     "Ķéýçļóáķ",
@@ -402,6 +428,17 @@ exports[`the account page’s text > reads in English as it did before translati
     "Added 1 Apr 2026 · Never used",
     "Remove",
     "Add a passkey",
+    "Two-step sign-in",
+    "After your password, Folio also asks for a six-digit code from an authenticator app on your phone, so a stolen password isn’t enough to sign in. Passkeys and single sign-on don’t ask for a code: a passkey already proves it’s you, and single sign-on has its own checks.",
+    "On since",
+    "15 Dec 2026, hh:mm",
+    "Recovery codes left",
+    "9",
+    "Current password",
+    "Code",
+    "Six digits from your authenticator app, or a recovery code.",
+    "New recovery codes",
+    "Turn off",
     "Single sign-on",
     "Provider",
     "Ķéýçļóáķ",
@@ -539,6 +576,17 @@ exports[`the account page’s text > reads in English as it did before translati
     "Added 1 Apr 2026 · Never used",
     "Remove",
     "Add a passkey",
+    "Two-step sign-in",
+    "After your password, Folio also asks for a six-digit code from an authenticator app on your phone, so a stolen password isn’t enough to sign in. Passkeys and single sign-on don’t ask for a code: a passkey already proves it’s you, and single sign-on has its own checks.",
+    "On since",
+    "15 Dec 2026, hh:mm",
+    "Recovery codes left",
+    "9",
+    "Current password",
+    "Code",
+    "Six digits from your authenticator app, or a recovery code.",
+    "New recovery codes",
+    "Turn off",
     "Single sign-on",
     "Provider",
     "Ķéýçļóáķ",
@@ -668,6 +716,17 @@ exports[`the account page’s text > reads in English as it did before translati
     "Sign in with Face ID, Touch ID, Windows Hello, your phone or a security key instead of your password. Your password keeps working.",
     "No passkeys yet.",
     "Add a passkey",
+    "Two-step sign-in",
+    "After your password, Folio also asks for a six-digit code from an authenticator app on your phone, so a stolen password isn’t enough to sign in. Passkeys and single sign-on don’t ask for a code: a passkey already proves it’s you, and single sign-on has its own checks.",
+    "On since",
+    "15 Dec 2026, hh:mm",
+    "Recovery codes left",
+    "9",
+    "Current password",
+    "Code",
+    "Six digits from your authenticator app, or a recovery code.",
+    "New recovery codes",
+    "Turn off",
     "Single sign-on",
     "Provider",
     "Ķéýçļóáķ",
@@ -893,6 +952,17 @@ exports[`the account page’s text > reads in English as it did before translati
     "Added 1 Apr 2026 · Never used",
     "Remove",
     "Add a passkey",
+    "Two-step sign-in",
+    "After your password, Folio also asks for a six-digit code from an authenticator app on your phone, so a stolen password isn’t enough to sign in. Passkeys and single sign-on don’t ask for a code: a passkey already proves it’s you, and single sign-on has its own checks.",
+    "On since",
+    "15 Dec 2026, hh:mm",
+    "Recovery codes left",
+    "9",
+    "Current password",
+    "Code",
+    "Six digits from your authenticator app, or a recovery code.",
+    "New recovery codes",
+    "Turn off",
     "Single sign-on",
     "Your account isn’t linked to Ķéýçļóáķ. Link it to sign in with Ķéýçļóáķ as well as your password and passkeys.",
     "Current password",
@@ -1465,6 +1535,30 @@ exports[`the account page’s text > says each error in English as before: ?erro
 ]
 `;
 
+exports[`the account page’s text > says each error in English as before: ?error=two-step-code 1`] = `
+[
+  "That code is incorrect, or was already used.",
+]
+`;
+
+exports[`the account page’s text > says each error in English as before: ?error=two-step-current 1`] = `
+[
+  "Your password is incorrect.",
+]
+`;
+
+exports[`the account page’s text > says each error in English as before: ?error=two-step-expired 1`] = `
+[
+  "That setup has run out. Turn on two-step sign-in again for a new code to scan.",
+]
+`;
+
+exports[`the account page’s text > says each error in English as before: ?error=two-step-locked 1`] = `
+[
+  "Too many wrong passwords or codes. Try again in 15 minutes.",
+]
+`;
+
 exports[`the account page’s text > says each error in English as before: ?error=unavailable 1`] = `
 [
   "Something went wrong. Try again in a few minutes.",
@@ -1534,6 +1628,12 @@ exports[`the account page’s text > says each status in English as before: sso-
 exports[`the account page’s text > says each status in English as before: token-revoked 1`] = `
 [
   "Access token revoked.",
+]
+`;
+
+exports[`the account page’s text > says each status in English as before: two-step-off 1`] = `
+[
+  "Two-step sign-in is off.",
 ]
 `;
 

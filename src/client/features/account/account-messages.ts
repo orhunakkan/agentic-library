@@ -19,6 +19,7 @@ export const ACCOUNT_STATUSES = [
   'sso-linked',
   'sso-unlinked',
   'language-saved',
+  'two-step-off',
 ] as const
 export type AccountStatus = (typeof ACCOUNT_STATUSES)[number]
 
@@ -36,6 +37,15 @@ export type EmailError = (typeof EMAIL_ERROR_CODES)[number]
 export const SSO_ERROR_CODES = ['sso-taken', 'sso-failed', 'sso-current', 'sso-not-allowed', 'sso-last-way-in'] as const
 export type SsoError = (typeof SSO_ERROR_CODES)[number]
 
+/** The errors the Two-step sign-in section shows itself. */
+export const TWO_STEP_ERROR_CODES = [
+  'two-step-current',
+  'two-step-code',
+  'two-step-locked',
+  'two-step-expired',
+] as const
+export type TwoStepError = (typeof TWO_STEP_ERROR_CODES)[number]
+
 export const ACCOUNT_ERRORS = [
   'mismatch',
   'policy',
@@ -46,6 +56,7 @@ export const ACCOUNT_ERRORS = [
   'unavailable',
   ...EMAIL_ERROR_CODES,
   ...SSO_ERROR_CODES,
+  ...TWO_STEP_ERROR_CODES,
 ] as const
 export type AccountError = (typeof ACCOUNT_ERRORS)[number]
 
@@ -62,6 +73,7 @@ export const ACCOUNT_STATUS_MESSAGES: Record<
   'sso-linked': msg`Single sign-on is linked. You can sign in with it now.`,
   'sso-unlinked': msg`Single sign-on is unlinked.`,
   'language-saved': msg`Language saved.`,
+  'two-step-off': msg`Two-step sign-in is off.`,
 }
 
 /** Said in both places a link can end: the sign-in page and the account page. */
@@ -77,6 +89,13 @@ export const SSO_ERRORS: Record<SsoError, MessageDescriptor> = {
   'sso-current': WRONG_PASSWORD_MESSAGE,
   'sso-not-allowed': SSO_NOT_ALLOWED_MESSAGE,
   'sso-last-way-in': msg`Your account has no password, so single sign-on is how it confirms changes. Set a password before you unlink it.`,
+}
+
+export const TWO_STEP_ERRORS: Record<TwoStepError, MessageDescriptor> = {
+  'two-step-current': WRONG_PASSWORD_MESSAGE,
+  'two-step-code': msg`That code is incorrect, or was already used.`,
+  'two-step-locked': msg`Too many wrong passwords or codes. Try again in 15 minutes.`,
+  'two-step-expired': msg`That setup has run out. Turn on two-step sign-in again for a new code to scan.`,
 }
 
 export const EMAIL_ERRORS: Record<EmailError, MessageDescriptor> = {
@@ -98,9 +117,13 @@ export const isEmailError = (error: AccountError | undefined): error is EmailErr
 
 export const isSsoError = (error: AccountError | undefined): error is SsoError => isOneOf(error, SSO_ERROR_CODES)
 
+export const isTwoStepError = (error: AccountError | undefined): error is TwoStepError =>
+  isOneOf(error, TWO_STEP_ERROR_CODES)
+
 export function accountErrorMessage(error: AccountError, reason: PasswordReason | undefined): MessageDescriptor {
   if (isEmailError(error)) return EMAIL_ERRORS[error]
   if (isSsoError(error)) return SSO_ERRORS[error]
+  if (isTwoStepError(error)) return TWO_STEP_ERRORS[error]
   switch (error) {
     case 'mismatch':
     case 'policy':
@@ -394,10 +417,15 @@ export const isDeleteError = (error: AccountError | undefined): error is 'delete
 
 /** An error no section shows, which the page shows at its top. */
 export const isPageError = (error: AccountError | undefined): error is AccountError =>
-  error !== undefined && !isPasswordError(error) && !isDeleteError(error) && !isEmailError(error) && !isSsoError(error)
+  error !== undefined &&
+  !isPasswordError(error) &&
+  !isDeleteError(error) &&
+  !isEmailError(error) &&
+  !isSsoError(error) &&
+  !isTwoStepError(error)
 
 /** The statuses their own sections say, where they happened. */
-const SAID_IN_SECTION: readonly AccountStatus[] = ['passkey-removed', 'sso-linked', 'sso-unlinked']
+const SAID_IN_SECTION: readonly AccountStatus[] = ['passkey-removed', 'sso-linked', 'sso-unlinked', 'two-step-off']
 
 /** The statuses the page's green notice says; the others are said where they happened, or not at all. */
 export const savedNoticeFor = (status: AccountStatus | undefined): keyof typeof ACCOUNT_STATUS_MESSAGES | null =>

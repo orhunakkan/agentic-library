@@ -6,6 +6,7 @@ import { resolveAiChoice } from '../../shared/lib/ai-models.ts'
 import { resolveSpeechModel } from '../../shared/lib/speech-models.ts'
 import type { TokenScope } from '../access-tokens/input.ts'
 import { describeDevice } from '../device.ts'
+import type { TwoStepState } from '../totp/store.ts'
 
 export const USER_TABLES: Record<string, string | null> = {
   email_tokens: null,
@@ -14,6 +15,8 @@ export const USER_TABLES: Record<string, string | null> = {
   api_keys: 'apiKeys',
   ai_endpoints: 'aiEndpoint',
   passkeys: 'passkeys',
+  totp_credentials: 'twoStep',
+  totp_recovery_codes: 'twoStep',
   access_tokens: 'accessTokens',
   opds_keys: 'opdsKeys',
   github_repos: 'githubRepos',
@@ -119,6 +122,8 @@ export interface AccountRows {
     createdAt: Date
     updatedAt: Date
   } | null
+  /** Two-step sign-in, or null while it is off: never the secret or the recovery codes. */
+  twoStep: TwoStepState | null
   passkeys: { name: string; createdAt: Date; lastUsedAt: Date | null; backedUp: boolean; transports: string[] }[]
   identities: { issuer: string; subject: string; email: string | null; createdAt: Date; lastUsedAt: Date | null }[]
   accessTokens: {
@@ -456,6 +461,11 @@ export function toAccountExport(
       speechVoices: rows.aiEndpoint.speechVoices,
       createdAt: iso(rows.aiEndpoint.createdAt),
       updatedAt: iso(rows.aiEndpoint.updatedAt),
+    },
+    twoStep: {
+      on: rows.twoStep !== null,
+      since: isoOrNull(rows.twoStep?.since ?? null),
+      recoveryCodesLeft: rows.twoStep?.recoveryCodesLeft ?? 0,
     },
     passkeys: rows.passkeys.map((passkey) => ({
       name: passkey.name,

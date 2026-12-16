@@ -80,14 +80,21 @@ export function Section({
   title,
   titleTestId,
   children,
+  'data-testid': testId,
 }: {
   id: string
   title: string
   titleTestId?: string
   children: ReactNode
+  'data-testid'?: string
 }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="mt-10 scroll-mt-[calc(var(--site-nav-h)+24px)]">
+    <section
+      data-testid={testId}
+      id={id}
+      aria-labelledby={`${id}-title`}
+      className="mt-10 scroll-mt-[calc(var(--site-nav-h)+24px)]"
+    >
       <h2
         id={`${id}-title`}
         className="font-display text-[22px] font-bold tracking-[-0.02em] text-ink"

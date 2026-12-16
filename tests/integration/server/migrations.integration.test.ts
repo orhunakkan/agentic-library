@@ -100,6 +100,8 @@ describe('migrations', () => {
       'speech_replacements',
       'speech_usage',
       'task_runs',
+      'totp_credentials',
+      'totp_recovery_codes',
       'user_book_audio_chapters',
       'user_book_audio_files',
       'user_book_chapters',

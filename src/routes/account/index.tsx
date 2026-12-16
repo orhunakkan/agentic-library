@@ -23,6 +23,7 @@ import { OpdsSection } from '~/client/features/account/OpdsSection'
 import { SsoSection } from '~/client/features/account/SsoSection'
 import { StorageSection } from '~/client/features/account/StorageSection'
 import { signOutSubmit } from '~/client/features/account/sign-out'
+import { TwoStepSection } from '~/client/features/account/TwoStepSection'
 import { AccountPage, Button, DateTime, mutedText, Notice, Section, TextField } from '~/client/features/account/ui'
 import { ROLE_NAMES } from '~/client/features/admin/role-names'
 import { DeviceDownloads } from '~/client/features/offline/DeviceDownloads'
@@ -129,6 +130,10 @@ function AccountScreen() {
         removed={status === 'passkey-removed'}
         confirmation={confirmation}
       />
+
+      {account.twoStep && (
+        <TwoStepSection username={account.username} twoStep={account.twoStep} status={status} error={error} />
+      )}
 
       {account.sso && <SsoSection sso={account.sso} hasPassword={account.hasPassword} status={status} error={error} />}
 

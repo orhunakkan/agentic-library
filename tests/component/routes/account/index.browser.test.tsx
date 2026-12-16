@@ -45,6 +45,7 @@ const ACCOUNT: AccountAnswer = {
   language: { locale: null, choices: [{ locale: 'en', name: 'English' }] },
   confirmed: false,
   email: { confirmed: null, bounced: false, pending: null },
+  twoStep: { since: null, recoveryCodesLeft: 0 },
   passkeys: [],
   passkeyMax: 10,
   sso: null,
@@ -145,7 +146,19 @@ describe('the account page', () => {
     expect(section('Single sign-on').query()).toBeNull()
   })
 
-  it('shows single sign-on between Passkeys and Sessions, with its own notices', async () => {
+  it('has no two-step section for an account with no password, or a server without a KEK', async () => {
+    await openAccount('', { twoStep: null })
+    await expect.element(section('Passkeys')).toBeVisible()
+    expect(section('Two-step sign-in').query()).toBeNull()
+  })
+
+  it('says two-step sign-in went wrong in its section, not at the top', async () => {
+    await openAccount('?error=two-step-expired')
+    await expect.element(section('Two-step sign-in').getByRole('alert')).toBeVisible()
+    expect(page.getByTestId('account-error').query()).toBeNull()
+  })
+
+  it('shows single sign-on after Two-step sign-in and before Sessions, with its own notices', async () => {
     await openAccount('?status=sso-linked', {
       sso: { name: 'Authentik', identity: { email: null, createdAt: '2026-11-01T10:00:00Z', lastUsedAt: null } },
     })
@@ -155,7 +168,8 @@ describe('the account page', () => {
       .toHaveTextContent('Single sign-on is linked. You can sign in with it now.')
     expect(main.getByTestId('account-saved').query()).toBeNull()
     const order = [...document.querySelectorAll('section')].map((s) => s.id)
-    expect(order.indexOf('sso')).toBe(order.indexOf('passkeys') + 1)
+    expect(order.indexOf('two-step')).toBe(order.indexOf('passkeys') + 1)
+    expect(order.indexOf('sso')).toBe(order.indexOf('two-step') + 1)
     expect(order.indexOf('sessions')).toBe(order.indexOf('sso') + 1)
   })
 
@@ -441,7 +455,7 @@ describe('the account page’s password and delete sections', () => {
   })
 
   it('asks an account with no password to confirm with single sign-on before it deletes itself', async () => {
-    await openAccount('', { hasPassword: false, sso: LINKED_SSO })
+    await openAccount('', { hasPassword: false, twoStep: null, sso: LINKED_SSO })
     const confirm = deleteSection.getByRole('button', { name: 'Confirm with Keycloak' })
     await expect.element(confirm).toBeVisible()
     const form = confirm.element().closest('form')
@@ -452,7 +466,7 @@ describe('the account page’s password and delete sections', () => {
   })
 
   it('lets an account with no password, once confirmed, delete itself, change its email and set a password', async () => {
-    await openAccount('', { hasPassword: false, confirmed: true, sso: LINKED_SSO })
+    await openAccount('', { hasPassword: false, twoStep: null, confirmed: true, sso: LINKED_SSO })
     await expect.element(deleteSection.getByRole('button', { name: 'Delete my account' })).toBeVisible()
     expect(deleteSection.getByLabelText('Current password').query()).toBeNull()
     await expect.element(email.getByRole('button', { name: 'Send confirmation link' })).toBeVisible()
@@ -465,14 +479,14 @@ describe('the account page’s password and delete sections', () => {
   })
 
   it('asks an account with no password to confirm before it changes its email or sets a password', async () => {
-    await openAccount('', { hasPassword: false, sso: LINKED_SSO })
+    await openAccount('', { hasPassword: false, twoStep: null, sso: LINKED_SSO })
     await expect.element(email.getByRole('button', { name: 'Confirm with Keycloak' })).toBeVisible()
     expect(email.getByLabelText('Email address').query()).toBeNull()
     await expect.element(section('Password').getByRole('button', { name: 'Confirm with Keycloak' })).toBeVisible()
   })
 
   it('says to ask an admin when an account has no password and the server no single sign-on', async () => {
-    await openAccount('', { hasPassword: false, sso: null })
+    await openAccount('', { hasPassword: false, twoStep: null, sso: null })
     await expect
       .element(
         deleteSection.getByText(
@@ -546,6 +560,7 @@ const FULL: Partial<AccountAnswer> = {
       backedUp: false,
     },
   ],
+  twoStep: { since: '2026-12-15T10:00:00Z', recoveryCodesLeft: 9 },
   sso: {
     name: 'Ķéýçļóáķ',
     identity: { email: 'ádá@ŝŝó.éxámƥļé', createdAt: '2026-03-01T10:00:00Z', lastUsedAt: '2026-03-14T12:00:00Z' },
@@ -615,9 +630,9 @@ const FULL: Partial<AccountAnswer> = {
 const STATES: [state: string, query: string, account: Partial<AccountAnswer>, context?: TestRouteContext][] = [
   ['a new account', '?status=welcome', { username: 'ádá' }],
   ['every section filled, for an admin', '', FULL, { viewer: { username: 'ádá', role: 'admin' } }],
-  ['single sign-on only, not confirmed', '', { ...FULL, hasPassword: false, confirmed: false }],
-  ['single sign-on only, confirmed', '', { ...FULL, hasPassword: false, confirmed: true }],
-  ['no password and no single sign-on', '', { ...FULL, hasPassword: false, sso: null }],
+  ['single sign-on only, not confirmed', '', { ...FULL, hasPassword: false, twoStep: null, confirmed: false }],
+  ['single sign-on only, confirmed', '', { ...FULL, hasPassword: false, twoStep: null, confirmed: true }],
+  ['no password and no single sign-on', '', { ...FULL, hasPassword: false, twoStep: null, sso: null }],
   ['a server with no email', '?status=welcome', { ...FULL, email: null }],
   [
     'an address waiting for confirmation',
@@ -640,7 +655,7 @@ const STATES: [state: string, query: string, account: Partial<AccountAnswer>, co
   [
     'single sign-on not linked, no password',
     '',
-    { ...FULL, hasPassword: false, confirmed: true, sso: { name: 'Ķéýçļóáķ', identity: null } },
+    { ...FULL, hasPassword: false, twoStep: null, confirmed: true, sso: { name: 'Ķéýçļóáķ', identity: null } },
   ],
   ['no passkeys, tokens or keys', '', { ...FULL, passkeys: [], accessTokens: [], opds: { ...ACCOUNT.opds, keys: [] } }],
 ]

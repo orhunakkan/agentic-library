@@ -10,6 +10,7 @@ import { listOpdsKeys } from '../opds/keys.ts'
 import { starsOfRow } from '../ratings/store.ts'
 import { SESSION_IDLE } from '../sessions.ts'
 import { listReplacements } from '../speech/replacements.ts'
+import { twoStepState } from '../totp/store.ts'
 import type { AccountRows } from './export.ts'
 
 /** The text read from a note page as the export query builds it, a row of `note_page_texts` as JSON. */
@@ -63,6 +64,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     sessions,
     apiKeys,
     passkeys,
+    twoStep,
     identities,
     accessTokens,
     opdsKeys,
@@ -127,6 +129,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     db<{ name: string; created_at: Date; last_used_at: Date | null; backed_up: boolean; transports: string[] }[]>`
       select name, created_at, last_used_at, backed_up, transports from passkeys
       where user_id = ${userId} order by created_at, id`,
+    twoStepState(db, userId),
     identitiesOf(db, userId),
     db<
       {
@@ -624,6 +627,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       lastUsedAt: apiKey.last_used_at,
       lastValidatedAt: apiKey.last_validated_at,
     })),
+    twoStep,
     passkeys: passkeys.map((passkey) => ({
       name: passkey.name,
       createdAt: passkey.created_at,
