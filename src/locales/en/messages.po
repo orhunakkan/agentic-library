@@ -1813,6 +1813,11 @@ msgstr "article."
 
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event"
+msgid "article.save_failed"
+msgstr "article.save_failed"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
 msgid "article.saved"
 msgstr "article.saved"
 
@@ -5132,6 +5137,10 @@ msgstr "Give the shelf a name."
 msgid "Give this to the service that receives the events, so it can check that they come from Folio. Copy it now: Folio won’t show it again."
 msgstr "Give this to the service that receives the events, so it can check that they come from Folio. Copy it now: Folio won’t show it again."
 
+#: src/client/features/connected-apps/ConsentPage.tsx
+msgid "Go back to {returnHost}"
+msgstr "Go back to {returnHost}"
+
 #: src/client/features/xray/XrayTab.tsx
 msgid "Go to API keys"
 msgstr "Go to API keys"
@@ -5624,8 +5633,8 @@ msgid "ISBN"
 msgstr "ISBN"
 
 #: src/client/features/connected-apps/ConsentPage.tsx
-msgid "It calls itself {name}."
-msgstr "It calls itself {name}."
+msgid "It calls itself"
+msgstr "It calls itself"
 
 #: src/client/features/import/overlay-import.ts
 msgid "It has more than {clips, plural, other {# narrated sentences}}."
@@ -5634,6 +5643,14 @@ msgstr "It has more than {clips, plural, other {# narrated sentences}}."
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "It lists every book that meets all the rules you choose."
 msgstr "It lists every book that meets all the rules you choose."
+
+#: src/client/features/connected-apps/ConsentPage.tsx
+msgid "It sends you back to {returnHost}, which isn’t {clientHost}. Only continue if you know both."
+msgstr "It sends you back to {returnHost}, which isn’t {clientHost}. Only continue if you know both."
+
+#: src/client/features/connected-apps/ConsentPage.tsx
+msgid "Its address"
+msgstr "Its address"
 
 #: src/client/features/import/BookImporter.tsx
 msgid "Its audio couldn’t be read."
@@ -10140,8 +10157,8 @@ msgid "That word wasn’t found. It may have been deleted already."
 msgstr "That word wasn’t found. It may have been deleted already."
 
 #: src/client/features/connected-apps/ConsentPage.tsx
-msgid "That, and save and change highlights, save articles, and make and fill shelves. It can’t delete your books, highlights or articles."
-msgstr "That, and save and change highlights, save articles, and make and fill shelves. It can’t delete your books, highlights or articles."
+msgid "That, and save highlights, change them, their notes and tags, save articles, and make shelves and change what’s on them. It can’t delete your books, highlights or articles, but a note it replaces is gone."
+msgstr "That, and save highlights, change them, their notes and tags, save articles, and make shelves and change what’s on them. It can’t delete your books, highlights or articles, but a note it replaces is gone."
 
 #: src/client/features/articles/article-messages.ts
 msgid "That’s a Folio address. Open it in Folio instead."
@@ -10212,12 +10229,16 @@ msgid "The answer didn’t come back as flashcards. Try again."
 msgstr "The answer didn’t come back as flashcards. Try again."
 
 #: src/client/features/connected-apps/ConsentPage.tsx
+msgid "The app at {clientHost} asked to connect in a way Folio doesn’t support."
+msgstr "The app at {clientHost} asked to connect in a way Folio doesn’t support."
+
+#: src/client/features/connected-apps/ConsentPage.tsx
 msgid "The app sent an address too long for Folio to use. Nothing was connected."
 msgstr "The app sent an address too long for Folio to use. Nothing was connected."
 
 #: src/routes/privacy.tsx
-msgid "the apps you connect by signing in, such as Claude, with the address and name each goes by, whether it can only read or also change things, and when you connected it and it was last used, never its tokens, until you disconnect it, it goes 30 days unused, or you change your password or sign out everywhere;"
-msgstr "the apps you connect by signing in, such as Claude, with the address and name each goes by, whether it can only read or also change things, and when you connected it and it was last used, never its tokens, until you disconnect it, it goes 30 days unused, or you change your password or sign out everywhere;"
+msgid "the apps you connect by signing in, such as Claude, with the address and name each goes by, whether it can only read or also change things, and when you connected it and it was last used, never its tokens, until you disconnect it, it goes 30 days unused, or you change your password or sign out everywhere. Each question it asks about a book counts toward your hourly limit and is logged as one you asked, with the app that asked it;"
+msgstr "the apps you connect by signing in, such as Claude, with the address and name each goes by, whether it can only read or also change things, and when you connected it and it was last used, never its tokens, until you disconnect it, it goes 30 days unused, or you change your password or sign out everywhere. Each question it asks about a book counts toward your hourly limit and is logged as one you asked, with the app that asked it;"
 
 #: src/client/features/audiobook-import/audiobook-problems.ts
 msgid "The audiobook couldn’t be saved as it is. Check the title, author and language, then try again."

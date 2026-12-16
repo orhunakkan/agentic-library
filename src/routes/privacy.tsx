@@ -259,7 +259,9 @@ function PrivacyPage() {
             <Trans>
               the apps you connect by signing in, such as Claude, with the address and name each goes by, whether it can
               only read or also change things, and when you connected it and it was last used, never its tokens, until
-              you disconnect it, it goes 30 days unused, or you change your password or sign out everywhere;
+              you disconnect it, it goes 30 days unused, or you change your password or sign out everywhere. Each
+              question it asks about a book counts toward your hourly limit and is logged as one you asked, with the app
+              that asked it;
             </Trans>
           </li>
           <li>

@@ -9,6 +9,7 @@ import { formField } from '../json-body.ts'
 import { takePace } from '../pace.ts'
 import type { SessionUser } from '../sessions.ts'
 import { signedInForm, signedInRead } from '../signed-in.ts'
+import { findUserById } from '../users.ts'
 import { isLoopback, matchRedirect, type OauthClient, readClient } from './client-document.ts'
 import { clientHost, createConnection } from './store.ts'
 import { isMcpResource } from './token.ts'
@@ -35,10 +36,19 @@ export type ConsentError = 'request' | 'too-long' | 'limited' | 'unavailable'
 export type ConsentShown =
   | { kind: 'error'; problem: ConsentError }
   | {
+      /** The app and its address are good, but not the rest of what it sent. */
+      kind: 'fault'
+      clientHost: string
+      returnHost: string
+      /** The app's address with what went wrong, for the reader to go to: see `faulty`. */
+      back: string
+    }
+  | {
       kind: 'ask'
       /** The query the app sent the reader with, which the page's forms carry. */
       request: string
-      /** The host the app's document is at, which says who it is; `name` is only what it calls itself. */
+      /** The address of the app's document, and its host, which say who it is; `name` is only what it calls itself. */
+      clientId: string
       clientHost: string
       name: string
       /** The host the reader goes back to, with its port on their own computer. */
@@ -72,8 +82,8 @@ interface AppRequest {
   params: URLSearchParams
 }
 
-/** Sends the reader back to the app, with what it asked to have back and who is answering (RFC 9207). */
-function backToApp({ redirectUri, state }: AppRequest, answer: { code: string } | { error: AppError }): Response {
+/** The app's address, with the answer, what it asked to have back and who is answering (RFC 9207). */
+function appAddress({ redirectUri, state }: AppRequest, answer: { code: string } | { error: AppError }): string {
   const url = new URL(redirectUri)
   const added = new URLSearchParams({
     ...answer,
@@ -82,8 +92,20 @@ function backToApp({ redirectUri, state }: AppRequest, answer: { code: string } 
   }).toString()
   /** Added as text, so a query the app's address has already is kept as it is. */
   url.search = url.search ? `${url.search}&${added}` : added
-  return seeOther(url.href)
+  return url.href
 }
+
+/**
+ * What a reader sees of a request with something wrong in it: a link to the app that tells it what, not a redirect. Any
+ * app may have a document, so a redirect nobody asked for would let anyone's site be reached through a link to Folio
+ * (RFC 9700, 4.11.2).
+ */
+const faulty = (app: AppRequest, error: AppError): ConsentShown => ({
+  kind: 'fault',
+  clientHost: clientHost(app.client.clientId),
+  returnHost: new URL(app.redirectUri).host,
+  back: appAddress(app, { error }),
+})
 
 /** Reads who is asking and where they are sent back to, or null when either is missing, given twice or not to be trusted. */
 async function readApp(params: URLSearchParams, options: ConsentOptions): Promise<AppRequest | null> {
@@ -118,12 +140,12 @@ async function checked(
   { userId }: SessionUser,
   search: string,
   options: ConsentOptions,
-): Promise<AppRequest | Response | ConsentShown> {
+): Promise<AppRequest | ConsentShown> {
   if (await takePace(db, 'oauth-authorize', String(userId))) return failed('limited')
   const app = await readApp(new URLSearchParams(search), options)
   if (!app) return failed('request')
   const fault = faultIn(app)
-  return fault ? backToApp(app, { error: fault }) : app
+  return fault ? faulty(app, fault) : app
 }
 
 /** The page asking the reader, with the choice and the problem a refused form leaves it. */
@@ -138,6 +160,7 @@ async function ask(
   return {
     kind: 'ask',
     request,
+    clientId: app.client.clientId,
     clientHost: clientHost(app.client.clientId),
     name: app.client.name,
     returnHost: back.host,
@@ -150,11 +173,11 @@ async function ask(
   }
 }
 
-const isApp = (value: AppRequest | Response | ConsentShown): value is AppRequest => 'client' in value
+const isApp = (value: AppRequest | ConsentShown): value is AppRequest => 'client' in value
 
 const tooLong = (search: string) => PAGE.length + search.length > MAX_NEXT_LENGTH
 
-/** The page for a request an app sent, where to go instead, or why it can't ask. A signed-out reader signs in first. */
+/** The page for a request an app sent, or why it can't ask. A signed-out reader signs in first. */
 export async function showConsent(request: Request, options: ConsentOptions = {}): Promise<Response | ConsentShown> {
   const { search } = new URL(request.url)
   if (tooLong(search)) return failed('too-long')
@@ -185,14 +208,17 @@ export function handleConsent(request: Request, options: ConsentOptions = {}): P
       const app = await checked(db, session, search, options)
       if (!isApp(app)) return app
       const intent = formField(form, 'intent')
-      if (intent === 'cancel') return backToApp(app, { error: 'access_denied' })
+      if (intent === 'cancel') return seeOther(appAddress(app, { error: 'access_denied' }))
       if (intent !== 'allow') return failed('request')
       const scope: TokenScope = asksToWrite(app) && formField(form, 'scope') === 'write' ? 'write' : 'read'
       const ip = requestIp(request)
+      const { sessionTokenHash } = session
+      const reader = await findUserById(db, session.userId)
+      if (!reader || !sessionTokenHash) return failed('request')
       const check = await recheckPassword(db, session, formField(form, 'current'), ip, 'connected app')
       if (check !== 'ok')
         return ask(db, session, app, search, { scope, problem: check === 'wrong' ? 'current' : 'locked' })
-      const { code } = await createConnection(db, {
+      const made = await createConnection(db, {
         userId: session.userId,
         clientId: app.client.clientId,
         name: app.client.name,
@@ -200,8 +226,9 @@ export function handleConsent(request: Request, options: ConsentOptions = {}): P
         redirectUri: app.redirectUri,
         codeChallenge: app.params.get('code_challenge') as string,
         ip,
+        by: { sessionTokenHash, passwordChangedAt: reader.passwordChangedAt },
       })
-      return backToApp(app, { code })
+      return made ? seeOther(appAddress(app, { code: made.code })) : failed('request')
     },
   )
 }

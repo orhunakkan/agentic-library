@@ -78,7 +78,9 @@ export function ConnectedAppsSection({
                 <div className="flex min-w-0 items-start gap-3 text-[14.5px]">
                   <Plug className="mt-0.5 size-5 shrink-0 text-subtle" aria-hidden />
                   <div className="min-w-0">
-                    <p className="font-medium break-words text-ink">{name}</p>
+                    <p className="font-medium break-words text-ink">
+                      <bdi>{name}</bdi>
+                    </p>
                     <p className="break-all text-muted">{host}</p>
                     <p className="text-muted">{t(tokenScopeMessage(app.scope))}</p>
                     <p className="text-muted">{t(appDates(app, i18n.locale))}</p>

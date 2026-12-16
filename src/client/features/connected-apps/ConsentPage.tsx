@@ -1,6 +1,7 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
+import type { ReactNode } from 'react'
 import { LIMITED_MESSAGE, tokenScopeMessage } from '~/client/features/account/access-token-text'
 import { CONFIRM_AGAIN, FAILED_MESSAGE, WRONG_PASSWORD_MESSAGE } from '~/client/features/account/account-messages'
 import { ConfirmFirst } from '~/client/features/account/ConfirmFirst'
@@ -22,7 +23,7 @@ const ERROR_MESSAGES: Record<ConsentError, MessageDescriptor> = {
 
 const SCOPE_DETAILS = {
   read: msg`See your books, highlights, cards, notes, shelves and where you are, search your library, and ask about your books on your own AI key.`,
-  write: msg`That, and save and change highlights, save articles, and make and fill shelves. It can’t delete your books, highlights or articles.`,
+  write: msg`That, and save highlights, change them, their notes and tags, save articles, and make shelves and change what’s on them. It can’t delete your books, highlights or articles, but a note it replaces is gone.`,
 }
 
 /**
@@ -39,37 +40,42 @@ export function ConsentPage({ shown }: { shown: ConsentShown }) {
         </Notice>
       </AccountPage>
     )
-  const { clientHost, name, returnHost, username } = shown
+  if (shown.kind === 'fault') return <FaultPage shown={shown} />
+  const { clientHost, returnHost, username } = shown
   return (
     <AccountPage
       eyebrow={t`Connect an app`}
       title={t`${clientHost} wants to connect to your Folio library`}
       titleTestId="oauth-consent-title"
-      lead={t`It calls itself ${name}.`}
     >
       <div data-testid="oauth-consent" className="mt-8 max-w-[520px]">
-        {shown.loopback && (
+        {shown.loopback ? (
           <Notice kind="warning" data-testid="oauth-consent-loopback">
             <Trans>Only continue if you started this from an app on this computer.</Trans>
           </Notice>
+        ) : (
+          returnHost !== clientHost && (
+            <Notice kind="warning" data-testid="oauth-consent-elsewhere">
+              <Trans>
+                It sends you back to {returnHost}, which isn’t {clientHost}. Only continue if you know both.
+              </Trans>
+            </Notice>
+          )
         )}
         <dl className="mt-6 space-y-3 text-[15px]">
-          <div>
-            <dt className="text-muted">
-              <Trans>Your account</Trans>
-            </dt>
-            <dd className="font-medium break-all text-ink" data-testid="oauth-consent-account">
-              {username}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-muted">
-              <Trans>You’ll go back to</Trans>
-            </dt>
-            <dd className="font-medium break-all text-ink" data-testid="oauth-consent-return">
-              {returnHost}
-            </dd>
-          </div>
+          <Fact name={t`It calls itself`} testId="oauth-consent-name">
+            {/** Whatever the app chose, so it is kept apart from the page's own words, and from turning them around. */}
+            <bdi>{shown.name}</bdi>
+          </Fact>
+          <Fact name={t`Its address`} testId="oauth-consent-client">
+            {shown.clientId}
+          </Fact>
+          <Fact name={t`Your account`} testId="oauth-consent-account">
+            {username}
+          </Fact>
+          <Fact name={t`You’ll go back to`} testId="oauth-consent-return">
+            {returnHost}
+          </Fact>
         </dl>
         {shown.problem && (
           <Notice kind="error" id={PROBLEM} data-testid="oauth-consent-problem">
@@ -93,6 +99,39 @@ export function ConsentPage({ shown }: { shown: ConsentShown }) {
           </Trans>
         </p>
       </div>
+    </AccountPage>
+  )
+}
+
+function Fact({ name, testId, children }: { name: string; testId: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-muted">{name}</dt>
+      <dd className="font-medium wrap-anywhere text-ink" data-testid={testId}>
+        {children}
+      </dd>
+    </div>
+  )
+}
+
+/** A request with something wrong in it: the reader goes back themselves, so nobody is sent on by a link to Folio. */
+function FaultPage({ shown: { clientHost, returnHost, back } }: { shown: Extract<ConsentShown, { kind: 'fault' }> }) {
+  const { t } = useLingui()
+  return (
+    <AccountPage eyebrow={t`Connect an app`} title={t`Nothing was connected`} titleTestId="oauth-consent-title">
+      <Notice kind="error" data-testid="oauth-consent-error">
+        <Trans>The app at {clientHost} asked to connect in a way Folio doesn’t support.</Trans>
+      </Notice>
+      <p className="mt-6 text-[15px]">
+        <a
+          href={back}
+          rel="noreferrer"
+          data-testid="oauth-consent-back"
+          className="font-medium wrap-anywhere text-accent underline-offset-2 hover:underline"
+        >
+          <Trans>Go back to {returnHost}</Trans>
+        </a>
+      </p>
     </AccountPage>
   )
 }

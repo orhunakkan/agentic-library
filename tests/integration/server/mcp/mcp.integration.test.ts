@@ -783,11 +783,18 @@ describe('the MCP server’s write tools', () => {
     expect(audit).toBeDefined()
   })
 
-  it('save_article says why an address can’t be saved', async () => {
-    const { client } = await writer()
+  it('save_article says why an address can’t be saved, and records where it was', async () => {
+    const { user, client } = await writer()
     const text = async (url: string) => (await call(client, 'save_article', { url })).content[0]?.text
     expect(await text('http://news.example/missing')).toBe('That site has no page at that address.')
     expect(await text('http://intranet.example/')).toMatch(/private network/)
+    /** The address an agent asked for may carry something out, so a save that failed is recorded by its site too. */
+    const failures = await raw<{ detail: object }[]>`
+      select detail from audit_events where event = 'article.save_failed' and user_id = ${user.id} order by id`
+    expect(failures.map((failure) => failure.detail)).toEqual([
+      { via: 'mcp', host: 'news.example', problem: 'page_not_found' },
+      { via: 'mcp', host: 'intranet.example', problem: 'blocked' },
+    ])
     expect(await text('ftp://news.example/article')).toMatch(/Only http and https/)
   })
 

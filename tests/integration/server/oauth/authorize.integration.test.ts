@@ -1,3 +1,4 @@
+import type { ReservedSql } from 'postgres'
 import { afterAll, beforeEach, describe, expect, vi } from 'vitest'
 import { handleLogin } from '~/server/account-actions'
 import { getConfig, type OidcConfig } from '~/server/config'
@@ -112,6 +113,13 @@ function sent(answer: Response | ConsentShown): [number, string, Record<string, 
   return [answer.status, `${to.origin}${to.pathname}`, Object.fromEntries(to.searchParams)]
 }
 
+/** The link a faulty request's page goes back to the app by: the address without its query, and the query. */
+function wayBack(answer: Response | ConsentShown): [string, Record<string, string>] {
+  if (answer instanceof Response || answer.kind !== 'fault') throw new Error('not the page of a faulty request')
+  const to = new URL(answer.back)
+  return [`${to.origin}${to.pathname}`, Object.fromEntries(to.searchParams)]
+}
+
 const asked = (answer: Response | ConsentShown) => {
   if (answer instanceof Response || answer.kind !== 'ask') throw new Error('not the consent page')
   return answer
@@ -148,6 +156,7 @@ describe('an app that has only the server’s address', () => {
     expect(page).toEqual({
       kind: 'ask',
       request: at.search,
+      clientId: CLIENT_ID,
       clientHost: 'claude.ai',
       name: 'Claude',
       returnHost: 'claude.ai',
@@ -233,7 +242,7 @@ describe('the consent page', () => {
     expect(await raw`select 1 from connected_apps`).toHaveLength(0)
   })
 
-  it('sends any other fault back to the app, with its state and who says so', async () => {
+  it('tells the reader of any other fault, with a way back that tells the app, and sends nobody on by itself', async () => {
     const faults: [Record<string, string | null>, string][] = [
       [{ response_type: 'token' }, 'unsupported_response_type'],
       [{ response_type: null }, 'unsupported_response_type'],
@@ -243,16 +252,23 @@ describe('the consent page', () => {
       [{ code_challenge_method: null }, 'invalid_request'],
       [{ resource: 'https://other.example/api/mcp' }, 'invalid_target'],
     ]
-    for (const [over, error] of faults)
-      expect(sent(await open(query(over))), JSON.stringify(over)).toEqual([
-        303,
-        REDIRECT_URI,
-        { error, state: '0123', iss: origin },
-      ])
+    for (const [over, error] of faults) {
+      const answer = await open(query(over))
+      expect(answer, JSON.stringify(over)).toMatchObject({
+        kind: 'fault',
+        clientHost: 'claude.ai',
+        returnHost: 'claude.ai',
+      })
+      expect(wayBack(answer)).toEqual([REDIRECT_URI, { error, state: '0123', iss: origin }])
+    }
     const long = 's'.repeat(2001)
-    expect(sent(await open(query({ state: long })))[2]).toEqual({ error: 'invalid_request', state: long, iss: origin })
-    expect(sent(await open(`${query()}&state=again`))[2]).toMatchObject({ error: 'invalid_request' })
-    expect(sent(await allow({}, query({ response_type: 'token' })))[2].error).toBe('unsupported_response_type')
+    expect(wayBack(await open(query({ state: long })))[1]).toEqual({
+      error: 'invalid_request',
+      state: long,
+      iss: origin,
+    })
+    expect(wayBack(await open(`${query()}&state=again`))[1]).toMatchObject({ error: 'invalid_request' })
+    expect(wayBack(await allow({}, query({ response_type: 'token' })))[1].error).toBe('unsupported_response_type')
   })
 
   it('keeps the state exactly, whatever it looks like, or leaves it out when there was none', async () => {
@@ -357,6 +373,49 @@ describe('signing in on the way', () => {
     expect(page.request).toBe(search)
   })
 
+  it('comes back with the same request after single sign-on', async () => {
+    config.oidc = { ...OIDC }
+    const sso = await testUser(getDb(), 'sso', null)
+    await linkIdentity(getDb(), { userId: sso.id, issuer: STUB_ISSUER, subject: 'sub-1', email: null, via: 'created' })
+    const next = nextOf(await open(query({ state: `0123${'s'.repeat(1900)}` }), null))
+    const started = await handleOidcStart(form('/oidc/start', { intent: 'sign-in', next }), { fetch: oidcStubFetch })
+    const { code, state } = authorize(started.headers.get('location') ?? '')
+    const back = await handleOidcCallback(
+      new Request(`${origin}/oidc/callback?${new URLSearchParams({ code, state })}`, {
+        headers: { cookie: cookieIn(started, 'oidc') },
+      }),
+      { fetch: oidcStubFetch },
+    )
+    expect(back.headers.get('location')).toBe(next)
+  })
+
+  it('refuses an Allow whose password was changed, or whose session was ended, while it was being checked', async () => {
+    const changes = [
+      (db: ReservedSql) => db`update users set password_changed_at = now() + interval '1 second' where id = ${userId}`,
+      (db: ReservedSql) => db`delete from sessions where user_id = ${userId}`,
+    ]
+    for (const change of changes) {
+      const holder = await raw.reserve()
+      try {
+        await holder`begin`
+        await holder`select id from users where id = ${userId} for update`
+        const allowing = allow()
+        await vi.waitFor(async () =>
+          expect(
+            await getDb()`select 1 from pg_stat_activity where wait_event_type = 'Lock' and query like '%for no key update%'`,
+          ).not.toHaveLength(0),
+        )
+        await change(holder)
+        await holder`commit`
+        expect(await allowing).toEqual({ kind: 'error', problem: 'request' })
+      } finally {
+        await holder`rollback`
+        holder.release()
+      }
+    }
+    expect(await raw`select 1 from connected_apps`).toHaveLength(0)
+  })
+
   it('refuses an address too long to come back to, before sending anyone to sign in', async () => {
     const search = query({ state: 's'.repeat(4000) })
     for (const as of [null, cookie]) expect(await open(search, as)).toEqual({ kind: 'error', problem: 'too-long' })
@@ -395,9 +454,8 @@ describe('signing in on the way', () => {
     expect(back.headers.get('location')).toBe(next)
     expect(asked(await open(query(), as)).confirmation).toEqual({ name: 'Stub ID', confirmed: true })
     /** A request that can't be allowed leaves the confirmation for one that can. */
-    expect(sent(await post({ intent: 'allow', request: query({ response_type: 'token' }) }, { as }))[2].error).toBe(
-      'unsupported_response_type',
-    )
+    const faulty = await post({ intent: 'allow', request: query({ response_type: 'token' }) }, { as })
+    expect(wayBack(faulty)[1].error).toBe('unsupported_response_type')
     const answer = await post({ intent: 'allow', request: query(), scope: 'read' }, { as })
     expect(sent(answer)[2].code).toBeDefined()
     expect(asked(await open(query(), as)).confirmation).toEqual({ name: 'Stub ID', confirmed: false })

@@ -1,5 +1,5 @@
 import '@tanstack/react-start/server-only'
-import { noStoreJson, requestIp } from '../auth.ts'
+import { noStoreJson, requestIp, retryAfterHeader } from '../auth.ts'
 import { getConfig } from '../config.ts'
 import { getDb, isDatabaseConfigured } from '../db.ts'
 import { readForm, SIGNED_OUT_FORM_BYTES } from '../json-body.ts'
@@ -10,7 +10,7 @@ import { ACCESS_SECONDS, endAppOfToken, redeemCode, refreshTokens, type TokenPai
  * Where a connected app exchanges its code and its refresh tokens (`POST /oauth/token`), and ends its connection
  * (`POST /oauth/revoke`). Neither looks at the `Origin`: they read no cookie, send no CORS header, and answer only a
  * caller that holds the code and its verifier, or the token, so a forged post gains nothing. Failures aren't limited,
- * as each would have to guess 256 random bits, and Claude's readers share its addresses.
+ * as each would have to guess 256 random bits, and Claude's readers share its addresses; a connection's own refreshes are.
  */
 
 /** The errors RFC 6749 names for a token request, RFC 8707's for its `resource`, and two for when Folio is at fault. */
@@ -49,8 +49,11 @@ const field = (form: FormData, name: string): string | null => {
   return typeof value === 'string' && value !== '' ? value : null
 }
 
-/** The tokens a request's grant gives: null when the grant is no good, or the error when the request isn't one. */
-async function granted(form: FormData, ip: string | null): Promise<TokenPair | null | TokenError> {
+/**
+ * The tokens a request's grant gives: null when the grant is no good, when to try again when it is used too often, or
+ * the error when the request isn't one.
+ */
+async function granted(form: FormData, ip: string | null): Promise<TokenPair | { retryAt: Date } | null | TokenError> {
   const clientId = field(form, 'client_id')
   switch (field(form, 'grant_type')) {
     case null:
@@ -81,6 +84,11 @@ export async function handleToken(request: Request): Promise<Response> {
     const pair = await granted(form, requestIp(request))
     if (pair === null) return refuse('invalid_grant')
     if (typeof pair === 'string') return refuse(pair)
+    if ('retryAt' in pair) {
+      const response = refuse('temporarily_unavailable', 429)
+      response.headers.set('retry-after', retryAfterHeader(pair.retryAt, Date.now()))
+      return response
+    }
     return noStoreJson(200, {
       access_token: pair.accessToken,
       token_type: 'Bearer',

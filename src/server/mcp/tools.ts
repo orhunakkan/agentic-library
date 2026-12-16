@@ -308,7 +308,7 @@ export function folioServer(reader: McpReader): McpServer {
     {
       title: 'Search the library',
       description:
-        'Finds words across the reader’s whole library: the text of their own books and saved articles, their highlights, their flashcards, and their handwritten notes by title and by the handwriting Folio has read. Each hit has a link. The text of catalogue books is not covered: use search_book for one of those. Hits in the text can be past the reader’s place, so a snippet can give away what happens later. `textTimedOut` means the text took too long to search: try fewer or longer words.',
+        'Finds words across the reader’s whole library: the text of their own books and saved articles, their highlights, their flashcards, and their handwritten notes by title and by the handwriting Folio has read. Each hit has a link. At most three pages of one book are answered: search_book finds the rest. The text of catalogue books is not covered: use search_book for one of those. Hits in the text can be past the reader’s place, so a snippet can give away what happens later. `textTimedOut` means the text took too long to search: try fewer or longer words.',
       inputSchema: searchLibraryInput,
       annotations: READ_ONLY,
     },

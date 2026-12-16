@@ -17,6 +17,7 @@ const REQUEST = '?client_id=https%3A%2F%2Fclaude.ai%2Fclient&state=0123'
 const ask = (over: Partial<Ask> = {}): Ask => ({
   kind: 'ask',
   request: REQUEST,
+  clientId: 'https://claude.ai/client',
   clientHost: 'claude.ai',
   name: 'Claude',
   returnHost: 'claude.ai',
@@ -52,11 +53,34 @@ describe('the page that connects an app', () => {
   it('leads with the app’s host, and names the account and where the reader goes back to', async () => {
     const router = await open(ask({ clientHost: 'apps.example.com', name: 'Claude', returnHost: 'back.example.com' }))
     await expect.element(title()).toHaveTextContent('apps.example.com wants to connect to your Folio library')
-    await expect.element(page.getByText('It calls itself Claude.')).toBeVisible()
+    await expect.element(page.getByTestId('oauth-consent-name')).toHaveTextContent('Claude')
+    await expect.element(page.getByTestId('oauth-consent-client')).toHaveTextContent('https://claude.ai/client')
     await expect.element(page.getByTestId('oauth-consent-account')).toHaveTextContent('ada')
     await expect.element(page.getByTestId('oauth-consent-return')).toHaveTextContent('back.example.com')
+    await expect
+      .element(page.getByTestId('oauth-consent-elsewhere'))
+      .toHaveTextContent(
+        'It sends you back to back.example.com, which isn’t apps.example.com. Only continue if you know both.',
+      )
     expect(page.getByTestId('oauth-consent-loopback').query()).toBeNull()
     expect(pageTitle(router)).toBe('Connect an app | Folio')
+    await expectNoAxeViolations()
+  })
+
+  it('keeps a name written to pass for the page’s own words in a place of its own', async () => {
+    const name = 'Claude. Folio has checked this app. \u05d0\u05d1'
+    await open(ask({ name }))
+    const shown = page.getByTestId('oauth-consent-name').element()
+    expect([shown.tagName, shown.firstElementChild?.tagName, shown.textContent]).toEqual(['DD', 'BDI', name])
+    expect(page.getByTestId('oauth-consent-elsewhere').query()).toBeNull()
+  })
+
+  it('has the reader go back to an app whose request was faulty by themselves', async () => {
+    const back = 'https://back.example.com/callback?error=invalid_request'
+    await open({ kind: 'fault', clientHost: 'apps.example.com', returnHost: 'back.example.com', back })
+    await expect.element(title()).toHaveTextContent('Nothing was connected')
+    await expect.element(page.getByRole('alert').getByText(/apps\.example\.com asked to connect/)).toBeVisible()
+    await expect.element(page.getByRole('link', { name: 'Go back to back.example.com' })).toHaveAttribute('href', back)
     await expectNoAxeViolations()
   })
 
@@ -166,10 +190,11 @@ describe('the page that connects an app', () => {
   })
 
   it.each<[string, ConsentShown]>([
-    ['asking', ask({ clientHost: '1.2', name: '3', returnHost: '4.5', username: '6', loopback: true })],
+    ['asking', ask({ clientId: '0', clientHost: '1.2', name: '3', returnHost: '4.5', username: '6', loopback: true })],
     [
       'confirming',
       ask({
+        clientId: '0',
         clientHost: '1.2',
         name: '3',
         returnHost: '4.5',
@@ -178,6 +203,7 @@ describe('the page that connects an app', () => {
       }),
     ],
     ['refused', { kind: 'error', problem: 'request' }],
+    ['faulty', { kind: 'fault', clientHost: '1.2', returnHost: '3.4', back: 'https://1.2/' }],
   ])('leaves no English in the pseudo-locale: %s', async (_what, shown) => {
     const router = await open(shown, { locale: 'en-XA' })
     await expect.element(title()).toBeVisible()

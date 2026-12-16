@@ -14,6 +14,8 @@ describe('privateHeaders', () => {
       '/login/',
       '/login-code',
       '/logout',
+      '/oauth/authorize',
+      '/oauth/token',
       '/account',
       '/passkeys/challenge',
       '/passkeys/sign-in',
@@ -76,6 +78,15 @@ describe('privateHeaders', () => {
     expect(privateHeaders('/api/v1/openapi.json', 'session=abc')).toBeNull()
     expect(privateHeaders('/api/v1/openapi.jsonx', null)).toEqual(NO_STORE)
     expect(privateHeaders('/api/v1/openapi.json/x', null)).toEqual(NO_STORE)
+  })
+
+  it('leaves what an app reads to sign a reader in cacheable, for anyone', () => {
+    for (const path of [
+      '/.well-known/oauth-protected-resource',
+      '/.well-known/oauth-protected-resource/api/mcp',
+      '/.well-known/oauth-authorization-server',
+    ])
+      for (const cookie of [null, 'session=abc']) expect(privateHeaders(path, cookie), path).toBeNull()
   })
 })
 

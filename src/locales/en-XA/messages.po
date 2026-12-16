@@ -1813,6 +1813,11 @@ msgstr ""
 
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event"
+msgid "article.save_failed"
+msgstr ""
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
 msgid "article.saved"
 msgstr ""
 
@@ -5132,6 +5137,10 @@ msgstr ""
 msgid "Give this to the service that receives the events, so it can check that they come from Folio. Copy it now: Folio won’t show it again."
 msgstr ""
 
+#: src/client/features/connected-apps/ConsentPage.tsx
+msgid "Go back to {returnHost}"
+msgstr ""
+
 #: src/client/features/xray/XrayTab.tsx
 msgid "Go to API keys"
 msgstr ""
@@ -5624,7 +5633,7 @@ msgid "ISBN"
 msgstr ""
 
 #: src/client/features/connected-apps/ConsentPage.tsx
-msgid "It calls itself {name}."
+msgid "It calls itself"
 msgstr ""
 
 #: src/client/features/import/overlay-import.ts
@@ -5633,6 +5642,14 @@ msgstr ""
 
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "It lists every book that meets all the rules you choose."
+msgstr ""
+
+#: src/client/features/connected-apps/ConsentPage.tsx
+msgid "It sends you back to {returnHost}, which isn’t {clientHost}. Only continue if you know both."
+msgstr ""
+
+#: src/client/features/connected-apps/ConsentPage.tsx
+msgid "Its address"
 msgstr ""
 
 #: src/client/features/import/BookImporter.tsx
@@ -10140,7 +10157,7 @@ msgid "That word wasn’t found. It may have been deleted already."
 msgstr ""
 
 #: src/client/features/connected-apps/ConsentPage.tsx
-msgid "That, and save and change highlights, save articles, and make and fill shelves. It can’t delete your books, highlights or articles."
+msgid "That, and save highlights, change them, their notes and tags, save articles, and make shelves and change what’s on them. It can’t delete your books, highlights or articles, but a note it replaces is gone."
 msgstr ""
 
 #: src/client/features/articles/article-messages.ts
@@ -10212,11 +10229,15 @@ msgid "The answer didn’t come back as flashcards. Try again."
 msgstr ""
 
 #: src/client/features/connected-apps/ConsentPage.tsx
+msgid "The app at {clientHost} asked to connect in a way Folio doesn’t support."
+msgstr ""
+
+#: src/client/features/connected-apps/ConsentPage.tsx
 msgid "The app sent an address too long for Folio to use. Nothing was connected."
 msgstr ""
 
 #: src/routes/privacy.tsx
-msgid "the apps you connect by signing in, such as Claude, with the address and name each goes by, whether it can only read or also change things, and when you connected it and it was last used, never its tokens, until you disconnect it, it goes 30 days unused, or you change your password or sign out everywhere;"
+msgid "the apps you connect by signing in, such as Claude, with the address and name each goes by, whether it can only read or also change things, and when you connected it and it was last used, never its tokens, until you disconnect it, it goes 30 days unused, or you change your password or sign out everywhere. Each question it asks about a book counts toward your hourly limit and is logged as one you asked, with the app that asked it;"
 msgstr ""
 
 #: src/client/features/audiobook-import/audiobook-problems.ts

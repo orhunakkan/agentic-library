@@ -47,7 +47,8 @@ export function securityHeaders(appOrigin: string): Record<string, string> {
  * The pages and steps of an app's sign-in. Claude opens it in a popup, and one `same-origin` answer anywhere on the way,
  * a redirect's included, would cut the popup off from the page that opened it, which would take it as closed. The single
  * sign-on callback can't tell where it leads, so this is for everyone who signs in. A page that opens one of these can
- * see only that it is open, and send it elsewhere: it can't read or frame it, and none of them listens for messages.
+ * send it elsewhere, and tell whether the visitor is signed in, as `/login` then leads to a page that cuts it off. It can't
+ * read or frame it, and none of them listens for messages.
  */
 const POPUP_PATHS: ReadonlySet<string> = new Set([
   '/oauth/authorize',

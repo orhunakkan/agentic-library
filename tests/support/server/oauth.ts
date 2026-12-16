@@ -4,6 +4,9 @@ import { getConfig } from '~/server/config'
 import { getDb } from '~/server/db'
 import { createConnection, redeemCode } from '~/server/oauth/store'
 import { handleToken } from '~/server/oauth/token'
+import { hashToken, newSessionToken } from '~/server/security'
+import { createSession, deleteSession } from '~/server/sessions'
+import { findUserById } from '~/server/users'
 
 /** The connected apps tests' shared setup: a PKCE pair, a connection a reader allowed, and token requests. */
 
@@ -19,6 +22,10 @@ export function pkce(): { verifier: string; challenge: string } {
 /** A connection `userId` has just allowed: its id, and the code and verifier its app redeems. */
 export async function allowedApp(userId: number, { scope = 'read' as TokenScope, clientId = CLIENT_ID } = {}) {
   const { verifier, challenge } = pkce()
+  const session = newSessionToken()
+  const sessionTokenHash = hashToken(session)
+  await createSession(getDb(), { tokenHash: sessionTokenHash, userId, ip: null, userAgent: 'test' })
+  const reader = await findUserById(getDb(), userId)
   const made = await createConnection(getDb(), {
     userId,
     clientId,
@@ -27,7 +34,10 @@ export async function allowedApp(userId: number, { scope = 'read' as TokenScope,
     redirectUri: REDIRECT_URI,
     codeChallenge: challenge,
     ip: null,
+    by: { sessionTokenHash, passwordChangedAt: reader?.passwordChangedAt as Date },
   })
+  if (!made) throw new Error('the connection was refused')
+  await deleteSession(getDb(), sessionTokenHash)
   return { ...made, verifier, clientId }
 }
 

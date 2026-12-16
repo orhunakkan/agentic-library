@@ -59,17 +59,14 @@ function isRedirectUri(address: unknown): address is string {
   return url !== null && (url.protocol === 'https:' || isLoopback(url)) && !hasCredentials(url)
 }
 
-/**
- * The name an app gives itself, as the page can show it: without control characters and the invisible ones that turn
- * text around, and at most `MAX_NAME` characters. Empty when nothing is left.
- */
+/** Characters that show nothing, or turn the text around them: controls, formats, and fillers such as U+3164. */
+const UNSEEN = /[\p{Cc}\p{Cf}\p{Cs}\p{Default_Ignorable_Code_Point}]/gu
+/** More marks on one letter than any script writes, which would run over the lines around it. */
+const STACKED = /(\p{M}{3})\p{M}+/gu
+
+/** The name an app gives itself, as the page can show it: at most `MAX_NAME` characters, and empty when none is left. */
 const shownName = (name: string): string =>
-  [
-    ...name
-      .replace(/\s+/g, ' ')
-      .replace(/[\p{Cc}\p{Cf}\p{Cs}]/gu, '')
-      .trim(),
-  ]
+  [...name.replace(/\s+/g, ' ').replace(UNSEEN, '').normalize('NFC').replace(STACKED, '$1').trim()]
     .slice(0, MAX_NAME)
     .join('')
     .trim()
@@ -85,6 +82,9 @@ function readDocument(clientId: string, document: unknown): OauthClient | null {
   if (redirectUris.length < 1 || redirectUris.length > MAX_REDIRECTS || !redirectUris.every(isRedirectUri)) return null
   return { clientId, name: shown, redirectUris }
 }
+
+/** JSON by its type too, so a file someone put on a site that serves files as text can't speak for the site. */
+const IS_JSON = /^application\/(?:[\w.-]+\+)?json\s*(?:;|$)/i
 
 /** The fetch documents are read with: public https addresses alone, whatever this server allows elsewhere. */
 const documentFetch = (): typeof fetch =>
@@ -109,8 +109,9 @@ export async function readClient(
       redirect: 'manual',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
-    const bytes = response.status === 200 ? await readCapped(response, MAX_DOCUMENT_BYTES) : null
-    if (!bytes) throw new Error(`an app’s document answered ${response.status}, or was too large`)
+    const isDocument = response.status === 200 && IS_JSON.test(response.headers.get('content-type') ?? '')
+    const bytes = isDocument ? await readCapped(response, MAX_DOCUMENT_BYTES) : null
+    if (!bytes) throw new Error(`an app’s document answered ${response.status}, wasn’t JSON, or was too large`)
     const client = readDocument(clientId, JSON.parse(bytes.toString('utf8')))
     if (client) clients.set(clientId, client)
     return client

@@ -6,10 +6,12 @@ import { closeDb, getDb } from '~/server/db'
 import { handleMcp } from '~/server/mcp/handler'
 import { endApp, findAppToken, listApps, MAX_CONNECTED_APPS, sweepApps } from '~/server/oauth/store'
 import { handleRevoke, handleToken } from '~/server/oauth/token'
+import { OAUTH_REFRESH_LIMIT } from '~/server/rate-limit'
 import { hashToken } from '~/server/security'
 import { get, origin } from '../../../support/server/api'
 import { it, raw } from '../../../support/server/db-test'
 import { allowedApp, askToken, CLIENT_ID, codeGrant, connectedApp, formPost } from '../../../support/server/oauth'
+import { fillPace } from '../../../support/server/pace'
 import { newReader } from '../../../support/server/users'
 
 afterAll(async () => {
@@ -218,6 +220,50 @@ describe('POST /oauth/token with a refresh token', () => {
     ])
     expect(answers.map(([status]) => status)).toEqual([200, 200])
     for (const [, pair] of answers) expect(await worksAtMcp(pair.access_token as string)).toBe(true)
+  })
+
+  it('lets a connection refresh 60 times an hour, then says when to try again and leaves it as it is', async () => {
+    const reader = await newReader(db())
+    const app = await connectedApp(reader.id)
+    const other = await connectedApp(reader.id)
+    await fillPace('oauth-refresh', app.id, OAUTH_REFRESH_LIMIT.max - 1)
+    const [status, next] = await askToken(refreshGrant(app.refreshToken))
+    expect(status).toBe(200)
+    const limited = await handleToken(formPost('/oauth/token', refreshGrant(next.refresh_token as string)))
+    expect([limited.status, await limited.json()]).toEqual([429, { error: 'temporarily_unavailable' }])
+    expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0)
+    expect(await worksAtMcp(next.access_token as string)).toBe(true)
+    /** The refused one wasn't used, so it isn't taken as stolen once its minute would have passed. */
+    const [unused] = await raw`
+      select used_at from oauth_tokens where token_hash = ${hashToken(next.refresh_token as string)}`
+    expect(unused?.used_at).toBeNull()
+    expect((await askToken(refreshGrant(other.refreshToken)))[0]).toBe(200)
+  })
+
+  it('takes turns with a password reset when a stolen one is used, rather than one stopping the other', async () => {
+    const reader = await newReader(db())
+    const app = await connectedApp(reader.id)
+    await askToken(refreshGrant(app.refreshToken))
+    await age(app.refreshToken, 61)
+    const reset = await raw.reserve()
+    try {
+      await reset`begin`
+      await reset`select id from users where id = ${reader.id} for update`
+      const reused = askToken(refreshGrant(app.refreshToken))
+      /** Waits until the refresh waits for a lock the reset holds. */
+      await vi.waitFor(async () =>
+        expect(
+          await db()`select 1 from pg_stat_activity where wait_event_type = 'Lock' and datname = current_database()`,
+        ).not.toHaveLength(0),
+      )
+      await reset`delete from connected_apps where user_id = ${reader.id}`
+      await reset`commit`
+      expect(await reused).toEqual(REFUSED)
+    } finally {
+      await reset`rollback`
+      reset.release()
+    }
+    expect(await appCount(reader.id)).toBe(0)
   })
 
   it('refuses one after 30 days, another client’s, an access token and a disabled reader’s', async () => {

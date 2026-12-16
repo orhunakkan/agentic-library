@@ -5,6 +5,7 @@ import type { TokenScope } from '../access-tokens/input.ts'
 import type { RevokeVia } from '../access-tokens/store.ts'
 import { recordEvent } from '../audit.ts'
 import type { Db, Pool } from '../db.ts'
+import { takePace } from '../pace.ts'
 import { hashToken, newOauthToken } from '../security.ts'
 import type { SessionUser } from '../sessions.ts'
 import type { Role } from '../users.ts'
@@ -12,9 +13,10 @@ import type { Role } from '../users.ts'
 /**
  * The connections readers allow apps, and their codes and tokens, kept as SHA-256 alone.
  *
- * Every change to one connection first locks its row, so two uses of a token at once, or a use as it is ended, take
- * turns. A change that may end another of the reader's connections locks their user row before it, as ending all of
- * them does, so no two wait for each other.
+ * Every exchange of a token first locks its connection's row, so two uses of a token at once, or a use as it is ended,
+ * take turns. Before that it locks the reader's user row, as a password reset, disabling the account and deleting it do
+ * before they end the connections: in one order, so no two wait for each other. Recording that a connection ended needs
+ * that row too.
  */
 
 /** How long an app has to redeem the code it is sent back with. */
@@ -61,14 +63,31 @@ export interface NewConnection {
   /** The PKCE challenge, S256 in base64url. */
   codeChallenge: string
   ip: string | null
+  /** What the reader was let allow it by, which may have ended since: see `stillAllowed`. */
+  by: { sessionTokenHash: Buffer; passwordChangedAt: Date }
 }
 
-/** Stores a connection the reader allowed, and answers the code its app redeems. It isn't listed until it has. */
+/**
+ * Whether the session and the password an Allow was checked with are still the reader's, with their user row locked. A
+ * password change, or signing out everywhere, ends the connections there are, and would miss one made just after.
+ */
+async function stillAllowed(tx: Db, userId: number, by: NewConnection['by']): Promise<boolean> {
+  const [user] = await tx<{ password_changed_at: Date }[]>`
+    select password_changed_at from users where id = ${userId} for no key update`
+  if (user?.password_changed_at.getTime() !== by.passwordChangedAt.getTime()) return false
+  return (await tx`select 1 from sessions where user_id = ${userId} and token_hash = ${by.sessionTokenHash}`).count > 0
+}
+
+/**
+ * Stores a connection the reader allowed, and answers the code its app redeems, or null when what they allowed it by
+ * has ended meanwhile. It isn't listed until its app redeems the code.
+ */
 export function createConnection(
   pool: Pool,
-  { userId, clientId, name, scope, redirectUri, codeChallenge, ip }: NewConnection,
-): Promise<{ id: string; code: string }> {
+  { userId, clientId, name, scope, redirectUri, codeChallenge, ip, by }: NewConnection,
+): Promise<{ id: string; code: string } | null> {
   return pool.begin(async (tx) => {
+    if (!(await stillAllowed(tx, userId, by))) return null
     const [app] = await tx<{ id: string }[]>`
       insert into connected_apps (user_id, client_id, name, scope) values (${userId}, ${clientId}, ${name}, ${scope})
       returning id`
@@ -94,6 +113,10 @@ export interface TokenPair {
 }
 
 type LockedApp = EndedApp & { scope: TokenScope; disabled: boolean }
+
+/** The id of the reader whose connection a token belongs to, to lock their row by. */
+const ownerOf = (db: Db, tokenHash: Buffer) => db`(
+  select a.user_id from oauth_tokens t join connected_apps a on a.id = t.app_id where t.token_hash = ${tokenHash})`
 
 /** The connection a token of `kind` belongs to, locked until the transaction ends, or null when there is none. */
 async function lockAppOf(tx: Db, tokenHash: Buffer, kind: 'code' | 'refresh'): Promise<LockedApp | null> {
@@ -161,10 +184,8 @@ export function redeemCode(
 ): Promise<TokenPair | null> {
   const tokenHash = hashToken(code)
   return pool.begin(async (tx): Promise<TokenPair | null> => {
-    await tx`
-      select id from users where id = (
-        select a.user_id from oauth_tokens t join connected_apps a on a.id = t.app_id where t.token_hash = ${tokenHash})
-      for no key update`
+    /** For an update, as `endPastLimit` counts the reader's connections: two codes at once take turns. */
+    await tx`select id from users where id = ${ownerOf(tx, tokenHash)} for no key update`
     const app = await lockAppOf(tx, tokenHash, 'code')
     if (!app) return null
     const [stored] = await tx<{ challenge: string; redirect_uri: string; used: boolean; expired: boolean }[]>`
@@ -183,15 +204,22 @@ export function redeemCode(
 }
 
 /**
- * Exchanges a refresh token for a new pair, or answers null when it can't be. The used one works again for a minute from
- * its first use; after that it is taken as stolen, and the connection is ended.
+ * Exchanges a refresh token for a new pair, or answers null when it can't be, or when to try again for a connection that
+ * has refreshed too often: each refresh leaves a row for 30 days. The used one works again for a minute from its first
+ * use; after that it is taken as stolen, and the connection is ended.
  */
-export function refreshTokens(
+export async function refreshTokens(
   pool: Pool,
   { token, clientId, ip }: { token: string; clientId: string; ip: string | null },
-): Promise<TokenPair | null> {
+): Promise<TokenPair | { retryAt: Date } | null> {
   const tokenHash = hashToken(token)
+  const [known] = await pool<{ app_id: string }[]>`
+    select app_id from oauth_tokens where token_hash = ${tokenHash} and kind = 'refresh'`
+  if (!known) return null
+  const retryAt = await takePace(pool, 'oauth-refresh', known.app_id)
+  if (retryAt) return { retryAt }
   return pool.begin(async (tx): Promise<TokenPair | null> => {
+    await tx`select id from users where id = ${ownerOf(tx, tokenHash)} for key share`
     const app = await lockAppOf(tx, tokenHash, 'refresh')
     if (!app) return null
     const [stored] = await tx<{ stolen: boolean | null; expired: boolean }[]>`

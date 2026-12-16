@@ -13,6 +13,7 @@ import {
   type Limit,
   NOTE_SAVE_LIMIT,
   OAUTH_AUTHORIZE_LIMIT,
+  OAUTH_REFRESH_LIMIT,
   QUOTE_CARD_LIMIT,
   REPO_VIEW_LIMIT,
   WEBHOOK_TEST_LIMIT,
@@ -21,7 +22,7 @@ import {
 /**
  * Limits on requests too frequent to count as audit events (those are `quota.ts`'s), counted in `pace_events` so that
  * every app process sees the same count: kept in memory, two processes behind one proxy would each allow the whole
- * limit (#154). Each is counted by a key: a reader's id, an e-reader key's id, or an address and username.
+ * limit (#154). Each is counted by a key: a reader's id, an e-reader key's or a connected app's id, or an address and username.
  */
 export const PACERS = {
   /** Public API and OPDS reads, by reader. */
@@ -52,6 +53,8 @@ export const PACERS = {
   'webhook-test': WEBHOOK_TEST_LIMIT,
   /** Apps' requests to connect that a reader opened or answered, by reader. */
   'oauth-authorize': OAUTH_AUTHORIZE_LIMIT,
+  /** Refreshes of a connected app's tokens, by connection. */
+  'oauth-refresh': OAUTH_REFRESH_LIMIT,
 } satisfies Record<string, Limit>
 
 export type Pacer = keyof typeof PACERS

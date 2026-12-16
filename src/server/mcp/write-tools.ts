@@ -20,13 +20,15 @@ import { highlightData, parseHighlightChange, parseHighlightCreate } from '../ap
 import { addShelf, putShelfBook } from '../api/v1/shelves.ts'
 import { fetchOptions } from '../articles/actions.ts'
 import { saveArticleFor } from '../articles/save.ts'
+import { recordEvent } from '../audit.ts'
 import { changeHighlight, saveHighlight } from '../highlights/write.ts'
 import { takePace } from '../pace.ts'
 import { bookId, FAILED, guarded, jsonResult, type McpReader, NO_BOOK, retryTime, toolError } from './tool.ts'
 
 /**
- * The tools that change the reader's library. They add and edit, and none deletes: what an agent reads in a book can
- * steer it, so the worst that may do is leave something the reader can see and undo.
+ * The tools that change the reader's library. They add and edit, and none deletes a book, a highlight, an article or a
+ * shelf, as what an agent reads in a book can steer it. `update_highlight` can still replace or clear a note and tags,
+ * and Folio keeps no older ones, which the page that connects an app says.
  */
 
 export const saveHighlightInput = apiHighlightCreateBodySchema.omit({ id: true }).extend({ book: bookId })
@@ -220,7 +222,22 @@ export function registerWriteTools(server: McpServer, { db, userId, ip, web }: M
     (input) =>
       write('save_article', {}, async () => {
         const saved = await saveArticleFor(db, userId, input, { ip, via: 'mcp', web: fetchOptions(web) })
-        return 'error' in saved ? saved : ((await savedArticleData(db, userId, saved)) ?? NOT_FOUND)
+        if (!('error' in saved)) return (await savedArticleData(db, userId, saved)) ?? NOT_FOUND
+        /**
+         * A site asked for a page has seen its address, which a steered agent can put something in: a save that failed
+         * leaves no article to show it, so where it went is recorded.
+         */
+        if (saved.error !== 'invalid')
+          await recordEvent(db, 'article.save_failed', {
+            userId,
+            ip,
+            detail: {
+              via: 'mcp',
+              host: URL.parse(input.url.trim())?.host ?? null,
+              problem: 'reason' in saved ? saved.reason : saved.error,
+            },
+          })
+        return saved
       }),
   )
 

@@ -38,7 +38,10 @@ export interface LibrarySearchAnswer {
   textTimedOut?: true
   highlights?: ApiHighlight[]
   cards?: ApiCard[]
-  /** Each with the part of its handwriting that matched, or null when none of it has been read. */
+  /**
+   * Each with the part of its read handwriting around the words, or its opening words when it was found by its title;
+   * null when none of it has been read.
+   */
   notes?: (ApiNote & { snippet: string | null })[]
 }
 

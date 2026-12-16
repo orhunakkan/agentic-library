@@ -16,7 +16,9 @@ afterEach(() => {
 function served(answer: object | string | (() => Response | Promise<Response>)) {
   const fetch = vi.fn<typeof globalThis.fetch>(async () => {
     if (typeof answer === 'function') return answer()
-    return new Response(typeof answer === 'string' ? answer : JSON.stringify(answer))
+    return new Response(typeof answer === 'string' ? answer : JSON.stringify(answer), {
+      headers: { 'content-type': 'application/json' },
+    })
   })
   return { fetch, read: (clientId = CLIENT_ID) => readClient(clientId, { fetch }) }
 }
@@ -81,6 +83,7 @@ describe('readClient', () => {
       ['not an object', [DOCUMENT]],
       ['too big', { ...DOCUMENT, padding: 'x'.repeat(5 * 1024) }],
       ['a redirect', () => new Response(null, { status: 302, headers: { location: 'https://claude.ai/other' } })],
+      ['a file of someone’s, served as text', () => new Response(JSON.stringify(DOCUMENT))],
       ['missing', () => new Response(JSON.stringify(DOCUMENT), { status: 404 })],
       ['unreachable', () => Promise.reject(new TypeError('fetch failed'))],
     ]
@@ -118,6 +121,8 @@ describe('readClient', () => {
     }
     expect(await name('  Clau\u0000de\n\n for ‮evil⁦ ')).toBe('Claude for evil')
     expect([...((await name('🐋'.repeat(150))) ?? '')]).toHaveLength(100)
+    expect(await name('Cla\u3164ude\u115f\u00ad')).toBe('Claude')
+    expect(await name(`e${'\u0301'.repeat(80)}vil`)).toBe(`\u00e9${'\u0301'.repeat(3)}vil`)
   })
 
   it('gives up on a document after five seconds', async () => {

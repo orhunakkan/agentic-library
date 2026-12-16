@@ -1162,7 +1162,8 @@ book that isn't yours is a tool error the agent can read, not a failure.
 | `search_book` | Up to 40 places in a book that match the words, as the reader's search finds them | `book`, `query` |
 | `ask_book` | An answer to a question about a book, with the pages it cites | `book`, `question` |
 
-With a read and write token or connection there are five more. None of them deletes anything.
+With a read and write token or connection there are five more. None of them deletes a book, a highlight, an article or a
+shelf, but `update_highlight` can replace or clear a highlight's note and tags, and Folio keeps no older ones.
 
 | Tool | Does | Input |
 |---|---|---|
@@ -1172,7 +1173,7 @@ With a read and write token or connection there are five more. None of them dele
 | `create_shelf` | Makes a shelf, with a book on it when you name one | `name`, `book` |
 | `set_shelf_book` | Puts a book on a shelf, or takes it off | `shelf`, `book`, `on` |
 
-`search_library` finds text in your own books and articles only; for a catalogue book, use `search_book`. Both search
+`search_library` finds text in your own books and articles only, at most three pages of each; for a catalogue book, use `search_book`. Both search
 whole books, as the reader's search does, so a hit can come from past your place.
 `ask_book` is Ask the book: it runs on your own Anthropic or OpenAI key and the model you chose, and counts toward the
 same 60 questions an hour as the Ask panel, so an agent can spend them on your key until you end its access. It reads the
@@ -1182,7 +1183,7 @@ or app that asked it.
 
 Text in a book or an article can try to steer the agent that reads it. With read and write, that could make it add or
 change things in your library, or save an address with something of yours in it, so allow writing only to an agent you
-watch.
+watch. An article it tried to save and couldn't is in your activity log, with its site; one it saved is in your articles.
 
 ## Contributing
 

@@ -47,9 +47,9 @@ tracks it. [docs/data-inventory.md](data-inventory.md) lists the data itself. To
   (`isSameOrigin`, `src/server/security.ts`), on the cookie routes in `src/server/signed-in.ts` and the account,
   sign-up, email, passkey, single sign-on and two-step code forms. Server functions only read.
 - **Headers.** CSP with a script nonce, `object-src 'none'` and `frame-ancestors 'none'`, enforced in production; HSTS,
-  `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, and COOP but on the pages of an app's sign-in (below). `src/server/security-headers.ts`,
-  applied in `src/start.ts` and `scripts/serve.ts`. Private pages are `Cache-Control: private, no-store`
-  (`src/server/private-pages.ts`).
+  `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, and COOP, but for the pages of an app's
+  sign-in (below). `src/server/security-headers.ts`, applied in `src/start.ts` and `scripts/serve.ts`. Private pages are
+  `Cache-Control: private, no-store` (`src/server/private-pages.ts`).
 - **Book content.** Imports are parsed in the browser into typed blocks; the server checks every block and renders the
   HTML itself, escaping text and allowing only known elements and attributes (`src/shared/import/blocks.ts`,
   `src/shared/import/render.ts`, MathML in `src/shared/import/math.ts`). No HTML from a book reaches the page as is.
@@ -185,15 +185,15 @@ the port carried, so the most it can do is leave a run waiting until its time is
 | --- | --- | --- |
 | S | Using it with a browser's session, or from another site's page | Bearer tokens only: the cookie is refused, and no CORS header is sent. An `Origin` other than Folio's, claude.ai's and claude.com's is refused, which stops DNS rebinding too, as such a page sends its own (`src/server/mcp/handler.ts`) |
 | E | An agent changing data it was only let read | The write tools are registered only for a `write` token or connection (`src/server/mcp/tools.ts`), so a read one can't call them |
-| T | Text in a book or article steering an agent that can write | No tool deletes. The most it can do is add or edit: highlights, articles and shelves, each bounded by the account's limits and 600 writes an hour, in the same functions the API uses (`src/server/mcp/write-tools.ts`). Changing a highlight replaces its note, and taking a book off a shelf leaves it in the library |
-| I | That text having the agent save an article whose address carries the reader's data to its own site | `save_article` goes through the address guard, so only to the public web, and its description tells the agent never to put the reader's data in an address. Nothing can tell such an address from an ordinary one, so see Accepted |
+| T | Text in a book or article steering an agent that can write | No tool deletes. The most it can do is add or edit: highlights, articles and shelves, each bounded by the account's limits and 600 writes an hour, in the same functions the API uses (`src/server/mcp/write-tools.ts`). Changing a highlight can replace or clear its note and tags, and Folio keeps no older ones; the page that connects an app says so. Taking a book off a shelf leaves it in the library |
+| I | That text having the agent save an article whose address carries the reader's data to its own site | `save_article` goes through the address guard, so only to the public web, and its description tells the agent never to put the reader's data in an address. At most 60 pages an hour are fetched, of addresses up to 2,000 characters. A save that fails is in the activity log too, with its site (`article.save_failed`). Nothing can tell such an address from an ordinary one, so see Accepted |
 | D | Running up the reader's AI bill | `ask_book` counts toward the reader's 60 questions an hour, kept in Postgres, and is logged as a question with the token or app that asked |
 | D | Large requests, or a search over a huge library | Bodies capped at 64 KB, batches refused, each call counted as an API read. The text search is stopped after 2 s, and one call's searches use one connection at a time (`src/server/mcp/search.ts`) |
 
 Accepted: a book's text reaches the model, so it can try to steer it (prompt injection). An agent that may read can be
 led to mislead the reader, and one that may write to add or edit, or to send some of what it has read to a site in an
-article's address. Read only is the choice the page offers first, articles saved are in the activity log with
-`via: mcp`, and the README says what allowing writing risks. Any read token or connection can spend the reader's key, up
+article's address. Read only is the choice the page offers first, every article it asked for is in the activity log with
+`via: mcp`, saved or not, and the README says what allowing writing risks. Any read token or connection can spend the reader's key, up
 to the hourly limit; the reader chooses what to give it.
 
 ### Connecting an app (OAuth)
@@ -203,22 +203,26 @@ reader to `/oauth/authorize`, and exchanges the code it gets back at `/oauth/tok
 
 | | Threat | In place |
 | --- | --- | --- |
-| S | A lookalike app asking to be let in | An app is known by the https address of its document, and the page leads with that host; the name beside it is said to be only what it calls itself, with control and text-turning characters removed. The page names the account and the host the reader goes back to, and warns when that is their own computer, where any program can listen (`src/server/oauth/client-document.ts`, `ConsentPage.tsx`) |
-| S | The reader being sent on to an address the app doesn't own | Only to one its document lists, exactly, but for the port on `localhost` and `127.0.0.1`. An untrusted app or address shows an error and never redirects, so `/oauth/authorize` is no open redirect |
+| S | A lookalike app asking to be let in | An app is known by the https address of its document: the page leads with its host and shows the address whole. The document has to be served as JSON, so a file on a site that serves files as text can't speak for the site. The name is shown apart, as what the app calls itself, with unseen and text-turning characters removed. The page names the account and the host the reader goes back to, and warns when that isn't the app's own host, or is their own computer, where any program can listen (`src/server/oauth/client-document.ts`, `ConsentPage.tsx`) |
+| S | The reader being sent on to an address the app doesn't own | Only to one its document lists, exactly, but for the port on `localhost` and `127.0.0.1`. An untrusted app or address shows an error. Anyone can host a document, so an address it lists isn't one Folio vouches for: any other fault shows a page with a link back, and only Allow and Cancel, which the reader presses, redirect (`src/server/oauth/authorize.ts`) |
 | S | A stolen code | It lasts 2 minutes, works once, and only with the PKCE verifier (S256 required) its app kept. Used twice, it ends the connection and its tokens |
 | S | A stolen access or refresh token | 32 random bytes, stored as SHA-256. An access token lasts an hour and works only at `/api/mcp`. A refresh token is replaced each time it is used; one used more than a minute after that ends the connection, whoever sends it. Both end at once with a disconnection, a password change or reset, signing out everywhere or disabling the account (`src/server/oauth/store.ts`) |
-| E | A stolen session letting an app in, which outlasts it | Allow takes the password, through the sign-in limits, or a fresh confirmation at the single sign-on provider, which is used up. Each connection made or ended is in the activity log, with its app's host |
+| E | A stolen session letting an app in, which outlasts it | Allow takes the password, through the sign-in limits, or a fresh confirmation at the single sign-on provider, which is used up. A connection isn't made when the session has ended or the password changed while Allow was being checked. Each connection made or ended is in the activity log, with its app's host |
 | T | Another site allowing an app with the reader's cookie, or framing the page | The form checks `Origin`; `X-Frame-Options: DENY` and `frame-ancestors 'none'` |
 | T | An app's `state`, or who answered, changed on the way | The query is kept as it came, through signing in and the form. The answer names Folio (`iss`, RFC 9207), so an app that uses several servers can't mix them up |
 | E | The document's address reaching into the server's network | The guarded fetch, with private addresses refused whatever the server allows elsewhere, names asked of public DNS, no redirects, 5 KB and 5 s. Only a signed-in reader's request fetches one, 30 in 15 minutes (`src/server/oauth/client-document.ts`) |
-| D | Filling the tables | Rows are made only for a reader who gave their password, 20 connections each; nothing registers an app. The hourly sweep deletes expired tokens and the connections left with none |
+| D | Filling the tables | Rows are made only for a reader who gave their password or a fresh confirmation; nothing registers an app. 20 connections each, and those whose app hasn't come for its code are bounded by the 30 requests in 15 minutes; 60 refreshes an hour for a connection (`src/server/pace.ts`). The hourly sweep deletes expired tokens and the connections left with none |
 
 Accepted:
 
 - Any app with a valid document may ask. The reader decides, by its host.
 - The pages of the sign-in (`/oauth/authorize`, `/login`, `/login-code`, `/oidc/start`, `/oidc/callback`) are sent with
   `Cross-Origin-Opener-Policy: unsafe-none`, as Claude opens them in a popup and would otherwise see it as closed. A page
-  that opens one can tell that it is open and send it elsewhere, but not read or frame it.
+  that opens one can send it elsewhere, but not read or frame it. It can also tell whether the visitor is signed in to
+  Folio: `/login` sends a signed-in reader on to a page that does cut the popup off.
+- A refresh token works for a minute after its first use, so a lost answer doesn't disconnect the reader. Someone who
+  stole one and uses it in that minute gets tokens of their own, which go on working beside the app's until the
+  connection ends. Either would look like an app that refreshed twice.
 - Someone holding an old refresh token can end the connection by using it. That costs the reader a new sign-in.
 - Failed token requests aren't limited: each would have to guess 256 bits, and Claude's readers share its addresses.
 
