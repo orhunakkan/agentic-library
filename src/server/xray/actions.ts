@@ -13,7 +13,7 @@ import {
 import { BUILD_CHAPTERS_PER_REQUEST, MENTIONS_MAX, PART_CHARS_MAX } from '~/shared/xray/limits'
 import { getEndpoint } from '../ai-endpoint/store.ts'
 import { canUse, withApiKey, withOptionalKey } from '../api-keys.ts'
-import { type AskBook, openAskBook } from '../ask/ask.ts'
+import { type AskTextBook, openAskBook } from '../ask/ask.ts'
 import type { BookText, ChapterText, PageText } from '../ask/book-text.ts'
 import { CHARS_PER_TOKEN, MAX_BOOK_TOKENS, pageIndexAt } from '../ask/context.ts'
 import { requestIp } from '../auth.ts'
@@ -72,7 +72,7 @@ async function indexer(db: Pool, userId: number): Promise<Indexer> {
 interface Place {
   db: Pool
   userId: number
-  book: AskBook
+  book: AskTextBook
   pageIndex: number
 }
 
@@ -238,7 +238,7 @@ async function mentionsOf(place: Place, name: string): Promise<XrayMention[] | n
     [e.name, ...e.aliases].some((n) => foldText(n) === folded),
   )
   if (!entry) return null
-  const content = await book.found.content()
+  const content = await book.textBook.content()
   const pageOf = new Map(book.text.pages.map((page, i) => [page.href, i]))
   const hits = new Map<string, XrayMention & { pageIndex: number }>()
   for (const searched of [entry.name, ...entry.aliases].slice(0, MENTION_NAMES_MAX)) {

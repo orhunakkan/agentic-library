@@ -94,3 +94,26 @@ export async function audibleAudiobook(raw: Sql, root: string, userId: number, c
   }
   return id
 }
+
+const PIECE = 5 * 60_000
+
+/**
+ * Gives an audiobook a transcript in five-minute pieces of its first file, each done with these words, half a second
+ * apiece from the piece's start, or not done yet for null.
+ */
+export async function transcribedPieces(
+  raw: Sql,
+  bookId: string,
+  state: 'done' | 'waiting' | 'stopped',
+  pieces: readonly (string | null)[],
+) {
+  await raw`insert into audio_transcripts (book_id, source, model, state) values (${bookId}, 'server', 'base', ${state})`
+  for (const [seq, text] of pieces.entries()) {
+    const words = text?.split(' ').filter(Boolean) ?? []
+    const starts = words.map((_, i) => seq * PIECE + i * 500)
+    await raw`
+      insert into audio_transcript_pieces (book_id, seq, file_n, start_ms, end_ms, done_at, words, starts_ms, ends_ms)
+      values (${bookId}, ${seq}, 1, ${seq * PIECE}, ${(seq + 1) * PIECE}, ${text === null ? null : new Date()},
+        ${words}::text[], ${starts}::int[], ${starts.map((ms) => ms + 400)}::int[])`
+  }
+}

@@ -17,7 +17,7 @@ import { anthropicClient, FALLBACK_BETA } from '../anthropic.ts'
 import { canUse, withApiKey, withOptionalKey } from '../api-keys.ts'
 import { findPrompt } from '../ask-prompts/store.ts'
 import { NO_STORE, requestIp } from '../auth.ts'
-import { openTextBook, type TextBook } from '../books/book.ts'
+import { type Book, openTextBook, type TextBook } from '../books/book.ts'
 import type { BookRef } from '../books/ref.ts'
 import { getConfig } from '../config.ts'
 import type { Db, Pool } from '../db.ts'
@@ -221,16 +221,20 @@ export interface AskOptions {
   fetch?: typeof fetch
 }
 
-/** The book a question is about, with its text as Ask reads it. */
+/** The book a question is about, with its text as Ask reads it: a text book's, or an audiobook's transcript. */
 export interface AskBook {
-  found: TextBook
+  found: Pick<Book, 'slug' | 'ref' | 'title'>
   text: BookText
+  /** The text book itself, whose highlights a question can send; an audiobook has none. */
+  textBook?: TextBook
 }
 
+export type AskTextBook = AskBook & { textBook: TextBook }
+
 /** Opens a book to ask about: one with text the reader can open, or null. */
-export async function openAskBook(db: Db, userId: number, slug: string): Promise<AskBook | null> {
+export async function openAskBook(db: Db, userId: number, slug: string): Promise<AskTextBook | null> {
   const found = await openTextBook(db, userId, slug)
-  return found && { found, text: textOf(await found.content()) }
+  return found && { found, text: textOf(await found.content()), textBook: found }
 }
 
 async function askedBook({ session, db }: Gate, slug: string) {
@@ -301,7 +305,7 @@ const REFUSAL_STATUS = {
 export async function prepareAsk(
   db: Pool,
   userId: number,
-  { book: { found, text }, input, pageIndex, ip, detail }: AskPrep,
+  { book: { found, text, textBook }, input, pageIndex, ip, detail }: AskPrep,
 ): Promise<AskPrepRefusal | { refusal: null; job: AskJob }> {
   const prompt = input.prompt ? await findPrompt(db, userId, input.prompt) : null
   const model = await getAiModel(db, userId)
@@ -320,7 +324,8 @@ export async function prepareAsk(
   const target = await askTarget(db, userId, model)
   if (!target) return refused('no_key')
 
-  const highlights = input.highlights ? await readerHighlights(db, userId, found, text, pageIndex, input.wholeBook) : []
+  const highlights =
+    input.highlights && textBook ? await readerHighlights(db, userId, textBook, text, pageIndex, input.wholeBook) : []
   const studyKind: StudyKind | null = scope ? (input.action === 'quiz' ? 'quiz' : 'cards') : null
   const asked = {
     wholeBook: input.wholeBook,
