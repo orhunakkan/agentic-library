@@ -83,6 +83,9 @@ export const SSO_NOT_ALLOWED_MESSAGE = msg`Your single sign-on account isn’t i
 /** Said wherever a password typed to confirm a change was wrong. */
 export const WRONG_PASSWORD_MESSAGE = msg`Your password is incorrect.`
 
+/** For an account with no password, in place of a wrong one: a confirmation covers one change, for 5 minutes. */
+export const CONFIRM_AGAIN = msg`Your confirmation ran out. Confirm again first.`
+
 export const SSO_ERRORS: Record<SsoError, MessageDescriptor> = {
   'sso-taken': SSO_TAKEN_MESSAGE,
   'sso-failed': msg`Single sign-on didn’t work. Try again.`,

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   contentSecurityPolicy,
   newNonce,
+  openerPolicy,
   securityHeaders,
   withHeaders,
   withPagePolicy,
@@ -34,6 +35,15 @@ describe('securityHeaders', () => {
     expect(policy, 'a feature Chromium doesn’t know makes it warn in the console').not.toContain('browsing-topics')
     expect(policy).toContain('microphone=(self)')
     expect(policy).not.toMatch(/fullscreen|web-share|clipboard|publickey-credentials|translator/)
+  })
+})
+
+describe('openerPolicy', () => {
+  it('leaves the popup an app opens joined to it on the five pages of its sign-in, and cuts every other off', () => {
+    for (const path of ['/oauth/authorize', '/login', '/login-code', '/oidc/start', '/oidc/callback'])
+      expect(openerPolicy(path), path).toBe('unsafe-none')
+    for (const path of ['/', '/account', '/oauth/token', '/oauth/revoke', '/login/', '/logins', '/library', '/api/mcp'])
+      expect(openerPolicy(path), path).toBe('same-origin')
   })
 })
 
@@ -109,6 +119,20 @@ describe('contentSecurityPolicy', () => {
         'form-action',
       ),
     ).toEqual(["'self'", 'https:', 'http://localhost:8080'])
+  })
+
+  it('lets the consent page’s form reach an app’s address: any https one, and one on this computer', () => {
+    const LOOPBACK = ['http://localhost:*', 'http://127.0.0.1:*']
+    const formAction = (oidcIssuer: string | null) =>
+      directives(contentSecurityPolicy({ nonce: 'a', oidcIssuer, appRedirects: true })).get('form-action')
+    expect(formAction(null)).toEqual(["'self'", 'https:', ...LOOPBACK])
+    expect(formAction('https://id.example/realms/folio')).toEqual(["'self'", 'https:', ...LOOPBACK])
+    expect(formAction('http://id.local:8080/realms/folio')).toEqual([
+      "'self'",
+      'https:',
+      'http://id.local:8080',
+      ...LOOPBACK,
+    ])
   })
 
   it('reports each violation to /csp-report as it happens, not batched through the Reporting API', () => {

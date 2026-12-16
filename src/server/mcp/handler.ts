@@ -7,6 +7,7 @@ import type { WebFetchOptions } from '../articles/web-fetch.ts'
 import { forbidden, NO_STORE, noStoreJson, requestIp } from '../auth.ts'
 import { getConfig } from '../config.ts'
 import { log } from '../log.ts'
+import { signInChallenge } from '../oauth/metadata.ts'
 import { logError } from '../redact.ts'
 import { signedInEndpoints } from '../signed-in.ts'
 import type { McpReader } from './tool.ts'
@@ -39,10 +40,18 @@ function fromKnownOrigin(request: Request): boolean {
   return false
 }
 
-/** No token: 401 with a bare Bearer challenge, as the API answers. */
+/** No token: 401, as the API answers. */
 function signedOut(): Response {
   const response = noStoreJson(401, { error: 'signed_out' })
   response.headers.set('www-authenticate', 'Bearer')
+  return response
+}
+
+/** Adds to a 401's challenge where an app signs its reader in, so one that has only this address can find the way. */
+function withWayIn(response: Response): Response {
+  const challenge = response.headers.get('www-authenticate')
+  if (response.status === 401 && challenge)
+    response.headers.set('www-authenticate', `${challenge}${challenge === 'Bearer' ? '' : ','} ${signInChallenge()}`)
   return response
 }
 
@@ -61,11 +70,11 @@ export interface McpOptions {
  * GET (a server-to-client stream) and DELETE (ending a session) reach the SDK too, which answers them 405, as a
  * server without sessions does.
  */
-export function handleMcp(request: Request, options: McpOptions = {}): Promise<Response> {
-  if (!fromKnownOrigin(request)) return Promise.resolve(forbidden())
-  if (parseAuthorization(request.headers.get('authorization')).kind === 'none') return Promise.resolve(signedOut())
+export async function handleMcp(request: Request, options: McpOptions = {}): Promise<Response> {
+  if (!fromKnownOrigin(request)) return forbidden()
+  if (parseAuthorization(request.headers.get('authorization')).kind === 'none') return withWayIn(signedOut())
   const isPost = request.method === 'POST'
-  return gate.post(
+  const answered = await gate.post(
     request,
     {
       log: 'mcp',
@@ -93,4 +102,5 @@ export function handleMcp(request: Request, options: McpOptions = {}): Promise<R
       return response
     },
   )
+  return withWayIn(answered)
 }

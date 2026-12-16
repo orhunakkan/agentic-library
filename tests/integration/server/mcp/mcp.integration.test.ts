@@ -34,6 +34,8 @@ afterAll(async () => {
 })
 
 const MCP_URL = `${origin}/api/mcp`
+/** What every 401 tells an app that can sign its reader in. */
+const WHERE_TO_SIGN_IN = `resource_metadata="${origin}/.well-known/oauth-protected-resource/api/mcp", scope="read write"`
 const LIST_TOOLS = [
   'list_books',
   'get_book',
@@ -559,7 +561,7 @@ describe('the MCP server at /api/mcp', () => {
     for (const headers of [{}, { cookie, origin }] as Record<string, string>[]) {
       const response = await post(INITIALIZE, headers)
       expect(await read(response)).toEqual([401, { error: 'signed_out' }])
-      expect(response.headers.get('www-authenticate')).toBe('Bearer')
+      expect(response.headers.get('www-authenticate')).toBe(`Bearer ${WHERE_TO_SIGN_IN}`)
     }
   })
 
@@ -567,7 +569,7 @@ describe('the MCP server at /api/mcp', () => {
     for (const authorization of [`Bearer folio_at_${'b'.repeat(43)}`, 'Bearer nope']) {
       const response = await post(INITIALIZE, { authorization })
       expect(response.status).toBe(401)
-      expect(response.headers.get('www-authenticate')).toBe('Bearer error="invalid_token"')
+      expect(response.headers.get('www-authenticate')).toBe(`Bearer error="invalid_token", ${WHERE_TO_SIGN_IN}`)
     }
   })
 

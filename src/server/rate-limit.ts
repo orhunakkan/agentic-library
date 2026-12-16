@@ -52,6 +52,9 @@ export const KOSYNC_SIGN_IN_LIMIT: Limit = { max: 30, windowMs: 10 * MINUTE, blo
  */
 export const KOSYNC_SIGN_IN_ADDRESS_LIMIT: Limit = { max: 120, windowMs: 10 * MINUTE, blockMs: 0 }
 
+/** Requests from apps to connect (/oauth/authorize), per reader: each may have Folio fetch the app's document. */
+export const OAUTH_AUTHORIZE_LIMIT: Limit = { max: 30, windowMs: 15 * MINUTE, blockMs: 0 }
+
 /** Quote card images (/account/highlights/image/), per reader: each takes a few tens of milliseconds of CPU. */
 export const QUOTE_CARD_LIMIT: Limit = { max: 60, windowMs: 60 * MINUTE, blockMs: 0 }
 

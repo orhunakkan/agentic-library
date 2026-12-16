@@ -26,6 +26,7 @@ import { Route as RunFrameRouteImport } from './routes/run-frame'
 import { Route as ShareRouteImport } from './routes/share'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as DotwellKnownOauthAuthorizationServerRouteImport } from './routes/[.]well-known/oauth-authorization-server'
 import { Route as AccountIndexRouteImport } from './routes/account/index'
 import { Route as AccountActivityRouteImport } from './routes/account/activity'
 import { Route as AccountActivityDotcsvRouteImport } from './routes/account/activity[.]csv'
@@ -48,6 +49,7 @@ import { Route as KoreaderHealthcheckRouteImport } from './routes/koreader/healt
 import { Route as LibraryIndexRouteImport } from './routes/library/index'
 import { Route as MailEventsRouteImport } from './routes/mail/events'
 import { Route as MailInRouteImport } from './routes/mail/in'
+import { Route as OauthAuthorizeRouteImport } from './routes/oauth/authorize'
 import { Route as OauthRevokeRouteImport } from './routes/oauth/revoke'
 import { Route as OauthTokenRouteImport } from './routes/oauth/token'
 import { Route as OfflineFileRouteImport } from './routes/offline/$file'
@@ -59,6 +61,7 @@ import { Route as OpdsArticlesRouteImport } from './routes/opds/articles'
 import { Route as PasskeysChallengeRouteImport } from './routes/passkeys/challenge'
 import { Route as PasskeysSignInRouteImport } from './routes/passkeys/sign-in'
 import { Route as WorksSplatRouteImport } from './routes/works/$'
+import { Route as DotwellKnownOauthProtectedResourceIndexRouteImport } from './routes/[.]well-known/oauth-protected-resource/index'
 import { Route as AccountArticlesIndexRouteImport } from './routes/account/articles/index'
 import { Route as AccountArticlesFetchRouteImport } from './routes/account/articles/fetch'
 import { Route as AccountArticlesPictureRouteImport } from './routes/account/articles/picture'
@@ -130,6 +133,7 @@ import { Route as OpdsCoversFileRouteImport } from './routes/opds/covers/$file'
 import { Route as OpdsShelvesIndexRouteImport } from './routes/opds/shelves/index'
 import { Route as OpdsShelvesIdRouteImport } from './routes/opds/shelves/$id'
 import { Route as ReadBookAskRouteImport } from './routes/read/$book/ask'
+import { Route as DotwellKnownOauthProtectedResourceApiMcpRouteImport } from './routes/[.]well-known/oauth-protected-resource/api/mcp'
 import { Route as AccountBookmarksAudioIdRouteImport } from './routes/account/bookmarks/audio/$id'
 import { Route as AccountBookmarksAudioNewRouteImport } from './routes/account/bookmarks/audio/new'
 import { Route as AccountBooksIdIndexRouteImport } from './routes/account/books/$id/index'
@@ -269,6 +273,12 @@ const TermsRoute = TermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotwellKnownOauthAuthorizationServerRoute =
+  DotwellKnownOauthAuthorizationServerRouteImport.update({
+    id: '/.well-known/oauth-authorization-server',
+    path: '/.well-known/oauth-authorization-server',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AccountIndexRoute = AccountIndexRouteImport.update({
   id: '/account/',
   path: '/account/',
@@ -379,6 +389,11 @@ const MailInRoute = MailInRouteImport.update({
   path: '/mail/in',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OauthAuthorizeRoute = OauthAuthorizeRouteImport.update({
+  id: '/oauth/authorize',
+  path: '/oauth/authorize',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OauthRevokeRoute = OauthRevokeRouteImport.update({
   id: '/oauth/revoke',
   path: '/oauth/revoke',
@@ -434,6 +449,12 @@ const WorksSplatRoute = WorksSplatRouteImport.update({
   path: '/works/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotwellKnownOauthProtectedResourceIndexRoute =
+  DotwellKnownOauthProtectedResourceIndexRouteImport.update({
+    id: '/.well-known/oauth-protected-resource/',
+    path: '/.well-known/oauth-protected-resource/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AccountArticlesIndexRoute = AccountArticlesIndexRouteImport.update({
   id: '/account/articles/',
   path: '/account/articles/',
@@ -790,6 +811,12 @@ const ReadBookAskRoute = ReadBookAskRouteImport.update({
   path: '/read/$book/ask',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotwellKnownOauthProtectedResourceApiMcpRoute =
+  DotwellKnownOauthProtectedResourceApiMcpRouteImport.update({
+    id: '/.well-known/oauth-protected-resource/api/mcp',
+    path: '/.well-known/oauth-protected-resource/api/mcp',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AccountBookmarksAudioIdRoute = AccountBookmarksAudioIdRouteImport.update({
   id: '/account/bookmarks/audio/$id',
   path: '/account/bookmarks/audio/$id',
@@ -1094,6 +1121,7 @@ export interface FileRoutesByFullPath {
   '/share': typeof ShareRoute
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
+  '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRoute
   '/account/activity': typeof AccountActivityRoute
   '/account/activity.csv': typeof AccountActivityDotcsvRoute
   '/account/api-keys': typeof AccountApiKeysRoute
@@ -1114,6 +1142,7 @@ export interface FileRoutesByFullPath {
   '/koreader/healthcheck': typeof KoreaderHealthcheckRoute
   '/mail/events': typeof MailEventsRoute
   '/mail/in': typeof MailInRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
   '/oauth/revoke': typeof OauthRevokeRoute
   '/oauth/token': typeof OauthTokenRoute
   '/offline/$file': typeof OfflineFileRoute
@@ -1181,6 +1210,7 @@ export interface FileRoutesByFullPath {
   '/opds/covers/$file': typeof OpdsCoversFileRoute
   '/opds/shelves/$id': typeof OpdsShelvesIdRoute
   '/read/$book/ask': typeof ReadBookAskRoute
+  '/.well-known/oauth-protected-resource/': typeof DotwellKnownOauthProtectedResourceIndexRoute
   '/account/articles/': typeof AccountArticlesIndexRoute
   '/account/books/': typeof AccountBooksIndexRoute
   '/account/feed/': typeof AccountFeedIndexRoute
@@ -1198,6 +1228,7 @@ export interface FileRoutesByFullPath {
   '/library/$series/': typeof LibrarySeriesIndexRoute
   '/opds/books/': typeof OpdsBooksIndexRoute
   '/opds/shelves/': typeof OpdsShelvesIndexRoute
+  '/.well-known/oauth-protected-resource/api/mcp': typeof DotwellKnownOauthProtectedResourceApiMcpRoute
   '/account/bookmarks/audio/$id': typeof AccountBookmarksAudioIdRoute
   '/account/bookmarks/audio/new': typeof AccountBookmarksAudioNewRoute
   '/account/books/$id/cover': typeof AccountBooksIdCoverRoute
@@ -1270,6 +1301,7 @@ export interface FileRoutesByTo {
   '/share': typeof ShareRoute
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
+  '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRoute
   '/account/activity': typeof AccountActivityRoute
   '/account/activity.csv': typeof AccountActivityDotcsvRoute
   '/account/api-keys': typeof AccountApiKeysRoute
@@ -1290,6 +1322,7 @@ export interface FileRoutesByTo {
   '/koreader/healthcheck': typeof KoreaderHealthcheckRoute
   '/mail/events': typeof MailEventsRoute
   '/mail/in': typeof MailInRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
   '/oauth/revoke': typeof OauthRevokeRoute
   '/oauth/token': typeof OauthTokenRoute
   '/offline/$file': typeof OfflineFileRoute
@@ -1357,6 +1390,7 @@ export interface FileRoutesByTo {
   '/opds/covers/$file': typeof OpdsCoversFileRoute
   '/opds/shelves/$id': typeof OpdsShelvesIdRoute
   '/read/$book/ask': typeof ReadBookAskRoute
+  '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceIndexRoute
   '/account/articles': typeof AccountArticlesIndexRoute
   '/account/books': typeof AccountBooksIndexRoute
   '/account/feed': typeof AccountFeedIndexRoute
@@ -1374,6 +1408,7 @@ export interface FileRoutesByTo {
   '/library/$series': typeof LibrarySeriesIndexRoute
   '/opds/books': typeof OpdsBooksIndexRoute
   '/opds/shelves': typeof OpdsShelvesIndexRoute
+  '/.well-known/oauth-protected-resource/api/mcp': typeof DotwellKnownOauthProtectedResourceApiMcpRoute
   '/account/bookmarks/audio/$id': typeof AccountBookmarksAudioIdRoute
   '/account/bookmarks/audio/new': typeof AccountBookmarksAudioNewRoute
   '/account/books/$id/cover': typeof AccountBooksIdCoverRoute
@@ -1447,6 +1482,7 @@ export interface FileRoutesById {
   '/share': typeof ShareRoute
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
+  '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRoute
   '/account/activity': typeof AccountActivityRoute
   '/account/activity.csv': typeof AccountActivityDotcsvRoute
   '/account/api-keys': typeof AccountApiKeysRoute
@@ -1467,6 +1503,7 @@ export interface FileRoutesById {
   '/koreader/healthcheck': typeof KoreaderHealthcheckRoute
   '/mail/events': typeof MailEventsRoute
   '/mail/in': typeof MailInRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
   '/oauth/revoke': typeof OauthRevokeRoute
   '/oauth/token': typeof OauthTokenRoute
   '/offline/$file': typeof OfflineFileRoute
@@ -1534,6 +1571,7 @@ export interface FileRoutesById {
   '/opds/covers/$file': typeof OpdsCoversFileRoute
   '/opds/shelves/$id': typeof OpdsShelvesIdRoute
   '/read/$book/ask': typeof ReadBookAskRoute
+  '/.well-known/oauth-protected-resource/': typeof DotwellKnownOauthProtectedResourceIndexRoute
   '/account/articles/': typeof AccountArticlesIndexRoute
   '/account/books/': typeof AccountBooksIndexRoute
   '/account/feed/': typeof AccountFeedIndexRoute
@@ -1551,6 +1589,7 @@ export interface FileRoutesById {
   '/library/$series/': typeof LibrarySeriesIndexRoute
   '/opds/books/': typeof OpdsBooksIndexRoute
   '/opds/shelves/': typeof OpdsShelvesIndexRoute
+  '/.well-known/oauth-protected-resource/api/mcp': typeof DotwellKnownOauthProtectedResourceApiMcpRoute
   '/account/bookmarks/audio/$id': typeof AccountBookmarksAudioIdRoute
   '/account/bookmarks/audio/new': typeof AccountBookmarksAudioNewRoute
   '/account/books/$id/cover': typeof AccountBooksIdCoverRoute
@@ -1625,6 +1664,7 @@ export interface FileRouteTypes {
     | '/share'
     | '/signup'
     | '/terms'
+    | '/.well-known/oauth-authorization-server'
     | '/account/activity'
     | '/account/activity.csv'
     | '/account/api-keys'
@@ -1645,6 +1685,7 @@ export interface FileRouteTypes {
     | '/koreader/healthcheck'
     | '/mail/events'
     | '/mail/in'
+    | '/oauth/authorize'
     | '/oauth/revoke'
     | '/oauth/token'
     | '/offline/$file'
@@ -1712,6 +1753,7 @@ export interface FileRouteTypes {
     | '/opds/covers/$file'
     | '/opds/shelves/$id'
     | '/read/$book/ask'
+    | '/.well-known/oauth-protected-resource/'
     | '/account/articles/'
     | '/account/books/'
     | '/account/feed/'
@@ -1729,6 +1771,7 @@ export interface FileRouteTypes {
     | '/library/$series/'
     | '/opds/books/'
     | '/opds/shelves/'
+    | '/.well-known/oauth-protected-resource/api/mcp'
     | '/account/bookmarks/audio/$id'
     | '/account/bookmarks/audio/new'
     | '/account/books/$id/cover'
@@ -1801,6 +1844,7 @@ export interface FileRouteTypes {
     | '/share'
     | '/signup'
     | '/terms'
+    | '/.well-known/oauth-authorization-server'
     | '/account/activity'
     | '/account/activity.csv'
     | '/account/api-keys'
@@ -1821,6 +1865,7 @@ export interface FileRouteTypes {
     | '/koreader/healthcheck'
     | '/mail/events'
     | '/mail/in'
+    | '/oauth/authorize'
     | '/oauth/revoke'
     | '/oauth/token'
     | '/offline/$file'
@@ -1888,6 +1933,7 @@ export interface FileRouteTypes {
     | '/opds/covers/$file'
     | '/opds/shelves/$id'
     | '/read/$book/ask'
+    | '/.well-known/oauth-protected-resource'
     | '/account/articles'
     | '/account/books'
     | '/account/feed'
@@ -1905,6 +1951,7 @@ export interface FileRouteTypes {
     | '/library/$series'
     | '/opds/books'
     | '/opds/shelves'
+    | '/.well-known/oauth-protected-resource/api/mcp'
     | '/account/bookmarks/audio/$id'
     | '/account/bookmarks/audio/new'
     | '/account/books/$id/cover'
@@ -1977,6 +2024,7 @@ export interface FileRouteTypes {
     | '/share'
     | '/signup'
     | '/terms'
+    | '/.well-known/oauth-authorization-server'
     | '/account/activity'
     | '/account/activity.csv'
     | '/account/api-keys'
@@ -1997,6 +2045,7 @@ export interface FileRouteTypes {
     | '/koreader/healthcheck'
     | '/mail/events'
     | '/mail/in'
+    | '/oauth/authorize'
     | '/oauth/revoke'
     | '/oauth/token'
     | '/offline/$file'
@@ -2064,6 +2113,7 @@ export interface FileRouteTypes {
     | '/opds/covers/$file'
     | '/opds/shelves/$id'
     | '/read/$book/ask'
+    | '/.well-known/oauth-protected-resource/'
     | '/account/articles/'
     | '/account/books/'
     | '/account/feed/'
@@ -2081,6 +2131,7 @@ export interface FileRouteTypes {
     | '/library/$series/'
     | '/opds/books/'
     | '/opds/shelves/'
+    | '/.well-known/oauth-protected-resource/api/mcp'
     | '/account/bookmarks/audio/$id'
     | '/account/bookmarks/audio/new'
     | '/account/books/$id/cover'
@@ -2154,6 +2205,7 @@ export interface RootRouteChildren {
   ShareRoute: typeof ShareRoute
   SignupRoute: typeof SignupRoute
   TermsRoute: typeof TermsRoute
+  DotwellKnownOauthAuthorizationServerRoute: typeof DotwellKnownOauthAuthorizationServerRoute
   AccountActivityRoute: typeof AccountActivityRoute
   AccountActivityDotcsvRoute: typeof AccountActivityDotcsvRoute
   AccountApiKeysRoute: typeof AccountApiKeysRoute
@@ -2174,6 +2226,7 @@ export interface RootRouteChildren {
   KoreaderHealthcheckRoute: typeof KoreaderHealthcheckRoute
   MailEventsRoute: typeof MailEventsRoute
   MailInRoute: typeof MailInRoute
+  OauthAuthorizeRoute: typeof OauthAuthorizeRoute
   OauthRevokeRoute: typeof OauthRevokeRoute
   OauthTokenRoute: typeof OauthTokenRoute
   OfflineFileRoute: typeof OfflineFileRoute
@@ -2241,6 +2294,7 @@ export interface RootRouteChildren {
   OpdsCoversFileRoute: typeof OpdsCoversFileRoute
   OpdsShelvesIdRoute: typeof OpdsShelvesIdRoute
   ReadBookAskRoute: typeof ReadBookAskRoute
+  DotwellKnownOauthProtectedResourceIndexRoute: typeof DotwellKnownOauthProtectedResourceIndexRoute
   AccountArticlesIndexRoute: typeof AccountArticlesIndexRoute
   AccountBooksIndexRoute: typeof AccountBooksIndexRoute
   AccountFeedIndexRoute: typeof AccountFeedIndexRoute
@@ -2258,6 +2312,7 @@ export interface RootRouteChildren {
   LibrarySeriesIndexRoute: typeof LibrarySeriesIndexRoute
   OpdsBooksIndexRoute: typeof OpdsBooksIndexRoute
   OpdsShelvesIndexRoute: typeof OpdsShelvesIndexRoute
+  DotwellKnownOauthProtectedResourceApiMcpRoute: typeof DotwellKnownOauthProtectedResourceApiMcpRoute
   AccountBookmarksAudioIdRoute: typeof AccountBookmarksAudioIdRoute
   AccountBookmarksAudioNewRoute: typeof AccountBookmarksAudioNewRoute
   AccountBooksIdCoverRoute: typeof AccountBooksIdCoverRoute
@@ -2434,6 +2489,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/.well-known/oauth-authorization-server': {
+      id: '/.well-known/oauth-authorization-server'
+      path: '/.well-known/oauth-authorization-server'
+      fullPath: '/.well-known/oauth-authorization-server'
+      preLoaderRoute: typeof DotwellKnownOauthAuthorizationServerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/account/': {
       id: '/account/'
       path: '/account'
@@ -2588,6 +2650,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MailInRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/oauth/authorize': {
+      id: '/oauth/authorize'
+      path: '/oauth/authorize'
+      fullPath: '/oauth/authorize'
+      preLoaderRoute: typeof OauthAuthorizeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/oauth/revoke': {
       id: '/oauth/revoke'
       path: '/oauth/revoke'
@@ -2663,6 +2732,13 @@ declare module '@tanstack/react-router' {
       path: '/works/$'
       fullPath: '/works/$'
       preLoaderRoute: typeof WorksSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/oauth-protected-resource/': {
+      id: '/.well-known/oauth-protected-resource/'
+      path: '/.well-known/oauth-protected-resource'
+      fullPath: '/.well-known/oauth-protected-resource/'
+      preLoaderRoute: typeof DotwellKnownOauthProtectedResourceIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account/articles/': {
@@ -3162,6 +3238,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReadBookAskRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/.well-known/oauth-protected-resource/api/mcp': {
+      id: '/.well-known/oauth-protected-resource/api/mcp'
+      path: '/.well-known/oauth-protected-resource/api/mcp'
+      fullPath: '/.well-known/oauth-protected-resource/api/mcp'
+      preLoaderRoute: typeof DotwellKnownOauthProtectedResourceApiMcpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/account/bookmarks/audio/$id': {
       id: '/account/bookmarks/audio/$id'
       path: '/account/bookmarks/audio/$id'
@@ -3554,6 +3637,8 @@ const rootRouteChildren: RootRouteChildren = {
   ShareRoute: ShareRoute,
   SignupRoute: SignupRoute,
   TermsRoute: TermsRoute,
+  DotwellKnownOauthAuthorizationServerRoute:
+    DotwellKnownOauthAuthorizationServerRoute,
   AccountActivityRoute: AccountActivityRoute,
   AccountActivityDotcsvRoute: AccountActivityDotcsvRoute,
   AccountApiKeysRoute: AccountApiKeysRoute,
@@ -3574,6 +3659,7 @@ const rootRouteChildren: RootRouteChildren = {
   KoreaderHealthcheckRoute: KoreaderHealthcheckRoute,
   MailEventsRoute: MailEventsRoute,
   MailInRoute: MailInRoute,
+  OauthAuthorizeRoute: OauthAuthorizeRoute,
   OauthRevokeRoute: OauthRevokeRoute,
   OauthTokenRoute: OauthTokenRoute,
   OfflineFileRoute: OfflineFileRoute,
@@ -3641,6 +3727,8 @@ const rootRouteChildren: RootRouteChildren = {
   OpdsCoversFileRoute: OpdsCoversFileRoute,
   OpdsShelvesIdRoute: OpdsShelvesIdRoute,
   ReadBookAskRoute: ReadBookAskRoute,
+  DotwellKnownOauthProtectedResourceIndexRoute:
+    DotwellKnownOauthProtectedResourceIndexRoute,
   AccountArticlesIndexRoute: AccountArticlesIndexRoute,
   AccountBooksIndexRoute: AccountBooksIndexRoute,
   AccountFeedIndexRoute: AccountFeedIndexRoute,
@@ -3658,6 +3746,8 @@ const rootRouteChildren: RootRouteChildren = {
   LibrarySeriesIndexRoute: LibrarySeriesIndexRoute,
   OpdsBooksIndexRoute: OpdsBooksIndexRoute,
   OpdsShelvesIndexRoute: OpdsShelvesIndexRoute,
+  DotwellKnownOauthProtectedResourceApiMcpRoute:
+    DotwellKnownOauthProtectedResourceApiMcpRoute,
   AccountBookmarksAudioIdRoute: AccountBookmarksAudioIdRoute,
   AccountBookmarksAudioNewRoute: AccountBookmarksAudioNewRoute,
   AccountBooksIdCoverRoute: AccountBooksIdCoverRoute,

@@ -12,6 +12,7 @@ import {
   KOSYNC_SIGN_IN_LIMIT,
   type Limit,
   NOTE_SAVE_LIMIT,
+  OAUTH_AUTHORIZE_LIMIT,
   QUOTE_CARD_LIMIT,
   REPO_VIEW_LIMIT,
   WEBHOOK_TEST_LIMIT,
@@ -49,6 +50,8 @@ export const PACERS = {
   'repo-view': REPO_VIEW_LIMIT,
   /** Tests sent from the Webhooks page, by reader. */
   'webhook-test': WEBHOOK_TEST_LIMIT,
+  /** Apps' requests to connect that a reader opened or answered, by reader. */
+  'oauth-authorize': OAUTH_AUTHORIZE_LIMIT,
 } satisfies Record<string, Limit>
 
 export type Pacer = keyof typeof PACERS

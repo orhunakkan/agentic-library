@@ -1,6 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Webhook as WebhookIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { CONFIRM_AGAIN } from '~/client/features/account/account-messages'
 import { ConfirmFirst } from '~/client/features/account/ConfirmFirst'
 import { useSubmitOnce } from '~/client/features/account/submit-once'
 import { AccountPage, Button, DateTime, mutedText, Notice, Section, TextField } from '~/client/features/account/ui'
@@ -14,7 +15,6 @@ import {
 } from '~/shared/webhooks/contract'
 import {
   ADD_MESSAGES,
-  CONFIRM_AGAIN,
   EVENT_CHOICES,
   EVENT_NAMES,
   FULL_MESSAGE,

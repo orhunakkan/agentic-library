@@ -186,19 +186,19 @@ export function signedInEndpoints<C extends string, E extends ErrorAnswer = { er
 
 export const MAX_FORM_BYTES = 64 * 1024
 
-export interface FormSpec {
+export interface FormSpec<R = never> {
   log: string
   next: string
   /** The largest body taken, URL-encoded; `MAX_FORM_BYTES` when not given. */
   maxBytes?: number
   before?: (gate: Gate) => Response | undefined
-  failed?: (form: FormData) => Response
+  failed?: (form: FormData) => Response | R
 }
 
 /** Serves a signed-in form post. `work` answers with a response, or with an `R` for the route to render itself. */
 export async function signedInForm<R = never>(
   request: Request,
-  spec: FormSpec,
+  spec: FormSpec<R>,
   work: (ctx: Gate & { form: FormData }) => Promise<Response | R>,
 ): Promise<Response | R> {
   const who = await signedInCaller(request, () => seeOther(loginHref(spec.next)))

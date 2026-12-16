@@ -55,9 +55,6 @@ export const NOTICE_MESSAGES: Record<WebhookNotice, MessageDescriptor> = {
   'no-events': NO_EVENTS,
 }
 
-/** For an account with no password, in place of a wrong one: a confirmation covers one change, for 5 minutes. */
-export const CONFIRM_AGAIN = msg`Your confirmation ran out. Confirm again first.`
-
 export const FULL_MESSAGE = msg`You have ${max} webhooks. Remove one to add another.`
 
 export const ADD_MESSAGES: Record<AddProblem, MessageDescriptor> = {

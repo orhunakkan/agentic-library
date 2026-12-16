@@ -2,12 +2,17 @@ import { hasPrivateSlugPrefix } from '../shared/content/book-slug.ts'
 import { withHeaders } from './security-headers.ts'
 
 const PRIVATE_PATH =
-  /^\/(login|login-code|logout|account|passkeys|api|confirm-email|forgot-password|reset-password|signup)(\/|$)/
+  /^\/(login|login-code|logout|account|passkeys|api|oauth|confirm-email|forgot-password|reset-password|signup)(\/|$)/
 const BOOK_PATH = /^\/(?:read|offline)\/([^/]+)/
 const TOKEN_PATH = /^\/(confirm-email|forgot-password|reset-password|signup)\/?$/
 const SESSION_COOKIE = /(^|;\s*)(__Host-session|session)=/
 /** Paths that hold no one's data, so they stay cacheable under a private prefix and with a session cookie. */
-const PUBLIC_PATHS: ReadonlySet<string> = new Set(['/api/v1/openapi.json'])
+const PUBLIC_PATHS: ReadonlySet<string> = new Set([
+  '/api/v1/openapi.json',
+  '/.well-known/oauth-protected-resource',
+  '/.well-known/oauth-protected-resource/api/mcp',
+  '/.well-known/oauth-authorization-server',
+])
 
 export function privateHeaders(pathname: string, cookie: string | null): Record<string, string> | null {
   if (PUBLIC_PATHS.has(pathname)) return null

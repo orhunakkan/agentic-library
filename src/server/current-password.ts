@@ -1,5 +1,6 @@
 import '@tanstack/react-start/server-only'
 import { recordEvent } from './audit.ts'
+import { getConfig } from './config.ts'
 import type { Db } from './db.ts'
 import {
   type Attempt,
@@ -10,11 +11,29 @@ import {
   signInLockedUntil,
 } from './login-attempts.ts'
 import { verifyPassword } from './passwords.ts'
-import { type SessionUser, takeReauthentication } from './sessions.ts'
+import { isReauthenticated, type SessionUser, takeReauthentication } from './sessions.ts'
 import { checkSecondStep, twoStepOn } from './totp/store.ts'
 import { findUserById } from './users.ts'
 
 const MAX_FIELD = 1024
+
+/**
+ * How an account with no password confirms a change: the single sign-on provider's name, or null while the server has
+ * none, and whether this session confirmed there in the last 5 minutes.
+ */
+export interface Confirmation {
+  name: string | null
+  confirmed: boolean
+}
+
+/** How the reader confirms in place of a password, for a form that asks for one; null when they have a password. */
+export async function confirmationFor(db: Db, { userId, sessionTokenHash }: SessionUser): Promise<Confirmation | null> {
+  if ((await findUserById(db, userId))?.passwordHash) return null
+  return {
+    name: getConfig().oidc?.name ?? null,
+    confirmed: sessionTokenHash !== undefined && (await isReauthenticated(db, sessionTokenHash)),
+  }
+}
 
 export type RecheckVia =
   | 'change password'
@@ -26,6 +45,7 @@ export type RecheckVia =
   | 'opds key'
   | 'two-step'
   | 'webhook'
+  | 'connected app'
 
 /**
  * The checks below. Once the password is right, `settle` decides what the attempt counts as: a success clears the

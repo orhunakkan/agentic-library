@@ -12,13 +12,12 @@ import { isOwnHost } from '../ai-endpoint/guarded-fetch.ts'
 import { recordEvent } from '../audit.ts'
 import { requestIp, seeOther } from '../auth.ts'
 import { getConfig } from '../config.ts'
-import { recheckPassword } from '../current-password.ts'
+import { type Confirmation, confirmationFor, recheckPassword } from '../current-password.ts'
 import { getDb, type Pool } from '../db.ts'
 import { formField } from '../json-body.ts'
 import { takePace } from '../pace.ts'
-import { isReauthenticated, type SessionUser } from '../sessions.ts'
+import type { SessionUser } from '../sessions.ts'
 import { signedInForm } from '../signed-in.ts'
-import { findUserById } from '../users.ts'
 import { sendTest } from './deliver.ts'
 import { nudgeWebhooks } from './schedule.ts'
 import { addWebhook, listWebhooks, removeWebhook, renewSecret, resume, setEvents } from './store.ts'
@@ -156,25 +155,20 @@ export interface WebhooksPageData {
   /** Whether this server sends to private addresses and plain http, so the page can say what an address may be. */
   privateAllowed: boolean
   /** For an account with no password: how it confirms a change instead, as the account page has it. */
-  confirmation: { name: string | null; confirmed: boolean } | null
+  confirmation: Confirmation | null
   webhooks: WebhookView[]
 }
 
 /** What the Webhooks page shows: the reader's webhooks with their newest deliveries, never a secret. */
 export async function webhooksPage(session: SessionUser): Promise<WebhooksPageData> {
   const db = getDb()
-  const { kek, webhookPrivate, oidc } = getConfig()
-  const { sessionTokenHash } = session
-  const [user, webhooks, reauthenticated] = await Promise.all([
-    findUserById(db, session.userId),
-    listWebhooks(db, session.userId),
-    sessionTokenHash ? isReauthenticated(db, sessionTokenHash) : false,
-  ])
+  const { kek, webhookPrivate } = getConfig()
+  const [confirmation, webhooks] = await Promise.all([confirmationFor(db, session), listWebhooks(db, session.userId)])
   return {
     on: kek !== null,
     username: session.username,
     privateAllowed: webhookPrivate,
-    confirmation: user?.passwordHash ? null : { name: oidc?.name ?? null, confirmed: reauthenticated },
+    confirmation,
     webhooks,
   }
 }

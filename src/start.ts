@@ -3,6 +3,7 @@ import { privateHeaders, varyByLanguage } from './server/private-pages'
 import {
   contentSecurityPolicy,
   newNonce,
+  openerPolicy,
   securityHeaders,
   withHeaders,
   withPagePolicy,
@@ -61,12 +62,17 @@ const settingsForSite = () =>
  * nonce, which `src/router.tsx` hands to the inline scripts through the request's context. `scripts/serve.ts` adds
  * the security headers to static files too.
  */
-const withSecurityHeaders = createMiddleware().server(async ({ next }) => {
+const withSecurityHeaders = createMiddleware().server(async ({ pathname, next }) => {
   const cspNonce = newNonce()
   const result = await next({ context: { cspNonce } })
   const { headers, oidcIssuer, production } = await settingsForSite()
-  const policy = contentSecurityPolicy({ nonce: cspNonce, oidcIssuer })
-  return { ...result, response: withPagePolicy(withHeaders(result.response, headers), policy, production) }
+  const policy = contentSecurityPolicy({
+    nonce: cspNonce,
+    oidcIssuer,
+    appRedirects: pathname === '/oauth/authorize',
+  })
+  const own = { ...headers, 'cross-origin-opener-policy': openerPolicy(pathname) }
+  return { ...result, response: withPagePolicy(withHeaders(result.response, own), policy, production) }
 })
 
 /** The request log, imported on the first request so `node:async_hooks` stays off the client. */

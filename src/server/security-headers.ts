@@ -44,6 +44,24 @@ export function securityHeaders(appOrigin: string): Record<string, string> {
 }
 
 /**
+ * The pages and steps of an app's sign-in. Claude opens it in a popup, and one `same-origin` answer anywhere on the way,
+ * a redirect's included, would cut the popup off from the page that opened it, which would take it as closed. The single
+ * sign-on callback can't tell where it leads, so this is for everyone who signs in. A page that opens one of these can
+ * see only that it is open, and send it elsewhere: it can't read or frame it, and none of them listens for messages.
+ */
+const POPUP_PATHS: ReadonlySet<string> = new Set([
+  '/oauth/authorize',
+  '/login',
+  '/login-code',
+  '/oidc/start',
+  '/oidc/callback',
+])
+
+/** The `Cross-Origin-Opener-Policy` of an answer at `pathname`. */
+export const openerPolicy = (pathname: string): 'unsafe-none' | 'same-origin' =>
+  POPUP_PATHS.has(pathname) ? 'unsafe-none' : 'same-origin'
+
+/**
  * The response with `headers` set: each one it doesn't already have, so a page's own stricter value wins, or with
  * `replace`, every one. A response whose headers can't be changed, such as `Response.redirect`'s, is copied first.
  */
@@ -81,8 +99,17 @@ export function newNonce(): string {
  * Styles allow inline `style` attributes, which server-rendered React writes. Forms post to this site, and to the
  * single sign-on provider, which the sign-in form's redirects reach. Readers' AI endpoints and the Translator API are
  * reached by the server or the browser itself, never by the page, so nothing beyond this site is fetched.
+ * `appRedirects` is for the page that connects an app, whose forms' answers redirect to the app.
  */
-export function contentSecurityPolicy({ nonce, oidcIssuer }: { nonce: string; oidcIssuer: string | null }): string {
+export function contentSecurityPolicy({
+  nonce,
+  oidcIssuer,
+  appRedirects = false,
+}: {
+  nonce: string
+  oidcIssuer: string | null
+  appRedirects?: boolean
+}): string {
   /**
    * With single sign-on, the sign-in form posts to /oidc/start, which redirects to the provider's authorization
    * endpoint, and a provider may redirect on to another (to a federated one, or to an endpoint on another host than
@@ -92,8 +119,9 @@ export function contentSecurityPolicy({ nonce, oidcIssuer }: { nonce: string; oi
   const issuer = oidcIssuer ? new URL(oidcIssuer) : null
   const formAction = [
     "'self'",
-    ...(issuer ? ['https:'] : []),
+    ...(issuer || appRedirects ? ['https:'] : []),
     ...(issuer && issuer.protocol === 'http:' ? [issuer.origin] : []),
+    ...(appRedirects ? ['http://localhost:*', 'http://127.0.0.1:*'] : []),
   ]
   return [
     "default-src 'self'",

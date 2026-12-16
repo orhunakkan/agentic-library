@@ -239,6 +239,10 @@ msgstr "{chapterTitle} · page {page}"
 msgid "{choice} min"
 msgstr "{choice} min"
 
+#: src/client/features/connected-apps/ConsentPage.tsx
+msgid "{clientHost} wants to connect to your Folio library"
+msgstr "{clientHost} wants to connect to your Folio library"
+
 #: src/client/features/notes/SelectionBox.tsx
 msgid "{color} highlighter"
 msgstr "{color} highlighter"
@@ -1599,6 +1603,10 @@ msgstr "All tags"
 msgid "All time"
 msgstr "All time"
 
+#: src/client/features/connected-apps/ConsentPage.tsx
+msgid "Allow"
+msgstr "Allow"
+
 #: src/client/features/home/ClosingCall.tsx
 #: src/routes/signup.tsx
 msgid "Already have an account? <0>Sign in</0>"
@@ -2386,6 +2394,7 @@ msgstr "Can’t scan it? Type this key into the app instead:"
 #: src/client/features/ask/AskHistory.tsx
 #: src/client/features/audiobook-import/AudiobookImporter.tsx
 #: src/client/features/book-details/ChapterMatches.tsx
+#: src/client/features/connected-apps/ConsentPage.tsx
 #: src/client/features/flashcards/CardEditor.tsx
 #: src/client/features/flashcards/CardList.tsx
 #: src/client/features/github-repos/RepoDownload.tsx
@@ -2867,6 +2876,11 @@ msgstr "Confirming isn’t working right now. Try again in a few minutes."
 msgid "Connect an AI agent"
 msgstr "Connect an AI agent"
 
+#: src/client/features/connected-apps/ConsentPage.tsx
+#: src/routes/oauth/authorize.tsx
+msgid "Connect an app"
+msgstr "Connect an app"
+
 #: src/client/features/read-aloud/messages.ts
 msgid "Connect to the internet to download it."
 msgstr "Connect to the internet to download it."
@@ -3311,6 +3325,7 @@ msgstr "Ctrl K"
 #: src/client/features/account/OpdsSection.tsx
 #: src/client/features/account/SsoSection.tsx
 #: src/client/features/account/TwoStepSection.tsx
+#: src/client/features/connected-apps/ConsentPage.tsx
 #: src/client/features/passkeys/PasskeysSection.tsx
 #: src/client/features/webhooks/WebhooksPage.tsx
 #: src/routes/account/index.tsx
@@ -4594,6 +4609,10 @@ msgstr "Folio can’t send more mail right now. Try again later."
 msgid "Folio can’t use the microphone. Allow it in your browser’s site settings, then try again."
 msgstr "Folio can’t use the microphone. Allow it in your browser’s site settings, then try again."
 
+#: src/client/features/connected-apps/ConsentPage.tsx
+msgid "Folio can’t use this request. Go back to the app and connect again from there."
+msgstr "Folio can’t use this request. Go back to the app and connect again from there."
+
 #: src/routes/copyright.tsx
 msgid "Folio closes an account after its third valid notice."
 msgstr "Folio closes an account after its third valid notice."
@@ -5570,6 +5589,10 @@ msgstr "Is Mr. Darcy as proud as everyone says?"
 #: src/client/features/import/BookImporter.tsx
 msgid "ISBN"
 msgstr "ISBN"
+
+#: src/client/features/connected-apps/ConsentPage.tsx
+msgid "It calls itself {name}."
+msgstr "It calls itself {name}."
 
 #: src/client/features/import/overlay-import.ts
 msgid "It has more than {clips, plural, other {# narrated sentences}}."
@@ -6892,6 +6915,10 @@ msgstr "Nothing was added. That shelf is gone."
 msgid "Nothing was added. Your shelves hold {MAX_SHELF_BOOKS_PER_USER} books at most, and these don’t all fit."
 msgstr "Nothing was added. Your shelves hold {MAX_SHELF_BOOKS_PER_USER} books at most, and these don’t all fit."
 
+#: src/client/features/connected-apps/ConsentPage.tsx
+msgid "Nothing was connected"
+msgstr "Nothing was connected"
+
 #: src/client/features/account/account-messages.ts
 msgid "Nothing was waiting to go to Readwise."
 msgstr "Nothing was waiting to go to Readwise."
@@ -7057,6 +7084,10 @@ msgstr "Online: the text is sent to {vendor} to be spoken"
 #: src/client/features/read-aloud/voices.ts
 msgid "Online: the text is sent to its maker to be spoken"
 msgstr "Online: the text is sent to its maker to be spoken"
+
+#: src/client/features/connected-apps/ConsentPage.tsx
+msgid "Only continue if you started this from an app on this computer."
+msgstr "Only continue if you started this from an app on this computer."
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "Only github.com repositories can be added."
@@ -8897,6 +8928,10 @@ msgstr "See what it does"
 msgid "See your {current} in reading"
 msgstr "See your {current} in reading"
 
+#: src/client/features/connected-apps/ConsentPage.tsx
+msgid "See your books, highlights, cards, notes, shelves and where you are, search your library, and ask about your books on your own AI key."
+msgstr "See your books, highlights, cards, notes, shelves and where you are, search your library, and ask about your books on your own AI key."
+
 #: src/client/features/notes/Toolbar.tsx
 #: src/routes/library/index.tsx
 msgid "Select"
@@ -10067,6 +10102,10 @@ msgstr "That word is already in your list. Delete it first to change how it’s 
 msgid "That word wasn’t found. It may have been deleted already."
 msgstr "That word wasn’t found. It may have been deleted already."
 
+#: src/client/features/connected-apps/ConsentPage.tsx
+msgid "That, and save and change highlights, save articles, and make and fill shelves. It can’t delete your books, highlights or articles."
+msgstr "That, and save and change highlights, save articles, and make and fill shelves. It can’t delete your books, highlights or articles."
+
 #: src/client/features/articles/article-messages.ts
 msgid "That’s a Folio address. Open it in Folio instead."
 msgstr "That’s a Folio address. Open it in Folio instead."
@@ -10134,6 +10173,10 @@ msgstr "The answer didn’t come back as a quiz. Try again."
 #: src/client/features/ask/ask-problems.ts
 msgid "The answer didn’t come back as flashcards. Try again."
 msgstr "The answer didn’t come back as flashcards. Try again."
+
+#: src/client/features/connected-apps/ConsentPage.tsx
+msgid "The app sent an address too long for Folio to use. Nothing was connected."
+msgstr "The app sent an address too long for Folio to use. Nothing was connected."
 
 #: src/client/features/audiobook-import/audiobook-problems.ts
 msgid "The audiobook couldn’t be saved as it is. Check the title, author and language, then try again."
@@ -11689,6 +11732,14 @@ msgstr "What it asks"
 msgid "What it does"
 msgstr "What it does"
 
+#: src/client/features/connected-apps/ConsentPage.tsx
+msgid "What it may do"
+msgstr "What it may do"
+
+#: src/client/features/connected-apps/ConsentPage.tsx
+msgid "What it reads goes to {clientHost}, under that service’s own terms. You can disconnect it on your account page at any time."
+msgstr "What it reads goes to {clientHost}, under that service’s own terms. You can disconnect it on your account page at any time."
+
 #: src/client/features/webhooks/webhook-text.ts
 msgid "What it was about was deleted before it was sent."
 msgstr "What it was about was deleted before it was sent."
@@ -12213,6 +12264,10 @@ msgstr "You took these out of your library, its series and search. Everyone else
 msgid "You were signed out, so this note can’t be saved. Sign in again in another tab, then reload this one."
 msgstr "You were signed out, so this note can’t be saved. Sign in again in another tab, then reload this one."
 
+#: src/client/features/connected-apps/ConsentPage.tsx
+msgid "You’ll go back to"
+msgstr "You’ll go back to"
+
 #: src/client/features/github-repos/repo-messages.ts
 #: src/routes/account/books/$id/index.tsx
 #: src/routes/read/$book/$part/{-$n}.tsx
@@ -12362,6 +12417,10 @@ msgstr "You’ve looked up 300 words this hour. Try again later."
 msgid "You’ve made a lot of images. Try again in a few minutes."
 msgstr "You’ve made a lot of images. Try again in a few minutes."
 
+#: src/client/features/connected-apps/ConsentPage.tsx
+msgid "You’ve opened this page many times in a few minutes. Wait 15 minutes, then connect again from the app."
+msgstr "You’ve opened this page many times in a few minutes. Wait 15 minutes, then connect again from the app."
+
 #: src/client/features/flashcards/flashcard-problems.ts
 msgid "You’ve reached {max} flashcards for this book. Delete some on the Flashcards page to save more."
 msgstr "You’ve reached {max} flashcards for this book. Delete some on the Flashcards page to save more."
@@ -12430,6 +12489,7 @@ msgstr "Your {year} so far"
 msgid "Your access tokens"
 msgstr "Your access tokens"
 
+#: src/client/features/connected-apps/ConsentPage.tsx
 #: src/routes/signup.tsx
 #: src/routes/terms.tsx
 msgid "Your account"
@@ -12540,7 +12600,7 @@ msgstr "Your browser won’t recognise speech here. Check its speech or privacy 
 msgid "Your choices and rights"
 msgstr "Your choices and rights"
 
-#: src/client/features/webhooks/webhook-text.ts
+#: src/client/features/account/account-messages.ts
 msgid "Your confirmation ran out. Confirm again first."
 msgstr "Your confirmation ran out. Confirm again first."
 

@@ -26,7 +26,7 @@ export function PageFrame({
     >
       <p className="eyebrow text-accent">{eyebrow}</p>
       <h1
-        className="mt-3 font-display text-[clamp(34px,4vw,48px)] leading-[1.05] font-bold tracking-[-0.03em] text-ink"
+        className="mt-3 font-display text-[clamp(34px,4vw,48px)] wrap-anywhere leading-[1.05] font-bold tracking-[-0.03em] text-ink"
         data-testid={titleTestId}
       >
         {title}
