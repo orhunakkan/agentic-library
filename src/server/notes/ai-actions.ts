@@ -1,18 +1,14 @@
 import '@tanstack/react-start/server-only'
 import { fromStored } from '~/shared/content/position'
-import { type AiModelId, providerOf } from '~/shared/lib/ai-models'
 import { type NoteAiAnswer, type NoteAiErrorCode, type NoteAiRefusal, noteAi } from '~/shared/notes/ai-contract'
 import type { NotePage } from '~/shared/notes/format'
 import { isUuid } from '../../shared/uuid.ts'
-import { getEndpoint } from '../ai-endpoint/store.ts'
-import { canUse, withApiKey, withOptionalKey } from '../api-keys.ts'
+import { modelOf, readerAiTarget, withTargetKey } from '../ai-call.ts'
 import { requestIp } from '../auth.ts'
 import type { Pool } from '../db.ts'
 import { take } from '../quota.ts'
 import { signedInEndpoints } from '../signed-in.ts'
-import { getAiModel } from '../users.ts'
 import {
-  modelOf,
   type NoteAiError,
   type NoteAiOptions,
   type NoteAiResult,
@@ -34,17 +30,6 @@ const { fail } = noteAis
 export interface NoteAiHandlerOptions {
   /** The fetch Claude and GPT are called through, for tests. */
   fetch?: typeof fetch
-}
-
-/** The model that answers the reader: their Ask choice on their key, or their endpoint; null when they have neither. */
-async function whoAnswers(db: Pool, userId: number): Promise<NoteAiTarget | null> {
-  const choice = await getAiModel(db, userId)
-  const provider = providerOf(choice)
-  if (provider === 'compatible') {
-    const endpoint = await getEndpoint(db, userId)
-    return endpoint && { provider, endpoint }
-  }
-  return (await canUse(db, userId, provider)) ? { provider, model: choice as AiModelId } : null
 }
 
 const isInked = (page: NotePage) => page.strokes.length > 0
@@ -70,18 +55,14 @@ async function use<R extends NoteAiResult<object>>(
   { db, userId, noteId, action, request }: Use,
   call: (target: NoteAiTarget, apiKey: string | null) => Promise<R>,
 ): Promise<R | Response> {
-  const target = await whoAnswers(db, userId)
+  const target = await readerAiTarget(db, userId)
   if (!target) return fail(409, 'no_key')
   const taken = await take(db, userId, 'note-ai', {
     ip: requestIp(request),
     detail: { note: noteId, action, model: modelOf(target) },
   })
   if (!taken.ok) return fail(429, 'rate', { retryAt: taken.retryAt.toISOString() })
-  const withTarget = (apiKey: string | null) => call(target, apiKey)
-  const result =
-    target.provider === 'compatible'
-      ? await withOptionalKey(userId, 'compatible', withTarget, db)
-      : await withApiKey(userId, target.provider, withTarget, db)
+  const result = await withTargetKey(db, userId, target, (apiKey) => call(target, apiKey))
   const spent = { inputTokens: result.inputTokens, outputTokens: result.outputTokens }
   await taken.settle('error' in result ? { error: result.error, ...spent } : spent)
   return result

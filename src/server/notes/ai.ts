@@ -2,26 +2,11 @@ import '@tanstack/react-start/server-only'
 import OpenAI from 'openai'
 import type { AskErrorCode } from '~/shared/ask/events'
 import { BACK_MAX, FRONT_MAX } from '~/shared/flashcards/limits'
-import type { AiModelId } from '~/shared/lib/ai-models'
 import { codePointCount } from '~/shared/lib/code-point-count'
 import { isObject } from '~/shared/lib/json-shape'
-import {
-  compatibleClient,
-  compatibleErrorCode,
-  completionAnswer,
-  endpointFailure,
-  refusesResponseFormat,
-  schemaInstruction,
-} from '../ai-endpoint/client.ts'
-import { readerEndpointFetch } from '../ai-endpoint/guarded-fetch.ts'
-import type { AiEndpoint } from '../ai-endpoint/store.ts'
-import { anthropicClient, messageAnswer } from '../anthropic.ts'
+import { type AiCall, type AiCallOptions, type AiTarget, askOnce, modelOf, type Spent } from '../ai-call.ts'
 import { CHARS_PER_TOKEN } from '../ask/context.ts'
-import { askErrorCode } from '../ask/stream.ts'
 import { parseStudyAnswer } from '../ask/study-json.ts'
-import { getConfig } from '../config.ts'
-import { openAiClient, openAiErrorCode, responseAnswer } from '../openai.ts'
-import { logError } from '../redact.ts'
 import {
   NOTE_CARDS_PROMPT,
   NOTE_CARDS_SCHEMA,
@@ -42,29 +27,13 @@ const CARDS_MAX = 12
 /** The share of an endpoint's context a summary's or cards' pages may fill, leaving the rest for the prompt and answer. */
 const ENDPOINT_PAGES_SHARE = 0.7
 
-/** Room for a GPT model's reasoning on top of its answer, as both count toward max_output_tokens. */
-const GPT_REASONING_TOKENS = 4_000
+/** Which model reads a note. */
+export type NoteAiTarget = AiTarget
 
-const TIMEOUT_MS = 5 * 60_000
-
-/** Which model reads a note: a listed model on the reader's key, or their own endpoint's model. */
-export type NoteAiTarget =
-  | { provider: 'anthropic' | 'openai'; model: AiModelId }
-  | { provider: 'compatible'; endpoint: Pick<AiEndpoint, 'baseUrl' | 'model' | 'contextTokens'> }
-
-export interface NoteAiOptions {
-  /** The fetch Claude and GPT are called through; a reader's endpoint is always called through the guarded fetch. */
-  fetch?: typeof fetch
-  signal?: AbortSignal
-}
+export type NoteAiOptions = AiCallOptions
 
 /** Why a call stopped: Ask's errors, or a model that didn't read the page's image. */
 export type NoteAiError = AskErrorCode | 'no_vision'
-
-interface Spent {
-  inputTokens: number
-  outputTokens: number
-}
 
 /** A call's answer and the model that gave it, or why it stopped; either way, the tokens spent, for the audit. */
 export type NoteAiResult<T> = Spent & ((T & { model: string }) | { error: NoteAiError })
@@ -74,71 +43,6 @@ export interface NoteCard {
   back: string
 }
 
-/** One call: the system prompt, the message's text and the page's image if it has one, and the schema if any. */
-interface Call {
-  system: string
-  text: string
-  png?: Uint8Array
-  schema?: { name: string; schema: Record<string, unknown> }
-  maxTokens: number
-}
-
-/** What one call answered: the model's text, or null when it declined. */
-interface Answer extends Spent {
-  text: string | null
-}
-
-const dataUrl = (png: Uint8Array) => `data:image/png;base64,${Buffer.from(png).toString('base64')}`
-
-async function askClaude(model: AiModelId, call: Call, apiKey: string, options: NoteAiOptions): Promise<Answer> {
-  const client = anthropicClient({ apiKey, apiBase: getConfig().anthropicApiBase, fetch: options.fetch })
-  const image = call.png && {
-    type: 'image' as const,
-    source: {
-      type: 'base64' as const,
-      media_type: 'image/png' as const,
-      data: Buffer.from(call.png).toString('base64'),
-    },
-  }
-  const message = await client.beta.messages.create(
-    {
-      model,
-      max_tokens: call.maxTokens,
-      system: call.system,
-      ...(call.schema && { output_config: { format: { type: 'json_schema', schema: call.schema.schema } } }),
-      messages: [{ role: 'user', content: [...(image ? [image] : []), { type: 'text', text: call.text }] }],
-    },
-    { signal: options.signal },
-  )
-  return messageAnswer(message)
-}
-
-async function askGpt(model: AiModelId, call: Call, apiKey: string, options: NoteAiOptions): Promise<Answer> {
-  const client = openAiClient({
-    apiKey,
-    apiBase: getConfig().openAiApiBase,
-    timeoutMs: TIMEOUT_MS,
-    fetch: options.fetch,
-  })
-  const image = call.png && { type: 'input_image' as const, image_url: dataUrl(call.png), detail: 'high' as const }
-  const response = await client.responses.create(
-    {
-      model,
-      max_output_tokens: call.maxTokens + GPT_REASONING_TOKENS,
-      instructions: call.system,
-      reasoning: { effort: 'low' },
-      store: false,
-      input: [{ role: 'user', content: [...(image ? [image] : []), { type: 'input_text', text: call.text }] }],
-      ...(call.schema && { text: { format: { type: 'json_schema', ...call.schema, strict: true } } }),
-    },
-    { signal: options.signal },
-  )
-  return responseAnswer(response)
-}
-
-type ChatParams = OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming
-type ChatPart = OpenAI.Chat.Completions.ChatCompletionContentPart
-
 /** Whether an endpoint answered 4xx because its model can't take an image. */
 const refusesImages = (error: unknown) =>
   error instanceof OpenAI.APIError &&
@@ -147,81 +51,13 @@ const refusesImages = (error: unknown) =>
   error.status < 500 &&
   /image|vision|multimodal/i.test(error.message)
 
-/**
- * The reader's endpoint, through the guarded fetch, to the strict schema when the call has one. One that can't follow
- * a schema is asked again for any JSON object, with the schema in the message. Its answer gets a quarter of its context.
- */
-async function askEndpoint(
-  endpoint: Pick<AiEndpoint, 'baseUrl' | 'model' | 'contextTokens'>,
-  call: Call,
-  apiKey: string | null,
-  options: NoteAiOptions,
-): Promise<Answer> {
-  const client = compatibleClient({ endpoint, apiKey, fetch: readerEndpointFetch() })
-  const userContent = (text: string): ChatPart[] | string =>
-    call.png
-      ? [
-          { type: 'image_url', image_url: { url: dataUrl(call.png) } },
-          { type: 'text', text },
-        ]
-      : text
-  const params: ChatParams = {
-    model: endpoint.model,
-    max_tokens: Math.min(call.maxTokens, Math.floor(endpoint.contextTokens / 4)),
-    messages: [
-      { role: 'system', content: call.system },
-      { role: 'user', content: userContent(call.text) },
-    ],
-    ...(call.schema && {
-      response_format: { type: 'json_schema', json_schema: { ...call.schema, strict: true } },
-    }),
-  }
-  const create = (sent: ChatParams) => client.chat.completions.create(sent, { signal: options.signal })
-  let completion: Awaited<ReturnType<typeof create>>
-  try {
-    completion = await create(params)
-  } catch (error) {
-    if (!call.schema || !refusesResponseFormat(error)) throw error
-    const schema = schemaInstruction(call.schema.schema)
-    completion = await create({
-      ...params,
-      messages: [
-        { role: 'system', content: call.system },
-        { role: 'user', content: userContent(`${call.text}\n\n${schema}`) },
-      ],
-      response_format: { type: 'json_object' },
-    })
-  }
-  return completionAnswer(completion)
-}
-
-const ERROR_CODES = { anthropic: askErrorCode, openai: openAiErrorCode, compatible: compatibleErrorCode }
-
-/** The model a target names: a listed model's id, or the endpoint's model name. */
-export const modelOf = (target: NoteAiTarget) =>
-  target.provider === 'compatible' ? target.endpoint.model : target.model
-
-/** Makes one call, mapping a provider's error as Ask does, or to no_vision for an endpoint that refuses images. */
-async function ask(
-  target: NoteAiTarget,
-  call: Call,
-  apiKey: string | null,
-  options: NoteAiOptions,
-): Promise<Answer | { error: NoteAiError }> {
-  try {
-    if (target.provider === 'compatible') return await askEndpoint(target.endpoint, call, apiKey, options)
-    if (apiKey === null) throw new Error(`No ${target.provider} key for notes`)
-    return target.provider === 'anthropic'
-      ? await askClaude(target.model, call, apiKey, options)
-      : await askGpt(target.model, call, apiKey, options)
-  } catch (error) {
-    if (target.provider === 'compatible' && call.png && refusesImages(error)) return { error: 'no_vision' }
-    const code = ERROR_CODES[target.provider](error) ?? 'failed'
-    if (code === 'failed' && !options.signal?.aborted)
-      logError('note ai', target.provider === 'compatible' ? endpointFailure(error) : error)
-    return { error: code }
-  }
-}
+/** Makes one call for a note, as `askOnce` does, or answers no_vision for an endpoint that refuses its image. */
+const ask = (target: NoteAiTarget, call: AiCall, apiKey: string | null, options: NoteAiOptions) =>
+  askOnce<'no_vision'>(target, call, apiKey, {
+    ...options,
+    log: 'note ai',
+    onError: (error) => (target.provider === 'compatible' && call.png && refusesImages(error) ? 'no_vision' : null),
+  })
 
 const NONE_SPENT: Spent = { inputTokens: 0, outputTokens: 0 }
 
@@ -256,7 +92,7 @@ export async function readPage(
   apiKey: string | null,
   options: NoteAiOptions = {},
 ): Promise<NoteAiResult<{ text: string }>> {
-  const call: Call = {
+  const call: AiCall = {
     system: NOTE_READ_PROMPT,
     text: NOTE_READ_MESSAGE,
     png,
@@ -324,7 +160,7 @@ export async function noteCards(
 ): Promise<NoteAiResult<{ cards: NoteCard[] }>> {
   const message = noteCardsMessage(texts, bookTitle)
   if (tooLongFor(target, message)) return { error: 'too_long', ...NONE_SPENT }
-  const call: Call = {
+  const call: AiCall = {
     system: NOTE_CARDS_PROMPT,
     text: message,
     schema: { name: 'note_cards', schema: NOTE_CARDS_SCHEMA },
