@@ -118,6 +118,8 @@ describe('openApiDocument', () => {
       METHODS.filter((method) => isRecord(item) && item[method] !== undefined).map((m) => `${m.toUpperCase()} ${path}`),
     )
     expect(operations.sort()).toEqual([
+      'DELETE /api/v1/shelves/{id}',
+      'DELETE /api/v1/shelves/{id}/books/{book}',
       'GET /api/tokens',
       'GET /api/v1/books',
       'GET /api/v1/books/{book}',
@@ -127,8 +129,13 @@ describe('openApiDocument', () => {
       'GET /api/v1/notes/{id}',
       'GET /api/v1/openapi.json',
       'GET /api/v1/progress',
+      'GET /api/v1/shelves',
+      'GET /api/v1/shelves/{id}',
+      'PATCH /api/v1/shelves/{id}',
       'POST /api/tokens',
       'POST /api/tokens/{id}',
+      'POST /api/v1/shelves',
+      'PUT /api/v1/shelves/{id}/books/{book}',
     ])
   })
 
@@ -160,6 +167,25 @@ describe('openApiDocument', () => {
     expect(at(operation('/api/v1/openapi.json', 'get'), 'security')).toEqual([])
   })
 
+  it('asks a write token for every change, and counts it against the writes', () => {
+    const paths = at(doc, 'paths')
+    const changes = Object.entries(isRecord(paths) ? paths : {}).flatMap(([path, item]) =>
+      path.startsWith('/api/v1/')
+        ? METHODS.filter((method) => method !== 'get' && at(item, method) !== undefined).map(
+            (method) => [`${method} ${path}`, at(item, method)] as const,
+          )
+        : [],
+    )
+    expect(changes.length).toBeGreaterThan(0)
+    for (const [name, change] of changes) {
+      expect(at(change, 'security'), name).toEqual([{ bearer: ['write'] }, { cookie: [] }])
+      expect(at(change, 'responses', '429', '$ref'), name).toBe('#/components/responses/WriteLimited')
+      const takesBody = at(change, 'requestBody') !== undefined
+      for (const status of ['413', '415']) expect(at(change, 'responses', status) !== undefined, name).toBe(takesBody)
+    }
+    expect(at(doc, 'info', 'description')).not.toMatch(/read-only/)
+  })
+
   it('answers 401 with a challenge, 403 insufficient_scope, and 429 limited with Retry-After', () => {
     const books = at(operation('/api/v1/books', 'get'), 'responses')
     expect(at(books, '401', '$ref')).toBe('#/components/responses/SignedOut')
@@ -179,10 +205,13 @@ describe('openApiDocument', () => {
     expect(at(answer, 'schema', '$ref')).toBe('#/components/schemas/ApiBookDetail')
     expect(at(doc, 'components', 'schemas', 'ApiBookDetail', 'required')).toContain('chapters')
     const schemas = at(doc, 'components', 'schemas')
-    const { ApiTokenCreateBody, ApiTokenRevokeBody, ...answers } = isRecord(schemas) ? schemas : {}
-    expect(closedObjects(answers)).toEqual([])
-    expect(at(ApiTokenCreateBody, 'additionalProperties')).toBe(false)
-    expect(at(ApiTokenRevokeBody, 'additionalProperties')).toBe(false)
+    const named = Object.entries(isRecord(schemas) ? schemas : {})
+    for (const [name, schema] of named) {
+      const options = at(schema, 'anyOf') ?? [schema]
+      const closed = name.endsWith('Body') && name !== 'ApiErrorBody' && name !== 'ApiTokenErrorBody'
+      expect(closedObjects(schema), name).toHaveLength(closed && Array.isArray(options) ? options.length : 0)
+    }
+    expect(at(schemas, 'ApiTokenCreateBody', 'additionalProperties')).toBe(false)
   })
 
   it('names only the refusals each endpoint gives', () => {

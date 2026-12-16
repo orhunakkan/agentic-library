@@ -39,6 +39,8 @@ export const WORD_LOOKUP_LIMIT: Limit = { max: 300, windowMs: 60 * MINUTE, block
 
 /** Reads of the public API (/api/v1/), by token or cookie, per reader. */
 export const API_READ_LIMIT: Limit = { max: 600, windowMs: 60 * MINUTE, blockMs: 0 }
+/** Writes through the public API, per reader: a count of their own, so an import of highlights doesn't use up reads. */
+export const API_WRITE_LIMIT: Limit = { max: 600, windowMs: 60 * MINUTE, blockMs: 0 }
 /** KOReader's progress sync: requests an hour for one e-reader key, about one every 6 seconds. */
 export const KOSYNC_LIMIT: Limit = { max: 600, windowMs: 60 * MINUTE, blockMs: 0 }
 /** KOReader's progress sync: failed sign-ins by one address and username in 10 minutes before a wrong key gets 429. */

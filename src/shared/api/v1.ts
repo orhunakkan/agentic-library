@@ -6,6 +6,8 @@ import { STROKE_WIDTHS } from '../notes/format.ts'
 import { MAX_PRESSURE } from '../notes/limits.ts'
 import { HIGHLIGHTER_COLORS, PEN_COLORS } from '../notes/palette.ts'
 import { PAGE_TEMPLATES } from '../notes/templates.ts'
+import { SHELF_NAME_MAX } from '../shelves/shelves.ts'
+import { SMART_AUTHOR_MAX, SMART_KINDS, SMART_STATUSES } from '../shelves/smart-rules.ts'
 
 /**
  * The shapes the public API answers under /api/v1/, and the token endpoints under /api/tokens/, as Zod schemas: the
@@ -13,8 +15,9 @@ import { PAGE_TEMPLATES } from '../notes/templates.ts'
  * answer with them. They are a contract with outside clients: a field may be added, but none is renamed, removed or
  * changed in meaning. A breaking change goes under /api/v2/.
  *
- * Each object is strict, so a test parsing an answer fails on a field the schema doesn't name: the document can't fall
- * behind the code. The published document drops that strictness, so a client keeps working when a field is added.
+ * Each answer is strict, so a test parsing an answer fails on a field the schema doesn't name: the document can't fall
+ * behind the code. The published document drops that strictness, so a client keeps working when a field is added. A
+ * request's body stays strict there too: the endpoints refuse a field they don't name.
  */
 
 const time = () => z.iso.datetime().describe('An ISO 8601 time in UTC.')
@@ -80,14 +83,23 @@ export const apiErrorSchema = z.enum([
   'insufficient_scope',
   'not_found',
   'invalid',
+  'conflict',
+  'duplicate',
+  'quota',
+  'passage_not_found',
+  'passage_ambiguous',
+  'unfetchable',
+  'no_article',
+  'article_too_large',
   'limited',
+  'busy',
   'unavailable',
   'failed',
 ])
 
 export type ApiError = z.infer<typeof apiErrorSchema>
 
-/** A refusal: every error answer has this body. */
+/** A refusal: every error answer has this body, some with more beside the code. */
 export const apiErrorBodySchema = z.strictObject({ error: apiErrorSchema })
 
 /** The refusal of a caller over the pacing limit, saying when to try again. */
@@ -95,6 +107,76 @@ export const apiLimitedSchema = z.strictObject({
   error: z.literal('limited'),
   retryAt: time().describe('When the next request is allowed, as the Retry-After header says in seconds.'),
 })
+
+/** The refusal of something past the most an account may have. */
+export const apiQuotaSchema = z.strictObject({
+  error: z.literal('quota'),
+  scope: z
+    .enum(['shelves', 'shelf_books', 'book', 'user', 'articles', 'pictures'])
+    .describe(
+      'What is full: the account’s shelves, the books on them, a book’s highlights, the account’s highlights, its articles, or its pictures.',
+    ),
+  max: z.int().min(1).describe('The most there may be.'),
+})
+
+/** A refusal the API's functions answer with, before it is a response. */
+export type ApiRefusal =
+  | { error: Exclude<ApiError, 'quota' | 'limited'> }
+  | z.infer<typeof apiQuotaSchema>
+  | z.infer<typeof apiLimitedSchema>
+
+export const apiDeletedSchema = z.strictObject({ deleted: z.literal(true) })
+
+/** A smart shelf's rules, as the app keeps them (`SmartRules`). */
+export const apiSmartRulesSchema = z
+  .strictObject({
+    statuses: z
+      .array(z.enum(SMART_STATUSES))
+      .min(1)
+      .optional()
+      .describe('Any of these reading statuses, each once; `none` is a book with no status.'),
+    kind: z.enum(SMART_KINDS).optional(),
+    author: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(`Words of the author’s name, at most ${SMART_AUTHOR_MAX} characters; case and accents don’t matter.`),
+    rating: z
+      .union([z.literal('unrated'), z.literal([1, 2, 3, 4, 5])])
+      .optional()
+      .describe('`unrated`, or rated at least this many stars.'),
+    audio: z.literal(true).optional().describe('Only books with audio.'),
+  })
+  .describe('Every rule given must hold. No rules at all pick nothing, and a request must give at least one.')
+
+const shelfName = () =>
+  z
+    .string()
+    .min(1)
+    .describe(`At most ${SHELF_NAME_MAX} characters. Spaces around it are trimmed. Two shelves can’t share a name.`)
+
+/** A shelf: a manual one holds the books put on it, a smart one those its rules pick now. */
+export const apiShelfSchema = z.strictObject({
+  id: z.uuid(),
+  name: z.string(),
+  kind: z.enum(['manual', 'smart']).describe('Fixed when the shelf is made.'),
+  books: z
+    .array(z.string())
+    .describe('Book slugs: what was put on a manual shelf, newest first, or what a smart shelf’s rules pick now.'),
+  rules: apiSmartRulesSchema.nullable().describe('A smart shelf’s rules, null for a manual one.'),
+})
+
+export type ApiShelf = z.infer<typeof apiShelfSchema>
+
+export const apiShelfCreateBodySchema = z.union([
+  z.strictObject({ name: shelfName(), book: z.string().optional().describe('A book to put on it, by its slug.') }),
+  z.strictObject({ name: shelfName(), rules: apiSmartRulesSchema }),
+])
+
+export const apiShelfChangeBodySchema = z.union([
+  z.strictObject({ name: shelfName() }),
+  z.strictObject({ rules: apiSmartRulesSchema }),
+])
 
 export const apiHighlightSchema = z.strictObject({
   id: z.uuid(),

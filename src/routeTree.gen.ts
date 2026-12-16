@@ -164,6 +164,7 @@ import { Route as ApiV1BooksIndexRouteImport } from './routes/api/v1/books/index
 import { Route as ApiV1BooksBookRouteImport } from './routes/api/v1/books/$book'
 import { Route as ApiV1NotesIndexRouteImport } from './routes/api/v1/notes/index'
 import { Route as ApiV1NotesIdRouteImport } from './routes/api/v1/notes/$id'
+import { Route as ApiV1ShelvesIndexRouteImport } from './routes/api/v1/shelves/index'
 import { Route as KoreaderSyncsProgressIndexRouteImport } from './routes/koreader/syncs/progress/index'
 import { Route as KoreaderSyncsProgressDocumentRouteImport } from './routes/koreader/syncs/progress/$document'
 import { Route as ReadBookPartChar123NChar125RouteImport } from './routes/read/$book/$part/{-$n}'
@@ -175,6 +176,8 @@ import { Route as AccountReposIdHighlightsIndexRouteImport } from './routes/acco
 import { Route as AccountReposIdHighlightsHighlightRouteImport } from './routes/account/repos/$id/highlights/$highlight'
 import { Route as AccountStatsYearYearIndexRouteImport } from './routes/account/stats/year/$year/index'
 import { Route as AccountStatsYearYearImageRouteImport } from './routes/account/stats/year/$year/image'
+import { Route as ApiV1ShelvesIdIndexRouteImport } from './routes/api/v1/shelves/$id/index'
+import { Route as ApiV1ShelvesIdBooksBookRouteImport } from './routes/api/v1/shelves/$id/books/$book'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -963,6 +966,11 @@ const ApiV1NotesIdRoute = ApiV1NotesIdRouteImport.update({
   path: '/api/v1/notes/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1ShelvesIndexRoute = ApiV1ShelvesIndexRouteImport.update({
+  id: '/api/v1/shelves/',
+  path: '/api/v1/shelves/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const KoreaderSyncsProgressIndexRoute =
   KoreaderSyncsProgressIndexRouteImport.update({
     id: '/koreader/syncs/progress/',
@@ -1027,6 +1035,16 @@ const AccountStatsYearYearImageRoute =
     path: '/account/stats/year/$year/image',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiV1ShelvesIdIndexRoute = ApiV1ShelvesIdIndexRouteImport.update({
+  id: '/api/v1/shelves/$id/',
+  path: '/api/v1/shelves/$id/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1ShelvesIdBooksBookRoute = ApiV1ShelvesIdBooksBookRouteImport.update({
+  id: '/api/v1/shelves/$id/books/$book',
+  path: '/api/v1/shelves/$id/books/$book',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -1186,6 +1204,7 @@ export interface FileRoutesByFullPath {
   '/account/shelves/$id/': typeof AccountShelvesIdIndexRoute
   '/api/v1/books/': typeof ApiV1BooksIndexRoute
   '/api/v1/notes/': typeof ApiV1NotesIndexRoute
+  '/api/v1/shelves/': typeof ApiV1ShelvesIndexRoute
   '/koreader/syncs/progress/': typeof KoreaderSyncsProgressIndexRoute
   '/account/books/$id/audio/$n': typeof AccountBooksIdAudioNRoute
   '/account/books/$id/audio/finish': typeof AccountBooksIdAudioFinishRoute
@@ -1195,6 +1214,8 @@ export interface FileRoutesByFullPath {
   '/account/stats/year/$year/image': typeof AccountStatsYearYearImageRoute
   '/account/repos/$id/highlights/': typeof AccountReposIdHighlightsIndexRoute
   '/account/stats/year/$year/': typeof AccountStatsYearYearIndexRoute
+  '/api/v1/shelves/$id/': typeof ApiV1ShelvesIdIndexRoute
+  '/api/v1/shelves/$id/books/$book': typeof ApiV1ShelvesIdBooksBookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -1354,6 +1375,7 @@ export interface FileRoutesByTo {
   '/account/shelves/$id': typeof AccountShelvesIdIndexRoute
   '/api/v1/books': typeof ApiV1BooksIndexRoute
   '/api/v1/notes': typeof ApiV1NotesIndexRoute
+  '/api/v1/shelves': typeof ApiV1ShelvesIndexRoute
   '/koreader/syncs/progress': typeof KoreaderSyncsProgressIndexRoute
   '/account/books/$id/audio/$n': typeof AccountBooksIdAudioNRoute
   '/account/books/$id/audio/finish': typeof AccountBooksIdAudioFinishRoute
@@ -1363,6 +1385,8 @@ export interface FileRoutesByTo {
   '/account/stats/year/$year/image': typeof AccountStatsYearYearImageRoute
   '/account/repos/$id/highlights': typeof AccountReposIdHighlightsIndexRoute
   '/account/stats/year/$year': typeof AccountStatsYearYearIndexRoute
+  '/api/v1/shelves/$id': typeof ApiV1ShelvesIdIndexRoute
+  '/api/v1/shelves/$id/books/$book': typeof ApiV1ShelvesIdBooksBookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -1523,6 +1547,7 @@ export interface FileRoutesById {
   '/account/shelves/$id/': typeof AccountShelvesIdIndexRoute
   '/api/v1/books/': typeof ApiV1BooksIndexRoute
   '/api/v1/notes/': typeof ApiV1NotesIndexRoute
+  '/api/v1/shelves/': typeof ApiV1ShelvesIndexRoute
   '/koreader/syncs/progress/': typeof KoreaderSyncsProgressIndexRoute
   '/account/books/$id/audio/$n': typeof AccountBooksIdAudioNRoute
   '/account/books/$id/audio/finish': typeof AccountBooksIdAudioFinishRoute
@@ -1532,6 +1557,8 @@ export interface FileRoutesById {
   '/account/stats/year/$year/image': typeof AccountStatsYearYearImageRoute
   '/account/repos/$id/highlights/': typeof AccountReposIdHighlightsIndexRoute
   '/account/stats/year/$year/': typeof AccountStatsYearYearIndexRoute
+  '/api/v1/shelves/$id/': typeof ApiV1ShelvesIdIndexRoute
+  '/api/v1/shelves/$id/books/$book': typeof ApiV1ShelvesIdBooksBookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -1693,6 +1720,7 @@ export interface FileRouteTypes {
     | '/account/shelves/$id/'
     | '/api/v1/books/'
     | '/api/v1/notes/'
+    | '/api/v1/shelves/'
     | '/koreader/syncs/progress/'
     | '/account/books/$id/audio/$n'
     | '/account/books/$id/audio/finish'
@@ -1702,6 +1730,8 @@ export interface FileRouteTypes {
     | '/account/stats/year/$year/image'
     | '/account/repos/$id/highlights/'
     | '/account/stats/year/$year/'
+    | '/api/v1/shelves/$id/'
+    | '/api/v1/shelves/$id/books/$book'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -1861,6 +1891,7 @@ export interface FileRouteTypes {
     | '/account/shelves/$id'
     | '/api/v1/books'
     | '/api/v1/notes'
+    | '/api/v1/shelves'
     | '/koreader/syncs/progress'
     | '/account/books/$id/audio/$n'
     | '/account/books/$id/audio/finish'
@@ -1870,6 +1901,8 @@ export interface FileRouteTypes {
     | '/account/stats/year/$year/image'
     | '/account/repos/$id/highlights'
     | '/account/stats/year/$year'
+    | '/api/v1/shelves/$id'
+    | '/api/v1/shelves/$id/books/$book'
   id:
     | '__root__'
     | '/'
@@ -2029,6 +2062,7 @@ export interface FileRouteTypes {
     | '/account/shelves/$id/'
     | '/api/v1/books/'
     | '/api/v1/notes/'
+    | '/api/v1/shelves/'
     | '/koreader/syncs/progress/'
     | '/account/books/$id/audio/$n'
     | '/account/books/$id/audio/finish'
@@ -2038,6 +2072,8 @@ export interface FileRouteTypes {
     | '/account/stats/year/$year/image'
     | '/account/repos/$id/highlights/'
     | '/account/stats/year/$year/'
+    | '/api/v1/shelves/$id/'
+    | '/api/v1/shelves/$id/books/$book'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -2198,6 +2234,7 @@ export interface RootRouteChildren {
   AccountShelvesIdIndexRoute: typeof AccountShelvesIdIndexRoute
   ApiV1BooksIndexRoute: typeof ApiV1BooksIndexRoute
   ApiV1NotesIndexRoute: typeof ApiV1NotesIndexRoute
+  ApiV1ShelvesIndexRoute: typeof ApiV1ShelvesIndexRoute
   KoreaderSyncsProgressIndexRoute: typeof KoreaderSyncsProgressIndexRoute
   AccountBooksIdAudioNRoute: typeof AccountBooksIdAudioNRoute
   AccountBooksIdAudioFinishRoute: typeof AccountBooksIdAudioFinishRoute
@@ -2207,6 +2244,8 @@ export interface RootRouteChildren {
   AccountStatsYearYearImageRoute: typeof AccountStatsYearYearImageRoute
   AccountReposIdHighlightsIndexRoute: typeof AccountReposIdHighlightsIndexRoute
   AccountStatsYearYearIndexRoute: typeof AccountStatsYearYearIndexRoute
+  ApiV1ShelvesIdIndexRoute: typeof ApiV1ShelvesIdIndexRoute
+  ApiV1ShelvesIdBooksBookRoute: typeof ApiV1ShelvesIdBooksBookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -3296,6 +3335,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1NotesIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/shelves/': {
+      id: '/api/v1/shelves/'
+      path: '/api/v1/shelves'
+      fullPath: '/api/v1/shelves/'
+      preLoaderRoute: typeof ApiV1ShelvesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/koreader/syncs/progress/': {
       id: '/koreader/syncs/progress/'
       path: '/koreader/syncs/progress'
@@ -3371,6 +3417,20 @@ declare module '@tanstack/react-router' {
       path: '/account/stats/year/$year/image'
       fullPath: '/account/stats/year/$year/image'
       preLoaderRoute: typeof AccountStatsYearYearImageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/shelves/$id/': {
+      id: '/api/v1/shelves/$id/'
+      path: '/api/v1/shelves/$id'
+      fullPath: '/api/v1/shelves/$id/'
+      preLoaderRoute: typeof ApiV1ShelvesIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/shelves/$id/books/$book': {
+      id: '/api/v1/shelves/$id/books/$book'
+      path: '/api/v1/shelves/$id/books/$book'
+      fullPath: '/api/v1/shelves/$id/books/$book'
+      preLoaderRoute: typeof ApiV1ShelvesIdBooksBookRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -3534,6 +3594,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountShelvesIdIndexRoute: AccountShelvesIdIndexRoute,
   ApiV1BooksIndexRoute: ApiV1BooksIndexRoute,
   ApiV1NotesIndexRoute: ApiV1NotesIndexRoute,
+  ApiV1ShelvesIndexRoute: ApiV1ShelvesIndexRoute,
   KoreaderSyncsProgressIndexRoute: KoreaderSyncsProgressIndexRoute,
   AccountBooksIdAudioNRoute: AccountBooksIdAudioNRoute,
   AccountBooksIdAudioFinishRoute: AccountBooksIdAudioFinishRoute,
@@ -3544,6 +3605,8 @@ const rootRouteChildren: RootRouteChildren = {
   AccountStatsYearYearImageRoute: AccountStatsYearYearImageRoute,
   AccountReposIdHighlightsIndexRoute: AccountReposIdHighlightsIndexRoute,
   AccountStatsYearYearIndexRoute: AccountStatsYearYearIndexRoute,
+  ApiV1ShelvesIdIndexRoute: ApiV1ShelvesIdIndexRoute,
+  ApiV1ShelvesIdBooksBookRoute: ApiV1ShelvesIdBooksBookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

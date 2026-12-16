@@ -27,6 +27,9 @@ export interface SmartRules {
   audio?: true
 }
 
+/** What the rules look at in a book itself, beside its marks. */
+export type RuleBook = Pick<ShelfBook, 'slug' | 'author' | 'hasAudio'>
+
 /** What the library page knows of each book beyond its card, looked up by slug. */
 export interface BookMarks {
   status: (slug: string) => ReadingStatus | null
@@ -86,7 +89,7 @@ export function parseSmartRules(value: unknown): SmartRules | null {
 export const hasRule = (rules: SmartRules) => KEYS.some((key) => rules[key] !== undefined)
 
 /** Whether a book meets every one of the rules. No rules at all match nothing. */
-export function matchesRules(book: ShelfBook, rules: SmartRules, marks: BookMarks): boolean {
+export function matchesRules(book: RuleBook, rules: SmartRules, marks: BookMarks): boolean {
   if (!hasRule(rules)) return false
   if (rules.statuses && !rules.statuses.includes(marks.status(book.slug) ?? 'none')) return false
   if (rules.kind && marks.isArticle(book.slug) !== (rules.kind === 'article')) return false

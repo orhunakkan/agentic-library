@@ -2,6 +2,7 @@ import '@tanstack/react-start/server-only'
 import type { Db, Pool } from './db.ts'
 import {
   API_READ_LIMIT,
+  API_WRITE_LIMIT,
   ARTICLE_FETCH_LIMIT,
   ARTICLE_PICTURE_LIMIT,
   GUTENBERG_FILE_LIMIT,
@@ -24,6 +25,8 @@ import {
 export const PACERS = {
   /** Public API and OPDS reads, by reader. */
   'api-read': API_READ_LIMIT,
+  /** Public API writes, by reader. */
+  'api-write': API_WRITE_LIMIT,
   /** Quote card images, by reader. */
   'quote-card': QUOTE_CARD_LIMIT,
   /** KOReader progress sync requests, by e-reader key. */

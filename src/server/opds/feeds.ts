@@ -1,6 +1,5 @@
 import '@tanstack/react-start/server-only'
 import { privateBookHref, privateBookSlug } from '../../shared/content/book-slug.ts'
-import { myArticles, myShelf } from '../../shared/content/private-book.ts'
 import {
   acquisitionFeed,
   type BookEntry,
@@ -9,13 +8,11 @@ import {
   OPDS_NAVIGATION,
   pageOf,
 } from '../../shared/opds/atom.ts'
-import { matchesRules, type SmartRules } from '../../shared/shelves/smart-rules.ts'
 import { isUuid } from '../../shared/uuid.ts'
 import { coverTypes } from '../book-details/store.ts'
 import { getConfig } from '../config.ts'
 import type { Db } from '../db.ts'
-import { ratingsByBook } from '../ratings/store.ts'
-import { libraryStatuses } from '../reading-status/read.ts'
+import { smartShelfPicker } from '../shelves/smart-books.ts'
 import { listShelves, type ShelfRow } from '../shelves/store.ts'
 import { listArticles, listBooks } from '../user-books.ts'
 import { type OpdsContext, opdsNotFound, opdsRequest } from './gate.ts'
@@ -104,25 +101,21 @@ function bookFeed(
  * books a smart shelf's rules pick, as the library page picks them. Catalogue books and audiobooks are left out.
  */
 async function shelfEntries(db: Db, userId: number) {
-  const [own, statuses, stars] = await Promise.all([
-    ownEntries(db, userId),
-    libraryStatuses(db, userId),
-    ratingsByBook(db, userId),
+  const own = await ownEntries(db, userId)
+  const ruleBook = (isArticle: boolean) => (entry: BookEntry) => ({
+    slug: privateBookSlug(entry.id),
+    author: entry.author,
+    hasAudio: false,
+    isArticle,
+    entry,
+  })
+  const pick = await smartShelfPicker(db, userId, [
+    ...own.books.map(ruleBook(false)),
+    ...own.articles.map(ruleBook(true)),
   ])
   const byId = new Map([...own.books, ...own.articles].map((entry) => [entry.id, entry]))
-  const bySlug = new Map([...byId.values()].map((entry) => [privateBookSlug(entry.id), entry]))
-  const articleSlugs = new Set(own.articles.map((a) => privateBookSlug(a.id)))
-  const card = ({ id, title, author }: BookEntry) => ({ id, title, author, cover: null })
-  const shelfBooks = [...myShelf(own.books.map(card)).books, ...myArticles(own.articles.map(card)).books]
-  const marks = {
-    status: (slug: string) => statuses[slug] ?? null,
-    stars: (slug: string) => stars[slug] ?? null,
-    isArticle: (slug: string) => articleSlugs.has(slug),
-  }
-  const smart = (rules: SmartRules) =>
-    shelfBooks.filter((book) => matchesRules(book, rules, marks)).flatMap((book) => bySlug.get(book.slug) ?? [])
   return (shelf: ShelfRow): BookEntry[] => {
-    if (shelf.rules) return smart(shelf.rules)
+    if (shelf.rules) return pick(shelf.rules).map((book) => book.entry)
     return shelf.books.flatMap((ref) => (ref.userBookId === null ? [] : (byId.get(ref.userBookId) ?? [])))
   }
 }

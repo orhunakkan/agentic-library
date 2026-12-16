@@ -10,6 +10,7 @@ import { highlightCounts } from '../../highlights/feed.ts'
 import { listFinished } from '../../reading-status/store.ts'
 import { listRemoved } from '../../removed-books/store.ts'
 import { catalogueBooks } from '../../repository.ts'
+import type { SmartShelfBook } from '../../shelves/smart-books.ts'
 import { readingPlaces } from '../../sync/read.ts'
 import { listReading } from '../../sync/store.ts'
 import { listArticles, listBooks } from '../../user-books.ts'
@@ -71,6 +72,13 @@ async function catalogueEntries(exclusions: ReadonlySet<string>): Promise<Entry[
     }))
 }
 
+/** The books the list answers: the reader's own, then the catalogue's they haven't removed. */
+async function listedEntries(db: Db, userId: number): Promise<Entry[]> {
+  const exclusions = new Set(await listRemoved(db, userId))
+  const [mine, catalogue] = await Promise.all([mineEntries(db, userId), catalogueEntries(exclusions)])
+  return [...mine, ...catalogue]
+}
+
 /** Adds each book's place, when it was finished, and its highlight and card counts. */
 async function withProgress(db: Db, userId: number, entries: readonly Entry[]): Promise<ApiBook[]> {
   const wanted = new Set(entries.map((entry) => entry.book))
@@ -98,9 +106,18 @@ async function withProgress(db: Db, userId: number, entries: readonly Entry[]): 
  * removed. Not paged, since a reader's own books are bounded by their storage; `next` is always null.
  */
 export async function booksData(db: Db, userId: number): Promise<ApiPage<ApiBook>> {
-  const exclusions = new Set(await listRemoved(db, userId))
-  const [mine, catalogue] = await Promise.all([mineEntries(db, userId), catalogueEntries(exclusions)])
-  return { items: await withProgress(db, userId, [...mine, ...catalogue]), next: null }
+  return { items: await withProgress(db, userId, await listedEntries(db, userId)), next: null }
+}
+
+/** Every book the list answers, in its order, as a smart shelf's rules look at them. */
+export async function listedRuleBooks(db: Db, userId: number): Promise<SmartShelfBook[]> {
+  const [entries, catalogue] = await Promise.all([listedEntries(db, userId), catalogueBooks()])
+  return entries.map(({ book, author, kind }) => ({
+    slug: book,
+    author,
+    isArticle: kind === 'article',
+    hasAudio: kind === 'audiobook' || catalogue.get(book)?.audioDurationMs !== undefined,
+  }))
 }
 
 /**

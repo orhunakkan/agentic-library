@@ -5,6 +5,7 @@ import {
   apiBookSchema,
   apiCardSchema,
   apiChapterSchema,
+  apiDeletedSchema,
   apiErrorBodySchema,
   apiErrorSchema,
   apiHighlightSchema,
@@ -15,6 +16,11 @@ import {
   apiPage,
   apiPlaceSchema,
   apiProgressSchema,
+  apiQuotaSchema,
+  apiShelfChangeBodySchema,
+  apiShelfCreateBodySchema,
+  apiShelfSchema,
+  apiSmartRulesSchema,
   apiStrokeSchema,
   apiTokenCreatedSchema,
   apiTokenErrorBodySchema,
@@ -37,8 +43,9 @@ import {
 import { MAX_ACCESS_TOKENS } from '../../access-tokens/store.ts'
 import { sessionCookieName } from '../../auth.ts'
 import { getConfig } from '../../config.ts'
-import { API_READ_LIMIT } from '../../rate-limit.ts'
+import { API_READ_LIMIT, API_WRITE_LIMIT } from '../../rate-limit.ts'
 import { DEFAULT_LIMIT, MAX_LIMIT } from './query.ts'
+import { MAX_SHELF_BYTES } from './shelves.ts'
 
 /**
  * The OpenAPI 3.1 document for the public API under /api/v1/ and the token endpoints under /api/tokens/, built from
@@ -95,9 +102,16 @@ export const OPENAPI_SCHEMAS: Record<string, z.ZodType> = {
   ApiStroke: apiStrokeSchema,
   ApiNotePage: apiNotePageSchema,
   ApiNoteDetail: apiNoteDetailSchema,
+  ApiSmartRules: apiSmartRulesSchema,
+  ApiShelf: apiShelfSchema,
+  ApiShelfList: apiPage(apiShelfSchema),
+  ApiShelfCreateBody: apiShelfCreateBodySchema,
+  ApiShelfChangeBody: apiShelfChangeBodySchema,
+  ApiDeleted: apiDeletedSchema,
   ApiError: apiErrorSchema,
   ApiErrorBody: apiErrorBodySchema,
   ApiLimited: apiLimitedSchema,
+  ApiQuota: apiQuotaSchema,
   ApiTokenScope: apiTokenScopeSchema,
   ApiToken: apiTokenSchema,
   ApiTokenList: apiTokenListSchema,
@@ -111,7 +125,12 @@ export const OPENAPI_SCHEMAS: Record<string, z.ZodType> = {
 }
 
 /** The bodies the endpoints read, which refuse a field they don't name, so the document keeps them closed. */
-const REQUEST_BODIES: ReadonlySet<object> = new Set([tokenCreateBodySchema, tokenRevokeBodySchema])
+const REQUEST_BODIES: ReadonlySet<object> = new Set([
+  tokenCreateBodySchema,
+  tokenRevokeBodySchema,
+  ...apiShelfCreateBodySchema.options,
+  ...apiShelfChangeBodySchema.options,
+])
 
 /**
  * The schemas as JSON Schema, each referring to the others by `$ref`. Answers are left open: the schemas are strict so
@@ -141,12 +160,28 @@ const json = (schema: string) => ({ 'application/json': { schema: ref('schemas',
 
 const answer = (description: string, schema: string) => ({ description, content: json(schema) })
 
+/** An answer whose body is any one of `schemas`, as a refusal whose code decides what else it says. */
+const anyAnswer = (description: string, schemas: readonly string[]) => ({
+  description,
+  content: { 'application/json': { schema: { anyOf: schemas.map((name) => ref('schemas', name)) } } },
+})
+
 const CHALLENGE = {
   description: '`Bearer`, with `error="invalid_token"` when a token was sent but has ended or was never made.',
   schema: { type: 'string' },
 }
 
 const PLAIN_FORBIDDEN = { schema: { type: 'string', const: 'Forbidden' } }
+
+const limited = (description: string, what: 'read' | 'write') => ({
+  ...answer(description, 'ApiLimited'),
+  headers: {
+    'Retry-After': {
+      description: `Seconds until the next ${what} is allowed.`,
+      schema: { type: 'integer', minimum: 1 },
+    },
+  },
+})
 
 const RESPONSES = {
   Invalid: answer(
@@ -169,23 +204,23 @@ const RESPONSES = {
     },
   },
   NotFound: answer('Not the caller’s, or not there: `not_found`.', 'ApiErrorBody'),
-  Limited: {
-    ...answer(
-      `Over the pacing limit of ${API_READ_LIMIT.max} reads an hour per account, by token and cookie together: \`limited\`.`,
-      'ApiLimited',
-    ),
-    headers: {
-      'Retry-After': {
-        description: 'Seconds until the next read is allowed.',
-        schema: { type: 'integer', minimum: 1 },
-      },
-    },
-  },
+  Limited: limited(
+    `Over the pacing limit of ${API_READ_LIMIT.max} reads an hour per account, by token and cookie together: \`limited\`.`,
+    'read',
+  ),
+  WriteLimited: limited(
+    `Over the pacing limit of ${API_WRITE_LIMIT.max} writes an hour per account, by token and cookie together, counted apart from reads: \`limited\`.`,
+    'write',
+  ),
+  NotJson: answer('A body that isn’t `application/json`: `invalid`.', 'ApiErrorBody'),
   Failed: answer('The server failed: `failed`.', 'ApiErrorBody'),
 }
 
 /** Every read takes a token of `read` scope or more, or the session cookie. */
 const READ_SECURITY = [{ bearer: ['read'] }, { cookie: [] }]
+
+/** Every write takes a token of `write` scope, or the session cookie from Folio’s own pages. */
+const WRITE_SECURITY = [{ bearer: ['write'] }, { cookie: [] }]
 
 const query = (name: string, description: string, schema: Json) => ({ name, in: 'query', description, schema })
 
@@ -229,6 +264,53 @@ function read(
     },
   }
 }
+
+interface WriteSpec {
+  parameters?: Json[]
+  /** The schema of its body and the most bytes it may be; left out for a write that takes none. */
+  body?: { schema: string; maxBytes: number; invalid: string }
+  /** What it answers, by status. */
+  answers: Record<number, Json>
+  /** The refusals it adds to those every write shares, by status. */
+  refusals?: Record<number, Json>
+}
+
+/** One write: its body and answers, then the refusals every write shares, and the ones it adds. */
+function write(operationId: string, summary: string, { parameters, body, answers, refusals }: WriteSpec): Json {
+  return {
+    operationId,
+    summary,
+    security: WRITE_SECURITY,
+    ...(parameters ? { parameters } : {}),
+    ...(body ? { requestBody: { required: true, content: json(body.schema) } } : {}),
+    responses: {
+      ...answers,
+      ...(body
+        ? {
+            400: answer(`${body.invalid}: \`invalid\`.`, 'ApiErrorBody'),
+            413: answer(`A body over ${body.maxBytes / 1024} KB: \`invalid\`.`, 'ApiErrorBody'),
+            415: ref('responses', 'NotJson'),
+          }
+        : {}),
+      401: ref('responses', 'SignedOut'),
+      403: ref('responses', 'InsufficientScope'),
+      429: ref('responses', 'WriteLimited'),
+      500: ref('responses', 'Failed'),
+      ...refusals,
+    },
+  }
+}
+
+const SHELF_PATH = path('id', 'The shelf’s id.', { type: 'string', format: 'uuid' })
+
+const SHELF_BOOK_WRITE = {
+  parameters: [SHELF_PATH, path('book', 'The book’s slug.')],
+  answers: { 200: answer('The shelf as it is now.', 'ApiShelf') },
+}
+
+const NOT_FOUND = ref('responses', 'NotFound')
+
+const SMART_SHELF = answer('A smart shelf, which its rules fill: `invalid`.', 'ApiErrorBody')
 
 const tokenRefusal = (description: string) => answer(description, 'ApiTokenErrorBody')
 
@@ -309,6 +391,63 @@ function paths(): Json {
         notFound: true,
       }),
     },
+    '/api/v1/shelves': {
+      get: read(
+        'listShelves',
+        'The reader’s shelves by name, each with its books. Not paged: `next` is always null.',
+        'ApiShelfList',
+      ),
+      post: write('createShelf', 'Makes a manual shelf, with a book on it when one is named, or a smart one.', {
+        body: {
+          schema: 'ApiShelfCreateBody',
+          maxBytes: MAX_SHELF_BYTES,
+          invalid: 'A name or rules that can’t be used, or a field the body doesn’t take',
+        },
+        answers: { 201: answer('The new shelf.', 'ApiShelf') },
+        refusals: {
+          404: NOT_FOUND,
+          409: anyAnswer(
+            'A name another shelf has: `duplicate`. Or the most shelves, or books on shelves, an account may have: `quota`.',
+            ['ApiErrorBody', 'ApiQuota'],
+          ),
+        },
+      }),
+    },
+    '/api/v1/shelves/{id}': {
+      get: read('getShelf', 'One shelf, with its books.', 'ApiShelf', { parameters: [SHELF_PATH], notFound: true }),
+      patch: write('changeShelf', 'Renames a shelf, or gives a smart shelf other rules.', {
+        parameters: [SHELF_PATH],
+        body: {
+          schema: 'ApiShelfChangeBody',
+          maxBytes: MAX_SHELF_BYTES,
+          invalid: 'A name or rules that can’t be used, rules for a manual shelf, or a field the body doesn’t take',
+        },
+        answers: { 200: answer('The shelf as it is now.', 'ApiShelf') },
+        refusals: {
+          404: NOT_FOUND,
+          409: answer('A name another shelf has: `duplicate`.', 'ApiErrorBody'),
+        },
+      }),
+      delete: write('deleteShelf', 'Deletes a shelf. The books on it stay in the library.', {
+        parameters: [SHELF_PATH],
+        answers: { 200: answer('The shelf is deleted.', 'ApiDeleted') },
+        refusals: { 404: NOT_FOUND },
+      }),
+    },
+    '/api/v1/shelves/{id}/books/{book}': {
+      put: write('putShelfBook', 'Puts a book on a manual shelf. A book already there stays, once.', {
+        ...SHELF_BOOK_WRITE,
+        refusals: {
+          400: SMART_SHELF,
+          404: NOT_FOUND,
+          409: answer('The most books an account may have on its shelves: `quota`.', 'ApiQuota'),
+        },
+      }),
+      delete: write('removeShelfBook', 'Takes a book off a manual shelf. One that isn’t there changes nothing.', {
+        ...SHELF_BOOK_WRITE,
+        refusals: { 400: SMART_SHELF, 404: NOT_FOUND },
+      }),
+    },
     '/api/v1/openapi.json': {
       get: {
         operationId: 'getOpenApi',
@@ -384,7 +523,7 @@ export function openApiDocument(): Json {
       title: 'Folio API',
       version: '1',
       description:
-        'A read-only JSON API for one account: the books, reading progress, highlights, handwritten notes and flashcards of whoever the token belongs to. Links in answers are absolute. Fields may be added to an answer, but none is renamed, removed or given a new meaning; a breaking change gets /api/v2/.',
+        'A JSON API for one account: the books, reading progress, highlights, shelves, handwritten notes and flashcards of whoever the token belongs to. A token of `read` scope reads them; one of `write` scope also makes and changes shelves. Links in answers are absolute. Fields may be added to an answer, but none is renamed, removed or given a new meaning; a breaking change gets /api/v2/.',
     },
     servers: [{ url: appOrigin }],
     paths: paths(),

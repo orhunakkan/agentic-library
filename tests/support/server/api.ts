@@ -50,6 +50,29 @@ export function get(path: string, { bearer, cookie }: { bearer?: string; cookie?
   return new Request(`${origin}${path}`, { headers })
 }
 
+export interface SendOptions {
+  bearer?: string
+  cookie?: string
+  /** The `Origin` a browser would send; none when left out, as a script sends none. */
+  from?: string
+  /** Sent as JSON; no body at all when left out. */
+  body?: unknown
+}
+
+/** A write to `path` on the app, with a JSON body when one is given. */
+export function send(method: string, path: string, { bearer, cookie, from, body }: SendOptions = {}): Request {
+  const headers: Record<string, string> = {}
+  if (bearer) headers.authorization = `Bearer ${bearer}`
+  if (cookie) headers.cookie = cookie
+  if (from) headers.origin = from
+  if (body !== undefined) headers['content-type'] = 'application/json'
+  return new Request(`${origin}${path}`, {
+    method,
+    headers,
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+}
+
 /** A response's status and JSON body. */
 export async function read(response: Response): Promise<[number, unknown]> {
   return [response.status, await response.json()]

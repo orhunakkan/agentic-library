@@ -25,6 +25,12 @@ import {
 } from './store.ts'
 import { type Catalogue, toShelfView, toShelfViews } from './view.ts'
 
+/**
+ * These three addresses are the app's own, and answer a write token too, as they did before the public API had shelves.
+ * New scripts use /api/v1/shelves (`../api/v1/shelves.ts`), which the OpenAPI document describes; these stay as they are
+ * for the app and for older scripts.
+ */
+
 const MAX_BODY_BYTES = 2 * 1024
 
 const shelves = signedInEndpoints<ShelfErrorCode, ShelfErrorAnswer>({
@@ -39,7 +45,8 @@ const LIMIT_BOOKS = () => fail(409, 'quota', { scope: 'shelf_books', max: MAX_SH
 
 const shelfId = (id: string) => () => (isUuid(id) ? undefined : fail(404, 'not_found'))
 
-function bookFor(slug: string, slugs: Catalogue): BookRef | null {
+/** The book a slug names, or null for a catalogue book that isn't in the catalogue. */
+export function bookFor(slug: string, slugs: Catalogue): BookRef | null {
   const ref = refFor(slug)
   return ref.slug !== null && !slugs.has(ref.slug) ? null : ref
 }

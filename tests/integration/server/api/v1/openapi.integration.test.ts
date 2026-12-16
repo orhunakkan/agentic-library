@@ -4,7 +4,6 @@ import { handleBook, handleBooks } from '~/server/api/v1/books'
 import { handleCards } from '~/server/api/v1/cards'
 import { handleHighlights } from '~/server/api/v1/highlights'
 import { handleNote, handleNotes } from '~/server/api/v1/notes'
-import { OPENAPI_SCHEMAS, openApiDocument } from '~/server/api/v1/openapi'
 import { handleProgress } from '~/server/api/v1/progress'
 import { refFor } from '~/server/books/ref'
 import { closeDb, getDb } from '~/server/db'
@@ -17,6 +16,7 @@ import type { NotePage } from '~/shared/notes/format'
 import { apiReader, get, origin } from '../../../../support/server/api'
 import { readyAudiobook, readyEbook } from '../../../../support/server/audiobooks'
 import { it, raw } from '../../../../support/server/db-test'
+import { at, parsed } from '../../../../support/server/openapi'
 import { fillPace } from '../../../../support/server/pace'
 import { turnOnTwoStep } from '../../../../support/server/two-step'
 
@@ -33,30 +33,6 @@ afterAll(async () => {
 const PASSWORD = 'a long enough passphrase for tests'
 const CHEAP = { memory: 1024, passes: 1, parallelism: 1 }
 const AT = Date.parse('2026-11-30T10:00:00Z')
-
-const doc = openApiDocument()
-
-const at = (value: unknown, ...keys: string[]): unknown =>
-  keys.reduce<unknown>(
-    (node, key) => (typeof node === 'object' && node !== null ? (node as Record<string, unknown>)[key] : undefined),
-    value,
-  )
-
-/** The node a `$ref` points at, or the node itself when it isn't one. */
-const resolved = (node: unknown): unknown => {
-  const ref = at(node, '$ref')
-  return typeof ref === 'string' ? at(doc, ...ref.slice(2).split('/')) : node
-}
-
-/** Parses `response`'s body with the schema the document names for its path, method and status. */
-async function parsed(path: string, method: 'get' | 'post', response: Response): Promise<unknown> {
-  const described = resolved(at(doc, 'paths', path, method, 'responses', String(response.status)))
-  const ref = at(described, 'content', 'application/json', 'schema', '$ref')
-  expect(ref, `${method} ${path} ${response.status} names no schema`).toEqual(expect.any(String))
-  const schema = OPENAPI_SCHEMAS[String(ref).split('/').at(-1) ?? '']
-  expect(schema, String(ref)).toBeDefined()
-  return schema?.parse(await response.json())
-}
 
 const PAGE: NotePage = {
   version: 1,
