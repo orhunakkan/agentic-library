@@ -778,17 +778,20 @@ function pageBand() {
   return { top: article.top, bottom: article.bottom, viewBottom: Math.min(window.innerHeight, bar.top) }
 }
 
-/** Waits for a smooth scroll to come to rest, and answers where the window stopped. */
+/** How many frames in a row the window has to stay put to count as at rest. */
+const STILL_FRAMES = 10
+
+/**
+ * Waits for a smooth scroll to come to rest, and answers where the window stopped. It counts frames, not time: on a busy
+ * machine a scroll can start late, and two equal readings a moment apart may both come before it does.
+ */
 async function settledScroll(): Promise<number> {
-  let last = Number.NaN
-  await expect
-    .poll(() => {
-      const now = window.scrollY
-      const still = now === last
-      last = now
-      return still
-    })
-    .toBe(true)
+  let last = window.scrollY
+  for (let still = 0; still < STILL_FRAMES; ) {
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+    still = window.scrollY === last ? still + 1 : 0
+    last = window.scrollY
+  }
   return last
 }
 
