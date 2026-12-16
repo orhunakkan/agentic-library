@@ -754,10 +754,13 @@ describe('PageCanvas cropped in a book’s text', () => {
     ])
   })
 
-  it('ends a palm’s erasing as the pen takes over', async () => {
-    const { onErase } = await mountCropped({ fingers: true, mode: { kind: 'erase' } })
+  it('drops what a palm was erasing as the pen takes over', async () => {
+    const onEraseDropped = vi.fn()
+    const { onErase } = await mountCropped({ fingers: true, mode: { kind: 'erase' }, onEraseDropped })
     send('pointerdown', 'touch', 300, 150)
+    expect(onEraseDropped).not.toHaveBeenCalled()
     send('pointerdown', 'pen', 100, 50)
-    expect(onErase.mock.calls).toEqual([[[1200, 600]], [null], [[400, 200]]])
+    expect(onEraseDropped).toHaveBeenCalledTimes(1)
+    expect(onErase.mock.calls).toEqual([[[1200, 600]], [[400, 200]]])
   })
 })

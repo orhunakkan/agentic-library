@@ -213,6 +213,7 @@ export function PageCanvas({
   onCamera,
   onStrokes,
   onErase,
+  onEraseDropped,
   onSelect,
   onMove,
   onResize,
@@ -243,6 +244,8 @@ export function PageCanvas({
   onStrokes: (ended: Stroke[]) => void
   /** Called with each stretch of an eraser drag, as [x, y, …] in page units, and with null when the drag ends. */
   onErase: (path: number[] | null) => void
+  /** Called instead of the end of a drag when a pen takes over from the finger erasing: nothing is to be erased. */
+  onEraseDropped?: () => void
   /** Called with the places of the strokes a lasso went round once it lifts: none for a tap, to clear the selection. */
   onSelect?: (indices: Set<number>) => void
   /** Called with a move of the selection in whole page units, kept on the page, once the pointer lifts. */
@@ -523,7 +526,7 @@ export function PageCanvas({
      */
     if (event.pointerType === 'pen' || mode.kind === 'select') event.preventDefault()
     if (event.pointerType === 'pen') onPen?.()
-    if (liveRef.current?.kind === 'erase') onErase(null)
+    if (liveRef.current?.kind === 'erase') onEraseDropped?.()
     setMoving(false)
     byFinger.current = event.pointerType === 'touch'
     /** The pen wins: a pinch under way ends where it is, and the pen draws through the camera it reached. */

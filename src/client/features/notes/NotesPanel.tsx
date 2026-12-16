@@ -199,6 +199,9 @@ export function NotesPanel({
 }) {
   const { t, i18n } = useLingui()
   const pageColor = resolvePageColor('auto', useSiteDark())
+  /** What the panel shows now, for a new note stored only after the reader has left it. */
+  const shown = useRef(view)
+  shown.current = view
   /** Back from the notes to attach, focus goes to the button that opened them. */
   const attachButton = useRef<HTMLButtonElement>(null)
   const lastKind = useRef(view.kind)
@@ -243,7 +246,11 @@ export function NotesPanel({
         onBack={() => onView?.(LIST)}
         onClose={onClose}
         onChanged={notes.reload}
-        onCreated={(id) => onView?.({ kind: 'note', id, session: view.session })}
+        onCreated={(id) => {
+          const { current } = shown
+          if (current.kind === 'new' && current.session === view.session)
+            onView?.({ kind: 'note', id, session: view.session })
+        }}
         onAttach={(link) => onView?.({ kind: 'attach', link })}
       />
     )

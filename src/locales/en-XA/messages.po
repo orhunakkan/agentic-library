@@ -10968,6 +10968,7 @@ msgstr ""
 
 #: src/client/features/notes/NoteEditor.tsx
 #: src/client/features/notes/OpenStrip.tsx
+#: src/client/features/notes/PanelNote.tsx
 msgid "This note has changes that aren’t saved yet. Leave anyway?"
 msgstr ""
 

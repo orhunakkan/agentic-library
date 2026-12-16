@@ -323,8 +323,15 @@ export function Reader({
     setNotesOpen(false)
     setNotesView({ kind: 'list' })
   }
-  /** Opens a note beside the page, in Ask's place. */
+  /** The note open beside the page, which its strip in the text doesn't open a second time. */
+  const openBeside = notesPanelOpen && notesView.kind === 'note' ? notesView.id : null
+  const notesPanel = useRef<HTMLElement>(null)
+  /** Opens a note beside the page, in Ask's place, or goes to it when it is open there, with any change unsaved. */
   const openInPanel = (note: NoteToOpen) => {
+    if (note.kind === 'note' && note.id === openBeside) {
+      notesPanel.current?.focus()
+      return
+    }
     if (prefs.askOpen) update({ askOpen: false })
     setNotesOpen(true)
     setNotesView(panelViewOf(note))
@@ -354,8 +361,6 @@ export function Reader({
     event.preventDefault()
     openInPanel({ kind: 'note', id: noteId })
   }
-  /** The note open beside the page, which its strip in the text doesn't open a second time. */
-  const openBeside = notesPanelOpen && notesView.kind === 'note' ? notesView.id : null
   const writer = useOpenStrip({
     links: notes.links,
     reload: notes.reload,
@@ -1134,11 +1139,13 @@ export function Reader({
         )}
         {notesPanelOpen && (
           <aside
+            ref={notesPanel}
+            tabIndex={-1}
             aria-label={t`Handwritten notes`}
             data-chrome
             data-testid="reader-notes-panel"
             className={cn(
-              'sticky top-[var(--site-nav-h)] z-20 flex h-[calc(100dvh-var(--site-nav-h)-var(--player-h))] shrink-0 flex-col border-l border-r-line bg-r-page',
+              'sticky top-[var(--site-nav-h)] z-20 flex h-[calc(100dvh-var(--site-nav-h)-var(--player-h))] shrink-0 flex-col border-l border-r-line bg-r-page outline-none',
               notesView.kind === 'list' || notesView.kind === 'attach' ? 'w-[380px]' : 'w-[440px]',
             )}
           >

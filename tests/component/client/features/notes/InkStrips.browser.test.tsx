@@ -496,6 +496,8 @@ describe('writing in the text', () => {
   let held: Map<string, Held>
   /** Whether saves reach the server. */
   let online: boolean
+  /** Holds back the server's answer to a create, or to a load of the book's notes, until it settles. */
+  let slowCreate: Promise<unknown> | null
   const sent: { path: string; body: Record<string, unknown> }[] = []
 
   const PAPER = page.getByRole('img', { name: 'Note page' })
@@ -519,6 +521,7 @@ describe('writing in the text', () => {
   beforeEach(() => {
     held = new Map()
     online = true
+    slowCreate = null
     sent.length = 0
     localStorage.removeItem('ink-strip-finger')
     account.getBookNoteLinks.mockImplementation(async () => ({
@@ -563,6 +566,7 @@ describe('writing in the text', () => {
         return json(200, { title: null, pages, revision: note?.revision, updatedAt: '2026-12-01T10:00:00.000Z' })
       }
       if (path === '/account/notes') {
+        await slowCreate
         held.set(body.id, { link: linkFrom(body.id, body.link), strokes: [], revision: 1 })
         return json(201, { id: body.id, revision: 1, existed: false })
       }
@@ -922,6 +926,226 @@ describe('writing in the text', () => {
       const top = bar.element().getBoundingClientRect().top
       expect(done.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(top)
     })
+  })
+
+  /** Opens paper below the paragraph that has `words` in it, from a selection. */
+  async function writeBelow(words: string) {
+    selectPhrase(textRoot(), words)
+    await page.getByTestId('selection-toolbar').getByRole('button', { name: 'Write' }).click()
+  }
+
+  it('gives a note made late, after its page was turned, to its own strip and not the next one', async () => {
+    const create = Promise.withResolvers<void>()
+    slowCreate = create.promise
+    const router = await mountReader()
+    await writeBelow('Page 1, paragraph 3.')
+    await strokes(0)
+    draw()
+    ;(done.element() as HTMLElement).focus()
+    await userEvent.keyboard('{ArrowRight}')
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe(`${HISTORY}/2`))
+    await vi.waitFor(() => expect(textRoot().textContent).toContain('Page 2, paragraph 1.'))
+    await writeBelow('Page 2, paragraph 2.')
+    await strokes(0)
+    const loads = account.getBookNoteLinks.mock.calls.length
+    create.resolve()
+    await vi.waitFor(() => expect(account.getBookNoteLinks.mock.calls.length).toBeGreaterThan(loads))
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    await expect.element(writing).toHaveAccessibleName(/^Writing after “Page 2, paragraph 2/)
+    expect(writing.element().hasAttribute('data-key')).toBe(false)
+    expect(above(hosts()[0])).toBe('Page 2, paragraph 2')
+  })
+
+  it('keeps a strip where it is when the one given up before it is saved after all', async () => {
+    await mountReader()
+    await writeBelow('Page 1, paragraph 1.')
+    await strokes(0)
+    online = false
+    draw()
+    await expect.element(saveStatus, { timeout: 3000 }).toHaveTextContent('Couldn’t save, retrying')
+    /** The save tried as the strip closes fails; the last one, sent as its editor goes, gets through. */
+    vi.spyOn(window, 'confirm').mockImplementation(() => {
+      online = true
+      return true
+    })
+    await writeBelow('Page 1, paragraph 3.')
+    await vi.waitFor(() => expect(held.size).toBe(1))
+    await vi.waitFor(() => expect(hosts().map(above)).toEqual(['Page 1, paragraph 1', 'Page 1, paragraph 3']))
+    expect(writing.element().hasAttribute('data-key')).toBe(false)
+  })
+
+  it('shows its ink, its selection and its tools in forced colours', async () => {
+    await commands.forcedColors(true)
+    onTestFinished(() => commands.forcedColors(false))
+    hold(1, 'Page 1, paragraph 1.')
+    await mountReader()
+    await write.click()
+    await strokes(1)
+    /** How many pixels of the paper, as it shows, are the red of its stroke. */
+    const red = async () => {
+      const picture = await page.screenshot({ element: PAPER.element(), save: false })
+      const bytes = Uint8Array.from(atob(picture), (char) => char.charCodeAt(0))
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+      const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')
+      context?.drawImage(bitmap, 0, 0)
+      const { data } = context?.getImageData(0, 0, bitmap.width, bitmap.height) ?? { data: [] }
+      let count = 0
+      for (let i = 0; i < data.length; i += 4)
+        if (Number(data[i]) > 150 && Number(data[i + 1]) < 110 && Number(data[i + 2]) < 110) count++
+      return count
+    }
+    const shown = await red()
+    expect(shown).toBeGreaterThan(300)
+    await writing.getByRole('button', { name: 'Select', exact: true }).click()
+    await writing.getByRole('button', { name: 'Select all on page 1' }).click()
+    const selected = writing.getByTestId('note-selection')
+    await expect.element(selected).toBeVisible()
+    const clear = (element: Element) => getComputedStyle(element).backgroundColor
+    for (const layer of [selected.element(), writing.getByTestId('note-selection-resize').element()])
+      expect(clear(layer)).toMatch(/, 0\)$/)
+    await writing.getByRole('button', { name: 'Pen', exact: true }).click()
+    const dot = writing.getByRole('button', { name: 'Bold' }).element().firstElementChild
+    expect(dot && clear(dot)).toBe(dot && getComputedStyle(dot).color)
+  })
+
+  it('goes to its note in the panel, and opens no second copy, when it is open there', async () => {
+    hold(1, 'Page 1, paragraph 1.')
+    await mountReader()
+    await strip.getByRole('link', { name: 'Open the note' }).click()
+    const panel = page.getByTestId('reader-notes-panel')
+    const panelPage = panel.getByTestId('note-page')
+    await expect.element(panelPage).toHaveAttribute('data-strokes', '1')
+    online = false
+    const target = panelPage.element()
+    const rect = target.getBoundingClientRect()
+    for (const [type, across] of [
+      ['pointerdown', 0.2],
+      ['pointerup', 0.6],
+    ] as const)
+      target.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          pointerId: 7,
+          pointerType: 'pen',
+          isPrimary: true,
+          clientX: rect.left + rect.width * across,
+          clientY: rect.top + 40,
+        }),
+      )
+    await expect.element(panelPage).toHaveAttribute('data-strokes', '2')
+    await strip.getByRole('link', { name: 'Open the note' }).click()
+    await expect.element(panel).toHaveFocus()
+    await expect.element(panelPage).toHaveAttribute('data-strokes', '2')
+    expect(account.getNoteEditor).toHaveBeenCalledTimes(1)
+  })
+
+  it('saves before it opens the note from the end of its page', async () => {
+    const low: Stroke = { tool: 'pen', color: 'ink', width: 'fine', points: [100, 2800, 50] }
+    hold(1, 'Page 1, paragraph 1.', [low])
+    await mountReader()
+    await write.click()
+    await strokes(1)
+    draw()
+    await strokes(2)
+    await writing.getByRole('link', { name: 'Open the note to add pages' }).click()
+    const panel = page.getByTestId('reader-notes-panel')
+    await expect.element(panel.getByTestId('note-page')).toHaveAttribute('data-strokes', '2')
+    await expect.element(writing).not.toBeInTheDocument()
+  })
+
+  it('gives focus back to the page when no strip is left to take it', async () => {
+    await mountReader()
+    const pageText = page.getByTestId('reader-page')
+    await writeBelow('Page 1, paragraph 1.')
+    await expect.element(writing).toHaveFocus()
+    await strokes(0)
+    await done.click()
+    await expect.element(pageText).toHaveFocus()
+
+    const choose = async (name: string) => {
+      await writing.getByRole('button', { name: 'More for this note' }).click()
+      await page.getByRole('menuitem', { name }).click()
+    }
+    for (const leave of [
+      () => choose('Take it off the page'),
+      async () => {
+        await choose('Delete')
+        await page.getByRole('dialog', { name: 'Delete this note?' }).getByRole('button', { name: 'Delete' }).click()
+      },
+    ]) {
+      await writeBelow('Page 1, paragraph 2.')
+      await strokes(0)
+      draw()
+      await expect.element(saveStatus, { timeout: 3000 }).toHaveTextContent('Saved')
+      await leave()
+      await expect.element(writing).not.toBeInTheDocument()
+      await expect.element(pageText).toHaveFocus()
+    }
+  })
+
+  it('goes on showing what was written when the notes can’t be loaded again', async () => {
+    hold(1, 'Page 1, paragraph 1.')
+    await mountReader()
+    await drawn()
+    await write.click()
+    await strokes(1)
+    draw()
+    account.getBookNoteLinks.mockRejectedValue(new Error('offline'))
+    await done.click()
+    await drawnWith(2)
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    await drawnWith(2)
+    expect(held.get(idOf(1))?.strokes).toHaveLength(2)
+  })
+
+  it('closes when its note is gone from the book, as when it is deleted in another tab', async () => {
+    /** The reader reads the clock through the function there as it mounts. */
+    let now = 1_000_000
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
+    hold(1, 'Page 1, paragraph 1.')
+    hold(2, 'Page 1, paragraph 4.')
+    await mountReader()
+    await write.first().click()
+    await strokes(1)
+    held.delete(idOf(1))
+    /** Anything that loads the book's notes again finds it gone. */
+    const other = held.get(idOf(2))
+    if (other?.link) other.link = { ...other.link, strip: null }
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    now += 60_000
+    visibility.mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    await expect.element(writing).not.toBeInTheDocument()
+    expect(hosts()).toEqual([])
+  })
+
+  it('goes at once when its note is deleted, even when the notes can’t be loaded again', async () => {
+    hold(1, 'Page 1, paragraph 1.')
+    await mountReader()
+    await write.click()
+    await strokes(1)
+    account.getBookNoteLinks.mockRejectedValue(new Error('offline'))
+    await writing.getByRole('button', { name: 'More for this note' }).click()
+    await page.getByRole('menuitem', { name: 'Delete' }).click()
+    await page.getByRole('dialog', { name: 'Delete this note?' }).getByRole('button', { name: 'Delete' }).click()
+    await vi.waitFor(() => expect(hosts()).toEqual([]))
+  })
+
+  it('asks once, not twice, before its note opens on its own page with changes unsaved', async () => {
+    await page.viewport(PHONE.width, PHONE.height)
+    hold(1, 'Page 1, paragraph 1.')
+    const router = await mountReader()
+    await write.click()
+    await strokes(1)
+    online = false
+    draw()
+    await expect.element(saveStatus, { timeout: 3000 }).toHaveTextContent('Couldn’t save, retrying')
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await writing.getByRole('button', { name: 'More for this note' }).click()
+    await page.getByRole('menuitem', { name: 'Open the note' }).click()
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe(`/account/notes/${idOf(1)}`))
+    expect(confirm).toHaveBeenCalledTimes(1)
   })
 
   it('says when its note can’t be opened there, and closes', async () => {

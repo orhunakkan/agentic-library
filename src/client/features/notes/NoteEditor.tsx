@@ -18,6 +18,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
+import { isPlainClick } from '~/client/components/AppLink'
 import { Button, Notice } from '~/client/features/account/ui'
 import { newSessionId } from '~/client/features/reading-stats/tracker'
 import { cn } from '~/client/lib/cn'
@@ -211,6 +212,8 @@ export interface StripOptions {
   onGrown: () => void
   /** Whether an address leaves the strip where it is, as another page of the scroll layout's column does. */
   staysOpen: (pathname: string) => boolean
+  /** Opens the note where pages can be added, once its changes are saved. */
+  onOpenNote: () => void
   /** Called when the reader stays, asked whether to leave changes that couldn't be saved. */
   onStayed: () => void
   /** What sits at the end of the row under the paper, such as Done. */
@@ -221,9 +224,10 @@ export interface StripOptions {
 export interface NoteEditorHandle {
   /**
    * Saves what is left now, and answers whether all of it is saved, false as soon as a save fails, and whether anything
-   * changed since the note opened or was last settled, so what shows it elsewhere is out of date.
+   * changed since the note opened or was last settled, so what shows it elsewhere is out of date. `revision` is the
+   * note's as last saved.
    */
-  settle: () => Promise<{ saved: boolean; changed: boolean }>
+  settle: () => Promise<{ saved: boolean; changed: boolean; revision: number }>
   /** The note's first page as it is now. */
   page: () => NotePage
   /** Ends without saving, as once the note is deleted. */
@@ -503,7 +507,7 @@ export function NoteEditor({
       const saved = await Promise.race([whenSaved(), failed])
       const changed = changedSince.current
       if (saved) changedSince.current = false
-      return { saved, changed }
+      return { saved, changed, revision: savedRef.current.revision }
     },
     page: () => {
       const [first] = historyRef.current.pages
@@ -709,6 +713,12 @@ export function NoteEditor({
     setHidden(erasing.current)
   }
 
+  /** Shows the strokes a palm was erasing again, as the pen has taken over. */
+  const onEraseDropped = () => {
+    erasing.current = NOTHING_ERASED
+    setHidden(NOTHING_ERASED)
+  }
+
   const atPageLimit = history.pages.length >= MAX_PAGES_PER_NOTE
 
   const onAddPage = () => {
@@ -881,6 +891,7 @@ export function NoteEditor({
       selected: chosen,
       onStrokes: (ended) => onStrokes(page.id, ended),
       onErase: (path) => onErase(page.id, path),
+      onEraseDropped,
       onSelect: (indices) =>
         select(
           page.id,
@@ -1155,6 +1166,11 @@ function StripFrame({
               <Link
                 to="/account/notes/$id"
                 params={{ id: noteId }}
+                onClick={(event) => {
+                  if (!isPlainClick(event)) return
+                  event.preventDefault()
+                  strip.onOpenNote()
+                }}
                 className="font-medium text-accent underline underline-offset-2"
               >
                 {t`Open the note to add pages`}

@@ -550,15 +550,36 @@
   }
   /**
    * A note in the text, whose words a mark may run across, forces no colours either, or Chromium would paint the mark on
-   * its buttons. Its parts keep backgrounds of their own, unlike the book's, so a pressed tool can show in Highlight. A
-   * dialog it opens is over the page, not in it, and is forced as any other.
+   * its buttons. Its boxes are Canvas, unlike the book's, so a pressed tool can show in Highlight, but not what lies
+   * over the ink, which would hide it: the canvas of the stroke being drawn, and the selection's layer, box and handle.
+   * A swatch and a width's dot keep the colour they show. A dialog it opens is over the page, not in it, and is forced
+   * as any other.
    */
   [data-ink-strip],
   [data-ink-strip] :not(svg, svg *, dialog, dialog *) {
     forced-color-adjust: none;
     border-color: CanvasText;
-    background-color: Canvas;
     color: CanvasText;
+  }
+  [data-ink-strip] > *,
+  [data-ink-strip]
+    :not(
+      :where(
+        svg,
+        svg *,
+        dialog,
+        dialog *,
+        canvas,
+        span,
+        [data-selection-layer],
+        [data-selection-layer] > [role="group"],
+        [data-selection-resize]
+      )
+    ) {
+    background-color: Canvas;
+  }
+  [data-ink-strip] .bg-line {
+    background-color: CanvasText;
   }
   [data-ink-strip] dialog {
     forced-color-adjust: auto;

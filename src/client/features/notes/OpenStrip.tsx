@@ -81,10 +81,12 @@ export function useOpenStrip({
   const editor = useRef<NoteEditorHandle>(null)
   /** Each note's strip's own name, kept once it closes, so the closed strip takes the place of the open one. */
   const [keys] = useState(() => new Map<string, string>())
-  /** Each note's first page as its strip closed, shown until the ink of its new revision arrives. */
-  const [drafts] = useState(() => new Map<string, NotePage>())
-  /** The note whose closed strip is to take focus, as the strip just written in. */
-  const [returnTo, setReturnTo] = useState<string | null>(null)
+  /** Each note's first page as its strip closed, and the revision it was saved as, shown until that one's ink arrives. */
+  const [drafts] = useState(() => new Map<string, { page: NotePage; revision: number }>())
+  /** The notes deleted here, whose strips go at once, before the book's notes load again. */
+  const [deletedIds, setDeletedIds] = useState<ReadonlySet<string>>(new Set())
+  /** Where focus goes now the strip has closed: to its note's closed strip, or the page when it has none. */
+  const [returnTo, setReturnTo] = useState<{ noteId: string | null } | null>(null)
   /** Whether a move or a removal was refused, until the next thing is asked. */
   const [refused, setRefused] = useState(false)
   const busy = useRef(false)
@@ -98,14 +100,14 @@ export function useOpenStrip({
   const close = async (next: OpenStrip | null, { reloads = false, returns = false } = {}): Promise<boolean> => {
     const handle = editor.current
     if (openedRef.current && handle) {
-      const { saved, changed } = await handle.settle()
+      const { saved, changed, revision } = await handle.settle()
       if (!saved && !window.confirm(t`This note has changes that aren’t saved yet. Leave anyway?`)) return false
       const noteId = openedRef.current?.noteId ?? null
-      if (noteId) drafts.set(noteId, handle.page())
+      if (noteId && saved) drafts.set(noteId, { page: handle.page(), revision })
       /** Changes that couldn't be saved are sent once more as the editor goes, which loads the notes after it. */
       if (reloads || (changed && saved)) await reload()
     } else if (reloads) await reload()
-    setReturnTo(returns ? (openedRef.current?.noteId ?? null) : null)
+    setReturnTo(returns ? { noteId: openedRef.current?.noteId ?? null } : null)
     setOpened(next)
     return true
   }
@@ -164,19 +166,25 @@ export function useOpenStrip({
       const current = openedRef.current
       if (!current?.noteId || !('position' in current.link)) return
       const { book, position } = current.link
-      if (await relink(current.noteId, { book, position })) await close(null, { reloads: true })
+      if (await relink(current.noteId, { book, position })) await close(null, { reloads: true, returns: true })
     })
 
-  const created = (noteId: string) => {
+  /**
+   * The note of the strip named `key` was stored. Its editor may have closed since, with its last save under way, and
+   * another strip may be open by now, which has nothing to do with it.
+   */
+  const created = (key: string, noteId: string) => {
+    keys.set(noteId, key)
     const current = openedRef.current
-    if (!current) return
-    keys.set(noteId, current.key)
-    setOpened({ ...current, noteId })
+    if (current?.key === key) setOpened({ ...current, noteId })
     void reload()
   }
 
   const deleted = () => {
     editor.current?.discard()
+    const noteId = openedRef.current?.noteId
+    if (noteId) setDeletedIds((ids) => new Set([...ids, noteId]))
+    setReturnTo({ noteId: null })
     setOpened(null)
     void reload()
   }
@@ -193,12 +201,23 @@ export function useOpenStrip({
     if (pageGone) setOpened(null)
   }, [pageGone, setOpened])
 
-  /** Its note was taken off the text elsewhere, as by attaching it to a page from the panel. */
-  const takenOff = link !== undefined && !link.strip
+  /**
+   * Its note no longer shows in the text: it was attached to a page from the panel, or, in another tab, detached or
+   * deleted, which leaves it out of the book's notes. A new note isn't in them until they load after it is stored.
+   */
+  const openKey = opened?.key ?? null
+  const listedKey = useRef<string | null>(null)
+  const listed = link !== undefined
+  const shows = Boolean(link?.strip)
   // biome-ignore lint/correctness/useExhaustiveDependencies: asked when the note's link changes, not at every render
   useEffect(() => {
-    if (takenOff) once(() => close(null))
-  }, [takenOff])
+    const wasListed = openKey !== null && listedKey.current === openKey
+    if (listed) listedKey.current = openKey
+    if (openKey === null || shows || !(listed || wasListed)) return
+    /** Focus goes back to the page only from the strip: it may be in the panel that took the note off. */
+    const returns = document.activeElement?.closest('[data-ink-strip="open"]') != null
+    once(() => close(null, { returns }))
+  }, [openKey, listed, shows])
 
   return {
     open,
@@ -210,9 +229,15 @@ export function useOpenStrip({
     /** The closed strip has taken focus, or there is none to take it. */
     returned: () => setReturnTo(null),
     keyOf: (noteId: string) => keys.get(noteId) ?? noteId,
-    draftOf: (noteId: string) => drafts.get(noteId) ?? null,
-    /** The ink of the note's revision has arrived. */
-    dropDraft: (noteId: string) => drafts.delete(noteId),
+    draftOf: (noteId: string) => drafts.get(noteId)?.page ?? null,
+    /** Whether a revision's ink is to show: not one from before the draft, as when the notes couldn't load after it. */
+    takesInk: (noteId: string, revision: number) => {
+      const draft = drafts.get(noteId)
+      if (draft && revision < draft.revision) return false
+      drafts.delete(noteId)
+      return true
+    },
+    isDeleted: (noteId: string) => deletedIds.has(noteId),
     write,
     done: () => once(() => close(null, { returns: true })),
     blockBeside,
@@ -311,7 +336,7 @@ export function OpenStripEditor({
           pageColor={loaded.pageColor}
           onCreated={(id) => {
             created(id)
-            writer.created(id)
+            writer.created(strip.key, id)
           }}
           onReload={reload}
           onSettled={() => void writer.reload()}
@@ -324,6 +349,7 @@ export function OpenStripEditor({
               laidOut.current = true
             },
             staysOpen,
+            onOpenNote: writer.openNote,
             onStayed,
             controls: (
               <>

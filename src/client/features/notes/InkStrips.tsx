@@ -112,11 +112,11 @@ export function InkStrips({
   onStayed: () => void
 }) {
   const pageColor = resolvePageColor(pageColorChoice, useSiteDark())
-  const { open, keyOf, returnTo, returned } = writer
+  const { open, keyOf, isDeleted, returnTo, returned } = writer
   const strips = useMemo(() => {
     const placed = links.flatMap((link): PlacedStrip[] => {
       const { strip, place } = link
-      if (!strip || !place || link.noteId === open?.noteId) return []
+      if (!strip || !place || link.noteId === open?.noteId || isDeleted(link.noteId)) return []
       return [{ key: keyOf(link.noteId), path: place.pageHref, start: strip.start, link, open: null }]
     })
     if (open) {
@@ -124,7 +124,7 @@ export function InkStrips({
       placed.push({ key: open.key, path: open.path, start: open.start, link, open })
     }
     return placed.filter((strip) => roots.has(strip.path))
-  }, [links, roots, open, keyOf])
+  }, [links, roots, open, keyOf, isDeleted])
   const [hosts] = useState(() => new Map<string, HTMLElement>())
   const hostOf = (key: string) => {
     const host = hosts.get(key) ?? makeHost()
@@ -183,7 +183,8 @@ export function InkStrips({
   }, [openKey, openPlace, hosts])
   useEffect(() => {
     if (returnTo === null) return
-    const button = hosts.get(keyOf(returnTo))?.querySelector<HTMLElement>('[data-ink-strip-write]')
+    const host = returnTo.noteId === null ? undefined : hosts.get(keyOf(returnTo.noteId))
+    const button = host?.querySelector<HTMLElement>('[data-ink-strip-write]')
     ;(button ?? document.getElementById('reader-content'))?.focus({ preventScroll: true })
     returned()
   }, [returnTo, hosts, keyOf, returned])
@@ -196,7 +197,7 @@ export function InkStrips({
         height={link.strip.height}
         pageColor={pageColor}
         draft={writer.draftOf(link.noteId)}
-        onInk={() => writer.dropDraft(link.noteId)}
+        takesInk={() => writer.takesInk(link.noteId, link.revision)}
       />
     )
     return createPortal(
@@ -313,17 +314,18 @@ function StripInk({
   height,
   pageColor,
   draft,
-  onInk,
+  takesInk,
 }: {
   link: NoteLinkView
   height: number
   pageColor: PageColor
   draft: NotePage | null
-  onInk: () => void
+  /** Whether the ink that has arrived is to show, rather than a later draft. */
+  takesInk: () => boolean
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [page, setPage] = useState(draft)
-  const inkArrived = useEffectEvent(onInk)
+  const isWanted = useEffectEvent(takesInk)
   const [width, setWidth] = useState(0)
   /** The server may have kept an older height, from a save the release before strips made; the ink's own is true. */
   const shown = page ? stripHeight(page) : height
@@ -337,9 +339,7 @@ function StripInk({
         if (!entries.some((entry) => entry.isIntersecting)) return
         observer.disconnect()
         void thumbnailPage(link.noteId, link.revision).then((read) => {
-          if (!current || !read) return
-          setPage(read)
-          inkArrived()
+          if (current && read && isWanted()) setPage(read)
         })
       },
       { rootMargin: '100% 0px' },

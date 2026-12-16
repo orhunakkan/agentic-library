@@ -2601,6 +2601,7 @@ describe('NoteEditor in a book’s text', () => {
       onGrown: vi.fn(),
       staysOpen: () => false,
       onStayed: vi.fn(),
+      onOpenNote: vi.fn(),
       controls: <button type="button">Done</button>,
       ...options,
     }
@@ -2649,8 +2650,8 @@ describe('NoteEditor in a book’s text', () => {
     const { editor } = await openStrip(stored)
     fetchSpy.mockImplementation(async () => json(200, { revision: 4 }))
     drawLine('pen', [0.1, 0.1], [0.5, 0.1], paper)
-    expect(await editor().settle()).toEqual({ saved: true, changed: true })
-    expect(await editor().settle()).toEqual({ saved: true, changed: false })
+    expect(await editor().settle()).toMatchObject({ saved: true, changed: true })
+    expect(await editor().settle()).toMatchObject({ saved: true, changed: false })
     expect(sent()).toEqual([
       {
         path: `/account/notes/${NOTE_ID}`,
@@ -2663,11 +2664,11 @@ describe('NoteEditor in a book’s text', () => {
   it('starts on a blank page, which isn’t stored until it is drawn on, then is, attached to its paragraph', async () => {
     const { editor } = await openStrip(null)
     expect(heightInUnits()).toBe(700)
-    expect(await editor().settle()).toEqual({ saved: true, changed: false })
+    expect(await editor().settle()).toMatchObject({ saved: true, changed: false })
     expect(sent()).toEqual([])
     fetchSpy.mockImplementationOnce(answerCreated).mockImplementation(async () => json(200, { revision: 2 }))
     drawLine('pen', [0.1, 0.1], [0.5, 0.1], paper)
-    expect(await editor().settle()).toEqual({ saved: true, changed: true })
+    expect(await editor().settle()).toMatchObject({ saved: true, changed: true })
     const [created, saved] = sent()
     expect(created).toMatchObject({ path: '/account/notes', body: { link: ATTACH.link } })
     expect(saved?.body.page).toMatchObject({ template: 'blank', strokes: [expect.any(Object)] })
@@ -2691,11 +2692,13 @@ describe('NoteEditor in a book’s text', () => {
 
   it('says where more pages are at the end of the page', async () => {
     const low: Stroke = { tool: 'pen', color: 'ink', width: 'medium', points: [10, 2800, 50] }
-    await openStrip({ ...STORED, pages: noteOfPages(1, [low]).pages })
+    const { strip } = await openStrip({ ...STORED, pages: noteOfPages(1, [low]).pages })
     expect(heightInUnits()).toBe(2970)
     await expect
       .element(page.getByRole('link', { name: 'Open the note to add pages' }))
       .toHaveAttribute('href', `/account/notes/${NOTE_ID}`)
+    await page.getByRole('link', { name: 'Open the note to add pages' }).click()
+    expect(strip.onOpenNote).toHaveBeenCalledTimes(1)
   })
 
   it('draws with a finger when it may, says when a pen is used, and offers Select all', async () => {
@@ -2721,7 +2724,7 @@ describe('NoteEditor in a book’s text', () => {
     await router.navigate({ href: '/read/essays/history' })
     expect(confirm).not.toHaveBeenCalled()
     slow.reject(new TypeError('Network connection lost'))
-    expect(await settled).toEqual({ saved: false, changed: true })
+    expect(await settled).toMatchObject({ saved: false, changed: true })
     await router.navigate({ href: '/read/essays/history/2' })
     expect(confirm).not.toHaveBeenCalled()
     void router.navigate({ href: '/read/essays/self-reliance' })
@@ -2734,8 +2737,8 @@ describe('NoteEditor in a book’s text', () => {
     const { editor } = await openStrip(STORED)
     fetchSpy.mockImplementation(async () => json(409, { error: 'conflict' }))
     drawLine('pen', [0.1, 0.1], [0.5, 0.1], paper)
-    expect(await editor().settle()).toEqual({ saved: false, changed: true })
-    expect(await editor().settle()).toEqual({ saved: false, changed: true })
+    expect(await editor().settle()).toMatchObject({ saved: false, changed: true })
+    expect(await editor().settle()).toMatchObject({ saved: false, changed: true })
     await expect.element(page.getByTestId('note-conflict')).toBeVisible()
     editor().discard()
     expect(await editor().settle()).toMatchObject({ changed: false })

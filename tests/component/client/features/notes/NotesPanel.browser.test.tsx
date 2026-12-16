@@ -407,6 +407,20 @@ describe('NotesPanel beside the reader', () => {
     expect(sent()[1]?.body.page.strokes).toHaveLength(2)
   })
 
+  it('saves before it opens the note’s full page, so that shows what was just drawn', async () => {
+    const { router } = await dock()
+    await panel.getByRole('link', { name: 'Darcy' }).click()
+    await expect.element(notePage).toBeVisible()
+    const answer = Promise.withResolvers<Response>()
+    fetchSpy.mockImplementation(() => answer.promise)
+    draw()
+    await panel.getByRole('link', { name: 'Open full page' }).click()
+    await expect.poll(() => sent().length).toBe(1)
+    expect(router.state.location.pathname).toBe(HERE)
+    answer.resolve(json(200, { revision: 5 }))
+    await expect.poll(() => router.state.location.pathname).toBe(`/account/notes/${NOTE_ID}`)
+  })
+
   it('says so when a note can’t be opened in the panel, with a way to its own page', async () => {
     server.getNoteEditor.mockRejectedValue(new Error('offline'))
     await dock()
@@ -500,6 +514,26 @@ describe('attaching a note there is, from the NotesPanel', () => {
     expect(controls.view).toEqual({ kind: 'attach', link: ON_PAGE })
     await panel.getByTestId('attach-note').click()
     await expect.poll(() => controls.view).toEqual({ kind: 'list' })
+  })
+
+  it('stays on the notes to attach when the new note given up for one is stored late', async () => {
+    const { controls, reload } = await dock([])
+    await panel.getByTestId('reader-new-note').click()
+    const paper = panel.getByTestId('note-page')
+    await expect.element(paper).toBeVisible()
+    const create = Promise.withResolvers<Response>()
+    fetchSpy.mockImplementation((path) =>
+      String(path) === '/account/notes' ? create.promise : Promise.resolve(json(200, { revision: 2 })),
+    )
+    for (const type of ['pointerdown', 'pointerup'])
+      paper
+        .element()
+        .dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: 'pen', isPrimary: true }))
+    await attach.click()
+    await expect.poll(() => changes().length).toBe(1)
+    create.resolve(json(201, { id: idOf(60), revision: 1, existed: false }))
+    await expect.poll(() => reload.mock.calls.length).toBeGreaterThan(0)
+    expect(controls.view).toEqual({ kind: 'attach', link: ON_PAGE })
   })
 
   it('opens the note a highlight has already in the panel', async () => {

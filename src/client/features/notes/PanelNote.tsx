@@ -1,9 +1,10 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { Link, useNavigate } from '@tanstack/react-router'
+import { type MouseEvent, useRef, useState } from 'react'
+import { isPlainClick } from '~/client/components/AppLink'
 import { intlLocale } from '~/shared/i18n/intl-locale'
 import type { NoteLinkRequest } from '~/shared/notes/contract'
-import { NoteEditor } from './NoteEditor'
+import { NoteEditor, type NoteEditorHandle } from './NoteEditor'
 import { noteName } from './note-dates'
 import { AttachButton, PanelHeader } from './PanelHeader'
 import { type NoteToOpen, useOpenNote } from './use-open-note'
@@ -39,6 +40,17 @@ export function PanelNote({
   /** Where a new note is attached, kept from when it opened: the view becomes the stored note once it is made. */
   const [attach] = useState(() => (view.kind === 'new' ? { link: view.link, bookTitle } : null))
 
+  const navigate = useNavigate()
+  const editor = useRef<NoteEditorHandle>(null)
+  /** Opens the note's own page once its changes are saved, as that page loads the note afresh. */
+  const openFullPage = async (event: MouseEvent, id: string) => {
+    if (!editor.current || !isPlainClick(event)) return
+    event.preventDefault()
+    const { saved } = await editor.current.settle()
+    if (saved || window.confirm(t`This note has changes that aren’t saved yet. Leave anyway?`))
+      await navigate({ to: '/account/notes/$id', params: { id } })
+  }
+
   const stored = loaded.state === 'ready' ? loaded.note : null
   const name = stored
     ? noteName(stored, locale)
@@ -55,6 +67,7 @@ export function PanelNote({
           <Link
             to="/account/notes/$id"
             params={{ id: noteId }}
+            onClick={(event) => void openFullPage(event, noteId)}
             className="inline-flex min-h-11 shrink-0 items-center px-2 text-[13px] font-medium text-r-muted underline-offset-2 hover:text-r-ink hover:underline"
             data-testid="notes-panel-full-page"
           >
@@ -97,6 +110,7 @@ export function PanelNote({
             }}
             onDetached={onChanged}
             onSettled={onChanged}
+            handle={editor}
           />
         )}
       </div>
