@@ -466,6 +466,11 @@ export async function deleteArticle(db: Db, userId: number, bookId: string): Pro
   return result.count > 0
 }
 
+/** Deletes an upload that was never finished; a book or article that was is left alone. */
+export async function discardUpload(db: Db, userId: number, bookId: string): Promise<void> {
+  await db`delete from user_books where id = ${bookId} and user_id = ${userId} and status = 'uploading'`
+}
+
 export async function deleteBook(db: Db, userId: number, bookId: string): Promise<boolean> {
   const result = await db`delete from user_books where id = ${bookId} and user_id = ${userId}`
   return result.count > 0

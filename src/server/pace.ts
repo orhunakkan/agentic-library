@@ -84,6 +84,13 @@ export function takePace(pool: Pool, pacer: Pacer, key: string, now = new Date()
   }) as Promise<Date | null>
 }
 
+/** Takes back the last event counted for `key`, for a request that was counted and then couldn't be tried. */
+export async function givePaceBack(db: Db, pacer: Pacer, key: string): Promise<void> {
+  await db`
+    delete from pace_events where ctid = (
+      select ctid from pace_events where pacer = ${pacer} and key = ${key} order by at desc limit 1)`
+}
+
 /** Deletes each pacer's events once they are out of its window, so the table holds at most a window of each. */
 export async function sweepPaceEvents(db: Db, now = new Date()): Promise<void> {
   for (const [pacer, { windowMs }] of Object.entries(PACERS))

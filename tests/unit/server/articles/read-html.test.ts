@@ -67,6 +67,19 @@ describe('readHtml', () => {
     expect(textOf(book.chapters[0]?.blocks ?? [])).not.toContain('evil.example')
   })
 
+  it('keeps what follows an early </body>, as a browser moves it into the body', () => {
+    const { book } = drafted(`<html><head><title>Early</title></head><body><p>First words.</p></body>${PROSE}</html>`)
+    expect(book.title).toBe('Early')
+    expect(textOf(book.chapters[0]?.blocks ?? [])).toContain('long enough to be read')
+    expect(drafted(`<html><head></head><body></body>${PROSE}</html>`).book.chapters).toHaveLength(1)
+  })
+
+  it('leaves out what a <template> holds, which a page never shows', () => {
+    const menu = '<template shadowrootmode="open"><p>Menu, Home, About and every other page of the site</p></template>'
+    const { book } = drafted(`<html><head></head><body><article>${menu}${PROSE}</article></body></html>`)
+    expect(JSON.stringify(book)).not.toContain('Menu')
+  })
+
   it('answers no_article for a draft larger than any article Folio keeps', () => {
     expect(readHtml(PROSE, ADDRESS, undefined, 5_000)).toMatchObject({ ok: true })
     expect(readHtml(PROSE, ADDRESS, undefined, 1_000)).toEqual({ ok: false, problem: 'no_article' })

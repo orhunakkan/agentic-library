@@ -1,4 +1,5 @@
 import '@tanstack/react-start/server-only'
+import { setTimeout as pause } from 'node:timers/promises'
 
 export const IN_FLIGHT_MAX = { page: 4, picture: 8, read: 2 } as const
 export type FetchKind = keyof typeof IN_FLIGHT_MAX
@@ -25,4 +26,17 @@ export function enter(kind: FetchKind): (() => void) | null {
     released = true
     inFlight[kind]--
   }
+}
+
+/** How often `enterBy` looks for a place given back. */
+const LOOK_EVERY_MS = 100
+
+/** A place as `enter` gives one, waited for until `signal` aborts; null when none came free by then. */
+export async function enterBy(kind: FetchKind, signal: AbortSignal): Promise<(() => void) | null> {
+  while (!signal.aborted) {
+    const release = enter(kind)
+    if (release) return release
+    await pause(LOOK_EVERY_MS)
+  }
+  return null
 }

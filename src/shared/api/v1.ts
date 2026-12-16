@@ -184,7 +184,9 @@ export const apiArticleSaveBodySchema = z.strictObject({
   html: z
     .string()
     .optional()
-    .describe('The page’s HTML, at most 5 MB, when you have it already: it is read instead of fetching the page.'),
+    .describe(
+      'The page’s HTML, at most 5 MB, when you have it already: it is read instead of fetching the page. Send a long page as UTF-8 rather than as `\\u` escapes, which count toward the body’s 6 MB.',
+    ),
   title: z
     .string()
     .min(1)
@@ -299,7 +301,7 @@ export const apiHighlightCreateBodySchema = z.strictObject({
     .string()
     .min(1)
     .describe(
-      `The passage’s words, 1 to ${MAX_PASSAGE} characters, all on one page of the book as Folio shows it. Spacing, line breaks, soft hyphens, and the kind of quotes and dashes don’t matter; case does.`,
+      `The passage’s words, 1 to ${MAX_PASSAGE} characters, all on one page of the book as Folio shows it. Spacing, line breaks, soft hyphens, and the kind of quotes and dashes don’t matter; case does, and the number of a note in the middle of the passage is part of it.`,
     ),
   before: z
     .string()

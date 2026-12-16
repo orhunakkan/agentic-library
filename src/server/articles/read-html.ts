@@ -10,27 +10,32 @@ import { readDocument } from '../../shared/articles/read-document.ts'
 const MAX_DRAFT_LENGTH = 16 * 1024 * 1024
 
 /** What a page's head holds; a browser starts the body at the first thing that is none of these. */
-const HEAD_TAGS = new Set(['title', 'meta', 'link', 'base', 'style', 'script', 'noscript', 'template'])
+const HEAD_TAGS = new Set(['title', 'meta', 'link', 'base', 'style', 'script', 'noscript'])
 
 const ELEMENT = 1
 const TEXT = 3
 
-function belongsInHead(node: ChildNode): boolean {
-  if (node.nodeType === ELEMENT) return HEAD_TAGS.has(node.nodeName.toLowerCase())
-  return node.nodeType !== TEXT || !node.textContent?.trim()
-}
+/** Neither an element nor words: a comment, or the space between two tags. */
+const isBlank = (node: ChildNode): boolean =>
+  node.nodeType !== ELEMENT && (node.nodeType !== TEXT || !node.textContent?.trim())
+
+const belongsInHead = (node: ChildNode): boolean =>
+  node.nodeType === ELEMENT ? HEAD_TAGS.has(node.nodeName.toLowerCase()) : isBlank(node)
 
 /**
- * Parses a page as a browser does. HTML lets a page leave out its <html>, <head> and <body> tags, and many do; linkedom
- * adds none of them, and without them finds no title and no text.
+ * Parses a page as a browser does. HTML lets a page leave out its <html>, <head> and <body> tags, and many do, and a
+ * browser moves what follows an early </body> into the body; linkedom does neither, and Readability looks nowhere else.
+ * What a <template> holds isn't part of the page a browser shows, so it goes.
  */
 function parsePage(html: string): Document {
   const parsed = parseHTML(html).document
   const doc = parsed.documentElement?.localName === 'html' ? parsed : parseHTML(`<html>${html}</html>`).document
   const root = doc.documentElement
+  for (const template of doc.querySelectorAll('template')) template.remove()
   const tagged = (name: string) => [...root.children].find((element) => element.localName === name)
   const [head, body] = [tagged('head'), tagged('body')]
-  if (head && body) return doc
+  const whole = [...root.childNodes].every((node) => node === head || node === body || isBlank(node))
+  if (head && body && whole) return doc
   const content = [...root.childNodes].flatMap((node) =>
     node === head || node === body ? [...node.childNodes] : [node],
   )

@@ -1,8 +1,16 @@
+import { fork } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enter, IN_FLIGHT_MAX, resetPacing } from '~/server/articles/pacing'
 import { readPage } from '~/server/articles/read-page'
 import { draftArticle, type ReadabilityResult } from '~/shared/articles/article-draft'
+
+/** The real one, watched, so a test can see what the child is started with. */
+vi.mock('node:child_process', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:child_process')>()
+  return { ...actual, fork: vi.fn(actual.fork) }
+})
 
 /** These run the real child process, as the server does, so they say whether Node can load it from source. */
 
@@ -51,6 +59,23 @@ describe('readPage', () => {
     expect(await readPage('<p>Short.</p>', ADDRESS)).toEqual({ ok: false, problem: 'no_article' })
     expect(freePlaces()).toBe(IN_FLIGHT_MAX.read)
     expect(console.error).not.toHaveBeenCalled()
+  })
+
+  it('starts the process with an empty environment, so it holds no secret', async () => {
+    await readPage('<p>Short.</p>', ADDRESS)
+    expect(vi.mocked(fork).mock.lastCall?.[2]).toMatchObject({ env: {} })
+  })
+
+  it('has the process end itself, should the server that would kill it be gone', async () => {
+    const child = fork(createRequire(import.meta.url).resolve('#read-child'), [], {
+      serialization: 'advanced',
+      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+    })
+    const ended = new Promise((resolve) => child.once('exit', (_code, signal) => resolve(signal)))
+    const tooLate = setTimeout(() => child.kill('SIGTERM'), 5_000)
+    child.send({ html: SLOW, finalUrl: ADDRESS, limitMs: 500 })
+    expect(await ended).toBe('SIGKILL')
+    clearTimeout(tooLate)
   })
 
   it('gives up on a page that takes too long or breaks the parser, without holding this process up', async () => {

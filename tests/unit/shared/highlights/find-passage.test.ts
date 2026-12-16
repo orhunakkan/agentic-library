@@ -116,10 +116,24 @@ describe('findPassage', () => {
     expect('many' in many && many.many).toHaveLength(MAX_MATCHES)
   })
 
-  it('stays quick for a passage found almost everywhere in a long book', () => {
-    const book = pages(...Array.from({ length: 200 }, () => `<p>${'e '.repeat(5_000)}</p>`))
+  it('finds every overlapping place, and one that starts inside a false start', () => {
+    const starts = (html: string, text: string) => {
+      const result = findPassage(pages(html), text, {})
+      return 'many' in result ? result.many.map((match) => match.start) : result
+    }
+    expect(starts('<p>xababab</p>', 'abab')).toEqual([1, 3])
+    expect(starts('<p>aabaabaaab</p>', 'aabaaa')).toEqual({ found: { pageIndex: 0, start: 3, end: 9 } })
+  })
+
+  it.each([
+    ['a long passage of one letter', 'a'.repeat(4_000), {}],
+    ['the same, with the text either side', 'a'.repeat(4_000), { before: 'a'.repeat(200), after: 'a'.repeat(200) }],
+    ['a passage that almost matches everywhere', `${'a'.repeat(2_000)}b${'a'.repeat(1_999)}`, {}],
+    ['one letter, in every place of the book', 'a', { before: '', after: '' }],
+  ])('doesn’t hold the server up over %s, in a book of nothing else', (_what, text, context) => {
+    const book = pages(...Array.from({ length: 4 }, () => `<pre>${'a'.repeat(800_000)}</pre>`))
     const started = performance.now()
-    expect(findPassage(book, 'e', { before: '', after: '' })).toHaveProperty('many')
-    expect(performance.now() - started).toBeLessThan(2_000)
+    expect(findPassage(book, text, context)).not.toHaveProperty('found')
+    expect(performance.now() - started).toBeLessThan(1_000)
   })
 })

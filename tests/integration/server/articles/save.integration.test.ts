@@ -79,4 +79,15 @@ describe('saveArticleFor', () => {
     const [counted] = await raw`select count(*)::int as n from pace_events where pacer = 'article-picture'`
     expect(counted?.n).toBe(2)
   })
+
+  it('doesn’t wait past its deadline for the name of a picture’s site, which no signal can stop', async () => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal)
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => timeout(200))
+    const reader = await newReader(getDb())
+    const { web, ...rest } = context()
+    const never = { ...rest, web: { ...web, resolve: () => new Promise<never>(() => {}) } }
+    const html = `${PROSE}<img src="http://dead.example/a.png">${PROSE}`
+    const made = await saveArticleFor(getDb(), reader.id, { url: 'http://news.example/a', html }, never)
+    expect(made).toMatchObject({ created: true, picturesLeftOut: 1 })
+  })
 })

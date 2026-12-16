@@ -14,6 +14,7 @@ import { readAccount } from '~/server/account-data/store'
 import { saveEndpoint } from '~/server/ai-endpoint/store'
 import {
   articlesState,
+  fetchOptions,
   handleArticleFetch,
   handleArticlePicture,
   handleArticlesForm,
@@ -27,6 +28,7 @@ import type { WebFetchOptions } from '~/server/articles/web-fetch'
 import { handleChapter, handleFinish, handleNewBook } from '~/server/book-actions'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
+import { publicResolve, systemResolve } from '~/server/outbound-address'
 import { ARTICLE_FETCH_LIMIT, ARTICLE_PICTURE_LIMIT, ARTICLE_SAVE_LIMIT, IMPORT_LIMIT } from '~/server/rate-limit'
 import { finishBook, getStatus, setStatus } from '~/server/reading-status/store'
 import { createShelf, listShelves } from '~/server/shelves/store'
@@ -967,5 +969,15 @@ describe('article summaries', () => {
         },
       ],
     })
+  })
+})
+
+describe('fetchOptions', () => {
+  it('asks public DNS for a site’s name, and the system only where a test host may be named', () => {
+    const { articleTestHosts } = getConfig()
+    expect(fetchOptions().resolve).toBe(publicResolve)
+    articleTestHosts.push('site.localhost:3100')
+    expect(fetchOptions().resolve).toBe(systemResolve)
+    articleTestHosts.pop()
   })
 })

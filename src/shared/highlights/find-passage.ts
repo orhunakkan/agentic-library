@@ -43,6 +43,31 @@ function offsetsOf(text: string): number[] {
   return offsets
 }
 
+/**
+ * Finds where `needle` starts in a text, overlapping places included, reading each character of the text once
+ * (Knuth–Morris–Pratt). `indexOf` from each place to the next takes the text's length times the needle's over a book
+ * of one repeated letter, which would hold the server up for seconds.
+ */
+function searchFor(needle: string): (text: string) => Generator<number> {
+  /** For each length of `needle` matched, less one, how much is still matched when the next character isn't the one. */
+  const kept: number[] = [0]
+  const next = (matched: number, unit: number): number => {
+    let length = matched
+    while (length > 0 && needle.charCodeAt(length) !== unit) length = kept[length - 1] as number
+    return needle.charCodeAt(length) === unit ? length + 1 : 0
+  }
+  for (let i = 1; i < needle.length; i++) kept.push(next(kept[i - 1] as number, needle.charCodeAt(i)))
+  return function* search(text) {
+    let matched = 0
+    for (let i = 0; i < text.length; i++) {
+      matched = next(matched, text.charCodeAt(i))
+      if (matched < needle.length) continue
+      yield i - needle.length + 1
+      matched = kept[matched - 1] as number
+    }
+  }
+}
+
 /** The text either side of a place on its page, as it is given back to a caller. */
 function surroundings(text: string, { start, end }: PassagePlace): { before: string; after: string } {
   const { from, to } = contextBounds(text, start, end, MAX_CONTEXT)
@@ -64,20 +89,23 @@ export function findPassage(pages: readonly BookPage[], text: string, context: P
   const before = folded(context.before ?? '')
   const after = folded(context.after ?? '')
   const whole = before + needle + after
+  const search = searchFor(whole)
+  /** Only a caller who gave both sides can have described the whole of what is around a place. */
+  const bothSides = context.before !== undefined && context.after !== undefined
   const matches: PassagePlace[] = []
   const exact: PassagePlace[] = []
   for (const [pageIndex, page] of pages.entries()) {
-    const pageText = folded(page.text)
-    let at = pageText.indexOf(whole)
-    if (at < 0) continue
-    const offsets = offsetsOf(page.text)
-    for (; at >= 0; at = pageText.indexOf(whole, at + 1)) {
+    if (matches.length >= MAX_MATCHES && !bothSides) break
+    let offsets: number[] | undefined
+    for (const at of search(folded(page.text))) {
+      if (matches.length >= MAX_MATCHES && !bothSides) break
+      offsets ??= offsetsOf(page.text)
       const first = at + before.length
       const start = offsets[first] as number
       const end = (offsets[first + needle.length - 1] as number) + 1
       const place = { pageIndex, start, end }
-      if (matches.length <= MAX_MATCHES) matches.push(place)
-      if (context.before === undefined || context.after === undefined) continue
+      if (matches.length < MAX_MATCHES) matches.push(place)
+      if (!bothSides) continue
       /** The context is all of what is around the passage when the characters beyond it are out of reach. */
       const { from, to } = contextBounds(page.text, start, end, MAX_CONTEXT)
       if ((offsets[at - 1] ?? -1) < from && (offsets[at + whole.length] ?? to) >= to) exact.push(place)
@@ -87,8 +115,6 @@ export function findPassage(pages: readonly BookPage[], text: string, context: P
   if (only) return { found: only }
   if (!matches.length) return { none: true }
   return {
-    many: matches
-      .slice(0, MAX_MATCHES)
-      .map((place) => ({ ...place, ...surroundings(pages[place.pageIndex]?.text ?? '', place) })),
+    many: matches.map((place) => ({ ...place, ...surroundings(pages[place.pageIndex]?.text ?? '', place) })),
   }
 }

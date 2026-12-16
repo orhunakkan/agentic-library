@@ -16,10 +16,10 @@ import { imageBytesUsed, type NewImage, newImage, storeImage } from '../book-ima
 import { chapterPages } from '../chapter-pages.ts'
 import { getConfig } from '../config.ts'
 import type { Pool } from '../db.ts'
-import { takePace } from '../pace.ts'
-import { deleteArticle, findArticle, finishImport, startImport, storeChapter } from '../user-books.ts'
+import { givePaceBack, takePace } from '../pace.ts'
+import { discardUpload, findArticle, finishImport, startImport, storeChapter } from '../user-books.ts'
 import { nudgeWebhooks } from '../webhooks/schedule.ts'
-import { enter } from './pacing.ts'
+import { enter, enterBy } from './pacing.ts'
 import { decodePage } from './page.ts'
 import { readPage } from './read-page.ts'
 import { scheduleSummary } from './summary.ts'
@@ -59,6 +59,9 @@ const PICTURES_AT_ONCE = 2
 /** How long an article's pictures may take together. What isn't there by then is left out. */
 const PICTURES_MS = 20_000
 
+/** How long a page waits for a place to be read, when others are being. */
+const READ_PLACE_MS = 5_000
+
 /** The picture types kept as they come: the server has nothing to redraw another with, so it asks sites for these. */
 const PICTURE_ACCEPT = 'image/jpeg,image/png'
 
@@ -67,18 +70,22 @@ interface FetchedPictures {
   images: Map<number, NewImage>
 }
 
-/** One picture as Folio can keep it, or why not: `small` for a spacer, which no one misses. */
+/**
+ * One picture as Folio can keep it, or why not: `small` for a spacer, which no one misses. It waits for a place until
+ * the signal aborts: the address is saved by then, so a picture left out can't be had by saving it again.
+ */
 async function fetchOne(
   db: Pool,
   userId: number,
   address: string,
-  web: WebFetchOptions,
+  web: WebFetchOptions & { signal: AbortSignal },
 ): Promise<NewImage | 'small' | 'unreadable'> {
-  if (web.signal?.aborted || (await takePace(db, 'article-picture', String(userId)))) return 'unreadable'
-  const release = enter('picture')
+  const release = await enterBy('picture', web.signal)
   if (!release) return 'unreadable'
-  const picture = await fetchPicture(address, web).finally(release)
-  if (!picture.ok) return 'unreadable'
+  const picture = await takePace(db, 'article-picture', String(userId))
+    .then((retryAt) => (retryAt ? null : fetchPicture(address, web)))
+    .finally(release)
+  if (!picture?.ok) return 'unreadable'
   const checked = checkBookImage(picture.body)
   if (checked.ok) return newImage(picture.body, checked.info)
   return checked.problem === 'small' ? 'small' : 'unreadable'
@@ -109,23 +116,36 @@ async function fetchPictures(
       images.set(pictureNumber, image)
     }
   }
-  await Promise.all(Array.from({ length: PICTURES_AT_ONCE }, worker))
+  /** A lookup of a site's name can't be aborted, so nothing here is waited for past the deadline. */
+  const late = new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+  await Promise.race([Promise.all(Array.from({ length: PICTURES_AT_ONCE }, worker)), late])
   return { states, images }
 }
 
-/** The page at `url`: the one it was sent as, or fetched, with the address it ended at. */
+/**
+ * The page at `url`: the one it was sent as, or fetched, with the address it ended at. Either counts against the pages
+ * an hour, as reading one is the dear part, and a server too busy to fetch one counts none.
+ */
 async function pageAt(
+  db: Pool,
+  userId: number,
   url: URL,
   html: string | undefined,
   web: WebFetchOptions,
 ): Promise<{ html: string; finalUrl: string } | ApiRefusal> {
-  /** JSON can carry half a character, which Postgres refuses; a page decoded from bytes never has one. */
-  if (html !== undefined) return { html: html.toWellFormed(), finalUrl: url.href }
-  const release = enter('page')
+  const release = html === undefined ? enter('page') : () => {}
   if (!release) return BUSY
-  const page = await fetchPage(url.href, web).finally(release)
-  if (!page.ok) return { error: 'unfetchable', reason: page.problem }
-  return { html: decodePage(page.body, page.contentType), finalUrl: page.finalUrl }
+  try {
+    const retryAt = await takePace(db, 'article-page', String(userId))
+    if (retryAt) return limited(retryAt)
+    /** JSON can carry half a character, which Postgres refuses; a page decoded from bytes never has one. */
+    if (html !== undefined) return { html: html.toWellFormed(), finalUrl: url.href }
+    const page = await fetchPage(url.href, web)
+    if (!page.ok) return { error: 'unfetchable', reason: page.problem }
+    return { html: decodePage(page.body, page.contentType), finalUrl: page.finalUrl }
+  } finally {
+    release()
+  }
 }
 
 /** A title as it is kept, or null when it is empty, too long or not well formed. */
@@ -178,7 +198,6 @@ async function storeArticle(
     return { error: 'quota', scope: started.reason === 'room' ? 'pictures' : 'articles', max: started.max }
   }
   const { id } = started
-  let finished = false
   try {
     for (const [index, draftNumber] of plan.uploads.entries()) {
       const stored = await storeImage(db, userId, id, index + 1, images.get(draftNumber) as NewImage, limits)
@@ -196,9 +215,9 @@ async function storeArticle(
     const result = await finishImport(db, userId, id, ip, { detail: { via }, oncePerAddress: true })
     if (typeof result === 'object') return already(result.exists)
     if (result !== 'ok') throw new Error(`an article wasn't finished: ${result}`)
-    finished = true
   } finally {
-    if (!finished) await deleteArticle(db, userId, id)
+    /** Whatever stopped it. A finished article is left alone, even when the answer that it finished was lost. */
+    await discardUpload(db, userId, id)
   }
   scheduleSummary(userId, id)
   nudgeWebhooks()
@@ -223,16 +242,17 @@ export async function saveArticleFor(
   if (title === null) return { error: 'invalid' }
   const saved = await findArticle(db, userId, canonicalArticleUrl(parsed.url))
   if (saved) return already(saved)
-  /** Reading a page is the dear part, so one the caller sends is counted like one that is fetched. */
-  const retryAt = await takePace(db, 'article-page', String(userId))
-  if (retryAt) return limited(retryAt)
-  const page = await pageAt(parsed.url, input.html, context.web)
+  const page = await pageAt(db, userId, parsed.url, input.html, context.web)
   if ('error' in page) return page
   const address = canonicalArticleUrl(page.finalUrl)
   const savedThere = await findArticle(db, userId, address)
   if (savedThere) return already(savedThere)
-  const read = await readPage(page.html, page.finalUrl, { title })
-  if (read === 'busy') return BUSY
+  const read = await readPage(page.html, page.finalUrl, { title, placeBy: AbortSignal.timeout(READ_PLACE_MS) })
+  if (read === 'busy') {
+    /** Nothing was fetched or read for a page the caller sent, so trying again costs them nothing. */
+    if (input.html !== undefined) await givePaceBack(db, 'article-page', String(userId))
+    return BUSY
+  }
   if (!read.ok) return NO_ARTICLE
   try {
     return await storeArticle(db, userId, address, read.draft, context)

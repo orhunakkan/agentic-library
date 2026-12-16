@@ -26,6 +26,7 @@ import type { Pool } from '../db.ts'
 import { listMailItems } from '../mail-in/actions.ts'
 import { getAddress, mailAddressText, makeAddress, removeAddress } from '../mail-in/address.ts'
 import { folioUserAgent } from '../outbound.ts'
+import { publicResolve, systemResolve } from '../outbound-address.ts'
 import { takePace } from '../pace.ts'
 import { libraryStatuses } from '../reading-status/read.ts'
 import { setStatus } from '../reading-status/store.ts'
@@ -69,12 +70,18 @@ export const PROBLEM_STATUSES: Record<WebFetchProblem, number> = {
   unavailable: 502,
 }
 
+/**
+ * What every fetch of a page, picture or feed a reader names is made with. Their sites' names are asked of public DNS,
+ * not the system resolver, whose few threads a name that never answers would hold (`publicResolve`); only a test host
+ * may be a name this machine alone knows.
+ */
 export function fetchOptions(extra: WebFetchOptions = {}): WebFetchOptions {
   const config = getConfig()
   return {
     ownHosts: [new URL(config.appOrigin).hostname],
     testHosts: config.articleTestHosts,
     userAgent: folioUserAgent(),
+    resolve: config.articleTestHosts.length ? systemResolve : publicResolve,
     ...extra,
   }
 }

@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, vi } from 'vitest'
 import { closeDb, getDb } from '~/server/db'
 import { takeView } from '~/server/github-repos/pacing'
-import { PACERS, type Pacer, sweepPaceEvents, takePace } from '~/server/pace'
+import { givePaceBack, PACERS, type Pacer, sweepPaceEvents, takePace } from '~/server/pace'
 import { it, raw } from '../../support/server/db-test'
 import { fillPace } from '../../support/server/pace'
 
@@ -102,5 +102,25 @@ describe('two processes', () => {
     } finally {
       await other.close()
     }
+  })
+})
+
+describe('givePaceBack', () => {
+  it('takes back one event of that key’s and pacer’s, the newest', async () => {
+    const older = new Date(NOW.getTime() - 60_000)
+    for (const [key, at] of [
+      ['7', older],
+      ['7', NOW],
+      ['8', NOW],
+    ] as const)
+      await takePace(getDb(), 'article-page', key, at)
+    await takePace(getDb(), 'article-picture', '7', NOW)
+    await givePaceBack(getDb(), 'article-page', '7')
+    const left = await raw`select pacer, key, at from pace_events order by pacer, key`
+    expect(left.map((row) => ({ ...row }))).toEqual([
+      { pacer: 'article-page', key: '7', at: older },
+      { pacer: 'article-page', key: '8', at: NOW },
+      { pacer: 'article-picture', key: '7', at: NOW },
+    ])
   })
 })

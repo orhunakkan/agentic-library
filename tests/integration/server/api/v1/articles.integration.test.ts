@@ -6,6 +6,11 @@ import { it, raw } from '../../../../support/server/db-test'
 /** Writing a summary and sending webhooks are their schedules' own tests'; here, only that a save asks for them. */
 vi.mock('~/server/articles/summary', () => ({ scheduleSummary: vi.fn() }))
 vi.mock('~/server/webhooks/schedule', () => ({ nudgeWebhooks: vi.fn() }))
+/** Watched, so a test can lose the answer to the step that finishes a save. */
+vi.mock('~/server/user-books', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('~/server/user-books')>()
+  return { ...actual, finishImport: vi.fn(actual.finishImport) }
+})
 /** Watched, so a test can make storing a picture fail halfway through a save. */
 vi.mock('~/server/book-images/store', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/server/book-images/store')>()
@@ -21,6 +26,7 @@ import { storeImage } from '~/server/book-images/store'
 import { closeDb, getDb } from '~/server/db'
 import { searchLibrary } from '~/server/library-search/search'
 import { ARTICLE_FETCH_LIMIT, ARTICLE_PICTURE_LIMIT, ARTICLE_SAVE_LIMIT } from '~/server/rate-limit'
+import { finishImport } from '~/server/user-books'
 import { nudgeWebhooks } from '~/server/webhooks/schedule'
 import { type ApiBook, apiArticleChangeBodySchema, apiArticleSaveBodySchema } from '~/shared/api/v1'
 import { MAX_PAGE_BYTES } from '~/shared/articles/contract'
@@ -228,10 +234,25 @@ describe('POST /api/v1/articles', () => {
     await fillPace('article-picture', String(paced.user.id), ARTICLE_PICTURE_LIMIT.max)
     expect((await saved(paced.api, { url: `${SITE}/article` })).picturesLeftOut).toBe(1)
     const crowded = await writer()
+    const timeout = AbortSignal.timeout.bind(AbortSignal)
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => timeout(300))
     const places = Array.from({ length: IN_FLIGHT_MAX.picture }, () => enter('picture'))
     expect((await saved(crowded.api, { url: `${SITE}/article` })).picturesLeftOut).toBe(1)
     for (const release of places) release?.()
     expect(asked.filter(({ path }) => path === '/p.png')).toEqual([])
+  })
+
+  it('waits for a place to fetch a picture, and to read a page, while there is time', async () => {
+    const { api } = await writer()
+    routes.set('/article', html(page(`${PROSE}<img src="/p.png">`)))
+    const places = [
+      ...Array.from({ length: IN_FLIGHT_MAX.picture }, () => enter('picture')),
+      ...Array.from({ length: IN_FLIGHT_MAX.read }, () => enter('read')),
+    ]
+    setTimeout(() => {
+      for (const release of places) release?.()
+    }, 400)
+    expect((await saved(api, { url: `${SITE}/article` })).picturesLeftOut).toBe(0)
   })
 
   it('leaves nothing of a hostile page’s markup in what it stores', async () => {
@@ -328,6 +349,20 @@ describe('POST /api/v1/articles', () => {
     expect(nudgeWebhooks).not.toHaveBeenCalled()
   })
 
+  it('keeps an article that was finished but whose answer was lost, for the save sent again', async () => {
+    const { api, user } = await writer()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const finish = vi.mocked(finishImport).getMockImplementation()
+    vi.mocked(finishImport).mockImplementationOnce(async (...args) => {
+      await finish?.(...args)
+      throw new Error('the connection was lost')
+    })
+    expect(await api.save({ url: `${SITE}/article` })).toEqual([500, { error: 'failed' }])
+    const [status, answer] = await api.save({ url: `${SITE}/article` })
+    expect([status, (answer as Saved).article.title]).toEqual([200, 'A long read'])
+    expect(await bookCount(user.id)).toBe(1)
+  })
+
   it('refuses an account with its most articles, and one whose pictures filled up meanwhile', async () => {
     const { api, user } = await writer()
     await raw`
@@ -364,14 +399,24 @@ describe('POST /api/v1/articles', () => {
     }
   })
 
-  it('answers busy when the server has no place to fetch or to read another page', async () => {
-    const { api } = await writer()
+  it('answers busy when the server has no place to fetch or to read another page, counting only a page fetched', async () => {
+    const { api, user } = await writer()
+    const timeout = AbortSignal.timeout.bind(AbortSignal)
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => timeout(300))
+    const counted = async () =>
+      (
+        await raw`select count(*)::int as n from pace_events where key = ${String(user.id)} and pacer = 'article-page'`
+      )[0]?.n
     const busy = [503, { error: 'busy' }]
     const fetching = Array.from({ length: IN_FLIGHT_MAX.page }, () => enter('page'))
     expect(await api.save({ url: `${SITE}/article` })).toEqual(busy)
     for (const release of fetching) release?.()
+    expect(await counted()).toBe(0)
     const reading = Array.from({ length: IN_FLIGHT_MAX.read }, () => enter('read'))
+    expect(await api.save({ url: `${SITE}/article`, html: page(PROSE) })).toEqual(busy)
+    expect(await counted()).toBe(0)
     expect(await api.save({ url: `${SITE}/article` })).toEqual(busy)
+    expect(await counted()).toBe(1)
     for (const release of reading) release?.()
     await saved(api, { url: `${SITE}/article` })
   })
