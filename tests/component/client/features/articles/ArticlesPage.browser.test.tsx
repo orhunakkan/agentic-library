@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { type ArticlesNotice, ArticlesPage } from '~/client/features/articles/ArticlesPage'
 import { listenQueue } from '~/client/features/listen-queue/use-listen-queue'
-import type { ArticlesState, ArticleView } from '~/shared/articles/contract'
+import type { ArticleSummarySetting, ArticlesState, ArticleView } from '~/shared/articles/contract'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import type { QueueState } from '~/shared/listen-queue/contract'
@@ -32,6 +32,10 @@ function article(id: string, savedAt: string, more: Partial<ArticleView> = {}): 
     readHref: `/read/${privateBookSlug(id)}/chapter-1`,
     archivedAt: null,
     read: 'unread',
+    language: 'en',
+    summary: null,
+    summaryState: null,
+    suggestedShelves: [],
     ...more,
   }
 }
@@ -46,10 +50,15 @@ const FILED_LATER = article('4d7a1c3e-5d4f-4a2b-9c8d-1e2f3a4b5c6d', '2026-01-10T
   archivedAt: '2026-03-03T09:00:00Z',
 })
 
+const CLAUDE = { provider: 'anthropic', model: 'claude-sonnet-5-5' } as const
+const OFF: ArticleSummarySetting = { on: false, answers: CLAUDE }
+const ON: ArticleSummarySetting = { on: true, answers: CLAUDE }
+
 const ready = (
   articles: ArticleView[],
   mail: { address: string | null } | null = null,
   mailWaiting: MailItemView[] = [],
+  summary: ArticleSummarySetting = OFF,
 ): ArticlesState => ({
   state: 'ready',
   articles,
@@ -59,6 +68,7 @@ const ready = (
   imageBytesUsed: 0,
   mail,
   mailWaiting,
+  summary,
 })
 
 function mountPage(
@@ -68,11 +78,16 @@ function mountPage(
     notice?: ArticlesNotice
     mail?: { address: string | null } | null
     mailWaiting?: MailItemView[]
+    summary?: ArticleSummarySetting
   } = {},
 ) {
   return mountAt(
     props.view ? '/account/articles?view=archive' : '/account/articles',
-    <ArticlesPage state={ready(articles, props.mail, props.mailWaiting)} view={props.view} notice={props.notice} />,
+    <ArticlesPage
+      state={ready(articles, props.mail, props.mailWaiting, props.summary)}
+      view={props.view}
+      notice={props.notice}
+    />,
     { viewer: { username: 'ada' } },
   )
 }
@@ -293,5 +308,159 @@ describe('ArticlesPage', () => {
       author: 'The Weekly Read',
       article: 'f1',
     })
+  })
+})
+
+describe('ArticlesPage: the article summaries setting', () => {
+  const setting = page.getByTestId('articles-summary-setting')
+  /** What the setting's button posts. */
+  const posted = () => {
+    const owner = setting.element().querySelector('form')
+    expect(owner?.getAttribute('method')).toBe('post')
+    expect(owner?.getAttribute('action')).toBe('/account/articles')
+    return Object.fromEntries(new FormData(owner ?? undefined))
+  }
+
+  it('offers to turn it on, naming the model and where the text goes', async () => {
+    await mountPage([NEW], { summary: OFF })
+    await expect.element(setting).toBeVisible()
+    expect(setting.element().textContent).toMatch(/^Claude Sonnet 5\.5 writes a short summary/)
+    expect(setting.element().textContent).toContain('names of your shelves go to Anthropic on your own API key')
+    await expect.element(page.getByTestId('articles-summary-on')).toBeEnabled()
+    expect(posted()).toEqual({ intent: 'summary-on' })
+    await expectNoAxeViolations()
+  })
+
+  it('turns it off once it is on', async () => {
+    await mountPage([NEW], { summary: ON })
+    await expect.element(page.getByTestId('articles-summary-off')).toBeEnabled()
+    expect(page.getByTestId('articles-summary-on').query()).toBeNull()
+    expect(posted()).toEqual({ intent: 'summary-off' })
+  })
+
+  it('names the reader’s own endpoint’s model, even one named as a listed model', async () => {
+    await mountPage([NEW], { summary: { on: false, answers: { provider: 'compatible', model: 'claude-sonnet-5-5' } } })
+    await expect.element(setting).toBeVisible()
+    expect(setting.element().textContent).toMatch(/^claude-sonnet-5-5 writes/)
+    expect(setting.element().textContent).toContain('go to your own endpoint')
+    expect(setting.element().textContent).not.toContain('Anthropic')
+  })
+
+  it('can’t be turned on with no key or endpoint, and links to where one is added', async () => {
+    await mountPage([NEW], { summary: { on: false, answers: null } })
+    await expect.element(page.getByTestId('articles-summary-on')).toBeDisabled()
+    await expect.element(page.getByTestId('articles-summary-keys')).toHaveAttribute('href', '/account/api-keys')
+  })
+
+  it('can still be turned off once the key is gone', async () => {
+    await mountPage([NEW], { summary: { on: true, answers: null } })
+    await expect.element(page.getByTestId('articles-summary-off')).toBeEnabled()
+    await expect.element(page.getByTestId('articles-summary-keys')).toBeVisible()
+  })
+
+  it('is on the inbox alone', async () => {
+    await mountPage([FILED_FIRST], { view: 'archive' })
+    await expect.element(page.getByTestId('article-card').first()).toBeVisible()
+    expect(setting.query()).toBeNull()
+  })
+
+  it.each([
+    ['summary-on', 'articles-done', 'New articles you save will be summarised.'],
+    ['summary-off', 'articles-done', 'New articles are no longer summarised. The summaries you have stay.'],
+    [
+      'summarising',
+      'articles-done',
+      'Your model is summarising the article. Open this page again in a moment to read it.',
+    ],
+    ['shelved', 'articles-done', 'Added to the shelf.'],
+    ['shelves-dismissed', 'articles-done', 'Suggestions dismissed.'],
+    ['no_key', 'articles-notice', 'Add an API key for your model, or your own endpoint, to summarise articles.'],
+    ['limit-shelves', 'articles-notice', 'You can have up to 50 shelves. Delete one to make another.'],
+    ['limit-books', 'articles-notice', 'Your shelves can hold up to 2,000 books in all. Take one off to add another.'],
+    [
+      'smart-shelf',
+      'articles-notice',
+      'That’s a smart shelf, which fills itself from its rules. The suggestion is gone.',
+    ],
+    ['not-suggested', 'articles-notice', 'That suggestion is gone. You may have added or dismissed it already.'],
+  ] as const)('says what %s means', async (notice, testId, text) => {
+    await mountPage([NEW], { notice })
+    await expect.element(page.getByTestId(testId)).toHaveTextContent(text)
+  })
+})
+
+describe('ArticlesPage: an article’s summary', () => {
+  it('keeps the summary in a disclosure, in the article’s language', async () => {
+    await mountPage([{ ...OLD, language: 'fr', summary: 'Un résumé.\nDeux lignes.' }], { summary: ON })
+    const summary = page.getByTestId('article-summary')
+    await expect.element(summary).toBeVisible()
+    const text = summary.element().querySelector('[lang]')
+    expect(text?.textContent).toBe('Un résumé.\nDeux lignes.')
+    expect([text?.getAttribute('lang'), text?.getAttribute('dir')]).toEqual(['fr', 'auto'])
+    expect(text?.checkVisibility({ contentVisibilityAuto: true })).toBe(false)
+    await summary.getByText(`Summary ${OLD.title}`).click()
+    await vi.waitFor(() => expect(text?.checkVisibility({ contentVisibilityAuto: true })).toBe(true))
+    expect(page.getByTestId('article-summarise').query()).toBeNull()
+    await expectNoAxeViolations()
+  })
+
+  it('says when one is being written, without a button to ask again', async () => {
+    await mountPage([{ ...OLD, summaryState: 'pending' }], { summary: ON })
+    await expect
+      .element(page.getByTestId('article-summary-state'))
+      .toHaveTextContent('Summarising… Open this page again in a moment to read it.')
+    expect(page.getByTestId('article-summarise').query()).toBeNull()
+  })
+
+  it.each([
+    ['failed', 'Your model couldn’t summarise this article.'],
+    ['no_key', 'Not summarised: there was no API key or endpoint for your model.'],
+    ['limited', 'Not summarised: too many articles were summarised in the last hour. Try again later.'],
+  ] as const)(
+    'says why there is none when it is %s, and asks again, with the setting off too',
+    async (summaryState, text) => {
+      await mountPage([{ ...OLD, summaryState }], { summary: OFF })
+      await expect.element(page.getByTestId('article-summary-state')).toHaveTextContent(text)
+      expect(fields('article-summarise', OLD.id)).toEqual({ intent: 'summarise', id: OLD.id, view: 'inbox' })
+    },
+  )
+
+  it('offers to summarise an older article while the setting is on', async () => {
+    await mountPage([OLD], { summary: ON })
+    await expect.element(page.getByRole('button', { name: `Summarise ${OLD.title}` })).toBeVisible()
+  })
+
+  it('doesn’t offer to summarise an older article while the setting is off', async () => {
+    await mountPage([OLD], { summary: OFF })
+    await expect.element(page.getByTestId('article-card')).toBeVisible()
+    expect(page.getByTestId('article-summarise').query()).toBeNull()
+  })
+
+  it('offers each suggested shelf as a button that posts it, saying which are new, and Dismiss', async () => {
+    const suggestedShelves = [
+      { name: 'History', isNew: false },
+      { name: 'Tea & trade', isNew: true },
+    ]
+    await mountPage([{ ...FILED_FIRST, suggestedShelves }], { view: 'archive', summary: OFF })
+    const buttons = page.getByTestId('article-suggested-shelf')
+    await expect.element(buttons.first()).toBeVisible()
+    expect(buttons.elements().map((button) => button.firstChild?.textContent)).toEqual([
+      'Add to History',
+      'New shelf: Tea & trade',
+    ])
+    const posts = buttons
+      .elements()
+      .map((button) => Object.fromEntries(new FormData(button.closest('form') ?? undefined)))
+    const shared = { intent: 'shelve', id: FILED_FIRST.id, view: 'archive' }
+    expect(posts).toEqual([
+      { ...shared, shelf: 'History' },
+      { ...shared, shelf: 'Tea & trade' },
+    ])
+    expect(fields('article-dismiss-shelves', FILED_FIRST.id)).toEqual({
+      intent: 'dismiss-shelves',
+      id: FILED_FIRST.id,
+      view: 'archive',
+    })
+    await expectNoAxeViolations()
   })
 })

@@ -166,7 +166,21 @@ describe('Privacy', () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
     await expect
       .element(accountHolds)
-      .toMatchTextContent('and whether you archived each saved article, and when), highlights')
+      .toMatchTextContent(
+        'and whether you archived each saved article, and when, and the summary your AI model wrote of it and the shelves it suggested, if you asked for them), highlights',
+      )
+  })
+
+  it('says what an article’s summary sends to the reader’s provider, and that it is off until they turn it on', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    /** Plain text in a part, with no role or name of its own to check. */
+    const summaries = main.getByText(/If you turn on article summaries on the Articles page/)
+    await expect
+      .element(summaries)
+      .toMatchTextContent(
+        'the article’s title, site, language and text, and the names of your shelves, go to that provider in the same way, on your own key',
+      )
+    await expect.element(summaries).toMatchTextContent('It is off until you turn it on.')
   })
 
   it('says the text of the reader’s own books is also kept as plain text to search it, and goes with the book', async () => {

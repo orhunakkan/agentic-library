@@ -1,10 +1,13 @@
 import '@tanstack/react-start/server-only'
+import type { ArticleSummarySetting, SuggestedShelf } from '../../shared/articles/contract.ts'
 import { privateBookSlug, refFor } from '../../shared/content/book-slug.ts'
 import { isSmartShelf } from '../../shared/shelves/contract.ts'
 import { shelfNameKey } from '../../shared/shelves/shelves.ts'
-import type { BookRef } from '../books/ref.ts'
+import { modelOf, readerAiTarget } from '../ai-call.ts'
+import { type BookRef, slugOf } from '../books/ref.ts'
 import type { Db, Pool } from '../db.ts'
-import { createShelf, listShelves, setShelfBook } from '../shelves/store.ts'
+import { createShelf, listShelves, type ShelfRow, setShelfBook } from '../shelves/store.ts'
+import type { UserArticle } from '../user-books.ts'
 import { scheduleSummary } from './summary.ts'
 
 /**
@@ -24,6 +27,35 @@ export function setSummariseArticles(db: Pool, userId: number, on: boolean): Pro
         where user_id = ${userId} and summary_state = 'pending'
           and (summary_leased_until is null or summary_leased_until < now())`
     return row?.previous ?? on
+  })
+}
+
+/** The setting as the Articles page shows it, with the model that would answer. */
+export async function summarySetting(db: Db, userId: number): Promise<ArticleSummarySetting> {
+  const [rows, target] = await Promise.all([
+    db<{ summarise_articles: boolean }[]>`select summarise_articles from users where id = ${userId}`,
+    readerAiTarget(db, userId),
+  ])
+  return {
+    on: rows[0]?.summarise_articles === true,
+    answers: target && { provider: target.provider, model: modelOf(target) },
+  }
+}
+
+/**
+ * The shelves suggested for an article as its card offers them, against the shelves the reader has now: one it is on
+ * already, or that is smart, is left out, and one the reader doesn't have is new.
+ */
+export function offeredShelves(
+  article: Pick<UserArticle, 'id' | 'suggestedShelves'>,
+  shelves: readonly ShelfRow[],
+): SuggestedShelf[] {
+  return article.suggestedShelves.flatMap((name): SuggestedShelf[] => {
+    const key = shelfNameKey(name)
+    const shelf = shelves.find((one) => shelfNameKey(one.name) === key)
+    if (!shelf) return [{ name, isNew: true }]
+    if (isSmartShelf(shelf) || shelf.books.map(slugOf).includes(privateBookSlug(article.id))) return []
+    return [{ name, isNew: false }]
   })
 }
 

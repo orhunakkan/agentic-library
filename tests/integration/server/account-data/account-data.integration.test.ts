@@ -407,6 +407,7 @@ describe('GET /account/export', () => {
     expect(data.account.locale).toBe('en')
     expect(data.account.saveWords).toBe(true)
     expect(data.account.keepAskHistory).toBe(false)
+    expect(data.account.summariseArticles).toBe(false)
     expect(data.account.dailyReviewSize).toBe(10)
     expect(data).not.toHaveProperty('dailyReviewPicks')
     const [sessionId] = await raw<{ id: string }[]>`select id from reading_time where user_id = ${ada.userId}`
@@ -456,6 +457,24 @@ describe('GET /account/export', () => {
 })
 
 describe('readAccount', () => {
+  it('reads the article summaries setting, and each article’s summary, its model and the shelves suggested', async () => {
+    const ada = await userWithEveryRow(raw, 'ada')
+    const [article] = await raw<{ id: string }[]>`
+      insert into user_books (user_id, title, author, language, chapter_count, status, ready_at, article_url, summary,
+        summary_model, suggested_shelves)
+      values (${ada.userId}, 'A long read', 'a', 'en', 1, 'ready', now(), 'https://a.test/', 'What it says.',
+        'claude-haiku-5-5', '{Essays}')
+      returning id`
+    await raw`update users set summarise_articles = true where id = ${ada.userId}`
+    const rows = await readAccount(getDb(), ada.userId)
+    expect(rows?.account.summariseArticles).toBe(true)
+    expect(rows?.privateBooks.find((book) => book.id === article?.id)).toMatchObject({
+      summary: 'What it says.',
+      summaryModel: 'claude-haiku-5-5',
+      suggestedShelves: ['Essays'],
+    })
+  })
+
   it('keeps a note page’s text current when only the page’s template changed since it was read', async () => {
     const ada = await userWithEveryRow(raw, 'ada')
     const exported = async () => (await readAccount(getDb(), ada.userId))?.notes[0]

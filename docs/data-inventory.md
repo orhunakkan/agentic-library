@@ -29,7 +29,7 @@ How to read the columns:
 
 | Table | What it holds | Personal | Kept | Deleting the account | In the download |
 | --- | --- | --- | --- | --- | --- |
-| `users` | Username, password hash, role, email and when it was confirmed or bounced, AI and voice models chosen, language for Folio’s pages, time zone, settings such as the notes page colour and whether to save looked-up words | Yes | Until the account is deleted | Removed | Yes (`account`), without the password hash |
+| `users` | Username, password hash, role, email and when it was confirmed or bounced, AI and voice models chosen, language for Folio’s pages, time zone, settings such as the notes page colour and whether to save looked-up words or summarise new articles | Yes | Until the account is deleted | Removed | Yes (`account`), without the password hash |
 | `sessions` | A hash of each session's token, its device (user agent), IP address, when it started and was last seen | Yes | Until it ends: 30 days at most, 7 days idle; the sweep removes ended ones | Removed | Yes, without the token hash |
 | `login_attempts` | Each sign-in attempt's username, IP address, outcome and time, for the sign-in limits; a success also marks its network as known to the account, past the per-username ceiling, as does a session's IP | Yes | 30 days (sweep) | Removed, by username | No |
 | `pace_events` | One row per request a frequent-request limit counts (API and OPDS reads, quote cards, KOReader requests, Gutenberg searches and downloads, article and picture fetches, note saves, repository views), by reader id or e-reader key id; for a failed KOReader sign-in, the IP address and username, and the network alone | Yes | Its limit's window, an hour at most, then the hourly sweep: under two hours | Left to the sweep: gone within two hours | No: lasts an hour |
@@ -49,7 +49,7 @@ How to read the columns:
 
 | Table | What it holds | Personal | Kept | Deleting the account | In the download |
 | --- | --- | --- | --- | --- | --- |
-| `user_books` | Each private book, article and audiobook: title, author, details, series, an article's address, sizes, when imported and archived | Yes | Until removed | Removed | Yes (`privateBooks`), details only. The books themselves download as EPUB from each book's page, or several at once from the library |
+| `user_books` | Each private book, article and audiobook: title, author, details, series, an article's address, sizes, when imported and archived; for an article the reader had summarised, the summary their AI model wrote, the model and the shelves it suggested | Yes | Until removed | Removed | Yes (`privateBooks`), details only. The books themselves download as EPUB from each book's page, or several at once from the library |
 | `user_book_chapters` | A private book's text, page by page, with each chapter's title and word counts | Yes | With its book | Removed with the books | Chapter titles only |
 | `user_book_pages` | A private book's text as plain text, page by page, with its search index | Yes | With its book | Removed with the books | No: made from the book's text |
 | `user_book_covers` | A private book's cover image | Yes | With its book | Removed with the books | Its size and source only |

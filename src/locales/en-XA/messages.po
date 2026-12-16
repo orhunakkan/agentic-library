@@ -745,6 +745,10 @@ msgstr ""
 msgid "{model} at <0>{baseUrl}</0> · {contextTokens, plural, one {# token} other {# tokens}} · no key · {voices, plural, one {reads aloud with {speechModel}, {voiceCount} voice} other {reads aloud with {speechModel}, {voiceCount} voices}}"
 msgstr ""
 
+#: src/client/features/articles/SummarySetting.tsx
+msgid "{model} writes a short summary of each article you save, and suggests shelves for it. The article’s text and the names of your shelves go to your own endpoint. Nothing is put on a shelf until you press it."
+msgstr ""
+
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "{more, plural, one {{days}-day streak. Read # more minute today to keep it.} other {{days}-day streak. Read # more minutes today to keep it.}}"
 msgstr ""
@@ -763,6 +767,10 @@ msgstr ""
 
 #: src/client/features/lookup/LookupCard.tsx
 msgid "{name} rejected your key. Check it on the <0>API keys page</0>."
+msgstr ""
+
+#: src/client/features/articles/SummarySetting.tsx
+msgid "{name} writes a short summary of each article you save, and suggests shelves for it. The article’s text and the names of your shelves go to {maker} on your own API key, and they bill you for it. Nothing is put on a shelf until you press it."
 msgstr ""
 
 #: src/client/features/book-details/book-facts.ts
@@ -1400,6 +1408,10 @@ msgstr ""
 msgid "Add an API key"
 msgstr ""
 
+#: src/client/features/articles/article-messages.ts
+msgid "Add an API key for your model, or your own endpoint, to summarise articles."
+msgstr ""
+
 #: src/client/features/home/Features.tsx
 msgid "Add an audiobook as one M4B file or the MP3 files of one book; its audio is uploaded to your account. Save web articles to read later, with highlights, Ask and read aloud."
 msgstr ""
@@ -1460,6 +1472,10 @@ msgstr ""
 msgid "Add to “{addsToName}”"
 msgstr ""
 
+#: src/client/features/articles/ArticleCard.tsx
+msgid "Add to {name}"
+msgstr ""
+
 #: src/client/features/listen-queue/AddToQueue.tsx
 msgid "Add to queue"
 msgstr ""
@@ -1488,6 +1504,10 @@ msgstr ""
 
 #: src/client/features/passkeys/PasskeysSection.tsx
 msgid "Added {addedOn} · Never used"
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Added to the shelf."
 msgstr ""
 
 #: src/client/features/read-aloud/PronunciationPage.tsx
@@ -3594,6 +3614,7 @@ msgstr ""
 msgid "Discard {subject}"
 msgstr ""
 
+#: src/client/features/articles/ArticleCard.tsx
 #: src/client/features/feeds/FeedItemCard.tsx
 msgid "Dismiss"
 msgstr ""
@@ -5252,6 +5273,10 @@ msgstr ""
 msgid "If you translate on this device, the text stays on your device. Your browser downloads its translation model from its maker (Google, for Chrome) the first time, and the text isn’t sent with it."
 msgstr ""
 
+#: src/routes/privacy.tsx
+msgid "If you turn on article summaries on the Articles page, or press Summarise on an article there, the article’s title, site, language and text, and the names of your shelves, go to that provider in the same way, on your own key. With the setting on, that happens once for each article you save, from the save form, a feed or an emailed newsletter, without asking again. It is off until you turn it on. Folio keeps the summary that comes back, the model’s name and the shelves it suggests with the article, until you delete the article or your account, and puts an article on a suggested shelf only when you press it."
+msgstr ""
+
 #: src/routes/copyright.tsx
 msgid "If yours was removed by mistake"
 msgstr ""
@@ -6193,6 +6218,14 @@ msgstr ""
 msgid "New Anthropic API key"
 msgstr ""
 
+#: src/client/features/articles/article-messages.ts
+msgid "New articles are no longer summarised. The summaries you have stay."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "New articles you save will be summarised."
+msgstr ""
+
 #: src/client/features/flashcards/FlashcardsPage.tsx
 #: src/client/features/highlights/ReaderCard.tsx
 msgid "New card"
@@ -6249,6 +6282,10 @@ msgstr ""
 
 #: src/client/features/shelves/AddToShelf.tsx
 msgid "New shelf"
+msgstr ""
+
+#: src/client/features/articles/ArticleCard.tsx
+msgid "New shelf: {name}"
 msgstr ""
 
 #: src/client/features/shelves/SmartShelfDialog.tsx
@@ -6575,6 +6612,14 @@ msgstr ""
 
 #: src/client/features/account/SsoSection.tsx
 msgid "Not shared"
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Not summarised: there was no API key or endpoint for your model."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Not summarised: too many articles were summarised in the last hour. Try again later."
 msgstr ""
 
 #: src/client/features/reader/SettingsPopover.tsx
@@ -9165,7 +9210,7 @@ msgstr ""
 
 #: src/client/features/account/account-messages.ts
 #: src/client/features/admin/admin-client.ts
-#: src/client/features/articles/ArticlesPage.tsx
+#: src/client/features/articles/article-messages.ts
 #: src/client/features/book-details/page-notices.ts
 #: src/client/features/book-details/PrivateBookPage.tsx
 #: src/client/features/feeds/feed-messages.ts
@@ -9398,12 +9443,25 @@ msgstr ""
 msgid "Such as kokoro or tts-1."
 msgstr ""
 
+#: src/client/features/articles/ArticleCard.tsx
+msgid "Suggested shelves"
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Suggestions dismissed."
+msgstr ""
+
+#: src/client/features/articles/ArticleCard.tsx
 #: src/client/features/notes/NoteAi.tsx
 msgid "Summarise"
 msgstr ""
 
 #: src/client/features/ask/suggestions.ts
 msgid "Summarise chapter"
+msgstr ""
+
+#: src/client/features/articles/SummarySetting.tsx
+msgid "Summarise new articles with my AI model"
 msgstr ""
 
 #: src/client/features/ask/suggestions.ts
@@ -9414,6 +9472,11 @@ msgstr ""
 msgid "Summarise this chapter so far"
 msgstr ""
 
+#: src/client/features/articles/article-messages.ts
+msgid "Summarising… Open this page again in a moment to read it."
+msgstr ""
+
+#: src/client/features/articles/ArticleCard.tsx
 #: src/client/features/notes/NoteAi.tsx
 msgid "Summary"
 msgstr ""
@@ -9523,7 +9586,7 @@ msgstr ""
 msgid "That address redirects too many times."
 msgstr ""
 
-#: src/client/features/articles/ArticlesPage.tsx
+#: src/client/features/articles/article-messages.ts
 msgid "That article wasn’t found. It may have been deleted already."
 msgstr ""
 
@@ -9672,7 +9735,7 @@ msgid "That request wasn’t understood. Reload and try again."
 msgstr ""
 
 #: src/client/features/account/account-messages.ts
-#: src/client/features/articles/ArticlesPage.tsx
+#: src/client/features/articles/article-messages.ts
 #: src/client/features/feeds/feed-messages.ts
 #: src/routes/account/books/index.tsx
 msgid "That request wasn’t understood. Try again."
@@ -9696,6 +9759,10 @@ msgstr ""
 
 #: src/client/features/articles/article-messages.ts
 msgid "That site has no page at that address."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "That suggestion is gone. You may have added or dismissed it already."
 msgstr ""
 
 #: src/client/features/articles/article-messages.ts
@@ -9736,6 +9803,10 @@ msgstr ""
 
 #: src/client/features/articles/article-messages.ts
 msgid "That’s a Folio address. Open it in Folio instead."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "That’s a smart shelf, which fills itself from its rules. The suggestion is gone."
 msgstr ""
 
 #: src/client/features/account/account-messages.ts
@@ -10738,6 +10809,14 @@ msgstr ""
 msgid "Turn off and keep them"
 msgstr ""
 
+#: src/client/features/articles/SummarySetting.tsx
+msgid "Turn off summaries"
+msgstr ""
+
+#: src/client/features/articles/SummarySetting.tsx
+msgid "Turn on summaries"
+msgstr ""
+
 #: src/client/features/ask/suggestions.ts
 msgid "Tutor me on this chapter so far"
 msgstr ""
@@ -11590,6 +11669,10 @@ msgstr ""
 msgid "You can have up to {MAX_SHELVES_PER_USER, plural, other {# shelves}}."
 msgstr ""
 
+#: src/client/features/articles/article-messages.ts
+msgid "You can have up to {MAX_SHELVES_PER_USER, plural, other {# shelves}}. Delete one to make another."
+msgstr ""
+
 #: src/client/features/feeds/feed-messages.ts
 msgid "You don’t follow any feeds yet."
 msgstr ""
@@ -11925,7 +12008,7 @@ msgid "Your account has no password, so single sign-on is how it confirms change
 msgstr ""
 
 #: src/routes/privacy.tsx
-msgid "Your account holds your username, a hash of your password (Folio can’t read the password itself) and, if you add one, the email address you confirmed. It also holds what you add: your own books (and whether you archived each saved article, and when), highlights, notes, bookmarks (and the note you may add to one you made while listening), saved flashcards (the card’s text, the page it came from, and each review: when, and how well you knew it), words you look up in the dictionary, with their sentence and page, unless you turn this off on the Words page, the prompts you save for Ask the book (each one’s name and text), the X-Ray you build of a book (the people, places and terms in each chapter, the model that found them, and a fingerprint of the chapter’s text, to see if it changed), the notes you write or draw in Notes (each one’s title, and the pen strokes on each of its pages, never an image, and for a page you had your AI model read, the text it answered, the model, when, and a fingerprint of the page to see whether it changed) and the page colour you chose for them, where a note is attached in a book (the book, the page, and a short passage of its text, as a bookmark keeps, or the highlight it was drawn from), shelves (and the rules of a smart shelf), the stars you gave books, in half stars (nobody else ever sees them, and deleting a book you imported, or your account, deletes them), the book notes and journal entries you write (with the book and the day each is about, and for an answer you saved from Ask the book, its question; deleting a book you imported deletes its notes and entries), your Ask conversations (each question and answer, with the pages they link to), if you choose to keep them in Ask, your quiz results from Ask (each question, the answer you picked and the chapter it was on, until you delete them in Ask, or delete the book or your account), for the daily review, for each highlight it has shown you, when it was last shown, when it is due again and whether you chose not to see it again, and which highlights it picked for today, the books you removed from your library, your listening queue (which books and articles, in which order, until you clear it or delete your account), the words you ask read aloud to say differently, and what to say for each, until you delete them, reading and listening places, reader settings and the AI and voice models you chose. Your own books’ text is also kept as plain text, page by page, so you can search it, and it goes with the book. An API key you save is kept encrypted, and is never shown or sent back to your browser."
+msgid "Your account holds your username, a hash of your password (Folio can’t read the password itself) and, if you add one, the email address you confirmed. It also holds what you add: your own books (and whether you archived each saved article, and when, and the summary your AI model wrote of it and the shelves it suggested, if you asked for them), highlights, notes, bookmarks (and the note you may add to one you made while listening), saved flashcards (the card’s text, the page it came from, and each review: when, and how well you knew it), words you look up in the dictionary, with their sentence and page, unless you turn this off on the Words page, the prompts you save for Ask the book (each one’s name and text), the X-Ray you build of a book (the people, places and terms in each chapter, the model that found them, and a fingerprint of the chapter’s text, to see if it changed), the notes you write or draw in Notes (each one’s title, and the pen strokes on each of its pages, never an image, and for a page you had your AI model read, the text it answered, the model, when, and a fingerprint of the page to see whether it changed) and the page colour you chose for them, where a note is attached in a book (the book, the page, and a short passage of its text, as a bookmark keeps, or the highlight it was drawn from), shelves (and the rules of a smart shelf), the stars you gave books, in half stars (nobody else ever sees them, and deleting a book you imported, or your account, deletes them), the book notes and journal entries you write (with the book and the day each is about, and for an answer you saved from Ask the book, its question; deleting a book you imported deletes its notes and entries), your Ask conversations (each question and answer, with the pages they link to), if you choose to keep them in Ask, your quiz results from Ask (each question, the answer you picked and the chapter it was on, until you delete them in Ask, or delete the book or your account), for the daily review, for each highlight it has shown you, when it was last shown, when it is due again and whether you chose not to see it again, and which highlights it picked for today, the books you removed from your library, your listening queue (which books and articles, in which order, until you clear it or delete your account), the words you ask read aloud to say differently, and what to say for each, until you delete them, reading and listening places, reader settings and the AI and voice models you chose. Your own books’ text is also kept as plain text, page by page, so you can search it, and it goes with the book. An API key you save is kept encrypted, and is never shown or sent back to your browser."
 msgstr ""
 
 #: src/client/features/account/SsoSection.tsx
@@ -12201,12 +12284,20 @@ msgstr ""
 msgid "Your model couldn’t answer that question."
 msgstr ""
 
+#: src/client/features/articles/article-messages.ts
+msgid "Your model couldn’t summarise this article."
+msgstr ""
+
 #: src/client/features/notes/NoteAi.tsx
 msgid "Your model didn’t read the page. If you use your own endpoint, choose a model that reads images."
 msgstr ""
 
 #: src/client/features/lookup/lookup-messages.ts
 msgid "Your model didn’t translate this."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Your model is summarising the article. Open this page again in a moment to read it."
 msgstr ""
 
 #: src/routes/copyright.tsx
@@ -12255,6 +12346,10 @@ msgstr ""
 
 #: src/client/features/read-aloud/messages.ts
 msgid "Your OpenAI key was removed. Add it again on the API keys page."
+msgstr ""
+
+#: src/client/features/articles/SummarySetting.tsx
+msgid "Your own AI model can write a short summary of each article you save, and suggest shelves for it. First, add an API key for the model you chose, or your own endpoint, on <0>API keys</0>."
 msgstr ""
 
 #: src/routes/terms.tsx
@@ -12378,6 +12473,10 @@ msgstr ""
 
 #: src/client/features/shelves/shelf-list.ts
 msgid "Your shelves can hold up to {MAX_SHELF_BOOKS_PER_USER, plural, other {# books}} in all."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgid "Your shelves can hold up to {MAX_SHELF_BOOKS_PER_USER, plural, other {# books}} in all. Take one off to add another."
 msgstr ""
 
 #: src/client/features/shelves/AddToShelf.tsx

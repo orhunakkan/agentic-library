@@ -128,13 +128,14 @@ function PrivacyPage() {
           <Trans>
             Your account holds your username, a hash of your password (Folio can’t read the password itself) and, if you
             add one, the email address you confirmed. It also holds what you add: your own books (and whether you
-            archived each saved article, and when), highlights, notes, bookmarks (and the note you may add to one you
-            made while listening), saved flashcards (the card’s text, the page it came from, and each review: when, and
-            how well you knew it), words you look up in the dictionary, with their sentence and page, unless you turn
-            this off on the Words page, the prompts you save for Ask the book (each one’s name and text), the X-Ray you
-            build of a book (the people, places and terms in each chapter, the model that found them, and a fingerprint
-            of the chapter’s text, to see if it changed), the notes you write or draw in Notes (each one’s title, and
-            the pen strokes on each of its pages, never an image, and for a page you had your AI model read, the text it
+            archived each saved article, and when, and the summary your AI model wrote of it and the shelves it
+            suggested, if you asked for them), highlights, notes, bookmarks (and the note you may add to one you made
+            while listening), saved flashcards (the card’s text, the page it came from, and each review: when, and how
+            well you knew it), words you look up in the dictionary, with their sentence and page, unless you turn this
+            off on the Words page, the prompts you save for Ask the book (each one’s name and text), the X-Ray you build
+            of a book (the people, places and terms in each chapter, the model that found them, and a fingerprint of the
+            chapter’s text, to see if it changed), the notes you write or draw in Notes (each one’s title, and the pen
+            strokes on each of its pages, never an image, and for a page you had your AI model read, the text it
             answered, the model, when, and a fingerprint of the page to see whether it changed) and the page colour you
             chose for them, where a note is attached in a book (the book, the page, and a short passage of its text, as
             a bookmark keeps, or the highlight it was drawn from), shelves (and the rules of a smart shelf), the stars
@@ -373,6 +374,16 @@ function PrivacyPage() {
             handwriting, Summarise or Make flashcards. Folio keeps the text that comes back with the note, as said
             above, until you delete the page, the note or your account. What Folio stores of a note is still never an
             image.
+          </Trans>
+        </p>
+        <p>
+          <Trans>
+            If you turn on article summaries on the Articles page, or press Summarise on an article there, the article’s
+            title, site, language and text, and the names of your shelves, go to that provider in the same way, on your
+            own key. With the setting on, that happens once for each article you save, from the save form, a feed or an
+            emailed newsletter, without asking again. It is off until you turn it on. Folio keeps the summary that comes
+            back, the model’s name and the shelves it suggests with the article, until you delete the article or your
+            account, and puts an article on a suggested shelf only when you press it.
           </Trans>
         </p>
         <p>

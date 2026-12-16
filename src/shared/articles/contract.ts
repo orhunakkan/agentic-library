@@ -1,3 +1,4 @@
+import type { AiProvider } from '../lib/ai-models.ts'
 import type { InstanceLimits } from '../limits/limits.ts'
 import type { MailItemView } from '../mail-in/contract.ts'
 
@@ -61,6 +62,29 @@ export interface ArticleView {
   /** When the reader archived it, or null while it is in their inbox. */
   archivedAt: string | null
   read: ArticleReadState
+  /** The language it is written in, as its page said, which is its summary's too. */
+  language: string
+  /** The summary the reader's AI model wrote of it, or null while it has none. */
+  summary: string | null
+  summaryState: ArticleSummaryState | null
+  /** The shelves the model suggested that it isn't on yet. */
+  suggestedShelves: SuggestedShelf[]
+}
+
+/** Why an article has no summary: one is being written, or it wasn't; null when there is nothing to say. */
+export type ArticleSummaryState = 'pending' | 'failed' | 'no_key' | 'limited'
+
+export interface SuggestedShelf {
+  name: string
+  /** Whether the reader has no shelf of this name, so adding the article to it makes one. */
+  isNew: boolean
+}
+
+/** Whether new articles are summarised, and the model that would: null with no key or endpoint to ask it on. */
+export interface ArticleSummarySetting {
+  on: boolean
+  /** The provider, and a listed model's id or the name of the model on the reader's own endpoint. */
+  answers: { provider: AiProvider; model: string } | null
 }
 
 /** How far the reader got: read is finished; started is reading or did not finish; anything else is unread. */
@@ -83,6 +107,7 @@ export type ArticlesState =
       mail: { address: string | null } | null
       /** Newsletters emailed to the reader, waiting for the browser to save them, oldest first. */
       mailWaiting: MailItemView[]
+      summary: ArticleSummarySetting
     }
 
 /** An emailed newsletter's article address: the RFC 2392 URL of its message, `mid:<message id>`. */

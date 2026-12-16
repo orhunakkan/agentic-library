@@ -155,6 +155,11 @@ describe('the inbox and the archive', () => {
       'mail-on': 'Your Folio email address is ready.',
       'mail-new': 'Your new address is ready. The old one no longer works.',
       'mail-off': 'Your Folio email address is off. Mail already waiting stays until you save or discard it.',
+      'summary-on': 'New articles you save will be summarised.',
+      'summary-off': 'New articles are no longer summarised. The summaries you have stay.',
+      summarising: 'Your model is summarising the article. Open this page again in a moment to read it.',
+      shelved: 'Added to the shelf.',
+      'shelves-dismissed': 'Suggestions dismissed.',
     })
   })
 })

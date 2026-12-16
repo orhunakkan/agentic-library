@@ -23,6 +23,7 @@ const rows = (): AccountRows => ({
     locale: 'en',
     saveWords: false,
     keepAskHistory: true,
+    summariseArticles: true,
     dailyReviewSize: 10,
   },
   sessions: [
@@ -105,6 +106,9 @@ const rows = (): AccountRows => ({
       articleUrl: 'https://news.example/a-long-read',
       articleWords: 1840,
       archivedAt: at(9),
+      summary: 'What it says.',
+      summaryModel: 'claude-haiku-5-5',
+      suggestedShelves: ['Essays'],
       audio: null,
       createdAt: at(7),
       readyAt: at(8),
@@ -130,6 +134,9 @@ const rows = (): AccountRows => ({
       articleUrl: null,
       articleWords: null,
       archivedAt: null,
+      summary: null,
+      summaryModel: null,
+      suggestedShelves: [],
       audio: {
         narrator: 'Rex',
         lengthMs: 9000,
@@ -573,6 +580,7 @@ describe('toAccountExport', () => {
       'locale',
       'saveWords',
       'keepAskHistory',
+      'summariseArticles',
       'dailyReviewSize',
     ])
     expect(keysOf(out.sessions[0])).toEqual(['device', 'ip', 'createdAt', 'lastSeenAt', 'expiresAt'])
@@ -668,6 +676,9 @@ describe('toAccountExport', () => {
       'articleUrl',
       'articleWords',
       'archivedAt',
+      'summary',
+      'summaryModel',
+      'suggestedShelves',
       'audio',
       'createdAt',
       'readyAt',
@@ -678,6 +689,9 @@ describe('toAccountExport', () => {
       articleUrl: 'https://news.example/a-long-read',
       articleWords: 1840,
       archivedAt: at(9).toISOString(),
+      summary: 'What it says.',
+      summaryModel: 'claude-haiku-5-5',
+      suggestedShelves: ['Essays'],
     })
     expect(out.privateBooks[1]).toMatchObject({ articleUrl: null, articleWords: null, archivedAt: null })
     expect(out.privateBooks[0]).toMatchObject({ series: null, seriesNumber: null })
@@ -964,6 +978,7 @@ describe('toAccountExport', () => {
     expect(out.account.locale).toBe('en')
     expect(out.account.saveWords).toBe(false)
     expect(out.account.keepAskHistory).toBe(true)
+    expect(out.account.summariseArticles).toBe(true)
     expect(keysOf(out.activity[0])).toEqual(['event', 'at', 'ip', 'detail'])
   })
 

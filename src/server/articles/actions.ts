@@ -29,6 +29,7 @@ import { folioUserAgent } from '../outbound.ts'
 import { takePace } from '../pace.ts'
 import { libraryStatuses } from '../reading-status/read.ts'
 import { setStatus } from '../reading-status/store.ts'
+import { listShelves, type ShelfRow } from '../shelves/store.ts'
 import { signedInEndpoints, signedInForm, signedInRead } from '../signed-in.ts'
 import {
   articleUrls,
@@ -43,7 +44,14 @@ import { enter } from './pacing.ts'
 import { decodePage, pictureAddresses } from './page.ts'
 import { hold, pictureAllowed } from './pending.ts'
 import { scheduleSummary } from './summary.ts'
-import { dismissShelves, resumeSummaries, setSummariseArticles, shelveArticle } from './summary-changes.ts'
+import {
+  dismissShelves,
+  offeredShelves,
+  resumeSummaries,
+  setSummariseArticles,
+  shelveArticle,
+  summarySetting,
+} from './summary-changes.ts'
 import { fetchPage, fetchPicture, type WebFetchOptions } from './web-fetch.ts'
 
 const BODY_BYTES = 4 * 1024
@@ -224,7 +232,11 @@ function readStateOf(status: ReadingStatus | undefined): ArticleReadState {
   return status === 'reading' || status === 'did_not_finish' ? 'started' : 'unread'
 }
 
-function toArticleView(article: UserArticle, statuses: Record<string, ReadingStatus>): ArticleView {
+function toArticleView(
+  article: UserArticle,
+  statuses: Record<string, ReadingStatus>,
+  shelves: readonly ShelfRow[],
+): ArticleView {
   return {
     id: article.id,
     title: article.title,
@@ -235,29 +247,36 @@ function toArticleView(article: UserArticle, statuses: Record<string, ReadingSta
     readHref: chapterPageHref(privateBookSlug(article.id), article.firstChapter, 1),
     archivedAt: article.archivedAt?.toISOString() ?? null,
     read: readStateOf(statuses[privateBookSlug(article.id)]),
+    language: article.language,
+    summary: article.summary,
+    summaryState: article.summaryState,
+    suggestedShelves: offeredShelves(article, shelves),
   }
 }
 
 export function articlesState(request: Request): Promise<ArticlesState> {
   return signedInRead(request, 'articles', async ({ session, db }): Promise<ArticlesState> => {
     const { limits, articleTestHosts, mailIn } = getConfig()
-    const [articles, used, statuses, token, mailWaiting] = await Promise.all([
+    const [articles, used, statuses, token, mailWaiting, summary, shelves] = await Promise.all([
       listArticles(db, session.userId),
       imageBytesUsed(db, session.userId),
       libraryStatuses(db, session.userId),
       mailIn ? getAddress(db, session.userId) : null,
       listMailItems(db, session.userId, 'newsletter'),
+      summarySetting(db, session.userId),
+      listShelves(db, session.userId),
       resumeSummaries(db, session.userId),
     ])
     return {
       state: 'ready',
-      articles: articles.map((article) => toArticleView(article, statuses)),
+      articles: articles.map((article) => toArticleView(article, statuses, shelves)),
       max: limits.articles,
       limits,
       testHosts: articleTestHosts,
       imageBytesUsed: used,
       mail: mailIn ? { address: token && mailAddressText(token) } : null,
       mailWaiting,
+      summary,
     }
   })
 }

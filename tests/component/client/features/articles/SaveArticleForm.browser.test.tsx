@@ -25,6 +25,10 @@ const SAVED_ARTICLE: ArticleView = {
   readHref: `/read/${privateBookSlug(SAVED_ID)}/chapter-1`,
   archivedAt: null,
   read: 'unread',
+  language: 'en',
+  summary: null,
+  summaryState: null,
+  suggestedShelves: [],
 }
 
 /** A refusal from the article endpoints, typed by their contract. */

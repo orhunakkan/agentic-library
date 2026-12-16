@@ -53,6 +53,10 @@ function article(id: string, hoursAgo: number, more: Partial<ArticleView> = {}):
     readHref: `/read/${privateBookSlug(id)}/chapter-1`,
     archivedAt: null,
     read: 'unread',
+    language: 'en',
+    summary: null,
+    summaryState: null,
+    suggestedShelves: [],
     ...more,
   }
 }
@@ -86,6 +90,7 @@ const ready = (more: Partial<Extract<ArticlesState, { state: 'ready' }>> = {}): 
   imageBytesUsed: 0,
   mail: null,
   mailWaiting: [],
+  summary: { on: false, answers: { provider: 'compatible', model: 'łłàḿà' } },
   ...more,
 })
 
@@ -110,16 +115,54 @@ const STATES: [string, string, ArticlesState][] = [
       ],
     }),
   ],
+  [
+    'the inbox, with summaries in each state and shelves suggested',
+    '',
+    ready({
+      articles: [
+        article('1a7a1c3e-5d4f-4a2b-9c8d-1e2f3a4b5c6d', 0, {
+          summary: 'Ŵĥàţ íţ ŝàýŝ.',
+          suggestedShelves: [
+            { name: 'Ĥíŝţóŕý', isNew: false },
+            { name: 'Ţéà', isNew: true },
+          ],
+        }),
+        article('2b7a1c3e-5d4f-4a2b-9c8d-1e2f3a4b5c6d', 1, { summaryState: 'pending' }),
+        article('3c7a1c3e-5d4f-4a2b-9c8d-1e2f3a4b5c6d', 2, { summaryState: 'failed' }),
+        article('4d7a1c3e-5d4f-4a2b-9c8d-1e2f3a4b5c6d', 3, { summaryState: 'no_key' }),
+        article('5e7a1c3e-5d4f-4a2b-9c8d-1e2f3a4b5c6d', 4, { summaryState: 'limited' }),
+      ],
+      summary: { on: true, answers: { provider: 'anthropic', model: 'claude-sonnet-5-5' } },
+    }),
+  ],
+  ['the inbox, with no key to summarise with', '', ready({ summary: { on: false, answers: null } })],
   ['the archive', '?view=archive', ready({ articles: ARTICLES })],
   ['one article allowed', '', ready({ max: 1 })],
-  ...['deleted', 'archived', 'unarchived', 'read', 'unread', 'mail-on', 'mail-new', 'mail-off'].map(
-    (status): [string, string, ArticlesState] => [`after ${status}`, `?status=${status}`, ready()],
-  ),
-  ...['missing', 'invalid', 'unavailable'].map((error): [string, string, ArticlesState] => [
-    `after the error ${error}`,
-    `?error=${error}`,
-    ready(),
-  ]),
+  ...[
+    'deleted',
+    'archived',
+    'unarchived',
+    'read',
+    'unread',
+    'mail-on',
+    'mail-new',
+    'mail-off',
+    'summary-on',
+    'summary-off',
+    'summarising',
+    'shelved',
+    'shelves-dismissed',
+  ].map((status): [string, string, ArticlesState] => [`after ${status}`, `?status=${status}`, ready()]),
+  ...[
+    'missing',
+    'invalid',
+    'unavailable',
+    'no_key',
+    'limit-shelves',
+    'limit-books',
+    'smart-shelf',
+    'not-suggested',
+  ].map((error): [string, string, ArticlesState] => [`after the error ${error}`, `?error=${error}`, ready()]),
   ['signed out', '', { state: 'signed_out' }],
   ['unavailable', '', { state: 'unavailable' }],
 ]
@@ -149,6 +192,9 @@ async function openArticles(query: string, state: ArticlesState, locale: TestLoc
   return router
 }
 
+/** Names that stay as they are in every language: the site’s, and a model’s and its maker’s. */
+const NAMES = ['Folio', 'Claude', 'Sonnet', 'Anthropic']
+
 describe('the Articles page’s text', () => {
   it.each(STATES)('reads in English as it did before translation: %s', async (_state, query, state) => {
     const router = await openArticles(query, state)
@@ -158,6 +204,6 @@ describe('the Articles page’s text', () => {
   it.each(STATES)('leaves no English in the pseudo-locale: %s', async (_state, query, state) => {
     const router = await openArticles(query, state, 'en-XA')
     timesAsIso()
-    expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], ['Folio'])).toEqual([])
+    expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], NAMES)).toEqual([])
   })
 })

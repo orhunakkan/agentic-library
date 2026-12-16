@@ -26,6 +26,7 @@ const READY: ArticlesState = {
   imageBytesUsed: 0,
   mail: null,
   mailWaiting: [],
+  summary: { on: false, answers: null },
 }
 
 let posted: string[]

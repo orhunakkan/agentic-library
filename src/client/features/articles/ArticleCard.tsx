@@ -5,7 +5,7 @@ import { cn } from '~/client/lib/cn'
 import type { ArticlesView, ArticleView } from '~/shared/articles/contract'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { formatDate } from '~/shared/i18n/intl-format'
-import { agoText, cardLine, READ_STATE_TEXT } from './article-messages'
+import { agoText, cardLine, READ_STATE_TEXT, SUMMARY_STATE_TEXT } from './article-messages'
 
 function Ago({ iso }: { iso: string }) {
   const { t, i18n } = useLingui()
@@ -49,6 +49,7 @@ function CardAction({
   article,
   view,
   danger = false,
+  shelf,
   'data-testid': testId,
 }: {
   intent: string
@@ -56,6 +57,8 @@ function CardAction({
   article: ArticleView
   view: ArticlesView
   danger?: boolean
+  /** The suggested shelf a button adds the article to. */
+  shelf?: string
   'data-testid': string
 }) {
   return (
@@ -63,10 +66,11 @@ function CardAction({
       <input type="hidden" name="intent" value={intent} />
       <input type="hidden" name="id" value={article.id} />
       <input type="hidden" name="view" value={view} />
+      {shelf !== undefined && <input type="hidden" name="shelf" value={shelf} />}
       <button
         type="submit"
         className={cn(
-          'inline-flex h-10 items-center justify-center rounded-xl px-4 text-[14px] font-semibold transition',
+          'inline-flex min-h-10 max-w-full items-center justify-center rounded-xl px-4 text-[14px] font-semibold transition',
           danger
             ? 'border border-red-300 text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950/40'
             : 'border border-line bg-surface text-ink hover:border-accent-line hover:bg-panel',
@@ -81,7 +85,94 @@ function CardAction({
   )
 }
 
-export function ArticleCard({ article, view }: { article: ArticleView; view: ArticlesView }) {
+/**
+ * What the reader's AI model wrote of the article: its summary, closed until opened, or why there is none, with a
+ * button to ask for one; and the shelves it suggested, each a button. `summarising` is the reader's setting.
+ */
+function ArticleSummary({
+  article,
+  view,
+  summarising,
+}: {
+  article: ArticleView
+  view: ArticlesView
+  summarising: boolean
+}) {
+  const { t } = useLingui()
+  const { summary, summaryState, suggestedShelves } = article
+  const askable = summary === null && summaryState !== 'pending' && (summaryState !== null || summarising)
+  return (
+    <>
+      {summary !== null && (
+        <details className="mt-3" data-testid="article-summary" data-key={article.id}>
+          <summary className="w-fit cursor-pointer text-[14px] font-semibold text-ink">
+            {t`Summary`}
+            <span className="sr-only"> {article.title}</span>
+          </summary>
+          <p
+            lang={article.language}
+            dir="auto"
+            className="mt-2 max-w-[68ch] text-[15px] leading-relaxed break-words whitespace-pre-line text-body"
+          >
+            {summary}
+          </p>
+        </details>
+      )}
+      {summary === null && summaryState !== null && (
+        <p className="mt-3 text-[14px] text-muted" data-testid="article-summary-state" data-key={summaryState}>
+          {t(SUMMARY_STATE_TEXT[summaryState])}
+        </p>
+      )}
+      {askable && (
+        <div className="mt-3">
+          <CardAction
+            intent="summarise"
+            label={t`Summarise`}
+            article={article}
+            view={view}
+            data-testid="article-summarise"
+          />
+        </div>
+      )}
+      {suggestedShelves.length > 0 && (
+        <fieldset className="mt-3">
+          <legend className="text-[13.5px] font-medium text-muted">{t`Suggested shelves`}</legend>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {suggestedShelves.map(({ name, isNew }) => (
+              <CardAction
+                key={name}
+                intent="shelve"
+                label={isNew ? t`New shelf: ${name}` : t`Add to ${name}`}
+                shelf={name}
+                article={article}
+                view={view}
+                data-testid="article-suggested-shelf"
+              />
+            ))}
+            <CardAction
+              intent="dismiss-shelves"
+              label={t`Dismiss`}
+              article={article}
+              view={view}
+              data-testid="article-dismiss-shelves"
+            />
+          </div>
+        </fieldset>
+      )}
+    </>
+  )
+}
+
+export function ArticleCard({
+  article,
+  view,
+  summarising,
+}: {
+  article: ArticleView
+  view: ArticlesView
+  /** Whether the reader has new articles summarised, so one without a summary offers it too. */
+  summarising: boolean
+}) {
   const { t } = useLingui()
   const line = t(cardLine(article.site, article.words))
   const archived = article.archivedAt !== null
@@ -109,6 +200,7 @@ export function ArticleCard({ article, view }: { article: ArticleView; view: Art
           </Trans>
         </p>
         <ReadState article={article} />
+        <ArticleSummary article={article} view={view} summarising={summarising} />
       </div>
       <div className="flex flex-wrap gap-2">
         <AddToQueue book={privateBookSlug(article.id)} compact name={article.title} />

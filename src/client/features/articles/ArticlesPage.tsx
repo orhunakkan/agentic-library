@@ -1,5 +1,3 @@
-import type { MessageDescriptor } from '@lingui/core'
-import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import { AppLink } from '~/client/components/AppLink'
 import { AccountPage, Notice } from '~/client/features/account/ui'
@@ -11,28 +9,24 @@ import type { ArticlesState, ArticlesView, ArticleView } from '~/shared/articles
 import { ArticleCard } from './ArticleCard'
 import {
   type ArticlesDone,
+  type ArticlesError,
   articleProblemText,
   countText,
   DELETE_NOTE,
   DONE_TEXT,
   EMPTY_ARCHIVE,
   EMPTY_INBOX,
+  ERROR_TEXT,
   INTRO,
   NEEDS_JAVASCRIPT,
   viewLabel,
 } from './article-messages'
 import { SaveArticleForm } from './SaveArticleForm'
+import { SummarySetting } from './SummarySetting'
 
-export type ArticlesError = 'missing' | 'invalid' | 'unavailable'
 export type ArticlesNotice = ArticlesDone | ArticlesError
 
 const isDone = (notice: ArticlesNotice): notice is ArticlesDone => Object.hasOwn(DONE_TEXT, notice)
-
-const NOTICE_TEXT: Record<ArticlesError, MessageDescriptor> = {
-  missing: msg`That article wasn’t found. It may have been deleted already.`,
-  invalid: msg`That request wasn’t understood. Try again.`,
-  unavailable: msg`Something went wrong. Try again in a few minutes.`,
-}
 
 const VIEW_HREFS: Record<ArticlesView, string> = {
   inbox: '/account/articles',
@@ -94,7 +88,7 @@ export function ArticlesPage({
       )}
       {notice && !isDone(notice) && (
         <Notice kind="error" data-testid="articles-notice">
-          {t(NOTICE_TEXT[notice])}
+          {t(ERROR_TEXT[notice])}
         </Notice>
       )}
       {state.state === 'ready' ? (
@@ -148,6 +142,7 @@ function ReadyArticles({
               {t(NEEDS_JAVASCRIPT)}
             </p>
           )}
+          <SummarySetting setting={state.summary} />
         </>
       )}
       <p className="mt-10 text-[14px] font-medium text-muted" data-testid="articles-count">
@@ -160,7 +155,7 @@ function ReadyArticles({
       ) : (
         <ul className="mt-4 flex flex-col gap-4">
           {shown.map((article) => (
-            <ArticleCard key={article.id} article={article} view={view} />
+            <ArticleCard key={article.id} article={article} view={view} summarising={state.summary.on} />
           ))}
         </ul>
       )}

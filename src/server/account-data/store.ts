@@ -49,11 +49,13 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       locale: string | null
       save_words: boolean
       keep_ask_history: boolean
+      summarise_articles: boolean
       daily_review_size: number | null
     }[]
   >`
     select username, role, created_at, password_changed_at, ai_model, speech_model, notes_page_color, email, email_verified_at,
-      email_bounced_at, time_zone, locale, save_words, keep_ask_history, daily_review_size
+      email_bounced_at, time_zone, locale, save_words, keep_ask_history,
+      summarise_articles, daily_review_size
     from users where id = ${userId}`
   if (!account) return null
 
@@ -201,12 +203,15 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
         article_url: string | null
         article_words: number | null
         archived_at: Date | null
+        summary: string | null
+        summary_model: string | null
+        suggested_shelves: string[]
         ebook_id: string | null
       }[]
     >`
       select b.id, b.title, b.author, b.language, b.status, b.description, b.isbn, b.publisher, b.published_year,
         b.series, b.series_number, b.page_progression, b.text_direction, b.open_library_work, b.created_at, b.ready_at, b.format, b.narrator, b.audio_ms, b.audio_bytes,
-        b.article_url, b.article_words, b.archived_at, b.ebook_id,
+        b.article_url, b.article_words, b.archived_at, b.summary, b.summary_model, b.suggested_shelves, b.ebook_id,
         (select count(*)::int from user_book_audio_files f where f.book_id = b.id) as audio_files,
         c.source as cover_source, c.width as cover_width, c.height as cover_height,
         (select count(*) from user_book_images i where i.book_id = b.id) as image_count
@@ -602,6 +607,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       locale: account.locale,
       saveWords: account.save_words,
       keepAskHistory: account.keep_ask_history,
+      summariseArticles: account.summarise_articles,
       dailyReviewSize: account.daily_review_size,
     },
     sessions: sessions.map((session) => ({
@@ -686,6 +692,9 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       articleUrl: book.article_url,
       articleWords: book.article_words,
       archivedAt: book.archived_at,
+      summary: book.summary,
+      summaryModel: book.summary_model,
+      suggestedShelves: book.suggested_shelves,
       audio:
         book.format === 'audio'
           ? {

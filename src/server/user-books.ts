@@ -1,5 +1,5 @@
 import '@tanstack/react-start/server-only'
-import { isMailArticle, MAIL_ARTICLE_PREFIX } from '../shared/articles/contract.ts'
+import { type ArticleSummaryState, isMailArticle, MAIL_ARTICLE_PREFIX } from '../shared/articles/contract.ts'
 import { privateBookHref, privateBookSlug } from '../shared/content/book-slug.ts'
 import type { TextDirection } from '../shared/content/direction.ts'
 import { chapterPageHref } from '../shared/content/navigation.ts'
@@ -47,6 +47,10 @@ export interface UserArticle {
   /** When the reader archived it, or null while it is in their inbox. */
   archivedAt: Date | null
   firstChapter: string
+  summary: string | null
+  summaryState: ArticleSummaryState | null
+  /** The shelves the reader's AI model suggested, by name, less those added or dismissed. */
+  suggestedShelves: string[]
 }
 
 export interface DetailColumns {
@@ -326,9 +330,13 @@ export async function listArticles(
       ready_at: Date
       archived_at: Date | null
       first_chapter: string | null
+      summary: string | null
+      summary_state: ArticleSummaryState | null
+      suggested_shelves: string[]
     } & CoverColumns)[]
   >`
     select b.id, b.title, b.author, b.language, b.article_url, b.article_words, b.ready_at, b.archived_at,
+      b.summary, b.summary_state, b.suggested_shelves,
       ${db.unsafe(COVER_COLUMNS)},
       (select c.slug from user_book_chapters c where c.book_id = b.id and c.position = 0) as first_chapter
     from user_books b left join user_book_covers k on k.book_id = b.id
@@ -345,6 +353,9 @@ export async function listArticles(
     savedAt: article.ready_at,
     archivedAt: article.archived_at,
     firstChapter: article.first_chapter ?? 'chapter-1',
+    summary: article.summary,
+    summaryState: article.summary_state,
+    suggestedShelves: article.suggested_shelves,
   }))
 }
 

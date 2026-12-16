@@ -3,6 +3,7 @@ import { msg, plural } from '@lingui/core/macro'
 import { byteSize } from '~/client/lib/byte-size'
 import {
   type ArticleReadState,
+  type ArticleSummaryState,
   type ArticlesView,
   type ArticleUrlProblem,
   MAX_ARTICLE_PICTURES,
@@ -10,6 +11,7 @@ import {
 } from '~/shared/articles/contract'
 import { minutesFor } from '~/shared/articles/read-time'
 import { formatCount, formatDate } from '~/shared/i18n/intl-format'
+import { MAX_SHELF_BOOKS_PER_USER, MAX_SHELVES_PER_USER } from '~/shared/shelves/shelves'
 import type { ArticleFailure } from './articles-client'
 
 export type ArticleProblem =
@@ -198,6 +200,33 @@ export const DONE_TEXT = {
   'mail-on': msg`Your Folio email address is ready.`,
   'mail-new': msg`Your new address is ready. The old one no longer works.`,
   'mail-off': msg`Your Folio email address is off. Mail already waiting stays until you save or discard it.`,
+  'summary-on': msg`New articles you save will be summarised.`,
+  'summary-off': msg`New articles are no longer summarised. The summaries you have stay.`,
+  summarising: msg`Your model is summarising the article. Open this page again in a moment to read it.`,
+  shelved: msg`Added to the shelf.`,
+  'shelves-dismissed': msg`Suggestions dismissed.`,
 } as const
 
 export type ArticlesDone = keyof typeof DONE_TEXT
+
+/** What it says when one of them couldn't be done. */
+export const ERROR_TEXT = {
+  missing: msg`That article wasn’t found. It may have been deleted already.`,
+  invalid: msg`That request wasn’t understood. Try again.`,
+  unavailable: msg`Something went wrong. Try again in a few minutes.`,
+  no_key: msg`Add an API key for your model, or your own endpoint, to summarise articles.`,
+  'limit-shelves': msg`You can have up to ${plural(MAX_SHELVES_PER_USER, { other: '# shelves' })}. Delete one to make another.`,
+  'limit-books': msg`Your shelves can hold up to ${plural(MAX_SHELF_BOOKS_PER_USER, { other: '# books' })} in all. Take one off to add another.`,
+  'smart-shelf': msg`That’s a smart shelf, which fills itself from its rules. The suggestion is gone.`,
+  'not-suggested': msg`That suggestion is gone. You may have added or dismissed it already.`,
+} as const
+
+export type ArticlesError = keyof typeof ERROR_TEXT
+
+/** Why an article has no summary, as its card says it. */
+export const SUMMARY_STATE_TEXT: Record<ArticleSummaryState, MessageDescriptor> = {
+  pending: msg`Summarising… Open this page again in a moment to read it.`,
+  failed: msg`Your model couldn’t summarise this article.`,
+  no_key: msg`Not summarised: there was no API key or endpoint for your model.`,
+  limited: msg`Not summarised: too many articles were summarised in the last hour. Try again later.`,
+}

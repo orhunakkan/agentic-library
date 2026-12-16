@@ -96,6 +96,8 @@ export interface AccountRows {
     saveWords: boolean
     /** Whether Ask conversations are kept in the account. */
     keepAskHistory: boolean
+    /** Whether each new article is sent to the reader's AI model for a summary. */
+    summariseArticles: boolean
     /** How many highlights a day the daily review shows; null for the default. */
     dailyReviewSize: number | null
   }
@@ -174,6 +176,11 @@ export interface AccountRows {
     articleWords: number | null
     /** When the reader archived the article; null for a book and for an article in their inbox. */
     archivedAt: Date | null
+    /** The summary the reader's AI model wrote of the article, and that model; null for a book, and without one. */
+    summary: string | null
+    summaryModel: string | null
+    /** The shelves the model suggested for it, less those the reader added or dismissed. */
+    suggestedShelves: string[]
     audio: {
       narrator: string | null
       lengthMs: number
@@ -424,6 +431,7 @@ export function toAccountExport(
       locale: rows.account.locale,
       saveWords: rows.account.saveWords,
       keepAskHistory: rows.account.keepAskHistory,
+      summariseArticles: rows.account.summariseArticles,
       dailyReviewSize: rows.account.dailyReviewSize ?? DEFAULT_DAILY_SIZE,
     },
     sessions: rows.sessions.map((session) => ({
@@ -521,6 +529,9 @@ export function toAccountExport(
       articleUrl: privateBook.articleUrl,
       articleWords: privateBook.articleWords,
       archivedAt: isoOrNull(privateBook.archivedAt),
+      summary: privateBook.summary,
+      summaryModel: privateBook.summaryModel,
+      suggestedShelves: privateBook.suggestedShelves,
       audio: privateBook.audio && {
         narrator: privateBook.audio.narrator,
         lengthMs: privateBook.audio.lengthMs,

@@ -85,7 +85,9 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   An EPUB or FictionBook file keeps its footnotes, which open from their markers, an EPUB its equations, and
   Markdown's `$…$` and `$$…$$` maths shows as equations too. Add an audiobook as one M4B file or the MP3 files of one
   book (its audio is uploaded to your account), and save web articles and newsletters to read later, in an inbox you
-  archive them from. Where the server has [email to Folio](#email-to-folio) on, get a private address on Articles and
+  archive them from. Turn on article summaries on Articles and the AI model you chose for Ask, on your own key or
+  endpoint, writes a short summary of each article you save and suggests shelves to file it on; it's off until you turn
+  it on, and an article goes on a shelf only when you press it. Where the server has [email to Folio](#email-to-folio) on, get a private address on Articles and
   email newsletters and book files to it: a newsletter is saved as an article the next time you open Articles, and a
   book file waits on the books page for you to import it. An emailed file passes through Folio's server, unlike one
   you pick, and waits there until you import or discard it, for 30 days at most. Download each book or article as an
@@ -146,7 +148,7 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
     your Readwise account, the ones you have and then each new or edited one shortly after. From Readwise they can go
     on to Obsidian, Notion and others.
 - **Install it as an app** on your home screen or desktop, with or without an account.
-- **Your own API key.** Every AI feature (Ask, explain, recaps, quizzes, flashcards, X-Ray, translating a word or a
+- **Your own API key.** Every AI feature (Ask, explain, recaps, quizzes, flashcards, X-Ray, article summaries, translating a word or a
   passage, and explaining a word) runs on the reader’s own Anthropic or OpenAI key, or on any OpenAI-compatible endpoint they save, such as
   OpenRouter, or a model they run with Ollama, LM Studio or vLLM (asking about a repository needs a Claude or GPT
   model). ElevenLabs voices run on their own ElevenLabs key, OpenAI’s voices on their OpenAI key, and their endpoint

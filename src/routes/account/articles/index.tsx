@@ -1,7 +1,12 @@
 import { msg } from '@lingui/core/macro'
 import { createFileRoute, redirect } from '@tanstack/react-router'
-import { type ArticlesError, ArticlesPage } from '~/client/features/articles/ArticlesPage'
-import { type ArticlesDone, DONE_TEXT } from '~/client/features/articles/article-messages'
+import { ArticlesPage } from '~/client/features/articles/ArticlesPage'
+import {
+  type ArticlesDone,
+  type ArticlesError,
+  DONE_TEXT,
+  ERROR_TEXT,
+} from '~/client/features/articles/article-messages'
 import { getArticles } from '~/server/account-functions'
 import { handleArticlesForm } from '~/server/articles/actions'
 import { MAX_ARTICLE_URL_LENGTH } from '~/shared/articles/contract'
@@ -19,7 +24,7 @@ interface ArticlesSearch {
   error?: ArticlesError
 }
 
-const ERRORS = ['missing', 'invalid', 'unavailable'] as const
+const ERRORS = Object.keys(ERROR_TEXT) as ArticlesError[]
 const STATUSES = Object.keys(DONE_TEXT) as ArticlesDone[]
 
 export const Route = createFileRoute('/account/articles/')({

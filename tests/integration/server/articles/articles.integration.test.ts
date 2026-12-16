@@ -896,4 +896,42 @@ describe('article summaries', () => {
     expect(await rowOf(theirs)).toEqual({ summary: null, summary_state: null, suggested_shelves: ['Trade'] })
     expect(await shelvesOf(user.id)).toEqual([])
   })
+
+  it('tells the page the setting and the model that would answer', async () => {
+    const summaryOf = async (cookie: string) => {
+      const state = await articlesState(get(cookie))
+      return state.state === 'ready' ? state.summary : state.state
+    }
+    const { cookie } = await withEndpoint()
+    const answers = { provider: 'compatible', model: 'stub-llama' }
+    expect(await summaryOf(cookie)).toEqual({ on: false, answers })
+    await form(cookie, { intent: 'summary-on' })
+    expect(await summaryOf(cookie)).toEqual({ on: true, answers })
+    const without = await signedIn()
+    expect(await summaryOf(without.cookie)).toEqual({ on: false, answers: null })
+  })
+
+  it('gives each article its summary, where it stands, and the suggested shelves it isn’t on yet', async () => {
+    const { user, cookie } = await signedIn()
+    const id = await saved(cookie)
+    await createShelf(db(), user.id, { name: 'Filed', key: 'filed' }, refFor(privateBookSlug(id)))
+    await createShelf(db(), user.id, { name: 'Trade', key: 'trade' }, null)
+    await createShelf(db(), user.id, { name: 'Clever', key: 'clever' }, null, {})
+    await suggest(id, ['Filed', 'Clever', 'trade', 'Tea'])
+    await raw`update user_books set summary = 'A summary.' where id = ${id}`
+    const state = await articlesState(get(cookie))
+    expect(state).toMatchObject({
+      articles: [
+        {
+          language: 'en',
+          summary: 'A summary.',
+          summaryState: null,
+          suggestedShelves: [
+            { name: 'trade', isNew: false },
+            { name: 'Tea', isNew: true },
+          ],
+        },
+      ],
+    })
+  })
 })
