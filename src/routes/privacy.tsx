@@ -458,6 +458,18 @@ function PrivacyPage() {
         </p>
         <p>
           <Trans>
+            If you add a webhook, Folio’s server sends the address you gave what you chose to send, within seconds, when
+            you make, change or delete a highlight, or save an article. A highlight goes with its text, your note and
+            tags, its book’s title, its place and a link to it in Folio; an article with its title, author, address and
+            how far you’ve read; a deleted highlight only with its id and its book’s. What the service there does with
+            them is up to it. If it doesn’t answer, Folio tries again for about two days, then stops until you resume.
+            Folio keeps the address, its signing secret, encrypted, and for seven days a list of what was sent and
+            whether it arrived, without the text. Removing the webhook stops it and deletes these; the activity log
+            keeps which site it was for, for a year. Resetting your password pauses every webhook until you resume it.
+          </Trans>
+        </p>
+        <p>
+          <Trans>
             If you ask by voice, your browser turns your speech into text. In Chrome and Firefox it does that on your
             device when it can. Otherwise, and only after you agree, your browser’s maker (Google, Apple or Microsoft)
             receives the audio to do it. Folio receives only the text, as if you had typed it. Answers are read aloud by

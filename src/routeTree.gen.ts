@@ -40,6 +40,7 @@ import { Route as AccountRemovedBooksRouteImport } from './routes/account/remove
 import { Route as AccountSyncRouteImport } from './routes/account/sync'
 import { Route as AccountSystemRouteImport } from './routes/account/system'
 import { Route as AccountTwoStepRouteImport } from './routes/account/two-step'
+import { Route as AccountWebhooksRouteImport } from './routes/account/webhooks'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as ApiMeRouteImport } from './routes/api/me'
 import { Route as CoversFileRouteImport } from './routes/covers/$file'
@@ -328,6 +329,11 @@ const AccountSystemRoute = AccountSystemRouteImport.update({
 const AccountTwoStepRoute = AccountTwoStepRouteImport.update({
   id: '/account/two-step',
   path: '/account/two-step',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountWebhooksRoute = AccountWebhooksRouteImport.update({
+  id: '/account/webhooks',
+  path: '/account/webhooks',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMcpRoute = ApiMcpRouteImport.update({
@@ -1053,6 +1059,7 @@ export interface FileRoutesByFullPath {
   '/account/sync': typeof AccountSyncRoute
   '/account/system': typeof AccountSystemRoute
   '/account/two-step': typeof AccountTwoStepRoute
+  '/account/webhooks': typeof AccountWebhooksRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/me': typeof ApiMeRoute
   '/covers/$file': typeof CoversFileRoute
@@ -1220,6 +1227,7 @@ export interface FileRoutesByTo {
   '/account/sync': typeof AccountSyncRoute
   '/account/system': typeof AccountSystemRoute
   '/account/two-step': typeof AccountTwoStepRoute
+  '/account/webhooks': typeof AccountWebhooksRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/me': typeof ApiMeRoute
   '/covers/$file': typeof CoversFileRoute
@@ -1388,6 +1396,7 @@ export interface FileRoutesById {
   '/account/sync': typeof AccountSyncRoute
   '/account/system': typeof AccountSystemRoute
   '/account/two-step': typeof AccountTwoStepRoute
+  '/account/webhooks': typeof AccountWebhooksRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/me': typeof ApiMeRoute
   '/covers/$file': typeof CoversFileRoute
@@ -1557,6 +1566,7 @@ export interface FileRouteTypes {
     | '/account/sync'
     | '/account/system'
     | '/account/two-step'
+    | '/account/webhooks'
     | '/api/mcp'
     | '/api/me'
     | '/covers/$file'
@@ -1724,6 +1734,7 @@ export interface FileRouteTypes {
     | '/account/sync'
     | '/account/system'
     | '/account/two-step'
+    | '/account/webhooks'
     | '/api/mcp'
     | '/api/me'
     | '/covers/$file'
@@ -1891,6 +1902,7 @@ export interface FileRouteTypes {
     | '/account/sync'
     | '/account/system'
     | '/account/two-step'
+    | '/account/webhooks'
     | '/api/mcp'
     | '/api/me'
     | '/covers/$file'
@@ -2059,6 +2071,7 @@ export interface RootRouteChildren {
   AccountSyncRoute: typeof AccountSyncRoute
   AccountSystemRoute: typeof AccountSystemRoute
   AccountTwoStepRoute: typeof AccountTwoStepRoute
+  AccountWebhooksRoute: typeof AccountWebhooksRoute
   ApiMcpRoute: typeof ApiMcpRoute
   ApiMeRoute: typeof ApiMeRoute
   CoversFileRoute: typeof CoversFileRoute
@@ -2413,6 +2426,13 @@ declare module '@tanstack/react-router' {
       path: '/account/two-step'
       fullPath: '/account/two-step'
       preLoaderRoute: typeof AccountTwoStepRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/webhooks': {
+      id: '/account/webhooks'
+      path: '/account/webhooks'
+      fullPath: '/account/webhooks'
+      preLoaderRoute: typeof AccountWebhooksRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/mcp': {
@@ -3387,6 +3407,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountSyncRoute: AccountSyncRoute,
   AccountSystemRoute: AccountSystemRoute,
   AccountTwoStepRoute: AccountTwoStepRoute,
+  AccountWebhooksRoute: AccountWebhooksRoute,
   ApiMcpRoute: ApiMcpRoute,
   ApiMeRoute: ApiMeRoute,
   CoversFileRoute: CoversFileRoute,

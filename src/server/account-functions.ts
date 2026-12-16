@@ -100,6 +100,7 @@ import { twoStepView } from './totp/view.ts'
 import { countedBooks, listArticles, listBooks, listSearchEntries } from './user-books.ts'
 import { findUserById, getAiModel, getSpeechModel, getUserLocale } from './users.ts'
 import { bookVocabularyState, vocabularyBooksState } from './vocabulary/page.ts'
+import { webhooksPage } from './webhooks/actions.ts'
 
 /** Who is signed in and the page's locale, for the root route: on the server first, then on each navigation. */
 export const getRootContext = createServerFn({ method: 'GET' }).handler(() => rootContextFor(getRequest()))
@@ -568,6 +569,11 @@ export const getSpeechReplacements = createServerFn({ method: 'GET' }).handler(a
   const replacements = await speechReplacementsState(getRequest())
   if (!replacements) throw redirect({ href: loginHref('/account/pronunciation') })
   return replacements
+})
+
+export const getWebhooksPage = createServerFn({ method: 'GET' }).handler(async () => {
+  const { session } = await requireSession('/account/webhooks')
+  return webhooksPage(session)
 })
 
 export const getBookVocabulary = createServerFn({ method: 'GET' })

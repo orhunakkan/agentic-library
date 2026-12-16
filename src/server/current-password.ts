@@ -25,6 +25,7 @@ export type RecheckVia =
   | 'token'
   | 'opds key'
   | 'two-step'
+  | 'webhook'
 
 /**
  * The checks below. Once the password is right, `settle` decides what the attempt counts as: a success clears the

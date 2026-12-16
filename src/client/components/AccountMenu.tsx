@@ -16,6 +16,7 @@ import {
   Rss,
   Sparkles,
   UserRound,
+  Webhook,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { signOutSubmit } from '~/client/features/account/sign-out'
@@ -51,6 +52,7 @@ const MENU_LINKS = [
   { to: '/account/vocabulary', label: msg`Words`, icon: BookA, key: 'vocabulary' },
   { to: '/account/prompts', label: msg`Prompts`, icon: Sparkles, key: 'prompts' },
   { to: '/account/api-keys', label: msg`API keys`, icon: KeyRound, key: 'api-keys' },
+  { to: '/account/webhooks', label: msg`Webhooks`, icon: Webhook, key: 'webhooks' },
 ] as const
 
 export function AccountMenu({

@@ -40,6 +40,7 @@ const ACCOUNT_TABS = [
   { to: '/account/pronunciation', label: msg`Pronunciation`, exact: false, key: 'pronunciation' },
   { to: '/account/prompts', label: msg`Prompts`, exact: false, key: 'prompts' },
   { to: '/account/api-keys', label: msg`API keys`, exact: false, key: 'api-keys' },
+  { to: '/account/webhooks', label: msg`Webhooks`, exact: false, key: 'webhooks' },
 ] as const
 const USERS_TAB = { to: '/account/users', label: msg`Users`, exact: false, key: 'users' } as const
 const ACTIVITY_TAB = { to: '/account/activity', label: msg`Activity`, exact: false, key: 'activity' } as const

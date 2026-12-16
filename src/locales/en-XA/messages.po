@@ -1299,6 +1299,7 @@ msgstr ""
 #: src/client/features/read-aloud/PronunciationPage.tsx
 #: src/client/features/reading-stats/StatsPage.tsx
 #: src/client/features/vocabulary/VocabularyPage.tsx
+#: src/client/features/webhooks/WebhooksPage.tsx
 #: src/routes/account/activity.tsx
 #: src/routes/account/api-keys.tsx
 #: src/routes/account/books/index.tsx
@@ -1383,6 +1384,10 @@ msgstr ""
 
 #: src/client/features/passkeys/PasskeysSection.tsx
 msgid "Add a passkey"
+msgstr ""
+
+#: src/client/features/webhooks/WebhooksPage.tsx
+msgid "Add a webhook"
 msgstr ""
 
 #: src/client/features/read-aloud/PronunciationPage.tsx
@@ -1488,6 +1493,10 @@ msgstr ""
 msgid "Add user"
 msgstr ""
 
+#: src/client/features/webhooks/WebhooksPage.tsx
+msgid "Add webhook"
+msgstr ""
+
 #: src/client/features/listen-queue/queue-store.ts
 msgid "Added {added, plural, one {# book} other {# books}} to your queue"
 msgstr ""
@@ -1513,6 +1522,7 @@ msgid "Adding this chapter…"
 msgstr ""
 
 #: src/client/features/account/OpdsSection.tsx
+#: src/client/features/webhooks/WebhooksPage.tsx
 msgid "Address"
 msgstr ""
 
@@ -1773,6 +1783,10 @@ msgstr ""
 
 #: src/client/features/articles/article-messages.ts
 msgid "Article deleted."
+msgstr ""
+
+#: src/client/features/webhooks/webhook-text.ts
+msgid "Article saved"
 msgstr ""
 
 #: src/client/features/admin/activity-names.ts
@@ -2650,6 +2664,10 @@ msgstr ""
 msgid "Choose another file"
 msgstr ""
 
+#: src/client/features/webhooks/webhook-text.ts
+msgid "Choose at least one event."
+msgstr ""
+
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "Choose at least one rule."
 msgstr ""
@@ -3279,6 +3297,7 @@ msgstr ""
 #: src/client/features/account/SsoSection.tsx
 #: src/client/features/account/TwoStepSection.tsx
 #: src/client/features/passkeys/PasskeysSection.tsx
+#: src/client/features/webhooks/WebhooksPage.tsx
 #: src/routes/account/index.tsx
 msgid "Current password"
 msgstr ""
@@ -3543,6 +3562,10 @@ msgstr ""
 
 #: src/client/features/admin/task-text.ts
 msgid "Deletes what has expired, such as old sessions, sign-up links and keys, emailed files after 30 days, and activity older than a year."
+msgstr ""
+
+#: src/client/features/webhooks/webhook-text.ts
+msgid "Delivered"
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
@@ -4165,6 +4188,10 @@ msgstr ""
 msgid "Events"
 msgstr ""
 
+#: src/client/features/webhooks/webhook-text.ts
+msgid "Events saved."
+msgstr ""
+
 #: src/routes/account/activity.tsx
 msgid "Events, newest first. Times are in {timeZone}."
 msgstr ""
@@ -4293,6 +4320,10 @@ msgstr ""
 
 #: src/client/features/notes/ExportNote.tsx
 msgid "Exports the page as you see it, with its template, on your page colour. It’s made on this device; nothing is sent to Folio."
+msgstr ""
+
+#: src/client/features/webhooks/webhook-text.ts
+msgid "Failed"
 msgstr ""
 
 #: src/client/features/admin/task-text.ts
@@ -4580,6 +4611,10 @@ msgstr ""
 msgid "Folio couldn’t reach OpenAI. Press play to try again."
 msgstr ""
 
+#: src/client/features/webhooks/webhook-text.ts
+msgid "Folio couldn’t reach the address."
+msgstr ""
+
 #: src/client/features/read-aloud/messages.ts
 msgid "Folio couldn’t reach the voice’s server. Press play to try again."
 msgstr ""
@@ -4736,6 +4771,10 @@ msgstr ""
 
 #: src/client/features/run-code/run-messages.ts
 msgid "Folio runs Python with its standard library, {packages}. This module isn’t one of them."
+msgstr ""
+
+#: src/client/features/webhooks/WebhooksPage.tsx
+msgid "Folio sends each event to the address you give, signed so the service can check it. A highlight goes with its text, your note and tags, and the book’s title; an article with its title, author and address."
 msgstr ""
 
 #: src/routes/privacy.tsx
@@ -4998,6 +5037,10 @@ msgstr ""
 msgid "GitHub repositories you download stay in this browser until you remove them. They’re deleted when you sign out, when you remove the repository from your account, and after 30 days without a connection."
 msgstr ""
 
+#: src/client/features/webhooks/webhook-text.ts
+msgid "Give a whole address, such as {https}example.com/hook, without a username, a password or a # part."
+msgstr ""
+
 #: src/client/features/read-aloud/PronunciationPage.tsx
 msgid "Give a word or phrase, and what to say, each of up to 100 characters on one line."
 msgstr ""
@@ -5020,6 +5063,10 @@ msgstr ""
 
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "Give the shelf a name."
+msgstr ""
+
+#: src/client/features/webhooks/WebhooksPage.tsx
+msgid "Give this to the service that receives the events, so it can check that they come from Folio. Copy it now: Folio won’t show it again."
 msgstr ""
 
 #: src/client/features/xray/XrayTab.tsx
@@ -5101,6 +5148,10 @@ msgstr ""
 msgid "Has audiobook"
 msgstr ""
 
+#: src/client/features/webhooks/WebhooksPage.tsx
+msgid "Have Folio tell another service, such as Zapier, Make, n8n or Home Assistant, as soon as you change a highlight or save an article."
+msgstr ""
+
 #: src/client/features/reader/Contents.tsx
 msgid "Hide contents panel"
 msgstr ""
@@ -5111,13 +5162,22 @@ msgstr ""
 msgid "Highlight"
 msgstr ""
 
+#: src/client/features/webhooks/webhook-text.ts
+msgid "Highlight changed"
+msgstr ""
+
 #: src/client/features/github-repos/repo-highlight-list.ts
 #: src/client/features/highlights/highlight-list.ts
+#: src/client/features/webhooks/webhook-text.ts
 msgid "Highlight deleted"
 msgstr ""
 
 #: src/routes/account/highlights/index.tsx
 msgid "Highlight deleted."
+msgstr ""
+
+#: src/client/features/webhooks/webhook-text.ts
+msgid "Highlight made"
 msgstr ""
 
 #: src/client/features/daily-review/DailyReviewPage.tsx
@@ -5215,6 +5275,26 @@ msgstr ""
 msgid "https://github.com/owner/repository"
 msgstr ""
 
+#: src/client/features/webhooks/webhook-text.ts
+msgid "I change a highlight"
+msgstr ""
+
+#: src/client/features/webhooks/webhook-text.ts
+msgid "I delete a highlight"
+msgstr ""
+
+#: src/client/features/webhooks/webhook-text.ts
+msgid "I make a highlight"
+msgstr ""
+
+#: src/client/features/webhooks/webhook-text.ts
+msgid "I save an article"
+msgstr ""
+
+#: src/client/features/webhooks/WebhooksPage.tsx
+msgid "I’ve copied it"
+msgstr ""
+
 #: src/client/features/account/TwoStepSection.tsx
 msgid "I’ve saved them"
 msgstr ""
@@ -5257,6 +5337,10 @@ msgstr ""
 
 #: src/routes/privacy.tsx
 msgid "If you add a passkey, Folio keeps its public key, its credential id, a name for it, when you added it and last used it, and whether it’s synced between your devices. Never your fingerprint, face or PIN: those stay on your device, which only tells Folio it checked them. Resetting your password removes every passkey."
+msgstr ""
+
+#: src/routes/privacy.tsx
+msgid "If you add a webhook, Folio’s server sends the address you gave what you chose to send, within seconds, when you make, change or delete a highlight, or save an article. A highlight goes with its text, your note and tags, its book’s title, its place and a link to it in Folio; an article with its title, author, address and how far you’ve read; a deleted highlight only with its id and its book’s. What the service there does with them is up to it. If it doesn’t answer, Folio tries again for about two days, then stops until you resume. Folio keeps the address, its signing secret, encrypted, and for seven days a list of what was sent and whether it arrived, without the text. Removing the webhook stops it and deletes these; the activity log keeps which site it was for, for a year. Resetting your password pauses every webhook until you resume it."
 msgstr ""
 
 #: src/routes/privacy.tsx
@@ -5594,6 +5678,10 @@ msgstr ""
 msgid "Last active <0/>"
 msgstr ""
 
+#: src/client/features/webhooks/WebhooksPage.tsx
+msgid "Last delivered <0/>"
+msgstr ""
+
 #: src/routes/account/system.tsx
 msgid "Last error"
 msgstr ""
@@ -5617,6 +5705,10 @@ msgstr ""
 
 #: src/client/features/account/NewAccessToken.tsx
 msgid "Lasts (days)"
+msgstr ""
+
+#: src/client/features/webhooks/WebhooksPage.tsx
+msgid "Latest deliveries"
 msgstr ""
 
 #: src/client/features/reading-stats/YearGoalForm.tsx
@@ -5940,6 +6032,10 @@ msgstr ""
 
 #: src/client/features/mail-in/MailAddressSection.tsx
 msgid "Make a new address"
+msgstr ""
+
+#: src/client/features/webhooks/WebhooksPage.tsx
+msgid "Make a new secret"
 msgstr ""
 
 #: src/client/features/account/NewAccessToken.tsx
@@ -6365,6 +6461,10 @@ msgstr ""
 msgid "Next sentence"
 msgstr ""
 
+#: src/client/features/webhooks/WebhooksPage.tsx
+msgid "Next try: <0/>"
+msgstr ""
+
 #: src/client/features/lookup/lookup-messages.ts
 msgid "No {bookLanguage} entry. From the {entryLanguage} entries:"
 msgstr ""
@@ -6723,6 +6823,10 @@ msgstr ""
 
 #: src/client/features/library/bulk-notice.ts
 msgid "Nothing changed. Tick from 1 to {MAX_BULK_BOOKS} books, then choose what to do with them."
+msgstr ""
+
+#: src/client/features/webhooks/WebhooksPage.tsx
+msgid "Nothing delivered yet"
 msgstr ""
 
 #: src/client/features/flashcards/dates.ts
@@ -7374,6 +7478,22 @@ msgstr ""
 #: src/client/features/library/ReadAloudButton.tsx
 #: src/client/features/reader/ChromeButtons.tsx
 msgid "Pause reading"
+msgstr ""
+
+#: src/client/features/webhooks/webhook-text.ts
+msgid "Paused, because its address answered that it’s gone (410)."
+msgstr ""
+
+#: src/client/features/webhooks/webhook-text.ts
+msgid "Paused, because its address didn’t take an event in eight tries over two days."
+msgstr ""
+
+#: src/client/features/webhooks/webhook-text.ts
+msgid "Paused, because too many events were waiting for it. Resume sends them, and it pauses again if more come before there is room."
+msgstr ""
+
+#: src/client/features/webhooks/webhook-text.ts
+msgid "Paused, because your password was reset. Check that this address is yours before you resume it."
 msgstr ""
 
 #: src/client/features/notes/Toolbar.tsx
@@ -8029,6 +8149,7 @@ msgstr ""
 #: src/client/features/lookup/LookupCard.tsx
 #: src/client/features/offline/DeviceDownloads.tsx
 #: src/client/features/passkeys/PasskeysSection.tsx
+#: src/client/features/webhooks/WebhooksPage.tsx
 #: src/routes/account/api-keys.tsx
 msgid "Remove"
 msgstr ""
@@ -8233,11 +8354,16 @@ msgid "Results"
 msgstr ""
 
 #: src/client/features/audiobook-import/AudiobookImporter.tsx
+#: src/client/features/webhooks/WebhooksPage.tsx
 msgid "Resume"
 msgstr ""
 
 #: src/client/features/library/ContinueReading.tsx
 msgid "Resume<0> {firstTitle}</0>"
+msgstr ""
+
+#: src/client/features/webhooks/webhook-text.ts
+msgid "Resumed. What waited, and what failed in the last seven days, is being sent now."
 msgstr ""
 
 #: src/client/features/articles/SaveArticleForm.tsx
@@ -8425,6 +8551,10 @@ msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Save details"
+msgstr ""
+
+#: src/client/features/webhooks/WebhooksPage.tsx
+msgid "Save events"
 msgstr ""
 
 #: src/client/features/reading-stats/GoalForm.tsx
@@ -8793,6 +8923,10 @@ msgstr ""
 msgid "Send a new one from your account"
 msgstr ""
 
+#: src/client/features/webhooks/WebhooksPage.tsx
+msgid "Send an event when"
+msgstr ""
+
 #: src/routes/account/index.tsx
 msgid "Send confirmation link"
 msgstr ""
@@ -8823,6 +8957,10 @@ msgstr ""
 
 #: src/routes/signup.tsx
 msgid "Send sign-up link"
+msgstr ""
+
+#: src/client/features/webhooks/WebhooksPage.tsx
+msgid "Send test"
 msgstr ""
 
 #: src/client/features/github-repos/RepoAsk.tsx
@@ -9205,6 +9343,7 @@ msgid "Skip to content"
 msgstr ""
 
 #: src/client/features/read-aloud/PronunciationPage.tsx
+#: src/client/features/webhooks/webhook-text.ts
 msgid "Skipped"
 msgstr ""
 
@@ -9265,6 +9404,10 @@ msgstr ""
 
 #: src/client/components/ErrorPage.tsx
 msgid "Something went wrong"
+msgstr ""
+
+#: src/client/features/webhooks/webhook-text.ts
+msgid "Something went wrong in Folio."
 msgstr ""
 
 #: src/client/features/import/BookImporter.tsx
@@ -9398,6 +9541,14 @@ msgstr ""
 
 #: src/client/features/articles/article-messages.ts
 msgid "Started"
+msgstr ""
+
+#: src/client/features/webhooks/WebhooksPage.tsx
+msgid "Starts with {https}, or {http} on your own network."
+msgstr ""
+
+#: src/client/features/webhooks/WebhooksPage.tsx
+msgid "Starts with {https}. Copy it whole from the service that receives the events."
 msgstr ""
 
 #: src/client/components/AccountMenu.tsx
@@ -9612,6 +9763,10 @@ msgstr ""
 msgid "Terms"
 msgstr ""
 
+#: src/client/features/webhooks/webhook-text.ts
+msgid "Test"
+msgstr ""
+
 #. The settings for how the lines of text are set
 #: src/client/features/notes/PageSlot.tsx
 #: src/client/features/reader/SettingsPopover.tsx
@@ -9773,6 +9928,10 @@ msgstr ""
 msgid "That image is too small. Choose one at least 64 pixels wide."
 msgstr ""
 
+#: src/client/features/webhooks/webhook-text.ts
+msgid "That is Folio’s own address. Give the address of the service that receives the events."
+msgstr ""
+
 #: src/client/features/book-details/page-notices.ts
 msgid "That ISBN isn’t valid. Check it, or leave it empty."
 msgstr ""
@@ -9881,6 +10040,10 @@ msgstr ""
 msgid "That wasn’t saved. Try again."
 msgstr ""
 
+#: src/client/features/webhooks/webhook-text.ts
+msgid "That webhook wasn’t found, or there was nothing to change. The list below is up to date."
+msgstr ""
+
 #: src/client/features/read-aloud/PronunciationPage.tsx
 msgid "That word is already in your list. Delete it first to change how it’s said."
 msgstr ""
@@ -9927,6 +10090,26 @@ msgstr ""
 
 #: src/routes/privacy.tsx
 msgid "the access tokens you make for scripts, apps or AI agents, with the name you gave each, whether it can only read or also change things, the device and IP address that made it and when it was last used, until it ends (30 days at most), never the token itself. A token can read your books’ details, your reading progress, highlights, notes and flashcards until it ends or you revoke it. An AI agent connected with it to Folio’s MCP server sees the same, can search your books, and can ask questions about a book on your own AI key, up to your place in it. Each question counts toward your hourly limit and is logged as one you asked, with the token that asked it. Revoking the token ends it;"
+msgstr ""
+
+#: src/client/features/webhooks/webhook-text.ts
+msgid "The address answered {status}."
+msgstr ""
+
+#: src/client/features/webhooks/webhook-text.ts
+msgid "The address answered with a redirect, which Folio doesn’t follow."
+msgstr ""
+
+#: src/client/features/webhooks/webhook-text.ts
+msgid "The address didn’t answer in 10 seconds."
+msgstr ""
+
+#: src/client/features/webhooks/webhook-text.ts
+msgid "The address is Folio’s own."
+msgstr ""
+
+#: src/client/features/webhooks/webhook-text.ts
+msgid "The address is private or reserved, and this server doesn’t send there."
 msgstr ""
 
 #: src/client/features/ask/ask-problems.ts
@@ -10162,6 +10345,10 @@ msgstr ""
 msgid "The notice and the replies are kept as email for as long as they’re needed, and at most 3 years. If your book is removed, you’re told what was removed and why, and who sent the notice, unless the law forbids it."
 msgstr ""
 
+#: src/client/features/webhooks/WebhooksPage.tsx
+msgid "The old secret stops working at once, so give the new one to the service that receives the events straight away."
+msgstr ""
+
 #: src/client/features/ask-prompts/prompt-messages.ts
 msgid "The pages I’ve read"
 msgstr ""
@@ -10192,6 +10379,14 @@ msgstr ""
 
 #: src/routes/terms.tsx
 msgid "The terms for using Folio at this site."
+msgstr ""
+
+#: src/client/features/webhooks/webhook-text.ts
+msgid "The test was delivered."
+msgstr ""
+
+#: src/client/features/webhooks/webhook-text.ts
+msgid "The test wasn’t delivered. The webhook’s latest deliveries say why."
 msgstr ""
 
 #: src/client/features/lookup/lookup-messages.ts
@@ -10674,6 +10869,14 @@ msgstr ""
 msgid "This server can only reach public HTTPS endpoints, so a model on your own computer needs a self-hosted Folio."
 msgstr ""
 
+#: src/client/features/webhooks/webhook-text.ts
+msgid "This server doesn’t send to private or reserved addresses."
+msgstr ""
+
+#: src/client/features/webhooks/webhook-text.ts
+msgid "This server only sends to {https} addresses."
+msgstr ""
+
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "This year"
 msgstr ""
@@ -10897,6 +11100,10 @@ msgstr ""
 msgid "Try the Wikipedia tab or Explain in context."
 msgstr ""
 
+#: src/client/features/webhooks/webhook-text.ts
+msgid "Trying again"
+msgstr ""
+
 #: src/client/features/account/TwoStepSection.tsx
 #: src/client/features/mail-in/MailAddressSection.tsx
 msgid "Turn off"
@@ -11104,6 +11311,10 @@ msgstr ""
 #: src/client/features/account/account-messages.ts
 #: src/routes/signup.tsx
 msgid "Use a different address"
+msgstr ""
+
+#: src/client/features/webhooks/webhook-text.ts
+msgid "Use an address that starts with {https}."
 msgstr ""
 
 #: src/client/features/read-aloud/VoiceMenu.tsx
@@ -11344,6 +11555,14 @@ msgstr ""
 msgid "Waiting for your passkey…"
 msgstr ""
 
+#: src/client/features/webhooks/webhook-text.ts
+msgid "Waiting to be sent"
+msgstr ""
+
+#: src/client/features/webhooks/webhook-text.ts
+msgid "Waiting until you resume"
+msgstr ""
+
 #: src/client/features/github-repos/MdView.tsx
 msgid "Warning"
 msgstr ""
@@ -11356,13 +11575,55 @@ msgstr ""
 msgid "Web articles you saved. Only you can see them."
 msgstr ""
 
+#: src/client/features/webhooks/webhook-text.ts
+msgid "Webhook removed. Nothing more is sent to it."
+msgstr ""
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event group"
+msgid "webhook."
+msgstr ""
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "webhook.added"
+msgstr ""
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "webhook.events_changed"
+msgstr ""
+
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event"
 msgid "webhook.paused"
 msgstr ""
 
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "webhook.removed"
+msgstr ""
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "webhook.resumed"
+msgstr ""
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "webhook.secret_renewed"
+msgstr ""
+
+#: src/client/components/AccountMenu.tsx
+#: src/client/features/account/ui.tsx
 #: src/client/features/admin/task-text.ts
+#: src/client/features/webhooks/WebhooksPage.tsx
+#: src/routes/account/webhooks.tsx
 msgid "Webhooks"
+msgstr ""
+
+#: src/client/features/webhooks/WebhooksPage.tsx
+msgid "Webhooks are off on this server: it has no key to keep their signing secrets with."
 msgstr ""
 
 #: src/routes/account/index.tsx
@@ -11411,6 +11672,10 @@ msgstr ""
 
 #: src/client/features/home/Features.tsx
 msgid "What it does"
+msgstr ""
+
+#: src/client/features/webhooks/webhook-text.ts
+msgid "What it was about was deleted before it was sent."
 msgstr ""
 
 #: src/routes/copyright.tsx
@@ -11869,6 +12134,10 @@ msgstr ""
 msgid "You have {max} saved articles, the most an account can keep. Delete one to save another."
 msgstr ""
 
+#: src/client/features/webhooks/webhook-text.ts
+msgid "You have {max} webhooks. Remove one to add another."
+msgstr ""
+
 #: src/client/features/articles/article-messages.ts
 msgid "You have as many saved articles as an account can keep. Delete one to save another."
 msgstr ""
@@ -12106,6 +12375,10 @@ msgstr ""
 msgid "You’ve searched or fetched many free books this hour. Try again in {minutes, plural, one {# minute} other {# minutes}}."
 msgstr ""
 
+#: src/client/features/webhooks/webhook-text.ts
+msgid "You’ve sent ten tests in the last hour. Try again later."
+msgstr ""
+
 #: src/client/features/lookup/lookup-messages.ts
 msgid "You’ve translated 120 times this hour. Try again at {time}."
 msgstr ""
@@ -12250,6 +12523,10 @@ msgstr ""
 
 #: src/routes/privacy.tsx
 msgid "Your choices and rights"
+msgstr ""
+
+#: src/client/features/webhooks/webhook-text.ts
+msgid "Your confirmation ran out. Confirm again first."
 msgstr ""
 
 #: src/client/features/ask/AskHistory.tsx
@@ -12669,6 +12946,18 @@ msgstr ""
 
 #: src/client/features/account/account-messages.ts
 msgid "Your waiting highlights were sent to Readwise."
+msgstr ""
+
+#: src/client/features/webhooks/WebhooksPage.tsx
+msgid "Your webhook’s new secret"
+msgstr ""
+
+#: src/client/features/webhooks/WebhooksPage.tsx
+msgid "Your webhook’s secret"
+msgstr ""
+
+#: src/client/features/webhooks/WebhooksPage.tsx
+msgid "Your webhooks"
 msgstr ""
 
 #: src/client/features/read-aloud/PronunciationPage.tsx

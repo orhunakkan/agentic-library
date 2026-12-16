@@ -101,6 +101,8 @@ export const CSP_REPORT_LIMIT: Limit = { max: 20, windowMs: MINUTE, blockMs: 0 }
 
 /** Note saves, creates and renames: enough that auto-save, a second after each stroke, never reaches it. */
 export const NOTE_SAVE_LIMIT: Limit = { max: 120, windowMs: MINUTE, blockMs: 0 }
+/** Tests a reader sends from the Webhooks page, each a request this server makes at once. */
+export const WEBHOOK_TEST_LIMIT: Limit = { max: 10, windowMs: 60 * MINUTE, blockMs: 0 }
 
 export function lookback(limit: Limit): number {
   return limit.windowMs + limit.blockMs

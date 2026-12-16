@@ -75,7 +75,12 @@ export const AUDIT_EVENTS = [
   'mail_address.removed',
   'feed.followed',
   'feed.unfollowed',
+  'webhook.added',
+  'webhook.events_changed',
+  'webhook.removed',
   'webhook.paused',
+  'webhook.resumed',
+  'webhook.secret_renewed',
   'activity.exported',
 ] as const
 

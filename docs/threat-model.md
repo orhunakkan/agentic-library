@@ -56,10 +56,10 @@ tracks it. [docs/data-inventory.md](data-inventory.md) lists the data itself. To
 - **Repudiation.** The activity log records sign-ins, failures, locks, key and token changes, imports, questions asked,
   admin actions and exports, with the IP, for a year (`src/server/audit.ts`, the Activity page). Admins and auditors
   read it; nobody can edit it from the app.
-- **Secrets at rest.** Readers' AI keys and two-step sign-in secrets are sealed with AES-256-GCM under the KEK, with the
+- **Secrets at rest.** Readers' AI keys, two-step sign-in secrets and webhook signing secrets are sealed with AES-256-GCM under the KEK, with the
   account and what the secret is for as associated data, so one can't be moved to another account
-  (`src/server/key-crypto.ts`, `src/server/api-keys.ts`, `src/server/totp/store.ts`).
-  The KEK comes from a systemd credential or `KEK`, with `KEK_PREVIOUS` for rotation. Backups are encrypted by restic.
+  (`src/server/key-crypto.ts`, `src/server/api-keys.ts`, `src/server/totp/store.ts`,
+  `src/server/webhooks/store.ts`). The KEK comes from a systemd credential or `KEK`, with `KEK_PREVIOUS` for rotation. Backups are encrypted by restic.
 
 ## Entry points
 
@@ -132,6 +132,32 @@ Accepted: GitHub, Project Gutenberg, Wikimedia, Open Library and Google Books ca
 A Google Books answer names its cover's address, which is fetched, at first and by a redirect, only over https from
 `books.google.com` or a `googleusercontent.com` host (`isCoverUrl`, `src/server/book-details/google-books-parse.ts`).
 `ARTICLE_TEST_HOSTS` turns the check off for named hosts, and only with a localhost `APP_ORIGIN`.
+
+### Webhooks
+
+A reader names an address, and the server POSTs their highlights and saved articles to it, from its own network, for as
+long as the webhook stays (`src/server/webhooks/`).
+
+| | Threat | In place |
+| --- | --- | --- |
+| E | Server-side request forgery into the server's network | The AI endpoints' guarded fetch, at every try: https only, never a host named as Folio's, every address a name resolves to checked and the checked one connected to, redirects refused. `WEBHOOK_PRIVATE_ADDRESSES=allow`, for a self-hosted server, lets private addresses and http through, and still refuses link-local and cloud metadata addresses and Folio's own origin by its name (`src/server/webhooks/deliver.ts`, `src/server/ai-endpoint/guarded-fetch.ts`) |
+| I | Reading an internal service's answer | The answer's body is dropped; the reader sees the status, or why there was none |
+| I | A stolen session adding a webhook that quietly sends highlights away | Adding one, and replacing its secret, ask for the password through the sign-in limits. Every change to one is in the activity log: the host when it is added or removed, its id otherwise, and never the address, which may carry a token |
+| I | Whoever had the old password leaving a webhook behind | A reset by emailed link, an admin or `pnpm db:users` pauses every webhook of the account, as it removes every passkey; the page says why, and the reader resumes the ones that are theirs |
+| S | Someone else posting events to the receiver | Each is signed with a 256-bit secret of the webhook's own (HMAC-SHA256, Standard Webhooks), over its id, time and body, so a receiver can refuse a forged or replayed one. The secret is shown once and kept sealed |
+| D | A receiver that is slow, huge or never answers | 10 s a try, the name's lookup and any answer that isn't one (a 101) included; 64 KiB of an answer read. One run at a time in a process, which starts nothing new after 20 s; 4 webhooks at once and one request at a time to each; an address that doesn't answer costs a run one wait, and the rest of its queue is put off a minute |
+| D | A name whose nameserver never answers holding up every lookup in the process | Public names are asked of DNS directly, not through the system resolver's few shared threads (`publicResolve`, `src/server/outbound-address.ts`). With private addresses allowed the system resolver is used, as it knows the network's own names |
+| D | One reader's long queue holding up the others, or growing without end | Readers take turns in each run, which reads at most 50 of a webhook's rows. A highlight changed again before its first change went out isn't queued twice, and a webhook with over 20,000 events waiting is paused |
+| D | Using the server to flood someone else's address | 5 webhooks an account, so at most 5 requests for each highlight made, changed or deleted or article saved, each tried up to 8 times over two days; 10 tests an hour. Any address can be named, as with any service's webhooks, and the requests name Folio in their `User-Agent` |
+
+Accepted:
+
+- Changing a webhook's events, resuming or removing one asks for no password, as none sends anything to a new address.
+- Status codes and timings tell a reader whether a public address answers, which they could find out from anywhere.
+- The page and the account's data download show each address whole, to anyone with a session, and it is kept as typed:
+  some services' addresses work like a key to post there. Whoever has the session can read the highlights themselves.
+- With private addresses allowed, another name for this machine reaches Folio's own port, with no session and only to
+  POST.
 
 ### The run-code sandbox
 

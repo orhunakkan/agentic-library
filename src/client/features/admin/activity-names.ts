@@ -79,7 +79,12 @@ const EVENT_NAMES: Record<AuditEvent, MessageDescriptor> = {
   'mail_address.removed': msg({ message: 'mail_address.removed', context: 'activity event' }),
   'feed.followed': msg({ message: 'feed.followed', context: 'activity event' }),
   'feed.unfollowed': msg({ message: 'feed.unfollowed', context: 'activity event' }),
+  'webhook.added': msg({ message: 'webhook.added', context: 'activity event' }),
+  'webhook.events_changed': msg({ message: 'webhook.events_changed', context: 'activity event' }),
+  'webhook.removed': msg({ message: 'webhook.removed', context: 'activity event' }),
   'webhook.paused': msg({ message: 'webhook.paused', context: 'activity event' }),
+  'webhook.resumed': msg({ message: 'webhook.resumed', context: 'activity event' }),
+  'webhook.secret_renewed': msg({ message: 'webhook.secret_renewed', context: 'activity event' }),
   'activity.exported': msg({ message: 'activity.exported', context: 'activity event' }),
 }
 
@@ -107,6 +112,7 @@ const GROUP_NAMES: Record<string, MessageDescriptor> = {
   'repo.': msg({ message: 'repo.', context: 'activity event group' }),
   'mail_address.': msg({ message: 'mail_address.', context: 'activity event group' }),
   'feed.': msg({ message: 'feed.', context: 'activity event group' }),
+  'webhook.': msg({ message: 'webhook.', context: 'activity event group' }),
 }
 
 /** A name with no translation, shown as it is: what Folio stored, for an event or group it no longer has. */

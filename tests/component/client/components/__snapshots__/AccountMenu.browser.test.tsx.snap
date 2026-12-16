@@ -15,6 +15,7 @@ exports[`AccountMenu’s text > reads in English as it did before translation 1`
   "Words",
   "Prompts",
   "API keys",
+  "Webhooks",
   "Sign out",
   "Account menu, signed in as émïlé",
 ]

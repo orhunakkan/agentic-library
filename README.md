@@ -148,6 +148,8 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   - **Send highlights to Readwise**: save your Readwise access token, and Folio sends your highlights and notes to
     your Readwise account, the ones you have and then each new or edited one shortly after. From Readwise they can go
     on to Obsidian, Notion and others.
+  - **Send webhooks**: have Folio tell another service the moment you make, change or delete a highlight or save an
+    article: Zapier, Make, n8n, Home Assistant or anything that takes a POST. See [Webhooks](#webhooks).
 - **Install it as an app** on your home screen or desktop, with or without an account.
 - **Your own API key.** Every AI feature (Ask, explain, recaps, quizzes, flashcards, X-Ray, article summaries, translating a word or a
   passage, and explaining a word) runs on the reader’s own Anthropic or OpenAI key, or on any OpenAI-compatible endpoint they save, such as
@@ -242,7 +244,7 @@ then make the server call addresses on its own network.
 
 ### Readers’ webhooks
 
-Folio sends readers’ webhooks from the server under the same rules as it calls AI endpoints: only to public `https://`
+Folio sends readers’ [webhooks](#webhooks) from the server under the same rules as it calls AI endpoints: only to public `https://`
 addresses, following no redirects, and never to its own host. When you run Folio for yourself, set
 `WEBHOOK_PRIVATE_ADDRESSES=allow` to let readers send them to this machine or its network, such as Home Assistant at
 `http://homeassistant.local:8123`. Link-local addresses stay refused, and so does Folio’s own address. Leave it unset
@@ -935,10 +937,71 @@ curl -H "Authorization: Bearer $TOKEN" https://agenticlibrary.app/api/v1/notes/<
 
 To keep a copy of your highlights in step, save the newest `updatedAt` you've seen and ask with `updatedAfter` next
 time, following `next` until it's `null`. A deleted highlight or card doesn't show up as a change, so re-read the full
-list now and then to notice deletions.
+list now and then to notice deletions, or have a [webhook](#webhooks) tell you of each deleted highlight.
 
 The shapes under `/api/v1/` won't change in a way that breaks a client: fields may be added, but none is renamed,
 removed or given a new meaning. A breaking change gets `/api/v2/`.
+
+## Webhooks
+
+The API answers when you ask; a webhook tells you. Give Folio an address, and it sends a POST there seconds after you
+change a highlight or save an article. Anything that takes a POST works: Zapier’s “Webhooks by Zapier” trigger, Make, n8n,
+Home Assistant, or a script of your own.
+
+**Add one.** On the Webhooks page (`/account/webhooks`), give the address, choose the events and confirm with your
+password. Folio then shows the webhook’s signing secret (`whsec_…`) once, so copy it then. An account has at most 5.
+**Send test** sends a `ping` at once and says whether it arrived, up to 10 an hour, and the page lists each webhook’s
+last 20 deliveries.
+
+**Events.** Every body is `{ "type": …, "timestamp": …, "data": … }`, where `timestamp` is when it happened.
+
+| `type` | When | `data` |
+|---|---|---|
+| `highlight.created` | You make a highlight | The highlight, as `GET /api/v1/highlights` answers it |
+| `highlight.updated` | You change its colour, style, note or tags. Changes made seconds apart can come as one | The same |
+| `highlight.deleted` | You delete it, alone or with the rest of its book’s | `{ "id": …, "book": … }` |
+| `article.saved` | You save an article, from its address, a feed or a newsletter | The article, as `GET /api/v1/books` lists it |
+| `ping` | You press Send test | `{}` |
+
+```json
+{
+  "type": "highlight.deleted",
+  "timestamp": "2026-12-15T09:00:00.000Z",
+  "data": { "id": "5abe8b6d-7f9c-4d34-8f6a-8b0c2d4e6f7a", "book": "pride-and-prejudice" }
+}
+```
+
+A highlight or article is read when it is sent, so it is as it stands then, and one already deleted isn’t sent.
+Deliveries can arrive out of order: go by a highlight’s `updatedAt`, and treat a deleted one as gone for good. Deleting
+a whole book or your account sends nothing.
+
+**Check the signature.** Requests follow [Standard Webhooks](https://www.standardwebhooks.com), so its libraries verify
+them with the secret. Each has three headers:
+
+- `webhook-id`: the message’s id, the same on every try, so you can ignore one you’ve already handled.
+- `webhook-timestamp`: when this try was sent, in seconds since 1970. Refuse one more than a few minutes old.
+- `webhook-signature`: `v1,` and the base64 HMAC-SHA256 of `<id>.<timestamp>.<body>`, with the part of the secret after
+  `whsec_`, base64-decoded, as the key.
+
+```python
+import base64, hashlib, hmac
+
+def is_from_folio(secret, headers, body):  # body: the raw bytes, before parsing them
+    key = base64.b64decode(secret.removeprefix("whsec_"))
+    signed = f"{headers['webhook-id']}.{headers['webhook-timestamp']}.".encode() + body
+    expected = "v1," + base64.b64encode(hmac.new(key, signed, hashlib.sha256).digest()).decode()
+    return hmac.compare_digest(expected, headers["webhook-signature"])
+```
+
+**Answer, retries and pausing.** Answer with any 2xx within 10 seconds; the body is ignored. After anything else, a
+redirect included, Folio tries again after 1, 5 and 30 minutes, then 2, 6, 12 and 24 hours: eight tries over about two
+days. On a `429` or `503` it waits at least as long as `Retry-After` asks, up to a day. Events go to an address one at
+a time. When a last try fails and the address took nothing else in those two days, the webhook is paused; a `410` pauses
+it at once, and so do 20,000 events waiting. Resetting your password pauses them all, in case someone else added one. A
+paused webhook queues nothing new. **Resume** sends what was still waiting, and what failed in the last seven days.
+
+The address must be public and `https://`, unless whoever runs the server [allows private
+ones](#readers-webhooks).
 
 ## E-readers (OPDS)
 

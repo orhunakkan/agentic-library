@@ -351,6 +351,17 @@ describe('Privacy', () => {
     await expect.element(readwise).toMatchTextContent('highlights already sent stay in Readwise')
   })
 
+  it('says what a webhook sends, where and when, what Folio keeps of it, and how to stop it', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    /** Plain text in a part, with no role or name of its own to check. */
+    const webhooks = main.getByText(/If you add a webhook/)
+    await expect.element(webhooks).toMatchTextContent('its text, your note and tags')
+    await expect.element(webhooks).toMatchTextContent('when you make, change or delete a highlight, or save an article')
+    await expect.element(webhooks).toMatchTextContent('tries again for about two days')
+    await expect.element(webhooks).toMatchTextContent('for seven days')
+    await expect.element(webhooks).toMatchTextContent('Removing the webhook stops it')
+  })
+
   it('says what linking single sign-on keeps, and that the provider’s tokens aren’t kept', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
     /** Plain text in a part, with no role or name of its own to check. */

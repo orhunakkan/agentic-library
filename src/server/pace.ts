@@ -13,6 +13,7 @@ import {
   NOTE_SAVE_LIMIT,
   QUOTE_CARD_LIMIT,
   REPO_VIEW_LIMIT,
+  WEBHOOK_TEST_LIMIT,
 } from './rate-limit.ts'
 
 /**
@@ -43,6 +44,8 @@ export const PACERS = {
   'note-save': NOTE_SAVE_LIMIT,
   /** Repository files and folders viewed, by reader. */
   'repo-view': REPO_VIEW_LIMIT,
+  /** Tests sent from the Webhooks page, by reader. */
+  'webhook-test': WEBHOOK_TEST_LIMIT,
 } satisfies Record<string, Limit>
 
 export type Pacer = keyof typeof PACERS
