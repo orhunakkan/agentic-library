@@ -27,9 +27,10 @@ import { LookupCard } from '~/client/features/lookup/LookupCard'
 import { useLookup } from '~/client/features/lookup/use-lookup'
 import { InkStrips } from '~/client/features/notes/InkStrips'
 import { newNoteSearch } from '~/client/features/notes/link-search'
-import { NotesPanel, type PanelView, panelViewOf } from '~/client/features/notes/NotesPanel'
-import type { PanelNoteView } from '~/client/features/notes/PanelNote'
+import { type NotesInText, NotesPanel, type PanelView, panelViewOf } from '~/client/features/notes/NotesPanel'
+import { paragraphLink, type TextPlace, useOpenStrip } from '~/client/features/notes/OpenStrip'
 import { useHandwrittenNotes } from '~/client/features/notes/use-note-links'
+import type { NoteToOpen } from '~/client/features/notes/use-open-note'
 import { useOfflineMarks } from '~/client/features/offline/use-offline-marks'
 import { narratedClips } from '~/client/features/player/narration'
 import { usePlayer } from '~/client/features/player/PlayerProvider'
@@ -93,7 +94,7 @@ import {
   spreadScrollLeft,
   spreadStep,
 } from './spread'
-import { bandTop, firstTextReached, rangeAt } from './text-blocks'
+import { bandTop, blockAt, firstTextReached, rangeAt, textBlocks } from './text-blocks'
 import { useReaderPrefs } from './use-reader-prefs'
 import { useReadingSpeed } from './use-reading-speed'
 
@@ -310,6 +311,7 @@ export function Reader({
   const toggleNotes = () => {
     if (!desktop) {
       setNotesSheetView({ kind: 'list' })
+      sheetOpensPaper.current = false
       setNotesSheetOpen(true)
       return
     }
@@ -322,7 +324,7 @@ export function Reader({
     setNotesView({ kind: 'list' })
   }
   /** Opens a note beside the page, in Ask's place. */
-  const openInPanel = (note: PanelNoteView) => {
+  const openInPanel = (note: NoteToOpen) => {
     if (prefs.askOpen) update({ askOpen: false })
     setNotesOpen(true)
     setNotesView(panelViewOf(note))
@@ -351,6 +353,37 @@ export function Reader({
     if (!desktop || !isPlainClick(event)) return
     event.preventDefault()
     openInPanel({ kind: 'note', id: noteId })
+  }
+  /** The note open beside the page, which its strip in the text doesn't open a second time. */
+  const openBeside = notesPanelOpen && notesView.kind === 'note' ? notesView.id : null
+  const writer = useOpenStrip({
+    links: notes.links,
+    reload: notes.reload,
+    roots,
+    viewFor,
+    onOpenNote: (noteId) => {
+      if (desktop) openInPanel({ kind: 'note', id: noteId })
+      else void router.navigate({ to: '/account/notes/$id', params: { id: noteId } })
+    },
+  })
+  const writing = writer.open !== null
+  /** Writing in the text stops following the voice, whose next page turn would take the strip away; it goes on. */
+  useEffect(() => {
+    if (!writing) return
+    stopFollowing()
+    follow(null)
+  }, [writing, stopFollowing, follow])
+  /**
+   * Brings a strip into view: in two columns the spread holding it, which growing may have moved it out of; otherwise
+   * the window scrolls as little as shows it, and for one that has grown only when it is off screen, so the paper
+   * doesn't move under the pen between strokes.
+   */
+  const revealStrip = (strip: HTMLElement, why: 'opened' | 'grown') => {
+    const range = document.createRange()
+    range.selectNodeContents(strip)
+    spread.revealRange(range, null)
+    const by = spread.layout ? 0 : stripScroll(strip.getBoundingClientRect(), why)
+    if (by !== 0) window.scrollBy({ top: by, behavior: reduce ? 'auto' : 'smooth' })
   }
   const notesButton = (where: 'toolbar' | 'floating') =>
     notesEnabled && (
@@ -581,6 +614,52 @@ export function Reader({
     const article = href ? document.querySelector<HTMLElement>(`[data-page-href="${CSS.escape(href)}"]`) : null
     return href && page && article ? { href, article, words: page.words.page } : null
   }, [scrollMode, view, viewFor])
+  /** The first block of the page in view: the one the first text on screen is in. */
+  const blockInView = (): TextPlace | null => {
+    const inView = pageInView()
+    const root = inView && roots.get(inView.href)
+    if (!root) return null
+    const top = bandTop()
+    const first = spread.firstShown() ?? firstTextReached(root, (box) => box.bottom > top)
+    const block = blockAt(root, first ?? Number.MAX_SAFE_INTEGER)
+    return block && { path: inView.href, start: block.start }
+  }
+  /** Whether the phone's sheet closes for paper in the text, which takes focus, rather than back to its button. */
+  const sheetOpensPaper = useRef(false)
+  const closeSheetFor = (paper: boolean) => {
+    sheetOpensPaper.current = paper
+    setNotesSheetOpen(false)
+  }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a page drawn again (`view`) may have other blocks
+  const hasBlocks = useMemo(() => pageRoot !== null && textBlocks(pageRoot).length > 0, [pageRoot, view])
+  const notesInText: NotesInText | undefined =
+    notesEnabled && hasBlocks
+      ? {
+          onWrite: () => {
+            const place = blockInView()
+            closeSheetFor(place !== null)
+            if (place) writer.write(null, place)
+          },
+          placeInView: () => {
+            const place = blockInView()
+            const root = place && roots.get(place.path)
+            const page = place && viewFor(place.path)
+            return root && page ? paragraphLink(page, root, place.start) : null
+          },
+          writing: writer.open?.noteId ?? null,
+          onGoToWriting: () => {
+            closeSheetFor(true)
+            document.querySelector<HTMLElement>(WRITING)?.focus()
+          },
+        }
+      : undefined
+  /** Opens paper below the block that holds the selection's last character. */
+  const writeBelowSelection = (end: number, path: string) => {
+    document.getSelection()?.removeAllRanges()
+    const root = roots.get(path)
+    const block = root && blockAt(root, end - 1)
+    if (block) writer.write(null, { path, start: block.start })
+  }
   const autoScroll = useAutoScroll({
     pageInView,
     freeBand,
@@ -588,7 +667,7 @@ export function Reader({
     paged: !scrollMode,
     path: view.canonicalPath,
     next: view.nav.next.kind,
-    blocked: overlayOpen || playing,
+    blocked: overlayOpen || playing || writing,
     overlayOpen,
   })
   useScrollAway(autoScroll.running, autoScroll.pause)
@@ -599,9 +678,9 @@ export function Reader({
   }, [spread.layout, stopAutoScroll])
   /**
    * Learns the reader's pace on this device from the pages they turn, not while read aloud or an audiobook plays, nor
-   * while auto-scroll sets the pace.
+   * while auto-scroll sets the pace, nor from a page they wrote on.
    */
-  const wordsPerMinute = useReadingSpeed(view, playing || autoScroll.active || speedReading !== null)
+  const wordsPerMinute = useReadingSpeed(view, playing || autoScroll.active || speedReading !== null || writing)
 
   /**
    * Opens speed reading on the page in view, at the first word on screen: the first in the spread while two columns
@@ -657,11 +736,11 @@ export function Reader({
 
   /**
    * A tap on the page's left or right edge steps back or forward a screen, as PageUp and PageDown do, the other way
-   * round in a right-to-left book (see tapZone). A tap is left to the browser while an overlay is open or text is
-   * selected, and on a link, a control or a painted highlight, whose click then does what it always does.
+   * round in a right-to-left book (see tapZone). A tap is left to the browser while an overlay is open, a note is being
+   * written in the text or text is selected, and on a link, a control or a painted highlight, whose click then does what it always does.
    */
   const tapPage: OnTap = ({ x, y, target }) => {
-    if (Object.values(overlays).some(Boolean) || document.getSelection()?.isCollapsed === false) return false
+    if (writing || Object.values(overlays).some(Boolean) || document.getSelection()?.isCollapsed === false) return false
     if ((target as Element | null)?.closest?.(TAP_KEEPS) || hitTest(ranges.current, x, y)) return false
     const direction = tapZone(x, window.innerWidth, view.book.direction)
     if (!direction) return false
@@ -968,7 +1047,7 @@ export function Reader({
                 view={view}
                 turn={turn}
                 onFootnote={(id) => setFootnoteAt({ kind: 'paged', path: view.canonicalPath, id })}
-                onSwipe={(direction) => step(direction, 'page')}
+                onSwipe={(direction) => !writing && step(direction, 'page')}
                 onTap={tapPage}
                 areaRef={readingArea}
                 onRoot={onRoot}
@@ -983,7 +1062,13 @@ export function Reader({
               roots={roots}
               views={mounted}
               pageColor={notes.pageColor}
+              bookTitle={view.book.title}
+              writer={writer}
+              canWrite={notesEnabled}
+              openBeside={openBeside}
               onOpenNote={openStripNote}
+              onReveal={revealStrip}
+              onStayed={() => intent.send({ type: 'turnFailed' })}
             />
           )}
           {(!offline || marksOffline) && (
@@ -1007,6 +1092,7 @@ export function Reader({
                       lookup.open(selected, positionOf((selected.path ? viewFor(selected.path) : null) ?? view))
                     }
               }
+              onWrite={notesEnabled ? writeBelowSelection : undefined}
             />
           )}
 
@@ -1058,6 +1144,7 @@ export function Reader({
           >
             <NotesPanel
               {...notesPanelProps}
+              inText={notesInText}
               heading={<h2 className="font-display text-[16px] font-semibold">{t`Handwritten notes`}</h2>}
               onClose={closeNotes}
               view={notesView}
@@ -1158,10 +1245,12 @@ export function Reader({
       <NotesSheet
         open={notesSheetOpen && !desktop && notesEnabled}
         onOpenChange={setNotesSheetOpen}
+        finalFocus={() => !sheetOpensPaper.current}
         tone={view.book.tone}
       >
         <NotesPanel
           {...notesPanelProps}
+          inText={notesInText}
           heading={
             <Drawer.Title className="font-display text-[16px] font-semibold">{t`Handwritten notes`}</Drawer.Title>
           }
@@ -1174,6 +1263,26 @@ export function Reader({
       </NotesSheet>
     </div>
   )
+}
+
+/** The strip open to write in, which takes focus as it opens. */
+const WRITING = '[data-ink-strip="open"] > [role="group"]'
+
+/** How far below the top of the window's free band a strip shows, clear of the phone's bar. */
+const STRIP_CLEARANCE = 64
+
+/**
+ * How far to scroll to show a strip whose box is `box`: as little as shows all of it, its top first, or nothing for one
+ * that has only grown and is still on screen in part.
+ */
+function stripScroll(box: DOMRect, why: 'opened' | 'grown'): number {
+  const free = freeBand()
+  const onScreen = box.bottom > free.top && box.top < free.bottom
+  if (why === 'grown' && onScreen) return 0
+  const above = box.top - free.top - STRIP_CLEARANCE
+  const below = box.bottom - free.bottom + 12
+  if (above < 0) return above
+  return below > 0 ? Math.min(above, below) : 0
 }
 
 /** What a tap on the page is left to: links, controls and the code runner's layer. Footnote markers are buttons. */

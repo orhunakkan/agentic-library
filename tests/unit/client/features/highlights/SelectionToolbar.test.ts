@@ -71,6 +71,12 @@ describe('toolbarWidth', () => {
     expect(toolbarWidth({ passage: false, readAloud: false, lookup: true }, 1440)).toBe(390)
   })
 
+  it('makes room for Write on a passage', () => {
+    expect(toolbarWidth({ passage: true, readAloud: true, lookup: true, write: true }, 1440)).toBe(860)
+    expect(toolbarWidth({ passage: true, readAloud: false, lookup: false, write: true }, 1440)).toBe(550)
+    expect(toolbarWidth({ passage: false, readAloud: false, lookup: false, write: true }, 1440)).toBe(280)
+  })
+
   it('never goes wider than the viewport less 8px either side', () => {
     expect(toolbarWidth({ passage: true, readAloud: true, lookup: true }, 360)).toBe(344)
     expect(toolbarWidth({ passage: true, readAloud: false, lookup: false }, 360)).toBe(344)

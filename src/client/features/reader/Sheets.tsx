@@ -96,6 +96,8 @@ export function FootnoteSheet({ tone, note, onClose }: { tone: Tone; note?: Open
 interface PanelSheetProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Where focus goes as it closes: back where it was by default. */
+  finalFocus?: () => HTMLElement | boolean | null
   tone: Tone
   children: React.ReactNode
 }
@@ -132,6 +134,7 @@ function PanelSheet({
   testId,
   label,
   className,
+  finalFocus,
 }: PanelSheetProps & { testId: string; label?: string; className: string }) {
   return (
     <BottomSheet
@@ -139,6 +142,7 @@ function PanelSheet({
       onOpenChange={onOpenChange}
       tone={tone}
       label={label}
+      finalFocus={finalFocus}
       data-testid={testId}
       className={className}
     >

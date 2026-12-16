@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type ComponentProps, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { type Camera, FIT } from '~/client/features/notes/canvas/camera'
@@ -666,5 +666,98 @@ describe('selecting with the Select tool', () => {
     await expect.poll(() => colourAt(overlay, 580, 306)).toEqual(hex(inkShade(near, 'light')))
     at('pointerup', 624, 324, 'pen', handle)
     await expect.poll(() => colourAt(overlay, 580, 306)[3]).toBe(0)
+  })
+})
+
+describe('PageCanvas cropped in a book’s text', () => {
+  const PEN = { kind: 'ink' as const, ink: { tool: 'pen' as const, color: 'red' as const, width: 'bold' as const } }
+
+  /** Sends a pointer of `pointerType` to the page at CSS pixels. */
+  function send(type: string, pointerType: string, x: number, y: number, extra: PointerEventInit = {}) {
+    const rect = notePage.element().getBoundingClientRect()
+    notePage.element().dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        pointerId: pointerType === 'pen' ? 3 : 8,
+        pointerType,
+        isPrimary: true,
+        button: type === 'pointermove' ? -1 : 0,
+        pressure: 1,
+        clientX: rect.left + x,
+        clientY: rect.top + y,
+        ...extra,
+      }),
+    )
+  }
+
+  async function mountCropped(props: Partial<ComponentProps<typeof PageCanvas>> = {}) {
+    const calls = {
+      onStrokes: vi.fn<(ended: Stroke[]) => void>(),
+      onErase: vi.fn<(path: number[] | null) => void>(),
+      onPen: vi.fn(),
+    }
+    mount(
+      <div style={{ width: 525 }}>
+        <PageCanvas strokes={[]} pageColor="light" mode={PEN} shownHeight={700} {...calls} {...props} />
+      </div>,
+    )
+    await expect.element(notePage).toBeVisible()
+    return calls
+  }
+
+  it('is as tall as the part of the page shown, at the page’s own scale, and takes no point below it', async () => {
+    const { onStrokes } = await mountCropped()
+    const box = notePage.element().getBoundingClientRect()
+    expect([box.width, box.height]).toEqual([525, 175])
+    const [base] = Array.from(notePage.element().querySelectorAll('canvas'))
+    expect((base?.height ?? 0) / (base?.width ?? 1)).toBeCloseTo(1 / 3, 2)
+    send('pointerdown', 'pen', 100, 100)
+    send('pointermove', 'pen', 100, 400)
+    send('pointerup', 'pen', 100, 400)
+    expect(onStrokes.mock.calls[0]?.[0]?.[0]?.points).toEqual([400, 400, 100, 400, 700, 100])
+  })
+
+  it('leaves a finger to scroll', async () => {
+    const scrolling = await mountCropped()
+    expect(getComputedStyle(notePage.element()).touchAction).toBe('pan-x pan-y')
+    send('pointerdown', 'touch', 100, 50)
+    send('pointerup', 'touch', 200, 50)
+    expect(scrolling.onStrokes).not.toHaveBeenCalled()
+  })
+
+  it('draws with the first finger down where fingers draw', async () => {
+    const drawing = await mountCropped({ fingers: true })
+    expect(getComputedStyle(notePage.element()).touchAction).toBe('none')
+    send('pointerdown', 'touch', 100, 50)
+    send('pointerdown', 'touch', 300, 50, { pointerId: 9, isPrimary: false })
+    send('pointermove', 'touch', 200, 50)
+    send('pointerup', 'touch', 200, 50)
+    expect(drawing.onStrokes.mock.calls.map(([ended]) => ended.map((stroke) => stroke.points))).toEqual([
+      [[400, 200, 50, 800, 200, 50]],
+    ])
+    expect(drawing.onPen).not.toHaveBeenCalled()
+  })
+
+  it('lets the pen take over from a palm that landed first, whose mark it drops', async () => {
+    const { onStrokes, onPen } = await mountCropped({ fingers: true })
+    send('pointerdown', 'touch', 300, 150)
+    send('pointermove', 'touch', 310, 150)
+    send('pointerdown', 'pen', 100, 50)
+    expect(onPen).toHaveBeenCalledTimes(1)
+    send('pointermove', 'touch', 320, 150)
+    send('pointermove', 'pen', 200, 50)
+    send('pointerup', 'touch', 320, 150)
+    send('pointerup', 'pen', 200, 50)
+    expect(onStrokes.mock.calls.map(([ended]) => ended.map((stroke) => stroke.points))).toEqual([
+      [[400, 200, 100, 800, 200, 100]],
+    ])
+  })
+
+  it('ends a palm’s erasing as the pen takes over', async () => {
+    const { onErase } = await mountCropped({ fingers: true, mode: { kind: 'erase' } })
+    send('pointerdown', 'touch', 300, 150)
+    send('pointerdown', 'pen', 100, 50)
+    expect(onErase.mock.calls).toEqual([[[1200, 600]], [null], [[400, 200]]])
   })
 })

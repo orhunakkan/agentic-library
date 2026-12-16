@@ -1012,7 +1012,8 @@
  * A note shown in the book's text (InkStrips): a strip of paper as wide as the text, below its paragraph. Its room above
  * and below is padding, so its box is all of it. What the text is given stops at it: the book's type and direction of
  * writing, a selection, and the marks of a highlight or the read-aloud voice that run across it, whose words are the
- * strip's buttons. The pointer goes through it to the page but on its buttons, so a swipe or a tap there turns the page.
+ * strip's buttons. The pointer goes through it to the page but on its buttons, so a swipe or a tap there turns the page,
+ * until it is open to write in.
  */
 [data-ink-strip] {
   padding-block: 12px;
@@ -1031,7 +1032,8 @@
   user-select: none;
   -webkit-user-select: none;
 }
-[data-ink-strip] :is(a, button) {
+[data-ink-strip] :is(a, button),
+[data-ink-strip="open"] {
   pointer-events: auto;
 }
 .prose-reader [data-ink-strip] :is(h1, h2, h3, h4, p, ul, ol) {
@@ -1065,9 +1067,21 @@
   margin-inline: auto;
   aspect-ratio: 2100 / var(--ink-strip-height);
 }
-/** A strip is never taller than its column, which would cut it in two: 80px are for its buttons, borders and room. */
+/** As tall as its page before the canvas in it is measured, so an opened strip scrolls into view whole. */
+.ink-strip-page {
+  max-width: 900px;
+  margin-inline: auto;
+  aspect-ratio: 2100 / var(--ink-strip-height);
+}
+/**
+ * A strip is never taller than its column, which would cut it in two: 80px are for its buttons, borders and room, or
+ * 280px with the drawing tools, which take two rows in a column, and the row below the paper.
+ */
 .reader-spread .ink-strip-paper {
   max-width: min(900px, calc((var(--reader-spread-h) - 80px) * 2100 / var(--ink-strip-height)));
+}
+.reader-spread .ink-strip-page {
+  max-width: min(900px, calc((var(--reader-spread-h) - 280px) * 2100 / var(--ink-strip-height)));
 }
 /**
  * Reaches to the end of the last spread, which the reader sets as `--reader-spread-end`, so a last spread holding a

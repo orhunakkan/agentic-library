@@ -1,5 +1,14 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { AudioLines, BookA, Highlighter, Languages, Lightbulb, MessagesSquare, NotebookPen } from 'lucide-react'
+import {
+  AudioLines,
+  BookA,
+  Highlighter,
+  Languages,
+  Lightbulb,
+  MessagesSquare,
+  NotebookPen,
+  PenLine,
+} from 'lucide-react'
 import { type RefObject, useEffect, useState } from 'react'
 import { QUOTE_MAX } from '~/client/features/ask/ask-client'
 import type { LookupTarget } from '~/client/features/lookup/lookup-answers'
@@ -44,12 +53,18 @@ export function toolbarTop(
 }
 
 export function toolbarWidth(
-  { passage, readAloud, lookup }: { passage: boolean; readAloud: boolean; lookup: boolean },
+  {
+    passage,
+    readAloud,
+    lookup,
+    write = false,
+  }: { passage: boolean; readAloud: boolean; lookup: boolean; write?: boolean },
   viewportWidth: number,
 ) {
   let widest = 280
   if (passage) widest = readAloud ? 660 : 460
   if (lookup) widest += 110
+  if (passage && write) widest += 90
   return Math.min(widest, viewportWidth - 2 * GAP)
 }
 
@@ -90,6 +105,7 @@ function spotFor(
     canAsk,
     canReadAloud,
     canLookUp,
+    canWrite,
     lang,
     touch,
   }: {
@@ -98,6 +114,7 @@ function spotFor(
     canAsk: boolean
     canReadAloud: boolean
     canLookUp: boolean
+    canWrite: boolean
     lang: string
     touch: boolean
   },
@@ -132,7 +149,7 @@ function spotFor(
     : null
   if (!canAsk && !passage && !lookup) return null
   const width = toolbarWidth(
-    { passage: passage !== null, readAloud: canReadAloud, lookup: lookup !== null },
+    { passage: passage !== null, readAloud: canReadAloud, lookup: lookup !== null, write: canWrite },
     window.innerWidth,
   )
   const left = Math.min(Math.max(GAP, rect.left + rect.width / 2 - width / 2), window.innerWidth - width - GAP)
@@ -154,6 +171,7 @@ export function SelectionToolbar({
   onListen,
   lang,
   onLookUp,
+  onWrite,
 }: {
   area: RefObject<HTMLElement | null>
   rootOf: (node: Node) => PageRoot | null
@@ -169,12 +187,15 @@ export function SelectionToolbar({
   onListen?: (start: number, path: string) => void
   lang: string
   onLookUp?: (selection: LookupTarget) => void
+  /** Opens a strip of paper below the block holding the selection's last character, which is just before `end`. */
+  onWrite?: (end: number, path: string) => void
 }) {
   const { t } = useLingui()
   const [spot, setSpot] = useState<Spot | null>(null)
   const canAsk = onAsk !== undefined
   const canReadAloud = onReadAloud !== undefined
   const canLookUp = onLookUp !== undefined
+  const canWrite = onWrite !== undefined
 
   useEffect(() => {
     let timer = 0
@@ -187,6 +208,7 @@ export function SelectionToolbar({
           canAsk,
           canReadAloud,
           canLookUp,
+          canWrite,
           lang,
           touch,
         }),
@@ -204,7 +226,7 @@ export function SelectionToolbar({
       window.removeEventListener('scroll', onChange, { capture: true })
       window.removeEventListener('resize', onChange)
     }
-  }, [area, rootOf, highlighting, canAsk, canReadAloud, canLookUp, lang])
+  }, [area, rootOf, highlighting, canAsk, canReadAloud, canLookUp, canWrite, lang])
 
   if (!spot) return null
   const button =
@@ -252,6 +274,22 @@ export function SelectionToolbar({
             <NotebookPen className="size-4 shrink-0 text-r-accent" aria-hidden />
             <span className="max-[419px]:sr-only">{t`Note`}</span>
           </button>
+          {onWrite && (
+            <button
+              type="button"
+              onMouseDown={keep}
+              title={t`Write below this paragraph`}
+              data-testid="selection-write"
+              onClick={() => {
+                onWrite(passage.end, path)
+                setSpot(null)
+              }}
+              className={cn(button, 'max-[559px]:hidden')}
+            >
+              <PenLine className="size-4 shrink-0 text-r-accent" aria-hidden />
+              <span className="max-[899px]:sr-only">{t`Write`}</span>
+            </button>
+          )}
         </>
       )}
       {onAsk && onExplain && (

@@ -25,6 +25,13 @@ describe('isDrawingPointer', () => {
     expect(isDrawingPointer(pointer('pen', 5))).toBe(false)
     expect(isDrawingPointer(pointer('pen', 0, false))).toBe(false)
   })
+
+  it('lets the first finger down draw where fingers may, and no finger after it', () => {
+    expect(isDrawingPointer(pointer('touch'), true)).toBe(true)
+    expect(isDrawingPointer(pointer('touch', 0, false), true)).toBe(false)
+    expect(isDrawingPointer(pointer('pen'), true)).toBe(true)
+    expect(isDrawingPointer(pointer(''), true)).toBe(false)
+  })
 })
 
 describe('isStylusTouch', () => {
@@ -53,6 +60,13 @@ describe('toPagePoint', () => {
         50,
       ])
     }
+  })
+
+  it('keeps a point inside the part of the page shown, and gives a finger middling pressure', () => {
+    const box = { left: 0, top: 0, width: 1050, shownHeight: 700 }
+    expect(toPagePoint(pen(10, 349), box)).toEqual([20, 698, 50])
+    expect(toPagePoint(pen(10, 600), box)).toEqual([20, 700, 50])
+    expect(toPagePoint({ ...pen(10, 20), pointerType: 'touch', pressure: 1 }, box)).toEqual([20, 40, MOUSE_PRESSURE])
   })
 
   it('rounds to whole page units and keeps a point that strays off the page on its edge', () => {

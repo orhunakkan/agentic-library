@@ -484,3 +484,517 @@ describe('a note shown in the text', () => {
     expect(document.activeElement).toBe(openIt)
   })
 })
+
+describe('writing in the text', () => {
+  /** What the tests' server holds: each note's link, its page's strokes and its revision. */
+  interface Held {
+    link: NoteLinkView | null
+    strokes: Stroke[]
+    template?: 'blank'
+    revision: number
+  }
+  let held: Map<string, Held>
+  /** Whether saves reach the server. */
+  let online: boolean
+  const sent: { path: string; body: Record<string, unknown> }[] = []
+
+  const PAPER = page.getByRole('img', { name: 'Note page' })
+  const writing = page.getByTestId('ink-strip-writing')
+  const write = strip.getByRole('button', { name: 'Write', exact: true })
+  const done = writing.getByRole('button', { name: 'Done' })
+  const finger = writing.getByRole('button', { name: 'Draw with a finger' })
+  const undo = writing.getByRole('button', { name: 'Undo' })
+  const saveStatus = writing.getByRole('status', { name: 'Save status' })
+
+  /** The link the server makes of a request, or null for a note taken off the text but kept on the page. */
+  function linkFrom(noteId: string, request: { from?: { offset: number } }): NoteLinkView {
+    const words = textOf(1).slice(request.from?.offset ?? 0, (request.from?.offset ?? 0) + 64)
+    const link = stripAfter(words, { noteId })
+    return request.from ? link : { ...link, strip: null }
+  }
+
+  const hold = (n: number, words: string, strokes: Stroke[] = [penTo(533)]) =>
+    held.set(idOf(n), { link: stripAfter(words, { noteId: idOf(n), title: `Remark ${n}` }), strokes, revision: 1 })
+
+  beforeEach(() => {
+    held = new Map()
+    online = true
+    sent.length = 0
+    localStorage.removeItem('ink-strip-finger')
+    account.getBookNoteLinks.mockImplementation(async () => ({
+      state: 'ready',
+      pageColor: 'light',
+      links: [...held.values()].flatMap(({ link, revision }) => (link ? [{ ...link, revision }] : [])),
+    }))
+    account.getNoteEditor.mockImplementation(async ({ data }: { data: { id: string } }) => {
+      const note = held.get(data.id)
+      if (!note) throw new Error('not found')
+      return {
+        kind: 'note',
+        pageColor: 'light',
+        aiProvider: 'anthropic',
+        note: {
+          id: data.id,
+          title: note.link?.title ?? null,
+          pages: [{ id: `${data.id.slice(0, -2)}99`, page: { version: 1, strokes: note.strokes } }],
+          revision: note.revision,
+          createdAt: '2026-11-20T10:00:00.000Z',
+          updatedAt: '2026-12-01T10:00:00.000Z',
+          link: note.link,
+          texts: [],
+        },
+      }
+    })
+    account.getNewNote.mockResolvedValue({ kind: 'new', pageColor: 'light', book: null, aiProvider: 'anthropic' })
+    fetchSpy.mockImplementation(async (input, init) => {
+      const path = String(input)
+      const id = /^\/account\/notes\/([0-9a-f-]+)/.exec(path)?.[1]
+      const note = id ? held.get(id) : undefined
+      if (path.endsWith('?first')) {
+        if (!note) return json(404, { error: 'not_found' })
+        const pages = [{ id: idOf(90), page: { version: 1, strokes: note.strokes } }]
+        return json(200, { title: null, pages, revision: note.revision, updatedAt: '2026-12-01T10:00:00.000Z' })
+      }
+      const body = init?.body ? JSON.parse(String(init.body)) : {}
+      sent.push({ path, body })
+      if (!online) throw new TypeError('Network connection lost')
+      if (path.endsWith('/page')) {
+        const pages = [{ id: `${id?.slice(0, -2)}99`, page: { version: 1, strokes: note?.strokes } }]
+        return json(200, { title: null, pages, revision: note?.revision, updatedAt: '2026-12-01T10:00:00.000Z' })
+      }
+      if (path === '/account/notes') {
+        held.set(body.id, { link: linkFrom(body.id, body.link), strokes: [], revision: 1 })
+        return json(201, { id: body.id, revision: 1, existed: false })
+      }
+      if (!id || !note) return json(404, { error: 'not_found' })
+      if (path.endsWith('/delete')) {
+        held.delete(id)
+        return new Response(null, { status: 204 })
+      }
+      if (body.link) {
+        note.link = { ...linkFrom(id, body.link), title: note.link?.title ?? null }
+        return json(200, { revision: note.revision })
+      }
+      note.strokes = body.page.strokes
+      return json(200, { revision: ++note.revision })
+    })
+  })
+
+  /** Draws a short line with one pointer, at fractions of the paper. */
+  function draw(pointerType = 'pen', down = 0.3) {
+    const target = PAPER.element()
+    const rect = target.getBoundingClientRect()
+    for (const [type, across] of [
+      ['pointerdown', 0.2],
+      ['pointermove', 0.4],
+      ['pointerup', 0.6],
+    ] as const)
+      target.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          pointerId: 7,
+          pointerType,
+          isPrimary: true,
+          button: type === 'pointermove' ? -1 : 0,
+          pressure: 0.6,
+          clientX: rect.left + rect.width * across,
+          clientY: rect.top + rect.height * down,
+        }),
+      )
+  }
+  const strokes = (count: number) => expect.element(PAPER).toHaveAttribute('data-strokes', String(count))
+  const onlyNote = () => [...held.values()][0]
+
+  it('opens paper below the paragraph a selection ends in, and keeps what is written there', async () => {
+    await mountReader()
+    selectPhrase(textRoot(), 'Page 1, paragraph 3.')
+    await page.getByTestId('selection-toolbar').getByRole('button', { name: 'Write' }).click()
+    await expect.element(writing).toHaveFocus()
+    await expect.element(writing).toHaveAccessibleName('Writing after “Page 1, paragraph 3. There is one mind c…”')
+    expect(above(hosts()[0])).toBe('Page 1, paragraph 3')
+    await strokes(0)
+    const paper = PAPER.element()
+    draw()
+    await expect.element(saveStatus, { timeout: 3000 }).toHaveTextContent('Saved')
+    expect(sent[0]).toMatchObject({
+      path: '/account/notes',
+      body: {
+        link: {
+          book: 'essays',
+          position: { chapter: 'history', page: 1 },
+          from: { offset: textOf(1).indexOf('Page 1, paragraph 3.'), opening: expect.stringMatching(/^Page 1, para/) },
+        },
+      },
+    })
+    /** Its link arrives while it is open, and the editor stays the same one. */
+    await vi.waitFor(() => expect(account.getBookNoteLinks.mock.calls.length).toBeGreaterThan(1))
+    expect(PAPER.element()).toBe(paper)
+    expect(hosts()).toHaveLength(1)
+    await done.click()
+    await drawn()
+    await expect.element(write).toHaveFocus()
+    expect(above(hosts()[0])).toBe('Page 1, paragraph 3')
+    expect(onlyNote()?.strokes).toHaveLength(1)
+  })
+
+  it('is written in, moved, and closed from the panel, by keyboard alone', async () => {
+    hold(1, 'Page 1, paragraph 2.')
+    await mountReader()
+    const press = async (target: ReturnType<typeof page.getByTestId>, key = '{Enter}') => {
+      await expect.element(target).toBeInTheDocument()
+      ;(target.element() as HTMLElement).focus()
+      await userEvent.keyboard(key)
+    }
+    await press(page.getByTestId('reader-notes').last())
+    await press(page.getByRole('button', { name: 'Write in the text' }))
+    await expect.element(writing).toHaveFocus()
+    expect(hosts().map(above)).toEqual(['Page 1, paragraph 1', 'Page 1, paragraph 2'])
+    await press(done)
+    await expect.element(writing).not.toBeInTheDocument()
+    expect(sent).toEqual([])
+    expect(hosts()).toHaveLength(1)
+
+    await press(write)
+    await expect.element(writing).toHaveFocus()
+    await strokes(1)
+    const menu = writing.getByRole('button', { name: 'More for this note' })
+    const choose = async (name: string) => {
+      await press(menu)
+      const item = page.getByRole('menuitem', { name })
+      await expect.element(item).toBeVisible()
+      for (let i = 0; i < 6 && !item.element().hasAttribute('data-highlighted'); i++)
+        await userEvent.keyboard('{ArrowDown}')
+      await userEvent.keyboard('{Enter}')
+    }
+    await choose('Move down')
+    await vi.waitFor(() => expect(above(hosts()[0])).toBe('Page 1, paragraph 3'))
+    await choose('Move up')
+    await vi.waitFor(() => expect(above(hosts()[0])).toBe('Page 1, paragraph 2'))
+    await strokes(1)
+    await press(done)
+    await expect.element(write).toHaveFocus()
+  })
+
+  it('can’t be moved past the page’s ends, and says when a move was refused', async () => {
+    hold(1, 'Page 1, paragraph 1.')
+    await mountReader()
+    await write.click()
+    await strokes(1)
+    await writing.getByRole('button', { name: 'More for this note' }).click()
+    await expect.element(page.getByRole('menuitem', { name: 'Move up' })).toHaveAttribute('aria-disabled', 'true')
+    online = false
+    await page.getByRole('menuitem', { name: 'Move down' }).click()
+    await expect.element(writing.getByTestId('ink-strip-refused')).toBeVisible()
+    expect(above(hosts()[0])).toBe('Page 1, paragraph 1')
+    online = true
+    await writing.getByRole('button', { name: 'More for this note' }).click()
+    await page.getByRole('menuitem', { name: 'Move down' }).click()
+    await vi.waitFor(() => expect(above(hosts()[0])).toBe('Page 1, paragraph 2'))
+    await expect.element(writing.getByTestId('ink-strip-refused')).not.toBeInTheDocument()
+  })
+
+  it('is taken off the page, keeping the note there, and shown in the text again from its row', async () => {
+    hold(1, 'Page 1, paragraph 4.')
+    await mountReader()
+    await write.click()
+    await strokes(1)
+    await writing.getByRole('button', { name: 'More for this note' }).click()
+    await page.getByRole('menuitem', { name: 'Take it off the page' }).click()
+    await vi.waitFor(() => expect(hosts()).toEqual([]))
+    expect(sent.at(-1)?.body).toEqual({ link: { book: 'essays', position: { chapter: 'history', page: 1 } } })
+    window.scrollTo({ top: 0 })
+    await page.getByTestId('reader-notes').last().click()
+    await page.getByRole('button', { name: 'Show in the text: Remark 1' }).click()
+    await vi.waitFor(() => expect(above(hosts()[0])).toBe('Page 1, paragraph 1'))
+    await expect.element(page.getByRole('button', { name: /^Show in the text/ })).not.toBeInTheDocument()
+  })
+
+  it('deletes its note after asking, and opens it beside the text', async () => {
+    hold(1, 'Page 1, paragraph 2.')
+    await mountReader()
+    const choose = async (name: string) => {
+      await write.click()
+      await strokes(1)
+      await writing.getByRole('button', { name: 'More for this note' }).click()
+      await page.getByRole('menuitem', { name }).click()
+    }
+    await choose('Open the note')
+    const panel = page.getByTestId('reader-notes-panel')
+    await expect.element(panel.getByRole('heading', { name: 'Remark 1' })).toBeVisible()
+    await expect.element(writing).not.toBeInTheDocument()
+    /** The note is open in the panel, so its strip offers no second editor. */
+    expect(write.query()).toBeNull()
+    await panel.getByRole('button', { name: 'Close handwritten notes' }).click()
+    await choose('Delete')
+    await page.getByRole('dialog', { name: 'Delete this note?' }).getByRole('button', { name: 'Delete' }).click()
+    await vi.waitFor(() => expect(hosts()).toEqual([]))
+    expect(held.size).toBe(0)
+  })
+
+  it('goes to the strip from the note’s row in the panel while it is written in', async () => {
+    hold(1, 'Page 1, paragraph 2.')
+    await mountReader()
+    await page.getByTestId('reader-notes').last().click()
+    await write.click()
+    await strokes(1)
+    await page.getByTestId('reader-notes-panel').getByRole('link', { name: 'Remark 1' }).click()
+    await expect.element(writing).toHaveFocus()
+    expect(account.getNoteEditor).toHaveBeenCalledTimes(1)
+  })
+
+  it('saves and closes the open one before another opens', async () => {
+    hold(1, 'Page 1, paragraph 1.')
+    hold(2, 'Page 1, paragraph 2.')
+    await mountReader()
+    await write.first().click()
+    await strokes(1)
+    draw()
+    await write.click()
+    await vi.waitFor(() => expect(writing.element().getAttribute('data-key')).toBe(idOf(2)))
+    expect(held.get(idOf(1))?.strokes).toHaveLength(2)
+    expect(hosts().map(above)).toEqual(['Page 1, paragraph 1', 'Page 1, paragraph 2'])
+    await drawnWith(2)
+  })
+
+  /** Waits until the one closed strip shows `count` strokes. */
+  const drawnWith = (count: number) => expect.element(ink).toHaveAttribute('data-strokes', String(count))
+
+  it('turns no page for a tap or a swipe while it is open, and saves when a key turns it', async () => {
+    hold(1, 'Page 1, paragraph 2.')
+    const router = await mountReader()
+    await write.click()
+    await strokes(1)
+    draw()
+    const target = textRoot().querySelector('p')
+    if (!target) throw new Error('No paragraph')
+    const y = target.getBoundingClientRect().top + 5
+    const touch = (clientX: number) => new Touch({ identifier: 4, target, clientX, clientY: y })
+    const at = { bubbles: true, cancelable: true }
+    for (const [from, to] of [
+      [900, 700],
+      [1270, 1270],
+    ] as const) {
+      target.dispatchEvent(new TouchEvent('touchstart', { ...at, touches: [touch(from)] }))
+      target.dispatchEvent(new TouchEvent('touchend', { ...at, changedTouches: [touch(to)] }))
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(router.state.location.pathname).toBe(HISTORY)
+
+    const confirm = vi.spyOn(window, 'confirm')
+    ;(done.element() as HTMLElement).focus()
+    await userEvent.keyboard('{ArrowRight}')
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe(`${HISTORY}/2`))
+    await vi.waitFor(() => expect(held.get(idOf(1))?.strokes).toHaveLength(2))
+    expect(confirm).not.toHaveBeenCalled()
+    await expect.element(writing).not.toBeInTheDocument()
+    await userEvent.keyboard('{ArrowLeft}')
+    await drawnWith(2)
+    await expect.element(write).toBeVisible()
+  })
+
+  it('asks before it loses what couldn’t be saved, and the next turn works after staying', async () => {
+    hold(1, 'Page 1, paragraph 2.')
+    const router = await mountReader()
+    await write.click()
+    await strokes(1)
+    online = false
+    draw()
+    await expect.element(saveStatus, { timeout: 3000 }).toHaveTextContent('Couldn’t save, retrying')
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await done.click()
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1))
+    await strokes(2)
+    ;(done.element() as HTMLElement).focus()
+    await userEvent.keyboard('{ArrowRight}')
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(2))
+    expect(router.state.location.pathname).toBe(HISTORY)
+    await strokes(2)
+    online = true
+    await userEvent.keyboard('{ArrowRight}')
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(3))
+    confirm.mockReturnValue(true)
+    await userEvent.keyboard('{ArrowRight}')
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe(`${HISTORY}/2`))
+    await vi.waitFor(() => expect(held.get(idOf(1))?.strokes).toHaveLength(2))
+  })
+
+  it('keeps its undo history as two columns turn on and off, each time below its paragraph', async () => {
+    await page.viewport(1920, 1080)
+    hold(1, 'Page 1, paragraph 2.')
+    await mountReader({ prefs: { spread: true } })
+    const flow = page.getByTestId('reader-spread')
+    await expect.element(flow).toBeInTheDocument()
+    await write.click()
+    await strokes(1)
+    draw()
+    await strokes(2)
+    const host = hosts()[0]
+    const column = flow.element().clientHeight
+    expect(host?.getClientRects()).toHaveLength(1)
+    expect(host?.offsetHeight).toBeLessThanOrEqual(column)
+    await page.viewport(1000, 1080)
+    await expect.element(flow).not.toBeInTheDocument()
+    await page.viewport(1920, 1080)
+    await expect.element(flow).toBeInTheDocument()
+    expect(hosts()).toEqual([host])
+    expect(above(host)).toBe('Page 1, paragraph 2')
+    await undo.click()
+    await strokes(1)
+    expect(account.getNoteEditor).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the spread its paper has moved to as it grows', async () => {
+    await page.viewport(1920, 1080)
+    const low: Stroke = { tool: 'pen', color: 'ink', width: 'fine', points: [100, 300, 50] }
+    hold(1, 'Page 1, paragraph 12.', [low])
+    await mountReader({ prefs: { spread: true } })
+    await expect.element(page.getByTestId('reader-spread')).toBeInTheDocument()
+    await write.click()
+    await strokes(1)
+    const inFlow = () => {
+      const box = page.getByTestId('reader-spread').element().getBoundingClientRect()
+      const rect = writing.element().getBoundingClientRect()
+      return rect.left >= box.left - 1 && rect.right <= box.right + 1
+    }
+    for (let i = 0; i < 6; i++) {
+      draw('pen', 0.98)
+      await strokes(i + 2)
+      await vi.waitFor(() => expect(inFlow()).toBe(true))
+    }
+    expect(hosts()[0]?.getClientRects()).toHaveLength(1)
+  })
+
+  it('draws with a finger at first on a phone, until a pen is used, and as last chosen on this device', async () => {
+    await page.viewport(PHONE.width, PHONE.height)
+    hold(1, 'Page 1, paragraph 1.')
+    await mountReader()
+    await write.click()
+    await strokes(1)
+    await expect.element(finger).toHaveAttribute('aria-pressed', 'true')
+    draw('touch')
+    await strokes(2)
+    draw('pen', 0.4)
+    await strokes(3)
+    await expect.element(finger).toHaveAttribute('aria-pressed', 'false')
+    draw('touch', 0.5)
+    await strokes(3)
+    await done.click()
+    await write.click()
+    await expect.element(finger).toHaveAttribute('aria-pressed', 'true')
+    await finger.click()
+    await done.click()
+    await write.click()
+    await expect.element(finger).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('leaves a finger to scroll at first on a wide screen', async () => {
+    hold(1, 'Page 1, paragraph 1.')
+    await mountReader()
+    await write.click()
+    await expect.element(finger).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('opens from the phone’s notes sheet, which closes and leaves focus on the paper', async () => {
+    await page.viewport(PHONE.width, PHONE.height)
+    await mountReader()
+    await page.getByTestId('reader-notes').first().click()
+    const sheet = page.getByRole('dialog', { name: 'Handwritten notes' })
+    await sheet.getByRole('button', { name: 'Write in the text' }).click()
+    await expect.element(sheet).not.toBeInTheDocument()
+    await expect.element(writing).toHaveFocus()
+    await strokes(0)
+    const box = writing.element().getBoundingClientRect()
+    expect(box.top).toBeLessThan(window.innerHeight)
+  })
+
+  it('shows all of the paper and its buttons on a phone, clear of the page bar, as it opens', async () => {
+    await page.viewport(PHONE.width, PHONE.height)
+    hold(1, 'Page 1, paragraph 4.')
+    await mountReader()
+    await drawn()
+    const closed = strip.element().getBoundingClientRect()
+    window.scrollTo({ top: window.scrollY + closed.top - 500 })
+    await write.click()
+    await strokes(1)
+    const bar = page.getByTestId('reader-page-nav')
+    await vi.waitFor(() => {
+      const top = bar.element().getBoundingClientRect().top
+      expect(done.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(top)
+    })
+  })
+
+  it('says when its note can’t be opened there, and closes', async () => {
+    hold(1, 'Page 1, paragraph 1.')
+    account.getNoteEditor.mockRejectedValue(new Error('offline'))
+    await mountReader()
+    await drawn()
+    await write.click()
+    await expect
+      .element(writing.getByRole('status'))
+      .toHaveTextContent('This note couldn’t be opened here. Check your connection and try again.')
+    await expect.element(writing.getByTestId('ink-strip-ink')).toBeVisible()
+    await done.click()
+    await expect.element(write).toHaveFocus()
+  })
+
+  it('closes when its note is attached elsewhere meanwhile', async () => {
+    hold(1, 'Page 1, paragraph 1.')
+    await mountReader()
+    await write.click()
+    await strokes(1)
+    await page.getByTestId('reader-notes').last().click()
+    account.getNotesList.mockResolvedValue({
+      kind: 'list',
+      pageColor: 'light',
+      q: null,
+      total: 1,
+      notes: [{ ...stripAfter('Page 1'), id: idOf(1), title: 'Remark 1', pageCount: 1, book: null }],
+    })
+    await page.getByRole('button', { name: 'Attach a note you have' }).click()
+    await page.getByTestId('attach-note').click()
+    await vi.waitFor(() => expect(hosts()).toEqual([]))
+  })
+
+  it('stops following the voice, which goes on', async () => {
+    speech.current = fakeSpeech({ voices: [deviceVoice('Samantha')], content: essays })
+    onTestFinished(() => {
+      speech.current = null
+    })
+    hold(1, 'Page 1, paragraph 1.')
+    const router = await mountReader()
+    textRoot().lastElementChild?.scrollIntoView({ block: 'center' })
+    selectPhrase(textRoot(), `Page 1, paragraph 40. ${LINES}`)
+    await page.getByRole('button', { name: 'Read aloud from here' }).click()
+    await vi.waitFor(() => expect(speech.current?.said.length).toBe(1))
+    await write.click()
+    await strokes(1)
+    for (let i = 0; i < 3; i++) {
+      const said = speech.current?.said.length ?? 0
+      speech.current?.finish()
+      await vi.waitFor(() => expect(speech.current?.said.length).toBeGreaterThan(said))
+    }
+    expect(speech.current?.said.some((line) => line.includes('Page 2'))).toBe(true)
+    expect(router.state.location.pathname).toBe(HISTORY)
+    await expect.element(writing).toBeInTheDocument()
+  })
+
+  it('has no accessibility problems open, nor with its menu open, and no English in the pseudo-locale', async () => {
+    hold(1, 'Page 1, paragraph 1.')
+    const note = held.get(idOf(1))
+    if (note?.link) note.link = { ...note.link, passage: 'Ƥàŕàĝŕàƥĥ', title: 'Ŕéɱàŕķ' }
+    await mountReader({ context: { locale: 'en-XA' } })
+    await strip.getByTestId('ink-strip-write').click()
+    await strokes1()
+    await expectNoAxeViolations(writing.element())
+    expect(untranslatedWords(visibleText(writing.element() as HTMLElement))).toEqual([])
+    await writing.getByTestId('ink-strip-menu').click()
+    const menu = page.getByRole('menu')
+    await expect.element(menu).toBeVisible()
+    await Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => {})))
+    await expectNoAxeViolations(menu.element())
+    expect(untranslatedWords(visibleText(menu.element() as HTMLElement))).toEqual([])
+  })
+  /** The paper with one stroke, whatever the language its name is in. */
+  const strokes1 = () => expect.element(writing.getByTestId('note-page')).toHaveAttribute('data-strokes', '1')
+})

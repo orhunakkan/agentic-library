@@ -132,6 +132,10 @@ const POPUP_TESTS: Record<string, PopupCheck> = {
     test: 'tests/component/client/features/import/BookImporter-text.browser.test.tsx',
     title: 'has no accessibility problems with the question before reading a PDF again open',
   },
+  'features/notes/OpenStrip.tsx': {
+    test: 'tests/component/client/features/notes/InkStrips.browser.test.tsx',
+    title: 'has no accessibility problems open, nor with its menu open, and no English in the pseudo-locale',
+  },
   'features/notes/PageMenu.tsx': {
     test: 'tests/component/client/features/notes/NoteEditor.browser.test.tsx',
     title: 'has no accessibility problems with the template menu open',

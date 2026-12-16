@@ -63,7 +63,10 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   from the page you're reading, or with Draw a note on a highlight, and it stays attached there: the reader's Notes
   button lists the notes on this page and elsewhere in the book, and on a wide screen opens them in a panel beside the
   text to draw in as the pages turn. A note's own page links back to its place in the book, which is found again after a
-  re-import. Export a note from its own page as a PDF of every page, in A4 and sharp at any size, or one page as a PNG
+  re-import. Write in the book itself too: select some text, or press Write in the text in the Notes panel, and a strip
+  of paper opens below that paragraph, with a pen, a mouse or, on a phone, a finger. The text makes room for it, at any
+  type size and in one column or two, and it is a note like any other, in your Notes list. Attach a note you already
+  have to a page or a highlight from the same panel. Export a note from its own page as a PDF of every page, in A4 and sharp at any size, or one page as a PNG
   or an SVG, drawn as you see it. The file is made on your device, with changes not saved yet, and nothing is sent to
   Folio. On a note's own page, Read with AI has your own AI model (the one you chose for Ask, on your key, or your own
   endpoint) read the handwriting a page at a time: Folio's server draws each page as an image and sends it, and keeps

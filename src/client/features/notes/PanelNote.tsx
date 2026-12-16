@@ -1,27 +1,18 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
-import { useEffect, useRef, useState } from 'react'
-import { getNewNote, getNoteEditor } from '~/server/account-functions'
+import { useState } from 'react'
 import { intlLocale } from '~/shared/i18n/intl-locale'
-import type { EditorNote, NoteLinkRequest } from '~/shared/notes/contract'
-import type { PageColorChoice } from '~/shared/notes/palette'
+import type { NoteLinkRequest } from '~/shared/notes/contract'
 import { NoteEditor } from './NoteEditor'
 import { noteName } from './note-dates'
 import { AttachButton, PanelHeader } from './PanelHeader'
-
-/** A note open in the reader's panel: a stored one by its id, or a new one to attach to `link`. */
-export type PanelNoteView = { kind: 'note'; id: string } | { kind: 'new'; link: NoteLinkRequest }
-
-type Loaded =
-  | { state: 'loading' }
-  | { state: 'failed' }
-  | { state: 'ready'; note: EditorNote | null; pageColor: PageColorChoice }
+import { type NoteToOpen, useOpenNote } from './use-open-note'
 
 /**
  * One note beside the reader: a header with the way back to the list, the note's name and a link to its full page, and
  * the editor in its panel layout. A stored note is loaded as its page loads it; a new note opens blank, in the
  * account's page colour, and is stored attached with its first change. `onChanged` is called once the note is made,
- * detached or deleted, so the list behind it can load again.
+ * detached or deleted, or closed with changes saved, so the list behind it can load again.
  */
 export function PanelNote({
   view,
@@ -32,7 +23,7 @@ export function PanelNote({
   onCreated,
   onAttach,
 }: {
-  view: PanelNoteView
+  view: NoteToOpen
   bookTitle: string
   onBack: () => void
   onClose: () => void
@@ -44,37 +35,9 @@ export function PanelNote({
 }) {
   const { t, i18n } = useLingui()
   const locale = intlLocale(i18n.locale)
-  const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' })
-  /** The note's id: a stored note's, or a new note's once it is made. */
-  const [noteId, setNoteId] = useState(view.kind === 'note' ? view.id : null)
-  const [createdAt, setCreatedAt] = useState<string | null>(null)
-  /** Counts loads: a save that found the note changed elsewhere loads it again, as its page does. */
-  const [attempt, setAttempt] = useState(0)
+  const { loaded, noteId, createdAt, attempt, created, reload } = useOpenNote(view)
   /** Where a new note is attached, kept from when it opened: the view becomes the stored note once it is made. */
   const [attach] = useState(() => (view.kind === 'new' ? { link: view.link, bookTitle } : null))
-  const noteIdRef = useRef(noteId)
-  noteIdRef.current = noteId
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a panel note loads once, and again only when a reload asks (`attempt`); the panel opens another note as a new PanelNote
-  useEffect(() => {
-    let current = true
-    const id = noteIdRef.current
-    const load: Promise<Loaded> =
-      id !== null
-        ? getNoteEditor({ data: { id } }).then((state) => ({ state: 'ready', ...state }))
-        : getNewNote({ data: { book: view.kind === 'new' ? view.link.book : null } }).then((state) => ({
-            state: 'ready',
-            note: null,
-            pageColor: state.pageColor,
-          }))
-    load.then(
-      (next) => current && setLoaded(next),
-      () => current && setLoaded({ state: 'failed' }),
-    )
-    return () => {
-      current = false
-    }
-  }, [attempt])
 
   const stored = loaded.state === 'ready' ? loaded.note : null
   const name = stored
@@ -123,22 +86,17 @@ export function PanelNote({
             attach={loaded.note === null ? attach : null}
             pageColor={loaded.pageColor}
             onCreated={(id) => {
-              setNoteId(id)
-              setCreatedAt(new Date().toISOString())
+              created(id)
               onCreated(id)
               onChanged()
             }}
-            onReload={(id) => {
-              setNoteId(id)
-              noteIdRef.current = id
-              setLoaded({ state: 'loading' })
-              setAttempt((count) => count + 1)
-            }}
+            onReload={reload}
             onDeleted={() => {
               onChanged()
               onBack()
             }}
             onDetached={onChanged}
+            onSettled={onChanged}
           />
         )}
       </div>

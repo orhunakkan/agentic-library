@@ -100,7 +100,7 @@ How to read the columns:
 | `notes` | Notes: title, and when made and changed | Yes | Until removed | Removed | Yes |
 | `note_pages` | A note's pages: the pen strokes, never an image | Yes | Until removed, or the note is | Removed with the notes | Yes, with the notes |
 | `note_page_texts` | The text an AI model read from a note page, the model, when, and a hash of the page | Yes | Until the page changes or is removed | Removed with the notes | Yes, with the notes |
-| `note_links` | Where a note is attached in a book: the page and a short passage, or a highlight | Yes | Until removed | Removed | Yes, with the notes |
+| `note_links` | Where a note is attached in a book: the page and a short passage, or a highlight, and how tall it shows in the page's text, if it does | Yes | Until removed | Removed | Yes, with the notes |
 
 ### Mail, feeds, voices and outside services
 

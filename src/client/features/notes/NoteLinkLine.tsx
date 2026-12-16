@@ -75,6 +75,10 @@ export function NoteLinkLine({ link, onDetached }: { link: NoteLinkView; onDetac
           )
         ) : link.kind === 'passage' ? (
           <Trans>On a highlight in {book}</Trans>
+        ) : link.strip ? (
+          <Trans>
+            Written in the text of {book}, {pageLabel}
+          </Trans>
         ) : (
           <Trans>
             On {book}, {pageLabel}

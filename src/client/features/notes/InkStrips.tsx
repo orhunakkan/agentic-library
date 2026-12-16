@@ -1,9 +1,11 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
+import { PenLine } from 'lucide-react'
 import {
-  type CSSProperties,
   type MouseEvent,
+  type ReactNode,
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useMemo,
@@ -16,23 +18,25 @@ import type { ReaderView } from '~/shared/content/reader-view'
 import type { NoteLinkView } from '~/shared/notes/contract'
 import type { NotePage } from '~/shared/notes/format'
 import { PAGE_WIDTH } from '~/shared/notes/page'
-import { type PageColor, type PageColorChoice, resolvePageColor } from '~/shared/notes/palette'
-import { stripHeight } from '~/shared/notes/strip'
+import { type PageColor, type PageColorChoice, pageShades, resolvePageColor } from '~/shared/notes/palette'
+import { STRIP_MIN, stripHeight } from '~/shared/notes/strip'
 import { renderPage } from './canvas/render'
 import { excerpt } from './NoteLinkLine'
+import { type OpenStrip, OpenStripEditor, type StripWriter } from './OpenStrip'
+import { paperStyle } from './PageCanvas'
 import { thumbnailPage } from './thumbnails'
 import { useSiteDark } from './use-site-dark'
 
 /** How much of its paragraph a strip's name quotes. */
 const OPENING_CHARS = 40
 
-/** A note shown in a page's text, with the page and the place in its text it is shown below. */
+/** A strip on a page on screen: a note shown in the text, or the one open to write in, which may have no link yet. */
 interface PlacedStrip {
   key: string
   path: string
   start: number
-  link: NoteLinkView
-  strip: NonNullable<NoteLinkView['strip']>
+  link: NoteLinkView | null
+  open: OpenStrip | null
 }
 
 /** The element a strip is drawn in: one for as long as the strip shows, wherever in the text it moves. */
@@ -63,9 +67,11 @@ function holdText(roots: Iterable<HTMLElement>): (() => void) | null {
 
 /**
  * The reader's handwritten notes that show in the text of the pages on screen, each in a strip of paper below its
- * paragraph, which the text moves down to make room for. It is rendered beside the pages, not in them: each strip is an
- * element of its own, put into the page's text and drawn into with a portal, so a page's HTML stays the server's, and
- * the page's swipes and taps, which React hands to a portal's parents, never come from a strip.
+ * paragraph, which the text moves down to make room for, and the one open to write in. It is rendered beside the pages,
+ * not in them: each strip is an element of its own, put into the page's text and drawn into with a portal, so a page's
+ * HTML stays the server's, and the page's swipes and taps, which React hands to a portal's parents, never come from a
+ * strip. As two columns turn on or off the page mounts again, and its strips' elements move to it, so an open editor
+ * keeps its undo history.
  *
  * A strip has its full height before the browser paints, from the height kept with its link, and before the Reader
  * counts the page's spreads. When strips come into text the reader has scrolled, as once the links load, the window
@@ -76,7 +82,13 @@ export function InkStrips({
   roots,
   views,
   pageColor: pageColorChoice,
+  bookTitle,
+  writer,
+  canWrite,
+  openBeside,
   onOpenNote,
+  onReveal,
+  onStayed,
 }: {
   /** The notes attached to the book; those not shown in the text, or on pages not on screen, are left out. */
   links: readonly NoteLinkView[]
@@ -85,25 +97,41 @@ export function InkStrips({
   /** The pages on screen: a page whose HTML was drawn again has lost its strips, which are put back. */
   views: readonly ReaderView[]
   pageColor: PageColorChoice
-  /** A plain or modified click on a strip's link to its note, which the Reader may open beside the page. */
+  bookTitle: string
+  /** The strip open to write in, and what opens and closes it. */
+  writer: StripWriter
+  /** Whether a closed strip offers Write, which needs the connection. */
+  canWrite: boolean
+  /** The note open in the panel beside the page: it is never open twice, so its strip has no Write. */
+  openBeside: string | null
+  /** A click on a strip's link to its note, which the Reader may open beside the page. */
   onOpenNote: (id: string, event: MouseEvent) => void
+  /** Brings a strip into view: one just opened or moved, or one that has grown. */
+  onReveal: (strip: HTMLElement, why: 'opened' | 'grown') => void
+  /** The reader stayed on the page rather than lose changes that couldn't be saved. */
+  onStayed: () => void
 }) {
   const pageColor = resolvePageColor(pageColorChoice, useSiteDark())
-  const strips = useMemo(
-    () =>
-      links.flatMap((link): PlacedStrip[] => {
-        const { strip, place } = link
-        if (!strip || !place || !roots.has(place.pageHref)) return []
-        return [{ key: link.noteId, path: place.pageHref, start: strip.start, link, strip }]
-      }),
-    [links, roots],
-  )
+  const { open, keyOf, returnTo, returned } = writer
+  const strips = useMemo(() => {
+    const placed = links.flatMap((link): PlacedStrip[] => {
+      const { strip, place } = link
+      if (!strip || !place || link.noteId === open?.noteId) return []
+      return [{ key: keyOf(link.noteId), path: place.pageHref, start: strip.start, link, open: null }]
+    })
+    if (open) {
+      const link = links.find((one) => one.noteId === open.noteId) ?? null
+      placed.push({ key: open.key, path: open.path, start: open.start, link, open })
+    }
+    return placed.filter((strip) => roots.has(strip.path))
+  }, [links, roots, open, keyOf])
   const [hosts] = useState(() => new Map<string, HTMLElement>())
   const hostOf = (key: string) => {
     const host = hosts.get(key) ?? makeHost()
     hosts.set(key, host)
     return host
   }
+  const writing = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(
     () => () => {
@@ -113,11 +141,14 @@ export function InkStrips({
   )
   // biome-ignore lint/correctness/useExhaustiveDependencies: a page drawn again (`views`) has new text, with no strips in it
   useLayoutEffect(() => {
-    const shown = new Set(strips.map((strip) => strip.key))
+    const shown = new Map(strips.map((strip) => [strip.key, strip]))
     for (const [key, host] of hosts) {
-      if (shown.has(key)) continue
-      host.remove()
-      hosts.delete(key)
+      const strip = shown.get(key)
+      if (strip) host.dataset.inkStrip = strip.open ? 'open' : ''
+      else {
+        host.remove()
+        hosts.delete(key)
+      }
     }
     const moves = strips.flatMap(({ key, path, start }) => {
       const root = roots.get(path)
@@ -127,63 +158,141 @@ export function InkStrips({
     })
     if (moves.length === 0) return
     const putBack = holdText(roots.values())
-    for (const { block, host } of moves) placeStrip(block, host)
+    for (const { block, host } of moves) {
+      /** An element that moves loses its focus, which a strip moved by its menu keeps. */
+      const focused = document.activeElement
+      placeStrip(block, host)
+      if (focused instanceof HTMLElement && host.contains(focused)) focused.focus({ preventScroll: true })
+    }
     if (!putBack) return
     putBack()
     const frame = window.requestAnimationFrame(putBack)
     return () => window.cancelAnimationFrame(frame)
   }, [strips, roots, views, hosts])
 
-  return strips.map(({ key, link, strip }) =>
-    createPortal(
-      <ClosedStrip link={link} strip={strip} pageColor={pageColor} onOpenNote={onOpenNote} />,
-      hostOf(key),
+  const openKey = open?.key ?? null
+  useEffect(() => {
+    if (openKey !== null) writing.current?.focus({ preventScroll: true })
+  }, [openKey])
+  const reveal = useEffectEvent(onReveal)
+  const openPlace = open && `${open.path} ${open.start}`
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a strip comes into view as it opens and each time it moves (`openPlace`)
+  useEffect(() => {
+    const host = openKey === null ? undefined : hosts.get(openKey)
+    if (host?.isConnected) reveal(host, 'opened')
+  }, [openKey, openPlace, hosts])
+  useEffect(() => {
+    if (returnTo === null) return
+    const button = hosts.get(keyOf(returnTo))?.querySelector<HTMLElement>('[data-ink-strip-write]')
+    ;(button ?? document.getElementById('reader-content'))?.focus({ preventScroll: true })
+    returned()
+  }, [returnTo, hosts, keyOf, returned])
+
+  return strips.map(({ key, path, link, open: opened }) => {
+    const host = hostOf(key)
+    const ink = link?.strip && (
+      <StripInk
+        link={link}
+        height={link.strip.height}
+        pageColor={pageColor}
+        draft={writer.draftOf(link.noteId)}
+        onInk={() => writer.dropDraft(link.noteId)}
+      />
+    )
+    return createPortal(
+      opened ? (
+        <OpenStripEditor
+          key="open"
+          strip={opened}
+          writer={writer}
+          bookTitle={bookTitle}
+          waiting={
+            ink ?? (
+              <div className="ink-strip-paper" style={{ ...paperStyle(STRIP_MIN), background: paperOf(pageColor) }} />
+            )
+          }
+          groupRef={writing}
+          staysOpen={(pathname) => roots.has(pathname)}
+          onStayed={onStayed}
+          onLaidOut={(grown) => onReveal(host, grown ? 'grown' : 'opened')}
+        />
+      ) : (
+        link?.strip && (
+          <ClosedStrip
+            key="closed"
+            link={link}
+            text={link.strip.text}
+            ink={ink}
+            onOpenNote={onOpenNote}
+            onWrite={
+              canWrite && openBeside !== link.noteId
+                ? () => writer.write(link.noteId, { path, start: link.strip?.start ?? 0 })
+                : undefined
+            }
+          />
+        )
+      ),
+      host,
       key,
-    ),
-  )
+    )
+  })
 }
 
+const paperOf = (pageColor: PageColor) => pageShades(pageColor).paper
+
 /**
- * A note shown in the text: its first page's ink on the note's own paper, cropped below it, and a link to the note. A
- * screen reader is told which paragraph it follows, and what AI read in it.
+ * A note shown in the text: its first page's ink on the note's own paper, cropped below it, with Write, which opens it
+ * where it is, and a link to the note. A screen reader is told which paragraph it follows, and what AI read in it.
  */
 function ClosedStrip({
   link,
-  strip,
-  pageColor,
+  text,
+  ink,
   onOpenNote,
+  onWrite,
 }: {
   link: NoteLinkView
-  strip: NonNullable<NoteLinkView['strip']>
-  pageColor: PageColor
+  /** What AI read on the note's first page, or null. */
+  text: string | null
+  ink: ReactNode
   onOpenNote: (id: string, event: MouseEvent) => void
+  /** Opens it to write in; without it, it isn't offered. */
+  onWrite?: () => void
 }) {
   const { t, i18n } = useLingui()
   const textId = useId()
   const opening = excerpt(link.passage, OPENING_CHARS)
+  const button =
+    'inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-r-muted underline-offset-2 hover:text-r-ink hover:underline'
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset is a form's, and this is a drawing with its link
     <div
       role="group"
       lang={i18n.locale}
       aria-label={t`Handwriting after “${opening}”`}
-      aria-describedby={strip.text === null ? undefined : textId}
+      aria-describedby={text === null ? undefined : textId}
       className="overflow-hidden rounded-md border border-r-line bg-r-paper"
       data-testid="ink-strip"
       data-key={link.noteId}
     >
-      <StripInk link={link} height={strip.height} pageColor={pageColor} />
-      {strip.text !== null && (
+      {ink}
+      {text !== null && (
         <p id={textId} hidden>
-          <Trans>AI read: {strip.text}</Trans>
+          <Trans>AI read: {text}</Trans>
         </p>
       )}
       <div className="flex h-11 items-center justify-end gap-1 px-1">
+        {onWrite && (
+          <button type="button" onClick={onWrite} className={button} data-ink-strip-write data-testid="ink-strip-write">
+            <PenLine className="size-4" aria-hidden />
+            {t`Write`}
+          </button>
+        )}
         <Link
           to="/account/notes/$id"
           params={{ id: link.noteId }}
           onClick={(event) => onOpenNote(link.noteId, event)}
-          className="inline-flex h-11 items-center rounded-full px-3 text-[13px] font-medium text-r-muted underline-offset-2 hover:text-r-ink hover:underline"
+          className={button}
           data-testid="ink-strip-open"
         >
           {t`Open the note`}
@@ -193,17 +302,28 @@ function ClosedStrip({
   )
 }
 
-/** How tall a strip's paper is for its width: its page's width over the height shown. */
-export const paperStyle = (height: number) => ({ '--ink-strip-height': height }) as CSSProperties
-
 /**
  * The top of a note's first page, as wide as the text. The ink is fetched once the strip is near the screen, once a
  * revision; until then, and when it can't be, the paper is as tall as the server said, and empty. A failed fetch is
- * tried again when the links next load, which makes a new `link`.
+ * tried again when the links next load, which makes a new `link`. A note just written in shows as it was left, its
+ * `draft`, until the ink of its new revision arrives.
  */
-function StripInk({ link, height, pageColor }: { link: NoteLinkView; height: number; pageColor: PageColor }) {
+function StripInk({
+  link,
+  height,
+  pageColor,
+  draft,
+  onInk,
+}: {
+  link: NoteLinkView
+  height: number
+  pageColor: PageColor
+  draft: NotePage | null
+  onInk: () => void
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const [page, setPage] = useState<NotePage | null>(null)
+  const [page, setPage] = useState(draft)
+  const inkArrived = useEffectEvent(onInk)
   const [width, setWidth] = useState(0)
   /** The server may have kept an older height, from a save the release before strips made; the ink's own is true. */
   const shown = page ? stripHeight(page) : height
@@ -217,7 +337,9 @@ function StripInk({ link, height, pageColor }: { link: NoteLinkView; height: num
         if (!entries.some((entry) => entry.isIntersecting)) return
         observer.disconnect()
         void thumbnailPage(link.noteId, link.revision).then((read) => {
-          if (current && read) setPage(read)
+          if (!current || !read) return
+          setPage(read)
+          inkArrived()
         })
       },
       { rootMargin: '100% 0px' },

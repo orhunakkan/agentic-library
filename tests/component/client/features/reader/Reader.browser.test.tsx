@@ -3580,6 +3580,33 @@ describe('Reader’s reading speed while the book is read aloud', () => {
   })
 })
 
+describe('Reader’s reading speed from a page written on', () => {
+  it.each([
+    ['nothing from a page with a note written in its text', true],
+    ['from one only read', false],
+  ])('learns %s', async (_, writes) => {
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-01T10:00:00.000Z') })
+    for (const load of Object.values(account)) load.mockRejectedValue(new Error('Not needed here'))
+    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [], pageColor: 'auto' })
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await mountReader({ content: longEssays, signedIn: true })
+    if (writes) {
+      await page.getByTestId('reader-notes').last().click()
+      press(page.getByRole('button', { name: 'Write in the text' }))
+      await expect.element(page.getByTestId('ink-strip-writing')).toBeInTheDocument()
+      press(page.getByTestId('ink-strip-done'))
+      await expect.element(page.getByTestId('ink-strip-writing')).not.toBeInTheDocument()
+    }
+    vi.setSystemTime(new Date('2026-12-01T10:01:00.000Z'))
+    await userEvent.keyboard('{ArrowRight}')
+    await expect.element(words('History page 2, paragraph 1.')).toBeInTheDocument()
+    expect(localStorage.getItem(SPEED_KEY) === null).toBe(writes)
+  })
+})
+
 describe('Reader with the book read aloud, highlighting from the player', () => {
   const panel = page.getByRole('complementary', { name: 'Book contents panel' })
   const dock = page.getByRole('region', { name: 'Read aloud' })

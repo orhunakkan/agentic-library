@@ -1,6 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
-import { Plus } from 'lucide-react'
+import { PenLine, Plus } from 'lucide-react'
 import { type MouseEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { AppLink, isPlainClick } from '~/client/components/AppLink'
 import { SWATCH } from '~/client/features/highlights/HighlightPopover'
@@ -17,7 +17,8 @@ import { noteName } from './note-dates'
 import type { SplitNoteLinks } from './note-links'
 import { attachNote } from './notes-client'
 import { AttachButton, ClosePanelButton } from './PanelHeader'
-import { PanelNote, type PanelNoteView } from './PanelNote'
+import { PanelNote } from './PanelNote'
+import type { NoteToOpen } from './use-open-note'
 import { useSiteDark } from './use-site-dark'
 
 /** The notes the panel lists: loading, ready, or not loaded, which a retry loads again. */
@@ -34,7 +35,7 @@ export interface PanelNotes {
 export type PanelView =
   | { kind: 'list' }
   | { kind: 'attach'; link: NoteLinkRequest }
-  | (PanelNoteView & { session: number })
+  | (NoteToOpen & { session: number })
 
 const LIST: PanelView = { kind: 'list' }
 
@@ -42,7 +43,7 @@ const LIST: PanelView = { kind: 'list' }
 let sessions = 0
 
 /** The panel's view of one note, opened afresh. */
-export const panelViewOf = (view: PanelNoteView): PanelView => ({ ...view, session: ++sessions })
+export const panelViewOf = (view: NoteToOpen): PanelView => ({ ...view, session: ++sessions })
 
 const ROW =
   'flex min-h-11 items-center gap-3 rounded-lg px-2 py-1.5 transition hover:bg-r-line/40 eink:hover:bg-transparent'
@@ -94,44 +95,50 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-/** A note whose page is gone from the book, with a button that attaches it to the page the reader is on. */
-function MissingNote({
+/** What attaches a note somewhere else from its row: its button's words, and where to, or null when nowhere is left. */
+interface RowAction {
+  label: string
+  /** The label with the note's name, as several rows have the same button. */
+  name: string
+  testId: string
+  to: () => NoteLinkRequest | null
+}
+
+/** A note in the list, with what attaches it somewhere else, if anything does. */
+function NoteItem({
   link,
-  to,
+  action,
   onAttached,
   children,
 }: {
   link: NoteLinkView
-  /** The page to attach it to, or null when there is none to name. */
-  to: NoteLinkRequest | null
+  action: RowAction | null
   onAttached: () => void
   children: ReactNode
 }) {
-  const { t, i18n } = useLingui()
   const [sending, setSending] = useState(false)
   const [failed, setFailed] = useState(false)
-  const name = noteName(link, intlLocale(i18n.locale))
-  const attach = async (page: NoteLinkRequest) => {
+  const attach = async (to: NoteLinkRequest | null) => {
     if (sending) return
     setSending(true)
-    const result = await attachNote(link.noteId, page)
+    const attached = to !== null && (await attachNote(link.noteId, to)).ok
     setSending(false)
-    setFailed(!result.ok)
-    if (result.ok) onAttached()
+    setFailed(!attached)
+    if (attached) onAttached()
   }
   return (
     <li>
       {children}
-      {to && (
+      {action && (
         <button
           type="button"
-          onClick={() => void attach(to)}
-          aria-label={t`Attach to this page: ${name}`}
+          onClick={() => void attach(action.to())}
+          aria-label={action.name}
           aria-busy={sending || undefined}
           className="ml-2 inline-flex min-h-11 items-center text-[13px] font-medium text-r-accent underline-offset-2 hover:underline"
-          data-testid="notes-panel-reattach"
+          data-testid={action.testId}
         >
-          {t`Attach to this page`}
+          {action.label}
         </button>
       )}
       {failed && (
@@ -141,6 +148,17 @@ function MissingNote({
       )}
     </li>
   )
+}
+
+/** What the panel can do with notes in the page's text, while the page has a paragraph to put one below. */
+export interface NotesInText {
+  /** Opens a new strip below the first paragraph in view. */
+  onWrite: () => void
+  /** Where a note shown in the text now would go: below the first paragraph in view. */
+  placeInView: () => NoteLinkRequest | null
+  /** The note open to write in there, which its row goes to instead of opening it twice. */
+  writing: string | null
+  onGoToWriting: () => void
 }
 
 /**
@@ -159,6 +177,7 @@ export function NotesPanel({
   view = LIST,
   onView,
   notesOpenHere = true,
+  inText,
 }: {
   notes: PanelNotes
   /** The new note page's params for a note on this page. */
@@ -174,6 +193,7 @@ export function NotesPanel({
   /** What the panel shows. Without `onView` it is always the list, and notes open on their own page. */
   view?: PanelView
   onView?: (view: PanelView) => void
+  inText?: NotesInText
   /** Whether a note opens in the panel; false on a phone, where each opens on its own page. */
   notesOpenHere?: boolean
 }) {
@@ -187,7 +207,12 @@ export function NotesPanel({
     lastKind.current = view.kind
   }, [view.kind])
   /** Opens a note in the panel on a plain click when the panel can show one; any other click follows the link. */
-  const openHere = (next: PanelNoteView) => (event: MouseEvent) => {
+  const openHere = (next: NoteToOpen) => (event: MouseEvent) => {
+    if (inText && next.kind === 'note' && next.id === inText.writing && isPlainClick(event)) {
+      event.preventDefault()
+      inText.onGoToWriting()
+      return
+    }
     if (onView && notesOpenHere && isPlainClick(event)) {
       event.preventDefault()
       onView(panelViewOf(next))
@@ -225,6 +250,29 @@ export function NotesPanel({
   }
   const newLink = linkOfSearch(newNote)
   const { here, elsewhere, missing } = notes.split
+  const nameOf = (link: NoteLinkView) => noteName(link, intlLocale(i18n.locale))
+  /** Puts a note attached to this page, but not yet in its text, below the first paragraph in view. */
+  const showAction = (link: NoteLinkView): RowAction | null => {
+    if (!inText || link.kind !== 'page' || link.strip) return null
+    const name = nameOf(link)
+    return {
+      label: t`Show in the text`,
+      name: t`Show in the text: ${name}`,
+      testId: 'notes-panel-show',
+      to: inText.placeInView,
+    }
+  }
+  /** Attaches a note whose page is gone to the page the reader is on. */
+  const attachAction = (link: NoteLinkView): RowAction | null => {
+    if (!newLink) return null
+    const name = nameOf(link)
+    return {
+      label: t`Attach to this page`,
+      name: t`Attach to this page: ${name}`,
+      testId: 'notes-panel-reattach',
+      to: () => newLink,
+    }
+  }
   return (
     <div className="flex h-full min-h-0 flex-col font-sans text-r-ink" data-testid="notes-panel">
       <div className="flex items-center gap-1 border-b border-r-line py-2 pr-2 pl-5">
@@ -256,7 +304,7 @@ export function NotesPanel({
           <>
             <Section title={t`On this page`}>
               {here.map((link) => (
-                <li key={link.noteId}>
+                <NoteItem key={link.noteId} link={link} action={showAction(link)} onAttached={notes.reload}>
                   <Link
                     to="/account/notes/$id"
                     params={{ id: link.noteId }}
@@ -271,7 +319,7 @@ export function NotesPanel({
                     />
                     <NoteLabel link={link} highlightColor={highlightColor} />
                   </Link>
-                </li>
+                </NoteItem>
               ))}
             </Section>
             {here.length === 0 && (
@@ -289,6 +337,19 @@ export function NotesPanel({
               <Plus className="size-4" aria-hidden />
               {t`New note on this page`}
             </Link>
+            {inText && (
+              <div className="mt-2">
+                <button
+                  type="button"
+                  onClick={inText.onWrite}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-full border border-r-line px-4 text-[14px] font-medium transition hover:border-r-accent/50"
+                  data-testid="notes-panel-write"
+                >
+                  <PenLine className="size-4" aria-hidden />
+                  {t`Write in the text`}
+                </button>
+              </div>
+            )}
             {onView && newLink && (
               <div className="mt-2">
                 <AttachButton ref={attachButton} onClick={() => onView({ kind: 'attach', link: newLink })} />
@@ -317,7 +378,7 @@ export function NotesPanel({
             {missing.length > 0 && (
               <Section title={t`Not found in this book`}>
                 {missing.map((link) => (
-                  <MissingNote key={link.noteId} link={link} to={newLink} onAttached={notes.reload}>
+                  <NoteItem key={link.noteId} link={link} action={attachAction(link)} onAttached={notes.reload}>
                     <Link
                       to="/account/notes/$id"
                       params={{ id: link.noteId }}
@@ -327,7 +388,7 @@ export function NotesPanel({
                     >
                       <NoteLabel link={link} highlightColor={highlightColor} />
                     </Link>
-                  </MissingNote>
+                  </NoteItem>
                 ))}
               </Section>
             )}

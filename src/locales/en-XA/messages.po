@@ -1551,9 +1551,8 @@ msgstr ""
 msgid "AI needs your own key or endpoint. <0>Add a key or endpoint</0>"
 msgstr ""
 
-#. placeholder {0}: strip.text
 #: src/client/features/notes/InkStrips.tsx
-msgid "AI read: {0}"
+msgid "AI read: {text}"
 msgstr ""
 
 #: src/client/features/admin/activity-names.ts
@@ -3441,6 +3440,7 @@ msgstr ""
 #: src/client/features/highlights/HighlightPopover.tsx
 #: src/client/features/highlights/HighlightsTab.tsx
 #: src/client/features/notes/DeleteNote.tsx
+#: src/client/features/notes/OpenStrip.tsx
 #: src/client/features/quizzes/QuizResults.tsx
 #: src/client/features/shelves/ShelfActions.tsx
 #: src/client/features/vocabulary/VocabularyPage.tsx
@@ -3788,6 +3788,7 @@ msgstr ""
 
 #: src/client/features/admin/PasswordPanel.tsx
 #: src/client/features/install/InstallButton.tsx
+#: src/client/features/notes/OpenStrip.tsx
 #: src/routes/library/index.tsx
 msgid "Done"
 msgstr ""
@@ -3925,6 +3926,10 @@ msgstr ""
 
 #: src/client/features/highlights/HighlightPopover.tsx
 msgid "Draw a note"
+msgstr ""
+
+#: src/client/features/notes/OpenStrip.tsx
+msgid "Draw with a finger"
 msgstr ""
 
 #: src/client/features/import/BookImporter.tsx
@@ -6314,6 +6319,10 @@ msgstr ""
 msgid "More"
 msgstr ""
 
+#: src/client/features/notes/OpenStrip.tsx
+msgid "More for this note"
+msgstr ""
+
 #: src/routes/library/$series/$book.tsx
 msgid "More from this series"
 msgstr ""
@@ -6339,6 +6348,7 @@ msgid "Move “{name}” up"
 msgstr ""
 
 #: src/client/features/listen-queue/UpNext.tsx
+#: src/client/features/notes/OpenStrip.tsx
 #: src/client/features/notes/PageMenu.tsx
 msgid "Move down"
 msgstr ""
@@ -6361,6 +6371,7 @@ msgid "Move to inbox"
 msgstr ""
 
 #: src/client/features/listen-queue/UpNext.tsx
+#: src/client/features/notes/OpenStrip.tsx
 #: src/client/features/notes/PageMenu.tsx
 msgid "Move up"
 msgstr ""
@@ -6492,6 +6503,7 @@ msgstr ""
 
 #: src/client/features/notes/NoteEditor.tsx
 #: src/client/features/notes/NotesPage.tsx
+#: src/client/features/notes/OpenStrip.tsx
 #: src/client/features/notes/PanelNote.tsx
 #: src/routes/account/notes/new.tsx
 msgid "New note"
@@ -7295,7 +7307,12 @@ msgid "Open the library"
 msgstr ""
 
 #: src/client/features/notes/InkStrips.tsx
+#: src/client/features/notes/OpenStrip.tsx
 msgid "Open the note"
+msgstr ""
+
+#: src/client/features/notes/NoteEditor.tsx
+msgid "Open the note to add pages"
 msgstr ""
 
 #: src/client/features/import/ImportQueue.tsx
@@ -7338,6 +7355,7 @@ msgstr ""
 msgid "OpenAI’s most capable. A first question on a long book costs about $2–6, follow-ups about 10 cents."
 msgstr ""
 
+#: src/client/features/notes/OpenStrip.tsx
 #: src/client/features/notes/PanelNote.tsx
 msgid "Opening the note…"
 msgstr ""
@@ -7480,6 +7498,10 @@ msgstr ""
 
 #: src/client/features/reader/SettingsPopover.tsx
 msgid "Panel"
+msgstr ""
+
+#: src/client/features/notes/NoteEditor.tsx
+msgid "Paper"
 msgstr ""
 
 #. The custom theme’s background colour
@@ -9243,6 +9265,14 @@ msgstr ""
 msgid "Show earlier pages"
 msgstr ""
 
+#: src/client/features/notes/NotesPanel.tsx
+msgid "Show in the text"
+msgstr ""
+
+#: src/client/features/notes/NotesPanel.tsx
+msgid "Show in the text: {name}"
+msgstr ""
+
 #: src/client/features/highlights/HighlightsTab.tsx
 #: src/client/features/lookup/LookupCard.tsx
 msgid "Show less"
@@ -9887,6 +9917,10 @@ msgstr ""
 msgid "Tags saved."
 msgstr ""
 
+#: src/client/features/notes/OpenStrip.tsx
+msgid "Take it off the page"
+msgstr ""
+
 #: src/client/features/install/InstallButton.tsx
 msgid "Tap the Share button<0/>, then <1>Add to Home Screen</1>. Folio then opens from your Home Screen in its own window."
 msgstr ""
@@ -10004,6 +10038,10 @@ msgstr ""
 
 #: src/client/features/account/account-messages.ts
 msgid "That code is incorrect, or was already used."
+msgstr ""
+
+#: src/client/features/notes/OpenStrip.tsx
+msgid "That couldn’t be done. Check your connection and try again."
 msgstr ""
 
 #: src/client/features/book-details/lookup-problems.ts
@@ -10874,6 +10912,10 @@ msgstr ""
 msgid "This is a submodule: another repository, which Folio doesn’t open."
 msgstr ""
 
+#: src/client/features/notes/NoteEditor.tsx
+msgid "This is the end of the page."
+msgstr ""
+
 #: src/client/features/account/account-messages.ts
 #: src/client/features/read-aloud/VoiceMenu.tsx
 msgid "This key can’t read your voices. In ElevenLabs, allow it Voices (read) and Text to Speech."
@@ -10907,6 +10949,7 @@ msgstr ""
 msgid "This note can’t be saved without a connection."
 msgstr ""
 
+#: src/client/features/notes/OpenStrip.tsx
 #: src/client/features/notes/PanelNote.tsx
 msgid "This note couldn’t be opened here. Check your connection and try again."
 msgstr ""
@@ -10924,6 +10967,7 @@ msgid "This note couldn’t be saved. Try again in a few minutes."
 msgstr ""
 
 #: src/client/features/notes/NoteEditor.tsx
+#: src/client/features/notes/OpenStrip.tsx
 msgid "This note has changes that aren’t saved yet. Leave anyway?"
 msgstr ""
 
@@ -10969,6 +11013,10 @@ msgstr ""
 
 #: src/routes/copyright.tsx
 msgid "This page is about uploads. Folio’s code and the parts it uses are credited on <0>Credits</0>, and in the <1>source repository</1>."
+msgstr ""
+
+#: src/client/features/notes/NoteEditor.tsx
+msgid "This page is full. Erase something, or open the note to add a page."
 msgstr ""
 
 #: src/client/components/NotFound.tsx
@@ -12101,12 +12149,25 @@ msgstr ""
 msgid "Worth another look"
 msgstr ""
 
+#: src/client/features/highlights/SelectionToolbar.tsx
+#: src/client/features/notes/InkStrips.tsx
+msgid "Write"
+msgstr ""
+
 #: src/client/features/import/BookImporter.tsx
 msgid "Write a number, such as 2 or 1.5."
 msgstr ""
 
 #: src/client/features/read-aloud/PronunciationPage.tsx
 msgid "Write a word or phrase as the book does, then how it sounds, such as “win” for “Nguyen”. Only whole words match, in capitals or not."
+msgstr ""
+
+#: src/client/features/highlights/SelectionToolbar.tsx
+msgid "Write below this paragraph"
+msgstr ""
+
+#: src/client/features/notes/NotesPanel.tsx
+msgid "Write in the text"
 msgstr ""
 
 #: src/client/features/ask-prompts/PromptForm.tsx
@@ -12121,6 +12182,10 @@ msgstr ""
 msgid "Write what the prompt should ask."
 msgstr ""
 
+#: src/client/features/notes/OpenStrip.tsx
+msgid "Writing after “{opening}”"
+msgstr ""
+
 #: src/client/features/notes/NoteAi.tsx
 msgid "Writing the summary…"
 msgstr ""
@@ -12131,6 +12196,10 @@ msgstr ""
 
 #: src/client/features/ask/AskPanel.tsx
 msgid "Writing your quiz…"
+msgstr ""
+
+#: src/client/features/notes/NoteLinkLine.tsx
+msgid "Written in the text of {book}, {pageLabel}"
 msgstr ""
 
 #: src/client/features/reader/Contents.tsx
@@ -12646,7 +12715,7 @@ msgid "Your account has no password, so single sign-on is how it confirms change
 msgstr ""
 
 #: src/routes/privacy.tsx
-msgid "Your account holds your username, a hash of your password (Folio can’t read the password itself) and, if you add one, the email address you confirmed. It also holds what you add: your own books (and whether you archived each saved article, and when, and the summary your AI model wrote of it and the shelves it suggested, if you asked for them), highlights, notes, bookmarks (and the note you may add to one you made while listening), saved flashcards (the card’s text, the page it came from, and each review: when, and how well you knew it), words you look up in the dictionary, with their sentence and page, unless you turn this off on the Words page, the prompts you save for Ask the book (each one’s name and text), the X-Ray you build of a book (the people, places and terms in each chapter, the model that found them, and a fingerprint of the chapter’s text, to see if it changed), the notes you write or draw in Notes (each one’s title, and the pen strokes on each of its pages, never an image, and for a page you had your AI model read, the text it answered, the model, when, and a fingerprint of the page to see whether it changed) and the page colour you chose for them, where a note is attached in a book (the book, the page, and a short passage of its text, as a bookmark keeps, or the highlight it was drawn from), shelves (and the rules of a smart shelf), the stars you gave books, in half stars (nobody else ever sees them, and deleting a book you imported, or your account, deletes them), the book notes and journal entries you write (with the book and the day each is about, and for an answer you saved from Ask the book, its question; deleting a book you imported deletes its notes and entries), your Ask conversations (each question and answer, with the pages they link to), if you choose to keep them in Ask, your quiz results from Ask (each question, the answer you picked and the chapter it was on, until you delete them in Ask, or delete the book or your account), for the daily review, for each highlight it has shown you, when it was last shown, when it is due again and whether you chose not to see it again, and which highlights it picked for today, the books you removed from your library, your listening queue (which books and articles, in which order, until you clear it or delete your account), the words you ask read aloud to say differently, and what to say for each, until you delete them, reading and listening places, reader settings and the AI and voice models you chose. Your own books’ text is also kept as plain text, page by page, so you can search it, and it goes with the book. An API key you save is kept encrypted, and is never shown or sent back to your browser."
+msgid "Your account holds your username, a hash of your password (Folio can’t read the password itself) and, if you add one, the email address you confirmed. It also holds what you add: your own books (and whether you archived each saved article, and when, and the summary your AI model wrote of it and the shelves it suggested, if you asked for them), highlights, notes, bookmarks (and the note you may add to one you made while listening), saved flashcards (the card’s text, the page it came from, and each review: when, and how well you knew it), words you look up in the dictionary, with their sentence and page, unless you turn this off on the Words page, the prompts you save for Ask the book (each one’s name and text), the X-Ray you build of a book (the people, places and terms in each chapter, the model that found them, and a fingerprint of the chapter’s text, to see if it changed), the notes you write or draw in Notes (each one’s title, and the pen strokes on each of its pages, never an image, and for a page you had your AI model read, the text it answered, the model, when, and a fingerprint of the page to see whether it changed) and the page colour you chose for them, where a note is attached in a book (the book, the page, and a short passage of its text, as a bookmark keeps, or the highlight it was drawn from, and whether it shows in the page’s text, and how tall), shelves (and the rules of a smart shelf), the stars you gave books, in half stars (nobody else ever sees them, and deleting a book you imported, or your account, deletes them), the book notes and journal entries you write (with the book and the day each is about, and for an answer you saved from Ask the book, its question; deleting a book you imported deletes its notes and entries), your Ask conversations (each question and answer, with the pages they link to), if you choose to keep them in Ask, your quiz results from Ask (each question, the answer you picked and the chapter it was on, until you delete them in Ask, or delete the book or your account), for the daily review, for each highlight it has shown you, when it was last shown, when it is due again and whether you chose not to see it again, and which highlights it picked for today, the books you removed from your library, your listening queue (which books and articles, in which order, until you clear it or delete your account), the words you ask read aloud to say differently, and what to say for each, until you delete them, reading and listening places, reader settings and the AI and voice models you chose. Your own books’ text is also kept as plain text, page by page, so you can search it, and it goes with the book. An API key you save is kept encrypted, and is never shown or sent back to your browser."
 msgstr ""
 
 #: src/client/features/account/SsoSection.tsx

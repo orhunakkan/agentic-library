@@ -62,6 +62,9 @@ const CLIPPED: CSSProperties = { position: 'relative', overflow: 'hidden' }
 /** The page is never drawn wider than this on screen, in CSS pixels. */
 export const MAX_PAGE_WIDTH = 900
 
+/** A strip's paper in a book's text, for app.css to size: how much of the page it shows from its top, in page units. */
+export const paperStyle = (height: number) => ({ '--ink-strip-height': height }) as CSSProperties
+
 /** The lasso and the box round a selection being moved are drawn this many CSS pixels wide, at any zoom. */
 const SELECTION_LINE = 1.5
 
@@ -78,6 +81,9 @@ export interface FrameView {
 }
 
 const NO_STROKES: readonly Stroke[] = []
+
+/** Where a finger draws, it doesn't scroll. */
+const FINGERS_DRAW: CSSProperties = { touchAction: 'none' }
 
 /**
  * What the pointer that is down is doing: drawing a stroke (with the parts of it already ended at their point limit),
@@ -159,11 +165,14 @@ interface Pinch {
 /** A touch's place, kept: a pinch measures each move from where its fingers went down. */
 const placeOf = ({ identifier, clientX, clientY }: TouchPoint): TouchPoint => ({ identifier, clientX, clientY })
 
-/** The canvas's size in its own pixels for a page `width` CSS pixels wide, sharp on a high-density screen. */
-function sizeCanvas(canvas: HTMLCanvasElement, width: number): number {
+/**
+ * The canvas's size in its own pixels for a page `width` CSS pixels wide that shows `shownHeight` page units of it,
+ * sharp on a high-density screen.
+ */
+function sizeCanvas(canvas: HTMLCanvasElement, width: number, shownHeight: number): number {
   const ratio = window.devicePixelRatio || 1
   const pixels = Math.round(width * ratio)
-  const height = Math.round((width * PAGE_HEIGHT * ratio) / PAGE_WIDTH)
+  const height = Math.round((width * shownHeight * ratio) / PAGE_WIDTH)
   if (canvas.width !== pixels) canvas.width = pixels
   if (canvas.height !== height) canvas.height = height
   return pixels / PAGE_WIDTH
@@ -180,7 +189,8 @@ function pointsOf(event: PointerEvent): PointerEvent[] {
  * and the stroke being drawn on an overlay above it, redrawn once a frame. Both canvases stay the frame's size and show
  * the part of the page `camera` shows, drawn sharply at its zoom, so zooming in takes no more canvas memory. A pen or a
  * mouse draws, erases or selects, as `mode` says, through the camera; one finger scrolls and never draws; two fingers
- * pinch and pan, unless the pen is drawing.
+ * pinch and pan, unless the pen is drawing. With `fingers`, the first finger down draws as a mouse does, and a pen that
+ * goes down takes over from it, dropping what it drew, as a palm may land before the pen.
  *
  * With the Select tool, a pen or a mouse going down outside the selection's box draws a lasso, dashed on the overlay,
  * and lifting selects what it went round; a tap that doesn't move clears the selection. Going down inside the box moves
@@ -197,6 +207,8 @@ export function PageCanvas({
   mode,
   room = FULL_ROOM,
   camera = FIT,
+  shownHeight = PAGE_HEIGHT,
+  fingers = false,
   selected = NO_STROKES,
   onCamera,
   onStrokes,
@@ -204,6 +216,7 @@ export function PageCanvas({
   onSelect,
   onMove,
   onResize,
+  onPen,
   overlay,
 }: {
   /** The page's accessible name, such as "Page 2 of 5"; "Note page" without one. */
@@ -218,6 +231,10 @@ export function PageCanvas({
   room?: PageRoom
   /** The part of the page the frame shows: the whole page by default. */
   camera?: Camera
+  /** How much of the page shows from its top, in page units: the whole page by default. */
+  shownHeight?: number
+  /** Whether the first finger down draws, rather than scrolls. */
+  fingers?: boolean
   /** The strokes of this page that are selected, which a drag inside their box moves. */
   selected?: readonly Stroke[]
   /** Called with the camera a wheel or a pinch moved to. Without it, the page doesn't zoom. */
@@ -232,6 +249,8 @@ export function PageCanvas({
   onMove?: (dx: number, dy: number) => void
   /** Called with a resize of the selection about its box's top left, kept from 0.2 to 5 and on the page. */
   onResize?: (factor: number) => void
+  /** Called as a pen goes down on the page, whatever its tool. */
+  onPen?: () => void
   /** What to draw over the frame, given its size and camera. */
   overlay?: (view: FrameView) => ReactNode
 }) {
@@ -241,6 +260,8 @@ export function PageCanvas({
   const baseRef = useRef<HTMLCanvasElement>(null)
   const overlayRef = useRef<HTMLCanvasElement>(null)
   const liveRef = useRef<Live | null>(null)
+  /** Whether a finger is what the pointer down is, which a pen takes over from. */
+  const byFinger = useRef(false)
   const frameRequest = useRef(0)
   const [width, setWidth] = useState(0)
   /** Whether the selected strokes are being moved, so the page's canvas leaves them out. */
@@ -290,18 +311,18 @@ export function PageCanvas({
     const canvas = baseRef.current
     const context = canvas?.getContext('2d')
     if (!canvas || !context || width === 0) return
-    const scale = sizeCanvas(canvas, width)
+    const scale = sizeCanvas(canvas, width, shownHeight)
     renderPage(context, notePageOf(shown, template), { pageColor, scale, camera })
     /** A pinch that ended is shown with a transform until the page is drawn at its camera, which is now. */
     if (!pinchRef.current) canvas.style.transform = ''
-  }, [shown, template, pageColor, width, camera])
+  }, [shown, template, pageColor, width, shownHeight, camera])
 
   const drawLive = () => {
     frameRequest.current = 0
     const canvas = overlayRef.current
     const context = canvas?.getContext('2d')
     if (!canvas || !context) return
-    const scale = sizeCanvas(canvas, width)
+    const scale = sizeCanvas(canvas, width, shownHeight)
     context.setTransform(1, 0, 0, 1, 0, 0)
     context.clearRect(0, 0, canvas.width, canvas.height)
     const live = liveRef.current
@@ -491,7 +512,9 @@ export function PageCanvas({
   }, [])
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (liveRef.current || !isDrawingPointer(event) || (mode.kind === 'ink' && isFull(room))) return
+    if (!isDrawingPointer(event, fingers) || (mode.kind === 'ink' && isFull(room))) return
+    const takesOver = event.pointerType === 'pen' && byFinger.current
+    if (liveRef.current && !takesOver) return
     /** The selection's bar has buttons of its own. */
     if (event.target instanceof Element && event.target.closest('[data-selection-bar]')) return
     /**
@@ -499,6 +522,10 @@ export function PageCanvas({
      * on the page leaves focus on the selection's box, where the keyboard works on it.
      */
     if (event.pointerType === 'pen' || mode.kind === 'select') event.preventDefault()
+    if (event.pointerType === 'pen') onPen?.()
+    if (liveRef.current?.kind === 'erase') onErase(null)
+    setMoving(false)
+    byFinger.current = event.pointerType === 'touch'
     /** The pen wins: a pinch under way ends where it is, and the pen draws through the camera it reached. */
     endPinchRef.current()
     for (const id of fingersRef.current) heldRef.current.add(id)
@@ -509,7 +536,7 @@ export function PageCanvas({
       /** The pointer is already gone (lifted before this ran); its events end the stroke as they would anyway. */
     }
     const rect = (frameRef.current ?? target).getBoundingClientRect()
-    const box = { left: rect.left, top: rect.top, width: rect.width }
+    const box = { left: rect.left, top: rect.top, width: rect.width, shownHeight }
     /** The camera a wheel moved to may not be rendered yet, and the pen draws where the page now is. */
     const camera = cameraRef.current
     const [x, y, pressure] = toPagePoint(event, box, camera)
@@ -589,7 +616,7 @@ export function PageCanvas({
     }
   }
 
-  const height = (width * PAGE_HEIGHT) / PAGE_WIDTH
+  const height = (width * shownHeight) / PAGE_WIDTH
   const cursor = mode.kind === 'ink' ? 'crosshair' : mode.kind === 'erase' ? 'cell' : 'default'
   /**
    * The pointer's handlers are on a box round the frame and what is drawn over it, so a drag that starts on the
@@ -612,7 +639,7 @@ export function PageCanvas({
           data-testid="note-page"
           data-strokes={strokes.length}
           className="relative overflow-hidden rounded-sm shadow-[0_1px_3px_rgb(0_0_0/0.18)]"
-          style={{ width, height, cursor, ...CLIPPED, ...NO_SELECTION }}
+          style={{ width, height, cursor, ...CLIPPED, ...NO_SELECTION, ...(fingers ? FINGERS_DRAW : {}) }}
           onContextMenu={(event) => event.preventDefault()}
         >
           <canvas ref={baseRef} className="absolute inset-0 size-full" style={FROM_TOP_LEFT} aria-hidden />

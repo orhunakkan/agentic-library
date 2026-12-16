@@ -1,7 +1,13 @@
-import { Activity, useState } from 'react'
+import { Activity, createRef, useState } from 'react'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { type NoteAttachment, NoteEditor, stoppedText } from '~/client/features/notes/NoteEditor'
+import {
+  type NoteAttachment,
+  NoteEditor,
+  type NoteEditorHandle,
+  type StripOptions,
+  stoppedText,
+} from '~/client/features/notes/NoteEditor'
 import { noteName } from '~/client/features/notes/note-dates'
 import type { NoteProblem } from '~/client/features/notes/notes-client'
 import type { PageText } from '~/shared/notes/ai-contract'
@@ -1240,6 +1246,13 @@ describe('a note attached to a book', () => {
     await expect
       .element(noteLink.getByRole('link', { name: 'Open in the book' }))
       .toHaveAttribute('href', '/read/pride-and-prejudice/chapter-6/2')
+  })
+
+  it('says when the note is written in the page’s text', async () => {
+    await openEditor({ ...STORED, link: linkOf({ strip: { start: 120, height: 600, text: null } }) })
+    await expect
+      .element(noteLink.getByTestId('note-link-text'))
+      .toHaveTextContent('Written in the text of Pride and Prejudice, Ch. 6 · p. 2')
   })
 
   it('shows a highlight’s passage, cut to its first 80 characters', async () => {
@@ -2564,3 +2577,200 @@ const NOTE_PROBLEMS: Exclude<NoteProblem, 'conflict'>[] = [
 /** A day written out, which Intl words in the page's locale and the device's zone: kept out of the snapshots. */
 const DAY = /\b(\d{1,2} \p{L}+ \d{4}|\p{L}+ \d{1,2}, \d{4})\b/gu
 const withoutDays = (texts: string[]) => texts.map((text) => text.replace(DAY, '‹day›'))
+
+describe('NoteEditor in a book’s text', () => {
+  const paper = page.getByRole('img', { name: 'Note page' })
+  const ATTACH: NoteAttachment = {
+    link: {
+      book: 'essays',
+      position: { chapter: 'history', page: 1 },
+      from: { offset: 20, opening: 'There is one mind' },
+    },
+    bookTitle: 'Essays',
+  }
+
+  /** The editor in its strip layout, 525 px wide, so a page unit is a quarter of a pixel. */
+  async function openStrip(
+    note: EditorNote | null,
+    options: Partial<Pick<StripOptions, 'fingers' | 'staysOpen'>> = {},
+  ) {
+    const handle = createRef<NoteEditorHandle>()
+    const strip = {
+      fingers: false,
+      onPen: vi.fn(),
+      onGrown: vi.fn(),
+      staysOpen: () => false,
+      onStayed: vi.fn(),
+      controls: <button type="button">Done</button>,
+      ...options,
+    }
+    const router = await mountAt(
+      '/read/essays/history',
+      <div style={{ width: 525 }}>
+        <NoteEditor
+          layout="strip"
+          note={note}
+          attach={note ? null : ATTACH}
+          pageColor="light"
+          onCreated={() => {}}
+          onReload={() => {}}
+          strip={strip}
+          handle={handle}
+        />
+      </div>,
+      { viewer: { username: 'ada' } },
+    )
+    await expect.element(paper).toBeVisible()
+    const editor = () => {
+      if (!handle.current) throw new Error('No editor')
+      return handle.current
+    }
+    return { strip, router, editor }
+  }
+  const heightInUnits = () => {
+    const box = paper.element().getBoundingClientRect()
+    return Math.round((box.height / box.width) * 2100)
+  }
+
+  it('shows the first page alone, cropped with room below its ink, without what its own page is for', async () => {
+    const stored = { ...noteOfPages(3), pages: [STORED.pages[0], ...noteOfPages(2).pages].flatMap((p) => p ?? []) }
+    await openStrip(stored)
+    /** The ink reaches 900 and 12 for its width; 60 is the margin, and 300 the room to go on. */
+    expect(heightInUnits()).toBe(1272)
+    await expect.element(page.getByRole('group', { name: 'Drawing tools' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Done' })).toBeVisible()
+    for (const id of ['note-page-caption', 'note-page-menu', 'note-add-page', 'note-title', 'note-back', 'note-delete'])
+      expect([id, page.getByTestId(id).query()]).toEqual([id, null])
+    expect(page.getByRole('group', { name: 'Page colour' }).query()).toBeNull()
+  })
+
+  it('saves the first page alone, leaving the note’s other pages as they are', async () => {
+    const stored = noteOfPages(3)
+    const { editor } = await openStrip(stored)
+    fetchSpy.mockImplementation(async () => json(200, { revision: 4 }))
+    drawLine('pen', [0.1, 0.1], [0.5, 0.1], paper)
+    expect(await editor().settle()).toEqual({ saved: true, changed: true })
+    expect(await editor().settle()).toEqual({ saved: true, changed: false })
+    expect(sent()).toEqual([
+      {
+        path: `/account/notes/${NOTE_ID}`,
+        body: { pageId: stored.pages[0]?.id, page: { version: 1, strokes: [expect.any(Object)] }, revision: 3 },
+      },
+    ])
+    expect(editor().page().strokes).toHaveLength(1)
+  })
+
+  it('starts on a blank page, which isn’t stored until it is drawn on, then is, attached to its paragraph', async () => {
+    const { editor } = await openStrip(null)
+    expect(heightInUnits()).toBe(700)
+    expect(await editor().settle()).toEqual({ saved: true, changed: false })
+    expect(sent()).toEqual([])
+    fetchSpy.mockImplementationOnce(answerCreated).mockImplementation(async () => json(200, { revision: 2 }))
+    drawLine('pen', [0.1, 0.1], [0.5, 0.1], paper)
+    expect(await editor().settle()).toEqual({ saved: true, changed: true })
+    const [created, saved] = sent()
+    expect(created).toMatchObject({ path: '/account/notes', body: { link: ATTACH.link } })
+    expect(saved?.body.page).toMatchObject({ template: 'blank', strokes: [expect.any(Object)] })
+  })
+
+  it('grows as a stroke ends, never during it, and doesn’t shrink when the ink goes', async () => {
+    const { strip } = await openStrip({ ...STORED, pages: noteOfPages(1).pages })
+    fetchSpy.mockImplementation(async () => json(200, { revision: 4 }))
+    expect(strip.onGrown).toHaveBeenCalledTimes(1)
+    pointerAt('pointerdown', 'pen', 0.2, 0.1, {}, paper)
+    pointerAt('pointermove', 'pen', 0.2, 0.9, {}, paper)
+    expect(heightInUnits()).toBe(700)
+    pointerAt('pointerup', 'pen', 0.2, 0.9, {}, paper)
+    /** The stroke reached 630, and 7 for its width. */
+    await expect.poll(heightInUnits).toBe(997)
+    expect(strip.onGrown).toHaveBeenCalledTimes(2)
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await expect.element(paper).toHaveAttribute('data-strokes', '0')
+    expect(heightInUnits()).toBe(997)
+  })
+
+  it('says where more pages are at the end of the page', async () => {
+    const low: Stroke = { tool: 'pen', color: 'ink', width: 'medium', points: [10, 2800, 50] }
+    await openStrip({ ...STORED, pages: noteOfPages(1, [low]).pages })
+    expect(heightInUnits()).toBe(2970)
+    await expect
+      .element(page.getByRole('link', { name: 'Open the note to add pages' }))
+      .toHaveAttribute('href', `/account/notes/${NOTE_ID}`)
+  })
+
+  it('draws with a finger when it may, says when a pen is used, and offers Select all', async () => {
+    const { strip } = await openStrip(STORED, { fingers: true })
+    fetchSpy.mockImplementation(async () => json(200, { revision: 4 }))
+    drawLine('touch', [0.1, 0.1], [0.5, 0.1], paper)
+    await expect.element(paper).toHaveAttribute('data-strokes', '3')
+    expect(strip.onPen).not.toHaveBeenCalled()
+    drawLine('pen', [0.1, 0.1], [0.5, 0.1], paper)
+    expect(strip.onPen).toHaveBeenCalled()
+    await page.getByRole('button', { name: 'Select', exact: true }).click()
+    await page.getByRole('button', { name: 'Select all on page 1' }).click()
+    await expect.element(page.getByRole('group', { name: '4 strokes selected' })).toHaveFocus()
+  })
+
+  it('asks before leaving only once a save has failed, and only for an address that closes it', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const { strip, router, editor } = await openStrip(STORED, { staysOpen: (path) => path.endsWith('/2') })
+    const slow = Promise.withResolvers<Response>()
+    fetchSpy.mockImplementationOnce(() => slow.promise)
+    drawLine('pen', [0.1, 0.1], [0.5, 0.1], paper)
+    const settled = editor().settle()
+    await router.navigate({ href: '/read/essays/history' })
+    expect(confirm).not.toHaveBeenCalled()
+    slow.reject(new TypeError('Network connection lost'))
+    expect(await settled).toEqual({ saved: false, changed: true })
+    await router.navigate({ href: '/read/essays/history/2' })
+    expect(confirm).not.toHaveBeenCalled()
+    void router.navigate({ href: '/read/essays/self-reliance' })
+    await expect.poll(() => strip.onStayed.mock.calls.length).toBe(1)
+    expect(confirm).toHaveBeenCalledWith('This note has changes that aren’t saved yet. Leave anyway?')
+    expect(router.state.location.pathname).toBe('/read/essays/history/2')
+  })
+
+  it('answers that a conflict isn’t saved, and ends without saving once discarded', async () => {
+    const { editor } = await openStrip(STORED)
+    fetchSpy.mockImplementation(async () => json(409, { error: 'conflict' }))
+    drawLine('pen', [0.1, 0.1], [0.5, 0.1], paper)
+    expect(await editor().settle()).toEqual({ saved: false, changed: true })
+    expect(await editor().settle()).toEqual({ saved: false, changed: true })
+    await expect.element(page.getByTestId('note-conflict')).toBeVisible()
+    editor().discard()
+    expect(await editor().settle()).toMatchObject({ changed: false })
+    expect(sent()).toHaveLength(1)
+  })
+})
+
+/** The editor, taken away and opened afresh, as a panel beside the reader does. */
+function Closable({ controls, onSettled }: { controls: VisibilityControls; onSettled: () => void }) {
+  const [open, setOpen] = useState(true)
+  controls.show = setOpen
+  if (!open) return <p>Closed</p>
+  return <NoteEditor note={STORED} pageColor="auto" onCreated={() => {}} onReload={() => {}} onSettled={onSettled} />
+}
+
+describe('NoteEditor as it closes', () => {
+  it('says once the last change is saved, and nothing when there was none', async () => {
+    const onSettled = vi.fn()
+    const controls: VisibilityControls = {}
+    await mountAt('/read/essays/history', <Closable controls={controls} onSettled={onSettled} />)
+    await expect.element(notePage).toBeVisible()
+    controls.show?.(false)
+    await expect.element(page.getByText('Closed')).toBeVisible()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(onSettled).not.toHaveBeenCalled()
+
+    const answer = Promise.withResolvers<Response>()
+    fetchSpy.mockImplementation(() => answer.promise)
+    controls.show?.(true)
+    await expect.element(notePage).toBeVisible()
+    drawLine('pen', [0.1, 0.1], [0.5, 0.1])
+    controls.show?.(false)
+    await expect.poll(() => sent().length).toBe(1)
+    expect(onSettled).not.toHaveBeenCalled()
+    answer.resolve(json(200, { revision: 4 }))
+    await expect.poll(() => onSettled.mock.calls.length).toBe(1)
+  })
+})
