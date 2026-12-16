@@ -49,6 +49,8 @@ describe('migrations', () => {
       'ask_prompts',
       'ask_threads',
       'audio_bookmarks',
+      'audio_transcript_pieces',
+      'audio_transcripts',
       'audit_events',
       'book_notes',
       'book_ratings',

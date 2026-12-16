@@ -14,6 +14,12 @@ export type TranscribeProblem =
   | 'unreachable'
   | 'failed'
 
+/**
+ * Why a transcript wasn't started or gone on with: no such audiobook or transcript, it has one already, it has the
+ * timings of a narrated EPUB, it is too long, what would make it isn't set up, or the day's limit is reached.
+ */
+export type TranscriptRefusal = 'missing' | 'exists' | 'narrated' | 'too_long' | 'no_source' | 'limit'
+
 /** A character of a script written without spaces between words, so each is matched to what was said on its own. */
 export const UNSPACED =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u

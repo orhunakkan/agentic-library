@@ -2268,6 +2268,16 @@ msgstr ""
 
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event"
+msgid "book.transcript_ended"
+msgstr ""
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "book.transcript_started"
+msgstr ""
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
 msgid "book.xray_built"
 msgstr ""
 
@@ -5186,6 +5196,10 @@ msgstr ""
 
 #: src/client/features/reading-stats/StatsPage.tsx
 msgid "Goals"
+msgstr ""
+
+#: src/client/features/admin/task-text.ts
+msgid "Goes on transcribing readers’ audiobooks, and tries again what failed."
 msgstr ""
 
 #: src/client/features/flashcards/ReviewSession.tsx
@@ -11256,6 +11270,10 @@ msgstr ""
 
 #: src/client/features/reading-stats/StatsPage.tsx
 msgid "Totals"
+msgstr ""
+
+#: src/client/features/admin/task-text.ts
+msgid "Transcripts"
 msgstr ""
 
 #: src/client/features/highlights/SelectionToolbar.tsx

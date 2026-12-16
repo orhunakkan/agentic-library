@@ -61,6 +61,8 @@ How to read the columns:
 | `user_book_audio_files` | An audiobook's files: their type, size, length and upload progress. The audio is on disk, below | Yes | With its book | Removed with the books | How many and how big, with the audiobook |
 | `user_book_audio_chapters` | An audiobook's chapters: title, file, start and length | Yes | With its book | Removed with the books | Yes, with the audiobook |
 | `user_book_overlay_clips` | A narrated EPUB's read-along timing: each sentence's text, its time in the audio and its place in the ebook | Yes | With its book | Removed with the books | No: rebuilt by matching the book again |
+| `audio_transcripts` | An audiobook's transcript: what makes it, its model and language, how far it got, and how much of the paired ebook was found in it | Yes | Until the reader deletes it, or with its book | Removed with the books | No, as the audio isn't either |
+| `audio_transcript_pieces` | What was said in each stretch of the audio, word by word with its times | Yes | With its transcript | Removed with the books | No, as the audio isn't either |
 | `removed_books` | Catalogue books the reader removed from their library | Yes | Until added back | Removed | Yes |
 | `book_ratings` | The stars given to a book, in half stars | Yes | Until changed or the book is removed | Removed | Yes |
 | `book_notes` | A note on a whole book | Yes | Until removed | Removed | Yes |

@@ -2,6 +2,7 @@ import '@tanstack/react-start/server-only'
 import type { TaskName } from '../../shared/system/tasks.ts'
 import { sweepAccessTokens } from '../access-tokens/store.ts'
 import { fetchOptions } from '../articles/actions.ts'
+import { wakeTranscripts } from '../audiobooks/transcript-worker.ts'
 import { sweepAuditEvents } from '../audit.ts'
 import { type Db, getDb, type Pool } from '../db.ts'
 import { sweepEmailTokens } from '../email/store.ts'
@@ -36,6 +37,9 @@ export const INDEX_EVERY_MS = 10 * 60 * 1000
 
 /** How often webhooks that are due, such as ones to try again, are sent; new ones go seconds after their change. */
 export const DELIVER_EVERY_MS = 60 * 1000
+
+/** How often the work on transcripts is started again, such as after a restart; starting one starts it at once. */
+export const TRANSCRIBE_EVERY_MS = 60 * 1000
 
 /**
  * What the sweeps delete once it has expired or outlived the privacy page's retention, by what the System page and a
@@ -105,6 +109,12 @@ export const TASKS: readonly ScheduledTask[] = [
     name: 'webhooks',
     everyMs: DELIVER_EVERY_MS,
     run: deliverWebhooks,
+  },
+  {
+    name: 'transcripts',
+    everyMs: TRANSCRIBE_EVERY_MS,
+    /** Only starts the work, which may take hours: a run that long would count as late. */
+    run: async (db) => wakeTranscripts(db),
   },
 ]
 

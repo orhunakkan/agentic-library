@@ -89,6 +89,13 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
       start_offset, end_offset)
     values (${audiobookId}, 0, 1, 0, 2000, ${`${mark} narrated sentence`}, 0, 1, 0, 20)`
 
+  await raw`
+    insert into audio_transcripts (book_id, source, model, language, state, matched, sentences, finished_at)
+    values (${audiobookId}, 'openai', 'gpt-transcribe', 'en', 'done', 1, 2, '2026-12-16T09:00:00Z')`
+  await raw`
+    insert into audio_transcript_pieces (book_id, seq, file_n, start_ms, end_ms, done_at, words, starts_ms, ends_ms)
+    values (${audiobookId}, 0, 1, 0, 9000, '2026-12-16T09:00:00Z', ${[`${mark} said word`]}, '{0}', '{900}')`
+
   const [highlight] = await raw<{ id: string }[]>`
     insert into highlights (user_id, book_slug, chapter, page, start_offset, end_offset, exact, prefix, suffix, color,
       style, note, tags)
@@ -303,6 +310,8 @@ export const ROWS_PER_USER = {
   user_book_audio_files: 1,
   user_book_audio_chapters: 1,
   user_book_overlay_clips: 1,
+  audio_transcripts: 1,
+  audio_transcript_pieces: 1,
   user_book_covers: 1,
   user_book_images: 1,
   highlights: 1,

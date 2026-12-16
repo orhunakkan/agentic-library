@@ -1,3 +1,6 @@
+import { copyFile, mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import type { Sql } from 'postgres'
 
 /** A ready audiobook of one file, a chapter per length, titled "Chapter 1…n" unless given titles. */
@@ -65,5 +68,29 @@ export async function readyEbook(
       insert into user_book_chapters (book_id, position, slug, title, pages)
       values (${id}, ${position}, ${SLUGS[position] ?? `c${position}`}, ${chapter},
         ${raw.json([...(pages[position] ?? ['<p>Once.</p>'])])})`
+  return id
+}
+
+const MP3 = fileURLToPath(new URL('../../fixtures/audio/chapter-1.mp3', import.meta.url))
+/** How long `chapter-1.mp3` is, in milliseconds. */
+export const MP3_MS = 10_057
+
+/**
+ * A ready audiobook of `count` files with sound in them, in the audiobooks folder `root`: each ten seconds and one
+ * chapter long, so each is one piece to transcribe.
+ */
+export async function audibleAudiobook(raw: Sql, root: string, userId: number, count = 1): Promise<string> {
+  const id = await readyAudiobook(raw, userId, [MP3_MS])
+  await raw`delete from user_book_audio_files where book_id = ${id}`
+  await mkdir(join(root, String(userId), id), { recursive: true })
+  for (let n = 1; n <= count; n++) {
+    await raw`
+      insert into user_book_audio_files (book_id, n, media_type, bytes, received, duration_ms)
+      values (${id}, ${n}, 'audio/mpeg', 27020, 27020, ${MP3_MS})`
+    await raw`
+      insert into user_book_audio_chapters (book_id, position, title, file_n, start_ms, duration_ms)
+      values (${id}, ${n}, ${`Chapter ${n}`}, ${n}, 0, ${MP3_MS})`
+    await copyFile(MP3, join(root, String(userId), id, `${n}.mp3`))
+  }
   return id
 }

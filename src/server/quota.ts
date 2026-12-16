@@ -19,6 +19,7 @@ import {
   REPO_ADD_LIMIT,
   REPO_REFRESH_LIMIT,
   SPEECH_LIMIT,
+  TRANSCRIPT_LIMIT,
   TRANSLATE_LIMIT,
   WORD_LOOKUP_LIMIT,
   XRAY_LIMIT,
@@ -59,14 +60,18 @@ const EVENT_QUOTAS = {
   },
   import: { limit: IMPORT_LIMIT, events: ['book.imported'] },
   'article-save': { limit: ARTICLE_SAVE_LIMIT, events: ['article.saved'] },
+  transcript: { limit: TRANSCRIPT_LIMIT, events: ['book.transcript_started'] },
 } satisfies Record<string, EventQuota>
 
 type EventKind = keyof typeof EVENT_QUOTAS
 
-/** Imports are counted when they finish, so their callers only check, under their own lock. */
-type CheckedKind = 'import' | 'article-save'
+/**
+ * Imports are counted when they finish, and transcripts as they start, so a refused one costs nothing: their callers
+ * only check, under their own lock, and write the event themselves.
+ */
+type CheckedKind = 'import' | 'article-save' | 'transcript'
 
-/** The kinds a request takes one reserved event of; imports only check. */
+/** The kinds a request takes one reserved event of; the checked ones only check. */
 export type EventTakeKind = Exclude<EventKind, CheckedKind>
 
 export interface TakeOptions {
@@ -193,8 +198,8 @@ export function takeMany(
 }
 
 /**
- * When the user may next spend `kind`, without taking a unit. For imports, whose unit is recorded
- * when the import finishes: the caller must already hold the user row's lock in `tx`.
+ * When the user may next spend `kind`, without taking a unit. For the kinds whose callers record the unit themselves,
+ * as an import does when it finishes: the caller must already hold the user row's lock in `tx`.
  */
 export function retryAtLocked(tx: Db, userId: number, kind: CheckedKind, now: Date): Promise<Date | null> {
   return eventRetryAt(tx, userId, kind, now)

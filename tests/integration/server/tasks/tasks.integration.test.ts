@@ -10,6 +10,7 @@ import {
   SWEEP_EVERY_MS,
   startTasks,
   TASKS,
+  TRANSCRIBE_EVERY_MS,
 } from '~/server/tasks/tasks'
 import { createUser } from '~/server/users'
 import { readyEbook } from '../../../support/server/audiobooks'
@@ -30,15 +31,16 @@ const taskNamed = (name: string) => {
 const run = (name: string) => runTask(taskNamed(name), postgresTaskStore(getDb()), getDb())
 
 describe('the tasks', () => {
-  it('sweep every hour, check due feeds every 2 minutes, index older books every 10 minutes and send webhooks every minute', () => {
+  it('sweep every hour, check due feeds every 2 minutes, index older books every 10 minutes, send webhooks and start transcribing every minute', () => {
     expect(TASKS.map((task) => [task.name, task.everyMs])).toEqual([
       ['sweeps', SWEEP_EVERY_MS],
       ['feeds', POLL_EVERY_MS],
       ['search index', INDEX_EVERY_MS],
       ['webhooks', DELIVER_EVERY_MS],
+      ['transcripts', TRANSCRIBE_EVERY_MS],
     ])
     expect([SWEEP_EVERY_MS, POLL_EVERY_MS, INDEX_EVERY_MS]).toEqual([60 * 60 * 1000, 2 * 60 * 1000, 10 * 60 * 1000])
-    expect(DELIVER_EVERY_MS).toBe(60 * 1000)
+    expect([DELIVER_EVERY_MS, TRANSCRIBE_EVERY_MS]).toEqual([60 * 1000, 60 * 1000])
   })
 
   it('export their intervals, and their last successes as task_runs records them, once they start', async () => {

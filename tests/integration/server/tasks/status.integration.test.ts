@@ -36,6 +36,7 @@ describe('systemPage', () => {
         ['feeds', 'waiting', 0, 0],
         ['search index', 'waiting', 0, 0],
         ['webhooks', 'waiting', 0, 0],
+        ['transcripts', 'waiting', 0, 0],
       ])
       const [sweeps, feeds] = page?.tasks ?? []
       expect(sweeps).toMatchObject({

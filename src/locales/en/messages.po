@@ -2268,6 +2268,16 @@ msgstr "book.searched"
 
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event"
+msgid "book.transcript_ended"
+msgstr "book.transcript_ended"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "book.transcript_started"
+msgstr "book.transcript_started"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
 msgid "book.xray_built"
 msgstr "book.xray_built"
 
@@ -5187,6 +5197,10 @@ msgstr "Goal met"
 #: src/client/features/reading-stats/StatsPage.tsx
 msgid "Goals"
 msgstr "Goals"
+
+#: src/client/features/admin/task-text.ts
+msgid "Goes on transcribing readers’ audiobooks, and tries again what failed."
+msgstr "Goes on transcribing readers’ audiobooks, and tries again what failed."
 
 #: src/client/features/flashcards/ReviewSession.tsx
 msgid "Good"
@@ -11257,6 +11271,10 @@ msgstr "Too many wrong passwords. Try again in 15 minutes."
 #: src/client/features/reading-stats/StatsPage.tsx
 msgid "Totals"
 msgstr "Totals"
+
+#: src/client/features/admin/task-text.ts
+msgid "Transcripts"
+msgstr "Transcripts"
 
 #: src/client/features/highlights/SelectionToolbar.tsx
 #: src/client/features/lookup/LookupCard.tsx

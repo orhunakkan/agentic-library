@@ -16,12 +16,16 @@ describe('TASK_TEXT', () => {
       'Feeds',
       'Search index',
       'Webhooks',
+      'Transcripts',
     ])
     expect(english._(TASK_TEXT.feeds.about)).toBe('Checks the feeds readers follow for new posts.')
     expect(english._(TASK_TEXT['search index'].about)).toBe(
       'Indexes the text of books imported before full-text search.',
     )
     expect(english._(TASK_TEXT.webhooks.about)).toBe('Sends readers’ webhooks, and tries again those that failed.')
+    expect(english._(TASK_TEXT.transcripts.about)).toBe(
+      'Goes on transcribing readers’ audiobooks, and tries again what failed.',
+    )
     const texts = TASK_NAMES.flatMap((name) => [pseudo._(TASK_TEXT[name].title), pseudo._(TASK_TEXT[name].about)])
     expect(untranslatedWords(texts)).toEqual([])
   })

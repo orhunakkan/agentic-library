@@ -33,6 +33,12 @@ export const NOTE_AI_LIMIT: Limit = { max: 120, windowMs: 60 * MINUTE, blockMs: 
 /** Articles summarised per reader on their own AI key: as many as they can save in an hour. */
 export const ARTICLE_SUMMARY_LIMIT: Limit = { max: 60, windowMs: 60 * MINUTE, blockMs: 0 }
 
+/**
+ * Transcripts of audiobooks started or gone on with a day, per reader. Each sends hours of sound, to a server readers
+ * share or on the reader's own OpenAI key.
+ */
+export const TRANSCRIPT_LIMIT: Limit = { max: 20, windowMs: 24 * 60 * MINUTE, blockMs: 0 }
+
 export const LOOKUP_LIMIT: Limit = { max: 30, windowMs: 60 * MINUTE, blockMs: 0 }
 
 export const WORD_LOOKUP_LIMIT: Limit = { max: 300, windowMs: 60 * MINUTE, blockMs: 0 }
