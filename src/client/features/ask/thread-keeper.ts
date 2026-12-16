@@ -58,6 +58,8 @@ export class ThreadKeeper {
   #closed = false
   /** Another keeper has the conversation now, so this one writes nothing more. */
   #handedOver = false
+  /** The move into the account on its way, whose copies would land late on what another keeper has gone on with. */
+  #movingIn: Promise<void> = Promise.resolve()
 
   constructor(book: string, deps: KeeperDeps, onChange: (view: KeeperView) => void) {
     this.#book = book
@@ -127,9 +129,14 @@ export class ThreadKeeper {
   /**
    * Moves the conversation into the account, once keeping is on. This browser's thread, when it has turns, is saved
    * there as a new conversation and its local copy removed once that succeeds. Otherwise the newest kept conversation
-   * opens, unless the reader has started asking in the meantime.
+   * opens, unless the reader has started asking in the meantime, or the one called `preferred`, when there is one.
    */
-  async keepInAccount(): Promise<void> {
+  keepInAccount(preferred: string | null = null): Promise<void> {
+    this.#movingIn = this.#moveIn(preferred)
+    return this.#movingIn
+  }
+
+  async #moveIn(preferred: string | null): Promise<void> {
     if (this.#handedOver) return
     const current = this.#view.thread
     const id = this.#newId()
@@ -142,9 +149,10 @@ export class ThreadKeeper {
     this.#set({ keptIn: 'account', id, thread: switchesOf(current), unsaved: false })
     await this.#sendLeftovers()
     const listed = await this.#api.list(this.#book)
-    const newest = listed.ok ? listed.value.threads[0] : undefined
-    if (!newest || !this.#untouched(id)) return
-    const opened = await this.#api.open(this.#book, newest.id)
+    const threads = listed.ok ? listed.value.threads : []
+    const wanted = threads.find((thread) => thread.id === preferred) ?? threads[0]
+    if (!wanted || !this.#untouched(id)) return
+    const opened = await this.#api.open(this.#book, wanted.id)
     if (opened.ok && this.#untouched(id))
       this.#set({ id: opened.value.id, thread: opened.value.thread, unsaved: false })
   }
@@ -252,6 +260,7 @@ export class ThreadKeeper {
    * other one sends, and nothing is written from here again.
    */
   async handOver(): Promise<void> {
+    await this.#movingIn
     await this.flush()
     this.#cancelTimer()
     this.#handedOver = true

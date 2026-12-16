@@ -268,7 +268,7 @@ describe('listeningAskState', () => {
 
   it('says what an answer would draw on, with none of the text', async () => {
     const { userId, audiobookId, cookie } = await listener()
-    expect(await state(cookie, audiobookId)).toEqual({ state: 'no_text' })
+    expect(await state(cookie, audiobookId)).toEqual({ state: 'no_text', paired: false })
     await transcribedPieces(raw, audiobookId, 'waiting', ['Aldous slept.', null, null])
     expect(await state(cookie, audiobookId)).toEqual({ state: 'transcribing', done: 1, pieces: 3 })
     expect(await state(cookie, audiobookId, 6000, '1')).toEqual({

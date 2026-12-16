@@ -10,7 +10,7 @@ import { BookmarkMomentButton } from './BookmarkMomentButton'
 import { ChaptersMenu } from './ChaptersMenu'
 import { HighlightSentenceButton } from './HighlightSentenceButton'
 import { ListeningBookmarks } from './ListeningBookmarks'
-import { PlayerAsk, PlayerAskButton } from './PlayerAsk'
+import { PlayerAsk, PlayerAskButton, useAskSheet } from './PlayerAsk'
 import {
   DockFrame,
   DockSummary,
@@ -38,6 +38,9 @@ export function PlayerDock() {
   const audiobook = source === 'audiobook' ? player.now.book.slug : null
   // biome-ignore lint/correctness/useExhaustiveDependencies: another book, or none, closes the last one's Ask
   useEffect(() => setAskOpen(false), [audiobook])
+  const closeAsk = () => setAskOpen(false)
+  const askSheet = useAskSheet(askOpen, closeAsk)
+  const askLoading = askOpen && askSheet === null
   const openAsk = (button: HTMLButtonElement) => {
     askOpener.current = button
     setAskOpen(true)
@@ -45,16 +48,16 @@ export function PlayerDock() {
   return (
     <>
       <AnimatePresence>
-        {source === 'audiobook' && !expanded && <AudioDock key="audiobook" onAsk={openAsk} />}
+        {source === 'audiobook' && !expanded && <AudioDock key="audiobook" onAsk={openAsk} askLoading={askLoading} />}
         {source === 'read-aloud' && !expanded && <SpeechDock key="read-aloud" />}
       </AnimatePresence>
       <AnimatePresence>
         {source === 'audiobook' && expanded && (
-          <ExpandedPlayer key="audiobook-sheet" onAsk={openAsk} asking={askOpen} />
+          <ExpandedPlayer key="audiobook-sheet" onAsk={openAsk} asking={askOpen} askLoading={askLoading} />
         )}
         {source === 'read-aloud' && expanded && <SpeechSheet key="read-aloud-sheet" />}
       </AnimatePresence>
-      <PlayerAsk open={askOpen && audiobook !== null} opener={askOpener} onClose={() => setAskOpen(false)} />
+      <PlayerAsk Sheet={askSheet} open={askOpen && audiobook !== null} opener={askOpener} onClose={closeAsk} />
     </>
   )
 }
@@ -62,7 +65,7 @@ export function PlayerDock() {
 /** Opens Ask over the player, from the button given. */
 type OnAsk = (button: HTMLButtonElement) => void
 
-function AudioDock({ onAsk }: { onAsk: OnAsk }) {
+function AudioDock({ onAsk, askLoading }: { onAsk: OnAsk; askLoading: boolean }) {
   const { t } = useLingui()
   const player = usePlayer()
   const { current, book } = player
@@ -101,7 +104,7 @@ function AudioDock({ onAsk }: { onAsk: OnAsk }) {
       </div>
       <BookmarkMomentButton variant="dock" book={book.slug} />
       <HighlightSentenceButton variant="dock" className="max-sm:hidden" />
-      <PlayerAskButton variant="dock" className="max-sm:hidden" onOpen={onAsk} />
+      <PlayerAskButton variant="dock" className="max-sm:hidden" loading={askLoading} onOpen={onAsk} />
       <SleepBadge sleep={player.sleep} part="episode" />
       <span
         className="hidden min-w-[96px] text-right text-[13px] text-subtle tabular sm:block"
@@ -122,7 +125,7 @@ function AudioDock({ onAsk }: { onAsk: OnAsk }) {
   )
 }
 
-function ExpandedPlayer({ onAsk, asking }: { onAsk: OnAsk; asking: boolean }) {
+function ExpandedPlayer({ onAsk, asking, askLoading }: { onAsk: OnAsk; asking: boolean; askLoading: boolean }) {
   const { t, i18n } = useLingui()
   const player = usePlayer()
   const router = useRouter()
@@ -141,7 +144,7 @@ function ExpandedPlayer({ onAsk, asking }: { onAsk: OnAsk; asking: boolean }) {
   const duration = formatClock(player.durationMs)
 
   return (
-    <SheetFrame cover={book} onClose={player.close} onToggle={player.toggle} covered={asking}>
+    <SheetFrame cover={book} onClose={player.close} onToggle={player.toggle} covered={asking && !askLoading}>
       <p className="eyebrow text-accent" data-testid="player-chapter-number">
         {t`Chapter ${number}`}
       </p>
@@ -214,7 +217,7 @@ function ExpandedPlayer({ onAsk, asking }: { onAsk: OnAsk; asking: boolean }) {
         <SleepMenu part="episode" />
         <BookmarkMomentButton variant="sheet" book={book.slug} />
         <HighlightSentenceButton variant="sheet" />
-        <PlayerAskButton variant="sheet" onOpen={onAsk} />
+        <PlayerAskButton variant="sheet" loading={askLoading} onOpen={onAsk} />
       </SheetSettings>
       <ListeningBookmarks book={book.slug} />
     </SheetFrame>

@@ -15,6 +15,7 @@ vi.mock('~/server/account-functions', () => ({ getAskSetup: setupMock.getAskSetu
 
 const BOOK = 'use-ask-book'
 const OTHER_BOOK = 'use-ask-other-book'
+const KEPT = '00000000-0000-4000-8000-000000000001'
 const PAGE_ONE: PagePosition = { chapter: 'ch1', page: 1 }
 const PAGE_TWO: PagePosition = { chapter: 'ch1', page: 2 }
 
@@ -808,7 +809,7 @@ describe('a conversation claimed by the player', () => {
     lastCall().send({ type: 'text', text: 'He goes' })
     await vi.waitFor(() => expect(hook.current.pending?.text).toBe('He goes'))
 
-    const release = await claimThread(BOOK)
+    const { release } = await claimThread(BOOK)
     const kept = loadThread(localStorage, BOOK)
     expect(kept.turns).toMatchObject(asked('What happens?', 'He goes', true))
 
@@ -828,7 +829,7 @@ describe('a conversation claimed by the player', () => {
 
   it('is given back only once an answer the claimant was still reading is kept', async () => {
     const reader = await mountOn(BOOK)
-    const release = await claimThread(BOOK)
+    const { release } = await claimThread(BOOK)
     const player = mountHook(useAskOn, { book: BOOK, position: PAGE_ONE })
     void player.current.ask('Who is that?')
     await vi.waitFor(() => expect(calls).toHaveLength(1))
@@ -837,6 +838,47 @@ describe('a conversation claimed by the player', () => {
     player.unmount()
     await release()
     await vi.waitFor(() => expect(reader.current.thread.turns).toMatchObject(asked('Who is that?', 'Ishm', true)))
+  })
+})
+
+const useSignedInAsk = () => useAsk(BOOK, PAGE_ONE, { signedIn: true, active: true })
+
+describe('a setting changed in the player while it has the conversation', () => {
+  const setupWith = (keepAskHistory: boolean): AskSetup => ({
+    signedIn: true,
+    hasKey: true,
+    keys: { anthropic: true, openai: false, compatible: false },
+    model: 'claude-opus-5-5',
+    endpointModel: null,
+    provider: 'anthropic',
+    prompts: [],
+    saveWords: true,
+    keepAskHistory,
+  })
+  const AT = '2026-12-16T10:00:00.000Z'
+
+  it.each([true, false])('is asked for again before the conversation opens: keeping goes from %s', async (before) => {
+    const saves: unknown[] = []
+    fetchSpy.mockImplementation(async (_url, init) => {
+      const { action } = JSON.parse(String(init?.body)) as { action: string }
+      if (action === 'list')
+        return Response.json({ keep: true, threads: [{ id: KEPT, title: 't', turns: 2, updatedAt: AT }] })
+      if (action === 'open') return Response.json({ id: KEPT, thread: savedThread(), updatedAt: AT })
+      saves.push(action)
+      return Response.json({ updatedAt: AT })
+    })
+    setupMock.getAskSetup.mockResolvedValue(setupWith(before))
+    const hook = mountHook(useSignedInAsk, {})
+    await vi.waitFor(() => expect(hook.current.keptIn).toBe(before ? 'account' : 'browser'))
+    const { release } = await claimThread(BOOK)
+    setupMock.getAskSetup.mockResolvedValue(setupWith(!before))
+    /** What the player leaves: in the account once keeping is on, and in this browser once it is off. */
+    if (before) saveThread(localStorage, BOOK, savedThread())
+    await release()
+    await vi.waitFor(() => expect(hook.current.keptIn).toBe(before ? 'browser' : 'account'))
+    await vi.waitFor(() => expect(hook.current.thread.turns).toHaveLength(2))
+    expect(saves).toEqual([])
+    expect(loadThread(localStorage, BOOK).turns).toHaveLength(before ? 2 : 0)
   })
 })
 

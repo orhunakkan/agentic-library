@@ -204,6 +204,8 @@ export interface TranscriptPiece {
   startMs: number
   endMs: number
   done: boolean
+  /** Whether its words have times of their own; OpenAI's are shared out over the piece. */
+  timed: boolean
   words: TimedWord[]
 }
 
@@ -215,14 +217,16 @@ export async function transcriptWords(db: Db, bookId: string): Promise<Transcrip
       startMs: number
       endMs: number
       done: boolean
+      timed: boolean
       words: string[]
       starts: number[]
       ends: number[]
     }[]
   >`
-    select file_n as "fileN", start_ms as "startMs", end_ms as "endMs", done_at is not null as done, words,
-      starts_ms as starts, ends_ms as ends
-    from audio_transcript_pieces where book_id = ${bookId} order by seq`
+    select p.file_n as "fileN", p.start_ms as "startMs", p.end_ms as "endMs", p.done_at is not null as done,
+      t.source = 'server' as timed, p.words, p.starts_ms as starts, p.ends_ms as ends
+    from audio_transcript_pieces p join audio_transcripts t on t.book_id = p.book_id
+    where p.book_id = ${bookId} order by p.seq`
   return rows.map(({ words, starts, ends, ...piece }) => ({
     ...piece,
     words: words.map((text, i) => ({ text, startMs: starts[i] as number, endMs: ends[i] as number })),

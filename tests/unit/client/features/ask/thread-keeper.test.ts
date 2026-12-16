@@ -513,4 +513,31 @@ describe('handing a conversation over to another keeper of the book', () => {
     expect(loadThread(storage, BOOK)).toEqual(threadOf('Why?', 'And then?'))
     expect(api.save).not.toHaveBeenCalled()
   })
+
+  it('waits for a copy still being sent, which would otherwise land on top of what comes next', async () => {
+    const { api, kept } = fakeApi()
+    saveUnsaved(storage, BOOK, 'left', threadOf('Left'))
+    const release = holdNextSave({ api, kept })
+    const { keeper } = keeperWith(api)
+    void keeper.keepInAccount()
+    const handedOver = vi.fn()
+    const handing = keeper.handOver().then(handedOver)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(handedOver).not.toHaveBeenCalled()
+    release()
+    await handing
+    expect(kept.get('left')).toEqual(threadOf('Left'))
+  })
+
+  it('opens the conversation the last one had open, rather than the newest, when the account has it', async () => {
+    const { api, kept } = fakeApi()
+    kept.set('older', threadOf('Old'))
+    kept.set('newest', threadOf('New'))
+    const { keeper } = keeperWith(api)
+    await keeper.keepInAccount('older')
+    expect(keeper.view).toMatchObject({ id: 'older', thread: threadOf('Old') })
+    const next = keeperWith(api).keeper
+    await next.keepInAccount('gone')
+    expect(next.view).toMatchObject({ id: 'newest' })
+  })
 })

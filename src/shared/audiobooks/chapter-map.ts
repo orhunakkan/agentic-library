@@ -232,6 +232,18 @@ function starts(sizes: readonly number[]): number[] {
   return out
 }
 
+/** The audio chapters' titles as matching reads them, and the matches by title, as [audio index, text index] pairs. */
+function titleAnchors(
+  audio: readonly { title: string; durationMs: number }[],
+  text: readonly { title: string }[],
+): { parsedAudio: ParsedTitle[]; anchors: [number, number][] } {
+  const parsedAudio = isHourParts(audio)
+    ? audio.map((): ParsedTitle => ({ kind: null, number: null, name: '' }))
+    : audio.map((chapter) => parseTitle(chapter.title))
+  const parsedText = text.map((chapter) => parseTitle(chapter.title))
+  return { parsedAudio, anchors: longestRun(titleMatches(parsedAudio, parsedText)) }
+}
+
 /**
  * Matches a paired audiobook's chapters to its ebook's. Titles that match are anchors, kept only in the longest run
  * that never goes back in the ebook. Credits outside the anchors map to nothing. Every other audio chapter gets the
@@ -245,15 +257,7 @@ export function autoMap(
 ): ChapterMap {
   const map: ChapterMap = audio.map(() => null)
   if (!text.length) return map
-  const parsedAudio = isHourParts(audio)
-    ? audio.map((): ParsedTitle => ({ kind: null, number: null, name: '' }))
-    : audio.map((chapter) => parseTitle(chapter.title))
-  const anchors = longestRun(
-    titleMatches(
-      parsedAudio,
-      text.map((chapter) => parseTitle(chapter.title)),
-    ),
-  )
+  const { parsedAudio, anchors } = titleAnchors(audio, text)
   const firstAnchor = anchors[0]?.[0] ?? audio.length
   const lastAnchor = anchors.at(-1)?.[0] ?? -1
   const credit = (i: number) => (i < firstAnchor || i > lastAnchor) && isCredit(parsedAudio[i] as ParsedTitle)
@@ -299,6 +303,26 @@ export function autoMap(
     map[audioIndex] = textIndex
   }
   return map
+}
+
+/**
+ * Which of a stored map's matches say that an audio chapter reads that ebook chapter: those of the same title, and
+ * those the reader chose themselves, which are the ones `autoMap` wouldn't have made. Its others only say what is being
+ * read halfway through, shared out by length, and so do all of them for an audiobook cut into hours. `fromClips` is
+ * for a map made from sentence times, whose differences aren't the reader's: it names where most of a chapter is.
+ */
+export function sureMatches(
+  audio: readonly { title: string; durationMs: number }[],
+  text: readonly { title: string; pageCount: number }[],
+  map: ChapterMap,
+  fromClips = false,
+): boolean[] {
+  if (isHourParts(audio)) return map.map(() => false)
+  const titled = new Map(titleAnchors(audio, text).anchors)
+  const guessed = autoMap(audio, text)
+  return map.map(
+    (chapter, i) => chapter !== null && (titled.get(i) === chapter || (!fromClips && guessed[i] !== chapter)),
+  )
 }
 
 /** A stored or posted map: one entry per audio chapter, each null or a text chapter index; null when it isn't. */

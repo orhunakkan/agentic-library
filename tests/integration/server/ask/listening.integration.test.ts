@@ -22,10 +22,15 @@ const EBOOK = {
 } satisfies EbookRow
 
 /** A reader with an audiobook of two ten-minute chapters, paired with its ebook unless told not to. */
-async function listener({ paired = true } = {}) {
+async function listener({
+  paired = true,
+  ebook = EBOOK as EbookRow,
+  lengths = [10 * MINUTE, 10 * MINUTE],
+  titles = ['The Arrival', 'The Storm'],
+} = {}) {
   const { id: userId } = await newReader(db())
-  const audiobookId = await readyAudiobook(raw, userId, [10 * MINUTE, 10 * MINUTE], ['The Arrival', 'The Storm'])
-  const ebookId = paired ? await readyEbook(raw, userId, EBOOK) : null
+  const audiobookId = await readyAudiobook(raw, userId, lengths, titles)
+  const ebookId = paired ? await readyEbook(raw, userId, ebook) : null
   if (ebookId) expect(await pairAudiobook(db(), userId, audiobookId, ebookId)).toBe('ok')
   const at = (episode: string, positionMs: number) => listeningPlace(db(), userId, audiobookId, { episode, positionMs })
   return { userId, audiobookId, ebookId, at }
@@ -83,6 +88,56 @@ describe('where a listener is, at a sentence of the paired ebook', () => {
     expect(await at('2', 2 * MINUTE + 1)).toMatchObject({ basis: 'chapter' })
   })
 
+  it('leaves out a sentence that begins just at the place, as at either edge of an audio chapter', async () => {
+    const { audiobookId, at } = await listener()
+    await mark(audiobookId, 0, 9 * MINUTE, 'Nobody came.')
+    await mark(audiobookId, 1, 10 * MINUTE, 'Morning came late.')
+    const end = await at('1', 10 * MINUTE)
+    if ('problem' in end) throw new Error(end.problem)
+    expect(textOf(end.book.text)).not.toContain('Morning')
+    expect(end.pageIndex).toBe(1)
+    expect(await at('2', 0)).toMatchObject({ basis: 'chapter', pageIndex: 1 })
+    expect(await at('2', 1)).toMatchObject({ basis: 'sentence', pageIndex: 2 })
+  })
+
+  it('gives as much of a long clip as has been read, by whole sentences, and all of it once it is over', async () => {
+    const { audiobookId, at } = await listener()
+    const paragraph = 'Morning came late. The old lantern still burned. She left at noon.'
+    await mark(audiobookId, 0, 10 * MINUTE, paragraph, false)
+    await raw`update user_book_overlay_clips set end_ms = start_ms + 60000 where book_id = ${audiobookId}`
+    const lastAt = async (ms: number) => {
+      const place = await at('2', ms)
+      return 'problem' in place ? place.problem : place.book.text.pages.at(-1)?.blocks
+    }
+    expect(await lastAt(1000)).toEqual(['Morning came late.'])
+    expect(await lastAt(30_000)).toEqual(['Morning came late. The old lantern still burned.'])
+    expect(await lastAt(59_000)).toEqual([paragraph])
+    expect(await lastAt(70_000)).toEqual([paragraph])
+  })
+
+  it('waits out the twenty seconds a sentence may really be said in, when OpenAI gave its words no times', async () => {
+    const { audiobookId, at } = await listener()
+    await mark(audiobookId, 0, 10 * MINUTE, 'Morning came late.')
+    await mark(audiobookId, 1, 10 * MINUTE + 5000, 'The old lantern still burned.')
+    await raw`insert into audio_transcripts (book_id, source, model, state) values (${audiobookId}, 'openai', 'x', 'done')`
+    expect(await at('2', 20_000)).toMatchObject({ basis: 'chapter' })
+    const place = await at('2', 21_000)
+    if ('problem' in place) throw new Error(place.problem)
+    expect(place.basis).toBe('sentence')
+    expect(place.book.text.pages.at(-1)?.blocks).toEqual(['Morning came late.'])
+  })
+
+  it('leaves out an ebook chapter that a later audio chapter reads, such as an introduction read last', async () => {
+    const { userId, audiobookId, at } = await listener()
+    await mark(audiobookId, 0, 1000, 'Morning came late.')
+    await saveChapterMap(db(), userId, audiobookId, [1, 0])
+    const place = await at('1', 2000)
+    if ('problem' in place) throw new Error(place.problem)
+    expect(textOf(place.book.text)).toBe('Morning came late.')
+    /** With no sentence near, the estimate gives no whole page of the second chapter, and none of the first. */
+    expect(await at('1', 10 * MINUTE)).toEqual({ problem: 'too_early' })
+  })
+
   it('falls back to the estimate when the sentence’s page is gone', async () => {
     const { audiobookId, at } = await listener()
     await mark(audiobookId, 0, 10 * MINUTE, 'Morning came late.')
@@ -120,7 +175,7 @@ describe('where a listener is, in the audiobook’s transcript', () => {
     const { audiobookId, at } = await listener({ paired: false })
     await transcribedPieces(raw, audiobookId, 'stopped', ['', null])
     expect(await at('1', MINUTE)).toEqual({ problem: 'too_early' })
-    expect(await at('2', MINUTE)).toEqual({ problem: 'no_text' })
+    expect(await at('2', MINUTE)).toEqual({ problem: 'no_text', paired: false })
   })
 
   it('is used for a pair whose sentences weren’t found near the place, in the ebook’s conversation', async () => {
@@ -152,12 +207,35 @@ describe('where a listener is, by the chapters matched', () => {
     await saveChapterMap(db(), userId, audiobookId, [null, 1])
     expect(await at('1', 9 * MINUTE)).toEqual({ problem: 'too_early' })
   })
+
+  it('goes by the share of the whole book where an audiobook has no chapters of its own', async () => {
+    const page = (word: string) => `<p>${`${word} `.repeat(100).trim()}.</p>`
+    const names = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+    const { at } = await listener({
+      lengths: [60, 60, 60].map((minutes) => minutes * MINUTE),
+      titles: ['Part 1', 'Part 2', 'Part 3'],
+      ebook: { chapters: ['First', 'Second'], pages: [names.slice(0, 5).map(page), names.slice(5).map(page)] },
+    })
+    const place = await at('2', 0)
+    if ('problem' in place) throw new Error(place.problem)
+    /** A third of the time has gone by, so less than a third of the pages may have been heard. */
+    expect(place.pageIndex).toBeLessThanOrEqual(2)
+    expect(await at('1', 0)).toEqual({ problem: 'too_early' })
+  })
 })
 
 describe('a place with nothing to answer from', () => {
   it('says an audiobook with neither an ebook nor a transcript has no text', async () => {
     const { at } = await listener({ paired: false })
-    expect(await at('1', 5 * MINUTE)).toEqual({ problem: 'no_text' })
+    expect(await at('1', 5 * MINUTE)).toEqual({ problem: 'no_text', paired: false })
+  })
+
+  it('says so too of a pair with no chapter matched, rather than to listen on for ever', async () => {
+    const { userId, audiobookId, at } = await listener()
+    await saveChapterMap(db(), userId, audiobookId, [null, null])
+    expect(await at('2', 9 * MINUTE)).toEqual({ problem: 'no_text', paired: true })
+    await transcribedPieces(raw, audiobookId, 'waiting', ['The rain fell.', null])
+    expect(await at('2', 9 * MINUTE)).toEqual({ problem: 'transcribing', done: 1, pieces: 2 })
   })
 
   it('finds no audio chapter the book lacks, no text book and no other reader’s audiobook', async () => {

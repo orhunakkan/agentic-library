@@ -113,8 +113,8 @@ describe('starting a transcript', () => {
     const { userId, bookId } = await reader(2)
     expect(await startTranscript(db(), userId, bookId, 'server', '203.0.113.5')).toBe('ok')
     expect(await transcriptWords(db(), bookId)).toEqual([
-      { fileN: 1, startMs: 0, endMs: MP3_MS, done: false, words: [] },
-      { fileN: 2, startMs: 0, endMs: MP3_MS, done: false, words: [] },
+      { fileN: 1, startMs: 0, endMs: MP3_MS, done: false, timed: true, words: [] },
+      { fileN: 2, startMs: 0, endMs: MP3_MS, done: false, timed: true, words: [] },
     ])
     await workTranscripts(db())
     expect(await job(bookId)).toEqual({ state: 'done', problem: null, attempts: 0, held: false, finished: true })

@@ -13,11 +13,13 @@ const bookOf = (...pages: string[]) =>
 
 /** Ask's blocks of page `pageIndex`, cut where the page's own text has just said `sentence`. */
 function cutAfter(book: ChapterBook, pageIndex: number, sentence: string): string[] {
-  const text = bookPages(book)[pageIndex]?.text ?? ''
-  const at = text.indexOf(sentence)
+  const at = (bookPages(book)[pageIndex]?.text ?? '').indexOf(sentence)
   expect(at, `"${sentence}" is on the page`).toBeGreaterThanOrEqual(0)
-  return textUpTo(bookText(book), pageIndex, text.slice(0, at + sentence.length)).pages[pageIndex]?.blocks ?? []
+  return cutAt(book, pageIndex, at + sentence.length).pages[pageIndex]?.blocks ?? []
 }
+
+const cutAt = (book: ChapterBook, pageIndex: number, end: number) =>
+  textUpTo(bookText(book), pageIndex, book.chapters.flatMap((chapter) => chapter.pages)[pageIndex] ?? '', end)
 
 describe('textUpTo', () => {
   const page = [
@@ -53,31 +55,47 @@ describe('textUpTo', () => {
   it('holds no page after the place, and leaves the text it was given as it was', () => {
     const text = bookText(bookOf(page, '<p>The next page.</p>'))
     const before = JSON.stringify(text)
-    const cut = textUpTo(text, 0, 'The Harbour It was quiet.')
+    const cut = textUpTo(text, 0, page, 'The HarbourIt was quiet.'.length)
+    expect(cut.pages[0]?.blocks).toEqual(['The Harbour\n\nIt was quiet.'])
     expect(cut.pages).toHaveLength(1)
     expect(cut.chapters).toEqual(text.chapters)
     expect(JSON.stringify(text)).toBe(before)
   })
 
   it.each([
-    ['TeX', 'data-tex="\\alpha \\leq \\frac{x}{2}"'],
-    ['words of the book’s own', 'alttext="alpha is at most one half of x, as shown before"'],
-  ])('finds its way past a formula written as %s', (_, attribute) => {
+    ['TeX', 'data-tex="\\alpha \\leq \\frac{x}{2}"', '$\\alpha \\leq \\frac{x}{2}$'],
+    ['words of the book’s own', 'alttext="alpha is at most half of x"', 'alpha is at most half of x'],
+  ])('finds its way past a formula written as %s', (_, attribute, written) => {
     const formula = `<math ${attribute}><mi>α</mi><mo>≤</mo><mi>x</mi><mn>2</mn></math>`
     const book = bookOf(
-      `<p>We know that ${formula} holds for every tide. The proof is short. Nobody asked for α again.</p><p>The end is near.</p>`,
+      `<p>We know that ${formula} holds. The proof is short. So is ${formula}</p><p>The end is near.</p>`,
     )
-    const blocks = cutAfter(book, 0, 'The proof is short.')
-    expect(blocks).toHaveLength(1)
-    expect(blocks[0]).toMatch(/holds for every tide\. The proof is short\.$/)
+    expect(cutAfter(book, 0, 'The proof is short.')).toEqual([`We know that ${written} holds. The proof is short.`])
+    /** A sentence that ends with a formula has it whole, and one cut inside a formula goes up to it. */
+    const end = (bookPages(book)[0]?.text ?? '').indexOf('The end')
+    expect(cutAt(book, 0, end).pages[0]?.blocks).toEqual([
+      `We know that ${written} holds. The proof is short. So is ${written}`,
+    ])
+    expect(cutAt(book, 0, end - 1).pages[0]?.blocks).toEqual([
+      `We know that ${written} holds. The proof is short. So is`,
+    ])
   })
 
-  it('stops at the last words it is sure of when it loses its way, never giving the rest of the page', () => {
-    const text = bookText(bookOf('<p>It was quiet. The boats slept. The storm came.</p>'))
-    expect(textUpTo(text, 0, 'It was quiet. Something else altogether was said here.').pages[0]?.blocks).toEqual([
-      'It was quiet.',
-    ])
-    expect(textUpTo(text, 0, '§§§§§§§§§§§§§§§§§§').pages[0]?.blocks).toEqual([])
+  it('gives nothing after the place when what is said there is said again later', () => {
+    const tex = 'data-tex="\\alpha_1 + \\alpha_2 = \\beta"'
+    const butler = bookOf(
+      `<p>Take <math ${tex}><mi>α1+α2=β</mi></math>. Good.</p><p>The butler did it. In short, α1+α2=β is his number.</p>`,
+    )
+    expect(cutAfter(butler, 0, 'Good.').join(' ')).not.toContain('butler')
+    const area = bookOf(
+      '<p>We have <math alttext="area"><mi>A=wh</mi></math>.</p><p>A week later = when he hanged.</p>',
+    )
+    expect(cutAfter(area, 0, 'A=wh.')).toEqual(['We have area.'])
+  })
+
+  it('counts characters as the page’s text does, entities and all', () => {
+    const book = bookOf('<p>Fish &amp; chips &lt;3 &#8220;hot&#8221;. Then rain.</p>')
+    expect(cutAfter(book, 0, '“hot”.')).toEqual(['Fish & chips <3 “hot”.'])
   })
 })
 
@@ -89,17 +107,17 @@ describe('textUpTo on real books', () => {
     (slug) => {
       const book = JSON.parse(readFileSync(`tests/fixtures/content/books/${slug}.json`, 'utf8')) as ChapterBook
       const text = bookText(book)
+      const pages = book.chapters.flatMap((chapter) => chapter.pages)
       for (const [pageIndex, page] of bookPages(book).entries()) {
         const whole = letters((text.pages[pageIndex]?.blocks ?? []).join(''))
         for (const [, end] of sentenceSpans(page.text, 'en')) {
+          const cut = textUpTo(text, pageIndex, pages[pageIndex] ?? '', end).pages[pageIndex]?.blocks ?? []
+          const given = letters(cut.join(''))
           const heard = letters(page.text.slice(0, end))
-          const cut = letters(
-            (textUpTo(text, pageIndex, page.text.slice(0, end)).pages[pageIndex]?.blocks ?? []).join(''),
-          )
-          expect(whole.startsWith(cut), page.href).toBe(true)
-          expect(cut.endsWith(heard.at(-1) ?? ''), page.href).toBe(true)
-          /** What is left out is at least as long as what hasn't been heard, so none of that was given. */
-          expect(whole.length - cut.length, page.href).toBeGreaterThanOrEqual(letters(page.text).length - heard.length)
+          expect(given.length, page.href).toBeGreaterThanOrEqual(heard.length)
+          /** What is left out is at least what hasn't been heard, give or take the fence that closes a cut listing. */
+          const unheard = letters(page.text).length - heard.length
+          expect(whole.length - given.length, page.href).toBeGreaterThanOrEqual(unheard - 3)
         }
       }
     },
@@ -114,12 +132,18 @@ const said = (text: string, fromMs: number, stepMs = 500) =>
     .split(' ')
     .map((word, i) => ({ text: word, startMs: fromMs + i * stepMs, endMs: fromMs + i * stepMs + stepMs - 100 }))
 
-const piece = (fileN: number, words: TranscriptPiece['words']): TranscriptPiece => ({
+const piece = (
+  fileN: number,
+  words: TranscriptPiece['words'],
+  over: Partial<TranscriptPiece> = {},
+): TranscriptPiece => ({
   fileN,
   startMs: 0,
   endMs: 1_000_000,
   done: true,
+  timed: true,
   words,
+  ...over,
 })
 
 /** Two audio chapters in the first file, the second from ten minutes on, and a third in a file of its own. */
@@ -181,6 +205,18 @@ describe('transcriptText', () => {
     expect((await transcriptText(audiobook, across, { episode: 2, ms: 500 })).pages.at(-1)?.blocks).toEqual([
       'All slept. Boom',
     ])
+  })
+
+  it('counts the words of a piece without times of their own only once the piece is over', async () => {
+    const untimed = [
+      piece(1, said('It was quiet.', 0), { timed: false, startMs: 0, endMs: 20_000 }),
+      piece(1, said('The king is dead.', 20_000), { timed: false, startMs: 20_000, endMs: 40_000 }),
+    ]
+    const blocksAt = async (ms: number) =>
+      (await transcriptText(audiobook, untimed, { episode: 1, ms })).pages.flatMap((page) => page.blocks)
+    expect(await blocksAt(19_999)).toEqual([])
+    expect(await blocksAt(39_999)).toEqual(['It was quiet.'])
+    expect(await blocksAt(40_000)).toEqual(['It was quiet. The king is dead.'])
   })
 
   it('puts a sentence said across two minutes on the page it begins on', async () => {

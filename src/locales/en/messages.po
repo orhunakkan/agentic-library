@@ -3257,6 +3257,10 @@ msgstr "Couldn’t load your highlights."
 msgid "Couldn’t make the image. Try again."
 msgstr "Couldn’t make the image. Try again."
 
+#: src/client/features/player/PlayerAsk.tsx
+msgid "Couldn’t open Ask. Try again."
+msgstr "Couldn’t open Ask. Try again."
+
 #: src/client/features/ask/AskHistory.tsx
 msgid "Couldn’t open this conversation."
 msgstr "Couldn’t open this conversation."
@@ -4723,6 +4727,10 @@ msgstr "Folio can’t open addresses on a private network."
 #: src/client/features/account/account-messages.ts
 msgid "Folio can’t send more mail right now. Try again later."
 msgstr "Folio can’t send more mail right now. Try again later."
+
+#: src/client/features/player/PlayerAskSheet.tsx
+msgid "Folio can’t tell where you are in the paired ebook, as none of its chapters is matched to this audiobook. Match them, or transcribe the audiobook."
+msgstr "Folio can’t tell where you are in the paired ebook, as none of its chapters is matched to this audiobook. Match them, or transcribe the audiobook."
 
 #: src/client/features/ask-voice/voice-messages.ts
 msgid "Folio can’t use the microphone. Allow it in your browser’s site settings, then try again."
@@ -6346,6 +6354,10 @@ msgstr "Marks {matchedText} of {sentences, plural, one {# sentence} other {# sen
 #: src/client/features/book-details/ChapterMatches.tsx
 msgid "Match again"
 msgstr "Match again"
+
+#: src/client/features/player/PlayerAskSheet.tsx
+msgid "Match chapters"
+msgstr "Match chapters"
 
 #: src/client/features/book-details/ChapterMatches.tsx
 msgid "Matching again replaces your changes with the automatic matches."

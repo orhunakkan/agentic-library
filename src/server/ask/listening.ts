@@ -1,21 +1,26 @@
 import '@tanstack/react-start/server-only'
+import { type ChapterMap, sureMatches } from '~/shared/audiobooks/chapter-map'
 import {
+  CAUTION,
   estimatePlace,
   type ListeningAskState,
   type ListeningAt,
   type ListeningBasis,
   placeClock,
+  readLater,
 } from '~/shared/audiobooks/listening-place'
-import type { PairChapterMap } from '~/shared/content/private-book'
 import type { BookPage } from '~/shared/highlights/page-text'
+import { sentenceSpans } from '~/shared/read-aloud/sentences'
 import { privateBookSlug } from '../../shared/content/book-slug.ts'
 import { chapterMap } from '../audiobooks/pairing.ts'
 import { type AudiobookChapterRow, audiobookChapters } from '../audiobooks/store.ts'
+import { PIECE_MS } from '../audiobooks/transcribe.ts'
 import { transcriptView, transcriptWords } from '../audiobooks/transcripts.ts'
 import { openBook } from '../books/book.ts'
 import type { Db } from '../db.ts'
 import { signedInRead } from '../signed-in.ts'
 import { type AskBook, type AskTextBook, openAskBook } from './ask.ts'
+import type { BookText } from './book-text.ts'
 import { textUpTo, transcriptText } from './heard.ts'
 
 /** Where a listener is, with the book up to there and nothing later. */
@@ -34,7 +39,9 @@ export interface ListeningPlace {
 
 /** Why there is nothing to answer from at a place, with how much is transcribed while that is under way. */
 export type ListeningProblem =
-  | { problem: 'not_found' | 'too_early' | 'no_text' }
+  | { problem: 'not_found' | 'too_early' }
+  /** `paired`: there is an ebook, but none of its chapters is matched. */
+  | { problem: 'no_text'; paired: boolean }
   | { problem: 'transcribing'; done: number; pieces: number }
 
 /** The text and page a place comes to, from one of the bases. */
@@ -43,30 +50,74 @@ type Found = Pick<ListeningPlace, 'basis' | 'book' | 'pageIndex'>
 /** How long after a sentence began it still says where the listener is, when none after it was found in the ebook. */
 const SENTENCE_HOLDS_MS = 2 * 60_000
 
+/** The reader's pair at a place: the ebook Ask reads, its pages, and which of its chapters each audio chapter reads. */
+interface Pair {
+  ebook: AskTextBook
+  pages: readonly BookPage[]
+  map: ChapterMap
+}
+
+/** A book's text without the pages of `chapters`, which are still to be heard though they come earlier in print. */
+function without(text: BookText, chapters: ReadonlySet<number>): BookText {
+  if (!chapters.size) return text
+  const pages = text.pages.map((page) => (chapters.has(page.chapterIndex) ? { ...page, blocks: [] } : page))
+  return { ...text, pages }
+}
+
+const hasText = (text: BookText) => text.pages.some((page) => page.blocks.length > 0)
+
+/**
+ * Where what has been said of a clip ends in its page's text. A clip of a narrated EPUB may be a whole paragraph, so it
+ * gives its sentences begun by the share of its time heard, kept a little back as the narrator's pace varies.
+ */
+function clipHeardTo(pageText: string, clip: PlacedClip, placeMs: number, language: string): number {
+  const share = (placeMs - clip.startMs) / (clip.endMs - clip.startMs)
+  if (share >= 1) return clip.end
+  const begun = (clip.end - clip.start) * share * CAUTION
+  const sentences = sentenceSpans(pageText.slice(clip.start, clip.end), language)
+  const last = sentences.findLast(([start]) => start <= begun)
+  return clip.start + (last?.[1] ?? clip.end - clip.start)
+}
+
+interface PlacedClip {
+  ebookChapter: number
+  page: number
+  start: number
+  end: number
+  startMs: number
+  endMs: number
+}
+
 /**
  * The paired ebook up to the sentence being narrated, when one of the ebook's sentences began in the last two minutes
- * of this audio chapter.
+ * of this audio chapter. A sentence found in a transcript of OpenAI's counts once it must have begun: its words have no
+ * times but their piece's, so it may start as much later as a piece is long.
  */
 async function atSentence(
   db: Db,
   audiobookId: string,
-  ebook: AskTextBook,
-  pages: readonly BookPage[],
+  { ebook, pages, map }: Pair,
   chapter: AudiobookChapterRow,
-  ms: number,
+  at: ListeningAt,
 ): Promise<Found | null> {
-  const placeMs = chapter.startMs + ms
-  const [clip] = await db<{ ebookChapter: number; page: number; end: number }[]>`
-    select ebook_chapter as "ebookChapter", page, end_offset as "end" from user_book_overlay_clips
-    where book_id = ${audiobookId} and file_n = ${chapter.fileN} and ebook_chapter is not null
-      and start_ms between ${Math.max(chapter.startMs, placeMs - SENTENCE_HOLDS_MS)} and ${placeMs}
-    order by start_ms desc, seq desc limit 1`
+  const placeMs = chapter.startMs + at.ms
+  const [clip] = await db<PlacedClip[]>`
+    select c.ebook_chapter as "ebookChapter", c.page, c.start_offset as start, c.end_offset as "end",
+      c.start_ms as "startMs", c.end_ms as "endMs"
+    from user_book_overlay_clips c left join audio_transcripts t on t.book_id = c.book_id
+    where c.book_id = ${audiobookId} and c.file_n = ${chapter.fileN} and c.ebook_chapter is not null
+      and c.start_ms >= ${Math.max(chapter.startMs, placeMs - SENTENCE_HOLDS_MS)}
+      and c.start_ms + case when c.aligned and t.source = 'openai' then ${PIECE_MS.untimed}::int else 0 end < ${placeMs}
+    order by c.start_ms desc, c.seq desc limit 1`
   if (!clip) return null
+  const content = await ebook.textBook.content()
   const pageIndex = pages.findIndex((page) => page.chapterIndex === clip.ebookChapter && page.page === clip.page)
   const page = pages[pageIndex]
-  if (!page) return null
-  const text = textUpTo(ebook.text, pageIndex, page.text.slice(0, clip.end))
-  return { basis: 'sentence', book: { found: ebook.found, text }, pageIndex }
+  const html = content.kind === 'chapter' && content.chapters[clip.ebookChapter]?.pages[clip.page - 1]
+  if (!page || !html) return null
+  const heardTo = clipHeardTo(page.text, clip, placeMs, ebook.textBook.language)
+  const text = without(textUpTo(ebook.text, pageIndex, html, heardTo), readLater(map, at.episode))
+  return hasText(text) ? { basis: 'sentence', book: { found: ebook.found, text }, pageIndex } : null
 }
 
 /**
@@ -92,30 +143,41 @@ async function inTranscript(
     : 'silent'
 }
 
-/** The paired ebook up to the last page that ends before a cautious estimate of the place, from the chapters matched. */
+/**
+ * The paired ebook up to the last page that ends before a cautious estimate of the place, from the chapters matched.
+ * `fromClips`: the matches were made from sentence times, so one that its title doesn't give isn't the reader's.
+ */
 function byChapter(
-  ebook: AskTextBook,
-  pages: readonly BookPage[],
+  { ebook, pages, map }: Pair,
   chapters: readonly AudiobookChapterRow[],
-  { map, textChapters }: PairChapterMap,
+  fromClips: boolean,
   at: ListeningAt,
 ): Found | null {
-  const chars = textChapters.map(() => 0)
+  const chars = ebook.text.chapters.map(() => 0)
   const ends = pages.map(({ chapterIndex, text }) => {
     const end = (chars[chapterIndex] ?? 0) + text.length
     chars[chapterIndex] = end
     return end
   })
+  const sure = sureMatches(chapters, ebook.text.chapters, map, fromClips)
   const audio = chapters.map((chapter) => chapter.durationMs)
-  const place = estimatePlace(audio, map, chars, at)
+  const place = estimatePlace(audio, map, chars, at, sure)
   if (!place) return null
   const pageIndex = pages.findLastIndex(
     ({ chapterIndex }, i) =>
       chapterIndex < place.chapter || (chapterIndex === place.chapter && (ends[i] ?? 0) <= place.chars),
   )
   if (pageIndex < 0) return null
-  const text = { ...ebook.text, pages: ebook.text.pages.slice(0, pageIndex + 1) }
-  return { basis: 'chapter', book: { found: ebook.found, text }, pageIndex }
+  const heard = { ...ebook.text, pages: ebook.text.pages.slice(0, pageIndex + 1) }
+  const text = without(heard, readLater(map, at.episode))
+  return hasText(text) ? { basis: 'chapter', book: { found: ebook.found, text }, pageIndex } : null
+}
+
+/** Whether any of an audiobook's sentence times is placed in its ebook, as its chapter map was then made from them. */
+async function hasPlacedClips(db: Db, audiobookId: string): Promise<boolean> {
+  const clips = await db`
+    select 1 from user_book_overlay_clips where book_id = ${audiobookId} and ebook_chapter is not null limit 1`
+  return clips.length > 0
 }
 
 /**
@@ -137,15 +199,16 @@ export async function listeningPlace(
   const chapter = chapters.find(({ position }) => String(position) === episode)
   if (!chapter) return { problem: 'not_found' }
   const at = { episode: chapter.position, ms: Math.min(Math.max(0, Math.floor(positionMs)), chapter.durationMs) }
-  const pair = await chapterMap(db, userId, audiobookId)
-  const ebook = pair && (await openAskBook(db, userId, pair.ebookSlug))
-  const pages = ebook ? await ebook.textBook.pages() : []
+  const matched = await chapterMap(db, userId, audiobookId)
+  const ebook = matched && (await openAskBook(db, userId, matched.ebookSlug))
+  const pair: Pair | null = ebook && { ebook, pages: await ebook.textBook.pages(), map: matched.map }
 
-  const sentence = ebook && (await atSentence(db, audiobookId, ebook, pages, chapter, at.ms))
+  const sentence = pair && (await atSentence(db, audiobookId, pair, chapter, at))
   const heard = { id: audiobookId, language: audiobook.language, found: audiobook }
   const transcribed = sentence ?? (await inTranscript(db, heard, chapters, chapter, at))
   const silent = transcribed === 'silent'
-  const found = (silent ? null : transcribed) ?? (ebook && byChapter(ebook, pages, chapters, pair, at))
+  const found =
+    (silent ? null : transcribed) ?? (pair && byChapter(pair, chapters, await hasPlacedClips(db, audiobookId), at))
   if (found)
     return {
       ...found,
@@ -153,11 +216,11 @@ export async function listeningPlace(
       language: (found.basis !== 'transcript' && ebook ? ebook.textBook : audiobook).language,
       conversation: ebook ? ebook.found.slug : slug,
     }
-  if (ebook || silent) return { problem: 'too_early' }
+  if (silent || pair?.map.some((match) => match !== null)) return { problem: 'too_early' }
   const transcript = await transcriptView(db, userId, audiobookId)
   return transcript?.state === 'waiting'
     ? { problem: 'transcribing', done: transcript.done, pieces: transcript.pieces }
-    : { problem: 'no_text' }
+    : { problem: 'no_text', paired: pair !== null }
 }
 
 /**
@@ -175,6 +238,7 @@ export function listeningAskState(
       return { state: 'ready', basis, conversation, language }
     }
     if (place.problem === 'transcribing') return { state: 'transcribing', done: place.done, pieces: place.pieces }
+    if (place.problem === 'no_text') return { state: 'no_text', paired: place.paired }
     return { state: place.problem === 'not_found' ? 'unavailable' : place.problem }
   })
 }

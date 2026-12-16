@@ -95,12 +95,14 @@ export interface AskOptions {
   active?: boolean
   /** Sends a question; to the book's own Ask when not given. Read afresh for each question. */
   send?: (request: AskRequest, signal: AbortSignal) => Promise<AskResult>
+  /** The kept conversation to open first, when the account has it; the newest when not given. */
+  openId?: string | null
 }
 
 export function useAsk(
   bookSlug: string,
   position: PagePosition | null,
-  { signedIn = false, active = false, send }: AskOptions = {},
+  { signedIn = false, active = false, send, openId = null }: AskOptions = {},
 ) {
   const { setup, setSetup, refresh: refreshSetup } = useAskSetup(active, signedIn)
   const [keeper, setKeeper] = useState<ThreadKeeper | null>(null)
@@ -123,6 +125,8 @@ export function useAsk(
   /** Whether the player has the conversation, so this hook asks and keeps nothing until it is given back. */
   const lent = useRef(false)
   const [reopened, setReopened] = useState(0)
+  /** The conversation to open in the account rather than the newest: the one open where it was handed over from. */
+  const preferred = useRef(openId)
   /** The ids of the quiz results on their way to the account, so each is sent once at a time. */
   const savingResults = useRef(new Set<string>())
   /** The ids the account refused for good (its book or page is gone, or the id is taken): not sent again. */
@@ -146,20 +150,27 @@ export function useAsk(
         abort.current?.abort()
         await answering.current
         await opened.handOver()
+        return opened.view.id
       },
-      takeBack: () => setReopened((n) => n + 1),
+      takeBack: (id) => {
+        preferred.current = id
+        /** Whether conversations are kept may have changed meanwhile, so nothing moves until that is known again. */
+        setSetup(null)
+        refreshSetup()
+        setReopened((n) => n + 1)
+      },
     })
     return () => {
       /** An answer stopped as the hook goes is kept just after it, so what is unsaved is sent again then. */
-      leave(Promise.all([opened.close(), answering.current.then(() => opened.flush())]))
+      leave(Promise.all([opened.close(), answering.current.then(() => opened.flush())]), opened.view.id)
     }
-  }, [bookSlug, reopened])
+  }, [bookSlug, reopened, setSetup, refreshSetup])
 
   /** Keeps the conversation where the reader's setting says, once the setup has said. */
   const keeping = setup?.signedIn ? setup.keepAskHistory : null
   useEffect(() => {
     if (!keeper || keeping === null) return
-    if (keeping && keeper.view.keptIn === 'browser') void keeper.keepInAccount()
+    if (keeping && keeper.view.keptIn === 'browser') void keeper.keepInAccount(preferred.current)
     else if (!keeping && keeper.view.keptIn === 'account') keeper.keepInBrowser()
   }, [keeper, keeping])
 

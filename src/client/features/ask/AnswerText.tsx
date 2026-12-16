@@ -25,7 +25,9 @@ function CitationChip({ citation, onNavigate, onCite }: { citation: ThreadCitati
             href={citation.pageHref}
             preload={false}
             onClick={(event) => {
-              if (isPlainClick(event) && onCite?.(citation.pageHref)) event.preventDefault()
+              /** A click that opens a new tab leaves this page, and Ask, as they are. */
+              if (!isPlainClick(event)) return
+              if (onCite?.(citation.pageHref)) event.preventDefault()
               else onNavigate?.()
             }}
             data-testid="ask-citation"

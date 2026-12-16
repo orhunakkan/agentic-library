@@ -3,12 +3,12 @@ import { msg } from '@lingui/core/macro'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { useRouterState } from '@tanstack/react-router'
 import { X } from 'lucide-react'
-import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from 'react'
-import { AppLink } from '~/client/components/AppLink'
+import { type MouseEvent, type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from 'react'
+import { AppLink, isPlainClick } from '~/client/components/AppLink'
 import { AskPanel } from '~/client/features/ask/AskPanel'
 import { sendListeningQuestion } from '~/client/features/ask/ask-client'
 import { PROBLEM_MESSAGES } from '~/client/features/ask/ask-problems'
-import { claimThread } from '~/client/features/ask/thread-claims'
+import { claimThread, type ThreadClaim } from '~/client/features/ask/thread-claims'
 import { useAsk } from '~/client/features/ask/use-ask'
 import { useAskVoice } from '~/client/features/ask-voice/use-ask-voice'
 import { getListeningAsk } from '~/server/account-functions'
@@ -79,28 +79,28 @@ function useListeningAsk(audiobookId: string) {
   return { state, again }
 }
 
-/** Takes a conversation from a reader of the book open behind, while mounted; true once it has let go. */
-function useClaimed(conversation: string | null): boolean {
-  const [claimed, setClaimed] = useState<string | null>(null)
+/** Takes a conversation from a reader of the book open behind, while mounted; null until it has let go. */
+function useClaimed(conversation: string | null): ThreadClaim | null {
+  const [claimed, setClaimed] = useState<{ conversation: string; claim: ThreadClaim } | null>(null)
   useEffect(() => {
     if (conversation === null) return
     let live = true
     const claim = claimThread(conversation)
-    void claim.then(() => live && setClaimed(conversation))
+    void claim.then((claim) => live && setClaimed({ conversation, claim }))
     return () => {
       live = false
       setClaimed(null)
-      void claim.then((release) => release())
+      void claim.then(({ release }) => release())
     }
   }, [conversation])
-  return conversation !== null && claimed === conversation
+  return claimed !== null && claimed.conversation === conversation ? claimed.claim : null
 }
 
 function Body({ open, audiobookId, onClose }: Omit<PlayerAskSheetProps, 'opener'>) {
   const { state, again } = useListeningAsk(audiobookId)
   const claimed = useClaimed(state?.state === 'ready' ? state.conversation : null)
   if (state?.state === 'ready' && claimed)
-    return <ListeningPanel open={open} audiobookId={audiobookId} ready={state} onClose={onClose} />
+    return <ListeningPanel open={open} audiobookId={audiobookId} ready={state} openId={claimed.id} onClose={onClose} />
   return (
     <Frame onClose={onClose}>
       <NotReady state={state?.state === 'ready' ? null : state} onAgain={again} onClose={onClose} />
@@ -156,7 +156,8 @@ function NotReady({
   const { book, setExpanded } = usePlayer()
   const href = useRouterState({ select: (router) => router.location.href })
   /** The links may lead to the page already open behind, which changes no path, so they close the player themselves. */
-  const leave = () => {
+  const leave = (event: MouseEvent) => {
+    if (!isPlainClick(event)) return
     onClose()
     setExpanded(false)
   }
@@ -171,13 +172,26 @@ function NotReady({
       return (
         <>
           <p data-testid="player-ask-no-text">
-            <Trans>
-              Folio needs this audiobook’s words to answer. Pair it with your ebook of the same book, or transcribe it.
-            </Trans>
+            {state.paired ? (
+              <Trans>
+                Folio can’t tell where you are in the paired ebook, as none of its chapters is matched to this
+                audiobook. Match them, or transcribe the audiobook.
+              </Trans>
+            ) : (
+              <Trans>
+                Folio needs this audiobook’s words to answer. Pair it with your ebook of the same book, or transcribe
+                it.
+              </Trans>
+            )}
           </p>
           <p className="flex flex-wrap gap-3">
-            <AppLink href={`${book?.href}#pair-title`} onClick={leave} data-testid="player-ask-pair" className={action}>
-              {t`Pair an ebook`}
+            <AppLink
+              href={`${book?.href}${state.paired ? '?edit=chapters#chapter-map-edit' : '#pair-title'}`}
+              onClick={leave}
+              data-testid="player-ask-pair"
+              className={action}
+            >
+              {state.paired ? t`Match chapters` : t`Pair an ebook`}
             </AppLink>
             <AppLink
               href={`${book?.href}#transcript`}
@@ -249,11 +263,14 @@ function ListeningPanel({
   open,
   audiobookId,
   ready: { basis, conversation, language },
+  openId,
   onClose,
 }: {
   open: boolean
   audiobookId: string
   ready: Ready
+  /** The kept conversation the reader had open. */
+  openId: string | null
   onClose: () => void
 }) {
   const { t } = useLingui()
@@ -262,6 +279,7 @@ function ListeningPanel({
   const ask = useAsk(conversation, null, {
     signedIn: true,
     active: true,
+    openId,
     send: (request, signal) =>
       sendListeningQuestion(audiobookId, { episode: current?.id ?? '', positionMs }, request, signal),
   })

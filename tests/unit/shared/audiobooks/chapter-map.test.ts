@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { autoMap, parseChapterMap, textFor } from '~/shared/audiobooks/chapter-map'
+import { autoMap, parseChapterMap, sureMatches, textFor } from '~/shared/audiobooks/chapter-map'
 import { PART_MS } from '~/shared/audiobooks/limits'
 
 const MIN = 60_000
@@ -216,5 +216,31 @@ describe('textFor', () => {
     expect(textFor(map, 1)).toBeNull()
     expect(textFor(map, 3)).toBe(1)
     expect(textFor(map, 9)).toBeNull()
+  })
+})
+
+describe('sureMatches', () => {
+  const text = ['Contents', 'The Arrival', 'The Storm', 'After'].map((title) => ({ title, pageCount: 4 }))
+  const audioOf = (...titles: string[]) => titles.map((title) => ({ title, durationMs: 600_000 }))
+  const sure = (audio: ReturnType<typeof audioOf>, map = autoMap(audio, text), fromClips = false) =>
+    sureMatches(audio, text, map, fromClips)
+
+  it('is sure of chapters matched by title, and not of those shared out between them', () => {
+    expect(sure(audioOf('The Arrival', 'Side two', 'After'))).toEqual([true, false, true])
+    expect(sure(audioOf('One', 'Two', 'Three', 'Four'))).toEqual([false, false, false, false])
+  })
+
+  it('is sure of what the reader matched themselves, but not of what clips matched', () => {
+    const audio = audioOf('Side one', 'Side two')
+    const [first, second] = autoMap(audio, text)
+    const own = [(first as number) + 1, second as number]
+    expect(sure(audio, own)).toEqual([true, false])
+    expect(sure(audio, own, true)).toEqual([false, false])
+    expect(sure(audio, [null, null])).toEqual([false, false])
+  })
+
+  it('is never sure of the hours an audiobook without chapter marks is cut into', () => {
+    const hours = [1, 2].map((n) => ({ title: `Part ${n}`, durationMs: PART_MS }))
+    expect(sureMatches(hours, text, [1, 2])).toEqual([false, false])
   })
 })

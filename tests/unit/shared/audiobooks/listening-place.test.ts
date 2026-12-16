@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { estimatePlace, listenHref, parseListenHref, placeClock } from '~/shared/audiobooks/listening-place'
+import { autoMap, sureMatches } from '~/shared/audiobooks/chapter-map'
+import { estimatePlace, listenHref, parseListenHref, placeClock, readLater } from '~/shared/audiobooks/listening-place'
 
 const MINUTE = 60_000
 
@@ -15,10 +16,15 @@ describe('estimatePlace', () => {
     })
   })
 
-  it('counts two audio chapters in one text chapter as one reading of it', () => {
+  it('counts two audio chapters in one text chapter as one reading of it, wherever they are', () => {
     const audio = [10 * MINUTE, 30 * MINUTE]
     expect(estimatePlace(audio, [0, 0], [1000], { episode: 1, ms: 10 * MINUTE })).toEqual({ chapter: 0, chars: 225 })
     expect(estimatePlace(audio, [0, 0], [1000], { episode: 2, ms: 10 * MINUTE })).toEqual({ chapter: 0, chars: 450 })
+    const apart = [10 * MINUTE, 10 * MINUTE, 30 * MINUTE]
+    expect(estimatePlace(apart, [0, 1, 0], [1000, 500], { episode: 1, ms: 10 * MINUTE })).toEqual({
+      chapter: 0,
+      chars: 225,
+    })
   })
 
   it('spreads an audio chapter over the text chapters no other reads, and never past its share of them', () => {
@@ -35,21 +41,27 @@ describe('estimatePlace', () => {
     }
   })
 
-  it('stays at the last matched chapter through credits, and is null before the first match', () => {
-    const audio = [MINUTE, 10 * MINUTE, MINUTE]
-    const map = [null, 0, null]
-    expect(estimatePlace(audio, map, [1000], { episode: 1, ms: 30_000 })).toBeNull()
-    expect(estimatePlace(audio, map, [1000], { episode: 3, ms: 30_000 })).toEqual({ chapter: 0, chars: 900 })
+  it('counts an unmatched audio chapter as more of the one before it, which it may be', () => {
+    const audio = [10 * MINUTE, 10 * MINUTE, 10 * MINUTE]
+    const at = (episode: number, ms: number) => estimatePlace(audio, [0, null, 1], [1000, 1000], { episode, ms })
+    expect(at(1, 10 * MINUTE)).toEqual({ chapter: 0, chars: 450 })
+    expect(at(2, 10 * MINUTE)).toEqual({ chapter: 0, chars: 450 })
+    expect(at(3, 0)).toEqual({ chapter: 1, chars: 0 })
   })
 
-  it('leaves out the later part of a chapter whose reading an unmatched audio chapter interrupts', () => {
-    const audio = [10 * MINUTE, MINUTE, 10 * MINUTE]
-    expect(estimatePlace(audio, [0, null, 0], [1000], { episode: 2, ms: 30_000 })).toEqual({ chapter: 0, chars: 450 })
+  it('is null before the first match, as in opening credits', () => {
+    expect(estimatePlace([MINUTE, MINUTE], [null, 0], [1000], { episode: 1, ms: 30_000 })).toBeNull()
+    expect(estimatePlace([MINUTE], [null], [1000], { episode: 1, ms: 30_000 })).toBeNull()
   })
 
-  it('starts at the matched chapter itself when one after it was matched before', () => {
-    const audio = [10 * MINUTE, 10 * MINUTE]
-    expect(estimatePlace(audio, [2, 1], [500, 1000, 500], { episode: 2, ms: 5 * MINUTE })).toEqual({
+  it('counts none of an ebook chapter that only a later audio chapter reads', () => {
+    const audio = [10 * MINUTE, 10 * MINUTE, 10 * MINUTE]
+    const textChars = [500, 1000, 2000]
+    expect(estimatePlace(audio, [0, 2, 1], textChars, { episode: 2, ms: 5 * MINUTE })).toEqual({
+      chapter: 2,
+      chars: 900,
+    })
+    expect(estimatePlace(audio, [0, 2, 1], textChars, { episode: 3, ms: 5 * MINUTE })).toEqual({
       chapter: 1,
       chars: 450,
     })
@@ -65,6 +77,54 @@ describe('estimatePlace', () => {
   it('is null for an audio chapter the book doesn’t have', () => {
     expect(estimatePlace([MINUTE], [0], [1000], { episode: 2, ms: 0 })).toBeNull()
     expect(estimatePlace([MINUTE], [0], [1000], { episode: 0, ms: 0 })).toBeNull()
+  })
+
+  it('shares the text out by time where matches are only guesses, up to the next that is sure', () => {
+    const audio = [60, 60, 60, 60].map((minutes) => minutes * MINUTE)
+    const textChars = [1000, 1000, 1000, 1000]
+    const map = [0, 1, 1, 3]
+    const sure = [false, false, false, true]
+    expect(estimatePlace(audio, map, textChars, { episode: 2, ms: 0 }, sure)).toEqual({ chapter: 0, chars: 600 })
+    expect(estimatePlace(audio, map, textChars, { episode: 4, ms: 0 }, sure)).toEqual({ chapter: 2, chars: 0 })
+  })
+
+  it('never passes the listener in a book read evenly, however its chapters were guessed', () => {
+    /** A fixed sequence, so a failure is the same each run. */
+    let seed = 7
+    const random = (low: number, high: number) => {
+      seed = (seed * 48_271) % 2_147_483_647
+      return low + (seed % (high - low + 1))
+    }
+    for (let book = 0; book < 300; book++) {
+      const pageCounts = Array.from({ length: random(2, 25) }, () => random(1, 60))
+      const textChars = pageCounts.map((pages) => pages * 1000)
+      const total = textChars.reduce((n, chars) => n + chars, 0)
+      const hours = random(2, 15)
+      const parts = random(0, 1) === 0
+      const lengths = Array.from({ length: hours }, (_, i) =>
+        i === hours - 1 ? random(5, 60) * MINUTE : parts ? 60 * MINUTE : random(5, 90) * MINUTE,
+      )
+      const audio = lengths.map((durationMs, i) => ({ title: parts ? `Part ${i + 1}` : `Disc side ${i}x`, durationMs }))
+      const text = pageCounts.map((pageCount, i) => ({ title: `Of the ${i}th matter`, pageCount }))
+      const map = autoMap(audio, text)
+      const time = lengths.reduce((n, ms) => n + ms, 0)
+      for (const [i, length] of lengths.entries())
+        for (const ms of [0, length / 3, length]) {
+          const place = estimatePlace(lengths, map, textChars, { episode: i + 1, ms }, sureMatches(audio, text, map))
+          if (!place) continue
+          const given = textChars.slice(0, place.chapter).reduce((n, chars) => n + chars, 0) + place.chars
+          const heard = (total * (lengths.slice(0, i).reduce((n, l) => n + l, 0) + ms)) / time
+          expect(given, `book ${book}, part ${i + 1} at ${ms}`).toBeLessThanOrEqual(heard)
+        }
+    }
+  })
+})
+
+describe('readLater', () => {
+  it('names the ebook chapters that only later audio chapters read', () => {
+    expect(readLater([1, 0], 1)).toEqual(new Set([0]))
+    expect(readLater([1, 0], 2)).toEqual(new Set())
+    expect(readLater([0, 2, 1, 2, null], 2)).toEqual(new Set([1]))
   })
 })
 

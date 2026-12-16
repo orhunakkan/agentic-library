@@ -238,7 +238,7 @@ describe('the book while Ask is open', () => {
 describe('Ask when there is nothing to answer from', () => {
   it('says how to get the audiobook’s words, sending nothing', async () => {
     const router = await listening({ sheet: true })
-    server.getListeningAsk.mockResolvedValue({ state: 'no_text' })
+    server.getListeningAsk.mockResolvedValue({ state: 'no_text', paired: false })
     await openAsk()
     await expect
       .element(drawer.getByTestId('player-ask-no-text'))
@@ -252,6 +252,16 @@ describe('Ask when there is nothing to answer from', () => {
     await expect.poll(() => router.state.location.href).toBe(`/account/books/${BOOK_ID}#transcript`)
     await expect.element(page.getByTestId('player-sheet')).not.toBeInTheDocument()
     expect(asked).toEqual([])
+  })
+
+  it('leads to matching the chapters of an ebook that has none matched', async () => {
+    await listening()
+    server.getListeningAsk.mockResolvedValue({ state: 'no_text', paired: true })
+    await openAsk()
+    await expect.element(drawer.getByTestId('player-ask-no-text')).toMatchTextContent('none of its chapters is matched')
+    await expect
+      .element(drawer.getByRole('link', { name: 'Match chapters' }))
+      .toHaveAttribute('href', `/account/books/${BOOK_ID}?edit=chapters#chapter-map-edit`)
   })
 
   it('says how far a transcript has got, and to listen further when it’s too early', async () => {
@@ -312,6 +322,35 @@ describe('following a citation from the player', () => {
     await expect.poll(() => router.state.location.pathname).toBe(`/read/${EBOOK}/one`)
     await closed()
     await expect.element(page.getByTestId('player-sheet')).not.toBeInTheDocument()
+  })
+})
+
+describe('leaving for another page', () => {
+  it('closes Ask and the sheet when a link of the panel leads away', async () => {
+    const router = await listening({ sheet: true })
+    await openReady()
+    await drawer.getByTestId('ask-model').click()
+    await expect.poll(() => router.state.location.pathname).toBe('/account/api-keys')
+    await closed()
+    await expect.element(page.getByTestId('player-sheet')).not.toBeInTheDocument()
+  })
+
+  it('stays as it is when a citation is opened in a new tab', async () => {
+    answers = [
+      { type: 'text', text: 'It was said.' },
+      { type: 'citation', pageHref: `/read/${EBOOK}/one`, label: 'Ch. 1 · p. 1', citedText: 'x' },
+      { type: 'done', stop: 'end_turn' },
+    ]
+    await listening()
+    await openReady()
+    await userEvent.keyboard('Who?{Enter}')
+    const cited = drawer.getByRole('link', { name: 'Source: Ch. 1 · p. 1' })
+    await expect.element(cited).toBeVisible()
+    /** The browser's own new tab is stopped, as a test has nothing to open one for. */
+    cited.element().addEventListener('click', (event) => event.preventDefault(), { capture: true, once: true })
+    cited.element().dispatchEvent(new MouseEvent('click', { ctrlKey: true, bubbles: true, cancelable: true }))
+    await expect.element(drawer).toBeVisible()
+    expect(player.playing).toBe(false)
   })
 })
 
@@ -385,10 +424,11 @@ describe('a reader of the ebook open behind the player', () => {
           wholeBook: false,
           turns: [{ role: 'user', text: 'Asked while reading', citations: [], at: 1 }],
         })
+        return null
       },
       takeBack: () => order.push(`back with ${loadThread(localStorage, EBOOK).turns.length}`),
     })
-    onTestFinished(() => leave(Promise.resolve()))
+    onTestFinished(() => leave(Promise.resolve(), null))
     await listening()
     await openReady()
     await expect.element(drawer.getByText('You asked: Asked while reading')).toBeVisible()
@@ -424,7 +464,8 @@ describe('how Ask looks in the player', () => {
   })
 
   const STATES: [string, ListeningAskState][] = [
-    ['no text', { state: 'no_text' }],
+    ['no text', { state: 'no_text', paired: false }],
+    ['an ebook with no chapter matched', { state: 'no_text', paired: true }],
     ['a transcript under way', { state: 'transcribing', done: 1, pieces: 12 }],
     ['too early', { state: 'too_early' }],
     ['signed out', { state: 'signed_out' }],

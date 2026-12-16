@@ -1,3 +1,4 @@
+import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import { useRouterState } from '@tanstack/react-router'
 import { MessagesSquare } from 'lucide-react'
@@ -25,10 +26,13 @@ export function useOwnAudiobook(): string | null {
 export function PlayerAskButton({
   variant,
   className,
+  loading,
   onOpen,
 }: {
   variant: 'dock' | 'sheet'
   className?: string
+  /** Pressed, with the drawer still on its way. */
+  loading: boolean
   onOpen: (button: HTMLButtonElement) => void
 }) {
   const { t } = useLingui()
@@ -46,9 +50,10 @@ export function PlayerAskButton({
       aria-label={label}
       aria-disabled={online ? undefined : true}
       aria-haspopup="dialog"
+      aria-busy={loading || undefined}
       title={why ?? (dock ? label : undefined)}
       data-testid="player-ask"
-      className={cn(dock ? dockButton : pill, disabledLook, className)}
+      className={cn(dock ? dockButton : pill, disabledLook, loading && 'animate-pulse', className)}
     >
       <MessagesSquare className={dock ? 'size-5' : 'size-4'} aria-hidden />
       {!dock && t`Ask`}
@@ -89,45 +94,57 @@ function usePausedWhile(open: boolean) {
   }, [playing])
 }
 
-/**
- * Ask in the audiobook player: it holds the book still, and loads the panel the first time it opens, so pages that
- * only play audio don't carry it. It closes when the reader goes to another page from it.
- */
-export function PlayerAsk({
-  open,
-  opener,
-  onClose,
-}: {
-  open: boolean
-  opener: RefObject<HTMLButtonElement | null>
-  onClose: () => void
-}) {
-  const { t } = useLingui()
-  const toast = useToast()
-  const { setExpanded } = usePlayer()
-  const audiobookId = useOwnAudiobook()
-  const pathname = useRouterState({ select: (state) => state.location.pathname })
-  const [Sheet, setSheet] = useState<ComponentType<PlayerAskSheetProps> | null>(null)
-  const latest = useRef({ t, toast, onClose, open })
-  latest.current = { t, toast, onClose, open }
-  usePausedWhile(open)
+export type AskSheet = ComponentType<PlayerAskSheetProps>
 
-  const wanted = open && !Sheet
+/**
+ * The drawer, loaded the first time it is `wanted`, so pages that only play audio don't carry Ask's panel; null until
+ * it is here. When it can't be loaded, it says so and calls `onFailed`.
+ */
+export function useAskSheet(wanted: boolean, onFailed: () => void): AskSheet | null {
+  const { i18n } = useLingui()
+  const toast = useToast()
+  const [Sheet, setSheet] = useState<AskSheet | null>(null)
+  const latest = useRef({ i18n, toast, onFailed })
+  latest.current = { i18n, toast, onFailed }
+  const missing = wanted && !Sheet
   useEffect(() => {
-    if (!wanted) return
+    if (!missing) return
     let live = true
     import('./PlayerAskSheet')
       .then((module) => live && setSheet(() => module.PlayerAskSheet))
       .catch(() => {
         if (!live) return
-        const { t, toast, onClose } = latest.current
-        toast(t`Couldn’t open Ask. Try again.`)
-        onClose()
+        latest.current.toast(latest.current.i18n._(msg`Couldn’t open Ask. Try again.`))
+        latest.current.onFailed()
       })
     return () => {
       live = false
     }
-  }, [wanted])
+  }, [missing])
+  return Sheet
+}
+
+/**
+ * Ask in the audiobook player, which holds the book still while it is open. It closes when the reader goes to another
+ * page from it.
+ */
+export function PlayerAsk({
+  Sheet,
+  open,
+  opener,
+  onClose,
+}: {
+  Sheet: AskSheet | null
+  open: boolean
+  opener: RefObject<HTMLButtonElement | null>
+  onClose: () => void
+}) {
+  const { setExpanded } = usePlayer()
+  const audiobookId = useOwnAudiobook()
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const latest = useRef({ onClose, open })
+  latest.current = { onClose, open }
+  usePausedWhile(open)
 
   const opened = useRef(pathname)
   useEffect(() => {
