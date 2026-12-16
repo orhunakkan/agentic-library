@@ -180,7 +180,10 @@ async function changeSummary(
   }
   if (intent === 'dismiss-shelves')
     return (await dismissShelves(db, userId, id)) ? 'status=shelves-dismissed' : 'error=missing'
-  if (!(await requestSummary(db, userId, id))) return 'error=missing'
+  if (!(await readerAiTarget(db, userId))) return 'error=no_key'
+  const asked = await requestSummary(db, userId, id)
+  if (asked === 'missing') return 'error=missing'
+  if (asked === 'summarised') return 'status=summarised'
   scheduleSummary(userId, id)
   return 'status=summarising'
 }

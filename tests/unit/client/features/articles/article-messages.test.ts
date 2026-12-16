@@ -158,6 +158,7 @@ describe('the inbox and the archive', () => {
       'summary-on': 'New articles you save will be summarised.',
       'summary-off': 'New articles are no longer summarised. The summaries you have stay.',
       summarising: 'Your model is summarising the article. Open this page again in a moment to read it.',
+      summarised: 'This article has its summary already.',
       shelved: 'Added to the shelf.',
       'shelves-dismissed': 'Suggestions dismissed.',
     })

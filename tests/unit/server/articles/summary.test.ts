@@ -78,6 +78,13 @@ describe('articleText', () => {
     expect(articleText(['one', 'two', 'three'], 100)).toBe('one\n\ntwo\n\nthree')
   })
 
+  it('fills the room with part of a long paragraph, such as a list, when little comes before it', () => {
+    const text = articleText(['Intro.', 'word '.repeat(50).trim(), 'End.'], 60)
+    expect(text).toMatch(/^Intro\.\n\nword .*word…$/)
+    expect(text.length).toBeLessThanOrEqual(60)
+    expect(text.length).toBeGreaterThan(45)
+  })
+
   it('cuts inside the first paragraph when it alone is too long', () => {
     const text = articleText(['word '.repeat(50).trim()], 52)
     expect(text.length).toBeLessThanOrEqual(52)

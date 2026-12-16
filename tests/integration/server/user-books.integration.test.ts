@@ -161,6 +161,24 @@ describe('importing', () => {
     expect(await finished(user.id)).toMatchObject({ summary_state: null })
   })
 
+  it('waits for a change of the summaries setting under way, so an article finished after it follows it', async () => {
+    const user = await newUser('changer')
+    await raw`update users set summarise_articles = true where id = ${user.id}`
+    const start = await startImport(db(), user.id, { ...META, chapterCount: 1 }, new Date(), DEFAULT_LIMITS, {
+      url: 'https://a.test/racing',
+    })
+    if (!start.ok) throw new Error('could not start')
+    await storeChapter(db(), user.id, start.id, 0, { title: 'One', pages: ['<p>one</p>'] }, DEFAULT_LIMITS)
+    let finishing: Promise<unknown> = Promise.resolve()
+    await raw.begin(async (tx) => {
+      await tx`update users set summarise_articles = false where id = ${user.id}`
+      finishing = finishImport(db(), user.id, start.id, null)
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    })
+    expect(await finishing).toBe('ok')
+    expect(await raw`select summary_state from user_books where id = ${start.id}`).toEqual([{ summary_state: null }])
+  })
+
   it('stores the series and number a start carries, and lists them with the book', async () => {
     const user = await newUser('reader')
     const details = { ...NO_DETAILS, series: 'The Expanse', seriesNumber: 2 }

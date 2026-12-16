@@ -324,7 +324,7 @@ describe('ArticlesPage: the article summaries setting', () => {
   it('offers to turn it on, naming the model and where the text goes', async () => {
     await mountPage([NEW], { summary: OFF })
     await expect.element(setting).toBeVisible()
-    expect(setting.element().textContent).toMatch(/^Claude Sonnet 5\.5 writes a short summary/)
+    expect(setting.element().textContent).toMatch(/^Your Ask model, now Claude Sonnet 5\.5, writes a short summary/)
     expect(setting.element().textContent).toContain('names of your shelves go to Anthropic on your own API key')
     await expect.element(page.getByTestId('articles-summary-on')).toBeEnabled()
     expect(posted()).toEqual({ intent: 'summary-on' })
@@ -341,7 +341,8 @@ describe('ArticlesPage: the article summaries setting', () => {
   it('names the reader’s own endpoint’s model, even one named as a listed model', async () => {
     await mountPage([NEW], { summary: { on: false, answers: { provider: 'compatible', model: 'claude-sonnet-5-5' } } })
     await expect.element(setting).toBeVisible()
-    expect(setting.element().textContent).toMatch(/^claude-sonnet-5-5 writes/)
+    expect(setting.element().textContent).toMatch(/^Your Ask model, now claude-sonnet-5-5, writes/)
+    expect(setting.element().textContent).toContain('If you change your Ask model')
     expect(setting.element().textContent).toContain('go to your own endpoint')
     expect(setting.element().textContent).not.toContain('Anthropic')
   })
@@ -372,6 +373,7 @@ describe('ArticlesPage: the article summaries setting', () => {
       'articles-done',
       'Your model is summarising the article. Open this page again in a moment to read it.',
     ],
+    ['summarised', 'articles-done', 'This article has its summary already.'],
     ['shelved', 'articles-done', 'Added to the shelf.'],
     ['shelves-dismissed', 'articles-done', 'Suggestions dismissed.'],
     ['no_key', 'articles-notice', 'Add an API key for your model, or your own endpoint, to summarise articles.'],
@@ -413,7 +415,7 @@ describe('ArticlesPage: an article’s summary', () => {
   })
 
   it.each([
-    ['failed', 'Your model couldn’t summarise this article.'],
+    ['failed', 'Your model couldn’t summarise this article. Check its key or endpoint on API keys, then try again.'],
     ['no_key', 'Not summarised: there was no API key or endpoint for your model.'],
     ['limited', 'Not summarised: too many articles were summarised in the last hour. Try again later.'],
   ] as const)(

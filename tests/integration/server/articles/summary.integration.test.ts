@@ -198,6 +198,20 @@ describe('runSummary', () => {
     expect((await audits(user.id)).map((row) => row.detail.error)).toEqual(['failed', 'failed'])
   })
 
+  it('keeps a summary that was paid for when the audit can’t be written, so it isn’t asked for again', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const user = await reader()
+    const id = await savedArticle(user.id)
+    const { fetch } = counting()
+    await raw`alter table audit_events add constraint test_no_tokens check (not (detail ? 'inputTokens'))`
+    try {
+      expect(await runSummary(db(), user.id, id, { fetch })).toBe('summarised')
+    } finally {
+      await raw`alter table audit_events drop constraint test_no_tokens`
+    }
+    expect(await rowOf(id)).toMatchObject({ summary: 'Stub summary of “A long read”.', summary_state: null })
+  })
+
   it('summarises no book, and no other reader’s article', async () => {
     const user = await reader()
     const other = await reader()
@@ -221,6 +235,36 @@ describe('scheduleSummary', () => {
     expect(await rowOf(id)).toMatchObject({ summary: null })
     await summariesSettled()
     expect(await rowOf(id)).toMatchObject({ summary_model: 'stub-llama', suggested_shelves: ['Stub shelf'] })
+  })
+})
+
+describe('scheduleSummary for several articles', () => {
+  it('writes one reader’s one after another, each held only on its turn, past one that breaks', async () => {
+    config.aiEndpointPrivate = true
+    const user = await reader({ key: null })
+    await saveEndpoint(db(), user.id, { baseUrl: stub.base, model: 'stub-llama', contextTokens: 8_000 })
+    await setAiModel(db(), user.id, 'compatible')
+    const ids = [
+      await savedArticle(user.id, 'One'),
+      await savedArticle(user.id, 'Two'),
+      await savedArticle(user.id, 'Three'),
+    ]
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await raw`update user_book_chapters set pages = '[]'::jsonb where book_id = ${ids[0] as string}`
+    for (const id of ids) scheduleSummary(user.id, id)
+    let most = 0
+    let waiting = 3
+    while (waiting > 0) {
+      const [row] = await raw<{ held: number; waiting: number }[]>`
+        select count(summary_leased_until)::int as held, count(*)::int as waiting
+        from user_books where summary_state = 'pending'`
+      most = Math.max(most, row?.held ?? 0)
+      waiting = row?.waiting ?? 0
+    }
+    expect(most).toBe(1)
+    await summariesSettled()
+    const rows = await raw<{ summary: string | null }[]>`select summary from user_books order by created_at`
+    expect(rows.map((row) => row.summary)).toEqual([null, 'Stub summary of “Two”.', 'Stub summary of “Three”.'])
   })
 })
 

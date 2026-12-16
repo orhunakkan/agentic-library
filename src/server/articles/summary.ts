@@ -20,7 +20,6 @@ import { CHARS_PER_TOKEN, cut } from '../ask/context.ts'
 import { parseStudyAnswer } from '../ask/study-json.ts'
 import { openTextBook } from '../books/book.ts'
 import { getDb, type Pool } from '../db.ts'
-import { afterAnswer } from '../mail/mail.ts'
 import { take } from '../quota.ts'
 import { logError } from '../redact.ts'
 import { listShelves } from '../shelves/store.ts'
@@ -98,13 +97,17 @@ export function parseSummary(value: unknown, shelves: readonly ShelfChoice[]): P
   return { summary: cutSummary(summary), shelves: [...suggested.values()].slice(0, SHELVES_MAX) }
 }
 
-/** As many of an article's paragraphs, from its start, as fit in `max` characters; or part of the first, if it alone doesn't. */
+/**
+ * As many of an article's paragraphs, from its start, as fit in `max` characters. When they fill less than half of it,
+ * as before a long list, which is one paragraph here, part of the next one fills the rest.
+ */
 export function articleText(paragraphs: readonly string[], max: number): string {
   let text = ''
   for (const paragraph of paragraphs) {
-    const longer = text ? `${text}\n\n${paragraph}` : paragraph
-    if (longer.length > max) return text || cut(paragraph, max - 1)
-    text = longer
+    const before = text ? `${text}\n\n` : ''
+    if (before.length + paragraph.length > max)
+      return text.length >= max / 2 ? text : before + cut(paragraph, max - before.length - 1)
+    text = before + paragraph
   }
   return text
 }
@@ -222,34 +225,50 @@ export async function runSummary(
     logError('article summary', error)
     return { error: 'failed', inputTokens: 0, outputTokens: 0 }
   })
-  const spent = { inputTokens: result.inputTokens, outputTokens: result.outputTokens }
+  const { inputTokens, outputTokens } = result
+  /** The outcome is stored before the audit, and whether or not that can be written: the reader has paid for it. */
+  const settle = (outcome: object) =>
+    taken.settle(outcome).catch((error: unknown) => logError('article summary audit', error))
   if ('error' in result) {
-    await taken.settle({ error: result.error, ...spent })
-    return stop('failed')
+    await stop('failed')
+    await settle({ error: result.error, inputTokens, outputTokens })
+    return 'failed'
   }
-  await taken.settle(spent)
   await db`
     update user_books
     set summary = ${result.summary}, summary_model = ${model}, suggested_shelves = ${result.shelves}::text[],
       summary_state = null, summary_leased_until = null
     where ${mine}`
+  await settle({ inputTokens, outputTokens })
   return 'summarised'
 }
 
 /**
- * Summaries being written after the answer, so tests can wait for them. Two processes: safe, as it only tracks this
- * process's own work; the lease each run takes in Postgres keeps two processes from writing one article's summary twice.
+ * Each reader's summaries to be written by this process, as the promise of their last one. They are written one after
+ * another, so a batch of articles saved together doesn't crowd a small model of the reader's own, or their key's rate
+ * limit. Two processes: safe, as the lease each run takes in Postgres keeps two from writing one article's summary; a
+ * reader whose saves reach both has one written by each at a time.
  */
-const summaryWork = afterAnswer('article summary')
+const queues = new Map<number, Promise<void>>()
 
-export const summariesSettled = summaryWork.settled
+/** Resolves once every summary scheduled so far is written, so tests can wait for them. */
+export async function summariesSettled(): Promise<void> {
+  await Promise.all(queues.values())
+}
 
 /**
- * Writes an article's summary in this process, after the answer has gone, when it is waiting for one; otherwise it does
- * nothing, so it can be called for any book, and again for the same one. Errors are logged, never thrown to the caller.
+ * Writes an article's summary in this process, after the answer has gone and the reader's earlier ones are done, when
+ * it is waiting for one by then; otherwise it does nothing, so it can be called for any book, and again for the same
+ * one. Errors are logged, never thrown to the caller.
  */
 export function scheduleSummary(userId: number, bookId: string): void {
-  summaryWork.start(async () => {
-    await runSummary(getDb(), userId, bookId)
-  })
+  const turn = (queues.get(userId) ?? Promise.resolve())
+    .then(async () => {
+      await runSummary(getDb(), userId, bookId)
+    })
+    .catch((error: unknown) => logError('article summary', error))
+    .finally(() => {
+      if (queues.get(userId) === turn) queues.delete(userId)
+    })
+  queues.set(userId, turn)
 }

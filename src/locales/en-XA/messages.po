@@ -745,10 +745,6 @@ msgstr ""
 msgid "{model} at <0>{baseUrl}</0> · {contextTokens, plural, one {# token} other {# tokens}} · no key · {voices, plural, one {reads aloud with {speechModel}, {voiceCount} voice} other {reads aloud with {speechModel}, {voiceCount} voices}}"
 msgstr ""
 
-#: src/client/features/articles/SummarySetting.tsx
-msgid "{model} writes a short summary of each article you save, and suggests shelves for it. The article’s text and the names of your shelves go to your own endpoint. Nothing is put on a shelf until you press it."
-msgstr ""
-
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "{more, plural, one {{days}-day streak. Read # more minute today to keep it.} other {{days}-day streak. Read # more minutes today to keep it.}}"
 msgstr ""
@@ -767,10 +763,6 @@ msgstr ""
 
 #: src/client/features/lookup/LookupCard.tsx
 msgid "{name} rejected your key. Check it on the <0>API keys page</0>."
-msgstr ""
-
-#: src/client/features/articles/SummarySetting.tsx
-msgid "{name} writes a short summary of each article you save, and suggests shelves for it. The article’s text and the names of your shelves go to {maker} on your own API key, and they bill you for it. Nothing is put on a shelf until you press it."
 msgstr ""
 
 #: src/client/features/book-details/book-facts.ts
@@ -10207,6 +10199,10 @@ msgid "They are signed out everywhere. You’ll see the new password once."
 msgstr ""
 
 #: src/client/features/articles/article-messages.ts
+msgid "This article has its summary already."
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
 msgid "This article has more text than an article can hold."
 msgstr ""
 
@@ -12023,6 +12019,14 @@ msgstr ""
 msgid "Your answer"
 msgstr ""
 
+#: src/client/features/articles/SummarySetting.tsx
+msgid "Your Ask model, now {model}, writes a short summary of each article you save, and suggests shelves for it. The article’s text and the names of your shelves go to your own endpoint. If you change your Ask model, they go to the new one. Nothing is put on a shelf until you press it."
+msgstr ""
+
+#: src/client/features/articles/SummarySetting.tsx
+msgid "Your Ask model, now {name}, writes a short summary of each article you save, and suggests shelves for it. The article’s text and the names of your shelves go to {maker} on your own API key, and they bill you for it. If you change your Ask model, they go to the new one. Nothing is put on a shelf until you press it."
+msgstr ""
+
 #: src/client/features/audiobook-import/audiobook-problems.ts
 msgid "Your audiobooks would go over {most}. Delete one to make room."
 msgstr ""
@@ -12285,7 +12289,7 @@ msgid "Your model couldn’t answer that question."
 msgstr ""
 
 #: src/client/features/articles/article-messages.ts
-msgid "Your model couldn’t summarise this article."
+msgid "Your model couldn’t summarise this article. Check its key or endpoint on API keys, then try again."
 msgstr ""
 
 #: src/client/features/notes/NoteAi.tsx

@@ -59,8 +59,16 @@ export function offeredShelves(
   })
 }
 
-/** Starts again the reader's summaries that are waiting with no run holding them, as a restart leaves them. */
+/**
+ * Starts again the reader's summaries that are waiting with no run holding them, as a restart leaves them. With the
+ * setting off, one whose run died is left as failed instead, so nothing is sent the reader may no longer want sent; one
+ * never begun was asked for by hand, as turning the setting off stops the others.
+ */
 export async function resumeSummaries(db: Db, userId: number): Promise<void> {
+  await db`
+    update user_books set summary_state = 'failed', summary_leased_until = null
+    where user_id = ${userId} and summary_state = 'pending' and summary_leased_until < now()
+      and not (select summarise_articles from users where id = ${userId})`
   const rows = await db<{ id: string }[]>`
     select id from user_books
     where user_id = ${userId} and summary_state = 'pending'

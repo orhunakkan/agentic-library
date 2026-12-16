@@ -216,6 +216,9 @@ export async function finishImport(
   ip: string | null,
 ): Promise<FinishResult> {
   return pool.begin(async (tx): Promise<FinishResult> => {
+    /** Held to the end, so turning summaries off waits for this article and then finds it waiting, or is seen here. */
+    const [reader] = await tx<{ summarise_articles: boolean }[]>`
+      select summarise_articles from users where id = ${userId} for share`
     const [book] = await tx<
       { chapter_count: number; html_bytes: string; image_count: number | null; article_url: string | null }[]
     >`
@@ -249,7 +252,7 @@ export async function finishImport(
       await tx`
         update user_books
         set status = 'ready', ready_at = now(), article_words = ${words}, summary_leased_until = null,
-          summary_state = (select case when summarise_articles then 'pending' end from users where id = ${userId})
+          summary_state = ${reader?.summarise_articles ? 'pending' : null}
         where id = ${bookId}`
       await recordEvent(tx, 'article.saved', { userId, ip, detail: { id: bookId, pictures: book.image_count ?? 0 } })
       /** A saved newsletter leaves the waiting mail once, whichever device saved it. */
@@ -372,17 +375,23 @@ export async function setArchived(db: Db, userId: number, bookId: string, archiv
 }
 
 /**
- * Leaves the reader's ready article waiting for a summary; false when they have no such article. One that has a summary,
- * or is waiting for one already, stays as it is, so a button pressed twice asks the model once.
+ * Leaves the reader's ready article waiting for a summary, unless it has one. One waiting already stays as it is, so a
+ * button pressed twice asks the model once.
  */
-export async function requestSummary(db: Db, userId: number, bookId: string): Promise<boolean> {
+export async function requestSummary(
+  db: Db,
+  userId: number,
+  bookId: string,
+): Promise<'waiting' | 'summarised' | 'missing'> {
   const mine = db`id = ${bookId} and user_id = ${userId} and status = 'ready' and article_url is not null`
   const asked = await db`
     update user_books set summary_state = 'pending', summary_leased_until = null
     where ${mine} and summary is null and summary_state is distinct from 'pending'`
-  if (asked.count > 0) return true
-  const [article] = await db`select 1 from user_books where ${mine}`
-  return article !== undefined
+  if (asked.count > 0) return 'waiting'
+  const [article] = await db<{ summarised: boolean }[]>`
+    select summary is not null as summarised from user_books where ${mine}`
+  if (!article) return 'missing'
+  return article.summarised ? 'summarised' : 'waiting'
 }
 
 /** The address of each of the reader's saved articles among `ids`, by book id; a book or someone else's is left out. */

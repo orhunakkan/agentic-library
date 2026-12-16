@@ -203,6 +203,7 @@ export const DONE_TEXT = {
   'summary-on': msg`New articles you save will be summarised.`,
   'summary-off': msg`New articles are no longer summarised. The summaries you have stay.`,
   summarising: msg`Your model is summarising the article. Open this page again in a moment to read it.`,
+  summarised: msg`This article has its summary already.`,
   shelved: msg`Added to the shelf.`,
   'shelves-dismissed': msg`Suggestions dismissed.`,
 } as const
@@ -226,7 +227,7 @@ export type ArticlesError = keyof typeof ERROR_TEXT
 /** Why an article has no summary, as its card says it. */
 export const SUMMARY_STATE_TEXT: Record<ArticleSummaryState, MessageDescriptor> = {
   pending: msg`Summarising… Open this page again in a moment to read it.`,
-  failed: msg`Your model couldn’t summarise this article.`,
+  failed: msg`Your model couldn’t summarise this article. Check its key or endpoint on API keys, then try again.`,
   no_key: msg`Not summarised: there was no API key or endpoint for your model.`,
   limited: msg`Not summarised: too many articles were summarised in the last hour. Try again later.`,
 }

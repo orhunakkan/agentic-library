@@ -150,6 +150,7 @@ const STATES: [string, string, ArticlesState][] = [
     'summary-on',
     'summary-off',
     'summarising',
+    'summarised',
     'shelved',
     'shelves-dismissed',
   ].map((status): [string, string, ArticlesState] => [`after ${status}`, `?status=${status}`, ready()]),

@@ -772,13 +772,40 @@ describe('article summaries', () => {
     expect((await rowOf(writing))?.summary_state).toBe('pending')
   })
 
-  it('takes up the summaries a restart lost when the page is opened, and no one else’s', async () => {
+  it('sends nothing for a summary whose run died once the setting is off, and offers to ask for it again', async () => {
     const { cookie } = await withEndpoint()
+    await form(cookie, { intent: 'summary-on' })
+    const id = await saved(cookie)
+    await summariesSettled()
+    await raw`
+      update user_books set summary = null, summary_state = 'pending',
+        summary_leased_until = now() + interval '1 minute' where id = ${id}`
+    await form(cookie, { intent: 'summary-off' })
+    await raw`update user_books set summary_leased_until = now() - interval '1 second' where id = ${id}`
+    const from = stub.seen.length
+    await articlesState(get(cookie))
+    await summariesSettled()
+    expect(stub.seen).toHaveLength(from)
+    expect(await rowOf(id)).toMatchObject({ summary: null, summary_state: 'failed' })
+  })
+
+  it('takes up a summary asked for by hand that a restart lost before it began, with the setting off too', async () => {
+    const { cookie } = await withEndpoint()
+    const id = await saved(cookie)
+    await raw`update user_books set summary_state = 'pending' where id = ${id}`
+    await articlesState(get(cookie))
+    await summariesSettled()
+    expect(await rowOf(id)).toMatchObject({ summary: 'Stub summary of “A long read”.', summary_state: null })
+  })
+
+  it('takes up the summaries a restart lost when the page is opened, and no one else’s', async () => {
+    const { user, cookie } = await withEndpoint()
     const other = await withEndpoint()
     const mine = await saved(cookie)
     const held = await saved(cookie, 'http://news.test/article?held')
     const theirs = await saved(other.cookie)
     await raw`update user_books set summary_state = 'pending'`
+    await raw`update users set summarise_articles = true where id = ${user.id}`
     await raw`update user_books set summary_leased_until = now() - interval '1 second' where id = ${mine}`
     await raw`update user_books set summary_leased_until = now() + interval '1 minute' where id = ${held}`
     await articlesState(get(cookie))
@@ -805,9 +832,16 @@ describe('article summaries', () => {
     const from = stub.seen.length
     await Promise.all([form(cookie, { intent: 'summarise', id }), form(cookie, { intent: 'summarise', id })])
     await summariesSettled()
-    expect(where(await form(cookie, { intent: 'summarise', id }))).toEqual(listed('status=summarising'))
+    expect(where(await form(cookie, { intent: 'summarise', id }))).toEqual(listed('status=summarised'))
     await summariesSettled()
     expect(stub.seen).toHaveLength(from + 1)
+  })
+
+  it('says so when there is no key or endpoint to summarise one with', async () => {
+    const { cookie } = await signedIn()
+    const id = await saved(cookie)
+    expect(where(await form(cookie, { intent: 'summarise', id }))).toEqual(listed('error=no_key'))
+    expect(await rowOf(id)).toMatchObject({ summary_state: null })
   })
 
   it('says failed when the reader’s model can’t be reached', async () => {

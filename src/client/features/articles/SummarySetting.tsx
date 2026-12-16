@@ -25,17 +25,18 @@ function WhatIsSent({ answers }: { answers: ArticleSummarySetting['answers'] }) 
   if (provider === 'compatible')
     return (
       <Trans>
-        {model} writes a short summary of each article you save, and suggests shelves for it. The article’s text and the
-        names of your shelves go to your own endpoint. Nothing is put on a shelf until you press it.
+        Your Ask model, now {model}, writes a short summary of each article you save, and suggests shelves for it. The
+        article’s text and the names of your shelves go to your own endpoint. If you change your Ask model, they go to
+        the new one. Nothing is put on a shelf until you press it.
       </Trans>
     )
   const name = isAiModel(model) ? aiModelName(model) : model
   const maker = providerName(provider)
   return (
     <Trans>
-      {name} writes a short summary of each article you save, and suggests shelves for it. The article’s text and the
-      names of your shelves go to {maker} on your own API key, and they bill you for it. Nothing is put on a shelf until
-      you press it.
+      Your Ask model, now {name}, writes a short summary of each article you save, and suggests shelves for it. The
+      article’s text and the names of your shelves go to {maker} on your own API key, and they bill you for it. If you
+      change your Ask model, they go to the new one. Nothing is put on a shelf until you press it.
     </Trans>
   )
 }
