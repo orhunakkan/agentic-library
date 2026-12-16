@@ -530,7 +530,7 @@
 @media (forced-colors: active) {
   /* biome-ignore-start lint/complexity/noImportantStyles: system colours must win over any colour the text is given */
   :is([data-highlight-root], .repo-md),
-  :is([data-highlight-root], .repo-md) :not(svg, svg *, input) {
+  :is([data-highlight-root], .repo-md) :not(svg, svg *, input, :where([data-ink-strip], [data-ink-strip] *)) {
     forced-color-adjust: none;
     border-color: CanvasText !important;
     background-color: transparent !important;
@@ -547,6 +547,26 @@
   /* biome-ignore-end lint/complexity/noImportantStyles: system colours must win over any colour the text is given */
   :is([data-highlight-root], .repo-md) input {
     forced-color-adjust: auto;
+  }
+  /**
+   * A note in the text, whose words a mark may run across, forces no colours either, or Chromium would paint the mark on
+   * its buttons. Its parts keep backgrounds of their own, unlike the book's, so a pressed tool can show in Highlight. A
+   * dialog it opens is over the page, not in it, and is forced as any other.
+   */
+  [data-ink-strip],
+  [data-ink-strip] :not(svg, svg *, dialog, dialog *) {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background-color: Canvas;
+    color: CanvasText;
+  }
+  [data-ink-strip] dialog {
+    forced-color-adjust: auto;
+  }
+  [data-ink-strip] button[aria-pressed="true"] {
+    background-color: Highlight;
+    /* biome-ignore lint/complexity/noImportantStyles: it must win over the colour the page's buttons are given above */
+    color: HighlightText !important;
   }
   :is([data-highlight-root], .repo-md)::selection,
   :is([data-highlight-root], .repo-md) ::selection {
@@ -987,6 +1007,67 @@
   column-gap: 64px;
   column-fill: auto;
   overflow: hidden;
+}
+/**
+ * A note shown in the book's text (InkStrips): a strip of paper as wide as the text, below its paragraph. Its room above
+ * and below is padding, so its box is all of it. What the text is given stops at it: the book's type and direction of
+ * writing, a selection, and the marks of a highlight or the read-aloud voice that run across it, whose words are the
+ * strip's buttons. The pointer goes through it to the page but on its buttons, so a swipe or a tap there turns the page.
+ */
+[data-ink-strip] {
+  padding-block: 12px;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: start;
+  text-indent: 0;
+  white-space: normal;
+  hyphens: manual;
+  writing-mode: horizontal-tb;
+  break-inside: avoid;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+[data-ink-strip] :is(a, button) {
+  pointer-events: auto;
+}
+.prose-reader [data-ink-strip] :is(h1, h2, h3, h4, p, ul, ol) {
+  all: revert-layer;
+}
+:root:root:root [data-ink-strip] ::highlight(hl-yellow),
+:root:root:root [data-ink-strip] ::highlight(hl-yellow-underline),
+:root:root:root [data-ink-strip] ::highlight(hl-yellow-strikethrough),
+:root:root:root [data-ink-strip] ::highlight(hl-green),
+:root:root:root [data-ink-strip] ::highlight(hl-green-underline),
+:root:root:root [data-ink-strip] ::highlight(hl-green-strikethrough),
+:root:root:root [data-ink-strip] ::highlight(hl-blue),
+:root:root:root [data-ink-strip] ::highlight(hl-blue-underline),
+:root:root:root [data-ink-strip] ::highlight(hl-blue-strikethrough),
+:root:root:root [data-ink-strip] ::highlight(hl-pink),
+:root:root:root [data-ink-strip] ::highlight(hl-pink-underline),
+:root:root:root [data-ink-strip] ::highlight(hl-pink-strikethrough),
+:root:root:root [data-ink-strip] ::highlight(hl-note),
+:root:root:root [data-ink-strip] ::highlight(hl-active),
+:root:root:root [data-ink-strip] ::highlight(hl-flash),
+:root:root:root [data-ink-strip] ::highlight(ra-sentence),
+:root:root:root [data-ink-strip] ::highlight(ra-word) {
+  background-color: transparent;
+  color: currentcolor;
+  text-decoration-line: none;
+}
+.ink-strip-paper {
+  display: block;
+  width: 100%;
+  max-width: 900px;
+  margin-inline: auto;
+  aspect-ratio: 2100 / var(--ink-strip-height);
+}
+/** A strip is never taller than its column, which would cut it in two: 80px are for its buttons, borders and room. */
+.reader-spread .ink-strip-paper {
+  max-width: min(900px, calc((var(--reader-spread-h) - 80px) * 2100 / var(--ink-strip-height)));
 }
 /**
  * Reaches to the end of the last spread, which the reader sets as `--reader-spread-end`, so a last spread holding a

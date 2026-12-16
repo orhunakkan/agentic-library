@@ -105,6 +105,15 @@ async function expectEveryAction() {
   for (const name of ACTIONS) await expect.element(toolbar.getByRole('button', { name, exact: true })).toBeVisible()
 }
 
+/** Puts a note's strip in the page's paragraph, as one is in a list's item, after its text. */
+function addStrip() {
+  const strip = document.createElement('div')
+  strip.dataset.highlightSkip = ''
+  strip.dataset.inkStrip = ''
+  strip.textContent = ' Open the note'
+  document.querySelector('p')?.append(strip)
+}
+
 function expectOnScreen(box: ReturnType<typeof toolbarBox>) {
   expect(box.left).toBeGreaterThanOrEqual(GAP)
   expect(box.right).toBeLessThanOrEqual(window.innerWidth - GAP)
@@ -152,6 +161,18 @@ describe('SelectionToolbar’s Look up', () => {
       path: PAGE_PATH,
       rect: expect.any(DOMRect),
     })
+  })
+
+  it('leaves a note shown in the text out of the word’s sentence', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    /** A list's item with no full stop, so nothing but the strip's own element ends the sentence. */
+    const item = SENTENCE.slice(0, -1)
+    const onLookUp = vi.fn<(target: LookupTarget) => void>()
+    mount(<ReadingPage offsetTop={400} align="left" onLookUp={onLookUp} text={item} />)
+    addStrip()
+    selectWord()
+    await toolbar.getByRole('button', { name: 'Look up' }).click()
+    expect(onLookUp).toHaveBeenCalledWith(expect.objectContaining({ context: item }))
   })
 })
 

@@ -355,6 +355,41 @@ describe('with forced colours on', () => {
     expect(of('aside').borderTopColor).toBe(systemColor('CanvasText'))
   })
 
+  it('shows a note in the text by its border, its buttons and a pressed tool, with no mark across it', async () => {
+    const text = markedPage([])
+    const strip = document.createElement('div')
+    strip.dataset.highlightSkip = ''
+    strip.dataset.inkStrip = ''
+    strip.innerHTML =
+      '<div class="border border-r-line bg-r-paper"><a href="#x">Open the note</a><button type="button">Write</button><button type="button" aria-pressed="true">Pen</button></div>'
+    text.append(strip)
+    const part = (selector: string) => {
+      const element = strip.querySelector<HTMLElement>(selector)
+      if (!element) throw new Error(`no ${selector}`)
+      return element
+    }
+    expect(style(part('div')).borderTopColor).toBe(systemColor('CanvasText'))
+    expect(style(part('a')).color).toBe(systemColor('LinkText'))
+    expect(style(part('button')).color).toBe(systemColor('ButtonText'))
+    expect(style(part('button')).backgroundColor).toBe(systemColor('Canvas'))
+    expect(style(part('[aria-pressed]')).backgroundColor).toBe(systemColor('Highlight'))
+    expect(style(part('[aria-pressed]')).color).toBe(systemColor('HighlightText'))
+    const range = new Range()
+    range.selectNodeContents(text)
+    const plain = await pixelsByColor(strip)
+    for (const name of ['hl-yellow', 'hl-note', 'hl-flash', 'ra-sentence', 'ra-word']) {
+      CSS.highlights.clear()
+      CSS.highlights.set(name, new Highlight(range))
+      const marked = await pixelsByColor(strip)
+      for (const color of ['Highlight', 'Mark'])
+        expect([name, color, marked.get(shownColor(color)) ?? 0]).toEqual([
+          name,
+          color,
+          plain.get(shownColor(color)) ?? 0,
+        ])
+    }
+  })
+
   it.each([
     ['underline', 'underline'],
     ['strikethrough', 'line-through'],

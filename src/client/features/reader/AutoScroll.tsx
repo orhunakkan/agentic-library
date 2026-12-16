@@ -9,6 +9,7 @@ import { screenStep } from './page-turns'
 import type { FreeBand } from './ReadingRuler'
 import { AUTO_SCROLL_KEY, autoScrollPace, scrollSpeed, stepPace } from './reading-aids'
 import { MAX_WPM, MIN_WPM } from './reading-speed'
+import { textHeight } from './text-blocks'
 
 /** The page the reader is in: its address, its box on screen, and how many words it holds. */
 export interface PageInView {
@@ -156,7 +157,7 @@ export function useAutoScroll({
         return
       }
       if (measured?.href !== page.href) {
-        measured = { href: page.href, speed: scrollSpeed(pace, page.words, page.article.offsetHeight) }
+        measured = { href: page.href, speed: scrollSpeed(pace, page.words, textHeight(page.article)) }
       }
       carry += measured.speed * seconds
       const whole = Math.floor(carry)

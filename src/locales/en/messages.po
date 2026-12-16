@@ -1551,6 +1551,11 @@ msgstr "Again"
 msgid "AI needs your own key or endpoint. <0>Add a key or endpoint</0>"
 msgstr "AI needs your own key or endpoint. <0>Add a key or endpoint</0>"
 
+#. placeholder {0}: strip.text
+#: src/client/features/notes/InkStrips.tsx
+msgid "AI read: {0}"
+msgstr "AI read: {0}"
+
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event group"
 msgid "ai_endpoint."
@@ -5215,6 +5220,10 @@ msgstr "Grid"
 msgid "Groups"
 msgstr "Groups"
 
+#: src/client/features/notes/InkStrips.tsx
+msgid "Handwriting after “{opening}”"
+msgstr "Handwriting after “{opening}”"
+
 #: src/client/features/reader/Reader.tsx
 #: src/client/features/reader/Sheets.tsx
 msgid "Handwritten notes"
@@ -7284,6 +7293,10 @@ msgstr "Open the book in the reader to highlight offline"
 #: src/client/features/home/HomeHeader.tsx
 msgid "Open the library"
 msgstr "Open the library"
+
+#: src/client/features/notes/InkStrips.tsx
+msgid "Open the note"
+msgstr "Open the note"
 
 #: src/client/features/import/ImportQueue.tsx
 msgid "Open<0> {title}</0>"

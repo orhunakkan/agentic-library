@@ -47,7 +47,8 @@ export default defineConfig({
       ],
       reportsDirectory: 'coverage/unit',
       include: ['src/shared/**/*.ts', 'src/client/**/*.ts'],
-      exclude: ['**/*.test.ts'],
+      /** `text-blocks.ts` reads the laid-out page, which only a browser has, so the component tests count it. */
+      exclude: ['**/*.test.ts', 'src/client/features/reader/text-blocks.ts'],
       thresholds: { statements: 92, branches: 90, functions: 91, lines: 93 },
     },
   },

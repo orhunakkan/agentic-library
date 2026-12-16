@@ -57,14 +57,14 @@ const BLOCKS = 'p, li, blockquote, dd, dt, td, th, figcaption, h1, h2, h3, h4, h
 
 function sentenceOf(range: Range, root: HTMLElement, lang: string): string | null {
   const start = range.startContainer
-  const block = (start.nodeType === Node.ELEMENT_NODE ? (start as Element) : start.parentElement)?.closest(BLOCKS)
+  const block = (start.nodeType === Node.ELEMENT_NODE ? (start as Element) : start.parentElement)?.closest<HTMLElement>(
+    BLOCKS,
+  )
   if (!block || !root.contains(block)) return null
-  const before = document.createRange()
-  before.setStart(block, 0)
-  before.setEnd(range.startContainer, range.startOffset)
-  const text = block.textContent ?? ''
-  const from = before.toString().length
-  return contextFor(text, from, Math.min(text.length, from + range.toString().length), lang)
+  /** Read as the page's text is, so a note shown in the text is no part of the sentence. */
+  const page = readPage(block)
+  const span = spanOf(page, range)
+  return span && contextFor(page.text, span.start, span.end, lang)
 }
 
 function inCode(range: Range): boolean {

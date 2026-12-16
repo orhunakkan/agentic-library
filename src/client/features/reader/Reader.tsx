@@ -16,7 +16,7 @@ import { BookmarkRibbon } from '~/client/features/bookmarks/BookmarkRibbon'
 import { BookmarksTab, bookmarkCount } from '~/client/features/bookmarks/BookmarksTab'
 import { useAudioBookmarks } from '~/client/features/bookmarks/use-audio-bookmarks'
 import { useBookmarks } from '~/client/features/bookmarks/use-bookmarks'
-import { offsetOf, rangeFor, readPage } from '~/client/features/highlights/dom-text'
+import { rangeFor, readPage } from '~/client/features/highlights/dom-text'
 import { HighlightPopover } from '~/client/features/highlights/HighlightPopover'
 import { type Editing, HighlightsTab } from '~/client/features/highlights/HighlightsTab'
 import { clearPaint, hitTest, paintPages, paintSpeaking, paintWord } from '~/client/features/highlights/paint'
@@ -25,8 +25,10 @@ import { browserShareDeps, shareHighlightImage } from '~/client/features/highlig
 import { type HighlightItem, type NewHighlight, useHighlights } from '~/client/features/highlights/use-highlights'
 import { LookupCard } from '~/client/features/lookup/LookupCard'
 import { useLookup } from '~/client/features/lookup/use-lookup'
+import { InkStrips } from '~/client/features/notes/InkStrips'
 import { newNoteSearch } from '~/client/features/notes/link-search'
 import { NotesPanel, type PanelView, panelViewOf } from '~/client/features/notes/NotesPanel'
+import type { PanelNoteView } from '~/client/features/notes/PanelNote'
 import { useHandwrittenNotes } from '~/client/features/notes/use-note-links'
 import { useOfflineMarks } from '~/client/features/offline/use-offline-marks'
 import { narratedClips } from '~/client/features/player/narration'
@@ -91,6 +93,7 @@ import {
   spreadScrollLeft,
   spreadStep,
 } from './spread'
+import { bandTop, firstTextReached, rangeAt } from './text-blocks'
 import { useReaderPrefs } from './use-reader-prefs'
 import { useReadingSpeed } from './use-reading-speed'
 
@@ -194,6 +197,8 @@ export function Reader({
    */
   const notesPanelOpen = desktop && notesOpen && signedIn && !offline && !embedded
   const notesHere = notes.split.here.length > 0
+  /** Whether the notes shown in the text are in it, or there will be none, so nothing is left to move its lines. */
+  const notesSettled = !notesEnabled || notes.state !== 'loading'
   const audioBookmarks = useAudioBookmarks(view.book.slug)
   const listening = embedded ? null : audioBookmarks
   const [tocTab, setTocTab] = useState<TocTab>('contents')
@@ -316,6 +321,12 @@ export function Reader({
     setNotesOpen(false)
     setNotesView({ kind: 'list' })
   }
+  /** Opens a note beside the page, in Ask's place. */
+  const openInPanel = (note: PanelNoteView) => {
+    if (prefs.askOpen) update({ askOpen: false })
+    setNotesOpen(true)
+    setNotesView(panelViewOf(note))
+  }
   /**
    * Opens the handwritten note drawn from a saved highlight, or a new one attached to it: beside the page on a wide
    * screen, and on the note's own page on a narrow one, where drawing in a sheet would fight its swipe to close.
@@ -331,13 +342,15 @@ export function Reader({
         })
       return
     }
-    if (prefs.askOpen) update({ askOpen: false })
-    setNotesOpen(true)
-    setNotesView(
-      panelViewOf(
-        noteId ? { kind: 'note', id: noteId } : { kind: 'new', link: { book: view.book.slug, highlight: highlightId } },
-      ),
+    openInPanel(
+      noteId ? { kind: 'note', id: noteId } : { kind: 'new', link: { book: view.book.slug, highlight: highlightId } },
     )
+  }
+  /** Opens a note shown in the text beside the page on a wide screen; its link opens its own page on a narrow one. */
+  const openStripNote = (noteId: string, event: React.MouseEvent) => {
+    if (!desktop || !isPlainClick(event)) return
+    event.preventDefault()
+    openInPanel({ kind: 'note', id: noteId })
   }
   const notesButton = (where: 'toolbar' | 'floating') =>
     notesEnabled && (
@@ -454,7 +467,7 @@ export function Reader({
     if (!area) return
     const onClick = (e: MouseEvent) => {
       if (document.getSelection()?.isCollapsed === false) return
-      if ((e.target as HTMLElement).closest?.('a, button, input, textarea, [data-run-layer]')) return
+      if ((e.target as HTMLElement).closest?.('a, button, input, textarea, [data-run-layer], [data-ink-strip]')) return
       const key = hitTest(ranges.current, e.clientX, e.clientY)
       if (key) openPopover(key)
     }
@@ -465,7 +478,7 @@ export function Reader({
   useHighlightArrival(
     view.canonicalPath,
     pageItems,
-    spread.root === pageRoot ? pageRoot : null,
+    spread.root === pageRoot && notesSettled ? pageRoot : null,
     reduce,
     spread.revealRange,
     setFlash,
@@ -964,6 +977,15 @@ export function Reader({
               />
             )}
           </RunCodeContext.Provider>
+          {signedIn && !offline && !embedded && (
+            <InkStrips
+              links={notes.links}
+              roots={roots}
+              views={mounted}
+              pageColor={notes.pageColor}
+              onOpenNote={openStripNote}
+            />
+          )}
           {(!offline || marksOffline) && (
             <SelectionToolbar
               area={readingArea}
@@ -1202,7 +1224,7 @@ const FLASH_PULSES = [0, 400, 700, 1100, 1400]
 
 /**
  * Brings the highlight a `#highlight-<id>` hash names on this page into view and flashes it, once per page and
- * highlight. `pageRoot` is null until the page is laid out, in one column or as spreads.
+ * highlight. `pageRoot` is null until the page is laid out, in one column or as spreads, with its notes in the text.
  */
 function useHighlightArrival(
   path: string,
@@ -1618,10 +1640,6 @@ function useVoiceOnPage(
  */
 type RevealRange = (range: Range, at: 'third' | 'middle' | null) => void
 
-/** Where the window's free band begins, below the site's bar. */
-const bandTop = () =>
-  Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--site-nav-h')) || 0
-
 /** Where the window's free band ends: the page bar's top, or the window's foot in fullscreen, where the bar hides. */
 function bandBottom(): number {
   const bar = document.querySelector('[data-testid="reader-page-nav"]')?.getBoundingClientRect()
@@ -1656,50 +1674,6 @@ function measureSpread(area: HTMLElement, fontSize: number, measure: number): Sp
   const areaWidth = area.clientWidth - px(style.paddingLeft) - px(style.paddingRight) - 2 * SIDE_ARROW_CLEARANCE
   const column = spreadColumn({ areaWidth, freeHeight, fontSize, measure })
   return column === null ? null : { column, height: freeHeight }
-}
-
-/** The boxes a range's text is drawn in, without the empty ones collapsed white space leaves. */
-const drawnBoxes = (range: Range) => [...range.getClientRects()].filter((box) => box.width > 0 || box.height > 0)
-
-/**
- * The page-text offset of the first character in `root` whose box has `reached` a place, or null when none has, as
- * the first character at the top of the window or in a spread. `reached` must hold from some character to the page's
- * end, as "at or below the band's top" or "at or past the spread's start edge" do, so a text node running into the
- * place, as a long paragraph does, is searched by halves.
- */
-function firstTextReached(root: HTMLElement, reached: (box: DOMRect) => boolean): number | null {
-  const page = readPage(root)
-  const range = document.createRange()
-  for (const [i, node] of page.nodes.entries()) {
-    range.selectNodeContents(node)
-    const boxes = drawnBoxes(range)
-    const last = boxes.at(-1)
-    if (!last || !reached(last)) continue
-    /** The first character from `k` on with a box, and whether that box has reached the place. */
-    const hasReached = (k: number) => {
-      for (let j = k; j < node.length; j++) {
-        range.setStart(node, j)
-        range.setEnd(node, j + 1)
-        const box = drawnBoxes(range)[0]
-        if (box) return reached(box)
-      }
-      return true
-    }
-    let [low, high] = [0, node.length - 1]
-    while (low < high) {
-      const mid = Math.floor((low + high) / 2)
-      if (hasReached(mid)) high = mid
-      else low = mid + 1
-    }
-    return offsetOf(page.lengths, i, low)
-  }
-  return null
-}
-
-/** A one-character range at a page-text offset in `root`. */
-const rangeAt = (root: HTMLElement, offset: number) => {
-  const page = readPage(root)
-  return rangeFor(page, offset, Math.min(offset + 1, page.text.length))
 }
 
 /** The page shown as spreads: its flow, where in it the reader is, and how far apart its spreads are. */

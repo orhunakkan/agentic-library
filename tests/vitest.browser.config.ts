@@ -69,8 +69,13 @@ export default defineConfig({
         'lcovonly',
       ],
       reportsDirectory: 'coverage/browser',
-      /** Components, the React hooks beside them, and the route pages, which only a browser test can run. */
-      include: ['src/client/**/*.tsx', 'src/client/**/use-*.ts', 'src/routes/**/*.tsx'],
+      /** Components, the React hooks beside them, the route pages and the page's layout, which only a browser runs. */
+      include: [
+        'src/client/**/*.tsx',
+        'src/client/**/use-*.ts',
+        'src/client/features/reader/text-blocks.ts',
+        'src/routes/**/*.tsx',
+      ],
       exclude: ['**/*.test.ts', '**/*.test.tsx'],
       thresholds: { statements: 78, branches: 69, functions: 72, lines: 79 },
     },

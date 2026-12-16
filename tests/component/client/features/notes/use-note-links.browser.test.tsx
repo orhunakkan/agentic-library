@@ -92,6 +92,44 @@ describe('useHandwrittenNotes', () => {
     await vi.waitFor(() => expect(hook.current.split.here).toHaveLength(1))
   })
 
+  it('keeps the notes it has through a reload, one that fails, and a lost connection', async () => {
+    server.getBookNoteLinks.mockResolvedValueOnce(ready(link('a', HERE)))
+    const props = { book: 'pride-and-prejudice', pageHref: HERE, enabled: true }
+    const hook = mountNotes(props)
+    await vi.waitFor(() => expect(hook.current.state).toBe('ready'))
+    const kept = () => [hook.current.state, hook.current.links.map((one) => one.noteId)]
+
+    const slow = Promise.withResolvers<BookNoteLinksState>()
+    server.getBookNoteLinks.mockImplementationOnce(() => slow.promise)
+    const reloaded = hook.current.reload()
+    expect(kept()).toEqual(['ready', ['a']])
+    slow.reject(new Error('offline'))
+    await reloaded
+    expect(kept()).toEqual(['ready', ['a']])
+    server.getBookNoteLinks.mockResolvedValueOnce({ state: 'unavailable' })
+    await hook.current.reload()
+    expect(kept()).toEqual(['ready', ['a']])
+
+    hook.rerender({ ...props, enabled: false })
+    expect(kept()).toEqual(['ready', ['a']])
+    server.getBookNoteLinks.mockImplementationOnce(() => new Promise(() => {}))
+    hook.rerender(props)
+    expect(kept()).toEqual(['ready', ['a']])
+  })
+
+  it('forgets one book’s notes for another’s, and answers the page colour they are drawn on', async () => {
+    server.getBookNoteLinks.mockResolvedValueOnce({
+      ...ready(link('a', HERE)),
+      pageColor: 'dark',
+    } as BookNoteLinksState)
+    const hook = mountNotes({ book: 'pride-and-prejudice', pageHref: HERE, enabled: true })
+    expect(hook.current.pageColor).toBe('auto')
+    await vi.waitFor(() => expect(hook.current.pageColor).toBe('dark'))
+    server.getBookNoteLinks.mockImplementationOnce(() => new Promise(() => {}))
+    hook.rerender({ book: 'emma', pageHref: HERE, enabled: true })
+    expect([hook.current.state, hook.current.links]).toEqual(['loading', []])
+  })
+
   it('loads again when the reader comes back to the tab', async () => {
     mountNotes({ book: 'pride-and-prejudice', pageHref: HERE, enabled: true })
     await vi.waitFor(() => expect(server.getBookNoteLinks).toHaveBeenCalledTimes(1))

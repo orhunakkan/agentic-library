@@ -2,47 +2,58 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { reloadOnReturn } from '~/client/lib/optimistic-collection'
 import { getBookNoteLinks } from '~/server/account-functions'
 import type { NoteLinkView } from '~/shared/notes/contract'
+import type { PageColorChoice } from '~/shared/notes/palette'
 import { splitNoteLinks } from './note-links'
 
 interface Loaded {
+  /** The book the notes are attached to. */
+  book: string
   state: 'loading' | 'ready' | 'failed'
   links: NoteLinkView[]
+  pageColor: PageColorChoice
 }
 
-const LOADING: Loaded = { state: 'loading', links: [] }
+const NO_LINKS: NoteLinkView[] = []
+
+/** A book's notes before they have loaded. */
+const loading = (book: string): Loaded => ({ book, state: 'loading', links: NO_LINKS, pageColor: 'auto' })
 
 /**
- * The reader's handwritten notes attached to `book`, for the reader's Notes panel: loaded while `enabled` (signed in,
- * online and not embedded), again when the reader comes back to the tab, and whenever `reload` is called, as after a
- * note is made or detached in the panel. They are split by whether they are on the page at `pageHref`.
+ * The reader's handwritten notes attached to `book`, for the reader's Notes panel and the notes shown in its text:
+ * loaded while `enabled` (signed in, online and not embedded), again when the reader comes back to the tab, and
+ * whenever `reload` is called, as after a note is made or detached in the panel. Once loaded they stay through a
+ * reload, one that fails and a lost connection, so no note in the text vanishes and moves the lines; `failed` is for a
+ * first load alone. They are split by whether they are on the page at `pageHref`.
  */
 export function useHandwrittenNotes(book: string, pageHref: string, enabled: boolean) {
-  const [loaded, setLoaded] = useState<Loaded>(LOADING)
+  const [state, setState] = useState<Loaded>(() => loading(book))
+  const loaded = useMemo(() => (state.book === book ? state : loading(book)), [state, book])
   /** The latest load, so an answer to an older one, as for the book before, is dropped. */
   const latest = useRef(0)
 
+  /** Loads the notes, and is done once they show, or the load has failed or been overtaken by another. */
   const load = useCallback(async () => {
     const call = ++latest.current
-    let next: Loaded
+    let answer: Awaited<ReturnType<typeof getBookNoteLinks>> | null = null
     try {
-      const answer = await getBookNoteLinks({ data: { book } })
-      next = answer.state === 'ready' ? { state: 'ready', links: answer.links } : { state: 'failed', links: [] }
-    } catch {
-      next = { state: 'failed', links: [] }
-    }
-    if (call === latest.current) setLoaded(next)
+      answer = await getBookNoteLinks({ data: { book } })
+    } catch {}
+    if (call !== latest.current) return
+    setState((current) => {
+      if (answer?.state === 'ready') return { book, ...answer }
+      const before = current.book === book ? current : loading(book)
+      return before.state === 'ready' ? before : { ...before, state: 'failed' }
+    })
   }, [book])
 
   useEffect(() => {
     if (!enabled) return
-    setLoaded(LOADING)
     void load()
     return reloadOnReturn(() => void load())
   }, [enabled, load])
 
   const split = useMemo(() => splitNoteLinks(loaded.links, pageHref), [loaded.links, pageHref])
-  const reload = useCallback(() => void load(), [load])
-  return { enabled, state: loaded.state, links: loaded.links, split, reload }
+  return { enabled, state: loaded.state, links: loaded.links, pageColor: loaded.pageColor, split, reload: load }
 }
 
 export type NoteLinksApi = ReturnType<typeof useHandwrittenNotes>

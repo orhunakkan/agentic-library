@@ -12,6 +12,7 @@ import { readerParams } from '~/shared/content/position'
 import { buildReaderView } from '~/shared/content/reader-view'
 import type { BookContent, ChapterBook, PagedBook } from '~/shared/content/schema'
 import type { HighlightView } from '~/shared/highlights/group'
+import type { NoteLinkView } from '~/shared/notes/contract'
 import { metaFor } from '../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
@@ -552,6 +553,68 @@ describe('Reader in two columns, bringing a place into view', () => {
     expect(shownIndex()).toBeGreaterThan(0)
     expect(aligned(shownIndex())).toBe(true)
     expect(window.scrollY).toBe(0)
+  })
+
+  /** A note in History's text below a paragraph, `height` page units tall. */
+  const strip = (id: number, paragraphNumber: number, height: number): NoteLinkView => {
+    const text = `${Array.from({ length: 150 }, (_, i) => `History page 1, paragraph ${i + 1}.`).join('')}Concord in 1840${Array.from({ length: 50 }, (_, i) => `History page 1, paragraph ${i + 151}.`).join('')}`
+    const passage = `History page 1, paragraph ${paragraphNumber}.`
+    return {
+      noteId: `6f1c0000-0000-4000-8000-00000000000${id}`,
+      title: null,
+      revision: 1,
+      createdAt: '2026-11-20T10:00:00.000Z',
+      updatedAt: '2026-12-01T10:00:00.000Z',
+      book: { slug: 'essays', title: 'Essays' },
+      kind: 'page',
+      highlightId: null,
+      passage,
+      status: 'ok',
+      place: {
+        chapterIndex: 0,
+        chapterTitle: 'History',
+        chapter: 'history',
+        page: 1,
+        pageHref: '/read/essays/history',
+        label: 'Ch. 1 · p. 1',
+        position: 0,
+      },
+      strip: { start: text.indexOf(passage), height, text: null },
+    }
+  }
+  const strips = () => [...document.querySelectorAll<HTMLElement>('[data-ink-strip]')]
+
+  it('fits a note as tall as its whole page in one column, and goes on showing the text read', async () => {
+    const links = Promise.withResolvers<unknown>()
+    account.getBookNoteLinks.mockReturnValue(links.promise)
+    await mountReader({ signedIn: true })
+    await expect.element(spreadFlow).toBeInTheDocument()
+    await userEvent.keyboard('{ArrowRight}')
+    await vi.waitFor(() => expect(shownIndex()).toBe(1))
+    const first = shownParagraphs()[0]
+    links.resolve({ state: 'ready', pageColor: 'light', links: [strip(1, 2, 2970), strip(2, 90, 2970)] })
+    await vi.waitFor(() => expect(strips()).toHaveLength(2))
+    await vi.waitFor(() => expect(first && inFlow(first)).toBe(true))
+    expect(aligned(shownIndex())).toBe(true)
+    for (const host of strips()) {
+      expect(host.getClientRects()).toHaveLength(1)
+      expect(host.getBoundingClientRect().height).toBeLessThanOrEqual(flowElement().clientHeight)
+      expect(host.previousElementSibling?.textContent).toMatch(/paragraph (2|90)\.$/)
+    }
+  })
+
+  it('opens a page turned back to at its last spread, counting the notes in its text', async () => {
+    account.getBookNoteLinks.mockResolvedValue({
+      state: 'ready',
+      pageColor: 'light',
+      links: [strip(1, 2, 2970), strip(2, 90, 2970)],
+    })
+    await mountReader({ at: '/read/essays/history/2', signedIn: true })
+    await expect.element(spreadFlow).toBeInTheDocument()
+    await userEvent.keyboard('{ArrowLeft}')
+    await vi.waitFor(() => expect(strips()).toHaveLength(2))
+    await vi.waitFor(() => expect(shownIndex()).toBe(spreadCountNow() - 1))
+    expect(shownParagraphs().at(-1)?.textContent).toBe('History page 1, paragraph 200.')
   })
 
   it('shows the next spread as read aloud moves on to it', async () => {
