@@ -3,7 +3,7 @@ import { claimThread } from '~/client/features/ask/thread-claims'
 import { clearUnsavedThreads, loadThread, saveThread, threadKey } from '~/client/features/ask/thread-store'
 import { useAsk } from '~/client/features/ask/use-ask'
 import type { AskSetup } from '~/server/ask/setup'
-import { citationMarker, type QuizQuestion } from '~/shared/ask/events'
+import { type ChoiceQuestion, citationMarker, type QuizQuestion } from '~/shared/ask/events'
 import type { Thread } from '~/shared/ask/thread'
 import type { PagePosition } from '~/shared/content/position'
 import { mountHook } from '../../../../support/client/mount'
@@ -792,6 +792,110 @@ describe('useAsk keeping quiz results', () => {
     })
     mountHook(useAt, { book: OTHER_BOOK, signedIn: true, active: true, position: PAGE_ONE })
     await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(resultSaves).toEqual([])
+  })
+
+  const { choices: _choices, answer: _answer, ...common } = question as ChoiceQuestion
+  const blank: QuizQuestion = { ...common, kind: 'blank', question: 'It sails from ____.', accepted: ['Nantucket'] }
+  const short: QuizQuestion = { ...common, kind: 'short', expected: 'To hunt.', points: ['To hunt'] }
+
+  /** Asks for a quiz of these questions and waits for it to arrive; answers its result's id. */
+  async function writtenQuiz(hook: { current: ReturnType<typeof useAsk> }, ...questions: QuizQuestion[]) {
+    void hook.current.ask('Quiz me', null, { action: 'quiz' })
+    await vi.waitFor(() => expect(calls).toHaveLength(1))
+    expect(lastCall().request).toMatchObject({ action: 'quiz', mixed: true })
+    lastCall().send({ type: 'quiz', span: 'two', questions }, { type: 'done', stop: 'end_turn' })
+    await vi.waitFor(() => expect(hook.current.thread.turns).toHaveLength(2))
+    return quizAt(hook, 1).resultId ?? ''
+  }
+
+  it('saves the quiz again under its id when a mark is overruled, before or after it was saved', async () => {
+    const hook = mountHook(useAt, { book: BOOK, signedIn: true, active: true, position: PAGE_ONE })
+    const id = await writtenQuiz(hook, blank)
+    hook.current.quizMarks.check(id, 0, 'Boston')
+    await vi.waitFor(() => expect(quizAt(hook, 1).saved).toBe(true))
+    hook.current.quizMarks.markAs(id, 0, true)
+    await vi.waitFor(() => expect(resultSaves).toHaveLength(2))
+    await vi.waitFor(() => expect(quizAt(hook, 1).saved).toBe(true))
+    expect(resultSaves).toMatchObject([
+      { id, questions: [{ given: 'Boston', right: false, markedBy: 'match' }] },
+      { id, questions: [{ given: 'Boston', right: true, markedBy: 'reader' }] },
+    ])
+  })
+
+  it('sends a quiz changed while its save was on the way once more, and then no more', async () => {
+    const hook = mountHook(useAt, { book: BOOK, signedIn: true, active: true, position: PAGE_ONE })
+    const id = await writtenQuiz(hook, blank)
+    let land = () => {}
+    fetchSpy.mockImplementationOnce((_url, init) => {
+      resultSaves.push(JSON.parse(String(init?.body)))
+      return new Promise((resolve) => {
+        land = () => resolve(refusal(200, { id }))
+      })
+    })
+    hook.current.quizMarks.check(id, 0, 'Boston')
+    await vi.waitFor(() => expect(resultSaves).toHaveLength(1))
+    hook.current.quizMarks.markAs(id, 0, true)
+    land()
+    await vi.waitFor(() => expect(quizAt(hook, 1).saved).toBe(true))
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(resultSaves).toHaveLength(2)
+    expect(resultSaves[1]).toMatchObject({ questions: [{ right: true, markedBy: 'reader' }] })
+  })
+
+  it('saves a quiz finished offline once the connection is back', async () => {
+    const hook = mountHook(useAt, { book: BOOK, signedIn: true, active: true, position: PAGE_ONE })
+    const id = await writtenQuiz(hook, blank)
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    window.dispatchEvent(new Event('offline'))
+    fetchSpy.mockRejectedValue(new TypeError('Failed to fetch'))
+    hook.current.quizMarks.check(id, 0, 'Nantucket')
+    await vi.waitFor(() => expect(fetchSpy.mock.calls.at(-1)?.[0]).toContain('/account/quizzes/'))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(quizAt(hook, 1).saved).toBeUndefined()
+    fetchSpy.mockImplementation(quizzes)
+    online.mockReturnValue(true)
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(quizAt(hook, 1).saved).toBe(true))
+  })
+
+  it('sends nothing over and over while the player has the conversation', async () => {
+    const hook = mountHook(useAt, { book: BOOK, signedIn: true, active: true, position: PAGE_ONE })
+    const id = await writtenQuiz(hook, blank)
+    let land = () => {}
+    fetchSpy.mockImplementationOnce((_url, init) => {
+      resultSaves.push(JSON.parse(String(init?.body)))
+      return new Promise((resolve) => {
+        land = () => resolve(refusal(200, { id }))
+      })
+    })
+    hook.current.quizMarks.check(id, 0, 'Nantucket')
+    await vi.waitFor(() => expect(resultSaves).toHaveLength(1))
+    const { release } = await claimThread(BOOK)
+    land()
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(resultSaves).toHaveLength(1)
+    await release()
+    await vi.waitFor(() => expect(quizAt(hook, 1).saved).toBe(true))
+    expect(resultSaves).toHaveLength(2)
+  })
+
+  it('drops a mark that comes after the reader opened another conversation', async () => {
+    const hook = mountHook(useAt, { book: BOOK, signedIn: true, active: true, position: PAGE_ONE })
+    const id = await writtenQuiz(hook, short)
+    let land = () => {}
+    fetchSpy.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          land = () => resolve(refusal(200, { right: true, feedback: 'Yes.' }))
+        }),
+    )
+    hook.current.quizMarks.check(id, 0, 'To hunt')
+    await vi.waitFor(() => expect(hook.current.quizMarks.markingOf(id, 0)).toBe('marking'))
+    hook.current.clear()
+    land()
+    await vi.waitFor(() => expect(hook.current.quizMarks.markingOf(id, 0)).toBeNull())
+    expect(hook.current.thread.turns).toEqual([])
     expect(resultSaves).toEqual([])
   })
 })

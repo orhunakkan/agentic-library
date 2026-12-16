@@ -111,7 +111,7 @@ describe('readStudy, a quiz', () => {
     const read = readStudy(quiz(spaced, quizItem(2), quizItem(3)), 'quiz', keep)
     if (!read || !('questions' in read)) throw new Error('no quiz')
     expect(read.questions[0]?.why).toBe('It runs on onto the next line and one more.')
-    expect(read.questions[0]?.choices[0]).toBe('First choice 1')
+    expect(read.questions[0]).toMatchObject({ choices: expect.arrayContaining(['First choice 1']) })
   })
 
   it('drops a last question cut off by max_tokens', () => {
@@ -147,9 +147,10 @@ describe('readStudy, a quiz', () => {
     const rng = (n: number) => picks.shift() ?? n - 1
     const read = readStudy(quiz(quizItem(1, { answer: 'C' }), quizItem(2), quizItem(3)), 'quiz', rng)
     if (!read || !('questions' in read)) throw new Error('no quiz')
-    const q = read.questions[0]
-    expect(q?.choices).toEqual(['Third choice 1', 'Second choice 1', 'Fourth choice 1', 'First choice 1'])
-    expect(q?.choices[q.answer]).toBe('Third choice 1')
+    const [q] = read.questions
+    if (!q || q.kind) throw new Error('not multiple choice')
+    expect(q.choices).toEqual(['Third choice 1', 'Second choice 1', 'Fourth choice 1', 'First choice 1'])
+    expect(q.choices[q.answer]).toBe('Third choice 1')
   })
 })
 
@@ -205,5 +206,111 @@ describe('readStudy, flashcards', () => {
     if (!read || !('cards' in read)) throw new Error('no cards')
     expect(read.cards[0]).toEqual({ front: 'Term 1', back: `It means this.${citationMarker(0)}`, citations: [cite(2)] })
     expect(read.cards[1]?.citations).toEqual([])
+  })
+})
+
+const blankItem = (n: number, over: { sentence?: string; answers?: string } = {}) =>
+  `BLANK: ${over.sentence ?? `Emma lives at ____ in part ${n}.`}\nANSWERS: ${over.answers ?? 'Hartfield | Hartfield House'}\nWHY: The page names it (${n}).`
+const shortItem = (n: number, over: { expected?: string; points?: string } = {}) =>
+  `SHORT: Why does Emma act in part ${n}?\nEXPECTED: ${over.expected ?? 'She means to help Harriet.'}\nPOINTS: ${over.points ?? 'She means well | She wants to improve her'}\nWHY: The page says so (${n}).`
+
+describe('readStudy, a mixed quiz', () => {
+  const mixed = (...parts: string[]) => {
+    const read = readStudy(quiz(...parts), 'mixed', keep)
+    return read && 'questions' in read ? read.questions : null
+  }
+
+  it('reads each type, in the order written', () => {
+    const questions = mixed('Here is your quiz.', quizItem(1), blankItem(2), quizItem(3), blankItem(4), shortItem(5))
+    expect(questions?.map((q) => q.kind)).toEqual([undefined, 'blank', undefined, 'blank', 'short'])
+    expect(questions?.[0]).toMatchObject({ question: 'What is question 1 about?', answer: 1 })
+    expect(questions?.[1]).toEqual({
+      kind: 'blank',
+      question: 'Emma lives at ____ in part 2.',
+      accepted: ['Hartfield', 'Hartfield House'],
+      why: 'The page names it (2).',
+      citations: [],
+    })
+    expect(questions?.[4]).toEqual({
+      kind: 'short',
+      question: 'Why does Emma act in part 5?',
+      expected: 'She means to help Harriet.',
+      points: ['She means well', 'She wants to improve her'],
+      why: 'The page says so (5).',
+      citations: [],
+    })
+  })
+
+  it('keeps the first five valid questions in any mix, and is null under three', () => {
+    expect(mixed(...[1, 2, 3].map((n) => blankItem(n)))).toHaveLength(3)
+    expect(mixed(...[1, 2, 3, 4, 5, 6].map((n) => shortItem(n)))).toHaveLength(5)
+    expect(mixed(blankItem(1), shortItem(2))).toBeNull()
+  })
+
+  it('reads three or more underscores as the gap, bold or escaped', () => {
+    const gaps = [
+      'Emma lives at ______.',
+      'Emma lives at ___.',
+      'Emma lives at **____**.',
+      'Emma lives at \\_\\_\\_\\_.',
+    ]
+    const questions = mixed(...gaps.slice(0, 3).map((sentence, n) => blankItem(n, { sentence })))
+    expect(questions?.map((q) => q.question)).toEqual(Array(3).fill('Emma lives at ____.'))
+    expect(mixed(blankItem(1, { sentence: gaps[3] }), blankItem(2), blankItem(3))?.[0]?.question).toBe(
+      'Emma lives at ____.',
+    )
+  })
+
+  it('drops a blank with no gap or two, with no answer or more than four, or an answer too long', () => {
+    const bad = [
+      blankItem(1, { sentence: 'Emma lives at Hartfield.' }),
+      blankItem(2, { sentence: '____ lives at ____.' }),
+      blankItem(3, { answers: ' ' }),
+      blankItem(4, { answers: 'a | b | c | d | e' }),
+      blankItem(5, { answers: 'x'.repeat(81) }),
+      blankItem(6).replace(/\nANSWERS: .*/, ''),
+      `${blankItem(7)}\nANSWERS: again`,
+    ]
+    for (const item of bad) expect(mixed(item, quizItem(1), quizItem(2)), item).toBeNull()
+  })
+
+  it('drops a short question without an expected answer or points, or with one too long or too many', () => {
+    const bad = [
+      shortItem(1).replace(/\nEXPECTED: .*/, ''),
+      shortItem(2, { expected: 'x'.repeat(401) }),
+      shortItem(3, { points: 'a | b | c | d' }),
+      shortItem(4, { points: 'x'.repeat(121) }),
+      shortItem(5).replace(/\nPOINTS: .*/, ''),
+    ]
+    for (const item of bad) expect(mixed(item, quizItem(1), quizItem(2)), item).toBeNull()
+  })
+
+  it('keeps an answer that is code as it is, but for backticks and bold around it', () => {
+    const items = ['`**kwargs`', '**Hartfield**', 'a || b'].map((answers, n) => blankItem(n, { answers }))
+    expect(mixed(...items)?.map((q) => q.kind === 'blank' && q.accepted)).toEqual([
+      ['**kwargs'],
+      ['Hartfield'],
+      ['a || b'],
+    ])
+  })
+
+  it('cites each question from its own blocks', () => {
+    const blocks: StudyBlock[] = [
+      plain('BLANK: Emma lives at ____.\nANSWERS: Hartfield\nWHY: '),
+      { text: 'The page names it', citations: [cite(2)] },
+      plain(`.\n\n${shortItem(2)}\n\n${quizItem(3)}`),
+    ]
+    const read = readStudy(blocks, 'mixed', keep)
+    if (!read || !('questions' in read)) throw new Error('no quiz')
+    expect(read.questions[0]).toMatchObject({ why: `The page names it.${citationMarker(0)}`, citations: [cite(2)] })
+    expect(read.questions[1]?.citations).toEqual([])
+  })
+
+  it('reads the new labels only in a mixed quiz', () => {
+    const items = [quizItem(1), quizItem(2), `${quizItem(3)}\nPOINTS: as written`]
+    const read = readStudy(quiz(...items), 'quiz', keep)
+    if (!read || !('questions' in read)) throw new Error('no quiz')
+    expect(read.questions).toHaveLength(3)
+    expect(read.questions[2]?.why).toContain('POINTS: as written')
   })
 })

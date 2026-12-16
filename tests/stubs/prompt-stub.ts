@@ -5,6 +5,16 @@ const asText = (content: unknown) => (typeof content === 'string' ? content : ''
 /** The kind of request a reader's message makes, such as a quiz, from its `<request kind>` tag. */
 export const requestKind = (last: unknown) => /<request kind="(\w+)">/.exec(asText(last))?.[1]
 
+/** The request kinds that answer with items, each also the name of the JSON schema its answer follows. */
+const STUDY_KINDS = ['quiz', 'mixed_quiz', 'flashcards'] as const
+export type StudyRequest = (typeof STUDY_KINDS)[number]
+
+export const isStudyRequest = (kind: string | undefined): kind is StudyRequest =>
+  (STUDY_KINDS as readonly (string | undefined)[]).includes(kind)
+
+/** The types of a mixed quiz's questions, in the order the request asks for. */
+export const MIXED_ORDER = ['choice', 'blank', 'choice', 'blank', 'short'] as const
+
 /** What the reader's last message sent besides the book, as the stubs' answers repeat it after "pages of the book". */
 export function sentBesidesTheBook(last: unknown): string {
   const text = asText(last)
@@ -62,12 +72,15 @@ function wordsOfPage(book: unknown, from: number, count: number): string {
     .join(' ')
 }
 
+/** What the stubs' short question expects. */
+export const STUB_EXPECTED = 'What the stub expects.'
+
 /**
  * The stubs' quiz or flashcards in JSON, as GPT and readers' endpoints answer them. Item by item, the quotes are: word
  * for word from the reader's page; the same with its case and spacing changed; a run of ten of its words inside
  * invented ones; and invented words only, which no page has. The four repeat.
  */
-export function studyJson(kind: 'quiz' | 'flashcards', book: unknown): string {
+export function studyJson(kind: StudyRequest, book: unknown): string {
   const exact = wordsOfPage(book, 2, 12)
   const quotes = [
     exact,
@@ -76,16 +89,38 @@ export function studyJson(kind: 'quiz' | 'flashcards', book: unknown): string {
     'Words that are not in the book at all, not one of them.',
   ]
   const quote = (i: number) => quotes[i % quotes.length] as string
-  if (kind === 'quiz')
-    return JSON.stringify({
-      questions: Array.from({ length: 5 }, (_, i) => ({
-        question: `Stub question ${i + 1}?`,
-        choices: [`Right ${i + 1}`, `Wrong A ${i + 1}`, `Wrong B ${i + 1}`, `Wrong C ${i + 1}`],
-        answer: 0,
-        why: 'The page says so.',
+  const choice = (i: number) => ({
+    question: `Stub question ${i + 1}?`,
+    choices: [`Right ${i + 1}`, `Wrong A ${i + 1}`, `Wrong B ${i + 1}`, `Wrong C ${i + 1}`],
+    answer: 0,
+    why: 'The page says so.',
+    quote: quote(i),
+  })
+  if (kind === 'quiz') return JSON.stringify({ questions: Array.from({ length: 5 }, (_, i) => choice(i)) })
+  if (kind === 'mixed_quiz') {
+    const none = { choices: [], answer: 0, answers: [], points: [], why: 'The page says so.' }
+    const questions = MIXED_ORDER.map((type, i) => {
+      if (type === 'choice') return { ...none, kind: type, ...choice(i) }
+      if (type === 'blank')
+        return {
+          ...none,
+          kind: type,
+          question: `Stub blank ${i + 1} is ____.`,
+          answers: ['filled', 'full'],
+          quote: quote(i),
+        }
+      const points = ['The first point', 'The second point']
+      return {
+        ...none,
+        kind: type,
+        question: `Stub short ${i + 1}?`,
+        answers: [STUB_EXPECTED],
+        points,
         quote: quote(i),
-      })),
+      }
     })
+    return JSON.stringify({ questions })
+  }
   return JSON.stringify({
     cards: Array.from({ length: 8 }, (_, i) => ({
       front: `Stub card ${i + 1}: what does the page say?`,
@@ -132,14 +167,15 @@ export function wantedReads(question: unknown): string[][] {
     .filter((group) => group.length)
 }
 
-/** The kinds of note request, and an article's summary, told apart by the system prompt each sends. */
-export type NoteKind = 'read' | 'summary' | 'cards' | 'article'
+/** The kinds of note request, an article's summary and a quiz answer's mark, told apart by the system prompt each sends. */
+export type NoteKind = 'read' | 'summary' | 'cards' | 'article' | 'mark'
 
 /** The name of the schema each kind of note request answers to; a note's summary is plain text. */
 export const NOTE_SCHEMAS: Record<Exclude<NoteKind, 'summary'>, string> = {
   read: 'page_text',
   cards: 'note_cards',
   article: 'article_summary',
+  mark: 'answer_mark',
 }
 
 /** Which note request a system prompt or instructions belong to, or null when they aren't a note's or an article's. */
@@ -149,7 +185,18 @@ export function noteKind(system: unknown): NoteKind | null {
   if (text.startsWith('You summarise a reader’s handwritten note')) return 'summary'
   if (text.startsWith('You make flashcards from a reader’s handwritten note')) return 'cards'
   if (text.startsWith('You summarise an article')) return 'article'
+  if (text.startsWith('You mark a reader’s written answer')) return 'mark'
   return null
+}
+
+/** A marker that makes the stubs answer a mark with JSON that isn't its schema when the reader's answer holds it. */
+export const MARK_JUNK = '[mark:junk]'
+
+/** The stubs' mark: right for an answer that says "because", with feedback that repeats it, or JSON of another shape. */
+function markAnswer(text: string): string {
+  const given = unescaped(/<answer>\n([\s\S]*?)\n<\/answer>/.exec(text)?.[1] ?? '')
+  if (given.includes(MARK_JUNK)) return JSON.stringify({ grade: 'B' })
+  return JSON.stringify({ right: given.includes('because'), feedback: `Stub feedback on “${given}”.` })
 }
 
 /** A marker that makes the stubs answer an article's summary with JSON that isn't its schema when its text holds it. */
@@ -187,6 +234,7 @@ export function noteAnswer(kind: NoteKind, { image, text }: { image: boolean; te
   if (kind === 'read') return JSON.stringify({ seen: image, text: image ? 'Stub handwriting' : '' })
   if (kind === 'summary') return `Stub summary of ${text.match(/<page n="/g)?.length ?? 0} pages.\n\n- Stub point`
   if (kind === 'article') return articleAnswer(text)
+  if (kind === 'mark') return markAnswer(text)
   if (text.includes(NOTE_JUNK)) return 'Here are some cards: what is supply? what is demand?'
   return JSON.stringify({
     cards: [

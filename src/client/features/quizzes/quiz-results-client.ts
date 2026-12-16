@@ -1,6 +1,6 @@
-import { type ChangeResult, sendChange } from '~/client/lib/post'
+import { type ChangeResult, post, sendChange } from '~/client/lib/post'
 import type { PagePosition } from '~/shared/content/position'
-import { isObject, isString } from '~/shared/lib/json-shape'
+import { isObject, isOneOf, isString } from '~/shared/lib/json-shape'
 import {
   type QuizChapterView,
   type QuizResultSaved,
@@ -9,12 +9,30 @@ import {
   type QuizResultsErrorCode,
   type QuizResultsState,
   quizResultsEndpoint,
+  type ShortAnswerToMark,
+  type ShortMark,
 } from '~/shared/quizzes/contract'
 import type { QuizResultToSave } from './quiz-saves'
 
-export type QuizResultsResult<T> = ChangeResult<T, QuizResultsErrorCode>
-
+/** How a save, a list or a delete can be refused; only a mark, which calls a model, has more ways. */
 const CODES = ['signed_out', 'not_found', 'invalid'] as const satisfies readonly QuizResultsErrorCode[]
+export type QuizResultsResult<T> = ChangeResult<T, (typeof CODES)[number] | 'failed'>
+
+const MARK_CODES = [
+  ...CODES,
+  'no_key',
+  'limit',
+  'refusal',
+  'key_rejected',
+  'billing',
+  'busy',
+  'too_long',
+  'bad_format',
+  'unreachable',
+  'failed',
+] as const satisfies readonly QuizResultsErrorCode[]
+export type MarkProblem = (typeof MARK_CODES)[number]
+export type MarkResult = { ok: true; value: ShortMark } | { ok: false; problem: MarkProblem; retryAt?: string }
 
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0
 
@@ -63,3 +81,27 @@ export const deleteQuizResults = (book: string) =>
   send<QuizResultsDeleted>(book, { action: 'delete' }, (answer) =>
     isCount(answer.deleted) ? { deleted: answer.deleted } : undefined,
   )
+
+/**
+ * Has a short answer marked by the reader's model. It reads its own answer, as a refusal past the limit says when to
+ * try again; a request that never arrived, or was given up, is `failed`.
+ */
+export async function markAnswer(
+  book: string,
+  answer: Omit<ShortAnswerToMark, 'action'>,
+  signal?: AbortSignal,
+): Promise<MarkResult> {
+  try {
+    const response = await post(quizResultsEndpoint(book).path, { action: 'mark', ...answer }, signal)
+    const body: unknown = await response.json()
+    if (!isObject(body)) return { ok: false, problem: 'failed' }
+    if (response.ok)
+      return typeof body.right === 'boolean' && isString(body.feedback)
+        ? { ok: true, value: { right: body.right, feedback: body.feedback } }
+        : { ok: false, problem: 'failed' }
+    const problem = isOneOf(body.error, MARK_CODES) ? body.error : 'failed'
+    return { ok: false, problem, ...(isString(body.retryAt) ? { retryAt: body.retryAt } : {}) }
+  } catch {
+    return { ok: false, problem: 'failed' }
+  }
+}

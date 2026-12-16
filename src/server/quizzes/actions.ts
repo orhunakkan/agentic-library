@@ -3,12 +3,19 @@ import {
   type QuizChapterView,
   type QuizResultsErrorCode,
   type QuizResultsReady,
+  type QuizResultsRefusal,
   quizResultsEndpoint,
+  type ShortAnswerToMark,
+  type ShortMark,
 } from '~/shared/quizzes/contract'
-import { type AskBook, openAskBook } from '../ask/ask.ts'
+import { modelOf, readerAiTarget, withTargetKey } from '../ai-call.ts'
+import { type AskBook, type AskOptions, openAskBook } from '../ask/ask.ts'
 import { pageIndexAt } from '../ask/context.ts'
-import type { Db } from '../db.ts'
+import { requestIp } from '../auth.ts'
+import type { Db, Pool } from '../db.ts'
+import { take } from '../quota.ts'
 import { type Gate, signedInEndpoints } from '../signed-in.ts'
+import { markShort } from './marking.ts'
 import {
   deleteBookResults,
   findResult,
@@ -25,7 +32,7 @@ import {
  */
 const MAX_BODY_BYTES = 192 * 1024
 
-const quizzes = signedInEndpoints<QuizResultsErrorCode>({ maxBytes: MAX_BODY_BYTES })
+const quizzes = signedInEndpoints<QuizResultsErrorCode, QuizResultsRefusal>({ maxBytes: MAX_BODY_BYTES })
 const { fail } = quizzes
 
 /**
@@ -69,11 +76,41 @@ async function openedBook({ session, db }: Gate, slug: string) {
 }
 
 /**
+ * Marks a short answer with the model that answers the reader, on their key or their endpoint. It sends the page the
+ * question was drawn from and no more of the book, and spends one of the hour's Ask questions.
+ */
+async function marked(
+  { db, userId, book, request }: { db: Pool; userId: number; book: AskBook; request: Request },
+  { question, expected, points, position, given }: ShortAnswerToMark,
+  options: AskOptions,
+): Promise<ShortMark | Response> {
+  const pageIndex = pageIndexAt(book.text, position)
+  const page = pageIndex === null ? undefined : book.text.pages[pageIndex]
+  if (!page) return fail(400, 'invalid')
+  const target = await readerAiTarget(db, userId)
+  if (!target) return fail(409, 'no_key')
+  const taken = await take(db, userId, 'ask', {
+    ip: requestIp(request),
+    detail: { book: book.found.slug, model: modelOf(target), provider: target.provider, action: 'mark' },
+  })
+  if (!taken.ok) return fail(429, 'limit', { retryAt: taken.retryAt.toISOString() })
+  const input = { question, expected, points, page: page.blocks.join('\n\n'), given }
+  const mark = await withTargetKey(db, userId, target, (apiKey) =>
+    markShort(target, input, apiKey, { fetch: options.fetch, signal: request.signal }),
+  )
+  const spent = { inputTokens: mark.inputTokens, outputTokens: mark.outputTokens }
+  await taken.settle('error' in mark ? { error: mark.error, ...spent } : spent)
+  if ('error' in mark) return fail(mark.error === 'too_long' ? 413 : 502, mark.error)
+  return { right: mark.right, feedback: mark.feedback }
+}
+
+/**
  * A book's quiz results. `save` keeps a finished quiz at the page it was asked from and answers its id; `list` answers
  * the results a chapter at a time, up to what the reader's page allows a follow-up on; `delete` answers how many went.
- * Saving sends nothing to a provider, so there is no quota: the per-book and per-reader caps bound the rows.
+ * `mark` marks one short answer. Only it sends anything to a provider, so only it has a quota: the per-book and
+ * per-reader caps bound the rows.
  */
-export const handleQuizResults = (request: Request, slug: string) =>
+export const handleQuizResults = (request: Request, slug: string, options: AskOptions = {}) =>
   quizzes.serve(
     quizResultsEndpoint(slug),
     request,
@@ -111,6 +148,10 @@ export const handleQuizResults = (request: Request, slug: string) =>
           if (saved === 'missing') return fail(404, 'not_found')
           if (saved === 'taken') return fail(400, 'invalid')
           return { status: 200, answer: { id: saved.id } }
+        }
+        case 'mark': {
+          const mark = await marked({ db, userId, book: pre, request }, input, options)
+          return mark instanceof Response ? mark : { status: 200, answer: mark }
         }
         case 'delete':
           return { status: 200, answer: { deleted: await deleteBookResults(db, userId, pre.found.ref) } }

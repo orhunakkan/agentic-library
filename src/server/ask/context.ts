@@ -383,6 +383,39 @@ D) To join her brother at sea
 ANSWER: C
 WHY: The letter that opens the chapter says her mother is ill and asks her to come home.`
 
+const BLANK_FORMAT = `BLANK: <a sentence with one gap, written ____>
+ANSWERS: <what fills the gap> | <another spelling or synonym to accept, if there is a fair one>
+WHY: <one or two sentences, citing the page>`
+
+const SHORT_FORMAT = `SHORT: <the question>
+EXPECTED: <the answer, in one or two sentences>
+POINTS: <what a right answer says> | <another thing it says, if there is one>
+WHY: <one or two sentences, citing the page>`
+
+const MIXED_FORMAT = [QUIZ_FORMAT, BLANK_FORMAT, SHORT_FORMAT].join('\n\n')
+
+const MIXED_EXAMPLE = `${QUIZ_EXAMPLE}
+
+BLANK: The narrator travels home by ____, since the roads are flooded.
+ANSWERS: river boat | boat | riverboat
+WHY: With the roads under water, the boat is the only way to the village.
+
+SHORT: Why does the narrator hide the letter from her landlady?
+EXPECTED: The letter shows she is leaving, and she still owes the landlady rent.
+POINTS: It shows she is leaving | She owes rent
+WHY: She counts what she owes before she puts the letter away.`
+
+/** The rules of a mixed quiz that don't depend on how it comes back. */
+const MIXED_RULES = {
+  order:
+    'to check that the reader understood it and can recall it: two multiple choice, two fill in the blank and one short answer, in this order: multiple choice, blank, multiple choice, blank, short answer.',
+  choice:
+    'A multiple-choice question has exactly four different choices, one of them right, and every wrong choice plausible.',
+  blank:
+    'A blank is a sentence of your own with one gap, written ____, filled by one to three words that the pages themselves use. Only one answer may fit: the sentence says enough to rule out any other, and does not give the answer away.',
+  short: 'A short-answer question asks why or how, and can be answered in one or two sentences.',
+}
+
 const CARDS_FORMAT = `FRONT: <a question or a term>
 BACK: <the answer, citing the page>`
 
@@ -409,6 +442,14 @@ const ACTION_REQUESTS = {
     `Write ${CARDS_COUNT} flashcards on ${coverage(scope)}, for the reader to review later: each a question or a term on the front and its answer on the back, short enough to recall. ${studyRules(scope, 'BACK')}\n\n${formatPart(CARDS_FORMAT, CARDS_EXAMPLE, 'cards')}`,
 } satisfies Record<AskAction, (wholeBook: boolean, scope: StudyScope | null) => string>
 
+/** A quiz of three types of question, in Claude's text format. */
+const mixedRequest = (scope: StudyScope | null) =>
+  `Write a quiz of ${QUIZ_COUNT} questions on ${coverage(scope)}, ${MIXED_RULES.order} ${studyRules(scope, 'WHY')} ${MIXED_RULES.choice} ${MIXED_RULES.blank} After ANSWERS, give that answer, then at most three other fair spellings or synonyms to accept, with " | " between them. ${MIXED_RULES.short} After EXPECTED, give the answer, and after POINTS, the one to three things a right answer says, a few words each, with " | " between them.\n\n${formatPart(MIXED_FORMAT, MIXED_EXAMPLE, 'questions')}`
+
+/** The same quiz for models that answer in JSON. */
+const jsonMixedRequest = (scope: StudyScope | null) =>
+  `Write a quiz of ${QUIZ_COUNT} questions on ${coverage(scope)}, ${MIXED_RULES.order} ${jsonStudyRules(scope, 'question')} ${MIXED_RULES.choice} Its kind is "choice": give the choices, and the right one's place in the list as answer, from 0 to 3. ${MIXED_RULES.blank} Its kind is "blank": in answers, give that answer, then at most three other fair spellings or synonyms to accept. ${MIXED_RULES.short} Its kind is "short": in answers, give the one expected answer, and in points, the one to three things a right answer says, a few words each. Leave choices, answers and points empty, and answer 0, where they don't apply. In why, say in one or two sentences why the answer is right.`
+
 /** The study requests for models that answer in JSON: the same asks, with a quote in place of the text format. */
 const JSON_STUDY_REQUESTS = {
   quiz: (scope: StudyScope | null) =>
@@ -417,17 +458,23 @@ const JSON_STUDY_REQUESTS = {
     `Write ${CARDS_COUNT} flashcards on ${coverage(scope)}, for the reader to review later: each a question or a term on the front and its answer on the back, short enough to recall. ${jsonStudyRules(scope, 'card')}`,
 }
 
+const requestPart = (kind: string, text: string) =>
+  `This is a fixed request from a button in the reader:\n<request kind="${kind}">\n${text}\n</request>`
+
 export function actionPart(
   action: AskAction,
   wholeBook: boolean,
   scope: StudyScope | null = null,
   format: StudyFormat = 'text',
+  mixed = false,
 ): string {
+  if (action === 'quiz' && mixed)
+    return requestPart('mixed_quiz', format === 'json' ? jsonMixedRequest(scope) : mixedRequest(scope))
   const text =
     format === 'json' && (action === 'quiz' || action === 'flashcards')
       ? JSON_STUDY_REQUESTS[action](scope)
       : ACTION_REQUESTS[action](wholeBook, scope)
-  return `This is a fixed request from a button in the reader:\n<request kind="${action}">\n${text}\n</request>`
+  return requestPart(action, text)
 }
 
 export function promptPart(instruction: string): string {
@@ -464,7 +511,9 @@ export interface MissedQuestion {
   why: string
 }
 
-const escapeText = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+/** Text that can't close the tag it is put in. */
+export const escapeText = (text: string) =>
+  text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 
 /**
  * Asks a quiz to test again what the reader missed last time, on the pages of that quiz. The questions come from the
@@ -495,6 +544,8 @@ export interface AskMessagesInput {
   highlights?: readonly AskHighlight[]
   action?: AskAction | null
   scope?: StudyScope | null
+  /** A quiz of three types of question rather than multiple choice alone. */
+  mixed?: boolean
   prompt?: { instruction: string } | null
   /** How a quiz or flashcards come back; Claude's text format unless the model answers in JSON. */
   studyFormat?: StudyFormat
@@ -517,7 +568,8 @@ export function askMessages(input: AskMessagesInput): Anthropic.Beta.BetaMessage
       `They ${heard ? 'have just heard' : 'selected'} this passage and are asking about it:\n<passage>\n${input.quote}\n</passage>`,
     )
   if (input.highlights?.length) parts.push(highlightsPart(input.highlights))
-  if (input.action) parts.push(actionPart(input.action, input.wholeBook, input.scope ?? null, input.studyFormat))
+  if (input.action)
+    parts.push(actionPart(input.action, input.wholeBook, input.scope ?? null, input.studyFormat, input.mixed))
   if (input.followUp) parts.push(followUpPart(input.followUp.missed, input.followUp.where))
   if (input.prompt) parts.push(promptPart(input.prompt.instruction))
   if (input.tutor) parts.push(TUTOR_PART)

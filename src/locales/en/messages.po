@@ -1280,6 +1280,10 @@ msgstr "About Folio"
 msgid "About this book"
 msgstr "About this book"
 
+#: src/client/features/ask/WrittenQuestion.tsx
+msgid "Accepted answers"
+msgstr "Accepted answers"
+
 #: src/client/features/account/NewAccessToken.tsx
 msgid "Access"
 msgstr "Access"
@@ -2167,6 +2171,10 @@ msgstr "Black on white"
 msgid "Black on white, no animation, larger buttons. For Boox and other e-ink tablets."
 msgstr "Black on white, no animation, larger buttons. For Boox and other e-ink tablets."
 
+#: src/client/features/ask/WrittenQuestion.tsx
+msgid "blank"
+msgstr "blank"
+
 #: src/client/features/notes/PageMenu.tsx
 msgid "Blank"
 msgstr "Blank"
@@ -2643,6 +2651,10 @@ msgstr "chapters from the PDF’s bookmarks"
 #: src/client/features/import/PdfReading.tsx
 msgid "Chapters from:"
 msgstr "Chapters from:"
+
+#: src/client/features/ask/WrittenQuestion.tsx
+msgid "Check"
+msgstr "Check"
 
 #: src/client/features/import/BookImporter.tsx
 msgid "Check the details and chapters. Nothing is saved until you choose Import anyway."
@@ -3343,6 +3355,14 @@ msgstr "Couldn’t translate that."
 #: src/client/features/ask/HistoryOffer.tsx
 msgid "Couldn’t turn this on. Try again."
 msgstr "Couldn’t turn this on. Try again."
+
+#: src/client/features/ask/WrittenQuestion.tsx
+msgid "Count it as right"
+msgstr "Count it as right"
+
+#: src/client/features/ask/WrittenQuestion.tsx
+msgid "Count it as wrong"
+msgstr "Count it as wrong"
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Cover"
@@ -4404,6 +4424,10 @@ msgstr "Examples in this repository share their variables once run. Run the exam
 #: src/client/features/reader/Reader.tsx
 msgid "Exit fullscreen"
 msgstr "Exit fullscreen"
+
+#: src/client/features/ask/WrittenQuestion.tsx
+msgid "Expected answer"
+msgstr "Expected answer"
 
 #: src/client/features/account/access-token-text.ts
 msgid "Expires {expires}"
@@ -5469,9 +5493,21 @@ msgstr "I change a highlight"
 msgid "I delete a highlight"
 msgstr "I delete a highlight"
 
+#: src/client/features/ask/WrittenQuestion.tsx
+msgid "I don’t know"
+msgstr "I don’t know"
+
+#: src/client/features/ask/WrittenQuestion.tsx
+msgid "I got it right"
+msgstr "I got it right"
+
 #: src/client/features/webhooks/webhook-text.ts
 msgid "I make a highlight"
 msgstr "I make a highlight"
+
+#: src/client/features/ask/WrittenQuestion.tsx
+msgid "I missed it"
+msgstr "I missed it"
 
 #: src/client/features/webhooks/webhook-text.ts
 msgid "I save an article"
@@ -6345,6 +6381,10 @@ msgstr "Marked as read."
 #: src/client/features/articles/article-messages.ts
 msgid "Marked as unread."
 msgstr "Marked as unread."
+
+#: src/client/features/ask/WrittenQuestion.tsx
+msgid "Marking…"
+msgstr "Marking…"
 
 #: src/client/features/book-details/AudiobookTranscript.tsx
 msgid "Marks {matchedText} of {sentences, plural, one {# sentence} other {# sentences}} as the narrator reads."
@@ -10668,6 +10708,10 @@ msgstr "The link may be old, or the page number may be outside the book."
 msgid "The link stops working."
 msgstr "The link stops working."
 
+#: src/client/features/ask/WrittenQuestion.tsx
+msgid "The marking didn’t come back in a form Folio can read."
+msgstr "The marking didn’t come back in a form Folio can read."
+
 #: src/routes/account/api-keys.tsx
 msgid "The model you saved under Your own endpoint, at the address you gave."
 msgstr "The model you saved under Your own endpoint, at the address you gave."
@@ -11559,6 +11603,7 @@ msgstr "Translating…"
 
 #: src/client/components/ErrorPage.tsx
 #: src/client/features/ask/AskHistory.tsx
+#: src/client/features/ask/WrittenQuestion.tsx
 #: src/client/features/github-repos/RepoHighlightsTab.tsx
 #: src/client/features/notes/AttachNote.tsx
 #: src/client/features/notes/NotesPanel.tsx
@@ -12324,6 +12369,7 @@ msgid "Why Folio keeps it"
 msgstr "Why Folio keeps it"
 
 #: src/client/features/ask/QuizTurn.tsx
+#: src/client/features/ask/WrittenQuestion.tsx
 msgid "Why:"
 msgstr "Why:"
 
@@ -12761,6 +12807,10 @@ msgstr "You’ll go back to"
 msgid "You’re offline"
 msgstr "You’re offline"
 
+#: src/client/features/ask/WrittenQuestion.tsx
+msgid "You’re offline, so your answer can’t be marked."
+msgstr "You’re offline, so your answer can’t be marked."
+
 #: src/client/features/gutenberg/gutenberg-client.ts
 msgid "You’re offline. Check your connection and try again."
 msgstr "You’re offline. Check your connection and try again."
@@ -13027,8 +13077,21 @@ msgid "Your address"
 msgstr "Your address"
 
 #: src/client/features/ask/QuizTurn.tsx
+#: src/client/features/ask/WrittenQuestion.tsx
 msgid "Your answer"
 msgstr "Your answer"
+
+#: src/client/features/ask/WrittenQuestion.tsx
+msgid "Your answer hasn’t been marked yet."
+msgstr "Your answer hasn’t been marked yet."
+
+#: src/client/features/ask/WrittenQuestion.tsx
+msgid "Your answer is sent to {name} to be marked."
+msgstr "Your answer is sent to {name} to be marked."
+
+#: src/client/features/ask/WrittenQuestion.tsx
+msgid "Your answer is sent to your endpoint to be marked."
+msgstr "Your answer is sent to your endpoint to be marked."
 
 #: src/client/features/articles/SummarySetting.tsx
 msgid "Your Ask model, now {model}, writes a short summary of each article you save, and suggests shelves for it. The article’s text and the names of your shelves go to your own endpoint. If you change your Ask model, they go to the new one. Nothing is put on a shelf until you press it."

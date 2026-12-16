@@ -1,10 +1,14 @@
 import {
+  isStudyRequest,
   isXrayPrompt,
+  MIXED_ORDER,
   NOTE_LONG_TEXT,
   type NoteKind,
   noteAnswer,
   noteKind,
   requestKind,
+  STUB_EXPECTED,
+  type StudyRequest,
   sentBesidesTheBook,
   translated,
   translationAsk,
@@ -231,7 +235,7 @@ function answerEvents(model: string, docs: StubDocument[], ending: string, lastM
     blockStop(0),
   ]
   const kind = requestKind(lastMessage)
-  if ((kind === 'quiz' || kind === 'flashcards') && ending !== STUB_KEYS.badFormat) {
+  if (isStudyRequest(kind) && ending !== STUB_KEYS.badFormat) {
     return [start, ...thinking, ...studyBlocks(kind, last, lastBlock), ...messageEnd(usage, 'end_turn', 900)]
   }
   const seen = `I can see ${pages} pages of the book${sentBesidesTheBook(lastMessage)}`
@@ -261,21 +265,30 @@ function answerEvents(model: string, docs: StubDocument[], ending: string, lastM
   ]
 }
 
-function studyBlocks(kind: 'quiz' | 'flashcards', documentIndex: number, blockIndex: number): StubEvent[] {
-  const count = kind === 'quiz' ? 5 : 8
+/** The text of a study answer's item before the passage it cites. */
+function itemHead(kind: StudyRequest, n: number): string {
+  if (kind === 'flashcards') return `FRONT: Stub card ${n}: what does the page say?\nBACK: `
+  const type = kind === 'mixed_quiz' ? MIXED_ORDER[n - 1] : 'choice'
+  if (type === 'blank') return `BLANK: Stub blank ${n} is ____.\nANSWERS: filled | full\nWHY: `
+  if (type === 'short')
+    return `SHORT: Stub short ${n}?\nEXPECTED: ${STUB_EXPECTED}\nPOINTS: The first point | The second point\nWHY: `
+  return `QUESTION: What does stub question ${n} ask?\nA) ${STUB_RIGHT_ANSWER}\nB) A wrong answer ${n}a\nC) A wrong answer ${n}b\nD) A wrong answer ${n}c\nANSWER: A\nWHY: `
+}
+
+function studyBlocks(kind: StudyRequest, documentIndex: number, blockIndex: number): StubEvent[] {
+  const quiz = kind !== 'flashcards'
+  const count = quiz ? 5 : 8
   const out: StubEvent[] = []
   let index = 1
   for (let n = 1; n <= count; n++) {
-    const head =
-      kind === 'quiz'
-        ? `${n === 1 ? 'Here is your quiz.\n\n' : '\n\n'}QUESTION: What does stub question ${n} ask?\nA) ${STUB_RIGHT_ANSWER}\nB) A wrong answer ${n}a\nC) A wrong answer ${n}b\nD) A wrong answer ${n}c\nANSWER: A\nWHY: `
-        : `${n === 1 ? '' : '\n\n'}FRONT: Stub card ${n}: what does the page say?\nBACK: `
+    const before = n === 1 ? (quiz ? 'Here is your quiz.\n\n' : '') : '\n\n'
+    const head = `${before}${itemHead(kind, n)}`
     out.push(textBlockStart(index), textDelta(index, head), blockStop(index))
     index++
     out.push(
       textBlockStart(index),
       citationDelta(index, documentIndex, blockIndex),
-      textDelta(index, kind === 'quiz' ? `The page says so (${n})` : `What the page says (${n})`),
+      textDelta(index, quiz ? `The page says so (${n})` : `What the page says (${n})`),
       blockStop(index),
     )
     index++

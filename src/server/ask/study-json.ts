@@ -8,6 +8,8 @@ import {
   cardsOf,
   isCard,
   isQuestion,
+  type MixedFields,
+  mixedQuestion,
   QUIZ_COUNT,
   type QuestionFields,
   quizOf,
@@ -20,11 +22,13 @@ import {
 } from './study-format.ts'
 
 const TEXT = { type: 'string' } as const
+const TEXTS = { type: 'array', items: TEXT } as const
 
 /**
  * The JSON schemas GPT and readers' endpoints answer a quiz or flashcards in. Each item carries `quote`: a short exact
  * quote from the page it is drawn from, which links it to that page, as Claude's citations do. Strict mode wants
- * every property required and no others; it can't cap a string's length, so readStudyJson does.
+ * every property required and no others; it can't cap a string's length, so readStudyJson does. A mixed quiz's items
+ * are flat for the same reason: what doesn't apply to a question's type is an empty list, or 0 for `answer`.
  */
 export const STUDY_SCHEMAS = {
   quiz: {
@@ -44,6 +48,34 @@ export const STUDY_SCHEMAS = {
               question: TEXT,
               choices: { type: 'array', items: TEXT, minItems: 4, maxItems: 4 },
               answer: { type: 'integer', minimum: 0, maximum: 3 },
+              why: TEXT,
+              quote: TEXT,
+            },
+          },
+        },
+      },
+    },
+  },
+  mixed: {
+    name: 'mixed_quiz',
+    schema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['questions'],
+      properties: {
+        questions: {
+          type: 'array',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['kind', 'question', 'choices', 'answer', 'answers', 'points', 'why', 'quote'],
+            properties: {
+              kind: { type: 'string', enum: ['choice', 'blank', 'short'] },
+              question: TEXT,
+              choices: TEXTS,
+              answer: { type: 'integer', minimum: 0, maximum: 3 },
+              answers: TEXTS,
+              points: TEXTS,
               why: TEXT,
               quote: TEXT,
             },
@@ -140,6 +172,22 @@ function questionOf(item: unknown): (QuestionFields & { quote: string }) | null 
   return { question: item.question, choices: item.choices, answer: item.answer, why: item.why, quote: item.quote }
 }
 
+const isTexts = (value: unknown): value is string[] => Array.isArray(value) && value.every(isString)
+
+/** A mixed quiz's question as the model wrote it, by its kind, or null as `questionOf` is. */
+function mixedOf(item: unknown): { fields: MixedFields; quote: string } | null {
+  if (!isObject(item) || !isString(item.question) || !isString(item.why) || !isString(item.quote)) return null
+  const { kind, question, why, quote, answers, points } = item
+  if (kind === 'choice') {
+    const choice = questionOf(item)
+    return choice && { fields: { kind, ...choice }, quote }
+  }
+  if (!isTexts(answers)) return null
+  if (kind === 'blank') return { fields: { kind, question, accepted: answers, why }, quote }
+  if (kind !== 'short' || !isTexts(points)) return null
+  return { fields: { kind, question, expected: answers[0] ?? '', points, why }, quote }
+}
+
 function cardOf(item: unknown): { front: string; back: string; quote: string } | null {
   if (!isObject(item) || !isString(item.front) || !isString(item.back) || !isString(item.quote)) return null
   return { front: item.front, back: item.back, quote: item.quote }
@@ -178,13 +226,18 @@ export function readStudyJson(
   rng: Rng = randomInt,
 ): StudyRead | null {
   if (!isObject(value)) return null
-  const items = kind === 'quiz' ? value.questions : value.cards
+  const items = kind === 'cards' ? value.cards : value.questions
   if (!Array.isArray(items)) return null
   let pages: ScopePages | null = null
   const citationsOf = (quote: string) => {
     pages ??= scopePages(text, scope, pageIndex)
     const found = placeQuote(pages, quote)
     return found ? [found] : []
+  }
+  if (kind === 'mixed') {
+    const valid = (item: { fields: MixedFields }) => mixedQuestion(item.fields, [], () => 0) !== null
+    const kept = firstValid(items, mixedOf, valid, QUIZ_COUNT)
+    return quizOf(kept.map(({ fields, quote }) => mixedQuestion(fields, citationsOf(quote), rng)))
   }
   if (kind === 'quiz')
     return quizOf(

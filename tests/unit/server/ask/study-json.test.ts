@@ -41,7 +41,7 @@ const fiveQuestions = (over: Record<string, unknown> = {}) =>
 const fourCards = (over: Record<string, unknown> = {}) =>
   cards(...Array.from({ length: 4 }, (_, i) => card({ front: `Term ${i + 1}`, ...over })))
 
-const read = (value: unknown, kind: 'quiz' | 'cards' = 'quiz') =>
+const read = (value: unknown, kind: 'quiz' | 'cards' | 'mixed' = 'quiz') =>
   readStudyJson(value, kind, pride, scope, pageIndex, first)
 
 describe('STUDY_SCHEMAS', () => {
@@ -66,18 +66,19 @@ describe('readStudyJson', () => {
     if (!out || !('questions' in out)) throw new Error('no quiz')
     expect(out.questions).toHaveLength(5)
     const [one] = out.questions
-    expect(one?.question).toBe('Question 1?')
-    expect(one?.choices).toEqual([
+    if (!one || one.kind) throw new Error('not multiple choice')
+    expect(one.question).toBe('Question 1?')
+    expect(one.choices).toEqual([
       'He sits apart',
       'He leaves early',
       'He quarrels',
       'He is lively and dances every dance',
     ])
-    expect(one?.answer).toBe(3)
-    expect(one?.citations).toEqual([
+    expect(one.answer).toBe(3)
+    expect(one.citations).toEqual([
       { pageHref: pride.pages[5]?.href, label: 'Ch. 3 · p. 2', citedText: ON_PAGE_2, pageIndex: 5 },
     ])
-    expect(one?.why).toBe(`He danced every dance and was angry the ball closed early.${citationMarker(0)}`)
+    expect(one.why).toBe(`He danced every dance and was angry the ball closed early.${citationMarker(0)}`)
   })
 
   it('reads flashcards, linking each to its page', () => {
@@ -216,6 +217,83 @@ describe('readStudyJson', () => {
     for (const value of [null, 'text', [], { questions: 'none' }, { cards: [] }, fourCards()])
       expect(read(value), JSON.stringify(value)).toBeNull()
     expect(read(fiveQuestions(), 'cards')).toBeNull()
+  })
+})
+
+describe('readStudyJson, a mixed quiz', () => {
+  const nothing = { choices: [], answer: 0, answers: [], points: [] }
+  const choice = (over: Record<string, unknown> = {}) => ({ ...nothing, ...question(), kind: 'choice', ...over })
+  const blank = (over: Record<string, unknown> = {}) => ({
+    ...nothing,
+    kind: 'blank',
+    question: 'Mr. Bingley danced every ______.',
+    answers: ['dance', 'set'],
+    why: 'He danced every dance.',
+    quote: ON_PAGE_2,
+    ...over,
+  })
+  const short = (over: Record<string, unknown> = {}) => ({
+    ...nothing,
+    kind: 'short',
+    question: 'Why is Mr. Bingley liked?',
+    answers: ['He is lively and unreserved.'],
+    points: ['He is lively', 'He is open'],
+    why: 'The room takes to him.',
+    quote: 'not in the book',
+    ...over,
+  })
+
+  it('asks for flat items with every field, and no least number of choices', () => {
+    const { name, schema } = STUDY_SCHEMAS.mixed
+    expect(name).toBe('mixed_quiz')
+    const items = schema.properties.questions.items
+    expect(items.required).toEqual(['kind', 'question', 'choices', 'answer', 'answers', 'points', 'why', 'quote'])
+    expect(Object.keys(items.properties)).toEqual([...items.required])
+    expect(items.additionalProperties).toBe(false)
+    expect(items.properties.kind).toEqual({ type: 'string', enum: ['choice', 'blank', 'short'] })
+    expect(items.properties.choices).not.toHaveProperty('minItems')
+  })
+
+  it('reads each type, linking it to its quote’s page', () => {
+    const out = read(quiz(choice(), blank(), short()), 'mixed')
+    if (!out || !('questions' in out)) throw new Error('no quiz')
+    expect(out.questions.map((q) => q.kind)).toEqual([undefined, 'blank', 'short'])
+    expect(out.questions[0]).not.toHaveProperty('kind')
+    expect(out.questions[1]).toEqual({
+      kind: 'blank',
+      question: 'Mr. Bingley danced every ____.',
+      accepted: ['dance', 'set'],
+      why: `He danced every dance.${citationMarker(0)}`,
+      citations: [expect.objectContaining({ pageIndex: 5 })],
+    })
+    expect(out.questions[2]).toEqual({
+      kind: 'short',
+      question: 'Why is Mr. Bingley liked?',
+      expected: 'He is lively and unreserved.',
+      points: ['He is lively', 'He is open'],
+      why: 'The room takes to him.',
+      citations: [],
+    })
+  })
+
+  it('drops a question of an unknown kind or one breaking its type’s rules, and needs three', () => {
+    const bad = [
+      choice({ kind: 'essay' }),
+      choice({ kind: undefined }),
+      choice({ choices: ['a', 'b'] }),
+      blank({ question: 'No gap here.' }),
+      blank({ question: '___ danced every ___.' }),
+      blank({ answers: [] }),
+      blank({ answers: [1] }),
+      short({ answers: [] }),
+      short({ points: [] }),
+      short({ points: 'lively' }),
+    ]
+    for (const item of bad) {
+      const out = read(quiz(choice(), blank(), short(), item), 'mixed')
+      expect(out && 'questions' in out && out.questions, JSON.stringify(item)).toHaveLength(3)
+      expect(read(quiz(choice(), blank(), item), 'mixed'), JSON.stringify(item)).toBeNull()
+    }
   })
 })
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { browserStorage } from '~/client/lib/storage-keys'
+import { useOnline } from '~/client/lib/use-online'
 import { getAskSetup } from '~/server/account-functions'
 import type { AskErrorCode } from '~/shared/ask/events'
 import {
@@ -12,6 +13,7 @@ import {
 import type { PagePosition } from '~/shared/content/position'
 import { saveQuizResult } from '../quizzes/quiz-results-client'
 import { markSaved, unsavedResults } from '../quizzes/quiz-saves'
+import { useQuizMarks } from '../quizzes/use-quiz-marks'
 import { citationMarker, cleanModelText } from './answer-format'
 import {
   type AskAction,
@@ -145,6 +147,7 @@ export function useAsk(
   /** The ids the account refused for good (its book or page is gone, or the id is taken): not sent again. */
   const refusedResults = useRef(new Set<string>())
   const [savedResults, setSavedResults] = useState(0)
+  const online = useOnline()
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `reopened` is how a conversation given back opens again
   useEffect(() => {
@@ -281,6 +284,7 @@ export function useAsk(
           ...(options.spoken ? { spoken: true as const } : {}),
           ...(current().tutor && !action ? { tutor: true as const } : {}),
           ...(followUp ? { followUp } : {}),
+          ...(action === 'quiz' ? { mixed: true as const } : {}),
         }
         const result = await (sendRef.current
           ? sendRef.current(request, controller.signal)
@@ -330,11 +334,15 @@ export function useAsk(
 
   /**
    * Sends each finished quiz the account doesn't hold yet, and marks it saved once it does. It runs whenever the
-   * conversation changes while signed in, so a failed save is tried again on the next pick or the next load.
+   * conversation changes while signed in, so a failed save is tried again on the next answer or the next load, and on
+   * reconnecting. It also runs after each save, for a quiz changed while its save was on the way. While the player has
+   * the conversation nothing could be marked saved here, so nothing is sent.
    */
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `thread`, `savedResults` and `online` are what send the rest
   useEffect(() => {
-    if (!signedIn) return
-    for (const result of unsavedResults(thread)) {
+    if (!signedIn || lent.current) return
+    /** The conversation as it is now, as a save may have been marked since the render this runs for. */
+    for (const result of unsavedResults(current())) {
       if (savingResults.current.has(result.id) || refusedResults.current.has(result.id)) continue
       savingResults.current.add(result.id)
       void saveQuizResult(bookSlug, result).then((saved) => {
@@ -344,12 +352,14 @@ export function useAsk(
           return
         }
         const open = current()
-        const marked = markSaved(open, result.id)
+        const marked = markSaved(open, result)
         if (marked !== open) store(marked)
         setSavedResults((n) => n + 1)
       })
     }
-  }, [signedIn, thread, bookSlug, store, current])
+  }, [signedIn, thread, bookSlug, store, current, savedResults, online])
+
+  const quizMarks = useQuizMarks(bookSlug, current, store)
 
   const stop = useCallback(() => abort.current?.abort(), [])
 
@@ -438,6 +448,8 @@ export function useAsk(
     setWholeBook,
     setTutor,
     pick,
+    /** Answers and marks a quiz's written questions. */
+    quizMarks,
     busy: pending !== null,
     setup,
     refreshSetup,

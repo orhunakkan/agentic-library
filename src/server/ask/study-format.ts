@@ -1,7 +1,19 @@
 import '@tanstack/react-start/server-only'
 import { randomInt } from 'node:crypto'
-import { type CitationLink, citationMarker, cleanModelText } from '~/shared/ask/events'
+import {
+  ACCEPTED_MAX,
+  BLANK_GAP,
+  type BlankQuestion,
+  type ChoiceQuestion,
+  type CitationLink,
+  citationMarker,
+  cleanModelText,
+  hasOneGap,
+  POINTS_MAX,
+  type ShortQuestion,
+} from '~/shared/ask/events'
 import { codePointCount } from '~/shared/lib/code-point-count'
+import { ACCEPTED_CHARS, EXPECTED_CHARS, POINT_CHARS } from '~/shared/quizzes/contract'
 
 export const QUIZ_COUNT = 5
 export const QUIZ_MIN = 3
@@ -25,15 +37,13 @@ export interface StudyBlock {
   citations: StudyCitation[]
 }
 
-export type StudyKind = 'quiz' | 'cards'
+/** What a study answer is read as: a multiple-choice quiz, one of three types of question, or flashcards. */
+export type StudyKind = 'quiz' | 'mixed' | 'cards'
 
-export interface ReadQuestion {
-  question: string
-  choices: [string, string, string, string]
-  answer: 0 | 1 | 2 | 3
-  why: string
-  citations: StudyCitation[]
-}
+/** A question as it is read from an answer, before the page it came from is known. */
+type Read<Q> = Omit<Q, 'citations' | 'source'> & { citations: StudyCitation[] }
+type ReadChoice = Read<ChoiceQuestion>
+export type ReadQuestion = ReadChoice | Read<BlankQuestion> | Read<ShortQuestion>
 
 export interface ReadCard {
   front: string
@@ -45,12 +55,36 @@ export type StudyRead = { questions: ReadQuestion[] } | { cards: ReadCard[] }
 
 export type Rng = (n: number) => number
 
-type Field = 'question' | 'answer' | 'why' | 'front' | 'back' | 'A' | 'B' | 'C' | 'D'
+type Field =
+  | 'question'
+  | 'answer'
+  | 'why'
+  | 'front'
+  | 'back'
+  | 'blank'
+  | 'answers'
+  | 'short'
+  | 'expected'
+  | 'points'
+  | 'A'
+  | 'B'
+  | 'C'
+  | 'D'
 
-const LABEL = /^\s*(?:\*\*)?\s*(question|answer|why|front|back)\s*(?:\*\*)?\s*:\s*(?:\*\*)?\s*(.*)$/i
+const LABEL =
+  /^\s*(?:\*\*)?\s*(question|answer|why|front|back|blank|answers|short|expected|points)\s*(?:\*\*)?\s*:\s*(?:\*\*)?\s*(.*)$/i
 const CHOICE = /^\s*(?:\*\*)?\s*([a-d])\s*(?:\*\*)?\s*[.)]\s*(?:\*\*)?\s*(.*)$/i
-const FIELDS: Record<StudyKind, readonly string[]> = { quiz: ['question', 'answer', 'why'], cards: ['front', 'back'] }
-const FIRST: Record<StudyKind, Field> = { quiz: 'question', cards: 'front' }
+const FIELDS: Record<StudyKind, readonly string[]> = {
+  quiz: ['question', 'answer', 'why'],
+  mixed: ['question', 'answer', 'why', 'blank', 'answers', 'short', 'expected', 'points'],
+  cards: ['front', 'back'],
+}
+/** The labels that start an item. */
+const FIRST: Record<StudyKind, readonly Field[]> = {
+  quiz: ['question'],
+  mixed: ['question', 'blank', 'short'],
+  cards: ['front'],
+}
 
 function labelOf(line: string, kind: StudyKind): { field: Field; rest: string } | null {
   const label = LABEL.exec(line)
@@ -58,7 +92,7 @@ function labelOf(line: string, kind: StudyKind): { field: Field; rest: string } 
     const field = (label[1] as string).toLowerCase()
     return FIELDS[kind].includes(field) ? { field: field as Field, rest: label[2] as string } : null
   }
-  if (kind !== 'quiz') return null
+  if (kind === 'cards') return null
   const choice = CHOICE.exec(line)
   return choice ? { field: (choice[1] as string).toUpperCase() as Field, rest: choice[2] as string } : null
 }
@@ -85,7 +119,7 @@ function items(text: string, kind: StudyKind): RawItem[] {
       continue
     }
     const label = labelOf(line, kind)
-    if (label?.field === FIRST[kind]) {
+    if (label && FIRST[kind].includes(label.field)) {
       if (item) item.end = at
       item = { start: at, end: text.length, fields: new Map(), repeated: false }
       found.push(item)
@@ -149,20 +183,65 @@ export const isCard = (fields: { front: string; back: string }) =>
  * A quiz question within the limits, its choices shuffled and its answer moved with them, its why marked with its
  * citations; null when a field is empty or too long, or the four choices aren't different.
  */
-export function studyQuestion(fields: QuestionFields, citations: StudyCitation[], rng: Rng): ReadQuestion | null {
+export function studyQuestion(fields: QuestionFields, citations: StudyCitation[], rng: Rng): ReadChoice | null {
   if (!isQuestion(fields)) return null
   const questionText = tidy(fields.question)
   const why = tidy(fields.why)
   const choices = fields.choices.map(tidy)
-  const answer = fields.answer as ReadQuestion['answer']
+  const answer = fields.answer as ReadChoice['answer']
   const order = shuffledOrder(rng)
   return {
     question: questionText,
-    choices: order.map((i) => choices[i] as string) as ReadQuestion['choices'],
-    answer: order.indexOf(answer) as ReadQuestion['answer'],
+    choices: order.map((i) => choices[i] as string) as ReadChoice['choices'],
+    answer: order.indexOf(answer) as ReadChoice['answer'],
     why: withMarkers(why, citations),
     citations,
   }
+}
+
+/** A question of a mixed quiz as a model wrote it, in either format. */
+export type MixedFields =
+  | ({ kind: 'choice' } & QuestionFields)
+  | { kind: 'blank'; question: string; accepted: readonly string[]; why: string }
+  | { kind: 'short'; question: string; expected: string; points: readonly string[]; why: string }
+
+/** The gap as three or more underscores, which a model may write bold or escape as Markdown does. */
+const withGap = (text: string) => text.replaceAll('\\_', '_').replace(/_{3,}/g, BLANK_GAP)
+
+/**
+ * An accepted answer without the bold or backticks around it. The label's pattern has taken a bold's opening already.
+ * Asterisks of its own stay, as in `**kwargs`.
+ */
+const tidyAnswer = (text: string) =>
+  cleanModelText(text)
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^(?:\*\*)?(.+)\*\*$/, '$1')
+    .replace(/^`+(.+?)`+$/, '$1')
+
+/** One to `max` texts of at most `chars` characters, the empty ones left out; null for none, too many or one too long. */
+function listWithin(items: readonly string[], max: number, chars: number): string[] | null {
+  const kept = items.filter(Boolean)
+  return kept.length >= 1 && kept.length <= max && kept.every((item) => within(item, chars)) ? kept : null
+}
+
+/**
+ * A question of a mixed quiz within its type's limits, as `studyQuestion` reads one: a blank has one gap and one to
+ * four accepted answers, a short question an expected answer and one to three points. Null when it breaks a rule.
+ */
+export function mixedQuestion(fields: MixedFields, citations: StudyCitation[], rng: Rng): ReadQuestion | null {
+  if (fields.kind === 'choice') return studyQuestion(fields, citations, rng)
+  const questionText = tidy(withGap(fields.question))
+  const why = tidy(fields.why)
+  if (!within(questionText, QUESTION_CHARS) || !within(why, WHY_CHARS)) return null
+  const common = { question: questionText, why: withMarkers(why, citations), citations }
+  if (fields.kind === 'blank') {
+    const accepted = listWithin(fields.accepted.map(tidyAnswer), ACCEPTED_MAX, ACCEPTED_CHARS)
+    return accepted && hasOneGap(questionText) ? { kind: 'blank', ...common, accepted } : null
+  }
+  const expected = tidy(fields.expected)
+  const points = listWithin(fields.points.map(tidy), POINTS_MAX, POINT_CHARS)
+  return points && within(expected, EXPECTED_CHARS) ? { kind: 'short', ...common, expected, points } : null
 }
 
 /** A flashcard within the limits, its back marked with its citations; null when a side is empty or too long. */
@@ -184,15 +263,31 @@ export function cardsOf(cards: readonly (ReadCard | null)[]): StudyRead | null {
   return kept.length >= CARDS_MIN ? { cards: kept } : null
 }
 
+/** A field written as a list, its items apart by a bar with space around it, so `a || b` stays one. */
+const listOf = (text: string) => text.split(/\s\|\s/).map((part) => part.trim())
+
 function question(item: RawItem, citations: StudyCitation[], rng: Rng): ReadQuestion | null {
   if (item.repeated) return null
-  const fields = {
-    question: item.fields.get('question') ?? '',
-    choices: (['A', 'B', 'C', 'D'] as const).map((letter) => item.fields.get(letter) ?? ''),
-    answer: answerIndex(item.fields.get('answer') ?? ''),
-    why: item.fields.get('why') ?? '',
-  }
-  return studyQuestion(fields, citations, rng)
+  const text = (field: Field) => item.fields.get(field) ?? ''
+  const why = text('why')
+  if (item.fields.has('blank'))
+    return mixedQuestion(
+      { kind: 'blank', question: text('blank'), accepted: listOf(text('answers')), why },
+      citations,
+      rng,
+    )
+  if (item.fields.has('short'))
+    return mixedQuestion(
+      { kind: 'short', question: text('short'), expected: text('expected'), points: listOf(text('points')), why },
+      citations,
+      rng,
+    )
+  const choices = (['A', 'B', 'C', 'D'] as const).map(text)
+  return studyQuestion(
+    { question: text('question'), choices, answer: answerIndex(text('answer')), why },
+    citations,
+    rng,
+  )
 }
 
 function card(item: RawItem, citations: StudyCitation[]): ReadCard | null {
@@ -220,6 +315,6 @@ export function readStudy(blocks: readonly StudyBlock[], kind: StudyKind, rng: R
     })
     return out
   }
-  if (kind === 'quiz') return quizOf(raw.map((item) => question(item, citationsOf(item), rng)))
-  return cardsOf(raw.map((item) => card(item, citationsOf(item))))
+  if (kind === 'cards') return cardsOf(raw.map((item) => card(item, citationsOf(item))))
+  return quizOf(raw.map((item) => question(item, citationsOf(item), rng)))
 }

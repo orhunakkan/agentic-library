@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { deleteQuizResults, listQuizResults, saveQuizResult } from '~/client/features/quizzes/quiz-results-client'
+import {
+  deleteQuizResults,
+  listQuizResults,
+  markAnswer,
+  saveQuizResult,
+} from '~/client/features/quizzes/quiz-results-client'
 import type { QuizResultToSave } from '~/client/features/quizzes/quiz-saves'
 import type { QuizChapterView } from '~/shared/quizzes/contract'
 import { answer, sent } from '../../../../support/client/answers'
@@ -54,6 +59,28 @@ describe('the quiz results client', () => {
     expect(sent(fetch)).toEqual(['/account/quizzes/emma', 'POST', { action: 'delete' }])
   })
 
+  it('has a short answer marked, and reads why one wasn’t', async () => {
+    const short = { question: 'Why?', expected: 'To help.', points: ['Help'], position: HERE, given: 'To help her' }
+    const fetch = answer(200, { right: true, feedback: 'Yes.' })
+    expect(await markAnswer('emma', short)).toEqual({ ok: true, value: { right: true, feedback: 'Yes.' } })
+    expect(sent(fetch)).toEqual(['/account/quizzes/emma', 'POST', { action: 'mark', ...short }])
+
+    answer(429, { error: 'limit', retryAt: AT })
+    expect(await markAnswer('emma', short)).toEqual({ ok: false, problem: 'limit', retryAt: AT })
+    for (const problem of ['no_key', 'refusal', 'key_rejected', 'bad_format', 'unreachable', 'signed_out']) {
+      answer(502, { error: problem })
+      expect(await markAnswer('emma', short)).toEqual({ ok: false, problem })
+    }
+    for (const body of [{ error: 'mystery' }, null]) {
+      answer(500, body)
+      expect(await markAnswer('emma', short)).toEqual({ ok: false, problem: 'failed' })
+    }
+    for (const body of [{ right: 'yes', feedback: 'Yes.' }, { right: true }, null]) {
+      answer(200, body)
+      expect(await markAnswer('emma', short), JSON.stringify(body)).toEqual({ ok: false, problem: 'failed' })
+    }
+  })
+
   it('reads each refusal as its code, and anything else as failed', async () => {
     const cases: [number, unknown, string][] = [
       [401, { error: 'signed_out' }, 'signed_out'],
@@ -97,5 +124,7 @@ describe('the quiz results client', () => {
     expect(await saveQuizResult('emma', RESULT)).toEqual({ ok: false, problem: 'failed' })
     expect(await listQuizResults('emma', HERE)).toBeNull()
     expect(await deleteQuizResults('emma')).toEqual({ ok: false, problem: 'failed' })
+    const short = { question: 'Why?', expected: 'To help.', points: ['Help'], position: HERE, given: 'To help her' }
+    expect(await markAnswer('emma', short)).toEqual({ ok: false, problem: 'failed' })
   })
 })

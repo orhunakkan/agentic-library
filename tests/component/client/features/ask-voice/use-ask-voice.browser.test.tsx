@@ -72,6 +72,7 @@ function askState(patch: Partial<AskState> = {}): AskState {
     setWholeBook: vi.fn(),
     setTutor: vi.fn(),
     pick: vi.fn(),
+    quizMarks: { markingOf: () => null, check: vi.fn(), dontKnow: vi.fn(), retry: vi.fn(), markAs: vi.fn() },
     busy: false,
     setup: null,
     refreshSetup: vi.fn(),

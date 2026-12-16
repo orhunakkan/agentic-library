@@ -38,6 +38,7 @@ const quizMock = vi.hoisted(() => ({
   listQuizResults: vi.fn<typeof import('~/client/features/quizzes/quiz-results-client')['listQuizResults']>(),
   saveQuizResult: vi.fn<typeof import('~/client/features/quizzes/quiz-results-client')['saveQuizResult']>(),
   deleteQuizResults: vi.fn<typeof import('~/client/features/quizzes/quiz-results-client')['deleteQuizResults']>(),
+  markAnswer: vi.fn<typeof import('~/client/features/quizzes/quiz-results-client')['markAnswer']>(),
 }))
 vi.mock('~/client/features/quizzes/quiz-results-client', () => quizMock)
 

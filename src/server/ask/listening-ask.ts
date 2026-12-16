@@ -34,6 +34,7 @@ export const handleListeningAsk = (request: Request, audiobookId: string, option
           highlights: false,
           prompt: null,
           followUp: null,
+          mixed: false,
         },
         pageIndex,
         heard: { where, basis },

@@ -1,5 +1,6 @@
 import {
   ACCEPTED_MAX,
+  type AskErrorCode,
   type BlankQuestion,
   type ChoiceQuestion,
   hasOneGap,
@@ -143,7 +144,8 @@ export function parseResultQuestions(value: unknown): QuizResultQuestion[] | nul
 
 /**
  * What the Ask panel asks of a book's quiz results. `list` takes the reader's page, as a follow-up can't reach past
- * it; `save` takes the page the quiz was asked from and an id the browser chose, so a save tried again keeps one.
+ * it; `save` takes the page the quiz was asked from and an id the browser chose, so a save tried again keeps one;
+ * `mark` takes a short question with the reader's answer, and the page it was drawn from.
  */
 export type QuizResultsBody =
   | { action: 'list'; position: PagePosition }
@@ -156,6 +158,22 @@ export type QuizResultsBody =
       followUpOf: string | null
     }
   | { action: 'delete' }
+  | ShortAnswerToMark
+
+export interface ShortAnswerToMark {
+  action: 'mark'
+  question: string
+  expected: string
+  points: string[]
+  position: PagePosition
+  given: string
+}
+
+/** A short answer's mark: right or not, and why, in a sentence or two. */
+export interface ShortMark {
+  right: boolean
+  feedback: string
+}
 
 /** One chapter's quizzes, as "Your quizzes in this book" lists them. */
 export interface QuizChapterView {
@@ -186,11 +204,36 @@ export interface QuizResultsDeleted {
   deleted: number
 }
 
-export type QuizResultsAnswer = QuizResultsReady | QuizResultSaved | QuizResultsDeleted
+export type QuizResultsAnswer = QuizResultsReady | QuizResultSaved | QuizResultsDeleted | ShortMark
 
-export type QuizResultsErrorCode = 'signed_out' | 'not_found' | 'invalid' | 'failed'
+/** How the endpoint refuses. From `no_key` on, only a mark is refused so. */
+export type QuizResultsErrorCode =
+  | 'signed_out'
+  | 'not_found'
+  | 'invalid'
+  | 'no_key'
+  | 'limit'
+  | 'refusal'
+  | AskErrorCode
+
+export type QuizResultsRefusal =
+  | { error: Exclude<QuizResultsErrorCode, 'limit'> }
+  /** Past the reader's hourly Ask limit, which a mark counts towards. */
+  | { error: 'limit'; retryAt: string }
 
 const isSpan = (value: unknown): value is StudySpan => value === 'chapter' || value === 'two'
+
+function shortAnswer(value: Record<string, unknown>): ShortAnswerToMark | null {
+  if (!exactly(value, ['action', 'question', 'expected', 'points', 'position', 'given'])) return null
+  const question = textOf(value.question, RESULT_QUESTION_MAX)
+  const expected = textOf(value.expected, EXPECTED_CHARS)
+  const points = textsOf(value.points, POINTS_MAX, POINT_CHARS)
+  const position = parsePosition(value.position)
+  const given = textOf(value.given, GIVEN_SHORT_CHARS)
+  return question && expected && points && position && given
+    ? { action: 'mark', question, expected, points, position, given }
+    : null
+}
 
 /** The body checked: a known action with exactly the fields it takes. */
 export function parseQuizResultsBody(value: unknown): QuizResultsBody | null {
@@ -201,6 +244,7 @@ export function parseQuizResultsBody(value: unknown): QuizResultsBody | null {
     const position = exactly(value, ['action', 'position']) ? parsePosition(value.position) : null
     return position && { action, position }
   }
+  if (action === 'mark') return shortAnswer(value)
   if (action !== 'save' || !exactly(value, ['action', 'id', 'upTo', 'span', 'questions', 'followUpOf'])) return null
   const id = parseUuid(value.id)
   const upTo = parsePosition(value.upTo)
@@ -212,7 +256,7 @@ export function parseQuizResultsBody(value: unknown): QuizResultsBody | null {
 
 /** A book's quiz results, under the reader's account. */
 export const quizResultsEndpoint = (book: string) =>
-  endpoint<QuizResultsBody, QuizResultsAnswer, { error: QuizResultsErrorCode }>()({
+  endpoint<QuizResultsBody, QuizResultsAnswer, QuizResultsRefusal>()({
     path: `/account/quizzes/${encodeURIComponent(book)}`,
     parse: parseQuizResultsBody,
   })

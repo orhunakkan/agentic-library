@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import {
+  isStudyRequest,
   isXrayPrompt,
   type NoteKind,
   noteAnswer,
@@ -102,9 +103,9 @@ function askProblem(request: Request, body: Body): string | null {
   } else if (inputOf(body).some((m) => 'type' in m)) return 'items without tools'
   const kind = requestKind(inputOf(body).at(-1)?.content)
   const format = (body.text as { format?: { type?: string; strict?: boolean; name?: string } } | undefined)?.format
-  const study = kind === 'quiz' || kind === 'flashcards'
+  const study = isStudyRequest(kind)
   if (study !== (format?.type === 'json_schema' && format.strict === true)) return 'text format'
-  if (study && format?.name !== (kind === 'quiz' ? 'quiz' : 'flashcards')) return 'schema name'
+  if (study && format?.name !== kind) return 'schema name'
   const input = inputOf(body)
   const first = input[0]?.content
   if (typeof first !== 'string' || !first.startsWith('<document title="')) return 'documents'
@@ -334,7 +335,7 @@ function answerEvents(body: Body, ending: string): StubEvent[] {
     ]
   }
   const kind = requestKind(inputOf(body).at(-1)?.content)
-  if (kind === 'quiz' || kind === 'flashcards') {
+  if (isStudyRequest(kind)) {
     const json = studyJson(kind, inputOf(body)[0]?.content)
     const half = Math.floor(json.length / 2)
     return [

@@ -248,6 +248,33 @@ describe('parseQuizResultsBody', () => {
     expect(parseQuizResultsBody(null)).toBeNull()
   })
 
+  const mark = (extra: Record<string, unknown> = {}) => ({
+    action: 'mark',
+    question: 'Why does Emma take up Harriet?',
+    expected: 'To improve her.',
+    points: ['To improve her'],
+    position: { chapter: 'one', page: 2 },
+    given: 'She is bored.',
+    ...extra,
+  })
+
+  it('reads a short answer to mark, within a result’s limits', () => {
+    expect(parseQuizResultsBody(mark())).toEqual(mark())
+    expect(parseQuizResultsBody(mark({ given: 'g'.repeat(500) }))).not.toBeNull()
+    const bad = [
+      { given: ' ' },
+      { given: 'g'.repeat(501) },
+      { given: null },
+      { question: 'q'.repeat(501) },
+      { expected: '' },
+      { points: [] },
+      { points: ['a', 'b', 'c', 'd'] },
+      { position: 'one' },
+      { right: true },
+    ]
+    for (const extra of bad) expect(parseQuizResultsBody(mark(extra)), JSON.stringify(extra)).toBeNull()
+  })
+
   it('posts to the book’s quiz results', () => {
     expect(quizResultsEndpoint('the-prophet').path).toBe('/account/quizzes/the-prophet')
   })

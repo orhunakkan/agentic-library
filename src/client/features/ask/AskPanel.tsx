@@ -427,6 +427,7 @@ function Thread({
               voice={voice}
               bookSlug={place.book}
               quizzes={place.kind === 'reading'}
+              provider={provider}
               onNavigate={onNavigate}
               onCite={onCite}
               canSave={signedIn}
@@ -490,6 +491,7 @@ function Turn({
   voice,
   bookSlug,
   quizzes,
+  provider,
   onNavigate,
   onCite,
   canSave,
@@ -501,6 +503,7 @@ function Turn({
   bookSlug: string
   /** Whether a quiz leads to another, which needs a page to be asked from. */
   quizzes: boolean
+  provider: AiProvider
   onNavigate?: () => void
   onCite?: (href: string) => boolean
   /** Whether "Save to journal" is offered: signed in, under an answer that finished. */
@@ -515,6 +518,8 @@ function Turn({
         study={turn.study}
         bookSlug={bookSlug}
         busy={ask.busy}
+        marks={ask.quizMarks}
+        provider={provider}
         onPick={(question, choice) => ask.pick(index, question, choice)}
         onNewQuiz={quizzes ? () => void ask.ask(QUIZ_QUESTION, null, { action: 'quiz' }) : undefined}
         onFollowUp={

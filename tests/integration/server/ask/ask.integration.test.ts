@@ -26,6 +26,7 @@ import {
   startCompatibleStub,
 } from '../../../stubs/compatible-stub'
 import { openAiKey, openAiStub, STUB_OPENAI_KEYS } from '../../../stubs/openai-stub'
+import { MIXED_ORDER } from '../../../stubs/prompt-stub'
 import { it, raw } from '../../../support/server/db-test'
 import { spend } from '../../../support/server/quota'
 import { newReader, sessionCookie } from '../../../support/server/users'
@@ -694,6 +695,19 @@ describe('Ask for a quiz or flashcards', () => {
     expect(audit).toMatchObject({ action: 'quiz', items: 5, stop: 'end_turn' })
   })
 
+  it('asks for multiple choice alone without mixed, and for three types with it', async () => {
+    const { user, cookie } = await reader()
+    const { sent, fetch } = capturing()
+    const kindsOf = async (over: object) => {
+      const [quiz] = await events(await ask('pride-and-prejudice', cookie, body({ ...QUIZ, ...over }), fetch))
+      return (quiz as unknown as { questions: { kind?: string }[] }).questions.map((q) => q.kind ?? 'choice')
+    }
+    expect(await kindsOf({})).toEqual(Array(5).fill('choice'))
+    expect(await kindsOf({ mixed: true })).toEqual([...MIXED_ORDER])
+    expect(String(sent[1]?.messages.at(-1)?.content)).toContain('<request kind="mixed_quiz">')
+    expect((await askedEvents(user.id))[1]).toMatchObject({ action: 'quiz', items: 5 })
+  })
+
   it('answers flashcards with eight cards', async () => {
     const { user, cookie } = await reader()
     const out = await events(await ask('pride-and-prejudice', cookie, body(CARDS)))
@@ -964,6 +978,14 @@ describe('Ask on a GPT model', () => {
     expect((await askedEvents(user.id))[0]).toMatchObject({ action: 'quiz', items: 5, provider: 'openai' })
   })
 
+  it('makes a mixed quiz in JSON', async () => {
+    const { cookie } = await gptReader()
+    const asked = body({ question: 'Quiz me', action: 'quiz', mixed: true })
+    const out = await events(await ask('pride-and-prejudice', cookie, asked))
+    expect(out.map((e) => e.type)).toEqual(['quiz', 'done'])
+    expect(out[0]?.questions).toMatchObject(MIXED_ORDER.map((kind) => (kind === 'choice' ? {} : { kind })))
+  })
+
   it('makes flashcards in JSON', async () => {
     const { user, cookie } = await gptReader()
     const out = await events(
@@ -1217,6 +1239,15 @@ describe('Ask on the reader’s own endpoint', () => {
       json_schema: expect.objectContaining({ name: 'quiz', strict: true }),
     })
     expect((await askedEvents(user.id))[0]).toMatchObject({ action: 'quiz', items: 5, provider: 'compatible' })
+  })
+
+  it('makes a mixed quiz to its schema, or to any JSON object', async () => {
+    for (const model of [undefined, STUB_ENDPOINT_BEHAVIOURS.objectOnly]) {
+      const { cookie } = await endpointReader(model ? { model } : {})
+      const asked = body({ question: 'Quiz me', action: 'quiz', mixed: true })
+      const out = await events(await ask('pride-and-prejudice', cookie, asked))
+      expect(out[0]?.questions, model).toMatchObject(MIXED_ORDER.map((kind) => (kind === 'choice' ? {} : { kind })))
+    }
   })
 
   it('makes flashcards to the JSON schema', async () => {

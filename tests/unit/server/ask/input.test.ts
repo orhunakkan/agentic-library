@@ -21,7 +21,15 @@ const base = {
 }
 
 /** What parseAskInput fills in for the optional fields a body leaves out. */
-const defaults = { highlights: false, action: null, prompt: null, spoken: false, tutor: false, followUp: null }
+const defaults = {
+  highlights: false,
+  action: null,
+  prompt: null,
+  spoken: false,
+  tutor: false,
+  followUp: null,
+  mixed: false,
+}
 
 describe('parseAskInput', () => {
   it('accepts the documented body, with highlights off unless asked for', () => {
@@ -223,6 +231,23 @@ describe('followUp', () => {
 
   it('refuses anything but a UUID', () => {
     for (const followUp of ['quiz-1', '', 7, null, {}]) expect(parseAskInput({ ...quiz, followUp })).toBeNull()
+  })
+})
+
+describe('parseAskInput, a mixed quiz', () => {
+  it('is asked for with mixed: true, and is multiple choice without it', () => {
+    expect(parseAskInput({ ...base, action: 'quiz' })?.mixed).toBe(false)
+    expect(parseAskInput({ ...base, action: 'quiz', mixed: true })?.mixed).toBe(true)
+    expect(parseAskInput(base)?.mixed).toBe(false)
+  })
+
+  it('goes only with a quiz, and only as true', () => {
+    for (const action of ASK_ACTIONS.filter((a) => a !== 'quiz')) {
+      const quote = action === 'explain' || action === 'define' ? 'A passage' : null
+      expect(parseAskInput({ ...base, action, quote, mixed: true }), action).toBeNull()
+    }
+    expect(parseAskInput({ ...base, mixed: true })).toBeNull()
+    for (const mixed of [false, 'yes', 1, null]) expect(parseAskInput({ ...base, action: 'quiz', mixed })).toBeNull()
   })
 })
 

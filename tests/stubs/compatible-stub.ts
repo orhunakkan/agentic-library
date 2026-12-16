@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import {
+  isStudyRequest,
   isXrayPrompt,
   NOTE_SCHEMAS,
   type NoteKind,
@@ -146,7 +147,7 @@ async function streamAnswer(req: IncomingMessage, res: ServerResponse, body: Bod
   const send = (data: unknown) => open && res.write(`data: ${JSON.stringify(data)}\n\n`)
   send(chunk(model, { role: 'assistant', content: '' }, null))
   const kind = requestKind(messages.at(-1)?.content)
-  if (kind === 'quiz' || kind === 'flashcards') {
+  if (isStudyRequest(kind)) {
     const json = studyJson(kind, messages.find((m) => m.role === 'user')?.content)
     const padding = model === STUB_ENDPOINT_BEHAVIOURS.padded ? ' '.repeat(300 * 1024) : ''
     send(chunk(model, { content: `${padding}${asWritten(body, json)}` }, 'stop'))
@@ -162,7 +163,7 @@ async function streamAnswer(req: IncomingMessage, res: ServerResponse, body: Bod
       : model === STUB_ENDPOINT_BEHAVIOURS.filtered
         ? 'content_filter'
         : 'stop'
-  if (model !== STUB_ENDPOINT_BEHAVIOURS.cut && !kind?.match(/^(quiz|flashcards)$/))
+  if (model !== STUB_ENDPOINT_BEHAVIOURS.cut && !isStudyRequest(kind))
     send(chunk(model, { content: 'From your own model.' }, finish))
   const usage = (body as { stream_options?: { include_usage?: unknown } }).stream_options?.include_usage
   if (usage === true && model !== STUB_ENDPOINT_BEHAVIOURS.quiet)
@@ -206,7 +207,7 @@ function jsonCompletion(res: ServerResponse, chat: Body, answer: string): void {
 /** Why a quiz or flashcards request isn't one the stub takes, or null when it is. */
 function studyProblem(body: Body): string | null {
   const kind = requestKind(body.messages?.at(-1)?.content)
-  if (kind !== 'quiz' && kind !== 'flashcards') return null
+  if (!isStudyRequest(kind)) return null
   const format = body.response_format
   if (body.model === STUB_ENDPOINT_BEHAVIOURS.objectOnly && format?.type === 'json_schema')
     return 'response_format json_schema is not supported by this model'
@@ -214,7 +215,7 @@ function studyProblem(body: Body): string | null {
     return textOf(body.messages?.at(-1)?.content).includes('follows this JSON schema')
       ? null
       : 'stub: no schema in prompt'
-  const named = format?.json_schema?.name === (kind === 'quiz' ? 'quiz' : 'flashcards')
+  const named = format?.json_schema?.name === kind
   return format?.type === 'json_schema' && format.json_schema?.strict === true && named ? null : 'stub: no JSON schema'
 }
 

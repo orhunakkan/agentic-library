@@ -26,6 +26,7 @@ import {
   studyScope,
   TUTOR_PART,
 } from '~/server/ask/context'
+import { readStudy } from '~/server/ask/study-format'
 import type { ChapterBook, PagedBook } from '~/shared/content/schema'
 import type { HighlightView } from '~/shared/highlights/group'
 
@@ -784,11 +785,42 @@ describe('the quiz and flashcards requests', () => {
     expect(actionPart('explain', false, null, 'json')).toBe(actionPart('explain', false))
   })
 
+  it('ask for a mixed quiz, two, two and one in order, under the same rules as any quiz', () => {
+    const mixed = actionPart('quiz', false, one, 'text', true)
+    expect(mixed).toContain('<request kind="mixed_quiz">')
+    expect(mixed).toContain("a quiz of 5 questions on the current chapter from its start up to the reader's page")
+    expect(mixed).toContain('in this order: multiple choice, blank, multiple choice, blank, short answer')
+    expect(mixed).toContain('Only one answer may fit')
+    expect(mixed).toContain("Never ask about anything after the reader's page, even if the documents hold more.")
+    expect(mixed).toContain('Cite the page in each WHY.')
+    for (const label of ['QUESTION: <', 'BLANK: <', 'ANSWERS: <', 'SHORT: <', 'EXPECTED: <', 'POINTS: <'])
+      expect(mixed).toContain(label)
+    expect(actionPart('quiz', false, two, 'text', true)).toContain(
+      "on the previous chapter and the current one up to the reader's page",
+    )
+
+    const json = actionPart('quiz', false, one, 'json', true)
+    expect(json).toContain('<request kind="mixed_quiz">')
+    expect(json).toContain('in this order: multiple choice, blank, multiple choice, blank, short answer')
+    expect(json).toContain('In quote, copy a short passage from the page each question is drawn from')
+    expect(json).not.toContain('BLANK:')
+    expect(json).not.toContain('Cite the page')
+  })
+
+  it('give an example of each type that the reader of the answer accepts', () => {
+    const mixed = actionPart('quiz', false, one, 'text', true)
+    const example = mixed.slice(mixed.indexOf('An example'))
+    const read = readStudy([{ text: example, citations: [] }], 'mixed')
+    expect(read && 'questions' in read && read.questions.map((q) => q.kind)).toEqual([undefined, 'blank', 'short'])
+  })
+
   it('go in the question message in the format asked for', () => {
     const context = built(pride, at('chapter-3', 2))
     const input = { context, wholeBook: false, where: 'page 2 of chapter 3', quote: null, history: [] }
     const quiz = askMessages({ ...input, question: 'Quiz me.', action: 'quiz', scope: one, studyFormat: 'json' })
     expect(String(quiz.at(-1)?.content)).toContain(actionPart('quiz', false, one, 'json'))
+    const mixed = askMessages({ ...input, question: 'Quiz me.', action: 'quiz', scope: one, mixed: true })
+    expect(String(mixed.at(-1)?.content)).toContain(actionPart('quiz', false, one, 'text', true))
   })
 
   it('stop at the reader’s page whatever the whole-book switch says', () => {

@@ -1,16 +1,25 @@
-import { afterAll, describe, expect } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect } from 'vitest'
+import { saveEndpoint } from '~/server/ai-endpoint/store'
+import { saveKey } from '~/server/api-keys'
 import { openAskBook } from '~/server/ask/ask'
 import { positionAt } from '~/server/ask/context'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { handleQuizResults } from '~/server/quizzes/actions'
+import { ASK_LIMIT } from '~/server/rate-limit'
 import { finishImport, startImport, storeChapter } from '~/server/user-books'
+import { setAiModel } from '~/server/users'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import type { PagePosition } from '~/shared/content/position'
 import { NO_DETAILS } from '~/shared/import/details.ts'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import type { QuizResultQuestion } from '~/shared/quizzes/contract'
+import { anthropicKey, anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
+import { type CompatibleStub, STUB_ENDPOINT_BEHAVIOURS, startCompatibleStub } from '../../../stubs/compatible-stub'
+import { openAiKey, openAiStub } from '../../../stubs/openai-stub'
+import { MARK_JUNK } from '../../../stubs/prompt-stub'
 import { it, raw } from '../../../support/server/db-test'
+import { spend } from '../../../support/server/quota'
 import { sessionCookie, testUser } from '../../../support/server/users'
 
 const db = () => getDb()
@@ -58,7 +67,7 @@ const at = (chapter: number, page = 1): PagePosition => ({
   page,
 })
 
-const post = (cookie: string | null, book: string, body: unknown) =>
+const post = (cookie: string | null, book: string, body: unknown, fetch?: typeof globalThis.fetch) =>
   handleQuizResults(
     new Request(`${origin}/account/quizzes/${book}`, {
       method: 'POST',
@@ -66,6 +75,7 @@ const post = (cookie: string | null, book: string, body: unknown) =>
       body: typeof body === 'string' ? body : JSON.stringify(body),
     }),
     book,
+    { fetch },
   )
 
 const answer = async (response: Response) => [response.status, await response.json()]
@@ -292,5 +302,132 @@ describe('POST /account/quizzes/<book>', () => {
       400,
       { error: 'invalid' },
     ])
+  })
+})
+
+describe('marking a short answer', () => {
+  const config = getConfig()
+
+  /** A fetch to the Anthropic and OpenAI stubs that keeps what it sends. */
+  function capturing() {
+    const sent: string[] = []
+    const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init)
+      sent.push(await request.clone().text())
+      return request.url.startsWith(config.openAiApiBase) ? openAiStub(request) : anthropicStub(request)
+    }) as typeof globalThis.fetch
+    return { sent, fetch }
+  }
+
+  const mark = (position: PagePosition, given = 'It is because of the page.') => ({
+    action: 'mark',
+    question: 'What does the page say?',
+    expected: 'That it is a page.',
+    points: ['It is a page'],
+    position,
+    given,
+  })
+
+  const audits = async (userId: number) =>
+    (
+      await raw<{ detail: Record<string, unknown> }[]>`
+        select detail from audit_events where event = 'book.asked' and user_id = ${userId} order by id`
+    ).map((row) => row.detail)
+
+  async function reader(key: string | null = anthropicKey()) {
+    const { user, cookie } = await signedIn()
+    if (key) await saveKey(db(), user.id, 'anthropic', key)
+    return { user, cookie, book: await importBook(user.id) }
+  }
+
+  it('asks the reader’s model with the question’s page alone, and spends one question of the hour', async () => {
+    const { user, cookie, book } = await reader()
+    const { sent, fetch } = capturing()
+    expect(await answer(await post(cookie, book, mark(at(2, 2)), fetch))).toEqual([
+      200,
+      { right: true, feedback: 'Stub feedback on “It is because of the page.”.' },
+    ])
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toContain('Page two of Two.')
+    expect(sent[0]).not.toMatch(/Page one|of One|of Three/)
+    expect(await audits(user.id)).toEqual([
+      {
+        book,
+        model: 'claude-opus-5-5',
+        provider: 'anthropic',
+        action: 'mark',
+        inputTokens: 1_600,
+        outputTokens: 20,
+      },
+    ])
+  })
+
+  it('marks with a GPT model on the reader’s OpenAI key', async () => {
+    const { user, cookie, book } = await reader(null)
+    await saveKey(db(), user.id, 'openai', openAiKey())
+    await setAiModel(db(), user.id, 'gpt-6-luna')
+    const { fetch } = capturing()
+    expect(await answer(await post(cookie, book, mark(at(1), 'No.'), fetch))).toEqual([
+      200,
+      { right: false, feedback: 'Stub feedback on “No.”.' },
+    ])
+    expect((await audits(user.id))[0]).toMatchObject({ provider: 'openai', model: 'gpt-6-luna' })
+  })
+
+  it('refuses a page the book doesn’t have, without spending anything', async () => {
+    const { user, cookie, book } = await reader()
+    const { sent, fetch } = capturing()
+    expect(await answer(await post(cookie, book, mark(at(2, 9)), fetch))).toEqual([400, { error: 'invalid' }])
+    expect([sent, await audits(user.id)]).toEqual([[], []])
+  })
+
+  it('is no_key without a key, and limit past the hour’s questions, saying when to try again', async () => {
+    const keyless = await reader(null)
+    expect(await answer(await post(keyless.cookie, keyless.book, mark(at(1))))).toEqual([409, { error: 'no_key' }])
+    const { user, cookie, book } = await reader()
+    await spend(db(), user.id, 'ask', ASK_LIMIT.max)
+    const { sent, fetch } = capturing()
+    expect(await answer(await post(cookie, book, mark(at(1)), fetch))).toEqual([
+      429,
+      { error: 'limit', retryAt: expect.any(String) },
+    ])
+    expect(sent).toEqual([])
+  })
+
+  it('names a refusal, a rejected key, an answer out of format and a message too long, and audits each', async () => {
+    const cases: [string, string, number, string][] = [
+      [STUB_KEYS.refusal, 'x', 502, 'refusal'],
+      [STUB_KEYS.rejected, 'x', 502, 'key_rejected'],
+      ['0000', MARK_JUNK, 502, 'bad_format'],
+      [STUB_KEYS.tooLong, 'x', 413, 'too_long'],
+    ]
+    for (const [ending, given, status, error] of cases) {
+      const { user, cookie, book } = await reader(anthropicKey(ending))
+      const { fetch } = capturing()
+      expect(await answer(await post(cookie, book, mark(at(1), given), fetch)), error).toEqual([status, { error }])
+      expect((await audits(user.id))[0]).toMatchObject({ action: 'mark', error })
+    }
+  })
+
+  describe('on the reader’s own endpoint', () => {
+    let stub: CompatibleStub
+    beforeAll(async () => {
+      stub = await startCompatibleStub()
+    })
+    afterAll(() => stub.close())
+    afterEach(() => {
+      config.aiEndpointPrivate = false
+    })
+
+    it('marks to the schema, or to any JSON object when the endpoint can’t follow one', async () => {
+      config.aiEndpointPrivate = true
+      const { user, cookie, book } = await reader(null)
+      await setAiModel(db(), user.id, 'compatible')
+      for (const model of ['stub-llama', STUB_ENDPOINT_BEHAVIOURS.objectOnly]) {
+        await saveEndpoint(db(), user.id, { baseUrl: stub.base, model, contextTokens: 32_000 })
+        expect((await answer(await post(cookie, book, mark(at(1)))))[1], model).toMatchObject({ right: true })
+      }
+      expect((await audits(user.id))[0]).toMatchObject({ provider: 'compatible', model: 'stub-llama' })
+    })
   })
 })

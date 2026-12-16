@@ -39,6 +39,8 @@ export interface AskInput {
   tutor: boolean
   /** The id of the quiz result a quiz follows up, on what the reader missed in it. Only with `quiz`. */
   followUp: string | null
+  /** A quiz of three types of question. A tab open since before there were others leaves it out. Only with `quiz`. */
+  mixed: boolean
 }
 
 export const clean = (text: string) => cleanText(text, true).trim()
@@ -124,6 +126,7 @@ export function parseAskInput(value: unknown): AskInput | null {
       'spoken',
       'tutor',
       'followUp',
+      'mixed',
     ])
   )
     return null
@@ -149,6 +152,7 @@ export function parseAskInput(value: unknown): AskInput | null {
   if (value.tutor !== undefined && (value.tutor !== true || action)) return null
   const followUp = typeof value.followUp === 'string' ? value.followUp.toLowerCase() : null
   if (value.followUp !== undefined && (!followUp || !isUuid(followUp) || action !== 'quiz')) return null
+  if (value.mixed !== undefined && (value.mixed !== true || action !== 'quiz')) return null
   return {
     position: where,
     wholeBook: value.wholeBook,
@@ -161,5 +165,6 @@ export function parseAskInput(value: unknown): AskInput | null {
     spoken,
     tutor: value.tutor === true,
     followUp,
+    mixed: value.mixed === true,
   }
 }

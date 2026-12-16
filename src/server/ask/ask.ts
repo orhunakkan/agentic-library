@@ -331,7 +331,8 @@ export async function prepareAsk(
 
   const highlights =
     input.highlights && textBook ? await readerHighlights(db, userId, textBook, text, pageIndex, input.wholeBook) : []
-  const studyKind: StudyKind | null = scope ? (input.action === 'quiz' ? 'quiz' : 'cards') : null
+  const quizKind = input.mixed ? 'mixed' : 'quiz'
+  const studyKind: StudyKind | null = scope ? (input.action === 'quiz' ? quizKind : 'cards') : null
   const asked = {
     wholeBook: input.wholeBook,
     where: heard?.where ?? describePosition(text, pageIndex),
@@ -342,6 +343,7 @@ export async function prepareAsk(
     highlights,
     action: input.action,
     scope,
+    mixed: input.mixed,
     prompt: prompt && { instruction: prompt.instruction },
     studyFormat: target.provider === 'anthropic' ? ('text' as const) : ('json' as const),
     tutor: input.tutor,

@@ -89,6 +89,8 @@ export interface AskRequest {
   tutor?: true
   /** The result of the quiz a quiz follows up, on what the reader missed in it. */
   followUp?: string
+  /** A quiz of three types of question; a server asked without it answers multiple choice alone. */
+  mixed?: true
 }
 
 export type AskResult =
