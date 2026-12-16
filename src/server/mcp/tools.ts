@@ -24,6 +24,7 @@ import { openBook } from '../books/book.ts'
 import type { Pool } from '../db.ts'
 import { ASK_LIMIT } from '../rate-limit.ts'
 import { logError } from '../redact.ts'
+import { SEARCH_KINDS, searchReaderLibrary, snippetText } from './search.ts'
 
 /** The version of the tools this server offers, which an agent sees when it connects. */
 export const MCP_SERVER_VERSION = '1.0.0'
@@ -59,14 +60,34 @@ export const bookInput = z.strictObject({ book: bookId })
 /** The longest search the reader's in-book search takes. */
 const QUERY_MAX = 120
 
+const searchWords = z
+  .string()
+  .min(1)
+  .max(QUERY_MAX)
+  .refine((value) => value.trim() !== '', 'Give a word or phrase to find.')
+
 export const searchInput = z.strictObject({
   book: bookId,
-  query: z
-    .string()
+  query: searchWords.describe(
+    'The words to find, 1 to 120 characters. Each word matches the start of a word in the book.',
+  ),
+})
+
+const SEARCH_LIMIT = 10
+
+export const searchLibraryInput = z.strictObject({
+  query: searchWords.describe('The words to find, 1 to 120 characters. What is found holds every one of them.'),
+  kinds: z
+    .array(z.enum(SEARCH_KINDS))
     .min(1)
-    .max(QUERY_MAX)
-    .refine((value) => value.trim() !== '', 'Give a word or phrase to find.')
-    .describe('The words to find, 1 to 120 characters. Each word matches the start of a word in the book.'),
+    .optional()
+    .describe('What to look in: any of text, highlights, cards and notes. All of them when left out.'),
+  limit: z
+    .int()
+    .min(1)
+    .max(20)
+    .optional()
+    .describe(`How many of each kind to answer, 1 to 20. ${SEARCH_LIMIT} when left out.`),
 })
 
 export const askInput = z.strictObject({
@@ -137,7 +158,7 @@ export function searchHitsOf(hits: readonly BookSearchHit[]): { hits: McpSearchH
     hits: hits.map((hit) => ({
       chapterTitle: hit.chapterTitle,
       page: hit.page,
-      snippet: hit.snippet.map((part) => part.text).join(''),
+      snippet: snippetText(hit.snippet),
       url: absolute(hit.href),
     })),
   }
@@ -311,6 +332,21 @@ export function folioServer(reader: McpReader): McpServer {
       annotations: READ_ONLY,
     },
     () => guarded('list_notes', async () => jsonResult(await notesData(db, userId))),
+  )
+
+  server.registerTool(
+    'search_library',
+    {
+      title: 'Search the library',
+      description:
+        'Finds words across the reader’s whole library: the text of their own books and saved articles, their highlights, their flashcards, and their handwritten notes by title and by the handwriting Folio has read. Each hit has a link. The text of catalogue books is not covered: use search_book for one of those. Hits in the text can be past the reader’s place, so a snippet can give away what happens later. `textTimedOut` means the text took too long to search: try fewer or longer words.',
+      inputSchema: searchLibraryInput,
+      annotations: READ_ONLY,
+    },
+    ({ query, kinds = SEARCH_KINDS, limit: most = SEARCH_LIMIT }) =>
+      guarded('search_library', async () =>
+        jsonResult(await searchReaderLibrary(db, userId, { query, kinds, limit: most })),
+      ),
   )
 
   server.registerTool(

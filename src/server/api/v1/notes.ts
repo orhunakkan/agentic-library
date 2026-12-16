@@ -5,7 +5,7 @@ import type { Db } from '../../db.ts'
 import { getNote, listNotes, type NoteSummary } from '../../notes/store.ts'
 import { absolute, apiRead, fail } from './gate.ts'
 
-const toApiNote = (note: NoteSummary): ApiNote => ({
+export const toApiNote = (note: NoteSummary): ApiNote => ({
   id: note.id,
   title: note.title,
   revision: note.revision,

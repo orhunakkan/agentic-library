@@ -183,6 +183,18 @@ export async function cardsPage(
   return rows.map((row) => ({ ...toRow(row), at: row.at }))
 }
 
+/** A card as a search looks through it: what it says, and its book. */
+export type CardText = Pick<CardRow, 'id' | 'book' | 'front' | 'back'>
+
+/** What every card of the reader's says, newest first. The words are matched in Node, as a highlight search's are. */
+export async function cardsForSearch(db: Db, userId: number): Promise<CardText[]> {
+  const rows = await db<Pick<Raw, 'id' | 'book_slug' | 'user_book_id' | 'front' | 'back'>[]>`
+    select id, book_slug, user_book_id, front, back from flashcards
+    where user_id = ${userId}
+    order by created_at desc, id`
+  return rows.map((card) => ({ id: card.id, book: bookOf(card), front: card.front, back: card.back }))
+}
+
 export interface CardBook {
   book: BookRef
   cards: number

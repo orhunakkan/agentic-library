@@ -7,8 +7,11 @@ import { handleProgress } from '~/server/api/v1/progress'
 import { saveKey } from '~/server/api-keys'
 import { refFor } from '~/server/books/ref'
 import { closeDb, getDb } from '~/server/db'
+import { indexMissing } from '~/server/library-search/index'
 import { handleMcp } from '~/server/mcp/handler'
 import { NO_BOOK } from '~/server/mcp/tools'
+import { savePageText, storedPage } from '~/server/notes/page-texts'
+import { createNote } from '~/server/notes/store'
 import { API_READ_LIMIT } from '~/server/rate-limit'
 import { saveBatch } from '~/server/sync/store'
 import { privateBookSlug } from '~/shared/content/book-slug'
@@ -30,6 +33,7 @@ const LIST_TOOLS = [
   'list_highlights',
   'list_cards',
   'list_notes',
+  'search_library',
   'search_book',
   'ask_book',
 ]
@@ -130,6 +134,39 @@ async function placeAt(userId: number, chapter: string, page: number, device = '
     listening: [],
     settings: null,
   })
+}
+
+/** A note of the reader's with `title`, and `text` read from its handwriting; its id. */
+async function noteReading(userId: number, title: string | null, text: string): Promise<string> {
+  const pageId = crypto.randomUUID()
+  const made = await createNote(getDb(), userId, {
+    id: null,
+    title,
+    pages: [{ id: pageId, page: { version: 1, strokes: [] } }],
+  })
+  if (typeof made === 'string' || !('id' in made)) throw new Error('not a new note')
+  const stored = await storedPage(getDb(), userId, made.id, pageId)
+  await savePageText(getDb(), userId, made.id, pageId, { text, model: 'a model', pageMd5: stored?.md5 ?? '' })
+  return made.id
+}
+
+/** A reader's library with the word "whale" in an article, a highlight, a card and a note's handwriting. */
+async function whales(userId: number) {
+  const article = await readyEbook(raw, userId, {
+    title: 'On whales',
+    articleUrl: 'https://example.com/whales',
+    pages: [['<p>The whale is the largest of them.</p>']],
+  })
+  await indexMissing(getDb())
+  const [highlight] = await raw<{ id: string }[]>`
+    insert into highlights (user_id, book_slug, chapter, page, start_offset, end_offset, exact, prefix, suffix, color)
+    values (${userId}, 'pride-and-prejudice', 'chapter-1', 1, 0, 11, 'A whale here', '', '', 'yellow') returning id`
+  const [card] = await raw<{ id: string }[]>`
+    insert into flashcards (user_id, book_slug, chapter, page, front, back, origin, due_at)
+    values (${userId}, 'pride-and-prejudice', 'chapter-1', 1, 'What swallowed Jonah?', 'A whale', 'flashcards', now())
+    returning id`
+  const note = await noteReading(userId, 'Margins', 'Why does the whale matter?')
+  return { article: privateBookSlug(article), highlight: highlight?.id, card: card?.id, note }
 }
 
 /** What the public API answers the same reader for the same read. */
@@ -267,6 +304,93 @@ describe('the MCP server at /api/mcp', () => {
     expect(notes.items[0]?.title).toBe('Margins')
     expect(notes.items[0]).not.toHaveProperty('pages')
     expect(JSON.stringify(notes)).not.toContain('strokes')
+  })
+
+  it('search_library finds a word in the reader’s text, highlights, cards and notes, each with its link', async () => {
+    const { user, token } = await apiReader()
+    const found = await whales(user.id)
+    await whales((await apiReader()).user.id)
+    const client = await connect(token)
+    expect(await data(client, 'search_library', { query: 'whale' })).toEqual({
+      text: [
+        {
+          book: found.article,
+          bookTitle: 'On whales',
+          kind: 'article',
+          chapterTitle: 'Chapter one',
+          page: 1,
+          snippet: 'The whale is the largest of them.',
+          url: `${origin}/read/${found.article}/one`,
+        },
+      ],
+      highlights: [
+        expect.objectContaining({
+          id: found.highlight,
+          book: 'pride-and-prejudice',
+          bookTitle: 'Pride and Prejudice',
+          text: 'A whale here',
+        }),
+      ],
+      cards: [
+        expect.objectContaining({
+          id: found.card,
+          back: 'A whale',
+          url: expect.stringMatching(`^${origin}/read/pride-and-prejudice/chapter-1`),
+        }),
+      ],
+      notes: [
+        expect.objectContaining({
+          id: found.note,
+          title: 'Margins',
+          snippet: 'Why does the whale matter?',
+          url: `${origin}/account/notes/${found.note}`,
+        }),
+      ],
+    })
+    const { tools } = await client.listTools()
+    const description = tools.find((tool) => tool.name === 'search_library')?.description
+    expect(description).toMatch(/not.*catalogue/i)
+    expect(description).toMatch(/past.*place/i)
+  })
+
+  it('search_library looks only in the kinds asked for, and answers at most the limit of each', async () => {
+    const { user, token } = await apiReader()
+    await whales(user.id)
+    await raw`
+      insert into flashcards (user_id, book_slug, front, back, origin, due_at, created_at)
+      values (${user.id}, 'the-prophet', 'Newest whale', 'Back', 'flashcards', now(), now() + interval '1 minute')`
+    await noteReading(user.id, 'Whale watching', '')
+    const client = await connect(token)
+    const some = await data(client, 'search_library', { query: 'WHÂLE', kinds: ['cards', 'notes'], limit: 1 })
+    expect(some).toEqual({
+      cards: [expect.objectContaining({ front: 'Newest whale', url: null })],
+      notes: [expect.objectContaining({ title: 'Whale watching', snippet: null })],
+    })
+    expect(await data(client, 'search_library', { query: 'kraken' })).toEqual({
+      text: [],
+      highlights: [],
+      cards: [],
+      notes: [],
+    })
+  })
+
+  it('search_library says when searching the text ran out of time, and answers the rest', async () => {
+    const { user, token } = await apiReader()
+    await whales(user.id)
+    const client = await connect(token)
+    const holder = await raw.reserve()
+    try {
+      await holder`begin`
+      await holder`lock table user_book_pages in access exclusive mode`
+      expect(await data(client, 'search_library', { query: 'whale', kinds: ['text', 'highlights'] })).toEqual({
+        text: [],
+        textTimedOut: true,
+        highlights: [expect.objectContaining({ text: 'A whale here' })],
+      })
+    } finally {
+      await holder`rollback`
+      holder.release()
+    }
   })
 
   it('search_book finds a word anywhere in a catalogue book, up to 40 hits, each with text and an absolute link', async () => {

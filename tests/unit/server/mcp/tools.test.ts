@@ -13,6 +13,7 @@ import {
   NO_BOOK,
   searchHitsOf,
   searchInput,
+  searchLibraryInput,
   toolError,
 } from '~/server/mcp/tools'
 import { privateBookSlug } from '~/shared/content/book-slug'
@@ -50,6 +51,33 @@ describe('searchInput', () => {
       { book: 'pride-and-prejudice' },
     ])
       expect(searchInput.safeParse(bad).success, JSON.stringify(bad)).toBe(false)
+  })
+})
+
+describe('searchLibraryInput', () => {
+  it('takes a query of 1 to 120 characters, the kinds to look in and a limit of 1 to 20 for each', () => {
+    for (const good of [
+      { query: 'whale' },
+      { query: 'x'.repeat(120) },
+      { query: 'whale', kinds: ['text', 'highlights', 'cards', 'notes'] },
+      { query: 'whale', kinds: ['notes'], limit: 1 },
+      { query: 'whale', limit: 20 },
+    ])
+      expect(searchLibraryInput.safeParse(good).success, JSON.stringify(good)).toBe(true)
+  })
+
+  it('refuses a blank or long query, no kinds at all, a kind it doesn’t know, and a limit past 20', () => {
+    for (const bad of [
+      {},
+      { query: ' ' },
+      { query: 'x'.repeat(121) },
+      { query: 'whale', kinds: [] },
+      { query: 'whale', kinds: ['journal'] },
+      { query: 'whale', limit: 0 },
+      { query: 'whale', limit: 21 },
+      { query: 'whale', book: 'moby-dick' },
+    ])
+      expect(searchLibraryInput.safeParse(bad).success, JSON.stringify(bad)).toBe(false)
   })
 })
 

@@ -100,11 +100,33 @@ export async function searchLibrary(
   }))
 }
 
-/** How long the palette's text search may take: an answer later than this is for a query the reader has typed past. */
+/**
+ * How long a text search may take: for the palette, a later answer is for a query the reader has typed past; for an
+ * agent's search, the other kinds it looks in wait for this one.
+ */
 export const LIBRARY_HITS_TIMEOUT_MS = 2000
 
 /** Postgres's code for a statement cancelled by its timeout. */
 const QUERY_CANCELED = '57014'
+
+/** `searchLibrary`, given up after `timeoutMs`: null when time ran out. */
+export async function timedPassages(
+  db: Pool,
+  userId: number,
+  query: string,
+  options: LibrarySearchOptions = {},
+  timeoutMs = LIBRARY_HITS_TIMEOUT_MS,
+): Promise<LibraryPassage[] | null> {
+  try {
+    return await db.begin(async (tx) => {
+      await tx`select set_config('statement_timeout', ${String(timeoutMs)}, true)`
+      return searchLibrary(tx, userId, query, options)
+    })
+  } catch (error) {
+    if (isObject(error) && error.code === QUERY_CANCELED) return null
+    throw error
+  }
+}
 
 /**
  * The ⌘K palette's text hits for `query`: each page's place and a marked snippet; its text stays on the server. A search
@@ -116,16 +138,7 @@ export async function libraryHits(
   query: string,
   timeoutMs = LIBRARY_HITS_TIMEOUT_MS,
 ): Promise<LibraryHit[]> {
-  let passages: LibraryPassage[]
-  try {
-    passages = await db.begin(async (tx) => {
-      await tx`select set_config('statement_timeout', ${String(timeoutMs)}, true)`
-      return searchLibrary(tx, userId, query)
-    })
-  } catch (error) {
-    if (isObject(error) && error.code === QUERY_CANCELED) return []
-    throw error
-  }
+  const passages = (await timedPassages(db, userId, query, {}, timeoutMs)) ?? []
   return passages.map((passage) => ({
     href: passage.href,
     kind: passage.kind,
