@@ -23,6 +23,8 @@ describe('PROBLEM_MESSAGES', () => {
       no_prompt: 'That prompt isn’t there any more. It may have been deleted on another device.',
       invalid: 'Couldn’t get an answer. Try again.',
       too_little: 'Read a little further first: there isn’t enough on these pages yet to make questions from.',
+      too_early: 'Listen a little further first: there isn’t enough of the book yet to answer from.',
+      no_text: 'Folio doesn’t have this audiobook’s words up to this moment yet.',
       limit: 'You’ve asked a lot this hour.',
       too_long: 'This book is too long for Ask for now.',
       key_rejected: 'Anthropic rejected your API key. Update it on the API keys page.',

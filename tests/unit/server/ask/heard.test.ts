@@ -144,8 +144,8 @@ const pieces = [
 const pagesOf = (text: BookText) => text.pages.map(({ label, blocks }) => [label, blocks])
 
 describe('transcriptText', () => {
-  it('makes a chapter of each audio chapter and a page of every two minutes with words', () => {
-    const text = transcriptText(audiobook, pieces, { episode: 3, ms: 600_000 })
+  it('makes a chapter of each audio chapter and a page of every two minutes with words', async () => {
+    const text = await transcriptText(audiobook, pieces, { episode: 3, ms: 600_000 })
     expect(pagesOf(text)).toEqual([
       ['Ch. 1 · 0:00', ['It was quiet. The boats slept.']],
       ['Ch. 1 · 4:00', ['The rain came at noon. It stayed.']],
@@ -165,44 +165,48 @@ describe('transcriptText', () => {
     })
   })
 
-  it('stops at the last word that ended by the place, with nothing of the chapters after it', () => {
-    const text = transcriptText(audiobook, pieces, { episode: 2, ms: 1_000 })
+  it('stops at the last word that ended by the place, with nothing of the chapters after it', async () => {
+    const text = await transcriptText(audiobook, pieces, { episode: 2, ms: 1_000 })
     expect(text.pages.at(-1)?.blocks).toEqual(['Thunder broke.'])
     expect(text.chapters.map((chapter) => chapter.title)).toEqual(['Calm', 'The Storm'])
-    expect(transcriptText(audiobook, pieces, { episode: 2, ms: 800 }).pages.at(-1)?.blocks).toEqual(['Thunder'])
-    expect(transcriptText(audiobook, pieces, { episode: 1, ms: 100 }).pages).toEqual([])
+    expect((await transcriptText(audiobook, pieces, { episode: 2, ms: 800 })).pages.at(-1)?.blocks).toEqual(['Thunder'])
+    expect((await transcriptText(audiobook, pieces, { episode: 1, ms: 100 })).pages).toEqual([])
   })
 
-  it('leaves out a word begun in the chapter before and still being said', () => {
+  it('leaves out a word begun in the chapter before and still being said', async () => {
     const across = [piece(1, [...said('All slept.', 598_000), { text: 'Boom', startMs: 599_900, endMs: 600_400 }])]
-    expect(transcriptText(audiobook, across, { episode: 2, ms: 100 }).pages.at(-1)?.blocks).toEqual(['All slept.'])
-    expect(transcriptText(audiobook, across, { episode: 2, ms: 500 }).pages.at(-1)?.blocks).toEqual(['All slept. Boom'])
+    expect((await transcriptText(audiobook, across, { episode: 2, ms: 100 })).pages.at(-1)?.blocks).toEqual([
+      'All slept.',
+    ])
+    expect((await transcriptText(audiobook, across, { episode: 2, ms: 500 })).pages.at(-1)?.blocks).toEqual([
+      'All slept. Boom',
+    ])
   })
 
-  it('puts a sentence said across two minutes on the page it begins on', () => {
+  it('puts a sentence said across two minutes on the page it begins on', async () => {
     const words = said('The wind rose and fell and rose. Then calm.', 118_000)
-    const text = transcriptText(audiobook, [piece(1, words)], { episode: 1, ms: 600_000 })
+    const text = await transcriptText(audiobook, [piece(1, words)], { episode: 1, ms: 600_000 })
     expect(pagesOf(text)).toEqual([
       ['Ch. 1 · 0:00', ['The wind rose and fell and rose.']],
       ['Ch. 1 · 2:00', ['Then calm.']],
     ])
   })
 
-  it('keeps blocks to whole sentences of about 600 characters, even where no sentence ends', () => {
+  it('keeps blocks to whole sentences of about 600 characters, even where no sentence ends', async () => {
     const sentences = Array.from({ length: 40 }, (_, i) => `Wave number ${i} broke on the shore.`).join(' ')
-    const blocks = transcriptText(audiobook, [piece(1, said(sentences, 0, 100))], { episode: 1, ms: 600_000 }).pages[0]
-      ?.blocks
+    const blocks = (await transcriptText(audiobook, [piece(1, said(sentences, 0, 100))], { episode: 1, ms: 600_000 }))
+      .pages[0]?.blocks
     expect(blocks?.join(' ')).toBe(sentences)
     expect(blocks?.every((block) => block.length <= 600 && block.endsWith('.'))).toBe(true)
     const unpunctuated = Array.from({ length: 400 }, (_, i) => `wave${i}`).join(' ')
-    const runOn = transcriptText(audiobook, [piece(1, said(unpunctuated, 0, 100))], { episode: 1, ms: 600_000 })
+    const runOn = await transcriptText(audiobook, [piece(1, said(unpunctuated, 0, 100))], { episode: 1, ms: 600_000 })
     expect(runOn.pages.flatMap((page) => page.blocks).join(' ')).toBe(unpunctuated)
     expect(runOn.pages.flatMap((page) => page.blocks).every((block) => block.length <= 600)).toBe(true)
   })
 
-  it('joins the words of a script written without spaces', () => {
+  it('joins the words of a script written without spaces', async () => {
     const words = ['海', 'は', '静か。'].map((text, i) => ({ text, startMs: i * 100, endMs: i * 100 + 90 }))
-    const text = transcriptText({ ...audiobook, language: 'ja' }, [piece(1, words)], { episode: 1, ms: 1_000 })
+    const text = await transcriptText({ ...audiobook, language: 'ja' }, [piece(1, words)], { episode: 1, ms: 1_000 })
     expect(text.pages[0]?.blocks).toEqual(['海は静か。'])
   })
 })

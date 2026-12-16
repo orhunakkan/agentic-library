@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
+import { claimThread } from '~/client/features/ask/thread-claims'
 import { clearUnsavedThreads, loadThread, saveThread, threadKey } from '~/client/features/ask/thread-store'
 import { useAsk } from '~/client/features/ask/use-ask'
 import type { AskSetup } from '~/server/ask/setup'
@@ -791,5 +792,65 @@ describe('useAsk keeping quiz results', () => {
     mountHook(useAt, { book: OTHER_BOOK, signedIn: true, active: true, position: PAGE_ONE })
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(resultSaves).toEqual([])
+  })
+})
+
+describe('a conversation claimed by the player', () => {
+  const asked = (question: string, answer: string, stopped = false) => [
+    { role: 'user', text: question },
+    { role: 'assistant', text: answer, ...(stopped ? { stopped: true } : {}) },
+  ]
+
+  it('stops the answer on its way and keeps it, then opens again with what was asked meanwhile', async () => {
+    const hook = await mountOn(BOOK)
+    void hook.current.ask('What happens?')
+    await vi.waitFor(() => expect(calls).toHaveLength(1))
+    lastCall().send({ type: 'text', text: 'He goes' })
+    await vi.waitFor(() => expect(hook.current.pending?.text).toBe('He goes'))
+
+    const release = await claimThread(BOOK)
+    const kept = loadThread(localStorage, BOOK)
+    expect(kept.turns).toMatchObject(asked('What happens?', 'He goes', true))
+
+    /** The reader's own hook asks and writes nothing while the player has the conversation. */
+    await hook.current.ask('Again?')
+    expect(calls).toHaveLength(1)
+    hook.current.setTutor(true)
+    expect(loadThread(localStorage, BOOK)).toEqual(kept)
+
+    const added = { ...kept, turns: [...kept.turns, ...savedThread().turns] }
+    saveThread(localStorage, BOOK, added)
+    await release()
+    await vi.waitFor(() => expect(hook.current.thread).toEqual(added))
+    void hook.current.ask('And now?')
+    await vi.waitFor(() => expect(calls).toHaveLength(2))
+  })
+
+  it('is given back only once an answer the claimant was still reading is kept', async () => {
+    const reader = await mountOn(BOOK)
+    const release = await claimThread(BOOK)
+    const player = mountHook(useAskOn, { book: BOOK, position: PAGE_ONE })
+    void player.current.ask('Who is that?')
+    await vi.waitFor(() => expect(calls).toHaveLength(1))
+    lastCall().send({ type: 'text', text: 'Ishm' })
+    await vi.waitFor(() => expect(player.current.pending?.text).toBe('Ishm'))
+    player.unmount()
+    await release()
+    await vi.waitFor(() => expect(reader.current.thread.turns).toMatchObject(asked('Who is that?', 'Ishm', true)))
+  })
+})
+
+describe('asking where there is no page', () => {
+  it('sends through the function it is given, with no position', async () => {
+    const send = vi.fn(async () => ({ ok: false as const, problem: 'too_early' as const }))
+    const hook = mountHook(() => useAsk(BOOK, null, { send }), {})
+    await vi.waitFor(() => expect(hook.current.thread.turns).toEqual([]))
+    await hook.current.ask('What was just said?', null, { action: 'explain' })
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({ position: null, question: 'What was just said?', action: 'explain' }),
+      expect.any(AbortSignal),
+    )
+    expect(fetchSpy).not.toHaveBeenCalled()
+    await vi.waitFor(() => expect(hook.current.failure).toMatchObject({ problem: 'too_early' }))
   })
 })

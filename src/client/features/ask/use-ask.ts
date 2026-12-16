@@ -13,8 +13,17 @@ import type { PagePosition } from '~/shared/content/position'
 import { saveQuizResult } from '../quizzes/quiz-results-client'
 import { markSaved, unsavedResults } from '../quizzes/quiz-saves'
 import { citationMarker, cleanModelText } from './answer-format'
-import { type AskAction, type AskProblem, historyFor, isStudyAction, sendQuestion } from './ask-client'
+import {
+  type AskAction,
+  type AskProblem,
+  type AskRequest,
+  type AskResult,
+  historyFor,
+  isStudyAction,
+  sendQuestion,
+} from './ask-client'
 import { newQuiz, pick as pickIn, studyText } from './study'
+import { holdThread } from './thread-claims'
 import { type KeeperView, ThreadKeeper } from './thread-keeper'
 import { emptyThread } from './thread-store'
 import { threadsApi } from './threads-client'
@@ -84,12 +93,14 @@ export interface AskOptions {
   signedIn?: boolean
   /** Whether the Ask panel is open: the setup is asked for then, and an unsaved conversation sent again. */
   active?: boolean
+  /** Sends a question; to the book's own Ask when not given. Read afresh for each question. */
+  send?: (request: AskRequest, signal: AbortSignal) => Promise<AskResult>
 }
 
 export function useAsk(
   bookSlug: string,
-  position: PagePosition,
-  { signedIn = false, active = false }: AskOptions = {},
+  position: PagePosition | null,
+  { signedIn = false, active = false, send }: AskOptions = {},
 ) {
   const { setup, setSetup, refresh: refreshSetup } = useAskSetup(active, signedIn)
   const [keeper, setKeeper] = useState<ThreadKeeper | null>(null)
@@ -105,23 +116,44 @@ export function useAsk(
   const current = useCallback(() => keeperRef.current?.view.thread ?? emptyThread(), [])
   const positionRef = useRef(position)
   positionRef.current = position
+  const sendRef = useRef(send)
+  sendRef.current = send
+  /** Settles once the question being answered, if any, is over and its answer kept. */
+  const answering = useRef<Promise<void>>(Promise.resolve())
+  /** Whether the player has the conversation, so this hook asks and keeps nothing until it is given back. */
+  const lent = useRef(false)
+  const [reopened, setReopened] = useState(0)
   /** The ids of the quiz results on their way to the account, so each is sent once at a time. */
   const savingResults = useRef(new Set<string>())
   /** The ids the account refused for good (its book or page is gone, or the id is taken): not sent again. */
   const refusedResults = useRef(new Set<string>())
   const [savedResults, setSavedResults] = useState(0)
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `reopened` is how a conversation given back opens again
   useEffect(() => {
     generation.current++
     abort.current?.abort()
+    lent.current = false
     const opened = new ThreadKeeper(bookSlug, { storage: browserStorage(), api: threadsApi }, setView)
     keeperRef.current = opened
     setKeeper(opened)
     setView(opened.view)
     setPending(null)
     setFailure(null)
-    return () => opened.close()
-  }, [bookSlug])
+    const leave = holdThread(bookSlug, {
+      letGo: async () => {
+        lent.current = true
+        abort.current?.abort()
+        await answering.current
+        await opened.handOver()
+      },
+      takeBack: () => setReopened((n) => n + 1),
+    })
+    return () => {
+      /** An answer stopped as the hook goes is kept just after it, so what is unsaved is sent again then. */
+      leave(Promise.all([opened.close(), answering.current.then(() => opened.flush())]))
+    }
+  }, [bookSlug, reopened])
 
   /** Keeps the conversation where the reader's setting says, once the setup has said. */
   const keeping = setup?.signedIn ? setup.keepAskHistory : null
@@ -160,9 +192,13 @@ export function useAsk(
       const prompt = options.prompt ?? null
       const followUp = action === 'quiz' ? (options.followUp ?? null) : null
       const text = question.trim()
-      if (!text || abort.current) return
+      if (!text || abort.current || lent.current) return
       const controller = new AbortController()
       abort.current = controller
+      let answered = () => {}
+      answering.current = new Promise((resolve) => {
+        answered = resolve
+      })
       const mine = generation.current
       setFailure(null)
       const answer: PendingAnswer = { question: text, quote, action, text: '', citations: [] }
@@ -209,23 +245,22 @@ export function useAsk(
           })
       }
       try {
-        const result = await sendQuestion(
-          bookSlug,
-          {
-            position: upTo,
-            wholeBook: current().wholeBook && !upToPage,
-            question: text,
-            quote,
-            history: historyFor(current().turns),
-            ...(highlights ? { highlights: true as const } : {}),
-            ...(action ? { action } : {}),
-            ...(prompt ? { prompt } : {}),
-            ...(options.spoken ? { spoken: true as const } : {}),
-            ...(current().tutor && !action ? { tutor: true as const } : {}),
-            ...(followUp ? { followUp } : {}),
-          },
-          controller.signal,
-        )
+        const request: AskRequest = {
+          position: upTo,
+          wholeBook: current().wholeBook && !upToPage,
+          question: text,
+          quote,
+          history: historyFor(current().turns),
+          ...(highlights ? { highlights: true as const } : {}),
+          ...(action ? { action } : {}),
+          ...(prompt ? { prompt } : {}),
+          ...(options.spoken ? { spoken: true as const } : {}),
+          ...(current().tutor && !action ? { tutor: true as const } : {}),
+          ...(followUp ? { followUp } : {}),
+        }
+        const result = await (sendRef.current
+          ? sendRef.current(request, controller.signal)
+          : sendQuestion(bookSlug, request, controller.signal))
         if (!result.ok) {
           fail(result.problem, result.retryAt)
           return
@@ -234,7 +269,11 @@ export function useAsk(
         for await (const event of result.events) {
           if (event.type === 'text') answer.text += cleanModelText(event.text)
           else if (event.type === 'quiz')
-            study = newQuiz(event.span, event.questions, { upTo, resultId: crypto.randomUUID(), followUpOf: followUp })
+            study = newQuiz(event.span, event.questions, {
+              upTo: upTo ?? undefined,
+              resultId: crypto.randomUUID(),
+              followUpOf: followUp,
+            })
           else if (event.type === 'cards') study = { kind: 'cards', span: event.span, cards: event.cards }
           else if (event.type === 'citation') {
             answer.text += citationMarker(answer.citations.length)
@@ -258,6 +297,7 @@ export function useAsk(
         else fail('failed')
       } finally {
         abort.current = null
+        answered()
         setPending(null)
       }
     },

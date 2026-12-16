@@ -23,8 +23,6 @@ import { cn } from '~/client/lib/cn'
 import { pageLabelText } from '~/client/lib/page-label'
 import { questionWithQuote, type ThreadTurn } from '~/shared/ask/thread'
 import type { AskPromptChoice } from '~/shared/ask-prompts/prompts'
-import { pageOf } from '~/shared/content/position'
-import { labelOf, positionOf, type ReaderView } from '~/shared/content/reader-view'
 import { intlLocale } from '~/shared/i18n/intl-locale'
 import { AI_PROVIDERS, type AiProvider, aiModelName, providerName } from '~/shared/lib/ai-models'
 import { codePointCount } from '~/shared/lib/code-point-count'
@@ -38,6 +36,7 @@ import { AskFailureNotice } from './AskFailureNotice'
 import { AskHistory } from './AskHistory'
 import { plainAnswer } from './answer-format'
 import { type AskAction, QUESTION_MAX } from './ask-client'
+import type { AskPlace } from './ask-place'
 import { failureMessage, problemMessage } from './ask-problems'
 import { CardsTurn } from './CardsTurn'
 import { HistoryOffer } from './HistoryOffer'
@@ -45,7 +44,14 @@ import { PromptsMenu } from './PromptsMenu'
 import { PROMPTS_HINT, promptsFor } from './prompts'
 import { QuizTurn } from './QuizTurn'
 import { journalEntryFor, savedProblemText } from './save-answer'
-import { FOLLOW_UP_QUESTION, QUIZ_QUESTION, quickQuestions, type Suggestion, suggestions } from './suggestions'
+import {
+  FOLLOW_UP_QUESTION,
+  listeningSuggestions,
+  QUIZ_QUESTION,
+  quickQuestions,
+  type Suggestion,
+  suggestions,
+} from './suggestions'
 import type { AskFailure, AskSetup, useAsk } from './use-ask'
 
 export type AskState = ReturnType<typeof useAsk>
@@ -84,13 +90,15 @@ function StatusText({
 const providerFor = (setup: AskSetup | null): AiProvider => (setup?.signedIn ? setup.provider : 'anthropic')
 
 export interface AskPanelProps {
-  view: ReaderView
+  place: AskPlace
   signedIn: boolean
   ask: AskState
   voice?: AskVoice
   heading: ReactNode
   onClose: () => void
   onNavigate?: () => void
+  /** Follows a citation itself, such as by playing its time, and says so; any other opens its page. */
+  onCite?: (href: string) => boolean
   textareaRef?: RefObject<HTMLTextAreaElement | null>
   currentHref: string
   quote?: string | null
@@ -99,13 +107,14 @@ export interface AskPanelProps {
 }
 
 export function AskPanel({
-  view,
+  place,
   signedIn,
   ask,
   voice,
   heading,
   onClose,
   onNavigate,
+  onCite,
   textareaRef,
   currentHref,
   quote = null,
@@ -124,13 +133,14 @@ export function AskPanel({
   const citesPages = AI_PROVIDERS[provider].citations
   const ready = setup?.signedIn === true && setup.hasKey
   const endpointModel = setup?.signedIn ? setup.endpointModel : null
-  const prompts: readonly AskPromptChoice[] | null = setup?.signedIn ? setup.prompts : null
+  const listening = place.kind === 'listening'
+  const prompts: readonly AskPromptChoice[] | null = setup?.signedIn && !listening ? setup.prompts : null
   const [question, setQuestion] = useState('')
   const ownBox = useRef<HTMLTextAreaElement>(null)
   const box = textareaRef ?? ownBox
   const [showHistory, setShowHistory] = useState(false)
   const historyButton = useRef<HTMLButtonElement>(null)
-  const book = view.book.slug
+  const { book } = place
   // biome-ignore lint/correctness/useExhaustiveDependencies: another book goes back to its conversation
   useEffect(() => setShowHistory(false), [book])
   const closeHistory = () => {
@@ -225,12 +235,13 @@ export function AskPanel({
         <Blocked kind={blocked} currentHref={currentHref} provider={provider} />
       ) : (
         <>
-          <ScopeLine view={view} ask={ask} />
+          <ScopeLine place={place} ask={ask} />
           <Thread
-            view={view}
+            place={place}
             ask={ask}
             voice={voice}
             onNavigate={onNavigate}
+            onCite={onCite}
             onStart={startQuestion}
             onFocusQuestion={() => box.current?.focus()}
             highlightPages={highlightPages}
@@ -241,7 +252,8 @@ export function AskPanel({
             top={<HistoryOffer ask={ask} signedIn={signedIn} onSettled={() => box.current?.focus()} />}
           />
           <QuestionBox
-            view={view}
+            place={place}
+            onStart={startQuestion}
             ask={ask}
             voice={voice}
             question={question}
@@ -290,14 +302,21 @@ function scopeText(page: string, whole: boolean, tutor: boolean): MessageDescrip
     : msg`Using pages up to ${page}`
 }
 
-function ScopeLine({ view, ask }: { view: ReaderView; ask: AskState }) {
+function ScopeLine({ place, ask }: { place: AskPlace; ask: AskState }) {
   const { t, i18n } = useLingui()
   const whole = ask.thread.wholeBook
   const tutor = ask.thread.tutor === true
+  /** Its time would be announced over and over if the book plays while Ask is open, so it isn't a live region. */
+  if (place.kind === 'listening')
+    return (
+      <p className="border-b border-r-line px-5 py-2.5 text-[13px] text-r-muted tabular" data-testid="ask-scope">
+        {place.scope}
+      </p>
+    )
   return (
     <div className="space-y-2 border-b border-r-line px-5 py-2.5 text-[13px]">
       <p className="text-r-muted" aria-live="polite" data-testid="ask-scope">
-        {t(scopeText(pageLabelText(i18n, labelOf(view)), whole, tutor))}
+        {t(scopeText(pageLabelText(i18n, place.scope), whole, tutor))}
       </p>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <ScopeSwitch
@@ -341,10 +360,11 @@ function ScopeSwitch({
 }
 
 function Thread({
-  view,
+  place,
   ask,
   voice,
   onNavigate,
+  onCite,
   onStart,
   onFocusQuestion,
   highlightPages,
@@ -354,10 +374,11 @@ function Thread({
   signedIn,
   top,
 }: {
-  view: ReaderView
+  place: AskPlace
   ask: AskState
   voice?: AskVoice
   onNavigate?: () => void
+  onCite?: (href: string) => boolean
   onStart: (text: string) => void
   /** Moves focus to the question box. */
   onFocusQuestion: () => void
@@ -386,7 +407,7 @@ function Thread({
       {top}
       {empty ? (
         <Suggestions
-          view={view}
+          place={place}
           ask={ask}
           onStart={onStart}
           onFocusQuestion={onFocusQuestion}
@@ -404,8 +425,10 @@ function Thread({
               index={i}
               ask={ask}
               voice={voice}
-              bookSlug={view.book.slug}
+              bookSlug={place.book}
+              quizzes={place.kind === 'reading'}
               onNavigate={onNavigate}
+              onCite={onCite}
               canSave={signedIn}
             />
           ))}
@@ -414,7 +437,12 @@ function Thread({
               <Question text={questionWithQuote(pending.question, pending.quote)} />
               <li className="text-r-ink" data-testid="ask-pending">
                 {pending.text ? (
-                  <AnswerText text={pending.text} citations={pending.citations} onNavigate={onNavigate} />
+                  <AnswerText
+                    text={pending.text}
+                    citations={pending.citations}
+                    onNavigate={onNavigate}
+                    onCite={onCite}
+                  />
                 ) : (
                   <p className="animate-pulse text-[14px] text-r-muted">{t(waitingText(pending.action))}</p>
                 )}
@@ -461,7 +489,9 @@ function Turn({
   ask,
   voice,
   bookSlug,
+  quizzes,
   onNavigate,
+  onCite,
   canSave,
 }: {
   turn: ThreadTurn
@@ -469,7 +499,10 @@ function Turn({
   ask: AskState
   voice?: AskVoice
   bookSlug: string
+  /** Whether a quiz leads to another, which needs a page to be asked from. */
+  quizzes: boolean
   onNavigate?: () => void
+  onCite?: (href: string) => boolean
   /** Whether "Save to journal" is offered: signed in, under an answer that finished. */
   canSave: boolean
 }) {
@@ -483,8 +516,10 @@ function Turn({
         bookSlug={bookSlug}
         busy={ask.busy}
         onPick={(question, choice) => ask.pick(index, question, choice)}
-        onNewQuiz={() => void ask.ask(QUIZ_QUESTION, null, { action: 'quiz' })}
-        onFollowUp={(followUp) => void ask.ask(FOLLOW_UP_QUESTION, null, { action: 'quiz', followUp })}
+        onNewQuiz={quizzes ? () => void ask.ask(QUIZ_QUESTION, null, { action: 'quiz' }) : undefined}
+        onFollowUp={
+          quizzes ? (followUp) => void ask.ask(FOLLOW_UP_QUESTION, null, { action: 'quiz', followUp }) : undefined
+        }
         onNavigate={onNavigate}
       />
     )
@@ -507,7 +542,7 @@ function Turn({
   }
   return (
     <li data-testid="ask-answer" data-key={turn.at}>
-      <AnswerText text={turn.text} citations={turn.citations} onNavigate={onNavigate} />
+      <AnswerText text={turn.text} citations={turn.citations} onNavigate={onNavigate} onCite={onCite} />
       <div className="mt-1.5 flex items-center gap-2 text-[12.5px] text-r-muted">
         {turn.stopped && <StoppedBadge />}
         <button
@@ -590,8 +625,17 @@ function choose(suggestion: Suggestion, ask: AskState, onStart: (text: string) =
   void ask.ask(suggestion.question, null, { highlights: suggestion.highlights, action: suggestion.action })
 }
 
+/** What an empty conversation says Ask is for here, and whether its answers link to where they come from. */
+function introText(listening: boolean, cites: boolean): MessageDescriptor {
+  if (listening)
+    return cites
+      ? msg`Ask about what you’ve heard. Answers link to the place they come from.`
+      : msg`Ask about what you’ve heard.`
+  return cites ? msg`Ask about what you’ve read. Answers link to the pages they use.` : msg`Ask about what you’ve read.`
+}
+
 function Suggestions({
-  view,
+  place,
   ask,
   onStart,
   onFocusQuestion,
@@ -600,7 +644,7 @@ function Suggestions({
   citesPages,
   signedIn,
 }: {
-  view: ReaderView
+  place: AskPlace
   ask: AskState
   onStart: (text: string) => void
   onFocusQuestion: () => void
@@ -611,24 +655,25 @@ function Suggestions({
   signedIn: boolean
 }) {
   const { t } = useLingui()
-  const hasCode = view.page.kind === 'chapter' && view.page.html.includes('<pre>')
-  const page = pageOf(positionOf(view))
-  const highlights = ask.thread.wholeBook ? highlightPages.length : highlightPages.filter((p) => p <= page).length
+  const listening = place.kind === 'listening'
+  const highlights = ask.thread.wholeBook
+    ? highlightPages.length
+    : highlightPages.filter((page) => page <= place.page).length
   const chip =
     'block w-full rounded-xl border border-r-line px-3.5 py-2.5 text-left text-[14px] transition hover:border-r-accent/60 disabled:opacity-50'
-  const list = suggestions({
-    chapterIndex: view.chapterIndex,
-    hasCode,
-    highlights,
-    wholeBook: ask.thread.wholeBook,
-    tutor: ask.thread.tutor === true,
-  })
+  const list = listening
+    ? listeningSuggestions()
+    : suggestions({
+        chapterIndex: place.chapterIndex,
+        hasCode: place.hasCode,
+        highlights,
+        wholeBook: ask.thread.wholeBook,
+        tutor: ask.thread.tutor === true,
+      })
   return (
     <div className="space-y-2">
       <p className="mb-3 text-[13.5px] text-r-muted" data-testid="ask-intro">
-        {citesPages
-          ? t`Ask about what you’ve read. Answers link to the pages they use.`
-          : t`Ask about what you’ve read.`}
+        {t(introText(listening, citesPages))}
       </p>
       {list.map((suggestion) => (
         <button
@@ -659,29 +704,34 @@ function Suggestions({
           </Link>
         </p>
       )}
-      <QuizResults
-        book={view.book.slug}
-        position={positionOf(view)}
-        enabled={signedIn && ask.active}
-        reloadKey={ask.savedResults}
-        busy={ask.busy}
-        onDeleted={onFocusQuestion}
-        onFollowUp={(followUp) => void ask.ask(FOLLOW_UP_QUESTION, null, { action: 'quiz', followUp })}
-      />
+      {place.position && (
+        <QuizResults
+          book={place.book}
+          position={place.position}
+          enabled={signedIn && ask.active}
+          reloadKey={ask.savedResults}
+          busy={ask.busy}
+          onDeleted={onFocusQuestion}
+          onFollowUp={(followUp) => void ask.ask(FOLLOW_UP_QUESTION, null, { action: 'quiz', followUp })}
+        />
+      )}
     </div>
   )
 }
 
-function QuickQuestions({ view, ask }: { view: ReaderView; ask: AskState }) {
+function QuickQuestions({ place, ask, onStart }: { place: AskPlace; ask: AskState; onStart: (text: string) => void }) {
   const { t } = useLingui()
-  const list = quickQuestions({ chapterIndex: view.chapterIndex, wholeBook: ask.thread.wholeBook })
+  const list =
+    place.kind === 'listening'
+      ? listeningSuggestions()
+      : quickQuestions({ chapterIndex: place.chapterIndex, wholeBook: ask.thread.wholeBook })
   return (
     <fieldset aria-label={t`Quick questions`} className="flex min-w-0 flex-wrap gap-2">
       {list.map((quickQuestion) => (
         <button
           key={quickQuestion.id}
           type="button"
-          onClick={() => choose(quickQuestion, ask, () => {})}
+          onClick={() => choose(quickQuestion, ask, onStart)}
           data-testid="ask-quick-question"
           data-key={quickQuestion.id}
           className="inline-flex min-h-9 items-center rounded-full border border-r-line px-3.5 text-[13px] transition hover:border-r-accent/60 disabled:cursor-not-allowed disabled:opacity-50"
@@ -694,7 +744,8 @@ function QuickQuestions({ view, ask }: { view: ReaderView; ask: AskState }) {
 }
 
 function QuestionBox({
-  view,
+  place,
+  onStart,
   ask,
   voice,
   question,
@@ -705,7 +756,9 @@ function QuestionBox({
   prompts,
   provider,
 }: {
-  view: ReaderView
+  place: AskPlace
+  /** Puts the start of a question in the box for the reader to finish. */
+  onStart: (text: string) => void
   ask: AskState
   voice?: AskVoice
   question: string
@@ -753,7 +806,7 @@ function QuestionBox({
       {!ask.busy && (quick || fitting.length > 0) && (
         <div className="mb-2 flex min-w-0 flex-wrap gap-2">
           {fitting.length > 0 && <PromptsMenu prompts={fitting} hasQuote={quote !== null} onRun={run} />}
-          {quick && <QuickQuestions view={view} ask={ask} />}
+          {quick && <QuickQuestions place={place} ask={ask} onStart={onStart} />}
         </div>
       )}
       {quote && (

@@ -56,6 +56,8 @@ export class ThreadKeeper {
   /** Whether the open conversation came from this browser, whose copy is removed once the account has it. */
   #fromBrowser = false
   #closed = false
+  /** Another keeper has the conversation now, so this one writes nothing more. */
+  #handedOver = false
 
   constructor(book: string, deps: KeeperDeps, onChange: (view: KeeperView) => void) {
     this.#book = book
@@ -77,6 +79,7 @@ export class ThreadKeeper {
 
   /** Any change to the open conversation: an answer, a stopped answer, a quiz pick or a switch. */
   store(next: Thread): void {
+    if (this.#handedOver) return
     if (this.#view.keptIn === 'browser') {
       saveThread(this.#storage, this.#book, next)
       this.#set({ thread: next })
@@ -104,6 +107,7 @@ export class ThreadKeeper {
     /** Inline, with no await while nothing is on its way, so two flushes at once can't both get past it. */
     while (this.#saving) await this.#saving
     const { keptIn, id, thread, unsaved } = this.#view
+    if (this.#handedOver) return true
     if (keptIn !== 'account' || id === null || !unsaved) return true
     this.#saving = this.#api.save(this.#book, id, fitThread(thread)).then((result) => result.ok)
     const saved = await this.#saving
@@ -126,6 +130,7 @@ export class ThreadKeeper {
    * opens, unless the reader has started asking in the meantime.
    */
   async keepInAccount(): Promise<void> {
+    if (this.#handedOver) return
     const current = this.#view.thread
     const id = this.#newId()
     if (current.turns.length > 0) {
@@ -242,9 +247,19 @@ export class ThreadKeeper {
     return this.#api.list(this.#book)
   }
 
+  /**
+   * Lets another keeper of this book go on with the conversation: what is unsaved is sent, or stays as the copy the
+   * other one sends, and nothing is written from here again.
+   */
+  async handOver(): Promise<void> {
+    await this.flush()
+    this.#cancelTimer()
+    this.#handedOver = true
+  }
+
   /** The book is no longer open: changes stop reaching the hook, and what is unsaved is still sent. */
-  close(): void {
+  close(): Promise<boolean> {
     this.#closed = true
-    void this.flush()
+    return this.flush()
   }
 }

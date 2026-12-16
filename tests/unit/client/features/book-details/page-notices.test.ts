@@ -9,6 +9,19 @@ const notices = (search: BookSearch, audio: boolean) =>
   noticesFor(search, audio, english).map(({ kind, message, testId }) => ({ kind, text: english._(message), testId }))
 
 describe('bookSearch', () => {
+  it('keeps the place to listen from only when it is a chapter and a second', () => {
+    expect(bookSearch({ listen: 3, at: 240 })).toMatchObject({ listen: 3, at: 240 })
+    expect(bookSearch({ listen: 3, at: 0 })).toMatchObject({ listen: 3, at: 0 })
+    for (const search of [
+      { listen: 0, at: 1 },
+      { listen: 'x', at: 1 },
+      { listen: 3 },
+      { at: 5 },
+      { listen: 3, at: -1 },
+    ])
+      expect(bookSearch(search), JSON.stringify(search)).toMatchObject({ listen: undefined, at: undefined })
+  })
+
   it('keeps the pair’s statuses and errors', () => {
     expect(bookSearch({ status: 'paired', error: 'taken' })).toMatchObject({ status: 'paired', error: 'taken' })
     expect(bookSearch({ status: 'unpaired', error: 'not-ebook' })).toMatchObject({

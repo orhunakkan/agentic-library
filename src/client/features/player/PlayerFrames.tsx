@@ -96,6 +96,9 @@ export const dockButton =
 export const pill =
   'inline-flex h-11 items-center gap-2 rounded-full border border-line px-4 text-[14px] font-medium text-ink transition hover:bg-panel disabled:opacity-35 disabled:hover:bg-transparent'
 
+/** Disabled looks as the player's other disabled buttons do, and stays focusable so its title can say why. */
+export const disabledLook = 'aria-disabled:cursor-default aria-disabled:opacity-30 aria-disabled:hover:bg-transparent'
+
 function ProgressLine({ ratio }: { ratio: number }) {
   return (
     <div className="absolute inset-x-0 top-0 h-[2px] overflow-hidden bg-line" aria-hidden>
@@ -127,11 +130,14 @@ export function SheetFrame({
   cover,
   onClose,
   onToggle,
+  covered = false,
   children,
 }: {
   cover: FrameCover
   onClose: () => void
   onToggle: () => void
+  /** Something is open over the sheet, such as Ask, so its keys are that thing's. */
+  covered?: boolean
   children: ReactNode
 }) {
   const { t } = useLingui()
@@ -139,11 +145,18 @@ export function SheetFrame({
   const minimizeRef = useRef<HTMLButtonElement>(null)
   const toggleRef = useRef(onToggle)
   toggleRef.current = onToggle
+  const coveredRef = useRef(covered)
+  coveredRef.current = covered
 
   useEffect(() => {
     minimizeRef.current?.focus()
+    /** Read as the key goes down, as Escape has closed what covers the sheet by the time it gets here. */
+    let wasCovered = false
+    const onKeyStart = () => {
+      wasCovered = coveredRef.current
+    }
     const onKey = (event: KeyboardEvent) => {
-      if (document.querySelector('[role="menu"][data-open]')) return
+      if (wasCovered || document.querySelector('[role="menu"][data-open]')) return
       const { target } = event
       if (event.key === 'Escape') setExpanded(false)
       else if (
@@ -158,9 +171,11 @@ export function SheetFrame({
         toggleRef.current()
       }
     }
+    window.addEventListener('keydown', onKeyStart, true)
     window.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
     return () => {
+      window.removeEventListener('keydown', onKeyStart, true)
       window.removeEventListener('keydown', onKey)
       document.body.style.overflow = ''
     }

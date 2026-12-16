@@ -3,6 +3,7 @@ import { msg, plural } from '@lingui/core/macro'
 import { formatList } from '~/shared/i18n/intl-format'
 import { FILLED_FIELDS, type FilledField } from '~/shared/import/details'
 import { DESCRIPTION_MAX } from '~/shared/import/limits'
+import { isInt } from '~/shared/lib/json-shape'
 
 /** A notice shown at the top of a private book's page, after one of its forms posted back. */
 export interface PageNotice {
@@ -49,6 +50,9 @@ export interface BookSearch {
   filled?: string
   /** `chapters` opens the audiobook's chapter match editor, which is rendered only when asked for. */
   edit?: 'chapters'
+  /** The audio chapter and the second in it that Listen starts at, from a link to a place in an audiobook. */
+  listen?: number
+  at?: number
 }
 
 const filledFields = (text: unknown): FilledField[] => {
@@ -56,13 +60,21 @@ const filledFields = (text: unknown): FilledField[] => {
   return FILLED_FIELDS.filter((field) => named.includes(field))
 }
 
-/** Keeps the query's `status`, `error`, `cover`, `filled` and `edit` only when each is one the page knows, and drops the rest. */
+/** A place to listen from: both a chapter and a second, or neither. */
+const listenFrom = ({ listen, at }: Record<string, unknown>) =>
+  isInt(listen, 1, 9999) && isInt(at, 0, 999_999) ? { listen, at } : { listen: undefined, at: undefined }
+
+/**
+ * Keeps the query's `status`, `error`, `cover`, `filled`, `edit` and place to listen from only when each is one the
+ * page knows, and drops the rest.
+ */
 export const bookSearch = (search: Record<string, unknown>): BookSearch => ({
   status: STATUSES.find((s) => s === search.status),
   error: ERRORS.find((e) => e === search.error),
   cover: COVER_PROBLEMS.find((c) => c === search.cover),
   filled: filledFields(search.filled).join(',') || undefined,
   edit: search.edit === 'chapters' ? 'chapters' : undefined,
+  ...listenFrom(search),
 })
 
 const STATUS_MESSAGES: Record<NonNullable<BookSearch['status']>, MessageDescriptor> = {

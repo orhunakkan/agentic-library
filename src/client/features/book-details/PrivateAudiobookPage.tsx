@@ -15,6 +15,7 @@ import { onSynced } from '~/client/features/sync/engine'
 import { cn } from '~/client/lib/cn'
 import { browserStorage } from '~/client/lib/storage-keys'
 import { useMounted } from '~/client/lib/use-mounted'
+import { type ListeningAt, placeClock } from '~/shared/audiobooks/listening-place'
 import type { JournalSummaryState } from '~/shared/book-journal/contract'
 import {
   type AudiobookPlayer,
@@ -61,13 +62,18 @@ export function useContinueEpisode(audio: AudiobookPlayer): string | null {
 
 /**
  * Plays a private audiobook from the chapter the listener was last in, or its first, unless that chapter is playing
- * already. For its own page's Listen, and its paired ebook's.
+ * already; or from `startAt`, when the page was opened by a link to a place in it. For its own page's Listen, and its
+ * paired ebook's.
  */
-export function useListen(audio: AudiobookPlayer): { resume: string | null; listen: () => void } {
+export function useListen(
+  audio: AudiobookPlayer,
+  startAt: ListeningAt | null = null,
+): { resume: string | null; listen: () => void } {
   const player = usePlayer()
   const resume = useContinueEpisode(audio)
   const { book, episodes } = audio
   const listen = () => {
+    if (startAt) return player.playAt(book, episodes, String(startAt.episode), startAt.ms)
     const id = resume ?? episodes[0]?.id
     if (id && !(player.book?.slug === book.slug && player.current?.id === id && player.playing))
       player.play(book, episodes, id)
@@ -80,14 +86,19 @@ function Header({
   rating,
   status,
   offline,
+  startAt,
 }: {
   page: Page
   rating: RatingState
   status: BookStatusState
   offline: boolean
+  startAt: ListeningAt | null
 }) {
   const { t } = useLingui()
-  const { resume, listen } = useListen(page.player)
+  const { resume, listen } = useListen(page.player, startAt)
+  const chapter = startAt?.episode
+  const time = placeClock(startAt?.ms ?? 0)
+  const usual = resume ? t`Continue listening` : t`Listen`
   return (
     <BookHeader
       page={page}
@@ -113,7 +124,7 @@ function Header({
           className="inline-flex h-12 items-center gap-2 rounded-xl bg-accent-fill px-6 text-[15px] font-bold text-on-accent transition hover:-translate-y-0.5 active:scale-[.98]"
         >
           <Play className="size-4" fill="currentColor" aria-hidden />
-          {resume ? t`Continue listening` : t`Listen`}
+          {startAt ? t`Listen from ${time} in chapter ${chapter}` : usual}
         </button>
         {!offline && <AddToShelf slug={page.slug} />}
         <AudioDownloadButton page={page} offline={offline} />
@@ -247,6 +258,7 @@ export function PrivateAudiobookPage({
   journal,
   offline = false,
   editChapters = false,
+  listenFrom = null,
 }: {
   page: Page
   notices: PageNotice[]
@@ -257,10 +269,13 @@ export function PrivateAudiobookPage({
   offline?: boolean
   /** Open the chapter match editor, which the page renders only when asked: it lists every ebook chapter per chapter. */
   editChapters?: boolean
+  /** The place Listen starts at, from a link to it; ignored when the book has no such chapter. */
+  listenFrom?: ListeningAt | null
 }) {
   const { t } = useLingui()
   const hydrated = useMounted()
   const actions = useCoverActions(page)
+  const startAt = page.player.episodes.some(({ id }) => id === String(listenFrom?.episode)) ? listenFrom : null
   /** The address still says the transcript was started when the page loads again once it is over. */
   const current = notices.filter((n) => n.testId !== TRANSCRIBING || page.transcript?.state === 'waiting')
   return (
@@ -271,7 +286,7 @@ export function PrivateAudiobookPage({
           {t(n.message)}
         </Notice>
       ))}
-      <Header page={page} rating={rating} status={status} offline={offline} />
+      <Header page={page} rating={rating} status={status} offline={offline} startAt={startAt} />
       {hydrated && !offline && !page.image && <CoverPrompt actions={actions} />}
       <div className="grid gap-12 py-12">
         <About page={page} />

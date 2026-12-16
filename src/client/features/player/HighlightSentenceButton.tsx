@@ -15,11 +15,8 @@ import { cn } from '~/client/lib/cn'
 import { useOnline } from '~/client/lib/use-online'
 import { useNarration } from './narration'
 import { narratedSentenceOf, sentenceOf } from './now-playing'
-import { dockButton, pill } from './PlayerFrames'
+import { disabledLook, dockButton, pill } from './PlayerFrames'
 import { usePlayer } from './player-context'
-
-/** Disabled looks as the player's other disabled buttons do, and stays focusable so its title can say why. */
-const disabledLook = 'aria-disabled:cursor-default aria-disabled:opacity-30 aria-disabled:hover:bg-transparent'
 
 /**
  * Keeps the sentence read aloud is speaking, or is paused on, as a highlight of the book or article, or the one a

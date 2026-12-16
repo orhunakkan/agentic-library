@@ -1861,6 +1861,7 @@ msgstr "As far as the law allows, Folio isn’t liable for lost data or for indi
 #: src/client/features/github-repos/RepoPanel.tsx
 #: src/client/features/github-repos/RepoViewer.tsx
 #: src/client/features/home/ReaderPreview.tsx
+#: src/client/features/player/PlayerAsk.tsx
 #: src/client/features/reader/ChromeButtons.tsx
 #: src/client/features/reader/SettingsPopover.tsx
 msgid "Ask"
@@ -1897,6 +1898,14 @@ msgid "Ask about this repository"
 msgstr "Ask about this repository"
 
 #: src/client/features/ask/AskPanel.tsx
+msgid "Ask about what you’ve heard."
+msgstr "Ask about what you’ve heard."
+
+#: src/client/features/ask/AskPanel.tsx
+msgid "Ask about what you’ve heard. Answers link to the place they come from."
+msgstr "Ask about what you’ve heard. Answers link to the place they come from."
+
+#: src/client/features/ask/AskPanel.tsx
 msgid "Ask about what you’ve read."
 msgstr "Ask about what you’ve read."
 
@@ -1916,6 +1925,14 @@ msgstr "Ask by voice settings"
 #: src/routes/signup.tsx
 msgid "Ask for a new one"
 msgstr "Ask for a new one"
+
+#: src/routes/privacy.tsx
+msgid "Ask in the audiobook player sends the same provider your question and the text of the book up to the moment you’re hearing, and nothing after it: the paired ebook’s, or the audiobook’s transcript when it has one. It never sends the audio."
+msgstr "Ask in the audiobook player sends the same provider your question and the text of the book up to the moment you’re hearing, and nothing after it: the paired ebook’s, or the audiobook’s transcript when it has one. It never sends the audio."
+
+#: src/client/features/player/PlayerAsk.tsx
+msgid "Ask needs a connection"
+msgstr "Ask needs a connection"
 
 #: src/client/features/home/Features.tsx
 msgid "Ask out loud and hear the answer spoken. Have it quiz you, or make flashcards from the book, and save the prompts you use often."
@@ -1943,6 +1960,8 @@ msgid "Ask the site’s owner for a new invite."
 msgstr "Ask the site’s owner for a new invite."
 
 #: src/client/features/home/ReaderPreview.tsx
+#: src/client/features/player/PlayerAsk.tsx
+#: src/client/features/player/PlayerAskSheet.tsx
 #: src/client/features/reader/ChromeButtons.tsx
 #: src/client/features/reader/Reader.tsx
 msgid "Ask this book"
@@ -2493,6 +2512,10 @@ msgstr "Cards you saved from Ask, made from your highlights and words, or wrote 
 msgid "Caution"
 msgstr "Caution"
 
+#: src/client/lib/page-label.ts
+msgid "Ch. {chapter} · {time}"
+msgstr "Ch. {chapter} · {time}"
+
 #: src/client/features/highlights/highlight-text.ts
 #: src/client/features/home/sample.ts
 #: src/client/features/reading-status/status-text.ts
@@ -2818,6 +2841,7 @@ msgid "Close"
 msgstr "Close"
 
 #: src/client/features/ask/AskPanel.tsx
+#: src/client/features/player/PlayerAskSheet.tsx
 msgid "Close Ask this book"
 msgstr "Close Ask this book"
 
@@ -3174,6 +3198,10 @@ msgstr "Couldn’t download this repository. Check your connection and try again
 #: src/client/features/xray/XrayIndex.tsx
 msgid "Couldn’t find the mentions. Close this and open it again to retry."
 msgstr "Couldn’t find the mentions. Close this and open it again to retry."
+
+#: src/client/features/player/PlayerAskSheet.tsx
+msgid "Couldn’t find your place in the book."
+msgstr "Couldn’t find your place in the book."
 
 #: src/client/features/run-code/run-messages.ts
 msgid "Couldn’t get {engine} ready. Check your connection and try again."
@@ -4574,6 +4602,10 @@ msgstr "Finding mentions…"
 msgid "Finding the article…"
 msgstr "Finding the article…"
 
+#: src/client/features/player/PlayerAskSheet.tsx
+msgid "Finding your place in the book…"
+msgstr "Finding your place in the book…"
+
 #: src/client/features/notes/Toolbar.tsx
 msgid "Fine"
 msgstr "Fine"
@@ -4802,6 +4834,10 @@ msgstr "Folio doesn’t browse anyone’s library. To act on a copyright or othe
 msgid "Folio doesn’t charge for them. You add your own Anthropic or OpenAI API key, and they bill you for what you use: a question to Ask costs from about a cent to a few dollars, depending on the model and how much of the book it reads, and an X-Ray of a whole novel about ten cents. Or save your own OpenAI-compatible endpoint, such as OpenRouter: your text then goes to that address, under its terms, and costs what it charges. Translating on this device, in browsers that offer it, is free and needs no key."
 msgstr "Folio doesn’t charge for them. You add your own Anthropic or OpenAI API key, and they bill you for what you use: a question to Ask costs from about a cent to a few dollars, depending on the model and how much of the book it reads, and an X-Ray of a whole novel about ten cents. Or save your own OpenAI-compatible endpoint, such as OpenRouter: your text then goes to that address, under its terms, and costs what it charges. Translating on this device, in browsers that offer it, is free and needs no key."
 
+#: src/client/features/ask/ask-problems.ts
+msgid "Folio doesn’t have this audiobook’s words up to this moment yet."
+msgstr "Folio doesn’t have this audiobook’s words up to this moment yet."
+
 #: src/client/features/notes/NoteAi.tsx
 msgid "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note."
 msgstr "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note."
@@ -4858,6 +4894,10 @@ msgstr "Folio is provided as it is. It’s run with care, but it may sometimes b
 msgid "Folio is run by Orhun Akkan. Questions about your data: <0/>."
 msgstr "Folio is run by Orhun Akkan. Questions about your data: <0/>."
 
+#: src/client/features/player/PlayerAskSheet.tsx
+msgid "Folio is transcribing this audiobook and hasn’t reached this moment yet. So far it has done {done} of {pieces, plural, one {# part} other {# parts}}."
+msgstr "Folio is transcribing this audiobook and hasn’t reached this moment yet. So far it has done {done} of {pieces, plural, one {# part} other {# parts}}."
+
 #: src/routes/privacy.tsx
 msgid "Folio isn’t meant for children under 16."
 msgstr "Folio isn’t meant for children under 16."
@@ -4881,6 +4921,10 @@ msgstr "Folio may close an account that abuses the service."
 #: src/client/features/admin/admin-client.ts
 msgid "Folio needs at least one admin. Make someone else an admin first."
 msgstr "Folio needs at least one admin. Make someone else an admin first."
+
+#: src/client/features/player/PlayerAskSheet.tsx
+msgid "Folio needs this audiobook’s words to answer. Pair it with your ebook of the same book, or transcribe it."
+msgstr "Folio needs this audiobook’s words to answer. Pair it with your ebook of the same book, or transcribe it."
 
 #: src/client/features/articles/article-messages.ts
 msgid "Folio only opens addresses on the usual web ports."
@@ -5506,8 +5550,8 @@ msgid "If you get a Folio email address on Articles, mail sent to it passes thro
 msgstr "If you get a Folio email address on Articles, mail sent to it passes through Cloudflare’s Email Routing to Folio’s server. Folio keeps a newsletter’s text, subject and sender, or an attached book file with its name, the subject and the sender, only until you save or discard it, and deletes it after 30 days. It also keeps whether the sender’s domain passed DMARC, a check that the mail really came from that domain. A newsletter you save is kept like any article. For each message, Folio counts how many items and bytes it kept, never the subject or sender, to hold each address to 100 messages a day. Turning the address off, or making a new one, stops mail to the old one at once. Your address and what waits (without its text or file) are in your data’s download, and deleting your account deletes them."
 
 #: src/routes/privacy.tsx
-msgid "If you have an audiobook transcribed, Folio keeps the transcript, every word with its time, to find where each sentence of the paired ebook is read. It’s kept until you delete it on the audiobook’s page, or delete the audiobook or your account. The sentences it finds are kept with their times until then, or until you unpair the two books or delete the ebook."
-msgstr "If you have an audiobook transcribed, Folio keeps the transcript, every word with its time, to find where each sentence of the paired ebook is read. It’s kept until you delete it on the audiobook’s page, or delete the audiobook or your account. The sentences it finds are kept with their times until then, or until you unpair the two books or delete the ebook."
+msgid "If you have an audiobook transcribed, Folio keeps the transcript, every word with its time, to find where each sentence of the paired ebook is read and to answer what you ask in the player. It’s kept until you delete it on the audiobook’s page, or delete the audiobook or your account. The sentences it finds are kept with their times until then, or until you unpair the two books or delete the ebook."
+msgstr "If you have an audiobook transcribed, Folio keeps the transcript, every word with its time, to find where each sentence of the paired ebook is read and to answer what you ask in the player. It’s kept until you delete it on the audiobook’s page, or delete the audiobook or your account. The sentences it finds are kept with their times until then, or until you unpair the two books or delete the ebook."
 
 #: src/routes/privacy.tsx
 msgid "If you link single sign-on, on a server that offers it, Folio keeps the provider’s address, the id it gives your account and the email it shared, and when you linked it and last used it: never the provider’s tokens. Unlinking it, or deleting your account, removes them."
@@ -5993,6 +6037,14 @@ msgstr "List the people who have come up so far (or, in a non-fiction book, the 
 #: src/routes/library/index.tsx
 msgid "Listen"
 msgstr "Listen"
+
+#: src/client/features/ask/ask-problems.ts
+msgid "Listen a little further first: there isn’t enough of the book yet to answer from."
+msgstr "Listen a little further first: there isn’t enough of the book yet to answer from."
+
+#: src/client/features/book-details/PrivateAudiobookPage.tsx
+msgid "Listen from {time} in chapter {chapter}"
+msgstr "Listen from {time} in chapter {chapter}"
 
 #: src/client/features/highlights/SelectionToolbar.tsx
 msgid "Listen from here"
@@ -7535,6 +7587,10 @@ msgstr "Pages no longer found"
 #: src/client/features/book-details/PairedEbook.tsx
 msgid "Pair"
 msgstr "Pair"
+
+#: src/client/features/player/PlayerAskSheet.tsx
+msgid "Pair an ebook"
+msgstr "Pair an ebook"
 
 #: src/client/features/book-details/PairedEbook.tsx
 msgid "Pair it with the ebook to switch between reading and listening."
@@ -9369,6 +9425,7 @@ msgstr "Shown only this once. Send it to them privately; they can change it on t
 #: src/client/features/library/empty-state.ts
 #: src/client/features/lookup/LookupCard.tsx
 #: src/client/features/player/ListeningBookmarks.tsx
+#: src/client/features/player/PlayerAskSheet.tsx
 #: src/client/features/reader/TabNotice.tsx
 #: src/client/features/run-code/RunDialog.tsx
 #: src/client/features/xray/XrayTab.tsx
@@ -11403,6 +11460,10 @@ msgstr "Totals"
 msgid "Transcribe"
 msgstr "Transcribe"
 
+#: src/client/features/player/PlayerAskSheet.tsx
+msgid "Transcribe it"
+msgstr "Transcribe it"
+
 #: src/client/features/book-details/AudiobookTranscript.tsx
 msgid "Transcribe it with"
 msgstr "Transcribe it with"
@@ -11486,6 +11547,7 @@ msgstr "Translating…"
 #: src/client/features/notes/AttachNote.tsx
 #: src/client/features/notes/NotesPanel.tsx
 #: src/client/features/offline/OfflineMissingPage.tsx
+#: src/client/features/player/PlayerAskSheet.tsx
 #: src/client/features/xray/XrayTab.tsx
 msgid "Try again"
 msgstr "Try again"
@@ -11891,6 +11953,22 @@ msgstr "Using pages up to {page}. Tutor mode: Ask answers with questions."
 msgid "Using pages up to {scope}"
 msgstr "Using pages up to {scope}"
 
+#: src/client/features/player/PlayerAskSheet.tsx
+msgid "Using the book up to {time} in chapter {chapter}"
+msgstr "Using the book up to {time} in chapter {chapter}"
+
+#: src/client/features/player/PlayerAskSheet.tsx
+msgid "Using the book up to {time} in chapter {chapter} (about)"
+msgstr "Using the book up to {time} in chapter {chapter} (about)"
+
+#: src/client/features/player/PlayerAskSheet.tsx
+msgid "Using the book up to {time} in chapter {chapter}. Tutor mode: Ask answers with questions."
+msgstr "Using the book up to {time} in chapter {chapter}. Tutor mode: Ask answers with questions."
+
+#: src/client/features/player/PlayerAskSheet.tsx
+msgid "Using the book up to about {time} in chapter {chapter}. Tutor mode: Ask answers with questions."
+msgstr "Using the book up to about {time} in chapter {chapter}. Tutor mode: Ask answers with questions."
+
 #: src/client/features/ask/AskPanel.tsx
 msgid "Using the whole book (may include spoilers)"
 msgstr "Using the whole book (may include spoilers)"
@@ -12103,6 +12181,10 @@ msgstr "What this browser keeps for reading and listening offline. Removing a do
 #: src/client/features/book-details/LookupPanel.tsx
 msgid "What to use from a match"
 msgstr "What to use from a match"
+
+#: src/client/features/ask/suggestions.ts
+msgid "What was just said?"
+msgstr "What was just said?"
 
 #: src/client/features/book-details/page-notices.ts
 msgid "What you chose to transcribe with isn’t set up. Choose another way, or add your OpenAI key first."
@@ -12679,6 +12761,10 @@ msgstr "You’re offline. Try again when you’re back online."
 msgid "You’re signed in as <0>{username}</0>. Sign out first to create another account."
 msgstr "You’re signed in as <0>{username}</0>. Sign out first to create another account."
 
+#: src/client/features/player/PlayerAskSheet.tsx
+msgid "You’re signed out. Sign in again to ask about this book."
+msgstr "You’re signed out. Sign in again to ask about this book."
+
 #: src/client/features/feeds/feed-messages.ts
 msgid "You’re signed out. Sign in again to follow feeds."
 msgstr "You’re signed out. Sign in again to follow feeds."
@@ -12913,8 +12999,8 @@ msgid "Your account has no password, so single sign-on is how it confirms change
 msgstr "Your account has no password, so single sign-on is how it confirms changes. Set a password before you unlink it."
 
 #: src/routes/privacy.tsx
-msgid "Your account holds your username, a hash of your password (Folio can’t read the password itself) and, if you add one, the email address you confirmed. It also holds what you add: your own books (and whether you archived each saved article, and when, and the summary your AI model wrote of it and the shelves it suggested, if you asked for them), highlights, notes, bookmarks (and the note you may add to one you made while listening), saved flashcards (the card’s text, the page it came from, and each review: when, and how well you knew it), words you look up in the dictionary, with their sentence and page, unless you turn this off on the Words page, the prompts you save for Ask the book (each one’s name and text), the X-Ray you build of a book (the people, places and terms in each chapter, the model that found them, and a fingerprint of the chapter’s text, to see if it changed), the notes you write or draw in Notes (each one’s title, and the pen strokes on each of its pages, never an image, and for a page you had your AI model read, the text it answered, the model, when, and a fingerprint of the page to see whether it changed) and the page colour you chose for them, where a note is attached in a book (the book, the page, and a short passage of its text, as a bookmark keeps, or the highlight it was drawn from, and whether it shows in the page’s text, and how tall), shelves (and the rules of a smart shelf), the stars you gave books, in half stars (nobody else ever sees them, and deleting a book you imported, or your account, deletes them), the book notes and journal entries you write (with the book and the day each is about, and for an answer you saved from Ask the book, its question; deleting a book you imported deletes its notes and entries), your Ask conversations (each question and answer, with the pages they link to), if you choose to keep them in Ask, your quiz results from Ask (each question, the answer you picked and the chapter it was on, until you delete them in Ask, or delete the book or your account), for the daily review, for each highlight it has shown you, when it was last shown, when it is due again and whether you chose not to see it again, and which highlights it picked for today, the books you removed from your library, your listening queue (which books and articles, in which order, until you clear it or delete your account), the words you ask read aloud to say differently, and what to say for each, until you delete them, reading and listening places, reader settings and the AI and voice models you chose. Your own books’ text is also kept as plain text, page by page, so you can search it, and it goes with the book. An API key you save is kept encrypted, and is never shown or sent back to your browser."
-msgstr "Your account holds your username, a hash of your password (Folio can’t read the password itself) and, if you add one, the email address you confirmed. It also holds what you add: your own books (and whether you archived each saved article, and when, and the summary your AI model wrote of it and the shelves it suggested, if you asked for them), highlights, notes, bookmarks (and the note you may add to one you made while listening), saved flashcards (the card’s text, the page it came from, and each review: when, and how well you knew it), words you look up in the dictionary, with their sentence and page, unless you turn this off on the Words page, the prompts you save for Ask the book (each one’s name and text), the X-Ray you build of a book (the people, places and terms in each chapter, the model that found them, and a fingerprint of the chapter’s text, to see if it changed), the notes you write or draw in Notes (each one’s title, and the pen strokes on each of its pages, never an image, and for a page you had your AI model read, the text it answered, the model, when, and a fingerprint of the page to see whether it changed) and the page colour you chose for them, where a note is attached in a book (the book, the page, and a short passage of its text, as a bookmark keeps, or the highlight it was drawn from, and whether it shows in the page’s text, and how tall), shelves (and the rules of a smart shelf), the stars you gave books, in half stars (nobody else ever sees them, and deleting a book you imported, or your account, deletes them), the book notes and journal entries you write (with the book and the day each is about, and for an answer you saved from Ask the book, its question; deleting a book you imported deletes its notes and entries), your Ask conversations (each question and answer, with the pages they link to), if you choose to keep them in Ask, your quiz results from Ask (each question, the answer you picked and the chapter it was on, until you delete them in Ask, or delete the book or your account), for the daily review, for each highlight it has shown you, when it was last shown, when it is due again and whether you chose not to see it again, and which highlights it picked for today, the books you removed from your library, your listening queue (which books and articles, in which order, until you clear it or delete your account), the words you ask read aloud to say differently, and what to say for each, until you delete them, reading and listening places, reader settings and the AI and voice models you chose. Your own books’ text is also kept as plain text, page by page, so you can search it, and it goes with the book. An API key you save is kept encrypted, and is never shown or sent back to your browser."
+msgid "Your account holds your username, a hash of your password (Folio can’t read the password itself) and, if you add one, the email address you confirmed. It also holds what you add: your own books (and whether you archived each saved article, and when, and the summary your AI model wrote of it and the shelves it suggested, if you asked for them), highlights, notes, bookmarks (and the note you may add to one you made while listening), saved flashcards (the card’s text, the page it came from, and each review: when, and how well you knew it), words you look up in the dictionary, with their sentence and page, unless you turn this off on the Words page, the prompts you save for Ask the book (each one’s name and text), the X-Ray you build of a book (the people, places and terms in each chapter, the model that found them, and a fingerprint of the chapter’s text, to see if it changed), the notes you write or draw in Notes (each one’s title, and the pen strokes on each of its pages, never an image, and for a page you had your AI model read, the text it answered, the model, when, and a fingerprint of the page to see whether it changed) and the page colour you chose for them, where a note is attached in a book (the book, the page, and a short passage of its text, as a bookmark keeps, or the highlight it was drawn from, and whether it shows in the page’s text, and how tall), shelves (and the rules of a smart shelf), the stars you gave books, in half stars (nobody else ever sees them, and deleting a book you imported, or your account, deletes them), the book notes and journal entries you write (with the book and the day each is about, and for an answer you saved from Ask the book, its question; deleting a book you imported deletes its notes and entries), your Ask conversations (each question and answer, with the pages, or the times in an audiobook, they link to), if you choose to keep them in Ask, your quiz results from Ask (each question, the answer you picked and the chapter it was on, until you delete them in Ask, or delete the book or your account), for the daily review, for each highlight it has shown you, when it was last shown, when it is due again and whether you chose not to see it again, and which highlights it picked for today, the books you removed from your library, your listening queue (which books and articles, in which order, until you clear it or delete your account), the words you ask read aloud to say differently, and what to say for each, until you delete them, reading and listening places, reader settings and the AI and voice models you chose. Your own books’ text is also kept as plain text, page by page, so you can search it, and it goes with the book. An API key you save is kept encrypted, and is never shown or sent back to your browser."
+msgstr "Your account holds your username, a hash of your password (Folio can’t read the password itself) and, if you add one, the email address you confirmed. It also holds what you add: your own books (and whether you archived each saved article, and when, and the summary your AI model wrote of it and the shelves it suggested, if you asked for them), highlights, notes, bookmarks (and the note you may add to one you made while listening), saved flashcards (the card’s text, the page it came from, and each review: when, and how well you knew it), words you look up in the dictionary, with their sentence and page, unless you turn this off on the Words page, the prompts you save for Ask the book (each one’s name and text), the X-Ray you build of a book (the people, places and terms in each chapter, the model that found them, and a fingerprint of the chapter’s text, to see if it changed), the notes you write or draw in Notes (each one’s title, and the pen strokes on each of its pages, never an image, and for a page you had your AI model read, the text it answered, the model, when, and a fingerprint of the page to see whether it changed) and the page colour you chose for them, where a note is attached in a book (the book, the page, and a short passage of its text, as a bookmark keeps, or the highlight it was drawn from, and whether it shows in the page’s text, and how tall), shelves (and the rules of a smart shelf), the stars you gave books, in half stars (nobody else ever sees them, and deleting a book you imported, or your account, deletes them), the book notes and journal entries you write (with the book and the day each is about, and for an answer you saved from Ask the book, its question; deleting a book you imported deletes its notes and entries), your Ask conversations (each question and answer, with the pages, or the times in an audiobook, they link to), if you choose to keep them in Ask, your quiz results from Ask (each question, the answer you picked and the chapter it was on, until you delete them in Ask, or delete the book or your account), for the daily review, for each highlight it has shown you, when it was last shown, when it is due again and whether you chose not to see it again, and which highlights it picked for today, the books you removed from your library, your listening queue (which books and articles, in which order, until you clear it or delete your account), the words you ask read aloud to say differently, and what to say for each, until you delete them, reading and listening places, reader settings and the AI and voice models you chose. Your own books’ text is also kept as plain text, page by page, so you can search it, and it goes with the book. An API key you save is kept encrypted, and is never shown or sent back to your browser."
 
 #: src/client/features/account/SsoSection.tsx
 msgid "Your account isn’t linked to {name}. Link it to sign in with {name} as well as your password and passkeys."

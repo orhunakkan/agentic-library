@@ -197,7 +197,7 @@ describe('Privacy', () => {
     await expect
       .element(accountHolds)
       .toMatchTextContent(
-        'your Ask conversations (each question and answer, with the pages they link to), if you choose to keep them in Ask',
+        'your Ask conversations (each question and answer, with the pages, or the times in an audiobook, they link to), if you choose to keep them in Ask',
       )
     /** Plain text in a part, with no role or name of its own to check. */
     const asking = main.getByText(/Folio doesn’t log your questions or prompts\./)

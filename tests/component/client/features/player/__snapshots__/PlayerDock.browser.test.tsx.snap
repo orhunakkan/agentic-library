@@ -12,6 +12,8 @@ exports[`the audiobook player’s text > reads in English as it did before trans
   "Forward 15 seconds",
   "Bookmark this moment",
   "Bookmark this moment",
+  "Ask this book",
+  "Ask this book",
   "Close player",
 ]
 `;
@@ -28,6 +30,8 @@ exports[`the audiobook player’s text > reads in English as it did before trans
   "Forward 15 seconds",
   "Bookmark this moment",
   "Bookmark this moment",
+  "Ask this book",
+  "Ask this book",
   "Close player",
 ]
 `;
@@ -72,7 +76,7 @@ exports[`the audiobook player’s text > reads in English as it did before trans
   "10 min",
   "00:00−10:00",
   "15s15s",
-  "ChaptersSpeed 1.0xSleep timerBookmarkEsc to minimize",
+  "ChaptersSpeed 1.0xSleep timerBookmarkAskEsc to minimize",
   "Bookmarks in this book",
   "Your bookmarks couldn’t be loaded.",
   "Retry",
@@ -85,6 +89,7 @@ exports[`the audiobook player’s text > reads in English as it did before trans
   "Next",
   "Speed 1.0x",
   "Bookmark this moment",
+  "Ask this book",
 ]
 `;
 
@@ -100,7 +105,7 @@ exports[`the audiobook player’s text > reads in English as it did before trans
   "10 min",
   "00:00−10:00",
   "15s15s",
-  "ChaptersSpeed 1.0xSleep timerBookmarkRead this chapterEsc to minimize",
+  "ChaptersSpeed 1.0xSleep timerBookmarkAskRead this chapterEsc to minimize",
   "Bookmarks in this book",
   "No bookmarks yet. Press Bookmark to mark a moment.",
   "Minimize",
@@ -112,6 +117,7 @@ exports[`the audiobook player’s text > reads in English as it did before trans
   "Next",
   "Speed 1.0x",
   "Bookmark this moment",
+  "Ask this book",
 ]
 `;
 
@@ -127,7 +133,7 @@ exports[`the audiobook player’s text > reads in English as it did before trans
   "10 min",
   "00:00−10:00",
   "15s15s",
-  "ChaptersSpeed 1.0xSleep timerBookmarkHighlightRead this chapterEsc to minimize",
+  "ChaptersSpeed 1.0xSleep timerBookmarkHighlightAskRead this chapterEsc to minimize",
   "Bookmarks in this book",
   "No bookmarks yet. Press Bookmark to mark a moment.",
   "Minimize",
@@ -140,6 +146,7 @@ exports[`the audiobook player’s text > reads in English as it did before trans
   "Speed 1.0x",
   "Bookmark this moment",
   "Highlight this sentence",
+  "Ask this book",
 ]
 `;
 
@@ -155,7 +162,7 @@ exports[`the audiobook player’s text > reads in English as it did before trans
   "10 min",
   "00:00−10:00",
   "15s15s",
-  "ChaptersSpeed 1.0xSleep timerBookmarkEsc to minimize",
+  "ChaptersSpeed 1.0xSleep timerBookmarkAskEsc to minimize",
   "Bookmarks in this book",
   "Chapter 1 · 01:05Đéƥàŕţũŕé",
   "Note: Ŵĥŷ şĥé ĺéƒţ",
@@ -171,6 +178,7 @@ exports[`the audiobook player’s text > reads in English as it did before trans
   "Next",
   "Speed 1.0x",
   "Bookmark this moment",
+  "Ask this book",
   "Edit note, Chapter 1 · 01:05",
   "Edit note",
   "Remove bookmark, Chapter 1 · 01:05",
@@ -194,7 +202,7 @@ exports[`the audiobook player’s text > reads in English as it did before trans
   "10 min",
   "00:00−10:00",
   "15s15s",
-  "ChaptersSpeed 1.0xSleep timerBookmarkEsc to minimize",
+  "ChaptersSpeed 1.0xSleep timerBookmarkAskEsc to minimize",
   "Bookmarks in this book",
   "No bookmarks yet. Press Bookmark to mark a moment.",
   "Minimize",
@@ -206,6 +214,7 @@ exports[`the audiobook player’s text > reads in English as it did before trans
   "Next",
   "Speed 1.0x",
   "Bookmark this moment",
+  "Ask this book",
 ]
 `;
 
@@ -222,7 +231,7 @@ exports[`the audiobook player’s text > reads in English as it did before trans
   "00:00−10:00",
   "15s15s",
   "Chapters",
-  "Speed 1.0xSleep timerBookmarkEsc to minimize",
+  "Speed 1.0xSleep timerBookmarkAskEsc to minimize",
   "Bookmarks in this book",
   "No bookmarks yet. Press Bookmark to mark a moment.",
   "Minimize",
@@ -234,6 +243,7 @@ exports[`the audiobook player’s text > reads in English as it did before trans
   "Next",
   "Speed 1.0x",
   "Bookmark this moment",
+  "Ask this book",
   "1. Đéƥàŕţũŕé · 10 min",
   "2. Àţ Śéà · 1 hr 15 min",
 ]
@@ -253,7 +263,7 @@ exports[`the audiobook player’s text > reads in English as it did before trans
   "15s15s",
   "ChaptersSpeed 1.0x",
   "Sleep timer",
-  "BookmarkEsc to minimize",
+  "BookmarkAskEsc to minimize",
   "Bookmarks in this book",
   "No bookmarks yet. Press Bookmark to mark a moment.",
   "Minimize",
@@ -265,6 +275,7 @@ exports[`the audiobook player’s text > reads in English as it did before trans
   "Next",
   "Speed 1.0x",
   "Bookmark this moment",
+  "Ask this book",
   "Off",
   "15 min",
   "30 min",
@@ -288,7 +299,7 @@ exports[`the audiobook player’s text > reads in English as it did before trans
   "15s15s",
   "Chapters",
   "Speed 1.0x",
-  "Sleep timerBookmarkEsc to minimize",
+  "Sleep timerBookmarkAskEsc to minimize",
   "Bookmarks in this book",
   "No bookmarks yet. Press Bookmark to mark a moment.",
   "Minimize",
@@ -300,6 +311,7 @@ exports[`the audiobook player’s text > reads in English as it did before trans
   "Next",
   "Speed 1.0x",
   "Bookmark this moment",
+  "Ask this book",
   "0.75×",
   "1×",
   "1.25×",

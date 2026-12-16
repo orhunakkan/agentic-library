@@ -96,7 +96,7 @@ How to read the columns:
 | `flashcard_reviews` | Each flashcard review: when, and the grade | Yes | Until the card is removed | Removed | Yes |
 | `vocabulary_words` | Words looked up: the word, its sentence and page, the definition, how often | Yes | Until removed, unless saving words is off | Removed | Yes (`vocabulary`) |
 | `xray_chapters` | A book's X-Ray, by chapter: people, places and terms, the model, a hash of the chapter's text, token counts | Yes | Until removed, or the book is | Removed | Yes |
-| `ask_threads` | Saved Ask conversations: each question and answer, with the pages they cite, when keeping them is on | Yes | Until removed, or keeping is turned off | Removed | Yes |
+| `ask_threads` | Saved Ask conversations about books and audiobooks: each question and answer, with the pages or the times in an audiobook they cite, when keeping them is on | Yes | Until removed, or keeping is turned off | Removed | Yes |
 | `ask_prompts` | Saved Ask prompts: name and text | Yes | Until removed | Removed | Yes |
 | `quiz_results` | Quiz results: each question, the answer picked, the chapter | Yes | Until removed, or the book is | Removed | Yes |
 | `notes` | Notes: title, and when made and changed | Yes | Until removed | Removed | Yes |

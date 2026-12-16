@@ -22,6 +22,8 @@ export type AskProblem =
   | 'no_prompt'
   | 'invalid'
   | 'too_little'
+  | 'too_early'
+  | 'no_text'
   | 'limit'
   | 'too_long'
   | 'key_rejected'
@@ -74,7 +76,8 @@ export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenera
 }
 
 export interface AskRequest {
-  position: PagePosition
+  /** The reader's page; null in the player, whose place goes with the question instead. */
+  position: PagePosition | null
   wholeBook: boolean
   question: string
   quote: string | null
@@ -100,20 +103,40 @@ export const ASK_REFUSALS: readonly AskProblem[] = [
   'no_prompt',
   'invalid',
   'too_little',
+  'too_early',
+  'no_text',
   'limit',
   'too_long',
   'failed',
 ]
 
-export async function sendQuestion(bookSlug: string, request: AskRequest, signal: AbortSignal): Promise<AskResult> {
-  const response = await fetch(`/read/${encodeURIComponent(bookSlug)}/ask`, {
+export const sendQuestion = (bookSlug: string, request: AskRequest, signal: AbortSignal): Promise<AskResult> =>
+  postQuestion(`/read/${encodeURIComponent(bookSlug)}/ask`, request, signal)
+
+/** Asks at a place in an audiobook: the question alone, as the server finds the text and the passage just heard. */
+export function sendListeningQuestion(
+  audiobookId: string,
+  { episode, positionMs }: { episode: string; positionMs: number },
+  { question, history, action, spoken, tutor }: AskRequest,
+  signal: AbortSignal,
+): Promise<AskResult> {
+  const place = { episode, positionMs: Math.max(0, Math.floor(positionMs)) }
+  return postQuestion(
+    `/account/books/${encodeURIComponent(audiobookId)}/ask`,
+    { ...place, question, history, action, spoken, tutor },
+    signal,
+  )
+}
+
+async function postQuestion(path: string, body: object, signal: AbortSignal): Promise<AskResult> {
+  const response = await fetch(path, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(request),
+    body: JSON.stringify(body),
     signal,
   })
   if (response.ok && response.body) return { ok: true, events: readEvents(response.body) }
-  const body = (await response.json().catch(() => ({}))) as { error?: string; retryAt?: string }
-  const problem = ASK_REFUSALS.find((p) => p === body.error) ?? 'failed'
-  return { ok: false, problem, ...(body.retryAt ? { retryAt: body.retryAt } : {}) }
+  const refusal = (await response.json().catch(() => ({}))) as { error?: string; retryAt?: string }
+  const problem = ASK_REFUSALS.find((p) => p === refusal.error) ?? 'failed'
+  return { ok: false, problem, ...(refusal.retryAt ? { retryAt: refusal.retryAt } : {}) }
 }

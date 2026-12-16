@@ -86,7 +86,7 @@ async function inTranscript(
     ({ fileN, startMs }) => fileN < chapter.fileN || (fileN === chapter.fileN && startMs < placeMs),
   )
   if (!pieces.length || !heard.every((piece) => piece.done)) return null
-  const text = transcriptText({ ...audiobook, chapters }, heard, at)
+  const text = await transcriptText({ ...audiobook, chapters }, heard, at)
   return text.pages.length
     ? { basis: 'transcript', book: { found: audiobook.found, text }, pageIndex: text.pages.length - 1 }
     : 'silent'

@@ -13,7 +13,7 @@ import { transcriptWords } from './transcripts.ts'
 const SLICE_MS = 15
 
 /** A pause that lets others in once a slice is up, and costs nothing before. */
-function slices(): () => Promise<void> {
+export function slices(): () => Promise<void> {
   let since = performance.now()
   return async () => {
     if (performance.now() - since < SLICE_MS) return

@@ -8,6 +8,7 @@ import { AppLink, isPlainClick } from '~/client/components/AppLink'
 import { useToast } from '~/client/components/Toast'
 import { AskPanel } from '~/client/features/ask/AskPanel'
 import { QUOTE_MAX } from '~/client/features/ask/ask-client'
+import { askPlaceOf } from '~/client/features/ask/ask-place'
 import { RecapOffer } from '~/client/features/ask/RecapOffer'
 import { EXPLAIN_QUESTION, RECAP_QUESTION } from '~/client/features/ask/suggestions'
 import { useAsk } from '~/client/features/ask/use-ask'
@@ -914,7 +915,7 @@ export function Reader({
     offline,
   })
   const askPanelProps = {
-    view,
+    place: askPlaceOf(view),
     signedIn,
     ask,
     voice: askVoice,

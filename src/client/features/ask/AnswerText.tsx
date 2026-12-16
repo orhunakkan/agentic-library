@@ -1,12 +1,18 @@
 import { PreviewCard } from '@base-ui/react/preview-card'
 import { useLingui } from '@lingui/react/macro'
 import { Fragment } from 'react'
-import { AppLink } from '~/client/components/AppLink'
+import { AppLink, isPlainClick } from '~/client/components/AppLink'
 import { pageLabelText } from '~/client/lib/page-label'
 import type { ThreadCitation } from '~/shared/ask/thread'
 import { type Block, type Inline, parseAnswer, readableCitation } from './answer-format'
 
-function CitationChip({ citation, onNavigate }: { citation: ThreadCitation; onNavigate?: () => void }) {
+/** What follows a citation: `onCite` when it says it did, such as by playing a time, and else its link. */
+interface CiteHandlers {
+  onNavigate?: () => void
+  onCite?: (href: string) => boolean
+}
+
+function CitationChip({ citation, onNavigate, onCite }: { citation: ThreadCitation } & CiteHandlers) {
   const { t, i18n } = useLingui()
   const label = pageLabelText(i18n, citation.label)
   return (
@@ -18,7 +24,10 @@ function CitationChip({ citation, onNavigate }: { citation: ThreadCitation; onNa
           <AppLink
             href={citation.pageHref}
             preload={false}
-            onClick={onNavigate}
+            onClick={(event) => {
+              if (isPlainClick(event) && onCite?.(citation.pageHref)) event.preventDefault()
+              else onNavigate?.()
+            }}
             data-testid="ask-citation"
             data-key={citation.label}
             aria-label={t`Source: ${label}`}
@@ -29,7 +38,7 @@ function CitationChip({ citation, onNavigate }: { citation: ThreadCitation; onNa
         {label}
       </PreviewCard.Trigger>
       <PreviewCard.Portal>
-        <PreviewCard.Positioner side="top" sideOffset={8} collisionPadding={12} className="z-[80]">
+        <PreviewCard.Positioner side="top" sideOffset={8} collisionPadding={12} className="z-[100]">
           <PreviewCard.Popup
             data-testid="ask-citation-preview"
             className="max-w-[min(340px,calc(100vw-24px))] rounded-xl border border-r-line bg-r-paper px-3.5 py-2.5 font-serif text-[13.5px] leading-relaxed whitespace-pre-line text-r-ink shadow-[0_18px_40px_-18px_rgba(9,13,27,.45)] transition duration-100 data-ending-style:opacity-0 data-starting-style:opacity-0"
@@ -46,11 +55,11 @@ function Inlines({
   inlines,
   citations,
   onNavigate,
+  onCite,
 }: {
   inlines: Inline[]
   citations: readonly ThreadCitation[]
-  onNavigate?: () => void
-}) {
+} & CiteHandlers) {
   return inlines.map((inline, i) => {
     const key = `${inline.kind}-${i}`
     switch (inline.kind) {
@@ -69,7 +78,7 @@ function Inlines({
         )
       case 'cite': {
         const citation = citations[inline.index]
-        return citation ? <CitationChip key={key} citation={citation} onNavigate={onNavigate} /> : null
+        return citation ? <CitationChip key={key} citation={citation} onNavigate={onNavigate} onCite={onCite} /> : null
       }
     }
     return null
@@ -80,11 +89,11 @@ function BlockView({
   block,
   citations,
   onNavigate,
+  onCite,
 }: {
   block: Block
   citations: readonly ThreadCitation[]
-  onNavigate?: () => void
-}) {
+} & CiteHandlers) {
   if (block.kind === 'code') {
     return (
       <pre className="overflow-x-auto rounded-lg bg-r-line/40 eink:bg-transparent eink:ring-1 eink:ring-r-ink px-3 py-2.5 font-mono text-[12.5px] leading-relaxed">
@@ -99,7 +108,7 @@ function BlockView({
         {block.items.map((item, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: items have no identity beyond their place in the answer
           <li key={i}>
-            <Inlines inlines={item} citations={citations} onNavigate={onNavigate} />
+            <Inlines inlines={item} citations={citations} onNavigate={onNavigate} onCite={onCite} />
           </li>
         ))}
       </List>
@@ -107,7 +116,7 @@ function BlockView({
   }
   return (
     <p>
-      <Inlines inlines={block.inlines} citations={citations} onNavigate={onNavigate} />
+      <Inlines inlines={block.inlines} citations={citations} onNavigate={onNavigate} onCite={onCite} />
     </p>
   )
 }
@@ -116,16 +125,16 @@ export function AnswerText({
   text,
   citations,
   onNavigate,
+  onCite,
 }: {
   text: string
   citations: readonly ThreadCitation[]
-  onNavigate?: () => void
-}) {
+} & CiteHandlers) {
   return (
     <div className="space-y-2.5 text-[14.5px] leading-relaxed [overflow-wrap:anywhere]">
       {parseAnswer(text).map((block, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: blocks are re-parsed from the text on every render
-        <BlockView key={i} block={block} citations={citations} onNavigate={onNavigate} />
+        <BlockView key={i} block={block} citations={citations} onNavigate={onNavigate} onCite={onCite} />
       ))}
     </div>
   )

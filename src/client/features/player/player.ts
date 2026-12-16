@@ -80,6 +80,8 @@ const AUDIOBOOK_ACTIONS = [
   'play',
   'playAt',
   'toggle',
+  'pause',
+  'resume',
   'seek',
   'skip',
   'prev',

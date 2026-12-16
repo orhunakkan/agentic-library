@@ -20,6 +20,14 @@ describe('pageLabelText', () => {
     expect(printed).toMatch(/214/)
   })
 
+  it('translates a time in an audiobook, keeping the chapter and the time', () => {
+    expect(pageLabelText(english, 'Ch. 3 · 4:00')).toBe('Ch. 3 · 4:00')
+    expect(pageLabelText(english, 'Ch. 12 · 1:04:00')).toBe('Ch. 12 · 1:04:00')
+    const time = pageLabelText(pseudo, 'Ch. 12 · 1:04:00')
+    expect(untranslatedWords([time])).toEqual([])
+    expect(time).toMatch(/12.*1:04:00/)
+  })
+
   it('leaves any other label as it is', () => {
     expect(pageLabelText(pseudo, 'Preface')).toBe('Preface')
     expect(pageLabelText(pseudo, 'Ch. 3 · p. 12 and more')).toBe('Ch. 3 · p. 12 and more')

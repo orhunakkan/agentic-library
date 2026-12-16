@@ -472,3 +472,45 @@ describe('nothing a reader asked is lost when a save doesn’t reach the account
     expect(keeper.view.id).toBe('id-2')
   })
 })
+
+describe('handing a conversation over to another keeper of the book', () => {
+  it('sends what is unsaved first, then never writes again', async () => {
+    const { api, kept, keeper } = await inAccount()
+    keeper.store(threadOf('Why?'))
+    await keeper.handOver()
+    const id = keeper.view.id as string
+    expect(kept.get(id)).toEqual(threadOf('Why?'))
+    /** The next keeper goes on with the conversation, which this one must not put back as it was. */
+    kept.set(id, threadOf('Why?', 'And then?'))
+    api.save.mockClear()
+    keeper.store(threadOf('Stale'))
+    keeper.close()
+    await vi.runAllTimersAsync()
+    expect(api.save).not.toHaveBeenCalled()
+    expect(kept.get(id)).toEqual(threadOf('Why?', 'And then?'))
+  })
+
+  it('leaves what can’t be sent as a copy the next keeper sends', async () => {
+    const { api, kept, keeper } = await inAccount()
+    api.save.mockImplementationOnce(failed)
+    keeper.store(threadOf('Why?'))
+    await keeper.handOver()
+    expect(unsavedThreads(storage, BOOK)).toHaveLength(1)
+    const next = keeperWith(api).keeper
+    await next.keepInAccount()
+    expect(next.view.thread).toEqual(threadOf('Why?'))
+    expect([...kept.values()]).toEqual([threadOf('Why?')])
+  })
+
+  it('leaves this browser’s copy to the next keeper, and doesn’t move it into the account later', async () => {
+    const { api } = fakeApi()
+    const { keeper } = keeperWith(api)
+    keeper.store(threadOf('Why?'))
+    await keeper.handOver()
+    saveThread(storage, BOOK, threadOf('Why?', 'And then?'))
+    keeper.store(threadOf('Stale'))
+    await keeper.keepInAccount()
+    expect(loadThread(storage, BOOK)).toEqual(threadOf('Why?', 'And then?'))
+    expect(api.save).not.toHaveBeenCalled()
+  })
+})

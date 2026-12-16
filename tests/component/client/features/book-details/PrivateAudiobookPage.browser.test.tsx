@@ -2,6 +2,7 @@ import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { ASK_EVERY_MS } from '~/client/features/book-details/AudiobookTranscript'
+import { usePlayer } from '~/client/features/player/PlayerProvider'
 import { writeEpisode } from '~/client/features/player/position-store'
 import { Route } from '~/routes/account/books/$id/index'
 import type { TranscriptView } from '~/shared/audiobooks/transcript'
@@ -46,6 +47,12 @@ beforeEach(async () => {
   playing = playAtOnce()
 })
 
+/** Where the player is, which the page itself doesn't say. */
+function PlayerState() {
+  const { current, positionMs } = usePlayer()
+  return current && <p hidden data-testid="player-state">{`${current.id} at ${positionMs}`}</p>
+}
+
 async function openAudiobook(
   book: PrivateAudiobookPage = privateAudiobook(),
   query = '',
@@ -65,7 +72,13 @@ async function openAudiobook(
     {
       url: `/account/books/${BOOK_ID}${query}`,
       context: { viewer: { username: 'ada' }, ...(locale && { locale }) },
-      wrap: withPlayer,
+      wrap: (children) =>
+        withPlayer(
+          <>
+            {children}
+            <PlayerState />
+          </>,
+        ),
     },
   )
 }
@@ -100,6 +113,21 @@ describe('the private audiobook page', () => {
         ),
       )
       .toBeVisible()
+  })
+
+  it('starts Listen at the place a link named, rather than where the listener left off', async () => {
+    writeEpisode(localStorage, SLUG, '1', 60_000, Date.now())
+    await openAudiobook(privateAudiobook(), '?listen=2&at=240')
+    const listen = main.getByTestId('private-audiobook-listen')
+    await expect.element(listen).toHaveTextContent('Listen from 4:00 in chapter 2')
+    await userEvent.click(listen)
+    await expect.element(atSea).toHaveAttribute('aria-pressed', 'true')
+    await expect.element(page.getByTestId('player-state')).toHaveTextContent('2 at 240000')
+  })
+
+  it('ignores a place in a chapter the audiobook doesn’t have', async () => {
+    await openAudiobook(privateAudiobook(), '?listen=9&at=240')
+    await expect.element(main.getByTestId('private-audiobook-listen')).toHaveTextContent('Listen')
   })
 
   it('has no accessibility problems', async () => {

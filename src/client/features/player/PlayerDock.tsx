@@ -2,6 +2,7 @@ import { useLingui } from '@lingui/react/macro'
 import { useRouter } from '@tanstack/react-router'
 import { RotateCcw, RotateCw, SkipBack, SkipForward, X } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
+import { useEffect, useRef, useState } from 'react'
 import { SpeechDock } from '~/client/features/read-aloud/SpeechDock'
 import { SpeechSheet } from '~/client/features/read-aloud/SpeechSheet'
 import { formatClock, lengthText } from '~/client/lib/format'
@@ -9,6 +10,7 @@ import { BookmarkMomentButton } from './BookmarkMomentButton'
 import { ChaptersMenu } from './ChaptersMenu'
 import { HighlightSentenceButton } from './HighlightSentenceButton'
 import { ListeningBookmarks } from './ListeningBookmarks'
+import { PlayerAsk, PlayerAskButton } from './PlayerAsk'
 import {
   DockFrame,
   DockSummary,
@@ -31,21 +33,36 @@ export function PlayerDock() {
   const player = usePlayer()
   const { expanded } = player
   const { source } = player.now
+  const [askOpen, setAskOpen] = useState(false)
+  const askOpener = useRef<HTMLButtonElement | null>(null)
+  const audiobook = source === 'audiobook' ? player.now.book.slug : null
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another book, or none, closes the last one's Ask
+  useEffect(() => setAskOpen(false), [audiobook])
+  const openAsk = (button: HTMLButtonElement) => {
+    askOpener.current = button
+    setAskOpen(true)
+  }
   return (
     <>
       <AnimatePresence>
-        {source === 'audiobook' && !expanded && <AudioDock key="audiobook" />}
+        {source === 'audiobook' && !expanded && <AudioDock key="audiobook" onAsk={openAsk} />}
         {source === 'read-aloud' && !expanded && <SpeechDock key="read-aloud" />}
       </AnimatePresence>
       <AnimatePresence>
-        {source === 'audiobook' && expanded && <ExpandedPlayer key="audiobook-sheet" />}
+        {source === 'audiobook' && expanded && (
+          <ExpandedPlayer key="audiobook-sheet" onAsk={openAsk} asking={askOpen} />
+        )}
         {source === 'read-aloud' && expanded && <SpeechSheet key="read-aloud-sheet" />}
       </AnimatePresence>
+      <PlayerAsk open={askOpen && audiobook !== null} opener={askOpener} onClose={() => setAskOpen(false)} />
     </>
   )
 }
 
-function AudioDock() {
+/** Opens Ask over the player, from the button given. */
+type OnAsk = (button: HTMLButtonElement) => void
+
+function AudioDock({ onAsk }: { onAsk: OnAsk }) {
   const { t } = useLingui()
   const player = usePlayer()
   const { current, book } = player
@@ -84,6 +101,7 @@ function AudioDock() {
       </div>
       <BookmarkMomentButton variant="dock" book={book.slug} />
       <HighlightSentenceButton variant="dock" className="max-sm:hidden" />
+      <PlayerAskButton variant="dock" className="max-sm:hidden" onOpen={onAsk} />
       <SleepBadge sleep={player.sleep} part="episode" />
       <span
         className="hidden min-w-[96px] text-right text-[13px] text-subtle tabular sm:block"
@@ -104,7 +122,7 @@ function AudioDock() {
   )
 }
 
-function ExpandedPlayer() {
+function ExpandedPlayer({ onAsk, asking }: { onAsk: OnAsk; asking: boolean }) {
   const { t, i18n } = useLingui()
   const player = usePlayer()
   const router = useRouter()
@@ -123,7 +141,7 @@ function ExpandedPlayer() {
   const duration = formatClock(player.durationMs)
 
   return (
-    <SheetFrame cover={book} onClose={player.close} onToggle={player.toggle}>
+    <SheetFrame cover={book} onClose={player.close} onToggle={player.toggle} covered={asking}>
       <p className="eyebrow text-accent" data-testid="player-chapter-number">
         {t`Chapter ${number}`}
       </p>
@@ -196,6 +214,7 @@ function ExpandedPlayer() {
         <SleepMenu part="episode" />
         <BookmarkMomentButton variant="sheet" book={book.slug} />
         <HighlightSentenceButton variant="sheet" />
+        <PlayerAskButton variant="sheet" onOpen={onAsk} />
       </SheetSettings>
       <ListeningBookmarks book={book.slug} />
     </SheetFrame>

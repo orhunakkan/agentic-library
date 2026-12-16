@@ -13,6 +13,7 @@ export const RECAP_QUESTION = 'Recap the book so far.'
 export const summaryQuestion = (wholeBook: boolean) =>
   wholeBook ? 'Summarise this chapter.' : 'Summarise this chapter so far.'
 export const EXPLAIN_HIGHLIGHTS = 'Explain my highlights in this chapter.'
+export const JUST_SAID_QUESTION = 'What was just said?'
 export const REMIND = 'Remind me what the book has said about '
 const EXPLAIN_CODE = 'Explain the last code example.'
 export const QUIZ_QUESTION = 'Quiz me on this chapter so far.'
@@ -23,17 +24,17 @@ export const TUTOR_QUESTION = 'Tutor me on this chapter so far. Start with a que
 export type Suggestion =
   | {
       kind: 'ask'
-      id: 'tutor' | 'summary' | 'recap' | 'quiz' | 'flashcards' | 'code' | 'highlights'
+      id: 'tutor' | 'explain' | 'summary' | 'recap' | 'quiz' | 'flashcards' | 'code' | 'highlights'
       label: MessageDescriptor
       hint?: MessageDescriptor
       question: string
-      action?: Extract<AskAction, 'summary' | 'recap' | 'quiz' | 'flashcards'>
+      action?: Extract<AskAction, 'explain' | 'summary' | 'recap' | 'quiz' | 'flashcards'>
       highlights?: true
     }
   | { kind: 'start'; id: 'remind'; label: MessageDescriptor; text: string }
 
 const withAction = (
-  action: 'summary' | 'recap' | 'quiz' | 'flashcards',
+  action: 'explain' | 'summary' | 'recap' | 'quiz' | 'flashcards',
   label: MessageDescriptor,
   question: string,
 ): Suggestion => ({ kind: 'ask', id: action, label, question, action })
@@ -43,6 +44,24 @@ const summary = (wholeBook: boolean, label: MessageDescriptor) =>
 const recap = (label: MessageDescriptor) => withAction('recap', label, RECAP_QUESTION)
 const quiz = (label: MessageDescriptor) => withAction('quiz', label, QUIZ_QUESTION)
 const flashcards = (label: MessageDescriptor) => withAction('flashcards', label, FLASHCARDS_QUESTION)
+
+const remind = (): Suggestion => ({
+  kind: 'start',
+  id: 'remind',
+  label: msg`Remind me what the book has said about …`,
+  text: REMIND,
+})
+
+/**
+ * What the player offers a listener, before anything is asked and after: the moment just heard, what came before it,
+ * and the book's earlier mentions. No quizzes or flashcards, which are kept with a page of a text book.
+ */
+export const listeningSuggestions = (): Suggestion[] => [
+  withAction('explain', msg`What was just said?`, JUST_SAID_QUESTION),
+  recap(msg`Recap so far`),
+  summary(false, msg`Summarise this chapter so far`),
+  remind(),
+]
 
 export function suggestions(at: {
   chapterIndex: number
@@ -60,7 +79,7 @@ export function suggestions(at: {
   list.push(quiz(msg`Quiz me on this chapter so far`), flashcards(msg`Make flashcards from this chapter so far`))
   if (at.hasCode)
     list.push({ kind: 'ask', id: 'code', label: msg`Explain the last code example`, question: EXPLAIN_CODE })
-  list.push({ kind: 'start', id: 'remind', label: msg`Remind me what the book has said about …`, text: REMIND })
+  list.push(remind())
   if (at.highlights > 0) {
     list.push({
       kind: 'ask',

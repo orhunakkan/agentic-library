@@ -142,16 +142,16 @@ function PrivacyPage() {
             sees them, and deleting a book you imported, or your account, deletes them), the book notes and journal
             entries you write (with the book and the day each is about, and for an answer you saved from Ask the book,
             its question; deleting a book you imported deletes its notes and entries), your Ask conversations (each
-            question and answer, with the pages they link to), if you choose to keep them in Ask, your quiz results from
-            Ask (each question, the answer you picked and the chapter it was on, until you delete them in Ask, or delete
-            the book or your account), for the daily review, for each highlight it has shown you, when it was last
-            shown, when it is due again and whether you chose not to see it again, and which highlights it picked for
-            today, the books you removed from your library, your listening queue (which books and articles, in which
-            order, until you clear it or delete your account), the words you ask read aloud to say differently, and what
-            to say for each, until you delete them, reading and listening places, reader settings and the AI and voice
-            models you chose. Your own books’ text is also kept as plain text, page by page, so you can search it, and
-            it goes with the book. An API key you save is kept encrypted, and is never shown or sent back to your
-            browser.
+            question and answer, with the pages, or the times in an audiobook, they link to), if you choose to keep them
+            in Ask, your quiz results from Ask (each question, the answer you picked and the chapter it was on, until
+            you delete them in Ask, or delete the book or your account), for the daily review, for each highlight it has
+            shown you, when it was last shown, when it is due again and whether you chose not to see it again, and which
+            highlights it picked for today, the books you removed from your library, your listening queue (which books
+            and articles, in which order, until you clear it or delete your account), the words you ask read aloud to
+            say differently, and what to say for each, until you delete them, reading and listening places, reader
+            settings and the AI and voice models you chose. Your own books’ text is also kept as plain text, page by
+            page, so you can search it, and it goes with the book. An API key you save is kept encrypted, and is never
+            shown or sent back to your browser.
           </Trans>
         </p>
         <p>
@@ -321,9 +321,9 @@ function PrivacyPage() {
         <p>
           <Trans>
             If you have an audiobook transcribed, Folio keeps the transcript, every word with its time, to find where
-            each sentence of the paired ebook is read. It’s kept until you delete it on the audiobook’s page, or delete
-            the audiobook or your account. The sentences it finds are kept with their times until then, or until you
-            unpair the two books or delete the ebook.
+            each sentence of the paired ebook is read and to answer what you ask in the player. It’s kept until you
+            delete it on the audiobook’s page, or delete the audiobook or your account. The sentences it finds are kept
+            with their times until then, or until you unpair the two books or delete the ebook.
           </Trans>
         </p>
         <p>
@@ -374,6 +374,13 @@ function PrivacyPage() {
             provider. Folio asks OpenAI not to store them. Folio doesn’t log your questions or prompts. If you turn on
             keeping your conversations in Ask, Folio keeps them in your account, as said above, until you delete them or
             turn it off. Otherwise they stay in this browser.
+          </Trans>
+        </p>
+        <p>
+          <Trans>
+            Ask in the audiobook player sends the same provider your question and the text of the book up to the moment
+            you’re hearing, and nothing after it: the paired ebook’s, or the audiobook’s transcript when it has one. It
+            never sends the audio.
           </Trans>
         </p>
         <p>

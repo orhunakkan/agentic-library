@@ -26,7 +26,8 @@ export function QuizTurn({
   bookSlug: string
   busy: boolean
   onPick: (question: number, choice: number) => void
-  onNewQuiz: () => void
+  /** Asks another quiz; left out where there is no page to ask one from. */
+  onNewQuiz?: () => void
   /** Asks a new quiz on what the reader missed in this one, once its result is saved. */
   onFollowUp?: (resultId: string) => void
   onNavigate?: () => void
@@ -74,9 +75,11 @@ export function QuizTurn({
               <Trans>Saved to your quiz results.</Trans>
             </p>
           )}
-          <button type="button" onClick={onNewQuiz} disabled={busy} data-testid="quiz-new" className={quizButton}>
-            {t`New quiz`}
-          </button>
+          {onNewQuiz && (
+            <button type="button" onClick={onNewQuiz} disabled={busy} data-testid="quiz-new" className={quizButton}>
+              {t`New quiz`}
+            </button>
+          )}
           {followUpOf && onFollowUp && (
             <button
               type="button"

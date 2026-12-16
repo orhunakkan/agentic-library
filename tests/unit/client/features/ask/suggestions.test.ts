@@ -3,6 +3,8 @@ import {
   EXPLAIN_HIGHLIGHTS,
   EXPLAIN_QUESTION,
   FLASHCARDS_QUESTION,
+  JUST_SAID_QUESTION,
+  listeningSuggestions,
   QUIZ_QUESTION,
   quickQuestions,
   RECAP_QUESTION,
@@ -178,5 +180,28 @@ describe('the suggestions’ labels', () => {
     const labels = all.flatMap((s) => [s.label, ...(s.kind === 'ask' && s.hint ? [s.hint] : [])])
     expect(untranslatedWords(labels.map((label) => pseudo._(label)))).toEqual([])
     expect(byId(all, 'quiz')).toMatchObject({ question: QUIZ_QUESTION })
+  })
+})
+
+describe('listeningSuggestions', () => {
+  it('asks what was just said first, then a recap, the chapter so far and a reminder', () => {
+    expect(listeningSuggestions().map(shown)).toEqual([
+      { kind: 'ask', id: 'explain', label: 'What was just said?', question: JUST_SAID_QUESTION, action: 'explain' },
+      { kind: 'ask', id: 'recap', label: 'Recap so far', question: RECAP_QUESTION, action: 'recap' },
+      {
+        kind: 'ask',
+        id: 'summary',
+        label: 'Summarise this chapter so far',
+        question: summaryQuestion(false),
+        action: 'summary',
+      },
+      { kind: 'start', id: 'remind', label: 'Remind me what the book has said about …', text: REMIND },
+    ])
+    expect(JUST_SAID_QUESTION).toBe('What was just said?')
+  })
+
+  it('is in the page’s language, while the questions sent stay as they are', () => {
+    const pseudo = testI18n('en-XA')
+    expect(untranslatedWords(listeningSuggestions().map((s) => pseudo._(s.label)))).toEqual([])
   })
 })

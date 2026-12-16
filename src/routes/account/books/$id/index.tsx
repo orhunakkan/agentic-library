@@ -61,6 +61,7 @@ function BookScreen() {
         journal={data.journal}
         offline={data.offline}
         editChapters={search.edit === 'chapters'}
+        listenFrom={search.listen === undefined ? null : { episode: search.listen, ms: (search.at ?? 0) * 1000 }}
       />
     )
   return (

@@ -19,7 +19,8 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   delete; otherwise they stay in this browser. Save any answer, with its question, to the book’s journal. Turn on tutor mode
   and Ask tutors you instead, asking questions that lead you to the answer rather than giving it. Build an X-Ray of
   the people, places and terms in the chapters you’ve read, with a note from each chapter and the pages that name them,
-  never past your page.
+  never past your page. Ask works in the audiobook player too, up to the moment you’re hearing: what was just said, who
+  that was, or a recap so far.
 - **Listen.** Any book can be read aloud by your device’s own voices, or by the Folio voice: a natural voice in many
   languages that runs in your browser, sounds the same on every device and, once downloaded, works offline. English,
   German, Dutch and Brazilian Portuguese have a second Folio voice to choose from, and English also has four Kokoro
@@ -42,7 +43,10 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   kept in the ebook. An audiobook you paired yourself can do the same once Folio has transcribed it, with a
   [transcription server](#transcribing-audiobooks) whoever runs Folio set up, or on your own OpenAI key: the work goes on
   in the background, and Folio then finds each of the ebook’s sentences in what the narrator said.
-  Ask a question out loud while you listen: the reading pauses, and you hear the answer.
+  Ask a question out loud while you listen: the reading pauses, and you hear the answer. In the player, Ask pauses your
+  audiobook and answers from its paired ebook up to the sentence being read, or from its transcript up to the last word
+  you heard, where each source plays from its time. When a pair has neither, Ask answers up to a careful estimate of
+  your place, and for an audiobook with no text at all it says how to get some. Close Ask and the book plays on.
 - **Remember.** With an account, highlight a passage in one of four colours, as a fill, an underline or a line through,
   add a note to it and tag it. Highlights follow you to every device and gather on one page, where a tag gathers its
   highlights from every book. One book’s highlights, or every book’s, export as Markdown, CSV for a spreadsheet or JSON,

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { citationMarker } from '~/client/features/ask/answer-format'
-import { historyFor, isStudyAction, readEvents, sendQuestion } from '~/client/features/ask/ask-client'
+import {
+  historyFor,
+  isStudyAction,
+  readEvents,
+  sendListeningQuestion,
+  sendQuestion,
+} from '~/client/features/ask/ask-client'
 import type { ThreadTurn } from '~/shared/ask/thread'
 import { answer, sent } from '../../../../support/client/answers'
 
@@ -122,5 +128,58 @@ describe('sendQuestion', () => {
       false,
       false,
     ])
+  })
+})
+
+describe('sendListeningQuestion', () => {
+  const ID = '3f2b8c1e-5f0a-4b6e-9c7d-1a2b3c4d5e6f'
+  const request = {
+    position: null,
+    wholeBook: true,
+    question: 'What was just said?',
+    quote: null,
+    history: [{ role: 'user' as const, text: 'Who is Marlow?' }],
+    action: 'explain' as const,
+  }
+  const send = (over = {}) =>
+    sendListeningQuestion(
+      ID,
+      { episode: '3', positionMs: 240_500.7 },
+      { ...request, ...over },
+      new AbortController().signal,
+    )
+
+  it('posts the place and the question to the audiobook, with nothing a listener’s question can’t have', async () => {
+    const fetch = answer(200, '{"type":"done","stop":"end_turn"}\n')
+    expect((await send()).ok).toBe(true)
+    expect(sent(fetch)).toEqual([
+      `/account/books/${ID}/ask`,
+      'POST',
+      {
+        episode: '3',
+        positionMs: 240_500,
+        question: 'What was just said?',
+        history: [{ role: 'user', text: 'Who is Marlow?' }],
+        action: 'explain',
+      },
+    ])
+  })
+
+  it('says when it was asked aloud or in tutor mode', async () => {
+    const fetch = answer(200, '{"type":"done","stop":"end_turn"}\n')
+    await send({ action: undefined, spoken: true, tutor: true })
+    expect(sent(fetch)[2]).toEqual({
+      episode: '3',
+      positionMs: 240_500,
+      question: 'What was just said?',
+      history: [{ role: 'user', text: 'Who is Marlow?' }],
+      spoken: true,
+      tutor: true,
+    })
+  })
+
+  it.each(['too_early', 'no_text', 'limit'])('names a refusal: %s', async (problem) => {
+    answer(422, { error: problem })
+    expect(await send()).toEqual({ ok: false, problem })
   })
 })

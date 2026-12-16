@@ -13,6 +13,8 @@ export const PROBLEM_MESSAGES: Record<AskProblem, MessageDescriptor> = {
   no_prompt: msg`That prompt isn’t there any more. It may have been deleted on another device.`,
   invalid: msg`Couldn’t get an answer. Try again.`,
   too_little: msg`Read a little further first: there isn’t enough on these pages yet to make questions from.`,
+  too_early: msg`Listen a little further first: there isn’t enough of the book yet to answer from.`,
+  no_text: msg`Folio doesn’t have this audiobook’s words up to this moment yet.`,
   limit: msg`You’ve asked a lot this hour.`,
   too_long: msg`This book is too long for Ask for now.`,
   key_rejected: msg`Anthropic rejected your API key. Update it on the API keys page.`,

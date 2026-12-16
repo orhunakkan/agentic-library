@@ -3,6 +3,7 @@ import { type ListeningAt, listenHref, placeClock } from '~/shared/audiobooks/li
 import { type AudioWindow, chapterHolding } from '~/shared/audiobooks/overlay'
 import { UNSPACED } from '~/shared/audiobooks/transcript'
 import { cutLong, sentenceSpans } from '~/shared/read-aloud/sentences'
+import { slices } from '../audiobooks/align-place.ts'
 import type { TimedWord } from '../audiobooks/transcribe.ts'
 import type { TranscriptPiece } from '../audiobooks/transcripts.ts'
 import type { BookText, ChapterText, PageText } from './book-text.ts'
@@ -174,13 +175,15 @@ function chapterBlocks(words: readonly TimedWord[], chapterMs: number, language:
 
 /**
  * An audiobook's transcript up to the last word that ended by `at`, as Ask reads a book: a chapter for each audio
- * chapter up to it, and a page for every two minutes with words, linked to where they begin.
+ * chapter up to it, and a page for every two minutes with words, linked to where they begin. Finding the sentences of a
+ * long book takes a while, so the server answers others between its chapters.
  */
-export function transcriptText(
+export async function transcriptText(
   audiobook: HeardAudiobook,
   pieces: readonly TranscriptPiece[],
   at: ListeningAt,
-): BookText {
+): Promise<BookText> {
+  const pause = slices()
   const heard = wordsHeard(audiobook, pieces, at)
   const chapters: ChapterText[] = []
   const pages: PageText[] = []
@@ -188,6 +191,7 @@ export function transcriptText(
     .filter((chapter) => chapter.position <= at.episode)
     .sort((a, b) => a.position - b.position)
   for (const [chapterIndex, { position, title, startMs }] of reached.entries()) {
+    await pause()
     const byPage = chapterBlocks(heard.get(position) ?? [], startMs, audiobook.language)
     chapters.push({ title, slug: String(position), firstPage: pages.length, pageCount: byPage.size })
     for (const [page, blocks] of byPage) {

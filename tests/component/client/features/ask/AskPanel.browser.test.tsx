@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { ToastProvider } from '~/client/components/Toast'
 import { AskPanel } from '~/client/features/ask/AskPanel'
+import { type AskPlace, askPlaceOf } from '~/client/features/ask/ask-place'
 import { failureMessage, PROBLEM_MESSAGES } from '~/client/features/ask/ask-problems'
 import { HISTORY_OFFER_KEY } from '~/client/features/ask/history'
 import { PROMPTS_HINT } from '~/client/features/ask/prompts'
@@ -10,7 +11,7 @@ import { FLASHCARDS_QUESTION, QUIZ_QUESTION, REMIND, TUTOR_QUESTION } from '~/cl
 import { clearUnsavedThreads, loadThread, threadKey } from '~/client/features/ask/thread-store'
 import { useAsk } from '~/client/features/ask/use-ask'
 import type { AskSetup } from '~/server/ask/setup'
-import type { AskEvent, QuizQuestion } from '~/shared/ask/events'
+import { type AskEvent, citationMarker, type QuizQuestion } from '~/shared/ask/events'
 import type { Thread } from '~/shared/ask/thread'
 import { buildReaderView, positionOf } from '~/shared/content/reader-view'
 import { aiModelName } from '~/shared/lib/ai-models'
@@ -102,7 +103,7 @@ function Harness({
     <ToastProvider>
       <aside aria-label={title} style={width ? { width } : undefined}>
         <AskPanel
-          view={VIEW}
+          place={askPlaceOf(VIEW)}
           signedIn={signedIn}
           ask={ask}
           heading={<h2>{title}</h2>}
@@ -1809,5 +1810,140 @@ describe('the Ask panel’s text', () => {
     await typed(QUESTION)
     const time = new Date(RETRY_AT).toLocaleTimeString('en-XA', { hour: '2-digit', minute: '2-digit' })
     await expect.poll(() => textPanel.getByTestId('ask-error').element().textContent).toContain(time)
+  })
+})
+
+const LISTENING_SCOPE = 'Using the book up to 12:34 in chapter 5'
+const LISTENING: AskPlace = {
+  kind: 'listening',
+  book: VIEW.book.slug,
+  chapterIndex: 4,
+  page: 0,
+  position: null,
+  scope: LISTENING_SCOPE,
+  hasCode: false,
+}
+const listeningSend = vi.fn<NonNullable<Parameters<typeof useAsk>[2]>['send'] & {}>()
+const onCite = vi.fn<(href: string) => boolean>()
+const onNavigate = vi.fn()
+
+function Listening() {
+  const ask = useAsk(VIEW.book.slug, null, { signedIn: true, active: true, send: listeningSend })
+  return (
+    <ToastProvider>
+      <aside aria-label="Ask this book">
+        <AskPanel
+          place={LISTENING}
+          signedIn
+          ask={ask}
+          heading={<h2>Ask this book</h2>}
+          onClose={() => {}}
+          onCite={onCite}
+          onNavigate={onNavigate}
+          currentHref="/"
+        />
+      </aside>
+    </ToastProvider>
+  )
+}
+
+describe('AskPanel for a listener', () => {
+  async function listen(saved?: Thread) {
+    if (saved) localStorage.setItem(threadKey(VIEW.book.slug), JSON.stringify(saved))
+    if (!CLAUDE.signedIn) throw new Error('The player’s panel needs a signed-in setup')
+    const setup: AskSetup = {
+      ...CLAUDE,
+      prompts: [{ id: '6f1c0000-0000-4000-8000-000000000000', name: 'In my words', appliesTo: 'pages' }],
+    }
+    setupMock.getAskSetup.mockResolvedValue(setup)
+    listeningSend.mockReset().mockResolvedValue({ ok: false, problem: 'too_early' })
+    onCite.mockReset()
+    onNavigate.mockReset()
+    const router = await mountAt('/account/books', <Listening />)
+    await expect.element(panel.getByTestId('ask-model')).toBeVisible()
+    return router
+  }
+
+  const answered = (text: string, over: object = {}): Thread => ({
+    v: 1,
+    wholeBook: false,
+    turns: [
+      { role: 'user', text: 'Who is that?', citations: [], at: 1 },
+      { role: 'assistant', text, citations: [], at: 2, ...over },
+    ],
+  })
+
+  it('says how far it draws on, and offers only what a listener can ask', async () => {
+    await listen()
+    await expect.element(panel.getByTestId('ask-scope')).toHaveTextContent(LISTENING_SCOPE)
+    await expect
+      .element(panel.getByTestId('ask-intro'))
+      .toHaveTextContent('Ask about what you’ve heard. Answers link to the place they come from.')
+    expect(
+      panel
+        .getByTestId('ask-suggestion')
+        .elements()
+        .map((chip) => chip.textContent),
+    ).toEqual([
+      'What was just said?',
+      'Recap so far',
+      'Summarise this chapter so far',
+      'Remind me what the book has said about …',
+    ])
+    expect(panel.getByRole('switch').elements()).toEqual([])
+    expect(panel.getByTestId('ask-prompts-menu').query()).toBeNull()
+    expect(quizMock.listQuizResults).not.toHaveBeenCalled()
+  })
+
+  it('asks what was just said as its own request, and words a place too early', async () => {
+    await listen()
+    await panel.getByRole('button', { name: 'What was just said?' }).click()
+    await vi.waitFor(() => expect(listeningSend).toHaveBeenCalledOnce())
+    expect(listeningSend.mock.calls[0]?.[0]).toMatchObject({
+      question: 'What was just said?',
+      action: 'explain',
+      quote: null,
+    })
+    await expect.element(alert.getByText(/^Listen a little further first/)).toBeVisible()
+  })
+
+  it('puts the start of a reminder in the box, from the quick questions too', async () => {
+    await listen(answered('Marlow.'))
+    await panel.getByRole('button', { name: 'Remind me what the book has said about …' }).click()
+    await expect.element(questionBox).toHaveValue(REMIND)
+    await expect.element(questionBox).toHaveFocus()
+  })
+
+  it('shows a quiz taken in the reader, without offering another', async () => {
+    const question = {
+      question: 'Where does it start?',
+      choices: ['Here', 'There', 'Nowhere', 'Elsewhere'],
+      answer: 0,
+      why: 'It says so.',
+      citations: [],
+      source: { position: positionOf(VIEW), label: 'Ch. 1 · p. 2' },
+      picked: 1,
+    }
+    await listen(answered('Quiz', { study: { kind: 'quiz', span: 'chapter', questions: [question] } }))
+    await expect.element(panel.getByTestId('quiz-score')).toBeVisible()
+    expect(panel.getByTestId('quiz-new').query()).toBeNull()
+    expect(panel.getByTestId('quiz-follow-up').query()).toBeNull()
+  })
+
+  it('lets the player follow a citation, and opens its page when the player doesn’t', async () => {
+    const heard = { pageHref: '/account/books/3f2b8c1e-5f0a-4b6e-9c7d-1a2b3c4d5e6f?listen=3&at=240' }
+    const router = await listen(
+      answered(`He said so.${citationMarker(0)}${citationMarker(1)}`, {
+        citations: [{ ...heard, label: 'Ch. 3 · 4:00', citedText: 'x' }, CITATION],
+      }),
+    )
+    onCite.mockImplementation((href) => href === heard.pageHref)
+    await panel.getByRole('link', { name: 'Source: Ch. 3 · 4:00' }).click()
+    expect(onCite).toHaveBeenCalledWith(heard.pageHref)
+    expect(onNavigate).not.toHaveBeenCalled()
+    expect(router.state.location.pathname).toBe('/account/books')
+    await panel.getByRole('link', { name: 'Source: Ch. 1 · p. 1' }).click()
+    expect(onNavigate).toHaveBeenCalledOnce()
+    await expect.poll(() => router.state.location.pathname).toBe(CITATION.pageHref)
   })
 })

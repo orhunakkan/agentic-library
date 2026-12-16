@@ -141,6 +141,10 @@ const POPUP_TESTS: Record<string, PopupCheck> = {
     title: 'has no accessibility problems with the template menu open',
   },
   'features/player/ChaptersMenu.tsx': PLAYER_MENUS,
+  'features/player/PlayerAskSheet.tsx': {
+    test: 'tests/component/client/features/player/PlayerAsk.browser.test.tsx',
+    title: 'has no accessibility problems with an answer',
+  },
   'features/player/PlayerFrames.tsx': PLAYER_MENUS,
   'features/player/SleepMenu.tsx': PLAYER_MENUS,
   'features/player/SpeedMenu.tsx': PLAYER_MENUS,
