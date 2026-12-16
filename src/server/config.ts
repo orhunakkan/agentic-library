@@ -62,6 +62,8 @@ export interface Config {
   articleTestHosts: string[]
   /** Whether readers' AI endpoints may be on private and loopback addresses, such as an Ollama on this machine. */
   aiEndpointPrivate: boolean
+  /** Whether readers' webhooks may go to private and loopback addresses, such as a Home Assistant on this network. */
+  webhookPrivate: boolean
   limits: InstanceLimits
   /** Single sign-on through OpenID Connect, or null when OIDC_ISSUER is unset, which turns it off. */
   oidc: OidcConfig | null
@@ -280,10 +282,10 @@ function parseArticleTestHosts(value: string | undefined, appOrigin: string): st
   return hosts
 }
 
-function parseAiEndpointPrivate(value: string | undefined): boolean {
+function parsePrivateAddresses(value: string | undefined, name: string): boolean {
   const text = value?.trim()
   if (!text) return false
-  if (text !== 'allow') throw new ConfigError(`AI_ENDPOINT_PRIVATE_ADDRESSES must be allow or unset, got "${value}"`)
+  if (text !== 'allow') throw new ConfigError(`${name} must be allow or unset, got "${value}"`)
   return true
 }
 
@@ -427,7 +429,8 @@ export function parseConfig(env: Env, readFile: ReadFile = readOptionalFile): Co
     voicesDir: voicesDirOf(env),
     audiobooksDir: parseAudiobooksDir(env.AUDIOBOOKS_DIR),
     articleTestHosts: parseArticleTestHosts(env.ARTICLE_TEST_HOSTS, appOrigin),
-    aiEndpointPrivate: parseAiEndpointPrivate(env.AI_ENDPOINT_PRIVATE_ADDRESSES),
+    aiEndpointPrivate: parsePrivateAddresses(env.AI_ENDPOINT_PRIVATE_ADDRESSES, 'AI_ENDPOINT_PRIVATE_ADDRESSES'),
+    webhookPrivate: parsePrivateAddresses(env.WEBHOOK_PRIVATE_ADDRESSES, 'WEBHOOK_PRIVATE_ADDRESSES'),
     limits: parseLimits(env),
     oidc: parseOidc(env, credential, production),
     logFormat: checkedLogFormat(env),

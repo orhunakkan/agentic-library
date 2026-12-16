@@ -8846,6 +8846,10 @@ msgstr ""
 msgid "Sending your question…"
 msgstr ""
 
+#: src/client/features/admin/task-text.ts
+msgid "Sends readers’ webhooks, and tries again those that failed."
+msgstr ""
+
 #: src/client/features/ask/suggestions.ts
 msgid "Sends your highlights and notes in this chapter with the question."
 msgstr ""
@@ -11350,6 +11354,15 @@ msgstr ""
 
 #: src/client/features/library/own-shelves.ts
 msgid "Web articles you saved. Only you can see them."
+msgstr ""
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "webhook.paused"
+msgstr ""
+
+#: src/client/features/admin/task-text.ts
+msgid "Webhooks"
 msgstr ""
 
 #: src/routes/account/index.tsx

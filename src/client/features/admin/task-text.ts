@@ -17,6 +17,7 @@ export const TASK_TEXT: Record<TaskName, { title: MessageDescriptor; about: Mess
     title: msg`Search index`,
     about: msg`Indexes the text of books imported before full-text search.`,
   },
+  webhooks: { title: msg`Webhooks`, about: msg`Sends readers’ webhooks, and tries again those that failed.` },
 }
 
 const MINUTE = 60 * 1000

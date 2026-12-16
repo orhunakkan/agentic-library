@@ -20,6 +20,8 @@ import { sweepSessions } from '../sessions.ts'
 import { sweepSignupTokens } from '../signup/store.ts'
 import { sweepSpeechUsage } from '../speech/store.ts'
 import { sweepTwoStepSetups } from '../totp/store.ts'
+import { deliverWebhooks } from '../webhooks/schedule.ts'
+import { sweepDeliveries } from '../webhooks/store.ts'
 import { startScheduler, type Task } from './scheduler.ts'
 import { taskRuns } from './store.ts'
 
@@ -30,6 +32,9 @@ export const POLL_EVERY_MS = 2 * 60 * 1000
 
 /** How often chapters stored without search index rows, such as books imported before full-text search, are indexed. */
 export const INDEX_EVERY_MS = 10 * 60 * 1000
+
+/** How often webhooks that are due, such as ones to try again, are sent; new ones go seconds after their change. */
+export const DELIVER_EVERY_MS = 60 * 1000
 
 /**
  * What the sweeps delete once it has expired or outlived the privacy page's retention, by what the System page and a
@@ -50,6 +55,7 @@ const SWEEPS: Record<string, (db: Db) => Promise<unknown>> = {
   'request counts': sweepPaceEvents,
   'hand-offs between requests': sweepHandoffs,
   'unfinished two-step setups': sweepTwoStepSetups,
+  'webhook deliveries': sweepDeliveries,
 }
 
 /**
@@ -92,6 +98,11 @@ export const TASKS: readonly ScheduledTask[] = [
     name: 'search index',
     everyMs: INDEX_EVERY_MS,
     run: indexMissing,
+  },
+  {
+    name: 'webhooks',
+    everyMs: DELIVER_EVERY_MS,
+    run: deliverWebhooks,
   },
 ]
 

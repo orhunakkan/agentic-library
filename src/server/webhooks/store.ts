@@ -12,9 +12,8 @@ import {
 import { getConfig, type Kek } from '../config.ts'
 import type { Db, Pool } from '../db.ts'
 import { associatedData, open, type Sealed, seal } from '../key-crypto.ts'
+import { SECRET_PREFIX } from './sign.ts'
 
-/** What a signing secret starts with, as Standard Webhooks writes one; the rest is the key in base64. */
-export const SECRET_PREFIX = 'whsec_'
 const SECRET_BYTES = 32
 
 /** How many of a webhook's newest deliveries the page lists. */
@@ -189,6 +188,11 @@ export async function queueEvent(
     from webhooks cross join unnest(${[...subjects]}::text[]) as subject
     where user_id = ${userId} and paused is null and ${event}::text = any(events)
     order by webhooks.created_at, webhooks.id`
+}
+
+/** Deletes deliveries done over seven days ago; one that still waits is kept. */
+export async function sweepDeliveries(db: Db): Promise<void> {
+  await db`delete from webhook_deliveries where done_at < now() - make_interval(days => ${KEPT_DAYS})`
 }
 
 /** Re-seals every secret under `previous` with `current`, as `rotateKeys` does for API keys. */

@@ -79,6 +79,7 @@ const EVENT_NAMES: Record<AuditEvent, MessageDescriptor> = {
   'mail_address.removed': msg({ message: 'mail_address.removed', context: 'activity event' }),
   'feed.followed': msg({ message: 'feed.followed', context: 'activity event' }),
   'feed.unfollowed': msg({ message: 'feed.unfollowed', context: 'activity event' }),
+  'webhook.paused': msg({ message: 'webhook.paused', context: 'activity event' }),
   'activity.exported': msg({ message: 'activity.exported', context: 'activity event' }),
 }
 

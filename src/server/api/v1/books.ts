@@ -1,6 +1,6 @@
 import '@tanstack/react-start/server-only'
 import type { ApiBook, ApiBookDetail, ApiPage } from '../../../shared/api/v1.ts'
-import { isBookSlug, privateBookHref, privateBookSlug } from '../../../shared/content/book-slug.ts'
+import { isBookSlug, isPrivateBookSlug, privateBookHref, privateBookSlug } from '../../../shared/content/book-slug.ts'
 import { bookHref } from '../../../shared/content/library.ts'
 import { openBook } from '../../books/book.ts'
 import { slugOf } from '../../books/ref.ts'
@@ -103,15 +103,23 @@ export async function booksData(db: Db, userId: number): Promise<ApiPage<ApiBook
   return { items: await withProgress(db, userId, [...mine, ...catalogue]), next: null }
 }
 
-/** One book with its chapters, or null when it isn't the reader's, isn't ready or isn't there. */
-export async function bookData(db: Db, userId: number, slug: string): Promise<ApiBookDetail | null> {
+/**
+ * One book as the list answers it, or null when it isn't the reader's, isn't ready or isn't there. A catalogue book the
+ * reader removed is still answered.
+ */
+export async function listedBook(db: Db, userId: number, slug: string): Promise<ApiBook | null> {
   if (!isBookSlug(slug)) return null
-  const opened = await openBook(db, userId, slug)
-  if (!opened) return null
-  const entries = opened.ref.userBookId === null ? await catalogueEntries(new Set()) : await mineEntries(db, userId)
+  const entries = isPrivateBookSlug(slug) ? await mineEntries(db, userId) : await catalogueEntries(new Set())
   const entry = entries.find((candidate) => candidate.book === slug)
   if (!entry) return null
   const [book] = await withProgress(db, userId, [entry])
+  return book ?? null
+}
+
+/** One book with its chapters, or null when it isn't the reader's, isn't ready or isn't there. */
+export async function bookData(db: Db, userId: number, slug: string): Promise<ApiBookDetail | null> {
+  const opened = await openBook(db, userId, slug)
+  const book = opened && (await listedBook(db, userId, slug))
   if (!book) return null
   const pages = opened.format === 'text' ? await opened.pages() : []
   const chapters = pages

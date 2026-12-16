@@ -3,7 +3,7 @@ import type { HighlightView } from '~/shared/highlights/group'
 import { openedPages } from '../books/opened.ts'
 import { type BookRef, slugOf } from '../books/ref.ts'
 import type { Db, PageCursor } from '../db.ts'
-import { bookSummaries, changedSince, highlightsPage } from './store.ts'
+import { bookSummaries, changedSince, getHighlight, highlightsPage } from './store.ts'
 import { toView } from './view.ts'
 
 /** How many highlights the reader has in each book, by book slug: for the public API's book list. */
@@ -16,6 +16,15 @@ export interface FeedHighlight {
   book: string
   bookTitle: string
   view: HighlightView
+}
+
+/** One of the reader's highlights, resolved as the feed resolves it, or null when they have no such one. */
+export async function feedHighlight(db: Db, userId: number, id: string): Promise<FeedHighlight | null> {
+  const row = await getHighlight(db, userId, id)
+  if (!row) return null
+  const slug = slugOf(row.book)
+  const book = (await openedPages(db, userId, [row.book])).get(slug)
+  return { book: slug, bookTitle: book?.title ?? '', view: toView(row, book?.pages ?? null) }
 }
 
 export interface HighlightsFeed {

@@ -16,6 +16,8 @@ vi.mock('~/server/highlights/sources', async (importOriginal) => {
 })
 /** Pushing to Readwise is the schedule's own test's; here, only that each write asks for one. */
 vi.mock('~/server/readwise/schedule', () => ({ scheduleReadwisePush: vi.fn(), catchUpReadwise: vi.fn() }))
+/** Sending webhooks is its own schedule's test's; here, only that each change asks for it. */
+vi.mock('~/server/webhooks/schedule', () => ({ nudgeWebhooks: vi.fn() }))
 
 import { highlightsData } from '~/server/api/v1/highlights'
 import { type BookRef, refFor, slugOf } from '~/server/books/ref'
@@ -42,6 +44,7 @@ import {
 } from '~/server/highlights/store'
 import { catchUpReadwise, scheduleReadwisePush } from '~/server/readwise/schedule'
 import { deleteBook, finishImport, startImport, storeChapter } from '~/server/user-books'
+import { nudgeWebhooks } from '~/server/webhooks/schedule'
 import type { ChapterBook } from '~/shared/content/schema'
 import type { HighlightFilter } from '~/shared/highlights/filter'
 import type { HighlightView } from '~/shared/highlights/group'
@@ -594,6 +597,28 @@ describe('the endpoints', () => {
     await change(cookie, '6f1c0000-0000-4000-8000-000000000000', { intent: 'update', note: 'x' })
     await change(cookie, highlight.id, { intent: 'delete' })
     expect(scheduleReadwisePush).not.toHaveBeenCalled()
+  })
+
+  it('asks for webhooks to be sent after every change, deletions too, and not after a refusal', async () => {
+    const { user, cookie } = await signedIn()
+    /** How many times `work` asked. */
+    const asked = async (work: () => Promise<Response>) => {
+      vi.mocked(nudgeWebhooks).mockClear()
+      await work()
+      return vi.mocked(nudgeWebhooks).mock.calls.length
+    }
+    const { id } = await highlightOf(await create(cookie))
+    expect(nudgeWebhooks).toHaveBeenCalled()
+    expect(await asked(() => create(cookie, { text: 'not the passage' }))).toBe(0)
+    expect(await asked(() => change(cookie, id, { intent: 'update', note: 'Again.' }))).toBe(1)
+    expect(await asked(() => postForm(cookie, { intent: 'tags', id, tags: 'plot' }))).toBe(1)
+    expect(await asked(() => change(cookie, id, { intent: 'delete' }))).toBe(1)
+    expect(await asked(() => change(cookie, id, { intent: 'delete' }))).toBe(0)
+    const second = await created(user.id, PRIDE)
+    expect(await asked(() => postForm(cookie, { intent: 'delete', id: second.id }))).toBe(1)
+    await created(user.id, PRIDE)
+    expect(await asked(() => postForm(cookie, { intent: 'delete-book', book: 'pride-and-prejudice' }))).toBe(1)
+    expect(await asked(() => postForm(cookie, { intent: 'delete-book', book: 'pride-and-prejudice' }))).toBe(0)
   })
 
   it('opens a highlight by its link: in the reader when signed in, through sign-in when not', async () => {

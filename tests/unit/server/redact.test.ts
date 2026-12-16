@@ -20,6 +20,10 @@ describe('redact', () => {
     expect(redact('{"Authorization":"Basic YWRhOmZvbGlvX2VrX2s="}')).toBe('{"Authorization":"Basic [redacted]"}')
   })
 
+  it('masks a webhook’s signing secret', () => {
+    expect(redact(`bad secret whsec_${'a+/9'.repeat(10)}=, for ada`)).toBe('bad secret whsec_[redacted], for ada')
+  })
+
   it('masks xi-api-key values, how ElevenLabs is sent a key', () => {
     const key = 'sk_0123456789abcdef0123456789abcdef0123456789abcdef'
     expect(redact(`xi-api-key: ${key}`)).toBe('xi-api-key: [redacted]')

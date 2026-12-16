@@ -10,6 +10,7 @@ import { openTextBook } from '../books/book.ts'
 import { type BookRef, refFor, slugOf } from '../books/ref.ts'
 import { scheduleReadwisePush } from '../readwise/schedule.ts'
 import { signedInEndpoints, signedInForm } from '../signed-in.ts'
+import { nudgeWebhooks } from '../webhooks/schedule.ts'
 import { parseBookUpdate } from './change.ts'
 import { parseCreate } from './input.ts'
 import {
@@ -59,7 +60,10 @@ export const handleCreate = (request: Request) =>
       if (result === 'limit-book') return fail(409, 'quota', { scope: 'book', max: MAX_HIGHLIGHTS_PER_BOOK })
       if (result === 'limit-user') return fail(409, 'quota', { scope: 'user', max: MAX_HIGHLIGHTS_PER_USER })
       if (result === 'taken') return fail(409, 'invalid')
-      if (result.created) scheduleReadwisePush(userId)
+      if (result.created) {
+        scheduleReadwisePush(userId)
+        nudgeWebhooks()
+      }
       return noStoreJson(result.created ? 201 : 200, { highlight: toView(result.row, pages) })
     },
   )
@@ -75,12 +79,15 @@ export const handleChange = (request: Request, id: string) =>
     async ({ session, db, input }) => {
       const { userId } = session
       if (input.intent === 'delete') {
-        return (await deleteHighlight(db, userId, id)) ? noStoreJson(200, { ok: true }) : fail(404, 'not_found')
+        if (!(await deleteHighlight(db, userId, id))) return fail(404, 'not_found')
+        nudgeWebhooks()
+        return noStoreJson(200, { ok: true })
       }
       const { color, style, note, tags } = input
       const row = await updateHighlight(db, userId, id, { color, style, note, tags })
       if (!row) return fail(404, 'not_found')
       scheduleReadwisePush(userId)
+      nudgeWebhooks()
       const book = await openTextBook(db, userId, slugOf(row.book))
       return noStoreJson(200, { highlight: toView(row, (await book?.pages()) ?? null) })
     },
@@ -114,6 +121,7 @@ export const handleHighlightsForm = (request: Request) =>
     if (intent === 'delete' && typeof id === 'string' && isHighlightId(id)) {
       const row = await getHighlight(db, session.userId, id)
       if (!row || !(await deleteHighlight(db, session.userId, id))) return seeOther(`${PAGE}?error=missing`)
+      nudgeWebhooks()
       return backToBook(row.book, { status: 'deleted' }, form)
     }
     const text = form.get('tags')
@@ -124,10 +132,12 @@ export const handleHighlightsForm = (request: Request) =>
       if (!tags) return backToBook(row.book, { error: 'tags' }, form)
       if (!(await updateHighlight(db, session.userId, id, { tags }))) return seeOther(`${PAGE}?error=missing`)
       scheduleReadwisePush(session.userId)
+      nudgeWebhooks()
       return backToBook(row.book, { status: 'tagged' }, form)
     }
     if (intent === 'delete-book' && isBookSlug(slug)) {
       const deleted = await deleteForBook(db, session.userId, refFor(slug))
+      if (deleted) nudgeWebhooks()
       return seeOther(deleted ? `${PAGE}?status=deleted-book` : `${PAGE}?error=missing`)
     }
     return seeOther(`${PAGE}?error=invalid`)

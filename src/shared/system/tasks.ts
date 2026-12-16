@@ -1,5 +1,5 @@
 /** Every task Folio runs on a schedule, by the name it is stored under in `task_runs`. */
-export const TASK_NAMES = ['sweeps', 'feeds', 'search index'] as const
+export const TASK_NAMES = ['sweeps', 'feeds', 'search index', 'webhooks'] as const
 export type TaskName = (typeof TASK_NAMES)[number]
 
 /** A task is late once this many of its intervals pass with no success. */

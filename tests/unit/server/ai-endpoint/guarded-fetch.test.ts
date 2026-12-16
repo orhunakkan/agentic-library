@@ -146,6 +146,18 @@ describe('guardedFetch', () => {
       expect(await refusal(selfHosted()(url)), url).toBe('address')
   })
 
+  it('says what it refused to call, the AI endpoint unless told otherwise', async () => {
+    const url = 'https://127.0.0.1/hook'
+    await expect(hosted()(url)).rejects.toThrow('Refused to call the AI endpoint (address)')
+    await expect(hosted({ what: 'a webhook' })(url)).rejects.toThrow('Refused to call a webhook (address)')
+  })
+
+  it('stops when aborted while the name still resolves', async () => {
+    const never = () => new Promise<ResolvedAddress[]>(() => {})
+    const call = hosted({ resolve: never })('https://slow.example.com/v1', { signal: AbortSignal.timeout(20) })
+    await expect(call).rejects.toMatchObject({ name: 'TimeoutError' })
+  })
+
   it('refuses a redirect instead of following it', async () => {
     handler = (_req, res) => {
       res.writeHead(302, { location: 'http://169.254.169.254/' })

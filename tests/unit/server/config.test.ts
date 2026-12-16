@@ -703,6 +703,17 @@ describe('AI_ENDPOINT_PRIVATE_ADDRESSES', () => {
   })
 })
 
+describe('WEBHOOK_PRIVATE_ADDRESSES', () => {
+  it('keeps readers’ webhooks off private addresses unless set to allow', () => {
+    expect(parseConfig({}, noFiles).webhookPrivate).toBe(false)
+    expect(parseConfig({ AI_ENDPOINT_PRIVATE_ADDRESSES: 'allow' }, noFiles).webhookPrivate).toBe(false)
+    expect(parseConfig({ ...PROD, WEBHOOK_PRIVATE_ADDRESSES: ' allow ' }, noFiles).webhookPrivate).toBe(true)
+  })
+  it('stops the server on any other value, naming the setting', () => {
+    expect(() => parseConfig({ WEBHOOK_PRIVATE_ADDRESSES: 'true' }, noFiles)).toThrow(/WEBHOOK_PRIVATE_ADDRESSES/)
+  })
+})
+
 describe('the free books search', () => {
   it('searches Project Gutenberg by default', () => {
     expect(parseConfig({}, noFiles).gutenbergBase).toBe('https://www.gutenberg.org')

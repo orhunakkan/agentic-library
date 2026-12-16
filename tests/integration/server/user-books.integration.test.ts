@@ -7,6 +7,10 @@ vi.mock('~/shared/import/blocks.ts', async (importOriginal) => {
 })
 
 import { recordEvent } from '~/server/audit'
+
+/** Sending webhooks is its own schedule's test's; here, only that a finished import asks for it. */
+vi.mock('~/server/webhooks/schedule', () => ({ nudgeWebhooks: vi.fn() }))
+
 import { handleBooksForm, handleChapter, handleFinish, handleNewBook } from '~/server/book-actions'
 import { imageBytesUsed, newImage, storeImage } from '~/server/book-images/store'
 import { getConfig } from '~/server/config'
@@ -28,6 +32,7 @@ import {
   storeChapter,
   sweepStaleUploads,
 } from '~/server/user-books'
+import { nudgeWebhooks } from '~/server/webhooks/schedule'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { chapterPageHref } from '~/shared/content/navigation'
 import { privateBookHref } from '~/shared/content/private-book'
@@ -598,6 +603,7 @@ describe('the upload endpoints', () => {
     const { id } = (await start.json()) as { id: string }
     expect((await handleChapter(post(cookie, chapter), id, '0')).status).toBe(200)
     expect((await handleFinish(post(cookie, {}), id)).status).toBe(200)
+    expect(nudgeWebhooks).toHaveBeenCalledOnce()
     const [page] = await raw<{ pages: string[] }[]>`select pages from user_book_chapters`
     expect(page?.pages).toEqual(['<p>&lt;b&gt;escaped&lt;/b&gt;</p>'])
   })

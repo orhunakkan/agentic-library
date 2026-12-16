@@ -8846,6 +8846,10 @@ msgstr "Sending a notice"
 msgid "Sending your question…"
 msgstr "Sending your question…"
 
+#: src/client/features/admin/task-text.ts
+msgid "Sends readers’ webhooks, and tries again those that failed."
+msgstr "Sends readers’ webhooks, and tries again those that failed."
+
 #: src/client/features/ask/suggestions.ts
 msgid "Sends your highlights and notes in this chapter with the question."
 msgstr "Sends your highlights and notes in this chapter with the question."
@@ -11351,6 +11355,15 @@ msgstr "Warning:"
 #: src/client/features/library/own-shelves.ts
 msgid "Web articles you saved. Only you can see them."
 msgstr "Web articles you saved. Only you can see them."
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "webhook.paused"
+msgstr "webhook.paused"
+
+#: src/client/features/admin/task-text.ts
+msgid "Webhooks"
+msgstr "Webhooks"
 
 #: src/routes/account/index.tsx
 msgid "Welcome to Folio, <0>{username}</0>. Your account is ready."

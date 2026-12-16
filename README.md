@@ -240,6 +240,14 @@ or its network, such as Ollama at `http://localhost:11434/v1`. It allows `http:/
 cloud metadata services live, stay refused. Leave it unset on a server open to sign-ups: anyone with an account could
 then make the server call addresses on its own network.
 
+### Readers’ webhooks
+
+Folio sends readers’ webhooks from the server under the same rules as it calls AI endpoints: only to public `https://`
+addresses, following no redirects, and never to its own host. When you run Folio for yourself, set
+`WEBHOOK_PRIVATE_ADDRESSES=allow` to let readers send them to this machine or its network, such as Home Assistant at
+`http://homeassistant.local:8123`. Link-local addresses stay refused, and so does Folio’s own address. Leave it unset
+on a server open to sign-ups, for the reason above.
+
 ### Email to Folio
 
 Readers can have a private address, `<26 random letters and digits>@<MAIL_IN_DOMAIN>`, to send newsletters and book
@@ -437,9 +445,9 @@ NODE_ENV=production pnpm start
   also pick a pseudo-locale that shows which text isn't translated yet.
 - With `SIGNUP=invite`, the default, an admin invites readers from the Users page of their account
   (`/account/users`).
-- Folio sweeps expired rows every hour and checks followed feeds every 2 minutes, whether or not anyone signs in. The
-  System page (`/account/system`), for admins and auditors, shows each task's last success and failure, with the
-  error, and flags one with no success in three of its intervals.
+- Folio sweeps expired rows every hour, checks followed feeds every 2 minutes and sends due webhooks every minute,
+  whether or not anyone signs in. The System page (`/account/system`), for admins and auditors, shows each task's
+  last success and failure, with the error, and flags one with no success in three of its intervals.
 - `pnpm db:books find <text> --reason <text>` finds books, audiobooks and articles by title or author across every
   account, and `pnpm db:books remove <book-id> --reason <text>` deletes one, for a copyright notice. Each records its
   reason in the activity log.

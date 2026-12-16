@@ -14,6 +14,7 @@ import { imageSizes } from './book-images/store.ts'
 import { getConfig } from './config.ts'
 import { type Codes, signedInEndpoints, signedInForm } from './signed-in.ts'
 import { deleteBook, finishImport, startImport, storeChapter } from './user-books.ts'
+import { nudgeWebhooks } from './webhooks/schedule.ts'
 
 export type ImportErrorCode =
   | 'signed-out'
@@ -135,6 +136,7 @@ export const handleFinish = (request: Request, id: string) =>
       if (result === 'incomplete') return fail(409, 'incomplete')
       if (result !== 'ok') return noStoreJson(409, { error: 'exists', id: result.exists })
       scheduleSummary(session.userId, id)
+      nudgeWebhooks()
       return noStoreJson(200, { ok: true })
     },
   )

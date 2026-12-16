@@ -10,7 +10,7 @@ import { getConfig } from '../config.ts'
 import { fixedLookup, systemResolve } from '../outbound-address.ts'
 
 /**
- * Why a call to a reader's endpoint was refused: a scheme this server doesn't allow (plain http on a hosted server),
+ * Why a call to an address a reader gave was refused: a scheme this server doesn't allow (plain http on a hosted server),
  * an address in a blocked range, Folio's own host, or a redirect, which isn't followed.
  */
 export type BlockedReason = 'scheme' | 'address' | 'own_host' | 'redirect'
@@ -18,8 +18,8 @@ export type BlockedReason = 'scheme' | 'address' | 'own_host' | 'redirect'
 export class BlockedAddress extends Error {
   readonly reason: BlockedReason
 
-  constructor(reason: BlockedReason) {
-    super(`Refused to call the AI endpoint (${reason})`)
+  constructor(reason: BlockedReason, what = 'the AI endpoint') {
+    super(`Refused to call ${what} (${reason})`)
     this.name = 'BlockedAddress'
     this.reason = reason
   }
@@ -41,6 +41,8 @@ export interface GuardedFetchOptions {
   allowPrivate: boolean
   /** Folio's own hosts, as `host` or `host:port`, such as the host of APP_ORIGIN. */
   ownHosts: readonly string[]
+  /** What is called, for a refusal's message: the AI endpoint unless the caller says. */
+  what?: string
   resolve?: (host: string) => Promise<ResolvedAddress[]>
   /** The most an answer's body may be, MAX_RESPONSE_BYTES unless a test says otherwise. */
   maxBytes?: number
@@ -59,7 +61,7 @@ const within = (host: string, domain: string) => host === domain || host.endsWit
  * reach services a firewall hides from everyone else. A server that allows private addresses already lets readers
  * reach this machine, so it refuses only its own origin, and an Ollama on another port of the same host still works.
  */
-function isOwnHost(url: URL, ownHosts: readonly string[], allowPrivate: boolean): boolean {
+export function isOwnHost(url: URL, ownHosts: readonly string[], allowPrivate: boolean): boolean {
   const host = bareHost(url)
   if (within(host, FOLIO_DOMAIN)) return true
   return ownHosts.some((entry) => {
@@ -73,6 +75,21 @@ function isOwnHost(url: URL, ownHosts: readonly string[], allowPrivate: boolean)
 
 /** A network failure, shaped as fetch reports one, so the OpenAI SDK reads it as a connection error. */
 const networkError = (cause: unknown) => new TypeError('fetch failed', { cause })
+
+/** What `work` answers, unless `signal` aborts first: a name lookup can't be stopped, only left behind. */
+async function unlessAborted<T>(work: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  if (!signal) return work
+  let stop = () => {}
+  const aborted = new Promise<never>((_, reject) => {
+    stop = () => reject(signal.reason)
+    signal.addEventListener('abort', stop, { once: true })
+  })
+  try {
+    return await Promise.race([work, aborted])
+  } finally {
+    signal.removeEventListener('abort', stop)
+  }
+}
 
 async function addressesOf(url: URL, resolve: GuardedFetchOptions['resolve']): Promise<ResolvedAddress[]> {
   const host = bareHost(url)
@@ -184,6 +201,7 @@ async function outgoing(input: string | URL | Request, init: RequestInit): Promi
 export function guardedFetch({
   allowPrivate,
   ownHosts,
+  what,
   resolve,
   maxBytes = MAX_RESPONSE_BYTES,
 }: GuardedFetchOptions): typeof fetch {
@@ -192,15 +210,16 @@ export function guardedFetch({
     const call = await outgoing(input, init)
     call.signal?.throwIfAborted()
     const { url } = call
-    if (url.protocol !== 'https:' && !(allowPrivate && url.protocol === 'http:')) throw new BlockedAddress('scheme')
-    if (isOwnHost(url, ownHosts, allowPrivate)) throw new BlockedAddress('own_host')
-    const addresses = await addressesOf(url, resolve)
-    if (!checkAddresses(addresses, ranges)) throw new BlockedAddress('address')
+    if (url.protocol !== 'https:' && !(allowPrivate && url.protocol === 'http:'))
+      throw new BlockedAddress('scheme', what)
+    if (isOwnHost(url, ownHosts, allowPrivate)) throw new BlockedAddress('own_host', what)
+    const addresses = await unlessAborted(addressesOf(url, resolve), call.signal)
+    if (!checkAddresses(addresses, ranges)) throw new BlockedAddress('address', what)
     const message = await send(call, addresses[0] as ResolvedAddress)
     const status = message.statusCode ?? 0
     if (status >= 300 && status < 400) {
       message.destroy()
-      throw new BlockedAddress('redirect')
+      throw new BlockedAddress('redirect', what)
     }
     return webResponse(message, maxBytes)
   }

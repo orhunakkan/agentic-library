@@ -11,11 +11,17 @@ const HOUR = 60 * MINUTE
 
 describe('TASK_TEXT', () => {
   it('names each task and says what it does, in English and in the pseudo-locale', () => {
-    expect(TASK_NAMES.map((name) => english._(TASK_TEXT[name].title))).toEqual(['Clean-up', 'Feeds', 'Search index'])
+    expect(TASK_NAMES.map((name) => english._(TASK_TEXT[name].title))).toEqual([
+      'Clean-up',
+      'Feeds',
+      'Search index',
+      'Webhooks',
+    ])
     expect(english._(TASK_TEXT.feeds.about)).toBe('Checks the feeds readers follow for new posts.')
     expect(english._(TASK_TEXT['search index'].about)).toBe(
       'Indexes the text of books imported before full-text search.',
     )
+    expect(english._(TASK_TEXT.webhooks.about)).toBe('Sends readers’ webhooks, and tries again those that failed.')
     const texts = TASK_NAMES.flatMap((name) => [pseudo._(TASK_TEXT[name].title), pseudo._(TASK_TEXT[name].about)])
     expect(untranslatedWords(texts)).toEqual([])
   })
