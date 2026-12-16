@@ -41,6 +41,8 @@ export interface WebFetchOptions {
   ownHosts?: readonly string[]
   testHosts?: readonly string[]
   userAgent?: string
+  /** Asks for these types instead of the ones Folio's own pages can use, for a caller that can use fewer. */
+  accept?: string
   resolve?: (host: string) => Promise<ResolvedAddress[]>
   timeouts?: Partial<Timeouts>
   connect?: (checked: ResolvedAddress) => ResolvedAddress & { port: number }
@@ -235,7 +237,7 @@ type Fetched =
 function requestHeaders(kind: Kind, options: WebFetchOptions & FeedValidators): Record<string, string> {
   return {
     'user-agent': options.userAgent ?? 'Folio',
-    accept: ACCEPT[kind],
+    accept: options.accept ?? ACCEPT[kind],
     'accept-language': 'en;q=0.8,*;q=0.5',
     'accept-encoding': 'gzip, deflate, br',
     ...(kind === 'feed' && options.etag ? { 'if-none-match': options.etag } : {}),

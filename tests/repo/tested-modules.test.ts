@@ -28,7 +28,9 @@ const ALLOWLIST: Record<string, string> = {
   'src/client/features/read-aloud/piper/piper-phonemize.d.ts': 'types only, for piper-wasm’s Emscripten build',
   'src/client/features/import/foliate-mobi.d.ts': 'types only, for foliate-js’s MOBI reader',
   'src/client/features/articles/readability.ts':
-    'DOMParser and Readability, browser only (a DOM for Vitest would be a second dependency); its result goes through article-draft.ts, unit-tested; no test runs it',
+    'a call to DOMParser, browser only, and to read-document.ts, which read-html.test runs over linkedom; no test runs it',
+  'src/server/articles/read-child.ts':
+    'runs only as a process of its own, which read-page.test starts through readPage; importing it would do nothing',
   'src/client/features/book-details/cover-image.ts':
     'canvas and createImageBitmap, browser only; its logic is fitWithin and checkCoverImage in shared/import/image.ts; no test runs it',
 }

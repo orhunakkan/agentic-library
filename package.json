@@ -8,6 +8,9 @@
     "node": ">=26"
   },
   "packageManager": "pnpm@12.16.1",
+  "imports": {
+    "#read-child": "./src/server/articles/read-child.ts"
+  },
   "scripts": {
     "dev": "node --env-file-if-exists=.env node_modules/vite/bin/vite.js dev",
     "build": "vite build && node scripts/offline/app-files.ts && node scripts/run-code/engine-files.ts",
@@ -57,6 +60,7 @@
     "foliate-js": "github:johnfactotum/foliate-js#9a676796f728347b0127162079c13d23a0f7fee8",
     "gemoji": "8.1.0",
     "github-slugger": "2.0.0",
+    "linkedom": "0.18.15",
     "lucide-react": "^1.66.0",
     "mammoth": "1.13.0",
     "marked": "^18.1.3",

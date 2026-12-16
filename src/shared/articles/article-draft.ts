@@ -1,6 +1,3 @@
-import { pictureUrl } from '~/shared/articles/article-url'
-import { isMailArticle, MAX_ARTICLE_PICTURES, MIN_ARTICLE_CHARACTERS, siteOf } from '~/shared/articles/contract'
-import { chooseCandidate, parseSrcset } from '~/shared/articles/srcset'
 import {
   AUTHOR_MAX,
   type BookBlock,
@@ -10,11 +7,14 @@ import {
   type Run,
   type SourcePicture,
   TITLE_MAX,
-} from '~/shared/import/blocks'
-import { cleanDescription, yearFrom } from '~/shared/import/details'
-import { finishDraft } from '~/shared/import/draft'
-import { type HtmlItem, type PictureLookup, parseHtml, walkHtml } from '~/shared/import/html'
-import { PUBLISHER_MAX } from '~/shared/import/limits'
+} from '../import/blocks.ts'
+import { cleanDescription, yearFrom } from '../import/details.ts'
+import { finishDraft } from '../import/draft.ts'
+import { type HtmlItem, type PictureLookup, parseHtml, walkHtml } from '../import/html.ts'
+import { PUBLISHER_MAX } from '../import/limits.ts'
+import { pictureUrl } from './article-url.ts'
+import { isMailArticle, MAX_ARTICLE_PICTURES, MIN_ARTICLE_CHARACTERS, siteOf } from './contract.ts'
+import { chooseCandidate, parseSrcset } from './srcset.ts'
 
 export interface ReadabilityResult {
   title?: string | null

@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { type ArticleDraft, draftArticle, type ReadabilityResult } from '~/client/features/articles/article-draft'
+import { type ArticleDraft, draftArticle, type ReadabilityResult } from '~/shared/articles/article-draft'
 import type { BookBlock } from '~/shared/import/blocks'
 import { renderBlocks } from '~/shared/import/render'
-import { XSS_CORPUS } from '../../../../fixtures/xss-corpus'
+import { XSS_CORPUS } from '../../../fixtures/xss-corpus'
 
 const saved = (name: string) =>
   JSON.parse(readFileSync(`tests/fixtures/articles/${name}.readability.json`, 'utf8')) as {

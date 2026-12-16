@@ -42,11 +42,12 @@ export type ImportFileProblem =
 /** A file the importer can't read: `message` says why in English, for scripts and logs; `problem` says it as a code. */
 export class ImportError extends Error {
   name = 'ImportError'
-  constructor(
-    message: string,
-    readonly problem: ImportFileProblem,
-  ) {
+  readonly problem: ImportFileProblem
+
+  /** The field is set here, not declared in the parameters, as Node's type stripping can't load that. */
+  constructor(message: string, problem: ImportFileProblem) {
     super(message)
+    this.problem = problem
   }
 }
 

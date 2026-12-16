@@ -3,9 +3,9 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
- * Node runs the scripts folder's .ts files itself, with type stripping and no bundler: the `~/` alias and
+ * Node runs the scripts folder's .ts files itself, and the process that reads an article's HTML, with type stripping and no bundler: the `~/` alias and
  * extensionless relative paths resolve only under Vite and Vitest, so they fail at run time.
- * Every module a script reaches must import with a relative path that names its `.ts` file. Lingui's macros are
+ * Every module they reach must import with a relative path that names its `.ts` file. Lingui's macros are
  * compiled away by its Vite plugin, and throw if Node runs them, so those modules can't import them either.
  */
 
@@ -25,16 +25,18 @@ function problemWith(specifier: string): string | null {
   return null
 }
 
-function scripts(): string[] {
-  return readdirSync(join(ROOT, 'scripts'), { recursive: true, encoding: 'utf8' })
+/** Every file Node is started on: the scripts, and the child process `readPage` forks. */
+function entries(): string[] {
+  const scripts = readdirSync(join(ROOT, 'scripts'), { recursive: true, encoding: 'utf8' })
     .filter((name) => /\.ts$/.test(name) && !/\.test\.ts$/.test(name))
     .map((name) => join(ROOT, 'scripts', name))
+  return [...scripts, join(ROOT, 'src/server/articles/read-child.ts')]
 }
 
 function nodeImportProblems(): string[] {
   const seen = new Set<string>()
   const problems: string[] = []
-  const queue = scripts()
+  const queue = entries()
   while (queue.length) {
     const file = queue.pop() as string
     if (seen.has(file)) continue
@@ -89,7 +91,7 @@ describe('problemWith', () => {
   })
 })
 
-describe('modules Node runs from scripts/', () => {
+describe('modules Node runs from source', () => {
   it('import only with relative .ts paths', () => {
     expect(nodeImportProblems()).toEqual([])
   })

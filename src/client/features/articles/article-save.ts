@@ -1,11 +1,11 @@
 import type { BookStart } from '~/client/features/import/import-client'
 import type { DrawnPicture } from '~/client/features/import/picture-draw'
 import { keptPictures, type PrivateBookSteps, savePrivateBook } from '~/client/features/import/private-book-save'
+import type { DraftResult, ReadabilityResult } from '~/shared/articles/article-draft'
 import type { ArticleFetch } from '~/shared/articles/contract'
 import type { PictureType } from '~/shared/import/blocks'
 import { BOOK_ROOM, type PictureState, planPictures, saveableChapters } from '~/shared/import/draft'
 import { sniffImage } from '~/shared/import/image'
-import type { DraftResult, ReadabilityResult } from './article-draft'
 import type { SaveStage } from './article-messages'
 import type { ArticleFailure, ArticleResult } from './articles-client'
 

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { ArticleDraft } from '~/client/features/articles/article-draft'
 import type { SaveStage } from '~/client/features/articles/article-messages'
 import { type SaveSteps, saveArticle } from '~/client/features/articles/article-save'
+import type { ArticleDraft } from '~/shared/articles/article-draft'
 import type { DraftBook } from '~/shared/import/blocks'
 import { NO_DETAILS } from '~/shared/import/details'
 

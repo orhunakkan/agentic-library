@@ -11,7 +11,7 @@ export async function loadSaver() {
   const [{ saveArticle }, { readArticle }, { draftArticle }] = await Promise.all([
     import('./article-save'),
     import('./readability'),
-    import('./article-draft'),
+    import('~/shared/articles/article-draft'),
   ])
   const steps: SaveSteps = {
     fetchArticle,

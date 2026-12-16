@@ -340,6 +340,8 @@ describe('fetchPicture', () => {
     expect(result).toMatchObject({ ok: true, contentType: 'image/png' })
     expect(result.ok && [...result.body]).toEqual([1, 2, 3])
     expect(accept).toBe('image/webp,image/png,image/jpeg,image/gif')
+    await fetchPicture('http://example.test/p.png', options({ accept: 'image/jpeg,image/png' }))
+    expect(accept).toBe('image/jpeg,image/png')
   })
 
   it('refuses a picture over 10 MB', async () => {
