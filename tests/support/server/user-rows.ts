@@ -4,6 +4,7 @@ import type { Sql } from 'postgres'
 export const PASSWORD_HASH = '$argon2id$v=19$m=1024,t=1,p=1$c2FsdHNhbHQ$aGFzaGhhc2g'
 export const KEY_CIPHERTEXT = Buffer.from('ciphertext-that-must-not-leak')
 export const TOTP_CIPHERTEXT = Buffer.from('two-step-secret-that-must-not-leak')
+export const WEBHOOK_CIPHERTEXT = Buffer.from('webhook-secret-that-must-not-leak')
 
 /** A Folio email address's token for `username`, 26 letters from a-p, so each user's differs. */
 export const mailToken = (username: string) =>
@@ -203,6 +204,14 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
   await raw`
     insert into speech_replacements (user_id, phrase, say, created_at)
     values (${userId}, ${`${mark} name`}, 'said so', '2026-12-15T09:00:00Z')`
+  const [webhook] = await raw<{ id: string }[]>`
+    insert into webhooks (user_id, url, events, ciphertext, iv, auth_tag, kek_id)
+    values (${userId}, ${`https://hooks.example.com/${mark}`}, ${['highlight.created']}, ${WEBHOOK_CIPHERTEXT},
+      ${Buffer.alloc(12, 1)}, ${Buffer.alloc(16, 2)}, 1)
+    returning id`
+  await raw`
+    insert into webhook_deliveries (webhook_id, event, subject)
+    values (${webhook?.id as string}, 'article.saved', ${bookId})`
   await raw`
     insert into reading_time (user_id, id, kind, day, seconds, user_book_id, started_at, words, word_seconds)
     values (${userId}, gen_random_uuid(), 'reading', '2026-11-20', 1234, ${bookId}, '2026-11-20T08:00:00Z', 2000, 480)`
@@ -317,6 +326,8 @@ export const ROWS_PER_USER = {
   repo_highlights: 1,
   speech_usage: 1,
   speech_replacements: 1,
+  webhooks: 1,
+  webhook_deliveries: 1,
   reading_time: 1,
   finished_books: 1,
   book_status: 1,

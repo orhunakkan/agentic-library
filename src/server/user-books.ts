@@ -19,6 +19,7 @@ import { imageBytesUsed } from './book-images/store.ts'
 import type { Db, Pool } from './db.ts'
 import { indexChapter } from './library-search/index.ts'
 import { retryAtLocked } from './quota.ts'
+import { queueEvent } from './webhooks/store.ts'
 
 export interface UserBook {
   id: string
@@ -255,6 +256,7 @@ export async function finishImport(
           summary_state = ${reader?.summarise_articles ? 'pending' : null}
         where id = ${bookId}`
       await recordEvent(tx, 'article.saved', { userId, ip, detail: { id: bookId, pictures: book.image_count ?? 0 } })
+      await queueEvent(tx, userId, 'article.saved', [bookId], privateBookSlug(bookId))
       /** A saved newsletter leaves the waiting mail once, whichever device saved it. */
       if (isMailArticle(book.article_url))
         await tx`

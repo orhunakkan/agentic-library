@@ -343,6 +343,8 @@ export interface CappedRow<
   /** The columns of `values` that make two rows the same one: when set, the row already there is answered instead of a second. */
   same?: readonly (keyof V & string)[]
   toRow: (raw: CappedRaw<T, C>) => Row
+  /** Runs in the insert's transaction once it makes a row, and not when it answers one already there. */
+  afterCreate?: (tx: Db, row: Row) => Promise<unknown>
 }
 
 export type Capped<Row> = { row: Row; created: boolean } | 'missing' | 'limit-book' | 'limit-user'
@@ -404,7 +406,11 @@ export function insertCapped<
       insert into ${table} ${tx(values)}
       ${same || id !== undefined ? tx`on conflict do nothing` : tx``}
       returning ${returning}`
-    if (created) return { row: row.toRow(created), created: true }
+    if (created) {
+      const made = row.toRow(created)
+      await row.afterCreate?.(tx, made)
+      return { row: made, created: true }
+    }
     const raced = await existing()
     if (raced) return raced
     if (id !== undefined) return 'taken'

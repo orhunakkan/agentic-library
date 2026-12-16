@@ -20,6 +20,7 @@ import {
   PASSWORD_HASH,
   TOTP_CIPHERTEXT,
   userWithEveryRow,
+  WEBHOOK_CIPHERTEXT,
 } from '../../../support/server/user-rows'
 import { sessionCookie } from '../../../support/server/users'
 
@@ -410,6 +411,15 @@ describe('GET /account/export', () => {
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
     })
+    expect(data.webhooks).toEqual([
+      {
+        url: 'https://hooks.example.com/ada-mark',
+        events: ['highlight.created'],
+        paused: null,
+        createdAt: expect.any(String),
+        lastSuccessAt: null,
+      },
+    ])
     expect(data.account.timeZone).toBe('Europe/Istanbul')
     expect(data.account.locale).toBe('en')
     expect(data.account.saveWords).toBe(true)
@@ -430,7 +440,7 @@ describe('GET /account/export', () => {
     expect(text).not.toContain(PASSWORD_HASH)
     expect(text).not.toContain(KEY_CIPHERTEXT.toString('utf8'))
     expect(text).not.toContain(KEY_CIPHERTEXT.toString('base64'))
-    for (const secret of [TOTP_CIPHERTEXT, Buffer.from('recovery-hash-must-not-leak')])
+    for (const secret of [TOTP_CIPHERTEXT, WEBHOOK_CIPHERTEXT, Buffer.from('recovery-hash-must-not-leak')])
       for (const encoding of ['utf8', 'base64', 'hex'] as const) expect(text).not.toContain(secret.toString(encoding))
     expect(text).not.toContain('page text')
     expect(text).not.toContain('token-hash')

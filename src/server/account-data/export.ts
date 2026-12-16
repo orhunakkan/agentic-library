@@ -4,6 +4,7 @@ import { DEFAULT_DAILY_SIZE } from '../../shared/daily-review/pick.ts'
 import { REVIEW_RESULTS } from '../../shared/flashcards/schedule.ts'
 import { resolveAiChoice } from '../../shared/lib/ai-models.ts'
 import { resolveSpeechModel } from '../../shared/lib/speech-models.ts'
+import type { WebhookView } from '../../shared/webhooks/contract.ts'
 import type { TokenScope } from '../access-tokens/input.ts'
 import { describeDevice } from '../device.ts'
 import type { TwoStepState } from '../totp/store.ts'
@@ -54,6 +55,7 @@ export const USER_TABLES: Record<string, string | null> = {
   note_links: 'notes',
   speech_usage: 'speechUsage',
   speech_replacements: 'speechReplacements',
+  webhooks: 'webhooks',
   reading_time: 'readingTime',
   book_reads: 'finishedBooks',
   book_status: 'readingStatus',
@@ -337,6 +339,8 @@ export interface AccountRows {
   speechUsage: { minute: Date; characters: number; otherCharacters: number; requests: number }[]
   /** The words the reader wants read aloud differently. */
   speechReplacements: { phrase: string; say: string; createdAt: Date }[]
+  /** The addresses Folio sends the reader's events to, and which events: never the signing secret. */
+  webhooks: Omit<WebhookView, 'id' | 'deliveries'>[]
   readingTime: { day: string; readingSeconds: number; listeningSeconds: number }[]
   /** Each stretch of reading or listening, newest first; one from before sessions named a book has no book and no start. */
   readingSessions: (BookKey & {
@@ -735,6 +739,13 @@ export function toAccountExport(
       phrase: replacement.phrase,
       say: replacement.say,
       createdAt: iso(replacement.createdAt),
+    })),
+    webhooks: rows.webhooks.map(({ url, events, paused, createdAt, lastSuccessAt }) => ({
+      url,
+      events,
+      paused,
+      createdAt,
+      lastSuccessAt,
     })),
     readingTime: rows.readingTime.map((t) => ({
       day: t.day,

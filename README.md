@@ -444,8 +444,8 @@ NODE_ENV=production pnpm start
   account, and `pnpm db:books remove <book-id> --reason <text>` deletes one, for a copyright notice. Each records its
   reason in the activity log.
 - To rotate `KEK`, move the old key to `KEK_PREVIOUS`, set a new `KEK`, and run
-  `node --env-file-if-exists=.env scripts/db/rotate-kek.ts`, which re-encrypts every saved API key and every
-  two-step sign-in secret with the new one. Then remove `KEK_PREVIOUS`.
+  `node --env-file-if-exists=.env scripts/db/rotate-kek.ts`, which re-encrypts every saved API key,
+  two-step sign-in secret and webhook secret with the new one. Then remove `KEK_PREVIOUS`.
 
 ### Running two processes
 

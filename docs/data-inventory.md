@@ -111,6 +111,8 @@ How to read the columns:
 | `handoffs` | What one request hands to the reader's next: an article fetched for its preview, waiting to be saved (its address and the pictures it may load), an Open Library search's ISBN and years, waiting for Apply, and a sign-in whose password was right, waiting for its two-step code (its attempt, the page to go to, the tries left and when the password was set) | Yes | 30 minutes (an article), an hour (a search) or 5 minutes (a sign-in, gone once used), the reader's newest only; swept within two hours | Removed | No: lasts an hour |
 | `speech_usage` | Characters an online voice spoke each minute, never the text | Yes | 31 days (sweep) | Removed | Yes |
 | `speech_replacements` | The pronunciation list: words the reader wants read aloud differently, and what to say for each | Yes | Until removed | Removed | Yes (`speechReplacements`) |
+| `webhooks` | The addresses the reader has Folio send events to (a highlight created, changed or deleted, an article saved), which events, the signing secret, encrypted with the KEK, why one is paused, when one last answered | Yes | Until removed | Removed | Yes (`webhooks`), never the secret |
+| `webhook_deliveries` | The queue of events to send, and each one's outcome: the event, the id of the highlight or article and its book, when, how many tries, the last status. Never the text sent | Yes | 7 days after it was sent or given up (sweep); one waiting on a paused webhook, until that is resumed or removed | Removed with the webhooks | No: ids and statuses, kept for days |
 | `readwise_sync` | How many highlights went to Readwise and when, and the sync's state | Yes | Until the Readwise token is removed | Removed | Yes |
 
 ### The server's own

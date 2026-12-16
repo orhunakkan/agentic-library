@@ -11,6 +11,7 @@ import { starsOfRow } from '../ratings/store.ts'
 import { SESSION_IDLE } from '../sessions.ts'
 import { listReplacements } from '../speech/replacements.ts'
 import { twoStepState } from '../totp/store.ts'
+import { listWebhooks } from '../webhooks/store.ts'
 import type { AccountRows } from './export.ts'
 
 /** The text read from a note page as the export query builds it, a row of `note_page_texts` as JSON. */
@@ -97,6 +98,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     notes,
     speechUsage,
     speechReplacements,
+    webhooks,
     readingTime,
     readingSessions,
     finishedBooks,
@@ -491,6 +493,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       select minute, characters, other_characters as "otherCharacters", requests
       from speech_usage where user_id = ${userId} order by minute`,
     listReplacements(db, userId),
+    listWebhooks(db, userId),
     db<{ day: string; reading: string; listening: string }[]>`
       select day::text as day,
         coalesce(sum(seconds) filter (where kind = 'reading'), 0) as reading,
@@ -884,6 +887,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     })),
     speechUsage,
     speechReplacements,
+    webhooks,
     readingTime: readingTime.map((r) => ({
       day: r.day,
       readingSeconds: Number(r.reading),

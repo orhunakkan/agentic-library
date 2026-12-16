@@ -2,6 +2,7 @@ import { rotateKeys } from '../../src/server/api-keys.ts'
 import { getConfig } from '../../src/server/config.ts'
 import { closeDb, getDb } from '../../src/server/db.ts'
 import { rotateTotpSecrets } from '../../src/server/totp/store.ts'
+import { rotateWebhookSecrets } from '../../src/server/webhooks/store.ts'
 
 try {
   const { kek, kekPrevious } = getConfig()
@@ -9,6 +10,7 @@ try {
   const results = await getDb().begin(async (tx) => [
     { what: 'key(s)', ...(await rotateKeys(tx, kek, kekPrevious)) },
     { what: 'two-step secret(s)', ...(await rotateTotpSecrets(tx, kek, kekPrevious)) },
+    { what: 'webhook secret(s)', ...(await rotateWebhookSecrets(tx, kek, kekPrevious)) },
   ])
   for (const { what, rotated } of results) console.log(`rotate-kek: ${rotated} ${what} re-encrypted with KEK ${kek.id}`)
   for (const { what, unreadable } of results) {

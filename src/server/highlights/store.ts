@@ -3,8 +3,9 @@ import { MAX_HIGHLIGHTS_PER_BOOK, MAX_HIGHLIGHTS_PER_USER } from '../../shared/h
 import { MAX_TAGS_IN_USE, type TagCount } from '../../shared/highlights/tags.ts'
 import { isUuid } from '../../shared/uuid.ts'
 import { type Capped, type CappedRaw, insertCapped, onBook } from '../books/book.ts'
-import { type BookRef, bookOf } from '../books/ref.ts'
+import { type BookRef, bookOf, slugOf } from '../books/ref.ts'
 import type { Db, PageCursor, Pool } from '../db.ts'
+import { queueEvent } from '../webhooks/store.ts'
 
 export const isHighlightId = isUuid
 
@@ -108,6 +109,7 @@ export function createHighlight(
     },
     returning: COLUMNS,
     toRow,
+    afterCreate: (tx, made) => queueEvent(tx, userId, 'highlight.created', [made.id], slugOf(book)),
   })
 }
 
@@ -136,7 +138,7 @@ export async function highlightsById(db: Db, userId: number, ids: readonly strin
 }
 
 export async function updateHighlight(
-  db: Db,
+  pool: Pool,
   userId: number,
   id: string,
   change: { color?: string; style?: string; note?: string | null; tags?: readonly string[] },
@@ -144,27 +146,41 @@ export async function updateHighlight(
   const { color, style, note, tags } = change
   if (!isHighlightId(id)) return null
   if (color === undefined && style === undefined && note === undefined && tags === undefined) return null
-  const [row] = await db<RawWithBook[]>`
-    update highlights set
-      color = coalesce(${color ?? null}, color),
-      style = coalesce(${style ?? null}, style),
-      note = ${note === undefined ? db`note` : note},
-      tags = ${tags === undefined ? db`tags` : db`${[...tags]}::text[]`},
-      updated_at = now()
-    where id = ${id} and user_id = ${userId}
-    returning ${db(WITH_BOOK)}`
-  return row ? toRowWithBook(row) : null
+  return pool.begin(async (tx): Promise<HighlightWithBook | null> => {
+    const [row] = await tx<RawWithBook[]>`
+      update highlights set
+        color = coalesce(${color ?? null}, color),
+        style = coalesce(${style ?? null}, style),
+        note = ${note === undefined ? tx`note` : note},
+        tags = ${tags === undefined ? tx`tags` : tx`${[...tags]}::text[]`},
+        updated_at = now()
+      where id = ${id} and user_id = ${userId}
+      returning ${tx(WITH_BOOK)}`
+    if (!row) return null
+    await queueEvent(tx, userId, 'highlight.updated', [row.id], slugOf(bookOf(row)))
+    return toRowWithBook(row)
+  })
 }
 
-export async function deleteHighlight(db: Db, userId: number, id: string): Promise<boolean> {
+export async function deleteHighlight(pool: Pool, userId: number, id: string): Promise<boolean> {
   if (!isHighlightId(id)) return false
-  const result = await db`delete from highlights where id = ${id} and user_id = ${userId}`
-  return result.count > 0
+  return pool.begin(async (tx): Promise<boolean> => {
+    const [row] = await tx<Pick<RawWithBook, 'book_slug' | 'user_book_id'>[]>`
+      delete from highlights where id = ${id} and user_id = ${userId} returning book_slug, user_book_id`
+    if (!row) return false
+    await queueEvent(tx, userId, 'highlight.deleted', [id], slugOf(bookOf(row)))
+    return true
+  })
 }
 
-export async function deleteForBook(db: Db, userId: number, book: BookRef): Promise<number> {
-  const result = await db`delete from highlights where user_id = ${userId} and ${onBook(db, book)}`
-  return result.count
+export async function deleteForBook(pool: Pool, userId: number, book: BookRef): Promise<number> {
+  return pool.begin(async (tx): Promise<number> => {
+    const rows = await tx<{ id: string }[]>`
+      delete from highlights where user_id = ${userId} and ${onBook(tx, book)} returning id`
+    const ids = rows.map((row) => row.id)
+    if (ids.length) await queueEvent(tx, userId, 'highlight.deleted', ids, slugOf(book))
+    return ids.length
+  })
 }
 
 /** A row of a highlights page: the highlight, its book, and its `updated_at` to the microsecond, for the cursor. */

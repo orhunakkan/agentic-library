@@ -113,6 +113,8 @@ describe('migrations', () => {
       'user_identities',
       'users',
       'vocabulary_words',
+      'webhook_deliveries',
+      'webhooks',
       'xray_chapters',
     ])
   })
