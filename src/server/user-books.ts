@@ -471,9 +471,25 @@ export async function discardUpload(db: Db, userId: number, bookId: string): Pro
   await db`delete from user_books where id = ${bookId} and user_id = ${userId} and status = 'uploading'`
 }
 
+/**
+ * Deletes one of the reader's books. An ebook takes with it the marks an audiobook's transcript made in it, which hold
+ * its sentences. They are deleted after it, not with it, as deleting it waits for any being made for the two; the
+ * audiobook is no longer paired by then, so no more are.
+ */
 export async function deleteBook(db: Db, userId: number, bookId: string): Promise<boolean> {
-  const result = await db`delete from user_books where id = ${bookId} and user_id = ${userId}`
-  return result.count > 0
+  const [deleted] = await db<{ audiobook: string | null }[]>`
+    delete from user_books b where b.id = ${bookId} and b.user_id = ${userId}
+    returning (select a.id from user_books a where a.ebook_id = b.id) as audiobook`
+  if (!deleted) return false
+  if (deleted.audiobook)
+    await db`
+      with unpaired as (
+        select id from user_books where id = ${deleted.audiobook} and ebook_id is null
+      ), unmarked as (
+        delete from user_book_overlay_clips where book_id in (select id from unpaired) and aligned
+      )
+      update audio_transcripts set matched = null, sentences = null where book_id in (select id from unpaired)`
+  return true
 }
 
 export interface BookChapterRow {

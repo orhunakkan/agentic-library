@@ -322,7 +322,8 @@ function PrivacyPage() {
           <Trans>
             If you have an audiobook transcribed, Folio keeps the transcript, every word with its time, to find where
             each sentence of the paired ebook is read. It’s kept until you delete it on the audiobook’s page, or delete
-            the audiobook or your account.
+            the audiobook or your account. The sentences it finds are kept with their times until then, or until you
+            unpair the two books or delete the ebook.
           </Trans>
         </p>
         <p>

@@ -5506,8 +5506,8 @@ msgid "If you get a Folio email address on Articles, mail sent to it passes thro
 msgstr "If you get a Folio email address on Articles, mail sent to it passes through Cloudflare’s Email Routing to Folio’s server. Folio keeps a newsletter’s text, subject and sender, or an attached book file with its name, the subject and the sender, only until you save or discard it, and deletes it after 30 days. It also keeps whether the sender’s domain passed DMARC, a check that the mail really came from that domain. A newsletter you save is kept like any article. For each message, Folio counts how many items and bytes it kept, never the subject or sender, to hold each address to 100 messages a day. Turning the address off, or making a new one, stops mail to the old one at once. Your address and what waits (without its text or file) are in your data’s download, and deleting your account deletes them."
 
 #: src/routes/privacy.tsx
-msgid "If you have an audiobook transcribed, Folio keeps the transcript, every word with its time, to find where each sentence of the paired ebook is read. It’s kept until you delete it on the audiobook’s page, or delete the audiobook or your account."
-msgstr "If you have an audiobook transcribed, Folio keeps the transcript, every word with its time, to find where each sentence of the paired ebook is read. It’s kept until you delete it on the audiobook’s page, or delete the audiobook or your account."
+msgid "If you have an audiobook transcribed, Folio keeps the transcript, every word with its time, to find where each sentence of the paired ebook is read. It’s kept until you delete it on the audiobook’s page, or delete the audiobook or your account. The sentences it finds are kept with their times until then, or until you unpair the two books or delete the ebook."
+msgstr "If you have an audiobook transcribed, Folio keeps the transcript, every word with its time, to find where each sentence of the paired ebook is read. It’s kept until you delete it on the audiobook’s page, or delete the audiobook or your account. The sentences it finds are kept with their times until then, or until you unpair the two books or delete the ebook."
 
 #: src/routes/privacy.tsx
 msgid "If you link single sign-on, on a server that offers it, Folio keeps the provider’s address, the id it gives your account and the email it shared, and when you linked it and last used it: never the provider’s tokens. Unlinking it, or deleting your account, removes them."
@@ -10462,6 +10462,10 @@ msgstr "The download is of an older version ({sha}). It still opens offline unti
 msgid "the e-reader keys you make, with the name you gave each, when it was made and last used, never the key itself. A key can list your own books and articles and download them as EPUB files, and sync your reading place with KOReader, until you revoke it, it goes 180 days unused, or you change your password or sign out everywhere;"
 msgstr "the e-reader keys you make, with the name you gave each, when it was made and last used, never the key itself. A key can list your own books and articles and download them as EPUB files, and sync your reading place with KOReader, until you revoke it, it goes 180 days unused, or you change your password or sign out everywhere;"
 
+#: src/client/features/book-details/page-notices.ts
+msgid "The ebook’s sentences were looked for in the transcript again."
+msgstr "The ebook’s sentences were looked for in the transcript again."
+
 #: src/client/features/account/account-messages.ts
 msgid "The email couldn’t be sent. Try again in a few minutes."
 msgstr "The email couldn’t be sent. Try again in a few minutes."
@@ -10694,6 +10698,10 @@ msgstr "the times of frequent requests, such as reads and changes through the AP
 #: src/client/features/book-details/AudiobookTranscript.tsx
 msgid "The transcript doesn’t match this ebook, so no sentence is marked. It may be another book, or another translation."
 msgstr "The transcript doesn’t match this ebook, so no sentence is marked. It may be another book, or another translation."
+
+#: src/client/features/book-details/page-notices.ts
+msgid "The transcript had already changed, so nothing was done. This is how it stands now."
+msgstr "The transcript had already changed, so nothing was done. This is how it stands now."
 
 #: src/client/features/book-details/AudiobookTranscript.tsx
 msgid "The transcription service asked to be paid."

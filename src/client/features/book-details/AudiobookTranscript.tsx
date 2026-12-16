@@ -2,16 +2,17 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { useRouter } from '@tanstack/react-router'
-import { type ReactNode, useEffect } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { Button, mutedText } from '~/client/features/account/ui'
+import { getTranscript } from '~/server/account-functions'
 import type { TranscribeProblem, TranscriptSource, TranscriptView } from '~/shared/audiobooks/transcript'
 import type { PrivateAudiobookPage } from '~/shared/content/private-book'
 import { formatNumber } from '~/shared/i18n/intl-format'
 import { SectionTitle } from './PrivateBookPage'
 
 /** How often a page left open asks how far the transcript got. */
-export const RELOAD_EVERY_MS = 15_000
+export const ASK_EVERY_MS = 15_000
 
 const link = 'font-semibold text-ink underline decoration-line underline-offset-4 transition hover:decoration-accent'
 const line = 'text-[16px] text-body'
@@ -72,7 +73,7 @@ function Act({
   variant = 'secondary',
   children,
 }: {
-  intent: 'transcript-stop' | 'transcript-resume' | 'transcript-delete' | 'rematch'
+  intent: 'transcript-stop' | 'transcript-resume' | 'transcript-delete' | 'transcript-match'
   variant?: 'primary' | 'secondary' | 'danger'
   children: ReactNode
 }) {
@@ -234,7 +235,7 @@ function Done({ transcript: { marks }, paired }: { transcript: Started; paired: 
       </p>
       <div className="flex flex-wrap gap-3">
         {paired && !marks && (
-          <Act intent="rematch">
+          <Act intent="transcript-match">
             <Trans>Match again</Trans>
           </Act>
         )}
@@ -244,17 +245,41 @@ function Done({ transcript: { marks }, paired }: { transcript: Started; paired: 
   )
 }
 
-/** Loads the page's data again every so often while something is under way, as long as the tab is in view. */
-function useReloading(on: boolean) {
+/** Whether something is under way that a page left open should show: the work, or the matching just after it. */
+const isMoving = (transcript: TranscriptView | null | undefined, paired: boolean) =>
+  transcript?.state === 'waiting' || (transcript?.state === 'done' && paired && !transcript.marks)
+
+/**
+ * The page's transcript, kept up to date while something is under way and the tab is in view. It asks for the transcript
+ * alone, and an answer that doesn't come changes nothing: loading the whole page again could put the offline or the
+ * error page in its place, over a restart of the server in the hours a book takes. Only once the work is over does the
+ * page load again, for the chapters it matched.
+ */
+function useTranscript(page: PrivateAudiobookPage): TranscriptView | null | undefined {
   const router = useRouter()
+  const [answer, setAnswer] = useState<{ of: PrivateAudiobookPage; transcript: TranscriptView } | null>(null)
+  const paired = page.ebook !== null
+  /** An answer is newer only than the page it was asked for. */
+  const transcript = answer?.of === page ? answer.transcript : page.transcript
+  const moving = isMoving(transcript, paired)
   useEffect(() => {
-    if (!on) return
+    if (!moving) return
+    let left = false
+    const ask = async () => {
+      const latest = await getTranscript({ data: { id: page.id } })
+      if (left || !latest) return
+      setAnswer({ of: page, transcript: latest })
+      if (!isMoving(latest, paired)) void router.invalidate()
+    }
     const timer = setInterval(() => {
-      /** Without a connection the loader would put the offline page in this one's place. */
-      if (document.visibilityState === 'visible' && navigator.onLine) void router.invalidate()
-    }, RELOAD_EVERY_MS)
-    return () => clearInterval(timer)
-  }, [on, router])
+      if (document.visibilityState === 'visible') ask().catch(() => {})
+    }, ASK_EVERY_MS)
+    return () => {
+      left = true
+      clearInterval(timer)
+    }
+  }, [moving, page, paired, router])
+  return transcript
 }
 
 /**
@@ -263,9 +288,8 @@ function useReloading(on: boolean) {
  */
 export function AudiobookTranscript({ page }: { page: PrivateAudiobookPage }) {
   const { t } = useLingui()
-  const { transcript } = page
+  const transcript = useTranscript(page)
   const paired = page.ebook !== null
-  useReloading(transcript?.state === 'waiting' || (transcript?.state === 'done' && paired && !transcript.marks))
   if (!transcript) return null
   return (
     <section

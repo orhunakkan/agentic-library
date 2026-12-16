@@ -6,6 +6,7 @@ import { alignAudiobook } from '~/server/audiobooks/align-place'
 import { addClips, matchOverlay } from '~/server/audiobooks/overlay'
 import { overlayClipsState } from '~/server/audiobooks/overlay-read'
 import { chapterMap, pairAudiobook, rematch, saveChapterMap, unpairAudiobook } from '~/server/audiobooks/pairing'
+import { postTranscript } from '~/server/audiobooks/transcript-form'
 import { workTranscripts } from '~/server/audiobooks/transcript-worker'
 import { deleteTranscript, startTranscript } from '~/server/audiobooks/transcripts'
 import { getConfig } from '~/server/config'
@@ -190,10 +191,13 @@ describe('marking a paired ebook from its audiobook’s transcript', () => {
     expect(await marksOf(cookie, ebookId, '1')).toEqual(FIRST)
   })
 
-  it('reads no marks of a deleted ebook, and drops them at the next pairing', async () => {
+  it('deletes the marks with the ebook, and marks another paired after it', async () => {
     const { userId, cookie, bookId, ebookId } = await marked()
     await deleteBook(db(), userId, ebookId)
     expect(await marksOf(cookie, ebookId, '1')).toBe('none')
+    /** The marks hold the ebook's own sentences, so they go with it. */
+    expect(await clips(bookId)).toEqual([])
+    expect(await counts(bookId)).toEqual({ matched: null, sentences: null })
     const again = await readyEbook(raw, userId, EBOOK)
     await pairAudiobook(db(), userId, bookId, again)
     expect(await marksOf(cookie, again, '1')).toEqual(FIRST)
@@ -256,6 +260,48 @@ describe('what a transcript never changes', () => {
     expect(await clips(bookId)).toEqual(before)
     await raw`update audio_transcripts set state = 'stopped' where book_id = ${bookId}`
     expect(await alignAudiobook(db(), userId, bookId, ebookId)).toBeNull()
+  })
+
+  it('keeps the marks of other audiobooks, and a narrated EPUB’s clips, when an ebook is deleted', async () => {
+    const { userId, bookId } = await marked()
+    await deleteBook(db(), userId, await readyEbook(raw, userId, EBOOK))
+    expect(await clips(bookId)).toHaveLength(6)
+    const narrated = await audibleAudiobook(raw, root, userId, SAID.length)
+    const ebookId = await readyEbook(raw, userId, EBOOK)
+    await addClips(db(), userId, narrated, 0, [{ text: 'Words.', file: 1, beginMs: 0, endMs: 1000 }])
+    await matchOverlay(db(), userId, narrated, ebookId)
+    await deleteBook(db(), userId, ebookId)
+    expect(await clips(narrated)).toHaveLength(1)
+  })
+
+  it('matches though the end of the transcript couldn’t be recorded', async () => {
+    const { userId, bookId } = await reader()
+    const ebookId = await readyEbook(raw, userId, EBOOK)
+    await pairAudiobook(db(), userId, bookId, ebookId)
+    expect(await startTranscript(db(), userId, bookId, 'server')).toBe('ok')
+    await raw`alter table audit_events add constraint no_ends check (event <> 'book.transcript_ended')`
+    try {
+      await workTranscripts(db())
+    } finally {
+      await raw`alter table audit_events drop constraint no_ends`
+    }
+    expect(await counts(bookId)).toEqual({ matched: 6, sentences: 7 })
+    expect(console.error).toHaveBeenCalled()
+  })
+
+  it('matches again from the transcript’s own form, keeping the reader’s matches of chapters it has no words of', async () => {
+    const { userId, bookId } = await reader()
+    const ebookId = await readyEbook(raw, userId, EBOOK)
+    hear([SAID[0] as string, ''])
+    await transcribed(userId, bookId)
+    const again = () => postTranscript(db(), { userId, ip: null }, bookId, 'transcript-match', new FormData())
+    expect(await again()).toBe('error=transcript-changed')
+    await pairAudiobook(db(), userId, bookId, ebookId)
+    await saveChapterMap(db(), userId, bookId, [1, 0])
+    await raw`delete from user_book_overlay_clips`
+    expect(await again()).toBe('status=transcript-matched')
+    expect(await clips(bookId)).toHaveLength(3)
+    expect((await chapterMap(db(), userId, bookId))?.map).toEqual([1, 0])
   })
 
   it('finishes the transcript though matching it fails', async () => {

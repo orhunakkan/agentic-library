@@ -70,6 +70,8 @@ describe('tokensOf', () => {
   it('keeps the vowel signs of a word in it, and drops the points Hebrew and Arabic are mostly written without', () => {
     expect(tokensOf('हिन्दी किताब')).toEqual(['हिन्दी', 'किताब'])
     expect(tokensOf('שָׁלוֹם كِتَابٌ')).toEqual(['שלום', 'كتاب'])
+    /** The maqaf joins two words, as a hyphen does. */
+    expect(tokensOf('בֵּית־סֵפֶר')).toEqual(['בית', 'ספר'])
   })
 
   it('finds none in marks alone', () => {

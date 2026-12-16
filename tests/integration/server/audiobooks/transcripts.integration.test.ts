@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, vi } from 'vitest'
 import { deleteKey, saveKey } from '~/server/api-keys'
+import { openCutter } from '~/server/audiobooks/pieces'
 import { postTranscript } from '~/server/audiobooks/transcript-form'
 import { wakeTranscripts, workTranscripts } from '~/server/audiobooks/transcript-worker'
 import {
@@ -35,6 +36,12 @@ import { WHISPER_ANSWER } from '../../../stubs/transcription'
 import { audibleAudiobook, MP3_MS, readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
 import { newReader, sessionCookie } from '../../../support/server/users'
+
+/** The real cutter, watched, so a test can see which files are opened and act while one is. */
+vi.mock('~/server/audiobooks/pieces', async (original) => {
+  const actual = await original<typeof import('~/server/audiobooks/pieces')>()
+  return { ...actual, openCutter: vi.fn(actual.openCutter) }
+})
 
 const db = () => getDb()
 const config = getConfig()
@@ -344,6 +351,34 @@ describe('working on transcripts', () => {
     ])
   })
 
+  it('sends nothing once the reader has stopped it, even when the next piece was being cut', async () => {
+    const { userId, bookId } = await reader()
+    await startTranscript(db(), userId, bookId, 'server')
+    const actual = await vi.importActual<typeof import('~/server/audiobooks/pieces')>('~/server/audiobooks/pieces')
+    vi.mocked(openCutter).mockImplementationOnce(async (path, type) => {
+      await stopTranscript(db(), userId, bookId)
+      return actual.openCutter(path, type)
+    })
+    await workTranscripts(db())
+    expect(server.seen).toEqual([])
+    expect(await job(bookId)).toMatchObject({ state: 'stopped' })
+  })
+
+  it('keeps a few files open, so readers who take turns don’t have theirs read again for each piece', async () => {
+    const first = await reader()
+    const second = await reader()
+    for (const { userId, bookId } of [first, second]) {
+      await startTranscript(db(), userId, bookId, 'server')
+      await raw`update audio_transcript_pieces set end_ms = 3000 where book_id = ${bookId}`
+      await raw`
+        insert into audio_transcript_pieces (book_id, seq, file_n, start_ms, end_ms)
+        values (${bookId}, 1, 1, 3000, 6000), (${bookId}, 2, 1, 6000, 10057)`
+    }
+    await workTranscripts(db())
+    expect(server.seen).toHaveLength(6)
+    expect(openCutter).toHaveBeenCalledTimes(2)
+  })
+
   it('hangs up when the audiobook is deleted', async () => {
     const { userId, bookId } = await reader()
     await startTranscript(db(), userId, bookId, 'server')
@@ -507,14 +542,14 @@ describe('stopping, resuming and deleting', () => {
   it('only stops what is under way, and only resumes what was stopped or failed', async () => {
     const { userId, bookId } = await reader()
     const { id: otherId } = await newReader(db())
-    expect(await stopTranscript(db(), userId, bookId)).toBe('missing')
-    expect(await resumeTranscript(db(), userId, bookId)).toBe('missing')
+    expect(await stopTranscript(db(), userId, bookId)).toBe('changed')
+    expect(await resumeTranscript(db(), userId, bookId)).toBe('changed')
     await startTranscript(db(), userId, bookId, 'server')
-    expect(await resumeTranscript(db(), userId, bookId)).toBe('missing')
+    expect(await resumeTranscript(db(), userId, bookId)).toBe('changed')
     for (const change of [stopTranscript, resumeTranscript, deleteTranscript])
       expect(await change(db(), otherId, bookId)).toBe('missing')
     expect(await stopTranscript(db(), userId, bookId)).toBe('ok')
-    expect(await stopTranscript(db(), userId, bookId)).toBe('missing')
+    expect(await stopTranscript(db(), userId, bookId)).toBe('changed')
     await workTranscripts(db())
     expect(server.seen).toEqual([])
     config.transcription = null
@@ -524,7 +559,7 @@ describe('stopping, resuming and deleting', () => {
     await workTranscripts(db())
     expect(await job(bookId)).toMatchObject({ state: 'done' })
     expect((await raw`select model from audio_transcripts`)[0]?.model).toBe('better')
-    expect(await resumeTranscript(db(), userId, bookId)).toBe('missing')
+    expect(await resumeTranscript(db(), userId, bookId)).toBe('changed')
   })
 
   it('counts a resume toward the day’s limit', async () => {
@@ -544,7 +579,7 @@ describe('stopping, resuming and deleting', () => {
     expect(await deleteTranscript(db(), userId, bookId)).toBe('ok')
     expect(await raw`select 1 from audio_transcript_pieces`).toHaveLength(0)
     expect(await raw`select 1 from user_book_overlay_clips`).toHaveLength(0)
-    expect(await deleteTranscript(db(), userId, bookId)).toBe('missing')
+    expect(await deleteTranscript(db(), userId, bookId)).toBe('changed')
   })
 
   it('lets one of two starts at once through', async () => {
@@ -598,13 +633,13 @@ describe('the audiobook page’s forms, without JavaScript', () => {
     expect(await post({ intent: 'transcribe', source: 'server' })).toBe('error=transcript-exists')
     expect(await post({ intent: 'transcript-stop' })).toBe('status=transcript-stopped')
     expect(await view()).toEqual({ state: 'stopped', ...begun })
-    expect(await post({ intent: 'transcript-stop' })).toBe('error=missing')
+    expect(await post({ intent: 'transcript-stop' })).toBe('error=transcript-changed')
     stopped.open()
     server.transcribe = () => ({ body: WHISPER_ANSWER })
     expect(await post({ intent: 'transcript-resume' })).toBe('status=transcribing')
     await vi.waitFor(async () => expect(await view()).toMatchObject({ state: 'done', done: 2 }), 5000)
     expect(await post({ intent: 'transcript-delete' })).toBe('status=transcript-deleted')
-    expect(await post({ intent: 'transcript-delete' })).toBe('error=missing')
+    expect(await post({ intent: 'transcript-delete' })).toBe('error=transcript-changed')
     expect(await view()).toEqual({ state: 'none', sources: ['server'] })
   })
 

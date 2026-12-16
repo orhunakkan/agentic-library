@@ -15,10 +15,11 @@ export type TranscribeProblem =
   | 'failed'
 
 /**
- * Why a transcript wasn't started or gone on with: no such audiobook or transcript, it has one already, it has the
- * timings of a narrated EPUB, it is too long, what would make it isn't set up, or the day's limit is reached.
+ * Why a transcript wasn't started, or anything done to it: no such audiobook, it has one already, it has the timings of
+ * a narrated EPUB, it is too long, what would make it isn't set up, the day's limit is reached, or it `changed`, so it
+ * isn't in the state the page showed, as when it was done just before the reader pressed Stop.
  */
-export type TranscriptRefusal = 'missing' | 'exists' | 'narrated' | 'too_long' | 'no_source' | 'limit'
+export type TranscriptRefusal = 'missing' | 'changed' | 'exists' | 'narrated' | 'too_long' | 'no_source' | 'limit'
 
 /** An audiobook's transcript as its page shows it, or what could make one. */
 export type TranscriptView =

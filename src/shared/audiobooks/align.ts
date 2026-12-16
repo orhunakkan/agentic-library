@@ -34,8 +34,11 @@ const MAX_CELLS = 4_000_000
 /** How many texts are split into tokens, or runs of tokens counted, between pauses. */
 const STEP = 5_000
 
-/** Accents, the points Hebrew and Arabic are mostly written without, and apostrophes. */
-const DROPPED = /[̀-֑ͯ-ׇً-ٰٟ'’ʼ]/g
+/**
+ * Accents, the points Hebrew and Arabic are mostly written without, and apostrophes. The marks among Hebrew's points
+ * that stand between words, such as the maqaf, aren't dropped, so they part words like any other punctuation.
+ */
+const DROPPED = /[\u0300-\u036f\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7\u064b-\u065f\u0670'’ʼ]/g
 const TOKEN = new RegExp(`${UNSPACED.source}|(?:(?!${UNSPACED.source})[\\p{L}\\p{N}\\p{M}])+`, 'gu')
 
 /**
@@ -98,9 +101,12 @@ async function pairs(lists: readonly (readonly number[])[], apart: number, pause
 }
 
 /** Where each number that occurs once in a list is, by the number; -1 for one that repeats. */
-function onlyPlaces(list: readonly number[]): Map<number, number> {
+async function onlyPlaces(list: readonly number[], pause: Pause): Promise<Map<number, number>> {
   const places = new Map<number, number>()
-  for (const [i, id] of list.entries()) places.set(id, places.has(id) ? -1 : i)
+  for (const [i, id] of list.entries()) {
+    if (i % (STEP * 10) === 0) await pause()
+    places.set(id, places.has(id) ? -1 : i)
+  }
   return places
 }
 
@@ -111,11 +117,12 @@ interface Anchor {
 }
 
 /** The longest chain of anchors, given in the book's order, that is in order in the transcript too. */
-function longestChain(anchors: readonly Anchor[]): Anchor[] {
+async function longestChain(anchors: readonly Anchor[], pause: Pause): Promise<Anchor[]> {
   /** For each length, the anchor ending a chain of it earliest in the transcript, and for each anchor the one before. */
   const ends: number[] = []
   const before = new Int32Array(anchors.length)
   for (const [i, { said }] of anchors.entries()) {
+    if (i % (STEP * 10) === 0) await pause()
     let low = 0
     let high = ends.length
     while (low < high) {
@@ -135,14 +142,16 @@ function longestChain(anchors: readonly Anchor[]): Anchor[] {
 async function anchorsOf(book: readonly number[], said: readonly number[], run: 4 | 8, pause: Pause) {
   let lists: readonly (readonly number[])[] = [book, said]
   for (let apart = 1; apart < run; apart *= 2) lists = await pairs(lists, apart, pause)
-  const [inBook, inSaid] = lists.map(onlyPlaces) as [Map<number, number>, Map<number, number>]
-  await pause()
+  const [bookRuns = [], saidRuns = []] = lists
+  const inBook = await onlyPlaces(bookRuns, pause)
+  const inSaid = await onlyPlaces(saidRuns, pause)
   const anchors: Anchor[] = []
-  for (const [id, place] of inBook) {
-    const other = inSaid.get(id) ?? -1
-    if (place >= 0 && other >= 0) anchors.push({ book: place, said: other })
+  for (const [place, id] of bookRuns.entries()) {
+    if (place % (STEP * 10) === 0) await pause()
+    const other = inBook.get(id) === place ? (inSaid.get(id) ?? -1) : -1
+    if (other >= 0) anchors.push({ book: place, said: other })
   }
-  return longestChain(anchors.sort((a, b) => a.book - b.book))
+  return longestChain(anchors, pause)
 }
 
 /** A stretch of the book's tokens and the transcript's, each from its start up to its end. */

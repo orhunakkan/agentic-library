@@ -21,6 +21,7 @@ const STATUSES = [
   'transcribing',
   'transcript-stopped',
   'transcript-deleted',
+  'transcript-matched',
 ] as const
 const ERRORS = [
   'invalid',
@@ -29,6 +30,7 @@ const ERRORS = [
   'missing',
   'not-ebook',
   'taken',
+  'transcript-changed',
   'transcript-exists',
   'transcript-narrated',
   'transcript-too-long',
@@ -73,6 +75,7 @@ const STATUS_MESSAGES: Record<NonNullable<BookSearch['status']>, MessageDescript
   transcribing: msg`Transcribing the audiobook. It goes on when you leave this page.`,
   'transcript-stopped': msg`Stopped. What is transcribed is kept, so you can continue later.`,
   'transcript-deleted': msg`Transcript deleted, with the sentence marks made from it.`,
+  'transcript-matched': msg`The ebook’s sentences were looked for in the transcript again.`,
 }
 
 const ERROR_MESSAGES: Record<NonNullable<BookSearch['error']>, MessageDescriptor> = {
@@ -82,6 +85,7 @@ const ERROR_MESSAGES: Record<NonNullable<BookSearch['error']>, MessageDescriptor
   missing: msg`That book wasn’t found. It may have been deleted already.`,
   'not-ebook': msg`That book can’t be paired. Choose one of your own ebooks that has finished importing, not an article.`,
   taken: msg`That ebook is already paired with another audiobook. Unpair it there first.`,
+  'transcript-changed': msg`The transcript had already changed, so nothing was done. This is how it stands now.`,
   'transcript-exists': msg`This audiobook already has a transcript. Delete it first to make another.`,
   'transcript-narrated': msg`This audiobook came with its own timings, so it needs no transcript.`,
   'transcript-too-long': msg`This audiobook is too long to transcribe. The most is 60 hours.`,

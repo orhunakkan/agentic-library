@@ -50,6 +50,7 @@ import { askPromptsState } from './ask-prompts/actions.ts'
 import { audiobooksOn } from './audiobooks/files.ts'
 import { type ClipsOf, overlayClipsState } from './audiobooks/overlay-read.ts'
 import { audioBytesUsed } from './audiobooks/store.ts'
+import { transcriptView } from './audiobooks/transcripts.ts'
 import { loginHref, readSessionToken, sessionForRequest } from './auth.ts'
 import { loadPrivateBookPage } from './book-details/page.ts'
 import { imageBytesUsed } from './book-images/store.ts'
@@ -353,6 +354,21 @@ export const getPrivateBookPage = createServerFn({ method: 'GET' })
       if (book.format === 'audio') return { ...book, ...common }
       return { ...book, ...common, koreader: await koreaderState(getDb(), session.userId, data.id) }
     },
+  )
+
+/**
+ * How far the transcript of one of the reader's audiobooks got, for its page to ask while it is open; null when there is
+ * none to show, or the reader is signed out.
+ */
+export const getTranscript = createServerFn({ method: 'GET' })
+  .validator((data: { id?: unknown }) => ({ id: typeof data?.id === 'string' ? data.id : '' }))
+  .handler(({ data }) =>
+    signedInRead(
+      getRequest(),
+      'audiobook transcript',
+      async ({ session, db }) => (isUuid(data.id) ? transcriptView(db, session.userId, data.id) : null),
+      { signedOut: null, unavailable: null },
+    ),
   )
 
 export const getMyShelf = createServerFn({ method: 'GET' }).handler(() =>

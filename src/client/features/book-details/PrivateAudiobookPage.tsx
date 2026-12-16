@@ -231,6 +231,9 @@ function YourFiles({ page }: { page: Page }) {
   )
 }
 
+/** The notice that a transcript was started, as `noticesFor` names it. */
+const TRANSCRIBING = 'private-audiobook-transcribing'
+
 /**
  * A private audiobook's page. Offline, opened from this device's copy, it keeps what plays from the device, Listen and
  * the chapters, and leaves out what needs the server: rating, reading status, shelves, pairing, the transcript, the
@@ -258,10 +261,12 @@ export function PrivateAudiobookPage({
   const { t } = useLingui()
   const hydrated = useMounted()
   const actions = useCoverActions(page)
+  /** The address still says the transcript was started when the page loads again once it is over. */
+  const current = notices.filter((n) => n.testId !== TRANSCRIBING || page.transcript?.state === 'waiting')
   return (
     <main id="main" className="page-wrap pt-7" style={{ paddingBottom: 'var(--player-h)' }}>
       <BackLink href={MY_BOOKS_HREF} label={t`My books`} />
-      {notices.map((n) => (
+      {current.map((n) => (
         <Notice key={n.testId} kind={n.kind} data-testid={n.testId}>
           {t(n.message)}
         </Notice>

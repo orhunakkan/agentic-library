@@ -123,21 +123,31 @@ async function underLease<T>(
   }
 }
 
-/** Keeps the file cut last open, as opening one reads its index and a job cuts hundreds of pieces from it in turn. */
+/** How many files stay open: readers take turns, so a few jobs each come back to their own. */
+const KEPT_OPEN = 3
+
+/**
+ * Keeps the files cut last open, as opening one reads its index and a job cuts hundreds of pieces from it. The one used
+ * longest ago is closed for another.
+ */
 function keptCutter() {
-  let open: { path: string; cutter: Cutter } | null = null
-  const close = async () => {
-    const last = open
-    open = null
-    await last?.cutter.close()
-  }
+  const open = new Map<string, Cutter>()
   return {
-    close,
+    close: async () => {
+      const cutters = [...open.values()]
+      open.clear()
+      await Promise.all(cutters.map((cutter) => cutter.close()))
+    },
     for: async (path: string, type: AudioFileType): Promise<Cutter> => {
-      if (open?.path === path) return open.cutter
-      await close()
-      const cutter = await openCutter(path, type)
-      open = { path, cutter }
+      const kept = open.get(path)
+      open.delete(path)
+      const [oldest] = open
+      if (!kept && oldest && open.size >= KEPT_OPEN) {
+        open.delete(oldest[0])
+        await oldest[1].close()
+      }
+      const cutter = kept ?? (await openCutter(path, type))
+      open.set(path, cutter)
       return cutter
     },
   }
@@ -208,6 +218,8 @@ async function takeTurn(db: Pool, job: Job, root: string, cutters: KeptCutter, s
   if (!target) return { problem: 'no_key', retry: false }
   const ready = await cutPieces(cutters, root, job, pieces, target.timed)
   if (!Array.isArray(ready)) return ready.ok ? 'stored' : ready
+  /** Asked once more, as the next renewal may be half a minute off: nothing is sent that the reader has stopped. */
+  if (!(await db`select 1 from audio_transcripts where ${ownJob(db, job)}`).length) return 'cut short'
   const sendAll = (key: string | null) =>
     Promise.all(
       ready.map(async ({ seq, ...piece }) => {
@@ -235,8 +247,13 @@ async function end(db: Db, job: Job, outcome: 'done' | 'failed', problem: Transc
       finished_at = now()
     where ${ownJob(db, job)} returning 1`
   if (!ended.length) return false
-  /** Not in one transaction: the event locks the reader's row, which stopping a transcript locks first. */
-  await recordEnd(db, job.userId, job.bookId, outcome, problem)
+  /**
+   * Not in one transaction: the event locks the reader's row, which stopping a transcript locks first. The job has ended
+   * either way, so failing to record it keeps nothing after it from being done.
+   */
+  await recordEnd(db, job.userId, job.bookId, outcome, problem).catch((error: unknown) =>
+    logError('transcript end', error),
+  )
   return true
 }
 

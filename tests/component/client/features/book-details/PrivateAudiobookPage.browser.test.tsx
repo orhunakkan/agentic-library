@@ -1,7 +1,7 @@
 import '~/client/styles/app.css'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { RELOAD_EVERY_MS } from '~/client/features/book-details/AudiobookTranscript'
+import { ASK_EVERY_MS } from '~/client/features/book-details/AudiobookTranscript'
 import { writeEpisode } from '~/client/features/player/position-store'
 import { Route } from '~/routes/account/books/$id/index'
 import type { TranscriptView } from '~/shared/audiobooks/transcript'
@@ -23,6 +23,7 @@ import { accented, settleCovers } from '../../../../support/client/text-states'
 /** The page's loader and the shelf picker's list are server functions; the page's POST is server code too. */
 const server = vi.hoisted(() => ({
   getPrivateBookPage: vi.fn<() => Promise<unknown>>(),
+  getTranscript: vi.fn<() => Promise<unknown>>(),
   getShelves: vi.fn<() => Promise<ShelvesState>>(),
 }))
 vi.mock('~/server/account-functions', () => server)
@@ -609,7 +610,7 @@ describe('the private audiobook page’s transcript', () => {
   it('offers to match again when the marks weren’t made', async () => {
     await open({ ...PART, state: 'done' })
     await expect.element(region.getByText(/sentences aren’t marked yet/)).toBeVisible()
-    expect(posts('Match again')).toEqual({ intent: 'rematch' })
+    expect(posts('Match again')).toEqual({ intent: 'transcript-match' })
   })
 
   it('leaves the section out of an audiobook with timings of its own', async () => {
@@ -618,25 +619,37 @@ describe('the private audiobook page’s transcript', () => {
     expect(region.query()).toBeNull()
   })
 
-  it('reloads while one is under way and the tab is in view, and not once it is done', async () => {
-    /** Only the interval is faked: everything else on the page keeps its real clock. */
+  /** Takes over the clock that asks how far the transcript got, and no other, and answers what moves it on. */
+  function askingClock() {
     const real = globalThis.setInterval
     let tick = () => {}
     vi.spyOn(globalThis, 'setInterval').mockImplementation(((run: () => void, ms?: number) => {
-      if (ms !== RELOAD_EVERY_MS) return real(run, ms)
+      if (ms !== ASK_EVERY_MS) return real(run, ms)
       tick = run
       return 0
     }) as typeof setInterval)
+    return () => tick()
+  }
+
+  it('asks how far it got while the tab is in view, and loads the page again once it is done', async () => {
+    const tick = askingClock()
     await open(PART)
     await expect.element(region.getByText('Transcribed 34 of 120 parts')).toBeVisible()
     const loads = server.getPrivateBookPage.mock.calls.length
     const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    server.getTranscript.mockResolvedValue({ ...PART, done: 35 })
     tick()
-    expect(server.getPrivateBookPage).toHaveBeenCalledTimes(loads)
+    expect(server.getTranscript).not.toHaveBeenCalled()
     visibility.mockReturnValue('visible')
+    tick()
+    await expect.element(region.getByText('Transcribed 35 of 120 parts')).toBeVisible()
+    expect(server.getPrivateBookPage).toHaveBeenCalledTimes(loads)
+
+    const done: TranscriptView = { ...PART, state: 'done', done: 120, marks: { matched: 1, sentences: 1 } }
+    server.getTranscript.mockResolvedValue(done)
     server.getPrivateBookPage.mockResolvedValue({
       format: 'audio',
-      page: withTranscript({ ...PART, state: 'done', done: 120, marks: { matched: 1, sentences: 1 } }),
+      page: withTranscript(done),
       rating: READY,
       status: STATUS,
       journal: { state: 'ready', note: null, entries: [], total: 0 },
@@ -646,13 +659,39 @@ describe('the private audiobook page’s transcript', () => {
     expect(server.getPrivateBookPage).toHaveBeenCalledTimes(loads + 1)
   })
 
+  it('keeps the page, and goes on asking, when asking fails', async () => {
+    const tick = askingClock()
+    await open(PART)
+    await expect.element(region.getByText('Transcribed 34 of 120 parts')).toBeVisible()
+    const title = page.getByRole('textbox', { name: 'Title', exact: true })
+    await userEvent.fill(title, 'Half-written')
+    server.getTranscript.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    tick()
+    server.getTranscript.mockResolvedValue({ ...PART, done: 36 })
+    await expect.poll(() => server.getTranscript.mock.results.length).toBe(1)
+    tick()
+    await expect.element(region.getByText('Transcribed 36 of 120 parts')).toBeVisible()
+    await expect.element(title).toHaveValue('Half-written')
+  })
+
+  it('stops saying that it is transcribing once it isn’t', async () => {
+    await open({ ...PART, state: 'done', marks: { matched: 1, sentences: 2 } }, true, '?status=transcribing')
+    await expect.element(region).toBeVisible()
+    expect(main.getByText(/It goes on when you leave this page/).query()).toBeNull()
+  })
+
   it.each([
     ['?status=transcribing', 'status', 'Transcribing the audiobook. It goes on when you leave this page.'],
     ['?status=transcript-stopped', 'status', 'Stopped. What is transcribed is kept, so you can continue later.'],
     ['?status=transcript-deleted', 'status', 'Transcript deleted, with the sentence marks made from it.'],
+    [
+      '?error=transcript-changed',
+      'alert',
+      'The transcript had already changed, so nothing was done. This is how it stands now.',
+    ],
     ['?error=transcript-limit', 'alert', 'You’ve started as many transcripts as a day allows. Try again tomorrow.'],
   ] as const)('says what came of a form: %s', async (query, role, text) => {
-    await open(null, true, query)
+    await open(PART, true, query)
     await expect.element(main.getByRole(role).first()).toHaveTextContent(text)
   })
 

@@ -181,7 +181,11 @@ export function readWords(value: unknown, stretch: Stretch): TimedWord[] | 'no_t
   const { text } = value
   if (typeof text !== 'string' && !Array.isArray(value.words) && !Array.isArray(value.segments)) return null
   const said = typeof text === 'string' ? text : ''
-  if (!stretch.timed) return placed(spread(said, 0, (stretch.cutToMs - stretch.cutFromMs) / 1000), stretch)
+  if (!stretch.timed) {
+    /** Over the piece's own stretch: the cut begins up to a frame before it, where the first word would be dropped. */
+    const { startMs, endMs } = stretch
+    return placed(spread(said, 0, (endMs - startMs) / 1000), { ...stretch, cutFromMs: startMs, cutToMs: endMs })
+  }
   const words = heardIn(value.words, true)
   const heard = words.length ? words : joined(heardInSegments(value.segments))
   return said.trim() && !heard.length ? 'no_times' : placed(heard, stretch)

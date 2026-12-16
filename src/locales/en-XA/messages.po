@@ -5506,7 +5506,7 @@ msgid "If you get a Folio email address on Articles, mail sent to it passes thro
 msgstr ""
 
 #: src/routes/privacy.tsx
-msgid "If you have an audiobook transcribed, Folio keeps the transcript, every word with its time, to find where each sentence of the paired ebook is read. It’s kept until you delete it on the audiobook’s page, or delete the audiobook or your account."
+msgid "If you have an audiobook transcribed, Folio keeps the transcript, every word with its time, to find where each sentence of the paired ebook is read. It’s kept until you delete it on the audiobook’s page, or delete the audiobook or your account. The sentences it finds are kept with their times until then, or until you unpair the two books or delete the ebook."
 msgstr ""
 
 #: src/routes/privacy.tsx
@@ -10462,6 +10462,10 @@ msgstr ""
 msgid "the e-reader keys you make, with the name you gave each, when it was made and last used, never the key itself. A key can list your own books and articles and download them as EPUB files, and sync your reading place with KOReader, until you revoke it, it goes 180 days unused, or you change your password or sign out everywhere;"
 msgstr ""
 
+#: src/client/features/book-details/page-notices.ts
+msgid "The ebook’s sentences were looked for in the transcript again."
+msgstr ""
+
 #: src/client/features/account/account-messages.ts
 msgid "The email couldn’t be sent. Try again in a few minutes."
 msgstr ""
@@ -10693,6 +10697,10 @@ msgstr ""
 
 #: src/client/features/book-details/AudiobookTranscript.tsx
 msgid "The transcript doesn’t match this ebook, so no sentence is marked. It may be another book, or another translation."
+msgstr ""
+
+#: src/client/features/book-details/page-notices.ts
+msgid "The transcript had already changed, so nothing was done. This is how it stands now."
 msgstr ""
 
 #: src/client/features/book-details/AudiobookTranscript.tsx

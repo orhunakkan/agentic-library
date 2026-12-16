@@ -16,7 +16,8 @@ interface Box {
   end: number
 }
 
-async function boxes(read: ReadRange, start: number, end: number, budget: { left: number }): Promise<Box[]> {
+/** The boxes from `start` up to `end`, as far as they make sense; each one found takes one of `budget`. */
+export async function boxes(read: ReadRange, start: number, end: number, budget: { left: number }): Promise<Box[]> {
   const found: Box[] = []
   let at = start
   while (at + 8 <= end && budget.left-- > 0) {

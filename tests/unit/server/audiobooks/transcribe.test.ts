@@ -134,6 +134,14 @@ describe('readWords', () => {
     ])
   })
 
+  it('keeps every word of an answer without times, though the piece was cut a frame early', () => {
+    const stretch: Stretch = { startMs: 20_000, endMs: 40_000, cutFromMs: 19_955, cutToMs: 40_000, timed: false }
+    const text = `I ${'remember '.repeat(66)}`
+    const words = readWords({ text }, stretch)
+    expect(words).toHaveLength(67)
+    expect(Array.isArray(words) && words[0]).toMatchObject({ text: 'I', startMs: 20_000 })
+  })
+
   it('says when a server that should give times gave only text', () => {
     expect(readWords({ text: 'Once upon a time.' }, WHOLE)).toBe('no_times')
     expect(readWords({ text: 'Once upon a time.', segments: [{ text: 'Once' }] }, WHOLE)).toBe('no_times')

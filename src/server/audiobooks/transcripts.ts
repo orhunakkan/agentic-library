@@ -111,14 +111,14 @@ export async function recordEnd(
   await recordEvent(db, 'book.transcript_ended', { userId, detail })
 }
 
-/** Stops the transcript of the reader's audiobook, keeping what is done; 'missing' when none is under way. */
-export function stopTranscript(pool: Pool, userId: number, bookId: string): Promise<'ok' | 'missing'> {
+/** Stops the transcript of the reader's audiobook, keeping what is done; 'changed' when none is under way. */
+export function stopTranscript(pool: Pool, userId: number, bookId: string): Promise<'ok' | 'missing' | 'changed'> {
   return pool.begin(async (tx) => {
     if (!(await lockedAudiobook(tx, userId, bookId))) return 'missing'
     const stopped = await tx`
       update audio_transcripts set state = 'stopped', problem = null, lease = null, leased_until = null
       where book_id = ${bookId} and state = 'waiting' returning 1`
-    if (!stopped.length) return 'missing'
+    if (!stopped.length) return 'changed'
     await recordEnd(tx, userId, bookId, 'stopped')
     return 'ok'
   })
@@ -138,7 +138,7 @@ export function resumeTranscript(
     if (!(await lockedAudiobook(tx, userId, bookId))) return 'missing'
     const [transcript] = await tx<{ source: TranscriptSource }[]>`
       select source from audio_transcripts where book_id = ${bookId} and state in ('stopped', 'failed')`
-    if (!transcript) return 'missing'
+    if (!transcript) return 'changed'
     const target = await targetFor(tx, userId, transcript.source)
     if (!target) return 'no_source'
     if (await refusedByLimit(tx, userId)) return 'limit'
@@ -154,12 +154,12 @@ export function resumeTranscript(
   })
 }
 
-/** Deletes the transcript of the reader's audiobook and the marks made from it; 'missing' when it has none. */
-export function deleteTranscript(pool: Pool, userId: number, bookId: string): Promise<'ok' | 'missing'> {
+/** Deletes the transcript of the reader's audiobook and the marks made from it; 'changed' when it has none. */
+export function deleteTranscript(pool: Pool, userId: number, bookId: string): Promise<'ok' | 'missing' | 'changed'> {
   return pool.begin(async (tx) => {
     if (!(await lockedAudiobook(tx, userId, bookId))) return 'missing'
     const deleted = await tx`delete from audio_transcripts where book_id = ${bookId} returning 1`
-    if (!deleted.length) return 'missing'
+    if (!deleted.length) return 'changed'
     await tx`delete from user_book_overlay_clips where book_id = ${bookId} and aligned`
     return 'ok'
   })
