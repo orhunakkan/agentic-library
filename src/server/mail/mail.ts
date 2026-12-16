@@ -19,7 +19,7 @@ export async function isMarkedBounced(db: Db, email: string): Promise<boolean> {
 }
 
 /**
- * Work that sends mail after the answer has gone, so the answer never waits for it. A failure is logged under
+ * Work done after the answer has gone, such as sending mail, so the answer never waits for it. A failure is logged under
  * `label`, and `settled` waits for the work still running, for a test to see what it did.
  */
 export function afterAnswer(label: string) {

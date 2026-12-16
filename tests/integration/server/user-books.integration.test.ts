@@ -141,6 +141,26 @@ describe('importing', () => {
     expect((await loadReaderBook(db(), user.id, start.id, 'one', 0))?.pageWords).toEqual([null])
   })
 
+  it('leaves an article waiting for a summary only when its reader has the setting on, and a book never', async () => {
+    const finished = async (userId: number, article?: { url: string }) => {
+      const start = await startImport(db(), userId, { ...META, chapterCount: 1 }, new Date(), DEFAULT_LIMITS, article)
+      if (!start.ok) throw new Error('could not start')
+      await storeChapter(db(), userId, start.id, 0, { title: 'One', pages: ['<p>one</p>'] }, DEFAULT_LIMITS)
+      expect(await finishImport(db(), userId, start.id, null)).toBe('ok')
+      const [row] = await raw<{ summary_state: string | null; summary_leased_until: Date | null }[]>`
+        select summary_state, summary_leased_until from user_books where id = ${start.id}`
+      return row
+    }
+    const user = await newUser('saver')
+    expect(await finished(user.id, { url: 'https://a.test/off' })).toMatchObject({ summary_state: null })
+    await raw`update users set summarise_articles = true where id = ${user.id}`
+    expect(await finished(user.id, { url: 'https://a.test/on' })).toEqual({
+      summary_state: 'pending',
+      summary_leased_until: null,
+    })
+    expect(await finished(user.id)).toMatchObject({ summary_state: null })
+  })
+
   it('stores the series and number a start carries, and lists them with the book', async () => {
     const user = await newUser('reader')
     const details = { ...NO_DETAILS, series: 'The Expanse', seriesNumber: 2 }

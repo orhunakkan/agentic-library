@@ -25,6 +25,8 @@ export const AUDIT_EVENTS = [
   'book.downloaded',
   'book.imported',
   'article.saved',
+  'article.summarised',
+  'article.summary_changed',
   'book.deleted',
   'book.searched',
   'book.removed',

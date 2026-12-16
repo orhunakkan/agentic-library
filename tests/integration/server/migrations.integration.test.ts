@@ -950,6 +950,21 @@ describe('migrations', () => {
     expect((await ratings()).at(-1)).toMatchObject({ book_slug: 'book-6', stars: 5, half_stars: null })
   })
 
+  it('keep article summaries off for the previous release’s users, and its articles with nothing to show or do', async () => {
+    await migrateBefore('0084')
+    const userId = await newMember('saver')
+    await sql`
+      insert into user_books (user_id, title, author, language, chapter_count, status, ready_at, article_url)
+      values (${userId}, 'A long read', 'a.test', 'en', 1, 'ready', now(), 'https://a.test/')`
+    await migrate({ url: databaseUrl })
+    expect(await sql`select summarise_articles from users`).toEqual([{ summarise_articles: false }])
+    expect(
+      await sql`select summary, summary_model, suggested_shelves, summary_state, summary_leased_until from user_books`,
+    ).toEqual([
+      { summary: null, summary_model: null, suggested_shelves: [], summary_state: null, summary_leased_until: null },
+    ])
+  })
+
   it('roll a failing file back completely', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'migrations-'))
     try {

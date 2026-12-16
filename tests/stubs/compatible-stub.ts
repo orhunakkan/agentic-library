@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { AddressInfo } from 'node:net'
 import {
   isXrayPrompt,
+  NOTE_SCHEMAS,
   type NoteKind,
   noteAnswer,
   noteKind,
@@ -257,7 +258,7 @@ function noteProblem(chat: Body, kind: NoteKind, text: string): string | null {
     return text.includes('follows this JSON schema') ? null : 'stub: no schema in prompt'
   if (chat.model === STUB_ENDPOINT_BEHAVIOURS.objectOnly)
     return 'response_format json_schema is not supported by this model'
-  const named = format?.json_schema?.name === (kind === 'read' ? 'page_text' : 'note_cards')
+  const named = format?.json_schema?.name === NOTE_SCHEMAS[kind]
   return format?.type === 'json_schema' && format.json_schema?.strict === true && named ? null : 'stub: no JSON schema'
 }
 

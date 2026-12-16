@@ -4,6 +4,7 @@ import type { Db, Pool } from './db.ts'
 import {
   API_KEY_LIMIT,
   ARTICLE_SAVE_LIMIT,
+  ARTICLE_SUMMARY_LIMIT,
   ASK_LIMIT,
   BOOK_DOWNLOAD_LIMIT,
   charactersRetryAt,
@@ -35,6 +36,7 @@ const EVENT_QUOTAS = {
   ask: { limit: ASK_LIMIT, events: ['book.asked'] },
   xray: { limit: XRAY_LIMIT, events: ['book.xray_built'] },
   'note-ai': { limit: NOTE_AI_LIMIT, events: ['note.ai_used'] },
+  'article-summary': { limit: ARTICLE_SUMMARY_LIMIT, events: ['article.summarised'] },
   'word-lookup': { limit: WORD_LOOKUP_LIMIT, events: ['word.looked_up'] },
   translate: { limit: TRANSLATE_LIMIT, events: ['word.translated'] },
   'book-lookup': { limit: LOOKUP_LIMIT, events: ['book.looked_up'] },

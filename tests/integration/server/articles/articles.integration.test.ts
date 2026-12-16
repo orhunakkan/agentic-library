@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { afterAll, beforeAll, beforeEach, describe, expect, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, vi } from 'vitest'
 import { privateBookSlug, refFor } from '~/shared/content/book-slug'
 import { privateBookHref } from '~/shared/content/private-book'
 import { it, raw } from '../../../support/server/db-test'
@@ -11,6 +11,7 @@ vi.mock('~/server/db', async (importOriginal) => {
 })
 
 import { readAccount } from '~/server/account-data/store'
+import { saveEndpoint } from '~/server/ai-endpoint/store'
 import {
   articlesState,
   handleArticleFetch,
@@ -21,12 +22,14 @@ import {
 import type { ResolvedAddress } from '~/server/articles/address-guard'
 import { enter, IN_FLIGHT_MAX, resetPacing } from '~/server/articles/pacing'
 import { find, hold, PENDING_TTL_MS } from '~/server/articles/pending'
+import { summariesSettled } from '~/server/articles/summary'
 import type { WebFetchOptions } from '~/server/articles/web-fetch'
 import { handleChapter, handleFinish, handleNewBook } from '~/server/book-actions'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { ARTICLE_FETCH_LIMIT, ARTICLE_PICTURE_LIMIT, ARTICLE_SAVE_LIMIT, IMPORT_LIMIT } from '~/server/rate-limit'
 import { finishBook, getStatus, setStatus } from '~/server/reading-status/store'
+import { createShelf, listShelves } from '~/server/shelves/store'
 import {
   countedArticles,
   countedBooks,
@@ -39,8 +42,11 @@ import {
   startImport,
   storeChapter,
 } from '~/server/user-books'
+import { setAiModel } from '~/server/users'
 import { NO_DETAILS } from '~/shared/import/details'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
+import { MAX_SHELF_BOOKS_PER_USER, MAX_SHELVES_PER_USER } from '~/shared/shelves/shelves'
+import { type CompatibleStub, STUB_ENDPOINT_BEHAVIOURS, startCompatibleStub } from '../../../stubs/compatible-stub'
 import { fillPace } from '../../../support/server/pace'
 import { signedInReader } from '../../../support/server/users'
 
@@ -545,17 +551,17 @@ describe('reads and bookkeeping', () => {
   })
 })
 
-describe('POST /account/articles (Delete)', () => {
-  const form = (cookie: string | null, fields: Record<string, string>, headers: Record<string, string> = {}) =>
-    handleArticlesForm(
-      new Request(`${origin}/account/articles`, {
-        method: 'POST',
-        headers: { origin, ...(cookie ? { cookie } : {}), ...headers },
-        body: new URLSearchParams(fields),
-      }),
-    )
-  const where = (response: Response) => [response.status, response.headers.get('location')]
+const form = (cookie: string | null, fields: Record<string, string>, headers: Record<string, string> = {}) =>
+  handleArticlesForm(
+    new Request(`${origin}/account/articles`, {
+      method: 'POST',
+      headers: { origin, ...(cookie ? { cookie } : {}), ...headers },
+      body: new URLSearchParams(fields),
+    }),
+  )
+const where = (response: Response) => [response.status, response.headers.get('location')]
 
+describe('POST /account/articles (Delete)', () => {
   it('deletes the reader’s article and goes back to the list', async () => {
     const { user, cookie } = await signedIn()
     const id = await saved(cookie)
@@ -667,5 +673,227 @@ describe('POST /account/articles (Delete)', () => {
         throw new Error('down')
       })
     expect(where(await form(cookie, { intent: 'delete', id }))).toEqual([303, '/account/articles?error=unavailable'])
+  })
+})
+
+describe('article summaries', () => {
+  let stub: CompatibleStub
+  const config = getConfig()
+
+  beforeAll(async () => {
+    stub = await startCompatibleStub()
+  })
+  beforeEach(() => {
+    config.aiEndpointPrivate = true
+  })
+  afterEach(async () => {
+    await summariesSettled()
+    config.aiEndpointPrivate = false
+  })
+  afterAll(async () => {
+    await stub.close()
+  })
+
+  const listed = (status: string, view = '') => [303, `/account/articles?${view}${status}`]
+
+  /** A signed-in reader whose Ask model is their own endpoint's, which the stub is. */
+  async function withEndpoint(model = 'stub-llama') {
+    const reader = await signedIn()
+    await saveEndpoint(db(), reader.user.id, { baseUrl: stub.base, model, contextTokens: 32_000 })
+    await setAiModel(db(), reader.user.id, 'compatible')
+    return reader
+  }
+
+  const rowOf = async (id: string) =>
+    (
+      await raw<{ summary: string | null; summary_state: string | null; suggested_shelves: string[] }[]>`
+        select summary, summary_state, suggested_shelves from user_books where id = ${id}`
+    )[0]
+  const suggest = (id: string, shelves: string[]) =>
+    raw`update user_books set suggested_shelves = ${shelves}::text[] where id = ${id}`
+  const shelvesOf = async (userId: number) =>
+    (await listShelves(db(), userId)).map((shelf) => [shelf.name, shelf.books.map((book) => book.userBookId)])
+  const changes = (userId: number) => raw<{ detail: unknown }[]>`
+    select detail from audit_events where event = 'article.summary_changed' and user_id = ${userId} order by id`
+
+  it('sends nothing to the reader’s model while the setting is off, as it is until they turn it on', async () => {
+    const { cookie } = await withEndpoint()
+    const from = stub.seen.length
+    const id = await saved(cookie)
+    await articlesState(get(cookie))
+    await summariesSettled()
+    expect(stub.seen).toHaveLength(from)
+    expect(await rowOf(id)).toEqual({ summary: null, summary_state: null, suggested_shelves: [] })
+  })
+
+  it('summarises each article saved once the setting is on, and records each change of it once', async () => {
+    const { user, cookie } = await withEndpoint()
+    expect(where(await form(cookie, { intent: 'summary-on' }))).toEqual(listed('status=summary-on'))
+    await form(cookie, { intent: 'summary-on' })
+    const id = await saved(cookie)
+    await summariesSettled()
+    expect(await rowOf(id)).toEqual({
+      summary: 'Stub summary of “A long read”.',
+      summary_state: null,
+      suggested_shelves: ['Stub shelf'],
+    })
+    expect(where(await form(cookie, { intent: 'summary-off', view: 'archive' }))).toEqual(
+      listed('status=summary-off', 'view=archive&'),
+    )
+    const from = stub.seen.length
+    await saved(cookie, 'http://news.test/article?later')
+    await summariesSettled()
+    expect(stub.seen).toHaveLength(from)
+    expect((await changes(user.id)).map((row) => row.detail)).toEqual([{ on: true }, { on: false }])
+  })
+
+  it('can’t be turned on with neither a key nor an endpoint', async () => {
+    const { user, cookie } = await signedIn()
+    expect(where(await form(cookie, { intent: 'summary-on' }))).toEqual(listed('error=no_key'))
+    expect(await raw`select summarise_articles as on from users where id = ${user.id}`).toEqual([{ on: false }])
+    expect(await changes(user.id)).toEqual([])
+  })
+
+  it('stops waiting for the summaries not yet begun when it is turned off, and leaves one being written', async () => {
+    const { cookie } = await withEndpoint()
+    await form(cookie, { intent: 'summary-on' })
+    const [waiting, lost, writing] = [
+      await saved(cookie, 'http://news.test/article?1'),
+      await saved(cookie, 'http://news.test/article?2'),
+      await saved(cookie, 'http://news.test/article?3'),
+    ]
+    await summariesSettled()
+    await raw`update user_books set summary = null, summary_state = 'pending'`
+    await raw`update user_books set summary_leased_until = now() - interval '1 second' where id = ${lost}`
+    await raw`update user_books set summary_leased_until = now() + interval '1 minute' where id = ${writing}`
+    await form(cookie, { intent: 'summary-off' })
+    expect((await rowOf(waiting))?.summary_state).toBeNull()
+    expect((await rowOf(lost))?.summary_state).toBeNull()
+    expect((await rowOf(writing))?.summary_state).toBe('pending')
+  })
+
+  it('takes up the summaries a restart lost when the page is opened, and no one else’s', async () => {
+    const { cookie } = await withEndpoint()
+    const other = await withEndpoint()
+    const mine = await saved(cookie)
+    const held = await saved(cookie, 'http://news.test/article?held')
+    const theirs = await saved(other.cookie)
+    await raw`update user_books set summary_state = 'pending'`
+    await raw`update user_books set summary_leased_until = now() - interval '1 second' where id = ${mine}`
+    await raw`update user_books set summary_leased_until = now() + interval '1 minute' where id = ${held}`
+    await articlesState(get(cookie))
+    await summariesSettled()
+    expect(await rowOf(mine)).toMatchObject({ summary: 'Stub summary of “A long read”.', summary_state: null })
+    expect(await rowOf(held)).toMatchObject({ summary: null, summary_state: 'pending' })
+    expect(await rowOf(theirs)).toMatchObject({ summary: null, summary_state: 'pending' })
+  })
+
+  it('summarises one article by hand, also with the setting off and after a failure', async () => {
+    const { cookie } = await withEndpoint()
+    const id = await saved(cookie)
+    for (const state of [null, 'failed', 'no_key', 'limited']) {
+      await raw`update user_books set summary = null, summary_state = ${state} where id = ${id}`
+      expect(where(await form(cookie, { intent: 'summarise', id }))).toEqual(listed('status=summarising'))
+      await summariesSettled()
+      expect(await rowOf(id)).toMatchObject({ summary: 'Stub summary of “A long read”.', summary_state: null })
+    }
+  })
+
+  it('calls once for a button pressed twice: while the summary is being written, and once it is there', async () => {
+    const { cookie } = await withEndpoint()
+    const id = await saved(cookie)
+    const from = stub.seen.length
+    await Promise.all([form(cookie, { intent: 'summarise', id }), form(cookie, { intent: 'summarise', id })])
+    await summariesSettled()
+    expect(where(await form(cookie, { intent: 'summarise', id }))).toEqual(listed('status=summarising'))
+    await summariesSettled()
+    expect(stub.seen).toHaveLength(from + 1)
+  })
+
+  it('says failed when the reader’s model can’t be reached', async () => {
+    const { cookie } = await withEndpoint(STUB_ENDPOINT_BEHAVIOURS.down)
+    const id = await saved(cookie)
+    await form(cookie, { intent: 'summarise', id })
+    await summariesSettled()
+    expect(await rowOf(id)).toMatchObject({ summary: null, summary_state: 'failed' })
+  })
+
+  it('puts the article on a shelf the reader has, or on a new one, only when pressed, and takes each off the list', async () => {
+    const { user, cookie } = await signedIn()
+    const id = await saved(cookie)
+    await createShelf(db(), user.id, { name: 'History', key: 'history' }, null)
+    await suggest(id, ['history', 'Trade'])
+    expect(await shelvesOf(user.id)).toEqual([['History', []]])
+    expect(where(await form(cookie, { intent: 'shelve', id, shelf: 'history' }))).toEqual(listed('status=shelved'))
+    expect(await shelvesOf(user.id)).toEqual([['History', [id]]])
+    expect((await rowOf(id))?.suggested_shelves).toEqual(['Trade'])
+    await form(cookie, { intent: 'shelve', id, shelf: 'Trade' })
+    expect((await shelvesOf(user.id)).sort()).toEqual([
+      ['History', [id]],
+      ['Trade', [id]],
+    ])
+    expect((await rowOf(id))?.suggested_shelves).toEqual([])
+  })
+
+  it('refuses a shelf that isn’t suggested for the article', async () => {
+    const { user, cookie } = await signedIn()
+    const id = await saved(cookie)
+    await suggest(id, ['Trade'])
+    const refused = listed('error=not-suggested')
+    expect(where(await form(cookie, { intent: 'shelve', id, shelf: 'Secrets' }))).toEqual(refused)
+    expect(where(await form(cookie, { intent: 'shelve', id }))).toEqual(refused)
+    expect(await shelvesOf(user.id)).toEqual([])
+  })
+
+  it('only drops the suggestion when the shelf is a smart one by now', async () => {
+    const { user, cookie } = await signedIn()
+    const id = await saved(cookie)
+    await suggest(id, ['Trade', 'History'])
+    await createShelf(db(), user.id, { name: 'trade', key: 'trade' }, null, {})
+    expect(where(await form(cookie, { intent: 'shelve', id, shelf: 'Trade' }))).toEqual(listed('error=smart-shelf'))
+    expect(await shelvesOf(user.id)).toEqual([['trade', []]])
+    expect((await rowOf(id))?.suggested_shelves).toEqual(['History'])
+  })
+
+  it('keeps the suggestion when the reader has no room for another shelf, or another book on one', async () => {
+    const { user, cookie } = await signedIn()
+    const id = await saved(cookie)
+    await suggest(id, ['Trade', 'shelf 1'])
+    await raw`
+      insert into shelves (user_id, name, name_key)
+      select ${user.id}, 'Shelf ' || n, 'shelf ' || n from generate_series(1, ${MAX_SHELVES_PER_USER}) n`
+    expect(where(await form(cookie, { intent: 'shelve', id, shelf: 'Trade' }))).toEqual(listed('error=limit-shelves'))
+    await raw`
+      insert into shelf_books (shelf_id, user_id, book_slug)
+      select (select id from shelves where name_key = 'shelf 2'), ${user.id}, 'book-' || n
+      from generate_series(1, ${MAX_SHELF_BOOKS_PER_USER}) n`
+    expect(where(await form(cookie, { intent: 'shelve', id, shelf: 'shelf 1' }))).toEqual(listed('error=limit-books'))
+    expect((await rowOf(id))?.suggested_shelves).toEqual(['Trade', 'shelf 1'])
+  })
+
+  it('clears an article’s suggestions, and keeps its summary', async () => {
+    const { cookie } = await signedIn()
+    const id = await saved(cookie)
+    await suggest(id, ['Trade'])
+    await raw`update user_books set summary = 'Kept.' where id = ${id}`
+    expect(where(await form(cookie, { intent: 'dismiss-shelves', id }))).toEqual(listed('status=shelves-dismissed'))
+    expect(await rowOf(id)).toEqual({ summary: 'Kept.', summary_state: null, suggested_shelves: [] })
+  })
+
+  it('changes no book, and no other reader’s article', async () => {
+    const { user, cookie } = await withEndpoint()
+    const book = await startImport(db(), user.id, { ...META, details: NO_DETAILS }, new Date(), DEFAULT_LIMITS)
+    if (!book.ok) throw new Error('refused')
+    const other = await signedIn()
+    const theirs = await saved(other.cookie)
+    await suggest(theirs, ['Trade'])
+    const from = stub.seen.length
+    for (const intent of ['summarise', 'shelve', 'dismiss-shelves'])
+      for (const id of [book.id, theirs])
+        expect(where(await form(cookie, { intent, id, shelf: 'Trade' })), intent).toEqual(listed('error=missing'))
+    await summariesSettled()
+    expect(stub.seen).toHaveLength(from)
+    expect(await rowOf(theirs)).toEqual({ summary: null, summary_state: null, suggested_shelves: ['Trade'] })
+    expect(await shelvesOf(user.id)).toEqual([])
   })
 })

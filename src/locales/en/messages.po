@@ -1758,9 +1758,24 @@ msgid "Article deleted."
 msgstr "Article deleted."
 
 #: src/client/features/admin/activity-names.ts
+msgctxt "activity event group"
+msgid "article."
+msgstr "article."
+
+#: src/client/features/admin/activity-names.ts
 msgctxt "activity event"
 msgid "article.saved"
 msgstr "article.saved"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "article.summarised"
+msgstr "article.summarised"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "article.summary_changed"
+msgstr "article.summary_changed"
 
 #: src/client/components/AccountMenu.tsx
 #: src/client/components/AppSidebar.tsx

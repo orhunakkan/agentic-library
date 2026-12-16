@@ -30,6 +30,9 @@ export const XRAY_LIMIT: Limit = { max: 200, windowMs: 60 * MINUTE, blockMs: 0 }
  */
 export const NOTE_AI_LIMIT: Limit = { max: 120, windowMs: 60 * MINUTE, blockMs: 0 }
 
+/** Articles summarised per reader on their own AI key: as many as they can save in an hour. */
+export const ARTICLE_SUMMARY_LIMIT: Limit = { max: 60, windowMs: 60 * MINUTE, blockMs: 0 }
+
 export const LOOKUP_LIMIT: Limit = { max: 30, windowMs: 60 * MINUTE, blockMs: 0 }
 
 export const WORD_LOOKUP_LIMIT: Limit = { max: 300, windowMs: 60 * MINUTE, blockMs: 0 }

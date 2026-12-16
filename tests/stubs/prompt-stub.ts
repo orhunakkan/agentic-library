@@ -132,16 +132,41 @@ export function wantedReads(question: unknown): string[][] {
     .filter((group) => group.length)
 }
 
-/** The kinds of note request, told apart by the system prompt each sends. */
-export type NoteKind = 'read' | 'summary' | 'cards'
+/** The kinds of note request, and an article's summary, told apart by the system prompt each sends. */
+export type NoteKind = 'read' | 'summary' | 'cards' | 'article'
 
-/** Which note request a system prompt or instructions belong to, or null when they aren't a note's. */
+/** The name of the schema each kind of note request answers to; a note's summary is plain text. */
+export const NOTE_SCHEMAS: Record<Exclude<NoteKind, 'summary'>, string> = {
+  read: 'page_text',
+  cards: 'note_cards',
+  article: 'article_summary',
+}
+
+/** Which note request a system prompt or instructions belong to, or null when they aren't a note's or an article's. */
 export function noteKind(system: unknown): NoteKind | null {
   const text = asText(system)
   if (text.startsWith('You read handwritten notes')) return 'read'
   if (text.startsWith('You summarise a reader’s handwritten note')) return 'summary'
   if (text.startsWith('You make flashcards from a reader’s handwritten note')) return 'cards'
+  if (text.startsWith('You summarise an article')) return 'article'
   return null
+}
+
+/** A marker that makes the stubs answer an article's summary with JSON that isn't its schema when its text holds it. */
+export const ARTICLE_JUNK = '[article:junk]'
+
+/**
+ * The stubs' summary of an article: it names the title it was sent, then suggests the reader's first shelf, in
+ * capitals, and one new shelf.
+ */
+function articleAnswer(text: string): string {
+  if (text.includes(ARTICLE_JUNK)) return JSON.stringify({ about: 'An article.' })
+  const title = unescaped(/<title>(.*)<\/title>/.exec(text)?.[1] ?? '')
+  const shelf = unescaped(/<shelf>(.*)<\/shelf>/.exec(text)?.[1] ?? '')
+  return JSON.stringify({
+    summary: `Stub summary of “${title}”.`,
+    shelves: [...(shelf ? [shelf.toUpperCase()] : []), 'Stub shelf'],
+  })
 }
 
 /** A marker that makes the stubs answer a note's flashcards with text that isn't JSON when a page holds it. */
@@ -154,13 +179,14 @@ export const NOTE_LONG_TEXT = Array.from(
 ).join('\n')
 
 /**
- * The stubs' answer to a note request. A read sees "Stub handwriting" when an image came with it and nothing when none
+ * The stubs' answer to a note request, or an article's summary. A read sees "Stub handwriting" when an image came with it and nothing when none
  * did; a summary counts the pages sent; cards are three within the limits and one whose front is too long, or text that
  * isn't JSON when a page holds NOTE_JUNK.
  */
 export function noteAnswer(kind: NoteKind, { image, text }: { image: boolean; text: string }): string {
   if (kind === 'read') return JSON.stringify({ seen: image, text: image ? 'Stub handwriting' : '' })
   if (kind === 'summary') return `Stub summary of ${text.match(/<page n="/g)?.length ?? 0} pages.\n\n- Stub point`
+  if (kind === 'article') return articleAnswer(text)
   if (text.includes(NOTE_JUNK)) return 'Here are some cards: what is supply? what is demand?'
   return JSON.stringify({
     cards: [

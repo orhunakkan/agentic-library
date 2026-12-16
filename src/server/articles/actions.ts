@@ -16,6 +16,7 @@ import { sniffImage } from '../../shared/import/image.ts'
 import { exactly, isObject, isOneOf } from '../../shared/lib/json-shape.ts'
 import type { ReadingStatus } from '../../shared/reading-status/status.ts'
 import { isUuid } from '../../shared/uuid.ts'
+import { readerAiTarget } from '../ai-call.ts'
 import { recordEvent } from '../audit.ts'
 import { noStoreJson, requestIp, seeOther } from '../auth.ts'
 import { COVER_HEADERS } from '../book-details/actions.ts'
@@ -29,10 +30,20 @@ import { takePace } from '../pace.ts'
 import { libraryStatuses } from '../reading-status/read.ts'
 import { setStatus } from '../reading-status/store.ts'
 import { signedInEndpoints, signedInForm, signedInRead } from '../signed-in.ts'
-import { articleUrls, deleteArticle, findArticle, listArticles, setArchived, type UserArticle } from '../user-books.ts'
+import {
+  articleUrls,
+  deleteArticle,
+  findArticle,
+  listArticles,
+  requestSummary,
+  setArchived,
+  type UserArticle,
+} from '../user-books.ts'
 import { enter } from './pacing.ts'
 import { decodePage, pictureAddresses } from './page.ts'
 import { hold, pictureAllowed } from './pending.ts'
+import { scheduleSummary } from './summary.ts'
+import { dismissShelves, resumeSummaries, setSummariseArticles, shelveArticle } from './summary-changes.ts'
 import { fetchPage, fetchPicture, type WebFetchOptions } from './web-fetch.ts'
 
 const BODY_BYTES = 4 * 1024
@@ -132,6 +143,40 @@ const isChange = (intent: unknown): intent is Change => typeof intent === 'strin
 /** Getting an address, replacing it with a new one, and turning it off; each lands on the notice of its own name. */
 const MAIL_INTENTS = ['mail-on', 'mail-new', 'mail-off'] as const
 
+/** Turning on and off summarising new articles with the reader's own model; each lands on the notice of its own name. */
+const SUMMARY_SETTINGS = ['summary-on', 'summary-off'] as const
+
+/** What the buttons about one article's summary post. */
+const SUMMARY_INTENTS = ['summarise', 'shelve', 'dismiss-shelves'] as const
+type SummaryIntent = (typeof SUMMARY_INTENTS)[number]
+
+/** Sets the reader's setting, recorded when it changes, and answers what to land on. */
+async function changeSetting(db: Pool, userId: number, on: boolean, ip: string | null): Promise<string> {
+  if (on && !(await readerAiTarget(db, userId))) return 'error=no_key'
+  if ((await setSummariseArticles(db, userId, on)) !== on)
+    await recordEvent(db, 'article.summary_changed', { userId, ip, detail: { on } })
+  return `status=${on ? 'summary-on' : 'summary-off'}`
+}
+
+/** Does what one of an article's summary buttons asks, and answers what to land on. */
+async function changeSummary(
+  db: Pool,
+  userId: number,
+  id: string,
+  intent: SummaryIntent,
+  shelf: unknown,
+): Promise<string> {
+  if (intent === 'shelve') {
+    const shelved = await shelveArticle(db, userId, id, shelf)
+    return shelved === 'shelved' ? 'status=shelved' : `error=${shelved}`
+  }
+  if (intent === 'dismiss-shelves')
+    return (await dismissShelves(db, userId, id)) ? 'status=shelves-dismissed' : 'error=missing'
+  if (!(await requestSummary(db, userId, id))) return 'error=missing'
+  scheduleSummary(userId, id)
+  return 'status=summarising'
+}
+
 /**
  * Archives, moves back, or marks the reader's article read or unread; false when it isn't their article. Unread is To
  * read rather than no status: an article read to its end keeps its place, which makes one with no status Reading,
@@ -158,13 +203,17 @@ export const handleArticlesForm = (request: Request) =>
       else await makeAddress(db, session.userId, ip)
       return back(`status=${intent}`)
     }
-    if ((intent !== 'delete' && !isChange(intent)) || typeof id !== 'string' || !isUuid(id))
+    if (isOneOf(intent, SUMMARY_SETTINGS))
+      return back(await changeSetting(db, session.userId, intent === 'summary-on', requestIp(request)))
+    const aboutSummary = isOneOf(intent, SUMMARY_INTENTS)
+    if ((intent !== 'delete' && !aboutSummary && !isChange(intent)) || typeof id !== 'string' || !isUuid(id))
       return back('error=invalid')
     if (intent === 'delete') {
       if (!(await deleteArticle(db, session.userId, id))) return back('error=missing')
       await recordEvent(db, 'book.deleted', { userId: session.userId, ip: requestIp(request), detail: { bookId: id } })
       return back('status=deleted')
     }
+    if (aboutSummary) return back(await changeSummary(db, session.userId, id, intent, form.get('shelf')))
     if (!(await change(db, session.userId, id, intent))) return back('error=missing')
     return back(`status=${CHANGES[intent]}`)
   })
@@ -198,6 +247,7 @@ export function articlesState(request: Request): Promise<ArticlesState> {
       libraryStatuses(db, session.userId),
       mailIn ? getAddress(db, session.userId) : null,
       listMailItems(db, session.userId, 'newsletter'),
+      resumeSummaries(db, session.userId),
     ])
     return {
       state: 'ready',

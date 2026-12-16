@@ -332,7 +332,7 @@ function xrayEvents(model: string, ending: string, message: unknown): StubEvent[
 
 /**
  * Why a note request isn't one the stub takes: a listed model, not streamed, no fallbacks or sampling, one user
- * message, and a schema for a read and cards but not a summary.
+ * message, and a schema for all but a note's summary.
  */
 function noteProblem(request: Request, body: Record<string, unknown>, kind: NoteKind): string | null {
   if (request.headers.get('anthropic-version') !== '2026-10-21') return 'anthropic-version'

@@ -1,0 +1,89 @@
+import '@tanstack/react-start/server-only'
+import { privateBookSlug, refFor } from '../../shared/content/book-slug.ts'
+import { isSmartShelf } from '../../shared/shelves/contract.ts'
+import { shelfNameKey } from '../../shared/shelves/shelves.ts'
+import type { BookRef } from '../books/ref.ts'
+import type { Db, Pool } from '../db.ts'
+import { createShelf, listShelves, setShelfBook } from '../shelves/store.ts'
+import { scheduleSummary } from './summary.ts'
+
+/**
+ * Turns summarising new articles on or off, and answers what it was before. Turning it off also stops the summaries
+ * waiting to be written, so nothing more is sent; one being written already is left to finish.
+ */
+export function setSummariseArticles(db: Pool, userId: number, on: boolean): Promise<boolean> {
+  return db.begin(async (tx): Promise<boolean> => {
+    const [row] = await tx<{ previous: boolean }[]>`
+      update users u set summarise_articles = ${on}
+      from (select summarise_articles as previous from users where id = ${userId} for update) old
+      where u.id = ${userId}
+      returning old.previous`
+    if (!on)
+      await tx`
+        update user_books set summary_state = null, summary_leased_until = null
+        where user_id = ${userId} and summary_state = 'pending'
+          and (summary_leased_until is null or summary_leased_until < now())`
+    return row?.previous ?? on
+  })
+}
+
+/** Starts again the reader's summaries that are waiting with no run holding them, as a restart leaves them. */
+export async function resumeSummaries(db: Db, userId: number): Promise<void> {
+  const rows = await db<{ id: string }[]>`
+    select id from user_books
+    where user_id = ${userId} and summary_state = 'pending'
+      and (summary_leased_until is null or summary_leased_until < now())`
+  for (const row of rows) scheduleSummary(userId, row.id)
+}
+
+type Filed = 'shelved' | 'smart-shelf' | 'limit-shelves' | 'limit-books'
+
+/**
+ * Puts a book on the reader's manual shelf of this name, or makes one with it. `changed` when the shelf was made or
+ * deleted between looking it up and using it, as a button pressed twice does.
+ */
+async function fileOnShelf(db: Pool, userId: number, book: BookRef, name: string): Promise<Filed | 'changed'> {
+  const key = shelfNameKey(name)
+  const shelf = (await listShelves(db, userId)).find((one) => shelfNameKey(one.name) === key)
+  if (shelf && isSmartShelf(shelf)) return 'smart-shelf'
+  const filed = shelf
+    ? await setShelfBook(db, userId, shelf.id, book, true)
+    : await createShelf(db, userId, { name, key }, book)
+  if (typeof filed !== 'string') return 'shelved'
+  return filed === 'limit-shelves' || filed === 'limit-books' ? filed : 'changed'
+}
+
+/**
+ * Puts an article on one of the shelves suggested for it, and takes the suggestion off its list. The shelf is looked up
+ * by name now, as the reader may have made, renamed or deleted one since: a manual shelf gets the article, and with
+ * none of that name one is made. A smart shelf fills itself, so its suggestion is only dropped.
+ */
+export async function shelveArticle(
+  db: Pool,
+  userId: number,
+  bookId: string,
+  name: unknown,
+): Promise<Filed | 'missing' | 'not-suggested'> {
+  const [article] = await db<{ suggested_shelves: string[] }[]>`
+    select suggested_shelves from user_books
+    where id = ${bookId} and user_id = ${userId} and article_url is not null`
+  if (!article) return 'missing'
+  if (typeof name !== 'string' || !article.suggested_shelves.includes(name)) return 'not-suggested'
+  const book = refFor(privateBookSlug(bookId))
+  let filed = await fileOnShelf(db, userId, book, name)
+  if (filed === 'changed') filed = await fileOnShelf(db, userId, book, name)
+  if (filed === 'changed') throw new Error('The shelf kept changing while an article was put on it')
+  if (filed === 'shelved' || filed === 'smart-shelf')
+    await db`
+      update user_books set suggested_shelves = array_remove(suggested_shelves, ${name})
+      where id = ${bookId} and user_id = ${userId}`
+  return filed
+}
+
+/** Drops every shelf suggested for an article; false when it isn't the reader's. */
+export async function dismissShelves(db: Db, userId: number, bookId: string): Promise<boolean> {
+  const result = await db`
+    update user_books set suggested_shelves = '{}'
+    where id = ${bookId} and user_id = ${userId} and article_url is not null`
+  return result.count > 0
+}

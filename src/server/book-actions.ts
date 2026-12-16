@@ -6,6 +6,7 @@ import { type RenderContext, renderBlocks } from '../shared/import/render.ts'
 import { isObject } from '../shared/lib/json-shape.ts'
 import { isUuid } from '../shared/uuid.ts'
 import { take } from './articles/pending.ts'
+import { scheduleSummary } from './articles/summary.ts'
 import { forgetBookAudio } from './audiobooks/files.ts'
 import { recordEvent } from './audit.ts'
 import { noStoreJson, requestIp, seeOther } from './auth.ts'
@@ -133,6 +134,7 @@ export const handleFinish = (request: Request, id: string) =>
       if (result === 'missing') return notFound()
       if (result === 'incomplete') return fail(409, 'incomplete')
       if (result !== 'ok') return noStoreJson(409, { error: 'exists', id: result.exists })
+      scheduleSummary(session.userId, id)
       return noStoreJson(200, { ok: true })
     },
   )
