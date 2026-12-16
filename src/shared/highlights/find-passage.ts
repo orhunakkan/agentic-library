@@ -50,11 +50,11 @@ function offsetsOf(text: string): number[] {
 }
 
 /**
- * Finds where `needle` starts in a text, overlapping places included, reading each character of the text once
- * (Knuth–Morris–Pratt). `indexOf` from each place to the next takes the text's length times the needle's over a book
- * of one repeated letter, which would hold the server up for seconds.
+ * Finds where `needle` starts in a text, overlapping places included, until `visit` answers true: each character of the
+ * text is read once (Knuth–Morris–Pratt). `indexOf` from each place to the next takes the text's length times the
+ * needle's over a book of one repeated letter, which would hold the server up for seconds.
  */
-function searchFor(needle: string): (text: string) => Generator<number> {
+function searchFor(needle: string): (text: string, visit: (at: number) => boolean) => void {
   /** For each length of `needle` matched, less one, how much is still matched when the next character isn't the one. */
   const kept: number[] = [0]
   const next = (matched: number, unit: number): number => {
@@ -63,12 +63,12 @@ function searchFor(needle: string): (text: string) => Generator<number> {
     return needle.charCodeAt(length) === unit ? length + 1 : 0
   }
   for (let i = 1; i < needle.length; i++) kept.push(next(kept[i - 1] as number, needle.charCodeAt(i)))
-  return function* search(text) {
+  return (text, visit) => {
     let matched = 0
     for (let i = 0; i < text.length; i++) {
       matched = next(matched, text.charCodeAt(i))
       if (matched < needle.length) continue
-      yield i - needle.length + 1
+      if (visit(i - needle.length + 1)) return
       matched = kept[matched - 1] as number
     }
   }
@@ -100,23 +100,27 @@ export function findPassage(pages: readonly BookPage[], text: string, context: P
   const bothSides = context.before !== undefined && context.after !== undefined
   const matches: PassagePlace[] = []
   const exact: PassagePlace[] = []
+  /** Whether no place further on can change the answer: there are enough to show, and one of them can't be picked. */
+  const settled = () => matches.length >= MAX_MATCHES && (!bothSides || exact.length > 1)
   for (const [pageIndex, page] of pages.entries()) {
-    if (matches.length >= MAX_MATCHES && !bothSides) break
+    if (settled()) break
     let offsets: number[] | undefined
-    for (const at of search(folded(page.text))) {
-      if (matches.length >= MAX_MATCHES && !bothSides) break
+    search(folded(page.text), (at) => {
       offsets ??= offsetsOf(page.text)
       const first = at + before.length
       const start = offsets[first] as number
-      const end = (offsets[first + needle.length - 1] as number) + 1
-      if (matches.length < MAX_MATCHES) matches.push({ pageIndex, start, end })
       /** With more text in reach just before it, the context isn't all of what is there: most places end here. */
-      if (!bothSides || start - (offsets[at - 1] ?? Number.NEGATIVE_INFINITY) < MAX_CONTEXT) continue
-      /** The context is all of what is around the passage when the characters beyond it are out of reach. */
-      const { from, to } = contextBounds(page.text, start, end, MAX_CONTEXT)
-      if ((offsets[at - 1] ?? -1) < from && (offsets[at + whole.length] ?? to) >= to)
-        exact.push({ pageIndex, start, end })
-    }
+      const reachesBack = bothSides && start - (offsets[at - 1] ?? Number.NEGATIVE_INFINITY) >= MAX_CONTEXT
+      if (!reachesBack && matches.length >= MAX_MATCHES) return settled()
+      const place = { pageIndex, start, end: (offsets[first + needle.length - 1] as number) + 1 }
+      if (matches.length < MAX_MATCHES) matches.push(place)
+      if (reachesBack) {
+        /** The context is all of what is around the passage when the characters beyond it are out of reach. */
+        const { from, to } = contextBounds(page.text, start, place.end, MAX_CONTEXT)
+        if ((offsets[at - 1] ?? -1) < from && (offsets[at + whole.length] ?? to) >= to) exact.push(place)
+      }
+      return settled()
+    })
   }
   const [only] = matches.length === 1 ? matches : exact.length === 1 ? exact : []
   if (only) return { found: only }

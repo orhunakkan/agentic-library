@@ -125,16 +125,24 @@ describe('findPassage', () => {
     expect(starts('<p>aabaabaaab</p>', 'aabaaa')).toEqual({ found: { pageIndex: 0, start: 3, end: 9 } })
   })
 
-  it.each([
-    ['a long passage of one letter', 'a'.repeat(4_000), {}],
-    ['the same, with the text either side', 'a'.repeat(4_000), { before: 'a'.repeat(200), after: 'a'.repeat(200) }],
-    ['a passage that almost matches everywhere', `${'a'.repeat(2_000)}b${'a'.repeat(1_999)}`, {}],
-    ['one letter, in every place of the book', 'a', { before: '', after: '' }],
-  ])('doesn’t hold the server up over %s, in a book of nothing else', (_what, text, context) => {
-    /** As much as a book may hold. A search that looks at a character more than once takes ten seconds over it. */
-    const book = pages(...Array.from({ length: 10 }, () => `<pre>${'a'.repeat(800_000)}</pre>`))
-    const started = performance.now()
-    expect(findPassage(book, text, context)).not.toHaveProperty('found')
-    expect(performance.now() - started).toBeLessThan(4_000)
+  /**
+   * A search that goes over the text again from each place takes ten seconds over the longest book, with the server
+   * held up meanwhile. Its time grows with the passage's length and this one's doesn't, however slow the machine.
+   */
+  it.each<[string, (length: number) => [text: string, around: string | undefined]]>([
+    ['of one letter', (length) => ['a'.repeat(length), undefined]],
+    ['with all of the text in reach either side', (length) => ['a'.repeat(length), 'a'.repeat(Math.min(200, length))]],
+    ['with a little less of that text', (length) => ['a'.repeat(length), 'a'.repeat(Math.min(199, length))]],
+    ['that almost matches everywhere', (length) => [`${'a'.repeat(length / 2)}b${'a'.repeat(length / 2)}`, undefined]],
+  ])('takes no longer over a long passage than a short one: one %s, in a book of nothing else', (_what, passage) => {
+    const book = pages(...Array.from({ length: 4 }, () => `<pre>${'a'.repeat(400_000)}</pre>`))
+    const timed = (length: number) => {
+      const [text, around] = passage(length)
+      const started = performance.now()
+      expect(findPassage(book, text, { before: around, after: around })).not.toHaveProperty('found')
+      return performance.now() - started
+    }
+    const short = timed(40)
+    expect(timed(3_998)).toBeLessThan(5 * short + 200)
   })
 })
