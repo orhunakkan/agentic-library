@@ -1,20 +1,23 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
-import { type MouseEvent, type ReactNode, useId } from 'react'
+import { type MouseEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { AppLink, isPlainClick } from '~/client/components/AppLink'
 import { SWATCH } from '~/client/features/highlights/HighlightPopover'
 import { cn } from '~/client/lib/cn'
 import { pageLabelText } from '~/client/lib/page-label'
 import type { HighlightColor } from '~/shared/highlights/colors'
 import { intlLocale } from '~/shared/i18n/intl-locale'
-import type { NoteLinkView } from '~/shared/notes/contract'
+import type { NoteLinkRequest, NoteLinkView } from '~/shared/notes/contract'
 import { resolvePageColor } from '~/shared/notes/palette'
+import { ATTACH_FAILED, AttachNote } from './AttachNote'
 import { linkOfSearch, type NewNoteSearch } from './link-search'
 import { NoteThumbnail } from './NoteCard'
 import { noteName } from './note-dates'
 import type { SplitNoteLinks } from './note-links'
-import { ClosePanelButton, PanelNote, type PanelNoteView } from './PanelNote'
+import { attachNote } from './notes-client'
+import { AttachButton, ClosePanelButton } from './PanelHeader'
+import { PanelNote, type PanelNoteView } from './PanelNote'
 import { useSiteDark } from './use-site-dark'
 
 /** The notes the panel lists: loading, ready, or not loaded, which a retry loads again. */
@@ -24,8 +27,14 @@ export interface PanelNotes {
   reload: () => void
 }
 
-/** What the panel shows: the list, or one note, a session apart from any opened before, so it opens afresh. */
-export type PanelView = { kind: 'list' } | (PanelNoteView & { session: number })
+/**
+ * What the panel shows: the list, the reader's notes to attach one to `link`, or one note, a session apart from any
+ * opened before, so it opens afresh.
+ */
+export type PanelView =
+  | { kind: 'list' }
+  | { kind: 'attach'; link: NoteLinkRequest }
+  | (PanelNoteView & { session: number })
 
 const LIST: PanelView = { kind: 'list' }
 
@@ -85,10 +94,59 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
+/** A note whose page is gone from the book, with a button that attaches it to the page the reader is on. */
+function MissingNote({
+  link,
+  to,
+  onAttached,
+  children,
+}: {
+  link: NoteLinkView
+  /** The page to attach it to, or null when there is none to name. */
+  to: NoteLinkRequest | null
+  onAttached: () => void
+  children: ReactNode
+}) {
+  const { t, i18n } = useLingui()
+  const [sending, setSending] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const name = noteName(link, intlLocale(i18n.locale))
+  const attach = async (page: NoteLinkRequest) => {
+    if (sending) return
+    setSending(true)
+    const result = await attachNote(link.noteId, page)
+    setSending(false)
+    setFailed(!result.ok)
+    if (result.ok) onAttached()
+  }
+  return (
+    <li>
+      {children}
+      {to && (
+        <button
+          type="button"
+          onClick={() => void attach(to)}
+          aria-label={t`Attach to this page: ${name}`}
+          aria-busy={sending || undefined}
+          className="ml-2 inline-flex min-h-11 items-center text-[13px] font-medium text-r-accent underline-offset-2 hover:underline"
+          data-testid="notes-panel-reattach"
+        >
+          {t`Attach to this page`}
+        </button>
+      )}
+      {failed && (
+        <p role="alert" className="px-2 text-[13px]">
+          {ATTACH_FAILED}
+        </p>
+      )}
+    </li>
+  )
+}
+
 /**
- * The reader's handwritten notes in this book: those on this page, with a thumbnail and a way to start another, those
- * elsewhere in the book by their place, which open the book there, and last those whose page is gone. A note on this
- * page opens on its own page.
+ * The reader's handwritten notes in this book: those on this page, with a thumbnail and ways to start another or attach
+ * one there is, those elsewhere in the book by their place, which open the book there, and last those whose page is
+ * gone. A note on this page opens in the panel, or on its own page on a phone.
  */
 export function NotesPanel({
   notes,
@@ -100,6 +158,7 @@ export function NotesPanel({
   highlightColor,
   view = LIST,
   onView,
+  notesOpenHere = true,
 }: {
   notes: PanelNotes
   /** The new note page's params for a note on this page. */
@@ -112,12 +171,44 @@ export function NotesPanel({
   onNavigate?: () => void
   /** The colour of a highlight in this book, by its id, for a note made from it; none once it is deleted. */
   highlightColor?: (highlightId: string) => HighlightColor | undefined
-  /** What the panel shows: the list, or one note. Without `onView` it is always the list, and notes open on their page. */
+  /** What the panel shows. Without `onView` it is always the list, and notes open on their own page. */
   view?: PanelView
   onView?: (view: PanelView) => void
+  /** Whether a note opens in the panel; false on a phone, where each opens on its own page. */
+  notesOpenHere?: boolean
 }) {
   const { t, i18n } = useLingui()
   const pageColor = resolvePageColor('auto', useSiteDark())
+  /** Back from the notes to attach, focus goes to the button that opened them. */
+  const attachButton = useRef<HTMLButtonElement>(null)
+  const lastKind = useRef(view.kind)
+  useEffect(() => {
+    if (view.kind === 'list' && lastKind.current === 'attach') attachButton.current?.focus()
+    lastKind.current = view.kind
+  }, [view.kind])
+  /** Opens a note in the panel on a plain click when the panel can show one; any other click follows the link. */
+  const openHere = (next: PanelNoteView) => (event: MouseEvent) => {
+    if (onView && notesOpenHere && isPlainClick(event)) {
+      event.preventDefault()
+      onView(panelViewOf(next))
+      return
+    }
+    onNavigate?.()
+  }
+  if (view.kind === 'attach') {
+    return (
+      <AttachNote
+        link={view.link}
+        onAttached={() => {
+          notes.reload()
+          onView?.(LIST)
+        }}
+        onBack={() => onView?.(LIST)}
+        onClose={onClose}
+        onOpenNote={(id, event) => openHere({ kind: 'note', id })(event)}
+      />
+    )
+  }
   if (view.kind !== 'list') {
     return (
       <PanelNote
@@ -128,17 +219,9 @@ export function NotesPanel({
         onClose={onClose}
         onChanged={notes.reload}
         onCreated={(id) => onView?.({ kind: 'note', id, session: view.session })}
+        onAttach={(link) => onView?.({ kind: 'attach', link })}
       />
     )
-  }
-  /** Opens a note in the panel on a plain click when the panel can show one; any other click follows the link. */
-  const openHere = (next: PanelNoteView) => (event: MouseEvent) => {
-    if (onView && isPlainClick(event)) {
-      event.preventDefault()
-      onView(panelViewOf(next))
-      return
-    }
-    onNavigate?.()
   }
   const newLink = linkOfSearch(newNote)
   const { here, elsewhere, missing } = notes.split
@@ -206,6 +289,11 @@ export function NotesPanel({
               <Plus className="size-4" aria-hidden />
               {t`New note on this page`}
             </Link>
+            {onView && newLink && (
+              <div className="mt-2">
+                <AttachButton ref={attachButton} onClick={() => onView({ kind: 'attach', link: newLink })} />
+              </div>
+            )}
             {elsewhere.length > 0 && (
               <Section title={t`Elsewhere in this book`}>
                 {elsewhere.map((link) => (
@@ -229,7 +317,7 @@ export function NotesPanel({
             {missing.length > 0 && (
               <Section title={t`Not found in this book`}>
                 {missing.map((link) => (
-                  <li key={link.noteId}>
+                  <MissingNote key={link.noteId} link={link} to={newLink} onAttached={notes.reload}>
                     <Link
                       to="/account/notes/$id"
                       params={{ id: link.noteId }}
@@ -239,7 +327,7 @@ export function NotesPanel({
                     >
                       <NoteLabel link={link} highlightColor={highlightColor} />
                     </Link>
-                  </li>
+                  </MissingNote>
                 ))}
               </Section>
             )}

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import {
+  attachNote,
   createNote,
   deleteNote,
   readNote,
@@ -56,6 +57,15 @@ describe('the notes client', () => {
     expect(sent().body).toEqual({ pages, link })
     fetchSpy.mockResolvedValueOnce(json(409, { error: 'linked' }))
     expect(await createNote({ pages, link })).toEqual({ ok: false, problem: 'failed' })
+  })
+
+  it('attaches a note there is, and names the note a highlight has already', async () => {
+    const link = { book: 'pride-and-prejudice', highlight: P2 }
+    fetchSpy.mockResolvedValueOnce(json(200, { revision: 2 }))
+    expect(await attachNote(ID, link)).toEqual({ ok: true, value: { revision: 2 } })
+    expect(sent()).toEqual({ method: 'POST', path: `/account/notes/${ID}`, body: { link } })
+    fetchSpy.mockResolvedValueOnce(json(409, { error: 'linked', noteId: P1 }))
+    expect(await attachNote(ID, link)).toEqual({ ok: false, problem: 'linked', noteId: P1 })
   })
 
   it('detaches a note, and answers its revision', async () => {

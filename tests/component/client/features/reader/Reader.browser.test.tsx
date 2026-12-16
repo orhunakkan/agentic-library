@@ -59,6 +59,7 @@ const account = vi.hoisted(() => ({
   getBookHighlights: vi.fn(),
   getBookNoteLinks: vi.fn(),
   getNewNote: vi.fn(),
+  getNotesList: vi.fn(),
   getNoteEditor: vi.fn(),
   getOverlayClips: vi.fn(),
   getReadingPlace: vi.fn(),
@@ -3018,6 +3019,31 @@ describe('Reader’s handwritten notes, signed in', () => {
     await expect.element(notesSheet).toBeVisible()
     await expect.element(notesSheet.getByTestId('notes-panel-none-here')).toBeVisible()
     expect(notesPanel.query()).toBeNull()
+  })
+
+  it('attaches a note there is to the page from the sheet at phone width', async () => {
+    await page.viewport(PHONE.width, PHONE.height)
+    const earlier = linkOn('/read/essays/history', 'Earlier')
+    account.getNotesList.mockResolvedValue({
+      kind: 'list',
+      pageColor: 'auto',
+      q: null,
+      total: 1,
+      notes: [{ ...earlier, id: earlier.noteId, pageCount: 1, book: null }],
+    })
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ revision: 1 }))
+    await mountReader({ signedIn: true })
+    await phoneNotesButton.click()
+    press(notesSheet.getByRole('button', { name: 'Attach a note you have' }))
+    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [earlier], pageColor: 'auto' })
+    const choice = notesSheet.getByRole('button', { name: 'Earlier' })
+    await expect.element(choice).toBeInTheDocument()
+    press(choice)
+    await expect.element(notesSheet.getByRole('link', { name: 'Earlier' })).toBeVisible()
+    const change = fetchSpy.mock.calls.find(([path]) => path === `/account/notes/${earlier.noteId}`)
+    expect(JSON.parse(String(change?.[1]?.body))).toEqual({
+      link: { book: 'essays', position: { chapter: 'history', page: 1 } },
+    })
   })
 })
 

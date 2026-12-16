@@ -1977,6 +1977,22 @@ msgstr "At least 15 characters. A few unrelated words make a good one."
 msgid "At most {books} books can be imported at once. Choose this one again later."
 msgstr "At most {books} books can be imported at once. Choose this one again later."
 
+#: src/client/features/notes/AttachNote.tsx
+msgid "Attach a note"
+msgstr "Attach a note"
+
+#: src/client/features/notes/PanelHeader.tsx
+msgid "Attach a note you have"
+msgstr "Attach a note you have"
+
+#: src/client/features/notes/NotesPanel.tsx
+msgid "Attach to this page"
+msgstr "Attach to this page"
+
+#: src/client/features/notes/NotesPanel.tsx
+msgid "Attach to this page: {name}"
+msgstr "Attach to this page: {name}"
+
 #: src/client/features/audiobook-import/audiobook-problems.ts
 msgid "Audible’s AAX files are copy-protected (DRM), so Folio can’t play them."
 msgstr "Audible’s AAX files are copy-protected (DRM), so Folio can’t play them."
@@ -2081,7 +2097,7 @@ msgstr "Back in your library."
 msgid "Back to all books"
 msgstr "Back to all books"
 
-#: src/client/features/notes/PanelNote.tsx
+#: src/client/features/notes/PanelHeader.tsx
 msgid "Back to notes"
 msgstr "Back to notes"
 
@@ -2791,7 +2807,7 @@ msgstr "Close Ask this book"
 msgid "Close files"
 msgstr "Close files"
 
-#: src/client/features/notes/PanelNote.tsx
+#: src/client/features/notes/PanelHeader.tsx
 msgid "Close handwritten notes"
 msgstr "Close handwritten notes"
 
@@ -5200,6 +5216,7 @@ msgid "Groups"
 msgstr "Groups"
 
 #: src/client/features/reader/Reader.tsx
+#: src/client/features/reader/Sheets.tsx
 msgid "Handwritten notes"
 msgstr "Handwritten notes"
 
@@ -5996,6 +6013,7 @@ msgstr "Loading your ElevenLabs voices…"
 msgid "Loading your highlights…"
 msgstr "Loading your highlights…"
 
+#: src/client/features/notes/AttachNote.tsx
 #: src/client/features/notes/NotesPanel.tsx
 msgid "Loading your notes…"
 msgstr "Loading your notes…"
@@ -6691,6 +6709,10 @@ msgstr "No microphone was found."
 msgid "No note"
 msgstr "No note"
 
+#: src/client/features/notes/AttachNote.tsx
+msgid "No notes match."
+msgstr "No notes match."
+
 #: src/client/features/notes/NotesPage.tsx
 msgid "No notes match. <0>Clear</0>"
 msgstr "No notes match. <0>Clear</0>"
@@ -7046,6 +7068,10 @@ msgstr "On {bookTitle}"
 #: src/client/features/shelves/AddToShelf.tsx
 msgid "On {shelfCount, plural, other {# shelves}}"
 msgstr "On {shelfCount, plural, other {# shelves}}"
+
+#: src/client/features/notes/AttachNote.tsx
+msgid "On <0>{book}</0>; attaching moves it here"
+msgstr "On <0>{book}</0>; attaching moves it here"
 
 #: src/client/features/notes/NoteLinkLine.tsx
 msgid "On a highlight in {book}"
@@ -8943,6 +8969,10 @@ msgstr "Search Wikipedia"
 msgid "Search your books, series and chapters"
 msgstr "Search your books, series and chapters"
 
+#: src/client/features/notes/AttachNote.tsx
+msgid "Search your notes"
+msgstr "Search your notes"
+
 #: src/routes/account/books/index.tsx
 msgid "Searching needs JavaScript."
 msgstr "Searching needs JavaScript."
@@ -10445,6 +10475,10 @@ msgstr "The most natural, about {cost} an hour of listening"
 msgid "The new passwords don’t match."
 msgstr "The new passwords don’t match."
 
+#: src/client/features/notes/AttachNote.tsx
+msgid "The note couldn’t be attached. Check your connection, or open the book again if it has changed."
+msgstr "The note couldn’t be attached. Check your connection, or open the book again if it has changed."
+
 #: src/client/features/notes/DeleteNote.tsx
 msgid "The note couldn’t be deleted. Check your connection and try again."
 msgstr "The note couldn’t be deleted. Check your connection and try again."
@@ -10815,6 +10849,10 @@ msgstr "This file’s cover couldn’t be read. Choose an image or keep the gene
 msgid "This highlight already has a note, so this one wasn’t saved."
 msgstr "This highlight already has a note, so this one wasn’t saved."
 
+#: src/client/features/notes/AttachNote.tsx
+msgid "This highlight has a note already. <0>Open that note</0>"
+msgstr "This highlight has a note already. <0>Open that note</0>"
+
 #: src/client/features/github-repos/repo-messages.ts
 msgid "This is a binary file ({size})."
 msgstr "This is a binary file ({size})."
@@ -11058,6 +11096,10 @@ msgstr "Title or author"
 msgid "Title, author or series"
 msgstr "Title, author or series"
 
+#: src/client/features/notes/AttachNote.tsx
+msgid "Titles and handwriting read by AI"
+msgstr "Titles and handwriting read by AI"
+
 #: src/routes/account/activity.tsx
 msgid "To"
 msgstr "To"
@@ -11198,6 +11240,7 @@ msgstr "Translating…"
 #: src/client/components/ErrorPage.tsx
 #: src/client/features/ask/AskHistory.tsx
 #: src/client/features/github-repos/RepoHighlightsTab.tsx
+#: src/client/features/notes/AttachNote.tsx
 #: src/client/features/notes/NotesPanel.tsx
 #: src/client/features/offline/OfflineMissingPage.tsx
 #: src/client/features/xray/XrayTab.tsx
@@ -12282,6 +12325,10 @@ msgstr "You have no connected apps."
 msgid "You have no e-reader keys."
 msgstr "You have no e-reader keys."
 
+#: src/client/features/notes/AttachNote.tsx
+msgid "You have no notes yet."
+msgstr "You have no notes yet."
+
 #: src/client/features/shelves/AddToShelf.tsx
 msgid "You have no shelves yet. Name one below."
 msgstr "You have no shelves yet. Name one below."
@@ -12910,6 +12957,7 @@ msgstr "Your new address is ready. The old one no longer works."
 msgid "Your new e-reader key"
 msgstr "Your new e-reader key"
 
+#: src/client/features/notes/AttachNote.tsx
 #: src/client/features/notes/NotesPage.tsx
 msgid "Your notes"
 msgstr "Your notes"
@@ -12918,6 +12966,7 @@ msgstr "Your notes"
 msgid "Your notes already hold {pages} pages, the most one account can keep, so this change wasn’t saved. Delete pages or notes you no longer need to make room."
 msgstr "Your notes already hold {pages} pages, the most one account can keep, so this change wasn’t saved. Delete pages or notes you no longer need to make room."
 
+#: src/client/features/notes/AttachNote.tsx
 #: src/client/features/notes/NotesPanel.tsx
 msgid "Your notes couldn’t be loaded."
 msgstr "Your notes couldn’t be loaded."

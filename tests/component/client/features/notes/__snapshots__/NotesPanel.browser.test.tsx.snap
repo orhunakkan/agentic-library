@@ -26,11 +26,13 @@ exports[`NotesPanel’s text > reads in English as it did before translation: li
   "Ðàŕçý",
   "ƤàššàĝéŴéłł, ƥŕîńçé",
   "New note on this page",
+  "Attach a note you have",
   "Elsewhere in this book",
   "ÉłšéŵĥéŕéÇĥ. 1 · ƥ. 1",
   "Not found in this book",
-  "Ĝóńé",
+  "ĜóńéAttach to this page",
   "Close handwritten notes",
+  "Attach to this page: Ĝóńé",
 ]
 `;
 
@@ -55,6 +57,7 @@ exports[`NotesPanel’s text > reads in English as it did before translation: op
 exports[`NotesPanel’s text > reads in English as it did before translation: with a new note open 1`] = `
 [
   "New note",
+  "Attach a note you have",
   "New note on Ŵàŕ àńđ Ƥéàçé",
   "Page 1",
   "100%Page 1 at 100%",
@@ -164,6 +167,7 @@ exports[`NotesPanel’s text > reads in English as it did before translation: wi
   "On this page",
   "No notes on this page yet.",
   "New note on this page",
+  "Attach a note you have",
   "Close handwritten notes",
 ]
 `;

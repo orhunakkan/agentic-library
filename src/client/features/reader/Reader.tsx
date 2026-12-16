@@ -186,6 +186,8 @@ export function Reader({
   /** The list, or the note open beside the page, which stays open as the pages turn. */
   const [notesView, setNotesView] = useState<PanelView>({ kind: 'list' })
   const [notesSheetOpen, setNotesSheetOpen] = useState(false)
+  /** What the phone's sheet shows: the list, or the notes to attach one of. A note opens on its own page there. */
+  const [notesSheetView, setNotesSheetView] = useState<PanelView>({ kind: 'list' })
   /**
    * The panel stays open, with any note in it, when the connection drops: its editor keeps the strokes and retries,
    * as the note's own page does. Only the button, and loading the list, need the connection.
@@ -302,6 +304,7 @@ export function Reader({
   /** Opens or closes the notes: beside the page on a wide screen, where they take Ask's place, or in a sheet. */
   const toggleNotes = () => {
     if (!desktop) {
+      setNotesSheetView({ kind: 'list' })
       setNotesSheetOpen(true)
       return
     }
@@ -1028,7 +1031,7 @@ export function Reader({
             data-testid="reader-notes-panel"
             className={cn(
               'sticky top-[var(--site-nav-h)] z-20 flex h-[calc(100dvh-var(--site-nav-h)-var(--player-h))] shrink-0 flex-col border-l border-r-line bg-r-page',
-              notesView.kind === 'list' ? 'w-[380px]' : 'w-[440px]',
+              notesView.kind === 'list' || notesView.kind === 'attach' ? 'w-[380px]' : 'w-[440px]',
             )}
           >
             <NotesPanel
@@ -1142,6 +1145,9 @@ export function Reader({
           }
           onClose={() => setNotesSheetOpen(false)}
           onNavigate={() => setNotesSheetOpen(false)}
+          view={notesSheetView}
+          onView={setNotesSheetView}
+          notesOpenHere={false}
         />
       </NotesSheet>
     </div>

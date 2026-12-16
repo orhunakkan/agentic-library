@@ -1,10 +1,10 @@
 import { type ComponentProps, useState } from 'react'
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { NotesPanel, type PanelView } from '~/client/features/notes/NotesPanel'
 import { splitNoteLinks } from '~/client/features/notes/note-links'
 import { forgetThumbnails } from '~/client/features/notes/thumbnails'
-import type { NewNoteState, NoteEditorState, NoteLinkView } from '~/shared/notes/contract'
+import type { NewNoteState, NoteEditorState, NoteLinkView, NotesListState } from '~/shared/notes/contract'
 import { json } from '../../../../support/client/answers'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
@@ -13,6 +13,7 @@ import { mountAt } from '../../../../support/client/router'
 const server = vi.hoisted(() => ({
   getNoteEditor: vi.fn<(options: { data: { id: string } }) => Promise<Extract<NoteEditorState, { kind: 'note' }>>>(),
   getNewNote: vi.fn<(options: { data: { book: string | null } }) => Promise<Extract<NewNoteState, { kind: 'new' }>>>(),
+  getNotesList: vi.fn<(options: { data: { q: string | null } }) => Promise<NotesListState>>(),
 }))
 vi.mock('~/server/account-functions', () => server)
 
@@ -198,8 +199,21 @@ interface Controls {
   view?: PanelView
 }
 
-/** The panel as the reader docks it: it keeps which view is open, and can be closed. */
-function Docked({ links, controls }: { links: NoteLinkView[]; controls: Controls }) {
+/**
+ * The panel as the reader docks it: it keeps which view is open, and can be closed. With `notesOpenHere` false it is
+ * the phone's sheet, where a note opens on its own page.
+ */
+function Docked({
+  links,
+  controls,
+  reload = () => {},
+  notesOpenHere,
+}: {
+  links: NoteLinkView[]
+  controls: Controls
+  reload?: () => void
+  notesOpenHere?: boolean
+}) {
   const [view, setView] = useState<PanelView>({ kind: 'list' })
   const [shown, setShown] = useState(true)
   controls.close = () => setShown(false)
@@ -207,8 +221,9 @@ function Docked({ links, controls }: { links: NoteLinkView[]; controls: Controls
   if (!shown) return <p>Closed</p>
   return (
     <NotesPanel
-      notes={{ state: 'ready', split: splitNoteLinks(links, HERE), reload: () => {} }}
+      notes={{ state: 'ready', split: splitNoteLinks(links, HERE), reload }}
       newNote={NEW_NOTE}
+      notesOpenHere={notesOpenHere}
       bookTitle="Pride and Prejudice"
       heading={<h2>Handwritten notes</h2>}
       onClose={() => setShown(false)}
@@ -400,6 +415,119 @@ describe('NotesPanel beside the reader', () => {
     await expect
       .element(panel.getByRole('link', { name: 'Open full page' }))
       .toHaveAttribute('href', `/account/notes/${NOTE_ID}`)
+  })
+})
+
+describe('attaching a note there is, from the NotesPanel', () => {
+  const ON_PAGE = { book: 'pride-and-prejudice', position: { chapter: 'chapter-6', page: 2 } }
+  const attach = panel.getByRole('button', { name: 'Attach a note you have' })
+
+  const changes = () =>
+    fetchSpy.mock.calls
+      .filter(([path]) => !String(path).endsWith('?first'))
+      .map(([path, init]) => ({ path, body: JSON.parse(String(init?.body)) }))
+
+  /** The answers to the next changes asked for; each after them is taken. */
+  let refusals: Response[]
+
+  /** The docked panel, or the phone's sheet, with a count of the times it asked for the notes again. */
+  async function dock(links: NoteLinkView[], notesOpenHere?: boolean) {
+    const reload = vi.fn()
+    const controls: Controls = {}
+    const router = await mountAt(
+      HERE,
+      <Docked links={links} controls={controls} reload={reload} notesOpenHere={notesOpenHere} />,
+      { viewer: { username: 'ada' } },
+    )
+    fetchSpy.mockImplementation(async (path) =>
+      String(path).endsWith('?first')
+        ? json(404, { error: 'not_found' })
+        : (refusals.shift() ?? json(200, { revision: 1 })),
+    )
+    return { reload, controls, router }
+  }
+
+  beforeEach(() => {
+    refusals = []
+    server.getNotesList.mockResolvedValue({
+      kind: 'list',
+      pageColor: 'light',
+      q: null,
+      total: 1,
+      notes: [
+        {
+          id: idOf(30),
+          title: 'Earlier',
+          revision: 1,
+          pageCount: 1,
+          createdAt: '2026-11-20T10:00:00.000Z',
+          updatedAt: '2026-12-01T10:00:00.000Z',
+          book: null,
+        },
+      ],
+    })
+    server.getNewNote.mockResolvedValue({
+      kind: 'new',
+      pageColor: 'light',
+      book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },
+      aiProvider: 'anthropic',
+    })
+  })
+
+  it('attaches one to this page, loads the notes again, and goes back to the list where it was', async () => {
+    const { reload } = await dock([])
+    await attach.click()
+    await panel.getByTestId('attach-note').click()
+    await expect.element(attach).toHaveFocus()
+    expect(changes()).toEqual([{ path: `/account/notes/${idOf(30)}`, body: { link: ON_PAGE } }])
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens the picker from the phone’s sheet, where notes still open on their own page', async () => {
+    const { controls, router } = await dock([link(1, { title: 'Darcy' })], false)
+    await attach.click()
+    await panel.getByRole('button', { name: 'Back to notes' }).click()
+    await panel.getByRole('link', { name: 'Darcy' }).click()
+    expect(controls.view).toEqual({ kind: 'list' })
+    await expect.poll(() => router.state.location.pathname).toBe(`/account/notes/${idOf(1)}`)
+  })
+
+  it('offers one in place of a new note until that is stored, for the place it was opened for', async () => {
+    const { controls } = await dock([])
+    await panel.getByTestId('reader-new-note').click()
+    await expect.element(panel.getByTestId('note-page')).toBeVisible()
+    await attach.click()
+    expect(controls.view).toEqual({ kind: 'attach', link: ON_PAGE })
+    await panel.getByTestId('attach-note').click()
+    await expect.poll(() => controls.view).toEqual({ kind: 'list' })
+  })
+
+  it('opens the note a highlight has already in the panel', async () => {
+    server.getNoteEditor.mockImplementation(() => new Promise(() => {}))
+    const { controls } = await dock([])
+    await attach.click()
+    refusals = [json(409, { error: 'linked', noteId: idOf(7) })]
+    await panel.getByTestId('attach-note').click()
+    await panel.getByRole('link', { name: 'Open that note' }).click()
+    expect(controls.view).toMatchObject({ kind: 'note', id: idOf(7) })
+  })
+
+  it('attaches a note whose page is gone to this page, or says why not', async () => {
+    const { reload } = await dock([link(4, { title: 'Lost', status: 'missing', place: null })])
+    const again = panel.getByRole('button', { name: 'Attach to this page: Lost' })
+    refusals = [json(500, { error: 'failed' })]
+    again.element().focus()
+    await userEvent.keyboard('{Enter}')
+    await expect
+      .element(panel.getByRole('alert'))
+      .toHaveTextContent(
+        'The note couldn’t be attached. Check your connection, or open the book again if it has changed.',
+      )
+    expect(reload).not.toHaveBeenCalled()
+    await again.click()
+    await expect.poll(() => reload.mock.calls.length).toBe(1)
+    expect(changes().at(-1)).toEqual({ path: `/account/notes/${idOf(4)}`, body: { link: ON_PAGE } })
+    expect(panel.getByRole('alert').query()).toBeNull()
   })
 })
 

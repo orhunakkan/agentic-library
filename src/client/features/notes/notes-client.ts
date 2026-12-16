@@ -4,6 +4,7 @@ import {
   NOTES_PAGE_COLOR,
   type NoteCreateBody,
   type NoteCreatedAnswer,
+  type NoteLinkRequest,
   type NotePageAnswer,
   type NotePageEntry,
   type NoteSavedAnswer,
@@ -30,8 +31,8 @@ const PROBLEMS = [
 
 /**
  * Why a notes request didn't go through: a refusal's code, `offline` when it never arrived, or `failed`. A quota
- * refusal past the account's pages, rather than its notes, is `page_quota`. `linked` is a new note's highlight that
- * has a note already, and names it.
+ * refusal past the account's pages, rather than its notes, is `page_quota`. `linked` is a highlight that has a note
+ * already, and names it.
  */
 export type NoteProblem = (typeof PROBLEMS)[number]
 
@@ -116,6 +117,11 @@ export function setNotePages(id: string, pages: string[], revision: number): Pro
 
 export function renameNote(id: string, title: string | null): Promise<NoteResult<NoteSavedAnswer>> {
   return request(noteChange(id).path, postJson({ title }), revisionOf)
+}
+
+/** Attaches a note there is, moving it from where it was attached; a highlight that has a note already refuses it. */
+export function attachNote(id: string, link: NoteLinkRequest): Promise<NoteResult<NoteSavedAnswer>> {
+  return request(noteChange(id).path, postJson({ link }), revisionOf)
 }
 
 /** Detaches a note from the book it is attached to, keeping the note. */

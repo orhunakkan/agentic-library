@@ -14,6 +14,7 @@ export function BottomSheet({
   initialFocus,
   finalFocus,
   chrome = false,
+  label,
   'data-testid': testId,
 }: {
   open: boolean
@@ -24,6 +25,8 @@ export function BottomSheet({
   initialFocus?: React.RefObject<HTMLElement | null>
   finalFocus?: () => HTMLElement | boolean | null
   chrome?: boolean
+  /** The sheet's name while nothing in it is its `Drawer.Title`, which names it otherwise. */
+  label?: string
   'data-testid': string
 }) {
   return (
@@ -34,6 +37,7 @@ export function BottomSheet({
           <Drawer.Popup
             data-tone={tone}
             data-chrome={chrome || undefined}
+            aria-label={label}
             data-testid={testId}
             initialFocus={initialFocus}
             finalFocus={finalFocus}
@@ -98,9 +102,11 @@ interface PanelSheetProps {
 
 /** The reader's handwritten notes on a phone, from the bottom of the screen. */
 export function NotesSheet(props: PanelSheetProps) {
+  const { t } = useLingui()
   return (
     <PanelSheet
       {...props}
+      label={t`Handwritten notes`}
       testId="reader-notes-sheet"
       className="flex h-[70dvh] max-w-[640px] flex-col overflow-hidden bg-r-page"
     />
@@ -124,10 +130,18 @@ function PanelSheet({
   tone,
   children,
   testId,
+  label,
   className,
-}: PanelSheetProps & { testId: string; className: string }) {
+}: PanelSheetProps & { testId: string; label?: string; className: string }) {
   return (
-    <BottomSheet open={open} onOpenChange={onOpenChange} tone={tone} data-testid={testId} className={className}>
+    <BottomSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      tone={tone}
+      label={label}
+      data-testid={testId}
+      className={className}
+    >
       <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-r-line" aria-hidden />
       <div className="min-h-0 flex-1">{children}</div>
     </BottomSheet>
