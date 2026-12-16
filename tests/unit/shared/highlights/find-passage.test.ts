@@ -131,9 +131,10 @@ describe('findPassage', () => {
     ['a passage that almost matches everywhere', `${'a'.repeat(2_000)}b${'a'.repeat(1_999)}`, {}],
     ['one letter, in every place of the book', 'a', { before: '', after: '' }],
   ])('doesn’t hold the server up over %s, in a book of nothing else', (_what, text, context) => {
-    const book = pages(...Array.from({ length: 4 }, () => `<pre>${'a'.repeat(800_000)}</pre>`))
+    /** As much as a book may hold. A search that looks at a character more than once takes ten seconds over it. */
+    const book = pages(...Array.from({ length: 10 }, () => `<pre>${'a'.repeat(800_000)}</pre>`))
     const started = performance.now()
     expect(findPassage(book, text, context)).not.toHaveProperty('found')
-    expect(performance.now() - started).toBeLessThan(1_000)
+    expect(performance.now() - started).toBeLessThan(4_000)
   })
 })

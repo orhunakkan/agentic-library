@@ -38,7 +38,7 @@ const NOWHERE = '6f1c0000-0000-4000-8000-000000000000'
 
 /** Two pages of a chapter: one sentence said twice, a paragraph break, curly quotes and a soft hyphen. */
 const PAGES = [
-  '<p>He sat down. “It’s ex­cellent,” he said.</p><p>Then he left.</p>',
+  '<p>He sat down. “It’s ex\u00adcellent,” he said.</p><p>Then he left.</p>',
   '<p>She sat down. Nobody spoke.</p>',
 ]
 
@@ -87,7 +87,7 @@ describe('POST /api/v1/highlights', () => {
       id: expect.any(String),
       book,
       bookTitle: 'Read',
-      text: '“It’s ex­cellent,” he said.Then he left.',
+      text: '“It’s ex\u00adcellent,” he said.Then he left.',
       note: null,
       tags: [],
       color: 'yellow',
@@ -171,7 +171,7 @@ describe('POST /api/v1/highlights', () => {
       matches: [
         {
           before: 'He ',
-          after: '. “It’s ex­cellent,” he said.Then he left.',
+          after: '. “It’s ex\u00adcellent,” he said.Then he left.',
           chapterTitle: 'Chapter one',
           label: 'Ch. 1 · p. 1',
           url: `${origin}/read/${book}/one`,

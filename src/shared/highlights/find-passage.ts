@@ -25,8 +25,14 @@ export interface PassageContext {
 }
 
 /** What a copy of a book's words may lack or add: any whitespace, as two paragraphs meet with none, and soft hyphens. */
-const DROPPED = /[\s­]+/g
-const IS_DROPPED = /[\s­]/
+const DROPPED = /[\s\u00ad]+/g
+const IS_DROPPED = /[\s\u00ad]/
+
+/** Whether `folded` drops a code unit; printable ASCII, which is most of any book, is told without the pattern. */
+function isDropped(text: string, i: number): boolean {
+  const unit = text.charCodeAt(i)
+  return (unit <= 0x20 || unit >= 0x7f) && IS_DROPPED.test(text.charAt(i))
+}
 
 /** Text as passages are compared: without what `DROPPED` names, and with one kind of quote and of dash. Case is kept. */
 const folded = (text: string): string =>
@@ -39,7 +45,7 @@ const folded = (text: string): string =>
 /** For each code unit of `folded(text)`, its offset in `text`: every folded character is one code unit either way. */
 function offsetsOf(text: string): number[] {
   const offsets: number[] = []
-  for (let i = 0; i < text.length; i++) if (!IS_DROPPED.test(text.charAt(i))) offsets.push(i)
+  for (let i = 0; i < text.length; i++) if (!isDropped(text, i)) offsets.push(i)
   return offsets
 }
 
@@ -103,12 +109,13 @@ export function findPassage(pages: readonly BookPage[], text: string, context: P
       const first = at + before.length
       const start = offsets[first] as number
       const end = (offsets[first + needle.length - 1] as number) + 1
-      const place = { pageIndex, start, end }
-      if (matches.length < MAX_MATCHES) matches.push(place)
-      if (!bothSides) continue
+      if (matches.length < MAX_MATCHES) matches.push({ pageIndex, start, end })
+      /** With more text in reach just before it, the context isn't all of what is there: most places end here. */
+      if (!bothSides || start - (offsets[at - 1] ?? Number.NEGATIVE_INFINITY) < MAX_CONTEXT) continue
       /** The context is all of what is around the passage when the characters beyond it are out of reach. */
       const { from, to } = contextBounds(page.text, start, end, MAX_CONTEXT)
-      if ((offsets[at - 1] ?? -1) < from && (offsets[at + whole.length] ?? to) >= to) exact.push(place)
+      if ((offsets[at - 1] ?? -1) < from && (offsets[at + whole.length] ?? to) >= to)
+        exact.push({ pageIndex, start, end })
     }
   }
   const [only] = matches.length === 1 ? matches : exact.length === 1 ? exact : []
