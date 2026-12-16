@@ -138,7 +138,9 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   - **Sign in with a passkey**, or turn on two-step sign-in, so your password also needs a code from an authenticator
     app or a recovery code.
   - **Use the API**: a script, an app or an AI agent can read your books, progress, highlights, notes and flashcards
-    with a token you make on the account page. A read-only token can't change anything. See [API](#api).
+    with a token you make on the account page. With a read-and-write token it can also highlight a passage by its
+    words, save a web page as an article, and file your shelves. A read-only token can't change anything. See
+    [API](#api).
   - **Read on an e-reader**: an e-reader app such as KOReader, Thorium, Readest or Foliate browses your own books
     and articles over OPDS and downloads them as EPUB files, with a key you make on the account page. KOReader can
     also keep its place in a book in step with Folio's. See [E-readers (OPDS)](#e-readers-opds).
@@ -868,9 +870,9 @@ connection's own address counts. So:
 
 ## API
 
-Folio has a read-only JSON API under `/api/v1/` for scripts, apps and AI agents. It answers for one account: the
-books, reading progress, highlights, handwritten notes and flashcards of whoever the token belongs to. Reading needs an
-account, as in the app.
+Folio has a JSON API under `/api/v1/` for scripts, apps and AI agents. It answers for one account: the books, reading
+progress, highlights, shelves, handwritten notes and flashcards of whoever the token belongs to. It can also add and
+change highlights, saved articles and shelves. It needs an account, as reading in the app does.
 
 **Make a token.** On the account page, under Access tokens, choose **Make a token**: give it a name, a lifetime of 1 to
 30 days and a scope, and confirm with your password. The token (`folio_at_…`) is shown once, so copy it then. A script
@@ -888,16 +890,16 @@ A token ends at the end of its lifetime, after 7 days without use, when you revo
 change your password or sign out everywhere else. An account has at most 10.
 
 **Scopes.** A `read` token (the default) reads, and can revoke itself but change nothing else. A `write` token can
-also change your shelves and revoke your other tokens.
+also make, change and delete your highlights, saved articles and shelves, and revoke your other tokens.
 A token without the scope an endpoint needs gets `403` with `{"error":"insufficient_scope"}` and a
 `WWW-Authenticate: Bearer error="insufficient_scope"` header.
 
 **Sending it.** Put the token in the `Authorization` header: `Authorization: Bearer folio_at_…`. Without one, or with
 one that has ended, the answer is `401` with a `WWW-Authenticate` header. The API also answers to the session cookie,
-for trying it in the browser you're signed in with.
+for trying it in the browser you're signed in with; it can change things only from Folio's own pages.
 
-**Pacing.** Each account can make 600 reads an hour, by token and cookie together. Past that, the answer is `429` with
-`{"error":"limited","retryAt":"…"}` and a `Retry-After` header in seconds.
+**Pacing.** Each account can make 600 reads and 600 writes an hour, counted apart, by token and cookie together. Past
+either, the answer is `429` with `{"error":"limited","retryAt":"…"}` and a `Retry-After` header in seconds.
 
 **Endpoints.** Every answer is JSON. A list is `{ "items": [...], "next": ... }`, where `next` is the cursor for the
 next page, or `null` on the last. Links in answers are absolute. A parameter an endpoint doesn't take, or a bad value,
@@ -911,10 +913,13 @@ against it.
 
 | Endpoint | Answers | Query |
 |---|---|---|
-| `GET /api/v1/books` | Your own books, audiobooks and articles, newest first, then the library's books you haven't removed: each with where you are, when you finished it, and how many highlights and cards it has | none |
+| `GET /api/v1/books` | Your own books, audiobooks and articles, newest first, then the library's books you haven't removed: each with where you are, when you finished it, when you archived it if it's an article, and how many highlights and cards it has | none |
 | `GET /api/v1/books/<book>` | One book, with its chapters. A book that isn't yours, isn't ready or doesn't exist is `404` | none |
 | `GET /api/v1/progress` | Where you are in each book, newest first, up to 50 | none |
 | `GET /api/v1/highlights` | Your highlights with their notes, tags, colours and styles, oldest change first | `book` (a book slug), `updatedAfter` (an ISO time), `cursor`, `limit` (1 to 200, 100 by default) |
+| `GET /api/v1/highlights/<id>` | One highlight | none |
+| `GET /api/v1/shelves` | Your shelves by name, each with its books: the ones put on it, or the ones a smart shelf's rules pick now | none |
+| `GET /api/v1/shelves/<id>` | One shelf | none |
 | `GET /api/v1/cards` | Your flashcards, oldest first | `book`, `due=true` for the cards due now, `cursor`, `limit` (1 to 200, 100 by default) |
 | `GET /api/v1/notes` | Your handwritten notes, newest change first, without their pages | none |
 | `GET /api/v1/notes/<id>` | One note, with its pages of strokes and each page's template | none |
@@ -934,6 +939,53 @@ curl -H "Authorization: Bearer $TOKEN" "https://agenticlibrary.app/api/v1/cards?
 curl -H "Authorization: Bearer $TOKEN" https://agenticlibrary.app/api/v1/notes
 curl -H "Authorization: Bearer $TOKEN" https://agenticlibrary.app/api/v1/notes/<id>
 ```
+
+**Changing things.** These need a `write` token, and take a JSON body where one is shown.
+
+| Endpoint | Does | Body |
+|---|---|---|
+| `POST /api/v1/highlights` | Highlights a passage, found by its words | `book`, `text`, and any of `before`, `after`, `color`, `style`, `note`, `tags`, `id` |
+| `PATCH /api/v1/highlights/<id>` | Changes a highlight | Any of `color`, `style`, `note`, `tags` |
+| `DELETE /api/v1/highlights/<id>` | Deletes it | none |
+| `POST /api/v1/articles` | Saves a web page as an article | `url`, and either of `html`, `title` |
+| `PATCH /api/v1/articles/<book>` | Archives an article or moves it back, and marks it read or unread | `archived`, `read` |
+| `DELETE /api/v1/articles/<book>` | Deletes it | none |
+| `POST /api/v1/shelves` | Makes a shelf | `name`, and either `book` or a smart shelf's `rules` |
+| `PATCH /api/v1/shelves/<id>` | Renames a shelf, or gives a smart one other rules | `name` or `rules` |
+| `DELETE /api/v1/shelves/<id>` | Deletes it; its books stay in your library | none |
+| `PUT` or `DELETE /api/v1/shelves/<id>/books/<book>` | Puts a book on a shelf, or takes it off | none |
+
+```sh
+send() { curl -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' "$@"; }
+send https://agenticlibrary.app/api/v1/highlights \
+  -d '{"book":"pride-and-prejudice","text":"a single man in possession of a good fortune","tags":["openings"]}'
+send -X PATCH https://agenticlibrary.app/api/v1/highlights/<id> -d '{"note":"The first line","color":"blue"}'
+send https://agenticlibrary.app/api/v1/articles -d '{"url":"https://example.com/a-long-read"}'
+send -X PATCH https://agenticlibrary.app/api/v1/articles/<book> -d '{"archived":true,"read":true}'
+send https://agenticlibrary.app/api/v1/shelves -d '{"name":"To read","book":"pride-and-prejudice"}'
+send -X PUT https://agenticlibrary.app/api/v1/shelves/<id>/books/<book>
+```
+
+**A highlight is found by its words**, so a script needs no positions in the book. Spacing, line breaks, soft hyphens,
+and the kind of quotes and dashes don't matter, case does, and the passage must be on one page of the book as Folio
+shows it. A note's number in the middle of the passage is part of its words. What is kept is the book's own wording. Words the book doesn't have are `422` with
+`{"error":"passage_not_found"}`. Words it has more than once are `409` with `passage_ambiguous` and up to ten `matches`,
+each with the text `before` and `after` it: send the highlight again with one's `before` and `after`. Sending the same
+highlight twice makes one, and the second answer is `200`, not `201`. Give an `id` of your own, a UUID, and that holds
+even after the first has been changed.
+
+**An article is saved on the server**, with no browser open, and can be read, searched and highlighted as soon as the
+answer comes. Folio fetches the page from its address, or reads the `html` you send, up to 5 MB, for a page only you can
+open; it still fetches the pictures. The whole body can be 6 MB, so send a long page in another script as UTF-8, not
+as `\u` escapes (in Python, `json.dumps(body, ensure_ascii=False)`). An address saved already is answered as it is, with `200`. The Articles page
+redraws a picture to fit; the API can't, so it keeps only JPEG and PNG pictures within Folio's size (1600 pixels wide,
+4800 high and 900 KB), leaves out the rest with their captions kept, and says how many in `picturesLeftOut`. A page that
+can't be fetched is `422` with `unfetchable` and the `reason`, and one with no article in it `422` with `no_article`.
+Saving counts toward the 60 pages fetched and 60 articles saved an hour that the app has too, and a busy server answers
+`503` with `{"error":"busy"}`: try again shortly.
+
+A highlight or an article made here goes where the app's own go: to your [webhooks](#webhooks), highlights to Readwise,
+and articles to your AI model for a summary if you turned summaries on.
 
 To keep a copy of your highlights in step, save the newest `updatedAt` you've seen and ask with `updatedAfter` next
 time, following `next` until it's `null`. A deleted highlight or card doesn't show up as a change, so re-read the full
@@ -957,10 +1009,10 @@ last 20 deliveries.
 
 | `type` | When | `data` |
 |---|---|---|
-| `highlight.created` | You make a highlight | The highlight, as `GET /api/v1/highlights` answers it |
+| `highlight.created` | You make a highlight, in the app or through the [API](#api) | The highlight, as `GET /api/v1/highlights` answers it |
 | `highlight.updated` | You change its colour, style, note or tags. Changes made seconds apart can come as one | The same |
 | `highlight.deleted` | You delete it, alone or with the rest of its book’s | `{ "id": …, "book": … }` |
-| `article.saved` | You save an article, from its address, a feed or a newsletter | The article, as `GET /api/v1/books` lists it |
+| `article.saved` | You save an article, from its address, a feed, a newsletter or the API | The article, as `GET /api/v1/books` lists it |
 | `ping` | You press Send test | `{}` |
 
 ```json

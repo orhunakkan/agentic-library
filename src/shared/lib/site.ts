@@ -1,7 +1,7 @@
 export const SITE_NAME = 'Folio'
 export const SITE_TAGLINE = 'A quiet place to read and listen.'
 
-export const PRIVACY_UPDATED = '2026-12-15'
+export const PRIVACY_UPDATED = '2026-12-16'
 
 export const TERMS_UPDATED = '2026-11-26'
 

@@ -272,9 +272,9 @@ function PrivacyPage() {
           </li>
           <li>
             <Trans>
-              the times of frequent requests, such as reads through the API, note saves and KOReader syncs, for under
-              two hours, to hold each to its limit; for a failed KOReader sign-in, with the IP address and username it
-              gave;
+              the times of frequent requests, such as reads and changes through the API, note saves and KOReader syncs,
+              for under two hours, to hold each to its limit; for a failed KOReader sign-in, with the IP address and
+              username it gave;
             </Trans>
           </li>
           <li>
@@ -392,10 +392,10 @@ function PrivacyPage() {
           <Trans>
             If you turn on article summaries on the Articles page, or press Summarise on an article there, the article’s
             title, site, language and text, and the names of your shelves, go to that provider in the same way, on your
-            own key. With the setting on, that happens once for each article you save, from the save form, a feed or an
-            emailed newsletter, without asking again. It is off until you turn it on. Folio keeps the summary that comes
-            back, the model’s name and the shelves it suggests with the article, until you delete the article or your
-            account, and puts an article on a suggested shelf only when you press it.
+            own key. With the setting on, that happens once for each article you save, from the save form, a feed, an
+            emailed newsletter or the API, without asking again. It is off until you turn it on. Folio keeps the summary
+            that comes back, the model’s name and the shelves it suggests with the article, until you delete the article
+            or your account, and puts an article on a suggested shelf only when you press it.
           </Trans>
         </p>
         <p>
@@ -431,7 +431,8 @@ function PrivacyPage() {
         <p>
           <Trans>
             When you save an article, Folio’s server fetches the page and its pictures from the site, so the site sees
-            Folio, not you. Folio keeps the article’s text, its pictures and its address as one of your private books,
+            Folio, not you. A script that saves one through the API can send the page itself, and then only its pictures
+            are fetched. Folio keeps the article’s text, its pictures and its address as one of your private books,
             until you delete it.
           </Trans>
         </p>

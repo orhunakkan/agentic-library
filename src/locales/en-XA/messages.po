@@ -1285,7 +1285,7 @@ msgid "Access tokens"
 msgstr ""
 
 #: src/client/features/account/access-token-text.ts
-msgid "Access tokens let a script, an app or an AI agent read your library through Folio’s API. An AI agent can also connect to Folio’s MCP server, at /api/mcp on this site, to read your library and ask about your books on your own AI key. A read-only token can’t change anything. Changing your password or signing out everywhere else ends them all."
+msgid "Access tokens let a script, an app or an AI agent read your library through Folio’s API. An AI agent can also connect to Folio’s MCP server, at /api/mcp on this site, to read your library and ask about your books on your own AI key. A read and write token can also add, change and delete your highlights, saved articles and shelves. A read-only token can’t change anything. Changing your password or signing out everywhere else ends them all."
 msgstr ""
 
 #: src/client/components/AccountMenu.tsx
@@ -5384,7 +5384,7 @@ msgid "If you translate on this device, the text stays on your device. Your brow
 msgstr ""
 
 #: src/routes/privacy.tsx
-msgid "If you turn on article summaries on the Articles page, or press Summarise on an article there, the article’s title, site, language and text, and the names of your shelves, go to that provider in the same way, on your own key. With the setting on, that happens once for each article you save, from the save form, a feed or an emailed newsletter, without asking again. It is off until you turn it on. Folio keeps the summary that comes back, the model’s name and the shelves it suggests with the article, until you delete the article or your account, and puts an article on a suggested shelf only when you press it."
+msgid "If you turn on article summaries on the Articles page, or press Summarise on an article there, the article’s title, site, language and text, and the names of your shelves, go to that provider in the same way, on your own key. With the setting on, that happens once for each article you save, from the save form, a feed, an emailed newsletter or the API, without asking again. It is off until you turn it on. Folio keeps the summary that comes back, the model’s name and the shelves it suggests with the article, until you delete the article or your account, and puts an article on a suggested shelf only when you press it."
 msgstr ""
 
 #: src/routes/privacy.tsx
@@ -10402,7 +10402,7 @@ msgid "The text is translated on this device. It isn’t sent anywhere."
 msgstr ""
 
 #: src/routes/privacy.tsx
-msgid "the times of frequent requests, such as reads through the API, note saves and KOReader syncs, for under two hours, to hold each to its limit; for a failed KOReader sign-in, with the IP address and username it gave;"
+msgid "the times of frequent requests, such as reads and changes through the API, note saves and KOReader syncs, for under two hours, to hold each to its limit; for a failed KOReader sign-in, with the IP address and username it gave;"
 msgstr ""
 
 #: src/client/features/import/overlay-import.ts
@@ -11735,7 +11735,7 @@ msgid "When you run a book’s Python or SQL code, Python, SQLite and Python’s
 msgstr ""
 
 #: src/routes/privacy.tsx
-msgid "When you save an article, Folio’s server fetches the page and its pictures from the site, so the site sees Folio, not you. Folio keeps the article’s text, its pictures and its address as one of your private books, until you delete it."
+msgid "When you save an article, Folio’s server fetches the page and its pictures from the site, so the site sees Folio, not you. A script that saves one through the API can send the page itself, and then only its pictures are fetched. Folio keeps the article’s text, its pictures and its address as one of your private books, until you delete it."
 msgstr ""
 
 #: src/routes/privacy.tsx
@@ -12006,7 +12006,7 @@ msgid "Yellow underline:"
 msgstr ""
 
 #: src/client/features/home/Faq.tsx
-msgid "Yes, through Folio’s API. Make an access token on your account page, and a script, an app or an AI agent can read your books, reading progress, highlights, notes and flashcards with it. An agent such as Claude Code can also connect to Folio’s MCP server at {mcpPath} with the token, to search your books and ask about them on your own AI key, only up to your place. A read-only token can’t change anything, and you can revoke a token at any time."
+msgid "Yes, through Folio’s API. Make an access token on your account page, and a script, an app or an AI agent can read your books, reading progress, highlights, notes and flashcards with it. An agent such as Claude Code can also connect to Folio’s MCP server at {mcpPath} with the token, to search your books and ask about them on your own AI key, only up to your place. With a read and write token, the API can also add, change and delete highlights, saved articles and shelves. A read-only token can’t change anything, and you can revoke a token at any time."
 msgstr ""
 
 #: src/client/features/home/Faq.tsx

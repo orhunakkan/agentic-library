@@ -39,7 +39,7 @@ describe('the Access tokens section’s copy', () => {
     expect(say(ACCESS_TOKENS_INTRO)).toBe(
       'Access tokens let a script, an app or an AI agent read your library through Folio’s API. An AI agent can ' +
         'also connect to Folio’s MCP server, at /api/mcp on this site, to read your library and ask about your books ' +
-        'on your own AI key. A read-only token can’t change anything. Changing your password or signing out ' +
+        'on your own AI key. A read and write token can also add, change and delete your highlights, saved articles and shelves. A read-only token can’t change anything. Changing your password or signing out ' +
         'everywhere else ends them all.',
     )
     expect(say(SHOWN_ONCE)).toBe('Copy it now. Folio won’t show it again.')

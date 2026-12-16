@@ -147,6 +147,7 @@ describe.each([
     const answer = faq.getByText(/^Yes, through Folio’s API\./)
     await expect.element(answer).toMatchTextContent('access token on your account page')
     await expect.element(answer).toMatchTextContent('A read-only token can’t change anything')
+    await expect.element(answer).toMatchTextContent('change and delete highlights, saved articles and shelves')
     await expect.element(answer).toMatchTextContent('Folio’s MCP server at /api/mcp')
     await expect.element(answer).toMatchTextContent('on your own AI key, only up to your place')
   })

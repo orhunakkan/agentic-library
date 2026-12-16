@@ -1285,8 +1285,8 @@ msgid "Access tokens"
 msgstr "Access tokens"
 
 #: src/client/features/account/access-token-text.ts
-msgid "Access tokens let a script, an app or an AI agent read your library through Folio’s API. An AI agent can also connect to Folio’s MCP server, at /api/mcp on this site, to read your library and ask about your books on your own AI key. A read-only token can’t change anything. Changing your password or signing out everywhere else ends them all."
-msgstr "Access tokens let a script, an app or an AI agent read your library through Folio’s API. An AI agent can also connect to Folio’s MCP server, at /api/mcp on this site, to read your library and ask about your books on your own AI key. A read-only token can’t change anything. Changing your password or signing out everywhere else ends them all."
+msgid "Access tokens let a script, an app or an AI agent read your library through Folio’s API. An AI agent can also connect to Folio’s MCP server, at /api/mcp on this site, to read your library and ask about your books on your own AI key. A read and write token can also add, change and delete your highlights, saved articles and shelves. A read-only token can’t change anything. Changing your password or signing out everywhere else ends them all."
+msgstr "Access tokens let a script, an app or an AI agent read your library through Folio’s API. An AI agent can also connect to Folio’s MCP server, at /api/mcp on this site, to read your library and ask about your books on your own AI key. A read and write token can also add, change and delete your highlights, saved articles and shelves. A read-only token can’t change anything. Changing your password or signing out everywhere else ends them all."
 
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
@@ -5384,8 +5384,8 @@ msgid "If you translate on this device, the text stays on your device. Your brow
 msgstr "If you translate on this device, the text stays on your device. Your browser downloads its translation model from its maker (Google, for Chrome) the first time, and the text isn’t sent with it."
 
 #: src/routes/privacy.tsx
-msgid "If you turn on article summaries on the Articles page, or press Summarise on an article there, the article’s title, site, language and text, and the names of your shelves, go to that provider in the same way, on your own key. With the setting on, that happens once for each article you save, from the save form, a feed or an emailed newsletter, without asking again. It is off until you turn it on. Folio keeps the summary that comes back, the model’s name and the shelves it suggests with the article, until you delete the article or your account, and puts an article on a suggested shelf only when you press it."
-msgstr "If you turn on article summaries on the Articles page, or press Summarise on an article there, the article’s title, site, language and text, and the names of your shelves, go to that provider in the same way, on your own key. With the setting on, that happens once for each article you save, from the save form, a feed or an emailed newsletter, without asking again. It is off until you turn it on. Folio keeps the summary that comes back, the model’s name and the shelves it suggests with the article, until you delete the article or your account, and puts an article on a suggested shelf only when you press it."
+msgid "If you turn on article summaries on the Articles page, or press Summarise on an article there, the article’s title, site, language and text, and the names of your shelves, go to that provider in the same way, on your own key. With the setting on, that happens once for each article you save, from the save form, a feed, an emailed newsletter or the API, without asking again. It is off until you turn it on. Folio keeps the summary that comes back, the model’s name and the shelves it suggests with the article, until you delete the article or your account, and puts an article on a suggested shelf only when you press it."
+msgstr "If you turn on article summaries on the Articles page, or press Summarise on an article there, the article’s title, site, language and text, and the names of your shelves, go to that provider in the same way, on your own key. With the setting on, that happens once for each article you save, from the save form, a feed, an emailed newsletter or the API, without asking again. It is off until you turn it on. Folio keeps the summary that comes back, the model’s name and the shelves it suggests with the article, until you delete the article or your account, and puts an article on a suggested shelf only when you press it."
 
 #: src/routes/privacy.tsx
 msgid "If you turn on two-step sign-in, Folio keeps the key it shares with your authenticator app, encrypted, when you turned it on and when the last code was used, and a hash of each recovery code (Folio can’t read the codes themselves) with when you used it. They’re deleted when you turn it off, when an admin resets your password, or with your account; a setup you don’t finish is deleted within two hours. Your data’s download says whether it’s on and how many recovery codes are left, never the key or the codes."
@@ -10402,8 +10402,8 @@ msgid "The text is translated on this device. It isn’t sent anywhere."
 msgstr "The text is translated on this device. It isn’t sent anywhere."
 
 #: src/routes/privacy.tsx
-msgid "the times of frequent requests, such as reads through the API, note saves and KOReader syncs, for under two hours, to hold each to its limit; for a failed KOReader sign-in, with the IP address and username it gave;"
-msgstr "the times of frequent requests, such as reads through the API, note saves and KOReader syncs, for under two hours, to hold each to its limit; for a failed KOReader sign-in, with the IP address and username it gave;"
+msgid "the times of frequent requests, such as reads and changes through the API, note saves and KOReader syncs, for under two hours, to hold each to its limit; for a failed KOReader sign-in, with the IP address and username it gave;"
+msgstr "the times of frequent requests, such as reads and changes through the API, note saves and KOReader syncs, for under two hours, to hold each to its limit; for a failed KOReader sign-in, with the IP address and username it gave;"
 
 #: src/client/features/import/overlay-import.ts
 msgid "The upload stopped before it finished."
@@ -11735,8 +11735,8 @@ msgid "When you run a book’s Python or SQL code, Python, SQLite and Python’s
 msgstr "When you run a book’s Python or SQL code, Python, SQLite and Python’s packages download from Folio’s own server and stay in this browser’s cache. The code you run stays in your browser, with no network access, and isn’t sent to Folio or anyone else."
 
 #: src/routes/privacy.tsx
-msgid "When you save an article, Folio’s server fetches the page and its pictures from the site, so the site sees Folio, not you. Folio keeps the article’s text, its pictures and its address as one of your private books, until you delete it."
-msgstr "When you save an article, Folio’s server fetches the page and its pictures from the site, so the site sees Folio, not you. Folio keeps the article’s text, its pictures and its address as one of your private books, until you delete it."
+msgid "When you save an article, Folio’s server fetches the page and its pictures from the site, so the site sees Folio, not you. A script that saves one through the API can send the page itself, and then only its pictures are fetched. Folio keeps the article’s text, its pictures and its address as one of your private books, until you delete it."
+msgstr "When you save an article, Folio’s server fetches the page and its pictures from the site, so the site sees Folio, not you. A script that saves one through the API can send the page itself, and then only its pictures are fetched. Folio keeps the article’s text, its pictures and its address as one of your private books, until you delete it."
 
 #: src/routes/privacy.tsx
 msgid "When you search for a free public-domain book on My books, Folio’s server sends your search words to Project Gutenberg and fetches the book you choose, so Project Gutenberg sees Folio’s server, not you. Folio keeps neither the words nor the file. Your browser reads the file as it reads one you choose, and the book is kept only if you save it, as one of your private books."
@@ -12006,8 +12006,8 @@ msgid "Yellow underline:"
 msgstr "Yellow underline:"
 
 #: src/client/features/home/Faq.tsx
-msgid "Yes, through Folio’s API. Make an access token on your account page, and a script, an app or an AI agent can read your books, reading progress, highlights, notes and flashcards with it. An agent such as Claude Code can also connect to Folio’s MCP server at {mcpPath} with the token, to search your books and ask about them on your own AI key, only up to your place. A read-only token can’t change anything, and you can revoke a token at any time."
-msgstr "Yes, through Folio’s API. Make an access token on your account page, and a script, an app or an AI agent can read your books, reading progress, highlights, notes and flashcards with it. An agent such as Claude Code can also connect to Folio’s MCP server at {mcpPath} with the token, to search your books and ask about them on your own AI key, only up to your place. A read-only token can’t change anything, and you can revoke a token at any time."
+msgid "Yes, through Folio’s API. Make an access token on your account page, and a script, an app or an AI agent can read your books, reading progress, highlights, notes and flashcards with it. An agent such as Claude Code can also connect to Folio’s MCP server at {mcpPath} with the token, to search your books and ask about them on your own AI key, only up to your place. With a read and write token, the API can also add, change and delete highlights, saved articles and shelves. A read-only token can’t change anything, and you can revoke a token at any time."
+msgstr "Yes, through Folio’s API. Make an access token on your account page, and a script, an app or an AI agent can read your books, reading progress, highlights, notes and flashcards with it. An agent such as Claude Code can also connect to Folio’s MCP server at {mcpPath} with the token, to search your books and ask about them on your own AI key, only up to your place. With a read and write token, the API can also add, change and delete highlights, saved articles and shelves. A read-only token can’t change anything, and you can revoke a token at any time."
 
 #: src/client/features/home/Faq.tsx
 msgid "Yes, through Readwise. Save your Readwise access token under API keys on your account page, and Folio sends your highlights and their notes to your Readwise account, then each new or edited one shortly after. From Readwise they can go on to Obsidian, Notion and others. Removing the token stops it."
