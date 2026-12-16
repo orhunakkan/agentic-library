@@ -2,10 +2,10 @@ import '@tanstack/react-start/server-only'
 import type Anthropic from '@anthropic-ai/sdk'
 import type OpenAI from 'openai'
 import { toResponseInputItems } from 'openai/lib/responses/ResponseInputItems'
+import { type CitationLink, citationMarker, cleanModelText } from '~/shared/ask/events'
 import type { ListeningBasis } from '~/shared/audiobooks/listening-place'
 import type { BookContent } from '~/shared/content/schema'
 import { type AiChoice, type AiModelId, type AiProvider, providerOf } from '~/shared/lib/ai-models'
-import { isRightResult, rightAnswerOf } from '~/shared/quizzes/contract'
 import {
   compatibleClient,
   compatibleErrorCode,
@@ -20,12 +20,12 @@ import { canUse, withApiKey, withOptionalKey } from '../api-keys.ts'
 import { findPrompt } from '../ask-prompts/store.ts'
 import { NO_STORE, requestIp } from '../auth.ts'
 import { type Book, openTextBook, type TextBook } from '../books/book.ts'
-import type { BookRef } from '../books/ref.ts'
 import { getConfig } from '../config.ts'
 import type { Db, Pool } from '../db.ts'
 import { resolvedHighlights } from '../highlights/resolve.ts'
 import { OpenAiResponseError, openAiClient, openAiErrorCode } from '../openai.ts'
-import { findResult, resultPageIndex } from '../quizzes/store.ts'
+import { databaseTime, saveGuide } from '../quizzes/guides.ts'
+import { missedIn, missedInBook } from '../quizzes/missed.ts'
 import { take } from '../quota.ts'
 import { logError } from '../redact.ts'
 import { type Gate, signedInEndpoints } from '../signed-in.ts'
@@ -43,7 +43,6 @@ import {
   describePosition,
   highlightsForAsk,
   MAX_BOOK_TOKENS,
-  type MissedQuestion,
   OPENAI_SYSTEM_PROMPT,
   pageIndexAt,
   positionAt,
@@ -250,29 +249,6 @@ function parseQuestion(value: unknown, book: AskBook) {
   return pageIndex === null ? null : { input, pageIndex }
 }
 
-/**
- * What a follow-up quiz tests again: the questions the reader missed in one of their results in this book, and the page
- * that quiz was asked on. They are read from the account, not taken from the follow-up's request, but the browser saved
- * them, so they are no more trusted than a typed question: followUpPart escapes them. Null when the result isn't theirs
- * in this book, nothing was missed, or its page is gone or past the reader's.
- */
-async function missedIn(
-  db: Db,
-  userId: number,
-  text: BookText,
-  book: BookRef,
-  resultId: string,
-  readerPage: number,
-): Promise<{ missed: MissedQuestion[]; pageIndex: number } | null> {
-  const result = await findResult(db, userId, book, resultId)
-  if (!result) return null
-  const missed = result.questions
-    .filter((q) => !isRightResult(q))
-    .map((q) => ({ question: q.question, rightAnswer: rightAnswerOf(q), why: q.why }))
-  const pageIndex = resultPageIndex(text, result)
-  return missed.length && pageIndex !== null && pageIndex <= readerPage ? { missed, pageIndex } : null
-}
-
 /** Why a question was refused before any call to the provider. */
 export type AskPrepRefusal =
   | { refusal: 'no_prompt' | 'invalid' | 'too_little' | 'no_key' | 'too_long'; provider: AiProvider }
@@ -320,6 +296,9 @@ export async function prepareAsk(
   if (prompt && (prompt.appliesTo === 'passage') !== (input.quote !== null)) return refused('invalid')
   const followUp = input.followUp ? await missedIn(db, userId, text, found.ref, input.followUp, pageIndex) : null
   if (input.followUp && !followUp) return refused('invalid')
+  const writtenAt = input.action === 'guide' ? await databaseTime(db) : null
+  const guide = writtenAt && (await missedInBook(db, userId, text, found.ref, pageIndex))
+  if (guide?.length === 0) return refused('invalid')
   /** A follow-up is drawn from the pages its first quiz covered; the book still goes up to the reader's page. */
   const studyPage = followUp?.pageIndex ?? pageIndex
   const scope = isStudyAction(input.action) ? studyScope(text, studyPage) : null
@@ -347,6 +326,7 @@ export async function prepareAsk(
     prompt: prompt && { instruction: prompt.instruction },
     studyFormat: target.provider === 'anthropic' ? ('text' as const) : ('json' as const),
     tutor: input.tutor,
+    guide,
     followUp: followUp && { missed: followUp.missed, where: describePosition(text, followUp.pageIndex) },
   }
   const built = buildContext(text, pageIndex, {
@@ -394,6 +374,11 @@ export async function prepareAsk(
         },
       request: ask,
       context: built.context,
+      ...(writtenAt && {
+        keep: async (answered: KeptAnswer) => {
+          await saveGuide(db, userId, found.ref, { ...answered, position: positionAt(text, pageIndex), writtenAt })
+        },
+      }),
     },
   }
 }
@@ -425,6 +410,12 @@ export const handleAsk = (request: Request, slug: string, options: AskOptions = 
     },
   )
 
+/** A finished answer to keep: its text, with a marker where each citation goes, as the panel builds it. */
+interface KeptAnswer {
+  text: string
+  citations: CitationLink[]
+}
+
 export interface AnswerJob {
   db: Db
   userId: number
@@ -443,6 +434,11 @@ export interface AnswerJob {
   signal: AbortSignal
   fetch: typeof fetch | undefined
   send: (event: AskEvent) => void
+  /**
+   * Keeps a finished answer in the account, before the reader is told it is done. An answer that was stopped, refused,
+   * blank or failed isn't kept, and one that can't be kept is still answered.
+   */
+  keep?: (answer: KeptAnswer) => Promise<void>
   /** Tools the model may call, and how to answer them; null or missing for a book. */
   tools?: AskTools | null
 }
@@ -737,14 +733,42 @@ const RUNNERS: { [P in AiProvider]: Runner<AskRequest & { provider: P }> } = {
   compatible: endpointRunner,
 }
 
+/** A job's `send` that also gathers the answer, for a job that keeps it. */
+function gathering(send: (event: AskEvent) => void) {
+  const answered: KeptAnswer = { text: '', citations: [] }
+  return {
+    answered,
+    send: (event: AskEvent) => {
+      if (event.type === 'text') answered.text += cleanModelText(event.text)
+      if (event.type === 'citation') {
+        answered.text += citationMarker(answered.citations.length)
+        answered.citations.push({ pageHref: event.pageHref, label: event.label, citedText: event.citedText })
+      }
+      send(event)
+    },
+  }
+}
+
+/** Keeps a finished answer for a job that asks for it; a failure is logged, and the answer still ends well. */
+async function keepAnswer(job: AnswerJob, { text, citations }: KeptAnswer, stop: string): Promise<void> {
+  if (!job.keep || stop === 'refusal' || job.signal.aborted || !text.trim()) return
+  try {
+    await job.keep({ text: text.trim(), citations })
+  } catch (error) {
+    logError('study guide', error)
+  }
+}
+
 /** Asks the provider and sends each event of the answer, then settles the question's audit with the outcome. */
 export async function answer(job: AnswerJob): Promise<void> {
   const runner = RUNNERS[job.request.provider] as Runner<AskRequest>
   const meter = emptyMeter()
   let items: number | null = null
   let outcome: { stop: string } | { error: AskErrorCode | 'stopped' } | { stop: string; error: 'bad_format' }
+  const gathered = job.keep ? gathering(job.send) : null
+  const sent = gathered ? { ...job, send: gathered.send } : job
   try {
-    const run = (apiKey: string | null) => runner.run(job, job.request, apiKey, meter)
+    const run = (apiKey: string | null) => runner.run(sent, job.request, apiKey, meter)
     const { stop, read: studied } =
       job.request.provider === 'compatible'
         ? await withOptionalKey(job.userId, 'compatible', run, job.db)
@@ -756,7 +780,10 @@ export async function answer(job: AnswerJob): Promise<void> {
       job.send(read.event)
       if (read.items === null) outcome = { stop, error: 'bad_format' }
     }
-    if (!('error' in outcome)) job.send({ type: 'done', stop })
+    if (!('error' in outcome)) {
+      if (gathered) await keepAnswer(job, gathered.answered, stop)
+      job.send({ type: 'done', stop })
+    }
   } catch (error) {
     const code = job.signal.aborted ? null : runner.errorCode(error)
     if (code === 'failed') logError('ask', job.request.provider === 'compatible' ? endpointFailure(error) : error)

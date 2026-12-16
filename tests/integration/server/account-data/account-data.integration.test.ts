@@ -314,6 +314,16 @@ describe('GET /account/export', () => {
         createdAt: expect.any(String),
       },
     ])
+    expect(data.studyGuides).toEqual([
+      {
+        book: { slug: privateBookSlug(ada.bookId), title: 'ada-mark book' },
+        chapter: 'one',
+        page: 2,
+        text: 'ada-mark study guide',
+        citations: [],
+        createdAt: expect.any(String),
+      },
+    ])
     expect(data.askPrompts).toEqual([
       {
         name: 'ada-mark prompt',

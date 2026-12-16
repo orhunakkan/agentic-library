@@ -168,6 +168,9 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
       },
     ])})`
   await raw`
+    insert into study_guides (user_id, user_book_id, chapter, page, body)
+    values (${userId}, ${bookId}, 'one', 2, ${`${mark} study guide`})`
+  await raw`
     insert into ask_prompts (user_id, name, applies_to, instruction, position)
     values (${userId}, ${`${mark} prompt`}, 'pages', 'List who has come up so far.', 0)`
   await raw`
@@ -334,6 +337,7 @@ export const ROWS_PER_USER = {
   journal_entries: 1,
   ask_threads: 1,
   quiz_results: 1,
+  study_guides: 1,
   ask_prompts: 1,
   notes: 1,
   note_pages: 1,

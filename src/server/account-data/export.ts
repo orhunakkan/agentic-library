@@ -1,3 +1,4 @@
+import { withoutMarkers } from '../../shared/ask/events.ts'
 import { privateBookSlug } from '../../shared/content/book-slug.ts'
 import type { TextDirection } from '../../shared/content/direction.ts'
 import { DEFAULT_DAILY_SIZE } from '../../shared/daily-review/pick.ts'
@@ -52,6 +53,7 @@ export const USER_TABLES: Record<string, string | null> = {
   journal_entries: 'journal',
   ask_threads: 'askThreads',
   quiz_results: 'quizResults',
+  study_guides: 'studyGuides',
   ask_prompts: 'askPrompts',
   notes: 'notes',
   note_links: 'notes',
@@ -299,7 +301,7 @@ export interface AccountRows {
   askThreads: (BookKey & { title: string; thread: unknown; createdAt: Date; updatedAt: Date })[]
   /**
    * Each quiz the reader finished in Ask: where they asked for it (`chapter` and `page` as a reading place holds them,
-   * and `chapterIndex` from 0), the score, every question with their pick, and the id of the quiz it followed up.
+   * and `chapterIndex` from 0), the score, every question with their answer, and the id of the quiz it followed up.
    */
   quizResults: (BookKey & {
     id: string
@@ -311,6 +313,14 @@ export interface AccountRows {
     total: number
     questions: unknown
     followUpOf: string | null
+    createdAt: Date
+  })[]
+  /** The study guide Ask wrote for each book, up to a place as `quizResults` holds one; newest first. */
+  studyGuides: (BookKey & {
+    chapter: string | null
+    page: number
+    text: string
+    citations: unknown
     createdAt: Date
   })[]
   askPrompts: {
@@ -718,6 +728,14 @@ export function toAccountExport(
       questions: quiz.questions,
       followUpOf: quiz.followUpOf,
       createdAt: iso(quiz.createdAt),
+    })),
+    studyGuides: rows.studyGuides.map((guide) => ({
+      book: book(guide),
+      chapter: guide.chapter,
+      page: guide.page,
+      text: withoutMarkers(guide.text),
+      citations: guide.citations,
+      createdAt: iso(guide.createdAt),
     })),
     askPrompts: rows.askPrompts.map((askPrompt) => ({
       name: askPrompt.name,

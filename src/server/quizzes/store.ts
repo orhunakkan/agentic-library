@@ -8,6 +8,7 @@ import { pageIndexAt } from '../ask/context.ts'
 import { onBook, ownsBook } from '../books/book.ts'
 import type { BookRef } from '../books/ref.ts'
 import type { Db, Pool } from '../db.ts'
+import { deleteGuide } from './guides.ts'
 
 /** The most results a reader keeps in one book; past it the oldest goes. */
 export const RESULTS_PER_BOOK = 200
@@ -165,8 +166,15 @@ export function saveResult(
   })
 }
 
-/** Deletes the reader's results in a book, and answers how many. */
-export async function deleteBookResults(db: Db, userId: number, book: BookRef): Promise<number> {
-  const result = await db`delete from quiz_results where user_id = ${userId} and ${onBook(db, book)}`
-  return result.count
+/**
+ * Deletes the reader's results in a book, with the study guide written from them, and answers how many results. It
+ * takes the reader's row lock, so a guide being kept at the same time is either deleted here or not kept.
+ */
+export function deleteBookResults(pool: Pool, userId: number, book: BookRef): Promise<number> {
+  return pool.begin(async (tx) => {
+    await tx`select 1 from users where id = ${userId} for update`
+    const result = await tx`delete from quiz_results where user_id = ${userId} and ${onBook(tx, book)}`
+    await deleteGuide(tx, userId, book)
+    return result.count
+  })
 }

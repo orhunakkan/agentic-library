@@ -440,6 +440,8 @@ const ACTION_REQUESTS = {
     `Write a quiz of ${QUIZ_COUNT} multiple-choice questions on ${coverage(scope)}, to check that the reader understood it. ${studyRules(scope, 'WHY')} Each question has exactly four different choices, one of them right, and every wrong choice plausible.\n\n${formatPart(QUIZ_FORMAT, QUIZ_EXAMPLE, 'questions')}`,
   flashcards: (_wholeBook: boolean, scope: StudyScope | null) =>
     `Write ${CARDS_COUNT} flashcards on ${coverage(scope)}, for the reader to review later: each a question or a term on the front and its answer on the back, short enough to recall. ${studyRules(scope, 'BACK')}\n\n${formatPart(CARDS_FORMAT, CARDS_EXAMPLE, 'cards')}`,
+  guide: () =>
+    "Write a study guide for this reader from the quiz questions they still get wrong, which are listed below. Start with two sentences on where to focus. Then take the chapters in reading order. For each, write: its name in bold, on a line of its own; each missed idea explained afresh, in two to four sentences that cite its pages, not in the quiz's words; which pages to reread; and one question for the reader to check themselves with, without its answer. Put ideas that belong together in one explanation. Use only the pages up to the reader's page. Don't mention or hint at anything after the reader's page, even if you know the book. At most about 800 words, and no headings.",
 } satisfies Record<AskAction, (wholeBook: boolean, scope: StudyScope | null) => string>
 
 /** A quiz of three types of question, in Claude's text format. */
@@ -534,6 +536,33 @@ export function followUpPart(missed: readonly MissedQuestion[], where: string): 
   ].join('\n')
 }
 
+/** A question the reader still gets wrong, for a study guide: with its chapter's name and the answer they gave. */
+export interface MissedIdea extends MissedQuestion {
+  chapter: string
+  /** '' for "I don't know". */
+  given: string
+}
+
+/** What a study guide is written from. As with followUpPart, it comes from the account and is escaped. */
+export function guidePart(missed: readonly MissedIdea[]): string {
+  const tagged = (tag: string, text: string) => `<${tag}>${escapeText(text)}</${tag}>`
+  const items = missed.map((idea) =>
+    [
+      tagged('chapter', idea.chapter),
+      tagged('question', idea.question),
+      ...(idea.given ? [tagged('reader-answer', idea.given)] : []),
+      tagged('right-answer', idea.rightAnswer),
+      tagged('why', idea.why),
+    ].join(' '),
+  )
+  return [
+    'These are the quiz questions the reader still gets wrong, in reading order. Each has its chapter, the question, the answer the reader gave if they gave one, the right answer and why:',
+    '<missed>',
+    ...items,
+    '</missed>',
+  ].join('\n')
+}
+
 export interface AskMessagesInput {
   context: BookContext
   wholeBook: boolean
@@ -553,6 +582,8 @@ export interface AskMessagesInput {
   tutor?: boolean
   /** A quiz that follows up another: the questions missed in it, and where it was asked. */
   followUp?: { missed: readonly MissedQuestion[]; where: string } | null
+  /** A study guide: what the reader still gets wrong. */
+  guide?: readonly MissedIdea[] | null
   /** Asked in the audiobook player: how the listener's place, which `where` names, was found. */
   heard?: ListeningBasis | null
 }
@@ -571,6 +602,7 @@ export function askMessages(input: AskMessagesInput): Anthropic.Beta.BetaMessage
   if (input.action)
     parts.push(actionPart(input.action, input.wholeBook, input.scope ?? null, input.studyFormat, input.mixed))
   if (input.followUp) parts.push(followUpPart(input.followUp.missed, input.followUp.where))
+  if (input.guide) parts.push(guidePart(input.guide))
   if (input.prompt) parts.push(promptPart(input.prompt.instruction))
   if (input.tutor) parts.push(TUTOR_PART)
   parts.push(`Their question:\n${input.question}`)

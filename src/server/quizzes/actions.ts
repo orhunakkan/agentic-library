@@ -7,6 +7,7 @@ import {
   quizResultsEndpoint,
   type ShortAnswerToMark,
   type ShortMark,
+  type StudyGuideView,
 } from '~/shared/quizzes/contract'
 import { modelOf, readerAiTarget, withTargetKey } from '../ai-call.ts'
 import { type AskBook, type AskOptions, openAskBook } from '../ask/ask.ts'
@@ -15,7 +16,9 @@ import { requestIp } from '../auth.ts'
 import type { Db, Pool } from '../db.ts'
 import { take } from '../quota.ts'
 import { type Gate, signedInEndpoints } from '../signed-in.ts'
+import { deleteGuide, getGuide } from './guides.ts'
 import { markShort } from './marking.ts'
+import { resultsByChapter } from './missed.ts'
 import {
   deleteBookResults,
   findResult,
@@ -35,20 +38,11 @@ const MAX_BODY_BYTES = 192 * 1024
 const quizzes = signedInEndpoints<QuizResultsErrorCode, QuizResultsRefusal>({ maxBytes: MAX_BODY_BYTES })
 const { fail } = quizzes
 
-/**
- * The reader's results in a book, a row per chapter in reading order, each with its newest result. A chapter is the one
- * the result's page is in now, so the list follows the book as it is; a result whose page is gone is left out.
- */
+/** The reader's results in a book, a row per chapter in reading order, each with its newest result, and the guide. */
 async function chaptersOf(db: Db, userId: number, book: AskBook, readerPage: number): Promise<QuizResultsReady> {
   const { text } = book
-  const byChapter = new Map<number, { row: QuizResultRow; pageIndex: number }[]>()
-  for (const row of await listResults(db, userId, book.found.ref)) {
-    const pageIndex = resultPageIndex(text, row)
-    const page = pageIndex === null ? undefined : text.pages[pageIndex]
-    if (pageIndex === null || !page) continue
-    byChapter.set(page.chapterIndex, [...(byChapter.get(page.chapterIndex) ?? []), { row, pageIndex }])
-  }
-  const chapters: QuizChapterView[] = [...byChapter.entries()]
+  const rows = await listResults(db, userId, book.found.ref)
+  const chapters: QuizChapterView[] = [...resultsByChapter(text, rows)]
     .sort(([a], [b]) => a - b)
     .map(([chapterIndex, results]) => {
       const [{ row, pageIndex }] = results as [(typeof results)[number]]
@@ -68,7 +62,26 @@ async function chaptersOf(db: Db, userId: number, book: AskBook, readerPage: num
         canFollowUp: missed > 0 && pageIndex <= readerPage,
       }
     })
-  return { state: 'ready', chapters }
+  return { state: 'ready', chapters, guide: await guideOf(db, userId, book, rows) }
+}
+
+/** The book's study guide as the panel shows it, outdated once a quiz has been finished since. */
+async function guideOf(
+  db: Db,
+  userId: number,
+  { found, text }: AskBook,
+  results: readonly QuizResultRow[],
+): Promise<StudyGuideView | null> {
+  const guide = await getGuide(db, userId, found.ref)
+  if (!guide) return null
+  const pageIndex = pageIndexAt(text, guide.position)
+  return {
+    text: guide.text,
+    citations: guide.citations,
+    label: pageIndex === null ? null : (text.pages[pageIndex]?.label ?? null),
+    createdAt: guide.writtenAt.toISOString(),
+    outdated: results.some((row) => row.createdAt > guide.writtenAt),
+  }
 }
 
 async function openedBook({ session, db }: Gate, slug: string) {
@@ -106,7 +119,8 @@ async function marked(
 
 /**
  * A book's quiz results. `save` keeps a finished quiz at the page it was asked from and answers its id; `list` answers
- * the results a chapter at a time, up to what the reader's page allows a follow-up on; `delete` answers how many went.
+ * the results a chapter at a time, up to what the reader's page allows a follow-up on, with the book's study guide;
+ * `delete` answers how many went, the guide with them, and `delete_guide` takes the guide alone.
  * `mark` marks one short answer. Only it sends anything to a provider, so only it has a quota: the per-book and
  * per-reader caps bound the rows.
  */
@@ -153,6 +167,8 @@ export const handleQuizResults = (request: Request, slug: string, options: AskOp
           const mark = await marked({ db, userId, book: pre, request }, input, options)
           return mark instanceof Response ? mark : { status: 200, answer: mark }
         }
+        case 'delete_guide':
+          return { status: 200, answer: { deleted: await deleteGuide(db, userId, pre.found.ref) } }
         case 'delete':
           return { status: 200, answer: { deleted: await deleteBookResults(db, userId, pre.found.ref) } }
       }

@@ -1,4 +1,5 @@
 import { type ChangeResult, post, sendChange } from '~/client/lib/post'
+import { parseCitations } from '~/shared/ask/thread'
 import type { PagePosition } from '~/shared/content/position'
 import { isObject, isOneOf, isString } from '~/shared/lib/json-shape'
 import {
@@ -11,6 +12,7 @@ import {
   quizResultsEndpoint,
   type ShortAnswerToMark,
   type ShortMark,
+  type StudyGuideView,
 } from '~/shared/quizzes/contract'
 import type { QuizResultToSave } from './quiz-saves'
 
@@ -53,6 +55,20 @@ const isChapter = (value: unknown): value is QuizChapterView =>
   isLatest(value.latest) &&
   typeof value.canFollowUp === 'boolean'
 
+/** The study guide in a list: null when there is none, as from a server that kept none, or it doesn't check out. */
+function guideOf(value: unknown): StudyGuideView | null {
+  if (!isObject(value) || !isString(value.text) || !isString(value.createdAt)) return null
+  const citations = parseCitations(value.citations)
+  if (!citations || (value.label !== null && !isString(value.label))) return null
+  return {
+    text: value.text,
+    citations,
+    label: value.label,
+    createdAt: value.createdAt,
+    outdated: value.outdated === true,
+  }
+}
+
 const send = <T>(
   book: string,
   body: QuizResultsBody,
@@ -69,14 +85,20 @@ export const saveQuizResult = (book: string, result: QuizResultToSave) =>
 export async function listQuizResults(book: string, position: PagePosition): Promise<QuizResultsState | null> {
   const listed = await send(book, { action: 'list', position }, (answer) =>
     answer.state === 'ready' && Array.isArray(answer.chapters) && answer.chapters.every(isChapter)
-      ? { state: 'ready' as const, chapters: answer.chapters }
+      ? { state: 'ready' as const, chapters: answer.chapters, guide: guideOf(answer.guide) }
       : undefined,
   )
   if (listed.ok) return listed.value
   return listed.problem === 'signed_out' || listed.problem === 'not_found' ? { state: listed.problem } : null
 }
 
-/** Deletes the reader's quiz results in a book; it answers how many went. */
+/** Deletes the reader's study guide for a book, and not its results. */
+export const deleteStudyGuide = (book: string) =>
+  send<QuizResultsDeleted>(book, { action: 'delete_guide' }, (answer) =>
+    isCount(answer.deleted) ? { deleted: answer.deleted } : undefined,
+  )
+
+/** Deletes the reader's quiz results in a book, and its study guide; it answers how many results went. */
 export const deleteQuizResults = (book: string) =>
   send<QuizResultsDeleted>(book, { action: 'delete' }, (answer) =>
     isCount(answer.deleted) ? { deleted: answer.deleted } : undefined,

@@ -3,6 +3,7 @@ import {
   type AskErrorCode,
   type BlankQuestion,
   type ChoiceQuestion,
+  type CitationLink,
   hasOneGap,
   POINTS_MAX,
   type ShortQuestion,
@@ -157,7 +158,9 @@ export type QuizResultsBody =
       questions: QuizResultQuestion[]
       followUpOf: string | null
     }
+  /** Every result in the book, and its study guide. */
   | { action: 'delete' }
+  | { action: 'delete_guide' }
   | ShortAnswerToMark
 
 export interface ShortAnswerToMark {
@@ -187,10 +190,22 @@ export interface QuizChapterView {
   canFollowUp: boolean
 }
 
+/** The study guide kept for a book, as an answer is shown: its text, with a marker where each citation goes. */
+export interface StudyGuideView {
+  text: string
+  citations: CitationLink[]
+  /** The label of the page it was written up to; null when a re-import took that page away. */
+  label: string | null
+  createdAt: string
+  /** Whether a quiz has been finished since. */
+  outdated: boolean
+}
+
 export interface QuizResultsReady {
   state: 'ready'
   /** In reading order. */
   chapters: QuizChapterView[]
+  guide: StudyGuideView | null
 }
 
 /** The list as the panel reads it: the server's answer, or why there is none. */
@@ -239,7 +254,7 @@ function shortAnswer(value: Record<string, unknown>): ShortAnswerToMark | null {
 export function parseQuizResultsBody(value: unknown): QuizResultsBody | null {
   if (!isObject(value)) return null
   const { action } = value
-  if (action === 'delete') return exactly(value, ['action']) ? { action } : null
+  if (action === 'delete' || action === 'delete_guide') return exactly(value, ['action']) ? { action } : null
   if (action === 'list') {
     const position = exactly(value, ['action', 'position']) ? parsePosition(value.position) : null
     return position && { action, position }

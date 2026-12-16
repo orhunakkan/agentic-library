@@ -45,7 +45,7 @@ const CHAPTERS: QuizChapterView[] = [
 ]
 
 async function showResults(locale: 'en' | 'en-XA' = 'en') {
-  client.listQuizResults.mockResolvedValue({ state: 'ready', chapters: CHAPTERS })
+  client.listQuizResults.mockResolvedValue({ state: 'ready', chapters: CHAPTERS, guide: null })
   mount(<QuizResults book="essays" position={positionOf(VIEW)} enabled reloadKey={0} onFollowUp={vi.fn()} />, {
     locale,
   })

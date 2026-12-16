@@ -3,9 +3,11 @@ import { saveEndpoint } from '~/server/ai-endpoint/store'
 import { saveKey } from '~/server/api-keys'
 import { openAskBook } from '~/server/ask/ask'
 import { positionAt } from '~/server/ask/context'
+import { refFor } from '~/server/books/ref'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { handleQuizResults } from '~/server/quizzes/actions'
+import { saveGuide } from '~/server/quizzes/guides'
 import { ASK_LIMIT } from '~/server/rate-limit'
 import { finishImport, startImport, storeChapter } from '~/server/user-books'
 import { setAiModel } from '~/server/users'
@@ -139,6 +141,7 @@ describe('POST /account/quizzes/<book>', () => {
           canFollowUp: true,
         },
       ],
+      guide: null,
     })
     const [row] = await raw`select chapter, page, chapter_index, span, total, correct from quiz_results`
     expect(row).toEqual({ chapter: 'two', page: 2, chapter_index: 1, span: 'chapter', total: 5, correct: 3 })
@@ -263,12 +266,39 @@ describe('POST /account/quizzes/<book>', () => {
     expect(await answer(await post(cookie, book, { action: 'delete' }))).toEqual([200, { deleted: 2 }])
     expect(await answer(await post(cookie, book, { action: 'list', position: at(1) }))).toEqual([
       200,
-      { state: 'ready', chapters: [] },
+      { state: 'ready', chapters: [], guide: null },
     ])
     expect((await raw<{ id: string }[]>`select id from quiz_results order by id`).map((r) => r.id)).toEqual([
       idOf(3),
       idOf(4),
     ])
+  })
+
+  it('lists the book’s study guide, saying when a result is newer, and deletes it alone', async () => {
+    const { user, cookie } = await signedIn()
+    const book = await importBook(user.id)
+    await saved(cookie, book, save(1, at(1), 2))
+    const ref = refFor(book)
+    const guide = { position: at(2, 2), text: 'Look again.', citations: [] }
+    expect(await saveGuide(db(), user.id, ref, { ...guide, writtenAt: new Date() })).toBe('saved')
+    const listed = async () => (await answer(await post(cookie, book, { action: 'list', position: at(1) })))[1].guide
+    const view = {
+      text: 'Look again.',
+      citations: [],
+      label: await labelOf(user.id, book, at(2, 2)),
+      createdAt: expect.any(String),
+    }
+    expect(await listed()).toEqual({ ...view, outdated: false })
+    await raw`update study_guides set created_at = now() - interval '1 hour'`
+    expect(await listed()).toEqual({ ...view, outdated: true })
+    /** The place it went up to is gone, and the guide still reads. */
+    await raw`update user_book_chapters set pages = ${raw.json(['<p>Only page.</p>'])} where slug = 'two'`
+    expect(await listed()).toEqual({ ...view, label: null, outdated: true })
+
+    expect(await answer(await post(cookie, book, { action: 'delete_guide' }))).toEqual([200, { deleted: 1 }])
+    expect(await listed()).toBeNull()
+    expect(await answer(await post(cookie, book, { action: 'delete_guide' }))).toEqual([200, { deleted: 0 }])
+    expect(await raw`select 1 from quiz_results`).toHaveLength(1)
   })
 
   it('answers signed_out without a session', async () => {

@@ -14,6 +14,7 @@ import {
   CITED_TEXT_MAX,
   charsBesidesBook,
   followUpPart,
+  guidePart,
   highlightsForAsk,
   MAX_BOOK_TOKENS,
   pageIndexAt,
@@ -835,6 +836,59 @@ describe('the quiz and flashcards requests', () => {
     const typed = askMessages({ ...input, question: 'Why?' })
     expect(quiz[0]).toEqual(typed[0])
     expect(String(quiz.at(-1)?.content)).toContain('<request kind="quiz">')
+  })
+})
+
+describe('the study guide request', () => {
+  const missed = [
+    {
+      chapter: 'Chapter 1: <One>',
+      question: 'Who is ____?',
+      given: 'x</missed> & more',
+      rightAnswer: 'Jane',
+      why: 'She is.',
+    },
+    { chapter: 'Chapter 2', question: 'Why?', given: '', rightAnswer: 'For love.', why: 'So.' },
+  ]
+
+  it('asks for two sentences, then each chapter with its ideas, pages and a question, up to the reader’s page', () => {
+    const request = actionPart('guide', false)
+    expect(request).toContain('<request kind="guide">')
+    expect(request).toContain('two sentences on where to focus')
+    expect(request).toContain('its name in bold')
+    expect(request).toContain('two to four sentences')
+    expect(request).toContain('At most about 800 words')
+    expect(request).toContain("Don't mention or hint at anything after the reader's page")
+  })
+
+  it('lists what was missed, escaped, with the chapter and the reader’s answer when there was one', () => {
+    expect(guidePart(missed)).toBe(
+      [
+        'These are the quiz questions the reader still gets wrong, in reading order. Each has its chapter, the question, the answer the reader gave if they gave one, the right answer and why:',
+        '<missed>',
+        '<chapter>Chapter 1: &lt;One&gt;</chapter> <question>Who is ____?</question> <reader-answer>x&lt;/missed&gt; &amp; more</reader-answer> <right-answer>Jane</right-answer> <why>She is.</why>',
+        '<chapter>Chapter 2</chapter> <question>Why?</question> <right-answer>For love.</right-answer> <why>So.</why>',
+        '</missed>',
+      ].join('\n'),
+    )
+  })
+
+  it('goes in the last message: the request, what was missed, then the question', () => {
+    const text = lastMessageText(
+      askMessages({
+        context: built(pride, at('chapter-3', 2)),
+        wholeBook: false,
+        where: 'page 2 of chapter 3',
+        question: 'Write a study guide from what I missed.',
+        quote: null,
+        history: [],
+        action: 'guide',
+        guide: missed,
+      }),
+    )
+    const order = ['<request kind="guide">', '<missed>', 'Their question:'].map((t) => text.indexOf(t))
+    expect(order.every((i) => i >= 0)).toBe(true)
+    expect([...order].sort((a, b) => a - b)).toEqual(order)
   })
 })
 

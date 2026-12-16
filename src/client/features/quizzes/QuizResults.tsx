@@ -36,7 +36,7 @@ function useQuizResults(
   /** Deletes the book's results; answers whether it did. */
   const remove = useCallback(async () => {
     const deleted = await deleteQuizResults(book)
-    if (deleted.ok) setLoaded({ book, state: { state: 'ready', chapters: [] } })
+    if (deleted.ok) setLoaded({ book, state: { state: 'ready', chapters: [], guide: null } })
     return deleted.ok
   }, [book])
 

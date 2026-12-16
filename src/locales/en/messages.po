@@ -12536,6 +12536,10 @@ msgstr "Writing your flashcards…"
 msgid "Writing your quiz…"
 msgstr "Writing your quiz…"
 
+#: src/client/features/ask/AskPanel.tsx
+msgid "Writing your study guide…"
+msgstr "Writing your study guide…"
+
 #: src/client/features/notes/NoteLinkLine.tsx
 msgid "Written in the text of {book}, {pageLabel}"
 msgstr "Written in the text of {book}, {pageLabel}"

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   deleteQuizResults,
+  deleteStudyGuide,
   listQuizResults,
   markAnswer,
   saveQuizResult,
@@ -38,8 +39,33 @@ describe('the quiz results client', () => {
 
   it('lists a book’s results at the reader’s page', async () => {
     const fetch = answer(200, { state: 'ready', chapters: [CHAPTER] })
-    expect(await listQuizResults('emma', HERE)).toEqual({ state: 'ready', chapters: [CHAPTER] })
+    expect(await listQuizResults('emma', HERE)).toEqual({ state: 'ready', chapters: [CHAPTER], guide: null })
     expect(sent(fetch)).toEqual(['/account/quizzes/emma', 'POST', { action: 'list', position: HERE }])
+  })
+
+  it('lists the book’s study guide, and leaves out one that doesn’t check out', async () => {
+    const guide = {
+      text: 'Look again.',
+      citations: [{ pageHref: '/read/emma/one', label: 'p. 1', citedText: 'Emma' }],
+      label: 'p. 41',
+      createdAt: AT,
+      outdated: true,
+    }
+    const listed = async (value: unknown) => {
+      answer(200, { state: 'ready', chapters: [], guide: value })
+      const state = await listQuizResults('emma', HERE)
+      return state?.state === 'ready' ? state.guide : state
+    }
+    expect(await listed(guide)).toEqual(guide)
+    expect(await listed({ ...guide, label: null })).toEqual({ ...guide, label: null })
+    for (const bad of [null, 'guide', { ...guide, text: 1 }, { ...guide, label: 2 }, { ...guide, citations: [{}] }])
+      expect(await listed(bad), JSON.stringify(bad)).toBeNull()
+  })
+
+  it('deletes a book’s study guide', async () => {
+    const fetch = answer(200, { deleted: 1 })
+    expect(await deleteStudyGuide('emma')).toEqual({ ok: true, value: { deleted: 1 } })
+    expect(sent(fetch)).toEqual(['/account/quizzes/emma', 'POST', { action: 'delete_guide' }])
   })
 
   it('reads a list refused as signed out or not found as that state, and anything else as null', async () => {

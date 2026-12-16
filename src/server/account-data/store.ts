@@ -97,6 +97,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     journal,
     askThreads,
     quizResults,
+    studyGuides,
     askPrompts,
     notes,
     speechUsage,
@@ -450,6 +451,19 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       select id, book_slug, user_book_id, chapter, page, chapter_index, span, correct, total, questions, follow_up_of,
         created_at
       from quiz_results where user_id = ${userId} order by created_at desc, id`,
+    db<
+      {
+        book_slug: string | null
+        user_book_id: string | null
+        chapter: string | null
+        page: number
+        body: string
+        citations: unknown
+        created_at: Date
+      }[]
+    >`
+      select book_slug, user_book_id, chapter, page, body, citations, created_at
+      from study_guides where user_id = ${userId} order by created_at desc, id`,
     db<
       {
         name: string
@@ -865,6 +879,14 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       questions: quiz.questions,
       followUpOf: quiz.follow_up_of,
       createdAt: quiz.created_at,
+    })),
+    studyGuides: studyGuides.map((guide) => ({
+      ...bookKey(guide),
+      chapter: guide.chapter,
+      page: guide.page,
+      text: guide.body,
+      citations: guide.citations,
+      createdAt: guide.created_at,
     })),
     askPrompts: askPrompts.map((askPrompt) => ({
       name: askPrompt.name,

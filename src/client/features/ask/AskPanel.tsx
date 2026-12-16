@@ -69,6 +69,7 @@ function blockedBy(setup: AskSetup | null): Blocker | null {
 function waitingText(action: AskAction | null): MessageDescriptor {
   if (action === 'quiz') return msg`Writing your quiz…`
   if (action === 'flashcards') return msg`Writing your flashcards…`
+  if (action === 'guide') return msg`Writing your study guide…`
   return msg`Reading the book…`
 }
 

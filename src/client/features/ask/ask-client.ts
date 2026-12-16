@@ -10,7 +10,7 @@ export const QUOTE_MAX = 1_000
 const HISTORY_TURNS = 10
 const HISTORY_CHARS = 16_000
 
-export type AskAction = 'explain' | 'summary' | 'recap' | 'define' | 'quiz' | 'flashcards'
+export type AskAction = 'explain' | 'summary' | 'recap' | 'define' | 'quiz' | 'flashcards' | 'guide'
 
 export const isStudyAction = (action: AskAction | null | undefined): action is 'quiz' | 'flashcards' =>
   action === 'quiz' || action === 'flashcards'

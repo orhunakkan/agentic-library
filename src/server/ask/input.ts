@@ -10,12 +10,12 @@ export const QUOTE_MAX = 1_000
 export const HISTORY_TURNS_MAX = 10
 export const HISTORY_CHARS_MAX = 16_000
 
-export const ASK_ACTIONS = ['explain', 'summary', 'recap', 'define', 'quiz', 'flashcards'] as const
+export const ASK_ACTIONS = ['explain', 'summary', 'recap', 'define', 'quiz', 'flashcards', 'guide'] as const
 export type AskAction = (typeof ASK_ACTIONS)[number]
 
 const isAction = (value: unknown): value is AskAction => isOneOf(value, ASK_ACTIONS)
 
-const ABOUT_THE_PAGES: readonly AskAction[] = ['summary', 'recap', 'quiz', 'flashcards']
+const ABOUT_THE_PAGES: readonly AskAction[] = ['summary', 'recap', 'quiz', 'flashcards', 'guide']
 
 export const isStudyAction = (action: AskAction | null): action is 'quiz' | 'flashcards' =>
   action === 'quiz' || action === 'flashcards'
@@ -143,6 +143,8 @@ export function parseAskInput(value: unknown): AskInput | null {
   if ((action === 'explain' || action === 'define') && !quote) return null
   if (action && ABOUT_THE_PAGES.includes(action) && quote) return null
   if (action && value.highlights === true) return null
+  /** A study guide goes no further than the reader, whatever the whole-book switch says. */
+  if (action === 'guide' && value.wholeBook) return null
   if (value.prompt !== undefined && !isPromptId(value.prompt)) return null
   const prompt = typeof value.prompt === 'string' ? value.prompt : null
   if (prompt && (action || value.highlights === true)) return null

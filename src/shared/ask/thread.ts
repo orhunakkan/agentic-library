@@ -110,7 +110,8 @@ function all<T>(value: unknown, parse: (item: unknown) => T | null): T[] | null 
   return out.every((item) => item !== null) ? out : null
 }
 
-const citations = (value: unknown) => all(value, citation)
+/** A list of citations, or null when any doesn't check out, as an answer's markers count them by place. */
+export const parseCitations = (value: unknown) => all(value, citation)
 
 function source(value: unknown): StudySource | null {
   if (!isObject(value) || !isString(value.label)) return null
@@ -132,7 +133,7 @@ function writtenAnswer({ given, right, markedBy, feedback }: Record<string, unkn
 
 function question(rawQuestion: unknown): ThreadQuestion | null {
   if (!isObject(rawQuestion) || !isString(rawQuestion.question) || !isString(rawQuestion.why)) return null
-  const cited = citations(rawQuestion.citations)
+  const cited = parseCitations(rawQuestion.citations)
   const from = source(rawQuestion.source)
   if (!cited || !from) return null
   const common = { question: rawQuestion.question, why: rawQuestion.why, citations: cited, source: from }
@@ -155,7 +156,7 @@ function question(rawQuestion: unknown): ThreadQuestion | null {
 
 function card(value: unknown): CardDraft | null {
   if (!isObject(value) || !isString(value.front) || !isString(value.back)) return null
-  const cited = citations(value.citations)
+  const cited = parseCitations(value.citations)
   const from = source(value.source)
   return cited && from ? { front: value.front, back: value.back, citations: cited, source: from } : null
 }

@@ -82,7 +82,7 @@ describe('parseAskInput', () => {
   it('accepts each action: explain and define with a passage, summary, recap, quiz and flashcards without one', () => {
     expect(parseAskInput({ ...base, action: 'quiz' })?.action).toBe('quiz')
     expect(parseAskInput({ ...base, action: 'flashcards' })?.action).toBe('flashcards')
-    expect(ASK_ACTIONS).toEqual(['explain', 'summary', 'recap', 'define', 'quiz', 'flashcards'])
+    expect(ASK_ACTIONS).toEqual(['explain', 'summary', 'recap', 'define', 'quiz', 'flashcards', 'guide'])
     expect(parseAskInput({ ...base, quote: 'It is a truth', action: 'define' })?.action).toBe('define')
     expect(parseAskInput({ ...base, quote: 'It is a truth', action: 'explain' })?.action).toBe('explain')
     expect(parseAskInput({ ...base, action: 'summary' })?.action).toBe('summary')
@@ -234,6 +234,15 @@ describe('followUp', () => {
   })
 })
 
+describe('parseAskInput, a study guide', () => {
+  it('goes up to the reader’s page, never the whole book, and quotes nothing', () => {
+    expect(parseAskInput({ ...base, action: 'guide' })).toMatchObject({ action: 'guide', wholeBook: false })
+    expect(parseAskInput({ ...base, action: 'guide', wholeBook: true })).toBeNull()
+    expect(parseAskInput({ ...base, action: 'guide', quote: 'A passage' })).toBeNull()
+    expect(parseAskInput({ ...base, action: 'guide', highlights: true })).toBeNull()
+  })
+})
+
 describe('parseAskInput, a mixed quiz', () => {
   it('is asked for with mixed: true, and is multiple choice without it', () => {
     expect(parseAskInput({ ...base, action: 'quiz' })?.mixed).toBe(false)
@@ -276,6 +285,7 @@ describe('parseListeningAsk', () => {
     ['a saved prompt', { prompt: '3f2b8c1e-5f0a-4b6e-9c7d-1a2b3c4d5e6f' }],
     ['a quiz', { action: 'quiz' }],
     ['flashcards', { action: 'flashcards' }],
+    ['a study guide', { action: 'guide' }],
     ['a lookup', { action: 'define' }],
     ['a page', { position: { chapter: 'one', page: 1 } }],
     ['no question', { question: ' ' }],

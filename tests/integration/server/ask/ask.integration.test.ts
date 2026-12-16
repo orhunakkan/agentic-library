@@ -9,10 +9,12 @@ import { createPrompt } from '~/server/ask-prompts/store'
 import { refFor } from '~/server/books/ref'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
+import { getGuide, saveGuide } from '~/server/quizzes/guides'
 import { saveResult } from '~/server/quizzes/store'
 import { ASK_LIMIT } from '~/server/rate-limit'
 import { finishImport, startImport, storeChapter } from '~/server/user-books'
 import { setAiModel } from '~/server/users'
+import { citationMarker } from '~/shared/ask/events'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import type { ChapterBook } from '~/shared/content/schema'
 import { bookPages } from '~/shared/highlights/page-text'
@@ -846,6 +848,120 @@ describe('Ask for a quiz on what the reader missed', () => {
     await raw`update user_book_chapters set pages = ${raw.json([`<p>${'Plenty of text. '.repeat(40)}</p>`])}`
     const response = await ask(slug, cookie, body({ ...FOLLOW_UP, followUp, position: { chapter: 'only', page: 1 } }))
     expect([response.status, await response.json()]).toEqual([400, { error: 'invalid' }])
+  })
+})
+
+describe('Ask for a study guide', () => {
+  const GUIDE = { question: 'Write a study guide from what I missed.', action: 'guide' }
+  const PRIDE = refFor('pride-and-prejudice')
+
+  /** Keeps a result of one missed question in a chapter. */
+  async function miss(userId: number, n: number, chapter: number) {
+    const saved = await saveResult(db(), userId, PRIDE, {
+      id: `00000000-0000-4000-8000-00000000a${String(n).padStart(3, '0')}`,
+      chapter: `chapter-${chapter}`,
+      page: 1,
+      chapterIndex: chapter - 1,
+      span: 'chapter',
+      questions: [
+        { question: `Missed <${chapter}>?`, choices: ['a', 'b', 'c', 'd'], answer: 0, picked: 1, why: 'It says.' },
+      ],
+      followUpOf: null,
+    })
+    if (typeof saved === 'string') throw new Error(`not saved: ${saved}`)
+  }
+
+  it('writes from what is missed up to the reader’s page, and keeps the answer with its citations', async () => {
+    const { user, cookie } = await reader()
+    await miss(user.id, 1, 2)
+    await miss(user.id, 2, 4)
+    const { sent, fetch } = capturing()
+    const out = await events(await ask('pride-and-prejudice', cookie, body(GUIDE), fetch))
+    expect(out.at(-1)).toEqual({ type: 'done', stop: 'end_turn' })
+    const last = String(sent[0]?.messages.at(-1)?.content)
+    expect(last).toContain('<request kind="guide">')
+    expect(last).toContain('<question>Missed &lt;2&gt;?</question> <reader-answer>b</reader-answer>')
+    /** Chapter 4 is past the reader's page, so neither it nor what was missed there is sent. */
+    expect(last).not.toContain('Missed &lt;4&gt;')
+    expect(JSON.stringify(sent[0]?.messages[0])).toContain('Chapter 3: Chapter 3, page 2')
+    expect(JSON.stringify(sent[0]?.messages[0])).not.toMatch(/Chapter 3: Chapter 3, page 3|Chapter 4: /)
+
+    const kept = await getGuide(db(), user.id, PRIDE)
+    expect(kept).toMatchObject({ position: { chapter: 'chapter-3', page: 2 } })
+    const text = out.reduce(
+      (all, e) => all + (e.type === 'text' ? String(e.text) : e.type === 'citation' ? citationMarker(0) : ''),
+      '',
+    )
+    expect(kept?.text).toBe(text.trim())
+    expect(kept?.citations).toMatchObject([{ pageHref: '/read/pride-and-prejudice/chapter-3/2' }])
+    expect((await askedEvents(user.id))[0]).toMatchObject({ action: 'guide', stop: 'end_turn' })
+  })
+
+  it('is refused with nothing missed, or with the whole book, before any call', async () => {
+    const { user, cookie } = await reader()
+    const { sent, fetch } = capturing()
+    const refused = async (over: object) => {
+      const response = await ask('pride-and-prejudice', cookie, body({ ...GUIDE, ...over }), fetch)
+      return [response.status, await response.json()]
+    }
+    expect(await refused({})).toEqual([400, { error: 'invalid' }])
+    await miss(user.id, 3, 1)
+    expect(await refused({ wholeBook: true })).toEqual([400, { error: 'invalid' }])
+    expect(sent).toHaveLength(0)
+  })
+
+  it('keeps nothing from an answer that was stopped, refused or failed, and leaves the last guide', async () => {
+    const endings: [string, boolean][] = [
+      [STUB_KEYS.slow, true],
+      [STUB_KEYS.refusal, false],
+      [STUB_KEYS.midStreamError, false],
+    ]
+    for (const [i, [ending, hangsUp]] of endings.entries()) {
+      const { user, cookie } = await reader({ withKey: anthropicKey(ending) })
+      await miss(user.id, 10 + i, 1)
+      const last = {
+        position: { chapter: 'chapter-1', page: 1 },
+        text: 'Before.',
+        citations: [],
+        writtenAt: new Date(),
+      }
+      await saveGuide(db(), user.id, PRIDE, last)
+      const response = await ask('pride-and-prejudice', cookie, body(GUIDE))
+      if (hangsUp) await hangUpAfter(response, 'word2')
+      else await events(response)
+      await askedEvents(user.id)
+      expect(await getGuide(db(), user.id, PRIDE), ending).toMatchObject({ text: 'Before.' })
+    }
+  })
+
+  it('still ends the answer well when the guide can’t be kept, and logs it', async () => {
+    const { user, cookie } = await reader()
+    await miss(user.id, 20, 1)
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const tableGone = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      await raw`alter table study_guides rename to study_guides_away`
+      return stubFetch(input, init)
+    }) as typeof fetch
+    try {
+      const out = await events(await ask('pride-and-prejudice', cookie, body(GUIDE), tableGone))
+      expect(out.at(-1)).toEqual({ type: 'done', stop: 'end_turn' })
+      expect(error.mock.calls.map((call) => String(call[0]))).toContainEqual(expect.stringMatching(/^\[study guide\] /))
+    } finally {
+      await raw`alter table study_guides_away rename to study_guides`
+      error.mockRestore()
+    }
+  })
+
+  it('is written by a GPT model too, and kept without links', async () => {
+    const { user, cookie } = await reader({ withKey: null })
+    await saveKey(db(), user.id, 'openai', openAiKey())
+    await setAiModel(db(), user.id, 'gpt-6-luna')
+    await miss(user.id, 30, 1)
+    await events(await ask('pride-and-prejudice', cookie, body(GUIDE)))
+    expect(await getGuide(db(), user.id, PRIDE)).toMatchObject({
+      text: expect.stringContaining('GPT can see'),
+      citations: [],
+    })
   })
 })
 

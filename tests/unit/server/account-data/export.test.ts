@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type AccountRows, exportFileName, toAccountExport, USER_TABLES } from '~/server/account-data/export'
+import { citationMarker } from '~/shared/ask/events'
 import { privateBookSlug } from '~/shared/content/book-slug'
 
 const at = (minute: number) => new Date(Date.UTC(2026, 10, 6, 12, minute))
@@ -349,6 +350,17 @@ const rows = (): AccountRows => ({
       createdAt: at(32),
     },
   ],
+  studyGuides: [
+    {
+      slug: 'pride-and-prejudice',
+      userBookId: null,
+      chapter: 'chapter-3',
+      page: 2,
+      text: `Look at the ball.${citationMarker(0)}`,
+      citations: [{ pageHref: '/read/pride-and-prejudice/chapter-3/2', label: 'Ch. 3 · p. 2', citedText: 'The ball' }],
+      createdAt: at(33),
+    },
+  ],
   askPrompts: [
     {
       name: 'Who is who',
@@ -565,6 +577,7 @@ describe('toAccountExport', () => {
       'journal',
       'askThreads',
       'quizResults',
+      'studyGuides',
       'askPrompts',
       'notes',
       'speechUsage',
@@ -885,6 +898,18 @@ describe('toAccountExport', () => {
         createdAt: at(32).toISOString(),
       },
     ])
+    expect(out.studyGuides).toEqual([
+      {
+        book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },
+        chapter: 'chapter-3',
+        page: 2,
+        text: 'Look at the ball.',
+        citations: [
+          { pageHref: '/read/pride-and-prejudice/chapter-3/2', label: 'Ch. 3 · p. 2', citedText: 'The ball' },
+        ],
+        createdAt: at(33).toISOString(),
+      },
+    ])
     expect(out.askPrompts).toEqual([
       {
         name: 'Who is who',
@@ -1061,6 +1086,7 @@ describe('toAccountExport', () => {
       ...out.journal,
       ...out.askThreads,
       ...out.quizResults,
+      ...out.studyGuides,
       ...out.finishedBooks,
       ...out.readingStatus,
     ].map((row) => keysOf(row.book))

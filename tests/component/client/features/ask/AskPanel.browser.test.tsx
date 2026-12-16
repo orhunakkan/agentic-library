@@ -138,7 +138,7 @@ beforeEach(() => {
   }
   forget()
   setupMock.getAskSetup.mockResolvedValue(CLAUDE)
-  quizMock.listQuizResults.mockReset().mockResolvedValue({ state: 'ready', chapters: [] })
+  quizMock.listQuizResults.mockReset().mockResolvedValue({ state: 'ready', chapters: [], guide: null })
   quizMock.saveQuizResult
     .mockReset()
     .mockImplementation(async (_book, result) => ({ ok: true, value: { id: result.id } }))
@@ -1247,6 +1247,7 @@ describe('Your quizzes in this book', () => {
   it('lists the latest score per chapter, the tries, and marks a chapter under 60%', async () => {
     quizMock.listQuizResults.mockResolvedValue({
       state: 'ready',
+      guide: null,
       chapters: [chapter(0, 'History', 3, 2), chapter(2, 'Chapter 3', 2)],
     })
     await openReadyPanel()
@@ -1271,14 +1272,14 @@ describe('Your quizzes in this book', () => {
   })
 
   it('asks for no results signed out', async () => {
-    quizMock.listQuizResults.mockResolvedValue({ state: 'ready', chapters: [chapter(0, 'History', 4)] })
+    quizMock.listQuizResults.mockResolvedValue({ state: 'ready', chapters: [chapter(0, 'History', 4)], guide: null })
     await openPanel({ signedIn: false })
     await expect.element(panel.getByTestId('ask-blocked')).toBeVisible()
     expect(quizMock.listQuizResults).not.toHaveBeenCalled()
   })
 
   it('asks for no results while the panel is closed, as the reader’s sidebar keeps it mounted', async () => {
-    quizMock.listQuizResults.mockResolvedValue({ state: 'ready', chapters: [chapter(0, 'History', 4)] })
+    quizMock.listQuizResults.mockResolvedValue({ state: 'ready', chapters: [chapter(0, 'History', 4)], guide: null })
     await mountAt(VIEW.canonicalPath, <Harness signedIn initialQuote={null} onClose={vi.fn()} active={false} />, {
       viewer: { username: 'reader' },
     })
@@ -1288,7 +1289,7 @@ describe('Your quizzes in this book', () => {
   })
 
   it('deletes the book’s results after asking first, and Cancel keeps them', async () => {
-    quizMock.listQuizResults.mockResolvedValue({ state: 'ready', chapters: [chapter(0, 'History', 4)] })
+    quizMock.listQuizResults.mockResolvedValue({ state: 'ready', chapters: [chapter(0, 'History', 4)], guide: null })
     await openReadyPanel()
     const remove = results.getByRole('button', { name: 'Delete quiz results' })
     await remove.click()
@@ -1312,6 +1313,7 @@ describe('Your quizzes in this book', () => {
   it('offers a quiz on what was missed on each row that can have one, and asks it with that result', async () => {
     quizMock.listQuizResults.mockResolvedValue({
       state: 'ready',
+      guide: null,
       chapters: [chapter(0, 'History', 3), chapter(1, 'Self-Reliance', 5)],
     })
     await openReadyPanel()
@@ -1330,7 +1332,7 @@ describe('Your quizzes in this book', () => {
   })
 
   it('keeps the results when the delete fails, and says so', async () => {
-    quizMock.listQuizResults.mockResolvedValue({ state: 'ready', chapters: [chapter(0, 'History', 4)] })
+    quizMock.listQuizResults.mockResolvedValue({ state: 'ready', chapters: [chapter(0, 'History', 4)], guide: null })
     quizMock.deleteQuizResults.mockResolvedValue({ ok: false, problem: 'failed' })
     await openReadyPanel()
     await results.getByRole('button', { name: 'Delete quiz results' }).click()
@@ -1541,7 +1543,7 @@ describe('the Ask panel’s text', () => {
     [
       'empty, with quiz results in this book',
       async (locale) => {
-        quizMock.listQuizResults.mockResolvedValue({ state: 'ready', chapters: [RESULT] })
+        quizMock.listQuizResults.mockResolvedValue({ state: 'ready', chapters: [RESULT], guide: null })
         await openText(locale, {})
         await expect.element(textPanel.getByTestId('ask-quiz-result')).toBeVisible()
       },

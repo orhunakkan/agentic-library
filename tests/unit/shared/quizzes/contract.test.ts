@@ -220,6 +220,8 @@ describe('parseQuizResultsBody', () => {
       position: { printedPage: 12 },
     })
     expect(parseQuizResultsBody({ action: 'delete' })).toEqual({ action: 'delete' })
+    expect(parseQuizResultsBody({ action: 'delete_guide' })).toEqual({ action: 'delete_guide' })
+    expect(parseQuizResultsBody({ action: 'delete_guide', id: ID })).toBeNull()
   })
 
   it('reads a save, with the id lower-cased and a follow-up’s first quiz', () => {

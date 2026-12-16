@@ -103,6 +103,7 @@ describe('migrations', () => {
       'signup_tokens',
       'speech_replacements',
       'speech_usage',
+      'study_guides',
       'task_runs',
       'totp_credentials',
       'totp_recovery_codes',
@@ -1013,6 +1014,26 @@ describe('migrations', () => {
     await sql`update note_links set strip_height = 300`
     await expect(sql`update note_links set strip_height = 299`).rejects.toThrow(/check/)
     await expect(sql`update note_links set kind = 'passage'`).rejects.toThrow(/note_links_strip_kind/)
+  })
+
+  it('add study guides: one for each reader and book, about exactly one book, with a text that fits', async () => {
+    await migrateBefore('0090')
+    const userId = await newMember('guided')
+    await migrate({ url: databaseUrl })
+    const guide = (values: { slug?: string | null; body?: string; json?: unknown; page?: number }) => sql`
+      insert into study_guides (user_id, book_slug, chapter, page, body, citations)
+      values (${userId}, ${values.slug === undefined ? 'emma' : values.slug}, 'one', ${values.page ?? 1},
+        ${values.body ?? 'Look again.'}, ${sql.json((values.json ?? []) as never)})`
+    await guide({})
+    await expect(guide({})).rejects.toThrow(/study_guides_user_slug_idx/)
+    await guide({ slug: 'persuasion', body: 'x'.repeat(20_000) })
+    await expect(guide({ slug: null })).rejects.toThrow(/check/)
+    await expect(guide({ slug: 'a', body: '' })).rejects.toThrow(/check/)
+    await expect(guide({ slug: 'a', body: 'x'.repeat(20_001) })).rejects.toThrow(/check/)
+    await expect(guide({ slug: 'a', json: {} })).rejects.toThrow(/check/)
+    await expect(guide({ slug: 'a', page: 0 })).rejects.toThrow(/check/)
+    await sql`delete from users where id = ${userId}`
+    expect(await sql`select 1 from study_guides`).toHaveLength(0)
   })
 
   it('roll a failing file back completely', async () => {
