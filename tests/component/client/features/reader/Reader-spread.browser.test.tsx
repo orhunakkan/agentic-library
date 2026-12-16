@@ -393,9 +393,16 @@ describe('Reader’s reading aids with two columns', () => {
     await vi.waitFor(() => expect(shownIndex()).toBe(1))
     const first = shownParagraphs()[0]?.textContent ?? ''
     await settings.click()
+    /** It opens playing. Its timer is held until it is paused, so a slow machine still pauses on the first word. */
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
     ;(page.getByRole('button', { name: 'Speed read' }).element() as HTMLButtonElement).click()
     await expect.element(speedReader).toBeVisible()
     await userEvent.keyboard(' ')
+    await expect.element(speedReader.getByRole('button', { name: 'Pause' })).toHaveAttribute('aria-pressed', 'true')
+    vi.useRealTimers()
     const firstNumber = Number(/paragraph (\d+)\./.exec(first)?.[1])
     const progress = page.getByTestId('reader-speed-progress')
     await expect.element(progress).toHaveAttribute('value', String((firstNumber - 1) * 5 + 1))
