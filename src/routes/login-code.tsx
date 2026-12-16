@@ -3,6 +3,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
 import { CODE_WRONG_MESSAGE } from '~/client/features/account/account-messages'
 import { loginCodeSearch } from '~/client/features/account/sign-in-text'
+import { useSubmitOnce } from '~/client/features/account/submit-once'
 import { AccountPage, Button, Notice, TextField } from '~/client/features/account/ui'
 import { handleSignInCode } from '~/server/totp/sign-in'
 import { pageI18n } from '~/shared/i18n/catalogs'
@@ -27,6 +28,7 @@ export const Route = createFileRoute('/login-code')({
 
 function LoginCodePage() {
   const { t } = useLingui()
+  const submitOnce = useSubmitOnce()
   const wrong = Route.useSearch().error === 'wrong'
   return (
     <AccountPage
@@ -40,7 +42,7 @@ function LoginCodePage() {
           {t(CODE_WRONG_MESSAGE)}
         </Notice>
       )}
-      <form method="post" action="/login-code" className="mt-8 max-w-[420px] space-y-5">
+      <form method="post" action="/login-code" onSubmit={submitOnce} className="mt-8 max-w-[420px] space-y-5">
         <TextField
           label={t`Code`}
           name="code"

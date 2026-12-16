@@ -9,7 +9,7 @@ afterAll(async () => {
   await closeDb()
 })
 
-const WAITING = { attempt: '7', next: '/account', tries: 5 }
+const WAITING = { attempt: '7', next: '/account', tries: 5, passwordChangedAt: '2026-12-15T09:00:00.000Z' }
 const cookieOf = (response: Response) =>
   new Headers({ cookie: response.headers.get('set-cookie')?.split(';')[0] ?? '' })
 
@@ -39,6 +39,7 @@ describe('a sign-in waiting for its code', () => {
       { ...WAITING, attempt: 7 },
       { ...WAITING, next: null },
       { ...WAITING, tries: '5' },
+      { ...WAITING, passwordChangedAt: 5 },
     ]) {
       const token = await handOff(getDb(), id, 'sign-in-code', value)
       expect(await takeWaitingSignIn(getDb(), new Headers({ cookie: `${name}=${token}` }))).toBeNull()

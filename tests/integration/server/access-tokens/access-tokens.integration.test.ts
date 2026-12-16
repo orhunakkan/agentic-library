@@ -151,6 +151,7 @@ describe('making a token with two-step sign-in on', () => {
     expect([response.status, await response.json()]).toEqual([401, { error: 'code_required' }])
     expect(await tokenRows()).toBe(0)
     expect((await raw`select 1 from login_attempts where not succeeded`).count).toBe(1)
+    expect(await events('login.code_required')).toEqual([{ via: 'token' }])
   })
 
   it('never says a code is needed for a wrong password', async () => {

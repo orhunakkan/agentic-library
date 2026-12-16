@@ -11,6 +11,7 @@ import {
   isTwoStepError,
   TWO_STEP_ERRORS,
 } from './account-messages'
+import { useSubmitOnce } from './submit-once'
 import { Button, DateTime, mutedText, Notice, Section, TextField } from './ui'
 
 const ACTION = '/account/two-step'
@@ -33,6 +34,7 @@ export function TwoStepSection({
   error: AccountError | undefined
 }) {
   const { t } = useLingui()
+  const submitOnce = useSubmitOnce()
   const shown = isTwoStepError(error) ? error : undefined
   const describedBy = shown ? ERROR_ID : undefined
   return (
@@ -70,7 +72,7 @@ export function TwoStepSection({
           </dd>
         </dl>
       )}
-      <form method="post" action={ACTION} className="mt-6 space-y-5">
+      <form method="post" action={ACTION} onSubmit={submitOnce} className="mt-6 space-y-5">
         <input type="hidden" name="username" autoComplete="username" value={username} />
         <TextField
           id="field-two-step-current"
@@ -137,6 +139,7 @@ export function TwoStepStep({ shown }: { shown: TwoStepShown }) {
 
 function Setup({ setup }: { setup: Extract<TwoStepShown, { step: 'setup' }> }) {
   const { t } = useLingui()
+  const submitOnce = useSubmitOnce()
   const { qr, secret, wrong } = setup
   return (
     <Section id="two-step" title={t`Connect your authenticator app`}>
@@ -167,7 +170,7 @@ function Setup({ setup }: { setup: Extract<TwoStepShown, { step: 'setup' }> }) {
           </Trans>
         </Notice>
       )}
-      <form method="post" action={ACTION} className="mt-6 max-w-[420px] space-y-5">
+      <form method="post" action={ACTION} onSubmit={submitOnce} className="mt-6 max-w-[420px] space-y-5">
         <input type="hidden" name="intent" value="confirm" />
         <input type="hidden" name="secret" value={secret} />
         <TextField

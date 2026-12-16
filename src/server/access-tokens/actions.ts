@@ -9,7 +9,7 @@ import { readJsonOr } from '../json-body.ts'
 import { markSucceeded } from '../login-attempts.ts'
 import { logError } from '../redact.ts'
 import { hashToken, newAccessToken } from '../security.ts'
-import { checkSignIn, checkSignInCode, finishSignIn, type SignInRefusal } from '../sign-in.ts'
+import { checkSignIn, checkSignInCode, finishSignIn, recordCodeRequired, type SignInRefusal } from '../sign-in.ts'
 import { insufficientScope, signedInEndpoints } from '../signed-in.ts'
 import { twoStepOn } from '../totp/store.ts'
 import { normalizeUsername } from '../users.ts'
@@ -58,7 +58,10 @@ export async function handleTokenCreate(request: Request): Promise<Response> {
     if (!check.ok) return refused(check.refusal)
     let { attempt } = check
     if (await twoStepOn(db, check.user.id)) {
-      if (input.code === undefined) return fail(401, 'code_required')
+      if (input.code === undefined) {
+        await recordCodeRequired(db, { user: check.user, ip, via: 'token' })
+        return fail(401, 'code_required')
+      }
       const second = await checkSignInCode(db, {
         user: check.user,
         code: input.code,

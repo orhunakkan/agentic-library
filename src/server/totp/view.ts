@@ -11,10 +11,12 @@ export interface TwoStepView {
 
 /**
  * What the account page's two-step section shows, or null when there is none: an account with no password never types
- * one to sign in, and a server without a KEK can't keep the app's secret.
+ * one to sign in, and a server without a KEK can't keep the app's secret. One already on still shows when the KEK is
+ * gone, since a recovery code can turn it off.
  */
 export async function twoStepView(db: Db, userId: number, hasPassword: boolean): Promise<TwoStepView | null> {
-  if (!hasPassword || !getConfig().kek) return null
+  if (!hasPassword) return null
   const state = await twoStepState(db, userId)
+  if (!state && !getConfig().kek) return null
   return { since: state?.since.toISOString() ?? null, recoveryCodesLeft: state?.recoveryCodesLeft ?? 0 }
 }

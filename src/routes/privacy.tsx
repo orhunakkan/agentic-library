@@ -34,9 +34,8 @@ function PrivacyPage() {
       <Part id="visiting" title={t`Visiting Folio`}>
         <p>
           <Trans>
-            Folio sets no cookie before you sign in. Your settings and reading places are kept in this browser’s
-            storage, on your device, and Folio’s server doesn’t receive them until you sign in and they’re saved to your
-            account.
+            Folio sets no cookie until you sign in. Your settings and reading places are kept in this browser’s storage,
+            on your device, and Folio’s server doesn’t receive them until you sign in and they’re saved to your account.
           </Trans>
         </p>
         <p>
@@ -310,7 +309,11 @@ function PrivacyPage() {
           </Trans>
         </p>
         <p>
-          <Trans>Signed in, Folio sets one cookie, which keeps you signed in. It has no other cookies.</Trans>
+          <Trans>
+            Signed in, Folio sets one cookie, which keeps you signed in. While you sign in with a two-step code or
+            single sign-on, or link or confirm with single sign-on, another lasts up to 10 minutes, so that only your
+            browser can finish what it started. Folio has no other cookies.
+          </Trans>
         </p>
       </Part>
 

@@ -17,7 +17,7 @@ const startAgain = (error: 'expired' | 'unavailable', next = DEFAULT_AFTER_SIGN_
 
 /**
  * Serves the code page's form: the second step of a sign-in whose password was right. A wrong code asks again, up to
- * the tries the sign-in has; a locked username or address, an account disabled since, or a sign-in over 5 minutes old
+ * the tries the sign-in has; a locked username or address, an account disabled or given another password since, or a sign-in over 5 minutes old
  * starts over at the sign-in page.
  */
 export async function handleSignInCode(request: Request): Promise<Response> {
@@ -29,14 +29,15 @@ export async function handleSignInCode(request: Request): Promise<Response> {
   try {
     const waiting = await takeWaitingSignIn(db, request.headers)
     if (!waiting) return startAgain('expired')
-    const { userId, attempt, next, tries } = waiting
+    const { userId, attempt, next, tries, passwordChangedAt } = waiting
     const user = await findUserById(db, userId)
-    if (!user || user.disabledAt) return startAgain('expired', next)
+    if (!user || user.disabledAt || user.passwordChangedAt.toISOString() !== passwordChangedAt)
+      return startAgain('expired', next)
     const code = form ? formField(form, 'code') : ''
     const check = await checkSignInCode(db, { user, code, passwordAttempt: { id: attempt }, ip })
     if (!check.ok)
       return check.refusal === 'invalid' && tries > 1
-        ? await askForCode(db, userId, { attempt, next, tries: tries - 1 }, 'wrong')
+        ? await askForCode(db, userId, { ...waiting, tries: tries - 1 }, 'wrong')
         : startAgain('expired', next)
     const cookie = await startSession(db, request, userId)
     await finishSignIn(db, { attempt: check.attempt, userId, ip, via: check.used })

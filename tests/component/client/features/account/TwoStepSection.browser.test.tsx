@@ -1,5 +1,5 @@
 import '~/client/styles/app.css'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished } from 'vitest'
 import { page } from 'vitest/browser'
 import { TwoStepSection } from '~/client/features/account/TwoStepSection'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
@@ -67,6 +67,22 @@ describe('TwoStepSection while it is on', () => {
     expect(posted('Turn off')).toEqual({ ...fields, intent: 'turn-off' })
     expect(button('Turn on').query()).toBeNull()
     await expectNoAxeViolations()
+  })
+
+  it('sends one form for a double click, whose second answer would hide the new codes', async () => {
+    mount(<TwoStepSection username="ada" twoStep={ON} status={undefined} error={undefined} />)
+    const sent: boolean[] = []
+    /** After React's handlers, which listen inside the page: whether the browser would post the form. */
+    const record = (event: SubmitEvent) => {
+      sent.push(!event.defaultPrevented)
+      event.preventDefault()
+    }
+    window.addEventListener('submit', record)
+    onTestFinished(() => window.removeEventListener('submit', record))
+    await page.getByLabelText('Current password').fill('a password')
+    await page.getByLabelText('Code', { exact: true }).fill('123456')
+    await button('New recovery codes').dblClick()
+    expect(sent).toEqual([true, false])
   })
 
   it('marks the code for a wrong code, and not the password', async () => {

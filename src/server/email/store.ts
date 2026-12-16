@@ -2,7 +2,7 @@ import '@tanstack/react-start/server-only'
 import { endedDetail, endUserAccess } from '../access-tokens/store.ts'
 import { recordEvent } from '../audit.ts'
 import type { Db, Pool } from '../db.ts'
-import { clearFailures } from '../login-attempts.ts'
+import { clearPasswordFailures } from '../login-attempts.ts'
 import type { MailEventKind } from '../mail/webhook-input.ts'
 import { removePasskeysForReset } from '../passkeys/store.ts'
 import { type Limit, overLimit } from '../rate-limit.ts'
@@ -154,7 +154,7 @@ export function resetPassword(
     /** Two-step sign-in stays on: whoever reads the reader's email doesn't have their app. */
     await removePasskeysForReset(tx, userId, { ip, detail: { via: 'reset link' } })
     const ended = await endUserAccess(tx, userId, { via: 'reset', ip })
-    await clearFailures(tx, row.username)
+    await clearPasswordFailures(tx, row.username)
     await recordEvent(tx, 'password.changed', { userId, ip, detail: { via: 'reset link', ...endedDetail(ended) } })
     return row
   })

@@ -53,7 +53,7 @@ import { readwiseTokenDeleted, readwiseTokenSaved } from './readwise/sync.ts'
 import { logError } from './redact.ts'
 import { hashToken, isSameOrigin, newSessionToken } from './security.ts'
 import { createSession, deleteSession } from './sessions.ts'
-import { checkSignIn, finishSignIn } from './sign-in.ts'
+import { checkSignIn, finishSignIn, recordCodeRequired } from './sign-in.ts'
 import { signedInForm } from './signed-in.ts'
 import { checkKey as checkElevenLabsKey, elevenLabsKeyProblem } from './speech/elevenlabs.ts'
 import { askForCode, CODE_TRIES } from './totp/sign-in-code.ts'
@@ -89,8 +89,15 @@ export async function handleLogin(request: Request): Promise<Response> {
   try {
     const check = await checkSignIn(db, { username, password, ip })
     if (!check.ok) return loginError('invalid', next)
-    if (await twoStepOn(db, check.user.id))
-      return await askForCode(db, check.user.id, { attempt: check.attempt.id, next, tries: CODE_TRIES })
+    if (await twoStepOn(db, check.user.id)) {
+      await recordCodeRequired(db, { user: check.user, ip })
+      return await askForCode(db, check.user.id, {
+        attempt: check.attempt.id,
+        next,
+        tries: CODE_TRIES,
+        passwordChangedAt: check.user.passwordChangedAt.toISOString(),
+      })
+    }
     const cookie = await startSession(db, request, check.user.id)
     await finishSignIn(db, { attempt: check.attempt, userId: check.user.id, ip })
     return seeOther(next, { 'set-cookie': cookie })

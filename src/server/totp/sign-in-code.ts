@@ -19,6 +19,8 @@ export interface WaitingSignIn {
   attempt: string
   next: string
   tries: number
+  /** When the password that was right was set: the sign-in ends once the account has another. */
+  passwordChangedAt: string
 }
 
 const cookieName = () => (getConfig().cookieSecure ? '__Host-sign-in-code' : 'sign-in-code')
@@ -40,7 +42,8 @@ export async function takeWaitingSignIn(
   const token = readCookie(headers, cookieName())
   const taken = token ? await takeUpByToken(db, KIND, token) : null
   if (!taken || !isObject(taken.value)) return null
-  const { attempt, next, tries } = taken.value
+  const { attempt, next, tries, passwordChangedAt } = taken.value
   if (typeof attempt !== 'string' || typeof next !== 'string' || typeof tries !== 'number') return null
-  return { userId: taken.userId, attempt, next, tries }
+  if (typeof passwordChangedAt !== 'string') return null
+  return { userId: taken.userId, attempt, next, tries, passwordChangedAt }
 }

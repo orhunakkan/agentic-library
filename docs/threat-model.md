@@ -9,8 +9,7 @@ tracks it. [docs/data-inventory.md](data-inventory.md) lists the data itself. To
 ## Assets
 
 - **Accounts**: usernames, password hashes, two-step sign-in secrets, sessions, passkeys, access tokens, e-reader keys,
-  roles. An admin account
-  reaches every other account's metadata and can delete accounts.
+  roles. An admin account reaches every other account's metadata and can delete accounts.
 - **Books**: readers' private books, articles and their pictures, kept in Postgres.
 - **Readers' AI keys**: Anthropic, OpenAI, ElevenLabs and endpoint keys, which cost the reader money if stolen.
 - **Notes**: highlights, notes, journals, Ask conversations, flashcards: what a reader thinks, which they'd least want
@@ -29,8 +28,9 @@ tracks it. [docs/data-inventory.md](data-inventory.md) lists the data itself. To
   need a TOTP code (RFC 6238, one 30-second step either side) or one of ten single-use recovery codes. Each code works
   once. Between the two steps no session exists: the sign-in waits 5 minutes under a random token in an `HttpOnly`
   cookie, for 5 tries. The password's attempt stays a failure until the code is right, and each wrong code is a failed
-  sign-in under the limits below, so six digits can't be walked. Turning it off, or making new recovery codes, takes the
-  password and a code. `src/server/totp/`, `src/server/sign-in.ts`.
+  sign-in under the limits below. Those failures outlast a password check on the account page and a reset by email, so
+  six digits can't be walked. Turning it off, or making new recovery codes, takes the password and a code.
+  `src/server/totp/`, `src/server/sign-in.ts`.
 - **Sign-in limits.** 5 failures for a username from one network (an IPv4 address or an IPv6 /64) in 15 minutes lock it
   there for 15 minutes; 30 failures from one network in 15 minutes block it for 15 minutes; 50 failures for a username
   from anywhere in an hour lock it for an hour, except from a network the account uses: a password sign-in from it in
@@ -75,12 +75,15 @@ tracks it. [docs/data-inventory.md](data-inventory.md) lists the data itself. To
 
 Accepted: someone failing 50 times an hour for a username, from many addresses, keeps its password sign-in shut on
 networks the account doesn't use (no password sign-in from them in 30 days, and no live session). The reader still gets in from a known network, with a passkey or single
-sign-on, or after a password reset, which clears the failures.
+sign-on, or after a password reset, which clears the failures (wrong two-step codes only when an admin resets it).
 
 Accepted: two-step sign-in has limits of its own.
 
 - It guards the password only. A passkey is two factors already, and single sign-on relies on its provider's. An
   e-reader key or access token made earlier keeps working without a code.
+- Someone with the password and many addresses gets about 40 codes an hour before the username's ceiling, a chance of
+  about 1 in 8,000 an hour. Each shows in the activity log, as does a right password with no code
+  (`login.code_required`).
 - A phishing page can ask for a code and use it at once, as with any TOTP. A passkey can't be phished that way.
 - A signed-in session with the password can still add a passkey or make a token without a code.
 - An admin's password reset turns it off: that is the way back from a lost phone and lost codes, so an admin can get

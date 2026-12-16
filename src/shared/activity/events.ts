@@ -6,6 +6,7 @@ export const AUDIT_EVENTS = [
   'login.succeeded',
   'login.failed',
   'login.locked',
+  'login.code_required',
   'logout',
   'sessions.revoked',
   'password.changed',

@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect } from 'vitest'
+import { handleTokenCreateSignedIn } from '~/server/access-tokens/actions'
 import { sessionCookieName } from '~/server/auth'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
@@ -163,7 +164,7 @@ describe('changing it once it is on', () => {
     expect(shownCodes(await post({ intent: 'renew', current: PASSWORD, code: codes[0] ?? '' })).codes).toHaveLength(10)
   })
 
-  it('counts a wrong code as a failed sign-in, so the right password doesn’t let codes be walked', async () => {
+  it('counts a wrong code beside the right password as a failed sign-in', async () => {
     const { secret } = await turnedOn()
     for (let i = 0; i < USERNAME_LIMIT.max; i++) await post({ intent: 'turn-off', current: PASSWORD, code: '000000' })
     expect(await failures()).toBe(USERNAME_LIMIT.max)
@@ -172,6 +173,44 @@ describe('changing it once it is on', () => {
       '/account?error=two-step-locked#two-step',
     ])
     expect(await twoStepState(getDb(), userId)).not.toBeNull()
+  })
+
+  it('keeps counting wrong codes through a change that takes the password alone', async () => {
+    const { secret } = await turnedOn()
+    const makeToken = () =>
+      handleTokenCreateSignedIn(
+        viaProxy(
+          new Request(`${origin}/account/tokens`, {
+            method: 'POST',
+            headers: { origin, cookie, 'content-type': 'application/json', 'x-real-ip': '198.51.100.7' },
+            body: JSON.stringify({ password: PASSWORD }),
+          }),
+        ),
+      )
+    for (let i = 0; i < USERNAME_LIMIT.max - 1; i++)
+      await post({ intent: 'turn-off', current: PASSWORD, code: '000000' })
+    expect((await makeToken()).status).toBe(201)
+    expect(await failures()).toBe(USERNAME_LIMIT.max - 1)
+    await post({ intent: 'turn-off', current: PASSWORD, code: '000000' })
+    expect(sentTo(await post({ intent: 'turn-off', current: PASSWORD, code: appCode(secret, 1) }))).toEqual([
+      303,
+      '/account?error=two-step-locked#two-step',
+    ])
+  })
+
+  it('still shows, and turns off with a recovery code, on a server that lost its KEK', async () => {
+    const { codes } = await turnedOn()
+    const config = getConfig()
+    const { kek } = config
+    config.kek = null
+    try {
+      expect(await twoStepView(getDb(), userId, true)).toMatchObject({ recoveryCodesLeft: 10 })
+      await post({ intent: 'turn-off', current: PASSWORD, code: codes[0] ?? '' })
+      expect(await twoStepState(getDb(), userId)).toBeNull()
+      expect(await twoStepView(getDb(), userId, true)).toBeNull()
+    } finally {
+      config.kek = kek
+    }
   })
 
   it('has nothing to renew or turn off while it is off', async () => {

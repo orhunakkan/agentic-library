@@ -7,6 +7,7 @@ import {
   discardAttempt,
   ipBlockedUntil,
   markSucceeded,
+  markWrongCode,
   signInLockedUntil,
 } from './login-attempts.ts'
 import { dummyHash, hashPassword, needsRehash, verifyPassword } from './passwords.ts'
@@ -63,9 +64,26 @@ async function failed(
   reason: string,
 ): Promise<{ ok: false; refusal: 'invalid' }> {
   await recordEvent(db, 'login.failed', { userId, ip, detail: { username, reason, ...tag } })
+  await recordLockStart(db, { username, ip, tag }, userId)
+  return { ok: false, refusal: 'invalid' }
+}
+
+async function recordLockStart(db: Db, { username, ip, tag }: Tried, userId: number | null): Promise<void> {
   if (isValidUsername(username) && (await signInLockedUntil(db, username, ip)))
     await recordEvent(db, 'login.locked', { userId, ip, detail: { username, reason: 'lock started', ...tag } })
-  return { ok: false, refusal: 'invalid' }
+}
+
+/**
+ * Records that a sign-in gave the right password and still needs a two-step code, which is how a stolen password shows
+ * in the activity log when no code follows. The attempt is a failure until one does, so it may start a lock.
+ */
+export async function recordCodeRequired(
+  db: Db,
+  { user, ip, via }: { user: User; ip: string | null; via?: string },
+): Promise<void> {
+  const tag = via === undefined ? {} : { via }
+  await recordEvent(db, 'login.code_required', { userId: user.id, ip, detail: tag })
+  await recordLockStart(db, { username: user.username, ip, tag }, user.id)
 }
 
 /**
@@ -120,7 +138,10 @@ export async function checkSignInCode(
   const begun = await begin(db, tried, passwordAttempt.id)
   if (begun.refusal) return { ok: false, refusal: begun.refusal }
   const step = await checkSecondStep(db, user.id, code, { ip })
-  if (step === 'wrong') return failed(db, tried, user.id, 'wrong code')
+  if (step === 'wrong') {
+    await markWrongCode(db, begun.attempt)
+    return failed(db, tried, user.id, 'wrong code')
+  }
   return { ok: true, attempt: begun.attempt, used: step === 'code' ? 'code' : 'recovery code' }
 }
 

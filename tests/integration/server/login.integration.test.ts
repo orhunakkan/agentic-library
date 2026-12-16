@@ -87,6 +87,8 @@ const attempts = () =>
     rows.map((row) => row.succeeded),
   )
 
+const audited = () => raw<{ event: string; detail: unknown }[]>`select event, detail from audit_events order by id`
+
 const goesTo = (response: Response) => [response.status, response.headers.get('location')]
 
 describe('signing in with two-step sign-in on', () => {
@@ -110,7 +112,7 @@ describe('signing in with two-step sign-in on', () => {
     expect(parts.includes('Secure')).toBe(secure)
     expect(await sessionCount()).toBe(0)
     expect(await attempts()).toEqual([false])
-    expect((await raw`select 1 from audit_events`).count).toBe(0)
+    expect(await audited()).toEqual([{ event: 'login.code_required', detail: {} }])
   })
 
   it('signs in with the app’s code, goes where the reader was going, and counts both attempts as right', async () => {
@@ -123,7 +125,8 @@ describe('signing in with two-step sign-in on', () => {
     const token = tokenFrom(response) ?? ''
     expect(await findSession(db(), hashToken(token))).toMatchObject({ userId: user.id })
     expect(await attempts()).toEqual([true, true])
-    expect(await raw`select event, detail from audit_events`).toEqual([
+    expect(await audited()).toEqual([
+      { event: 'login.code_required', detail: {} },
       { event: 'login.succeeded', detail: { via: 'code' } },
     ])
   })
@@ -142,8 +145,7 @@ describe('signing in with two-step sign-in on', () => {
     const { app, cookie } = await askedForCode()
     const recovery = app.recoveryCodes[0] ?? ''
     expect(tokenFrom(await sendCode(recovery.toLowerCase(), cookie))).toBeDefined()
-    const events = await raw<{ event: string; detail: unknown }[]>`select event, detail from audit_events order by id`
-    expect(events).toEqual([
+    expect((await audited()).slice(1)).toEqual([
       { event: 'two_step.recovery_used', detail: { left: 9 } },
       { event: 'login.succeeded', detail: { via: 'recovery code' } },
     ])
@@ -157,8 +159,10 @@ describe('signing in with two-step sign-in on', () => {
     expect(goesTo(wrong)).toEqual([303, '/login-code?error=wrong'])
     expect(codeCookie(wrong)).not.toBe(cookie)
     expect(await attempts()).toEqual([false, false])
-    const [event] = await raw`select event, detail from audit_events`
-    expect(event).toEqual({ event: 'login.failed', detail: { username: 'reader', reason: 'wrong code' } })
+    expect((await audited()).at(-1)).toEqual({
+      event: 'login.failed',
+      detail: { username: 'reader', reason: 'wrong code' },
+    })
     expect(goesTo(await sendCode(app.code(), codeCookie(wrong)))).toEqual([303, '/account/books'])
   })
 
@@ -185,8 +189,10 @@ describe('signing in with two-step sign-in on', () => {
       await recordAttempt(db(), { username: 'reader', ip: IP, succeeded: false })
     expect(goesTo(await sendCode(app.code(), cookie))).toEqual([303, '/login?error=expired'])
     expect(await sessionCount()).toBe(0)
-    const [event] = await raw`select event, detail from audit_events`
-    expect(event).toEqual({ event: 'login.locked', detail: { username: 'reader', reason: 'username locked' } })
+    expect((await audited()).at(-1)).toEqual({
+      event: 'login.locked',
+      detail: { username: 'reader', reason: 'username locked' },
+    })
   })
 
   it('lets a right password and code in after four wrong passwords, as without two-step', async () => {
@@ -200,6 +206,10 @@ describe('signing in with two-step sign-in on', () => {
   it('counts a password with no code as a failure, so it can’t clear the wrong codes', async () => {
     await askedForCode()
     for (let i = 0; i < USERNAME_LIMIT.max - 1; i++) await login({ username: 'reader', password: PASSWORD })
+    expect((await audited()).at(-1)).toEqual({
+      event: 'login.locked',
+      detail: { username: 'reader', reason: 'lock started' },
+    })
     expect(goesTo(await login({ username: 'reader', password: PASSWORD }))).toEqual([303, '/login?error=invalid'])
   })
 
@@ -219,6 +229,13 @@ describe('signing in with two-step sign-in on', () => {
     const asked = codeCookie(await login({ username: 'reader', password: PASSWORD }))
     await endUserAccess(db(), user.id, { via: 'admin' })
     expect(goesTo(await sendCode(app.code(), asked))).toEqual([303, '/login?error=expired'])
+    expect(await sessionCount()).toBe(0)
+  })
+
+  it('ends a sign-in whose password was changed after it was checked', async () => {
+    const { user, app, cookie } = await askedForCode()
+    await raw`update users set password_changed_at = now() where id = ${user.id}`
+    expect(goesTo(await sendCode(app.code(), cookie))).toEqual([303, '/login?error=expired'])
     expect(await sessionCount()).toBe(0)
   })
 

@@ -9,7 +9,10 @@
 -- handoffs also takes 'sign-in-code': a sign-in whose password was right, waiting for its code
 -- (src/server/totp/sign-in-code.ts).
 --
--- Additive: the previous release never reads the tables. Rolling back leaves them in place, and while it runs a
+-- login_attempts.wrong_code marks a failure that was a wrong code, so an emailed password reset, which clears the
+-- username's other failures, leaves it counting.
+--
+-- Additive: the previous release never reads the tables or the column. Rolling back leaves them in place, and while it runs a
 -- password alone signs in again.
 create table totp_credentials (
   user_id bigint primary key references users (id) on delete cascade,
@@ -28,6 +31,8 @@ create table totp_recovery_codes (
   used_at timestamptz,
   primary key (user_id, code_hash)
 );
+
+alter table login_attempts add column wrong_code boolean not null default false;
 
 alter table handoffs
   drop constraint handoffs_kind_check,

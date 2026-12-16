@@ -165,8 +165,24 @@ describe('renewing and turning off', () => {
     expect(renewed).toHaveLength(10)
     expect((await twoStepState(db(), userId))?.recoveryCodesLeft).toBe(10)
     expect(await check(codes[1] ?? '', now)).toBe('wrong')
-    expect(await check(renewed[0] ?? '', now)).toBe('recovery')
+    expect(await check(renewed?.[0] ?? '', now)).toBe('recovery')
     expect((await events()).map((row) => row.event)).toContain('two_step.recovery_renewed')
+  })
+
+  it('leaves ten codes after two renewals at once, and none when it is turned off meanwhile', async () => {
+    await turnedOn()
+    await Promise.all([renewRecoveryCodes(db(), userId, IP), renewRecoveryCodes(db(), userId, IP)])
+    expect((await raw`select 1 from totp_recovery_codes`).count).toBe(10)
+    await Promise.all([
+      renewRecoveryCodes(db(), userId, IP),
+      db().begin((tx) => turnOff(tx, userId, { detail: { via: 'account' } })),
+    ])
+    expect((await raw`select 1 from totp_recovery_codes`).count).toBe(0)
+  })
+
+  it('renews nothing for an account without it', async () => {
+    expect(await renewRecoveryCodes(db(), userId, IP)).toBeNull()
+    expect((await raw`select 1 from totp_recovery_codes`).count).toBe(0)
   })
 
   it('turns off with everything it stored, saying who did it', async () => {

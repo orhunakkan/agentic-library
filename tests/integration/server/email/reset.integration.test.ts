@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeEach, describe, expect, vi } from 'vitest'
 import { getConfig } from '~/server/config'
+import { recheckPasswordAndCode } from '~/server/current-password'
 import { closeDb, getDb } from '~/server/db'
 import { it, raw, resetTables } from '../../../support/server/db-test'
 
@@ -300,6 +301,21 @@ describe('the reset link', () => {
     expect(where(signedIn)).toEqual([303, '/login-code'])
     expect((await raw`select 1 from sessions`).count).toBe(0)
     expect(await checkSecondStep(getDb(), ann.id, app.code(), { ip: null })).toBe('code')
+  })
+
+  it('keeps wrong two-step codes counting, so a reset doesn’t give more tries, and clears wrong passwords', async () => {
+    const ann = await reader('ann')
+    await turnOnTwoStep(getDb(), ann.id)
+    for (let i = 0; i < 4; i++) await recordAttempt(getDb(), { username: 'ann', ip: IP, succeeded: false })
+    expect(where(await reset(await resetToken('ann')))).toEqual([303, '/login?status=password-reset'])
+    expect((await raw`select 1 from login_attempts`).count).toBe(0)
+
+    const session = { userId: ann.id, username: 'ann', role: 'member' as const, expiresAt: new Date(), locale: null }
+    const typed = { password: NEW_PASSWORD, code: '000000' }
+    for (let i = 0; i < 5; i++)
+      expect(await recheckPasswordAndCode(getDb(), session, typed, IP, 'two-step')).toBe('wrong code')
+    expect(where(await reset(await resetToken('ann')))).toEqual([303, '/login?status=password-reset'])
+    expect(await signInLockedUntil(getDb(), 'ann', IP)).toBeInstanceOf(Date)
   })
 
   it('leaves the link unused when the new password is refused', async () => {

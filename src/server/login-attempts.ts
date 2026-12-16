@@ -30,6 +30,11 @@ export async function markSucceeded(db: Db, attempt: Attempt): Promise<void> {
     update login_attempts set succeeded = true where id in ${db([attempt.id, attempt.passwordId ?? attempt.id])}`
 }
 
+/** Marks a failed attempt as a wrong two-step code, which an emailed password reset doesn't clear. */
+export async function markWrongCode(db: Db, attempt: Attempt): Promise<void> {
+  await db`update login_attempts set wrong_code = true where id = ${attempt.id}`
+}
+
 export async function discardAttempt(db: Db, attempt: Attempt): Promise<void> {
   await db`delete from login_attempts where id = ${attempt.id}`
 }
@@ -160,6 +165,15 @@ export async function ipBlockedUntil(
 export async function clearFailures(db: Db, username: string): Promise<number> {
   const result = await db`delete from login_attempts where username = ${normalize(username)} and not succeeded`
   return result.count
+}
+
+/**
+ * As `clearFailures`, but leaves wrong two-step codes counting: for a reset by email, which whoever reads the reader's
+ * mail can repeat, and which must not buy more tries at a code.
+ */
+export async function clearPasswordFailures(db: Db, username: string): Promise<void> {
+  await db`
+    delete from login_attempts where username = ${normalize(username)} and not succeeded and not wrong_code`
 }
 
 export async function sweepAttempts(db: Db): Promise<void> {

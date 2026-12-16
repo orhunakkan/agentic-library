@@ -10,6 +10,7 @@ const EVENT_NAMES: Record<AuditEvent, MessageDescriptor> = {
   'login.succeeded': msg({ message: 'login.succeeded', context: 'activity event' }),
   'login.failed': msg({ message: 'login.failed', context: 'activity event' }),
   'login.locked': msg({ message: 'login.locked', context: 'activity event' }),
+  'login.code_required': msg({ message: 'login.code_required', context: 'activity event' }),
   logout: msg({ message: 'logout', context: 'activity event' }),
   'sessions.revoked': msg({ message: 'sessions.revoked', context: 'activity event' }),
   'password.changed': msg({ message: 'password.changed', context: 'activity event' }),

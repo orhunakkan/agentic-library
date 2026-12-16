@@ -1,10 +1,17 @@
 import '@tanstack/react-start/server-only'
 import { recordEvent } from './audit.ts'
 import type { Db } from './db.ts'
-import { beginAttempt, discardAttempt, markSucceeded, signInLockedUntil } from './login-attempts.ts'
+import {
+  type Attempt,
+  beginAttempt,
+  discardAttempt,
+  markSucceeded,
+  markWrongCode,
+  signInLockedUntil,
+} from './login-attempts.ts'
 import { verifyPassword } from './passwords.ts'
 import { type SessionUser, takeReauthentication } from './sessions.ts'
-import { checkSecondStep } from './totp/store.ts'
+import { checkSecondStep, twoStepOn } from './totp/store.ts'
 import { findUserById } from './users.ts'
 
 const MAX_FIELD = 1024
@@ -20,8 +27,8 @@ export type RecheckVia =
   | 'two-step'
 
 /**
- * The checks below. `then` runs once the password is right, and only its `ok` makes the attempt a success: were the
- * password alone enough, each right one would clear the failures and let someone who has it walk through the codes.
+ * The checks below. Once the password is right, `settle` decides what the attempt counts as: a success clears the
+ * username's failures, wrong two-step codes among them, so the password alone must not be one while two-step is on.
  */
 async function recheck<Refusal extends string>(
   db: Db,
@@ -29,7 +36,7 @@ async function recheck<Refusal extends string>(
   password: string,
   ip: string | null,
   via: RecheckVia,
-  then: () => Promise<'ok' | Refusal>,
+  settle: (attempt: Attempt) => Promise<'ok' | Refusal>,
 ): Promise<'ok' | 'wrong' | 'locked' | Refusal> {
   const attempt = await beginAttempt(db, { username: session.username, ip })
   if (await signInLockedUntil(db, session.username, ip, attempt)) {
@@ -47,10 +54,7 @@ async function recheck<Refusal extends string>(
     user?.passwordHash === null
       ? session.sessionTokenHash !== undefined && (await takeReauthentication(db, session.sessionTokenHash))
       : !!user?.passwordHash && password.length <= MAX_FIELD && (await verifyPassword(password, user.passwordHash))
-  if (!passed) return 'wrong'
-  const answer = await then()
-  if (answer === 'ok') await markSucceeded(db, attempt)
-  return answer
+  return passed ? settle(attempt) : 'wrong'
 }
 
 /**
@@ -66,7 +70,11 @@ export function recheckPassword(
   ip: string | null,
   via: RecheckVia,
 ): Promise<'ok' | 'wrong' | 'locked'> {
-  return recheck(db, session, password, ip, via, async () => 'ok')
+  return recheck(db, session, password, ip, via, async (attempt) => {
+    if (await twoStepOn(db, session.userId)) await discardAttempt(db, attempt)
+    else await markSucceeded(db, attempt)
+    return 'ok'
+  })
 }
 
 /** As `recheckPassword`, and checks a two-step code with it, using the code up: both right, or one failed attempt. */
@@ -77,9 +85,14 @@ export function recheckPasswordAndCode(
   ip: string | null,
   via: RecheckVia,
 ): Promise<'ok' | 'wrong' | 'wrong code' | 'locked'> {
-  return recheck(db, session, password, ip, via, async () =>
-    (await checkSecondStep(db, session.userId, code, { ip })) === 'wrong' ? 'wrong code' : 'ok',
-  )
+  return recheck(db, session, password, ip, via, async (attempt) => {
+    if ((await checkSecondStep(db, session.userId, code, { ip })) === 'wrong') {
+      await markWrongCode(db, attempt)
+      return 'wrong code'
+    }
+    await markSucceeded(db, attempt)
+    return 'ok'
+  })
 }
 
 export async function checkCurrentPassword(

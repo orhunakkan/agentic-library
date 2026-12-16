@@ -80,7 +80,7 @@ export function handleTwoStep(request: Request): Promise<Response | TwoStepShown
     if (check === 'wrong code') return refused('two-step-code')
     if (intent === 'renew') {
       const codes = await renewRecoveryCodes(db, session.userId, ip)
-      return { step: 'codes', codes, renewed: true }
+      return codes ? { step: 'codes', codes, renewed: true } : seeOther(SECTION)
     }
     await db.begin((tx) => turnOff(tx, session.userId, { ip, detail: { via: 'account' } }))
     return seeOther('/account?status=two-step-off#two-step')

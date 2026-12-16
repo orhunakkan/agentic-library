@@ -169,8 +169,13 @@ export async function checkSecondStep(
   return moved.count > 0 ? 'code' : 'wrong'
 }
 
-export function renewRecoveryCodes(pool: Pool, userId: number, ip: string | null): Promise<string[]> {
+/** Replaces the recovery codes and answers the new ones, or null when two-step sign-in is off. */
+export function renewRecoveryCodes(pool: Pool, userId: number, ip: string | null): Promise<string[] | null> {
   return pool.begin(async (tx) => {
+    /** Locked, so of two renewals at once the second replaces the first's codes rather than adding to them. */
+    const [on] = await tx`
+      select 1 from totp_credentials where user_id = ${userId} and confirmed_at is not null for update`
+    if (!on) return null
     const codes = await replaceRecoveryCodes(tx, userId)
     await recordEvent(tx, 'two_step.recovery_renewed', { userId, ip })
     return codes
@@ -179,16 +184,17 @@ export function renewRecoveryCodes(pool: Pool, userId: number, ip: string | null
 
 /**
  * Turns two-step sign-in off, deleting the secret and the recovery codes, and records who did it in `detail`. Answers
- * whether it was on; a setup under way goes too, unrecorded.
+ * whether it was on; a setup under way goes too, unrecorded. Call it in a transaction.
  */
 export async function turnOff(
   db: Db,
   userId: number,
   { ip = null, detail }: { ip?: string | null; detail: Record<string, unknown> },
 ): Promise<boolean> {
-  await db`delete from totp_recovery_codes where user_id = ${userId}`
   const rows = await db<{ was_on: boolean }[]>`
     delete from totp_credentials where user_id = ${userId} returning confirmed_at is not null as was_on`
+  /** After the secret, whose delete waits for a renewal under way, so that renewal's codes go too. */
+  await db`delete from totp_recovery_codes where user_id = ${userId}`
   const wasOn = rows[0]?.was_on === true
   if (wasOn) await recordEvent(db, 'two_step.disabled', { userId, ip, detail })
   return wasOn
