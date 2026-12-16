@@ -353,6 +353,37 @@ describe('importing', () => {
   })
 })
 
+describe('an article saved from one address twice at once', () => {
+  /** An article uploaded up to its last step, as when two saves of one address run side by side. */
+  async function uploaded(userId: number) {
+    const article = { url: 'https://example.com/post' }
+    const book = { title: 'Post', author: 'Ada', language: 'en', details: NO_DETAILS, chapterCount: 1 }
+    const start = await startImport(db(), userId, book, new Date(), DEFAULT_LIMITS, article)
+    if (!start.ok) throw new Error(start.reason)
+    await storeChapter(db(), userId, start.id, 0, { title: 'Post', pages: ['<p>a</p>'] }, DEFAULT_LIMITS)
+    return start.id
+  }
+
+  it('is one article when both finish once per address, the later naming the one kept', async () => {
+    const user = await newUser('reader')
+    const ids = [await uploaded(user.id), await uploaded(user.id)]
+    const options = { detail: { via: 'api' }, oncePerAddress: true }
+    const results = await Promise.all(ids.map((id) => finishImport(db(), user.id, id, null, options)))
+    const kept = ids[results.indexOf('ok')]
+    expect(results.filter((result) => result !== 'ok')).toEqual([{ exists: kept }])
+    expect(await raw`select id from user_books`).toEqual([{ id: kept }])
+    const events = await raw`select detail from audit_events where event = 'article.saved'`
+    expect(events.map((event) => event.detail)).toEqual([{ id: kept, pictures: 0, via: 'api' }])
+  })
+
+  it('stays two when the app finishes them, as its reader may mean to keep both', async () => {
+    const user = await newUser('reader')
+    for (const id of [await uploaded(user.id), await uploaded(user.id)])
+      expect(await finishImport(db(), user.id, id, null)).toBe('ok')
+    expect(await raw`select id from user_books`).toHaveLength(2)
+  })
+})
+
 describe('owner isolation', () => {
   it('never shows, reads, changes or deletes another user’s book', async () => {
     const { user: alice, bookId } = await userWithBook('alice')

@@ -159,6 +159,8 @@ import { Route as AccountShelvesIdIndexRouteImport } from './routes/account/shel
 import { Route as AccountShelvesIdBooksRouteImport } from './routes/account/shelves/$id/books'
 import { Route as AccountUsersInvitesIdRouteImport } from './routes/account/users/invites/$id'
 import { Route as AccountUsersInvitesNewRouteImport } from './routes/account/users/invites/new'
+import { Route as ApiV1ArticlesIndexRouteImport } from './routes/api/v1/articles/index'
+import { Route as ApiV1ArticlesBookRouteImport } from './routes/api/v1/articles/$book'
 import { Route as ApiV1BooksIndexRouteImport } from './routes/api/v1/books/index'
 import { Route as ApiV1BooksBookRouteImport } from './routes/api/v1/books/$book'
 import { Route as ApiV1HighlightsIndexRouteImport } from './routes/api/v1/highlights/index'
@@ -942,6 +944,16 @@ const AccountUsersInvitesNewRoute = AccountUsersInvitesNewRouteImport.update({
   path: '/account/users/invites/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1ArticlesIndexRoute = ApiV1ArticlesIndexRouteImport.update({
+  id: '/api/v1/articles/',
+  path: '/api/v1/articles/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1ArticlesBookRoute = ApiV1ArticlesBookRouteImport.update({
+  id: '/api/v1/articles/$book',
+  path: '/api/v1/articles/$book',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1BooksIndexRoute = ApiV1BooksIndexRouteImport.update({
   id: '/api/v1/books/',
   path: '/api/v1/books/',
@@ -1196,6 +1208,7 @@ export interface FileRoutesByFullPath {
   '/account/shelves/$id/books': typeof AccountShelvesIdBooksRoute
   '/account/users/invites/$id': typeof AccountUsersInvitesIdRoute
   '/account/users/invites/new': typeof AccountUsersInvitesNewRoute
+  '/api/v1/articles/$book': typeof ApiV1ArticlesBookRoute
   '/api/v1/books/$book': typeof ApiV1BooksBookRoute
   '/api/v1/highlights/$id': typeof ApiV1HighlightsIdRoute
   '/api/v1/notes/$id': typeof ApiV1NotesIdRoute
@@ -1208,6 +1221,7 @@ export interface FileRoutesByFullPath {
   '/account/notes/$id/': typeof AccountNotesIdIndexRoute
   '/account/repos/$id/': typeof AccountReposIdIndexRoute
   '/account/shelves/$id/': typeof AccountShelvesIdIndexRoute
+  '/api/v1/articles/': typeof ApiV1ArticlesIndexRoute
   '/api/v1/books/': typeof ApiV1BooksIndexRoute
   '/api/v1/highlights/': typeof ApiV1HighlightsIndexRoute
   '/api/v1/notes/': typeof ApiV1NotesIndexRoute
@@ -1368,6 +1382,7 @@ export interface FileRoutesByTo {
   '/account/shelves/$id/books': typeof AccountShelvesIdBooksRoute
   '/account/users/invites/$id': typeof AccountUsersInvitesIdRoute
   '/account/users/invites/new': typeof AccountUsersInvitesNewRoute
+  '/api/v1/articles/$book': typeof ApiV1ArticlesBookRoute
   '/api/v1/books/$book': typeof ApiV1BooksBookRoute
   '/api/v1/highlights/$id': typeof ApiV1HighlightsIdRoute
   '/api/v1/notes/$id': typeof ApiV1NotesIdRoute
@@ -1380,6 +1395,7 @@ export interface FileRoutesByTo {
   '/account/notes/$id': typeof AccountNotesIdIndexRoute
   '/account/repos/$id': typeof AccountReposIdIndexRoute
   '/account/shelves/$id': typeof AccountShelvesIdIndexRoute
+  '/api/v1/articles': typeof ApiV1ArticlesIndexRoute
   '/api/v1/books': typeof ApiV1BooksIndexRoute
   '/api/v1/highlights': typeof ApiV1HighlightsIndexRoute
   '/api/v1/notes': typeof ApiV1NotesIndexRoute
@@ -1541,6 +1557,7 @@ export interface FileRoutesById {
   '/account/shelves/$id/books': typeof AccountShelvesIdBooksRoute
   '/account/users/invites/$id': typeof AccountUsersInvitesIdRoute
   '/account/users/invites/new': typeof AccountUsersInvitesNewRoute
+  '/api/v1/articles/$book': typeof ApiV1ArticlesBookRoute
   '/api/v1/books/$book': typeof ApiV1BooksBookRoute
   '/api/v1/highlights/$id': typeof ApiV1HighlightsIdRoute
   '/api/v1/notes/$id': typeof ApiV1NotesIdRoute
@@ -1553,6 +1570,7 @@ export interface FileRoutesById {
   '/account/notes/$id/': typeof AccountNotesIdIndexRoute
   '/account/repos/$id/': typeof AccountReposIdIndexRoute
   '/account/shelves/$id/': typeof AccountShelvesIdIndexRoute
+  '/api/v1/articles/': typeof ApiV1ArticlesIndexRoute
   '/api/v1/books/': typeof ApiV1BooksIndexRoute
   '/api/v1/highlights/': typeof ApiV1HighlightsIndexRoute
   '/api/v1/notes/': typeof ApiV1NotesIndexRoute
@@ -1715,6 +1733,7 @@ export interface FileRouteTypes {
     | '/account/shelves/$id/books'
     | '/account/users/invites/$id'
     | '/account/users/invites/new'
+    | '/api/v1/articles/$book'
     | '/api/v1/books/$book'
     | '/api/v1/highlights/$id'
     | '/api/v1/notes/$id'
@@ -1727,6 +1746,7 @@ export interface FileRouteTypes {
     | '/account/notes/$id/'
     | '/account/repos/$id/'
     | '/account/shelves/$id/'
+    | '/api/v1/articles/'
     | '/api/v1/books/'
     | '/api/v1/highlights/'
     | '/api/v1/notes/'
@@ -1887,6 +1907,7 @@ export interface FileRouteTypes {
     | '/account/shelves/$id/books'
     | '/account/users/invites/$id'
     | '/account/users/invites/new'
+    | '/api/v1/articles/$book'
     | '/api/v1/books/$book'
     | '/api/v1/highlights/$id'
     | '/api/v1/notes/$id'
@@ -1899,6 +1920,7 @@ export interface FileRouteTypes {
     | '/account/notes/$id'
     | '/account/repos/$id'
     | '/account/shelves/$id'
+    | '/api/v1/articles'
     | '/api/v1/books'
     | '/api/v1/highlights'
     | '/api/v1/notes'
@@ -2059,6 +2081,7 @@ export interface FileRouteTypes {
     | '/account/shelves/$id/books'
     | '/account/users/invites/$id'
     | '/account/users/invites/new'
+    | '/api/v1/articles/$book'
     | '/api/v1/books/$book'
     | '/api/v1/highlights/$id'
     | '/api/v1/notes/$id'
@@ -2071,6 +2094,7 @@ export interface FileRouteTypes {
     | '/account/notes/$id/'
     | '/account/repos/$id/'
     | '/account/shelves/$id/'
+    | '/api/v1/articles/'
     | '/api/v1/books/'
     | '/api/v1/highlights/'
     | '/api/v1/notes/'
@@ -2232,6 +2256,7 @@ export interface RootRouteChildren {
   AccountShelvesIdBooksRoute: typeof AccountShelvesIdBooksRoute
   AccountUsersInvitesIdRoute: typeof AccountUsersInvitesIdRoute
   AccountUsersInvitesNewRoute: typeof AccountUsersInvitesNewRoute
+  ApiV1ArticlesBookRoute: typeof ApiV1ArticlesBookRoute
   ApiV1BooksBookRoute: typeof ApiV1BooksBookRoute
   ApiV1HighlightsIdRoute: typeof ApiV1HighlightsIdRoute
   ApiV1NotesIdRoute: typeof ApiV1NotesIdRoute
@@ -2244,6 +2269,7 @@ export interface RootRouteChildren {
   AccountNotesIdIndexRoute: typeof AccountNotesIdIndexRoute
   AccountReposIdIndexRoute: typeof AccountReposIdIndexRoute
   AccountShelvesIdIndexRoute: typeof AccountShelvesIdIndexRoute
+  ApiV1ArticlesIndexRoute: typeof ApiV1ArticlesIndexRoute
   ApiV1BooksIndexRoute: typeof ApiV1BooksIndexRoute
   ApiV1HighlightsIndexRoute: typeof ApiV1HighlightsIndexRoute
   ApiV1NotesIndexRoute: typeof ApiV1NotesIndexRoute
@@ -3313,6 +3339,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountUsersInvitesNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/articles/': {
+      id: '/api/v1/articles/'
+      path: '/api/v1/articles'
+      fullPath: '/api/v1/articles/'
+      preLoaderRoute: typeof ApiV1ArticlesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/articles/$book': {
+      id: '/api/v1/articles/$book'
+      path: '/api/v1/articles/$book'
+      fullPath: '/api/v1/articles/$book'
+      preLoaderRoute: typeof ApiV1ArticlesBookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/books/': {
       id: '/api/v1/books/'
       path: '/api/v1/books'
@@ -3600,6 +3640,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountShelvesIdBooksRoute: AccountShelvesIdBooksRoute,
   AccountUsersInvitesIdRoute: AccountUsersInvitesIdRoute,
   AccountUsersInvitesNewRoute: AccountUsersInvitesNewRoute,
+  ApiV1ArticlesBookRoute: ApiV1ArticlesBookRoute,
   ApiV1BooksBookRoute: ApiV1BooksBookRoute,
   ApiV1HighlightsIdRoute: ApiV1HighlightsIdRoute,
   ApiV1NotesIdRoute: ApiV1NotesIdRoute,
@@ -3612,6 +3653,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountNotesIdIndexRoute: AccountNotesIdIndexRoute,
   AccountReposIdIndexRoute: AccountReposIdIndexRoute,
   AccountShelvesIdIndexRoute: AccountShelvesIdIndexRoute,
+  ApiV1ArticlesIndexRoute: ApiV1ArticlesIndexRoute,
   ApiV1BooksIndexRoute: ApiV1BooksIndexRoute,
   ApiV1HighlightsIndexRoute: ApiV1HighlightsIndexRoute,
   ApiV1NotesIndexRoute: ApiV1NotesIndexRoute,

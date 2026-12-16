@@ -1,6 +1,10 @@
 import '@tanstack/react-start/server-only'
 import { z } from 'zod'
 import {
+  apiArticleChangeBodySchema,
+  apiArticleSaveBodySchema,
+  apiArticleSavedSchema,
+  apiArticleTooLargeSchema,
   apiBookDetailSchema,
   apiBookSchema,
   apiCardSchema,
@@ -11,6 +15,7 @@ import {
   apiHighlightChangeBodySchema,
   apiHighlightCreateBodySchema,
   apiHighlightSchema,
+  apiInvalidUrlSchema,
   apiLimitedSchema,
   apiNoteDetailSchema,
   apiNotePageSchema,
@@ -33,7 +38,10 @@ import {
   apiTokenRevokedSchema,
   apiTokenSchema,
   apiTokenScopeSchema,
+  apiUnfetchableSchema,
 } from '../../../shared/api/v1.ts'
+import { MAX_PAGE_BYTES } from '../../../shared/articles/contract.ts'
+import { MB } from '../../../shared/import/limits.ts'
 import { MAX_CREATE_BYTES, MAX_REVOKE_BYTES } from '../../access-tokens/actions.ts'
 import {
   CODE_FIELD_MAX,
@@ -46,7 +54,8 @@ import {
 import { MAX_ACCESS_TOKENS } from '../../access-tokens/store.ts'
 import { sessionCookieName } from '../../auth.ts'
 import { getConfig } from '../../config.ts'
-import { API_READ_LIMIT, API_WRITE_LIMIT } from '../../rate-limit.ts'
+import { API_READ_LIMIT, API_WRITE_LIMIT, ARTICLE_FETCH_LIMIT, ARTICLE_SAVE_LIMIT } from '../../rate-limit.ts'
+import { MAX_ARTICLE_BODY_BYTES, MAX_ARTICLE_CHANGE_BYTES } from './articles.ts'
 import { MAX_HIGHLIGHT_BYTES } from './highlights.ts'
 import { DEFAULT_LIMIT, MAX_LIMIT } from './query.ts'
 import { MAX_SHELF_BYTES } from './shelves.ts'
@@ -108,6 +117,9 @@ export const OPENAPI_SCHEMAS: Record<string, z.ZodType> = {
   ApiStroke: apiStrokeSchema,
   ApiNotePage: apiNotePageSchema,
   ApiNoteDetail: apiNoteDetailSchema,
+  ApiArticleSaveBody: apiArticleSaveBodySchema,
+  ApiArticleSaved: apiArticleSavedSchema,
+  ApiArticleChangeBody: apiArticleChangeBodySchema,
   ApiSmartRules: apiSmartRulesSchema,
   ApiShelf: apiShelfSchema,
   ApiShelfList: apiPage(apiShelfSchema),
@@ -119,6 +131,9 @@ export const OPENAPI_SCHEMAS: Record<string, z.ZodType> = {
   ApiLimited: apiLimitedSchema,
   ApiQuota: apiQuotaSchema,
   ApiPassageAmbiguous: apiPassageAmbiguousSchema,
+  ApiInvalidUrl: apiInvalidUrlSchema,
+  ApiUnfetchable: apiUnfetchableSchema,
+  ApiArticleTooLarge: apiArticleTooLargeSchema,
   ApiTokenScope: apiTokenScopeSchema,
   ApiToken: apiTokenSchema,
   ApiTokenList: apiTokenListSchema,
@@ -135,6 +150,8 @@ export const OPENAPI_SCHEMAS: Record<string, z.ZodType> = {
 const REQUEST_BODIES: ReadonlySet<object> = new Set([
   tokenCreateBodySchema,
   tokenRevokeBodySchema,
+  apiArticleSaveBodySchema,
+  apiArticleChangeBodySchema,
   apiHighlightCreateBodySchema,
   apiHighlightChangeBodySchema,
   ...apiShelfCreateBodySchema.options,
@@ -312,6 +329,8 @@ function write(operationId: string, summary: string, { parameters, body, answers
 
 const HIGHLIGHT_PATH = path('id', 'The highlight’s id.', { type: 'string', format: 'uuid' })
 
+const ARTICLE_PATH = path('book', 'The article’s book slug.')
+
 const SHELF_PATH = path('id', 'The shelf’s id.', { type: 'string', format: 'uuid' })
 
 const SHELF_BOOK_WRITE = {
@@ -449,6 +468,60 @@ function paths(): Json {
         notFound: true,
       }),
     },
+    '/api/v1/articles': {
+      post: write(
+        'saveArticle',
+        'Saves a web page as an article, from its address or from HTML you send. An address already saved is answered as it is, so this is safe to repeat.',
+        {
+          body: {
+            schema: 'ApiArticleSaveBody',
+            maxBytes: MAX_ARTICLE_BODY_BYTES,
+            invalid: 'A value that can’t be used, or a field the body doesn’t take',
+          },
+          answers: {
+            200: answer('The article already saved from that address, as it is.', 'ApiArticleSaved'),
+            201: answer('The new article.', 'ApiArticleSaved'),
+          },
+          refusals: {
+            400: anyAnswer(
+              'An address Folio can’t save from: `invalid`, with the reason. Or another value that can’t be used, or a field the body doesn’t take: `invalid` alone.',
+              ['ApiInvalidUrl', 'ApiErrorBody'],
+            ),
+            409: answer('The most articles, or pictures, an account may have: `quota`.', 'ApiQuota'),
+            413: anyAnswer(
+              `An article longer than Folio keeps: \`article_too_large\`. Or a body over ${MAX_ARTICLE_BODY_BYTES / MB} MB, or \`html\` over ${MAX_PAGE_BYTES / MB} MB: \`invalid\`.`,
+              ['ApiArticleTooLarge', 'ApiErrorBody'],
+            ),
+            422: anyAnswer(
+              'A page that couldn’t be fetched: `unfetchable`, with the reason. A page with no article to read: `no_article`.',
+              ['ApiUnfetchable', 'ApiErrorBody'],
+            ),
+            429: limited(
+              `Over the limit of ${API_WRITE_LIMIT.max} writes, ${ARTICLE_FETCH_LIMIT.max} pages read or ${ARTICLE_SAVE_LIMIT.max} articles saved an hour per account, the last two counted with the app’s own: \`limited\`.`,
+              'write',
+            ),
+            503: answer('The server is reading as many pages as it can: `busy`. Try again shortly.', 'ApiErrorBody'),
+          },
+        },
+      ),
+    },
+    '/api/v1/articles/{book}': {
+      patch: write('changeArticle', 'Archives an article or moves it back to the inbox, and marks it read or unread.', {
+        parameters: [ARTICLE_PATH],
+        body: {
+          schema: 'ApiArticleChangeBody',
+          maxBytes: MAX_ARTICLE_CHANGE_BYTES,
+          invalid: 'No change, a value that isn’t true or false, or a field the body doesn’t take',
+        },
+        answers: { 200: answer('The article as it is now.', 'ApiBook') },
+        refusals: { 404: NOT_FOUND },
+      }),
+      delete: write('deleteArticle', 'Deletes an article, with its highlights, cards and reading place.', {
+        parameters: [ARTICLE_PATH],
+        answers: { 200: answer('The article is deleted.', 'ApiDeleted') },
+        refusals: { 404: NOT_FOUND },
+      }),
+    },
     '/api/v1/shelves': {
       get: read(
         'listShelves',
@@ -581,7 +654,7 @@ export function openApiDocument(): Json {
       title: 'Folio API',
       version: '1',
       description:
-        'A JSON API for one account: the books, reading progress, highlights, shelves, handwritten notes and flashcards of whoever the token belongs to. A token of `read` scope reads them; one of `write` scope also makes, changes and deletes highlights and shelves. Links in answers are absolute. Fields may be added to an answer, but none is renamed, removed or given a new meaning; a breaking change gets /api/v2/.',
+        'A JSON API for one account: the books, reading progress, highlights, shelves, handwritten notes and flashcards of whoever the token belongs to. A token of `read` scope reads them; one of `write` scope also makes, changes and deletes highlights, articles and shelves. Links in answers are absolute. Fields may be added to an answer, but none is renamed, removed or given a new meaning; a breaking change gets /api/v2/.',
     },
     servers: [{ url: appOrigin }],
     paths: paths(),

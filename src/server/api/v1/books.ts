@@ -38,6 +38,7 @@ async function mineEntries(db: Db, userId: number): Promise<Entry[]> {
       addedAt: iso(book.readyAt),
       url: absolute(privateBookHref(book.id)),
       articleUrl: null,
+      archivedAt: null,
       added: book.readyAt,
     })),
     ...articles.map((article) => ({
@@ -50,6 +51,7 @@ async function mineEntries(db: Db, userId: number): Promise<Entry[]> {
       addedAt: iso(article.savedAt),
       url: absolute(privateBookHref(article.id)),
       articleUrl: article.url,
+      archivedAt: article.archivedAt && iso(article.archivedAt),
       added: article.savedAt,
     })),
   ]
@@ -69,6 +71,7 @@ async function catalogueEntries(exclusions: ReadonlySet<string>): Promise<Entry[
       addedAt: null,
       url: absolute(bookHref(meta)),
       articleUrl: null,
+      archivedAt: null,
     }))
 }
 

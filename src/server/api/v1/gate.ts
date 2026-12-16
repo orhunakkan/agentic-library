@@ -71,10 +71,10 @@ export function apiRead(
   })
 }
 
-/** A write's body: the most bytes of JSON it may be, and what reads it; `'none'` for a write that takes none. */
+/** A write's body: the most bytes of JSON it may be, and what reads it, or refuses it in its own words; `'none'` for a write that takes none. */
 export type WriteSpec<I> = { log: string } & (
   | { body: 'none'; parse?: never }
-  | { body: number; parse: (value: unknown) => I | null }
+  | { body: number; parse: (value: unknown) => I | null | Response }
 )
 
 /** What a write's work gets: the gate, and the body as its parser read it. */

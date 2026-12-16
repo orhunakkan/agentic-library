@@ -30,6 +30,7 @@ const BOOK = {
   addedAt: null,
   url: URL_OF('/books/pride-and-prejudice'),
   articleUrl: null,
+  archivedAt: null,
   place: PLACE,
   finishedAt: null,
   highlights: 2,

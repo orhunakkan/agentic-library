@@ -87,7 +87,7 @@ export async function sweepStaleUploads(db: Db, userId: number): Promise<number>
 export type StartResult =
   | { ok: true; id: string; imageBytesLeft: number }
   | { ok: false; reason: 'quota'; max: number }
-  | { ok: false; reason: 'rate'; retryAt?: Date }
+  | { ok: false; reason: 'rate'; retryAt: Date }
   | { ok: false; reason: 'exists'; id: string }
   | { ok: false; reason: 'room'; max: number }
 
@@ -200,7 +200,7 @@ export async function storeChapter(
   })
 }
 
-/** `exists` names the article an emailed newsletter was already saved as, when this upload of it was refused. */
+/** `exists` names the article already saved from the same address, when this upload of it was refused. */
 export type FinishResult = 'ok' | 'missing' | 'incomplete' | { exists: string }
 
 function wordsInPages(pages: readonly string[]): number {
@@ -210,16 +210,30 @@ function wordsInPages(pages: readonly string[]): number {
   }, 0)
 }
 
+export interface FinishOptions {
+  /** Added to what an article's audit event says, such as the way it was saved. */
+  detail?: object
+  /**
+   * Refuses an article whose address was saved while this one was being uploaded. The app leaves it out, as its reader
+   * is told at the start and may mean to keep both; a script sends the same address again and expects one article.
+   */
+  oncePerAddress?: boolean
+}
+
 export async function finishImport(
   pool: Pool,
   userId: number,
   bookId: string,
   ip: string | null,
+  { detail = {}, oncePerAddress = false }: FinishOptions = {},
 ): Promise<FinishResult> {
   return pool.begin(async (tx): Promise<FinishResult> => {
-    /** Held to the end, so turning summaries off waits for this article and then finds it waiting, or is seen here. */
+    /**
+     * Held to the end, so turning summaries off waits for this article and then finds it waiting, or is seen here. For
+     * `oncePerAddress` it is held alone, so two saves of one address finish one after the other.
+     */
     const [reader] = await tx<{ summarise_articles: boolean }[]>`
-      select summarise_articles from users where id = ${userId} for share`
+      select summarise_articles from users where id = ${userId} ${oncePerAddress ? tx`for update` : tx`for share`}`
     const [book] = await tx<
       { chapter_count: number; html_bytes: string; image_count: number | null; article_url: string | null }[]
     >`
@@ -232,10 +246,10 @@ export async function finishImport(
         (select count(*) from user_book_images where book_id = ${bookId}) as images`
     if (Number(stored?.chapters ?? 0) !== book.chapter_count) return 'incomplete'
     if (Number(stored?.images ?? 0) !== (book.image_count ?? 0)) return 'incomplete'
-    if (book.article_url !== null && isMailArticle(book.article_url)) {
+    if (book.article_url !== null && (oncePerAddress || isMailArticle(book.article_url))) {
       /**
-       * Two devices can open one newsletter and start saving it before either finishes, as only a finished article is
-       * refused at the start: the later finish gives way, so it is saved once.
+       * Two devices can open one newsletter, or a script send one address twice, and start saving it before either
+       * finishes, as only a finished article is refused at the start: the later finish gives way, so it is saved once.
        */
       const [saved] = await tx<{ id: string }[]>`
         select id from user_books
@@ -255,7 +269,11 @@ export async function finishImport(
         set status = 'ready', ready_at = now(), article_words = ${words}, summary_leased_until = null,
           summary_state = ${reader?.summarise_articles ? 'pending' : null}
         where id = ${bookId}`
-      await recordEvent(tx, 'article.saved', { userId, ip, detail: { id: bookId, pictures: book.image_count ?? 0 } })
+      await recordEvent(tx, 'article.saved', {
+        userId,
+        ip,
+        detail: { id: bookId, pictures: book.image_count ?? 0, ...detail },
+      })
       await queueEvent(tx, userId, 'article.saved', [bookId], privateBookSlug(bookId))
       /** A saved newsletter leaves the waiting mail once, whichever device saved it. */
       if (isMailArticle(book.article_url))

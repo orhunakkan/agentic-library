@@ -193,11 +193,24 @@ async function changeSummary(
  * read rather than no status: an article read to its end keeps its place, which makes one with no status Reading,
  * while To read stays unread until the reader opens it again.
  */
-async function change(db: Pool, userId: number, id: string, intent: Change): Promise<boolean> {
+export async function changeArticle(db: Pool, userId: number, id: string, intent: Change): Promise<boolean> {
   if (intent === 'archive' || intent === 'unarchive') return setArchived(db, userId, id, intent === 'archive')
   if (!(await articleUrls(db, userId, [id])).has(id)) return false
   const ref = refFor(privateBookSlug(id))
   return (await setStatus(db, userId, ref, intent === 'read' ? 'finished' : 'to_read')) === 'ok'
+}
+
+/** Deletes the reader's article and records it, with `detail` added; false when it isn't their article. */
+export async function removeArticle(
+  db: Pool,
+  userId: number,
+  id: string,
+  ip: string | null,
+  detail: object = {},
+): Promise<boolean> {
+  if (!(await deleteArticle(db, userId, id))) return false
+  await recordEvent(db, 'book.deleted', { userId, ip, detail: { bookId: id, ...detail } })
+  return true
 }
 
 export const handleArticlesForm = (request: Request) =>
@@ -220,12 +233,11 @@ export const handleArticlesForm = (request: Request) =>
     if ((intent !== 'delete' && !aboutSummary && !isChange(intent)) || typeof id !== 'string' || !isUuid(id))
       return back('error=invalid')
     if (intent === 'delete') {
-      if (!(await deleteArticle(db, session.userId, id))) return back('error=missing')
-      await recordEvent(db, 'book.deleted', { userId: session.userId, ip: requestIp(request), detail: { bookId: id } })
-      return back('status=deleted')
+      const removed = await removeArticle(db, session.userId, id, requestIp(request))
+      return back(removed ? 'status=deleted' : 'error=missing')
     }
     if (aboutSummary) return back(await changeSummary(db, session.userId, id, intent, form.get('shelf')))
-    if (!(await change(db, session.userId, id, intent))) return back('error=missing')
+    if (!(await changeArticle(db, session.userId, id, intent))) return back('error=missing')
     return back(`status=${CHANGES[intent]}`)
   })
 

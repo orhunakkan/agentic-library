@@ -1,10 +1,12 @@
 import { z } from 'zod'
+import { ARTICLE_URL_PROBLEMS, MAX_ARTICLE_URL_LENGTH, WEB_FETCH_PROBLEMS } from '../articles/contract.ts'
 import { privateBookSlug } from '../content/book-slug.ts'
 import { HIGHLIGHT_COLORS } from '../highlights/colors.ts'
 import { MAX_CONTEXT, MAX_MATCHES } from '../highlights/find-passage.ts'
 import { MAX_NOTE, MAX_PASSAGE } from '../highlights/limits.ts'
 import { HIGHLIGHT_STYLES } from '../highlights/styles.ts'
 import { MAX_TAGS, TAG_MAX } from '../highlights/tags.ts'
+import { TITLE_MAX } from '../import/blocks.ts'
 import { STROKE_WIDTHS } from '../notes/format.ts'
 import { MAX_PRESSURE } from '../notes/limits.ts'
 import { HIGHLIGHTER_COLORS, PEN_COLORS } from '../notes/palette.ts'
@@ -59,6 +61,9 @@ export const apiBookSchema = z.strictObject({
   addedAt: time().nullable().describe('Null for catalogue books.'),
   url: link().describe('Absolute link to the book in Folio.'),
   articleUrl: link().nullable(),
+  archivedAt: time()
+    .nullable()
+    .describe('When the reader archived an article; null for one in their inbox, and for anything but an article.'),
   place: apiPlaceSchema.nullable().describe('Where the reader is, from their reading places.'),
   finishedAt: time()
     .nullable()
@@ -140,14 +145,68 @@ export const apiPassageAmbiguousSchema = z.strictObject({
     ),
 })
 
+/** The refusal of an article's address, which names what is wrong with it. */
+export const apiInvalidUrlSchema = z.strictObject({
+  error: z.literal('invalid'),
+  reason: z.enum(ARTICLE_URL_PROBLEMS).describe('What is wrong with the `url`.'),
+})
+
+/** The refusal of an article whose page couldn't be fetched. */
+export const apiUnfetchableSchema = z.strictObject({
+  error: z.literal('unfetchable'),
+  reason: z
+    .enum(WEB_FETCH_PROBLEMS)
+    .describe('What the page’s site, or Folio, said: `blocked` is an address inside a private network.'),
+})
+
+/** The refusal of an article longer than Folio keeps. */
+export const apiArticleTooLargeSchema = z.strictObject({
+  error: z.literal('article_too_large'),
+  max: z.int().min(1).describe('The most bytes an article’s text may be.'),
+})
+
 /** A refusal the API's functions answer with, before it is a response. */
 export type ApiRefusal =
-  | { error: Exclude<ApiError, 'quota' | 'limited' | 'passage_ambiguous'> }
+  | { error: Exclude<ApiError, 'quota' | 'limited' | 'passage_ambiguous' | 'unfetchable' | 'article_too_large'> }
+  | z.infer<typeof apiInvalidUrlSchema>
+  | z.infer<typeof apiUnfetchableSchema>
+  | z.infer<typeof apiArticleTooLargeSchema>
   | z.infer<typeof apiPassageAmbiguousSchema>
   | z.infer<typeof apiQuotaSchema>
   | z.infer<typeof apiLimitedSchema>
 
 export const apiDeletedSchema = z.strictObject({ deleted: z.literal(true) })
+
+export const apiArticleSaveBodySchema = z.strictObject({
+  url: z
+    .string()
+    .describe(`The page’s address, at most ${MAX_ARTICLE_URL_LENGTH} characters: http or https, on the public web.`),
+  html: z
+    .string()
+    .optional()
+    .describe('The page’s HTML, at most 5 MB, when you have it already: it is read instead of fetching the page.'),
+  title: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(`Put in place of the page’s own title. At most ${TITLE_MAX} characters.`),
+})
+
+export const apiArticleSavedSchema = z.strictObject({
+  article: apiBookSchema,
+  picturesLeftOut: count().describe(
+    'Pictures the article is saved without: only a JPEG or PNG within Folio’s size is kept, and one that couldn’t be fetched is left out too. 0 for an article already saved.',
+  ),
+})
+
+export type ApiArticleSaved = z.infer<typeof apiArticleSavedSchema>
+
+export const apiArticleChangeBodySchema = z
+  .strictObject({
+    archived: z.boolean().optional().describe('`true` archives it, `false` moves it back to the inbox.'),
+    read: z.boolean().optional().describe('`true` marks it read, `false` unread.'),
+  })
+  .describe('At least one of these. What is left out stays as it is.')
 
 /** A smart shelf's rules, as the app keeps them (`SmartRules`). */
 export const apiSmartRulesSchema = z

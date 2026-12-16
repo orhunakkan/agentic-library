@@ -1,8 +1,6 @@
 import '@tanstack/react-start/server-only'
 import { checkBookUpload, checkChapterUpload, UploadError } from '../shared/import/blocks.ts'
 import { MAX_CHAPTER_REQUEST_BYTES, MAX_CHAPTERS, MAX_META_REQUEST_BYTES } from '../shared/import/limits.ts'
-import { paginate } from '../shared/import/paginate.ts'
-import { type RenderContext, renderBlocks } from '../shared/import/render.ts'
 import { isObject } from '../shared/lib/json-shape.ts'
 import { isUuid } from '../shared/uuid.ts'
 import { take } from './articles/pending.ts'
@@ -10,7 +8,7 @@ import { scheduleSummary } from './articles/summary.ts'
 import { forgetBookAudio } from './audiobooks/files.ts'
 import { recordEvent } from './audit.ts'
 import { noStoreJson, requestIp, seeOther } from './auth.ts'
-import { imageSizes } from './book-images/store.ts'
+import { chapterPages } from './chapter-pages.ts'
 import { getConfig } from './config.ts'
 import { type Codes, signedInEndpoints, signedInForm } from './signed-in.ts'
 import { deleteBook, finishImport, startImport, storeChapter } from './user-books.ts'
@@ -77,7 +75,7 @@ export const handleNewBook = (request: Request) =>
       if (result.reason === 'exists') return noStoreJson(409, { error: 'exists', id: result.id })
       const scope = start ? 'articles' : 'books'
       if (result.reason === 'quota') return noStoreJson(409, { error: 'quota', scope, max: result.max })
-      const retryAt = result.retryAt?.toISOString() ?? null
+      const retryAt = result.retryAt.toISOString()
       return noStoreJson(429, start ? { error: 'limited', retryAt } : { error: 'rate', retryAt })
     }
     return noStoreJson(201, { id: result.id, imageBytesLeft: result.imageBytesLeft })
@@ -94,15 +92,8 @@ export const handleChapter = (request: Request, id: string, position: string) =>
       parse: (value) => checked(() => checkChapterUpload(value)),
     },
     async ({ session, db, input: chapter }) => {
-      const numbers = chapter.blocks.flatMap((b) => (b.type === 'image' && b.image > 0 ? [b.image] : []))
-      const sizes = numbers.length ? await imageSizes(db, session.userId, id) : new Map()
-      if (numbers.some((n) => !sizes.has(n))) return fail(400, 'invalid')
-      const context: RenderContext = {
-        imageSrc: (n) => `/account/books/${id}/images/${n}`,
-        imageSize: (n) => sizes.get(n) ?? null,
-      }
-      const pages = paginate(renderBlocks(chapter.blocks, context))
-      if (!pages.length) return fail(400, 'empty')
+      const pages = await chapterPages(db, session.userId, id, chapter)
+      if (typeof pages === 'string') return fail(400, pages)
       const { limits } = getConfig()
       const result = await storeChapter(
         db,

@@ -118,6 +118,7 @@ describe('openApiDocument', () => {
       METHODS.filter((method) => isRecord(item) && item[method] !== undefined).map((m) => `${m.toUpperCase()} ${path}`),
     )
     expect(operations.sort()).toEqual([
+      'DELETE /api/v1/articles/{book}',
       'DELETE /api/v1/highlights/{id}',
       'DELETE /api/v1/shelves/{id}',
       'DELETE /api/v1/shelves/{id}/books/{book}',
@@ -133,10 +134,12 @@ describe('openApiDocument', () => {
       'GET /api/v1/progress',
       'GET /api/v1/shelves',
       'GET /api/v1/shelves/{id}',
+      'PATCH /api/v1/articles/{book}',
       'PATCH /api/v1/highlights/{id}',
       'PATCH /api/v1/shelves/{id}',
       'POST /api/tokens',
       'POST /api/tokens/{id}',
+      'POST /api/v1/articles',
       'POST /api/v1/highlights',
       'POST /api/v1/shelves',
       'PUT /api/v1/shelves/{id}/books/{book}',
@@ -183,7 +186,11 @@ describe('openApiDocument', () => {
     expect(changes.length).toBeGreaterThan(0)
     for (const [name, change] of changes) {
       expect(at(change, 'security'), name).toEqual([{ bearer: ['write'] }, { cookie: [] }])
-      expect(at(change, 'responses', '429', '$ref'), name).toBe('#/components/responses/WriteLimited')
+      const limited = at(change, 'responses', '429')
+      const shared = at(limited, '$ref') === '#/components/responses/WriteLimited'
+      const described = shared ? at(doc, 'components', 'responses', 'WriteLimited') : limited
+      expect(at(described, 'description'), name).toMatch(/600 writes/)
+      expect(at(described, 'headers', 'Retry-After'), name).toBeDefined()
       const takesBody = at(change, 'requestBody') !== undefined
       for (const status of ['413', '415']) expect(at(change, 'responses', status) !== undefined, name).toBe(takesBody)
     }
