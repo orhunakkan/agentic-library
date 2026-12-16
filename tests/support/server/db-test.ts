@@ -1,5 +1,5 @@
 import postgres from 'postgres'
-import { test as base } from 'vitest'
+import { test as base, vi } from 'vitest'
 import { databaseUrl } from './db'
 
 /**
@@ -27,6 +27,15 @@ export async function resetTables(sql = raw): Promise<void> {
     select tablename from pg_tables where schemaname = 'public' and tablename <> all(${KEPT_TABLES})`
   if (rows.length === 0) return
   await sql`truncate ${sql(rows.map((row) => row.tablename))} restart identity cascade`
+}
+
+/** Waits until a statement in this worker's database waits for a lock, so a test can act while two changes meet. */
+export async function lockWaited(): Promise<void> {
+  await vi.waitFor(async () => {
+    const waiting = await raw`
+      select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`
+    if (waiting.length === 0) throw new Error('nothing waits for a lock')
+  })
 }
 
 export const test = base

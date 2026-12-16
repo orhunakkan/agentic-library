@@ -13,10 +13,15 @@ export interface OpenedPages {
 
 /**
  * The books some rows name, by slug, each opened once: for resolving a page of highlights or cards to the pages they
- * sit on. A book the reader can no longer open keeps the title its label gives.
+ * sit on. A book the reader can no longer open keeps the title its label gives. `books` holds the ones opened already,
+ * for a caller that asks more than once for one reader.
  */
-export async function openedPages(db: Db, userId: number, refs: readonly BookRef[]): Promise<Map<string, OpenedPages>> {
-  const books = new Map<string, OpenedPages>()
+export async function openedPages(
+  db: Db,
+  userId: number,
+  refs: readonly BookRef[],
+  books = new Map<string, OpenedPages>(),
+): Promise<Map<string, OpenedPages>> {
   const gone: BookRef[] = []
   for (const ref of refs) {
     const slug = slugOf(ref)

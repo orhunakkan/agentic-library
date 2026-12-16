@@ -15,6 +15,8 @@ import { finishImport, startImport, storeChapter } from '~/server/user-books'
 import {
   addWebhook,
   listWebhooks,
+  MAX_WAITING,
+  pauseForReset,
   queueEvent,
   removeWebhook,
   renewSecret,
@@ -26,7 +28,7 @@ import { privateBookSlug } from '~/shared/content/book-slug'
 import { NO_DETAILS } from '~/shared/import/details'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { MAX_WEBHOOKS, WEBHOOK_EVENTS, type WebhookEvent } from '~/shared/webhooks/contract'
-import { it, raw } from '../../../support/server/db-test'
+import { it, lockWaited, raw } from '../../../support/server/db-test'
 import { newReader } from '../../../support/server/users'
 
 afterAll(async () => {
@@ -211,6 +213,56 @@ describe('queuing an event', () => {
     ])
   })
 
+  it('queues one change for a highlight changed again before the first is sent, as that carries both', async () => {
+    const made = await highlight()
+    const other = await highlight({ start: 30, end: 40 })
+    const { id } = await hook()
+    const change = (highlightId: string) => updateHighlight(db(), userId, highlightId, { color: 'pink' })
+    await change(made.id)
+    await change(made.id)
+    await change(other.id)
+    expect((await queued()).map((row) => row.subject)).toEqual([made.id, other.id])
+    /** One being sent may have been read already, and one that failed may wait a day. */
+    await raw`update webhook_deliveries set leased_until = now() + interval '1 minute' where subject = ${made.id}`
+    await raw`update webhook_deliveries set attempts = 1 where subject = ${other.id}`
+    await change(made.id)
+    await change(other.id)
+    expect((await queued()).map((row) => row.subject)).toEqual([made.id, other.id, made.id, other.id])
+    expect(await listWebhooks(db(), userId)).toMatchObject([{ id }])
+  })
+
+  it('pauses a webhook with too many waiting, rather than let its queue grow without end', async () => {
+    const { id } = await hook()
+    const quiet = await hook(['article.saved'])
+    const fill = (count: number) => raw`
+      insert into webhook_deliveries (webhook_id, event, subject)
+      select ${id}, 'highlight.deleted', n from generate_series(1, ${count}) n`
+    await fill(MAX_WAITING - 1)
+    await queueEvent(db(), userId, 'highlight.deleted', ['last'], 'a-book')
+    expect((await listWebhooks(db(), userId)).map((webhook) => webhook.paused)).toEqual([null, null])
+    await queueEvent(db(), userId, 'highlight.deleted', ['over'], 'a-book')
+    expect(await listWebhooks(db(), userId)).toMatchObject([
+      { id, paused: 'full' },
+      { id: quiet.id, paused: null },
+    ])
+    const events = await raw`select detail from audit_events where event = 'webhook.paused'`
+    expect([...events]).toEqual([{ detail: { id, reason: 'full' } }])
+  })
+
+  it('saves the change when the webhook is being removed at the same moment', async () => {
+    const made = await highlight()
+    const { id } = await hook()
+    let saving: ReturnType<typeof updateHighlight> | undefined
+    await db().begin(async (tx) => {
+      await tx`delete from webhooks where id = ${id}`
+      saving = updateHighlight(db(), userId, made.id, { note: 'Kept.' })
+      saving.catch(() => {})
+      await lockWaited()
+    })
+    expect(await saving).toMatchObject({ note: 'Kept.' })
+    expect(await queued()).toEqual([])
+  })
+
   it('is undone with the change it was queued with', async () => {
     await hook()
     await raw`alter table webhook_deliveries add constraint refuse_all check (event <> 'highlight.created')`
@@ -244,6 +296,28 @@ describe('resuming a webhook', () => {
     ])
     expect(await listWebhooks(db(), userId)).toMatchObject([{ paused: null }])
     expect(await resume(db(), userId, id)).toBe(false)
+  })
+})
+
+describe('pauseForReset', () => {
+  it('pauses every webhook of the account that sends, and leaves one already paused as it was', async () => {
+    const sending = await hook()
+    const gone = await hook()
+    await pause(gone.id, 'gone')
+    const stranger = await newReader(db())
+    const theirs = await hook(ALL, stranger.id)
+    expect(await pauseForReset(db(), userId, { detail: { via: 'reset link' } })).toBe(1)
+    const rows = await raw<{ id: string; paused: string | null }[]>`select id, paused from webhooks order by created_at`
+    expect([...rows]).toEqual([
+      { id: sending.id, paused: 'reset' },
+      { id: gone.id, paused: 'gone' },
+      { id: theirs.id, paused: null },
+    ])
+    const events = await raw`select user_id, detail from audit_events where event = 'webhook.paused'`
+    expect([...events]).toEqual([
+      { user_id: String(userId), detail: { via: 'reset link', id: sending.id, reason: 'reset' } },
+    ])
+    expect(await resume(db(), userId, sending.id)).toBe(true)
   })
 })
 

@@ -7,6 +7,7 @@ import type { MailEventKind } from '../mail/webhook-input.ts'
 import { removePasskeysForReset } from '../passkeys/store.ts'
 import { type Limit, overLimit } from '../rate-limit.ts'
 import { hashToken, newSessionToken } from '../security.ts'
+import { pauseForReset } from '../webhooks/store.ts'
 import type { ResetIdentifier } from './input.ts'
 
 export type TokenPurpose = 'verify' | 'reset'
@@ -153,6 +154,7 @@ export function resetPassword(
     await tx`update email_tokens set used_at = now() where id = ${tokenId}`
     /** Two-step sign-in stays on: whoever reads the reader's email doesn't have their app. */
     await removePasskeysForReset(tx, userId, { ip, detail: { via: 'reset link' } })
+    await pauseForReset(tx, userId, { ip, detail: { via: 'reset link' } })
     const ended = await endUserAccess(tx, userId, { via: 'reset', ip })
     await clearPasswordFailures(tx, row.username)
     await recordEvent(tx, 'password.changed', { userId, ip, detail: { via: 'reset link', ...endedDetail(ended) } })

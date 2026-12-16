@@ -169,10 +169,16 @@ describe('ALWAYS_BLOCKED', () => {
   })
 
   it('still refuses the cloud metadata addresses inside private ranges', () => {
-    for (const text of ['fd00:ec2::254', '100.100.100.200', '::ffff:100.100.100.200'])
+    for (const text of ['fd00:ec2::254', 'fd20:ce::254', '100.100.100.200', '::ffff:100.100.100.200'])
       expect(blockedAddress(text, ALWAYS_BLOCKED), text).toBe(true)
     for (const text of ['fd00:ec2::253', '100.100.100.201'])
       expect(blockedAddress(text, ALWAYS_BLOCKED), text).toBe(false)
+  })
+
+  it('refuses Azure’s metadata address, a public one, whatever the settings', () => {
+    expect(blockedAddress('168.63.129.16')).toBe(true)
+    expect(blockedAddress('168.63.129.16', ALWAYS_BLOCKED)).toBe(true)
+    expect(blockedAddress('168.63.129.17')).toBe(false)
   })
 
   it('reads an IPv4-translated address as the IPv4 address it carries', () => {

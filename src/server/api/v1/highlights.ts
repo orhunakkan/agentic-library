@@ -1,6 +1,7 @@
 import '@tanstack/react-start/server-only'
 import type { ApiHighlight, ApiPage } from '../../../shared/api/v1.ts'
 import { highlightFields } from '../../../shared/highlights/json.ts'
+import type { OpenedPages } from '../../books/opened.ts'
 import { refFor } from '../../books/ref.ts'
 import { getConfig } from '../../config.ts'
 import type { Db } from '../../db.ts'
@@ -14,9 +15,17 @@ function toApiHighlight({ book, bookTitle, view }: FeedHighlight): ApiHighlight 
   return { id, book, bookTitle, ...fields }
 }
 
-/** One of the reader's highlights as the list answers it, or null when they have no such one: for webhooks. */
-export async function highlightData(db: Db, userId: number, id: string): Promise<ApiHighlight | null> {
-  const highlight = await feedHighlight(db, userId, id)
+/**
+ * One of the reader's highlights as the list answers it, or null when they have no such one: for webhooks. `books` holds
+ * the books opened already, so a run of highlights in one book reads it once.
+ */
+export async function highlightData(
+  db: Db,
+  userId: number,
+  id: string,
+  books?: Map<string, OpenedPages>,
+): Promise<ApiHighlight | null> {
+  const highlight = await feedHighlight(db, userId, id, books)
   return highlight && toApiHighlight(highlight)
 }
 

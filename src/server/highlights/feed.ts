@@ -1,6 +1,6 @@
 import '@tanstack/react-start/server-only'
 import type { HighlightView } from '~/shared/highlights/group'
-import { openedPages } from '../books/opened.ts'
+import { type OpenedPages, openedPages } from '../books/opened.ts'
 import { type BookRef, slugOf } from '../books/ref.ts'
 import type { Db, PageCursor } from '../db.ts'
 import { bookSummaries, changedSince, getHighlight, highlightsPage } from './store.ts'
@@ -18,12 +18,20 @@ export interface FeedHighlight {
   view: HighlightView
 }
 
-/** One of the reader's highlights, resolved as the feed resolves it, or null when they have no such one. */
-export async function feedHighlight(db: Db, userId: number, id: string): Promise<FeedHighlight | null> {
+/**
+ * One of the reader's highlights, resolved as the feed resolves it, or null when they have no such one. `books` is as
+ * `openedPages` takes it.
+ */
+export async function feedHighlight(
+  db: Db,
+  userId: number,
+  id: string,
+  books?: Map<string, OpenedPages>,
+): Promise<FeedHighlight | null> {
   const row = await getHighlight(db, userId, id)
   if (!row) return null
   const slug = slugOf(row.book)
-  const book = (await openedPages(db, userId, [row.book])).get(slug)
+  const book = (await openedPages(db, userId, [row.book], books)).get(slug)
   return { book: slug, bookTitle: book?.title ?? '', view: toView(row, book?.pages ?? null) }
 }
 

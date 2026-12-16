@@ -3,12 +3,14 @@ import { randomBytes } from 'node:crypto'
 import { isUuid } from '../../shared/uuid.ts'
 import {
   type DeliveryEvent,
+  type DeliveryProblem,
   MAX_WEBHOOKS,
   type WebhookDeliveryView,
   type WebhookEvent,
   type WebhookPause,
   type WebhookView,
 } from '../../shared/webhooks/contract.ts'
+import { recordEvent } from '../audit.ts'
 import { getConfig, type Kek } from '../config.ts'
 import type { Db, Pool } from '../db.ts'
 import { associatedData, open, type Sealed, seal } from '../key-crypto.ts'
@@ -18,6 +20,9 @@ const SECRET_BYTES = 32
 
 /** How many of a webhook's newest deliveries the page lists. */
 const LISTED_DELIVERIES = 20
+
+/** The most events that may wait for one webhook: more than deleting every highlight an account can hold. */
+export const MAX_WAITING = 20_000
 
 /** How long a finished delivery is kept, to list it and to send a failed one again. */
 const KEPT_DAYS = 7
@@ -80,7 +85,7 @@ interface DeliveryRow {
   next_attempt_at: Date
   done: 'delivered' | 'failed' | 'skipped' | null
   last_status: number | null
-  last_problem: string | null
+  last_problem: DeliveryProblem | null
 }
 
 const toDelivery = (row: DeliveryRow): WebhookDeliveryView => ({
@@ -171,9 +176,13 @@ export async function resume(pool: Pool, userId: number, id: string): Promise<bo
 }
 
 /**
- * Queues `event` about each of `subjects` for the reader's unpaused webhooks that take it, in one statement, so a
- * reader with none pays one indexed lookup. Run it in the transaction that makes the change, so an event is neither
- * lost nor sent for a change that was undone. `subjects` are ids; what is sent is read when it is sent.
+ * Queues `event` about each of `subjects` for the reader's unpaused webhooks that take it, so a reader with none pays
+ * one indexed lookup. Run it in the transaction that makes the change, so an event is neither lost nor sent for a change
+ * that was undone. `subjects` are ids; what is sent is read when it is sent, so a highlight changed again before its
+ * first change went out needs no second one. A webhook with over `MAX_WAITING` waiting is paused.
+ *
+ * The webhooks are locked first, so one being removed at the same moment is left out, rather than failing the change.
+ * A change still waiting is locked too, and one already locked doesn't count: it may be on its way with what it read.
  */
 export async function queueEvent(
   db: Db,
@@ -182,12 +191,61 @@ export async function queueEvent(
   subjects: readonly string[],
   book: string,
 ): Promise<void> {
-  await db`
+  const ids = [...subjects]
+  const queued = await db<{ webhook_id: string }[]>`
+    with takers as materialized (
+      select id, created_at from webhooks
+      where user_id = ${userId} and paused is null and ${event}::text = any(events)
+      for key share),
+    waiting as materialized (
+      select d.webhook_id, d.subject from takers join webhook_deliveries d on d.webhook_id = takers.id
+      where d.event = 'highlight.updated' and d.event = ${event} and d.subject = any(${ids}::text[])
+        and d.done is null and d.attempts = 0 and d.leased_until is null
+      for update of d skip locked)
     insert into webhook_deliveries (webhook_id, event, subject, book)
-    select webhooks.id, ${event}::text, subject, ${book}::text
-    from webhooks cross join unnest(${[...subjects]}::text[]) as subject
-    where user_id = ${userId} and paused is null and ${event}::text = any(events)
-    order by webhooks.created_at, webhooks.id`
+    select takers.id, ${event}, subject, ${book}::text
+    from takers cross join unnest(${ids}::text[]) as subject
+    where not exists (select 1 from waiting where waiting.webhook_id = takers.id and waiting.subject = subject)
+    order by takers.created_at, takers.id
+    returning webhook_id`
+  if (!queued.length) return
+  const full = await db<{ id: string }[]>`
+    update webhooks set paused = 'full'
+    where id = any(${queued.map((row) => row.webhook_id)}::uuid[]) and ${MAX_WAITING} < (
+      select count(*) from (
+        select 1 from webhook_deliveries d where d.webhook_id = webhooks.id and d.done is null limit ${MAX_WAITING + 1}
+      ) as counted)
+    returning id`
+  for (const { id } of full) await recordPause(db, userId, id, 'full')
+}
+
+const recordPause = (
+  db: Db,
+  userId: number,
+  id: string,
+  reason: WebhookPause,
+  { ip = null, detail = {} }: { ip?: string | null; detail?: Record<string, unknown> } = {},
+) => recordEvent(db, 'webhook.paused', { userId, ip, detail: { ...detail, id, reason } })
+
+/** Pauses a webhook that sends, and records why. Run it in the transaction that decides to. */
+export async function pauseWebhook(db: Db, userId: number, id: string, reason: WebhookPause): Promise<void> {
+  const result = await db`update webhooks set paused = ${reason} where id = ${id} and paused is null`
+  if (result.count > 0) await recordPause(db, userId, id, reason)
+}
+
+/**
+ * Pauses every webhook of an account whose password was set without the old one, as whoever had the old one may have
+ * added an address of their own. Answers how many.
+ */
+export async function pauseForReset(
+  db: Db,
+  userId: number,
+  by: { ip?: string | null; detail: Record<string, unknown> },
+): Promise<number> {
+  const rows = await db<{ id: string }[]>`
+    update webhooks set paused = 'reset' where user_id = ${userId} and paused is null returning id`
+  for (const { id } of rows) await recordPause(db, userId, id, 'reset', by)
+  return rows.length
 }
 
 /** Deletes deliveries done over seven days ago; one that still waits is kept. */

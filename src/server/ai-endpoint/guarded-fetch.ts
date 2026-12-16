@@ -76,7 +76,7 @@ export function isOwnHost(url: URL, ownHosts: readonly string[], allowPrivate: b
 /** A network failure, shaped as fetch reports one, so the OpenAI SDK reads it as a connection error. */
 const networkError = (cause: unknown) => new TypeError('fetch failed', { cause })
 
-/** What `work` answers, unless `signal` aborts first: a name lookup can't be stopped, only left behind. */
+/** What `work` answers, unless `signal` aborts first: a name lookup, say, can't be stopped, only left behind. */
 async function unlessAborted<T>(work: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
   if (!signal) return work
   let stop = () => {}
@@ -136,6 +136,11 @@ function send({ url, method, headers, body, signal }: Outgoing, chosen: Resolved
     })
     req.once('response', resolve)
     req.once('error', (error) => reject(signal?.aborted ? signal.reason : networkError(error)))
+    /** Without a listener, an answer that switches protocols (101) closes the request with no answer and no error. */
+    req.once('upgrade', (message) => {
+      message.destroy()
+      reject(networkError(new Error(`status ${message.statusCode}`)))
+    })
     req.end(body ?? undefined)
   })
 }
@@ -173,7 +178,9 @@ function webResponse(message: IncomingMessage, maxBytes: number): Response {
     throw new ResponseTooLarge()
   }
   if (NULL_BODY_STATUSES.has(status)) {
-    message.resume()
+    /** A 205 may still send a body, against the rules, which nothing would cap. */
+    if (status === 205) message.destroy()
+    else message.resume()
     return new Response(null, { status, statusText: message.statusMessage, headers })
   }
   const body = Readable.toWeb(capped(message, maxBytes)) as ReadableStream<Uint8Array>
@@ -215,7 +222,7 @@ export function guardedFetch({
     if (isOwnHost(url, ownHosts, allowPrivate)) throw new BlockedAddress('own_host', what)
     const addresses = await unlessAborted(addressesOf(url, resolve), call.signal)
     if (!checkAddresses(addresses, ranges)) throw new BlockedAddress('address', what)
-    const message = await send(call, addresses[0] as ResolvedAddress)
+    const message = await unlessAborted(send(call, addresses[0] as ResolvedAddress), call.signal)
     const status = message.statusCode ?? 0
     if (status >= 300 && status < 400) {
       message.destroy()

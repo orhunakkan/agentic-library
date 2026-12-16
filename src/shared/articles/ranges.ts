@@ -18,6 +18,8 @@ export const BLOCKED_RANGES: readonly AddressRange[] = [
   v4('10.0.0.0/8'),
   v4('100.64.0.0/10'),
   v4('127.0.0.0/8'),
+  /** Azure's metadata and platform address, a public one that only its own virtual machines reach. */
+  v4('168.63.129.16/32'),
   v4('169.254.0.0/16'),
   v4('172.16.0.0/12'),
   v4('192.0.0.0/24'),
@@ -99,8 +101,9 @@ const PRIVATE_NETWORKS = new Set(['10.0.0.0', '100.64.0.0', '127.0.0.0', '172.16
  */
 export const ALWAYS_BLOCKED: readonly AddressRange[] = [
   ...BLOCKED_RANGES.filter((r) => !PRIVATE_NETWORKS.has(r.network)),
-  /** Cloud metadata services that sit inside the private ranges: AWS's over IPv6, and Alibaba Cloud's. */
+  /** Cloud metadata services that sit inside the private ranges: AWS's and Google's over IPv6, and Alibaba Cloud's. */
   v6('fd00:ec2::254/128'),
+  v6('fd20:ce::254/128'),
   v4('100.100.100.200/32'),
 ]
 

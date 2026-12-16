@@ -12,11 +12,15 @@ export const NUDGE_DELAY_MS = 5_000
  * Postgres, which decides who sends it. A restart loses the wait, and the `webhooks` task sends within a minute.
  */
 let waiting = false
+/**
+ * Whether a run is sending in this process, which holds it to one at a time: slow receivers would otherwise pile runs,
+ * and their connections, up. Two processes: safe, as `waiting` says; each may have a run of its own.
+ */
+let running = false
 
 /**
- * Sends the webhooks that are due five seconds from now, in this process; calls before then share that one run. A run
- * may start while another waits on slow receivers, so those don't hold up the rest. Errors are logged, never thrown to
- * the caller.
+ * Sends the webhooks that are due five seconds from now, in this process; calls before then share that one run. Errors
+ * are logged, never thrown to the caller.
  */
 export function nudgeWebhooks(): void {
   if (waiting) return
@@ -31,7 +35,18 @@ export function nudgeWebhooks(): void {
   timer.unref?.()
 }
 
-/** Sends the webhooks that are due now, and nudges for the rest when there were more than one run takes. */
+/**
+ * Sends the webhooks that are due now, and nudges for the rest when there were more than one run takes. While a run is
+ * going, which ends within half a minute, it only nudges.
+ */
 export async function deliverWebhooks(db: Pool): Promise<void> {
-  if ((await deliverDue(db)) === BATCH_SIZE) nudgeWebhooks()
+  if (running) return nudgeWebhooks()
+  running = true
+  let sent: number
+  try {
+    sent = await deliverDue(db)
+  } finally {
+    running = false
+  }
+  if (sent === BATCH_SIZE) nudgeWebhooks()
 }

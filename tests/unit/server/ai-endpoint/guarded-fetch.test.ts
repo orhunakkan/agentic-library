@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import { type AddressInfo, createServer as createSocketServer } from 'node:net'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import {
   BlockedAddress,
@@ -253,6 +253,46 @@ describe('guardedFetch', () => {
     handler = (_req, res) => json(res, 200, { ok: true })
     const small = await selfHosted({ maxBytes: 1_000 })(`http://127.0.0.1:${port}/v1/models`)
     expect(await small.json()).toEqual({ ok: true })
+  })
+
+  it('fails on an answer that switches protocols, or that closes before it ends, instead of waiting for ever', async () => {
+    for (const answer of [
+      'HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: x\r\n\r\n',
+      'HTTP/1.1 2',
+    ]) {
+      const raw = createSocketServer((socket) => {
+        socket.on('error', () => {})
+        socket.once('data', () => socket.end(answer))
+      })
+      await new Promise<void>((resolve) => raw.listen(0, '127.0.0.1', resolve))
+      const call = selfHosted()(`http://127.0.0.1:${(raw.address() as AddressInfo).port}/v1/models`)
+      await expect(call, answer).rejects.toThrow('fetch failed')
+      await new Promise<void>((resolve) => raw.close(() => resolve()))
+    }
+  })
+
+  it('cuts off an answer whose status says it has no body, but which sends one', async () => {
+    let closed = () => {}
+    const cutOff = new Promise<void>((resolve) => {
+      closed = resolve
+    })
+    const raw = createSocketServer((socket) => {
+      let flood: NodeJS.Timeout | undefined
+      socket.on('error', () => {})
+      socket.once('close', () => {
+        clearInterval(flood)
+        closed()
+      })
+      socket.once('data', () => {
+        socket.write('HTTP/1.1 205 Reset Content\r\n\r\n')
+        flood = setInterval(() => socket.write('x'.repeat(1024)), 1)
+      })
+    })
+    await new Promise<void>((resolve) => raw.listen(0, '127.0.0.1', resolve))
+    const response = await selfHosted()(`http://127.0.0.1:${(raw.address() as AddressInfo).port}/v1/models`)
+    expect([response.status, response.body]).toEqual([205, null])
+    await cutOff
+    await new Promise<void>((resolve) => raw.close(() => resolve()))
   })
 
   it('answers a body-less response with no body', async () => {

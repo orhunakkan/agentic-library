@@ -2,7 +2,8 @@
 --
 -- webhooks holds each address, the events it takes and its signing secret, sealed with the KEK as api_keys are. The five
 -- a reader may keep are counted in code under the user-row lock (MAX_WEBHOOKS in src/shared/webhooks/contract.ts).
--- paused stops sending until the reader resumes it: 'failing' after a delivery's last try, 'gone' after a 410.
+-- paused stops sending until the reader resumes it: 'failing' after a delivery's last try, 'gone' after a 410, 'full'
+-- with too many events waiting, 'reset' when the account's password was reset.
 --
 -- webhook_deliveries is the queue, and what the Webhooks page lists: one row per event and webhook, written in the same
 -- transaction as the change. It holds ids only (subject is the highlight's or article's, book its slug); what is sent is
@@ -20,7 +21,7 @@ create table webhooks (
   auth_tag bytea not null,
   kek_id smallint not null,
   created_at timestamptz not null default now(),
-  paused text check (paused in ('failing', 'gone')),
+  paused text check (paused in ('failing', 'gone', 'full', 'reset')),
   last_success_at timestamptz
 );
 create index webhooks_user_idx on webhooks (user_id);
@@ -42,6 +43,7 @@ create table webhook_deliveries (
   last_status integer,
   last_problem text check (char_length(last_problem) <= 40)
 );
-create index webhook_deliveries_due_idx on webhook_deliveries (next_attempt_at) where done is null;
+-- What waits for each webhook, soonest due first.
+create index webhook_deliveries_due_idx on webhook_deliveries (webhook_id, next_attempt_at, id) where done is null;
 -- A webhook's newest deliveries, for its page, and its rows when it is removed.
 create index webhook_deliveries_webhook_idx on webhook_deliveries (webhook_id, id);

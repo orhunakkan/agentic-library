@@ -42,11 +42,32 @@ describe('nudgeWebhooks', () => {
     expect(deliver.deliverDue).toHaveBeenCalledTimes(3)
   })
 
+  it('waits for a run still going, so slow receivers can’t fill the process with runs', async () => {
+    let finish = (_sent: number) => {}
+    deliver.deliverDue.mockReturnValueOnce(
+      new Promise<number>((resolve) => {
+        finish = resolve
+      }),
+    )
+    nudgeWebhooks()
+    await vi.advanceTimersByTimeAsync(NUDGE_DELAY_MS)
+    nudgeWebhooks()
+    await vi.advanceTimersByTimeAsync(NUDGE_DELAY_MS * 3)
+    await deliverWebhooks('the pool' as unknown as Pool)
+    expect(deliver.deliverDue).toHaveBeenCalledTimes(1)
+    finish(1)
+    await vi.advanceTimersByTimeAsync(NUDGE_DELAY_MS * 10)
+    expect(deliver.deliverDue).toHaveBeenCalledTimes(2)
+  })
+
   it('logs a run that fails, and never throws to the caller', async () => {
     deliver.deliverDue.mockRejectedValueOnce(new Error('the database went away'))
     expect(() => nudgeWebhooks()).not.toThrow()
     await vi.advanceTimersByTimeAsync(NUDGE_DELAY_MS)
     expect(String(errors.mock.calls[0]?.[0])).toMatch(/^\[webhooks\] /)
+    nudgeWebhooks()
+    await vi.advanceTimersByTimeAsync(NUDGE_DELAY_MS)
+    expect(deliver.deliverDue).toHaveBeenCalledTimes(2)
   })
 })
 

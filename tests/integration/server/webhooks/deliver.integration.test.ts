@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto'
 import { createServer, type IncomingHttpHeaders, type Server, type ServerResponse } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import { type AddressInfo, createServer as createSocketServer } from 'node:net'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, vi } from 'vitest'
 import { highlightsData } from '~/server/api/v1/highlights'
 import { refFor } from '~/server/books/ref'
@@ -16,7 +16,7 @@ import { privateBookSlug } from '~/shared/content/book-slug'
 import { NO_DETAILS } from '~/shared/import/details'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { WEBHOOK_EVENTS, type WebhookEvent } from '~/shared/webhooks/contract'
-import { it, raw } from '../../../support/server/db-test'
+import { it, lockWaited, raw } from '../../../support/server/db-test'
 import { newReader } from '../../../support/server/users'
 
 const db = () => getDb()
@@ -163,10 +163,7 @@ describe('a delivery', () => {
     await updateHighlight(db(), userId, made.id, { note: 'Changed again.' })
     await deliverDue(db())
     const { items } = await highlightsData(db(), userId, { book: null, updatedAfter: null, cursor: null, limit: 5 })
-    expect(bodies()).toEqual([
-      { type: 'highlight.updated', timestamp: expect.any(String), data: items[0] },
-      { type: 'highlight.updated', timestamp: expect.any(String), data: items[0] },
-    ])
+    expect(bodies()).toEqual([{ type: 'highlight.updated', timestamp: expect.any(String), data: items[0] }])
     expect(apiHighlightSchema.parse(items[0])).toMatchObject({ note: 'Changed again.', color: 'pink' })
   })
 
@@ -226,19 +223,65 @@ describe('a run', () => {
     expect(await deliverDue(db())).toBe(12)
   })
 
-  it('sends four at a time', async () => {
-    await hook()
-    await queue(6)
+  it('sends to four webhooks at a time, one after another to each', async () => {
+    for (const path of ['/1', '/2', '/3', '/4', '/5']) await hook(path)
+    await queue(2)
     const open: ServerResponse[] = []
     answer = (res) => void open.push(res)
     const run = deliverDue(db())
     await vi.waitFor(() => expect(open).toHaveLength(4))
     await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(open).toHaveLength(4)
+    expect(received.map((request) => request.path).sort()).toEqual(['/1', '/2', '/3', '/4'])
     answer = (res) => res.writeHead(204).end()
     for (const res of open) res.writeHead(204).end()
-    expect(await run).toBe(6)
-    expect(received).toHaveLength(6)
+    expect(await run).toBe(10)
+    expect(received).toHaveLength(10)
+  })
+
+  it('tries an address that doesn’t answer once, and puts off what else waits for it', async () => {
+    await hook('/slow')
+    await hook('/well')
+    await queue(3)
+    /** Long due, as after a restart: putting them off counts from now. */
+    await raw`update webhook_deliveries set next_attempt_at = now() - interval '1 hour'`
+    answer = (res, request) => void (request.path === '/slow' || res.writeHead(204).end())
+    await deliverDue(db(), { timeoutMs: 100 })
+    expect(received.filter((request) => request.path === '/slow')).toHaveLength(1)
+    expect(received.filter((request) => request.path === '/well')).toHaveLength(3)
+    const waiting = (await rows()).filter((row) => row.done === null)
+    expect(waiting.map((row) => [row.attempts, row.leased_until])).toEqual([
+      [1, null],
+      [0, null],
+      [0, null],
+    ])
+    expect(await deliverDue(db())).toBe(0)
+    expect(await deliverDue(db(), { now: new Date(Date.now() + 2 * 60 * 1000), timeoutMs: 100 })).toBe(3)
+  })
+
+  it('starts nothing more once its time is up, and leaves the rest due', async () => {
+    await hook()
+    await queue(3)
+    expect(await deliverDue(db(), { budgetMs: 0 })).toBe(3)
+    expect(received).toHaveLength(0)
+    expect(await rows()).toMatchObject([1, 2, 3].map(() => ({ attempts: 0, done: null, leased_until: null })))
+    expect(await deliverDue(db())).toBe(3)
+    expect(received).toHaveLength(3)
+  })
+
+  it('locks a webhook before its delivery, as removing and resuming one do, so neither can deadlock', async () => {
+    const { id } = await hook()
+    await queue()
+    let run: Promise<number> | undefined
+    await db().begin(async (tx) => {
+      await tx`select 1 from webhooks where id = ${id} for update`
+      run = deliverDue(db())
+      await lockWaited()
+      const free = await raw`select id from webhook_deliveries for update skip locked`
+      expect(free).toHaveLength(1)
+      await tx`delete from webhooks where id = ${id}`
+    })
+    expect(await run).toBe(1)
+    expect(console.error).not.toHaveBeenCalled()
   })
 
   it('sends nothing for a paused webhook or a disabled account, and sends what waited once it may', async () => {
@@ -334,7 +377,7 @@ describe('a delivery that fails', () => {
 
   it('pauses its webhook at once on a 410, which says the address is gone', async () => {
     await hook()
-    await queue(2)
+    await queue()
     answer = status(410)
     await deliverDue(db())
     expect(await paused()).toEqual(['gone'])
@@ -348,10 +391,39 @@ describe('a delivery that fails', () => {
     await queue(12)
     answer = status(410)
     expect(await deliverDue(db())).toBe(12)
-    expect(received.length).toBeLessThanOrEqual(8)
+    expect(received).toHaveLength(1)
     const waiting = (await rows()).filter((row) => row.done === null)
-    expect(waiting.length).toBeGreaterThanOrEqual(4)
+    expect(waiting).toHaveLength(11)
     for (const row of waiting) expect(row).toMatchObject({ attempts: 0, leased_until: null })
+  })
+
+  it('doesn’t pause an address that took another in the meantime, such as one that refuses long highlights', async () => {
+    await hook()
+    await queue()
+    answer = status(413)
+    for (let i = 0; i < 7; i++) await tryAgain()
+    const [row] = await rows()
+    const last = new Date((row?.next_attempt_at.getTime() ?? 0) - HOUR * 1000)
+    await raw`update webhooks set last_success_at = ${last}`
+    expect(await tryAgain()).toBeNull()
+    expect(await rows()).toMatchObject([{ attempts: 8, done: 'failed', last_status: 413 }])
+    expect(await paused()).toEqual([null])
+  })
+
+  it('counts an answer that switches protocols as none', async () => {
+    const raw101 = createSocketServer((socket) => {
+      socket.on('error', () => {})
+      socket.once('data', () =>
+        socket.end('HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: x\r\n\r\n'),
+      )
+    })
+    await new Promise<void>((resolve) => raw101.listen(0, '127.0.0.1', resolve))
+    const { port } = raw101.address() as AddressInfo
+    await addWebhook(db(), userId, { url: `http://127.0.0.1:${port}/`, events: WEBHOOK_EVENTS })
+    await queue()
+    expect(await deliverDue(db())).toBe(1)
+    expect(await rows()).toMatchObject([{ attempts: 1, done: null, last_problem: 'unreachable' }])
+    await new Promise<void>((resolve) => raw101.close(() => resolve()))
   })
 
   it('follows no redirect', async () => {
@@ -410,7 +482,7 @@ describe('the answer', () => {
       else if (turn === 2) res.writeHead(200).end('x'.repeat(1024 * 1024))
       else res.writeHead(200).write('never ends')
     }
-    await deliverDue(db(), { timeoutMs: 300 })
+    await deliverDue(db(), { timeoutMs: 1000 })
     expect((await rows()).map((row) => [row.done, row.last_status])).toEqual([
       ['delivered', 200],
       ['delivered', 200],

@@ -37,6 +37,7 @@ import { RESET_ACCOUNT_LIMIT } from '~/server/rate-limit'
 import { hashToken } from '~/server/security'
 import { findSession } from '~/server/sessions'
 import { createUser, type Role, type User } from '~/server/users'
+import { addWebhook } from '~/server/webhooks/store'
 import {
   type AuthenticationCredentialJSON,
   type CreationOptionsJSON,
@@ -564,10 +565,15 @@ describe('setting a password without the old one', () => {
     await added(ann.cookie)
     const bob = await signedIn('bob')
     await added(bob.cookie)
+    for (const { user } of [ann, bob])
+      await addWebhook(getDb(), user.id, { url: 'https://hooks.example.com/', events: ['article.saved'] })
     return { ann, bob }
   }
+  /** Why Ann's webhook and Bob's are paused, if they are. */
+  const pauses = async () =>
+    (await raw<{ paused: string | null }[]>`select paused from webhooks order by user_id`).map((row) => row.paused)
 
-  it('from a reset link removes every passkey', async () => {
+  it('from a reset link removes every passkey, and pauses every webhook', async () => {
     const { ann, bob } = await twoAccounts()
     await raw`update users set email = 'ann@example.com', email_verified_at = now(),
       password_changed_at = now() - interval '1 minute' where id = ${ann.user.id}`
@@ -586,6 +592,8 @@ describe('setting a password without the old one', () => {
     expect(await listPasskeys(getDb(), ann.user.id)).toEqual([])
     expect(await listPasskeys(getDb(), bob.user.id)).toHaveLength(1)
     expect(await events('passkey.removed')).toEqual([{ via: 'reset link', count: 2 }])
+    expect(await pauses()).toEqual(['reset', null])
+    expect(await events('webhook.paused')).toEqual([expect.objectContaining({ via: 'reset link', reason: 'reset' })])
   })
 
   it('from the Users page removes every passkey', async () => {
@@ -598,6 +606,7 @@ describe('setting a password without the old one', () => {
     expect(response.status).toBe(200)
     expect(await listPasskeys(getDb(), ann.user.id)).toEqual([])
     expect(await events('passkey.removed')).toEqual([{ via: 'users page', by: admin.user.id, count: 2 }])
+    expect(await pauses()).toEqual(['reset', null])
   })
 
   it('with users.ts set-password removes every passkey', async () => {
@@ -609,6 +618,8 @@ describe('setting a password without the old one', () => {
     expect(out).toContain('2 passkey(s) removed.')
     expect(await listPasskeys(getDb(), ann.user.id)).toEqual([])
     expect(await events('passkey.removed')).toEqual([expect.objectContaining({ via: 'users script', count: 2 })])
+    expect(await pauses()).toEqual(['reset', null])
+    expect(out).toContain('1 webhook(s) paused.')
   })
 
   it('isn’t what Change password does: knowing the old one keeps them', async () => {
@@ -620,6 +631,7 @@ describe('setting a password without the old one', () => {
     expect(where(response)).toEqual([303, '/account?status=password-changed'])
     expect(await listPasskeys(getDb(), ann.user.id)).toHaveLength(2)
     expect(await events('passkey.removed')).toEqual([])
+    expect(await pauses()).toEqual([null, null])
   })
 })
 

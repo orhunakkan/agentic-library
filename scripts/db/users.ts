@@ -17,6 +17,7 @@ import {
   setDisabled,
   setPasswordHash,
 } from '../../src/server/users.ts'
+import { pauseForReset } from '../../src/server/webhooks/store.ts'
 import { isOneOf } from '../../src/shared/lib/json-shape.ts'
 import { ROLE_IN_SENTENCE } from '../../src/shared/permissions.ts'
 
@@ -79,18 +80,20 @@ async function run(argv: string[]): Promise<void> {
       const user = await existing(name)
       const password = generatePassword()
       const passwordHash = await hashPassword(password)
-      const { passkeys, twoStep } = await db.begin(async (tx) => {
+      const { passkeys, twoStep, webhooks } = await db.begin(async (tx) => {
         await setPasswordHash(tx, user.id, passwordHash)
         return {
           passkeys: await removePasskeysForReset(tx, user.id, { detail }),
           twoStep: await turnOff(tx, user.id, { detail }),
+          webhooks: await pauseForReset(tx, user.id, { detail }),
         }
       })
       const ended = await endUserAccess(db, user.id, { via: 'script' })
       await recordEvent(db, 'password.changed', { userId: user.id, detail: { ...detail, ...endedDetail(ended) } })
       console.log(
         `new password for ${user.username}: ${password}\nIt is shown only this once. ${endedText(ended)}, ` +
-          `${passkeys} passkey(s) removed.${twoStep ? ' Two-step sign-in was turned off.' : ''}`,
+          `${passkeys} passkey(s) removed.${twoStep ? ' Two-step sign-in was turned off.' : ''}` +
+          `${webhooks > 0 ? ` ${webhooks} webhook(s) paused.` : ''}`,
       )
       return
     }

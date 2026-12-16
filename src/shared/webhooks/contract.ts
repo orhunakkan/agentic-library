@@ -12,10 +12,16 @@ export type DeliveryEvent = WebhookEvent | 'ping'
 export const MAX_WEBHOOKS = 5
 
 /**
- * Why a webhook is paused, and sends nothing until the reader resumes it: a delivery failed on its last try, or the
- * address answered 410, which says it is gone.
+ * Why a webhook is paused, and sends nothing until the reader resumes it: a delivery failed on its last try, the
+ * address answered 410, which says it is gone, too many events wait for it, or the account's password was reset.
  */
-export type WebhookPause = 'failing' | 'gone'
+export type WebhookPause = 'failing' | 'gone' | 'full' | 'reset'
+
+/**
+ * Why a try got no answer: the server's rules refused the address (`scheme`, `address`, `own_host`) or a redirect, the
+ * receiver took too long or couldn't be reached, or something failed in Folio itself.
+ */
+export type DeliveryProblem = 'scheme' | 'address' | 'own_host' | 'redirect' | 'timeout' | 'unreachable' | 'internal'
 
 /** One delivery as the page lists it. Times are ISO strings. */
 export interface WebhookDeliveryView {
@@ -28,8 +34,8 @@ export interface WebhookDeliveryView {
   outcome: 'waiting' | 'delivered' | 'failed' | 'skipped'
   /** The HTTP status of the last try, or null when there was no answer or no try. */
   status: number | null
-  /** Why the last try got no answer, as `deliver.ts` names it, or null. */
-  problem: string | null
+  /** Why the last try got no answer, or null. */
+  problem: DeliveryProblem | null
   /** When it is tried next, or null once it is done. */
   nextAttemptAt: string | null
 }
