@@ -305,23 +305,38 @@ export function autoMap(
   return map
 }
 
+/** What an ebook ends with that a narrator doesn't read, by the words its title begins or ends with. */
+const BACK_MATTER =
+  /^(notes?|endnotes?|index|references|glossary|copyright|acknowledge?ments?|about the (author|publisher)|also by)\b|\b(bibliography|endnotes|sources)$/
+
+/**
+ * Where an ebook's last chapters that aren't read aloud begin, such as its notes and index; past the last chapter when
+ * it has none. Its first chapter is never one, as something is read.
+ */
+export function backMatterFrom(text: readonly { title: string }[]): number {
+  let from = text.length
+  while (from > 1 && BACK_MATTER.test(parseTitle(text[from - 1]?.title ?? '').name)) from--
+  return from
+}
+
 /**
  * Which of a stored map's matches say that an audio chapter reads that ebook chapter: those of the same title, and
  * those the reader chose themselves, which are the ones `autoMap` wouldn't have made. Its others only say what is being
- * read halfway through, shared out by length, and so do all of them for an audiobook cut into hours. `fromClips` is
- * for a map made from sentence times, whose differences aren't the reader's: it names where most of a chapter is.
+ * read halfway through, shared out by length, and so do all of them for an audiobook cut into hours. A map made from
+ * sentence times differs from `autoMap`'s too, naming where most of a chapter is, so "the reader's own" may be wrong:
+ * `titlesOnly` leaves those out.
  */
 export function sureMatches(
   audio: readonly { title: string; durationMs: number }[],
   text: readonly { title: string; pageCount: number }[],
   map: ChapterMap,
-  fromClips = false,
+  titlesOnly = false,
 ): boolean[] {
   if (isHourParts(audio)) return map.map(() => false)
   const titled = new Map(titleAnchors(audio, text).anchors)
   const guessed = autoMap(audio, text)
   return map.map(
-    (chapter, i) => chapter !== null && (titled.get(i) === chapter || (!fromClips && guessed[i] !== chapter)),
+    (chapter, i) => chapter !== null && (titled.get(i) === chapter || (!titlesOnly && guessed[i] !== chapter)),
   )
 }
 

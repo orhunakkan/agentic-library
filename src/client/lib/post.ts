@@ -7,8 +7,13 @@ export type ChangeResult<T, P extends string> = { ok: true; value: T } | { ok: f
  */
 export type AnswerProblem = 'quota-book' | 'quota-user' | 'stale' | 'signed_out' | 'not_found' | 'invalid' | 'failed'
 
-export function post(path: string, body: unknown): Promise<Response> {
-  return fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+export function post(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
+  return fetch(path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+    ...(signal ? { signal } : {}),
+  })
 }
 
 /** The response's JSON body, `{}` when it has none or it isn't JSON. */
@@ -92,15 +97,16 @@ export async function readChange<T, P extends string>(
   return { ok: false, problem: codes.find((code) => code === body.error) ?? 'failed' }
 }
 
-/** Posts a change and reads its answer as `readChange` does; a request that never arrived is `failed`. */
+/** Posts a change and reads its answer as `readChange` does; a request that never arrived, or was given up, is `failed`. */
 export async function sendChange<T, P extends string>(
   path: string,
   body: unknown,
   pick: (body: Record<string, unknown>) => T | undefined,
   codes: readonly P[],
+  signal?: AbortSignal,
 ): Promise<ChangeResult<T, P | 'failed'>> {
   try {
-    return await readChange(await post(path, body), pick, codes)
+    return await readChange(await post(path, body, signal), pick, codes)
   } catch {
     return { ok: false, problem: 'failed' }
   }

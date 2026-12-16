@@ -58,6 +58,8 @@ export class ThreadKeeper {
   #closed = false
   /** Another keeper has the conversation now, so this one writes nothing more. */
   #handedOver = false
+  /** Gives up the saves on their way, when another keeper can't wait for them. */
+  readonly #givingUp = new AbortController()
   /** The move into the account on its way, whose copies would land late on what another keeper has gone on with. */
   #movingIn: Promise<void> = Promise.resolve()
 
@@ -111,7 +113,7 @@ export class ThreadKeeper {
     const { keptIn, id, thread, unsaved } = this.#view
     if (this.#handedOver) return true
     if (keptIn !== 'account' || id === null || !unsaved) return true
-    this.#saving = this.#api.save(this.#book, id, fitThread(thread)).then((result) => result.ok)
+    this.#saving = this.#api.save(this.#book, id, fitThread(thread), this.#givingUp.signal).then((result) => result.ok)
     const saved = await this.#saving
     this.#saving = null
     if (saved && this.#fromBrowser) {
@@ -164,7 +166,8 @@ export class ThreadKeeper {
   async #sendLeftovers(): Promise<void> {
     for (const { id, thread } of unsavedThreads(this.#storage, this.#book)) {
       if (id === this.#view.id) continue
-      const result = await this.#api.save(this.#book, id, fitThread(thread))
+      if (this.#givingUp.signal.aborted) return
+      const result = await this.#api.save(this.#book, id, fitThread(thread), this.#givingUp.signal)
       if (result.ok || NEVER_TAKEN.includes(result.problem)) clearUnsaved(this.#storage, this.#book, id)
     }
   }
@@ -264,6 +267,16 @@ export class ThreadKeeper {
     await this.flush()
     this.#cancelTimer()
     this.#handedOver = true
+  }
+
+  /**
+   * Stops a save that has kept another keeper waiting too long, which would otherwise land on top of what that one goes
+   * on with. What it was sending stays as a copy in this browser, and nothing is written from here again.
+   */
+  giveUp(): void {
+    this.#cancelTimer()
+    this.#handedOver = true
+    this.#givingUp.abort()
   }
 
   /** The book is no longer open: changes stop reaching the hook, and what is unsaved is still sent. */

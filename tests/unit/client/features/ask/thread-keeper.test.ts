@@ -125,7 +125,7 @@ describe('moving into the account', () => {
     const { api, kept } = fakeApi()
     const { keeper } = keeperWith(api)
     await keeper.keepInAccount()
-    expect(api.save).toHaveBeenCalledWith(BOOK, 'id-1', threadOf('Mine?'))
+    expect(api.save).toHaveBeenCalledWith(BOOK, 'id-1', threadOf('Mine?'), expect.any(AbortSignal))
     expect(kept.get('id-1')).toEqual(threadOf('Mine?'))
     expect(keeper.view).toEqual({ thread: threadOf('Mine?'), id: 'id-1', keptIn: 'account', unsaved: false })
     expect(storage.getItem(threadKey(BOOK))).toBeNull()
@@ -267,7 +267,12 @@ describe('saving to the account', () => {
     })
     keeper.store({ ...threadOf('Two?'), wholeBook: true, tutor: true })
     await vi.runAllTimersAsync()
-    expect(api.save).toHaveBeenLastCalledWith(BOOK, 'id-2', { ...threadOf('Two?'), wholeBook: true, tutor: true })
+    expect(api.save).toHaveBeenLastCalledWith(
+      BOOK,
+      'id-2',
+      { ...threadOf('Two?'), wholeBook: true, tutor: true },
+      expect.any(AbortSignal),
+    )
     expect(kept.size).toBe(2)
   })
 
@@ -539,5 +544,24 @@ describe('handing a conversation over to another keeper of the book', () => {
     const next = keeperWith(api).keeper
     await next.keepInAccount('gone')
     expect(next.view).toMatchObject({ id: 'newest' })
+  })
+
+  it('gives up a save that hangs, so it can’t land on top of what comes next, and keeps the copy', async () => {
+    const { api, keeper } = await inAccount()
+    let signal: AbortSignal | undefined
+    api.save.mockImplementationOnce((_book, _id, _thread, given) => {
+      signal = given
+      return new Promise((resolve) => given?.addEventListener('abort', () => resolve({ ok: false, problem: 'failed' })))
+    })
+    keeper.store(threadOf('Why?'))
+    const handing = keeper.handOver()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(signal?.aborted).toBe(false)
+    keeper.giveUp()
+    await handing
+    expect(signal?.aborted).toBe(true)
+    expect(unsavedThreads(storage, BOOK)).toHaveLength(1)
+    keeper.store(threadOf('Stale'))
+    expect(unsavedThreads(storage, BOOK)[0]?.thread).toEqual(threadOf('Why?'))
   })
 })

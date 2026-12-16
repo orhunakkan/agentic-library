@@ -32,16 +32,11 @@ const sum = (values: readonly number[]) => values.reduce((total, value) => total
 
 /**
  * The ebook chapters still to be heard though they come before one already reached, as when an audiobook reads the
- * introduction last: those matched only by audio chapters after `episode`.
+ * introduction last: those that an audio chapter after `episode` reads.
  */
 export function readLater(map: ChapterMap, episode: number): Set<number> {
-  const before = map.slice(0, episode).filter((chapter) => chapter !== null)
-  const reached = Math.max(-1, ...before)
-  return new Set(
-    map
-      .slice(episode)
-      .filter((chapter): chapter is number => chapter !== null && chapter < reached && !before.includes(chapter)),
-  )
+  const reached = Math.max(-1, ...map.slice(0, episode).map((chapter) => chapter ?? -1))
+  return new Set(map.slice(episode).filter((chapter): chapter is number => chapter !== null && chapter < reached))
 }
 
 /**
@@ -49,8 +44,8 @@ export function readLater(map: ChapterMap, episode: number): Set<number> {
  * the audio chapters' lengths, `textChars` the ebook chapters' characters, and `sure` which matches say what an audio
  * chapter reads (`sureMatches`), rather than what is read halfway through it.
  *
- * The last sure match up to the place begins a stretch of audio that goes on to the next one, with any unmatched or
- * guessed chapters between, as those may read more of the same. The stretch reads the text from the end of what was
+ * The last sure match up to the place begins a stretch of audio that goes on to the next one further on in the ebook,
+ * with any unmatched or guessed chapters between, as those may read more of the same. The stretch reads the text from the end of what was
  * matched before it to the last chapter matched in it, and the place is the share of its time heard. So an unmatched
  * chapter on either side, or a guess, gives too little rather than too much. Null when nothing up to the place is matched.
  */
@@ -67,8 +62,15 @@ export function estimatePlace(
 
   const from = audio.findLastIndex((_, i) => i <= playing && sure[i])
   const matched = from < 0 ? null : (map[from] ?? null)
-  const next = audio.findIndex((_, i) => i > from && sure[i] && map[i] !== matched)
-  const end = next < 0 ? audio.length : next
+  /** Where the stretch ends: at a sure match further on in the ebook than anything read so far. */
+  let reached = matched ?? -1
+  let end = Math.max(0, from)
+  while (end < audio.length) {
+    const chapter = map[end] ?? -1
+    if (end > from && sure[end] && chapter > reached) break
+    reached = Math.max(reached, chapter)
+    end++
+  }
   const inStretch = (i: number) =>
     (i >= from && i < end) || (matched !== null && sure[i] === true && map[i] === matched)
 
@@ -77,7 +79,11 @@ export function estimatePlace(
   const before = Math.max(-1, ...map.slice(0, begins).map((chapter) => chapter ?? -1))
   const first = Math.min(before + 1, ...read)
   const last = Math.max(...read)
-  const later = readLater(map, at.episode)
+  /** Passed over only where the matches are sure: a guess too far on is no sign that anything before it was skipped. */
+  const later = readLater(
+    map.map((chapter, i) => (sure[i] ? chapter : null)),
+    at.episode,
+  )
   const sizes = textChars.map((chars, chapter) => (later.has(chapter) ? 0 : chars))
 
   const lengths = audio.map((ms, i) => (inStretch(i) ? Math.max(0, ms) : 0))

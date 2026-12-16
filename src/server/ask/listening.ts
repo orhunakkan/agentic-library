@@ -1,5 +1,5 @@
 import '@tanstack/react-start/server-only'
-import { type ChapterMap, sureMatches } from '~/shared/audiobooks/chapter-map'
+import { backMatterFrom, type ChapterMap, sureMatches } from '~/shared/audiobooks/chapter-map'
 import {
   CAUTION,
   estimatePlace,
@@ -11,6 +11,7 @@ import {
 } from '~/shared/audiobooks/listening-place'
 import type { BookPage } from '~/shared/highlights/page-text'
 import { sentenceSpans } from '~/shared/read-aloud/sentences'
+import type { SpeechPageText } from '~/shared/read-aloud/speech-text'
 import { privateBookSlug } from '../../shared/content/book-slug.ts'
 import { chapterMap } from '../audiobooks/pairing.ts'
 import { type AudiobookChapterRow, audiobookChapters } from '../audiobooks/store.ts'
@@ -67,16 +68,23 @@ function without(text: BookText, chapters: ReadonlySet<number>): BookText {
 const hasText = (text: BookText) => text.pages.some((page) => page.blocks.length > 0)
 
 /**
- * Where what has been said of a clip ends in its page's text. A clip of a narrated EPUB may be a whole paragraph, so it
- * gives its sentences begun by the share of its time heard, kept a little back as the narrator's pace varies.
+ * Where what has been said of a clip ends in its page's text. A clip of a narrated EPUB may be a paragraph or several,
+ * so it gives its sentences begun by the share of its time heard, kept a little back as the narrator's pace varies.
+ * Sentences are found in each block of `page`, as its text has nothing between two paragraphs.
  */
-function clipHeardTo(pageText: string, clip: PlacedClip, placeMs: number, language: string): number {
+function clipHeardTo(page: SpeechPageText, clip: PlacedClip, placeMs: number, language: string): number {
   const share = (placeMs - clip.startMs) / (clip.endMs - clip.startMs)
   if (share >= 1) return clip.end
-  const begun = (clip.end - clip.start) * share * CAUTION
-  const sentences = sentenceSpans(pageText.slice(clip.start, clip.end), language)
-  const last = sentences.findLast(([start]) => start <= begun)
-  return clip.start + (last?.[1] ?? clip.end - clip.start)
+  const begun = clip.start + (clip.end - clip.start) * share * CAUTION
+  const inside = page.blocks.filter((block) => !block.joins && block.start > clip.start && block.start < clip.end)
+  const edges = [clip.start, ...inside.map((block) => block.start), clip.end]
+  const sentences = edges.slice(1).flatMap((to, i) =>
+    sentenceSpans(page.text.slice(edges[i], to), language).map(([start, end]) => ({
+      start: (edges[i] ?? 0) + start,
+      end: (edges[i] ?? 0) + end,
+    })),
+  )
+  return sentences.findLast(({ start }) => start <= begun)?.end ?? clip.start
 }
 
 interface PlacedClip {
@@ -112,11 +120,15 @@ async function atSentence(
   if (!clip) return null
   const content = await ebook.textBook.content()
   const pageIndex = pages.findIndex((page) => page.chapterIndex === clip.ebookChapter && page.page === clip.page)
-  const page = pages[pageIndex]
   const html = content.kind === 'chapter' && content.chapters[clip.ebookChapter]?.pages[clip.page - 1]
-  if (!page || !html) return null
-  const heardTo = clipHeardTo(page.text, clip, placeMs, ebook.textBook.language)
-  const text = without(textUpTo(ebook.text, pageIndex, html, heardTo), readLater(map, at.episode))
+  const speech = await ebook.textBook.speechChapter(clip.ebookChapter)
+  const page = speech?.chapter.pages[clip.page - 1]
+  if (pageIndex < 0 || !page || !html) return null
+  const heardTo = clipHeardTo(page, clip, placeMs, ebook.textBook.language)
+  /** The sentence itself is being heard, whatever the matches say of its chapter. */
+  const later = readLater(map, at.episode)
+  later.delete(clip.ebookChapter)
+  const text = without(textUpTo(ebook.text, pageIndex, html, heardTo), later)
   return hasText(text) ? { basis: 'sentence', book: { found: ebook.found, text }, pageIndex } : null
 }
 
@@ -145,12 +157,12 @@ async function inTranscript(
 
 /**
  * The paired ebook up to the last page that ends before a cautious estimate of the place, from the chapters matched.
- * `fromClips`: the matches were made from sentence times, so one that its title doesn't give isn't the reader's.
+ * Matches that may be the reader's own may also be left from a transcript's sentence times, which say less, so it is
+ * the earlier of the places with them and without them. What a narrator doesn't read at the end isn't counted.
  */
 function byChapter(
   { ebook, pages, map }: Pair,
   chapters: readonly AudiobookChapterRow[],
-  fromClips: boolean,
   at: ListeningAt,
 ): Found | null {
   const chars = ebook.text.chapters.map(() => 0)
@@ -159,9 +171,15 @@ function byChapter(
     chars[chapterIndex] = end
     return end
   })
-  const sure = sureMatches(chapters, ebook.text.chapters, map, fromClips)
   const audio = chapters.map((chapter) => chapter.durationMs)
-  const place = estimatePlace(audio, map, chars, at, sure)
+  const narrated = backMatterFrom(ebook.text.chapters)
+  const sizes = chars.map((size, chapter) => (chapter < narrated ? size : 0))
+  const [place] = [false, true]
+    .flatMap((titlesOnly) => {
+      const sure = sureMatches(chapters, ebook.text.chapters, map, titlesOnly)
+      return estimatePlace(audio, map, sizes, at, sure) ?? []
+    })
+    .sort((a, b) => a.chapter - b.chapter || a.chars - b.chars)
   if (!place) return null
   const pageIndex = pages.findLastIndex(
     ({ chapterIndex }, i) =>
@@ -171,13 +189,6 @@ function byChapter(
   const heard = { ...ebook.text, pages: ebook.text.pages.slice(0, pageIndex + 1) }
   const text = without(heard, readLater(map, at.episode))
   return hasText(text) ? { basis: 'chapter', book: { found: ebook.found, text }, pageIndex } : null
-}
-
-/** Whether any of an audiobook's sentence times is placed in its ebook, as its chapter map was then made from them. */
-async function hasPlacedClips(db: Db, audiobookId: string): Promise<boolean> {
-  const clips = await db`
-    select 1 from user_book_overlay_clips where book_id = ${audiobookId} and ebook_chapter is not null limit 1`
-  return clips.length > 0
 }
 
 /**
@@ -207,8 +218,7 @@ export async function listeningPlace(
   const heard = { id: audiobookId, language: audiobook.language, found: audiobook }
   const transcribed = sentence ?? (await inTranscript(db, heard, chapters, chapter, at))
   const silent = transcribed === 'silent'
-  const found =
-    (silent ? null : transcribed) ?? (pair && byChapter(pair, chapters, await hasPlacedClips(db, audiobookId), at))
+  const found = (silent ? null : transcribed) ?? (pair && byChapter(pair, chapters, at))
   if (found)
     return {
       ...found,

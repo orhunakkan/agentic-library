@@ -882,6 +882,30 @@ describe('a setting changed in the player while it has the conversation', () => 
   })
 })
 
+it('keeps the setup it had when the connection is gone as the conversation comes back', async () => {
+  fetchSpy.mockRejectedValue(new TypeError('Failed to fetch'))
+  const signedIn: AskSetup = {
+    signedIn: true,
+    hasKey: true,
+    keys: { anthropic: true, openai: false, compatible: false },
+    model: 'claude-opus-5-5',
+    endpointModel: null,
+    provider: 'anthropic',
+    prompts: [],
+    saveWords: true,
+    keepAskHistory: false,
+  }
+  setupMock.getAskSetup.mockResolvedValue(signedIn)
+  const hook = mountHook(useSignedInAsk, {})
+  await vi.waitFor(() => expect(hook.current.setup).toEqual(signedIn))
+  const { release } = await claimThread(BOOK)
+  setupMock.getAskSetup.mockRejectedValue(new TypeError('Failed to fetch'))
+  const asked = setupMock.getAskSetup.mock.calls.length
+  await release()
+  await vi.waitFor(() => expect(setupMock.getAskSetup.mock.calls.length).toBeGreaterThan(asked))
+  await vi.waitFor(() => expect(hook.current.setup).toEqual(signedIn))
+})
+
 describe('asking where there is no page', () => {
   it('sends through the function it is given, with no position', async () => {
     const send = vi.fn(async () => ({ ok: false as const, problem: 'too_early' as const }))

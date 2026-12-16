@@ -59,7 +59,7 @@ describe('estimatePlace', () => {
     const textChars = [500, 1000, 2000]
     expect(estimatePlace(audio, [0, 2, 1], textChars, { episode: 2, ms: 5 * MINUTE })).toEqual({
       chapter: 2,
-      chars: 900,
+      chars: 450,
     })
     expect(estimatePlace(audio, [0, 2, 1], textChars, { episode: 3, ms: 5 * MINUTE })).toEqual({
       chapter: 1,
@@ -86,6 +86,25 @@ describe('estimatePlace', () => {
     const sure = [false, false, false, true]
     expect(estimatePlace(audio, map, textChars, { episode: 2, ms: 0 }, sure)).toEqual({ chapter: 0, chars: 600 })
     expect(estimatePlace(audio, map, textChars, { episode: 4, ms: 0 }, sure)).toEqual({ chapter: 2, chars: 0 })
+  })
+
+  it('counts a chapter the next audio chapter reads too as still being read', () => {
+    const audio = [1, 2, 3, 4].map(() => 10 * MINUTE)
+    const textChars = [10_000, 10_000, 10_000, 10_000]
+    /** Guessed one to one, with the second then matched to the first chapter by the reader. */
+    const sure = [false, true, false, false]
+    const place = estimatePlace(audio, [0, 0, 2, 3], textChars, { episode: 1, ms: 10 * MINUTE }, sure)
+    expect(place).toMatchObject({ chapter: 0 })
+    expect(place?.chars).toBeLessThanOrEqual(9000)
+    const own = estimatePlace(audio, [0, 0, 2, 3], textChars, { episode: 1, ms: 10 * MINUTE })
+    expect(own).toEqual({ chapter: 0, chars: 4500 })
+  })
+
+  it('passes over no chapter on the word of a guess', () => {
+    const audio = [10 * MINUTE, 10 * MINUTE]
+    /** The first was guessed to be halfway through the last chapter, and the reader says the second begins before it. */
+    const place = estimatePlace(audio, [2, 1], [1000, 1000, 1000], { episode: 1, ms: 10 * MINUTE }, [false, true])
+    expect(place).toEqual({ chapter: 1, chars: 350 })
   })
 
   it('never passes the listener in a book read evenly, however its chapters were guessed', () => {
@@ -124,6 +143,9 @@ describe('readLater', () => {
   it('names the ebook chapters that only later audio chapters read', () => {
     expect(readLater([1, 0], 1)).toEqual(new Set([0]))
     expect(readLater([1, 0], 2)).toEqual(new Set())
+    /** Read in two places: how much of it was in the first isn't known, so it waits for the second. */
+    expect(readLater([0, 1, 0], 2)).toEqual(new Set([0]))
+    expect(readLater([0, 0, 1], 1)).toEqual(new Set())
     expect(readLater([0, 2, 1, 2, null], 2)).toEqual(new Set([1]))
   })
 })

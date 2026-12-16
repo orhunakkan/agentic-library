@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { autoMap, parseChapterMap, sureMatches, textFor } from '~/shared/audiobooks/chapter-map'
+import { autoMap, backMatterFrom, parseChapterMap, sureMatches, textFor } from '~/shared/audiobooks/chapter-map'
 import { PART_MS } from '~/shared/audiobooks/limits'
 
 const MIN = 60_000
@@ -216,6 +216,15 @@ describe('textFor', () => {
     expect(textFor(map, 1)).toBeNull()
     expect(textFor(map, 3)).toBe(1)
     expect(textFor(map, 9)).toBeNull()
+  })
+})
+
+describe('backMatterFrom', () => {
+  it('finds where the chapters a narrator leaves out begin, at the end of the book alone', () => {
+    expect(backMatterFrom(text('Notes', 'Chapter 1', 'Chapter 2', 'Notes', 'Select Bibliography', 'Index'))).toBe(3)
+    expect(backMatterFrom(text('Chapter 1', 'Acknowledgements', 'About the Author'))).toBe(1)
+    expect(backMatterFrom(text('Chapter 1', 'Index', 'Epilogue'))).toBe(3)
+    expect(backMatterFrom(text('Index'))).toBe(1)
   })
 })
 

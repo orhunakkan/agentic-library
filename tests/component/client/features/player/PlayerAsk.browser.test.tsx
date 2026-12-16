@@ -426,6 +426,7 @@ describe('a reader of the ebook open behind the player', () => {
         })
         return null
       },
+      giveUp: () => {},
       takeBack: () => order.push(`back with ${loadThread(localStorage, EBOOK).turns.length}`),
     })
     onTestFinished(() => leave(Promise.resolve(), null))

@@ -1,7 +1,11 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { claimThread, HAND_OVER_MS, holdThread } from '~/client/features/ask/thread-claims'
 
-const holder = (letGo: () => Promise<string | null> = async () => null) => ({ letGo: vi.fn(letGo), takeBack: vi.fn() })
+const holder = (letGo: () => Promise<string | null> = async () => null) => ({
+  letGo: vi.fn(letGo),
+  giveUp: vi.fn(),
+  takeBack: vi.fn(),
+})
 
 /** A promise a test settles when it chooses. */
 function later() {
@@ -117,10 +121,13 @@ describe('claimThread', () => {
     await vi.advanceTimersByTimeAsync(HAND_OVER_MS)
     const { id, release } = await claim
     expect(id).toBeNull()
-    holdThread('hangs', holder())(hangs, null)
+    expect(reader.giveUp).toHaveBeenCalledOnce()
+    const player = holder()
+    holdThread('hangs', player)(hangs, null)
     const released = release()
     await vi.advanceTimersByTimeAsync(HAND_OVER_MS)
     await released
+    expect(player.giveUp).toHaveBeenCalledOnce()
     expect(reader.takeBack).toHaveBeenCalledOnce()
     leave(Promise.resolve(), null)
   })

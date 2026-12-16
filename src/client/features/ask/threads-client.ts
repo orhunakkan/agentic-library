@@ -27,10 +27,15 @@ const send = <T>(
   path: string,
   body: unknown,
   pick: (answer: Record<string, unknown>) => T | undefined,
-): Promise<ThreadsResult<T>> => sendChange(path, body, pick, CODES)
+  signal?: AbortSignal,
+): Promise<ThreadsResult<T>> => sendChange(path, body, pick, CODES, signal)
 
-const ask = <T>(book: string, body: AskThreadsBody, pick: (answer: Record<string, unknown>) => T | undefined) =>
-  send(askThreadsEndpoint(book).path, body, pick)
+const ask = <T>(
+  book: string,
+  body: AskThreadsBody,
+  pick: (answer: Record<string, unknown>) => T | undefined,
+  signal?: AbortSignal,
+) => send(askThreadsEndpoint(book).path, body, pick, signal)
 
 const listOf = (answer: Record<string, unknown>): AskThreadsList | undefined =>
   typeof answer.keep === 'boolean' && Array.isArray(answer.threads) && answer.threads.every(isSummary)
@@ -59,7 +64,8 @@ const historyOf = (answer: Record<string, unknown>): AskHistoryAnswer | undefine
 export const threadsApi = {
   list: (book: string) => ask(book, { action: 'list' }, listOf),
   open: (book: string, id: string) => ask(book, { action: 'open', id }, openedOf),
-  save: (book: string, id: string, thread: Thread) => ask(book, { action: 'save', id, thread }, savedOf),
+  save: (book: string, id: string, thread: Thread, signal?: AbortSignal) =>
+    ask(book, { action: 'save', id, thread }, savedOf, signal),
   remove: (book: string, id: string) => ask(book, { action: 'delete', id }, deletedOf),
   removeBook: (book: string) => ask(book, { action: 'delete_book' }, deletedOf),
   /** `deleteKept`, only with keeping off, also deletes every conversation kept. */

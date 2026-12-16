@@ -9,6 +9,8 @@ export interface ThreadHolder {
    * of the one open when it is kept in the account.
    */
   letGo: () => Promise<string | null>
+  /** Stops a last save that was waited for too long, so it can't land on what is kept after it. */
+  giveUp: () => void
   /** Opens the conversation again as it is kept now: `id`'s, when the account has it. */
   takeBack: (id: string | null) => void
 }
@@ -25,9 +27,12 @@ export interface ThreadClaim {
  */
 export const HAND_OVER_MS = 4_000
 
-const inTime = <T>(saving: Promise<T>): Promise<T | null> =>
+const inTime = <T>(saving: Promise<T>, holder: ThreadHolder): Promise<T | null> =>
   new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(null), HAND_OVER_MS)
+    const timer = setTimeout(() => {
+      holder.giveUp()
+      resolve(null)
+    }, HAND_OVER_MS)
     const settle = (value: T | null) => {
       clearTimeout(timer)
       resolve(value)
@@ -60,7 +65,7 @@ export function holdThread(book: string, holder: ThreadHolder): (saving: Promise
     holders.get(book)?.delete(holder)
     if (id !== null) lastOpen.set(book, id)
     const saves = setFor(leaving, book)
-    const settled: Promise<unknown> = inTime(saving).then(() => saves.delete(settled))
+    const settled: Promise<unknown> = inTime(saving, holder).then(() => saves.delete(settled))
     saves.add(settled)
   }
 }
@@ -68,7 +73,7 @@ export function holdThread(book: string, holder: ThreadHolder): (saving: Promise
 /** Takes `book`'s conversation from whoever has it open, once they have let go. */
 export async function claimThread(book: string): Promise<ThreadClaim> {
   claims.set(book, (claims.get(book) ?? 0) + 1)
-  const open = await Promise.all([...(holders.get(book) ?? [])].map((holder) => inTime(holder.letGo())))
+  const open = await Promise.all([...(holders.get(book) ?? [])].map((holder) => inTime(holder.letGo(), holder)))
   const id = open.find((held) => held !== null) ?? null
   if (id === null) lastOpen.delete(book)
   else lastOpen.set(book, id)

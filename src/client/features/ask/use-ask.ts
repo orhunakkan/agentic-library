@@ -72,19 +72,32 @@ const SIGNED_OUT: AskSetup = { signedIn: false }
 function useAskSetup(active: boolean, signedIn: boolean) {
   const [setup, setSetup] = useState<AskSetup | null>(null)
   const [version, setVersion] = useState(0)
+  const before = useRef<AskSetup | null>(null)
   // biome-ignore lint/correctness/useExhaustiveDependencies: `version` is how refresh() asks again
   useEffect(() => {
     if (!active || !signedIn) return
     let live = true
     getAskSetup()
-      .then((s) => live && setSetup(s))
-      .catch(() => live && setSetup(SIGNED_OUT))
+      .then((s) => {
+        if (!live) return
+        before.current = null
+        setSetup(s)
+      })
+      .catch(() => live && setSetup(before.current ?? SIGNED_OUT))
     return () => {
       live = false
     }
   }, [active, signedIn, version])
   const refresh = useCallback(() => setVersion((v) => v + 1), [])
-  return { setup: signedIn ? setup : SIGNED_OUT, setSetup, refresh }
+  /** Asks again with nothing known meanwhile, and goes back to what was known if that can't be asked. */
+  const reread = useCallback(() => {
+    setSetup((known) => {
+      before.current = known ?? before.current
+      return null
+    })
+    refresh()
+  }, [refresh])
+  return { setup: signedIn ? setup : SIGNED_OUT, setSetup, refresh, reread }
 }
 
 const BROWSER_VIEW: KeeperView = { thread: emptyThread(), id: null, keptIn: 'browser', unsaved: false }
@@ -104,7 +117,7 @@ export function useAsk(
   position: PagePosition | null,
   { signedIn = false, active = false, send, openId = null }: AskOptions = {},
 ) {
-  const { setup, setSetup, refresh: refreshSetup } = useAskSetup(active, signedIn)
+  const { setup, setSetup, refresh: refreshSetup, reread: rereadSetup } = useAskSetup(active, signedIn)
   const [keeper, setKeeper] = useState<ThreadKeeper | null>(null)
   const [view, setView] = useState<KeeperView>(BROWSER_VIEW)
   const thread = view.thread
@@ -152,11 +165,11 @@ export function useAsk(
         await opened.handOver()
         return opened.view.id
       },
+      giveUp: () => opened.giveUp(),
       takeBack: (id) => {
         preferred.current = id
         /** Whether conversations are kept may have changed meanwhile, so nothing moves until that is known again. */
-        setSetup(null)
-        refreshSetup()
+        rereadSetup()
         setReopened((n) => n + 1)
       },
     })
@@ -164,7 +177,7 @@ export function useAsk(
       /** An answer stopped as the hook goes is kept just after it, so what is unsaved is sent again then. */
       leave(Promise.all([opened.close(), answering.current.then(() => opened.flush())]), opened.view.id)
     }
-  }, [bookSlug, reopened, setSetup, refreshSetup])
+  }, [bookSlug, reopened, rereadSetup])
 
   /** Keeps the conversation where the reader's setting says, once the setup has said. */
   const keeping = setup?.signedIn ? setup.keepAskHistory : null

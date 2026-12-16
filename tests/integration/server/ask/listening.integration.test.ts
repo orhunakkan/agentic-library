@@ -115,6 +115,20 @@ describe('where a listener is, at a sentence of the paired ebook', () => {
     expect(await lastAt(70_000)).toEqual([paragraph])
   })
 
+  it('gives a clip of several paragraphs one at a time, though nothing parts them in the page’s text', async () => {
+    const paragraphs = ['“Who did it?”', '“The butler,” she said.', 'Nobody moved.', 'Then Anna fell dead.']
+    const ebook = { ...EBOOK, pages: [EBOOK.pages[0] as string[], [paragraphs.map((p) => `<p>${p}</p>`).join('')]] }
+    const { audiobookId, at } = await listener({ ebook })
+    const clip = paragraphs.join('')
+    await raw`
+      insert into user_book_overlay_clips (book_id, seq, file_n, start_ms, end_ms, text, ebook_chapter, page,
+        start_offset, end_offset)
+      values (${audiobookId}, 0, 1, ${10 * MINUTE}, ${11 * MINUTE}, ${clip}, 1, 1, 0, ${clip.length})`
+    const place = await at('2', 30_000)
+    if ('problem' in place) throw new Error(place.problem)
+    expect(place.book.text.pages.at(-1)?.blocks).toEqual(paragraphs.slice(0, 2))
+  })
+
   it('waits out the twenty seconds a sentence may really be said in, when OpenAI gave its words no times', async () => {
     const { audiobookId, at } = await listener()
     await mark(audiobookId, 0, 10 * MINUTE, 'Morning came late.')
@@ -206,6 +220,26 @@ describe('where a listener is, by the chapters matched', () => {
     expect(await at('1', MINUTE)).toEqual({ problem: 'too_early' })
     await saveChapterMap(db(), userId, audiobookId, [null, 1])
     expect(await at('1', 9 * MINUTE)).toEqual({ problem: 'too_early' })
+  })
+
+  it('doesn’t take matches left from a deleted transcript for the reader’s own', async () => {
+    const { userId, audiobookId, at } = await listener({ titles: ['Side one', 'Side two'] })
+    await saveChapterMap(db(), userId, audiobookId, [1, 1])
+    /** As much of the first chapter at most as half the time, though the match says all of it has been read. */
+    const place = await at('1', 9 * MINUTE)
+    if ('problem' in place) throw new Error(place.problem)
+    expect(textOf(place.book.text)).toBe('The harbour was quiet. Boats slept on the water.')
+  })
+
+  it('leaves the notes and the index at the end of an ebook out of what a narrator reads', async () => {
+    const page = (word: string) => `<p>${`${word} `.repeat(100).trim()}.</p>`
+    const { at } = await listener({
+      titles: ['Side one', 'Side two'],
+      ebook: { chapters: ['All of it', 'Notes'], pages: [['a', 'b', 'c', 'd'].map(page), Array(12).fill(page('n'))] },
+    })
+    const place = await at('2', 10 * MINUTE)
+    if ('problem' in place) throw new Error(place.problem)
+    expect(place.pageIndex).toBe(2)
   })
 
   it('goes by the share of the whole book where an audiobook has no chapters of its own', async () => {
