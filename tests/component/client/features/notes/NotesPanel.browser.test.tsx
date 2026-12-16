@@ -30,6 +30,7 @@ const link = (n: number, over: Partial<NoteLinkView> = {}): NoteLinkView => ({
   highlightId: null,
   passage: 'Opening words',
   status: 'ok',
+  strip: null,
   place: {
     chapterIndex: 5,
     chapterTitle: 'Chapter 6',

@@ -337,6 +337,8 @@ export interface AccountRows {
           page: number
           passage: string
           highlightId: string | null
+          /** Whether the note shows in the page's text, below the paragraph `passage` opens. */
+          inText: boolean
         })
       | null
   }[]
@@ -738,6 +740,7 @@ export function toAccountExport(
         page: note.link.page,
         passage: note.link.passage,
         highlight: note.link.highlightId,
+        inText: note.link.inText,
       },
     })),
     speechUsage: rows.speechUsage.map((u) => ({

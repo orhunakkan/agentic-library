@@ -33,6 +33,7 @@ interface NoteLinkJson {
   page: number
   exact: string
   highlight_id: string | null
+  in_text: boolean
 }
 
 export async function readAccount(db: Db, userId: number): Promise<AccountRows | null> {
@@ -488,7 +489,8 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
         ) as page_texts,
         case when l.note_id is null then null else json_build_object(
           'book_slug', l.book_slug, 'user_book_id', l.user_book_id, 'kind', l.kind, 'chapter', l.chapter,
-          'page', l.page, 'exact', l.exact, 'highlight_id', l.highlight_id
+          'page', l.page, 'exact', l.exact, 'highlight_id', l.highlight_id,
+          'in_text', l.strip_height is not null
         ) end as link
       from notes n left join note_links l on l.note_id = n.id
       where n.user_id = ${userId} order by n.created_at, n.id`,
@@ -887,6 +889,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
         page: note.link.page,
         passage: note.link.exact,
         highlightId: note.link.highlight_id,
+        inText: note.link.in_text,
       },
     })),
     speechUsage,

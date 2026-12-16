@@ -75,6 +75,19 @@ export async function pageTexts(db: Db, userId: number, noteId: string): Promise
     order by p.position`
 }
 
+/** The text read from the first page of each of these notes of the reader's, while that page is as it was then. */
+export async function firstPageTexts(db: Db, userId: number, noteIds: readonly string[]): Promise<Map<string, string>> {
+  if (noteIds.length === 0) return new Map()
+  const rows = await db<{ note_id: string; text: string }[]>`
+    select p.note_id, t.text
+    from note_page_texts t
+      join note_pages p on p.id = t.page_id
+      join notes n on n.id = p.note_id
+    where p.note_id = any(${[...noteIds]}::uuid[]) and p.position = 0 and n.user_id = ${userId}
+      and t.page_md5 = md5((p.page - 'template')::text)`
+  return new Map(rows.map((row) => [row.note_id, row.text]))
+}
+
 /** The text read from the pages of each of the reader's notes, in page order, by note id, for search. */
 export async function noteTexts(db: Db, userId: number): Promise<Map<string, string[]>> {
   const rows = await db<{ note_id: string; texts: string[] }[]>`

@@ -1,11 +1,14 @@
 import { afterAll, describe, expect } from 'vitest'
+import { refFor } from '~/server/books/ref'
 import { closeDb, getDb } from '~/server/db'
+import { getLink } from '~/server/notes/links'
 import {
   createNote,
   deleteNote,
   getNote,
   getNotesPageColor,
   listNotes,
+  relinkNote,
   renameNote,
   saveFirstNotePage,
   saveNotePage,
@@ -293,6 +296,60 @@ describe('the notes store', () => {
     expect(await setNotePages(db(), user.id, created.id, [second, first], 1)).toEqual({ revision: 2 })
     expect(await setNotePages(db(), user.id, created.id, [second], 2)).toEqual({ revision: 3 })
     expect(await setNotePages(db(), user.id, created.id, [second, pageId()], 3)).toEqual({ revision: 4 })
+  })
+
+  it('keeps the height of a note in the text true to its first page, through saves and page changes', async () => {
+    const user = await newUser()
+    /** A pen reaches 7 units past its points, and the height leaves 60 below that. */
+    const inkTo = (y: number): NotePage => ({
+      version: 1,
+      strokes: [{ tool: 'pen', color: 'ink', width: 'medium', points: [5, y, 50] }],
+    })
+    const [first, second] = [pageId(), pageId()]
+    const link = {
+      book: refFor('pride-and-prejudice'),
+      row: {
+        kind: 'page' as const,
+        highlightId: null,
+        chapter: 'chapter-6',
+        page: 2,
+        start: 0,
+        end: 3,
+        exact: 'The',
+        prefix: '',
+        suffix: '',
+        stripHeight: 300,
+      },
+    }
+    const created = await createNote(db(), user.id, {
+      id: null,
+      title: null,
+      pages: [
+        { id: first, page: inkTo(1000) },
+        { id: second, page: inkTo(2000) },
+      ],
+      link,
+    })
+    if (typeof created === 'string' || 'linked' in created) throw new Error(JSON.stringify(created))
+    const height = async () => (await getLink(db(), user.id, created.id))?.stripHeight
+    expect(await height()).toBe(1067)
+    await saveNotePage(db(), user.id, created.id, first, inkTo(1100), 1)
+    expect(await height()).toBe(1167)
+    await saveNotePage(db(), user.id, created.id, second, inkTo(2100), 2)
+    expect(await height()).toBe(1167)
+    await saveFirstNotePage(db(), user.id, created.id, inkTo(1200), 3)
+    expect(await height()).toBe(1267)
+    await setNotePages(db(), user.id, created.id, [second, first], 4)
+    expect(await height()).toBe(2167)
+    await setNotePages(db(), user.id, created.id, [first], 5)
+    expect(await height()).toBe(1267)
+
+    /** Off the text, a save gives it no height; back in it, the height is the page's as it is then. */
+    await relinkNote(db(), user.id, created.id, { ...link, row: { ...link.row, stripHeight: null } })
+    await saveNotePage(db(), user.id, created.id, first, inkTo(1500), 6)
+    expect(await height()).toBeNull()
+    await relinkNote(db(), user.id, created.id, link)
+    expect(await height()).toBe(1567)
   })
 
   it('renames a note and clears its title, keeping its revision', async () => {

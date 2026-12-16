@@ -1,9 +1,9 @@
-import type { BookmarkPlace } from '../bookmarks/bookmarks.ts'
+import { type BookmarkPlace, OPENING_UNITS } from '../bookmarks/bookmarks.ts'
 import { isBookSlug } from '../content/book-slug.ts'
 import { type PagePosition, parsePosition } from '../content/position.ts'
 import type { AiProvider } from '../lib/ai-models.ts'
 import { endpoint } from '../lib/endpoint.ts'
-import { exactly, isObject, isOneOf, only } from '../lib/json-shape.ts'
+import { exactly, isInt, isObject, isOneOf, only } from '../lib/json-shape.ts'
 import { isUuid } from '../uuid.ts'
 import type { PageText } from './ai-contract.ts'
 import { type NotePage, parseNotePage, parseNoteTitle } from './format.ts'
@@ -27,14 +27,31 @@ export type NoteErrorAnswer =
   /** Past the account's notes, or past its pages across all its notes. */
   | { error: 'quota'; scope: 'notes' | 'pages'; max: number }
   | { error: 'limited'; retryAt: string }
-  /** The highlight a new note was to be attached to has a note already: this one. */
+  /** The highlight a note was to be attached to has a note already: this one. */
   | { error: 'linked'; noteId: string }
 
+/** A paragraph of a page: where it starts in the page's text, and its first words, as `openingAt` cuts them. */
+export interface ParagraphStart {
+  offset: number
+  opening: string
+}
+
 /**
- * Where in a book to attach a new note: a page, or one of the reader's highlights in that book. The server finds the
- * words to anchor it by, as it does for a bookmark, so the browser sends no text.
+ * Where in a book to attach a note: a page, or one of the reader's highlights in that book. The server finds the words
+ * to anchor it by, as it does for a bookmark. With `from`, the note shows in the page's text below that paragraph; its
+ * opening words are sent only to check that the book still has them there.
  */
-export type NoteLinkRequest = { book: string; position: PagePosition } | { book: string; highlight: string }
+export type NoteLinkRequest =
+  | { book: string; position: PagePosition; from?: ParagraphStart }
+  | { book: string; highlight: string }
+
+/** A note shown in the book's text: below the paragraph at `start` in its page's text, `height` page units tall. */
+export interface NoteStripView {
+  start: number
+  height: number
+  /** What AI read on the note's first page, while the page is still as it was; null when it read none. */
+  text: string | null
+}
 
 /** An attached note as the reader and the note's page show it, found again in the book's pages as they are now. */
 export interface NoteLinkView {
@@ -52,6 +69,8 @@ export interface NoteLinkView {
   /** `moved` when a re-import moved the words to another page, `missing` when they are found nowhere. */
   status: 'ok' | 'moved' | 'missing'
   place: BookmarkPlace | null
+  /** How it shows in the page's text, or null when it doesn't, or its paragraph isn't found. */
+  strip: NoteStripView | null
 }
 
 /** One page of a note, by the id it keeps however the pages move. The client chooses it when it adds the page. */
@@ -78,8 +97,8 @@ export type NoteChangeBody =
   | { title: string | null }
   /** The release before pages' save, kept for one release so an editor tab opened before it keeps saving: the first page. */
   | { page: NotePage; revision: number }
-  /** Detaches the note from its book. Attaching an existing note isn't offered. */
-  | { link: null }
+  /** Attaches the note there, moving it from where it was attached, or detaches it with null. */
+  | { link: NoteLinkRequest | null }
 
 export interface NoteCreatedAnswer {
   id: string
@@ -176,13 +195,28 @@ function parsePageEntries(value: unknown): NotePageEntry[] | null {
   return arePageIds(entries.map((entry) => entry.id)) ? entries : null
 }
 
-/** Reads where to attach a new note: a book's slug and a page in it, or a book's slug and a highlight's id. */
+/** Reads a paragraph's start: an offset in the page's text, and 1 to 64 units of its opening words. */
+function parseParagraphStart(value: unknown): ParagraphStart | null {
+  if (!isObject(value) || !exactly(value, ['offset', 'opening'])) return null
+  const { offset, opening } = value
+  if (!isInt(offset, 0, Number.MAX_SAFE_INTEGER) || typeof opening !== 'string') return null
+  return opening.length >= 1 && opening.length <= OPENING_UNITS ? { offset, opening } : null
+}
+
+/**
+ * Reads where to attach a note: a book's slug and a page in it, with a paragraph of the page or none, or a book's slug
+ * and a highlight's id.
+ */
 function parseLinkRequest(value: unknown): NoteLinkRequest | null {
   if (!isObject(value) || !isBookSlug(value.book)) return null
   if (exactly(value, ['book', 'highlight']))
     return isPageId(value.highlight) ? { book: value.book, highlight: value.highlight } : null
-  const position = exactly(value, ['book', 'position']) ? parsePosition(value.position) : null
-  return position ? { book: value.book, position } : null
+  if (!only(value, ['book', 'position', 'from'])) return null
+  const position = parsePosition(value.position)
+  if (!position) return null
+  if (value.from === undefined) return { book: value.book, position }
+  const from = parseParagraphStart(value.from)
+  return from && { book: value.book, position, from }
 }
 
 export function parseNoteCreate(value: unknown): NoteCreateInput | null {
@@ -203,10 +237,15 @@ export type NoteChangeInput =
   /** The release before pages' body: a save of the note's first page. */
   | { kind: 'first-page'; page: NotePage; revision: number }
   | { kind: 'unlink' }
+  | { kind: 'link'; link: NoteLinkRequest }
 
 export function parseNoteChange(value: unknown): NoteChangeInput | null {
   if (!isObject(value)) return null
-  if (exactly(value, ['link'])) return value.link === null ? { kind: 'unlink' } : null
+  if (exactly(value, ['link'])) {
+    if (value.link === null) return { kind: 'unlink' }
+    const link = parseLinkRequest(value.link)
+    return link && { kind: 'link', link }
+  }
   if (exactly(value, ['title'])) {
     const title = parseNoteTitle(value.title)
     return title === undefined ? null : { kind: 'title', title }
@@ -243,7 +282,7 @@ export const NOTE_CREATE = endpoint<NoteCreateBody, NoteCreatedAnswer, NoteError
   parse: parseNoteCreate,
 })
 
-/** Saves one of a note's pages or its page list on the revision it was based on, or renames it. */
+/** Saves one of a note's pages or its page list on the revision it was based on, renames it, or moves its link. */
 export const noteChange = (id: string) =>
   endpoint<NoteChangeBody, NoteSavedAnswer, NoteErrorAnswer>()({ path: notePath(id), parse: parseNoteChange })
 

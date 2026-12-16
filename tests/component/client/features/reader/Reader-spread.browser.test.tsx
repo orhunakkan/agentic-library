@@ -541,7 +541,7 @@ describe('Reader in two columns, bringing a place into view', () => {
     }
     CSS.highlights.clear()
     account.getBookHighlights.mockResolvedValue({ state: 'ready', highlights: [highlight] })
-    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [] })
+    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [], pageColor: 'auto' })
     await mountReader({ at: `/read/essays/history#highlight-${id}`, signedIn: true })
     await expect.element(spreadFlow).toBeInTheDocument()
     await vi.waitFor(() => {

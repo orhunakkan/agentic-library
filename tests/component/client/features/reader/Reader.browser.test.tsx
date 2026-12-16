@@ -1052,7 +1052,7 @@ function serveHighlights(highlights: HighlightView[]) {
   ])
     load.mockRejectedValue(new Error('Not needed here'))
   account.getBookHighlights.mockResolvedValue({ state: 'ready', highlights })
-  account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [] })
+  account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [], pageColor: 'auto' })
 }
 
 describe('Reader’s highlight styles', () => {
@@ -2865,6 +2865,7 @@ describe('Reader’s handwritten notes, signed in', () => {
     highlightId: null,
     passage: 'History page 1',
     status: 'ok',
+    strip: null,
     place: {
       chapterIndex: 0,
       chapterTitle: 'History',
@@ -2886,7 +2887,7 @@ describe('Reader’s handwritten notes, signed in', () => {
       account.getAskSetup,
     ])
       load.mockRejectedValue(new Error('Not needed here'))
-    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [] })
+    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [], pageColor: 'auto' })
   })
 
   it('offers Notes to a signed-in reader, and loads the book’s notes', async () => {
@@ -2915,7 +2916,11 @@ describe('Reader’s handwritten notes, signed in', () => {
 
   it('shows a dot on Notes when this page has notes', async () => {
     await page.viewport(DESKTOP.width, DESKTOP.height)
-    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [linkOn('/read/essays/history', 'Here')] })
+    account.getBookNoteLinks.mockResolvedValue({
+      state: 'ready',
+      links: [linkOn('/read/essays/history', 'Here')],
+      pageColor: 'auto',
+    })
     await mountReader({ signedIn: true })
     await expect.element(desktopNotesButton.getByTestId('reader-notes-dot')).toBeInTheDocument()
     await expect.element(desktopNotesButton).toHaveAccessibleName('Handwritten notes, some on this page')
@@ -2925,6 +2930,7 @@ describe('Reader’s handwritten notes, signed in', () => {
     await page.viewport(DESKTOP.width, DESKTOP.height)
     account.getBookNoteLinks.mockResolvedValue({
       state: 'ready',
+      pageColor: 'auto',
       links: [linkOn('/read/essays/self-reliance', 'Later')],
     })
     await mountReader({ signedIn: true })
@@ -2935,7 +2941,11 @@ describe('Reader’s handwritten notes, signed in', () => {
 
   it('docks the notes beside the page at desktop width, where Ask and Notes close each other', async () => {
     await page.viewport(DESKTOP.width, DESKTOP.height)
-    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [linkOn('/read/essays/history', 'Here')] })
+    account.getBookNoteLinks.mockResolvedValue({
+      state: 'ready',
+      links: [linkOn('/read/essays/history', 'Here')],
+      pageColor: 'auto',
+    })
     await mountReader({ signedIn: true })
     await desktopNotesButton.click()
     await expect.element(notesPanel).toBeVisible()
@@ -2957,7 +2967,11 @@ describe('Reader’s handwritten notes, signed in', () => {
 
   /** Opens the note on this page in the docked panel, as a reader at desktop width does. */
   async function openNoteInPanel() {
-    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [linkOn('/read/essays/history', 'Here')] })
+    account.getBookNoteLinks.mockResolvedValue({
+      state: 'ready',
+      links: [linkOn('/read/essays/history', 'Here')],
+      pageColor: 'auto',
+    })
     account.getNoteEditor.mockResolvedValue({
       kind: 'note',
       pageColor: 'auto',
@@ -3133,6 +3147,7 @@ describe('Reader’s handwritten notes from a highlight', () => {
     await page.viewport(PHONE.width, PHONE.height)
     account.getBookNoteLinks.mockResolvedValue({
       state: 'ready',
+      pageColor: 'auto',
       links: [
         {
           noteId: NOTE_ID,
@@ -3145,6 +3160,7 @@ describe('Reader’s handwritten notes from a highlight', () => {
           highlightId: HIGHLIGHT_ID,
           passage,
           status: 'ok',
+          strip: null,
           place: {
             chapterIndex: 0,
             chapterTitle: 'History',
@@ -3437,7 +3453,7 @@ describe('Reader’s recap offer, for a signed-in reader back after a week away'
       account.getSpeechVoices,
     ])
       load.mockRejectedValue(new Error('Not needed here'))
-    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [] })
+    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [], pageColor: 'auto' })
     account.getReadingPlace.mockResolvedValue({ state: 'ready', place: null })
     account.getAskSetup.mockResolvedValue({
       signedIn: true,

@@ -998,6 +998,21 @@ describe('migrations', () => {
     expect(await sql`select 1 from oauth_tokens`).toHaveLength(0)
   })
 
+  it('leave a note attached by the previous release out of the text, and keep a height for one in it', async () => {
+    await migrateBefore('0088')
+    const userId = await newMember('writer')
+    const [note] = await sql<{ id: string }[]>`insert into notes (user_id) values (${userId}) returning id`
+    const noteId = note?.id ?? ''
+    await sql`
+      insert into note_links (note_id, user_id, book_slug, kind, page, start_offset, end_offset, exact)
+      values (${noteId}, ${userId}, 'pride-and-prejudice', 'page', 1, 0, 4, 'Once')`
+    await migrate({ url: databaseUrl })
+    expect(await sql`select strip_height from note_links`).toEqual([{ strip_height: null }])
+    await sql`update note_links set strip_height = 300`
+    await expect(sql`update note_links set strip_height = 299`).rejects.toThrow(/check/)
+    await expect(sql`update note_links set kind = 'passage'`).rejects.toThrow(/note_links_strip_kind/)
+  })
+
   it('roll a failing file back completely', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'migrations-'))
     try {

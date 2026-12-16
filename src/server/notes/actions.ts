@@ -1,5 +1,5 @@
 import '@tanstack/react-start/server-only'
-import { pageAnchor } from '~/shared/bookmarks/bookmarks'
+import { openingAt, pageAnchor } from '~/shared/bookmarks/bookmarks'
 import { pageIndexOf } from '~/shared/highlights/page-text'
 import {
   NOTE_CREATE,
@@ -12,6 +12,7 @@ import {
   noteChange,
 } from '~/shared/notes/contract'
 import { MAX_NOTE_PAGES_PER_USER, MAX_NOTES_PER_USER, NOTE_REQUEST_MAX_BYTES } from '~/shared/notes/limits'
+import { STRIP_MIN } from '~/shared/notes/strip'
 import { isUuid } from '../../shared/uuid.ts'
 import { NO_STORE, noStoreJson } from '../auth.ts'
 import { openTextBook } from '../books/book.ts'
@@ -24,8 +25,9 @@ import {
   createNote,
   deleteNote,
   getNote,
-  type NewNote,
+  type NoteLinkTarget,
   noteRevision,
+  relinkNote,
   renameNote,
   saveFirstNotePage,
   saveNotePage,
@@ -56,15 +58,16 @@ async function overPace(db: Pool, userId: number): Promise<Response | null> {
 const noContent = () => new Response(null, { status: 204, headers: { 'cache-control': NO_STORE } })
 
 /**
- * Finds where to attach a new note, as the server anchors a bookmark: a page's opening words, or a copy of the reader's
- * highlight's passage. A book the reader can't open, or a highlight that isn't theirs or isn't in that book, is
- * `'not_found'`; a page the book doesn't have is `'invalid'`.
+ * Finds where to attach a note, as the server anchors a bookmark: a page's opening words, those of the paragraph it is
+ * to show below in the text, or a copy of the reader's highlight's passage. A book the reader can't open, a highlight
+ * that isn't theirs or isn't in that book, or a paragraph that doesn't open with the words the browser saw, as after a
+ * re-import, is `'not_found'`; a page the book doesn't have is `'invalid'`.
  */
 async function resolveLink(
   db: Db,
   userId: number,
   link: NoteLinkRequest,
-): Promise<NewNote['link'] | 'not_found' | 'invalid'> {
+): Promise<NoteLinkTarget | 'not_found' | 'invalid'> {
   const book = await openTextBook(db, userId, link.book)
   if (!book) return 'not_found'
   if ('highlight' in link) {
@@ -73,14 +76,17 @@ async function resolveLink(
     const { id, chapter, page, start, end, exact, prefix, suffix } = highlight
     return {
       book: book.ref,
-      row: { kind: 'passage', highlightId: id, chapter, page, start, end, exact, prefix, suffix },
+      row: { kind: 'passage', highlightId: id, stripHeight: null, chapter, page, start, end, exact, prefix, suffix },
     }
   }
   const pages = await book.pages()
   const page = pages[pageIndexOf(pages, link.position)]
   if (!page) return 'invalid'
   const row = { kind: 'page' as const, highlightId: null, chapter: page.chapterSlug, page: page.page }
-  return { book: book.ref, row: { ...row, ...pageAnchor(page.text) } }
+  if (!link.from) return { book: book.ref, row: { ...row, ...pageAnchor(page.text), stripHeight: null } }
+  const anchor = openingAt(page.text, link.from.offset)
+  if (anchor?.exact !== link.from.opening) return 'not_found'
+  return { book: book.ref, row: { ...row, ...anchor, stripHeight: STRIP_MIN } }
 }
 
 export const handleNoteCreate = (request: Request) =>
@@ -111,6 +117,10 @@ async function changeNote(db: Pool, userId: number, id: string, input: NoteChang
     await unlinkNote(db, userId, id)
     return noteRevision(db, userId, id)
   }
+  if (input.kind === 'link') {
+    const link = await resolveLink(db, userId, input.link)
+    return typeof link === 'string' ? link : relinkNote(db, userId, id, link)
+  }
   if (input.kind === 'pages') return setNotePages(db, userId, id, input.pages, input.revision)
   if (input.kind === 'first-page') return saveFirstNotePage(db, userId, id, input.page, input.revision)
   return saveNotePage(db, userId, id, input.pageId, input.page, input.revision)
@@ -121,10 +131,11 @@ export const handleNoteChange = (request: Request, id: string) =>
     const limited = await overPace(db, session.userId)
     if (limited) return limited
     const saved = await changeNote(db, session.userId, id, input)
-    if (saved === 'missing') return fail(404, 'not_found')
+    if (saved === 'missing' || saved === 'not_found') return fail(404, 'not_found')
     if (saved === 'conflict') return fail(409, 'conflict')
     if (saved === 'no-page' || saved === 'invalid') return fail(400, 'invalid')
     if (saved === 'page-limit') return pageQuota()
+    if ('linked' in saved) return fail(409, 'linked', { noteId: saved.linked })
     return { status: 200, answer: saved }
   })
 

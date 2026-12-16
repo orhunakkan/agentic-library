@@ -82,11 +82,39 @@ describe('the notes endpoints', () => {
     expect(parse('pride-and-prejudice')).toBeNull()
   })
 
-  it('read a detach, and refuse any other change to the link', () => {
+  it('read a link to a paragraph of a page, by where it starts and its opening words, and refuse a bad one', () => {
+    const pages = [{ id: P1, page: PAGE }]
+    const onPage = { book: 'pride-and-prejudice', position: { chapter: 'chapter-6', page: 2 } }
+    const from = { offset: 120, opening: 'It is a truth' }
+    const parse = (value: unknown) => NOTE_CREATE.parse({ pages, link: { ...onPage, from: value } })
+    expect(parse(from)?.link).toEqual({ ...onPage, from })
+    expect(parse({ offset: 0, opening: 'x'.repeat(64) })?.link).toBeDefined()
+    expect(parse({ ...from, offset: -1 })).toBeNull()
+    expect(parse({ ...from, offset: 1.5 })).toBeNull()
+    expect(parse({ ...from, offset: '120' })).toBeNull()
+    expect(parse({ ...from, opening: '' })).toBeNull()
+    expect(parse({ ...from, opening: 'x'.repeat(65) })).toBeNull()
+    expect(parse({ ...from, opening: 7 })).toBeNull()
+    expect(parse({ offset: 120 })).toBeNull()
+    expect(parse({ ...from, text: 'trust me' })).toBeNull()
+    expect(parse(null)).toBeNull()
+    expect(NOTE_CREATE.parse({ pages, link: { book: 'pride-and-prejudice', highlight: ID, from } })).toBeNull()
+  })
+
+  it('read a detach, and a move to another page, paragraph or highlight', () => {
     const change = noteChange(ID)
     expect(change.parse({ link: null })).toEqual({ kind: 'unlink' })
-    expect(change.parse({ link: { book: 'pride-and-prejudice', highlight: ID } })).toBeNull()
+    const onHighlight = { book: 'pride-and-prejudice', highlight: ID }
+    expect(change.parse({ link: onHighlight })).toEqual({ kind: 'link', link: onHighlight })
+    const onParagraph = {
+      book: 'pride-and-prejudice',
+      position: { chapter: 'chapter-6', page: 2 },
+      from: { offset: 120, opening: 'It is a truth' },
+    }
+    expect(change.parse({ link: onParagraph })).toEqual({ kind: 'link', link: onParagraph })
+    expect(change.parse({ link: { book: 'pride-and-prejudice' } })).toBeNull()
     expect(change.parse({ link: null, title: 'Both' })).toBeNull()
+    expect(change.parse({ link: onHighlight, revision: 1 })).toBeNull()
   })
 
   it('read a change: one page by its id, the page list, or a title, each page change on its revision', () => {

@@ -54,6 +54,7 @@ const LINK: NoteLinkView = {
   highlightId: null,
   passage: 'It is a truth universally acknowledged',
   status: 'ok',
+  strip: null,
   place: {
     chapterIndex: 0,
     chapterTitle: 'Chapter 1',

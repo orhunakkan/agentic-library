@@ -1227,6 +1227,7 @@ describe('a note attached to a book', () => {
     highlightId: null,
     passage: 'It is a truth universally acknowledged',
     status: 'ok',
+    strip: null,
     place: PLACE,
     ...over,
   })
@@ -2220,6 +2221,7 @@ describe('the note editor’s text', () => {
       highlightId: null,
       passage: 'Ŵéłł, ƥŕîńçé',
       status: 'ok',
+      strip: null,
       place: {
         chapterIndex: 5,
         chapterTitle: 'Çĥàƥţéŕ 6',

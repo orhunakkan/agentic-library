@@ -22,6 +22,7 @@ const link = (noteId: string, pageHref: string): NoteLinkView => ({
   highlightId: null,
   passage: 'Opening words',
   status: 'ok',
+  strip: null,
   place: {
     chapterIndex: 5,
     chapterTitle: 'Chapter 6',
@@ -33,7 +34,7 @@ const link = (noteId: string, pageHref: string): NoteLinkView => ({
   },
 })
 
-const ready = (...links: NoteLinkView[]): BookNoteLinksState => ({ state: 'ready', links })
+const ready = (...links: NoteLinkView[]): BookNoteLinksState => ({ state: 'ready', links, pageColor: 'auto' })
 
 /** The time the page reads, moved on only by `returnAfterAMinute`, as a reload on return reads `Date.now`. */
 let time = 0

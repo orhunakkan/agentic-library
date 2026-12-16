@@ -118,6 +118,7 @@ const LINK: NoteLinkView = {
   highlightId: null,
   passage: 'Ŵéłł, ƥŕîńçé',
   status: 'ok',
+  strip: null,
   place: PLACE,
 }
 

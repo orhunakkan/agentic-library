@@ -15,6 +15,7 @@ const link = (noteId: string, pageHref: string | null): NoteLinkView => ({
   highlightId: null,
   passage: 'Opening words',
   status: pageHref === null ? 'missing' : 'ok',
+  strip: null,
   place:
     pageHref === null
       ? null

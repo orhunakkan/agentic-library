@@ -3,7 +3,7 @@ import { type BookRef, refFor } from '~/server/books/ref'
 import { closeDb, getDb } from '~/server/db'
 import { createHighlight } from '~/server/highlights/store'
 import { getLink, listLinksForBook, type NewNoteLink, unlinkNote } from '~/server/notes/links'
-import { createNote, deleteNote } from '~/server/notes/store'
+import { createNote, deleteNote, relinkNote } from '~/server/notes/store'
 import { deleteBook, finishImport, startImport, storeChapter } from '~/server/user-books'
 import { NO_DETAILS } from '~/shared/import/details.ts'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
@@ -34,6 +34,7 @@ const pageLink = (over: Partial<NewNoteLink> = {}): NewNoteLink => ({
   exact: 'Opening text',
   prefix: '',
   suffix: ' goes on',
+  stripHeight: null,
   ...over,
 })
 
@@ -109,6 +110,20 @@ describe('the note_links table', () => {
     await insert(null, book.userBookId, 'page', 0, 0)
     await expect(insert('pride-and-prejudice', null)).rejects.toThrow(/note_links_pkey/)
   })
+
+  it('keeps a height for a note in the text, within a page and only for one attached to a page', async () => {
+    const user = await newUser()
+    const noteId = await made(user.id, { book: PRIDE, row: pageLink() })
+    const setHeight = (height: number | null) =>
+      raw`update note_links set strip_height = ${height} where note_id = ${noteId}`
+    await setHeight(300)
+    await setHeight(2970)
+    await expect(setHeight(299)).rejects.toThrow(/check/)
+    await expect(setHeight(2971)).rejects.toThrow(/check/)
+    await expect(raw`update note_links set kind = 'passage' where note_id = ${noteId}`).rejects.toThrow(
+      /note_links_strip_kind/,
+    )
+  })
 })
 
 describe('linking a note', () => {
@@ -170,6 +185,68 @@ describe('linking a note', () => {
   })
 })
 
+describe('moving a note’s link', () => {
+  it('moves it to another page, another book or a highlight, keeping the note’s revision', async () => {
+    const user = await newUser()
+    const noteId = await made(user.id, { book: PRIDE, row: pageLink() })
+    const there = pageLink({ chapter: 'chapter-7', page: 1 })
+    expect(await relinkNote(db(), user.id, noteId, { book: PRIDE, row: there })).toEqual({ revision: 1 })
+    expect(await getLink(db(), user.id, noteId)).toEqual({ noteId, book: PRIDE, ...there })
+
+    const book = await privateBook(user.id)
+    await relinkNote(db(), user.id, noteId, { book, row: pageLink({ chapter: 'only', page: 1 }) })
+    expect(await listLinksForBook(db(), user.id, PRIDE)).toEqual([])
+    expect(await getLink(db(), user.id, noteId)).toMatchObject({ book, chapter: 'only' })
+
+    const highlightId = await highlight(user.id)
+    const onHighlight = { book: PRIDE, row: passageLink(highlightId) }
+    expect(await relinkNote(db(), user.id, noteId, onHighlight)).toEqual({ revision: 1 })
+    expect(await relinkNote(db(), user.id, noteId, onHighlight)).toEqual({ revision: 1 })
+    expect(await getLink(db(), user.id, noteId)).toMatchObject({ kind: 'passage', highlightId })
+  })
+
+  it('attaches a note that was not attached', async () => {
+    const user = await newUser()
+    const noteId = await made(user.id)
+    expect(await relinkNote(db(), user.id, noteId, { book: PRIDE, row: pageLink() })).toEqual({ revision: 1 })
+    expect(await getLink(db(), user.id, noteId)).toEqual({ noteId, book: PRIDE, ...pageLink() })
+  })
+
+  it('changes nothing when the highlight has another note, and names that note', async () => {
+    const user = await newUser()
+    const highlightId = await highlight(user.id)
+    const holder = await made(user.id, { book: PRIDE, row: passageLink(highlightId) })
+    const noteId = await made(user.id, { book: PRIDE, row: pageLink() })
+    expect(await relinkNote(db(), user.id, noteId, { book: PRIDE, row: passageLink(highlightId) })).toEqual({
+      linked: holder,
+    })
+    expect(await getLink(db(), user.id, noteId)).toEqual({ noteId, book: PRIDE, ...pageLink() })
+    expect(await getLink(db(), user.id, holder)).toMatchObject({ highlightId })
+  })
+
+  it('refuses another reader’s note, and one that isn’t there', async () => {
+    const [alice, bob] = [await newUser(), await newUser()]
+    const noteId = await made(alice.id, { book: PRIDE, row: pageLink() })
+    const there = { book: PRIDE, row: pageLink({ page: 1 }) }
+    expect(await relinkNote(db(), bob.id, noteId, there)).toBe('missing')
+    expect(await relinkNote(db(), alice.id, 'not-a-uuid', there)).toBe('missing')
+    expect(await relinkNote(db(), alice.id, crypto.randomUUID(), there)).toBe('missing')
+    expect(await getLink(db(), alice.id, noteId)).toEqual({ noteId, book: PRIDE, ...pageLink() })
+  })
+
+  it('lets two notes swap highlights at once without a deadlock', async () => {
+    const user = await newUser()
+    const [left, right] = [await highlight(user.id), await highlight(user.id)]
+    const onLeft = await made(user.id, { book: PRIDE, row: passageLink(left) })
+    const onRight = await made(user.id, { book: PRIDE, row: passageLink(right) })
+    const answers = await Promise.all([
+      relinkNote(db(), user.id, onLeft, { book: PRIDE, row: passageLink(right) }),
+      relinkNote(db(), user.id, onRight, { book: PRIDE, row: passageLink(left) }),
+    ])
+    expect(answers.map((answer) => typeof answer === 'object' && 'linked' in answer)).toEqual([true, true])
+  })
+})
+
 describe('what deleting does to a link', () => {
   it('deleting the note deletes its link', async () => {
     const user = await newUser()
@@ -181,7 +258,8 @@ describe('what deleting does to a link', () => {
   it('deleting the private book deletes the link and keeps the note, unattached', async () => {
     const user = await newUser()
     const book = await privateBook(user.id)
-    const noteId = await made(user.id, { book, row: pageLink({ chapter: 'only', page: 1 }) })
+    const noteId = await made(user.id)
+    await relinkNote(db(), user.id, noteId, { book, row: pageLink({ chapter: 'only', page: 1, stripHeight: 300 }) })
     expect(await deleteBook(db(), user.id, book.userBookId ?? '')).toBe(true)
     expect(await getLink(db(), user.id, noteId)).toBeNull()
     expect(await raw`select 1 from notes where id = ${noteId}`).toHaveLength(1)

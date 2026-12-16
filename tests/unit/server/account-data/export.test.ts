@@ -382,6 +382,7 @@ const rows = (): AccountRows => ({
         page: 2,
         passage: 'It is a truth',
         highlightId: NOTE_HIGHLIGHT_ID,
+        inText: false,
       },
     },
     {
@@ -921,6 +922,7 @@ describe('toAccountExport', () => {
           page: 2,
           passage: 'It is a truth',
           highlight: NOTE_HIGHLIGHT_ID,
+          inText: false,
         },
       },
       {

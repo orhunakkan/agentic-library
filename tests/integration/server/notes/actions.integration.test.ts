@@ -18,7 +18,7 @@ import { NOTE_SAVE_LIMIT } from '~/server/rate-limit'
 import { hashToken, newSessionToken } from '~/server/security'
 import { createSession } from '~/server/sessions'
 import { finishImport, startImport, storeChapter } from '~/server/user-books'
-import { pageAnchor } from '~/shared/bookmarks/bookmarks'
+import { openingAt, pageAnchor } from '~/shared/bookmarks/bookmarks'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import type { ChapterBook } from '~/shared/content/schema'
 import { bookPages } from '~/shared/highlights/page-text'
@@ -434,6 +434,7 @@ describe('attaching a note to a book', () => {
       chapter: 'chapter-6',
       page: 2,
       ...pageAnchor(chapter6Page2.text),
+      stripHeight: null,
     })
   })
 
@@ -456,6 +457,7 @@ describe('attaching a note to a book', () => {
       exact: 'marked words',
       prefix: 'the ',
       suffix: ' and',
+      stripHeight: null,
     })
   })
 
@@ -489,6 +491,71 @@ describe('attaching a note to a book', () => {
     expect(
       (await createLinked(alice.cookie, { book: alicesBook, position: { chapter: 'only', page: 1 } })).status,
     ).toBe(201)
+  })
+
+  it('shows a new note in the text below the paragraph named, and refuses words the page doesn’t have there', async () => {
+    const { user, cookie } = await signedIn()
+    const anchor = openingAt(chapter6Page2.text, 400)
+    if (!anchor) throw new Error('no text there')
+    const from = { offset: anchor.start, opening: anchor.exact }
+    const [status, answer] = await json(await createLinked(cookie, { ...ON_PAGE, from }))
+    expect(status).toBe(201)
+    expect(await getLink(db(), user.id, answer.id)).toEqual({
+      noteId: answer.id,
+      book: refFor('pride-and-prejudice'),
+      kind: 'page',
+      highlightId: null,
+      chapter: 'chapter-6',
+      page: 2,
+      ...anchor,
+      stripHeight: 300,
+    })
+    for (const wrong of [
+      { ...from, opening: 'Words that were here before' },
+      { ...from, offset: from.offset + 1 },
+      { ...from, offset: 1_000_000 },
+    ]) {
+      expect(await json(await createLinked(cookie, { ...ON_PAGE, from: wrong }))).toEqual([404, { error: 'not_found' }])
+    }
+    expect(await raw`select 1 from notes`).toHaveLength(1)
+  })
+
+  it('moves a note to another page, into the text, and to a highlight unless that has a note', async () => {
+    const { user, cookie } = await signedIn()
+    const [, note] = await json(await create(cookie, { pages: [entry(pageWith(1))] }))
+    expect(await json(await change(cookie, note.id, { link: ON_PAGE }))).toEqual([200, { revision: 1 }])
+    expect(await getLink(db(), user.id, note.id)).toMatchObject({ chapter: 'chapter-6', page: 2, stripHeight: null })
+    const anchor = openingAt(chapter6Page2.text, 400)
+    const from = { offset: anchor?.start, opening: anchor?.exact }
+    expect(await json(await change(cookie, note.id, { link: { ...ON_PAGE, from } }))).toEqual([200, { revision: 1 }])
+    expect(await getLink(db(), user.id, note.id)).toMatchObject({ start: anchor?.start, stripHeight: 300 })
+
+    const highlight = { book: 'pride-and-prejudice', highlight: await highlightIn(user.id) }
+    const [, holder] = await json(await createLinked(cookie, highlight))
+    expect(await json(await change(cookie, note.id, { link: highlight }))).toEqual([
+      409,
+      { error: 'linked', noteId: holder.id },
+    ])
+    expect(await getLink(db(), user.id, note.id)).toMatchObject({ kind: 'page', stripHeight: 300 })
+  })
+
+  it('refuses to move another reader’s note, or to another’s highlight, a page not there or words that changed', async () => {
+    const alice = await signedIn()
+    const bob = await signedIn()
+    const [, alices] = await json(await createLinked(alice.cookie, ON_PAGE))
+    const [, bobs] = await json(await create(bob.cookie, { pages: [entry(pageWith(1))] }))
+    const alicesHighlight = { book: 'pride-and-prejudice', highlight: await highlightIn(alice.user.id) }
+    const away = { ...ON_PAGE, position: { chapter: 'chapter-6', page: 99 } }
+    const changed = { ...ON_PAGE, from: { offset: 0, opening: 'Words that were here before' } }
+    expect(await json(await change(bob.cookie, alices.id, { link: ON_PAGE }))).toEqual([404, { error: 'not_found' }])
+    expect(await json(await change(bob.cookie, bobs.id, { link: alicesHighlight }))).toEqual([
+      404,
+      { error: 'not_found' },
+    ])
+    expect(await json(await change(bob.cookie, bobs.id, { link: away }))).toEqual([400, { error: 'invalid' }])
+    expect(await json(await change(bob.cookie, bobs.id, { link: changed }))).toEqual([404, { error: 'not_found' }])
+    expect(await getLink(db(), bob.user.id, bobs.id)).toBeNull()
+    expect(await getLink(db(), alice.user.id, alices.id)).not.toBeNull()
   })
 
   it('detaches a note and keeps it, answering its revision; another reader’s note is not found', async () => {

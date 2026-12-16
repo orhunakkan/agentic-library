@@ -5,7 +5,7 @@ import type { PageColorChoice } from '~/shared/notes/palette'
 import { isUuid } from '../../shared/uuid.ts'
 import type { BookRef } from '../books/ref.ts'
 import type { Db, Pool } from '../db.ts'
-import { linkNote, type NewNoteLink, noteOfHighlight } from './links.ts'
+import { linkNote, type NewNoteLink, noteOfHighlight, refreshStrip, unlinkNote } from './links.ts'
 
 /** A note as the list shows it: everything but its pages. */
 export interface NoteSummary {
@@ -57,6 +57,12 @@ async function accountPageCount(db: Db, userId: number): Promise<number> {
   return pages
 }
 
+/** Where in a book to attach a note. */
+export interface NoteLinkTarget {
+  book: BookRef
+  row: NewNoteLink
+}
+
 export interface NewNote {
   /** The id the client chose, or null for the database to choose one. */
   id: string | null
@@ -64,7 +70,7 @@ export interface NewNote {
   /** In order, each with the id the client chose for it. */
   pages: StoredNotePage[]
   /** Where in a book to attach the note, stored with it or not at all. */
-  link?: { book: BookRef; row: NewNoteLink } | null
+  link?: NoteLinkTarget | null
 }
 
 export type CreateResult =
@@ -76,11 +82,30 @@ export type CreateResult =
   | 'taken'
   | 'invalid'
 
-/** Thrown inside a create's transaction to roll it back when its highlight has a note already. */
+/** Thrown inside a transaction that attaches a note, to roll it back when its highlight has a note already. */
 class HighlightHasNote extends Error {
   constructor(readonly noteId: string) {
     super('the highlight has a note already')
   }
+}
+
+/** Runs a transaction that attaches a note, answering the note its highlight has already as `linked`. */
+async function orLinked<T>(transaction: Promise<T>): Promise<T | { linked: string }> {
+  try {
+    return await transaction
+  } catch (error) {
+    if (error instanceof HighlightHasNote) return { linked: error.noteId }
+    throw error
+  }
+}
+
+/** Attaches a note with no link inside `tx`, or throws to roll it back when its highlight has another note. */
+async function attachNote(tx: Db, userId: number, noteId: string, { book, row }: NoteLinkTarget): Promise<void> {
+  if ((await linkNote(tx, userId, noteId, book, row)) === 'ok') return
+  /** Only a highlight's unique link refuses one, so the highlight is named and has its note. */
+  const holder = row.highlightId && (await noteOfHighlight(tx, userId, row.highlightId))
+  if (!holder) throw new Error('a note link was refused with no note on its highlight')
+  throw new HighlightHasNote(holder)
 }
 
 /**
@@ -90,17 +115,8 @@ class HighlightHasNote extends Error {
  * note has is `'taken'`, and a page id another note has is `'invalid'`. A link to a highlight that has a note already
  * answers that note (`linked`), and stores nothing.
  */
-export async function createNote(pool: Pool, userId: number, note: NewNote): Promise<CreateResult> {
-  try {
-    return await insertNote(pool, userId, note)
-  } catch (error) {
-    if (error instanceof HighlightHasNote) return { linked: error.noteId }
-    throw error
-  }
-}
-
-function insertNote(pool: Pool, userId: number, note: NewNote): Promise<CreateResult> {
-  return pool.begin(async (tx): Promise<CreateResult> => {
+export function createNote(pool: Pool, userId: number, note: NewNote): Promise<CreateResult> {
+  const transaction = pool.begin(async (tx): Promise<CreateResult> => {
     await tx`select id from users where id = ${userId} for update`
     if (note.id !== null) {
       const [made] = await tx<{ user_id: string; revision: number }[]>`
@@ -123,15 +139,35 @@ function insertNote(pool: Pool, userId: number, note: NewNote): Promise<CreateRe
       insert into note_pages (id, note_id, position, page)
       select (entry ->> 'id')::uuid, ${created.id}, (place - 1)::int, entry -> 'page'
       from jsonb_array_elements(${tx.json(note.pages as never)}) with ordinality as sent (entry, place)`
-    const { link } = note
-    if (link && (await linkNote(tx, userId, created.id, link.book, link.row)) === 'linked') {
-      /** Only a highlight's unique link refuses one, so the highlight is named and has its note. */
-      const holder = link.row.highlightId && (await noteOfHighlight(tx, userId, link.row.highlightId))
-      if (!holder) throw new Error('a note link was refused with no note on its highlight')
-      throw new HighlightHasNote(holder)
-    }
+    if (note.link) await attachNote(tx, userId, created.id, note.link)
     return { ...created, existed: false }
   })
+  return orLinked(transaction)
+}
+
+/**
+ * Attaches the reader's note where `link` says, taking it from where it was attached, and answers its revision, which
+ * stays. `'missing'` when the note isn't theirs; a highlight that has another note answers that note (`linked`), and
+ * nothing changes. The user's row is locked first, as every change to several notes locks it, so two notes moving to
+ * each other's highlights wait instead of locking each other out.
+ */
+export async function relinkNote(
+  pool: Pool,
+  userId: number,
+  noteId: string,
+  link: NoteLinkTarget,
+): Promise<{ revision: number } | { linked: string } | 'missing'> {
+  if (!isUuid(noteId)) return 'missing'
+  const transaction = pool.begin(async (tx) => {
+    await tx`select id from users where id = ${userId} for update`
+    const [note] = await tx<{ revision: number }[]>`
+      select revision from notes where id = ${noteId} and user_id = ${userId} for update`
+    if (!note) return 'missing' as const
+    await unlinkNote(tx, userId, noteId)
+    await attachNote(tx, userId, noteId, link)
+    return { revision: note.revision }
+  })
+  return orLinked(transaction)
 }
 
 /**
@@ -199,9 +235,12 @@ export async function saveNotePage(
   return pool.begin(async (tx) => {
     const refused = await lockNote(tx, userId, noteId, baseRevision)
     if (refused) return refused
-    const saved = await tx`
-      update note_pages set page = ${pageJson(tx, page)} where id = ${pageId} and note_id = ${noteId}`
-    return saved.count === 0 ? 'no-page' : bumpRevision(tx, noteId, baseRevision)
+    const [saved] = await tx<{ position: number }[]>`
+      update note_pages set page = ${pageJson(tx, page)} where id = ${pageId} and note_id = ${noteId}
+      returning position`
+    if (!saved) return 'no-page'
+    if (saved.position === 0) await refreshStrip(tx, noteId)
+    return bumpRevision(tx, noteId, baseRevision)
   })
 }
 
@@ -226,6 +265,7 @@ export async function saveFirstNotePage(
     if (saved.count === 0) {
       await tx`insert into note_pages (note_id, position, page) values (${noteId}, 0, ${pageJson(tx, page)})`
     }
+    await refreshStrip(tx, noteId)
     return bumpRevision(tx, noteId, baseRevision)
   })
 }
@@ -275,6 +315,7 @@ export async function setNotePages(
       update note_pages set position = (listed.place - 1)::int
       from unnest(${ids}::uuid[]) with ordinality as listed (id, place)
       where note_pages.id = listed.id and note_pages.note_id = ${noteId}`
+    await refreshStrip(tx, noteId)
     return bumpRevision(tx, noteId, baseRevision)
   })
 }

@@ -32,6 +32,7 @@ const PAGE: NotePage = { version: 1, strokes: [{ tool: 'pen', color: 'red', widt
 const LINK: NewNoteLink = {
   kind: 'passage',
   highlightId: null,
+  stripHeight: null,
   chapter: 'chapter-1',
   page: 1,
   start: 0,

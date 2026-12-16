@@ -4,9 +4,10 @@ import { type BookRef, refFor } from '~/server/books/ref'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import type { NewNoteLink } from '~/server/notes/links'
+import { savePageText, storedPage } from '~/server/notes/page-texts'
 import { bookNoteLinksState } from '~/server/notes/read-links'
-import { createNote } from '~/server/notes/store'
-import { pageAnchor } from '~/shared/bookmarks/bookmarks'
+import { createNote, getNote, saveNotePage, setNotesPageColor } from '~/server/notes/store'
+import { openingAt, pageAnchor } from '~/shared/bookmarks/bookmarks'
 import type { ChapterBook } from '~/shared/content/schema'
 import { bookPages } from '~/shared/highlights/page-text'
 import { brokenPool } from '../../../support/server/broken-db'
@@ -44,6 +45,7 @@ const read = (cookie: string | null, book = 'pride-and-prejudice') =>
 const onPage = (chapter: string, page: number, stored = { chapter, page }): NewNoteLink => ({
   kind: 'page',
   highlightId: null,
+  stripHeight: null,
   ...stored,
   ...pageAnchor(pageOf(chapter, page).text),
 })
@@ -87,6 +89,7 @@ describe('the notes attached to a book', () => {
         label: 'Ch. 6 · p. 2',
         position: pages.indexOf(pageOf('chapter-6', 2)),
       },
+      strip: null,
     })
   })
 
@@ -98,6 +101,54 @@ describe('the notes attached to a book', () => {
       state: 'ready',
       links: [{ status: 'moved', place: { pageHref: '/read/pride-and-prejudice/chapter-6/2' } }],
     })
+  })
+
+  it('answers where a note in the text is, its height, and its first page’s text while that is current', async () => {
+    const { user, cookie } = await signedIn()
+    const text = pageOf('chapter-6', 2).text
+    /** The second paragraph, or whatever text starts a way into the page. */
+    const anchor = openingAt(text, 400)
+    if (!anchor) throw new Error('no text there')
+    const row = { ...onPage('chapter-6', 2, { chapter: 'chapter-6', page: 1 }), ...anchor, stripHeight: 300 }
+    const noteId = await linked(user.id, row)
+    const strip = async () => {
+      const state = await read(cookie)
+      if (state.state !== 'ready') throw new Error(state.state)
+      return state.links[0]?.strip
+    }
+    /** Stored on page 1 as if the book were imported again since: it is found where its words are now. */
+    expect(await strip()).toEqual({ start: anchor.start, height: 300, text: null })
+
+    const note = await getNote(db(), user.id, noteId)
+    const pageId = note?.pages[0]?.id ?? ''
+    const stored = await storedPage(db(), user.id, noteId, pageId)
+    await savePageText(db(), user.id, noteId, pageId, {
+      text: 'a remark',
+      model: 'claude-haiku-5-5',
+      pageMd5: stored?.md5 ?? '',
+    })
+    expect(await strip()).toEqual({ start: anchor.start, height: 300, text: 'a remark' })
+    await saveNotePage(
+      db(),
+      user.id,
+      noteId,
+      pageId,
+      { version: 1, strokes: [{ tool: 'pen', color: 'ink', width: 'medium', points: [5, 1000, 50] }] },
+      1,
+    )
+    expect(await strip()).toEqual({ start: anchor.start, height: 1067, text: null })
+  })
+
+  it('answers no strip for a note whose paragraph is gone, and the account’s page colour', async () => {
+    const { user, cookie } = await signedIn()
+    const gone = { ...onPage('chapter-6', 2), exact: 'Words in no book at all', start: 5, end: 28, stripHeight: 300 }
+    await linked(user.id, gone)
+    expect(await read(cookie)).toMatchObject({
+      pageColor: 'auto',
+      links: [{ status: 'missing', place: null, strip: null }],
+    })
+    await setNotesPageColor(db(), user.id, 'dark')
+    expect(await read(cookie)).toMatchObject({ pageColor: 'dark' })
   })
 
   it('lists a note whose words are found nowhere last, as missing, and finds a highlight’s passage', async () => {
@@ -112,6 +163,7 @@ describe('the notes attached to a book', () => {
       exact: 'Words in no book at all',
       prefix: '',
       suffix: '',
+      stripHeight: null,
     })
     const text = pageOf('chapter-3', 1).text
     const passage = await linked(user.id, {
@@ -124,6 +176,7 @@ describe('the notes attached to a book', () => {
       exact: text.slice(10, 40),
       prefix: text.slice(0, 10),
       suffix: text.slice(40, 50),
+      stripHeight: null,
     })
     const state = await read(cookie)
     if (state.state !== 'ready') throw new Error(state.state)
@@ -140,7 +193,7 @@ describe('the notes attached to a book', () => {
     await linked(alice.user.id, onPage('chapter-6', 2))
     expect(await read(null)).toEqual({ state: 'signed_out' })
     expect(await read(alice.cookie, 'no-such-book')).toEqual({ state: 'not_found' })
-    expect(await read(bob.cookie)).toEqual({ state: 'ready', links: [] })
+    expect(await read(bob.cookie)).toEqual({ state: 'ready', links: [], pageColor: 'auto' })
 
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {

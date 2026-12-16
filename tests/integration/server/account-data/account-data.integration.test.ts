@@ -340,6 +340,7 @@ describe('GET /account/export', () => {
           page: 1,
           passage: 'ada-mark highlight',
           highlight: ada.highlightId,
+          inText: false,
         },
       },
     ])
