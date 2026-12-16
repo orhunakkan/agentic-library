@@ -10,20 +10,81 @@ import {
   studyText,
   verdict,
 } from '~/client/features/ask/study'
-import { citationMarker, type QuizQuestion } from '~/shared/ask/events'
+import { type BlankQuestion, type ChoiceQuestion, citationMarker, type ShortQuestion } from '~/shared/ask/events'
+import type { ThreadQuestion, ThreadQuiz } from '~/shared/ask/thread'
 import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
 /** A message as the panel shows it, in English. */
 const said = (message: MessageDescriptor) => testI18n('en')._(message)
 
 const source = { position: { chapter: 'chapter-3', page: 2 }, label: 'Ch. 3 · p. 2' }
-const question = (n: number, answer: 0 | 1 | 2 | 3 = 1): QuizQuestion => ({
+const question = (n: number, answer: 0 | 1 | 2 | 3 = 1): ChoiceQuestion => ({
   question: `Question ${n}?`,
   choices: [`a${n}`, `b${n}`, `c${n}`, `d${n}`],
   answer,
   why: `Because ${n}.${citationMarker(0)}`,
   citations: [{ pageHref: '/read/b/c/2', label: 'Ch. 3 · p. 2', citedText: 'x' }],
   source,
+})
+
+const { choices: _choices, answer: _answer, ...common } = question(1)
+const blank: BlankQuestion = {
+  ...common,
+  kind: 'blank',
+  question: 'She lives at ____.',
+  accepted: ['Hartfield', 'home'],
+}
+const short: ShortQuestion = { ...common, kind: 'short', question: 'Why?', expected: 'To help her.', points: ['Help'] }
+const unanswered = { given: null, right: null, markedBy: null, feedback: null }
+
+/** A quiz with its questions as given, whatever was answered. */
+const quizOf = (...questions: ThreadQuestion[]): ThreadQuiz => ({ kind: 'quiz', span: 'chapter', questions })
+
+describe('a mixed quiz', () => {
+  it('starts with nothing answered, whatever the type', () => {
+    expect(newQuiz('chapter', [question(1), blank, short]).questions).toEqual([
+      { ...question(1), picked: null },
+      { ...blank, ...unanswered },
+      { ...short, ...unanswered },
+    ])
+  })
+
+  it('counts a written question once it is marked, right or wrong, and not while it waits for a mark', () => {
+    const waiting = { ...short, ...unanswered, given: 'To help' }
+    const right = { ...blank, given: 'home', right: true, markedBy: 'match' as const, feedback: null }
+    const wrong = { ...waiting, right: false, markedBy: 'model' as const }
+    expect(score(quizOf({ ...question(1), picked: 1 }, right, waiting))).toEqual({
+      right: 2,
+      answered: 2,
+      total: 3,
+      done: false,
+    })
+    expect(score(quizOf({ ...question(1), picked: 1 }, right, wrong))).toMatchObject({ right: 2, done: true })
+  })
+
+  it('takes a pick only for a multiple-choice question', () => {
+    const quiz = newQuiz('chapter', [blank])
+    expect(pick(quiz, 0, 1)).toBe(quiz)
+  })
+
+  it('says right or not for each type, with a blank’s answer', () => {
+    const marked = (right: boolean) => ({ given: 'x', right, markedBy: 'reader' as const, feedback: null })
+    expect(said(verdict({ ...blank, ...marked(true) }))).toBe('Right.')
+    expect(said(verdict({ ...blank, ...marked(false) }))).toBe('Not quite. The answer is Hartfield.')
+    expect(said(verdict({ ...short, ...marked(true) }))).toBe('Right.')
+    expect(said(verdict({ ...short, ...marked(false) }))).toBe('Not quite.')
+  })
+
+  it('goes back to the model as text, each question with its right answer', () => {
+    expect(studyText(newQuiz('chapter', [blank, short]))).toBe(
+      'Quiz on this chapter so far:\n\n1. She lives at ____.\nRight answer: Hartfield. Why: Because 1.\n\n2. Why?\nRight answer: To help her. Why: Because 1.',
+    )
+  })
+
+  it('makes a flashcard with the first accepted answer, or the expected one, before the reason', () => {
+    expect(cardFromQuestion(blank)).toEqual({ front: 'She lives at ____.', back: 'Hartfield. Because 1.', source })
+    expect(cardFromQuestion(short)).toEqual({ front: 'Why?', back: 'To help her. Because 1.', source })
+  })
 })
 
 describe('a quiz in the thread', () => {
@@ -54,7 +115,7 @@ describe('a quiz in the thread', () => {
     expect(pick(quiz, 9, 0)).toBe(quiz)
     expect(pick(quiz, 1, 4)).toBe(quiz)
     quiz = pick(quiz, 1, 0)
-    expect(quiz.kind === 'quiz' && quiz.questions.map((q) => q.picked)).toEqual([1, 0, null])
+    expect(quiz.questions.map((q) => (q.kind ? null : q.picked))).toEqual([1, 0, null])
     expect(score(quiz)).toEqual({ right: 1, answered: 2, total: 3, done: false })
     quiz = pick(quiz, 2, 1)
     expect(score(quiz)).toMatchObject({ right: 2, done: true })

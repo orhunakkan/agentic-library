@@ -1,9 +1,20 @@
 import { parseListenHref } from '../audiobooks/listening-place.ts'
 import { type PagePosition, parsePosition } from '../content/position.ts'
 import { cutAtWord } from '../lib/cut-at-word.ts'
-import { isObject, isString } from '../lib/json-shape.ts'
+import { isObject, isOneOf, isString } from '../lib/json-shape.ts'
 import { isUuid } from '../uuid.ts'
-import type { CardDraft, CitationLink, QuizQuestion, StudySource, StudySpan } from './events.ts'
+import {
+  ACCEPTED_MAX,
+  type BlankQuestion,
+  type CardDraft,
+  type ChoiceQuestion,
+  type CitationLink,
+  hasOneGap,
+  POINTS_MAX,
+  type ShortQuestion,
+  type StudySource,
+  type StudySpan,
+} from './events.ts'
 
 /**
  * An Ask conversation as the panel shows it, the browser keeps it and the account stores it. One parser checks it on
@@ -12,7 +23,24 @@ import type { CardDraft, CitationLink, QuizQuestion, StudySource, StudySpan } fr
 
 export type ThreadCitation = CitationLink
 
-export type ThreadQuestion = QuizQuestion & { picked: number | null }
+const MARKERS = ['match', 'model', 'reader'] as const
+/** What marked a written answer: the browser's comparison, the reader's model, or the reader. */
+export type MarkedBy = (typeof MARKERS)[number]
+
+/**
+ * A written question's answer and mark. `given` is null until it is answered and '' for "I don't know"; `right` and
+ * `markedBy` are null together until it is marked.
+ */
+export interface WrittenAnswer {
+  given: string | null
+  right: boolean | null
+  markedBy: MarkedBy | null
+  feedback: string | null
+}
+
+export type ThreadChoice = ChoiceQuestion & { picked: number | null }
+export type ThreadWritten = (BlankQuestion | ShortQuestion) & WrittenAnswer
+export type ThreadQuestion = ThreadChoice | ThreadWritten
 
 export interface ThreadQuiz {
   kind: 'quiz'
@@ -90,29 +118,39 @@ function source(value: unknown): StudySource | null {
   return at && { position: at, label: value.label }
 }
 
+/** One to `max` texts, or null. */
+const texts = (value: unknown, max: number): string[] | null =>
+  Array.isArray(value) && value.length >= 1 && value.length <= max && value.every(isString) ? value : null
+
+/** A written question's answer: marked only once it is given, and by someone. */
+function writtenAnswer({ given, right, markedBy, feedback }: Record<string, unknown>): WrittenAnswer | null {
+  if ((given !== null && !isString(given)) || (feedback !== null && !isString(feedback))) return null
+  if (right === null && markedBy === null) return { given, right, markedBy, feedback }
+  if (given === null || typeof right !== 'boolean' || !isOneOf(markedBy, MARKERS)) return null
+  return { given, right, markedBy, feedback }
+}
+
 function question(rawQuestion: unknown): ThreadQuestion | null {
-  if (
-    !isObject(rawQuestion) ||
-    !isString(rawQuestion.question) ||
-    !isString(rawQuestion.why) ||
-    !isIndex(rawQuestion.answer)
-  )
-    return null
-  const { choices } = rawQuestion
-  if (!Array.isArray(choices) || choices.length !== 4 || !choices.every(isString)) return null
-  if (rawQuestion.picked !== null && !isIndex(rawQuestion.picked)) return null
+  if (!isObject(rawQuestion) || !isString(rawQuestion.question) || !isString(rawQuestion.why)) return null
   const cited = citations(rawQuestion.citations)
   const from = source(rawQuestion.source)
   if (!cited || !from) return null
-  return {
-    question: rawQuestion.question,
-    choices: choices as ThreadQuestion['choices'],
-    answer: rawQuestion.answer,
-    why: rawQuestion.why,
-    citations: cited,
-    source: from,
-    picked: rawQuestion.picked,
+  const common = { question: rawQuestion.question, why: rawQuestion.why, citations: cited, source: from }
+  if (rawQuestion.kind === undefined) {
+    const { choices, answer, picked } = rawQuestion
+    if (!isIndex(answer) || (picked !== null && !isIndex(picked))) return null
+    if (!Array.isArray(choices) || choices.length !== 4 || !choices.every(isString)) return null
+    return { ...common, choices: choices as ThreadChoice['choices'], answer, picked }
   }
+  const written = writtenAnswer(rawQuestion)
+  if (!written) return null
+  if (rawQuestion.kind === 'blank') {
+    const accepted = texts(rawQuestion.accepted, ACCEPTED_MAX)
+    return accepted && hasOneGap(common.question) ? { ...common, kind: 'blank', accepted, ...written } : null
+  }
+  if (rawQuestion.kind !== 'short' || !isString(rawQuestion.expected)) return null
+  const points = texts(rawQuestion.points, POINTS_MAX)
+  return points && { ...common, kind: 'short', expected: rawQuestion.expected, points, ...written }
 }
 
 function card(value: unknown): CardDraft | null {

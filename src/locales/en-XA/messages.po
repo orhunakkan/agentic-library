@@ -6977,6 +6977,10 @@ msgid "Not now"
 msgstr ""
 
 #: src/client/features/ask/study.ts
+msgid "Not quite."
+msgstr ""
+
+#: src/client/features/ask/study.ts
 msgid "Not quite. The answer is {answer}."
 msgstr ""
 

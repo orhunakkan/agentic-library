@@ -11,13 +11,45 @@ export interface StudySource {
   label: string
 }
 
-export interface QuizQuestion {
+interface QuestionBase {
   question: string
-  choices: [string, string, string, string]
-  answer: 0 | 1 | 2 | 3
   why: string
   citations: CitationLink[]
   source: StudySource
+}
+
+/** Multiple choice. It has no `kind`, as conversations and results saved before there were others have none. */
+export interface ChoiceQuestion extends QuestionBase {
+  kind?: undefined
+  choices: [string, string, string, string]
+  answer: 0 | 1 | 2 | 3
+}
+
+/** A sentence with one gap, `BLANK_GAP`, and what may fill it: the first is the one shown. */
+export interface BlankQuestion extends QuestionBase {
+  kind: 'blank'
+  accepted: string[]
+}
+
+/** A question answered in a sentence or two, with what a right answer says. */
+export interface ShortQuestion extends QuestionBase {
+  kind: 'short'
+  expected: string
+  points: string[]
+}
+
+export type QuizQuestion = ChoiceQuestion | BlankQuestion | ShortQuestion
+
+/** What marks the gap in a blank's sentence. */
+export const BLANK_GAP = '____'
+/** The most accepted answers a blank has, and the most points a short question has. */
+export const ACCEPTED_MAX = 4
+export const POINTS_MAX = 3
+
+/** Whether a blank's sentence has exactly one gap. */
+export function hasOneGap(question: string): boolean {
+  const gaps = question.match(/_{3,}/g)
+  return gaps?.length === 1 && gaps[0] === BLANK_GAP
 }
 
 export interface CardDraft {

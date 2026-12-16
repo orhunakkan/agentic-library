@@ -1,18 +1,51 @@
-import { type StudySpan, withoutMarkers } from '../ask/events.ts'
+import {
+  ACCEPTED_MAX,
+  type BlankQuestion,
+  type ChoiceQuestion,
+  hasOneGap,
+  POINTS_MAX,
+  type ShortQuestion,
+  type StudySpan,
+  withoutMarkers,
+} from '../ask/events.ts'
+import type { MarkedBy } from '../ask/thread.ts'
 import { type PagePosition, parsePosition } from '../content/position.ts'
 import { codePointCount } from '../lib/code-point-count.ts'
 import { endpoint } from '../lib/endpoint.ts'
-import { exactly, isObject } from '../lib/json-shape.ts'
+import { exactly, isObject, isOneOf } from '../lib/json-shape.ts'
 import { parseUuid } from '../uuid.ts'
 
-/** One question of a finished quiz as the account keeps it: as asked, with the reader's choice. */
-export interface QuizResultQuestion {
-  question: string
-  choices: [string, string, string, string]
-  answer: 0 | 1 | 2 | 3
-  picked: 0 | 1 | 2 | 3
-  /** Why the answer is right, without its citation markers. */
-  why: string
+/** A question as a result keeps it: without its citations and source, and its why without their markers. */
+type Kept<Q> = Omit<Q, 'citations' | 'source'>
+
+/** A written answer's mark in a result. "I don't know" is a `given` of '', wrong, and marked by the reader. */
+interface KeptAnswer<M extends MarkedBy> {
+  given: string
+  right: boolean
+  markedBy: M
+  feedback: string | null
+}
+
+/** One question of a finished quiz as the account keeps it: as asked, with the reader's answer. */
+export type QuizResultQuestion =
+  | (Kept<ChoiceQuestion> & { picked: 0 | 1 | 2 | 3 })
+  | (Kept<BlankQuestion> & KeptAnswer<'match' | 'reader'>)
+  | (Kept<ShortQuestion> & KeptAnswer<'model' | 'reader'>)
+
+/** Whether the reader got a question of a result right. */
+export const isRightResult = (question: QuizResultQuestion) =>
+  question.kind ? question.right : question.picked === question.answer
+
+/** A question's right answer in words, whatever its type: a blank's is the first accepted one. */
+export function rightAnswerOf(
+  question:
+    | Pick<ChoiceQuestion, 'kind' | 'choices' | 'answer'>
+    | Pick<BlankQuestion, 'kind' | 'accepted'>
+    | Pick<ShortQuestion, 'kind' | 'expected'>,
+): string {
+  if (question.kind === 'blank') return question.accepted[0] ?? ''
+  if (question.kind === 'short') return question.expected
+  return question.choices[question.answer]
 }
 
 /** The most questions a result holds: twice a quiz's five, with room for a longer one. */
@@ -21,8 +54,16 @@ export const RESULT_QUESTIONS_MAX = 10
 export const RESULT_QUESTION_MAX = 500
 export const RESULT_CHOICE_MAX = 300
 export const RESULT_WHY_MAX = 1_000
+/** The longest text of each part of a written question and its answer, in characters. */
+export const ACCEPTED_CHARS = 80
+export const EXPECTED_CHARS = 400
+export const POINT_CHARS = 120
+export const GIVEN_BLANK_CHARS = 100
+export const GIVEN_SHORT_CHARS = 500
+export const FEEDBACK_CHARS = 400
 
-const QUESTION_KEYS = ['question', 'choices', 'answer', 'picked', 'why'] as const
+const CHOICE_KEYS = ['question', 'choices', 'answer', 'picked', 'why'] as const
+const ANSWER_KEYS = ['kind', 'question', 'given', 'right', 'markedBy', 'feedback', 'why'] as const
 
 const isIndex = (value: unknown): value is 0 | 1 | 2 | 3 => value === 0 || value === 1 || value === 2 || value === 3
 
@@ -36,19 +77,54 @@ function textOf(value: unknown, max: number): string | null {
   return text.trim() !== '' && codePointCount(text) <= max ? text : null
 }
 
+/** One to `max` non-empty texts of at most `chars` characters each, or null. */
+function textsOf(value: unknown, max: number, chars: number): string[] | null {
+  if (!Array.isArray(value) || value.length < 1 || value.length > max) return null
+  const texts = value.map((item) => textOf(item, chars))
+  return texts.every((text) => text !== null) ? texts : null
+}
+
+/** A written answer marked by one of `markers`, or null. No answer at all is "I don't know", never right. */
+function keptAnswer<M extends MarkedBy>(
+  { given, right, markedBy, feedback }: Record<string, unknown>,
+  chars: number,
+  markers: readonly M[],
+): KeptAnswer<M> | null {
+  if (typeof given !== 'string' || typeof right !== 'boolean' || !isOneOf(markedBy, markers)) return null
+  const said = withoutNul(given)
+  if (codePointCount(said) > chars) return null
+  if (!said.trim() && (right || markedBy !== 'reader')) return null
+  const reason = feedback === null ? null : textOf(feedback, FEEDBACK_CHARS)
+  if (feedback !== null && reason === null) return null
+  return { given: said, right, markedBy, feedback: reason }
+}
+
 function resultQuestion(value: unknown): QuizResultQuestion | null {
-  if (!isObject(value) || !exactly(value, QUESTION_KEYS)) return null
+  if (!isObject(value) || typeof value.why !== 'string') return null
   const question = textOf(value.question, RESULT_QUESTION_MAX)
-  if (!question || !isIndex(value.answer) || !isIndex(value.picked)) return null
-  if (!Array.isArray(value.choices) || value.choices.length !== 4) return null
-  const choices = value.choices.map((c) => textOf(c, RESULT_CHOICE_MAX))
-  if (!choices.every((c) => c !== null) || new Set(choices).size !== 4) return null
-  if (typeof value.why !== 'string') return null
   const why = withoutNul(withoutMarkers(value.why))
-  if (codePointCount(why) > RESULT_WHY_MAX) return null
+  if (!question || codePointCount(why) > RESULT_WHY_MAX) return null
+  if (value.kind === 'blank') {
+    const accepted = exactly(value, [...ANSWER_KEYS, 'accepted'])
+      ? textsOf(value.accepted, ACCEPTED_MAX, ACCEPTED_CHARS)
+      : null
+    const answer = keptAnswer(value, GIVEN_BLANK_CHARS, ['match', 'reader'])
+    return accepted && answer && hasOneGap(question) ? { kind: 'blank', question, accepted, ...answer, why } : null
+  }
+  if (value.kind === 'short') {
+    const points = exactly(value, [...ANSWER_KEYS, 'expected', 'points'])
+      ? textsOf(value.points, POINTS_MAX, POINT_CHARS)
+      : null
+    const expected = textOf(value.expected, EXPECTED_CHARS)
+    const answer = keptAnswer(value, GIVEN_SHORT_CHARS, ['model', 'reader'])
+    return points && expected && answer ? { kind: 'short', question, expected, points, ...answer, why } : null
+  }
+  if (!exactly(value, CHOICE_KEYS) || !isIndex(value.answer) || !isIndex(value.picked)) return null
+  const choices = textsOf(value.choices, 4, RESULT_CHOICE_MAX)
+  if (choices?.length !== 4 || new Set(choices).size !== 4) return null
   return {
     question,
-    choices: choices as QuizResultQuestion['choices'],
+    choices: choices as ChoiceQuestion['choices'],
     answer: value.answer,
     picked: value.picked,
     why,
@@ -57,7 +133,7 @@ function resultQuestion(value: unknown): QuizResultQuestion | null {
 
 /**
  * A finished quiz's questions, as the browser sends them and the account stores them: 1 to RESULT_QUESTIONS_MAX, each
- * with four different choices and a pick. Null when any question doesn't check out.
+ * answered and, when the answer was written, marked. Null when any question doesn't check out.
  */
 export function parseResultQuestions(value: unknown): QuizResultQuestion[] | null {
   if (!Array.isArray(value) || value.length < 1 || value.length > RESULT_QUESTIONS_MAX) return null

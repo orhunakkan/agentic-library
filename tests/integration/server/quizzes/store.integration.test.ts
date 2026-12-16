@@ -39,6 +39,13 @@ const asked = (picked: 0 | 1 | 2 | 3, n = 1): QuizResultQuestion => ({
   why: 'Because the page says so.',
 })
 
+const written = {
+  given: 'An answer',
+  markedBy: 'reader' as const,
+  feedback: null,
+  why: 'Because the page says so.',
+}
+
 const result = (n: number, extra: Partial<NewQuizResult> = {}): NewQuizResult => ({
   id: idOf(n),
   chapter: 'on-love',
@@ -73,12 +80,25 @@ describe('saving a result', () => {
     expect(await findResult(db(), user.id, PROPHET, 'not-a-uuid')).toBeNull()
   })
 
-  it('answers the row it holds when the same id is saved again, so a retried save keeps one', async () => {
+  it('scores a mixed quiz a point a question, whatever its type', async () => {
+    const user = await newUser()
+    const questions: QuizResultQuestion[] = [
+      asked(0, 1),
+      { ...written, kind: 'blank', question: 'She lives at ____.', accepted: ['Hartfield'], right: true },
+      { ...written, kind: 'short', question: 'Why?', expected: 'To improve her.', points: ['Improve'], right: false },
+    ]
+    const row = await saved(user.id, PROPHET, result(1, { questions }))
+    expect(row).toMatchObject({ total: 3, correct: 2 })
+    expect(await listResults(db(), user.id, PROPHET)).toEqual([row])
+  })
+
+  it('updates the questions and score when the same id is saved again, keeping one row and its date', async () => {
     const user = await newUser()
     const first = await saved(user.id, PROPHET, result(1))
-    const again = await saved(user.id, PROPHET, result(1, { questions: [asked(1)] }))
-    expect(again).toEqual(first)
-    expect(await listResults(db(), user.id, PROPHET)).toHaveLength(1)
+    const questions = [asked(0, 1), asked(0, 2), asked(0, 3), asked(1, 4)]
+    const again = await saved(user.id, PROPHET, result(1, { questions, page: 1 }))
+    expect(again).toEqual({ ...first, questions, total: 4, correct: 3 })
+    expect(await listResults(db(), user.id, PROPHET)).toEqual([again])
   })
 
   it('answers taken for an id held by another reader or another book', async () => {

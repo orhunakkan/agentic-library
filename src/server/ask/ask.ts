@@ -5,6 +5,7 @@ import { toResponseInputItems } from 'openai/lib/responses/ResponseInputItems'
 import type { ListeningBasis } from '~/shared/audiobooks/listening-place'
 import type { BookContent } from '~/shared/content/schema'
 import { type AiChoice, type AiModelId, type AiProvider, providerOf } from '~/shared/lib/ai-models'
+import { isRightResult, rightAnswerOf } from '~/shared/quizzes/contract'
 import {
   compatibleClient,
   compatibleErrorCode,
@@ -266,8 +267,8 @@ async function missedIn(
   const result = await findResult(db, userId, book, resultId)
   if (!result) return null
   const missed = result.questions
-    .filter((q) => q.picked !== q.answer)
-    .map((q) => ({ question: q.question, rightAnswer: q.choices[q.answer], why: q.why }))
+    .filter((q) => !isRightResult(q))
+    .map((q) => ({ question: q.question, rightAnswer: rightAnswerOf(q), why: q.why }))
   const pageIndex = resultPageIndex(text, result)
   return missed.length && pageIndex !== null && pageIndex <= readerPage ? { missed, pageIndex } : null
 }

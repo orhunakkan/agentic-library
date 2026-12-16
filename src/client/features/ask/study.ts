@@ -4,6 +4,7 @@ import { type CardDraft, type QuizQuestion, type StudySpan, withoutMarkers } fro
 import type { ThreadQuestion, ThreadQuiz, ThreadStudy } from '~/shared/ask/thread'
 import type { PagePosition } from '~/shared/content/position'
 import { BACK_MAX } from '~/shared/flashcards/limits'
+import { rightAnswerOf } from '~/shared/quizzes/contract'
 
 const LETTERS = ['A', 'B', 'C', 'D'] as const
 export const letter = (index: number) => LETTERS[index] ?? '?'
@@ -32,7 +33,7 @@ export function studyHeading(study: ThreadStudy): MessageDescriptor {
 }
 
 /**
- * A quiz as it arrives, with no picks. `upTo` is the place it was asked from and `resultId` the id its result is saved
+ * A quiz as it arrives, with nothing answered. `upTo` is the place it was asked from and `resultId` the id its result is saved
  * under; `followUpOf` is the result of the quiz it follows up.
  */
 export function newQuiz(
@@ -43,7 +44,9 @@ export function newQuiz(
   return {
     kind: 'quiz',
     span,
-    questions: questions.map((q) => ({ ...q, picked: null })),
+    questions: questions.map((q) =>
+      q.kind ? { ...q, given: null, right: null, markedBy: null, feedback: null } : { ...q, picked: null },
+    ),
     ...(upTo ? { upTo } : {}),
     ...(resultId ? { resultId } : {}),
     ...(followUpOf ? { followUpOf } : {}),
@@ -53,23 +56,28 @@ export function newQuiz(
 export function pick<S extends ThreadStudy>(study: S, index: number, choice: number): S {
   if (study.kind !== 'quiz' || choice < 0 || choice > 3 || !Number.isInteger(choice)) return study
   const question = study.questions[index]
-  if (!question || question.picked !== null) return study
-  return { ...study, questions: study.questions.map((q, i) => (i === index ? { ...q, picked: choice } : q)) }
+  if (!question || question.kind || question.picked !== null) return study
+  const picked: ThreadQuestion = { ...question, picked: choice }
+  return { ...study, questions: study.questions.map((q, i) => (i === index ? picked : q)) }
 }
 
-const isRight = (q: ThreadQuestion) => q.picked === q.answer
+const isRight = (q: ThreadQuestion) => (q.kind ? q.right === true : q.picked === q.answer)
+
+/** Whether a question is finished: picked, or answered in words and marked. */
+export const isFinished = (q: ThreadQuestion) => (q.kind ? q.right !== null : q.picked !== null)
 
 export function score(study: ThreadStudy): { right: number; answered: number; total: number; done: boolean } {
   if (study.kind !== 'quiz') return { right: 0, answered: 0, total: 0, done: false }
-  const answered = study.questions.filter((q) => q.picked !== null).length
+  const answered = study.questions.filter(isFinished).length
   const total = study.questions.length
   return { right: study.questions.filter(isRight).length, answered, total, done: answered === total }
 }
 
-/** What the quiz says once a question is answered: right, or which choice was. */
+/** What the quiz says once a question is finished: right, or else the answer, but for a short question's, which is long. */
 export function verdict(q: ThreadQuestion): MessageDescriptor {
   if (isRight(q)) return msg`Right.`
-  const answer = letter(q.answer)
+  if (q.kind === 'short') return msg`Not quite.`
+  const answer = q.kind ? rightAnswerOf(q) : letter(q.answer)
   return msg`Not quite. The answer is ${answer}.`
 }
 
@@ -87,9 +95,15 @@ function cut(text: string, max: number): string {
   return `${(space > head.length * 0.6 ? head.slice(0, space) : head).trimEnd()}…`
 }
 
+/** An answer as a sentence, with one full stop whatever it ended with. */
+const sentence = (answer: string) => `${answer.replace(/[.!?]+$/, '')}.`
+
 export function cardFromQuestion(q: QuizQuestion): Pick<CardDraft, 'front' | 'back' | 'source'> {
-  const right = (q.choices[q.answer] ?? '').replace(/[.!?]+$/, '')
-  return { front: q.question, back: cut(`${right}. ${withoutMarkers(q.why)}`, BACK_MAX), source: q.source }
+  return {
+    front: q.question,
+    back: cut(`${sentence(rightAnswerOf(q))} ${withoutMarkers(q.why)}`, BACK_MAX),
+    source: q.source,
+  }
 }
 
 /**
@@ -98,10 +112,11 @@ export function cardFromQuestion(q: QuizQuestion): Pick<CardDraft, 'front' | 'ba
  */
 export function studyText(study: ThreadStudy): string {
   if (study.kind === 'quiz') {
-    const items = study.questions.map(
-      (q, i) =>
-        `${i + 1}. ${q.question}\n${q.choices.map((c, j) => `${letter(j)}) ${c}`).join('\n')}\nRight answer: ${letter(q.answer)}. Why: ${withoutMarkers(q.why)}`,
-    )
+    const items = study.questions.map((q, i) => {
+      const choices = q.kind ? '' : `${q.choices.map((c, j) => `${letter(j)}) ${c}`).join('\n')}\n`
+      const answer = sentence(q.kind ? rightAnswerOf(q) : letter(q.answer))
+      return `${i + 1}. ${q.question}\n${choices}Right answer: ${answer} Why: ${withoutMarkers(q.why)}`
+    })
     return `Quiz on ${where(study.span)}:\n\n${items.join('\n\n')}`
   }
   const items = study.cards.map((c, i) => `${i + 1}. ${c.front}\n${withoutMarkers(c.back)}`)

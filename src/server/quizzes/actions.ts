@@ -19,8 +19,11 @@ import {
   saveResult,
 } from './store.ts'
 
-/** A result at its longest: 10 questions of 500, 4 × 300 and 1,000 characters, at up to 4 bytes each, and more. */
-const MAX_BODY_BYTES = 128 * 1024
+/**
+ * A result at its longest: 10 short questions of 500, 400, 3 × 120, 500, 400 and 1,000 characters, at up to 4 bytes
+ * each, and more, as JSON escapes some characters.
+ */
+const MAX_BODY_BYTES = 192 * 1024
 
 const quizzes = signedInEndpoints<QuizResultsErrorCode>({ maxBytes: MAX_BODY_BYTES })
 const { fail } = quizzes

@@ -123,6 +123,53 @@ describe('a quiz or flashcards turn', () => {
     expect(parseThreadValue(stored(printed))?.turns[0]?.study).toBeDefined()
   })
 
+  const unanswered = { given: null, right: null, markedBy: null, feedback: null }
+  const { choices: _choices, answer: _answer, picked: _picked, ...shared } = question
+  const blank = { ...shared, kind: 'blank', question: 'She lives at ____.', accepted: ['Hartfield'], ...unanswered }
+  const short = { ...shared, kind: 'short', expected: 'To improve her.', points: ['Improve her'], ...unanswered }
+
+  it('round-trips written questions: unanswered, answered but not marked, and marked', () => {
+    const marked = { given: 'Hartfeild', right: true, markedBy: 'match', feedback: null }
+    const read = { given: 'To help', right: false, markedBy: 'model', feedback: 'Say how.' }
+    const questions = [
+      question,
+      blank,
+      { ...blank, ...marked },
+      short,
+      { ...short, given: 'To help' },
+      { ...short, ...read },
+      { ...short, ...read, right: true, markedBy: 'reader' },
+      { ...short, given: '', right: false, markedBy: 'reader' },
+    ]
+    const study = { kind: 'quiz', span: 'chapter', questions }
+    expect(parseThreadValue(stored(study))?.turns[0]?.study).toEqual(study)
+  })
+
+  it('drops a quiz with an unknown kind of question, or a written one that doesn’t check out', () => {
+    const bad = [
+      { ...question, kind: 'choice' },
+      { ...blank, kind: 'essay' },
+      { ...blank, question: 'No gap.' },
+      { ...blank, question: '____ and ____.' },
+      { ...blank, accepted: [] },
+      { ...blank, accepted: 'Hartfield' },
+      { ...blank, accepted: ['a', 'b', 'c', 'd', 'e'] },
+      { ...short, points: [] },
+      { ...short, points: ['a', 2] },
+      { ...short, expected: 5 },
+      { ...short, given: 5 },
+      { ...short, given: 'x', right: true },
+      { ...short, given: 'x', markedBy: 'model' },
+      { ...short, given: null, right: true, markedBy: 'model' },
+      { ...short, given: 'x', right: true, markedBy: 'teacher' },
+      { ...short, given: 'x', right: true, markedBy: 'model', feedback: 5 },
+    ]
+    for (const written of bad) {
+      const study = { kind: 'quiz', span: 'chapter', questions: [question, written] }
+      expect(parseThreadValue(stored(study))?.turns, JSON.stringify(written)).toEqual([])
+    }
+  })
+
   it('drops a turn whose study is malformed, and keeps the rest', () => {
     const before = { role: 'user', text: 'Quiz me.', citations: [], at: 4 }
     const bad = [

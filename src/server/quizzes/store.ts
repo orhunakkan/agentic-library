@@ -1,7 +1,7 @@
 import '@tanstack/react-start/server-only'
 import type { StudySpan } from '~/shared/ask/events'
 import type { PagePosition } from '~/shared/content/position'
-import { parseResultQuestions, type QuizResultQuestion } from '~/shared/quizzes/contract'
+import { isRightResult, parseResultQuestions, type QuizResultQuestion } from '~/shared/quizzes/contract'
 import { isUuid } from '../../shared/uuid.ts'
 import type { BookText } from '../ask/book-text.ts'
 import { pageIndexAt } from '../ask/context.ts'
@@ -70,23 +70,21 @@ export const positionOf = (row: Pick<NewQuizResult, 'chapter' | 'page'>): PagePo
 export const resultPageIndex = (text: BookText, row: Pick<NewQuizResult, 'chapter' | 'page'>) =>
   pageIndexAt(text, positionOf(row))
 
+const rowOf = (row: RawRow, scored: Pick<QuizResultRow, 'questions' | 'total' | 'correct'>): QuizResultRow => ({
+  id: row.id,
+  chapter: row.chapter,
+  page: row.page,
+  chapterIndex: row.chapter_index,
+  span: row.span,
+  followUpOf: row.follow_up_of,
+  createdAt: row.created_at,
+  ...scored,
+})
+
 /** A stored row as the stores answer it; null when its questions no longer read. */
 function toRow(row: RawRow): QuizResultRow | null {
   const questions = parseResultQuestions(row.questions)
-  return (
-    questions && {
-      id: row.id,
-      chapter: row.chapter,
-      page: row.page,
-      chapterIndex: row.chapter_index,
-      span: row.span,
-      questions,
-      followUpOf: row.follow_up_of,
-      total: row.total,
-      correct: row.correct,
-      createdAt: row.created_at,
-    }
-  )
+  return questions && rowOf(row, { questions, total: row.total, correct: row.correct })
 }
 
 /** The reader's results in a book, newest first; one whose questions no longer read is left out. */
@@ -109,9 +107,10 @@ export async function findResult(db: Db, userId: number, book: BookRef, id: stri
 /**
  * Keeps a finished quiz, under the reader's row lock, and counts its score. It answers the row, `'missing'` for a book
  * the reader doesn't have, or `'taken'` for an id that is another reader's or another book's. The same id saved again
- * in the same book answers the row it holds, so a save tried again keeps one. A `followUpOf` that isn't one of the
- * reader's results in this book is stored as null. After a new row, the reader's oldest past RESULTS_PER_BOOK in the
- * book, then past RESULTS_PER_USER in all, are deleted.
+ * in the same book updates that row's questions and score, as after the reader overrules a mark, and keeps its place
+ * and date, so a save tried again keeps one. A `followUpOf` that isn't one of the reader's results in this book is
+ * stored as null. After a new row, the reader's oldest past RESULTS_PER_BOOK in the book, then past RESULTS_PER_USER in
+ * all, are deleted.
  */
 export function saveResult(
   pool: Pool,
@@ -121,13 +120,20 @@ export function saveResult(
 ): Promise<QuizResultRow | 'missing' | 'taken'> {
   return pool.begin(async (tx) => {
     await tx`select 1 from users where id = ${userId} for update`
+    const { questions } = result
+    const score = { total: questions.length, correct: questions.filter(isRightResult).length }
     if (!(await ownsBook(tx, userId, book))) return 'missing' as const
     const [held] = await tx<(RawRow & { user_id: string; book_slug: string | null; user_book_id: string | null })[]>`
       select ${tx(COLUMNS)}, user_id, book_slug, user_book_id from quiz_results where id = ${result.id}`
     if (held) {
       const same =
         Number(held.user_id) === userId && held.book_slug === book.slug && held.user_book_id === book.userBookId
-      return (same && toRow(held)) || ('taken' as const)
+      if (!same) return 'taken' as const
+      await tx`
+        update quiz_results set questions = ${tx.json(questions as never)}, total = ${score.total},
+          correct = ${score.correct}
+        where id = ${held.id}`
+      return rowOf(held, { questions, ...score })
     }
     const followed =
       result.followUpOf && isUuid(result.followUpOf)
@@ -137,13 +143,12 @@ export function saveResult(
               where id = ${result.followUpOf} and user_id = ${userId} and ${onBook(tx, book)}`
           )[0]?.id ?? null)
         : null
-    const correct = result.questions.filter((q) => q.picked === q.answer).length
     const [created] = await tx<{ created_at: Date }[]>`
       insert into quiz_results (id, user_id, book_slug, user_book_id, chapter, page, chapter_index, span, total, correct,
         questions, follow_up_of)
       values (${result.id}, ${userId}, ${book.slug}, ${book.userBookId}, ${result.chapter}, ${result.page},
-        ${result.chapterIndex}, ${result.span}, ${result.questions.length}, ${correct},
-        ${tx.json(result.questions as never)}, ${followed})
+        ${result.chapterIndex}, ${result.span}, ${score.total}, ${score.correct},
+        ${tx.json(questions as never)}, ${followed})
       on conflict (id) do nothing
       returning created_at`
     /** Only another reader can have raced this one to the id: this reader's saves wait on the lock. */
@@ -156,8 +161,7 @@ export function saveResult(
       delete from quiz_results where id in (
         select id from quiz_results where user_id = ${userId}
         order by created_at desc, id offset ${RESULTS_PER_USER})`
-    const { questions } = result
-    return { ...result, followUpOf: followed, total: questions.length, correct, createdAt: created.created_at }
+    return { ...result, followUpOf: followed, ...score, createdAt: created.created_at }
   })
 }
 

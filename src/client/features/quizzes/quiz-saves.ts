@@ -20,12 +20,9 @@ export interface QuizResultToSave {
 export function resultToSave(quiz: ThreadQuiz): QuizResultToSave | null {
   if (quiz.saved || !quiz.upTo || !quiz.resultId) return null
   const questions = parseResultQuestions(
-    quiz.questions.map((q) => ({
-      question: q.question,
-      choices: q.choices,
-      answer: q.answer,
-      picked: q.picked,
-      why: withoutMarkers(q.why),
+    quiz.questions.map(({ citations: _citations, source: _source, ...question }) => ({
+      ...question,
+      why: withoutMarkers(question.why),
     })),
   )
   if (!questions) return null

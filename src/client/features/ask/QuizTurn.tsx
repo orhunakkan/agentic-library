@@ -2,7 +2,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { Check, X } from 'lucide-react'
 import { useState } from 'react'
 import { cn } from '~/client/lib/cn'
-import type { ThreadQuestion, ThreadStudy } from '~/shared/ask/thread'
+import type { ThreadChoice, ThreadStudy } from '~/shared/ask/thread'
 import { AnswerText } from './AnswerText'
 import { SaveCardButton, useCardSaves } from './SaveCardButton'
 import { cardFromQuestion, letter, score, scoreLine, studyHeading, verdict } from './study'
@@ -42,29 +42,31 @@ export function QuizTurn({
       <p className="text-[13.5px] font-medium text-r-muted" data-testid="quiz-heading">
         {t(studyHeading(study))}
       </p>
-      {study.questions.map((question, i) => (
-        <Question
-          // biome-ignore lint/suspicious/noArrayIndexKey: the questions never move; the index is the question's number
-          key={i}
-          n={i + 1}
-          question={question}
-          onPick={(choice) => {
-            onPick(i, choice)
-            setSaid(t(verdict({ ...question, picked: choice })))
-          }}
-          onNavigate={onNavigate}
-          save={
-            <SaveCardButton
-              state={saves.states[i] ?? { state: 'idle' }}
-              label={t`Save as flashcard`}
-              onSave={() => {
-                const { front, back, source } = cardFromQuestion(question)
-                void saves.save(i, { book: bookSlug, front, back, position: source.position, origin: 'quiz' })
-              }}
-            />
-          }
-        />
-      ))}
+      {study.questions.map((question, i) =>
+        question.kind ? null : (
+          <Question
+            // biome-ignore lint/suspicious/noArrayIndexKey: the questions never move; the index is the question's number
+            key={i}
+            n={i + 1}
+            question={question}
+            onPick={(choice) => {
+              onPick(i, choice)
+              setSaid(t(verdict({ ...question, picked: choice })))
+            }}
+            onNavigate={onNavigate}
+            save={
+              <SaveCardButton
+                state={saves.states[i] ?? { state: 'idle' }}
+                label={t`Save as flashcard`}
+                onSave={() => {
+                  const { front, back, source } = cardFromQuestion(question)
+                  void saves.save(i, { book: bookSlug, front, back, position: source.position, origin: 'quiz' })
+                }}
+              />
+            }
+          />
+        ),
+      )}
       {quizScore.done && (
         <div className="flex flex-wrap items-center gap-3 text-[14.5px]">
           <p className="font-medium" data-testid="quiz-score">
@@ -108,7 +110,7 @@ function Question({
   save,
 }: {
   n: number
-  question: ThreadQuestion
+  question: ThreadChoice
   onPick: (choice: number) => void
   onNavigate?: () => void
   save: React.ReactNode
