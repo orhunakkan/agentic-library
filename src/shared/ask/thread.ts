@@ -1,3 +1,4 @@
+import { parseListenHref } from '../audiobooks/listening-place.ts'
 import { type PagePosition, parsePosition } from '../content/position.ts'
 import { cutAtWord } from '../lib/cut-at-word.ts'
 import { isObject, isString } from '../lib/json-shape.ts'
@@ -58,11 +59,14 @@ export const THREAD_BYTES_MAX = 480 * 1024
 /** The longest title of a conversation, in characters. */
 export const THREAD_TITLE_MAX = 120
 
+/** A page of the reader, or a time in one of the reader's audiobooks: the only places an answer links to. */
+const isCited = (href: string) => href.startsWith('/read/') || parseListenHref(href) !== null
+
 function citation(rawCitation: unknown): ThreadCitation | null {
   if (!isObject(rawCitation)) return null
   if (
     !isString(rawCitation.pageHref) ||
-    !rawCitation.pageHref.startsWith('/read/') ||
+    !isCited(rawCitation.pageHref) ||
     !isString(rawCitation.label) ||
     !isString(rawCitation.citedText)
   )

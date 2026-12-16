@@ -1,6 +1,7 @@
 import '@tanstack/react-start/server-only'
 import type Anthropic from '@anthropic-ai/sdk'
 import type { StudySpan } from '~/shared/ask/events'
+import type { ListeningBasis } from '~/shared/audiobooks/listening-place'
 import type { PagePosition } from '~/shared/content/position'
 import { type HighlightView, inReadingOrder } from '~/shared/highlights/group'
 import { codePointCount } from '~/shared/lib/code-point-count'
@@ -443,6 +444,19 @@ export const TUTOR_PART = `The reader turned on tutor mode for this conversation
 - If they ask for the answer outright, or say they are stuck a second time, give it briefly, then ask one question to check they have it.
 - Keep each turn to a few sentences. Draw every question from the pages you were given, under the same rules as above: nothing after the reader's page.`
 
+const HEARD =
+  "The reader is listening to the audiobook. Where these instructions say the reader's page, read the moment they have reached."
+
+/**
+ * What the documents are to a listener, by how their place was found. It goes in the last message for the same reason
+ * as TUTOR_PART.
+ */
+const HEARD_PARTS: Record<ListeningBasis, string> = {
+  sentence: HEARD,
+  transcript: `${HEARD} The documents are an automatic transcript, in pages of two minutes, and may misspell names.`,
+  chapter: `${HEARD} The documents stop a little before that moment. If the question is about something said just now that they don't hold, say so.`,
+}
+
 /** A question the reader got wrong in the quiz a follow-up builds on. */
 export interface MissedQuestion {
   question: string
@@ -488,15 +502,20 @@ export interface AskMessagesInput {
   tutor?: boolean
   /** A quiz that follows up another: the questions missed in it, and where it was asked. */
   followUp?: { missed: readonly MissedQuestion[]; where: string } | null
+  /** Asked in the audiobook player: how the listener's place, which `where` names, was found. */
+  heard?: ListeningBasis | null
 }
 
 export function askMessages(input: AskMessagesInput): Anthropic.Beta.BetaMessageParam[] {
   const scope = input.wholeBook
     ? 'The documents above hold the whole book.'
     : "The documents above hold the book up to the reader's page, and no further."
-  const parts = [`The reader is on ${input.where}.`]
+  const { heard } = input
+  const parts = heard ? [`The reader is ${input.where}.`, HEARD_PARTS[heard]] : [`The reader is on ${input.where}.`]
   if (input.quote)
-    parts.push(`They selected this passage and are asking about it:\n<passage>\n${input.quote}\n</passage>`)
+    parts.push(
+      `They ${heard ? 'have just heard' : 'selected'} this passage and are asking about it:\n<passage>\n${input.quote}\n</passage>`,
+    )
   if (input.highlights?.length) parts.push(highlightsPart(input.highlights))
   if (input.action) parts.push(actionPart(input.action, input.wholeBook, input.scope ?? null, input.studyFormat))
   if (input.followUp) parts.push(followUpPart(input.followUp.missed, input.followUp.where))

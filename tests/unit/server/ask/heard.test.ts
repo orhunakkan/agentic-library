@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { type BookText, bookText } from '~/server/ask/book-text'
-import { textUpTo, transcriptText } from '~/server/ask/heard'
+import { justHeard, textUpTo, transcriptText } from '~/server/ask/heard'
 import type { TranscriptPiece } from '~/server/audiobooks/transcripts'
 import type { ChapterBook } from '~/shared/content/schema'
 import { bookPages } from '~/shared/highlights/page-text'
@@ -204,5 +204,24 @@ describe('transcriptText', () => {
     const words = ['海', 'は', '静か。'].map((text, i) => ({ text, startMs: i * 100, endMs: i * 100 + 90 }))
     const text = transcriptText({ ...audiobook, language: 'ja' }, [piece(1, words)], { episode: 1, ms: 1_000 })
     expect(text.pages[0]?.blocks).toEqual(['海は静か。'])
+  })
+})
+
+describe('justHeard', () => {
+  const textOf = (...pages: string[][]) =>
+    ({ kind: 'chapter', chapters: [], pages: pages.map((blocks) => ({ blocks })) }) as unknown as BookText
+
+  it('is all of a short text, across its pages', () => {
+    expect(justHeard(textOf(['It was quiet.'], ['The boats slept.', 'Nobody came.']), 'en')).toBe(
+      'It was quiet.\n\nThe boats slept.\n\nNobody came.',
+    )
+  })
+
+  it('starts at a sentence when there is more, or at a word when no sentence ends', () => {
+    const waves = Array.from({ length: 40 }, (_, i) => `Wave ${i} broke on the shore.`).join(' ')
+    expect(justHeard(textOf([waves]), 'en')).toMatch(/^Wave \d+ broke.*Wave 39 broke on the shore\.$/)
+    const runOn = justHeard(textOf([Array.from({ length: 400 }, (_, i) => `wave${i}`).join(' ')]), 'en')
+    expect(runOn).toMatch(/^wave\d+ .* wave399$/)
+    expect(runOn.length).toBeLessThanOrEqual(800)
   })
 })

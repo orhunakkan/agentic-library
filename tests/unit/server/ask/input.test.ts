@@ -4,6 +4,7 @@ import {
   HISTORY_CHARS_MAX,
   HISTORY_TURNS_MAX,
   parseAskInput,
+  parseListeningAsk,
   QUESTION_MAX,
   QUOTE_MAX,
 } from '~/server/ask/input'
@@ -222,5 +223,49 @@ describe('followUp', () => {
 
   it('refuses anything but a UUID', () => {
     for (const followUp of ['quiz-1', '', 7, null, {}]) expect(parseAskInput({ ...quiz, followUp })).toBeNull()
+  })
+})
+
+describe('parseListeningAsk', () => {
+  const heard = { episode: '3', positionMs: 240_500, question: 'Who is Marlow?', history: base.history }
+
+  it('accepts the place, the question and the conversation so far', () => {
+    expect(parseListeningAsk(heard)).toEqual({ ...heard, action: null, spoken: false, tutor: false })
+    const { history: _h, ...first } = heard
+    expect(parseListeningAsk({ ...first, question: ' Why? ' })).toMatchObject({ question: 'Why?', history: [] })
+    expect(parseListeningAsk({ ...heard, spoken: true, tutor: true })).toMatchObject({ spoken: true, tutor: true })
+  })
+
+  it('takes the requests of the player’s own buttons, without speech or tutoring', () => {
+    for (const action of ['explain', 'recap', 'summary']) {
+      expect(parseListeningAsk({ ...heard, action })).toMatchObject({ action })
+      expect(parseListeningAsk({ ...heard, action, spoken: true })).toBeNull()
+      expect(parseListeningAsk({ ...heard, action, tutor: true })).toBeNull()
+    }
+  })
+
+  it.each([
+    ['a quote', { quote: 'It was quiet.' }],
+    ['the whole book', { wholeBook: true }],
+    ['highlights', { highlights: true }],
+    ['a saved prompt', { prompt: '3f2b8c1e-5f0a-4b6e-9c7d-1a2b3c4d5e6f' }],
+    ['a quiz', { action: 'quiz' }],
+    ['flashcards', { action: 'flashcards' }],
+    ['a lookup', { action: 'define' }],
+    ['a page', { position: { chapter: 'one', page: 1 } }],
+    ['no question', { question: ' ' }],
+    ['a history too long', { history: Array(HISTORY_TURNS_MAX + 1).fill({ role: 'user', text: 'q' }) }],
+    ['an audio chapter that isn’t one', { episode: 'x1' }],
+    ['a number for the audio chapter', { episode: 3 }],
+    ['a time before the start', { positionMs: -1 }],
+    ['a time that isn’t whole', { positionMs: 1.5 }],
+    ['a spoken flag that isn’t true', { spoken: false }],
+  ])('refuses %s', (_, over) => {
+    expect(parseListeningAsk({ ...heard, ...over })).toBeNull()
+  })
+
+  it('refuses what isn’t an object', () => {
+    expect(parseListeningAsk(null)).toBeNull()
+    expect(parseListeningAsk([heard])).toBeNull()
   })
 })

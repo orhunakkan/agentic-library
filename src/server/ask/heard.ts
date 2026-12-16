@@ -80,6 +80,30 @@ function cutAtLetter(block: string, letters: number): string {
   return block.slice(0, end)
 }
 
+/** The most of what was just heard that is sent as the passage a question is about, in characters. */
+const PASSAGE_MAX = 800
+
+/** The last of the text up to a listener's place, from where a sentence starts: what "just now" means there. */
+export function justHeard(text: BookText, language: string): string {
+  const blocks: string[] = []
+  let length = 0
+  for (const block of text.pages.flatMap((page) => page.blocks).reverse()) {
+    blocks.unshift(block)
+    length += block.length
+    if (length >= PASSAGE_MAX) break
+  }
+  const heard = blocks.join('\n\n')
+  if (heard.length <= PASSAGE_MAX) return heard
+  const from = heard.length - PASSAGE_MAX
+  const sentence = sentenceSpans(heard, language).find(([start]) => start >= from)
+  if (sentence) return heard.slice(sentence[0]).trim()
+  /** One sentence longer than the passage, as where a transcript has no full stops: from its next word. */
+  return heard
+    .slice(from)
+    .replace(/^\S*\s/, '')
+    .trim()
+}
+
 /** An audiobook as its transcript is read: each chapter's title and window in its file. */
 export interface HeardAudiobook {
   id: string

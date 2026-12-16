@@ -2,7 +2,7 @@ import { isPromptId } from '~/shared/ask-prompts/prompts'
 import { type PagePosition, parsePosition } from '~/shared/content/position'
 import { cleanText } from '~/shared/import/blocks'
 import { codePointCount } from '~/shared/lib/code-point-count'
-import { isObject, isOneOf, only } from '~/shared/lib/json-shape'
+import { isInt, isObject, isOneOf, only } from '~/shared/lib/json-shape'
 import { isUuid } from '~/shared/uuid'
 
 export const QUESTION_MAX = 2_000
@@ -68,6 +68,45 @@ export function parseQuestionAndQuote(value: Record<string, unknown>): { questio
   const quote = typeof value.quote === 'string' ? clean(value.quote) : ''
   if (codePointCount(quote) > QUOTE_MAX) return null
   return { question, quote }
+}
+
+/** What the player's own buttons ask for: what was just said, and a recap or the chapter's summary up to there. */
+const LISTENING_ACTIONS = ['explain', 'recap', 'summary'] as const
+
+/** A question from the audiobook player, asked at a place in an audio chapter. */
+export interface ListeningAskInput extends Pick<AskInput, 'question' | 'history' | 'spoken' | 'tutor'> {
+  /** The audio chapter's position, as the player's episodes are named. */
+  episode: string
+  positionMs: number
+  action: (typeof LISTENING_ACTIONS)[number] | null
+}
+
+/**
+ * A question from the player. It takes no passage, as the server supplies the one just heard, and none of what belongs
+ * to a page of a text book: the whole-book switch, highlights, saved prompts, lookups and quizzes.
+ */
+export function parseListeningAsk(value: unknown): ListeningAskInput | null {
+  if (!isObject(value)) return null
+  if (!only(value, ['episode', 'positionMs', 'question', 'history', 'action', 'spoken', 'tutor'])) return null
+  const { episode, positionMs } = value
+  if (typeof episode !== 'string' || !/^\d{1,4}$/.test(episode)) return null
+  if (!isInt(positionMs, 0, Number.MAX_SAFE_INTEGER)) return null
+  const asked = parseQuestionAndQuote(value)
+  const history = parseHistory(value.history ?? [])
+  if (!asked || !history) return null
+  if (value.action !== undefined && !isOneOf(value.action, LISTENING_ACTIONS)) return null
+  const action = value.action ?? null
+  if (value.spoken !== undefined && (value.spoken !== true || action)) return null
+  if (value.tutor !== undefined && (value.tutor !== true || action)) return null
+  return {
+    episode,
+    positionMs,
+    question: asked.question,
+    history,
+    action,
+    spoken: value.spoken === true,
+    tutor: value.tutor === true,
+  }
 }
 
 export function parseAskInput(value: unknown): AskInput | null {

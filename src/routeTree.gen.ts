@@ -137,6 +137,7 @@ import { Route as DotwellKnownOauthProtectedResourceApiMcpRouteImport } from './
 import { Route as AccountBookmarksAudioIdRouteImport } from './routes/account/bookmarks/audio/$id'
 import { Route as AccountBookmarksAudioNewRouteImport } from './routes/account/bookmarks/audio/new'
 import { Route as AccountBooksIdIndexRouteImport } from './routes/account/books/$id/index'
+import { Route as AccountBooksIdAskRouteImport } from './routes/account/books/$id/ask'
 import { Route as AccountBooksIdCoverRouteImport } from './routes/account/books/$id/cover'
 import { Route as AccountBooksIdEpubRouteImport } from './routes/account/books/$id/epub'
 import { Route as AccountBooksIdFillDetailsRouteImport } from './routes/account/books/$id/fill-details'
@@ -833,6 +834,11 @@ const AccountBooksIdIndexRoute = AccountBooksIdIndexRouteImport.update({
   path: '/account/books/$id/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountBooksIdAskRoute = AccountBooksIdAskRouteImport.update({
+  id: '/account/books/$id/ask',
+  path: '/account/books/$id/ask',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AccountBooksIdCoverRoute = AccountBooksIdCoverRouteImport.update({
   id: '/account/books/$id/cover',
   path: '/account/books/$id/cover',
@@ -1231,6 +1237,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/oauth-protected-resource/api/mcp': typeof DotwellKnownOauthProtectedResourceApiMcpRoute
   '/account/bookmarks/audio/$id': typeof AccountBookmarksAudioIdRoute
   '/account/bookmarks/audio/new': typeof AccountBookmarksAudioNewRoute
+  '/account/books/$id/ask': typeof AccountBooksIdAskRoute
   '/account/books/$id/cover': typeof AccountBooksIdCoverRoute
   '/account/books/$id/epub': typeof AccountBooksIdEpubRoute
   '/account/books/$id/fill-details': typeof AccountBooksIdFillDetailsRoute
@@ -1411,6 +1418,7 @@ export interface FileRoutesByTo {
   '/.well-known/oauth-protected-resource/api/mcp': typeof DotwellKnownOauthProtectedResourceApiMcpRoute
   '/account/bookmarks/audio/$id': typeof AccountBookmarksAudioIdRoute
   '/account/bookmarks/audio/new': typeof AccountBookmarksAudioNewRoute
+  '/account/books/$id/ask': typeof AccountBooksIdAskRoute
   '/account/books/$id/cover': typeof AccountBooksIdCoverRoute
   '/account/books/$id/epub': typeof AccountBooksIdEpubRoute
   '/account/books/$id/fill-details': typeof AccountBooksIdFillDetailsRoute
@@ -1592,6 +1600,7 @@ export interface FileRoutesById {
   '/.well-known/oauth-protected-resource/api/mcp': typeof DotwellKnownOauthProtectedResourceApiMcpRoute
   '/account/bookmarks/audio/$id': typeof AccountBookmarksAudioIdRoute
   '/account/bookmarks/audio/new': typeof AccountBookmarksAudioNewRoute
+  '/account/books/$id/ask': typeof AccountBooksIdAskRoute
   '/account/books/$id/cover': typeof AccountBooksIdCoverRoute
   '/account/books/$id/epub': typeof AccountBooksIdEpubRoute
   '/account/books/$id/fill-details': typeof AccountBooksIdFillDetailsRoute
@@ -1774,6 +1783,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource/api/mcp'
     | '/account/bookmarks/audio/$id'
     | '/account/bookmarks/audio/new'
+    | '/account/books/$id/ask'
     | '/account/books/$id/cover'
     | '/account/books/$id/epub'
     | '/account/books/$id/fill-details'
@@ -1954,6 +1964,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource/api/mcp'
     | '/account/bookmarks/audio/$id'
     | '/account/bookmarks/audio/new'
+    | '/account/books/$id/ask'
     | '/account/books/$id/cover'
     | '/account/books/$id/epub'
     | '/account/books/$id/fill-details'
@@ -2134,6 +2145,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource/api/mcp'
     | '/account/bookmarks/audio/$id'
     | '/account/bookmarks/audio/new'
+    | '/account/books/$id/ask'
     | '/account/books/$id/cover'
     | '/account/books/$id/epub'
     | '/account/books/$id/fill-details'
@@ -2315,6 +2327,7 @@ export interface RootRouteChildren {
   DotwellKnownOauthProtectedResourceApiMcpRoute: typeof DotwellKnownOauthProtectedResourceApiMcpRoute
   AccountBookmarksAudioIdRoute: typeof AccountBookmarksAudioIdRoute
   AccountBookmarksAudioNewRoute: typeof AccountBookmarksAudioNewRoute
+  AccountBooksIdAskRoute: typeof AccountBooksIdAskRoute
   AccountBooksIdCoverRoute: typeof AccountBooksIdCoverRoute
   AccountBooksIdEpubRoute: typeof AccountBooksIdEpubRoute
   AccountBooksIdFillDetailsRoute: typeof AccountBooksIdFillDetailsRoute
@@ -3266,6 +3279,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountBooksIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account/books/$id/ask': {
+      id: '/account/books/$id/ask'
+      path: '/account/books/$id/ask'
+      fullPath: '/account/books/$id/ask'
+      preLoaderRoute: typeof AccountBooksIdAskRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/account/books/$id/cover': {
       id: '/account/books/$id/cover'
       path: '/account/books/$id/cover'
@@ -3750,6 +3770,7 @@ const rootRouteChildren: RootRouteChildren = {
     DotwellKnownOauthProtectedResourceApiMcpRoute,
   AccountBookmarksAudioIdRoute: AccountBookmarksAudioIdRoute,
   AccountBookmarksAudioNewRoute: AccountBookmarksAudioNewRoute,
+  AccountBooksIdAskRoute: AccountBooksIdAskRoute,
   AccountBooksIdCoverRoute: AccountBooksIdCoverRoute,
   AccountBooksIdEpubRoute: AccountBooksIdEpubRoute,
   AccountBooksIdFillDetailsRoute: AccountBooksIdFillDetailsRoute,

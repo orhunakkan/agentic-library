@@ -2,6 +2,7 @@ import '@tanstack/react-start/server-only'
 import type Anthropic from '@anthropic-ai/sdk'
 import type OpenAI from 'openai'
 import { toResponseInputItems } from 'openai/lib/responses/ResponseInputItems'
+import type { ListeningBasis } from '~/shared/audiobooks/listening-place'
 import type { BookContent } from '~/shared/content/schema'
 import { type AiChoice, type AiModelId, type AiProvider, providerOf } from '~/shared/lib/ai-models'
 import {
@@ -56,7 +57,7 @@ import { type AskErrorCode, type AskEvent, askErrorCode, encodeEvent, eventMappe
 import { readStudy, type StudyKind, type StudyRead } from './study-format.ts'
 import { parseStudyAnswer, readStudyJson, STUDY_SCHEMAS } from './study-json.ts'
 
-const MAX_BODY_BYTES = 128 * 1024
+export const MAX_BODY_BYTES = 128 * 1024
 const MAX_TOKENS = 16_000
 const OPENAI_TIMEOUT_MS = 10 * 60_000
 
@@ -281,8 +282,11 @@ export type AskJob = Omit<AnswerJob, 'signal' | 'send' | 'fetch'>
 
 export interface AskPrep {
   book: AskBook
-  input: AskInput
+  /** The question. Where the reader is comes as `pageIndex`, so its position isn't read. */
+  input: Omit<AskInput, 'position'>
   pageIndex: number
+  /** Asked in the audiobook player: the listener's place in words, and how it was found. */
+  heard?: { where: string; basis: ListeningBasis }
   ip: string | null
   /** Added to the question's `book.asked` audit detail. */
   detail: Record<string, unknown>
@@ -305,7 +309,7 @@ const REFUSAL_STATUS = {
 export async function prepareAsk(
   db: Pool,
   userId: number,
-  { book: { found, text, textBook }, input, pageIndex, ip, detail }: AskPrep,
+  { book: { found, text, textBook }, input, pageIndex, heard, ip, detail }: AskPrep,
 ): Promise<AskPrepRefusal | { refusal: null; job: AskJob }> {
   const prompt = input.prompt ? await findPrompt(db, userId, input.prompt) : null
   const model = await getAiModel(db, userId)
@@ -329,7 +333,8 @@ export async function prepareAsk(
   const studyKind: StudyKind | null = scope ? (input.action === 'quiz' ? 'quiz' : 'cards') : null
   const asked = {
     wholeBook: input.wholeBook,
-    where: describePosition(text, pageIndex),
+    where: heard?.where ?? describePosition(text, pageIndex),
+    heard: heard?.basis,
     question: prompt ? prompt.name : input.question,
     quote: input.quote,
     history: input.history,
@@ -361,6 +366,7 @@ export async function prepareAsk(
       action,
       ...(input.tutor ? { tutor: true } : {}),
       ...(input.followUp ? { followUp: input.followUp } : {}),
+      ...(heard ? { listening: heard.basis } : {}),
       ...detail,
     },
   })
@@ -389,6 +395,17 @@ export async function prepareAsk(
   }
 }
 
+/** Streams the answer to a question that is ready, or says why it was refused. */
+export function preparedResponse(
+  request: Request,
+  prepared: Awaited<ReturnType<typeof prepareAsk>>,
+  options: AskOptions,
+): Response {
+  if (prepared.refusal === 'limit') return refuse(429, 'limit', { retryAt: prepared.retryAt.toISOString() })
+  if (prepared.refusal !== null) return refuse(REFUSAL_STATUS[prepared.refusal], prepared.refusal)
+  return answerResponse(request, { ...prepared.job, fetch: options.fetch })
+}
+
 export const handleAsk = (request: Request, slug: string, options: AskOptions = {}) =>
   asks.post(
     request,
@@ -401,9 +418,7 @@ export const handleAsk = (request: Request, slug: string, options: AskOptions = 
         ip: requestIp(request),
         detail: input.spoken ? { spoken: true } : {},
       })
-      if (prepared.refusal === 'limit') return refuse(429, 'limit', { retryAt: prepared.retryAt.toISOString() })
-      if (prepared.refusal !== null) return refuse(REFUSAL_STATUS[prepared.refusal], prepared.refusal)
-      return answerResponse(request, { ...prepared.job, fetch: options.fetch })
+      return preparedResponse(request, prepared, options)
     },
   )
 

@@ -1,5 +1,11 @@
 import '@tanstack/react-start/server-only'
-import { estimatePlace, type ListeningAt, type ListeningBasis, placeClock } from '~/shared/audiobooks/listening-place'
+import {
+  estimatePlace,
+  type ListeningAskState,
+  type ListeningAt,
+  type ListeningBasis,
+  placeClock,
+} from '~/shared/audiobooks/listening-place'
 import type { PairChapterMap } from '~/shared/content/private-book'
 import type { BookPage } from '~/shared/highlights/page-text'
 import { privateBookSlug } from '../../shared/content/book-slug.ts'
@@ -8,6 +14,7 @@ import { type AudiobookChapterRow, audiobookChapters } from '../audiobooks/store
 import { transcriptView, transcriptWords } from '../audiobooks/transcripts.ts'
 import { openBook } from '../books/book.ts'
 import type { Db } from '../db.ts'
+import { signedInRead } from '../signed-in.ts'
 import { type AskBook, type AskTextBook, openAskBook } from './ask.ts'
 import { textUpTo, transcriptText } from './heard.ts'
 
@@ -151,4 +158,23 @@ export async function listeningPlace(
   return transcript?.state === 'waiting'
     ? { problem: 'transcribing', done: transcript.done, pieces: transcript.pieces }
     : { problem: 'no_text' }
+}
+
+/**
+ * Whether Ask can answer at a place in the reader's audiobook, and what from, for the player to say before anything is
+ * asked. None of the text is sent.
+ */
+export function listeningAskState(
+  request: Request,
+  { id, episode, positionMs }: { id: string; episode: string; positionMs: number },
+): Promise<ListeningAskState> {
+  return signedInRead(request, 'listening place', async ({ session, db }): Promise<ListeningAskState> => {
+    const place = await listeningPlace(db, session.userId, id, { episode, positionMs })
+    if ('basis' in place) {
+      const { basis, conversation, language } = place
+      return { state: 'ready', basis, conversation, language }
+    }
+    if (place.problem === 'transcribing') return { state: 'transcribing', done: place.done, pieces: place.pieces }
+    return { state: place.problem === 'not_found' ? 'unavailable' : place.problem }
+  })
 }

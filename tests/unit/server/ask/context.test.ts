@@ -627,6 +627,46 @@ describe('askMessages in tutor mode', () => {
   })
 })
 
+describe('askMessages for a listener', () => {
+  const input = {
+    context: built(pride, at('chapter-4', 2)),
+    wholeBook: false,
+    where: '12:34 into audio chapter 5, “The Storm”',
+    question: 'What was just said?',
+    quote: 'It was quiet.',
+    history: [{ role: 'user' as const, text: 'Who is Jane?' }],
+  }
+  const HEARD =
+    "The reader is listening to the audiobook. Where these instructions say the reader's page, read the moment they have reached."
+
+  it.each([
+    ['sentence', HEARD],
+    [
+      'transcript',
+      `${HEARD} The documents are an automatic transcript, in pages of two minutes, and may misspell names.`,
+    ],
+    [
+      'chapter',
+      `${HEARD} The documents stop a little before that moment. If the question is about something said just now that they don't hold, say so.`,
+    ],
+  ] as const)('says in the last message what the documents are, at a place found by %s', (basis, part) => {
+    const text = lastMessageText(askMessages({ ...input, heard: basis }))
+    expect(text.startsWith(`The reader is 12:34 into audio chapter 5, “The Storm”.\n\n${part}\n\n`)).toBe(true)
+  })
+
+  it('calls the passage what was just heard, as the reader selected nothing', () => {
+    const text = lastMessageText(askMessages({ ...input, heard: 'sentence', action: 'explain' }))
+    expect(text).toContain('They have just heard this passage and are asking about it:\n<passage>\nIt was quiet.')
+    expect(text).not.toContain('They selected')
+  })
+
+  it('leaves the first message and the earlier turns, which are cached, as they are', () => {
+    const heard = askMessages({ ...input, heard: 'transcript' })
+    expect(heard.slice(0, -1)).toEqual(askMessages(input).slice(0, -1))
+    expect(SYSTEM_PROMPT).not.toContain('audiobook')
+  })
+})
+
 function sized(kind: 'chapter' | 'paged', chapters: number[][]): BookText {
   const text: BookText = { kind, chapters: [], pages: [] }
   for (const [c, pages] of chapters.entries()) {

@@ -62,6 +62,19 @@ describe('parseThreadValue', () => {
     expect(mixed).toEqual({ v: 1, wholeBook: false, turns: [turn(0), turn(1)] })
   })
 
+  it('keeps a link to a place in an audiobook, and drops any other link outside the reader', () => {
+    const page = '/account/books/3f2b8c1e-5f0a-4b6e-9c7d-1a2b3c4d5e6f'
+    const cited = (pageHref: string) => ({ pageHref, label: 'Ch. 3 · 4:00', citedText: 'x' })
+    const good = [cited('/read/b/one'), cited(`${page}?listen=3&at=240`)]
+    const bad = [page, `${page}?status=saved`, `${page}?listen=3&at=240#x`, '/account/books/x?listen=3&at=240']
+    const parsed = parseThreadValue({
+      v: 1,
+      wholeBook: false,
+      turns: [{ ...turn(1), citations: [...good, ...bad.map(cited)] }],
+    })
+    expect(parsed?.turns[0]?.citations).toEqual(good)
+  })
+
   it('reads tutor mode when true, and as off otherwise', () => {
     expect(parseThreadValue({ v: 1, wholeBook: false, tutor: true, turns: [turn(0)] })).toEqual({
       v: 1,

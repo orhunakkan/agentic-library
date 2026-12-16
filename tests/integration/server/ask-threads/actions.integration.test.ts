@@ -139,11 +139,11 @@ describe('POST /account/ask-threads/<book>', () => {
     expect(await raw`select turn_count from ask_threads`).toEqual([{ turn_count: 2 }])
   })
 
-  it('answers not_found for another reader’s private book, an audiobook, and a book there is no such', async () => {
+  it('answers not_found for another reader’s private books, and a book there is no such', async () => {
     const owner = await signedIn()
-    const { user, cookie } = await signedIn()
+    const { cookie } = await signedIn()
     const theirs = privateBookSlug(await readyEbook(raw, owner.user.id))
-    const audio = privateBookSlug(await readyAudiobook(raw, user.id))
+    const audio = privateBookSlug(await readyAudiobook(raw, owner.user.id))
     for (const book of [theirs, audio, 'no-such-book']) {
       for (const body of [{ action: 'list' }, { action: 'save', id: idOf(1), thread: threadOf() }]) {
         expect(await answer(await threads(cookie, book, body)), `${book} ${body.action}`).toEqual([
@@ -160,6 +160,21 @@ describe('POST /account/ask-threads/<book>', () => {
     expect((await threads(cookie, book, { action: 'save', id: idOf(1), thread: threadOf() })).status).toBe(200)
     const [, list] = await answer(await threads(cookie, book, { action: 'list' }))
     expect(list.threads).toHaveLength(1)
+  })
+
+  it('keeps, lists and deletes a conversation about an audiobook, with its links to the player', async () => {
+    const { user, cookie } = await signedIn()
+    const bookId = await readyAudiobook(raw, user.id)
+    const book = privateBookSlug(bookId)
+    const cited = { pageHref: `/account/books/${bookId}?listen=1&at=0`, label: 'Ch. 1 · 0:00', citedText: 'x' }
+    const thread = { v: 1, wholeBook: false, turns: [turn(0), { ...turn(1), citations: [cited] }] }
+    expect((await threads(cookie, book, { action: 'save', id: idOf(1), thread })).status).toBe(200)
+    expect(await answer(await threads(cookie, book, { action: 'open', id: idOf(1) }))).toMatchObject([200, { thread }])
+    expect(await answer(await threads(cookie, book, { action: 'list' }))).toMatchObject([
+      200,
+      { threads: [{ id: idOf(1) }] },
+    ])
+    expect(await answer(await threads(cookie, book, { action: 'delete', id: idOf(1) }))).toEqual([200, { deleted: 1 }])
   })
 
   it('refuses to save while keeping is off, the default for a new account, so nothing is stored', async () => {

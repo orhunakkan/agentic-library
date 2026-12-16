@@ -4,6 +4,7 @@ import { getRequest } from '@tanstack/react-start/server'
 import { parseActivityFilter } from '~/shared/activity/filter'
 import type { ArticlesState } from '~/shared/articles/contract'
 import type { AskPromptsState } from '~/shared/ask-prompts/prompts'
+import type { ListeningAskState } from '~/shared/audiobooks/listening-place'
 import type { OverlayState } from '~/shared/audiobooks/overlay'
 import type { JournalSummaryState } from '~/shared/book-journal/contract'
 import { isBookSlug, privateBookSlug, refFor } from '~/shared/content/book-slug'
@@ -23,7 +24,7 @@ import type { RepoFolderState, ReposState, RepoViewState } from '~/shared/github
 import { parseHighlightFilter } from '~/shared/highlights/filter'
 import { localeName } from '~/shared/i18n/locales'
 import type { KoreaderState } from '~/shared/koreader/source'
-import { isObject } from '~/shared/lib/json-shape'
+import { isInt, isObject } from '~/shared/lib/json-shape'
 import { costOf } from '~/shared/lib/speech-models'
 import { type LibraryHit, MAX_LIBRARY_QUERY } from '~/shared/library-search/query'
 import type { QueueState } from '~/shared/listen-queue/contract'
@@ -45,6 +46,7 @@ import { usersPage } from './admin/actions.ts'
 import { getEndpoint } from './ai-endpoint/store.ts'
 import { getKeyStatuses, PROVIDERS } from './api-keys.ts'
 import { articlesState, myArticlesState } from './articles/actions.ts'
+import { listeningAskState } from './ask/listening.ts'
 import { type AskSetup, askSetup } from './ask/setup.ts'
 import { askPromptsState } from './ask-prompts/actions.ts'
 import { audiobooksOn } from './audiobooks/files.ts'
@@ -509,6 +511,15 @@ const overlayInput = (data: { book: string; chapter?: number; episode?: string }
 export const getOverlayClips = createServerFn({ method: 'GET' })
   .validator(overlayInput)
   .handler(({ data }): Promise<OverlayState> => overlayClipsState(getRequest(), data.book, data.of))
+
+/** Whether Ask can answer at a place in the reader's audiobook, for the player. */
+export const getListeningAsk = createServerFn({ method: 'GET' })
+  .validator((data: { id: string; episode: string; positionMs: number }) => {
+    if (typeof data?.id !== 'string' || typeof data.episode !== 'string' || !isInt(data.positionMs, 0, 2 ** 31))
+      throw new Error('Invalid place')
+    return { id: data.id, episode: data.episode, positionMs: data.positionMs }
+  })
+  .handler(({ data }): Promise<ListeningAskState> => listeningAskState(getRequest(), data))
 
 export const getKeyVoices = createServerFn({ method: 'GET' })
   .validator(bookInput)

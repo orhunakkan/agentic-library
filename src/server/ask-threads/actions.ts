@@ -8,7 +8,7 @@ import {
 } from '~/shared/ask/thread-contract'
 import { recordEvent } from '../audit.ts'
 import { requestIp } from '../auth.ts'
-import { openTextBook } from '../books/book.ts'
+import { openBook } from '../books/book.ts'
 import { type Gate, signedInEndpoints } from '../signed-in.ts'
 import {
   deleteAllThreads,
@@ -40,9 +40,9 @@ const toSummary = (row: ThreadSummaryRow): AskThreadSummary => ({
   updatedAt: row.updatedAt.toISOString(),
 })
 
-/** The book, when the reader can open it to ask about: a catalogue book or their own, with text. */
+/** The book, when the reader can open it: a catalogue book or their own, an audiobook asked about in the player too. */
 async function askedBook({ session, db }: Gate, slug: string) {
-  return (await openTextBook(db, session.userId, slug)) ?? fail(404, 'not_found')
+  return (await openBook(db, session.userId, slug)) ?? fail(404, 'not_found')
 }
 
 /**
