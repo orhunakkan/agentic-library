@@ -4,6 +4,7 @@ import { parseAuthorization, type TokenScope } from './access-tokens/input.ts'
 import { findAccessToken, type TokenUser } from './access-tokens/store.ts'
 import { getConfig } from './config.ts'
 import { type Db, getDb, isDatabaseConfigured } from './db.ts'
+import { findAppToken } from './oauth/store.ts'
 import { logError } from './redact.ts'
 import { noteRequestUser } from './request-context.ts'
 import { clientIp, hashToken, isSameOrigin, isWellFormedToken } from './security.ts'
@@ -103,14 +104,27 @@ export async function signedInCaller(request: Request, signedOut: () => Response
 }
 
 /** The access token lookup for each request. Two processes: safe, as a request reaches one process. */
-const tokenLookups = new WeakMap<Request, Promise<TokenUser | null>>()
+const tokenLookups = new WeakMap<Request, Promise<BearerUser | null>>()
 
-function tokenForRequest(request: Request, token: string): Promise<TokenUser | null> {
+/** Who a bearer token acts for: an access token's owner, or the reader who connected the app. */
+type BearerUser = Omit<TokenUser, 'tokenId'> & { tokenId: string | null; appId: string | null }
+
+/** Looks a token up by its hash, as the kind it says it is. */
+async function bearerUser(kind: 'bearer' | 'app', tokenHash: Buffer): Promise<BearerUser | null> {
+  if (kind === 'app') {
+    const user = await findAppToken(getDb(), tokenHash)
+    return user && { ...user, tokenId: null }
+  }
+  const user = await findAccessToken(getDb(), tokenHash)
+  return user && { ...user, appId: null }
+}
+
+function tokenForRequest(request: Request, kind: 'bearer' | 'app', token: string): Promise<BearerUser | null> {
   let lookup = tokenLookups.get(request)
   if (!lookup) {
     lookup = !isDatabaseConfigured()
       ? Promise.resolve(null)
-      : findAccessToken(getDb(), hashToken(token)).catch((error) => {
+      : bearerUser(kind, hashToken(token)).catch((error) => {
           logError('access token lookup', error)
           return null
         })
@@ -121,7 +135,15 @@ function tokenForRequest(request: Request, token: string): Promise<TokenUser | n
 
 /** A caller the API let in: by the cookie (no scope, it reaches everything) or by a token, with that token's scope. */
 export type ApiCaller =
-  | { ok: true; session: SessionUser; via: 'cookie' | 'token'; tokenId: string | null; scope: TokenScope | null }
+  | {
+      ok: true
+      session: SessionUser
+      via: 'cookie' | 'token'
+      tokenId: string | null
+      /** The connected app whose token it is, when it isn't an access token. */
+      appId: string | null
+      scope: TokenScope | null
+    }
   | { ok: false; response: Response }
 
 function challenged(response: Response, invalidToken: boolean): Response {
@@ -129,7 +151,12 @@ function challenged(response: Response, invalidToken: boolean): Response {
   return response
 }
 
-export async function apiCaller(request: Request, signedOut: () => Response): Promise<ApiCaller> {
+/**
+ * Who is calling an API endpoint. `apps` says the endpoint takes connected apps' tokens too and has checked the
+ * `Origin` for itself, as the MCP server does; anywhere else an app's token is no good, and a token from another site's
+ * page is refused.
+ */
+export async function apiCaller(request: Request, signedOut: () => Response, apps = false): Promise<ApiCaller> {
   const auth = parseAuthorization(request.headers.get('authorization'))
   const appOrigin = getConfig().appOrigin
   if (auth.kind === 'none') {
@@ -137,17 +164,17 @@ export async function apiCaller(request: Request, signedOut: () => Response): Pr
       return { ok: false, response: forbidden() }
     const session = await sessionForRequest(request)
     return session
-      ? { ok: true, session, via: 'cookie', tokenId: null, scope: null }
+      ? { ok: true, session, via: 'cookie', tokenId: null, appId: null, scope: null }
       : { ok: false, response: challenged(signedOut(), false) }
   }
   const origin = request.headers.get('origin')
-  if (origin !== null && origin !== appOrigin) return { ok: false, response: forbidden() }
+  if (!apps && origin !== null && origin !== appOrigin) return { ok: false, response: forbidden() }
   if (auth.kind === 'invalid') return { ok: false, response: challenged(signedOut(), auth.bearer) }
-  const user = await tokenForRequest(request, auth.token)
+  const user = auth.kind === 'app' && !apps ? null : await tokenForRequest(request, auth.kind, auth.token)
   if (!user) return { ok: false, response: challenged(signedOut(), true) }
-  const { tokenId, scope, ...session } = user
+  const { tokenId, appId, scope, ...session } = user
   noteRequestUser(session.userId)
-  return { ok: true, session, via: 'token', tokenId, scope }
+  return { ok: true, session, via: 'token', tokenId, appId, scope }
 }
 
 export function handleMe(request: Request): Promise<Response> {

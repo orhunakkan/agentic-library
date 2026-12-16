@@ -65,6 +65,8 @@ export const AUDIT_EVENTS = [
   'token.revoked',
   'opds_key.created',
   'opds_key.revoked',
+  'connected_app.added',
+  'connected_app.removed',
   'repo.added',
   'repo.refreshed',
   'repo.removed',

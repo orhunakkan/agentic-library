@@ -20,6 +20,13 @@ describe('redact', () => {
     expect(redact('{"Authorization":"Basic YWRhOmZvbGlvX2VrX2s="}')).toBe('{"Authorization":"Basic [redacted]"}')
   })
 
+  it('masks a connected app’s code, access token and refresh token', () => {
+    for (const kind of ['oc', 'oa', 'or'])
+      expect(redact(`bad token folio_${kind}_${'k'.repeat(43)}, for ada`)).toBe(
+        `bad token folio_${kind}_[redacted], for ada`,
+      )
+  })
+
   it('masks a webhook’s signing secret', () => {
     expect(redact(`bad secret whsec_${'a+/9'.repeat(10)}=, for ada`)).toBe('bad secret whsec_[redacted], for ada')
   })

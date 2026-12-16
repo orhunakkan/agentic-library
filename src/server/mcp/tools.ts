@@ -201,7 +201,7 @@ const canOpen = async ({ db, userId }: McpReader, book: string) => (await openBo
  * write, so an agent that may not never sees them. Each request gets its own, so nothing is kept between calls.
  */
 export function folioServer(reader: McpReader): McpServer {
-  const { db, userId, tokenId, ip } = reader
+  const { db, userId, tokenId, appId, ip } = reader
   /**
    * The tools never change while a server runs, so it says so: the SDK otherwise offers tool-list notifications, and
    * a 2026-07-28 `subscriptions/listen` for them would hold its stream open with nothing ever to send.
@@ -355,6 +355,7 @@ export function folioServer(reader: McpReader): McpServer {
             signal: ctx.mcpReq.signal,
             ip,
             tokenId,
+            appId,
             fetch: reader.fetch,
           }),
         )

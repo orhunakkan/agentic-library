@@ -200,9 +200,11 @@ describe('e-reader keys', () => {
     const kindle = await made(ada.id, 'Boox')
     await made(bob.id)
     const ended = await endUserAccess(db(), ada.id, { via: 'password change', ip: '198.51.100.9' })
-    expect(ended).toEqual({ sessionsEnded: 0, tokensEnded: 0, opdsKeysEnded: 2 })
+    expect(ended).toEqual({ sessionsEnded: 0, tokensEnded: 0, opdsKeysEnded: 2, appsEnded: 0 })
     expect(endedDetail(ended)).toEqual({ sessionsEnded: 0, opdsKeysEnded: 2 })
-    expect(endedDetail({ sessionsEnded: 1, tokensEnded: 0, opdsKeysEnded: 0 })).toEqual({ sessionsEnded: 1 })
+    expect(endedDetail({ sessionsEnded: 1, tokensEnded: 0, opdsKeysEnded: 0, appsEnded: 0 })).toEqual({
+      sessionsEnded: 1,
+    })
     expect(await findOpdsKey(db(), hashToken(kobo.key))).toBeNull()
     expect((await events('opds_key.revoked')).sort((a, b) => String(a.name).localeCompare(String(b.name)))).toEqual([
       { id: kindle.row.id, name: 'Boox', via: 'password change' },

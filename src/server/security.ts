@@ -21,6 +21,17 @@ export function isWellFormedAccessToken(value: string | undefined | null): value
   return typeof value === 'string' && /^folio_at_[A-Za-z0-9_-]{43}$/.test(value)
 }
 
+/** A connected app's tokens, each kind with its own prefix, so one is never taken for another. */
+const OAUTH_PREFIX = { code: 'folio_oc_', access: 'folio_oa_', refresh: 'folio_or_' } as const
+
+export function newOauthToken(kind: keyof typeof OAUTH_PREFIX): string {
+  return `${OAUTH_PREFIX[kind]}${randomBytes(32).toString('base64url')}`
+}
+
+export function isWellFormedAppToken(value: string | undefined | null): value is string {
+  return typeof value === 'string' && /^folio_oa_[A-Za-z0-9_-]{43}$/.test(value)
+}
+
 /** A key for an e-reader app to sign in to the OPDS catalogue with, as the password of HTTP Basic. */
 export function newOpdsKey(): string {
   return `folio_ek_${randomBytes(32).toString('base64url')}`

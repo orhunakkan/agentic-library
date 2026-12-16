@@ -48,6 +48,8 @@ import { Route as KoreaderHealthcheckRouteImport } from './routes/koreader/healt
 import { Route as LibraryIndexRouteImport } from './routes/library/index'
 import { Route as MailEventsRouteImport } from './routes/mail/events'
 import { Route as MailInRouteImport } from './routes/mail/in'
+import { Route as OauthRevokeRouteImport } from './routes/oauth/revoke'
+import { Route as OauthTokenRouteImport } from './routes/oauth/token'
 import { Route as OfflineFileRouteImport } from './routes/offline/$file'
 import { Route as OgSplatRouteImport } from './routes/og/$'
 import { Route as OidcCallbackRouteImport } from './routes/oidc/callback'
@@ -375,6 +377,16 @@ const MailEventsRoute = MailEventsRouteImport.update({
 const MailInRoute = MailInRouteImport.update({
   id: '/mail/in',
   path: '/mail/in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OauthRevokeRoute = OauthRevokeRouteImport.update({
+  id: '/oauth/revoke',
+  path: '/oauth/revoke',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OauthTokenRoute = OauthTokenRouteImport.update({
+  id: '/oauth/token',
+  path: '/oauth/token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OfflineFileRoute = OfflineFileRouteImport.update({
@@ -1102,6 +1114,8 @@ export interface FileRoutesByFullPath {
   '/koreader/healthcheck': typeof KoreaderHealthcheckRoute
   '/mail/events': typeof MailEventsRoute
   '/mail/in': typeof MailInRoute
+  '/oauth/revoke': typeof OauthRevokeRoute
+  '/oauth/token': typeof OauthTokenRoute
   '/offline/$file': typeof OfflineFileRoute
   '/og/$': typeof OgSplatRoute
   '/oidc/callback': typeof OidcCallbackRoute
@@ -1276,6 +1290,8 @@ export interface FileRoutesByTo {
   '/koreader/healthcheck': typeof KoreaderHealthcheckRoute
   '/mail/events': typeof MailEventsRoute
   '/mail/in': typeof MailInRoute
+  '/oauth/revoke': typeof OauthRevokeRoute
+  '/oauth/token': typeof OauthTokenRoute
   '/offline/$file': typeof OfflineFileRoute
   '/og/$': typeof OgSplatRoute
   '/oidc/callback': typeof OidcCallbackRoute
@@ -1451,6 +1467,8 @@ export interface FileRoutesById {
   '/koreader/healthcheck': typeof KoreaderHealthcheckRoute
   '/mail/events': typeof MailEventsRoute
   '/mail/in': typeof MailInRoute
+  '/oauth/revoke': typeof OauthRevokeRoute
+  '/oauth/token': typeof OauthTokenRoute
   '/offline/$file': typeof OfflineFileRoute
   '/og/$': typeof OgSplatRoute
   '/oidc/callback': typeof OidcCallbackRoute
@@ -1627,6 +1645,8 @@ export interface FileRouteTypes {
     | '/koreader/healthcheck'
     | '/mail/events'
     | '/mail/in'
+    | '/oauth/revoke'
+    | '/oauth/token'
     | '/offline/$file'
     | '/og/$'
     | '/oidc/callback'
@@ -1801,6 +1821,8 @@ export interface FileRouteTypes {
     | '/koreader/healthcheck'
     | '/mail/events'
     | '/mail/in'
+    | '/oauth/revoke'
+    | '/oauth/token'
     | '/offline/$file'
     | '/og/$'
     | '/oidc/callback'
@@ -1975,6 +1997,8 @@ export interface FileRouteTypes {
     | '/koreader/healthcheck'
     | '/mail/events'
     | '/mail/in'
+    | '/oauth/revoke'
+    | '/oauth/token'
     | '/offline/$file'
     | '/og/$'
     | '/oidc/callback'
@@ -2150,6 +2174,8 @@ export interface RootRouteChildren {
   KoreaderHealthcheckRoute: typeof KoreaderHealthcheckRoute
   MailEventsRoute: typeof MailEventsRoute
   MailInRoute: typeof MailInRoute
+  OauthRevokeRoute: typeof OauthRevokeRoute
+  OauthTokenRoute: typeof OauthTokenRoute
   OfflineFileRoute: typeof OfflineFileRoute
   OgSplatRoute: typeof OgSplatRoute
   OidcCallbackRoute: typeof OidcCallbackRoute
@@ -2560,6 +2586,20 @@ declare module '@tanstack/react-router' {
       path: '/mail/in'
       fullPath: '/mail/in'
       preLoaderRoute: typeof MailInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oauth/revoke': {
+      id: '/oauth/revoke'
+      path: '/oauth/revoke'
+      fullPath: '/oauth/revoke'
+      preLoaderRoute: typeof OauthRevokeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oauth/token': {
+      id: '/oauth/token'
+      path: '/oauth/token'
+      fullPath: '/oauth/token'
+      preLoaderRoute: typeof OauthTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/offline/$file': {
@@ -3534,6 +3574,8 @@ const rootRouteChildren: RootRouteChildren = {
   KoreaderHealthcheckRoute: KoreaderHealthcheckRoute,
   MailEventsRoute: MailEventsRoute,
   MailInRoute: MailInRoute,
+  OauthRevokeRoute: OauthRevokeRoute,
+  OauthTokenRoute: OauthTokenRoute,
   OfflineFileRoute: OfflineFileRoute,
   OgSplatRoute: OgSplatRoute,
   OidcCallbackRoute: OidcCallbackRoute,

@@ -3,6 +3,7 @@ import { MAX_ACCESS_TOKENS } from '../../shared/access-tokens/limits.ts'
 import { recordEvent } from '../audit.ts'
 import type { Db, Pool } from '../db.ts'
 import { dropHandoffs } from '../handoffs.ts'
+import { endUserApps } from '../oauth/store.ts'
 import { endOpdsKeys } from '../opds/keys.ts'
 import { deleteUserSessions, SESSION_IDLE, type SessionUser } from '../sessions.ts'
 import type { Role } from '../users.ts'
@@ -146,6 +147,8 @@ export interface AccessEnded {
   sessionsEnded: number
   tokensEnded: number
   opdsKeysEnded: number
+  /** Connected apps. */
+  appsEnded: number
 }
 
 export async function endUserAccess(
@@ -159,19 +162,22 @@ export async function endUserAccess(
   /** And a sign-in with the old password, still waiting for its two-step code. */
   await dropHandoffs(db, userId, 'sign-in-code')
   const opdsKeysEnded = await endOpdsKeys(db, userId, { via, ip })
-  return { sessionsEnded, tokensEnded: tokens.length, opdsKeysEnded }
+  const appsEnded = await endUserApps(db, userId, { via, ip })
+  return { sessionsEnded, tokensEnded: tokens.length, opdsKeysEnded, appsEnded }
 }
 
-/** What ended, for an audit event's detail: the sessions always, the tokens and e-reader keys when any did. */
-export function endedDetail({ sessionsEnded, tokensEnded, opdsKeysEnded }: AccessEnded): {
+/** What ended, for an audit event's detail: the sessions always, the tokens, e-reader keys and connected apps when any did. */
+export function endedDetail({ sessionsEnded, tokensEnded, opdsKeysEnded, appsEnded }: AccessEnded): {
   sessionsEnded: number
   tokensEnded?: number
   opdsKeysEnded?: number
+  appsEnded?: number
 } {
   return {
     sessionsEnded,
     ...(tokensEnded > 0 ? { tokensEnded } : {}),
     ...(opdsKeysEnded > 0 ? { opdsKeysEnded } : {}),
+    ...(appsEnded > 0 ? { appsEnded } : {}),
   }
 }
 

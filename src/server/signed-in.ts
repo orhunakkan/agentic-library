@@ -41,16 +41,19 @@ export interface Gate {
   db: Pool
   via: 'cookie' | 'token'
   tokenId: string | null
+  /** The connected app calling, or null for any other caller. */
+  appId: string | null
   /** The token's scope, or null for the cookie. */
   scope: TokenScope | null
 }
 
-function gateFor(session: SessionUser, via: Gate['via'], tokenId: string | null, scope: TokenScope | null): Gate {
+function gateFor({ session, via, tokenId, appId, scope }: Omit<Gate, 'db'>): Gate {
   let db: Pool | undefined
   return {
     session,
     via,
     tokenId,
+    appId,
     scope,
     get db() {
       db ??= getDb()
@@ -58,6 +61,10 @@ function gateFor(session: SessionUser, via: Gate['via'], tokenId: string | null,
     },
   }
 }
+
+/** The gate's facts for a reader signed in by the cookie, which names no token and reaches everything. */
+const byCookie = (session: SessionUser) =>
+  ({ session, via: 'cookie', tokenId: null, appId: null, scope: null }) as const
 
 export interface HandlerSpec<B extends Body, P, I> {
   log: string
@@ -69,11 +76,12 @@ export interface HandlerSpec<B extends Body, P, I> {
 
 /**
  * A group of endpoints. Cookie groups are same-origin and take the session cookie alone. API groups also take a
- * bearer token, and name the scope a token needs: a token whose scope doesn't cover it is refused by the gate.
+ * bearer token, and name the scope a token needs: a token whose scope doesn't cover it is refused by the gate. One with
+ * `apps` takes a connected app's token as well, and has to check the `Origin` itself.
  */
 export type Group<C extends string> = { maxBytes: number; codes?: Codes<C> } & (
-  | { via?: 'cookie'; scope?: never }
-  | { via: 'api'; scope: TokenScope }
+  | { via?: 'cookie'; scope?: never; apps?: never }
+  | { via: 'api'; scope: TokenScope; apps?: boolean }
 )
 
 /** The gate's refusal of a token whose scope doesn't cover the group's, as RFC 6750 says. */
@@ -112,9 +120,9 @@ export function signedInEndpoints<C extends string, E extends ErrorAnswer = { er
   async function caller(request: Request, signedOut: () => Response): Promise<ApiCaller> {
     if (group.via !== 'api') {
       const who = await signedInCaller(request, signedOut)
-      return who.ok ? { ...who, via: 'cookie', tokenId: null, scope: null } : who
+      return who.ok ? { ok: true, ...byCookie(who.session) } : who
     }
-    const who = await apiCaller(request, signedOut)
+    const who = await apiCaller(request, signedOut, group.apps)
     if (who.ok && who.scope !== null && !scopeCovers(who.scope, group.scope))
       return { ok: false, response: insufficientScope(group.scope) }
     return who
@@ -145,7 +153,7 @@ export function signedInEndpoints<C extends string, E extends ErrorAnswer = { er
     const who = await caller(request, signedOut)
     if (!who.ok) return who.response
     try {
-      const gate = gateFor(who.session, who.via, who.tokenId, who.scope)
+      const gate = gateFor(who)
       const pre = spec.before ? await spec.before(gate) : (undefined as P)
       if (pre instanceof Response) return pre
       const body = await readBody(request, spec.body ?? { json: group.maxBytes })
@@ -197,7 +205,7 @@ export async function signedInForm<R = never>(
   if (!who.ok) return who.response
   let form: FormData | null = null
   try {
-    const gate = gateFor(who.session, 'cookie', null, null)
+    const gate = gateFor(byCookie(who.session))
     const refused = spec.before?.(gate)
     if (refused) return refused
     form = await readForm(request, spec.maxBytes ?? MAX_FORM_BYTES)
@@ -221,7 +229,7 @@ export async function signedInRead<R, S = { state: 'signed_out' }, U = { state: 
   try {
     const session = await sessionForRequest(request)
     if (!session) return signedOut
-    return await work(gateFor(session, 'cookie', null, null))
+    return await work(gateFor(byCookie(session)))
   } catch (error) {
     logError(log, error)
     return unavailable

@@ -69,6 +69,8 @@ export interface AgentQuestion {
   ip: string | null
   /** The access token that asked, recorded in the audit. */
   tokenId: string | null
+  /** The connected app that asked, when it wasn't a token of the reader's own making. */
+  appId: string | null
   fetch?: typeof fetch
 }
 
@@ -110,7 +112,7 @@ export async function askForAgent(db: Pool, userId: number, ask: AgentQuestion):
     input,
     pageIndex,
     ip: ask.ip,
-    detail: { via: 'mcp', tokenId: ask.tokenId },
+    detail: { via: 'mcp', tokenId: ask.tokenId, appId: ask.appId },
   })
   if (prepared.refusal !== null) return { ok: false, ...prepared }
 

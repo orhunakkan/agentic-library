@@ -8,7 +8,7 @@ import {
   networkOf,
   newSessionToken,
 } from '~/server/security'
-import { DEFAULT_AFTER_SIGN_IN, safeNext } from '~/shared/lib/safe-next'
+import { DEFAULT_AFTER_SIGN_IN, MAX_NEXT_LENGTH, safeNext } from '~/shared/lib/safe-next'
 
 describe('session tokens', () => {
   it('are 32 random bytes in base64url', () => {
@@ -37,6 +37,11 @@ describe('safeNext', () => {
     expect(safeNext('/library/jane-austen?q=x#top')).toBe('/library/jane-austen?q=x#top')
   })
 
+  it('keeps a whole consent address, the longest there is', () => {
+    const longest = `/oauth/authorize?state=${'s'.repeat(MAX_NEXT_LENGTH)}`.slice(0, MAX_NEXT_LENGTH)
+    expect(safeNext(longest)).toBe(longest)
+  })
+
   it('ignores anything that could leave the site', () => {
     for (const next of [
       '//evil.example',
@@ -54,7 +59,7 @@ describe('safeNext', () => {
       null,
       undefined,
       42,
-      `/${'a'.repeat(1001)}`,
+      `/${'a'.repeat(MAX_NEXT_LENGTH)}`,
     ])
       expect(safeNext(next), String(next)).toBe(DEFAULT_AFTER_SIGN_IN)
   })

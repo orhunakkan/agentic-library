@@ -99,6 +99,15 @@ describe('GET /account/export', () => {
       { name: 'ada-mark e-reader', createdAt: expect.any(String), lastUsedAt: '2026-12-01T09:00:00.000Z' },
     ])
     expect(text).not.toContain(Buffer.alloc(32, ada.userId % 256).toString('hex'))
+    expect(data.connectedApps).toEqual([
+      {
+        name: 'ada-mark app',
+        client: 'https://claude.ai/oauth/mcp-oauth-client-metadata',
+        scope: 'write',
+        connectedAt: '2026-12-16T09:00:00.000Z',
+        lastUsedAt: '2026-12-16T10:00:00.000Z',
+      },
+    ])
     expect(data.identities).toEqual([
       {
         issuer: 'https://id.example.org',

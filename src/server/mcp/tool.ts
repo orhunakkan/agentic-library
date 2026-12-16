@@ -20,6 +20,8 @@ export interface McpReader {
   scope: TokenScope
   /** The access token the request came with, recorded with each question. */
   tokenId: string | null
+  /** The connected app the request came from, recorded the same way; null for an access token. */
+  appId: string | null
   ip: string | null
   /** Stands in for the provider's API in tests. */
   fetch?: typeof fetch

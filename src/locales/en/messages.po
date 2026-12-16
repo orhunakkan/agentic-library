@@ -2875,6 +2875,21 @@ msgstr "Connect to the internet to download it."
 msgid "Connect your authenticator app"
 msgstr "Connect your authenticator app"
 
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event group"
+msgid "connected_app."
+msgstr "connected_app."
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "connected_app.added"
+msgstr "connected_app.added"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "connected_app.removed"
+msgstr "connected_app.removed"
+
 #: src/client/features/book-details/PrivateBookPage.tsx
 #: src/client/features/reader/Contents.tsx
 #: src/client/features/reader/Reader.tsx

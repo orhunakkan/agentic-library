@@ -5,6 +5,7 @@ const BEARER = /(authorization["']?\s*[:=]\s*["']?bearer\s+)[^\s"',}]+/gi
 const BASIC = /(authorization["']?\s*[:=]\s*["']?basic\s+)[^\s"',}]+/gi
 const TOKEN = /(\btoken=)[^&\s"'#]+/gi
 const ACCESS_TOKEN = /folio_at_[A-Za-z0-9_-]+/g
+const APP_TOKEN = /folio_o([acr])_[A-Za-z0-9_-]+/g
 const OPDS_KEY = /folio_ek_[A-Za-z0-9_-]+/g
 const WEBHOOK_SECRET = /whsec_[A-Za-z0-9+/]+=*/g
 const GOOGLE_KEY = /\bAIza[A-Za-z0-9_-]{20,}/g
@@ -19,6 +20,7 @@ export function redact(text: string): string {
     .replace(BASIC, '$1[redacted]')
     .replace(TOKEN, '$1[redacted]')
     .replace(ACCESS_TOKEN, 'folio_at_[redacted]')
+    .replace(APP_TOKEN, 'folio_o$1_[redacted]')
     .replace(OPDS_KEY, 'folio_ek_[redacted]')
     .replace(WEBHOOK_SECRET, 'whsec_[redacted]')
     .replace(GOOGLE_KEY, 'AIza[redacted]')

@@ -2875,6 +2875,21 @@ msgstr ""
 msgid "Connect your authenticator app"
 msgstr ""
 
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event group"
+msgid "connected_app."
+msgstr ""
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "connected_app.added"
+msgstr ""
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "connected_app.removed"
+msgstr ""
+
 #: src/client/features/book-details/PrivateBookPage.tsx
 #: src/client/features/reader/Contents.tsx
 #: src/client/features/reader/Reader.tsx

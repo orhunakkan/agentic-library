@@ -1,7 +1,7 @@
 import '@tanstack/react-start/server-only'
 import { createHash } from 'node:crypto'
 import * as client from 'openid-client'
-import { DEFAULT_AFTER_SIGN_IN } from '../../shared/lib/safe-next.ts'
+import { DEFAULT_AFTER_SIGN_IN, MAX_NEXT_LENGTH } from '../../shared/lib/safe-next.ts'
 import { recordEvent } from '../audit.ts'
 import type { Db, Pool } from '../db.ts'
 import type { Role } from '../users.ts'
@@ -11,7 +11,6 @@ export type StateIntent = 'sign-in' | 'link' | 'confirm'
 
 /** How long the provider has to send the reader back. */
 const STATE_TTL_SECONDS = 600
-const MAX_NEXT = 1000
 
 const hashState = (state: string): Buffer => createHash('sha256').update(state).digest()
 
@@ -34,7 +33,7 @@ export async function makeState(
     nonce: client.randomNonce(),
     codeVerifier: client.randomPKCECodeVerifier(),
   }
-  const kept = next.length > MAX_NEXT ? DEFAULT_AFTER_SIGN_IN : next
+  const kept = next.length > MAX_NEXT_LENGTH ? DEFAULT_AFTER_SIGN_IN : next
   await sweepStates(db)
   await db`
     insert into oidc_states (state_hash, intent, user_id, code_verifier, nonce, next, ip, expires_at)

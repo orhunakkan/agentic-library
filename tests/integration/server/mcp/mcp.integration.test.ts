@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { afterAll, beforeAll, describe, expect } from 'vitest'
+import { afterAll, beforeAll, describe, expect, vi } from 'vitest'
 import { handleBook, handleBooks } from '~/server/api/v1/books'
 import { handleCards } from '~/server/api/v1/cards'
 import { handleHighlights } from '~/server/api/v1/highlights'
@@ -24,6 +24,7 @@ import { anthropicKey, anthropicStub } from '../../../stubs/anthropic-stub'
 import { apiReader, get, origin, read } from '../../../support/server/api'
 import { readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
+import { connectedApp } from '../../../support/server/oauth'
 import { fillPace } from '../../../support/server/pace'
 import { queuedEvents, webhookFor } from '../../../support/server/webhooks'
 
@@ -570,10 +571,48 @@ describe('the MCP server at /api/mcp', () => {
     }
   })
 
-  it('answers 403 to a request from another site’s page, even with a good token', async () => {
+  it('answers Claude’s pages and Folio’s own, with no CORS header, and any token’s request with no Origin', async () => {
+    const { user, token } = await apiReader()
+    const { accessToken } = await connectedApp(user.id)
+    for (const from of ['https://claude.ai', 'https://claude.com', origin, null])
+      for (const bearer of [token, accessToken]) {
+        const headers = { authorization: `Bearer ${bearer}`, ...(from === null ? {} : { origin: from }) }
+        const response = await post(INITIALIZE, headers)
+        expect(response.status, String(from)).toBe(200)
+        expect(response.headers.get('access-control-allow-origin')).toBeNull()
+      }
+  })
+
+  it('answers 403 to any other Origin, with a token or without, and logs which, cut short', async () => {
     const { token } = await apiReader()
-    const response = await post(INITIALIZE, { authorization: `Bearer ${token}`, origin: 'https://evil.example' })
-    expect(response.status).toBe(403)
+    const warnings = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    for (const from of ['https://evil.example', 'null', 'https://claude.ai.evil.example', 'http://claude.ai'])
+      for (const headers of [{ authorization: `Bearer ${token}` }, {}] as Record<string, string>[])
+        expect((await post(INITIALIZE, { ...headers, origin: from })).status, from).toBe(403)
+    expect(warnings.mock.calls[0]?.[0]).toBe('[mcp origin refused] origin="https://evil.example"')
+    await post(INITIALIZE, { origin: `https://${'a'.repeat(500)}.example` })
+    expect(warnings.mock.calls.at(-1)?.[0]).toBe(`[mcp origin refused] origin="https://${'a'.repeat(192)}"`)
+  })
+
+  it('leaves the rest of the API as strict as it was about the Origin', async () => {
+    const { token } = await apiReader()
+    const request = get('/api/v1/books', { bearer: token })
+    request.headers.set('origin', 'https://claude.ai')
+    expect((await handleBooks(request)).status).toBe(403)
+  })
+
+  it('gives a connected app the tools its scope allows, and names the app with the questions it asks', async () => {
+    const { user } = await apiReader()
+    const reading = await connectedApp(user.id)
+    const tools = async (token: string) => (await (await connect(token)).listTools()).tools.map((tool) => tool.name)
+    expect((await tools(reading.accessToken)).sort()).toEqual([...LIST_TOOLS].sort())
+    expect(await tools((await connectedApp(user.id, { scope: 'write' })).accessToken)).toContain('save_highlight')
+    await saveKey(getDb(), user.id, 'anthropic', anthropicKey())
+    await placeAt(user.id, 'chapter-3', 2)
+    await call(await connect(reading.accessToken), 'ask_book', { book: 'pride-and-prejudice', question: 'Why?' })
+    const [asked] = await raw<{ detail: Record<string, unknown> }[]>`
+      select detail from audit_events where event = 'book.asked' and user_id = ${user.id}`
+    expect(asked?.detail).toMatchObject({ via: 'mcp', appId: reading.id, tokenId: null })
   })
 
   it('answers 429 with Retry-After once the reader is over the API’s pacing, each request counting', async () => {

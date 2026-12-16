@@ -144,6 +144,7 @@ const SEAMS: Seam[] = [
       'src/server/signup/actions.ts': 'sign-up',
       'src/server/oidc/flow.ts': 'starting single sign-on, posted signed out',
       'src/server/totp/sign-in.ts': 'a two-step code, posted signed out',
+      'src/server/oauth/token.ts': 'a connected app’s token requests, which no cookie signs in',
     },
   },
   {

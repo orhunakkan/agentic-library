@@ -68,6 +68,9 @@ const rows = (): AccountRows => ({
     },
   ],
   opdsKeys: [{ name: 'Kobo Libra', createdAt: at(7), lastUsedAt: at(8) }],
+  connectedApps: [
+    { name: 'Claude', clientId: 'https://claude.ai/client', scope: 'read', connectedAt: at(7), lastUsedAt: null },
+  ],
   githubRepos: [
     { owner: 'addyosmani', name: 'agent-skills', ref: null, addedAt: at(7), openedAt: at(8), goneAt: null },
   ],
@@ -538,6 +541,7 @@ describe('toAccountExport', () => {
       'identities',
       'accessTokens',
       'opdsKeys',
+      'connectedApps',
       'githubRepos',
       'repoHighlights',
       'readerSettings',
@@ -644,6 +648,15 @@ describe('toAccountExport', () => {
     })
     expect(out.opdsKeys).toEqual([
       { name: 'Kobo Libra', createdAt: at(7).toISOString(), lastUsedAt: at(8).toISOString() },
+    ])
+    expect(out.connectedApps).toEqual([
+      {
+        name: 'Claude',
+        client: 'https://claude.ai/client',
+        scope: 'read',
+        connectedAt: at(7).toISOString(),
+        lastUsedAt: null,
+      },
     ])
     expect(out.githubRepos).toEqual([
       {
@@ -1204,6 +1217,7 @@ describe('toAccountExport', () => {
         identities: [],
         accessTokens: [],
         opdsKeys: [],
+        connectedApps: [],
         githubRepos: [],
         repoHighlights: [],
         readerSettings: null,

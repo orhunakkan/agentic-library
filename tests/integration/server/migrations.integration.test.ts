@@ -55,6 +55,7 @@ describe('migrations', () => {
       'book_reads',
       'book_status',
       'bookmarks',
+      'connected_apps',
       'daily_review_picks',
       'email_tokens',
       'feed_items',
@@ -77,6 +78,7 @@ describe('migrations', () => {
       'note_page_texts',
       'note_pages',
       'notes',
+      'oauth_tokens',
       'oidc_states',
       'opds_keys',
       'outbound_turns',
@@ -967,6 +969,33 @@ describe('migrations', () => {
     ).toEqual([
       { summary: null, summary_model: null, suggested_shelves: [], summary_state: null, summary_leased_until: null },
     ])
+  })
+
+  it('keep connected apps and their tokens, a code alone with its challenge, and take longer single sign-on returns', async () => {
+    await migrateBefore('0087')
+    const userId = await newMember('connector')
+    const state = (hash: number, next: string) => sql`
+      insert into oidc_states (state_hash, intent, code_verifier, nonce, next, expires_at)
+      values (${Buffer.alloc(32, hash)}, 'sign-in', 'v', 'n', ${next}, now())`
+    await state(1, `/${'a'.repeat(999)}`)
+    await migrate({ url: databaseUrl })
+    await state(2, `/${'a'.repeat(3999)}`)
+    await expect(state(3, `/${'a'.repeat(4000)}`)).rejects.toThrow(/oidc_states_next_check/)
+
+    const [app] = await sql<{ id: string }[]>`
+      insert into connected_apps (user_id, client_id, name, scope)
+      values (${userId}, 'https://claude.ai/client', 'Claude', 'read') returning id`
+    const token = (hash: number, kind: string, challenge: string | null, redirect: string | null) => sql`
+      insert into oauth_tokens (token_hash, app_id, kind, code_challenge, redirect_uri, expires_at)
+      values (${Buffer.alloc(32, hash)}, ${app?.id ?? ''}, ${kind}, ${challenge}, ${redirect}, now())`
+    await token(1, 'code', 'c', 'https://claude.ai/back')
+    await token(2, 'access', null, null)
+    await expect(token(3, 'code', null, null)).rejects.toThrow(/check/)
+    await expect(token(3, 'refresh', 'c', 'https://claude.ai/back')).rejects.toThrow(/check/)
+    await expect(token(3, 'session', null, null)).rejects.toThrow(/check/)
+    await expect(sql`update connected_apps set scope = 'admin'`).rejects.toThrow(/check/)
+    await sql`delete from users where id = ${userId}`
+    expect(await sql`select 1 from oauth_tokens`).toHaveLength(0)
   })
 
   it('roll a failing file back completely', async () => {

@@ -5,6 +5,7 @@ import { getEndpoint } from '../ai-endpoint/store.ts'
 import type { Db } from '../db.ts'
 import { koreaderPlaceOf } from '../koreader/files.ts'
 import { mailAddressText } from '../mail-in/address.ts'
+import { listApps } from '../oauth/store.ts'
 import { identitiesOf } from '../oidc/store.ts'
 import { listOpdsKeys } from '../opds/keys.ts'
 import { starsOfRow } from '../ratings/store.ts'
@@ -69,6 +70,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     identities,
     accessTokens,
     opdsKeys,
+    connectedApps,
     githubRepos,
     repoHighlights,
     settings,
@@ -149,6 +151,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
         and coalesce(last_used_at, created_at) > now() - ${SESSION_IDLE}::interval
       order by created_at, id`,
     listOpdsKeys(db, userId),
+    listApps(db, userId),
     db<
       {
         owner: string
@@ -655,6 +658,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       userAgent: accessToken.user_agent,
     })),
     opdsKeys: opdsKeys.map(({ name, createdAt, lastUsedAt }) => ({ name, createdAt, lastUsedAt })),
+    connectedApps,
     githubRepos: githubRepos.map((repo) => ({
       owner: repo.owner,
       name: repo.name,

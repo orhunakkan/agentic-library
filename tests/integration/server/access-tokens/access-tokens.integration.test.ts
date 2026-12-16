@@ -773,6 +773,7 @@ describe('every place that ends sessions ends tokens', () => {
       sessionsEnded: 1,
       tokensEnded: 0,
       opdsKeysEnded: 0,
+      appsEnded: 0,
     })
     expect(await sessionForRequest(req('/account', { cookie: keep.cookie }))).not.toBeNull()
   })

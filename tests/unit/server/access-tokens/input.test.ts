@@ -51,6 +51,13 @@ describe('parseAuthorization', () => {
       expect(parseAuthorization(`${scheme} ${TOKEN}`)).toEqual({ kind: 'bearer', token: TOKEN })
   })
 
+  it('tells a connected app’s token apart, and takes neither of its other two', () => {
+    const app = `folio_oa_${'a'.repeat(43)}`
+    expect(parseAuthorization(`Bearer ${app}`)).toEqual({ kind: 'app', token: app })
+    for (const other of [`folio_or_${'a'.repeat(43)}`, `folio_oc_${'a'.repeat(43)}`])
+      expect(parseAuthorization(`Bearer ${other}`)).toEqual({ kind: 'invalid', bearer: true })
+  })
+
   it('refuses a Bearer header without a usable token, saying it was a bearer one', () => {
     for (const value of [
       'Bearer',

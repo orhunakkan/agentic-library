@@ -1,6 +1,6 @@
 import { isInt, isObject, only } from '../../shared/lib/json-shape.ts'
 import { isUuid } from '../../shared/uuid.ts'
-import { isWellFormedAccessToken } from '../security.ts'
+import { isWellFormedAccessToken, isWellFormedAppToken } from '../security.ts'
 
 export const TOKEN_NAME_MAX = 60
 export const DEFAULT_TOKEN_NAME = 'Access token'
@@ -19,12 +19,17 @@ export function scopeCovers(held: TokenScope, needed: TokenScope): boolean {
   return held === 'write' || needed === 'read'
 }
 
-export type Authorization = { kind: 'none' } | { kind: 'bearer'; token: string } | { kind: 'invalid'; bearer: boolean }
+/** What an `Authorization` header holds: a reader's access token (`bearer`), a connected app's (`app`), or neither. */
+export type Authorization =
+  | { kind: 'none' }
+  | { kind: 'bearer' | 'app'; token: string }
+  | { kind: 'invalid'; bearer: boolean }
 
 export function parseAuthorization(value: string | null): Authorization {
   if (value === null) return { kind: 'none' }
   const match = /^bearer ([^\s,]+)$/i.exec(value)
   if (match && isWellFormedAccessToken(match[1])) return { kind: 'bearer', token: match[1] }
+  if (match && isWellFormedAppToken(match[1])) return { kind: 'app', token: match[1] }
   return { kind: 'invalid', bearer: /^bearer(\s|$)/i.test(value) }
 }
 

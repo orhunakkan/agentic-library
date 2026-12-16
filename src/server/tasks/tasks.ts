@@ -11,6 +11,7 @@ import { indexMissing } from '../library-search/index.ts'
 import { sweepAttempts } from '../login-attempts.ts'
 import { sweepAllMailItems } from '../mail-in/receive.ts'
 import { watchTasks } from '../metrics.ts'
+import { sweepApps } from '../oauth/store.ts'
 import { sweepStates } from '../oidc/store.ts'
 import { sweepOpdsKeys } from '../opds/keys.ts'
 import { sweepPaceEvents } from '../pace.ts'
@@ -45,6 +46,7 @@ const SWEEPS: Record<string, (db: Db) => Promise<unknown>> = {
   sessions: sweepSessions,
   'access tokens': sweepAccessTokens,
   'e-reader keys': sweepOpdsKeys,
+  'connected apps': sweepApps,
   'activity older than a year': sweepAuditEvents,
   'emailed files': sweepAllMailItems,
   'sign-up links': sweepSignupTokens,

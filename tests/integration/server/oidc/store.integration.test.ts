@@ -13,6 +13,7 @@ import {
   unlinkIdentity,
 } from '~/server/oidc/store'
 import { createUser } from '~/server/users'
+import { MAX_NEXT_LENGTH } from '~/shared/lib/safe-next'
 import { it, raw } from '../../../support/server/db-test'
 
 afterAll(() => closeDb())
@@ -84,8 +85,13 @@ describe('states', () => {
   })
 
   it('send an over-long next to the default page', async () => {
-    const made = await makeState(getDb(), { intent: 'sign-in', userId: null, next: `/${'a'.repeat(1000)}`, ip: null })
-    expect((await takeState(getDb(), made.state, null))?.next).toBe('/library')
+    const back = async (next: string) => {
+      const made = await makeState(getDb(), { intent: 'sign-in', userId: null, next, ip: null })
+      return (await takeState(getDb(), made.state, null))?.next
+    }
+    const longest = `/${'a'.repeat(MAX_NEXT_LENGTH - 1)}`
+    expect(await back(longest)).toBe(longest)
+    expect(await back(`${longest}a`)).toBe('/library')
   })
 
   it('are counted per IP since a time, for the rate limit', async () => {

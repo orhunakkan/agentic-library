@@ -7,6 +7,7 @@ import { resolveSpeechModel } from '../../shared/lib/speech-models.ts'
 import type { WebhookView } from '../../shared/webhooks/contract.ts'
 import type { TokenScope } from '../access-tokens/input.ts'
 import { describeDevice } from '../device.ts'
+import type { ConnectedAppRow } from '../oauth/store.ts'
 import type { TwoStepState } from '../totp/store.ts'
 
 export const USER_TABLES: Record<string, string | null> = {
@@ -20,6 +21,7 @@ export const USER_TABLES: Record<string, string | null> = {
   totp_recovery_codes: 'twoStep',
   access_tokens: 'accessTokens',
   opds_keys: 'opdsKeys',
+  connected_apps: 'connectedApps',
   github_repos: 'githubRepos',
   repo_highlights: 'repoHighlights',
   passkey_challenges: null,
@@ -139,6 +141,8 @@ export interface AccountRows {
   }[]
   /** The reader's e-reader keys by name and dates, never the key or its hash. */
   opdsKeys: { name: string; createdAt: Date; lastUsedAt: Date | null }[]
+  /** The apps the reader connected, never their tokens. */
+  connectedApps: Omit<ConnectedAppRow, 'id'>[]
   githubRepos: {
     owner: string
     name: string
@@ -498,6 +502,13 @@ export function toAccountExport(
       name: key.name,
       createdAt: iso(key.createdAt),
       lastUsedAt: isoOrNull(key.lastUsedAt),
+    })),
+    connectedApps: rows.connectedApps.map((app) => ({
+      name: app.name,
+      client: app.clientId,
+      scope: app.scope,
+      connectedAt: iso(app.connectedAt),
+      lastUsedAt: isoOrNull(app.lastUsedAt),
     })),
     githubRepos: rows.githubRepos.map((repo) => ({
       owner: repo.owner,

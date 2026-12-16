@@ -246,7 +246,14 @@ describe('the admin gate', () => {
   it('lets an admin through and answers anyone else 404 not_found', async () => {
     const gate = (role: Role) => {
       const session: SessionUser = { userId: 1, username: 'orhun', role, expiresAt: new Date(), locale: null }
-      return requires('invites.manage')({ session, db: getDb(), via: 'cookie', tokenId: null, scope: null })
+      return requires('invites.manage')({
+        session,
+        db: getDb(),
+        via: 'cookie',
+        tokenId: null,
+        appId: null,
+        scope: null,
+      })
     }
     expect(gate('admin')).toBeUndefined()
     const refused = gate('member')

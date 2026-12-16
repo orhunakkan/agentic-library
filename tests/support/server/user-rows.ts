@@ -276,6 +276,14 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
     insert into access_tokens (user_id, token_hash, name, expires_at, ip, user_agent)
     values (${userId}, ${Buffer.alloc(32, (userId % 255) + 1)}, ${`${mark} script`}, now() + interval '30 days',
       '203.0.113.5', 'curl/8.0')`
+  const [app] = await raw<{ id: string }[]>`
+    insert into connected_apps (user_id, client_id, name, scope, connected_at, last_used_at)
+    values (${userId}, 'https://claude.ai/oauth/mcp-oauth-client-metadata', ${`${mark} app`}, 'write',
+      '2026-12-16T09:00:00Z', '2026-12-16T10:00:00Z')
+    returning id`
+  await raw`
+    insert into oauth_tokens (token_hash, app_id, kind, expires_at)
+    values (${Buffer.from(`${username}-app-token-hash`)}, ${app?.id as string}, 'refresh', now() + interval '30 days')`
   await raw`
     insert into user_identities (user_id, issuer, subject, email)
     values (${userId}, 'https://id.example.org', ${`${username}-subject`}, ${`${username}@id.example.org`})`
@@ -351,4 +359,6 @@ export const ROWS_PER_USER = {
   handoffs: 1,
   totp_credentials: 1,
   totp_recovery_codes: 1,
+  connected_apps: 1,
+  oauth_tokens: 1,
 } as const
