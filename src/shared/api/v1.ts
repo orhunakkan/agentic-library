@@ -1,7 +1,10 @@
 import { z } from 'zod'
 import { privateBookSlug } from '../content/book-slug.ts'
 import { HIGHLIGHT_COLORS } from '../highlights/colors.ts'
+import { MAX_CONTEXT, MAX_MATCHES } from '../highlights/find-passage.ts'
+import { MAX_NOTE, MAX_PASSAGE } from '../highlights/limits.ts'
 import { HIGHLIGHT_STYLES } from '../highlights/styles.ts'
+import { MAX_TAGS, TAG_MAX } from '../highlights/tags.ts'
 import { STROKE_WIDTHS } from '../notes/format.ts'
 import { MAX_PRESSURE } from '../notes/limits.ts'
 import { HIGHLIGHTER_COLORS, PEN_COLORS } from '../notes/palette.ts'
@@ -119,9 +122,28 @@ export const apiQuotaSchema = z.strictObject({
   max: z.int().min(1).describe('The most there may be.'),
 })
 
+/** The refusal of a highlight whose words are in the book more than once, with each place, so one can be picked. */
+export const apiPassageAmbiguousSchema = z.strictObject({
+  error: z.literal('passage_ambiguous'),
+  matches: z
+    .array(
+      z.strictObject({
+        before: z.string().describe('The book’s own words directly before it.'),
+        after: z.string().describe('The book’s own words directly after it.'),
+        chapterTitle: z.string(),
+        label: z.string().describe('The page label the reader sees.'),
+        url: link().describe('Absolute link to its page in the reader.'),
+      }),
+    )
+    .describe(
+      `Up to ${MAX_MATCHES} places, in the book’s order. Send the highlight again with one’s \`before\` and \`after\` to make it there.`,
+    ),
+})
+
 /** A refusal the API's functions answer with, before it is a response. */
 export type ApiRefusal =
-  | { error: Exclude<ApiError, 'quota' | 'limited'> }
+  | { error: Exclude<ApiError, 'quota' | 'limited' | 'passage_ambiguous'> }
+  | z.infer<typeof apiPassageAmbiguousSchema>
   | z.infer<typeof apiQuotaSchema>
   | z.infer<typeof apiLimitedSchema>
 
@@ -199,6 +221,42 @@ export const apiHighlightSchema = z.strictObject({
 })
 
 export type ApiHighlight = z.infer<typeof apiHighlightSchema>
+
+const highlightMarks = {
+  color: z.enum(HIGHLIGHT_COLORS).optional(),
+  style: z.enum(HIGHLIGHT_STYLES).optional(),
+  note: z.string().nullable().optional().describe(`At most ${MAX_NOTE} characters; null or empty for none.`),
+  tags: z
+    .array(z.string())
+    .optional()
+    .describe(
+      `At most ${MAX_TAGS}, the whole list each time, each one word of at most ${TAG_MAX} characters, with or without its #. Kept in lower case.`,
+    ),
+}
+
+export const apiHighlightCreateBodySchema = z.strictObject({
+  book: z.string().describe('The book’s slug.'),
+  text: z
+    .string()
+    .min(1)
+    .describe(
+      `The passage’s words, 1 to ${MAX_PASSAGE} characters, all on one page of the book as Folio shows it. Spacing, line breaks, soft hyphens, and the kind of quotes and dashes don’t matter; case does.`,
+    ),
+  before: z
+    .string()
+    .optional()
+    .describe(`The words directly before it, at most ${MAX_CONTEXT} characters, when the passage is there twice.`),
+  after: z.string().optional().describe(`The words directly after it, at most ${MAX_CONTEXT} characters.`),
+  ...highlightMarks,
+  id: z
+    .uuid()
+    .optional()
+    .describe('An id of your own, lower case, so that sending the same highlight again can’t make a second.'),
+})
+
+export const apiHighlightChangeBodySchema = z
+  .strictObject(highlightMarks)
+  .describe('At least one of these. What is left out stays as it is.')
 
 /** Where the reader is in one book. */
 export const apiProgressSchema = apiPlaceSchema.extend({ book: z.string(), bookTitle: z.string() })

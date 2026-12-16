@@ -83,12 +83,18 @@ const toRowWithBook = (row: RawWithBook): HighlightWithBook => ({ ...toRow(row),
 /** `'taken'` when the id given is another reader's or another book's highlight. */
 export type CreateResult = Capped<HighlightRow> | 'taken'
 
+export interface CreateOptions {
+  /** Answers a highlight already at exactly the same place instead of making a second, when the new one has no `id`. */
+  oncePerPlace?: boolean
+}
+
 export function createHighlight(
   pool: Pool,
   userId: number,
   book: BookRef,
   row: NewHighlight,
   limits: { perBook: number; perUser: number } = { perBook: MAX_HIGHLIGHTS_PER_BOOK, perUser: MAX_HIGHLIGHTS_PER_USER },
+  { oncePerPlace = false }: CreateOptions = {},
 ): Promise<CreateResult> {
   return insertCapped(pool, userId, book, {
     table: 'highlights',
@@ -108,6 +114,7 @@ export function createHighlight(
       ...(row.tags ? { tags: row.tags } : {}),
     },
     returning: COLUMNS,
+    ...(oncePerPlace ? { same: ['chapter', 'page', 'start_offset', 'end_offset'] as const } : {}),
     toRow,
     afterCreate: (tx, made) => queueEvent(tx, userId, 'highlight.created', [made.id], slugOf(book)),
   })
@@ -137,11 +144,19 @@ export async function highlightsById(db: Db, userId: number, ids: readonly strin
   return rows.map(toRowWithBook)
 }
 
+/** A change to a highlight: what is left out stays as it is. */
+export interface HighlightChange {
+  color?: string
+  style?: string
+  note?: string | null
+  tags?: readonly string[]
+}
+
 export async function updateHighlight(
   pool: Pool,
   userId: number,
   id: string,
-  change: { color?: string; style?: string; note?: string | null; tags?: readonly string[] },
+  change: HighlightChange,
 ): Promise<HighlightWithBook | null> {
   const { color, style, note, tags } = change
   if (!isHighlightId(id)) return null

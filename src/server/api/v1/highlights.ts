@@ -1,14 +1,30 @@
 import '@tanstack/react-start/server-only'
-import type { ApiHighlight, ApiPage } from '../../../shared/api/v1.ts'
+import type { ApiHighlight, ApiPage, ApiRefusal } from '../../../shared/api/v1.ts'
+import { isBookSlug } from '../../../shared/content/book-slug.ts'
+import { isHighlightColor } from '../../../shared/highlights/colors.ts'
+import { MAX_CONTEXT } from '../../../shared/highlights/find-passage.ts'
 import { highlightFields } from '../../../shared/highlights/json.ts'
+import { MAX_PASSAGE } from '../../../shared/highlights/limits.ts'
+import { DEFAULT_STYLE, isHighlightStyle } from '../../../shared/highlights/styles.ts'
+import { parseTags } from '../../../shared/highlights/tags.ts'
+import { codePointCount } from '../../../shared/lib/code-point-count.ts'
+import { isObject, isString, only } from '../../../shared/lib/json-shape.ts'
+import { isUuid } from '../../../shared/uuid.ts'
 import type { OpenedPages } from '../../books/opened.ts'
 import { refFor } from '../../books/ref.ts'
 import { getConfig } from '../../config.ts'
 import type { Db } from '../../db.ts'
+import { type BookUpdateInput, parseBookUpdate, parseNote } from '../../highlights/change.ts'
 import { type FeedHighlight, feedHighlight, highlightsFeed } from '../../highlights/feed.ts'
+import { changeHighlight, type PassageInput, removeHighlight, saveHighlight } from '../../highlights/write.ts'
 import { encodeCursor } from '../cursor.ts'
-import { apiRead, fail } from './gate.ts'
+import { apiRead, apiWrite, fail, reply } from './gate.ts'
 import { type HighlightsQuery, parseHighlightsQuery } from './query.ts'
+
+/** The most a highlight's body may be: its passage, the words either side and its note, in any script. */
+export const MAX_HIGHLIGHT_BYTES = 64 * 1024
+
+const NOT_FOUND: ApiRefusal = { error: 'not_found' }
 
 function toApiHighlight({ book, bookTitle, view }: FeedHighlight): ApiHighlight {
   const { id, ...fields } = highlightFields(view, getConfig().appOrigin)
@@ -48,3 +64,66 @@ export const handleHighlights = (request: Request) =>
     const query = parseHighlightsQuery(url.searchParams)
     return query ? highlightsData(db, session.userId, query) : fail(400, 'invalid')
   })
+
+export const handleHighlight = (request: Request, id: string) =>
+  apiRead(
+    request,
+    'api highlight',
+    async ({ session, db }) => (await highlightData(db, session.userId, id)) ?? fail(404, 'not_found'),
+  )
+
+const CREATE_FIELDS = ['book', 'text', 'before', 'after', 'color', 'style', 'note', 'tags', 'id'] as const
+
+/** Words of a book, at most `max` characters. */
+const isWords = (value: unknown, max: number): value is string =>
+  isString(value) && value.isWellFormed() && codePointCount(value) <= max
+
+const isContext = (value: unknown): value is string | undefined => value === undefined || isWords(value, MAX_CONTEXT)
+
+/** Reads the body of a highlight to make: yellow and filled unless it says otherwise. */
+function parseHighlightCreate(value: unknown): PassageInput | null {
+  if (!isObject(value) || !only(value, CREATE_FIELDS)) return null
+  const { book, text, before, after, color = 'yellow', style = DEFAULT_STYLE, id } = value
+  if (!isBookSlug(book) || !isWords(text, MAX_PASSAGE) || !text.trim()) return null
+  if (!isContext(before) || !isContext(after)) return null
+  if (!isHighlightColor(color) || !isHighlightStyle(style)) return null
+  if (id !== undefined && !(isString(id) && isUuid(id))) return null
+  const note = parseNote(value.note)
+  const tags = parseTags(value.tags ?? [])
+  if (note === undefined || tags === null) return null
+  return { book, text, before, after, color, style, note, tags, id }
+}
+
+export const handleHighlightCreate = (request: Request) =>
+  apiWrite(
+    request,
+    { log: 'api highlight create', body: MAX_HIGHLIGHT_BYTES, parse: parseHighlightCreate },
+    async ({ session, db, input }) => {
+      const saved = await saveHighlight(db, session.userId, input)
+      if ('error' in saved) return saved
+      return reply(saved.created ? 201 : 200, (await highlightData(db, session.userId, saved.id)) ?? NOT_FOUND)
+    },
+  )
+
+type HighlightEdit = Exclude<BookUpdateInput, { intent: 'delete' }>
+
+/** Reads a change as the app reads it, but for the `intent` the app's one address needs and PATCH doesn't. */
+function parseHighlightChange(value: unknown): HighlightEdit | null {
+  if (!isObject(value) || 'intent' in value) return null
+  const change = parseBookUpdate({ ...value, intent: 'update' })
+  return change?.intent === 'update' ? change : null
+}
+
+export const handleHighlightChange = (request: Request, id: string) =>
+  apiWrite(
+    request,
+    { log: 'api highlight change', body: MAX_HIGHLIGHT_BYTES, parse: parseHighlightChange },
+    async ({ session, db, input: { intent: _, ...change } }) =>
+      ((await changeHighlight(db, session.userId, id, change)) && (await highlightData(db, session.userId, id))) ??
+      NOT_FOUND,
+  )
+
+export const handleHighlightDelete = (request: Request, id: string) =>
+  apiWrite(request, { log: 'api highlight delete', body: 'none' }, async ({ session, db }) =>
+    (await removeHighlight(db, session.userId, id)) ? { deleted: true } : NOT_FOUND,
+  )

@@ -16,11 +16,17 @@ export type Resolved = { status: 'ok' | 'moved'; pageIndex: number; start: numbe
 export const isHigh = (code: number) => code >= 0xd800 && code <= 0xdbff
 const isLow = (code: number) => code >= 0xdc00 && code <= 0xdfff
 
-export function contextAt(text: string, start: number, end: number): { exact: string; prefix: string; suffix: string } {
-  let from = Math.max(0, start - CONTEXT_UNITS)
+/** Where up to `units` code units either side of a passage begin and end in `text`, never cutting a character in half. */
+export function contextBounds(text: string, start: number, end: number, units: number): { from: number; to: number } {
+  let from = Math.max(0, start - units)
   if (from > 0 && isLow(text.charCodeAt(from))) from++
-  let to = Math.min(text.length, end + CONTEXT_UNITS)
+  let to = Math.min(text.length, end + units)
   if (to < text.length && isHigh(text.charCodeAt(to - 1))) to--
+  return { from, to }
+}
+
+export function contextAt(text: string, start: number, end: number): { exact: string; prefix: string; suffix: string } {
+  const { from, to } = contextBounds(text, start, end, CONTEXT_UNITS)
   return { exact: text.slice(start, end), prefix: text.slice(from, start), suffix: text.slice(end, to) }
 }
 

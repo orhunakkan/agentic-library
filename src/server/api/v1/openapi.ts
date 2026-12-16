@@ -8,12 +8,15 @@ import {
   apiDeletedSchema,
   apiErrorBodySchema,
   apiErrorSchema,
+  apiHighlightChangeBodySchema,
+  apiHighlightCreateBodySchema,
   apiHighlightSchema,
   apiLimitedSchema,
   apiNoteDetailSchema,
   apiNotePageSchema,
   apiNoteSchema,
   apiPage,
+  apiPassageAmbiguousSchema,
   apiPlaceSchema,
   apiProgressSchema,
   apiQuotaSchema,
@@ -44,6 +47,7 @@ import { MAX_ACCESS_TOKENS } from '../../access-tokens/store.ts'
 import { sessionCookieName } from '../../auth.ts'
 import { getConfig } from '../../config.ts'
 import { API_READ_LIMIT, API_WRITE_LIMIT } from '../../rate-limit.ts'
+import { MAX_HIGHLIGHT_BYTES } from './highlights.ts'
 import { DEFAULT_LIMIT, MAX_LIMIT } from './query.ts'
 import { MAX_SHELF_BYTES } from './shelves.ts'
 
@@ -95,6 +99,8 @@ export const OPENAPI_SCHEMAS: Record<string, z.ZodType> = {
   ApiProgressList: apiPage(apiProgressSchema),
   ApiHighlight: apiHighlightSchema,
   ApiHighlightList: apiPage(apiHighlightSchema),
+  ApiHighlightCreateBody: apiHighlightCreateBodySchema,
+  ApiHighlightChangeBody: apiHighlightChangeBodySchema,
   ApiCard: apiCardSchema,
   ApiCardList: apiPage(apiCardSchema),
   ApiNote: apiNoteSchema,
@@ -112,6 +118,7 @@ export const OPENAPI_SCHEMAS: Record<string, z.ZodType> = {
   ApiErrorBody: apiErrorBodySchema,
   ApiLimited: apiLimitedSchema,
   ApiQuota: apiQuotaSchema,
+  ApiPassageAmbiguous: apiPassageAmbiguousSchema,
   ApiTokenScope: apiTokenScopeSchema,
   ApiToken: apiTokenSchema,
   ApiTokenList: apiTokenListSchema,
@@ -128,6 +135,8 @@ export const OPENAPI_SCHEMAS: Record<string, z.ZodType> = {
 const REQUEST_BODIES: ReadonlySet<object> = new Set([
   tokenCreateBodySchema,
   tokenRevokeBodySchema,
+  apiHighlightCreateBodySchema,
+  apiHighlightChangeBodySchema,
   ...apiShelfCreateBodySchema.options,
   ...apiShelfChangeBodySchema.options,
 ])
@@ -301,6 +310,8 @@ function write(operationId: string, summary: string, { parameters, body, answers
   }
 }
 
+const HIGHLIGHT_PATH = path('id', 'The highlight’s id.', { type: 'string', format: 'uuid' })
+
 const SHELF_PATH = path('id', 'The shelf’s id.', { type: 'string', format: 'uuid' })
 
 const SHELF_BOOK_WRITE = {
@@ -361,6 +372,53 @@ function paths(): Json {
           invalid: true,
         },
       ),
+      post: write(
+        'createHighlight',
+        'Makes a highlight from a book and the passage’s words, kept in the book’s own wording. Sent again, it answers the one already made.',
+        {
+          body: {
+            schema: 'ApiHighlightCreateBody',
+            maxBytes: MAX_HIGHLIGHT_BYTES,
+            invalid: 'A value that can’t be used, or a field the body doesn’t take',
+          },
+          answers: {
+            200: answer(
+              'A highlight already there, as it stands: the one with the `id` sent, or without an `id` the one at exactly the same place.',
+              'ApiHighlight',
+            ),
+            201: answer('The new highlight.', 'ApiHighlight'),
+          },
+          refusals: {
+            404: answer('A book that isn’t the caller’s, isn’t there or has no text: `not_found`.', 'ApiErrorBody'),
+            409: anyAnswer(
+              'Words the book has more than once: `passage_ambiguous`, with each place. The most highlights a book or an account may have: `quota`. An `id` another highlight has: `conflict`.',
+              ['ApiPassageAmbiguous', 'ApiQuota', 'ApiErrorBody'],
+            ),
+            422: answer('Words the book doesn’t have on one page: `passage_not_found`.', 'ApiErrorBody'),
+          },
+        },
+      ),
+    },
+    '/api/v1/highlights/{id}': {
+      get: read('getHighlight', 'One highlight, as the list answers it.', 'ApiHighlight', {
+        parameters: [HIGHLIGHT_PATH],
+        notFound: true,
+      }),
+      patch: write('changeHighlight', 'Changes a highlight’s colour, style, note or tags.', {
+        parameters: [HIGHLIGHT_PATH],
+        body: {
+          schema: 'ApiHighlightChangeBody',
+          maxBytes: MAX_HIGHLIGHT_BYTES,
+          invalid: 'No change, a value that can’t be used, or a field the body doesn’t take',
+        },
+        answers: { 200: answer('The highlight as it is now.', 'ApiHighlight') },
+        refusals: { 404: NOT_FOUND },
+      }),
+      delete: write('deleteHighlight', 'Deletes a highlight, with its note and tags.', {
+        parameters: [HIGHLIGHT_PATH],
+        answers: { 200: answer('The highlight is deleted.', 'ApiDeleted') },
+        refusals: { 404: NOT_FOUND },
+      }),
     },
     '/api/v1/cards': {
       get: read('listCards', 'The reader’s flashcards, oldest first.', 'ApiCardList', {
@@ -523,7 +581,7 @@ export function openApiDocument(): Json {
       title: 'Folio API',
       version: '1',
       description:
-        'A JSON API for one account: the books, reading progress, highlights, shelves, handwritten notes and flashcards of whoever the token belongs to. A token of `read` scope reads them; one of `write` scope also makes and changes shelves. Links in answers are absolute. Fields may be added to an answer, but none is renamed, removed or given a new meaning; a breaking change gets /api/v2/.',
+        'A JSON API for one account: the books, reading progress, highlights, shelves, handwritten notes and flashcards of whoever the token belongs to. A token of `read` scope reads them; one of `write` scope also makes, changes and deletes highlights and shelves. Links in answers are absolute. Fields may be added to an answer, but none is renamed, removed or given a new meaning; a breaking change gets /api/v2/.',
     },
     servers: [{ url: appOrigin }],
     paths: paths(),

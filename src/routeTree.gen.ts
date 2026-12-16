@@ -115,7 +115,6 @@ import { Route as AccountXrayBookRouteImport } from './routes/account/xray/$book
 import { Route as ApiTokensIndexRouteImport } from './routes/api/tokens/index'
 import { Route as ApiTokensIdRouteImport } from './routes/api/tokens/$id'
 import { Route as ApiV1CardsRouteImport } from './routes/api/v1/cards'
-import { Route as ApiV1HighlightsRouteImport } from './routes/api/v1/highlights'
 import { Route as ApiV1OpenapiDotjsonRouteImport } from './routes/api/v1/openapi[.]json'
 import { Route as ApiV1ProgressRouteImport } from './routes/api/v1/progress'
 import { Route as ImagesSlugFileRouteImport } from './routes/images/$slug/$file'
@@ -162,6 +161,8 @@ import { Route as AccountUsersInvitesIdRouteImport } from './routes/account/user
 import { Route as AccountUsersInvitesNewRouteImport } from './routes/account/users/invites/new'
 import { Route as ApiV1BooksIndexRouteImport } from './routes/api/v1/books/index'
 import { Route as ApiV1BooksBookRouteImport } from './routes/api/v1/books/$book'
+import { Route as ApiV1HighlightsIndexRouteImport } from './routes/api/v1/highlights/index'
+import { Route as ApiV1HighlightsIdRouteImport } from './routes/api/v1/highlights/$id'
 import { Route as ApiV1NotesIndexRouteImport } from './routes/api/v1/notes/index'
 import { Route as ApiV1NotesIdRouteImport } from './routes/api/v1/notes/$id'
 import { Route as ApiV1ShelvesIndexRouteImport } from './routes/api/v1/shelves/index'
@@ -710,11 +711,6 @@ const ApiV1CardsRoute = ApiV1CardsRouteImport.update({
   path: '/api/v1/cards',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiV1HighlightsRoute = ApiV1HighlightsRouteImport.update({
-  id: '/api/v1/highlights',
-  path: '/api/v1/highlights',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiV1OpenapiDotjsonRoute = ApiV1OpenapiDotjsonRouteImport.update({
   id: '/api/v1/openapi.json',
   path: '/api/v1/openapi.json',
@@ -956,6 +952,16 @@ const ApiV1BooksBookRoute = ApiV1BooksBookRouteImport.update({
   path: '/api/v1/books/$book',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1HighlightsIndexRoute = ApiV1HighlightsIndexRouteImport.update({
+  id: '/api/v1/highlights/',
+  path: '/api/v1/highlights/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1HighlightsIdRoute = ApiV1HighlightsIdRouteImport.update({
+  id: '/api/v1/highlights/$id',
+  path: '/api/v1/highlights/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1NotesIndexRoute = ApiV1NotesIndexRouteImport.update({
   id: '/api/v1/notes/',
   path: '/api/v1/notes/',
@@ -1139,7 +1145,6 @@ export interface FileRoutesByFullPath {
   '/account/xray/$book': typeof AccountXrayBookRoute
   '/api/tokens/$id': typeof ApiTokensIdRoute
   '/api/v1/cards': typeof ApiV1CardsRoute
-  '/api/v1/highlights': typeof ApiV1HighlightsRoute
   '/api/v1/openapi.json': typeof ApiV1OpenapiDotjsonRoute
   '/api/v1/progress': typeof ApiV1ProgressRoute
   '/images/$slug/$file': typeof ImagesSlugFileRoute
@@ -1192,6 +1197,7 @@ export interface FileRoutesByFullPath {
   '/account/users/invites/$id': typeof AccountUsersInvitesIdRoute
   '/account/users/invites/new': typeof AccountUsersInvitesNewRoute
   '/api/v1/books/$book': typeof ApiV1BooksBookRoute
+  '/api/v1/highlights/$id': typeof ApiV1HighlightsIdRoute
   '/api/v1/notes/$id': typeof ApiV1NotesIdRoute
   '/koreader/syncs/progress/$document': typeof KoreaderSyncsProgressDocumentRoute
   '/read/$book/$part/{-$n}': typeof ReadBookPartChar123NChar125Route
@@ -1203,6 +1209,7 @@ export interface FileRoutesByFullPath {
   '/account/repos/$id/': typeof AccountReposIdIndexRoute
   '/account/shelves/$id/': typeof AccountShelvesIdIndexRoute
   '/api/v1/books/': typeof ApiV1BooksIndexRoute
+  '/api/v1/highlights/': typeof ApiV1HighlightsIndexRoute
   '/api/v1/notes/': typeof ApiV1NotesIndexRoute
   '/api/v1/shelves/': typeof ApiV1ShelvesIndexRoute
   '/koreader/syncs/progress/': typeof KoreaderSyncsProgressIndexRoute
@@ -1310,7 +1317,6 @@ export interface FileRoutesByTo {
   '/account/xray/$book': typeof AccountXrayBookRoute
   '/api/tokens/$id': typeof ApiTokensIdRoute
   '/api/v1/cards': typeof ApiV1CardsRoute
-  '/api/v1/highlights': typeof ApiV1HighlightsRoute
   '/api/v1/openapi.json': typeof ApiV1OpenapiDotjsonRoute
   '/api/v1/progress': typeof ApiV1ProgressRoute
   '/images/$slug/$file': typeof ImagesSlugFileRoute
@@ -1363,6 +1369,7 @@ export interface FileRoutesByTo {
   '/account/users/invites/$id': typeof AccountUsersInvitesIdRoute
   '/account/users/invites/new': typeof AccountUsersInvitesNewRoute
   '/api/v1/books/$book': typeof ApiV1BooksBookRoute
+  '/api/v1/highlights/$id': typeof ApiV1HighlightsIdRoute
   '/api/v1/notes/$id': typeof ApiV1NotesIdRoute
   '/koreader/syncs/progress/$document': typeof KoreaderSyncsProgressDocumentRoute
   '/read/$book/$part/{-$n}': typeof ReadBookPartChar123NChar125Route
@@ -1374,6 +1381,7 @@ export interface FileRoutesByTo {
   '/account/repos/$id': typeof AccountReposIdIndexRoute
   '/account/shelves/$id': typeof AccountShelvesIdIndexRoute
   '/api/v1/books': typeof ApiV1BooksIndexRoute
+  '/api/v1/highlights': typeof ApiV1HighlightsIndexRoute
   '/api/v1/notes': typeof ApiV1NotesIndexRoute
   '/api/v1/shelves': typeof ApiV1ShelvesIndexRoute
   '/koreader/syncs/progress': typeof KoreaderSyncsProgressIndexRoute
@@ -1482,7 +1490,6 @@ export interface FileRoutesById {
   '/account/xray/$book': typeof AccountXrayBookRoute
   '/api/tokens/$id': typeof ApiTokensIdRoute
   '/api/v1/cards': typeof ApiV1CardsRoute
-  '/api/v1/highlights': typeof ApiV1HighlightsRoute
   '/api/v1/openapi.json': typeof ApiV1OpenapiDotjsonRoute
   '/api/v1/progress': typeof ApiV1ProgressRoute
   '/images/$slug/$file': typeof ImagesSlugFileRoute
@@ -1535,6 +1542,7 @@ export interface FileRoutesById {
   '/account/users/invites/$id': typeof AccountUsersInvitesIdRoute
   '/account/users/invites/new': typeof AccountUsersInvitesNewRoute
   '/api/v1/books/$book': typeof ApiV1BooksBookRoute
+  '/api/v1/highlights/$id': typeof ApiV1HighlightsIdRoute
   '/api/v1/notes/$id': typeof ApiV1NotesIdRoute
   '/koreader/syncs/progress/$document': typeof KoreaderSyncsProgressDocumentRoute
   '/read/$book/$part/{-$n}': typeof ReadBookPartChar123NChar125Route
@@ -1546,6 +1554,7 @@ export interface FileRoutesById {
   '/account/repos/$id/': typeof AccountReposIdIndexRoute
   '/account/shelves/$id/': typeof AccountShelvesIdIndexRoute
   '/api/v1/books/': typeof ApiV1BooksIndexRoute
+  '/api/v1/highlights/': typeof ApiV1HighlightsIndexRoute
   '/api/v1/notes/': typeof ApiV1NotesIndexRoute
   '/api/v1/shelves/': typeof ApiV1ShelvesIndexRoute
   '/koreader/syncs/progress/': typeof KoreaderSyncsProgressIndexRoute
@@ -1655,7 +1664,6 @@ export interface FileRouteTypes {
     | '/account/xray/$book'
     | '/api/tokens/$id'
     | '/api/v1/cards'
-    | '/api/v1/highlights'
     | '/api/v1/openapi.json'
     | '/api/v1/progress'
     | '/images/$slug/$file'
@@ -1708,6 +1716,7 @@ export interface FileRouteTypes {
     | '/account/users/invites/$id'
     | '/account/users/invites/new'
     | '/api/v1/books/$book'
+    | '/api/v1/highlights/$id'
     | '/api/v1/notes/$id'
     | '/koreader/syncs/progress/$document'
     | '/read/$book/$part/{-$n}'
@@ -1719,6 +1728,7 @@ export interface FileRouteTypes {
     | '/account/repos/$id/'
     | '/account/shelves/$id/'
     | '/api/v1/books/'
+    | '/api/v1/highlights/'
     | '/api/v1/notes/'
     | '/api/v1/shelves/'
     | '/koreader/syncs/progress/'
@@ -1826,7 +1836,6 @@ export interface FileRouteTypes {
     | '/account/xray/$book'
     | '/api/tokens/$id'
     | '/api/v1/cards'
-    | '/api/v1/highlights'
     | '/api/v1/openapi.json'
     | '/api/v1/progress'
     | '/images/$slug/$file'
@@ -1879,6 +1888,7 @@ export interface FileRouteTypes {
     | '/account/users/invites/$id'
     | '/account/users/invites/new'
     | '/api/v1/books/$book'
+    | '/api/v1/highlights/$id'
     | '/api/v1/notes/$id'
     | '/koreader/syncs/progress/$document'
     | '/read/$book/$part/{-$n}'
@@ -1890,6 +1900,7 @@ export interface FileRouteTypes {
     | '/account/repos/$id'
     | '/account/shelves/$id'
     | '/api/v1/books'
+    | '/api/v1/highlights'
     | '/api/v1/notes'
     | '/api/v1/shelves'
     | '/koreader/syncs/progress'
@@ -1997,7 +2008,6 @@ export interface FileRouteTypes {
     | '/account/xray/$book'
     | '/api/tokens/$id'
     | '/api/v1/cards'
-    | '/api/v1/highlights'
     | '/api/v1/openapi.json'
     | '/api/v1/progress'
     | '/images/$slug/$file'
@@ -2050,6 +2060,7 @@ export interface FileRouteTypes {
     | '/account/users/invites/$id'
     | '/account/users/invites/new'
     | '/api/v1/books/$book'
+    | '/api/v1/highlights/$id'
     | '/api/v1/notes/$id'
     | '/koreader/syncs/progress/$document'
     | '/read/$book/$part/{-$n}'
@@ -2061,6 +2072,7 @@ export interface FileRouteTypes {
     | '/account/repos/$id/'
     | '/account/shelves/$id/'
     | '/api/v1/books/'
+    | '/api/v1/highlights/'
     | '/api/v1/notes/'
     | '/api/v1/shelves/'
     | '/koreader/syncs/progress/'
@@ -2169,7 +2181,6 @@ export interface RootRouteChildren {
   AccountXrayBookRoute: typeof AccountXrayBookRoute
   ApiTokensIdRoute: typeof ApiTokensIdRoute
   ApiV1CardsRoute: typeof ApiV1CardsRoute
-  ApiV1HighlightsRoute: typeof ApiV1HighlightsRoute
   ApiV1OpenapiDotjsonRoute: typeof ApiV1OpenapiDotjsonRoute
   ApiV1ProgressRoute: typeof ApiV1ProgressRoute
   ImagesSlugFileRoute: typeof ImagesSlugFileRoute
@@ -2222,6 +2233,7 @@ export interface RootRouteChildren {
   AccountUsersInvitesIdRoute: typeof AccountUsersInvitesIdRoute
   AccountUsersInvitesNewRoute: typeof AccountUsersInvitesNewRoute
   ApiV1BooksBookRoute: typeof ApiV1BooksBookRoute
+  ApiV1HighlightsIdRoute: typeof ApiV1HighlightsIdRoute
   ApiV1NotesIdRoute: typeof ApiV1NotesIdRoute
   KoreaderSyncsProgressDocumentRoute: typeof KoreaderSyncsProgressDocumentRoute
   ReadBookPartChar123NChar125Route: typeof ReadBookPartChar123NChar125Route
@@ -2233,6 +2245,7 @@ export interface RootRouteChildren {
   AccountReposIdIndexRoute: typeof AccountReposIdIndexRoute
   AccountShelvesIdIndexRoute: typeof AccountShelvesIdIndexRoute
   ApiV1BooksIndexRoute: typeof ApiV1BooksIndexRoute
+  ApiV1HighlightsIndexRoute: typeof ApiV1HighlightsIndexRoute
   ApiV1NotesIndexRoute: typeof ApiV1NotesIndexRoute
   ApiV1ShelvesIndexRoute: typeof ApiV1ShelvesIndexRoute
   KoreaderSyncsProgressIndexRoute: typeof KoreaderSyncsProgressIndexRoute
@@ -2992,13 +3005,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1CardsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/v1/highlights': {
-      id: '/api/v1/highlights'
-      path: '/api/v1/highlights'
-      fullPath: '/api/v1/highlights'
-      preLoaderRoute: typeof ApiV1HighlightsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/v1/openapi.json': {
       id: '/api/v1/openapi.json'
       path: '/api/v1/openapi.json'
@@ -3321,6 +3327,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1BooksBookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/highlights/': {
+      id: '/api/v1/highlights/'
+      path: '/api/v1/highlights'
+      fullPath: '/api/v1/highlights/'
+      preLoaderRoute: typeof ApiV1HighlightsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/highlights/$id': {
+      id: '/api/v1/highlights/$id'
+      path: '/api/v1/highlights/$id'
+      fullPath: '/api/v1/highlights/$id'
+      preLoaderRoute: typeof ApiV1HighlightsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/notes/': {
       id: '/api/v1/notes/'
       path: '/api/v1/notes'
@@ -3529,7 +3549,6 @@ const rootRouteChildren: RootRouteChildren = {
   AccountXrayBookRoute: AccountXrayBookRoute,
   ApiTokensIdRoute: ApiTokensIdRoute,
   ApiV1CardsRoute: ApiV1CardsRoute,
-  ApiV1HighlightsRoute: ApiV1HighlightsRoute,
   ApiV1OpenapiDotjsonRoute: ApiV1OpenapiDotjsonRoute,
   ApiV1ProgressRoute: ApiV1ProgressRoute,
   ImagesSlugFileRoute: ImagesSlugFileRoute,
@@ -3582,6 +3601,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountUsersInvitesIdRoute: AccountUsersInvitesIdRoute,
   AccountUsersInvitesNewRoute: AccountUsersInvitesNewRoute,
   ApiV1BooksBookRoute: ApiV1BooksBookRoute,
+  ApiV1HighlightsIdRoute: ApiV1HighlightsIdRoute,
   ApiV1NotesIdRoute: ApiV1NotesIdRoute,
   KoreaderSyncsProgressDocumentRoute: KoreaderSyncsProgressDocumentRoute,
   ReadBookPartChar123NChar125Route: ReadBookPartChar123NChar125Route,
@@ -3593,6 +3613,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountReposIdIndexRoute: AccountReposIdIndexRoute,
   AccountShelvesIdIndexRoute: AccountShelvesIdIndexRoute,
   ApiV1BooksIndexRoute: ApiV1BooksIndexRoute,
+  ApiV1HighlightsIndexRoute: ApiV1HighlightsIndexRoute,
   ApiV1NotesIndexRoute: ApiV1NotesIndexRoute,
   ApiV1ShelvesIndexRoute: ApiV1ShelvesIndexRoute,
   KoreaderSyncsProgressIndexRoute: KoreaderSyncsProgressIndexRoute,

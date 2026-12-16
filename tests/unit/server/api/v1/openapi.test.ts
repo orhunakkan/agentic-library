@@ -118,6 +118,7 @@ describe('openApiDocument', () => {
       METHODS.filter((method) => isRecord(item) && item[method] !== undefined).map((m) => `${m.toUpperCase()} ${path}`),
     )
     expect(operations.sort()).toEqual([
+      'DELETE /api/v1/highlights/{id}',
       'DELETE /api/v1/shelves/{id}',
       'DELETE /api/v1/shelves/{id}/books/{book}',
       'GET /api/tokens',
@@ -125,15 +126,18 @@ describe('openApiDocument', () => {
       'GET /api/v1/books/{book}',
       'GET /api/v1/cards',
       'GET /api/v1/highlights',
+      'GET /api/v1/highlights/{id}',
       'GET /api/v1/notes',
       'GET /api/v1/notes/{id}',
       'GET /api/v1/openapi.json',
       'GET /api/v1/progress',
       'GET /api/v1/shelves',
       'GET /api/v1/shelves/{id}',
+      'PATCH /api/v1/highlights/{id}',
       'PATCH /api/v1/shelves/{id}',
       'POST /api/tokens',
       'POST /api/tokens/{id}',
+      'POST /api/v1/highlights',
       'POST /api/v1/shelves',
       'PUT /api/v1/shelves/{id}/books/{book}',
     ])

@@ -8,20 +8,13 @@ import { isBookSlug } from '../../shared/content/book-slug.ts'
 import { noStoreJson, seeOther } from '../auth.ts'
 import { openTextBook } from '../books/book.ts'
 import { type BookRef, refFor, slugOf } from '../books/ref.ts'
-import { scheduleReadwisePush } from '../readwise/schedule.ts'
 import { signedInEndpoints, signedInForm } from '../signed-in.ts'
 import { nudgeWebhooks } from '../webhooks/schedule.ts'
 import { parseBookUpdate } from './change.ts'
 import { parseCreate } from './input.ts'
-import {
-  createHighlight,
-  deleteForBook,
-  deleteHighlight,
-  getHighlight,
-  isHighlightId,
-  updateHighlight,
-} from './store.ts'
+import { deleteForBook, getHighlight, isHighlightId } from './store.ts'
 import { toView } from './view.ts'
+import { changeHighlight, makeHighlight, removeHighlight } from './write.ts'
 
 const MAX_CREATE_BYTES = 64 * 1024
 const MAX_UPDATE_BYTES = 16 * 1024
@@ -44,7 +37,7 @@ export const handleCreate = (request: Request) =>
       if (!page || input.end > page.text.length) return fail(400, 'invalid')
       const context = contextAt(page.text, input.start, input.end)
       if (context.exact !== input.text) return fail(409, 'stale')
-      const result = await createHighlight(db, userId, book.ref, {
+      const result = await makeHighlight(db, userId, book.ref, {
         id: input.id,
         chapter: page.chapterSlug,
         page: page.page,
@@ -60,10 +53,6 @@ export const handleCreate = (request: Request) =>
       if (result === 'limit-book') return fail(409, 'quota', { scope: 'book', max: MAX_HIGHLIGHTS_PER_BOOK })
       if (result === 'limit-user') return fail(409, 'quota', { scope: 'user', max: MAX_HIGHLIGHTS_PER_USER })
       if (result === 'taken') return fail(409, 'invalid')
-      if (result.created) {
-        scheduleReadwisePush(userId)
-        nudgeWebhooks()
-      }
       return noStoreJson(result.created ? 201 : 200, { highlight: toView(result.row, pages) })
     },
   )
@@ -79,15 +68,12 @@ export const handleChange = (request: Request, id: string) =>
     async ({ session, db, input }) => {
       const { userId } = session
       if (input.intent === 'delete') {
-        if (!(await deleteHighlight(db, userId, id))) return fail(404, 'not_found')
-        nudgeWebhooks()
+        if (!(await removeHighlight(db, userId, id))) return fail(404, 'not_found')
         return noStoreJson(200, { ok: true })
       }
       const { color, style, note, tags } = input
-      const row = await updateHighlight(db, userId, id, { color, style, note, tags })
+      const row = await changeHighlight(db, userId, id, { color, style, note, tags })
       if (!row) return fail(404, 'not_found')
-      scheduleReadwisePush(userId)
-      nudgeWebhooks()
       const book = await openTextBook(db, userId, slugOf(row.book))
       return noStoreJson(200, { highlight: toView(row, (await book?.pages()) ?? null) })
     },
@@ -120,8 +106,7 @@ export const handleHighlightsForm = (request: Request) =>
     const slug = form.get('book')
     if (intent === 'delete' && typeof id === 'string' && isHighlightId(id)) {
       const row = await getHighlight(db, session.userId, id)
-      if (!row || !(await deleteHighlight(db, session.userId, id))) return seeOther(`${PAGE}?error=missing`)
-      nudgeWebhooks()
+      if (!row || !(await removeHighlight(db, session.userId, id))) return seeOther(`${PAGE}?error=missing`)
       return backToBook(row.book, { status: 'deleted' }, form)
     }
     const text = form.get('tags')
@@ -130,9 +115,7 @@ export const handleHighlightsForm = (request: Request) =>
       if (!row) return seeOther(`${PAGE}?error=missing`)
       const tags = tagsFromText(text)
       if (!tags) return backToBook(row.book, { error: 'tags' }, form)
-      if (!(await updateHighlight(db, session.userId, id, { tags }))) return seeOther(`${PAGE}?error=missing`)
-      scheduleReadwisePush(session.userId)
-      nudgeWebhooks()
+      if (!(await changeHighlight(db, session.userId, id, { tags }))) return seeOther(`${PAGE}?error=missing`)
       return backToBook(row.book, { status: 'tagged' }, form)
     }
     if (intent === 'delete-book' && isBookSlug(slug)) {
