@@ -1,6 +1,13 @@
 import { type PagePosition, parsePosition } from '~/shared/content/position'
 import { isObject, isString } from '~/shared/lib/json-shape'
-import { type NoteAiAnswer, type NoteAiBody, type NoteAiCard, noteAi, type PageText } from '~/shared/notes/ai-contract'
+import {
+  type NoteAiAnswer,
+  type NoteAiBody,
+  type NoteAiCard,
+  noteAi,
+  type PageText,
+  type PageTextCorrection,
+} from '~/shared/notes/ai-contract'
 
 /** Refusals that carry nothing more than their code. */
 const PLAIN = [
@@ -11,6 +18,7 @@ const PLAIN = [
   'empty',
   'no_book',
   'no_vision',
+  'conflict',
   'key_rejected',
   'billing',
   'busy',
@@ -30,6 +38,10 @@ export type NoteAiFailure =
   | { ok: false; problem: NoteAiProblem }
   /** The hour's limit, and when the next use is allowed. */
   | { ok: false; problem: 'rate'; retryAt: string }
+  /** The minute's limit on note saves, and when the next is allowed. */
+  | { ok: false; problem: 'limited'; retryAt: string }
+  /** The page's text isn't the one a correction was based on: the one it has now, or null for none. */
+  | { ok: false; problem: 'changed'; text: PageText | null }
   /** Pages with ink and no current text, which a summary or cards need read first. */
   | { ok: false; problem: 'unread'; pageIds: string[] }
 
@@ -40,10 +52,14 @@ const isPlain = (value: unknown): value is (typeof PLAIN)[number] => PLAIN.some(
 /** Reads a refusal's body by its code; one this client doesn't know, or one missing what its code carries, is failed. */
 function refusal(body: unknown): NoteAiFailure {
   if (!isObject(body)) return { ok: false, problem: 'failed' }
-  if (body.error === 'rate')
+  if (body.error === 'rate' || body.error === 'limited')
     return isString(body.retryAt)
-      ? { ok: false, problem: 'rate', retryAt: body.retryAt }
+      ? { ok: false, problem: body.error, retryAt: body.retryAt }
       : { ok: false, problem: 'failed' }
+  if (body.error === 'changed') {
+    const text = textOrNone(body.text)
+    return text === undefined ? { ok: false, problem: 'failed' } : { ok: false, problem: 'changed', text }
+  }
   if (body.error === 'unread')
     return Array.isArray(body.pageIds) && body.pageIds.every(isString)
       ? { ok: false, problem: 'unread', pageIds: body.pageIds }
@@ -75,13 +91,22 @@ async function ask<T>(
   return value === undefined ? { ok: false, problem: 'failed' } : { ok: true, value }
 }
 
+/** The reader's own text of a page, null when they typed none, or undefined when it is neither. */
+function ownOf(value: unknown): PageText['own'] | undefined {
+  if (value === null) return null
+  return isObject(value) && isString(value.text) && isString(value.at) ? { text: value.text, at: value.at } : undefined
+}
+
 function pageTextOf(value: unknown): PageText | undefined {
   if (!isObject(value)) return undefined
   const { pageId, text, model, readAt, current } = value
-  return isString(pageId) && isString(text) && isString(model) && isString(readAt) && typeof current === 'boolean'
-    ? { pageId, text, model, readAt, current }
-    : undefined
+  const own = ownOf(value.own)
+  if (!isString(pageId) || !isString(text) || !isString(readAt) || typeof current !== 'boolean') return undefined
+  if ((model !== null && !isString(model)) || own === undefined) return undefined
+  return { pageId, text, model, readAt, current, own }
 }
+
+const textOrNone = (value: unknown): PageText | null | undefined => (value === null ? null : pageTextOf(value))
 
 function cardsOf(value: unknown): NoteAiCard[] | undefined {
   if (!Array.isArray(value)) return undefined
@@ -96,6 +121,20 @@ function cardsOf(value: unknown): NoteAiCard[] | undefined {
 /** Reads one page's handwriting, or answers the text it has when the page hasn't changed since it was read. */
 export function readPageText(id: string, pageId: string, signal: AbortSignal): Promise<NoteAiResult<PageText>> {
   return ask(id, { action: 'read', pageId }, signal, (answer) => pageTextOf(answer.text))
+}
+
+/** Keeps the reader's own text of a page, answering it, or null once an empty one has removed the page's text. */
+export function correctPageText(
+  id: string,
+  correction: PageTextCorrection,
+  signal: AbortSignal,
+): Promise<NoteAiResult<PageText | null>> {
+  return ask(id, { action: 'correct', ...correction }, signal, (answer) => textOrNone(answer.text))
+}
+
+/** Drops the reader's own text of a page for the one read since, which it answers. */
+export function dropOwnText(id: string, pageId: string, signal: AbortSignal): Promise<NoteAiResult<PageText>> {
+  return ask(id, { action: 'drop-own', pageId }, signal, (answer) => pageTextOf(answer.text))
 }
 
 /** A summary of the note, from its pages' text. */

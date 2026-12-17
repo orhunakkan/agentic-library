@@ -2,20 +2,41 @@ import type { AskErrorCode } from '../ask/events.ts'
 import type { PagePosition } from '../content/position.ts'
 import { endpoint } from '../lib/endpoint.ts'
 import { exactly, isObject } from '../lib/json-shape.ts'
-import { isUuid } from '../uuid.ts'
+import { isPageId, isRevision } from './contract.ts'
+import { cleanPageText, isPageTextTooLong } from './page-text.ts'
 
-/** What a note's AI endpoint is asked: to read one page's handwriting, to summarise the note, or to make cards. */
-export type NoteAiBody = { action: 'read'; pageId: string } | { action: 'summary' } | { action: 'cards' }
+/** A page's text as the reader typed it. An empty one removes the text the page has. */
+export interface PageTextCorrection {
+  pageId: string
+  text: string
+  /** The page's text the reader saw when they saved, or null for none: over any other, the correction is refused. */
+  basedOn: string | null
+  /** The note's revision the reader saw: their word that the text matches the page as it was then. */
+  revision: number
+}
 
-/** The text a model read from one page of a note. */
+/**
+ * What a note's AI endpoint is asked: to read one page's handwriting, to summarise the note, or to make cards; and,
+ * with no call to a model, to keep the reader's own text of a page, or to drop it for the one read since.
+ */
+export type NoteAiBody =
+  | { action: 'read'; pageId: string }
+  | { action: 'summary' }
+  | { action: 'cards' }
+  | ({ action: 'correct' } & PageTextCorrection)
+  | { action: 'drop-own'; pageId: string }
+
+/** The text of one page of a note: what a model read from it, or what the reader typed. */
 export interface PageText {
   pageId: string
   text: string
-  /** The model that read it: a listed model's id, or the endpoint's model name. */
-  model: string
+  /** The model that last read it: a listed model's id, or the endpoint's model name. Null for one only ever typed. */
+  model: string | null
   readAt: string
-  /** False once the page has changed since it was read. */
+  /** False once the page has changed since it was read or corrected. */
   current: boolean
+  /** What the reader last typed for the page, kept when it is read again. While `text` is the same, it is theirs. */
+  own: { text: string; at: string } | null
 }
 
 export interface NoteAiCard {
@@ -25,6 +46,9 @@ export interface NoteAiCard {
 
 export type NoteAiAnswer =
   | { action: 'read'; text: PageText }
+  /** The text kept, or null once it is removed. */
+  | { action: 'correct'; text: PageText | null }
+  | { action: 'drop-own'; text: PageText }
   | { action: 'summary'; summary: string; model: string }
   | {
       action: 'cards'
@@ -46,21 +70,43 @@ export type NoteAiErrorCode =
   | 'no_book'
   | 'no_vision'
   | 'rate'
+  | 'conflict'
+  | 'changed'
+  | 'limited'
   | AskErrorCode
 
 export type NoteAiRefusal =
-  | { error: Exclude<NoteAiErrorCode, 'rate' | 'unread'> }
+  | { error: Exclude<NoteAiErrorCode, 'rate' | 'unread' | 'changed' | 'limited'> }
+  /** Past the hour's uses of AI. */
   | { error: 'rate'; retryAt: string }
+  /** Past the minute's saves. */
+  | { error: 'limited'; retryAt: string }
+  /** A correction based on another text than the page has: the one it has now, or null for none. */
+  | { error: 'changed'; text: PageText | null }
   /** Pages with ink and no current text: read them first. */
   | { error: 'unread'; pageIds: string[] }
 
-/** The body, checked: a read names one page by its id, and a summary or cards name nothing else. */
+/** A correction, its text cleaned as it will be kept; one longer than a page keeps is refused, never cut. */
+function parseCorrection(value: Record<string, unknown>): PageTextCorrection | null {
+  const { pageId, text, basedOn, revision } = value
+  if (!exactly(value, ['action', 'pageId', 'text', 'basedOn', 'revision'])) return null
+  if (!isPageId(pageId) || !isRevision(revision) || typeof text !== 'string') return null
+  if (basedOn !== null && (typeof basedOn !== 'string' || isPageTextTooLong(basedOn))) return null
+  const clean = cleanPageText(text)
+  return isPageTextTooLong(clean) ? null : { pageId, text: clean, basedOn, revision }
+}
+
+/** The body, checked: a read or a drop names one page by its id, and a summary or cards name nothing else. */
 export function parseNoteAiBody(value: unknown): NoteAiBody | null {
   if (!isObject(value)) return null
-  if (value.action === 'read')
-    return exactly(value, ['action', 'pageId']) && typeof value.pageId === 'string' && isUuid(value.pageId)
-      ? { action: 'read', pageId: value.pageId }
+  if (value.action === 'read' || value.action === 'drop-own')
+    return exactly(value, ['action', 'pageId']) && isPageId(value.pageId)
+      ? { action: value.action, pageId: value.pageId }
       : null
+  if (value.action === 'correct') {
+    const correction = parseCorrection(value)
+    return correction && { action: 'correct', ...correction }
+  }
   if (value.action === 'summary' || value.action === 'cards')
     return exactly(value, ['action']) ? { action: value.action } : null
   return null

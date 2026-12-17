@@ -205,7 +205,7 @@ export async function listNotes(db: Db, userId: number): Promise<NoteSummary[]> 
 }
 
 /** Locks the reader's note for a change on `baseRevision`: `'missing'` when it isn't theirs, `'conflict'` when stale. */
-async function lockNote(db: Db, userId: number, noteId: string, baseRevision: number) {
+export async function lockNote(db: Db, userId: number, noteId: string, baseRevision: number) {
   const [current] = await db<{ revision: number }[]>`
     select revision from notes where id = ${noteId} and user_id = ${userId} for update`
   if (!current) return 'missing'

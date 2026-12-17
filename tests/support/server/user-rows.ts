@@ -195,8 +195,8 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
     })})
     returning id`
   await raw`
-    insert into note_page_texts (page_id, text, page_md5, model)
-    select id, ${`${mark} handwriting`}, md5(page::text), 'claude-haiku-5-5' from note_pages where id = ${notePage?.id ?? ''}`
+    insert into note_page_texts (page_id, text, page_md5, model, own_text, own_at)
+    select id, ${`${mark} handwriting`}, md5(page::text), 'claude-haiku-5-5', ${`${mark} typed`}, now() from note_pages where id = ${notePage?.id ?? ''}`
   await raw`
     insert into note_links (note_id, user_id, book_slug, kind, highlight_id, chapter, page, start_offset, end_offset,
       exact, prefix, suffix)

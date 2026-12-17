@@ -173,9 +173,9 @@ export interface NoteCreateInput {
   link?: NoteLinkRequest
 }
 
-const isPageId = (value: unknown): value is string => typeof value === 'string' && isUuid(value)
+export const isPageId = (value: unknown): value is string => typeof value === 'string' && isUuid(value)
 
-const isRevision = (value: unknown): value is number =>
+export const isRevision = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 1
 
 /** Whether `ids` are 1 to 50 distinct page ids. */

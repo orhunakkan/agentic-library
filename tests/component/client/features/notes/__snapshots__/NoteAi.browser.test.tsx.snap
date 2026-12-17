@@ -260,3 +260,80 @@ exports[`Read with AI’s text > reads in English as it did before translation: 
   "Close",
 ]
 `;
+
+exports[`a page’s text in another language > reads as written in English: being emptied, out of date 1`] = `
+[
+  "Your text for page 1",
+  "Saving marks the text as matching the page as it is now.",
+  "Saving an empty text removes it.",
+  "SaveCancel",
+]
+`;
+
+exports[`a page’s text in another language > reads as written in English: changed elsewhere 1`] = `
+[
+  "This page’s text changed after you began. Saving replaces it with yours:",
+  "Ŧĥéîŕŝ",
+  "Your text for page 1",
+  "SaveCancel",
+]
+`;
+
+exports[`a page’s text in another language > reads as written in English: corrected 1`] = `
+[
+  "Ŝûƥƥłý",
+  "Corrected by you on 16 December 2026",
+  "Edit",
+  "Copy",
+  "Edit the text of page 1",
+]
+`;
+
+exports[`a page’s text in another language > reads as written in English: corrected, then out of date 1`] = `
+[
+  "This page changed after you corrected its text.",
+  "Read again",
+  "Ŝûƥƥłý",
+  "Corrected by you on 16 December 2026",
+  "Edit",
+  "Copy",
+  "Edit the text of page 1",
+]
+`;
+
+exports[`a page’s text in another language > reads as written in English: read over 1`] = `
+[
+  "Read again after the page changed, starting from your text.",
+  "Your text",
+  "Use my textKeep the new text",
+  "Ŝûƥƥłý",
+  "Read by Claude Haiku 5.5 on 8 December 2026",
+  "Edit",
+  "Copy",
+  "Edit the text of page 1",
+]
+`;
+
+exports[`a page’s text in another language > reads as written in English: refused on a note changed elsewhere 1`] = `
+[
+  "This note was changed in another tab or on another device, so the text wasn’t saved. Copy what you want to keep, then reload the note. Reload the note",
+  "Your text for page 1",
+  "SaveCancel",
+]
+`;
+
+exports[`a page’s text in another language > reads as written in English: removed elsewhere 1`] = `
+[
+  "This page’s text was removed after you began. Saving keeps yours.",
+  "Your text for page 1",
+  "SaveCancel",
+]
+`;
+
+exports[`a page’s text in another language > reads as written in English: too long 1`] = `
+[
+  "Your text for page 1",
+  "5,001 of 5,000 characters. Shorten the text to save it.",
+  "SaveCancel",
+]
+`;

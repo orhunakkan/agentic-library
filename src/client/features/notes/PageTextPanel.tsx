@@ -1,7 +1,10 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { RefreshCw } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Pencil, RefreshCw } from 'lucide-react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Button, Notice } from '~/client/features/account/ui'
+import { focusIsFree } from '~/client/features/highlights/NoteEditor'
 import { intlLocale } from '~/shared/i18n/intl-locale'
 import { type AiProvider, aiModelName, isAiModel } from '~/shared/lib/ai-models'
 import type { PageText } from '~/shared/notes/ai-contract'
@@ -9,15 +12,42 @@ import type { EditorNote } from '~/shared/notes/contract'
 import type { Stroke } from '~/shared/notes/format'
 import type { EditorPage } from './history'
 import { CopyButton, NoteAiProblemText, type NoteAiStop } from './NoteAi'
-import type { KnownText } from './note-ai-loop'
-import { readPageText } from './notes-ai-client'
+import { isCurrentText, type KnownText, untilStopped } from './note-ai-loop'
+import { correctPageText, dropOwnText, type NoteAiResult, readPageText } from './notes-ai-client'
+import { PageTextEditor } from './PageTextEditor'
 
-/** The text the editor knows for each page: what the note opened with, then each page read since. */
+/** A page's text as the reader is typing it. */
+interface TextDraft {
+  /** The page's text when the reader began, or null for none: once the page has another, it shows above the draft. */
+  from: string | null
+  typed: string
+}
+
+/** Why a page's text wasn't read, or wasn't `saved`, which says its problems in words of its own. */
+interface TextStop {
+  stop: NoteAiStop
+  saving: boolean
+}
+
+/** `map` with `key` set to `value`, or without it for null. */
+function withEntry<V>(map: ReadonlyMap<string, V>, key: string, value: V | null): ReadonlyMap<string, V> {
+  const next = new Map(map)
+  if (value === null) next.delete(key)
+  else next.set(key, value)
+  return next
+}
+
+/**
+ * The text the editor knows for each page: what the note opened with, then each page read or corrected since, and what
+ * the reader is typing. What they type is kept here, not in the box, so hiding a page's text or undoing the page's
+ * deletion loses none of it.
+ */
 export function usePageTexts({
   note,
   noteId,
   pages,
   latestPages,
+  latestRevision,
   whenSaved,
 }: {
   note: EditorNote | null
@@ -26,6 +56,8 @@ export function usePageTexts({
   pages: readonly EditorPage[]
   /** The editor's latest pages, read when a page is sent. */
   latestPages: () => readonly EditorPage[]
+  /** The note's revision as the editor last saved it. */
+  latestRevision: () => number
   whenSaved: () => Promise<boolean>
 }) {
   const [texts, setTexts] = useState<ReadonlyMap<string, KnownText>>(
@@ -39,8 +71,14 @@ export function usePageTexts({
       ),
   )
   const [rereading, setRereading] = useState<string | null>(null)
-  const [stops, setStops] = useState<ReadonlyMap<string, NoteAiStop>>(new Map())
+  const [stops, setStops] = useState<ReadonlyMap<string, TextStop>>(new Map())
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, TextDraft>>(new Map())
+  const [saving, setSaving] = useState<ReadonlyMap<string, true>>(new Map())
+  /** What the last save of each page's text came to, said in a status line until the text is opened again. */
+  const [said, setSaid] = useState<ReadonlyMap<string, MessageDescriptor>>(new Map())
   const running = useRef(false)
+  /** The saves under way, by page, each aborted by Cancel. */
+  const saves = useRef(new Map<string, AbortController>())
 
   /**
    * Deleting a page deletes its text on the server, so the editor forgets it too. Undo brings the page back without
@@ -54,15 +92,12 @@ export function usePageTexts({
   }, [pages])
 
   const keep = (text: PageText, strokes: readonly Stroke[]) =>
-    setTexts((known) => new Map(known).set(text.pageId, { text, strokes }))
+    setTexts((known) => withEntry(known, text.pageId, { text, strokes }))
 
-  const setStop = (pageId: string, stop: NoteAiStop | null) =>
-    setStops((known) => {
-      const next = new Map(known)
-      if (stop) next.set(pageId, stop)
-      else next.delete(pageId)
-      return next
-    })
+  const setStop = (pageId: string, stop: TextStop | null) => setStops((known) => withEntry(known, pageId, stop))
+  const setDraft = (pageId: string, draft: TextDraft | null) => setDrafts((known) => withEntry(known, pageId, draft))
+
+  const strokesOf = (pageId: string) => latestPages().find((page) => page.id === pageId)?.strokes ?? []
 
   /** Reads one page again, once the note is saved, so the server reads what the page shows. */
   const readAgain = async (pageId: string) => {
@@ -72,82 +107,155 @@ export function usePageTexts({
     setStop(pageId, null)
     try {
       if (!(await whenSaved())) {
-        setStop(pageId, { ok: false, problem: 'unsaved' })
+        setStop(pageId, { stop: { ok: false, problem: 'unsaved' }, saving: false })
         return
       }
-      const strokes = latestPages().find((page) => page.id === pageId)?.strokes ?? []
+      const strokes = strokesOf(pageId)
       const result = await readPageText(noteId, pageId, new AbortController().signal)
       if (result.ok) keep(result.value, strokes)
-      else setStop(pageId, result)
+      else setStop(pageId, { stop: result, saving: false })
     } finally {
       running.current = false
       setRereading(null)
     }
   }
 
-  return { texts, keep, readAgain, rereading, stops }
+  /**
+   * Sends one change of a page's own text, once the note is saved, and keeps the text it leaves. Null when it went
+   * through or was cancelled, or why it didn't. A conflict with a save of this editor's own, for ink drawn while the
+   * text was on its way, is sent again on the newer revision.
+   */
+  const send = async (
+    pageId: string,
+    signal: AbortSignal,
+    request: (revision: number) => Promise<NoteAiResult<PageText | null>>,
+  ): Promise<{ text: PageText | null } | { stop: NoteAiStop } | null> => {
+    const saved = await untilStopped(whenSaved(), signal)
+    if (saved === 'stopped') return null
+    if (!saved.value) return { stop: { ok: false, problem: 'unsaved' } }
+    const strokes = strokesOf(pageId)
+    const revision = latestRevision()
+    const result = await request(revision)
+    if (signal.aborted) return null
+    if (result.ok) {
+      setTexts((known) => withEntry(known, pageId, result.value && { text: result.value, strokes }))
+      return { text: result.value }
+    }
+    if (result.problem === 'conflict') {
+      const savedSince = await untilStopped(whenSaved(), signal)
+      if (savedSince !== 'stopped' && savedSince.value && latestRevision() !== revision)
+        return send(pageId, signal, request)
+    }
+    if (result.problem === 'changed')
+      setTexts((known) => withEntry(known, pageId, result.text && { text: result.text, strokes }))
+    return { stop: result }
+  }
+
+  /** Sends a change of a page's own text unless one is under way, and says what came of it. */
+  const change = async (
+    pageId: string,
+    request: (id: string, revision: number, signal: AbortSignal) => Promise<NoteAiResult<PageText | null>>,
+  ) => {
+    if (noteId === null || saves.current.has(pageId)) return
+    const aborts = new AbortController()
+    saves.current.set(pageId, aborts)
+    setSaving((known) => withEntry(known, pageId, true))
+    setStop(pageId, null)
+    const end = await send(pageId, aborts.signal, (revision) => request(noteId, revision, aborts.signal))
+    if (saves.current.get(pageId) === aborts) {
+      saves.current.delete(pageId)
+      setSaving((known) => withEntry(known, pageId, null))
+    }
+    if (!end || aborts.signal.aborted) return
+    if ('stop' in end) setStop(pageId, { stop: end.stop, saving: true })
+    else {
+      setDraft(pageId, null)
+      setSaid((known) => withEntry(known, pageId, end.text ? msg`Text saved` : msg`Text removed`))
+    }
+  }
+
+  /** Saves `text` as the reader's, over the text the page shows now. */
+  const correct = (pageId: string, text: string) => {
+    const basedOn = texts.get(pageId)?.text.text ?? null
+    return change(pageId, (id, revision, signal) => correctPageText(id, { pageId, text, basedOn, revision }, signal))
+  }
+
+  return {
+    texts,
+    keep,
+    readAgain,
+    rereading,
+    stops,
+    drafts,
+    saving,
+    said,
+    /** Whether what the reader typed for a page of the note isn't saved. */
+    unsaved: () =>
+      [...drafts].some(([id, { from, typed }]) => typed !== (from ?? '') && pages.some((p) => p.id === id)),
+    edit: (pageId: string) => {
+      const from = texts.get(pageId)?.text.text ?? null
+      setStop(pageId, null)
+      setSaid((known) => withEntry(known, pageId, null))
+      setDraft(pageId, { from, typed: from ?? '' })
+    },
+    type: (pageId: string, typed: string) =>
+      setDrafts((known) => withEntry(known, pageId, { from: known.get(pageId)?.from ?? null, typed })),
+    /** Drops what was typed, and a save of it that is under way. */
+    cancel: (pageId: string) => {
+      saves.current.get(pageId)?.abort()
+      saves.current.delete(pageId)
+      setSaving((known) => withEntry(known, pageId, null))
+      setStop(pageId, null)
+      setDraft(pageId, null)
+    },
+    save: (pageId: string) => void correct(pageId, drafts.get(pageId)?.typed ?? ''),
+    /** Takes the reader's own text up again, over the one read since. */
+    takeOwn: (pageId: string) => {
+      const own = texts.get(pageId)?.text.own
+      if (own) void correct(pageId, own.text)
+    },
+    /** Keeps the text read since, and drops the reader's own. */
+    dropOwn: (pageId: string) => void change(pageId, (id, _revision, signal) => dropOwnText(id, pageId, signal)),
+  }
 }
+
+/** Whether the text in use is the reader's own, rather than one a model read. */
+const isOwn = (text: PageText): text is PageText & { own: NonNullable<PageText['own']> } => text.own?.text === text.text
 
 const modelName = (model: string) => (isAiModel(model) ? aiModelName(model) : model)
 
-/** The day a page was read, written for `locale`. */
-const readDay = (readAt: string, locale: string) =>
-  new Date(readAt).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })
+/** A text's day, written for `locale`. */
+const dayOf = (at: string, locale: string) =>
+  new Date(at).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })
 
-/**
- * The text a model read from a page, under the page: as written, with its line breaks, then who read it and when, and
- * Copy. Once the page has changed since, it says so and offers to read it again.
- */
-export function PageTextPanel({
-  number,
+/** What a text that couldn't be saved says where the words for a read don't fit: no model was asked. */
+export const SAVING_TEXT: Partial<Record<NoteAiStop['problem'], MessageDescriptor>> = {
+  unsaved: msg`This note couldn’t be saved, so the text wasn’t either. Copy the text, then reload the note and try again.`,
+  empty: msg`There’s no handwriting on this page, so it can’t keep a text.`,
+  invalid: msg`The text couldn’t be saved. Copy it, then reload the note and try again.`,
+  failed: msg`The text couldn’t be saved. Try again.`,
+  signed_out: msg`You were signed out, so the text wasn’t saved. Sign in again in another tab, then try again.`,
+}
+
+/** The text in use and what can be done with it: how it came to be, Copy and Edit. */
+function ShownText({
   text,
   stale,
-  reading,
-  stop,
-  provider,
-  onReadAgain,
+  children,
 }: {
-  number: number
   text: PageText
   stale: boolean
-  reading: boolean
-  stop: NoteAiStop | null
-  provider: AiProvider
-  onReadAgain: () => void
+  /** Edit. */
+  children: ReactNode
 }) {
-  const { t, i18n } = useLingui()
-  const model = modelName(text.model)
-  const day = <time dateTime={text.readAt}>{readDay(text.readAt, intlLocale(i18n.locale))}</time>
+  const { i18n } = useLingui()
+  const locale = intlLocale(i18n.locale)
+  const mine = isOwn(text)
+  const at = mine ? text.own.at : text.readAt
+  const day = <time dateTime={at}>{dayOf(at, locale)}</time>
+  const model = modelName(text.model ?? '')
   return (
-    <section
-      aria-label={t`Text of page ${number}`}
-      className="mx-auto mt-3 max-w-[900px] rounded-xl border border-line bg-surface px-4 py-3"
-      data-testid="note-page-text"
-    >
-      {stale && (
-        <div className="mb-2 flex flex-wrap items-center gap-2" data-testid="note-page-text-stale">
-          <p className="text-[13.5px] font-medium">
-            <Trans>This page changed after it was read.</Trans>
-          </p>
-          <Button
-            type="button"
-            variant="secondary"
-            className="h-9 px-3 text-[13.5px]"
-            onClick={onReadAgain}
-            disabled={reading}
-            aria-busy={reading || undefined}
-            data-testid="note-page-text-read-again"
-          >
-            <RefreshCw className="size-4" aria-hidden />
-            {reading ? t`Reading…` : t`Read again`}
-          </Button>
-        </div>
-      )}
-      {stop && (
-        <Notice kind="error" data-testid="note-page-text-problem">
-          <NoteAiProblemText stop={stop} provider={provider} />
-        </Notice>
-      )}
+    <>
       <p
         className={`text-[15px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] ${stale ? 'text-muted' : ''}`}
         data-testid="note-page-text-body"
@@ -156,12 +264,222 @@ export function PageTextPanel({
       </p>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         <p className="text-[13px] text-muted" data-testid="note-page-text-by">
-          <Trans>
-            Read by {model} on {day}
-          </Trans>
+          {mine ? (
+            <Trans>Corrected by you on {day}</Trans>
+          ) : (
+            <Trans>
+              Read by {model} on {day}
+            </Trans>
+          )}
         </p>
-        <CopyButton text={text.text} testId="note-page-text-copy" statusTestId="note-page-text-copied" />
+        <div className="flex flex-wrap items-center gap-2">
+          {children}
+          <CopyButton text={text.text} testId="note-page-text-copy" statusTestId="note-page-text-copied" />
+        </div>
       </div>
-    </section>
+    </>
+  )
+}
+
+const SMALL = 'h-9 px-3 text-[13.5px]'
+
+/**
+ * A page's text, under the page: as read or typed, with its line breaks, then who read or corrected it and when, Edit
+ * and Copy. Once the page has changed since, it says so and offers to read it again; after such a read of a page the
+ * reader corrected, it offers their text back until they choose. An inked page with no text offers to type one, with
+ * no AI. While the reader types, a text saved from elsewhere shows above theirs, and Save replaces that one.
+ */
+export function PageTextPanel({
+  number,
+  page,
+  texts,
+  provider,
+  onReload,
+}: {
+  number: number
+  page: EditorPage
+  texts: ReturnType<typeof usePageTexts>
+  provider: AiProvider
+  /** Opens the note afresh, offered when it was changed elsewhere. */
+  onReload: () => void
+}) {
+  const { t } = useLingui()
+  const known = texts.texts.get(page.id)
+  const text = known?.text ?? null
+  const draft = texts.drafts.get(page.id)
+  const stopped = texts.stops.get(page.id)
+  const said = texts.said.get(page.id)
+  const stale = known !== undefined && !isCurrentText(known, page.strokes)
+  const reading = texts.rereading === page.id
+  const saving = texts.saving.has(page.id)
+  /** The reader's own text while another is in use: a read replaced it, and they haven't chosen yet. */
+  const own = text && !isOwn(text) ? text.own : null
+  const newer = draft !== undefined && (text?.text ?? null) !== draft.from
+  const savingText = stopped?.saving ? SAVING_TEXT[stopped.stop.problem] : undefined
+
+  const root = useRef<HTMLDivElement>(null)
+  const editButton = useRef<HTMLButtonElement>(null)
+  /** Whether the box was opened here, by a press: shown again after its text was hidden, it leaves focus alone. */
+  const opened = useRef(false)
+  const choosing = draft !== undefined || own !== null
+  const wasChoosing = useRef(choosing)
+  /** The box's buttons, or those that choose a text, go once pressed: a keyboard goes on from Edit. */
+  useEffect(() => {
+    if (wasChoosing.current && !choosing && focusIsFree(root.current))
+      editButton.current?.focus({ preventScroll: true })
+    wasChoosing.current = choosing
+  }, [choosing])
+
+  const edit = (label: string, name: string, testId: string) => (
+    <button
+      ref={editButton}
+      type="button"
+      aria-label={name}
+      onClick={() => {
+        opened.current = true
+        texts.edit(page.id)
+      }}
+      disabled={saving}
+      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3.5 text-[13px] font-medium transition hover:border-accent/60 disabled:opacity-50"
+      data-testid={testId}
+    >
+      <Pencil className="size-3.5" aria-hidden />
+      {label}
+    </button>
+  )
+
+  return (
+    <div ref={root} className="mx-auto mt-3 max-w-[900px]">
+      {text || draft ? (
+        <section
+          aria-label={t`Text of page ${number}`}
+          className="rounded-xl border border-line bg-surface px-4 py-3"
+          data-testid="note-page-text"
+        >
+          {stale && !draft && (
+            <div className="mb-2 flex flex-wrap items-center gap-2" data-testid="note-page-text-stale">
+              <p className="text-[13.5px] font-medium">
+                {text && isOwn(text) ? (
+                  <Trans>This page changed after you corrected its text.</Trans>
+                ) : (
+                  <Trans>This page changed after it was read.</Trans>
+                )}
+              </p>
+              <Button
+                type="button"
+                variant="secondary"
+                className={SMALL}
+                onClick={() => void texts.readAgain(page.id)}
+                disabled={reading || saving}
+                aria-busy={reading || undefined}
+                data-testid="note-page-text-read-again"
+              >
+                <RefreshCw className="size-4" aria-hidden />
+                {reading ? t`Reading…` : t`Read again`}
+              </Button>
+            </div>
+          )}
+          {stopped && !(newer && stopped.stop.problem === 'changed') && (
+            <Notice kind="error" data-testid="note-page-text-problem">
+              {savingText ? t(savingText) : <NoteAiProblemText stop={stopped.stop} provider={provider} />}
+              {stopped.stop.problem === 'conflict' && (
+                <>
+                  {' '}
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="mt-2 h-10"
+                    onClick={onReload}
+                    data-testid="note-page-text-reload"
+                  >
+                    {t`Reload the note`}
+                  </Button>
+                </>
+              )}
+            </Notice>
+          )}
+          {own && !draft && (
+            <div className="mb-3 border-b border-line pb-3" data-testid="note-page-text-own">
+              <p className="text-[13.5px] font-medium">
+                <Trans>Read again after the page changed, starting from your text.</Trans>
+              </p>
+              <details className="mt-1.5">
+                <summary className="cursor-pointer text-[13.5px] text-muted">{t`Your text`}</summary>
+                <p
+                  className="mt-1.5 text-[15px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]"
+                  data-testid="note-page-text-own-body"
+                >
+                  {own.text}
+                </p>
+              </details>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className={SMALL}
+                  onClick={() => texts.takeOwn(page.id)}
+                  aria-busy={saving || undefined}
+                  data-testid="note-page-text-use-own"
+                >
+                  {t`Use my text`}
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className={SMALL}
+                  onClick={() => texts.dropOwn(page.id)}
+                  aria-busy={saving || undefined}
+                  data-testid="note-page-text-drop-own"
+                >
+                  {t`Keep the new text`}
+                </Button>
+              </div>
+            </div>
+          )}
+          {draft ? (
+            <>
+              {newer && (
+                <div className="mb-3 border-b border-line pb-3" data-testid="note-page-text-newer">
+                  <p role="alert" className="text-[13.5px] font-medium">
+                    {text ? (
+                      <Trans>This page’s text changed after you began. Saving replaces it with yours:</Trans>
+                    ) : (
+                      <Trans>This page’s text was removed after you began. Saving keeps yours.</Trans>
+                    )}
+                  </p>
+                  {text && (
+                    <p className="mt-1.5 max-h-[40vh] overflow-y-auto text-[15px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
+                      {text.text}
+                    </p>
+                  )}
+                </div>
+              )}
+              <PageTextEditor
+                number={number}
+                typed={draft.typed}
+                had={text !== null}
+                stale={stale}
+                saving={saving}
+                autoFocus={opened.current}
+                onType={(typed) => texts.type(page.id, typed)}
+                onSave={() => texts.save(page.id)}
+                onCancel={() => texts.cancel(page.id)}
+              />
+            </>
+          ) : (
+            text && (
+              <ShownText text={text} stale={stale}>
+                {edit(t`Edit`, t`Edit the text of page ${number}`, 'note-page-text-edit')}
+              </ShownText>
+            )
+          )}
+        </section>
+      ) : (
+        edit(t`Type its text`, t`Type its text: page ${number}`, 'note-page-text-type')
+      )}
+      <p role="status" className="mt-1.5 text-[13.5px] text-muted empty:mt-0" data-testid="note-page-text-status">
+        {said && t(said)}
+      </p>
+    </div>
   )
 }

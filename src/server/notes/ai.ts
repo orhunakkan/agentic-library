@@ -4,22 +4,21 @@ import type { AskErrorCode } from '~/shared/ask/events'
 import { BACK_MAX, FRONT_MAX } from '~/shared/flashcards/limits'
 import { codePointCount } from '~/shared/lib/code-point-count'
 import { isObject } from '~/shared/lib/json-shape'
+import { PAGE_TEXT_MAX } from '~/shared/notes/limits'
+import { cleanPageText } from '~/shared/notes/page-text'
 import { type AiCall, type AiCallOptions, type AiTarget, askOnce, modelOf, type Spent } from '../ai-call.ts'
 import { CHARS_PER_TOKEN } from '../ask/context.ts'
 import { parseStudyAnswer } from '../ask/study-json.ts'
 import {
   NOTE_CARDS_PROMPT,
   NOTE_CARDS_SCHEMA,
-  NOTE_READ_MESSAGE,
   NOTE_READ_PROMPT,
   NOTE_SUMMARY_PROMPT,
   noteCardsMessage,
+  noteReadMessage,
   noteSummaryMessage,
   PAGE_TEXT_SCHEMA,
 } from './ai-prompt.ts'
-
-/** The most characters a page's text keeps, as the table allows. */
-export const PAGE_TEXT_MAX = 5_000
 
 /** The most cards one answer offers. */
 const CARDS_MAX = 12
@@ -62,13 +61,11 @@ const ask = (target: NoteAiTarget, call: AiCall, apiKey: string | null, options:
 const NONE_SPENT: Spent = { inputTokens: 0, outputTokens: 0 }
 
 /**
- * A page's text as it is kept: line endings as \n, control characters other than line breaks and tabs dropped (the
- * database can't store a NUL), and cut to PAGE_TEXT_MAX characters, at the last line break before the limit when
- * there is one.
+ * A model's text of a page as it is kept: cleaned, and cut to PAGE_TEXT_MAX characters, at the last line break before
+ * the limit when there is one.
  */
 function cutText(text: string): string {
-  const clean = text.replace(/\r\n?/g, '\n').replace(/\p{Cc}/gu, (char) => (char === '\n' || char === '\t' ? char : ''))
-  const chars = [...clean.trim()]
+  const chars = [...cleanPageText(text)]
   if (chars.length <= PAGE_TEXT_MAX) return chars.join('')
   const head = chars.slice(0, PAGE_TEXT_MAX).join('')
   const lineEnd = head.lastIndexOf('\n')
@@ -83,18 +80,20 @@ function parsePageText(text: string): { seen: boolean; text: string } | null {
 }
 
 /**
- * Reads the handwriting on one page's image. A model that says it saw no handwriting, or an endpoint that refuses
+ * Reads the handwriting on one page's image, with the text the reader typed for the page before it changed, or null for
+ * none. A model that says it saw no handwriting, or an endpoint that refuses
  * images, is no_vision; an answer that isn't the schema is bad_format, and a model that declines is failed.
  */
 export async function readPage(
   target: NoteAiTarget,
   png: Uint8Array,
+  own: string | null,
   apiKey: string | null,
   options: NoteAiOptions = {},
 ): Promise<NoteAiResult<{ text: string }>> {
   const call: AiCall = {
     system: NOTE_READ_PROMPT,
-    text: NOTE_READ_MESSAGE,
+    text: noteReadMessage(own),
     png,
     schema: { name: 'page_text', schema: PAGE_TEXT_SCHEMA },
     maxTokens: 4_000,

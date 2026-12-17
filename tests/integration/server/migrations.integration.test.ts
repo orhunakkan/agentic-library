@@ -930,6 +930,34 @@ describe('migrations', () => {
     expect(await sql`select 1 from note_page_texts`).toHaveLength(0)
   })
 
+  it('keep the previous release’s page texts, and take that release’s reads beside the reader’s own text', async () => {
+    await migrateBefore('0091')
+    const userId = await newMember('reader')
+    const [note] = await sql<{ id: string }[]>`insert into notes (user_id) values (${userId}) returning id`
+    const [stored] = await sql<{ id: string }[]>`
+      insert into note_pages (note_id, position, page)
+      values (${note?.id ?? ''}, 0, '{"version": 1, "strokes": []}') returning id`
+    const pageId = stored?.id ?? ''
+    /** As the previous release stores a read, which knows nothing of the reader's own text. */
+    const read = (text: string) => sql`
+      insert into note_page_texts (page_id, text, page_md5, model) values (${pageId}, ${text}, ${'a'.repeat(32)}, 'm')
+      on conflict (page_id) do update set text = excluded.text, model = excluded.model`
+    await read('Before')
+    await migrate({ url: databaseUrl })
+    const texts = () => sql`select text, model, own_text, own_at from note_page_texts`
+    expect(await texts()).toEqual([{ text: 'Before', model: 'm', own_text: null, own_at: null }])
+
+    const own = (text: string | null, at: string | null) =>
+      sql`update note_page_texts set own_text = ${text}, own_at = ${at}, model = null`
+    await expect(own('', '2026-12-16T10:00:00Z')).rejects.toThrow(/check/)
+    await expect(own('x'.repeat(5001), '2026-12-16T10:00:00Z')).rejects.toThrow(/check/)
+    await expect(own('Mine', null)).rejects.toThrow(/note_page_texts_own/)
+    await expect(own(null, '2026-12-16T10:00:00Z')).rejects.toThrow(/note_page_texts_own/)
+    await own('Mine', '2026-12-16T10:00:00Z')
+    await read('After a rollback')
+    expect(await texts()).toMatchObject([{ text: 'After a rollback', model: 'm', own_text: 'Mine' }])
+  })
+
   it('make the previous release’s highlights fills, and leave the rest of each alone', async () => {
     await migrateBefore('0083')
     const userId = await newMember('styler')

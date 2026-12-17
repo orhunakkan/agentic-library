@@ -58,7 +58,6 @@ import { copiedInk, copyInk, pastedInk, subscribeToInk } from './ink-clipboard'
 import { NoteAi } from './NoteAi'
 import { NewNoteLinkLine, NoteLinkLine } from './NoteLinkLine'
 import { NoteTitle } from './NoteTitle'
-import { isCurrentText } from './note-ai-loop'
 import { noteName } from './note-dates'
 import type { NoteProblem } from './notes-client'
 import { createNote, readNote, renameNote, saveNotePage, setNotePages, setNotesPageColor } from './notes-client'
@@ -475,11 +474,21 @@ export function NoteEditor({
     }
   }, [])
 
+  const whenSaved = () => autosaveRef.current?.whenSaved() ?? Promise.resolve(false)
+  const pageTexts = usePageTexts({
+    note,
+    noteId,
+    pages: history.pages,
+    latestPages: () => historyRef.current.pages,
+    latestRevision: () => savedRef.current.revision,
+    whenSaved,
+  })
+
   /**
    * Leaving after a conflict (to reload) or a delete mustn't ask about changes, which can't be saved anyway.
    */
   const leaving = useRef(false)
-  const unsaved = () => (autosaveRef.current?.unsaved ?? false) && !leaving.current
+  const unsaved = () => ((autosaveRef.current?.unsaved ?? false) || pageTexts.unsaved()) && !leaving.current
   /**
    * Beside the reader, a route change is a page turn, which the note stays open across, so it never asks. In the text
    * it is open while its page is, and saves at once when that goes, so it asks only when saving has failed. Every one
@@ -500,7 +509,6 @@ export function NoteEditor({
     enableBeforeUnload: unsaved,
   })
 
-  const whenSaved = () => autosaveRef.current?.whenSaved() ?? Promise.resolve(false)
   useImperativeHandle(handle, () => ({
     settle: async () => {
       const failed = new Promise<boolean>((resolve) => toldOfFailure.current.push(() => resolve(false)))
@@ -519,14 +527,6 @@ export function NoteEditor({
       autosaveRef.current?.dispose()
     },
   }))
-  const pageTexts = usePageTexts({
-    note,
-    noteId,
-    pages: history.pages,
-    latestPages: () => historyRef.current.pages,
-    whenSaved,
-  })
-
   const change = (next: (current: History) => History) => {
     setNoRoom(null)
     const changed = next(historyRef.current)
@@ -1010,8 +1010,12 @@ export function NoteEditor({
       <div className="flex flex-col gap-8">
         {history.pages.map((page, index) => {
           const number = index + 1
-          /** The text read from the page shows on the note's own page, where AI is offered, not beside the reader. */
-          const known = panel ? undefined : pageTexts.texts.get(page.id)
+          /**
+           * A page's text shows on the note's own page, where AI is offered, not beside the reader. A stored page with
+           * ink and none offers to type it.
+           */
+          const hasText = pageTexts.texts.has(page.id) || pageTexts.drafts.has(page.id)
+          const showsText = !panel && noteId !== null && (hasText || page.strokes.length > 0)
           return (
             <PageSlot
               key={page.id}
@@ -1020,16 +1024,15 @@ export function NoteEditor({
               total={total}
               nearAtFirst={index === 0}
               layout={panel ? 'panel' : 'page'}
+              hasText={hasText}
               text={
-                known && (
+                showsText && (
                   <PageTextPanel
                     number={number}
-                    text={known.text}
-                    stale={!isCurrentText(known, page.strokes)}
-                    reading={pageTexts.rereading === page.id}
-                    stop={pageTexts.stops.get(page.id) ?? null}
+                    page={page}
+                    texts={pageTexts}
                     provider={aiProvider ?? 'anthropic'}
-                    onReadAgain={() => void pageTexts.readAgain(page.id)}
+                    onReload={reload}
                   />
                 )
               }

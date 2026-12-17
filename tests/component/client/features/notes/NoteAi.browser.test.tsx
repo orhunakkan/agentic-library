@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { NOTE_TEXT } from '~/client/features/notes/NoteAi'
 import { NoteEditor } from '~/client/features/notes/NoteEditor'
+import { SAVING_TEXT } from '~/client/features/notes/PageTextPanel'
 import type { AiProvider } from '~/shared/lib/ai-models'
 import type { PageText } from '~/shared/notes/ai-contract'
 import type { EditorNote, NoteLinkView } from '~/shared/notes/contract'
@@ -27,6 +28,7 @@ const textOf = (id: string, text = `Text of ${id.slice(-2)}`): PageText => ({
   model: 'claude-haiku-5-5',
   readAt: '2026-12-08T10:00:00.000Z',
   current: true,
+  own: null,
 })
 
 /** A stored note of these pages, numbered from 1, with `texts` already read. */
@@ -72,7 +74,16 @@ beforeEach(() => {
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('No answer was set up'))
 })
 
-type Body = { action: string; pageId?: string; origin?: string; position?: unknown; book?: string }
+type Body = {
+  action: string
+  pageId?: string
+  origin?: string
+  position?: unknown
+  book?: string
+  text?: string
+  basedOn?: string | null
+  revision?: number
+}
 
 /** Answers the note's AI requests with `answer`, and a saved card to each card save; keeps what was sent. */
 function serve(answer: (body: Body, signal?: AbortSignal | null) => Promise<Response> | Response) {
@@ -89,12 +100,13 @@ function serve(answer: (body: Body, signal?: AbortSignal | null) => Promise<Resp
 }
 
 async function openEditor(note: EditorNote, aiProvider: AiProvider = 'anthropic') {
-  await mountAt(
+  const router = await mountAt(
     `/account/notes/${note.id}`,
     <NoteEditor note={note} pageColor="light" aiProvider={aiProvider} onCreated={vi.fn()} onReload={vi.fn()} />,
     { viewer: { username: 'ada' } },
   )
   await expect.element(page.getByTestId('note-page').first()).toBeVisible()
+  return router
 }
 
 const openDialog = async () => {
@@ -298,6 +310,417 @@ describe('Read with AI', () => {
     await userEvent.click(page.getByTestId('note-ai-read'))
     await expect.element(page.getByTestId('note-ai-done')).toBeVisible()
     expect(server.sent).toEqual([])
+  })
+})
+
+/** A page's text as the reader typed it, over one a model read unless `model` is null. */
+const ownText = (id: string, text: string, model: string | null = 'claude-haiku-5-5'): PageText => ({
+  ...textOf(id, text),
+  model,
+  own: { text, at: '2026-12-16T10:00:00.000Z' },
+})
+
+/** A page's text read after the reader had typed another for it. */
+const readOver = (id: string, text: string, own: string): PageText => ({ ...ownText(id, own), text })
+
+/** Keeps each correction as the server does. */
+const keeping = (body: Body) =>
+  json(200, { action: 'correct', text: body.text ? ownText(body.pageId ?? '', body.text) : null })
+
+describe('a page’s text, corrected by hand', () => {
+  const edit = page.getByTestId('note-page-text-edit')
+  const box = page.getByTestId('note-page-text-input')
+  const save = page.getByTestId('note-page-text-save')
+  const shown = page.getByTestId('note-page-text-body')
+  const said = page.getByTestId('note-page-text-status')
+  const type = page.getByTestId('note-page-text-type')
+
+  it('is edited in a labelled box and saved on the text and revision it was based on', async () => {
+    const server = serve(keeping)
+    await openEditor(noteOf([INKED], [textOf(pageId(1), 'Suply\nand demand')]))
+    await expect.element(edit).toHaveAccessibleName('Edit the text of page 1')
+    await edit.click()
+    await expect.element(box).toHaveFocus()
+    await expect.element(box).toHaveAccessibleName('Your text for page 1')
+    await expect.element(box).toHaveValue('Suply\nand demand')
+    expect(page.getByTestId('note-page-text-hint').query()).toBeNull()
+    expect(page.getByTestId('note-page-text-count').query()).toBeNull()
+    await expectNoAxeViolations(page.getByTestId('note-page-text').element())
+    await box.fill('Supply\nand demand')
+    await save.click()
+    await expect.element(shown).toHaveTextContent('Supply and demand')
+    const day = new Date('2026-12-16T10:00:00.000Z').toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    })
+    await expect.element(page.getByTestId('note-page-text-by')).toHaveTextContent(`Corrected by you on ${day}`)
+    await expect.element(said).toHaveTextContent('Text saved')
+    expect(server.sent.map((request) => request.body)).toEqual([
+      {
+        action: 'correct',
+        pageId: pageId(1),
+        text: 'Supply\nand demand',
+        basedOn: 'Suply\nand demand',
+        revision: 2,
+      },
+    ])
+  })
+
+  it('is left as it was by Cancel, and works by keyboard alone', async () => {
+    const server = serve(keeping)
+    await openEditor(noteOf([INKED], [textOf(pageId(1), 'As read')]))
+    ;(edit.element() as HTMLElement).focus()
+    await userEvent.keyboard('{Enter}')
+    await expect.element(box).toHaveFocus()
+    await userEvent.keyboard(' and more')
+    await userEvent.tab()
+    await userEvent.tab()
+    await expect.element(page.getByTestId('note-page-text-cancel')).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    await expect.element(shown).toHaveTextContent('As read')
+    await expect.element(edit).toHaveFocus()
+    expect(server.sent).toEqual([])
+
+    await userEvent.keyboard('{Enter}')
+    await expect.element(box).toHaveFocus()
+    await userEvent.keyboard('!')
+    await userEvent.tab()
+    await userEvent.keyboard('{Enter}')
+    await expect.element(shown).toHaveTextContent('As read!')
+    await expect.element(edit).toHaveFocus()
+  })
+
+  it('is removed when it is saved empty, then typed for the page with no AI', async () => {
+    const server = serve((body) =>
+      json(200, { action: 'correct', text: body.text?.trim() ? ownText(pageId(1), body.text, null) : null }),
+    )
+    await openEditor(noteOf([INKED, EMPTY], [textOf(pageId(1), 'As read')]))
+    expect(type.query()).toBeNull()
+    await edit.click()
+    await box.fill('  ')
+    await expect
+      .element(page.getByTestId('note-page-text-removes'))
+      .toHaveTextContent('Saving an empty text removes it.')
+    await save.click()
+    await expect.element(said).toHaveTextContent('Text removed')
+    await expect.element(type).toHaveFocus()
+    expect(page.getByTestId('note-page-text').query()).toBeNull()
+    expect(page.getByTestId('note-page-text-toggle').query()).toBeNull()
+    /** The page with no ink offers nothing. */
+    expect(type.elements()).toHaveLength(1)
+
+    await type.click()
+    await expect.element(box).toHaveValue('')
+    await expect.element(save).toBeDisabled()
+    await box.fill('By hand')
+    await save.click()
+    await expect.element(shown).toHaveTextContent('By hand')
+    expect(server.sent.map(({ body }) => [body.text, body.basedOn])).toEqual([
+      ['  ', 'As read'],
+      ['By hand', null],
+    ])
+  })
+
+  it('marks an out-of-date text as matching the page once saved, saying so first', async () => {
+    serve(keeping)
+    await openEditor(noteOf([INKED], [{ ...ownText(pageId(1), 'Before'), current: false }]))
+    await expect
+      .element(page.getByTestId('note-page-text-stale'))
+      .toHaveTextContent('This page changed after you corrected its text.Read again')
+    await edit.click()
+    await expect.element(box).toHaveAccessibleDescription('Saving marks the text as matching the page as it is now.')
+    await save.click()
+    await expect.element(shown).toHaveTextContent('Before')
+    await expect.element(page.getByTestId('note-page-text-stale')).not.toBeInTheDocument()
+  })
+
+  it('counts past 4,500 characters, and won’t save or cut more than 5,000', async () => {
+    const server = serve(keeping)
+    await openEditor(noteOf([INKED], [textOf(pageId(1))]))
+    const count = page.getByTestId('note-page-text-count')
+    await edit.click()
+    await box.fill('x'.repeat(4_500))
+    expect(count.query()).toBeNull()
+    await box.fill('x'.repeat(4_501))
+    await expect.element(count).toHaveTextContent('4,501 of 5,000 characters')
+    await box.fill('x'.repeat(5_001))
+    await expect.element(count).toHaveTextContent('5,001 of 5,000 characters. Shorten the text to save it.')
+    await expect.element(save).toBeDisabled()
+    await expect.element(box).toHaveValue('x'.repeat(5_001))
+    expect(server.sent).toEqual([])
+  })
+
+  it('shows a text saved elsewhere above what was typed, which Save then replaces', async () => {
+    const answers = [
+      () => json(409, { error: 'changed', text: ownText(pageId(1), 'From my tablet') }),
+      () => json(409, { error: 'changed', text: null }),
+    ]
+    const server = serve((body) => answers.shift()?.() ?? keeping(body))
+    await openEditor(noteOf([INKED], [textOf(pageId(1), 'As read')]))
+    await edit.click()
+    await box.fill('Mine')
+    await save.click()
+    const newer = page.getByTestId('note-page-text-newer')
+    await expect
+      .element(newer)
+      .toHaveTextContent('This page’s text changed after you began. Saving replaces it with yours:From my tablet')
+    await expect.element(box).toHaveValue('Mine')
+    await save.click()
+    await expect.element(newer).toHaveTextContent('This page’s text was removed after you began. Saving keeps yours.')
+    await expect.element(box).toHaveValue('Mine')
+    await save.click()
+    await expect.element(shown).toHaveTextContent('Mine')
+    expect(server.sent.map(({ body }) => body.basedOn)).toEqual(['As read', 'From my tablet', null])
+  })
+
+  it('offers the reader’s text back after a read replaced it, to take up or to drop', async () => {
+    const server = serve((body) =>
+      body.action === 'drop-own'
+        ? json(200, { action: 'drop-own', text: textOf(pageId(2), 'New reading') })
+        : keeping(body),
+    )
+    const replaced = [1, 2].map((n) => readOver(pageId(n), 'New reading', 'My wording'))
+    await openEditor(noteOf([INKED, INKED], replaced))
+    const offer = page.getByTestId('note-page-text-own')
+    await expect.element(shown.first()).toHaveTextContent('New reading')
+    await expect
+      .element(offer.first())
+      .toHaveTextContent(
+        'Read again after the page changed, starting from your text.Your textMy wordingUse my textKeep the new text',
+      )
+    await expectNoAxeViolations(page.getByTestId('note-page-text').first().element())
+    await page.getByTestId('note-page-text-use-own').first().click()
+    await expect.element(shown.first()).toHaveTextContent('My wording')
+    await expect.element(edit.first()).toHaveFocus()
+    await page.getByTestId('note-page-text-drop-own').click()
+    await expect.element(offer).not.toBeInTheDocument()
+    await expect.element(shown.nth(1)).toHaveTextContent('New reading')
+    expect(server.sent.map((request) => request.body)).toEqual([
+      { action: 'correct', pageId: pageId(1), text: 'My wording', basedOn: 'New reading', revision: 2 },
+      { action: 'drop-own', pageId: pageId(2) },
+    ])
+  })
+
+  it('says the text changed elsewhere when a press on it was refused, and shows the one there now', async () => {
+    serve(() => json(409, { error: 'changed', text: readOver(pageId(1), 'Newer reading', 'My wording') }))
+    await openEditor(noteOf([INKED], [readOver(pageId(1), 'New reading', 'My wording')]))
+    await page.getByTestId('note-page-text-use-own').click()
+    await expect
+      .element(page.getByTestId('note-page-text-problem'))
+      .toHaveTextContent('This page’s text was changed in another tab or on another device. Check it, then try again.')
+    await expect.element(shown).toHaveTextContent('Newer reading')
+  })
+
+  it('keeps what was typed when the note changed elsewhere, and offers to reload it', async () => {
+    serve(() => json(409, { error: 'conflict' }))
+    const onReload = vi.fn()
+    await mountAt(
+      `/account/notes/${NOTE_ID}`,
+      <NoteEditor
+        note={noteOf([INKED], [textOf(pageId(1))])}
+        pageColor="light"
+        aiProvider="anthropic"
+        onCreated={vi.fn()}
+        onReload={onReload}
+      />,
+      { viewer: { username: 'ada' } },
+    )
+    await edit.click()
+    await box.fill('Mine')
+    await save.click()
+    await expect
+      .element(page.getByTestId('note-page-text-problem'))
+      .toHaveTextContent(
+        'This note was changed in another tab or on another device, so the text wasn’t saved. Copy what you want to keep, then reload the note. Reload the note',
+      )
+    await expect.element(box).toHaveValue('Mine')
+    await page.getByTestId('note-page-text-reload').click()
+    expect(onReload).toHaveBeenCalledWith(NOTE_ID)
+  })
+
+  it('is sent again on the newer revision when the editor’s own save came between', async () => {
+    const sent: Body[] = []
+    let answerCorrection: (response: Response) => void = () => {}
+    fetchSpy.mockImplementation(async (input, init) => {
+      const body = JSON.parse(String(init?.body ?? 'null')) as Body
+      if (String(input) !== AI_PATH) return json(200, { revision: 3 })
+      sent.push(body)
+      return sent.length === 1 ? new Promise<Response>((resolve) => (answerCorrection = resolve)) : keeping(body)
+    })
+    await openEditor(noteOf([INKED], [textOf(pageId(1))]))
+    await edit.click()
+    await box.fill('Mine')
+    await save.click()
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
+    drawLine()
+    answerCorrection(json(409, { error: 'conflict' }))
+    await expect.element(shown).toHaveTextContent('Mine')
+    expect(sent.map((body) => body.revision)).toEqual([2, 3])
+    expect(page.getByTestId('note-page-text-problem').query()).toBeNull()
+  })
+
+  it.each([
+    [400, { error: 'empty' }, 'There’s no handwriting on this page, so it can’t keep a text.'],
+    [500, { error: 'failed' }, 'The text couldn’t be saved. Try again.'],
+    [
+      429,
+      { error: 'limited', retryAt: '2026-12-16T10:01:00.000Z' },
+      'You’ve saved a lot in the last minute. Wait a moment, then try again.',
+    ],
+  ])('says in its own words why it wasn’t saved, keeping what was typed: %s %j', async (status, body, words) => {
+    serve(() => json(status, body))
+    await openEditor(noteOf([INKED], [textOf(pageId(1))]))
+    await edit.click()
+    await box.fill('Mine')
+    await save.click()
+    await expect.element(page.getByTestId('note-page-text-problem')).toHaveTextContent(words)
+    await expect.element(box).toHaveValue('Mine')
+  })
+
+  it('stops a save by Cancel, as when it can’t get through', async () => {
+    let aborted = false
+    serve(
+      (_body, signal) =>
+        new Promise<Response>((_resolve, reject) => {
+          signal?.addEventListener('abort', () => {
+            aborted = true
+            reject(new DOMException('Aborted', 'AbortError'))
+          })
+        }),
+    )
+    await openEditor(noteOf([INKED], [textOf(pageId(1), 'As read')]))
+    await edit.click()
+    await box.fill('Mine')
+    await save.click()
+    await expect.element(save).toHaveTextContent('Saving…')
+    await page.getByTestId('note-page-text-cancel').click()
+    await expect.element(shown).toHaveTextContent('As read')
+    expect(aborted).toBe(true)
+    await expect.element(edit).toBeEnabled()
+    expect(page.getByTestId('note-page-text-problem').query()).toBeNull()
+  })
+
+  it('asks before leaving while what was typed isn’t saved, and keeps it when the text is hidden', async () => {
+    serve(keeping)
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const router = await openEditor(noteOf([INKED], [textOf(pageId(1))]))
+    await edit.click()
+    await box.fill('Mine')
+    const toggle = page.getByTestId('note-page-text-toggle')
+    await toggle.click()
+    await expect.element(box).not.toBeInTheDocument()
+    await toggle.click()
+    await expect.element(box).toHaveValue('Mine')
+    await expect.element(toggle).toHaveFocus()
+    void router.navigate({ to: '/library' })
+    await expect.poll(() => confirm.mock.calls.length).toBe(1)
+    await save.click()
+    await expect.element(said).toHaveTextContent('Text saved')
+    await router.navigate({ to: '/library' })
+    expect(router.state.location.pathname).toBe('/library')
+    expect(confirm).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a page’s text in another language', () => {
+  const panel = page.getByTestId('note-page-text')
+  async function openText(locale: TestLocale, texts: PageText[]) {
+    await mountAt(
+      `/account/notes/${NOTE_ID}`,
+      <NoteEditor
+        note={noteOf([INKED], texts)}
+        pageColor="light"
+        aiProvider="anthropic"
+        onCreated={vi.fn()}
+        onReload={vi.fn()}
+      />,
+      { viewer: { username: 'ŵŕîţéŕ' }, locale },
+    )
+    await expect.element(page.getByTestId('note-page').first()).toBeVisible()
+  }
+  /** Saves `typed`, refused or kept as `answer` says. */
+  async function saveTyped(typed: string, answer: (body: Body) => Response) {
+    serve(answer)
+    await page.getByTestId('note-page-text-edit').click()
+    await page.getByTestId('note-page-text-input').fill(typed)
+    await page.getByTestId('note-page-text-save').click()
+  }
+  const READ = textOf(pageId(1), 'Ŝûƥƥłý')
+
+  const TEXT_STATES: [string, (locale: TestLocale) => Promise<void>][] = [
+    ['corrected', (locale) => openText(locale, [ownText(pageId(1), 'Ŝûƥƥłý')])],
+    [
+      'corrected, then out of date',
+      (locale) => openText(locale, [{ ...ownText(pageId(1), 'Ŝûƥƥłý'), current: false }]),
+    ],
+    ['read over', (locale) => openText(locale, [readOver(pageId(1), 'Ŝûƥƥłý', 'Ɱîńé')])],
+    [
+      'being emptied, out of date',
+      async (locale) => {
+        await openText(locale, [{ ...READ, current: false }])
+        await page.getByTestId('note-page-text-edit').click()
+        await page.getByTestId('note-page-text-input').fill('')
+      },
+    ],
+    [
+      'too long',
+      async (locale) => {
+        await openText(locale, [READ])
+        await page.getByTestId('note-page-text-edit').click()
+        await page.getByTestId('note-page-text-input').fill('é'.repeat(5_001))
+      },
+    ],
+    [
+      'changed elsewhere',
+      async (locale) => {
+        await openText(locale, [READ])
+        await saveTyped('Ɱîńé', () => json(409, { error: 'changed', text: ownText(pageId(1), 'Ŧĥéîŕŝ') }))
+        await expect.element(page.getByTestId('note-page-text-newer')).toBeVisible()
+      },
+    ],
+    [
+      'removed elsewhere',
+      async (locale) => {
+        await openText(locale, [READ])
+        await saveTyped('Ɱîńé', () => json(409, { error: 'changed', text: null }))
+        await expect.element(page.getByTestId('note-page-text-newer')).toBeVisible()
+      },
+    ],
+    [
+      'refused on a note changed elsewhere',
+      async (locale) => {
+        await openText(locale, [READ])
+        await saveTyped('Ɱîńé', () => json(409, { error: 'conflict' }))
+        await expect.element(page.getByTestId('note-page-text-problem')).toBeVisible()
+      },
+    ],
+  ]
+
+  it.each(TEXT_STATES)('reads as written in English: %s', async (_state, show) => {
+    await show('en')
+    expect(visibleText(panel.element() as HTMLElement)).toMatchSnapshot()
+  })
+
+  it.each(TEXT_STATES)('leaves no English in the pseudo-locale: %s', async (_state, show) => {
+    await show('en-XA')
+    /** The model's name, and the month, which this locale writes in English. */
+    const kept = ['Claude', 'Haiku', 'December']
+    expect(untranslatedWords(visibleText(panel.element() as HTMLElement), kept)).toEqual([])
+  })
+
+  it('offers to type a text, and says it was saved, in the pseudo-locale', async () => {
+    await openText('en-XA', [])
+    const offer = page.getByTestId('note-page-text-type')
+    const pseudo = testI18n('en-XA')
+    expect(untranslatedWords([offer.element().textContent ?? '', offer.element().ariaLabel ?? ''])).toEqual([])
+    serve(keeping)
+    await offer.click()
+    await page.getByTestId('note-page-text-input').fill('Ɱîńé')
+    await page.getByTestId('note-page-text-save').click()
+    await expect.poll(() => page.getByTestId('note-page-text-status').element().textContent).not.toBe('')
+    expect(untranslatedWords([page.getByTestId('note-page-text-status').element().textContent ?? ''])).toEqual([])
+    expect(untranslatedWords(Object.values(SAVING_TEXT).map((text) => pseudo._(text)))).toEqual([])
   })
 })
 

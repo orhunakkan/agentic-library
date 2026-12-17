@@ -97,8 +97,8 @@ function ZoomGroup({
  * its canvas. The canvas is mounted only while the page is within one screen of the viewport, and an empty box of the
  * same size stands in for it otherwise: each page is two canvases up to 900 CSS pixels wide, so fifty mounted at once
  * would take gigabytes of canvas memory on a high-density screen. The slot itself stays mounted, so the page keeps its
- * zoom while the note is open. Zoom is a view of the note, never saved. A page whose handwriting was read shows its text
- * under it, with a Text toggle in the caption that hides and shows it.
+ * zoom while the note is open. Zoom is a view of the note, never saved. A page with a text shows it under the canvas,
+ * with a Text toggle in the caption that hides and shows it.
  */
 export function PageSlot({
   id,
@@ -109,6 +109,7 @@ export function PageSlot({
   layout = 'page',
   notice,
   text,
+  hasText = false,
   canvas,
 }: {
   id: string
@@ -123,8 +124,10 @@ export function PageSlot({
   layout?: 'page' | 'panel'
   /** A notice of the editor's own about this page, such as a paste refused for want of room. */
   notice?: ReactNode
-  /** The text read from the page, shown under it; none when it hasn't been read. */
+  /** The page's text, shown under it, or the offer to type one; nothing when the page offers neither. */
   text?: ReactNode
+  /** Whether `text` is a text, which can be hidden, rather than the offer. */
+  hasText?: boolean
   canvas: Omit<ComponentProps<typeof PageCanvas>, 'label' | 'camera' | 'onCamera'>
 }) {
   const { t, i18n } = useLingui()
@@ -154,7 +157,7 @@ export function PageSlot({
         <p className="mr-auto text-[13.5px] font-medium text-muted" data-testid="note-page-caption">
           <Trans>Page {number}</Trans>
         </p>
-        {text && (
+        {text && hasText && (
           <button
             type="button"
             aria-expanded={textShown}
@@ -189,7 +192,7 @@ export function PageSlot({
           style={PLACEHOLDER_SIZE}
         />
       )}
-      {text && <div id={textId}>{textShown && text}</div>}
+      {text && <div id={textId}>{(textShown || !hasText) && text}</div>}
     </section>
   )
 }

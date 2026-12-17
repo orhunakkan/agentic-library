@@ -1,8 +1,9 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { getConfig } from '~/server/config'
-import { type NoteAiTarget, noteCards, PAGE_TEXT_MAX, parseNoteCards, readPage, summariseNote } from '~/server/notes/ai'
-import { NOTE_CARDS_PROMPT, NOTE_READ_PROMPT, NOTE_SUMMARY_PROMPT } from '~/server/notes/ai-prompt'
+import { type NoteAiTarget, noteCards, parseNoteCards, readPage, summariseNote } from '~/server/notes/ai'
+import { NOTE_CARDS_PROMPT, NOTE_READ_PROMPT, NOTE_SUMMARY_PROMPT, noteReadMessage } from '~/server/notes/ai-prompt'
 import { BACK_MAX, FRONT_MAX } from '~/shared/flashcards/limits'
+import { PAGE_TEXT_MAX } from '~/shared/notes/limits'
 import { anthropicKey, anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
 import {
   type CompatibleStub,
@@ -36,7 +37,7 @@ const gpt: NoteAiTarget = { provider: 'openai', model: 'gpt-6.1-terra' }
 describe('readPage with Claude', () => {
   it('sends the page as a base64 PNG with the read prompt and schema, and answers the text', async () => {
     const { sent, fetch } = capturing()
-    expect(await readPage(claude, PNG, anthropicKey(), { fetch })).toEqual({
+    expect(await readPage(claude, PNG, null, anthropicKey(), { fetch })).toEqual({
       text: 'Stub handwriting',
       model: 'claude-haiku-5-5',
       inputTokens: 1_600,
@@ -57,13 +58,23 @@ describe('readPage with Claude', () => {
     expect(body).not.toHaveProperty('stream', true)
   })
 
+  it('sends the reader’s own text of the page as it was beside the image', async () => {
+    const { sent, fetch } = capturing()
+    await readPage(claude, PNG, 'Keynes <3', anthropicKey(), { fetch })
+    expect(sent[0]).toMatchObject({
+      messages: [{ content: [{ type: 'image' }, { type: 'text', text: noteReadMessage('Keynes <3') }] }],
+    })
+  })
+
   it('answers bad_format for a reply that isn’t the schema, and failed for a refusal', async () => {
     const { fetch } = capturing()
-    expect(await readPage(claude, PNG, anthropicKey(STUB_KEYS.badFormat), { fetch })).toMatchObject({
+    expect(await readPage(claude, PNG, null, anthropicKey(STUB_KEYS.badFormat), { fetch })).toMatchObject({
       error: 'bad_format',
       inputTokens: 1_600,
     })
-    expect(await readPage(claude, PNG, anthropicKey(STUB_KEYS.refusal), { fetch })).toMatchObject({ error: 'failed' })
+    expect(await readPage(claude, PNG, null, anthropicKey(STUB_KEYS.refusal), { fetch })).toMatchObject({
+      error: 'failed',
+    })
   })
 
   it.each([
@@ -72,7 +83,7 @@ describe('readPage with Claude', () => {
     [STUB_KEYS.overloaded, 'busy'],
   ])('answers the error for a key ending %s: %s, with no tokens spent', async (ending, code) => {
     const { fetch } = capturing()
-    expect(await readPage(claude, PNG, anthropicKey(ending), { fetch })).toEqual({
+    expect(await readPage(claude, PNG, null, anthropicKey(ending), { fetch })).toEqual({
       error: code,
       inputTokens: 0,
       outputTokens: 0,
@@ -83,7 +94,7 @@ describe('readPage with Claude', () => {
 describe('readPage with GPT', () => {
   it('sends the page as a data URL in high detail, to the strict schema, not stored', async () => {
     const { sent, fetch } = capturing()
-    expect(await readPage(gpt, PNG, openAiKey(), { fetch })).toMatchObject({
+    expect(await readPage(gpt, PNG, null, openAiKey(), { fetch })).toMatchObject({
       text: 'Stub handwriting',
       model: 'gpt-6.1-terra',
     })
@@ -107,7 +118,7 @@ describe('readPage with GPT', () => {
     [STUB_OPENAI_KEYS.refusal, 'failed'],
   ])('answers the error for a key ending %s: %s', async (ending, code) => {
     const { fetch } = capturing()
-    expect(await readPage(gpt, PNG, openAiKey(ending), { fetch })).toMatchObject({ error: code })
+    expect(await readPage(gpt, PNG, null, openAiKey(ending), { fetch })).toMatchObject({ error: code })
   })
 })
 
@@ -133,7 +144,7 @@ describe('the reader’s endpoint', () => {
   it('sends the page as an image_url part, to the strict schema, and answers the text', async () => {
     config.aiEndpointPrivate = true
     const from = stub.seen.length
-    expect(await readPage(endpoint(), PNG, null)).toEqual({
+    expect(await readPage(endpoint(), PNG, null, null)).toEqual({
       text: 'Stub handwriting',
       model: 'stub-llama',
       inputTokens: 900,
@@ -155,14 +166,14 @@ describe('the reader’s endpoint', () => {
   it('sends its key when one is saved', async () => {
     config.aiEndpointPrivate = true
     const from = stub.seen.length
-    await readPage(endpoint('stub-llama', stub.keyed), PNG, STUB_ENDPOINT_KEY)
+    await readPage(endpoint('stub-llama', stub.keyed), PNG, null, STUB_ENDPOINT_KEY)
     expect(stub.seen[from]?.authorization).toBe(`Bearer ${STUB_ENDPOINT_KEY}`)
   })
 
   it('asks again for any JSON object, keeping the image, from an endpoint that can’t follow a schema', async () => {
     config.aiEndpointPrivate = true
     const from = stub.seen.length
-    expect(await readPage(endpoint(STUB_ENDPOINT_BEHAVIOURS.objectOnly), PNG, null)).toMatchObject({
+    expect(await readPage(endpoint(STUB_ENDPOINT_BEHAVIOURS.objectOnly), PNG, null, null)).toMatchObject({
       text: 'Stub handwriting',
     })
     const sent = stub.seen.slice(from).map((s) => s.body as Sent)
@@ -176,19 +187,19 @@ describe('the reader’s endpoint', () => {
 
   it('answers no_vision for a model that refuses images, and for one that says it saw none', async () => {
     config.aiEndpointPrivate = true
-    expect(await readPage(endpoint(STUB_ENDPOINT_BEHAVIOURS.noImages), PNG, null)).toMatchObject({
+    expect(await readPage(endpoint(STUB_ENDPOINT_BEHAVIOURS.noImages), PNG, null, null)).toMatchObject({
       error: 'no_vision',
     })
-    expect(await readPage(endpoint(STUB_ENDPOINT_BEHAVIOURS.blind), PNG, null)).toMatchObject({
+    expect(await readPage(endpoint(STUB_ENDPOINT_BEHAVIOURS.blind), PNG, null, null)).toMatchObject({
       error: 'no_vision',
       inputTokens: 900,
     })
   })
 
   it('answers unreachable when private addresses aren’t allowed, and busy when the endpoint is down', async () => {
-    expect(await readPage(endpoint(), PNG, null)).toMatchObject({ error: 'unreachable' })
+    expect(await readPage(endpoint(), PNG, null, null)).toMatchObject({ error: 'unreachable' })
     config.aiEndpointPrivate = true
-    expect(await readPage(endpoint(STUB_ENDPOINT_BEHAVIOURS.down), PNG, null)).toMatchObject({ error: 'busy' })
+    expect(await readPage(endpoint(STUB_ENDPOINT_BEHAVIOURS.down), PNG, null, null)).toMatchObject({ error: 'busy' })
   })
 
   it('summarises a note in plain text, without a schema', async () => {
@@ -282,7 +293,7 @@ describe('summariseNote and noteCards with Claude and GPT', () => {
 describe('the text read from a page', () => {
   it('is cut at the last line break before 5,000 characters', async () => {
     const { fetch } = capturing()
-    const result = await readPage(claude, PNG, anthropicKey(STUB_KEYS.longPage), { fetch })
+    const result = await readPage(claude, PNG, null, anthropicKey(STUB_KEYS.longPage), { fetch })
     expect(PAGE_TEXT_MAX).toBe(5_000)
     if (!('text' in result)) throw new Error(JSON.stringify(result))
     expect(result.text.length).toBeLessThanOrEqual(5_000)
@@ -294,7 +305,7 @@ describe('the text read from a page', () => {
 describe('the text a model answers for a page', () => {
   it('keeps line breaks and tabs, and drops other control characters, which the database can’t all store', async () => {
     const { fetch } = capturing()
-    expect(await readPage(claude, PNG, anthropicKey(STUB_KEYS.controlPage), { fetch })).toMatchObject({
+    expect(await readPage(claude, PNG, null, anthropicKey(STUB_KEYS.controlPage), { fetch })).toMatchObject({
       text: 'Line one\n\tTwo\nThree',
     })
   })

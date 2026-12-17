@@ -3,11 +3,34 @@ import { noteAi, parseNoteAiBody } from '~/shared/notes/ai-contract'
 
 const PAGE = '6f1c0000-0000-4000-8000-000000000001'
 
+const CORRECT = { action: 'correct', pageId: PAGE, text: 'Supply', basedOn: 'Suply', revision: 2 }
+
 describe('parseNoteAiBody', () => {
   it('reads a page read, a summary and cards', () => {
     expect(parseNoteAiBody({ action: 'read', pageId: PAGE })).toEqual({ action: 'read', pageId: PAGE })
     expect(parseNoteAiBody({ action: 'summary' })).toEqual({ action: 'summary' })
     expect(parseNoteAiBody({ action: 'cards' })).toEqual({ action: 'cards' })
+  })
+
+  it('reads a correction, its text cleaned but what it is based on as it came, and a drop', () => {
+    expect(parseNoteAiBody(CORRECT)).toEqual(CORRECT)
+    expect(parseNoteAiBody({ ...CORRECT, text: ' a\r\nb\u0000\tc \n', basedOn: ' as it was ' })).toEqual({
+      ...CORRECT,
+      text: 'a\nb\tc',
+      basedOn: ' as it was ',
+    })
+    expect(parseNoteAiBody({ ...CORRECT, text: '  \n', basedOn: null })).toEqual({
+      ...CORRECT,
+      text: '',
+      basedOn: null,
+    })
+    expect(parseNoteAiBody({ action: 'drop-own', pageId: PAGE })).toEqual({ action: 'drop-own', pageId: PAGE })
+  })
+
+  it('counts a correction’s characters as the database does, once it is cleaned', () => {
+    const longest = '😀'.repeat(5_000)
+    expect(parseNoteAiBody({ ...CORRECT, text: `  ${longest}\n` })).toEqual({ ...CORRECT, text: longest })
+    expect(parseNoteAiBody({ ...CORRECT, text: `${longest}x` })).toBeNull()
   })
 
   it.each([
@@ -18,6 +41,16 @@ describe('parseNoteAiBody', () => {
     ['a read of a page that isn’t an id', { action: 'read', pageId: 'page-1' }],
     ['a summary with a page', { action: 'summary', pageId: PAGE }],
     ['cards with a page', { action: 'cards', pageId: PAGE }],
+    ['a correction without what it is based on', { action: 'correct', pageId: PAGE, text: 'x', revision: 1 }],
+    ['a correction of a page that isn’t an id', { ...CORRECT, pageId: 'page-1' }],
+    ['a correction that isn’t text', { ...CORRECT, text: 3 }],
+    ['a correction based on something that isn’t text', { ...CORRECT, basedOn: 3 }],
+    ['a correction on no revision', { ...CORRECT, revision: 0 }],
+    ['a correction past 5,000 characters', { ...CORRECT, text: 'x'.repeat(5_001) }],
+    ['a correction based on more than a text holds', { ...CORRECT, basedOn: 'x'.repeat(5_001) }],
+    ['a correction with another key', { ...CORRECT, model: 'm' }],
+    ['a drop without a page', { action: 'drop-own' }],
+    ['a drop with a text', { action: 'drop-own', pageId: PAGE, text: 'x' }],
     ['another key', { action: 'summary', model: 'claude-opus-5-5' }],
   ])('refuses %s', (_, value) => {
     expect(parseNoteAiBody(value)).toBeNull()

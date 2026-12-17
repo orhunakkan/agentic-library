@@ -344,7 +344,14 @@ describe('GET /account/export', () => {
         updatedAt: expect.any(String),
         pages: [{ version: 1, strokes: [{ tool: 'pen', color: 'blue', width: 'bold', points: [100, 200, 40] }] }],
         pageTexts: [
-          { text: 'ada-mark handwriting', model: 'claude-haiku-5-5', readAt: expect.any(String), current: true },
+          {
+            text: 'ada-mark handwriting',
+            model: 'claude-haiku-5-5',
+            readAt: expect.any(String),
+            current: true,
+            ownText: 'ada-mark typed',
+            ownAt: expect.any(String),
+          },
         ],
         link: {
           book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },

@@ -2094,6 +2094,7 @@ describe('the text read from a page', () => {
         model: 'claude-haiku-5-5',
         readAt: '2026-12-08T10:00:00.000Z',
         current: true,
+        own: null,
       },
     ],
   }
@@ -2255,6 +2256,7 @@ describe('the note editor’s text', () => {
         model: 'claude-haiku-5-5',
         readAt: '2026-12-08T10:00:00.000Z',
         current: true,
+        own: null,
       },
     ],
   }

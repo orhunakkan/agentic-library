@@ -616,6 +616,14 @@ msgstr ""
 msgid "{length} · {chapters, plural, one {# chapter} other {# chapters}} · {size} · M4B"
 msgstr ""
 
+#: src/client/features/notes/PageTextEditor.tsx
+msgid "{length} of {limit} characters"
+msgstr ""
+
+#: src/client/features/notes/PageTextEditor.tsx
+msgid "{length} of {limit} characters. Shorten the text to save it."
+msgstr ""
+
 #: src/client/features/notes/PageSlot.tsx
 msgid "{level}, fit page {number}"
 msgstr ""
@@ -2483,6 +2491,7 @@ msgstr ""
 #: src/client/features/notes/ExportNote.tsx
 #: src/client/features/notes/NoteLinkLine.tsx
 #: src/client/features/notes/PageMenu.tsx
+#: src/client/features/notes/PageTextEditor.tsx
 #: src/client/features/offline/AudioDownloadButton.tsx
 #: src/client/features/offline/DownloadButton.tsx
 #: src/client/features/quizzes/QuizResults.tsx
@@ -3097,6 +3106,10 @@ msgstr ""
 
 #: src/routes/privacy.tsx
 msgid "correct it, on your account page;"
+msgstr ""
+
+#: src/client/features/notes/PageTextPanel.tsx
+msgid "Corrected by you on {day}"
 msgstr ""
 
 #: src/client/features/import/PdfReading.tsx
@@ -4090,6 +4103,7 @@ msgid "Ebook"
 msgstr ""
 
 #: src/client/features/ask-prompts/PromptCard.tsx
+#: src/client/features/notes/PageTextPanel.tsx
 msgid "Edit"
 msgstr ""
 
@@ -4122,6 +4136,10 @@ msgstr ""
 
 #: src/routes/account/highlights/index.tsx
 msgid "Edit tags<0> of this highlight</0>"
+msgstr ""
+
+#: src/client/features/notes/PageTextPanel.tsx
+msgid "Edit the text of page {number}"
 msgstr ""
 
 #: src/client/features/book-journal/JournalPage.tsx
@@ -5868,6 +5886,10 @@ msgstr ""
 
 #: src/client/features/ask/AskHistory.tsx
 msgid "Keep conversations in your account"
+msgstr ""
+
+#: src/client/features/notes/PageTextPanel.tsx
+msgid "Keep the new text"
 msgstr ""
 
 #: src/client/features/ask/HistoryOffer.tsx
@@ -8182,6 +8204,10 @@ msgstr ""
 msgid "Read again"
 msgstr ""
 
+#: src/client/features/notes/PageTextPanel.tsx
+msgid "Read again after the page changed, starting from your text."
+msgstr ""
+
 #: src/client/features/library/ReadAloudButton.tsx
 #: src/client/features/read-aloud/SpeechDock.tsx
 #: src/client/features/reader/ChromeButtons.tsx
@@ -8490,6 +8516,7 @@ msgid "Relaxed"
 msgstr ""
 
 #: src/client/features/notes/NoteEditor.tsx
+#: src/client/features/notes/PageTextPanel.tsx
 msgid "Reload the note"
 msgstr ""
 
@@ -8877,6 +8904,7 @@ msgstr ""
 #: src/client/features/highlights/TagEditor.tsx
 #: src/client/features/mail-in/MailWaitingList.tsx
 #: src/client/features/notes/NoteAi.tsx
+#: src/client/features/notes/PageTextEditor.tsx
 #: src/client/features/shelves/ShelfActions.tsx
 #: src/client/features/shelves/SmartShelfDialog.tsx
 #: src/routes/account/api-keys.tsx
@@ -9089,12 +9117,20 @@ msgstr ""
 msgid "Saving {count, plural, one {# newsletter} other {# newsletters}} from your email…"
 msgstr ""
 
+#: src/client/features/notes/PageTextEditor.tsx
+msgid "Saving an empty text removes it."
+msgstr ""
+
 #: src/client/features/articles/article-messages.ts
 msgid "Saving articles needs JavaScript."
 msgstr ""
 
 #: src/client/features/import/ImportQueue.tsx
 msgid "Saving chapter {chapter} of {total}…"
+msgstr ""
+
+#: src/client/features/notes/PageTextEditor.tsx
+msgid "Saving marks the text as matching the page as it is now."
 msgstr ""
 
 #: src/client/features/articles/article-messages.ts
@@ -9117,6 +9153,7 @@ msgstr ""
 #: src/client/features/ask/SaveCardButton.tsx
 #: src/client/features/notes/NoteAi.tsx
 #: src/client/features/notes/NoteEditor.tsx
+#: src/client/features/notes/PageTextEditor.tsx
 #: src/client/features/reading-stats/GoalForm.tsx
 #: src/client/features/reading-stats/YearGoalForm.tsx
 #: src/client/features/shelves/SmartShelfDialog.tsx
@@ -10196,6 +10233,14 @@ msgstr ""
 msgid "Text of page {number}"
 msgstr ""
 
+#: src/client/features/notes/PageTextPanel.tsx
+msgid "Text removed"
+msgstr ""
+
+#: src/client/features/notes/PageTextPanel.tsx
+msgid "Text saved"
+msgstr ""
+
 #: src/client/features/import/PdfReading.tsx
 msgid "Text styles"
 msgstr ""
@@ -10845,6 +10890,14 @@ msgstr ""
 msgid "The text and the sentence around it go to your endpoint. The book doesn’t."
 msgstr ""
 
+#: src/client/features/notes/PageTextPanel.tsx
+msgid "The text couldn’t be saved. Copy it, then reload the note and try again."
+msgstr ""
+
+#: src/client/features/notes/PageTextPanel.tsx
+msgid "The text couldn’t be saved. Try again."
+msgstr ""
+
 #: src/client/features/lookup/lookup-messages.ts
 msgid "The text is translated on this device. It isn’t sent anywhere."
 msgstr ""
@@ -10951,6 +11004,10 @@ msgstr ""
 
 #: src/client/features/notes/NoteAi.tsx
 msgid "There’s no handwriting on this note to read yet."
+msgstr ""
+
+#: src/client/features/notes/PageTextPanel.tsx
+msgid "There’s no handwriting on this page, so it can’t keep a text."
 msgstr ""
 
 #: src/client/features/ask/ask-problems.ts
@@ -11253,6 +11310,10 @@ msgstr ""
 msgid "This note couldn’t be saved, so its pages can’t be read yet. Reload the note and try again."
 msgstr ""
 
+#: src/client/features/notes/PageTextPanel.tsx
+msgid "This note couldn’t be saved, so the text wasn’t either. Copy the text, then reload the note and try again."
+msgstr ""
+
 #: src/client/features/notes/NoteEditor.tsx
 msgid "This note couldn’t be saved: the page wasn’t understood. Reload it to go on from its last saved version."
 msgstr ""
@@ -11283,6 +11344,10 @@ msgstr ""
 msgid "This note was changed in another tab or on another device, so the changes here weren’t saved over it."
 msgstr ""
 
+#: src/client/features/notes/NoteAi.tsx
+msgid "This note was changed in another tab or on another device, so the text wasn’t saved. Copy what you want to keep, then reload the note."
+msgstr ""
+
 #: src/client/features/notes/NoteEditor.tsx
 msgid "This note was deleted, perhaps in another tab, so it can’t be saved."
 msgstr ""
@@ -11297,6 +11362,10 @@ msgstr ""
 
 #: src/client/features/notes/PageTextPanel.tsx
 msgid "This page changed after it was read."
+msgstr ""
+
+#: src/client/features/notes/PageTextPanel.tsx
+msgid "This page changed after you corrected its text."
 msgstr ""
 
 #: src/client/features/bookmarks/BookmarksTab.tsx
@@ -11321,6 +11390,18 @@ msgstr ""
 
 #: src/routes/account/books/$id/index.tsx
 msgid "This page needs a connection, unless it’s an audiobook downloaded on this device."
+msgstr ""
+
+#: src/client/features/notes/PageTextPanel.tsx
+msgid "This page’s text changed after you began. Saving replaces it with yours:"
+msgstr ""
+
+#: src/client/features/notes/NoteAi.tsx
+msgid "This page’s text was changed in another tab or on another device. Check it, then try again."
+msgstr ""
+
+#: src/client/features/notes/PageTextPanel.tsx
+msgid "This page’s text was removed after you began. Saving keeps yours."
 msgstr ""
 
 #: src/client/features/player/ListeningBookmarks.tsx
@@ -11769,6 +11850,14 @@ msgstr ""
 msgid "Type {username} to confirm"
 msgstr ""
 
+#: src/client/features/notes/PageTextPanel.tsx
+msgid "Type its text"
+msgstr ""
+
+#: src/client/features/notes/PageTextPanel.tsx
+msgid "Type its text: page {number}"
+msgstr ""
+
 #: src/routes/login-code.tsx
 msgid "Type the six-digit code your authenticator app shows for Folio."
 msgstr ""
@@ -11922,6 +12011,10 @@ msgstr ""
 
 #: src/client/features/book-details/LookupPanel.tsx
 msgid "Use its description"
+msgstr ""
+
+#: src/client/features/notes/PageTextPanel.tsx
+msgid "Use my text"
 msgstr ""
 
 #: src/client/features/ask-voice/MicButton.tsx
@@ -12851,6 +12944,10 @@ msgstr ""
 msgid "You took these out of your library, its series and search. Everyone else still sees them. Restore one to put it back."
 msgstr ""
 
+#: src/client/features/notes/PageTextPanel.tsx
+msgid "You were signed out, so the text wasn’t saved. Sign in again in another tab, then try again."
+msgstr ""
+
 #: src/client/features/notes/NoteEditor.tsx
 msgid "You were signed out, so this note can’t be saved. Sign in again in another tab, then reload this one."
 msgstr ""
@@ -13042,6 +13139,10 @@ msgstr ""
 
 #: src/client/features/articles/article-messages.ts
 msgid "You’ve saved a lot in the last hour. Try again later."
+msgstr ""
+
+#: src/client/features/notes/NoteAi.tsx
+msgid "You’ve saved a lot in the last minute. Wait a moment, then try again."
 msgstr ""
 
 #: src/client/features/gutenberg/gutenberg-client.ts
@@ -13651,6 +13752,14 @@ msgstr ""
 
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "Your stats can’t be loaded right now. Try again in a moment."
+msgstr ""
+
+#: src/client/features/notes/PageTextPanel.tsx
+msgid "Your text"
+msgstr ""
+
+#: src/client/features/notes/PageTextEditor.tsx
+msgid "Your text for page {number}"
 msgstr ""
 
 #: src/client/features/account/account-messages.ts

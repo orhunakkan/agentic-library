@@ -1,6 +1,6 @@
 import { afterAll, describe, expect } from 'vitest'
 import { closeDb, getDb } from '~/server/db'
-import { noteTexts, pageTexts, savePageText, storedPage } from '~/server/notes/page-texts'
+import { dropOwnText, noteTexts, pageTexts, saveOwnText, savePageText, storedPage } from '~/server/notes/page-texts'
 import { createNote, deleteNote, saveNotePage, setNotePages } from '~/server/notes/store'
 import type { NotePage } from '~/shared/notes/format'
 import { it, raw } from '../../../support/server/db-test'
@@ -177,5 +177,134 @@ describe('note page texts', () => {
     expect(texts.get(one.id)).toEqual(['Earlier', 'Later'])
     expect(texts.has(two.id)).toBe(false)
     expect(texts.has(theirs.id)).toBe(false)
+  })
+})
+
+describe('a page’s text as the reader typed it', () => {
+  /** A reader's note of one inked page, and what saves their text for it. */
+  async function corrected() {
+    const owner = await newUser()
+    const note = await noteWithPages(owner, 1)
+    const [page = ''] = note.pageIds
+    const save = (text: string, basedOn: string | null, revision = note.revision) =>
+      saveOwnText(db(), owner, note.id, page, { text, basedOn, revision })
+    const only = async () => (await pageTexts(db(), owner, note.id))[0]
+    return { owner, note, page, save, only }
+  }
+
+  it('is kept as the page’s text, current, beside the model that read it before', async () => {
+    const { owner, note, page, save, only } = await corrected()
+    await read(owner, note.id, page, 'Suply')
+    expect((await only())?.own).toBeNull()
+    const saved = await save('Supply', 'Suply')
+    const expected = {
+      pageId: page,
+      text: 'Supply',
+      model: 'claude-haiku-5-5',
+      readAt: expect.any(Date),
+      current: true,
+      own: { text: 'Supply', at: expect.any(Date) },
+    }
+    expect(saved).toEqual(expected)
+    expect(await only()).toEqual(expected)
+    expect((await noteTexts(db(), owner)).get(note.id)).toEqual(['Supply'])
+  })
+
+  it('can be typed for a page never read, with no model', async () => {
+    const { save, only } = await corrected()
+    expect(await save('By hand', null)).toMatchObject({ text: 'By hand', model: null, current: true })
+    expect(await only()).toMatchObject({ text: 'By hand', model: null, own: { text: 'By hand' } })
+  })
+
+  it('makes an out-of-date text current, and is out of date itself once the ink changes', async () => {
+    const { owner, note, page, save, only } = await corrected()
+    await read(owner, note.id, page, 'Old ink')
+    await saveNotePage(db(), owner, note.id, page, pageWith(7), note.revision)
+    expect(await only()).toMatchObject({ current: false })
+    expect(await save('New ink', 'Old ink', note.revision + 1)).toMatchObject({ current: true })
+    await saveNotePage(db(), owner, note.id, page, pageWith(8), note.revision + 1)
+    expect(await only()).toMatchObject({ text: 'New ink', current: false, own: { text: 'New ink' } })
+  })
+
+  it('stays beside the new reading of a changed page, until the reader takes theirs or drops it', async () => {
+    const { owner, note, page, save, only } = await corrected()
+    await save('Mine', null)
+    await saveNotePage(db(), owner, note.id, page, pageWith(7), note.revision)
+    expect(await read(owner, note.id, page, 'Mine and more')).toBe('saved')
+    expect(await only()).toMatchObject({ text: 'Mine and more', model: 'claude-haiku-5-5', own: { text: 'Mine' } })
+
+    expect(await save('Mine', 'Mine and more', note.revision + 1)).toMatchObject({
+      text: 'Mine',
+      own: { text: 'Mine' },
+    })
+    await saveNotePage(db(), owner, note.id, page, pageWith(9), note.revision + 1)
+    await read(owner, note.id, page, 'Read once more')
+    expect(await dropOwnText(db(), owner, note.id, page)).toMatchObject({ text: 'Read once more', own: null })
+    expect(await only()).toMatchObject({ text: 'Read once more', current: true, own: null })
+  })
+
+  it('is kept when a read of the same ink ends after it was saved', async () => {
+    const { owner, note, page, save, only } = await corrected()
+    const underWay = await storedPage(db(), owner, note.id, page)
+    await save('Mine', null)
+    const late = { text: 'The model’s', model: 'm', pageMd5: underWay?.md5 ?? '' }
+    expect(await savePageText(db(), owner, note.id, page, late)).toBe('kept')
+    expect(await only()).toMatchObject({ text: 'Mine', own: { text: 'Mine' } })
+  })
+
+  it('isn’t dropped while it is the page’s text, as when another tab has taken it up again', async () => {
+    const { owner, note, page, save, only } = await corrected()
+    await save('Mine', null)
+    expect(await dropOwnText(db(), owner, note.id, page)).toMatchObject({ text: 'Mine', own: { text: 'Mine' } })
+    expect(await only()).toMatchObject({ own: { text: 'Mine' } })
+  })
+
+  it('is removed with the page’s text when saved empty, even once the page’s ink is erased', async () => {
+    const { owner, note, page, save, only } = await corrected()
+    await save('Mine', null)
+    expect(await save('', 'Mine')).toBeNull()
+    expect(await only()).toBeUndefined()
+    expect(await save('', null)).toBeNull()
+
+    await save('Again', null)
+    await saveNotePage(db(), owner, note.id, page, { version: 1, strokes: [] }, note.revision)
+    expect(await save('More', 'Again', note.revision + 1)).toBe('empty')
+    expect(await save('', 'Again', note.revision + 1)).toBeNull()
+    expect(await only()).toBeUndefined()
+  })
+
+  it('is refused over a text that isn’t the one it was based on', async () => {
+    const { owner, note, page, save, only } = await corrected()
+    expect(await save('Mine', 'Never there')).toBe('changed')
+    expect(await save('', 'Never there')).toBe('changed')
+    expect(await only()).toBeUndefined()
+    await read(owner, note.id, page, 'The model’s')
+    for (const basedOn of [null, 'Something older']) {
+      expect(await save('Mine', basedOn)).toBe('changed')
+      expect(await save('', basedOn)).toBe('changed')
+    }
+    expect(await only()).toMatchObject({ text: 'The model’s', own: null })
+  })
+
+  it('is refused once the note was saved elsewhere, whatever the text', async () => {
+    const { owner, note, page, save, only } = await corrected()
+    await saveNotePage(db(), owner, note.id, page, pageWith(7), note.revision)
+    expect(await save('Mine', null)).toBe('conflict')
+    expect(await save('Mine', 'Not it')).toBe('conflict')
+    expect(await only()).toBeUndefined()
+  })
+
+  it('belongs to the reader’s own page alone', async () => {
+    const { owner, note, page, save, only } = await corrected()
+    const other = await newUser()
+    const mine = { text: 'Theirs', basedOn: null, revision: note.revision }
+    expect(await saveOwnText(db(), other, note.id, page, mine)).toBe('missing')
+    expect(await saveOwnText(db(), owner, note.id, pageId(), mine)).toBe('missing')
+    expect(await saveOwnText(db(), owner, 'nope', page, mine)).toBe('missing')
+    expect(await saveOwnText(db(), owner, note.id, 'nope', mine)).toBe('missing')
+    expect(await dropOwnText(db(), owner, note.id, page)).toBeNull()
+    await save('Mine', null)
+    expect(await dropOwnText(db(), other, note.id, page)).toBeNull()
+    expect(await only()).toMatchObject({ text: 'Mine' })
   })
 })

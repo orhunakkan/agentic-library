@@ -1,13 +1,20 @@
 import '@tanstack/react-start/server-only'
 import { fromStored } from '~/shared/content/position'
-import { type NoteAiAnswer, type NoteAiErrorCode, type NoteAiRefusal, noteAi } from '~/shared/notes/ai-contract'
+import {
+  type NoteAiAnswer,
+  type NoteAiBody,
+  type NoteAiErrorCode,
+  type NoteAiRefusal,
+  noteAi,
+} from '~/shared/notes/ai-contract'
 import type { NotePage } from '~/shared/notes/format'
 import { isUuid } from '../../shared/uuid.ts'
 import { modelOf, readerAiTarget, withTargetKey } from '../ai-call.ts'
 import { requestIp } from '../auth.ts'
 import type { Pool } from '../db.ts'
+import { takePace } from '../pace.ts'
 import { take } from '../quota.ts'
-import { signedInEndpoints } from '../signed-in.ts'
+import { type Answered, signedInEndpoints } from '../signed-in.ts'
 import {
   type NoteAiError,
   type NoteAiOptions,
@@ -19,10 +26,11 @@ import {
 } from './ai.ts'
 import { linkOf } from './page.ts'
 import { pageImage } from './page-image.ts'
-import { pageTexts, pageTextView, savePageText, storedPage } from './page-texts.ts'
+import { dropOwnText, pageTexts, pageTextView, saveOwnText, savePageText, storedPage } from './page-texts.ts'
 import { getNote } from './store.ts'
 
-const MAX_BODY_BYTES = 1024
+/** A correction carries a page's text twice, at up to four bytes a character. */
+const MAX_BODY_BYTES = 256 * 1024
 
 const noteAis = signedInEndpoints<NoteAiErrorCode, NoteAiRefusal>({ maxBytes: MAX_BODY_BYTES })
 const { fail } = noteAis
@@ -69,7 +77,35 @@ async function use<R extends NoteAiResult<object>>(
 }
 
 /**
- * The AI endpoint for one of the reader's notes. `read` reads one inked page's handwriting with the reader's model and
+ * Keeps the reader's own text of a page, or drops it for the one read since. Neither calls a model, so they need no key
+ * and take none of the AI quota, only the reader's note saves for the minute.
+ */
+async function changeOwnText(
+  db: Pool,
+  userId: number,
+  noteId: string,
+  input: Extract<NoteAiBody, { action: 'correct' | 'drop-own' }>,
+): Promise<Answered<NoteAiAnswer> | Response> {
+  const retryAt = await takePace(db, 'note-save', String(userId))
+  if (retryAt) return fail(429, 'limited', { retryAt: retryAt.toISOString() })
+  if (input.action === 'drop-own') {
+    const left = await dropOwnText(db, userId, noteId, input.pageId)
+    return left ? { status: 200, answer: { action: 'drop-own', text: pageTextView(left) } } : fail(404, 'not_found')
+  }
+  const saved = await saveOwnText(db, userId, noteId, input.pageId, input)
+  if (saved === 'missing') return fail(404, 'not_found')
+  if (saved === 'empty') return fail(400, 'empty')
+  if (saved === 'conflict') return fail(409, 'conflict')
+  if (saved === 'changed') {
+    const now = (await pageTexts(db, userId, noteId)).find((text) => text.pageId === input.pageId)
+    return fail(409, 'changed', { text: now ? pageTextView(now) : null })
+  }
+  return { status: 200, answer: { action: 'correct', text: saved && pageTextView(saved) } }
+}
+
+/**
+ * The AI endpoint for one of the reader's notes. `correct` and `drop-own` change the reader's own text of a page, with
+ * no call to a model. `read` reads one inked page's handwriting with the reader's model and
  * keeps its text, or answers the text it has when the page hasn't changed since, without a call. `summary` and `cards`
  * use the text of every inked page, which must all be read and current; cards also need the note attached to a book
  * whose place is found.
@@ -81,6 +117,7 @@ export const handleNoteAi = (request: Request, id: string, options: NoteAiHandle
     { log: 'note ai', before: () => (isUuid(id) ? undefined : fail(404, 'not_found')) },
     async ({ session, db, input }) => {
       const { userId } = session
+      if (input.action === 'correct' || input.action === 'drop-own') return changeOwnText(db, userId, id, input)
       const note = await getNote(db, userId, id)
       if (!note) return fail(404, 'not_found')
       const callOptions: NoteAiOptions = { fetch: options.fetch, signal: request.signal }
@@ -95,7 +132,7 @@ export const handleNoteAi = (request: Request, id: string, options: NoteAiHandle
           return { status: 200, answer: { action: 'read', text: pageTextView(known) } satisfies NoteAiAnswer }
         /** The page is drawn only once the quota is taken, so the limit bounds the server's own work too. */
         const result = await use({ db, userId, noteId: id, action: 'read', request }, (target, apiKey) =>
-          readPage(target, pageImage(page.page), apiKey, callOptions),
+          readPage(target, pageImage(page.page), known?.own?.text ?? null, apiKey, callOptions),
         )
         if (result instanceof Response) return result
         if ('error' in result) return failed(result.error)

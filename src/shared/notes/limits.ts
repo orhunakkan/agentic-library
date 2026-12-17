@@ -19,6 +19,9 @@ export const MAX_POINTS_PER_PAGE = 200_000
 /** The longest title a note may have, in characters. */
 export const NOTE_TITLE_MAX = 100
 
+/** The most characters a page's text keeps, read or typed, as the table allows: code points, as Postgres counts them. */
+export const PAGE_TEXT_MAX = 5_000
+
 /** The largest request body a notes endpoint reads: a full page of points fits well inside it. */
 export const NOTE_REQUEST_MAX_BYTES = 4 * 1024 * 1024
 

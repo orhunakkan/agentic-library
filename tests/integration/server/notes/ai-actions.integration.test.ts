@@ -7,7 +7,7 @@ import { handleNoteCreate } from '~/server/notes/actions'
 import { handleNoteAi } from '~/server/notes/ai-actions'
 import { pageImage } from '~/server/notes/page-image'
 import { saveNotePage } from '~/server/notes/store'
-import { NOTE_AI_LIMIT } from '~/server/rate-limit'
+import { NOTE_AI_LIMIT, NOTE_SAVE_LIMIT } from '~/server/rate-limit'
 import { setAiModel } from '~/server/users'
 import { EMPTY_PAGE, type NotePage } from '~/shared/notes/format'
 import { anthropicKey, anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
@@ -110,6 +110,7 @@ describe('POST /account/notes/<id>/ai', () => {
           model: 'claude-sonnet-5-5',
           readAt: expect.any(String),
           current: true,
+          own: null,
         },
       },
     ])
@@ -201,7 +202,7 @@ describe('POST /account/notes/<id>/ai', () => {
     const made = await note(cookie, [inked(1)])
     expect(await json(await ask(made.id, null, { action: 'summary' }))).toEqual([401, { error: 'signed_out' }])
     expect(await json(await ask(made.id, cookie, { action: 'read' }))).toEqual([400, { error: 'invalid' }])
-    expect(await json(await ask(made.id, cookie, `{"action":"summary","x":"${'x'.repeat(1_100)}"}`))).toEqual([
+    expect(await json(await ask(made.id, cookie, `{"action":"summary","x":"${'x'.repeat(262_144)}"}`))).toEqual([
       413,
       { error: 'invalid' },
     ])
@@ -267,6 +268,136 @@ describe('POST /account/notes/<id>/ai', () => {
     expect(sent).toHaveLength(0)
     /** Drawing a page is the server's own work, so a refused request doesn't do it. */
     expect(pageImage).not.toHaveBeenCalled()
+  })
+
+  it('keeps a text the reader typed, with no key, no call and no AI use, and removes it when it is emptied', async () => {
+    const { user, cookie } = await reader({ withKey: null })
+    const made = await note(cookie, [inked(1)])
+    const correct = { action: 'correct', pageId: made.pageIds[0], revision: made.revision }
+    const { sent, fetch } = capturing()
+    expect(await json(await ask(made.id, cookie, { ...correct, text: ' By hand\n', basedOn: null }, fetch))).toEqual([
+      200,
+      {
+        action: 'correct',
+        text: {
+          pageId: made.pageIds[0],
+          text: 'By hand',
+          model: null,
+          readAt: expect.any(String),
+          current: true,
+          own: { text: 'By hand', at: expect.any(String) },
+        },
+      },
+    ])
+    expect(await json(await ask(made.id, cookie, { ...correct, text: '', basedOn: 'By hand' }, fetch))).toEqual([
+      200,
+      { action: 'correct', text: null },
+    ])
+    expect(sent).toHaveLength(0)
+    expect(await audits(user.id)).toHaveLength(0)
+  })
+
+  it('refuses a text based on another, answering the one there, and one for a note saved since', async () => {
+    const { user, cookie } = await reader({ withKey: null })
+    const made = await note(cookie, [inked(1)])
+    const [pageId = ''] = made.pageIds
+    const correct = { action: 'correct', pageId, text: 'Mine', basedOn: 'Not there', revision: made.revision }
+    expect(await json(await ask(made.id, cookie, correct))).toEqual([409, { error: 'changed', text: null }])
+    await ask(made.id, cookie, { ...correct, text: 'From another tab', basedOn: null })
+    expect(await json(await ask(made.id, cookie, correct))).toMatchObject([
+      409,
+      { error: 'changed', text: { pageId, text: 'From another tab', own: { text: 'From another tab' } } },
+    ])
+    await saveNotePage(db(), user.id, made.id, pageId, inked(2), made.revision)
+    expect(await json(await ask(made.id, cookie, { ...correct, basedOn: 'From another tab' }))).toEqual([
+      409,
+      { error: 'conflict' },
+    ])
+  })
+
+  it('refuses a text too long, for a page with no ink, or for a page that isn’t the reader’s', async () => {
+    const owner = await reader({ withKey: null })
+    const stranger = await reader({ withKey: null })
+    const made = await note(owner.cookie, [inked(1), EMPTY_PAGE])
+    const [pageId, emptyPage] = made.pageIds
+    const correct = { action: 'correct', pageId, text: 'Mine', basedOn: null, revision: made.revision }
+    expect(await json(await ask(made.id, owner.cookie, { ...correct, text: 'x'.repeat(5_001) }))).toEqual([
+      400,
+      { error: 'invalid' },
+    ])
+    expect(await json(await ask(made.id, owner.cookie, { ...correct, pageId: emptyPage }))).toEqual([
+      400,
+      { error: 'empty' },
+    ])
+    for (const body of [correct, { action: 'drop-own', pageId }]) {
+      expect(await json(await ask(made.id, stranger.cookie, body))).toEqual([404, { error: 'not_found' }])
+    }
+    expect(await json(await ask(made.id, owner.cookie, { action: 'drop-own', pageId }))).toEqual([
+      404,
+      { error: 'not_found' },
+    ])
+  })
+
+  it('reads a changed page with the reader’s text in the message, and keeps it until they drop it', async () => {
+    const { user, cookie } = await reader()
+    const made = await note(cookie, [inked(1)])
+    const [pageId = ''] = made.pageIds
+    const correct = { action: 'correct', pageId, text: 'Keynes', basedOn: null, revision: made.revision }
+    await ask(made.id, cookie, correct)
+    const unchanged = capturing()
+    expect(await json(await ask(made.id, cookie, { action: 'read', pageId }, unchanged.fetch))).toMatchObject([
+      200,
+      { text: { text: 'Keynes' } },
+    ])
+    expect(unchanged.sent).toHaveLength(0)
+
+    await saveNotePage(db(), user.id, made.id, pageId, inked(7), made.revision)
+    const { sent, fetch } = capturing()
+    expect(await json(await ask(made.id, cookie, { action: 'read', pageId }, fetch))).toMatchObject([
+      200,
+      { text: { text: 'Stub handwriting', current: true, own: { text: 'Keynes' } } },
+    ])
+    expect(JSON.stringify(sent[0])).toContain('<earlier>\\nKeynes\\n</earlier>')
+    expect(await json(await ask(made.id, cookie, { action: 'drop-own', pageId }))).toMatchObject([
+      200,
+      { action: 'drop-own', text: { text: 'Stub handwriting', own: null } },
+    ])
+  })
+
+  it('counts a text saved or dropped as a note save, refusing one past the minute’s limit', async () => {
+    const { user, cookie } = await reader({ withKey: null })
+    const made = await note(cookie, [inked(1)])
+    const [pageId = ''] = made.pageIds
+    await raw`
+      insert into pace_events (pacer, key, at)
+      select 'note-save', ${String(user.id)}, now() from generate_series(1, ${NOTE_SAVE_LIMIT.max})`
+    const correct = { action: 'correct', pageId, text: 'Mine', basedOn: null, revision: made.revision }
+    for (const body of [correct, { action: 'drop-own', pageId }]) {
+      expect(await json(await ask(made.id, cookie, body))).toEqual([
+        429,
+        { error: 'limited', retryAt: expect.any(String) },
+      ])
+    }
+    expect(await raw`select 1 from note_page_texts`).toHaveLength(0)
+  })
+
+  it('summarises from the reader’s text, not the model’s', async () => {
+    const { cookie } = await reader()
+    const made = await note(cookie, [inked(1)])
+    const [pageId = ''] = made.pageIds
+    await ask(made.id, cookie, { action: 'read', pageId }, capturing().fetch)
+    const correct = {
+      action: 'correct',
+      pageId,
+      text: 'Corrected',
+      basedOn: 'Stub handwriting',
+      revision: made.revision,
+    }
+    await ask(made.id, cookie, correct)
+    const { sent, fetch } = capturing()
+    expect((await ask(made.id, cookie, { action: 'summary' }, fetch)).status).toBe(200)
+    expect(JSON.stringify(sent[0])).toContain('Corrected')
+    expect(JSON.stringify(sent[0])).not.toContain('Stub handwriting')
   })
 
   describe('on the reader’s own endpoint', () => {

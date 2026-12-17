@@ -40,6 +40,9 @@ export const NOTE_TEXT: Record<NoteOwnProblem, MessageDescriptor> = {
   offline: msg`Folio couldn’t be reached. Check your connection and try again.`,
   too_long: msg`This note is more than your model can read at once.`,
   stopped: msg`Couldn’t get an answer. Try again.`,
+  conflict: msg`This note was changed in another tab or on another device, so the text wasn’t saved. Copy what you want to keep, then reload the note.`,
+  changed: msg`This page’s text was changed in another tab or on another device. Check it, then try again.`,
+  limited: msg`You’ve saved a lot in the last minute. Wait a moment, then try again.`,
 }
 
 /** What a stop says, with a link to API keys for a reader with no key or endpoint. */

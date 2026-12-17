@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
-import { noteCards, readPageText, summariseNote } from '~/client/features/notes/notes-ai-client'
+import {
+  correctPageText,
+  dropOwnText,
+  noteCards,
+  readPageText,
+  summariseNote,
+} from '~/client/features/notes/notes-ai-client'
 import { json } from '../../../../support/client/answers'
 
 const ID = '6f1c0000-0000-4000-8000-000000000000'
@@ -10,7 +16,9 @@ const TEXT = {
   model: 'claude-haiku-5-5',
   readAt: '2026-12-08T10:00:00.000Z',
   current: true,
+  own: null,
 }
+const OWN = { ...TEXT, text: 'Mine', model: null, own: { text: 'Mine', at: '2026-12-16T10:00:00.000Z' } }
 
 let fetchSpy: MockInstance<typeof fetch>
 
@@ -40,12 +48,54 @@ describe('readPageText', () => {
     ['with no model', { action: 'read', text: { ...TEXT, model: undefined } }],
     ['with no read time', { action: 'read', text: { ...TEXT, readAt: null } }],
     ['with no current flag', { action: 'read', text: { ...TEXT, current: 'yes' } }],
+    ['without saying if the reader typed one', { action: 'read', text: { ...TEXT, own: undefined } }],
+    ['with a reader’s text that isn’t one', { action: 'read', text: { ...TEXT, own: { text: 'Mine' } } }],
     ['with no page id', { action: 'read', text: { ...TEXT, pageId: 1 } }],
     ['as another action', { action: 'summary', summary: 'x', model: 'm' }],
     ['as nothing', null],
   ])('answers failed for a success %s', async (_, body) => {
     fetchSpy.mockResolvedValueOnce(json(200, body))
     expect(await readPageText(ID, PAGE, signal())).toEqual({ ok: false, problem: 'failed' })
+  })
+})
+
+describe('correctPageText and dropOwnText', () => {
+  const correction = { pageId: PAGE, text: 'Mine', basedOn: TEXT.text, revision: 3 }
+
+  it('posts the reader’s text with what it is based on, and answers the text kept, or none once removed', async () => {
+    fetchSpy.mockResolvedValueOnce(json(200, { action: 'correct', text: OWN }))
+    const aborts = signal()
+    expect(await correctPageText(ID, correction, aborts)).toEqual({ ok: true, value: OWN })
+    expect(sent()).toEqual({
+      path: `/account/notes/${ID}/ai`,
+      body: { action: 'correct', ...correction },
+      signal: aborts,
+    })
+    fetchSpy.mockResolvedValueOnce(json(200, { action: 'correct', text: null }))
+    expect(await correctPageText(ID, { ...correction, text: '' }, signal())).toEqual({ ok: true, value: null })
+    fetchSpy.mockResolvedValueOnce(json(200, { action: 'correct' }))
+    expect(await correctPageText(ID, correction, signal())).toEqual({ ok: false, problem: 'failed' })
+  })
+
+  it('drops the reader’s text, answering the model’s', async () => {
+    fetchSpy.mockResolvedValueOnce(json(200, { action: 'drop-own', text: TEXT }))
+    expect(await dropOwnText(ID, PAGE, signal())).toEqual({ ok: true, value: TEXT })
+    expect(sent().body).toEqual({ action: 'drop-own', pageId: PAGE })
+  })
+
+  it('reads a text changed elsewhere with the one there now, or none', async () => {
+    fetchSpy.mockResolvedValueOnce(json(409, { error: 'changed', text: TEXT }))
+    expect(await correctPageText(ID, correction, signal())).toEqual({ ok: false, problem: 'changed', text: TEXT })
+    fetchSpy.mockResolvedValueOnce(json(409, { error: 'changed', text: null }))
+    expect(await correctPageText(ID, correction, signal())).toEqual({ ok: false, problem: 'changed', text: null })
+    fetchSpy.mockResolvedValueOnce(json(409, { error: 'changed' }))
+    expect(await correctPageText(ID, correction, signal())).toEqual({ ok: false, problem: 'failed' })
+  })
+
+  it('reads too many saves with when the next is allowed, apart from the hour’s limit on AI', async () => {
+    const retryAt = '2026-12-16T11:00:00.000Z'
+    fetchSpy.mockResolvedValueOnce(json(429, { error: 'limited', retryAt }))
+    expect(await correctPageText(ID, correction, signal())).toEqual({ ok: false, problem: 'limited', retryAt })
   })
 })
 
@@ -106,6 +156,7 @@ describe('refusals', () => {
     'empty',
     'no_book',
     'no_vision',
+    'conflict',
     'key_rejected',
     'billing',
     'busy',

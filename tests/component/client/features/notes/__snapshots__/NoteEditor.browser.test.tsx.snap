@@ -13,6 +13,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "AutoLightDark",
   "Page 1",
   "100%Page 1 at 100%",
+  "Type its text",
   "Add page",
   "Rename note",
   "Rename note",
@@ -63,6 +64,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Template of page 1",
   "Template",
   "Page 1 of 1",
+  "Type its text: page 1",
 ]
 `;
 
@@ -188,10 +190,12 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Page 1",
   "100%Page 1 at 100%",
   "PasteSelect all",
+  "Type its text",
   "Page 2",
   "100%Page 2 at 100%",
   "PasteSelect all",
   "Page 2 hasn’t room for these strokes. Erase something, or paste onto another page.",
+  "Type its text",
   "Add page",
   "Rename note",
   "Rename note",
@@ -250,6 +254,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Duplicate selection",
   "Delete selection",
   "Delete selection",
+  "Type its text: page 1",
   "Page 2",
   "Zoom page 2",
   "Zoom out of page 2",
@@ -268,6 +273,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Delete page 2",
   "Delete page",
   "Page 2 of 2",
+  "Type its text: page 2",
 ]
 `;
 
@@ -278,6 +284,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "AutoLightDark",
   "Page 1",
   "100%Page 1 at 100%",
+  "Type its text",
   "Add page",
   "Title",
   "Ŧĥé Ŵàŕ",
@@ -332,6 +339,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Template of page 1",
   "Template",
   "Page 1 of 1",
+  "Type its text: page 1",
 ]
 `;
 
@@ -344,6 +352,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "AutoLightDark",
   "Page 1",
   "100%Page 1 at 100%",
+  "Type its text",
   "Add page",
   "Rename note",
   "Rename note",
@@ -394,6 +403,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Template of page 1",
   "Template",
   "Page 1 of 1",
+  "Type its text: page 1",
 ]
 `;
 
@@ -407,6 +417,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "AutoLightDark",
   "Page 1",
   "100%Page 1 at 100%",
+  "Type its text",
   "Add page",
   "Rename note",
   "Rename note",
@@ -457,6 +468,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Template of page 1",
   "Template",
   "Page 1 of 1",
+  "Type its text: page 1",
 ]
 `;
 
@@ -472,6 +484,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "AutoLightDark",
   "Page 1",
   "100%Page 1 at 100%",
+  "Type its text",
   "Add page",
   "Rename note",
   "Rename note",
@@ -522,6 +535,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Template of page 1",
   "Template",
   "Page 1 of 1",
+  "Type its text: page 1",
 ]
 `;
 
@@ -535,8 +549,10 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Delete page 1?",
   "Everything on it goes with it. You can undo this until you leave the note.",
   "Delete pageCancel",
+  "Type its text",
   "Page 2",
   "100%Page 2 at 100%",
+  "Type its text",
   "Add page",
   "Rename note",
   "Rename note",
@@ -591,6 +607,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Delete page 1",
   "Delete page",
   "Page 1 of 2",
+  "Type its text: page 1",
   "Page 2",
   "Zoom page 2",
   "Zoom out of page 2",
@@ -606,6 +623,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Move up",
   "Delete page 2",
   "Delete page",
+  "Type its text: page 2",
 ]
 `;
 
@@ -1610,6 +1628,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "AutoLightDark",
   "Page 1",
   "100%Page 1 at 100%",
+  "Type its text",
   "Add page",
   "Grid",
   "Lined",
@@ -1665,6 +1684,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Template of page 1",
   "Template",
   "Page 1 of 1",
+  "Type its text: page 1",
   "Template of page 1",
 ]
 `;
@@ -1678,6 +1698,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "AutoLightDark",
   "Page 1",
   "100%Page 1 at 100%",
+  "Type its text",
   "Add page",
   "Rename note",
   "Rename note",
@@ -1728,6 +1749,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Template of page 1",
   "Template",
   "Page 1 of 1",
+  "Type its text: page 1",
 ]
 `;
 
@@ -1799,6 +1821,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "AutoLightDark",
   "Page 1",
   "100%Page 1 at 100%",
+  "Type its text",
   "Add page",
   "Rename note",
   "Rename note",
@@ -1849,6 +1872,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Template of page 1",
   "Template",
   "Page 1 of 1",
+  "Type its text: page 1",
 ]
 `;
 
@@ -1861,6 +1885,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "AutoLightDark",
   "Page 1",
   "100%Page 1 at 100%",
+  "Type its text",
   "Add page",
   "Rename note",
   "Rename note",
@@ -1911,6 +1936,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Template of page 1",
   "Template",
   "Page 1 of 1",
+  "Type its text: page 1",
 ]
 `;
 
@@ -1982,6 +2008,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "AutoLightDark",
   "Page 1",
   "100%Page 1 at 100%",
+  "Type its text",
   "Add page",
   "Rename note",
   "Rename note",
@@ -2032,6 +2059,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Template of page 1",
   "Template",
   "Page 1 of 1",
+  "Type its text: page 1",
 ]
 `;
 
@@ -2102,6 +2130,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "AutoLightDark",
   "Page 1",
   "100%Page 1 at 100%",
+  "Type its text",
   "Add page",
   "Rename note",
   "Rename note",
@@ -2152,6 +2181,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Template of page 1",
   "Template",
   "Page 1 of 1",
+  "Type its text: page 1",
 ]
 `;
 
@@ -2161,6 +2191,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "AutoLightDark",
   "Page 1",
   "100%Page 1 at 100%",
+  "Type its text",
   "Add page",
   "Title",
   "Ŧĥé Ŵàŕ",
@@ -2215,6 +2246,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Template of page 1",
   "Template",
   "Page 1 of 1",
+  "Type its text: page 1",
 ]
 `;
 
@@ -2226,6 +2258,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "AutoLightDark",
   "Page 1",
   "100%Page 1 at 100%",
+  "Type its text",
   "Add page",
   "Rename note",
   "Rename note",
@@ -2276,6 +2309,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Template of page 1",
   "Template",
   "Page 1 of 1",
+  "Type its text: page 1",
 ]
 `;
 
@@ -2287,6 +2321,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "AutoLightDark",
   "Page 1",
   "100%Page 1 at 100%",
+  "Type its text",
   "Add page",
   "Rename note",
   "Rename note",
@@ -2337,6 +2372,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Template of page 1",
   "Template",
   "Page 1 of 1",
+  "Type its text: page 1",
 ]
 `;
 
@@ -2348,6 +2384,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "AutoLightDark",
   "Page 1",
   "100%Page 1 at 100%",
+  "Type its text",
   "Add page",
   "Rename note",
   "Rename note",
@@ -2398,6 +2435,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Template of page 1",
   "Template",
   "Page 1 of 1",
+  "Type its text: page 1",
 ]
 `;
 
@@ -2409,6 +2447,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Page 1",
   "100%Page 1 at 100%",
   "Page 1 is full: a page holds up to 10,000 strokes and 200,000 points. Erase something, or add a page to keep writing.",
+  "Type its text",
   "Add page",
   "Rename note",
   "Rename note",
@@ -2459,6 +2498,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Template of page 1",
   "Template",
   "Page 1 of 1",
+  "Type its text: page 1",
 ]
 `;
 
@@ -2470,6 +2510,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Page 1",
   "100%Page 1 at 100%",
   "PasteSelect all",
+  "Type its text",
   "Add page",
   "Rename note",
   "Rename note",
@@ -2522,6 +2563,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Duplicate selection",
   "Delete selection",
   "Delete selection",
+  "Type its text: page 1",
 ]
 `;
 
@@ -2539,6 +2581,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "There’s no handwriting on this note to read yet.",
   "Ŝûƥƥłý àńđ đéɱàńđ",
   "Read by Claude Haiku 5.5 on ‹day›",
+  "Edit",
   "Copy",
   "Add page",
   "Rename note",
@@ -2592,6 +2635,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Template",
   "Page 1 of 1",
   "Text of page 1",
+  "Edit the text of page 1",
 ]
 `;
 
@@ -2604,6 +2648,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Page 1",
   "100%Page 1 at 100%",
   "PasteSelect all",
+  "Type its text",
   "Add page",
   "Rename note",
   "Rename note",
@@ -2658,6 +2703,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Duplicate selection",
   "Delete selection",
   "Delete selection",
+  "Type its text: page 1",
 ]
 `;
 
@@ -2668,6 +2714,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "AutoLightDark",
   "Page 1",
   "100%Page 1 at 100%",
+  "Type its text",
   "Add page",
   "Rename note",
   "Rename note",
@@ -2710,6 +2757,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Template of page 1",
   "Template",
   "Page 1 of 1",
+  "Type its text: page 1",
 ]
 `;
 
@@ -2723,6 +2771,7 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "100%Page 1 at 100%",
   "Ŝûƥƥłý àńđ đéɱàńđ",
   "Read by Claude Haiku 5.5 on ‹day›",
+  "Edit",
   "Copy",
   "Add page",
   "Rename note",
@@ -2776,5 +2825,6 @@ exports[`the note editor’s text > reads in English as it did before translatio
   "Template",
   "Page 1 of 1",
   "Text of page 1",
+  "Edit the text of page 1",
 ]
 `;

@@ -335,8 +335,18 @@ export interface AccountRows {
   notes: {
     title: string | null
     pages: unknown[]
-    /** One entry a page, in page order: the text a model read from it, or null when none was read. */
-    pageTexts: ({ text: string; model: string; readAt: Date; current: boolean } | null)[]
+    /**
+     * One entry a page, in page order, or null for a page with none: its text, the model that last read it, if one has,
+     * and what the reader last typed for it.
+     */
+    pageTexts: ({
+      text: string
+      model: string | null
+      readAt: Date
+      current: boolean
+      ownText: string | null
+      ownAt: Date | null
+    } | null)[]
     createdAt: Date
     updatedAt: Date
     /** Where the note is attached in a book, or null when it isn't. */
@@ -750,7 +760,9 @@ export function toAccountExport(
       createdAt: iso(note.createdAt),
       updatedAt: iso(note.updatedAt),
       pages: note.pages,
-      pageTexts: note.pageTexts.map((read) => read && { ...read, readAt: iso(read.readAt) }),
+      pageTexts: note.pageTexts.map(
+        (read) => read && { ...read, readAt: iso(read.readAt), ownAt: read.ownAt && iso(read.ownAt) },
+      ),
       link: note.link && {
         book: book(note.link),
         kind: note.link.kind,

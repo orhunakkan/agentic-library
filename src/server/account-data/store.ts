@@ -15,13 +15,15 @@ import { twoStepState } from '../totp/store.ts'
 import { listWebhooks } from '../webhooks/store.ts'
 import type { AccountRows } from './export.ts'
 
-/** The text read from a note page as the export query builds it, a row of `note_page_texts` as JSON. */
+/** The text of a note page as the export query builds it, a row of `note_page_texts` as JSON. */
 interface PageTextJson {
   text: string
-  model: string
-  /** JSON carries the time as text. */
+  model: string | null
+  /** JSON carries the times as text. */
   read_at: string
   current: boolean
+  own_text: string | null
+  own_at: string | null
 }
 
 /** A note's link as the export query builds it, a row of `note_links` as JSON. */
@@ -495,7 +497,8 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
           (select json_agg(
               case when t.page_id is null then null else json_build_object(
                 'text', t.text, 'model', t.model, 'read_at', t.read_at,
-                'current', t.page_md5 = md5((p.page - 'template')::text)
+                'current', t.page_md5 = md5((p.page - 'template')::text),
+                'own_text', t.own_text, 'own_at', t.own_at
               ) end
               order by p.position)
            from note_pages p left join note_page_texts t on t.page_id = p.id where p.note_id = n.id),
@@ -900,7 +903,15 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       title: note.title,
       pages: note.pages,
       pageTexts: note.page_texts.map(
-        (read) => read && { text: read.text, model: read.model, readAt: new Date(read.read_at), current: read.current },
+        (read) =>
+          read && {
+            text: read.text,
+            model: read.model,
+            readAt: new Date(read.read_at),
+            current: read.current,
+            ownText: read.own_text,
+            ownAt: read.own_at === null ? null : new Date(read.own_at),
+          },
       ),
       createdAt: note.created_at,
       updatedAt: note.updated_at,

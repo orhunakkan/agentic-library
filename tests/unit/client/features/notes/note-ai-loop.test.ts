@@ -18,6 +18,7 @@ const textOf = (pageId: string, current = true): PageText => ({
   model: 'claude-haiku-5-5',
   readAt: '2026-12-08T10:00:00.000Z',
   current,
+  own: null,
 })
 
 describe('isCurrentText', () => {
