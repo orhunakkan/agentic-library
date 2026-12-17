@@ -7,11 +7,14 @@ const ENTITIES = new Map([
   ['nbsp', ' '],
 ])
 
+const MAX_CODE_POINT = 0x10ffff
+
+/** Text with its character references read; one that names no character, such as `&#9999999999;`, stays as it is. */
 export function decodeEntities(text: string): string {
   return text.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (entity, code: string) => {
     if (code.startsWith('#')) {
       const n = code[1]?.toLowerCase() === 'x' ? Number.parseInt(code.slice(2), 16) : Number(code.slice(1))
-      return Number.isFinite(n) ? String.fromCodePoint(n) : entity
+      return n <= MAX_CODE_POINT ? String.fromCodePoint(n) : entity
     }
     return ENTITIES.get(code.toLowerCase()) ?? entity
   })

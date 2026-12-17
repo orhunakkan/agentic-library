@@ -26,8 +26,8 @@ export const FILLED_FIELDS = ['cover', 'description', 'year', 'publisher', 'seri
 export type FilledField = (typeof FILLED_FIELDS)[number]
 
 /**
- * What a book lacks of the details an ISBN can fill in. The importer and the server both ask it, so the importer asks
- * for a lookup only when the server would make one.
+ * What a book lacks of the details an ISBN can fill in. The importer and the server both ask it, so the importer never
+ * asks for a lookup of a book that lacks nothing.
  */
 export function missingDetails(book: {
   hasCover: boolean
@@ -74,9 +74,9 @@ function plainText(value: string): string {
       .replace(TAG, '')
   }
   return decodeEntities(text)
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/\[([^\]]+)\]\[[^\]]*\]/g, '$1')
+    .replace(/!\[([^\][]*)\]\([^)]*\)/g, '')
+    .replace(/\[([^\][]+)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\][]+)\]\[[^\]]*\]/g, '$1')
     .replace(/^[ \t]*\[[^\]]+\]:[ \t]*\S+.*$/gm, '')
     .replace(CONTROL, '')
 }
@@ -88,9 +88,15 @@ function cut(text: string, max: number): string {
   return `${(space > 0 ? head.slice(0, space) : head).trimEnd()}…`
 }
 
+/**
+ * The most of a description that is read: more than any has with its markup, and little enough that text made to be slow
+ * to read, such as a run of brackets a site sends, costs moments.
+ */
+const READ_MAX = 4 * DESCRIPTION_MAX
+
 export function cleanDescription(value: string | null | undefined, { cap = true } = {}): string | null {
   if (!value) return null
-  const text = plainText(value)
+  const text = plainText(value.slice(0, READ_MAX))
     .split(/\n[ \t]*\n/)
     .map((p) => p.replace(/\s+/g, ' ').trim())
     .filter(Boolean)

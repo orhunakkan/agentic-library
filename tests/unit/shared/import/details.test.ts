@@ -50,6 +50,18 @@ describe('cleanDescription', () => {
     expect(cleanDescription('x'.repeat(5000))?.length).toBe(4000)
   })
 
+  it('reads a long run of brackets or open tags in moments, as a site may send one', () => {
+    for (const piece of ['[', '![', '[a](', '<a ', '<script>']) {
+      const started = performance.now()
+      cleanDescription(piece.repeat(Math.ceil(250_000 / piece.length)))
+      expect(performance.now() - started, piece).toBeLessThan(1000)
+    }
+  })
+
+  it('leaves a character reference past the last character as it is', () => {
+    expect(cleanDescription('Tea &#9999999999; &#x110000; &#x10FFFD;')).toBe('Tea &#9999999999; &#x110000; \u{10fffd}')
+  })
+
   it('is null for nothing, or nothing left after cleaning', () => {
     expect(cleanDescription(null)).toBeNull()
     expect(cleanDescription(undefined)).toBeNull()
