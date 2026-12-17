@@ -29,10 +29,16 @@ function Actions({ children }: { children: ReactNode }) {
   return <div className="mt-2 flex flex-wrap gap-2">{children}</div>
 }
 
-/** Where focus goes back to once a conversation ends: its start button, or the microphone while Ask still answers. */
-function focusStart() {
-  const start = document.querySelector<HTMLButtonElement>('[data-testid="ask-conversation"]:not(:disabled)')
-  ;(start ?? document.querySelector<HTMLElement>('[data-testid="ask-voice"]'))?.focus()
+/** Whether the focus went with something that left the page, such as the start button as a conversation began. */
+const focusLost = () => !document.activeElement || document.activeElement === document.body
+
+/**
+ * Where focus goes back to once a conversation ends: its start button, or the microphone while Ask still answers. Both
+ * are looked for in `scope`, the question box the conversation was in, so another panel's are never taken.
+ */
+function focusStart(scope: ParentNode) {
+  const start = scope.querySelector<HTMLButtonElement>('[data-testid="ask-conversation"]:not(:disabled)')
+  ;(start ?? scope.querySelector<HTMLElement>('[data-testid="ask-voice"]'))?.focus()
 }
 
 /**
@@ -46,10 +52,10 @@ function ConversationBar({ voice }: { voice: AskVoice }) {
   const status = statusOf(voice.turn)
   useEffect(() => {
     /** The start button went as the conversation began, taking the focus with it. */
-    const active = document.activeElement
-    if (!active || active === document.body) end.current?.focus()
+    if (focusLost()) end.current?.focus()
+    const scope = end.current?.closest('[data-ask-question]') ?? document
     return () => {
-      if (focused.current) requestAnimationFrame(focusStart)
+      if (focused.current) requestAnimationFrame(() => focusStart(scope))
     }
   }, [])
   const words =
@@ -92,7 +98,17 @@ export function VoiceNotices({ voice }: { voice: AskVoice }) {
   /** While talking the bar says what the status would, so the status stays empty. */
   const status = talking ? null : statusOf(turn)
   const asking = turn.phase === 'offer' || turn.phase === 'downloading' || turn.phase === 'consent'
-  const said = talking ? CONVERSATION_STARTED : voice.ended ? CONVERSATION_ENDED[voice.ended] : null
+  /** Told once the conversation listens, rather than while a card still waits for the reader. */
+  const said = talking ? (asking ? null : CONVERSATION_STARTED) : voice.ended ? CONVERSATION_ENDED[voice.ended] : null
+  const download = useRef<HTMLButtonElement>(null)
+  const agree = useRef<HTMLButtonElement>(null)
+  const { phase } = turn
+  useEffect(() => {
+    /** A conversation that starts at a card gives it the focus the start button had. */
+    if (!talking || !focusLost()) return
+    if (phase === 'offer') download.current?.focus()
+    else if (phase === 'consent') agree.current?.focus()
+  }, [talking, phase])
   return (
     <>
       <p className="sr-only" role="status" data-testid="ask-conversation-status">
@@ -114,7 +130,13 @@ export function VoiceNotices({ voice }: { voice: AskVoice }) {
             <p>{t(offerText(language))}</p>
           )}
           <Actions>
-            <button type="button" onClick={voice.download} className={primary} data-testid="ask-voice-download">
+            <button
+              type="button"
+              ref={download}
+              onClick={voice.download}
+              className={primary}
+              data-testid="ask-voice-download"
+            >
               {t`Download`}
             </button>
             {voice.online && (
@@ -143,7 +165,13 @@ export function VoiceNotices({ voice }: { voice: AskVoice }) {
           <p>{t(consentText(voice.vendor))}</p>
           {talking && <p className="mt-1">{t(CONVERSATION_CONSENT)}</p>}
           <Actions>
-            <button type="button" onClick={voice.consent} className={primary} data-testid="ask-voice-online-ok">
+            <button
+              type="button"
+              ref={agree}
+              onClick={voice.consent}
+              className={primary}
+              data-testid="ask-voice-online-ok"
+            >
               {t`Use voice`}
             </button>
             <button type="button" onClick={voice.decline} className={secondary} data-testid="ask-voice-online-cancel">

@@ -5862,7 +5862,7 @@ msgid "If you add GitHub repositories, Folio keeps which ones (their owner, name
 msgstr ""
 
 #: src/routes/privacy.tsx
-msgid "If you ask by voice, your browser turns your speech into text. In Chrome and Firefox it does that on your device when it can. Otherwise, and only after you agree, your browser’s maker (Google, Apple or Microsoft) receives the audio to do it. Folio receives only the text, as if you had typed it. Answers are read aloud by your device. In a conversation the microphone opens again after each answer, until you end it, stay quiet or leave the page. It stays open while an answer is read only when speech is recognised on your device, so that you can interrupt by talking."
+msgid "If you ask by voice, your browser turns your speech into text. In Chrome and Firefox it does that on your device when it can. Otherwise, and only after you agree, your browser’s maker (Google, Apple or Microsoft) receives the audio to do it. Folio receives only the text, as if you had typed it. Answers are read aloud by your device. In a conversation the microphone opens again after each answer, until you end it, stay quiet or leave the page. It stays open while Folio thinks and answers only when speech is recognised on your device, so that you can interrupt by talking."
 msgstr ""
 
 #: src/routes/privacy.tsx

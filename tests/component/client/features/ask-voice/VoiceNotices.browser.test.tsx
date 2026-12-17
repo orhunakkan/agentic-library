@@ -127,6 +127,28 @@ describe('the conversation bar', () => {
     await expect.element(live.nth(1)).toHaveTextContent('Conversation ended. Your book plays on.')
   })
 
+  it.each([
+    ['consent', 'Use voice'],
+    ['offer', 'Download'],
+  ] as const)(
+    'starting at the %s card, puts the focus the start button had on it, and says nothing yet',
+    async (phase, name) => {
+      mount(<VoiceNotices voice={voiceAt({ phase, talking: true })} />)
+      await expect.poll(() => document.activeElement).toBe(page.getByRole('button', { name }).element())
+      await expect.element(live).toHaveTextContent('')
+    },
+  )
+
+  it('leaves the focus where the reader put it', async () => {
+    const elsewhere = document.createElement('button')
+    document.body.append(elsewhere)
+    elsewhere.focus()
+    mount(<VoiceNotices voice={voiceAt({ phase: 'listening', talking: true })} />)
+    await expect.element(end).toBeVisible()
+    expect(document.activeElement).toBe(elsewhere)
+    elsewhere.remove()
+  })
+
   it('keeps its edge and its button’s in forced colours', async () => {
     mount(<VoiceNotices voice={voiceAt({ phase: 'listening', talking: true })} />)
     await useForcedColors()

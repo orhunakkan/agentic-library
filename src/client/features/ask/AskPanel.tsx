@@ -826,7 +826,7 @@ function QuestionBox({
   }
 
   return (
-    <div className="border-t border-r-line px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
+    <div className="border-t border-r-line px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]" data-ask-question>
       {!ask.busy && (quick || fitting.length > 0) && (
         <div className="mb-2 flex min-w-0 flex-wrap gap-2">
           {fitting.length > 0 && <PromptsMenu prompts={fitting} hasQuote={quote !== null} onRun={run} />}

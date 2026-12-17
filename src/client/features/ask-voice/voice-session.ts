@@ -14,7 +14,16 @@ import {
   setSpeakAnswers,
   speakAnswers,
 } from './voice-prefs'
-import { type Effect, IDLE, MAX_QUESTIONS, statusOf, step, type VoiceEvent, type VoiceTurn } from './voice-turn'
+import {
+  type Effect,
+  type EndReason,
+  IDLE,
+  MAX_QUESTIONS,
+  statusOf,
+  step,
+  type VoiceEvent,
+  type VoiceTurn,
+} from './voice-turn'
 
 /** How the last conversation ended, with the book playing on, or after as many questions as one may ask. */
 export type ConversationEnd = 'ended' | 'carried-on' | 'limit'
@@ -58,7 +67,7 @@ export interface VoiceSession {
   press: () => void
   /** Starts a conversation: the microphone opens again after each spoken answer. Call it inside a press. */
   converse: () => void
-  end: (reason: 'reader' | 'hidden' | 'book') => void
+  end: (reason: Exclude<EndReason, 'consent'>) => void
   probe: () => void
   dispatch: (event: VoiceEvent) => void
   download: () => void
@@ -83,7 +92,7 @@ interface Conversation {
   /** Plays on the book that its first press paused. */
   carryOn: () => boolean
   cue: Cue
-  letSleep: (() => void) | null
+  letSleep: () => void
   /** The microphone every listen uses, while interrupting by talking. */
   track: MediaStreamTrack | null
   /** The microphone couldn't be opened for a reason that isn't the reader's, so this conversation goes on without. */
@@ -164,7 +173,7 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
     stopTrack()
     conversation = null
     closing?.cue.close()
-    closing?.letSleep?.()
+    closing?.letSleep()
     refreshMic()
   }
 
@@ -172,6 +181,12 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
   const forget = () => {
     if (!state.turn.talking) closeConversation()
     if (state.ended) emit({ ended: null })
+  }
+
+  /** A recognition is over: the track it listened to goes too when "Interrupt by talking" was turned off meanwhile. */
+  const listened = () => {
+    session = null
+    if (!state.interrupt) stopTrack()
   }
 
   const listen = (local: boolean, giveUpAfterMs?: number, track?: MediaStreamTrack) => {
@@ -182,15 +197,15 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
         track,
         onInterim: (text) => dispatch({ type: 'interim', text }),
         onFinal: (text) => {
-          session = null
+          listened()
           dispatch({ type: 'final', text })
         },
         onError: (code) => {
-          session = null
+          listened()
           dispatch({ type: 'recognition-error', code })
         },
         onAborted: () => {
-          session = null
+          listened()
           dispatch({ type: 'recognition-error', code: 'aborted' })
         },
       }) ?? null
@@ -242,11 +257,15 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
     let taken = false
     let heard = ''
     const speech = (text: string) => readerSpeech(text, said.join(' '), lang)
-    /** A standby the browser ended, or that failed, is dropped without a word, and starts again a few times. */
+    /**
+     * A standby the browser ended, or that failed, is dropped without a word, and starts again a few times. After that
+     * the microphone closes, so nothing says talking interrupts; the next question opens it again.
+     */
     const lost = () => {
       if (standby !== mine) return
       standby = null
       if (restarts++ < STANDBY_RESTARTS) syncStandby()
+      else stopTrack()
       refreshMic()
     }
     const mine: Session = recognition.listen(lang, {
@@ -270,17 +289,17 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
       },
       onFinal: (text) => {
         if (!taken) return lost()
-        session = null
+        listened()
         dispatch({ type: 'final', text: speech(text) ?? heard })
       },
       onError: (code) => {
         if (!taken) return lost()
-        session = null
+        listened()
         dispatch({ type: 'recognition-error', code })
       },
       onAborted: () => {
         if (!taken) return lost()
-        session = null
+        listened()
         dispatch({ type: 'recognition-error', code: 'aborted' })
       },
     })
@@ -352,6 +371,8 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
           return
         }
         answering = { feed: createSpeechFeed(lang), aloud: state.turn.talking }
+        /** Nothing can interrupt the last question's answer, so the microphone closes now. */
+        if (state.turn.talking && state.turn.asked >= MAX_QUESTIONS) stopTrack()
         deps.send(effect.text, state.turn.talking)
         return
       case 'say':
@@ -407,7 +428,8 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
     const starting: Conversation = {
       carryOn: aside().hush(),
       cue: deps.cue(),
-      letSleep: null,
+      /** Asked for inside the press, as a browser may refuse a wake lock outside one. */
+      letSleep: deps.keepAwake(),
       track: null,
       withoutTrack: false,
     }
@@ -415,8 +437,7 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
     withMode(recognition, (mode) => {
       if (conversation !== starting) return
       dispatch({ type: 'converse', mode, consented: onlineAgreed(storage) })
-      if (state.turn.talking) starting.letSleep = deps.keepAwake()
-      else closeConversation()
+      if (!state.turn.talking) closeConversation()
     })
   }
 
@@ -488,7 +509,7 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
       setOnlineAgreed(storage, agreed)
       emit({ consented: agreed })
       /** A conversation that listens online has nothing left to listen with. */
-      if (!agreed && !state.turn.local && statusOf(state.turn)) dispatch({ type: 'end', reason: 'reader' })
+      if (!agreed && !state.turn.local && statusOf(state.turn)) dispatch({ type: 'end', reason: 'consent' })
     },
     setSpeak: (on) => {
       setSpeakAnswers(storage, on)
@@ -499,7 +520,8 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
       emit({ interrupt: on })
       if (on) return
       dropStandby()
-      stopTrack()
+      /** A question being heard on the track finishes on it first. */
+      if (!session) stopTrack()
       refreshMic()
     },
     state: () => state,

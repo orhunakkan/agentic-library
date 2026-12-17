@@ -292,6 +292,36 @@ describe('useAskVoice', () => {
       expect(pressEscape()).toBe(false)
     })
 
+    it('leaves Escape to a menu or dialog open over the panel', async () => {
+      const { hook } = await talking()
+      const menu = document.createElement('div')
+      menu.setAttribute('role', 'dialog')
+      const item = document.createElement('button')
+      menu.append(item)
+      document.body.append(menu)
+      item.focus()
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      item.dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(false)
+      expect(turn(hook).talking).toBe(true)
+      menu.remove()
+    })
+
+    it('ends on Escape in a dialog that holds the conversation, such as the player’s Ask sheet', async () => {
+      const { hook } = await talking()
+      const sheet = document.createElement('div')
+      sheet.setAttribute('role', 'dialog')
+      sheet.innerHTML = '<div data-testid="ask-conversation-bar"><button>End conversation</button></div>'
+      document.body.append(sheet)
+      const button = sheet.querySelector('button') as HTMLButtonElement
+      button.focus()
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      button.dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(true)
+      await expect.poll(() => turn(hook).talking).toBe(false)
+      sheet.remove()
+    })
+
     it('closes the microphone and ends when the page is hidden', async () => {
       const { made, hook } = await talking()
       vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')

@@ -4,10 +4,15 @@ interface Word {
   at: number
 }
 
+/** The words of `text`, case folded, by the language's own rules, or at spaces for a tag the browser doesn't know. */
 function wordsOf(text: string, lang: string): Word[] {
   const words: Word[] = []
-  for (const { segment, index, isWordLike } of new Intl.Segmenter(lang, { granularity: 'word' }).segment(text))
-    if (isWordLike) words.push({ text: segment.toLocaleLowerCase(lang), at: index })
+  try {
+    for (const { segment, index, isWordLike } of new Intl.Segmenter(lang, { granularity: 'word' }).segment(text))
+      if (isWordLike) words.push({ text: segment.toLocaleLowerCase(lang), at: index })
+  } catch {
+    for (const { 0: word, index } of text.matchAll(/\S+/g)) words.push({ text: word.toLowerCase(), at: index })
+  }
   return words
 }
 

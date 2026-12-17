@@ -29,6 +29,11 @@ describe('readerSpeech', () => {
     expect(readerSpeech('ダーシーはとてもエリザベスは誰ですか', said, 'ja')).toBe('エリザベスは誰ですか')
   })
 
+  it('splits at spaces when the language tag isn’t one the browser knows', () => {
+    expect(readerSpeech('it is a truth', SAID, 'not a tag!')).toBeNull()
+    expect(readerSpeech('it is wait who', SAID, 'not a tag!')).toBe('wait who')
+  })
+
   it('is everything heard when nothing has been said yet', () => {
     expect(readerSpeech('Who is he', '', 'en')).toBe('Who is he')
   })

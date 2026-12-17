@@ -700,9 +700,18 @@ describe('a conversation', () => {
     t.session.setConsented(false)
     expect(t.phase()).toBe('idle')
     expect(t.recognizer.last()?.abort).toHaveBeenCalled()
+    expect(t.session.state().ended).toBe('ended')
+    expect(t.speech.book.playing).toBe(false)
     const local = await talking()
     local.session.setConsented(false)
     expect(local.phase()).toBe('listening')
+  })
+
+  it('asks to keep the screen on inside the press, before the browser has said how it recognises speech', () => {
+    const t = setup()
+    t.session.converse()
+    expect(t.awake()).toBe(true)
+    expect(t.tone.make).toHaveBeenCalledOnce()
   })
 
   it('keeps the screen on and the tone ready only while it lasts', async () => {
@@ -948,6 +957,45 @@ describe('interrupting by talking', () => {
     expect(t.microphone.open).not.toHaveBeenCalled()
     expect(t.recognizer.listens).toHaveLength(1)
     expect(t.session.state()).toMatchObject({ interrupt: false, micOpen: false })
+  })
+
+  it('turning the setting off while it listens lets the question finish on the track, then stops it', async () => {
+    const t = setup()
+    t.session.converse()
+    await flush()
+    t.session.setInterrupt(false)
+    expect(t.microphone.tracks[0]?.stop).not.toHaveBeenCalled()
+    expect(t.session.state().turn.talking).toBe(true)
+    t.recognizer.last()?.handlers.onFinal('Why?')
+    expect(t.send).toHaveBeenLastCalledWith('Why?', true)
+    expect(t.microphone.tracks[0]?.stop).toHaveBeenCalledOnce()
+    t.session.answer(ANSWER, 'done', null)
+    t.session.answer(null, 'done', ANSWER)
+    t.speech.idle()
+    await flush()
+    expect(t.recognizer.last()?.track).toBeUndefined()
+    expect(t.microphone.open).toHaveBeenCalledOnce()
+  })
+
+  it('closes the microphone once the last question is asked, as nothing can interrupt its answer', async () => {
+    const t = await answering()
+    for (let n = 1; n < MAX_QUESTIONS; n++) {
+      t.session.answer(null, 'done', ANSWER)
+      t.speech.idle()
+      await flush()
+      t.recognizer.last()?.handlers.onFinal('And?')
+    }
+    expect(t.microphone.tracks[0]?.stop).toHaveBeenCalledOnce()
+    t.session.answer(ANSWER, 'done', null)
+    expect(t.session.state()).toMatchObject({ micOpen: false, turn: { phase: 'speaking', talking: true } })
+  })
+
+  it('closes the microphone when the standby can’t be started again, so the bar doesn’t promise it', async () => {
+    const t = await answering()
+    for (let i = 0; i < 4; i++) t.recognizer.last()?.handlers.onError('network')
+    expect(t.recognizer.listens.filter((l) => l.standby)).toHaveLength(4)
+    expect(t.microphone.tracks[0]?.stop).toHaveBeenCalledOnce()
+    expect(t.session.state().micOpen).toBe(false)
   })
 
   it('turning the setting off stops the track and the standby at once', async () => {

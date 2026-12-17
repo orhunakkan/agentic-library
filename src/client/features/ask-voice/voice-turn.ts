@@ -49,7 +49,8 @@ export type Effect =
 export type VoiceEvent =
   | { type: 'press'; mode: Mode; consented: boolean }
   | { type: 'converse'; mode: Mode; consented: boolean }
-  | { type: 'end'; reason: 'reader' | 'hidden' | 'book' }
+  /** `consent` when the reader turned online recognition off, which a conversation listening online can't go on without. */
+  | { type: 'end'; reason: EndReason }
   /** The reader started talking over an answer: `text` is what they said, which the recognition hearing it goes on with. */
   | { type: 'reader-spoke'; text: string }
   | { type: 'download' }
@@ -71,6 +72,9 @@ export type VoiceEvent =
   | { type: 'stop-speaking' }
   | { type: 'typed-send' }
   | { type: 'reset' }
+
+/** What ended a conversation from outside it. Only the reader's own End plays the book on. */
+export type EndReason = 'reader' | 'hidden' | 'book' | 'consent'
 
 export const IDLE: VoiceTurn = {
   phase: 'idle',
@@ -149,7 +153,7 @@ const stopsOf = (turn: VoiceTurn): Effect[] => [
 /** Cuts an answer short by hand, in a conversation: the answer and the speech stop, and the microphone opens. */
 const interrupted = (turn: VoiceTurn): Step => nextQuestion(turn, [...stopsOf(turn), { type: 'hush' }])
 
-function endOf(turn: VoiceTurn, reason: 'reader' | 'hidden' | 'book'): Step {
+function endOf(turn: VoiceTurn, reason: EndReason): Step {
   if (!turn.talking) return same(turn)
   if (reason === 'reader') return idle([...leave(turn), ...SILENCE])
   if (reason === 'hidden' && (turn.phase === 'sending' || turn.phase === 'speaking'))

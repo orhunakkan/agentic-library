@@ -132,7 +132,6 @@ exports[`the voice notices’ text > reads in English as it did before translati
 
 exports[`the voice notices’ text > reads in English as it did before translation: the note before online recognition, in a conversation 1`] = `
 [
-  "Conversation started. Press Escape to end it.",
   "To turn your voice into text, your browser sends what you say to Google. Folio gets only the text.",
   "In a conversation, the microphone opens again after each answer.",
   "Use voice",

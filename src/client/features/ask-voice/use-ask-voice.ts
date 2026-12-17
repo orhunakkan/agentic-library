@@ -90,6 +90,9 @@ export function useAskVoice({ ask, lang, privateBook, active, send }: AskVoiceOp
     if (!escapable) return
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
+      /** A menu or dialog over the panel closes first, unless it is the one the conversation is in. */
+      const over = event.target instanceof Element ? event.target.closest('[role="dialog"],[role="menu"]') : null
+      if (over && !over.querySelector('[data-testid="ask-conversation-bar"]')) return
       event.preventDefault()
       event.stopPropagation()
       if (session.state().turn.talking) session.end('reader')

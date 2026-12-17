@@ -160,7 +160,9 @@ describe('Privacy', () => {
     const voice = main.getByText(/If you ask by voice, your browser turns your speech into text/)
     await expect.element(voice).toMatchTextContent(/In a conversation the microphone opens again after each answer/)
     await expect.element(voice).toMatchTextContent(/until you end it, stay quiet or leave the page/)
-    await expect.element(voice).toMatchTextContent(/only when speech is recognised on your device/)
+    await expect
+      .element(voice)
+      .toMatchTextContent(/It stays open while Folio thinks and answers only when speech is recognised on your device/)
   })
 
   it('says how long downloaded repositories stay in the browser', async () => {
