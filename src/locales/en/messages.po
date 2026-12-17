@@ -3855,6 +3855,10 @@ msgstr "Didn’t catch anything. Press the microphone and try again."
 msgid "Dims the page above and below the line you read."
 msgstr "Dims the page above and below the line you read."
 
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Dims the page on both sides of the line you read."
+msgstr "Dims the page on both sides of the line you read."
+
 #: src/client/features/admin/admin-client.ts
 #: src/routes/account/users/index.tsx
 msgid "Disable"
@@ -5794,6 +5798,10 @@ msgstr "Importing needs JavaScript."
 msgid "In a quiz, a blank you fill in is marked in your browser. When you press Check on a short answer, your answer, its question, the answer expected and the page the question came from go to that provider, or to your own endpoint if you use one, in the same way, on your own key. When you ask for a study guide, the questions you missed in the book, with your answers, go with the pages you’ve read."
 msgstr "In a quiz, a blank you fill in is marked in your browser. When you press Check on a short answer, your answer, its question, the answer expected and the page the question came from go to that provider, or to your own endpoint if you use one, in the same way, on your own key. When you ask for a study guide, the questions you missed in the book, with your answers, go with the pages you’ve read."
 
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "In lines from top to bottom, read from right to left."
+msgstr "In lines from top to bottom, read from right to left."
+
 #: src/client/features/listen-queue/AddToQueue.tsx
 msgid "In queue"
 msgstr "In queue"
@@ -7217,6 +7225,14 @@ msgstr "Not summarised: too many articles were summarised in the last hour. Try 
 #: src/client/features/reader/SettingsPopover.tsx
 msgid "Not with two columns."
 msgstr "Not with two columns."
+
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Not with vertical text on a touch screen."
+msgstr "Not with vertical text on a touch screen."
+
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Not with vertical text."
+msgstr "Not with vertical text."
 
 #: src/client/features/github-repos/MdView.tsx
 #: src/client/features/highlights/NoteEditor.tsx
@@ -11334,6 +11350,10 @@ msgstr "This book’s journal is full."
 msgid "This book’s pictures no longer fit the room left in your library. Choose the file again to review it."
 msgstr "This book’s pictures no longer fit the room left in your library. Choose the file again to review it."
 
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "This book’s vertical text is always read in pages."
+msgstr "This book’s vertical text is always read in pages."
+
 #: src/client/features/passkeys/PasskeysSection.tsx
 msgid "This browser can’t make passkeys."
 msgstr "This browser can’t make passkeys."
@@ -12394,6 +12414,14 @@ msgstr "Variables carry over between the Python examples you run in this book."
 #: src/client/features/run-code/run-messages.ts
 msgid "Variables carry over between the Python examples you run in this repository."
 msgstr "Variables carry over between the Python examples you run in this repository."
+
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Vertical text"
+msgstr "Vertical text"
+
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Vertical text keeps its own margins."
+msgstr "Vertical text keeps its own margins."
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Vertical, right to left"

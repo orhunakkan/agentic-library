@@ -21,6 +21,7 @@ import type { NoteLinkView } from '~/shared/notes/contract'
 import { metaFor } from '../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
+import { useForcedColors } from '../../../../support/client/forced-colors'
 import { testI18n } from '../../../../support/client/i18n'
 import { selectPhrase } from '../../../../support/client/page-text'
 import { withPlayer } from '../../../../support/client/player'
@@ -93,6 +94,17 @@ const novel: ChapterBook = {
       ],
     },
     { id: 'ch_2', slug: 'self-reliance', title: '第二章', pages: [paragraphs('章', 1, 5)] },
+    {
+      id: 'ch_3',
+      slug: 'compensation',
+      title: '第三章',
+      pages: [
+        paragraphs('章', 1, 2),
+        `${TABLE}<p>後。</p>`,
+        `${CODE.replace('line1 =', `${'line'.repeat(60)} =`)}<p>後。</p>`,
+        `${PICTURE.replace('height="1600"', 'height="100"').replace('height=%221600%22', 'height=%22100%22')}<p>後。</p>`,
+      ],
+    },
   ],
 }
 
@@ -317,6 +329,18 @@ describe.each([
         expect(apart, `${text} clear of the ${el.tagName}`).toBe(true)
       }
     }
+  })
+
+  it.each([
+    ['table', 2],
+    ['pre', 3],
+    ['figure', 4],
+  ])('cuts nothing off a wide %s that starts its page', async (selector, pageNumber) => {
+    await mountReader({ at: `/read/essays/compensation/${pageNumber}` })
+    const flow = flowElement().getBoundingClientRect()
+    const box = (textRoot().querySelector(selector) as HTMLElement).getBoundingClientRect()
+    expect(box.left).toBeGreaterThanOrEqual(flow.left - 1)
+    expect(box.right).toBeLessThanOrEqual(flow.right + 1)
   })
 
   it('has no accessibility problems', async () => {
@@ -561,6 +585,161 @@ describe('Reader of a vertical book', () => {
     expect(rect.height).toBeLessThanOrEqual(flowElement().clientHeight + 1)
     expect(strip.previousElementSibling?.textContent).toContain(passage)
     expect(strip.scrollHeight, 'all of it shows').toBeLessThanOrEqual(strip.clientHeight + 1)
+  })
+})
+
+describe('Reader of a vertical book, with its settings and tools', () => {
+  const settings = page.getByRole('button', { name: 'Settings', exact: true }).last()
+  const verticalText = page.getByRole('switch', { name: 'Vertical text' })
+  /** The first paragraph that starts in view below the bars, once the page is horizontal. */
+  const inWindow = (el: Element) => {
+    const box = el.getBoundingClientRect()
+    return box.bottom > 60 && box.top < window.innerHeight - 60
+  }
+
+  it('turns horizontal at the text read, and back, with the switch', async () => {
+    await mountReader()
+    for (let i = 0; i < 4; i++) await userEvent.keyboard('{PageDown}')
+    await vi.waitFor(() => expect(shownIndex()).toBe(4))
+    const text = [...textRoot().querySelectorAll('p')].find(starts)?.textContent ?? ''
+    await settings.click()
+    await verticalText.click()
+    await expect.element(verticalFlow).not.toBeInTheDocument()
+    expect(getComputedStyle(textRoot()).writingMode).toBe('horizontal-tb')
+    await vi.waitFor(() => expect(inWindow(paragraph(text.slice(0, 12)))).toBe(true))
+    expect(window.scrollY).toBeGreaterThan(200)
+
+    /** From the keyboard, as a click by the test first scrolls the window. */
+    await userEvent.keyboard(' ')
+    await settled()
+    await vi.waitFor(() => expect(shows(paragraph(text.slice(0, 12)))).toBe(true))
+    expect(window.scrollY).toBe(0)
+    expect(aligned()).toBe(true)
+  })
+
+  it('keeps the text read between vertical text and two columns', async () => {
+    savePrefs({ spread: true })
+    await page.viewport(1920, 1080)
+    await mountReader()
+    for (let i = 0; i < 3; i++) await userEvent.keyboard('{PageDown}')
+    await vi.waitFor(() => expect(shownIndex()).toBe(3))
+    const text = ([...textRoot().querySelectorAll('p')].find(starts)?.textContent ?? '').slice(0, 12)
+    await settings.click()
+    await verticalText.click()
+    const spreadFlow = page.getByTestId('reader-spread')
+    await expect.element(spreadFlow).toBeInTheDocument()
+    const inSpread = () => {
+      const flow = spreadFlow.element().getBoundingClientRect()
+      return linesOf(paragraph(text)).some((box) => box.left >= flow.left - 1 && box.right <= flow.right + 1)
+    }
+    await vi.waitFor(() => expect(inSpread()).toBe(true))
+    await verticalText.click()
+    await settled()
+    await vi.waitFor(() => expect(shows(paragraph(text))).toBe(true))
+  })
+
+  it('goes from the scroll layout to vertical pages and back, keeping the layout saved', async () => {
+    savePrefs({ vertical: false, layout: 'scroll' })
+    document.documentElement.setAttribute('data-reader-vertical', 'off')
+    await mountAt('/read/essays/history', withPlayer(<RoutedReader signedIn={false} />, false))
+    await vi.waitFor(() => expect(document.querySelector('[data-page-href]')).not.toBeNull())
+    await settings.click()
+    await verticalText.click()
+    await settled()
+    expect(document.querySelector('[data-page-href]')).toBeNull()
+    expect(shownIndex()).toBe(0)
+    expect(window.scrollY).toBe(0)
+    await userEvent.keyboard(' ')
+    await vi.waitFor(() => expect(document.querySelector('[data-page-href]')).not.toBeNull())
+    expect(JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}')).toMatchObject({ layout: 'scroll', vertical: false })
+  })
+
+  it('opens horizontally from its top where vertical text was turned off', async () => {
+    document.documentElement.setAttribute('data-reader-vertical', 'off')
+    savePrefs({ vertical: false })
+    await mountAt('/read/essays/history', withPlayer(<RoutedReader signedIn={false} />, false))
+    await expect.element(page.getByTestId('reader-chapter-title')).toBeVisible()
+    await expect.element(verticalFlow).not.toBeInTheDocument()
+    await nextFrames()
+    expect(window.scrollY).toBe(0)
+    await userEvent.keyboard('{ArrowRight}')
+    await vi.waitFor(() => expect(textRoot().textContent).toContain('二頁の1番'))
+  })
+
+  it('stops auto-scroll, which the switch can turn on under', async () => {
+    savePrefs({ vertical: false })
+    document.documentElement.setAttribute('data-reader-vertical', 'off')
+    await mountAt('/read/essays/history', withPlayer(<RoutedReader signedIn={false} />, false))
+    await expect.element(page.getByTestId('reader-chapter-title')).toBeVisible()
+    await settings.click()
+    await page.getByRole('button', { name: 'Auto-scroll' }).click()
+    const bar = page.getByTestId('reader-auto-scroll')
+    await expect.element(bar).toBeInTheDocument()
+    await settings.click()
+    await verticalText.click()
+    await settled()
+    await expect.element(bar).not.toBeInTheDocument()
+  })
+
+  it.each([PHONE, DESKTOP])('highlights a whole line picked with the mouse, the toolbar within %o', async (size) => {
+    await page.viewport(size.width, size.height)
+    account.getBookHighlights.mockResolvedValue({ state: 'ready', highlights: [] })
+    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [], pageColor: 'auto' })
+    await mountReader({ signedIn: true })
+    /** Every line of a paragraph, from the top of the screen to its foot. */
+    const line = paragraph('一頁の2番')
+    document.getSelection()?.selectAllChildren(line)
+    const toolbar = page.getByTestId('selection-toolbar')
+    await expect.element(toolbar).toBeInTheDocument()
+    const box = toolbar.element().getBoundingClientRect()
+    expect(box.top).toBeGreaterThanOrEqual(0)
+    expect(box.bottom).toBeLessThanOrEqual(size.height)
+    expect(box.left).toBeGreaterThanOrEqual(0)
+    expect(box.right).toBeLessThanOrEqual(size.width)
+    const last = linesOf(line).at(-1)
+    if (!last) throw new Error('No lines')
+    if (size === DESKTOP) {
+      /** Placed by the widest it can be, which its own labels may not fill. */
+      const { style } = toolbar.element() as HTMLElement
+      const centre = Number.parseFloat(style.left) + Number.parseFloat(style.maxWidth) / 2
+      expect(Math.abs(centre - (last.left + last.width / 2))).toBeLessThan(2)
+    }
+
+    const sent: unknown[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (String(input) === '/account/highlights/new') sent.push(JSON.parse(String(init?.body)))
+      return Response.json({}, { status: 500 })
+    })
+    await toolbar.getByRole('button', { name: 'Highlight', exact: true }).click()
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0], 'its words, without the readings').toMatchObject({
+      text: expect.stringMatching(/^一頁の2番。吾輩は猫である。.*記憶している。$/),
+    })
+  })
+
+  it('speed reads from the first word on the screen, and goes back to the screen of the last', async () => {
+    await mountReader()
+    for (let i = 0; i < 2; i++) await userEvent.keyboard('{PageDown}')
+    await vi.waitFor(() => expect(shownIndex()).toBe(2))
+    await settings.click()
+    await page.getByRole('button', { name: 'Speed read' }).click()
+    const reader = page.getByRole('dialog', { name: 'Speed reading' })
+    await expect.element(reader).toBeVisible()
+    expect(getComputedStyle(reader.element()).writingMode).toBe('horizontal-tb')
+    await userEvent.keyboard('{Escape}')
+    await expect.element(reader).not.toBeInTheDocument()
+    expect(shownIndex()).toBe(2)
+  })
+
+  it('shows its reading ruler upright, also under forced colours, and has no accessibility problems there', async () => {
+    savePrefs({ ruler: true, eink: true })
+    await useForcedColors()
+    await mountReader()
+    const pane = page.getByTestId('reader-ruler-above')
+    await expect.element(pane).toBeInTheDocument()
+    expect(pane.element().getBoundingClientRect().height).toBe(window.innerHeight)
+    expect(getComputedStyle(pane.element()).borderRightWidth).toBe('2px')
+    await expectNoAxeViolations(document.body)
   })
 })
 

@@ -169,3 +169,43 @@ describe('ReadingRuler', () => {
     expect(getComputedStyle(ruler.element()).pointerEvents).toBe('none')
   })
 })
+
+describe('ReadingRuler over vertical text', () => {
+  const ruled = () => mount(<ReadingRuler band={band} lineHeight={LINE} vertical />)
+  /** The clear band between the panes, across the window. */
+  const clearAcross = () => ({
+    left: above().getBoundingClientRect().right,
+    right: below().getBoundingClientRect().left,
+  })
+  const moveTo = (clientX: number) =>
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX, clientY: 300, pointerType: 'mouse' }))
+
+  it('stands upright, a line and a half wide, and follows the mouse sideways', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    ruled()
+    moveTo(500)
+    await vi.waitFor(() => expect(clearAcross().left).toBeCloseTo(500 - (1.6 * LINE) / 2, 0))
+    expect(clearAcross().right).toBeCloseTo(500 + (1.6 * LINE) / 2, 0)
+    for (const pane of [above(), below()]) expect(pane.getBoundingClientRect().height).toBe(DESKTOP.height)
+    moveTo(DESKTOP.width)
+    await vi.waitFor(() => expect(clearAcross().right).toBeCloseTo(DESKTOP.width, 0))
+  })
+
+  it('doesn’t show on a touch screen, where no text scrolls through it', async () => {
+    touchScreen()
+    ruled()
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+    await expect.element(page.getByTestId('reader-ruler')).not.toBeInTheDocument()
+  })
+
+  it('draws its 2px edges left and right of the line under forced colours', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await useForcedColors()
+    ruled()
+    await expect.element(page.getByTestId('reader-ruler')).toBeInTheDocument()
+    expect(getComputedStyle(above()).borderRightWidth).toBe('2px')
+    expect(getComputedStyle(below()).borderLeftWidth).toBe('2px')
+    expect(getComputedStyle(above()).borderBottomWidth).toBe('0px')
+    expect(getComputedStyle(above()).backgroundColor).toMatch(/, 0\)$/)
+  })
+})

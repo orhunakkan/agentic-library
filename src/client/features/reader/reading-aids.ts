@@ -4,16 +4,17 @@ import { MAX_WPM, MIN_WPM } from './reading-speed'
 const RULER_LINES = 1.6
 
 /**
- * The reading ruler's clear band, in viewport pixels, centred on `y` and kept inside the free band `view`, which it
- * fills when that is shorter than the band.
+ * The reading ruler's clear band, in viewport pixels, centred on `at` and kept inside the free band `view`, which it
+ * fills when that is shorter than the band. Over vertical text it is measured across: `top` is then its left edge and
+ * `bottom` its right.
  */
 export function rulerBand(
-  y: number,
+  at: number,
   lineHeight: number,
   view: { top: number; bottom: number },
 ): { top: number; bottom: number } {
   const height = Math.min(RULER_LINES * lineHeight, view.bottom - view.top)
-  const top = Math.min(Math.max(y - height / 2, view.top), view.bottom - height)
+  const top = Math.min(Math.max(at - height / 2, view.top), view.bottom - height)
   return { top, bottom: top + height }
 }
 

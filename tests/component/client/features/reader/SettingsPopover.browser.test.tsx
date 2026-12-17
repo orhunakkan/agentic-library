@@ -63,7 +63,7 @@ function Harness({
 /** What the Reader tells the settings about the reading aids it can start. */
 type ReadingAids = Pick<
   React.ComponentProps<typeof SettingsPopover>,
-  'playing' | 'twoColumns' | 'onAutoScroll' | 'onSpeedRead'
+  'playing' | 'twoColumns' | 'verticalBook' | 'onAutoScroll' | 'onSpeedRead'
 >
 
 /** The colours another device brings in, in place of the light theme's pair the settings opened with. */
@@ -1001,5 +1001,75 @@ describe('the reading settings’ text', () => {
      */
     const fonts = ['LiterataSource', 'SerifGeistAtkinson', 'HyperlegibleOpenDyslexic']
     expect(untranslatedWords(visibleText(popover.element() as HTMLElement), fonts)).toEqual([])
+  })
+})
+
+describe('SettingsPopover for a vertical book', () => {
+  /** Makes the device a touch screen, which matches no fine hovering pointer. */
+  function touchScreen() {
+    const realMatchMedia = window.matchMedia.bind(window)
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+      const list = realMatchMedia(query)
+      if (query === '(hover: hover) and (pointer: fine)') Object.defineProperty(list, 'matches', { value: false })
+      return list
+    })
+  }
+  const aids = { verticalBook: true, onAutoScroll: vi.fn(), onSpeedRead: vi.fn() }
+  const verticalText = dialog.getByRole('switch', { name: 'Vertical text' })
+  /** Without the app's CSS the switch has no width to click, so it is turned from the keyboard. */
+  const turn = async () => {
+    await verticalText.element().focus()
+    await userEvent.keyboard(' ')
+  }
+  const option = (name: string, choice: string) => group(name).getByRole('radio', { name: choice })
+
+  it('offers vertical text for such a book alone', async () => {
+    await openSettings({ aids: { ...aids, verticalBook: false } })
+    await expect.element(dialog.getByRole('switch', { name: 'Justify text' })).toBeInTheDocument()
+    await expect.element(verticalText).not.toBeInTheDocument()
+    await expect.element(dialog.getByText(/always read in pages/)).not.toBeInTheDocument()
+  })
+
+  it('turns vertical text off and on, as it says what that leaves out', async () => {
+    const update = await openSettings({ prefs: { layout: 'scroll', spread: true }, aids })
+    await expect.element(verticalText).toBeChecked()
+    const note = dialog.getByText('This book’s vertical text is always read in pages.')
+    await expect.element(note).toBeInTheDocument()
+    await expect.element(option('Reading mode', 'Pages')).toBeChecked()
+    await expect.element(option('Reading mode', 'Scroll')).toBeDisabled()
+    await expect.element(dialog.getByRole('switch', { name: 'Two columns on wide screens' })).not.toBeInTheDocument()
+    await expect.element(dialog.getByText('Vertical text keeps its own margins.')).toBeInTheDocument()
+    const autoScroll = dialog.getByRole('button', { name: 'Auto-scroll' })
+    await expect.element(autoScroll).toBeDisabled()
+    await expect.element(autoScroll).toHaveAccessibleDescription('Not with vertical text.')
+    await expect.element(dialog.getByRole('button', { name: 'Speed read' })).toBeEnabled()
+
+    await turn()
+    expect(update).toHaveBeenCalledExactlyOnceWith({ vertical: false })
+    await expect.element(note).not.toBeInTheDocument()
+    await expect.element(option('Reading mode', 'Scroll')).toBeChecked()
+    await expect.element(autoScroll).toBeEnabled()
+    await turn()
+    expect(update).toHaveBeenLastCalledWith({ vertical: true })
+  })
+
+  it('says what the ruler does beside upright lines', async () => {
+    await openSettings({ aids })
+    await expect
+      .element(dialog.getByRole('switch', { name: 'Reading ruler' }))
+      .toHaveAccessibleDescription('Dims the page on both sides of the line you read.')
+  })
+
+  it('says that the ruler doesn’t show on a touch screen', async () => {
+    touchScreen()
+    await openSettings({ aids })
+    await expect
+      .element(dialog.getByRole('switch', { name: 'Reading ruler' }))
+      .toHaveAccessibleDescription('Not with vertical text on a touch screen.')
+  })
+
+  it('has no accessibility problems', async () => {
+    await openSettings({ aids })
+    await expectNoAxeViolations(document.body)
   })
 })

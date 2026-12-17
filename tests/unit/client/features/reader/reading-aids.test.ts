@@ -24,6 +24,12 @@ describe('rulerBand', () => {
   it('fills a free band shorter than itself', () => {
     expect(rulerBand(80, 30, { top: 60, bottom: 90 })).toEqual({ top: 60, bottom: 90 })
   })
+
+  it('stands within the window’s width beside vertical lines', () => {
+    const across = { top: 0, bottom: 1280 }
+    expect(rulerBand(640, 30, across)).toEqual({ top: 616, bottom: 664 })
+    expect(rulerBand(1279, 30, across)).toEqual({ top: 1232, bottom: 1280 })
+  })
 })
 
 describe('autoScrollPace', () => {

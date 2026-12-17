@@ -686,7 +686,7 @@ export function Reader({
     overlayOpen,
   })
   useScrollAway(autoScroll.running, autoScroll.pause)
-  /** Two columns don't scroll, so auto-scroll ends when they show, as when the window widens. */
+  /** Two columns and vertical text don't scroll, so auto-scroll ends when they show, as when the window widens. */
   const { stop: stopAutoScroll } = autoScroll
   useEffect(() => {
     if (spread.layout) stopAutoScroll()
@@ -889,6 +889,7 @@ export function Reader({
       trigger={settingsButton(where)}
       playing={playing}
       twoColumns={spread.layout?.axis === 'across'}
+      verticalBook={view.book.vertical}
       onAutoScroll={() => autoScroll.start(wordsPerMinute)}
       onSpeedRead={() => openSpeedReading(where)}
     />
@@ -1114,7 +1115,13 @@ export function Reader({
             />
           )}
 
-          {prefs.ruler && <ReadingRuler band={freeBand} lineHeight={prefs.fontSize * LEADING_VALUES[prefs.leading]} />}
+          {prefs.ruler && (
+            <ReadingRuler
+              band={freeBand}
+              lineHeight={prefs.fontSize * LEADING_VALUES[prefs.leading]}
+              vertical={vertical}
+            />
+          )}
           <AutoScrollBar scroller={autoScroll} />
           <SpeedReader
             open={speedReading !== null}
@@ -1887,7 +1894,7 @@ const spreadOf = (shown: ShownSpreads, range: Range) =>
  * A page reached by turning back opens at its last spread, and any other at its first. After each move it notes the
  * first text in the spread, and after any re-layout (the window, the type, the rail or a panel) shows the spread
  * holding that text; when the re-layout ends the spreads, it scrolls the window to that text instead, and when it
- * starts them, it notes the first text below the free band's top first. A scroll of the flow it didn't make (Tab into
+ * starts them, it notes the first text wholly below the free band's top first. A scroll of the flow it didn't make (Tab into
  * a link in a hidden column, find in page) is snapped to a whole spread.
  */
 function useSpread(
@@ -1940,12 +1947,15 @@ function useSpread(
     prefs.leading,
     prefs.justify,
   ].join()
-  /** Notes the first text below the free band's top, while no spread says where the reader is. */
+  /**
+   * Notes the first text wholly below the free band's top, while no spread says where the reader is. A line the bars cover
+   * in part doesn't count: it can end the spread before, where the page would then go back a spread each time.
+   */
   const noteInView = useCallback(() => {
     const root = rootRef.current
     if (layoutRef.current || !root?.isConnected) return
     const top = bandTop()
-    anchor.current = firstTextReached(root, (box) => box.bottom > top)
+    anchor.current = firstTextReached(root, (box) => box.top >= top - 1)
   }, [])
   useLayoutEffect(() => {
     const area = readingArea.current

@@ -82,6 +82,18 @@ function sentenceOf(range: Range, root: HTMLElement, lang: string): string | nul
   return span && contextFor(page.text, span.start, span.end, lang)
 }
 
+/**
+ * Where the toolbar and the look-up card point: the whole selection, or in vertical text the last of its lines, as there
+ * the selection is often as tall as the page.
+ */
+function anchorOf(range: Range): DOMRect {
+  const end = range.endContainer
+  const element = end.nodeType === Node.ELEMENT_NODE ? (end as Element) : end.parentElement
+  const isVertical = element !== null && getComputedStyle(element).writingMode.startsWith('vertical')
+  const lines = isVertical ? [...range.getClientRects()].filter((box) => box.width > 0 && box.height > 0) : []
+  return lines.at(-1) ?? range.getBoundingClientRect()
+}
+
 function inCode(range: Range): boolean {
   const node = range.commonAncestorContainer
   const el = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement
@@ -134,7 +146,7 @@ function spotFor(
     }
   }
   const tooLong = passage !== null && codePointCount(passage.text) > MAX_PASSAGE
-  const rect = range.getBoundingClientRect()
+  const rect = anchorOf(range)
   const selectedText = selection.toString().trim()
   const kind = canLookUp && !inCode(range) ? selectionKind(selectedText) : null
   const lookup: LookupTarget | null = kind

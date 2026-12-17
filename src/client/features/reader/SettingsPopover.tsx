@@ -7,6 +7,7 @@ import { recapOffersOn, setRecapOffers } from '~/client/features/ask/recap-offer
 import { switchRoot, switchThumb } from '~/client/features/ask-voice/MicButton'
 import { cn } from '~/client/lib/cn'
 import { browserStorage } from '~/client/lib/storage-keys'
+import { useMediaQuery } from '~/client/lib/use-media-query'
 import type { Tone } from '~/shared/content/schema'
 import { intlLocale } from '~/shared/i18n/intl-locale'
 import { contrast, hexRgb, luminance } from '~/shared/lib/contrast'
@@ -47,6 +48,7 @@ import {
   WEIGHT_OPTIONS,
   weightChoices,
 } from './prefs'
+import { MOUSE_QUERY } from './ReadingRuler'
 
 interface Props {
   tone: Tone
@@ -66,6 +68,8 @@ interface Props {
   playing?: boolean
   /** Whether two columns show, which don't scroll, so auto-scroll can't start. */
   twoColumns?: boolean
+  /** Whether the book is a vertical one, which can be set vertically or not on this device. */
+  verticalBook?: boolean
   /** Starts auto-scroll; the button shows only when given. */
   onAutoScroll?: () => void
   /** Opens speed reading; the button shows only when given. */
@@ -86,10 +90,13 @@ export function SettingsPopover({
   trigger,
   playing = false,
   twoColumns = false,
+  verticalBook = false,
   onAutoScroll,
   onSpeedRead,
 }: Props) {
   const { t } = useLingui()
+  const vertical = verticalBook && prefs.vertical
+  const hasMouse = useMediaQuery(MOUSE_QUERY)
   const sizeIndex = FONT_SIZES.indexOf(prefs.fontSize as never)
   const { fontSize } = prefs
   const customColors = prefs.custom ?? DEFAULT_CUSTOM
@@ -280,12 +287,23 @@ export function SettingsPopover({
 
             <Group label={t({ message: 'Text', comment: 'The settings for how the lines of text are set' })}>
               {() => (
-                <SettingSwitch
-                  label={t`Justify text`}
-                  testId="reader-settings-justify"
-                  checked={prefs.justify}
-                  onChange={(justify) => update({ justify })}
-                />
+                <div className="flex flex-col gap-2">
+                  <SettingSwitch
+                    label={t`Justify text`}
+                    testId="reader-settings-justify"
+                    checked={prefs.justify}
+                    onChange={(justify) => update({ justify })}
+                  />
+                  {verticalBook && (
+                    <SettingSwitch
+                      label={t`Vertical text`}
+                      hint={t`In lines from top to bottom, read from right to left.`}
+                      testId="reader-settings-vertical"
+                      checked={prefs.vertical}
+                      onChange={(isVertical) => update({ vertical: isVertical })}
+                    />
+                  )}
+                </div>
               )}
             </Group>
 
@@ -308,9 +326,10 @@ export function SettingsPopover({
               value={prefs.margins}
               onChange={(margins) => update({ margins })}
               footer={
-                prefs.spread &&
-                prefs.layout === 'pages' && (
-                  <p className="mt-2 text-[12.5px] leading-snug text-r-muted">{t`Two columns keep their own margins.`}</p>
+                vertical ? (
+                  <Note>{t`Vertical text keeps its own margins.`}</Note>
+                ) : (
+                  prefs.spread && prefs.layout === 'pages' && <Note>{t`Two columns keep their own margins.`}</Note>
                 )
               }
             >
@@ -322,20 +341,25 @@ export function SettingsPopover({
               name="reader-layout"
               testId="reader-settings-mode"
               options={LAYOUTS}
-              value={prefs.layout}
+              value={vertical ? 'pages' : prefs.layout}
+              disabled={vertical ? ['scroll'] : []}
               onChange={(layout) => update({ layout })}
               columns={2}
               footer={
-                prefs.layout === 'pages' && (
-                  <div className="mt-2">
-                    <SettingSwitch
-                      label={t`Two columns on wide screens`}
-                      hint={t`When the window has room for two.`}
-                      testId="reader-settings-spread"
-                      checked={prefs.spread}
-                      onChange={(spread) => update({ spread })}
-                    />
-                  </div>
+                vertical ? (
+                  <Note>{t`This book’s vertical text is always read in pages.`}</Note>
+                ) : (
+                  prefs.layout === 'pages' && (
+                    <div className="mt-2">
+                      <SettingSwitch
+                        label={t`Two columns on wide screens`}
+                        hint={t`When the window has room for two.`}
+                        testId="reader-settings-spread"
+                        checked={prefs.spread}
+                        onChange={(spread) => update({ spread })}
+                      />
+                    </div>
+                  )
                 )
               }
             >
@@ -368,7 +392,13 @@ export function SettingsPopover({
                 <div className="flex flex-col gap-2">
                   <SettingSwitch
                     label={t`Reading ruler`}
-                    hint={t`Dims the page above and below the line you read.`}
+                    hint={
+                      !vertical
+                        ? t`Dims the page above and below the line you read.`
+                        : hasMouse
+                          ? t`Dims the page on both sides of the line you read.`
+                          : t`Not with vertical text on a touch screen.`
+                    }
                     testId="reader-settings-ruler"
                     checked={prefs.ruler}
                     onChange={(ruler) => update({ ruler })}
@@ -377,7 +407,15 @@ export function SettingsPopover({
                     <AidButton
                       label={t({ message: 'Auto-scroll', comment: 'Starts moving the page down by itself' })}
                       testId="reader-settings-auto-scroll"
-                      off={playing ? t`Pause listening first.` : twoColumns ? t`Not with two columns.` : null}
+                      off={
+                        playing
+                          ? t`Pause listening first.`
+                          : vertical
+                            ? t`Not with vertical text.`
+                            : twoColumns
+                              ? t`Not with two columns.`
+                              : null
+                      }
                       onClick={() => {
                         onOpenChange(false)
                         onAutoScroll()
@@ -791,6 +829,11 @@ function SettingSwitch({
   )
 }
 
+/** A line below a group of choices that says what doesn't follow them. */
+function Note({ children }: { children: React.ReactNode }) {
+  return <p className="mt-2 text-[12.5px] leading-snug text-r-muted">{children}</p>
+}
+
 /**
  * A reading aid that starts from the settings, as a button; while it can't start, it is disabled, with why below it.
  */
@@ -853,6 +896,7 @@ function RadioGroup<V extends string, O extends { value: V; label: string }>({
   testId,
   options,
   value,
+  disabled = [],
   onChange,
   columns = 3,
   last,
@@ -864,6 +908,8 @@ function RadioGroup<V extends string, O extends { value: V; label: string }>({
   testId: string
   options: readonly O[]
   value: V
+  /** The choices that can't be made now; the footer says why. */
+  disabled?: readonly V[]
   onChange: (value: V) => void
   columns?: 2 | 3
   last?: boolean
@@ -888,6 +934,7 @@ function RadioGroup<V extends string, O extends { value: V; label: string }>({
                 testId={`${testId}-option`}
                 value={option.value}
                 checked={value === option.value}
+                disabled={disabled.includes(option.value)}
                 onChange={() => onChange(option.value)}
               >
                 {children(option)}
@@ -906,6 +953,7 @@ function RadioTile({
   testId,
   value,
   checked,
+  disabled = false,
   onChange,
   children,
 }: {
@@ -913,16 +961,18 @@ function RadioTile({
   testId: string
   value: string
   checked: boolean
+  disabled?: boolean
   onChange: () => void
   children: React.ReactNode
 }) {
   return (
     <label
       className={cn(
-        'flex min-h-11 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 transition eink:min-h-12 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-r-accent forced-colors:has-[:focus-visible]:outline-2 forced-colors:has-[:focus-visible]:outline-[Highlight]',
+        'flex min-h-11 flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 transition eink:min-h-12 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-r-accent forced-colors:has-[:focus-visible]:outline-2 forced-colors:has-[:focus-visible]:outline-[Highlight]',
         checked
           ? 'border-r-accent bg-r-accent text-r-paper forced-colors:bg-[SelectedItem] forced-colors:text-[SelectedItemText] forced-colors:forced-color-adjust-none'
-          : 'border-r-line hover:border-r-accent/50',
+          : cn('border-r-line', !disabled && 'hover:border-r-accent/50'),
+        disabled ? 'cursor-default opacity-50' : 'cursor-pointer',
       )}
     >
       <input
@@ -931,6 +981,7 @@ function RadioTile({
         data-testid={testId}
         data-key={value}
         checked={checked}
+        disabled={disabled}
         onChange={onChange}
         className="sr-only"
       />

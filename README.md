@@ -122,10 +122,13 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   speed reading one word at a time. A book's
   pictures open full screen and zoom with a pinch, the wheel, the keys or the buttons, up to 400% or their actual
   size. Arabic, Hebrew, Persian and other right-to-left books read and turn right to left, and a book's page lets you
-  correct its language and text direction. An e-ink display setting for Boox and other e-ink tablets
+  correct its language and text direction. Japanese, Chinese and Korean books whose pages turn right to left are set in
+  vertical lines, a screen at a time, with furigana beside their words; choose “Vertical, right to left” or “Left to right”
+  on a book's page to change that, or turn off “Vertical text” in the reading settings on one device. A Japanese book
+  imported before this release must be imported again to separate its furigana from its text. An e-ink display setting for Boox and other e-ink tablets
   draws the reader black on white, with no animation and larger buttons, and stays on that device. With an account,
   your theme (with its colours), font, line spacing and column width follow you to every device; your own font, the text
-  weight, letter and word spacing and the margins stay on the one you set them on.
+  weight, letter and word spacing, the margins and the vertical text switch stay on the one you set them on.
 - **And everything around the reading**, with an account:
   - **Look up any word** in Wiktionary and Wikipedia, or have the AI translate it or explain it in context. The words
     you look up in the dictionary gather on a Words page, by book, with the sentence you met them in, and turn into
