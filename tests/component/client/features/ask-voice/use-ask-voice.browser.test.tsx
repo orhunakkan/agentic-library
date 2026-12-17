@@ -318,6 +318,55 @@ describe('useAskVoice', () => {
       expect(made[0]?.abort).toHaveBeenCalledOnce()
     })
 
+    it('holds a whole conversation: asks, hears the reader over its answer, asks again, and ends on Escape', async () => {
+      const made = stubRecognition()
+      const track = { readyState: 'live', stop: vi.fn() }
+      const getUserMedia = vi
+        .spyOn(navigator.mediaDevices, 'getUserMedia')
+        .mockResolvedValue({ getAudioTracks: () => [track] } as unknown as MediaStream)
+      const send = vi.fn()
+      const carryOn = vi.fn(() => true)
+      const aside = player.readAloud.aside as Aside
+      vi.mocked(aside.hush).mockReturnValue(carryOn)
+      const hook = mountHook(useAskVoice, options({ send }))
+      hook.current.converse()
+      await expect.poll(() => made.length).toBe(1)
+      expect(getUserMedia).toHaveBeenCalledOnce()
+      expect(made[0]?.start).toHaveBeenCalledWith(track)
+      made[0]?.onresult?.(heard('who is Darcy'))
+      made[0]?.onend?.()
+      expect(send).toHaveBeenLastCalledWith('who is Darcy', true)
+
+      const pending = { question: 'who is Darcy', quote: null, action: null, citations: [] }
+      const stop = vi.fn()
+      hook.rerender(
+        options({ send, ask: askState({ busy: true, stop, pending: { ...pending, text: 'He is proud. He' } }) }),
+      )
+      await expect.poll(() => turn(hook).phase).toBe('speaking')
+      const said = vi.mocked(aside.say).mock.calls[0]
+      expect(said?.[0]).toEqual(['He is proud.'])
+      said?.[2].onSay?.('He is proud.')
+      await expect.poll(() => made.length).toBe(2)
+      expect(made[1]?.continuous).toBe(true)
+      expect(hook.current.micOpen).toBe(true)
+      made[1]?.onresult?.(heard('he is proud why is he'))
+      await expect.poll(() => turn(hook)).toMatchObject({ phase: 'listening', heard: 'why is he' })
+      expect(stop).toHaveBeenCalledOnce()
+      expect(aside.stop).toHaveBeenCalled()
+      /** The answer stops at once, while the reader goes on talking. */
+      hook.rerender(options({ send, ask: askState({ stop }) }))
+      made[1]?.onresult?.(heard('he is proud why is he so proud'))
+      made[1]?.onend?.()
+      expect(send).toHaveBeenLastCalledWith('why is he so proud', true)
+      expect(made).toHaveLength(2)
+
+      expect(pressEscape()).toBe(true)
+      await expect.poll(() => hook.current.ended).toBe('carried-on')
+      expect(carryOn).toHaveBeenCalledOnce()
+      expect(track.stop).toHaveBeenCalledOnce()
+      expect(hook.current.micOpen).toBe(false)
+    })
+
     it('ends when the panel closes, and when the player takes the conversation over', async () => {
       const closed = await talking()
       closed.hook.rerender(options({ active: false }))

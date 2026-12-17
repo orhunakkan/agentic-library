@@ -154,6 +154,15 @@ describe('Privacy', () => {
     await expectContactAndNoBilling()
   })
 
+  it('says when a conversation with the book keeps the microphone open', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    /** Plain text in a part, with no role or name of its own to check. */
+    const voice = main.getByText(/If you ask by voice, your browser turns your speech into text/)
+    await expect.element(voice).toMatchTextContent(/In a conversation the microphone opens again after each answer/)
+    await expect.element(voice).toMatchTextContent(/until you end it, stay quiet or leave the page/)
+    await expect.element(voice).toMatchTextContent(/only when speech is recognised on your device/)
+  })
+
   it('says how long downloaded repositories stay in the browser', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
     /** Plain text in a part, with no role or name of its own to check. */

@@ -1,5 +1,64 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`the voice notices’ text > reads in English as it did before translation: a conversation answering, the microphone off 1`] = `
+[
+  "Conversation started. Press Escape to end it.",
+  "Answering. The microphone is off: press it to interrupt.",
+  "End conversation",
+  "Stop speaking",
+  "Microphone off",
+]
+`;
+
+exports[`the voice notices’ text > reads in English as it did before translation: a conversation answering, the microphone on 1`] = `
+[
+  "Conversation started. Press Escape to end it.",
+  "Answering. The microphone is on: talk to interrupt.",
+  "End conversation",
+  "Stop speaking",
+  "Microphone on",
+]
+`;
+
+exports[`the voice notices’ text > reads in English as it did before translation: a conversation ended 1`] = `
+[
+  "Conversation ended.",
+  "Conversation ended.",
+]
+`;
+
+exports[`the voice notices’ text > reads in English as it did before translation: a conversation ended after 20 questions 1`] = `
+[
+  "Conversation ended after 20 questions. Start another to go on.",
+  "Conversation ended after 20 questions. Start another to go on.",
+]
+`;
+
+exports[`the voice notices’ text > reads in English as it did before translation: a conversation ended, the book playing on 1`] = `
+[
+  "Conversation ended. Your book plays on.",
+  "Conversation ended. Your book plays on.",
+]
+`;
+
+exports[`the voice notices’ text > reads in English as it did before translation: a conversation listening 1`] = `
+[
+  "Conversation started. Press Escape to end it.",
+  "Listening. Ask something, or stay quiet to finish.",
+  "End conversation",
+  "Microphone on",
+]
+`;
+
+exports[`the voice notices’ text > reads in English as it did before translation: a conversation thinking 1`] = `
+[
+  "Conversation started. Press Escape to end it.",
+  "Thinking…",
+  "End conversation",
+  "Microphone off",
+]
+`;
+
 exports[`the voice notices’ text > reads in English as it did before translation: a question too long 1`] = `
 [
   "That was longer than a question can be (2,000 characters). Try a shorter one.",
@@ -22,6 +81,18 @@ exports[`the voice notices’ text > reads in English as it did before translati
 exports[`the voice notices’ text > reads in English as it did before translation: listening 1`] = `
 [
   "Listening…",
+]
+`;
+
+exports[`the voice notices’ text > reads in English as it did before translation: online recognition refused by Apple 1`] = `
+[
+  "Your browser won’t recognise speech here. Check that Siri or Dictation is on in your settings. If you opened Folio from your Home Screen, try it in Safari.",
+]
+`;
+
+exports[`the voice notices’ text > reads in English as it did before translation: online recognition refused by Google 1`] = `
+[
+  "Your browser won’t recognise speech here. Check its speech or privacy settings.",
 ]
 `;
 
@@ -54,6 +125,16 @@ exports[`the voice notices’ text > reads in English as it did before translati
 exports[`the voice notices’ text > reads in English as it did before translation: the note before online recognition 1`] = `
 [
   "To turn your voice into text, your browser sends what you say to Google. Folio gets only the text.",
+  "Use voice",
+  "Cancel",
+]
+`;
+
+exports[`the voice notices’ text > reads in English as it did before translation: the note before online recognition, in a conversation 1`] = `
+[
+  "Conversation started. Press Escape to end it.",
+  "To turn your voice into text, your browser sends what you say to Google. Folio gets only the text.",
+  "In a conversation, the microphone opens again after each answer.",
   "Use voice",
   "Cancel",
 ]

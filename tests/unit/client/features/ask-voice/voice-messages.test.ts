@@ -1,10 +1,16 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { describe, expect, it } from 'vitest'
 import {
+  ANSWERING_MIC_OFF,
   bookLanguageName,
+  CONVERSATION_CONSENT,
+  CONVERSATION_ENDED,
+  CONVERSATION_STARTED,
+  CONVERSATION_STATUS,
   consentText,
   downloadingText,
   ELEVENLABS_NOTE,
+  INTERRUPT_NOTE,
   LOCAL_LINE,
   languageLine,
   offerText,
@@ -36,6 +42,18 @@ describe('voiceErrorText', () => {
     ['failed', 'Speech recognition stopped. Try again.'],
   ])('%s', (code, text) => {
     expect(said(voiceErrorText(code, 'English'))).toBe(text)
+  })
+
+  it('says where to look on Apple’s devices when speech isn’t allowed', () => {
+    expect(said(voiceErrorText('service-not-allowed', 'English', 'Apple'))).toBe(
+      'Your browser won’t recognise speech here. Check that Siri or Dictation is on in your settings. If you opened Folio from your Home Screen, try it in Safari.',
+    )
+    expect(said(voiceErrorText('service-not-allowed', 'English', 'Google'))).toBe(
+      'Your browser won’t recognise speech here. Check its speech or privacy settings.',
+    )
+    expect(said(voiceErrorText('not-allowed', 'English', 'Apple'))).toContain(
+      'Allow it in your browser’s site settings',
+    )
   })
 
   it('names the book’s language', () => {
@@ -90,12 +108,34 @@ describe('the offer, the consent and the menu', () => {
   })
 })
 
+describe('a conversation', () => {
+  it('has the words the issue gives', () => {
+    expect(said(CONVERSATION_STATUS.listening)).toBe('Listening. Ask something, or stay quiet to finish.')
+    expect(said(CONVERSATION_STATUS.sending)).toBe('Thinking…')
+    expect(said(CONVERSATION_STATUS.speaking)).toBe('Answering. The microphone is on: talk to interrupt.')
+    expect(said(ANSWERING_MIC_OFF)).toBe('Answering. The microphone is off: press it to interrupt.')
+    expect(said(CONVERSATION_ENDED.ended)).toBe('Conversation ended.')
+    expect(said(CONVERSATION_ENDED['carried-on'])).toBe('Conversation ended. Your book plays on.')
+    expect(said(CONVERSATION_ENDED.limit)).toBe('Conversation ended after 20 questions. Start another to go on.')
+    expect(said(CONVERSATION_STARTED)).toBe('Conversation started. Press Escape to end it.')
+    expect(said(CONVERSATION_CONSENT)).toBe('In a conversation, the microphone opens again after each answer.')
+    expect(said(INTERRUPT_NOTE)).toBe('Turn this off if a screen reader or other sound in the room keeps interrupting.')
+  })
+})
+
 describe('in another language', () => {
   it('translates every line, leaving the book’s language and the browser’s maker as names', () => {
     const pseudo = testI18n('en-XA')
     const codes: VoiceErrorCode[] = ['no-speech', 'not-allowed', 'service-not-allowed', 'audio-capture', 'network']
     const lines = [
       ...codes.map((code) => voiceErrorText(code, 'Fŕēñćĥ')),
+      voiceErrorText('service-not-allowed', 'Fŕēñćĥ', 'Apple'),
+      CONVERSATION_CONSENT,
+      ...Object.values(CONVERSATION_STATUS),
+      ...Object.values(CONVERSATION_ENDED),
+      CONVERSATION_STARTED,
+      ANSWERING_MIC_OFF,
+      INTERRUPT_NOTE,
       ...(['unsupported', 'download-failed', 'too-long', 'voice-failed', 'failed'] as const).map((code) =>
         voiceErrorText(code, 'Fŕēñćĥ'),
       ),

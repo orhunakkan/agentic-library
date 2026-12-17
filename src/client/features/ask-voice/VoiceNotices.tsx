@@ -1,8 +1,14 @@
 import { useLingui } from '@lingui/react/macro'
-import type { ReactNode } from 'react'
+import { Mic, MicOff } from 'lucide-react'
+import { type ReactNode, useEffect, useRef } from 'react'
 import { cn } from '~/client/lib/cn'
 import type { AskVoice } from './use-ask-voice'
 import {
+  ANSWERING_MIC_OFF,
+  CONVERSATION_CONSENT,
+  CONVERSATION_ENDED,
+  CONVERSATION_STARTED,
+  CONVERSATION_STATUS,
   consentText,
   downloadingText,
   ELEVENLABS_NOTE,
@@ -23,12 +29,81 @@ function Actions({ children }: { children: ReactNode }) {
   return <div className="mt-2 flex flex-wrap gap-2">{children}</div>
 }
 
+/** Where focus goes back to once a conversation ends: its start button, or the microphone while Ask still answers. */
+function focusStart() {
+  const start = document.querySelector<HTMLButtonElement>('[data-testid="ask-conversation"]:not(:disabled)')
+  ;(start ?? document.querySelector<HTMLElement>('[data-testid="ask-voice"]'))?.focus()
+}
+
+/**
+ * While a conversation is on: what it is doing, and whether the microphone is on, in words, with End conversation. It
+ * isn't a live region, as a screen reader talking over the answer, or into the open microphone, would spoil both.
+ */
+function ConversationBar({ voice }: { voice: AskVoice }) {
+  const { t } = useLingui()
+  const end = useRef<HTMLButtonElement>(null)
+  const focused = useRef(false)
+  const status = statusOf(voice.turn)
+  useEffect(() => {
+    /** The start button went as the conversation began, taking the focus with it. */
+    const active = document.activeElement
+    if (!active || active === document.body) end.current?.focus()
+    return () => {
+      if (focused.current) requestAnimationFrame(focusStart)
+    }
+  }, [])
+  const words =
+    status === 'speaking' && !voice.micOpen ? ANSWERING_MIC_OFF : status ? CONVERSATION_STATUS[status] : null
+  const MicIcon = voice.micOpen ? Mic : MicOff
+  return (
+    <div
+      className="mb-2 flex items-center gap-2.5 rounded-xl border border-r-line bg-r-page py-2 pr-2 pl-3 text-[13.5px] leading-snug"
+      data-testid="ask-conversation-bar"
+    >
+      <MicIcon
+        className={cn('size-4 shrink-0', voice.micOpen ? 'text-r-accent' : 'text-r-muted')}
+        role="img"
+        aria-label={voice.micOpen ? t`Microphone on` : t`Microphone off`}
+      />
+      <p className="min-w-0 flex-1">{words ? t(words) : ''}</p>
+      <button
+        type="button"
+        ref={end}
+        onClick={() => voice.end('reader')}
+        onFocus={() => {
+          focused.current = true
+        }}
+        onBlur={() => {
+          focused.current = false
+        }}
+        data-testid="ask-conversation-end"
+        className={cn(secondary, 'shrink-0')}
+      >
+        {t`End conversation`}
+      </button>
+    </div>
+  )
+}
+
 export function VoiceNotices({ voice }: { voice: AskVoice }) {
   const { t } = useLingui()
   const { turn, language } = voice
-  const status = statusOf(turn)
+  const { talking } = turn
+  /** While talking the bar says what the status would, so the status stays empty. */
+  const status = talking ? null : statusOf(turn)
+  const asking = turn.phase === 'offer' || turn.phase === 'downloading' || turn.phase === 'consent'
+  const said = talking ? CONVERSATION_STARTED : voice.ended ? CONVERSATION_ENDED[voice.ended] : null
   return (
     <>
+      <p className="sr-only" role="status" data-testid="ask-conversation-status">
+        {said ? t(said) : ''}
+      </p>
+      {talking && !asking && <ConversationBar voice={voice} />}
+      {!talking && voice.ended && (
+        <p className="mb-2 text-[12.5px] text-r-muted" data-testid="ask-conversation-ended">
+          {t(CONVERSATION_ENDED[voice.ended])}
+        </p>
+      )}
       {turn.phase === 'offer' && (
         <div className={card} data-testid="ask-voice-offer">
           {turn.failed ? (
@@ -66,6 +141,7 @@ export function VoiceNotices({ voice }: { voice: AskVoice }) {
       {turn.phase === 'consent' && (
         <div className={card} data-testid="ask-voice-online-note">
           <p>{t(consentText(voice.vendor))}</p>
+          {talking && <p className="mt-1">{t(CONVERSATION_CONSENT)}</p>}
           <Actions>
             <button type="button" onClick={voice.consent} className={primary} data-testid="ask-voice-online-ok">
               {t`Use voice`}
@@ -78,7 +154,7 @@ export function VoiceNotices({ voice }: { voice: AskVoice }) {
       )}
       {turn.phase === 'error' && turn.error && (
         <p role="alert" className={card} data-testid="ask-voice-error">
-          {t(voiceErrorText(turn.error, language))}
+          {t(voiceErrorText(turn.error, language, voice.vendor))}
         </p>
       )}
       {turn.ready && (
@@ -91,14 +167,19 @@ export function VoiceNotices({ voice }: { voice: AskVoice }) {
           {t(ELEVENLABS_NOTE)}
         </p>
       )}
-      <div className={cn('flex items-center gap-2 text-[13px] text-r-muted', status && 'mb-2')}>
+      <div
+        className={cn(
+          'flex items-center gap-2 text-[13px] text-r-muted',
+          (status || turn.phase === 'speaking') && 'mb-2',
+        )}
+      >
         <p aria-live="polite" className="flex items-center gap-2" data-testid="ask-voice-status">
           {status === 'listening' && (
             <span aria-hidden className="size-2 rounded-full bg-r-accent motion-safe:animate-pulse" />
           )}
           {status ? t(STATUS[status]) : ''}
         </p>
-        {status === 'speaking' && (
+        {turn.phase === 'speaking' && (
           <button
             type="button"
             onClick={voice.stopSpeaking}

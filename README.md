@@ -13,7 +13,9 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   to the page it came from (answers link to pages with a Claude model; quizzes and flashcards do with any). It only sees the pages you’ve read, unless you ask it to
   use the whole book. Select a passage to have it explained, or ask for a recap of the story so far; after a week away
   from a book, Folio offers that recap above the page, and sends nothing until you press Recap. Ask out loud and
-  hear the answer spoken, have it quiz you or make flashcards, and save the prompts you use often. A quiz mixes multiple
+  hear the answer spoken, or talk with the book hands-free: after each short spoken answer the microphone opens again,
+  you can talk over an answer to interrupt it where speech is recognised on your device, and when you fall quiet the
+  audiobook or book being read aloud plays on. Have it quiz you or make flashcards, and save the prompts you use often. A quiz mixes multiple
   choice, blanks to fill in and a short answer in your own words, which your model marks and you can overrule. Quizzes
   keep your score for each chapter, so you can see where to look again, can quiz you again on what you missed, and can
   turn it into a study guide with links to the pages to reread. If you choose,
@@ -189,7 +191,8 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   model). ElevenLabs voices run on their own ElevenLabs key, OpenAI’s voices on their OpenAI key, and their endpoint
   can read aloud too when they give it a speech model, such as Kokoro-FastAPI’s `kokoro`. Transcribing an audiobook
   runs on their OpenAI key, or on a transcription server you set up.
-  Readers save these in the app. Asking out loud uses the browser’s own speech recognition and voices. Words and
+  Readers save these in the app. Asking out loud, and talking with a book, use the browser’s own speech recognition
+  and voices, and the reader's own model. Words and
   passages can also be translated on the device, without a key, in browsers that offer it (Chrome on desktop): the
   browser downloads a translation model once, and the text isn’t sent anywhere. Folio has no AI key of its own, and
   adds no charge.

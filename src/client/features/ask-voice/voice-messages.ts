@@ -35,8 +35,11 @@ export type Vendor = 'Google' | 'Microsoft' | 'Apple' | null
 /** The book's language, from its tag such as `fr-CA`, by name in the page's `locale`: “French” in English. */
 export const bookLanguageName = (lang: string, locale: string): string => languageName(lang, intlLocale(locale))
 
-/** Why speech wasn't turned into a question, in a notice above the question box. `language` is the book's, by name. */
-export function voiceErrorText(code: VoiceErrorCode, language: string): MessageDescriptor {
+/**
+ * Why speech wasn't turned into a question, in a notice above the question box. `language` is the book's, by name, and
+ * `vendor` the browser's maker, as Apple's devices refuse speech where Siri and Dictation are off.
+ */
+export function voiceErrorText(code: VoiceErrorCode, language: string, vendor: Vendor = null): MessageDescriptor {
   switch (code) {
     case 'no-speech':
     case 'empty':
@@ -44,7 +47,9 @@ export function voiceErrorText(code: VoiceErrorCode, language: string): MessageD
     case 'not-allowed':
       return msg`Folio can’t use the microphone. Allow it in your browser’s site settings, then try again.`
     case 'service-not-allowed':
-      return msg`Your browser won’t recognise speech here. Check its speech or privacy settings.`
+      return vendor === 'Apple'
+        ? msg`Your browser won’t recognise speech here. Check that Siri or Dictation is on in your settings. If you opened Folio from your Home Screen, try it in Safari.`
+        : msg`Your browser won’t recognise speech here. Check its speech or privacy settings.`
     case 'audio-capture':
       return msg`No microphone was found.`
     case 'network':
@@ -102,3 +107,27 @@ export const STATUS: Record<'listening' | 'sending' | 'speaking', MessageDescrip
   sending: msg`Sending your question…`,
   speaking: msg`Reading the answer…`,
 }
+
+/** What a conversation is doing, in the bar that holds End conversation. Answering says the microphone is on. */
+export const CONVERSATION_STATUS: Record<'listening' | 'sending' | 'speaking', MessageDescriptor> = {
+  listening: msg`Listening. Ask something, or stay quiet to finish.`,
+  sending: msg`Thinking…`,
+  speaking: msg`Answering. The microphone is on: talk to interrupt.`,
+}
+
+export const ANSWERING_MIC_OFF = msg`Answering. The microphone is off: press it to interrupt.`
+
+/** How the last conversation ended, shown and announced once it has. The 20 is `MAX_QUESTIONS`. */
+export const CONVERSATION_ENDED: Record<'ended' | 'carried-on' | 'limit', MessageDescriptor> = {
+  ended: msg`Conversation ended.`,
+  'carried-on': msg`Conversation ended. Your book plays on.`,
+  limit: msg`Conversation ended after 20 questions. Start another to go on.`,
+}
+
+/** The one thing a screen reader is told while a conversation is on. */
+export const CONVERSATION_STARTED = msg`Conversation started. Press Escape to end it.`
+
+/** Added to the note before online recognition, when a conversation asks. */
+export const CONVERSATION_CONSENT = msg`In a conversation, the microphone opens again after each answer.`
+
+export const INTERRUPT_NOTE = msg`Turn this off if a screen reader or other sound in the room keeps interrupting.`

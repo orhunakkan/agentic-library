@@ -1,11 +1,13 @@
 import { Popover } from '@base-ui/react/popover'
 import { Switch } from '@base-ui/react/switch'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
-import { ChevronDown, Mic, MicOff, X } from 'lucide-react'
+import { ChevronDown, Mic, MicAudioLines, MicOff, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '~/client/lib/cn'
 import type { AskVoice } from './use-ask-voice'
-import { LOCAL_LINE, languageLine, onlineLine } from './voice-messages'
+import { INTERRUPT_NOTE, LOCAL_LINE, languageLine, onlineLine } from './voice-messages'
 
 const round =
   'grid size-9 shrink-0 place-items-center rounded-full text-r-ink transition hover:bg-r-line/60 eink:hover:bg-transparent disabled:opacity-40'
@@ -16,12 +18,34 @@ export const switchRoot =
 export const switchThumb =
   'size-4.5 rounded-full bg-r-paper shadow transition-transform data-[checked]:translate-x-4 eink:bg-r-ink eink:data-[checked]:bg-r-paper'
 
-export function MicButton({ voice }: { voice: AskVoice }) {
+/** The microphone's label: what a press does now. */
+function micLabel({ phase, talking }: AskVoice['turn']): MessageDescriptor {
+  if (phase === 'listening') return msg`Stop and send`
+  if (talking && (phase === 'sending' || phase === 'speaking')) return msg`Interrupt and ask`
+  return msg`Ask by voice`
+}
+
+/** The microphone, and beside it the button that starts a conversation; `busy` while Ask answers. */
+export function MicButton({ voice, busy }: { voice: AskVoice; busy: boolean }) {
   const { t } = useLingui()
+  const { talking } = voice.turn
   const listening = voice.turn.phase === 'listening'
   return (
     <div className="flex shrink-0 items-center">
-      {listening && (
+      {voice.canConverse && !talking && (
+        <button
+          type="button"
+          onClick={voice.converse}
+          disabled={busy}
+          aria-label={t`Talk with the book`}
+          title={t`Talk with the book`}
+          data-testid="ask-conversation"
+          className={round}
+        >
+          <MicAudioLines className="size-4.5" aria-hidden />
+        </button>
+      )}
+      {listening && !talking && (
         <button
           type="button"
           onClick={voice.cancel}
@@ -37,7 +61,7 @@ export function MicButton({ voice }: { voice: AskVoice }) {
         onClick={voice.press}
         disabled={voice.turn.phase === 'downloading'}
         aria-pressed={listening}
-        aria-label={listening ? t`Stop and send` : t`Ask by voice`}
+        aria-label={t(micLabel(voice.turn))}
         data-testid="ask-voice"
         className={cn(
           round,
@@ -105,6 +129,16 @@ function VoiceMenu({ voice }: { voice: AskVoice }) {
               onChange={voice.setSpeak}
               testId="ask-voice-speak"
             />
+            {voice.mode === 'local' && (
+              <Row
+                label={t`Interrupt by talking`}
+                checked={voice.interrupt}
+                onChange={voice.setInterrupt}
+                testId="ask-voice-interrupt"
+              >
+                <p className="mt-0.5 pr-12 text-[12.5px] leading-snug text-r-muted">{t(INTERRUPT_NOTE)}</p>
+              </Row>
+            )}
             {voice.online && (
               <Row
                 label={t`Use online recognition`}

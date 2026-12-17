@@ -78,13 +78,16 @@ function StatusText({
   pending,
   failure,
   provider,
+  talking,
 }: {
   pending: AskState['pending']
   failure: AskFailure | null
   provider: AiProvider
+  /** In a spoken conversation, whose bar says it is thinking without talking over the answer. */
+  talking: boolean
 }) {
   const { t } = useLingui()
-  if (pending) return pending.text ? '' : t(waitingText(pending.action))
+  if (pending) return pending.text || talking ? '' : t(waitingText(pending.action))
   return failure ? t(failureMessage(failure.problem, undefined, failure.action, provider)) : ''
 }
 
@@ -462,7 +465,7 @@ function Thread({
         </ol>
       )}
       <p className="sr-only" role="status" data-testid="ask-status">
-        <StatusText pending={pending} failure={failure} provider={provider} />
+        <StatusText pending={pending} failure={failure} provider={provider} talking={voice?.turn.talking === true} />
       </p>
     </div>
   )
@@ -878,7 +881,7 @@ function QuestionBox({
           }}
           className="max-h-[calc(6lh+20px)] min-h-6 flex-1 resize-none bg-transparent py-1 text-[16px] leading-[1.45] text-r-ink outline-none placeholder:text-r-muted md:text-[15px]"
         />
-        {voice?.supported && <MicButton voice={voice} />}
+        {voice?.supported && <MicButton voice={voice} busy={ask.busy} />}
         {ask.busy ? (
           <button
             type="button"

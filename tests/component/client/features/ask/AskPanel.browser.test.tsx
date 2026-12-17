@@ -1987,6 +1987,15 @@ describe('AskPanel for a listener', () => {
 })
 
 describe('a spoken conversation in the panel', () => {
+  it('leaves the waiting line out of the panel’s live region, as the conversation’s bar says it', async () => {
+    await openReadyPanel({ voice: voiceAt({ phase: 'sending', talking: true }) })
+    streamNextAnswer()
+    await askByTyping('Why does history matter?')
+    await expect.element(thread.getByText('Reading the book…')).toBeVisible()
+    await expect.element(panel.getByTestId('ask-status')).toHaveTextContent('')
+    await expect.element(panel.getByText('Thinking…')).toBeVisible()
+  })
+
   it('ends when History takes the place of its controls', async () => {
     const reset = vi.fn()
     await openReadyPanel({ voice: voiceAt({ phase: 'speaking', talking: true }, { reset }) })

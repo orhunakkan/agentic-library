@@ -1812,6 +1812,14 @@ msgid "Answer:"
 msgstr "Answer:"
 
 #: src/client/features/ask-voice/voice-messages.ts
+msgid "Answering. The microphone is off: press it to interrupt."
+msgstr "Answering. The microphone is off: press it to interrupt."
+
+#: src/client/features/ask-voice/voice-messages.ts
+msgid "Answering. The microphone is on: talk to interrupt."
+msgstr "Answering. The microphone is on: talk to interrupt."
+
+#: src/client/features/ask-voice/voice-messages.ts
 msgid "Answers are read by your device’s voice. Your online voice reads only the book."
 msgstr "Answers are read by your device’s voice. Your online voice reads only the book."
 
@@ -3202,6 +3210,22 @@ msgstr "Contrast {ratio}:1. Custom colours need at least {least}:1. Choose a dar
 msgid "Contrast {ratio}:1. Custom colours need at least {least}:1. Choose a lighter text or a darker paper."
 msgstr "Contrast {ratio}:1. Custom colours need at least {least}:1. Choose a lighter text or a darker paper."
 
+#: src/client/features/ask-voice/voice-messages.ts
+msgid "Conversation ended after 20 questions. Start another to go on."
+msgstr "Conversation ended after 20 questions. Start another to go on."
+
+#: src/client/features/ask-voice/voice-messages.ts
+msgid "Conversation ended."
+msgstr "Conversation ended."
+
+#: src/client/features/ask-voice/voice-messages.ts
+msgid "Conversation ended. Your book plays on."
+msgstr "Conversation ended. Your book plays on."
+
+#: src/client/features/ask-voice/voice-messages.ts
+msgid "Conversation started. Press Escape to end it."
+msgstr "Conversation started. Press Escape to end it."
+
 #: src/client/features/ask/AskHistory.tsx
 msgid "Conversations about this book"
 msgstr "Conversations about this book"
@@ -4414,6 +4438,10 @@ msgstr "email.verified"
 #: src/client/features/admin/admin-client.ts
 msgid "Enable"
 msgstr "Enable"
+
+#: src/client/features/ask-voice/VoiceNotices.tsx
+msgid "End conversation"
+msgstr "End conversation"
 
 #: src/client/features/reader/PageNav.tsx
 #: src/client/features/reader/ScrollColumn.tsx
@@ -5834,8 +5862,8 @@ msgid "If you add GitHub repositories, Folio keeps which ones (their owner, name
 msgstr "If you add GitHub repositories, Folio keeps which ones (their owner, name and the branch or tag you named), when you added and last opened each, and which commit it shows you. It never keeps a repository’s files: they come from GitHub each time, and are held only in the server’s memory for a while."
 
 #: src/routes/privacy.tsx
-msgid "If you ask by voice, your browser turns your speech into text. In Chrome and Firefox it does that on your device when it can. Otherwise, and only after you agree, your browser’s maker (Google, Apple or Microsoft) receives the audio to do it. Folio receives only the text, as if you had typed it. Answers are read aloud by your device."
-msgstr "If you ask by voice, your browser turns your speech into text. In Chrome and Firefox it does that on your device when it can. Otherwise, and only after you agree, your browser’s maker (Google, Apple or Microsoft) receives the audio to do it. Folio receives only the text, as if you had typed it. Answers are read aloud by your device."
+msgid "If you ask by voice, your browser turns your speech into text. In Chrome and Firefox it does that on your device when it can. Otherwise, and only after you agree, your browser’s maker (Google, Apple or Microsoft) receives the audio to do it. Folio receives only the text, as if you had typed it. Answers are read aloud by your device. In a conversation the microphone opens again after each answer, until you end it, stay quiet or leave the page. It stays open while an answer is read only when speech is recognised on your device, so that you can interrupt by talking."
+msgstr "If you ask by voice, your browser turns your speech into text. In Chrome and Firefox it does that on your device when it can. Otherwise, and only after you agree, your browser’s maker (Google, Apple or Microsoft) receives the audio to do it. Folio receives only the text, as if you had typed it. Answers are read aloud by your device. In a conversation the microphone opens again after each answer, until you end it, stay quiet or leave the page. It stays open while an answer is read only when speech is recognised on your device, so that you can interrupt by talking."
 
 #: src/routes/privacy.tsx
 msgid "If you choose your own endpoint instead, they go to the address you saved, with your key if you saved one. Folio doesn’t know how that service treats them: its own terms and privacy policy say."
@@ -5951,6 +5979,10 @@ msgstr "Imported. Details to check"
 msgid "Importing needs JavaScript."
 msgstr "Importing needs JavaScript."
 
+#: src/client/features/ask-voice/voice-messages.ts
+msgid "In a conversation, the microphone opens again after each answer."
+msgstr "In a conversation, the microphone opens again after each answer."
+
 #: src/routes/privacy.tsx
 msgid "In a quiz, a blank you fill in is marked in your browser. When you press Check on a short answer, your answer, its question, the answer expected and the page the question came from go to that provider, or to your own endpoint if you use one, in the same way, on your own key. When you ask for a study guide, the questions you missed in the book, with your answers, go with the pages you’ve read."
 msgstr "In a quiz, a blank you fill in is marked in your browser. When you press Check on a short answer, your answer, its question, the answer expected and the page the question came from go to that provider, or to your own endpoint if you use one, in the same way, on your own key. When you ask for a study guide, the questions you missed in the book, with your answers, go with the pages you’ve read."
@@ -6014,6 +6046,14 @@ msgstr "Install Folio"
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Install it as an app"
 msgstr "Install it as an app"
+
+#: src/client/features/ask-voice/MicButton.tsx
+msgid "Interrupt and ask"
+msgstr "Interrupt and ask"
+
+#: src/client/features/ask-voice/MicButton.tsx
+msgid "Interrupt by talking"
+msgstr "Interrupt by talking"
 
 #: src/client/features/admin/InviteLinkPanel.tsx
 msgid "Invite link"
@@ -6427,6 +6467,10 @@ msgid "Listening"
 msgstr "Listening"
 
 #: src/client/features/ask-voice/voice-messages.ts
+msgid "Listening. Ask something, or stay quiet to finish."
+msgstr "Listening. Ask something, or stay quiet to finish."
+
+#: src/client/features/ask-voice/voice-messages.ts
 msgid "Listening…"
 msgstr "Listening…"
 
@@ -6768,6 +6812,14 @@ msgstr "Menu"
 #: src/client/features/import/BookImporter.tsx
 msgid "Merge<0> chapter {chapterNumber} into the one before</0>"
 msgstr "Merge<0> chapter {chapterNumber} into the one before</0>"
+
+#: src/client/features/ask-voice/VoiceNotices.tsx
+msgid "Microphone off"
+msgstr "Microphone off"
+
+#: src/client/features/ask-voice/VoiceNotices.tsx
+msgid "Microphone on"
+msgstr "Microphone on"
 
 #: src/client/features/player/PlayerFrames.tsx
 msgid "Minimize"
@@ -10682,6 +10734,10 @@ msgstr "Take off {name}"
 msgid "Taken off the shelf."
 msgstr "Taken off the shelf."
 
+#: src/client/features/ask-voice/MicButton.tsx
+msgid "Talk with the book"
+msgstr "Talk with the book"
+
 #: src/client/features/install/InstallButton.tsx
 msgid "Tap the Share button<0/>, then <1>Add to Home Screen</1>. Folio then opens from your Home Screen in its own window."
 msgstr "Tap the Share button<0/>, then <1>Add to Home Screen</1>. Folio then opens from your Home Screen in its own window."
@@ -11615,6 +11671,10 @@ msgstr "They are signed out everywhere and can’t sign in until you enable them
 msgid "They are signed out everywhere, their passkeys are removed and two-step sign-in is turned off. You’ll see the new password once."
 msgstr "They are signed out everywhere, their passkeys are removed and two-step sign-in is turned off. You’ll see the new password once."
 
+#: src/client/features/ask-voice/voice-messages.ts
+msgid "Thinking…"
+msgstr "Thinking…"
+
 #: src/client/features/articles/article-messages.ts
 msgid "This article has its summary already."
 msgstr "This article has its summary already."
@@ -12400,6 +12460,10 @@ msgstr "Turn on title lookup"
 #: src/client/features/account/TwoStepSection.tsx
 msgid "Turn on two-step sign-in"
 msgstr "Turn on two-step sign-in"
+
+#: src/client/features/ask-voice/voice-messages.ts
+msgid "Turn this off if a screen reader or other sound in the room keeps interrupting."
+msgstr "Turn this off if a screen reader or other sound in the room keeps interrupting."
 
 #: src/client/features/ask/suggestions.ts
 msgid "Tutor me on this chapter so far"
@@ -14010,6 +14074,10 @@ msgstr "Your browser sends what you say to your browser’s maker to turn it int
 #: src/client/features/ask-voice/voice-messages.ts
 msgid "Your browser won’t recognise speech here. Check its speech or privacy settings."
 msgstr "Your browser won’t recognise speech here. Check its speech or privacy settings."
+
+#: src/client/features/ask-voice/voice-messages.ts
+msgid "Your browser won’t recognise speech here. Check that Siri or Dictation is on in your settings. If you opened Folio from your Home Screen, try it in Safari."
+msgstr "Your browser won’t recognise speech here. Check that Siri or Dictation is on in your settings. If you opened Folio from your Home Screen, try it in Safari."
 
 #: src/routes/privacy.tsx
 msgid "Your choices and rights"

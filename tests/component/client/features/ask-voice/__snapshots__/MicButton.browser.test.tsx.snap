@@ -1,7 +1,23 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`the microphone’s text > reads in English as it did before translation: answering in a conversation 1`] = `
+[
+  "Interrupt and ask",
+  "Ask by voice settings",
+]
+`;
+
 exports[`the microphone’s text > reads in English as it did before translation: idle 1`] = `
 [
+  "Ask by voice",
+  "Ask by voice settings",
+]
+`;
+
+exports[`the microphone’s text > reads in English as it did before translation: idle, where a conversation can start 1`] = `
+[
+  "Talk with the book",
+  "Talk with the book",
   "Ask by voice",
   "Ask by voice settings",
 ]
@@ -11,11 +27,14 @@ exports[`the microphone’s text > reads in English as it did before translation
 [
   "Ask by voice",
   "Read answers aloud",
+  "Interrupt by talking",
+  "Turn this off if a screen reader or other sound in the room keeps interrupting.",
   "Recognised on this device. Nothing you say leaves it.",
   "Speech is recognised in Fŕēñćĥ, the book’s language.",
   "Ask by voice",
   "Ask by voice settings",
   "Read answers aloud",
+  "Interrupt by talking",
 ]
 `;
 
@@ -29,6 +48,24 @@ exports[`the microphone’s text > reads in English as it did before translation
   "Ask by voice",
   "Ask by voice settings",
   "Read answers aloud",
+  "Use online recognition",
+]
+`;
+
+exports[`the microphone’s text > reads in English as it did before translation: its settings, without interrupting by talking 1`] = `
+[
+  "Ask by voice",
+  "Read answers aloud",
+  "Interrupt by talking",
+  "Turn this off if a screen reader or other sound in the room keeps interrupting.",
+  "Use online recognition",
+  "Your browser sends what you say to Google to turn it into text.",
+  "Recognised on this device. Nothing you say leaves it.",
+  "Speech is recognised in Fŕēñćĥ, the book’s language.",
+  "Ask by voice",
+  "Ask by voice settings",
+  "Read answers aloud",
+  "Interrupt by talking",
   "Use online recognition",
 ]
 `;
