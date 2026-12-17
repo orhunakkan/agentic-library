@@ -12,6 +12,7 @@ import {
   ownedBook,
   ownsBook,
 } from '~/server/books/book'
+import { openCatalogueBook } from '~/server/books/catalogue'
 import { type BookRef, refFor } from '~/server/books/ref'
 import { privateContext } from '~/server/books/views'
 import { closeDb, getDb } from '~/server/db'
@@ -22,7 +23,7 @@ import { buildBookPage } from '~/shared/content/book-page'
 import { IN_BOOK_HIT_LIMIT } from '~/shared/content/book-search'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { pageWords, wordsLeft } from '~/shared/content/page-words'
-import type { AudioBook, ChapterBook } from '~/shared/content/schema'
+import type { AudioBook, ChapterBook, PagedBook } from '~/shared/content/schema'
 import { bookPages } from '~/shared/highlights/page-text'
 import { NO_DETAILS } from '~/shared/import/details'
 import { sniffImage } from '~/shared/import/image'
@@ -319,6 +320,73 @@ describe('a text book', () => {
     ] as const) {
       for (const index of [count, MAX_CHAPTERS, -1, 0.5]) expect(await book.speechChapter(index)).toBeNull()
     }
+  })
+
+  it('gives the runnable listings of one chapter across its pages, for either kind', async () => {
+    const user = await newUser()
+    const listing = (lang: string, code: string) => `<pre data-lang="${lang}">${code}</pre>`
+    const chapters = [
+      { title: 'Words', pages: ['<p>none</p>'] },
+      {
+        title: 'Plots',
+        pages: [
+          `${listing('python', 'a = 1')}<p>and</p>${listing('sql', 'select 1 &lt; 2')}`,
+          '<p>between</p>',
+          listing('python', 'print(a)'),
+        ],
+      },
+    ]
+    const slug = privateBookSlug(await importBook(user.id, chapters))
+    const own = await textBook(user.id, slug)
+    expect(await own.chapterListings(0)).toEqual([])
+    expect(await own.chapterListings(1)).toEqual([
+      { key: `/read/${slug}/plots#1`, page: 1, number: 1, lang: 'python', code: 'a = 1' },
+      { key: `/read/${slug}/plots#2`, page: 1, number: 2, lang: 'sql', code: 'select 1 < 2' },
+      { key: `/read/${slug}/plots/3#1`, page: 3, number: 1, lang: 'python', code: 'print(a)' },
+    ])
+    /** The keys are the addresses the reader's Run buttons key their listings by. */
+    const page = await own.readerPage('plots', '3')
+    expect(page?.view.canonicalPath).toBe(`/read/${slug}/plots/3`)
+    expect(page?.view.chapterIndex).toBe(1)
+
+    const meta = await catalogueBook('pride-and-prejudice')
+    if (!meta) throw new Error('no such book')
+    const content: ChapterBook = {
+      kind: 'chapter',
+      slug: meta.slug,
+      chapters: chapters.map((chapter, i) => ({ id: `ch_${i + 1}`, slug: `chapter-${i + 1}`, ...chapter })),
+    }
+    const catalogue = openCatalogueBook(meta, content)
+    expect((await catalogue.chapterListings(1))?.map((found) => [found.key, found.code])).toEqual([
+      ['/read/pride-and-prejudice/chapter-2#1', 'a = 1'],
+      ['/read/pride-and-prejudice/chapter-2#2', 'select 1 < 2'],
+      ['/read/pride-and-prejudice/chapter-2/3#1', 'print(a)'],
+    ])
+
+    const paged: PagedBook = {
+      kind: 'paged',
+      slug: meta.slug,
+      startPage: 1,
+      endPage: 1,
+      chapters: [{ id: 'ch_1', title: 'One', startPage: 1, endPage: 1, children: [] }],
+      pages: [{ pageNumber: 1, blocks: [], footnotes: [] }],
+    }
+    expect(await openCatalogueBook(meta, paged).chapterListings(0)).toEqual([])
+    expect(await openCatalogueBook(meta, paged).chapterListings(1)).toBeNull()
+  })
+
+  it('gives no listings past the last chapter or at an index no book could have, nor of another reader’s book', async () => {
+    const [owner, other] = [await newUser(), await newUser()]
+    const slug = privateBookSlug(await importBook(owner.id))
+    const own = await textBook(owner.id, slug)
+    const catalogue = await textBook(null, 'pride-and-prejudice')
+    for (const [book, count] of [
+      [catalogue, pride().chapters.length],
+      [own, 1],
+    ] as const) {
+      for (const index of [count, MAX_CHAPTERS, -1, 0.5]) expect(await book.chapterListings(index)).toBeNull()
+    }
+    expect(await openBook(db(), other.id, slug)).toBeNull()
   })
 
   it('gives a catalogue reader page, with its offline version and the audiobook the book page shows', async () => {

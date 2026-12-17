@@ -3,6 +3,7 @@ import { Play } from 'lucide-react'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { cn } from '~/client/lib/cn'
 import { isRunLang, type RunLang } from '~/shared/run-code/langs'
+import { type ChapterListing, listingKey, listingsBefore } from '~/shared/run-code/listings'
 import type { RunTarget } from './RunDialog'
 import { openLabel } from './run-messages'
 
@@ -55,7 +56,21 @@ interface Placed {
   pre: HTMLElement
 }
 
-export function RunButtons({ path, html }: { path: string; html: string }) {
+/**
+ * The Run buttons over a page's listings. `listings` fetches its chapter's in a language, for the examples above one;
+ * the first listing of the page that opens the chapter (`startsChapter`) has none above.
+ */
+export function RunButtons({
+  path,
+  html,
+  startsChapter,
+  listings: fetchListings,
+}: {
+  path: string
+  html: string
+  startsChapter: boolean
+  listings: (lang: RunLang) => Promise<readonly ChapterListing[]>
+}) {
   const run = useContext(RunCodeContext)
   const layer = useRef<HTMLDivElement>(null)
   const [placed, setPlaced] = useState<readonly Placed[]>([])
@@ -97,23 +112,21 @@ export function RunButtons({ path, html }: { path: string; html: string }) {
   if (!run) return null
   return (
     <div ref={layer} data-run-layer className="pointer-events-none absolute inset-0 select-none">
-      {placed.map((block) => (
-        <RunOpenButton
-          key={block.listingNumber}
-          lang={block.lang}
-          listingNumber={block.listingNumber}
-          tone="reader"
-          style={{ top: block.top + 6, right: block.right + 6 }}
-          onOpen={(opener) =>
-            run.open({
-              lang: block.lang,
-              code: block.pre.textContent ?? '',
-              key: `${path}#${block.listingNumber}`,
-              opener,
-            })
-          }
-        />
-      ))}
+      {placed.map(({ listingNumber, lang, top, right, pre }) => {
+        const key = listingKey(path, listingNumber)
+        const isFirst = startsChapter && listingNumber === 1
+        const above = isFirst ? undefined : async () => listingsBefore(await fetchListings(lang), key)
+        return (
+          <RunOpenButton
+            key={listingNumber}
+            lang={lang}
+            listingNumber={listingNumber}
+            tone="reader"
+            style={{ top: top + 6, right: right + 6 }}
+            onOpen={(opener) => run.open({ lang, code: pre.textContent ?? '', key, opener, above })}
+          />
+        )
+      })}
     </div>
   )
 }

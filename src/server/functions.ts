@@ -9,6 +9,8 @@ import { chapterPageHref, pagedHref } from '~/shared/content/navigation'
 import { catalogWithoutRemoved, removedShelfBooks, withoutRemoved } from '~/shared/content/removed'
 import type { SearchEntry } from '~/shared/content/search-index'
 import type { SpeechChapterData } from '~/shared/read-aloud/speech-text'
+import { isRunLang, type RunLang } from '~/shared/run-code/langs'
+import type { ChapterListing } from '~/shared/run-code/listings'
 import { readerOf } from './auth'
 import { journalSummaryState } from './book-journal/page.ts'
 import { openTextBook, type ReaderPage, type TextBook } from './books/book'
@@ -140,6 +142,18 @@ export const searchInBook = createServerFn({ method: 'GET' })
 export const getSpeechChapter = createServerFn({ method: 'GET' })
   .validator((data: { book: string; chapter: number }) => speechInput(data))
   .handler(({ data }): Promise<SpeechChapterData> => loadSpeechChapterData(data.book, data.chapter))
+
+/** A chapter's runnable listings in one language, for “Run all above, then this”, which runs those before an example. */
+export const getChapterListings = createServerFn({ method: 'GET' })
+  .validator((data: { book: string; chapter: number; lang: RunLang }) => {
+    if (!isRunLang(data.lang)) throw new Error('Invalid language')
+    return { ...speechInput(data), lang: data.lang }
+  })
+  .handler(async ({ data }): Promise<ChapterListing[]> => {
+    const listings = await (await readerTextBook(data.book)).chapterListings(data.chapter)
+    if (!listings) throw notFound()
+    return listings.filter((listing) => listing.lang === data.lang)
+  })
 
 export const getSearchIndex = createServerFn({ method: 'GET' }).handler(async (): Promise<SearchEntry[]> => {
   const [full, removed] = await Promise.all([loadCatalog(), libraryExclusionsFor(getRequest())])

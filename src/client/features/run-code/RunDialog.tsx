@@ -2,28 +2,41 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
-import { CircleAlert, type LucideIcon, Play, RefreshCw, RotateCcw, Square, TriangleAlert, X } from 'lucide-react'
+import {
+  CircleAlert,
+  ListStart,
+  type LucideIcon,
+  Play,
+  RefreshCw,
+  RotateCcw,
+  Square,
+  TriangleAlert,
+  X,
+} from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { cn } from '~/client/lib/cn'
 import type { RunLang } from '~/shared/run-code/langs'
+import type { ChapterListing } from '~/shared/run-code/listings'
 import type { RunAccess } from './run-access'
 import {
+  ABOVE_ERRORS,
+  aboveErrorText,
   COLUMNS_CUT,
   figureCutText,
   figureText,
   OUTPUT_EMPTY,
   ROWS_CUT,
+  RUN_ABOVE,
+  runText,
   SIGNED_OUT_TEXT,
   sharedText,
   shortcutText,
-  statusText,
   TYPESCRIPT_NOTE,
   titleText,
 } from './run-messages'
-import { isSessionLang } from './run-session'
+import { isSessionLang, type RunSession } from './run-session'
 import { MAX_TABLE_COLUMNS, MAX_TABLE_ROWS, type ShownEntry } from './sandbox/output'
 import { MAX_RUN_CODE, type OutputLevel } from './sandbox/protocol'
-import type { RunSession } from './use-run-session'
 import { useRunner } from './use-runner'
 
 export interface RunTarget {
@@ -31,6 +44,10 @@ export interface RunTarget {
   code: string
   key: string
   opener: HTMLElement | null
+  /** The listings in the same language before this one, in its chapter or file. Left out when it is the first one. */
+  above?: () => Promise<readonly ChapterListing[]>
+  /** The file an example is in, where one session spans several files, whose keys are alike. */
+  noteScope?: string
 }
 
 export type RunEdits = Map<string, string>
@@ -162,10 +179,13 @@ const secondaryButton =
 
 function RunPanel({ target, edits, session }: { target: RunTarget; edits: RunEdits; session: RunSession }) {
   const { t, i18n } = useLingui()
-  const { lang, code: original, key } = target
+  const { lang, code: original, key, noteScope } = target
+  /** Only Python and SQL keep what an earlier example made, so only they have a reason to run those first. */
+  const above = isSessionLang(lang) ? target.above : undefined
   const [code, setCode] = useState(() => edits.get(key) ?? original)
-  const runner = useRunner(lang, session)
+  const runner = useRunner(lang, session, { noteScope, offersAbove: above !== undefined })
   const editor = useRef<HTMLTextAreaElement>(null)
+  const runOrStop = useRef<HTMLButtonElement>(null)
   const [mac, setMac] = useState(false)
   useEffect(() => setMac(isMac()), [])
 
@@ -174,11 +194,13 @@ function RunPanel({ target, edits, session }: { target: RunTarget; edits: RunEdi
     if (next === original) edits.delete(key)
     else edits.set(key, next)
   }
-  const start = () => void runner.run(code)
-  const { status, output, error, hint, ms, busy, packages } = runner
+  const start = () => void runner.run(code, key)
+  const { status, output, error, hints, ms, busy, packages } = runner
+  const aboveErrors = runner.above?.t === 'ran' ? runner.above.errors : []
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
+    /** It scrolls when a small screen can't fit it all. The margins keep the scroll box off the focus rings. */
+    <div className="-m-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-1">
       <label htmlFor="run-editor" className="text-[13px] font-semibold text-muted">
         {t`Code`}
       </label>
@@ -206,12 +228,19 @@ function RunPanel({ target, edits, session }: { target: RunTarget; edits: RunEdi
       />
       <div className="flex flex-wrap items-center gap-2">
         {busy ? (
-          <button type="button" data-testid="run-stop" onClick={runner.stop} className={secondaryButton}>
+          <button
+            ref={runOrStop}
+            type="button"
+            data-testid="run-stop"
+            onClick={runner.stop}
+            className={secondaryButton}
+          >
             <Square className="size-4" aria-hidden />
             {t`Stop`}
           </button>
         ) : (
           <button
+            ref={runOrStop}
             type="button"
             data-testid="run-start"
             onClick={start}
@@ -223,6 +252,21 @@ function RunPanel({ target, edits, session }: { target: RunTarget; edits: RunEdi
             <kbd className="ml-1 rounded border border-current/25 px-1.5 font-sans text-[12px] font-medium opacity-80">
               {shortcutText(mac)}
             </kbd>
+          </button>
+        )}
+        {above && !busy && (
+          <button
+            type="button"
+            data-testid="run-above"
+            onClick={() => {
+              /** This button goes while it works, so the focus moves to the one that becomes Stop. */
+              runOrStop.current?.focus()
+              void runner.runAbove({ load: above, edits, code, key })
+            }}
+            className={secondaryButton}
+          >
+            <ListStart className="size-4" aria-hidden />
+            {t(RUN_ABOVE)}
           </button>
         )}
         <button
@@ -263,7 +307,10 @@ function RunPanel({ target, edits, session }: { target: RunTarget; edits: RunEdi
         data-testid="run-output"
         // biome-ignore lint/a11y/noNoninteractiveTabindex: a region that scrolls must be reachable by keyboard.
         tabIndex={0}
-        className="min-h-[calc(6lh+1.5rem)] flex-1 overflow-auto rounded-lg border border-line bg-surface p-3 font-mono text-[13px] leading-snug text-ink"
+        className={cn(
+          'min-h-[calc(6lh+1.5rem)] flex-1 overflow-auto rounded-lg border border-line bg-surface p-3 font-mono text-[13px] leading-snug text-ink',
+          output.figures > 0 && 'max-sm:min-h-[50vh]',
+        )}
       >
         {output.shown.length === 0 && status === 'idle' ? (
           <p className="font-sans text-muted">{t(OUTPUT_EMPTY)}</p>
@@ -276,13 +323,31 @@ function RunPanel({ target, edits, session }: { target: RunTarget; edits: RunEdi
       </section>
       <div className="space-y-1">
         <p role="status" data-testid="run-status" className="text-[14px] text-body">
-          {statusText({ status, lang, mac, ms, empty: output.count === 0, line: error?.line, packages }, i18n.locale)
+          {runText(
+            { status, lang, mac, ms, empty: output.count === 0, line: error?.line, packages },
+            runner.above,
+            session.place,
+            i18n.locale,
+          )
             .map((sentence) => t(sentence))
             .join(' ')}
         </p>
-        {hint && (
+        {aboveErrors.length > 0 && (
+          <ul
+            aria-label={t(ABOVE_ERRORS)}
+            data-testid="run-above-errors"
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: a region that scrolls must be reachable by keyboard.
+            tabIndex={0}
+            className="max-h-[4.5lh] overflow-auto text-[14px] text-body [overflow-wrap:anywhere]"
+          >
+            {aboveErrors.map((failed) => (
+              <li key={`${failed.page}#${failed.number}`}>{t(aboveErrorText(failed))}</li>
+            ))}
+          </ul>
+        )}
+        {hints.length > 0 && (
           <p data-testid="run-hint" className="text-[14px] text-muted">
-            {t(hint)}
+            {hints.map((hint) => t(hint)).join(' ')}
           </p>
         )}
         {isSessionLang(lang) && (

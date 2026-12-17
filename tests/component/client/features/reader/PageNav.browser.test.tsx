@@ -7,6 +7,9 @@ import { chapterFixture } from '../../../../fixtures/books'
 import { readerViewAt } from '../../../../support/client/reader-view'
 import { mountAt } from '../../../../support/client/router'
 
+/** What a page's Run buttons ask for the examples above one, which nothing here presses. */
+vi.mock('~/server/functions', () => ({ getChapterListings: vi.fn() }))
+
 const LONG_TITLE = 'The Conduct of Life, with Notes on Fate, Power, Wealth and Culture'
 
 /**

@@ -440,7 +440,8 @@ export function RepoViewer({
   const [runTarget, setRunTarget] = useState<RunTarget | null>(null)
   const runEdits = useRunEdits(`${repo.id}:${repo.commit}:${path}`)
   const runSession = useRunSession(`${repo.id}:${repo.commit}`, 'repository')
-  const runCode = useMemo(() => ({ open: setRunTarget }), [])
+  /** The session spans the repository's files, and their examples' keys are alike, so each says which file it is in. */
+  const runCode = useMemo(() => ({ open: (target: RunTarget) => setRunTarget({ ...target, noteScope: path }) }), [path])
   /** Online, with files to read: what Ask, highlights and the download all need. */
   const askable = !offline && !repo.goneAt && data.target.kind !== 'empty' && data.target.kind !== 'gone'
   const [panel, setPanel] = useState<{ tab: PanelTab; ask: RepoAskOpen } | null>(null)

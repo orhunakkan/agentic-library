@@ -1,56 +1,83 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { useLingui } from '@lingui/react'
-import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
-import { engineBase } from '~/shared/run-code/engines'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { RunLang } from '~/shared/run-code/langs'
-import { PYTHON_IMPORTS } from '~/shared/run-code/python-packages'
+import type { ChapterListing } from '~/shared/run-code/listings'
 import { hintFor, type RunStatus } from './run-messages'
-import { isSessionLang, keepsFrame } from './run-session'
+import {
+  type AboveNote,
+  type CurrentRun,
+  type Ending,
+  isSessionLang,
+  keepsFrame,
+  noteKey,
+  pendingAbove,
+  type RunSession,
+  runPending,
+  runRequest,
+  takeRun,
+} from './run-session'
 import { appendOutput, EMPTY_OUTPUT, type Output } from './sandbox/output'
 import { ENGINE_LOAD_LIMIT, parseFrameMessage, RUN_TIME_LIMIT, type RunError } from './sandbox/protocol'
 import { transpile } from './transpile'
-import { createRunFrame, type RunFrame, type RunSession } from './use-run-session'
+import { createRunFrame, type RunFrame } from './use-run-session'
 
 export interface RunnerState {
   status: RunStatus
   output: Output
   error: RunError | null
-  hint: MessageDescriptor | null
+  /** What may help after an error: a sentence or two, or none. */
+  hints: readonly MessageDescriptor[]
   ms: number
   /** The Python packages being loaded, or that failed to load. */
   packages: string[]
+  /** Where “Run all above, then this” has got to, or what it ran first; null for a run by itself. */
+  above: AboveNote | null
 }
 
-const IDLE: RunnerState = { status: 'idle', output: EMPTY_OUTPUT, error: null, hint: null, ms: 0, packages: [] }
-
-interface CurrentRun {
-  id: string
-  output: Output
-  timer?: ReturnType<typeof setTimeout>
+const IDLE: RunnerState = {
+  status: 'idle',
+  output: EMPTY_OUTPUT,
+  error: null,
+  hints: [],
+  ms: 0,
+  packages: [],
+  above: null,
 }
 
-/** Takes the run going, if there is one, out of `currentRun`, and clears its timer. */
-function takeRun(currentRun: RefObject<CurrentRun | null>): CurrentRun | null {
-  const run = currentRun.current
-  if (run?.timer) clearTimeout(run.timer)
-  currentRun.current = null
-  return run
+export interface RunnerOptions {
+  /** What tells this example's key from the same key elsewhere in its session: in a repository, its file's path. */
+  noteScope?: string
+  /** Whether the reader can run the examples above this one first. */
+  offersAbove?: boolean
+}
+
+/** What “Run all above, then this” runs: the listings `load` gives, as the reader edited them, then this example. */
+export interface RunAbove {
+  load: () => Promise<readonly ChapterListing[]>
+  edits: ReadonlyMap<string, string>
+  code: string
+  key: string
 }
 
 /**
  * Runs examples in `lang`. Python and SQL run in the session's frame for the language, so their state carries over;
  * JavaScript and TypeScript get a new frame for each run, removed when it ends.
  */
-export function useRunner(lang: RunLang, session: RunSession) {
+export function useRunner(lang: RunLang, session: RunSession, options: RunnerOptions = {}) {
   const [state, setState] = useState<RunnerState>(IDLE)
   /** The page's locale, which a hint listing Python's packages lists them in. */
   const locale = useRef('')
   locale.current = useLingui().i18n.locale
+  /** Held in a ref, as the locale is, so a new object each render doesn't start the listener again and end a run. */
+  const latestOptions = useRef(options)
+  latestOptions.current = options
   const frame = useRef<RunFrame | null>(null)
   const currentRun = useRef<CurrentRun | null>(null)
+  /** The “Run all above, then this” going through the examples above: a new object each time, and null once it ends. */
+  const goingAbove = useRef<object | null>(null)
   /** The frame whose leaving this runner listens for, and its listener, so it listens to one frame once. */
   const listening = useRef<{ frame: RunFrame; listener: () => void } | null>(null)
-  const shared = isSessionLang(lang)
 
   /** Removes the frame this runner last used: for Python and SQL, the session's, if it still is. */
   const removeFrame = useCallback(() => {
@@ -63,8 +90,10 @@ export function useRunner(lang: RunLang, session: RunSession) {
 
   const end = useCallback(
     (status: RunStatus, extra: Partial<RunnerState> = {}) => {
-      const run = takeRun(currentRun)
+      const run = takeRun(currentRun, status, extra.error)
       if (!(isSessionLang(lang) && keepsFrame(status))) removeFrame()
+      /** `runAbove` waits for an example above, and says what comes of it. */
+      if (run && !run.shows) return
       setState((s) => ({ ...s, ...extra, status, output: run?.output ?? s.output }))
     },
     [lang, removeFrame],
@@ -100,12 +129,16 @@ export function useRunner(lang: RunLang, session: RunSession) {
         case 'output':
           run.output = appendOutput(run.output, message.entries)
           if (run.output.capped) end('capped')
-          else setState((s) => ({ ...s, output: run.output }))
+          else if (run.shows) setState((s) => ({ ...s, output: run.output }))
           return
         case 'done': {
           const error = message.error ?? null
-          const hint = error ? hintFor(lang, error.message, session.place, locale.current) : null
-          end(error ? 'error' : 'done', { error, hint, ms: message.ms })
+          const { noteScope, offersAbove = false } = latestOptions.current
+          /** Those who ran the examples above already needn't be told they can. */
+          const couldRunAbove = offersAbove && run.shows?.above === null
+          const hints = error ? hintFor(lang, error.message, session.place, locale.current, couldRunAbove) : []
+          if (!error && isSessionLang(lang)) session.noteRun(lang, noteKey(noteScope, run.key), run.code)
+          end(error ? 'error' : 'done', { error, hints, ms: message.ms })
           return
         }
         case 'failed':
@@ -118,32 +151,31 @@ export function useRunner(lang: RunLang, session: RunSession) {
       window.removeEventListener('message', onMessage)
       listening.current?.frame.leftListeners.delete(listening.current.listener)
       listening.current = null
-      const run = takeRun(currentRun)
+      const wasGoing = goingAbove.current !== null
+      goingAbove.current = null
+      const run = takeRun(currentRun, 'stopped')
       /** A session's frame outlives the dialog, unless a run was going: its worker may never be free again. */
       if (run || !isSessionLang(lang)) removeFrame()
       else frame.current = null
       /** When the session changed under a run, the panel stays: it says the run stopped, as Stop would. */
-      if (run) setState((s) => ({ ...s, status: 'stopped', output: run.output }))
+      if (run?.shows) setState((s) => ({ ...s, status: 'stopped', output: run.output }))
+      else if (wasGoing) setState({ ...IDLE, status: 'stopped' })
     }
   }, [lang, session, end, removeFrame])
 
-  const run = useCallback(
-    async (code: string) => {
-      if (currentRun.current) end('stopped')
-      const id = crypto.randomUUID()
-      const started: CurrentRun = { id, output: EMPTY_OUTPUT }
-      currentRun.current = started
-      setState({ ...IDLE, status: 'running' })
-      let source = code
+  /** Sends a run to its frame. It ends through `end`, or by being taken out of `currentRun`. */
+  const send = useCallback(
+    async (started: CurrentRun) => {
+      let source = started.code
       if (lang === 'typescript') {
-        const result = await transpile(code).catch(() => null)
+        const result = await transpile(started.code).catch(() => null)
         if (currentRun.current !== started) return
         if (!result) return end('failed')
         if (!result.ok) {
           started.output = appendOutput(EMPTY_OUTPUT, [
             { t: 'line', level: 'error', text: result.error.message, indent: 0 },
           ])
-          return end('error', { error: result.error, hint: null })
+          return end('error', { error: result.error })
         }
         source = result.code
       }
@@ -163,30 +195,96 @@ export function useRunner(lang: RunLang, session: RunSession) {
       started.timer = setTimeout(() => end(isSessionLang(lang) ? 'engine_failed' : 'failed'), ENGINE_LOAD_LIMIT)
       await own.ready
       if (currentRun.current !== started || frame.current !== own) return
-      own.send({
-        kind: 'run',
-        id,
-        lang: lang === 'typescript' ? 'javascript' : lang,
-        code: source,
-        engineBase: shared ? engineBase(lang === 'python' ? 'python' : 'sqlite', window.location.origin) : '',
-        imports: lang === 'python' ? { ...PYTHON_IMPORTS } : {},
-      })
+      own.send(runRequest(started.id, lang, source, window.location.origin))
     },
-    [lang, session, shared, end, removeFrame],
+    [lang, session, end, removeFrame],
+  )
+
+  /** Runs `code`, and resolves once it ends, however it ends. */
+  const start = useCallback(
+    (code: string, key: string, shows: CurrentRun['shows']): Promise<Ending> => {
+      if (currentRun.current) end('stopped')
+      const { promise, resolve } = Promise.withResolvers<Ending>()
+      const started = { id: crypto.randomUUID(), code, key, shows, output: EMPTY_OUTPUT, settle: resolve }
+      currentRun.current = started
+      if (shows) setState({ ...IDLE, status: 'running', above: shows.above })
+      void send(started)
+      return promise
+    },
+    [end, send],
+  )
+
+  const run = useCallback(
+    async (code: string, key: string): Promise<RunStatus> => {
+      goingAbove.current = null
+      return (await start(code, key, { above: null })).status
+    },
+    [start],
+  )
+
+  /**
+   * Runs the examples above that haven't run as they are now, one after another and showing only how far it has got,
+   * and then this one. One that ends with an error doesn't stop it; one that is cut off does, and then this one
+   * doesn't run. Stop, Restart, another run and closing the dialog each end it.
+   */
+  const runAbove = useCallback(
+    async ({ load, edits, code, key }: RunAbove): Promise<void> => {
+      if (!isSessionLang(lang)) return
+      if (currentRun.current) end('stopped')
+      const own = {}
+      goingAbove.current = own
+      const ended = () => goingAbove.current !== own
+      setState({ ...IDLE, status: 'running', above: { t: 'fetching' } })
+      const listings = await load().catch(() => null)
+      if (ended()) return
+      if (!listings) {
+        goingAbove.current = null
+        setState({ ...IDLE, above: { t: 'fetch_failed' } })
+        return
+      }
+      const { noteScope } = latestOptions.current
+      const pending = pendingAbove(listings, edits, (above, its) =>
+        session.hasRun(lang, noteKey(noteScope, above), its),
+      )
+      let first: AboveNote = { t: listings.length ? 'already_ran' : 'none' }
+      if (pending.length) {
+        const outcome = await runPending(pending, {
+          run: (above, its) => start(above, its, null),
+          onProgress: (index, count) =>
+            setState((s) => ({ ...s, status: 'running', above: { t: 'running', index, count } })),
+          ended,
+        })
+        if (!outcome) return
+        first = outcome.note
+        if (outcome.status !== 'done') {
+          goingAbove.current = null
+          setState((s) => ({ ...IDLE, status: outcome.status, packages: s.packages, above: first }))
+          return
+        }
+      }
+      goingAbove.current = null
+      await start(code, key, { above: first })
+    },
+    [lang, session, end, start],
   )
 
   const stop = useCallback(() => {
-    if (currentRun.current) end('stopped')
+    /** With an example going, above or not, its ending says the rest. */
+    if (currentRun.current) return end('stopped')
+    if (!goingAbove.current) return
+    goingAbove.current = null
+    setState({ ...IDLE, status: 'stopped' })
   }, [end])
 
   /** Ends the session's frame for the language, and every variable or table in it, stopping any run. */
   const restart = useCallback(() => {
-    takeRun(currentRun)
+    goingAbove.current = null
+    takeRun(currentRun, 'restarted')
     frame.current = null
     if (isSessionLang(lang)) session.end(lang)
     setState({ ...IDLE, status: 'restarted' })
   }, [lang, session])
 
   const busy = state.status === 'running' || state.status === 'loading'
-  return { ...state, busy, run, stop, restart }
+  return { ...state, busy, run, runAbove, stop, restart }
 }

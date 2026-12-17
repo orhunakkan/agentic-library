@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { PageBody } from '~/client/features/reader/Page'
 import { buildReaderView } from '~/shared/content/reader-view'
@@ -8,6 +8,9 @@ import { renderBlocks } from '~/shared/import/render'
 import { metaFor } from '../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
 import { mountAt } from '../../../../support/client/router'
+
+/** What a page's Run buttons ask for the examples above one, which nothing here presses. */
+vi.mock('~/server/functions', () => ({ getChapterListings: vi.fn() }))
 
 /** A chapter page as the server renders an EPUB paragraph with a fraction in the middle of it. */
 const [html = ''] = paginate(

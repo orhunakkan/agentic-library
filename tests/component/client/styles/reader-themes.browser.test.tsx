@@ -15,6 +15,9 @@ import { expectNoAxeViolations } from '../../../support/client/axe'
 import { readerViewAt } from '../../../support/client/reader-view'
 import { mountAt } from '../../../support/client/router'
 
+/** What a page's Run buttons ask for the examples above one, which nothing here presses. */
+vi.mock('~/server/functions', () => ({ getChapterListings: vi.fn() }))
+
 /** The reader's page and its bar, in the frame the Reader gives them, on the second of three pages. */
 async function mountReaderPage() {
   const href = '/read/essays/history/2'

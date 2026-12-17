@@ -80,4 +80,41 @@ describe('useRunSession', () => {
     expect(python.el.isConnected).toBe(false)
     expect(vi.getTimerCount()).toBe(0)
   })
+  it('remembers the code each example last ran, for as long as its language’s frame is there', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const session = mountSession().current
+    /** With no frame there is no state to be in, so there is nothing to note. */
+    session.noteRun('python', 'a', 'x = 1')
+    expect(session.hasRun('python', 'a', 'x = 1')).toBe(false)
+
+    session.frame('python')
+    session.frame('sql')
+    session.noteRun('python', 'a', 'x = 1')
+    expect(session.hasRun('python', 'a', 'x = 1')).toBe(true)
+    expect(session.hasRun('python', 'a', 'x = 2')).toBe(false)
+    expect(session.hasRun('python', 'b', 'x = 1')).toBe(false)
+    expect(session.hasRun('sql', 'a', 'x = 1')).toBe(false)
+    session.noteRun('python', 'a', 'x = 2')
+    expect(session.hasRun('python', 'a', 'x = 1')).toBe(false)
+    expect(session.hasRun('python', 'a', 'x = 2')).toBe(true)
+
+    session.end('python')
+    session.frame('python')
+    expect(session.hasRun('python', 'a', 'x = 2')).toBe(false)
+
+    session.noteRun('python', 'a', 'x = 2')
+    vi.advanceTimersByTime(SESSION_IDLE_LIMIT)
+    expect(session.hasRun('python', 'a', 'x = 2')).toBe(false)
+  })
+
+  it('forgets what ran in a frame that has loaded another page', () => {
+    const session = mountSession().current
+    const frame = session.frame('python')
+    session.noteRun('python', 'a', 'x = 1')
+    frame.left = true
+    expect(session.hasRun('python', 'a', 'x = 1')).toBe(false)
+  })
 })

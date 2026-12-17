@@ -9,6 +9,7 @@ import type { BookPage } from '~/shared/highlights/page-text'
 import { MAX_CHAPTERS } from '~/shared/import/limits'
 import type { OfflineBook } from '~/shared/offline/book'
 import type { SpeechChapterData } from '~/shared/read-aloud/speech-text'
+import type { ChapterListing } from '~/shared/run-code/listings'
 import { isBookSlug, privateBookSlug } from '../../shared/content/book-slug.ts'
 import { audiobookAudio } from '../audiobooks/view.ts'
 import type { Db, Pool } from '../db.ts'
@@ -38,6 +39,8 @@ export interface TextBook extends OpenedBook {
   readerPage(part: string, n: string | undefined): Promise<ReaderPage | null>
   /** One chapter to read aloud, with the book as the dock shows it; null past the last chapter. */
   speechChapter(index: number): Promise<SpeechChapterData | null>
+  /** The runnable listings of one chapter, across its pages; null past the last chapter. A printed book has none. */
+  chapterListings(index: number): Promise<ChapterListing[] | null>
   search(query: string): Promise<BookSearchHit[]>
   /** The whole book to keep offline; null when it is gone. */
   offlineCopy(): Promise<OfflineBook | null>
@@ -72,10 +75,11 @@ const isChapterIndex = (index: number) => Number.isInteger(index) && index >= 0 
 
 /** What every text book does alike: refuse a chapter index no book could hold before loading anything, and search its text. */
 function asTextBook(book: BuiltTextBook): TextBook {
-  const { speechChapter } = book
+  const { speechChapter, chapterListings } = book
   return {
     ...book,
     speechChapter: async (index) => (isChapterIndex(index) ? speechChapter(index) : null),
+    chapterListings: async (index) => (isChapterIndex(index) ? chapterListings(index) : null),
     search: async (query) => searchBook(await book.content(), query, { limit: IN_BOOK_HIT_LIMIT }),
   }
 }

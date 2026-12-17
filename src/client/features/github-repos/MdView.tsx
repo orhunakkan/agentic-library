@@ -8,6 +8,7 @@ import { type RunCode, RunCodeContext, RunOpenButton } from '~/client/features/r
 import { type AlertKind, type FrontMatterField, isMdTag, type MdNode } from '~/shared/github-repos/md-node'
 import { codeText } from '~/shared/github-repos/md-text'
 import { fenceLang } from '~/shared/run-code/langs'
+import type { ChapterListing } from '~/shared/run-code/listings'
 import { CodeFence } from './CodeView'
 import { PICTURES_OFFLINE_TEXT } from './repo-messages'
 import { repoHref, repoRawHref } from './repos-client'
@@ -30,7 +31,8 @@ interface Context {
   /** Whether a repository picture can show: offline, only the ones the copy kept do, and the rest's place says so. */
   pictureShows: (path: string) => boolean
   run: RunCode | null
-  fences: { count: number }
+  /** The runnable fences drawn so far, in order. Once the file is drawn, all of them. */
+  fences: ChapterListing[]
   /** The page's i18n, for the few words drawn here that aren't the file's. */
   i18n: I18n
 }
@@ -75,7 +77,15 @@ function renderNode(node: MdNode, context: Context): ReactNode {
       const { run } = context
       const lang = run ? fenceLang(node.lang) : null
       if (!run || !lang) return <CodeFence code={node.code} lang={node.lang} />
-      const fenceNumber = ++context.fences.count
+      const { fences } = context
+      const fenceNumber = fences.length + 1
+      const code = codeText(node.code)
+      const key = `fence-${fenceNumber}`
+      fences.push({ key, page: null, number: fenceNumber, lang, code })
+      const above =
+        fenceNumber > 1
+          ? async () => fences.filter((fence) => fence.lang === lang && fence.number < fenceNumber)
+          : undefined
       return (
         <div className="relative">
           <CodeFence code={node.code} lang={node.lang} runnable />
@@ -84,7 +94,7 @@ function renderNode(node: MdNode, context: Context): ReactNode {
               lang={lang}
               listingNumber={fenceNumber}
               tone="site"
-              onOpen={(opener) => run.open({ lang, code: codeText(node.code), key: `fence-${fenceNumber}`, opener })}
+              onOpen={(opener) => run.open({ lang, code, key, opener, above })}
             />
           </span>
         </div>
@@ -215,7 +225,7 @@ export function MdView({
   return (
     <div className="repo-md">
       {frontMatter.length > 0 && <FrontMatter fields={frontMatter} />}
-      {render(nodes, { repoId, showExternal, pictureShows, run, fences: { count: 0 }, i18n })}
+      {render(nodes, { repoId, showExternal, pictureShows, run, fences: [], i18n })}
     </div>
   )
 }

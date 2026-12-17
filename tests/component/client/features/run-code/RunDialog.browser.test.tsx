@@ -1,13 +1,13 @@
 import { useState } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { RunOpenButton } from '~/client/features/run-code/RunButtons'
 import { RunDialog, type RunTarget, useRunEdits } from '~/client/features/run-code/RunDialog'
 import { hintFor, OUTPUT_EMPTY, sharedText, statusText, titleText } from '~/client/features/run-code/run-messages'
-import type { SessionPlace } from '~/client/features/run-code/run-session'
+import type { RunSession, SessionPlace } from '~/client/features/run-code/run-session'
 import { EMPTY_OUTPUT, type Output, type ShownEntry } from '~/client/features/run-code/sandbox/output'
-import type { RunSession } from '~/client/features/run-code/use-run-session'
 import type { useRunner } from '~/client/features/run-code/use-runner'
+import appCss from '~/client/styles/app.css?inline'
 import type { RunLang } from '~/shared/run-code/langs'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { type TestLocale, testI18n, untranslatedWords, visibleText } from '../../../../support/client/i18n'
@@ -20,18 +20,23 @@ type Runner = ReturnType<typeof useRunner>
 
 const runner = vi.hoisted(() => ({ current: null as unknown }))
 
-vi.mock('~/client/features/run-code/use-runner', () => ({ useRunner: () => runner.current }))
+const useRunnerStub = vi.hoisted(() => vi.fn())
+
+vi.mock('~/client/features/run-code/use-runner', () => ({ useRunner: useRunnerStub }))
+useRunnerStub.mockImplementation(() => runner.current)
 
 function stubRunner(state: Partial<Runner> = {}): Runner {
   const stub: Runner = {
     status: 'idle',
     output: EMPTY_OUTPUT,
     error: null,
-    hint: null,
+    hints: [],
     ms: 0,
     packages: [],
+    above: null,
     busy: false,
-    run: vi.fn(async () => {}),
+    run: vi.fn(async () => 'done' as const),
+    runAbove: vi.fn(async () => {}),
     stop: vi.fn(),
     restart: vi.fn(),
     ...state,
@@ -49,23 +54,32 @@ const sessionIn = (place: SessionPlace): RunSession => ({
   frame: vi.fn(),
   owns: vi.fn(),
   end: vi.fn(),
+  noteRun: vi.fn(),
+  hasRun: vi.fn(),
 })
 
 function Harness({
   onClose,
   lang = 'javascript',
   place = 'book',
+  above,
 }: {
   onClose: () => void
   lang?: RunLang
   place?: SessionPlace
+  above?: RunTarget['above']
 }) {
   const [target, setTarget] = useState<RunTarget | null>(null)
   const [session] = useState(() => sessionIn(place))
   const edits = useRunEdits('book')
   return (
     <>
-      <button type="button" onClick={(e) => setTarget({ lang, code: CODE, key: 'block-1', opener: e.currentTarget })}>
+      <button
+        type="button"
+        onClick={(e) =>
+          setTarget({ lang, code: CODE, key: 'block-1', opener: e.currentTarget, above, noteScope: 'a.md' })
+        }
+      >
         Run this example
       </button>
       <button type="button">Outside the dialog</button>
@@ -221,14 +235,14 @@ describe('RunDialog', () => {
     await expect.element(run).toHaveAccessibleName(/^Run/)
     expect(run.element().getAttribute('aria-keyshortcuts')).toMatch(/^(Control|Meta)\+Enter$/)
     await run.click()
-    expect(stub.run).toHaveBeenCalledExactlyOnceWith('console.log(2)')
+    expect(stub.run).toHaveBeenCalledExactlyOnceWith('console.log(2)', 'block-1')
   })
 
   it('runs the code with Ctrl+Enter from the editor', async () => {
     const stub = stubRunner()
     await openDialog()
     await userEvent.keyboard('{Control>}{Enter}{/Control}')
-    expect(stub.run).toHaveBeenCalledExactlyOnceWith(CODE)
+    expect(stub.run).toHaveBeenCalledExactlyOnceWith(CODE, 'block-1')
   })
 
   it('does not start a second run with Ctrl+Enter while one is running', async () => {
@@ -300,7 +314,118 @@ describe('RunDialog', () => {
   })
 })
 
-const outputOf = (...shown: ShownEntry[]): Output => ({ ...EMPTY_OUTPUT, shown, count: shown.length })
+const outputOf = (...shown: ShownEntry[]): Output => ({
+  ...EMPTY_OUTPUT,
+  shown,
+  count: shown.length,
+  figures: shown.filter((entry) => entry.t === 'figure').length,
+})
+
+describe('“Run all above, then this” in the dialog', () => {
+  const above = async () => []
+
+  async function openWith(lang: RunLang, target: RunTarget['above'], state: Partial<Runner> = {}) {
+    const stub = stubRunner(state)
+    mount(<Harness onClose={vi.fn()} lang={lang} above={target} />)
+    await opener.click()
+    const open = page.getByRole('dialog', { name: english._(titleText(lang)) })
+    await expect.element(open).toBeVisible()
+    return { stub, open, button: open.getByRole('button', { name: 'Run all above, then this' }) }
+  }
+
+  it.each(['python', 'sql'] as const)('is offered for %s with examples above', async (lang) => {
+    const { button } = await openWith(lang, above)
+    await expect.element(button).toBeVisible()
+    expect(button.element().getAttribute('data-testid')).toBe('run-above')
+    expect(useRunnerStub).toHaveBeenLastCalledWith(lang, expect.anything(), { noteScope: 'a.md', offersAbove: true })
+    await expectNoAxeViolations(document.body)
+  })
+
+  it.each([
+    ['JavaScript', 'javascript', above],
+    ['TypeScript', 'typescript', above],
+    ['a first example', 'python', undefined],
+  ] as const)('isn’t offered for %s', async (_, lang, target) => {
+    const { open, button } = await openWith(lang, target)
+    await expect.element(open.getByTestId('run-start')).toBeVisible()
+    await expect.element(button).not.toBeInTheDocument()
+    expect(useRunnerStub).toHaveBeenLastCalledWith(lang, expect.anything(), { noteScope: 'a.md', offersAbove: false })
+  })
+
+  it('runs them with the edits made and this example as it is now, and moves to the button that stops it', async () => {
+    const { stub, open, button } = await openWith('python', above)
+    await open.getByRole('textbox', { name: 'Code' }).fill('print(df)')
+    await button.click()
+    expect(stub.runAbove).toHaveBeenCalledExactlyOnceWith({
+      load: above,
+      edits: new Map([['block-1', 'print(df)']]),
+      code: 'print(df)',
+      key: 'block-1',
+    })
+    expect(stub.run).not.toHaveBeenCalled()
+    await expect.element(open.getByTestId('run-start')).toHaveFocus()
+  })
+
+  it('gives way to Stop while it works, and says where it has got to', async () => {
+    const { stub, open, button } = await openWith('python', above, {
+      status: 'running',
+      busy: true,
+      above: { t: 'running', index: 2, count: 5 },
+    })
+    await expect.element(open.getByRole('status')).toHaveTextContent('Running example 2 of 5 above…')
+    await expect.element(button).not.toBeInTheDocument()
+    await open.getByRole('button', { name: 'Stop' }).click()
+    expect(stub.stop).toHaveBeenCalledOnce()
+  })
+
+  it('lists the examples above that ended with an error', async () => {
+    const { open } = await openWith('python', above, {
+      status: 'done',
+      ms: 12,
+      output: { ...EMPTY_OUTPUT, count: 1 },
+      above: { t: 'ran', count: 5, errors: [{ page: 2, number: 3, message: 'NameError: no df' }] },
+    })
+    await expect.element(open.getByRole('status')).toHaveTextContent('Ran the 5 examples above. Finished in 12 ms.')
+    const errors = open.getByRole('list', { name: 'Errors in the examples above' })
+    await expect.element(errors.getByRole('listitem')).toHaveTextContent('Page 2, example 3: NameError: no df')
+    expect(errors.element().getAttribute('data-testid')).toBe('run-above-errors')
+    await expectNoAxeViolations(document.body)
+  })
+
+  it('scrolls on a small phone, so nothing below a figure is out of reach', async () => {
+    await page.viewport(360, 640)
+    /** The sizes are what is tested, so this test loads the app's CSS, which the others do without. */
+    const style = document.createElement('style')
+    style.textContent = appCss
+    document.head.append(style)
+    onTestFinished(() => style.remove())
+    const { open } = await openWith('python', above, {
+      status: 'done',
+      ms: 12,
+      output: outputOf({ t: 'figure', png: pngHeader(10, 10), width: 640, labels: [], number: 1 }),
+      above: {
+        t: 'ran',
+        count: 9,
+        errors: Array.from({ length: 9 }, (_, i) => ({ page: 1, number: i + 1, message: 'NameError: no df' })),
+      },
+    })
+    const region = open.getByRole('region', { name: 'Output' }).element()
+    expect(region.getBoundingClientRect().height).toBeGreaterThanOrEqual(300)
+    const last = open.getByTestId('run-shared').element()
+    last.scrollIntoView()
+    expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(640)
+    /** The dialog itself clips, so a reader could never scroll it: the panel inside has to be what moved. */
+    expect(open.element().scrollTop).toBe(0)
+  })
+
+  it('shows no list when none did', async () => {
+    const { open } = await openWith('python', above, { status: 'done', above: { t: 'ran', count: 1, errors: [] } })
+    await expect
+      .element(open.getByRole('status'))
+      .toHaveTextContent('Ran the example above. Finished in 0 ms, with no output.')
+    await expect.element(open.getByTestId('run-above-errors')).not.toBeInTheDocument()
+  })
+})
 
 describe('a figure in the output', () => {
   /** A real PNG, 80 by 40 pixels, as matplotlib would send one 40 pixels wide. */
@@ -428,7 +553,7 @@ const TEXT_STATES: [string, RunLang, SessionPlace, 'signed_in' | 'signed_out', P
     {
       status: 'error',
       error: { message: 'ReferenceError: require is not defined', line: 3 },
-      hint: hintFor('javascript', 'ReferenceError: require is not defined'),
+      hints: hintFor('javascript', 'ReferenceError: require is not defined'),
       output: MARKED_OUTPUT,
     },
   ],
@@ -437,7 +562,44 @@ const TEXT_STATES: [string, RunLang, SessionPlace, 'signed_in' | 'signed_out', P
     'python',
     'repository',
     'signed_in',
-    { status: 'error', hint: hintFor('python', 'NameError: name ʼxʼ is not defined', 'repository') },
+    { status: 'error', hints: hintFor('python', 'NameError: name ʼxʼ is not defined', 'repository') },
+  ],
+  [
+    'after running the examples above, two with errors',
+    'python',
+    'book',
+    'signed_in',
+    {
+      status: 'error',
+      error: { message: 'NameError', line: 2 },
+      hints: hintFor('python', 'NameError: name ʼxʼ is not defined'),
+      above: {
+        t: 'ran',
+        count: 5,
+        errors: [
+          { page: 2, number: 3, message: 'Ńàḿé' },
+          { page: null, number: 4, message: 'Ţýƥé' },
+        ],
+      },
+    },
+  ],
+  [
+    'stopped by a Python name error, with the examples above offered',
+    'python',
+    'book',
+    'signed_in',
+    {
+      status: 'error',
+      hints: hintFor('python', 'NameError: name ʼxʼ is not defined', 'book', 'en', true),
+      above: null,
+    },
+  ],
+  [
+    'stopped among the examples above',
+    'sql',
+    'repository',
+    'signed_in',
+    { status: 'stopped', above: { t: 'unfinished', example: { page: null, number: 3 } } },
   ],
   ['timed out in Python', 'python', 'book', 'signed_in', { status: 'timeout' }],
   ['after SQLite restarted', 'sql', 'book', 'signed_in', { status: 'restarted' }],
@@ -481,7 +643,8 @@ describe('RunDialog’s text', () => {
   async function show(locale: TestLocale, [, lang, place, access, state]: (typeof TEXT_STATES)[number]) {
     stubRunner(state)
     /** The example's code is data, accented so only the dialog's own words can be plain English. */
-    const target: RunTarget = { lang, code: 'ƥŕĩńţ(1)', key: 'block-1', opener: null }
+    const above = state.above !== undefined ? async () => [] : undefined
+    const target: RunTarget = { lang, code: 'ƥŕĩńţ(1)', key: 'block-1', opener: null, above }
     await mountAt('/read/essays/one', <OpenDialog target={target} access={access} place={place} />, { locale })
     await expect.element(page.getByTestId('run-dialog')).toBeVisible()
   }

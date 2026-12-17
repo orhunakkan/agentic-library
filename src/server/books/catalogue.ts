@@ -5,6 +5,7 @@ import { buildReaderView } from '~/shared/content/reader-view'
 import type { BookContent, BookMeta } from '~/shared/content/schema'
 import { type BookPage, bookPages } from '~/shared/highlights/page-text'
 import { speechChapter } from '~/shared/read-aloud/speech-text'
+import { chapterListings } from '~/shared/run-code/listings'
 import { catalogueVersion } from '../downloads/version.ts'
 import { loadAudio, loadCatalog } from '../repository.ts'
 import type { BuiltTextBook } from './book.ts'
@@ -63,6 +64,11 @@ export function openCatalogueBook(meta: BookMeta, loaded: BookContent): BuiltTex
     speechChapter: async (index) => {
       const chapter = speechChapter(loaded, index)
       return chapter && { book: catalogueSpeechBook(meta, loaded), chapter }
+    },
+    chapterListings: async (index) => {
+      if (loaded.kind === 'paged') return loaded.chapters[index] ? [] : null
+      const chapter = loaded.chapters[index]
+      return chapter ? chapterListings(loaded.slug, chapter) : null
     },
   }
 }

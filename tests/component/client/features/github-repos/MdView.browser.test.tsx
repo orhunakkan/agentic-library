@@ -3,7 +3,8 @@ import { page } from 'vitest/browser'
 import { MdView } from '~/client/features/github-repos/MdView'
 import { readPage } from '~/client/features/highlights/dom-text'
 import { RunCodeContext } from '~/client/features/run-code/RunButtons'
-import type { RenderedMarkdown } from '~/shared/github-repos/md-node'
+import type { RunTarget } from '~/client/features/run-code/RunDialog'
+import type { MdNode, RenderedMarkdown } from '~/shared/github-repos/md-node'
 import { mdText } from '~/shared/github-repos/md-text'
 import RENDERED from '../../../../fixtures/github/__snapshots__/rendered-markdown.json'
 import { mountAt } from '../../../../support/client/router'
@@ -56,5 +57,46 @@ describe('MdView and mdText', () => {
     expect(text).not.toContain('A repository Folio renders.')
     expect(text).not.toMatch(/^Note|Run|badge/)
     expect(text).toContain('Useful information.')
+  })
+})
+
+describe('the Run buttons of a Markdown file', () => {
+  const fence = (lang: string | null, code: string): MdNode => ({
+    t: 'code',
+    lang,
+    code: { palette: [['', '']], lines: code.split('\n').map((line) => [[line, 0, 0]]), highlighted: false },
+  })
+
+  it('give the examples above in the same language, numbered in the file, and none to the first', async () => {
+    const opened: RunTarget[] = []
+    await mountAt(
+      '/account/repos/r',
+      <RunCodeContext.Provider value={{ open: (target) => opened.push(target) }}>
+        <MdView
+          repoId="r"
+          nodes={[
+            fence('python', 'a = 1\nb = 2'),
+            fence('ruby', 'puts 1'),
+            fence('sql', 'select 1'),
+            { t: 'alert', kind: 'note', c: [fence('python', 'print(a)')] },
+            fence('python', 'print(b)'),
+          ]}
+          frontMatter={[]}
+          showExternal={false}
+          pictureShows={() => false}
+        />
+      </RunCodeContext.Provider>,
+    )
+    const buttons = page.getByTestId('run-open')
+    for (const i of [0, 1, 3]) await buttons.nth(i).click()
+    const [first, sql, last] = opened
+    expect(first).toMatchObject({ key: 'fence-1', code: 'a = 1\nb = 2' })
+    expect(first?.above).toBeUndefined()
+    expect(await sql?.above?.()).toEqual([])
+    expect(last).toMatchObject({ key: 'fence-4', code: 'print(b)' })
+    expect(await last?.above?.()).toEqual([
+      { key: 'fence-1', page: null, number: 1, lang: 'python', code: 'a = 1\nb = 2' },
+      { key: 'fence-3', page: null, number: 3, lang: 'python', code: 'print(a)' },
+    ])
   })
 })

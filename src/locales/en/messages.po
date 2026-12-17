@@ -15,6 +15,14 @@ msgstr "“{name}” will be deleted for good, with everything on its page. This
 msgid "“{title}” can mean several things on Wikipedia."
 msgstr "“{title}” can mean several things on Wikipedia."
 
+#: src/client/features/run-code/run-messages.ts
+msgid "“Run all above, then this” runs the earlier ones in this chapter."
+msgstr "“Run all above, then this” runs the earlier ones in this chapter."
+
+#: src/client/features/run-code/run-messages.ts
+msgid "“Run all above, then this” runs the earlier ones in this file."
+msgstr "“Run all above, then this” runs the earlier ones in this file."
+
 #: src/routes/account/api-keys.tsx
 msgid "(default)"
 msgstr "(default)"
@@ -123,6 +131,11 @@ msgstr "{0, plural, one {Looked up once} other {Looked up # times}}"
 #: src/client/features/book-journal/BookJournal.tsx
 msgid "{0, plural, one {Open journal (# entry)} other {Open journal (# entries)}}"
 msgstr "{0, plural, one {Open journal (# entry)} other {Open journal (# entries)}}"
+
+#. placeholder {0}: above.count
+#: src/client/features/run-code/run-messages.ts
+msgid "{0, plural, one {Ran the example above.} other {Ran the # examples above.}}"
+msgstr "{0, plural, one {Ran the example above.} other {Ran the # examples above.}}"
 
 #. placeholder {0}: usage.characters
 #: src/client/features/account/account-messages.ts
@@ -3288,6 +3301,10 @@ msgstr "Couldn’t load {list}. Check your connection and try again."
 msgid "Couldn’t load the earlier page"
 msgstr "Couldn’t load the earlier page"
 
+#: src/client/features/run-code/run-messages.ts
+msgid "Couldn’t load the examples above. Check your connection and try again."
+msgstr "Couldn’t load the examples above. Check your connection and try again."
+
 #: src/client/features/reader/ScrollColumn.tsx
 msgid "Couldn’t load the next page."
 msgstr "Couldn’t load the next page."
@@ -4393,6 +4410,10 @@ msgstr "Error"
 msgid "Error:"
 msgstr "Error:"
 
+#: src/client/features/run-code/run-messages.ts
+msgid "Errors in the examples above"
+msgstr "Errors in the examples above"
+
 #: src/client/components/CommandPalette.tsx
 msgid "Esc"
 msgstr "Esc"
@@ -4468,6 +4489,14 @@ msgstr "Everything you’ve highlighted, by book. Your highlights and notes are 
 #: src/routes/account/index.tsx
 msgid "Everything your account holds, in one JSON file: your highlights and notes, your handwritten Notes pages (as strokes), bookmarks, shelves, reading and listening places, settings, the details of your private books and audiobooks (with their chapters), your sessions and your account’s activity. Your books’ text, pictures and audio aren’t in this file: download each book as an EPUB, and each audiobook’s files, from its page."
 msgstr "Everything your account holds, in one JSON file: your highlights and notes, your handwritten Notes pages (as strokes), bookmarks, shelves, reading and listening places, settings, the details of your private books and audiobooks (with their chapters), your sessions and your account’s activity. Your books’ text, pictures and audio aren’t in this file: download each book as an EPUB, and each audiobook’s files, from its page."
+
+#: src/client/features/run-code/run-messages.ts
+msgid "Example {number} didn’t finish."
+msgstr "Example {number} didn’t finish."
+
+#: src/client/features/run-code/run-messages.ts
+msgid "Example {number}: {message}"
+msgstr "Example {number}: {message}"
 
 #: src/client/features/run-code/run-messages.ts
 msgid "Examples in this book share their variables once run. Run the example that defines this name first."
@@ -5281,6 +5310,10 @@ msgstr "Getting {engine} ready."
 #: src/client/features/run-code/run-messages.ts
 msgid "Getting Python ready. The first time downloads about 12 MB."
 msgstr "Getting Python ready. The first time downloads about 12 MB."
+
+#: src/client/features/run-code/run-messages.ts
+msgid "Getting the examples above…"
+msgstr "Getting the examples above…"
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "GitHub has no public repository at that address. It may be private, renamed or deleted."
@@ -7680,6 +7713,14 @@ msgstr "Page {number} of {total}"
 msgid "Page {page} of {pageCount}"
 msgstr "Page {page} of {pageCount}"
 
+#: src/client/features/run-code/run-messages.ts
+msgid "Page {page}, example {number} didn’t finish."
+msgstr "Page {page}, example {number} didn’t finish."
+
+#: src/client/features/run-code/run-messages.ts
+msgid "Page {page}, example {number}: {message}"
+msgstr "Page {page}, example {number}: {message}"
+
 #: src/client/features/reader/ScrollColumn.tsx
 msgid "Page {pageNumber}"
 msgstr "Page {pageNumber}"
@@ -8882,6 +8923,10 @@ msgstr "Run"
 msgid "Run {language} example"
 msgstr "Run {language} example"
 
+#: src/client/features/run-code/run-messages.ts
+msgid "Run all above, then this"
+msgstr "Run all above, then this"
+
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Run the code in a book"
 msgstr "Run the code in a book"
@@ -8897,6 +8942,10 @@ msgstr "Run the example that creates this table first. Tables stay until you res
 #: src/client/features/admin/task-text.ts
 msgid "Running"
 msgstr "Running"
+
+#: src/client/features/run-code/run-messages.ts
+msgid "Running example {index} of {count} above…"
+msgstr "Running example {index} of {count} above…"
 
 #: src/client/features/run-code/run-messages.ts
 msgid "Running…"
@@ -10712,6 +10761,10 @@ msgstr "The ebook’s sentences were looked for in the transcript again."
 msgid "The email couldn’t be sent. Try again in a few minutes."
 msgstr "The email couldn’t be sent. Try again in a few minutes."
 
+#: src/client/features/run-code/run-messages.ts
+msgid "The examples above have already run."
+msgstr "The examples above have already run."
+
 #: src/client/features/account/account-messages.ts
 msgid "The fastest and cheapest: about $0.25 for a first question on a long book, a cent after that."
 msgstr "The fastest and cheapest: about $0.25 for a first question on a long book, a cent after that."
@@ -11032,6 +11085,14 @@ msgstr "Theme"
 #: src/client/features/reader/SettingsPopover.tsx
 msgid "Theme (with its custom colours), font, line spacing and page width follow you to your other devices."
 msgstr "Theme (with its custom colours), font, line spacing and page width follow you to your other devices."
+
+#: src/client/features/run-code/run-messages.ts
+msgid "There is no {language} example above this one in this chapter."
+msgstr "There is no {language} example above this one in this chapter."
+
+#: src/client/features/run-code/run-messages.ts
+msgid "There is no {language} example above this one in this file."
+msgstr "There is no {language} example above this one in this file."
 
 #: src/client/features/read-aloud/messages.ts
 msgid "There isn’t room on this device for the Folio voice ({size} MB)."

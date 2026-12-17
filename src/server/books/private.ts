@@ -4,6 +4,7 @@ import { buildReaderView } from '~/shared/content/reader-view'
 import type { BookContent } from '~/shared/content/schema'
 import { type BookPage, bookPages } from '~/shared/highlights/page-text'
 import { chapterBookChapter } from '~/shared/read-aloud/speech-text'
+import { chapterListings } from '~/shared/run-code/listings'
 import { pairedListening } from '../audiobooks/pairing.ts'
 import type { Db } from '../db.ts'
 import { privateVersion } from '../downloads/version.ts'
@@ -64,6 +65,10 @@ export function openPrivateText(db: Db, userId: number, bookId: string, opened: 
           chapter: chapterBookChapter(opened.slug, loaded.chapter, index, loaded.chapterCount),
         }
       )
+    },
+    chapterListings: async (index) => {
+      const loaded = await loadSpeechChapter(db, userId, bookId, index)
+      return loaded && chapterListings(opened.slug, loaded.chapter)
     },
   }
 }

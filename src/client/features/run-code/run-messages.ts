@@ -3,7 +3,7 @@ import { msg, plural } from '@lingui/core/macro'
 import { intlLocale } from '~/shared/i18n/intl-locale'
 import { langLabel, type RunLang } from '~/shared/run-code/langs'
 import { PYTHON_PACKAGES } from '~/shared/run-code/python-packages'
-import { isSessionLang, type SessionPlace } from './run-session'
+import { type AboveError, type AboveNote, type ExamplePlace, isSessionLang, type SessionPlace } from './run-session'
 import { MAX_FIGURES } from './sandbox/figure'
 import { type FigureCut, RUN_TIME_LIMIT } from './sandbox/protocol'
 
@@ -141,6 +141,63 @@ export function statusText(
   }
 }
 
+/** The button that runs the examples above first, and what names the list of those that ended with an error. */
+export const RUN_ABOVE: MessageDescriptor = msg`Run all above, then this`
+export const ABOVE_ERRORS: MessageDescriptor = msg`Errors in the examples above`
+
+const unfinishedText = ({ page, number }: ExamplePlace): MessageDescriptor =>
+  page === null ? msg`Example ${number} didn’t finish.` : msg`Page ${page}, example ${number} didn’t finish.`
+
+/** An example above that ended with an error, by its place, with the error's first line. */
+export const aboveErrorText = ({ page, number, message }: AboveError): MessageDescriptor =>
+  page === null ? msg`Example ${number}: ${message}` : msg`Page ${page}, example ${number}: ${message}`
+
+/** That there is nothing above to run in the example's language. */
+function noneAboveText(lang: RunLang, place: SessionPlace): MessageDescriptor {
+  const language = langLabel(lang)
+  return place === 'book'
+    ? msg`There is no ${language} example above this one in this chapter.`
+    : msg`There is no ${language} example above this one in this file.`
+}
+
+/**
+ * The line under the output: the run's status, and, when “Run all above, then this” started it, how far that has got
+ * or what it ran first.
+ */
+export function runText(
+  facts: StatusFacts,
+  above: AboveNote | null,
+  place: SessionPlace,
+  locale = 'en',
+): MessageDescriptor[] {
+  const status = () => statusText(facts, locale)
+  switch (above?.t) {
+    case undefined:
+      return status()
+    case 'fetching':
+      return [msg`Getting the examples above…`]
+    case 'fetch_failed':
+      return [msg`Couldn’t load the examples above. Check your connection and try again.`]
+    case 'running': {
+      const { index, count } = above
+      const progress = msg`Running example ${index} of ${count} above…`
+      /** The first may wait for a download, which is worth saying, and can take a minute. */
+      return facts.status === 'loading' ? [progress, ...status()] : [progress]
+    }
+    case 'unfinished':
+      return [unfinishedText(above.example), ...status()]
+    case 'ran':
+      return [
+        msg`${plural(above.count, { one: 'Ran the example above.', other: 'Ran the # examples above.' })}`,
+        ...status(),
+      ]
+    case 'already_ran':
+      return [msg`The examples above have already run.`, ...status()]
+    case 'none':
+      return [noneAboveText(facts.lang, place), ...status()]
+  }
+}
+
 const NODE_ONLY = /\b(require|process) is not defined\b|Cannot find module/
 const NO_PAGE = /\b(document|window) is not defined\b/
 const MODULE_FAILED =
@@ -174,28 +231,39 @@ export const tableHint = (place: SessionPlace): MessageDescriptor =>
     ? msg`Run the example that creates this table first. Tables stay until you restart SQLite or leave the book.`
     : msg`Run the example that creates this table first. Tables stay until you restart SQLite or leave the repository.`
 
-/** What may help with a run that stopped on `message`, in the examples of a `place`, for a page in `locale`. */
+/** After either of the two above, when the dialog has the button that runs the earlier examples. */
+export const aboveHint = (place: SessionPlace): MessageDescriptor =>
+  place === 'book'
+    ? msg`“Run all above, then this” runs the earlier ones in this chapter.`
+    : msg`“Run all above, then this” runs the earlier ones in this file.`
+
+/**
+ * What may help with a run that stopped on `message`, in the examples of a `place`, for a page in `locale`: a sentence
+ * or two, or none. `offersAbove` is whether the reader could have run the examples above first, and didn't.
+ */
 export function hintFor(
   lang: RunLang,
   message: string,
   place: SessionPlace = 'book',
   locale = 'en',
-): MessageDescriptor | null {
+  offersAbove = false,
+): MessageDescriptor[] {
+  const needsEarlier = (hint: MessageDescriptor) => (offersAbove ? [hint, aboveHint(place)] : [hint])
   if (lang === 'javascript' || lang === 'typescript') {
-    if (NODE_ONLY.test(message)) return HINTS.node
-    if (NO_PAGE.test(message)) return HINTS.page
-    if (MODULE_FAILED.test(message)) return HINTS.module
-    if (NO_NETWORK.test(message)) return HINTS.network
-    return null
+    if (NODE_ONLY.test(message)) return [HINTS.node]
+    if (NO_PAGE.test(message)) return [HINTS.page]
+    if (MODULE_FAILED.test(message)) return [HINTS.module]
+    if (NO_NETWORK.test(message)) return [HINTS.network]
+    return []
   }
   if (lang === 'python') {
-    if (/^ModuleNotFoundError\b/.test(message)) return pythonHint(locale)
-    if (/^NameError\b/.test(message)) return nameHint(place)
-    if (/input\(\) isn[’']t available/.test(message)) return HINTS.input
-    if (NO_NETWORK.test(message)) return HINTS.network
-    return null
+    if (/^ModuleNotFoundError\b/.test(message)) return [pythonHint(locale)]
+    if (/^NameError\b/.test(message)) return needsEarlier(nameHint(place))
+    if (/input\(\) isn[’']t available/.test(message)) return [HINTS.input]
+    if (NO_NETWORK.test(message)) return [HINTS.network]
+    return []
   }
-  return /no such table/.test(message) ? tableHint(place) : null
+  return /no such table/.test(message) ? needsEarlier(tableHint(place)) : []
 }
 
 /** The run dialog's title. */

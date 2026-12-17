@@ -2,6 +2,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { AnimatePresence, motion, useReducedMotionConfig } from 'motion/react'
 import { useCallback, useRef } from 'react'
 import { RunButtons } from '~/client/features/run-code/RunButtons'
+import { getChapterListings } from '~/server/functions'
 import type { TextDirection } from '~/shared/content/direction'
 import type { ReaderView } from '~/shared/content/reader-view'
 import { PagedContent } from './PagedContent'
@@ -173,7 +174,14 @@ export function PageBody({
         <>
           {/* biome-ignore lint/security/noDangerouslySetInnerHtml: chapter HTML is sanitised at import time (scripts/ingest). */}
           <div ref={rootRef} data-highlight-root dangerouslySetInnerHTML={{ __html: view.page.html }} />
-          <RunButtons path={view.canonicalPath} html={view.page.html} />
+          <RunButtons
+            path={view.canonicalPath}
+            html={view.page.html}
+            startsChapter={view.isChapterStart}
+            listings={(lang) =>
+              getChapterListings({ data: { book: view.book.slug, chapter: view.chapterIndex, lang } })
+            }
+          />
         </>
       )}
     </>

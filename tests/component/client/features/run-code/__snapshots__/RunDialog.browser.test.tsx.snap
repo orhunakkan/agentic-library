@@ -73,6 +73,22 @@ exports[`RunDialog’s text > reads in English as it did before translation: aft
 ]
 `;
 
+exports[`RunDialog’s text > reads in English as it did before translation: after running the examples above, two with errors 1`] = `
+[
+  "Python example",
+  "Code",
+  "RunCtrl+EnterRun all above, then thisResetRestart",
+  "Ran the 5 examples above. Stopped by an error on line 2.",
+  "Page 2, example 3: Ńàḿé",
+  "Example 4: Ţýƥé",
+  "Examples in this book share their variables once run. Run the example that defines this name first.",
+  "Variables carry over between the Python examples you run in this book.",
+  "Close",
+  "Output",
+  "Errors in the examples above",
+]
+`;
+
 exports[`RunDialog’s text > reads in English as it did before translation: after something went wrong 1`] = `
 [
   "JavaScript example",
@@ -162,6 +178,18 @@ exports[`RunDialog’s text > reads in English as it did before translation: sto
 ]
 `;
 
+exports[`RunDialog’s text > reads in English as it did before translation: stopped among the examples above 1`] = `
+[
+  "SQL example",
+  "Code",
+  "RunCtrl+EnterRun all above, then thisResetRestart",
+  "Example 3 didn’t finish. Stopped. SQLite restarted, so earlier tables are gone.",
+  "Tables carry over between the SQL examples you run in this repository.",
+  "Close",
+  "Output",
+]
+`;
+
 exports[`RunDialog’s text > reads in English as it did before translation: stopped at the output’s limit 1`] = `
 [
   "JavaScript example",
@@ -181,6 +209,19 @@ exports[`RunDialog’s text > reads in English as it did before translation: sto
   "Stopped by an error.",
   "Examples in this repository share their variables once run. Run the example that defines this name first.",
   "Variables carry over between the Python examples you run in this repository.",
+  "Close",
+  "Output",
+]
+`;
+
+exports[`RunDialog’s text > reads in English as it did before translation: stopped by a Python name error, with the examples above offered 1`] = `
+[
+  "Python example",
+  "Code",
+  "RunCtrl+EnterRun all above, then thisResetRestart",
+  "Stopped by an error.",
+  "Examples in this book share their variables once run. Run the example that defines this name first. “Run all above, then this” runs the earlier ones in this chapter.",
+  "Variables carry over between the Python examples you run in this book.",
   "Close",
   "Output",
 ]
