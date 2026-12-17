@@ -294,6 +294,24 @@ describe('readStudy, a mixed quiz', () => {
     ])
   })
 
+  it('takes the bold of a label, and not the asterisks of the first answer', () => {
+    const labelled = (label: string) => `BLANK: Use ____ here.\n${label}\nWHY: It says so.`
+    const items = ['ANSWERS: **kwargs | kwargs', '**ANSWERS**: **kwargs', '**ANSWERS:** kwargs', '**ANSWERS: kwargs**']
+    const read = mixed(...items.map(labelled))
+    expect(read?.map((q) => q.kind === 'blank' && q.accepted)).toEqual([
+      ['**kwargs', 'kwargs'],
+      ['**kwargs'],
+      ['kwargs'],
+      ['kwargs'],
+    ])
+  })
+
+  it('reads no text the account couldn’t keep', () => {
+    expect(mixed(blankItem(1, { answers: '\u0000' }), quizItem(2), quizItem(3))).toBeNull()
+    const [read] = mixed(shortItem(1, { expected: 'To\u0000 help\ud83d' }), quizItem(2), quizItem(3)) ?? []
+    expect(read).toMatchObject({ expected: 'To help\ufffd' })
+  })
+
   it('cites each question from its own blocks', () => {
     const blocks: StudyBlock[] = [
       plain('BLANK: Emma lives at ____.\nANSWERS: Hartfield\nWHY: '),

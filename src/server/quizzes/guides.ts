@@ -3,6 +3,7 @@ import type { CitationLink } from '~/shared/ask/events'
 import { parseCitations } from '~/shared/ask/thread'
 import { fromStored, type PagePosition, toStored } from '~/shared/content/position'
 import { cutAtWord } from '~/shared/lib/cut-at-word'
+import { storableText } from '~/shared/lib/storable-text'
 import { onBook, onBookConflict } from '../books/book.ts'
 import type { BookRef } from '../books/ref.ts'
 import type { Db, Pool } from '../db.ts'
@@ -22,20 +23,17 @@ export interface StudyGuide {
 
 export type NewGuide = StudyGuide
 
-/** Text the database can hold: no NUL, and no half of a character that was cut in two. */
-const storable = (text: string) => text.replaceAll('\u0000', '').toWellFormed()
-
 /**
  * Keeps a book's study guide in place of the last, under the reader's row lock. It answers `'missing'`, keeping
  * nothing, when the book has no quiz results any more: they were deleted, or the book was, while it was being written.
  */
 export function saveGuide(pool: Pool, userId: number, book: BookRef, guide: NewGuide): Promise<'saved' | 'missing'> {
   const { chapter, page } = toStored(guide.position)
-  const body = cutAtWord(storable(guide.text), GUIDE_MAX)
+  const body = cutAtWord(storableText(guide.text), GUIDE_MAX)
   const citations = guide.citations.map(({ pageHref, label, citedText }) => ({
     pageHref,
-    label: storable(label),
-    citedText: storable(citedText),
+    label: storableText(label),
+    citedText: storableText(citedText),
   }))
   return pool.begin(async (tx) => {
     await tx`select 1 from users where id = ${userId} for update`

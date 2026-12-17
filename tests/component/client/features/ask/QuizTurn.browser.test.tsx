@@ -60,7 +60,7 @@ function Harness({ quiz, provider }: { quiz: ThreadQuiz; provider: AiProvider })
     live.current = next
     setThread(next)
   }, [])
-  const marks = useQuizMarks('essays', current, store)
+  const marks = useQuizMarks('essays', thread, current, store)
   const study = thread.turns[0]?.study as ThreadQuiz
   return (
     <ol>
@@ -183,9 +183,12 @@ describe('a short answer', () => {
     await expect.element(GROUP_SHORT.getByRole('button', { name: 'Save as flashcard' })).toBeVisible()
   })
 
-  it('names the reader’s own endpoint, or OpenAI', async () => {
-    await show(quizOf(short), { provider: 'compatible' })
-    await expect.element(GROUP_SHORT.getByText('Your answer is sent to your endpoint to be marked.')).toBeVisible()
+  it.each([
+    ['compatible', 'Your answer is sent to your endpoint to be marked.'],
+    ['openai', 'Your answer is sent to OpenAI to be marked.'],
+  ] as const)('names who it is sent to: %s', async (provider, text) => {
+    await show(quizOf(short), { provider })
+    await expect.element(GROUP_SHORT.getByText(text)).toBeVisible()
   })
 
   it('says why it couldn’t be marked, and is marked when tried again', async () => {

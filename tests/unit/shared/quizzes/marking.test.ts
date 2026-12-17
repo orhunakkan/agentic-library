@@ -15,6 +15,50 @@ describe('markBlank', () => {
     expect(markBlank('istanbul', ['İstanbul'])).toBe('right')
   })
 
+  it('forgives case in Turkish and German, where a letter changes with it', () => {
+    for (const [given, accepted] of [
+      ['ışık', 'Işık'],
+      ['ırmak', 'Irmak'],
+      ['ILIK', 'ılık'],
+      ['STRASSE', 'Straße'],
+      ['Strasse', 'Straße'],
+      ['ΟΔΥΣΣΕΥΣ', 'Οδυσσεύς'],
+    ] as const)
+      expect(markBlank(given, [accepted]), given).toBe('right')
+  })
+
+  it('forgives punctuation left out as well as typed as a space', () => {
+    for (const [given, accepted] of [
+      ['USA', 'U.S.A.'],
+      ['u s a', 'U.S.A.'],
+      ['email', 'e-mail'],
+      ['mothers', 'mother’s'],
+      ['1000', '1,000'],
+      ['1,000,000', '1000000'],
+    ] as const)
+      expect(markBlank(given, [accepted]), given).toBe('right')
+  })
+
+  it('keeps what punctuation says in a number', () => {
+    for (const [given, accepted] of [
+      ['-5', '5'],
+      ['5', '-5'],
+      ['35', '3.5'],
+      ['15', '1,5'],
+      ['12', '1/2'],
+      ['191418', '1914-18'],
+    ] as const)
+      expect(markBlank(given, [accepted]), given).toBe('wrong')
+    expect(markBlank('−5', ['-5'])).toBe('right')
+    expect(markBlank('1914–18', ['1914-18'])).toBe('right')
+  })
+
+  it('compares an answer with no letter or digit, such as an operator, as it was typed', () => {
+    expect(markBlank(' -> ', ['->'])).toBe('right')
+    expect(markBlank('>', ['->'])).toBe('wrong')
+    expect(markBlank('=', ['-='])).toBe('wrong')
+  })
+
   it('drops one leading article when a word follows it', () => {
     expect(markBlank('the carriage', ['carriage'])).toBe('right')
     expect(markBlank('carriage', ['A carriage'])).toBe('right')
@@ -32,7 +76,6 @@ describe('markBlank', () => {
     for (const given of ['Knighttley', 'Knightly', 'Knightlay', 'Knihgtley'])
       expect(markBlank(given, ['Knightley']), given).toBe('close')
     expect(markBlank('Knihgtly', ['Knightley'])).toBe('wrong')
-    expect(markBlank('mothers', ['mother’s'])).toBe('close')
   })
 
   it('prefers an exact answer to a close one', () => {

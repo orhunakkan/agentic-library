@@ -2,6 +2,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useToast } from '~/client/components/Toast'
 import { LocalDate } from '~/client/features/account/ui'
 import { pageLabelText } from '~/client/lib/page-label'
 import { useOnline } from '~/client/lib/use-online'
@@ -173,25 +174,24 @@ function StudyGuide({
   guide,
   write,
   onDelete,
-  onSay,
   onNavigate,
 }: {
   guide: StudyGuideView
   /** The button that writes it again, when there is something to write it from. */
   write: ReactNode
   onDelete: () => Promise<boolean>
-  onSay: (text: string) => void
   onNavigate?: () => void
 }) {
   const { t, i18n } = useLingui()
+  const toast = useToast()
   const place = guide.label === null ? null : pageLabelText(i18n, guide.label)
   const date = <LocalDate iso={guide.createdAt} />
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(plainAnswer(guide.text).replace(/\*\*(.+?)\*\*/g, '$1'))
-      onSay(t`Study guide copied.`)
+      toast(t`Study guide copied`)
     } catch {
-      onSay(t`Couldn’t copy the study guide.`)
+      toast(t`Couldn’t copy the study guide`)
     }
   }
   return (
@@ -266,21 +266,31 @@ export function QuizResults({
 }) {
   const { t } = useLingui()
   const { state, remove, removeGuide } = useQuizResults(book, position, { enabled, reloadKey })
-  const [said, setSaid] = useState('')
+  const [said, setSaid] = useState({ text: '', failed: false })
   const headingId = useId()
 
   const chapters = state?.state === 'ready' ? state.chapters : []
   const guide = state?.state === 'ready' ? state.guide : null
+  /** Emptied first, so the same failure twice is said twice. */
+  const quiet = () => setSaid({ text: '', failed: false })
   const deleteAll = async () => {
+    quiet()
     const deleted = await remove()
     if (deleted) onDeleted?.()
-    setSaid(deleted ? t`Quiz results deleted.` : t`Couldn’t delete your quiz results. Try again.`)
+    setSaid({
+      text: deleted ? t`Quiz results deleted.` : t`Couldn’t delete your quiz results. Try again.`,
+      failed: !deleted,
+    })
     return deleted
   }
   const deleteGuide = async () => {
+    quiet()
     const deleted = await removeGuide()
     if (deleted) onDeleted?.()
-    setSaid(deleted ? t`Study guide deleted.` : t`Couldn’t delete your study guide. Try again.`)
+    setSaid({
+      text: deleted ? t`Study guide deleted.` : t`Couldn’t delete your study guide. Try again.`,
+      failed: !deleted,
+    })
     return deleted
   }
   const write = onWriteGuide && chapters.some((chapter) => chapter.canFollowUp) && (
@@ -340,7 +350,7 @@ export function QuizResults({
             </ul>
           )}
           {guide ? (
-            <StudyGuide guide={guide} write={write} onDelete={deleteGuide} onSay={setSaid} onNavigate={onNavigate} />
+            <StudyGuide guide={guide} write={write} onDelete={deleteGuide} onNavigate={onNavigate} />
           ) : (
             write && <div>{write}</div>
           )}
@@ -352,8 +362,13 @@ export function QuizResults({
           />
         </section>
       )}
-      <p className="sr-only" aria-live="polite" data-testid="ask-quiz-results-status">
-        {said}
+      {/** What was deleted is seen to be gone; that it couldn't be has to be shown. */}
+      <p
+        className={said.failed ? 'mt-2 text-[12.5px] text-r-ink' : 'sr-only'}
+        aria-live="polite"
+        data-testid="ask-quiz-results-status"
+      >
+        {said.text}
       </p>
     </>
   )

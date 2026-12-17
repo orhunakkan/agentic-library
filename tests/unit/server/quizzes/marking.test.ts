@@ -106,11 +106,11 @@ describe('markShort', () => {
   })
 
   it('cuts long feedback at a word, and takes out what the account can’t keep', async () => {
-    const long = JSON.stringify({ right: false, feedback: `A\u0000 ${'word '.repeat(200)}` })
+    const long = JSON.stringify({ right: false, feedback: `A\u0000\ud83d ${'word '.repeat(200)}` })
     const mark = await markShort(claude, input(), anthropicKey(), { fetch: answering(long) })
     if ('error' in mark) throw new Error(mark.error)
     expect([...mark.feedback].length).toBeLessThanOrEqual(FEEDBACK_CHARS)
-    expect(mark.feedback).toMatch(/^A word .*word…$/)
+    expect(mark.feedback).toMatch(/^A\ufffd word .*word…$/)
   })
 
   it('answers a refusal as one, and a provider’s error by its code', async () => {

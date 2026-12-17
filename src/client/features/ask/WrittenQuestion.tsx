@@ -196,7 +196,7 @@ export function WrittenQuestion({
                   <AnswerText text={question.why} citations={question.citations} onNavigate={onNavigate} />
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-x-3">
+              <div className="flex flex-wrap items-end gap-x-3">
                 {save}
                 {given && (
                   <button

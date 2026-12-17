@@ -38,6 +38,15 @@ describe('PROBLEM_MESSAGES', () => {
   })
 })
 
+describe('a study guide with nothing to write it from', () => {
+  it('says so, rather than to try again, as when a later quiz went all right', () => {
+    const text = failureText('invalid', undefined, 'guide')
+    expect(text).toBe('There’s nothing you still miss up to this page, so there’s no study guide to write.')
+    expect(failureText('invalid', undefined, 'quiz')).toBe(PROBLEM_TEXT.invalid)
+    expect(canRetry('invalid')).toBe(false)
+  })
+})
+
 describe('problemMessage', () => {
   it('names OpenAI and GPT when the question went to OpenAI', () => {
     const problems = Object.keys(PROBLEM_TEXT) as AskProblem[]

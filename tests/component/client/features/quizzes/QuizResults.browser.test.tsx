@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
+import { ToastProvider } from '~/client/components/Toast'
 import { QuizResults } from '~/client/features/quizzes/QuizResults'
 import { citationMarker } from '~/shared/ask/events'
 import { positionOf } from '~/shared/content/reader-view'
@@ -70,16 +71,18 @@ async function showResults(
   client.listQuizResults.mockResolvedValue({ state: 'ready', chapters, guide })
   await mountAt(
     VIEW.canonicalPath,
-    <QuizResults
-      book="essays"
-      position={positionOf(VIEW)}
-      enabled
-      reloadKey={0}
-      busy={busy}
-      onFollowUp={vi.fn()}
-      onWriteGuide={onWriteGuide}
-      onDeleted={onDeleted}
-    />,
+    <ToastProvider>
+      <QuizResults
+        book="essays"
+        position={positionOf(VIEW)}
+        enabled
+        reloadKey={0}
+        busy={busy}
+        onFollowUp={vi.fn()}
+        onWriteGuide={onWriteGuide}
+        onDeleted={onDeleted}
+      />
+    </ToastProvider>,
     { locale },
   )
   await expect.element(page.getByTestId('ask-quiz-results')).toBeVisible()
@@ -102,14 +105,14 @@ beforeEach(() => {
 })
 
 describe('the study guide', () => {
-  it('can be written once something was missed up to the reader’s page, and not while Ask is busy', async () => {
+  it('can be written once something was missed up to the reader’s page', async () => {
     await showResults()
     await expect.element(guideBox).not.toBeInTheDocument()
     await page.getByRole('button', { name: 'Write a study guide' }).click()
     expect(onWriteGuide).toHaveBeenCalledTimes(1)
   })
 
-  it('can’t be written while Ask is busy, nor with nothing to follow up', async () => {
+  it('can’t be written while Ask is busy', async () => {
     await showResults('en', { busy: true })
     await expect.element(page.getByTestId('ask-guide-write')).toBeDisabled()
   })
@@ -152,10 +155,10 @@ describe('the study guide', () => {
     await openGuide()
     await guideBox.getByRole('button', { name: 'Copy' }).click()
     expect(write).toHaveBeenCalledWith('Ŕēàđ àĝàĩñ.\n\nŢĥē Ƀàĺĺ\n\nŜĥē śţàýś ĥōmē.')
-    await expect.element(status).toHaveTextContent('Study guide copied.')
+    await expect.element(page.getByTestId('toast')).toHaveTextContent('Study guide copied')
     write.mockRejectedValue(new Error('denied'))
     await guideBox.getByRole('button', { name: 'Copy' }).click()
-    await expect.element(status).toHaveTextContent('Couldn’t copy the study guide.')
+    await expect.element(page.getByTestId('toast').getByText('Couldn’t copy the study guide')).toBeVisible()
   })
 
   it('is deleted after asking, leaving the results', async () => {
@@ -181,6 +184,8 @@ describe('the study guide', () => {
     await guideBox.getByRole('button', { name: 'Delete guide' }).click()
     await guideBox.getByRole('button', { name: 'Delete', exact: true }).click()
     await expect.element(status).toHaveTextContent('Couldn’t delete your study guide. Try again.')
+    /** In sight too, as nothing else on screen says so. */
+    expect(status.element().clientHeight).toBeGreaterThan(10)
     await expect.element(guideBox.getByRole('button', { name: 'Delete guide' })).toHaveFocus()
   })
 })

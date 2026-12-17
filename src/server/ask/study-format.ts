@@ -13,6 +13,7 @@ import {
   type ShortQuestion,
 } from '~/shared/ask/events'
 import { codePointCount } from '~/shared/lib/code-point-count'
+import { storableText } from '~/shared/lib/storable-text'
 import { ACCEPTED_CHARS, EXPECTED_CHARS, POINT_CHARS } from '~/shared/quizzes/contract'
 
 export const QUIZ_COUNT = 5
@@ -72,7 +73,7 @@ type Field =
   | 'D'
 
 const LABEL =
-  /^\s*(?:\*\*)?\s*(question|answer|why|front|back|blank|answers|short|expected|points)\s*(?:\*\*)?\s*:\s*(?:\*\*)?\s*(.*)$/i
+  /^\s*(?<bold>\*\*)?\s*(?<name>question|answer|why|front|back|blank|answers|short|expected|points)\s*(?<closed>\*\*)?\s*:\s*(?<rest>.*)$/i
 const CHOICE = /^\s*(?:\*\*)?\s*([a-d])\s*(?:\*\*)?\s*[.)]\s*(?:\*\*)?\s*(.*)$/i
 const FIELDS: Record<StudyKind, readonly string[]> = {
   quiz: ['question', 'answer', 'why'],
@@ -87,17 +88,20 @@ const FIRST: Record<StudyKind, readonly Field[]> = {
 }
 
 function labelOf(line: string, kind: StudyKind): { field: Field; rest: string } | null {
-  const label = LABEL.exec(line)
+  const label = LABEL.exec(line)?.groups
   if (label) {
-    const field = (label[1] as string).toLowerCase()
-    return FIELDS[kind].includes(field) ? { field: field as Field, rest: label[2] as string } : null
+    const { bold, name = '', closed, rest = '' } = label
+    const field = name.toLowerCase()
+    /** A label's bold can close after its colon, or at the line's end; any other asterisks are the text's own. */
+    const text = bold && !closed ? rest.replace(/^\*\*\s*|\s*\*\*$/, '') : rest
+    return FIELDS[kind].includes(field) ? { field: field as Field, rest: text } : null
   }
   if (kind === 'cards') return null
   const choice = CHOICE.exec(line)
   return choice ? { field: (choice[1] as string).toUpperCase() as Field, rest: choice[2] as string } : null
 }
 
-const tidy = (text: string) => cleanModelText(text).replace(/\*\*/g, '').replace(/\s+/g, ' ').trim()
+const tidy = (text: string) => storableText(cleanModelText(text)).replace(/\*\*/g, '').replace(/\s+/g, ' ').trim()
 
 interface RawItem {
   start: number
@@ -208,15 +212,12 @@ export type MixedFields =
 /** The gap as three or more underscores, which a model may write bold or escape as Markdown does. */
 const withGap = (text: string) => text.replaceAll('\\_', '_').replace(/_{3,}/g, BLANK_GAP)
 
-/**
- * An accepted answer without the bold or backticks around it. The label's pattern has taken a bold's opening already.
- * Asterisks of its own stay, as in `**kwargs`.
- */
+/** An accepted answer without the bold or backticks around it. Asterisks of its own stay, as in `**kwargs`. */
 const tidyAnswer = (text: string) =>
-  cleanModelText(text)
+  storableText(cleanModelText(text))
     .replace(/\s+/g, ' ')
     .trim()
-    .replace(/^(?:\*\*)?(.+)\*\*$/, '$1')
+    .replace(/^\*\*(.+)\*\*$/, '$1')
     .replace(/^`+(.+?)`+$/, '$1')
 
 /** One to `max` texts of at most `chars` characters, the empty ones left out; null for none, too many or one too long. */

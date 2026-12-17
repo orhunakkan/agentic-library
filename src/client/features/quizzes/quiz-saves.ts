@@ -1,6 +1,7 @@
 import { type StudySpan, withoutMarkers } from '~/shared/ask/events'
 import type { Thread, ThreadQuiz, ThreadWritten } from '~/shared/ask/thread'
 import type { PagePosition } from '~/shared/content/position'
+import { storableText } from '~/shared/lib/storable-text'
 import { parseResultQuestions, type QuizResultQuestion, type ShortMark } from '~/shared/quizzes/contract'
 import { markBlank } from '~/shared/quizzes/marking'
 
@@ -65,8 +66,9 @@ export function writtenAt(thread: Thread, resultId: string, index: number): Thre
 }
 
 /**
- * The thread with a written question of a quiz changed, and that quiz no longer saved, so it is sent again; the same
- * thread when the question isn't there or `change` answers null, as it doesn't apply.
+ * The thread with a written question of a quiz changed, and that quiz no longer saved, so it is sent again, also when
+ * the reader has deleted its result since: a quiz they mark anew is one they want kept. The same thread when the
+ * question isn't there or `change` answers null, as it doesn't apply.
  */
 export function changeWritten(
   thread: Thread,
@@ -84,7 +86,7 @@ export function changeWritten(
 
 /** The question answered: a blank marked at once, a short answer still to be. Null for no words, or a second answer. */
 export function answerWith(question: ThreadWritten, text: string): ThreadWritten | null {
-  const given = text.replaceAll('\u0000', '').toWellFormed().trim()
+  const given = storableText(text).trim()
   if (!given || question.given !== null) return null
   if (question.kind === 'short') return { ...question, given }
   return { ...question, given, right: markBlank(given, question.accepted) !== 'wrong', markedBy: 'match' }

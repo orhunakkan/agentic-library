@@ -1,6 +1,7 @@
 import '@tanstack/react-start/server-only'
 import { type AskErrorCode, cleanModelText } from '~/shared/ask/events'
 import { cutAtWord } from '~/shared/lib/cut-at-word'
+import { storableText } from '~/shared/lib/storable-text'
 import { FEEDBACK_CHARS, type ShortMark } from '~/shared/quizzes/contract'
 import { type AiCallOptions, type AiTarget, askOnce, type Spent } from '../ai-call.ts'
 import { escapeText } from '../ask/context.ts'
@@ -52,7 +53,7 @@ export function markMessage({ question, expected, points, page, given }: MarkInp
 function readMark(text: string): ShortMark | null {
   const answer = parseStudyAnswer(text)
   if (!answer || typeof answer.right !== 'boolean' || typeof answer.feedback !== 'string') return null
-  const feedback = cleanModelText(answer.feedback).replaceAll('\u0000', '').replace(/\s+/g, ' ').trim()
+  const feedback = storableText(cleanModelText(answer.feedback)).replace(/\s+/g, ' ').trim()
   return { right: answer.right, feedback: cutAtWord(feedback, FEEDBACK_CHARS) }
 }
 

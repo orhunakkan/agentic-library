@@ -880,6 +880,27 @@ describe('useAsk keeping quiz results', () => {
     expect(resultSaves).toHaveLength(2)
   })
 
+  it('takes a mark that came while the player had the conversation once it is back', async () => {
+    const hook = mountHook(useAt, { book: BOOK, signedIn: true, active: true, position: PAGE_ONE })
+    const id = await writtenQuiz(hook, short)
+    let land = () => {}
+    fetchSpy.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          land = () => resolve(refusal(200, { right: true, feedback: 'Yes.' }))
+        }),
+    )
+    hook.current.quizMarks.check(id, 0, 'To hunt')
+    await vi.waitFor(() => expect(hook.current.quizMarks.markingOf(id, 0)).toBe('marking'))
+    const { release } = await claimThread(BOOK)
+    land()
+    await vi.waitFor(() => expect(hook.current.quizMarks.markingOf(id, 0)).toBeNull())
+    await release()
+    await vi.waitFor(() =>
+      expect(quizAt(hook, 1)).toMatchObject({ questions: [{ right: true, markedBy: 'model' }], saved: true }),
+    )
+  })
+
   it('drops a mark that comes after the reader opened another conversation', async () => {
     const hook = mountHook(useAt, { book: BOOK, signedIn: true, active: true, position: PAGE_ONE })
     const id = await writtenQuiz(hook, short)

@@ -361,7 +361,7 @@ export function useAsk(
     }
   }, [signedIn, thread, bookSlug, store, current, savedResults, online])
 
-  const quizMarks = useQuizMarks(bookSlug, current, store)
+  const quizMarks = useQuizMarks(bookSlug, thread, current, store)
 
   const stop = useCallback(() => abort.current?.abort(), [])
 

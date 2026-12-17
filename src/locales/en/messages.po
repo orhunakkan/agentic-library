@@ -3149,8 +3149,8 @@ msgid "Couldn’t copy the passage"
 msgstr "Couldn’t copy the passage"
 
 #: src/client/features/quizzes/QuizResults.tsx
-msgid "Couldn’t copy the study guide."
-msgstr "Couldn’t copy the study guide."
+msgid "Couldn’t copy the study guide"
+msgstr "Couldn’t copy the study guide"
 
 #: src/client/features/lookup/LookupCard.tsx
 msgid "Couldn’t copy the translation"
@@ -10039,8 +10039,8 @@ msgid "Strikethrough"
 msgstr "Strikethrough"
 
 #: src/client/features/quizzes/QuizResults.tsx
-msgid "Study guide copied."
-msgstr "Study guide copied."
+msgid "Study guide copied"
+msgstr "Study guide copied"
 
 #: src/client/features/quizzes/QuizResults.tsx
 msgid "Study guide deleted."
@@ -10952,6 +10952,10 @@ msgstr "There isn’t room on this device for this repository (about {size})."
 #: src/client/features/notes/NoteAi.tsx
 msgid "There’s no handwriting on this note to read yet."
 msgstr "There’s no handwriting on this note to read yet."
+
+#: src/client/features/ask/ask-problems.ts
+msgid "There’s nothing you still miss up to this page, so there’s no study guide to write."
+msgstr "There’s nothing you still miss up to this page, so there’s no study guide to write."
 
 #: src/client/features/account/TwoStepSection.tsx
 msgid "These are your new recovery codes. The old ones no longer work."

@@ -26,11 +26,12 @@ function markerOn(...questions: ThreadWritten[]) {
       },
     ],
   }
+  let frozen = false
   const said: (Marking | null)[] = []
   const marker = quizMarker('emma', {
     current: () => thread,
     store: (next) => {
-      thread = next
+      if (!frozen) thread = next
     },
     onMarking: (_key, marking) => said.push(marking),
   })
@@ -38,10 +39,17 @@ function markerOn(...questions: ThreadWritten[]) {
     const study = thread.turns[0]?.study
     return study?.kind === 'quiz' ? study.questions[index] : undefined
   }
-  return { marker, said, question, leave: () => store({ ...thread, turns: [] }) }
-  function store(next: Thread) {
-    thread = next
+  const leave = () => {
+    thread = { ...thread, turns: [] }
   }
+  /** Lets nothing be stored until the answer is called, as after the conversation is handed over. */
+  const freeze = () => {
+    frozen = true
+    return () => {
+      frozen = false
+    }
+  }
+  return { marker, said, question, leave, freeze }
 }
 
 const MARK: MarkResult & { ok: true } = { ok: true, value: { right: true, feedback: 'Yes.' } }
@@ -108,6 +116,23 @@ describe('quizMarker', () => {
     expect(said).toEqual([null])
     marker.dontKnow(ID, 1)
     expect(question(1)).toMatchObject({ given: '', right: false, markedBy: 'reader' })
+  })
+
+  it('holds a mark that can’t be stored, as while the player has the conversation, until it can', async () => {
+    answer(200, MARK.value)
+    const { marker, said, question, freeze } = markerOn(short)
+    marker.check(ID, 0, 'To help')
+    const thaw = freeze()
+    await vi.waitFor(() => expect(said).toEqual(['marking', null]))
+    expect(question()).toMatchObject({ given: 'To help', right: null })
+    marker.settle()
+    expect(question()).toMatchObject({ right: null })
+    thaw()
+    marker.settle()
+    expect(question()).toMatchObject({ right: true, markedBy: 'model' })
+    marker.markAs(ID, 0, false)
+    marker.settle()
+    expect(question()).toMatchObject({ right: false, markedBy: 'reader' })
   })
 
   it('drops a mark for a conversation left meanwhile, and gives up its requests when closed', async () => {

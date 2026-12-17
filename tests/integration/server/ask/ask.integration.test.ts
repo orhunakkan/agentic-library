@@ -952,6 +952,19 @@ describe('Ask for a study guide', () => {
     }
   })
 
+  it('keeps nothing from an answer cut off at its longest', async () => {
+    const { user, cookie } = await reader()
+    await miss(user.id, 40, 1)
+    const cutOff = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const response = await stubFetch(input, init)
+      const text = (await response.text()).replace('"stop_reason":"end_turn"', '"stop_reason":"max_tokens"')
+      return new Response(text, { status: response.status, headers: response.headers })
+    }) as typeof fetch
+    const out = await events(await ask('pride-and-prejudice', cookie, body(GUIDE), cutOff))
+    expect(out.at(-1)).toEqual({ type: 'done', stop: 'max_tokens' })
+    expect(await getGuide(db(), user.id, PRIDE)).toBeNull()
+  })
+
   it('is written by a GPT model too, and kept without links', async () => {
     const { user, cookie } = await reader({ withKey: null })
     await saveKey(db(), user.id, 'openai', openAiKey())

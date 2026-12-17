@@ -3149,7 +3149,7 @@ msgid "Couldn’t copy the passage"
 msgstr ""
 
 #: src/client/features/quizzes/QuizResults.tsx
-msgid "Couldn’t copy the study guide."
+msgid "Couldn’t copy the study guide"
 msgstr ""
 
 #: src/client/features/lookup/LookupCard.tsx
@@ -10039,7 +10039,7 @@ msgid "Strikethrough"
 msgstr ""
 
 #: src/client/features/quizzes/QuizResults.tsx
-msgid "Study guide copied."
+msgid "Study guide copied"
 msgstr ""
 
 #: src/client/features/quizzes/QuizResults.tsx
@@ -10951,6 +10951,10 @@ msgstr ""
 
 #: src/client/features/notes/NoteAi.tsx
 msgid "There’s no handwriting on this note to read yet."
+msgstr ""
+
+#: src/client/features/ask/ask-problems.ts
+msgid "There’s nothing you still miss up to this page, so there’s no study guide to write."
 msgstr ""
 
 #: src/client/features/account/TwoStepSection.tsx

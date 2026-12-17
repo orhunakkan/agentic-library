@@ -436,7 +436,7 @@ export interface AnswerJob {
   send: (event: AskEvent) => void
   /**
    * Keeps a finished answer in the account, before the reader is told it is done. An answer that was stopped, refused,
-   * blank or failed isn't kept, and one that can't be kept is still answered.
+   * cut off at its longest, blank or failed isn't kept, and one that can't be kept is still answered.
    */
   keep?: (answer: KeptAnswer) => Promise<void>
   /** Tools the model may call, and how to answer them; null or missing for a book. */
@@ -751,7 +751,7 @@ function gathering(send: (event: AskEvent) => void) {
 
 /** Keeps a finished answer for a job that asks for it; a failure is logged, and the answer still ends well. */
 async function keepAnswer(job: AnswerJob, { text, citations }: KeptAnswer, stop: string): Promise<void> {
-  if (!job.keep || stop === 'refusal' || job.signal.aborted || !text.trim()) return
+  if (!job.keep || stop !== 'end_turn' || job.signal.aborted || !text.trim()) return
   try {
     await job.keep({ text: text.trim(), citations })
   } catch (error) {

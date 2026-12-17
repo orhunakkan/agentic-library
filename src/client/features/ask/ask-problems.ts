@@ -76,6 +76,8 @@ export function failureMessage(
 ): MessageDescriptor {
   if (problem === 'bad_format' && action === 'flashcards')
     return msg`The answer didn’t come back as flashcards. Try again.`
+  if (problem === 'invalid' && action === 'guide')
+    return msg`There’s nothing you still miss up to this page, so there’s no study guide to write.`
   if (problem !== 'limit' || !retryAt) return problemMessage(problem, provider)
   const time = new Date(retryAt).toLocaleTimeString(intlLocale(locale), { hour: '2-digit', minute: '2-digit' })
   return msg`You’ve asked a lot this hour. Try again at ${time}.`

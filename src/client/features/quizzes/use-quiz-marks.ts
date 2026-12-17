@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Thread, ThreadWritten } from '~/shared/ask/thread'
+import type { ShortMark } from '~/shared/quizzes/contract'
 import { type MarkProblem, markAnswer } from './quiz-results-client'
 import { answerWith, changeWritten, markAs, takeMark, unknownAnswer, writtenAt } from './quiz-saves'
 
@@ -23,11 +24,22 @@ interface MarkerDeps {
  */
 export function quizMarker(book: string, { current, store, onMarking }: MarkerDeps) {
   const onTheWay = new Map<string, AbortController>()
+  /** Marks that came while nothing could be stored, as the player had the conversation. */
+  const held = new Map<string, { resultId: string; index: number; given: string; mark: ShortMark }>()
 
   const change = (resultId: string, index: number, apply: (question: ThreadWritten) => ThreadWritten | null) => {
     const open = current()
     const changed = changeWritten(open, resultId, index, apply)
     if (changed !== open) store(changed)
+  }
+
+  /** Takes the model's mark, and holds it when the conversation still has the question but didn't take the mark. */
+  const take = (resultId: string, index: number, given: string, mark: ShortMark) => {
+    change(resultId, index, (question) => takeMark(question, given, mark))
+    const question = writtenAt(current(), resultId, index)
+    const key = keyOf(resultId, index)
+    if (question?.given === given && question.right === null) held.set(key, { resultId, index, given, mark })
+    else held.delete(key)
   }
 
   /** Has the model mark a short answer that has none yet, once at a time. */
@@ -44,7 +56,7 @@ export function quizMarker(book: string, { current, store, onMarking }: MarkerDe
     if (request.signal.aborted) return
     onTheWay.delete(key)
     if (result.ok) {
-      change(resultId, index, (written) => takeMark(written, given, result.value))
+      take(resultId, index, given, result.value)
       onMarking(key, null)
       return
     }
@@ -65,8 +77,13 @@ export function quizMarker(book: string, { current, store, onMarking }: MarkerDe
       change(resultId, index, (question) => markAs(question, right))
       onMarking(keyOf(resultId, index), null)
     },
-    /** Gives up the marks on their way. */
+    /** Tries the held marks again; called as the conversation changes. */
+    settle: () => {
+      for (const { resultId, index, given, mark } of [...held.values()]) take(resultId, index, given, mark)
+    },
+    /** Gives up the marks on their way, and the held ones. */
     close: () => {
+      held.clear()
       for (const request of onTheWay.values()) request.abort()
       onTheWay.clear()
     },
@@ -74,7 +91,7 @@ export function quizMarker(book: string, { current, store, onMarking }: MarkerDe
 }
 
 /** A book's `quizMarker`, with the marks under way and the ones that failed as state. */
-export function useQuizMarks(book: string, current: () => Thread, store: (thread: Thread) => void) {
+export function useQuizMarks(book: string, thread: Thread, current: () => Thread, store: (thread: Thread) => void) {
   const [markings, setMarkings] = useState<ReadonlyMap<string, Marking>>(new Map())
   const onMarking = useCallback((key: string, marking: Marking | null) => {
     setMarkings((known) => {
@@ -92,8 +109,10 @@ export function useQuizMarks(book: string, current: () => Thread, store: (thread
     },
     [marker],
   )
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a held mark is tried again when the conversation changes
+  useEffect(() => marker.settle(), [marker, thread])
   return useMemo(() => {
-    const { close: _close, ...actions } = marker
+    const { close: _close, settle: _settle, ...actions } = marker
     const markingOf = (resultId: string, index: number) => markings.get(keyOf(resultId, index)) ?? null
     return { ...actions, markingOf }
   }, [marker, markings])
