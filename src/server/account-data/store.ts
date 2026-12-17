@@ -56,12 +56,13 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       save_words: boolean
       keep_ask_history: boolean
       summarise_articles: boolean
+      file_articles: boolean
       daily_review_size: number | null
     }[]
   >`
     select username, role, created_at, password_changed_at, ai_model, speech_model, notes_page_color, email, email_verified_at,
       email_bounced_at, time_zone, locale, save_words, keep_ask_history,
-      summarise_articles, daily_review_size
+      summarise_articles, file_articles, daily_review_size
     from users where id = ${userId}`
   if (!account) return null
 
@@ -398,8 +399,16 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       from koreader_files where user_id = ${userId} order by linked_at, user_book_id`,
     db<{ id: string; name: string; created_at: Date; rules: unknown }[]>`
       select id, name, created_at, rules from shelves where user_id = ${userId} order by name_key`,
-    db<{ shelf_id: string; book_slug: string | null; user_book_id: string | null; added_at: Date }[]>`
-      select shelf_id, book_slug, user_book_id, added_at from shelf_books
+    db<
+      {
+        shelf_id: string
+        book_slug: string | null
+        user_book_id: string | null
+        added_at: Date
+        filed_by_model: boolean
+      }[]
+    >`
+      select shelf_id, book_slug, user_book_id, added_at, filed_by_model from shelf_books
       where user_id = ${userId} order by added_at desc`,
     db<{ book_slug: string; removed_at: Date }[]>`
       select book_slug, removed_at from removed_books where user_id = ${userId} order by removed_at desc, book_slug`,
@@ -637,6 +646,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       saveWords: account.save_words,
       keepAskHistory: account.keep_ask_history,
       summariseArticles: account.summarise_articles,
+      fileArticles: account.file_articles,
       dailyReviewSize: account.daily_review_size,
     },
     sessions: sessions.map((session) => ({
@@ -846,7 +856,9 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       name: shelf.name,
       createdAt: shelf.created_at,
       rules: shelf.rules,
-      books: shelfBooks.filter((b) => b.shelf_id === shelf.id).map((b) => ({ ...bookKey(b), addedAt: b.added_at })),
+      books: shelfBooks
+        .filter((b) => b.shelf_id === shelf.id)
+        .map((b) => ({ ...bookKey(b), addedAt: b.added_at, filedByModel: b.filed_by_model })),
     })),
     removedBooks: removedBooks.map((r) => ({ slug: r.book_slug, userBookId: null, removedAt: r.removed_at })),
     ratings: ratings.map((r) => ({ ...bookKey(r), stars: r.stars, ratedAt: r.rated_at })),

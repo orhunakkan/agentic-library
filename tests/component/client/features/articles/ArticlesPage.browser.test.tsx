@@ -36,6 +36,7 @@ function article(id: string, savedAt: string, more: Partial<ArticleView> = {}): 
     summary: null,
     summaryState: null,
     suggestedShelves: [],
+    filedShelves: [],
     ...more,
   }
 }
@@ -51,8 +52,9 @@ const FILED_LATER = article('4d7a1c3e-5d4f-4a2b-9c8d-1e2f3a4b5c6d', '2026-01-10T
 })
 
 const CLAUDE = { provider: 'anthropic', model: 'claude-sonnet-5-5' } as const
-const OFF: ArticleSummarySetting = { on: false, answers: CLAUDE }
-const ON: ArticleSummarySetting = { on: true, answers: CLAUDE }
+const OFF: ArticleSummarySetting = { on: false, answers: CLAUDE, filing: false }
+const ON: ArticleSummarySetting = { on: true, answers: CLAUDE, filing: false }
+const FILING: ArticleSummarySetting = { ...ON, filing: true }
 
 const ready = (
   articles: ArticleView[],
@@ -339,7 +341,7 @@ describe('ArticlesPage: the article summaries setting', () => {
   })
 
   it('names the reader’s own endpoint’s model, even one named as a listed model', async () => {
-    await mountPage([NEW], { summary: { on: false, answers: { provider: 'compatible', model: 'claude-sonnet-5-5' } } })
+    await mountPage([NEW], { summary: { ...OFF, answers: { provider: 'compatible', model: 'claude-sonnet-5-5' } } })
     await expect.element(setting).toBeVisible()
     expect(setting.element().textContent).toMatch(/^Your Ask model, now claude-sonnet-5-5, writes/)
     expect(setting.element().textContent).toContain('If you change your Ask model')
@@ -348,13 +350,13 @@ describe('ArticlesPage: the article summaries setting', () => {
   })
 
   it('can’t be turned on with no key or endpoint, and links to where one is added', async () => {
-    await mountPage([NEW], { summary: { on: false, answers: null } })
+    await mountPage([NEW], { summary: { ...OFF, answers: null } })
     await expect.element(page.getByTestId('articles-summary-on')).toBeDisabled()
     await expect.element(page.getByTestId('articles-summary-keys')).toHaveAttribute('href', '/account/api-keys')
   })
 
   it('can still be turned off once the key is gone', async () => {
-    await mountPage([NEW], { summary: { on: true, answers: null } })
+    await mountPage([NEW], { summary: { ...ON, answers: null } })
     await expect.element(page.getByTestId('articles-summary-off')).toBeEnabled()
     await expect.element(page.getByTestId('articles-summary-keys')).toBeVisible()
   })
@@ -376,6 +378,19 @@ describe('ArticlesPage: the article summaries setting', () => {
     ['summarised', 'articles-done', 'This article has its summary already.'],
     ['shelved', 'articles-done', 'Added to the shelf.'],
     ['shelves-dismissed', 'articles-done', 'Suggestions dismissed.'],
+    [
+      'file-on',
+      'articles-done',
+      'New articles will go on the suggested shelves you already have. Earlier suggestions still wait for you.',
+    ],
+    ['file-off', 'articles-done', 'New articles are no longer put on your shelves. Those filed already stay there.'],
+    ['unshelved', 'articles-done', 'Taken off the shelf.'],
+    ['summaries-off', 'articles-notice', 'Turn on summaries first. The shelves are suggested with them.'],
+    [
+      'not-filed',
+      'articles-notice',
+      'Your model no longer has that article on that shelf. You may have taken it off already, or put it there yourself since.',
+    ],
     ['no_key', 'articles-notice', 'Add an API key for your model, or your own endpoint, to summarise articles.'],
     ['limit-shelves', 'articles-notice', 'You can have up to 50 shelves. Delete one to make another.'],
     ['limit-books', 'articles-notice', 'Your shelves can hold up to 2,000 books in all. Take one off to add another.'],
@@ -389,6 +404,50 @@ describe('ArticlesPage: the article summaries setting', () => {
     await mountPage([NEW], { notice })
     await expect.element(page.getByTestId(testId)).toHaveTextContent(text)
   })
+})
+
+describe('ArticlesPage: the filing setting', () => {
+  const setting = page.getByTestId('articles-filing-setting')
+  const UNPRESSED = 'Nothing is put on a shelf until you press it.'
+  /** What the row's one button posts. */
+  const posted = () => {
+    const forms = setting.element().querySelectorAll('form')
+    expect(forms).toHaveLength(1)
+    expect([forms[0]?.getAttribute('method'), forms[0]?.getAttribute('action')]).toEqual(['post', '/account/articles'])
+    return Object.fromEntries(new FormData(forms[0]))
+  }
+
+  it('isn’t there while summaries are off', async () => {
+    await mountPage([NEW], { summary: OFF })
+    await expect.element(page.getByTestId('articles-summary-on')).toBeVisible()
+    expect(setting.query()).toBeNull()
+  })
+
+  it('offers to turn it on, saying what is filed and that the card takes it off again', async () => {
+    await mountPage([NEW], { summary: ON })
+    await expect
+      .element(setting.getByRole('paragraph'))
+      .toHaveTextContent(
+        'File new articles on my shelves. Each new article goes on the shelves of yours your model suggests for it, as soon as its summary is written. A shelf you don’t have yet still waits for you to press it. Each article’s card says where it went, and takes it off again.',
+      )
+    await expect.element(page.getByRole('button', { name: 'Turn on filing' })).toBeEnabled()
+    await expect.element(page.getByTestId('articles-filing-on')).toBeVisible()
+    expect(page.getByTestId('articles-filing-off').query()).toBeNull()
+    expect(posted()).toEqual({ intent: 'file-on' })
+    await expect.element(page.getByTestId('articles-summary-setting')).toMatchTextContent(UNPRESSED)
+  })
+
+  it.each([CLAUDE, { provider: 'compatible', model: 'a-model' } as const])(
+    'turns it off once it is on, and no longer says that every shelf waits: $provider',
+    async (answers) => {
+      await mountPage([NEW], { summary: { ...FILING, answers } })
+      await expect.element(page.getByRole('button', { name: 'Turn off filing' })).toBeVisible()
+      expect(posted()).toEqual({ intent: 'file-off' })
+      const summaries = page.getByTestId('articles-summary-setting').element().textContent
+      expect(summaries).toContain('they go to the new one.')
+      expect(summaries).not.toContain(UNPRESSED)
+    },
+  )
 })
 
 describe('ArticlesPage: an article’s summary', () => {
@@ -464,5 +523,37 @@ describe('ArticlesPage: an article’s summary', () => {
       view: 'archive',
     })
     await expectNoAxeViolations()
+  })
+
+  it('links each shelf the model put it on, and takes it off with a button that posts the shelf’s id', async () => {
+    const filedShelves = [
+      { id: '5e7a1c3e-5d4f-4a2b-9c8d-1e2f3a4b5c6d', name: 'History' },
+      { id: '6f7a1c3e-5d4f-4a2b-9c8d-1e2f3a4b5c6d', name: 'Trade' },
+    ]
+    const suggestedShelves = [{ name: 'Tea', isNew: true }]
+    await mountPage([{ ...OLD, filedShelves, suggestedShelves }], { summary: FILING })
+    const filed = page.getByRole('group', { name: 'Your model put this on' })
+    await expect.element(filed).toHaveAttribute('data-testid', 'article-filed-shelves')
+    const links = filed.getByRole('link').elements()
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual(
+      filedShelves.map((shelf) => [shelf.name, `/library?filter=shelf-${shelf.id}`]),
+    )
+    await expect.element(page.getByRole('button', { name: `Take off History ${OLD.title}` })).toBeVisible()
+    const posts = page
+      .getByTestId('article-unshelve')
+      .elements()
+      .map((button) => Object.fromEntries(new FormData(button.closest('form') ?? undefined)))
+    expect(posts).toEqual(
+      filedShelves.map((shelf) => ({ intent: 'unshelve', id: OLD.id, view: 'inbox', shelf: shelf.id })),
+    )
+    const suggested = page.getByTestId('article-suggested-shelf').element()
+    expect(filed.element().compareDocumentPosition(suggested)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    await expectNoAxeViolations()
+  })
+
+  it('says nothing of the model’s shelves for an article it put on none', async () => {
+    await mountPage([OLD], { summary: FILING })
+    await expect.element(page.getByTestId('article-card')).toBeVisible()
+    expect(page.getByTestId('article-filed-shelves').query()).toBeNull()
   })
 })

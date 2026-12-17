@@ -25,6 +25,7 @@ const rows = (): AccountRows => ({
     saveWords: false,
     keepAskHistory: true,
     summariseArticles: true,
+    fileArticles: true,
     dailyReviewSize: 10,
   },
   sessions: [
@@ -296,7 +297,7 @@ const rows = (): AccountRows => ({
       name: 'To read',
       createdAt: at(16),
       rules: null,
-      books: [{ slug: 'pride-and-prejudice', userBookId: null, addedAt: at(17) }],
+      books: [{ slug: 'pride-and-prejudice', userBookId: null, addedAt: at(17), filedByModel: true }],
     },
     { id: 'shelf-2', name: 'Done', createdAt: at(16), rules: { statuses: ['finished'] }, books: [] },
   ],
@@ -620,6 +621,7 @@ describe('toAccountExport', () => {
       'saveWords',
       'keepAskHistory',
       'summariseArticles',
+      'fileArticles',
       'dailyReviewSize',
     ])
     expect(keysOf(out.sessions[0])).toEqual(['device', 'ip', 'createdAt', 'lastSeenAt', 'expiresAt'])
@@ -862,7 +864,8 @@ describe('toAccountExport', () => {
     ])
     expect(keysOf(out.shelves[0])).toEqual(['name', 'createdAt', 'rules', 'books'])
     expect(out.shelves.map((s) => s.rules)).toEqual([null, { statuses: ['finished'] }])
-    expect(keysOf(out.shelves[0]?.books[0])).toEqual(['book', 'addedAt'])
+    expect(keysOf(out.shelves[0]?.books[0])).toEqual(['book', 'addedAt', 'filedByModel'])
+    expect(out.shelves[0]?.books[0]?.filedByModel).toBe(true)
     expect(keysOf(out.removedBooks[0])).toEqual(['book', 'removedAt'])
     expect(keysOf(out.ratings[0])).toEqual(['book', 'stars', 'ratedAt'])
     expect(out.bookNotes).toEqual([
@@ -1060,6 +1063,7 @@ describe('toAccountExport', () => {
     expect(out.account.saveWords).toBe(false)
     expect(out.account.keepAskHistory).toBe(true)
     expect(out.account.summariseArticles).toBe(true)
+    expect(out.account.fileArticles).toBe(true)
     expect(keysOf(out.activity[0])).toEqual(['event', 'at', 'ip', 'detail'])
   })
 

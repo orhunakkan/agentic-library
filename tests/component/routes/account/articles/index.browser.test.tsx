@@ -57,6 +57,7 @@ function article(id: string, hoursAgo: number, more: Partial<ArticleView> = {}):
     summary: null,
     summaryState: null,
     suggestedShelves: [],
+    filedShelves: [],
     ...more,
   }
 }
@@ -90,7 +91,7 @@ const ready = (more: Partial<Extract<ArticlesState, { state: 'ready' }>> = {}): 
   imageBytesUsed: 0,
   mail: null,
   mailWaiting: [],
-  summary: { on: false, answers: { provider: 'compatible', model: 'łłàḿà' } },
+  summary: { on: false, answers: { provider: 'compatible', model: 'łłàḿà' }, filing: false },
   ...more,
 })
 
@@ -132,10 +133,25 @@ const STATES: [string, string, ArticlesState][] = [
         article('4d7a1c3e-5d4f-4a2b-9c8d-1e2f3a4b5c6d', 3, { summaryState: 'no_key' }),
         article('5e7a1c3e-5d4f-4a2b-9c8d-1e2f3a4b5c6d', 4, { summaryState: 'limited' }),
       ],
-      summary: { on: true, answers: { provider: 'anthropic', model: 'claude-sonnet-5-5' } },
+      summary: { on: true, answers: { provider: 'anthropic', model: 'claude-sonnet-5-5' }, filing: false },
     }),
   ],
-  ['the inbox, with no key to summarise with', '', ready({ summary: { on: false, answers: null } })],
+  [
+    'the inbox, with filing on and an article on two shelves',
+    '',
+    ready({
+      articles: [
+        article('1a7a1c3e-5d4f-4a2b-9c8d-1e2f3a4b5c6d', 0, {
+          filedShelves: [
+            { id: '6f7a1c3e-5d4f-4a2b-9c8d-1e2f3a4b5c6d', name: 'Ĥíŝţóŕý' },
+            { id: '7a7a1c3e-5d4f-4a2b-9c8d-1e2f3a4b5c6d', name: 'Ţŕàðé' },
+          ],
+        }),
+      ],
+      summary: { on: true, answers: { provider: 'anthropic', model: 'claude-sonnet-5-5' }, filing: true },
+    }),
+  ],
+  ['the inbox, with no key to summarise with', '', ready({ summary: { on: false, answers: null, filing: false } })],
   ['the archive', '?view=archive', ready({ articles: ARTICLES })],
   ['one article allowed', '', ready({ max: 1 })],
   ...[
@@ -153,6 +169,9 @@ const STATES: [string, string, ArticlesState][] = [
     'summarised',
     'shelved',
     'shelves-dismissed',
+    'file-on',
+    'file-off',
+    'unshelved',
   ].map((status): [string, string, ArticlesState] => [`after ${status}`, `?status=${status}`, ready()]),
   ...[
     'missing',
@@ -163,6 +182,8 @@ const STATES: [string, string, ArticlesState][] = [
     'limit-books',
     'smart-shelf',
     'not-suggested',
+    'summaries-off',
+    'not-filed',
   ].map((error): [string, string, ArticlesState] => [`after the error ${error}`, `?error=${error}`, ready()]),
   ['signed out', '', { state: 'signed_out' }],
   ['unavailable', '', { state: 'unavailable' }],

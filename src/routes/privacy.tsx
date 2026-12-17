@@ -144,23 +144,24 @@ function PrivacyPage() {
             of yourself, the text it answered, the model, the text you typed, when, and a fingerprint of the page to see
             whether it changed) and the page colour you chose for them, where a note is attached in a book (the book,
             the page, and a short passage of its text, as a bookmark keeps, or the highlight it was drawn from, and
-            whether it shows in the page’s text, and how tall), shelves (and the rules of a smart shelf), the stars you
-            gave books, in half stars (nobody else ever sees them, and deleting a book you imported, or your account,
-            deletes them), the book notes and journal entries you write (with the book and the day each is about, and
-            for an answer you saved from Ask the book, its question; deleting a book you imported deletes its notes and
-            entries), your Ask conversations (each question and answer, with the pages, or the times in an audiobook,
-            they link to), if you choose to keep them in Ask, your quiz results from Ask (each question, the answer you
-            picked or wrote, whether it was marked right and by whom, what your AI model said of it, and the chapter it
-            was on, until you delete them in Ask, or delete the book or your account), the study guide you had your AI
-            model write for a book from what you missed (its text, the pages it links to, and the page it goes up to,
-            until you write it again, or delete it, the quiz results, the book or your account), for the daily review,
-            for each highlight it has shown you, when it was last shown, when it is due again and whether you chose not
-            to see it again, and which highlights it picked for today, the books you removed from your library, your
-            listening queue (which books and articles, in which order, until you clear it or delete your account), the
-            words you ask read aloud to say differently, and what to say for each, until you delete them, reading and
-            listening places, reader settings and the AI and voice models you chose. Your own books’ text is also kept
-            as plain text, page by page, so you can search it, and it goes with the book. An API key you save is kept
-            encrypted, and is never shown or sent back to your browser.
+            whether it shows in the page’s text, and how tall), shelves (and the rules of a smart shelf, and which
+            articles your AI model put on them), the stars you gave books, in half stars (nobody else ever sees them,
+            and deleting a book you imported, or your account, deletes them), the book notes and journal entries you
+            write (with the book and the day each is about, and for an answer you saved from Ask the book, its question;
+            deleting a book you imported deletes its notes and entries), your Ask conversations (each question and
+            answer, with the pages, or the times in an audiobook, they link to), if you choose to keep them in Ask, your
+            quiz results from Ask (each question, the answer you picked or wrote, whether it was marked right and by
+            whom, what your AI model said of it, and the chapter it was on, until you delete them in Ask, or delete the
+            book or your account), the study guide you had your AI model write for a book from what you missed (its
+            text, the pages it links to, and the page it goes up to, until you write it again, or delete it, the quiz
+            results, the book or your account), for the daily review, for each highlight it has shown you, when it was
+            last shown, when it is due again and whether you chose not to see it again, and which highlights it picked
+            for today, the books you removed from your library, your listening queue (which books and articles, in which
+            order, until you clear it or delete your account), the words you ask read aloud to say differently, and what
+            to say for each, until you delete them, reading and listening places, reader settings and the AI and voice
+            models you chose. Your own books’ text is also kept as plain text, page by page, so you can search it, and
+            it goes with the book. An API key you save is kept encrypted, and is never shown or sent back to your
+            browser.
           </Trans>
         </p>
         <p>
@@ -441,7 +442,9 @@ function PrivacyPage() {
             own key. With the setting on, that happens once for each article you save, from the save form, a feed, an
             emailed newsletter or the API, without asking again. It is off until you turn it on. Folio keeps the summary
             that comes back, the model’s name and the shelves it suggests with the article, until you delete the article
-            or your account, and puts an article on a suggested shelf only when you press it.
+            or your account. An article goes on a suggested shelf only when you press it, or by itself, on shelves you
+            already have, if you turn on filing there. Folio keeps which shelves your model put it on, so you can take
+            it off.
           </Trans>
         </p>
         <p>

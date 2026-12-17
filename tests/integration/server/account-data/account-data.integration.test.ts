@@ -457,6 +457,7 @@ describe('GET /account/export', () => {
     expect(data.account.saveWords).toBe(true)
     expect(data.account.keepAskHistory).toBe(false)
     expect(data.account.summariseArticles).toBe(false)
+    expect(data.account.fileArticles).toBe(false)
     expect(data.account.dailyReviewSize).toBe(10)
     expect(data).not.toHaveProperty('dailyReviewPicks')
     const [sessionId] = await raw<{ id: string }[]>`select id from reading_time where user_id = ${ada.userId}`
@@ -508,6 +509,22 @@ describe('GET /account/export', () => {
 })
 
 describe('readAccount', () => {
+  it('reads the filing setting, and which books the model put on a shelf', async () => {
+    const ada = await userWithEveryRow(raw, 'ada')
+    await raw`update users set file_articles = true where id = ${ada.userId}`
+    await raw`update shelf_books set filed_by_model = true where user_book_id is not null`
+    const rows = await readAccount(getDb(), ada.userId)
+    expect(rows?.account.fileArticles).toBe(true)
+    const marks = rows?.shelves.flatMap((shelf) => shelf.books.map((book) => [book.slug, book.filedByModel])) ?? []
+    expect(marks).toHaveLength(2)
+    expect(marks).toEqual(
+      expect.arrayContaining([
+        ['pride-and-prejudice', false],
+        [null, true],
+      ]),
+    )
+  })
+
   it('reads the article summaries setting, and each article’s summary, its model and the shelves suggested', async () => {
     const ada = await userWithEveryRow(raw, 'ada')
     const [article] = await raw<{ id: string }[]>`

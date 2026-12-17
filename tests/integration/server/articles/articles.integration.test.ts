@@ -984,11 +984,29 @@ describe('article summaries', () => {
     }
     const { cookie } = await withEndpoint()
     const answers = { provider: 'compatible', model: 'stub-llama' }
-    expect(await summaryOf(cookie)).toEqual({ on: false, answers })
+    expect(await summaryOf(cookie)).toEqual({ on: false, answers, filing: false })
     await form(cookie, { intent: 'summary-on' })
-    expect(await summaryOf(cookie)).toEqual({ on: true, answers })
+    expect(await summaryOf(cookie)).toEqual({ on: true, answers, filing: false })
+    await form(cookie, { intent: 'file-on' })
+    expect(await summaryOf(cookie)).toEqual({ on: true, answers, filing: true })
     const without = await signedIn()
-    expect(await summaryOf(without.cookie)).toEqual({ on: false, answers: null })
+    expect(await summaryOf(without.cookie)).toEqual({ on: false, answers: null, filing: false })
+    await raw`update users set file_articles = true where id = ${without.user.id}`
+    expect(await summaryOf(without.cookie)).toMatchObject({ on: false, filing: false })
+  })
+
+  it('gives each article the shelves the model put it on, apart from those the reader chose', async () => {
+    const { user, cookie } = await signedIn()
+    const [first, second] = [await saved(cookie), await saved(cookie, 'http://news.test/article?second')]
+    const [history, trade] = [
+      await createShelf(db(), user.id, { name: 'History', key: 'history' }, refFor(privateBookSlug(first))),
+      await createShelf(db(), user.id, { name: 'Trade', key: 'trade' }, refFor(privateBookSlug(first))),
+    ]
+    if (typeof history === 'string' || typeof trade === 'string') throw new Error('no shelf')
+    await raw`update shelf_books set filed_by_model = true where shelf_id = ${trade.id}`
+    const state = await articlesState(get(cookie))
+    const listedShelves = state.state === 'ready' ? state.articles.map((one) => [one.id, one.filedShelves]) : []
+    expect(Object.fromEntries(listedShelves)).toEqual({ [first]: [{ id: trade.id, name: 'Trade' }], [second]: [] })
   })
 
   it('gives each article its summary, where it stands, and the suggested shelves it isn’t on yet', async () => {

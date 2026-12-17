@@ -29,6 +29,7 @@ const SAVED_ARTICLE: ArticleView = {
   summary: null,
   summaryState: null,
   suggestedShelves: [],
+  filedShelves: [],
 }
 
 /** A refusal from the article endpoints, typed by their contract. */

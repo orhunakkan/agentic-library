@@ -5,6 +5,7 @@ import { cn } from '~/client/lib/cn'
 import type { ArticlesView, ArticleView } from '~/shared/articles/contract'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { formatDate } from '~/shared/i18n/intl-format'
+import { shelfFilter } from '~/shared/shelves/shelves'
 import { agoText, cardLine, READ_STATE_TEXT, SUMMARY_STATE_TEXT } from './article-messages'
 
 function Ago({ iso }: { iso: string }) {
@@ -57,7 +58,7 @@ function CardAction({
   article: ArticleView
   view: ArticlesView
   danger?: boolean
-  /** The suggested shelf a button adds the article to. */
+  /** The name of the suggested shelf a button adds the article to, or the id of the one it takes it off. */
   shelf?: string
   'data-testid': string
 }) {
@@ -87,7 +88,8 @@ function CardAction({
 
 /**
  * What the reader's AI model wrote of the article: its summary, closed until opened, or why there is none, with a
- * button to ask for one; and the shelves it suggested, each a button. `summarising` is the reader's setting.
+ * button to ask for one; the shelves it put the article on, each with a button to take it off; and the shelves it
+ * suggested, each a button. `summarising` is the reader's setting.
  */
 function ArticleSummary({
   article,
@@ -99,7 +101,7 @@ function ArticleSummary({
   summarising: boolean
 }) {
   const { t } = useLingui()
-  const { summary, summaryState, suggestedShelves } = article
+  const { summary, summaryState, suggestedShelves, filedShelves } = article
   const askable = summary === null && summaryState !== 'pending' && (summaryState !== null || summarising)
   return (
     <>
@@ -133,6 +135,34 @@ function ArticleSummary({
             data-testid="article-summarise"
           />
         </div>
+      )}
+      {filedShelves.length > 0 && (
+        <fieldset className="mt-3" data-testid="article-filed-shelves">
+          <legend className="text-[13.5px] font-medium text-muted">{t`Your model put this on`}</legend>
+          <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+            {filedShelves.map(({ id, name }) => (
+              <div key={id} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                <AppLink
+                  href={`/library?filter=${shelfFilter(id)}`}
+                  preload={false}
+                  className="min-w-0 text-[14px] font-semibold break-words text-ink underline decoration-line underline-offset-4 transition hover:decoration-accent"
+                  data-testid="article-filed-shelf"
+                  data-key={id}
+                >
+                  {name}
+                </AppLink>
+                <CardAction
+                  intent="unshelve"
+                  label={t`Take off ${name}`}
+                  shelf={id}
+                  article={article}
+                  view={view}
+                  data-testid="article-unshelve"
+                />
+              </div>
+            ))}
+          </div>
+        </fieldset>
       )}
       {suggestedShelves.length > 0 && (
         <fieldset className="mt-3">

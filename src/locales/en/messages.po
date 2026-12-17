@@ -1132,6 +1132,10 @@ msgstr "<0>{name}</0>{version}: {what}. <1>{licence}</1>, <2>source</2>"
 msgid "<0>Add an email address below</0> so you can reset a forgotten password."
 msgstr "<0>Add an email address below</0> so you can reset a forgotten password."
 
+#: src/client/features/articles/SummarySetting.tsx
+msgid "<0>File new articles on my shelves.</0> Each new article goes on the shelves of yours your model suggests for it, as soon as its summary is written. A shelf you don’t have yet still waits for you to press it. Each article’s card says where it went, and takes it off again."
+msgstr "<0>File new articles on my shelves.</0> Each new article goes on the shelves of yours your model suggests for it, as soon as its summary is written. A shelf you don’t have yet still waits for you to press it. Each article’s card says where it went, and takes it off again."
+
 #: src/routes/library/index.tsx
 msgid "<0>Import a book</0> to start reading."
 msgstr "<0>Import a book</0> to start reading."
@@ -5734,8 +5738,8 @@ msgid "If you translate on this device, the text stays on your device. Your brow
 msgstr "If you translate on this device, the text stays on your device. Your browser downloads its translation model from its maker (Google, for Chrome) the first time, and the text isn’t sent with it."
 
 #: src/routes/privacy.tsx
-msgid "If you turn on article summaries on the Articles page, or press Summarise on an article there, the article’s title, site, language and text, and the names of your shelves, go to that provider in the same way, on your own key. With the setting on, that happens once for each article you save, from the save form, a feed, an emailed newsletter or the API, without asking again. It is off until you turn it on. Folio keeps the summary that comes back, the model’s name and the shelves it suggests with the article, until you delete the article or your account, and puts an article on a suggested shelf only when you press it."
-msgstr "If you turn on article summaries on the Articles page, or press Summarise on an article there, the article’s title, site, language and text, and the names of your shelves, go to that provider in the same way, on your own key. With the setting on, that happens once for each article you save, from the save form, a feed, an emailed newsletter or the API, without asking again. It is off until you turn it on. Folio keeps the summary that comes back, the model’s name and the shelves it suggests with the article, until you delete the article or your account, and puts an article on a suggested shelf only when you press it."
+msgid "If you turn on article summaries on the Articles page, or press Summarise on an article there, the article’s title, site, language and text, and the names of your shelves, go to that provider in the same way, on your own key. With the setting on, that happens once for each article you save, from the save form, a feed, an emailed newsletter or the API, without asking again. It is off until you turn it on. Folio keeps the summary that comes back, the model’s name and the shelves it suggests with the article, until you delete the article or your account. An article goes on a suggested shelf only when you press it, or by itself, on shelves you already have, if you turn on filing there. Folio keeps which shelves your model put it on, so you can take it off."
+msgstr "If you turn on article summaries on the Articles page, or press Summarise on an article there, the article’s title, site, language and text, and the names of your shelves, go to that provider in the same way, on your own key. With the setting on, that happens once for each article you save, from the save form, a feed, an emailed newsletter or the API, without asking again. It is off until you turn it on. Folio keeps the summary that comes back, the model’s name and the shelves it suggests with the article, until you delete the article or your account. An article goes on a suggested shelf only when you press it, or by itself, on shelves you already have, if you turn on filing there. Folio keeps which shelves your model put it on, so you can take it off."
 
 #: src/routes/privacy.tsx
 msgid "If you turn on two-step sign-in, Folio keeps the key it shares with your authenticator app, encrypted, when you turned it on and when the last code was used, and a hash of each recovery code (Folio can’t read the codes themselves) with when you used it. They’re deleted when you turn it off, when an admin resets your password, or with your account; a setup you don’t finish is deleted within two hours. Your data’s download says whether it’s on and how many recovery codes are left, never the key or the codes."
@@ -6782,8 +6786,16 @@ msgid "New Anthropic API key"
 msgstr "New Anthropic API key"
 
 #: src/client/features/articles/article-messages.ts
+msgid "New articles are no longer put on your shelves. Those filed already stay there."
+msgstr "New articles are no longer put on your shelves. Those filed already stay there."
+
+#: src/client/features/articles/article-messages.ts
 msgid "New articles are no longer summarised. The summaries you have stay."
 msgstr "New articles are no longer summarised. The summaries you have stay."
+
+#: src/client/features/articles/article-messages.ts
+msgid "New articles will go on the suggested shelves you already have. Earlier suggestions still wait for you."
+msgstr "New articles will go on the suggested shelves you already have. Earlier suggestions still wait for you."
 
 #: src/client/features/articles/article-messages.ts
 msgid "New articles you save will be summarised."
@@ -7314,6 +7326,10 @@ msgstr "Nothing in the index matches “{wanted}”."
 #: src/client/features/articles/article-messages.ts
 msgid "Nothing in your inbox. Articles you save land here."
 msgstr "Nothing in your inbox. Articles you save land here."
+
+#: src/client/features/articles/SummarySetting.tsx
+msgid "Nothing is put on a shelf until you press it."
+msgstr "Nothing is put on a shelf until you press it."
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "Nothing new."
@@ -10365,6 +10381,14 @@ msgstr "Tags saved."
 msgid "Take it off the page"
 msgstr "Take it off the page"
 
+#: src/client/features/articles/ArticleCard.tsx
+msgid "Take off {name}"
+msgstr "Take off {name}"
+
+#: src/client/features/articles/article-messages.ts
+msgid "Taken off the shelf."
+msgstr "Taken off the shelf."
+
 #: src/client/features/install/InstallButton.tsx
 msgid "Tap the Share button<0/>, then <1>Add to Home Screen</1>. Folio then opens from your Home Screen in its own window."
 msgstr "Tap the Share button<0/>, then <1>Add to Home Screen</1>. Folio then opens from your Home Screen in its own window."
@@ -12005,6 +12029,10 @@ msgid "Turn off and keep them"
 msgstr "Turn off and keep them"
 
 #: src/client/features/articles/SummarySetting.tsx
+msgid "Turn off filing"
+msgstr "Turn off filing"
+
+#: src/client/features/articles/SummarySetting.tsx
 msgid "Turn off summaries"
 msgstr "Turn off summaries"
 
@@ -12013,8 +12041,16 @@ msgid "Turn on"
 msgstr "Turn on"
 
 #: src/client/features/articles/SummarySetting.tsx
+msgid "Turn on filing"
+msgstr "Turn on filing"
+
+#: src/client/features/articles/SummarySetting.tsx
 msgid "Turn on summaries"
 msgstr "Turn on summaries"
+
+#: src/client/features/articles/article-messages.ts
+msgid "Turn on summaries first. The shelves are suggested with them."
+msgstr "Turn on summaries first. The shelves are suggested with them."
 
 #: src/client/features/account/TwoStepSection.tsx
 msgid "Turn on two-step sign-in"
@@ -13501,8 +13537,8 @@ msgid "Your account has no password, so single sign-on is how it confirms change
 msgstr "Your account has no password, so single sign-on is how it confirms changes. Set a password before you unlink it."
 
 #: src/routes/privacy.tsx
-msgid "Your account holds your username, a hash of your password (Folio can’t read the password itself) and, if you add one, the email address you confirmed. It also holds what you add: your own books (and whether you archived each saved article, and when, and the summary your AI model wrote of it and the shelves it suggested, if you asked for them), highlights, notes, bookmarks (and the note you may add to one you made while listening), saved flashcards (the card’s text, the page it came from, and each review: when, and how well you knew it), words you look up in the dictionary, with their sentence and page, unless you turn this off on the Words page, the prompts you save for Ask the book (each one’s name and text), the X-Ray you build of a book (the people, places and terms in each chapter, the model that found them, and a fingerprint of the chapter’s text, to see if it changed), the notes you write or draw in Notes (each one’s title, and the pen strokes on each of its pages, never an image, and for a page you had your AI model read, or typed the text of yourself, the text it answered, the model, the text you typed, when, and a fingerprint of the page to see whether it changed) and the page colour you chose for them, where a note is attached in a book (the book, the page, and a short passage of its text, as a bookmark keeps, or the highlight it was drawn from, and whether it shows in the page’s text, and how tall), shelves (and the rules of a smart shelf), the stars you gave books, in half stars (nobody else ever sees them, and deleting a book you imported, or your account, deletes them), the book notes and journal entries you write (with the book and the day each is about, and for an answer you saved from Ask the book, its question; deleting a book you imported deletes its notes and entries), your Ask conversations (each question and answer, with the pages, or the times in an audiobook, they link to), if you choose to keep them in Ask, your quiz results from Ask (each question, the answer you picked or wrote, whether it was marked right and by whom, what your AI model said of it, and the chapter it was on, until you delete them in Ask, or delete the book or your account), the study guide you had your AI model write for a book from what you missed (its text, the pages it links to, and the page it goes up to, until you write it again, or delete it, the quiz results, the book or your account), for the daily review, for each highlight it has shown you, when it was last shown, when it is due again and whether you chose not to see it again, and which highlights it picked for today, the books you removed from your library, your listening queue (which books and articles, in which order, until you clear it or delete your account), the words you ask read aloud to say differently, and what to say for each, until you delete them, reading and listening places, reader settings and the AI and voice models you chose. Your own books’ text is also kept as plain text, page by page, so you can search it, and it goes with the book. An API key you save is kept encrypted, and is never shown or sent back to your browser."
-msgstr "Your account holds your username, a hash of your password (Folio can’t read the password itself) and, if you add one, the email address you confirmed. It also holds what you add: your own books (and whether you archived each saved article, and when, and the summary your AI model wrote of it and the shelves it suggested, if you asked for them), highlights, notes, bookmarks (and the note you may add to one you made while listening), saved flashcards (the card’s text, the page it came from, and each review: when, and how well you knew it), words you look up in the dictionary, with their sentence and page, unless you turn this off on the Words page, the prompts you save for Ask the book (each one’s name and text), the X-Ray you build of a book (the people, places and terms in each chapter, the model that found them, and a fingerprint of the chapter’s text, to see if it changed), the notes you write or draw in Notes (each one’s title, and the pen strokes on each of its pages, never an image, and for a page you had your AI model read, or typed the text of yourself, the text it answered, the model, the text you typed, when, and a fingerprint of the page to see whether it changed) and the page colour you chose for them, where a note is attached in a book (the book, the page, and a short passage of its text, as a bookmark keeps, or the highlight it was drawn from, and whether it shows in the page’s text, and how tall), shelves (and the rules of a smart shelf), the stars you gave books, in half stars (nobody else ever sees them, and deleting a book you imported, or your account, deletes them), the book notes and journal entries you write (with the book and the day each is about, and for an answer you saved from Ask the book, its question; deleting a book you imported deletes its notes and entries), your Ask conversations (each question and answer, with the pages, or the times in an audiobook, they link to), if you choose to keep them in Ask, your quiz results from Ask (each question, the answer you picked or wrote, whether it was marked right and by whom, what your AI model said of it, and the chapter it was on, until you delete them in Ask, or delete the book or your account), the study guide you had your AI model write for a book from what you missed (its text, the pages it links to, and the page it goes up to, until you write it again, or delete it, the quiz results, the book or your account), for the daily review, for each highlight it has shown you, when it was last shown, when it is due again and whether you chose not to see it again, and which highlights it picked for today, the books you removed from your library, your listening queue (which books and articles, in which order, until you clear it or delete your account), the words you ask read aloud to say differently, and what to say for each, until you delete them, reading and listening places, reader settings and the AI and voice models you chose. Your own books’ text is also kept as plain text, page by page, so you can search it, and it goes with the book. An API key you save is kept encrypted, and is never shown or sent back to your browser."
+msgid "Your account holds your username, a hash of your password (Folio can’t read the password itself) and, if you add one, the email address you confirmed. It also holds what you add: your own books (and whether you archived each saved article, and when, and the summary your AI model wrote of it and the shelves it suggested, if you asked for them), highlights, notes, bookmarks (and the note you may add to one you made while listening), saved flashcards (the card’s text, the page it came from, and each review: when, and how well you knew it), words you look up in the dictionary, with their sentence and page, unless you turn this off on the Words page, the prompts you save for Ask the book (each one’s name and text), the X-Ray you build of a book (the people, places and terms in each chapter, the model that found them, and a fingerprint of the chapter’s text, to see if it changed), the notes you write or draw in Notes (each one’s title, and the pen strokes on each of its pages, never an image, and for a page you had your AI model read, or typed the text of yourself, the text it answered, the model, the text you typed, when, and a fingerprint of the page to see whether it changed) and the page colour you chose for them, where a note is attached in a book (the book, the page, and a short passage of its text, as a bookmark keeps, or the highlight it was drawn from, and whether it shows in the page’s text, and how tall), shelves (and the rules of a smart shelf, and which articles your AI model put on them), the stars you gave books, in half stars (nobody else ever sees them, and deleting a book you imported, or your account, deletes them), the book notes and journal entries you write (with the book and the day each is about, and for an answer you saved from Ask the book, its question; deleting a book you imported deletes its notes and entries), your Ask conversations (each question and answer, with the pages, or the times in an audiobook, they link to), if you choose to keep them in Ask, your quiz results from Ask (each question, the answer you picked or wrote, whether it was marked right and by whom, what your AI model said of it, and the chapter it was on, until you delete them in Ask, or delete the book or your account), the study guide you had your AI model write for a book from what you missed (its text, the pages it links to, and the page it goes up to, until you write it again, or delete it, the quiz results, the book or your account), for the daily review, for each highlight it has shown you, when it was last shown, when it is due again and whether you chose not to see it again, and which highlights it picked for today, the books you removed from your library, your listening queue (which books and articles, in which order, until you clear it or delete your account), the words you ask read aloud to say differently, and what to say for each, until you delete them, reading and listening places, reader settings and the AI and voice models you chose. Your own books’ text is also kept as plain text, page by page, so you can search it, and it goes with the book. An API key you save is kept encrypted, and is never shown or sent back to your browser."
+msgstr "Your account holds your username, a hash of your password (Folio can’t read the password itself) and, if you add one, the email address you confirmed. It also holds what you add: your own books (and whether you archived each saved article, and when, and the summary your AI model wrote of it and the shelves it suggested, if you asked for them), highlights, notes, bookmarks (and the note you may add to one you made while listening), saved flashcards (the card’s text, the page it came from, and each review: when, and how well you knew it), words you look up in the dictionary, with their sentence and page, unless you turn this off on the Words page, the prompts you save for Ask the book (each one’s name and text), the X-Ray you build of a book (the people, places and terms in each chapter, the model that found them, and a fingerprint of the chapter’s text, to see if it changed), the notes you write or draw in Notes (each one’s title, and the pen strokes on each of its pages, never an image, and for a page you had your AI model read, or typed the text of yourself, the text it answered, the model, the text you typed, when, and a fingerprint of the page to see whether it changed) and the page colour you chose for them, where a note is attached in a book (the book, the page, and a short passage of its text, as a bookmark keeps, or the highlight it was drawn from, and whether it shows in the page’s text, and how tall), shelves (and the rules of a smart shelf, and which articles your AI model put on them), the stars you gave books, in half stars (nobody else ever sees them, and deleting a book you imported, or your account, deletes them), the book notes and journal entries you write (with the book and the day each is about, and for an answer you saved from Ask the book, its question; deleting a book you imported deletes its notes and entries), your Ask conversations (each question and answer, with the pages, or the times in an audiobook, they link to), if you choose to keep them in Ask, your quiz results from Ask (each question, the answer you picked or wrote, whether it was marked right and by whom, what your AI model said of it, and the chapter it was on, until you delete them in Ask, or delete the book or your account), the study guide you had your AI model write for a book from what you missed (its text, the pages it links to, and the page it goes up to, until you write it again, or delete it, the quiz results, the book or your account), for the daily review, for each highlight it has shown you, when it was last shown, when it is due again and whether you chose not to see it again, and which highlights it picked for today, the books you removed from your library, your listening queue (which books and articles, in which order, until you clear it or delete your account), the words you ask read aloud to say differently, and what to say for each, until you delete them, reading and listening places, reader settings and the AI and voice models you chose. Your own books’ text is also kept as plain text, page by page, so you can search it, and it goes with the book. An API key you save is kept encrypted, and is never shown or sent back to your browser."
 
 #: src/client/features/account/SsoSection.tsx
 msgid "Your account isn’t linked to {name}. Link it to sign in with {name} as well as your password and passkeys."
@@ -13530,12 +13566,12 @@ msgid "Your answer is sent to your endpoint to be marked."
 msgstr "Your answer is sent to your endpoint to be marked."
 
 #: src/client/features/articles/SummarySetting.tsx
-msgid "Your Ask model, now {model}, writes a short summary of each article you save, and suggests shelves for it. The article’s text and the names of your shelves go to your own endpoint. If you change your Ask model, they go to the new one. Nothing is put on a shelf until you press it."
-msgstr "Your Ask model, now {model}, writes a short summary of each article you save, and suggests shelves for it. The article’s text and the names of your shelves go to your own endpoint. If you change your Ask model, they go to the new one. Nothing is put on a shelf until you press it."
+msgid "Your Ask model, now {model}, writes a short summary of each article you save, and suggests shelves for it. The article’s text and the names of your shelves go to your own endpoint. If you change your Ask model, they go to the new one."
+msgstr "Your Ask model, now {model}, writes a short summary of each article you save, and suggests shelves for it. The article’s text and the names of your shelves go to your own endpoint. If you change your Ask model, they go to the new one."
 
 #: src/client/features/articles/SummarySetting.tsx
-msgid "Your Ask model, now {name}, writes a short summary of each article you save, and suggests shelves for it. The article’s text and the names of your shelves go to {maker} on your own API key, and they bill you for it. If you change your Ask model, they go to the new one. Nothing is put on a shelf until you press it."
-msgstr "Your Ask model, now {name}, writes a short summary of each article you save, and suggests shelves for it. The article’s text and the names of your shelves go to {maker} on your own API key, and they bill you for it. If you change your Ask model, they go to the new one. Nothing is put on a shelf until you press it."
+msgid "Your Ask model, now {name}, writes a short summary of each article you save, and suggests shelves for it. The article’s text and the names of your shelves go to {maker} on your own API key, and they bill you for it. If you change your Ask model, they go to the new one."
+msgstr "Your Ask model, now {name}, writes a short summary of each article you save, and suggests shelves for it. The article’s text and the names of your shelves go to {maker} on your own API key, and they bill you for it. If you change your Ask model, they go to the new one."
 
 #: src/client/features/audiobook-import/audiobook-problems.ts
 msgid "Your audiobooks would go over {most}. Delete one to make room."
@@ -13825,6 +13861,14 @@ msgstr "Your model didn’t translate this."
 #: src/client/features/articles/article-messages.ts
 msgid "Your model is summarising the article. Open this page again in a moment to read it."
 msgstr "Your model is summarising the article. Open this page again in a moment to read it."
+
+#: src/client/features/articles/article-messages.ts
+msgid "Your model no longer has that article on that shelf. You may have taken it off already, or put it there yourself since."
+msgstr "Your model no longer has that article on that shelf. You may have taken it off already, or put it there yourself since."
+
+#: src/client/features/articles/ArticleCard.tsx
+msgid "Your model put this on"
+msgstr "Your model put this on"
 
 #: src/routes/copyright.tsx
 msgid "your name, and how to reach you;"

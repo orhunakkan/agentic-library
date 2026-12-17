@@ -34,12 +34,15 @@ export function setSummariseArticles(db: Pool, userId: number, on: boolean): Pro
 /** The setting as the Articles page shows it, with the model that would answer. */
 export async function summarySetting(db: Db, userId: number): Promise<ArticleSummarySetting> {
   const [rows, target] = await Promise.all([
-    db<{ summarise_articles: boolean }[]>`select summarise_articles from users where id = ${userId}`,
+    db<{ summarise_articles: boolean; file_articles: boolean }[]>`
+      select summarise_articles, file_articles from users where id = ${userId}`,
     readerAiTarget(db, userId),
   ])
+  const on = rows[0]?.summarise_articles === true
   return {
-    on: rows[0]?.summarise_articles === true,
+    on,
     answers: target && { provider: target.provider, model: modelOf(target) },
+    filing: on && rows[0]?.file_articles === true,
   }
 }
 

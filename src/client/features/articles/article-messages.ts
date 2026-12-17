@@ -206,6 +206,9 @@ export const DONE_TEXT = {
   summarised: msg`This article has its summary already.`,
   shelved: msg`Added to the shelf.`,
   'shelves-dismissed': msg`Suggestions dismissed.`,
+  'file-on': msg`New articles will go on the suggested shelves you already have. Earlier suggestions still wait for you.`,
+  'file-off': msg`New articles are no longer put on your shelves. Those filed already stay there.`,
+  unshelved: msg`Taken off the shelf.`,
 } as const
 
 export type ArticlesDone = keyof typeof DONE_TEXT
@@ -220,6 +223,8 @@ export const ERROR_TEXT = {
   'limit-books': msg`Your shelves can hold up to ${plural(MAX_SHELF_BOOKS_PER_USER, { other: '# books' })} in all. Take one off to add another.`,
   'smart-shelf': msg`That’s a smart shelf, which fills itself from its rules. The suggestion is gone.`,
   'not-suggested': msg`That suggestion is gone. You may have added or dismissed it already.`,
+  'summaries-off': msg`Turn on summaries first. The shelves are suggested with them.`,
+  'not-filed': msg`Your model no longer has that article on that shelf. You may have taken it off already, or put it there yourself since.`,
 } as const
 
 export type ArticlesError = keyof typeof ERROR_TEXT

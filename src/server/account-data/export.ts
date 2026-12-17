@@ -107,6 +107,8 @@ export interface AccountRows {
     keepAskHistory: boolean
     /** Whether each new article is sent to the reader's AI model for a summary. */
     summariseArticles: boolean
+    /** Whether each new article goes on the suggested shelves the reader has. */
+    fileArticles: boolean
     /** How many highlights a day the daily review shows; null for the default. */
     dailyReviewSize: number | null
   }
@@ -284,8 +286,17 @@ export interface AccountRows {
     linkedAt: Date
     koreaderPlace: { progress: string; percentage: number; deviceId: string; at: Date } | null
   })[]
-  /** `rules` is a smart shelf's rules as stored, null for a manual shelf. */
-  shelves: { id: string; name: string; createdAt: Date; rules: unknown; books: (BookKey & { addedAt: Date })[] }[]
+  /**
+   * `rules` is a smart shelf's rules as stored, null for a manual shelf; `filedByModel` is true for an article that the
+   * reader's model put on the shelf and not the reader.
+   */
+  shelves: {
+    id: string
+    name: string
+    createdAt: Date
+    rules: unknown
+    books: (BookKey & { addedAt: Date; filedByModel: boolean })[]
+  }[]
   removedBooks: (BookKey & { removedAt: Date })[]
   ratings: (BookKey & { stars: number; ratedAt: Date })[]
   /** The reader's note on each book as a whole. */
@@ -469,6 +480,7 @@ export function toAccountExport(
       saveWords: rows.account.saveWords,
       keepAskHistory: rows.account.keepAskHistory,
       summariseArticles: rows.account.summariseArticles,
+      fileArticles: rows.account.fileArticles,
       dailyReviewSize: rows.account.dailyReviewSize ?? DEFAULT_DAILY_SIZE,
     },
     sessions: rows.sessions.map((session) => ({
@@ -703,7 +715,7 @@ export function toAccountExport(
       name: s.name,
       createdAt: iso(s.createdAt),
       rules: s.rules,
-      books: s.books.map((b) => ({ book: book(b), addedAt: iso(b.addedAt) })),
+      books: s.books.map((b) => ({ book: book(b), addedAt: iso(b.addedAt), filedByModel: b.filedByModel })),
     })),
     removedBooks: rows.removedBooks.map((r) => ({ book: book(r), removedAt: iso(r.removedAt) })),
     ratings: rows.ratings.map((r) => ({ book: book(r), stars: r.stars, ratedAt: iso(r.ratedAt) })),

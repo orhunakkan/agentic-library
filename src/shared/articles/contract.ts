@@ -69,6 +69,8 @@ export interface ArticleView {
   summaryState: ArticleSummaryState | null
   /** The shelves the model suggested that it isn't on yet. */
   suggestedShelves: SuggestedShelf[]
+  /** The shelves the model put it on, by name. */
+  filedShelves: FiledShelf[]
 }
 
 /** Why an article has no summary: one is being written, or it wasn't; null when there is nothing to say. */
@@ -80,11 +82,18 @@ export interface SuggestedShelf {
   isNew: boolean
 }
 
+export interface FiledShelf {
+  id: string
+  name: string
+}
+
 /** Whether new articles are summarised, and the model that would: null with no key or endpoint to ask it on. */
 export interface ArticleSummarySetting {
   on: boolean
   /** The provider, and a listed model's id or the name of the model on the reader's own endpoint. */
   answers: { provider: AiProvider; model: string } | null
+  /** Whether new articles go on the shelves suggested for them that the reader has; never while `on` is false. */
+  filing: boolean
 }
 
 /** How far the reader got: read is finished; started is reading or did not finish; anything else is unread. */

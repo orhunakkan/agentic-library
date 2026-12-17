@@ -183,6 +183,19 @@ describe('Privacy', () => {
     await expect.element(summaries).toMatchTextContent('It is off until you turn it on.')
   })
 
+  it('says an article goes on a suggested shelf only when pressed, or on shelves there already once filing is on', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    /** Plain text in a part, with no role or name of its own to check. */
+    await expect
+      .element(main.getByText(/If you turn on article summaries on the Articles page/))
+      .toMatchTextContent(
+        'An article goes on a suggested shelf only when you press it, or by itself, on shelves you already have, if you turn on filing there. Folio keeps which shelves your model put it on, so you can take it off.',
+      )
+    await expect
+      .element(accountHolds)
+      .toMatchTextContent('shelves (and the rules of a smart shelf, and which articles your AI model put on them)')
+  })
+
   it('says the text of the reader’s own books is also kept as plain text to search it, and goes with the book', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
     await expect

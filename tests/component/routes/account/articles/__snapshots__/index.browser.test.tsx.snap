@@ -48,6 +48,54 @@ exports[`the Articles page’s text > reads in English as it did before translat
 }
 `;
 
+exports[`the Articles page’s text > reads in English as it did before translation: after file-off 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Articles",
+    "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page.",
+    "New articles are no longer put on your shelves. Those filed already stay there.",
+    "Inbox (0)",
+    "Archive (0)",
+    "Article address",
+    "Save",
+    "Summarise new articles with my AI model",
+    "Your Ask model, now łłàḿà, writes a short summary of each article you save, and suggests shelves for it. The article’s text and the names of your shelves go to your own endpoint. If you change your Ask model, they go to the new one. Nothing is put on a shelf until you press it.",
+    "Turn on summaries",
+    "0 of 500 articles",
+    "Nothing in your inbox. Articles you save land here.",
+    "Deleted articles are removed at once. Nightly backups keep a copy for up to eight months.",
+    "Saved articles",
+    "https://example.com/a-long-read",
+  ],
+  "title": "Articles | Folio",
+}
+`;
+
+exports[`the Articles page’s text > reads in English as it did before translation: after file-on 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Articles",
+    "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page.",
+    "New articles will go on the suggested shelves you already have. Earlier suggestions still wait for you.",
+    "Inbox (0)",
+    "Archive (0)",
+    "Article address",
+    "Save",
+    "Summarise new articles with my AI model",
+    "Your Ask model, now łłàḿà, writes a short summary of each article you save, and suggests shelves for it. The article’s text and the names of your shelves go to your own endpoint. If you change your Ask model, they go to the new one. Nothing is put on a shelf until you press it.",
+    "Turn on summaries",
+    "0 of 500 articles",
+    "Nothing in your inbox. Articles you save land here.",
+    "Deleted articles are removed at once. Nightly backups keep a copy for up to eight months.",
+    "Saved articles",
+    "https://example.com/a-long-read",
+  ],
+  "title": "Articles | Folio",
+}
+`;
+
 exports[`the Articles page’s text > reads in English as it did before translation: after mail-new 1`] = `
 {
   "text": [
@@ -408,6 +456,30 @@ exports[`the Articles page’s text > reads in English as it did before translat
 }
 `;
 
+exports[`the Articles page’s text > reads in English as it did before translation: after the error not-filed 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Articles",
+    "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page.",
+    "Your model no longer has that article on that shelf. You may have taken it off already, or put it there yourself since.",
+    "Inbox (0)",
+    "Archive (0)",
+    "Article address",
+    "Save",
+    "Summarise new articles with my AI model",
+    "Your Ask model, now łłàḿà, writes a short summary of each article you save, and suggests shelves for it. The article’s text and the names of your shelves go to your own endpoint. If you change your Ask model, they go to the new one. Nothing is put on a shelf until you press it.",
+    "Turn on summaries",
+    "0 of 500 articles",
+    "Nothing in your inbox. Articles you save land here.",
+    "Deleted articles are removed at once. Nightly backups keep a copy for up to eight months.",
+    "Saved articles",
+    "https://example.com/a-long-read",
+  ],
+  "title": "Articles | Folio",
+}
+`;
+
 exports[`the Articles page’s text > reads in English as it did before translation: after the error not-suggested 1`] = `
 {
   "text": [
@@ -439,6 +511,30 @@ exports[`the Articles page’s text > reads in English as it did before translat
     "Articles",
     "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page.",
     "That’s a smart shelf, which fills itself from its rules. The suggestion is gone.",
+    "Inbox (0)",
+    "Archive (0)",
+    "Article address",
+    "Save",
+    "Summarise new articles with my AI model",
+    "Your Ask model, now łłàḿà, writes a short summary of each article you save, and suggests shelves for it. The article’s text and the names of your shelves go to your own endpoint. If you change your Ask model, they go to the new one. Nothing is put on a shelf until you press it.",
+    "Turn on summaries",
+    "0 of 500 articles",
+    "Nothing in your inbox. Articles you save land here.",
+    "Deleted articles are removed at once. Nightly backups keep a copy for up to eight months.",
+    "Saved articles",
+    "https://example.com/a-long-read",
+  ],
+  "title": "Articles | Folio",
+}
+`;
+
+exports[`the Articles page’s text > reads in English as it did before translation: after the error summaries-off 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Articles",
+    "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page.",
+    "Turn on summaries first. The shelves are suggested with them.",
     "Inbox (0)",
     "Archive (0)",
     "Article address",
@@ -511,6 +607,30 @@ exports[`the Articles page’s text > reads in English as it did before translat
     "Articles",
     "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page.",
     "Marked as unread.",
+    "Inbox (0)",
+    "Archive (0)",
+    "Article address",
+    "Save",
+    "Summarise new articles with my AI model",
+    "Your Ask model, now łłàḿà, writes a short summary of each article you save, and suggests shelves for it. The article’s text and the names of your shelves go to your own endpoint. If you change your Ask model, they go to the new one. Nothing is put on a shelf until you press it.",
+    "Turn on summaries",
+    "0 of 500 articles",
+    "Nothing in your inbox. Articles you save land here.",
+    "Deleted articles are removed at once. Nightly backups keep a copy for up to eight months.",
+    "Saved articles",
+    "https://example.com/a-long-read",
+  ],
+  "title": "Articles | Folio",
+}
+`;
+
+exports[`the Articles page’s text > reads in English as it did before translation: after unshelved 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Articles",
+    "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page.",
+    "Taken off the shelf.",
     "Inbox (0)",
     "Archive (0)",
     "Article address",
@@ -788,6 +908,51 @@ exports[`the Articles page’s text > reads in English as it did before translat
 }
 `;
 
+exports[`the Articles page’s text > reads in English as it did before translation: the inbox, with filing on and an article on two shelves 1`] = `
+{
+  "text": [
+    "ACCOUNT",
+    "Articles",
+    "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page.",
+    "Inbox (1)",
+    "Archive (0)",
+    "Article address",
+    "Save",
+    "Summarise new articles with my AI model",
+    "Your Ask model, now Claude Sonnet 5.5, writes a short summary of each article you save, and suggests shelves for it. The article’s text and the names of your shelves go to Anthropic on your own API key, and they bill you for it. If you change your Ask model, they go to the new one.",
+    "Turn off summaries",
+    "File new articles on my shelves. Each new article goes on the shelves of yours your model suggests for it, as soon as its summary is written. A shelf you don’t have yet still waits for you to press it. Each article’s card says where it went, and takes it off again.",
+    "Turn off filing",
+    "1 of 500 articles",
+    "Ŕéàđíñĝ ŝłóŵłý 1",
+    "From ñéŵŝ.éxàmṕłé · 4 min read · saved just now",
+    "Unread",
+    "Summarise",
+    "Ŕéàđíñĝ ŝłóŵłý 1",
+    "Your model put this on",
+    "Ĥíŝţóŕý",
+    "Take off Ĥíŝţóŕý",
+    "Ŕéàđíñĝ ŝłóŵłý 1",
+    "Ţŕàðé",
+    "Take off Ţŕàðé",
+    "Ŕéàđíñĝ ŝłóŵłý 1",
+    "Add to queue Ŕéàđíñĝ ŝłóŵłý 1",
+    "Archive",
+    "Ŕéàđíñĝ ŝłóŵłý 1",
+    "Mark as read",
+    "Ŕéàđíñĝ ŝłóŵłý 1",
+    "Delete",
+    "Ŕéàđíñĝ ŝłóŵłý 1",
+    "Deleted articles are removed at once. Nightly backups keep a copy for up to eight months.",
+    "Saved articles",
+    "https://example.com/a-long-read",
+    "(the time it was saved)",
+    "Add to queue",
+  ],
+  "title": "Articles | Folio",
+}
+`;
+
 exports[`the Articles page’s text > reads in English as it did before translation: the inbox, with no key to summarise with 1`] = `
 {
   "text": [
@@ -824,6 +989,8 @@ exports[`the Articles page’s text > reads in English as it did before translat
     "Summarise new articles with my AI model",
     "Your Ask model, now Claude Sonnet 5.5, writes a short summary of each article you save, and suggests shelves for it. The article’s text and the names of your shelves go to Anthropic on your own API key, and they bill you for it. If you change your Ask model, they go to the new one. Nothing is put on a shelf until you press it.",
     "Turn off summaries",
+    "File new articles on my shelves. Each new article goes on the shelves of yours your model suggests for it, as soon as its summary is written. A shelf you don’t have yet still waits for you to press it. Each article’s card says where it went, and takes it off again.",
+    "Turn on filing",
     "5 of 500 articles",
     "Ŕéàđíñĝ ŝłóŵłý 1",
     "From ñéŵŝ.éxàmṕłé · 4 min read · saved just now",

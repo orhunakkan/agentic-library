@@ -1,4 +1,5 @@
 import '@tanstack/react-start/server-only'
+import type { FiledShelf } from '../../shared/articles/contract.ts'
 import { privateBookSlug, refFor } from '../../shared/content/book-slug.ts'
 import { byShelfName } from '../../shared/shelves/shelves.ts'
 import type { Db, Pool } from '../db.ts'
@@ -54,12 +55,12 @@ export function setFileArticles(
 }
 
 /** The shelves the reader's model put each article on, by the article's id. */
-export async function filedShelves(db: Db, userId: number): Promise<Map<string, { id: string; name: string }[]>> {
-  const rows = await db<{ book: string; id: string; name: string }[]>`
+export async function filedShelves(db: Db, userId: number): Promise<Map<string, FiledShelf[]>> {
+  const rows = await db<(FiledShelf & { book: string })[]>`
     select sb.user_book_id as book, s.id, s.name
     from shelf_books sb join shelves s on s.id = sb.shelf_id
     where sb.user_id = ${userId} and sb.user_book_id is not null and sb.filed_by_model`
-  const byArticle = new Map<string, { id: string; name: string }[]>()
+  const byArticle = new Map<string, FiledShelf[]>()
   for (const { book, id, name } of rows.sort(byShelfName))
     byArticle.set(book, [...(byArticle.get(book) ?? []), { id, name }])
   return byArticle

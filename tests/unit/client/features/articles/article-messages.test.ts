@@ -161,6 +161,10 @@ describe('the inbox and the archive', () => {
       summarised: 'This article has its summary already.',
       shelved: 'Added to the shelf.',
       'shelves-dismissed': 'Suggestions dismissed.',
+      'file-on':
+        'New articles will go on the suggested shelves you already have. Earlier suggestions still wait for you.',
+      'file-off': 'New articles are no longer put on your shelves. Those filed already stay there.',
+      unshelved: 'Taken off the shelf.',
     })
   })
 })

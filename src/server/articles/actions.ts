@@ -5,6 +5,7 @@ import {
   type ArticleReadState,
   type ArticlesState,
   type ArticleView,
+  type FiledShelf,
   siteOf,
   type WebFetchProblem,
 } from '../../shared/articles/contract.ts'
@@ -41,7 +42,7 @@ import {
   setArchived,
   type UserArticle,
 } from '../user-books.ts'
-import { setFileArticles, unshelveArticle } from './filing.ts'
+import { filedShelves, setFileArticles, unshelveArticle } from './filing.ts'
 import { enter } from './pacing.ts'
 import { decodePage, pictureAddresses } from './page.ts'
 import { hold, pictureAllowed } from './pending.ts'
@@ -276,6 +277,7 @@ function toArticleView(
   article: UserArticle,
   statuses: Record<string, ReadingStatus>,
   shelves: readonly ShelfRow[],
+  filed: ReadonlyMap<string, FiledShelf[]>,
 ): ArticleView {
   return {
     id: article.id,
@@ -291,13 +293,14 @@ function toArticleView(
     summary: article.summary,
     summaryState: article.summaryState,
     suggestedShelves: offeredShelves(article, shelves),
+    filedShelves: filed.get(article.id) ?? [],
   }
 }
 
 export function articlesState(request: Request): Promise<ArticlesState> {
   return signedInRead(request, 'articles', async ({ session, db }): Promise<ArticlesState> => {
     const { limits, articleTestHosts, mailIn } = getConfig()
-    const [articles, used, statuses, token, mailWaiting, summary, shelves] = await Promise.all([
+    const [articles, used, statuses, token, mailWaiting, summary, shelves, filed] = await Promise.all([
       listArticles(db, session.userId),
       imageBytesUsed(db, session.userId),
       libraryStatuses(db, session.userId),
@@ -305,11 +308,12 @@ export function articlesState(request: Request): Promise<ArticlesState> {
       listMailItems(db, session.userId, 'newsletter'),
       summarySetting(db, session.userId),
       listShelves(db, session.userId),
+      filedShelves(db, session.userId),
       resumeSummaries(db, session.userId),
     ])
     return {
       state: 'ready',
-      articles: articles.map((article) => toArticleView(article, statuses, shelves)),
+      articles: articles.map((article) => toArticleView(article, statuses, shelves, filed)),
       max: limits.articles,
       limits,
       testHosts: articleTestHosts,

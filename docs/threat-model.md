@@ -268,3 +268,7 @@ matches it, so the provider's checks on addresses are trusted for members.
 - **One server.** Folio runs on one machine, as one process or two ([README "Running two
   processes"](../README.md#running-two-processes)), so its availability is that machine's. Recovery is from backups,
   with the targets in [README "Availability and recovery"](../README.md#availability-and-recovery).
+- **An article's text can steer the model that summarises it.** With article summaries on, the model reads text its
+  reader didn't write, so a page can influence its summary and the shelves suggested. With filing on too
+  (`src/server/articles/filing.ts`), the most it can then do by itself is put that one article on shelves the reader
+  already has. It makes no shelf and touches no other book, and the article's card says where it went and takes it off.
