@@ -31,8 +31,8 @@ export interface Config {
   /** The operator's Google Books key; null, the default, never asks Google Books. */
   googleBooksApiKey: string | null
   googleBooksBase: string
-  /** Project Gutenberg, searched for free public-domain books on /account/books; null when FREE_BOOKS=off. */
   librivoxBase: string
+  /** Project Gutenberg, searched for free public-domain books on /account/books; null when FREE_BOOKS=off. */
   gutenbergBase: string | null
   wiktionaryBase: string
   wikipediaBase: string

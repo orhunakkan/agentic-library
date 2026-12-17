@@ -484,8 +484,9 @@ function PrivacyPage() {
             audiobook that has no ISBN, or whose ISBN isn’t found. It is off until you do. Then its title and author go
             to Open Library, and to Google Books too if this site is set up to use it, and for an audiobook the start of
             its title goes to LibriVox, whose covers come from archive.org. Folio keeps a match with its cover for you
-            to check, so your browser asks no other site for it. Once you answer, its cover and description are your
-            book’s or are deleted, and the rest of it is kept until you delete the book, so that you aren’t asked again.
+            to check, until you answer or delete the book, so your browser asks no other site for it. Once you answer,
+            its cover and description are your book’s or are deleted, and the rest of it is kept until you delete the
+            book, so that you aren’t asked again.
           </Trans>
         </p>
         <p>

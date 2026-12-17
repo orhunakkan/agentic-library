@@ -43,6 +43,7 @@ function allowedRedirect(target: URL): boolean {
 }
 
 async function request(url: string, accept: string, max: number, options: SiteOptions): Promise<Fetched<Uint8Array>> {
+  if (options.signal?.aborted) return { ok: false, problem: 'unavailable' }
   /** A turn shared by every app process, so Open Library sees at most one request a spacing from Folio. */
   if (!(await waitTurn(getDb(), 'open-library', { spacingMs: spacing(), maxWaitMs: MAX_WAIT_MS })))
     return { ok: false, problem: 'busy' }
@@ -55,6 +56,7 @@ async function request(url: string, accept: string, max: number, options: SiteOp
     userAgent: folioUserAgent(getConfig().openLibraryContact),
     log: { label: 'open library', path: (at) => at.pathname },
     fetch: options.fetch,
+    signal: options.signal,
   })
   return answer.ok ? { ok: true, value: answer.body } : answer
 }

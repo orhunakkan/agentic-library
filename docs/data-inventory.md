@@ -57,7 +57,7 @@ How to read the columns:
 | `user_book_chapters` | A private book's text, page by page, with each chapter's title and word counts | Yes | With its book | Removed with the books | Chapter titles only |
 | `user_book_pages` | A private book's text as plain text, page by page, with its search index | Yes | With its book | Removed with the books | No: made from the book's text |
 | `user_book_covers` | A private book's cover image | Yes | With its book | Removed with the books | Its size and source only |
-| `book_detail_offers` | A match found by a new book's title and author, for the reader to confirm: the site it is from, its address, title, author, description, year, series and cover | Yes | With its book; its description and cover go once the reader answers | Removed with the books | No: the sites' public data, and not yet the reader's |
+| `book_detail_offers` | A match found by a new book's title and author, for the reader to confirm: the site it is from, its address, title, author, description, year, series and cover | Yes | With its book; its description and cover go once the reader answers, and stay until then | Removed with the books | No: the sites' public data, and not yet the reader's |
 | `user_book_images` | A private book's pictures | Yes | With its book | Removed with the books | How many only |
 | `user_book_audio_files` | An audiobook's files: their type, size, length and upload progress. The audio is on disk, below | Yes | With its book | Removed with the books | How many and how big, with the audiobook |
 | `user_book_audio_chapters` | An audiobook's chapters: title, file, start and length | Yes | With its book | Removed with the books | Yes, with the audiobook |

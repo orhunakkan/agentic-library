@@ -1,11 +1,11 @@
 import '@tanstack/react-start/server-only'
 import type { FilledField } from '../../shared/import/details.ts'
-import { comparable, lookupTitle, sameAuthor, titleFit } from '../../shared/import/same-book.ts'
+import { comparable, lookupTitle, sameAuthor, titleFit, titleKey } from '../../shared/import/same-book.ts'
 import type { Fetched, OutboundProblem, SiteOptions } from '../outbound.ts'
 import { googleCover, searchTitle } from './google-books.ts'
 import { librivoxCover, searchLibrivox } from './librivox.ts'
 import { cover, search, work } from './open-library.ts'
-import { fieldText } from './open-library-parse.ts'
+import { fieldText, type OpenLibraryMatch } from './open-library-parse.ts'
 import { type FoundOffer, fetchedCover } from './store.ts'
 
 export interface TitledBook {
@@ -97,11 +97,11 @@ interface Candidate {
  * The first match by one of the book's authors with exactly its title, else the first with a title that is close, with
  * the title and the author's name that fitted. `titlesOf` gives each title a match goes by.
  */
-function bestFit<M extends { author: string | null; otherAuthors: string[] }>(
+function bestFit<T extends { author: string | null; otherAuthors: string[] }>(
   book: TitledBook,
-  matches: readonly M[],
-  titlesOf: (match: M) => Candidate[],
-): { match: M; title: string; author: string } | null {
+  matches: readonly T[],
+  titlesOf: (match: T) => Candidate[],
+): { match: T; title: string; author: string } | null {
   const fits = matches.flatMap((match) => {
     const names = match.author === null ? match.otherAuthors : [match.author, ...match.otherAuthors]
     const author = names.find((name) => sameAuthor(book.author, name))
@@ -116,17 +116,23 @@ function bestFit<M extends { author: string | null; otherAuthors: string[] }>(
   return { match, author, title: title ?? titled.title }
 }
 
+/**
+ * The titles a work goes by: its own, and its edition's. An edition that leaves out the subtitle of its work keeps it
+ * here, as it may be all that tells a retelling from the book.
+ */
+function openLibraryTitles({ title, subtitle, edition }: OpenLibraryMatch): Candidate[] {
+  if (!edition?.title) return [{ title, subtitle }]
+  const inherited = titleKey(edition.title) === titleKey(title) ? subtitle : null
+  return [
+    { title, subtitle },
+    { title: edition.title, subtitle: edition.subtitle ?? inherited },
+  ]
+}
+
 const fromOpenLibrary: Site = async (book, options) => {
   const searched = await search({ by: 'title', title: lookupTitle(book.title), author: book.author }, options)
   if (!searched.ok) return searched
-  const best = bestFit(book, searched.value, ({ title, subtitle, edition }) =>
-    edition?.title
-      ? [
-          { title, subtitle },
-          { title: edition.title, subtitle: edition.subtitle },
-        ]
-      : [{ title, subtitle }],
-  )
+  const best = bestFit(book, searched.value, openLibraryTitles)
   if (!best) return NO_MATCH
   const { match, title, author } = best
   const { coverId } = match
@@ -192,14 +198,19 @@ const SITES: readonly Site[] = [fromLibrivox, fromOpenLibrary, fromGoogleBooks]
  * then any book on Open Library, then on Google Books when the operator set its key. The first match that has a cover or
  * a description the book is `missing` is the one; a site that fails is noted, and the next is asked. A match names no
  * publisher, as a title doesn't name an edition.
+ *
+ * `readBook` is asked before each site, and answers null once the book may not be looked up any more: its reader turned
+ * that off, or deleted it. Nothing is asked after that.
  */
 export async function findByTitle(
-  book: TitledBook,
+  readBook: () => Promise<TitledBook | null>,
   missing: readonly FilledField[],
   options: SiteOptions = {},
 ): Promise<TitleLookup> {
   let problem: OutboundProblem | null = null
   for (const site of SITES) {
+    const book = await readBook()
+    if (!book) break
     const found = await site(book, options)
     if (!found.ok) {
       problem ??= found.problem

@@ -380,7 +380,9 @@ describe('Privacy', () => {
     await expect.element(byTitle).toMatchTextContent('It is off until you do')
     await expect.element(byTitle).toMatchTextContent('its title and author go to Open Library')
     await expect.element(byTitle).toMatchTextContent('the start of its title goes to LibriVox')
-    await expect.element(byTitle).toMatchTextContent('your browser asks no other site for it')
+    await expect
+      .element(byTitle)
+      .toMatchTextContent('until you answer or delete the book, so your browser asks no other')
   })
 
   it('says a free book search sends the words to Project Gutenberg from Folio’s server, and keeps neither them nor the file', async () => {

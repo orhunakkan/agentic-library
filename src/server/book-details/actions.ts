@@ -442,6 +442,12 @@ export const handleApply = (request: Request, id: string, options: SiteOptions =
     },
   )
 
+/**
+ * How long the sites have together to answer for one book. The importer stops waiting before that, but what is found
+ * after is still kept.
+ */
+const FILL_TIMEOUT_MS = 45_000
+
 /** The lookup of a book that has no ISBN. */
 const NO_ISBN: IsbnLookup = { found: null, known: false, problem: null }
 
@@ -454,9 +460,9 @@ const NOTHING_FILLED: Record<FilledField, boolean> = {
 }
 
 /**
- * Looks a book up by its title and author, and keeps a match for the reader to confirm. Whether it may be is read last,
- * so nothing is sent once the reader has turned it off or deleted the book. The book is imported and filled in already,
- * so an error here is logged and no more.
+ * Looks a book up by its title and author, and keeps a match for the reader to confirm. Whether it may be is read again
+ * before each site is asked, so none is once the reader has turned it off or deleted the book. The book is imported and
+ * filled in already, so an error here is logged and no more.
  */
 async function offerByTitle(
   db: Db,
@@ -466,9 +472,7 @@ async function offerByTitle(
   options: SiteOptions,
 ): Promise<{ offered: boolean; problem: OutboundProblem | null }> {
   try {
-    const book = await bookToLookUp(db, userId, bookId)
-    if (!book) return { offered: false, problem: null }
-    const { offer, problem } = await findByTitle(book, missing, options)
+    const { offer, problem } = await findByTitle(() => bookToLookUp(db, userId, bookId), missing, options)
     return { offered: offer !== null && (await saveOffer(db, userId, bookId, offer)), problem }
   } catch (error) {
     logError('book lookup by title', error)
@@ -500,7 +504,8 @@ export const handleFillDetails = (request: Request, id: string, options: SiteOpt
       const taken = await take(db, userId, 'book-lookup', { ip, detail: { bookId: id, kind: 'fill' } })
       if (!taken.ok) return fail(429, 'rate', { retryAt: taken.retryAt.toISOString() })
 
-      const { found, known, problem: isbnProblem } = isbn ? await findByIsbn(isbn, missing, options) : NO_ISBN
+      const timed = { ...options, signal: AbortSignal.timeout(FILL_TIMEOUT_MS) }
+      const { found, known, problem: isbnProblem } = isbn ? await findByIsbn(isbn, missing, timed) : NO_ISBN
       const filled = found ? await fillMissing(db, userId, id, found) : { changed: NOTHING_FILLED }
       if (filled === 'missing') return notFound()
       const { changed } = filled
@@ -509,7 +514,7 @@ export const handleFillDetails = (request: Request, id: string, options: SiteOpt
       /** Not for an ISBN a site failed to answer for: it may be known, and then names the book better than its title. */
       const titled =
         byTitle && !known && !isbnProblem
-          ? await offerByTitle(db, userId, id, missing, options)
+          ? await offerByTitle(db, userId, id, missing, timed)
           : { offered: false, problem: null }
       const problem = isbnProblem ?? titled.problem
       const outcome = { offered: titled.offered, ...(problem ? { problem } : {}) }

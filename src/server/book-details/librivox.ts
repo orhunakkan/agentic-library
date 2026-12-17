@@ -26,6 +26,7 @@ export function resetLibrivox(): void {
 }
 
 async function request(url: URL, accept: string, maxBytes: number, options: SiteOptions): Promise<Fetched<Uint8Array>> {
+  if (options.signal?.aborted) return { ok: false, problem: 'unavailable' }
   /** A turn shared by every app process, so LibriVox sees at most one request a spacing from Folio. */
   if (!(await waitTurn(getDb(), 'librivox', SPACING))) return { ok: false, problem: 'busy' }
   const answer = await fetchCapped(url.href, {
@@ -35,9 +36,10 @@ async function request(url: URL, accept: string, maxBytes: number, options: Site
     redirects: MAX_REDIRECTS,
     allowRedirect: isArchiveUrl,
     userAgent: folioUserAgent(),
-    /** The path alone: the query holds the book's title. */
-    log: { label: 'librivox', path: (at) => at.pathname },
+    /** Neither the query of a search nor the path of a cover, which both name the book. */
+    log: { label: 'librivox', path: (at) => (isArchiveUrl(at) ? '/:cover' : at.pathname) },
     fetch: options.fetch,
+    signal: options.signal,
   })
   return answer.ok ? { ok: true, value: answer.body } : answer
 }

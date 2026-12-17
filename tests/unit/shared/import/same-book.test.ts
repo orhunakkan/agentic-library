@@ -4,6 +4,7 @@ import { NO_DETAILS } from '~/shared/import/details'
 import {
   comparable,
   duplicateQuery,
+  lookupAuthor,
   lookupTitle,
   parseDuplicateQuery,
   sameAuthor,
@@ -115,6 +116,23 @@ describe('lookupTitle', () => {
     expect(lookupTitle('(500) Days of Summer')).toBe('(500) Days of Summer')
     expect(lookupTitle('[Untitled]')).toBe('[Untitled]')
     expect(lookupTitle(': a subtitle')).toBe(': a subtitle')
+  })
+})
+
+describe('lookupAuthor', () => {
+  it('is one name, with a surname written first turned round', () => {
+    expect(lookupAuthor('Jane Austen')).toBe('Jane Austen')
+    expect(lookupAuthor('Austen, Jane')).toBe('Jane Austen')
+    expect(lookupAuthor('Austen, Jane, 1775-1817')).toBe('Jane Austen')
+    expect(lookupAuthor('Tolkien, J.R.R.')).toBe('J.R.R. Tolkien')
+    expect(lookupAuthor('Neil Gaiman & Terry Pratchett')).toBe('Neil Gaiman')
+    expect(lookupAuthor('Neil Gaiman, Terry Pratchett')).toBe('Neil Gaiman')
+    expect(lookupAuthor('Pratchett, Terry; Gaiman, Neil')).toBe('Terry Pratchett')
+  })
+
+  it('is what there is when it isn’t a name', () => {
+    expect(lookupAuthor('')).toBe('')
+    expect(lookupAuthor('Homer,')).toBe('Homer')
   })
 })
 

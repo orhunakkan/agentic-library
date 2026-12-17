@@ -169,9 +169,8 @@ export function applyOffer(
     if (!offer) return 'gone'
     const found = { ...offer, publisher: null, cover: storedCover(offer) }
     const changed = await writeMissing(tx, bookId, book.missing, found)
-    if (!Object.values(changed).some(Boolean)) return 'gone'
     await answerOffer(tx, userId, bookId)
-    return { changed, source: offer.source }
+    return Object.values(changed).some(Boolean) ? { changed, source: offer.source } : 'gone'
   })
 }
 

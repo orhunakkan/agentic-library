@@ -135,7 +135,8 @@ reader to look at, within the limits above. A file is parsed in the reader's bro
 | I | Readers' own AI endpoints reaching inside | https only, never Folio's host, the same address check with redirects refused, link-local and cloud metadata addresses refused even with `AI_ENDPOINT_PRIVATE_ADDRESSES=allow` (`src/server/ai-endpoint/guarded-fetch.ts`) |
 
 Accepted: GitHub, Project Gutenberg, Wikimedia, Open Library, Google Books and LibriVox calls (`fetchCapped`,
-`src/server/outbound.ts`) go only to bases the operator sets, with same-host redirects, so they skip the address check.
+`src/server/outbound.ts`) go only to bases the operator sets, with redirects only to that host or the cover hosts named
+here, so they skip the address check. Open Library's covers are on its covers host and `archive.org`.
 A Google Books answer names its cover's address, which is fetched, at first and by a redirect, only over https from
 `books.google.com` or a `googleusercontent.com` host (`isCoverUrl`, `src/server/book-details/google-books-parse.ts`).
 A LibriVox answer names its cover's address too, fetched the same way only from `archive.org` or a host under it

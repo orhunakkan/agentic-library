@@ -68,12 +68,12 @@ const m4b = async () => [await fixture(threeChaptersUrl, 'ţĥŕéé-ćĥàṕţ
 
 type OnImported = Parameters<typeof AudiobookImporter>[0]['onImported']
 
-function importer(files: File[], locale: TestLocale, onImported: OnImported = async () => {}) {
+function importer(files: File[], locale: TestLocale, onImported: OnImported = async () => {}, titleLookup = false) {
   mount(
     <AudiobookImporter
       files={files}
       audioBytesUsed={0}
-      titleLookup={false}
+      titleLookup={titleLookup}
       limits={DEFAULT_LIMITS}
       onImported={onImported}
       onCancel={() => {}}
@@ -83,8 +83,8 @@ function importer(files: File[], locale: TestLocale, onImported: OnImported = as
 }
 
 /** Opens the review, with the title, author and narrator accented, as the files' own tags are data in English. */
-async function review(files: File[], locale: TestLocale, onImported?: OnImported) {
-  importer(files, locale, onImported)
+async function review(files: File[], locale: TestLocale, onImported?: OnImported, titleLookup?: boolean) {
+  importer(files, locale, onImported, titleLookup)
   await expect.element(page.getByTestId('audiobook-import-title')).toBeVisible()
   await userEvent.fill(page.getByTestId('audiobook-import-title'), 'Ţĥé Ŝàḿṕłé')
   await userEvent.fill(page.getByTestId('audiobook-import-author'), 'Àðà Ŀóvéłàćé')
@@ -243,6 +243,14 @@ describe('AudiobookImporter’s lookup of a saved audiobook', () => {
       expect(onImported).toHaveBeenCalledExactlyOnceWith(AUDIO_ID, undefined, undefined, undefined),
     )
     expect(asked()).toEqual([])
+  })
+
+  it('asks without an ISBN too when titles may be looked up', async () => {
+    const onImported = imported()
+    await review(await mp3s(), 'en', onImported, true)
+    await submit()
+    await vi.waitFor(() => expect(onImported).toHaveBeenCalledOnce())
+    expect(asked()).toHaveLength(1)
   })
 
   it('is imported though its lookup fails', async () => {

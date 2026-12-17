@@ -202,7 +202,6 @@ describe('looking a new book up by its title and author', () => {
 
   it('keeps the first of two lookups at once, and never reopens an answered one', async () => {
     const { userId, cookie, bookId } = await offered()
-    await post(cookie, bookId, { intent: 'dismiss-offer' })
     const late = {
       source: 'open-library',
       url: 'https://openlibrary.org/works/OL1W',
@@ -215,6 +214,9 @@ describe('looking a new book up by its title and author', () => {
       seriesNumber: null,
       cover: null,
     } as const
+    expect(await saveOffer(db(), userId, bookId, late)).toBe(false)
+    expect((await offerFor(db(), userId, bookId))?.title).toBe('Sapiens: A Brief History of Humankind')
+    await post(cookie, bookId, { intent: 'dismiss-offer' })
     expect(await saveOffer(db(), userId, bookId, late)).toBe(false)
     expect(await offerFor(db(), userId, bookId)).toBeNull()
   })
@@ -246,12 +248,25 @@ async function readOfferCover(userId: number, bookId: string) {
 }
 
 describe('a lookup by title that goes wrong', () => {
-  const SERIES_ONLY = { changed: { ...NOTHING }, offered: false }
+  it('gives every site together 45 seconds', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort())
+    try {
+      const { userId, cookie } = await reader()
+      const bookId = await readyEbook(raw, userId, AUSTEN)
+      expect((await fill(cookie, bookId)).body).toEqual({ changed: NOTHING, offered: false, problem: 'unavailable' })
+      expect(timeout).toHaveBeenCalledExactlyOnceWith(45_000)
+      expect(sent).toEqual([])
+    } finally {
+      timeout.mockRestore()
+    }
+  })
+
+  const NOTHING_OFFERED = { changed: NOTHING, offered: false }
 
   it('answers 200 with the problem when a site is down', async () => {
     const { userId, cookie } = await reader()
     const bookId = await readyEbook(raw, userId, { title: STUB_TITLES.error, author: 'Ada' })
-    expect(await fill(cookie, bookId)).toEqual({ status: 200, body: { ...SERIES_ONLY, problem: 'unavailable' } })
+    expect(await fill(cookie, bookId)).toEqual({ status: 200, body: { ...NOTHING_OFFERED, problem: 'unavailable' } })
   })
 
   it.each([
@@ -262,7 +277,7 @@ describe('a lookup by title that goes wrong', () => {
     const { userId, cookie } = await reader()
     const bookId = await readyEbook(raw, userId, AUSTEN)
     const odd = (async () => Response.json(json)) as typeof fetch
-    expect(await fill(cookie, bookId, odd)).toEqual({ status: 200, body: SERIES_ONLY })
+    expect(await fill(cookie, bookId, odd)).toEqual({ status: 200, body: NOTHING_OFFERED })
   })
 
   it('keeps text with a NUL or half a surrogate pair, without them', async () => {
@@ -289,7 +304,7 @@ describe('a lookup by title that goes wrong', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
       vi.mocked(saveOffer).mockRejectedValueOnce(new Error('refused'))
-      expect(await fill(cookie, bookId)).toEqual({ status: 200, body: SERIES_ONLY })
+      expect(await fill(cookie, bookId)).toEqual({ status: 200, body: NOTHING_OFFERED })
       expect(errors.mock.calls.map((call) => String(call[0]))).toEqual([
         expect.stringMatching(/^\[book lookup by title\] /),
       ])
@@ -350,6 +365,8 @@ describe('answering an offer', () => {
     expect(await offerFor(db(), userId, bookId)).toBeNull()
     expect(await listOffers(db(), userId)).toEqual([])
     expect(await post(cookie, bookId, { intent: 'use-offer' })).toBe(`/account/books/${bookId}?error=offer-gone`)
+    /** Nothing will ever come of it, so its cover and description go too. */
+    expect((await coverOf(cookie, bookId)).status).toBe(404)
   })
 
   it('fills a series with its number, and never offers an article one', async () => {
@@ -363,6 +380,17 @@ describe('answering an offer', () => {
     expect((await loadBookPage(db(), userId, bookId))?.details).toMatchObject({
       series: 'Humankind',
       seriesNumber: 1.5,
+    })
+    const other = await reader('other')
+    const article = await readyEbook(raw, other.userId, { ...SAPIENS, articleUrl: 'https://example.com/a' })
+    await raw`
+      insert into book_detail_offers (book_id, source, url, title, published_year, series)
+      values (${article}, 'open-library', 'https://openlibrary.org/works/OL1W', 'Sapiens', 2011, 'Humankind')`
+    expect((await offerFor(db(), other.userId, article))?.adds).toEqual(['year'])
+    await post(other.cookie, article, { intent: 'use-offer' })
+    expect((await loadBookPage(db(), other.userId, article))?.details).toMatchObject({
+      publishedYear: 2011,
+      series: null,
     })
   })
 

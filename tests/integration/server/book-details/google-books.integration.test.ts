@@ -22,7 +22,7 @@ import { LOOKUP_LIMIT } from '~/server/rate-limit'
 import { finishImport, loadBookPage, startImport, storeChapter } from '~/server/user-books'
 import { type BookDetails, FILLED_FIELDS, NO_DETAILS } from '~/shared/import/details'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
-import { googleBooksStub, STUB_VOLUMES } from '../../../stubs/google-books-stub'
+import { googleBooksStub, STUB_GOOGLE_TITLES, STUB_VOLUMES } from '../../../stubs/google-books-stub'
 import { openLibraryStub, STUB_ISBNS, STUB_TITLES } from '../../../stubs/open-library-stub'
 import { forgetTurns, turnAt } from '../../../support/server/pace'
 import { spend } from '../../../support/server/quota'
@@ -205,7 +205,7 @@ describe('filling in a new book’s details from Google Books', () => {
         series: 'Harbours',
         seriesNumber: 3,
         cover: null,
-        work: null,
+        work: 'OL405W',
       },
       known: true,
       problem: null,
@@ -313,13 +313,13 @@ describe('Google Books in Find cover and details', () => {
 
   it('lists Google Books’ matches for a title and author too, each asked for as a phrase', async () => {
     const { bookId, cookie } = await ready({})
-    const { body } = await lookup(cookie, { book: bookId, title: 'The "Harbour" Year', author: 'Ada “Archer”' })
+    const { body } = await lookup(cookie, { book: bookId, title: 'The "Harbour" Year', author: 'Archer, Ada “A.”' })
     expect((body.matches as { source: string }[]).map((match) => match.source)).toEqual([
       ...Array(5).fill('open-library'),
       'google-books',
     ])
     expect(Object.fromEntries(askedGoogle()[0]?.searchParams ?? [])).toMatchObject({
-      q: 'intitle:"The Harbour Year" inauthor:"Ada Archer"',
+      q: 'intitle:"The Harbour Year" inauthor:"Ada A. Archer"',
       printType: 'books',
     })
     await lookup(cookie, { book: bookId, title: 'The Harbour Year' })
@@ -331,10 +331,13 @@ describe('Google Books in Find cover and details', () => {
     const title = `${STUB_TITLES.sapiens}: A Brief History of Humankind`
     const { body } = await lookup(cookie, { book: bookId, title, author: 'Yuval Noah Harari' })
     expect(body.matches).toMatchObject([{ work: 'OL17075811W' }, { source: 'google-books' }])
-    const none = await lookup(cookie, { book: bookId, title: `${STUB_TITLES.none} (Unabridged)` })
-    expect(none.status).toBe(200)
-    const askedTitles = sent.map((url) => url.searchParams.get('title')).filter(Boolean)
-    expect(askedTitles).toEqual([title, STUB_TITLES.sapiens, `${STUB_TITLES.none} (Unabridged)`])
+    expect(sent.map((url) => url.searchParams.get('title')).filter(Boolean)).toEqual([title, STUB_TITLES.sapiens])
+    sent.length = 0
+    await lookup(cookie, { book: bookId, title: `${STUB_GOOGLE_TITLES.none}: A Subtitle` })
+    expect(askedGoogle().map((url) => url.searchParams.get('q'))).toEqual([
+      `intitle:"${STUB_GOOGLE_TITLES.none}: A Subtitle"`,
+      `intitle:"${STUB_GOOGLE_TITLES.none}"`,
+    ])
   })
 
   it('asks Open Library alone without a key', async () => {

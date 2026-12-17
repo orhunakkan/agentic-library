@@ -107,6 +107,15 @@ function namesIn(author: string): string[] {
   return names
 }
 
+/**
+ * The author to look a book up by, where a site takes a phrase: the first one named, with a surname written first turned
+ * round, as "Austen, Jane" isn't how a site writes it.
+ */
+export function lookupAuthor(author: string): string {
+  const [surname = '', forenames = ''] = (namesIn(author)[0] ?? '').split(',')
+  return `${forenames.trim()} ${surname.trim()}`.trim()
+}
+
 /** A name's letters and digits, sorted, so neither the order of its parts nor the points after initials matter. */
 const nameKey = (name: string) => Array.from(comparable(name).replaceAll(' ', '')).sort().join('')
 

@@ -15,6 +15,8 @@ export const STUB_TITLES = {
   bare: 'Bare Match',
   /** Two works with the title, the exact one after one with a subtitle. */
   two: 'Two Works',
+  /** A retelling, which only the work's subtitle says: its edition has none. */
+  retold: 'Retold Work',
 } as const
 
 /** ISBNs whose search answers differently; any other finds Pride and Prejudice. */
@@ -130,6 +132,19 @@ export async function openLibraryStub(request: Request): Promise<Response> {
         return Response.json({ numFound: 0, docs: [] })
       case STUB_TITLES.bare:
         return Response.json({ docs: [{ key: '/works/OL405W', title: STUB_TITLES.bare, author_name: ['Ada Archer'] }] })
+      case STUB_TITLES.retold:
+        return Response.json({
+          docs: [
+            {
+              key: '/works/OL408W',
+              title: STUB_TITLES.retold,
+              subtitle: 'A Graphic History',
+              author_name: ['Ada Archer'],
+              cover_i: 1,
+              editions: { docs: [{ title: STUB_TITLES.retold }] },
+            },
+          ],
+        })
       case STUB_TITLES.two:
         return Response.json({
           docs: [

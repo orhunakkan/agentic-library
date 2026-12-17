@@ -69,7 +69,7 @@ const book = (more: Partial<TitledBook> = {}): TitledBook => ({
   ...more,
 })
 const find = (more?: Partial<TitledBook>, missing: readonly FilledField[] = FILLED_FIELDS) =>
-  findByTitle(book(more), missing, options)
+  findByTitle(async () => book(more), missing, options)
 
 const HOLMES = { title: 'The Adventures of Sherlock Holmes (Unabridged)', author: 'Arthur Conan Doyle' }
 
@@ -122,6 +122,20 @@ describe('an audiobook on LibriVox', () => {
 })
 
 describe('asking LibriVox', () => {
+  it('never writes a title to the log, which a cover’s address holds too', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const failing = { fetch: (async () => new Response('Error', { status: 500 })) as typeof fetch }
+      await librivoxCover('https://archive.org/download/Covers/Adventures_Sherlock_Holmes.jpg', failing)
+      await searchLibrivox('Sherlock Holmes', failing)
+      const lines = logged.mock.calls.map((call) => call.join(' '))
+      expect(lines).toHaveLength(2)
+      expect(lines.join('\n')).not.toMatch(/holmes/i)
+    } finally {
+      logged.mockRestore()
+    }
+  })
+
   it('reads a 404 as no matches, and keeps that for an hour too', async () => {
     expect(await searchLibrivox('No Such Audiobook', options)).toEqual({ ok: true, value: [] })
     expect(await searchLibrivox('No Such Audiobook', options)).toEqual({ ok: true, value: [] })
@@ -140,6 +154,23 @@ describe('asking LibriVox', () => {
     const asked = sent.length
     expect(await searchLibrivox('Emma', options)).toEqual({ ok: false, problem: 'busy' })
     expect(sent).toHaveLength(asked)
+  })
+})
+
+describe('a lookup that goes on', () => {
+  const unknown = { title: STUB_TITLES.none, author: 'Grace Tester' }
+
+  it('asks no further site once the book may not be looked up any more', async () => {
+    const readBook = async () => (sent.length ? null : book({ ...unknown, audioMs: 1000 }))
+    expect(await findByTitle(readBook, FILLED_FIELDS, options)).toEqual({ offer: null, problem: null })
+    expect(sites()).toEqual(['librivox'])
+  })
+
+  it('sends nothing once its time is up', async () => {
+    const late = { ...options, signal: AbortSignal.abort() }
+    const found = await findByTitle(async () => book({ ...unknown, audioMs: 1000 }), FILLED_FIELDS, late)
+    expect(found).toEqual({ offer: null, problem: 'unavailable' })
+    expect(sent).toEqual([])
   })
 })
 
@@ -163,6 +194,13 @@ describe('a book on Open Library', () => {
   it('is the exact title before one that is only close', async () => {
     const { offer } = await find({ title: STUB_TITLES.two, author: 'Archer, Ada' })
     expect(offer).toMatchObject({ work: 'OL407W', title: STUB_TITLES.two })
+  })
+
+  it('is shown with the work’s subtitle, and refused for another, when its edition has none', async () => {
+    configured.key = null
+    const { offer } = await find({ title: STUB_TITLES.retold, author: 'Ada Archer' })
+    expect(offer?.title).toBe(`${STUB_TITLES.retold}: A Graphic History`)
+    expect((await find({ title: `${STUB_TITLES.retold}: A Brief History`, author: 'Ada Archer' })).offer).toBeNull()
   })
 
   it('is refused by another author', async () => {

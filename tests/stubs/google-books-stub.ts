@@ -68,7 +68,7 @@ export const STUB_GOOGLE_TITLES = { none: 'No Such Title', german: 'Auf Deutsch'
 
 function byTitle(query: string): Response {
   const title = /intitle:"([^"]*)"/.exec(query)?.[1] ?? ''
-  if (title === STUB_GOOGLE_TITLES.none) return Response.json({})
+  if (title.startsWith(STUB_GOOGLE_TITLES.none)) return Response.json({})
   const found = volume(STUB_VOLUMES.full, STUB_ISBNS.none)
   const language = title === STUB_GOOGLE_TITLES.german ? 'de' : 'en'
   return Response.json({ items: [{ ...found, volumeInfo: { ...found.volumeInfo, title, language } }] })

@@ -1,5 +1,6 @@
 import '@tanstack/react-start/server-only'
 import { KB, MB } from '../../shared/import/limits.ts'
+import { lookupAuthor } from '../../shared/import/same-book.ts'
 import { getConfig } from '../config.ts'
 import { getDb } from '../db.ts'
 import { answerCache, type Fetched, fetchCapped, folioUserAgent, type SiteOptions } from '../outbound.ts'
@@ -27,6 +28,7 @@ export function resetGoogleBooks(): void {
 }
 
 async function request(url: URL, accept: string, maxBytes: number, options: SiteOptions): Promise<Fetched<Uint8Array>> {
+  if (options.signal?.aborted) return { ok: false, problem: 'unavailable' }
   /** A turn shared by every app process, so Google sees at most one request a spacing from Folio. */
   if (!(await waitTurn(getDb(), 'google-books', SPACING))) return { ok: false, problem: 'busy' }
   const answer = await fetchCapped(url.href, {
@@ -39,6 +41,7 @@ async function request(url: URL, accept: string, maxBytes: number, options: Site
     /** The path alone: the query holds the key. */
     log: { label: 'google books', path: (at) => at.pathname },
     fetch: options.fetch,
+    signal: options.signal,
   })
   return answer.ok ? { ok: true, value: answer.body } : answer
 }
@@ -76,7 +79,7 @@ export async function searchIsbn(isbn: string, options: SiteOptions = {}): Promi
 
 /**
  * The volumes Google Books finds for a title and, unless it is empty, an author, or null when the operator set no key.
- * Each is asked for as a phrase, so quotation marks are taken out of both.
+ * Each is asked for as a phrase, so quotation marks are taken out of both, and one author is named.
  */
 export async function searchTitle(
   title: string,
@@ -88,7 +91,8 @@ export async function searchTitle(
       .replace(/["“”„]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()}"`
-  const query = author.trim() ? `intitle:${phrase(title)} inauthor:${phrase(author)}` : `intitle:${phrase(title)}`
+  const name = lookupAuthor(author)
+  const query = name ? `intitle:${phrase(title)} inauthor:${phrase(name)}` : `intitle:${phrase(title)}`
   const answer = await getJson(
     '/volumes',
     { q: query, printType: 'books', maxResults: String(MAX_MATCHES), fields: `items(${VOLUME_FIELDS})` },

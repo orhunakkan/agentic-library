@@ -9,7 +9,7 @@ import type { Db } from './db.ts'
 export const HANDOFFS = {
   /** An article fetched for its preview, waiting to be saved (`articles/pending.ts`). */
   'article-fetch': { maxAgeMs: 30 * 60_000, keep: 10 },
-  /** An Open Library search's ISBN and years, waiting for Apply (`book-details/actions.ts`). */
+  /** An Open Library search's ISBN, years, series and publishers, waiting for Apply (`book-details/actions.ts`). */
   'book-search': { maxAgeMs: 60 * 60_000, keep: 1 },
   /** A sign-in whose password was right, waiting for its two-step code (`totp/sign-in-code.ts`). */
   'sign-in-code': { maxAgeMs: 5 * 60_000, keep: 1 },

@@ -25,9 +25,11 @@ export interface OutboundOptions {
 /** What a site's client read from an answer, or why it has none. */
 export type Fetched<T> = { ok: true; value: T } | { ok: false; problem: OutboundProblem }
 
-/** What a site's client may be given: a stand-in for `fetch`, which tests pass. */
+/** What a site's client may be given: a stand-in for `fetch`, which tests pass, and when to give up. */
 export interface SiteOptions {
   fetch?: typeof fetch
+  /** Ends what is asked of every site together, and asks nothing more once it has. */
+  signal?: AbortSignal
 }
 
 /** How Folio names itself to other sites: its origin, and a contact when one is configured. */

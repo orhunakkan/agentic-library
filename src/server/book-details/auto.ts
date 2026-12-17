@@ -84,7 +84,7 @@ async function fromGoogleBooks(
  * Looks an ISBN up for the details a book is `missing`, and asks for nothing else. Open Library is asked first, and
  * Google Books, when the operator set its key, if Open Library doesn't know the ISBN or gave neither a cover nor a
  * description, or the year alone, that the book is missing. A publisher or a series isn't worth asking a second site.
- * What Google Books doesn't give is kept from Open Library.
+ * What Google Books doesn't give is kept from Open Library, its work for the link back included.
  */
 export async function findByIsbn(
   isbn: string,
@@ -109,6 +109,7 @@ export async function findByIsbn(
       publisher: google.found.publisher ?? found.publisher,
       series: found.series,
       seriesNumber: found.seriesNumber,
+      work: found.work,
     },
     known,
     problem,
