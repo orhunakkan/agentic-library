@@ -36,8 +36,14 @@ export interface SpreadLayout {
   height: number
 }
 
-export const ARTICLE_CLASS =
-  'prose-reader relative mx-auto w-full max-w-[calc(var(--reader-measure)+184px)] bg-r-paper px-5 pt-12 pb-12 outline-none sm:px-10 md:rounded-[3px] md:border md:border-r-line md:px-[84px] md:pt-[76px] md:pb-[92px] md:shadow-[0_24px_60px_-34px_rgba(18,28,58,.35)]'
+/**
+ * The width and side padding of the page and of the card after it. The reader's margins scale the padding, and the
+ * width with it, so the line keeps the length the reader chose.
+ */
+export const ARTICLE_SIDES =
+  'max-w-[calc(var(--reader-measure)+168px*var(--reader-margin)+16px)] px-[calc(20px*var(--reader-margin))] sm:px-[calc(40px*var(--reader-margin))] md:px-[calc(84px*var(--reader-margin))]'
+
+export const ARTICLE_CLASS = `prose-reader relative mx-auto w-full ${ARTICLE_SIDES} bg-r-paper pt-12 pb-12 outline-none md:rounded-[3px] md:border md:border-r-line md:pt-[76px] md:pb-[92px] md:shadow-[0_24px_60px_-34px_rgba(18,28,58,.35)]`
 
 export function Page({
   view,
@@ -151,7 +157,7 @@ export function PageBody({
           <p className="eyebrow text-r-accent">{t`Chapter ${chapterNumber}`}</p>
           <h1
             data-testid="reader-chapter-title"
-            className="mt-3 font-reader text-[clamp(28px,1.6em,40px)] leading-[1.15] font-medium tracking-[-0.015em] text-balance text-r-ink"
+            className="mt-3 font-reader text-[clamp(28px,1.6em,40px)] leading-[1.15] font-[number:calc(var(--reader-weight)+100)] tracking-[-0.015em] text-balance text-r-ink"
           >
             {view.chapterTitle}
           </h1>
@@ -166,7 +172,10 @@ export function PageBody({
             onFootnote={onFootnote}
             highlightRoot={rootRef}
           />
-          <p data-testid="reader-page-number" className="mt-12 text-center font-sans text-[13px] text-r-muted tabular">
+          <p
+            data-testid="reader-page-number"
+            className="mt-12 text-center font-sans text-[13px] font-normal tracking-normal text-r-muted tabular [word-spacing:normal]"
+          >
             <PageNumber number={view.page.pageNumber} />
           </p>
         </>

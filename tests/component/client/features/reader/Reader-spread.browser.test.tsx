@@ -694,6 +694,115 @@ describe('Reader in two columns of one long paragraph', () => {
   })
 })
 
+describe('Reader in two columns, when the type changes', () => {
+  /** A spread far enough in for its first words to be in another one once the text before them widens or narrows. */
+  const FAR = 9
+  const settings = page.getByRole('button', { name: 'Settings', exact: true }).last()
+  /** Presses a choice's tile, which covers its radio. */
+  const choose = (group: string, choice: string) =>
+    page.getByRole('radiogroup', { name: group }).getByText(choice, { exact: true }).click()
+  /** The box of a whole word of the long paragraph. */
+  const wordBox = (word: string) => {
+    const text = document.querySelector('#reader-content [data-highlight-root] p')?.firstChild
+    if (!(text instanceof Text)) throw new Error('No paragraph')
+    const at = text.data.indexOf(`${word} `)
+    const range = document.createRange()
+    range.setStart(text, at)
+    range.setEnd(text, at + word.length)
+    return range.getBoundingClientRect()
+  }
+  const wordShown = (word: string) => {
+    const box = flowElement().getBoundingClientRect()
+    const rect = wordBox(word)
+    return rect.left >= box.left - 1 && rect.right <= box.right + 1
+  }
+
+  it.each([
+    { group: 'Text weight', choice: 'Light' },
+    { group: 'Letter spacing', choice: 'Wider' },
+  ])(
+    'shows the spread with the words read after a new $group, though the text’s box stays as it was',
+    async (setting) => {
+      savePrefs({ spread: true, fontSize: 23 })
+      await mountReader({ content: longParagraph })
+      await expect.element(spreadFlow).toBeInTheDocument()
+      /** As tall as it could ever need to be, so nothing that watches its size hears of the change. */
+      const root = document.querySelector<HTMLElement>('#reader-content [data-highlight-root]')
+      if (!root) throw new Error('No page text')
+      root.style.height = '60000px'
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      for (let i = 1; i <= FAR; i++) {
+        await userEvent.keyboard('{ArrowRight}')
+        await vi.waitFor(() => expect(shownIndex()).toBe(i))
+      }
+      const { node, offset } = textAtSpreadStart()
+      const word = /word-\d+/.exec(node.data.slice(offset))?.[0]
+      if (!word) throw new Error('No word at the spread’s start')
+      expect(wordShown(word)).toBe(true)
+      const width = wordBox(word).width
+
+      await settings.click()
+      await choose(setting.group, setting.choice)
+
+      await vi.waitFor(() => expect(wordBox(word).width).not.toBe(width))
+      await vi.waitFor(() => expect(wordShown(word)).toBe(true))
+      expect(shownIndex(), 'the words moved to another spread').not.toBe(FAR)
+      expect(aligned(shownIndex())).toBe(true)
+    },
+  )
+
+  it('keeps a highlight on the same words', async () => {
+    const id = '7a1c0000-0000-4000-8000-000000000200'
+    const text = 'word-200 word-201'
+    const start = Array.from({ length: 199 }, (_, i) => `word-${i + 1} `).join('').length
+    CSS.highlights.clear()
+    account.getBookHighlights.mockResolvedValue({
+      state: 'ready',
+      highlights: [
+        {
+          id,
+          color: 'green',
+          style: 'fill',
+          note: null,
+          tags: [],
+          text,
+          status: 'ok',
+          place: {
+            chapterIndex: 0,
+            chapterTitle: 'History',
+            chapter: 'history',
+            page: 1,
+            pageHref: '/read/essays/history',
+            href: `/read/essays/history#highlight-${id}`,
+            label: 'Ch. 1 · p. 1',
+            position: 0,
+            start,
+            end: start + text.length,
+          },
+          createdAt: '2026-11-01T10:00:00Z',
+          updatedAt: '2026-11-01T10:00:00Z',
+        },
+      ],
+    })
+    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [], pageColor: 'auto' })
+    await mountReader({ content: longParagraph, signedIn: true })
+    await expect.element(spreadFlow).toBeInTheDocument()
+    const marked = () => [...(CSS.highlights.get('hl-green') ?? [])].map((range) => range.toString())
+    await vi.waitFor(() => expect(marked()).toEqual([text]))
+    const width = wordBox('word-200').width
+
+    await settings.click()
+    for (const [group, choice] of [
+      ['Text weight', 'Bold'],
+      ['Letter spacing', 'Wider'],
+    ] as const)
+      await choose(group, choice)
+
+    await vi.waitFor(() => expect(wordBox('word-200').width).toBeGreaterThan(width))
+    expect(marked()).toEqual([text])
+  })
+})
+
 describe('Reader in two columns of a printed page', () => {
   it('opens a gloss’s meaning just below the word, in whichever column the word is', async () => {
     await mountReader({ at: '/read/confessions/7', content: glossedPage })

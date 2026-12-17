@@ -633,6 +633,10 @@
   --reader-hyphens: auto;
   --reader-leading: 1.85;
   --reader-measure: 660px;
+  --reader-weight: 400;
+  --reader-letter-spacing: 0em;
+  --reader-word-spacing: 0em;
+  --reader-margin: 1;
 }
 
 @layer base {
@@ -708,11 +712,21 @@
 .prose-reader {
   font-family: var(--font-reader);
   font-size: var(--reader-font-size);
+  font-weight: var(--reader-weight);
+  letter-spacing: var(--reader-letter-spacing);
+  word-spacing: var(--reader-word-spacing);
   line-height: var(--reader-leading);
   color: rgb(var(--r-ink));
   font-optical-sizing: auto;
   hyphens: var(--reader-hyphens);
   overflow-wrap: break-word;
+}
+/** Emphasis, headings and a table's headings stand out from the text by as much at every weight the reader picks. */
+.prose-reader :is(strong, b) {
+  font-weight: min(900, calc(var(--reader-weight) + 300));
+}
+.prose-reader :is(h2, h3, h4, p.question, th, strong, b) :is(strong, b) {
+  font-weight: bolder;
 }
 .prose-reader p {
   margin: 0 0 0.9em;
@@ -728,12 +742,12 @@
   margin-block: 1.1em;
 }
 .prose-reader p.question {
-  font-weight: 650;
+  font-weight: calc(var(--reader-weight) + 250);
 }
 .prose-reader h2,
 .prose-reader h3,
 .prose-reader h4 {
-  font-weight: 650;
+  font-weight: calc(var(--reader-weight) + 250);
   text-align: center;
   line-height: 1.35;
   margin: 1.5em 0 0.8em;
@@ -765,6 +779,14 @@
 .prose-reader sub {
   font-size: 0.72em;
   line-height: 0;
+}
+/** What isn't the book's running text keeps the usual spacing: code, maths and the run buttons. */
+.prose-reader :is(code, pre, math, [data-run-layer]) {
+  letter-spacing: normal;
+  word-spacing: normal;
+}
+.prose-reader [data-run-layer] {
+  font-weight: 400;
 }
 /** Code reads left to right in any book, set apart so a right-to-left paragraph around it doesn't reorder it. */
 .prose-reader code,
@@ -813,7 +835,7 @@
   overflow-wrap: anywhere;
 }
 .prose-reader th {
-  font-weight: 650;
+  font-weight: calc(var(--reader-weight) + 250);
 }
 .prose-reader figure {
   margin: 1.5em 0;
@@ -861,6 +883,11 @@
 }
 .prose-reader {
   counter-reset: tmlEqnNo;
+}
+/** Space between letters would pull a right-to-left script's joined letters apart. */
+[dir="rtl"].prose-reader,
+[dir="rtl"] .prose-reader {
+  letter-spacing: normal;
 }
 .prose-reader .tml-eqn::before {
   counter-increment: tmlEqnNo;
@@ -1042,6 +1069,8 @@
   font-size: 16px;
   font-style: normal;
   font-weight: 400;
+  letter-spacing: normal;
+  word-spacing: normal;
   line-height: 1.5;
   text-align: start;
   text-indent: 0;
@@ -1142,14 +1171,23 @@
     cursor: zoom-in;
   }
 }
+/** Keeps the one weight its font has, and its letters joined, whatever weight and spacing the reader picks. */
 .arabic {
   font-family: var(--font-arabic);
   font-size: 1.3em;
+  font-weight: 400;
+  letter-spacing: normal;
+  word-spacing: normal;
   line-height: 1.8em;
   color: rgb(var(--r-emph));
   font-style: normal;
 }
+:is(h2, h3, h4) > .arabic {
+  font-weight: 650;
+}
+/** A glossed phrase is a button, which browsers would give its own word spacing. */
 .gloss {
+  word-spacing: inherit;
   text-decoration: underline dashed rgb(var(--r-gloss));
   text-decoration-thickness: 1.5px;
   text-underline-offset: 0.28em;

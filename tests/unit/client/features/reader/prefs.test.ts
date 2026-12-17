@@ -11,6 +11,10 @@ import {
   LAYOUT_OPTIONS,
   LEADING_NAMES,
   LEADING_OPTIONS,
+  LETTER_SPACING_VALUES,
+  MARGIN_NAMES,
+  MARGIN_OPTIONS,
+  MARGIN_VALUES,
   MEASURE_NAMES,
   MEASURE_OPTIONS,
   MEASURE_VALUES,
@@ -22,10 +26,17 @@ import {
   type ReaderPrefs,
   type SiteLook,
   SLOW_SCREEN_QUERY,
+  SPACING_NAMES,
+  SPACING_OPTIONS,
   siteLook,
   stepFontSize,
   THEME_NAMES,
   THEME_OPTIONS,
+  textWeight,
+  WEIGHT_NAMES,
+  WEIGHT_OPTIONS,
+  WORD_SPACING_VALUES,
+  weightChoices,
   withSynced,
 } from '~/client/features/reader/prefs'
 import { LEADINGS, MEASURES, READER_FONTS, READER_THEMES } from '~/shared/sync/sync'
@@ -176,6 +187,51 @@ describe('justify', () => {
   it('stays on this device', () => {
     expect(changesSynced({ justify: false }, DEFAULT_PREFS)).toBe(false)
     expect(pickSynced({ ...DEFAULT_PREFS, justify: false })).toEqual(pickSynced(DEFAULT_PREFS))
+  })
+})
+
+describe('text weight, spacing and margins', () => {
+  const CHOICES = {
+    weight: { values: ['light', 'regular', 'medium', 'bold'], fallback: 'regular' },
+    letterSpacing: { values: ['normal', 'wide', 'wider'], fallback: 'normal' },
+    wordSpacing: { values: ['normal', 'wide', 'wider'], fallback: 'normal' },
+    margins: { values: ['narrow', 'normal', 'wide'], fallback: 'normal' },
+  } as const
+  const keys = ['weight', 'letterSpacing', 'wordSpacing', 'margins'] as const
+
+  it.each(keys)('reads a saved %s back, and falls back to the default for anything else', (key) => {
+    const { values, fallback } = CHOICES[key]
+    expect(DEFAULT_PREFS[key]).toBe(fallback)
+    expect(parsePrefs(null, LIGHT)[key]).toBe(fallback)
+    for (const value of values) expect(parsePrefs(JSON.stringify({ [key]: value }), LIGHT)[key]).toBe(value)
+    for (const value of ['heavy', 'toString', 400, true, null])
+      expect(parsePrefs(JSON.stringify({ [key]: value }), LIGHT)[key], String(value)).toBe(fallback)
+  })
+
+  it.each(keys)('keeps %s on this device', (key) => {
+    for (const value of CHOICES[key].values) {
+      expect(changesSynced({ [key]: value }, DEFAULT_PREFS)).toBe(false)
+      expect(pickSynced({ ...DEFAULT_PREFS, [key]: value })).toEqual(pickSynced(DEFAULT_PREFS))
+    }
+    const last = CHOICES[key].values.at(-1)
+    expect(withSynced({ ...DEFAULT_PREFS, [key]: last }, pickSynced(DEFAULT_PREFS))[key]).toBe(last)
+  })
+
+  it('spaces letters and words by up to what WCAG 1.4.12 names, and scales the margins from half to 1.75', () => {
+    expect(LETTER_SPACING_VALUES).toEqual({ normal: '0em', wide: '0.06em', wider: '0.12em' })
+    expect(WORD_SPACING_VALUES).toEqual({ normal: '0em', wide: '0.08em', wider: '0.16em' })
+    expect(MARGIN_VALUES).toEqual({ narrow: 0.5, normal: 1, wide: 1.75 })
+  })
+
+  it('offers every weight for a font that has them all, and regular and bold for OpenDyslexic', () => {
+    for (const font of READER_FONTS.filter((name) => name !== 'opendyslexic'))
+      expect(weightChoices(font), font).toEqual(['light', 'regular', 'medium', 'bold'])
+    expect(weightChoices('opendyslexic')).toEqual(['regular', 'bold'])
+  })
+
+  it('draws the saved weight where the font has it, and light and medium as regular where it doesn’t', () => {
+    expect(CHOICES.weight.values.map((weight) => textWeight('literata', weight))).toEqual([300, 400, 500, 600])
+    expect(CHOICES.weight.values.map((weight) => textWeight('opendyslexic', weight))).toEqual([400, 400, 400, 600])
   })
 })
 
@@ -416,6 +472,9 @@ describe('the settings’ names for each choice', () => {
     [MEASURE_OPTIONS, MEASURE_NAMES],
     [LAYOUT_OPTIONS, LAYOUT_NAMES],
     [PROGRESS_OPTIONS, PROGRESS_NAMES],
+    [WEIGHT_OPTIONS, WEIGHT_NAMES],
+    [SPACING_OPTIONS, SPACING_NAMES],
+    [MARGIN_OPTIONS, MARGIN_NAMES],
   ] as const
 
   it('names each choice in English as its option’s label does', () => {

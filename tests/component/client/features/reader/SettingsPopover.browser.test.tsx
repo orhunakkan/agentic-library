@@ -189,6 +189,70 @@ describe('SettingsPopover', () => {
     expect(update).toHaveBeenCalledExactlyOnceWith({ leading: 'compact' })
   })
 
+  describe('text weight, spacing and margins', () => {
+    const names = (label: string) =>
+      group(label)
+        .getByRole('radio')
+        .elements()
+        .map((radio) => radio.parentElement?.textContent)
+
+    it('come beside the settings they go with, at their defaults', async () => {
+      await openSettings()
+      const headings = [...dialog.element().querySelectorAll('p[id]')].map((p) => p.textContent)
+      expect(headings.slice(1, 9)).toEqual([
+        'Font',
+        'Font size',
+        'Text weight',
+        'Line spacing',
+        'Letter spacing',
+        'Word spacing',
+        'Text',
+        'Page width',
+      ])
+      expect(headings[9]).toBe('Margins')
+      for (const [label, testId, choices, checked] of [
+        ['Text weight', 'reader-settings-weight', ['Light', 'Regular', 'Medium', 'Bold'], 'Regular'],
+        ['Letter spacing', 'reader-settings-letter-spacing', ['Normal', 'Wide', 'Wider'], 'Normal'],
+        ['Word spacing', 'reader-settings-word-spacing', ['Normal', 'Wide', 'Wider'], 'Normal'],
+        ['Margins', 'reader-settings-margins', ['Narrow', 'Normal', 'Wide'], 'Normal'],
+      ] as const) {
+        await expect.element(group(label)).toHaveAttribute('data-testid', testId)
+        expect(names(label)).toEqual(choices)
+        await expect.element(group(label).getByRole('radio', { name: checked, exact: true })).toBeChecked()
+      }
+    })
+
+    it.each([
+      ['Text weight', 'Medium', { weight: 'medium' }],
+      ['Letter spacing', 'Wide', { letterSpacing: 'wide' }],
+      ['Word spacing', 'Wider', { wordSpacing: 'wider' }],
+      ['Margins', 'Narrow', { margins: 'narrow' }],
+    ] as const)('changes the %s when %s is chosen', async (label, choice, patch) => {
+      const update = await openSettings()
+      const radio = group(label).getByRole('radio', { name: choice, exact: true })
+      await radio.click()
+      expect(update).toHaveBeenCalledExactlyOnceWith(patch)
+      await expect.element(radio).toBeChecked()
+      await expectNoAxeViolations()
+    })
+
+    it('offers OpenDyslexic’s two weights, and brings a saved one back with another font', async () => {
+      await openSettings({ prefs: { font: 'opendyslexic', weight: 'medium' } })
+      expect(names('Text weight')).toEqual(['Regular', 'Bold'])
+      await expect.element(group('Text weight').getByRole('radio', { name: 'Regular' })).toBeChecked()
+      await group('Font').getByRole('radio', { name: 'Geist' }).click()
+      await expect.element(group('Text weight').getByRole('radio', { name: 'Medium' })).toBeChecked()
+    })
+
+    it('says that two columns keep their own margins, while they are asked for', async () => {
+      const note = dialog.getByText('Two columns keep their own margins.')
+      await openSettings({ prefs: { spread: true } })
+      await expect.element(note).toBeVisible()
+      await group('Reading mode').getByRole('radio', { name: 'Scroll' }).click()
+      await expect.element(note).not.toBeInTheDocument()
+    })
+  })
+
   it('changes the page width when a width is chosen', async () => {
     const update = await openSettings()
     await group('Page width').getByRole('radio', { name: 'Narrow' }).click()

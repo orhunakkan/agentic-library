@@ -16,6 +16,12 @@ export type ReaderTheme = (typeof READER_THEMES)[number]
 export type Leading = (typeof LEADINGS)[number]
 export type Measure = (typeof MEASURES)[number]
 export type ReaderFont = (typeof READER_FONTS)[number]
+export const TEXT_WEIGHTS = ['light', 'regular', 'medium', 'bold'] as const
+export const SPACINGS = ['normal', 'wide', 'wider'] as const
+export const MARGINS = ['narrow', 'normal', 'wide'] as const
+export type TextWeight = (typeof TEXT_WEIGHTS)[number]
+export type Spacing = (typeof SPACINGS)[number]
+export type Margins = (typeof MARGINS)[number]
 export type ReaderLayout = 'pages' | 'scroll'
 /** What the reader's progress line shows: the page in the chapter, the percentage of the book, or the time left. */
 export type ProgressMode = 'page' | 'percent' | 'time'
@@ -49,6 +55,14 @@ export interface ReaderPrefs {
    * help for keeping one's place on this device, so it stays here.
    */
   ruler: boolean
+  /**
+   * How heavy the text is, how far apart its letters and words stand, and how wide the page's side margins are. They
+   * suit a screen, as the type size does, so they stay on this device.
+   */
+  weight: TextWeight
+  letterSpacing: Spacing
+  wordSpacing: Spacing
+  margins: Margins
 }
 
 export const PREFS_KEY = 'reader-prefs'
@@ -59,6 +73,12 @@ const SYNCED_KEYS = ['theme', 'font', 'leading', 'measure'] as const
 export const FONT_SIZES = [15, 17, 19, 21, 23, 25, 27, 30, 34, 38, 44] as const
 export const LEADING_VALUES: Record<Leading, number> = { compact: 1.6, normal: 1.85, relaxed: 2.15 }
 export const MEASURE_VALUES: Record<Measure, number> = { narrow: 560, normal: 660, wide: 780 }
+export const WEIGHT_VALUES: Record<TextWeight, number> = { light: 300, regular: 400, medium: 500, bold: 600 }
+/** The widest spacings are those WCAG 1.4.12 names as what a reader may need. */
+export const LETTER_SPACING_VALUES: Record<Spacing, string> = { normal: '0em', wide: '0.06em', wider: '0.12em' }
+export const WORD_SPACING_VALUES: Record<Spacing, string> = { normal: '0em', wide: '0.08em', wider: '0.16em' }
+/** What the article's side padding is multiplied by. */
+export const MARGIN_VALUES: Record<Margins, number> = { narrow: 0.5, normal: 1, wide: 1.75 }
 export const FONT_FAMILIES: Record<ReaderFont, string> = {
   literata: '"Literata Variable", ui-serif, Georgia, serif',
   'source-serif': '"Source Serif 4 Variable", ui-serif, Georgia, serif',
@@ -89,6 +109,22 @@ export const LEADING_OPTIONS: { value: Leading; label: string }[] = [
   { value: 'relaxed', label: 'Relaxed' },
 ]
 export const MEASURE_OPTIONS: { value: Measure; label: string }[] = [
+  { value: 'narrow', label: 'Narrow' },
+  { value: 'normal', label: 'Normal' },
+  { value: 'wide', label: 'Wide' },
+]
+export const WEIGHT_OPTIONS: { value: TextWeight; label: string }[] = [
+  { value: 'light', label: 'Light' },
+  { value: 'regular', label: 'Regular' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'bold', label: 'Bold' },
+]
+export const SPACING_OPTIONS: { value: Spacing; label: string }[] = [
+  { value: 'normal', label: 'Normal' },
+  { value: 'wide', label: 'Wide' },
+  { value: 'wider', label: 'Wider' },
+]
+export const MARGIN_OPTIONS: { value: Margins; label: string }[] = [
   { value: 'narrow', label: 'Narrow' },
   { value: 'normal', label: 'Normal' },
   { value: 'wide', label: 'Wide' },
@@ -125,6 +161,22 @@ export const MEASURE_NAMES: Record<Measure, MessageDescriptor> = {
   normal: msg({ message: 'Normal', comment: 'Page width between narrow and wide' }),
   wide: msg`Wide`,
 }
+export const WEIGHT_NAMES: Record<TextWeight, MessageDescriptor> = {
+  light: msg({ message: 'Light', context: 'text weight', comment: 'Text drawn thinner than usual' }),
+  regular: msg({ message: 'Regular', comment: 'Text weight between light and medium' }),
+  medium: msg({ message: 'Medium', comment: 'Text weight between regular and bold' }),
+  bold: msg({ message: 'Bold', comment: 'Text drawn heavier than usual' }),
+}
+export const SPACING_NAMES: Record<Spacing, MessageDescriptor> = {
+  normal: msg({ message: 'Normal', context: 'text spacing', comment: 'The usual space between letters or words' }),
+  wide: msg({ message: 'Wide', context: 'text spacing', comment: 'More space between letters or words' }),
+  wider: msg({ message: 'Wider', comment: 'The most space between letters or words' }),
+}
+export const MARGIN_NAMES: Record<Margins, MessageDescriptor> = {
+  narrow: msg({ message: 'Narrow', context: 'margins', comment: 'Narrow margins at the sides of the page' }),
+  normal: msg({ message: 'Normal', context: 'margins', comment: 'The usual margins at the sides of the page' }),
+  wide: msg({ message: 'Wide', context: 'margins', comment: 'Wide margins at the sides of the page' }),
+}
 export const LAYOUT_NAMES: Record<ReaderLayout, MessageDescriptor> = {
   pages: msg({ message: 'Pages', comment: 'Reading mode: one page at a time' }),
   scroll: msg({ message: 'Scroll', comment: 'Reading mode: the pages in one scrolling column' }),
@@ -150,6 +202,10 @@ export const DEFAULT_PREFS: ReaderPrefs = {
   eink: false,
   spread: false,
   ruler: false,
+  weight: 'regular',
+  letterSpacing: 'normal',
+  wordSpacing: 'normal',
+  margins: 'normal',
 }
 
 /** The media query a system matches when its user asks for more contrast, as with Increase contrast on macOS or iOS. */
@@ -217,12 +273,46 @@ export function parsePrefs(raw: string | null, site: SiteLook): ReaderPrefs {
     eink: typeof saved.eink === 'boolean' ? saved.eink : site.slowScreen,
     spread: saved.spread === true,
     ruler: saved.ruler === true,
+    weight: oneOf(saved.weight, TEXT_WEIGHTS, DEFAULT_PREFS.weight),
+    letterSpacing: oneOf(saved.letterSpacing, SPACINGS, DEFAULT_PREFS.letterSpacing),
+    wordSpacing: oneOf(saved.wordSpacing, SPACINGS, DEFAULT_PREFS.wordSpacing),
+    margins: oneOf(saved.margins, MARGINS, DEFAULT_PREFS.margins),
   }
 }
+
+/** The text weights a font can be drawn in: all of them, or two for OpenDyslexic, which has nothing between. */
+export function weightChoices(font: ReaderFont): readonly TextWeight[] {
+  return font === 'opendyslexic' ? ['regular', 'bold'] : TEXT_WEIGHTS
+}
+
+/** The choice that shows for a saved weight: regular where the font doesn't offer it, so it returns with another font. */
+export function shownWeight(font: ReaderFont, weight: TextWeight): TextWeight {
+  return weightChoices(font).includes(weight) ? weight : 'regular'
+}
+
+/** The `font-weight` the text is drawn in, as `--reader-weight`. */
+export const textWeight = (font: ReaderFont, weight: TextWeight): number => WEIGHT_VALUES[shownWeight(font, weight)]
 
 /** The text alignment and hyphenation the reader's paragraphs get, as `--reader-align` and `--reader-hyphens`. */
 export function textFlow(justify: boolean): { align: string; hyphens: string } {
   return justify ? { align: 'justify', hyphens: 'auto' } : { align: 'start', hyphens: 'manual' }
+}
+
+/** The variables on `<html>` that say how the book's text is set, which the boot script sets alike before it is drawn. */
+export function textVariables(prefs: ReaderPrefs): Record<string, string> {
+  const flow = textFlow(prefs.justify)
+  return {
+    '--reader-font': FONT_FAMILIES[prefs.font],
+    '--reader-font-size': `${prefs.fontSize}px`,
+    '--reader-leading': String(LEADING_VALUES[prefs.leading]),
+    '--reader-measure': `${MEASURE_VALUES[prefs.measure]}px`,
+    '--reader-align': flow.align,
+    '--reader-hyphens': flow.hyphens,
+    '--reader-weight': String(textWeight(prefs.font, prefs.weight)),
+    '--reader-letter-spacing': LETTER_SPACING_VALUES[prefs.letterSpacing],
+    '--reader-word-spacing': WORD_SPACING_VALUES[prefs.wordSpacing],
+    '--reader-margin': String(MARGIN_VALUES[prefs.margins]),
+  }
 }
 
 export function stepFontSize(size: number, direction: 1 | -1): number {

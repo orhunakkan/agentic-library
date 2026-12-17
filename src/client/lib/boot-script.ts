@@ -6,13 +6,18 @@ import {
   FONT_FAMILIES,
   FONT_SIZES,
   LEADING_VALUES,
+  LETTER_SPACING_VALUES,
+  MARGIN_VALUES,
   MEASURE_VALUES,
   MORE_CONTRAST_QUERY,
   PREFS_KEY,
   SLOW_SCREEN_QUERY,
+  TEXT_WEIGHTS,
   textFlow,
+  textWeight,
+  WORD_SPACING_VALUES,
 } from '~/client/features/reader/prefs'
-import { READER_THEMES } from '~/shared/sync/sync'
+import { READER_FONTS, READER_THEMES } from '~/shared/sync/sync'
 
 export const SITE_THEME_KEY = 'folio-theme'
 
@@ -24,9 +29,18 @@ const DEFAULT_THEMES = [false, true].map((dark) =>
   [false, true].map((moreContrast) => defaultTheme({ dark, moreContrast })),
 )
 
+/** The `font-weight` each font draws each saved weight in, as `textWeight` answers it. */
+const FONT_WEIGHTS = Object.fromEntries(
+  READER_FONTS.map((font) => [
+    font,
+    Object.fromEntries(TEXT_WEIGHTS.map((weight) => [weight, textWeight(font, weight)])),
+  ]),
+)
+
 export const BOOT_SCRIPT = `(function(){
-var d=document.documentElement,D=${JSON.stringify(DEFAULT_PREFS)},L=${JSON.stringify(LEADING_VALUES)},M=${JSON.stringify(MEASURE_VALUES)},F=${JSON.stringify(FONT_SIZES)},R=${JSON.stringify(FONT_FAMILIES)},T=${JSON.stringify(DEFAULT_THEMES)},J=${JSON.stringify([textFlow(false), textFlow(true)])},N=${JSON.stringify(THEME_TOKENS)};
+var d=document.documentElement,D=${JSON.stringify(DEFAULT_PREFS)},L=${JSON.stringify(LEADING_VALUES)},M=${JSON.stringify(MEASURE_VALUES)},F=${JSON.stringify(FONT_SIZES)},R=${JSON.stringify(FONT_FAMILIES)},T=${JSON.stringify(DEFAULT_THEMES)},J=${JSON.stringify([textFlow(false), textFlow(true)])},N=${JSON.stringify(THEME_TOKENS)},W=${JSON.stringify(FONT_WEIGHTS)},S=${JSON.stringify(LETTER_SPACING_VALUES)},O=${JSON.stringify(WORD_SPACING_VALUES)},G=${JSON.stringify(MARGIN_VALUES)};
 function get(s,k){try{return s.getItem(k)}catch(e){return null}}
+function pick(t,k,f){return t.hasOwnProperty(k)?t[k]:t[f]}
 var site=get(localStorage,${JSON.stringify(SITE_THEME_KEY)});
 var dark=site?site==='dark':true;
 d.classList.toggle('dark',dark);
@@ -52,6 +66,10 @@ d.style.setProperty('--reader-measure',(M[p.measure]||M[D.measure])+'px');
 var flow=p.justify===false?J[0]:J[1];
 d.style.setProperty('--reader-align',flow.align);
 d.style.setProperty('--reader-hyphens',flow.hyphens);
+d.style.setProperty('--reader-weight',String(pick(W[font],p.weight,D.weight)));
+d.style.setProperty('--reader-letter-spacing',pick(S,p.letterSpacing,D.letterSpacing));
+d.style.setProperty('--reader-word-spacing',pick(O,p.wordSpacing,D.wordSpacing));
+d.style.setProperty('--reader-margin',String(pick(G,p.margins,D.margins)));
 var q=location.search;
 if(/[?&]iframe=true(?:&|$)/.test(q))d.setAttribute('data-embed','on');
 if(/[?&]hideTopBar=true(?:&|$)/.test(q)){try{localStorage.setItem('hideTopBar','true')}catch(e){}}

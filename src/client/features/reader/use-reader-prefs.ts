@@ -6,9 +6,6 @@ import { inlineTokens, rememberCustomTokens, THEME_TOKENS } from './custom-theme
 import {
   changesSynced,
   DEFAULT_PREFS,
-  FONT_FAMILIES,
-  LEADING_VALUES,
-  MEASURE_VALUES,
   MORE_CONTRAST_QUERY,
   PREFS_AT_KEY,
   PREFS_KEY,
@@ -16,7 +13,7 @@ import {
   pickSynced,
   type ReaderPrefs,
   siteLook,
-  textFlow,
+  textVariables,
 } from './prefs'
 
 function applyPrefs(prefs: ReaderPrefs) {
@@ -26,13 +23,7 @@ function applyPrefs(prefs: ReaderPrefs) {
   root.setAttribute('data-reader-ask', prefs.askOpen ? 'open' : 'closed')
   root.setAttribute('data-reader-layout', prefs.layout)
   root.setAttribute('data-reader-eink', prefs.eink ? 'on' : 'off')
-  root.style.setProperty('--reader-font', FONT_FAMILIES[prefs.font])
-  root.style.setProperty('--reader-font-size', `${prefs.fontSize}px`)
-  root.style.setProperty('--reader-leading', String(LEADING_VALUES[prefs.leading]))
-  root.style.setProperty('--reader-measure', `${MEASURE_VALUES[prefs.measure]}px`)
-  const flow = textFlow(prefs.justify)
-  root.style.setProperty('--reader-align', flow.align)
-  root.style.setProperty('--reader-hyphens', flow.hyphens)
+  for (const [name, value] of Object.entries(textVariables(prefs))) root.style.setProperty(name, value)
   applyCustomTheme(prefs)
 }
 

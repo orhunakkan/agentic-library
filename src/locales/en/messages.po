@@ -2242,7 +2242,9 @@ msgstr "Blue underline:"
 msgid "Body text"
 msgstr "Body text"
 
+#. Text drawn heavier than usual
 #: src/client/features/notes/Toolbar.tsx
+#: src/client/features/reader/prefs.ts
 msgid "Bold"
 msgstr "Bold"
 
@@ -6102,6 +6104,10 @@ msgstr "Less than a minute left in this chapter"
 msgid "Let Claude, or another AI app that signs in, read your library, search it and ask about your books. In Claude, add a custom connector with this address, leave everything else empty, and allow it on the page Folio shows."
 msgstr "Let Claude, or another AI app that signs in, read your library, search it and ask about your books. In Claude, add a custom connector with this address, leave everything else empty, and allow it on the page Folio shows."
 
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Letter spacing"
+msgstr "Letter spacing"
+
 #: src/routes/terms.tsx
 msgid "Liability"
 msgstr "Liability"
@@ -6119,6 +6125,12 @@ msgstr "Library stats"
 
 #: src/client/features/notes/Toolbar.tsx
 #: src/client/features/reader/prefs.ts
+msgid "Light"
+msgstr "Light"
+
+#. Text drawn thinner than usual
+#: src/client/features/reader/prefs.ts
+msgctxt "text weight"
 msgid "Light"
 msgstr "Light"
 
@@ -6467,6 +6479,10 @@ msgstr "Manage your prompts"
 msgid "Managing users needs JavaScript."
 msgstr "Managing users needs JavaScript."
 
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Margins"
+msgstr "Margins"
+
 #: src/client/features/articles/ArticleCard.tsx
 msgid "Mark as read"
 msgstr "Mark as read"
@@ -6512,7 +6528,9 @@ msgstr "Matching again replaces your changes with the automatic matches."
 msgid "Matching highlights"
 msgstr "Matching highlights"
 
+#. Text weight between regular and bold
 #: src/client/features/notes/Toolbar.tsx
+#: src/client/features/reader/prefs.ts
 msgid "Medium"
 msgstr "Medium"
 
@@ -6708,6 +6726,12 @@ msgid "Narration"
 msgstr "Narration"
 
 #: src/client/features/reader/prefs.ts
+msgid "Narrow"
+msgstr "Narrow"
+
+#. Narrow margins at the sides of the page
+#: src/client/features/reader/prefs.ts
+msgctxt "margins"
 msgid "Narrow"
 msgstr "Narrow"
 
@@ -7077,6 +7101,18 @@ msgstr "None of those books can be downloaded. Only the books and articles you a
 #. Page width between narrow and wide
 #: src/client/features/home/previews-shelf.tsx
 #: src/client/features/reader/prefs.ts
+msgid "Normal"
+msgstr "Normal"
+
+#. The usual margins at the sides of the page
+#: src/client/features/reader/prefs.ts
+msgctxt "margins"
+msgid "Normal"
+msgstr "Normal"
+
+#. The usual space between letters or words
+#: src/client/features/reader/prefs.ts
+msgctxt "text spacing"
 msgid "Normal"
 msgstr "Normal"
 
@@ -8585,6 +8621,11 @@ msgstr "Refresh"
 #: src/client/features/github-repos/RepoViewer.tsx
 msgid "Refreshing…"
 msgstr "Refreshing…"
+
+#. Text weight between light and medium
+#: src/client/features/reader/prefs.ts
+msgid "Regular"
+msgstr "Regular"
 
 #: src/client/features/home/previews-shelf.tsx
 #: src/client/features/reader/prefs.ts
@@ -10329,6 +10370,10 @@ msgstr "Text saved"
 msgid "Text styles"
 msgstr "Text styles"
 
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Text weight"
+msgstr "Text weight"
+
 #: src/routes/library/$series/$book.tsx
 msgid "Text:"
 msgstr "Text:"
@@ -11904,6 +11949,10 @@ msgstr "Tutor me on this chapter so far"
 msgid "Tutor mode"
 msgstr "Tutor mode"
 
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Two columns keep their own margins."
+msgstr "Two columns keep their own margins."
+
 #: src/client/features/import/pdf-reading.ts
 msgid "two columns on {twoColumnPages, plural, one {# page} other {# pages}}"
 msgstr "two columns on {twoColumnPages, plural, one {# page} other {# pages}}"
@@ -12627,6 +12676,23 @@ msgstr "Why?"
 msgid "Wide"
 msgstr "Wide"
 
+#. Wide margins at the sides of the page
+#: src/client/features/reader/prefs.ts
+msgctxt "margins"
+msgid "Wide"
+msgstr "Wide"
+
+#. More space between letters or words
+#: src/client/features/reader/prefs.ts
+msgctxt "text spacing"
+msgid "Wide"
+msgstr "Wide"
+
+#. The most space between letters or words
+#: src/client/features/reader/prefs.ts
+msgid "Wider"
+msgstr "Wider"
+
 #: src/client/features/lookup/lookup-messages.ts
 msgid "Wikipedia has no article called “{term}”."
 msgstr "Wikipedia has no article called “{term}”."
@@ -12682,6 +12748,10 @@ msgstr "Without an address you can’t reset a forgotten password."
 #: src/client/features/read-aloud/PronunciationPage.tsx
 msgid "Word or phrase"
 msgstr "Word or phrase"
+
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Word spacing"
+msgstr "Word spacing"
 
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event group"

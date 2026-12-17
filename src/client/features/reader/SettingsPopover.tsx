@@ -20,14 +20,22 @@ import {
   LAYOUT_OPTIONS as LAYOUTS,
   LEADING_NAMES,
   LEADING_OPTIONS as LEADINGS,
+  MARGIN_NAMES,
+  MARGIN_OPTIONS,
   MEASURE_NAMES,
   MEASURE_OPTIONS as MEASURES,
   PROGRESS_NAMES,
   PROGRESS_OPTIONS,
   type ReaderPrefs,
+  SPACING_NAMES,
+  SPACING_OPTIONS,
+  shownWeight,
   stepFontSize,
   THEME_NAMES,
   THEME_OPTIONS as THEMES,
+  WEIGHT_NAMES,
+  WEIGHT_OPTIONS,
+  weightChoices,
 } from './prefs'
 
 interface Props {
@@ -72,6 +80,7 @@ export function SettingsPopover({
   const sizeIndex = FONT_SIZES.indexOf(prefs.fontSize as never)
   const { fontSize } = prefs
   const customColors = prefs.custom ?? DEFAULT_CUSTOM
+  const weights = weightChoices(prefs.font)
   return (
     <Popover.Root
       open={open}
@@ -204,6 +213,18 @@ export function SettingsPopover({
             </Group>
 
             <RadioGroup
+              label={t`Text weight`}
+              name="reader-weight"
+              testId="reader-settings-weight"
+              options={WEIGHT_OPTIONS.filter((option) => weights.includes(option.value))}
+              value={shownWeight(prefs.font, prefs.weight)}
+              onChange={(weight) => update({ weight })}
+              columns={2}
+            >
+              {(option) => <span className="text-[13px]">{t(WEIGHT_NAMES[option.value])}</span>}
+            </RadioGroup>
+
+            <RadioGroup
               label={t`Line spacing`}
               name="reader-leading"
               testId="reader-settings-line-spacing"
@@ -212,6 +233,28 @@ export function SettingsPopover({
               onChange={(leading) => update({ leading })}
             >
               {(l) => <span className="text-[13px]">{t(LEADING_NAMES[l.value])}</span>}
+            </RadioGroup>
+
+            <RadioGroup
+              label={t`Letter spacing`}
+              name="reader-letter-spacing"
+              testId="reader-settings-letter-spacing"
+              options={SPACING_OPTIONS}
+              value={prefs.letterSpacing}
+              onChange={(letterSpacing) => update({ letterSpacing })}
+            >
+              {(option) => <span className="text-[13px]">{t(SPACING_NAMES[option.value])}</span>}
+            </RadioGroup>
+
+            <RadioGroup
+              label={t`Word spacing`}
+              name="reader-word-spacing"
+              testId="reader-settings-word-spacing"
+              options={SPACING_OPTIONS}
+              value={prefs.wordSpacing}
+              onChange={(wordSpacing) => update({ wordSpacing })}
+            >
+              {(option) => <span className="text-[13px]">{t(SPACING_NAMES[option.value])}</span>}
             </RadioGroup>
 
             <Group label={t({ message: 'Text', comment: 'The settings for how the lines of text are set' })}>
@@ -234,6 +277,23 @@ export function SettingsPopover({
               onChange={(measure) => update({ measure })}
             >
               {(m) => <span className="text-[13px]">{t(MEASURE_NAMES[m.value])}</span>}
+            </RadioGroup>
+
+            <RadioGroup
+              label={t`Margins`}
+              name="reader-margins"
+              testId="reader-settings-margins"
+              options={MARGIN_OPTIONS}
+              value={prefs.margins}
+              onChange={(margins) => update({ margins })}
+              footer={
+                prefs.spread &&
+                prefs.layout === 'pages' && (
+                  <p className="mt-2 text-[12.5px] leading-snug text-r-muted">{t`Two columns keep their own margins.`}</p>
+                )
+              }
+            >
+              {(m) => <span className="text-[13px]">{t(MARGIN_NAMES[m.value])}</span>}
             </RadioGroup>
 
             <RadioGroup

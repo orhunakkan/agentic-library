@@ -14,7 +14,7 @@ import type { NavTarget } from '~/shared/content/navigation'
 import { readerParams } from '~/shared/content/position'
 import type { ReaderView } from '~/shared/content/reader-view'
 import type { ColumnIntent } from './navigation-intent'
-import { ARTICLE_CLASS, type OnRoot, PageBody } from './Page'
+import { ARTICLE_CLASS, ARTICLE_SIDES, type OnRoot, PageBody } from './Page'
 import {
   appended,
   type Column,
@@ -497,7 +497,10 @@ function EndCard({
       href={chapter ? chapter.href : book.href}
       data-testid="reader-end-link"
       preload={false}
-      className="mx-auto mt-6 flex min-h-11 w-full max-w-[calc(var(--reader-measure)+184px)] items-center justify-between gap-4 border-y border-r-line bg-r-paper px-5 py-5 font-sans text-r-ink transition hover:border-r-accent/50 sm:px-10 md:rounded-[3px] md:border md:px-[84px]"
+      className={cn(
+        'mx-auto mt-6 flex min-h-11 w-full items-center justify-between gap-4 border-y border-r-line bg-r-paper py-5 font-sans text-r-ink transition hover:border-r-accent/50 md:rounded-[3px] md:border',
+        ARTICLE_SIDES,
+      )}
     >
       <span className="min-w-0">
         <span className="eyebrow block text-r-accent">{chapter ? t`Next chapter` : t`End of book`}</span>

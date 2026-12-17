@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { CUSTOM_TOKENS_KEY, DEFAULT_PREFS, FONT_FAMILIES } from '~/client/features/reader/prefs'
+import {
+  CUSTOM_TOKENS_KEY,
+  DEFAULT_PREFS,
+  FONT_FAMILIES,
+  MARGIN_OPTIONS,
+  SPACING_OPTIONS,
+  textVariables,
+  WEIGHT_OPTIONS,
+} from '~/client/features/reader/prefs'
 import { BOOT_SCRIPT } from '~/client/lib/boot-script'
-import { READER_THEMES } from '~/shared/sync/sync'
+import { READER_FONTS, READER_THEMES } from '~/shared/sync/sync'
 
 function run(options: {
   local?: Record<string, string>
@@ -99,6 +107,42 @@ describe('BOOT_SCRIPT', () => {
       '--reader-measure': '780px',
       '--reader-align': 'justify',
       '--reader-hyphens': 'auto',
+      '--reader-weight': '400',
+      '--reader-letter-spacing': '0em',
+      '--reader-word-spacing': '0em',
+      '--reader-margin': '1',
+    })
+  })
+
+  describe('text weight, spacing and margins', () => {
+    const varsFor = (prefs: Record<string, unknown>) => run({ local: { 'reader-prefs': JSON.stringify(prefs) } }).vars
+
+    it('are set as the reader sets them, at every choice in every font', () => {
+      for (const font of READER_FONTS)
+        for (const { value: weight } of WEIGHT_OPTIONS) {
+          const prefs = { ...DEFAULT_PREFS, font, weight }
+          expect(varsFor(prefs), `${font} ${weight}`).toEqual(textVariables(prefs))
+        }
+      for (const { value } of SPACING_OPTIONS)
+        for (const key of ['letterSpacing', 'wordSpacing'] as const) {
+          const prefs = { ...DEFAULT_PREFS, [key]: value }
+          expect(varsFor(prefs), `${key} ${value}`).toEqual(textVariables(prefs))
+        }
+      for (const { value: margins } of MARGIN_OPTIONS) {
+        const prefs = { ...DEFAULT_PREFS, margins }
+        expect(varsFor(prefs), margins).toEqual(textVariables(prefs))
+      }
+    })
+
+    it('are at their defaults with nothing saved, and for a name the script doesn’t know', () => {
+      const strange = { weight: 'toString', letterSpacing: 'constructor', wordSpacing: 7, margins: null }
+      for (const vars of [run({}).vars, varsFor({}), varsFor(strange)]) {
+        expect(vars).toEqual(textVariables(DEFAULT_PREFS))
+        expect(vars['--reader-weight']).toBe('400')
+        expect(vars['--reader-letter-spacing']).toBe('0em')
+        expect(vars['--reader-word-spacing']).toBe('0em')
+        expect(vars['--reader-margin']).toBe('1')
+      }
     })
   })
 

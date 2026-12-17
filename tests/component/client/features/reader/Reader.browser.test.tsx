@@ -1925,7 +1925,11 @@ describe('Reader’s e-ink display', () => {
     await expect.element(settingsDialog).toBeVisible()
     /** The settings open from 95% of their size, so they are measured once they have arrived. */
     await expect.poll(() => document.getAnimations().length).toBe(0)
-    const tile = settingsDialog.getByRole('radio', { name: 'Narrow' }).element().closest('label')
+    const tile = settingsDialog
+      .getByRole('radiogroup', { name: 'Page width' })
+      .getByRole('radio', { name: 'Narrow' })
+      .element()
+      .closest('label')
     if (!tile) throw new Error('No tile for Narrow')
     expect(getComputedStyle(tile).minHeight, 'a settings tile').toBe(`${least}px`)
     const step = settingsDialog.getByRole('button', { name: 'Increase font size' }).element()
@@ -1972,6 +1976,18 @@ describe('Reader at the largest type size', () => {
     await mountReader(book)
     expect(document.documentElement.style.getPropertyValue('--reader-font-size')).toBe('44px')
     expect(Number.parseFloat(getComputedStyle(page.getByTestId('reader-page').element()).fontSize)).toBe(44)
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
+  })
+
+  it.each([
+    ['a chapter’s page', { at: '/read/essays/history', content: longEssays }],
+    ['a printed page', { at: '/read/confessions/7', content: confessions }],
+  ] as const)('keeps %s from scrolling sideways with the heaviest, widest text and margins too', async (_, book) => {
+    withAppCss()
+    await page.viewport(PHONE.width, PHONE.height)
+    savePrefs({ fontSize: 44, weight: 'bold', letterSpacing: 'wider', wordSpacing: 'wider', margins: 'wide' })
+    await mountReader(book)
+    expect(Number.parseFloat(getComputedStyle(page.getByTestId('reader-page').element()).fontWeight)).toBe(600)
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
   })
 })

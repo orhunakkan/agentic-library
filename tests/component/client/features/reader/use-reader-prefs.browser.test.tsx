@@ -44,6 +44,10 @@ const sepiaPrefs: ReaderPrefs = {
   eink: false,
   spread: true,
   ruler: true,
+  weight: 'light',
+  letterSpacing: 'wide',
+  wordSpacing: 'wider',
+  margins: 'wide',
 }
 
 const store = (prefs: ReaderPrefs) => localStorage.setItem(PREFS_KEY, JSON.stringify(prefs))
@@ -77,6 +81,10 @@ function clearPrefs() {
     '--reader-measure',
     '--reader-align',
     '--reader-hyphens',
+    '--reader-weight',
+    '--reader-letter-spacing',
+    '--reader-word-spacing',
+    '--reader-margin',
   ])
     root.style.removeProperty(name)
 }
@@ -148,6 +156,28 @@ describe('useReaderPrefs', () => {
     expect(root.style.getPropertyValue('--reader-measure')).toBe('780px')
     expect(root.style.getPropertyValue('--reader-align')).toBe('start')
     expect(root.style.getPropertyValue('--reader-hyphens')).toBe('manual')
+    expect(root.style.getPropertyValue('--reader-weight')).toBe('300')
+    expect(root.style.getPropertyValue('--reader-letter-spacing')).toBe('0.06em')
+    expect(root.style.getPropertyValue('--reader-word-spacing')).toBe('0.16em')
+    expect(root.style.getPropertyValue('--reader-margin')).toBe('1.75')
+  })
+
+  it.each([
+    [{ weight: 'bold' }, '--reader-weight', '600'],
+    [{ letterSpacing: 'wider' }, '--reader-letter-spacing', '0.12em'],
+    [{ wordSpacing: 'wide' }, '--reader-word-spacing', '0.08em'],
+    [{ margins: 'narrow' }, '--reader-margin', '0.5'],
+  ] as const)('puts %o on the page and in storage, and sends nothing', async (patch, variable, value) => {
+    const hook = mountHook(useReaderPrefs, undefined)
+    await vi.waitFor(() => expect(hook.current[0]).toEqual(DEFAULT_PREFS))
+
+    hook.current[1](patch)
+
+    await vi.waitFor(() => expect(hook.current[0]).toMatchObject(patch))
+    expect(root.style.getPropertyValue(variable)).toBe(value)
+    expect(storedPrefs()).toEqual({ ...DEFAULT_PREFS, ...patch })
+    expect(localStorage.getItem(PREFS_AT_KEY)).toBeNull()
+    expect(outbox.add).not.toHaveBeenCalled()
   })
 
   it('shows, stores and applies a change, and sends a synced one to the server with its time', async () => {

@@ -1875,6 +1875,8 @@ function useSpread(
   const laidOut = useRef<{ article: Element | null; spreads: boolean } | null>(null)
 
   const { fontSize, measure } = prefs
+  /** What changes how the text is set without always changing the size of its box, which is all an observer sees. */
+  const type = [prefs.font, prefs.weight, prefs.letterSpacing, prefs.wordSpacing, prefs.leading, prefs.justify].join()
   useLayoutEffect(() => {
     const area = readingArea.current
     const apply = (next: SpreadLayout | null) => {
@@ -1924,6 +1926,16 @@ function useSpread(
     )
   }, [])
 
+  /** The text has moved in its columns: counts them again, and goes back to the spread with the noted text. */
+  const relayout = useCallback(
+    (spreads: ShownSpreads) => {
+      recount(spreads)
+      const range = anchor.current === null ? null : rangeAt(spreads.root, anchor.current)
+      show(spreads, range ? spreadOf(spreads, range) : spreads.index)
+    },
+    [show],
+  )
+
   const progression = view.book.direction
   useLayoutEffect(() => {
     const root = pageRoot
@@ -1954,13 +1966,8 @@ function useSpread(
       show(spreads, turnRef.current === 'back' ? spreads.count - 1 : 0)
       note(spreads)
     }
-    /** The flow or its text resized, as when the window does or a picture loads: back to the noted text. */
-    const relayout = () => {
-      recount(spreads)
-      const range = anchor.current === null ? null : rangeAt(root, anchor.current)
-      show(spreads, range ? spreadOf(spreads, range) : spreads.index)
-    }
-    const observer = new ResizeObserver(relayout)
+    /** The flow or its text resized, as when the window does or a picture loads. */
+    const observer = new ResizeObserver(() => relayout(spreads))
     observer.observe(flow)
     observer.observe(root)
     const onScroll = () => {
@@ -1989,7 +1996,12 @@ function useSpread(
       flow.removeEventListener('scroll', onScroll)
       if (shown.current === spreads) shown.current = null
     }
-  }, [pageRoot, layout, progression, show, note])
+  }, [pageRoot, layout, progression, show, note, relayout])
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs whenever the type's settings change.
+  useLayoutEffect(() => {
+    if (shown.current) relayout(shown.current)
+  }, [type, relayout])
 
   const move = useCallback(
     (direction: Direction): 'shown' | 'turn' | 'off' => {
