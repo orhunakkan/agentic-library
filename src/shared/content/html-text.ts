@@ -93,9 +93,10 @@ function inline(nodes: readonly Node[]): string {
   return out
 }
 
+/** A run of spaces is tried only from its first one, so a long run inside a line costs no more than its length. */
 const tidy = (text: string) =>
   text
-    .replace(/[ \t]+\n/g, '\n')
+    .replace(/(?<![ \t])[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
 
@@ -125,7 +126,7 @@ function rows(el: Element): string[] {
     if (typeof child === 'string') continue
     if (child.tag === 'tr') {
       const cells = childElements(child, ['td', 'th'])
-      out.push(cells.map((c) => tidy(inline(c.children)).replace(/\s*\n\s*/g, ' ')).join('\t'))
+      out.push(cells.map((c) => tidy(inline(c.children)).replace(/(?<!\s)\s*\n\s*/g, ' ')).join('\t'))
     } else out.push(...rows(child))
   }
   return out
@@ -136,7 +137,7 @@ function blockText(node: Node): string {
   switch (node.tag) {
     case 'pre': {
       const code = node.children.map((c) => (typeof c === 'string' ? c : inline(c.children))).join('')
-      return `\`\`\`\n${code.replace(/\s+$/, '')}\n\`\`\``
+      return `\`\`\`\n${code.trimEnd()}\n\`\`\``
     }
     case 'ul':
     case 'ol':

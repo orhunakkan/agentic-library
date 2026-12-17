@@ -84,6 +84,13 @@ describe('renderBlock', () => {
     expect(html({ type: 'code', text: 'print(1)', lang: 'python' })).toBe('<pre data-lang="python">print(1)</pre>')
   })
 
+  it('reads a long run of spaces inside code once, not once from each space', () => {
+    const spaces = ' '.repeat(200_000)
+    const start = performance.now()
+    expect(html({ type: 'code', text: `a${spaces}b` })).toBe(`<pre>a${spaces}b</pre>`)
+    expect(performance.now() - start).toBeLessThan(1_000)
+  })
+
   it('weighs code by lines and marks headings', () => {
     expect(renderBlock({ type: 'code', text: 'a\nb\nc' })?.words).toBe(27)
     expect(renderBlock({ type: 'heading', level: 3, runs: [{ text: 'Two words' }] })).toMatchObject({

@@ -76,7 +76,7 @@ function headingBlock(level: 3 | 4, inner: string): Block | null {
 }
 
 function codeBlock(code: string, lang?: RunLang): Block | null {
-  const lines = code.replace(/\t/g, '  ').replace(/\s+$/, '').split('\n')
+  const lines = code.replace(/\t/g, '  ').trimEnd().split('\n')
   while (lines.length && !lines[0]?.trim()) lines.shift()
   if (!lines.length) return null
   return {

@@ -92,3 +92,22 @@ describe('a page with furigana', () => {
     expect(htmlTextBlocks(html)).toEqual(['第一章\n\n漢字を読む'])
   })
 })
+
+describe('htmlTextBlocks on long runs of spaces', () => {
+  const spaces = ' '.repeat(200_000)
+
+  it.each([
+    ['a paragraph', `<p>a${spaces}b</p>`, `a${spaces}b`],
+    ['code', `<pre>a${spaces}b  </pre>`, `\`\`\`\na${spaces}b\n\`\`\``],
+    ['a table cell', `<table><tr><td>a${spaces}b</td></tr></table>`, `a${spaces}b`],
+  ])('reads each run in %s once, not once from each space', (_where, html, text) => {
+    const start = performance.now()
+    expect(htmlTextBlocks(html)).toEqual([text])
+    expect(performance.now() - start).toBeLessThan(1_000)
+  })
+
+  it('still drops spaces before a line break, and joins a cell’s lines with one space', () => {
+    expect(htmlTextBlocks('<p>a \t<br>b</p>')).toEqual(['a\nb'])
+    expect(htmlTextBlocks('<table><tr><td>a <br> <br>b c</td></tr></table>')).toEqual(['a b c'])
+  })
+})
