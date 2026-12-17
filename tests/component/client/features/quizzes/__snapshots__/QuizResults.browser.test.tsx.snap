@@ -10,9 +10,34 @@ exports[`the quiz results’ text > reads in English as it did before translatio
   "4 of 5 right",
   "Chapter 3",
   "5 of 5 right",
+  "Write a study guide",
   "Delete quiz results",
   "Couldn’t delete your quiz results. Try again.",
   "Quiz me on what I missed in Chapter 1: Ţĥē Ƀāļļ",
+]
+`;
+
+exports[`the quiz results’ text > reads in English as it did before translation: an outdated study guide, open 1`] = `
+[
+  "Your quizzes in this book",
+  "Chapter 1: Ţĥē Ƀāļļ",
+  "2 of 5 right · 2 triesWorth another look",
+  "Quiz me on what I missed",
+  "Chapter 2",
+  "4 of 5 right",
+  "Chapter 3",
+  "5 of 5 right",
+  "Study guide, up to p. 41, 14 Dec 2026",
+  "Ŕēàđ àĝàĩñ.",
+  "Ţĥē Ƀàĺĺ",
+  "Ŝĥē śţàýś ĥōmē.Çĥ. 1",
+  "New quiz results since this was written.",
+  "Write it again",
+  "Copy",
+  "Delete guide",
+  "Delete quiz results",
+  "Quiz me on what I missed in Chapter 1: Ţĥē Ƀāļļ",
+  "Source: Çĥ. 1",
 ]
 `;
 
@@ -26,8 +51,10 @@ exports[`the quiz results’ text > reads in English as it did before translatio
   "4 of 5 right",
   "Chapter 3",
   "5 of 5 right",
-  "Delete your quiz results for this book? Your conversation stays.",
-  "DeleteCancel",
+  "Write a study guide",
+  "Delete your quiz results and study guide for this book? Your conversation stays.",
+  "Delete",
+  "Cancel",
   "Quiz me on what I missed in Chapter 1: Ţĥē Ƀāļļ",
 ]
 `;
@@ -48,6 +75,7 @@ exports[`the quiz results’ text > reads in English as it did before translatio
   "4 of 5 right",
   "Chapter 3",
   "5 of 5 right",
+  "Write a study guide",
   "Delete quiz results",
   "Quiz me on what I missed in Chapter 1: Ţĥē Ƀāļļ",
 ]

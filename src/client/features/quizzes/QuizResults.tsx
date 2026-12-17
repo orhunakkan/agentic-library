@@ -1,11 +1,15 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural } from '@lingui/core/macro'
-import { useLingui } from '@lingui/react/macro'
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { Trans, useLingui } from '@lingui/react/macro'
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react'
+import { LocalDate } from '~/client/features/account/ui'
+import { pageLabelText } from '~/client/lib/page-label'
 import { useOnline } from '~/client/lib/use-online'
 import type { PagePosition } from '~/shared/content/position'
-import type { QuizChapterView, QuizResultsState } from '~/shared/quizzes/contract'
-import { deleteQuizResults, listQuizResults } from './quiz-results-client'
+import type { QuizChapterView, QuizResultsState, StudyGuideView } from '~/shared/quizzes/contract'
+import { AnswerText } from '../ask/AnswerText'
+import { plainAnswer } from '../ask/answer-format'
+import { deleteQuizResults, deleteStudyGuide, listQuizResults } from './quiz-results-client'
 
 /**
  * The reader's quiz results in a book, loaded while `enabled` (the panel open, signed in) and online, again when the
@@ -33,14 +37,26 @@ function useQuizResults(
     }
   }, [book, place, enabled, online, reloadKey])
 
-  /** Deletes the book's results; answers whether it did. */
+  /** Deletes the book's results, and its study guide with them; answers whether it did. */
   const remove = useCallback(async () => {
     const deleted = await deleteQuizResults(book)
     if (deleted.ok) setLoaded({ book, state: { state: 'ready', chapters: [], guide: null } })
     return deleted.ok
   }, [book])
 
-  return { state: enabled && loaded?.book === book ? loaded.state : null, remove }
+  /** Deletes the study guide alone; answers whether it did. */
+  const removeGuide = useCallback(async () => {
+    const deleted = await deleteStudyGuide(book)
+    if (deleted.ok)
+      setLoaded((known) =>
+        known?.book === book && known.state.state === 'ready'
+          ? { book, state: { ...known.state, guide: null } }
+          : known,
+      )
+    return deleted.ok
+  }, [book])
+
+  return { state: enabled && loaded?.book === book ? loaded.state : null, remove, removeGuide }
 }
 
 /** A latest score under this share of right answers marks the chapter "Worth another look". */
@@ -71,38 +87,28 @@ export function scoreText(chapter: QuizChapterView): MessageDescriptor {
 const textButton =
   'inline-flex min-h-9 items-center rounded-full px-3 text-[13px] text-r-muted transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink'
 
+const actionButton =
+  'inline-flex min-h-9 items-center rounded-full px-3 text-[13px] font-medium text-r-accent transition hover:bg-r-line/60 eink:hover:bg-transparent disabled:opacity-50'
+
 /**
- * "Your quizzes in this book": the latest score on each chapter the reader was quizzed on, marking the ones worth
- * another look, so the list answers "where should I focus?". Shown once there is a result, with a way to delete them.
+ * A delete that asks first: its button, then the question with Delete and Cancel in its place. Focus goes to Cancel as
+ * it asks, and back to the button when nothing was deleted; once something was, what it belonged to is gone.
  */
-export function QuizResults({
-  book,
-  position,
-  enabled,
-  reloadKey,
-  busy = false,
-  onFollowUp,
-  onDeleted,
+function AskedDelete({
+  label,
+  question,
+  testId,
+  onDelete,
 }: {
-  book: string
-  position: PagePosition
-  /** Signed in with the panel open: the results are loaded only then. */
-  enabled: boolean
-  /** Changes when a quiz is saved, to load the list again. */
-  reloadKey: number
-  /** An answer is on its way, so no new quiz can start. */
-  busy?: boolean
-  /** Asks a new quiz on what the reader missed in a result. */
-  onFollowUp?: (resultId: string) => void
-  /** Called once the results are deleted and the list is gone, to move focus somewhere useful. */
-  onDeleted?: () => void
+  label: string
+  question: string
+  testId: string
+  /** Deletes, and answers whether it did. */
+  onDelete: () => Promise<boolean>
 }) {
   const { t } = useLingui()
-  const { state, remove } = useQuizResults(book, position, { enabled, reloadKey })
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [said, setSaid] = useState('')
-  const headingId = useId()
   const deleteButton = useRef<HTMLButtonElement>(null)
   const cancelButton = useRef<HTMLButtonElement>(null)
   const asked = useRef(false)
@@ -112,101 +118,238 @@ export function QuizResults({
     else if (asked.current) deleteButton.current?.focus()
   }, [confirming])
 
-  const chapters = state?.state === 'ready' ? state.chapters : []
   const confirm = async () => {
     setDeleting(true)
-    const deleted = await remove()
+    const deleted = await onDelete()
     setDeleting(false)
-    /** Kept, focus goes back to Delete; gone, the list goes with it, so focus moves on to the question box. */
     asked.current = !deleted
     setConfirming(false)
+  }
+
+  if (!confirming)
+    return (
+      <button
+        type="button"
+        ref={deleteButton}
+        onClick={() => {
+          asked.current = true
+          setConfirming(true)
+        }}
+        data-testid={testId}
+        className={`-ml-3 ${textButton}`}
+      >
+        {label}
+      </button>
+    )
+  return (
+    <fieldset className="space-y-2 rounded-xl border border-r-line px-3.5 py-2.5 text-[13.5px]">
+      <legend className="float-left mb-2 w-full">{question}</legend>
+      <div className="clear-both flex gap-2">
+        <button
+          type="button"
+          onClick={() => void confirm()}
+          disabled={deleting}
+          data-testid={`${testId}-confirm`}
+          className="inline-flex min-h-9 items-center rounded-full bg-r-accent px-3.5 text-[13px] font-semibold text-r-paper transition hover:brightness-105 disabled:opacity-50"
+        >
+          {t`Delete`}
+        </button>
+        <button
+          type="button"
+          ref={cancelButton}
+          onClick={() => setConfirming(false)}
+          data-testid={`${testId}-cancel`}
+          className={textButton}
+        >
+          {t`Cancel`}
+        </button>
+      </div>
+    </fieldset>
+  )
+}
+
+/** The study guide kept for the book, folded: its text, whether it is out of date, and what to do with it. */
+function StudyGuide({
+  guide,
+  write,
+  onDelete,
+  onSay,
+  onNavigate,
+}: {
+  guide: StudyGuideView
+  /** The button that writes it again, when there is something to write it from. */
+  write: ReactNode
+  onDelete: () => Promise<boolean>
+  onSay: (text: string) => void
+  onNavigate?: () => void
+}) {
+  const { t, i18n } = useLingui()
+  const place = guide.label === null ? null : pageLabelText(i18n, guide.label)
+  const date = <LocalDate iso={guide.createdAt} />
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(plainAnswer(guide.text).replace(/\*\*(.+?)\*\*/g, '$1'))
+      onSay(t`Study guide copied.`)
+    } catch {
+      onSay(t`Couldn’t copy the study guide.`)
+    }
+  }
+  return (
+    <details className="rounded-xl border border-r-line px-3.5 py-2.5" data-testid="ask-guide">
+      <summary className="cursor-pointer text-[14px] leading-snug">
+        {place === null ? (
+          <Trans>Study guide, {date}</Trans>
+        ) : (
+          <Trans>
+            Study guide, up to {place}, {date}
+          </Trans>
+        )}
+      </summary>
+      <div className="mt-2 space-y-2.5">
+        <div data-testid="ask-guide-text">
+          <AnswerText text={guide.text} citations={guide.citations} onNavigate={onNavigate} />
+        </div>
+        {guide.outdated && (
+          <p className="text-[12.5px] text-r-muted" data-testid="ask-guide-outdated">
+            {t`New quiz results since this was written.`}
+          </p>
+        )}
+        <div className="flex flex-wrap items-center gap-x-1">
+          {write}
+          <button type="button" onClick={() => void copy()} data-testid="ask-guide-copy" className={textButton}>
+            {t`Copy`}
+          </button>
+        </div>
+        <AskedDelete
+          label={t`Delete guide`}
+          question={t`Delete this study guide? Your quiz results stay.`}
+          testId="ask-guide-delete"
+          onDelete={onDelete}
+        />
+      </div>
+    </details>
+  )
+}
+
+/**
+ * "Your quizzes in this book": the latest score on each chapter the reader was quizzed on, marking the ones worth
+ * another look, so the list answers "where should I focus?", and the study guide written from what they missed. Shown
+ * once there is a result or a guide, with a way to delete them.
+ */
+export function QuizResults({
+  book,
+  position,
+  enabled,
+  reloadKey,
+  busy = false,
+  onFollowUp,
+  onWriteGuide,
+  onDeleted,
+  onNavigate,
+}: {
+  book: string
+  position: PagePosition
+  /** Signed in with the panel open: the results are loaded only then. */
+  enabled: boolean
+  /** Changes when a quiz is saved or a study guide written, to load the list again. */
+  reloadKey: number
+  /** An answer is on its way, so no new quiz or guide can start. */
+  busy?: boolean
+  /** Asks a new quiz on what the reader missed in a result. */
+  onFollowUp?: (resultId: string) => void
+  /** Writes a study guide from what the reader missed, in place of the one kept. */
+  onWriteGuide?: () => void
+  /** Called once the results or the guide are deleted and gone, to move focus somewhere useful. */
+  onDeleted?: () => void
+  /** Called as a link in the guide opens its page. */
+  onNavigate?: () => void
+}) {
+  const { t } = useLingui()
+  const { state, remove, removeGuide } = useQuizResults(book, position, { enabled, reloadKey })
+  const [said, setSaid] = useState('')
+  const headingId = useId()
+
+  const chapters = state?.state === 'ready' ? state.chapters : []
+  const guide = state?.state === 'ready' ? state.guide : null
+  const deleteAll = async () => {
+    const deleted = await remove()
     if (deleted) onDeleted?.()
     setSaid(deleted ? t`Quiz results deleted.` : t`Couldn’t delete your quiz results. Try again.`)
+    return deleted
   }
+  const deleteGuide = async () => {
+    const deleted = await removeGuide()
+    if (deleted) onDeleted?.()
+    setSaid(deleted ? t`Study guide deleted.` : t`Couldn’t delete your study guide. Try again.`)
+    return deleted
+  }
+  const write = onWriteGuide && chapters.some((chapter) => chapter.canFollowUp) && (
+    <button
+      type="button"
+      onClick={onWriteGuide}
+      disabled={busy}
+      data-testid="ask-guide-write"
+      className={`-ml-3 ${actionButton}`}
+    >
+      {guide ? t`Write it again` : t`Write a study guide`}
+    </button>
+  )
 
   return (
     <>
-      {chapters.length > 0 && (
+      {(chapters.length > 0 || guide) && (
         <section className="mt-5 space-y-2" aria-labelledby={headingId} data-testid="ask-quiz-results">
           <h3 id={headingId} className="text-[13.5px] font-medium text-r-muted">
             {t`Your quizzes in this book`}
           </h3>
-          <ul className="space-y-1.5">
-            {chapters.map((chapter) => {
-              const name = t(chapterName(chapter))
-              return (
-                <li
-                  key={chapter.chapterIndex}
-                  className="rounded-xl border border-r-line px-3.5 py-2.5"
-                  data-testid="ask-quiz-result"
-                  data-key={chapter.chapterIndex}
-                >
-                  <p className="text-[14px] leading-snug [overflow-wrap:anywhere]">{name}</p>
-                  <p className="mt-0.5 text-[12.5px] text-r-muted">
-                    {t(scoreText(chapter))}
-                    {isWeak(chapter) && (
-                      <span className="ml-2 font-medium text-r-accent" data-testid="ask-quiz-weak">
-                        {t`Worth another look`}
-                      </span>
+          {chapters.length > 0 && (
+            <ul className="space-y-1.5">
+              {chapters.map((chapter) => {
+                const name = t(chapterName(chapter))
+                return (
+                  <li
+                    key={chapter.chapterIndex}
+                    className="rounded-xl border border-r-line px-3.5 py-2.5"
+                    data-testid="ask-quiz-result"
+                    data-key={chapter.chapterIndex}
+                  >
+                    <p className="text-[14px] leading-snug [overflow-wrap:anywhere]">{name}</p>
+                    <p className="mt-0.5 text-[12.5px] text-r-muted">
+                      {t(scoreText(chapter))}
+                      {isWeak(chapter) && (
+                        <span className="ml-2 font-medium text-r-accent" data-testid="ask-quiz-weak">
+                          {t`Worth another look`}
+                        </span>
+                      )}
+                    </p>
+                    {chapter.canFollowUp && onFollowUp && (
+                      <button
+                        type="button"
+                        onClick={() => onFollowUp(chapter.latest.id)}
+                        disabled={busy}
+                        aria-label={t`Quiz me on what I missed in ${name}`}
+                        data-testid="ask-quiz-follow-up"
+                        className={`mt-1.5 -ml-3 ${actionButton}`}
+                      >
+                        {t`Quiz me on what I missed`}
+                      </button>
                     )}
-                  </p>
-                  {chapter.canFollowUp && onFollowUp && (
-                    <button
-                      type="button"
-                      onClick={() => onFollowUp(chapter.latest.id)}
-                      disabled={busy}
-                      aria-label={t`Quiz me on what I missed in ${name}`}
-                      data-testid="ask-quiz-follow-up"
-                      className="mt-1.5 -ml-3 inline-flex min-h-9 items-center rounded-full px-3 text-[13px] font-medium text-r-accent transition hover:bg-r-line/60 eink:hover:bg-transparent disabled:opacity-50"
-                    >
-                      {t`Quiz me on what I missed`}
-                    </button>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-          {confirming ? (
-            <fieldset className="space-y-2 rounded-xl border border-r-line px-3.5 py-2.5 text-[13.5px]">
-              <legend className="float-left mb-2 w-full">
-                {t`Delete your quiz results for this book? Your conversation stays.`}
-              </legend>
-              <div className="clear-both flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => void confirm()}
-                  disabled={deleting}
-                  data-testid="ask-quiz-results-delete-confirm"
-                  className="inline-flex min-h-9 items-center rounded-full bg-r-accent px-3.5 text-[13px] font-semibold text-r-paper transition hover:brightness-105 disabled:opacity-50"
-                >
-                  {t`Delete`}
-                </button>
-                <button
-                  type="button"
-                  ref={cancelButton}
-                  onClick={() => setConfirming(false)}
-                  data-testid="ask-quiz-results-delete-cancel"
-                  className={textButton}
-                >
-                  {t`Cancel`}
-                </button>
-              </div>
-            </fieldset>
-          ) : (
-            <button
-              type="button"
-              ref={deleteButton}
-              onClick={() => {
-                asked.current = true
-                setSaid('')
-                setConfirming(true)
-              }}
-              data-testid="ask-quiz-results-delete"
-              className={`-ml-3 ${textButton}`}
-            >
-              {t`Delete quiz results`}
-            </button>
+                  </li>
+                )
+              })}
+            </ul>
           )}
+          {guide ? (
+            <StudyGuide guide={guide} write={write} onDelete={deleteGuide} onSay={setSaid} onNavigate={onNavigate} />
+          ) : (
+            write && <div>{write}</div>
+          )}
+          <AskedDelete
+            label={t`Delete quiz results`}
+            question={t`Delete your quiz results and study guide for this book? Your conversation stays.`}
+            testId="ask-quiz-results-delete"
+            onDelete={deleteAll}
+          />
         </section>
       )}
       <p className="sr-only" aria-live="polite" data-testid="ask-quiz-results-status">

@@ -143,15 +143,18 @@ function PrivacyPage() {
             entries you write (with the book and the day each is about, and for an answer you saved from Ask the book,
             its question; deleting a book you imported deletes its notes and entries), your Ask conversations (each
             question and answer, with the pages, or the times in an audiobook, they link to), if you choose to keep them
-            in Ask, your quiz results from Ask (each question, the answer you picked and the chapter it was on, until
-            you delete them in Ask, or delete the book or your account), for the daily review, for each highlight it has
-            shown you, when it was last shown, when it is due again and whether you chose not to see it again, and which
-            highlights it picked for today, the books you removed from your library, your listening queue (which books
-            and articles, in which order, until you clear it or delete your account), the words you ask read aloud to
-            say differently, and what to say for each, until you delete them, reading and listening places, reader
-            settings and the AI and voice models you chose. Your own books’ text is also kept as plain text, page by
-            page, so you can search it, and it goes with the book. An API key you save is kept encrypted, and is never
-            shown or sent back to your browser.
+            in Ask, your quiz results from Ask (each question, the answer you picked or wrote, whether it was marked
+            right and by whom, what your AI model said of it, and the chapter it was on, until you delete them in Ask,
+            or delete the book or your account), the study guide you had your AI model write for a book from what you
+            missed (its text, the pages it links to, and the page it goes up to, until you write it again, or delete it,
+            the quiz results, the book or your account), for the daily review, for each highlight it has shown you, when
+            it was last shown, when it is due again and whether you chose not to see it again, and which highlights it
+            picked for today, the books you removed from your library, your listening queue (which books and articles,
+            in which order, until you clear it or delete your account), the words you ask read aloud to say differently,
+            and what to say for each, until you delete them, reading and listening places, reader settings and the AI
+            and voice models you chose. Your own books’ text is also kept as plain text, page by page, so you can search
+            it, and it goes with the book. An API key you save is kept encrypted, and is never shown or sent back to
+            your browser.
           </Trans>
         </p>
         <p>
@@ -374,6 +377,14 @@ function PrivacyPage() {
             provider. Folio asks OpenAI not to store them. Folio doesn’t log your questions or prompts. If you turn on
             keeping your conversations in Ask, Folio keeps them in your account, as said above, until you delete them or
             turn it off. Otherwise they stay in this browser.
+          </Trans>
+        </p>
+        <p>
+          <Trans>
+            In a quiz, a blank you fill in is marked in your browser. When you press Check on a short answer, your
+            answer, its question, the answer expected and the page the question came from go to that provider, or to
+            your own endpoint if you use one, in the same way, on your own key. When you ask for a study guide, the
+            questions you missed in the book, with your answers, go with the pages you’ve read.
           </Trans>
         </p>
         <p>

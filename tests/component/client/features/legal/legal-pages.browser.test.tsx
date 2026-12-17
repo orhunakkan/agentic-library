@@ -213,7 +213,7 @@ describe('Privacy', () => {
     await expect
       .element(accountHolds)
       .toMatchTextContent(
-        'your quiz results from Ask (each question, the answer you picked and the chapter it was on, until you delete them in Ask, or delete the book or your account)',
+        'your quiz results from Ask (each question, the answer you picked or wrote, whether it was marked right and by whom, what your AI model said of it, and the chapter it was on, until you delete them in Ask, or delete the book or your account), the study guide you had your AI model write for a book from what you missed (its text, the pages it links to, and the page it goes up to, until you write it again, or delete it, the quiz results, the book or your account)',
       )
   })
 

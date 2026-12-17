@@ -98,7 +98,7 @@ How to read the columns:
 | `xray_chapters` | A book's X-Ray, by chapter: people, places and terms, the model, a hash of the chapter's text, token counts | Yes | Until removed, or the book is | Removed | Yes |
 | `ask_threads` | Saved Ask conversations about books and audiobooks: each question and answer, with the pages or the times in an audiobook they cite, when keeping them is on | Yes | Until removed, or keeping is turned off | Removed | Yes |
 | `ask_prompts` | Saved Ask prompts: name and text | Yes | Until removed | Removed | Yes |
-| `quiz_results` | Quiz results: each question, the answer picked, the chapter | Yes | Until removed, or the book is | Removed | Yes |
+| `quiz_results` | Quiz results: each question, the answer picked or written, how it was marked and what the model said of it, the chapter | Yes | Until removed, or the book is | Removed | Yes |
 | `study_guides` | The study guide Ask wrote for a book from the quiz questions still missed: its text, the pages it cites, and the page it goes up to | Yes | Until removed, written again, or the book or its quiz results are | Removed | Yes |
 | `notes` | Notes: title, and when made and changed | Yes | Until removed | Removed | Yes |
 | `note_pages` | A note's pages: the pen strokes, never an image | Yes | Until removed, or the note is | Removed with the notes | Yes, with the notes |

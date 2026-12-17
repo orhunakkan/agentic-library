@@ -46,6 +46,7 @@ import { QuizTurn } from './QuizTurn'
 import { journalEntryFor, savedProblemText } from './save-answer'
 import {
   FOLLOW_UP_QUESTION,
+  GUIDE_QUESTION,
   listeningSuggestions,
   QUIZ_QUESTION,
   quickQuestions,
@@ -412,6 +413,7 @@ function Thread({
           ask={ask}
           onStart={onStart}
           onFocusQuestion={onFocusQuestion}
+          onNavigate={onNavigate}
           highlightPages={highlightPages}
           noPrompts={noPrompts}
           citesPages={citesPages}
@@ -526,6 +528,7 @@ function Turn({
         onFollowUp={
           quizzes ? (followUp) => void ask.ask(FOLLOW_UP_QUESTION, null, { action: 'quiz', followUp }) : undefined
         }
+        onGuide={quizzes ? () => writeGuide(ask) : undefined}
         onNavigate={onNavigate}
       />
     )
@@ -567,6 +570,9 @@ function Turn({
     </li>
   )
 }
+
+/** Asks for a study guide, which goes no further than the reader whatever the whole-book switch says. */
+const writeGuide = (ask: AskState) => void ask.ask(GUIDE_QUESTION, null, { action: 'guide', upToPage: true })
 
 type SaveState = 'idle' | 'saving' | 'saved'
 
@@ -645,6 +651,7 @@ function Suggestions({
   ask,
   onStart,
   onFocusQuestion,
+  onNavigate,
   highlightPages,
   noPrompts,
   citesPages,
@@ -654,6 +661,7 @@ function Suggestions({
   ask: AskState
   onStart: (text: string) => void
   onFocusQuestion: () => void
+  onNavigate?: () => void
   highlightPages: readonly number[]
   noPrompts: boolean
   citesPages: boolean
@@ -718,6 +726,8 @@ function Suggestions({
           reloadKey={ask.savedResults}
           busy={ask.busy}
           onDeleted={onFocusQuestion}
+          onNavigate={onNavigate}
+          onWriteGuide={() => writeGuide(ask)}
           onFollowUp={(followUp) => void ask.ask(FOLLOW_UP_QUESTION, null, { action: 'quiz', followUp })}
         />
       )}

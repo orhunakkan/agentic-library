@@ -327,6 +327,8 @@ export function useAsk(
         abort.current = null
         answered()
         setPending(null)
+        /** The account may have kept the guide, even when its last lines never arrived. */
+        if (action === 'guide') setSavedResults((n) => n + 1)
       }
     },
     [bookSlug, store, current],
@@ -461,7 +463,7 @@ export function useAsk(
     removeThread,
     listThreads,
     setKeep,
-    /** How many quiz results this panel has saved, so a list of them can load again. */
+    /** Counts the quiz results saved and the study guides that ended here, so a list of them can load again. */
     savedResults,
     /** Whether the panel is open: anything it loads for itself waits until then. */
     active,

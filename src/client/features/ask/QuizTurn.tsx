@@ -25,6 +25,7 @@ export function QuizTurn({
   onPick,
   onNewQuiz,
   onFollowUp,
+  onGuide,
   onNavigate,
 }: {
   study: Extract<ThreadStudy, { kind: 'quiz' }>
@@ -39,6 +40,8 @@ export function QuizTurn({
   onNewQuiz?: () => void
   /** Asks a new quiz on what the reader missed in this one, once its result is saved. */
   onFollowUp?: (resultId: string) => void
+  /** Writes a study guide from what the reader missed in this book, offered with `onFollowUp`. */
+  onGuide?: () => void
   onNavigate?: () => void
 }) {
   const { t } = useLingui()
@@ -124,6 +127,11 @@ export function QuizTurn({
               className={quizButton}
             >
               {t`Quiz me on what I missed`}
+            </button>
+          )}
+          {followUpOf && onGuide && (
+            <button type="button" onClick={onGuide} disabled={busy} data-testid="quiz-guide" className={quizButton}>
+              {t`Write a study guide`}
             </button>
           )}
         </div>

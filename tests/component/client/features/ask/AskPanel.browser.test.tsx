@@ -38,6 +38,7 @@ const quizMock = vi.hoisted(() => ({
   listQuizResults: vi.fn<typeof import('~/client/features/quizzes/quiz-results-client')['listQuizResults']>(),
   saveQuizResult: vi.fn<typeof import('~/client/features/quizzes/quiz-results-client')['saveQuizResult']>(),
   deleteQuizResults: vi.fn<typeof import('~/client/features/quizzes/quiz-results-client')['deleteQuizResults']>(),
+  deleteStudyGuide: vi.fn<typeof import('~/client/features/quizzes/quiz-results-client')['deleteStudyGuide']>(),
   markAnswer: vi.fn<typeof import('~/client/features/quizzes/quiz-results-client')['markAnswer']>(),
 }))
 vi.mock('~/client/features/quizzes/quiz-results-client', () => quizMock)
@@ -1294,7 +1295,7 @@ describe('Your quizzes in this book', () => {
     const remove = results.getByRole('button', { name: 'Delete quiz results' })
     await remove.click()
     await expect
-      .element(results.getByText('Delete your quiz results for this book? Your conversation stays.'))
+      .element(results.getByText('Delete your quiz results and study guide for this book? Your conversation stays.'))
       .toBeVisible()
     await expect.element(results.getByRole('button', { name: 'Cancel' })).toHaveFocus()
     await results.getByRole('button', { name: 'Cancel' }).click()
@@ -1383,8 +1384,32 @@ describe('Quiz me on what I missed, under a quiz', () => {
     stream.end()
   })
 
+  it('comes with a study guide, written up to the reader’s page, after which the list loads again', async () => {
+    await finishQuiz([0, 2])
+    const stream = streamNextAnswer()
+    await panel.getByRole('switch', { name: 'Use the whole book' }).click()
+    await thread.getByRole('button', { name: 'Write a study guide' }).click()
+    await expect.element(thread.getByText('Writing your study guide…')).toBeVisible()
+    await expect.element(thread.getByText('You asked: Write a study guide from what I missed.')).toBeVisible()
+    expect(sentQuestion(1)).toMatchObject({ action: 'guide', wholeBook: false })
+    stream.send({ type: 'text', text: 'Look at chapter one again.' }, { type: 'done', stop: 'end_turn' })
+    await expect.element(thread.getByText('Look at chapter one again.')).toBeVisible()
+
+    const guide = {
+      text: 'Kept.',
+      citations: [],
+      label: 'p. 2',
+      createdAt: '2026-12-16T10:00:00.000Z',
+      outdated: false,
+    }
+    quizMock.listQuizResults.mockResolvedValue({ state: 'ready', chapters: [], guide })
+    await panel.getByRole('button', { name: 'Clear' }).click()
+    await expect.element(panel.getByTestId('ask-guide')).toBeVisible()
+  })
+
   it('isn’t offered when every answer was right', async () => {
     await finishQuiz([0, 0])
+    await expect.element(thread.getByTestId('quiz-guide')).not.toBeInTheDocument()
     await expect.element(thread.getByText('Saved to your quiz results.')).toBeVisible()
     await expect.element(thread.getByRole('button', { name: 'Quiz me on what I missed' })).not.toBeInTheDocument()
   })

@@ -3068,6 +3068,7 @@ msgstr ""
 #: src/client/features/lookup/LookupCard.tsx
 #: src/client/features/mail-in/MailAddressSection.tsx
 #: src/client/features/notes/NoteAi.tsx
+#: src/client/features/quizzes/QuizResults.tsx
 msgid "Copy"
 msgstr ""
 
@@ -3147,6 +3148,10 @@ msgstr ""
 msgid "Couldn’t copy the passage"
 msgstr ""
 
+#: src/client/features/quizzes/QuizResults.tsx
+msgid "Couldn’t copy the study guide."
+msgstr ""
+
 #: src/client/features/lookup/LookupCard.tsx
 msgid "Couldn’t copy the translation"
 msgstr ""
@@ -3173,6 +3178,10 @@ msgstr ""
 
 #: src/client/features/quizzes/QuizResults.tsx
 msgid "Couldn’t delete your quiz results. Try again."
+msgstr ""
+
+#: src/client/features/quizzes/QuizResults.tsx
+msgid "Couldn’t delete your study guide. Try again."
 msgstr ""
 
 #: src/client/features/mail-in/MailWaitingList.tsx
@@ -3552,6 +3561,10 @@ msgstr ""
 msgid "Delete all<0> words for {title}</0>"
 msgstr ""
 
+#: src/client/features/quizzes/QuizResults.tsx
+msgid "Delete guide"
+msgstr ""
+
 #: src/client/features/highlights/HighlightPopover.tsx
 #: src/client/features/highlights/HighlightsTab.tsx
 msgid "Delete highlight and note?"
@@ -3625,6 +3638,10 @@ msgstr ""
 msgid "Delete this note?"
 msgstr ""
 
+#: src/client/features/quizzes/QuizResults.tsx
+msgid "Delete this study guide? Your quiz results stay."
+msgstr ""
+
 #: src/client/features/vocabulary/VocabularyPage.tsx
 msgid "Delete this word?"
 msgstr ""
@@ -3642,7 +3659,7 @@ msgid "Delete X-Ray for this book"
 msgstr ""
 
 #: src/client/features/quizzes/QuizResults.tsx
-msgid "Delete your quiz results for this book? Your conversation stays."
+msgid "Delete your quiz results and study guide for this book? Your conversation stays."
 msgstr ""
 
 #: src/client/features/admin/admin-client.ts
@@ -5679,6 +5696,10 @@ msgstr ""
 msgid "Importing needs JavaScript."
 msgstr ""
 
+#: src/routes/privacy.tsx
+msgid "In a quiz, a blank you fill in is marked in your browser. When you press Check on a short answer, your answer, its question, the answer expected and the page the question came from go to that provider, or to your own endpoint if you use one, in the same way, on your own key. When you ask for a study guide, the questions you missed in the book, with your answers, go with the pages you’ve read."
+msgstr ""
+
 #: src/client/features/listen-queue/AddToQueue.tsx
 msgid "In queue"
 msgstr ""
@@ -6680,6 +6701,10 @@ msgstr ""
 
 #: src/client/features/ask/QuizTurn.tsx
 msgid "New quiz"
+msgstr ""
+
+#: src/client/features/quizzes/QuizResults.tsx
+msgid "New quiz results since this was written."
 msgstr ""
 
 #: src/routes/account/api-keys.tsx
@@ -10013,6 +10038,22 @@ msgstr ""
 msgid "Strikethrough"
 msgstr ""
 
+#: src/client/features/quizzes/QuizResults.tsx
+msgid "Study guide copied."
+msgstr ""
+
+#: src/client/features/quizzes/QuizResults.tsx
+msgid "Study guide deleted."
+msgstr ""
+
+#: src/client/features/quizzes/QuizResults.tsx
+msgid "Study guide, {date}"
+msgstr ""
+
+#: src/client/features/quizzes/QuizResults.tsx
+msgid "Study guide, up to {place}, {date}"
+msgstr ""
+
 #: src/client/features/highlights/HighlightPopover.tsx
 msgid "Style"
 msgstr ""
@@ -12496,6 +12537,11 @@ msgstr ""
 msgid "Write a number, such as 2 or 1.5."
 msgstr ""
 
+#: src/client/features/ask/QuizTurn.tsx
+#: src/client/features/quizzes/QuizResults.tsx
+msgid "Write a study guide"
+msgstr ""
+
 #: src/client/features/read-aloud/PronunciationPage.tsx
 msgid "Write a word or phrase as the book does, then how it sounds, such as “win” for “Nguyen”. Only whole words match, in capitals or not."
 msgstr ""
@@ -12506,6 +12552,10 @@ msgstr ""
 
 #: src/client/features/notes/NotesPanel.tsx
 msgid "Write in the text"
+msgstr ""
+
+#: src/client/features/quizzes/QuizResults.tsx
+msgid "Write it again"
 msgstr ""
 
 #: src/client/features/ask-prompts/PromptForm.tsx
@@ -13069,7 +13119,7 @@ msgid "Your account has no password, so single sign-on is how it confirms change
 msgstr ""
 
 #: src/routes/privacy.tsx
-msgid "Your account holds your username, a hash of your password (Folio can’t read the password itself) and, if you add one, the email address you confirmed. It also holds what you add: your own books (and whether you archived each saved article, and when, and the summary your AI model wrote of it and the shelves it suggested, if you asked for them), highlights, notes, bookmarks (and the note you may add to one you made while listening), saved flashcards (the card’s text, the page it came from, and each review: when, and how well you knew it), words you look up in the dictionary, with their sentence and page, unless you turn this off on the Words page, the prompts you save for Ask the book (each one’s name and text), the X-Ray you build of a book (the people, places and terms in each chapter, the model that found them, and a fingerprint of the chapter’s text, to see if it changed), the notes you write or draw in Notes (each one’s title, and the pen strokes on each of its pages, never an image, and for a page you had your AI model read, the text it answered, the model, when, and a fingerprint of the page to see whether it changed) and the page colour you chose for them, where a note is attached in a book (the book, the page, and a short passage of its text, as a bookmark keeps, or the highlight it was drawn from, and whether it shows in the page’s text, and how tall), shelves (and the rules of a smart shelf), the stars you gave books, in half stars (nobody else ever sees them, and deleting a book you imported, or your account, deletes them), the book notes and journal entries you write (with the book and the day each is about, and for an answer you saved from Ask the book, its question; deleting a book you imported deletes its notes and entries), your Ask conversations (each question and answer, with the pages, or the times in an audiobook, they link to), if you choose to keep them in Ask, your quiz results from Ask (each question, the answer you picked and the chapter it was on, until you delete them in Ask, or delete the book or your account), for the daily review, for each highlight it has shown you, when it was last shown, when it is due again and whether you chose not to see it again, and which highlights it picked for today, the books you removed from your library, your listening queue (which books and articles, in which order, until you clear it or delete your account), the words you ask read aloud to say differently, and what to say for each, until you delete them, reading and listening places, reader settings and the AI and voice models you chose. Your own books’ text is also kept as plain text, page by page, so you can search it, and it goes with the book. An API key you save is kept encrypted, and is never shown or sent back to your browser."
+msgid "Your account holds your username, a hash of your password (Folio can’t read the password itself) and, if you add one, the email address you confirmed. It also holds what you add: your own books (and whether you archived each saved article, and when, and the summary your AI model wrote of it and the shelves it suggested, if you asked for them), highlights, notes, bookmarks (and the note you may add to one you made while listening), saved flashcards (the card’s text, the page it came from, and each review: when, and how well you knew it), words you look up in the dictionary, with their sentence and page, unless you turn this off on the Words page, the prompts you save for Ask the book (each one’s name and text), the X-Ray you build of a book (the people, places and terms in each chapter, the model that found them, and a fingerprint of the chapter’s text, to see if it changed), the notes you write or draw in Notes (each one’s title, and the pen strokes on each of its pages, never an image, and for a page you had your AI model read, the text it answered, the model, when, and a fingerprint of the page to see whether it changed) and the page colour you chose for them, where a note is attached in a book (the book, the page, and a short passage of its text, as a bookmark keeps, or the highlight it was drawn from, and whether it shows in the page’s text, and how tall), shelves (and the rules of a smart shelf), the stars you gave books, in half stars (nobody else ever sees them, and deleting a book you imported, or your account, deletes them), the book notes and journal entries you write (with the book and the day each is about, and for an answer you saved from Ask the book, its question; deleting a book you imported deletes its notes and entries), your Ask conversations (each question and answer, with the pages, or the times in an audiobook, they link to), if you choose to keep them in Ask, your quiz results from Ask (each question, the answer you picked or wrote, whether it was marked right and by whom, what your AI model said of it, and the chapter it was on, until you delete them in Ask, or delete the book or your account), the study guide you had your AI model write for a book from what you missed (its text, the pages it links to, and the page it goes up to, until you write it again, or delete it, the quiz results, the book or your account), for the daily review, for each highlight it has shown you, when it was last shown, when it is due again and whether you chose not to see it again, and which highlights it picked for today, the books you removed from your library, your listening queue (which books and articles, in which order, until you clear it or delete your account), the words you ask read aloud to say differently, and what to say for each, until you delete them, reading and listening places, reader settings and the AI and voice models you chose. Your own books’ text is also kept as plain text, page by page, so you can search it, and it goes with the book. An API key you save is kept encrypted, and is never shown or sent back to your browser."
 msgstr ""
 
 #: src/client/features/account/SsoSection.tsx

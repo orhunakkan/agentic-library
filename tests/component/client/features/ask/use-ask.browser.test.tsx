@@ -900,6 +900,16 @@ describe('useAsk keeping quiz results', () => {
   })
 })
 
+it('says the list of results has changed once a study guide has ended', async () => {
+  const hook = await mountOn(BOOK)
+  void hook.current.ask('Write a study guide from what I missed.', null, { action: 'guide', upToPage: true })
+  await vi.waitFor(() => expect(calls).toHaveLength(1))
+  expect(hook.current.savedResults).toBe(0)
+  lastCall().send({ type: 'text', text: 'Look again.' }, { type: 'done', stop: 'end_turn' })
+  await vi.waitFor(() => expect(hook.current.thread.turns).toHaveLength(2))
+  await vi.waitFor(() => expect(hook.current.savedResults).toBe(1))
+})
+
 describe('a conversation claimed by the player', () => {
   const asked = (question: string, answer: string, stopped = false) => [
     { role: 'user', text: question },

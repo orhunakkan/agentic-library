@@ -11,7 +11,10 @@ vi.mock('~/server/db', async (importOriginal) => {
 
 import { handleAccountExport } from '~/server/account-data/handler'
 import { readAccount } from '~/server/account-data/store'
+import { refFor } from '~/server/books/ref'
+import { saveResult } from '~/server/quizzes/store'
 import { EXPORT_LIMIT } from '~/server/rate-limit'
+import type { QuizResultQuestion } from '~/shared/quizzes/contract'
 import { brokenPool } from '../../../support/server/broken-db'
 import { spend } from '../../../support/server/quota'
 import {
@@ -22,7 +25,7 @@ import {
   userWithEveryRow,
   WEBHOOK_CIPHERTEXT,
 } from '../../../support/server/user-rows'
-import { sessionCookie } from '../../../support/server/users'
+import { sessionCookie, testUser } from '../../../support/server/users'
 
 afterAll(async () => {
   await closeDb()
@@ -524,6 +527,38 @@ describe('readAccount', () => {
     const note = await exported()
     expect(note?.pages[0]).toMatchObject({ template: 'lined' })
     expect(note?.pageTexts[0]?.current).toBe(true)
+  })
+
+  it('has a mixed quiz’s written answers, and how each was marked', async () => {
+    const user = await testUser(getDb(), 'mixed', null)
+    const marked = { why: 'The page says so.', feedback: null }
+    const questions: QuizResultQuestion[] = [
+      { question: 'Who?', choices: ['a', 'b', 'c', 'd'], answer: 0, picked: 1, why: 'So.' },
+      {
+        ...marked,
+        kind: 'blank',
+        question: 'She lives at ____.',
+        accepted: ['Hartfield'],
+        given: 'Hartfeild',
+        right: true,
+        markedBy: 'match',
+      },
+      {
+        ...marked,
+        kind: 'short',
+        question: 'Why?',
+        expected: 'To help.',
+        points: ['Help'],
+        given: 'For fun',
+        right: false,
+        markedBy: 'model',
+        feedback: 'Say what she wants.',
+      },
+    ]
+    const result = { chapter: 'one', page: 1, chapterIndex: 0, span: 'chapter' as const, followUpOf: null }
+    await saveResult(getDb(), user.id, refFor('emma'), { id: crypto.randomUUID(), ...result, questions })
+    const account = await readAccount(getDb(), user.id)
+    expect(account?.quizResults).toEqual([expect.objectContaining({ correct: 1, total: 3, questions })])
   })
 
   it('is null for an unknown user', async () => {
