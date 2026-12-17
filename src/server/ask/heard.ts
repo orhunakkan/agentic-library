@@ -27,7 +27,8 @@ function htmlUpTo(html: string, end: number): string {
     if (/^<math\b/i.test(piece)) formula = at
     at += piece.length
     if (/^<\/math>/i.test(piece)) formula = null
-    if (!tag) counted += chapterPageText(piece).length
+    /** Read only where it can be shorter than it is written, an entity, as this runs for every character of a page. */
+    if (!tag) counted += piece.length > 1 ? chapterPageText(piece).length : 1
   }
   return html.slice(0, formula ?? at)
 }
