@@ -28,8 +28,11 @@ import {
   summariseNote,
 } from './notes-ai-client'
 
-/** Why the dialog stopped: a refusal, or a note whose changes couldn't be saved before its pages were read. */
-export type NoteAiStop = NoteAiFailure | { ok: false; problem: 'unsaved' }
+/**
+ * Why a read, a task of the dialog or the saving of a page's text stopped: a refusal, a note whose changes couldn't be
+ * saved first, or ink drawn on the page while its text was being saved.
+ */
+export type NoteAiStop = NoteAiFailure | { ok: false; problem: 'unsaved' | 'redrawn' }
 
 const NO_BOOK = msg`Flashcards belong to a book. This works for notes started from a book’s page or a highlight.`
 
@@ -53,6 +56,7 @@ export const NOTE_TEXT: Record<NoteOwnProblem, MessageDescriptor> = {
   stopped: msg`Couldn’t get an answer. Try again.`,
   conflict: msg`This note was changed in another tab or on another device, so the text wasn’t saved. Copy what you want to keep, then reload the note.`,
   changed: msg`This page’s text was changed in another tab or on another device. Check it, then try again.`,
+  redrawn: msg`You wrote on this page while its text was being saved, so the text wasn’t saved. Check that it still matches, then save it again.`,
   limited: msg`You’ve saved a lot in the last minute. Wait a moment, then try again.`,
 }
 
@@ -83,9 +87,9 @@ export function NoteAiProblemText({ stop, provider }: { stop: NoteAiStop; provid
 
 /** What the dialog says is sent, and to whom: the reader's provider on their key, or their own endpoint. */
 const SENT_TEXT: Record<AiProvider, MessageDescriptor> = {
-  anthropic: msg`Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.`,
-  openai: msg`Folio draws each page as an image and sends it to OpenAI on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.`,
-  compatible: msg`Folio draws each page as an image and sends it to your own endpoint. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.`,
+  anthropic: msg`Folio draws each page as an image and sends it to Anthropic on your key. If the page changed after you corrected its text, your text goes with the image. The text that comes back is kept with the note. A question goes there too, with the text of the pages and your earlier questions and their answers.`,
+  openai: msg`Folio draws each page as an image and sends it to OpenAI on your key. If the page changed after you corrected its text, your text goes with the image. The text that comes back is kept with the note. A question goes there too, with the text of the pages and your earlier questions and their answers.`,
+  compatible: msg`Folio draws each page as an image and sends it to your own endpoint. If the page changed after you corrected its text, your text goes with the image. The text that comes back is kept with the note. A question goes there too, with the text of the pages and your earlier questions and their answers.`,
 }
 
 /** The cards a note's text gave, each saved to the note's book at its place, one at a time or all together. */
@@ -340,7 +344,13 @@ export function NoteAi({
             </p>
           )}
         </div>
-        <AskForm question={question} busy={busy} onQuestion={setQuestion} onAsk={() => void start('ask')} />
+        <AskForm
+          question={question}
+          busy={busy}
+          answers={answered.length}
+          onQuestion={setQuestion}
+          onAsk={() => void start('ask')}
+        />
         {busy && (
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <p role="status" className="text-[14px]" data-testid="note-ai-progress">

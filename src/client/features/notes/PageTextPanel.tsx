@@ -2,7 +2,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Pencil, RefreshCw } from 'lucide-react'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Button, Notice } from '~/client/features/account/ui'
 import { focusIsFree } from '~/client/features/highlights/NoteEditor'
 import { intlLocale } from '~/shared/i18n/intl-locale'
@@ -29,6 +29,12 @@ interface TextStop {
   stop: NoteAiStop
   saving: boolean
 }
+
+/**
+ * How far a save of a page's text is: `waiting` for the note's own changes to be saved, when Cancel still stops it, or
+ * `sent`, when the server may have kept it already, so only its answer says how it ended.
+ */
+type SavePhase = 'waiting' | 'sent'
 
 /** `map` with `key` set to `value`, or without it for null. */
 function withEntry<V>(map: ReadonlyMap<string, V>, key: string, value: V | null): ReadonlyMap<string, V> {
@@ -74,28 +80,38 @@ export function usePageTexts({
   const [rereading, setRereading] = useState<string | null>(null)
   const [stops, setStops] = useState<ReadonlyMap<string, TextStop>>(new Map())
   const [drafts, setDrafts] = useState<ReadonlyMap<string, TextDraft>>(new Map())
-  const [saving, setSaving] = useState<ReadonlyMap<string, true>>(new Map())
+  const [saving, setSaving] = useState<ReadonlyMap<string, SavePhase>>(new Map())
   /** What the last save of each page's text came to, said in a status line until the text is opened again. */
   const [said, setSaid] = useState<ReadonlyMap<string, MessageDescriptor>>(new Map())
   const running = useRef(false)
-  /** The saves under way, by page, each aborted by Cancel. */
+  /** The saves under way, by page, each aborted by Cancel while it waits. */
   const saves = useRef(new Map<string, AbortController>())
 
   /**
    * Deleting a page deletes its text on the server, so the editor forgets it too. Undo brings the page back without
-   * it, and the next read asks the server again, which answers any text it still has without a call.
+   * it, and the next read asks the server again, which answers any text it still has without a call. What the reader
+   * typed no read can bring back, so it waits in the box, to be saved again.
    */
-  useEffect(() => {
-    setTexts((known) => {
-      const kept = [...known].filter(([pageId]) => pages.some((page) => page.id === pageId))
-      return kept.length === known.size ? known : new Map(kept)
-    })
-  }, [pages])
+  const forgetGone = useEffectEvent(() => {
+    const isHere = (pageId: string) => pages.some((page) => page.id === pageId)
+    const gone = [...texts.values()].filter(({ text }) => !isHere(text.pageId))
+    if (gone.length === 0) return
+    setTexts(new Map([...texts].filter(([pageId]) => isHere(pageId))))
+    for (const { text } of gone)
+      if (text.own && !drafts.has(text.pageId)) setDraft(text.pageId, { from: null, typed: text.own.text })
+  })
+  // biome-ignore lint/correctness/useExhaustiveDependencies: run when a page leaves the note
+  useEffect(() => forgetGone(), [pages])
 
   const keep = (text: PageText, strokes: readonly Stroke[]) =>
     setTexts((known) => withEntry(known, text.pageId, { text, strokes }))
 
   const setStop = (pageId: string, stop: TextStop | null) => setStops((known) => withEntry(known, pageId, stop))
+  /** Clears what the page's last read or save came to, as another begins. */
+  const clearOutcome = (pageId: string) => {
+    setStop(pageId, null)
+    setSaid((known) => withEntry(known, pageId, null))
+  }
   const setDraft = (pageId: string, draft: TextDraft | null) => setDrafts((known) => withEntry(known, pageId, draft))
 
   const strokesOf = (pageId: string) => latestPages().find((page) => page.id === pageId)?.strokes ?? []
@@ -105,7 +121,7 @@ export function usePageTexts({
     if (noteId === null || running.current) return
     running.current = true
     setRereading(pageId)
-    setStop(pageId, null)
+    clearOutcome(pageId)
     try {
       if (!(await whenSaved())) {
         setStop(pageId, { stop: { ok: false, problem: 'unsaved' }, saving: false })
@@ -122,12 +138,14 @@ export function usePageTexts({
   }
 
   /**
-   * Sends one change of a page's own text, once the note is saved, and keeps the text it leaves. Null when it went
-   * through or was cancelled, or why it didn't. A conflict with a save of this editor's own, for ink drawn while the
-   * text was on its way, is sent again on the newer revision.
+   * Sends one change of a page's own text, once the note is saved, and keeps the text it leaves: that text, or why it
+   * didn't go through, or null when it was cancelled first. A conflict with a save of this editor's own, for ink drawn
+   * on another page meanwhile, is sent again on the newer revision. Ink drawn on this one stops a correction, whose
+   * reader said it matched the strokes in `match` and never the new ones; null when the change says nothing of the ink.
    */
   const send = async (
     pageId: string,
+    match: readonly Stroke[] | null,
     signal: AbortSignal,
     request: (revision: number) => Promise<NoteAiResult<PageText | null>>,
   ): Promise<{ text: PageText | null } | { stop: NoteAiStop } | null> => {
@@ -135,17 +153,17 @@ export function usePageTexts({
     if (saved === 'stopped') return null
     if (!saved.value) return { stop: { ok: false, problem: 'unsaved' } }
     const strokes = strokesOf(pageId)
+    if (match && strokes !== match) return { stop: { ok: false, problem: 'redrawn' } }
     const revision = latestRevision()
+    setSaving((known) => withEntry(known, pageId, 'sent'))
     const result = await request(revision)
-    if (signal.aborted) return null
     if (result.ok) {
       setTexts((known) => withEntry(known, pageId, result.value && { text: result.value, strokes }))
       return { text: result.value }
     }
     if (result.problem === 'conflict') {
-      const savedSince = await untilStopped(whenSaved(), signal)
-      if (savedSince !== 'stopped' && savedSince.value && latestRevision() !== revision)
-        return send(pageId, signal, request)
+      const savedSince = await whenSaved()
+      if (savedSince && latestRevision() !== revision) return send(pageId, match, signal, request)
     }
     if (result.problem === 'changed')
       setTexts((known) => withEntry(known, pageId, result.text && { text: result.text, strokes }))
@@ -155,19 +173,20 @@ export function usePageTexts({
   /** Sends a change of a page's own text unless one is under way, and says what came of it. */
   const change = async (
     pageId: string,
+    match: readonly Stroke[] | null,
     request: (id: string, revision: number, signal: AbortSignal) => Promise<NoteAiResult<PageText | null>>,
   ) => {
     if (noteId === null || saves.current.has(pageId)) return
     const aborts = new AbortController()
     saves.current.set(pageId, aborts)
-    setSaving((known) => withEntry(known, pageId, true))
-    setStop(pageId, null)
-    const end = await send(pageId, aborts.signal, (revision) => request(noteId, revision, aborts.signal))
+    setSaving((known) => withEntry(known, pageId, 'waiting'))
+    clearOutcome(pageId)
+    const end = await send(pageId, match, aborts.signal, (revision) => request(noteId, revision, aborts.signal))
     if (saves.current.get(pageId) === aborts) {
       saves.current.delete(pageId)
       setSaving((known) => withEntry(known, pageId, null))
     }
-    if (!end || aborts.signal.aborted) return
+    if (!end) return
     if ('stop' in end) setStop(pageId, { stop: end.stop, saving: true })
     else {
       setDraft(pageId, null)
@@ -178,7 +197,9 @@ export function usePageTexts({
   /** Saves `text` as the reader's, over the text the page shows now. */
   const correct = (pageId: string, text: string) => {
     const basedOn = texts.get(pageId)?.text.text ?? null
-    return change(pageId, (id, revision, signal) => correctPageText(id, { pageId, text, basedOn, revision }, signal))
+    return change(pageId, strokesOf(pageId), (id, revision, signal) =>
+      correctPageText(id, { pageId, text, basedOn, revision }, signal),
+    )
   }
 
   return {
@@ -195,13 +216,12 @@ export function usePageTexts({
       [...drafts].some(([id, { from, typed }]) => typed !== (from ?? '') && pages.some((p) => p.id === id)),
     edit: (pageId: string) => {
       const from = texts.get(pageId)?.text.text ?? null
-      setStop(pageId, null)
-      setSaid((known) => withEntry(known, pageId, null))
+      clearOutcome(pageId)
       setDraft(pageId, { from, typed: from ?? '' })
     },
     type: (pageId: string, typed: string) =>
       setDrafts((known) => withEntry(known, pageId, { from: known.get(pageId)?.from ?? null, typed })),
-    /** Drops what was typed, and a save of it that is under way. */
+    /** Drops what was typed, and a save of it that isn't sent yet. */
     cancel: (pageId: string) => {
       saves.current.get(pageId)?.abort()
       saves.current.delete(pageId)
@@ -216,7 +236,7 @@ export function usePageTexts({
       if (own) void correct(pageId, own.text)
     },
     /** Keeps the text read since, and drops the reader's own. */
-    dropOwn: (pageId: string) => void change(pageId, (id, _revision, signal) => dropOwnText(id, pageId, signal)),
+    dropOwn: (pageId: string) => void change(pageId, null, (id, _revision, signal) => dropOwnText(id, pageId, signal)),
   }
 }
 
@@ -312,7 +332,8 @@ export function PageTextPanel({
   const said = texts.said.get(page.id)
   const stale = known !== undefined && !isCurrentText(known, page.strokes)
   const reading = texts.rereading === page.id
-  const saving = texts.saving.has(page.id)
+  const phase = texts.saving.get(page.id)
+  const saving = phase !== undefined
   /** The reader's own text while another is in use: a read replaced it, and they haven't chosen yet. */
   const own = text && !isOwn(text) ? text.own : null
   const newer = draft !== undefined && (text?.text ?? null) !== draft.from
@@ -324,10 +345,15 @@ export function PageTextPanel({
   const opened = useRef(false)
   const choosing = draft !== undefined || own !== null
   const wasChoosing = useRef(choosing)
-  /** The box's buttons, or those that choose a text, go once pressed: a keyboard goes on from Edit. */
+  /**
+   * The box's buttons, or those that choose a text, go once pressed: a keyboard goes on from Edit, or from the page
+   * when that has gone too, with the text of a page that has no ink.
+   */
   useEffect(() => {
-    if (wasChoosing.current && !choosing && focusIsFree(root.current))
-      editButton.current?.focus({ preventScroll: true })
+    if (wasChoosing.current && !choosing && focusIsFree(root.current)) {
+      const next = editButton.current ?? root.current?.closest<HTMLElement>('[data-page-id]')
+      next?.focus({ preventScroll: true })
+    }
     wasChoosing.current = choosing
   }, [choosing])
 
@@ -461,6 +487,7 @@ export function PageTextPanel({
                 had={text !== null}
                 stale={stale}
                 saving={saving}
+                canCancel={phase !== 'sent'}
                 autoFocus={opened.current}
                 onType={(typed) => texts.type(page.id, typed)}
                 onSave={() => texts.save(page.id)}
@@ -476,7 +503,7 @@ export function PageTextPanel({
           )}
         </section>
       ) : (
-        edit(t`Type its text`, t`Type its text: page ${number}`, 'note-page-text-type')
+        page.strokes.length > 0 && edit(t`Type its text`, t`Type its text: page ${number}`, 'note-page-text-type')
       )}
       <p role="status" className="mt-1.5 text-[13.5px] text-muted empty:mt-0" data-testid="note-page-text-status">
         {said && t(said)}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { NotePage } from '~/shared/notes/format'
 import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
-import { textBox, textLayer, visualOrder } from '~/shared/notes/pdf-text'
+import { hasWords, textBox, textLayer, visualOrder } from '~/shared/notes/pdf-text'
 
 const dotAt = (x: number, y: number): NotePage => ({
   version: 1,
@@ -39,6 +39,19 @@ describe('visualOrder', () => {
     expect(visualOrder('في ١٩٣٦ كتب')).toBe(`${reversed('كتب')} ١٩٣٦ ${reversed('في')}`)
   })
 
+  it('keeps an Arabic word with a tatweel in it whole, in a line of either direction', () => {
+    expect(visualOrder('The word is محـمد in this whole line')).toBe(
+      `The word is ${reversed('محـمد')} in this whole line`,
+    )
+    expect(visualOrder('محـمد كتب')).toBe(reversed('محـمد كتب'))
+  })
+
+  it('keeps a sign on the side of its number in a right-to-left line', () => {
+    expect(visualOrder('יש 50% הנחה')).toBe(`${reversed('הנחה')} 50% ${reversed('יש')}`)
+    expect(visualOrder('עולה $50 עכשיו')).toBe(`${reversed('עכשיו')} $50 ${reversed('עולה')}`)
+    expect(visualOrder('חום 30° היום')).toBe(`${reversed('היום')} 30° ${reversed('חום')}`)
+  })
+
   it('reverses only the Hebrew words an English line quotes, where they stand', () => {
     expect(visualOrder('The Hebrew word for peace is שלום, they say')).toBe(
       `The Hebrew word for peace is ${reversed('שלום')}, they say`,
@@ -74,6 +87,14 @@ describe('textBox', () => {
 
   it('is none on a page with no ink', () => {
     expect(textBox({ version: 1, strokes: [] })).toBeNull()
+  })
+})
+
+describe('hasWords', () => {
+  it('tells a text with something to write from one that is blank or all [?]', () => {
+    expect(hasWords('Supply [?]')).toBe(true)
+    expect(hasWords('[?]\n [?] \n')).toBe(false)
+    expect(hasWords('')).toBe(false)
   })
 })
 

@@ -113,7 +113,8 @@ export async function pageTexts(db: Db, userId: number, noteId: string): Promise
  * page's text when theirs is empty, which answers null. Refused, changing nothing: `'missing'` when the page isn't the
  * reader's, `'conflict'` when the note isn't at `revision`, as when its ink was changed elsewhere, `'empty'` for a text
  * of a page with no ink, whose old text can still be removed, and `'changed'` when the page's text isn't `basedOn`, as
- * when another tab saved one. The note is locked, so the page can't change meanwhile; a read ending at the same moment
+ * when another tab saved one. A save or removal that is there already, as when it is sent again after its answer was
+ * lost, is answered as done. The note is locked, so the page can't change meanwhile; a read ending at the same moment
  * is settled by the row itself.
  */
 export async function saveOwnText(
@@ -130,12 +131,9 @@ export async function saveOwnText(
     const stored = await storedPage(tx, userId, noteId, pageId)
     if (!stored) return 'missing'
     if (text === '') {
-      if (basedOn === null) {
-        const left = await tx`select 1 from note_page_texts where page_id = ${pageId}`
-        return left.count > 0 ? 'changed' : null
-      }
-      const removed = await tx`delete from note_page_texts where page_id = ${pageId} and text = ${basedOn}`
-      return removed.count > 0 ? null : 'changed'
+      await tx`delete from note_page_texts where page_id = ${pageId} and text = ${basedOn}`
+      const left = await tx`select 1 from note_page_texts where page_id = ${pageId}`
+      return left.count > 0 ? 'changed' : null
     }
     if (stored.page.strokes.length === 0) return 'empty'
     const [saved] =
@@ -149,7 +147,11 @@ export async function saveOwnText(
             update note_page_texts set text = ${text}, page_md5 = ${stored.md5}, own_text = ${text}, own_at = now()
             where page_id = ${pageId} and text = ${basedOn}
             returning *, true as current`
-    return saved ? storedText(saved) : 'changed'
+    if (saved) return storedText(saved)
+    const [same] = await tx<PageTextRow[]>`
+      select *, true as current from note_page_texts
+      where page_id = ${pageId} and text = ${text} and own_text = ${text} and page_md5 = ${stored.md5}`
+    return same ? storedText(same) : 'changed'
   })
 }
 

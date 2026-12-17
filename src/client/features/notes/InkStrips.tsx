@@ -243,7 +243,7 @@ const paperOf = (pageColor: PageColor) => pageShades(pageColor).paper
 
 /**
  * A note shown in the text: its first page's ink on the note's own paper, cropped below it, with Write, which opens it
- * where it is, and a link to the note. A screen reader is told which paragraph it follows, and what AI read in it.
+ * where it is, and a link to the note. A screen reader is told which paragraph it follows, and its text.
  */
 function ClosedStrip({
   link,
@@ -253,7 +253,7 @@ function ClosedStrip({
   onWrite,
 }: {
   link: NoteLinkView
-  /** What AI read on the note's first page, or null. */
+  /** The text of the note's first page, or null. */
   text: string | null
   ink: ReactNode
   onOpenNote: (id: string, event: MouseEvent) => void
@@ -279,7 +279,7 @@ function ClosedStrip({
       {ink}
       {text !== null && (
         <p id={textId} hidden>
-          <Trans>AI read: {text}</Trans>
+          <Trans>Text: {text}</Trans>
         </p>
       )}
       <div className="flex h-11 items-center justify-end gap-1 px-1">

@@ -239,7 +239,7 @@ describe('ExportNote', () => {
   })
 
   it('says to read the handwriting first when no page has a text', async () => {
-    await openDialog([[pen]])
+    await openDialog([[pen], [pen]], { texts: [null, '[?]\n[?]'] })
     const hint = page.getByTestId('note-export-no-text')
     await expect.element(hint).toHaveTextContent('Read the handwriting first to make the PDF searchable.')
     expect(page.getByTestId('note-export-text').query()).toBeNull()

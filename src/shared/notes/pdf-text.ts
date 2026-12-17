@@ -39,9 +39,14 @@ const BASELINE_DROP = 0.3
 const POINTS = 0.283465
 const PAGE_POINTS = 841.89
 
-const RTL_LETTER = /(?=\p{L})[\p{Script=Arabic}\p{Script=Hebrew}]/u
+/** By script extensions, so the tatweel that stretches an Arabic word, which belongs to no one script, is in it. */
+const RTL_LETTER = /(?=\p{L})[\p{scx=Arabic}\p{scx=Hebrew}]/u
 const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u
+const DIGIT = /\p{N}/u
 const MARK = /\p{M}/u
+
+/** Signs that are part of the number they touch, such as 50% or $50, and stay on its side of it. */
+const NUMBER_SIGN = /[\p{Sc}%#°]/u
 
 /** The share of a line's characters that are Arabic or Hebrew letters from which pdf.js reads it from right to left. */
 const RTL_SHARE = 0.3
@@ -52,12 +57,17 @@ const isRtlLine = (chars: readonly string[]) =>
 
 type Direction = 'rtl' | 'ltr' | null
 
-/** Each character's own direction: none for spaces and punctuation, and a mark's that of the letter it sits on. */
+/**
+ * Each character's own direction: none for spaces and punctuation, a mark's that of the letter it sits on, and a sign's
+ * that of the number it touches.
+ */
 function directions(chars: readonly string[]): Direction[] {
   let last: Direction = null
-  return chars.map((char) => {
+  const inNumber = (i: number) =>
+    NUMBER_SIGN.test(chars[i] as string) && (DIGIT.test(chars[i - 1] ?? '') || DIGIT.test(chars[i + 1] ?? ''))
+  return chars.map((char, i) => {
     if (RTL_LETTER.test(char)) last = 'rtl'
-    else if (LETTER_OR_DIGIT.test(char)) last = 'ltr'
+    else if (LETTER_OR_DIGIT.test(char) || inNumber(i)) last = 'ltr'
     else if (!MARK.test(char)) last = null
     return last
   })
@@ -147,6 +157,9 @@ const linesOf = (text: string): string[] =>
         .trim(),
     )
     .filter((line) => line !== '')
+
+/** Whether a page's text holds anything to write in a PDF. */
+export const hasWords = (text: string): boolean => linesOf(text).length > 0
 
 /** A number of points, to three decimal places, as a small page's type is under one. */
 const points = (value: number): string => String(Math.round(value * 1000) / 1000)

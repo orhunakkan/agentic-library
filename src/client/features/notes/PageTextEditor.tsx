@@ -22,6 +22,7 @@ export function PageTextEditor({
   had,
   stale,
   saving,
+  canCancel,
   autoFocus,
   onType,
   onSave,
@@ -34,6 +35,8 @@ export function PageTextEditor({
   /** Whether the page changed after the text it has, which saving says it matches again. */
   stale: boolean
   saving: boolean
+  /** False once a save is sent, as the server may have kept the text already. */
+  canCancel: boolean
   /** Whether the reader just opened it, so it takes focus; not when it shows again after its text was hidden. */
   autoFocus: boolean
   onType: (typed: string) => void
@@ -108,6 +111,7 @@ export function PageTextEditor({
           variant="secondary"
           className="h-10 px-4 text-[14px]"
           onClick={onCancel}
+          disabled={!canCancel}
           data-testid="note-page-text-cancel"
         >
           {t`Cancel`}

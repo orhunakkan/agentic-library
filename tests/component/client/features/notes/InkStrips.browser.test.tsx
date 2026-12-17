@@ -196,7 +196,7 @@ describe('a note shown in the text', () => {
     serveLinks({ ...link, strip: { start: link.strip?.start ?? 0, height: 900, text: 'call the bank' } })
     await mountReader()
     await expect.element(strip).toHaveAccessibleName('Handwriting after “Page 1, paragraph 3. There is one mind c…”')
-    await expect.element(strip).toHaveAccessibleDescription('AI read: call the bank')
+    await expect.element(strip).toHaveAccessibleDescription('Text: call the bank')
     expect(above(hosts()[0])).toBe('Page 1, paragraph 3')
     await drawn()
     /** 900 was the server's, kept from an older save: the ink reaches 533, and its width and the margin make 605. */

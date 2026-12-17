@@ -757,6 +757,11 @@ export function NoteEditor({
   const reload = () => {
     const { id } = savedRef.current
     if (id === null) return
+    if (
+      pageTexts.unsaved() &&
+      !window.confirm(t`The text you typed for a page isn’t saved, and reloading the note loses it. Reload anyway?`)
+    )
+      return
     leaving.current = true
     onReload(id)
   }
@@ -1024,10 +1029,11 @@ export function NoteEditor({
           const number = index + 1
           /**
            * A page's text shows on the note's own page, where AI is offered, not beside the reader. A stored page with
-           * ink and none offers to type it.
+           * ink and none offers to type it, and one with no ink still says its text was removed.
            */
           const hasText = pageTexts.texts.has(page.id) || pageTexts.drafts.has(page.id)
-          const showsText = !panel && noteId !== null && (hasText || page.strokes.length > 0)
+          const showsText =
+            !panel && noteId !== null && (hasText || page.strokes.length > 0 || pageTexts.said.has(page.id))
           return (
             <PageSlot
               key={page.id}

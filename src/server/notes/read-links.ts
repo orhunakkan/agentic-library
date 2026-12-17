@@ -21,7 +21,7 @@ export type BookNoteLinksState =
 /**
  * An attached note as the reader shows it, found again in the book's `pages` as they are now: a page by its opening
  * words, as a bookmark is, and a passage as a highlight is. With no pages (a book that can't be opened), it is missing.
- * `text` is what AI read on its first page, for a note shown in the book's text.
+ * `text` is that of its first page, for a note shown in the book's text.
  */
 export function toNoteLinkView(
   row: NoteLinkRow,

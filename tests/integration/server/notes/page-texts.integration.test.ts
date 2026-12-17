@@ -276,7 +276,6 @@ describe('a page’s text as the reader typed it', () => {
   it('is refused over a text that isn’t the one it was based on', async () => {
     const { owner, note, page, save, only } = await corrected()
     expect(await save('Mine', 'Never there')).toBe('changed')
-    expect(await save('', 'Never there')).toBe('changed')
     expect(await only()).toBeUndefined()
     await read(owner, note.id, page, 'The model’s')
     for (const basedOn of [null, 'Something older']) {
@@ -284,6 +283,24 @@ describe('a page’s text as the reader typed it', () => {
       expect(await save('', basedOn)).toBe('changed')
     }
     expect(await only()).toMatchObject({ text: 'The model’s', own: null })
+  })
+
+  it('is answered as saved or removed when the same save is sent again, as after its answer was lost', async () => {
+    const { owner, note, page, save, only } = await corrected()
+    await read(owner, note.id, page, 'The model’s')
+    const saved = await save('Mine', 'The model’s')
+    expect(await save('Mine', 'The model’s')).toEqual(saved)
+    expect(await save('Mine', null)).toEqual(saved)
+    expect(await save('', 'Mine')).toBeNull()
+    expect(await save('', 'Mine')).toBeNull()
+
+    /** The same words, but read by a model, or typed for the page as it was, aren't that save. */
+    await read(owner, note.id, page, 'Same words')
+    expect(await save('Same words', 'Something older')).toBe('changed')
+    await save('Same words', 'Same words')
+    await saveNotePage(db(), owner, note.id, page, pageWith(7), note.revision)
+    expect(await save('Same words', 'Something older', note.revision + 1)).toBe('changed')
+    expect(await only()).toMatchObject({ current: false })
   })
 
   it('is refused once the note was saved elsewhere, whatever the text', async () => {

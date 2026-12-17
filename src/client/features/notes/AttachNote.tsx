@@ -99,7 +99,7 @@ export function AttachNote({
             value={typed}
             maxLength={NOTES_QUERY_MAX}
             onChange={(event) => setTyped(event.target.value)}
-            placeholder={t`Titles and handwriting read by AI`}
+            placeholder={t`Titles and the text of pages`}
             aria-label={t`Search your notes`}
             className="h-11 w-full rounded-xl border border-r-line bg-r-paper pr-3 pl-9 text-[16px] text-r-ink outline-none placeholder:text-r-muted focus:border-r-accent"
             data-testid="attach-note-search"

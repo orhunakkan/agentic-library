@@ -129,7 +129,7 @@ describe('Read with AI', () => {
     await expect
       .element(page.getByTestId('note-ai-sent'))
       .toHaveTextContent(
-        'Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.',
+        'Folio draws each page as an image and sends it to Anthropic on your key. If the page changed after you corrected its text, your text goes with the image. The text that comes back is kept with the note. A question goes there too, with the text of the pages and your earlier questions and their answers.',
       )
     await expectNoAxeViolations(page.getByRole('dialog').element())
     await page.getByTestId('note-ai-read').click()
@@ -206,7 +206,7 @@ describe('Read with AI', () => {
     await expect
       .element(page.getByTestId('note-ai-sent'))
       .toHaveTextContent(
-        'Folio draws each page as an image and sends it to your own endpoint. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.',
+        'Folio draws each page as an image and sends it to your own endpoint. If the page changed after you corrected its text, your text goes with the image. The text that comes back is kept with the note. A question goes there too, with the text of the pages and your earlier questions and their answers.',
       )
     await page.getByTestId('note-ai-read').click()
     await expect
@@ -338,6 +338,7 @@ describe('a question about the note', () => {
     await expect.element(turn).toBeVisible()
     await expect.element(turn.getByTestId('note-ai-answer')).toHaveTextContent('Answer to Why?')
     await expect.element(box).toHaveValue('')
+    await expect.element(box).toHaveFocus()
     await expect
       .element(page.getByTestId('note-ai-turns-kept'))
       .toHaveTextContent('Answers aren’t saved. Copy what you want to keep.')
@@ -625,6 +626,7 @@ describe('a page’s text, corrected by hand', () => {
     await expectNoAxeViolations(page.getByTestId('note-page-text').first().element())
     await page.getByTestId('note-page-text-use-own').first().click()
     await expect.element(shown.first()).toHaveTextContent('My wording')
+    await expect.element(said.first()).toHaveTextContent('Text saved')
     await expect.element(edit.first()).toHaveFocus()
     await page.getByTestId('note-page-text-drop-own').click()
     await expect.element(offer).not.toBeInTheDocument()
@@ -633,6 +635,19 @@ describe('a page’s text, corrected by hand', () => {
       { action: 'correct', pageId: pageId(1), text: 'My wording', basedOn: 'New reading', revision: 2 },
       { action: 'drop-own', pageId: pageId(2) },
     ])
+  })
+
+  it('says no more that a text was saved once another save, or a read, is under way', async () => {
+    serve(keeping)
+    await openEditor(noteOf([INKED], [readOver(pageId(1), 'New reading', 'My wording')]))
+    await page.getByTestId('note-page-text-use-own').click()
+    await expect.element(said).toHaveTextContent('Text saved')
+    fetchSpy.mockImplementation(async (input) =>
+      String(input) === AI_PATH ? new Promise<Response>(() => {}) : json(200, { revision: 3 }),
+    )
+    drawLine()
+    await page.getByTestId('note-page-text-read-again').click()
+    await expect.element(said).toHaveTextContent('')
   })
 
   it('says the text changed elsewhere when a press on it was refused, and shows the one there now', async () => {
@@ -668,29 +683,66 @@ describe('a page’s text, corrected by hand', () => {
         'This note was changed in another tab or on another device, so the text wasn’t saved. Copy what you want to keep, then reload the note. Reload the note',
       )
     await expect.element(box).toHaveValue('Mine')
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await page.getByTestId('note-page-text-reload').click()
+    expect(confirm).toHaveBeenCalledWith(
+      'The text you typed for a page isn’t saved, and reloading the note loses it. Reload anyway?',
+    )
+    expect(onReload).not.toHaveBeenCalled()
+    await expect.element(box).toHaveValue('Mine')
+    confirm.mockReturnValue(true)
     await page.getByTestId('note-page-text-reload').click()
     expect(onReload).toHaveBeenCalledWith(NOTE_ID)
   })
 
-  it('is sent again on the newer revision when the editor’s own save came between', async () => {
+  /** Answers the first correction only when told to, as a slow connection does, and ink saves at once. */
+  function slowly() {
     const sent: Body[] = []
-    let answerCorrection: (response: Response) => void = () => {}
+    let answerFirst: (response: Response) => void = () => {}
     fetchSpy.mockImplementation(async (input, init) => {
       const body = JSON.parse(String(init?.body ?? 'null')) as Body
       if (String(input) !== AI_PATH) return json(200, { revision: 3 })
       sent.push(body)
-      return sent.length === 1 ? new Promise<Response>((resolve) => (answerCorrection = resolve)) : keeping(body)
+      return sent.length === 1 ? new Promise<Response>((resolve) => (answerFirst = resolve)) : keeping(body)
     })
+    return { sent, answer: (response: Response) => answerFirst(response) }
+  }
+
+  it('is sent again on the newer revision when ink on another page was saved meanwhile', async () => {
+    const { sent, answer } = slowly()
+    await openEditor(noteOf([INKED, INKED], [textOf(pageId(1)), textOf(pageId(2))]))
+    await edit.first().click()
+    await box.fill('Mine')
+    await save.click()
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
+    const second = page.getByRole('img', { name: 'Page 2 of 2' })
+    await expect.element(second).toBeInTheDocument()
+    drawLine(second)
+    answer(json(409, { error: 'conflict' }))
+    await expect.element(shown.first()).toHaveTextContent('Mine')
+    expect(sent.map((body) => body.revision)).toEqual([2, 3])
+    expect(page.getByTestId('note-page-text-problem').query()).toBeNull()
+  })
+
+  it('isn’t sent again for ink drawn on its own page meanwhile, which it was never said to match', async () => {
+    const { sent, answer } = slowly()
     await openEditor(noteOf([INKED], [textOf(pageId(1))]))
     await edit.click()
     await box.fill('Mine')
     await save.click()
     await vi.waitFor(() => expect(sent).toHaveLength(1))
     drawLine()
-    answerCorrection(json(409, { error: 'conflict' }))
+    answer(json(409, { error: 'conflict' }))
+    await expect
+      .element(page.getByTestId('note-page-text-problem'))
+      .toHaveTextContent(
+        'You wrote on this page while its text was being saved, so the text wasn’t saved. Check that it still matches, then save it again.',
+      )
+    await expect.element(box).toHaveValue('Mine')
+    expect(sent).toHaveLength(1)
+    await save.click()
     await expect.element(shown).toHaveTextContent('Mine')
     expect(sent.map((body) => body.revision)).toEqual([2, 3])
-    expect(page.getByTestId('note-page-text-problem').query()).toBeNull()
   })
 
   it.each([
@@ -711,27 +763,65 @@ describe('a page’s text, corrected by hand', () => {
     await expect.element(box).toHaveValue('Mine')
   })
 
-  it('stops a save by Cancel, as when it can’t get through', async () => {
-    let aborted = false
-    serve(
-      (_body, signal) =>
-        new Promise<Response>((_resolve, reject) => {
-          signal?.addEventListener('abort', () => {
-            aborted = true
-            reject(new DOMException('Aborted', 'AbortError'))
-          })
-        }),
-    )
+  it('can be cancelled while the note is still saving, and then sends nothing', async () => {
+    const sent: string[] = []
+    fetchSpy.mockImplementation(async (input) => {
+      sent.push(String(input))
+      throw new TypeError('offline')
+    })
     await openEditor(noteOf([INKED], [textOf(pageId(1), 'As read')]))
+    drawLine()
     await edit.click()
     await box.fill('Mine')
     await save.click()
     await expect.element(save).toHaveTextContent('Saving…')
     await page.getByTestId('note-page-text-cancel').click()
     await expect.element(shown).toHaveTextContent('As read')
-    expect(aborted).toBe(true)
     await expect.element(edit).toBeEnabled()
+    expect(sent).not.toContain(AI_PATH)
     expect(page.getByTestId('note-page-text-problem').query()).toBeNull()
+  })
+
+  it('can’t be cancelled once it is sent, as the server may have it, and ends as the answer says', async () => {
+    const { sent, answer } = slowly()
+    await openEditor(noteOf([INKED], [textOf(pageId(1), 'As read')]))
+    await edit.click()
+    await box.fill('Mine')
+    await save.click()
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
+    await expect.element(page.getByTestId('note-page-text-cancel')).toBeDisabled()
+    answer(json(200, { action: 'correct', text: ownText(pageId(1), 'Mine') }))
+    await expect.element(shown).toHaveTextContent('Mine')
+  })
+
+  it('comes back in the box, unsaved, when the deletion of its page is undone', async () => {
+    const sent: Body[] = []
+    fetchSpy.mockImplementation(async (input, init) => {
+      const body = JSON.parse(String(init?.body ?? 'null')) as Body
+      sent.push(body)
+      return String(input) === AI_PATH ? keeping(body) : json(200, { revision: 2 + sent.length })
+    })
+    await openEditor(noteOf([INKED, INKED], [textOf(pageId(1), 'As read'), ownText(pageId(2), 'By hand', null)]))
+    await page.getByRole('button', { name: 'Delete page 2', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete page' }).click()
+    await expect.element(page.getByTestId('note-save-status'), { timeout: 4000 }).toHaveTextContent('Saved')
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    await expect.element(box).toHaveValue('By hand')
+    await expect.element(box).toHaveAccessibleName('Your text for page 2')
+    await save.click()
+    await expect.element(shown.nth(1)).toHaveTextContent('By hand')
+    expect(sent.at(-1)).toMatchObject({ action: 'correct', text: 'By hand', basedOn: null })
+  })
+
+  it('says it was removed, and moves focus to the page, when the page has no ink to type one for', async () => {
+    serve(keeping)
+    await openEditor(noteOf([EMPTY], [{ ...textOf(pageId(1), 'Erased'), current: false }]))
+    await edit.click()
+    await box.fill('')
+    await save.click()
+    await expect.element(said).toHaveTextContent('Text removed')
+    expect(type.query()).toBeNull()
+    await expect.element(page.getByRole('region', { name: 'Page 1', exact: true })).toHaveFocus()
   })
 
   it('asks before leaving while what was typed isn’t saved, and keeps it when the text is hidden', async () => {
@@ -1080,9 +1170,9 @@ describe('Read with AI’s text', () => {
   })
 })
 
-/** Draws a short pen stroke on the first page, as a change the note must save before its pages are read. */
-function drawLine() {
-  const target = page.getByTestId('note-page').first().element()
+/** Draws a short pen stroke on a page, the first on screen unless told, as a change the note must save first. */
+function drawLine(on = page.getByTestId('note-page').first()) {
+  const target = on.element()
   const rect = target.getBoundingClientRect()
   for (const [type, across] of [
     ['pointerdown', 0.2],

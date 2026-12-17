@@ -11,6 +11,7 @@ import { EMPTY_PAGE, type NotePage, notePageOf } from '~/shared/notes/format'
 import { PAGE_HEIGHT, PAGE_WIDTH } from '~/shared/notes/page'
 import type { PageColor } from '~/shared/notes/palette'
 import { notePdf } from '~/shared/notes/pdf'
+import { hasWords } from '~/shared/notes/pdf-text'
 import { pageSvg } from '~/shared/notes/svg'
 import { renderPage } from './canvas/render'
 import type { EditorPage } from './history'
@@ -76,7 +77,7 @@ export function ExportNote({
   const attempt = useRef(0)
 
   const inked = pages.filter((page) => page.strokes.length > 0).length
-  const withText = pages.filter((page, i) => page.strokes.length > 0 && texts[i]).length
+  const withText = pages.filter((page, i) => page.strokes.length > 0 && hasWords(texts[i] ?? '')).length
 
   const show = () => {
     setPageIndex(0)

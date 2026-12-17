@@ -1571,10 +1571,6 @@ msgstr "Again"
 msgid "AI needs your own key or endpoint. <0>Add a key or endpoint</0>"
 msgstr "AI needs your own key or endpoint. <0>Add a key or endpoint</0>"
 
-#: src/client/features/notes/InkStrips.tsx
-msgid "AI read: {text}"
-msgstr "AI read: {text}"
-
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event group"
 msgid "ai_endpoint."
@@ -4923,16 +4919,16 @@ msgid "Folio doesn’t have this audiobook’s words up to this moment yet."
 msgstr "Folio doesn’t have this audiobook’s words up to this moment yet."
 
 #: src/client/features/notes/NoteAi.tsx
-msgid "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages."
-msgstr "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages."
+msgid "Folio draws each page as an image and sends it to Anthropic on your key. If the page changed after you corrected its text, your text goes with the image. The text that comes back is kept with the note. A question goes there too, with the text of the pages and your earlier questions and their answers."
+msgstr "Folio draws each page as an image and sends it to Anthropic on your key. If the page changed after you corrected its text, your text goes with the image. The text that comes back is kept with the note. A question goes there too, with the text of the pages and your earlier questions and their answers."
 
 #: src/client/features/notes/NoteAi.tsx
-msgid "Folio draws each page as an image and sends it to OpenAI on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages."
-msgstr "Folio draws each page as an image and sends it to OpenAI on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages."
+msgid "Folio draws each page as an image and sends it to OpenAI on your key. If the page changed after you corrected its text, your text goes with the image. The text that comes back is kept with the note. A question goes there too, with the text of the pages and your earlier questions and their answers."
+msgstr "Folio draws each page as an image and sends it to OpenAI on your key. If the page changed after you corrected its text, your text goes with the image. The text that comes back is kept with the note. A question goes there too, with the text of the pages and your earlier questions and their answers."
 
 #: src/client/features/notes/NoteAi.tsx
-msgid "Folio draws each page as an image and sends it to your own endpoint. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages."
-msgstr "Folio draws each page as an image and sends it to your own endpoint. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages."
+msgid "Folio draws each page as an image and sends it to your own endpoint. If the page changed after you corrected its text, your text goes with the image. The text that comes back is kept with the note. A question goes there too, with the text of the pages and your earlier questions and their answers."
+msgstr "Folio draws each page as an image and sends it to your own endpoint. If the page changed after you corrected its text, your text goes with the image. The text that comes back is kept with the note. A question goes there too, with the text of the pages and your earlier questions and their answers."
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "Folio found no feed at that address."
@@ -9250,8 +9246,8 @@ msgid "Search the library…"
 msgstr "Search the library…"
 
 #: src/client/features/notes/NotesPage.tsx
-msgid "Search titles and handwriting read by AI"
-msgstr "Search titles and handwriting read by AI"
+msgid "Search titles and the text of pages"
+msgstr "Search titles and the text of pages"
 
 #: src/client/features/lookup/LookupCard.tsx
 msgid "Search Wikipedia"
@@ -10272,6 +10268,10 @@ msgstr "Text styles"
 msgid "Text:"
 msgstr "Text:"
 
+#: src/client/features/notes/InkStrips.tsx
+msgid "Text: {text}"
+msgstr "Text: {text}"
+
 #: src/client/features/articles/article-messages.ts
 #: src/client/features/github-repos/repo-messages.ts
 msgid "That address is too long."
@@ -10929,6 +10929,10 @@ msgstr "The text couldn’t be saved. Try again."
 msgid "The text is translated on this device. It isn’t sent anywhere."
 msgstr "The text is translated on this device. It isn’t sent anywhere."
 
+#: src/client/features/notes/NoteEditor.tsx
+msgid "The text you typed for a page isn’t saved, and reloading the note loses it. Reload anyway?"
+msgstr "The text you typed for a page isn’t saved, and reloading the note loses it. Reload anyway?"
+
 #: src/routes/privacy.tsx
 msgid "the times of frequent requests, such as reads and changes through the API, note saves and KOReader syncs, for under two hours, to hold each to its limit; for a failed KOReader sign-in, with the IP address and username it gave;"
 msgstr "the times of frequent requests, such as reads and changes through the API, note saves and KOReader syncs, for under two hours, to hold each to its limit; for a failed KOReader sign-in, with the IP address and username it gave;"
@@ -11566,8 +11570,8 @@ msgid "Title, author or series"
 msgstr "Title, author or series"
 
 #: src/client/features/notes/AttachNote.tsx
-msgid "Titles and handwriting read by AI"
-msgstr "Titles and handwriting read by AI"
+msgid "Titles and the text of pages"
+msgstr "Titles and the text of pages"
 
 #: src/routes/account/activity.tsx
 msgid "To"
@@ -12982,6 +12986,10 @@ msgstr "You were signed out, so the text wasn’t saved. Sign in again in anothe
 #: src/client/features/notes/NoteEditor.tsx
 msgid "You were signed out, so this note can’t be saved. Sign in again in another tab, then reload this one."
 msgstr "You were signed out, so this note can’t be saved. Sign in again in another tab, then reload this one."
+
+#: src/client/features/notes/NoteAi.tsx
+msgid "You wrote on this page while its text was being saved, so the text wasn’t saved. Check that it still matches, then save it again."
+msgstr "You wrote on this page while its text was being saved, so the text wasn’t saved. Check that it still matches, then save it again."
 
 #: src/client/features/connected-apps/ConsentPage.tsx
 msgid "You’ll go back to"

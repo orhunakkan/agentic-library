@@ -73,7 +73,7 @@ describe('the notes page', () => {
   it('offers a search box that, without JavaScript, submits a plain GET form to this page', async () => {
     await open({ username: 'ada' })
     await expect.element(box).toHaveAttribute('name', 'q')
-    await expect.element(box).toHaveAttribute('placeholder', 'Search titles and handwriting read by AI')
+    await expect.element(box).toHaveAttribute('placeholder', 'Search titles and the text of pages')
     const form = box.element().closest('form')
     expect([form?.getAttribute('method'), form?.getAttribute('action')]).toEqual(['get', '/account/notes'])
     expect(count.query()).toBeNull()

@@ -1,6 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useId, useRef } from 'react'
 import { Button } from '~/client/features/account/ui'
+import { focusIsFree } from '~/client/features/highlights/NoteEditor'
 import { NOTE_QUESTION_MAX } from '~/shared/notes/limits'
 import { CopyButton } from './CopyButton'
 
@@ -16,20 +17,32 @@ export interface AnsweredQuestion {
 export function AskForm({
   question,
   busy,
+  answers,
   onQuestion,
   onAsk,
 }: {
   question: string
   /** Whether a task is under way, which the question waits for. */
   busy: boolean
+  /** How many questions are answered: each answer empties the box and gives it focus, for the next. */
+  answers: number
   onQuestion: (question: string) => void
   onAsk: () => void
 }) {
   const { t } = useLingui()
   const id = useId()
+  const form = useRef<HTMLFormElement>(null)
+  const box = useRef<HTMLTextAreaElement>(null)
+  const seen = useRef(answers)
   const canAsk = !busy && question.trim() !== ''
+  /** Ask goes out of use once the box is empty, so a keyboard that pressed it goes on from the box. */
+  useEffect(() => {
+    if (answers > seen.current && focusIsFree(form.current)) box.current?.focus({ preventScroll: true })
+    seen.current = answers
+  }, [answers])
   return (
     <form
+      ref={form}
       className="mt-5"
       onSubmit={(event) => {
         event.preventDefault()
@@ -40,6 +53,7 @@ export function AskForm({
         {t`Ask about this note`}
       </label>
       <textarea
+        ref={box}
         id={id}
         value={question}
         rows={2}

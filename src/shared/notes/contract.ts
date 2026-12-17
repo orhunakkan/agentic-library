@@ -49,7 +49,7 @@ export type NoteLinkRequest =
 export interface NoteStripView {
   start: number
   height: number
-  /** What AI read on the note's first page, while the page is still as it was; null when it read none. */
+  /** The text of the note's first page, read or typed, while the page is still as it was; null when it has none. */
   text: string | null
 }
 
