@@ -11,6 +11,7 @@ import {
   isNoteReference,
   noteParagraphs,
   parseHtml,
+  READING_TAGS,
   walkHtml,
 } from './html.ts'
 import { sniffImage } from './image.ts'
@@ -182,7 +183,7 @@ export async function readEpub(file: Uint8Array | Blob, options: EpubOptions = {
 
 /**
  * The narration, from each spine item's `media-overlay` SMIL file, in spine order. A clip's text is its element's,
- * whitespace collapsed, read after the walk took back links out of notes. A clip is dropped when its element is
+ * whitespace collapsed, read after the walk took back links out of notes, and without readings, as the page's text is. A clip is dropped when its element is
  * missing or empty, it couldn't be stored (`isClipText`, `isClipEnd`), or its audio file isn't in the EPUB; a SMIL
  * file that is missing or can't be read is passed over, as the narration is extra to the book. Null when no clip is
  * left.
@@ -202,6 +203,7 @@ async function readOverlay(
   }
   if (!smilPaths.size) return null
 
+  for (const { body } of files) for (const reading of body.querySelectorAll(READING_TAGS.join())) reading.remove()
   const bodies = new Map(files.map((f) => [decodePath(f.path), f.body]))
   const idMaps = new Map<string, Map<string, Element>>()
   const elementAt = (textSrc: string) => {
@@ -350,7 +352,10 @@ function collectNotes(files: readonly SpineFile[]): (target: string) => Run[][] 
   }
 }
 
-/** A note's paragraphs, cut to the most paragraphs and text the server takes in one note. */
+/**
+ * A note's paragraphs, cut to the most paragraphs and text the server takes in one note. A run that is cut loses its
+ * reading, which is of the whole of it.
+ */
 export function capped(paragraphs: readonly Run[][]): Run[][] {
   let left = NOTE_TEXT_MAX
   const out: Run[][] = []
@@ -360,7 +365,10 @@ export function capped(paragraphs: readonly Run[][]): Run[][] {
     for (const run of paragraph) {
       if (!('text' in run)) runs.push(run)
       else if (left > 0) {
-        runs.push(run.text.length > left ? { ...run, text: run.text.slice(0, left) } : run)
+        if (run.text.length > left) {
+          const { ruby: _, ...cut } = run
+          runs.push({ ...cut, text: run.text.slice(0, left) })
+        } else runs.push(run)
         left -= Math.min(left, run.text.length)
       }
     }

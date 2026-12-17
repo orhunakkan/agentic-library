@@ -1,5 +1,6 @@
+import { withoutReadings } from '../content/html-text.ts'
 import type { RunLang } from '../run-code/langs.ts'
-import type { BookBlock, ImageBlock, ListBlock, ListItem, MathRun, Run } from './blocks.ts'
+import type { BookBlock, ImageBlock, ListBlock, ListItem, MathRun, Run, TextRun } from './blocks.ts'
 import { pageWeight } from './image.ts'
 import { renderMath } from './math.ts'
 
@@ -30,17 +31,29 @@ export function escapeAttribute(text: string): string {
 
 const CHARACTERS_PER_MATH_WORD = 8
 
-/** A formula weighs one word per 8 characters of its text, so a page of equations isn't too long. */
+/** The letters of the scripts written without spaces between words. `ー`, which lengthens a vowel, is in no script. */
+const UNSPACED_LETTER = /(?=[\p{L}\p{N}])[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]/gu
+const UNSPACED_LETTERS_PER_WORD = 2
+
+/**
+ * The words of a page. A formula weighs one word per 8 characters of its text, so a page of equations isn't too long,
+ * and Japanese and Chinese one for every two letters, rounded up for the whole text. Readings aren't counted.
+ */
 export function countWords(html: string): number {
   let formulas = 0
-  const prose = html.replace(/<math\b[^>]*>([\s\S]*?)<\/math>/g, (_, inner: string) => {
+  const prose = withoutReadings(html).replace(/<math\b[^>]*>([\s\S]*?)<\/math>/g, (_, inner: string) => {
     const length = inner.replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, 'x').length
     formulas += Math.ceil(length / CHARACTERS_PER_MATH_WORD)
     return ' '
   })
   const text = prose.replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, 'x')
-  const m = text.match(/[\p{L}\p{N}]+(?:[’'-][\p{L}\p{N}]+)*/gu)
-  return (m ? m.length : 0) + formulas
+  let unspaced = 0
+  const spaced = text.replace(UNSPACED_LETTER, () => {
+    unspaced++
+    return ' '
+  })
+  const words = spaced.match(/[\p{L}\p{N}]+(?:[’'-][\p{L}\p{N}]+)*/gu)
+  return (words?.length ?? 0) + Math.ceil(unspaced / UNSPACED_LETTERS_PER_WORD) + formulas
 }
 
 export const hasText = (html: string): boolean => Boolean(html.replace(/<[^>]+>/g, '').trim())
@@ -95,7 +108,7 @@ function figureBlock(block: ImageBlock, context: RenderContext, notes: string[])
  * reader gives it the chapter's address, which is only known once every chapter is saved.
  *
  * A note becomes a button holding its marker, with an empty `data-note` that paginate numbers, and its body is added
- * to `notes`, when given.
+ * to `notes`, when given. A reading is marked as text that isn't the page's, for `readPage` and `withoutReadings`.
  */
 export function renderRuns(runs: readonly Run[], notes?: string[]): string {
   let html = ''
@@ -112,11 +125,13 @@ export function renderRuns(runs: readonly Run[], notes?: string[]): string {
     else if ('note' in run) {
       html += `<sup class="note-ref"><button type="button" data-note aria-label="Note ${escapeAttribute(run.note)}">${escapeHtml(run.note)}</button></sup>`
       notes?.push(run.body.map((paragraph) => `<p>${renderRuns(paragraph)}</p>`).join(''))
-    } else if (run.style) html += `<${run.style}>${escapeHtml(run.text)}</${run.style}>`
-    else html += escapeHtml(run.text)
+    } else html += run.style ? `<${run.style}>${textHtml(run)}</${run.style}>` : textHtml(run)
   }
   return open === undefined ? html : `${html}</a>`
 }
+
+const textHtml = ({ text, ruby }: TextRun) =>
+  ruby ? `<ruby>${escapeHtml(text)}<rt data-highlight-skip>${escapeHtml(ruby)}</rt></ruby>` : escapeHtml(text)
 
 function mathHtml(run: MathRun): string {
   const display = run.display ? ' display="block"' : ''

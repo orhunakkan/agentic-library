@@ -11,6 +11,7 @@ import {
   type ListItem,
   type MathRun,
   NOTE_MARK_MAX,
+  RUBY_MAX,
   type Run,
   type TextRun,
 } from './blocks.ts'
@@ -76,6 +77,17 @@ export function tagOf(node: Node): string {
   return node.nodeType === NodeType.ELEMENT_NODE ? ((node as HTMLElement).rawTagName ?? '').toLowerCase() : ''
 }
 
+/** What a ruby holds beside its base text: its readings, and the brackets shown where a ruby isn't. */
+export const READING_TAGS = ['rt', 'rp', 'rtc']
+
+const isReading = (node: Node) => READING_TAGS.includes(tagOf(node))
+
+/** A node's text without the readings in it. */
+function baseText(node: Node): string {
+  if (isReading(node)) return ''
+  return node.childNodes.length ? node.childNodes.map(baseText).join('') : node.text
+}
+
 function collapse(text: string): string {
   return text.replace(/\s+/g, ' ')
 }
@@ -86,9 +98,9 @@ function mergeText(runs: Run[]): Run[] {
   const out: Run[] = []
   for (const run of runs) {
     const last = out.at(-1)
-    if ('text' in run && !run.style) {
+    if ('text' in run && !run.style && !run.ruby) {
       if (!run.text) continue
-      if (last && 'text' in last && !last.style && last.link === run.link) {
+      if (last && 'text' in last && !last.style && !last.ruby && last.link === run.link) {
         out[out.length - 1] = { ...last, text: last.text + run.text }
         continue
       }
@@ -150,7 +162,7 @@ function mathRun(el: HTMLElement): MathRun | TextRun {
 }
 
 /** The text of a link to a note, cleaned as the server cleans a marker. */
-const linkText = (anchor: HTMLElement) => cleanText(collapse(anchor.text)).trim()
+const linkText = (anchor: HTMLElement) => cleanText(collapse(baseText(anchor))).trim()
 
 /**
  * What a link to a note becomes: the note, marked with the link's text, or with `*` when it has none. A link that
@@ -233,11 +245,72 @@ function inlinePicture(el: HTMLElement, walk: Walk): Run[] {
   return picture.alt ? [{ text: picture.alt }] : []
 }
 
+/** A base's runs as one with its reading, or as they are when it has none or holds what can't have one. */
+function withReading(base: readonly Run[], reading: string | undefined): Run[] {
+  const runs = mergeText([...base])
+  const texts = runs.filter(isText)
+  const text = texts
+    .map((run) => run.text)
+    .join('')
+    .trim()
+  if (!reading || !text || texts.length < runs.length || texts.some((run) => run.style === 'code')) return runs
+  const run: TextRun = { text, ruby: reading }
+  const [{ style, link } = {}] = texts
+  if (style && texts.every((other) => other.style === style)) run.style = style
+  if (link && texts.every((other) => other.link === link)) run.link = link
+  return [run]
+}
+
+/** An `<rt>`'s text, cleaned as the server cleans it; empty when it is longer than the server takes. */
+function readingOf(rt: Node): string {
+  const reading = cleanText(collapse(rt.text)).trim()
+  return reading.length > RUBY_MAX ? '' : reading
+}
+
+/**
+ * A `<ruby>`: one run for each base, with the `<rt>` after it as its reading. Several `<rb>` followed by several
+ * `<rt>` pair in order, and a base left without one is plain text. White space between the parts is layout.
+ */
+function rubyRuns(ruby: Node, walk: Walk): Run[] {
+  const out: Run[] = []
+  let bases: Run[][] = []
+  let readings: string[] = []
+  /** Whether the last base is text outside any `<rb>`, which what follows belongs to. */
+  let openBase = false
+  const endGroup = () => {
+    out.push(...bases.flatMap((base, i) => withReading(base, readings[i])))
+    bases = []
+    readings = []
+    openBase = false
+  }
+  const read = (parent: Node) => {
+    for (const child of parent.childNodes) {
+      const tag = tagOf(child)
+      if (tag === 'rbc') read(child)
+      else if (tag === 'rt') {
+        readings.push(readingOf(child))
+        openBase = false
+      } else if (!isReading(child)) {
+        const inside = tag !== 'rb'
+        if (inside && !openBase && child instanceof TextNode && !child.text.trim()) continue
+        if (readings.length) endGroup()
+        if (!openBase || !inside) bases.push([])
+        bases.at(-1)?.push(...(inside ? inlineNode(child, walk) : inlineRuns(child, walk)))
+        openBase = inside
+      }
+    }
+  }
+  read(ruby)
+  endGroup()
+  return out
+}
+
 function inlineNode(node: Node, walk: Walk): Run[] {
   if (node instanceof TextNode) return [{ text: collapse(node.text) }]
   if (node.nodeType !== NodeType.ELEMENT_NODE) return []
   const tag = tagOf(node)
-  if (SKIP.has(tag) || (tag === 'aside' && asideLeftOut(node as HTMLElement))) return []
+  if (SKIP.has(tag) || isReading(node) || (tag === 'aside' && asideLeftOut(node as HTMLElement))) return []
+  if (tag === 'ruby') return rubyRuns(node, walk)
   if (PICTURE.has(tag)) {
     if (!walk.pictures) return []
     if (tag !== 'figure') return inlinePicture(node as HTMLElement, walk)
@@ -248,7 +321,7 @@ function inlineNode(node: Node, walk: Walk): Run[] {
   }
   if (tag === 'br') return [{ br: true }]
   if (isMath(tag)) return [mathRun(node as HTMLElement)]
-  if (tag === 'code') return [{ text: collapse(node.text), style: 'code' }]
+  if (tag === 'code') return [{ text: collapse(baseText(node)), style: 'code' }]
   if (tag === 'a') return linked(node as HTMLElement, walk)
   const inner = inlineRuns(node, walk)
   const style = STYLES.get(tag)
@@ -283,7 +356,7 @@ function trimSequence<T extends Run | ListBlock>(items: readonly T[]): T[] {
 
 function trimEdge<T extends Run | ListBlock>(item: T, edge: RegExp): T | null {
   if ('br' in item) return null
-  if (!isText(item) || item.style) return item
+  if (!isText(item) || item.style || item.ruby) return item
   const text = item.text.replace(edge, '')
   return text ? ({ ...item, text } as T) : null
 }
@@ -294,7 +367,8 @@ function codeOf(pre: HTMLElement): BookBlock {
   const children = pre.childNodes.filter((c) => c.nodeType === NodeType.ELEMENT_NODE)
   const code = children.length === 1 && tagOf(children[0] as Node) === 'code' ? (children[0] as HTMLElement) : null
   const lang = codeLang(code ? [pre, code] : [pre])
-  return lang ? { type: 'code', text: pre.text, lang } : { type: 'code', text: pre.text }
+  const text = baseText(pre)
+  return lang ? { type: 'code', text, lang } : { type: 'code', text }
 }
 
 function listItem(li: Node, walk: Walk): ListItem {
@@ -306,7 +380,7 @@ function listItem(li: Node, walk: Walk): ListItem {
     else if (tag === 'p' || tag === 'div') {
       if (rendered()) parts.push({ text: ' ' })
       parts.push(...trimRuns(inlineRuns(part, walk)))
-    } else if (tag === 'pre') parts.push({ br: true }, { text: collapse(part.text).trim(), style: 'code' })
+    } else if (tag === 'pre') parts.push({ br: true }, { text: collapse(baseText(part)).trim(), style: 'code' })
     else parts.push(...inlineNode(part, walk))
   }
   const trimmed = trimSequence(parts)
@@ -423,14 +497,14 @@ function mathTitle(el: HTMLElement): string {
 
 /**
  * A heading's text as its title: the text the reader sees, with a formula named as mathTitle names it, and without
- * note markers or the parts the walker leaves out.
+ * note markers, readings or the parts the walker leaves out.
  */
 function plainTitle(node: Node, walk: Walk): string {
   if (node instanceof TextNode) return node.text
   if (node.nodeType !== NodeType.ELEMENT_NODE) return ''
   const el = node as HTMLElement
   const tag = tagOf(el)
-  if (SKIP.has(tag) || (tag === 'aside' && asideLeftOut(el))) return ''
+  if (SKIP.has(tag) || isReading(el) || (tag === 'aside' && asideLeftOut(el))) return ''
   if (isMath(tag)) return mathTitle(el)
   const note = tag === 'a' ? noteLink(el, walk) : null
   if (note && !note.keepText) return ''

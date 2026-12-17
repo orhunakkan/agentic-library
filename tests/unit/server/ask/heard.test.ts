@@ -47,6 +47,11 @@ describe('textUpTo', () => {
     expect(cutAfter(bookOf(page), 0, 'let wind = 2;').join('\n')).not.toContain('storm')
   })
 
+  it('finds its way past furigana, which is no part of the page’s text', () => {
+    const book = bookOf('<p><ruby>漢字<rt data-highlight-skip>かんじ</rt></ruby>を読む。次の文。</p>')
+    expect(cutAfter(book, 0, '漢字を読む。')).toEqual(['漢字を読む。'])
+  })
+
   it('keeps the page whole when its last sentence is being narrated', () => {
     const book = bookOf(page, '<p>The next page.</p>')
     expect(cutAfter(book, 0, 'The storm came.')).toEqual(bookText(book).pages[0]?.blocks)

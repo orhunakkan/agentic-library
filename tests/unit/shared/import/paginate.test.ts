@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import type { BookBlock } from '~/shared/import/blocks'
 import { PAGE_MAX, PAGE_MIN, paginate } from '~/shared/import/paginate'
-import type { Block } from '~/shared/import/render'
+import { type Block, renderBlocks } from '~/shared/import/render'
 
 function blocks(...specs: (number | 'h')[]): Block[] {
   return specs.map((spec, i) =>
@@ -109,5 +110,25 @@ describe('notes on a page', () => {
     expect(pages).toHaveLength(2)
     expect(pages[0]).toBe('<p>plain</p>')
     expect(pages[0]).not.toContain('<aside')
+  })
+})
+
+describe('pages of Japanese', () => {
+  it('hold about 900 to 1,300 characters each', () => {
+    const sentence = '吾輩は猫である。名前はまだ無い。'
+    const paragraphs = Array.from(
+      { length: 100 },
+      (): BookBlock => ({
+        type: 'paragraph',
+        runs: [{ text: sentence.repeat(5) }],
+      }),
+    )
+    const pages = paginate(renderBlocks(paragraphs))
+    expect(pages.length).toBeGreaterThan(4)
+    for (const page of pages) {
+      const { length } = page.replace(/<[^>]+>|。/g, '')
+      expect(length).toBeGreaterThanOrEqual(900)
+      expect(length).toBeLessThanOrEqual(1300)
+    }
   })
 })

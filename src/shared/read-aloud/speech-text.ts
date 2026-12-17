@@ -1,5 +1,5 @@
 import type { PlayerBook } from '../content/book-page.ts'
-import { decodeEntities } from '../content/html-text.ts'
+import { decodeEntities, withoutReadings } from '../content/html-text.ts'
 import { chapterPageHref, pagedHref, pageLabel } from '../content/navigation.ts'
 import type { PagePosition } from '../content/position.ts'
 import type { Block, BookContent } from '../content/schema.ts'
@@ -181,7 +181,8 @@ function inlineSpans() {
   }
 }
 
-export function chapterPageBlocks(html: string): SpeechPageText {
+export function chapterPageBlocks(pageHtml: string): SpeechPageText {
+  const html = withoutReadings(pageHtml)
   let text = ''
   const inline = inlineSpans()
   const blocks: SpeechBlock[] = []

@@ -28,6 +28,17 @@ describe('renderRuns', () => {
     ).toBe('&lt;script&gt;&amp;<strong>"a"</strong><br><code>x&lt;y</code><sup>2</sup><sub>i</sub><em>e</em>')
   })
 
+  it('writes a reading over its text, inside the run’s style and link, and escapes both', () => {
+    expect(
+      renderRuns([
+        { text: 'A&B', ruby: '<え>', style: 'strong', chapter: 2 },
+        { text: '字', ruby: 'じ', chapter: 2 },
+      ]),
+    ).toBe(
+      '<a data-chapter="2"><strong><ruby>A&amp;B<rt data-highlight-skip>&lt;え&gt;</rt></ruby></strong><ruby>字<rt data-highlight-skip>じ</rt></ruby></a>',
+    )
+  })
+
   it('makes one link of the runs next to each other that lead to the same chapter, ended by a line break', () => {
     expect(
       renderRuns([
@@ -269,5 +280,18 @@ describe('countWords', () => {
 
   it('counts a page with no text as none', () => {
     expect(countWords('<figure><img src="a.png"></figure>')).toBe(0)
+  })
+
+  it('counts two Japanese or Chinese characters as a word, rounded up for the text, and never their readings', () => {
+    expect(countWords('<p>私は猫である。</p>')).toBe(3)
+    expect(countWords('<p>私は猫で</p><p>ある。名</p>')).toBe(4)
+    expect(countWords('<p>コーヒー</p>')).toBe(2)
+    expect(countWords('<p>人人生而自由，在尊嚴和權利上一律平等。</p>')).toBe(9)
+    expect(countWords('<p><ruby>漢字<rt data-highlight-skip>かんじ</rt></ruby></p>')).toBe(1)
+  })
+
+  it('counts Korean by its words, and Latin words and numbers among Japanese as words of their own', () => {
+    expect(countWords('<p>모든 인간은 태어날 때부터</p>')).toBe(4)
+    expect(countWords('<p>第3章はTypeScriptの本</p>')).toBe(5)
   })
 })

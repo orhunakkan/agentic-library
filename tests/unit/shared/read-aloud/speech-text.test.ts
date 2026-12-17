@@ -333,3 +333,13 @@ describe('a figure read aloud', () => {
     ])
   })
 })
+
+describe('furigana', () => {
+  it('is not said, and leaves its sentence in one block', () => {
+    const page = chapterPageBlocks('<p>私は<ruby>漢字<rt data-highlight-skip>かんじ</rt></ruby>を読む。</p><p>次。</p>')
+    expect(spans(page)).toEqual([
+      ['私は漢字を読む。', 'text'],
+      ['次。', 'text'],
+    ])
+  })
+})

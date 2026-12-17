@@ -17,8 +17,14 @@ export function decodeEntities(text: string): string {
   })
 }
 
+/**
+ * A stored page without the readings of its furigana, which are shown but are no part of its text. Only `renderRuns`
+ * writes them, with their text escaped, so they are found as strings.
+ */
+export const withoutReadings = (html: string): string => html.replace(/<rt data-highlight-skip>[^<]*<\/rt>/g, '')
+
 export function htmlParagraphs(html: string): string[] {
-  return html
+  return withoutReadings(html)
     .split(/<\/(?:p|h3|h4|li|blockquote|pre|th|td)>/i)
     .map((chunk) => decodeEntities(chunk.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '')).trim())
     .filter(Boolean)
@@ -151,7 +157,7 @@ function blockText(node: Node): string {
 export function htmlTextBlocks(html: string): string[] {
   const blocks: string[] = []
   let heading = ''
-  for (const node of parse(html)) {
+  for (const node of parse(withoutReadings(html))) {
     const text = blockText(node)
     if (!text) continue
     if (typeof node !== 'string' && (node.tag === 'h3' || node.tag === 'h4')) {

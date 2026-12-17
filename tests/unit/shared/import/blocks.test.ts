@@ -380,3 +380,22 @@ describe('maths runs', () => {
     expect(code(paragraph({ math: [{ tag: 'mi', children: ['x'.repeat(MATH_TEXT_MAX + 1)] }] }))).toBe('too-long')
   })
 })
+
+describe('readings', () => {
+  const run = (value: unknown) => () => checkBlock({ type: 'paragraph', runs: [value] })
+
+  it('takes a reading over a run’s text, cleaned, with a style and a link to a chapter', () => {
+    expect(run({ text: '漢字', ruby: ' かん\tじ\u0007 ', style: 'em', chapter: 2 })()).toEqual({
+      type: 'paragraph',
+      runs: [{ text: '漢字', ruby: 'かん じ', style: 'em', chapter: 2 }],
+    })
+  })
+
+  it('needs 1 to 100 characters of text, and never on code', () => {
+    expect(code(run({ text: '漢', ruby: 'か'.repeat(100) }))).toBe('accepted')
+    expect(code(run({ text: '漢', ruby: 'か'.repeat(101) }))).toBe('too-long')
+    expect(code(run({ text: '漢', ruby: ' ' }))).toBe('invalid')
+    expect(code(run({ text: '漢', ruby: 1 }))).toBe('invalid')
+    expect(code(run({ text: '漢', ruby: 'かん', style: 'code' }))).toBe('invalid')
+  })
+})

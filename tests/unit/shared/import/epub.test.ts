@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { checkBlock, NOTE_PARAGRAPHS_MAX, NOTE_TEXT_MAX } from '~/shared/import/blocks'
+import { checkBlock, NOTE_PARAGRAPHS_MAX, NOTE_TEXT_MAX, type Run } from '~/shared/import/blocks'
 import { NO_DETAILS } from '~/shared/import/details'
-import { chapterNumber, readEpub } from '~/shared/import/epub'
+import { capped, chapterNumber, readEpub } from '~/shared/import/epub'
 import { renderBlocks } from '~/shared/import/render'
 import { makeEpub, words } from '../../../fixtures/zip'
 
@@ -457,6 +457,11 @@ describe('readEpub: notes', () => {
     expect(runsOf(book)).toEqual([[{ text: 'Said3.' }]])
   })
 
+  it('drops the reading of a run it cuts in a long note, and keeps the others', () => {
+    const long: Run[] = [{ text: 'x'.repeat(9_998) }, { text: '漢', ruby: 'かん' }, { text: '漢字', ruby: 'かんじ' }]
+    expect(capped([long])[0]?.slice(1)).toEqual([{ text: '漢', ruby: 'かん' }, { text: '漢' }])
+  })
+
   it('cuts a note over the caps at import, rather than fail the upload', async () => {
     const paragraphs = Array.from({ length: NOTE_PARAGRAPHS_MAX + 5 }, (_, i) => `<p>${i} ${'x'.repeat(1000)}</p>`)
     const book = await readEpub(
@@ -614,6 +619,17 @@ describe('readEpub: narration (media overlays)', () => {
     ])
     expect(book.overlay?.audio.map((a) => a.path)).toEqual(['OEBPS/audio/b.mp3', 'OEBPS/audio/a.mp3'])
     expect(book.overlay?.narrator).toBeNull()
+  })
+
+  it('leaves the readings of furigana out of a clip’s text, as they are out of the page’s', async () => {
+    const book = await readEpub(
+      narrated(
+        [{ id: 'line', audio: 'a.mp3', begin: '0s', end: '1s' }],
+        `${body('One')}<p><span id="line"><ruby>漢字<rp>（</rp><rt>かんじ</rt><rp>）</rp></ruby>を読む。</span></p>`,
+      ),
+    )
+    expect(book.overlay?.clips.map((clip) => clip.text)).toEqual(['漢字を読む。'])
+    expect(JSON.stringify(book.chapters)).toContain('"ruby":"かんじ"')
   })
 
   it('drops a clip the server would refuse, so one can’t fail the narration: a NUL, or a time past 48 hours', async () => {

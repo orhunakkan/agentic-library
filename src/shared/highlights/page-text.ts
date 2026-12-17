@@ -1,10 +1,14 @@
-import { decodeEntities } from '../content/html-text.ts'
+import { decodeEntities, withoutReadings } from '../content/html-text.ts'
 import { chapterPageHref, pagedHref, pageLabel } from '../content/navigation.ts'
 import { fromStored, type PagePosition, samePosition } from '../content/position.ts'
 import type { Block, BookContent } from '../content/schema.ts'
 
 export function chapterPageText(html: string): string {
-  return decodeEntities(html.replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' '))
+  return decodeEntities(
+    withoutReadings(html)
+      .replace(/<[^>]*>/g, '')
+      .replace(/&nbsp;/gi, ' '),
+  )
 }
 
 export function pagedBlockText(block: Block): string {

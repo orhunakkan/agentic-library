@@ -513,3 +513,92 @@ describe('walkHtml: links to notes', () => {
     expect(runs('<p>Said<a href="#n">‮</a>.</p>')).toContainEqual({ note: '*', body: [[{ text: 'Note.' }]] })
   })
 })
+
+describe('walkHtml: furigana', () => {
+  const runs = (html: string, options: WalkOptions = {}) => {
+    const block = blocks(`<p>${html}</p>`, options)[0]
+    return block && 'type' in block && block.type === 'paragraph' ? block.runs : null
+  }
+
+  it('keeps a reading beside the text it reads, one run for each base and its <rt>', () => {
+    expect(runs('私は<ruby>漢字<rt>かんじ</rt></ruby>を<ruby>東<rt>とう</rt>京<rt>きょう</rt></ruby>で')).toEqual([
+      { text: '私は' },
+      { text: '漢字', ruby: 'かんじ' },
+      { text: 'を' },
+      { text: '東', ruby: 'とう' },
+      { text: '京', ruby: 'きょう' },
+      { text: 'で' },
+    ])
+  })
+
+  it('pairs several <rb> with the several <rt> after them, in order', () => {
+    expect(runs('<ruby><rb>東</rb><rb>京</rb><rb>都</rb><rt>とう</rt><rt>きょう</rt></ruby>')).toEqual([
+      { text: '東', ruby: 'とう' },
+      { text: '京', ruby: 'きょう' },
+      { text: '都' },
+    ])
+  })
+
+  it('leaves out the brackets of <rp>, a second line of readings, and the space between a ruby’s parts', () => {
+    expect(
+      runs(`<ruby>
+        <rb>漢字</rb> <rp>（</rp>
+        <rt> かん
+          じ </rt><rp>）</rp><rtc><rt>kanji</rt></rtc>
+      </ruby>`),
+    ).toEqual([{ text: '漢字', ruby: 'かん じ' }])
+  })
+
+  it('keeps base text with no reading, or an empty one, as plain text', () => {
+    expect(runs('<ruby>一<rt>いち</rt>と二</ruby>、<ruby>三<rt> </rt></ruby>')).toEqual([
+      { text: '一', ruby: 'いち' },
+      { text: 'と二、三' },
+    ])
+  })
+
+  it('drops a reading with no base, and <rt> and <rp> outside a ruby', () => {
+    expect(runs('前<rp>(</rp><rt>まえ</rt><rp>)</rp>後<ruby><rt>あと</rt></ruby>')).toEqual([{ text: '前後' }])
+  })
+
+  it('keeps a style on either side of the ruby, and drops one only part of the base has', () => {
+    expect(runs('<b><ruby>漢<rt>かん</rt></ruby></b><ruby><em>字</em><rt>じ</rt></ruby>')).toEqual([
+      { text: '漢', ruby: 'かん', style: 'strong' },
+      { text: '字', ruby: 'じ', style: 'em' },
+    ])
+    expect(runs('<ruby><em>漢</em>字<rt>かんじ</rt></ruby>')).toEqual([{ text: '漢字', ruby: 'かんじ' }])
+  })
+
+  it('keeps a link on either side of the ruby', () => {
+    const links = () => 'two.xhtml'
+    const linked = [{ text: '漢', ruby: 'かん', link: 'two.xhtml' }]
+    expect(runs('<a href="two"><ruby>漢<rt>かん</rt></ruby></a>', { links })).toEqual(linked)
+    expect(runs('<ruby><a href="two">漢</a><rt>かん</rt></ruby>', { links })).toEqual(linked)
+  })
+
+  it('keeps a base that holds a note, a break, a formula or code as it is, without the reading', () => {
+    const notes = () => [[{ text: 'Note.' }]]
+    expect(runs('<ruby>漢<a href="#n">1</a><rt>かん</rt></ruby>', { notes })).toEqual([
+      { text: '漢' },
+      { note: '1', body: [[{ text: 'Note.' }]] },
+    ])
+    expect(runs('<ruby>漢<br/>字<rt>かんじ</rt></ruby>')).toEqual([{ text: '漢' }, { br: true }, { text: '字' }])
+    expect(runs('<ruby><math><mi>x</mi></math><rt>エックス</rt></ruby>')).toEqual([
+      { math: [{ tag: 'mi', children: ['x'] }] },
+    ])
+    expect(runs('<ruby><code>x</code><rt>エックス</rt></ruby>')).toEqual([{ text: 'x', style: 'code' }])
+  })
+
+  it('drops a reading longer than the server takes, and cleans one as the server does', () => {
+    expect(runs(`<ruby>漢<rt>${'か'.repeat(101)}</rt></ruby>`)).toEqual([{ text: '漢' }])
+    expect(runs(`<ruby>漢<rt>${'か'.repeat(100)}\u0007</rt></ruby>`)).toEqual([{ text: '漢', ruby: 'か'.repeat(100) }])
+  })
+
+  it('leaves readings out of code, listings, note markers and titles', () => {
+    const word = '<ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby>'
+    expect(runs(`<code>${word}</code>`)).toEqual([{ text: '漢字', style: 'code' }])
+    expect(blocks(`<pre>${word}</pre>`)).toEqual([{ type: 'code', text: '漢字' }])
+    expect(blocks(`<h2>${word}の本</h2>`)).toEqual([{ heading: '漢字の本' }])
+    const notes = () => [[{ text: 'Note.' }]]
+    expect(runs(`<a href="#n">${word}</a>`, { notes })).toEqual([{ note: '漢字', body: [[{ text: 'Note.' }]] }])
+  })
+})

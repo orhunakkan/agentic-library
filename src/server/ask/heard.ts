@@ -2,7 +2,7 @@ import '@tanstack/react-start/server-only'
 import { type ListeningAt, listenHref, placeClock } from '~/shared/audiobooks/listening-place'
 import { type AudioWindow, chapterHolding } from '~/shared/audiobooks/overlay'
 import { UNSPACED } from '~/shared/audiobooks/transcript'
-import { htmlTextBlocks } from '~/shared/content/html-text'
+import { htmlTextBlocks, withoutReadings } from '~/shared/content/html-text'
 import { chapterPageText } from '~/shared/highlights/page-text'
 import { cutLong, sentenceSpans } from '~/shared/read-aloud/sentences'
 import { slices } from '../audiobooks/align-place.ts'
@@ -39,7 +39,7 @@ function htmlUpTo(html: string, end: number): string {
 export function textUpTo(text: BookText, pageIndex: number, html: string, end: number): BookText {
   const page = text.pages[pageIndex]
   if (!page) throw new Error(`No page at index ${pageIndex}`)
-  const blocks = htmlTextBlocks(htmlUpTo(html, end))
+  const blocks = htmlTextBlocks(htmlUpTo(withoutReadings(html), end))
   return { ...text, pages: [...text.pages.slice(0, pageIndex), { ...page, blocks }] }
 }
 

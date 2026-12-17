@@ -44,6 +44,7 @@ function picture(attributes: string, context: PageContext): string {
  * One stored page as the body of an EPUB 3 chapter file, and whether it holds maths. Only the renderer writes
  * stored pages (`renderBlocks` and `paginate`), so this rewrites its few shapes as strings:
  *
+ * - readings lose their mark, as XML has no attribute without a value;
  * - line breaks and pictures are closed; a picture loses the link to itself, and with no file, itself;
  * - a chapter link points at its chapter's file, or becomes a span;
  * - note markers and the page's list of notes become EPUB 3 note references and footnotes, with ids by page;
@@ -60,6 +61,7 @@ export function pageToXhtml(html: string, context: PageContext): { body: string;
     .replace(/<img\b([^>]*?)\/?>/g, (_, attributes: string) => picture(attributes, context))
     .replace(/<figure><\/figure>/g, '')
     .replace(/<br\s*\/?>/g, '<br/>')
+    .replace(/<rt data-highlight-skip>/g, '<rt>')
     .replace(/<a data-chapter="(\d+)">([\s\S]*?)<\/a>/g, (_, place: string, inner: string) => {
       const file = context.chapterFile(Number(place))
       return file ? `<a href="${escapeAttribute(file)}">${inner}</a>` : `<span>${inner}</span>`

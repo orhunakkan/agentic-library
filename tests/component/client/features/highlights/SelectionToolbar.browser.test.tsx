@@ -174,6 +174,21 @@ describe('SelectionToolbar’s Look up', () => {
     await toolbar.getByRole('button', { name: 'Look up' }).click()
     expect(onLookUp).toHaveBeenCalledWith(expect.objectContaining({ context: item }))
   })
+
+  it('leaves the readings of furigana out of the word’s sentence', async () => {
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    const onLookUp = vi.fn<(target: LookupTarget) => void>()
+    mount(<ReadingPage offsetTop={400} align="left" onLookUp={onLookUp} />)
+    const before = document.createElement('span')
+    before.innerHTML = '<ruby>漢字<rt data-highlight-skip>かんじ</rt></ruby> '
+    document.querySelector('p')?.prepend(before)
+    const text = document.querySelector('p')?.lastChild
+    if (!(text instanceof Text)) throw new Error('The page has no text to select')
+    const start = SENTENCE.indexOf(WORD)
+    document.getSelection()?.setBaseAndExtent(text, start, text, start + WORD.length)
+    await toolbar.getByRole('button', { name: 'Look up' }).click()
+    expect(onLookUp).toHaveBeenCalledWith(expect.objectContaining({ text: WORD, context: `漢字 ${SENTENCE}` }))
+  })
 })
 
 describe('SelectionToolbar’s Translate', () => {

@@ -770,6 +770,11 @@
 .prose-reader i {
   color: rgb(var(--r-emph));
 }
+/** A copied or looked-up word comes without its reading. */
+.prose-reader rt {
+  -webkit-user-select: none;
+  user-select: none;
+}
 .prose-reader blockquote {
   margin: 1em 0;
   padding-inline-start: 1.1em;

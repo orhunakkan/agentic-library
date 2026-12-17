@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { decodeEntities, htmlParagraphs, htmlTextBlocks } from '~/shared/content/html-text'
+import { decodeEntities, htmlParagraphs, htmlTextBlocks, withoutReadings } from '~/shared/content/html-text'
 
 describe('decodeEntities', () => {
   it('decodes named, decimal and hex entities and leaves unknown ones', () => {
@@ -75,5 +75,20 @@ describe('htmlTextBlocks: maths', () => {
         '<p>A <math alttext="x squared"><msup><mi>x</mi><mn>2</mn></msup></math>, then <math><mi>y</mi></math>.</p>',
       ),
     ).toEqual(['A x squared, then y.'])
+  })
+})
+
+describe('a page with furigana', () => {
+  const html =
+    '<h3><ruby>第一<rt data-highlight-skip>だいいち</rt></ruby>章</h3><p><em><ruby>漢字<rt data-highlight-skip>&lt;かんじ&gt;</rt></ruby></em>を読む</p>'
+
+  it('loses its readings and nothing else', () => {
+    expect(withoutReadings(html)).toBe('<h3><ruby>第一</ruby>章</h3><p><em><ruby>漢字</ruby></em>を読む</p>')
+    expect(withoutReadings('<p>a &lt;rt data-highlight-skip&gt;b</p>')).toBe('<p>a &lt;rt data-highlight-skip&gt;b</p>')
+  })
+
+  it('is searched and asked about without them', () => {
+    expect(htmlParagraphs(html)).toEqual(['第一章', '漢字を読む'])
+    expect(htmlTextBlocks(html)).toEqual(['第一章\n\n漢字を読む'])
   })
 })

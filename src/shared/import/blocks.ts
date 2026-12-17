@@ -22,9 +22,10 @@ export const INLINE_STYLES: readonly InlineStyle[] = ['em', 'strong', 'code', 's
 
 /**
  * A run of text. In a draft, `link` names another file of the book, by its path in the source. Saving turns it into
- * `chapter`, the 1-based place of the chapter that file starts in, which is what the server takes and renders.
+ * `chapter`, the 1-based place of the chapter that file starts in, which is what the server takes and renders. `ruby`
+ * is the reading shown over the text, such as a Japanese word's furigana. It is no part of the text, and code has none.
  */
-export type TextRun = { text: string; style?: InlineStyle; link?: string; chapter?: number }
+export type TextRun = { text: string; style?: InlineStyle; link?: string; chapter?: number; ruby?: string }
 
 /**
  * A note the book attaches to a place in its text: `note` is the marker the book shows, such as `1` or `*`, and `body`
@@ -123,6 +124,8 @@ export const CHAPTER_TITLE_MAX = 300
 export const ALT_MAX = 1000
 export const CAPTION_MAX = 2000
 const RUN_TEXT_MAX = 50_000
+/** The longest reading a run can have over its text. */
+export const RUBY_MAX = 100
 const CODE_TEXT_MAX = 200_000
 const RUNS_MAX = 5_000
 const ITEMS_MAX = 5_000
@@ -185,16 +188,22 @@ function checkRun(value: unknown, inNote = false): Run {
     if (inNote) throw invalid('a note cannot hold another note')
     return checkNote(value)
   }
-  const run = shape(value, ['text'], ['style', 'chapter'])
+  const run = shape(value, ['text'], ['style', 'chapter', 'ruby'])
   const text = string(run.text, RUN_TEXT_MAX, 'text')
   const chapter = run.chapter
   if (chapter !== undefined && !isInt(chapter, 1, MAX_CHAPTERS))
     throw invalid(`chapter must be from 1 to ${MAX_CHAPTERS}`)
-  const link = chapter === undefined ? {} : { chapter }
-  if (run.style === undefined) return { text, ...link }
+  const extras: Pick<TextRun, 'chapter' | 'ruby'> = {}
+  if (chapter !== undefined) extras.chapter = chapter
+  if (run.ruby !== undefined) {
+    extras.ruby = string(run.ruby, RUBY_MAX, 'reading').trim()
+    if (!extras.ruby) throw invalid('a reading needs text')
+    if (run.style === 'code') throw invalid('code has no reading')
+  }
+  if (run.style === undefined) return { text, ...extras }
   const style = INLINE_STYLES.find((s) => s === run.style)
   if (!style) throw invalid(`unknown style "${String(run.style)}"`)
-  return { text, style, ...link }
+  return { text, style, ...extras }
 }
 
 function checkMathRun(value: Record<string, unknown>): MathRun {

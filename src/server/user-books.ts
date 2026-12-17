@@ -2,6 +2,7 @@ import '@tanstack/react-start/server-only'
 import { type ArticleSummaryState, isMailArticle, MAIL_ARTICLE_PREFIX } from '../shared/articles/contract.ts'
 import { privateBookHref, privateBookSlug } from '../shared/content/book-slug.ts'
 import type { TextDirection } from '../shared/content/direction.ts'
+import { withoutReadings } from '../shared/content/html-text.ts'
 import { chapterPageHref } from '../shared/content/navigation.ts'
 import type { PrivateCoverMeta } from '../shared/content/private-book.ts'
 import type { ChapterBook } from '../shared/content/schema.ts'
@@ -205,7 +206,9 @@ export type FinishResult = 'ok' | 'missing' | 'incomplete' | { exists: string }
 
 function wordsInPages(pages: readonly string[]): number {
   return pages.reduce((n, page) => {
-    const text = page.replace(/<[^>]*>/g, ' ').trim()
+    const text = withoutReadings(page)
+      .replace(/<[^>]*>/g, ' ')
+      .trim()
     return n + (text ? text.split(/\s+/).length : 0)
   }, 0)
 }

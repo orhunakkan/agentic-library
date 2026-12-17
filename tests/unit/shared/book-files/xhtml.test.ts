@@ -106,4 +106,9 @@ describe('pageToXhtml', () => {
       '<p>a&#160;b&#8212;c &amp; &lt;d&gt; &quot;e&quot; &apos;f&apos; &#8217; &#x2019; &amp;notanentity; &#59; &#172;</p>',
     )
   })
+
+  it('writes a reading as a plain <rt>, as XML has no attribute without a value', () => {
+    const page = onlyPage([paragraph({ text: '漢字', ruby: 'かんじ', style: 'em' })])
+    expect(pageToXhtml(page, context()).body).toBe('<p><em><ruby>漢字<rt>かんじ</rt></ruby></em></p>')
+  })
 })

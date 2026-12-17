@@ -12,6 +12,10 @@ describe('chapterPageText', () => {
     expect(chapterPageText('<p>a&nbsp;b</p>')).toBe('a b')
   })
 
+  it('leaves out the readings of furigana', () => {
+    expect(chapterPageText('<p><ruby>漢字<rt data-highlight-skip>かんじ</rt></ruby>を読む</p>')).toBe('漢字を読む')
+  })
+
   it('reads a runnable listing as it reads any other: its data-lang adds nothing', () => {
     const code = 'let ten = 10;\nconsole.log(ten * ten)'
     expect(chapterPageText(`<p>a</p><pre data-lang="javascript">${code}</pre>`)).toBe(
