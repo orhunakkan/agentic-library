@@ -150,6 +150,18 @@ describe('buildReaderView — the book’s direction', () => {
     const hebrew = { ...readerContext('essays'), meta: { ...metaFor('essays'), textDirection: 'rtl' as const } }
     expect(buildReaderView(hebrew, chapterFixture, 'history')?.book.direction).toBe('rtl')
   })
+
+  it('says whether the book is vertical, when its direction is ltr, as its lines start at the top', () => {
+    expect(buildReaderView(readerContext('essays'), chapterFixture, 'history')?.book.vertical).toBe(false)
+    const vertical = {
+      ...readerContext('essays'),
+      meta: { ...metaFor('essays'), language: 'ar', vertical: true as const },
+    }
+    expect(buildReaderView(vertical, chapterFixture, 'history')?.book).toMatchObject({
+      vertical: true,
+      direction: 'ltr',
+    })
+  })
 })
 
 describe('firstReadingHref', () => {

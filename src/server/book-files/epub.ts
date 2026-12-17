@@ -18,6 +18,8 @@ export interface EpubSource {
   language: string
   /** The direction the book's text runs, as the reader shows it. */
   direction: TextDirection
+  /** Set in vertical lines from right to left; its direction is then `ltr`, as the lines start at the top. */
+  vertical: boolean
   description: string | null
   isbn: string | null
   publisher: string | null
@@ -40,6 +42,11 @@ table { border-collapse: collapse; }
 th, td { border: 1px solid currentColor; padding: 0.2em 0.4em; }
 .cover { margin: 0; padding: 0; text-align: center; }
 .cover img { max-height: 100vh; }
+`
+/** Added for a vertical book: upright lines from right to left, with what is kept whole horizontal, as in the reader. */
+const VERTICAL_STYLE = `html { -epub-writing-mode: vertical-rl; writing-mode: vertical-rl; }
+table, pre, figure, .cover { -epub-writing-mode: horizontal-tb; writing-mode: horizontal-tb; }
+.cover { width: 100vw; }
 `
 
 const extension = (type: EpubImageType) => (type === 'image/png' ? 'png' : 'jpg')
@@ -108,7 +115,7 @@ function packageDocument(
     ...(source.cover ? ['<itemref idref="cover"/>'] : []),
     ...chapters.map((chapter) => `<itemref idref="${chapter.name.replace(/\.xhtml$/, '')}"/>`),
   ]
-  const progression = source.direction === 'rtl' ? ' page-progression-direction="rtl"' : ''
+  const progression = source.vertical || source.direction === 'rtl' ? ' page-progression-direction="rtl"' : ''
   return `${XML_DECLARATION}<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="book-id" xml:lang="${escapeAttribute(source.language)}"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">${metadata.join('')}</metadata><manifest>${manifest.join('')}</manifest><spine toc="ncx"${progression}>${spine.join('')}</spine></package>`
 }
 
@@ -176,7 +183,7 @@ export function buildEpub(source: EpubSource, modified: Date): Uint8Array<ArrayB
     { name: 'OEBPS/content.opf', data: packageDocument(source, chapters, pictures, modified) },
     { name: 'OEBPS/nav.xhtml', data: navDocument(source, chapters) },
     { name: 'OEBPS/toc.ncx', data: ncxDocument(source, chapters) },
-    { name: 'OEBPS/style.css', data: STYLE },
+    { name: 'OEBPS/style.css', data: source.vertical ? STYLE + VERTICAL_STYLE : STYLE },
     ...(cover && coverFile
       ? [
           {

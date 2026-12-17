@@ -8,8 +8,9 @@ import { codePointCount } from '../../shared/lib/code-point-count.ts'
 import { isObject, only } from '../../shared/lib/json-shape.ts'
 
 /**
- * The details form's answer. `language` and `textDirection` are left out when the form had no such fields, as a page
- * opened before they were added posts, and then stay as they are; a direction of null follows the language.
+ * The details form's answer. `language`, `textDirection` and `vertical` are left out when the form had no such fields,
+ * as a page opened before they were added posts, and then stay as they are. A direction of null follows the book and its
+ * language. The form asks for a direction or vertical text in one field, so each answer settles both.
  */
 export type DetailsForm =
   | {
@@ -19,6 +20,7 @@ export type DetailsForm =
       details: BookDetails
       language?: string
       textDirection?: TextDirection | null
+      vertical?: boolean
     }
   | { intent: 'remove-cover' }
   | { problem: 'invalid' | 'invalid-isbn' | 'too-long' }
@@ -85,7 +87,7 @@ export function parseDetailsForm(form: FormData, now = new Date()): DetailsForm 
   /** A number needs a name, so a number left beside an emptied series goes with it. */
   const seriesNumber = series ? parsedNumber : null
 
-  const reading: { language?: string; textDirection?: TextDirection | null } = {}
+  const reading: { language?: string; textDirection?: TextDirection | null; vertical?: boolean } = {}
   if (form.has('language')) {
     const language = field('language')?.trim() ?? ''
     if (language.length > LANGUAGE_MAX || !LANGUAGE_TAG.test(language)) return { problem: 'invalid' }
@@ -93,8 +95,9 @@ export function parseDetailsForm(form: FormData, now = new Date()): DetailsForm 
   }
   if (form.has('direction')) {
     const direction = field('direction')
-    if (direction !== 'auto' && !isTextDirection(direction)) return { problem: 'invalid' }
-    reading.textDirection = direction === 'auto' ? null : direction
+    if (direction !== 'auto' && direction !== 'vertical' && !isTextDirection(direction)) return { problem: 'invalid' }
+    reading.textDirection = isTextDirection(direction) ? direction : null
+    reading.vertical = direction === 'vertical'
   }
   return {
     intent: 'details',

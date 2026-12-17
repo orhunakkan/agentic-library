@@ -74,6 +74,15 @@ describe('reading a private book', () => {
     expect(privateReaderContext({ ...base, textDirection: 'ltr' }).meta.textDirection).toBe('ltr')
   })
 
+  it('marks only a vertical book as vertical, so every other book’s context stays as it was', () => {
+    const base = { id: ID, title: 'Notes', author: 'Ada', language: 'ja', chapterCount: 2 }
+    expect(privateReaderContext({ ...base, pageProgression: 'rtl' }).meta.vertical).toBe(true)
+    expect(privateReaderContext({ ...base, language: 'en', vertical: true }).meta.vertical).toBe(true)
+    const plain = privateReaderContext({ ...base, pageProgression: 'ltr', vertical: false })
+    expect(plain.meta).not.toHaveProperty('vertical')
+    expect(plain).toEqual(privateReaderContext(base))
+  })
+
   it('escapes the title inside the inline cover', () => {
     const svg = decodeURIComponent(privateCoverUrl('A <script> & B', 'Ada').split(',')[1] ?? '')
     expect(svg).toContain('&lt;script&gt; &amp; B')

@@ -620,10 +620,21 @@ describe('the private book page’s details form', () => {
     await expect.element(language).toHaveAccessibleDescription(/Read aloud and Look up use this language too\./)
     await expect.element(direction).toHaveValue('auto')
     expect([...direction.element().querySelectorAll('option')].map((o) => [o.value, o.textContent])).toEqual([
-      ['auto', 'Automatic, from the language'],
+      ['auto', 'Automatic, from the book and its language'],
       ['ltr', 'Left to right'],
       ['rtl', 'Right to left'],
+      ['vertical', 'Vertical, right to left'],
     ])
+  })
+
+  it('shows a book set vertically as that, and posts another choice', async () => {
+    await openBook(privateBook({ language: 'ja', vertical: true }))
+    const direction = detailsRegion.getByRole('combobox', { name: 'Text direction' })
+    await expect.element(direction).toHaveValue('vertical')
+    const sent = () => new FormData((direction.element() as HTMLSelectElement).form as HTMLFormElement).get('direction')
+    expect(sent()).toBe('vertical')
+    await userEvent.selectOptions(direction, 'ltr')
+    expect(sent()).toBe('ltr')
   })
 
   it('shows a chosen direction, and posts the language and direction as the reader leaves them', async () => {

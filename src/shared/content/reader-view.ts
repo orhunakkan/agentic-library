@@ -48,6 +48,8 @@ export interface ReaderView {
     language: string
     /** Which way the book's lines run and its pages turn: its chosen direction, or its language's. */
     direction: TextDirection
+    /** Set in vertical lines, with pages that turn right to left; `direction` is then `ltr`, as lines start at the top. */
+    vertical: boolean
     collectionTitle: string
   }
   toc: TocEntry[]
@@ -121,7 +123,8 @@ function bookInfo({ meta, catalog, bookHref: href, coverUrl: cover, image }: Rea
     kind: meta.kind,
     tone: collection?.tone ?? 'default',
     language: meta.language,
-    direction: bookDirection(meta.language, meta.textDirection),
+    vertical: meta.vertical === true,
+    direction: meta.vertical ? 'ltr' : bookDirection(meta.language, meta.textDirection),
     collectionTitle: collection?.title ?? SITE_NAME,
   }
 }

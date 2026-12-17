@@ -65,8 +65,9 @@ import type { RatingState } from '~/shared/ratings/ratings'
 import type { BookStatusState } from '~/shared/reading-status/status'
 
 /** A book's or an audiobook's page, as its details form takes it: a direction only for a book with pages. */
-export type DetailsPage = Omit<Page, 'startHref' | 'toc' | 'audiobook' | 'textDirection'> & {
+export type DetailsPage = Omit<Page, 'startHref' | 'toc' | 'audiobook' | 'textDirection' | 'vertical'> & {
   textDirection?: TextDirection | null
+  vertical?: boolean
 }
 
 /** A language's name in `locale`, or its tag when `Intl` doesn't know it. */
@@ -441,7 +442,7 @@ function SeriesFields({ details }: { details: DetailsPage['details'] }) {
 }
 
 /** The book's language, which read aloud and Look up use too, and the way its lines run. */
-function ReadingFields({ language, direction }: { language: string; direction: TextDirection | null }) {
+function ReadingFields({ language, direction }: { language: string; direction: TextDirection | 'vertical' | null }) {
   const { t } = useLingui()
   const [tag, setTag] = useState(language)
   return (
@@ -460,9 +461,10 @@ function ReadingFields({ language, direction }: { language: string; direction: T
           className={cn(inputClass, 'h-12')}
           data-testid="private-book-details-direction"
         >
-          <option value="auto">{t`Automatic, from the language`}</option>
+          <option value="auto">{t`Automatic, from the book and its language`}</option>
           <option value="ltr">{t`Left to right`}</option>
           <option value="rtl">{t`Right to left`}</option>
+          <option value="vertical">{t`Vertical, right to left`}</option>
         </select>
       </label>
     </div>
@@ -579,7 +581,9 @@ function DetailsForm({ page }: { page: DetailsPage }) {
           />
         </label>
       </div>
-      {page.textDirection !== undefined && <ReadingFields language={page.language} direction={page.textDirection} />}
+      {page.textDirection !== undefined && (
+        <ReadingFields language={page.language} direction={page.vertical ? 'vertical' : page.textDirection} />
+      )}
       {!page.article && <SeriesFields details={page.details} />}
       <div>
         <Button data-testid="private-book-details-save">

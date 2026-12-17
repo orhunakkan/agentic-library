@@ -37,6 +37,8 @@ export interface BookMeta {
   language: string
   /** The direction a reader chose or an import found; left out to follow the language (see bookDirection). */
   textDirection?: TextDirection
+  /** Set in vertical lines from right to left (see isVertical); left out of a book set horizontally. */
+  vertical?: true
   tagline?: string
   kind: CollectionKind
   cover: CoverStyle

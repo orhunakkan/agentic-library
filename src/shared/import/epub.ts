@@ -1,6 +1,6 @@
 import { NodeType } from 'node-html-parser'
 import { isClipEnd, isClipText } from '../audiobooks/overlay.ts'
-import { textDirectionOrNull } from '../content/direction.ts'
+import { type TextDirection, textDirectionOrNull } from '../content/direction.ts'
 import { type DraftBook, NOTE_PARAGRAPHS_MAX, NOTE_TEXT_MAX, type Run, type SourceCover } from './blocks.ts'
 import { type BookDetails, cleanDescription, oneLine, yearFrom } from './details.ts'
 import { type ChapterLevel, chaptersOf, type FileStart, languageTag, titleFromFileName } from './detect.ts'
@@ -108,6 +108,19 @@ function seriesOf(opf: Opf): Pick<BookDetails, 'series' | 'seriesNumber'> {
 }
 
 /**
+ * Which way the book's pages follow one another: by its spine, or where that says nothing by `primary-writing-mode`, as
+ * some EPUBs made for Kindle do. Its values end in `-rl` or `-lr`.
+ */
+function progressionOf(opf: Opf): TextDirection | null {
+  const spine = textDirectionOrNull(opf.querySelector('spine')?.getAttribute('page-progression-direction'))
+  if (spine) return spine
+  const metas = opf.querySelectorAll('metadata meta')
+  const mode = metas.find((m) => m.getAttribute('name') === 'primary-writing-mode')?.getAttribute('content') ?? ''
+  if (/-rl\s*$/i.test(mode)) return 'rtl'
+  return /-lr\s*$/i.test(mode) ? 'ltr' : null
+}
+
+/**
  * Reads an EPUB from its bytes, or from a `Blob` (a `File`) by slices, so a narrated EPUB's audio is never read into
  * memory: its overlay's audio entries answer slices of the file.
  */
@@ -174,7 +187,7 @@ export async function readEpub(file: Uint8Array | Blob, options: EpubOptions = {
     cover,
     chapters: options.numberedChapters ? kept.map((c) => ({ ...c, title: numberedTitle(c.title) })) : kept,
     pictures: pool.pictures,
-    pageProgression: textDirectionOrNull(opf.querySelector('spine')?.getAttribute('page-progression-direction')),
+    pageProgression: progressionOf(opf),
     spine: files.map((f) => f.path),
     chapterLevel,
     overlay: await readOverlay(opf, opfPath, spineIds, files, find),

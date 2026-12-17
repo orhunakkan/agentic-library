@@ -484,6 +484,26 @@ describe('the book page’s form', () => {
     expect(await events('book.details_changed')).toHaveLength(before + 2)
   })
 
+  it('sets a book vertically and unsets it, and keeps it as it is when a form without the field saves the rest', async () => {
+    const { user, bookId } = await ready('reader')
+    const cookie = await signIn(user.id)
+    const plain = { ...details, language: 'ja', direction: 'rtl' }
+    const stored = () => loadBookPage(db(), user.id, bookId)
+    const fields = async () => (await events('book.details_changed')).at(-1)?.detail
+    await post(cookie, bookId, plain)
+
+    const res = await post(cookie, bookId, { ...plain, direction: 'vertical' })
+    expect(location(res)).toEqual([303, `/account/books/${bookId}?status=saved`])
+    expect(await stored()).toMatchObject({ textDirection: null, vertical: true })
+    expect(await fields()).toEqual({ bookId, fields: ['textDirection', 'vertical'] })
+
+    await post(cookie, bookId, { ...details, publisher: 'Theirs' })
+    expect(await stored()).toMatchObject({ textDirection: null, vertical: true, details: { publisher: 'Theirs' } })
+
+    await post(cookie, bookId, { ...plain, direction: 'auto' })
+    expect(await stored()).toMatchObject({ textDirection: null, vertical: false })
+  })
+
   it('keeps the language and direction when a form without those fields saves the rest', async () => {
     const { user, bookId } = await ready('reader')
     const cookie = await signIn(user.id)

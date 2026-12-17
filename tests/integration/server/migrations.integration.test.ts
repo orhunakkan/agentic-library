@@ -958,6 +958,21 @@ describe('migrations', () => {
     expect(await texts()).toMatchObject([{ text: 'After a rollback', model: 'm', own_text: 'Mine' }])
   })
 
+  it('set none of the previous release’s books vertically, and let that release go on adding books', async () => {
+    await migrateBefore('0092')
+    const userId = await newMember('reader')
+    const add = (title: string) => sql`
+      insert into user_books (user_id, title, author, language, chapter_count) values (${userId}, ${title}, 'A', 'ja', 1)`
+    await add('Before')
+    await migrate({ url: databaseUrl })
+    await add('After a rollback')
+    expect(await sql`select title, vertical from user_books order by title`).toEqual([
+      { title: 'After a rollback', vertical: false },
+      { title: 'Before', vertical: false },
+    ])
+    await expect(sql`update user_books set vertical = null`).rejects.toThrow(/null/)
+  })
+
   it('make the previous release’s highlights fills, and leave the rest of each alone', async () => {
     await migrateBefore('0083')
     const userId = await newMember('styler')

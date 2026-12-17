@@ -107,7 +107,7 @@ export type SourcePicture =
 export interface DraftBook extends BookMetadata {
   chapters: DraftChapter[]
   pictures: SourcePicture[]
-  /** An EPUB spine's page-progression-direction; null for `default` or none. */
+  /** Which way the file says its pages follow one another, as an EPUB's spine does; null when it doesn't say. */
   pageProgression?: TextDirection | null
   /** The direction the import found, when it isn't the language's (see importDirection); null to follow the language. */
   textDirection?: TextDirection | null

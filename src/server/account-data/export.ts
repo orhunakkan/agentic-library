@@ -178,10 +178,12 @@ export interface AccountRows {
     publishedYear: number | null
     series: string | null
     seriesNumber: number | null
-    /** The EPUB's page-progression-direction, as found at import; null when it gave none. */
+    /** Which way the file's pages follow one another, as found at import; null when it didn't say. */
     pageProgression: TextDirection | null
     /** The direction the import found or the reader chose; null to follow the language. */
     textDirection: TextDirection | null
+    /** Whether the reader chose vertical text for the book. */
+    vertical: boolean
     openLibraryWork: string | null
     cover: { source: string; width: number; height: number } | null
     imageCount: number
@@ -566,6 +568,7 @@ export function toAccountExport(
       seriesNumber: privateBook.seriesNumber,
       pageProgression: privateBook.pageProgression,
       textDirection: privateBook.textDirection,
+      vertical: privateBook.vertical,
       openLibraryWork: privateBook.openLibraryWork,
       cover: privateBook.cover && {
         source: privateBook.cover.source,

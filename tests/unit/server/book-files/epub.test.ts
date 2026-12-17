@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { parse } from 'node-html-parser'
 import { describe, expect, it } from 'vitest'
 import { buildEpub, type EpubSource } from '~/server/book-files/epub'
+import { isVertical } from '~/shared/content/direction'
 import type { BookBlock, MathRun, Run } from '~/shared/import/blocks'
 import { readEpub } from '~/shared/import/epub'
 import { readZip } from '~/shared/import/zip'
@@ -56,6 +57,7 @@ function source(overrides: Partial<EpubSource> = {}): EpubSource {
     author: 'Ada Tester',
     language: 'en',
     direction: 'ltr',
+    vertical: false,
     description: 'A first paragraph.\n\nA second, with “quotes” & ampersands.',
     isbn: '9780306406157',
     publisher: 'Folio Press',
@@ -179,6 +181,31 @@ describe('buildEpub', () => {
     expect(chapter).toContain('<body><h1>The Second Chapter</h1><p>')
     expect(chapter).toMatch(/href="#note-\d+-1"/)
     expect(text(files.get('OEBPS/content.opf'))).toContain('<spine toc="ncx" page-progression-direction="rtl">')
+  })
+
+  it('writes a vertical book so that readers set it vertically, and Folio reads it back as one, with its furigana', async () => {
+    const pages = storedPages([paragraph({ text: '漢字', ruby: 'かんじ' }, { text: 'を読む。'.repeat(80) })])
+    const chapters = [{ title: '一', pages }]
+    const epub = buildEpub(source({ language: 'ja', vertical: true, chapters, cover: null }), MODIFIED)
+    const files = await readZip(epub)
+    expect(text(files.get('OEBPS/content.opf'))).toContain('<spine toc="ncx" page-progression-direction="rtl">')
+    expect(text(files.get('OEBPS/text/chapter-0001.xhtml'))).not.toContain('dir=')
+    const css = text(files.get('OEBPS/style.css'))
+    expect(css).toContain('html { -epub-writing-mode: vertical-rl; writing-mode: vertical-rl; }')
+    expect(css).toMatch(/table, pre, figure[^{]*\{ -epub-writing-mode: horizontal-tb; writing-mode: horizontal-tb; \}/)
+
+    const book = await readEpub(epub)
+    expect(
+      isVertical({ ...book, textDirection: null, pageProgression: book.pageProgression ?? null, vertical: false }),
+    ).toBe(true)
+    expect(book.chapters.flatMap((chapter) => chapter.blocks)).toContainEqual(
+      expect.objectContaining({ runs: expect.arrayContaining([{ text: '漢字', ruby: 'かんじ' }]) }),
+    )
+  })
+
+  it('writes no vertical style for any other book', async () => {
+    const files = await readZip(buildEpub(source(), MODIFIED))
+    expect(text(files.get('OEBPS/style.css'))).not.toContain('writing-mode')
   })
 
   it('points a chapter link at its chapter’s file', async () => {

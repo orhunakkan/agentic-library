@@ -107,12 +107,13 @@ export async function coverTypes(db: Db, userId: number): Promise<Map<string, 'i
   return new Map(rows.map((row) => [row.book_id, row.media_type]))
 }
 
-/** What the book page's form edits. A language or direction left out stays as it is. */
+/** What the book page's form edits. A language, direction or vertical setting left out stays as it is. */
 export interface EditableDetails extends BookDetails {
   title: string
   author: string
   language?: string
   textDirection?: TextDirection | null
+  vertical?: boolean
 }
 
 const EDITABLE: readonly (keyof EditableDetails)[] = [
@@ -126,6 +127,7 @@ const EDITABLE: readonly (keyof EditableDetails)[] = [
   'seriesNumber',
   'language',
   'textDirection',
+  'vertical',
 ]
 
 export function saveDetails(
@@ -147,11 +149,12 @@ export function saveDetails(
         seriesNumber: string | null
         language: string
         textDirection: TextDirection | null
+        vertical: boolean
         article: boolean
       }[]
     >`
       select title, author, description, isbn, publisher, published_year as "publishedYear", series,
-        series_number as "seriesNumber", language, text_direction as "textDirection",
+        series_number as "seriesNumber", language, text_direction as "textDirection", vertical,
         article_url is not null as article
       from user_books
       where id = ${bookId} and user_id = ${userId} and status = 'ready'
@@ -163,12 +166,13 @@ export function saveDetails(
       ...(old.article ? { series: null, seriesNumber: null } : {}),
       language: details.language ?? old.language,
       textDirection: details.textDirection === undefined ? old.textDirection : details.textDirection,
+      vertical: details.vertical ?? old.vertical,
     }
     await tx`
       update user_books set title = ${saved.title}, author = ${saved.author}, description = ${saved.description},
         isbn = ${saved.isbn}, publisher = ${saved.publisher}, published_year = ${saved.publishedYear},
         series = ${saved.series}, series_number = ${saved.seriesNumber}, language = ${saved.language},
-        text_direction = ${saved.textDirection}
+        text_direction = ${saved.textDirection}, vertical = ${saved.vertical}
       where id = ${bookId}`
     const before = { ...old, seriesNumber: old.seriesNumber === null ? null : Number(old.seriesNumber) }
     return { changed: EDITABLE.filter((key) => before[key] !== saved[key]) }

@@ -2151,8 +2151,8 @@ msgid "Auto-scroll"
 msgstr "Auto-scroll"
 
 #: src/client/features/book-details/PrivateBookPage.tsx
-msgid "Automatic, from the language"
-msgstr "Automatic, from the language"
+msgid "Automatic, from the book and its language"
+msgstr "Automatic, from the book and its language"
 
 #: src/client/features/flashcards/CardEditor.tsx
 msgid "Back"
@@ -12384,6 +12384,10 @@ msgstr "Variables carry over between the Python examples you run in this book."
 #: src/client/features/run-code/run-messages.ts
 msgid "Variables carry over between the Python examples you run in this repository."
 msgstr "Variables carry over between the Python examples you run in this repository."
+
+#: src/client/features/book-details/PrivateBookPage.tsx
+msgid "Vertical, right to left"
+msgstr "Vertical, right to left"
 
 #: src/client/features/github-repos/RepoViewer.tsx
 msgid "View"

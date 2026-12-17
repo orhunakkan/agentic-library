@@ -1,5 +1,5 @@
 import '@tanstack/react-start/server-only'
-import { bookDirection } from '../../shared/content/direction.ts'
+import { bookDirection, isVertical } from '../../shared/content/direction.ts'
 import { loadBookImages } from '../book-images/store.ts'
 import type { Db } from '../db.ts'
 import { loadWholeBook } from '../user-books.ts'
@@ -17,12 +17,14 @@ export async function loadEpubSource(db: Db, userId: number, bookId: string): Pr
     loadBookImages(db, userId, bookId),
     bookCoverImage(db, userId, { id: bookId, title: book.title, author: book.author }),
   ])
+  const vertical = isVertical(book)
   return {
     id: bookId,
     title: book.title,
     author: book.author,
     language: book.language,
-    direction: bookDirection(book.language, book.textDirection),
+    direction: vertical ? 'ltr' : bookDirection(book.language, book.textDirection),
+    vertical,
     description: book.details.description,
     isbn: book.details.isbn,
     publisher: book.details.publisher,

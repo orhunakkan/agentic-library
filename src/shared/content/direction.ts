@@ -34,8 +34,13 @@ const RTL_LANGUAGES = new Set([
 
 const RTL_SCRIPTS = new Set(['arab', 'hebr', 'syrc', 'thaa', 'nkoo', 'adlm', 'rohg'])
 
-/** The languages whose books turn right to left because they are set vertically, not because their lines run so. */
-const VERTICAL_LANGUAGES = new Set(['ja', 'zh', 'yue', 'ko', 'mn'])
+/** The languages whose vertical lines follow one another from right to left, as the reader sets vertical text. */
+const VERTICAL_RL_LANGUAGES = new Set(['ja', 'zh', 'yue', 'ko'])
+/**
+ * The languages whose books turn right to left because they are set vertically, not because their lines run so.
+ * Mongolian's vertical lines follow one another from left to right.
+ */
+const VERTICAL_LANGUAGES = new Set([...VERTICAL_RL_LANGUAGES, 'mn'])
 
 const primaryLanguage = (tag: string) => tag.split('-')[0]?.toLowerCase() ?? ''
 
@@ -71,6 +76,24 @@ export function scriptDirection(sample: string): TextDirection | null {
 /** A book's direction: the one chosen for it, or its language's. */
 export function bookDirection(language: string, chosen: TextDirection | null | undefined): TextDirection {
   return isTextDirection(chosen) ? chosen : languageDirection(language)
+}
+
+/**
+ * Whether a book is set in vertical lines that follow one another from right to left: the reader chose that on its
+ * page, or chose no direction, and its pages turn right to left in a language set so.
+ */
+export function isVertical(book: {
+  language: string
+  textDirection: TextDirection | null
+  pageProgression: TextDirection | null
+  vertical: boolean
+}): boolean {
+  if (book.vertical) return true
+  return (
+    book.textDirection === null &&
+    book.pageProgression === 'rtl' &&
+    VERTICAL_RL_LANGUAGES.has(primaryLanguage(book.language))
+  )
 }
 
 const SAMPLE_LENGTH = 5_000

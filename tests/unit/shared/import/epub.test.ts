@@ -82,6 +82,19 @@ describe('readEpub', () => {
     expect(await progression()).toBeNull()
   })
 
+  it('takes the progression from primary-writing-mode when the spine gives none, as Kindle-made EPUBs do', async () => {
+    const files = [{ name: 'one.xhtml', body: body('One') }]
+    const progression = async (mode: string, pageProgression?: string) => {
+      const meta = `<meta name="primary-writing-mode" content="${mode}"/>`
+      return (await readEpub(makeEpub({ files, pageProgression, meta }))).pageProgression
+    }
+    expect(await progression('vertical-rl')).toBe('rtl')
+    expect(await progression('horizontal-rl', 'default')).toBe('rtl')
+    expect(await progression('horizontal-lr')).toBe('ltr')
+    expect(await progression('vertical')).toBeNull()
+    expect(await progression('vertical-rl', 'ltr')).toBe('ltr')
+  })
+
   it('splits at a named heading level and skips chapters by title', async () => {
     const epub = makeEpub({
       files: [{ name: 'all.xhtml', body: `${body('Keep', 5)}${body('Support the Project', 5)}<h3>Sub</h3><p>x</p>` }],

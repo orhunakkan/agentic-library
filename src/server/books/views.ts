@@ -22,6 +22,8 @@ export interface PrivateDetails {
   description: string | null
   cover: PrivateCoverMeta | null
   textDirection: TextDirection | null
+  pageProgression: TextDirection | null
+  vertical: boolean
 }
 
 /** A private book's reader context: its details, cover and chapter count. */
@@ -35,13 +37,15 @@ export function privateContext(bookId: string, book: PrivateDetails, chapterCoun
     description: book.description,
     cover: book.cover,
     textDirection: book.textDirection,
+    pageProgression: book.pageProgression,
+    vertical: book.vertical,
   })
 }
 
 /** A private book as the read-aloud dock shows it. */
 export function privateSpeechBook(
   bookId: string,
-  book: Omit<PrivateDetails, 'description' | 'textDirection'>,
+  book: Omit<PrivateDetails, 'description' | 'textDirection' | 'pageProgression' | 'vertical'>,
   chapterTitles: string[],
 ): SpeechBook {
   return { ...privatePlayerBook(bookId, book), language: book.language, chapterTitles }

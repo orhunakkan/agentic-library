@@ -72,6 +72,7 @@ function viewOf(printedPage: number): ReaderView {
       tone: 'default',
       language: 'en',
       direction: 'ltr',
+      vertical: false,
       collectionTitle: 'Classics',
     },
     toc: [],

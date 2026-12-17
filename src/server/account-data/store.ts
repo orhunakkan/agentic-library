@@ -200,6 +200,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
         series_number: string | null
         page_progression: TextDirection | null
         text_direction: TextDirection | null
+        vertical: boolean
         open_library_work: string | null
         created_at: Date
         ready_at: Date | null
@@ -222,7 +223,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       }[]
     >`
       select b.id, b.title, b.author, b.language, b.status, b.description, b.isbn, b.publisher, b.published_year,
-        b.series, b.series_number, b.page_progression, b.text_direction, b.open_library_work, b.created_at, b.ready_at, b.format, b.narrator, b.audio_ms, b.audio_bytes,
+        b.series, b.series_number, b.page_progression, b.text_direction, b.vertical, b.open_library_work, b.created_at, b.ready_at, b.format, b.narrator, b.audio_ms, b.audio_bytes,
         b.article_url, b.article_words, b.archived_at, b.summary, b.summary_model, b.suggested_shelves, b.ebook_id,
         (select count(*)::int from user_book_audio_files f where f.book_id = b.id) as audio_files,
         c.source as cover_source, c.width as cover_width, c.height as cover_height,
@@ -713,6 +714,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       seriesNumber: book.series_number === null ? null : Number(book.series_number),
       pageProgression: book.page_progression,
       textDirection: book.text_direction,
+      vertical: book.vertical,
       openLibraryWork: book.open_library_work,
       cover:
         book.cover_source === null

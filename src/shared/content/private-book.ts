@@ -11,7 +11,7 @@ import { seriesNumberText } from '../import/series'
 import { type PlayerBook, type PlayerEpisode, playerEpisodes } from './book-page'
 import { MY_BOOKS_HREF, privateBookHref, privateBookSlug } from './book-slug'
 import { renderCoverSvg } from './cover'
-import type { TextDirection } from './direction'
+import { isVertical, type TextDirection } from './direction'
 import { PRIVATE_SHELF_HUE } from './hues'
 import type { CoverImage, Shelf, ShelfBook } from './library'
 import type { ReaderContext } from './reader-view'
@@ -106,10 +106,13 @@ export interface PrivateBookInfo {
   description?: string | null
   cover?: PrivateCoverMeta | null
   textDirection?: TextDirection | null
+  pageProgression?: TextDirection | null
+  vertical?: boolean
 }
 
 export function privateReaderContext(book: PrivateBookInfo): ReaderContext {
   const href = privateBookHref(book.id)
+  const { language, textDirection = null, pageProgression = null, vertical = false } = book
   const meta: BookMeta = {
     id: book.id,
     slug: privateBookSlug(book.id),
@@ -118,13 +121,14 @@ export function privateReaderContext(book: PrivateBookInfo): ReaderContext {
     seriesSlug: MY_SHELF.slug,
     order: 1,
     shortDescription: book.description ?? '',
-    language: book.language,
+    language,
     kind: 'chapter',
     cover: privateCover(book.title),
     chapterCount: book.chapterCount,
     source: { name: 'Imported by you', url: href, license: 'Private to your account' },
-    /** Only when chosen, so a book with none keeps the context, and its offline copy the version, it had before. */
-    ...(book.textDirection ? { textDirection: book.textDirection } : {}),
+    /** Only when set, so any other book keeps the context, and its offline copy the version, it had before. */
+    ...(textDirection ? { textDirection } : {}),
+    ...(isVertical({ language, textDirection, pageProgression, vertical }) ? { vertical: true } : {}),
   }
   const image = privateCoverImage(book.id, book.cover ?? null)
   return {
@@ -246,6 +250,8 @@ export interface PrivateBookPage {
   audiobook: PairedAudiobook | null
   /** The direction chosen for the book, or null for its language's, as the details form shows it. */
   textDirection: TextDirection | null
+  /** Whether the reader chose vertical text for the book, as the details form shows it. */
+  vertical: boolean
 }
 
 /** One of the reader's own books, named on the page of the book it is paired with. */
@@ -284,6 +290,8 @@ export interface PrivateBookPageInput {
   archivedAt?: Date | null
   /** The direction the reader chose or the import found; null to follow the language. */
   textDirection?: TextDirection | null
+  /** Whether the reader chose vertical text. */
+  vertical?: boolean
 }
 
 function detailFacts(details: BookDetails): PrivateBookFact[] {
@@ -305,12 +313,12 @@ function detailFacts(details: BookDetails): PrivateBookFact[] {
 
 const showsMore = (about: readonly string[]) => about.length > 1 || (about[0]?.length ?? 0) > 400
 
-type PageHeader = Omit<PrivateBookPage, 'facts' | 'startHref' | 'toc' | 'audiobook' | 'textDirection'>
+type PageHeader = Omit<PrivateBookPage, 'facts' | 'startHref' | 'toc' | 'audiobook' | 'textDirection' | 'vertical'>
 
 function pageHeader(
   book: Omit<
     PrivateBookPageInput,
-    'readyAt' | 'chapters' | 'imageCount' | 'articleUrl' | 'articleWords' | 'archivedAt' | 'textDirection'
+    'readyAt' | 'chapters' | 'imageCount' | 'articleUrl' | 'articleWords' | 'archivedAt' | 'textDirection' | 'vertical'
   >,
 ): PageHeader {
   const about = book.details.description ? paragraphs(book.details.description) : []
@@ -369,6 +377,7 @@ export function buildPrivateBookPage(
         : null,
     facts,
     textDirection: book.textDirection ?? null,
+    vertical: book.vertical ?? false,
     startHref: first ? chapterPageHref(slug, first.slug, 1) : `/read/${slug}`,
     toc: book.chapters.map((c, i) => ({ number: i + 1, title: c.title, href: chapterPageHref(slug, c.slug, 1) })),
   }
@@ -400,7 +409,7 @@ export interface PrivateAudiobookPageInput extends Omit<PrivateBookPageInput, 'c
 }
 
 export interface PrivateAudiobookPage
-  extends Omit<PrivateBookPage, 'startHref' | 'toc' | 'audiobook' | 'textDirection'> {
+  extends Omit<PrivateBookPage, 'startHref' | 'toc' | 'audiobook' | 'textDirection' | 'vertical'> {
   narrator: string | null
   /** Each file's size and type, and their total: what a download to this device plans by. */
   files: AudiobookFile[]

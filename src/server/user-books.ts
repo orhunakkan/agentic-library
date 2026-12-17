@@ -514,6 +514,10 @@ export interface ReaderBook {
   description: string | null
   cover: PrivateCoverMeta | null
   textDirection: TextDirection | null
+  /** Which way the file's pages follow one another, as found at import; null when it didn't say. */
+  pageProgression: TextDirection | null
+  /** Whether the reader chose vertical text. */
+  vertical: boolean
   chapters: BookChapterRow[]
   /** The words on each page, per chapter; null for a chapter stored without counts. */
   pageWords: (number[] | null)[]
@@ -534,9 +538,11 @@ export async function loadReaderBook(
       language: string
       description: string | null
       text_direction: TextDirection | null
+      page_progression: TextDirection | null
+      vertical: boolean
     } & CoverColumns)[]
   >`
-    select b.title, b.author, b.language, b.description, b.text_direction, ${db.unsafe(COVER_COLUMNS)}
+    select b.title, b.author, b.language, b.description, b.text_direction, b.page_progression, b.vertical, ${db.unsafe(COVER_COLUMNS)}
     from user_books b left join user_book_covers k on k.book_id = b.id
     where b.id = ${bookId} and b.user_id = ${userId} and b.status = 'ready' and b.format is null`
   if (!book) return null
@@ -555,6 +561,8 @@ export async function loadReaderBook(
     description: book.description,
     cover: coverMetaOf(book),
     textDirection: book.text_direction,
+    pageProgression: book.page_progression,
+    vertical: book.vertical,
     chapters: rows.map(chapterRowOf),
     pageWords: rows.map((r) => r.page_words),
     html: rows.find((r) => r.slug === chapterSlug)?.html ?? null,
@@ -577,6 +585,10 @@ export interface BookPageData {
   archivedAt: Date | null
   /** The direction the reader chose or the import found; null to follow the language. */
   textDirection: TextDirection | null
+  /** Which way the file's pages follow one another, as found at import; null when it didn't say. */
+  pageProgression: TextDirection | null
+  /** Whether the reader chose vertical text. */
+  vertical: boolean
 }
 
 export async function loadBookPage(db: Db, userId: number, bookId: string): Promise<BookPageData | null> {
@@ -593,11 +605,13 @@ export async function loadBookPage(db: Db, userId: number, bookId: string): Prom
       article_words: number | null
       archived_at: Date | null
       text_direction: TextDirection | null
+      page_progression: TextDirection | null
+      vertical: boolean
     } & DetailColumns &
       CoverColumns)[]
   >`
     select b.title, b.author, b.language, b.ready_at, b.open_library_work, b.image_count, b.article_url, b.article_words,
-      b.archived_at, b.text_direction, b.description, b.isbn, b.publisher, b.published_year, b.series, b.series_number,
+      b.archived_at, b.text_direction, b.page_progression, b.vertical, b.description, b.isbn, b.publisher, b.published_year, b.series, b.series_number,
       ${db.unsafe(COVER_COLUMNS)}
     from user_books b left join user_book_covers k on k.book_id = b.id
     where b.id = ${bookId} and b.user_id = ${userId} and b.status = 'ready' and b.format is null`
@@ -621,6 +635,8 @@ export async function loadBookPage(db: Db, userId: number, bookId: string): Prom
     articleUrl: book.article_url,
     articleWords: book.article_url === null ? null : (book.article_words ?? 0),
     textDirection: book.text_direction,
+    pageProgression: book.page_progression,
+    vertical: book.vertical,
     archivedAt: book.archived_at,
   }
 }
@@ -718,6 +734,8 @@ export async function loadWholeBook(db: Db, userId: number, bookId: string): Pro
       author: string
       language: string
       text_direction: TextDirection | null
+      page_progression: TextDirection | null
+      vertical: boolean
       image_bytes: number | null
       cover_bytes: number | null
       article_url: string | null
@@ -725,7 +743,7 @@ export async function loadWholeBook(db: Db, userId: number, bookId: string): Pro
       CoverColumns)[]
   >`
     select b.title, b.author, b.language, b.description, b.isbn, b.publisher, b.published_year, b.series,
-      b.series_number, b.text_direction, b.image_bytes, b.article_url, octet_length(k.bytes) as cover_bytes,
+      b.series_number, b.text_direction, b.page_progression, b.vertical, b.image_bytes, b.article_url, octet_length(k.bytes) as cover_bytes,
       ${db.unsafe(COVER_COLUMNS)}
     from user_books b left join user_book_covers k on k.book_id = b.id
     where b.id = ${bookId} and b.user_id = ${userId} and b.status = 'ready' and b.format is null`
@@ -741,6 +759,8 @@ export async function loadWholeBook(db: Db, userId: number, bookId: string): Pro
       articleUrl: book.article_url,
       cover: coverMetaOf(book),
       textDirection: book.text_direction,
+      pageProgression: book.page_progression,
+      vertical: book.vertical,
       imageBytes: book.image_bytes ?? 0,
       coverBytes: book.cover_bytes ?? 0,
       chapters,
@@ -758,6 +778,10 @@ export interface WholeBook {
   articleUrl: string | null
   cover: PrivateCoverMeta | null
   textDirection: TextDirection | null
+  /** Which way the file's pages follow one another, as found at import; null when it didn't say. */
+  pageProgression: TextDirection | null
+  /** Whether the reader chose vertical text. */
+  vertical: boolean
   imageBytes: number
   coverBytes: number
   chapters: StoredChapter[]

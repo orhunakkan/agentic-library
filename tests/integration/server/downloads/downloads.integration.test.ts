@@ -201,6 +201,25 @@ describe('a private book', () => {
     expect(page.offlineVersion).toBe(chosen?.version)
     expect(page.view.book.direction).toBe('rtl')
   })
+
+  it('opens a Japanese book vertically by the progression stored at its import, and changes the version of its copy', async () => {
+    const owner = await account('owner')
+    const { id, slug } = await book(owner.user.id)
+    await raw`update user_books set language = 'ja' where id = ${id}`
+    const plain = (await download(slug, owner.cookie)).book
+    expect(plain?.context.meta).not.toHaveProperty('vertical')
+    const open = async () => (await readerPage(owner.user.id, slug, 'morning', undefined)).view.book
+    expect(await open()).toMatchObject({ vertical: false, direction: 'ltr' })
+
+    await raw`update user_books set page_progression = 'rtl' where id = ${id}`
+    const vertical = (await download(slug, owner.cookie)).book
+    expect(vertical?.context.meta.vertical).toBe(true)
+    expect(vertical?.version).not.toBe(plain?.version)
+    expect(await open()).toMatchObject({ vertical: true, direction: 'ltr' })
+
+    await raw`update user_books set text_direction = 'ltr' where id = ${id}`
+    expect(await open()).toMatchObject({ vertical: false, direction: 'ltr' })
+  })
 })
 
 describe('a catalogue book', () => {

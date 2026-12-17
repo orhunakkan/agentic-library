@@ -77,13 +77,22 @@ describe('parseDetailsForm', () => {
     expect(parsed({ language: 'ar', direction: 'auto' })).toMatchObject({ language: 'ar', textDirection: null })
   })
 
+  it('takes vertical as no direction of its own, and every other answer as not vertical', () => {
+    const parsed = (direction: string) => parseDetailsForm(form({ ...details, direction }), now)
+    expect(parsed('vertical')).toMatchObject({ textDirection: null, vertical: true })
+    expect(parsed('auto')).toMatchObject({ textDirection: null, vertical: false })
+    expect(parsed('ltr')).toMatchObject({ textDirection: 'ltr', vertical: false })
+    expect(parsed('rtl')).toMatchObject({ textDirection: 'rtl', vertical: false })
+  })
+
   it('leaves the language and direction out when the form has no such fields, as a page from before them posts', () => {
     const parsed = parseDetailsForm(form(details), now)
     expect(parsed).not.toHaveProperty('language')
     expect(parsed).not.toHaveProperty('textDirection')
+    expect(parsed).not.toHaveProperty('vertical')
   })
 
-  it('refuses a language that isn’t a BCP 47 tag, and a direction that isn’t auto, ltr or rtl', () => {
+  it('refuses a language that isn’t a BCP 47 tag, and a direction that isn’t auto, ltr, rtl or vertical', () => {
     for (const language of ['', 'english', 'e', 'en_GB', 'en-', `en-${'x'.repeat(40)}`])
       expect(parseDetailsForm(form({ ...details, language }), now), language).toEqual({ problem: 'invalid' })
     for (const direction of ['', 'RTL', 'ttb', 'right'])

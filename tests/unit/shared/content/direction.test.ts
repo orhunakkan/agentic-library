@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { bookDirection, importDirection, languageDirection, scriptDirection } from '~/shared/content/direction'
+import {
+  bookDirection,
+  importDirection,
+  isVertical,
+  languageDirection,
+  scriptDirection,
+} from '~/shared/content/direction'
 import type { BookBlock, DraftChapter } from '~/shared/import/blocks'
 
 const ARABIC = 'هذا نص عربي طويل بما يكفي ليقرأ اتجاهه من حروفه وحدها دون أي وسم للغة الكتاب في الملف'
@@ -108,6 +114,35 @@ describe('bookDirection', () => {
   it('follows the language with no choice', () => {
     expect(bookDirection('ar', null)).toBe('rtl')
     expect(bookDirection('en', undefined)).toBe('ltr')
+  })
+})
+
+describe('isVertical', () => {
+  const book = { language: 'ja', textDirection: null, pageProgression: 'rtl' as const, vertical: false }
+
+  it('holds for a Japanese, Chinese, Cantonese or Korean book whose pages turn right to left', () => {
+    for (const language of ['ja', 'ja-JP', 'JA', 'zh', 'zh-Hant', 'zh-TW', 'yue', 'ko'])
+      expect(isVertical({ ...book, language }), language).toBe(true)
+  })
+
+  it('never holds by progression for another language, nor for Mongolian, whose lines run left to right', () => {
+    for (const language of ['ar', 'he', 'en', 'mn', 'mn-Mong'])
+      expect(isVertical({ ...book, language }), language).toBe(false)
+  })
+
+  it('doesn’t hold when the file gave no progression, or left to right', () => {
+    expect(isVertical({ ...book, pageProgression: null })).toBe(false)
+    expect(isVertical({ ...book, pageProgression: 'ltr' })).toBe(false)
+  })
+
+  it('gives way to a direction the reader chose', () => {
+    expect(isVertical({ ...book, textDirection: 'ltr' })).toBe(false)
+    expect(isVertical({ ...book, textDirection: 'rtl' })).toBe(false)
+  })
+
+  it('holds for any book the reader set vertically', () => {
+    expect(isVertical({ language: 'ja', textDirection: null, pageProgression: null, vertical: true })).toBe(true)
+    expect(isVertical({ language: 'en', textDirection: null, pageProgression: 'ltr', vertical: true })).toBe(true)
   })
 })
 

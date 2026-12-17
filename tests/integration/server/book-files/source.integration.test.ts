@@ -42,6 +42,7 @@ describe('loadEpubSource', () => {
       author: 'Ada',
       language: 'en',
       direction: 'ltr',
+      vertical: false,
       description: 'About it.',
       isbn: '9780306406157',
       publisher: 'Folio',
@@ -66,6 +67,16 @@ describe('loadEpubSource', () => {
     await raw`update user_books set text_direction = 'rtl' where id = ${chosen}`
     expect((await loadEpubSource(db(), ada.id, hebrew))?.direction).toBe('rtl')
     expect((await loadEpubSource(db(), ada.id, chosen))?.direction).toBe('rtl')
+  })
+
+  it('is vertical as the reader shows it: by its language and progression, or by choice', async () => {
+    const ada = await reader('ada')
+    const japanese = await readyEbook(raw, ada.id)
+    await raw`update user_books set language = 'ja', page_progression = 'rtl' where id = ${japanese}`
+    const chosen = await readyEbook(raw, ada.id)
+    await raw`update user_books set language = 'ar', vertical = true where id = ${chosen}`
+    for (const id of [japanese, chosen])
+      expect(await loadEpubSource(db(), ada.id, id)).toMatchObject({ vertical: true, direction: 'ltr' })
   })
 
   it('gives an article’s address, and nothing for an audiobook or a book still uploading', async () => {
