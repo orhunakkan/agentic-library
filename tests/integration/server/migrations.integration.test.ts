@@ -973,6 +973,23 @@ describe('migrations', () => {
     await expect(sql`update user_books set vertical = null`).rejects.toThrow(/null/)
   })
 
+  it('keep filing off for the previous release’s users, and what is on their shelves as their own', async () => {
+    await migrateBefore('0093')
+    const userId = await newMember('filer')
+    const [shelf] = await sql<{ id: string }[]>`
+      insert into shelves (user_id, name, name_key) values (${userId}, 'History', 'history') returning id`
+    const put = (slug: string) => sql`
+      insert into shelf_books (shelf_id, user_id, book_slug) values (${shelf?.id ?? ''}, ${userId}, ${slug})`
+    await put('before')
+    await migrate({ url: databaseUrl })
+    await put('after-a-rollback')
+    expect(await sql`select file_articles from users`).toEqual([{ file_articles: false }])
+    expect(await sql`select filed_by_model from shelf_books`).toEqual([
+      { filed_by_model: false },
+      { filed_by_model: false },
+    ])
+  })
+
   it('make the previous release’s highlights fills, and leave the rest of each alone', async () => {
     await migrateBefore('0083')
     const userId = await newMember('styler')

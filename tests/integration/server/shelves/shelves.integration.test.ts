@@ -26,6 +26,7 @@ import {
   type ShelfRow,
   setShelfBook,
   setShelfRules,
+  shelveByModel,
 } from '~/server/shelves/store'
 import { toShelfViews } from '~/server/shelves/view'
 import { deleteBook, finishImport, startImport, storeChapter } from '~/server/user-books'
@@ -293,6 +294,58 @@ describe('addShelfBooks', () => {
     expect((await listShelves(db(), alice.id)).find((s) => s.id === id)?.books).toEqual([PRIDE])
     expect(await addShelfBooks(db(), alice.id, id, [PRIDE, CODE_BOOK])).toEqual({ added: 1, skipped: 1 })
     expect(await addShelfBooks(db(), alice.id, id, [PRIDE, CODE_BOOK])).toEqual({ added: 0, skipped: 2 })
+  })
+})
+
+describe('shelveByModel', () => {
+  const byModel = (userId: number, book: BookRef, names: string[]) =>
+    db().begin((tx) => shelveByModel(tx, userId, book, names))
+  const rows = (userId: number) => raw`
+    select s.name, sb.filed_by_model from shelf_books sb join shelves s on s.id = sb.shelf_id
+    where sb.user_id = ${userId} and sb.user_book_id is not null order by s.name`
+
+  it('puts a book on the manual shelves with these names, in any case, marked, and makes none', async () => {
+    const alice = await newUser()
+    const book = await privateBook(alice.id)
+    for (const name of ['Poetry', 'Trade']) await shelf(alice.id, name)
+    await createShelf(db(), alice.id, named('Clever'), null, {})
+    await shelf((await newUser()).id, 'Nowhere')
+    expect(await byModel(alice.id, book, ['POETRY', 'Clever', 'Nowhere'])).toEqual(['POETRY'])
+    expect(await rows(alice.id)).toEqual([{ name: 'Poetry', filed_by_model: true }])
+    expect((await listShelves(db(), alice.id)).map((s) => s.name).sort()).toEqual(['Clever', 'Poetry', 'Trade'])
+  })
+
+  it('answers a shelf the reader put it on already, and leaves it as theirs', async () => {
+    const alice = await newUser()
+    const book = await privateBook(alice.id)
+    await shelf(alice.id, 'Poetry', book)
+    expect(await byModel(alice.id, book, ['Poetry'])).toEqual(['Poetry'])
+    expect(await rows(alice.id)).toEqual([{ name: 'Poetry', filed_by_model: false }])
+  })
+
+  it('stops at the limit, answering only the shelves the book is on', async () => {
+    const alice = await newUser()
+    const book = await privateBook(alice.id)
+    await fillBooks(alice.id, MAX_SHELF_BOOKS_PER_USER - 2)
+    await shelf(alice.id, 'Already', book)
+    for (const name of ['First', 'Second']) await shelf(alice.id, name)
+    expect(await byModel(alice.id, book, ['First', 'Second', 'Already'])).toEqual(['First', 'Already'])
+    expect(await rows(alice.id)).toEqual([
+      { name: 'Already', filed_by_model: false },
+      { name: 'First', filed_by_model: true },
+    ])
+  })
+
+  it('makes the shelf the reader’s choice once they put the book on it themselves, alone or with others', async () => {
+    const alice = await newUser()
+    const [one, two] = [await privateBook(alice.id), await privateBook(alice.id)]
+    const { id } = await shelf(alice.id, 'Poetry')
+    for (const book of [one, two]) await byModel(alice.id, book, ['Poetry'])
+    const marked = () => raw`select user_book_id from shelf_books where filed_by_model`
+    await setShelfBook(db(), alice.id, id, one, true)
+    expect(await marked()).toEqual([{ user_book_id: two.userBookId }])
+    expect(await addShelfBooks(db(), alice.id, id, [two, PRIDE])).toEqual({ added: 1, skipped: 1 })
+    expect(await marked()).toEqual([])
   })
 })
 

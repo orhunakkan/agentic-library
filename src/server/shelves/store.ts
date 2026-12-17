@@ -1,5 +1,5 @@
 import '@tanstack/react-start/server-only'
-import { MAX_SHELF_BOOKS_PER_USER, MAX_SHELVES_PER_USER } from '~/shared/shelves/shelves'
+import { MAX_SHELF_BOOKS_PER_USER, MAX_SHELVES_PER_USER, shelfNameKey } from '~/shared/shelves/shelves'
 import { parseSmartRules, type SmartRules } from '~/shared/shelves/smart-rules'
 import { isUuid } from '../../shared/uuid.ts'
 import { onBook, onReadableBook, ownedRefs, ownsBook } from '../books/book.ts'
@@ -154,6 +154,7 @@ export async function deleteShelf(db: Db, userId: number, id: string): Promise<t
   return result.count > 0 ? true : 'missing'
 }
 
+/** Puts a book on a manual shelf or takes it off. One the reader's model had put there is, once put on, their own choice. */
 export function setShelfBook(
   pool: Pool,
   userId: number,
@@ -173,7 +174,9 @@ export function setShelfBook(
     } else {
       if (!(await ownsBook(tx, userId, book))) return 'missing'
       const [already] = await tx`
-        select 1 from shelf_books where shelf_id = ${id} and user_id = ${userId} and ${onBook(tx, book)}`
+        update shelf_books set filed_by_model = false
+        where shelf_id = ${id} and user_id = ${userId} and ${onBook(tx, book)}
+        returning 1`
       if (!already) {
         if ((await shelfBookCount(tx, userId)) >= MAX_SHELF_BOOKS_PER_USER) return 'limit-books'
         await tx`
@@ -188,7 +191,7 @@ export function setShelfBook(
 
 /**
  * Puts several books on a manual shelf at once. Books that aren't the reader's or are already on it are skipped, and
- * when the rest don't all fit under the limit, none is added.
+ * when the rest don't all fit under the limit, none is added. As with `setShelfBook`, all are then the reader's choice.
  */
 export function addShelfBooks(
   pool: Pool,
@@ -219,6 +222,47 @@ export function addShelfBooks(
           })),
         )}`
     }
+    const chosen = books.flatMap((book) => book.userBookId ?? [])
+    await tx`
+      update shelf_books set filed_by_model = false
+      where shelf_id = ${id} and user_id = ${userId} and filed_by_model and user_book_id = any(${chosen}::uuid[])`
     return { added: adding.length, skipped: books.length - adding.length }
   })
+}
+
+/**
+ * Puts a book on the manual shelves with these names that the reader has, marked as their model's doing, and answers
+ * the names whose shelf it is now on. One it was on already stays as it was. It makes no shelf, and at the limit it
+ * adds no more. The caller holds the reader's row and has checked that the book is theirs.
+ */
+export async function shelveByModel(
+  tx: Db,
+  userId: number,
+  book: BookRef,
+  names: readonly string[],
+): Promise<string[]> {
+  /** Held, so a shelf being deleted is gone by now or waits. */
+  const shelves = await tx<{ id: string; name_key: string }[]>`
+    select id, name_key from shelves
+    where user_id = ${userId} and rules is null and name_key = any(${names.map(shelfNameKey)}::text[])
+    for key share`
+  const on = await tx<{ shelf_id: string }[]>`
+    select shelf_id from shelf_books where user_id = ${userId} and ${onBook(tx, book)}`
+  let room = MAX_SHELF_BOOKS_PER_USER - (await shelfBookCount(tx, userId))
+  const shelved: string[] = []
+  for (const name of names) {
+    const key = shelfNameKey(name)
+    const shelf = shelves.find((one) => one.name_key === key)
+    if (!shelf) continue
+    if (!on.some((row) => row.shelf_id === shelf.id)) {
+      if (room <= 0) continue
+      room--
+      await tx`
+        insert into shelf_books (shelf_id, user_id, book_slug, user_book_id, filed_by_model)
+        values (${shelf.id}, ${userId}, ${book.slug}, ${book.userBookId}, true)
+        on conflict do nothing`
+    }
+    shelved.push(name)
+  }
+  return shelved
 }

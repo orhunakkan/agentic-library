@@ -933,6 +933,50 @@ describe('article summaries', () => {
     expect(await shelvesOf(user.id)).toEqual([])
   })
 
+  const filingChanges = (userId: number) => raw<{ detail: unknown }[]>`
+    select detail from audit_events where event = 'article.filing_changed' and user_id = ${userId} order by id`
+
+  it('files each article saved once filing is on, with no more asked of the model, and records each change once', async () => {
+    const { user, cookie } = await withEndpoint()
+    await createShelf(db(), user.id, { name: 'History', key: 'history' }, null)
+    await form(cookie, { intent: 'summary-on' })
+    expect(where(await form(cookie, { intent: 'file-on' }))).toEqual(listed('status=file-on'))
+    await form(cookie, { intent: 'file-on' })
+    const from = stub.seen.length
+    const id = await saved(cookie)
+    await summariesSettled()
+    expect(stub.seen).toHaveLength(from + 1)
+    expect(await shelvesOf(user.id)).toEqual([['History', [id]]])
+    expect(await rowOf(id)).toMatchObject({ summary_state: null, suggested_shelves: ['Stub shelf'] })
+    expect(where(await form(cookie, { intent: 'file-off', view: 'archive' }))).toEqual(
+      listed('status=file-off', 'view=archive&'),
+    )
+    await form(cookie, { intent: 'file-off' })
+    expect((await filingChanges(user.id)).map((row) => row.detail)).toEqual([{ on: true }, { on: false }])
+  })
+
+  it('can’t turn filing on while summaries are off', async () => {
+    const { user, cookie } = await withEndpoint()
+    expect(where(await form(cookie, { intent: 'file-on' }))).toEqual(listed('error=summaries-off'))
+    expect(await raw`select file_articles as on from users where id = ${user.id}`).toEqual([{ on: false }])
+    expect(await filingChanges(user.id)).toEqual([])
+  })
+
+  it('takes an article off a shelf the model put it on, and off none the reader chose', async () => {
+    const { user, cookie } = await signedIn()
+    const id = await saved(cookie)
+    const shelf = await createShelf(db(), user.id, { name: 'History', key: 'history' }, refFor(privateBookSlug(id)))
+    if (typeof shelf === 'string') throw new Error(shelf)
+    const refused = listed('error=not-filed')
+    expect(where(await form(cookie, { intent: 'unshelve', id, shelf: shelf.id }))).toEqual(refused)
+    expect(where(await form(cookie, { intent: 'unshelve', id, shelf: 'History' }))).toEqual(refused)
+    expect(where(await form(cookie, { intent: 'unshelve', id }))).toEqual(refused)
+    expect(await shelvesOf(user.id)).toEqual([['History', [id]]])
+    await raw`update shelf_books set filed_by_model = true`
+    expect(where(await form(cookie, { intent: 'unshelve', id, shelf: shelf.id }))).toEqual(listed('status=unshelved'))
+    expect(await shelvesOf(user.id)).toEqual([['History', []]])
+  })
+
   it('tells the page the setting and the model that would answer', async () => {
     const summaryOf = async (cookie: string) => {
       const state = await articlesState(get(cookie))

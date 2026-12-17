@@ -1870,6 +1870,11 @@ msgstr ""
 
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event"
+msgid "article.filing_changed"
+msgstr ""
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
 msgid "article.save_failed"
 msgstr ""
 

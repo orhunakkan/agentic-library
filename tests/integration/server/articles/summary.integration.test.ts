@@ -212,6 +212,28 @@ describe('runSummary', () => {
     expect(await rowOf(id)).toMatchObject({ summary: 'Stub summary of “A long read”.', summary_state: null })
   })
 
+  it('keeps the summary, the suggestions and the tokens of an article that can’t be filed, and logs why', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const user = await reader()
+    await raw`update users set file_articles = true where id = ${user.id}`
+    await createShelf(db(), user.id, { name: 'History', key: 'history' }, null)
+    const id = await savedArticle(user.id)
+    const { fetch } = counting()
+    await raw`alter table shelf_books add constraint test_no_filing check (not filed_by_model)`
+    try {
+      expect(await runSummary(db(), user.id, id, { fetch })).toBe('summarised')
+    } finally {
+      await raw`alter table shelf_books drop constraint test_no_filing`
+    }
+    expect(logged.mock.calls.flat().join('\n')).toContain('article filing')
+    expect(await rowOf(id)).toMatchObject({
+      summary: 'Stub summary of “A long read”.',
+      suggested_shelves: ['History', 'Stub shelf'],
+      summary_state: null,
+    })
+    expect((await audits(user.id))[0]?.detail).toMatchObject({ inputTokens: 1_600, outputTokens: 20 })
+  })
+
   it('summarises no book, and no other reader’s article', async () => {
     const user = await reader()
     const other = await reader()

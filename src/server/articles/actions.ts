@@ -41,6 +41,7 @@ import {
   setArchived,
   type UserArticle,
 } from '../user-books.ts'
+import { setFileArticles, unshelveArticle } from './filing.ts'
 import { enter } from './pacing.ts'
 import { decodePage, pictureAddresses } from './page.ts'
 import { hold, pictureAllowed } from './pending.ts'
@@ -161,8 +162,11 @@ const MAIL_INTENTS = ['mail-on', 'mail-new', 'mail-off'] as const
 /** Turning on and off summarising new articles with the reader's own model; each lands on the notice of its own name. */
 const SUMMARY_SETTINGS = ['summary-on', 'summary-off'] as const
 
-/** What the buttons about one article's summary post. */
-const SUMMARY_INTENTS = ['summarise', 'shelve', 'dismiss-shelves'] as const
+/** Turning on and off filing new articles on the reader's shelves; each lands on the notice of its own name. */
+const FILING_SETTINGS = ['file-on', 'file-off'] as const
+
+/** What the buttons about one article's summary and its shelves post. */
+const SUMMARY_INTENTS = ['summarise', 'shelve', 'dismiss-shelves', 'unshelve'] as const
 type SummaryIntent = (typeof SUMMARY_INTENTS)[number]
 
 /** Sets the reader's setting, recorded when it changes, and answers what to land on. */
@@ -171,6 +175,14 @@ async function changeSetting(db: Pool, userId: number, on: boolean, ip: string |
   if ((await setSummariseArticles(db, userId, on)) !== on)
     await recordEvent(db, 'article.summary_changed', { userId, ip, detail: { on } })
   return `status=${on ? 'summary-on' : 'summary-off'}`
+}
+
+/** Sets whether new articles are filed, recorded when it changes, and answers what to land on. */
+async function changeFiling(db: Pool, userId: number, on: boolean, ip: string | null): Promise<string> {
+  const set = await setFileArticles(db, userId, on)
+  if (set === 'summaries-off') return 'error=summaries-off'
+  if (set.changed) await recordEvent(db, 'article.filing_changed', { userId, ip, detail: { on } })
+  return `status=${on ? 'file-on' : 'file-off'}`
 }
 
 /** Does what one of an article's summary buttons asks, and answers what to land on. */
@@ -187,6 +199,10 @@ async function changeSummary(
   }
   if (intent === 'dismiss-shelves')
     return (await dismissShelves(db, userId, id)) ? 'status=shelves-dismissed' : 'error=missing'
+  if (intent === 'unshelve') {
+    const taken = typeof shelf === 'string' && isUuid(shelf) && (await unshelveArticle(db, userId, id, shelf))
+    return taken ? 'status=unshelved' : 'error=not-filed'
+  }
   if (!(await readerAiTarget(db, userId))) return 'error=no_key'
   const asked = await requestSummary(db, userId, id)
   if (asked === 'missing') return 'error=missing'
@@ -236,6 +252,8 @@ export const handleArticlesForm = (request: Request) =>
     }
     if (isOneOf(intent, SUMMARY_SETTINGS))
       return back(await changeSetting(db, session.userId, intent === 'summary-on', requestIp(request)))
+    if (isOneOf(intent, FILING_SETTINGS))
+      return back(await changeFiling(db, session.userId, intent === 'file-on', requestIp(request)))
     const aboutSummary = isOneOf(intent, SUMMARY_INTENTS)
     if ((intent !== 'delete' && !aboutSummary && !isChange(intent)) || typeof id !== 'string' || !isUuid(id))
       return back('error=invalid')

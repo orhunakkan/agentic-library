@@ -23,6 +23,7 @@ import { getDb, type Pool } from '../db.ts'
 import { take } from '../quota.ts'
 import { logError } from '../redact.ts'
 import { listShelves } from '../shelves/store.ts'
+import { fileSuggested } from './filing.ts'
 import { ARTICLE_SUMMARY_PROMPT, ARTICLE_SUMMARY_SCHEMA, articleSummaryMessage, escaped } from './summary-prompt.ts'
 
 /** The most characters a summary keeps, as the table allows. */
@@ -178,7 +179,8 @@ export type SummaryOutcome = 'summarised' | 'not_claimed' | 'failed' | 'no_key' 
  * Writes the summary of one article waiting for one, with the model that answers the reader, on their key or endpoint.
  * It claims the row first, so two runs at once make one call, and writes the outcome only while the claim is its own.
  * It takes a unit of the `article-summary` quota, recorded as `article.summarised`, and settles it with the call's
- * tokens or its error. A run that dies leaves the row waiting, with a lease that runs out.
+ * tokens or its error. With the reader's filing on, the article then goes on the suggested shelves they have. A run
+ * that dies leaves the row waiting, with a lease that runs out.
  */
 export async function runSummary(
   db: Pool,
@@ -234,11 +236,14 @@ export async function runSummary(
     await settle({ error: result.error, inputTokens, outputTokens })
     return 'failed'
   }
-  await db`
+  const stored = await db`
     update user_books
     set summary = ${result.summary}, summary_model = ${model}, suggested_shelves = ${result.shelves}::text[],
       summary_state = null, summary_leased_until = null
     where ${mine}`
+  /** A step of its own, so whatever stops it costs the reader no summary: the shelves stay suggested. */
+  if (stored.count > 0)
+    await fileSuggested(db, userId, bookId).catch((error: unknown) => logError('article filing', error))
   await settle({ inputTokens, outputTokens })
   return 'summarised'
 }

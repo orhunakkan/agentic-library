@@ -12,12 +12,13 @@ import { scheduleSummary } from './summary.ts'
 
 /**
  * Turns summarising new articles on or off, and answers what it was before. Turning it off also stops the summaries
- * waiting to be written, so nothing more is sent; one being written already is left to finish.
+ * waiting to be written, so nothing more is sent; one being written already is left to finish. It turns filing off too,
+ * which never comes back by itself.
  */
 export function setSummariseArticles(db: Pool, userId: number, on: boolean): Promise<boolean> {
   return db.begin(async (tx): Promise<boolean> => {
     const [row] = await tx<{ previous: boolean }[]>`
-      update users u set summarise_articles = ${on}
+      update users u set summarise_articles = ${on}, file_articles = u.file_articles and ${on} and old.previous
       from (select summarise_articles as previous from users where id = ${userId} for update) old
       where u.id = ${userId}
       returning old.previous`
