@@ -98,7 +98,7 @@ describe('checkChapterUpload', () => {
     const blocks = (n: number) => Array.from({ length: n }, () => ({ type: 'paragraph', runs: [{ text: 'x' }] }))
     expect(code(() => checkChapterUpload({ title: 'x', blocks: blocks(5000) }))).toBe('accepted')
     expect(code(() => checkChapterUpload({ title: 'x', blocks: blocks(5001) }))).toBe('too-long')
-    const runs = Array.from({ length: 5001 }, () => ({ text: 'x' }))
+    const runs = Array.from({ length: 50_001 }, () => ({ text: 'x' }))
     expect(code(() => checkBlock({ type: 'paragraph', runs }))).toBe('too-long')
   })
 

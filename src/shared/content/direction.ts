@@ -78,6 +78,9 @@ export function bookDirection(language: string, chosen: TextDirection | null | u
   return isTextDirection(chosen) ? chosen : languageDirection(language)
 }
 
+/** Whether a language's books turn right to left because their lines are vertical, as Japanese ones do. */
+export const turnsForVerticalLines = (language: string): boolean => VERTICAL_LANGUAGES.has(primaryLanguage(language))
+
 /**
  * Whether a book is set in vertical lines that follow one another from right to left: the reader chose that on its
  * page, or chose no direction, and its pages turn right to left in a language set so.
@@ -131,9 +134,7 @@ export function importDirection(book: {
   pageProgression?: TextDirection | null
 }): TextDirection | null {
   const progression =
-    book.pageProgression === 'rtl' && VERTICAL_LANGUAGES.has(primaryLanguage(book.language))
-      ? null
-      : (book.pageProgression ?? null)
+    book.pageProgression === 'rtl' && turnsForVerticalLines(book.language) ? null : (book.pageProgression ?? null)
   const evidence = scriptDirection(directionSample(book.chapters)) ?? progression
   return evidence && evidence !== languageDirection(book.language) ? evidence : null
 }

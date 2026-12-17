@@ -1605,6 +1605,12 @@ html[data-embed="on"] [data-site-chrome] {
     padding: 48px 48px 32px;
   }
 }
+/** From here the reader's own bar is gone, whose 48px the page has too. */
+@media (min-width: 900px) {
+  :root:not([data-reader-vertical="off"]) #reader-content[data-vertical="on"] {
+    --reader-spread-h: max(240px, calc(100dvh - var(--site-nav-h) - 60px - var(--player-h) - 72px - 82px));
+  }
+}
 :root:not([data-reader-vertical="off"]) .reader-vertical {
   position: relative;
   width: 100%;

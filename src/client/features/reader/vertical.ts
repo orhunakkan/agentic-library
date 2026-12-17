@@ -4,8 +4,8 @@ import type { PageKey } from './page-keys'
 const PIECES = /<[^>]*>|&[^;\s]+;|[^<&]+|[<&]/g
 /** What is left as it is: code and maths, set horizontally or on their side, and readings. */
 const LEFT_ALONE = new Set(['pre', 'code', 'math', 'rt'])
-/** The tags text runs on across, so a digit in one touches a letter beside it. */
-const INLINE = new Set(['a', 'b', 'em', 'i', 'strong', 'sub', 'sup', 'span', 'ruby', 'button'])
+/** The tags text runs on across, so a digit in one touches a letter beside it. Not a button, which is a note's marker. */
+const INLINE = new Set(['a', 'b', 'em', 'i', 'strong', 'sub', 'sup', 'span', 'ruby'])
 
 /** A number of one or two digits that is no part of a longer one or of a word. */
 const SHORT_NUMBER = /(?<![\p{Script=Latin}\d]|\d[.,])\d{1,2}(?![\p{Script=Latin}\d]|[.,]\d)/gu

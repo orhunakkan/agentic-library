@@ -65,8 +65,27 @@ const PROTOTYPE_TAG = new RegExp(
   'gi',
 )
 
+/**
+ * The end tags of a ruby's parts may be left out in HTML, and node-html-parser then drops the part's tag and runs its
+ * paragraph into the next. Each part is closed where the next one begins, or where what holds it ends.
+ */
+function closeRubyParts(html: string): string {
+  /** The open part's tag as it is written, as the parser pairs tags by their case too. */
+  let open = ''
+  return html.replace(/<(\/?)(ruby|rtc|rb|rt|rp)(?=[\s/>])[^>]*>/gi, (tag, slash: string, name: string) => {
+    if (slash && name === open) {
+      open = ''
+      return tag
+    }
+    const closed = open ? `</${open}>${tag}` : tag
+    open = slash || /^(?:ruby|rtc)$/i.test(name) ? '' : name
+    return closed
+  })
+}
+
 export function parseHtml(html: string): HTMLElement {
-  return parse(html.replace(PROTOTYPE_TAG, '<$1x-$2'), {
+  const named = html.replace(PROTOTYPE_TAG, '<$1x-$2')
+  return parse(/<ruby/i.test(named) ? closeRubyParts(named) : named, {
     comment: false,
     blockTextElements: { script: true, noscript: true, style: true },
   })

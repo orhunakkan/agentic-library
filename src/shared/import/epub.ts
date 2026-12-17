@@ -1,6 +1,6 @@
 import { NodeType } from 'node-html-parser'
 import { isClipEnd, isClipText } from '../audiobooks/overlay.ts'
-import { type TextDirection, textDirectionOrNull } from '../content/direction.ts'
+import { type TextDirection, textDirectionOrNull, turnsForVerticalLines } from '../content/direction.ts'
 import { type DraftBook, NOTE_PARAGRAPHS_MAX, NOTE_TEXT_MAX, type Run, type SourceCover } from './blocks.ts'
 import { type BookDetails, cleanDescription, oneLine, yearFrom } from './details.ts'
 import { type ChapterLevel, chaptersOf, type FileStart, languageTag, titleFromFileName } from './detect.ts'
@@ -109,13 +109,15 @@ function seriesOf(opf: Opf): Pick<BookDetails, 'series' | 'seriesNumber'> {
 
 /**
  * Which way the book's pages follow one another: by its spine, or where that says nothing by `primary-writing-mode`, as
- * some EPUBs made for Kindle do. Its values end in `-rl` or `-lr`.
+ * some EPUBs made for Kindle do. Its values end in `-rl` or `-lr`. `horizontal-rl` is for languages such as Arabic: in
+ * one whose pages turn right to left only for vertical lines, it says nothing, as `rtl` would make the book vertical.
  */
-function progressionOf(opf: Opf): TextDirection | null {
+function progressionOf(opf: Opf, language: string): TextDirection | null {
   const spine = textDirectionOrNull(opf.querySelector('spine')?.getAttribute('page-progression-direction'))
   if (spine) return spine
   const metas = opf.querySelectorAll('metadata meta')
   const mode = metas.find((m) => m.getAttribute('name') === 'primary-writing-mode')?.getAttribute('content') ?? ''
+  if (/^\s*horizontal-rl/i.test(mode) && turnsForVerticalLines(language)) return null
   if (/-rl\s*$/i.test(mode)) return 'rtl'
   return /-lr\s*$/i.test(mode) ? 'ltr' : null
 }
@@ -158,6 +160,7 @@ export async function readEpub(file: Uint8Array | Blob, options: EpubOptions = {
 
   const dc = (name: string) => oneLine(opf.getElementsByTagName(`dc:${name}`)[0]?.text)
   const title = dc('title') ?? titleFromFileName(options.fileName ?? 'Untitled')
+  const language = languageTag(dc('language')) ?? 'en'
 
   const isbn =
     opf
@@ -182,12 +185,12 @@ export async function readEpub(file: Uint8Array | Blob, options: EpubOptions = {
   return {
     title,
     author: dc('creator') ?? '',
-    language: languageTag(dc('language')) ?? 'en',
+    language,
     details,
     cover,
     chapters: options.numberedChapters ? kept.map((c) => ({ ...c, title: numberedTitle(c.title) })) : kept,
     pictures: pool.pictures,
-    pageProgression: progressionOf(opf),
+    pageProgression: progressionOf(opf, language),
     spine: files.map((f) => f.path),
     chapterLevel,
     overlay: await readOverlay(opf, opfPath, spineIds, files, find),

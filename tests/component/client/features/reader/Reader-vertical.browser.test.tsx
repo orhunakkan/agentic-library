@@ -638,19 +638,27 @@ describe('Reader of a vertical book, with its settings and tools', () => {
     await vi.waitFor(() => expect(shows(paragraph(text))).toBe(true))
   })
 
-  it('goes from the scroll layout to vertical pages and back, keeping the layout saved', async () => {
+  it('keeps the text read between the scroll layout and vertical pages, and the layout saved', async () => {
     savePrefs({ vertical: false, layout: 'scroll' })
     document.documentElement.setAttribute('data-reader-vertical', 'off')
     await mountAt('/read/essays/history', withPlayer(<RoutedReader signedIn={false} />, false))
     await vi.waitFor(() => expect(document.querySelector('[data-page-href]')).not.toBeNull())
+    await document.fonts.ready
+    window.scrollBy({ top: paragraph('一頁の30番').getBoundingClientRect().top - 90 })
     await settings.click()
-    await verticalText.click()
+    /** From the keyboard, as a click by the test first scrolls the window. */
+    verticalText.element().focus({ preventScroll: true })
+    await userEvent.keyboard(' ')
     await settled()
     expect(document.querySelector('[data-page-href]')).toBeNull()
-    expect(shownIndex()).toBe(0)
+    await vi.waitFor(() => expect(shows(paragraph('一頁の30番'))).toBe(true))
     expect(window.scrollY).toBe(0)
+
+    const text = ([...textRoot().querySelectorAll('p')].find(starts)?.textContent ?? '').slice(0, 8)
     await userEvent.keyboard(' ')
     await vi.waitFor(() => expect(document.querySelector('[data-page-href]')).not.toBeNull())
+    await vi.waitFor(() => expect(inWindow(paragraph(text))).toBe(true))
+    expect(window.scrollY).toBeGreaterThan(200)
     expect(JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}')).toMatchObject({ layout: 'scroll', vertical: false })
   })
 
@@ -665,6 +673,22 @@ describe('Reader of a vertical book, with its settings and tools', () => {
     await userEvent.keyboard('{ArrowRight}')
     await vi.waitFor(() => expect(textRoot().textContent).toContain('二頁の1番'))
   })
+
+  it.each([PHONE, { width: 820, height: 1180 }, DESKTOP])(
+    'is as tall before it is measured as after at %o, so the page doesn’t jump',
+    async (size) => {
+      await page.viewport(size.width, size.height)
+      await mountReader()
+      const article = document.getElementById('reader-content') as HTMLElement
+      const measured = flowElement().getBoundingClientRect()
+      /** As the server writes it, without the measurements set on it. */
+      article.style.removeProperty('--reader-spread-h')
+      article.style.removeProperty('--reader-vertical-w')
+      const before = flowElement().getBoundingClientRect()
+      expect(Math.abs(before.height - measured.height)).toBeLessThanOrEqual(1)
+      expect(before.width).toBe(measured.width)
+    },
+  )
 
   it('stops auto-scroll, which the switch can turn on under', async () => {
     savePrefs({ vertical: false })
@@ -681,54 +705,80 @@ describe('Reader of a vertical book, with its settings and tools', () => {
     await expect.element(bar).not.toBeInTheDocument()
   })
 
-  it.each([PHONE, DESKTOP])('highlights a whole line picked with the mouse, the toolbar within %o', async (size) => {
-    await page.viewport(size.width, size.height)
-    account.getBookHighlights.mockResolvedValue({ state: 'ready', highlights: [] })
-    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [], pageColor: 'auto' })
-    await mountReader({ signedIn: true })
-    /** Every line of a paragraph, from the top of the screen to its foot. */
-    const line = paragraph('一頁の2番')
-    document.getSelection()?.selectAllChildren(line)
-    const toolbar = page.getByTestId('selection-toolbar')
-    await expect.element(toolbar).toBeInTheDocument()
-    const box = toolbar.element().getBoundingClientRect()
-    expect(box.top).toBeGreaterThanOrEqual(0)
-    expect(box.bottom).toBeLessThanOrEqual(size.height)
-    expect(box.left).toBeGreaterThanOrEqual(0)
-    expect(box.right).toBeLessThanOrEqual(size.width)
-    const last = linesOf(line).at(-1)
-    if (!last) throw new Error('No lines')
-    if (size === DESKTOP) {
-      /** Placed by the widest it can be, which its own labels may not fill. */
-      const { style } = toolbar.element() as HTMLElement
-      const centre = Number.parseFloat(style.left) + Number.parseFloat(style.maxWidth) / 2
-      expect(Math.abs(centre - (last.left + last.width / 2))).toBeLessThan(2)
-    }
+  it.each([PHONE, DESKTOP])(
+    'highlights a whole paragraph dragged over with the mouse, the toolbar within %o',
+    async (size) => {
+      await page.viewport(size.width, size.height)
+      account.getBookHighlights.mockResolvedValue({ state: 'ready', highlights: [] })
+      account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [], pageColor: 'auto' })
+      await mountReader({ signedIn: true })
+      /** Dragged from the paragraph's first character, at its top right, to its last, at the end of its last line. */
+      /** Whole on the first screen, and on a desktop far enough in for the toolbar to be centred on its last line. */
+      const opening = size === PHONE ? '一頁の1番。' : '一頁の2番。'
+      const line = paragraph(opening)
+      const whole = line.getBoundingClientRect()
+      const lineEnd = linesOf(line).at(-1)
+      if (!lineEnd) throw new Error('No lines')
+      await userEvent.dragAndDrop(line, line, {
+        sourcePosition: { x: whole.width - 10, y: 2 },
+        targetPosition: { x: lineEnd.left - whole.left + lineEnd.width / 2, y: lineEnd.bottom - whole.top - 2 },
+      })
+      const toolbar = page.getByTestId('selection-toolbar')
+      await expect.element(toolbar).toBeInTheDocument()
+      const box = toolbar.element().getBoundingClientRect()
+      expect(box.top).toBeGreaterThanOrEqual(0)
+      expect(box.bottom).toBeLessThanOrEqual(size.height)
+      expect(box.left).toBeGreaterThanOrEqual(0)
+      expect(box.right).toBeLessThanOrEqual(size.width)
+      const last = linesOf(line).at(-1)
+      if (!last) throw new Error('No lines')
+      if (size === DESKTOP) {
+        /** Placed by the widest it can be, which its own labels may not fill. */
+        const { style } = toolbar.element() as HTMLElement
+        const centre = Number.parseFloat(style.left) + Number.parseFloat(style.maxWidth) / 2
+        expect(Math.abs(centre - (last.left + last.width / 2))).toBeLessThan(2)
+      }
 
-    const sent: unknown[] = []
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      if (String(input) === '/account/highlights/new') sent.push(JSON.parse(String(init?.body)))
-      return Response.json({}, { status: 500 })
-    })
-    await toolbar.getByRole('button', { name: 'Highlight', exact: true }).click()
-    await vi.waitFor(() => expect(sent).toHaveLength(1))
-    expect(sent[0], 'its words, without the readings').toMatchObject({
-      text: expect.stringMatching(/^一頁の2番。吾輩は猫である。.*記憶している。$/),
-    })
-  })
+      const sent: unknown[] = []
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        if (String(input) === '/account/highlights/new') sent.push(JSON.parse(String(init?.body)))
+        return Response.json({}, { status: 500 })
+      })
+      await toolbar.getByRole('button', { name: 'Highlight', exact: true }).click()
+      await vi.waitFor(() => expect(sent).toHaveLength(1))
+      expect(sent[0], 'its words, without the readings').toMatchObject({
+        text: expect.stringMatching(new RegExp(`^${opening}吾輩は猫である。.*記憶している。$`)),
+      })
+    },
+  )
 
-  it('speed reads from the first word on the screen, and goes back to the screen of the last', async () => {
+  it('speed reads from the first word on the screen, and shows the screen of the last word on close', async () => {
     await mountReader()
     for (let i = 0; i < 2; i++) await userEvent.keyboard('{PageDown}')
     await vi.waitFor(() => expect(shownIndex()).toBe(2))
+    const first = [...textRoot().querySelectorAll('p')].find(shows)?.textContent ?? ''
     await settings.click()
-    await page.getByRole('button', { name: 'Speed read' }).click()
+    /** It opens playing. Its timer is held until it is paused, so a slow machine still pauses on the first word. */
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    ;(page.getByRole('button', { name: 'Speed read' }).element() as HTMLButtonElement).click()
     const reader = page.getByRole('dialog', { name: 'Speed reading' })
     await expect.element(reader).toBeVisible()
+    await userEvent.keyboard(' ')
+    await expect.element(reader.getByRole('button', { name: 'Pause' })).toHaveAttribute('aria-pressed', 'true')
+    vi.useRealTimers()
     expect(getComputedStyle(reader.element()).writingMode).toBe('horizontal-tb')
+    const word = page.getByTestId('reader-speed-word').element().textContent ?? ''
+    expect(word).not.toBe('')
+    expect(first).toContain(word)
+
+    for (let i = 0; i < 60; i++) await userEvent.keyboard('{ArrowRight}')
     await userEvent.keyboard('{Escape}')
     await expect.element(reader).not.toBeInTheDocument()
-    expect(shownIndex()).toBe(2)
+    await vi.waitFor(() => expect(shownIndex()).toBeGreaterThan(2))
+    expect(aligned()).toBe(true)
   })
 
   it('shows its reading ruler upright, also under forced colours, and has no accessibility problems there', async () => {

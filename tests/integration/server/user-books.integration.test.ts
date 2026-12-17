@@ -193,6 +193,18 @@ describe('importing', () => {
     expect((await listBooks(db(), user.id))[0]?.details).toMatchObject({ series: 'The Expanse', seriesNumber: 2 })
   })
 
+  it('counts a Japanese article’s words as its pages’ are counted, without its readings', async () => {
+    const user = await newUser('reader')
+    const meta = { ...META, language: 'ja', chapterCount: 1 }
+    const start = await startImport(db(), user.id, meta, new Date(), DEFAULT_LIMITS, { url: 'https://a.test/post' })
+    if (!start.ok) throw new Error('could not start')
+    const page = `<p><ruby>漢字<rt data-highlight-skip>かんじ</rt></ruby>を読む。${'吾輩は猫である。'.repeat(100)}</p>`
+    await storeChapter(db(), user.id, start.id, 0, { title: '記事', pages: [page, page] }, DEFAULT_LIMITS)
+    expect(await finishImport(db(), user.id, start.id, null)).toBe('ok')
+    expect((await listArticles(db(), user.id)).map((article) => article.words)).toEqual([2 * countWords(page)])
+    expect(countWords(page)).toBe(353)
+  })
+
   it('stores the page progression and text direction a start carries, and nulls when it carries none', async () => {
     const user = await newUser('reader')
     const directed = await started(user.id, { ...META, pageProgression: 'rtl', textDirection: 'rtl' })

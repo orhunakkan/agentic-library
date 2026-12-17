@@ -1,6 +1,6 @@
 import { type HTMLElement, parse } from 'node-html-parser'
 import { describe, expect, it } from 'vitest'
-import type { Run } from '~/shared/import/blocks'
+import { checkChapterUpload, type Run } from '~/shared/import/blocks'
 import {
   type HtmlItem,
   noteParagraphs,
@@ -554,6 +554,26 @@ describe('walkHtml: furigana', () => {
       { text: '一', ruby: 'いち' },
       { text: 'と二、三' },
     ])
+  })
+
+  it('gives a long paragraph with a reading on every word as many runs as the server takes', () => {
+    const words = 10_000
+    const long = runs('<ruby>漢<rt>かん</rt></ruby>の<br/>'.repeat(words))
+    expect(long).toHaveLength(words * 3 - 1)
+    const block = { type: 'paragraph', runs: long }
+    expect(checkChapterUpload({ title: 'x', blocks: [block] }).blocks).toEqual([block])
+  })
+
+  it('reads parts whose end tags are left out, as HTML allows', () => {
+    const pairs = [{ text: '漢', ruby: 'かん' }, { text: '字', ruby: 'じ' }, { text: 'の本' }]
+    for (const html of [
+      '<ruby>漢<rt>かん<rb>字<rt>じ</ruby>の本',
+      '<ruby><rb>漢<rb>字<rt>かん<rt>じ</ruby>の本',
+      '<ruby>漢<rp>(<rt>かん<rp>)</rp>字<rp>(<rt>じ<rp>)</ruby>の本',
+      '<RUBY>漢<RT>かん</RT>字<RT>じ</RUBY>の本',
+    ])
+      expect(runs(html), html).toEqual(pairs)
+    expect(blocks('<p><ruby>漢<rt>かん</ruby></p><p>次。</p>')).toHaveLength(2)
   })
 
   it('drops a reading with no base, and <rt> and <rp> outside a ruby', () => {

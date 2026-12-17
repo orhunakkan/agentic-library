@@ -127,7 +127,8 @@ const RUN_TEXT_MAX = 50_000
 /** The longest reading a run can have over its text. */
 export const RUBY_MAX = 100
 const CODE_TEXT_MAX = 200_000
-const RUNS_MAX = 5_000
+/** Furigana on every word makes two runs of each, and a chapter can be one paragraph. A request's size caps it sooner. */
+const RUNS_MAX = 50_000
 const ITEMS_MAX = 5_000
 const PARAGRAPHS_MAX = 1_000
 const ROWS_MAX = 2_000

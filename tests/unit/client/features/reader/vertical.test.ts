@@ -49,6 +49,11 @@ describe('uprightNumbers', () => {
     )
   })
 
+  it('takes a note’s marker apart from the number before it', () => {
+    const marker = (text: string) => `<sup class="note-ref"><button type="button" data-note="1">${text}</button></sup>`
+    expect(uprightNumbers(`<p>昭和20${marker('3')}年</p>`)).toBe(`<p>昭和${up('20')}${marker(up('3'))}年</p>`)
+  })
+
   it('never changes the text', () => {
     const html = '<h3>第1部</h3><p>A &lt; 12 &amp; 7!? <em>3</em>つ、<a data-chapter="1">4</a>5</p>'
     expect(parse(uprightNumbers(html)).text).toBe(parse(html).text)

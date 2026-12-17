@@ -246,7 +246,14 @@ export function Reader({
     })
   }, [])
   const pageRoot = roots.get(view.canonicalPath) ?? null
-  const spread = useSpread(readingArea, prefs, ownFont, { vertical, progression, pageRoot, turn, reduce })
+  const spread = useSpread(readingArea, prefs, ownFont, {
+    path: view.canonicalPath,
+    vertical,
+    progression,
+    pageRoot,
+    turn,
+    reduce,
+  })
   const rootOf = useCallback(
     (node: Node): PageRoot | null => {
       for (const [path, el] of roots) if (viewFor(path) && el.contains(node)) return { el, path }
@@ -805,7 +812,11 @@ export function Reader({
   }))
   const leftScroll = useRef(false)
   const updatePrefs = (patch: Partial<typeof prefs>) => {
-    if (view.book.vertical && patch.vertical !== undefined) spread.noteInView()
+    if (view.book.vertical && patch.vertical !== undefined) {
+      const path = (scrollMode && column.current?.pageAtLine()) || view.canonicalPath
+      const el = roots.get(path)
+      if (el) spread.carryPlace({ el, path })
+    }
     if ((patch.layout === 'pages' || (view.book.vertical && patch.vertical)) && scrollMode) {
       const href = column.current?.pageAtLine()
       if (href && href !== view.canonicalPath) void router.navigate({ href, replace: true })
@@ -1888,8 +1899,8 @@ const spreadOf = (shown: ShownSpreads, range: Range) =>
  * - `revealRange`, which brings a passage into view (see RevealRange);
  * - `more`, whether there are spreads before and after the one shown, for the side arrows on a book's first or last
  *   page;
- * - `noteInView`, which notes the first text in view before vertical text is turned on or off, as that draws the page
- *   again and a re-layout returns to the text noted.
+ * - `carryPlace`, which keeps the first text in view of a page that is about to be drawn again, as when vertical text is
+ *   turned on or off, for the page to come back to, also from or to the scrolling layout.
  *
  * A page reached by turning back opens at its last spread, and any other at its first. After each move it notes the
  * first text in the spread, and after any re-layout (the window, the type, the rail or a panel) shows the spread
@@ -1902,12 +1913,15 @@ function useSpread(
   prefs: ReaderPrefs,
   ownFont: OwnFontView,
   {
+    path,
     vertical,
     progression,
     pageRoot,
     turn,
     reduce,
   }: {
+    /** The address of the page, whose root is `pageRoot`. */
+    path: string
     vertical: boolean
     progression: SpreadWay['progression']
     pageRoot: HTMLElement | null
@@ -1951,18 +1965,26 @@ function useSpread(
    * Notes the first text wholly below the free band's top, while no spread says where the reader is. A line the bars cover
    * in part doesn't count: it can end the spread before, where the page would then go back a spread each time.
    */
-  const noteInView = useCallback(() => {
-    const root = rootRef.current
+  const noteInView = useCallback((root: HTMLElement | null) => {
     if (layoutRef.current || !root?.isConnected) return
     const top = bandTop()
     anchor.current = firstTextReached(root, (box) => box.top >= top - 1)
   }, [])
+  /** A place to come back to on the page of this address, whatever article it is then drawn in. */
+  const carried = useRef<{ path: string; offset: number } | null>(null)
+  const carryPlace = useCallback(
+    (from: PageRoot) => {
+      noteInView(from.el)
+      carried.current = anchor.current === null ? null : { path: from.path, offset: anchor.current }
+    },
+    [noteInView],
+  )
   useLayoutEffect(() => {
     const area = readingArea.current
     const apply = (next: SpreadLayout | null) => {
       const current = layoutRef.current
       if (current?.axis === next?.axis && current?.column === next?.column && current?.height === next?.height) return
-      noteInView()
+      noteInView(rootRef.current)
       layoutRef.current = next
       setLayout(next)
     }
@@ -2021,7 +2043,12 @@ function useSpread(
     const article = root.closest('#reader-content')
     laidOut.current = { article, spreads: flow !== null }
     setLaidRoot(root)
-    const samePage = before !== null && article === before.article
+    const place = carried.current?.path === path ? carried.current : null
+    if (place) {
+      anchor.current = place.offset
+      carried.current = null
+    }
+    const samePage = place !== null || (before !== null && article === before.article)
     if (!flow) {
       shown.current = null
       setMore(NO_MORE)
@@ -2077,7 +2104,7 @@ function useSpread(
       flow.removeEventListener('scroll', onScroll)
       if (shown.current === spreads) shown.current = null
     }
-  }, [pageRoot, layout, progression, show, note, relayout])
+  }, [path, pageRoot, layout, progression, show, note, relayout])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs whenever the type's settings change.
   useLayoutEffect(() => {
@@ -2119,7 +2146,7 @@ function useSpread(
   /** The page-text offset of the first text in the spread shown, or null while no spreads show. */
   const firstShown = useCallback(() => (shown.current ? anchor.current : null), [])
 
-  return { layout, root: laidRoot, move, revealRange, more, firstShown, noteInView }
+  return { layout, root: laidRoot, move, revealRange, more, firstShown, carryPlace }
 }
 
 const NO_MORE = { prev: false, next: false }

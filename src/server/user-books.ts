@@ -2,7 +2,6 @@ import '@tanstack/react-start/server-only'
 import { type ArticleSummaryState, isMailArticle, MAIL_ARTICLE_PREFIX } from '../shared/articles/contract.ts'
 import { privateBookHref, privateBookSlug } from '../shared/content/book-slug.ts'
 import type { TextDirection } from '../shared/content/direction.ts'
-import { withoutReadings } from '../shared/content/html-text.ts'
 import { chapterPageHref } from '../shared/content/navigation.ts'
 import type { PrivateCoverMeta } from '../shared/content/private-book.ts'
 import type { ChapterBook } from '../shared/content/schema.ts'
@@ -204,15 +203,6 @@ export async function storeChapter(
 /** `exists` names the article already saved from the same address, when this upload of it was refused. */
 export type FinishResult = 'ok' | 'missing' | 'incomplete' | { exists: string }
 
-function wordsInPages(pages: readonly string[]): number {
-  return pages.reduce((n, page) => {
-    const text = withoutReadings(page)
-      .replace(/<[^>]*>/g, ' ')
-      .trim()
-    return n + (text ? text.split(/\s+/).length : 0)
-  }, 0)
-}
-
 export interface FinishOptions {
   /** Added to what an article's audit event says, such as the way it was saved. */
   detail?: object
@@ -265,7 +255,7 @@ export async function finishImport(
     }
     if (book.article_url !== null) {
       const chapters = await tx<{ pages: string[] }[]>`select pages from user_book_chapters where book_id = ${bookId}`
-      const words = wordsInPages(chapters.flatMap((c) => c.pages))
+      const words = chapters.flatMap((c) => c.pages).reduce((total, page) => total + countWords(page), 0)
       /** With the reader's setting on, the article waits for its summary, which the caller then schedules. */
       await tx`
         update user_books

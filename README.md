@@ -125,7 +125,7 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   correct its language and text direction. Japanese, Chinese and Korean books whose pages turn right to left are set in
   vertical lines, a screen at a time, with furigana beside their words; choose “Vertical, right to left” or “Left to right”
   on a book's page to change that, or turn off “Vertical text” in the reading settings on one device. A Japanese book
-  imported before this release must be imported again to separate its furigana from its text. An e-ink display setting for Boox and other e-ink tablets
+  imported before this release must be imported again to separate its furigana from its text, and to match narration imported since. An e-ink display setting for Boox and other e-ink tablets
   draws the reader black on white, with no animation and larger buttons, and stays on that device. With an account,
   your theme (with its colours), font, line spacing and column width follow you to every device; your own font, the text
   weight, letter and word spacing, the margins and the vertical text switch stay on the one you set them on.
