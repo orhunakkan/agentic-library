@@ -3,7 +3,7 @@ import { requestIp } from '../auth.ts'
 import { signedInEndpoints } from '../signed-in.ts'
 import { type AskOptions, type AskRefusal, MAX_BODY_BYTES, prepareAsk, preparedResponse } from './ask.ts'
 import { justHeard } from './heard.ts'
-import { parseListeningAsk } from './input.ts'
+import { askedAloud, parseListeningAsk } from './input.ts'
 import { listeningPlace } from './listening.ts'
 
 const asks = signedInEndpoints<AskRefusal | 'too_early' | 'no_text'>({ maxBytes: MAX_BODY_BYTES })
@@ -39,7 +39,7 @@ export const handleListeningAsk = (request: Request, audiobookId: string, option
         pageIndex,
         heard: { where, basis },
         ip: requestIp(request),
-        detail: asked.spoken ? { spoken: true } : {},
+        detail: askedAloud(asked),
       })
       return preparedResponse(request, prepared, options)
     },

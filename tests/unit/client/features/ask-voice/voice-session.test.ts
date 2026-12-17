@@ -1,8 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 import { citationMarker as cite } from '~/client/features/ask/answer-format'
-import type { ListenHandlers, Mode, Recognition } from '~/client/features/ask-voice/recognition'
+import {
+  CONVERSATION_SILENCE_MS,
+  type ListenHandlers,
+  type Mode,
+  type Recognition,
+} from '~/client/features/ask-voice/recognition'
 import { ELEVENLABS_SEEN_KEY, ONLINE_KEY, SPEAK_KEY } from '~/client/features/ask-voice/voice-prefs'
-import { createVoiceSession } from '~/client/features/ask-voice/voice-session'
+import { createVoiceSession, type VoiceState } from '~/client/features/ask-voice/voice-session'
+import { MAX_QUESTIONS } from '~/client/features/ask-voice/voice-turn'
 import type { Aside, AsideHandlers } from '~/client/features/read-aloud/aside'
 import { memoryStorage } from '../../../../fixtures/cache-storage'
 
@@ -14,6 +20,7 @@ function fakeRecognition(options: { mode?: Mode; online?: boolean; install?: Pro
   const listens: {
     lang: string
     local: boolean
+    giveUpAfterMs: number | undefined
     handlers: ListenHandlers
     stop: ReturnType<typeof vi.fn>
     abort: ReturnType<typeof vi.fn>
@@ -22,8 +29,8 @@ function fakeRecognition(options: { mode?: Mode; online?: boolean; install?: Pro
     mode: vi.fn(async () => options.mode ?? 'local'),
     online: vi.fn(async () => options.online ?? true),
     install: vi.fn(() => options.install ?? Promise.resolve(true)),
-    listen: (lang, { local, ...handlers }) => {
-      const entry = { lang, local, handlers, stop: vi.fn(), abort: vi.fn() }
+    listen: (lang, { local, giveUpAfterMs, ...handlers }) => {
+      const entry = { lang, local, giveUpAfterMs, handlers, stop: vi.fn(), abort: vi.fn() }
       listens.push(entry)
       return { stop: entry.stop, abort: entry.abort }
     },
@@ -34,9 +41,17 @@ function fakeRecognition(options: { mode?: Mode; online?: boolean; install?: Pro
 function fakeAside(options: { skippedCloud?: boolean } = {}) {
   const said: string[][] = []
   let handlers: AsideHandlers | null = null
+  const book = { playing: false }
   const aside: Aside = {
     voiceFor: vi.fn(async () => ({ voice: null, skippedCloud: options.skippedCloud ?? false })),
-    hush: vi.fn(() => () => false),
+    hush: vi.fn(() => {
+      const wasPlaying = book.playing
+      book.playing = false
+      return () => {
+        book.playing = wasPlaying
+        return wasPlaying
+      }
+    }),
     say: vi.fn((utterances, _book, h) => {
       said.push([...utterances])
       handlers = h
@@ -49,18 +64,36 @@ function fakeAside(options: { skippedCloud?: boolean } = {}) {
   return {
     aside,
     said,
+    /** The book behind the aside, which a hush pauses and its answer plays on. */
+    book,
     idle: () => handlers?.onIdle(),
     failed: () => handlers?.onFailed(),
     interrupted: () => handlers?.onInterrupted(),
   }
 }
 
-function setup(options: Parameters<typeof fakeRecognition>[0] & { skippedCloud?: boolean; none?: boolean } = {}) {
+/** The tone, which each play waits on when `held`, until `finish`. */
+function fakeCue(held: boolean) {
+  const tones: (() => void)[] = []
+  const cue = {
+    play: vi.fn(() => (held ? new Promise<void>((resolve) => tones.push(resolve)) : Promise.resolve())),
+    close: vi.fn(),
+  }
+  return { make: vi.fn(() => cue), cue, finish: () => tones.shift()?.() }
+}
+
+function setup(
+  options: Parameters<typeof fakeRecognition>[0] & { skippedCloud?: boolean; none?: boolean; holdTone?: boolean } = {},
+) {
   const recognizer = fakeRecognition(options)
   const speech = fakeAside(options)
   const storage = memoryStorage()
   const send = vi.fn()
   const stopAnswer = vi.fn()
+  const tone = fakeCue(options.holdTone ?? false)
+  const sleep = vi.fn()
+  const keepAwake = vi.fn(() => sleep)
+  const states: VoiceState[] = []
   let busy = false
   const session = createVoiceSession({
     recognition: options.none ? null : recognizer.recognition,
@@ -69,7 +102,9 @@ function setup(options: Parameters<typeof fakeRecognition>[0] & { skippedCloud?:
     send,
     stopAnswer,
     busy: () => busy,
-    onState: () => {},
+    cue: tone.make,
+    keepAwake,
+    onState: (state) => states.push(state),
   })
   session.setBook('en-GB', false)
   return {
@@ -79,6 +114,10 @@ function setup(options: Parameters<typeof fakeRecognition>[0] & { skippedCloud?:
     storage,
     send,
     stopAnswer,
+    tone,
+    /** Whether the screen is kept on. */
+    awake: () => keepAwake.mock.calls.length > sleep.mock.calls.length,
+    states,
     setBusy: (b: boolean) => {
       busy = b
     },
@@ -100,7 +139,7 @@ describe('asking by voice', () => {
     t.recognizer.last()?.handlers.onInterim('Who is')
     expect(t.session.state().turn.heard).toBe('Who is')
     t.recognizer.last()?.handlers.onFinal('Who is Mr Darcy?')
-    expect(t.send).toHaveBeenCalledWith('Who is Mr Darcy?')
+    expect(t.send).toHaveBeenCalledWith('Who is Mr Darcy?', false)
     expect(t.phase()).toBe('sending')
   })
 
@@ -300,6 +339,8 @@ describe('hearing the answer', () => {
       send: () => {},
       stopAnswer: () => {},
       busy: () => false,
+      cue: fakeCue(false).make,
+      keepAwake: () => () => {},
       onState: () => {},
     })
     expect(session.state().speak).toBe(false)
@@ -430,5 +471,315 @@ describe('Listen', () => {
     t.session.listen(5, 'Five.')
     expect(t.session.state().turn).toMatchObject({ phase: 'speaking', listen: 5 })
     expect(t.speech.said).toEqual([['One.'], ['Five.']])
+  })
+})
+
+describe('a conversation', () => {
+  /** A conversation that listens for its first question, with a book that was playing unless told otherwise. */
+  const talking = async (options: Parameters<typeof setup>[0] & { playing?: boolean } = {}) => {
+    const t = setup(options)
+    t.speech.book.playing = options.playing ?? true
+    t.session.converse()
+    await flush()
+    return t
+  }
+  type Talk = Awaited<ReturnType<typeof talking>>
+  const ask = (t: Talk, question = 'Why?') => t.recognizer.last()?.handlers.onFinal(question)
+  /** Answers the question asked last, and says all of it. */
+  const answer = async (t: Talk, text = ANSWER) => {
+    t.session.answer(null, 'done', text)
+    t.speech.idle()
+    await flush()
+  }
+  const ended = (t: Talk) => t.session.state().ended
+
+  it('asks two questions with one press, and carries the book on when it falls silent', async () => {
+    const t = await talking()
+    expect(t.phase()).toBe('listening')
+    expect(t.speech.book.playing).toBe(false)
+    expect(t.recognizer.last()).toMatchObject({ local: true, giveUpAfterMs: CONVERSATION_SILENCE_MS })
+    ask(t, 'Who is he?')
+    expect(t.send).toHaveBeenLastCalledWith('Who is he?', true)
+    await answer(t)
+    expect(t.recognizer.listens).toHaveLength(2)
+    ask(t, 'And she?')
+    expect(t.send).toHaveBeenLastCalledWith('And she?', true)
+    await answer(t)
+    expect(t.recognizer.listens).toHaveLength(3)
+    expect(t.tone.cue.play).toHaveBeenCalledTimes(3)
+    expect(ended(t)).toBeNull()
+    t.recognizer.last()?.handlers.onError('no-speech')
+    expect(t.phase()).toBe('idle')
+    expect(t.speech.book.playing).toBe(true)
+    expect(ended(t)).toBe('carried-on')
+  })
+
+  it('says only that it ended when no book was playing', async () => {
+    const t = await talking({ playing: false })
+    t.recognizer.last()?.handlers.onError('no-speech')
+    expect(t.speech.book.playing).toBe(false)
+    expect(ended(t)).toBe('ended')
+  })
+
+  it('leaves the book paused after an error, which says why itself', async () => {
+    const t = await talking()
+    t.recognizer.last()?.handlers.onError('network')
+    expect(t.session.state()).toMatchObject({ ended: null, turn: { phase: 'error', error: 'network', talking: false } })
+    expect(t.speech.book.playing).toBe(false)
+    const u = await talking()
+    ask(u)
+    u.session.answer(null, 'failed', null)
+    expect(u.session.state()).toMatchObject({ ended: null, turn: { phase: 'idle' } })
+    expect(u.speech.book.playing).toBe(false)
+  })
+
+  it('a browser that takes the microphone away ends it', async () => {
+    const t = await talking()
+    t.recognizer.last()?.handlers.onAborted?.()
+    expect(t.phase()).toBe('idle')
+    expect(ended(t)).toBe('ended')
+    expect(t.speech.book.playing).toBe(false)
+  })
+
+  it('a single question the browser aborts goes back to idle too', async () => {
+    const t = setup()
+    t.session.press()
+    await flush()
+    t.recognizer.last()?.handlers.onAborted?.()
+    expect(t.phase()).toBe('idle')
+    expect(ended(t)).toBeNull()
+  })
+
+  it('speaks its answers with Read answers aloud off', async () => {
+    const t = setup()
+    t.session.setSpeak(false)
+    t.session.converse()
+    await flush()
+    ask(t)
+    t.session.answer(ANSWER, 'done', null)
+    expect(t.speech.said).toEqual([['It is his rank.', 'He says so.']])
+  })
+
+  it('reads an answer under way to its end when the page is hidden, whatever Read answers aloud says', async () => {
+    const t = setup()
+    t.session.setSpeak(false)
+    t.session.converse()
+    await flush()
+    ask(t)
+    t.session.end('hidden')
+    expect(t.session.state()).toMatchObject({ ended: 'ended', turn: { phase: 'sending', talking: false } })
+    expect(t.awake()).toBe(false)
+    await answer(t)
+    expect(t.speech.said).toEqual([['It is his rank.', 'He says so.', 'And more']])
+    expect(t.recognizer.listens).toHaveLength(1)
+    expect(t.phase()).toBe('idle')
+  })
+
+  it('never opens the microphone when it ends during the tone', async () => {
+    const t = await talking({ holdTone: true })
+    expect(t.session.state().turn).toMatchObject({ phase: 'listening', talking: true })
+    expect(t.recognizer.listens).toEqual([])
+    t.session.end('reader')
+    t.tone.finish()
+    await flush()
+    expect(t.recognizer.listens).toEqual([])
+    expect(t.speech.book.playing).toBe(true)
+  })
+
+  it('a press during the tone, with nothing to stop yet, ends it as silence does', async () => {
+    const t = await talking({ holdTone: true })
+    t.session.press()
+    expect(t.phase()).toBe('idle')
+    expect(ended(t)).toBe('carried-on')
+    t.tone.finish()
+    await flush()
+    expect(t.recognizer.listens).toEqual([])
+  })
+
+  it('an opening left over from the conversation before doesn’t open a second microphone', async () => {
+    const t = await talking({ holdTone: true })
+    t.session.end('reader')
+    t.session.converse()
+    t.tone.finish()
+    await flush()
+    expect(t.recognizer.listens).toEqual([])
+    t.tone.finish()
+    await flush()
+    expect(t.recognizer.listens).toHaveLength(1)
+  })
+
+  it('interrupts an answer by a press, and listens again', async () => {
+    const t = await talking()
+    ask(t)
+    t.session.answer(ANSWER, 'done', null)
+    t.session.press()
+    await flush()
+    expect(t.stopAnswer).toHaveBeenCalledOnce()
+    expect(t.speech.aside.stop).toHaveBeenCalled()
+    expect(t.session.state().turn).toMatchObject({ phase: 'listening', talking: true })
+    expect(t.recognizer.listens).toHaveLength(2)
+    t.session.end('reader')
+    expect(t.speech.book.playing).toBe(true)
+  })
+
+  it('carries on what the first press paused, also after consent and a download', async () => {
+    const online = await talking({ mode: 'online' })
+    online.session.consent()
+    await flush()
+    expect(online.recognizer.last()?.local).toBe(false)
+    online.session.end('reader')
+    expect(online.speech.book.playing).toBe(true)
+    const loaded = await talking({ mode: 'downloadable' })
+    loaded.session.download()
+    await flush()
+    expect(loaded.phase()).toBe('listening')
+    loaded.session.end('reader')
+    expect(ended(loaded)).toBe('carried-on')
+  })
+
+  it('hears nothing before the reader agrees to online recognition, and ends when they take it back', async () => {
+    const t = await talking({ mode: 'online' })
+    expect(t.phase()).toBe('consent')
+    expect(t.recognizer.listens).toEqual([])
+    t.session.consent()
+    await flush()
+    t.session.setConsented(false)
+    expect(t.phase()).toBe('idle')
+    expect(t.recognizer.last()?.abort).toHaveBeenCalled()
+    const local = await talking()
+    local.session.setConsented(false)
+    expect(local.phase()).toBe('listening')
+  })
+
+  it('keeps the screen on and the tone ready only while it lasts', async () => {
+    const t = await talking()
+    expect(t.tone.make).toHaveBeenCalledOnce()
+    expect(t.awake()).toBe(true)
+    expect(t.tone.cue.close).not.toHaveBeenCalled()
+    t.session.end('reader')
+    expect(t.awake()).toBe(false)
+    expect(t.tone.cue.close).toHaveBeenCalledOnce()
+    const asked = await talking({ mode: 'online' })
+    asked.session.decline()
+    expect(asked.awake()).toBe(false)
+    expect(asked.tone.cue.close).toHaveBeenCalledOnce()
+  })
+
+  it('goes on after Stop speaking, and after the panel’s Stop', async () => {
+    const t = await talking()
+    ask(t)
+    t.session.answer(ANSWER, 'done', null)
+    t.session.stopSpeaking()
+    t.session.answer(null, 'stopped', ANSWER)
+    await flush()
+    expect(t.recognizer.listens).toHaveLength(2)
+    ask(t)
+    t.session.answer(ANSWER, 'done', null)
+    t.session.answer(null, 'stopped', ANSWER)
+    await flush()
+    expect(t.recognizer.listens).toHaveLength(3)
+    expect(t.session.state().turn.talking).toBe(true)
+  })
+
+  it('stops after 20 questions and says so', async () => {
+    const t = await talking()
+    for (let n = 0; n < MAX_QUESTIONS; n++) {
+      expect(t.recognizer.listens).toHaveLength(n + 1)
+      ask(t)
+      await answer(t)
+    }
+    expect(t.recognizer.listens).toHaveLength(MAX_QUESTIONS)
+    expect(ended(t)).toBe('limit')
+    expect(t.speech.book.playing).toBe(true)
+    expect(t.awake()).toBe(false)
+  })
+
+  it('ends when another question was asked, by a prompt or a suggestion, and not by its own', async () => {
+    const t = await talking()
+    ask(t)
+    t.session.answer('', 'done', null)
+    expect(t.session.state().turn.talking).toBe(true)
+    await answer(t)
+    t.session.answer('', 'done', null)
+    expect(t.phase()).toBe('idle')
+    expect(t.recognizer.last()?.abort).toHaveBeenCalled()
+    expect(t.speech.book.playing).toBe(false)
+    expect(t.session.state().ended).toBeNull()
+  })
+
+  it('forgets how the last one ended at the next press, question, Listen or reset', async () => {
+    const over = async () => {
+      const t = await talking()
+      t.session.end('reader')
+      expect(ended(t)).toBe('carried-on')
+      return t
+    }
+    for (const next of [
+      (t: Talk) => t.session.press(),
+      (t: Talk) => t.session.converse(),
+      (t: Talk) => t.session.typedSend(),
+      (t: Talk) => t.session.answer('', 'done', null),
+      (t: Talk) => t.session.listen(0, 'One.'),
+      (t: Talk) => t.session.reset(),
+    ]) {
+      const t = await over()
+      next(t)
+      expect(ended(t)).toBeNull()
+    }
+  })
+
+  it('doesn’t start once the panel has closed, when the browser answers late what it recognises', async () => {
+    const t = setup()
+    t.speech.book.playing = true
+    t.session.converse()
+    t.session.reset()
+    await flush()
+    expect(t.phase()).toBe('idle')
+    expect(t.recognizer.listens).toEqual([])
+    expect(t.tone.cue.close).toHaveBeenCalledOnce()
+    expect(t.awake()).toBe(false)
+  })
+
+  it('starts once for two quick presses, remembering the book the first one paused', async () => {
+    const t = setup()
+    t.speech.book.playing = true
+    t.session.converse()
+    t.session.converse()
+    await flush()
+    expect(t.tone.make).toHaveBeenCalledOnce()
+    expect(t.recognizer.listens).toHaveLength(1)
+    t.session.end('reader')
+    expect(t.speech.book.playing).toBe(true)
+  })
+
+  it('a microphone press before the browser has answered asks a single question instead', async () => {
+    const t = setup()
+    t.session.converse()
+    t.session.press()
+    await flush()
+    expect(t.session.state().turn).toMatchObject({ phase: 'listening', talking: false })
+    expect(t.recognizer.listens).toHaveLength(1)
+    expect(t.tone.cue.close).toHaveBeenCalledOnce()
+  })
+
+  it('does nothing where nothing recognises speech, or while a language downloads', async () => {
+    const none = setup({ none: true })
+    none.session.converse()
+    expect(none.speech.aside.hush).not.toHaveBeenCalled()
+    const t = setup({ mode: 'downloadable', install: new Promise(() => {}) })
+    t.session.press()
+    await flush()
+    t.session.download()
+    t.session.converse()
+    await flush()
+    expect(t.session.state().turn).toMatchObject({ phase: 'downloading', talking: false })
+    expect(t.tone.make).not.toHaveBeenCalled()
+  })
+
+  it('leaves the book paused, and no microphone open, where nothing recognises the language', async () => {
+    const t = await talking({ mode: 'none' })
+    expect(t.session.state().turn).toMatchObject({ phase: 'error', error: 'unsupported', talking: false })
+    expect(t.awake()).toBe(false)
+    expect(t.tone.cue.close).toHaveBeenCalledOnce()
   })
 })

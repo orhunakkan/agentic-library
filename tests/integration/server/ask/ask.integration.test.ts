@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, vi } from
 import { saveEndpoint } from '~/server/ai-endpoint/store'
 import { saveKey } from '~/server/api-keys'
 import { handleAsk, openAskBook } from '~/server/ask/ask'
-import { describePosition, studyScope, TUTOR_PART } from '~/server/ask/context'
+import { CONVERSATION_PART, describePosition, studyScope, TUTOR_PART } from '~/server/ask/context'
 import { askSetup } from '~/server/ask/setup'
 import { createPrompt } from '~/server/ask-prompts/store'
 import { refFor } from '~/server/books/ref'
@@ -416,6 +416,15 @@ describe('Ask with a button’s action', () => {
     expect(JSON.stringify(await raw`select * from audit_events`)).not.toContain('proud')
   })
 
+  it('asks for a short answer to listen to in a conversation, and audits conversation: true', async () => {
+    const { user, cookie } = await reader()
+    const { sent, fetch } = capturing()
+    await events(await ask('pride-and-prejudice', cookie, body({ spoken: true, conversation: true }), fetch))
+    expect(String(sent[0]?.messages.at(-1)?.content)).toContain(CONVERSATION_PART)
+    const [audit] = await askedEvents(user.id)
+    expect(audit).toMatchObject({ spoken: true, conversation: true })
+  })
+
   it('refuses spoken with an action, a saved prompt or the highlights, and any value but true (400)', async () => {
     const { cookie } = await reader()
     const refused = [
@@ -424,6 +433,7 @@ describe('Ask with a button’s action', () => {
       body({ spoken: true, highlights: true }),
       body({ spoken: false }),
       body({ spoken: 'yes' }),
+      body({ conversation: true }),
     ]
     for (const payload of refused) {
       const response = await ask('pride-and-prejudice', cookie, payload)

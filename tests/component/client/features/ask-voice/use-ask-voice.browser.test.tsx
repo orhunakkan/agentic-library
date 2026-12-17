@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { useAsk } from '~/client/features/ask/use-ask'
 import type { RecognitionLike, ResultListLike } from '~/client/features/ask-voice/recognition'
 import { type AskVoiceOptions, useAskVoice } from '~/client/features/ask-voice/use-ask-voice'
 import { ELEVENLABS_SEEN_KEY, ONLINE_KEY, SPEAK_KEY } from '~/client/features/ask-voice/voice-prefs'
+import type { NowPlaying } from '~/client/features/player/now-playing'
 import type { Aside } from '~/client/features/read-aloud/aside'
 import { mountHook } from '../../../../support/client/mount'
 
@@ -12,8 +13,14 @@ type AskState = ReturnType<typeof useAsk>
  * The hook speaks through the player's read-aloud aside, which needs the whole player; here the player is a stand-in
  * that hands over an aside whose calls the tests read.
  */
-const player = vi.hoisted(() => ({ readAloud: { supported: true, aside: null as Aside | null } }))
+const player = vi.hoisted(() => ({
+  readAloud: { supported: true, aside: null as Aside | null },
+  now: { source: null } as NowPlaying,
+}))
 vi.mock('~/client/features/player/PlayerProvider', () => ({ usePlayer: () => player }))
+
+/** The player's state with an audiobook in it, playing or paused: the hook reads only whether it plays. */
+const audiobook = (playing: boolean) => ({ source: 'audiobook', playing }) as NowPlaying
 
 function fakeAside(): Aside {
   return {
@@ -40,6 +47,7 @@ function stubRecognition() {
     continuous = false
     maxAlternatives = 1
     processLocally?: boolean
+    onstart: RecognitionLike['onstart'] = null
     onresult: RecognitionLike['onresult'] = null
     onerror: RecognitionLike['onerror'] = null
     onend: RecognitionLike['onend'] = null
@@ -78,6 +86,7 @@ function askState(patch: Partial<AskState> = {}): AskState {
     refreshSetup: vi.fn(),
     keptIn: 'browser',
     threadId: null,
+    lent: false,
     startNew: vi.fn(),
     openThread: vi.fn(),
     removeThread: vi.fn(),
@@ -103,6 +112,7 @@ function pressEscape(): boolean {
 describe('useAskVoice', () => {
   beforeEach(() => {
     player.readAloud = { supported: true, aside: fakeAside() }
+    player.now = { source: null }
     for (const key of [ONLINE_KEY, SPEAK_KEY, ELEVENLABS_SEEN_KEY]) localStorage.removeItem(key)
   })
 
@@ -141,7 +151,7 @@ describe('useAskVoice', () => {
     await expect.poll(() => hook.current.turn.heard).toBe('what is this')
     recognition?.onend?.()
     await expect.poll(() => hook.current.turn.phase).toBe('sending')
-    expect(send).toHaveBeenCalledExactlyOnceWith('what is this')
+    expect(send).toHaveBeenCalledExactlyOnceWith('what is this', false)
   })
 
   it('sends with the send it was given last', async () => {
@@ -156,7 +166,7 @@ describe('useAskVoice', () => {
     made[0]?.onend?.()
     await expect.poll(() => hook.current.turn.phase).toBe('sending')
     expect(first).not.toHaveBeenCalled()
-    expect(latest).toHaveBeenCalledExactlyOnceWith('who wrote it')
+    expect(latest).toHaveBeenCalledExactlyOnceWith('who wrote it', false)
   })
 
   it('fails the spoken question at once when an answer is still coming', async () => {
@@ -237,5 +247,85 @@ describe('useAskVoice', () => {
     hook.unmount()
     expect(made[0]?.abort).toHaveBeenCalledOnce()
     expect(pressEscape()).toBe(false)
+  })
+
+  describe('in a conversation', () => {
+    const turn = (hook: ReturnType<typeof mountHook<AskVoiceOptions, ReturnType<typeof useAskVoice>>>) =>
+      hook.current.turn
+    /** Mounts the hook and starts a conversation, up to the microphone opening. */
+    const talking = async (patch: Partial<AskVoiceOptions> = {}) => {
+      const made = stubRecognition()
+      const hook = mountHook(useAskVoice, options(patch))
+      hook.current.converse()
+      await expect.poll(() => made.length).toBe(1)
+      expect(turn(hook)).toMatchObject({ phase: 'listening', talking: true })
+      return { made, hook }
+    }
+
+    afterEach(() => vi.restoreAllMocks())
+
+    it('can start where the browser both recognises and speaks', async () => {
+      stubRecognition()
+      const hook = mountHook(useAskVoice, options())
+      await expect.poll(() => hook.current.canConverse).toBe(true)
+      player.readAloud = { ...player.readAloud, supported: false }
+      hook.rerender(options())
+      expect(hook.current.canConverse).toBe(false)
+    })
+
+    it('says that its question is part of a conversation', async () => {
+      const send = vi.fn()
+      const { made } = await talking({ send })
+      made[0]?.onresult?.(heard('who is he'))
+      made[0]?.onend?.()
+      expect(send).toHaveBeenCalledExactlyOnceWith('who is he', true)
+    })
+
+    it('ends on Escape wherever it is, not only while it listens', async () => {
+      const { made, hook } = await talking()
+      made[0]?.onresult?.(heard('who is he'))
+      made[0]?.onend?.()
+      await expect.poll(() => turn(hook).phase).toBe('sending')
+      expect(pressEscape()).toBe(true)
+      await expect.poll(() => turn(hook)).toMatchObject({ phase: 'idle', talking: false })
+      expect(hook.current.ended).toBe('ended')
+      expect(pressEscape()).toBe(false)
+    })
+
+    it('closes the microphone and ends when the page is hidden', async () => {
+      const { made, hook } = await talking()
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+      document.dispatchEvent(new Event('visibilitychange'))
+      await expect.poll(() => turn(hook).talking).toBe(false)
+      expect(made[0]?.abort).toHaveBeenCalledOnce()
+    })
+
+    it('goes on when the page is shown', async () => {
+      const { hook } = await talking()
+      document.dispatchEvent(new Event('visibilitychange'))
+      expect(turn(hook).talking).toBe(true)
+    })
+
+    it('closes the microphone and ends when the book starts to play, not when its own press pauses it', async () => {
+      player.now = audiobook(true)
+      const { made, hook } = await talking()
+      player.now = audiobook(false)
+      hook.rerender(options())
+      expect(turn(hook).talking).toBe(true)
+      player.now = audiobook(true)
+      hook.rerender(options())
+      await expect.poll(() => turn(hook).talking).toBe(false)
+      expect(made[0]?.abort).toHaveBeenCalledOnce()
+    })
+
+    it('ends when the panel closes, and when the player takes the conversation over', async () => {
+      const closed = await talking()
+      closed.hook.rerender(options({ active: false }))
+      await expect.poll(() => turn(closed.hook).talking).toBe(false)
+      const lent = await talking()
+      lent.hook.rerender(options({ ask: askState({ lent: true }) }))
+      await expect.poll(() => turn(lent.hook).talking).toBe(false)
+      expect(lent.made[0]?.abort).toHaveBeenCalledOnce()
+    })
   })
 })

@@ -51,7 +51,7 @@ import {
   SYSTEM_PROMPT,
   studyScope,
 } from './context.ts'
-import { type AskAction, type AskInput, isStudyAction, parseAskInput } from './input.ts'
+import { type AskAction, type AskInput, askedAloud, isStudyAction, parseAskInput } from './input.ts'
 import { openAiEventMapper, openAiInput, openAiUsage } from './openai-stream.ts'
 import { type AskErrorCode, type AskEvent, askErrorCode, encodeEvent, eventMapper, studyEvent } from './stream.ts'
 import { readStudy, type StudyKind, type StudyRead } from './study-format.ts'
@@ -326,6 +326,7 @@ export async function prepareAsk(
     prompt: prompt && { instruction: prompt.instruction },
     studyFormat: target.provider === 'anthropic' ? ('text' as const) : ('json' as const),
     tutor: input.tutor,
+    conversation: input.conversation,
     guide,
     followUp: followUp && { missed: followUp.missed, where: describePosition(text, followUp.pageIndex) },
   }
@@ -404,7 +405,7 @@ export const handleAsk = (request: Request, slug: string, options: AskOptions = 
         input,
         pageIndex,
         ip: requestIp(request),
-        detail: input.spoken ? { spoken: true } : {},
+        detail: askedAloud(input),
       })
       return preparedResponse(request, prepared, options)
     },

@@ -86,6 +86,8 @@ export interface AskRequest {
   action?: AskAction
   prompt?: string
   spoken?: true
+  /** Asked in a spoken conversation, whose answers are kept short to listen to. Only with `spoken`. */
+  conversation?: true
   tutor?: true
   /** The result of the quiz a quiz follows up, on what the reader missed in it. */
   followUp?: string
@@ -119,13 +121,13 @@ export const sendQuestion = (bookSlug: string, request: AskRequest, signal: Abor
 export function sendListeningQuestion(
   audiobookId: string,
   { episode, positionMs }: { episode: string; positionMs: number },
-  { question, history, action, spoken, tutor }: AskRequest,
+  { question, history, action, spoken, conversation, tutor }: AskRequest,
   signal: AbortSignal,
 ): Promise<AskResult> {
   const place = { episode, positionMs: Math.max(0, Math.floor(positionMs)) }
   return postQuestion(
     `/account/books/${encodeURIComponent(audiobookId)}/ask`,
-    { ...place, question, history, action, spoken, tutor },
+    { ...place, question, history, action, spoken, conversation, tutor },
     signal,
   )
 }

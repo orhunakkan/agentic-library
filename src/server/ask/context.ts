@@ -493,6 +493,12 @@ export const TUTOR_PART = `The reader turned on tutor mode for this conversation
 - If they ask for the answer outright, or say they are stuck a second time, give it briefly, then ask one question to check they have it.
 - Keep each turn to a few sentences. Draw every question from the pages you were given, under the same rules as above: nothing after the reader's page.`
 
+/**
+ * Asks for an answer to be heard, in a spoken conversation. It goes in the last message for the same reason as
+ * TUTOR_PART, and only sets the answer's length and form: what may be used and cited stays as it is.
+ */
+export const CONVERSATION_PART = `The reader is asking out loud and listening to your answer. Answer in two to four short sentences, in plain words that are easy to follow by ear. Use no lists, headings, tables or code unless they ask for them.`
+
 const HEARD =
   "The reader is listening to the audiobook. Where these instructions say the reader's page, read the moment they have reached."
 
@@ -580,6 +586,8 @@ export interface AskMessagesInput {
   studyFormat?: StudyFormat
   /** Tutor mode is on for this conversation. */
   tutor?: boolean
+  /** Asked in a spoken conversation, so the answer is heard. */
+  conversation?: boolean
   /** A quiz that follows up another: the questions missed in it, and where it was asked. */
   followUp?: { missed: readonly MissedQuestion[]; where: string } | null
   /** A study guide: what the reader still gets wrong. */
@@ -605,6 +613,7 @@ export function askMessages(input: AskMessagesInput): Anthropic.Beta.BetaMessage
   if (input.guide) parts.push(guidePart(input.guide))
   if (input.prompt) parts.push(promptPart(input.prompt.instruction))
   if (input.tutor) parts.push(TUTOR_PART)
+  if (input.conversation) parts.push(CONVERSATION_PART)
   parts.push(`Their question:\n${input.question}`)
   return [
     { role: 'user', content: [...input.context.documents, { type: 'text', text: scope }] },

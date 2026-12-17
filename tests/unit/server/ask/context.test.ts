@@ -12,6 +12,7 @@ import {
   buildContext,
   CHARS_PER_TOKEN,
   CITED_TEXT_MAX,
+  CONVERSATION_PART,
   charsBesidesBook,
   followUpPart,
   guidePart,
@@ -626,6 +627,36 @@ describe('askMessages in tutor mode', () => {
   it('adds nothing when it is off', () => {
     expect(lastMessageText(askMessages(input))).not.toContain('tutor mode')
     expect(lastMessageText(askMessages({ ...input, tutor: false }))).not.toContain('tutor mode')
+  })
+})
+
+describe('askMessages in a spoken conversation', () => {
+  const input = {
+    context: built(pride, at('chapter-4', 2)),
+    wholeBook: false,
+    where: 'page 2 of chapter 4',
+    question: 'Who is Jane?',
+    quote: null,
+    history: [{ role: 'user' as const, text: 'Who is Bingley?' }],
+  }
+
+  it('asks for an answer to listen to: a few short sentences, without lists or code', () => {
+    expect(CONVERSATION_PART).toMatch(/listening/)
+    expect(CONVERSATION_PART).toMatch(/two to four short sentences/)
+    expect(CONVERSATION_PART).toMatch(/no lists.*code/i)
+  })
+
+  it('goes in the last message, beside the tutor part and before the question', () => {
+    const text = lastMessageText(askMessages({ ...input, conversation: true, tutor: true }))
+    expect(text.indexOf(TUTOR_PART)).toBeGreaterThan(-1)
+    expect(text.indexOf(CONVERSATION_PART)).toBeGreaterThan(text.indexOf(TUTOR_PART))
+    expect(text.indexOf(CONVERSATION_PART)).toBeLessThan(text.indexOf('Their question:'))
+  })
+
+  it('leaves what is cached as it is, and adds nothing to any other question', () => {
+    const plain = askMessages(input)
+    expect(askMessages({ ...input, conversation: true }).slice(0, -1)).toEqual(plain.slice(0, -1))
+    expect(lastMessageText(plain)).not.toContain(CONVERSATION_PART)
   })
 })
 

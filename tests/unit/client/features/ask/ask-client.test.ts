@@ -165,15 +165,16 @@ describe('sendListeningQuestion', () => {
     ])
   })
 
-  it('says when it was asked aloud or in tutor mode', async () => {
+  it('says when it was asked aloud, in a conversation or in tutor mode', async () => {
     const fetch = answer(200, '{"type":"done","stop":"end_turn"}\n')
-    await send({ action: undefined, spoken: true, tutor: true })
+    await send({ action: undefined, spoken: true, conversation: true, tutor: true })
     expect(sent(fetch)[2]).toEqual({
       episode: '3',
       positionMs: 240_500,
       question: 'What was just said?',
       history: [{ role: 'user', text: 'Who is Marlow?' }],
       spoken: true,
+      conversation: true,
       tutor: true,
     })
   })

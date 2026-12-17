@@ -288,7 +288,7 @@ function ListeningPanel({
     lang: language,
     privateBook: true,
     active: open,
-    send: (text) => void ask.ask(text, null, { spoken: true }),
+    send: (text, conversation) => void ask.ask(text, null, { spoken: true, conversation }),
   })
   const box = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {

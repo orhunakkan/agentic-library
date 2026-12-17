@@ -26,6 +26,7 @@ const defaults = {
   action: null,
   prompt: null,
   spoken: false,
+  conversation: false,
   tutor: false,
   followUp: null,
   mixed: false,
@@ -187,6 +188,22 @@ describe('spoken', () => {
   })
 })
 
+describe('conversation', () => {
+  it('is false when absent, and true only beside spoken', () => {
+    expect(parseAskInput({ ...base, spoken: true })?.conversation).toBe(false)
+    expect(parseAskInput({ ...base, spoken: true, conversation: true })).toMatchObject({
+      spoken: true,
+      conversation: true,
+    })
+    expect(parseAskInput({ ...base, conversation: true })).toBeNull()
+  })
+
+  it('refuses any value but true', () => {
+    for (const conversation of [false, 'yes', 1, null, {}])
+      expect(parseAskInput({ ...base, spoken: true, conversation })).toBeNull()
+  })
+})
+
 describe('tutor', () => {
   const id = '0193a6f0-7c2e-7000-8000-000000000001'
 
@@ -264,10 +281,17 @@ describe('parseListeningAsk', () => {
   const heard = { episode: '3', positionMs: 240_500, question: 'Who is Marlow?', history: base.history }
 
   it('accepts the place, the question and the conversation so far', () => {
-    expect(parseListeningAsk(heard)).toEqual({ ...heard, action: null, spoken: false, tutor: false })
+    expect(parseListeningAsk(heard)).toEqual({
+      ...heard,
+      action: null,
+      spoken: false,
+      conversation: false,
+      tutor: false,
+    })
     const { history: _h, ...first } = heard
     expect(parseListeningAsk({ ...first, question: ' Why? ' })).toMatchObject({ question: 'Why?', history: [] })
     expect(parseListeningAsk({ ...heard, spoken: true, tutor: true })).toMatchObject({ spoken: true, tutor: true })
+    expect(parseListeningAsk({ ...heard, spoken: true, conversation: true })).toMatchObject({ conversation: true })
   })
 
   it('takes the requests of the player’s own buttons, without speech or tutoring', () => {
@@ -295,6 +319,8 @@ describe('parseListeningAsk', () => {
     ['a time before the start', { positionMs: -1 }],
     ['a time that isn’t whole', { positionMs: 1.5 }],
     ['a spoken flag that isn’t true', { spoken: false }],
+    ['a conversation that isn’t spoken', { conversation: true }],
+    ['a conversation flag that isn’t true', { spoken: true, conversation: false }],
   ])('refuses %s', (_, over) => {
     expect(parseListeningAsk({ ...heard, ...over })).toBeNull()
   })

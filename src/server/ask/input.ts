@@ -35,6 +35,8 @@ export interface AskInput {
   action: AskAction | null
   prompt: string | null
   spoken: boolean
+  /** Asked in a spoken conversation, whose answers are kept short. Only with `spoken`. */
+  conversation: boolean
   /** Tutor mode: lead the reader to the answer with questions and hints. Never with an action. */
   tutor: boolean
   /** The id of the quiz result a quiz follows up, on what the reader missed in it. Only with `quiz`. */
@@ -76,7 +78,8 @@ export function parseQuestionAndQuote(value: Record<string, unknown>): { questio
 const LISTENING_ACTIONS = ['explain', 'recap', 'summary'] as const
 
 /** A question from the audiobook player, asked at a place in an audio chapter. */
-export interface ListeningAskInput extends Pick<AskInput, 'question' | 'history' | 'spoken' | 'tutor'> {
+export interface ListeningAskInput
+  extends Pick<AskInput, 'question' | 'history' | 'spoken' | 'conversation' | 'tutor'> {
   /** The audio chapter's position, as the player's episodes are named. */
   episode: string
   positionMs: number
@@ -89,7 +92,8 @@ export interface ListeningAskInput extends Pick<AskInput, 'question' | 'history'
  */
 export function parseListeningAsk(value: unknown): ListeningAskInput | null {
   if (!isObject(value)) return null
-  if (!only(value, ['episode', 'positionMs', 'question', 'history', 'action', 'spoken', 'tutor'])) return null
+  if (!only(value, ['episode', 'positionMs', 'question', 'history', 'action', 'spoken', 'conversation', 'tutor']))
+    return null
   const { episode, positionMs } = value
   if (typeof episode !== 'string' || !/^\d{1,4}$/.test(episode)) return null
   if (!isInt(positionMs, 0, Number.MAX_SAFE_INTEGER)) return null
@@ -99,6 +103,7 @@ export function parseListeningAsk(value: unknown): ListeningAskInput | null {
   if (value.action !== undefined && !isOneOf(value.action, LISTENING_ACTIONS)) return null
   const action = value.action ?? null
   if (value.spoken !== undefined && (value.spoken !== true || action)) return null
+  if (value.conversation !== undefined && (value.conversation !== true || !value.spoken)) return null
   if (value.tutor !== undefined && (value.tutor !== true || action)) return null
   return {
     episode,
@@ -107,9 +112,19 @@ export function parseListeningAsk(value: unknown): ListeningAskInput | null {
     history,
     action,
     spoken: value.spoken === true,
+    conversation: value.conversation === true,
     tutor: value.tutor === true,
   }
 }
+
+/** What the audit event says of how a question was asked. */
+export const askedAloud = ({
+  spoken,
+  conversation,
+}: Pick<AskInput, 'spoken' | 'conversation'>): Record<string, unknown> => ({
+  ...(spoken ? { spoken: true } : {}),
+  ...(conversation ? { conversation: true } : {}),
+})
 
 export function parseAskInput(value: unknown): AskInput | null {
   if (
@@ -124,6 +139,7 @@ export function parseAskInput(value: unknown): AskInput | null {
       'action',
       'prompt',
       'spoken',
+      'conversation',
       'tutor',
       'followUp',
       'mixed',
@@ -151,6 +167,7 @@ export function parseAskInput(value: unknown): AskInput | null {
   if (value.spoken !== undefined && value.spoken !== true) return null
   const spoken = value.spoken === true
   if (spoken && (action || prompt || value.highlights === true)) return null
+  if (value.conversation !== undefined && (value.conversation !== true || !spoken)) return null
   if (value.tutor !== undefined && (value.tutor !== true || action)) return null
   const followUp = typeof value.followUp === 'string' ? value.followUp.toLowerCase() : null
   if (value.followUp !== undefined && (!followUp || !isUuid(followUp) || action !== 'quiz')) return null
@@ -165,6 +182,7 @@ export function parseAskInput(value: unknown): AskInput | null {
     action,
     prompt,
     spoken,
+    conversation: value.conversation === true,
     tutor: value.tutor === true,
     followUp,
     mixed: value.mixed === true,

@@ -10,6 +10,7 @@ import { PROMPTS_HINT } from '~/client/features/ask/prompts'
 import { FLASHCARDS_QUESTION, QUIZ_QUESTION, REMIND, TUTOR_QUESTION } from '~/client/features/ask/suggestions'
 import { clearUnsavedThreads, loadThread, threadKey } from '~/client/features/ask/thread-store'
 import { useAsk } from '~/client/features/ask/use-ask'
+import type { AskVoice } from '~/client/features/ask-voice/use-ask-voice'
 import type { AskSetup } from '~/server/ask/setup'
 import { type AskEvent, citationMarker, type QuizQuestion } from '~/shared/ask/events'
 import type { Thread } from '~/shared/ask/thread'
@@ -20,6 +21,7 @@ import '~/client/styles/app.css'
 import { chapterFixture, metaFor } from '../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
 import { json } from '../../../../support/client/answers'
+import { voiceAt } from '../../../../support/client/ask-voice'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { type TestLocale, testI18n, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
@@ -88,6 +90,7 @@ function Harness({
   width,
   active = true,
   title = 'Ask this book',
+  voice,
 }: {
   signedIn: boolean
   initialQuote: string | null
@@ -98,6 +101,8 @@ function Harness({
   active?: boolean
   /** The sidebar's name and heading, which the reader gives the panel. */
   title?: string
+  /** Asking by voice, standing still; the panel has none when left out. */
+  voice?: AskVoice
 }) {
   const ask = useAsk(VIEW.book.slug, positionOf(VIEW), { signedIn, active })
   const [quote, setQuote] = useState(initialQuote)
@@ -108,6 +113,7 @@ function Harness({
           place={askPlaceOf(VIEW)}
           signedIn={signedIn}
           ask={ask}
+          voice={voice}
           heading={<h2>{title}</h2>}
           onClose={onClose}
           currentHref={VIEW.canonicalPath}
@@ -153,17 +159,19 @@ async function openPanel({
   quote = null,
   setup,
   width,
+  voice,
 }: {
   signedIn?: boolean
   quote?: string | null
   setup?: AskSetup
   width?: number
+  voice?: AskVoice
 } = {}) {
   if (setup) setupMock.getAskSetup.mockResolvedValue(setup)
   const onClose = vi.fn()
   await mountAt(
     VIEW.canonicalPath,
-    <Harness signedIn={signedIn} initialQuote={quote} onClose={onClose} width={width} />,
+    <Harness signedIn={signedIn} initialQuote={quote} onClose={onClose} width={width} voice={voice} />,
     {
       viewer: signedIn ? { username: 'reader' } : null,
     },
@@ -173,7 +181,9 @@ async function openPanel({
 }
 
 /** Waits for the setup to arrive, which the model's name under the heading shows. */
-async function openReadyPanel(options: { quote?: string | null; setup?: AskSetup; width?: number } = {}) {
+async function openReadyPanel(
+  options: { quote?: string | null; setup?: AskSetup; width?: number; voice?: AskVoice } = {},
+) {
   const ready = options.setup ?? CLAUDE
   if (!ready.signedIn) throw new Error('A ready panel needs a signed-in setup')
   const onClose = await openPanel(options)
@@ -1973,5 +1983,16 @@ describe('AskPanel for a listener', () => {
     await panel.getByRole('link', { name: 'Source: Ch. 1 · p. 1' }).click()
     expect(onNavigate).toHaveBeenCalledOnce()
     await expect.poll(() => router.state.location.pathname).toBe(CITATION.pageHref)
+  })
+})
+
+describe('a spoken conversation in the panel', () => {
+  it('ends when History takes the place of its controls', async () => {
+    const reset = vi.fn()
+    await openReadyPanel({ voice: voiceAt({ phase: 'speaking', talking: true }, { reset }) })
+    await panel.getByRole('button', { name: 'History' }).click()
+    expect(reset).toHaveBeenCalledOnce()
+    await panel.getByRole('button', { name: 'History' }).click()
+    expect(reset).toHaveBeenCalledOnce()
   })
 })

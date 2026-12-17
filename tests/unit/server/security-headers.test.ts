@@ -34,6 +34,8 @@ describe('securityHeaders', () => {
       expect(policy).toContain(`${feature}=()`)
     expect(policy, 'a feature Chromium doesn’t know makes it warn in the console').not.toContain('browsing-topics')
     expect(policy).toContain('microphone=(self)')
+    expect(policy, 'a conversation with the book keeps the screen on').toContain('screen-wake-lock=(self)')
+    expect(policy).not.toContain('screen-wake-lock=()')
     expect(policy).not.toMatch(/fullscreen|web-share|clipboard|publickey-credentials|translator/)
   })
 })

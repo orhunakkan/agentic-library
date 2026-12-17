@@ -377,6 +377,13 @@ describe('useAsk', () => {
     expect(loadThread(localStorage, BOOK)).not.toHaveProperty('tutor')
   })
 
+  it('says when a spoken question is part of a conversation', async () => {
+    const hook = await mountOn(BOOK)
+    void hook.current.ask('Why the whale?', null, { spoken: true, conversation: true })
+    await vi.waitFor(() => expect(calls).toHaveLength(1))
+    expect(lastCall().request).toMatchObject({ spoken: true, conversation: true })
+  })
+
   it('sends tutor: true with a typed, spoken or saved-prompt question while tutor mode is on, never with an action', async () => {
     saveThread(localStorage, BOOK, { ...savedThread(), tutor: true })
     const hook = await mountOn(BOOK)
@@ -395,6 +402,7 @@ describe('useAsk', () => {
     void hook.current.ask('Why the whale?', null, { spoken: true })
     await answered(2)
     expect(lastCall().request).toMatchObject({ spoken: true, tutor: true })
+    expect(lastCall().request).not.toHaveProperty('conversation')
     void hook.current.ask('Who is who', null, { prompt: '0193a6f0-7c2e-7000-8000-000000000001' })
     await answered(3)
     expect(lastCall().request).toMatchObject({ prompt: '0193a6f0-7c2e-7000-8000-000000000001', tutor: true })
@@ -872,10 +880,12 @@ describe('useAsk keeping quiz results', () => {
     hook.current.quizMarks.check(id, 0, 'Nantucket')
     await vi.waitFor(() => expect(resultSaves).toHaveLength(1))
     const { release } = await claimThread(BOOK)
+    await vi.waitFor(() => expect(hook.current.lent).toBe(true))
     land()
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(resultSaves).toHaveLength(1)
     await release()
+    await vi.waitFor(() => expect(hook.current.lent).toBe(false))
     await vi.waitFor(() => expect(quizAt(hook, 1).saved).toBe(true))
     expect(resultSaves).toHaveLength(2)
   })

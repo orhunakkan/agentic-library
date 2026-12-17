@@ -220,9 +220,10 @@ describe('POST /account/books/<id>/ask', () => {
     const { userId, audiobookId, cookie } = await listener()
     await pairedWithSentences(userId, audiobookId, true)
     const out = capturing()
-    await events(await ask(audiobookId, cookie, body({ spoken: true, tutor: true }), out.fetch))
+    await events(await ask(audiobookId, cookie, body({ spoken: true, conversation: true, tutor: true }), out.fetch))
     expect(out.all()).toContain('The reader turned on tutor mode')
-    expect(await asked(userId)).toMatchObject({ spoken: true, tutor: true })
+    expect(out.all()).toContain('two to four short sentences')
+    expect(await asked(userId)).toMatchObject({ spoken: true, conversation: true, tutor: true })
   })
 
   it('says why it can’t answer at a place, sending nothing and taking no quota', async () => {

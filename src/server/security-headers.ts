@@ -4,9 +4,10 @@
  */
 
 /**
- * Browser features Folio never uses, turned off for the page and anything it frames. The microphone isn't listed:
- * asking by voice (`ask-voice/recognition.ts`) uses the browser's speech recognition, which needs it. Features Folio
- * does use (fullscreen, Web Share, the clipboard, passkeys, the Translator API) keep their default, this origin only.
+ * Browser features Folio never uses, turned off for the page and anything it frames. Two aren't listed: asking by voice
+ * (`ask-voice/recognition.ts`) uses the browser's speech recognition, which needs the microphone, and a conversation
+ * with the book keeps the screen on (`ask-voice/wake-lock.ts`). Features Folio does use (fullscreen, Web Share, the
+ * clipboard, passkeys, the Translator API) keep their default, this origin only.
  */
 const DENIED_FEATURES = [
   'accelerometer',
@@ -19,13 +20,16 @@ const DENIED_FEATURES = [
   'magnetometer',
   'midi',
   'payment',
-  'screen-wake-lock',
   'serial',
   'usb',
   'xr-spatial-tracking',
 ]
 
-const PERMISSIONS_POLICY = [...DENIED_FEATURES.map((feature) => `${feature}=()`), 'microphone=(self)'].join(', ')
+const PERMISSIONS_POLICY = [
+  ...DENIED_FEATURES.map((feature) => `${feature}=()`),
+  'microphone=(self)',
+  'screen-wake-lock=(self)',
+].join(', ')
 
 /** The headers every response carries, for the site at `appOrigin`. */
 export function securityHeaders(appOrigin: string): Record<string, string> {

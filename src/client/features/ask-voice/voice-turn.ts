@@ -6,8 +6,17 @@ import { type VoiceErrorCode, voiceErrorCode } from './voice-messages'
 
 export type Phase = 'idle' | 'offer' | 'downloading' | 'consent' | 'listening' | 'sending' | 'speaking' | 'error'
 
+/** The questions one conversation may ask, as a television could keep it going on the reader's key. */
+export const MAX_QUESTIONS = 20
+
 export interface VoiceTurn {
   phase: Phase
+  /** Whether a conversation is on: the microphone opens again after each answer. */
+  talking: boolean
+  /** The questions this conversation has asked. */
+  asked: number
+  /** Whether this conversation's speech is recognised on the device, as each opening of the microphone is. */
+  local: boolean
   heard: string
   stopping: boolean
   failed: boolean
@@ -21,6 +30,12 @@ export interface VoiceTurn {
 export type Effect =
   | { type: 'hush' }
   | { type: 'listen'; local: boolean }
+  /** Plays the tone, then listens: how a conversation opens the microphone. */
+  | { type: 'cue-listen'; local: boolean }
+  /** Ends a conversation, playing the book on if it was playing. `limit` when the questions ran out. */
+  | { type: 'carry-on'; limit: boolean }
+  /** Says a conversation ended, leaving the book as it is. */
+  | { type: 'ended' }
   | { type: 'stop-listening' }
   | { type: 'abort-listening' }
   | { type: 'install' }
@@ -33,6 +48,8 @@ export type Effect =
 
 export type VoiceEvent =
   | { type: 'press'; mode: Mode; consented: boolean }
+  | { type: 'converse'; mode: Mode; consented: boolean }
+  | { type: 'end'; reason: 'reader' | 'hidden' | 'book' }
   | { type: 'download' }
   | { type: 'use-online'; consented: boolean }
   | { type: 'not-now' }
@@ -55,6 +72,9 @@ export type VoiceEvent =
 
 export const IDLE: VoiceTurn = {
   phase: 'idle',
+  talking: false,
+  asked: 0,
+  local: false,
   heard: '',
   stopping: false,
   failed: false,
@@ -81,42 +101,102 @@ function leave(turn: VoiceTurn): Effect[] {
   return []
 }
 
-const listening = (local: boolean, before: Effect[] = [], patch: Partial<VoiceTurn> = {}): Step => ({
-  turn: at('listening', patch),
-  effects: [...before, { type: 'hush' }, { type: 'listen', local }],
-})
+type Conversation = Pick<VoiceTurn, 'talking' | 'asked' | 'local'>
+
+const NO_CONVERSATION: Conversation = { talking: false, asked: 0, local: false }
+
+/** The conversation `turn` is in, or none, for the turn that follows it. */
+const conversationOf = ({ talking, asked, local }: VoiceTurn): Conversation => ({ talking, asked, local })
+
+/** Listens after a press: in a conversation with the tone first, and from then on in the same way. */
+const listening = (
+  conversation: Conversation,
+  local: boolean,
+  before: Effect[] = [],
+  patch: Partial<VoiceTurn> = {},
+): Step =>
+  conversation.talking
+    ? {
+        turn: at('listening', { ...patch, ...conversation, local }),
+        effects: [...before, { type: 'hush' }, { type: 'cue-listen', local }],
+      }
+    : { turn: at('listening', patch), effects: [...before, { type: 'hush' }, { type: 'listen', local }] }
+
+/** Opens the microphone for a conversation's next question, or ends it after its last. */
+function nextQuestion(turn: VoiceTurn, before: Effect[] = []): Step {
+  if (turn.asked >= MAX_QUESTIONS) {
+    const stops = before.filter(({ type }) => type !== 'hush')
+    return idle([...stops, { type: 'carry-on', limit: true }])
+  }
+  return {
+    turn: at('listening', conversationOf(turn)),
+    effects: [...before, { type: 'cue-listen', local: turn.local }],
+  }
+}
+
+/** Where a spoken answer leads once it is over: to the next question in a conversation, otherwise nowhere. */
+const answered = (turn: VoiceTurn): Step => (turn.talking ? nextQuestion(turn) : idle())
+
+const SILENCE: Effect[] = [{ type: 'carry-on', limit: false }]
+
+const stopsOf = (turn: VoiceTurn): Effect[] => [
+  ...(answering(turn) ? [{ type: 'stop-answer' } as const] : []),
+  ...(turn.phase === 'speaking' ? [{ type: 'stop-speaking' } as const] : []),
+]
+
+/** Cuts an answer short by hand, in a conversation: the answer and the speech stop, and the microphone opens. */
+const interrupted = (turn: VoiceTurn): Step => nextQuestion(turn, [...stopsOf(turn), { type: 'hush' }])
+
+function endOf(turn: VoiceTurn, reason: 'reader' | 'hidden' | 'book'): Step {
+  if (!turn.talking) return same(turn)
+  if (reason === 'reader') return idle([...leave(turn), ...SILENCE])
+  if (reason === 'hidden' && (turn.phase === 'sending' || turn.phase === 'speaking'))
+    return { turn: { ...turn, ...NO_CONVERSATION }, effects: [{ type: 'ended' }] }
+  return idle([...leave(turn), { type: 'ended' }])
+}
 
 const answering = (turn: VoiceTurn) => turn.phase === 'sending' || (turn.phase === 'speaking' && turn.streaming)
 
 export function step(turn: VoiceTurn, event: VoiceEvent): Step {
   switch (event.type) {
-    case 'press': {
-      if (turn.phase === 'downloading') return same(turn)
-      if (turn.phase === 'listening') {
+    case 'press':
+    case 'converse': {
+      const starts = event.type === 'converse'
+      if (turn.phase === 'downloading' || (starts && turn.talking)) return same(turn)
+      if (turn.phase === 'listening' && !starts) {
         return turn.stopping ? same(turn) : { turn: { ...turn, stopping: true }, effects: [{ type: 'stop-listening' }] }
       }
-      const before: Effect[] = [
-        ...(answering(turn) ? [{ type: 'stop-answer' } as const] : []),
-        ...(turn.phase === 'speaking' ? [{ type: 'stop-speaking' } as const] : []),
-      ]
-      if (event.mode === 'local') return listening(true, before)
-      if (event.mode === 'downloadable') return { turn: at('offer'), effects: before }
+      if (turn.talking && (turn.phase === 'sending' || turn.phase === 'speaking')) return interrupted(turn)
+      const conversation = starts ? { ...NO_CONVERSATION, talking: true } : conversationOf(turn)
+      const before: Effect[] = turn.phase === 'listening' ? [{ type: 'abort-listening' }] : stopsOf(turn)
+      if (event.mode === 'local') return listening(conversation, true, before)
+      if (event.mode === 'downloadable') return { turn: at('offer', conversation), effects: before }
       if (event.mode === 'online')
-        return event.consented ? listening(false, before) : { turn: at('consent'), effects: before }
+        return event.consented
+          ? listening(conversation, false, before)
+          : { turn: at('consent', conversation), effects: before }
       return { turn: at('error', { error: 'unsupported' }), effects: before }
     }
+    case 'end':
+      return endOf(turn, event.reason)
     case 'download':
-      return turn.phase === 'offer' ? { turn: at('downloading'), effects: [{ type: 'install' }] } : same(turn)
+      return turn.phase === 'offer'
+        ? { turn: at('downloading', conversationOf(turn)), effects: [{ type: 'install' }] }
+        : same(turn)
     case 'use-online':
       if (turn.phase !== 'offer') return same(turn)
-      return event.consented ? listening(false) : { turn: at('consent'), effects: [] }
+      return event.consented
+        ? listening(conversationOf(turn), false)
+        : { turn: at('consent', conversationOf(turn)), effects: [] }
     case 'not-now':
       return turn.phase === 'offer' ? idle() : same(turn)
     case 'installed':
       if (turn.phase !== 'downloading') return same(turn)
-      return event.ok ? listening(true, [], { ready: true }) : { turn: at('offer', { failed: true }), effects: [] }
+      return event.ok
+        ? listening(conversationOf(turn), true, [], { ready: true })
+        : { turn: at('offer', { ...conversationOf(turn), failed: true }), effects: [] }
     case 'consent':
-      return turn.phase === 'consent' ? listening(false, [{ type: 'consented' }]) : same(turn)
+      return turn.phase === 'consent' ? listening(conversationOf(turn), false, [{ type: 'consented' }]) : same(turn)
     case 'decline':
       return turn.phase === 'consent' ? idle() : same(turn)
     case 'interim':
@@ -124,17 +204,21 @@ export function step(turn: VoiceTurn, event: VoiceEvent): Step {
     case 'final': {
       if (turn.phase !== 'listening') return same(turn)
       const text = collapse(event.text)
-      if (!text) return { turn: at('error', { error: 'empty' }), effects: [] }
+      if (!text) return turn.talking ? idle(SILENCE) : { turn: at('error', { error: 'empty' }), effects: [] }
       if (codePointCount(text) > QUESTION_MAX) return { turn: at('error', { error: 'too-long' }), effects: [] }
-      return { turn: at('sending', { ready: turn.ready }), effects: [{ type: 'send', text }] }
+      const { talking, asked, local } = turn
+      return {
+        turn: at('sending', { ready: turn.ready, talking, asked: talking ? asked + 1 : 0, local }),
+        effects: [{ type: 'send', text }],
+      }
     }
     case 'recognition-error':
       if (turn.phase !== 'listening') return same(turn)
-      return event.code === 'aborted'
-        ? idle()
-        : { turn: at('error', { error: voiceErrorCode(event.code) }), effects: [] }
+      if (event.code === 'aborted') return idle(turn.talking ? [{ type: 'ended' }] : [])
+      if (turn.talking && event.code === 'no-speech') return idle(SILENCE)
+      return { turn: at('error', { error: voiceErrorCode(event.code) }), effects: [] }
     case 'cancel':
-      if (turn.phase === 'listening') return idle([{ type: 'abort-listening' }])
+      if (turn.phase === 'listening') return turn.talking ? endOf(turn, 'reader') : idle([{ type: 'abort-listening' }])
       if (['offer', 'consent', 'downloading', 'error'].includes(turn.phase)) return idle()
       return same(turn)
     case 'answer-text': {
@@ -142,7 +226,7 @@ export function step(turn: VoiceTurn, event: VoiceEvent): Step {
         if (!event.speak) return idle()
         if (!event.utterances.length) return same(turn)
         return {
-          turn: at('speaking', { streaming: true }),
+          turn: at('speaking', { ...conversationOf(turn), streaming: true }),
           effects: [{ type: 'say', utterances: event.utterances }],
         }
       }
@@ -153,35 +237,50 @@ export function step(turn: VoiceTurn, event: VoiceEvent): Step {
     case 'answer-end': {
       if (turn.phase === 'sending') {
         if (event.outcome === 'done' && event.speak && event.utterances.length)
-          return { turn: at('speaking'), effects: [{ type: 'say', utterances: event.utterances }] }
-        return idle()
+          return {
+            turn: at('speaking', conversationOf(turn)),
+            effects: [{ type: 'say', utterances: event.utterances }],
+          }
+        if (turn.talking && event.outcome === 'stopped') return nextQuestion(turn, [{ type: 'hush' }])
+        return event.outcome === 'done' ? answered(turn) : idle()
       }
       if (turn.phase !== 'speaking' || !turn.streaming) return same(turn)
-      if (event.outcome === 'stopped') return idle([{ type: 'stop-speaking' }])
+      if (event.outcome === 'stopped')
+        return turn.talking
+          ? nextQuestion(turn, [{ type: 'stop-speaking' }, { type: 'hush' }])
+          : idle([{ type: 'stop-speaking' }])
+      /** What was complete of an answer that failed is still said, and the conversation is over. */
+      const rest: VoiceTurn = { ...turn, ...(event.outcome === 'failed' ? NO_CONVERSATION : {}), streaming: false }
       if (event.utterances.length)
         return {
-          turn: { ...turn, streaming: false, drained: false },
+          turn: { ...rest, drained: false },
           effects: [{ type: 'append', utterances: event.utterances }],
         }
-      return turn.drained ? idle() : same({ ...turn, streaming: false })
+      return turn.drained ? answered(rest) : same(rest)
     }
     case 'speech-idle':
       if (turn.phase !== 'speaking') return same(turn)
-      return turn.streaming ? same({ ...turn, drained: true }) : idle()
+      return turn.streaming ? same({ ...turn, drained: true }) : answered(turn)
     case 'speech-failed':
       return turn.phase === 'speaking' ? { turn: at('error', { error: 'voice-failed' }), effects: [] } : same(turn)
     case 'speech-interrupted':
-      return turn.phase === 'speaking' ? idle() : same(turn)
+      if (turn.phase !== 'speaking') return same(turn)
+      return idle(turn.talking ? [{ type: 'ended' }] : [])
     case 'listen-answer': {
       const before = turn.phase === 'listening' ? [{ type: 'abort-listening' } as const] : []
-      if (!event.utterances.length) return { turn: turn.phase === 'listening' ? IDLE : turn, effects: before }
+      if (!event.utterances.length)
+        return {
+          turn: turn.phase === 'listening' ? IDLE : turn.talking ? { ...turn, ...NO_CONVERSATION } : turn,
+          effects: before,
+        }
       return {
         turn: at('speaking', { listen: event.index }),
         effects: [...before, { type: 'hush' }, { type: 'say', utterances: event.utterances }],
       }
     }
     case 'stop-speaking':
-      return turn.phase === 'speaking' ? idle([{ type: 'stop-speaking' }]) : same(turn)
+      if (turn.phase !== 'speaking') return same(turn)
+      return turn.talking ? interrupted(turn) : idle([{ type: 'stop-speaking' }])
     case 'typed-send':
       return turn.phase === 'idle' || turn.phase === 'sending' ? same(turn) : idle(leave(turn))
     case 'reset':

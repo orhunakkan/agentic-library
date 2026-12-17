@@ -2,6 +2,8 @@ import type { Timers } from '~/client/features/read-aloud/speaker'
 import { collapse } from '~/shared/read-aloud/sentences'
 
 export const MAX_LISTEN_MS = 30_000
+/** How long a conversation waits for the reader to start a question before it ends. */
+export const CONVERSATION_SILENCE_MS = 8_000
 export const INSTALL_TIMEOUT_MS = 180_000
 export const ERROR_GRACE_MS = 1_500
 
@@ -29,6 +31,7 @@ export interface RecognitionLike {
   continuous: boolean
   maxAlternatives: number
   processLocally?: boolean
+  onstart: (() => void) | null
   onresult: ((event: { results: ResultListLike }) => void) | null
   onerror: ((event: { error: string }) => void) | null
   onend: (() => void) | null
@@ -52,6 +55,14 @@ export interface ListenHandlers {
   onInterim: (text: string) => void
   onFinal: (text: string) => void
   onError: (code: string) => void
+  /** The browser ended the recognition itself, as when another page or app takes the microphone. */
+  onAborted?: () => void
+}
+
+export interface ListenOptions extends ListenHandlers {
+  local: boolean
+  /** Gives up with `no-speech` when nothing has been heard this long after it started to listen. */
+  giveUpAfterMs?: number
 }
 
 export interface Session {
@@ -63,7 +74,7 @@ export interface Recognition {
   mode: (lang: string) => Promise<Mode>
   online: (lang: string) => Promise<boolean>
   install: (lang: string) => Promise<boolean>
-  listen: (lang: string, options: { local: boolean } & ListenHandlers) => Session
+  listen: (lang: string, options: ListenOptions) => Session
 }
 
 export function browserRecognition(scope: Record<string, unknown> = globalThis as never): RecognitionCtor | null {
@@ -146,7 +157,7 @@ export function createRecognition(deps: RecognitionDeps): Recognition {
     })
   }
 
-  const listen = (lang: string, options: { local: boolean } & ListenHandlers): Session => {
+  const listen = (lang: string, options: ListenOptions): Session => {
     open?.abort()
     const recognition = new ctor()
     recognition.lang = lang
@@ -157,26 +168,47 @@ export function createRecognition(deps: RecognitionDeps): Recognition {
     let heard = ''
     let error: string | null = null
     let done = false
+    let aborted = false
     let grace: unknown = null
+    let silence: unknown = null
     const cap = timers.setTimeout(() => recognition.stop(), MAX_LISTEN_MS)
+
+    const endSilence = () => {
+      if (silence !== null) timers.clearTimeout(silence)
+      silence = null
+    }
 
     const finish = () => {
       if (done) return
       done = true
       timers.clearTimeout(cap)
       if (grace !== null) timers.clearTimeout(grace)
+      endSilence()
       if (open === session) open = null
+      recognition.onstart = null
       recognition.onresult = null
       recognition.onerror = null
       recognition.onend = null
-      if (error === 'aborted') return
-      if (error) options.onError(error)
+      if (aborted) return
+      if (error === 'aborted') options.onAborted?.()
+      else if (error) options.onError(error)
       else options.onFinal(heard)
     }
 
+    const giveUp = () => {
+      error = 'no-speech'
+      finish()
+      recognition.abort()
+    }
+
+    /** Counted from here rather than from `start()`, so a permission prompt doesn't use the wait up. */
+    recognition.onstart = () => {
+      if (options.giveUpAfterMs !== undefined && !heard) silence ??= timers.setTimeout(giveUp, options.giveUpAfterMs)
+    }
     recognition.onresult = (event) => {
       if (done) return
       heard = heardText(event.results)
+      if (heard) endSilence()
       options.onInterim(heard)
     }
     recognition.onerror = (event) => {
@@ -192,7 +224,7 @@ export function createRecognition(deps: RecognitionDeps): Recognition {
       },
       abort: () => {
         if (done) return
-        error = 'aborted'
+        aborted = true
         finish()
         recognition.abort()
       },

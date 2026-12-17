@@ -183,7 +183,12 @@ export function AskPanel({
           <button
             type="button"
             ref={historyButton}
-            onClick={() => (showHistory ? closeHistory() : setShowHistory(true))}
+            onClick={() => {
+              if (showHistory) return closeHistory()
+              /** History takes the place of the conversation's controls, so it can't go on unseen behind it. */
+              if (voice?.turn.talking) voice.reset()
+              setShowHistory(true)
+            }}
             aria-pressed={showHistory}
             data-testid="ask-history"
             className={headerButton}

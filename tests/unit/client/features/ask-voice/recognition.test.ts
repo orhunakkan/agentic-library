@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   type Availability,
   browserRecognition,
+  CONVERSATION_SILENCE_MS,
   createRecognition,
   ERROR_GRACE_MS,
   heardText,
@@ -70,6 +71,7 @@ function fakeCtor(statics: {
     onresult: RecognitionLike['onresult'] = null
     onerror: RecognitionLike['onerror'] = null
     onend: RecognitionLike['onend'] = null
+    onstart: RecognitionLike['onstart'] = null
     calls: string[] = []
     constructor() {
       made.push(this)
@@ -362,6 +364,73 @@ describe('listen', () => {
     made[1]?.onerror?.({ error: '' })
     made[1]?.onend?.()
     expect(h.onError).toHaveBeenCalledWith('failed')
+  })
+
+  it('tells an abort of the browser’s own apart, and not one Folio asked for', () => {
+    const { recognition, made } = setup()
+    const h = { ...handlers(), onAborted: vi.fn() }
+    recognition.listen('en', { local: true, ...h })
+    made[0]?.onerror?.({ error: 'aborted' })
+    made[0]?.onend?.()
+    expect(h.onAborted).toHaveBeenCalledOnce()
+    expect(h.onError).not.toHaveBeenCalled()
+    recognition.listen('en', { local: true, ...h }).abort()
+    recognition.listen('en', { local: true, ...h })
+    recognition.listen('en', { local: true, ...h })
+    expect(h.onAborted).toHaveBeenCalledOnce()
+  })
+
+  describe('giving up on silence', () => {
+    const waiting = () => {
+      const t = setup()
+      const h = handlers()
+      t.recognition.listen('en', { local: true, giveUpAfterMs: CONVERSATION_SILENCE_MS, ...h })
+      return { ...t, h, r: t.made[0] as FakeRecognition }
+    }
+
+    it('aborts after 8 seconds with nothing heard, and says no-speech', () => {
+      const { r, h, clock } = waiting()
+      r.onstart?.()
+      clock.run(7_999)
+      expect(h.onError).not.toHaveBeenCalled()
+      clock.run(1)
+      expect(h.onError).toHaveBeenCalledExactlyOnceWith('no-speech')
+      expect(r.calls).toEqual(['start', 'abort'])
+      r.onend?.()
+      expect(h.onFinal).not.toHaveBeenCalled()
+    })
+
+    it('counts only from when it listens, so a permission prompt uses none of it', () => {
+      const { r, h, clock } = waiting()
+      clock.run(20_000)
+      expect(h.onError).not.toHaveBeenCalled()
+      r.onstart?.()
+      clock.run(7_999)
+      expect(h.onError).not.toHaveBeenCalled()
+      clock.run(1)
+      expect(h.onError).toHaveBeenCalledExactlyOnceWith('no-speech')
+    })
+
+    it('stops counting once something is heard, but not for an empty result', () => {
+      const { r, h, clock } = waiting()
+      r.onstart?.()
+      r.onresult?.({ results: results(['', false]) })
+      clock.run(5_000)
+      r.onresult?.({ results: results(['Who', false]) })
+      clock.run(10_000)
+      expect(h.onError).not.toHaveBeenCalled()
+      r.onend?.()
+      expect(h.onFinal).toHaveBeenCalledExactlyOnceWith('Who')
+    })
+
+    it('never gives up on a single question', () => {
+      const { recognition, made, clock } = setup()
+      const h = handlers()
+      recognition.listen('en', { local: true, ...h })
+      made[0]?.onstart?.()
+      clock.run(CONVERSATION_SILENCE_MS * 2)
+      expect(h.onError).not.toHaveBeenCalled()
+    })
   })
 
   it('a start that throws fails the session', () => {

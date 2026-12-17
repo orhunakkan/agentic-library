@@ -168,8 +168,8 @@ export function Reader({
     lang: view.book.language,
     privateBook: isPrivateBookSlug(view.book.slug),
     active: panelOpen || sheetOpen,
-    send: (text) => {
-      void ask.ask(text, askQuote, { spoken: true })
+    send: (text, conversation) => {
+      void ask.ask(text, askQuote, { spoken: true, conversation })
       setAskQuote(null)
     },
   })

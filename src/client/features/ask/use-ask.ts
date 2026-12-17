@@ -139,6 +139,7 @@ export function useAsk(
   const answering = useRef<Promise<void>>(Promise.resolve())
   /** Whether the player has the conversation, so this hook asks and keeps nothing until it is given back. */
   const lent = useRef(false)
+  const [handedOver, setHandedOver] = useState(false)
   const [reopened, setReopened] = useState(0)
   /** The conversation to open in the account rather than the newest: the one open where it was handed over from. */
   const preferred = useRef(openId)
@@ -154,6 +155,7 @@ export function useAsk(
     generation.current++
     abort.current?.abort()
     lent.current = false
+    setHandedOver(false)
     const opened = new ThreadKeeper(bookSlug, { storage: browserStorage(), api: threadsApi }, setView)
     keeperRef.current = opened
     setKeeper(opened)
@@ -163,6 +165,7 @@ export function useAsk(
     const leave = holdThread(bookSlug, {
       letGo: async () => {
         lent.current = true
+        setHandedOver(true)
         abort.current?.abort()
         await answering.current
         await opened.handOver()
@@ -207,6 +210,8 @@ export function useAsk(
         action?: AskAction | null
         prompt?: string | null
         spoken?: boolean
+        /** With `spoken`: part of a conversation, whose answers are kept short to listen to. */
+        conversation?: boolean
         /** Sends the book only up to the reader's place even when the thread's whole-book switch is on. */
         upToPage?: boolean
         /** With a quiz: the result of the quiz it follows up, on what the reader missed there. */
@@ -282,6 +287,7 @@ export function useAsk(
           ...(action ? { action } : {}),
           ...(prompt ? { prompt } : {}),
           ...(options.spoken ? { spoken: true as const } : {}),
+          ...(options.spoken && options.conversation ? { conversation: true as const } : {}),
           ...(current().tutor && !action ? { tutor: true as const } : {}),
           ...(followUp ? { followUp } : {}),
           ...(action === 'quiz' ? { mixed: true as const } : {}),
@@ -458,6 +464,8 @@ export function useAsk(
     /** Where the open conversation is kept, and its id in the account. */
     keptIn: view.keptIn,
     threadId: view.id,
+    /** Whether the player has the conversation for now, so nothing can be asked here. */
+    lent: handedOver,
     startNew,
     openThread,
     removeThread,
