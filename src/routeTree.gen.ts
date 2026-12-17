@@ -34,6 +34,7 @@ import { Route as AccountApiKeysRouteImport } from './routes/account/api-keys'
 import { Route as AccountAskHistoryRouteImport } from './routes/account/ask-history'
 import { Route as AccountExportRouteImport } from './routes/account/export'
 import { Route as AccountListenQueueRouteImport } from './routes/account/listen-queue'
+import { Route as AccountOrganiseRouteImport } from './routes/account/organise'
 import { Route as AccountPronunciationRouteImport } from './routes/account/pronunciation'
 import { Route as AccountRatingsRouteImport } from './routes/account/ratings'
 import { Route as AccountReadingStatusRouteImport } from './routes/account/reading-status'
@@ -313,6 +314,11 @@ const AccountExportRoute = AccountExportRouteImport.update({
 const AccountListenQueueRoute = AccountListenQueueRouteImport.update({
   id: '/account/listen-queue',
   path: '/account/listen-queue',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountOrganiseRoute = AccountOrganiseRouteImport.update({
+  id: '/account/organise',
+  path: '/account/organise',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountPronunciationRoute = AccountPronunciationRouteImport.update({
@@ -1134,6 +1140,7 @@ export interface FileRoutesByFullPath {
   '/account/ask-history': typeof AccountAskHistoryRoute
   '/account/export': typeof AccountExportRoute
   '/account/listen-queue': typeof AccountListenQueueRoute
+  '/account/organise': typeof AccountOrganiseRoute
   '/account/pronunciation': typeof AccountPronunciationRoute
   '/account/ratings': typeof AccountRatingsRoute
   '/account/reading-status': typeof AccountReadingStatusRoute
@@ -1315,6 +1322,7 @@ export interface FileRoutesByTo {
   '/account/ask-history': typeof AccountAskHistoryRoute
   '/account/export': typeof AccountExportRoute
   '/account/listen-queue': typeof AccountListenQueueRoute
+  '/account/organise': typeof AccountOrganiseRoute
   '/account/pronunciation': typeof AccountPronunciationRoute
   '/account/ratings': typeof AccountRatingsRoute
   '/account/reading-status': typeof AccountReadingStatusRoute
@@ -1497,6 +1505,7 @@ export interface FileRoutesById {
   '/account/ask-history': typeof AccountAskHistoryRoute
   '/account/export': typeof AccountExportRoute
   '/account/listen-queue': typeof AccountListenQueueRoute
+  '/account/organise': typeof AccountOrganiseRoute
   '/account/pronunciation': typeof AccountPronunciationRoute
   '/account/ratings': typeof AccountRatingsRoute
   '/account/reading-status': typeof AccountReadingStatusRoute
@@ -1680,6 +1689,7 @@ export interface FileRouteTypes {
     | '/account/ask-history'
     | '/account/export'
     | '/account/listen-queue'
+    | '/account/organise'
     | '/account/pronunciation'
     | '/account/ratings'
     | '/account/reading-status'
@@ -1861,6 +1871,7 @@ export interface FileRouteTypes {
     | '/account/ask-history'
     | '/account/export'
     | '/account/listen-queue'
+    | '/account/organise'
     | '/account/pronunciation'
     | '/account/ratings'
     | '/account/reading-status'
@@ -2042,6 +2053,7 @@ export interface FileRouteTypes {
     | '/account/ask-history'
     | '/account/export'
     | '/account/listen-queue'
+    | '/account/organise'
     | '/account/pronunciation'
     | '/account/ratings'
     | '/account/reading-status'
@@ -2224,6 +2236,7 @@ export interface RootRouteChildren {
   AccountAskHistoryRoute: typeof AccountAskHistoryRoute
   AccountExportRoute: typeof AccountExportRoute
   AccountListenQueueRoute: typeof AccountListenQueueRoute
+  AccountOrganiseRoute: typeof AccountOrganiseRoute
   AccountPronunciationRoute: typeof AccountPronunciationRoute
   AccountRatingsRoute: typeof AccountRatingsRoute
   AccountReadingStatusRoute: typeof AccountReadingStatusRoute
@@ -2556,6 +2569,13 @@ declare module '@tanstack/react-router' {
       path: '/account/listen-queue'
       fullPath: '/account/listen-queue'
       preLoaderRoute: typeof AccountListenQueueRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/organise': {
+      id: '/account/organise'
+      path: '/account/organise'
+      fullPath: '/account/organise'
+      preLoaderRoute: typeof AccountOrganiseRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account/pronunciation': {
@@ -3665,6 +3685,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountAskHistoryRoute: AccountAskHistoryRoute,
   AccountExportRoute: AccountExportRoute,
   AccountListenQueueRoute: AccountListenQueueRoute,
+  AccountOrganiseRoute: AccountOrganiseRoute,
   AccountPronunciationRoute: AccountPronunciationRoute,
   AccountRatingsRoute: AccountRatingsRoute,
   AccountReadingStatusRoute: AccountReadingStatusRoute,

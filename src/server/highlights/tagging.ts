@@ -44,6 +44,14 @@ export async function tagsForSuggesting(db: Db, userId: number): Promise<string[
   return (await tagsInUse(db, userId)).map(({ tag }) => tag)
 }
 
+/** Those of `tags` that a highlight of the reader's has, however rarely. */
+export async function tagsTaken(db: Db, userId: number, tags: readonly string[]): Promise<Set<string>> {
+  const rows = await db<{ tag: string }[]>`
+    select distinct tag from highlights, unnest(tags) as tag
+    where user_id = ${userId} and tag = any(${[...tags]}::text[])`
+  return new Set(rows.map((row) => row.tag))
+}
+
 /** The reader's highlights with no tag that the Organise page hasn't asked about, newest first. */
 export async function untaggedHighlights(db: Db, userId: number): Promise<string[]> {
   const rows = await db<{ id: string }[]>`

@@ -34,6 +34,7 @@ import { StartOrContinue } from '~/client/features/library/StartOrContinue'
 import { useInBookSearch } from '~/client/features/library/use-in-book-search'
 import { AddToQueue } from '~/client/features/listen-queue/AddToQueue'
 import { DownloadButton } from '~/client/features/offline/DownloadButton'
+import { SuggestShelves } from '~/client/features/organise/OrganiseLinks'
 import { BookRating } from '~/client/features/ratings/BookRating'
 import { BookStatus } from '~/client/features/reading-status/BookStatus'
 import { AddToShelf } from '~/client/features/shelves/AddToShelf'
@@ -314,6 +315,7 @@ function Header({ page, rating, status }: { page: Page; rating: RatingState; sta
         <ReadAloudButton slug={page.slug} />
         {page.audiobook && <ListenButton audio={page.audiobook.player} />}
         <AddToShelf slug={page.slug} />
+        <SuggestShelves id={page.id} />
         <AddToQueue book={page.slug} />
         <DownloadButton slug={page.slug} title={page.title} />
         {page.article && <ArchiveButton id={page.id} article={page.article} />}

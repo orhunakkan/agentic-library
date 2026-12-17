@@ -14,6 +14,7 @@ import { HighlightFilters } from '~/client/features/highlights/HighlightFilters'
 import { SWATCH } from '~/client/features/highlights/HighlightPopover'
 import { placeLabel, TAG_ERROR_MESSAGE } from '~/client/features/highlights/highlight-text'
 import { browserShareDeps, highlightImageHref, shareHighlightImage } from '~/client/features/highlights/share-image'
+import { OrganiseLink } from '~/client/features/organise/OrganiseLinks'
 import { cn } from '~/client/lib/cn'
 import { getHighlightsPage } from '~/server/account-functions'
 import { handleHighlightsForm } from '~/server/highlights/actions'
@@ -267,6 +268,7 @@ function MainPage({
               <Trans>Daily review</Trans>
             </Link>
           )}
+          {hasHighlights && <OrganiseLink />}
           {offerReadwise && (
             <Link
               to="/account/api-keys"

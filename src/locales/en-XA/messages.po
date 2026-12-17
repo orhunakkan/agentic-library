@@ -47,6 +47,11 @@ msgstr ""
 msgid "{0, plural, one {{done} of # hour in {year}} other {{done} of # hours in {year}}}"
 msgstr ""
 
+#. placeholder {0}: page.settled
+#: src/client/features/organise/OrganisePage.tsx
+msgid "{0, plural, one {{settled} looked at, with nothing left to suggest. It isn’t sent again for 30 days, unless you press Clear.} other {{settled} looked at, with nothing left to suggest. They aren’t sent again for 30 days, unless you press Clear.}}"
+msgstr ""
+
 #. placeholder {0}: books.length
 #: src/routes/library/$series/index.tsx
 msgid "{0, plural, one {{volumes} volume} other {{volumes} volumes}}"
@@ -117,6 +122,11 @@ msgstr ""
 msgid "{0, plural, one {Added {list} from the book’s ISBN. Change it under Cover and details.} other {Added {list} from the book’s ISBN. Change them under Cover and details.}}"
 msgstr ""
 
+#. placeholder {0}: plan.requests
+#: src/client/features/organise/OrganisePage.tsx
+msgid "{0, plural, one {At most about {requests} request and {tokens} tokens.} other {At most about {requests} requests and {tokens} tokens.}}"
+msgstr ""
+
 #. placeholder {0}: packages.length
 #: src/client/features/run-code/run-messages.ts
 msgid "{0, plural, one {Loading {list}. The first time downloads it once.} other {Loading {list}. The first time downloads them once.}}"
@@ -140,6 +150,11 @@ msgstr ""
 #. placeholder {0}: usage.characters
 #: src/client/features/account/account-messages.ts
 msgid "{0, plural, one {Read aloud used # character on this key in the last 30 days (about {cost} at {name}’s pay-as-you-go price).} other {Read aloud used # characters on this key in the last 30 days (about {cost} at {name}’s pay-as-you-go price).}}"
+msgstr ""
+
+#. placeholder {0}: plan.items
+#: src/client/features/organise/OrganisePage.tsx
+msgid "{0, plural, one {Start takes the newest one. Press it again later for more.} other {Start takes the newest {items}. Press it again later for more.}}"
 msgstr ""
 
 #. placeholder {0}: hit.chapterTitle
@@ -296,6 +311,30 @@ msgstr ""
 msgid "{count, plural, one {{removed} book you removed isn’t shown.} other {{removed} books you removed aren’t shown.}}"
 msgstr ""
 
+#: src/client/features/organise/organise-text.ts
+msgid "{count, plural, one {{shown} added to the shelf.} other {{shown} added to the shelf.}}"
+msgstr ""
+
+#: src/client/features/organise/organise-text.ts
+msgid "{count, plural, one {{shown} article is on no shelf.} other {{shown} articles are on no shelf.}}"
+msgstr ""
+
+#: src/client/features/organise/organise-text.ts
+msgid "{count, plural, one {{shown} book or audiobook is on no shelf.} other {{shown} books and audiobooks are on no shelf.}}"
+msgstr ""
+
+#: src/client/features/organise/organise-text.ts
+msgid "{count, plural, one {{shown} highlight has no tag.} other {{shown} highlights have no tag.}}"
+msgstr ""
+
+#: src/client/features/organise/organise-text.ts
+msgid "{count, plural, one {{shown} highlight tagged.} other {{shown} highlights tagged.}}"
+msgstr ""
+
+#: src/client/features/organise/organise-text.ts
+msgid "{count, plural, one {{shown} suggestion dismissed.} other {{shown} suggestions dismissed.}}"
+msgstr ""
+
 #: src/client/features/articles/article-messages.ts
 msgid "{count, plural, one {{span} day ago} other {{span} days ago}}"
 msgstr ""
@@ -428,6 +467,10 @@ msgstr ""
 msgid "{count, plural, one {Set {books} book to {status}.} other {Set {books} books to {status}.}}"
 msgstr ""
 
+#: src/client/features/organise/organise-text.ts
+msgid "{count, plural, one {Tagged, but for {shown} highlight that has ten tags already.} other {Tagged, but for {shown} highlights that have ten tags already.}}"
+msgstr ""
+
 #: src/client/features/github-repos/repo-messages.ts
 msgid "{count, plural, one {This file shows # picture from other sites. Showing them lets those sites see your visit.} other {This file shows # pictures from other sites. Showing them lets those sites see your visit.}}"
 msgstr ""
@@ -515,6 +558,10 @@ msgstr ""
 
 #: src/client/features/run-code/run-messages.ts
 msgid "{engine} restarted. Variables from earlier examples are gone."
+msgstr ""
+
+#: src/client/features/organise/OrganisePage.tsx
+msgid "{failed, plural, one {Your model’s answer about {failedShown} of them couldn’t be read. Continue tries it again.} other {Your model’s answers about {failedShown} of them couldn’t be read. Continue tries them again.}}"
 msgstr ""
 
 #: src/client/features/lookup/lookup-messages.ts
@@ -780,6 +827,10 @@ msgstr ""
 
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "{more, plural, one {{days}-day streak. Read # more minute today to keep it.} other {{days}-day streak. Read # more minutes today to keep it.}}"
+msgstr ""
+
+#: src/client/features/organise/organise-text.ts
+msgid "{mostWaiting} suggestions are waiting for you, the most there can be. Look through some of them first."
 msgstr ""
 
 #: src/client/features/reading-stats/stats-copy.ts
@@ -1349,6 +1400,7 @@ msgstr ""
 #: src/client/features/feeds/FeedPage.tsx
 #: src/client/features/flashcards/FlashcardsPage.tsx
 #: src/client/features/github-repos/ReposPage.tsx
+#: src/client/features/organise/OrganisePage.tsx
 #: src/client/features/read-aloud/PronunciationPage.tsx
 #: src/client/features/reading-stats/StatsPage.tsx
 #: src/client/features/vocabulary/VocabularyPage.tsx
@@ -1520,6 +1572,10 @@ msgstr ""
 msgid "Add tags"
 msgstr ""
 
+#: src/client/features/organise/OrganisePage.tsx
+msgid "Add the tag {name}"
+msgstr ""
+
 #: src/client/features/xray/XrayTab.tsx
 msgid "Add this chapter up to your page"
 msgstr ""
@@ -1529,6 +1585,7 @@ msgid "Add to “{addsToName}”"
 msgstr ""
 
 #: src/client/features/articles/ArticleCard.tsx
+#: src/client/features/organise/OrganisePage.tsx
 msgid "Add to {name}"
 msgstr ""
 
@@ -1672,6 +1729,10 @@ msgstr ""
 
 #: src/client/features/import/ImportQueue.tsx
 msgid "Already in your library"
+msgstr ""
+
+#: src/client/features/organise/OrganisePage.tsx
+msgid "Already looked at"
 msgstr ""
 
 #: src/client/features/ask/SaveCardButton.tsx
@@ -1902,6 +1963,7 @@ msgstr ""
 #: src/client/features/articles/ArticlesPage.tsx
 #: src/client/features/book-details/PrivateBookPage.tsx
 #: src/client/features/library/own-shelves.ts
+#: src/client/features/organise/organise-text.ts
 #: src/client/features/shelves/smart-form.ts
 #: src/routes/account/articles/index.tsx
 msgid "Articles"
@@ -2408,6 +2470,7 @@ msgstr ""
 
 #: src/client/features/account/storage-text.ts
 #: src/client/features/library/library-view.ts
+#: src/client/features/organise/organise-text.ts
 #: src/client/features/shelves/smart-form.ts
 msgid "Books"
 msgstr ""
@@ -2882,6 +2945,7 @@ msgstr ""
 #: src/client/features/github-repos/RepoAsk.tsx
 #: src/client/features/library/InBookSearch.tsx
 #: src/client/features/listen-queue/UpNext.tsx
+#: src/client/features/organise/OrganisePage.tsx
 #: src/routes/library/index.tsx
 msgid "Clear"
 msgstr ""
@@ -2895,6 +2959,10 @@ msgstr ""
 msgid "Clear filters"
 msgstr ""
 
+#: src/client/features/organise/OrganisePage.tsx
+msgid "Clear forgets this and every suggestion you haven’t answered, so a later Start may ask about them again. Nothing on your shelves or your highlights changes."
+msgstr ""
+
 #: src/client/features/listen-queue/UpNext.tsx
 msgid "Clear queue"
 msgstr ""
@@ -2905,6 +2973,10 @@ msgstr ""
 
 #: src/client/features/reader/ReaderSearch.tsx
 msgid "Clear search"
+msgstr ""
+
+#: src/client/features/organise/organise-text.ts
+msgid "Cleared. Start may ask about those again."
 msgstr ""
 
 #: src/client/features/book-details/LookupPanel.tsx
@@ -3086,6 +3158,7 @@ msgid "Context size, in tokens"
 msgstr ""
 
 #: src/client/features/book-details/AudiobookTranscript.tsx
+#: src/client/features/organise/OrganisePage.tsx
 #: src/client/features/passkeys/PasskeysSection.tsx
 msgid "Continue"
 msgstr ""
@@ -3913,6 +3986,10 @@ msgstr ""
 
 #: src/client/features/feeds/FeedPage.tsx
 msgid "Dismiss all"
+msgstr ""
+
+#: src/client/features/organise/OrganisePage.tsx
+msgid "Dismiss<0> for {name}</0>"
 msgstr ""
 
 #. The settings for the kind of screen the book is read on
@@ -4819,6 +4896,10 @@ msgstr ""
 msgid "Finished in {shown} ms."
 msgstr ""
 
+#: src/client/features/organise/OrganisePage.tsx
+msgid "Finished. Nothing more is sent."
+msgstr ""
+
 #: src/client/features/notes/PageSlot.tsx
 msgid "Fit the page"
 msgstr ""
@@ -4918,6 +4999,10 @@ msgstr ""
 
 #: src/client/features/webhooks/webhook-text.ts
 msgid "Folio couldn’t reach the address."
+msgstr ""
+
+#: src/client/features/organise/organise-text.ts
+msgid "Folio couldn’t reach the model. Check that it’s running, then continue."
 msgstr ""
 
 #: src/client/features/read-aloud/messages.ts
@@ -5084,6 +5169,10 @@ msgstr ""
 
 #: src/routes/copyright.tsx
 msgid "Folio replies to say it got the notice. If the notice is complete, Folio removes what it names, and tells the reader who uploaded it what was removed, why, and who sent the notice. Removal deletes the copy on Folio, and the reader still has their own file."
+msgstr ""
+
+#: src/client/features/organise/OrganisePage.tsx
+msgid "Folio restarted while your model was answering. Continue goes on from where it stopped."
 msgstr ""
 
 #: src/client/features/run-code/run-messages.ts
@@ -5419,6 +5508,10 @@ msgstr ""
 msgid "Goes on transcribing readers’ audiobooks, and tries again what failed."
 msgstr ""
 
+#: src/client/features/organise/organise-text.ts
+msgid "Going on. What your model suggests shows here as it comes. You can leave this page meanwhile."
+msgstr ""
+
 #: src/client/features/flashcards/ReviewSession.tsx
 msgid "Good"
 msgstr ""
@@ -5486,6 +5579,10 @@ msgstr ""
 msgid "Have Folio tell another service, such as Zapier, Make, n8n or Home Assistant, as soon as you change a highlight or save an article."
 msgstr ""
 
+#: src/client/features/organise/OrganisePage.tsx
+msgid "Have your own AI model suggest shelves for the books and articles that are on none, and tags for your highlights. Nothing is sent until you press Start, and nothing is put on a shelf or tagged until you accept it."
+msgstr ""
+
 #: src/client/features/reader/Contents.tsx
 msgid "Hide contents panel"
 msgstr ""
@@ -5544,6 +5641,7 @@ msgstr ""
 #: src/client/features/account/ui.tsx
 #: src/client/features/daily-review/DailyReviewPage.tsx
 #: src/client/features/github-repos/RepoPanel.tsx
+#: src/client/features/organise/organise-text.ts
 #: src/client/features/reader/Contents.tsx
 #: src/routes/account/highlights/index.tsx
 msgid "Highlights"
@@ -5924,6 +6022,14 @@ msgstr ""
 
 #: src/client/features/connected-apps/ConsentPage.tsx
 msgid "It calls itself"
+msgstr ""
+
+#: src/client/features/organise/OrganisePage.tsx
+msgid "It goes to {maker}, for your Ask model, {name}, on your own API key, and they bill you for it."
+msgstr ""
+
+#: src/client/features/organise/OrganisePage.tsx
+msgid "It goes to your own endpoint, for your Ask model, {name}."
 msgstr ""
 
 #: src/client/features/import/overlay-import.ts
@@ -6380,6 +6486,10 @@ msgstr ""
 msgid "Look up any word"
 msgstr ""
 
+#: src/client/features/organise/OrganisePage.tsx
+msgid "Looked at {done} of {total}"
+msgstr ""
+
 #: src/client/features/feeds/FollowFeedForm.tsx
 msgid "Looking for the feed…"
 msgstr ""
@@ -6783,6 +6893,7 @@ msgid "Never"
 msgstr ""
 
 #: src/client/features/ask/AskPanel.tsx
+#: src/client/features/organise/OrganisePage.tsx
 msgid "New"
 msgstr ""
 
@@ -7054,6 +7165,10 @@ msgstr ""
 msgid "No microphone was found."
 msgstr ""
 
+#: src/client/features/organise/organise-text.ts
+msgid "No model can answer. Add an API key for the model you chose for Ask, or your own endpoint, on API keys."
+msgstr ""
+
 #: src/client/features/admin/InvitesList.tsx
 msgid "No note"
 msgstr ""
@@ -7096,6 +7211,10 @@ msgstr ""
 
 #: src/client/components/CommandPalette.tsx
 msgid "No results for “{shownQuery}”. Try another word."
+msgstr ""
+
+#: src/client/features/organise/OrganisePage.tsx
+msgid "No shelf to suggest for this book."
 msgstr ""
 
 #: src/client/features/shelves/rules-text.ts
@@ -7236,6 +7355,10 @@ msgstr ""
 msgid "Not shared"
 msgstr ""
 
+#: src/client/features/organise/OrganisePage.tsx
+msgid "Not sorted yet"
+msgstr ""
+
 #: src/client/features/articles/article-messages.ts
 msgid "Not summarised: there was no API key or endpoint for your model."
 msgstr ""
@@ -7336,6 +7459,10 @@ msgstr ""
 msgid "Nothing is put on a shelf until you press it."
 msgstr ""
 
+#: src/client/features/organise/organise-text.ts
+msgid "Nothing left to sort."
+msgstr ""
+
 #: src/client/features/feeds/feed-messages.ts
 msgid "Nothing new."
 msgstr ""
@@ -7352,12 +7479,20 @@ msgstr ""
 msgid "Nothing read in {year}."
 msgstr ""
 
+#: src/client/features/organise/organise-text.ts
+msgid "Nothing to add: they’re on that shelf already."
+msgstr ""
+
 #: src/client/features/player/HighlightSentenceButton.tsx
 msgid "Nothing to highlight yet"
 msgstr ""
 
 #: src/routes/share.tsx
 msgid "Nothing to save"
+msgstr ""
+
+#: src/client/features/organise/organise-text.ts
+msgid "Nothing to tag: they have that tag already."
 msgstr ""
 
 #: src/client/features/library/bulk-notice.ts
@@ -7370,6 +7505,10 @@ msgstr ""
 
 #: src/client/features/connected-apps/ConsentPage.tsx
 msgid "Nothing was connected"
+msgstr ""
+
+#: src/client/features/organise/organise-text.ts
+msgid "Nothing was ticked, so nothing changed."
 msgstr ""
 
 #: src/client/features/account/account-messages.ts
@@ -7746,6 +7885,17 @@ msgstr ""
 
 #: src/client/features/lookup/lookup-messages.ts
 msgid "Or translate on this device, without a key."
+msgstr ""
+
+#: src/client/components/AccountMenu.tsx
+#: src/client/features/account/ui.tsx
+#: src/client/features/organise/OrganisePage.tsx
+#: src/routes/account/organise.tsx
+msgid "Organise"
+msgstr ""
+
+#: src/client/features/organise/OrganiseLinks.tsx
+msgid "Organise with your AI model"
 msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
@@ -8700,6 +8850,10 @@ msgstr ""
 msgid "Relaxed"
 msgstr ""
 
+#: src/client/features/organise/OrganisePage.tsx
+msgid "Reload"
+msgstr ""
+
 #: src/client/features/notes/NoteEditor.tsx
 #: src/client/features/notes/PageTextPanel.tsx
 msgid "Reload the note"
@@ -9596,6 +9750,18 @@ msgstr ""
 msgid "Sends your highlights and notes in this chapter with the question."
 msgstr ""
 
+#: src/client/features/organise/organise-text.ts
+msgid "Sent for each, archived ones too: its title, site and language, and its summary if it has one, or else its description and the first lines of its text, with the names of your shelves."
+msgstr ""
+
+#: src/client/features/organise/organise-text.ts
+msgid "Sent for each: its title, author, language, description, chapter titles and the first lines of its text, with the names of your shelves. An audiobook has no text to send."
+msgstr ""
+
+#: src/client/features/organise/organise-text.ts
+msgid "Sent for each: the passage, your note on it, and the book’s title and author, with the tags you use."
+msgstr ""
+
 #: src/routes/account/api-keys.tsx
 msgid "Separated by commas, such as af_heart, am_michael. Leave it empty to use the list a Kokoro-FastAPI server gives."
 msgstr ""
@@ -9685,6 +9851,10 @@ msgstr ""
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Shelves and ratings"
+msgstr ""
+
+#: src/client/features/organise/OrganisePage.tsx
+msgid "Shelves for this book"
 msgstr ""
 
 #: src/client/features/flashcards/ReviewSession.tsx
@@ -10040,6 +10210,10 @@ msgstr ""
 msgid "Something went wrong."
 msgstr ""
 
+#: src/client/features/organise/organise-text.ts
+msgid "Something went wrong. Continue goes on from where it stopped."
+msgstr ""
+
 #: src/client/features/account/account-messages.ts
 #: src/client/features/admin/admin-client.ts
 #: src/client/features/articles/article-messages.ts
@@ -10156,8 +10330,16 @@ msgstr ""
 msgid "Start review ({dueCount})"
 msgstr ""
 
+#: src/client/features/organise/OrganisePage.tsx
+msgid "Start<0> with {title}</0>"
+msgstr ""
+
 #: src/client/features/articles/article-messages.ts
 msgid "Started"
+msgstr ""
+
+#: src/client/features/organise/organise-text.ts
+msgid "Started. What your model suggests shows here as it comes. You can leave this page meanwhile."
 msgstr ""
 
 #: src/client/features/webhooks/WebhooksPage.tsx
@@ -10184,6 +10366,7 @@ msgstr ""
 #: src/client/features/ask/AskPanel.tsx
 #: src/client/features/book-details/AudiobookTranscript.tsx
 #: src/client/features/notes/NoteAi.tsx
+#: src/client/features/organise/OrganisePage.tsx
 #: src/client/features/run-code/RunDialog.tsx
 #: src/client/features/xray/XrayTab.tsx
 msgid "Stop"
@@ -10256,6 +10439,10 @@ msgstr ""
 msgid "Stopped."
 msgstr ""
 
+#: src/client/features/organise/organise-text.ts
+msgid "Stopped. Nothing more is sent, and what was suggested already is kept."
+msgstr ""
+
 #: src/client/features/xray/xray-view.ts
 msgid "Stopped. The chapters built so far are kept."
 msgstr ""
@@ -10308,8 +10495,18 @@ msgstr ""
 msgid "Such as kokoro or tts-1."
 msgstr ""
 
+#: src/client/features/organise/OrganiseLinks.tsx
+#: src/client/features/organise/OrganisePage.tsx
+msgid "Suggest shelves"
+msgstr ""
+
 #: src/client/features/articles/ArticleCard.tsx
+#: src/client/features/organise/OrganisePage.tsx
 msgid "Suggested shelves"
+msgstr ""
+
+#: src/client/features/organise/OrganisePage.tsx
+msgid "Suggested tags"
 msgstr ""
 
 #: src/client/features/articles/article-messages.ts
@@ -10508,6 +10705,10 @@ msgstr ""
 msgid "That book wasn’t found. It may have been deleted already."
 msgstr ""
 
+#: src/client/features/organise/organise-text.ts
+msgid "That book wasn’t found. It may have been deleted."
+msgstr ""
+
 #: src/client/features/gutenberg/gutenberg-client.ts
 msgid "That book’s file is larger than 50 MB."
 msgstr ""
@@ -10674,6 +10875,10 @@ msgstr ""
 msgid "That shared file is no longer here. Share it again, or choose it below."
 msgstr ""
 
+#: src/client/features/organise/organise-text.ts
+msgid "That shelf is smart now, so it fills itself by its rules. The suggestions for it are gone."
+msgstr ""
+
 #: src/client/features/shelves/shelf-list.ts
 msgid "That shelf was deleted on another device."
 msgstr ""
@@ -10716,6 +10921,10 @@ msgstr ""
 
 #: src/client/features/account/signup-messages.ts
 msgid "That username isn’t available. Try another."
+msgstr ""
+
+#: src/client/features/organise/organise-text.ts
+msgid "That was too long for your model. Continue tries again."
 msgstr ""
 
 #: src/routes/account/journal/index.tsx
@@ -11039,6 +11248,10 @@ msgstr ""
 msgid "The marking didn’t come back in a form Folio can read."
 msgstr ""
 
+#: src/client/features/organise/organise-text.ts
+msgid "The model is busy. Continue in a few minutes."
+msgstr ""
+
 #: src/routes/account/api-keys.tsx
 msgid "The model you saved under Your own endpoint, at the address you gave."
 msgstr ""
@@ -11231,6 +11444,10 @@ msgstr ""
 msgid "Theme (with its custom colours), font, line spacing and page width follow you to your other devices. Your own font, text weight, spacing and margins stay on this device."
 msgstr ""
 
+#: src/client/features/organise/organise-text.ts
+msgid "There is already a run to finish. Let it go on, or stop it, before you start another."
+msgstr ""
+
 #: src/client/features/run-code/run-messages.ts
 msgid "There is no {language} example above this one in this chapter."
 msgstr ""
@@ -11257,6 +11474,10 @@ msgstr ""
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "There isn’t room on this device for this repository (about {size})."
+msgstr ""
+
+#: src/client/features/organise/organise-text.ts
+msgid "There was nothing to go through. The page is up to date now."
 msgstr ""
 
 #: src/client/features/notes/NoteAi.tsx
@@ -11748,6 +11969,14 @@ msgstr ""
 
 #: src/client/features/book-details/page-notices.ts
 msgid "Those details couldn’t be saved. Check the title and author, then try again."
+msgstr ""
+
+#: src/client/features/organise/organise-text.ts
+msgid "Those don’t fit: your shelves can hold {mostBooks} books in all. Take some off, or tick fewer."
+msgstr ""
+
+#: src/client/features/organise/organise-text.ts
+msgid "Those suggestions were gone already. The page is up to date now."
 msgstr ""
 
 #: src/client/features/vocabulary/VocabularyPage.tsx
@@ -12522,6 +12751,10 @@ msgstr ""
 msgid "Waiting for confirmation: <0>{waiting}</0>. Open the link we sent within 24 hours, while signed in."
 msgstr ""
 
+#: src/client/features/organise/OrganisePage.tsx
+msgid "Waiting for you"
+msgstr ""
+
 #: src/client/features/passkeys/PasskeySignIn.tsx
 #: src/client/features/passkeys/PasskeysSection.tsx
 msgid "Waiting for your passkey…"
@@ -12716,6 +12949,10 @@ msgstr ""
 
 #: src/routes/privacy.tsx
 msgid "When you look up a book’s details or a word, Folio’s server asks Open Library, Wiktionary or Wikipedia for the title, ISBN or word. When a book you import has an ISBN and lacks a cover, a description or a year, the server asks Open Library for that ISBN, and Google Books too if this site is set up to use it, to fill them in. Your IP address isn’t sent to them, except that your browser loads the covers a search of yours finds from Open Library or Google Books, which then see it."
+msgstr ""
+
+#: src/routes/privacy.tsx
+msgid "When you press Start on the Organise page, up to 100 of your books or articles on no shelf, or 250 of your highlights with no tag, go to that provider in the same way, on your own key, in short extracts. For a book: its title, author, language, description, chapter titles and the first lines of its text (an audiobook’s text isn’t sent, as it has none). For an article: its title, site and language, with its summary if it has one, or else its description and the first lines of its text. For a highlight: the passage, your note on it, and the book’s title and author. The names of your shelves, or the tags you use, go with them. From a book’s own page, only that book goes. Nothing is sent until you press Start, or Continue on a run that stopped. Folio keeps the shelves and tags that come back, or that there were none, with the model’s name and how far the run got, for 30 days at most, or until you press Clear there or delete the book, the highlight or your account. Nothing goes on a shelf or gets a tag until you accept it."
 msgstr ""
 
 #: src/routes/privacy.tsx
@@ -13194,6 +13431,10 @@ msgstr ""
 msgid "You have {max} webhooks. Remove one to add another."
 msgstr ""
 
+#: src/client/features/organise/organise-text.ts
+msgid "You have {mostShelves} shelves, the most there can be. Delete one, then add these."
+msgstr ""
+
 #: src/client/features/articles/article-messages.ts
 msgid "You have as many saved articles as an account can keep. Delete one to save another."
 msgstr ""
@@ -13427,6 +13668,14 @@ msgstr ""
 msgid "You’ve looked up 300 words this hour. Try again later."
 msgstr ""
 
+#: src/client/features/organise/OrganisePage.tsx
+msgid "You’ve made 60 requests in the last hour. Continue after <0/>."
+msgstr ""
+
+#: src/client/features/organise/OrganisePage.tsx
+msgid "You’ve made 60 requests in the last hour. Continue later."
+msgstr ""
+
 #: src/client/features/highlights/share-image.ts
 msgid "You’ve made a lot of images. Try again in a few minutes."
 msgstr ""
@@ -13568,6 +13817,14 @@ msgstr ""
 
 #: src/client/features/ask/WrittenQuestion.tsx
 msgid "Your answer is sent to your endpoint to be marked."
+msgstr ""
+
+#: src/client/features/organise/organise-text.ts
+msgid "Your API key was refused. Check it on API keys, then continue."
+msgstr ""
+
+#: src/client/features/organise/organise-text.ts
+msgid "Your Ask model or endpoint changed. Continue goes on with the one you chose now."
 msgstr ""
 
 #: src/client/features/articles/SummarySetting.tsx
@@ -13831,6 +14088,10 @@ msgstr ""
 msgid "Your key ({model})"
 msgstr ""
 
+#: src/client/features/organise/OrganisePage.tsx
+msgid "Your last run"
+msgstr ""
+
 #: src/client/features/import/import-problems.ts
 msgid "Your library holds up to {max, plural, one {{most} book} other {{most} books}}. Delete one to import another."
 msgstr ""
@@ -13863,6 +14124,14 @@ msgstr ""
 msgid "Your model didn’t translate this."
 msgstr ""
 
+#: src/client/features/organise/OrganisePage.tsx
+msgid "Your model gets its title, its author or site, its language, and its description, chapter titles and first lines, or an article’s summary, with the names of your shelves."
+msgstr ""
+
+#: src/client/features/organise/OrganisePage.tsx
+msgid "Your model is answering"
+msgstr ""
+
 #: src/client/features/articles/article-messages.ts
 msgid "Your model is summarising the article. Open this page again in a moment to read it."
 msgstr ""
@@ -13873,6 +14142,10 @@ msgstr ""
 
 #: src/client/features/articles/ArticleCard.tsx
 msgid "Your model put this on"
+msgstr ""
+
+#: src/client/features/organise/organise-text.ts
+msgid "Your model’s answers couldn’t be read, twice in a row. Continue tries again; another model may do better."
 msgstr ""
 
 #: src/routes/copyright.tsx
@@ -13941,6 +14214,10 @@ msgstr ""
 msgid "Your own AI model can write a short summary of each article you save, and suggest shelves for it. First, add an API key for the model you chose, or your own endpoint, on <0>API keys</0>."
 msgstr ""
 
+#: src/client/features/organise/OrganisePage.tsx
+msgid "Your own AI model does this. First, add an API key for the model you chose for Ask, or your own endpoint, on <0>API keys</0>."
+msgstr ""
+
 #: src/routes/terms.tsx
 msgid "Your own API keys"
 msgstr ""
@@ -13978,6 +14255,10 @@ msgstr ""
 #: src/client/features/ask/PromptsMenu.tsx
 #: src/routes/account/prompts/index.tsx
 msgid "Your prompts"
+msgstr ""
+
+#: src/client/features/organise/organise-text.ts
+msgid "Your provider says there is no credit left on your key. Continue once there is."
 msgstr ""
 
 #: src/client/features/github-repos/RepoAsk.tsx

@@ -634,6 +634,7 @@ describe('searching every book from the main page', () => {
   it('links to the daily review beside the exports', async () => {
     await open('')
     await expect.element(page.getByTestId('my-highlights-daily-review')).toHaveAttribute('href', '/account/review')
+    await expect.element(page.getByTestId('organise-link')).toHaveAttribute('href', '/account/organise')
     await expect.element(page.getByRole('link', { name: 'Daily review' })).toBeVisible()
   })
 
@@ -643,6 +644,7 @@ describe('searching every book from the main page', () => {
     await expect.element(page.getByTestId('highlights-title')).toBeVisible()
     expect(page.getByTestId('my-highlights-export-all').query()).toBeNull()
     expect(page.getByTestId('my-highlights-daily-review').query()).toBeNull()
+    expect(page.getByTestId('organise-link').query()).toBeNull()
   })
 
   it('points a reader with no Readwise token to the Readwise section', async () => {

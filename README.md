@@ -102,7 +102,10 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   archive them from. Turn on article summaries on Articles and the AI model you chose for Ask, on your own key or
   endpoint, writes a short summary of each article you save and suggests shelves to file it on; it's off until you turn
   it on, and an article goes on a shelf only when you press it, unless you turn on filing there too: then each goes by
-  itself on the suggested shelves you already have, and its card says which and takes it off again. Where the server
+  itself on the suggested shelves you already have, and its card says which and takes it off again. For what is saved
+  already, the Organise page has the same model go through your books, audiobooks and articles on no shelf, or your
+  highlights with no tag, a batch at a time, and lists the shelves and tags it suggests for you to accept; it says
+  first what it sends and in about how many requests, and you can stop it and go on later. Where the server
   has [email to Folio](#email-to-folio) on, get a private address on Articles and
   email newsletters and book files to it: a newsletter is saved as an article the next time you open Articles, and a
   book file waits on the books page for you to import it. An emailed file passes through Folio's server, unlike one
@@ -176,8 +179,8 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   - **Send webhooks**: have Folio tell another service the moment you make, change or delete a highlight or save an
     article: Zapier, Make, n8n, Home Assistant or anything that takes a POST. See [Webhooks](#webhooks).
 - **Install it as an app** on your home screen or desktop, with or without an account.
-- **Your own API key.** Every AI feature (Ask, explain, recaps, quizzes, flashcards, X-Ray, article summaries, translating a word or a
-  passage, and explaining a word) runs on the reader’s own Anthropic or OpenAI key, or on any OpenAI-compatible endpoint they save, such as
+- **Your own API key.** Every AI feature (Ask, explain, recaps, quizzes, flashcards, X-Ray, article summaries, suggested shelves and tags,
+  translating a word or a passage, and explaining a word) runs on the reader’s own Anthropic or OpenAI key, or on any OpenAI-compatible endpoint they save, such as
   OpenRouter, or a model they run with Ollama, LM Studio or vLLM (asking about a repository needs a Claude or GPT
   model). ElevenLabs voices run on their own ElevenLabs key, OpenAI’s voices on their OpenAI key, and their endpoint
   can read aloud too when they give it a speech model, such as Kokoro-FastAPI’s `kokoro`. Transcribing an audiobook

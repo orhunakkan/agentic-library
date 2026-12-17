@@ -161,6 +161,13 @@ describe('the private audiobook page', () => {
       .toHaveAttribute('href', `/account/journal?book=${SLUG}`)
   })
 
+  it('leads to shelves suggested for this one audiobook', async () => {
+    await openAudiobook()
+    await expect
+      .element(main.getByTestId('book-suggest-shelves'))
+      .toHaveAttribute('href', `/account/organise?book=${BOOK_ID}`)
+  })
+
   it('shows the audiobook’s reading status', async () => {
     await openAudiobook()
     await expect.element(main.getByRole('combobox', { name: 'Status' })).toHaveValue('did_not_finish')

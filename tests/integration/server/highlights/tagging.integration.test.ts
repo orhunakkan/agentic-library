@@ -1,6 +1,12 @@
 import { afterAll, beforeEach, describe, expect, vi } from 'vitest'
 import { closeDb, getDb } from '~/server/db'
-import { highlightsToTag, tagHighlights, tagsForSuggesting, untaggedHighlights } from '~/server/highlights/tagging'
+import {
+  highlightsToTag,
+  tagHighlights,
+  tagsForSuggesting,
+  tagsTaken,
+  untaggedHighlights,
+} from '~/server/highlights/tagging'
 import { scheduleReadwisePush } from '~/server/readwise/schedule'
 import { nudgeWebhooks } from '~/server/webhooks/schedule'
 import { it, raw } from '../../../support/server/db-test'
@@ -117,6 +123,15 @@ describe('highlightsToTag', () => {
       },
       { id: gone, quote: 'It is a truth', note: null, tags: [], bookTitle: null, bookAuthor: null },
     ])
+  })
+})
+
+describe('tagsTaken', () => {
+  it('answers which tags the reader’s highlights have, and not another’s', async () => {
+    const { id: userId } = await newReader(db())
+    await highlight(userId, { tags: ['wit', 'pride'] })
+    await highlight((await newReader(db())).id, { tags: ['irony'] })
+    expect(await tagsTaken(db(), userId, ['irony', 'pride', 'new'])).toEqual(new Set(['pride']))
   })
 })
 

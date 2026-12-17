@@ -61,6 +61,7 @@ describe('a downloaded audiobook’s page offline', () => {
     await expect.element(main.getByTestId('audio-download-done')).toHaveTextContent('Downloaded · 4 KB')
     expect(main.getByTestId('audio-download-remove').query()).toBeNull()
     expect(main.getByTestId('book-add-to-shelf').query()).toBeNull()
+    expect(main.getByTestId('book-suggest-shelves').query()).toBeNull()
     expect(main.getByTestId('book-rating').query()).toBeNull()
     expect(main.getByTestId('book-rating-unavailable').query()).toBeNull()
     expect(main.getByTestId('book-status').query()).toBeNull()

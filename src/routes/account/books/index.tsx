@@ -15,6 +15,7 @@ import { takeSharedFile } from '~/client/features/import/shared-files'
 import { MailFiles } from '~/client/features/mail-in/MailFiles'
 import { discardMailItem } from '~/client/features/mail-in/mail-client'
 import { forgetUnlistedCopies } from '~/client/features/offline/reconcile'
+import { OrganiseLink } from '~/client/features/organise/OrganiseLinks'
 import { useMounted } from '~/client/lib/use-mounted'
 import { getMyBooksPage } from '~/server/account-functions'
 import { handleBooksForm } from '~/server/book-actions'
@@ -269,11 +270,16 @@ function BooksScreen() {
             )}
           </p>
         ) : (
-          <ul className="divide-y divide-line">
-            {books.map((book) => (
-              <BookRow key={book.id} book={book} />
-            ))}
-          </ul>
+          <>
+            <p className="mb-4">
+              <OrganiseLink />
+            </p>
+            <ul className="divide-y divide-line">
+              {books.map((book) => (
+                <BookRow key={book.id} book={book} />
+              ))}
+            </ul>
+          </>
         )}
         <p className="mt-5 text-[13.5px] text-muted">
           <Trans>Deleted books are removed at once. Nightly backups keep a copy for up to eight months.</Trans>

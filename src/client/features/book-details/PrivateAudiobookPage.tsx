@@ -6,6 +6,7 @@ import { BackLink } from '~/client/components/BackLink'
 import { Notice } from '~/client/features/account/ui'
 import { BookJournal } from '~/client/features/book-journal/BookJournal'
 import { AudioDownloadButton } from '~/client/features/offline/AudioDownloadButton'
+import { SuggestShelves } from '~/client/features/organise/OrganiseLinks'
 import { usePlayer } from '~/client/features/player/PlayerProvider'
 import { continueEpisode } from '~/client/features/player/position-store'
 import { BookRating } from '~/client/features/ratings/BookRating'
@@ -127,6 +128,7 @@ function Header({
           {startAt ? t`Listen from ${time} in chapter ${chapter}` : usual}
         </button>
         {!offline && <AddToShelf slug={page.slug} />}
+        {!offline && <SuggestShelves id={page.id} />}
         <AudioDownloadButton page={page} offline={offline} />
       </div>
       {!offline && <BookRating slug={page.slug} rating={rating} />}

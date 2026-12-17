@@ -272,3 +272,8 @@ matches it, so the provider's checks on addresses are trusted for members.
   reader didn't write, so a page can influence its summary and the shelves suggested. With filing on too
   (`src/server/articles/filing.ts`), the most it can then do by itself is put that one article on shelves the reader
   already has. It makes no shelf and touches no other book, and the article's card says where it went and takes it off.
+- **A book's text, or a passage, can steer the model that organises the library.** On the Organise page the model reads
+  extracts of several books, articles or highlights at once (`src/server/organise/`), so one of them can influence what
+  is suggested for the others in its request. The most it can do is suggest names: at most three for an item, each
+  cleaned as a typed shelf name or tag is, which do nothing until the reader accepts them. A stolen session can start
+  runs on the reader's own key: at most 60 requests an hour, and it sees only what the session shows it already.

@@ -449,6 +449,20 @@ function PrivacyPage() {
         </p>
         <p>
           <Trans>
+            When you press Start on the Organise page, up to 100 of your books or articles on no shelf, or 250 of your
+            highlights with no tag, go to that provider in the same way, on your own key, in short extracts. For a book:
+            its title, author, language, description, chapter titles and the first lines of its text (an audiobook’s
+            text isn’t sent, as it has none). For an article: its title, site and language, with its summary if it has
+            one, or else its description and the first lines of its text. For a highlight: the passage, your note on it,
+            and the book’s title and author. The names of your shelves, or the tags you use, go with them. From a book’s
+            own page, only that book goes. Nothing is sent until you press Start, or Continue on a run that stopped.
+            Folio keeps the shelves and tags that come back, or that there were none, with the model’s name and how far
+            the run got, for 30 days at most, or until you press Clear there or delete the book, the highlight or your
+            account. Nothing goes on a shelf or gets a tag until you accept it.
+          </Trans>
+        </p>
+        <p>
+          <Trans>
             If you choose your own endpoint instead, they go to the address you saved, with your key if you saved one.
             Folio doesn’t know how that service treats them: its own terms and privacy policy say.
           </Trans>

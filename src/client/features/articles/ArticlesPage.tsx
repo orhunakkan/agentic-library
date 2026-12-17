@@ -3,6 +3,7 @@ import { AppLink } from '~/client/components/AppLink'
 import { AccountPage, Notice } from '~/client/features/account/ui'
 import { MailAddressSection } from '~/client/features/mail-in/MailAddressSection'
 import { MailWaitingList } from '~/client/features/mail-in/MailWaitingList'
+import { OrganiseLink } from '~/client/features/organise/OrganiseLinks'
 import { cn } from '~/client/lib/cn'
 import { useMounted } from '~/client/lib/use-mounted'
 import type { ArticlesState, ArticlesView, ArticleView } from '~/shared/articles/contract'
@@ -148,6 +149,11 @@ function ReadyArticles({
       <p className="mt-10 text-[14px] font-medium text-muted" data-testid="articles-count">
         {t(countText(state.articles.length, state.max, i18n.locale))}
       </p>
+      {state.articles.length > 0 && (
+        <p className="mt-2">
+          <OrganiseLink />
+        </p>
+      )}
       {shown.length === 0 ? (
         <p className="mt-4 text-[15px] text-body" data-testid="articles-empty">
           {t(view === 'inbox' ? EMPTY_INBOX : EMPTY_ARCHIVE)}

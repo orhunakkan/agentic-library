@@ -83,6 +83,7 @@ import { mcpResource } from './oauth/token.ts'
 import { identitiesOf } from './oidc/store.ts'
 import { signInSso, ssoView } from './oidc/view.ts'
 import { listOpdsKeys } from './opds/keys.ts'
+import { organisePage } from './organise/actions.ts'
 import { listPasskeys } from './passkeys/store.ts'
 import { toPasskeyView } from './passkeys/view.ts'
 import { getRating, ratingsByBook } from './ratings/store.ts'
@@ -613,6 +614,16 @@ export const getSpeechReplacements = createServerFn({ method: 'GET' }).handler(a
   if (!replacements) throw redirect({ href: loginHref('/account/pronunciation') })
   return replacements
 })
+
+/** The Organise page, for one of the reader's books when it is opened for one. Asked again while a run goes on. */
+export const getOrganisePage = createServerFn({ method: 'GET' })
+  .validator((data: { book?: string }) => ({
+    book: data?.book !== undefined && isUuid(data.book) ? data.book : undefined,
+  }))
+  .handler(async ({ data }) => {
+    const { session } = await requireSession('/account/organise')
+    return organisePage(session, data.book)
+  })
 
 export const getWebhooksPage = createServerFn({ method: 'GET' }).handler(async () => {
   const { session } = await requireSession('/account/webhooks')

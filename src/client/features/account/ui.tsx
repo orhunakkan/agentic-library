@@ -35,6 +35,7 @@ const ACCOUNT_TABS = [
   { to: '/account', label: msg`Account`, exact: true, key: 'account' },
   { to: '/account/books', label: msg`My books`, exact: false, key: 'books' },
   { to: '/account/highlights', label: msg`Highlights`, exact: false, key: 'highlights' },
+  { to: '/account/organise', label: msg`Organise`, exact: false, key: 'organise' },
   { to: '/account/flashcards', label: msg`Flashcards`, exact: false, key: 'flashcards' },
   { to: '/account/vocabulary', label: msg`Words`, exact: false, key: 'vocabulary' },
   { to: '/account/pronunciation', label: msg`Pronunciation`, exact: false, key: 'pronunciation' },

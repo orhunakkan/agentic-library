@@ -10,6 +10,7 @@ import {
   type OrganiseScope,
   PRESS_MAX,
   PRESS_REQUESTS,
+  type PressPlan,
 } from '../../shared/organise/contract.ts'
 import { isUuid } from '../../shared/uuid.ts'
 import { type AiCallOptions, type AiTarget, askOnce, modelOf, readerAiTarget, withTargetKey } from '../ai-call.ts'
@@ -60,13 +61,6 @@ export function batchSize(target: AiTarget, kind: OrganiseKind, namesLength: num
 export function itemChars(target: AiTarget, kind: OrganiseKind, namesLength: number): number {
   const room = roomFor(target, kind, namesLength) - ITEM_FRAME_CHARS
   return Math.min(ITEM_CHARS[kind], Math.max(ITEM_CHARS_MIN, room))
-}
-
-/** What one press would take and send, at most. */
-export interface PressPlan {
-  items: number
-  requests: number
-  tokens: number
 }
 
 /** What one press takes of `waiting` items, with `room` left among the suggestions the reader has yet to look at. */

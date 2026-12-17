@@ -196,6 +196,23 @@ describe('Privacy', () => {
       .toMatchTextContent('shelves (and the rules of a smart shelf, and which articles your AI model put on them)')
   })
 
+  it('says what each kind of item on the Organise page sends, only after Start, and how long it is kept', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    /** Plain text in a part, with no role or name of its own to check. */
+    const organise = main.getByText(/When you press Start on the Organise page/)
+    for (const said of [
+      'go to that provider in the same way, on your own key',
+      'For a book: its title, author, language, description, chapter titles and the first lines of its text (an audiobook’s text isn’t sent, as it has none).',
+      'For an article: its title, site and language, with its summary if it has one, or else its description and the first lines of its text.',
+      'For a highlight: the passage, your note on it, and the book’s title and author.',
+      'The names of your shelves, or the tags you use, go with them.',
+      'Nothing is sent until you press Start, or Continue on a run that stopped.',
+      'for 30 days at most, or until you press Clear there or delete the book, the highlight or your account',
+      'Nothing goes on a shelf or gets a tag until you accept it.',
+    ])
+      await expect.element(organise).toMatchTextContent(said)
+  })
+
   it('says the text of the reader’s own books is also kept as plain text to search it, and goes with the book', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
     await expect

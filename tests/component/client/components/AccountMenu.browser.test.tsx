@@ -36,6 +36,14 @@ describe('AccountMenu in the top bar', () => {
 })
 
 describe('AccountMenu’s links', () => {
+  it('lists Organise after Highlights', async () => {
+    await openInTopBar()
+    const links = page.getByTestId('account-menu-link').elements()
+    const keys = links.map((link) => link.dataset.key)
+    expect(keys.indexOf('organise')).toBe(keys.indexOf('highlights') + 1)
+    expect(links[keys.indexOf('organise')]?.getAttribute('href')).toBe('/account/organise')
+  })
+
   it('lists Feed after Articles', async () => {
     await openInTopBar()
     const links = page.getByTestId('account-menu-link').elements()

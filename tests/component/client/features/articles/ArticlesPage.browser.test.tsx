@@ -314,6 +314,19 @@ describe('ArticlesPage', () => {
   })
 })
 
+describe('ArticlesPage: the way to the Organise page', () => {
+  it('is there once there are articles', async () => {
+    await mountPage(ALL)
+    await expect.element(page.getByTestId('organise-link')).toHaveAttribute('href', '/account/organise')
+  })
+
+  it('isn’t there with none', async () => {
+    await mountPage([])
+    await expect.element(page.getByTestId('articles-empty')).toBeVisible()
+    expect(page.getByTestId('organise-link').query()).toBeNull()
+  })
+})
+
 describe('ArticlesPage: the article summaries setting', () => {
   const setting = page.getByTestId('articles-summary-setting')
   /** What the setting's button posts. */

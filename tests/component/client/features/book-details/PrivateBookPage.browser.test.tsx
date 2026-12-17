@@ -116,6 +116,15 @@ describe('the private book page: the listening queue', () => {
   })
 })
 
+describe('the private book page: suggested shelves', () => {
+  it('leads from beside Add to shelf to the Organise page for this one book', async () => {
+    await openBook()
+    await expect
+      .element(page.getByRole('link', { name: 'Suggest shelves' }))
+      .toHaveAttribute('href', `/account/organise?book=${BOOK_ID}`)
+  })
+})
+
 describe('the private book page', () => {
   it('shows the reader’s journal of the book with its note and entries', async () => {
     await openBook(privateBook(), '', READY, {

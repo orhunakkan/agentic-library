@@ -107,6 +107,7 @@ describe('My books', () => {
     await open('')
     await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect.element(page.getByRole('link', { name: 'Garden Diary', exact: true })).toBeVisible()
+    await expect.element(page.getByTestId('organise-link')).toHaveAttribute('href', '/account/organise')
     await expect.element(page.getByTestId('mail-file')).toBeVisible()
     await expectNoAxeViolations()
   })
@@ -179,6 +180,7 @@ describe('My books after importing several files', () => {
     })
     const router = await open('')
     await expect.element(page.getByTestId('my-books-empty')).toBeVisible()
+    await expect.element(page.getByTestId('organise-link')).not.toBeInTheDocument()
     server.getMyBooksPage.mockResolvedValue({ ...(await server.getMyBooksPage()), books: [book], bookCount: 1 })
 
     await userEvent.upload(page.getByRole('button', { name: 'Choose book files' }), [
