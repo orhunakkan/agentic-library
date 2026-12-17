@@ -12,32 +12,12 @@ const manual = (name: string) => ({ name, smart: false })
 const smart = (name: string) => ({ name, smart: true })
 
 describe('parseSummary', () => {
-  it('matches a shelf the reader has in another case, keeping the reader’s spelling', () => {
-    expect(parseSummary({ summary: ' A summary. ', shelves: ['ÉCONOMICS'] }, [manual('Economics')])).toEqual({
+  it('trims the summary, and picks at most five shelves, two of them new', () => {
+    const shelves = ['New 1', 'New 2', 'New 3', 'a', 'B', 'C', 'D']
+    expect(parseSummary({ summary: ' A summary. ', shelves }, ['A', 'B', 'C', 'D'].map(manual))).toEqual({
       summary: 'A summary.',
-      shelves: ['Economics'],
+      shelves: ['New 1', 'New 2', 'A', 'B', 'C'],
     })
-  })
-
-  it('drops smart shelves, duplicates, names no shelf can have, and what isn’t text', () => {
-    const shelves = ['Unread', 'History', 'history', '', 'x'.repeat(41), 7, null]
-    expect(parseSummary({ summary: 'S.', shelves }, [smart('Unread'), manual('History')])?.shelves).toEqual(['History'])
-  })
-
-  it('keeps at most two new names, and five shelves in all', () => {
-    const known = ['A', 'B', 'C', 'D'].map(manual)
-    expect(parseSummary({ summary: 'S.', shelves: ['New 1', 'New 2', 'New 3', 'A'] }, known)?.shelves).toEqual([
-      'New 1',
-      'New 2',
-      'A',
-    ])
-    expect(parseSummary({ summary: 'S.', shelves: ['New 1', 'New 2', 'A', 'B', 'C', 'D'] }, known)?.shelves).toEqual([
-      'New 1',
-      'New 2',
-      'A',
-      'B',
-      'C',
-    ])
   })
 
   it('drops thinking left in the summary, and control characters the database can’t store', () => {

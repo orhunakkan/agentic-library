@@ -5,7 +5,6 @@ import { privateBookSlug } from '../../shared/content/book-slug.ts'
 import { isObject } from '../../shared/lib/json-shape.ts'
 import { sentenceSpans } from '../../shared/read-aloud/sentences.ts'
 import { isSmartShelf } from '../../shared/shelves/contract.ts'
-import { cleanShelfName, shelfNameKey } from '../../shared/shelves/shelves.ts'
 import {
   type AiCallOptions,
   type AiTarget,
@@ -23,6 +22,7 @@ import { getDb, type Pool } from '../db.ts'
 import { take } from '../quota.ts'
 import { logError } from '../redact.ts'
 import { listShelves } from '../shelves/store.ts'
+import { pickShelves, type ShelfChoice } from '../shelves/suggest.ts'
 import { fileSuggested } from './filing.ts'
 import { ARTICLE_SUMMARY_PROMPT, ARTICLE_SUMMARY_SCHEMA, articleSummaryMessage, escaped } from './summary-prompt.ts'
 
@@ -49,12 +49,6 @@ const TEXT_MIN = 1_000
 const TIMEOUT_MS = 5 * 60_000
 const LEASE = '10 minutes'
 
-/** One of the reader's shelves, and whether it is smart, which holds no books of its own. */
-export interface ShelfChoice {
-  name: string
-  smart: boolean
-}
-
 export interface ParsedSummary {
   summary: string
   shelves: string[]
@@ -72,8 +66,7 @@ function cutSummary(text: string): string {
 
 /**
  * A model's answer as it is kept, or null when it isn't the schema. The summary loses any thinking left in it and the
- * control characters the database can't store. A shelf the reader has keeps their spelling, whatever the model's; smart
- * shelves, duplicates and names no shelf can have are dropped, as is every new name after the second.
+ * control characters the database can't store, and `pickShelves` cleans the shelves.
  */
 export function parseSummary(value: unknown, shelves: readonly ShelfChoice[]): ParsedSummary | null {
   if (!isObject(value) || typeof value.summary !== 'string' || !Array.isArray(value.shelves)) return null
@@ -83,19 +76,10 @@ export function parseSummary(value: unknown, shelves: readonly ShelfChoice[]): P
     .replace(/\p{Cc}/gu, (char) => (char === '\n' || char === '\t' ? char : ''))
     .trim()
   if (!summary) return null
-  const known = new Map(shelves.map((shelf) => [shelfNameKey(shelf.name), shelf]))
-  const suggested = new Map<string, string>()
-  let added = 0
-  for (const raw of value.shelves) {
-    const name = typeof raw === 'string' ? cleanShelfName(raw) : null
-    if (name === null) continue
-    const key = shelfNameKey(name)
-    const shelf = known.get(key)
-    if (suggested.has(key) || shelf?.smart) continue
-    if (!shelf && ++added > NEW_SHELVES_MAX) continue
-    suggested.set(key, shelf?.name ?? name)
+  return {
+    summary: cutSummary(summary),
+    shelves: pickShelves(value.shelves, shelves, { all: SHELVES_MAX, fresh: NEW_SHELVES_MAX }),
   }
-  return { summary: cutSummary(summary), shelves: [...suggested.values()].slice(0, SHELVES_MAX) }
 }
 
 /**

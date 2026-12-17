@@ -154,6 +154,16 @@ export async function deleteShelf(db: Db, userId: number, id: string): Promise<t
   return result.count > 0 ? true : 'missing'
 }
 
+/** Deletes a shelf unless something is on it by now. The reader's lock keeps a book from being put on it meanwhile. */
+export async function deleteEmptyShelf(pool: Pool, userId: number, id: string): Promise<void> {
+  await pool.begin(async (tx) => {
+    await tx`select id from users where id = ${userId} for update`
+    await tx`
+      delete from shelves where id = ${id} and user_id = ${userId}
+        and not exists (select 1 from shelf_books where shelf_id = ${id})`
+  })
+}
+
 /** Puts a book on a manual shelf or takes it off. One the reader's model had put there is, once put on, their own choice. */
 export function setShelfBook(
   pool: Pool,

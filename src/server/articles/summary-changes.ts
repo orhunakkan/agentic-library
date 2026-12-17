@@ -4,9 +4,10 @@ import { privateBookSlug, refFor } from '../../shared/content/book-slug.ts'
 import { isSmartShelf } from '../../shared/shelves/contract.ts'
 import { shelfNameKey } from '../../shared/shelves/shelves.ts'
 import { modelOf, readerAiTarget } from '../ai-call.ts'
-import { type BookRef, slugOf } from '../books/ref.ts'
+import { slugOf } from '../books/ref.ts'
 import type { Db, Pool } from '../db.ts'
-import { createShelf, listShelves, type ShelfRow, setShelfBook } from '../shelves/store.ts'
+import { fileOnShelf } from '../shelves/file.ts'
+import type { ShelfRow } from '../shelves/store.ts'
 import type { UserArticle } from '../user-books.ts'
 import { scheduleSummary } from './summary.ts'
 
@@ -85,48 +86,28 @@ export async function resumeSummaries(db: Db, userId: number): Promise<void> {
   for (const row of rows) scheduleSummary(userId, row.id)
 }
 
-type Filed = 'shelved' | 'smart-shelf' | 'limit-shelves' | 'limit-books'
-
 /**
- * Puts a book on the reader's manual shelf of this name, or makes one with it. `changed` when the shelf was made or
- * deleted between looking it up and using it, as a button pressed twice does.
- */
-async function fileOnShelf(db: Pool, userId: number, book: BookRef, name: string): Promise<Filed | 'changed'> {
-  const key = shelfNameKey(name)
-  const shelf = (await listShelves(db, userId)).find((one) => shelfNameKey(one.name) === key)
-  if (shelf && isSmartShelf(shelf)) return 'smart-shelf'
-  const filed = shelf
-    ? await setShelfBook(db, userId, shelf.id, book, true)
-    : await createShelf(db, userId, { name, key }, book)
-  if (typeof filed !== 'string') return 'shelved'
-  return filed === 'limit-shelves' || filed === 'limit-books' ? filed : 'changed'
-}
-
-/**
- * Puts an article on one of the shelves suggested for it, and takes the suggestion off its list. The shelf is looked up
- * by name now, as the reader may have made, renamed or deleted one since: a manual shelf gets the article, and with
- * none of that name one is made. A smart shelf fills itself, so its suggestion is only dropped.
+ * Puts an article on one of the shelves suggested for it, as `fileOnShelf` does, and takes the suggestion off its list. A
+ * smart shelf fills itself, so its suggestion is only dropped.
  */
 export async function shelveArticle(
   db: Pool,
   userId: number,
   bookId: string,
   name: unknown,
-): Promise<Filed | 'missing' | 'not-suggested'> {
+): Promise<'shelved' | 'smart-shelf' | 'limit-shelves' | 'limit-books' | 'missing' | 'not-suggested'> {
   const [article] = await db<{ suggested_shelves: string[] }[]>`
     select suggested_shelves from user_books
     where id = ${bookId} and user_id = ${userId} and article_url is not null`
   if (!article) return 'missing'
   if (typeof name !== 'string' || !article.suggested_shelves.includes(name)) return 'not-suggested'
-  const book = refFor(privateBookSlug(bookId))
-  let filed = await fileOnShelf(db, userId, book, name)
-  if (filed === 'changed') filed = await fileOnShelf(db, userId, book, name)
+  const filed = await fileOnShelf(db, userId, [refFor(privateBookSlug(bookId))], name)
   if (filed === 'changed') throw new Error('The shelf kept changing while an article was put on it')
-  if (filed === 'shelved' || filed === 'smart-shelf')
-    await db`
-      update user_books set suggested_shelves = array_remove(suggested_shelves, ${name})
-      where id = ${bookId} and user_id = ${userId}`
-  return filed
+  if (filed === 'limit-shelves' || filed === 'limit-books') return filed
+  await db`
+    update user_books set suggested_shelves = array_remove(suggested_shelves, ${name})
+    where id = ${bookId} and user_id = ${userId}`
+  return filed === 'smart-shelf' ? filed : 'shelved'
 }
 
 /** Drops every shelf suggested for an article; false when it isn't the reader's. */
