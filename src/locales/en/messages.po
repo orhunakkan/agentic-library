@@ -656,6 +656,10 @@ msgstr "{made, plural, one {Made # flashcard first.} other {Made # flashcards fi
 msgid "{made, plural, one {Made # flashcard. Review it on the Flashcards page.} other {Made # flashcards. Review them on the Flashcards page.}}"
 msgstr "{made, plural, one {Made # flashcard. Review it on the Flashcards page.} other {Made # flashcards. Review them on the Flashcards page.}}"
 
+#: src/client/features/run-code/run-messages.ts
+msgid "{MAX_FIGURES, plural, one {Only the first figure is shown.} other {Only the first # figures are shown.}}"
+msgstr "{MAX_FIGURES, plural, one {Only the first figure is shown.} other {Only the first # figures are shown.}}"
+
 #: src/client/features/github-repos/repo-highlight-list.ts
 msgid "{MAX_REPO_HIGHLIGHTS_PER_REPO, plural, one {You’ve reached # highlight in this repository.} other {You’ve reached # highlights in this repository.}}"
 msgstr "{MAX_REPO_HIGHLIGHTS_PER_REPO, plural, one {You’ve reached # highlight in this repository.} other {You’ve reached # highlights in this repository.}}"
@@ -1213,6 +1217,10 @@ msgstr "A feed’s address, or a site’s that links to one."
 #: src/client/features/daily-review/DailyReviewPage.tsx
 msgid "A few of your highlights each day, from across your books."
 msgstr "A few of your highlights each day, from across your books."
+
+#: src/client/features/run-code/run-messages.ts
+msgid "A figure was too large to show."
+msgstr "A figure was too large to show."
 
 #: src/client/features/daily-review/DailyReviewPage.tsx
 msgid "A highlight"
@@ -4615,6 +4623,14 @@ msgstr "Fetching the page…"
 #: src/client/features/gutenberg/FreeBooks.tsx
 msgid "Fetching…<0> {title}</0>"
 msgstr "Fetching…<0> {title}</0>"
+
+#: src/client/features/run-code/run-messages.ts
+msgid "Figure {number}, with no title or labels"
+msgstr "Figure {number}, with no title or labels"
+
+#: src/client/features/run-code/run-messages.ts
+msgid "Figure {number}: {words}"
+msgstr "Figure {number}: {words}"
 
 #: src/client/features/book-details/PrivateAudiobookPage.tsx
 msgid "File {n} · M4B · {size}"

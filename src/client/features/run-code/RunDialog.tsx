@@ -9,6 +9,8 @@ import type { RunLang } from '~/shared/run-code/langs'
 import type { RunAccess } from './run-access'
 import {
   COLUMNS_CUT,
+  figureCutText,
+  figureText,
   OUTPUT_EMPTY,
   ROWS_CUT,
   SIGNED_OUT_TEXT,
@@ -64,8 +66,40 @@ const MARKED_LEVELS: Partial<Record<OutputLevel, { Icon: LucideIcon; tone: strin
   warn: { Icon: TriangleAlert, tone: 'text-hue-amber-ink', label: msg`Warning:` },
 }
 
+/**
+ * A figure, as an image, so nothing in it can run or reach the page. It keeps its own colours, as the book describes
+ * them, on white in every theme.
+ */
+function Figure({ figure }: { figure: Extract<ShownEntry, { t: 'figure' }> }) {
+  const { t } = useLingui()
+  const { png, width, number, labels } = figure
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    const made = URL.createObjectURL(new Blob([png], { type: 'image/png' }))
+    setUrl(made)
+    return () => URL.revokeObjectURL(made)
+  }, [png])
+  if (!url) return null
+  return (
+    <img
+      src={url}
+      alt={t(figureText(number, labels))}
+      data-testid="run-figure"
+      style={{ width: `min(${width}px, 100%)` }}
+      className="my-1 block rounded border border-line bg-white [forced-color-adjust:none]"
+    />
+  )
+}
+
 function Entry({ entry }: { entry: ShownEntry }) {
   const { t } = useLingui()
+  if (entry.t === 'figure') return <Figure figure={entry} />
+  if (entry.t === 'figure_cut')
+    return (
+      <p className="my-1 text-muted" data-testid="run-figure-cut">
+        {t(figureCutText(entry.reason))}
+      </p>
+    )
   if (entry.t === 'table')
     return (
       <div className="my-1 max-w-full overflow-x-auto">

@@ -5,12 +5,14 @@ import { RunOpenButton } from '~/client/features/run-code/RunButtons'
 import { RunDialog, type RunTarget, useRunEdits } from '~/client/features/run-code/RunDialog'
 import { hintFor, OUTPUT_EMPTY, sharedText, statusText, titleText } from '~/client/features/run-code/run-messages'
 import type { SessionPlace } from '~/client/features/run-code/run-session'
+import { EMPTY_OUTPUT, type Output, type ShownEntry } from '~/client/features/run-code/sandbox/output'
 import type { RunSession } from '~/client/features/run-code/use-run-session'
 import type { useRunner } from '~/client/features/run-code/use-runner'
 import type { RunLang } from '~/shared/run-code/langs'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { type TestLocale, testI18n, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
+import { pngHeader } from '../../../../support/client/png'
 import { mountAt } from '../../../../support/client/router'
 
 /** The sandbox is stubbed where the dialog meets it, so no iframe, engine or Pyodide ever loads. */
@@ -23,7 +25,7 @@ vi.mock('~/client/features/run-code/use-runner', () => ({ useRunner: () => runne
 function stubRunner(state: Partial<Runner> = {}): Runner {
   const stub: Runner = {
     status: 'idle',
-    output: { shown: [], count: 0, chars: 0, capped: false },
+    output: EMPTY_OUTPUT,
     error: null,
     hint: null,
     ms: 0,
@@ -197,6 +199,8 @@ describe('RunDialog', () => {
         ],
         count: 2,
         chars: 9,
+        figures: 0,
+        figureBytes: 0,
         capped: false,
       },
     })
@@ -296,6 +300,76 @@ describe('RunDialog', () => {
   })
 })
 
+const outputOf = (...shown: ShownEntry[]): Output => ({ ...EMPTY_OUTPUT, shown, count: shown.length })
+
+describe('a figure in the output', () => {
+  /** A real PNG, 80 by 40 pixels, as matplotlib would send one 40 pixels wide. */
+  async function drawnPng(): Promise<Uint8Array<ArrayBuffer>> {
+    const canvas = new OffscreenCanvas(80, 40)
+    canvas.getContext('2d')?.fillRect(0, 0, 80, 40)
+    return new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer())
+  }
+  const figure = (png: Uint8Array<ArrayBuffer>, number: number, labels: string[], width = 40): ShownEntry => ({
+    t: 'figure',
+    png,
+    width,
+    labels,
+    number,
+  })
+
+  it('is a picture at its own width, named by its title and labels', async () => {
+    const png = await drawnPng()
+    stubRunner({
+      status: 'done',
+      output: outputOf(figure(png, 1, ['Sales by month', 'Month', 'Sales']), figure(png, 2, [])),
+    })
+    await openDialog()
+    const first = output.getByRole('img', { name: 'Figure 1: Sales by month, Month, Sales' })
+    await expect.element(first).toBeVisible()
+    await expect.element(output.getByRole('img', { name: 'Figure 2, with no title or labels' })).toBeVisible()
+    const image = first.element() as HTMLImageElement
+    await vi.waitFor(() => expect(image.naturalWidth).toBe(80))
+    expect(image.getAttribute('data-testid')).toBe('run-figure')
+    expect(image.getBoundingClientRect().width).toBe(40)
+    await expectNoAxeViolations(document.body)
+  })
+
+  it('is never wider than the output, and keeps its shape', async () => {
+    stubRunner({ status: 'done', output: outputOf(figure(await drawnPng(), 1, [], 4_000)) })
+    await openDialog()
+    const image = output.getByTestId('run-figure').element() as HTMLImageElement
+    await vi.waitFor(() => expect(image.naturalWidth).toBe(80))
+    const box = image.getBoundingClientRect()
+    expect(box.width).toBeLessThanOrEqual(output.element().getBoundingClientRect().width)
+    expect(Math.abs(box.width / box.height - 2)).toBeLessThan(0.1)
+  })
+
+  it('gives its memory back when the output goes', async () => {
+    const revoke = vi.spyOn(URL, 'revokeObjectURL')
+    stubRunner({ status: 'done', output: outputOf(figure(await drawnPng(), 1, [])) })
+    await openDialog()
+    const url = output.getByTestId('run-figure').element().getAttribute('src') ?? ''
+    expect(url).toMatch(/^blob:/)
+    expect(revoke).not.toHaveBeenCalledWith(url)
+    await userEvent.keyboard('{Escape}')
+    await expect.element(dialog).not.toBeInTheDocument()
+    expect(revoke).toHaveBeenCalledWith(url)
+    revoke.mockRestore()
+  })
+
+  it('says when figures were left out, and why', async () => {
+    stubRunner({
+      status: 'done',
+      output: outputOf({ t: 'figure_cut', reason: 'count' }, { t: 'figure_cut', reason: 'size' }),
+    })
+    await openDialog()
+    const notes = output.getByTestId('run-figure-cut')
+    await expect.element(notes.nth(0)).toHaveTextContent('Only the first 20 figures are shown.')
+    await expect.element(notes.nth(1)).toHaveTextContent('A figure was too large to show.')
+    await expectNoAxeViolations(document.body)
+  })
+})
+
 /** Output with an accented line of each marked level and a table cut to its limits, as a run would print it. */
 const MARKED_OUTPUT: Runner['output'] = {
   shown: [
@@ -306,6 +380,8 @@ const MARKED_OUTPUT: Runner['output'] = {
   ],
   count: 4,
   chars: 20,
+  figures: 0,
+  figureBytes: 0,
   capped: false,
 }
 
@@ -327,6 +403,22 @@ const TEXT_STATES: [string, RunLang, SessionPlace, 'signed_in' | 'signed_out', P
   ],
   ['SQL in a repository, running', 'sql', 'repository', 'signed_in', { status: 'running', busy: true }],
   ['finished, with output', 'javascript', 'book', 'signed_in', { status: 'done', ms: 1234, output: MARKED_OUTPUT }],
+  [
+    'finished, with a figure and two left out',
+    'python',
+    'book',
+    'signed_in',
+    {
+      status: 'done',
+      ms: 12,
+      output: outputOf(
+        { t: 'figure', png: pngHeader(10, 10), width: 10, labels: ['Śàĺéś', 'Ḿőńţĥ'], number: 1 },
+        { t: 'figure', png: pngHeader(10, 10), width: 10, labels: [], number: 2 },
+        { t: 'figure_cut', reason: 'count' },
+        { t: 'figure_cut', reason: 'size' },
+      ),
+    },
+  ],
   ['finished, with no output', 'javascript', 'book', 'signed_in', { status: 'done', ms: 12 }],
   [
     'stopped by an error, with a hint',

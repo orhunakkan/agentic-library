@@ -656,6 +656,10 @@ msgstr ""
 msgid "{made, plural, one {Made # flashcard. Review it on the Flashcards page.} other {Made # flashcards. Review them on the Flashcards page.}}"
 msgstr ""
 
+#: src/client/features/run-code/run-messages.ts
+msgid "{MAX_FIGURES, plural, one {Only the first figure is shown.} other {Only the first # figures are shown.}}"
+msgstr ""
+
 #: src/client/features/github-repos/repo-highlight-list.ts
 msgid "{MAX_REPO_HIGHLIGHTS_PER_REPO, plural, one {You’ve reached # highlight in this repository.} other {You’ve reached # highlights in this repository.}}"
 msgstr ""
@@ -1212,6 +1216,10 @@ msgstr ""
 
 #: src/client/features/daily-review/DailyReviewPage.tsx
 msgid "A few of your highlights each day, from across your books."
+msgstr ""
+
+#: src/client/features/run-code/run-messages.ts
+msgid "A figure was too large to show."
 msgstr ""
 
 #: src/client/features/daily-review/DailyReviewPage.tsx
@@ -4614,6 +4622,14 @@ msgstr ""
 
 #: src/client/features/gutenberg/FreeBooks.tsx
 msgid "Fetching…<0> {title}</0>"
+msgstr ""
+
+#: src/client/features/run-code/run-messages.ts
+msgid "Figure {number}, with no title or labels"
+msgstr ""
+
+#: src/client/features/run-code/run-messages.ts
+msgid "Figure {number}: {words}"
 msgstr ""
 
 #: src/client/features/book-details/PrivateAudiobookPage.tsx

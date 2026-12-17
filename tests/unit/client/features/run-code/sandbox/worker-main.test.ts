@@ -1,10 +1,17 @@
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createContext, runInContext } from 'node:vm'
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { MAX_ALL_FIGURE_BYTES, MAX_FIGURE_BYTES, MAX_FIGURES } from '~/client/features/run-code/sandbox/figure'
 import { inspect } from '~/client/features/run-code/sandbox/inspect'
-import type { FrameMessage, OutputEntry } from '~/client/features/run-code/sandbox/protocol'
+import { type FrameMessage, type OutputEntry, parseFrameMessage } from '~/client/features/run-code/sandbox/protocol'
 import { type WorkerEvent, type WorkerScope, workerMain } from '~/client/features/run-code/sandbox/worker-main'
-import { PYTHON_IMPORTS } from '~/shared/run-code/python-packages'
+import { ENGINES, RUN_CODE_PREFIX } from '~/shared/run-code/engines'
+import { closureEntries, PYTHON_IMPORTS, PYTHON_PACKAGES } from '~/shared/run-code/python-packages'
+import { copyEngineFiles } from '../../../../../../scripts/run-code/engine-files.ts'
+import { installedLock, packagesCacheDir } from '../../../../../../scripts/run-code/fetch-packages.ts'
 
 const PYODIDE = fileURLToPath(new URL('../../../../../../node_modules/pyodide/', import.meta.url))
 
@@ -322,15 +329,35 @@ describe('Python', () => {
 /**
  * A stand-in for Pyodide, loaded through the worker's `load`, for what the real one can't show in Node without the
  * packages' wheels: which packages an example's imports load, and when. Its `find_imports` reads `import` and `from`
- * lines, and `loadPackage` marks the names loaded unless told to fail.
+ * lines, and `loadPackage` marks the names loaded unless told to fail. `js` holds what the worker gives Python: the
+ * writers for its two streams, and the callback its figures come through.
  */
 function fakePython(loadPackage: (names: string[]) => Promise<unknown> = async () => []) {
   const loadedPackages: Record<string, string> = {}
+  const js: {
+    figure: (png: Uint8Array, width: number, labels: string[]) => void
+    stdout: (text: string) => void
+    stderr: (text: string) => void
+  } = { figure: () => {}, stdout: () => {}, stderr: () => {} }
+  const writing =
+    ({ write }: { write: (buffer: Uint8Array) => number }) =>
+    (text: string) => {
+      write(new TextEncoder().encode(text))
+    }
   const engine = {
-    runPython: () => undefined,
-    runPythonAsync: async () => undefined,
-    setStdout: () => {},
-    setStderr: () => {},
+    js,
+    /** Folio's own Python, as opposed to the example's. */
+    runPython: vi.fn((_code: string): unknown => undefined),
+    runPythonAsync: vi.fn(async (_code: string): Promise<unknown> => undefined),
+    registerJsModule: vi.fn((name: string, module: { figure: typeof js.figure }) => {
+      if (name === '_folio_js') js.figure = module.figure
+    }),
+    setStdout: (options: { write: (buffer: Uint8Array) => number }) => {
+      js.stdout = writing(options)
+    },
+    setStderr: (options: { write: (buffer: Uint8Array) => number }) => {
+      js.stderr = writing(options)
+    },
     globals: { get: () => () => ({ destroy: () => {} }) },
     pyodide_py: {
       code: {
@@ -430,6 +457,270 @@ describe('Python packages', () => {
     expect(third.map((m) => m.kind)).toEqual(['loading', 'started', 'done'])
   })
 })
+
+const PLOT = 'import matplotlib.pyplot as plt\nplt.plot([1, 2])'
+
+describe('Python figures', () => {
+  /** Runs `code`, whose Python is `python`, after the figures are set up. */
+  function figureWorker() {
+    const { engine, load } = fakePython()
+    const worker = fakeWorker(load)
+    const run = (code: string) => worker.run(code, 'python', '/', PYTHON_IMPORTS)
+    /** Runs a plotting example whose own Python does what `act` does. */
+    const runPlot = (act: () => void) => {
+      engine.runPythonAsync.mockImplementationOnce(async () => act())
+      return run(PLOT)
+    }
+    const folioRuns = (text: string) => engine.runPython.mock.calls.filter(([code]) => code.includes(text)).length
+    return { engine, run, runPlot, folioRuns, messages: worker.messages }
+  }
+  const png = (bytes = 33) => new Uint8Array(bytes)
+  const failing = (text: string) => (code: string) => {
+    if (code.includes(text)) throw new Error('Traceback (most recent call last):\nValueError: a bad title')
+  }
+
+  it('sets them up once, before the run starts, and never for code that doesn’t import matplotlib', async () => {
+    const { engine, run, folioRuns, messages } = figureWorker()
+    await run('import numpy\nprint(1)')
+    expect(engine.registerJsModule).not.toHaveBeenCalled()
+    expect(folioRuns('folio_figures')).toBe(0)
+
+    let before: string[] = []
+    engine.registerJsModule.mockImplementationOnce(() => {
+      before = messages.filter((m) => 'id' in m && m.id === 'r2').map((m) => m.kind)
+    })
+    const first = await run(PLOT)
+    expect(before).toEqual(['loading'])
+    expect(first.map((m) => m.kind)).toEqual(['loading', 'started', 'done'])
+    expect(first[0]).toMatchObject({ packages: ['matplotlib'] })
+    expect(folioRuns('switch_backend')).toBe(1)
+
+    const second = await run(PLOT)
+    expect(second.map((m) => m.kind)).toEqual(['started', 'done'])
+    expect(engine.registerJsModule).toHaveBeenCalledTimes(1)
+    expect(folioRuns('switch_backend')).toBe(1)
+    /** Once a run ends, what it drew and never showed is shown. */
+    expect(folioRuns('folio_figures.show_all()')).toBe(2)
+  })
+
+  it('loads matplotlib for pandas’ own plots, only when pandas is there', async () => {
+    const { engine, run } = figureWorker()
+    await run('chart.plot()\nnumbers.hist()')
+    expect(engine.loadPackage).not.toHaveBeenCalled()
+    expect((await run('import pandas as pd\npd.DataFrame({"a": [1]}).head()'))[0]).toMatchObject({
+      packages: ['pandas'],
+    })
+    expect((await run('frame.plotting'))[0]).toMatchObject({ kind: 'started' })
+    expect((await run('frame.plot.bar()'))[0]).toMatchObject({ packages: ['matplotlib'] })
+
+    const other = figureWorker()
+    expect((await other.run('import pandas as pd\npd.Series([1]).hist()'))[1]).toMatchObject({
+      packages: ['pandas', 'matplotlib'],
+    })
+  })
+
+  it('blanks a notebook’s %matplotlib lines, keeping the line numbers', async () => {
+    const { engine, run } = figureWorker()
+    const messages = await run('%matplotlib inline\nimport numpy\n  %matplotlib widget\nx = 5 %matplotlib')
+    expect(messages[1]).toMatchObject({ packages: ['numpy'] })
+    expect(engine.runPythonAsync).toHaveBeenCalledWith('\nimport numpy\n\nx = 5 %matplotlib', expect.anything())
+  })
+
+  it('sends a figure after the text before it, an unfinished line too, with its width and labels', async () => {
+    const { engine, runPlot } = figureWorker()
+    const messages = await runPlot(() => {
+      engine.js.stdout('one\ntwo')
+      engine.js.figure(png(), 640, ['Sales'])
+      engine.js.stdout('three\n')
+      engine.js.figure(png(), 9_000, ['😀'.repeat(150), 'x'.repeat(200)])
+    })
+    const entries = entriesOf(messages)
+    expect(textOf(messages)).toEqual(['log:one', 'log:two', 'figure', 'log:three', 'figure'])
+    expect(entries[2]).toEqual({ t: 'figure', png: png(), width: 640, labels: ['Sales'] })
+    /** The page takes labels of 200 UTF-16 units, and Python counts an emoji as one character. */
+    expect(entries[4]).toMatchObject({ width: 4_000, labels: ['😀'.repeat(100), 'x'.repeat(200)] })
+  })
+
+  it('stops at 20 figures, says so once, and runs on', async () => {
+    const { engine, runPlot } = figureWorker()
+    const messages = await runPlot(() => {
+      for (let i = 0; i < MAX_FIGURES + 2; i++) engine.js.figure(png(), 640, [])
+      engine.js.stdout('after\n')
+    })
+    expect(textOf(messages)).toEqual([
+      ...Array.from({ length: MAX_FIGURES }, () => 'figure'),
+      'figure_cut',
+      'log:after',
+    ])
+    expect(entriesOf(messages)[MAX_FIGURES]).toEqual({ t: 'figure_cut', reason: 'count' })
+    expect(doneOf(messages)).not.toHaveProperty('error')
+    /** The next run starts counting again. */
+    expect(textOf(await runPlot(() => engine.js.figure(png(), 640, [])))).toEqual(['figure'])
+  })
+
+  it('leaves out a figure over 8 MB, and any past 32 MB in all', async () => {
+    const { engine, runPlot } = figureWorker()
+    const messages = await runPlot(() => {
+      engine.js.figure(png(MAX_FIGURE_BYTES + 1), 640, [])
+      engine.js.figure(png(MAX_FIGURE_BYTES + 1), 640, [])
+      engine.js.figure(png(), 640, [])
+    })
+    expect(entriesOf(messages).map((entry) => (entry.t === 'figure_cut' ? entry.reason : entry.t))).toEqual([
+      'size',
+      'figure',
+    ])
+    const many = await runPlot(() => {
+      for (let i = 0; i < MAX_ALL_FIGURE_BYTES / MAX_FIGURE_BYTES; i++) engine.js.figure(png(MAX_FIGURE_BYTES), 640, [])
+      engine.js.figure(png(), 640, [])
+    })
+    expect(textOf(many)).toEqual(['figure', 'figure', 'figure', 'figure', 'figure_cut'])
+  })
+
+  it('sends nothing for a figure that comes after its run ended', async () => {
+    const { engine, runPlot, messages } = figureWorker()
+    await runPlot(() => {})
+    const before = messages.length
+    engine.js.figure(png(), 640, [])
+    expect(messages.length).toBe(before)
+  })
+
+  it('shows the figures left when the code ends: an error there is the run’s, unless the code had its own', async () => {
+    const { engine, runPlot, folioRuns } = figureWorker()
+    await runPlot(() => {})
+    engine.runPython.mockImplementation(failing('show_all()'))
+    const bad = await runPlot(() => {})
+    expect(doneOf(bad)).toMatchObject({ error: { message: 'ValueError: a bad title' } })
+
+    const both = await runPlot(() => {
+      throw new Error('Traceback (most recent call last):\nNameError: name df')
+    })
+    expect(doneOf(both)).toMatchObject({ error: { message: 'NameError: name df' } })
+    expect(textOf(both)).toEqual(['error:NameError: name df'])
+    expect(folioRuns('folio_figures.show_all()')).toBeGreaterThanOrEqual(3)
+
+    engine.runPython.mockImplementation((code) => {
+      if (code.includes('show_all()')) engine.js.figure(png(), 640, ['Kept'])
+    })
+    const kept = await runPlot(() => {
+      throw new Error('Traceback (most recent call last):\nNameError: name df')
+    })
+    expect(textOf(kept)).toEqual(['figure', 'error:NameError: name df'])
+  })
+
+  it('says the packages failed when the set-up does, names matplotlib, and tries again next run', async () => {
+    const { engine, run } = figureWorker()
+    engine.runPython.mockImplementation(failing('switch_backend'))
+    expect((await run(PLOT)).slice(1)).toEqual([
+      { kind: 'loading', id: 'r1', engine: 'python', packages: ['matplotlib'] },
+      { kind: 'failed', id: 'r1', reason: 'packages' },
+    ])
+    /** Everything is downloaded by now, so this run has only the set-up to say it is loading. */
+    expect(await run(PLOT)).toEqual([
+      { kind: 'loading', id: 'r2', engine: 'python', packages: ['matplotlib'] },
+      { kind: 'failed', id: 'r2', reason: 'packages' },
+    ])
+    engine.runPython.mockImplementation(() => undefined)
+    expect((await run(PLOT)).map((m) => m.kind)).toEqual(['loading', 'started', 'done'])
+  })
+})
+
+const wheels = closureEntries(installedLock(), PYTHON_PACKAGES).map((entry) =>
+  join(packagesCacheDir(), entry.file_name),
+)
+
+/** Skipped until `pnpm run-code:fetch` has run, so a fresh clone can still run `pnpm check`. CI always fetches first. */
+describe.skipIf(!process.env.CI && !wheels.every((wheel) => existsSync(wheel)))(
+  'Python figures, with the real wheels',
+  { timeout: 60_000 },
+  () => {
+    let dir = ''
+    let worker: ReturnType<typeof fakeWorker>
+    beforeAll(async () => {
+      dir = mkdtempSync(join(tmpdir(), 'run-code-figures-'))
+      /** The files as a build serves them, from the wheels already in the cache. */
+      await copyEngineFiles(dir, { fetchPackages: async () => {} })
+      worker = fakeWorker()
+    }, 60_000)
+    afterAll(() => rmSync(dir, { recursive: true, force: true }))
+
+    const run = async (...lines: string[]) =>
+      worker.run(lines.join('\n'), 'python', join(dir, RUN_CODE_PREFIX, ENGINES.python.dir, '/'), PYTHON_IMPORTS)
+    const figuresOf = (messages: FrameMessage[]) => entriesOf(messages).filter((entry) => entry.t === 'figure')
+    const sizeOf = (png: Uint8Array) => {
+      const view = new DataView(png.buffer, png.byteOffset)
+      return [view.getUint32(16), view.getUint32(20)]
+    }
+
+    it('shows a plot with its labels, at twice its size, as a message the page takes', async () => {
+      const messages = await run(
+        'import matplotlib.pyplot as plt',
+        'print("before", end="")',
+        'plt.plot([1, 2, 3])',
+        'plt.title("Sales by month")',
+        'plt.xlabel("Month")',
+        'plt.ylabel("Sales")',
+        'plt.show()',
+        'print("after")',
+      )
+      expect(textOf(messages)).toEqual(['log:before', 'figure', 'log:after'])
+      expect(doneOf(messages)).not.toHaveProperty('error')
+      const [figure] = figuresOf(messages)
+      expect(figure).toMatchObject({ width: 640, labels: ['Sales by month', 'Month', 'Sales'] })
+      expect(sizeOf(figure?.png ?? new Uint8Array())).toEqual([1280, 960])
+      for (const message of messages) expect(parseFrameMessage(message)).toEqual(message)
+    })
+
+    it('shows a figure the code never did, two in order, and none again in the next run', async () => {
+      const two = await run(
+        'import matplotlib.pyplot as plt',
+        'fig, ax = plt.subplots(figsize=(40, 1))',
+        'ax.set_title("Wide")',
+        'plt.figure()',
+        'plt.suptitle("Second")',
+        'plt.plot([1])',
+      )
+      expect(figuresOf(two).map((figure) => figure.labels)).toEqual([['Wide'], ['Second']])
+      expect(sizeOf(figuresOf(two)[0]?.png ?? new Uint8Array())).toEqual([2400, 60])
+      expect(textOf(await run('import matplotlib.pyplot as plt', 'print(plt.get_fignums())'))).toEqual(['log:[]'])
+    })
+
+    it('shows a figure drawn before an error, with the error', async () => {
+      const messages = await run('import matplotlib.pyplot as plt', 'plt.plot([1, 2])', 'raise ValueError("stop")')
+      expect(textOf(messages).slice(0, 2)).toEqual(['figure', 'error:ValueError: stop'])
+      expect(doneOf(messages)).toMatchObject({ error: { message: 'ValueError: stop', line: 3 } })
+      expect(figuresOf(await run('print(1)'))).toEqual([])
+    })
+
+    it('says what is wrong with a title that can’t be drawn', async () => {
+      const messages = await run('import matplotlib.pyplot as plt', 'plt.plot([1])', 'plt.title(r"$\\frac{$")')
+      expect(figuresOf(messages)).toEqual([])
+      expect(doneOf(messages)).toMatchObject({ error: { message: expect.stringMatching(/^ValueError/) } })
+    })
+
+    it('keeps its own backend when the code or a notebook line asks for another', async () => {
+      const messages = await run(
+        '%matplotlib inline',
+        'import matplotlib',
+        'matplotlib.use("TkAgg")',
+        'import matplotlib.pyplot as plt',
+        'plt.switch_backend("agg")',
+        'plt.plot([1, 2])',
+        'plt.show()',
+      )
+      expect(textOf(messages)).toEqual(['figure'])
+    })
+
+    it('shows a pandas plot with no import of matplotlib', async () => {
+      const messages = await run(
+        'import pandas as pd',
+        'frame = pd.DataFrame({"sales": [1, 3]}, index=["Jan", "Feb"])',
+        'frame.plot(title="Sales", xlabel="Month")',
+      )
+      expect(doneOf(messages)).not.toHaveProperty('error')
+      expect(figuresOf(messages).map((figure) => figure.labels)).toEqual([['Sales', 'Month']])
+    })
+  },
+)
 
 describe('SQL', () => {
   it('runs statement by statement: tables for rows, a count for changes', async () => {

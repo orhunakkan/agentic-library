@@ -4,7 +4,8 @@ import { intlLocale } from '~/shared/i18n/intl-locale'
 import { langLabel, type RunLang } from '~/shared/run-code/langs'
 import { PYTHON_PACKAGES } from '~/shared/run-code/python-packages'
 import { isSessionLang, type SessionPlace } from './run-session'
-import { RUN_TIME_LIMIT } from './sandbox/protocol'
+import { MAX_FIGURES } from './sandbox/figure'
+import { type FigureCut, RUN_TIME_LIMIT } from './sandbox/protocol'
 
 export type RunStatus =
   | 'idle'
@@ -220,3 +221,18 @@ export const ROWS_CUT = (rows: number): MessageDescriptor =>
 /** Under a table cut to its first `columns`. */
 export const COLUMNS_CUT = (columns: number): MessageDescriptor =>
   msg`${plural(columns, { one: 'Only the first column is shown.', other: 'Only the first # columns are shown.' })}`
+
+/** A figure's alt text: its titles and labels, the only words the code gives for the picture. */
+export function figureText(number: number, labels: readonly string[]): MessageDescriptor {
+  const words = labels.join(', ')
+  return words ? msg`Figure ${number}: ${words}` : msg`Figure ${number}, with no title or labels`
+}
+
+/** In place of the figures that were left out. */
+export const figureCutText = (reason: FigureCut): MessageDescriptor =>
+  reason === 'count'
+    ? msg`${plural(MAX_FIGURES, {
+        one: 'Only the first figure is shown.',
+        other: 'Only the first # figures are shown.',
+      })}`
+    : msg`A figure was too large to show.`

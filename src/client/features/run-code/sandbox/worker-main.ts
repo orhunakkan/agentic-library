@@ -1,4 +1,4 @@
-import type { OutputEntry, RunError } from './protocol'
+import type { FigureCut, OutputEntry, RunError } from './protocol'
 
 export interface WorkerScope {
   postMessage(message: unknown): void
@@ -35,6 +35,7 @@ interface Python {
   pyodide_py: { code: { find_imports(code: string): { toJs(): unknown; destroy(): void } } }
   loadPackage(names: string[], options: { checkIntegrity: boolean; messageCallback: () => void }): Promise<unknown>
   loadedPackages: Record<string, unknown>
+  registerJsModule(name: string, module: object): void
 }
 
 interface Sqlite {
@@ -62,6 +63,10 @@ interface Run {
   timers: Set<unknown>
   counts: Map<string, number>
   times: Map<string, number>
+  figures: number
+  figureBytes: number
+  /** The reasons already given for leaving a figure out, each given once. */
+  figureCuts: Set<FigureCut>
   started: number
   topDone: boolean
   ended: boolean
@@ -78,6 +83,12 @@ export function workerMain(
   const MAX_ROWS = 1_000
   const MAX_COLUMNS = 100
   const BLOB_BYTES = 32
+  /** What the page takes of a figure and of a run's figures (`figure.ts` and `protocol.ts`). */
+  const MAX_FIGURES = 20
+  const MAX_FIGURE_BYTES = 8_000_000
+  const MAX_ALL_FIGURE_BYTES = 32_000_000
+  const MAX_FIGURE_WIDTH = 4_000
+  const MAX_LABEL = 200
   const SOURCE = 'example.js'
   const realSetTimeout = scope.setTimeout.bind(scope)
   const realClearTimeout = scope.clearTimeout.bind(scope)
@@ -92,6 +103,7 @@ export function workerMain(
   /** The book's Python variables and SQLite tables: made on the first run, and kept until the frame is removed. */
   let pythonGlobals: unknown = null
   let database: SqliteDb | null = null
+  let figuresReady = false
   let shimmed = false
 
   const cutText = (text: string) => (text.length <= MAX_LINE ? text : `${text.slice(0, MAX_LINE)}…`)
@@ -382,6 +394,71 @@ export function workerMain(
     'del _folio_no_input',
   ].join('\n')
 
+  /**
+   * A matplotlib backend that hands each figure to the page as a PNG, at twice its size and at most 2,400 pixels:
+   * https://matplotlib.org/stable/users/explain/figure/writing_a_backend_pyplot_interface.html. A figure is let go once
+   * shown, and one with nothing on it is never sent.
+   */
+  const FIGURES = `import sys
+from io import BytesIO
+import matplotlib
+from matplotlib._pylab_helpers import Gcf
+from matplotlib.backend_bases import FigureManagerBase
+from matplotlib.backends.backend_agg import FigureCanvasAgg
+from pyodide.ffi import to_js
+import _folio_js
+
+def emit(figure):
+    if len(figure.get_children()) <= 1:
+        return
+    sys.stdout.flush()
+    sys.stderr.flush()
+    width, height = figure.get_size_inches()
+    dpi = figure.get_dpi()
+    png = BytesIO()
+    with matplotlib.rc_context({"savefig.bbox": None}):
+        figure.savefig(png, format="png", dpi=min(dpi * 2, 2400 / max(width, height)))
+    texts = [figure.get_suptitle()]
+    for axes in figure.axes:
+        texts += [axes.get_title(), axes.get_xlabel(), axes.get_ylabel()]
+    _folio_js.figure(to_js(png.getvalue()), float(width * dpi), to_js([text[:200] for text in texts if text][:10]))
+
+def show_all():
+    try:
+        for manager in Gcf.get_all_fig_managers():
+            manager.show()
+    finally:
+        Gcf.destroy_all()
+
+class FigureManager(FigureManagerBase):
+    def show(self):
+        try:
+            emit(self.canvas.figure)
+        finally:
+            Gcf.destroy(self)
+
+    @classmethod
+    def pyplot_show(cls, *args, **kwargs):
+        show_all()
+
+class FigureCanvas(FigureCanvasAgg):
+    manager_class = FigureManager
+`
+
+  /**
+   * Makes FIGURES a module, and pyplot's backend for good: pyplot picks one only when first used, so it is switched
+   * here, and then both ways to switch it do nothing, or a book's `matplotlib.use("TkAgg")` would turn the figures off.
+   */
+  const SET_UP_FIGURES = [
+    'import sys, types',
+    '_folio_figures = types.ModuleType("folio_figures")',
+    `exec(compile(${JSON.stringify(FIGURES)}, "<folio>", "exec"), _folio_figures.__dict__)`,
+    'sys.modules["folio_figures"] = _folio_figures',
+    'import matplotlib, matplotlib.pyplot',
+    'matplotlib.pyplot.switch_backend("module://folio_figures")',
+    'matplotlib.use = matplotlib.pyplot.switch_backend = lambda *args, **kwargs: None',
+  ].join('\n')
+
   const traceback = (text: string): { lines: string[]; last: string; at?: number } => {
     const lines = text.replace(/\n+$/, '').split('\n')
     const kept: string[] = []
@@ -416,15 +493,56 @@ export function workerMain(
     }
     return buffer.length
   }
-  const flushStreams = (engine: Python) => {
-    engine.runPython('import sys\nsys.stdout.flush()\nsys.stderr.flush()', { filename: '<folio>' })
+  /** Sends the lines begun and not yet ended. */
+  const writePending = () => {
     for (const level of ['log', 'error'] as const) {
       if (pending[level]) line(level, pending[level])
       pending[level] = ''
     }
   }
+  const flushStreams = (engine: Python) => {
+    engine.runPython('import sys\nsys.stdout.flush()\nsys.stderr.flush()', { filename: '<folio>' })
+    writePending()
+  }
 
-  /** The packages the code imports that Folio serves and Pyodide hasn't loaded yet, by the top-level name of each import. */
+  /** Takes a figure from FIGURES, after the text printed before it. Past a limit it says so once, and the code runs on. */
+  const figure = (png: Uint8Array<ArrayBuffer>, width: number, labels: string[]) => {
+    const owner = run
+    if (!owner || owner.ended) return
+    writePending()
+    const leaveOut = (reason: FigureCut) => {
+      if (owner.figureCuts.has(reason)) return
+      owner.figureCuts.add(reason)
+      emit({ t: 'figure_cut', reason }, 0)
+    }
+    if (owner.figures >= MAX_FIGURES) return leaveOut('count')
+    if (png.length > MAX_FIGURE_BYTES || owner.figureBytes + png.length > MAX_ALL_FIGURE_BYTES) return leaveOut('size')
+    owner.figures++
+    owner.figureBytes += png.length
+    /** Python cut the labels already, but it counts an emoji as one character, and the page as two. */
+    const cutLabels = labels.map((label) => label.slice(0, MAX_LABEL))
+    emit({ t: 'figure', png, width: Math.min(width, MAX_FIGURE_WIDTH), labels: cutLabels }, 0)
+    flush(owner)
+  }
+
+  const setUpFigures = (engine: Python) => {
+    engine.registerJsModule('_folio_js', { figure })
+    engine.runPython(SET_UP_FIGURES, { filename: '<folio>' })
+    figuresReady = true
+  }
+
+  /** Shows the figures the code drew and never showed, as a notebook does, so none is left for the next run. */
+  const showFigures = (engine: Python) => {
+    if (figuresReady) engine.runPython('import folio_figures\nfolio_figures.show_all()', { filename: '<folio>' })
+  }
+
+  /** pandas' ways to draw, which import matplotlib only when they are called. */
+  const PANDAS_PLOT = /\.(?:plot|hist|boxplot)\b/
+
+  /**
+   * The packages the code needs that Folio serves and Pyodide hasn't loaded yet: those it imports, by the top-level name
+   * of each import, and matplotlib when pandas may draw with it.
+   */
   const packagesFor = (engine: Python, code: string, imports: Map<string, string>): string[] => {
     const found = engine.pyodide_py.code.find_imports(code)
     let names: unknown
@@ -434,10 +552,13 @@ export function workerMain(
       found.destroy()
     }
     const wanted = new Set<string>()
-    for (const name of Array.isArray(names) ? names : []) {
-      const known = imports.get(String(name).split('.')[0] ?? '')
-      if (known && !Object.hasOwn(engine.loadedPackages, known)) wanted.add(known)
+    const isLoaded = (known: string) => Object.hasOwn(engine.loadedPackages, known)
+    const want = (module: string) => {
+      const known = imports.get(module)
+      if (known && !isLoaded(known)) wanted.add(known)
     }
+    for (const name of Array.isArray(names) ? names : []) want(String(name).split('.')[0] ?? '')
+    if (PANDAS_PLOT.test(code) && (isLoaded('pandas') || wanted.has('pandas'))) want('matplotlib')
     return [...wanted]
   }
 
@@ -445,13 +566,35 @@ export function workerMain(
   const loadPackages = async (owner: Run, engine: Python, packages: string[]): Promise<boolean> => {
     post({ kind: 'loading', id: owner.id, engine: 'python', packages })
     await engine.loadPackage(packages, { checkIntegrity: true, messageCallback: () => {} }).catch(() => null)
-    if (packages.every((name) => Object.hasOwn(engine.loadedPackages, name))) return true
+    return packages.every((name) => Object.hasOwn(engine.loadedPackages, name))
+  }
+
+  /**
+   * Loads what the code needs, and sets the figures up once matplotlib is there. Importing matplotlib takes seconds on a
+   * phone, so that is part of the loading too, and not of the run's own time. The run ends if either fails.
+   */
+  const preparePackages = async (owner: Run, engine: Python, packages: string[]): Promise<boolean> => {
+    let ready = !packages.length || (await loadPackages(owner, engine, packages))
+    if (ready && !figuresReady && Object.hasOwn(engine.loadedPackages, 'matplotlib')) {
+      /** After a set-up that failed there is nothing left to download, so nothing has said yet what is loading. */
+      if (!packages.includes('matplotlib'))
+        post({ kind: 'loading', id: owner.id, engine: 'python', packages: ['matplotlib'] })
+      try {
+        setUpFigures(engine)
+      } catch {
+        ready = false
+      }
+    }
+    if (ready) return true
     owner.ended = true
     post({ kind: 'failed', id: owner.id, reason: 'packages' })
     return false
   }
 
-  const runPython = async (owner: Run, code: string, base: string, imports: Map<string, string>) => {
+  /** A notebook's `%matplotlib inline` and the like, which isn't Python. Blanked, so every other line keeps its number. */
+  const MATPLOTLIB_MAGIC = /^[ \t]*%matplotlib\b.*$/gm
+
+  const runPython = async (owner: Run, source: string, base: string, imports: Map<string, string>) => {
     if (!python) {
       post({ kind: 'loading', id: owner.id, engine: 'python' })
       try {
@@ -468,8 +611,8 @@ export function workerMain(
       }
     }
     const engine = python
-    const packages = packagesFor(engine, code, imports)
-    if (packages.length && !(await loadPackages(owner, engine, packages))) return
+    const code = source.replace(MATPLOTLIB_MAGIC, '')
+    if (!(await preparePackages(owner, engine, packagesFor(engine, code, imports)))) return
     begin(owner)
     if (!pythonGlobals) {
       pythonGlobals = engine.globals.get('dict')()
@@ -478,9 +621,15 @@ export function workerMain(
     }
     try {
       await engine.runPythonAsync(code, { globals: pythonGlobals, filename: '<exec>' })
+      showFigures(engine)
       flushStreams(engine)
       finish(owner)
     } catch (error) {
+      try {
+        showFigures(engine)
+      } catch {
+        /** The code's own error is the one to show. */
+      }
       flushStreams(engine)
       const text = messageOf(error)
       const { lines, last, at } = traceback(text)
@@ -585,6 +734,9 @@ export function workerMain(
       timers: new Set(),
       counts: new Map(),
       times: new Map(),
+      figures: 0,
+      figureBytes: 0,
+      figureCuts: new Set(),
       started: now(),
       topDone: false,
       ended: false,

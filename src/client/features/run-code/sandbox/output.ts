@@ -1,4 +1,5 @@
-import type { OutputEntry, OutputLevel } from './protocol'
+import { MAX_ALL_FIGURE_BYTES, MAX_FIGURES } from './figure'
+import type { FigureCut, OutputEntry, OutputLevel } from './protocol'
 
 export const MAX_OUTPUT_ENTRIES = 1_000
 export const MAX_OUTPUT_CHARS = 100_000
@@ -9,28 +10,46 @@ export const MAX_TABLE_COLUMNS = 50
 export type ShownEntry =
   | { t: 'line'; level: OutputLevel; text: string; indent: number }
   | { t: 'table'; columns: string[]; rows: string[][]; hiddenRows: number; hiddenColumns: number }
+  /** `number` is the figure's place among the run's figures, from 1. */
+  | { t: 'figure'; png: Uint8Array<ArrayBuffer>; width: number; labels: string[]; number: number }
+  | { t: 'figure_cut'; reason: FigureCut }
 
 export interface Output {
   shown: ShownEntry[]
   count: number
   chars: number
+  /** The run's figures so far, and their bytes, those a clear took away included. */
+  figures: number
+  figureBytes: number
   capped: boolean
 }
 
-export const EMPTY_OUTPUT: Output = { shown: [], count: 0, chars: 0, capped: false }
+export const EMPTY_OUTPUT: Output = { shown: [], count: 0, chars: 0, figures: 0, figureBytes: 0, capped: false }
 
 export function cut(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max)}…`
 }
 
-const charsOf = (entry: ShownEntry): number =>
-  entry.t === 'line'
-    ? entry.text.length
-    : entry.columns.reduce((n, c) => n + c.length, 0) +
-      entry.rows.reduce((n, row) => n + row.reduce((m, c) => m + c.length, 0), 0)
+const lengthOf = (texts: readonly string[]): number => texts.reduce((total, text) => total + text.length, 0)
 
-function shownOf(entry: Exclude<OutputEntry, { t: 'clear' }>): ShownEntry {
+function charsOf(entry: ShownEntry): number {
+  switch (entry.t) {
+    case 'line':
+      return entry.text.length
+    case 'table':
+      return lengthOf(entry.columns) + entry.rows.reduce((total, row) => total + lengthOf(row), 0)
+    case 'figure':
+      return lengthOf(entry.labels)
+    case 'figure_cut':
+      return 0
+  }
+}
+
+/** An entry as it is shown, `figures` being how many the run has with it. */
+function shownOf(entry: Exclude<OutputEntry, { t: 'clear' }>, figures: number): ShownEntry {
   if (entry.t === 'line') return { ...entry, text: cut(entry.text, MAX_LINE_CHARS) }
+  if (entry.t === 'figure') return { ...entry, number: figures }
+  if (entry.t === 'figure_cut') return entry
   const width = Math.max(entry.columns.length, ...entry.rows.map((r) => r.length))
   const cells = (row: string[]) => row.slice(0, MAX_TABLE_COLUMNS).map((c) => cut(c, MAX_LINE_CHARS))
   return {
@@ -44,7 +63,7 @@ function shownOf(entry: Exclude<OutputEntry, { t: 'clear' }>): ShownEntry {
 
 export function appendOutput(state: Output, entries: readonly OutputEntry[]): Output {
   if (state.capped || entries.length === 0) return state
-  let { count, chars } = state
+  let { count, chars, figures, figureBytes } = state
   let shown = [...state.shown]
   let capped = false
   for (const entry of entries) {
@@ -57,7 +76,16 @@ export function appendOutput(state: Output, entries: readonly OutputEntry[]): Ou
       shown = []
       continue
     }
-    const next = shownOf(entry)
+    if (entry.t === 'figure') {
+      /** The worker stops before either limit, so only code posting figures of its own gets here. */
+      if (figures >= MAX_FIGURES || figureBytes + entry.png.byteLength > MAX_ALL_FIGURE_BYTES) {
+        capped = true
+        break
+      }
+      figures++
+      figureBytes += entry.png.byteLength
+    }
+    const next = shownOf(entry, figures)
     const size = charsOf(next)
     const room = MAX_OUTPUT_CHARS - chars
     if (size > room) {
@@ -69,5 +97,5 @@ export function appendOutput(state: Output, entries: readonly OutputEntry[]): Ou
     chars += size
     shown.push(next)
   }
-  return { shown, count, chars, capped }
+  return { shown, count, chars, figures, figureBytes, capped }
 }

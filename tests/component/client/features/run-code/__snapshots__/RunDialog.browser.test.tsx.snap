@@ -96,6 +96,22 @@ exports[`RunDialog’s text > reads in English as it did before translation: aft
 ]
 `;
 
+exports[`RunDialog’s text > reads in English as it did before translation: finished, with a figure and two left out 1`] = `
+[
+  "Python example",
+  "Code",
+  "RunCtrl+EnterResetRestart",
+  "Only the first 20 figures are shown.",
+  "A figure was too large to show.",
+  "Finished in 12 ms.",
+  "Variables carry over between the Python examples you run in this book.",
+  "Close",
+  "Output",
+  "Figure 1: Śàĺéś, Ḿőńţĥ",
+  "Figure 2, with no title or labels",
+]
+`;
+
 exports[`RunDialog’s text > reads in English as it did before translation: finished, with no output 1`] = `
 [
   "JavaScript example",

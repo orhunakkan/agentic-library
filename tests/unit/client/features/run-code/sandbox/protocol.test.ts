@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { MAX_FIGURE_BYTES } from '~/client/features/run-code/sandbox/figure'
 import { parseFrameMessage } from '~/client/features/run-code/sandbox/protocol'
+import { pngHeader } from '../../../../../support/client/png'
 
 const line = { t: 'line', level: 'log', text: '100', indent: 0 }
 
@@ -92,5 +94,44 @@ describe('parseFrameMessage', () => {
     expect(parseFrameMessage(loading(names(21)))).toBeNull()
     expect(parseFrameMessage(loading(['x'.repeat(50)]))).not.toBeNull()
     expect(parseFrameMessage(loading(['x'.repeat(51)]))).toBeNull()
+  })
+  it('takes a figure only as a bounded PNG with a width and a few short labels', () => {
+    const output = (entry: unknown) => ({ kind: 'output', id: 'r', entries: [entry] })
+    const figure = { t: 'figure', png: pngHeader(1280, 960), width: 640, labels: ['Sales by month', 'Month'] }
+    const ten = Array.from({ length: 10 }, () => 'x'.repeat(200))
+    for (const good of [figure, { ...figure, labels: [] }, { ...figure, labels: ten, width: 0.5 }])
+      expect(parseFrameMessage(output(good))).toEqual(output(good))
+    const { png: _, ...pictureless } = figure
+    for (const bad of [
+      pictureless,
+      { ...figure, png: new TextEncoder().encode(`<svg xmlns="http://www.w3.org/2000/svg">${' '.repeat(40)}</svg>`) },
+      { ...figure, png: 'data:image/png;base64,AAAA' },
+      { ...figure, png: pngHeader(30_000, 10) },
+      { ...figure, png: pngHeader(10, 10, MAX_FIGURE_BYTES + 1) },
+      { ...figure, width: 0 },
+      { ...figure, width: -640 },
+      { ...figure, width: Number.NaN },
+      { ...figure, width: Number.POSITIVE_INFINITY },
+      { ...figure, width: '640' },
+      { ...figure, labels: 'Month' },
+      { ...figure, labels: [1] },
+      { ...figure, labels: ['x'.repeat(201)] },
+      { ...figure, labels: [...ten, 'one more'] },
+      { ...figure, type: 'image/svg+xml' },
+    ])
+      expect(parseFrameMessage(output(bad))).toBeNull()
+  })
+
+  it('takes a note that figures were left out, for one of its two reasons and with nothing else', () => {
+    const output = (entry: unknown) => ({ kind: 'output', id: 'r', entries: [entry] })
+    for (const reason of ['count', 'size'])
+      expect(parseFrameMessage(output({ t: 'figure_cut', reason }))).toEqual(output({ t: 'figure_cut', reason }))
+    for (const bad of [
+      { t: 'figure_cut' },
+      { t: 'figure_cut', reason: 'other' },
+      { t: 'figure_cut', reason: ['size'] },
+      { t: 'figure_cut', reason: 'size', count: 3 },
+    ])
+      expect(parseFrameMessage(output(bad))).toBeNull()
   })
 })

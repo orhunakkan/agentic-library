@@ -44,6 +44,8 @@ jobs:
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm exec biome ci --error-on-warnings .
       - run: pnpm typecheck
+      # The unit tests draw real matplotlib figures from these wheels, and pnpm build below then finds them in the cache.
+      - run: pnpm run-code:fetch
       - run: pnpm test
       - name: Coverage summary
         if: ${{ !cancelled() }}

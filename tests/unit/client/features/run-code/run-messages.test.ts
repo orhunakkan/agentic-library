@@ -2,6 +2,8 @@ import type { MessageDescriptor } from '@lingui/core'
 import { describe, expect, it } from 'vitest'
 import {
   COLUMNS_CUT,
+  figureCutText,
+  figureText,
   HINTS,
   hintFor,
   nameHint,
@@ -209,6 +211,13 @@ describe('the dialog’s other copy', () => {
       'Only the first column is shown.',
     ])
   })
+
+  it('names a figure by its title and labels, and says why one was left out', () => {
+    expect(said(figureText(1, ['Sales by month', 'Month', 'Sales']))).toBe('Figure 1: Sales by month, Month, Sales')
+    expect(said(figureText(2, []))).toBe('Figure 2, with no title or labels')
+    expect(said(figureCutText('count'))).toBe('Only the first 20 figures are shown.')
+    expect(said(figureCutText('size'))).toBe('A figure was too large to show.')
+  })
 })
 
 describe('in the pseudo-locale', () => {
@@ -253,6 +262,10 @@ describe('in the pseudo-locale', () => {
       COLUMNS_CUT(50),
       ROWS_CUT(1),
       COLUMNS_CUT(1),
+      figureText(1, ['Śàĺéś']),
+      figureText(2, []),
+      figureCutText('count'),
+      figureCutText('size'),
     ]
     const names = ['JavaScript', 'TypeScript', 'Python', 'SQL', 'SQLite', 'Ctrl', 'Enter', 'Folio', 'Node', 'js', 'MB']
     const packages = ['numpy', 'pandas', 'sympy', 'matplotlib']

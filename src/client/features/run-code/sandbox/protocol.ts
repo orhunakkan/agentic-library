@@ -1,5 +1,6 @@
 import { isInt, isObject } from '~/shared/lib/json-shape'
 import type { RunLang } from '~/shared/run-code/langs'
+import { isFigurePng } from './figure'
 
 export const MAX_RUN_CODE = 100_000
 
@@ -15,9 +16,15 @@ export const ENGINE_LOAD_LIMIT = 60_000
 export type Engine = 'python' | 'sqlite'
 export type OutputLevel = 'log' | 'info' | 'warn' | 'error'
 
+/** Why a run's figures were left out: it drew too many, or one was too large. */
+export type FigureCut = 'count' | 'size'
+
 export type OutputEntry =
   | { t: 'line'; level: OutputLevel; text: string; indent: number }
   | { t: 'table'; columns: string[]; rows: string[][] }
+  /** A picture the code drew: `width` is how wide it is shown, and `labels` are the titles written in it. */
+  | { t: 'figure'; png: Uint8Array<ArrayBuffer>; width: number; labels: string[] }
+  | { t: 'figure_cut'; reason: FigureCut }
   | { t: 'clear' }
 
 export interface RunError {
@@ -51,6 +58,9 @@ const MAX_ROWS = 1_000
 const MAX_COLUMNS = 100
 const MAX_INDENT = 100
 const MAX_ID = 64
+const MAX_LABELS = 10
+const MAX_LABEL = 200
+const FIGURE_CUTS: readonly unknown[] = ['count', 'size'] satisfies FigureCut[]
 const LEVELS: readonly string[] = ['log', 'info', 'warn', 'error']
 const MAX_PACKAGES = 20
 const PACKAGE_NAME = /^[A-Za-z0-9_.-]{1,50}$/
@@ -92,6 +102,19 @@ function isEntry(value: unknown): value is OutputEntry {
         value.rows.length <= MAX_ROWS &&
         value.rows.every((row) => isTextRow(row, MAX_COLUMNS))
       )
+    case 'figure':
+      return (
+        hasKeys(value, ['t', 'png', 'width', 'labels']) &&
+        isFigurePng(value.png) &&
+        typeof value.width === 'number' &&
+        Number.isFinite(value.width) &&
+        value.width > 0 &&
+        Array.isArray(value.labels) &&
+        value.labels.length <= MAX_LABELS &&
+        value.labels.every((label) => isText(label, MAX_LABEL))
+      )
+    case 'figure_cut':
+      return hasKeys(value, ['t', 'reason']) && FIGURE_CUTS.includes(value.reason)
     case 'clear':
       return hasKeys(value, ['t'])
     default:
