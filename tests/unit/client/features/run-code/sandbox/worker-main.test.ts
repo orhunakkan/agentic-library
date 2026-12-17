@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createContext, runInContext } from 'node:vm'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { MAX_ALL_FIGURE_BYTES, MAX_FIGURE_BYTES, MAX_FIGURES } from '~/client/features/run-code/sandbox/figure'
 import { inspect } from '~/client/features/run-code/sandbox/inspect'
 import { type FrameMessage, type OutputEntry, parseFrameMessage } from '~/client/features/run-code/sandbox/protocol'
@@ -472,7 +472,7 @@ describe('Python figures', () => {
       return run(PLOT)
     }
     const folioRuns = (text: string) => engine.runPython.mock.calls.filter(([code]) => code.includes(text)).length
-    return { engine, run, runPlot, folioRuns, messages: worker.messages }
+    return { engine, run, runPlot, folioRuns, messages: worker.messages, listeners: worker.listeners }
   }
   const png = (bytes = 33) => new Uint8Array(bytes)
   const failing = (text: string) => (code: string) => {
@@ -607,6 +607,55 @@ describe('Python figures', () => {
     expect(textOf(kept)).toEqual(['figure', 'error:NameError: name df'])
   })
 
+  it('leaves sys.exit() to the code’s own promise, so its figure and error never reach the next run', async () => {
+    const { engine, run, runPlot, listeners } = figureWorker()
+    await runPlot(() => {})
+    engine.runPython.mockImplementation((code) => {
+      if (code.includes('show_all()')) engine.js.figure(png(), 640, ['Before the exit'])
+    })
+    /** Pyodide throws SystemExit out of its event loop too, where the worker hears it before the promise rejects. */
+    engine.runPythonAsync.mockImplementationOnce(async () => {
+      const exit = Object.assign(new Error('Traceback (most recent call last):\nSystemExit'), { type: 'SystemExit' })
+      listeners.get('error')?.({ error: exit, preventDefault: () => {} })
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      throw exit
+    })
+    const exited = await run(PLOT)
+    expect(textOf(exited)).toEqual(['figure', 'error:SystemExit'])
+    expect(doneOf(exited)).toMatchObject({ error: { message: 'SystemExit' } })
+  })
+
+  it('says nothing more of a run that something else ended while its code was still going', async () => {
+    const { engine, run, runPlot, listeners, messages } = figureWorker()
+    await runPlot(() => {})
+    const late = Promise.withResolvers<unknown>()
+    engine.runPythonAsync.mockImplementationOnce(() => late.promise)
+    const ended = run(PLOT)
+    await vi.waitFor(() => expect(messages.at(-1)).toMatchObject({ kind: 'started', id: 'r2' }))
+    listeners.get('error')?.({ error: new Error('a timer failed'), preventDefault: () => {} })
+    expect(doneOf(await ended)).toMatchObject({ error: { message: 'Error: a timer failed' } })
+
+    const next = Promise.withResolvers<unknown>()
+    engine.runPythonAsync.mockImplementationOnce(() => next.promise)
+    const after = run('print(1)')
+    late.reject(new Error('Traceback (most recent call last):\nValueError: late'))
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    next.resolve(undefined)
+    expect(textOf(await after)).toEqual([])
+  })
+
+  it('lets go of figures drawn between runs before the next one starts', async () => {
+    const { engine, run, runPlot } = figureWorker()
+    await runPlot(() => {})
+    const order: string[] = []
+    engine.runPython.mockImplementation((code) => {
+      for (const name of ['close_all()', 'show_all()']) if (code.includes(name)) order.push(name)
+    })
+    engine.runPythonAsync.mockImplementationOnce(async () => order.push('the code'))
+    await run('print(1)')
+    expect(order).toEqual(['close_all()', 'the code', 'show_all()'])
+  })
+
   it('says the packages failed when the set-up does, names matplotlib, and tries again next run', async () => {
     const { engine, run } = figureWorker()
     engine.runPython.mockImplementation(failing('switch_backend'))
@@ -619,6 +668,8 @@ describe('Python figures', () => {
       { kind: 'loading', id: 'r2', engine: 'python', packages: ['matplotlib'] },
       { kind: 'failed', id: 'r2', reason: 'packages' },
     ])
+    /** Code that doesn't plot has no need of it, so it still runs. */
+    expect((await run('print(1)')).map((m) => m.kind)).toEqual(['started', 'done'])
     engine.runPython.mockImplementation(() => undefined)
     expect((await run(PLOT)).map((m) => m.kind)).toEqual(['loading', 'started', 'done'])
   })
@@ -695,6 +746,70 @@ describe.skipIf(!process.env.CI && !wheels.every((wheel) => existsSync(wheel)))(
       const messages = await run('import matplotlib.pyplot as plt', 'plt.plot([1])', 'plt.title(r"$\\frac{$")')
       expect(figuresOf(messages)).toEqual([])
       expect(doneOf(messages)).toMatchObject({ error: { message: expect.stringMatching(/^ValueError/) } })
+    })
+
+    it('shows every figure it can when one can’t be drawn, and still says what is wrong', async () => {
+      const messages = await run(
+        'import matplotlib.pyplot as plt',
+        'plt.plot([1])',
+        'plt.title(r"$\\frac{$")',
+        'plt.figure()',
+        'plt.plot([1])',
+        'plt.title("Fine")',
+      )
+      expect(figuresOf(messages).map((figure) => figure.labels)).toEqual([['Fine']])
+      expect(doneOf(messages)).toMatchObject({ error: { message: expect.stringMatching(/^ValueError/) } })
+    })
+
+    it('prints no warning about correct code that saves or draws a figure itself', async () => {
+      const messages = await run(
+        'import matplotlib.pyplot as plt',
+        'fig, ax = plt.subplots()',
+        'ax.set_title("Saved")',
+        'plt.savefig("saved.png")',
+        'fig.canvas.draw()',
+        'plt.show()',
+      )
+      expect(textOf(messages)).toEqual(['figure'])
+    })
+
+    it('keeps the figure and the error of code that calls sys.exit() out of the run right after it', async () => {
+      /** A worker hears the exit that comes out of Pyodide's event loop as an event, and Node as one of these two. */
+      const heard = vi.fn()
+      for (const [name, type] of [
+        ['uncaughtException', 'error'],
+        ['unhandledRejection', 'unhandledrejection'],
+      ] as const) {
+        const own = process.listeners(name as 'uncaughtException')
+        process.removeAllListeners(name)
+        process.on(name, (error: unknown) => {
+          heard()
+          worker.listeners.get(type)?.({ error, reason: error, preventDefault: () => {} })
+        })
+        onTestFinished(() => {
+          process.removeAllListeners(name)
+          for (const listener of own) process.on(name, listener)
+        })
+      }
+      const exited = await run('import sys', 'import matplotlib.pyplot as plt', 'plt.plot([1])', 'sys.exit()')
+      const next = await run('print("mine")')
+      expect(textOf(exited).slice(0, 2)).toEqual(['figure', 'error:SystemExit'])
+      expect(doneOf(exited)).toMatchObject({ error: { message: 'SystemExit', line: 4 } })
+      expect(textOf(next)).toEqual(['log:mine'])
+      await vi.waitFor(() => expect(heard).toHaveBeenCalled())
+    })
+
+    it('lets go of a figure that a task left running draws after its run', async () => {
+      await run(
+        'import asyncio',
+        'import matplotlib.pyplot as plt',
+        'async def late():',
+        '    await asyncio.sleep(0.05)',
+        '    plt.plot([1])',
+        'task = asyncio.create_task(late())',
+      )
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      expect(textOf(await run('print("unrelated")'))).toEqual(['log:unrelated'])
     })
 
     it('keeps its own backend when the code or a notebook line asks for another', async () => {

@@ -397,7 +397,7 @@ export function workerMain(
   /**
    * A matplotlib backend that hands each figure to the page as a PNG, at twice its size and at most 2,400 pixels:
    * https://matplotlib.org/stable/users/explain/figure/writing_a_backend_pyplot_interface.html. A figure is let go once
-   * shown, and one with nothing on it is never sent.
+   * shown, and one with nothing on it is never sent. One that can't be drawn doesn't keep the rest from showing.
    */
   const FIGURES = `import sys
 from io import BytesIO
@@ -423,12 +423,20 @@ def emit(figure):
         texts += [axes.get_title(), axes.get_xlabel(), axes.get_ylabel()]
     _folio_js.figure(to_js(png.getvalue()), float(width * dpi), to_js([text[:200] for text in texts if text][:10]))
 
+def close_all():
+    Gcf.destroy_all()
+
 def show_all():
-    try:
-        for manager in Gcf.get_all_fig_managers():
+    failed = None
+    for manager in Gcf.get_all_fig_managers():
+        try:
             manager.show()
-    finally:
-        Gcf.destroy_all()
+        except Exception as error:
+            if failed is None:
+                failed = error
+    close_all()
+    if failed is not None:
+        raise failed
 
 class FigureManager(FigureManagerBase):
     def show(self):
@@ -448,9 +456,12 @@ class FigureCanvas(FigureCanvasAgg):
   /**
    * Makes FIGURES a module, and pyplot's backend for good: pyplot picks one only when first used, so it is switched
    * here, and then both ways to switch it do nothing, or a book's `matplotlib.use("TkAgg")` would turn the figures off.
+   * Pyodide's build of matplotlib warns about numbers matplotlib itself passes, whenever code calls `savefig` or draws,
+   * and the code's reader can do nothing about that, so those warnings are left out.
    */
   const SET_UP_FIGURES = [
-    'import sys, types',
+    'import sys, types, warnings',
+    'warnings.filterwarnings("ignore", message="The (x|y|width|height) parameter as float was deprecated")',
     '_folio_figures = types.ModuleType("folio_figures")',
     `exec(compile(${JSON.stringify(FIGURES)}, "<folio>", "exec"), _folio_figures.__dict__)`,
     'sys.modules["folio_figures"] = _folio_figures',
@@ -531,19 +542,22 @@ class FigureCanvas(FigureCanvasAgg):
     figuresReady = true
   }
 
-  /** Shows the figures the code drew and never showed, as a notebook does, so none is left for the next run. */
-  const showFigures = (engine: Python) => {
-    if (figuresReady) engine.runPython('import folio_figures\nfolio_figures.show_all()', { filename: '<folio>' })
+  const callFigures = (engine: Python, call: 'show_all' | 'close_all') => {
+    if (figuresReady) engine.runPython(`import folio_figures\nfolio_figures.${call}()`, { filename: '<folio>' })
   }
+  /** Shows the figures the code drew and never showed, as a notebook does, so none is left for the next run. */
+  const showFigures = (engine: Python) => callFigures(engine, 'show_all')
+
+  const isLoaded = (engine: Python, name: string) => Object.hasOwn(engine.loadedPackages, name)
 
   /** pandas' ways to draw, which import matplotlib only when they are called. */
   const PANDAS_PLOT = /\.(?:plot|hist|boxplot)\b/
 
   /**
-   * The packages the code needs that Folio serves and Pyodide hasn't loaded yet: those it imports, by the top-level name
-   * of each import, and matplotlib when pandas may draw with it.
+   * The packages the code needs that Folio serves: those it imports, by the top-level name of each import, and
+   * matplotlib when pandas may draw with it. Loaded or not.
    */
-  const packagesFor = (engine: Python, code: string, imports: Map<string, string>): string[] => {
+  const packagesFor = (engine: Python, code: string, imports: Map<string, string>): Set<string> => {
     const found = engine.pyodide_py.code.find_imports(code)
     let names: unknown
     try {
@@ -551,33 +565,33 @@ class FigureCanvas(FigureCanvasAgg):
     } finally {
       found.destroy()
     }
-    const wanted = new Set<string>()
-    const isLoaded = (known: string) => Object.hasOwn(engine.loadedPackages, known)
-    const want = (module: string) => {
+    const needed = new Set<string>()
+    const need = (module: string) => {
       const known = imports.get(module)
-      if (known && !isLoaded(known)) wanted.add(known)
+      if (known) needed.add(known)
     }
-    for (const name of Array.isArray(names) ? names : []) want(String(name).split('.')[0] ?? '')
-    if (PANDAS_PLOT.test(code) && (isLoaded('pandas') || wanted.has('pandas'))) want('matplotlib')
-    return [...wanted]
+    for (const name of Array.isArray(names) ? names : []) need(String(name).split('.')[0] ?? '')
+    if (PANDAS_PLOT.test(code) && (needed.has('pandas') || isLoaded(engine, 'pandas'))) need('matplotlib')
+    return needed
   }
 
   /** Loads them, each checked against the lock's hash. Pyodide reports a failed download without throwing, so it checks. */
   const loadPackages = async (owner: Run, engine: Python, packages: string[]): Promise<boolean> => {
     post({ kind: 'loading', id: owner.id, engine: 'python', packages })
     await engine.loadPackage(packages, { checkIntegrity: true, messageCallback: () => {} }).catch(() => null)
-    return packages.every((name) => Object.hasOwn(engine.loadedPackages, name))
+    return packages.every((name) => isLoaded(engine, name))
   }
 
   /**
-   * Loads what the code needs, and sets the figures up once matplotlib is there. Importing matplotlib takes seconds on a
-   * phone, so that is part of the loading too, and not of the run's own time. The run ends if either fails.
+   * Loads what the code needs, and sets the figures up the first time it needs matplotlib. Importing matplotlib takes
+   * seconds on a phone, so that is part of the loading too, and not of the run's own time. The run ends if either fails.
    */
-  const preparePackages = async (owner: Run, engine: Python, packages: string[]): Promise<boolean> => {
-    let ready = !packages.length || (await loadPackages(owner, engine, packages))
-    if (ready && !figuresReady && Object.hasOwn(engine.loadedPackages, 'matplotlib')) {
+  const preparePackages = async (owner: Run, engine: Python, needed: Set<string>): Promise<boolean> => {
+    const missing = [...needed].filter((name) => !isLoaded(engine, name))
+    let ready = !missing.length || (await loadPackages(owner, engine, missing))
+    if (ready && !figuresReady && needed.has('matplotlib')) {
       /** After a set-up that failed there is nothing left to download, so nothing has said yet what is loading. */
-      if (!packages.includes('matplotlib'))
+      if (!missing.includes('matplotlib'))
         post({ kind: 'loading', id: owner.id, engine: 'python', packages: ['matplotlib'] })
       try {
         setUpFigures(engine)
@@ -613,6 +627,8 @@ class FigureCanvas(FigureCanvasAgg):
     const engine = python
     const code = source.replace(MATPLOTLIB_MAGIC, '')
     if (!(await preparePackages(owner, engine, packagesFor(engine, code, imports)))) return
+    /** A task an earlier example left running may have drawn since, and that is no part of this run. */
+    callFigures(engine, 'close_all')
     begin(owner)
     if (!pythonGlobals) {
       pythonGlobals = engine.globals.get('dict')()
@@ -621,10 +637,13 @@ class FigureCanvas(FigureCanvasAgg):
     }
     try {
       await engine.runPythonAsync(code, { globals: pythonGlobals, filename: '<exec>' })
+      if (owner.ended) return
       showFigures(engine)
       flushStreams(engine)
       finish(owner)
     } catch (error) {
+      /** Something else ended it first, as an error in a timer does, and the next run may be going already. */
+      if (owner.ended) return
       try {
         showFigures(engine)
       } catch {
@@ -752,13 +771,19 @@ class FigureCanvas(FigureCanvasAgg):
     else void runJavaScript(owner, request.code)
   })
 
+  /**
+   * Whether an error is Python's `sys.exit()`. Pyodide throws that out of its event loop as well as from the code's own
+   * promise, which is what ends the run, with its figures and its line.
+   */
+  const isPythonExit = (error: unknown) => isError(error) && 'type' in error && error.type === 'SystemExit'
+
   scope.addEventListener('unhandledrejection', (event) => {
     event.preventDefault()
-    if (run && !run.ended) fail(run, event.reason)
+    if (run && !run.ended && !isPythonExit(event.reason)) fail(run, event.reason)
   })
 
   scope.addEventListener('error', (event) => {
     event.preventDefault()
-    if (run && !run.ended) fail(run, event.error ?? event.message)
+    if (run && !run.ended && !isPythonExit(event.error)) fail(run, event.error ?? event.message)
   })
 }

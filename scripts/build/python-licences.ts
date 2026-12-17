@@ -9,8 +9,8 @@ import type { PackageNotice } from './third-party-notices.ts'
  * The Python packages served to browsers beside Pyodide, for the notices file. They aren't npm packages, so their
  * licence texts are vendored under `scripts/build/licences/python/<name>-<version>/`, each file taken from the
  * `.dist-info` of the exact wheel the lock names, at the path the wheel's `License-File` gives it, save those in
- * `extra`. Each licence is
- * the wheel's own `License-Expression`, or what its licence file says where its metadata has none.
+ * `extra`. Each licence is the wheel's own `License-Expression`, or what its licence file says where its metadata has
+ * none.
  */
 export interface PythonLicence {
   version: string
