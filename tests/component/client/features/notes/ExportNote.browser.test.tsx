@@ -44,11 +44,23 @@ const format = (value: string) => page.getByRole('radio', { name: new RegExp(`^$
 /** Opens the dialog for a note of the given pages, with downloads caught and requests watched. */
 async function openDialog(
   pages: Stroke[][],
-  { name = 'Lecture 4', pageColor = 'light' as PageColor, template = 'grid' as PageTemplate } = {},
+  {
+    name = 'Lecture 4',
+    pageColor = 'light' as PageColor,
+    template = 'grid' as PageTemplate,
+    texts = [] as (string | null)[],
+  } = {},
 ) {
   const downloads = catchDownloads()
   const fetchSpy = vi.spyOn(globalThis, 'fetch')
-  mount(<ExportNote pages={pages.map((strokes) => ({ strokes, template }))} pageColor={pageColor} name={name} />)
+  mount(
+    <ExportNote
+      pages={pages.map((strokes) => ({ strokes, template }))}
+      texts={pages.map((_, i) => texts[i] ?? null)}
+      pageColor={pageColor}
+      name={name}
+    />,
+  )
   await exportButton.click()
   await expect.element(dialog).toBeVisible()
   return { downloads, fetchSpy }
@@ -196,6 +208,51 @@ describe('ExportNote', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
+  it('puts the pages’ text in the PDF, saying how many of the pages with ink have some', async () => {
+    const { downloads } = await openDialog([[pen], [marker], [], [pen]], { texts: ['Supply', null, null, 'Demand'] })
+    const withText = page.getByTestId('note-export-text')
+    await expect.element(withText).toBeChecked()
+    await expect.element(withText).toHaveAccessibleName('Include the text of 2 of 3 pages, so the PDF can be searched')
+    await expect
+      .element(withText)
+      .toHaveAccessibleDescription('A word found is marked near where it’s written, not exactly on it.')
+    await expectNoAxeViolations(dialog.element())
+    await download.click()
+    await expect.poll(() => downloads.length, { timeout: MAKE_FILE_MS }).toBe(1)
+    expect(await downloads[0]?.blob.text()).toContain('/Subtype /Type3')
+
+    await exportButton.click()
+    ;(withText.element() as HTMLElement).focus()
+    await userEvent.keyboard(' ')
+    await expect.element(withText).not.toBeChecked()
+    await download.click()
+    await expect.poll(() => downloads.length, { timeout: MAKE_FILE_MS }).toBe(2)
+    expect(await downloads[1]?.blob.text()).not.toContain('/Font')
+  })
+
+  it('offers the text for a PDF alone', async () => {
+    await openDialog([[pen], []], { texts: ['Supply', null] })
+    const withText = page.getByTestId('note-export-text')
+    await expect.element(withText).toHaveAccessibleName('Include the page’s text, so the PDF can be searched')
+    await format('SVG').click()
+    await expect.element(withText).not.toBeInTheDocument()
+  })
+
+  it('says to read the handwriting first when no page has a text', async () => {
+    await openDialog([[pen]])
+    const hint = page.getByTestId('note-export-no-text')
+    await expect.element(hint).toHaveTextContent('Read the handwriting first to make the PDF searchable.')
+    expect(page.getByTestId('note-export-text').query()).toBeNull()
+    await format('PNG').click()
+    await expect.element(hint).not.toBeInTheDocument()
+  })
+
+  it('says nothing of text for a note with no ink', async () => {
+    await openDialog([[]], { texts: ['Erased since'] })
+    expect(page.getByTestId('note-export-text').query()).toBeNull()
+    expect(page.getByTestId('note-export-no-text').query()).toBeNull()
+  })
+
   it('downloads nothing when the dialog is closed while the file is being made', async () => {
     const realToBlob = HTMLCanvasElement.prototype.toBlob
     let finish: (() => Promise<void>) | undefined
@@ -246,10 +303,11 @@ describe('ExportNote', () => {
 
 describe('ExportNote’s text', () => {
   /** Opens the dialog in `locale` for a note of `count` pages, named in the reader's own accented words. */
-  async function openText(locale: TestLocale, count: number) {
+  async function openText(locale: TestLocale, count: number, text: string | null = null) {
     mount(
       <ExportNote
         pages={Array.from({ length: count }, () => ({ strokes: [pen], template: 'grid' }))}
+        texts={Array.from({ length: count }, () => text)}
         pageColor="light"
         name="Ŀéçţûŕé"
       />,
@@ -263,6 +321,8 @@ describe('ExportNote’s text', () => {
 
   const EXPORT_STATES: [string, (locale: TestLocale) => Promise<void>][] = [
     ['for a PDF', (locale) => openText(locale, 1)],
+    ['for a PDF with its page’s text', (locale) => openText(locale, 1, 'Ŝûƥƥłý')],
+    ['for a PDF with the texts of its pages', (locale) => openText(locale, 3, 'Ŝûƥƥłý')],
     [
       'for one page of several as a PNG',
       async (locale) => {

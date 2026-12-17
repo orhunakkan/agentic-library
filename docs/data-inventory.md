@@ -102,7 +102,7 @@ How to read the columns:
 | `study_guides` | The study guide Ask wrote for a book from the quiz questions still missed: its text, the pages it cites, and the page it goes up to | Yes | Until removed, written again, or the book or its quiz results are | Removed | Yes |
 | `notes` | Notes: title, and when made and changed | Yes | Until removed | Removed | Yes |
 | `note_pages` | A note's pages: the pen strokes, never an image | Yes | Until removed, or the note is | Removed with the notes | Yes, with the notes |
-| `note_page_texts` | The text an AI model read from a note page, the model, when, and a hash of the page | Yes | Until the page changes or is removed | Removed with the notes | Yes, with the notes |
+| `note_page_texts` | The text of a note page, read by an AI model or typed by the reader; the model and when it read the page; what the reader last typed for it, and when; and a hash of the page | Yes | Until replaced, or it or the page is removed | Removed with the notes | Yes, with the notes |
 | `note_links` | Where a note is attached in a book: the page and a short passage, or a highlight, and how tall it shows in the page's text, if it does | Yes | Until removed | Removed | Yes, with the notes |
 
 ### Mail, feeds, voices and outside services

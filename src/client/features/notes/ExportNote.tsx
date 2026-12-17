@@ -1,6 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
-import { Trans, useLingui } from '@lingui/react/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { Download } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { Button, Notice } from '~/client/features/account/ui'
@@ -45,11 +45,14 @@ function pagePng(page: NotePage, pageColor: PageColor): Promise<Blob> {
  */
 export function ExportNote({
   pages,
+  texts,
   pageColor,
   name,
 }: {
   /** The pages as the editor holds them, saved or not. */
   pages: readonly Pick<EditorPage, 'strokes' | 'template'>[]
+  /** The text of each page that has one matching its ink now, or null: what a PDF can be searched by. */
+  texts: readonly (string | null)[]
   /** The page colour in use, which the export is drawn on. */
   pageColor: PageColor
   /** The note's name, its title or the day it was made, which the file is named for. */
@@ -58,9 +61,11 @@ export function ExportNote({
   const { t } = useLingui()
   const titleId = useId()
   const pageId = useId()
+  const textId = useId()
   const [open, setOpen] = useState(false)
   const [format, setFormat] = useState<ExportFormat>('pdf')
   const [pageIndex, setPageIndex] = useState(0)
+  const [includeText, setIncludeText] = useState(true)
   const [making, setMaking] = useState(false)
   const [failed, setFailed] = useState(false)
 
@@ -69,6 +74,9 @@ export function ExportNote({
    * dropped instead of downloading after all.
    */
   const attempt = useRef(0)
+
+  const inked = pages.filter((page) => page.strokes.length > 0).length
+  const withText = pages.filter((page, i) => page.strokes.length > 0 && texts[i]).length
 
   const show = () => {
     setPageIndex(0)
@@ -86,7 +94,7 @@ export function ExportNote({
   const makeFile = async (): Promise<File> => {
     const notePages = pages.map((page) => notePageOf(page.strokes, page.template))
     if (format === 'pdf') {
-      const pdf = await notePdf(notePages, { pageColor, title: name })
+      const pdf = await notePdf(notePages, { pageColor, title: name, texts: includeText ? texts : undefined })
       return new File([pdf], exportFileName(name, format), { type: 'application/pdf' })
     }
     const page = notePages[pageIndex] ?? EMPTY_PAGE
@@ -171,6 +179,35 @@ export function ExportNote({
               })}
             </select>
           </div>
+        )}
+        {format === 'pdf' && withText > 0 && (
+          <div className="mt-3">
+            <label className="flex min-h-11 items-center gap-2.5 text-[15px] text-ink">
+              <input
+                type="checkbox"
+                checked={includeText}
+                onChange={(event) => setIncludeText(event.target.checked)}
+                aria-describedby={textId}
+                className="size-4 shrink-0 accent-[var(--color-accent)]"
+                data-testid="note-export-text"
+              />
+              <span>
+                <Plural
+                  value={inked}
+                  one="Include the page’s text, so the PDF can be searched"
+                  other={`Include the text of ${withText} of # pages, so the PDF can be searched`}
+                />
+              </span>
+            </label>
+            <p id={textId} className="text-[13.5px] leading-relaxed text-muted">
+              <Trans>A word found is marked near where it’s written, not exactly on it.</Trans>
+            </p>
+          </div>
+        )}
+        {format === 'pdf' && withText === 0 && inked > 0 && (
+          <p className="mt-3 text-[14px] leading-relaxed text-muted" data-testid="note-export-no-text">
+            <Trans>Read the handwriting first to make the PDF searchable.</Trans>
+          </p>
         )}
         <p className="mt-4 text-[14px] leading-relaxed text-muted">
           <Trans>

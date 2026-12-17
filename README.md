@@ -78,9 +78,12 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   or an SVG, drawn as you see it. The file is made on your device, with changes not saved yet, and nothing is sent to
   Folio. On a note's own page, Read with AI has your own AI model (the one you chose for Ask, on your key, or your own
   endpoint) read the handwriting a page at a time: Folio's server draws each page as an image and sends it, and keeps
-  the text that comes back under the page, saying when the page has changed since. Search your notes by title and by
-  that text on the Notes page, summarise a note, and make flashcards from a note attached to a book, which save to that
-  book. Nothing is sent until you press a button.
+  the text that comes back under the page, saying when the page has changed since. Correct that text by hand, or type
+  a page's text yourself with no AI at all: your wording is kept when the page is read again. Search your notes by title
+  and by that text on the Notes page, summarise a note, ask questions about it, answered from its pages with the pages
+  named, and make flashcards from a note attached to a book, which save to that book. Nothing is sent until you press a
+  button, and questions and their answers aren't kept. An exported PDF can hold the pages' text too, unseen, so you can
+  search it and copy from it in a PDF reader.
 - **Your own books.** With an account, import an EPUB, a PDF, a Markdown file or a ZIP of Markdown, a plain text file
   (a Project Gutenberg text keeps its title, author and language, without Gutenberg's header and footer), a saved web
   page, a Word document (.docx), a FictionBook file (.fb2 or .fb2.zip) or a DRM-free Kindle book (.mobi, .azw3 or

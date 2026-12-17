@@ -227,6 +227,113 @@ describe('notePdf', () => {
     }
   })
 
+  describe('with the pages’ texts', () => {
+    /** One script a page, left to right first, as a reader wrote them. */
+    const SCRIPTS = [
+      'Supply and demand\n- price rises, 1936',
+      'Спрос и предложение\nцена растёт',
+      '供給と需要\n価格が上がる',
+      '供求关系\n价格上涨',
+      'मांग और आपूर्ति\nकीमत बढ़ती है',
+      'Prices go up 📈 and 😀 down',
+      'العرض والطلب\nيرتفع السعر',
+      'היצע וביקוש\nבשנת 1936 כתב Keynes ספר',
+      'The Hebrew word for peace is שלום, they say',
+    ]
+    /** From which page the lines hold right-to-left words, whose neighbours readers order each in their own way. */
+    const FIRST_RTL = 6
+    const POINTS = 0.283465
+    const inked = page([{ ...pen, points: [300, 400, 50, 1500, 2000, 50] }])
+    const exportWith = (pages: NotePage[], texts?: (string | null)[]) =>
+      notePdf(pages, { pageColor: 'light', title: 'Words', texts })
+
+    /** Each page's text as pdf.js finds it: every piece with where it is, in points from the bottom left. */
+    async function found(bytes: Uint8Array) {
+      return open(bytes, async (doc) => {
+        const pages = []
+        for (let number = 1; number <= doc.numPages; number++) {
+          const { items } = await (await doc.getPage(number)).getTextContent()
+          pages.push(
+            items.flatMap((item) =>
+              'str' in item
+                ? [{ text: item.str, end: item.hasEOL, x: item.transform[4], y: item.transform[5], width: item.width }]
+                : [],
+            ),
+          )
+        }
+        return pages
+      })
+    }
+
+    const wordsOf = (words: string) => words.split(/\s+/).filter(Boolean)
+
+    it('gives back each script’s words on its own page, inside the box of its ink', async () => {
+      const pages = await found(
+        await exportWith(
+          SCRIPTS.map(() => inked),
+          SCRIPTS,
+        ),
+      )
+      for (const [index, script] of SCRIPTS.entries()) {
+        const items = pages[index] ?? []
+        const read = items.map((item) => item.text + (item.end ? '\n' : '')).join('')
+        if (index < FIRST_RTL) expect(read.normalize('NFC').trim()).toBe(script.normalize('NFC'))
+        else for (const word of wordsOf(script)) expect(wordsOf(read)).toContain(word)
+        for (const { text: piece, x, y, width } of items) {
+          if (!piece.trim()) continue
+          expect(x).toBeGreaterThanOrEqual((300 - 12) * POINTS)
+          expect(x + width).toBeLessThanOrEqual((1500 + 12) * POINTS)
+          expect(y).toBeGreaterThanOrEqual(841.89 - (2000 + 12) * POINTS)
+          expect(y).toBeLessThanOrEqual(841.89 - (400 - 12) * POINTS)
+        }
+      }
+    })
+
+    it('gives back more characters than one font holds, and leaves a page without a text with none', async () => {
+      const many = Array.from({ length: 30 }, (_, line) =>
+        Array.from({ length: 20 }, (_, i) => String.fromCodePoint(0x4e00 + line * 20 + i)).join(''),
+      ).join('\n')
+      const [first, second, third] = await found(await exportWith([inked, inked, inked], [null, many, 'After']))
+      expect(first).toEqual([])
+      expect(second?.map((item) => item.text).join('')).toBe(many.replaceAll('\n', ''))
+      expect(third?.map((item) => item.text).join('')).toBe('After')
+    })
+
+    it('paints exactly what it paints without them', async () => {
+      const pages = [page([pen, marker]), page([pen])]
+      const painted = async (texts?: (string | null)[]) =>
+        open(await exportWith(pages, texts), async (doc) => {
+          const all = []
+          for (const number of [1, 2]) {
+            const { fnArray, argsArray } = await (await doc.getPage(number)).getOperatorList()
+            all.push(
+              fnArray.flatMap((fn, index) =>
+                fn === OPS.constructPath || fn === OPS.setFillRGBColor || fn === OPS.setStrokeRGBColor
+                  ? [JSON.stringify(argsArray[index])]
+                  : [],
+              ),
+            )
+          }
+          return all
+        })
+      expect(await painted(['Supply', 'and demand'])).toEqual(await painted())
+    })
+
+    it('has no font, and the same objects as before, with no text to write', async () => {
+      const objects = (bytes: Uint8Array) => text(bytes).match(/\d+ 0 obj/g)
+      const plain = await exportWith([inked, inked])
+      for (const texts of [
+        [null, null],
+        ['', '[?]'],
+      ]) {
+        const bytes = await exportWith([inked, inked], texts)
+        expect(text(bytes)).not.toContain('/Font')
+        expect(objects(bytes)).toEqual(objects(plain))
+      }
+      expect(text(plain)).not.toContain('/Font')
+    })
+  })
+
   it('refuses a note of no pages, which no PDF reader would open', async () => {
     await expect(notePdf([], { pageColor: 'light', title: 'None' })).rejects.toThrow(RangeError)
   })

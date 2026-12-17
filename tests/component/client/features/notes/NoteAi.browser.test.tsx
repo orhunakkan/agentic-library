@@ -756,6 +756,22 @@ describe('a page’s text, corrected by hand', () => {
   })
 })
 
+describe('a page’s text in an exported PDF', () => {
+  it('goes in while it is current, and is left out once the page has changed', async () => {
+    serve(() => json(200, { revision: 3 }))
+    await openEditor(
+      noteOf([INKED, INKED, INKED], [textOf(pageId(1)), { ...textOf(pageId(2)), current: false }, textOf(pageId(3))]),
+    )
+    const withText = page.getByTestId('note-export-text')
+    await page.getByTestId('note-export').click()
+    await expect.element(withText).toHaveAccessibleName('Include the text of 2 of 3 pages, so the PDF can be searched')
+    await page.getByTestId('note-export-cancel').click()
+    drawLine()
+    await page.getByTestId('note-export').click()
+    await expect.element(withText).toHaveAccessibleName('Include the text of 1 of 3 pages, so the PDF can be searched')
+  })
+})
+
 describe('a page’s text in another language', () => {
   const panel = page.getByTestId('note-page-text')
   async function openText(locale: TestLocale, texts: PageText[]) {

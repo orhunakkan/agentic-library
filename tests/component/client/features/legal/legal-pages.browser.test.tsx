@@ -253,7 +253,7 @@ describe('Privacy', () => {
     await expect
       .element(accountHolds)
       .toMatchTextContent(
-        'the notes you write or draw in Notes (each one’s title, and the pen strokes on each of its pages, never an image, and for a page you had your AI model read, the text it answered, the model, when, and a fingerprint of the page to see whether it changed)',
+        'the notes you write or draw in Notes (each one’s title, and the pen strokes on each of its pages, never an image, and for a page you had your AI model read, or typed the text of yourself, the text it answered, the model, the text you typed, when, and a fingerprint of the page to see whether it changed)',
       )
     /** Plain text in a part, with no role or name of its own to check. */
     const reading = main.getByText(/When you read a note’s handwriting with AI/)
@@ -264,7 +264,17 @@ describe('Privacy', () => {
       )
     await expect
       .element(reading)
-      .toMatchTextContent('Nothing is sent until you press Read the handwriting, Summarise or Make flashcards')
+      .toMatchTextContent(
+        'Nothing is sent until you press Read the handwriting, Read again, Summarise, Make flashcards or Ask',
+      )
+    await expect
+      .element(reading)
+      .toMatchTextContent(
+        'When you ask a question about the note, it sends the question, up to six questions you asked before it with their answers, and the text of the note’s pages. Folio keeps neither the question nor the answer.',
+      )
+    await expect
+      .element(reading)
+      .toMatchTextContent('A page’s text can be your own: you can correct it or type it yourself')
     await expect.element(reading).toMatchTextContent('What Folio stores of a note is still never an image')
   })
 

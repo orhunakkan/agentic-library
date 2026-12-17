@@ -58,6 +58,7 @@ import { copiedInk, copyInk, pastedInk, subscribeToInk } from './ink-clipboard'
 import { NoteAi } from './NoteAi'
 import { NewNoteLinkLine, NoteLinkLine } from './NoteLinkLine'
 import { NoteTitle } from './NoteTitle'
+import { isCurrentText } from './note-ai-loop'
 import { noteName } from './note-dates'
 import type { NoteProblem } from './notes-client'
 import { createNote, readNote, renameNote, saveNotePage, setNotePages, setNotesPageColor } from './notes-client'
@@ -975,7 +976,17 @@ export function NoteEditor({
               onShowPage={(pageId) => setShown({ pageId, always: true, focus: 'page' })}
             />
           )}
-          {!panel && <ExportNote pages={history.pages} pageColor={pageColor} name={name} />}
+          {!panel && (
+            <ExportNote
+              pages={history.pages}
+              texts={history.pages.map((page) => {
+                const known = pageTexts.texts.get(page.id)
+                return known && isCurrentText(known, page.strokes) ? known.text.text : null
+              })}
+              pageColor={pageColor}
+              name={name}
+            />
+          )}
           {noteId !== null && (
             <DeleteNote
               id={noteId}

@@ -134,27 +134,27 @@ function PrivacyPage() {
             off on the Words page, the prompts you save for Ask the book (each one’s name and text), the X-Ray you build
             of a book (the people, places and terms in each chapter, the model that found them, and a fingerprint of the
             chapter’s text, to see if it changed), the notes you write or draw in Notes (each one’s title, and the pen
-            strokes on each of its pages, never an image, and for a page you had your AI model read, the text it
-            answered, the model, when, and a fingerprint of the page to see whether it changed) and the page colour you
-            chose for them, where a note is attached in a book (the book, the page, and a short passage of its text, as
-            a bookmark keeps, or the highlight it was drawn from, and whether it shows in the page’s text, and how
-            tall), shelves (and the rules of a smart shelf), the stars you gave books, in half stars (nobody else ever
-            sees them, and deleting a book you imported, or your account, deletes them), the book notes and journal
-            entries you write (with the book and the day each is about, and for an answer you saved from Ask the book,
-            its question; deleting a book you imported deletes its notes and entries), your Ask conversations (each
-            question and answer, with the pages, or the times in an audiobook, they link to), if you choose to keep them
-            in Ask, your quiz results from Ask (each question, the answer you picked or wrote, whether it was marked
-            right and by whom, what your AI model said of it, and the chapter it was on, until you delete them in Ask,
-            or delete the book or your account), the study guide you had your AI model write for a book from what you
-            missed (its text, the pages it links to, and the page it goes up to, until you write it again, or delete it,
-            the quiz results, the book or your account), for the daily review, for each highlight it has shown you, when
-            it was last shown, when it is due again and whether you chose not to see it again, and which highlights it
-            picked for today, the books you removed from your library, your listening queue (which books and articles,
-            in which order, until you clear it or delete your account), the words you ask read aloud to say differently,
-            and what to say for each, until you delete them, reading and listening places, reader settings and the AI
-            and voice models you chose. Your own books’ text is also kept as plain text, page by page, so you can search
-            it, and it goes with the book. An API key you save is kept encrypted, and is never shown or sent back to
-            your browser.
+            strokes on each of its pages, never an image, and for a page you had your AI model read, or typed the text
+            of yourself, the text it answered, the model, the text you typed, when, and a fingerprint of the page to see
+            whether it changed) and the page colour you chose for them, where a note is attached in a book (the book,
+            the page, and a short passage of its text, as a bookmark keeps, or the highlight it was drawn from, and
+            whether it shows in the page’s text, and how tall), shelves (and the rules of a smart shelf), the stars you
+            gave books, in half stars (nobody else ever sees them, and deleting a book you imported, or your account,
+            deletes them), the book notes and journal entries you write (with the book and the day each is about, and
+            for an answer you saved from Ask the book, its question; deleting a book you imported deletes its notes and
+            entries), your Ask conversations (each question and answer, with the pages, or the times in an audiobook,
+            they link to), if you choose to keep them in Ask, your quiz results from Ask (each question, the answer you
+            picked or wrote, whether it was marked right and by whom, what your AI model said of it, and the chapter it
+            was on, until you delete them in Ask, or delete the book or your account), the study guide you had your AI
+            model write for a book from what you missed (its text, the pages it links to, and the page it goes up to,
+            until you write it again, or delete it, the quiz results, the book or your account), for the daily review,
+            for each highlight it has shown you, when it was last shown, when it is due again and whether you chose not
+            to see it again, and which highlights it picked for today, the books you removed from your library, your
+            listening queue (which books and articles, in which order, until you clear it or delete your account), the
+            words you ask read aloud to say differently, and what to say for each, until you delete them, reading and
+            listening places, reader settings and the AI and voice models you chose. Your own books’ text is also kept
+            as plain text, page by page, so you can search it, and it goes with the book. An API key you save is kept
+            encrypted, and is never shown or sent back to your browser.
           </Trans>
         </p>
         <p>
@@ -418,10 +418,14 @@ function PrivacyPage() {
           <Trans>
             When you read a note’s handwriting with AI, from the note’s own page, Folio’s server draws each page as an
             image and sends it to that provider in the same way, on your own key, as Ask sends passages, and sends the
-            text of the note’s pages when you ask for a summary or flashcards. Nothing is sent until you press Read the
-            handwriting, Summarise or Make flashcards. Folio keeps the text that comes back with the note, as said
-            above, until you delete the page, the note or your account. What Folio stores of a note is still never an
-            image.
+            text of the note’s pages when you ask for a summary or flashcards. When you ask a question about the note,
+            it sends the question, up to six questions you asked before it with their answers, and the text of the
+            note’s pages. Folio keeps neither the question nor the answer. Nothing is sent until you press Read the
+            handwriting, Read again, Summarise, Make flashcards or Ask. Folio keeps the text that comes back with the
+            note, as said above, until you delete the page, the note or your account. A page’s text can be your own: you
+            can correct it or type it yourself, which sends it to no provider, and Folio keeps it in the same way. It is
+            then the text that a summary, flashcards or a question sends, and it goes with the page’s image if you have
+            a page read again after changing it. What Folio stores of a note is still never an image.
           </Trans>
         </p>
         <p>
@@ -505,9 +509,9 @@ function PrivacyPage() {
           <Trans>
             If you connect an app such as Claude, or give an AI agent an access token, what it asks Folio for goes to
             the company that runs the app: your books’ titles and places, passages it finds by searching, your
-            highlights, notes’ titles and the handwriting read from them, flashcards and shelves, and the answers to
-            questions it asks about a book. It gets only what it asks for while you use it, and that company’s own terms
-            then apply. If you let it write, it can also save and change highlights, save articles, and make and fill
+            highlights, notes’ titles and the text of their pages, flashcards and shelves, and the answers to questions
+            it asks about a book. It gets only what it asks for while you use it, and that company’s own terms then
+            apply. If you let it write, it can also save and change highlights, save articles, and make and fill
             shelves. Disconnecting it on your account page stops it; what it has already received stays with that
             company.
           </Trans>

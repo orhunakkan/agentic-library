@@ -2,6 +2,7 @@ import type { NotePage, Stroke } from './format.ts'
 import { inDrawOrder, outlineCurves, outlineOf } from './outline.ts'
 import { PAGE_HEIGHT, PAGE_WIDTH } from './page.ts'
 import { HIGHLIGHTER_OPACITY, inkShade, type PageColor, pageShades } from './palette.ts'
+import { EMPTY_GLYPH, fontObject, textLayer, toUnicodeMap } from './pdf-text.ts'
 import { DOT_SIZE, type Ruling, ruling, templateOf } from './templates.ts'
 
 /** A4 in PDF points (1/72 inch): 210 × 297 mm. */
@@ -13,7 +14,10 @@ const MEDIA_BOX = '0 0 595.276 841.89'
  */
 const PAGE_UNITS = '0.283465 0 0 -0.283465 0 841.89 cm'
 
-/** The first objects, fixed: then two objects (the page and its drawing) for each note page. */
+/**
+ * The first objects, fixed: then two objects (the page and its drawing) for each note page, and, when the pages' text
+ * goes with them, its one glyph and two objects (the font and its characters) for each font.
+ */
 const CATALOG = 1
 const PAGES = 2
 const INFO = 3
@@ -90,10 +94,16 @@ function pageOps(page: NotePage, pageColor: PageColor): string {
   return ops.join('\n')
 }
 
-/** Compresses a page's drawing with zlib, which PDF reads as `/FlateDecode`. Browsers and Node both have the stream. */
+/** Compresses a stream with zlib, which PDF reads as `/FlateDecode`. Browsers and Node both have the stream. */
 async function deflate(text: string): Promise<Uint8Array<ArrayBuffer>> {
   const compressed = new Blob([encoder.encode(text)]).stream().pipeThrough(new CompressionStream('deflate'))
   return new Uint8Array(await new Response(compressed).arrayBuffer())
+}
+
+/** A compressed stream, as an object's parts. */
+async function streamObject(text: string): Promise<(string | Uint8Array)[]> {
+  const bytes = await deflate(text)
+  return [`<< /Length ${bytes.length} /Filter /FlateDecode >>\nstream\n`, bytes, '\nendstream']
 }
 
 /** Text as a PDF string in UTF-16BE with a byte-order mark, written in hex, so any character goes in with no escaping. */
@@ -109,12 +119,13 @@ const pdfDate = (date: Date): string => `D:${date.toISOString().replace(/[-:T]/g
 /**
  * Every page of a note as a PDF of vector A4 pages, in order, drawn as the editor draws them: the paper and ruling
  * in the page colour, then the highlighter strokes, translucent, and the pen. It is titled with the note's name. It needs
- * no PDF library: a note page is filled paths, lines, colours and one opacity. A note has at least one page; a PDF of
- * none wouldn't open, so it is refused.
+ * no PDF library: a note page is filled paths, lines, colours and one opacity. `texts` holds the text of each page that
+ * has one, which goes under its ink where no one sees it, for a reader of the PDF to search and copy. A note has at least
+ * one page; a PDF of none wouldn't open, so it is refused.
  */
 export async function notePdf(
   pages: readonly NotePage[],
-  { pageColor, title }: { pageColor: PageColor; title: string },
+  { pageColor, title, texts = [] }: { pageColor: PageColor; title: string; texts?: readonly (string | null)[] },
 ): Promise<Uint8Array<ArrayBuffer>> {
   if (pages.length === 0) throw new RangeError('A note PDF needs at least one page')
   const pageObject = (index: number) => FIRST_PAGE + index * 2
@@ -127,16 +138,28 @@ export async function notePdf(
     [`<< /Type /ExtGState /ca ${HIGHLIGHTER_OPACITY[pageColor]} >>`],
     ['<< /Type /ExtGState /ca 1 >>'],
   ]
+  const layer = textLayer(pages, texts)
+  const glyph = pageObject(pages.length)
+  const fontNumber = (index: number) => glyph + 1 + index * 2
+  const fonts = layer?.fonts.map((_, index) => `/T${index} ${fontNumber(index)} 0 R`).join(' ')
   /**
    * One page at a time, so only one page's drawing is held uncompressed: at the limits (50 pages of 200,000 points)
    * building every page at once held over a gigabyte.
    */
   for (const [index, page] of pages.entries()) {
-    const drawing = await deflate(pageOps(page, pageColor))
+    const words = layer?.pages[index]
+    const font = words ? ` /Font << ${fonts} >>` : ''
+    const drawn = pageOps(page, pageColor)
     objects.push([
-      `<< /Type /Page /Parent ${PAGES} 0 R /MediaBox [${MEDIA_BOX}] /Resources << /ExtGState << /GS0 ${HIGHLIGHTER_STATE} 0 R /GS1 ${PEN_STATE} 0 R >> >> /Contents ${pageObject(index) + 1} 0 R >>`,
+      `<< /Type /Page /Parent ${PAGES} 0 R /MediaBox [${MEDIA_BOX}] /Resources << /ExtGState << /GS0 ${HIGHLIGHTER_STATE} 0 R /GS1 ${PEN_STATE} 0 R >>${font} >> /Contents ${pageObject(index) + 1} 0 R >>`,
     ])
-    objects.push([`<< /Length ${drawing.length} /Filter /FlateDecode >>\nstream\n`, drawing, '\nendstream'])
+    /** The words come first, in points, as the drawing's first operator turns the page over. */
+    objects.push(await streamObject(words ? `${words}\n${drawn}` : drawn))
+  }
+  if (layer) {
+    objects.push(await streamObject(EMPTY_GLYPH))
+    for (const [index, chars] of layer.fonts.entries())
+      objects.push([fontObject(chars, glyph, fontNumber(index) + 1)], await streamObject(toUnicodeMap(chars)))
   }
 
   const chunks: Uint8Array[] = []
