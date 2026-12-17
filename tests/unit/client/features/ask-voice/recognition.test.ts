@@ -76,7 +76,9 @@ function fakeCtor(statics: {
     constructor() {
       made.push(this)
     }
-    start() {
+    track: MediaStreamTrack | undefined
+    start(track?: MediaStreamTrack) {
+      this.track = track
       this.calls.push('start')
       if (statics.startThrows) throw new Error('InvalidStateError')
     }
@@ -364,6 +366,61 @@ describe('listen', () => {
     made[1]?.onerror?.({ error: '' })
     made[1]?.onend?.()
     expect(h.onError).toHaveBeenCalledWith('failed')
+  })
+
+  describe('on a track, in standby, until taken', () => {
+    const TRACK = { kind: 'audio' } as MediaStreamTrack
+
+    it('listens to the track it is given', () => {
+      const { recognition, made } = setup()
+      recognition.listen('en', { local: true, track: TRACK, ...handlers() })
+      expect((made[0] as FakeRecognition & { track?: MediaStreamTrack }).track).toBe(TRACK)
+      recognition.listen('en', { local: true, ...handlers() })
+      expect((made[1] as FakeRecognition & { track?: MediaStreamTrack }).track).toBeUndefined()
+    })
+
+    it('in standby listens on and on, with no cap, telling what it hears', () => {
+      const { recognition, made, clock } = setup()
+      const h = handlers()
+      recognition.listen('en', { local: true, track: TRACK, standby: true, ...h })
+      const r = made[0] as FakeRecognition
+      expect(r.continuous).toBe(true)
+      clock.run(MAX_LISTEN_MS * 3)
+      expect(r.calls).toEqual(['start'])
+      r.onresult?.({ results: results(['It is', true], ['a truth', false]) })
+      expect(h.onInterim).toHaveBeenLastCalledWith('It is a truth')
+    })
+
+    it('once taken, stops itself 1.5 seconds after the last new words, and sends all it heard', () => {
+      const { recognition, made, clock } = setup()
+      const h = handlers()
+      const session = recognition.listen('en', { local: true, track: TRACK, standby: true, ...h })
+      const r = made[0] as FakeRecognition
+      r.onresult?.({ results: results(['wait who', false]) })
+      session.take()
+      clock.run(1_000)
+      r.onresult?.({ results: results(['wait who is', false]) })
+      clock.run(1_499)
+      expect(r.calls).toEqual(['start'])
+      clock.run(1)
+      expect(r.calls).toEqual(['start', 'stop'])
+      r.onend?.()
+      expect(h.onFinal).toHaveBeenCalledExactlyOnceWith('wait who is')
+    })
+
+    it('once taken, stops after 30 seconds however long the reader goes on', () => {
+      const { recognition, made, clock } = setup()
+      const session = recognition.listen('en', { local: true, standby: true, ...handlers() })
+      const r = made[0] as FakeRecognition
+      clock.run(60_000)
+      session.take()
+      for (let i = 0; i < 40; i++) {
+        r.onresult?.({ results: results([`word ${i}`, false]) })
+        clock.run(1_000)
+      }
+      expect(r.calls.filter((c) => c === 'stop').length).toBeGreaterThan(0)
+      expect(r.calls.indexOf('stop')).toBe(1)
+    })
   })
 
   it('tells an abort of the browser’s own apart, and not one Folio asked for', () => {

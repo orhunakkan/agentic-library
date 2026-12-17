@@ -6,6 +6,8 @@ export const MAX_LISTEN_MS = 30_000
 export const CONVERSATION_SILENCE_MS = 8_000
 export const INSTALL_TIMEOUT_MS = 180_000
 export const ERROR_GRACE_MS = 1_500
+/** How long a recognition taken from standby waits after the reader's last new words before it stops itself. */
+export const TAKEN_QUIET_MS = 1_500
 
 export type Mode = 'local' | 'downloadable' | 'online' | 'none'
 
@@ -35,7 +37,8 @@ export interface RecognitionLike {
   onresult: ((event: { results: ResultListLike }) => void) | null
   onerror: ((event: { error: string }) => void) | null
   onend: (() => void) | null
-  start: () => void
+  /** Listens to `track` where given, a microphone the page already has; to the default microphone otherwise. */
+  start: (track?: MediaStreamTrack) => void
   stop: () => void
   abort: () => void
 }
@@ -63,11 +66,20 @@ export interface ListenOptions extends ListenHandlers {
   local: boolean
   /** Gives up with `no-speech` when nothing has been heard this long after it started to listen. */
   giveUpAfterMs?: number
+  /** The microphone to listen to, rather than the one the browser opens itself. */
+  track?: MediaStreamTrack
+  /**
+   * Listens on and on while Folio speaks, with no cap, telling what it hears, until `take()` makes it the reader's
+   * question. Only its handlers see what it hears before then.
+   */
+  standby?: boolean
 }
 
 export interface Session {
   stop: () => void
   abort: () => void
+  /** Makes a standby recognition the reader's question: from now it stops itself as a question ends. */
+  take: () => void
 }
 
 export interface Recognition {
@@ -162,7 +174,7 @@ export function createRecognition(deps: RecognitionDeps): Recognition {
     const recognition = new ctor()
     recognition.lang = lang
     recognition.interimResults = true
-    recognition.continuous = false
+    recognition.continuous = options.standby === true
     recognition.maxAlternatives = 1
     if (options.local) recognition.processLocally = true
     let heard = ''
@@ -171,7 +183,10 @@ export function createRecognition(deps: RecognitionDeps): Recognition {
     let aborted = false
     let grace: unknown = null
     let silence: unknown = null
-    const cap = timers.setTimeout(() => recognition.stop(), MAX_LISTEN_MS)
+    let quiet: unknown = null
+    let taken = false
+    const stopAfter = (ms: number) => timers.setTimeout(() => recognition.stop(), ms)
+    let cap = options.standby ? null : stopAfter(MAX_LISTEN_MS)
 
     const endSilence = () => {
       if (silence !== null) timers.clearTimeout(silence)
@@ -181,7 +196,8 @@ export function createRecognition(deps: RecognitionDeps): Recognition {
     const finish = () => {
       if (done) return
       done = true
-      timers.clearTimeout(cap)
+      if (cap !== null) timers.clearTimeout(cap)
+      if (quiet !== null) timers.clearTimeout(quiet)
       if (grace !== null) timers.clearTimeout(grace)
       endSilence()
       if (open === session) open = null
@@ -193,6 +209,11 @@ export function createRecognition(deps: RecognitionDeps): Recognition {
       if (error === 'aborted') options.onAborted?.()
       else if (error) options.onError(error)
       else options.onFinal(heard)
+    }
+
+    const quietThenStop = () => {
+      if (quiet !== null) timers.clearTimeout(quiet)
+      quiet = stopAfter(TAKEN_QUIET_MS)
     }
 
     const giveUp = () => {
@@ -207,8 +228,10 @@ export function createRecognition(deps: RecognitionDeps): Recognition {
     }
     recognition.onresult = (event) => {
       if (done) return
+      const before = heard
       heard = heardText(event.results)
       if (heard) endSilence()
+      if (taken && heard !== before) quietThenStop()
       options.onInterim(heard)
     }
     recognition.onerror = (event) => {
@@ -228,10 +251,17 @@ export function createRecognition(deps: RecognitionDeps): Recognition {
         finish()
         recognition.abort()
       },
+      take: () => {
+        if (done || taken) return
+        taken = true
+        cap ??= stopAfter(MAX_LISTEN_MS)
+        quietThenStop()
+      },
     }
     open = session
     try {
-      recognition.start()
+      if (options.track) recognition.start(options.track)
+      else recognition.start()
     } catch {
       error = 'failed'
       timers.setTimeout(finish, 0)

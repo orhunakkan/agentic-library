@@ -50,6 +50,8 @@ export type VoiceEvent =
   | { type: 'press'; mode: Mode; consented: boolean }
   | { type: 'converse'; mode: Mode; consented: boolean }
   | { type: 'end'; reason: 'reader' | 'hidden' | 'book' }
+  /** The reader started talking over an answer: `text` is what they said, which the recognition hearing it goes on with. */
+  | { type: 'reader-spoke'; text: string }
   | { type: 'download' }
   | { type: 'use-online'; consented: boolean }
   | { type: 'not-now' }
@@ -179,6 +181,12 @@ export function step(turn: VoiceTurn, event: VoiceEvent): Step {
     }
     case 'end':
       return endOf(turn, event.reason)
+    case 'reader-spoke':
+      if (turn.phase !== 'speaking' || !turn.talking || turn.asked >= MAX_QUESTIONS) return same(turn)
+      return {
+        turn: at('listening', { ...conversationOf(turn), heard: collapse(event.text) }),
+        effects: stopsOf(turn),
+      }
     case 'download':
       return turn.phase === 'offer'
         ? { turn: at('downloading', conversationOf(turn)), effects: [{ type: 'install' }] }

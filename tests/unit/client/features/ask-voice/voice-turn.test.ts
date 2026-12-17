@@ -495,6 +495,23 @@ describe('a conversation', () => {
     })
   })
 
+  describe('interrupting by talking', () => {
+    const spoke: VoiceEvent = { type: 'reader-spoke', text: '  wait  who is ' }
+
+    it('stops the answer and the speech, and listens on with the words already heard, with no tone', () => {
+      const { turn, effects } = run(answered, spoke)
+      expect(turn).toMatchObject({ phase: 'listening', talking: true, asked: 1, heard: 'wait who is' })
+      expect(effects).toEqual([{ type: 'stop-answer' }, { type: 'stop-speaking' }])
+      const sent = run(turn, { type: 'final', text: 'wait who is she' })
+      expect(sent.turn).toMatchObject({ phase: 'sending', asked: 2 })
+    })
+
+    it('is nothing outside a conversation’s answer, and during the last one', () => {
+      for (const turn of [speaking, opened, waiting, nth(answered, MAX_QUESTIONS)])
+        expect(run(turn, spoke)).toEqual({ turn, effects: [] })
+    })
+  })
+
   describe('failing', () => {
     it('ends when Ask fails, saying what was complete, with no carrying on', () => {
       const failed: VoiceEvent = { type: 'answer-end', outcome: 'failed', utterances: [], speak: true }

@@ -5,6 +5,7 @@ import { usePlayer } from '~/client/features/player/PlayerProvider'
 import { browserTimers } from '~/client/features/read-aloud/speaker'
 import { browserStorage } from '~/client/lib/storage-keys'
 import { createCue } from './cue'
+import { openMicrophone } from './microphone'
 import { browserRecognition, createRecognition, vendorOf } from './recognition'
 import { bookLanguageName } from './voice-messages'
 import { type AnswerOutcome, createVoiceSession, type VoiceSession } from './voice-session'
@@ -37,6 +38,7 @@ export function useAskVoice({ ask, lang, privateBook, active, send }: AskVoiceOp
       busy: () => latest.current.ask.busy,
       cue: createCue,
       keepAwake,
+      openMicrophone,
       onState: (next) => setState(next),
     })
   })
@@ -112,6 +114,7 @@ export function useAskVoice({ ask, lang, privateBook, active, send }: AskVoiceOp
     reset: session.reset,
     setConsented: session.setConsented,
     setSpeak: session.setSpeak,
+    setInterrupt: session.setInterrupt,
     download: session.download,
     useOnline: session.useOnline,
     notNow: session.notNow,

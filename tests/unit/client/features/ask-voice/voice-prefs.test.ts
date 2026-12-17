@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest'
 import {
   ELEVENLABS_SEEN_KEY,
   elevenLabsNoteSeen,
+  INTERRUPT_KEY,
+  interruptByTalking,
   markElevenLabsNoteSeen,
   ONLINE_KEY,
   onlineAgreed,
   SPEAK_KEY,
+  setInterruptByTalking,
   setOnlineAgreed,
   setSpeakAnswers,
   speakAnswers,
@@ -37,6 +40,17 @@ describe('voice prefs', () => {
     expect(speakAnswers(storage)).toBe(true)
   })
 
+  it('interrupts by talking unless turned off', () => {
+    const storage = memoryStorage()
+    expect(INTERRUPT_KEY).toBe('ask-voice-interrupt')
+    expect(interruptByTalking(storage)).toBe(true)
+    setInterruptByTalking(storage, false)
+    expect(storage.getItem(INTERRUPT_KEY)).toBe('off')
+    expect(interruptByTalking(storage)).toBe(false)
+    setInterruptByTalking(storage, true)
+    expect(interruptByTalking(storage)).toBe(true)
+  })
+
   it('shows the ElevenLabs note once', () => {
     const storage = memoryStorage()
     expect(elevenLabsNoteSeen(storage)).toBe(false)
@@ -49,11 +63,13 @@ describe('voice prefs', () => {
     for (const storage of [null, broken]) {
       expect(onlineAgreed(storage)).toBe(false)
       expect(speakAnswers(storage)).toBe(true)
+      expect(interruptByTalking(storage)).toBe(true)
       expect(elevenLabsNoteSeen(storage)).toBe(false)
       expect(() => {
         setOnlineAgreed(storage, true)
         setOnlineAgreed(storage, false)
         setSpeakAnswers(storage, false)
+        setInterruptByTalking(storage, false)
         markElevenLabsNoteSeen(storage)
       }).not.toThrow()
     }

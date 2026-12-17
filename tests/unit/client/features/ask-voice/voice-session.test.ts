@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import { citationMarker as cite } from '~/client/features/ask/answer-format'
+import type { OpenedMicrophone } from '~/client/features/ask-voice/microphone'
 import {
   CONVERSATION_SILENCE_MS,
   type ListenHandlers,
   type Mode,
   type Recognition,
 } from '~/client/features/ask-voice/recognition'
-import { ELEVENLABS_SEEN_KEY, ONLINE_KEY, SPEAK_KEY } from '~/client/features/ask-voice/voice-prefs'
+import { ELEVENLABS_SEEN_KEY, INTERRUPT_KEY, ONLINE_KEY, SPEAK_KEY } from '~/client/features/ask-voice/voice-prefs'
 import { createVoiceSession, type VoiceState } from '~/client/features/ask-voice/voice-session'
 import { MAX_QUESTIONS } from '~/client/features/ask-voice/voice-turn'
 import type { Aside, AsideHandlers } from '~/client/features/read-aloud/aside'
@@ -21,18 +22,31 @@ function fakeRecognition(options: { mode?: Mode; online?: boolean; install?: Pro
     lang: string
     local: boolean
     giveUpAfterMs: number | undefined
+    track: MediaStreamTrack | undefined
+    standby: boolean
     handlers: ListenHandlers
     stop: ReturnType<typeof vi.fn>
     abort: ReturnType<typeof vi.fn>
+    take: ReturnType<typeof vi.fn>
   }[] = []
   const recognition: Recognition = {
     mode: vi.fn(async () => options.mode ?? 'local'),
     online: vi.fn(async () => options.online ?? true),
     install: vi.fn(() => options.install ?? Promise.resolve(true)),
-    listen: (lang, { local, giveUpAfterMs, ...handlers }) => {
-      const entry = { lang, local, giveUpAfterMs, handlers, stop: vi.fn(), abort: vi.fn() }
+    listen: (lang, { local, giveUpAfterMs, track, standby, ...handlers }) => {
+      const entry = {
+        lang,
+        local,
+        giveUpAfterMs,
+        track,
+        standby: standby === true,
+        handlers,
+        stop: vi.fn(),
+        abort: vi.fn(),
+        take: vi.fn(),
+      }
       listens.push(entry)
-      return { stop: entry.stop, abort: entry.abort }
+      return { stop: entry.stop, abort: entry.abort, take: entry.take }
     },
   }
   return { recognition, listens, last: () => listens.at(-1) }
@@ -69,7 +83,34 @@ function fakeAside(options: { skippedCloud?: boolean } = {}) {
     idle: () => handlers?.onIdle(),
     failed: () => handlers?.onFailed(),
     interrupted: () => handlers?.onInterrupted(),
+    /** Starts saying a sentence, as the voice does. */
+    saying: (text: string) => handlers?.onSay?.(text),
   }
+}
+
+/** A microphone track, live until stopped. */
+function fakeTrack() {
+  const track = {
+    readyState: 'live' as MediaStreamTrackState,
+    stop: vi.fn(() => {
+      track.readyState = 'ended'
+    }),
+  }
+  return track
+}
+
+/** The microphone, opened as `answer` says: a new live track by default. */
+function fakeMicrophone(answer?: () => Promise<OpenedMicrophone>) {
+  const tracks: ReturnType<typeof fakeTrack>[] = []
+  const open = vi.fn(
+    answer ??
+      (async () => {
+        const track = fakeTrack()
+        tracks.push(track)
+        return { track: track as unknown as MediaStreamTrack }
+      }),
+  )
+  return { open, tracks }
 }
 
 /** The tone, which each play waits on when `held`, until `finish`. */
@@ -83,7 +124,12 @@ function fakeCue(held: boolean) {
 }
 
 function setup(
-  options: Parameters<typeof fakeRecognition>[0] & { skippedCloud?: boolean; none?: boolean; holdTone?: boolean } = {},
+  options: Parameters<typeof fakeRecognition>[0] & {
+    skippedCloud?: boolean
+    none?: boolean
+    holdTone?: boolean
+    microphone?: () => Promise<OpenedMicrophone>
+  } = {},
 ) {
   const recognizer = fakeRecognition(options)
   const speech = fakeAside(options)
@@ -91,6 +137,7 @@ function setup(
   const send = vi.fn()
   const stopAnswer = vi.fn()
   const tone = fakeCue(options.holdTone ?? false)
+  const microphone = fakeMicrophone(options.microphone)
   const sleep = vi.fn()
   const keepAwake = vi.fn(() => sleep)
   const states: VoiceState[] = []
@@ -104,6 +151,7 @@ function setup(
     busy: () => busy,
     cue: tone.make,
     keepAwake,
+    openMicrophone: microphone.open,
     onState: (state) => states.push(state),
   })
   session.setBook('en-GB', false)
@@ -115,6 +163,7 @@ function setup(
     send,
     stopAnswer,
     tone,
+    microphone,
     /** Whether the screen is kept on. */
     awake: () => keepAwake.mock.calls.length > sleep.mock.calls.length,
     states,
@@ -341,6 +390,7 @@ describe('hearing the answer', () => {
       busy: () => false,
       cue: fakeCue(false).make,
       keepAwake: () => () => {},
+      openMicrophone: fakeMicrophone().open,
       onState: () => {},
     })
     expect(session.state().speak).toBe(false)
@@ -475,9 +525,13 @@ describe('Listen', () => {
 })
 
 describe('a conversation', () => {
-  /** A conversation that listens for its first question, with a book that was playing unless told otherwise. */
+  /**
+   * A conversation that listens for its first question, with a book that was playing unless told otherwise. Interrupting
+   * by talking is off, so only its questions listen: the next describe tests it.
+   */
   const talking = async (options: Parameters<typeof setup>[0] & { playing?: boolean } = {}) => {
     const t = setup(options)
+    t.session.setInterrupt(false)
     t.speech.book.playing = options.playing ?? true
     t.session.converse()
     await flush()
@@ -781,5 +835,201 @@ describe('a conversation', () => {
     expect(t.session.state().turn).toMatchObject({ phase: 'error', error: 'unsupported', talking: false })
     expect(t.awake()).toBe(false)
     expect(t.tone.cue.close).toHaveBeenCalledOnce()
+  })
+})
+
+describe('interrupting by talking', () => {
+  const SAID = 'It is his rank. He says so.'
+
+  /** A conversation on the device, whose first answer is being said over a standby recognition. */
+  const answering = async (options: Parameters<typeof setup>[0] = {}) => {
+    const t = setup(options)
+    t.session.converse()
+    await flush()
+    t.recognizer.last()?.handlers.onFinal('Why is he proud?')
+    t.session.answer(ANSWER, 'done', null)
+    t.speech.saying('It is his rank.')
+    const standby = t.recognizer.last()
+    return { ...t, standby }
+  }
+
+  it('opens one track for the conversation, and listens to it each time', async () => {
+    const t = await answering()
+    expect(t.microphone.open).toHaveBeenCalledOnce()
+    const track = t.microphone.tracks[0]
+    expect(t.recognizer.listens.map((l) => l.track)).toEqual([track, track])
+    expect(t.standby).toMatchObject({ standby: true, local: true })
+    expect(t.session.state().micOpen).toBe(true)
+  })
+
+  it('hears the reader over the answer, stops it, and sends their whole question', async () => {
+    const t = await answering()
+    t.standby?.handlers.onInterim('it is his rank')
+    expect(t.phase()).toBe('speaking')
+    t.standby?.handlers.onInterim('it is his rank wait why is')
+    expect(t.session.state().turn).toMatchObject({ phase: 'listening', heard: 'wait why is', talking: true })
+    expect(t.standby?.take).toHaveBeenCalledOnce()
+    expect(t.stopAnswer).toHaveBeenCalledOnce()
+    expect(t.speech.aside.stop).toHaveBeenCalled()
+    t.standby?.handlers.onInterim('it is his rank wait why is he proud')
+    expect(t.session.state().turn.heard).toBe('wait why is he proud')
+    t.standby?.handlers.onFinal('it is his rank wait why is he proud')
+    expect(t.send).toHaveBeenLastCalledWith('wait why is he proud', true)
+    expect(t.recognizer.listens).toHaveLength(2)
+    expect(t.tone.cue.play).toHaveBeenCalledOnce()
+  })
+
+  it('isn’t interrupted by its own voice, and listens on when the browser ends the standby', async () => {
+    const t = await answering()
+    t.speech.saying('He says so.')
+    t.standby?.handlers.onInterim('it is his rank he says')
+    t.standby?.handlers.onFinal('it is his rank he says')
+    t.standby?.handlers.onError('network')
+    expect(t.phase()).toBe('speaking')
+    expect(t.session.state().turn.error).toBeNull()
+    expect(t.recognizer.listens).toHaveLength(3)
+    expect(t.recognizer.last()?.standby).toBe(true)
+    t.recognizer.last()?.handlers.onError('network')
+    expect(t.phase()).toBe('speaking')
+  })
+
+  it('stops the standby before the next opening', async () => {
+    const t = await answering()
+    t.session.answer(null, 'done', ANSWER)
+    t.speech.idle()
+    expect(t.standby?.abort).toHaveBeenCalled()
+    await flush()
+    expect(t.recognizer.last()).toMatchObject({ standby: false, giveUpAfterMs: CONVERSATION_SILENCE_MS })
+  })
+
+  it('opens another track when the last is no longer live', async () => {
+    const t = await answering()
+    t.microphone.tracks[0]?.stop()
+    t.session.answer(null, 'done', ANSWER)
+    t.speech.idle()
+    await flush()
+    expect(t.microphone.open).toHaveBeenCalledTimes(2)
+    expect(t.recognizer.last()?.track).toBe(t.microphone.tracks[1])
+  })
+
+  it('doesn’t listen during the answer to the last question', async () => {
+    const t = await answering()
+    for (let n = 1; n < MAX_QUESTIONS; n++) {
+      t.session.answer(null, 'done', ANSWER)
+      t.speech.idle()
+      await flush()
+      t.recognizer.last()?.handlers.onFinal('And?')
+    }
+    const listens = t.recognizer.listens.length
+    t.session.answer(ANSWER, 'done', null)
+    expect(t.recognizer.listens).toHaveLength(listens)
+  })
+
+  it('isn’t done online, where the microphone would go to the browser’s maker for the whole answer', async () => {
+    const t = setup({ mode: 'online' })
+    t.session.setConsented(true)
+    t.session.converse()
+    await flush()
+    t.recognizer.last()?.handlers.onFinal('Why?')
+    t.session.answer(ANSWER, 'done', null)
+    expect(t.microphone.open).not.toHaveBeenCalled()
+    expect(t.recognizer.listens.map((l) => [l.standby, l.track])).toEqual([[false, undefined]])
+    expect(t.session.state().micOpen).toBe(false)
+  })
+
+  it('isn’t done with the setting off, which closes the microphone between questions', async () => {
+    const t = setup()
+    t.session.setInterrupt(false)
+    expect(t.storage.getItem(INTERRUPT_KEY)).toBe('off')
+    t.session.converse()
+    await flush()
+    t.recognizer.last()?.handlers.onFinal('Why?')
+    t.session.answer(ANSWER, 'done', null)
+    expect(t.microphone.open).not.toHaveBeenCalled()
+    expect(t.recognizer.listens).toHaveLength(1)
+    expect(t.session.state()).toMatchObject({ interrupt: false, micOpen: false })
+  })
+
+  it('turning the setting off stops the track and the standby at once', async () => {
+    const t = await answering()
+    t.session.setInterrupt(false)
+    expect(t.microphone.tracks[0]?.stop).toHaveBeenCalledOnce()
+    expect(t.standby?.abort).toHaveBeenCalled()
+    expect(t.session.state().micOpen).toBe(false)
+    t.session.setInterrupt(true)
+    expect(t.session.state().interrupt).toBe(true)
+  })
+
+  it.each([
+    ['the reader ends it', (t: Awaited<ReturnType<typeof answering>>) => t.session.end('reader')],
+    ['the page is hidden', (t: Awaited<ReturnType<typeof answering>>) => t.session.end('hidden')],
+    ['the book starts', (t: Awaited<ReturnType<typeof answering>>) => t.session.end('book')],
+    ['the panel closes', (t: Awaited<ReturnType<typeof answering>>) => t.session.reset()],
+    ['the voice fails', (t: Awaited<ReturnType<typeof answering>>) => t.speech.failed()],
+    ['Ask fails', (t: Awaited<ReturnType<typeof answering>>) => t.session.answer(null, 'failed', null)],
+  ])('stops the track when %s', async (_, way) => {
+    const t = await answering()
+    way(t)
+    expect(t.microphone.tracks[0]?.stop).toHaveBeenCalledOnce()
+    expect(t.session.state().micOpen).toBe(false)
+  })
+
+  it('stops the track when the conversation ends in silence, or with an error', async () => {
+    for (const code of ['no-speech', 'network']) {
+      const t = setup()
+      t.session.converse()
+      await flush()
+      t.recognizer.last()?.handlers.onError(code)
+      expect(t.microphone.tracks[0]?.stop, code).toHaveBeenCalledOnce()
+    }
+  })
+
+  it('stops a track that arrives after the conversation ended during the permission prompt, and listens to nothing', async () => {
+    let grant: (opened: OpenedMicrophone) => void = () => {}
+    const t = setup({ microphone: () => new Promise((resolve) => (grant = resolve)) })
+    t.session.converse()
+    await flush()
+    t.session.end('reader')
+    const track = fakeTrack()
+    grant({ track: track as unknown as MediaStreamTrack })
+    await flush()
+    expect(track.stop).toHaveBeenCalledOnce()
+    expect(t.recognizer.listens).toEqual([])
+    expect(t.tone.cue.play).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['not-allowed', 'not-allowed'],
+    ['audio-capture', 'audio-capture'],
+  ] as const)('ends with %s when the microphone is refused that way', async (problem, error) => {
+    const t = setup({ microphone: async () => ({ problem }) })
+    t.session.converse()
+    await flush()
+    expect(t.session.state().turn).toMatchObject({ phase: 'error', error, talking: false })
+    expect(t.recognizer.listens).toEqual([])
+  })
+
+  it('goes on without a track, and without interrupting by talking, when the microphone fails otherwise', async () => {
+    const t = setup({ microphone: async () => ({ problem: 'failed' }) })
+    t.session.converse()
+    await flush()
+    t.recognizer.last()?.handlers.onFinal('Why?')
+    t.session.answer(ANSWER, 'done', null)
+    t.session.answer(null, 'done', ANSWER)
+    t.speech.idle()
+    await flush()
+    expect(t.recognizer.listens.map((l) => [l.track, l.standby])).toEqual([
+      [undefined, false],
+      [undefined, false],
+    ])
+    expect(t.microphone.open).toHaveBeenCalledOnce()
+  })
+
+  it('takes Folio’s own sentences from what it says, sentence by sentence', async () => {
+    const t = await answering()
+    t.speech.saying('He says so.')
+    t.standby?.handlers.onInterim('his rank he says so')
+    expect(t.phase()).toBe('speaking')
+    expect(SAID).toContain('He says so.')
   })
 })

@@ -1,16 +1,20 @@
 import type { Aside, AsideHandlers } from '~/client/features/read-aloud/aside'
 import { answerSpeech, createSpeechFeed, type SpeechFeed } from './answer-speech'
 import type { Cue } from './cue'
+import { readerSpeech } from './echo'
+import type { OpenedMicrophone } from './microphone'
 import { CONVERSATION_SILENCE_MS, type Mode, type Recognition, type Session } from './recognition'
 import {
   elevenLabsNoteSeen,
+  interruptByTalking,
   markElevenLabsNoteSeen,
   onlineAgreed,
+  setInterruptByTalking,
   setOnlineAgreed,
   setSpeakAnswers,
   speakAnswers,
 } from './voice-prefs'
-import { type Effect, IDLE, statusOf, step, type VoiceEvent, type VoiceTurn } from './voice-turn'
+import { type Effect, IDLE, MAX_QUESTIONS, statusOf, step, type VoiceEvent, type VoiceTurn } from './voice-turn'
 
 /** How the last conversation ended, with the book playing on, or after as many questions as one may ask. */
 export type ConversationEnd = 'ended' | 'carried-on' | 'limit'
@@ -24,6 +28,10 @@ export interface VoiceState {
   elevenLabsNote: boolean
   /** Until the next press, question or reset. An error says itself why a conversation ended, so it leaves this null. */
   ended: ConversationEnd | null
+  /** "Interrupt by talking": a conversation on the device keeps the microphone open while it answers. */
+  interrupt: boolean
+  /** Whether the microphone is open: a recognition is running, or a conversation holds a live track. */
+  micOpen: boolean
 }
 
 export interface VoiceSessionDeps {
@@ -38,6 +46,8 @@ export interface VoiceSessionDeps {
   cue: () => Cue
   /** Keeps the screen on, and answers how to let it go. Called with nothing. */
   keepAwake: () => () => void
+  /** Opens the microphone for a conversation to interrupt by talking with. Called with nothing. */
+  openMicrophone: () => Promise<OpenedMicrophone>
   onState: (state: VoiceState) => void
 }
 
@@ -64,6 +74,7 @@ export interface VoiceSession {
   reset: () => void
   setConsented: (agreed: boolean) => void
   setSpeak: (on: boolean) => void
+  setInterrupt: (on: boolean) => void
   state: () => VoiceState
 }
 
@@ -73,7 +84,16 @@ interface Conversation {
   carryOn: () => boolean
   cue: Cue
   letSleep: (() => void) | null
+  /** The microphone every listen uses, while interrupting by talking. */
+  track: MediaStreamTrack | null
+  /** The microphone couldn't be opened for a reason that isn't the reader's, so this conversation goes on without. */
+  withoutTrack: boolean
 }
+
+/** How many times a standby recognition the browser ended starts again in one answer. */
+const STANDBY_RESTARTS = 3
+
+const live = (track: MediaStreamTrack | null | undefined): track is MediaStreamTrack => track?.readyState === 'live'
 
 export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
   const { recognition, storage, aside } = deps
@@ -85,6 +105,8 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
     speak: speakAnswers(storage),
     elevenLabsNote: false,
     ended: null,
+    interrupt: interruptByTalking(storage),
+    micOpen: false,
   }
   let lang = 'en'
   let privateBook = false
@@ -95,6 +117,11 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
   let conversation: Conversation | null = null
   /** Counts the conversation's openings of the microphone, so one whose tone outlives it opens nothing. */
   let openings = 0
+  /** The recognition listening over an answer for the reader to talk, until it hears them. */
+  let standby: Session | null = null
+  /** What Folio has said of the answer so far, to tell its own voice from the reader's. */
+  let said: string[] = []
+  let restarts = 0
 
   const emit = (patch: Partial<VoiceState>) => {
     state = { ...state, ...patch }
@@ -113,13 +140,32 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
     onIdle: () => dispatch({ type: 'speech-idle' }),
     onFailed: () => dispatch({ type: 'speech-failed' }),
     onInterrupted: () => dispatch({ type: 'speech-interrupted' }),
+    onSay: (text) => said.push(text),
+  }
+
+  const refreshMic = () => {
+    const open = session !== null || standby !== null || live(conversation?.track)
+    if (open !== state.micOpen) emit({ micOpen: open })
+  }
+
+  const stopTrack = () => {
+    conversation?.track?.stop()
+    if (conversation) conversation.track = null
+  }
+
+  const dropStandby = () => {
+    standby?.abort()
+    standby = null
   }
 
   const closeConversation = () => {
     const closing = conversation
+    dropStandby()
+    stopTrack()
     conversation = null
     closing?.cue.close()
     closing?.letSleep?.()
+    refreshMic()
   }
 
   /** Puts away how the last conversation ended, and one that is still waiting to start. */
@@ -128,11 +174,12 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
     if (state.ended) emit({ ended: null })
   }
 
-  const listen = (local: boolean, giveUpAfterMs?: number) => {
+  const listen = (local: boolean, giveUpAfterMs?: number, track?: MediaStreamTrack) => {
     session =
       recognition?.listen(lang, {
         local,
         giveUpAfterMs,
+        track,
         onInterim: (text) => dispatch({ type: 'interim', text }),
         onFinal: (text) => {
           session = null
@@ -147,14 +194,104 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
           dispatch({ type: 'recognition-error', code: 'aborted' })
         },
       }) ?? null
+    refreshMic()
   }
 
-  /** Plays the tone, then listens, unless the conversation has ended or opened the microphone again meanwhile. */
+  /** The conversation's live track, opened when it has none, or why there is none. */
+  const trackFor = async (mine: Conversation): Promise<OpenedMicrophone> => {
+    if (live(mine.track)) return { track: mine.track }
+    const opened = await deps.openMicrophone()
+    if (!('track' in opened)) return opened
+    if (conversation !== mine || !state.interrupt) opened.track.stop()
+    else mine.track = opened.track
+    refreshMic()
+    return opened
+  }
+
+  /**
+   * Opens the microphone for a conversation's question: the tone, then a recognition, on the conversation's track when
+   * it interrupts by talking. Nothing opens when the conversation ended or opened the microphone again meanwhile.
+   */
   const listenAfterCue = async (local: boolean) => {
     const opening = ++openings
-    await conversation?.cue.play()
-    if (opening !== openings || !state.turn.talking || state.turn.phase !== 'listening') return
-    listen(local, CONVERSATION_SILENCE_MS)
+    const mine = conversation
+    const still = () =>
+      opening === openings && conversation === mine && state.turn.talking && state.turn.phase === 'listening'
+    let track: MediaStreamTrack | undefined
+    if (mine && local && state.interrupt && !mine.withoutTrack) {
+      const opened = await trackFor(mine)
+      if (!still()) return
+      if ('track' in opened) track = opened.track
+      else if (opened.problem === 'failed') mine.withoutTrack = true
+      else return dispatch({ type: 'recognition-error', code: opened.problem })
+    }
+    await mine?.cue.play()
+    if (still()) listen(local, CONVERSATION_SILENCE_MS, track)
+  }
+
+  /** Listens over an answer for the reader, on the conversation's track, while one is open and the answer isn't the last. */
+  const wantsStandby = () => {
+    const { phase, talking, asked, local } = state.turn
+    return (
+      phase === 'speaking' && talking && local && asked < MAX_QUESTIONS && state.interrupt && live(conversation?.track)
+    )
+  }
+
+  const startStandby = (track: MediaStreamTrack) => {
+    if (!recognition) return
+    let taken = false
+    let heard = ''
+    const speech = (text: string) => readerSpeech(text, said.join(' '), lang)
+    /** A standby the browser ended, or that failed, is dropped without a word, and starts again a few times. */
+    const lost = () => {
+      if (standby !== mine) return
+      standby = null
+      if (restarts++ < STANDBY_RESTARTS) syncStandby()
+      refreshMic()
+    }
+    const mine: Session = recognition.listen(lang, {
+      local: true,
+      track,
+      standby: true,
+      onInterim: (text) => {
+        if (taken) {
+          heard = speech(text) ?? heard
+          dispatch({ type: 'interim', text: heard })
+          return
+        }
+        const words = speech(text)
+        if (!words || standby !== mine) return
+        taken = true
+        heard = words
+        standby = null
+        session = mine
+        mine.take()
+        dispatch({ type: 'reader-spoke', text: words })
+      },
+      onFinal: (text) => {
+        if (!taken) return lost()
+        session = null
+        dispatch({ type: 'final', text: speech(text) ?? heard })
+      },
+      onError: (code) => {
+        if (!taken) return lost()
+        session = null
+        dispatch({ type: 'recognition-error', code })
+      },
+      onAborted: () => {
+        if (!taken) return lost()
+        session = null
+        dispatch({ type: 'recognition-error', code: 'aborted' })
+      },
+    })
+    standby = mine
+  }
+
+  function syncStandby() {
+    const track = conversation?.track
+    if (wantsStandby() && live(track)) {
+      if (!standby) startStandby(track)
+    } else dropStandby()
   }
 
   const say = (utterances: string[]) => {
@@ -218,6 +355,8 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
         deps.send(effect.text, state.turn.talking)
         return
       case 'say':
+        said = []
+        restarts = 0
         say(effect.utterances)
         return
       case 'append':
@@ -238,6 +377,8 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
     if (next.turn !== state.turn) emit({ turn: next.turn })
     for (const effect of next.effects) run(effect)
     if (talking && !state.turn.talking) closeConversation()
+    syncStandby()
+    refreshMic()
   }
 
   const probe = () => {
@@ -263,7 +404,13 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
     forget()
     probe()
     hideNote()
-    const starting: Conversation = { carryOn: aside().hush(), cue: deps.cue(), letSleep: null }
+    const starting: Conversation = {
+      carryOn: aside().hush(),
+      cue: deps.cue(),
+      letSleep: null,
+      track: null,
+      withoutTrack: false,
+    }
     conversation = starting
     withMode(recognition, (mode) => {
       if (conversation !== starting) return
@@ -346,6 +493,14 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
     setSpeak: (on) => {
       setSpeakAnswers(storage, on)
       emit({ speak: on })
+    },
+    setInterrupt: (on) => {
+      setInterruptByTalking(storage, on)
+      emit({ interrupt: on })
+      if (on) return
+      dropStandby()
+      stopTrack()
+      refreshMic()
     },
     state: () => state,
   }
