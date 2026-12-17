@@ -80,6 +80,13 @@ export function privateCoverImage(id: string, cover: PrivateCoverMeta | null): C
     : null
 }
 
+/** The cover of a match offered for a book, which Folio keeps and serves, so no other site sees who looks at it. */
+export const offerCoverImage = (id: string, cover: Omit<PrivateCoverMeta, 'source'>): CoverImage => ({
+  src: `${privateBookHref(id)}/offer-cover?v=${shortHash(cover.sha256)}`,
+  width: cover.width,
+  height: cover.height,
+})
+
 /** A private book as the player and the shelves show it. */
 export function privatePlayerBook(
   id: string,

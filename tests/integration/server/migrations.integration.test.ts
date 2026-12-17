@@ -52,6 +52,7 @@ describe('migrations', () => {
       'audio_transcript_pieces',
       'audio_transcripts',
       'audit_events',
+      'book_detail_offers',
       'book_notes',
       'book_ratings',
       'book_reads',
@@ -1131,6 +1132,30 @@ describe('migrations', () => {
     await sql`delete from user_books where id = ${bookId}`
     await sql`delete from highlights where id = ${highlightId}`
     expect(await sql`select 1 from organise_items`).toHaveLength(0)
+  })
+
+  it('add the offers of a book’s details, one a book and gone with it, and their setting, off for everyone', async () => {
+    await migrateBefore('0095')
+    const userId = await newMember('asker')
+    await migrate({ url: databaseUrl })
+    expect(await sql`select look_up_titles from users where id = ${userId}`).toEqual([{ look_up_titles: false }])
+    const [book] = await sql<{ id: string }[]>`
+      insert into user_books (user_id, title, author, language, chapter_count)
+      values (${userId}, 'Tea', 'Ada', 'en', 1) returning id`
+    const bookId = book?.id ?? ''
+    const offer = (values: { source?: string; title?: string; work?: string; type?: string; year?: number }) => sql`
+      insert into book_detail_offers (book_id, source, url, work, title, published_year, cover_type)
+      values (${bookId}, ${values.source ?? 'open-library'}, 'https://openlibrary.org/works/OL1W',
+        ${values.work ?? null}, ${values.title ?? 'Tea'}, ${values.year ?? null}, ${values.type ?? null})`
+    await expect(offer({ source: '' })).rejects.toThrow(/check/)
+    await expect(offer({ title: '' })).rejects.toThrow(/check/)
+    await expect(offer({ work: 'OL1M' })).rejects.toThrow(/check/)
+    await expect(offer({ year: 2101 })).rejects.toThrow(/check/)
+    await expect(offer({ type: 'image/webp' })).rejects.toThrow(/check/)
+    await offer({ work: 'OL1W', year: 1999 })
+    await expect(offer({})).rejects.toThrow(/book_detail_offers_pkey/)
+    await sql`delete from user_books where id = ${bookId}`
+    expect(await sql`select 1 from book_detail_offers`).toHaveLength(0)
   })
 
   it('roll a failing file back completely', async () => {

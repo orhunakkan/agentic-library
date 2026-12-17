@@ -22,7 +22,8 @@ export type QueueState =
   | { kind: 'waiting' }
   | { kind: 'reading' }
   | { kind: 'saving'; progress: SaveProgress }
-  | { kind: 'imported'; id: string; title: string }
+  /** `offered` when a match for it waits on My books for the reader to confirm. */
+  | { kind: 'imported'; id: string; title: string; offered?: true }
   /** Not imported, as the reader already has the book: the id and title of the one they have. */
   | { kind: 'duplicate'; id: string; title: string }
   | { kind: 'refused'; message: MessageDescriptor }
@@ -48,6 +49,8 @@ export interface QueueSteps {
   locale: string
   /** The picture room left in the library when the queue starts; each saved book's pictures are taken off it. */
   imageBytesLeft: number
+  /** Whether the reader has new books looked up by title and author. */
+  titleLookup: boolean
   read(file: File): Promise<QueueRead>
   /**
    * The book the reader already has of a file, when it is sure enough to skip the file, or null. Asked just before each
@@ -132,7 +135,7 @@ export async function runQueue(
         set(key, refused(importSaveText(prepared, steps.locale)))
         return false
       }
-      const draft = { ...prepared.draft, koreader: read.koreader ?? null }
+      const draft = { ...prepared.draft, koreader: read.koreader ?? null, titleLookup: steps.titleLookup }
       const saved = await savePrivateBook(draft, steps.book, (progress) =>
         set(key, { kind: 'saving', progress }),
       ).catch(() => null)
@@ -142,7 +145,8 @@ export async function runQueue(
       }
       if (saved.ok) {
         imageBytesLeft -= draft.pictures.reduce((n, picture) => n + picture.size, 0)
-        set(key, { kind: 'imported', id: saved.id, title: draft.book.title })
+        const { id, offered } = saved
+        set(key, { kind: 'imported', id, title: draft.book.title, ...(offered ? { offered } : {}) })
         return false
       }
       const message = importSaveText(saved, steps.locale)

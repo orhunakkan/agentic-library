@@ -2426,6 +2426,11 @@ msgstr ""
 
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event"
+msgid "book.title_lookup_changed"
+msgstr ""
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
 msgid "book.transcript_ended"
 msgstr ""
 
@@ -3914,6 +3919,7 @@ msgid "Details"
 msgstr ""
 
 #: src/client/features/book-details/lookup-problems.ts
+#: src/client/features/book-details/page-notices.ts
 msgid "Details added."
 msgstr ""
 
@@ -5213,6 +5219,10 @@ msgstr ""
 msgid "Folio won’t call that address: it is on a private, local or reserved network."
 msgstr ""
 
+#: src/client/features/book-details/page-notices.ts
+msgid "Folio won’t offer that match again."
+msgstr ""
+
 #: src/client/features/home/HomeHeader.tsx
 msgid "Folio, back to the top"
 msgstr ""
@@ -5907,6 +5917,10 @@ msgstr ""
 #: src/client/features/book-details/book-facts.ts
 #: src/client/features/import/ImportQueue.tsx
 msgid "Imported"
+msgstr ""
+
+#: src/client/features/import/ImportQueue.tsx
+msgid "Imported. Details to check"
 msgstr ""
 
 #: src/routes/account/books/index.tsx
@@ -6924,6 +6938,14 @@ msgstr ""
 
 #: src/client/features/articles/article-messages.ts
 msgid "New articles you save will be summarised."
+msgstr ""
+
+#: src/routes/account/books/index.tsx
+msgid "New books will be looked up by title and author."
+msgstr ""
+
+#: src/routes/account/books/index.tsx
+msgid "New books won’t be looked up by title any more."
 msgstr ""
 
 #: src/client/features/flashcards/FlashcardsPage.tsx
@@ -10858,6 +10880,10 @@ msgstr ""
 
 #: src/client/features/book-details/lookup-problems.ts
 msgid "That match had nothing new to add."
+msgstr ""
+
+#: src/client/features/book-details/page-notices.ts
+msgid "That match isn’t offered any more."
 msgstr ""
 
 #: src/client/features/articles/article-messages.ts

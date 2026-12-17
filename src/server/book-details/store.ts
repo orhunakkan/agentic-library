@@ -314,35 +314,52 @@ export interface FoundOffer {
 
 export type FillResult = { changed: Record<FilledField, boolean> } | 'missing'
 
+/** Locks one of the reader's ready books until the transaction ends, and reads what it lacks; null for no such book. */
+export async function lockReadyBook(tx: Db, userId: number, bookId: string) {
+  const [locked] = await tx`
+    select 1 from user_books where id = ${bookId} and user_id = ${userId} and status = 'ready' for update`
+  return locked ? readMissing(tx, userId, bookId) : null
+}
+
 /**
- * Writes what was found into the fields the book still lacks, read again under its lock, so a detail the reader gave
- * while the sites were asked is kept. Nothing the book has is replaced, its Open Library work included. Nothing is
- * written once the reader has changed the ISBN, as what was found is then another book's.
+ * Writes what was found into the `missing` fields of a book the transaction has locked, and answers which it filled.
+ * Nothing the book has is replaced, its Open Library work included.
+ */
+export async function writeMissing(
+  tx: Db,
+  bookId: string,
+  missing: readonly FilledField[],
+  found: Omit<FoundDetails, 'source' | 'isbn'>,
+): Promise<Record<FilledField, boolean>> {
+  const fills = (field: FilledField, value: unknown) => value !== null && missing.includes(field)
+  const changed = {
+    cover: fills('cover', found.cover),
+    description: fills('description', found.description),
+    year: fills('year', found.publishedYear),
+    publisher: fills('publisher', found.publisher),
+    series: fills('series', found.series),
+  }
+  if (Object.values(changed).some(Boolean))
+    await tx`
+      update user_books set description = coalesce(description, ${found.description}),
+        published_year = coalesce(published_year, ${found.publishedYear}),
+        publisher = coalesce(publisher, ${found.publisher}),
+        open_library_work = coalesce(open_library_work, ${found.work})
+      where id = ${bookId}`
+  if (changed.series) await writeSeries(tx, bookId, found)
+  if (changed.cover && found.cover) await upsertCover(tx, bookId, found.cover)
+  return changed
+}
+
+/**
+ * Writes what an ISBN's lookup found into the fields the book still lacks, read again under its lock, so a detail the
+ * reader gave while the sites were asked is kept. Nothing is written once the reader has changed the ISBN, as what was
+ * found is then another book's.
  */
 export function fillMissing(pool: Pool, userId: number, bookId: string, found: FoundDetails): Promise<FillResult> {
   return pool.begin(async (tx): Promise<FillResult> => {
-    const [locked] = await tx`
-      select 1 from user_books where id = ${bookId} and user_id = ${userId} and status = 'ready' for update`
-    const book = locked && (await readMissing(tx, userId, bookId))
+    const book = await lockReadyBook(tx, userId, bookId)
     if (!book) return 'missing'
-    const fills = (field: FilledField, value: unknown) =>
-      value !== null && book.isbn === found.isbn && book.missing.includes(field)
-    const changed = {
-      cover: fills('cover', found.cover),
-      description: fills('description', found.description),
-      year: fills('year', found.publishedYear),
-      publisher: fills('publisher', found.publisher),
-      series: fills('series', found.series),
-    }
-    if (Object.values(changed).some(Boolean))
-      await tx`
-        update user_books set description = coalesce(description, ${found.description}),
-          published_year = coalesce(published_year, ${found.publishedYear}),
-          publisher = coalesce(publisher, ${found.publisher}),
-          open_library_work = coalesce(open_library_work, ${found.work})
-        where id = ${bookId}`
-    if (changed.series) await writeSeries(tx, bookId, found)
-    if (changed.cover && found.cover) await upsertCover(tx, bookId, found.cover)
-    return { changed }
+    return { changed: await writeMissing(tx, bookId, book.isbn === found.isbn ? book.missing : [], found) }
   })
 }

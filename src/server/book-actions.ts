@@ -8,6 +8,7 @@ import { scheduleSummary } from './articles/summary.ts'
 import { forgetBookAudio } from './audiobooks/files.ts'
 import { recordEvent } from './audit.ts'
 import { noStoreJson, requestIp, seeOther } from './auth.ts'
+import { setTitleLookup } from './book-details/offers.ts'
 import { chapterPages } from './chapter-pages.ts'
 import { getConfig } from './config.ts'
 import { type Codes, signedInEndpoints, signedInForm } from './signed-in.ts'
@@ -133,10 +134,20 @@ export const handleFinish = (request: Request, id: string) =>
   )
 
 export const handleBooksForm = (request: Request) =>
-  signedInForm(request, { log: 'book delete', next: '/account/books' }, async ({ session, db, form }) => {
+  signedInForm(request, { log: 'my books form', next: '/account/books' }, async ({ session, db, form }) => {
+    const intent = form.get('intent')
+    if (intent === 'title-lookup-on' || intent === 'title-lookup-off') {
+      const on = intent === 'title-lookup-on'
+      if (await setTitleLookup(db, session.userId, on))
+        await recordEvent(db, 'book.title_lookup_changed', {
+          userId: session.userId,
+          ip: requestIp(request),
+          detail: { on },
+        })
+      return seeOther(`/account/books?status=${intent}`)
+    }
     const id = form.get('id')
-    if (form.get('intent') !== 'delete' || typeof id !== 'string' || !isUuid(id))
-      return seeOther('/account/books?error=invalid')
+    if (intent !== 'delete' || typeof id !== 'string' || !isUuid(id)) return seeOther('/account/books?error=invalid')
     if (!(await deleteBook(db, session.userId, id))) return seeOther('/account/books?error=missing')
     await forgetBookAudio(session.userId, id)
     await recordEvent(db, 'book.deleted', { userId: session.userId, ip: requestIp(request), detail: { bookId: id } })

@@ -164,6 +164,17 @@ describe('noticesFor', () => {
     ])
   })
 
+  it('says what came of an offered match', () => {
+    const said = (search: Record<string, unknown>) => notices(bookSearch(search), false)
+    expect(said({ status: 'offer-used' })).toEqual([
+      { kind: 'success', text: 'Details added.', testId: 'private-book-offer-used' },
+    ])
+    expect(said({ status: 'offer-dismissed' })[0]?.text).toBe('Folio won’t offer that match again.')
+    expect(said({ error: 'offer-gone' })).toEqual([
+      { kind: 'error', text: 'That match isn’t offered any more.', testId: 'private-book-error' },
+    ])
+  })
+
   it('says what went wrong with the details', () => {
     const text = (error: NonNullable<Parameters<typeof noticesFor>[0]['error']>) => notices({ error }, false)[0]?.text
     expect(text('invalid')).toBe('Those details couldn’t be saved. Check the title and author, then try again.')
@@ -187,12 +198,23 @@ describe('the notices in the pseudo-locale', () => {
   it('leave no English', () => {
     const pseudo = testI18n('en-XA')
     const searches: BookSearch[] = [
-      ...(['imported', 'saved', 'cover-removed', 'paired', 'unpaired', 'chapters-saved'] as const).map((status) => ({
+      ...(
+        [
+          'imported',
+          'saved',
+          'cover-removed',
+          'paired',
+          'unpaired',
+          'chapters-saved',
+          'offer-used',
+          'offer-dismissed',
+        ] as const
+      ).map((status) => ({
         status,
       })),
-      ...(['invalid', 'invalid-isbn', 'too-long', 'missing', 'not-ebook', 'taken', 'unavailable'] as const).map(
-        (error) => ({ error }),
-      ),
+      ...(
+        ['invalid', 'invalid-isbn', 'too-long', 'missing', 'not-ebook', 'taken', 'offer-gone', 'unavailable'] as const
+      ).map((error) => ({ error })),
       ...(['type', 'small', 'large', 'unavailable'] as const).map((cover) => ({ cover })),
       { status: 'imported', filled: 'cover,description,year,publisher,series' },
       { status: 'imported', filled: 'year' },

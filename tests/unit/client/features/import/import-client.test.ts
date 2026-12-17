@@ -211,6 +211,13 @@ describe('fillDetails', () => {
     expect(calls[0]?.init.method).toBe('POST')
   })
 
+  it('says when a match waits for the reader to confirm', async () => {
+    answer(200, { changed: {}, offered: true })
+    expect(await fillDetails(ID)).toEqual({ filled: [], offered: true })
+    answer(200, { changed: {}, offered: 'yes' })
+    expect(await fillDetails(ID)).toEqual(NOTHING)
+  })
+
   it('filled nothing when the lookup changed nothing, was refused, or never arrived', async () => {
     answer(200, { changed: { year: false, description: false, cover: false }, problem: 'busy' })
     expect(await fillDetails(ID)).toEqual(NOTHING)

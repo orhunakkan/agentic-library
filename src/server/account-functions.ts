@@ -54,6 +54,7 @@ import { type ClipsOf, overlayClipsState } from './audiobooks/overlay-read.ts'
 import { audioBytesUsed } from './audiobooks/store.ts'
 import { transcriptView } from './audiobooks/transcripts.ts'
 import { loginHref, readSessionToken, sessionForRequest } from './auth.ts'
+import { titleLookupOn } from './book-details/offers.ts'
 import { loadPrivateBookPage } from './book-details/page.ts'
 import { imageBytesUsed } from './book-images/store.ts'
 import { journalPageState, journalSummaryState } from './book-journal/page.ts'
@@ -293,6 +294,7 @@ export const getMyBooksPage = createServerFn({ method: 'GET' }).handler(async ()
     imageBytesUsed: await imageBytesUsed(getDb(), session.userId),
     audiobooks: await audiobooksOn(),
     audioBytesUsed: await audioBytesUsed(getDb(), session.userId),
+    titleLookup: await titleLookupOn(getDb(), session.userId),
     bookCount: await countedBooks(getDb(), session.userId),
     limits: getConfig().limits,
     freeBooks: getConfig().gutenbergBase !== null,

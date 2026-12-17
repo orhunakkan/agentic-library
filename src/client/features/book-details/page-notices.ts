@@ -23,6 +23,8 @@ const STATUSES = [
   'transcript-stopped',
   'transcript-deleted',
   'transcript-matched',
+  'offer-used',
+  'offer-dismissed',
 ] as const
 const ERRORS = [
   'invalid',
@@ -37,6 +39,7 @@ const ERRORS = [
   'transcript-too-long',
   'transcript-no-source',
   'transcript-limit',
+  'offer-gone',
   'unavailable',
 ] as const
 const COVER_PROBLEMS = ['type', 'small', 'large', 'unavailable'] as const
@@ -77,6 +80,11 @@ export const bookSearch = (search: Record<string, unknown>): BookSearch => ({
   ...listenFrom(search),
 })
 
+/** What came of an offered match, which My books says too. */
+export const OFFER_USED = msg`Details added.`
+export const OFFER_DISMISSED = msg`Folio won’t offer that match again.`
+export const OFFER_GONE = msg`That match isn’t offered any more.`
+
 const STATUS_MESSAGES: Record<NonNullable<BookSearch['status']>, MessageDescriptor> = {
   imported: msg`Book imported. It’s on your shelf.`,
   saved: msg`Details saved.`,
@@ -88,6 +96,8 @@ const STATUS_MESSAGES: Record<NonNullable<BookSearch['status']>, MessageDescript
   'transcript-stopped': msg`Stopped. What is transcribed is kept, so you can continue later.`,
   'transcript-deleted': msg`Transcript deleted, with the sentence marks made from it.`,
   'transcript-matched': msg`The ebook’s sentences were looked for in the transcript again.`,
+  'offer-used': OFFER_USED,
+  'offer-dismissed': OFFER_DISMISSED,
 }
 
 const ERROR_MESSAGES: Record<NonNullable<BookSearch['error']>, MessageDescriptor> = {
@@ -103,6 +113,7 @@ const ERROR_MESSAGES: Record<NonNullable<BookSearch['error']>, MessageDescriptor
   'transcript-too-long': msg`This audiobook is too long to transcribe. The most is 60 hours.`,
   'transcript-no-source': msg`What you chose to transcribe with isn’t set up. Choose another way, or add your OpenAI key first.`,
   'transcript-limit': msg`You’ve started as many transcripts as a day allows. Try again tomorrow.`,
+  'offer-gone': OFFER_GONE,
   unavailable: msg`Something went wrong. Try again in a few minutes.`,
 }
 

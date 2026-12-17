@@ -762,6 +762,28 @@ describe('the upload endpoints', () => {
     ).toHaveLength(1)
   })
 
+  it('turns looking new books up by title on and off, and records only a change', async () => {
+    const { user, cookie } = await signedIn('asker')
+    const send = async (intent: string) => {
+      const request = new Request(`${origin}/account/books`, {
+        method: 'POST',
+        headers: { origin, cookie, 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ intent }),
+      })
+      const [row] = await raw<{ on: boolean }[]>`select look_up_titles as on from users where id = ${user.id}`
+      const before = row?.on
+      const at = (await handleBooksForm(request)).headers.get('location')
+      const [after] = await raw<{ on: boolean }[]>`select look_up_titles as on from users where id = ${user.id}`
+      return [before, at, after?.on]
+    }
+    expect(await send('title-lookup-on')).toEqual([false, '/account/books?status=title-lookup-on', true])
+    expect(await send('title-lookup-on')).toEqual([true, '/account/books?status=title-lookup-on', true])
+    expect(await send('title-lookup-off')).toEqual([true, '/account/books?status=title-lookup-off', false])
+    const recorded = await raw<{ detail: unknown }[]>`
+      select detail from audit_events where user_id = ${user.id} and event = 'book.title_lookup_changed' order by id`
+    expect(recorded.map(({ detail }) => detail)).toEqual([{ on: true }, { on: false }])
+  })
+
   it('lets a plain member import 25 books, and answers the 26th with the limit and no plan', async () => {
     const { cookie } = await signedIn('member')
     for (let i = 0; i < getConfig().limits.books; i++)

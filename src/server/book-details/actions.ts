@@ -18,9 +18,11 @@ import type { Fetched, OutboundProblem, SiteOptions } from '../outbound.ts'
 import { take } from '../quota.ts'
 import { logError } from '../redact.ts'
 import { signedInEndpoints, signedInForm } from '../signed-in.ts'
-import { findByIsbn } from './auto.ts'
+import { findByIsbn, type IsbnLookup } from './auto.ts'
+import { findByTitle } from './by-title.ts'
 import { googleCover, searchIsbn, searchTitle, volumeById } from './google-books.ts'
 import { type ApplyInput, type LookupQuery, parseApply, parseDetailsForm, parseLookup } from './input.ts'
+import { applyOffer, bookToLookUp, dismissOffer, offerCover, saveOffer } from './offers.ts'
 import { cover as fetchCover, search, thumbUrl, work } from './open-library.ts'
 import type { OpenLibraryMatch } from './open-library-parse.ts'
 import {
@@ -97,12 +99,13 @@ export const imageText = (status: number, text: string) =>
 
 const coverNotFound = () => imageText(404, 'Not found')
 
-export async function handleCoverGet(request: Request, id: string): Promise<Response> {
+/** Serves a picture kept with one of the reader's books to that reader alone, and a 404 to anyone else. */
+async function serveCover(request: Request, id: string, read: typeof readCover): Promise<Response> {
   if (!isUuid(id) || !isDatabaseConfigured()) return coverNotFound()
   const session = await sessionForRequest(request)
   if (!session) return coverNotFound()
   try {
-    const cover = await readCover(getDb(), session.userId, id)
+    const cover = await read(getDb(), session.userId, id)
     if (!cover) return coverNotFound()
     return new Response(new Uint8Array(cover.bytes), {
       headers: { 'content-type': cover.mediaType, 'content-length': String(cover.bytes.length), ...COVER_HEADERS },
@@ -112,6 +115,11 @@ export async function handleCoverGet(request: Request, id: string): Promise<Resp
     return imageText(503, 'Unavailable')
   }
 }
+
+export const handleCoverGet = (request: Request, id: string) => serveCover(request, id, readCover)
+
+/** The cover of the match offered for a book, until the reader answers the offer. */
+export const handleOfferCover = (request: Request, id: string) => serveCover(request, id, offerCover)
 
 const PAIR_ERRORS = { missing: 'missing', not_ebook: 'not-ebook', taken: 'taken' } as const
 
@@ -142,6 +150,19 @@ export function handleBookForm(request: Request, id: string): Promise<Response> 
       if (paired !== 'ok') return back(`error=${PAIR_ERRORS[paired]}`)
       await recordEvent(db, 'book.paired', { ...audit, detail: { bookId: id, ebookId: pair.ebook } })
       return back('status=paired')
+    }
+    if (intent === 'use-offer' || intent === 'dismiss-offer') {
+      /** My books lists the offers of several books, so an answer given there goes back to the rest. */
+      const answered = (query: string) =>
+        form.get('from') === 'books' ? seeOther(`/account/books?${query}`) : back(query)
+      if (intent === 'dismiss-offer') {
+        const dismissed = await dismissOffer(db, session.userId, id)
+        return answered(dismissed === 'ok' ? 'status=offer-dismissed' : 'error=offer-gone')
+      }
+      const used = await applyOffer(db, session.userId, id)
+      if (used === 'gone') return answered('error=offer-gone')
+      await recordChanges(db, audit, id, used.changed, used.source)
+      return answered('status=offer-used')
     }
     const input = parseDetailsForm(form)
     if ('problem' in input) return back(`error=${input.problem}`)
@@ -421,6 +442,9 @@ export const handleApply = (request: Request, id: string, options: SiteOptions =
     },
   )
 
+/** The lookup of a book that has no ISBN. */
+const NO_ISBN: IsbnLookup = { found: null, known: false, problem: null }
+
 const NOTHING_FILLED: Record<FilledField, boolean> = {
   cover: false,
   description: false,
@@ -430,9 +454,35 @@ const NOTHING_FILLED: Record<FilledField, boolean> = {
 }
 
 /**
+ * Looks a book up by its title and author, and keeps a match for the reader to confirm. Whether it may be is read last,
+ * so nothing is sent once the reader has turned it off or deleted the book. The book is imported and filled in already,
+ * so an error here is logged and no more.
+ */
+async function offerByTitle(
+  db: Db,
+  userId: number,
+  bookId: string,
+  missing: readonly FilledField[],
+  options: SiteOptions,
+): Promise<{ offered: boolean; problem: OutboundProblem | null }> {
+  try {
+    const book = await bookToLookUp(db, userId, bookId)
+    if (!book) return { offered: false, problem: null }
+    const { offer, problem } = await findByTitle(book, missing, options)
+    return { offered: offer !== null && (await saveOffer(db, userId, bookId, offer)), problem }
+  } catch (error) {
+    logError('book lookup by title', error)
+    return { offered: false, problem: null }
+  }
+}
+
+/**
  * Looks a saved book's ISBN up and fills in the cover, description, year, publisher and series it lacks; the importer
  * asks once a book is saved. A site that is busy or down is answered 200 with nothing changed and the `problem`, as the
  * book is imported either way.
+ *
+ * A book with no ISBN, or one no site knows, is looked up by title and author when the reader turned that on and it lacks
+ * a cover or a description: a match is `offered`, and changes nothing until the reader says yes.
  */
 export const handleFillDetails = (request: Request, id: string, options: SiteOptions = {}) =>
   details.post(
@@ -443,19 +493,27 @@ export const handleFillDetails = (request: Request, id: string, options: SiteOpt
       const book = await readMissing(db, userId, id)
       if (!book) return notFound()
       const { isbn, missing } = book
-      if (!isbn || !missing.length) return noStoreJson(200, { changed: NOTHING_FILLED })
+      const byTitle =
+        (missing.includes('cover') || missing.includes('description')) && (await bookToLookUp(db, userId, id)) !== null
+      if (!missing.length || (!isbn && !byTitle)) return noStoreJson(200, { changed: NOTHING_FILLED, offered: false })
       const ip = requestIp(request)
       const taken = await take(db, userId, 'book-lookup', { ip, detail: { bookId: id, kind: 'fill' } })
       if (!taken.ok) return fail(429, 'rate', { retryAt: taken.retryAt.toISOString() })
 
-      const { found, problem } = await findByIsbn(isbn, missing, options)
+      const { found, known, problem: isbnProblem } = isbn ? await findByIsbn(isbn, missing, options) : NO_ISBN
       const filled = found ? await fillMissing(db, userId, id, found) : { changed: NOTHING_FILLED }
       if (filled === 'missing') return notFound()
       const { changed } = filled
-      const outcome = problem ? { problem } : {}
-      await taken.settle({ ...changed, ...outcome })
-
       if (found) await recordChanges(db, { userId, ip }, id, changed, found.source)
+
+      /** Not for an ISBN a site failed to answer for: it may be known, and then names the book better than its title. */
+      const titled =
+        byTitle && !known && !isbnProblem
+          ? await offerByTitle(db, userId, id, missing, options)
+          : { offered: false, problem: null }
+      const problem = isbnProblem ?? titled.problem
+      const outcome = { offered: titled.offered, ...(problem ? { problem } : {}) }
+      await taken.settle({ ...changed, ...outcome })
       return noStoreJson(200, { changed, ...(found ? { source: found.source } : {}), ...outcome })
     },
   )

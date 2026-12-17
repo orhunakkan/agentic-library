@@ -104,7 +104,7 @@ const ALL = { ...NONE, cover: true, description: true, year: true, publisher: tr
 describe('filling in a new book’s details from Google Books', () => {
   it('uses Google Books for an ISBN Open Library doesn’t know', async () => {
     const { user, bookId, cookie } = await ready({ isbn: STUB_ISBNS.none })
-    expect(await fill(cookie, bookId)).toEqual([200, { changed: ALL, source: 'google-books' }])
+    expect(await fill(cookie, bookId)).toEqual([200, { changed: ALL, offered: false, source: 'google-books' }])
     expect(await loadBookPage(db(), user.id, bookId)).toMatchObject({
       title: 'Field Notes',
       author: 'Ada',
@@ -135,7 +135,7 @@ describe('filling in a new book’s details from Google Books', () => {
   it('never asks Google Books without a key', async () => {
     configured.key = null
     const { bookId, cookie } = await ready({ isbn: STUB_ISBNS.none })
-    expect(await fill(cookie, bookId)).toEqual([200, { changed: NONE }])
+    expect(await fill(cookie, bookId)).toEqual([200, { changed: NONE, offered: false }])
     expect(await searchIsbn(STUB_ISBNS.none, { fetch: stubFetch })).toBeNull()
     expect(askedGoogle()).toEqual([])
   })
@@ -149,14 +149,17 @@ describe('filling in a new book’s details from Google Books', () => {
   it('doesn’t ask Google Books when the year was all the book lacked, and Open Library gave it', async () => {
     const { user, bookId, cookie } = await ready({ isbn: STUB_ISBNS.bare, description: 'Mine.' })
     await setCover(db(), user.id, bookId, fixtureCover())
-    expect(await fill(cookie, bookId)).toEqual([200, { changed: { ...NONE, year: true }, source: 'open-library' }])
+    expect(await fill(cookie, bookId)).toEqual([
+      200,
+      { changed: { ...NONE, year: true }, offered: false, source: 'open-library' },
+    ])
     expect(askedGoogle()).toEqual([])
   })
 
   it('doesn’t ask Google Books for a publisher or a series alone', async () => {
     const { user, bookId, cookie } = await ready({ isbn: STUB_ISBNS.bare, description: 'Mine.', publishedYear: 1950 })
     await setCover(db(), user.id, bookId, fixtureCover())
-    expect(await fill(cookie, bookId)).toEqual([200, { changed: NONE }])
+    expect(await fill(cookie, bookId)).toEqual([200, { changed: NONE, offered: false }])
     expect(askedGoogle()).toEqual([])
   })
 
@@ -211,7 +214,7 @@ describe('filling in a new book’s details from Google Books', () => {
 
   it('asks Google Books when Open Library’s match has neither a cover nor a description', async () => {
     const { bookId, cookie } = await ready({ isbn: STUB_ISBNS.bare })
-    expect(await fill(cookie, bookId)).toEqual([200, { changed: ALL, source: 'google-books' }])
+    expect(await fill(cookie, bookId)).toEqual([200, { changed: ALL, offered: false, source: 'google-books' }])
   })
 
   it('asks Google Books when Open Library is down', async () => {
@@ -221,12 +224,12 @@ describe('filling in a new book’s details from Google Books', () => {
 
   it('changes nothing, and answers 200, when both are busy', async () => {
     const { bookId, cookie } = await ready({ isbn: STUB_ISBNS.busy })
-    expect(await fill(cookie, bookId)).toEqual([200, { changed: NONE, problem: 'busy' }])
+    expect(await fill(cookie, bookId)).toEqual([200, { changed: NONE, offered: false, problem: 'busy' }])
   })
 
   it('takes nothing from a volume that doesn’t carry the ISBN', async () => {
     const { bookId, cookie } = await ready({ isbn: STUB_ISBNS.other })
-    expect(await fill(cookie, bookId)).toEqual([200, { changed: NONE }])
+    expect(await fill(cookie, bookId)).toEqual([200, { changed: NONE, offered: false }])
     expect(askedGoogle().map((url) => url.hostname)).toEqual(['www.googleapis.com'])
   })
 })

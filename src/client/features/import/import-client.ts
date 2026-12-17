@@ -147,13 +147,13 @@ export async function uploadPicture(
  */
 const FILL_WAIT_MS = 20_000
 
-/** Asks the server to fill in what a saved book lacks from its ISBN, and gives what it filled; nothing when it fails. */
+/** Asks the server to look a saved book up, and gives what it filled in or found to confirm; nothing when it fails. */
 export async function fillDetails(id: string): Promise<FillAnswer> {
   const url = `/account/books/${encodeURIComponent(id)}/fill-details`
   const answer = await postBody(url, '', 'application/json', AbortSignal.timeout(FILL_WAIT_MS))
   const changed = answer?.ok ? answer.data.changed : null
   const filled = isObject(changed) ? FILLED_FIELDS.filter((field) => changed[field] === true) : []
-  return { filled, offered: false }
+  return { filled, offered: answer?.ok === true && answer.data.offered === true }
 }
 
 export function discardUpload(id: string): void {

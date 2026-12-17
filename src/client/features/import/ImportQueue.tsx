@@ -30,7 +30,10 @@ function statusOf(state: QueueState): { icon: ReactNode; text: MessageDescriptor
     case 'saving':
       return { icon: <LoaderCircle className={`${ICON} animate-spin`} aria-hidden />, text: savingText(state.progress) }
     case 'imported':
-      return { icon: <CircleCheck className={`${ICON} text-accent`} aria-hidden />, text: msg`Imported` }
+      return {
+        icon: <CircleCheck className={`${ICON} text-accent`} aria-hidden />,
+        text: state.offered ? msg`Imported. Details to check` : msg`Imported`,
+      }
     case 'duplicate':
       return { icon: <LibraryBig className={`${ICON} text-subtle`} aria-hidden />, text: msg`Already in your library` }
     case 'held':

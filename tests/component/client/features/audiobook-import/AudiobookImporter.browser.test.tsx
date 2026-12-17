@@ -73,6 +73,7 @@ function importer(files: File[], locale: TestLocale, onImported: OnImported = as
     <AudiobookImporter
       files={files}
       audioBytesUsed={0}
+      titleLookup={false}
       limits={DEFAULT_LIMITS}
       onImported={onImported}
       onCancel={() => {}}

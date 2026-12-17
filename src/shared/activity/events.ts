@@ -42,6 +42,7 @@ export const AUDIT_EVENTS = [
   'book.details_changed',
   'book.cover_changed',
   'book.looked_up',
+  'book.title_lookup_changed',
   'book.paired',
   'book.transcript_started',
   'book.transcript_ended',

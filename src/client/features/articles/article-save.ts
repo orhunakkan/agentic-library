@@ -103,6 +103,7 @@ export async function saveArticle(
       },
       chapters: saveable.chapters,
       pictures,
+      titleLookup: false,
     },
     { ...steps.upload, start: (start) => steps.startArticle({ ...start, article: fetchId }) },
   )

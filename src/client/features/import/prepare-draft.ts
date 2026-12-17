@@ -1,5 +1,11 @@
 import { type DrawnCover, drawCover as drawFileCover } from '~/client/features/book-details/cover-image'
-import type { BookBlock, DraftBook, ImageBlock, PictureType } from '~/shared/import/blocks'
+import {
+  type BookBlock,
+  type DraftBook,
+  type ImageBlock,
+  type PictureType,
+  UNKNOWN_AUTHOR,
+} from '~/shared/import/blocks'
 import {
   BOOK_ROOM,
   type ChapterProblem,
@@ -20,9 +26,6 @@ export interface ReviewPicture {
 }
 
 type DrawPicture = (bytes: Uint8Array, type: PictureType) => Promise<DrawnPicture>
-
-/** What the author is saved as when the file names none: the review's author field is required, so the reader must fill it. */
-export const UNKNOWN_AUTHOR = 'Unknown author'
 
 /** A block that shows one of the book's pictures, not a figure kept only for its caption. */
 export const isPicture = (block: BookBlock): block is ImageBlock => block.type === 'image' && block.image > 0
@@ -54,7 +57,7 @@ export async function drawPictures(
   return drawn
 }
 
-export type PreparedDraft = { ok: true; draft: PrivateBookDraft; picturesLeftOut: number }
+export type PreparedDraft = { ok: true; draft: Omit<PrivateBookDraft, 'titleLookup'>; picturesLeftOut: number }
 
 /**
  * Makes a book ready to save as it was read, without the review: what the reader would have fixed there is fixed

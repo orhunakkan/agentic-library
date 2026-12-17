@@ -141,6 +141,7 @@ export function BookImporter({
   imageBytesUsed,
   audiobooks = false,
   audioBytesUsed = 0,
+  titleLookup = false,
   bookCount = 0,
   limits,
   offered,
@@ -161,6 +162,8 @@ export function BookImporter({
   limits: InstanceLimits
   audiobooks?: boolean
   audioBytesUsed?: number
+  /** Whether the reader has new books looked up by title and author. */
+  titleLookup?: boolean
   /**
    * Told each book saved, with the file it was read from when it was a single book file (not an audiobook), and what
    * was filled in from its ISBN.
@@ -349,6 +352,7 @@ export function BookImporter({
     const steps: QueueSteps = {
       locale: i18n.locale,
       imageBytesLeft: Math.max(0, limits.userPictureBytes - imageBytesUsed),
+      titleLookup,
       read: readForQueue,
       duplicate: (draft, koreader) => findDuplicate(skipQuery(draft, koreader)),
       prepare: (draft, left) => prepareDraft(draft, { imageBytesLeft: left }),
@@ -392,6 +396,7 @@ export function BookImporter({
         pictures: blobs,
         cover,
         koreader,
+        titleLookup,
       },
       BOOK_STEPS,
       (progress) => setStage({ kind: 'saving', draft, fileName, progress, pdf, koreader, narration }),
@@ -513,6 +518,7 @@ export function BookImporter({
         <AudiobookImporter
           files={stage.files}
           audioBytesUsed={audioBytesUsed}
+          titleLookup={titleLookup}
           limits={limits}
           onImported={onImported}
           onCancel={backToPicker}

@@ -32,6 +32,7 @@ const draftOf = (more: Partial<PrivateBookDraft> = {}): PrivateBookDraft => ({
   chapters,
   pictures: [blob(3), blob(4)],
   cover: { blob: blob(5), from: 'epub' },
+  titleLookup: false,
   ...more,
 })
 
@@ -206,6 +207,20 @@ describe('savePrivateBook', () => {
     const { result } = await run(draft, stepsOf({ fillDetails }).steps)
     expect(result).toEqual({ ok: true, id: 'b1' })
     expect(fillDetails).toHaveBeenCalledTimes(asked ? 1 : 0)
+  })
+
+  it('asks for a book without an ISBN only when titles may be looked up, and says when a match waits', async () => {
+    const fillDetails = vi.fn(async () => ({ filled: [], offered: true }))
+    const { steps } = stepsOf({ fillDetails })
+    const noIsbn = { ...draftOf().book, isbn: null, description: null }
+    expect((await run(draftOf({ book: noIsbn }), steps)).result).toEqual({ ok: true, id: 'b1' })
+    expect(fillDetails).not.toHaveBeenCalled()
+    const looked = await run(draftOf({ book: noIsbn, titleLookup: true }), steps)
+    expect(looked.result).toEqual({ ok: true, id: 'b1', offered: true })
+    expect(looked.progress.at(-1)?.stage).toBe('details')
+    /** Nothing is missing, so there is nothing to look up. */
+    await run(draftOf({ book: { ...draftOf().book, isbn: null }, titleLookup: true }), steps)
+    expect(fillDetails).toHaveBeenCalledOnce()
   })
 
   it('looks up a cover when the file’s own was refused', async () => {

@@ -964,7 +964,11 @@ describe('filling in a new book’s missing details from its ISBN', () => {
     const res = await fill(await signIn(user.id), bookId)
     expect([res.status, await res.json()]).toEqual([
       200,
-      { changed: { ...NOTHING, cover: true, description: true, year: true, publisher: true }, source: 'open-library' },
+      {
+        changed: { ...NOTHING, cover: true, description: true, year: true, publisher: true },
+        offered: false,
+        source: 'open-library',
+      },
     ])
     expect(new URL(sent[0] as string).searchParams.get('q')).toBe(`isbn:${ISBN}`)
     const page = await loadBookPage(db(), user.id, bookId)
@@ -977,7 +981,7 @@ describe('filling in a new book’s missing details from its ISBN', () => {
       cover: { source: 'open-library', width: 400, height: 600 },
     })
     expect((await events('book.looked_up')).map((e) => e.detail)).toEqual([
-      { bookId, kind: 'fill', ...NOTHING, cover: true, description: true, year: true, publisher: true },
+      { bookId, kind: 'fill', ...NOTHING, cover: true, description: true, year: true, publisher: true, offered: false },
     ])
     expect((await events('book.details_changed')).map((e) => e.detail)).toEqual([
       { bookId, fields: ['description', 'publishedYear', 'publisher'] },
@@ -1002,6 +1006,7 @@ describe('filling in a new book’s missing details from its ISBN', () => {
     const res = await fill(await signIn(user.id), bookId)
     expect(await res.json()).toEqual({
       changed: { cover: true, description: true, year: true, publisher: true, series: true },
+      offered: false,
       source: 'open-library',
     })
   })
@@ -1019,10 +1024,13 @@ describe('filling in a new book’s missing details from its ISBN', () => {
     const bare = await ready('reader')
     const cookie = await signIn(bare.user.id)
     const res = await fill(cookie, bare.bookId)
-    expect([res.status, await res.json()]).toEqual([200, { changed: NOTHING }])
+    expect([res.status, await res.json()]).toEqual([200, { changed: NOTHING, offered: false }])
     const whole = await ready('other', { ...DETAILS, series: 'Notes' })
     await setCover(db(), whole.user.id, whole.bookId, coverOf('wide.png'))
-    expect(await (await fill(await signIn(whole.user.id), whole.bookId)).json()).toEqual({ changed: NOTHING })
+    expect(await (await fill(await signIn(whole.user.id), whole.bookId)).json()).toEqual({
+      changed: NOTHING,
+      offered: false,
+    })
     expect(sent).toEqual([])
     expect(await events('book.looked_up')).toEqual([])
   })
@@ -1033,14 +1041,20 @@ describe('filling in a new book’s missing details from its ISBN', () => {
   ])('answers 200 with the problem and nothing changed when Open Library is %s', async (_how, isbn, problem) => {
     const { user, bookId } = await ready('reader', { ...NO_DETAILS, isbn })
     const res = await fill(await signIn(user.id), bookId)
-    expect([res.status, await res.json()]).toEqual([200, { changed: NOTHING, problem }])
-    expect((await events('book.looked_up'))[0]?.detail).toEqual({ bookId, kind: 'fill', ...NOTHING, problem })
+    expect([res.status, await res.json()]).toEqual([200, { changed: NOTHING, offered: false, problem }])
+    expect((await events('book.looked_up'))[0]?.detail).toEqual({
+      bookId,
+      kind: 'fill',
+      ...NOTHING,
+      offered: false,
+      problem,
+    })
   })
 
   it('changes nothing when Open Library doesn’t know the ISBN', async () => {
     const { user, bookId } = await ready('reader', { ...NO_DETAILS, isbn: STUB_ISBNS.none })
     const res = await fill(await signIn(user.id), bookId)
-    expect([res.status, await res.json()]).toEqual([200, { changed: NOTHING }])
+    expect([res.status, await res.json()]).toEqual([200, { changed: NOTHING, offered: false }])
     expect((await loadBookPage(db(), user.id, bookId))?.openLibraryWork).toBeNull()
   })
 

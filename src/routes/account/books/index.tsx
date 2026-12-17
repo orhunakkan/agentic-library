@@ -8,6 +8,7 @@ import { AppLink } from '~/client/components/AppLink'
 import { BookCover } from '~/client/components/BookCover'
 import { AccountPage, Button, DateTime, Notice, Section } from '~/client/features/account/ui'
 import { lengthMessage } from '~/client/features/book-details/book-facts'
+import { OFFER_DISMISSED, OFFER_GONE, OFFER_USED } from '~/client/features/book-details/page-notices'
 import { FreeBooks } from '~/client/features/gutenberg/FreeBooks'
 import { bookQuotaText } from '~/client/features/import/import-problems'
 import type { CoverRefusal } from '~/client/features/import/private-book-save'
@@ -30,9 +31,19 @@ const BookImporter = lazy(() =>
   import('~/client/features/import/BookImporter').then((m) => ({ default: m.BookImporter })),
 )
 
+const STATUSES = [
+  'imported',
+  'deleted',
+  'title-lookup-on',
+  'title-lookup-off',
+  'offer-used',
+  'offer-dismissed',
+] as const
+const ERRORS = ['missing', 'invalid', 'offer-gone', 'unavailable'] as const
+
 interface BooksSearch {
-  status?: 'imported' | 'deleted'
-  error?: 'missing' | 'invalid' | 'unavailable'
+  status?: (typeof STATUSES)[number]
+  error?: (typeof ERRORS)[number]
   /** A book file shared to Folio: the id the service worker kept it under, or `too-large` when it kept none. */
   shared?: string
 }
@@ -40,13 +51,26 @@ interface BooksSearch {
 /** What the importer is handed from a share, once the shared file has been taken from where it was kept. */
 type SharedPick = { file: File } | { problem: 'gone' | 'too-large' }
 
-const STATUSES = ['imported', 'deleted'] as const
-const ERRORS = ['missing', 'invalid', 'unavailable'] as const
-
 const ERROR_TEXT: Record<NonNullable<BooksSearch['error']>, MessageDescriptor> = {
   missing: msg`That book wasn’t found. It may have been deleted already.`,
   invalid: msg`That request wasn’t understood. Try again.`,
+  'offer-gone': OFFER_GONE,
   unavailable: msg`Something went wrong. Try again in a few minutes.`,
+}
+
+const STATUS_NOTICES: Record<NonNullable<BooksSearch['status']>, { text: MessageDescriptor; testId: string }> = {
+  imported: { text: msg`Book imported. It’s on your shelf.`, testId: 'my-books-imported' },
+  deleted: { text: msg`Book deleted.`, testId: 'my-books-deleted' },
+  'title-lookup-on': {
+    text: msg`New books will be looked up by title and author.`,
+    testId: 'my-books-title-lookup-on',
+  },
+  'title-lookup-off': {
+    text: msg`New books won’t be looked up by title any more.`,
+    testId: 'my-books-title-lookup-off',
+  },
+  'offer-used': { text: OFFER_USED, testId: 'my-books-offer-used' },
+  'offer-dismissed': { text: OFFER_DISMISSED, testId: 'my-books-offer-dismissed' },
 }
 
 /** Why a free book can't be imported just now: the library is full, or the importer is busy with another book. */
@@ -92,6 +116,7 @@ function BooksScreen() {
     imageBytesUsed,
     audiobooks,
     audioBytesUsed,
+    titleLookup,
     bookCount,
     limits,
     freeBooks,
@@ -164,14 +189,9 @@ function BooksScreen() {
       lead={t`Import your own EPUB, PDF, Markdown, text, HTML, Word, FictionBook and DRM-free Kindle books, and M4B and MP3 audiobooks, and read or listen to them here.`}
       nav
     >
-      {status === 'imported' && (
-        <Notice kind="success" data-testid="my-books-imported">
-          <Trans>Book imported. It’s on your shelf.</Trans>
-        </Notice>
-      )}
-      {status === 'deleted' && (
-        <Notice kind="success" data-testid="my-books-deleted">
-          <Trans>Book deleted.</Trans>
+      {status && (
+        <Notice kind="success" data-testid={STATUS_NOTICES[status].testId}>
+          {t(STATUS_NOTICES[status].text)}
         </Notice>
       )}
       {error && (
@@ -205,6 +225,7 @@ function BooksScreen() {
                 imageBytesUsed={imageBytesUsed}
                 audiobooks={audiobooks}
                 audioBytesUsed={audioBytesUsed}
+                titleLookup={titleLookup}
                 bookCount={bookCount}
                 limits={limits}
                 offered={offer ?? sharedFile}

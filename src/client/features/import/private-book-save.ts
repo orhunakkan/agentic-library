@@ -23,6 +23,8 @@ export interface PrivateBookDraft {
   cover?: { blob: Blob; from: CoverFrom } | null
   /** The EPUB or PDF the book was read from, so KOReader can find it once it is saved. */
   koreader?: KoreaderSource | null
+  /** Whether the reader has new books looked up by title and author. */
+  titleLookup: boolean
 }
 
 type Step<P extends string> = Promise<{ ok: true } | Refusal<P>>
@@ -36,7 +38,7 @@ export interface PrivateBookSteps<R extends { ok: false }> {
   discard(id: string): void
   /** Links the saved book to its file for KOReader; answers whether it was linked. */
   linkFile?(id: string, body: KoreaderLinkBody): Promise<boolean>
-  /** Looks the saved book's ISBN up to fill in the details it lacks. */
+  /** Looks the saved book up, to fill in the details it lacks or to find a match to confirm. */
   fillDetails?(id: string): Promise<FillAnswer>
 }
 
@@ -53,7 +55,7 @@ export interface SaveProgress {
 }
 
 export type PrivateBookResult<R> =
-  | { ok: true; id: string; coverRefusal?: CoverRefusal; filled?: FilledField[] }
+  | { ok: true; id: string; coverRefusal?: CoverRefusal; filled?: FilledField[]; offered?: true }
   | { ok: false; at: 'start'; refused: R }
   | { ok: false; at: 'picture'; problem: PictureProblem; max?: number }
   | { ok: false; at: 'chapter' | 'finish'; problem: ImportProblem; max?: number }
@@ -65,11 +67,15 @@ export function keptPictures(uploads: readonly number[], blobOf: (n: number) => 
 
 const trimmed = (value: string | null) => value?.trim() || null
 
-/** Whether the server would look a saved book up, so the importer asks only then: it has an ISBN and lacks a detail. */
+/**
+ * Whether to ask the server to look a saved book up: it lacks a detail, and has an ISBN or a title the reader lets Folio
+ * look up.
+ */
 export const wantsLookup = (
   book: Pick<BookStart, 'isbn' | 'description' | 'publisher' | 'publishedYear' | 'series'>,
   hasCover: boolean,
-): boolean => book.isbn !== null && missingDetails({ ...book, hasCover }).length > 0
+  titleLookup: boolean,
+): boolean => (book.isbn !== null || titleLookup) && missingDetails({ ...book, hasCover }).length > 0
 
 const AT_ONCE = 2
 
@@ -170,11 +176,17 @@ export async function savePrivateBook<R extends { ok: false }>(
   }
   if (draft.koreader && steps.linkFile) await steps.linkFile(id, linkBody(draft.koreader, chapters)).catch(() => false)
 
-  let filled: FilledField[] = []
+  let looked: FillAnswer | null = null
   const hasCover = Boolean(cover) && !coverRefusal
-  if (steps.fillDetails && wantsLookup(sent, hasCover)) {
+  if (steps.fillDetails && wantsLookup(sent, hasCover, draft.titleLookup)) {
     begin('details', 1)
-    filled = (await steps.fillDetails(id).catch(() => null))?.filled ?? []
+    looked = await steps.fillDetails(id).catch(() => null)
   }
-  return { ok: true, id, ...(coverRefusal ? { coverRefusal } : {}), ...(filled.length ? { filled } : {}) }
+  return {
+    ok: true,
+    id,
+    ...(coverRefusal ? { coverRefusal } : {}),
+    ...(looked?.filled.length ? { filled: looked.filled } : {}),
+    ...(looked?.offered ? { offered: true } : {}),
+  }
 }

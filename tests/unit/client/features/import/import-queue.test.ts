@@ -1,5 +1,5 @@
 import type { MessageDescriptor } from '@lingui/core'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { ImportProblem, Refusal } from '~/client/features/import/import-client'
 import {
   bookQuotaText as bookQuotaMessage,
@@ -62,6 +62,7 @@ function stepsOf(
   const steps: QueueSteps = {
     locale: 'en',
     imageBytesLeft: 1000,
+    titleLookup: false,
     read:
       more.read ??
       (async (picked) => {
@@ -390,6 +391,25 @@ describe('the queue’s own refusal in the pseudo-locale', () => {
 })
 
 describe('runQueue: filling in details from the ISBN', () => {
+  it('looks books without an ISBN up too when titles may be, and says which have a match to check', async () => {
+    const { steps } = stepsOf()
+    const fillDetails = vi.fn(async (id: string) => ({ filled: [], offered: id === 'book-2' }))
+    const run = (titleLookup: boolean) =>
+      runQueue(
+        queueFiles(files(2), ROOM),
+        { ...steps, titleLookup, book: { ...steps.book, fillDetails } },
+        () => {},
+        new AbortController().signal,
+      )
+    expect(states(await run(true))).toEqual([
+      ['book 1.epub', { kind: 'imported', id: 'book-1', title: 'book 1' }],
+      ['book 2.epub', { kind: 'imported', id: 'book-2', title: 'book 2', offered: true }],
+    ])
+    fillDetails.mockClear()
+    await run(false)
+    expect(fillDetails).not.toHaveBeenCalled()
+  })
+
   it('looks each saved book up, and imports every one though a lookup fails', async () => {
     const { steps } = stepsOf()
     const asked: string[] = []

@@ -61,12 +61,15 @@ const detailsOf = ({ details }: AudiobookDraft) => ({
 export function AudiobookImporter({
   files,
   audioBytesUsed,
+  titleLookup,
   limits,
   onImported,
   onCancel,
 }: {
   files: File[]
   audioBytesUsed: number
+  /** Whether the reader has new books looked up by title and author. */
+  titleLookup: boolean
   limits: InstanceLimits
   onImported: (id: string, coverRefusal?: CoverRefusal, source?: File, filled?: FilledField[]) => Promise<void>
   onCancel: (error?: MessageDescriptor) => void
@@ -149,7 +152,7 @@ export function AudiobookImporter({
     const finished = await finishAudiobook(id)
     if (!finished.ok) return refused(draft, id, finished.problem)
     let filled: FilledField[] = []
-    if (wantsLookup(detailsOf(draft), cover !== null && !coverRefusal.current)) {
+    if (wantsLookup(detailsOf(draft), cover !== null && !coverRefusal.current, titleLookup)) {
       setStage({ kind: 'details', draft })
       filled = (await fillDetails(id).catch(() => null))?.filled ?? []
     }

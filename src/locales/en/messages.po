@@ -2426,6 +2426,11 @@ msgstr "book.searched"
 
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event"
+msgid "book.title_lookup_changed"
+msgstr "book.title_lookup_changed"
+
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
 msgid "book.transcript_ended"
 msgstr "book.transcript_ended"
 
@@ -3914,6 +3919,7 @@ msgid "Details"
 msgstr "Details"
 
 #: src/client/features/book-details/lookup-problems.ts
+#: src/client/features/book-details/page-notices.ts
 msgid "Details added."
 msgstr "Details added."
 
@@ -5213,6 +5219,10 @@ msgstr "Folio will try again with your next highlight, or when you send now."
 msgid "Folio won’t call that address: it is on a private, local or reserved network."
 msgstr "Folio won’t call that address: it is on a private, local or reserved network."
 
+#: src/client/features/book-details/page-notices.ts
+msgid "Folio won’t offer that match again."
+msgstr "Folio won’t offer that match again."
+
 #: src/client/features/home/HomeHeader.tsx
 msgid "Folio, back to the top"
 msgstr "Folio, back to the top"
@@ -5908,6 +5918,10 @@ msgstr "Important"
 #: src/client/features/import/ImportQueue.tsx
 msgid "Imported"
 msgstr "Imported"
+
+#: src/client/features/import/ImportQueue.tsx
+msgid "Imported. Details to check"
+msgstr "Imported. Details to check"
 
 #: src/routes/account/books/index.tsx
 msgid "Importing needs JavaScript."
@@ -6925,6 +6939,14 @@ msgstr "New articles are no longer summarised or put on your shelves. What you h
 #: src/client/features/articles/article-messages.ts
 msgid "New articles you save will be summarised."
 msgstr "New articles you save will be summarised."
+
+#: src/routes/account/books/index.tsx
+msgid "New books will be looked up by title and author."
+msgstr "New books will be looked up by title and author."
+
+#: src/routes/account/books/index.tsx
+msgid "New books won’t be looked up by title any more."
+msgstr "New books won’t be looked up by title any more."
 
 #: src/client/features/flashcards/FlashcardsPage.tsx
 #: src/client/features/highlights/ReaderCard.tsx
@@ -10859,6 +10881,10 @@ msgstr "That isn’t an IP address or a range such as 203.0.113.0/24."
 #: src/client/features/book-details/lookup-problems.ts
 msgid "That match had nothing new to add."
 msgstr "That match had nothing new to add."
+
+#: src/client/features/book-details/page-notices.ts
+msgid "That match isn’t offered any more."
+msgstr "That match isn’t offered any more."
 
 #: src/client/features/articles/article-messages.ts
 msgid "That page is too large to save (over 5 MB)."

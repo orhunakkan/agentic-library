@@ -120,6 +120,8 @@ export interface DraftBook extends BookMetadata {
 
 export const TITLE_MAX = 300
 export const AUTHOR_MAX = 200
+/** What the author is saved as when the file names none: the review's author field is required, so the reader must fill it. */
+export const UNKNOWN_AUTHOR = 'Unknown author'
 export const CHAPTER_TITLE_MAX = 300
 export const ALT_MAX = 1000
 export const CAPTION_MAX = 2000
