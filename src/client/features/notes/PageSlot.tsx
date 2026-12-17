@@ -146,6 +146,12 @@ export function PageSlot({
     return () => observer.disconnect()
   }, [])
 
+  /**
+   * A new note's first page gets its id in a state initialiser, so the server draws it with one and the browser chooses
+   * another. Hydrating leaves the attribute as the server wrote it, and the editor finds a page to show by it.
+   */
+  useEffect(() => slotRef.current?.setAttribute('data-page-id', id), [id])
+
   const label = t`Page ${number} of ${total}`
   const count = (n: number) => n.toLocaleString(intlLocale(i18n.locale))
   const strokes = count(MAX_STROKES_PER_PAGE)
