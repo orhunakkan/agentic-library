@@ -153,6 +153,15 @@ describe('Google Books settings', () => {
   })
 })
 
+describe('LibriVox’s address', () => {
+  it('is LibriVox’s own, or an override, which must be an http address', () => {
+    expect(parseConfig({}, noFiles).librivoxBase).toBe('https://librivox.org')
+    const local = 'http://127.0.0.1:3100/test-librivox'
+    expect(parseConfig({ LIBRIVOX_BASE: `${local}/` }, noFiles).librivoxBase).toBe(local)
+    expect(() => parseConfig({ LIBRIVOX_BASE: 'ftp://x' }, noFiles)).toThrow(/LIBRIVOX_BASE/)
+  })
+})
+
 describe('Wikimedia settings', () => {
   it('default to Wiktionary and Wikipedia themselves and no contact', () => {
     const config = parseConfig({}, noFiles)

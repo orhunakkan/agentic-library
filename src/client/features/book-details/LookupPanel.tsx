@@ -117,9 +117,9 @@ export function LookupPanel({
       </div>
       <p className="mt-2 max-w-[68ch] text-[14px] leading-relaxed text-muted">
         <Trans>
-          Folio’s server sends the title and author, or the ISBN, below to Open Library to look for matches, and an ISBN
-          to Google Books too if this site is set up to use it. Your browser then shows the covers found from those
-          sites. Nothing else about you or your books is sent.
+          Folio’s server sends the title and author, or the ISBN, below to Open Library to look for matches, and to
+          Google Books too if this site is set up to use it. Your browser then shows the covers found from those sites.
+          Nothing else about you or your books is sent.
         </Trans>
       </p>
 

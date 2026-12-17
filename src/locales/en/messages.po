@@ -3542,6 +3542,10 @@ msgid "Cover from Google Books"
 msgstr "Cover from Google Books"
 
 #: src/client/features/book-details/CoverChooser.tsx
+msgid "Cover from LibriVox"
+msgstr "Cover from LibriVox"
+
+#: src/client/features/book-details/CoverChooser.tsx
 msgid "Cover from Open Library"
 msgstr "Cover from Open Library"
 
@@ -5234,8 +5238,8 @@ msgid "Folio’s own log records each request too, for up to 14 days: the page, 
 msgstr "Folio’s own log records each request too, for up to 14 days: the page, without anything after a question mark, whether it worked, how long it took, a random id for the request, and, when you’re signed in, your account’s number. Errors are logged with their details, with keys and tokens removed. When an error happens, Folio can send it to an error tracker its operator runs: the error, where in the code it happened, the request’s id and the page. It never sends what you sent with the request, or anything from your books, notes or questions."
 
 #: src/client/features/book-details/LookupPanel.tsx
-msgid "Folio’s server sends the title and author, or the ISBN, below to Open Library to look for matches, and an ISBN to Google Books too if this site is set up to use it. Your browser then shows the covers found from those sites. Nothing else about you or your books is sent."
-msgstr "Folio’s server sends the title and author, or the ISBN, below to Open Library to look for matches, and an ISBN to Google Books too if this site is set up to use it. Your browser then shows the covers found from those sites. Nothing else about you or your books is sent."
+msgid "Folio’s server sends the title and author, or the ISBN, below to Open Library to look for matches, and to Google Books too if this site is set up to use it. Your browser then shows the covers found from those sites. Nothing else about you or your books is sent."
+msgstr "Folio’s server sends the title and author, or the ISBN, below to Open Library to look for matches, and to Google Books too if this site is set up to use it. Your browser then shows the covers found from those sites. Nothing else about you or your books is sent."
 
 #: src/client/features/feeds/FollowFeedForm.tsx
 msgid "Follow"

@@ -74,6 +74,29 @@ export async function searchIsbn(isbn: string, options: SiteOptions = {}): Promi
   return answer?.ok ? { ok: true, value: parseVolumes(answer.value) } : answer
 }
 
+/**
+ * The volumes Google Books finds for a title and, unless it is empty, an author, or null when the operator set no key.
+ * Each is asked for as a phrase, so quotation marks are taken out of both.
+ */
+export async function searchTitle(
+  title: string,
+  author: string,
+  options: SiteOptions = {},
+): Promise<Fetched<GoogleVolume[]> | null> {
+  const phrase = (text: string) =>
+    `"${text
+      .replace(/["“”„]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()}"`
+  const query = author.trim() ? `intitle:${phrase(title)} inauthor:${phrase(author)}` : `intitle:${phrase(title)}`
+  const answer = await getJson(
+    '/volumes',
+    { q: query, printType: 'books', maxResults: String(MAX_MATCHES), fields: `items(${VOLUME_FIELDS})` },
+    options,
+  )
+  return answer?.ok ? { ok: true, value: parseVolumes(answer.value) } : answer
+}
+
 /** One volume by its id; unavailable when the operator set no key. */
 export async function volumeById(id: string, options: SiteOptions = {}): Promise<Fetched<GoogleVolume>> {
   const answer = await getJson(`/volumes/${id}`, { fields: VOLUME_FIELDS }, options)

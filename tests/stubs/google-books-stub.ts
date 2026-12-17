@@ -63,6 +63,17 @@ function byIsbn(isbn: string): Response {
   }
 }
 
+/** Titles that answer differently; any other finds one volume with the title asked for, by Ada Archer, in English. */
+export const STUB_GOOGLE_TITLES = { none: 'No Such Title', german: 'Auf Deutsch' } as const
+
+function byTitle(query: string): Response {
+  const title = /intitle:"([^"]*)"/.exec(query)?.[1] ?? ''
+  if (title === STUB_GOOGLE_TITLES.none) return Response.json({})
+  const found = volume(STUB_VOLUMES.full, STUB_ISBNS.none)
+  const language = title === STUB_GOOGLE_TITLES.german ? 'de' : 'en'
+  return Response.json({ items: [{ ...found, volumeInfo: { ...found.volumeInfo, title, language } }] })
+}
+
 export function googleBooksStub(url: URL): Response {
   if (url.hostname === 'lh3.googleusercontent.com') return coverImage()
   if (url.hostname === 'books.google.com') {
@@ -74,6 +85,7 @@ export function googleBooksStub(url: URL): Response {
   if (!url.searchParams.get('key')) return Response.json({ error: { code: 429 } }, { status: 429 })
   const query = url.searchParams.get('q')
   if (url.pathname === '/books/v1/volumes' && query?.startsWith('isbn:')) return byIsbn(query.slice('isbn:'.length))
+  if (url.pathname === '/books/v1/volumes' && query?.startsWith('intitle:')) return byTitle(query)
   const id = /^\/books\/v1\/volumes\/([\w-]+)$/.exec(url.pathname)?.[1]
   if (id === STUB_VOLUMES.bare) return Response.json(BARE)
   if (Object.values(STUB_VOLUMES).some((known) => known === id))

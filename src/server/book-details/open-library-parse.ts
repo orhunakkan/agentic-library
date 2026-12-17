@@ -49,7 +49,7 @@ export function fieldText(value: unknown, max: number): string | null {
 }
 
 /** The text fields of a list, without the ones that are empty or aren't text; none when it isn't a list. */
-const fieldTexts = (value: unknown, max: number): string[] =>
+export const fieldTexts = (value: unknown, max: number): string[] =>
   (Array.isArray(value) ? value : []).map((text: unknown) => fieldText(text, max)).filter((text) => text !== null)
 
 /** The only item of a list, or undefined. */

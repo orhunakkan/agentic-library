@@ -9,6 +9,12 @@ export const STUB_TITLES = {
   error: 'Open Library Error',
   slow: 'Open Library Slow',
   away: 'Open Library Away',
+  /** Found only without its subtitle, which its edition has; its author's main name is in Hebrew. */
+  sapiens: 'Sapiens',
+  /** A match with neither a cover nor a description. */
+  bare: 'Bare Match',
+  /** Two works with the title, the exact one after one with a subtitle. */
+  two: 'Two Works',
 } as const
 
 /** ISBNs whose search answers differently; any other finds Pride and Prejudice. */
@@ -58,6 +64,20 @@ const LEVIATHAN = (isbn: string) => ({
   editions: { numFound: 29, docs: [{ title: 'Leviathan Wakes', publisher: ['Orbit'], isbn: [isbn] }] },
 })
 
+/** Sapiens, as Open Library gives it, with the edition that fits the search. */
+const SAPIENS = {
+  key: '/works/OL17075811W',
+  title: 'קיצור תולדות האנושות',
+  author_name: ['יובל נח הררי'],
+  author_alternative_name: ['Harari, Yuval N.', 'Yuval Noah Harari'],
+  first_publish_year: 2011,
+  cover_i: 8374890,
+  editions: {
+    numFound: 90,
+    docs: [{ title: 'Sapiens', subtitle: 'A Brief History of Humankind', publisher: ['Vintage'], isbn: [] }],
+  },
+}
+
 function isbnSearch(isbn: string): Response {
   switch (isbn) {
     case STUB_ISBNS.none:
@@ -104,6 +124,25 @@ export async function openLibraryStub(request: Request): Promise<Response> {
         return Response.json({ docs: [] })
       case STUB_TITLES.away:
         return new Response(null, { status: 302, headers: { location: 'https://evil.example/search.json' } })
+      case STUB_TITLES.sapiens:
+        return Response.json({ docs: [SAPIENS] })
+      case `${STUB_TITLES.sapiens}: A Brief History of Humankind`:
+        return Response.json({ numFound: 0, docs: [] })
+      case STUB_TITLES.bare:
+        return Response.json({ docs: [{ key: '/works/OL405W', title: STUB_TITLES.bare, author_name: ['Ada Archer'] }] })
+      case STUB_TITLES.two:
+        return Response.json({
+          docs: [
+            {
+              key: '/works/OL406W',
+              title: STUB_TITLES.two,
+              subtitle: 'Retold',
+              author_name: ['Ada Archer'],
+              cover_i: 1,
+            },
+            { key: '/works/OL407W', title: STUB_TITLES.two, author_name: ['Ada Archer'], cover_i: 1 },
+          ],
+        })
       default:
         return Response.json(json('search-title'))
     }

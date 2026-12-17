@@ -3,13 +3,15 @@ import { normalizeIsbn } from '../../shared/import/isbn.ts'
 import { PUBLISHER_MAX } from '../../shared/import/limits.ts'
 import { isObject } from '../../shared/lib/json-shape.ts'
 import { VOLUME_ID } from './input.ts'
-import { fieldText, MAX_MATCHES } from './open-library-parse.ts'
+import { fieldText, fieldTexts, MAX_MATCHES } from './open-library-parse.ts'
 
 export interface GoogleVolume {
   volume: string
   title: string
   subtitle: string | null
   author: string | null
+  /** The rest of its authors. */
+  otherAuthors: string[]
   year: number | null
   description: string | null
   /** The volume's ISBNs, each as an ISBN-13. */
@@ -55,12 +57,14 @@ export function parseVolume(json: unknown): GoogleVolume | null {
   const info = isObject(json.volumeInfo) ? json.volumeInfo : {}
   const title = fieldText(info.title, 300)
   if (!title) return null
-  const { authors, publishedDate, description } = info
+  const { publishedDate, description } = info
+  const [author = null, ...otherAuthors] = fieldTexts(info.authors, 200)
   return {
     volume: json.id,
     title,
     subtitle: fieldText(info.subtitle, 300),
-    author: Array.isArray(authors) ? fieldText(authors[0], 200) : null,
+    author,
+    otherAuthors,
     year: typeof publishedDate === 'string' ? yearFrom(publishedDate.slice(0, 4)) : null,
     description: typeof description === 'string' ? cleanDescription(description) : null,
     isbns: isbnsOf(info.industryIdentifiers),

@@ -96,7 +96,11 @@ describe('LookupPanel', () => {
     await expect.element(titleField).toHaveValue('The Voyage Out')
     await expect.element(authorField).toHaveValue('Virginia Woolf')
     await expect.element(isbnField).toHaveValue('9780141182827')
-    await expect.element(panel.getByText(/sends the title and author, or the ISBN/)).toBeVisible()
+    await expect
+      .element(
+        panel.getByText(/sends the title and author, or the ISBN, below to Open Library .* and to Google Books too/),
+      )
+      .toBeVisible()
     await expect.element(status).toBeEmptyDOMElement()
   })
 

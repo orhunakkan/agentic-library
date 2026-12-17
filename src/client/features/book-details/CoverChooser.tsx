@@ -33,6 +33,8 @@ export function coverSource(source: CoverSource | null): MessageDescriptor {
       return msg`Cover from Open Library`
     case 'google-books':
       return msg`Cover from Google Books`
+    case 'librivox':
+      return msg`Cover from LibriVox`
     default:
       return msg`Generated from the title`
   }

@@ -3,6 +3,7 @@ import { type CoverSource, type LookupSource, privateCoverImage } from '../../sh
 import type { FilledField } from '../../shared/import/details.ts'
 import { checkCoverImage } from '../../shared/import/image.ts'
 import { MAX_COVER_BYTES } from '../../shared/import/limits.ts'
+import { lookupTitle } from '../../shared/import/same-book.ts'
 import { isObject, isOneOf } from '../../shared/lib/json-shape.ts'
 import { isUuid } from '../../shared/uuid.ts'
 import { parsePairForm } from '../audiobooks/pair-input.ts'
@@ -13,13 +14,13 @@ import { noStoreJson, requestIp, seeOther, sessionForRequest } from '../auth.ts'
 import { type Db, getDb, isDatabaseConfigured } from '../db.ts'
 import { handOff, pickUp } from '../handoffs.ts'
 import { readBytesBody } from '../json-body.ts'
-import type { OutboundProblem, SiteOptions } from '../outbound.ts'
+import type { Fetched, OutboundProblem, SiteOptions } from '../outbound.ts'
 import { take } from '../quota.ts'
 import { logError } from '../redact.ts'
 import { signedInEndpoints, signedInForm } from '../signed-in.ts'
 import { findByIsbn } from './auto.ts'
-import { googleCover, searchIsbn, volumeById } from './google-books.ts'
-import { type ApplyInput, parseApply, parseDetailsForm, parseLookup } from './input.ts'
+import { googleCover, searchIsbn, searchTitle, volumeById } from './google-books.ts'
+import { type ApplyInput, type LookupQuery, parseApply, parseDetailsForm, parseLookup } from './input.ts'
 import { cover as fetchCover, search, thumbUrl, work } from './open-library.ts'
 import type { OpenLibraryMatch } from './open-library-parse.ts'
 import {
@@ -221,6 +222,28 @@ function parseLookupBody(value: unknown) {
   return typeof book === 'string' && isUuid(book) ? { book, fields } : notFound()
 }
 
+/**
+ * Asks a site by title, and once more without the title's subtitle and notes when it finds nothing, as a site may know
+ * "Sapiens" and not "Sapiens: A Brief History of Humankind".
+ */
+async function askByTitle<A extends Fetched<unknown[]> | null>(
+  title: string,
+  ask: (title: string) => Promise<A>,
+): Promise<A> {
+  const answer = await ask(title)
+  const shorter = lookupTitle(title)
+  return answer?.ok && !answer.value.length && shorter !== title ? ask(shorter) : answer
+}
+
+/** A reader's search, on Open Library and, when the operator set its key, on Google Books. */
+const askSites = (query: LookupQuery, options: SiteOptions) =>
+  query.by === 'isbn'
+    ? ([search(query, options), searchIsbn(query.isbn, options)] as const)
+    : ([
+        askByTitle(query.title, (title) => search({ ...query, title }, options)),
+        askByTitle(query.title, (title) => searchTitle(title, query.author, options)),
+      ] as const)
+
 export const handleLookup = (request: Request, options: SiteOptions = {}) =>
   details.post(request, { log: 'book lookup', parse: parseLookupBody }, async ({ session, db, input }) => {
     const { book, fields } = input
@@ -233,10 +256,7 @@ export const handleLookup = (request: Request, options: SiteOptions = {}) =>
       detail: { bookId: book, kind: 'search', by: query.by },
     })
     if (!taken.ok) return fail(429, 'rate', { retryAt: taken.retryAt.toISOString() })
-    const [openLibrary, google] = await Promise.all([
-      search(query, options),
-      query.by === 'isbn' ? searchIsbn(query.isbn, options) : null,
-    ])
+    const [openLibrary, google] = await Promise.all(askSites(query, options))
     const works = openLibrary.ok ? openLibrary.value : []
     const volumes = google?.ok ? google.value : []
     const problem = [openLibrary, google].find((answer) => answer?.ok === false)?.problem

@@ -23,7 +23,7 @@ import { finishImport, loadBookPage, startImport, storeChapter } from '~/server/
 import { type BookDetails, FILLED_FIELDS, NO_DETAILS } from '~/shared/import/details'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { googleBooksStub, STUB_VOLUMES } from '../../../stubs/google-books-stub'
-import { openLibraryStub, STUB_ISBNS } from '../../../stubs/open-library-stub'
+import { openLibraryStub, STUB_ISBNS, STUB_TITLES } from '../../../stubs/open-library-stub'
 import { forgetTurns, turnAt } from '../../../support/server/pace'
 import { spend } from '../../../support/server/quota'
 import { PASSWORD_HASH } from '../../../support/server/user-rows'
@@ -308,10 +308,36 @@ describe('Google Books in Find cover and details', () => {
     ])
   })
 
-  it('asks Open Library alone for a title, and for an ISBN without a key', async () => {
+  it('lists Google Books’ matches for a title and author too, each asked for as a phrase', async () => {
+    const { bookId, cookie } = await ready({})
+    const { body } = await lookup(cookie, { book: bookId, title: 'The "Harbour" Year', author: 'Ada “Archer”' })
+    expect((body.matches as { source: string }[]).map((match) => match.source)).toEqual([
+      ...Array(5).fill('open-library'),
+      'google-books',
+    ])
+    expect(Object.fromEntries(askedGoogle()[0]?.searchParams ?? [])).toMatchObject({
+      q: 'intitle:"The Harbour Year" inauthor:"Ada Archer"',
+      printType: 'books',
+    })
+    await lookup(cookie, { book: bookId, title: 'The Harbour Year' })
+    expect(askedGoogle().at(-1)?.searchParams.get('q')).toBe('intitle:"The Harbour Year"')
+  })
+
+  it('asks both sites again without the subtitle when the whole title finds nothing', async () => {
+    const { bookId, cookie } = await ready({})
+    const title = `${STUB_TITLES.sapiens}: A Brief History of Humankind`
+    const { body } = await lookup(cookie, { book: bookId, title, author: 'Yuval Noah Harari' })
+    expect(body.matches).toMatchObject([{ work: 'OL17075811W' }, { source: 'google-books' }])
+    const none = await lookup(cookie, { book: bookId, title: `${STUB_TITLES.none} (Unabridged)` })
+    expect(none.status).toBe(200)
+    const askedTitles = sent.map((url) => url.searchParams.get('title')).filter(Boolean)
+    expect(askedTitles).toEqual([title, STUB_TITLES.sapiens, `${STUB_TITLES.none} (Unabridged)`])
+  })
+
+  it('asks Open Library alone without a key', async () => {
+    configured.key = null
     const { bookId, cookie } = await ready({})
     await lookup(cookie, { book: bookId, title: 'Pride and Prejudice' })
-    configured.key = null
     const { body } = await lookup(cookie, { book: bookId, title: '', isbn: STUB_ISBNS.none })
     expect(body).toEqual({ matches: [] })
     expect(askedGoogle()).toEqual([])

@@ -297,6 +297,21 @@ export interface FoundDetails {
   work: string | null
 }
 
+/** A match found by a book's title and author, kept for the reader to confirm, with the details the book lacked. */
+export interface FoundOffer {
+  source: LookupSource
+  /** The match's own page on its site. */
+  url: string
+  work: string | null
+  title: string
+  author: string | null
+  description: string | null
+  publishedYear: number | null
+  series: string | null
+  seriesNumber: number | null
+  cover: NewCover | null
+}
+
 export type FillResult = { changed: Record<FilledField, boolean> } | 'missing'
 
 /**

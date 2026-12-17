@@ -4,9 +4,12 @@ import { NO_DETAILS } from '~/shared/import/details'
 import {
   comparable,
   duplicateQuery,
+  lookupTitle,
   parseDuplicateQuery,
+  sameAuthor,
   sameTitleAndAuthor,
   skipQuery,
+  titleFit,
   titleKey,
 } from '~/shared/import/same-book'
 
@@ -96,6 +99,75 @@ describe('sameTitleAndAuthor', () => {
     expect(same([towers, tolkien], ['The Lord of the Rings: The Return of the King', tolkien])).toBe(false)
     expect(same([towers, tolkien], ['Lord of the Rings: the two towers', tolkien])).toBe(true)
     expect(same([towers, tolkien], ['The Lord of the Rings', tolkien])).toBe(true)
+  })
+})
+
+describe('lookupTitle', () => {
+  it('drops notes in brackets at the end, and a subtitle', () => {
+    expect(lookupTitle('Dune (Unabridged)')).toBe('Dune')
+    expect(lookupTitle('Dune (Unabridged) [2nd Edition] ')).toBe('Dune')
+    expect(lookupTitle('Sapiens: A Brief History of Humankind')).toBe('Sapiens')
+    expect(lookupTitle('Sapiens (Unabridged): A Brief History of Humankind')).toBe('Sapiens')
+    expect(lookupTitle('三体：黑暗森林')).toBe('三体')
+  })
+
+  it('keeps brackets that aren’t at the end, and the title as it is when nothing would be left', () => {
+    expect(lookupTitle('(500) Days of Summer')).toBe('(500) Days of Summer')
+    expect(lookupTitle('[Untitled]')).toBe('[Untitled]')
+    expect(lookupTitle(': a subtitle')).toBe(': a subtitle')
+  })
+})
+
+describe('sameAuthor', () => {
+  it('reads initials with or without points and spaces, and a surname first, as one name', () => {
+    const tolkien = ['J. R. R. Tolkien', 'JRR Tolkien', 'J.R.R. Tolkien', 'Tolkien, J.R.R.']
+    for (const a of tolkien) for (const b of tolkien) expect(sameAuthor(a, b), `${a} / ${b}`).toBe(true)
+    expect(sameAuthor('CS Lewis', 'C. S. Lewis')).toBe(true)
+    expect(sameAuthor('Harari, Yuval Noah', 'Yuval Noah Harari')).toBe(true)
+    expect(sameAuthor('Le Guin, Ursula K.', 'Ursula K. Le Guin')).toBe(true)
+  })
+
+  it('needs only one name of several to agree', () => {
+    for (const several of [
+      'Neil Gaiman & Terry Pratchett',
+      'Neil Gaiman and Terry Pratchett',
+      'Neil Gaiman; Terry Pratchett',
+      'Neil Gaiman, Terry Pratchett',
+      'Gaiman, Neil; Pratchett, Terry',
+    ])
+      expect(sameAuthor(several, 'Terry Pratchett'), several).toBe(true)
+  })
+
+  it('tells two authors apart, and an empty name from anyone', () => {
+    expect(sameAuthor('Jane Austen', 'Alexander McCall Smith')).toBe(false)
+    expect(sameAuthor('J. Austen', 'Jane Austen')).toBe(false)
+    expect(sameAuthor('', '')).toBe(false)
+    expect(sameAuthor(' — ', '?')).toBe(false)
+    expect(sameAuthor('; ', 'Jane Austen; ')).toBe(false)
+  })
+})
+
+describe('titleFit', () => {
+  const fitOf = (title: string, candidate: string, subtitle: string | null = null) =>
+    titleFit({ title }, { title: candidate, subtitle })
+
+  it('is exact for the same title with the same subtitle, or with none on either side', () => {
+    expect(fitOf('The Waves', 'Waves')).toBe('exact')
+    expect(fitOf('Sapiens: A Brief History', 'Sapiens', 'A Brief History')).toBe('exact')
+    expect(fitOf('Sapiens: A Brief History', 'Sapiens: a brief history')).toBe('exact')
+    expect(fitOf('Dune (Unabridged)', 'Dune [reissue]')).toBe('exact')
+  })
+
+  it('is close when only one side has a subtitle', () => {
+    expect(fitOf('Sapiens', 'Sapiens', 'A Brief History')).toBe('close')
+    expect(fitOf('Sapiens: A Brief History (Unabridged)', 'Sapiens')).toBe('close')
+  })
+
+  it('is null for another title, for two different subtitles and for nothing to compare', () => {
+    expect(fitOf('Emma', 'Persuasion')).toBeNull()
+    expect(fitOf('The Lord of the Rings: The Two Towers', 'The Lord of the Rings', 'The Return of the King')).toBeNull()
+    expect(fitOf('???', '!!!')).toBeNull()
+    expect(fitOf('', '')).toBeNull()
   })
 })
 

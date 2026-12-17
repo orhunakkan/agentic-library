@@ -32,6 +32,7 @@ export interface Config {
   googleBooksApiKey: string | null
   googleBooksBase: string
   /** Project Gutenberg, searched for free public-domain books on /account/books; null when FREE_BOOKS=off. */
+  librivoxBase: string
   gutenbergBase: string | null
   wiktionaryBase: string
   wikipediaBase: string
@@ -440,6 +441,7 @@ export function parseConfig(env: Env, readFile: ReadFile = readOptionalFile): Co
     openLibraryContact: parseContact(env.OPEN_LIBRARY_CONTACT, 'OPEN_LIBRARY_CONTACT'),
     googleBooksApiKey: parseGoogleBooksKey(credential('google_books_api_key') ?? env.GOOGLE_BOOKS_API_KEY),
     googleBooksBase: parseBase(env.GOOGLE_BOOKS_BASE, 'https://www.googleapis.com/books/v1', 'GOOGLE_BOOKS_BASE'),
+    librivoxBase: parseBase(env.LIBRIVOX_BASE, 'https://librivox.org', 'LIBRIVOX_BASE'),
     gutenbergBase: parseGutenbergBase(env),
     wiktionaryBase: parseBase(env.WIKTIONARY_BASE, 'https://en.wiktionary.org', 'WIKTIONARY_BASE'),
     wikipediaBase: parseWikipediaBase(env.WIKIPEDIA_BASE),

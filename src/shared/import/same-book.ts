@@ -70,6 +70,73 @@ export function sameTitleAndAuthor(
   )
 }
 
+/** A note in brackets at a title's end, such as "(Unabridged)" or "[2nd Edition]". */
+const END_NOTE = /\s*(?:\([^()]*\)|\[[^[\]]*\])\s*$/
+
+/** A title without the notes in brackets at its end; empty when it is nothing else. */
+function withoutNotes(title: string): string {
+  let rest = title.trim()
+  while (END_NOTE.test(rest)) rest = rest.replace(END_NOTE, '')
+  return rest
+}
+
+/**
+ * The title to look a book up by: without the notes in brackets at its end and without its subtitle, as a site finds
+ * nothing for a title with either. The title as it is when that leaves nothing.
+ */
+export function lookupTitle(title: string): string {
+  return withoutNotes(withoutNotes(title).split(COLON, 1)[0] ?? '') || title
+}
+
+/** The names in an author field. A comma parts two names only between two words or more: "Tolkien, J.R.R." is one. */
+function namesIn(author: string): string[] {
+  const words = (part: string | undefined) => part?.trim().split(/\s+/).length ?? 0
+  const names: string[] = []
+  for (const group of author.split(/[;&]|\sand\s/i)) {
+    const parts = group.split(',')
+    let name = parts[0] ?? ''
+    for (let i = 1; i < parts.length; i++) {
+      const part = parts[i] ?? ''
+      if (words(parts[i - 1]) > 1 && words(part) > 1) {
+        names.push(name)
+        name = part
+      } else name += `,${part}`
+    }
+    names.push(name)
+  }
+  return names
+}
+
+/** A name's letters and digits, sorted, so neither the order of its parts nor the points after initials matter. */
+const nameKey = (name: string) => Array.from(comparable(name).replaceAll(' ', '')).sort().join('')
+
+/** Whether two author fields name the same author: the same name, or any one name of each. An empty one names nobody. */
+export function sameAuthor(a: string, b: string): boolean {
+  const keys = new Set([a, ...namesIn(a)].map(nameKey).filter(Boolean))
+  return [b, ...namesIn(b)].some((name) => keys.has(nameKey(name)))
+}
+
+/** How well a match's title fits a book's: with the same subtitle or neither having one, or with one missing. */
+export type TitleFit = 'exact' | 'close'
+
+/**
+ * How a site's match fits a book by title, or null when its main title or its subtitle is another. The match's subtitle
+ * is its own field, else what follows the colon of its title. Notes in brackets at the end don't count.
+ */
+export function titleFit(
+  book: { title: string },
+  candidate: { title: string; subtitle: string | null },
+): TitleFit | null {
+  const key = titleKey(lookupTitle(book.title))
+  if (!key || key !== titleKey(lookupTitle(candidate.title))) return null
+  const wanted = subtitleKey(withoutNotes(book.title))
+  const given = candidate.subtitle
+    ? comparable(withoutNotes(candidate.subtitle))
+    : subtitleKey(withoutNotes(candidate.title))
+  if (wanted === given) return 'exact'
+  return equalOrMissing(wanted, given) ? 'close' : null
+}
+
 type Read = Pick<DraftBook, 'title' | 'author' | 'details'>
 
 /** Everything a file as read tells of its book, to ask whether the reader has it. */
