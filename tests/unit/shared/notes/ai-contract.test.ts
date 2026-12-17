@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { noteAi, parseNoteAiBody } from '~/shared/notes/ai-contract'
+import { NOTE_AI_MAX_BYTES } from '~/shared/notes/limits'
 
 const PAGE = '6f1c0000-0000-4000-8000-000000000001'
 
+const TURN = { question: 'Who?', answer: 'Keynes.' }
+const ASK = { action: 'ask', question: 'Why?', turns: [TURN] }
 const CORRECT = { action: 'correct', pageId: PAGE, text: 'Supply', basedOn: 'Suply', revision: 2 }
 
 describe('parseNoteAiBody', () => {
@@ -27,6 +30,17 @@ describe('parseNoteAiBody', () => {
     expect(parseNoteAiBody({ action: 'drop-own', pageId: PAGE })).toEqual({ action: 'drop-own', pageId: PAGE })
   })
 
+  it('reads a question, trimmed, with up to six earlier turns', () => {
+    expect(parseNoteAiBody({ ...ASK, question: ' Why?\n' })).toEqual(ASK)
+    const longest = {
+      action: 'ask',
+      question: '😀'.repeat(1_000),
+      turns: Array(6).fill({ question: '😀'.repeat(1_000), answer: '😀'.repeat(8_000) }),
+    }
+    expect(parseNoteAiBody(longest)).toEqual(longest)
+    expect(new TextEncoder().encode(JSON.stringify(longest)).length).toBeLessThan(NOTE_AI_MAX_BYTES)
+  })
+
   it('counts a correction’s characters as the database does, once it is cleaned', () => {
     const longest = '😀'.repeat(5_000)
     expect(parseNoteAiBody({ ...CORRECT, text: `  ${longest}\n` })).toEqual({ ...CORRECT, text: longest })
@@ -36,7 +50,17 @@ describe('parseNoteAiBody', () => {
   it.each([
     ['nothing', null],
     ['an array', []],
-    ['an unknown action', { action: 'ask' }],
+    ['an unknown action', { action: 'translate' }],
+    ['a question without its turns', { action: 'ask', question: 'Why?' }],
+    ['an empty question', { ...ASK, question: ' \n' }],
+    ['a question past 1,000 characters', { ...ASK, question: 'x'.repeat(1_001) }],
+    ['more than six turns', { ...ASK, turns: Array(7).fill(TURN) }],
+    ['a turn with no answer', { ...ASK, turns: [{ question: 'Who?' }] }],
+    ['a turn with another key', { ...ASK, turns: [{ ...TURN, pages: [1] }] }],
+    ['a turn whose answer is past 8,000 characters', { ...ASK, turns: [{ ...TURN, answer: 'x'.repeat(8_001) }] }],
+    ['a turn whose question is past 1,000 characters', { ...ASK, turns: [{ ...TURN, question: 'x'.repeat(1_001) }] }],
+    ['turns that aren’t a list', { ...ASK, turns: 'none' }],
+    ['a question with another key', { ...ASK, pageId: PAGE }],
     ['a read without a page', { action: 'read' }],
     ['a read of a page that isn’t an id', { action: 'read', pageId: 'page-1' }],
     ['a summary with a page', { action: 'summary', pageId: PAGE }],

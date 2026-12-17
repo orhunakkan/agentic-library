@@ -1,9 +1,10 @@
 import { type PagePosition, parsePosition } from '~/shared/content/position'
-import { isObject, isString } from '~/shared/lib/json-shape'
+import { isInt, isObject, isString } from '~/shared/lib/json-shape'
 import {
   type NoteAiAnswer,
   type NoteAiBody,
   type NoteAiCard,
+  type NoteQuestion,
   noteAi,
   type PageText,
   type PageTextCorrection,
@@ -144,6 +145,20 @@ export function summariseNote(
 ): Promise<NoteAiResult<Omit<Extract<NoteAiAnswer, { action: 'summary' }>, 'action'>>> {
   return ask(id, { action: 'summary' }, signal, ({ summary, model }) =>
     isString(summary) && isString(model) ? { summary, model } : undefined,
+  )
+}
+
+const arePageNumbers = (value: unknown): value is number[] =>
+  Array.isArray(value) && value.every((number) => isInt(number, 1, Number.MAX_SAFE_INTEGER))
+
+/** The answer to a question about the note, from its pages' text, with the numbers of the pages it used. */
+export function askNote(
+  id: string,
+  question: NoteQuestion,
+  signal: AbortSignal,
+): Promise<NoteAiResult<Omit<Extract<NoteAiAnswer, { action: 'ask' }>, 'action'>>> {
+  return ask(id, { action: 'ask', ...question }, signal, ({ answer, pages, model }) =>
+    isString(answer) && arePageNumbers(pages) && isString(model) ? { answer, pages, model } : undefined,
   )
 }
 

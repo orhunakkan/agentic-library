@@ -1705,6 +1705,10 @@ msgstr ""
 msgid "Answers are read by your device’s voice. Your online voice reads only the book."
 msgstr ""
 
+#: src/client/features/notes/NoteQuestions.tsx
+msgid "Answers aren’t saved. Copy what you want to keep."
+msgstr ""
+
 #: src/routes/account/api-keys.tsx
 msgid "Anthropic API key"
 msgstr ""
@@ -1873,6 +1877,7 @@ msgstr ""
 #: src/client/features/github-repos/RepoPanel.tsx
 #: src/client/features/github-repos/RepoViewer.tsx
 #: src/client/features/home/ReaderPreview.tsx
+#: src/client/features/notes/NoteQuestions.tsx
 #: src/client/features/player/PlayerAsk.tsx
 #: src/client/features/reader/ChromeButtons.tsx
 #: src/client/features/reader/SettingsPopover.tsx
@@ -1898,6 +1903,10 @@ msgstr ""
 
 #: src/client/features/highlights/HighlightPopover.tsx
 msgid "Ask about this"
+msgstr ""
+
+#: src/client/features/notes/NoteQuestions.tsx
+msgid "Ask about this note"
 msgstr ""
 
 #: src/client/features/github-repos/RepoAsk.tsx
@@ -3062,7 +3071,7 @@ msgstr ""
 #: src/client/features/admin/PasswordPanel.tsx
 #: src/client/features/github-repos/RepoMarks.tsx
 #: src/client/features/lookup/LookupCard.tsx
-#: src/client/features/notes/NoteAi.tsx
+#: src/client/features/notes/CopyButton.tsx
 #: src/client/features/reader/Reader.tsx
 msgid "Copied"
 msgstr ""
@@ -3076,7 +3085,7 @@ msgstr ""
 #: src/client/features/highlights/HighlightPopover.tsx
 #: src/client/features/lookup/LookupCard.tsx
 #: src/client/features/mail-in/MailAddressSection.tsx
-#: src/client/features/notes/NoteAi.tsx
+#: src/client/features/notes/CopyButton.tsx
 #: src/client/features/quizzes/QuizResults.tsx
 msgid "Copy"
 msgstr ""
@@ -3169,7 +3178,7 @@ msgstr ""
 msgid "Couldn’t copy the translation"
 msgstr ""
 
-#: src/client/features/notes/NoteAi.tsx
+#: src/client/features/notes/CopyButton.tsx
 msgid "Couldn’t copy. Select the text and copy it instead."
 msgstr ""
 
@@ -4906,15 +4915,15 @@ msgid "Folio doesn’t have this audiobook’s words up to this moment yet."
 msgstr ""
 
 #: src/client/features/notes/NoteAi.tsx
-msgid "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note."
+msgid "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages."
 msgstr ""
 
 #: src/client/features/notes/NoteAi.tsx
-msgid "Folio draws each page as an image and sends it to OpenAI on your key. The text that comes back is kept with the note."
+msgid "Folio draws each page as an image and sends it to OpenAI on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages."
 msgstr ""
 
 #: src/client/features/notes/NoteAi.tsx
-msgid "Folio draws each page as an image and sends it to your own endpoint. The text that comes back is kept with the note."
+msgid "Folio draws each page as an image and sends it to your own endpoint. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages."
 msgstr ""
 
 #: src/client/features/feeds/feed-messages.ts
@@ -7624,6 +7633,7 @@ msgid "Page"
 msgstr ""
 
 #: src/client/features/notes/ExportNote.tsx
+#: src/client/features/notes/NoteQuestions.tsx
 #: src/client/features/notes/PageMenu.tsx
 #: src/client/features/notes/PageSlot.tsx
 #: src/client/features/reader/PageNav.tsx
@@ -8124,6 +8134,7 @@ msgstr ""
 
 #: src/client/features/ask/AskPanel.tsx
 #: src/client/features/github-repos/RepoAsk.tsx
+#: src/client/features/notes/NoteQuestions.tsx
 msgid "Questions and answers"
 msgstr ""
 
@@ -10581,6 +10592,10 @@ msgstr ""
 msgid "The answer didn’t come back as flashcards. Try again."
 msgstr ""
 
+#: src/client/features/notes/NoteAi.tsx
+msgid "The answer didn’t come back in a form Folio can read. Try again."
+msgstr ""
+
 #: src/client/features/connected-apps/ConsentPage.tsx
 msgid "The app at {clientHost} asked to connect in a way Folio doesn’t support."
 msgstr ""
@@ -12669,6 +12684,10 @@ msgstr ""
 
 #: src/client/features/notes/OpenStrip.tsx
 msgid "Writing after “{opening}”"
+msgstr ""
+
+#: src/client/features/notes/NoteAi.tsx
+msgid "Writing the answer…"
 msgstr ""
 
 #: src/client/features/notes/NoteAi.tsx

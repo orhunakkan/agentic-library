@@ -4,16 +4,21 @@ import type { AskErrorCode } from '~/shared/ask/events'
 import { BACK_MAX, FRONT_MAX } from '~/shared/flashcards/limits'
 import { codePointCount } from '~/shared/lib/code-point-count'
 import { isObject } from '~/shared/lib/json-shape'
-import { PAGE_TEXT_MAX } from '~/shared/notes/limits'
+import type { NoteTurn } from '~/shared/notes/ai-contract'
+import { NOTE_ANSWER_MAX, PAGE_TEXT_MAX } from '~/shared/notes/limits'
 import { cleanPageText } from '~/shared/notes/page-text'
 import { type AiCall, type AiCallOptions, type AiTarget, askOnce, modelOf, type Spent } from '../ai-call.ts'
 import { CHARS_PER_TOKEN } from '../ask/context.ts'
 import { parseStudyAnswer } from '../ask/study-json.ts'
 import {
+  NOTE_ASK_PROMPT,
+  NOTE_ASK_SCHEMA,
   NOTE_CARDS_PROMPT,
   NOTE_CARDS_SCHEMA,
   NOTE_READ_PROMPT,
   NOTE_SUMMARY_PROMPT,
+  type NumberedPage,
+  noteAskMessage,
   noteCardsMessage,
   noteReadMessage,
   noteSummaryMessage,
@@ -23,7 +28,7 @@ import {
 /** The most cards one answer offers. */
 const CARDS_MAX = 12
 
-/** The share of an endpoint's context a summary's or cards' pages may fill, leaving the rest for the prompt and answer. */
+/** The share of an endpoint's context a message with a note's pages may fill, leaving the rest for the prompt and answer. */
 const ENDPOINT_PAGES_SHARE = 0.7
 
 /** Which model reads a note. */
@@ -171,4 +176,48 @@ export async function noteCards(
   if (answer.text === null) return { error: 'failed', ...spent }
   const cards = parseNoteCards(parseStudyAnswer(answer.text))
   return cards ? { cards, model: modelOf(target), ...spent } : { error: 'bad_format', ...spent }
+}
+
+/**
+ * An answer about a note: its text, cut to what can go back as a turn, and the pages it used, only those `sent`, once
+ * each and in their order. Null when it isn't the schema.
+ */
+export function parseNoteAnswer(value: unknown, sent: readonly number[]): { answer: string; pages: number[] } | null {
+  if (!isObject(value) || typeof value.answer !== 'string' || !Array.isArray(value.pages)) return null
+  const answer = [...value.answer.trim()].slice(0, NOTE_ANSWER_MAX).join('')
+  const used = new Set<unknown>(value.pages)
+  return answer ? { answer, pages: sent.filter((number) => used.has(number)) } : null
+}
+
+/**
+ * Answers a question about the note from its pages' text, after the turns before it, in at most 2,000 tokens. When the
+ * message is more than an endpoint can take, the oldest turns go first; the pages alone too long is too_long.
+ */
+export async function askNote(
+  target: NoteAiTarget,
+  pages: readonly NumberedPage[],
+  turns: readonly NoteTurn[],
+  question: string,
+  apiKey: string | null,
+  options: NoteAiOptions = {},
+): Promise<NoteAiResult<{ answer: string; pages: number[] }>> {
+  let kept = turns
+  while (kept.length > 0 && tooLongFor(target, noteAskMessage(pages, kept, question))) kept = kept.slice(1)
+  const message = noteAskMessage(pages, kept, question)
+  if (tooLongFor(target, message)) return { error: 'too_long', ...NONE_SPENT }
+  const call: AiCall = {
+    system: NOTE_ASK_PROMPT,
+    text: message,
+    schema: { name: 'note_answer', schema: NOTE_ASK_SCHEMA },
+    maxTokens: 2_000,
+  }
+  const reply = await ask(target, call, apiKey, options)
+  if ('error' in reply) return { error: reply.error, ...NONE_SPENT }
+  const spent = { inputTokens: reply.inputTokens, outputTokens: reply.outputTokens }
+  if (reply.text === null) return { error: 'failed', ...spent }
+  const parsed = parseNoteAnswer(
+    parseStudyAnswer(reply.text),
+    pages.map((page) => page.number),
+  )
+  return parsed ? { ...parsed, model: modelOf(target), ...spent } : { error: 'bad_format', ...spent }
 }

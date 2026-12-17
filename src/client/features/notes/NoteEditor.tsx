@@ -972,6 +972,7 @@ export function NoteEditor({
               link={link}
               whenSaved={whenSaved}
               onText={pageTexts.keep}
+              onShowPage={(pageId) => setShown({ pageId, always: true, focus: 'page' })}
             />
           )}
           {!panel && <ExportNote pages={history.pages} pageColor={pageColor} name={name} />}

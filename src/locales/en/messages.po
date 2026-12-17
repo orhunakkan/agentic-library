@@ -1705,6 +1705,10 @@ msgstr "Answer:"
 msgid "Answers are read by your device’s voice. Your online voice reads only the book."
 msgstr "Answers are read by your device’s voice. Your online voice reads only the book."
 
+#: src/client/features/notes/NoteQuestions.tsx
+msgid "Answers aren’t saved. Copy what you want to keep."
+msgstr "Answers aren’t saved. Copy what you want to keep."
+
 #: src/routes/account/api-keys.tsx
 msgid "Anthropic API key"
 msgstr "Anthropic API key"
@@ -1873,6 +1877,7 @@ msgstr "As far as the law allows, Folio isn’t liable for lost data or for indi
 #: src/client/features/github-repos/RepoPanel.tsx
 #: src/client/features/github-repos/RepoViewer.tsx
 #: src/client/features/home/ReaderPreview.tsx
+#: src/client/features/notes/NoteQuestions.tsx
 #: src/client/features/player/PlayerAsk.tsx
 #: src/client/features/reader/ChromeButtons.tsx
 #: src/client/features/reader/SettingsPopover.tsx
@@ -1899,6 +1904,10 @@ msgstr "Ask about the code or the docs. Answers use the file list, the README an
 #: src/client/features/highlights/HighlightPopover.tsx
 msgid "Ask about this"
 msgstr "Ask about this"
+
+#: src/client/features/notes/NoteQuestions.tsx
+msgid "Ask about this note"
+msgstr "Ask about this note"
 
 #: src/client/features/github-repos/RepoAsk.tsx
 msgid "Ask about this passage"
@@ -3062,7 +3071,7 @@ msgstr "Conversations about this book"
 #: src/client/features/admin/PasswordPanel.tsx
 #: src/client/features/github-repos/RepoMarks.tsx
 #: src/client/features/lookup/LookupCard.tsx
-#: src/client/features/notes/NoteAi.tsx
+#: src/client/features/notes/CopyButton.tsx
 #: src/client/features/reader/Reader.tsx
 msgid "Copied"
 msgstr "Copied"
@@ -3076,7 +3085,7 @@ msgstr "Copied."
 #: src/client/features/highlights/HighlightPopover.tsx
 #: src/client/features/lookup/LookupCard.tsx
 #: src/client/features/mail-in/MailAddressSection.tsx
-#: src/client/features/notes/NoteAi.tsx
+#: src/client/features/notes/CopyButton.tsx
 #: src/client/features/quizzes/QuizResults.tsx
 msgid "Copy"
 msgstr "Copy"
@@ -3169,7 +3178,7 @@ msgstr "Couldn’t copy the study guide"
 msgid "Couldn’t copy the translation"
 msgstr "Couldn’t copy the translation"
 
-#: src/client/features/notes/NoteAi.tsx
+#: src/client/features/notes/CopyButton.tsx
 msgid "Couldn’t copy. Select the text and copy it instead."
 msgstr "Couldn’t copy. Select the text and copy it instead."
 
@@ -4906,16 +4915,16 @@ msgid "Folio doesn’t have this audiobook’s words up to this moment yet."
 msgstr "Folio doesn’t have this audiobook’s words up to this moment yet."
 
 #: src/client/features/notes/NoteAi.tsx
-msgid "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note."
-msgstr "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note."
+msgid "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages."
+msgstr "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages."
 
 #: src/client/features/notes/NoteAi.tsx
-msgid "Folio draws each page as an image and sends it to OpenAI on your key. The text that comes back is kept with the note."
-msgstr "Folio draws each page as an image and sends it to OpenAI on your key. The text that comes back is kept with the note."
+msgid "Folio draws each page as an image and sends it to OpenAI on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages."
+msgstr "Folio draws each page as an image and sends it to OpenAI on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages."
 
 #: src/client/features/notes/NoteAi.tsx
-msgid "Folio draws each page as an image and sends it to your own endpoint. The text that comes back is kept with the note."
-msgstr "Folio draws each page as an image and sends it to your own endpoint. The text that comes back is kept with the note."
+msgid "Folio draws each page as an image and sends it to your own endpoint. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages."
+msgstr "Folio draws each page as an image and sends it to your own endpoint. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages."
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "Folio found no feed at that address."
@@ -7624,6 +7633,7 @@ msgid "Page"
 msgstr "Page"
 
 #: src/client/features/notes/ExportNote.tsx
+#: src/client/features/notes/NoteQuestions.tsx
 #: src/client/features/notes/PageMenu.tsx
 #: src/client/features/notes/PageSlot.tsx
 #: src/client/features/reader/PageNav.tsx
@@ -8124,6 +8134,7 @@ msgstr "Questions about these terms: <0/>."
 
 #: src/client/features/ask/AskPanel.tsx
 #: src/client/features/github-repos/RepoAsk.tsx
+#: src/client/features/notes/NoteQuestions.tsx
 msgid "Questions and answers"
 msgstr "Questions and answers"
 
@@ -10581,6 +10592,10 @@ msgstr "The answer didn’t come back as a quiz. Try again."
 msgid "The answer didn’t come back as flashcards. Try again."
 msgstr "The answer didn’t come back as flashcards. Try again."
 
+#: src/client/features/notes/NoteAi.tsx
+msgid "The answer didn’t come back in a form Folio can read. Try again."
+msgstr "The answer didn’t come back in a form Folio can read. Try again."
+
 #: src/client/features/connected-apps/ConsentPage.tsx
 msgid "The app at {clientHost} asked to connect in a way Folio doesn’t support."
 msgstr "The app at {clientHost} asked to connect in a way Folio doesn’t support."
@@ -12670,6 +12685,10 @@ msgstr "Write what the prompt should ask."
 #: src/client/features/notes/OpenStrip.tsx
 msgid "Writing after “{opening}”"
 msgstr "Writing after “{opening}”"
+
+#: src/client/features/notes/NoteAi.tsx
+msgid "Writing the answer…"
+msgstr "Writing the answer…"
 
 #: src/client/features/notes/NoteAi.tsx
 msgid "Writing the summary…"

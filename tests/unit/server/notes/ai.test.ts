@@ -1,7 +1,21 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { getConfig } from '~/server/config'
-import { type NoteAiTarget, noteCards, parseNoteCards, readPage, summariseNote } from '~/server/notes/ai'
-import { NOTE_CARDS_PROMPT, NOTE_READ_PROMPT, NOTE_SUMMARY_PROMPT, noteReadMessage } from '~/server/notes/ai-prompt'
+import {
+  askNote,
+  type NoteAiTarget,
+  noteCards,
+  parseNoteAnswer,
+  parseNoteCards,
+  readPage,
+  summariseNote,
+} from '~/server/notes/ai'
+import {
+  NOTE_ASK_PROMPT,
+  NOTE_CARDS_PROMPT,
+  NOTE_READ_PROMPT,
+  NOTE_SUMMARY_PROMPT,
+  noteReadMessage,
+} from '~/server/notes/ai-prompt'
 import { BACK_MAX, FRONT_MAX } from '~/shared/flashcards/limits'
 import { PAGE_TEXT_MAX } from '~/shared/notes/limits'
 import { anthropicKey, anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
@@ -12,7 +26,7 @@ import {
   startCompatibleStub,
 } from '../../../stubs/compatible-stub'
 import { openAiKey, openAiStub, STUB_OPENAI_KEYS } from '../../../stubs/openai-stub'
-import { NOTE_JUNK, NOTE_LONG_TEXT } from '../../../stubs/prompt-stub'
+import { NOTE_JUNK, NOTE_LONG_ANSWER, NOTE_LONG_TEXT } from '../../../stubs/prompt-stub'
 
 type Sent = Record<string, unknown>
 
@@ -222,6 +236,28 @@ describe('the reader’s endpoint', () => {
     expect(result).toMatchObject({ model: 'stub-llama', cards: expect.any(Array) })
   })
 
+  it('answers a question to the schema, dropping the oldest turns first when the message is too long', async () => {
+    config.aiEndpointPrivate = true
+    const from = stub.seen.length
+    const small = endpoint('stub-llama', stub.base, 1_000)
+    const page = { number: 2, text: 'x'.repeat(600) }
+    const turns = ['Oldest', 'Older', 'Newest'].map((question) => ({ question, answer: 'y'.repeat(400) }))
+    expect(await askNote(small, [page], turns, 'Why?', null)).toMatchObject({
+      answer: 'Stub answer to “Why?” after 2 turns.',
+      pages: [2],
+      model: 'stub-llama',
+    })
+    const sent = JSON.stringify(stub.seen[from]?.body)
+    expect(sent).not.toContain('Oldest')
+    expect(sent).toContain('Newest')
+    expect(await askNote(small, [{ number: 1, text: 'x'.repeat(2_000) }], turns, 'Why?', null)).toEqual({
+      error: 'too_long',
+      inputTokens: 0,
+      outputTokens: 0,
+    })
+    expect(stub.seen.length).toBe(from + 1)
+  })
+
   it('answers too_long, without a call, for pages that don’t fit seven tenths of a small context', async () => {
     config.aiEndpointPrivate = true
     const from = stub.seen.length
@@ -287,6 +323,82 @@ describe('summariseNote and noteCards with Claude and GPT', () => {
     expect(await noteCards(claude, [`One ${NOTE_JUNK}`], 'Walden', anthropicKey(), { fetch })).toMatchObject({
       error: 'bad_format',
     })
+  })
+})
+
+describe('askNote with Claude and GPT', () => {
+  const PAGES = [
+    { number: 1, text: 'Supply' },
+    { number: 3, text: 'Demand' },
+  ]
+  const TURN = { question: 'Who?', answer: 'Keynes.' }
+
+  it('answers with Claude, naming the pages sent that it used, once each and in order', async () => {
+    const { sent, fetch } = capturing()
+    expect(await askNote(claude, PAGES, [TURN], 'Why?', anthropicKey(), { fetch })).toEqual({
+      answer: 'Stub answer to “Why?” after 1 turns.',
+      pages: [1, 3],
+      model: 'claude-haiku-5-5',
+      inputTokens: 1_600,
+      outputTokens: 20,
+    })
+    expect(sent[0]).toMatchObject({
+      system: NOTE_ASK_PROMPT,
+      max_tokens: 2_000,
+      output_config: { format: { type: 'json_schema' } },
+    })
+    expect(JSON.stringify(sent[0])).toContain('<page n=\\"3\\">\\nDemand')
+  })
+
+  it('answers with GPT to the strict schema', async () => {
+    const { sent, fetch } = capturing()
+    expect(await askNote(gpt, PAGES, [], 'Why?', openAiKey(), { fetch })).toMatchObject({
+      answer: 'Stub answer to “Why?” after 0 turns.',
+      pages: [1, 3],
+    })
+    expect(sent[0]).toMatchObject({
+      instructions: NOTE_ASK_PROMPT,
+      store: false,
+      text: { format: { type: 'json_schema', name: 'note_answer', strict: true } },
+    })
+  })
+
+  it('cuts an answer to 8,000 characters, so it can be sent back as a turn', async () => {
+    const { fetch } = capturing()
+    const result = await askNote(claude, PAGES, [], `Why ${NOTE_LONG_ANSWER}`, anthropicKey(), { fetch })
+    if (!('answer' in result)) throw new Error(JSON.stringify(result))
+    expect([...result.answer]).toHaveLength(8_000)
+    expect(result.answer.endsWith('😀')).toBe(true)
+  })
+
+  it('answers bad_format for an answer that isn’t the schema, failed for a refusal, and a key’s own error', async () => {
+    const { fetch } = capturing()
+    const junk = [{ number: 1, text: NOTE_JUNK }]
+    expect(await askNote(claude, junk, [], 'Why?', anthropicKey(), { fetch })).toMatchObject({ error: 'bad_format' })
+    expect(await askNote(claude, PAGES, [], 'Why?', anthropicKey(STUB_KEYS.refusal), { fetch })).toMatchObject({
+      error: 'failed',
+    })
+    expect(await askNote(gpt, PAGES, [], 'Why?', openAiKey(STUB_OPENAI_KEYS.rejected), { fetch })).toMatchObject({
+      error: 'key_rejected',
+    })
+  })
+})
+
+describe('parseNoteAnswer', () => {
+  it('reads an answer with the pages it used, dropping any that weren’t sent', () => {
+    expect(parseNoteAnswer({ answer: ' Because. ', pages: [5, 2, 2, 9, '1', 1.5] }, [1, 2, 5])).toEqual({
+      answer: 'Because.',
+      pages: [2, 5],
+    })
+    expect(parseNoteAnswer({ answer: 'Not in the note.', pages: [] }, [1])).toEqual({
+      answer: 'Not in the note.',
+      pages: [],
+    })
+  })
+
+  it('needs an answer and a list of pages', () => {
+    for (const value of [null, {}, { answer: ' ', pages: [] }, { answer: 3, pages: [] }, { answer: 'x', pages: 1 }])
+      expect(parseNoteAnswer(value, [1])).toBeNull()
   })
 })
 

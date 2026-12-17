@@ -1,244 +1,318 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`Read with AI’s text > reads in English as it did before translation: answering a question 1`] = `
+[
+  "Read with AI",
+  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.",
+  "Read the handwritingSummariseMake flashcards",
+  "Flashcards belong to a book. This works for notes started from a book’s page or a highlight.",
+  "Ask about this noteAsk",
+  "Writing the answer…",
+  "Stop",
+  "Close",
+  "Questions and answers",
+]
+`;
+
 exports[`Read with AI’s text > reads in English as it did before translation: done reading 1`] = `
 [
   "Read with AI",
-  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note.",
+  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.",
   "Read the handwritingSummariseMake flashcards",
   "Flashcards belong to a book. This works for notes started from a book’s page or a highlight.",
+  "Ask about this noteAsk",
   "Every page with handwriting has its text, under the page.",
   "Close",
+  "Questions and answers",
 ]
 `;
 
 exports[`Read with AI’s text > reads in English as it did before translation: for Anthropic, on a loose note 1`] = `
 [
   "Read with AI",
-  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note.",
+  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.",
   "Read the handwritingSummariseMake flashcards",
   "Flashcards belong to a book. This works for notes started from a book’s page or a highlight.",
+  "Ask about this noteAsk",
   "Close",
+  "Questions and answers",
 ]
 `;
 
 exports[`Read with AI’s text > reads in English as it did before translation: for OpenAI 1`] = `
 [
   "Read with AI",
-  "Folio draws each page as an image and sends it to OpenAI on your key. The text that comes back is kept with the note.",
+  "Folio draws each page as an image and sends it to OpenAI on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.",
   "Read the handwritingSummariseMake flashcards",
   "Flashcards belong to a book. This works for notes started from a book’s page or a highlight.",
+  "Ask about this noteAsk",
   "Close",
+  "Questions and answers",
 ]
 `;
 
 exports[`Read with AI’s text > reads in English as it did before translation: for your own endpoint 1`] = `
 [
   "Read with AI",
-  "Folio draws each page as an image and sends it to your own endpoint. The text that comes back is kept with the note.",
+  "Folio draws each page as an image and sends it to your own endpoint. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.",
   "Read the handwritingSummariseMake flashcards",
   "Flashcards belong to a book. This works for notes started from a book’s page or a highlight.",
+  "Ask about this noteAsk",
   "Close",
+  "Questions and answers",
 ]
 `;
 
 exports[`Read with AI’s text > reads in English as it did before translation: making flashcards 1`] = `
 [
   "Read with AI",
-  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note.",
+  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.",
   "Read the handwritingSummariseMake flashcards",
+  "Ask about this noteAsk",
   "Making flashcards…",
   "Stop",
   "Close",
+  "Questions and answers",
 ]
 `;
 
 exports[`Read with AI’s text > reads in English as it did before translation: on a note attached to a book 1`] = `
 [
   "Read with AI",
-  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note.",
+  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.",
   "Read the handwritingSummariseMake flashcards",
+  "Ask about this noteAsk",
   "Close",
+  "Questions and answers",
 ]
 `;
 
 exports[`Read with AI’s text > reads in English as it did before translation: reading a page 1`] = `
 [
   "Read with AI",
-  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note.",
+  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.",
   "Read the handwritingSummariseMake flashcards",
   "Flashcards belong to a book. This works for notes started from a book’s page or a highlight.",
+  "Ask about this noteAsk",
   "Reading page 1 of 2…",
   "Stop",
   "Close",
+  "Questions and answers",
 ]
 `;
 
 exports[`Read with AI’s text > reads in English as it did before translation: saving the note first 1`] = `
 [
   "Read with AI",
-  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note.",
+  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.",
   "Read the handwritingSummariseMake flashcards",
   "Flashcards belong to a book. This works for notes started from a book’s page or a highlight.",
+  "Ask about this noteAsk",
   "Saving the note…",
   "Stop",
   "Close",
+  "Questions and answers",
 ]
 `;
 
 exports[`Read with AI’s text > reads in English as it did before translation: stopped as the note couldn’t be saved 1`] = `
 [
   "Read with AI",
-  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note.",
+  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.",
   "Read the handwritingSummariseMake flashcards",
   "Flashcards belong to a book. This works for notes started from a book’s page or a highlight.",
+  "Ask about this noteAsk",
   "This note couldn’t be saved, so its pages can’t be read yet. Reload the note and try again.",
   "Close",
+  "Questions and answers",
 ]
 `;
 
 exports[`Read with AI’s text > reads in English as it did before translation: stopped at the hour’s limit 1`] = `
 [
   "Read with AI",
-  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note.",
+  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.",
   "Read the handwritingSummariseMake flashcards",
   "Flashcards belong to a book. This works for notes started from a book’s page or a highlight.",
+  "Ask about this noteAsk",
   "You’ve used AI on notes a lot this hour. Try again at ‹time›.",
   "Close",
+  "Questions and answers",
 ]
 `;
 
 exports[`Read with AI’s text > reads in English as it did before translation: stopped offline 1`] = `
 [
   "Read with AI",
-  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note.",
+  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.",
   "Read the handwritingSummariseMake flashcards",
   "Flashcards belong to a book. This works for notes started from a book’s page or a highlight.",
+  "Ask about this noteAsk",
   "Folio couldn’t be reached. Check your connection and try again.",
   "Close",
+  "Questions and answers",
 ]
 `;
 
 exports[`Read with AI’s text > reads in English as it did before translation: stopped on a note that’s gone 1`] = `
 [
   "Read with AI",
-  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note.",
+  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.",
   "Read the handwritingSummariseMake flashcards",
   "Flashcards belong to a book. This works for notes started from a book’s page or a highlight.",
+  "Ask about this noteAsk",
   "This note or page isn’t there any more. It may have been changed on another device.",
   "Close",
+  "Questions and answers",
 ]
 `;
 
 exports[`Read with AI’s text > reads in English as it did before translation: stopped on a note too long 1`] = `
 [
   "Read with AI",
-  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note.",
+  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.",
   "Read the handwritingSummariseMake flashcards",
   "Flashcards belong to a book. This works for notes started from a book’s page or a highlight.",
+  "Ask about this noteAsk",
   "This note is more than your model can read at once.",
   "Close",
+  "Questions and answers",
 ]
 `;
 
 exports[`Read with AI’s text > reads in English as it did before translation: stopped on a page changed while read 1`] = `
 [
   "Read with AI",
-  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note.",
+  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.",
   "Read the handwritingSummariseMake flashcards",
   "Flashcards belong to a book. This works for notes started from a book’s page or a highlight.",
+  "Ask about this noteAsk",
   "A page changed while it was being read. Try again.",
   "Close",
+  "Questions and answers",
 ]
 `;
 
 exports[`Read with AI’s text > reads in English as it did before translation: stopped when signed out 1`] = `
 [
   "Read with AI",
-  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note.",
+  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.",
   "Read the handwritingSummariseMake flashcards",
   "Flashcards belong to a book. This works for notes started from a book’s page or a highlight.",
+  "Ask about this noteAsk",
   "Sign in again to use AI on your notes.",
   "Close",
+  "Questions and answers",
 ]
 `;
 
 exports[`Read with AI’s text > reads in English as it did before translation: stopped when the model can’t read images 1`] = `
 [
   "Read with AI",
-  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note.",
+  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.",
   "Read the handwritingSummariseMake flashcards",
   "Flashcards belong to a book. This works for notes started from a book’s page or a highlight.",
+  "Ask about this noteAsk",
   "Your model didn’t read the page. If you use your own endpoint, choose a model that reads images.",
   "Close",
+  "Questions and answers",
 ]
 `;
 
 exports[`Read with AI’s text > reads in English as it did before translation: stopped with no book 1`] = `
 [
   "Read with AI",
-  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note.",
+  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.",
   "Read the handwritingSummariseMake flashcards",
   "Flashcards belong to a book. This works for notes started from a book’s page or a highlight.",
+  "Ask about this noteAsk",
   "Flashcards belong to a book. This works for notes started from a book’s page or a highlight.",
   "Close",
+  "Questions and answers",
 ]
 `;
 
 exports[`Read with AI’s text > reads in English as it did before translation: stopped with no handwriting 1`] = `
 [
   "Read with AI",
-  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note.",
+  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.",
   "Read the handwritingSummariseMake flashcards",
   "Flashcards belong to a book. This works for notes started from a book’s page or a highlight.",
+  "Ask about this noteAsk",
   "There’s no handwriting on this note to read yet.",
   "Close",
+  "Questions and answers",
 ]
 `;
 
 exports[`Read with AI’s text > reads in English as it did before translation: stopped with no key 1`] = `
 [
   "Read with AI",
-  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note.",
+  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.",
   "Read the handwritingSummariseMake flashcards",
   "Flashcards belong to a book. This works for notes started from a book’s page or a highlight.",
+  "Ask about this noteAsk",
   "AI needs your own key or endpoint. Add a key or endpoint",
   "Close",
+  "Questions and answers",
+]
+`;
+
+exports[`Read with AI’s text > reads in English as it did before translation: with a question answered 1`] = `
+[
+  "Read with AI",
+  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.",
+  "Read the handwritingSummariseMake flashcards",
+  "Flashcards belong to a book. This works for notes started from a book’s page or a highlight.",
+  "Ask about this noteAsk",
+  "Ŵĥý?",
+  "Ɓéçàûšé.",
+  "Page 1",
+  "Copy",
+  "Answers aren’t saved. Copy what you want to keep.",
+  "Close",
+  "Questions and answers",
 ]
 `;
 
 exports[`Read with AI’s text > reads in English as it did before translation: with a summary that couldn’t be copied 1`] = `
 [
   "Read with AI",
-  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note.",
+  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.",
   "Read the handwritingSummariseMake flashcards",
   "Flashcards belong to a book. This works for notes started from a book’s page or a highlight.",
+  "Ask about this noteAsk",
   "Ŝûɱɱàŕý",
   "Copy",
   "Couldn’t copy. Select the text and copy it instead.",
   "Close",
   "Summary",
+  "Questions and answers",
 ]
 `;
 
 exports[`Read with AI’s text > reads in English as it did before translation: with a summary, copied 1`] = `
 [
   "Read with AI",
-  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note.",
+  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.",
   "Read the handwritingSummariseMake flashcards",
   "Flashcards belong to a book. This works for notes started from a book’s page or a highlight.",
+  "Ask about this noteAsk",
   "Ŝûɱɱàŕý",
   "Copy",
   "Copied",
   "Close",
   "Summary",
+  "Questions and answers",
 ]
 `;
 
 exports[`Read with AI’s text > reads in English as it did before translation: with flashcards, all saved 1`] = `
 [
   "Read with AI",
-  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note.",
+  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.",
   "Read the handwritingSummariseMake flashcards",
+  "Ask about this noteAsk",
   "For Ŵàŕ àńđ Ƥéàçé",
   "Saved 1",
   "Ŵĥàţ?",
@@ -246,18 +320,21 @@ exports[`Read with AI’s text > reads in English as it did before translation: 
   "Saved",
   "Close",
   "Flashcards",
+  "Questions and answers",
 ]
 `;
 
 exports[`Read with AI’s text > reads in English as it did before translation: writing a summary 1`] = `
 [
   "Read with AI",
-  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note.",
+  "Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.",
   "Read the handwritingSummariseMake flashcards",
   "Flashcards belong to a book. This works for notes started from a book’s page or a highlight.",
+  "Ask about this noteAsk",
   "Writing the summary…",
   "Stop",
   "Close",
+  "Questions and answers",
 ]
 `;
 

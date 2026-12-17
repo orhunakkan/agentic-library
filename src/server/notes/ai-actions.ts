@@ -8,6 +8,7 @@ import {
   noteAi,
 } from '~/shared/notes/ai-contract'
 import type { NotePage } from '~/shared/notes/format'
+import { NOTE_AI_MAX_BYTES } from '~/shared/notes/limits'
 import { isUuid } from '../../shared/uuid.ts'
 import { modelOf, readerAiTarget, withTargetKey } from '../ai-call.ts'
 import { requestIp } from '../auth.ts'
@@ -16,6 +17,7 @@ import { takePace } from '../pace.ts'
 import { take } from '../quota.ts'
 import { type Answered, signedInEndpoints } from '../signed-in.ts'
 import {
+  askNote,
   type NoteAiError,
   type NoteAiOptions,
   type NoteAiResult,
@@ -29,10 +31,7 @@ import { pageImage } from './page-image.ts'
 import { dropOwnText, pageTexts, pageTextView, saveOwnText, savePageText, storedPage } from './page-texts.ts'
 import { getNote } from './store.ts'
 
-/** A correction carries a page's text twice, at up to four bytes a character. */
-const MAX_BODY_BYTES = 256 * 1024
-
-const noteAis = signedInEndpoints<NoteAiErrorCode, NoteAiRefusal>({ maxBytes: MAX_BODY_BYTES })
+const noteAis = signedInEndpoints<NoteAiErrorCode, NoteAiRefusal>({ maxBytes: NOTE_AI_MAX_BYTES })
 const { fail } = noteAis
 
 export interface NoteAiHandlerOptions {
@@ -49,7 +48,7 @@ interface Use {
   db: Pool
   userId: number
   noteId: string
-  action: 'read' | 'summary' | 'cards'
+  action: 'read' | 'summary' | 'cards' | 'ask'
   request: Request
 }
 
@@ -106,8 +105,8 @@ async function changeOwnText(
 /**
  * The AI endpoint for one of the reader's notes. `correct` and `drop-own` change the reader's own text of a page, with
  * no call to a model. `read` reads one inked page's handwriting with the reader's model and
- * keeps its text, or answers the text it has when the page hasn't changed since, without a call. `summary` and `cards`
- * use the text of every inked page, which must all be read and current; cards also need the note attached to a book
+ * keeps its text, or answers the text it has when the page hasn't changed since, without a call. `summary`, `cards` and
+ * `ask` use the text of every inked page, which must all be read and current; cards also need the note attached to a book
  * whose place is found.
  */
 export const handleNoteAi = (request: Request, id: string, options: NoteAiHandlerOptions = {}) =>
@@ -147,7 +146,9 @@ export const handleNoteAi = (request: Request, id: string, options: NoteAiHandle
         return { status: 200, answer: { action: 'read', text: pageTextView(stored) } satisfies NoteAiAnswer }
       }
 
-      const inked = note.pages.filter((entry) => isInked(entry.page))
+      const inked = note.pages
+        .map(({ id, page }, index) => ({ id, page, number: index + 1 }))
+        .filter((entry) => isInked(entry.page))
       if (inked.length === 0) return fail(400, 'empty')
       const current = new Map(texts.filter((text) => text.current).map((text) => [text.pageId, text.text]))
       const unread = inked.filter((entry) => !current.has(entry.id)).map((entry) => entry.id)
@@ -163,6 +164,24 @@ export const handleNoteAi = (request: Request, id: string, options: NoteAiHandle
         return {
           status: 200,
           answer: { action: 'summary', summary: result.summary, model: result.model } satisfies NoteAiAnswer,
+        }
+      }
+
+      if (input.action === 'ask') {
+        const pages = inked.map(({ number }, i) => ({ number, text: pagesText[i] as string }))
+        const result = await use({ db, userId, noteId: id, action: 'ask', request }, (target, apiKey) =>
+          askNote(target, pages, input.turns, input.question, apiKey, callOptions),
+        )
+        if (result instanceof Response) return result
+        if ('error' in result) return failed(result.error)
+        return {
+          status: 200,
+          answer: {
+            action: 'ask',
+            answer: result.answer,
+            pages: result.pages,
+            model: result.model,
+          } satisfies NoteAiAnswer,
         }
       }
 

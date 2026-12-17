@@ -83,6 +83,8 @@ type Body = {
   text?: string
   basedOn?: string | null
   revision?: number
+  question?: string
+  turns?: { question: string; answer: string }[]
 }
 
 /** Answers the note's AI requests with `answer`, and a saved card to each card save; keeps what was sent. */
@@ -127,7 +129,7 @@ describe('Read with AI', () => {
     await expect
       .element(page.getByTestId('note-ai-sent'))
       .toHaveTextContent(
-        'Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note.',
+        'Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.',
       )
     await expectNoAxeViolations(page.getByRole('dialog').element())
     await page.getByTestId('note-ai-read').click()
@@ -204,7 +206,7 @@ describe('Read with AI', () => {
     await expect
       .element(page.getByTestId('note-ai-sent'))
       .toHaveTextContent(
-        'Folio draws each page as an image and sends it to your own endpoint. The text that comes back is kept with the note.',
+        'Folio draws each page as an image and sends it to your own endpoint. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.',
       )
     await page.getByTestId('note-ai-read').click()
     await expect
@@ -310,6 +312,137 @@ describe('Read with AI', () => {
     await userEvent.click(page.getByTestId('note-ai-read'))
     await expect.element(page.getByTestId('note-ai-done')).toBeVisible()
     expect(server.sent).toEqual([])
+  })
+})
+
+describe('a question about the note', () => {
+  const box = page.getByTestId('note-ai-question')
+  const send = page.getByTestId('note-ai-ask')
+  const turn = page.getByTestId('note-ai-turn')
+  const answering = (body: Body, pages = [1]) =>
+    body.action === 'read'
+      ? json(200, { action: 'read', text: textOf(body.pageId ?? '') })
+      : json(200, { action: 'ask', answer: `Answer to ${body.question}`, pages, model: 'm' })
+
+  it('reads the pages that need it, then shows the answer with Copy, and sends the turns before a follow-up', async () => {
+    const server = serve((body) => answering(body))
+    await openEditor(noteOf([INKED, INKED], [textOf(pageId(1))]))
+    await openDialog()
+    await expect.element(box).toHaveAccessibleName('Ask about this note')
+    await expect.element(send).toBeDisabled()
+    await box.fill('  ')
+    await expect.element(send).toBeDisabled()
+    expect(server.sent).toEqual([])
+    await box.fill(' Why? ')
+    await send.click()
+    await expect.element(turn).toBeVisible()
+    await expect.element(turn.getByTestId('note-ai-answer')).toHaveTextContent('Answer to Why?')
+    await expect.element(box).toHaveValue('')
+    await expect
+      .element(page.getByTestId('note-ai-turns-kept'))
+      .toHaveTextContent('Answers aren’t saved. Copy what you want to keep.')
+    await expectNoAxeViolations(page.getByRole('dialog').element())
+    await turn.getByTestId('note-ai-turn-copy').click()
+    await expect
+      .poll(() => page.getByTestId('note-ai-turn-copied').query()?.textContent)
+      .toMatch(/^(Copied|Couldn’t copy)/)
+
+    await box.fill('And then?')
+    await userEvent.keyboard('{Control>}{Enter}{/Control}')
+    await expect.element(turn.nth(1)).toBeVisible()
+    expect(server.sent.map((request) => request.body)).toEqual([
+      { action: 'read', pageId: pageId(2) },
+      { action: 'ask', question: 'Why?', turns: [] },
+      { action: 'ask', question: 'And then?', turns: [{ question: 'Why?', answer: 'Answer to Why?' }] },
+    ])
+  })
+
+  it('sends only the last six turns, and keeps them all through closing the dialog', async () => {
+    const server = serve((body) => answering(body))
+    await openEditor(noteOf([INKED], [textOf(pageId(1))]))
+    await openDialog()
+    for (let n = 1; n <= 8; n++) {
+      await box.fill(`Q${n}`)
+      await send.click()
+      await expect.element(turn.nth(n - 1)).toBeVisible()
+    }
+    expect(server.sent.at(-1)?.body.turns?.map(({ question }) => question)).toEqual([
+      'Q2',
+      'Q3',
+      'Q4',
+      'Q5',
+      'Q6',
+      'Q7',
+    ])
+    await page.getByTestId('note-ai-close').click()
+    await openDialog()
+    expect(turn.elements()).toHaveLength(8)
+  })
+
+  it('goes to a page the answer came from, by its place now, closing the dialog', async () => {
+    serve((body) => answering(body, [1, 3]))
+    await openEditor(noteOf([INKED, EMPTY, INKED], [textOf(pageId(1)), textOf(pageId(3))]))
+    await openDialog()
+    await box.fill('Where?')
+    await send.click()
+    const pages = page.getByTestId('note-ai-turn-page')
+    await expect.element(pages.nth(1)).toHaveTextContent('Page 3')
+    expect(pages.elements()).toHaveLength(2)
+    await pages.nth(1).click()
+    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
+    const third = document.querySelector(`[data-page-id="${pageId(3)}"]`)
+    await expect.poll(() => document.activeElement).toBe(third)
+
+    /** The page moves up one place, and the first is deleted, so its button goes. */
+    fetchSpy.mockImplementation(async () => json(200, { revision: 3 }))
+    await page.getByRole('button', { name: 'Delete page 1', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete page' }).click()
+    await openDialog()
+    expect(pages.elements().map((button) => button.textContent)).toEqual(['Page 2'])
+  })
+
+  it('keeps the question when the reader presses Stop, or when it fails', async () => {
+    const hang = (_body: Body, signal?: AbortSignal | null) =>
+      new Promise<Response>((_resolve, reject) => {
+        signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+      })
+    serve(hang)
+    await openEditor(noteOf([INKED], [textOf(pageId(1))]))
+    await openDialog()
+    await box.fill('Why?')
+    await send.click()
+    await expect.element(page.getByTestId('note-ai-progress')).toHaveTextContent('Writing the answer…')
+    await page.getByTestId('note-ai-stop').click()
+    await expect.element(page.getByTestId('note-ai-progress')).not.toBeInTheDocument()
+    await expect.element(box).toHaveValue('Why?')
+    expect(page.getByTestId('note-ai-problem').query()).toBeNull()
+
+    serve(() => json(502, { error: 'bad_format' }))
+    await send.click()
+    await expect
+      .element(page.getByTestId('note-ai-problem'))
+      .toHaveTextContent('The answer didn’t come back in a form Folio can read. Try again.')
+    await expect.element(box).toHaveValue('Why?')
+    expect(turn.query()).toBeNull()
+  })
+
+  it('keeps what was typed while the answer was on its way', async () => {
+    let finish: () => void = () => {}
+    serve(async (body) => {
+      await new Promise<void>((resolve) => (finish = resolve))
+      return answering(body)
+    })
+    await openEditor(noteOf([INKED], [textOf(pageId(1))]))
+    await openDialog()
+    await box.fill('Why?')
+    await send.click()
+    await expect.element(page.getByTestId('note-ai-progress')).toBeVisible()
+    await box.fill('And when?')
+    await userEvent.keyboard('{Control>}{Enter}{/Control}')
+    finish()
+    await expect.element(turn).toBeVisible()
+    await expect.element(box).toHaveValue('And when?')
+    expect(turn.elements()).toHaveLength(1)
   })
 })
 
@@ -784,6 +917,26 @@ describe('Read with AI’s text', () => {
       async (locale) => {
         await openText(locale, noteOf([INKED], [textOf(pageId(1))], LINKED))
         await press('note-ai-cards', never, 'note-ai-progress')
+      },
+    ],
+    [
+      'answering a question',
+      async (locale) => {
+        await openText(locale, noteOf([INKED], [textOf(pageId(1))]))
+        await page.getByTestId('note-ai-question').fill('Ŵĥý?')
+        await press('note-ai-ask', never, 'note-ai-progress')
+      },
+    ],
+    [
+      'with a question answered',
+      async (locale) => {
+        await openText(locale, noteOf([INKED], [textOf(pageId(1))]))
+        await page.getByTestId('note-ai-question').fill('Ŵĥý?')
+        await press(
+          'note-ai-ask',
+          () => json(200, { action: 'ask', answer: 'Ɓéçàûšé.', pages: [1], model: 'm' }),
+          'note-ai-turn',
+        )
       },
     ],
     [

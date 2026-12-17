@@ -14,9 +14,19 @@ import { isOneOf } from '~/shared/lib/json-shape'
 import type { PageText } from '~/shared/notes/ai-contract'
 import type { NoteLinkView } from '~/shared/notes/contract'
 import type { Stroke } from '~/shared/notes/format'
+import { NOTE_TURNS_MAX } from '~/shared/notes/limits'
+import { CopyButton } from './CopyButton'
 import type { EditorPage } from './history'
+import { type AnsweredQuestion, Answers, AskForm } from './NoteQuestions'
 import { type KnownText, pagesToRead, runReads, untilStopped } from './note-ai-loop'
-import { type NoteAiFailure, type NoteCardsValue, noteCards, readPageText, summariseNote } from './notes-ai-client'
+import {
+  askNote,
+  type NoteAiFailure,
+  type NoteCardsValue,
+  noteCards,
+  readPageText,
+  summariseNote,
+} from './notes-ai-client'
 
 /** Why the dialog stopped: a refusal, or a note whose changes couldn't be saved before its pages were read. */
 export type NoteAiStop = NoteAiFailure | { ok: false; problem: 'unsaved' }
@@ -24,7 +34,7 @@ export type NoteAiStop = NoteAiFailure | { ok: false; problem: 'unsaved' }
 const NO_BOOK = msg`Flashcards belong to a book. This works for notes started from a book’s page or a highlight.`
 
 /** The problems Ask has words for, said as Ask says them for the reader's provider. */
-const ASK_PROBLEMS = ['key_rejected', 'billing', 'busy', 'bad_format', 'unreachable', 'failed', 'invalid'] as const
+const ASK_PROBLEMS = ['key_rejected', 'billing', 'busy', 'unreachable', 'failed', 'invalid'] as const
 
 type NoteOwnProblem = Exclude<NoteAiStop['problem'], (typeof ASK_PROBLEMS)[number] | 'no_key' | 'rate'>
 
@@ -32,6 +42,7 @@ type NoteOwnProblem = Exclude<NoteAiStop['problem'], (typeof ASK_PROBLEMS)[numbe
 export const NOTE_TEXT: Record<NoteOwnProblem, MessageDescriptor> = {
   unsaved: msg`This note couldn’t be saved, so its pages can’t be read yet. Reload the note and try again.`,
   no_vision: msg`Your model didn’t read the page. If you use your own endpoint, choose a model that reads images.`,
+  bad_format: msg`The answer didn’t come back in a form Folio can read. Try again.`,
   unread: msg`A page changed while it was being read. Try again.`,
   empty: msg`There’s no handwriting on this note to read yet.`,
   no_book: NO_BOOK,
@@ -72,38 +83,9 @@ export function NoteAiProblemText({ stop, provider }: { stop: NoteAiStop; provid
 
 /** What the dialog says is sent, and to whom: the reader's provider on their key, or their own endpoint. */
 const SENT_TEXT: Record<AiProvider, MessageDescriptor> = {
-  anthropic: msg`Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note.`,
-  openai: msg`Folio draws each page as an image and sends it to OpenAI on your key. The text that comes back is kept with the note.`,
-  compatible: msg`Folio draws each page as an image and sends it to your own endpoint. The text that comes back is kept with the note.`,
-}
-
-/** Copies text, saying in a status line whether it worked. */
-export function CopyButton({ text, testId, statusTestId }: { text: string; testId: string; statusTestId: string }) {
-  const { t } = useLingui()
-  const [said, setSaid] = useState<MessageDescriptor | null>(null)
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text)
-      setSaid(msg`Copied`)
-    } catch {
-      setSaid(msg`Couldn’t copy. Select the text and copy it instead.`)
-    }
-  }
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <button
-        type="button"
-        onClick={() => void copy()}
-        className="inline-flex h-9 items-center rounded-full border border-line px-3.5 text-[13.5px] font-medium transition hover:border-accent/60"
-        data-testid={testId}
-      >
-        {t`Copy`}
-      </button>
-      <p role="status" className="text-[13px] text-muted" data-testid={statusTestId}>
-        {said && t(said)}
-      </p>
-    </div>
-  )
+  anthropic: msg`Folio draws each page as an image and sends it to Anthropic on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.`,
+  openai: msg`Folio draws each page as an image and sends it to OpenAI on your key. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.`,
+  compatible: msg`Folio draws each page as an image and sends it to your own endpoint. The text that comes back is kept with the note. A question goes there too, with your earlier ones and the text of the pages.`,
 }
 
 /** The cards a note's text gave, each saved to the note's book at its place, one at a time or all together. */
@@ -159,17 +141,19 @@ function NoteCards({ value }: { value: NoteCardsValue }) {
   )
 }
 
-type Task = 'read' | 'summary' | 'cards'
+type Task = 'read' | 'summary' | 'cards' | 'ask'
 
 const WORKING: Record<Exclude<Task, 'read'>, MessageDescriptor> = {
   summary: msg`Writing the summary…`,
   cards: msg`Making flashcards…`,
+  ask: msg`Writing the answer…`,
 }
 
 /**
  * The note's AI button and its dialog, on the note's own page once it is stored. Read the handwriting saves the note
- * first, then reads each inked page without current text, one request at a time, with Stop between them; Summarise and
- * Make flashcards read the pages that need it first. Nothing is sent until the reader presses one of them.
+ * first, then reads each inked page without current text, one request at a time, with Stop between them; Summarise, Make
+ * flashcards and a question read the pages that need it first. Nothing is sent until the reader presses one of them.
+ * Questions and their answers stay while the note is open, through closing the dialog, and are gone after.
  */
 export function NoteAi({
   noteId,
@@ -179,6 +163,7 @@ export function NoteAi({
   link,
   whenSaved,
   onText,
+  onShowPage,
 }: {
   noteId: string
   /** Whose model the reader's Ask choice is, which reads the pages. */
@@ -190,6 +175,8 @@ export function NoteAi({
   whenSaved: () => Promise<boolean>
   /** A page's new text, with the strokes the page had when it was sent. */
   onText: (text: PageText, strokes: readonly Stroke[]) => void
+  /** Brings a page an answer came from into view, once the dialog is closed. */
+  onShowPage: (pageId: string) => void
 }) {
   const { t } = useLingui()
   const titleId = useId()
@@ -201,6 +188,8 @@ export function NoteAi({
   const [done, setDone] = useState(false)
   const [summary, setSummary] = useState<string | null>(null)
   const [cards, setCards] = useState<NoteCardsValue | null>(null)
+  const [question, setQuestion] = useState('')
+  const [answered, setAnswered] = useState<readonly AnsweredQuestion[]>([])
   const controller = useRef<AbortController | null>(null)
   /** The latest pages and texts, read when each request starts rather than when the button was pressed. */
   const pagesRef = useRef(pages)
@@ -226,9 +215,23 @@ export function NoteAi({
     })
   }
 
-  /** The summary or cards, once every page is read; null when they came, or the reader stopped them. */
+  /** Asks the question in the box, after the last answers, and empties the box for the next unless it changed since. */
+  const answer = async (signal: AbortSignal): Promise<NoteAiStop | null> => {
+    const turns = answered.slice(-NOTE_TURNS_MAX).map((turn) => ({ question: turn.question, answer: turn.answer }))
+    const asked = { question: question.trim(), turns }
+    const askedOf = pagesRef.current
+    const result = await askNote(noteId, asked, signal)
+    if (!result.ok) return result.problem === 'stopped' ? null : result
+    const pageIds = result.value.pages.flatMap((number) => askedOf[number - 1]?.id ?? [])
+    setAnswered((before) => [...before, { question: asked.question, answer: result.value.answer, pageIds }])
+    setQuestion((now) => (now === question ? '' : now))
+    return null
+  }
+
+  /** The summary, cards or answer, once every page is read; null when it came, or the reader stopped it. */
   const finish = async (chosen: Exclude<Task, 'read'>, signal: AbortSignal): Promise<NoteAiStop | null> => {
     setProgress(null)
+    if (chosen === 'ask') return answer(signal)
     if (chosen === 'summary') {
       const result = await summariseNote(noteId, signal)
       if (result.ok) setSummary(result.value.summary)
@@ -283,6 +286,11 @@ export function NoteAi({
   }
 
   const busy = task !== null
+  const showAnswerPage = (pageId: string) => {
+    close()
+    onShowPage(pageId)
+  }
+
   /** The page being read, from 1, and how many are to be read. */
   const reading = (progress?.done ?? 0) + 1
   const total = progress?.total ?? 0
@@ -332,6 +340,7 @@ export function NoteAi({
             </p>
           )}
         </div>
+        <AskForm question={question} busy={busy} onQuestion={setQuestion} onAsk={() => void start('ask')} />
         {busy && (
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <p role="status" className="text-[14px]" data-testid="note-ai-progress">
@@ -376,6 +385,7 @@ export function NoteAi({
           </section>
         )}
         {cards && <NoteCards value={cards} />}
+        <Answers answered={answered} pages={pages} onShowPage={showAnswerPage} />
         <div className="mt-6">
           <Button type="button" variant="secondary" onClick={close} data-testid="note-ai-close">
             {t`Close`}

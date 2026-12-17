@@ -168,12 +168,13 @@ export function wantedReads(question: unknown): string[][] {
 }
 
 /** The kinds of note request, an article's summary and a quiz answer's mark, told apart by the system prompt each sends. */
-export type NoteKind = 'read' | 'summary' | 'cards' | 'article' | 'mark'
+export type NoteKind = 'read' | 'summary' | 'cards' | 'ask' | 'article' | 'mark'
 
 /** The name of the schema each kind of note request answers to; a note's summary is plain text. */
 export const NOTE_SCHEMAS: Record<Exclude<NoteKind, 'summary'>, string> = {
   read: 'page_text',
   cards: 'note_cards',
+  ask: 'note_answer',
   article: 'article_summary',
   mark: 'answer_mark',
 }
@@ -184,6 +185,7 @@ export function noteKind(system: unknown): NoteKind | null {
   if (text.startsWith('You read handwritten notes')) return 'read'
   if (text.startsWith('You summarise a reader’s handwritten note')) return 'summary'
   if (text.startsWith('You make flashcards from a reader’s handwritten note')) return 'cards'
+  if (text.startsWith('You answer a reader’s questions about their handwritten note')) return 'ask'
   if (text.startsWith('You summarise an article')) return 'article'
   if (text.startsWith('You mark a reader’s written answer')) return 'mark'
   return null
@@ -216,8 +218,25 @@ function articleAnswer(text: string): string {
   })
 }
 
-/** A marker that makes the stubs answer a note's flashcards with text that isn't JSON when a page holds it. */
+/** A marker that makes the stubs answer a note's flashcards or a question with text that isn't JSON when a page holds it. */
 export const NOTE_JUNK = '[note:junk]'
+
+/** A marker that makes the stubs answer a note's question at more length than an answer keeps when the question holds it. */
+export const NOTE_LONG_ANSWER = '[note:long]'
+
+/**
+ * The stubs' answer to a question about a note: it repeats the question and counts the earlier turns, after a <think>
+ * block. It names every page sent, the last first and twice, and a page 99 that no note has.
+ */
+function questionAnswer(text: string): string {
+  if (text.includes(NOTE_JUNK)) return 'The note says so.'
+  const pages = [...text.matchAll(/<page n="(\d+)">/g)].map((match) => Number(match[1])).reverse()
+  const turns = text.match(/<turn>/g)?.length ?? 0
+  const question = unescaped(/<question>\n([^<]*)\n<\/question>\s*$/.exec(text)?.[1] ?? '')
+  const long = question.includes(NOTE_LONG_ANSWER) ? '😀'.repeat(9_000) : ''
+  const answer = `Stub answer to “${question}” after ${turns} turns.${long}`
+  return `<think>Let me look at {the pages}.</think>${JSON.stringify({ answer, pages: [...pages, pages[0], 99] })}`
+}
 
 /** A page of handwriting longer than a page's text may be: 200 lines of 36 characters and a line break. */
 export const NOTE_LONG_TEXT = Array.from(
@@ -233,6 +252,7 @@ export const NOTE_LONG_TEXT = Array.from(
 export function noteAnswer(kind: NoteKind, { image, text }: { image: boolean; text: string }): string {
   if (kind === 'read') return JSON.stringify({ seen: image, text: image ? 'Stub handwriting' : '' })
   if (kind === 'summary') return `Stub summary of ${text.match(/<page n="/g)?.length ?? 0} pages.\n\n- Stub point`
+  if (kind === 'ask') return questionAnswer(text)
   if (kind === 'article') return articleAnswer(text)
   if (kind === 'mark') return markAnswer(text)
   if (text.includes(NOTE_JUNK)) return 'Here are some cards: what is supply? what is demand?'

@@ -231,6 +231,62 @@ describe('POST /account/notes/<id>/ai', () => {
     expect((await audits(user.id)).map((a) => a.detail.action)).toEqual(['read', 'read', 'summary'])
   })
 
+  it('answers a question from the pages’ text, by their numbers in the note, auditing the use without the question', async () => {
+    const { user, cookie } = await reader()
+    const made = await note(cookie, [inked(1), EMPTY_PAGE, inked(3)])
+    const [first = '', , third = ''] = made.pageIds
+    const question = { action: 'ask', question: 'Why does it rise?', turns: [] as unknown[] }
+    expect(await json(await ask(made.id, cookie, question))).toEqual([
+      409,
+      { error: 'unread', pageIds: [first, third] },
+    ])
+    for (const pageId of [first, third]) await ask(made.id, cookie, { action: 'read', pageId }, capturing().fetch)
+    const { sent, fetch } = capturing()
+    expect(await json(await ask(made.id, cookie, question, fetch))).toEqual([
+      200,
+      {
+        action: 'ask',
+        answer: 'Stub answer to “Why does it rise?” after 0 turns.',
+        pages: [1, 3],
+        model: 'claude-opus-5-5',
+      },
+    ])
+    expect(sent).toHaveLength(1)
+    const turns = [{ question: 'Earlier?', answer: 'Yes.' }]
+    expect(await json(await ask(made.id, cookie, { ...question, turns }, fetch))).toMatchObject([
+      200,
+      { answer: 'Stub answer to “Why does it rise?” after 1 turns.' },
+    ])
+    const uses = (await audits(user.id)).map((audit) => audit.detail)
+    expect(uses.at(-1)).toEqual({
+      note: made.id,
+      action: 'ask',
+      model: 'claude-opus-5-5',
+      inputTokens: 1_600,
+      outputTokens: 20,
+    })
+    expect(JSON.stringify(uses)).not.toContain('rise')
+  })
+
+  it('refuses a question about someone else’s note, one with no ink, or one past the hour’s limit', async () => {
+    const owner = await reader()
+    const stranger = await reader()
+    const question = { action: 'ask', question: 'Why?', turns: [] }
+    const made = await note(owner.cookie, [inked(1)])
+    expect(await json(await ask(made.id, stranger.cookie, question))).toEqual([404, { error: 'not_found' }])
+    const empty = await note(owner.cookie, [EMPTY_PAGE])
+    expect(await json(await ask(empty.id, owner.cookie, question))).toEqual([400, { error: 'empty' }])
+    const correct = { action: 'correct', pageId: made.pageIds[0], text: 'Mine', basedOn: null, revision: made.revision }
+    await ask(made.id, owner.cookie, correct)
+    await spend(db(), owner.user.id, 'note-ai', NOTE_AI_LIMIT.max)
+    const { sent, fetch } = capturing()
+    expect(await json(await ask(made.id, owner.cookie, question, fetch))).toEqual([
+      429,
+      { error: 'rate', retryAt: expect.any(String) },
+    ])
+    expect(sent).toHaveLength(0)
+  })
+
   it('refuses a summary of a note with no ink', async () => {
     const { cookie } = await reader()
     const made = await note(cookie, [EMPTY_PAGE])

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import {
+  askNote,
   correctPageText,
   dropOwnText,
   noteCards,
@@ -109,6 +110,28 @@ describe('summariseNote', () => {
   it('answers failed for a summary that isn’t text', async () => {
     fetchSpy.mockResolvedValueOnce(json(200, { action: 'summary', summary: 4, model: 'm' }))
     expect(await summariseNote(ID, signal())).toEqual({ ok: false, problem: 'failed' })
+  })
+})
+
+describe('askNote', () => {
+  const answer = { action: 'ask', answer: 'Because.', pages: [1, 3], model: 'm' }
+  const turns = [{ question: 'Who?', answer: 'Keynes.' }]
+
+  it('posts the question with the turns before it, and answers with the pages used', async () => {
+    fetchSpy.mockResolvedValueOnce(json(200, answer))
+    const { action: _, ...value } = answer
+    expect(await askNote(ID, { question: 'Why?', turns }, signal())).toEqual({ ok: true, value })
+    expect(sent().body).toEqual({ action: 'ask', question: 'Why?', turns })
+  })
+
+  it.each([
+    ['no answer', { ...answer, answer: null }],
+    ['pages that aren’t numbers', { ...answer, pages: ['1'] }],
+    ['no pages', { ...answer, pages: undefined }],
+    ['no model', { ...answer, model: 3 }],
+  ])('answers failed for %s', async (_, body) => {
+    fetchSpy.mockResolvedValueOnce(json(200, body))
+    expect(await askNote(ID, { question: 'Why?', turns }, signal())).toEqual({ ok: false, problem: 'failed' })
   })
 })
 
