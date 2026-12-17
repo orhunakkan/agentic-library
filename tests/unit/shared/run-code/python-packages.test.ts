@@ -15,7 +15,23 @@ import {
 const LOCK_FILE = join(import.meta.dirname, '../../../../node_modules/pyodide/pyodide-lock.json')
 const installedLock = (): unknown => JSON.parse(readFileSync(LOCK_FILE, 'utf8'))
 
-const CLOSURE = ['mpmath', 'numpy', 'pandas', 'python-dateutil', 'pytz', 'six', 'sympy']
+const CLOSURE = [
+  'contourpy',
+  'cycler',
+  'fonttools',
+  'kiwisolver',
+  'matplotlib',
+  'mpmath',
+  'numpy',
+  'packaging',
+  'pandas',
+  'pillow',
+  'pyparsing',
+  'python-dateutil',
+  'pytz',
+  'six',
+  'sympy',
+]
 
 describe('parseLock and lockEntry', () => {
   it('read the lock that ships with the pyodide package', () => {
@@ -71,7 +87,7 @@ describe('parseLock and lockEntry', () => {
 })
 
 describe('packageClosure', () => {
-  it('is numpy, pandas and sympy with every package they depend on, sorted', () => {
+  it('is numpy, pandas, sympy and matplotlib with every package they depend on, sorted', () => {
     expect(packageClosure(parseLock(installedLock()), PYTHON_PACKAGES)).toEqual(CLOSURE)
   })
 
@@ -83,9 +99,17 @@ describe('packageClosure', () => {
   it('gives each package’s checked entry, sorted', () => {
     const entries = closureEntries(parseLock(installedLock()), PYTHON_PACKAGES)
     expect(entries.map((entry) => `${entry.name} ${entry.version}`)).toEqual([
+      'contourpy 1.3.3',
+      'cycler 0.12.1',
+      'fonttools 4.62.1',
+      'kiwisolver 1.5.0',
+      'matplotlib 3.10.8',
       'mpmath 1.4.1',
       'numpy 2.4.6',
+      'packaging 26.1',
       'pandas 3.0.2',
+      'Pillow 12.2.0',
+      'pyparsing 3.3.2',
       'python-dateutil 2.9.0.post0',
       'pytz 2026.1.post1',
       'six 1.17.0',
@@ -105,12 +129,14 @@ describe('trimLock', () => {
 })
 
 describe('PYTHON_IMPORTS', () => {
-  it('maps every import name the lock gives the closure to its package, and nothing else', () => {
+  it('maps every import name the lock gives the closure to its package’s name, and nothing else', () => {
     const lock = parseLock(installedLock())
     const expected = Object.fromEntries(
-      CLOSURE.flatMap((key) => lockEntry(lock, key).imports.map((module) => [module, key])),
+      closureEntries(lock, PYTHON_PACKAGES).flatMap((entry) => entry.imports.map((module) => [module, entry.name])),
     )
     expect(PYTHON_IMPORTS).toEqual(expected)
     expect(PYTHON_IMPORTS.dateutil).toBe('python-dateutil')
+    /** Pyodide's `loadedPackages`, where the worker looks for it, has the name and not the lock's key, `pillow`. */
+    expect(PYTHON_IMPORTS.PIL).toBe('Pillow')
   })
 })

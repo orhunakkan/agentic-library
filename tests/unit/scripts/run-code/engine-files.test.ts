@@ -46,9 +46,17 @@ describe('copyEngineFiles', () => {
 
     const lock = JSON.parse(readFileSync(join(dir, 'run-code', ENGINES.python.dir, 'pyodide-lock.json'), 'utf8'))
     expect(Object.keys(lock.packages).sort()).toEqual([
+      'contourpy',
+      'cycler',
+      'fonttools',
+      'kiwisolver',
+      'matplotlib',
       'mpmath',
       'numpy',
+      'packaging',
       'pandas',
+      'pillow',
+      'pyparsing',
       'python-dateutil',
       'pytz',
       'six',

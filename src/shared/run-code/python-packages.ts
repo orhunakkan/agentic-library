@@ -5,18 +5,29 @@ import { isObject } from '../lib/json-shape.ts'
  * from Pyodide's CDN, checks each against the SHA-256 in the `pyodide-lock.json` that ships with the npm package, and
  * serves them from `/run-code/`, so code running in a book never reaches another site.
  */
-export const PYTHON_PACKAGES = ['numpy', 'pandas', 'sympy'] as const
+export const PYTHON_PACKAGES = ['numpy', 'pandas', 'sympy', 'matplotlib'] as const
 
 /**
  * Each import name of the packages above and their dependencies, to the package that provides it, written out so the
- * page needn't load the lock. `tests/unit/shared/run-code/python-packages.test.ts` checks it against the lock.
+ * page needn't load the lock. A package is named as Pyodide's `loadedPackages` names it, by its entry's `name`, which
+ * for `Pillow` isn't the lock's key. `tests/unit/shared/run-code/python-packages.test.ts` checks it against the lock.
  */
 export const PYTHON_IMPORTS: Readonly<Record<string, string>> = {
+  PIL: 'Pillow',
+  contourpy: 'contourpy',
+  cycler: 'cycler',
   dateutil: 'python-dateutil',
+  fontTools: 'fonttools',
   isympy: 'sympy',
+  kiwisolver: 'kiwisolver',
+  matplotlib: 'matplotlib',
+  mpl_toolkits: 'matplotlib',
   mpmath: 'mpmath',
   numpy: 'numpy',
+  packaging: 'packaging',
   pandas: 'pandas',
+  pylab: 'matplotlib',
+  pyparsing: 'pyparsing',
   pytz: 'pytz',
   six: 'six',
   sympy: 'sympy',

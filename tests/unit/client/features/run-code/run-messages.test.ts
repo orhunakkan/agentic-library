@@ -160,7 +160,7 @@ describe('hintFor', () => {
   it('explains Python’s missing modules, input() and the network', () => {
     const missing = hintFor('python', "ModuleNotFoundError: No module named 'scipy'")
     expect(missing && said(missing)).toBe(
-      'Folio runs Python with its standard library, numpy, pandas and sympy. This module isn’t one of them.',
+      'Folio runs Python with its standard library, numpy, pandas, sympy and matplotlib. This module isn’t one of them.',
     )
     expect(hintFor('python', "RuntimeError: input() isn't available here")).toBe(HINTS.input)
     expect(hintFor('python', 'JsException: TypeError: Failed to fetch')).toBe(HINTS.network)
@@ -255,7 +255,7 @@ describe('in the pseudo-locale', () => {
       COLUMNS_CUT(1),
     ]
     const names = ['JavaScript', 'TypeScript', 'Python', 'SQL', 'SQLite', 'Ctrl', 'Enter', 'Folio', 'Node', 'js', 'MB']
-    const packages = ['numpy', 'pandas', 'sympy']
+    const packages = ['numpy', 'pandas', 'sympy', 'matplotlib']
     /** Intl has no data for the pseudo-locale, so it joins a list of packages with English "and". */
     const intl = ['and']
     expect(
