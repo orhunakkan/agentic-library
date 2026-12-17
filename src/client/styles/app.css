@@ -721,6 +721,13 @@
   hyphens: var(--reader-hyphens);
   overflow-wrap: break-word;
 }
+/**
+ * The text waits, for 400ms at most, for the reader's own font (own-font.ts), so its lines don't jump. Its parts are
+ * hidden and not the article, as a hidden article couldn't take the focus the reader gives it.
+ */
+[data-own-font="loading"] .prose-reader > * {
+  visibility: hidden;
+}
 /** Emphasis, headings and a table's headings stand out from the text by as much at every weight the reader picks. */
 .prose-reader :is(strong, b) {
   font-weight: min(900, calc(var(--reader-weight) + 300));

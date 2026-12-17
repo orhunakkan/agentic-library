@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { OWN_FONT_CACHE, OWN_FONT_KEY } from '~/client/features/reader/own-font'
 import {
   CUSTOM_TOKENS_KEY,
   DEFAULT_PREFS,
@@ -10,6 +11,8 @@ import {
 } from '~/client/features/reader/prefs'
 import { BOOT_SCRIPT } from '~/client/lib/boot-script'
 import { READER_FONTS, READER_THEMES } from '~/shared/sync/sync'
+import { FakeCacheStorage } from '../../../fixtures/cache-storage'
+import { FakeFontFace, facesIn, fontBytes, STATIC_FONT, UNUSABLE, VARIABLE_FONT } from '../../../fixtures/font-files'
 
 function run(options: {
   local?: Record<string, string>
@@ -18,6 +21,9 @@ function run(options: {
   moreContrast?: boolean
   slowScreen?: boolean
   search?: string
+  path?: string
+  /** The browser's Cache Storage; none, as on plain http, when left out. */
+  caches?: CacheStorage
 }) {
   /** Answers each media query the script asks as the options say, and no to any other. */
   const media: Record<string, boolean> = {
@@ -31,6 +37,9 @@ function run(options: {
   const el = {
     setAttribute: (k: string, v: string) => {
       attrs[k] = v
+    },
+    removeAttribute: (k: string) => {
+      delete attrs[k]
     },
     classList: {
       add: (c: string) => classes.add(c),
@@ -46,7 +55,8 @@ function run(options: {
   })
   const local = store(options.local)
   const listeners: Record<string, (event: unknown) => void> = {}
-  const win: { __folioInstallPrompt?: unknown } = {}
+  const win: { __folioInstallPrompt?: unknown; __folioOwnFont?: Promise<'ready' | 'missing'> } = {}
+  const fonts = new Set<FakeFontFace>()
   new Function(
     'document',
     'localStorage',
@@ -55,19 +65,23 @@ function run(options: {
     'location',
     'addEventListener',
     'window',
+    'caches',
+    'FontFace',
     BOOT_SCRIPT,
   )(
-    { documentElement: el },
+    { documentElement: el, fonts },
     local,
     store(options.session),
     (query: string) => ({ matches: media[query] ?? false }),
-    { search: options.search ?? '' },
+    { search: options.search ?? '', pathname: options.path ?? '/' },
     (type: string, listener: (event: unknown) => void) => {
       listeners[type] = listener
     },
     win,
+    options.caches,
+    FakeFontFace,
   )
-  return { attrs, vars, classes, local, listeners, win }
+  return { attrs, vars, classes, local, listeners, win, fonts }
 }
 
 describe('BOOT_SCRIPT', () => {
@@ -121,27 +135,148 @@ describe('BOOT_SCRIPT', () => {
       for (const font of READER_FONTS)
         for (const { value: weight } of WEIGHT_OPTIONS) {
           const prefs = { ...DEFAULT_PREFS, font, weight }
-          expect(varsFor(prefs), `${font} ${weight}`).toEqual(textVariables(prefs))
+          expect(varsFor(prefs), `${font} ${weight}`).toEqual(textVariables(prefs, null))
         }
       for (const { value } of SPACING_OPTIONS)
         for (const key of ['letterSpacing', 'wordSpacing'] as const) {
           const prefs = { ...DEFAULT_PREFS, [key]: value }
-          expect(varsFor(prefs), `${key} ${value}`).toEqual(textVariables(prefs))
+          expect(varsFor(prefs), `${key} ${value}`).toEqual(textVariables(prefs, null))
         }
       for (const { value: margins } of MARGIN_OPTIONS) {
         const prefs = { ...DEFAULT_PREFS, margins }
-        expect(varsFor(prefs), margins).toEqual(textVariables(prefs))
+        expect(varsFor(prefs), margins).toEqual(textVariables(prefs, null))
       }
     })
 
     it('are at their defaults with nothing saved, and for a name the script doesn’t know', () => {
       const strange = { weight: 'toString', letterSpacing: 'constructor', wordSpacing: 7, margins: null }
       for (const vars of [run({}).vars, varsFor({}), varsFor(strange)]) {
-        expect(vars).toEqual(textVariables(DEFAULT_PREFS))
+        expect(vars).toEqual(textVariables(DEFAULT_PREFS, null))
         expect(vars['--reader-weight']).toBe('400')
         expect(vars['--reader-letter-spacing']).toBe('0em')
         expect(vars['--reader-word-spacing']).toBe('0em')
         expect(vars['--reader-margin']).toBe('1')
+      }
+    })
+  })
+
+  describe('the reader’s own font', () => {
+    const FONT = { name: 'My Font', variable: false, italic: null }
+    const storedIn = (prefs: object, font: unknown) => ({
+      'reader-prefs': JSON.stringify(prefs),
+      [OWN_FONT_KEY]: typeof font === 'string' ? font : JSON.stringify(font),
+    })
+    /** A cache holding the files given, by slot. */
+    async function holding(files: Partial<Record<'regular' | 'italic', Uint8Array<ArrayBuffer>>>) {
+      const caches = new FakeCacheStorage()
+      const cache = await caches.open(OWN_FONT_CACHE)
+      for (const [slot, bytes] of Object.entries(files)) await cache.put(`/reader-font/${slot}`, new Response(bytes))
+      return caches.api
+    }
+    const READING = '/read/essays/history'
+    const hidden = (attrs: Record<string, string>) => attrs['data-own-font']
+    const REGULAR = { family: '"Folio Own"', weight: '400', style: 'normal', body: 1 }
+
+    it('sets the font and weight as the reader sets them, at every weight over every font', () => {
+      for (const variable of [true, false])
+        for (const font of READER_FONTS)
+          for (const { value: weight } of WEIGHT_OPTIONS) {
+            const prefs = { ...DEFAULT_PREFS, ownFont: true, font, weight }
+            const { vars } = run({ local: storedIn(prefs, { ...FONT, variable }) })
+            expect(vars, `${variable} ${font} ${weight}`).toEqual(textVariables(prefs, { variable }))
+          }
+    })
+
+    it('counts as off with no font remembered, as the reader says', () => {
+      for (const font of ['null', '{oops', '[]', '{"name":"A"}', '{"name":1,"variable":true}']) {
+        const prefs = { ...DEFAULT_PREFS, ownFont: true }
+        const { vars, attrs, win } = run({ local: storedIn(prefs, font), path: READING })
+        expect(vars, font).toEqual(textVariables(prefs, null))
+        expect(hidden(attrs)).toBeUndefined()
+        expect(win.__folioOwnFont).toBeUndefined()
+      }
+    })
+
+    it('hides the text and adds the saved files, each as variable as it is, then shows it', async () => {
+      const caches = await holding({ regular: fontBytes(STATIC_FONT, 1), italic: fontBytes(VARIABLE_FONT, 2) })
+      const font = { ...FONT, italic: { name: 'Italic', variable: true } }
+      const { attrs, win, fonts } = run({ local: storedIn({ ownFont: true }, font), path: READING, caches })
+      expect(hidden(attrs)).toBe('loading')
+      expect(await win.__folioOwnFont).toBe('ready')
+      expect(facesIn(fonts)).toEqual([REGULAR, { family: '"Folio Own"', weight: '1 1000', style: 'italic', body: 2 }])
+      expect(hidden(attrs)).toBeUndefined()
+    })
+
+    it('loads nothing when the font is off, or away from a book', async () => {
+      const caches = await holding({ regular: fontBytes(STATIC_FONT, 1) })
+      for (const [prefs, path] of [
+        [{ ownFont: false }, READING],
+        [{ ownFont: 'true' }, READING],
+        [{ ownFont: true }, '/library'],
+        [{ ownFont: true }, '/reading-stats'],
+      ] as const) {
+        const { attrs, win } = run({ local: storedIn(prefs, FONT), path, caches })
+        expect(hidden(attrs), path).toBeUndefined()
+        expect(win.__folioOwnFont, path).toBeUndefined()
+      }
+    })
+
+    it('shows the text when the file is gone, or no longer loads', async () => {
+      for (const caches of [
+        new FakeCacheStorage().api,
+        await holding({ regular: fontBytes(STATIC_FONT, UNUSABLE) }),
+        await holding({ italic: fontBytes(STATIC_FONT, 2) }),
+      ]) {
+        const font = { ...FONT, italic: { name: 'Italic', variable: false } }
+        const { attrs, win, fonts } = run({ local: storedIn({ ownFont: true }, font), path: READING, caches })
+        expect(await win.__folioOwnFont).toBe('missing')
+        expect(hidden(attrs)).toBeUndefined()
+        expect(fonts.size).toBe(0)
+      }
+    })
+
+    it('goes without an italic that is gone', async () => {
+      const caches = await holding({ regular: fontBytes(STATIC_FONT, 1) })
+      const font = { ...FONT, italic: { name: 'Italic', variable: false } }
+      const { win, fonts } = run({ local: storedIn({ ownFont: true }, font), path: READING, caches })
+      expect(await win.__folioOwnFont).toBe('ready')
+      expect(facesIn(fonts)).toEqual([REGULAR])
+    })
+
+    it('shows the text after 400ms when the file is slow, and still adds the font when it comes', async () => {
+      vi.useFakeTimers()
+      try {
+        const slow = new FakeCacheStorage()
+        let find: (response: Response) => void = () => {}
+        vi.spyOn(slow, 'match').mockImplementation(
+          () =>
+            new Promise((resolve) => {
+              find = resolve
+            }),
+        )
+        const { attrs, win, fonts } = run({ local: storedIn({ ownFont: true }, FONT), path: READING, caches: slow.api })
+        vi.advanceTimersByTime(399)
+        expect(hidden(attrs)).toBe('loading')
+        vi.advanceTimersByTime(1)
+        expect(hidden(attrs)).toBeUndefined()
+        find(new Response(fontBytes(STATIC_FONT, 1)))
+        expect(await win.__folioOwnFont).toBe('ready')
+        expect(facesIn(fonts)).toEqual([REGULAR])
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('never hides the text without Cache Storage, or when the browser refuses it', () => {
+      const refusing = new FakeCacheStorage()
+      vi.spyOn(refusing, 'match').mockImplementation(() => {
+        throw new DOMException('refused', 'SecurityError')
+      })
+      for (const caches of [undefined, refusing.api]) {
+        const { attrs, win, vars } = run({ local: storedIn({ ownFont: true }, FONT), path: READING, caches })
+        expect(hidden(attrs)).toBeUndefined()
+        expect(win.__folioOwnFont).toBeUndefined()
+        expect(vars['--reader-hyphens'], 'the rest of the script ran').toBe('auto')
       }
     })
   })

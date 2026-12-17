@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { SiteMotion } from '~/client/components/SiteMotion'
 import type * as BrowserReadAloud from '~/client/features/read-aloud/browser-read-aloud'
+import type * as OwnFontModule from '~/client/features/reader/own-font'
+import type { OwnFontStore } from '~/client/features/reader/own-font'
 import { DEFAULT_PREFS, PREFS_AT_KEY, PREFS_KEY, type ReaderPrefs } from '~/client/features/reader/prefs'
 import { Reader } from '~/client/features/reader/Reader'
 import { SPREAD_GAP, spreadScrollLeft } from '~/client/features/reader/spread'
@@ -16,6 +18,7 @@ import type { NoteLinkView } from '~/shared/notes/contract'
 import { metaFor } from '../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
+import { fontFile, testOwnFont } from '../../../../support/client/own-font'
 import { selectPhrase } from '../../../../support/client/page-text'
 import { withPlayer } from '../../../../support/client/player'
 import { deviceVoice, type FakeSpeech, fakeSpeech } from '../../../../support/client/read-aloud'
@@ -48,6 +51,22 @@ vi.mock('~/client/features/read-aloud/browser-read-aloud', async (importOriginal
       return (...args: Parameters<typeof browser>) => speech.current?.parts ?? browser(...args)
     },
   }
+})
+
+/** The reader's own font, which each test gives a cache of its own (testOwnFont). */
+const own = vi.hoisted(() => ({
+  store: (): OwnFontStore => {
+    throw new Error('No font store yet')
+  },
+}))
+vi.mock('~/client/features/reader/own-font', async (importOriginal) => ({
+  ...(await importOriginal<typeof OwnFontModule>()),
+  ownFont: () => own.store(),
+}))
+let fontOnDevice: ReturnType<typeof testOwnFont>
+beforeEach(() => {
+  fontOnDevice = testOwnFont()
+  own.store = () => fontOnDevice.store()
 })
 
 const WIDE = { width: 1920, height: 1080 }
@@ -750,6 +769,43 @@ describe('Reader in two columns, when the type changes', () => {
       expect(aligned(shownIndex())).toBe(true)
     },
   )
+
+  it('shows the spread with the words read once a font of the reader’s own arrives late', async () => {
+    await fontOnDevice.store().save('regular', await fontFile('static', 'Mine.woff'))
+    fontOnDevice.reload()
+    let find: () => void = () => {}
+    const held = new Promise<void>((resolve) => {
+      find = resolve
+    })
+    const match = fontOnDevice.caches.match.bind(fontOnDevice.caches)
+    vi.spyOn(fontOnDevice.caches, 'match').mockImplementation(async (...args) => {
+      await held
+      return match(...args)
+    })
+    savePrefs({ spread: true, fontSize: 23, ownFont: true })
+    await mountReader({ content: longParagraph })
+    await expect.element(spreadFlow).toBeInTheDocument()
+    /** The text is hidden for a moment first, in case the font comes in time. */
+    await vi.waitFor(() => expect(getComputedStyle(flowElement()).visibility).toBe('visible'))
+    const root = document.querySelector<HTMLElement>('#reader-content [data-highlight-root]')
+    if (!root) throw new Error('No page text')
+    root.style.height = '60000px'
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    for (let i = 1; i <= FAR; i++) {
+      await userEvent.keyboard('{ArrowRight}')
+      await vi.waitFor(() => expect(shownIndex()).toBe(i))
+    }
+    const { node, offset } = textAtSpreadStart()
+    const word = /word-\d+/.exec(node.data.slice(offset))?.[0]
+    if (!word) throw new Error('No word at the spread’s start')
+    const width = wordBox(word).width
+
+    find()
+
+    await vi.waitFor(() => expect(wordBox(word).width).not.toBe(width))
+    await vi.waitFor(() => expect(wordShown(word)).toBe(true))
+    expect(shownIndex()).not.toBe(FAR)
+  })
 
   it('keeps a highlight on the same words', async () => {
     const id = '7a1c0000-0000-4000-8000-000000000200'

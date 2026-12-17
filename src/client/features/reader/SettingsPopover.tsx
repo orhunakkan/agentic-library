@@ -13,6 +13,13 @@ import { contrast, hexRgb, luminance } from '~/shared/lib/contrast'
 import { type CustomColors, MIN_CUSTOM_CONTRAST, parseCustomColors, sameCustomColors } from '~/shared/sync/sync'
 import { DEFAULT_CUSTOM } from './custom-theme'
 import {
+  canKeepFont,
+  type OwnFontProblem,
+  type OwnFontSlot,
+  type OwnFontView,
+  ownFont as ownFontStore,
+} from './own-font'
+import {
   FONT_FAMILIES,
   FONT_SIZES,
   FONT_OPTIONS as FONTS,
@@ -24,8 +31,11 @@ import {
   MARGIN_OPTIONS,
   MEASURE_NAMES,
   MEASURE_OPTIONS as MEASURES,
+  ownFontFamily,
+  ownFontInUse,
   PROGRESS_NAMES,
   PROGRESS_OPTIONS,
+  type ReaderFont,
   type ReaderPrefs,
   SPACING_NAMES,
   SPACING_OPTIONS,
@@ -46,6 +56,8 @@ interface Props {
   syncs: boolean
   /** Shows the switch for the recap offer, which only a signed-in reader gets. */
   offersRecap: boolean
+  /** The reader's own font as it stands on this page, from `useReaderPrefs`. */
+  ownFont: OwnFontView
   open: boolean
   onOpenChange: (open: boolean) => void
   onClosed?: () => void
@@ -67,6 +79,7 @@ export function SettingsPopover({
   showPanel,
   syncs,
   offersRecap,
+  ownFont,
   open,
   onOpenChange,
   onClosed,
@@ -80,7 +93,11 @@ export function SettingsPopover({
   const sizeIndex = FONT_SIZES.indexOf(prefs.fontSize as never)
   const { fontSize } = prefs
   const customColors = prefs.custom ?? DEFAULT_CUSTOM
-  const weights = weightChoices(prefs.font)
+  const inUse = ownFontInUse(prefs, ownFont.font)
+  const weights = weightChoices(prefs.font, inUse)
+  const fonts: { value: ReaderFont | typeof OWN; label: string }[] = ownFont.font
+    ? [...FONTS, { value: OWN, label: ownFont.font.name }]
+    : FONTS
   return (
     <Popover.Root
       open={open}
@@ -151,13 +168,17 @@ export function SettingsPopover({
               label={t`Font`}
               name="reader-font"
               testId="reader-settings-font"
-              options={FONTS}
-              value={prefs.font}
-              onChange={(font) => update({ font })}
+              options={fonts}
+              value={inUse ? OWN : prefs.font}
+              onChange={(font) => update(font === OWN ? { ownFont: true } : { font, ownFont: false })}
               columns={2}
+              footer={canKeepFont() && <OwnFontControls ownFont={ownFont} on={prefs.ownFont} update={update} />}
             >
               {(f) => (
-                <span className="text-center text-[14px] leading-tight" style={{ fontFamily: FONT_FAMILIES[f.value] }}>
+                <span
+                  className={cn('text-center text-[14px] leading-tight', f.value === OWN && '[overflow-wrap:anywhere]')}
+                  style={{ fontFamily: f.value === OWN ? ownFontFamily(prefs.font) : FONT_FAMILIES[f.value] }}
+                >
                   {f.label}
                 </span>
               )}
@@ -217,7 +238,7 @@ export function SettingsPopover({
               name="reader-weight"
               testId="reader-settings-weight"
               options={WEIGHT_OPTIONS.filter((option) => weights.includes(option.value))}
-              value={shownWeight(prefs.font, prefs.weight)}
+              value={shownWeight(prefs.font, prefs.weight, inUse)}
               onChange={(weight) => update({ weight })}
               columns={2}
             >
@@ -429,6 +450,7 @@ export function SettingsPopover({
               <p className="mt-5 border-t border-r-line pt-3 text-[13px] leading-snug text-r-muted">
                 <Trans>
                   Theme (with its custom colours), font, line spacing and page width follow you to your other devices.
+                  Your own font, text weight, spacing and margins stay on this device.
                 </Trans>
               </p>
             )}
@@ -436,6 +458,169 @@ export function SettingsPopover({
         </Popover.Positioner>
       </Popover.Portal>
     </Popover.Root>
+  )
+}
+
+/** The choice of the reader's own font, beside the built-in fonts' names. */
+const OWN = 'own'
+
+const FONT_FILES = '.ttf,.otf,.woff,.woff2'
+
+/** What each of the own font's controls is called in tests, and where the focus goes when one takes another's place. */
+const OWN_FONT_IDS = {
+  add: 'reader-settings-own-font-add',
+  replace: 'reader-settings-own-font-replace',
+  italic: 'reader-settings-own-font-italic',
+} as const
+
+/**
+ * Adds, replaces and removes the reader's own font and its italic. A control that did its work can leave the page, as
+ * "Add your own font" does, so the focus goes on to the one that took its place.
+ */
+function OwnFontControls({
+  ownFont: { font, state },
+  on,
+  update,
+}: {
+  ownFont: OwnFontView
+  on: boolean
+  update: (patch: Partial<ReaderPrefs>) => void
+}) {
+  const { t } = useLingui()
+  const [problem, setProblem] = useState<OwnFontProblem | null>(null)
+  const box = useRef<HTMLDivElement>(null)
+  const focusNext = useRef<string | null>(null)
+  const hintId = useId()
+  /** On the page for its tile, though another font is chosen. */
+  useEffect(() => {
+    void ownFontStore().load()
+  }, [])
+  useEffect(() => {
+    const next = focusNext.current && box.current?.querySelector<HTMLElement>(`[data-testid="${focusNext.current}"]`)
+    if (!next) return
+    focusNext.current = null
+    /** Unless the reader has moved on to another control meanwhile. */
+    if (document.activeElement?.contains(next)) next.focus()
+  })
+
+  const problems: Record<OwnFontProblem, string> = {
+    'too-large': t`That file is larger than 20 MB. Choose a smaller one.`,
+    collection: t`That file holds several fonts. Choose a single .ttf, .otf, .woff or .woff2 file.`,
+    'not-a-font': t`That file isn’t a font this browser can use. Choose a .ttf, .otf, .woff or .woff2 file.`,
+    'no-room': t`There isn’t enough room on this device. Remove some downloads and try again.`,
+    failed: t`The font couldn’t be saved. Try again.`,
+  }
+  const save = async (slot: OwnFontSlot, file: File) => {
+    setProblem(null)
+    focusNext.current = slot === 'italic' ? OWN_FONT_IDS.italic : OWN_FONT_IDS.replace
+    const result = await ownFontStore().save(slot, file)
+    if (result !== 'ok') {
+      focusNext.current = null
+      setProblem(result)
+    } else if (slot === 'regular') update({ ownFont: true })
+  }
+  const remove = async (slot: OwnFontSlot) => {
+    setProblem(null)
+    focusNext.current = slot === 'italic' ? OWN_FONT_IDS.italic : OWN_FONT_IDS.add
+    await ownFontStore().remove(slot)
+    if (slot === 'regular' && on) update({ ownFont: false })
+  }
+
+  return (
+    <div ref={box} className="mt-2 text-[13px]">
+      {font ? (
+        <>
+          {state === 'missing' && (
+            <p data-testid="reader-settings-own-font-missing" className="mb-2 leading-snug text-r-muted">
+              {t`Your font file is no longer on this device. Add it again.`}
+            </p>
+          )}
+          {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would need a legend shown, and the buttons say enough. */}
+          <div role="group" aria-label={t`Your own font`} className="flex flex-wrap gap-2">
+            <FontFileButton testId={OWN_FONT_IDS.replace} onChoose={(file) => void save('regular', file)}>
+              {t({ message: 'Replace', comment: 'Chooses another file for the reader’s own font' })}
+            </FontFileButton>
+            {state !== 'missing' &&
+              (font.italic ? (
+                <button
+                  type="button"
+                  data-testid={OWN_FONT_IDS.italic}
+                  onClick={() => void remove('italic')}
+                  className={fontButton}
+                >
+                  {t`Remove italic`}
+                </button>
+              ) : (
+                <FontFileButton testId={OWN_FONT_IDS.italic} onChoose={(file) => void save('italic', file)}>
+                  {t`Add italic`}
+                </FontFileButton>
+              ))}
+            <button
+              type="button"
+              data-testid="reader-settings-own-font-remove"
+              onClick={() => void remove('regular')}
+              className={fontButton}
+            >
+              {t({ message: 'Remove', comment: 'Removes the reader’s own font from this browser' })}
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p id={hintId} className="mb-2 text-[12.5px] leading-snug text-r-muted">
+            {t`It stays in this browser and is never sent to Folio.`}
+          </p>
+          <FontFileButton testId={OWN_FONT_IDS.add} hintId={hintId} onChoose={(file) => void save('regular', file)}>
+            {t`Add your own font`}
+          </FontFileButton>
+        </>
+      )}
+      {problem && (
+        <p role="alert" data-testid="reader-settings-own-font-problem" className="mt-2 leading-snug">
+          {problems[problem]}
+        </p>
+      )}
+    </div>
+  )
+}
+
+const fontButton =
+  'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-r-line px-3.5 py-2 text-[13.5px] transition hover:border-r-accent/50 eink:min-h-12'
+
+/** A file input that looks like the buttons beside it, its label. */
+function FontFileButton({
+  testId,
+  hintId,
+  onChoose,
+  children,
+}: {
+  testId: string
+  hintId?: string
+  onChoose: (file: File) => void
+  children: React.ReactNode
+}) {
+  return (
+    <label
+      className={cn(
+        fontButton,
+        'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-r-accent forced-colors:has-[:focus-visible]:outline-2 forced-colors:has-[:focus-visible]:outline-[Highlight]',
+      )}
+    >
+      {children}
+      <input
+        type="file"
+        accept={FONT_FILES}
+        data-testid={testId}
+        aria-describedby={hintId}
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0]
+          if (file) onChoose(file)
+          /** So choosing the same file again, after a problem, is a change too. */
+          event.currentTarget.value = ''
+        }}
+        className="sr-only"
+      />
+    </label>
   )
 }
 

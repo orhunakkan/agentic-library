@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
 import { onSynced } from '~/client/features/sync/engine'
 import { syncOutbox } from '~/client/features/sync/outbox'
 import { browserStorage, readItem, writeItem } from '~/client/lib/storage-keys'
 import { inlineTokens, rememberCustomTokens, THEME_TOKENS } from './custom-theme'
+import { NO_OWN_FONT, ownFont, readOwnFont } from './own-font'
 import {
   changesSynced,
   DEFAULT_PREFS,
@@ -23,7 +24,8 @@ function applyPrefs(prefs: ReaderPrefs) {
   root.setAttribute('data-reader-ask', prefs.askOpen ? 'open' : 'closed')
   root.setAttribute('data-reader-layout', prefs.layout)
   root.setAttribute('data-reader-eink', prefs.eink ? 'on' : 'off')
-  for (const [name, value] of Object.entries(textVariables(prefs))) root.style.setProperty(name, value)
+  for (const [name, value] of Object.entries(textVariables(prefs, readOwnFont(browserStorage()))))
+    root.style.setProperty(name, value)
   applyCustomTheme(prefs)
 }
 
@@ -42,13 +44,28 @@ function applyCustomTheme(prefs: ReaderPrefs) {
   rememberCustomTokens(browserStorage(), tokens)
 }
 
+const savedPrefs = () => parsePrefs(readItem(browserStorage(), PREFS_KEY), siteLook())
+
+const subscribeToOwnFont = (listener: () => void) => ownFont().subscribe(listener)
+const ownFontView = () => ownFont().view()
+const noOwnFont = () => NO_OWN_FONT
+
+/**
+ * The reading settings, how to change them, and the reader's own font as it stands on this page: none, loading, ready,
+ * or missing when its file is gone.
+ */
 export function useReaderPrefs() {
   const [prefs, setPrefs] = useState<ReaderPrefs>(DEFAULT_PREFS)
+  const own = useSyncExternalStore(subscribeToOwnFont, ownFontView, noOwnFont)
+
+  /** Before the first paint, as the text is hidden until the font is there. The boot script may have begun already. */
+  useLayoutEffect(() => {
+    if (savedPrefs().ownFont) void ownFont().load({ hide: true })
+  }, [])
 
   useEffect(() => {
     const load = () => {
-      const raw = readItem(browserStorage(), PREFS_KEY)
-      const stored = parsePrefs(raw, siteLook())
+      const stored = savedPrefs()
       applyPrefs(stored)
       setPrefs(stored)
     }
@@ -79,5 +96,5 @@ export function useReaderPrefs() {
     })
   }, [])
 
-  return [prefs, update] as const
+  return [prefs, update, own] as const
 }

@@ -51,8 +51,9 @@ export class FakeCacheStorage {
   async keys(): Promise<string[]> {
     return [...this.caches.keys()]
   }
-  async match(request: RequestInfo | URL): Promise<Response | undefined> {
-    for (const cache of this.caches.values()) {
+  async match(request: RequestInfo | URL, options?: MultiCacheQueryOptions): Promise<Response | undefined> {
+    for (const [name, cache] of this.caches) {
+      if (options?.cacheName !== undefined && options.cacheName !== name) continue
       const found = await cache.match(request)
       if (found) return found
     }

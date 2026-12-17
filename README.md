@@ -113,8 +113,9 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   or a book file to the installed app to save or import it; iPhones and iPads don’t offer this to web apps.
 - **Read your way.** Light, sepia, dark or high-contrast pages (the reader opens in high contrast when your system asks
   for more contrast), or your own paper and text colours, at 7.5:1 or more so every highlight stays readable. Five
-  reading fonts, type sizes from 15 to 44 px, justified or ragged text, line spacing, column width, turning or
-  scrolling pages, and a progress line that shows the page, the percentage, or the time left in the chapter and the book at your own
+  reading fonts, or a font file of your own, kept in your browser and never sent to the server, with an italic if you
+  have one. Type sizes from 15 to 44 px, text weight, justified or ragged text, line, letter and word spacing, column
+  width, margins, turning or scrolling pages, and a progress line that shows the page, the percentage, or the time left in the chapter and the book at your own
   reading speed. Pages turn with the arrow keys, PageUp, PageDown, Space, a Bluetooth page turner, or a tap on the
   edge of the page. On a wide screen, pages can show as two columns side by side, turned a spread at a time. Reading
   aids add a reading ruler that dims all but the line you read, auto-scroll at your own pace in words per minute, and
@@ -123,7 +124,8 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   size. Arabic, Hebrew, Persian and other right-to-left books read and turn right to left, and a book's page lets you
   correct its language and text direction. An e-ink display setting for Boox and other e-ink tablets
   draws the reader black on white, with no animation and larger buttons, and stays on that device. With an account,
-  your theme (with its colours), font, line spacing and column width follow you to every device.
+  your theme (with its colours), font, line spacing and column width follow you to every device; your own font, the text
+  weight, letter and word spacing and the margins stay on the one you set them on.
 - **And everything around the reading**, with an account:
   - **Look up any word** in Wiktionary and Wikipedia, or have the AI translate it or explain it in context. The words
     you look up in the dictionary gather on a Words page, by book, with the sentence you met them in, and turn into

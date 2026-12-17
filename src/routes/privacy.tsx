@@ -101,6 +101,12 @@ function PrivacyPage() {
         </p>
         <p>
           <Trans>
+            If you add a font of your own in the reading settings, its file stays in this browser, also after you sign
+            out, until you remove it there. Folio’s server never receives it.
+          </Trans>
+        </p>
+        <p>
+          <Trans>
             Once you’re signed in, this browser keeps a copy of your pronunciation list, the words you ask read aloud to
             say differently, so voices use it offline too. It’s deleted when you sign out.
           </Trans>

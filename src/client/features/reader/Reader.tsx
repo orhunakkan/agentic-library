@@ -64,6 +64,7 @@ import { episodeForChapter } from './listen'
 import * as navigation from './navigation-intent'
 import { useNoteLinks } from './note-links'
 import { clipAt, clipFrom } from './overlay-follow'
+import type { OwnFontView } from './own-font'
 import {
   type Direction,
   type OnRoot,
@@ -127,7 +128,7 @@ export function Reader({
   const router = useRouter()
   const toast = useToast()
   const desktop = useMediaQuery('(min-width: 900px)')
-  const [prefs, update] = useReaderPrefs()
+  const [prefs, update, ownFont] = useReaderPrefs()
   const scrollMode = prefs.layout === 'scroll'
   const [columnPages, setColumnPages] = useState<readonly ColumnPage[]>([])
   const column = useRef<ColumnHandle | null>(null)
@@ -237,7 +238,7 @@ export function Reader({
     })
   }, [])
   const pageRoot = roots.get(view.canonicalPath) ?? null
-  const spread = useSpread(readingArea, prefs, view, { pageRoot, turn, reduce })
+  const spread = useSpread(readingArea, prefs, ownFont, view, { pageRoot, turn, reduce })
   const rootOf = useCallback(
     (node: Node): PageRoot | null => {
       for (const [path, el] of roots) if (viewFor(path) && el.contains(node)) return { el, path }
@@ -872,6 +873,7 @@ export function Reader({
       showPanel={where === 'floating'}
       syncs={signedIn && !embedded}
       offersRecap={signedIn && !embedded}
+      ownFont={ownFont}
       open={settingsOpen === where}
       onOpenChange={(open) => setSettingsOpen(open ? where : null)}
       onClosed={settingsClosed}
@@ -1851,6 +1853,7 @@ const spreadOf = (shown: ShownSpreads, range: Range) =>
 function useSpread(
   readingArea: React.RefObject<HTMLDivElement | null>,
   prefs: ReaderPrefs,
+  ownFont: OwnFontView,
   view: ReaderView,
   { pageRoot, turn, reduce }: { pageRoot: HTMLElement | null; turn: Turn; reduce: boolean },
 ) {
@@ -1876,7 +1879,16 @@ function useSpread(
 
   const { fontSize, measure } = prefs
   /** What changes how the text is set without always changing the size of its box, which is all an observer sees. */
-  const type = [prefs.font, prefs.weight, prefs.letterSpacing, prefs.wordSpacing, prefs.leading, prefs.justify].join()
+  const type = [
+    prefs.font,
+    /** A font of the reader's own can arrive after the page is laid out, and be replaced. */
+    prefs.ownFont && ownFont.revision,
+    prefs.weight,
+    prefs.letterSpacing,
+    prefs.wordSpacing,
+    prefs.leading,
+    prefs.justify,
+  ].join()
   useLayoutEffect(() => {
     const area = readingArea.current
     const apply = (next: SpreadLayout | null) => {

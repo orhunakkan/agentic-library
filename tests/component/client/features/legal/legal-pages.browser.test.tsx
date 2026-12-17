@@ -278,6 +278,15 @@ describe('Privacy', () => {
     await expect.element(reading).toMatchTextContent('What Folio stores of a note is still never an image')
   })
 
+  it('says a font the reader adds stays in this browser, also after signing out, and never reaches Folio', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    await expect
+      .element(main.getByText(/If you add a font of your own in the reading settings/))
+      .toHaveTextContent(
+        'If you add a font of your own in the reading settings, its file stays in this browser, also after you sign out, until you remove it there. Folio’s server never receives it.',
+      )
+  })
+
   it('says how long downloaded audiobooks stay in the browser', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
     /** Plain text in a part, with no role or name of its own to check. */

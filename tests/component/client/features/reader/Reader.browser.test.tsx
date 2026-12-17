@@ -12,7 +12,9 @@ import { PlayerDock } from '~/client/features/player/PlayerDock'
 import { writeEpisode } from '~/client/features/player/position-store'
 import type * as BrowserReadAloud from '~/client/features/read-aloud/browser-read-aloud'
 import { resetVisits } from '~/client/features/reader/continue-reading'
-import { DEFAULT_PREFS, PREFS_AT_KEY, PREFS_KEY, type ReaderPrefs } from '~/client/features/reader/prefs'
+import type * as OwnFontModule from '~/client/features/reader/own-font'
+import type { OwnFontStore } from '~/client/features/reader/own-font'
+import { DEFAULT_PREFS, FONT_FAMILIES, PREFS_AT_KEY, PREFS_KEY, type ReaderPrefs } from '~/client/features/reader/prefs'
 import { Reader } from '~/client/features/reader/Reader'
 import { AUTO_SCROLL_KEY } from '~/client/features/reader/reading-aids'
 import { SPEED_KEY } from '~/client/features/reader/reading-speed'
@@ -33,6 +35,7 @@ import { fixtureCatalog } from '../../../../fixtures/catalog'
 import { catalogueCopy } from '../../../../fixtures/offline-books'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
+import { fontFile, testOwnFont } from '../../../../support/client/own-font'
 import { selectPhrase } from '../../../../support/client/page-text'
 import { playAtOnce, withPlayer } from '../../../../support/client/player'
 import { deviceVoice, ESSAYS, type FakeSpeech, fakeSpeech } from '../../../../support/client/read-aloud'
@@ -79,6 +82,22 @@ vi.mock('~/client/features/read-aloud/browser-read-aloud', async (importOriginal
       return (...args: Parameters<typeof browser>) => speech.current?.parts ?? browser(...args)
     },
   }
+})
+
+/** The reader's own font, which each test gives a cache of its own (testOwnFont). */
+const own = vi.hoisted(() => ({
+  store: (): OwnFontStore => {
+    throw new Error('No font store yet')
+  },
+}))
+vi.mock('~/client/features/reader/own-font', async (importOriginal) => ({
+  ...(await importOriginal<typeof OwnFontModule>()),
+  ownFont: () => own.store(),
+}))
+let fontOnDevice: ReturnType<typeof testOwnFont>
+beforeEach(() => {
+  fontOnDevice = testOwnFont()
+  own.store = () => fontOnDevice.store()
 })
 
 const PHONE = { width: 390, height: 844 }
@@ -1962,6 +1981,119 @@ describe('Reader’s e-ink display', () => {
     expect(painted.backgroundColor).toBe('rgba(0, 0, 0, 0)')
     expect(painted.textDecorationLine).toBe('underline')
     expect(painted.textDecorationColor).toBe('rgb(0, 0, 0)')
+  })
+})
+
+describe('Reader in the reader’s own font', () => {
+  const article = () => page.getByTestId('reader-page').element() as HTMLElement
+  const line = () => words('History page 1, paragraph 1.').element()
+  /** How wide the first line is drawn, whatever the width of its paragraph. */
+  const lineWidth = () => {
+    const range = document.createRange()
+    range.selectNodeContents(line())
+    return range.getBoundingClientRect().width
+  }
+  /** How wide the first line would be in the built-in font. */
+  const builtInWidth = () => {
+    const sample = document.createElement('span')
+    Object.assign(sample.style, { fontFamily: FONT_FAMILIES.literata, fontSize: '19px', whiteSpace: 'nowrap' })
+    sample.textContent = 'History page 1, paragraph 1.'
+    document.body.append(sample)
+    const { width } = sample.getBoundingClientRect()
+    sample.remove()
+    return width
+  }
+  /** Opens the page as one opened again, with a font added on an earlier visit and drawing it. */
+  async function keepFont() {
+    await fontOnDevice.store().save('regular', await fontFile('static', 'Mine.woff'))
+    fontOnDevice.reload()
+    savePrefs({ ownFont: true })
+  }
+
+  it('draws the page in the saved font from the first text shown', async () => {
+    withAppCss()
+    await document.fonts.load('19px "Literata Variable"')
+    await keepFont()
+    /** How wide the line was each time the page was about to be painted with its text showing. */
+    const widths: number[] = []
+    let watching = true
+    const watch = () => {
+      const shown = document.querySelector('#reader-content [data-highlight-root] p')
+      if (shown && getComputedStyle(shown).visibility === 'visible') {
+        const range = document.createRange()
+        range.selectNodeContents(shown)
+        widths.push(range.getBoundingClientRect().width)
+      }
+      if (watching) requestAnimationFrame(watch)
+    }
+    onTestFinished(() => {
+      watching = false
+    })
+    requestAnimationFrame(watch)
+    await mountReader({ content: longEssays })
+    await vi.waitFor(() => expect(widths.length).toBeGreaterThan(3))
+    expect(Math.abs((widths[0] ?? 0) - builtInWidth()), 'another font’s width').toBeGreaterThan(5)
+    expect(new Set(widths.map(Math.round)).size, 'one width throughout').toBe(1)
+    expect(document.documentElement.style.getPropertyValue('--reader-font')).toMatch(/^"Folio Own", /)
+  })
+
+  it('lets the article take the focus while the font loads, and shows the text after 400ms', async () => {
+    withAppCss()
+    await keepFont()
+    let find: () => void = () => {}
+    const held = new Promise<void>((resolve) => {
+      find = resolve
+    })
+    const match = fontOnDevice.caches.match.bind(fontOnDevice.caches)
+    vi.spyOn(fontOnDevice.caches, 'match').mockImplementation(async (...args) => {
+      await held
+      return match(...args)
+    })
+    await mountReader({ content: longEssays })
+    await vi.waitFor(() => expect(getComputedStyle(line()).visibility).toBe('visible'))
+    document.documentElement.setAttribute('data-own-font', 'loading')
+    onTestFinished(() => document.documentElement.removeAttribute('data-own-font'))
+    expect(getComputedStyle(line()).visibility).toBe('hidden')
+    article().blur()
+    article().focus()
+    expect(document.activeElement).toBe(article())
+    document.documentElement.removeAttribute('data-own-font')
+
+    const before = lineWidth()
+    find()
+    await vi.waitFor(() => expect(Math.abs(lineWidth() - before), 'the font swaps in').toBeGreaterThan(5))
+  })
+
+  it('breaks a long file name in its tile, and no built-in font’s name', async () => {
+    withAppCss()
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await document.fonts.load('14px "OpenDyslexic"')
+    await fontOnDevice.store().save('regular', await fontFile('static', `${'m'.repeat(60)}.woff`))
+    await mountReader({ content: longEssays })
+    await settingsButton('desktop').click()
+    await expect.element(settingsDialog).toBeVisible()
+    const tiles = settingsDialog.getByRole('radiogroup', { name: 'Font', exact: true })
+    const nameBox = tiles.getByText('OpenDyslexic', { exact: true }).element()
+    const lineHeight = Number.parseFloat(getComputedStyle(nameBox).lineHeight)
+    expect(nameBox.getBoundingClientRect().height, 'one line').toBeLessThan(1.5 * lineHeight)
+    const own = tiles.getByText('m'.repeat(60), { exact: true }).element()
+    const tile = own.closest('label')
+    expect(own.getBoundingClientRect().width).toBeLessThanOrEqual(tile?.getBoundingClientRect().width ?? 0)
+  })
+
+  it('shows the built-in font when the file is gone, and says so in the settings', async () => {
+    withAppCss()
+    await page.viewport(DESKTOP.width, DESKTOP.height)
+    await document.fonts.load('19px "Literata Variable"')
+    await keepFont()
+    fontOnDevice.caches.caches.clear()
+    await mountReader({ content: longEssays })
+    await vi.waitFor(() => expect(getComputedStyle(line()).visibility).toBe('visible'))
+    expect(lineWidth()).toBeCloseTo(builtInWidth(), 1)
+    await settingsButton('desktop').click()
+    await expect
+      .element(settingsDialog.getByText('Your font file is no longer on this device. Add it again.'))
+      .toBeVisible()
   })
 })
 

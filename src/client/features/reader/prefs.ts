@@ -11,6 +11,7 @@ import {
   type SyncedSettings,
   sameCustomColors,
 } from '~/shared/sync/sync'
+import { OWN_FONT_FAMILY, type OwnFont } from './own-font'
 
 export type ReaderTheme = (typeof READER_THEMES)[number]
 export type Leading = (typeof LEADINGS)[number]
@@ -29,6 +30,11 @@ export type ProgressMode = 'page' | 'percent' | 'time'
 export interface ReaderPrefs {
   theme: ReaderTheme
   font: ReaderFont
+  /**
+   * Whether the text is drawn in the reader's own font (own-font.ts), with `font` for the letters it lacks and for when
+   * its file is gone. On this device only, as another hasn't got the file. With no font remembered it counts as off.
+   */
+  ownFont: boolean
   fontSize: number
   leading: Leading
   measure: Measure
@@ -190,6 +196,7 @@ export const PROGRESS_NAMES: Record<ProgressMode, MessageDescriptor> = {
 export const DEFAULT_PREFS: ReaderPrefs = {
   theme: 'light',
   font: 'literata',
+  ownFont: false,
   fontSize: 19,
   leading: 'normal',
   measure: 'normal',
@@ -256,6 +263,7 @@ export function parsePrefs(raw: string | null, site: SiteLook): ReaderPrefs {
   return {
     theme: oneOf(saved.theme, READER_THEMES, DEFAULT_PREFS.theme),
     font: oneOf(saved.font, READER_FONTS, DEFAULT_PREFS.font),
+    ownFont: saved.ownFont === true,
     fontSize: FONT_SIZES.includes(saved.fontSize as never) ? (saved.fontSize as number) : DEFAULT_PREFS.fontSize,
     leading: oneOf(saved.leading, LEADINGS, DEFAULT_PREFS.leading),
     measure: oneOf(saved.measure, MEASURES, DEFAULT_PREFS.measure),
@@ -280,35 +288,54 @@ export function parsePrefs(raw: string | null, site: SiteLook): ReaderPrefs {
   }
 }
 
-/** The text weights a font can be drawn in: all of them, or two for OpenDyslexic, which has nothing between. */
-export function weightChoices(font: ReaderFont): readonly TextWeight[] {
-  return font === 'opendyslexic' ? ['regular', 'bold'] : TEXT_WEIGHTS
-}
-
-/** The choice that shows for a saved weight: regular where the font doesn't offer it, so it returns with another font. */
-export function shownWeight(font: ReaderFont, weight: TextWeight): TextWeight {
-  return weightChoices(font).includes(weight) ? weight : 'regular'
-}
-
-/** The `font-weight` the text is drawn in, as `--reader-weight`. */
-export const textWeight = (font: ReaderFont, weight: TextWeight): number => WEIGHT_VALUES[shownWeight(font, weight)]
-
 /** The text alignment and hyphenation the reader's paragraphs get, as `--reader-align` and `--reader-hyphens`. */
 export function textFlow(justify: boolean): { align: string; hyphens: string } {
   return justify ? { align: 'justify', hyphens: 'auto' } : { align: 'start', hyphens: 'manual' }
 }
 
-/** The variables on `<html>` that say how the book's text is set, which the boot script sets alike before it is drawn. */
-export function textVariables(prefs: ReaderPrefs): Record<string, string> {
+/** What is asked of the reader's own font, where it draws the text: whether it is variable. */
+export type OwnFontInUse = Pick<OwnFont, 'variable'> | null
+
+/** The reader's own font when it draws the text, or null when it is off or none is remembered. */
+export const ownFontInUse = <Font extends OwnFontInUse>(prefs: ReaderPrefs, own: Font): Font | null =>
+  prefs.ownFont ? own : null
+
+/**
+ * The text weights the font can be drawn in: all of them, or two for OpenDyslexic, which has nothing between, and for a
+ * font of the reader's own that isn't variable, whose bold the browser draws itself.
+ */
+export function weightChoices(font: ReaderFont, own: OwnFontInUse = null): readonly TextWeight[] {
+  const hasAll = own ? own.variable : font !== 'opendyslexic'
+  return hasAll ? TEXT_WEIGHTS : ['regular', 'bold']
+}
+
+/** The choice that shows for a saved weight: regular where the font doesn't offer it, so it returns with another font. */
+export function shownWeight(font: ReaderFont, weight: TextWeight, own: OwnFontInUse = null): TextWeight {
+  return weightChoices(font, own).includes(weight) ? weight : 'regular'
+}
+
+/** The `font-weight` the text is drawn in, as `--reader-weight`. */
+export const textWeight = (font: ReaderFont, weight: TextWeight, own: OwnFontInUse = null): number =>
+  WEIGHT_VALUES[shownWeight(font, weight, own)]
+
+/** The reader's own font, then a built-in one for the letters it lacks. */
+export const ownFontFamily = (font: ReaderFont) => `"${OWN_FONT_FAMILY}", ${FONT_FAMILIES[font]}`
+
+/**
+ * The variables on `<html>` that say how the book's text is set, which the boot script sets alike before it is drawn.
+ * `own` is the font of the reader's own that this browser remembers.
+ */
+export function textVariables(prefs: ReaderPrefs, own: OwnFontInUse): Record<string, string> {
+  const inUse = ownFontInUse(prefs, own)
   const flow = textFlow(prefs.justify)
   return {
-    '--reader-font': FONT_FAMILIES[prefs.font],
+    '--reader-font': inUse ? ownFontFamily(prefs.font) : FONT_FAMILIES[prefs.font],
     '--reader-font-size': `${prefs.fontSize}px`,
     '--reader-leading': String(LEADING_VALUES[prefs.leading]),
     '--reader-measure': `${MEASURE_VALUES[prefs.measure]}px`,
     '--reader-align': flow.align,
     '--reader-hyphens': flow.hyphens,
-    '--reader-weight': String(textWeight(prefs.font, prefs.weight)),
+    '--reader-weight': String(textWeight(prefs.font, prefs.weight, inUse)),
     '--reader-letter-spacing': LETTER_SPACING_VALUES[prefs.letterSpacing],
     '--reader-word-spacing': WORD_SPACING_VALUES[prefs.wordSpacing],
     '--reader-margin': String(MARGIN_VALUES[prefs.margins]),

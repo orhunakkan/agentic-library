@@ -1,8 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { customTokens, DEFAULT_CUSTOM, THEME_TOKENS } from '~/client/features/reader/custom-theme'
+import { NO_OWN_FONT, OWN_FONT_CACHE, OWN_FONT_KEY, ownFont } from '~/client/features/reader/own-font'
 import {
   CUSTOM_TOKENS_KEY,
   DEFAULT_PREFS,
+  FONT_FAMILIES,
   PREFS_AT_KEY,
   PREFS_KEY,
   type ReaderPrefs,
@@ -11,6 +13,7 @@ import { useReaderPrefs } from '~/client/features/reader/use-reader-prefs'
 import type { SyncKind } from '~/client/features/sync/engine'
 import { useMoreContrast } from '../../../../support/client/more-contrast'
 import { mountHook } from '../../../../support/client/mount'
+import { fontFile } from '../../../../support/client/own-font'
 
 /** Who listens for a sync's changes, so a test can bring one in as the sync engine would. */
 const synced = vi.hoisted(() => ({ listeners: new Set<(kinds: readonly SyncKind[]) => void>() }))
@@ -32,6 +35,7 @@ const root = document.documentElement
 const sepiaPrefs: ReaderPrefs = {
   theme: 'sepia',
   font: 'atkinson',
+  ownFont: false,
   fontSize: 23,
   leading: 'relaxed',
   measure: 'wide',
@@ -278,6 +282,64 @@ describe('useReaderPrefs', () => {
       expect(inlineTokens()).toEqual({})
       expect(localStorage.getItem(CUSTOM_TOKENS_KEY)).toBeNull()
       expect(hook.current[0].custom).toEqual(custom)
+    })
+  })
+
+  describe('the reader’s own font', () => {
+    const familyOnPage = () => root.style.getPropertyValue('--reader-font')
+
+    it('says there is none, and counts as off, until one is added', async () => {
+      store({ ...DEFAULT_PREFS, ownFont: true })
+      const hook = mountHook(useReaderPrefs, undefined)
+      await vi.waitFor(() => expect(hook.current[0].ownFont).toBe(true))
+      expect(hook.current[2]).toEqual(NO_OWN_FONT)
+      expect(familyOnPage()).toBe(FONT_FAMILIES.literata)
+    })
+
+    /** The one test that keeps a font in the browser's real Cache Storage, as the app does. */
+    it('draws the page once added, stays on this device, and goes with its file', async () => {
+      const hook = mountHook(useReaderPrefs, undefined)
+      await vi.waitFor(() => expect(hook.current[0]).toEqual(DEFAULT_PREFS))
+
+      expect(await ownFont().save('regular', await fontFile('variable', 'Mine.woff2'))).toBe('ok')
+      hook.current[1]({ ownFont: true, weight: 'light' })
+
+      await vi.waitFor(() => expect(hook.current[0].ownFont).toBe(true))
+      expect(hook.current[2].state).toBe('ready')
+      expect(hook.current[2].font).toEqual({ name: 'Mine', variable: true, italic: null })
+      expect(familyOnPage()).toBe(`"Folio Own", ${FONT_FAMILIES.literata}`)
+      expect(root.style.getPropertyValue('--reader-weight')).toBe('300')
+      expect(await caches.has(OWN_FONT_CACHE)).toBe(true)
+      expect(outbox.add).not.toHaveBeenCalled()
+
+      hook.unmount()
+      const again = mountHook(useReaderPrefs, undefined)
+      expect(again.current[2].state, 'still on the page').toBe('ready')
+      expect(root.hasAttribute('data-own-font')).toBe(false)
+
+      await ownFont().remove('regular')
+      again.current[1]({ ownFont: false })
+      await vi.waitFor(() => expect(again.current[0].ownFont).toBe(false))
+      expect(again.current[2].state).toBe('none')
+      expect(familyOnPage()).toBe(FONT_FAMILIES.literata)
+      expect(await caches.has(OWN_FONT_CACHE)).toBe(false)
+      expect(localStorage.getItem(OWN_FONT_KEY)).toBeNull()
+    })
+
+    it('hides the text while it loads, and only when it draws the page', async () => {
+      localStorage.setItem(OWN_FONT_KEY, '{"name":"Gone","variable":false,"italic":null}')
+      onTestFinished(() => ownFont().remove('regular'))
+      const off = mountHook(useReaderPrefs, undefined)
+      expect(root.hasAttribute('data-own-font')).toBe(false)
+      off.unmount()
+
+      store({ ...DEFAULT_PREFS, ownFont: true, font: 'geist', weight: 'light' })
+      const hook = mountHook(useReaderPrefs, undefined)
+      expect(root.getAttribute('data-own-font')).toBe('loading')
+      await vi.waitFor(() => expect(hook.current[2].state).toBe('missing'))
+      expect(root.hasAttribute('data-own-font')).toBe(false)
+      expect(familyOnPage(), 'the font underneath shows').toBe(`"Folio Own", ${FONT_FAMILIES.geist}`)
+      expect(root.style.getPropertyValue('--reader-weight'), 'its own weights stay').toBe('400')
     })
   })
 

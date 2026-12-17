@@ -3,6 +3,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { HighlightPopover } from '~/client/features/highlights/HighlightPopover'
 import { customTokens, THEME_TOKENS } from '~/client/features/reader/custom-theme'
+import { NO_OWN_FONT } from '~/client/features/reader/own-font'
 import { Page } from '~/client/features/reader/Page'
 import { BottomBar } from '~/client/features/reader/PageNav'
 import { DEFAULT_PREFS, type ReaderPrefs } from '~/client/features/reader/prefs'
@@ -75,6 +76,7 @@ const POPUPS: Record<string, { mount: (tone: Tone, prefs?: ReaderPrefs) => Promi
           showPanel
           syncs
           offersRecap={false}
+          ownFont={NO_OWN_FONT}
           open
           onOpenChange={vi.fn()}
           trigger={<button type="button">Settings</button>}

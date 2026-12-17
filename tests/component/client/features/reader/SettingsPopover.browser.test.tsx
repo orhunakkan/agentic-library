@@ -1,12 +1,26 @@
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { DEFAULT_CUSTOM } from '~/client/features/reader/custom-theme'
+import type * as OwnFontModule from '~/client/features/reader/own-font'
+import { NO_OWN_FONT, OWN_FONT_KEY, OWN_FONT_MAX_BYTES, type OwnFontStore } from '~/client/features/reader/own-font'
 import { DEFAULT_PREFS, FONT_SIZES, type ReaderPrefs } from '~/client/features/reader/prefs'
 import { SettingsPopover } from '~/client/features/reader/SettingsPopover'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mount } from '../../../../support/client/mount'
+import { fontFile, testOwnFont } from '../../../../support/client/own-font'
+
+/** The reader's own font, which each test gives a cache of its own (testOwnFont). */
+const own = vi.hoisted(() => ({
+  store: (): OwnFontStore => {
+    throw new Error('No font store yet')
+  },
+}))
+vi.mock('~/client/features/reader/own-font', async (importOriginal) => ({
+  ...(await importOriginal<typeof OwnFontModule>()),
+  ownFont: () => own.store(),
+}))
 
 function Harness({
   initial,
@@ -25,6 +39,7 @@ function Harness({
 }) {
   const [open, setOpen] = useState(false)
   const [prefs, setPrefs] = useState(initial)
+  const view = useSyncExternalStore(own.store().subscribe, own.store().view)
   return (
     <SettingsPopover
       tone="default"
@@ -36,6 +51,7 @@ function Harness({
       showPanel={showPanel}
       syncs={syncs}
       offersRecap={offersRecap}
+      ownFont={view}
       open={open}
       onOpenChange={setOpen}
       trigger={<button type="button">Settings</button>}
@@ -68,6 +84,7 @@ function Syncing() {
         showPanel={false}
         syncs
         offersRecap={false}
+        ownFont={NO_OWN_FONT}
         open
         onOpenChange={vi.fn()}
         trigger={<button type="button">Settings</button>}
@@ -111,6 +128,12 @@ async function openSettings({
   await expect.element(page.getByTestId('reader-settings-popover')).toBeVisible()
   return update
 }
+
+let fontOnDevice: ReturnType<typeof testOwnFont>
+beforeEach(() => {
+  fontOnDevice = testOwnFont()
+  own.store = () => fontOnDevice.store()
+})
 
 describe('SettingsPopover', () => {
   it('stays closed until Settings is pressed', async () => {
@@ -180,7 +203,7 @@ describe('SettingsPopover', () => {
   it('changes the font when a font is chosen', async () => {
     const update = await openSettings()
     await group('Font').getByRole('radio', { name: 'OpenDyslexic' }).click()
-    expect(update).toHaveBeenCalledExactlyOnceWith({ font: 'opendyslexic' })
+    expect(update).toHaveBeenCalledExactlyOnceWith({ font: 'opendyslexic', ownFont: false })
   })
 
   it('changes the line spacing when a spacing is chosen', async () => {
@@ -198,18 +221,22 @@ describe('SettingsPopover', () => {
 
     it('come beside the settings they go with, at their defaults', async () => {
       await openSettings()
-      const headings = [...dialog.element().querySelectorAll('p[id]')].map((p) => p.textContent)
-      expect(headings.slice(1, 9)).toEqual([
+      const headings = dialog
+        .getByRole('radiogroup')
+        .elements()
+        .map((radios) => radios.previousElementSibling?.textContent)
+      expect(headings).toEqual([
+        'Theme',
         'Font',
-        'Font size',
         'Text weight',
         'Line spacing',
         'Letter spacing',
         'Word spacing',
-        'Text',
         'Page width',
+        'Margins',
+        'Reading mode',
+        'Progress',
       ])
-      expect(headings[9]).toBe('Margins')
       for (const [label, testId, choices, checked] of [
         ['Text weight', 'reader-settings-weight', ['Light', 'Regular', 'Medium', 'Bold'], 'Regular'],
         ['Letter spacing', 'reader-settings-letter-spacing', ['Normal', 'Wide', 'Wider'], 'Normal'],
@@ -449,6 +476,185 @@ describe('SettingsPopover', () => {
     })
   })
 
+  describe('the reader’s own font', () => {
+    const add = dialog.getByLabelText('Add your own font')
+    const controls = dialog.getByRole('group', { name: 'Your own font' })
+    const replace = controls.getByLabelText('Replace')
+    const addItalic = controls.getByLabelText('Add italic')
+    const removeItalic = controls.getByRole('button', { name: 'Remove italic' })
+    const remove = controls.getByRole('button', { name: 'Remove', exact: true })
+    const tile = (name: string) => group('Font').getByRole('radio', { name })
+    const problem = dialog.getByRole('alert')
+    /** Chooses a file as a reader does, who is on the control when the browser's picker closes. */
+    const choose = async (control: typeof add, file: File) => {
+      ;(control.element() as HTMLInputElement).focus()
+      await userEvent.upload(control, file)
+    }
+
+    /** Keeps a font as an earlier visit did, then opens the page again. */
+    async function keepFont({ italic = false } = {}) {
+      await fontOnDevice.store().save('regular', await fontFile('static', 'My_Font.woff'))
+      if (italic) await fontOnDevice.store().save('italic', await fontFile('italic', 'My_Font_Italic.woff2'))
+      fontOnDevice.reload()
+    }
+
+    it('is added from a file, drawn in itself as a sixth font, and selected', async () => {
+      const update = await openSettings()
+      await expect.element(add).toHaveAttribute('data-testid', 'reader-settings-own-font-add')
+      await expect.element(add).toHaveAttribute('accept', '.ttf,.otf,.woff,.woff2')
+      await expect.element(add).toHaveAccessibleDescription('It stays in this browser and is never sent to Folio.')
+      await expect.element(controls).not.toBeInTheDocument()
+
+      await choose(add, await fontFile('static', 'My_Font.woff'))
+
+      await expect.element(tile('My Font')).toBeChecked()
+      expect(update).toHaveBeenCalledExactlyOnceWith({ ownFont: true })
+      expect(group('Font').getByRole('radio').elements()).toHaveLength(6)
+      const sample = tile('My Font').element().parentElement?.querySelector('span')
+      expect(sample?.style.fontFamily).toMatch(/^"Folio Own", /)
+      await expect.element(add).not.toBeInTheDocument()
+      /** Where the control that added it was. */
+      await expect.element(replace).toHaveFocus()
+      await expectNoAxeViolations()
+    })
+
+    it('gives a static font two weights, and a variable one all four', async () => {
+      const weights = () => group('Text weight').getByRole('radio').elements().length
+      await openSettings()
+      await choose(add, await fontFile('static', 'Static.woff'))
+      await expect.element(tile('Static')).toBeChecked()
+      expect(weights()).toBe(2)
+      await choose(replace, await fontFile('variable', 'Variable.woff2'))
+      await expect.element(tile('Variable')).toBeChecked()
+      expect(weights()).toBe(4)
+      await group('Font').getByRole('radio', { name: 'OpenDyslexic' }).click()
+      expect(weights()).toBe(2)
+    })
+
+    it('gives way to a built-in font in one change, even the one underneath it, and comes back', async () => {
+      await keepFont()
+      const update = await openSettings({ prefs: { ownFont: true } })
+      await expect.element(tile('My Font')).toBeChecked()
+      await expect.element(tile('Literata')).not.toBeChecked()
+      await tile('Literata').click()
+      expect(update).toHaveBeenLastCalledWith({ font: 'literata', ownFont: false })
+      await expect.element(tile('My Font')).not.toBeChecked()
+      await tile('My Font').click()
+      expect(update).toHaveBeenLastCalledWith({ ownFont: true })
+    })
+
+    it('is drawn in its tile though another font is chosen, without hiding the page', async () => {
+      await keepFont()
+      await openSettings()
+      await expect.element(tile('My Font')).not.toBeChecked()
+      await vi.waitFor(() => expect(fontOnDevice.store().view().state).toBe('ready'))
+      expect(document.documentElement.hasAttribute('data-own-font')).toBe(false)
+    })
+
+    it('takes an italic, and lets it go', async () => {
+      await keepFont()
+      await openSettings({ prefs: { ownFont: true } })
+      await choose(addItalic, await fontFile('italic', 'Slanted.woff2'))
+      await expect.element(removeItalic).toHaveFocus()
+      expect(fontOnDevice.store().view().font).toMatchObject({ name: 'My Font', italic: { name: 'Slanted' } })
+      await expectNoAxeViolations()
+      await removeItalic.click()
+      await expect.element(addItalic).toHaveFocus()
+      expect(fontOnDevice.store().view().font).toMatchObject({ name: 'My Font', italic: null })
+    })
+
+    it('is removed with its italic, back to the font underneath', async () => {
+      await keepFont({ italic: true })
+      const update = await openSettings({ prefs: { ownFont: true, font: 'geist' } })
+      await expect.element(remove).toHaveAttribute('data-testid', 'reader-settings-own-font-remove')
+      await remove.click()
+      await expect.element(tile('Geist')).toBeChecked()
+      expect(update).toHaveBeenCalledExactlyOnceWith({ ownFont: false })
+      await expect.element(add).toHaveFocus()
+      expect(localStorage.getItem(OWN_FONT_KEY)).toBeNull()
+      expect(group('Font').getByRole('radio').elements()).toHaveLength(5)
+    })
+
+    it('is removed by the keyboard alone', async () => {
+      await keepFont()
+      await openSettings({ prefs: { ownFont: true } })
+      ;(tile('My Font').element() as HTMLInputElement).focus()
+      await userEvent.keyboard('{Tab}')
+      await expect.element(replace).toHaveFocus()
+      await userEvent.keyboard('{Tab}')
+      await expect.element(addItalic).toHaveFocus()
+      await userEvent.keyboard('{Tab}{Enter}')
+      await expect.element(add).toHaveFocus()
+    })
+
+    it('says when its file is gone, and takes it again', async () => {
+      await keepFont({ italic: true })
+      fontOnDevice.caches.caches.clear()
+      await openSettings({ prefs: { ownFont: true } })
+      const notice = dialog.getByText('Your font file is no longer on this device. Add it again.')
+      await expect.element(notice).toBeVisible()
+      await expect.element(removeItalic).not.toBeInTheDocument()
+      await expect.element(addItalic).not.toBeInTheDocument()
+      await expectNoAxeViolations()
+      await choose(replace, await fontFile('static', 'My_Font.woff'))
+      await expect.element(notice).not.toBeInTheDocument()
+      await expect.element(tile('My Font')).toBeChecked()
+    })
+
+    const large = () => {
+      const file = new File(['a'], 'Large.ttf')
+      Object.defineProperty(file, 'size', { value: OWN_FONT_MAX_BYTES + 1 })
+      return file
+    }
+    it.each([
+      ['too-large', large, 'That file is larger than 20 MB. Choose a smaller one.'],
+      [
+        'collection',
+        () => new File(['ttcf and more'], 'Many.ttc'),
+        'That file holds several fonts. Choose a single .ttf, .otf, .woff or .woff2 file.',
+      ],
+      [
+        'not-a-font',
+        () => new File(['a letter'], 'letter.ttf'),
+        'That file isn’t a font this browser can use. Choose a .ttf, .otf, .woff or .woff2 file.',
+      ],
+      [
+        'no-room',
+        () => fontFile('static', 'A.woff'),
+        'There isn’t enough room on this device. Remove some downloads and try again.',
+      ],
+      ['failed', () => fontFile('static', 'A.woff'), 'The font couldn’t be saved. Try again.'],
+    ] as const)('says what to do about a file that is %s, until the next one', async (kind, given, message) => {
+      const update = await openSettings()
+      const file = await given()
+      /** Handed over by a script, since a file the test made too large can't go through the browser's own picker. */
+      const hand = (chosen: File) => {
+        const input = add.element() as HTMLInputElement
+        Object.defineProperty(input, 'files', { value: [chosen], configurable: true })
+        input.dispatchEvent(new Event('change', { bubbles: true }))
+      }
+      if (kind === 'no-room' || kind === 'failed')
+        vi.spyOn(fontOnDevice.caches, 'open').mockRejectedValueOnce(
+          new DOMException('refused', kind === 'no-room' ? 'QuotaExceededError' : 'UnknownError'),
+        )
+      hand(file)
+      await expect.element(problem).toHaveTextContent(message)
+      await expect.element(problem).toHaveAttribute('data-testid', 'reader-settings-own-font-problem')
+      expect(update).not.toHaveBeenCalled()
+      await expectNoAxeViolations()
+      hand(await fontFile('static', 'Good.woff'))
+      await expect.element(tile('Good')).toBeChecked()
+      await expect.element(problem).not.toBeInTheDocument()
+    })
+
+    it('isn’t offered where the browser can keep no files, as on plain http', async () => {
+      vi.stubGlobal('caches', undefined)
+      await openSettings()
+      await expect.element(group('Font')).toBeVisible()
+      await expect.element(add).not.toBeInTheDocument()
+    })
+  })
+
   describe('the justify switch', () => {
     const justifySwitch = dialog.getByRole('switch', { name: 'Justify text' })
 
@@ -681,7 +887,7 @@ describe('SettingsPopover', () => {
     await expect
       .element(dialog.getByText(/follow you to your other devices/))
       .toHaveTextContent(
-        'Theme (with its custom colours), font, line spacing and page width follow you to your other devices.',
+        'Theme (with its custom colours), font, line spacing and page width follow you to your other devices. Your own font, text weight, spacing and margins stay on this device.',
       )
   })
 

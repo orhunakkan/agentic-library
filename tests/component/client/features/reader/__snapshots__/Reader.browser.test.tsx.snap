@@ -1668,6 +1668,8 @@ exports[`the reader’s text > reads in English as it did before translation: th
   "AaLightAaSepiaAaDarkAaBlack on whiteAaWhite on blackAaCustom",
   "Font",
   "LiterataSource SerifGeistAtkinson HyperlegibleOpenDyslexic",
+  "It stays in this browser and is never sent to Folio.",
+  "Add your own font",
   "Font size",
   "A",
   "AFont size 19 pixels",

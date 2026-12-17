@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { BookCard } from '~/client/components/BookCard'
 import { HighlightPopover } from '~/client/features/highlights/HighlightPopover'
+import { NO_OWN_FONT } from '~/client/features/reader/own-font'
 import { BottomBar } from '~/client/features/reader/PageNav'
 import { DEFAULT_PREFS } from '~/client/features/reader/prefs'
 import { ReaderSearch } from '~/client/features/reader/ReaderSearch'
@@ -42,6 +43,7 @@ function Settings() {
       showPanel
       syncs={false}
       offersRecap={false}
+      ownFont={NO_OWN_FONT}
       open={open}
       onOpenChange={setOpen}
       trigger={<button type="button">Settings</button>}

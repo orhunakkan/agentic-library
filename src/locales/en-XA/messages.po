@@ -1493,6 +1493,10 @@ msgstr ""
 msgid "Add Folio to your home screen or desktop. On Android, the installed app is in the share menu, for links and book files."
 msgstr ""
 
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Add italic"
+msgstr ""
+
 #: src/client/features/github-repos/RepoHighlightsTab.tsx
 #: src/client/features/highlights/HighlightPopover.tsx
 #: src/client/features/highlights/HighlightsTab.tsx
@@ -1544,6 +1548,10 @@ msgstr ""
 
 #: src/client/features/webhooks/WebhooksPage.tsx
 msgid "Add webhook"
+msgstr ""
+
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Add your own font"
 msgstr ""
 
 #: src/client/features/listen-queue/queue-store.ts
@@ -5657,6 +5665,10 @@ msgid "If that account has a confirmed email address, a link is on its way. It w
 msgstr ""
 
 #: src/routes/privacy.tsx
+msgid "If you add a font of your own in the reading settings, its file stays in this browser, also after you sign out, until you remove it there. Folio’s server never receives it."
+msgstr ""
+
+#: src/routes/privacy.tsx
 msgid "If you add a passkey, Folio keeps its public key, its credential id, a name for it, when you added it and last used it, and whether it’s synced between your devices. Never your fingerprint, face or PIN: those stay on your device, which only tells Folio it checked them. Resetting your password removes every passkey."
 msgstr ""
 
@@ -5903,6 +5915,10 @@ msgstr ""
 
 #: src/client/features/connected-apps/ConsentPage.tsx
 msgid "It sends you back to {returnHost}, which isn’t {clientHost}. Only continue if you know both."
+msgstr ""
+
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "It stays in this browser and is never sent to Folio."
 msgstr ""
 
 #: src/client/features/connected-apps/ConsentPage.tsx
@@ -8645,12 +8661,14 @@ msgstr ""
 msgid "Remind me what the book has said about …"
 msgstr ""
 
+#. Removes the reader’s own font from this browser
 #: src/client/features/github-repos/ReposPage.tsx
 #: src/client/features/library/BulkBar.tsx
 #: src/client/features/listen-queue/UpNext.tsx
 #: src/client/features/lookup/LookupCard.tsx
 #: src/client/features/offline/DeviceDownloads.tsx
 #: src/client/features/passkeys/PasskeysSection.tsx
+#: src/client/features/reader/SettingsPopover.tsx
 #: src/client/features/webhooks/WebhooksPage.tsx
 #: src/routes/account/api-keys.tsx
 msgid "Remove"
@@ -8696,6 +8714,10 @@ msgstr ""
 
 #: src/client/features/removed-books/RemoveFromLibrary.tsx
 msgid "Remove from library"
+msgstr ""
+
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Remove italic"
 msgstr ""
 
 #: src/client/features/github-repos/ReposPage.tsx
@@ -8756,6 +8778,8 @@ msgstr ""
 msgid "Repeated notices"
 msgstr ""
 
+#. Chooses another file for the reader’s own font
+#: src/client/features/reader/SettingsPopover.tsx
 #: src/routes/account/api-keys.tsx
 msgid "Replace"
 msgstr ""
@@ -10493,6 +10517,18 @@ msgstr ""
 msgid "That file couldn’t be read. Choose the EPUB or PDF you imported."
 msgstr ""
 
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "That file holds several fonts. Choose a single .ttf, .otf, .woff or .woff2 file."
+msgstr ""
+
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "That file is larger than 20 MB. Choose a smaller one."
+msgstr ""
+
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "That file isn’t a font this browser can use. Choose a .ttf, .otf, .woff or .woff2 file."
+msgstr ""
+
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "That goal isn’t one of the choices."
 msgstr ""
@@ -10854,6 +10890,10 @@ msgstr ""
 msgid "The Folio voice runs on:"
 msgstr ""
 
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "The font couldn’t be saved. Try again."
+msgstr ""
+
 #: src/routes/credits.tsx
 msgid "The free public-domain books you can search for on My books come from <0>Project Gutenberg</0>, which has offered free ebooks since 1971. Folio fetches the book you choose from it, and you import it into your own library."
 msgstr ""
@@ -11128,7 +11168,7 @@ msgid "Theme"
 msgstr ""
 
 #: src/client/features/reader/SettingsPopover.tsx
-msgid "Theme (with its custom colours), font, line spacing and page width follow you to your other devices."
+msgid "Theme (with its custom colours), font, line spacing and page width follow you to your other devices. Your own font, text weight, spacing and margins stay on this device."
 msgstr ""
 
 #: src/client/features/run-code/run-messages.ts
@@ -11137,6 +11177,10 @@ msgstr ""
 
 #: src/client/features/run-code/run-messages.ts
 msgid "There is no {language} example above this one in this file."
+msgstr ""
+
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "There isn’t enough room on this device. Remove some downloads and try again."
 msgstr ""
 
 #: src/client/features/read-aloud/messages.ts
@@ -13663,6 +13707,10 @@ msgstr ""
 msgid "Your Folio email address is ready."
 msgstr ""
 
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Your font file is no longer on this device. Add it again."
+msgstr ""
+
 #: src/routes/privacy.tsx
 msgid "Your highlights and bookmarks in a downloaded book are kept in this browser with it, so they show offline. Changes you make to them offline wait in this browser until they’re sent to your account, once you’re back online. Both are deleted when you sign out, and when you remove the download."
 msgstr ""
@@ -13807,6 +13855,10 @@ msgstr ""
 
 #: src/routes/account/api-keys.tsx
 msgid "Your own endpoint"
+msgstr ""
+
+#: src/client/features/reader/SettingsPopover.tsx
+msgid "Your own font"
 msgstr ""
 
 #: src/client/features/ask-prompts/prompt-messages.ts

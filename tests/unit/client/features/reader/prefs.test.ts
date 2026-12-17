@@ -32,6 +32,7 @@ import {
   stepFontSize,
   THEME_NAMES,
   THEME_OPTIONS,
+  textVariables,
   textWeight,
   WEIGHT_NAMES,
   WEIGHT_OPTIONS,
@@ -232,6 +233,48 @@ describe('text weight, spacing and margins', () => {
   it('draws the saved weight where the font has it, and light and medium as regular where it doesn’t', () => {
     expect(CHOICES.weight.values.map((weight) => textWeight('literata', weight))).toEqual([300, 400, 500, 600])
     expect(CHOICES.weight.values.map((weight) => textWeight('opendyslexic', weight))).toEqual([400, 400, 400, 600])
+  })
+})
+
+describe('the reader’s own font', () => {
+  const STATIC = { variable: false }
+  const VARIABLE = { variable: true }
+
+  it('is off unless it was saved as true, and stays on this device', () => {
+    expect(DEFAULT_PREFS.ownFont).toBe(false)
+    expect(parsePrefs('{"ownFont":true}', LIGHT).ownFont).toBe(true)
+    for (const ownFont of [false, 'true', 1, null])
+      expect(parsePrefs(JSON.stringify({ ownFont }), LIGHT).ownFont, String(ownFont)).toBe(false)
+    expect(changesSynced({ ownFont: true }, DEFAULT_PREFS)).toBe(false)
+    expect(pickSynced({ ...DEFAULT_PREFS, ownFont: true })).toEqual(pickSynced(DEFAULT_PREFS))
+  })
+
+  it('stays on when another font arrives by sync, which changes only what is underneath', () => {
+    const synced = withSynced({ ...DEFAULT_PREFS, ownFont: true }, { ...pickSynced(DEFAULT_PREFS), font: 'geist' })
+    expect(synced).toMatchObject({ ownFont: true, font: 'geist' })
+  })
+
+  it('draws the text, with the chosen font for the letters it lacks', () => {
+    const prefs: ReaderPrefs = { ...DEFAULT_PREFS, ownFont: true, font: 'geist' }
+    expect(textVariables(prefs, STATIC)['--reader-font']).toBe(`"Folio Own", ${FONT_FAMILIES.geist}`)
+  })
+
+  it('counts as off when no font is remembered, or another is chosen', () => {
+    const prefs: ReaderPrefs = { ...DEFAULT_PREFS, ownFont: true, font: 'opendyslexic', weight: 'medium' }
+    expect(textVariables(prefs, null)).toEqual(textVariables({ ...prefs, ownFont: false }, null))
+    expect(textVariables({ ...prefs, ownFont: false }, VARIABLE)).toEqual(textVariables(prefs, null))
+  })
+
+  it('has every weight when it is variable, and regular and bold when it isn’t, whatever font is underneath', () => {
+    for (const font of READER_FONTS) {
+      expect(weightChoices(font, VARIABLE), font).toEqual(['light', 'regular', 'medium', 'bold'])
+      expect(weightChoices(font, STATIC), font).toEqual(['regular', 'bold'])
+    }
+    expect(textWeight('opendyslexic', 'light', VARIABLE)).toBe(300)
+    expect(textWeight('literata', 'light', STATIC)).toBe(400)
+    const light: ReaderPrefs = { ...DEFAULT_PREFS, ownFont: true, weight: 'light' }
+    expect(textVariables(light, STATIC)['--reader-weight']).toBe('400')
+    expect(textVariables(light, VARIABLE)['--reader-weight']).toBe('300')
   })
 })
 
