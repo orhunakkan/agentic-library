@@ -156,13 +156,13 @@ describe('the inbox and the archive', () => {
       'mail-new': 'Your new address is ready. The old one no longer works.',
       'mail-off': 'Your Folio email address is off. Mail already waiting stays until you save or discard it.',
       'summary-on': 'New articles you save will be summarised.',
-      'summary-off': 'New articles are no longer summarised. The summaries you have stay.',
+      'summary-off': 'New articles are no longer summarised or put on your shelves. What you have stays as it is.',
       summarising: 'Your model is summarising the article. Open this page again in a moment to read it.',
       summarised: 'This article has its summary already.',
       shelved: 'Added to the shelf.',
       'shelves-dismissed': 'Suggestions dismissed.',
       'file-on':
-        'New articles will go on the suggested shelves you already have. Earlier suggestions still wait for you.',
+        'Articles summarised from now on will go on the suggested shelves you already have. Earlier suggestions still wait for you.',
       'file-off': 'New articles are no longer put on your shelves. Those filed already stay there.',
       unshelved: 'Taken off the shelf.',
     })

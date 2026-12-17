@@ -170,11 +170,12 @@ const FILING_SETTINGS = ['file-on', 'file-off'] as const
 const SUMMARY_INTENTS = ['summarise', 'shelve', 'dismiss-shelves', 'unshelve'] as const
 type SummaryIntent = (typeof SUMMARY_INTENTS)[number]
 
-/** Sets the reader's setting, recorded when it changes, and answers what to land on. */
+/** Sets the reader's setting, recorded when it changes, as is filing going off with it; answers what to land on. */
 async function changeSetting(db: Pool, userId: number, on: boolean, ip: string | null): Promise<string> {
   if (on && !(await readerAiTarget(db, userId))) return 'error=no_key'
-  if ((await setSummariseArticles(db, userId, on)) !== on)
-    await recordEvent(db, 'article.summary_changed', { userId, ip, detail: { on } })
+  const { changed, filingOff } = await setSummariseArticles(db, userId, on)
+  if (changed) await recordEvent(db, 'article.summary_changed', { userId, ip, detail: { on } })
+  if (filingOff) await recordEvent(db, 'article.filing_changed', { userId, ip, detail: { on: false } })
   return `status=${on ? 'summary-on' : 'summary-off'}`
 }
 

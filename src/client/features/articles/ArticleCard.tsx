@@ -1,8 +1,9 @@
 import { Trans, useLingui } from '@lingui/react/macro'
+import { useRouter } from '@tanstack/react-router'
 import { AppLink } from '~/client/components/AppLink'
 import { AddToQueue } from '~/client/features/listen-queue/AddToQueue'
 import { cn } from '~/client/lib/cn'
-import type { ArticlesView, ArticleView } from '~/shared/articles/contract'
+import type { ArticlesView, ArticleView, FiledShelf } from '~/shared/articles/contract'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { formatDate } from '~/shared/i18n/intl-format'
 import { shelfFilter } from '~/shared/shelves/shelves'
@@ -87,6 +88,28 @@ function CardAction({
 }
 
 /**
+ * A shelf the model put the article on, as a link to it in the library; by name alone for an archived article, which
+ * the library leaves out. The model files on the server, so a library this tab has open already is loaded again.
+ */
+function FiledShelfName({ id, name, archived }: FiledShelf & { archived: boolean }) {
+  const router = useRouter()
+  const nameClass = 'min-w-0 text-[14px] font-semibold break-words text-ink'
+  if (archived) return <span className={nameClass}>{name}</span>
+  return (
+    <AppLink
+      href={`/library?filter=${shelfFilter(id)}`}
+      preload={false}
+      onClick={() => void router.invalidate({ filter: (match) => match.routeId === '/library/' })}
+      className={cn(nameClass, 'underline decoration-line underline-offset-4 transition hover:decoration-accent')}
+      data-testid="article-filed-shelf"
+      data-key={id}
+    >
+      {name}
+    </AppLink>
+  )
+}
+
+/**
  * What the reader's AI model wrote of the article: its summary, closed until opened, or why there is none, with a
  * button to ask for one; the shelves it put the article on, each with a button to take it off; and the shelves it
  * suggested, each a button. `summarising` is the reader's setting.
@@ -142,15 +165,7 @@ function ArticleSummary({
           <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
             {filedShelves.map(({ id, name }) => (
               <div key={id} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-                <AppLink
-                  href={`/library?filter=${shelfFilter(id)}`}
-                  preload={false}
-                  className="min-w-0 text-[14px] font-semibold break-words text-ink underline decoration-line underline-offset-4 transition hover:decoration-accent"
-                  data-testid="article-filed-shelf"
-                  data-key={id}
-                >
-                  {name}
-                </AppLink>
+                <FiledShelfName id={id} name={name} archived={article.archivedAt !== null} />
                 <CardAction
                   intent="unshelve"
                   label={t`Take off ${name}`}

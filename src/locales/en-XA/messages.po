@@ -1911,6 +1911,10 @@ msgstr ""
 msgid "articles only"
 msgstr ""
 
+#: src/client/features/articles/article-messages.ts
+msgid "Articles summarised from now on will go on the suggested shelves you already have. Earlier suggestions still wait for you."
+msgstr ""
+
 #: src/routes/terms.tsx
 msgid "As far as the law allows, Folio isn’t liable for lost data or for indirect loss from using it. Nothing here limits liability that the law doesn’t let anyone limit."
 msgstr ""
@@ -6790,11 +6794,7 @@ msgid "New articles are no longer put on your shelves. Those filed already stay 
 msgstr ""
 
 #: src/client/features/articles/article-messages.ts
-msgid "New articles are no longer summarised. The summaries you have stay."
-msgstr ""
-
-#: src/client/features/articles/article-messages.ts
-msgid "New articles will go on the suggested shelves you already have. Earlier suggestions still wait for you."
+msgid "New articles are no longer summarised or put on your shelves. What you have stays as it is."
 msgstr ""
 
 #: src/client/features/articles/article-messages.ts

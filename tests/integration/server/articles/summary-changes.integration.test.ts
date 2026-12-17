@@ -1,4 +1,5 @@
 import { afterAll, describe, expect } from 'vitest'
+import { setFileArticles } from '~/server/articles/filing'
 import { dismissShelves, setSummariseArticles, shelveArticle } from '~/server/articles/summary-changes'
 import { closeDb, getDb } from '~/server/db'
 import { createShelf, listShelves } from '~/server/shelves/store'
@@ -24,11 +25,15 @@ async function readerWithArticle(suggested: string[] = []) {
 }
 
 describe('setSummariseArticles', () => {
-  it('answers what the setting was before', async () => {
+  it('answers what it changed: the setting itself, and filing that went off with it', async () => {
     const { userId } = await readerWithArticle()
-    expect(await setSummariseArticles(db(), userId, true)).toBe(false)
-    expect(await setSummariseArticles(db(), userId, true)).toBe(true)
-    expect(await setSummariseArticles(db(), userId, false)).toBe(true)
+    const set = (on: boolean) => setSummariseArticles(db(), userId, on)
+    expect(await set(false)).toEqual({ changed: false, filingOff: false })
+    expect(await set(true)).toEqual({ changed: true, filingOff: false })
+    await setFileArticles(db(), userId, true)
+    expect(await set(true)).toEqual({ changed: false, filingOff: false })
+    expect(await set(false)).toEqual({ changed: true, filingOff: true })
+    expect(await set(false)).toEqual({ changed: false, filingOff: false })
   })
 })
 

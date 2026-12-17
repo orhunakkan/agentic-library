@@ -955,6 +955,14 @@ describe('article summaries', () => {
     expect((await filingChanges(user.id)).map((row) => row.detail)).toEqual([{ on: true }, { on: false }])
   })
 
+  it('records that filing went off with summaries, and nothing when it was off already', async () => {
+    const { user, cookie } = await withEndpoint()
+    for (const intent of ['summary-on', 'file-on', 'summary-off', 'summary-on', 'summary-off'])
+      await form(cookie, { intent })
+    expect((await filingChanges(user.id)).map((row) => row.detail)).toEqual([{ on: true }, { on: false }])
+    expect(await changes(user.id)).toHaveLength(4)
+  })
+
   it('can’t turn filing on while summaries are off', async () => {
     const { user, cookie } = await withEndpoint()
     expect(where(await form(cookie, { intent: 'file-on' }))).toEqual(listed('error=summaries-off'))

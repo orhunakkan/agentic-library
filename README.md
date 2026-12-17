@@ -101,8 +101,8 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   book (its audio is uploaded to your account), and save web articles and newsletters to read later, in an inbox you
   archive them from. Turn on article summaries on Articles and the AI model you chose for Ask, on your own key or
   endpoint, writes a short summary of each article you save and suggests shelves to file it on; it's off until you turn
-  it on, and an article goes on a shelf only when you press it. Or turn on filing there too, and each new article goes
-  by itself on the suggested shelves you already have; its card says which, and takes it off again. Where the server
+  it on, and an article goes on a shelf only when you press it, unless you turn on filing there too: then each goes by
+  itself on the suggested shelves you already have, and its card says which and takes it off again. Where the server
   has [email to Folio](#email-to-folio) on, get a private address on Articles and
   email newsletters and book files to it: a newsletter is saved as an article the next time you open Articles, and a
   book file waits on the books page for you to import it. An emailed file passes through Folio's server, unlike one

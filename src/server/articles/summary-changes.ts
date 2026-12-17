@@ -11,23 +11,28 @@ import type { UserArticle } from '../user-books.ts'
 import { scheduleSummary } from './summary.ts'
 
 /**
- * Turns summarising new articles on or off, and answers what it was before. Turning it off also stops the summaries
- * waiting to be written, so nothing more is sent; one being written already is left to finish. It turns filing off too,
- * which never comes back by itself.
+ * Turns summarising new articles on or off, and answers whether that changed it, and whether it turned off the filing
+ * that was on with it, which never comes back by itself. Turning it off also stops the summaries waiting to be written,
+ * so nothing more is sent; one being written already is left to finish.
  */
-export function setSummariseArticles(db: Pool, userId: number, on: boolean): Promise<boolean> {
-  return db.begin(async (tx): Promise<boolean> => {
-    const [row] = await tx<{ previous: boolean }[]>`
+export function setSummariseArticles(
+  db: Pool,
+  userId: number,
+  on: boolean,
+): Promise<{ changed: boolean; filingOff: boolean }> {
+  return db.begin(async (tx): Promise<{ changed: boolean; filingOff: boolean }> => {
+    const [row] = await tx<{ previous: boolean; filing: boolean }[]>`
       update users u set summarise_articles = ${on}, file_articles = u.file_articles and ${on} and old.previous
-      from (select summarise_articles as previous from users where id = ${userId} for update) old
+      from (select summarise_articles as previous, file_articles as filing from users where id = ${userId} for update) old
       where u.id = ${userId}
-      returning old.previous`
+      returning old.previous, old.filing`
     if (!on)
       await tx`
         update user_books set summary_state = null, summary_leased_until = null
         where user_id = ${userId} and summary_state = 'pending'
           and (summary_leased_until is null or summary_leased_until < now())`
-    return row?.previous ?? on
+    const wasOn = row?.previous ?? on
+    return { changed: wasOn !== on, filingOff: !on && wasOn && row?.filing === true }
   })
 }
 

@@ -1,4 +1,5 @@
 import '~/client/styles/app.css'
+import { createFileRoute } from '@tanstack/react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { type ArticlesNotice, ArticlesPage } from '~/client/features/articles/ArticlesPage'
@@ -9,7 +10,7 @@ import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import type { QueueState } from '~/shared/listen-queue/contract'
 import type { MailItemView } from '~/shared/mail-in/contract'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
-import { mountAt } from '../../../../support/client/router'
+import { mountAt, mountRoutes } from '../../../../support/client/router'
 
 /** The listening queue, which each card's Add to queue button reads. */
 const server = vi.hoisted(() => ({ getListenQueue: vi.fn<() => Promise<QueueState>>() }))
@@ -369,7 +370,11 @@ describe('ArticlesPage: the article summaries setting', () => {
 
   it.each([
     ['summary-on', 'articles-done', 'New articles you save will be summarised.'],
-    ['summary-off', 'articles-done', 'New articles are no longer summarised. The summaries you have stay.'],
+    [
+      'summary-off',
+      'articles-done',
+      'New articles are no longer summarised or put on your shelves. What you have stays as it is.',
+    ],
     [
       'summarising',
       'articles-done',
@@ -381,7 +386,7 @@ describe('ArticlesPage: the article summaries setting', () => {
     [
       'file-on',
       'articles-done',
-      'New articles will go on the suggested shelves you already have. Earlier suggestions still wait for you.',
+      'Articles summarised from now on will go on the suggested shelves you already have. Earlier suggestions still wait for you.',
     ],
     ['file-off', 'articles-done', 'New articles are no longer put on your shelves. Those filed already stay there.'],
     ['unshelved', 'articles-done', 'Taken off the shelf.'],
@@ -549,6 +554,47 @@ describe('ArticlesPage: an article’s summary', () => {
     const suggested = page.getByTestId('article-suggested-shelf').element()
     expect(filed.element().compareDocumentPosition(suggested)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     await expectNoAxeViolations()
+  })
+
+  it('opens the shelf as it is now, not as the library was when it was last open', async () => {
+    const shelf = { id: '5e7a1c3e-5d4f-4a2b-9c8d-1e2f3a4b5c6d', name: 'History' }
+    const loads = vi.fn(() => null)
+    const library = createFileRoute('/library/')({
+      staleTime: Number.POSITIVE_INFINITY,
+      loader: loads,
+      component: () => <h1>Library</h1>,
+    })
+    const articles = createFileRoute('/account/articles/')({
+      component: () => <ArticlesPage state={ready([{ ...OLD, filedShelves: [shelf] }], null, [], FILING)} />,
+    })
+    const router = await mountRoutes(
+      [
+        { route: library, path: '/library/' },
+        { route: articles, path: '/account/articles/' },
+      ],
+      { sourceUrl: null },
+      { url: '/library', context: { viewer: { username: 'ada' } } },
+    )
+    await router.navigate({ to: '/account/articles' })
+    await expect.element(page.getByTestId('article-filed-shelf')).toBeVisible()
+    expect(loads).toHaveBeenCalledTimes(1)
+    await page.getByTestId('article-filed-shelf').click()
+    await expect.element(page.getByRole('heading', { name: 'Library' })).toBeVisible()
+    expect(loads).toHaveBeenCalledTimes(2)
+  })
+
+  it('names the shelf of an archived article without a link, as the library leaves archived articles out', async () => {
+    const filedShelves = [{ id: '5e7a1c3e-5d4f-4a2b-9c8d-1e2f3a4b5c6d', name: 'History' }]
+    await mountPage([{ ...FILED_FIRST, filedShelves }], { view: 'archive', summary: FILING })
+    const filed = page.getByTestId('article-filed-shelves')
+    await expect.element(filed.getByText('History', { exact: true })).toBeVisible()
+    expect(filed.getByRole('link').query()).toBeNull()
+    expect(fields('article-unshelve', FILED_FIRST.id)).toEqual({
+      intent: 'unshelve',
+      id: FILED_FIRST.id,
+      view: 'archive',
+      shelf: filedShelves[0]?.id,
+    })
   })
 
   it('says nothing of the model’s shelves for an article it put on none', async () => {
