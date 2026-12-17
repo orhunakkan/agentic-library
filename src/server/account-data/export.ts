@@ -112,6 +112,8 @@ export interface AccountRows {
     summariseArticles: boolean
     /** Whether each new article goes on the suggested shelves the reader has. */
     fileArticles: boolean
+    /** Whether new books are looked up by title and author. */
+    lookUpTitles: boolean
     /** How many highlights a day the daily review shows; null for the default. */
     dailyReviewSize: number | null
   }
@@ -489,6 +491,7 @@ export function toAccountExport(
       keepAskHistory: rows.account.keepAskHistory,
       summariseArticles: rows.account.summariseArticles,
       fileArticles: rows.account.fileArticles,
+      lookUpTitles: rows.account.lookUpTitles,
       dailyReviewSize: rows.account.dailyReviewSize ?? DEFAULT_DAILY_SIZE,
     },
     sessions: rows.sessions.map((session) => ({

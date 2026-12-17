@@ -45,6 +45,7 @@ import { useMounted } from '~/client/lib/use-mounted'
 import { isMailArticle } from '~/shared/articles/contract'
 import { minutesFor } from '~/shared/articles/read-time'
 import type { JournalSummaryState } from '~/shared/book-journal/contract'
+import type { DetailsOffer } from '~/shared/content/details-offer'
 import type { TextDirection } from '~/shared/content/direction'
 import { PRIVATE_SHELF_HUE } from '~/shared/content/hues'
 import {
@@ -64,6 +65,7 @@ import type { KoreaderState } from '~/shared/koreader/source'
 import { matchesQuery } from '~/shared/lib/search'
 import type { RatingState } from '~/shared/ratings/ratings'
 import type { BookStatusState } from '~/shared/reading-status/status'
+import { OfferCard } from './OfferCard'
 
 /** A book's or an audiobook's page, as its details form takes it: a direction only for a book with pages. */
 export type DetailsPage = Omit<Page, 'startHref' | 'toc' | 'audiobook' | 'textDirection' | 'vertical'> & {
@@ -968,6 +970,7 @@ export function PrivateBookPage({
   status,
   journal,
   koreader,
+  offer,
 }: {
   page: Page
   notices: PageNotice[]
@@ -976,6 +979,8 @@ export function PrivateBookPage({
   journal: JournalSummaryState
   /** Whether the reader can sync with KOReader, and when this book was linked to its file. */
   koreader: KoreaderState
+  /** A match found by the book's title and author, for the reader to confirm. */
+  offer: DetailsOffer | null
 }) {
   const { t } = useLingui()
   const hydrated = useMounted()
@@ -993,7 +998,8 @@ export function PrivateBookPage({
         </Notice>
       ))}
       <Header page={page} rating={rating} status={status} />
-      {hydrated && !page.image && !page.article && <CoverPrompt actions={actions} />}
+      {offer && <OfferCard offer={offer} />}
+      {!offer && hydrated && !page.image && !page.article && <CoverPrompt actions={actions} />}
       <div className="grid gap-12 py-12">
         <About page={page} />
         <BookJournal slug={page.slug} journal={journal} />

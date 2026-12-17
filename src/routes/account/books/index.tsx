@@ -8,7 +8,9 @@ import { AppLink } from '~/client/components/AppLink'
 import { BookCover } from '~/client/components/BookCover'
 import { AccountPage, Button, DateTime, Notice, Section } from '~/client/features/account/ui'
 import { lengthMessage } from '~/client/features/book-details/book-facts'
+import { OfferCard } from '~/client/features/book-details/OfferCard'
 import { OFFER_DISMISSED, OFFER_GONE, OFFER_USED } from '~/client/features/book-details/page-notices'
+import { TitleLookupSetting } from '~/client/features/book-details/TitleLookupSetting'
 import { FreeBooks } from '~/client/features/gutenberg/FreeBooks'
 import { bookQuotaText } from '~/client/features/import/import-problems'
 import type { CoverRefusal } from '~/client/features/import/private-book-save'
@@ -117,6 +119,8 @@ function BooksScreen() {
     audiobooks,
     audioBytesUsed,
     titleLookup,
+    googleBooks,
+    offers,
     bookCount,
     limits,
     freeBooks,
@@ -208,6 +212,21 @@ function BooksScreen() {
         />
       )}
 
+      {offers.length > 0 && (
+        <Section id="details-to-check" title={t`Details to check`}>
+          <p className="text-[14.5px] leading-relaxed text-muted">
+            <Trans>Found by title and author. Nothing about a book changes until you add the details.</Trans>
+          </p>
+          <ul className="mt-4 divide-y divide-line" data-testid="details-offers">
+            {offers.map((each) => (
+              <li key={each.book.id} className="py-5 first:pt-0 last:pb-0">
+                <OfferCard offer={each} listed />
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
       <Section id="import" title={t`Import a book`}>
         <p className="text-[14.5px] leading-relaxed text-muted">
           <Trans>Import only books you have the right to read. Imported books are private to your account.</Trans>
@@ -268,6 +287,8 @@ function BooksScreen() {
             </p>
           </Section>
         ))}
+
+      <TitleLookupSetting on={titleLookup} googleBooks={googleBooks} />
 
       <Section id="books" title={t`Your books`}>
         {books.length === 0 ? (

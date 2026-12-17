@@ -57,12 +57,13 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       keep_ask_history: boolean
       summarise_articles: boolean
       file_articles: boolean
+      look_up_titles: boolean
       daily_review_size: number | null
     }[]
   >`
     select username, role, created_at, password_changed_at, ai_model, speech_model, notes_page_color, email, email_verified_at,
       email_bounced_at, time_zone, locale, save_words, keep_ask_history,
-      summarise_articles, file_articles, daily_review_size
+      summarise_articles, file_articles, look_up_titles, daily_review_size
     from users where id = ${userId}`
   if (!account) return null
 
@@ -662,6 +663,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
       keepAskHistory: account.keep_ask_history,
       summariseArticles: account.summarise_articles,
       fileArticles: account.file_articles,
+      lookUpTitles: account.look_up_titles,
       dailyReviewSize: account.daily_review_size,
     },
     sessions: sessions.map((session) => ({

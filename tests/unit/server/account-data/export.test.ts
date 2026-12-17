@@ -26,6 +26,7 @@ const rows = (): AccountRows => ({
     keepAskHistory: true,
     summariseArticles: true,
     fileArticles: true,
+    lookUpTitles: true,
     dailyReviewSize: 10,
   },
   sessions: [
@@ -634,6 +635,7 @@ describe('toAccountExport', () => {
       'keepAskHistory',
       'summariseArticles',
       'fileArticles',
+      'lookUpTitles',
       'dailyReviewSize',
     ])
     expect(keysOf(out.sessions[0])).toEqual(['device', 'ip', 'createdAt', 'lastSeenAt', 'expiresAt'])
@@ -1092,6 +1094,7 @@ describe('toAccountExport', () => {
     expect(out.account.keepAskHistory).toBe(true)
     expect(out.account.summariseArticles).toBe(true)
     expect(out.account.fileArticles).toBe(true)
+    expect(out.account.lookUpTitles).toBe(true)
     expect(keysOf(out.activity[0])).toEqual(['event', 'at', 'ip', 'detail'])
   })
 

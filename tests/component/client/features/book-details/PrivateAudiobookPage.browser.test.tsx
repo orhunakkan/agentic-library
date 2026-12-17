@@ -7,11 +7,13 @@ import { writeEpisode } from '~/client/features/player/position-store'
 import { Route } from '~/routes/account/books/$id/index'
 import type { TranscriptView } from '~/shared/audiobooks/transcript'
 import { privateBookSlug } from '~/shared/content/book-slug'
+import type { DetailsOffer } from '~/shared/content/details-offer'
 import type { PrivateAudiobookPage } from '~/shared/content/private-book'
 import { NO_DETAILS } from '~/shared/import/details'
 import type { RatingState } from '~/shared/ratings/ratings'
 import type { BookStatusState } from '~/shared/reading-status/status'
 import type { ShelvesState } from '~/shared/shelves/contract'
+import { detailsOffer } from '../../../../fixtures/details-offers'
 import { BOOK_ID, EBOOK_ID, privateAudiobook } from '../../../../fixtures/private-books'
 import { clearAudioCopies, keepAudioCopy } from '../../../../support/client/audio-copies'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
@@ -56,7 +58,11 @@ function PlayerState() {
 async function openAudiobook(
   book: PrivateAudiobookPage = privateAudiobook(),
   query = '',
-  { status = STATUS, locale }: { status?: BookStatusState; locale?: 'en-XA' } = {},
+  {
+    status = STATUS,
+    locale,
+    offer = null,
+  }: { status?: BookStatusState; locale?: 'en-XA'; offer?: DetailsOffer | null } = {},
 ) {
   server.getPrivateBookPage.mockResolvedValue({
     format: 'audio',
@@ -64,6 +70,7 @@ async function openAudiobook(
     rating: READY,
     status,
     journal: { state: 'ready', note: null, entries: [], total: 0 },
+    offer,
   })
   return mountRoute(
     Route,
@@ -128,6 +135,27 @@ describe('the private audiobook page', () => {
   it('ignores a place in a chapter the audiobook doesn’t have', async () => {
     await openAudiobook(privateAudiobook(), '?listen=9&at=240')
     await expect.element(main.getByTestId('private-audiobook-listen')).toHaveTextContent('Listen')
+  })
+
+  it('shows the recording offered for it in place of the cover prompt, and is translated', async () => {
+    const recording = {
+      book: { id: BOOK_ID, title: 'Ţĥé Ŵàṽéŝ', author: 'Ṽ' },
+      source: 'librivox',
+      url: 'https://librivox.org/the-waves/',
+      title: 'Ŵàṽéŝ',
+      author: 'Ṽ',
+      description: 'Ŝíx ṽóíćéŝ.',
+      series: { name: 'Ŝéŕíéŝ', number: 2 },
+    } as const
+    await openAudiobook(privateAudiobook(), '', { offer: detailsOffer(recording) })
+    const card = page.getByTestId('details-offer')
+    await expect.element(card.getByRole('link', { name: 'See it on LibriVox' })).toBeVisible()
+    expect(page.getByTestId('cover-prompt').query()).toBeNull()
+    await expectNoAxeViolations()
+    document.body.replaceChildren()
+    await openAudiobook(privateAudiobook(), '', { offer: detailsOffer(recording), locale: 'en-XA' })
+    await expect.element(card).toBeVisible()
+    expect(untranslatedWords(visibleText(card.element() as HTMLElement), ['LibriVox'])).toEqual([])
   })
 
   it('has no accessibility problems', async () => {

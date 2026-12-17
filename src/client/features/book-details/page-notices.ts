@@ -132,10 +132,17 @@ const FILLED_NAMES: Record<FilledField, MessageDescriptor> = {
   series: msg`the series`,
 }
 
+/** The fields' names as a list in the page's language: "a cover, a description and the year". */
+export const filledList = (fields: readonly FilledField[], i18n: I18n): string =>
+  formatList(
+    i18n.locale,
+    fields.map((field) => i18n._(FILLED_NAMES[field])),
+    { type: 'conjunction' },
+  )
+
 /** What an import filled in from the ISBN. It names no source: Cover and details says where a cover came from. */
 function filledMessage(fields: readonly FilledField[], i18n: I18n): MessageDescriptor {
-  const names = fields.map((field) => i18n._(FILLED_NAMES[field]))
-  const list = formatList(i18n.locale, names, { type: 'conjunction' })
+  const list = filledList(fields, i18n)
   return msg`${plural(fields.length, {
     one: `Added ${list} from the book’s ISBN. Change it under Cover and details.`,
     other: `Added ${list} from the book’s ISBN. Change them under Cover and details.`,

@@ -470,11 +470,22 @@ function PrivacyPage() {
         </p>
         <p>
           <Trans>
-            When you look up a book’s details or a word, Folio’s server asks Open Library, Wiktionary or Wikipedia for
-            the title, ISBN or word. When a book you import has an ISBN and lacks a cover, a description or a year, the
-            server asks Open Library for that ISBN, and Google Books too if this site is set up to use it, to fill them
-            in. Your IP address isn’t sent to them, except that your browser loads the covers a search of yours finds
-            from Open Library or Google Books, which then see it.
+            When you look up a book’s details or a word, Folio’s server asks other sites for the title and author, the
+            ISBN or the word: Wiktionary or Wikipedia for a word, and for a book it asks Open Library, and Google Books
+            too if this site is set up to use it. When a book or audiobook you import has an ISBN and lacks a cover, a
+            description, a year, a publisher or a series, the server looks that ISBN up the same way to fill them in.
+            Your IP address isn’t sent to them, except that your browser loads the covers a search of yours finds from
+            Open Library or Google Books, which then see it.
+          </Trans>
+        </p>
+        <p>
+          <Trans>
+            If you turn on looking up new books by title on My books, Folio’s server also looks up each new book or
+            audiobook that has no ISBN, or whose ISBN isn’t found. It is off until you do. Then its title and author go
+            to Open Library, and to Google Books too if this site is set up to use it, and for an audiobook the start of
+            its title goes to LibriVox, whose covers come from archive.org. Folio keeps a match with its cover for you
+            to check, so your browser asks no other site for it. Once you answer, its cover and description are your
+            book’s or are deleted, and the rest of it is kept until you delete the book, so that you aren’t asked again.
           </Trans>
         </p>
         <p>

@@ -59,6 +59,7 @@ function BookScreen() {
         rating={data.rating}
         status={data.status}
         journal={data.journal}
+        offer={data.offer}
         offline={data.offline}
         editChapters={search.edit === 'chapters'}
         listenFrom={search.listen === undefined ? null : { episode: search.listen, ms: (search.at ?? 0) * 1000 }}
@@ -72,6 +73,7 @@ function BookScreen() {
       status={data.status}
       journal={data.journal}
       koreader={data.koreader}
+      offer={data.offer}
     />
   )
 }

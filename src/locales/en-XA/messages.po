@@ -853,6 +853,10 @@ msgstr ""
 msgid "{name}, book {number}"
 msgstr ""
 
+#: src/client/features/book-details/OfferCard.tsx
+msgid "{name}, book {place}"
+msgstr ""
+
 #: src/client/features/reading-stats/year-text.ts
 msgid "{numbers} Most highlighted: {book}."
 msgstr ""
@@ -1298,6 +1302,10 @@ msgstr ""
 msgid "A key ends when you revoke it, after 180 days unused, or when you change your password or sign out everywhere."
 msgstr ""
 
+#: src/client/features/book-details/TitleLookupSetting.tsx
+msgid "A match with a cover or a description waits for you to check, and nothing about the book changes until you say yes. Books with an ISBN are looked up by it either way."
+msgstr ""
+
 #: src/client/features/read-aloud/messages.ts
 msgid "A natural voice that sounds the same on every device and works offline. About {size} MB, downloaded once."
 msgstr ""
@@ -1574,6 +1582,10 @@ msgstr ""
 
 #: src/client/features/organise/OrganisePage.tsx
 msgid "Add the tag {name}"
+msgstr ""
+
+#: src/client/features/book-details/OfferCard.tsx
+msgid "Add these details<0> to {bookTitle}</0>"
 msgstr ""
 
 #: src/client/features/xray/XrayTab.tsx
@@ -3931,6 +3943,10 @@ msgstr ""
 msgid "Details saved."
 msgstr ""
 
+#: src/routes/account/books/index.tsx
+msgid "Details to check"
+msgstr ""
+
 #: src/client/features/read-aloud/voices.ts
 msgid "Device voice"
 msgstr ""
@@ -5350,6 +5366,10 @@ msgstr ""
 msgid "Forward a sentence"
 msgstr ""
 
+#: src/routes/account/books/index.tsx
+msgid "Found by title and author. Nothing about a book changes until you add the details."
+msgstr ""
+
 #: src/routes/credits.tsx
 msgid "Free books"
 msgstr ""
@@ -5534,7 +5554,7 @@ msgstr ""
 msgid "Good"
 msgstr ""
 
-#: src/client/features/book-details/LookupPanel.tsx
+#: src/client/features/book-details/lookup-problems.ts
 msgid "Google Books"
 msgstr ""
 
@@ -5862,6 +5882,10 @@ msgid "If you turn on article summaries on the Articles page, or press Summarise
 msgstr ""
 
 #: src/routes/privacy.tsx
+msgid "If you turn on looking up new books by title on My books, Folio’s server also looks up each new book or audiobook that has no ISBN, or whose ISBN isn’t found. It is off until you do. Then its title and author go to Open Library, and to Google Books too if this site is set up to use it, and for an audiobook the start of its title goes to LibriVox, whose covers come from archive.org. Folio keeps a match with its cover for you to check, so your browser asks no other site for it. Once you answer, its cover and description are your book’s or are deleted, and the rest of it is kept until you delete the book, so that you aren’t asked again."
+msgstr ""
+
+#: src/routes/privacy.tsx
 msgid "If you turn on two-step sign-in, Folio keeps the key it shares with your authenticator app, encrypted, when you turned it on and when the last code was used, and a hash of each recovery code (Folio can’t read the codes themselves) with when you used it. They’re deleted when you turn it off, when an admin resets your password, or with your account; a setup you don’t finish is deleted within two hours. Your data’s download says whether it’s on and how many recovery codes are left, never the key or the codes."
 msgstr ""
 
@@ -6035,6 +6059,10 @@ msgstr ""
 msgid "Is Mr. Darcy as proud as everyone says?"
 msgstr ""
 
+#: src/client/features/book-details/OfferCard.tsx
+msgid "Is this your book?"
+msgstr ""
+
 #: src/client/features/book-details/book-facts.ts
 #: src/client/features/book-details/LookupPanel.tsx
 #: src/client/features/book-details/PrivateBookPage.tsx
@@ -6068,6 +6096,10 @@ msgstr ""
 
 #: src/client/features/reader/SettingsPopover.tsx
 msgid "It stays in this browser and is never sent to Folio."
+msgstr ""
+
+#: src/client/features/book-details/OfferCard.tsx
+msgid "It would add {adds}."
 msgstr ""
 
 #: src/client/features/connected-apps/ConsentPage.tsx
@@ -6293,6 +6325,10 @@ msgctxt "activity event"
 msgid "library.organised"
 msgstr ""
 
+#: src/client/features/book-details/lookup-problems.ts
+msgid "LibriVox"
+msgstr ""
+
 #: src/client/features/notes/Toolbar.tsx
 #: src/client/features/reader/prefs.ts
 msgid "Light"
@@ -6506,6 +6542,10 @@ msgstr ""
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Look up any word"
+msgstr ""
+
+#: src/client/features/book-details/TitleLookupSetting.tsx
+msgid "Look up new books by title and author"
 msgstr ""
 
 #: src/client/features/organise/OrganisePage.tsx
@@ -7354,6 +7394,10 @@ msgstr ""
 msgid "Not linked yet: choose the EPUB or PDF you imported, so KOReader can find this book."
 msgstr ""
 
+#: src/client/features/book-details/OfferCard.tsx
+msgid "Not my book<0> (for {bookTitle})</0>"
+msgstr ""
+
 #: src/client/features/xray/XrayIndex.tsx
 msgid "Not named on the pages you’ve read."
 msgstr ""
@@ -7804,7 +7848,7 @@ msgstr ""
 msgid "Open it<0>: {title}</0>"
 msgstr ""
 
-#: src/client/features/book-details/LookupPanel.tsx
+#: src/client/features/book-details/lookup-problems.ts
 msgid "Open Library"
 msgstr ""
 
@@ -9656,6 +9700,10 @@ msgstr ""
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "See it in Wiktionary and Wikipedia, or have the AI translate it or explain it in context."
+msgstr ""
+
+#: src/client/features/book-details/OfferCard.tsx
+msgid "See it on {site}"
 msgstr ""
 
 #: src/routes/library/$series/index.tsx
@@ -12325,6 +12373,10 @@ msgstr ""
 msgid "Turn off summaries"
 msgstr ""
 
+#: src/client/features/book-details/TitleLookupSetting.tsx
+msgid "Turn off title lookup"
+msgstr ""
+
 #: src/client/features/account/TwoStepSection.tsx
 msgid "Turn on"
 msgstr ""
@@ -12339,6 +12391,10 @@ msgstr ""
 
 #: src/client/features/articles/article-messages.ts
 msgid "Turn on summaries first. The shelves are suggested with them."
+msgstr ""
+
+#: src/client/features/book-details/TitleLookupSetting.tsx
+msgid "Turn on title lookup"
 msgstr ""
 
 #: src/client/features/account/TwoStepSection.tsx
@@ -13003,7 +13059,7 @@ msgid "When you have an audiobook transcribed, Folio’s server sends its audio,
 msgstr ""
 
 #: src/routes/privacy.tsx
-msgid "When you look up a book’s details or a word, Folio’s server asks Open Library, Wiktionary or Wikipedia for the title, ISBN or word. When a book you import has an ISBN and lacks a cover, a description or a year, the server asks Open Library for that ISBN, and Google Books too if this site is set up to use it, to fill them in. Your IP address isn’t sent to them, except that your browser loads the covers a search of yours finds from Open Library or Google Books, which then see it."
+msgid "When you look up a book’s details or a word, Folio’s server asks other sites for the title and author, the ISBN or the word: Wiktionary or Wikipedia for a word, and for a book it asks Open Library, and Google Books too if this site is set up to use it. When a book or audiobook you import has an ISBN and lacks a cover, a description, a year, a publisher or a series, the server looks that ISBN up the same way to fill them in. Your IP address isn’t sent to them, except that your browser loads the covers a search of yours finds from Open Library or Google Books, which then see it."
 msgstr ""
 
 #: src/routes/privacy.tsx
@@ -13155,6 +13211,14 @@ msgstr ""
 
 #: src/client/features/home/Features.tsx
 msgid "With an account, import an M4B or MP3 audiobook and play it in the same player, with chapters, a sleep timer and listening bookmarks. Ask the AI a question out loud while you listen: the reading pauses, and you hear the answer."
+msgstr ""
+
+#: src/client/features/book-details/TitleLookupSetting.tsx
+msgid "With this on, Folio’s server sends the title and author of each new book or audiobook with no ISBN, or whose ISBN isn’t found, to Open Library and Google Books, and the start of an audiobook’s title to LibriVox."
+msgstr ""
+
+#: src/client/features/book-details/TitleLookupSetting.tsx
+msgid "With this on, Folio’s server sends the title and author of each new book or audiobook with no ISBN, or whose ISBN isn’t found, to Open Library, and the start of an audiobook’s title to LibriVox."
 msgstr ""
 
 #: src/client/features/home/MoreFeatures.tsx

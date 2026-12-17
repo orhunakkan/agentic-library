@@ -8,6 +8,7 @@ import { Route } from '~/routes/account/books/$id/index'
 import type { JournalSummaryState } from '~/shared/book-journal/contract'
 import type { BookSearchHit } from '~/shared/content/book-search'
 import { privateBookSlug } from '~/shared/content/book-slug'
+import type { DetailsOffer } from '~/shared/content/details-offer'
 import type { PrivateBookPage } from '~/shared/content/private-book'
 import { NO_DETAILS } from '~/shared/import/details'
 import { nameMd5, partialMd5 } from '~/shared/koreader/digest'
@@ -16,6 +17,7 @@ import type { QueueState } from '~/shared/listen-queue/contract'
 import type { RatingState } from '~/shared/ratings/ratings'
 import type { BookStatusState } from '~/shared/reading-status/status'
 import type { ShelvesState } from '~/shared/shelves/contract'
+import { detailsOffer } from '../../../../fixtures/details-offers'
 import coverJpgUrl from '../../../../fixtures/images/cover.jpg?url'
 import fieldNotesUrl from '../../../../fixtures/imports/field-notes.epub?url'
 import { AUDIOBOOK_ID, BOOK_ID, PAIRED_AUDIOBOOK, privateBook } from '../../../../fixtures/private-books'
@@ -84,8 +86,17 @@ async function openBook(
   rating: RatingState = READY,
   journal: JournalSummaryState = NO_JOURNAL,
   koreader: KoreaderState = NO_KOREADER,
+  offer: DetailsOffer | null = null,
 ) {
-  server.getPrivateBookPage.mockResolvedValue({ format: 'text', page: book, rating, status: STATUS, journal, koreader })
+  server.getPrivateBookPage.mockResolvedValue({
+    format: 'text',
+    page: book,
+    rating,
+    status: STATUS,
+    journal,
+    koreader,
+    offer,
+  })
   return mountRoute(
     Route,
     '/account/books/$id/',
@@ -394,6 +405,66 @@ describe('the private book page’s KOReader link', () => {
     const [[, init]] = posted('/koreader') as [[string, RequestInit]]
     expect(JSON.parse(String(init.body))).toEqual({ unlink: true })
     await expect.element(unlink).not.toBeInTheDocument()
+  })
+})
+
+describe('a match offered for the book', () => {
+  const card = page.getByRole('region', { name: 'Is this your book?' })
+  const openOffer = (offer: DetailsOffer | null) => openBook(privateBook(), '', READY, NO_JOURNAL, NO_KOREADER, offer)
+
+  it('shows the match under the header in place of the cover prompt: what it is, what it would add and where it is from', async () => {
+    await openOffer(detailsOffer())
+    await expect.element(card).toBeVisible()
+    await expect.element(card).toHaveAttribute('data-testid', 'details-offer')
+    await expect.element(card.getByText('The Voyage Out: A Novel')).toBeVisible()
+    await expect.element(card.getByText('Virginia Woolf · 1915')).toBeVisible()
+    await expect.element(card.getByText('Early Novels, book 1.5')).toBeVisible()
+    await expect.element(card.getByText('Rachel sails for South America.')).toBeVisible()
+    await expect.element(card.getByText('It would add a cover, a description, the year and the series.')).toBeVisible()
+    await expect
+      .element(card.getByRole('link', { name: 'See it on Open Library' }))
+      .toHaveAttribute('href', 'https://openlibrary.org/works/OL39360W')
+    expect(page.getByTestId('cover-prompt').query()).toBeNull()
+    await expectNoAxeViolations()
+  })
+
+  it('loads nothing from another site', async () => {
+    await openOffer(detailsOffer())
+    await expect.element(card).toBeVisible()
+    const sources = [...card.element().querySelectorAll('img, source, iframe')].map((el) => el.getAttribute('src'))
+    expect(sources).toEqual([`/account/books/${BOOK_ID}/offer-cover?v=0a1b2c3d`])
+  })
+
+  it('answers with two plain forms, each naming the book for a screen reader', async () => {
+    await openOffer(detailsOffer())
+    for (const [testId, name, intent] of [
+      ['details-offer-use', 'Add these details to The Voyage Out', 'use-offer'],
+      ['details-offer-dismiss', 'Not my book (for The Voyage Out)', 'dismiss-offer'],
+    ] as const) {
+      const button = card.getByTestId(testId)
+      await expect.element(button).toHaveAccessibleName(name)
+      const form = (button.element() as HTMLButtonElement).form as HTMLFormElement
+      expect([form.method, new URL(form.action).pathname]).toEqual(['post', `/account/books/${BOOK_ID}`])
+      expect(Object.fromEntries(new FormData(form))).toEqual({ intent })
+    }
+  })
+
+  it('shows only what a bare match has, and the start of a long description', async () => {
+    const description = 'word '.repeat(200).trim()
+    const bare = { source: 'google-books', author: null, year: null, series: null, cover: null } as const
+    await openOffer(detailsOffer({ ...bare, description, adds: ['description'] }))
+    await expect.element(card.getByText('It would add a description.')).toBeVisible()
+    await expect.element(card.getByRole('link', { name: 'See it on Google Books' })).toBeVisible()
+    expect(card.element().querySelector('img')).toBeNull()
+    const shown = card.getByText(/^word word/).element().textContent ?? ''
+    expect(shown.endsWith('…')).toBe(true)
+    expect(shown.length).toBeLessThan(320)
+  })
+
+  it('says what came of the answer', async () => {
+    await openBook(privateBook(), '?status=offer-used')
+    await expect.element(page.getByTestId('private-book-offer-used')).toHaveTextContent('Details added.')
+    expect(card.query()).toBeNull()
   })
 })
 

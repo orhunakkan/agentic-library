@@ -134,10 +134,15 @@ reader to look at, within the limits above. A file is parsed in the reader's bro
 | D | Using the server to fetch from other sites | An account reads 60 pages and fetches 1,200 pictures an hour, by the app and the API together, a page sent as HTML counted too; one save fetches at most 40 pictures, two at a time, for 20 s in all; 4 pages and 8 pictures at once in a process (`src/server/articles/pacing.ts`). The page's address, every redirect and every picture go through the checks above |
 | I | Readers' own AI endpoints reaching inside | https only, never Folio's host, the same address check with redirects refused, link-local and cloud metadata addresses refused even with `AI_ENDPOINT_PRIVATE_ADDRESSES=allow` (`src/server/ai-endpoint/guarded-fetch.ts`) |
 
-Accepted: GitHub, Project Gutenberg, Wikimedia, Open Library and Google Books calls (`fetchCapped`,
+Accepted: GitHub, Project Gutenberg, Wikimedia, Open Library, Google Books and LibriVox calls (`fetchCapped`,
 `src/server/outbound.ts`) go only to bases the operator sets, with same-host redirects, so they skip the address check.
 A Google Books answer names its cover's address, which is fetched, at first and by a redirect, only over https from
 `books.google.com` or a `googleusercontent.com` host (`isCoverUrl`, `src/server/book-details/google-books-parse.ts`).
+A LibriVox answer names its cover's address too, fetched the same way only from `archive.org` or a host under it
+(`isArchiveUrl`, `src/server/book-details/librivox-parse.ts`), and its page, kept as a link only when it is https on
+`librivox.org`. Each cover is at most 1 MB, and kept only when it is a JPEG or PNG Folio can measure, of 512 KB at most.
+What these sites answer is stored as plain text, for a match until the reader confirms it. A book's title goes to them
+only when the reader searches by it, or turned on looking new books up by title, which is off by default.
 `ARTICLE_TEST_HOSTS` turns the check off for named hosts, and only with a localhost `APP_ORIGIN`.
 
 ### Webhooks

@@ -1,5 +1,3 @@
-import type { MessageDescriptor } from '@lingui/core'
-import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { LoaderCircle, Search, X } from 'lucide-react'
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
@@ -7,17 +5,12 @@ import { BookCover } from '~/client/components/BookCover'
 import { cn } from '~/client/lib/cn'
 import { privateCover } from '~/shared/content/private-book'
 import { type Applied, applyMatch, type LookupMatch, lookup } from './details-client'
-import { LOOKUP_PROBLEMS, matchesMessage } from './lookup-problems'
+import { LOOKUP_PROBLEMS, matchesMessage, SITE_NAMES } from './lookup-problems'
 
 const field =
   'mt-2 h-12 w-full rounded-xl border border-line bg-page px-4 text-[16px] text-ink outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15'
 const button =
   'inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-[14.5px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-60'
-
-const SITES: Record<LookupMatch['source'], MessageDescriptor> = {
-  'open-library': msg`Open Library`,
-  'google-books': msg`Google Books`,
-}
 
 /** The id the match's own site knows it by; the two sites' ids never look alike. */
 const idOf = (match: LookupMatch) => (match.source === 'open-library' ? match.work : match.volume)
@@ -206,7 +199,7 @@ export function LookupPanel({
               {matches.map((match) => {
                 const matchTitle = match.title
                 const matchId = idOf(match)
-                const site = t(SITES[match.source])
+                const site = t(SITE_NAMES[match.source])
                 return (
                   <li
                     key={matchId}

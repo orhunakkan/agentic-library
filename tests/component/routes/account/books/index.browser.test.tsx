@@ -9,6 +9,7 @@ import { Route } from '~/routes/account/books/index'
 import { privateCover } from '~/shared/content/private-book'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { SHARE_CACHE, SHARE_NAME_HEADER, SHARE_SAVED_HEADER, sharedFileUrl } from '~/shared/share/stash'
+import { detailsOffer } from '../../../../fixtures/details-offers'
 import fieldNotesUrl from '../../../../fixtures/imports/field-notes.epub?url'
 import gardenDiaryUrl from '../../../../fixtures/imports/garden-diary.md?url'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
@@ -37,6 +38,9 @@ beforeEach(async () => {
     imageBytesUsed: 0,
     audiobooks: false,
     audioBytesUsed: 0,
+    titleLookup: false,
+    googleBooks: false,
+    offers: [],
     bookCount: 0,
     limits: DEFAULT_LIMITS,
     freeBooks: true,
@@ -110,6 +114,104 @@ describe('My books', () => {
     await expect.element(page.getByTestId('organise-link')).toHaveAttribute('href', '/account/organise')
     await expect.element(page.getByTestId('mail-file')).toBeVisible()
     await expectNoAxeViolations()
+  })
+})
+
+describe('My books’ details to check', () => {
+  const list = page.getByRole('region', { name: 'Details to check' })
+  const second = 'c1d2e3f4-5a6b-4c7d-8e9f-0a1b2c3d4e5f'
+  const OFFERS = [
+    detailsOffer(),
+    detailsOffer({ book: { id: second, title: 'Field Notes', author: 'Ada' }, title: 'Field Notes', cover: null }),
+  ]
+
+  it('lists every open offer with the book it is for, and its answers come back here', async () => {
+    server.getMyBooksPage.mockResolvedValue({ ...(await server.getMyBooksPage()), offers: OFFERS })
+    await open('')
+    await expect.element(list).toHaveAttribute('id', 'details-to-check')
+    await expect.element(list.getByTestId('details-offer').nth(1)).toBeVisible()
+    expect(list.getByTestId('details-offers').element().children).toHaveLength(2)
+    await expect
+      .element(list.getByRole('link', { name: 'Field Notes', exact: true }))
+      .toHaveAttribute('href', `/account/books/${second}`)
+    await expect.element(list.getByRole('region', { name: 'Field Notes · Ada Is this your book?' })).toBeVisible()
+    const use = list.getByRole('button', { name: 'Add these details to Field Notes' })
+    const form = (use.element() as HTMLButtonElement).form as HTMLFormElement
+    expect(new URL(form.action).pathname).toBe(`/account/books/${second}`)
+    expect(Object.fromEntries(new FormData(form))).toEqual({ intent: 'use-offer', from: 'books' })
+    await expectNoAxeViolations()
+  })
+
+  it('isn’t there with none', async () => {
+    await open('')
+    await expect.element(page.getByTestId('my-books-empty')).toBeVisible()
+    expect(list.query()).toBeNull()
+  })
+
+  it.each([
+    ['?status=offer-used', 'my-books-offer-used', 'Details added.'],
+    ['?status=offer-dismissed', 'my-books-offer-dismissed', 'Folio won’t offer that match again.'],
+    ['?error=offer-gone', 'my-books-error', 'That match isn’t offered any more.'],
+    ['?status=title-lookup-on', 'my-books-title-lookup-on', 'New books will be looked up by title and author.'],
+    ['?status=title-lookup-off', 'my-books-title-lookup-off', 'New books won’t be looked up by title any more.'],
+  ])('says what came of an answer: %s', async (query, testId, text) => {
+    await open(query)
+    await expect.element(page.getByTestId(testId)).toHaveTextContent(text)
+  })
+})
+
+describe('My books’ setting to look new books up by title', () => {
+  const setting = page.getByTestId('title-lookup-setting')
+  const intentOf = (name: string) => {
+    const button = setting.getByRole('button', { name }).element() as HTMLButtonElement
+    const form = button.form as HTMLFormElement
+    return [form.method, new URL(form.action).pathname, Object.fromEntries(new FormData(form))]
+  }
+
+  it('is off until turned on, and says what is sent and where, with Google Books only when it is set up', async () => {
+    await open('')
+    await expect.element(setting).toMatchTextContent(/title and author .* no ISBN, or whose ISBN isn’t found/)
+    await expect
+      .element(setting)
+      .toMatchTextContent(/to Open Library, and the start of an audiobook’s title to LibriVox/)
+    expect(setting.element().textContent).not.toContain('Google')
+    expect(intentOf('Turn on title lookup')).toEqual(['post', '/account/books', { intent: 'title-lookup-on' }])
+    await expectNoAxeViolations(setting.element())
+  })
+
+  it('names Google Books when the server has its key, and turns off', async () => {
+    const data = { titleLookup: true, googleBooks: true }
+    server.getMyBooksPage.mockResolvedValue({ ...(await server.getMyBooksPage()), ...data })
+    await open('')
+    await expect.element(setting).toMatchTextContent(/to Open Library and Google Books/)
+    expect(intentOf('Turn off title lookup')).toEqual(['post', '/account/books', { intent: 'title-lookup-off' }])
+  })
+
+  it('has the importer look up a book without an ISBN only when it is on', async () => {
+    const diary = async () => new File([await (await realFetch(gardenDiaryUrl)).arrayBuffer()], 'garden-diary.md')
+    const realFetch = globalThis.fetch.bind(globalThis)
+    for (const titleLookup of [false, true]) {
+      const asked: string[] = []
+      server.getMyBooksPage.mockResolvedValue({ ...(await server.getMyBooksPage()), titleLookup })
+      const file = await diary()
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const path = pathOf(input)
+        asked.push(path)
+        if (path === '/account/books/new') return Response.json({ id: 'book-1', imageBytesLeft: 0 }, { status: 201 })
+        if (path.endsWith('/fill-details')) return Response.json({ changed: {}, offered: true })
+        if (path.startsWith('/account/books/book-1/')) return Response.json({ ok: true })
+        return Response.json({}, { status: 404 })
+      })
+      await open('')
+      await userEvent.upload(page.getByRole('button', { name: 'Choose book files' }), [file, new File(['x'], 'n.jpg')])
+      await expect.element(page.getByTestId('import-queue-summary')).toHaveTextContent('1 of 2 imported')
+      await expect
+        .element(page.getByTestId('import-queue-status').first())
+        .toHaveTextContent(titleLookup ? 'Imported. Details to check' : 'Imported')
+      expect(asked.filter((path) => path.endsWith('/fill-details'))).toHaveLength(titleLookup ? 1 : 0)
+      vi.restoreAllMocks()
+      document.body.replaceChildren()
+    }
   })
 })
 
@@ -490,6 +592,24 @@ const TEXT_STATES: [string, string, PageData, (() => Promise<string>)?][] = [
   ['after a request that wasn’t understood', '?error=invalid', {}],
   ['after something went wrong', '?error=unavailable', {}],
   ['offering the Folio address', '', { mailOffer: true }],
+  ['after using an offered match', '?status=offer-used', {}],
+  ['looking up titles, with Google Books', '', { titleLookup: true, googleBooks: true }],
+  ['after turning title lookup on', '?status=title-lookup-on', { titleLookup: true }],
+  [
+    'with a match to check',
+    '',
+    {
+      offers: [
+        detailsOffer({
+          book: { id: 'book-1', title: 'Ğàŕðéń', author: 'Àðà' },
+          title: 'Ğàŕðéń Ðíàŕý',
+          author: 'Àðà',
+          description: 'Ƒĺóŵéŕŝ.',
+          series: { name: 'Ğàŕðéńŝ', number: 2 },
+        }),
+      ],
+    },
+  ],
   ['with files from email', '', { mailFiles: MAIL_FILES }],
   [
     'with an emailed file that can’t be fetched',
@@ -547,7 +667,10 @@ describe('My books’ text', () => {
     const router = await openState(query, data, act, 'en-XA')
     timesAsIso()
     expect(
-      untranslatedWords([pageTitle(router), ...visibleText(document.body)], ['Folio', 'Project', 'Gutenberg', 'epub']),
+      untranslatedWords(
+        [pageTitle(router), ...visibleText(document.body)],
+        ['Folio', 'Project', 'Gutenberg', 'epub', 'Open', 'Library', 'Google', 'Books', 'LibriVox'],
+      ),
     ).toEqual([])
   })
 })

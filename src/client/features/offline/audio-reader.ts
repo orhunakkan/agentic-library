@@ -20,6 +20,8 @@ export interface OfflineAudiobookPage {
   status: { state: 'hidden' }
   /** The journal needs the server, so a downloaded audiobook's page leaves it out. */
   journal: { state: 'hidden' }
+  /** Answering a match needs the server, so none is shown. */
+  offer: null
   offline: true
 }
 
@@ -40,6 +42,7 @@ export async function audiobookPageFromCopy(id: string, env: OfflineEnv = offlin
     rating: { state: 'hidden' },
     status: { state: 'hidden' },
     journal: { state: 'hidden' },
+    offer: null,
     offline: true,
   }
 }

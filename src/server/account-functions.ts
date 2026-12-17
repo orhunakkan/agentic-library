@@ -8,6 +8,7 @@ import type { ListeningAskState } from '~/shared/audiobooks/listening-place'
 import type { OverlayState } from '~/shared/audiobooks/overlay'
 import type { JournalSummaryState } from '~/shared/book-journal/contract'
 import { isBookSlug, privateBookSlug, refFor } from '~/shared/content/book-slug'
+import type { DetailsOffer } from '~/shared/content/details-offer'
 import { chapterPageHref } from '~/shared/content/navigation'
 import {
   myShelf,
@@ -54,7 +55,7 @@ import { type ClipsOf, overlayClipsState } from './audiobooks/overlay-read.ts'
 import { audioBytesUsed } from './audiobooks/store.ts'
 import { transcriptView } from './audiobooks/transcripts.ts'
 import { loginHref, readSessionToken, sessionForRequest } from './auth.ts'
-import { titleLookupOn } from './book-details/offers.ts'
+import { listOffers, offerFor, titleLookupOn } from './book-details/offers.ts'
 import { loadPrivateBookPage } from './book-details/page.ts'
 import { imageBytesUsed } from './book-images/store.ts'
 import { journalPageState, journalSummaryState } from './book-journal/page.ts'
@@ -295,6 +296,8 @@ export const getMyBooksPage = createServerFn({ method: 'GET' }).handler(async ()
     audiobooks: await audiobooksOn(),
     audioBytesUsed: await audioBytesUsed(getDb(), session.userId),
     titleLookup: await titleLookupOn(getDb(), session.userId),
+    googleBooks: getConfig().googleBooksApiKey !== null,
+    offers: await listOffers(getDb(), session.userId),
     bookCount: await countedBooks(getDb(), session.userId),
     limits: getConfig().limits,
     freeBooks: getConfig().gutenbergBase !== null,
@@ -336,6 +339,8 @@ export const getPrivateBookPage = createServerFn({ method: 'GET' })
           journal: JournalSummaryState
           /** Whether the reader can sync with KOReader, and when this book was linked to its file. */
           koreader: KoreaderState
+          /** A match found by its title and author, for the reader to confirm. */
+          offer: DetailsOffer | null
         }
       | {
           format: 'audio'
@@ -343,19 +348,21 @@ export const getPrivateBookPage = createServerFn({ method: 'GET' })
           rating: RatingState
           status: BookStatusState
           journal: JournalSummaryState
+          offer: DetailsOffer | null
         }
     > => {
       const { session } = await requireSession(privateBookHref(data.id))
       if (!isUuid(data.id)) throw notFound()
       const slug = privateBookSlug(data.id)
-      const [book, stars, status, journal] = await Promise.all([
+      const [book, stars, status, journal, offer] = await Promise.all([
         loadPrivateBookPage(getDb(), session.userId, data.id),
         getRating(getDb(), session.userId, refFor(slug)),
         statusState(getRequest(), slug),
         journalSummaryState(getRequest(), slug),
+        offerFor(getDb(), session.userId, data.id),
       ])
       if (!book) throw notFound()
-      const common = { rating: { state: 'ready', stars } as const, status, journal }
+      const common = { rating: { state: 'ready', stars } as const, status, journal, offer }
       if (book.format === 'audio') return { ...book, ...common }
       return { ...book, ...common, koreader: await koreaderState(getDb(), session.userId, data.id) }
     },

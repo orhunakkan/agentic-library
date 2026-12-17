@@ -26,7 +26,7 @@ beforeEach(async () => {
 })
 
 describe('audiobookPageFromCopy', () => {
-  it('opens the page from the copy, with the rating, reading status and journal hidden, marked offline', async () => {
+  it('opens the page from the copy, with the rating, reading status and journal hidden and no offer, marked offline', async () => {
     await saveAudioCopy({ id: BOOK_ID, account: 'ada', page }, env)
     expect(await audiobookPageFromCopy(BOOK_ID, env)).toEqual({
       format: 'audio',
@@ -34,6 +34,7 @@ describe('audiobookPageFromCopy', () => {
       rating: { state: 'hidden' },
       status: { state: 'hidden' },
       journal: { state: 'hidden' },
+      offer: null,
       offline: true,
     })
   })

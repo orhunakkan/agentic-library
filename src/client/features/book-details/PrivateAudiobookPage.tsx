@@ -18,6 +18,7 @@ import { browserStorage } from '~/client/lib/storage-keys'
 import { useMounted } from '~/client/lib/use-mounted'
 import { type ListeningAt, placeClock } from '~/shared/audiobooks/listening-place'
 import type { JournalSummaryState } from '~/shared/book-journal/contract'
+import type { DetailsOffer } from '~/shared/content/details-offer'
 import {
   type AudiobookPlayer,
   MY_BOOKS_HREF,
@@ -31,6 +32,7 @@ import { AudiobookTranscript } from './AudiobookTranscript'
 import { fileSizeMessage, lengthMessage } from './book-facts'
 import { ChapterMatch, ChapterMatchEditLink, ChapterMatchEditor } from './ChapterMatches'
 import { chooserButton } from './CoverChooser'
+import { OfferCard } from './OfferCard'
 import { PairedEbook } from './PairedEbook'
 import {
   About,
@@ -258,6 +260,7 @@ export function PrivateAudiobookPage({
   rating,
   status,
   journal,
+  offer,
   offline = false,
   editChapters = false,
   listenFrom = null,
@@ -268,6 +271,8 @@ export function PrivateAudiobookPage({
   status: BookStatusState
   /** Hidden offline, as the downloaded copy's page leaves it out. */
   journal: JournalSummaryState
+  /** A match found by the book's title and author, for the reader to confirm; null offline. */
+  offer: DetailsOffer | null
   offline?: boolean
   /** Open the chapter match editor, which the page renders only when asked: it lists every ebook chapter per chapter. */
   editChapters?: boolean
@@ -289,7 +294,8 @@ export function PrivateAudiobookPage({
         </Notice>
       ))}
       <Header page={page} rating={rating} status={status} offline={offline} startAt={startAt} />
-      {hydrated && !offline && !page.image && <CoverPrompt actions={actions} />}
+      {offer && <OfferCard offer={offer} />}
+      {!offer && hydrated && !offline && !page.image && <CoverPrompt actions={actions} />}
       <div className="grid gap-12 py-12">
         <About page={page} />
         <BookJournal slug={page.slug} journal={journal} />

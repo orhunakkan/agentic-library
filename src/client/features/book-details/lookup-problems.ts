@@ -1,6 +1,14 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural } from '@lingui/core/macro'
+import type { LookupSource } from '~/shared/content/private-book'
 import type { Applied, LookupProblem } from './details-client'
+
+/** The sites a match may be from, by name. */
+export const SITE_NAMES: Record<LookupSource, MessageDescriptor> = {
+  'open-library': msg`Open Library`,
+  'google-books': msg`Google Books`,
+  librivox: msg`LibriVox`,
+}
 
 export type LookupPanelProblem = LookupProblem | 'cover-too-large' | 'cover-failed'
 

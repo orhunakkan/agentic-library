@@ -474,6 +474,7 @@ describe('GET /account/export', () => {
     expect(data.account.keepAskHistory).toBe(false)
     expect(data.account.summariseArticles).toBe(false)
     expect(data.account.fileArticles).toBe(false)
+    expect(data.account.lookUpTitles).toBe(false)
     expect(data.account.dailyReviewSize).toBe(10)
     expect(data).not.toHaveProperty('dailyReviewPicks')
     const [sessionId] = await raw<{ id: string }[]>`select id from reading_time where user_id = ${ada.userId}`
@@ -525,6 +526,18 @@ describe('GET /account/export', () => {
 })
 
 describe('readAccount', () => {
+  it('reads the setting to look new books up by title, and leaves the matches offered out', async () => {
+    const ada = await userWithEveryRow(raw, 'ada')
+    await raw`update users set look_up_titles = true where id = ${ada.userId}`
+    await raw`
+      insert into book_detail_offers (book_id, source, url, title, description)
+      select id, 'open-library', 'https://openlibrary.org/works/OL1W', 'Offered title', 'About it.'
+      from user_books where user_id = ${ada.userId} limit 1`
+    const rows = await readAccount(getDb(), ada.userId)
+    expect(rows?.account.lookUpTitles).toBe(true)
+    expect(JSON.stringify(rows)).not.toContain('Offered title')
+  })
+
   it('reads the filing setting, and which books the model put on a shelf', async () => {
     const ada = await userWithEveryRow(raw, 'ada')
     await raw`update users set file_articles = true where id = ${ada.userId}`

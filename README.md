@@ -89,10 +89,14 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   page, a Word document (.docx), a FictionBook file (.fb2 or .fb2.zip) or a DRM-free Kindle book (.mobi, .azw3 or
   .azw). Your browser reads the file, so a file you pick is never uploaded, and the book is yours alone: no one else
   can open it. Folio says when you already have the book, by its file, its ISBN or its title and author, with a link
-  to it, and you can import a second copy anyway; several files imported at once skip those. When a saved book has an
-  ISBN but lacks a cover, a description or a year, Folio's server looks the ISBN up on Open Library and fills in only
-  what is missing; "Find cover and details" on the book's page searches again by title or ISBN. Both use
-  [Google Books](#google-books) as well when the server has a key for it. With no files to hand,
+  to it, and you can import a second copy anyway; several files imported at once skip those. When a saved book or
+  audiobook has an ISBN but lacks a cover, a description, a year, a publisher or a series, Folio's server looks the
+  ISBN up on Open Library and fills in only what is missing. Turn on "Look up new books by title and author" on the
+  books page and one without an ISBN, or whose ISBN isn't found, is looked up too, an audiobook on
+  [LibriVox](https://librivox.org) first: a match waits under "Details to check" and nothing changes until you say it
+  is your book. It's off until you turn it on, as a title can be private. "Find cover and details" on the book's page
+  searches again by title or ISBN. All of them but LibriVox's use [Google Books](#google-books) as well when the
+  server has a key for it. With no files to hand,
   search Project Gutenberg's free public-domain books on the books page and import one: Folio's server fetches the
   file, keeps no copy, and your browser imports it like any other, into your own library (`FREE_BOOKS=off` turns the
   search off).
@@ -252,12 +256,13 @@ Keep secrets out of the environment with systemd credentials: with `LoadCredenti
 ### Google Books
 
 Folio looks up a book's cover and details on Open Library, which needs no key. Set `OPEN_LIBRARY_CONTACT` to an email
-address or URL and Open Library allows faster requests. To look ISBNs up on Google Books too, which has more recent
-and non-English books, set `GOOGLE_BOOKS_API_KEY`. The key is free: make a Google Cloud project, turn on its Books API
+address or URL and Open Library allows faster requests. To look books up on Google Books too, which has more recent
+and non-English ones, set `GOOGLE_BOOKS_API_KEY`. The key is free: make a Google Cloud project, turn on its Books API
 and create an API key; no billing is needed. After an import, Google Books is asked only when Open Library doesn't
-have the book, can't be reached, or has neither a cover nor a description the book lacks. "Find cover and details"
-lists its matches after Open Library's when the reader searches by ISBN. Google then sees the ISBN from your server,
-and the reader's browser loads the matches' covers from Google. Unset, Google is never asked.
+have the book, can't be reached, or has neither a cover nor a description the book lacks; that goes for a lookup by
+title too, which a reader has to turn on. "Find cover and details" lists its matches after Open Library's. Google then
+sees the ISBN, or the title and author, from your server, and the reader's browser loads the covers of a search's
+matches from Google. Unset, Google is never asked.
 
 ### Readers’ own AI endpoints
 

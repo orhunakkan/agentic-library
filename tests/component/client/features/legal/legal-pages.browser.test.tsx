@@ -370,6 +370,19 @@ describe('Privacy', () => {
       )
   })
 
+  it('says what a lookup of a new book sends to which sites, and that a title goes only when the reader turns that on', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    /** Plain text in a part, with no role or name of its own to check. */
+    const lookup = main.getByText(/When you look up a book’s details/)
+    await expect.element(lookup).toMatchTextContent('asks Open Library, and Google Books too if this site is set up')
+    await expect.element(lookup).toMatchTextContent('lacks a cover, a description, a year, a publisher or a series')
+    const byTitle = main.getByText(/If you turn on looking up new books by title/)
+    await expect.element(byTitle).toMatchTextContent('It is off until you do')
+    await expect.element(byTitle).toMatchTextContent('its title and author go to Open Library')
+    await expect.element(byTitle).toMatchTextContent('the start of its title goes to LibriVox')
+    await expect.element(byTitle).toMatchTextContent('your browser asks no other site for it')
+  })
+
   it('says a free book search sends the words to Project Gutenberg from Folio’s server, and keeps neither them nor the file', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
     /** Plain text in a part, with no role or name of its own to check. */
