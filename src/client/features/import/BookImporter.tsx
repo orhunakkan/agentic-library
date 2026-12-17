@@ -23,6 +23,7 @@ import { isAbort } from '~/client/lib/abort'
 import { byteSize } from '~/client/lib/byte-size'
 import { cn } from '~/client/lib/cn'
 import { privateBookHref } from '~/shared/content/book-slug'
+import { bookDirection, type TextDirection } from '~/shared/content/direction'
 import { privateCover } from '~/shared/content/private-book'
 import type { DraftBook, DraftChapter } from '~/shared/import/blocks'
 import type { FilledField } from '~/shared/import/details'
@@ -949,6 +950,7 @@ function Review({
           index={preview}
           chapter={draft.chapters[preview]}
           language={draft.language}
+          direction={bookDirection(draft.language, draft.textDirection)}
           context={context}
           onClose={() => setPreview(null)}
         />
@@ -1422,12 +1424,14 @@ function Preview({
   index,
   chapter,
   language,
+  direction,
   context,
   onClose,
 }: {
   index: number
   chapter: DraftChapter
   language: string
+  direction: TextDirection
   context: RenderContext
   onClose: () => void
 }) {
@@ -1478,6 +1482,7 @@ function Preview({
       <div
         data-tone="default"
         lang={language}
+        dir={direction}
         className="prose-reader rounded-[3px] border border-r-line bg-r-paper px-5 pt-8 pb-10 sm:px-10"
       >
         {shown === 0 && (
@@ -1485,7 +1490,9 @@ function Preview({
             <p className="eyebrow font-sans text-r-accent">
               <Trans>Chapter {chapterNumber}</Trans>
             </p>
-            <p className="mt-3 text-[clamp(26px,1.5em,36px)] leading-[1.15] font-medium text-r-ink">{chapter.title}</p>
+            <p className="mt-3 text-[clamp(26px,1.5em,36px)] leading-[1.15] font-[number:calc(var(--reader-weight)+100)] text-r-ink">
+              {chapter.title}
+            </p>
             <div className="mt-6 h-[2px] w-16 bg-r-accent" aria-hidden />
           </div>
         )}

@@ -353,6 +353,20 @@ describe('BookImporter', () => {
       await expect.element(preview).not.toBeInTheDocument()
     })
 
+    it('previews a right-to-left book’s chapter right to left', async () => {
+      renderImporter()
+      await choose(await fieldNotes())
+      await page.getByRole('button', { name: 'Preview chapter 1' }).click()
+      const text = () =>
+        page
+          .getByRole('region', { name: /^Preview: chapter 1/ })
+          .element()
+          .querySelector('[lang]')
+      expect(text()?.getAttribute('dir')).toBe('ltr')
+      await page.getByRole('textbox', { name: 'Language' }).fill('he')
+      await vi.waitFor(() => expect(text()?.getAttribute('dir')).toBe('rtl'))
+    })
+
     it('saves the book: starts it, uploads its cover and chapters in order, finishes it, then hands over the id', async () => {
       const finishing = Promise.withResolvers<Response>()
       answer = (path, init) => (path.endsWith('/finish') ? finishing.promise : acceptEverything(path, init))

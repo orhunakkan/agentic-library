@@ -563,6 +563,22 @@ describe('SettingsPopover', () => {
       expect(fontOnDevice.store().view().font).toMatchObject({ name: 'My Font', italic: null })
     })
 
+    it('moves the focus on from the italic’s control after a problem with it too', async () => {
+      await keepFont()
+      await openSettings({ prefs: { ownFont: true } })
+      const bad = new File(['a letter'], 'letter.ttf')
+      await choose(addItalic, bad)
+      await expect.element(problem).toBeVisible()
+      await expect.element(addItalic).toHaveFocus()
+      await choose(addItalic, await fontFile('italic', 'Slanted.woff2'))
+      await expect.element(removeItalic).toHaveFocus()
+      await choose(replace, bad)
+      await expect.element(problem).toBeVisible()
+      await removeItalic.click()
+      await expect.element(addItalic).toHaveFocus()
+      await expect.element(problem).not.toBeInTheDocument()
+    })
+
     it('is removed with its italic, back to the font underneath', async () => {
       await keepFont({ italic: true })
       const update = await openSettings({ prefs: { ownFont: true, font: 'geist' } })

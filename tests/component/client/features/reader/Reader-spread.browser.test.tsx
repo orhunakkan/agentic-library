@@ -807,6 +807,31 @@ describe('Reader in two columns, when the type changes', () => {
     expect(shownIndex()).not.toBe(FAR)
   })
 
+  it('shows the spread with the words read when a font of the reader’s own brings more weights', async () => {
+    await fontOnDevice.store().save('regular', await fontFile('static', 'Mine.woff'))
+    savePrefs({ spread: true, fontSize: 23, ownFont: true, weight: 'light' })
+    await mountReader({ content: longParagraph })
+    await expect.element(spreadFlow).toBeInTheDocument()
+    const weight = () => document.documentElement.style.getPropertyValue('--reader-weight')
+    expect(weight()).toBe('400')
+    const root = document.querySelector<HTMLElement>('#reader-content [data-highlight-root]')
+    if (!root) throw new Error('No page text')
+    root.style.height = '60000px'
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    for (let i = 1; i <= FAR; i++) {
+      await userEvent.keyboard('{ArrowRight}')
+      await vi.waitFor(() => expect(shownIndex()).toBe(i))
+    }
+    const { node, offset } = textAtSpreadStart()
+    const word = /word-\d+/.exec(node.data.slice(offset))?.[0]
+    if (!word) throw new Error('No word at the spread’s start')
+
+    await fontOnDevice.store().save('regular', await fontFile('variable', 'Variable.woff2'))
+
+    await vi.waitFor(() => expect(weight()).toBe('300'))
+    await vi.waitFor(() => expect(wordShown(word)).toBe(true))
+  })
+
   it('keeps a highlight on the same words', async () => {
     const id = '7a1c0000-0000-4000-8000-000000000200'
     const text = 'word-200 word-201'

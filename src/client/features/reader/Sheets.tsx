@@ -2,6 +2,7 @@ import { Drawer } from '@base-ui/react/drawer'
 import { useLingui } from '@lingui/react/macro'
 import { X } from 'lucide-react'
 import { cn } from '~/client/lib/cn'
+import type { TextDirection } from '~/shared/content/direction'
 import type { Footnote, Tone } from '~/shared/content/schema'
 import { FootnoteBody } from './PagedContent'
 
@@ -57,7 +58,20 @@ export function BottomSheet({
 /** A printed book's footnote, or an imported book's note as the HTML the server rendered for it. */
 export type OpenNote = { kind: 'paged'; footnote: Footnote } | { kind: 'html'; html: string }
 
-export function FootnoteSheet({ tone, note, onClose }: { tone: Tone; note?: OpenNote; onClose: () => void }) {
+export function FootnoteSheet({
+  tone,
+  lang,
+  direction,
+  note,
+  onClose,
+}: {
+  tone: Tone
+  /** The book's language and direction, which the sheet, being outside the page, doesn't take from it. */
+  lang: string
+  direction: TextDirection
+  note?: OpenNote
+  onClose: () => void
+}) {
   const { t } = useLingui()
   return (
     <BottomSheet
@@ -78,7 +92,7 @@ export function FootnoteSheet({ tone, note, onClose }: { tone: Tone; note?: Open
           <X className="size-5" />
         </Drawer.Close>
       </div>
-      <Drawer.Content className="prose-reader text-[0.9em]">
+      <Drawer.Content lang={lang} dir={direction} className="prose-reader text-[0.9em]">
         {note?.kind === 'html' ? (
           <div
             /* biome-ignore lint/security/noDangerouslySetInnerHtml: the note is the server's own rendering of typed blocks (renderRuns), as the page it came from is. */

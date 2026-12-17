@@ -489,18 +489,20 @@ function OwnFontControls({
   const { t } = useLingui()
   const [problem, setProblem] = useState<OwnFontProblem | null>(null)
   const box = useRef<HTMLDivElement>(null)
-  const focusNext = useRef<string | null>(null)
+  /** The control just used, and the one that takes its place when it leaves the page. */
+  const used = useRef<{ control: HTMLElement; next: string } | null>(null)
   const hintId = useId()
   /** On the page for its tile, though another font is chosen. */
   useEffect(() => {
     void ownFontStore().load()
   }, [])
   useEffect(() => {
-    const next = focusNext.current && box.current?.querySelector<HTMLElement>(`[data-testid="${focusNext.current}"]`)
-    if (!next) return
-    focusNext.current = null
-    /** Unless the reader has moved on to another control meanwhile. */
-    if (document.activeElement?.contains(next)) next.focus()
+    /** On the very render that takes the control away, before the popover gives the lost focus to something else. */
+    if (!used.current || used.current.control.isConnected) return
+    const next = box.current?.querySelector<HTMLElement>(`[data-testid="${used.current.next}"]`)
+    used.current = null
+    /** Only when the focus was lost with it, as the reader may have moved on to another control meanwhile. */
+    if (next && document.activeElement?.contains(next)) next.focus()
   })
 
   const problems: Record<OwnFontProblem, string> = {
@@ -510,18 +512,16 @@ function OwnFontControls({
     'no-room': t`There isn’t enough room on this device. Remove some downloads and try again.`,
     failed: t`The font couldn’t be saved. Try again.`,
   }
-  const save = async (slot: OwnFontSlot, file: File) => {
+  const save = async (slot: OwnFontSlot, file: File, control: HTMLElement) => {
     setProblem(null)
-    focusNext.current = slot === 'italic' ? OWN_FONT_IDS.italic : OWN_FONT_IDS.replace
+    used.current = { control, next: slot === 'italic' ? OWN_FONT_IDS.italic : OWN_FONT_IDS.replace }
     const result = await ownFontStore().save(slot, file)
-    if (result !== 'ok') {
-      focusNext.current = null
-      setProblem(result)
-    } else if (slot === 'regular') update({ ownFont: true })
+    if (result !== 'ok') return setProblem(result)
+    if (slot === 'regular') update({ ownFont: true })
   }
-  const remove = async (slot: OwnFontSlot) => {
+  const remove = async (slot: OwnFontSlot, control: HTMLElement) => {
     setProblem(null)
-    focusNext.current = slot === 'italic' ? OWN_FONT_IDS.italic : OWN_FONT_IDS.add
+    used.current = { control, next: slot === 'italic' ? OWN_FONT_IDS.italic : OWN_FONT_IDS.add }
     await ownFontStore().remove(slot)
     if (slot === 'regular' && on) update({ ownFont: false })
   }
@@ -537,7 +537,7 @@ function OwnFontControls({
           )}
           {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would need a legend shown, and the buttons say enough. */}
           <div role="group" aria-label={t`Your own font`} className="flex flex-wrap gap-2">
-            <FontFileButton testId={OWN_FONT_IDS.replace} onChoose={(file) => void save('regular', file)}>
+            <FontFileButton testId={OWN_FONT_IDS.replace} onChoose={(file, input) => void save('regular', file, input)}>
               {t({ message: 'Replace', comment: 'Chooses another file for the reader’s own font' })}
             </FontFileButton>
             {state !== 'missing' &&
@@ -545,20 +545,23 @@ function OwnFontControls({
                 <button
                   type="button"
                   data-testid={OWN_FONT_IDS.italic}
-                  onClick={() => void remove('italic')}
+                  onClick={(event) => void remove('italic', event.currentTarget)}
                   className={fontButton}
                 >
                   {t`Remove italic`}
                 </button>
               ) : (
-                <FontFileButton testId={OWN_FONT_IDS.italic} onChoose={(file) => void save('italic', file)}>
+                <FontFileButton
+                  testId={OWN_FONT_IDS.italic}
+                  onChoose={(file, input) => void save('italic', file, input)}
+                >
                   {t`Add italic`}
                 </FontFileButton>
               ))}
             <button
               type="button"
               data-testid="reader-settings-own-font-remove"
-              onClick={() => void remove('regular')}
+              onClick={(event) => void remove('regular', event.currentTarget)}
               className={fontButton}
             >
               {t({ message: 'Remove', comment: 'Removes the reader’s own font from this browser' })}
@@ -570,7 +573,11 @@ function OwnFontControls({
           <p id={hintId} className="mb-2 text-[12.5px] leading-snug text-r-muted">
             {t`It stays in this browser and is never sent to Folio.`}
           </p>
-          <FontFileButton testId={OWN_FONT_IDS.add} hintId={hintId} onChoose={(file) => void save('regular', file)}>
+          <FontFileButton
+            testId={OWN_FONT_IDS.add}
+            hintId={hintId}
+            onChoose={(file, input) => void save('regular', file, input)}
+          >
             {t`Add your own font`}
           </FontFileButton>
         </>
@@ -596,7 +603,7 @@ function FontFileButton({
 }: {
   testId: string
   hintId?: string
-  onChoose: (file: File) => void
+  onChoose: (file: File, input: HTMLInputElement) => void
   children: React.ReactNode
 }) {
   return (
@@ -614,7 +621,7 @@ function FontFileButton({
         aria-describedby={hintId}
         onChange={(event) => {
           const file = event.currentTarget.files?.[0]
-          if (file) onChoose(file)
+          if (file) onChoose(file, event.currentTarget)
           /** So choosing the same file again, after a problem, is a change too. */
           event.currentTarget.value = ''
         }}

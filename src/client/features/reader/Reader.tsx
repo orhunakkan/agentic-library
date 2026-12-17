@@ -1243,7 +1243,13 @@ export function Reader({
           askAction('define', quote, t`What does “${term}” mean here?`)
         }}
       />
-      <FootnoteSheet tone={view.book.tone} note={openNote} onClose={() => setFootnoteAt(null)} />
+      <FootnoteSheet
+        tone={view.book.tone}
+        lang={view.book.language}
+        direction={view.book.direction}
+        note={openNote}
+        onClose={() => setFootnoteAt(null)}
+      />
       <AskSheet open={sheetOpen && !offline} onOpenChange={setAskSheetOpen} tone={view.book.tone}>
         <AskPanel
           {...askPanelProps}

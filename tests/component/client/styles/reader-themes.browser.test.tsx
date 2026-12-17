@@ -83,6 +83,25 @@ const POPUPS: Record<string, { mount: (tone: Tone, prefs?: ReaderPrefs) => Promi
         />,
       ),
   },
+  'settings of a font of the reader’s own whose file is gone': {
+    testId: 'reader-settings-popover',
+    mount: (tone, prefs = DEFAULT_PREFS) =>
+      mountAt(
+        '/read/essays/history/2',
+        <SettingsPopover
+          tone={tone}
+          prefs={{ ...prefs, ownFont: true }}
+          update={vi.fn()}
+          showPanel
+          syncs
+          offersRecap={false}
+          ownFont={{ state: 'missing', font: { name: 'My Font', variable: false, italic: null }, revision: 1 }}
+          open
+          onOpenChange={vi.fn()}
+          trigger={<button type="button">Settings</button>}
+        />,
+      ),
+  },
   'highlight popover': {
     testId: 'highlight-popover',
     mount: (tone) =>
@@ -110,6 +129,8 @@ const POPUPS: Record<string, { mount: (tone: Tone, prefs?: ReaderPrefs) => Promi
         '/read/essays/history/2',
         <FootnoteSheet
           tone={tone}
+          lang="en"
+          direction="ltr"
           note={{
             kind: 'html',
             html: '<p>Herodotus, <em>Histories</em>, book one, with <a href="#n1">a link</a>.</p>',

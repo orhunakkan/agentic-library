@@ -2634,6 +2634,23 @@ describe('Reader’s printed pages', () => {
     await expect.element(sheet).toBeVisible()
   })
 
+  it('sets a footnote’s sheet in a right-to-left book as its page is set, with no space between letters', async () => {
+    withAppCss()
+    savePrefs({ letterSpacing: 'wider', wordSpacing: 'wider' })
+    await page.viewport(PHONE.width, PHONE.height)
+    await mountReader({ at, content: confessions, language: 'he' })
+    await page.getByTestId('reader-footnote-ref').click()
+    const note = page
+      .getByRole('dialog', { name: 'Footnote' })
+      .getByText('Kalam is the study of belief through reason.')
+    await expect.element(note).toBeVisible()
+    const set = getComputedStyle(note.element())
+    expect(set.direction).toBe('rtl')
+    expect(set.letterSpacing).toBe('normal')
+    expect(Number.parseFloat(set.wordSpacing)).toBeGreaterThan(0)
+    expect(note.element().closest('[lang]')?.getAttribute('lang')).toBe('he')
+  })
+
   it('has no accessibility problems with a footnote open', async () => {
     await page.viewport(PHONE.width, PHONE.height)
     await mountReader({ at, content: confessions })

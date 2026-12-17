@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { BookCard } from '~/client/components/BookCard'
 import { HighlightPopover } from '~/client/features/highlights/HighlightPopover'
-import { NO_OWN_FONT } from '~/client/features/reader/own-font'
+import { NO_OWN_FONT, type OwnFontView } from '~/client/features/reader/own-font'
 import { BottomBar } from '~/client/features/reader/PageNav'
 import { DEFAULT_PREFS } from '~/client/features/reader/prefs'
 import { ReaderSearch } from '~/client/features/reader/ReaderSearch'
@@ -32,7 +32,7 @@ function systemColor(keyword: string): string {
   return color
 }
 
-function Settings() {
+function Settings({ ownFont = NO_OWN_FONT }: { ownFont?: OwnFontView }) {
   const [open, setOpen] = useState(true)
   const [prefs, setPrefs] = useState(DEFAULT_PREFS)
   return (
@@ -43,7 +43,7 @@ function Settings() {
       showPanel
       syncs={false}
       offersRecap={false}
-      ownFont={NO_OWN_FONT}
+      ownFont={ownFont}
       open={open}
       onOpenChange={setOpen}
       trigger={<button type="button">Settings</button>}
@@ -210,6 +210,22 @@ describe('with forced colours on', () => {
     mount(<Settings />)
     await focusSepiaFromTheKeyboard()
     expect(style(tile('Sepia'))).toMatchObject({ outlineStyle: 'solid', outlineWidth: '2px' })
+  })
+
+  it('outlines the own font’s file button focused from the keyboard, though its input is out of sight', async () => {
+    const font = { name: 'My Font', variable: false, italic: null }
+    mount(<Settings ownFont={{ state: 'ready', font, revision: 1 }} />)
+    const replace = page.getByLabelText('Replace')
+    const tiles = page.getByRole('radiogroup', { name: 'Font', exact: true })
+    /** Opening the settings moves the focus into them, which must be over before the test moves it. */
+    const dialog = page.getByRole('dialog', { name: 'Reading settings' })
+    await vi.waitFor(() => expect(dialog.element().contains(document.activeElement)).toBe(true))
+    ;(tiles.getByRole('radio', { name: 'Literata' }).element() as HTMLInputElement).focus()
+    await userEvent.keyboard('{Tab}')
+    await expect.element(replace).toHaveFocus()
+    const label = replace.element().closest('label')
+    if (!label) throw new Error('no label around the input')
+    expect(style(label)).toMatchObject({ outlineStyle: 'solid', outlineWidth: '2px' })
   })
 
   it('shows the current page dot apart from the others, and both apart from the page, and the progress made', async () => {

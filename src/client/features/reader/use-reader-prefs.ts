@@ -63,6 +63,14 @@ export function useReaderPrefs() {
     if (savedPrefs().ownFont) void ownFont().load({ hide: true })
   }, [])
 
+  /**
+   * A font that replaces another can have other weights, and one removed has none, so the page is set again with it.
+   * Declared before whatever lays the page out again after the same change, which then measures it as it will be.
+   */
+  useLayoutEffect(() => {
+    if (own.revision > 0) applyPrefs(savedPrefs())
+  }, [own.revision])
+
   useEffect(() => {
     const load = () => {
       const stored = savedPrefs()
