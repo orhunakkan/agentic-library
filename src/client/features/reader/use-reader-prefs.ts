@@ -7,6 +7,7 @@ import { NO_OWN_FONT, ownFont, readOwnFont } from './own-font'
 import {
   changesSynced,
   DEFAULT_PREFS,
+  FONT_FACES,
   MORE_CONTRAST_QUERY,
   PREFS_AT_KEY,
   PREFS_KEY,
@@ -17,12 +18,15 @@ import {
   textVariables,
 } from './prefs'
 
-function applyPrefs(prefs: ReaderPrefs) {
+/** `verticalBook` says whether the book open is a vertical one, which always reads in pages while it is set so. */
+function applyPrefs(prefs: ReaderPrefs, verticalBook: boolean) {
   const root = document.documentElement
   root.setAttribute('data-reader-theme', prefs.theme)
   root.setAttribute('data-reader-sidebar', prefs.sidebarHidden ? 'hidden' : 'shown')
   root.setAttribute('data-reader-ask', prefs.askOpen ? 'open' : 'closed')
-  root.setAttribute('data-reader-layout', prefs.layout)
+  root.setAttribute('data-reader-layout', verticalBook && prefs.vertical ? 'pages' : prefs.layout)
+  root.setAttribute('data-reader-vertical', prefs.vertical ? 'on' : 'off')
+  root.setAttribute('data-reader-face', FONT_FACES[prefs.font])
   root.setAttribute('data-reader-eink', prefs.eink ? 'on' : 'off')
   for (const [name, value] of Object.entries(textVariables(prefs, readOwnFont(browserStorage()))))
     root.style.setProperty(name, value)
@@ -52,9 +56,9 @@ const noOwnFont = () => NO_OWN_FONT
 
 /**
  * The reading settings, how to change them, and the reader's own font as it stands on this page: none, loading, ready,
- * or missing when its file is gone.
+ * or missing when its file is gone. `verticalBook` is whether the book open is a vertical one (see applyPrefs).
  */
-export function useReaderPrefs() {
+export function useReaderPrefs(verticalBook = false) {
   const [prefs, setPrefs] = useState<ReaderPrefs>(DEFAULT_PREFS)
   const own = useSyncExternalStore(subscribeToOwnFont, ownFontView, noOwnFont)
 
@@ -68,13 +72,13 @@ export function useReaderPrefs() {
    * Declared before whatever lays the page out again after the same change, which then measures it as it will be.
    */
   useLayoutEffect(() => {
-    if (own.revision > 0) applyPrefs(savedPrefs())
-  }, [own.revision])
+    if (own.revision > 0) applyPrefs(savedPrefs(), verticalBook)
+  }, [own.revision, verticalBook])
 
   useEffect(() => {
     const load = () => {
       const stored = savedPrefs()
-      applyPrefs(stored)
+      applyPrefs(stored, verticalBook)
       setPrefs(stored)
     }
     load()
@@ -88,21 +92,24 @@ export function useReaderPrefs() {
       contrast.removeEventListener('change', load)
       stopSync()
     }
-  }, [])
+  }, [verticalBook])
 
-  const update = useCallback((patch: Partial<ReaderPrefs>) => {
-    setPrefs((current) => {
-      const next = { ...current, ...patch }
-      applyPrefs(next)
-      writeItem(browserStorage(), PREFS_KEY, JSON.stringify(next))
-      if (changesSynced(patch, current)) {
-        const at = Date.now()
-        writeItem(browserStorage(), PREFS_AT_KEY, String(at))
-        syncOutbox.add({ values: pickSynced(next), at })
-      }
-      return next
-    })
-  }, [])
+  const update = useCallback(
+    (patch: Partial<ReaderPrefs>) => {
+      setPrefs((current) => {
+        const next = { ...current, ...patch }
+        applyPrefs(next, verticalBook)
+        writeItem(browserStorage(), PREFS_KEY, JSON.stringify(next))
+        if (changesSynced(patch, current)) {
+          const at = Date.now()
+          writeItem(browserStorage(), PREFS_AT_KEY, String(at))
+          syncOutbox.add({ values: pickSynced(next), at })
+        }
+        return next
+      })
+    },
+    [verticalBook],
+  )
 
   return [prefs, update, own] as const
 }

@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { MEASURE_VALUES } from '~/client/features/reader/prefs'
 import {
+  inFlow,
   type SpreadRoom,
   spreadAt,
   spreadColumn,
   spreadCount,
-  spreadScrollLeft,
+  spreadScroll,
   spreadStep,
+  startOffset,
+  VERTICAL_MIN_HEIGHT,
+  verticalScreen,
 } from '~/client/features/reader/spread'
 
 /** A reading area tall enough for a spread, so only the width and the type decide. */
@@ -114,14 +118,71 @@ describe('spreadAt', () => {
   })
 })
 
-describe('spreadScrollLeft', () => {
+/** Two columns in a left-to-right or a right-to-left book, and the screens of a vertical page. */
+const LTR = { axis: 'across', progression: 'ltr' } as const
+const RTL = { axis: 'across', progression: 'rtl' } as const
+const DOWN = { axis: 'down', progression: 'rtl' } as const
+
+describe('spreadScroll', () => {
   it('counts rightward in a left-to-right book', () => {
-    expect(spreadScrollLeft(0, PITCH, 'ltr')).toBe(0)
-    expect(spreadScrollLeft(2, PITCH, 'ltr')).toBe(2 * PITCH)
+    expect(spreadScroll(0, PITCH, LTR)).toBe(0)
+    expect(spreadScroll(2, PITCH, LTR)).toBe(2 * PITCH)
   })
 
   it('counts leftward, as a negative scrollLeft, in a right-to-left book', () => {
-    expect(spreadScrollLeft(0, PITCH, 'rtl')).toBe(0)
-    expect(spreadScrollLeft(2, PITCH, 'rtl')).toBe(-2 * PITCH)
+    expect(spreadScroll(0, PITCH, RTL)).toBe(0)
+    expect(spreadScroll(2, PITCH, RTL)).toBe(-2 * PITCH)
+  })
+
+  it('counts downward in vertical text, whose pages still turn right to left', () => {
+    expect(spreadScroll(0, PITCH, DOWN)).toBe(0)
+    expect(spreadScroll(2, PITCH, DOWN)).toBe(2 * PITCH)
+  })
+})
+
+const box = (left: number, top: number, width: number, height: number) => ({
+  left,
+  top,
+  right: left + width,
+  bottom: top + height,
+})
+const SCREEN = box(100, 50, 600, 400)
+
+describe('startOffset', () => {
+  it('measures from the edge the flow starts at: its left, its right, or its top', () => {
+    const word = box(160, 90, 40, 20)
+    expect(startOffset(LTR, SCREEN, word)).toBe(60)
+    expect(startOffset(RTL, SCREEN, word)).toBe(500)
+    expect(startOffset(DOWN, SCREEN, word)).toBe(40)
+  })
+
+  it('is below zero for what came before the spread shown', () => {
+    expect(startOffset(LTR, SCREEN, box(-500, 90, 40, 20))).toBeLessThan(0)
+    expect(startOffset(RTL, SCREEN, box(900, 90, 40, 20))).toBeLessThan(0)
+    expect(startOffset(DOWN, SCREEN, box(160, -300, 40, 20))).toBeLessThan(0)
+  })
+})
+
+describe('inFlow', () => {
+  it('holds for a box any of which shows along the way the spreads follow one another', () => {
+    for (const way of [LTR, RTL]) {
+      expect(inFlow(way, SCREEN, box(80, 900, 40, 20))).toBe(true)
+      expect(inFlow(way, SCREEN, box(40, 90, 40, 20))).toBe(false)
+      expect(inFlow(way, SCREEN, box(710, 90, 40, 20))).toBe(false)
+    }
+    expect(inFlow(DOWN, SCREEN, box(900, 440, 40, 20))).toBe(true)
+    expect(inFlow(DOWN, SCREEN, box(160, 460, 40, 20))).toBe(false)
+    expect(inFlow(DOWN, SCREEN, box(160, 20, 40, 20))).toBe(false)
+  })
+})
+
+describe('verticalScreen', () => {
+  it('is as wide as the sheet and as tall as the free height less the padding, in whole pixels', () => {
+    expect(verticalScreen({ width: 350, room: 700.6 })).toEqual({ axis: 'down', column: 350, height: 620 })
+  })
+
+  it('is never shorter than 240 px, so a page always shows', () => {
+    expect(VERTICAL_MIN_HEIGHT).toBe(240)
+    expect(verticalScreen({ width: 350, room: 200 })).toEqual({ axis: 'down', column: 350, height: 240 })
   })
 })

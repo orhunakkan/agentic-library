@@ -1,12 +1,13 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { AnimatePresence, motion, useReducedMotionConfig } from 'motion/react'
-import { useCallback, useRef } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import { RunButtons } from '~/client/features/run-code/RunButtons'
 import { getChapterListings } from '~/server/functions'
 import type { TextDirection } from '~/shared/content/direction'
 import type { ReaderView } from '~/shared/content/reader-view'
 import { PagedContent } from './PagedContent'
 import { swipeDirection, turnVariants } from './page-turns'
+import { dragsSideways, uprightNumbers } from './vertical'
 
 export type Turn = 'forward' | 'back' | 'fade'
 export type Direction = 'prev' | 'next'
@@ -30,8 +31,12 @@ export interface PageRoot {
 
 export type OnRoot = (root: PageRoot, mounted: boolean) => void
 
-/** A spread's column width and height, in pixels, as `useSpread` measures them; null shows the page in one column. */
+/**
+ * How the page is shown a spread at a time, as `useSpread` measures it: two columns `across`, each `column` by `height`
+ * pixels, or the screens of vertical text, which follow one another `down`. Null shows the page whole.
+ */
 export interface SpreadLayout {
+  axis: 'across' | 'down'
   column: number
   height: number
 }
@@ -54,7 +59,8 @@ export function Page({
   areaRef,
   onRoot,
   corner,
-  spread = null,
+  spread: measured = null,
+  vertical = false,
 }: {
   view: ReaderView
   turn: Turn
@@ -65,10 +71,15 @@ export function Page({
   onRoot: OnRoot
   corner?: React.ReactNode
   spread?: SpreadLayout | null
+  /** Whether the page is set in vertical lines, whose pages turn right to left. */
+  vertical?: boolean
 }) {
   /** Reduced as the device asks, or always on an e-ink display, as the Reader's MotionConfig says. */
   const reduce = useReducedMotionConfig()
-  const touches = useTouchTurns({ onSwipe, onTap, progression: view.book.direction })
+  const progression = vertical ? 'rtl' : view.book.direction
+  const touches = useTouchTurns({ onSwipe, onTap, progression })
+  /** As vertical text is turned on or off, the last layout is of the other kind until the page is measured again. */
+  const spread = measured && (measured.axis === 'down') === vertical ? measured : null
 
   return (
     <div ref={areaRef} className="px-0 pt-0 md:px-6 md:pt-6 [perspective:2000px]">
@@ -82,24 +93,39 @@ export function Page({
           lang={view.book.language}
           dir={view.book.direction}
           custom={turn}
-          variants={reduce ? REDUCED_VARIANTS : TURN_VARIANTS[view.book.direction]}
+          variants={reduce ? REDUCED_VARIANTS : TURN_VARIANTS[progression]}
           initial="enter"
           animate="center"
           exit="exit"
           onTouchStart={touches.onTouchStart}
           onTouchEnd={touches.onTouchEnd}
           className={`${ARTICLE_CLASS} md:mt-12 fullscreen:md:mt-6`}
-          data-spread={spread ? 'on' : undefined}
+          data-vertical={vertical ? 'on' : undefined}
+          data-spread={spread && !vertical ? 'on' : undefined}
           style={
             spread
               ? ({
-                  '--reader-spread-column': `${spread.column}px`,
+                  [vertical ? '--reader-vertical-w' : '--reader-spread-column']: `${spread.column}px`,
                   '--reader-spread-h': `${spread.height}px`,
                 } as React.CSSProperties)
               : undefined
           }
         >
-          {spread ? (
+          {vertical ? (
+            <>
+              {corner}
+              {/** Until it is measured, and without JavaScript, a strip to scroll sideways, which the keyboard can reach. */}
+              <div
+                data-testid="reader-vertical"
+                className="reader-vertical"
+                data-measured={spread ? 'on' : undefined}
+                tabIndex={spread ? undefined : 0}
+              >
+                <PageBody view={view} onFootnote={onFootnote} onRoot={onRoot} vertical />
+                <div className="reader-spread-end" aria-hidden />
+              </div>
+            </>
+          ) : spread ? (
             <>
               {corner}
               <div data-testid="reader-spread" className="reader-spread">
@@ -131,15 +157,20 @@ export function PageBody({
   onFootnote,
   onRoot,
   corner,
+  vertical = false,
 }: {
   view: ReaderView
   onFootnote: (id: string) => void
   onRoot: OnRoot
   corner?: React.ReactNode
+  /** Whether the text is set in vertical lines, with its short numbers upright. */
+  vertical?: boolean
 }) {
   const { t } = useLingui()
   const path = view.canonicalPath
   const chapterNumber = view.chapterIndex + 1
+  const pageHtml = view.page.kind === 'chapter' ? view.page.html : ''
+  const html = useMemo(() => (vertical ? uprightNumbers(pageHtml) : pageHtml), [vertical, pageHtml])
   const rootRef = useCallback(
     (el: HTMLDivElement | null) => {
       if (!el) return
@@ -153,15 +184,15 @@ export function PageBody({
     <>
       {corner}
       {view.isChapterStart && (
-        <header className="mb-10 font-sans">
+        <header className="mbe-10 font-sans">
           <p className="eyebrow text-r-accent">{t`Chapter ${chapterNumber}`}</p>
           <h1
             data-testid="reader-chapter-title"
-            className="mt-3 font-reader text-[clamp(28px,1.6em,40px)] leading-[1.15] font-[number:calc(var(--reader-weight)+100)] tracking-[-0.015em] text-balance text-r-ink"
+            className="mbs-3 font-reader text-[clamp(28px,1.6em,40px)] leading-[1.15] font-[number:calc(var(--reader-weight)+100)] tracking-[-0.015em] text-balance text-r-ink"
           >
             {view.chapterTitle}
           </h1>
-          <div className="mt-6 h-[2px] w-16 bg-r-accent" aria-hidden />
+          <div className="mbs-6 block-[2px] inline-16 bg-r-accent" aria-hidden />
         </header>
       )}
       {view.page.kind === 'paged' ? (
@@ -174,7 +205,7 @@ export function PageBody({
           />
           <p
             data-testid="reader-page-number"
-            className="mt-12 text-center font-sans text-[13px] font-normal tracking-normal text-r-muted tabular [word-spacing:normal]"
+            className="mbs-12 text-center font-sans text-[13px] font-normal tracking-normal text-r-muted tabular [word-spacing:normal]"
           >
             <PageNumber number={view.page.pageNumber} />
           </p>
@@ -182,7 +213,7 @@ export function PageBody({
       ) : (
         <>
           {/* biome-ignore lint/security/noDangerouslySetInnerHtml: chapter HTML is sanitised at import time (scripts/ingest). */}
-          <div ref={rootRef} data-highlight-root dangerouslySetInnerHTML={{ __html: view.page.html }} />
+          <div ref={rootRef} data-highlight-root dangerouslySetInnerHTML={{ __html: html }} />
           <RunButtons
             path={view.canonicalPath}
             html={view.page.html}
@@ -242,7 +273,7 @@ function useTouchTurns({
         if (onTap({ x: endTouch.clientX, y: endTouch.clientY, target: e.target })) e.preventDefault()
         return
       }
-      if (window.getSelection()?.toString()) return
+      if (window.getSelection()?.toString() || dragsSideways(e.target)) return
       if (Math.abs(dx) >= 64 && Math.abs(dx) >= 1.5 * Math.abs(dy) && elapsed <= 800)
         onSwipe(swipeDirection(dx, progression))
     },

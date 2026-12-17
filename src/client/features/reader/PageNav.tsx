@@ -52,6 +52,7 @@ function navLabel(i18n: I18n, target: NavTarget, direction: Direction): string {
 
 export function BottomBar({
   view,
+  progression,
   goTo,
   onShare,
   progressMode,
@@ -59,6 +60,8 @@ export function BottomBar({
   onProgressMode,
 }: {
   view: ReaderView
+  /** The way the book's pages go: in a right-to-left or a vertical book next is on the left, page 1's dot on the right. */
+  progression: TextDirection
   goTo: (t: NavTarget, d: Turn) => void
   onShare: () => void
   progressMode: ProgressMode
@@ -68,8 +71,6 @@ export function BottomBar({
 }) {
   const { t, i18n } = useLingui()
   const { prev, next, progress, dots } = view.nav
-  /** The way the book's pages go: in a right-to-left book next is on the left, page 1's dot on the right. */
-  const progression = view.book.direction
   const ratio = progress.position / progress.total
   const label = progressLabel(i18n, view, progressMode, wordsPerMinute)
   const tier = dotsTier(dots.length, progressMode)
@@ -237,17 +238,31 @@ const PREVIOUS_COLUMNS = msg({
   comment: 'A button showing the page’s previous two columns of text',
 })
 
+/** The same in vertical text, shown a screen at a time. */
+const NEXT_PART = msg({
+  message: 'Next part of the page',
+  comment: 'A button showing the next screen of a page of vertical text',
+})
+const PREVIOUS_PART = msg({
+  message: 'Previous part of the page',
+  comment: 'A button showing the previous screen of a page of vertical text',
+})
+
 /**
- * The arrows beside the page, which step back and forward: a page, or a spread while two columns show. `more` says
- * whether spreads are left before and after the one shown, so the arrows still step on a book's first or last page,
- * and are named for the columns they show rather than for the page beyond.
+ * The arrows beside the page, which step back and forward: a page, or a spread while two columns or vertical text show.
+ * `more` says whether spreads are left before and after the one shown, so the arrows still step on a book's first or
+ * last page, and are named for what they show rather than for the page beyond.
  */
 export function SideArrows({
   view,
+  progression,
+  vertical,
   step,
   more,
 }: {
   view: ReaderView
+  progression: TextDirection
+  vertical: boolean
   step: (direction: Direction) => void
   more: { prev: boolean; next: boolean }
 }) {
@@ -257,13 +272,13 @@ export function SideArrows({
   const { prev, next } = view.nav
   /** The left arrow clears the Contents rail beside the page; in a right-to-left book it is the next one. */
   const leftSide = 'left-[calc(288px+20px)] rail-hidden:left-5 fullscreen:left-5'
-  const rtl = view.book.direction === 'rtl'
+  const rtl = progression === 'rtl'
   return (
     <>
       <button
         type="button"
         data-testid="reader-previous-arrow"
-        aria-label={more.prev ? i18n._(PREVIOUS_COLUMNS) : navLabel(i18n, prev, 'prev')}
+        aria-label={more.prev ? i18n._(vertical ? PREVIOUS_PART : PREVIOUS_COLUMNS) : navLabel(i18n, prev, 'prev')}
         disabled={prev.kind === 'start' && !more.prev}
         onClick={() => step('prev')}
         className={cn(cls, rtl ? 'right-5' : leftSide)}
@@ -273,7 +288,7 @@ export function SideArrows({
       <button
         type="button"
         data-testid="reader-next-arrow"
-        aria-label={more.next ? i18n._(NEXT_COLUMNS) : navLabel(i18n, next, 'next')}
+        aria-label={more.next ? i18n._(vertical ? NEXT_PART : NEXT_COLUMNS) : navLabel(i18n, next, 'next')}
         disabled={next.kind === 'end' && !more.next}
         onClick={() => step('next')}
         className={cn(cls, rtl ? leftSide : 'right-5')}

@@ -6876,6 +6876,11 @@ msgstr "Next columns"
 msgid "Next page"
 msgstr "Next page"
 
+#. A button showing the next screen of a page of vertical text
+#: src/client/features/reader/PageNav.tsx
+msgid "Next part of the page"
+msgstr "Next part of the page"
+
 #: src/client/features/flashcards/dates.ts
 msgid "Next review {day}"
 msgstr "Next review {day}"
@@ -8148,6 +8153,11 @@ msgstr "Previous columns"
 #: src/client/features/reader/PageNav.tsx
 msgid "Previous page"
 msgstr "Previous page"
+
+#. A button showing the previous screen of a page of vertical text
+#: src/client/features/reader/PageNav.tsx
+msgid "Previous part of the page"
+msgstr "Previous part of the page"
 
 #: src/client/features/read-aloud/SpeechDock.tsx
 #: src/client/features/read-aloud/SpeechSheet.tsx

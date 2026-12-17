@@ -12,6 +12,7 @@ import {
   CUSTOM_TOKENS_KEY,
   DEFAULT_PREFS,
   defaultTheme,
+  FONT_FACES,
   FONT_FAMILIES,
   FONT_SIZES,
   LEADING_VALUES,
@@ -19,6 +20,7 @@ import {
   MARGIN_VALUES,
   MEASURE_VALUES,
   MORE_CONTRAST_QUERY,
+  OWN_FONT_NAME,
   ownFontFamily,
   PREFS_KEY,
   SLOW_SCREEN_QUERY,
@@ -90,10 +92,13 @@ if(k&&typeof k==='object')for(var i=0;i<N.length;i++){var v=k[N[i]];if(typeof v=
 d.setAttribute('data-reader-sidebar',p.sidebarHidden===true?'hidden':'shown');
 d.setAttribute('data-reader-ask',p.askOpen===true?'open':'closed');
 d.setAttribute('data-reader-layout',p.layout==='scroll'?'scroll':'pages');
+d.setAttribute('data-reader-vertical',p.vertical===false?'off':'on');
 var font=R.hasOwnProperty(p.font)?p.font:D.font;
 function fontFile(f){return f&&typeof f==='object'&&typeof f.name==='string'&&typeof f.variable==='boolean'?f:null}
 var own=null;if(p.ownFont===true)try{own=fontFile(JSON.parse(get(localStorage,${JSON.stringify(OWN_FONT_KEY)})||'null'))}catch(e){}
 d.style.setProperty('--reader-font',(own?${JSON.stringify(OWN_FAMILIES)}:R)[font]);
+d.style.setProperty('--reader-own-font',own?${JSON.stringify(OWN_FONT_NAME)}:'initial');
+d.setAttribute('data-reader-face',${JSON.stringify(FONT_FACES)}[font]);
 d.style.setProperty('--reader-font-size',size+'px');
 d.style.setProperty('--reader-leading',String(L[p.leading]||L[D.leading]));
 d.style.setProperty('--reader-measure',(M[p.measure]||M[D.measure])+'px');

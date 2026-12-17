@@ -49,6 +49,7 @@ async function mountBar(
             }
           : { ...view.nav, dots },
       }}
+      progression="ltr"
       goTo={vi.fn()}
       onShare={vi.fn()}
       progressMode={mode}

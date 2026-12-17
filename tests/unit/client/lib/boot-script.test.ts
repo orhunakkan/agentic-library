@@ -3,6 +3,7 @@ import { OWN_FONT_CACHE, OWN_FONT_KEY } from '~/client/features/reader/own-font'
 import {
   CUSTOM_TOKENS_KEY,
   DEFAULT_PREFS,
+  FONT_FACES,
   FONT_FAMILIES,
   MARGIN_OPTIONS,
   SPACING_OPTIONS,
@@ -116,6 +117,7 @@ describe('BOOT_SCRIPT', () => {
     expect(attrs['data-reader-layout']).toBe('scroll')
     expect(vars).toEqual({
       '--reader-font': FONT_FAMILIES.atkinson,
+      '--reader-own-font': 'initial',
       '--reader-font-size': '23px',
       '--reader-leading': '2.15',
       '--reader-measure': '780px',
@@ -410,6 +412,24 @@ describe('BOOT_SCRIPT', () => {
     expect(attrs['data-reader-theme']).toBe('dark')
     expect(vars['--reader-font']).toBe(FONT_FAMILIES.literata)
     expect(attrs['data-reader-layout']).toBe('pages')
+  })
+
+  it('sets a vertical book vertically unless that was turned off on this device, as parsePrefs does', () => {
+    expect(run({}).attrs['data-reader-vertical']).toBe('on')
+    expect(run({ local: { 'reader-prefs': '{"vertical":false}' } }).attrs['data-reader-vertical']).toBe('off')
+    for (const vertical of [true, 'false', 0, null])
+      expect(
+        run({ local: { 'reader-prefs': JSON.stringify({ vertical }) } }).attrs['data-reader-vertical'],
+        String(vertical),
+      ).toBe('on')
+  })
+
+  it('says whether the font has serifs, for the system fonts of vertical text', () => {
+    for (const font of READER_FONTS)
+      expect(run({ local: { 'reader-prefs': JSON.stringify({ font }) } }).attrs['data-reader-face'], font).toBe(
+        FONT_FACES[font],
+      )
+    expect(run({ local: { 'reader-prefs': '{"font":"toString"}' } }).attrs['data-reader-face']).toBe('serif')
   })
 
   it('is in page mode unless scroll was saved', () => {

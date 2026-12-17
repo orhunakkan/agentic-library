@@ -88,17 +88,22 @@ import { AskSheet, FootnoteSheet, NotesSheet, type OpenNote } from './Sheets'
 import { type ShownWord, SpeedReader } from './SpeedReader'
 import type { ColumnPage } from './scroll-column'
 import {
+  inFlow,
   SPREAD_GAP,
   SPREAD_PADDING_Y,
+  type SpreadWay,
   spreadAt,
   spreadColumn,
   spreadCount,
-  spreadScrollLeft,
+  spreadScroll,
   spreadStep,
+  startOffset,
+  verticalScreen,
 } from './spread'
 import { bandTop, blockAt, firstTextReached, rangeAt, textBlocks } from './text-blocks'
 import { useReaderPrefs } from './use-reader-prefs'
 import { useReadingSpeed } from './use-reading-speed'
+import { markScrollers, scrollsFirst } from './vertical'
 
 function useEmbedded(): boolean {
   const [embedded, setEmbedded] = useState(false)
@@ -128,8 +133,11 @@ export function Reader({
   const router = useRouter()
   const toast = useToast()
   const desktop = useMediaQuery('(min-width: 900px)')
-  const [prefs, update, ownFont] = useReaderPrefs()
-  const scrollMode = prefs.layout === 'scroll'
+  const [prefs, update, ownFont] = useReaderPrefs(view.book.vertical)
+  /** Set in vertical lines, always in pages, which turn right to left. */
+  const vertical = view.book.vertical && prefs.vertical
+  const progression = vertical ? 'rtl' : view.book.direction
+  const scrollMode = prefs.layout === 'scroll' && !vertical
   const [columnPages, setColumnPages] = useState<readonly ColumnPage[]>([])
   const column = useRef<ColumnHandle | null>(null)
   const [settingsOpen, setSettingsOpen] = useState<'toolbar' | 'floating' | null>(null)
@@ -238,7 +246,7 @@ export function Reader({
     })
   }, [])
   const pageRoot = roots.get(view.canonicalPath) ?? null
-  const spread = useSpread(readingArea, prefs, ownFont, view, { pageRoot, turn, reduce })
+  const spread = useSpread(readingArea, prefs, ownFont, { vertical, progression, pageRoot, turn, reduce })
   const rootOf = useCallback(
     (node: Node): PageRoot | null => {
       for (const [path, el] of roots) if (viewFor(path) && el.contains(node)) return { el, path }
@@ -749,7 +757,7 @@ export function Reader({
   const tapPage: OnTap = ({ x, y, target }) => {
     if (writing || Object.values(overlays).some(Boolean) || document.getSelection()?.isCollapsed === false) return false
     if ((target as Element | null)?.closest?.(TAP_KEEPS) || hitTest(ranges.current, x, y)) return false
-    const direction = tapZone(x, window.innerWidth, view.book.direction)
+    const direction = tapZone(x, window.innerWidth, progression)
     if (!direction) return false
     step(direction, 'screen')
     return true
@@ -773,14 +781,14 @@ export function Reader({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      const pressed = keyStep(event, overlays, { layout: prefs.layout, progression: view.book.direction })
-      if (!pressed) return
+      const pressed = keyStep(event, overlays, { layout: scrollMode ? 'scroll' : 'pages', progression })
+      if (!pressed || scrollsFirst(event)) return
       event.preventDefault()
       step(pressed.direction, pressed.by)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [step, overlays, prefs.layout, view.book.direction])
+  }, [step, overlays, scrollMode, progression])
 
   const [fullscreen, toggleFullscreen] = useFullscreen()
 
@@ -797,7 +805,8 @@ export function Reader({
   }))
   const leftScroll = useRef(false)
   const updatePrefs = (patch: Partial<typeof prefs>) => {
-    if (patch.layout === 'pages' && scrollMode) {
+    if (view.book.vertical && patch.vertical !== undefined) spread.noteInView()
+    if ((patch.layout === 'pages' || (view.book.vertical && patch.vertical)) && scrollMode) {
       const href = column.current?.pageAtLine()
       if (href && href !== view.canonicalPath) void router.navigate({ href, replace: true })
       leftScroll.current = true
@@ -879,7 +888,7 @@ export function Reader({
       onClosed={settingsClosed}
       trigger={settingsButton(where)}
       playing={playing}
-      twoColumns={spread.layout !== null}
+      twoColumns={spread.layout?.axis === 'across'}
       onAutoScroll={() => autoScroll.start(wordsPerMinute)}
       onSpeedRead={() => openSpeedReading(where)}
     />
@@ -1061,6 +1070,7 @@ export function Reader({
                 onRoot={onRoot}
                 corner={ribbonFor(view)}
                 spread={spread.layout}
+                vertical={vertical}
               />
             )}
           </RunCodeContext.Provider>
@@ -1115,7 +1125,13 @@ export function Reader({
             onNextPage={speedNextPage}
             onClose={closeSpeedReading}
           />
-          <SideArrows view={view} step={(direction) => step(direction, 'page')} more={spread.more} />
+          <SideArrows
+            view={view}
+            progression={progression}
+            vertical={vertical}
+            step={(direction) => step(direction, 'page')}
+            more={spread.more}
+          />
           <PictureViewer picture={picture} onClose={closePicture} />
           <RunDialog
             target={runTarget}
@@ -1166,6 +1182,7 @@ export function Reader({
 
       <BottomBar
         view={view}
+        progression={progression}
         goTo={goTo}
         onShare={share}
         progressMode={prefs.progress}
@@ -1760,7 +1777,7 @@ function useVoiceOnPage(
 }
 
 /**
- * Brings a passage into view: while two columns show, the spread holding it; otherwise the window, scrolled to put it
+ * Brings a passage into view: while spreads show, the one holding it; otherwise the window, scrolled to put it
  * a third of the way down or in the middle, or left where it is when `at` is null.
  */
 type RevealRange = (range: Range, at: 'third' | 'middle' | null) => void
@@ -1786,30 +1803,43 @@ const SIDE_ARROW_CLEARANCE = 8
  * The spread the reading area has room for, or null. The free height runs from the article's top, as it lays out with
  * the window at scroll 0, to the page bar, less a spread's own top and bottom padding and the article's border. It
  * reads that padding as the constant, so measuring doesn't depend on whether a spread shows. The width keeps clear of
- * the side arrows. Undefined while there's no article to measure, as between two pages.
+ * the side arrows. Vertical text always has room, for a screen as wide as its flow. Undefined while there's no article
+ * to measure, as between two pages.
  */
-function measureSpread(area: HTMLElement, fontSize: number, measure: number): SpreadLayout | null | undefined {
+function measureSpread(
+  area: HTMLElement,
+  { fontSize, measure, vertical }: { fontSize: number; measure: number; vertical: boolean },
+): SpreadLayout | null | undefined {
   const article = area.querySelector('#reader-content')
   if (!article) return undefined
   const style = getComputedStyle(area)
   const box = getComputedStyle(article)
   const top = area.getBoundingClientRect().top + window.scrollY + px(style.paddingTop) + px(box.marginTop)
   const border = px(box.borderTopWidth) + px(box.borderBottomWidth)
-  const freeHeight = Math.floor(bandBottom() - top - 2 * SPREAD_PADDING_Y - border)
+  const room = bandBottom() - top - border
+  if (vertical) {
+    const flow = article.querySelector('.reader-vertical')
+    return flow
+      ? verticalScreen({ width: flow.clientWidth - px(getComputedStyle(flow).paddingRight), room })
+      : undefined
+  }
+  const freeHeight = Math.floor(room - 2 * SPREAD_PADDING_Y)
   const areaWidth = area.clientWidth - px(style.paddingLeft) - px(style.paddingRight) - 2 * SIDE_ARROW_CLEARANCE
   const column = spreadColumn({ areaWidth, freeHeight, fontSize, measure })
-  return column === null ? null : { column, height: freeHeight }
+  return column === null ? null : { axis: 'across', column, height: freeHeight }
 }
 
 /** The page shown as spreads: its flow, where in it the reader is, and how far apart its spreads are. */
-interface ShownSpreads {
+interface ShownSpreads extends SpreadWay {
   flow: HTMLElement
   root: HTMLElement
-  progression: ReaderView['book']['direction']
   pitch: number
   index: number
   count: number
 }
+
+/** Which scroll of the flow moves it along its spreads. */
+const scrollOf = ({ axis }: SpreadWay) => (axis === 'down' ? 'scrollTop' : 'scrollLeft')
 
 /**
  * Measures the flow again: the spreads' pitch and how many the page holds now. The marker at the end of the flow is
@@ -1818,37 +1848,41 @@ interface ShownSpreads {
  */
 function recount(shown: ShownSpreads) {
   const { flow } = shown
-  /** Reading the text's width lays the flow out without the marker, which pulls its scroll back from a last spread. */
-  const left = flow.scrollLeft
+  const scroll = scrollOf(shown)
+  const down = shown.axis === 'down'
+  /** A block larger than the screen scrolls inside, which can change with the screen. */
+  if (down) markScrollers(flow)
+  /** Reading the text's length lays the flow out without the marker, which pulls its scroll back from a last spread. */
+  const at = flow[scroll]
   flow.style.setProperty('--reader-spread-end', '0px')
-  shown.pitch = flow.clientWidth + SPREAD_GAP
-  shown.count = spreadCount(flow.scrollWidth, shown.pitch)
+  shown.pitch = (down ? flow.clientHeight : flow.clientWidth) + SPREAD_GAP
+  shown.count = spreadCount(down ? flow.scrollHeight : flow.scrollWidth, shown.pitch)
   flow.style.setProperty('--reader-spread-end', `${shown.count * shown.pitch - SPREAD_GAP - 1}px`)
-  if (flow.scrollLeft !== left) flow.scrollLeft = left
+  if (flow[scroll] !== at) flow[scroll] = at
 }
 
-/** How far a box on screen is from the flow's start edge (its right in a right-to-left book), a pixel inside it. */
-function inlineOf(shown: ShownSpreads, box: DOMRect): number {
-  const flow = shown.flow.getBoundingClientRect()
-  const fromStart = shown.progression === 'rtl' ? flow.right - box.right : box.left - flow.left
-  return fromStart + Math.abs(shown.flow.scrollLeft) + 1
-}
+/** How far a box on screen is from where the flow's first spread starts, a pixel inside it. */
+const offsetIn = (shown: ShownSpreads, box: DOMRect): number =>
+  startOffset(shown, shown.flow.getBoundingClientRect(), box) + Math.abs(shown.flow[scrollOf(shown)]) + 1
 
 /** The spread holding a passage. */
 const spreadOf = (shown: ShownSpreads, range: Range) =>
-  spreadAt(inlineOf(shown, range.getClientRects()[0] ?? range.getBoundingClientRect()), shown.pitch)
+  spreadAt(offsetIn(shown, range.getClientRects()[0] ?? range.getBoundingClientRect()), shown.pitch)
 
 /**
- * Two columns side by side on a wide screen, in the pages layout, while the reader asks for them (spread.ts). Measures
- * the room the reading area has whenever it, the page bar or the window resizes, and returns:
+ * A page shown a spread at a time: two columns side by side on a wide screen, in the pages layout, while the reader asks
+ * for them, or a vertical book's lines, a screen at a time (spread.ts). Measures the room the reading area has whenever
+ * it, the page bar or the window resizes, and returns:
  *
- * - `layout`, the column width and height the page is laid out in, or null for one column;
+ * - `layout`, the spread the page is laid out in, or null for one column;
  * - `root`, the page root once it is laid out, in one column or as spreads, so nothing scrolls to a place before;
  * - `move`, which shows the next or previous spread and answers `'shown'`, or answers `'turn'` past either end, or
  *   `'off'` while no spreads show;
  * - `revealRange`, which brings a passage into view (see RevealRange);
  * - `more`, whether there are spreads before and after the one shown, for the side arrows on a book's first or last
- *   page.
+ *   page;
+ * - `noteInView`, which notes the first text in view before vertical text is turned on or off, as that draws the page
+ *   again and a re-layout returns to the text noted.
  *
  * A page reached by turning back opens at its last spread, and any other at its first. After each move it notes the
  * first text in the spread, and after any re-layout (the window, the type, the rail or a panel) shows the spread
@@ -1860,10 +1894,21 @@ function useSpread(
   readingArea: React.RefObject<HTMLDivElement | null>,
   prefs: ReaderPrefs,
   ownFont: OwnFontView,
-  view: ReaderView,
-  { pageRoot, turn, reduce }: { pageRoot: HTMLElement | null; turn: Turn; reduce: boolean },
+  {
+    vertical,
+    progression,
+    pageRoot,
+    turn,
+    reduce,
+  }: {
+    vertical: boolean
+    progression: SpreadWay['progression']
+    pageRoot: HTMLElement | null
+    turn: Turn
+    reduce: boolean
+  },
 ) {
-  const wanted = prefs.spread && prefs.layout === 'pages'
+  const wanted = vertical || (prefs.spread && prefs.layout === 'pages')
   const [layout, setLayout] = useState<SpreadLayout | null>(null)
   /** The page root last laid out, in one column or as spreads, once its layout is settled. */
   const [laidRoot, setLaidRoot] = useState<HTMLElement | null>(null)
@@ -1895,25 +1940,30 @@ function useSpread(
     prefs.leading,
     prefs.justify,
   ].join()
+  /** Notes the first text below the free band's top, while no spread says where the reader is. */
+  const noteInView = useCallback(() => {
+    const root = rootRef.current
+    if (layoutRef.current || !root?.isConnected) return
+    const top = bandTop()
+    anchor.current = firstTextReached(root, (box) => box.bottom > top)
+  }, [])
   useLayoutEffect(() => {
     const area = readingArea.current
     const apply = (next: SpreadLayout | null) => {
       const current = layoutRef.current
-      if (current?.column === next?.column && current?.height === next?.height) return
-      const root = rootRef.current
-      if (!current && root?.isConnected) {
-        const top = bandTop()
-        anchor.current = firstTextReached(root, (box) => box.bottom > top)
-      }
+      if (current?.axis === next?.axis && current?.column === next?.column && current?.height === next?.height) return
+      noteInView()
       layoutRef.current = next
       setLayout(next)
     }
-    if (!wanted || !area) {
+    /** Before the saved settings are read, the page is set as the boot script says, which may be horizontally. */
+    const setOff = vertical && document.documentElement.getAttribute('data-reader-vertical') === 'off'
+    if (!wanted || setOff || !area) {
       apply(null)
       return
     }
     const remeasure = () => {
-      const next = measureSpread(area, fontSize, MEASURE_VALUES[measure])
+      const next = measureSpread(area, { fontSize, measure: MEASURE_VALUES[measure], vertical })
       if (next !== undefined) apply(next)
     }
     remeasure()
@@ -1927,21 +1977,20 @@ function useSpread(
       observer.disconnect()
       window.removeEventListener('resize', remeasure)
     }
-  }, [wanted, fontSize, measure, readingArea])
+  }, [wanted, vertical, fontSize, measure, readingArea, noteInView])
 
   const show = useCallback((spreads: ShownSpreads, index: number) => {
     spreads.index = Math.min(Math.max(0, index), spreads.count - 1)
-    const left = spreadScrollLeft(spreads.index, spreads.pitch, spreads.progression)
-    if (Math.abs(spreads.flow.scrollLeft - left) >= 1) spreads.flow.scrollLeft = left
+    const scroll = scrollOf(spreads)
+    const to = spreadScroll(spreads.index, spreads.pitch, spreads)
+    if (Math.abs(spreads.flow[scroll] - to) >= 1) spreads.flow[scroll] = to
     const next = { prev: spreads.index > 0, next: spreads.index < spreads.count - 1 }
     setMore((current) => (current.prev === next.prev && current.next === next.next ? current : next))
   }, [])
 
   const note = useCallback((spreads: ShownSpreads) => {
     const flow = spreads.flow.getBoundingClientRect()
-    anchor.current = firstTextReached(spreads.root, (box) =>
-      spreads.progression === 'rtl' ? box.right <= flow.right + 1 : box.left >= flow.left - 1,
-    )
+    anchor.current = firstTextReached(spreads.root, (box) => startOffset(spreads, flow, box) >= -1)
   }, [])
 
   /** The text has moved in its columns: counts them again, and goes back to the spread with the noted text. */
@@ -1954,12 +2003,11 @@ function useSpread(
     [show],
   )
 
-  const progression = view.book.direction
   useLayoutEffect(() => {
     const root = pageRoot
     if (!root?.isConnected) return
     const before = laidOut.current
-    const flow = layout ? root.closest<HTMLElement>('.reader-spread') : null
+    const flow = layout ? root.closest<HTMLElement>('.reader-spread, .reader-vertical') : null
     const article = root.closest('#reader-content')
     laidOut.current = { article, spreads: flow !== null }
     setLaidRoot(root)
@@ -1967,14 +2015,19 @@ function useSpread(
     if (!flow) {
       shown.current = null
       setMore(NO_MORE)
-      const range = samePage && before?.spreads && anchor.current !== null ? rangeAt(root, anchor.current) : null
-      /** The spreads ended on this page: the window scrolls to the text the reader was at, just below the bars. */
+      /**
+       * The spreads ended on this page: the window scrolls to the text the reader was at, just below the bars. Not to the
+       * page's first text, which would leave the chapter's heading above the window.
+       */
+      const moved = anchor.current !== null && anchor.current !== firstTextReached(root, () => true)
+      const range = samePage && before?.spreads && moved ? rangeAt(root, anchor.current ?? 0) : null
       if (range) window.scrollBy({ top: range.getBoundingClientRect().top - bandTop() - 24 })
       if (!samePage) anchor.current = null
       return
     }
     if (window.scrollY !== 0) window.scrollTo({ top: 0 })
-    const spreads: ShownSpreads = { flow, root, progression, pitch: 1, index: 0, count: 1 }
+    const way: SpreadWay = { axis: layout?.axis ?? 'across', progression }
+    const spreads: ShownSpreads = { flow, root, ...way, pitch: 1, index: 0, count: 1 }
     shown.current = spreads
     recount(spreads)
     if (samePage) {
@@ -1989,7 +2042,8 @@ function useSpread(
     observer.observe(flow)
     observer.observe(root)
     const onScroll = () => {
-      if (Math.abs(flow.scrollLeft - spreadScrollLeft(spreads.index, spreads.pitch, progression)) < 1) return
+      const scrolled = flow[scrollOf(way)]
+      if (Math.abs(scrolled - spreadScroll(spreads.index, spreads.pitch, way)) < 1) return
       recount(spreads)
       const box = flow.getBoundingClientRect()
       const focused = document.activeElement
@@ -2000,10 +2054,9 @@ function useSpread(
        * the scroll, a half spread's tie going the way it moved: a scroll that only just brings its target in leaves
        * it at the edge it moved towards, half a spread from that spread's start.
        */
-      if (rect && rect.right > box.left && rect.left < box.right)
-        show(spreads, spreadAt(inlineOf(spreads, rect), spreads.pitch))
+      if (rect && inFlow(way, box, rect)) show(spreads, spreadAt(offsetIn(spreads, rect), spreads.pitch))
       else {
-        const at = Math.abs(flow.scrollLeft) / spreads.pitch
+        const at = Math.abs(scrolled) / spreads.pitch
         show(spreads, at > spreads.index ? Math.round(at) : Math.ceil(at - 0.5))
       }
       note(spreads)
@@ -2056,7 +2109,7 @@ function useSpread(
   /** The page-text offset of the first text in the spread shown, or null while no spreads show. */
   const firstShown = useCallback(() => (shown.current ? anchor.current : null), [])
 
-  return { layout, root: laidRoot, move, revealRange, more, firstShown }
+  return { layout, root: laidRoot, move, revealRange, more, firstShown, noteInView }
 }
 
 const NO_MORE = { prev: false, next: false }

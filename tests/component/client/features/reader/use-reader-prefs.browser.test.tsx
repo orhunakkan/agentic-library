@@ -47,6 +47,7 @@ const sepiaPrefs: ReaderPrefs = {
   custom: null,
   eink: false,
   spread: true,
+  vertical: false,
   ruler: true,
   weight: 'light',
   letterSpacing: 'wide',
@@ -164,6 +165,27 @@ describe('useReaderPrefs', () => {
     expect(root.style.getPropertyValue('--reader-letter-spacing')).toBe('0.06em')
     expect(root.style.getPropertyValue('--reader-word-spacing')).toBe('0.16em')
     expect(root.style.getPropertyValue('--reader-margin')).toBe('1.75')
+  })
+
+  it('reads a vertical book in pages whatever layout is saved, until vertical text is turned off here', async () => {
+    store({ ...sepiaPrefs, vertical: true })
+    const hook = mountHook(useReaderPrefs, true)
+    await vi.waitFor(() => expect(hook.current[0].layout).toBe('scroll'))
+    expect(root.getAttribute('data-reader-layout')).toBe('pages')
+    expect(root.getAttribute('data-reader-vertical')).toBe('on')
+    expect(root.getAttribute('data-reader-face')).toBe('sans')
+
+    hook.current[1]({ vertical: false })
+    await vi.waitFor(() => expect(root.getAttribute('data-reader-layout')).toBe('scroll'))
+    expect(root.getAttribute('data-reader-vertical')).toBe('off')
+    expect(outbox.add).not.toHaveBeenCalled()
+
+    /** Then a horizontal book opens, which scrolls as saved. */
+    hook.current[1]({ vertical: true, font: 'literata' })
+    await vi.waitFor(() => expect(root.getAttribute('data-reader-layout')).toBe('pages'))
+    expect(root.getAttribute('data-reader-face')).toBe('serif')
+    hook.rerender(false)
+    await vi.waitFor(() => expect(root.getAttribute('data-reader-layout')).toBe('scroll'))
   })
 
   it.each([

@@ -6876,6 +6876,11 @@ msgstr ""
 msgid "Next page"
 msgstr ""
 
+#. A button showing the next screen of a page of vertical text
+#: src/client/features/reader/PageNav.tsx
+msgid "Next part of the page"
+msgstr ""
+
 #: src/client/features/flashcards/dates.ts
 msgid "Next review {day}"
 msgstr ""
@@ -8147,6 +8152,11 @@ msgstr ""
 #: src/client/features/import/BookImporter.tsx
 #: src/client/features/reader/PageNav.tsx
 msgid "Previous page"
+msgstr ""
+
+#. A button showing the previous screen of a page of vertical text
+#: src/client/features/reader/PageNav.tsx
+msgid "Previous part of the page"
 msgstr ""
 
 #: src/client/features/read-aloud/SpeechDock.tsx

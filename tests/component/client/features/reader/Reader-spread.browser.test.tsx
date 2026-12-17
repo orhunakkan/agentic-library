@@ -8,7 +8,7 @@ import type * as OwnFontModule from '~/client/features/reader/own-font'
 import type { OwnFontStore } from '~/client/features/reader/own-font'
 import { DEFAULT_PREFS, PREFS_AT_KEY, PREFS_KEY, type ReaderPrefs } from '~/client/features/reader/prefs'
 import { Reader } from '~/client/features/reader/Reader'
-import { SPREAD_GAP, spreadScrollLeft } from '~/client/features/reader/spread'
+import { SPREAD_GAP, spreadScroll } from '~/client/features/reader/spread'
 import type { ReaderPage } from '~/server/books/book'
 import { readerParams } from '~/shared/content/position'
 import { buildReaderView } from '~/shared/content/reader-view'
@@ -192,7 +192,7 @@ const shownIndex = () => Math.round(Math.abs(flowElement().scrollLeft) / pitch()
 const spreadCountNow = () => Math.ceil(flowElement().scrollWidth / pitch())
 /** Whether spread `index` shows exactly, its columns at the flow's edges. */
 const aligned = (index: number, progression: 'ltr' | 'rtl' = 'ltr') =>
-  flowElement().scrollLeft === spreadScrollLeft(index, pitch(), progression)
+  flowElement().scrollLeft === spreadScroll(index, pitch(), { axis: 'across', progression })
 
 /** The paragraph whose text is `text`. */
 const paragraph = (text: string) => {

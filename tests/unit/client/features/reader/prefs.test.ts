@@ -117,6 +117,13 @@ describe('parsePrefs', () => {
     expect(parsePrefs('not json', LIGHT)).toEqual(DEFAULT_PREFS)
   })
 
+  it('sets vertical books vertically unless saved as false', () => {
+    expect(DEFAULT_PREFS.vertical).toBe(true)
+    expect(parsePrefs('{"vertical":false}', LIGHT).vertical).toBe(false)
+    for (const saved of ['{}', '{"vertical":"false"}', '{"vertical":null}'])
+      expect(parsePrefs(saved, LIGHT).vertical, saved).toBe(true)
+  })
+
   it('remembers whether the Ask panel was open, closed unless saved as true', () => {
     expect(DEFAULT_PREFS.askOpen).toBe(false)
     expect(parsePrefs('{"askOpen":true}', LIGHT).askOpen).toBe(true)

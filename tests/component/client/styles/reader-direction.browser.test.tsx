@@ -107,4 +107,48 @@ describe('the reader’s prose in each direction', () => {
       expect(style.unicodeBidi, selector).toBe('isolate')
     }
   })
+
+  it('keeps each part’s margins, padding and rules on the sides they have always been, in both directions', () => {
+    for (const dir of ['ltr', 'rtl'] as const) {
+      const { unmount } = mount(<Prose dir={dir} />)
+      part(dir, '[data-formula]').innerHTML =
+        '<math display="block"><mi>x</mi></math><sup class="note-ref"><button>1</button></sup>'
+      const extra = document.createElement('div')
+      extra.innerHTML =
+        '<h3>heading</h3><figure><figcaption>caption</figcaption></figure><figure><a><img></a><figcaption>caption</figcaption></figure>'
+      part(dir, 'aside').before(extra)
+      /** Each side in ems of the part's own type, from the top, clockwise. */
+      const sides = (selector: string, property: 'margin' | 'padding') => {
+        const style = getComputedStyle(part(dir, selector))
+        const em = px(style.fontSize)
+        return (['Top', 'Right', 'Bottom', 'Left'] as const).map((side) =>
+          Number((px(style[`${property}${side}`]) / em).toFixed(2)),
+        )
+      }
+      const atStart = (value: number): number[] => (dir === 'ltr' ? [0, value] : [value, 0])
+      const [listRight, listLeft] = atStart(1.4)
+      expect(sides('p[data-formula]', 'margin'), dir).toEqual([0, 0, 0.9, 0])
+      expect(sides('h3', 'margin'), dir).toEqual([1.5, 0, 0.8, 0])
+      expect(sides('blockquote', 'margin'), dir).toEqual([1, 0, 1, 0])
+      expect(sides('ul', 'margin'), dir).toEqual([0, listRight, 1, listLeft])
+      expect(sides('p > code', 'padding'), dir).toEqual([0.1, 0.3, 0.1, 0.3])
+      expect(sides('pre', 'margin'), dir).toEqual([0, 0, 1.1, 0])
+      expect(sides('pre', 'padding'), dir).toEqual([0.85, 1, 0.85, 1])
+      expect(sides('table', 'margin'), dir).toEqual([0, 0, 1.1, 0])
+      expect(sides('td', 'padding'), dir).toEqual([0.45, 0.6, 0.45, 0.6])
+      expect(sides('figure', 'margin'), dir).toEqual([1.5, 0, 1.5, 0])
+      expect(sides('figure:has(a) figcaption', 'margin')[0], dir).toBe(0.6)
+      expect(sides('figure:not(:has(a)) figcaption', 'margin')[0], dir).toBe(0)
+      expect(sides('math', 'margin'), dir).toEqual([0.6, 0, 0.6, 0])
+      expect(sides('.note-ref button', 'padding'), dir).toEqual([0, 0.1, 0, 0.1])
+      expect(sides('aside.notes ol', 'margin'), dir).toEqual([0, 0, 0, 0])
+      expect(sides('aside.notes li', 'margin'), dir).toEqual([0, 0, 0.6, 0])
+      expect(sides('aside.notes p', 'margin'), dir).toEqual([0, 0, 0.4, 0])
+      const notes = getComputedStyle(part(dir, 'aside.notes'))
+      expect([notes.marginTop, notes.paddingTop, notes.borderTopWidth], dir).toEqual(['40px', '20px', '1px'])
+      const cell = getComputedStyle(part(dir, 'td'))
+      expect([cell.borderBottomWidth, cell.borderTopWidth], dir).toEqual(['1px', '0px'])
+      unmount()
+    }
+  })
 })

@@ -73,6 +73,7 @@ async function mountBottomBar() {
     href,
     <BottomBar
       view={view}
+      progression={view.book.direction}
       goTo={vi.fn()}
       onShare={vi.fn()}
       progressMode="page"

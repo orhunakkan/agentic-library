@@ -736,7 +736,8 @@
   font-weight: bolder;
 }
 .prose-reader p {
-  margin: 0 0 0.9em;
+  margin-block: 0 0.9em;
+  margin-inline: 0;
   text-align: var(--reader-align);
   text-wrap: pretty;
 }
@@ -757,7 +758,8 @@
   font-weight: calc(var(--reader-weight) + 250);
   text-align: center;
   line-height: 1.35;
-  margin: 1.5em 0 0.8em;
+  margin-block: 1.5em 0.8em;
+  margin-inline: 0;
   text-wrap: balance;
 }
 .prose-reader h3 {
@@ -776,15 +778,16 @@
   user-select: none;
 }
 .prose-reader blockquote {
-  margin: 1em 0;
+  margin-block: 1em;
+  margin-inline: 0;
   padding-inline-start: 1.1em;
   border-inline-start: 2px solid rgb(var(--r-accent) / 0.35);
   color: rgb(var(--r-ink) / 0.92);
 }
 .prose-reader ul,
 .prose-reader ol {
-  margin: 0 0 1em;
-  margin-inline-start: 1.4em;
+  margin-block: 0 1em;
+  margin-inline: 1.4em 0;
   list-style: revert;
 }
 .prose-reader sup,
@@ -811,14 +814,17 @@
   unicode-bidi: isolate;
 }
 .prose-reader code {
-  padding: 0.1em 0.3em;
+  padding-block: 0.1em;
+  padding-inline: 0.3em;
   border-radius: 4px;
   background: rgb(var(--r-ink) / 0.06);
   overflow-wrap: anywhere;
 }
 .prose-reader pre {
-  margin: 0 0 1.1em;
-  padding: 0.85em 1em;
+  margin-block: 0 1.1em;
+  margin-inline: 0;
+  padding-block: 0.85em;
+  padding-inline: 1em;
   line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -833,15 +839,17 @@
 }
 .prose-reader table {
   width: 100%;
-  margin: 0 0 1.1em;
+  margin-block: 0 1.1em;
+  margin-inline: 0;
   border-collapse: collapse;
   font-size: 0.86em;
   line-height: 1.5;
 }
 .prose-reader th,
 .prose-reader td {
-  padding: 0.45em 0.6em;
-  border-bottom: 1px solid rgb(var(--r-line));
+  padding-block: 0.45em;
+  padding-inline: 0.6em;
+  border-block-end: 1px solid rgb(var(--r-line));
   text-align: start;
   vertical-align: top;
   overflow-wrap: anywhere;
@@ -850,7 +858,8 @@
   font-weight: calc(var(--reader-weight) + 250);
 }
 .prose-reader figure {
-  margin: 1.5em 0;
+  margin-block: 1.5em;
+  margin-inline: 0;
   text-align: center;
 }
 .prose-reader a[data-chapter][href] {
@@ -864,7 +873,8 @@
 /** Display maths, centred on a line of its own, scrolling sideways rather than overflowing a phone's page. */
 .prose-reader math[display="block"] {
   display: block math;
-  margin: 0.6em 0;
+  margin-block: 0.6em;
+  margin-inline: 0;
   overflow-x: auto;
   overflow-y: hidden;
 }
@@ -964,7 +974,8 @@
 }
 .prose-reader .note-ref button {
   position: relative;
-  padding: 0 0.1em;
+  padding-block: 0;
+  padding-inline: 0.1em;
   color: rgb(var(--r-accent));
   font: inherit;
   text-decoration: underline;
@@ -989,9 +1000,9 @@
   border-radius: 2px;
 }
 .prose-reader aside.notes {
-  margin-top: 2.5rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid rgb(var(--r-line));
+  margin-block-start: 2.5rem;
+  padding-block-start: 1.25rem;
+  border-block-start: 1px solid rgb(var(--r-line));
   font-size: 0.85em;
   line-height: 1.55;
   color: rgb(var(--r-muted));
@@ -1004,7 +1015,8 @@
   display: grid;
   grid-template-columns: minmax(1.8em, max-content) minmax(0, 1fr);
   column-gap: 0.6em;
-  margin: 0 0 0.6em;
+  margin-block: 0 0.6em;
+  margin-inline: 0;
 }
 /** The book's own marker, such as 17 or *, which can differ from the list's 1, 2, 3, beside all its paragraphs. */
 .prose-reader :where(aside.notes) li::before {
@@ -1015,7 +1027,8 @@
 }
 .prose-reader :where(aside.notes) p {
   grid-column: 2;
-  margin: 0 0 0.4em;
+  margin-block: 0 0.4em;
+  margin-inline: 0;
   text-align: start;
 }
 .prose-reader :where(figure) > a {
@@ -1151,7 +1164,7 @@
  */
 .reader-spread-end {
   position: absolute;
-  top: 0;
+  inset-block-start: 0;
   inset-inline-start: var(--reader-spread-end, 0px);
   width: 1px;
   height: 1px;
@@ -1167,7 +1180,8 @@
 }
 .prose-reader figcaption {
   max-width: 40em;
-  margin: 0.6em auto 0;
+  margin-block: 0.6em 0;
+  margin-inline: auto;
   font-family: var(--font-sans);
   font-size: 0.85em;
   line-height: 1.5;
@@ -1176,7 +1190,7 @@
   color: rgb(var(--r-muted));
 }
 .prose-reader figure:not(:has(a)) figcaption {
-  margin-top: 0;
+  margin-block-start: 0;
 }
 @media (hover: hover) and (pointer: fine) {
   .prose-reader figure > a {
@@ -1565,4 +1579,154 @@ html[data-embed="on"] [data-site-chrome] {
 }
 .repo-md .repo-code code {
   font-size: inherit;
+}
+
+/**
+ * A vertical book (vertical.ts): lines from top to bottom that follow one another from right to left, as Japanese and
+ * Chinese novels are printed. `data-reader-vertical` is `off` on a device whose reader turned vertical text off, so the
+ * page is first drawn as it will stay.
+ *
+ * Until it is measured, and without JavaScript, the page is a strip as tall as the bars are thought to leave, which
+ * starts at its right edge and scrolls sideways. `--reader-spread-h` and `--reader-vertical-w`, the screen's height and
+ * width, are then set on the article as measured.
+ */
+:root:not([data-reader-vertical="off"]) #reader-content[data-vertical="on"] {
+  --reader-spread-h: max(240px, calc(100dvh - var(--site-nav-h) - 60px - var(--player-h) - 48px - 80px));
+  --reader-vertical-w: min(var(--reader-measure), calc(100vw - 40px));
+  max-width: calc(var(--reader-measure) + 2 * 20px);
+  padding: 48px 20px 32px;
+}
+@media (min-width: 768px) {
+  /** Clear of the side arrows, as two columns are, when the sheet fills the reading area. */
+  :root:not([data-reader-vertical="off"]) #reader-content[data-vertical="on"] {
+    --reader-spread-h: max(240px, calc(100dvh - var(--site-nav-h) - 60px - var(--player-h) - 120px - 82px));
+    --reader-vertical-w: min(var(--reader-measure), calc(100vw - 162px));
+    max-width: min(calc(var(--reader-measure) + 2 * 48px + 2px), calc(100% - 16px));
+    padding: 48px 48px 32px;
+  }
+}
+:root:not([data-reader-vertical="off"]) .reader-vertical {
+  position: relative;
+  width: 100%;
+  height: var(--reader-spread-h);
+  /** Room for the reading beside a screen's first line, which would otherwise be cut. */
+  padding-right: 0.5em;
+  overflow-x: auto;
+  overflow-y: hidden;
+  writing-mode: vertical-rl;
+  font-family: var(--reader-vertical-font, inherit);
+}
+/**
+ * Measured, the page flows into screens, one below another, as the columns of vertical text are, and each holds whole
+ * lines only. The width is set, as without one nothing is split. The reader sets the flow's scrollTop.
+ */
+:root:not([data-reader-vertical="off"]) .reader-vertical[data-measured="on"] {
+  column-count: 1;
+  column-gap: 64px;
+  column-fill: auto;
+  overflow: hidden;
+}
+:root:not([data-reader-vertical="off"]) .reader-vertical {
+  .font-reader {
+    font-family: var(--reader-vertical-font, var(--font-reader));
+  }
+  /** Slanted kana read badly, and dots beside the characters are the custom. */
+  em,
+  i {
+    font-style: normal;
+    -webkit-text-emphasis-style: filled;
+    text-emphasis-style: filled;
+  }
+  .tcy {
+    text-combine-upright: all;
+  }
+  :where(header, figure, pre, table, blockquote, math, [data-ink-strip]) {
+    break-inside: avoid;
+  }
+  :where(h1, h2, h3, h4, h5, h6) {
+    break-after: avoid;
+  }
+  /**
+   * What reads across is kept whole and horizontal, between two lines, no larger than the screen, and scrolls inside when
+   * it is. Its own margins are then across the page's lines. A table is drawn as a block, as a table itself can't scroll.
+   */
+  pre,
+  table,
+  figure,
+  math[display="block"] {
+    writing-mode: horizontal-tb;
+    width: auto;
+    max-width: var(--reader-vertical-w);
+    max-height: var(--reader-spread-h);
+    margin: 0 1.1em;
+    overflow: auto;
+  }
+  table {
+    display: block;
+  }
+  figure {
+    margin: auto 1.5em;
+  }
+  :where(figure) img {
+    max-width: 100%;
+    max-height: calc(var(--reader-spread-h) - 4em);
+  }
+  [data-run-layer] {
+    writing-mode: horizontal-tb;
+  }
+  /** A strip of handwriting, whose room beside the lines is margin, as its box is the paper's own height. */
+  [data-ink-strip] {
+    width: min(420px, calc(100vw - 40px), var(--reader-vertical-w));
+    max-height: var(--reader-spread-h);
+    margin-inline: 12px;
+    overflow: auto;
+  }
+  .ink-strip-paper {
+    max-width: min(100%, calc((var(--reader-spread-h) - 80px) * 2100 / var(--ink-strip-height)));
+  }
+  .ink-strip-page {
+    max-width: min(100%, calc((var(--reader-spread-h) - 280px) * 2100 / var(--ink-strip-height)));
+  }
+}
+/**
+ * The system's fonts of the book's language, which draw dashes, dots and brackets for vertical lines as the reader's
+ * fonts can't, serif or not as the font chosen is. A font of the reader's own goes first: without one its variable is
+ * unset, and the first name is there twice.
+ */
+:root {
+  --vertical-ja:
+    var(--reader-own-font, "Hiragino Mincho ProN"), "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP",
+    "Noto Serif JP", serif;
+  --vertical-zh:
+    var(--reader-own-font, "Songti SC"), "Songti SC", "Noto Serif CJK SC", "Noto Serif SC", "SimSun", serif;
+  --vertical-zh-hant:
+    var(--reader-own-font, "Songti TC"), "Songti TC", "Noto Serif CJK TC", "Noto Serif TC", "PMingLiU", serif;
+  --vertical-ko:
+    var(--reader-own-font, "AppleMyungjo"), "AppleMyungjo", "Noto Serif CJK KR", "Noto Serif KR", "Batang", serif;
+}
+:root[data-reader-face="sans"] {
+  --vertical-ja:
+    var(--reader-own-font, "Hiragino Sans"), "Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", "Noto Sans JP",
+    sans-serif;
+  --vertical-zh:
+    var(--reader-own-font, "PingFang SC"), "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC",
+    sans-serif;
+  --vertical-zh-hant:
+    var(--reader-own-font, "PingFang TC"), "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", "Noto Sans TC",
+    sans-serif;
+  --vertical-ko:
+    var(--reader-own-font, "Apple SD Gothic Neo"), "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR",
+    "Noto Sans KR", sans-serif;
+}
+.reader-vertical:lang(ja) {
+  --reader-vertical-font: var(--vertical-ja);
+}
+.reader-vertical:lang(zh) {
+  --reader-vertical-font: var(--vertical-zh);
+}
+.reader-vertical:is(:lang(zh-Hant), :lang(zh-TW), :lang(zh-HK), :lang(yue)) {
+  --reader-vertical-font: var(--vertical-zh-hant);
+}
+.reader-vertical:lang(ko) {
+  --reader-vertical-font: var(--vertical-ko);
 }

@@ -57,6 +57,11 @@ export interface ReaderPrefs {
    */
   spread: boolean
   /**
+   * Whether a vertical book is set in vertical lines here, or in horizontal ones. Whether the screen suits them is the
+   * device's, so it stays on this device.
+   */
+  vertical: boolean
+  /**
    * Whether the reading ruler shows: a clear band a line and a half tall, with the page above and below it dimmed. A
    * help for keeping one's place on this device, so it stays here.
    */
@@ -91,6 +96,14 @@ export const FONT_FAMILIES: Record<ReaderFont, string> = {
   geist: '"Geist Variable", ui-sans-serif, system-ui, sans-serif',
   atkinson: '"Atkinson Hyperlegible Next Variable", ui-sans-serif, system-ui, sans-serif',
   opendyslexic: '"OpenDyslexic", ui-sans-serif, system-ui, sans-serif',
+}
+/** Whether each font has serifs, as `data-reader-face`, for the system fonts vertical text is drawn in (app.css). */
+export const FONT_FACES: Record<ReaderFont, 'serif' | 'sans'> = {
+  literata: 'serif',
+  'source-serif': 'serif',
+  geist: 'sans',
+  atkinson: 'sans',
+  opendyslexic: 'sans',
 }
 export const FONT_OPTIONS: { value: ReaderFont; label: string }[] = [
   { value: 'literata', label: 'Literata' },
@@ -208,6 +221,7 @@ export const DEFAULT_PREFS: ReaderPrefs = {
   custom: null,
   eink: false,
   spread: false,
+  vertical: true,
   ruler: false,
   weight: 'regular',
   letterSpacing: 'normal',
@@ -280,6 +294,7 @@ export function parsePrefs(raw: string | null, site: SiteLook): ReaderPrefs {
     /** A saved choice wins; prefs saved before the setting existed follow the screen, as no prefs do. */
     eink: typeof saved.eink === 'boolean' ? saved.eink : site.slowScreen,
     spread: saved.spread === true,
+    vertical: saved.vertical !== false,
     ruler: saved.ruler === true,
     weight: oneOf(saved.weight, TEXT_WEIGHTS, DEFAULT_PREFS.weight),
     letterSpacing: oneOf(saved.letterSpacing, SPACINGS, DEFAULT_PREFS.letterSpacing),
@@ -318,8 +333,11 @@ export function shownWeight(font: ReaderFont, weight: TextWeight, own: OwnFontIn
 export const textWeight = (font: ReaderFont, weight: TextWeight, own: OwnFontInUse = null): number =>
   WEIGHT_VALUES[shownWeight(font, weight, own)]
 
+/** The reader's own font as a `font-family` names it. */
+export const OWN_FONT_NAME = `"${OWN_FONT_FAMILY}"`
+
 /** The reader's own font, then a built-in one for the letters it lacks. */
-export const ownFontFamily = (font: ReaderFont) => `"${OWN_FONT_FAMILY}", ${FONT_FAMILIES[font]}`
+export const ownFontFamily = (font: ReaderFont) => `${OWN_FONT_NAME}, ${FONT_FAMILIES[font]}`
 
 /**
  * The variables on `<html>` that say how the book's text is set, which the boot script sets alike before it is drawn.
@@ -330,6 +348,8 @@ export function textVariables(prefs: ReaderPrefs, own: OwnFontInUse): Record<str
   const flow = textFlow(prefs.justify)
   return {
     '--reader-font': inUse ? ownFontFamily(prefs.font) : FONT_FAMILIES[prefs.font],
+    /** The reader's own font alone, which comes before a vertical book's system fonts; unset when not in use. */
+    '--reader-own-font': inUse ? OWN_FONT_NAME : 'initial',
     '--reader-font-size': `${prefs.fontSize}px`,
     '--reader-leading': String(LEADING_VALUES[prefs.leading]),
     '--reader-measure': `${MEASURE_VALUES[prefs.measure]}px`,
