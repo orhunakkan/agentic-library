@@ -630,7 +630,10 @@ describe('controls', () => {
       loadVoices: async () => [local],
       downloaded: async () => [],
       storage: t.storage,
-      pauseBook: t.readAloud.pause,
+      pauseBook: () => {
+        t.readAloud.pause()
+        return () => false
+      },
     })
     aside.say(
       ['An answer.'],
@@ -1595,7 +1598,7 @@ describe('the Folio voice', () => {
         downloaded: () => t.voiceStore.downloaded(),
         storage,
         locale: 'en-US',
-        pauseBook: () => {},
+        pauseBook: () => () => false,
       })
       const picked = await aside.voiceFor(bookInfo.language, c.slug !== undefined)
       expect(picked.voice?.voiceURI, JSON.stringify(c)).toBe(t.readAloud.state().voice?.voiceURI)

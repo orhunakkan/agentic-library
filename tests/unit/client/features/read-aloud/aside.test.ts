@@ -66,7 +66,8 @@ const cori = FOLIO_VOICES.find((v) => v.id === 'en_GB-cori-medium')
 function setup(options: { voices?: VoiceLike[]; downloaded?: typeof FOLIO_VOICES; storage?: Storage } = {}) {
   const device = fakeSpeaker('device')
   const local = fakeSpeaker('local')
-  const pauseBook = vi.fn()
+  const carryOn = vi.fn(() => true)
+  const pauseBook = vi.fn(() => carryOn)
   const storage = options.storage ?? memoryStorage()
   const aside = createAside({
     speaker: device.speaker,
@@ -79,7 +80,7 @@ function setup(options: { voices?: VoiceLike[]; downloaded?: typeof FOLIO_VOICES
   })
   const handlers = { onIdle: vi.fn(), onFailed: vi.fn(), onInterrupted: vi.fn() }
   const book = { lang: 'en-GB', privateBook: false }
-  return { aside, device, local, pauseBook, storage, handlers, book }
+  return { aside, device, local, pauseBook, carryOn, storage, handlers, book }
 }
 
 describe('voiceFor', () => {
@@ -130,7 +131,7 @@ describe('voiceFor when the lists fail', () => {
       loadVoices: () => Promise.reject(new Error('no voices')),
       downloaded: () => Promise.reject(new Error('no cache')),
       storage: null,
-      pauseBook: () => {},
+      pauseBook: () => () => false,
     })
     expect(await aside.voiceFor('en-GB', false)).toEqual({ voice: null, skippedCloud: false })
   })
@@ -152,6 +153,19 @@ describe('say', () => {
     await t.device.end()
     expect(t.handlers.onIdle).toHaveBeenCalledTimes(1)
     expect(t.aside.active()).toBe(true)
+  })
+
+  it('tells each sentence as it starts, as it is said', async () => {
+    const storage = memoryStorage()
+    writeReplacements(storage, [{ phrase: 'Nguyen', say: 'win' }])
+    const t = setup({ storage })
+    const onSay = vi.fn()
+    t.aside.say(['Ask Nguyen.', 'Two.'], t.book, { ...t.handlers, onSay })
+    expect(onSay).not.toHaveBeenCalled()
+    await flush()
+    expect(onSay.mock.calls).toEqual([['Ask win.']])
+    await t.device.end()
+    expect(onSay.mock.calls).toEqual([['Ask win.'], ['Two.']])
   })
 
   it('goes on with utterances appended while it speaks, and after it went idle', async () => {
@@ -226,7 +240,7 @@ describe('forwardAside', () => {
     expect(await forward.voiceFor('en', false)).toEqual({ voice: null, skippedCloud: false })
     expect(forward.active()).toBe(false)
     const handlers = { onIdle: vi.fn(), onFailed: vi.fn(), onInterrupted: vi.fn() }
-    forward.hush()
+    expect(forward.hush()()).toBe(false)
     forward.say(['x'], { lang: 'en', privateBook: false }, handlers)
     forward.append(['y'])
     forward.stop()
@@ -234,7 +248,7 @@ describe('forwardAside', () => {
     const t = setup()
     current = t.aside
     expect((await forward.voiceFor('en-GB', false)).voice?.name).toBe('Online (Natural)')
-    forward.hush()
+    expect(forward.hush()()).toBe(true)
     expect(t.pauseBook).toHaveBeenCalledTimes(1)
     forward.say(['One.'], t.book, handlers)
     expect(forward.active()).toBe(true)
@@ -302,9 +316,11 @@ describe('stopping', () => {
     expect(t.device.stops()).toBe(stops)
   })
 
-  it('hush() holds the book and readies the speech element', () => {
+  it('hush() holds the book, readies the speech element, and answers what plays the book on', () => {
     const t = setup()
-    t.aside.hush()
+    const carryOn = t.aside.hush()
+    expect(t.carryOn).not.toHaveBeenCalled()
+    expect(carryOn()).toBe(true)
     expect(t.pauseBook).toHaveBeenCalledTimes(1)
     expect(t.local.primes.count).toBe(1)
   })

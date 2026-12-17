@@ -186,6 +186,57 @@ describe('one source plays at a time', () => {
     expect(t.audio.pause).toHaveBeenCalled()
   })
 
+  it('an audiobook plays on after an aside, once, from its place', () => {
+    const t = setup()
+    t.playAudiobook()
+    t.audio.currentTime = 42
+    const carryOn = t.player.aside.hush()
+    t.audio.fire('pause')
+    const plays = t.audio.play.mock.calls.length
+    expect(carryOn()).toBe(true)
+    expect(t.audio.play).toHaveBeenCalledTimes(plays + 1)
+    expect(t.audio.currentTime).toBe(42)
+    t.audio.fire('play')
+    expect(carryOn()).toBe(false)
+  })
+
+  it('read aloud plays on after an aside, from the sentence it was paused on', async () => {
+    const t = setup()
+    await t.readAloud()
+    await t.end()
+    const carryOn = t.player.aside.hush()
+    expect(t.player.state().readAloud.status).toBe('paused')
+    expect(carryOn()).toBe(true)
+    expect(t.player.state().readAloud.status).toBe('playing')
+    expect(t.said).toEqual(['Chapter 1. History.', 'One.', 'One.'])
+  })
+
+  it('nothing plays on after an aside when the book was paused, closed, or gave way to another', async () => {
+    const t = setup()
+    expect(t.player.aside.hush()()).toBe(false)
+    await t.readAloud()
+    t.player.readAloud.pause()
+    expect(t.player.aside.hush()()).toBe(false)
+    expect(t.player.state().readAloud.status).toBe('paused')
+    t.player.readAloud.toggle()
+    const afterClosing = t.player.aside.hush()
+    t.player.readAloud.close()
+    expect(afterClosing()).toBe(false)
+    await t.readAloud()
+    const afterAnother = t.player.aside.hush()
+    t.playAudiobook()
+    expect(afterAnother()).toBe(false)
+    expect(t.player.state().now).toMatchObject({ source: 'audiobook' })
+  })
+
+  it('doesn’t say read aloud plays on while it loads the chapter the reader went to', async () => {
+    const t = setup()
+    await t.readAloud()
+    const carryOn = t.player.aside.hush()
+    t.player.readAloud.toChapter(1)
+    expect(carryOn()).toBe(false)
+  })
+
   it('says whether something plays, whichever source it is', async () => {
     const t = setup()
     await t.readAloud()

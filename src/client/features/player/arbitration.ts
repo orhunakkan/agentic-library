@@ -2,8 +2,21 @@ import { browserTimers, type Timers } from '~/client/features/read-aloud/speaker
 import { SLEEP_OFF, type Sleep, type SleepChoice, startSleep, tick } from './sleep'
 
 export interface ArbiterDeps {
-  audiobook: { loaded: () => boolean; close: () => void; pause: () => void; fadeOut: () => void }
-  readAloud: { loaded: () => boolean; close: () => void; pause: () => void; stopAfterSentence: () => void }
+  /** `resume` answers whether the source could play on. */
+  audiobook: {
+    loaded: () => boolean
+    close: () => void
+    pause: () => void
+    resume: () => boolean
+    fadeOut: () => void
+  }
+  readAloud: {
+    loaded: () => boolean
+    close: () => void
+    pause: () => void
+    resume: () => boolean
+    stopAfterSentence: () => void
+  }
   aside: { interrupt: () => void }
   timers?: Timers
   onSleepEnded: () => void
@@ -19,7 +32,11 @@ export interface ArbiterState {
 export interface Arbiter {
   beforeAudiobook: () => void
   beforeReadAloud: () => void
-  beforeAside: () => void
+  /**
+   * Pauses the book, and answers a function that plays it on and says whether it did: only a book that was playing, is
+   * still loaded, and has had nothing start or close since.
+   */
+  beforeAside: () => () => boolean
   playing: (source: Source, on: boolean) => void
   closed: () => void
   setSleep: (choice: SleepChoice) => void
@@ -41,6 +58,8 @@ export function createArbiter(deps: ArbiterDeps): Arbiter {
   const on: Record<Source, boolean> = { audiobook: false, 'read-aloud': false }
   let ticking: unknown = null
   let disposed = false
+  /** Counts the starts and closes of books, so what an aside paused plays on only when nothing else has happened. */
+  let changes = 0
 
   const state = (): ArbiterState => ({ sleep, sleepChoice, playing: on.audiobook || on['read-aloud'] })
 
@@ -80,27 +99,38 @@ export function createArbiter(deps: ArbiterDeps): Arbiter {
 
   return {
     beforeAudiobook: () => {
+      changes++
       if (!deps.readAloud.loaded()) return
       deps.readAloud.close()
       sleepOff()
     },
     beforeReadAloud: () => {
+      changes++
       if (!deps.audiobook.loaded()) return
       deps.audiobook.close()
       sleepOff()
     },
     beforeAside: () => {
+      const wasPlaying = on.audiobook ? deps.audiobook : on['read-aloud'] ? deps.readAloud : null
       deps.audiobook.pause()
       deps.readAloud.pause()
+      const before = changes
+      return () => wasPlaying !== null && changes === before && wasPlaying.loaded() && wasPlaying.resume()
     },
     playing: (source, playing) => {
-      if (playing) deps.aside.interrupt()
+      if (playing) {
+        changes++
+        deps.aside.interrupt()
+      }
       if (on[source] === playing) return
       on[source] = playing
       reconcile()
       deps.onChange(state())
     },
-    closed: sleepOff,
+    closed: () => {
+      changes++
+      sleepOff()
+    },
     setSleep: (choice) => setSleepState(startSleep(choice), choice),
     partEnded: () => {
       if (sleep.kind !== 'end-of-part') return 'continue'

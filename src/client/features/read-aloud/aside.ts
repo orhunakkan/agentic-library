@@ -14,7 +14,8 @@ export interface AsideDeps {
   downloaded: () => Promise<readonly FolioVoice[]>
   storage: Storage | null
   locale?: string
-  pauseBook: () => void
+  /** Pauses the book, and answers a function that plays it on when it was playing, and says whether it did. */
+  pauseBook: () => () => boolean
 }
 
 export interface AsideVoice {
@@ -26,11 +27,14 @@ export interface AsideHandlers {
   onIdle: () => void
   onFailed: () => void
   onInterrupted: () => void
+  /** Called as each sentence starts, with the words the voice is given. */
+  onSay?: (text: string) => void
 }
 
 export interface Aside {
   voiceFor: (lang: string, privateBook: boolean) => Promise<AsideVoice>
-  hush: () => void
+  /** Pauses the book and readies the speakers inside a press. Answers what `pauseBook` does. */
+  hush: () => () => boolean
   say: (utterances: readonly string[], book: { lang: string; privateBook: boolean }, handlers: AsideHandlers) => void
   append: (utterances: readonly string[]) => void
   stop: () => void
@@ -43,7 +47,7 @@ const NO_VOICE: AsideVoice = { voice: null, skippedCloud: false }
 export function forwardAside(get: () => Aside | null): Aside {
   return {
     voiceFor: (lang, privateBook) => get()?.voiceFor(lang, privateBook) ?? Promise.resolve(NO_VOICE),
-    hush: () => get()?.hush(),
+    hush: () => get()?.hush() ?? (() => false),
     say: (utterances, book, handlers) => get()?.say(utterances, book, handlers),
     append: (utterances) => get()?.append(utterances),
     stop: () => get()?.stop(),
@@ -116,6 +120,7 @@ export function createAside(deps: AsideDeps): Aside {
       }
       next()
     }
+    mine.handlers.onSay?.(text)
     speakerFor(voice).speak(
       text,
       {
@@ -132,8 +137,9 @@ export function createAside(deps: AsideDeps): Aside {
   }
 
   const hush = () => {
-    deps.pauseBook()
+    const carryOn = deps.pauseBook()
     for (const s of speakers) s.prime()
+    return carryOn
   }
 
   const stop = () => {

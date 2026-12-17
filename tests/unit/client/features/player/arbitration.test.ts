@@ -10,6 +10,7 @@ function setup() {
         loaded.audiobook = false
       }),
       pause: vi.fn(),
+      resume: vi.fn(() => true),
       fadeOut: vi.fn(),
     },
     readAloud: {
@@ -18,6 +19,7 @@ function setup() {
         loaded.readAloud = false
       }),
       pause: vi.fn(),
+      resume: vi.fn(() => true),
       stopAfterSentence: vi.fn(),
     },
     aside: { interrupt: vi.fn() },
@@ -101,6 +103,57 @@ describe('one thing plays at a time', () => {
     arbiter.setSleep(60)
     arbiter.closed()
     expect(arbiter.state()).toMatchObject({ sleep: { kind: 'off' }, sleepChoice: 'off' })
+  })
+})
+
+describe('what plays on after an aside', () => {
+  const playingOne = (source: 'audiobook' | 'read-aloud') => {
+    const t = setup()
+    t.loaded[source === 'audiobook' ? 'audiobook' : 'readAloud'] = true
+    t.arbiter.playing(source, true)
+    const carryOn = t.arbiter.beforeAside()
+    t.arbiter.playing(source, false)
+    return { ...t, carryOn }
+  }
+
+  it.each(['audiobook', 'read-aloud'] as const)('the %s that was playing plays on, and only it', (source) => {
+    const { deps, carryOn } = playingOne(source)
+    expect(carryOn()).toBe(true)
+    expect(deps.audiobook.resume).toHaveBeenCalledTimes(source === 'audiobook' ? 1 : 0)
+    expect(deps.readAloud.resume).toHaveBeenCalledTimes(source === 'read-aloud' ? 1 : 0)
+  })
+
+  it.each(['audiobook', 'readAloud'] as const)('a loaded %s that was paused already stays paused', (source) => {
+    const { arbiter, deps, loaded } = setup()
+    loaded[source] = true
+    expect(arbiter.beforeAside()()).toBe(false)
+    expect(deps[source].resume).not.toHaveBeenCalled()
+  })
+
+  it('a book that is no longer loaded doesn’t play on', () => {
+    const { deps, loaded, carryOn } = playingOne('audiobook')
+    loaded.audiobook = false
+    expect(carryOn()).toBe(false)
+    expect(deps.audiobook.resume).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['something played since', (t: ReturnType<typeof setup>) => t.arbiter.playing('read-aloud', true)],
+    ['an audiobook was started since', (t: ReturnType<typeof setup>) => t.arbiter.beforeAudiobook()],
+    ['read aloud was started since', (t: ReturnType<typeof setup>) => t.arbiter.beforeReadAloud()],
+    ['a book was closed since', (t: ReturnType<typeof setup>) => t.arbiter.closed()],
+  ])('nothing plays on when %s', (_, change) => {
+    const t = playingOne('audiobook')
+    change(t)
+    t.loaded.audiobook = true
+    expect(t.carryOn()).toBe(false)
+    expect(t.deps.audiobook.resume).not.toHaveBeenCalled()
+  })
+
+  it('answers that nothing plays on when the book couldn’t be resumed', () => {
+    const { deps, carryOn } = playingOne('read-aloud')
+    deps.readAloud.resume.mockReturnValue(false)
+    expect(carryOn()).toBe(false)
   })
 })
 

@@ -147,12 +147,21 @@ export function createPlayer(deps: PlayerDeps): Player {
       loaded: () => transport?.loaded() ?? false,
       close: () => transport?.close(),
       pause: () => transport?.pause(),
+      resume: () => {
+        transport?.resume()
+        return true
+      },
       fadeOut: () => transport?.fadeOut(),
     },
     readAloud: {
       loaded: () => reading?.controller.state().book != null,
       close: () => reading?.controller.close(),
       pause: () => reading?.controller.pause(),
+      resume: () => {
+        if (reading?.controller.state().status !== 'paused') return false
+        reading.controller.toggle()
+        return true
+      },
       stopAfterSentence: () => reading?.controller.stopAfterSentence(),
     },
     aside: { interrupt: () => reading?.aside.interrupt() },

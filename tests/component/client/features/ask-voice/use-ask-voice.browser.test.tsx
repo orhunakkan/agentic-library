@@ -18,7 +18,7 @@ vi.mock('~/client/features/player/PlayerProvider', () => ({ usePlayer: () => pla
 function fakeAside(): Aside {
   return {
     voiceFor: vi.fn(async () => ({ voice: null, skippedCloud: false })),
-    hush: vi.fn(),
+    hush: vi.fn(() => () => false),
     say: vi.fn(),
     append: vi.fn(),
     stop: vi.fn(),

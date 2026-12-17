@@ -36,7 +36,7 @@ function fakeAside(options: { skippedCloud?: boolean } = {}) {
   let handlers: AsideHandlers | null = null
   const aside: Aside = {
     voiceFor: vi.fn(async () => ({ voice: null, skippedCloud: options.skippedCloud ?? false })),
-    hush: vi.fn(),
+    hush: vi.fn(() => () => false),
     say: vi.fn((utterances, _book, h) => {
       said.push([...utterances])
       handlers = h
