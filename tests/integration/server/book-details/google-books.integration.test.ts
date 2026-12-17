@@ -12,6 +12,7 @@ vi.mock('~/server/config.ts', async (importOriginal) => {
 })
 
 import { handleApply, handleFillDetails, handleLookup } from '~/server/book-details/actions'
+import { findByIsbn } from '~/server/book-details/auto'
 import { googleCover, resetGoogleBooks, searchIsbn } from '~/server/book-details/google-books'
 import { resetOpenLibrary } from '~/server/book-details/open-library'
 import { applyMatch, fetchedCover, setCover } from '~/server/book-details/store'
@@ -19,7 +20,7 @@ import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { LOOKUP_LIMIT } from '~/server/rate-limit'
 import { finishImport, loadBookPage, startImport, storeChapter } from '~/server/user-books'
-import { type BookDetails, NO_DETAILS } from '~/shared/import/details'
+import { type BookDetails, FILLED_FIELDS, NO_DETAILS } from '~/shared/import/details'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { googleBooksStub, STUB_VOLUMES } from '../../../stubs/google-books-stub'
 import { openLibraryStub, STUB_ISBNS } from '../../../stubs/open-library-stub'
@@ -78,6 +79,13 @@ async function ready(details: Partial<BookDetails>) {
   return { user, bookId: start.id, cookie: await sessionCookie(db(), user.id) }
 }
 
+function fixtureCover() {
+  const bytes = new Uint8Array(readFileSync(new URL('../../../fixtures/images/cover.jpg', import.meta.url)))
+  const { cover } = fetchedCover({ ok: true, value: bytes }, 'upload')
+  if (!cover) throw new Error('the fixture is not a cover')
+  return cover
+}
+
 const events = (event: string) =>
   raw<{ detail: Record<string, unknown> }[]>`select detail from audit_events where event = ${event} order by id`
 
@@ -90,8 +98,8 @@ async function fill(cookie: string, id: string) {
   return [response.status, await response.json()]
 }
 
-const ALL = { cover: true, description: true, year: true }
-const NONE = { cover: false, description: false, year: false }
+const NONE = { cover: false, description: false, year: false, publisher: false, series: false }
+const ALL = { ...NONE, cover: true, description: true, year: true, publisher: true }
 
 describe('filling in a new book’s details from Google Books', () => {
   it('uses Google Books for an ISBN Open Library doesn’t know', async () => {
@@ -105,7 +113,7 @@ describe('filling in a new book’s details from Google Books', () => {
         isbn: STUB_ISBNS.none,
         description: 'A year by the harbour.\n\nWith gulls.',
         publishedYear: 2019,
-        publisher: null,
+        publisher: 'Quay Press',
       },
       cover: { source: 'google-books', width: 400, height: 600 },
     })
@@ -140,12 +148,65 @@ describe('filling in a new book’s details from Google Books', () => {
 
   it('doesn’t ask Google Books when the year was all the book lacked, and Open Library gave it', async () => {
     const { user, bookId, cookie } = await ready({ isbn: STUB_ISBNS.bare, description: 'Mine.' })
-    const bytes = new Uint8Array(readFileSync(new URL('../../../fixtures/images/cover.jpg', import.meta.url)))
-    const { cover } = fetchedCover({ ok: true, value: bytes }, 'upload')
-    if (!cover) throw new Error('the fixture is not a cover')
-    await setCover(db(), user.id, bookId, cover)
+    await setCover(db(), user.id, bookId, fixtureCover())
     expect(await fill(cookie, bookId)).toEqual([200, { changed: { ...NONE, year: true }, source: 'open-library' }])
     expect(askedGoogle()).toEqual([])
+  })
+
+  it('doesn’t ask Google Books for a publisher or a series alone', async () => {
+    const { user, bookId, cookie } = await ready({ isbn: STUB_ISBNS.bare, description: 'Mine.', publishedYear: 1950 })
+    await setCover(db(), user.id, bookId, fixtureCover())
+    expect(await fill(cookie, bookId)).toEqual([200, { changed: NONE }])
+    expect(askedGoogle()).toEqual([])
+  })
+
+  it('keeps Open Library’s series, year and publisher when only Google Books has a description', async () => {
+    const isbn = '9780000000088'
+    const fetchOf = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : input)
+      if (url.pathname.endsWith('/search.json'))
+        return Response.json({
+          docs: [
+            {
+              key: '/works/OL405W',
+              title: 'The Harbour Year',
+              first_publish_year: 2018,
+              series_name: ['Harbours'],
+              series_position: ['3'],
+              editions: { docs: [{ publisher: ['Old Quay'], isbn: [isbn] }] },
+            },
+          ],
+        })
+      if (url.pathname === '/books/v1/volumes')
+        return Response.json({
+          items: [
+            {
+              id: STUB_VOLUMES.full,
+              volumeInfo: {
+                title: 'The Harbour Year',
+                description: 'By the harbour.',
+                industryIdentifiers: [{ identifier: isbn }],
+              },
+            },
+          ],
+        })
+      return stubFetch(input, init)
+    }) as typeof fetch
+    expect(await findByIsbn(isbn, FILLED_FIELDS, { fetch: fetchOf })).toEqual({
+      found: {
+        source: 'google-books',
+        isbn,
+        description: 'By the harbour.',
+        publishedYear: 2018,
+        publisher: 'Old Quay',
+        series: 'Harbours',
+        seriesNumber: 3,
+        cover: null,
+        work: null,
+      },
+      known: true,
+      problem: null,
+    })
   })
 
   it('asks Google Books when Open Library’s match has neither a cover nor a description', async () => {
@@ -301,7 +362,7 @@ describe('Google Books in Find cover and details', () => {
     const { status, body } = await apply(cookie, bookId, volume)
     expect(status).toBe(200)
     expect(body).toMatchObject({
-      changed: { description: true, cover: true, isbn: true, year: true },
+      changed: { description: true, cover: true, isbn: true, year: true, publisher: false, series: false },
       cover: { source: 'google-books', width: 400, height: 600 },
     })
     expect(await loadBookPage(db(), user.id, bookId)).toMatchObject({
@@ -323,7 +384,7 @@ describe('Google Books in Find cover and details', () => {
     const { user, bookId, cookie } = await ready({ isbn: '9780141439518', publishedYear: 1813, description: 'Mine.' })
     await applyMatch(db(), user.id, bookId, { work: 'OL66554W' })
     const { body } = await apply(cookie, bookId, { ...volume, useCover: false, useDescription: false })
-    expect(body).toEqual({ changed: { description: false, cover: false, isbn: false, year: false }, cover: null })
+    expect(body).toEqual({ changed: { ...NONE, isbn: false }, cover: null })
     expect(await loadBookPage(db(), user.id, bookId)).toMatchObject({
       openLibraryWork: 'OL66554W',
       details: { isbn: '9780141439518', publishedYear: 1813, description: 'Mine.' },
@@ -332,10 +393,26 @@ describe('Google Books in Find cover and details', () => {
     expect(askedGoogle()).toHaveLength(1)
   })
 
+  it('takes a volume’s ISBN and publisher after a search by that ISBN, and neither after one by title', async () => {
+    const { user, bookId, cookie } = await ready({})
+    const plain = { ...volume, useCover: false, useDescription: false }
+    await lookup(cookie, { book: bookId, title: 'Pride and Prejudice' })
+    const byTitle = await apply(cookie, bookId, plain)
+    expect(byTitle.body).toMatchObject({ changed: { ...NONE, isbn: false, year: true } })
+    await lookup(cookie, { book: bookId, title: '', isbn: STUB_ISBNS.none })
+    const byIsbn = await apply(cookie, bookId, plain)
+    expect(byIsbn.body).toMatchObject({ changed: { ...NONE, isbn: true, publisher: true } })
+    expect((await loadBookPage(db(), user.id, bookId))?.details).toMatchObject({
+      isbn: STUB_ISBNS.none,
+      publisher: 'Quay Press',
+      publishedYear: 2019,
+    })
+  })
+
   it('applies a volume with no cover, and says when its cover couldn’t be fetched', async () => {
     const { bookId, cookie } = await ready({})
     const bare = await apply(cookie, bookId, { ...volume, volume: STUB_VOLUMES.bare })
-    expect(bare.body).toEqual({ changed: { description: false, cover: false, isbn: false, year: false }, cover: null })
+    expect(bare.body).toEqual({ changed: { ...NONE, isbn: false }, cover: null })
     const away = await apply(cookie, bookId, { ...volume, volume: STUB_VOLUMES.away })
     expect(away.body).toMatchObject({ changed: { description: true, cover: false }, coverProblem: 'cover-failed' })
   })

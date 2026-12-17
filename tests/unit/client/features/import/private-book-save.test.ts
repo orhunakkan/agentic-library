@@ -183,7 +183,7 @@ describe('savePrivateBook', () => {
       }),
       fillDetails: vi.fn(async (id: string) => {
         order.push(`fill ${id}`)
-        return ['cover' as const, 'year' as const]
+        return { filled: ['cover' as const, 'year' as const], offered: false }
       }),
     })
     const koreader = { partialMd5: 'a'.repeat(32), nameMd5: 'b'.repeat(32), format: 'pdf' as const, pdfPages: 3 }
@@ -199,8 +199,10 @@ describe('savePrivateBook', () => {
     ['no cover', draftOf({ cover: null }), true],
     ['no description', draftOf({ book: { ...draftOf().book, description: '  ' } }), true],
     ['no year', draftOf({ book: { ...draftOf().book, publishedYear: null } }), true],
+    ['a blank publisher', draftOf({ book: { ...draftOf().book, publisher: ' ' } }), true],
+    ['a blank series', draftOf({ book: { ...draftOf().book, series: ' ', seriesNumber: null } }), true],
   ])('asks for a lookup only with an ISBN and something missing: %s', async (_what, draft, asked) => {
-    const fillDetails = vi.fn(async () => [])
+    const fillDetails = vi.fn(async () => ({ filled: [], offered: false }))
     const { result } = await run(draft, stepsOf({ fillDetails }).steps)
     expect(result).toEqual({ ok: true, id: 'b1' })
     expect(fillDetails).toHaveBeenCalledTimes(asked ? 1 : 0)
@@ -209,7 +211,7 @@ describe('savePrivateBook', () => {
   it('looks up a cover when the file’s own was refused', async () => {
     const { steps } = stepsOf({
       uploadCover: vi.fn(async () => ({ ok: false as const, problem: 'small' as const })),
-      fillDetails: vi.fn(async () => ['cover' as const]),
+      fillDetails: vi.fn(async () => ({ filled: ['cover' as const], offered: false })),
     })
     expect((await run(draftOf(), steps)).result).toEqual({
       ok: true,
@@ -223,7 +225,7 @@ describe('savePrivateBook', () => {
     const failing = stepsOf({ fillDetails: vi.fn(async () => Promise.reject(new Error('offline'))) })
     expect((await run(draftOf({ cover: null }), failing.steps)).result).toEqual({ ok: true, id: 'b1' })
     expect(failing.steps.discard).not.toHaveBeenCalled()
-    const fillDetails = vi.fn(async () => [])
+    const fillDetails = vi.fn(async () => ({ filled: [], offered: false }))
     const unfinished = stepsOf({
       fillDetails,
       finish: vi.fn(async () => ({ ok: false as const, problem: 'failed' as const })),

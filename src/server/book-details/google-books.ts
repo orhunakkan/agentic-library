@@ -13,7 +13,8 @@ const MAX_IMAGE_BYTES = 1 * MB
 const MAX_REDIRECTS = 2
 /** One request a second for every reader together, as Open Library is asked without a contact. */
 const SPACING = { spacingMs: 1000, maxWaitMs: 5000 }
-const VOLUME_FIELDS = 'id,volumeInfo(title,authors,publishedDate,description,imageLinks,industryIdentifiers)'
+const VOLUME_FIELDS =
+  'id,volumeInfo(title,subtitle,authors,publisher,publishedDate,description,imageLinks,industryIdentifiers,language)'
 
 /**
  * Google Books' answers by path and query, without the key, for an hour. Two processes: safe: each process may fetch

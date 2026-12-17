@@ -36,8 +36,14 @@ export interface PrivateBookSteps<R extends { ok: false }> {
   discard(id: string): void
   /** Links the saved book to its file for KOReader; answers whether it was linked. */
   linkFile?(id: string, body: KoreaderLinkBody): Promise<boolean>
-  /** Looks the saved book's ISBN up to fill in the cover, description and year it lacks; answers what was filled. */
-  fillDetails?(id: string): Promise<FilledField[]>
+  /** Looks the saved book's ISBN up to fill in the details it lacks. */
+  fillDetails?(id: string): Promise<FillAnswer>
+}
+
+/** What a saved book's lookup came to: the details filled in, and whether a match waits for the reader to confirm. */
+export interface FillAnswer {
+  filled: FilledField[]
+  offered: boolean
 }
 
 export interface SaveProgress {
@@ -58,6 +64,12 @@ export function keptPictures(uploads: readonly number[], blobOf: (n: number) => 
 }
 
 const trimmed = (value: string | null) => value?.trim() || null
+
+/** Whether the server would look a saved book up, so the importer asks only then: it has an ISBN and lacks a detail. */
+export const wantsLookup = (
+  book: Pick<BookStart, 'isbn' | 'description' | 'publisher' | 'publishedYear' | 'series'>,
+  hasCover: boolean,
+): boolean => book.isbn !== null && missingDetails({ ...book, hasCover }).length > 0
 
 const AT_ONCE = 2
 
@@ -94,15 +106,16 @@ export async function savePrivateBook<R extends { ok: false }>(
   }
   onProgress(first)
 
-  const description = trimmed(book.description)
-  const isbn = trimmed(book.isbn)
-  const started = await steps.start({
+  const sent = {
     ...book,
-    chapterCount: chapters.length,
-    description,
-    isbn,
+    description: trimmed(book.description),
+    isbn: trimmed(book.isbn),
     publisher: trimmed(book.publisher),
     ...seriesForUpload(book),
+  }
+  const started = await steps.start({
+    ...sent,
+    chapterCount: chapters.length,
     images: { count: pictures.length, bytes: pictures.reduce((sum, p) => sum + p.size, 0) },
   })
   if (!started.ok) return { ok: false, at: 'start', refused: started }
@@ -159,9 +172,9 @@ export async function savePrivateBook<R extends { ok: false }>(
 
   let filled: FilledField[] = []
   const hasCover = Boolean(cover) && !coverRefusal
-  if (steps.fillDetails && isbn && missingDetails({ ...book, description, hasCover }).length) {
+  if (steps.fillDetails && wantsLookup(sent, hasCover)) {
     begin('details', 1)
-    filled = await steps.fillDetails(id).catch(() => [])
+    filled = (await steps.fillDetails(id).catch(() => null))?.filled ?? []
   }
   return { ok: true, id, ...(coverRefusal ? { coverRefusal } : {}), ...(filled.length ? { filled } : {}) }
 }

@@ -27,5 +27,6 @@ export function appliedMessage({ changed }: Pick<Applied, 'changed'>): MessageDe
   if (changed.cover && changed.description) return msg`Cover and description added.`
   if (changed.cover) return msg`Cover added.`
   if (changed.description) return msg`Description added.`
+  if (Object.values(changed).some(Boolean)) return msg`Details added.`
   return msg`That match had nothing new to add.`
 }

@@ -92,13 +92,13 @@ describe('NO_DETAILS', () => {
 })
 
 describe('missingDetails', () => {
-  it('names what a book lacks of a cover, a description and a year, in that order', () => {
-    expect(missingDetails({ hasCover: false, description: null, publishedYear: null })).toEqual([
-      'cover',
-      'description',
-      'year',
-    ])
-    expect(missingDetails({ hasCover: true, description: null, publishedYear: 1915 })).toEqual(['description'])
-    expect(missingDetails({ hasCover: true, description: 'Mine.', publishedYear: 1915 })).toEqual([])
+  const BARE = { hasCover: false, description: null, publishedYear: null, publisher: null, series: null }
+  const WHOLE = { hasCover: true, description: 'Mine.', publishedYear: 1915, publisher: 'House', series: 'Notes' }
+
+  it('names what a book lacks of what an ISBN can give, in the order its page names them', () => {
+    expect(missingDetails(BARE)).toEqual(['cover', 'description', 'year', 'publisher', 'series'])
+    expect(missingDetails({ ...WHOLE, description: null })).toEqual(['description'])
+    expect(missingDetails({ ...WHOLE, publisher: null, series: null })).toEqual(['publisher', 'series'])
+    expect(missingDetails(WHOLE)).toEqual([])
   })
 })

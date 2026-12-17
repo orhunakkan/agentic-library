@@ -179,33 +179,68 @@ export function saveDetails(
   })
 }
 
+/** Writes a series and the number in it together, as a number without its series isn't allowed. */
+async function writeSeries(tx: Db, bookId: string, found: { series?: string | null; seriesNumber?: number | null }) {
+  await tx`
+    update user_books set series = ${found.series ?? null}, series_number = ${found.seriesNumber ?? null}
+    where id = ${bookId}`
+}
+
 export interface AppliedMatch {
   description?: string | null
   isbn?: string | null
   publishedYear?: number | null
+  publisher?: string | null
+  series?: string | null
+  seriesNumber?: number | null
   /** The Open Library work to link back to; null, from Google Books, leaves the book's as it is. */
   work: string | null
   cover?: NewCover | null
 }
 
 export type ApplyResult =
-  | { changed: { description: boolean; cover: boolean; isbn: boolean; year: boolean } }
+  | {
+      changed: {
+        description: boolean
+        cover: boolean
+        isbn: boolean
+        year: boolean
+        publisher: boolean
+        series: boolean
+      }
+    }
   | 'missing'
 
+/**
+ * Writes a match the reader chose: its description and cover in place of the book's, and the rest only where the book
+ * has none. An article gets no series, and a series' number comes only with its name.
+ */
 export function applyMatch(pool: Pool, userId: number, bookId: string, match: AppliedMatch): Promise<ApplyResult> {
   return pool.begin(async (tx): Promise<ApplyResult> => {
-    const [book] = await tx<{ description: string | null; isbn: string | null; published_year: number | null }[]>`
-      select description, isbn, published_year from user_books
+    const [book] = await tx<
+      {
+        description: string | null
+        isbn: string | null
+        published_year: number | null
+        publisher: string | null
+        fits_series: boolean
+      }[]
+    >`
+      select description, isbn, published_year, publisher, series is null and article_url is null as fits_series
+      from user_books
       where id = ${bookId} and user_id = ${userId} and status = 'ready'
       for update`
     if (!book) return 'missing'
     const description = match.description ?? null
     const isbn = book.isbn ?? match.isbn ?? null
     const year = book.published_year ?? match.publishedYear ?? null
+    const publisher = book.publisher ?? match.publisher ?? null
+    const series = book.fits_series && match.series ? match : null
     await tx`
       update user_books set description = ${description ?? book.description}, isbn = ${isbn},
-        published_year = ${year}, open_library_work = coalesce(${match.work}, open_library_work)
+        published_year = ${year}, publisher = ${publisher}, open_library_work = coalesce(${match.work}, open_library_work)
       where id = ${bookId}`
+    if (series) await writeSeries(tx, bookId, series)
     if (match.cover) await upsertCover(tx, bookId, match.cover)
     return {
       changed: {
@@ -213,6 +248,8 @@ export function applyMatch(pool: Pool, userId: number, bookId: string, match: Ap
         cover: Boolean(match.cover),
         isbn: isbn !== book.isbn,
         year: year !== book.published_year,
+        publisher: publisher !== book.publisher,
+        series: series !== null,
       },
     }
   })
@@ -225,13 +262,24 @@ export async function readMissing(
   bookId: string,
 ): Promise<{ isbn: string | null; missing: FilledField[] } | null> {
   const [book] = await db<
-    { isbn: string | null; description: string | null; publishedYear: number | null; hasCover: boolean }[]
+    {
+      isbn: string | null
+      description: string | null
+      publishedYear: number | null
+      publisher: string | null
+      series: string | null
+      hasCover: boolean
+      article: boolean
+    }[]
   >`
-    select isbn, description, published_year as "publishedYear",
+    select isbn, description, published_year as "publishedYear", publisher, series, article_url is not null as article,
       exists (select 1 from user_book_covers where book_id = user_books.id) as "hasCover"
     from user_books
     where id = ${bookId} and user_id = ${userId} and status = 'ready'`
-  return book ? { isbn: book.isbn, missing: missingDetails(book) } : null
+  if (!book) return null
+  /** An article has no series, so it lacks none. */
+  const missing = missingDetails(book).filter((field) => field !== 'series' || !book.article)
+  return { isbn: book.isbn, missing }
 }
 
 /** What a site gave for a book's ISBN, with nothing the book already had when it was asked. */
@@ -241,6 +289,9 @@ export interface FoundDetails {
   isbn: string
   description: string | null
   publishedYear: number | null
+  publisher: string | null
+  series: string | null
+  seriesNumber: number | null
   cover: NewCover | null
   /** Open Library's work id, kept in open_library_work for the link back; null from Google Books. */
   work: string | null
@@ -265,13 +316,17 @@ export function fillMissing(pool: Pool, userId: number, bookId: string, found: F
       cover: fills('cover', found.cover),
       description: fills('description', found.description),
       year: fills('year', found.publishedYear),
+      publisher: fills('publisher', found.publisher),
+      series: fills('series', found.series),
     }
-    if (changed.cover || changed.description || changed.year)
+    if (Object.values(changed).some(Boolean))
       await tx`
         update user_books set description = coalesce(description, ${found.description}),
           published_year = coalesce(published_year, ${found.publishedYear}),
+          publisher = coalesce(publisher, ${found.publisher}),
           open_library_work = coalesce(open_library_work, ${found.work})
         where id = ${bookId}`
+    if (changed.series) await writeSeries(tx, bookId, found)
     if (changed.cover && found.cover) await upsertCover(tx, bookId, found.cover)
     return { changed }
   })

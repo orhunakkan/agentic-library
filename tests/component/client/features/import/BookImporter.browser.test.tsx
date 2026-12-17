@@ -395,6 +395,8 @@ describe('BookImporter', () => {
         `/account/books/${BOOK_ID}/chapters/3`,
         `/account/books/${BOOK_ID}/finish`,
         `/account/books/${BOOK_ID}/koreader`,
+        /** It has an ISBN and no series, which the lookup may give it. */
+        `/account/books/${BOOK_ID}/fill-details`,
       ])
       expect(bodySentTo('/account/books/new')).toEqual({
         title: 'Field Notes',
@@ -452,7 +454,7 @@ describe('BookImporter', () => {
       await saveButton.click()
 
       await vi.waitFor(() => expect(onImported).toHaveBeenCalledWith(BOOK_ID, undefined, expect.any(File), undefined))
-      expect(sentPaths().at(-1)).toBe(`/account/books/${BOOK_ID}/koreader`)
+      expect(sentPaths()).toContain(`/account/books/${BOOK_ID}/koreader`)
     })
 
     it('saves the details and chapters as the reader edited them', async () => {

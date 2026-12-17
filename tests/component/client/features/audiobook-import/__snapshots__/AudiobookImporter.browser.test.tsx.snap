@@ -37,6 +37,43 @@ exports[`AudiobookImporter’s text > reads in English as it did before translat
 ]
 `;
 
+exports[`AudiobookImporter’s text > reads in English as it did before translation: looking up the details 1`] = `
+[
+  "Review the audiobook",
+  "30 s · 3 chapters · 79 KB · 3 MP3 files",
+  "One chapter per file, in track order.",
+  "Audiobook details",
+  "Title",
+  "Author",
+  "Read by",
+  "Optional",
+  "Language",
+  "A tag such as en or pt-BR",
+  "Cover and details",
+  "From the book’s file",
+  "Choose an image…",
+  "Use the generated cover",
+  "Description",
+  "0 of 4,000",
+  "ISBN",
+  "Publisher",
+  "Year",
+  "Series",
+  "Number in series",
+  "Chapters (3)",
+  "1.",
+  "Chapter 1 title",
+  "10 s",
+  "2.",
+  "Chapter 2 title",
+  "10 s",
+  "3.",
+  "Chapter 3 title",
+  "10 s",
+  "Looking up the cover and details…",
+]
+`;
+
 exports[`AudiobookImporter’s text > reads in English as it did before translation: reading the files 1`] = `
 [
   "Reading the files… 0 of 3",

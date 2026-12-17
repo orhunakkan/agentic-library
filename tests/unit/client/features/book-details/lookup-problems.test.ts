@@ -31,22 +31,22 @@ describe('Find cover and details copy', () => {
   })
 
   it('says what an applied match added', () => {
-    const changed = { cover: false, description: false, isbn: false, year: false }
+    const changed = { cover: false, description: false, isbn: false, year: false, publisher: false, series: false }
     expect(english._(appliedMessage({ changed: { ...changed, cover: true, description: true } }))).toBe(
       'Cover and description added.',
     )
     expect(english._(appliedMessage({ changed: { ...changed, cover: true } }))).toBe('Cover added.')
     expect(english._(appliedMessage({ changed: { ...changed, description: true } }))).toBe('Description added.')
-    expect(english._(appliedMessage({ changed: { ...changed, isbn: true, year: true } }))).toBe(
-      'That match had nothing new to add.',
-    )
+    for (const field of ['isbn', 'year', 'publisher', 'series'])
+      expect(english._(appliedMessage({ changed: { ...changed, [field]: true } })), field).toBe('Details added.')
+    expect(english._(appliedMessage({ changed }))).toBe('That match had nothing new to add.')
   })
 })
 
 describe('Find cover and details copy in the pseudo-locale', () => {
   it('leaves no English', () => {
     const pseudo = testI18n('en-XA')
-    const changed = { cover: false, description: false, isbn: false, year: false }
+    const changed = { cover: false, description: false, isbn: false, year: false, publisher: false, series: false }
     const texts = [
       ...Object.values(LOOKUP_PROBLEMS),
       NO_MATCHES,
@@ -55,6 +55,7 @@ describe('Find cover and details copy in the pseudo-locale', () => {
       appliedMessage({ changed: { ...changed, cover: true, description: true } }),
       appliedMessage({ changed: { ...changed, cover: true } }),
       appliedMessage({ changed: { ...changed, description: true } }),
+      appliedMessage({ changed: { ...changed, series: true } }),
       appliedMessage({ changed }),
     ].map((m) => pseudo._(m))
     expect(untranslatedWords(texts)).toEqual([])

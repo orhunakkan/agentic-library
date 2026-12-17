@@ -406,7 +406,7 @@ describe('runQueue: filling in details from the ISBN', () => {
         fillDetails: async (id) => {
           asked.push(id)
           if (id === 'book-1') throw new Error('offline')
-          return ['cover']
+          return { filled: ['cover'], offered: false }
         },
       },
     }

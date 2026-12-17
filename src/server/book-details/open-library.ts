@@ -15,6 +15,12 @@ const MAX_WAIT_MS = 5000
 const CACHE_MS = 60 * 60_000
 const CACHE_MAX = 200
 
+/** The series fields aren't in Open Library's docs, only in its code, so an answer may come without them. */
+const SEARCH_FIELDS = [
+  'key,title,subtitle,author_name,author_alternative_name,first_publish_year,cover_i,series_name,series_position',
+  'editions,editions.title,editions.subtitle,editions.publisher,editions.isbn',
+].join()
+
 const spacing = () => (getConfig().openLibraryContact ? 334 : 1000)
 
 /**
@@ -74,7 +80,7 @@ export async function search(query: LookupQuery, options: SiteOptions = {}): Pro
     params.set('title', query.title)
     if (query.author) params.set('author', query.author)
   }
-  params.set('fields', 'key,title,author_name,first_publish_year,cover_i')
+  params.set('fields', SEARCH_FIELDS)
   params.set('limit', String(MAX_MATCHES))
   const answer = await getJson(`${getConfig().openLibraryBase}/search.json?${params}`, options)
   return answer.ok ? { ok: true, value: parseSearch(answer.value) } : answer

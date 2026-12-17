@@ -6,14 +6,15 @@ import { Button, Notice, TextField } from '~/client/features/account/ui'
 import { fileSizeMessage, lengthMessage } from '~/client/features/book-details/book-facts'
 import { uploadCover } from '~/client/features/book-details/details-client'
 import { CoverAndDetails, type ReviewCover } from '~/client/features/import/BookImporter'
-import { discardUpload } from '~/client/features/import/import-client'
+import { discardUpload, fillDetails } from '~/client/features/import/import-client'
 import { countText } from '~/client/features/import/import-problems'
 import { LanguageField } from '~/client/features/import/LanguageField'
-import { type CoverRefusal, refusalOf } from '~/client/features/import/private-book-save'
+import { type CoverRefusal, refusalOf, wantsLookup } from '~/client/features/import/private-book-save'
 import { StatusLine } from '~/client/features/import/StatusLine'
 import { isAbort } from '~/client/lib/abort'
 import { byteSize } from '~/client/lib/byte-size'
 import { intlLocale } from '~/shared/i18n/intl-locale'
+import type { FilledField } from '~/shared/import/details'
 import { isBadIsbn } from '~/shared/import/isbn'
 import { seriesForUpload } from '~/shared/import/series'
 import type { InstanceLimits } from '~/shared/limits/limits'
@@ -28,6 +29,8 @@ type Stage =
   | { kind: 'uploading'; draft: AudiobookDraft; id: string; sent: number }
   | { kind: 'stopped'; draft: AudiobookDraft; id: string; received: number[]; sent: number }
   | { kind: 'checking'; draft: AudiobookDraft }
+  /** The audiobook is saved, and what it lacks is being looked up, so there is nothing to cancel or to lose. */
+  | { kind: 'details'; draft: AudiobookDraft }
 
 const sum = (bytes: readonly number[]) => bytes.reduce((n, b) => n + b, 0)
 
@@ -46,6 +49,15 @@ function summary(draft: AudiobookDraft, length: string, size: string): MessageDe
   return msg`${length} · ${plural(chapters, { one: '# chapter', other: '# chapters' })} · ${size} · ${plural(files, { one: '# MP3 file', other: '# MP3 files' })}`
 }
 
+/** The details as they are sent, trimmed, and null when nothing is left. */
+const detailsOf = ({ details }: AudiobookDraft) => ({
+  description: details.description?.trim() || null,
+  isbn: details.isbn?.trim() || null,
+  publisher: details.publisher?.trim() || null,
+  publishedYear: details.publishedYear,
+  ...seriesForUpload(details),
+})
+
 export function AudiobookImporter({
   files,
   audioBytesUsed,
@@ -56,7 +68,7 @@ export function AudiobookImporter({
   files: File[]
   audioBytesUsed: number
   limits: InstanceLimits
-  onImported: (id: string, coverRefusal?: CoverRefusal) => Promise<void>
+  onImported: (id: string, coverRefusal?: CoverRefusal, source?: File, filled?: FilledField[]) => Promise<void>
   onCancel: (error?: MessageDescriptor) => void
 }) {
   const { i18n } = useLingui()
@@ -136,25 +148,23 @@ export function AudiobookImporter({
     setStage({ kind: 'checking', draft })
     const finished = await finishAudiobook(id)
     if (!finished.ok) return refused(draft, id, finished.problem)
-    await onImported(id, coverRefusal.current)
+    let filled: FilledField[] = []
+    if (wantsLookup(detailsOf(draft), cover !== null && !coverRefusal.current)) {
+      setStage({ kind: 'details', draft })
+      filled = (await fillDetails(id).catch(() => null))?.filled ?? []
+    }
+    await onImported(id, coverRefusal.current, undefined, filled.length ? filled : undefined)
   }
 
   async function start(draft: AudiobookDraft) {
     const chapters = draft.chapters.map((c, i) => ({ ...c, title: c.title.trim() || `Chapter ${i + 1}` }))
-    const { description, isbn, publisher, publishedYear } = draft.details
     setStage({ kind: 'uploading', draft, id: '', sent: 0 })
     const started = await startAudiobook({
       title: draft.title.trim(),
       author: draft.author.trim(),
       narrator: draft.narrator.trim() || null,
       language: draft.language.trim(),
-      details: {
-        description: description?.trim() || null,
-        isbn: isbn?.trim() || null,
-        publisher: publisher?.trim() || null,
-        publishedYear,
-        ...seriesForUpload(draft.details),
-      },
+      details: detailsOf(draft),
       files: draft.files.map((f) => ({ type: draft.type, bytes: f.size })),
       chapters,
       cover: cover !== null,
@@ -208,6 +218,12 @@ export function AudiobookImporter({
       return (
         <StatusLine testId="audiobook-import-checking">
           <Trans>Checking the audiobook…</Trans>
+        </StatusLine>
+      )
+    if (stage.kind === 'details')
+      return (
+        <StatusLine testId="audiobook-import-details">
+          <Trans>Looking up the cover and details…</Trans>
         </StatusLine>
       )
     return null

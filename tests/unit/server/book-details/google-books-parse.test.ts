@@ -12,6 +12,9 @@ describe('parseVolumes', () => {
           id: ID,
           volumeInfo: {
             title: 'The Harbour  Year',
+            subtitle: 'A Diary',
+            publisher: 'Quay Press',
+            language: 'en-GB',
             authors: ['Ada Archer', 'Grace Tester'],
             publishedDate: '2019-05-07',
             description: '<p>A year by the <b>harbour</b>.</p><p>With gulls.</p>',
@@ -28,11 +31,14 @@ describe('parseVolumes', () => {
       {
         volume: ID,
         title: 'The Harbour Year',
+        subtitle: 'A Diary',
         author: 'Ada Archer',
         year: 2019,
         description: 'A year by the harbour.\n\nWith gulls.',
         isbns: ['9780141439518'],
         thumb: 'https://books.google.com/books/content?id=x&img=1&zoom=1',
+        publisher: 'Quay Press',
+        language: 'en-GB',
       },
     ])
   })
@@ -50,8 +56,21 @@ describe('parseVolumes', () => {
 
 describe('parseVolume', () => {
   it('leaves out each field that is missing or of the wrong kind', () => {
-    const none = { volume: ID, title: 'A', author: null, year: null, description: null, isbns: [], thumb: null }
+    const none = {
+      volume: ID,
+      title: 'A',
+      subtitle: null,
+      author: null,
+      year: null,
+      description: null,
+      isbns: [],
+      thumb: null,
+      publisher: null,
+      language: null,
+    }
     expect(of({})).toEqual(none)
+    for (const odd of [null, 7, ['x'], {}])
+      expect(of({ subtitle: odd, publisher: odd, language: odd }), JSON.stringify(odd)).toEqual(none)
     expect(
       of({
         authors: 'Ada',

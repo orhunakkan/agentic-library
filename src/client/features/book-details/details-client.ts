@@ -25,7 +25,14 @@ export type ApplyBody = { useCover: boolean; useDescription: boolean } & (
 )
 
 export type Applied = {
-  changed: { description: boolean; cover: boolean; isbn: boolean; year: boolean }
+  changed: {
+    description: boolean
+    cover: boolean
+    isbn: boolean
+    year: boolean
+    publisher: boolean
+    series: boolean
+  }
   cover: UploadedCover | null
   coverProblem?: 'cover-too-large' | 'cover-failed'
 }

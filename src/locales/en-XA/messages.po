@@ -3909,6 +3909,10 @@ msgstr ""
 msgid "Details"
 msgstr ""
 
+#: src/client/features/book-details/lookup-problems.ts
+msgid "Details added."
+msgstr ""
+
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Details from Open Library"
 msgstr ""
@@ -6498,6 +6502,7 @@ msgstr ""
 msgid "Looking it up…"
 msgstr ""
 
+#: src/client/features/audiobook-import/AudiobookImporter.tsx
 #: src/client/features/import/ImportQueue.tsx
 msgid "Looking up the cover and details…"
 msgstr ""
@@ -11328,8 +11333,16 @@ msgstr ""
 msgid "The place in the book this note was for can’t be found, so the note wasn’t saved. Start it again from the book."
 msgstr ""
 
+#: src/client/features/book-details/page-notices.ts
+msgid "the publisher"
+msgstr ""
+
 #: src/client/features/home/sample.ts
 msgid "The room thinks so by the end of his first evening: his manners turn the tide of his popularity, and he is"
+msgstr ""
+
+#: src/client/features/book-details/page-notices.ts
+msgid "the series"
 msgstr ""
 
 #: src/client/features/audiobook-import/audiobook-problems.ts

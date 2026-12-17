@@ -27,7 +27,9 @@ const volume = (id: string, isbn: string) => ({
   volumeInfo: {
     title: 'The Harbour Year',
     authors: ['Ada Archer', 'Grace Tester'],
+    publisher: 'Quay Press',
     publishedDate: '2019-05-07',
+    language: 'en',
     description: '<p>A year by the <b>harbour</b>.</p><p>With gulls.</p>',
     industryIdentifiers: [
       { type: 'OTHER', identifier: 'UOM:39015000000001' },

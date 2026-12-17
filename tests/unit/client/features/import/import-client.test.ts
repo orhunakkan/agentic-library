@@ -202,22 +202,24 @@ describe('network failures and discarding', () => {
 })
 
 describe('fillDetails', () => {
+  const NOTHING = { filled: [], offered: false }
+
   it('asks the server to look the book up, and gives the fields it filled in order', async () => {
-    answer(200, { changed: { year: true, description: false, cover: true }, source: 'open-library' })
-    expect(await fillDetails(ID)).toEqual(['cover', 'year'])
+    answer(200, { changed: { series: true, year: true, description: false, cover: true }, source: 'open-library' })
+    expect(await fillDetails(ID)).toEqual({ filled: ['cover', 'year', 'series'], offered: false })
     expect(calls[0]?.url).toBe(`/account/books/${ID}/fill-details`)
     expect(calls[0]?.init.method).toBe('POST')
   })
 
   it('filled nothing when the lookup changed nothing, was refused, or never arrived', async () => {
     answer(200, { changed: { year: false, description: false, cover: false }, problem: 'busy' })
-    expect(await fillDetails(ID)).toEqual([])
+    expect(await fillDetails(ID)).toEqual(NOTHING)
     answer(200, { changed: 'all of it' })
-    expect(await fillDetails(ID)).toEqual([])
+    expect(await fillDetails(ID)).toEqual(NOTHING)
     answer(429, { error: 'rate' })
-    expect(await fillDetails(ID)).toEqual([])
+    expect(await fillDetails(ID)).toEqual(NOTHING)
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
-    expect(await fillDetails(ID)).toEqual([])
+    expect(await fillDetails(ID)).toEqual(NOTHING)
   })
 
   it('stops waiting for a lookup that takes too long, as the book is already saved', async () => {
@@ -239,7 +241,7 @@ describe('fillDetails', () => {
       )
       const filling = fillDetails(ID)
       await vi.advanceTimersByTimeAsync(20_000)
-      expect(await filling).toEqual([])
+      expect(await filling).toEqual(NOTHING)
     } finally {
       timeout.mockRestore()
       vi.useRealTimers()

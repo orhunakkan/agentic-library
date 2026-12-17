@@ -90,7 +90,10 @@ describe('applyMatch', () => {
   const body = { source: 'open-library', work: 'OL66554W', coverId: 1, useCover: true, useDescription: false } as const
 
   it('posts the ids and choices, and gives what changed', async () => {
-    const applied = { changed: { description: false, cover: true, isbn: false, year: false }, cover: null }
+    const applied = {
+      changed: { description: false, cover: true, isbn: false, year: false, publisher: false, series: false },
+      cover: null,
+    }
     answer(200, applied)
     expect(await applyMatch(ID, body)).toEqual({ ok: true, value: applied })
     expect(calls[0]?.url).toBe(`/account/books/${ID}/open-library`)

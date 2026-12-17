@@ -486,7 +486,7 @@ describe('the private book page’s cover', () => {
       thumb: null,
     }
     const applied: Applied = {
-      changed: { cover: true, description: false, isbn: false, year: true },
+      changed: { cover: true, description: false, isbn: false, year: true, publisher: false, series: false },
       cover: null,
     }
     answerWith({
@@ -507,7 +507,7 @@ describe('the private book page’s cover', () => {
 
   it('keeps the panel open when a match’s cover couldn’t be used, saying why', async () => {
     const applied: Applied = {
-      changed: { cover: false, description: true, isbn: false, year: false },
+      changed: { cover: false, description: true, isbn: false, year: false, publisher: false, series: false },
       cover: null,
       coverProblem: 'cover-failed',
     }

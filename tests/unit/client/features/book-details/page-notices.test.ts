@@ -47,7 +47,8 @@ describe('bookSearch', () => {
   it('keeps the details filled in that the page knows, in its own order, as one text', () => {
     expect(bookSearch({ filled: 'cover,description' }).filled).toBe('cover,description')
     expect(bookSearch({ filled: 'year,title,cover,cover' }).filled).toBe('cover,year')
-    expect(bookSearch({ filled: 'publisher' }).filled).toBeUndefined()
+    expect(bookSearch({ filled: 'series,publisher' }).filled).toBe('publisher,series')
+    expect(bookSearch({ filled: 'isbn' }).filled).toBeUndefined()
     expect(bookSearch({ filled: ['cover'] }).filled).toBeUndefined()
   })
 
@@ -141,6 +142,7 @@ describe('noticesFor', () => {
       text: 'Added a cover, a description and the year from the book’s ISBN. Change them under Cover and details.',
       testId: 'book-details-filled',
     })
+    expect(said('year,publisher,series')?.text).toMatch(/^Added the year, the publisher and the series from/)
     expect(said('cover,year')?.text).toMatch(/^Added a cover and the year from/)
     expect(said('description')?.text).toBe(
       'Added a description from the book’s ISBN. Change it under Cover and details.',
@@ -154,9 +156,12 @@ describe('noticesFor', () => {
     expect(ids('year')).toEqual(['private-book-imported', 'book-details-filled', 'private-book-cover-error'])
   })
 
-  it('names what was filled in only after an import, and never on an audiobook', () => {
+  it('names what was filled in only after an import, on an audiobook too', () => {
     expect(notices({ filled: 'cover' }, false)).toEqual([])
-    expect(notices({ status: 'imported', filled: 'cover' }, true)).toHaveLength(1)
+    expect(notices({ status: 'imported', filled: 'cover' }, true).map((notice) => notice.testId)).toEqual([
+      'private-audiobook-imported',
+      'book-details-filled',
+    ])
   })
 
   it('says what went wrong with the details', () => {
@@ -189,7 +194,7 @@ describe('the notices in the pseudo-locale', () => {
         (error) => ({ error }),
       ),
       ...(['type', 'small', 'large', 'unavailable'] as const).map((cover) => ({ cover })),
-      { status: 'imported', filled: 'cover,description,year' },
+      { status: 'imported', filled: 'cover,description,year,publisher,series' },
       { status: 'imported', filled: 'year' },
     ]
     const texts = [false, true].flatMap((audio) =>

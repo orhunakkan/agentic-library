@@ -22,6 +22,10 @@ export const STUB_ISBNS = {
   lost: '9780000000040',
   /** One it doesn't know, for which Google Books finds only another book. */
   other: '9780000000057',
+  /** A book in a series, with a publisher, a cover and a description. */
+  series: '9780000000064',
+  /** A match whose edition carries another ISBN, so its publisher isn't this book's. */
+  edition: '9780000000071',
 } as const
 
 export const STUB_COVERS = { huge: 2, missing: 3, redirect: 4, away: 5 } as const
@@ -41,6 +45,19 @@ function waitOrAbort(ms: number, signal: AbortSignal | null): Promise<void> {
 const image = (name: string) =>
   new Response(new Uint8Array(read(`../fixtures/images/${name}`)), { headers: { 'content-type': 'image/jpeg' } })
 
+/** Leviathan Wakes, as Open Library gives it, with the one edition that carries `isbn`. */
+const LEVIATHAN = (isbn: string) => ({
+  key: '/works/OL16114008W',
+  title: 'Leviathan Wakes',
+  author_name: ['James S. A. Corey'],
+  author_alternative_name: ['Corey, James S. A.', 'Джеймс Кори'],
+  first_publish_year: 2009,
+  cover_i: 7314237,
+  series_name: ['The Expanse'],
+  series_position: ['1'],
+  editions: { numFound: 29, docs: [{ title: 'Leviathan Wakes', publisher: ['Orbit'], isbn: [isbn] }] },
+})
+
 function isbnSearch(isbn: string): Response {
   switch (isbn) {
     case STUB_ISBNS.none:
@@ -54,6 +71,10 @@ function isbnSearch(isbn: string): Response {
       return Response.json({ docs: [{ key: '/works/OL405W', title: 'Bare', first_publish_year: 1950 }] })
     case STUB_ISBNS.lost:
       return Response.json({ docs: [{ key: '/works/OL404W', title: 'Lost', first_publish_year: 1951, cover_i: 1 }] })
+    case STUB_ISBNS.series:
+      return Response.json({ docs: [LEVIATHAN(isbn)] })
+    case STUB_ISBNS.edition:
+      return Response.json({ docs: [LEVIATHAN('9780316134675')] })
     default:
       return Response.json(json('search-isbn'))
   }

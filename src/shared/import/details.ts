@@ -22,7 +22,7 @@ export const NO_DETAILS: BookDetails = {
 }
 
 /** The details an ISBN can fill in for a book that lacks them, in the order the book's page names them. */
-export const FILLED_FIELDS = ['cover', 'description', 'year'] as const
+export const FILLED_FIELDS = ['cover', 'description', 'year', 'publisher', 'series'] as const
 export type FilledField = (typeof FILLED_FIELDS)[number]
 
 /**
@@ -33,11 +33,15 @@ export function missingDetails(book: {
   hasCover: boolean
   description: string | null
   publishedYear: number | null
+  publisher: string | null
+  series: string | null
 }): FilledField[] {
   const lacks: Record<FilledField, boolean> = {
     cover: !book.hasCover,
     description: book.description === null,
     year: book.publishedYear === null,
+    publisher: book.publisher === null,
+    series: book.series === null,
   }
   return FILLED_FIELDS.filter((field) => lacks[field])
 }

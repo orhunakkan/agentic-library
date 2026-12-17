@@ -38,7 +38,10 @@ const HARBOUR: LookupMatch = {
   thumb: null,
 }
 
-const APPLIED: Applied = { changed: { cover: true, description: true, isbn: false, year: false }, cover: null }
+const APPLIED: Applied = {
+  changed: { cover: true, description: true, isbn: false, year: false, publisher: false, series: false },
+  cover: null,
+}
 
 /** The refusals the lookup and apply endpoints send. */
 type LookupErrorCode = 'rate' | 'busy' | 'invalid' | 'unavailable' | 'not_found' | 'signed_out'

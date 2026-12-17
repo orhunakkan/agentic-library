@@ -1,5 +1,6 @@
 import { cleanDescription, yearFrom } from '../../shared/import/details.ts'
 import { normalizeIsbn } from '../../shared/import/isbn.ts'
+import { PUBLISHER_MAX } from '../../shared/import/limits.ts'
 import { isObject } from '../../shared/lib/json-shape.ts'
 import { VOLUME_ID } from './input.ts'
 import { fieldText, MAX_MATCHES } from './open-library-parse.ts'
@@ -7,6 +8,7 @@ import { fieldText, MAX_MATCHES } from './open-library-parse.ts'
 export interface GoogleVolume {
   volume: string
   title: string
+  subtitle: string | null
   author: string | null
   year: number | null
   description: string | null
@@ -14,6 +16,9 @@ export interface GoogleVolume {
   isbns: string[]
   /** Its cover's address, on one of Google's picture hosts. */
   thumb: string | null
+  publisher: string | null
+  /** Its language's tag, such as "en". */
+  language: string | null
 }
 
 /** Whether a cover may be fetched from `url`, at first or by a redirect: one of Google's picture hosts, over https. */
@@ -54,11 +59,14 @@ export function parseVolume(json: unknown): GoogleVolume | null {
   return {
     volume: json.id,
     title,
+    subtitle: fieldText(info.subtitle, 300),
     author: Array.isArray(authors) ? fieldText(authors[0], 200) : null,
     year: typeof publishedDate === 'string' ? yearFrom(publishedDate.slice(0, 4)) : null,
     description: typeof description === 'string' ? cleanDescription(description) : null,
     isbns: isbnsOf(info.industryIdentifiers),
     thumb: thumbOf(info.imageLinks),
+    publisher: fieldText(info.publisher, PUBLISHER_MAX),
+    language: fieldText(info.language, 35),
   }
 }
 

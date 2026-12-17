@@ -1,5 +1,5 @@
 import '@tanstack/react-start/server-only'
-import { type CoverSource, privateCoverImage } from '../../shared/content/private-book.ts'
+import { type CoverSource, type LookupSource, privateCoverImage } from '../../shared/content/private-book.ts'
 import type { FilledField } from '../../shared/import/details.ts'
 import { checkCoverImage } from '../../shared/import/image.ts'
 import { MAX_COVER_BYTES } from '../../shared/import/limits.ts'
@@ -165,28 +165,51 @@ export function handleBookForm(request: Request, id: string): Promise<Response> 
 }
 
 /**
- * Keeps the reader's newest search, for an hour, so Apply can save the ISBN searched by and the year Open Library gave
- * the chosen work: Apply sends only the work. Kept in Postgres (`handoffs.ts`), so Apply finds it whichever app process
- * it reaches.
+ * Keeps the reader's newest search, for an hour, so Apply can save the ISBN searched by and the year, series and
+ * publisher Open Library gave the chosen work: Apply sends only the work. Kept in Postgres (`handoffs.ts`), so Apply
+ * finds it whichever app process it reaches. A title names no edition, so only a search by ISBN keeps publishers, each
+ * from the edition that carries it.
  */
 async function rememberSearch(db: Db, userId: number, isbn: string | null, matches: readonly OpenLibraryMatch[]) {
-  await handOff(db, userId, 'book-search', { isbn, years: matches.map((m) => [m.work, m.year]) })
+  await handOff(db, userId, 'book-search', {
+    isbn,
+    years: matches.map((match) => [match.work, match.year]),
+    series: matches.filter((match) => match.series).map((match) => [match.work, match.series, match.seriesNumber]),
+    publishers: matches
+      .filter(({ edition }) => isbn && edition?.publisher && edition.isbns.includes(isbn))
+      .map((match) => [match.work, match.edition?.publisher]),
+  })
 }
 
-/** The ISBN and year the reader's newest search gave `work`, or nulls when it didn't find it or has run out. */
-async function recentFacts(
-  db: Db,
-  userId: number,
-  work: string,
-): Promise<{ isbn: string | null; year: number | null }> {
+/** The reader's newest search, or null when there is none or it has run out. */
+async function recentSearch(db: Db, userId: number) {
   const recent = await pickUp(db, userId, 'book-search', null)
-  if (!isObject(recent) || !Array.isArray(recent.years)) return { isbn: null, year: null }
-  const found = recent.years.find((pair): pair is unknown[] => Array.isArray(pair) && pair[0] === work)
-  if (!found) return { isbn: null, year: null }
-  const [, year] = found
+  if (!isObject(recent)) return null
+  return { ...recent, isbn: typeof recent.isbn === 'string' ? recent.isbn : null }
+}
+
+/** What a search kept of `work` in one of its lists, after the work itself; empty when the list doesn't have it. */
+function keptOf(list: unknown, work: string): unknown[] {
+  const rows: unknown[] = Array.isArray(list) ? list : []
+  const found = rows.find((row): row is unknown[] => Array.isArray(row) && row[0] === work)
+  return found?.slice(1) ?? []
+}
+
+/**
+ * What the reader's newest search gave `work`, each null when it didn't find it, has run out, or was kept by a release
+ * that didn't keep it yet.
+ */
+async function recentFacts(db: Db, userId: number, work: string) {
+  const recent: Record<string, unknown> = (await recentSearch(db, userId)) ?? {}
+  const [year] = keptOf(recent.years, work)
+  const [series, seriesNumber] = keptOf(recent.series, work)
+  const [publisher] = keptOf(recent.publishers, work)
   return {
-    isbn: typeof recent.isbn === 'string' ? recent.isbn : null,
-    year: typeof year === 'number' && Number.isInteger(year) ? year : null,
+    isbn: keptOf(recent.years, work).length && typeof recent.isbn === 'string' ? recent.isbn : null,
+    publishedYear: typeof year === 'number' && Number.isInteger(year) ? year : null,
+    series: typeof series === 'string' ? series : null,
+    seriesNumber: typeof seriesNumber === 'number' ? seriesNumber : null,
+    publisher: typeof publisher === 'string' ? publisher : null,
   }
 }
 
@@ -226,10 +249,14 @@ export const handleLookup = (request: Request, options: SiteOptions = {}) =>
       return lookupFailure(problem)
     }
     const matches = [
-      ...works.map((match) => ({
+      ...works.map(({ work, title, author, year, coverId }) => ({
         source: 'open-library',
-        ...match,
-        thumb: match.coverId ? thumbUrl(match.coverId) : null,
+        work,
+        title,
+        author,
+        year,
+        coverId,
+        thumb: coverId ? thumbUrl(coverId) : null,
       })),
       ...volumes.map(({ volume, title, author, year, thumb }) => ({
         source: 'google-books',
@@ -266,8 +293,7 @@ async function openLibraryMatch(
     match: {
       work: input.work,
       description: described?.ok ? described.value.description : null,
-      isbn: facts.isbn,
-      publishedYear: facts.year,
+      ...facts,
       cover,
     },
     problem: described?.ok === false ? described.problem : null,
@@ -275,26 +301,57 @@ async function openLibraryMatch(
   }
 }
 
+/**
+ * A volume's ISBN and publisher are its edition's, which the reader may not have when the newest search was by title. Its
+ * publisher is taken only from a volume that carries the ISBN searched by.
+ */
 async function googleBooksMatch(
+  db: Db,
+  userId: number,
   input: Extract<ApplyInput, { source: 'google-books' }>,
   options: SiteOptions,
 ): Promise<ChosenMatch> {
   const found = await volumeById(input.volume, options)
   if (!found.ok) return { match: { work: null }, problem: found.problem, coverProblem: undefined }
-  const { description, year, isbns, thumb } = found.value
+  const { description, year, isbns, thumb, publisher } = found.value
+  const recent = await recentSearch(db, userId)
+  const byTitle = recent !== null && recent.isbn === null
   const pictured = input.useCover && thumb ? await googleCover(thumb, options) : null
   const { cover, coverProblem } = fetchedCover(pictured, 'google-books')
   return {
     match: {
       work: null,
       description: input.useDescription ? description : null,
-      isbn: isbns[0] ?? null,
+      isbn: byTitle ? null : (isbns[0] ?? null),
       publishedYear: year,
+      publisher: recent?.isbn && isbns.includes(recent.isbn) ? publisher : null,
       cover,
     },
     problem: null,
     coverProblem,
   }
+}
+
+/** A match's changes, by the name the activity log gives each of them, as `saveDetails` names them. */
+const CHANGED_NAMES = [
+  ['description', 'description'],
+  ['isbn', 'isbn'],
+  ['year', 'publishedYear'],
+  ['publisher', 'publisher'],
+  ['series', 'series'],
+] as const
+
+/** Records which details of a book a site's match changed, and its cover's new source. */
+async function recordChanges(
+  db: Db,
+  audit: { userId: number; ip: string | null },
+  bookId: string,
+  changed: Partial<Record<(typeof CHANGED_NAMES)[number][0] | 'cover', boolean>>,
+  source: LookupSource,
+): Promise<void> {
+  const fields = CHANGED_NAMES.filter(([field]) => changed[field]).map(([, name]) => name)
+  if (fields.length) await recordEvent(db, 'book.details_changed', { ...audit, detail: { bookId, fields } })
+  if (changed.cover) await recordEvent(db, 'book.cover_changed', { ...audit, detail: { bookId, source } })
 }
 
 export const handleApply = (request: Request, id: string, options: SiteOptions = {}) =>
@@ -316,7 +373,7 @@ export const handleApply = (request: Request, id: string, options: SiteOptions =
       const chosen =
         input.source === 'open-library'
           ? await openLibraryMatch(db, userId, input, options)
-          : await googleBooksMatch(input, options)
+          : await googleBooksMatch(db, userId, input, options)
       const { match, coverProblem } = chosen
       const cover = match.cover ?? null
 
@@ -334,11 +391,7 @@ export const handleApply = (request: Request, id: string, options: SiteOptions =
         description: changed.description,
         ...(problem ? { problem } : {}),
       })
-      const fields = [changed.description && 'description', changed.isbn && 'isbn', changed.year && 'publishedYear']
-      const named = fields.filter((f): f is string => typeof f === 'string')
-      if (named.length)
-        await recordEvent(db, 'book.details_changed', { ...audit, detail: { bookId: id, fields: named } })
-      if (changed.cover) await recordEvent(db, 'book.cover_changed', { ...audit, detail: { bookId: id, source } })
+      await recordChanges(db, audit, id, changed, source)
       const image = cover && privateCoverImage(id, { ...cover.info, sha256: cover.sha256, source })
       return noStoreJson(200, {
         changed,
@@ -348,12 +401,18 @@ export const handleApply = (request: Request, id: string, options: SiteOptions =
     },
   )
 
-const NOTHING_FILLED: Record<FilledField, boolean> = { cover: false, description: false, year: false }
+const NOTHING_FILLED: Record<FilledField, boolean> = {
+  cover: false,
+  description: false,
+  year: false,
+  publisher: false,
+  series: false,
+}
 
 /**
- * Looks a saved book's ISBN up and fills in the cover, description and year it lacks; the importer asks once a book is
- * saved. A site that is busy or down is answered 200 with nothing changed and the `problem`, as the book is imported
- * either way.
+ * Looks a saved book's ISBN up and fills in the cover, description, year, publisher and series it lacks; the importer
+ * asks once a book is saved. A site that is busy or down is answered 200 with nothing changed and the `problem`, as the
+ * book is imported either way.
  */
 export const handleFillDetails = (request: Request, id: string, options: SiteOptions = {}) =>
   details.post(
@@ -376,11 +435,7 @@ export const handleFillDetails = (request: Request, id: string, options: SiteOpt
       const outcome = problem ? { problem } : {}
       await taken.settle({ ...changed, ...outcome })
 
-      const audit = { userId, ip }
-      const fields = [changed.description && 'description', changed.year && 'publishedYear'].filter(Boolean)
-      if (fields.length) await recordEvent(db, 'book.details_changed', { ...audit, detail: { bookId: id, fields } })
-      if (found && changed.cover)
-        await recordEvent(db, 'book.cover_changed', { ...audit, detail: { bookId: id, source: found.source } })
+      if (found) await recordChanges(db, { userId, ip }, id, changed, found.source)
       return noStoreJson(200, { changed, ...(found ? { source: found.source } : {}), ...outcome })
     },
   )

@@ -28,6 +28,7 @@ import {
 } from '~/server/book-details/store'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
+import { handOff } from '~/server/handoffs'
 import { LOOKUP_LIMIT } from '~/server/rate-limit'
 import { deleteBook, finishImport, listBooks, loadBookPage, startImport, storeChapter } from '~/server/user-books'
 import { NO_DETAILS } from '~/shared/import/details'
@@ -57,6 +58,10 @@ const DETAILS = {
   series: null,
   seriesNumber: null,
 }
+/** What filling in a book's missing details answers when it added nothing. */
+const NOTHING = { cover: false, description: false, year: false, publisher: false, series: false }
+/** What applying a match answers when it changed nothing. */
+const UNCHANGED = { ...NOTHING, isbn: false }
 const META = { title: 'Field Notes', author: 'Ada', language: 'en', details: NO_DETAILS, chapterCount: 1 }
 
 afterAll(async () => {
@@ -189,22 +194,51 @@ describe('the store', () => {
       publishedYear: 1813,
       cover,
     })
-    expect(result).toEqual({ changed: { description: true, cover: true, isbn: false, year: true } })
+    expect(result).toEqual({ changed: { ...UNCHANGED, description: true, cover: true, year: true } })
     expect(await loadBookPage(db(), user.id, bookId)).toMatchObject({
       openLibraryWork: 'OL66554W',
       details: { description: 'From Open Library.', isbn: '9780141439518', publishedYear: 1813 },
       cover: { source: 'open-library', sha256: cover.sha256 },
     })
     expect(await applyMatch(db(), user.id, bookId, { work: 'OL66554W', publishedYear: 1900 })).toEqual({
-      changed: { description: false, cover: false, isbn: false, year: false },
+      changed: UNCHANGED,
     })
     expect((await loadBookPage(db(), user.id, bookId))?.details.description).toBe('From Open Library.')
+  })
+
+  const FROM_SERIES = { work: 'OL1W', publisher: 'Orbit', series: 'The Expanse', seriesNumber: 1 }
+
+  it('applies a match’s publisher and series where the book has none, and never in place of its own', async () => {
+    const { user, bookId } = await ready('reader')
+    expect(await applyMatch(db(), user.id, bookId, FROM_SERIES)).toEqual({
+      changed: { ...UNCHANGED, publisher: true, series: true },
+    })
+    const other = { work: 'OL1W', publisher: 'Other House', series: 'Other Books', seriesNumber: 9 }
+    expect(await applyMatch(db(), user.id, bookId, other)).toEqual({ changed: UNCHANGED })
+    expect((await loadBookPage(db(), user.id, bookId))?.details).toMatchObject({
+      publisher: 'Orbit',
+      series: 'The Expanse',
+      seriesNumber: 1,
+    })
+  })
+
+  it('never gives an article a series, from a match or from its ISBN', async () => {
+    const { user, bookId } = await ready('reader', { ...NO_DETAILS, isbn: '9780141439518' })
+    await raw`update user_books set article_url = 'https://example.com/a' where id = ${bookId}`
+    expect(await applyMatch(db(), user.id, bookId, FROM_SERIES)).toEqual({
+      changed: { ...UNCHANGED, publisher: true },
+    })
+    const found = { ...FOUND, isbn: '9780141439518', cover: null, series: 'The Expanse', seriesNumber: 1 }
+    expect(await fillMissing(db(), user.id, bookId, found)).toMatchObject({ changed: { series: false, year: true } })
   })
 
   const FOUND = {
     source: 'open-library',
     description: 'From Open Library.',
     publishedYear: 1813,
+    publisher: null,
+    series: null,
+    seriesNumber: null,
     work: 'OL66554W',
   } as const
 
@@ -212,7 +246,7 @@ describe('the store', () => {
     const { user, bookId } = await ready('reader', { ...NO_DETAILS, isbn: '9780141439518' })
     const cover = coverOf('cover.jpg', 'open-library')
     expect(await fillMissing(db(), user.id, bookId, { ...FOUND, isbn: '9780141439518', cover })).toEqual({
-      changed: { cover: true, description: true, year: true },
+      changed: { ...NOTHING, cover: true, description: true, year: true },
     })
     expect(await loadBookPage(db(), user.id, bookId)).toMatchObject({
       title: 'Field Notes',
@@ -229,12 +263,35 @@ describe('the store', () => {
     await setCover(db(), user.id, bookId, mine)
     const cover = coverOf('cover.jpg', 'open-library')
     expect(await fillMissing(db(), user.id, bookId, { ...FOUND, isbn: DETAILS.isbn, cover })).toEqual({
-      changed: { cover: false, description: false, year: false },
+      changed: NOTHING,
     })
     expect(await loadBookPage(db(), user.id, bookId)).toMatchObject({
       openLibraryWork: null,
       details: DETAILS,
       cover: { source: 'upload', sha256: mine.sha256 },
+    })
+  })
+
+  it('fills a publisher, and a series with its number, and never a number beside the reader’s own series', async () => {
+    const isbn = '9780141439518'
+    const found = { ...FOUND, isbn, cover: null, publisher: 'Orbit', series: 'The Expanse', seriesNumber: 1 }
+    const { user, bookId } = await ready('reader', { ...NO_DETAILS, isbn })
+    expect(await fillMissing(db(), user.id, bookId, found)).toMatchObject({
+      changed: { publisher: true, series: true },
+    })
+    expect((await loadBookPage(db(), user.id, bookId))?.details).toMatchObject({
+      publisher: 'Orbit',
+      series: 'The Expanse',
+      seriesNumber: 1,
+    })
+    const own = await ready('other', { ...NO_DETAILS, isbn, publisher: 'Mine', series: 'My Series' })
+    expect(await fillMissing(db(), own.user.id, own.bookId, found)).toMatchObject({
+      changed: { publisher: false, series: false },
+    })
+    expect((await loadBookPage(db(), own.user.id, own.bookId))?.details).toMatchObject({
+      publisher: 'Mine',
+      series: 'My Series',
+      seriesNumber: null,
     })
   })
 
@@ -251,7 +308,7 @@ describe('the store', () => {
   it('fills nothing found by an ISBN the reader has since corrected or removed', async () => {
     const { user, bookId } = await ready('reader', { ...NO_DETAILS, isbn: STUB_ISBNS.none })
     expect(await fillMissing(db(), user.id, bookId, { ...FOUND, isbn: '9780141439518', cover: null })).toEqual({
-      changed: { cover: false, description: false, year: false },
+      changed: NOTHING,
     })
     expect(await loadBookPage(db(), user.id, bookId)).toMatchObject({
       openLibraryWork: null,
@@ -740,7 +797,7 @@ describe('applying a match', () => {
     const res = await apply(cookie, bookId, body)
     expect(res.status).toBe(200)
     const answer = (await res.json()) as { changed: Record<string, boolean>; cover: { src: string; source: string } }
-    expect(answer.changed).toEqual({ description: true, cover: true, isbn: false, year: true })
+    expect(answer.changed).toEqual({ ...UNCHANGED, description: true, cover: true, year: true })
     expect(answer.cover).toMatchObject({ width: 400, height: 600, source: 'open-library' })
     expect(sent.map((u) => new URL(u).pathname)).toEqual([
       '/search.json',
@@ -773,15 +830,55 @@ describe('applying a match', () => {
     await forgetTurns()
     const res = await apply(cookie, bookId, { ...body, useCover: false })
     expect(((await res.json()) as { changed: object }).changed).toEqual({
+      ...UNCHANGED,
       description: true,
-      cover: false,
       isbn: true,
       year: true,
+      publisher: true,
     })
     const page = await loadBookPage(db(), user.id, bookId)
     expect(page?.cover?.source).toBe('upload')
     expect(page?.details.isbn).toBe('9780141439518')
     expect(sent.some((u) => u.includes('-L.jpg'))).toBe(false)
+  })
+
+  const series = { work: 'OL16114008W', coverId: null, useCover: false, useDescription: false }
+  const detailsOf = async (userId: number, id: string) => (await loadBookPage(db(), userId, id))?.details
+
+  it('fills the series from the search, and the publisher only from an edition that carries the ISBN', async () => {
+    const { user, bookId } = await ready('reader')
+    const cookie = await signIn(user.id)
+    const found = await lookup(cookie, { book: bookId, isbn: STUB_ISBNS.edition })
+    /** What Apply takes from the search isn't sent to the page. */
+    expect(Object.keys(((await found.json()) as { matches: object[] }).matches[0] ?? {}).sort()).toEqual([
+      'author',
+      'coverId',
+      'source',
+      'thumb',
+      'title',
+      'work',
+      'year',
+    ])
+    await apply(cookie, bookId, series)
+    expect(await detailsOf(user.id, bookId)).toMatchObject({
+      publisher: null,
+      series: 'The Expanse',
+      seriesNumber: 1,
+    })
+    expect((await events('book.details_changed')).at(-1)?.detail).toEqual({
+      bookId,
+      fields: ['isbn', 'publishedYear', 'series'],
+    })
+    await lookup(cookie, { book: bookId, isbn: STUB_ISBNS.series })
+    await apply(cookie, bookId, series)
+    expect((await detailsOf(user.id, bookId))?.publisher).toBe('Orbit')
+  })
+
+  it('still reads a search kept by the previous release, which had no series or publishers', async () => {
+    const { user, bookId } = await ready('reader')
+    await handOff(db(), user.id, 'book-search', { isbn: '9780141439518', years: [['OL16114008W', 2009]] })
+    expect((await apply(await signIn(user.id), bookId, series)).status).toBe(200)
+    expect(await detailsOf(user.id, bookId)).toEqual({ ...NO_DETAILS, isbn: '9780141439518', publishedYear: 2009 })
   })
 
   it('applies the description when the cover is over 512 KB, and says why the cover wasn’t', async () => {
@@ -852,8 +949,6 @@ const fill = (cookie: string | null, id: string) =>
     { fetch: stubFetch },
   )
 
-const NOTHING = { cover: false, description: false, year: false }
-
 describe('filling in a new book’s missing details from its ISBN', () => {
   beforeEach(async () => {
     resetOpenLibrary()
@@ -864,12 +959,12 @@ describe('filling in a new book’s missing details from its ISBN', () => {
   const ISBN = '9780141439518'
   const paths = () => sent.map((url) => new URL(url).pathname)
 
-  it('adds Open Library’s cover, description and year to a book with only an ISBN, and audits it', async () => {
+  it('adds Open Library’s cover, description, year and publisher to a book with only an ISBN, and audits it', async () => {
     const { user, bookId } = await ready('reader', { ...NO_DETAILS, isbn: ISBN })
     const res = await fill(await signIn(user.id), bookId)
     expect([res.status, await res.json()]).toEqual([
       200,
-      { changed: { cover: true, description: true, year: true }, source: 'open-library' },
+      { changed: { ...NOTHING, cover: true, description: true, year: true, publisher: true }, source: 'open-library' },
     ])
     expect(new URL(sent[0] as string).searchParams.get('q')).toBe(`isbn:${ISBN}`)
     const page = await loadBookPage(db(), user.id, bookId)
@@ -878,16 +973,37 @@ describe('filling in a new book’s missing details from its ISBN', () => {
       title: 'Field Notes',
       author: 'Ada',
       openLibraryWork: 'OL66554W',
-      details: { isbn: ISBN, publishedYear: 1813, publisher: null },
+      details: { isbn: ISBN, publishedYear: 1813, publisher: 'Penguin Books', series: null },
       cover: { source: 'open-library', width: 400, height: 600 },
     })
     expect((await events('book.looked_up')).map((e) => e.detail)).toEqual([
-      { bookId, kind: 'fill', cover: true, description: true, year: true },
+      { bookId, kind: 'fill', ...NOTHING, cover: true, description: true, year: true, publisher: true },
     ])
     expect((await events('book.details_changed')).map((e) => e.detail)).toEqual([
-      { bookId, fields: ['description', 'publishedYear'] },
+      { bookId, fields: ['description', 'publishedYear', 'publisher'] },
     ])
     expect((await events('book.cover_changed')).map((e) => e.detail)).toEqual([{ bookId, source: 'open-library' }])
+  })
+
+  it('adds the series and its number, and no publisher of an edition with another ISBN', async () => {
+    const { user, bookId } = await ready('reader', { ...NO_DETAILS, isbn: STUB_ISBNS.edition })
+    const res = await fill(await signIn(user.id), bookId)
+    expect(await res.json()).toMatchObject({ changed: { series: true, publisher: false } })
+    expect((await loadBookPage(db(), user.id, bookId))?.details).toMatchObject({
+      publisher: null,
+      series: 'The Expanse',
+      seriesNumber: 1,
+    })
+  })
+
+  it('fills in an audiobook as it does a book', async () => {
+    const { user, bookId } = await ready('reader', { ...NO_DETAILS, isbn: STUB_ISBNS.series })
+    await raw`update user_books set format = 'audio', audio_ms = 1000, audio_bytes = 1000 where id = ${bookId}`
+    const res = await fill(await signIn(user.id), bookId)
+    expect(await res.json()).toEqual({
+      changed: { cover: true, description: true, year: true, publisher: true, series: true },
+      source: 'open-library',
+    })
   })
 
   it('keeps the book’s own description and year, and asks only for the cover it lacks', async () => {
@@ -904,7 +1020,7 @@ describe('filling in a new book’s missing details from its ISBN', () => {
     const cookie = await signIn(bare.user.id)
     const res = await fill(cookie, bare.bookId)
     expect([res.status, await res.json()]).toEqual([200, { changed: NOTHING }])
-    const whole = await ready('other', DETAILS)
+    const whole = await ready('other', { ...DETAILS, series: 'Notes' })
     await setCover(db(), whole.user.id, whole.bookId, coverOf('wide.png'))
     expect(await (await fill(await signIn(whole.user.id), whole.bookId)).json()).toEqual({ changed: NOTHING })
     expect(sent).toEqual([])
@@ -941,9 +1057,13 @@ describe('filling in a new book’s missing details from its ISBN', () => {
         isbn: ISBN,
         description: expect.stringMatching(/^Pride and Prejudice is an 1813 novel/),
         publishedYear: null,
+        publisher: null,
+        series: null,
+        seriesNumber: null,
         cover: null,
         work: 'OL66554W',
       },
+      known: true,
       problem: null,
     })
     expect(paths()).toEqual(['/search.json', '/works/OL66554W.json'])
@@ -953,9 +1073,13 @@ describe('filling in a new book’s missing details from its ISBN', () => {
         isbn: STUB_ISBNS.bare,
         description: null,
         publishedYear: 1950,
+        publisher: null,
+        series: null,
+        seriesNumber: null,
         cover: null,
         work: 'OL405W',
       },
+      known: true,
       problem: null,
     })
   })

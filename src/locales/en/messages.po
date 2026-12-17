@@ -3909,6 +3909,10 @@ msgstr "Detail"
 msgid "Details"
 msgstr "Details"
 
+#: src/client/features/book-details/lookup-problems.ts
+msgid "Details added."
+msgstr "Details added."
+
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Details from Open Library"
 msgstr "Details from Open Library"
@@ -6498,6 +6502,7 @@ msgstr "Looking for the feed…"
 msgid "Looking it up…"
 msgstr "Looking it up…"
 
+#: src/client/features/audiobook-import/AudiobookImporter.tsx
 #: src/client/features/import/ImportQueue.tsx
 msgid "Looking up the cover and details…"
 msgstr "Looking up the cover and details…"
@@ -11328,9 +11333,17 @@ msgstr "the phoneme rules Kokoro’s voices need, ported from kokoro.js by hexgr
 msgid "The place in the book this note was for can’t be found, so the note wasn’t saved. Start it again from the book."
 msgstr "The place in the book this note was for can’t be found, so the note wasn’t saved. Start it again from the book."
 
+#: src/client/features/book-details/page-notices.ts
+msgid "the publisher"
+msgstr "the publisher"
+
 #: src/client/features/home/sample.ts
 msgid "The room thinks so by the end of his first evening: his manners turn the tide of his popularity, and he is"
 msgstr "The room thinks so by the end of his first evening: his manners turn the tide of his popularity, and he is"
+
+#: src/client/features/book-details/page-notices.ts
+msgid "the series"
+msgstr "the series"
 
 #: src/client/features/audiobook-import/audiobook-problems.ts
 msgid "The server is short of space for audiobooks right now. Try again later."

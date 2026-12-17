@@ -16,6 +16,7 @@ const realFetch = globalThis.fetch.bind(globalThis)
 type Answer = (path: string, init?: RequestInit) => Response | Promise<Response>
 
 const AUDIO_ID = 'audio-1'
+const ISBN = '9780141439518'
 
 /** The server taking the audiobook, every chunk of its audio, and its finish. */
 const acceptEverything: Answer = (path, init) => {
@@ -23,6 +24,7 @@ const acceptEverything: Answer = (path, init) => {
   const chunk = /\/audio\/\d+\?offset=(\d+)$/.exec(path)
   if (chunk) return json(200, { received: Number(chunk[1]) + ((init?.body as Blob | undefined)?.size ?? 0) })
   if (path.endsWith('/audio/finish')) return json(200, { ok: true })
+  if (path.includes('/cover?source=')) return json(200, { cover: {} })
   return new Response(null, { status: 303 })
 }
 
@@ -64,13 +66,15 @@ const mp3s = () =>
   )
 const m4b = async () => [await fixture(threeChaptersUrl, 'ţĥŕéé-ćĥàṕţéŕŝ.m4b', 'audio/mp4')]
 
-function importer(files: File[], locale: TestLocale) {
+type OnImported = Parameters<typeof AudiobookImporter>[0]['onImported']
+
+function importer(files: File[], locale: TestLocale, onImported: OnImported = async () => {}) {
   mount(
     <AudiobookImporter
       files={files}
       audioBytesUsed={0}
       limits={DEFAULT_LIMITS}
-      onImported={async () => {}}
+      onImported={onImported}
       onCancel={() => {}}
     />,
     { locale },
@@ -78,8 +82,8 @@ function importer(files: File[], locale: TestLocale) {
 }
 
 /** Opens the review, with the title, author and narrator accented, as the files' own tags are data in English. */
-async function review(files: File[], locale: TestLocale) {
-  importer(files, locale)
+async function review(files: File[], locale: TestLocale, onImported?: OnImported) {
+  importer(files, locale, onImported)
   await expect.element(page.getByTestId('audiobook-import-title')).toBeVisible()
   await userEvent.fill(page.getByTestId('audiobook-import-title'), 'Ţĥé Ŝàḿṕłé')
   await userEvent.fill(page.getByTestId('audiobook-import-author'), 'Àðà Ŀóvéłàćé')
@@ -185,12 +189,74 @@ const STATES: [string, (locale: TestLocale) => Promise<string>][] = [
       return 'audiobook-import-checking'
     },
   ],
+  [
+    'looking up the details',
+    async (locale) => {
+      const lookingUp = hold((path) => path.endsWith('/fill-details'))
+      await review(await mp3s(), locale)
+      await userEvent.fill(page.getByTestId('import-isbn'), ISBN)
+      await submit()
+      await lookingUp
+      return 'audiobook-import-details'
+    },
+  ],
 ]
 
 async function show(act: (locale: TestLocale) => Promise<string>, locale: TestLocale) {
   const shown = await act(locale)
   await expect.element(page.getByTestId(shown).first()).toBeVisible()
 }
+
+describe('AudiobookImporter’s lookup of a saved audiobook', () => {
+  const asked = () =>
+    vi.mocked(globalThis.fetch).mock.calls.filter(([input]) => pathOf(input).endsWith('/fill-details'))
+  const imported = () => vi.fn<OnImported>(async () => {})
+
+  it('asks for what it lacks once it is saved, and says what was filled in', async () => {
+    const lookup = Promise.withResolvers<Response>()
+    refuse(
+      (path) => path === `/account/books/${AUDIO_ID}/fill-details`,
+      () => lookup.promise,
+    )
+    const onImported = imported()
+    await review(await mp3s(), 'en', onImported)
+    await userEvent.fill(page.getByTestId('import-isbn'), ISBN)
+    await submit()
+    await expect
+      .element(page.getByTestId('audiobook-import-details'))
+      .toHaveTextContent('Looking up the cover and details…')
+    expect(page.getByTestId('audiobook-import-cancel').query()).toBeNull()
+    /** It is saved, so leaving loses nothing and the browser doesn't ask. */
+    expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true)
+    lookup.resolve(json(200, { changed: { cover: true, series: true } }))
+    await vi.waitFor(() =>
+      expect(onImported).toHaveBeenCalledExactlyOnceWith(AUDIO_ID, undefined, undefined, ['cover', 'series']),
+    )
+  })
+
+  it('asks nothing without an ISBN', async () => {
+    const onImported = imported()
+    await review(await mp3s(), 'en', onImported)
+    await submit()
+    await vi.waitFor(() =>
+      expect(onImported).toHaveBeenCalledExactlyOnceWith(AUDIO_ID, undefined, undefined, undefined),
+    )
+    expect(asked()).toEqual([])
+  })
+
+  it('is imported though its lookup fails', async () => {
+    refuse(
+      (path) => path.endsWith('/fill-details'),
+      () => Promise.reject(new TypeError('offline')),
+    )
+    const onImported = imported()
+    await review(await mp3s(), 'en', onImported)
+    await userEvent.fill(page.getByTestId('import-isbn'), ISBN)
+    await submit()
+    await vi.waitFor(() => expect(onImported).toHaveBeenCalledOnce())
+    expect(asked()).toHaveLength(1)
+  })
+})
 
 describe('AudiobookImporter’s text', () => {
   it.each(STATES)(

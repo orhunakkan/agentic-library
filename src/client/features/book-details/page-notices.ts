@@ -117,6 +117,8 @@ const FILLED_NAMES: Record<FilledField, MessageDescriptor> = {
   cover: msg`a cover`,
   description: msg`a description`,
   year: msg`the year`,
+  publisher: msg`the publisher`,
+  series: msg`the series`,
 }
 
 /** What an import filled in from the ISBN. It names no source: Cover and details says where a cover came from. */
@@ -141,7 +143,7 @@ export function noticesFor(search: BookSearch, audio: boolean, i18n: I18n): Page
   else if (search.status)
     notices.push({ kind: 'success', message: STATUS_MESSAGES[search.status], testId: `${area}-${search.status}` })
   const filled = filledFields(search.filled)
-  if (search.status === 'imported' && !audio && filled.length)
+  if (search.status === 'imported' && filled.length)
     notices.push({ kind: 'success', message: filledMessage(filled, i18n), testId: 'book-details-filled' })
   /** A cover added from the ISBN took the place of the one that was left out, so that is no longer a problem. */
   if (search.cover && !filled.includes('cover'))
