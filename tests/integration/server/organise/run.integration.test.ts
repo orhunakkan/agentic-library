@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, vi } from 'vitest'
+import { readerAiTarget } from '~/server/ai-call'
 import { saveEndpoint } from '~/server/ai-endpoint/store'
 import { saveKey } from '~/server/api-keys'
 import { getConfig } from '~/server/config'
@@ -6,6 +7,7 @@ import { closeDb, getDb } from '~/server/db'
 import { BOOK_CHARS, bookDigest } from '~/server/organise/digest'
 import { namesFor } from '~/server/organise/names'
 import {
+  answersKey,
   continueRun,
   organiseSettled,
   runOrganise,
@@ -27,6 +29,12 @@ import { readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
 import { spend } from '../../../support/server/quota'
 import { newReader } from '../../../support/server/users'
+
+/** The real digests, through a mock, so a test can act while a run reads its books. */
+vi.mock('~/server/organise/digest', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('~/server/organise/digest')>()
+  return { ...actual, bookDigest: vi.fn(actual.bookDigest) }
+})
 
 const db = () => getDb()
 const config = getConfig()
@@ -94,8 +102,14 @@ async function highlights(userId: number, count: number, exact = 'It is a truth'
   return rows.map((row) => row.id)
 }
 
+/** The model the reader's page names, as its forms post it back. */
+const shownTo = async (userId: number) => answersKey(await readerAiTarget(db(), userId))
+const start = async (userId: number, what: Parameters<typeof startRun>[2]) =>
+  startRun(db(), userId, what, await shownTo(userId))
+const goOn = async (userId: number) => continueRun(db(), userId, await shownTo(userId))
+
 async function begin(userId: number, what: Parameters<typeof startRun>[2]): Promise<string> {
-  const started = await startRun(db(), userId, what)
+  const started = await start(userId, what)
   if (typeof started === 'string') throw new Error(started)
   return started.runId
 }
@@ -200,7 +214,7 @@ describe('a run', () => {
       [first, 'proposed', ['Stub shelf']],
       [second, 'settled', []],
     ])
-    expect(await startRun(db(), userId, { scope: 'books' })).toBe('nothing')
+    expect(await start(userId, { scope: 'books' })).toBe('nothing')
   })
 
   it('asks about one book by itself, on a shelf or not, and replaces what was suggested for it', async () => {
@@ -268,20 +282,20 @@ describe('startRun', () => {
   it('says why it can’t: no model, nothing to sort, a book that isn’t the reader’s, or too much to look at', async () => {
     const keyless = await reader(null)
     await books(keyless, 1)
-    expect(await startRun(db(), keyless, { scope: 'books' })).toBe('no_key')
+    expect(await start(keyless, { scope: 'books' })).toBe('no_key')
     const userId = await reader()
-    expect(await startRun(db(), userId, { scope: 'books' })).toBe('nothing')
+    expect(await start(userId, { scope: 'books' })).toBe('nothing')
     const [theirs = ''] = await books(keyless, 1)
     const uploading = await readyEbook(raw, userId, { uploading: true })
     for (const book of [theirs, uploading, 'nope', 'pride-and-prejudice'])
-      expect(await startRun(db(), userId, { book })).toBe('missing')
+      expect(await start(userId, { book })).toBe('missing')
     const [mine = ''] = await books(userId, 1)
     await highlights(userId, MAX_PROPOSED)
     await raw`
       insert into organise_items (user_id, highlight_id, state, names)
       select user_id, id, 'proposed', '{wit}' from highlights where user_id = ${userId}`
-    expect(await startRun(db(), userId, { scope: 'books' })).toBe('review')
-    expect(await startRun(db(), userId, { book: mine })).toBe('review')
+    expect(await start(userId, { scope: 'books' })).toBe('review')
+    expect(await start(userId, { book: mine })).toBe('review')
     expect(await runOf(userId)).toBeUndefined()
     /** With room for one, a start takes one. */
     await raw`delete from organise_items where id = (select id from organise_items limit 1)`
@@ -290,28 +304,42 @@ describe('startRun', () => {
     expect(await runOf(userId)).toMatchObject({ total: 1 })
   })
 
+  it('refuses, as continuing does, when the model isn’t the one the page named', async () => {
+    const userId = await reader()
+    await books(userId, 1)
+    const shown = await shownTo(userId)
+    await setAiModel(db(), userId, 'claude-haiku-5-5')
+    expect(await startRun(db(), userId, { scope: 'books' }, shown)).toBe('model_changed')
+    expect(await startRun(db(), userId, { scope: 'books' }, '')).toBe('model_changed')
+    expect(await items(userId)).toEqual([])
+    await begin(userId, { scope: 'books' })
+    await raw`update organise_runs set leased_until = now() - interval '1 second'`
+    expect(await continueRun(db(), userId, shown)).toBe('model_changed')
+    expect(await goOn(userId)).toEqual({ runId: expect.any(String) })
+  })
+
   it('is busy while a run goes on, and while items wait or failed', async () => {
     const userId = await reader()
     const [id = ''] = await books(userId, 1)
     const runId = await begin(userId, { scope: 'books' })
-    expect(await startRun(db(), userId, { scope: 'highlights' })).toBe('busy')
-    expect(await startRun(db(), userId, { book: id })).toBe('busy')
+    expect(await start(userId, { scope: 'highlights' })).toBe('busy')
+    expect(await start(userId, { book: id })).toBe('busy')
     await raw`update organise_runs set run_id = null, leased_until = null where run_id = ${runId}`
-    expect(await startRun(db(), userId, { book: id })).toBe('busy')
+    expect(await start(userId, { book: id })).toBe('busy')
     await raw`update organise_items set state = 'failed'`
-    expect(await startRun(db(), userId, { scope: 'books' })).toBe('busy')
+    expect(await start(userId, { scope: 'books' })).toBe('busy')
     await raw`update organise_items set state = 'proposed', names = '{Trade}'`
-    expect(await startRun(db(), userId, { book: id })).toEqual({ runId: expect.any(String) })
+    expect(await start(userId, { book: id })).toEqual({ runId: expect.any(String) })
   })
 
   it('begins one run when two are started at once, or continued at once', async () => {
     const userId = await reader()
     await books(userId, 3)
-    const started = await Promise.all([1, 2].map(() => startRun(db(), userId, { scope: 'books' })))
+    const started = await Promise.all([1, 2].map(() => start(userId, { scope: 'books' })))
     expect(started.filter((result) => result === 'busy')).toHaveLength(1)
     expect(await items(userId)).toHaveLength(3)
     await raw`update organise_runs set leased_until = now() - interval '1 second'`
-    const continued = await Promise.all([1, 2].map(() => continueRun(db(), userId)))
+    const continued = await Promise.all([1, 2].map(() => goOn(userId)))
     expect(continued.filter((result) => result === 'busy')).toHaveLength(1)
   })
 })
@@ -346,6 +374,71 @@ describe('a run that doesn’t go through', () => {
     expect(await stopRun(db(), userId)).toBe(false)
   })
 
+  /** Runs `act` once, while the run reads the first book it is about to send. */
+  function whileReading(act: () => Promise<unknown>) {
+    const read = vi.mocked(bookDigest).getMockImplementation()
+    if (!read) throw new Error('no digest to wrap')
+    vi.mocked(bookDigest).mockImplementationOnce(async (...args) => {
+      await act()
+      return read(...args)
+    })
+  }
+
+  it('sends nothing more once it is stopped while it reads the books to send', async () => {
+    const userId = await reader()
+    await books(userId, 2)
+    whileReading(() => stopRun(db(), userId))
+    const { sent, fetch } = capturing()
+    await runOrganise(db(), userId, await begin(userId, { scope: 'books' }), { fetch })
+    expect(sent).toEqual([])
+    expect(await items(userId)).toEqual([])
+  })
+
+  it('leaves another run’s items to it when it was stopped and that one started while it read', async () => {
+    const userId = await reader()
+    await books(userId, 2)
+    let second = ''
+    whileReading(async () => {
+      await stopRun(db(), userId)
+      second = await begin(userId, { scope: 'books' })
+    })
+    const { sent, fetch } = capturing()
+    await runOrganise(db(), userId, await begin(userId, { scope: 'books' }), { fetch })
+    expect(sent).toEqual([])
+    expect(await runOf(userId)).toMatchObject({ going: true, done: 0 })
+    await runOrganise(db(), userId, second, { fetch })
+    expect(sent).toHaveLength(1)
+  })
+
+  it('sends nothing to a model chosen while it reads, or to the one before', async () => {
+    const userId = await reader()
+    await books(userId, 1)
+    whileReading(() => setAiModel(db(), userId, 'claude-haiku-5-5'))
+    const { sent, fetch } = capturing()
+    await runOrganise(db(), userId, await begin(userId, { scope: 'books' }), { fetch })
+    expect(sent).toEqual([])
+    expect(await runOf(userId)).toMatchObject({ going: false, problem: 'model_changed' })
+    expect(await states(userId)).toEqual(['waiting'])
+  })
+
+  it('reads no book at the hour’s limit', async () => {
+    const userId = await reader()
+    await books(userId, 2)
+    await spend(db(), userId, 'organise', ORGANISE_LIMIT.max)
+    vi.mocked(bookDigest).mockClear()
+    await runOrganise(db(), userId, await begin(userId, { scope: 'books' }), capturing())
+    expect(bookDigest).not.toHaveBeenCalled()
+    expect(await runOf(userId)).toMatchObject({ problem: 'limited', retry_at: expect.any(Date) })
+  })
+
+  it('ends, not waits, when its last request was the hour’s last', async () => {
+    const userId = await reader()
+    await books(userId, 1)
+    await spend(db(), userId, 'organise', ORGANISE_LIMIT.max - 1)
+    await runOrganise(db(), userId, await begin(userId, { scope: 'books' }), capturing())
+    expect(await runOf(userId)).toEqual({ ...ENDED, total: 1, done: 1 })
+  })
+
   it('waits at the hour’s limit, with when to go on, and goes on when continued', async () => {
     const userId = await reader()
     await books(userId, 12)
@@ -361,7 +454,7 @@ describe('a run that doesn’t go through', () => {
       done: 10,
     })
     await raw`update audit_events set at = at - interval '2 hours'`
-    const continued = await continueRun(db(), userId)
+    const continued = await goOn(userId)
     if (typeof continued === 'string') throw new Error(continued)
     expect(await runOf(userId)).toMatchObject({ going: true, problem: null, retry_at: null })
     await runOrganise(db(), userId, continued.runId, { fetch })
@@ -388,9 +481,9 @@ describe('a run that doesn’t go through', () => {
     await runOrganise(db(), userId, runId, { fetch })
     expect(await runOf(userId)).toMatchObject({ going: false, problem: 'model_changed' })
     await raw`delete from api_keys`
-    expect(await continueRun(db(), userId)).toBe('no_key')
+    expect(await goOn(userId)).toBe('no_key')
     await saveKey(db(), userId, 'anthropic', anthropicKey())
-    const continued = await continueRun(db(), userId)
+    const continued = await goOn(userId)
     if (typeof continued === 'string') throw new Error(continued)
     await raw`delete from api_keys`
     await runOrganise(db(), userId, continued.runId, { fetch })
@@ -420,7 +513,7 @@ describe('a run that doesn’t go through', () => {
     expect(await runOf(userId)).toEqual({ ...ENDED, total: 11, done: 1 })
     expect(await audits(userId)).toMatchObject([{ error: 'bad_format', inputTokens: 1_600 }, { items: 1 }])
     await raw`update user_books set title = 'Readable' where id = ${junk}`
-    const continued = await continueRun(db(), userId)
+    const continued = await goOn(userId)
     if (typeof continued === 'string') throw new Error(continued)
     await runOrganise(db(), userId, continued.runId, { fetch })
     expect(await runOf(userId)).toEqual({ ...ENDED, total: 11, done: 11 })
@@ -468,10 +561,10 @@ describe('a run that doesn’t go through', () => {
 describe('continueRun', () => {
   it('has nothing to go on with when there was no run, or it went through', async () => {
     const userId = await reader()
-    expect(await continueRun(db(), userId)).toBe('nothing')
+    expect(await goOn(userId)).toBe('nothing')
     await books(userId, 1)
     await runOrganise(db(), userId, await begin(userId, { scope: 'books' }), capturing())
-    expect(await continueRun(db(), userId)).toBe('nothing')
+    expect(await goOn(userId)).toBe('nothing')
   })
 })
 
@@ -500,6 +593,15 @@ describe('namesFor', () => {
     const names = await namesFor(db(), userId, 'book')
     expect(names.pick(['One', 'Shelf 1'], { bookId })).toEqual(['One', 'Shelf 1'])
     expect(names.pick(['Two', 'Shelf 1'], { bookId })).toEqual(['Shelf 1'])
+  })
+
+  it('knows every tag the reader has, though it sends only the fifty used most', async () => {
+    const userId = await reader()
+    for (let i = 0; i < 60; i++) await highlights(userId, i < 40 ? 2 : 1, 'Tagged', [`tag${i}`])
+    const names = await namesFor(db(), userId, 'highlight')
+    expect(names.sent).toHaveLength(50)
+    expect(names.sent).not.toContain('tag59')
+    expect(names.pick(['tag59', 'tag58', 'tag57'], { tags: [] })).toEqual(['tag59', 'tag58', 'tag57'])
   })
 
   it('leaves out the tags a highlight has, and allows fifteen new ones at most', async () => {

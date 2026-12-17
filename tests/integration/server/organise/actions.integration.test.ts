@@ -1,9 +1,10 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, vi } from 'vitest'
+import { readerAiTarget } from '~/server/ai-call'
 import { saveEndpoint } from '~/server/ai-endpoint/store'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
-import { handleOrganise, organisePage } from '~/server/organise/actions'
-import { organiseSettled } from '~/server/organise/run'
+import { handleOrganise, organisePage, organiseProgress } from '~/server/organise/actions'
+import { answersKey, organiseSettled } from '~/server/organise/run'
 import type { SessionUser } from '~/server/sessions'
 import { createShelf, listShelves } from '~/server/shelves/store'
 import { setAiModel } from '~/server/users'
@@ -13,7 +14,7 @@ import { MAX_SHELF_BOOKS_PER_USER, MAX_SHELVES_PER_USER, shelfNameKey } from '~/
 import type { SmartRules } from '~/shared/shelves/smart-rules'
 import { type CompatibleStub, startCompatibleStub } from '../../../stubs/compatible-stub'
 import { readyEbook } from '../../../support/server/audiobooks'
-import { it, raw } from '../../../support/server/db-test'
+import { it, lockWaited, raw } from '../../../support/server/db-test'
 import { signedInReader } from '../../../support/server/users'
 import { queuedEvents, webhookFor } from '../../../support/server/webhooks'
 
@@ -45,15 +46,22 @@ async function reader(model: string | null = 'stub-llama') {
     await saveEndpoint(db(), user.id, { baseUrl: stub.base, model, contextTokens: 32_000 })
     await setAiModel(db(), user.id, 'compatible')
   }
+  readers.set(cookie, user.id)
   return { userId: user.id, cookie, session: { userId: user.id } as SessionUser }
 }
 
+const readers = new Map<string, number>()
+const shownBy = async (cookie: string | null) => answersKey(await readerAiTarget(db(), readers.get(cookie ?? '') ?? 0))
+
+/** Posts a form as the page the reader sees sends it: with the model it names, unless `fields` say otherwise. */
 const post = async (cookie: string | null, fields: [string, string][]) => {
+  const named = fields.some(([name]) => name === 'answers')
+  const key = named ? null : await shownBy(cookie)
   const answer = await handleOrganise(
     new Request(`${config.appOrigin}/account/organise`, {
       method: 'POST',
       headers: { origin: config.appOrigin, ...(cookie ? { cookie } : {}) },
-      body: new URLSearchParams(fields),
+      body: new URLSearchParams(key === null ? fields : [...fields, ['answers', key]]),
     }),
   )
   return [answer.status, answer.headers.get('location')]
@@ -110,7 +118,7 @@ describe('POST /account/organise', () => {
     expect((await organisePage(session)).scopes[0]).toEqual({
       scope: 'books',
       count: 1,
-      plan: { items: 1, requests: 1, tokens: 1_200 },
+      plan: { items: 1, requests: 1, tokens: expect.any(Number) },
     })
     expect(stub.seen).toHaveLength(from)
     expect(
@@ -176,6 +184,29 @@ describe('POST /account/organise', () => {
         ['scope', 'books'],
       ]),
     ).toEqual(landing('error=no_key'))
+  })
+
+  it('sends nothing when the model changed since the page named one, and the next page names the new one', async () => {
+    const { userId, cookie, session } = await reader()
+    await readyEbook(raw, userId)
+    const key = (await organisePage(session)).answers?.key ?? ''
+    await saveEndpoint(db(), userId, { baseUrl: stub.base, model: 'another', contextTokens: 32_000 })
+    const from = stub.seen.length
+    const start: [string, string][] = [
+      ['intent', 'start'],
+      ['scope', 'books'],
+    ]
+    expect(await post(cookie, [...start, ['answers', key]])).toEqual(landing('error=model_changed'))
+    expect(await post(cookie, [...start, ['answers', '']])).toEqual(landing('error=model_changed'))
+    expect(
+      await post(cookie, [
+        ['intent', 'continue'],
+        ['answers', key],
+      ]),
+    ).toEqual(landing('error=nothing'))
+    await organiseSettled()
+    expect(stub.seen).toHaveLength(from)
+    expect(await post(cookie, start)).toEqual(landing('status=started'))
   })
 
   it('continues what waits, and stops it', async () => {
@@ -248,6 +279,8 @@ describe('POST /account/organise', () => {
       ['settled', []],
     ])
     expect(await post(cookie, chosen('highlight', 'irony', [a]))).toEqual(landing('status=tagged&count=1'))
+    await raw`update organise_items set state = 'proposed', names = '{irony}' where id = ${b}`
+    expect(await post(cookie, chosen('highlight', 'irony', [b]))).toEqual(landing('error=full-tags'))
   })
 
   it('dismisses the ticked suggestions of one name, and files nothing', async () => {
@@ -313,6 +346,17 @@ describe('POST /account/organise', () => {
     expect(await organisePage(session)).toMatchObject({ settled: 0, clearable: false, scopes: [{ count: 2 }, {}, {}] })
   })
 
+  it('forgets the run too when cleared with nothing left to go on with, and not while one waits', async () => {
+    const { userId, cookie } = await reader()
+    const waiting = await item(userId, { book: await readyEbook(raw, userId) }, [], 'waiting')
+    await raw`insert into organise_runs (user_id, answers, total) values (${userId}, 'compatible x at y', 1)`
+    await post(cookie, [['intent', 'clear']])
+    expect(await raw`select 1 from organise_runs`).toHaveLength(1)
+    await raw`update organise_items set state = 'settled' where id = ${waiting}`
+    await post(cookie, [['intent', 'clear']])
+    expect(await raw`select 1 from organise_runs`).toHaveLength(0)
+  })
+
   it('sends a signed-out reader to sign in, refuses an unknown form, and says when something broke', async () => {
     expect(await post(null, [['intent', 'clear']])).toEqual([303, '/login?next=%2Faccount%2Forganise'])
     const { userId, cookie } = await reader()
@@ -333,7 +377,40 @@ describe('POST /account/organise', () => {
   })
 })
 
+describe('organiseProgress', () => {
+  it('says how the run stands and how many suggestions wait, for a page that asks again', async () => {
+    const { userId, session } = await reader()
+    expect(await organiseProgress(session)).toEqual({ run: { state: 'idle' }, proposed: 0 })
+    await item(userId, { book: await readyEbook(raw, userId) }, ['Trade'])
+    await item(userId, { book: await readyEbook(raw, userId) }, [], 'waiting')
+    await raw`
+      insert into organise_runs (user_id, run_id, leased_until, answers, total, done)
+      values (${userId}, gen_random_uuid(), now() + interval '1 minute', 'compatible x at y', 2, 1)`
+    expect(await organiseProgress(session)).toMatchObject({ run: { state: 'running', done: 1, total: 2 }, proposed: 1 })
+  })
+})
+
 describe('organisePage', () => {
+  it('never says a run waits for the reader when it ended while the page was read', async () => {
+    const { userId, session } = await reader()
+    const waiting = await item(userId, { book: await readyEbook(raw, userId) }, [], 'waiting')
+    await raw`
+      insert into organise_runs (user_id, run_id, leased_until, answers, total)
+      values (${userId}, gen_random_uuid(), now() + interval '1 minute', 'compatible x at y', 1)`
+    const reading = await db().begin(async (tx) => {
+      /** Held, so the page waits for the untagged highlights while the run ends. */
+      await tx`lock table highlights in access exclusive mode`
+      const page = organisePage(session)
+      await lockWaited()
+      await raw`update organise_items set state = 'proposed', names = '{Trade}' where id = ${waiting}`
+      await raw`update organise_runs set run_id = null, leased_until = null, done = 1`
+      return { page }
+    })
+    /** Still going on, as it was when the page began: it asks again, and then sees the end. */
+    expect((await reading.page).run).toMatchObject({ state: 'running' })
+    expect(await organisePage(session)).toMatchObject({ run: { state: 'idle' }, groups: [{ name: 'Trade' }] })
+  })
+
   it('groups the suggestions by shelf and by tag, most items first, and marks the new ones', async () => {
     const { userId, session } = await reader()
     await shelf(userId, 'History')
@@ -380,7 +457,12 @@ describe('organisePage', () => {
   it('names the book it was opened for, when it is the reader’s, and says when it has nothing to suggest', async () => {
     const { userId, session } = await reader()
     const id = await readyEbook(raw, userId, { title: 'Tea' })
-    const book = { id, title: 'Tea', href: privateBookHref(id), plan: { items: 1, requests: 1, tokens: 1_200 } }
+    const book = {
+      id,
+      title: 'Tea',
+      href: privateBookHref(id),
+      plan: { items: 1, requests: 1, tokens: expect.any(Number) },
+    }
     expect((await organisePage(session, id)).book).toEqual({ ...book, settled: false })
     await item(userId, { book: id }, [])
     expect((await organisePage(session, id)).book).toEqual({ ...book, settled: true })
@@ -402,7 +484,11 @@ describe('organisePage', () => {
       full: false,
     })
     const { session: other } = await reader()
-    expect((await organisePage(other)).answers).toEqual({ provider: 'compatible', model: 'stub-llama' })
+    expect((await organisePage(other)).answers).toEqual({
+      provider: 'compatible',
+      model: 'stub-llama',
+      key: expect.stringMatching(/^[\w-]{16}$/),
+    })
   })
 
   it('plans nothing more once 500 suggestions wait', async () => {

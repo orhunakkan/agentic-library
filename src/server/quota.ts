@@ -200,6 +200,13 @@ export function takeMany(
 }
 
 /**
+ * When the user may next spend `kind`, or null when they may now: to skip the work before a `take` that would be
+ * refused. It holds nothing, so only `take` decides.
+ */
+export const quotaRetryAt = (db: Db, userId: number, kind: EventTakeKind): Promise<Date | null> =>
+  eventRetryAt(db, userId, kind, new Date())
+
+/**
  * When the user may next spend `kind`, without taking a unit. For the kinds whose callers record the unit themselves,
  * as an import does when it finishes: the caller must already hold the user row's lock in `tx`.
  */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AiTarget } from '~/server/ai-call'
 import { BOOK_CHARS, HIGHLIGHT_CHARS } from '~/server/organise/digest'
-import { namesText, organiseMessage, PROMPTS } from '~/server/organise/prompt'
+import { namesText, organiseMessage, PROMPTS, requestOverhead } from '~/server/organise/prompt'
 import { batchSize, itemChars, pressPlan } from '~/server/organise/run'
 
 const claude: AiTarget = { provider: 'anthropic', model: 'claude-haiku-5-5' }
@@ -52,14 +52,23 @@ describe('batchSize', () => {
 describe('pressPlan', () => {
   const plan = { target: claude, namesLength: 0, waiting: 1_000, room: 500 }
 
-  it('takes at most 100 books or 250 highlights, in ten requests, and counts their characters as tokens', () => {
-    expect(pressPlan({ ...plan, kind: 'book' })).toEqual({ items: 100, requests: 10, tokens: 120_000 })
-    expect(pressPlan({ ...plan, kind: 'highlight' })).toEqual({ items: 250, requests: 10, tokens: 100_000 })
+  it('takes at most 100 books or 250 highlights, in ten requests', () => {
+    expect(pressPlan({ ...plan, kind: 'book' })).toMatchObject({ items: 100, requests: 10 })
+    expect(pressPlan({ ...plan, kind: 'highlight' })).toMatchObject({ items: 250, requests: 10 })
+  })
+
+  it('counts as tokens the items at their longest, and the prompt, the schema and the names of each request', () => {
+    const names = namesText(NAMES).length
+    const { tokens } = pressPlan({ ...plan, kind: 'book', namesLength: names })
+    expect(tokens).toBe(Math.ceil((100 * BOOK_CHARS + 10 * (requestOverhead('book') + names)) / 2.5))
+    const one = pressPlan({ ...plan, kind: 'highlight', waiting: 1, namesLength: 0 })
+    const least = PROMPTS.highlight.length + organiseMessage('highlight', [], ['x'.repeat(HIGHLIGHT_CHARS)]).length
+    expect(one.tokens).toBeGreaterThanOrEqual(least / 2.5)
   })
 
   it('takes what there is, and what there is room for', () => {
-    expect(pressPlan({ ...plan, kind: 'book', waiting: 11 })).toEqual({ items: 11, requests: 2, tokens: 13_200 })
-    expect(pressPlan({ ...plan, kind: 'book', room: 5 })).toEqual({ items: 5, requests: 1, tokens: 6_000 })
+    expect(pressPlan({ ...plan, kind: 'book', waiting: 11 })).toMatchObject({ items: 11, requests: 2 })
+    expect(pressPlan({ ...plan, kind: 'book', room: 5 })).toMatchObject({ items: 5, requests: 1 })
     expect(pressPlan({ ...plan, kind: 'book', room: -1 })).toEqual({ items: 0, requests: 0, tokens: 0 })
   })
 

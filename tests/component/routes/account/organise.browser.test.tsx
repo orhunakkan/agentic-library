@@ -1,5 +1,5 @@
 import '~/client/styles/app.css'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { ASK_EVERY_MS } from '~/client/features/organise/OrganisePage'
 import { Route } from '~/routes/account/organise'
@@ -8,6 +8,7 @@ import {
   ORGANISE_ERRORS,
   type OrganisePageView,
   type OrganiseProblem,
+  type OrganiseProgress,
   type OrganiseRunView,
   type SuggestionGroup,
 } from '~/shared/organise/contract'
@@ -17,19 +18,22 @@ import { mountRoute, type TestRouteContext } from '../../../support/client/route
 
 const server = vi.hoisted(() => ({
   getOrganisePage: vi.fn<(input: { data: { book?: string } }) => Promise<OrganisePageView>>(),
+  getOrganiseProgress: vi.fn<() => Promise<OrganiseProgress>>(),
 }))
 vi.mock('~/server/account-functions', () => server)
 /** The route file also serves the page's POST; that handler is server code, which never runs in the browser. */
 vi.mock('~/server/organise/actions', () => ({ handleOrganise: vi.fn() }))
 
 const BOOK = '6f1c0000-0000-4000-8000-000000000001'
-const CLAUDE = { provider: 'anthropic', model: 'claude-haiku-5-5' } as const
+const KEY = 'a-key-for-claude'
+const CLAUDE = { provider: 'anthropic', model: 'claude-haiku-5-5', key: KEY } as const
 const PLAN = { items: 100, requests: 10, tokens: 120_000 }
 const NOTHING = { items: 0, requests: 0, tokens: 0 }
 
 const data = (over: Partial<OrganisePageView> = {}): OrganisePageView => ({
   answers: CLAUDE,
   run: { state: 'idle' },
+  proposed: 0,
   scopes: [
     { scope: 'books', count: 120, plan: PLAN },
     { scope: 'articles', count: 0, plan: NOTHING },
@@ -109,6 +113,7 @@ const group = (key: string) => keyed('organise-group', key)
 
 beforeEach(() => {
   server.getOrganisePage.mockReset()
+  server.getOrganiseProgress.mockReset()
 })
 
 describe('/account/organise', () => {
@@ -128,10 +133,10 @@ describe('/account/organise', () => {
     const books = scope('books')
     await expect
       .element(books.getByTestId('organise-count'))
-      .toHaveTextContent('120 books and audiobooks are on no shelf.')
+      .toHaveTextContent('120 books and audiobooks on no shelf that your model hasn’t looked at.')
     await expect
       .element(books.getByTestId('organise-estimate'))
-      .toHaveTextContent('At most about 10 requests and 120,000 tokens.')
+      .toHaveTextContent('At most about 10 requests and 120,000 tokens sent, with the answers on top.')
     await expect
       .element(books.getByTestId('organise-newest'))
       .toHaveTextContent('Start takes the newest 100. Press it again later for more.')
@@ -145,6 +150,7 @@ describe('/account/organise', () => {
       post: POST,
       fields: [
         ['intent', 'start'],
+        ['answers', KEY],
         ['scope', 'books'],
       ],
     })
@@ -152,14 +158,14 @@ describe('/account/organise', () => {
     expect(scope('articles').getByTestId('organise-estimate').elements()).toEqual([])
     await expect
       .element(scope('highlights').getByTestId('organise-estimate'))
-      .toHaveTextContent('At most about 1 request and 400 tokens.')
+      .toHaveTextContent('At most about 1 request and 400 tokens sent, with the answers on top.')
     expect(page.getByTestId('organise-run').elements()).toEqual([])
     expect(page.getByTestId('organise-clear').elements()).toEqual([])
     await expectNoAxeViolations()
   })
 
-  it('names the reader’s own endpoint, and with no model leads to API keys and starts nothing', async () => {
-    await open({ answers: { provider: 'compatible', model: 'llama-4' } })
+  it('names the reader’s own endpoint', async () => {
+    await open({ answers: { provider: 'compatible', model: 'llama-4', key: KEY } })
     await expect
       .element(scope('books').getByTestId('organise-answers'))
       .toHaveTextContent('It goes to your own endpoint, for your Ask model, llama-4.')
@@ -187,10 +193,12 @@ describe('/account/organise', () => {
       .toHaveTextContent('No shelf to suggest for this book.')
     expect(posted(page.getByTestId('organise-start-book').element()).fields).toEqual([
       ['intent', 'start'],
+      ['answers', KEY],
       ['book', BOOK],
     ])
     expect(posted(scope('books').getByTestId('organise-start').element()).fields).toEqual([
       ['intent', 'start'],
+      ['answers', KEY],
       ['book', BOOK],
       ['scope', 'books'],
     ])
@@ -238,7 +246,7 @@ describe('/account/organise', () => {
 
   it('says how far a run got, offers Stop, and starts no other', async () => {
     await open({ run: run() })
-    await expect.element(page.getByRole('status')).toHaveTextContent('Looked at 40 of 100')
+    await expect.element(page.getByTestId('organise-progress')).toHaveTextContent('Looked at 40 of 100')
     expect(posted(page.getByTestId('organise-stop').element()).fields).toEqual([['intent', 'stop']])
     expect(page.getByTestId('organise-continue').elements()).toEqual([])
     /** The link is for a reader with no JavaScript, who has nothing to refresh the page for them. */
@@ -256,7 +264,10 @@ describe('/account/organise', () => {
   ])('says why a run waits, with Continue and Stop: %s', async (_name, over, why) => {
     await open({ run: run({ state: 'paused', ...over }) })
     await expect.element(page.getByTestId('organise-why')).toMatchTextContent(why)
-    expect(posted(page.getByTestId('organise-continue').element()).fields).toEqual([['intent', 'continue']])
+    expect(posted(page.getByTestId('organise-continue').element()).fields).toEqual([
+      ['intent', 'continue'],
+      ['answers', KEY],
+    ])
     await expect.element(page.getByTestId('organise-stop')).toBeVisible()
     await expectNoAxeViolations()
   })
@@ -266,12 +277,19 @@ describe('/account/organise', () => {
     await expect
       .element(page.getByTestId('organise-failed'))
       .toHaveTextContent('Your model’s answers about 10 of them couldn’t be read. Continue tries them again.')
-    await expect.element(page.getByTestId('organise-why')).toHaveTextContent('')
+    expect(page.getByTestId('organise-why').elements()).toEqual([])
   })
 
-  it('says what a form came to, and that a run began only while it goes on', async () => {
+  it('says what a form came to', async () => {
     await open({}, { query: '?status=shelved&count=2' })
     await expect.element(page.getByTestId('organise-notice')).toHaveTextContent('2 added to the shelf.')
+  })
+
+  it('says that a run began while it goes on', async () => {
+    await open({ run: run() }, { query: '?status=started' })
+    await expect
+      .element(page.getByTestId('organise-notice'))
+      .toHaveTextContent('Started. What your model suggests shows here as it comes. You can leave this page meanwhile.')
   })
 
   it('says nothing of a start whose run is over', async () => {
@@ -293,54 +311,110 @@ describe('/account/organise', () => {
 })
 
 describe('while a run goes on', () => {
-  it('asks again every few seconds, keeping the ticks, the focus and the order, until it is over', async () => {
+  /** Lets one round of asking go by, its timer faked and its answers real. */
+  const tick = () => vi.advanceTimersByTimeAsync(ASK_EVERY_MS)
+  const progress = (over: Partial<Going>, proposed: number) => ({ run: run(over), proposed })
+  const keys = () =>
+    page
+      .getByTestId('organise-group')
+      .elements()
+      .map((element) => element.getAttribute('data-key'))
+
+  beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
-    try {
-      await open({ run: run(), groups: [HISTORY] })
-      const ships = group('book History').getByRole('checkbox', { name: /Ships/ })
-      ships.element().focus()
-      await userEvent.keyboard(' ')
-      await expect.element(ships).not.toBeChecked()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
 
-      const more: SuggestionGroup = { ...TRADE, items: [item('x', 'Sails'), item('y', 'Ropes'), item('z', 'Masts')] }
-      const grown = { ...HISTORY, items: [...HISTORY.items, item('e', 'Silk')] }
-      server.getOrganisePage.mockResolvedValue(data({ run: run({ done: 50 }), groups: [more, grown] }))
-      await vi.advanceTimersByTimeAsync(ASK_EVERY_MS)
-      await expect.element(page.getByRole('status')).toHaveTextContent('Looked at 50 of 100')
-      const shown = page.getByTestId('organise-group').elements()
-      expect(shown.map((element) => element.getAttribute('data-key'))).toEqual(['book History', 'book Trade'])
-      await expect.element(ships).not.toBeChecked()
-      await expect.element(ships).toHaveFocus()
-      await expect.element(group('book History').getByRole('checkbox', { name: /Silk/ })).toBeChecked()
+  it('asks only how far it got, and holds new suggestions until the reader asks for them, keeping the ticks', async () => {
+    await open({ run: run(), proposed: 2, groups: [HISTORY] })
+    const ships = group('book History').getByRole('checkbox', { name: /Ships/ })
+    await userEvent.click(ships)
+    ships.element().focus()
 
-      /** One that doesn't come leaves the page as it was. */
-      server.getOrganisePage.mockRejectedValueOnce(new Error('offline'))
-      await vi.advanceTimersByTimeAsync(ASK_EVERY_MS)
-      await expect.element(page.getByRole('status')).toHaveTextContent('Looked at 50 of 100')
+    const more: SuggestionGroup = { ...TRADE, items: [item('x', 'Sails'), item('y', 'Ropes'), item('z', 'Masts')] }
+    const grown = { ...HISTORY, items: [...HISTORY.items, item('e', 'Silk')] }
+    const later = data({ run: run({ done: 50 }), proposed: 6, groups: [more, grown] })
+    server.getOrganisePage.mockResolvedValue(later)
+    server.getOrganiseProgress.mockResolvedValue(progress({ done: 50 }, 6))
+    const pages = server.getOrganisePage.mock.calls.length
+    await tick()
+    await expect.element(page.getByTestId('organise-progress')).toHaveTextContent('Looked at 50 of 100')
+    await expect.element(page.getByTestId('organise-more')).toHaveTextContent('New suggestions have come in.')
+    expect(keys()).toEqual(['book History'])
+    expect(page.getByRole('checkbox', { name: /Silk/ }).elements()).toEqual([])
+    expect(server.getOrganisePage.mock.calls).toHaveLength(pages)
+    await expect.element(ships).not.toBeChecked()
+    await expect.element(ships).toHaveFocus()
+    await expectNoAxeViolations()
 
-      server.getOrganisePage.mockResolvedValue(data({ groups: [more, grown] }))
-      await vi.advanceTimersByTimeAsync(ASK_EVERY_MS)
-      await expect.element(page.getByRole('status')).toHaveTextContent('Finished. Nothing more is sent.')
-      await expect.element(scope('books').getByTestId('organise-start')).toBeEnabled()
-      const asked = server.getOrganisePage.mock.calls.length
-      await vi.advanceTimersByTimeAsync(3 * ASK_EVERY_MS)
-      expect(server.getOrganisePage.mock.calls).toHaveLength(asked)
-    } finally {
-      vi.useRealTimers()
-    }
+    await userEvent.click(page.getByRole('button', { name: 'Show them' }))
+    await expect.element(page.getByRole('checkbox', { name: /Silk/ })).toBeChecked()
+    expect(keys()).toEqual(['book Trade', 'book History'])
+    await expect.element(ships).not.toBeChecked()
+    await expect.element(page.getByTestId('organise-more')).toHaveTextContent('')
+    await expect.element(page.getByTestId('organise-suggestions')).toHaveFocus()
+  })
+
+  it('shows the first suggestions by itself, as there is nothing to disturb yet', async () => {
+    await open({ run: run({ done: 0 }) })
+    server.getOrganisePage.mockResolvedValue(data({ run: run(), proposed: 2, groups: [HISTORY] }))
+    server.getOrganiseProgress.mockResolvedValue(progress({}, 2))
+    await tick()
+    await expect.element(group('book History')).toBeVisible()
+    await expect.element(page.getByTestId('organise-more')).toHaveTextContent('')
+  })
+
+  it('says when it is over, lets another start, and asks no more', async () => {
+    await open({ run: run(), proposed: 2, groups: [HISTORY] })
+    server.getOrganisePage.mockResolvedValue(data({ proposed: 2, groups: [HISTORY] }))
+    server.getOrganiseProgress.mockResolvedValue({ run: { state: 'idle' }, proposed: 2 })
+    await tick()
+    await expect.element(page.getByTestId('organise-progress')).toHaveTextContent('Finished. Nothing more is sent.')
+    await expect.element(scope('books').getByTestId('organise-start')).toBeEnabled()
+    const asked = server.getOrganiseProgress.mock.calls.length
+    await tick()
+    await tick()
+    expect(server.getOrganiseProgress.mock.calls).toHaveLength(asked)
+  })
+
+  it('leaves the page as it was when an answer doesn’t come, and asks again', async () => {
+    await open({ run: run(), proposed: 2, groups: [HISTORY] })
+    server.getOrganiseProgress.mockRejectedValueOnce(new Error('offline'))
+    await tick()
+    await expect.element(page.getByTestId('organise-progress')).toHaveTextContent('Looked at 40 of 100')
+    server.getOrganiseProgress.mockResolvedValue(progress({ done: 60 }, 2))
+    await tick()
+    await expect.element(page.getByTestId('organise-progress')).toHaveTextContent('Looked at 60 of 100')
+  })
+
+  it('asks nothing while an answer is on its way, so a slow one never comes after a newer', async () => {
+    await open({ run: run() })
+    let answer = (_progress: OrganiseProgress) => {}
+    server.getOrganiseProgress.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve
+      }),
+    )
+    await tick()
+    await tick()
+    expect(server.getOrganiseProgress).toHaveBeenCalledOnce()
+    answer(progress({ done: 70 }, 0))
+    await expect.element(page.getByTestId('organise-progress')).toHaveTextContent('Looked at 70 of 100')
+    server.getOrganiseProgress.mockResolvedValue(progress({ done: 80 }, 0))
+    await tick()
+    await expect.element(page.getByTestId('organise-progress')).toHaveTextContent('Looked at 80 of 100')
   })
 
   it('asks nothing while the page is out of view', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
     try {
       await open({ run: run() })
-      const asked = server.getOrganisePage.mock.calls.length
-      await vi.advanceTimersByTimeAsync(2 * ASK_EVERY_MS)
-      expect(server.getOrganisePage.mock.calls).toHaveLength(asked)
+      await tick()
+      expect(server.getOrganiseProgress).not.toHaveBeenCalled()
     } finally {
       visibility.mockRestore()
-      vi.useRealTimers()
     }
   })
 })

@@ -83,7 +83,7 @@ import { mcpResource } from './oauth/token.ts'
 import { identitiesOf } from './oidc/store.ts'
 import { signInSso, ssoView } from './oidc/view.ts'
 import { listOpdsKeys } from './opds/keys.ts'
-import { organisePage } from './organise/actions.ts'
+import { organisePage, organiseProgress } from './organise/actions.ts'
 import { listPasskeys } from './passkeys/store.ts'
 import { toPasskeyView } from './passkeys/view.ts'
 import { getRating, ratingsByBook } from './ratings/store.ts'
@@ -615,7 +615,7 @@ export const getSpeechReplacements = createServerFn({ method: 'GET' }).handler(a
   return replacements
 })
 
-/** The Organise page, for one of the reader's books when it is opened for one. Asked again while a run goes on. */
+/** The Organise page, for one of the reader's books when it is opened for one. */
 export const getOrganisePage = createServerFn({ method: 'GET' })
   .validator((data: { book?: string }) => ({
     book: data?.book !== undefined && isUuid(data.book) ? data.book : undefined,
@@ -624,6 +624,12 @@ export const getOrganisePage = createServerFn({ method: 'GET' })
     const { session } = await requireSession('/account/organise')
     return organisePage(session, data.book)
   })
+
+/** How far the reader's Organise run got, which the page asks every few seconds while one goes on. */
+export const getOrganiseProgress = createServerFn({ method: 'GET' }).handler(async () => {
+  const { session } = await requireSession('/account/organise')
+  return organiseProgress(session)
+})
 
 export const getWebhooksPage = createServerFn({ method: 'GET' }).handler(async () => {
   const { session } = await requireSession('/account/webhooks')

@@ -124,7 +124,7 @@ msgstr ""
 
 #. placeholder {0}: plan.requests
 #: src/client/features/organise/OrganisePage.tsx
-msgid "{0, plural, one {At most about {requests} request and {tokens} tokens.} other {At most about {requests} requests and {tokens} tokens.}}"
+msgid "{0, plural, one {At most about {requests} request and {tokens} tokens sent, with the answers on top.} other {At most about {requests} requests and {tokens} tokens sent, with the answers on top.}}"
 msgstr ""
 
 #. placeholder {0}: packages.length
@@ -316,19 +316,19 @@ msgid "{count, plural, one {{shown} added to the shelf.} other {{shown} added to
 msgstr ""
 
 #: src/client/features/organise/organise-text.ts
-msgid "{count, plural, one {{shown} article is on no shelf.} other {{shown} articles are on no shelf.}}"
+msgid "{count, plural, one {{shown} article on no shelf that your model hasn’t looked at.} other {{shown} articles on no shelf that your model hasn’t looked at.}}"
 msgstr ""
 
 #: src/client/features/organise/organise-text.ts
-msgid "{count, plural, one {{shown} book or audiobook is on no shelf.} other {{shown} books and audiobooks are on no shelf.}}"
-msgstr ""
-
-#: src/client/features/organise/organise-text.ts
-msgid "{count, plural, one {{shown} highlight has no tag.} other {{shown} highlights have no tag.}}"
+msgid "{count, plural, one {{shown} book or audiobook on no shelf that your model hasn’t looked at.} other {{shown} books and audiobooks on no shelf that your model hasn’t looked at.}}"
 msgstr ""
 
 #: src/client/features/organise/organise-text.ts
 msgid "{count, plural, one {{shown} highlight tagged.} other {{shown} highlights tagged.}}"
+msgstr ""
+
+#: src/client/features/organise/organise-text.ts
+msgid "{count, plural, one {{shown} highlight with no tag that your model hasn’t looked at.} other {{shown} highlights with no tag that your model hasn’t looked at.}}"
 msgstr ""
 
 #: src/client/features/organise/organise-text.ts
@@ -6993,6 +6993,10 @@ msgstr ""
 msgid "New smart shelf"
 msgstr ""
 
+#: src/client/features/organise/OrganisePage.tsx
+msgid "New suggestions have come in."
+msgstr ""
+
 #: src/client/features/account/sign-in-text.ts
 msgid "New to Folio?"
 msgstr ""
@@ -7460,7 +7464,7 @@ msgid "Nothing is put on a shelf until you press it."
 msgstr ""
 
 #: src/client/features/organise/organise-text.ts
-msgid "Nothing left to sort."
+msgid "Nothing new to look at."
 msgstr ""
 
 #: src/client/features/feeds/feed-messages.ts
@@ -7480,7 +7484,7 @@ msgid "Nothing read in {year}."
 msgstr ""
 
 #: src/client/features/organise/organise-text.ts
-msgid "Nothing to add: they’re on that shelf already."
+msgid "Nothing to add: they’re on that shelf already, or were deleted."
 msgstr ""
 
 #: src/client/features/player/HighlightSentenceButton.tsx
@@ -7505,6 +7509,10 @@ msgstr ""
 
 #: src/client/features/connected-apps/ConsentPage.tsx
 msgid "Nothing was connected"
+msgstr ""
+
+#: src/client/features/organise/organise-text.ts
+msgid "Nothing was tagged: a highlight can have ten tags, and those have ten already."
 msgstr ""
 
 #: src/client/features/organise/organise-text.ts
@@ -9759,7 +9767,7 @@ msgid "Sent for each: its title, author, language, description, chapter titles a
 msgstr ""
 
 #: src/client/features/organise/organise-text.ts
-msgid "Sent for each: the passage, your note on it, and the book’s title and author, with the tags you use."
+msgid "Sent for each: the passage, your note on it, and the book’s title and author, with the tags you use most."
 msgstr ""
 
 #: src/routes/account/api-keys.tsx
@@ -9890,6 +9898,10 @@ msgstr ""
 
 #: src/client/features/github-repos/RepoViewer.tsx
 msgid "Show pictures from other sites"
+msgstr ""
+
+#: src/client/features/organise/OrganisePage.tsx
+msgid "Show them"
 msgstr ""
 
 #: src/client/features/notes/NotesPage.tsx
@@ -12952,7 +12964,7 @@ msgid "When you look up a book’s details or a word, Folio’s server asks Open
 msgstr ""
 
 #: src/routes/privacy.tsx
-msgid "When you press Start on the Organise page, up to 100 of your books or articles on no shelf, or 250 of your highlights with no tag, go to that provider in the same way, on your own key, in short extracts. For a book: its title, author, language, description, chapter titles and the first lines of its text (an audiobook’s text isn’t sent, as it has none). For an article: its title, site and language, with its summary if it has one, or else its description and the first lines of its text. For a highlight: the passage, your note on it, and the book’s title and author. The names of your shelves, or the tags you use, go with them. From a book’s own page, only that book goes. Nothing is sent until you press Start, or Continue on a run that stopped. Folio keeps the shelves and tags that come back, or that there were none, with the model’s name and how far the run got, for 30 days at most, or until you press Clear there or delete the book, the highlight or your account. Nothing goes on a shelf or gets a tag until you accept it."
+msgid "When you press Start on the Organise page, up to 100 of your books or articles on no shelf, or 250 of your highlights with no tag, go to that provider in the same way, on your own key, in short extracts. For a book: its title, author, language, description, chapter titles and the first lines of its text (an audiobook’s text isn’t sent, as it has none). For an article: its title, site and language, with its summary if it has one, or else its description and the first lines of its text. For a highlight: the passage, your note on it, and the book’s title and author. The names of your shelves, or the tags you use most, go with them. From a book’s own page, only that book goes. Nothing is sent until you press Start, or Continue on a run that stopped. Folio keeps the shelves and tags that come back, or that there were none, with the model’s name, your endpoint’s address if you use one, and how far the run got, for 30 days at most, or until you press Clear there or delete the book, the highlight or your account. Your activity log keeps that a request was made, with the model’s name, for a year. Nothing goes on a shelf or gets a tag until you accept it."
 msgstr ""
 
 #: src/routes/privacy.tsx
@@ -13821,6 +13833,10 @@ msgstr ""
 
 #: src/client/features/organise/organise-text.ts
 msgid "Your API key was refused. Check it on API keys, then continue."
+msgstr ""
+
+#: src/client/features/organise/organise-text.ts
+msgid "Your Ask model or endpoint changed since you opened this page, so nothing was sent. The page names the new one now: press again to use it."
 msgstr ""
 
 #: src/client/features/organise/organise-text.ts

@@ -58,7 +58,7 @@ export const USER_TABLES: Record<string, string | null> = {
   notes: 'notes',
   note_links: 'notes',
   organise_items: 'organiseSuggestions',
-  /** How far the last run got, for as long as its items are kept: not exported. */
+  /** How far the last run got, and the model and address it named, which the account and endpoint carry: not exported. */
   organise_runs: null,
   speech_usage: 'speechUsage',
   speech_replacements: 'speechReplacements',

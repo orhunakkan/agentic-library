@@ -26,6 +26,7 @@ export const FULL_MESSAGE = msg`${mostWaiting} suggestions are waiting for you, 
 
 const ERROR_MESSAGES: Record<OrganiseError, MessageDescriptor> = {
   no_key: NO_KEY,
+  model_changed: msg`Your Ask model or endpoint changed since you opened this page, so nothing was sent. The page names the new one now: press again to use it.`,
   busy: msg`There is already a run to finish. Let it go on, or stop it, before you start another.`,
   nothing: msg`There was nothing to go through. The page is up to date now.`,
   review: FULL_MESSAGE,
@@ -35,6 +36,7 @@ const ERROR_MESSAGES: Record<OrganiseError, MessageDescriptor> = {
   'smart-shelf': msg`That shelf is smart now, so it fills itself by its rules. The suggestions for it are gone.`,
   'limit-shelves': msg`You have ${mostShelves} shelves, the most there can be. Delete one, then add these.`,
   'limit-books': msg`Those don’t fit: your shelves can hold ${mostBooks} books in all. Take some off, or tick fewer.`,
+  'full-tags': msg`Nothing was tagged: a highlight can have ten tags, and those have ten already.`,
   invalid: INVALID_MESSAGE,
   unavailable: FAILED_MESSAGE,
 }
@@ -51,7 +53,7 @@ export function noticeText(notice: OrganiseNotice, count: number, locale: string
       return msg`Stopped. Nothing more is sent, and what was suggested already is kept.`
     case 'shelved':
       return count === 0
-        ? msg`Nothing to add: they’re on that shelf already.`
+        ? msg`Nothing to add: they’re on that shelf already, or were deleted.`
         : msg`${plural(count, { one: `${shown} added to the shelf.`, other: `${shown} added to the shelf.` })}`
     case 'tagged':
       return count === 0
@@ -87,20 +89,20 @@ export const SCOPE_TITLES: Record<OrganiseScope, MessageDescriptor> = {
   highlights: msg`Highlights`,
 }
 
-/** How many of a scope aren't sorted. */
+/** How many of a scope aren't sorted and weren't asked about, as those asked about are left out until they're cleared. */
 export function unsortedText(scope: OrganiseScope, count: number, locale: string): MessageDescriptor {
   const shown = formatCount(locale, count)
-  if (count === 0) return msg`Nothing left to sort.`
+  if (count === 0) return msg`Nothing new to look at.`
   if (scope === 'books')
-    return msg`${plural(count, { one: `${shown} book or audiobook is on no shelf.`, other: `${shown} books and audiobooks are on no shelf.` })}`
+    return msg`${plural(count, { one: `${shown} book or audiobook on no shelf that your model hasn’t looked at.`, other: `${shown} books and audiobooks on no shelf that your model hasn’t looked at.` })}`
   if (scope === 'articles')
-    return msg`${plural(count, { one: `${shown} article is on no shelf.`, other: `${shown} articles are on no shelf.` })}`
-  return msg`${plural(count, { one: `${shown} highlight has no tag.`, other: `${shown} highlights have no tag.` })}`
+    return msg`${plural(count, { one: `${shown} article on no shelf that your model hasn’t looked at.`, other: `${shown} articles on no shelf that your model hasn’t looked at.` })}`
+  return msg`${plural(count, { one: `${shown} highlight with no tag that your model hasn’t looked at.`, other: `${shown} highlights with no tag that your model hasn’t looked at.` })}`
 }
 
 /** What goes to the model for each item of a scope. */
 export const SENT_MESSAGES: Record<OrganiseScope, MessageDescriptor> = {
   books: msg`Sent for each: its title, author, language, description, chapter titles and the first lines of its text, with the names of your shelves. An audiobook has no text to send.`,
   articles: msg`Sent for each, archived ones too: its title, site and language, and its summary if it has one, or else its description and the first lines of its text, with the names of your shelves.`,
-  highlights: msg`Sent for each: the passage, your note on it, and the book’s title and author, with the tags you use.`,
+  highlights: msg`Sent for each: the passage, your note on it, and the book’s title and author, with the tags you use most.`,
 }

@@ -1,5 +1,5 @@
 import '@tanstack/react-start/server-only'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { privateBookSlug } from '../../shared/content/book-slug.ts'
 import {
   BATCH_MAX,
@@ -20,12 +20,20 @@ import { ownsBook } from '../books/book.ts'
 import { refFor } from '../books/ref.ts'
 import { type Db, getDb, type Pool } from '../db.ts'
 import { highlightsToTag, untaggedHighlights } from '../highlights/tagging.ts'
-import { take } from '../quota.ts'
+import { quotaRetryAt, take } from '../quota.ts'
 import { logError } from '../redact.ts'
 import { unshelvedIds } from '../user-books.ts'
 import { BOOK_CHARS, bookDigest, HIGHLIGHT_CHARS, highlightDigest } from './digest.ts'
 import { type Names, namesFor } from './names.ts'
-import { ITEM_FRAME_CHARS, namesText, organiseMessage, PROMPTS, readSuggestions, SUGGESTIONS_SCHEMA } from './prompt.ts'
+import {
+  ITEM_FRAME_CHARS,
+  namesText,
+  organiseMessage,
+  PROMPTS,
+  readSuggestions,
+  requestOverhead,
+  SUGGESTIONS_SCHEMA,
+} from './prompt.ts'
 
 /** The share of an endpoint's context a request may fill, leaving the rest for the answer. */
 const ENDPOINT_SHARE = 0.7
@@ -48,7 +56,7 @@ const BAD_IN_A_ROW = 2
 function roomFor(target: AiTarget, kind: OrganiseKind, namesLength: number): number {
   if (target.provider !== 'compatible') return Number.POSITIVE_INFINITY
   const all = Math.floor(target.endpoint.contextTokens * ENDPOINT_SHARE * CHARS_PER_TOKEN)
-  return all - PROMPTS[kind].length - organiseMessage(kind, [], []).length - namesLength
+  return all - requestOverhead(kind) - namesLength
 }
 
 /** How many items one request asks about: as many at their longest as fit, and at least one. */
@@ -79,11 +87,9 @@ export function pressPlan({
 }): PressPlan {
   const size = batchSize(target, kind, namesLength)
   const items = Math.max(0, Math.min(waiting, room, PRESS_MAX[kind], size * PRESS_REQUESTS))
-  return {
-    items,
-    requests: Math.ceil(items / size),
-    tokens: Math.ceil((items * itemChars(target, kind, namesLength)) / CHARS_PER_TOKEN),
-  }
+  const requests = Math.ceil(items / size)
+  const chars = items * itemChars(target, kind, namesLength) + requests * (requestOverhead(kind) + namesLength)
+  return { items, requests, tokens: Math.ceil(chars / CHARS_PER_TOKEN) }
 }
 
 /** How much of a request the names take. */
@@ -101,7 +107,14 @@ const answersOf = (target: AiTarget): string =>
     ? `compatible ${modelOf(target)} at ${target.endpoint.baseUrl}`
     : `${target.provider} ${modelOf(target)}`
 
-export type StartProblem = 'no_key' | 'busy' | 'nothing' | 'review' | 'missing'
+/**
+ * What stands for the model that answers in the page's forms, so that a press sends only to the one the page named. A
+ * hash, as the address of an endpoint has no place in a page's source. Empty while none answers.
+ */
+export const answersKey = (target: AiTarget | null): string =>
+  target ? createHash('sha256').update(answersOf(target)).digest('base64url').slice(0, 16) : ''
+
+export type StartProblem = 'no_key' | 'model_changed' | 'busy' | 'nothing' | 'review' | 'missing'
 export type Started = { runId: string } | StartProblem
 
 /** The column of an item that holds its book or its highlight. */
@@ -144,17 +157,20 @@ async function chosenItems(
 
 /**
  * Starts a run over a scope's unsorted items, as many as one press takes, or over one of the reader's books, which may
- * be on shelves already. Only the rows are made: `scheduleOrganise` then sends them.
+ * be on shelves already. Only the rows are made: `scheduleOrganise` then sends them. `shown` is the `answersKey` of the
+ * model the reader's page named: with any other by now, nothing starts.
  */
 export function startRun(
   db: Pool,
   userId: number,
   what: { scope: OrganiseScope } | { book: string },
+  shown: string,
 ): Promise<Started> {
   return db.begin(async (tx): Promise<Started> => {
     await tx`select id from users where id = ${userId} for update`
     const target = await readerAiTarget(tx, userId)
     if (!target) return 'no_key'
+    if (answersKey(target) !== shown) return 'model_changed'
     if (await unfinished(tx, userId)) return 'busy'
     const chosen = await chosenItems(tx, userId, target, what)
     if (typeof chosen === 'string') return chosen
@@ -180,11 +196,11 @@ export function startRun(
 }
 
 /**
- * Goes on with a run that stopped for a reason or whose process died, with the model as it is now. What the model
- * couldn't sort is tried again.
+ * Goes on with a run that stopped for a reason or whose process died, with the model as it is now, which has to be the
+ * one the reader's page named, as for `startRun`. What the model couldn't sort is tried again.
  */
-export function continueRun(db: Pool, userId: number): Promise<{ runId: string } | 'no_key' | 'busy' | 'nothing'> {
-  return db.begin(async (tx): Promise<{ runId: string } | 'no_key' | 'busy' | 'nothing'> => {
+export function continueRun(db: Pool, userId: number, shown: string): Promise<Started> {
+  return db.begin(async (tx): Promise<Started> => {
     const [run] = await tx<{ live: boolean }[]>`
       select run_id is not null and coalesce(leased_until > now(), false) as live from organise_runs
       where user_id = ${userId} for update`
@@ -192,6 +208,7 @@ export function continueRun(db: Pool, userId: number): Promise<{ runId: string }
     if (run.live) return 'busy'
     const target = await readerAiTarget(tx, userId)
     if (!target) return 'no_key'
+    if (answersKey(target) !== shown) return 'model_changed'
     await tx`update organise_items set state = 'waiting' where user_id = ${userId} and state = 'failed'`
     const [item] = await tx`
       select 1 from organise_items where user_id = ${userId} and state = 'waiting' limit 1`
@@ -309,13 +326,16 @@ interface Batch {
   unreadable: string[]
 }
 
-/** The next items that wait, of one kind, read and cut to what the model takes; null when none does. */
-async function nextBatch(db: Db, userId: number, target: AiTarget): Promise<Batch | null> {
+/** The kind of the item that waits next, or null when none does. */
+async function nextKind(db: Db, userId: number): Promise<OrganiseKind | null> {
   const [next] = await db<{ kind: OrganiseKind }[]>`
     select case when user_book_id is null then 'highlight' else 'book' end as kind from organise_items
     where user_id = ${userId} and state = 'waiting' order by created_at desc limit 1`
-  if (!next) return null
-  const { kind } = next
+  return next?.kind ?? null
+}
+
+/** The next items of one kind that wait, read and cut to what the model takes. */
+async function nextBatch(db: Db, userId: number, target: AiTarget, kind: OrganiseKind): Promise<Batch> {
   const names = await namesFor(db, userId, kind)
   const namesLength = namesLengthOf(names)
   const column = db(SUBJECT[kind].column)
@@ -346,12 +366,32 @@ async function nextBatch(db: Db, userId: number, target: AiTarget): Promise<Batc
   return batch
 }
 
-type Asked = { names: Map<number, readonly unknown[]> } | { unreadable: string } | { problem: OrganiseProblem }
+/** Why a run may not ask: it isn't its own any more, or the model the reader was told of changed or went. */
+type Halt = 'lost' | 'no_key' | 'model_changed'
 
-/** Asks the model about one batch, spending a unit of the hour's requests first. */
+/** Renews the run's hold, and answers the model it may ask, or why it may ask none. */
+async function mayAsk(db: Db, userId: number, runId: string): Promise<AiTarget | Halt> {
+  const [held] = await db<{ answers: string }[]>`
+    update organise_runs set leased_until = now() + ${LEASE}::interval
+    where user_id = ${userId} and run_id = ${runId} returning answers`
+  if (!held) return 'lost'
+  const target = await readerAiTarget(db, userId)
+  if (!target) return 'no_key'
+  return answersOf(target) === held.answers ? target : 'model_changed'
+}
+
+/** What came of a request: the names, why its answer couldn't be read, or why the run stops here. */
+type Asked = { names: Map<number, readonly unknown[]> } | { unreadable: string } | { stop: OrganiseProblem | 'lost' }
+
+/**
+ * Asks the model about one batch, spending a unit of the hour's requests first. Reading the batch can take a while, so
+ * whether the run may still ask is checked last, with the key already read: a reader who stopped it or changed their
+ * model meanwhile has nothing more sent, and no key goes to an address it isn't for.
+ */
 async function askAbout(
   db: Pool,
   userId: number,
+  runId: string,
   target: AiTarget,
   { kind, names, items }: Batch,
   options: Pick<AiCallOptions, 'fetch'>,
@@ -370,18 +410,26 @@ async function askAbout(
     maxTokens: 3_000,
   }
   const signal = AbortSignal.timeout(TIMEOUT_MS)
-  const answer = await withTargetKey(db, userId, target, (apiKey) =>
-    askOnce(target, call, apiKey, { ...options, signal, log: 'organise' }),
-  ).catch((error: unknown) => {
+  const answer = await withTargetKey(db, userId, target, async (apiKey) => {
+    const may = await mayAsk(db, userId, runId)
+    return typeof may === 'string'
+      ? { halt: may }
+      : askOnce(target, call, apiKey, { ...options, signal, log: 'organise' })
+  }).catch((error: unknown) => {
     logError('organise', error)
     return { error: 'failed' as const }
   })
   /** Whether or not the audit can be written, what came of the request stands: the reader has paid for it. */
   const settling = (outcome: object) => () =>
     taken.settle(outcome).catch((error: unknown) => logError('organise audit', error))
+  if ('halt' in answer) {
+    const { halt } = answer
+    const error = halt === 'lost' ? 'stopped' : halt
+    return { asked: { stop: halt }, settle: settling({ error, inputTokens: 0, outputTokens: 0 }) }
+  }
   if ('error' in answer) {
     const { error } = answer
-    const asked = error === 'too_long' ? { unreadable: error } : { problem: error }
+    const asked = error === 'too_long' ? { unreadable: error } : { stop: error }
     return { asked, settle: settling({ error, inputTokens: 0, outputTokens: 0 }) }
   }
   const { text, inputTokens, outputTokens } = answer
@@ -401,26 +449,26 @@ async function goThrough(
   let requests = 0
   let badInARow = 0
   while (true) {
-    const [held] = await db<{ answers: string }[]>`
-      update organise_runs set leased_until = now() + ${LEASE}::interval
-      where user_id = ${userId} and run_id = ${runId} returning answers`
-    if (!held) return
-    const target = await readerAiTarget(db, userId)
-    if (!target) return pause(db, userId, runId, 'no_key')
-    if (answersOf(target) !== held.answers) return pause(db, userId, runId, 'model_changed')
-    const batch = requests < PRESS_REQUESTS ? await nextBatch(db, userId, target) : null
-    if (!batch) return finish(db, userId, runId)
+    const target = await mayAsk(db, userId, runId)
+    if (target === 'lost') return
+    if (typeof target === 'string') return pause(db, userId, runId, target)
+    const kind = requests < PRESS_REQUESTS ? await nextKind(db, userId) : null
+    if (!kind) return finish(db, userId, runId)
+    /** Before the books are read, so a run continued again and again at the limit costs the server little. */
+    const retryAt = await quotaRetryAt(db, userId, 'organise')
+    if (retryAt) return pause(db, userId, runId, 'limited', retryAt)
+    const batch = await nextBatch(db, userId, target, kind)
     if (batch.unreadable.length > 0) {
       const nothing = batch.unreadable.map((id) => ({ id, names: [] }))
       if (!(await storeNames(db, userId, runId, nothing))) return
     }
     if (batch.items.length === 0) continue
-    const call = await askAbout(db, userId, target, batch, options)
+    const call = await askAbout(db, userId, runId, target, batch, options)
     if ('retryAt' in call) return pause(db, userId, runId, 'limited', call.retryAt)
     requests++
     const { asked, settle } = call
-    if ('problem' in asked) {
-      await pause(db, userId, runId, asked.problem)
+    if ('stop' in asked) {
+      if (asked.stop !== 'lost') await pause(db, userId, runId, asked.stop)
       return settle()
     }
     if ('unreadable' in asked) {

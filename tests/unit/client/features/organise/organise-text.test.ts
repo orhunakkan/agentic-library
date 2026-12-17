@@ -11,7 +11,7 @@ describe('noticeText', () => {
   it.each([
     ['shelved', 1, '1 added to the shelf.'],
     ['shelved', 1200, '1200 added to the shelf.'],
-    ['shelved', 0, 'Nothing to add: they’re on that shelf already.'],
+    ['shelved', 0, 'Nothing to add: they’re on that shelf already, or were deleted.'],
     ['tagged', 1, '1 highlight tagged.'],
     ['tagged', 2, '2 highlights tagged.'],
     ['tagged', 0, 'Nothing to tag: they have that tag already.'],
@@ -34,13 +34,13 @@ describe('noticeText', () => {
 
 describe('unsortedText', () => {
   it.each([
-    ['books', 0, 'Nothing left to sort.'],
-    ['books', 1, '1 book or audiobook is on no shelf.'],
-    ['books', 2, '2 books and audiobooks are on no shelf.'],
-    ['articles', 1, '1 article is on no shelf.'],
-    ['articles', 1440, '1440 articles are on no shelf.'],
-    ['highlights', 1, '1 highlight has no tag.'],
-    ['highlights', 2, '2 highlights have no tag.'],
+    ['books', 0, 'Nothing new to look at.'],
+    ['books', 1, '1 book or audiobook on no shelf that your model hasn’t looked at.'],
+    ['books', 2, '2 books and audiobooks on no shelf that your model hasn’t looked at.'],
+    ['articles', 1, '1 article on no shelf that your model hasn’t looked at.'],
+    ['articles', 1440, '1440 articles on no shelf that your model hasn’t looked at.'],
+    ['highlights', 1, '1 highlight with no tag that your model hasn’t looked at.'],
+    ['highlights', 2, '2 highlights with no tag that your model hasn’t looked at.'],
   ] as const)('counts the %s: %i', (scope, count, text) => {
     expect(english(unsortedText(scope, count, 'en'))).toBe(text)
   })

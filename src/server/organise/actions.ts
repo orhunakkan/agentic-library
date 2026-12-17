@@ -9,6 +9,7 @@ import {
   type OrganiseKind,
   type OrganisePageView,
   type OrganiseProblem,
+  type OrganiseProgress,
   type OrganiseRunView,
   type OrganiseScopeView,
   type SuggestedItem,
@@ -23,7 +24,7 @@ import { seeOther } from '../auth.ts'
 import { labelsFor } from '../books/book.ts'
 import { refFor, slugOf } from '../books/ref.ts'
 import { type Db, getDb, type Pool } from '../db.ts'
-import { highlightsToTag, tagHighlights, tagsTaken } from '../highlights/tagging.ts'
+import { allTags, highlightsToTag, tagHighlights } from '../highlights/tagging.ts'
 import { formField } from '../json-body.ts'
 import type { SessionUser } from '../sessions.ts'
 import { fileOnShelf } from '../shelves/file.ts'
@@ -32,6 +33,7 @@ import { signedInForm } from '../signed-in.ts'
 import { articleUrls } from '../user-books.ts'
 import { namesFor } from './names.ts'
 import {
+  answersKey,
   continueRun,
   kindOf,
   namesLengthOf,
@@ -115,14 +117,8 @@ async function shelfGroups(db: Db, userId: number, rows: readonly ProposedRow[])
 async function tagGroups(db: Db, userId: number, rows: readonly ProposedRow[]): Promise<SuggestionGroup[]> {
   const ids = rows.flatMap((row) => row.highlight_id ?? [])
   if (ids.length === 0) return []
-  const [highlights, taken] = await Promise.all([
-    highlightsToTag(db, userId, ids),
-    tagsTaken(
-      db,
-      userId,
-      rows.flatMap((row) => row.names),
-    ),
-  ])
+  const [highlights, tags] = await Promise.all([highlightsToTag(db, userId, ids), allTags(db, userId)])
+  const taken = new Set(tags)
   const byId = new Map(highlights.map((highlight) => [highlight.id, highlight]))
   const suggested = rows.flatMap((row): Suggested[] => {
     const highlight = byId.get(row.highlight_id ?? '')
@@ -149,20 +145,16 @@ async function countItems(db: Db, userId: number): Promise<Counts> {
   return counts
 }
 
-async function runView(db: Db, userId: number, counts: Counts): Promise<OrganiseRunView> {
-  const [run] = await db<
-    {
-      held: boolean
-      live: boolean
-      total: number
-      done: number
-      problem: OrganiseProblem | null
-      retry_at: Date | null
-    }[]
-  >`
-    select run_id is not null as held, run_id is not null and coalesce(leased_until > now(), false) as live, total, done,
-      problem, retry_at
-    from organise_runs where user_id = ${userId}`
+interface RunRow {
+  held: boolean
+  live: boolean
+  total: number
+  done: number
+  problem: OrganiseProblem | null
+  retry_at: Date | null
+}
+
+function runView(run: RunRow | undefined, counts: Counts): OrganiseRunView {
   if (!run || (!run.live && counts.waiting + counts.failed === 0)) return { state: 'idle' }
   return {
     state: run.live ? 'running' : run.held ? 'interrupted' : 'paused',
@@ -172,6 +164,25 @@ async function runView(db: Db, userId: number, counts: Counts): Promise<Organise
     problem: run.problem,
     retryAt: run.retry_at?.toISOString() ?? null,
   }
+}
+
+/**
+ * How the reader's run stands, and their items. The run is read before its items: one that ends in between still shows
+ * as going on, so the page asks again, and one that has ended has no items left to change.
+ */
+async function progressOf(db: Db, userId: number): Promise<{ run: OrganiseRunView; counts: Counts }> {
+  const [row] = await db<RunRow[]>`
+    select run_id is not null as held, run_id is not null and coalesce(leased_until > now(), false) as live, total, done,
+      problem, retry_at
+    from organise_runs where user_id = ${userId}`
+  const counts = await countItems(db, userId)
+  return { run: runView(row, counts), counts }
+}
+
+/** What a page left open while a run goes on asks for again. */
+export async function organiseProgress({ userId }: SessionUser): Promise<OrganiseProgress> {
+  const { run, counts } = await progressOf(getDb(), userId)
+  return { run, proposed: counts.proposed }
 }
 
 /** Each scope's unsorted items, and what one press takes of them. */
@@ -223,17 +234,16 @@ async function namedBook(
 /** What the Organise page shows, and sends nowhere: `book` is the one it was opened for. */
 export async function organisePage({ userId }: SessionUser, book?: string): Promise<OrganisePageView> {
   const db = getDb()
-  const [target, counts, rows] = await Promise.all([
+  const { run, counts } = await progressOf(db, userId)
+  const [target, rows] = await Promise.all([
     readerAiTarget(db, userId),
-    countItems(db, userId),
     db<ProposedRow[]>`
       select id, user_book_id, highlight_id, names from organise_items
       where user_id = ${userId} and state = 'proposed' order by created_at desc, id`,
   ])
   const room = MAX_PROPOSED - counts.proposed
   const { scopes, shelfNamesLength: namesLength } = await scopeViews(db, userId, target, room)
-  const [run, shelves, tags, named] = await Promise.all([
-    runView(db, userId, counts),
+  const [shelves, tags, named] = await Promise.all([
     shelfGroups(
       db,
       userId,
@@ -247,8 +257,9 @@ export async function organisePage({ userId }: SessionUser, book?: string): Prom
     book === undefined ? null : namedBook(db, userId, book, { target, namesLength, proposed: counts.proposed }),
   ])
   return {
-    answers: target && { provider: target.provider, model: modelOf(target) },
+    answers: target && { provider: target.provider, model: modelOf(target), key: answersKey(target) },
     run,
+    proposed: counts.proposed,
     scopes,
     settled: counts.settled,
     full: room <= 0,
@@ -278,14 +289,14 @@ async function start(db: Pool, userId: number, form: FormData): Promise<Landing>
   const book = formField(form, 'book')
   /** A form on a book's page names the book too, so that it lands there: a scope's own button goes by its scope. */
   if (field ? !scope : !book) return { error: 'invalid' }
-  const started = await startRun(db, userId, scope ? { scope } : { book })
+  const started = await startRun(db, userId, scope ? { scope } : { book }, formField(form, 'answers'))
   if (typeof started === 'string') return { error: started }
   scheduleOrganise(userId, started.runId)
   return { status: 'started' }
 }
 
-async function goOn(db: Pool, userId: number): Promise<Landing> {
-  const continued = await continueRun(db, userId)
+async function goOn(db: Pool, userId: number, form: FormData): Promise<Landing> {
+  const continued = await continueRun(db, userId, formField(form, 'answers'))
   if (typeof continued === 'string') return { error: continued }
   scheduleOrganise(userId, continued.runId)
   return { status: 'continued' }
@@ -344,6 +355,7 @@ async function apply(db: Pool, userId: number, form: FormData): Promise<Landing>
     const ids = rows.flatMap((row) => row.highlight_id ?? [])
     const { tagged, full } = await tagHighlights(db, userId, ids, name)
     await dropName(db, userId, ticked)
+    if (full > 0 && tagged === 0) return { error: 'full-tags' }
     return full > 0 ? { status: 'tagged-full', count: full } : { status: 'tagged', count: tagged }
   }
   const books = rows.flatMap((row) => (row.user_book_id ? [refFor(privateBookSlug(row.user_book_id))] : []))
@@ -361,9 +373,26 @@ async function dismiss(db: Pool, userId: number, form: FormData): Promise<Landin
   return { status: 'dismissed', count: ticked.rows.length }
 }
 
-/** Forgets what was suggested, and that there was nothing to suggest, so a later run may ask about the items again. */
-async function clear(db: Db, userId: number): Promise<Landing> {
-  await db`delete from organise_items where user_id = ${userId} and state in ('proposed', 'settled')`
+/**
+ * Forgets what was suggested, and that there was nothing to suggest, so a later run may ask about the items again. With
+ * nothing left to go on with, the last run is forgotten too, and with it the model and address it named.
+ */
+async function clear(db: Pool, userId: number): Promise<Landing> {
+  await db.begin(async (tx) => {
+    const [run] = await tx<{ live: boolean }[]>`
+      select run_id is not null and coalesce(leased_until > now(), false) as live from organise_runs
+      where user_id = ${userId} for update`
+    /** Locked in one order, as `dropName` does, so the two at once can't deadlock. */
+    await tx`
+      with kept as (
+        select id from organise_items where user_id = ${userId} and state in ('proposed', 'settled')
+        order by id for update)
+      delete from organise_items using kept where organise_items.id = kept.id`
+    if (run && !run.live)
+      await tx`
+        delete from organise_runs where user_id = ${userId}
+          and not exists (select 1 from organise_items where user_id = ${userId})`
+  })
   return { status: 'cleared' }
 }
 
@@ -379,7 +408,7 @@ export function handleOrganise(request: Request): Promise<Response> {
       case 'start':
         return land(form, await start(db, userId, form))
       case 'continue':
-        return land(form, await goOn(db, userId))
+        return land(form, await goOn(db, userId, form))
       case 'stop':
         await stopRun(db, userId)
         return land(form, { status: 'stopped' })

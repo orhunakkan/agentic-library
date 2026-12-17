@@ -1,10 +1,10 @@
 import { afterAll, beforeEach, describe, expect, vi } from 'vitest'
 import { closeDb, getDb } from '~/server/db'
 import {
+  allTags,
   highlightsToTag,
   tagHighlights,
   tagsForSuggesting,
-  tagsTaken,
   untaggedHighlights,
 } from '~/server/highlights/tagging'
 import { scheduleReadwisePush } from '~/server/readwise/schedule'
@@ -126,12 +126,13 @@ describe('highlightsToTag', () => {
   })
 })
 
-describe('tagsTaken', () => {
-  it('answers which tags the reader’s highlights have, and not another’s', async () => {
+describe('allTags', () => {
+  it('names each tag of the reader’s once, and not another’s', async () => {
     const { id: userId } = await newReader(db())
     await highlight(userId, { tags: ['wit', 'pride'] })
+    await highlight(userId, { tags: ['wit'] })
     await highlight((await newReader(db())).id, { tags: ['irony'] })
-    expect(await tagsTaken(db(), userId, ['irony', 'pride', 'new'])).toEqual(new Set(['pride']))
+    expect((await allTags(db(), userId)).sort()).toEqual(['pride', 'wit'])
   })
 })
 

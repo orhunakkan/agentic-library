@@ -1,10 +1,11 @@
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
-import { type ReactNode, useEffect, useId, useState } from 'react'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { useSubmitOnce } from '~/client/features/account/submit-once'
 import { AccountPage, Button, DateTime, mutedText, Notice, Section } from '~/client/features/account/ui'
+import { cn } from '~/client/lib/cn'
 import { useMounted } from '~/client/lib/use-mounted'
-import { getOrganisePage } from '~/server/account-functions'
+import { getOrganisePage, getOrganiseProgress } from '~/server/account-functions'
 import { formatCount, formatNumber } from '~/shared/i18n/intl-format'
 import { aiModelName, isAiModel, providerName } from '~/shared/lib/ai-models'
 import type {
@@ -33,60 +34,94 @@ export const ASK_EVERY_MS = 5_000
 const link = 'font-semibold text-ink underline decoration-line underline-offset-4 transition hover:decoration-accent'
 const strong = 'text-[16px] font-medium text-ink'
 
+/** The page as it was last asked for, and the suggestions the reader is looking at. */
+interface Live {
+  /** What the page was opened with, which a new one replaces altogether. */
+  opened: OrganisePageView
+  page: OrganisePageView
+  groups: readonly SuggestionGroup[]
+  /** How many items had suggestions when `groups` were taken. */
+  shown: number
+}
+
+const allOf = (opened: OrganisePageView, page: OrganisePageView): Live => ({
+  opened,
+  page,
+  groups: page.groups,
+  shown: page.proposed,
+})
+
 /**
- * The page as it is now: while a run goes on and the page is in view, it asks again every few seconds. An answer that
- * doesn't come, as on a train, leaves the page as it was, with what is ticked; the router's own reload would show its
- * error page instead.
+ * The page while a run goes on. In view, it asks every few seconds how far the run got, and for the whole page once it
+ * is over. New suggestions wait for `showNew`, unless there were none to look at yet: every one comes ticked, so one
+ * that slipped into a group just before its button was pressed would be filed unseen. An answer that doesn't come, as
+ * on a train, leaves the page as it was, where the router's own reload would show its error page.
  */
-function useLatest(page: OrganisePageView): OrganisePageView {
-  const [answer, setAnswer] = useState<{ of: OrganisePageView; latest: OrganisePageView } | null>(null)
-  const latest = answer?.of === page ? answer.latest : page
-  const running = latest.run.state === 'running'
-  const book = page.book?.id
+function useLive(opened: OrganisePageView) {
+  const [state, setState] = useState(() => allOf(opened, opened))
+  const live = state.opened === opened ? state : allOf(opened, opened)
+  const { page, groups, shown } = live
+  const running = page.run.state === 'running'
+  const empty = groups.length === 0
+  const book = opened.book?.id
   useEffect(() => {
     if (!running) return
     let left = false
+    let asking = false
     const ask = async () => {
-      const next = await getOrganisePage({ data: { book } })
-      if (!left) setAnswer({ of: page, latest: next })
+      const progress = await getOrganiseProgress()
+      const whole = progress.run.state !== 'running' || (empty && progress.proposed > shown)
+      const next = whole ? await getOrganisePage({ data: { book } }) : null
+      if (left) return
+      setState((before) => {
+        const now = before.opened === opened ? before : allOf(opened, opened)
+        if (!next) return { ...now, page: { ...now.page, ...progress } }
+        return now.groups.length === 0 ? allOf(opened, next) : { ...now, page: next }
+      })
     }
     const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') ask().catch(() => {})
+      if (asking || document.visibilityState !== 'visible') return
+      asking = true
+      ask()
+        .catch(() => {})
+        .finally(() => {
+          asking = false
+        })
     }, ASK_EVERY_MS)
     return () => {
       left = true
       clearInterval(timer)
     }
-  }, [running, page, book])
-  return latest
+  }, [running, empty, shown, opened, book])
+  const showNew = async () => {
+    const next = await getOrganisePage({ data: { book } }).catch(() => null)
+    if (next) setState(allOf(opened, next))
+    return next !== null
+  }
+  return { page, groups, hasNew: page.proposed > shown, showNew }
 }
 
 const keyOf = (group: SuggestionGroup) => `${group.kind} ${group.name}`
 
-/** The groups in the order they were first shown, new ones last, so none moves from under the reader while a run goes on. */
-function useSteadyOrder(groups: readonly SuggestionGroup[]): SuggestionGroup[] {
-  const [seen, setSeen] = useState(() => groups.map(keyOf))
-  const fresh = groups.map(keyOf).filter((key) => !seen.includes(key))
-  const order = fresh.length > 0 ? [...seen, ...fresh] : seen
-  if (fresh.length > 0) setSeen(order)
-  return [...groups].sort((a, b) => order.indexOf(keyOf(a)) - order.indexOf(keyOf(b)))
-}
-
 /** A plain form that posts one intent, and lands back on the page it is on. */
 function IntentForm({
   intent,
-  book,
+  page,
   children,
 }: {
   intent: 'start' | 'continue' | 'stop' | 'clear'
-  book: string | undefined
+  page: OrganisePageView
   children: ReactNode
 }) {
   const submitOnce = useSubmitOnce()
   return (
     <form method="post" action={PAGE} onSubmit={submitOnce} className="shrink-0">
       <input type="hidden" name="intent" value={intent} />
-      {book && <input type="hidden" name="book" value={book} />}
+      {/** The model this page names, so that nothing goes to another one chosen since. */}
+      {(intent === 'start' || intent === 'continue') && (
+        <input type="hidden" name="answers" value={page.answers?.key ?? ''} />
+      )}
+      {page.book && <input type="hidden" name="book" value={page.book.id} />}
       {children}
     </form>
   )
@@ -130,8 +165,8 @@ function Estimate({ plan }: { plan: PressPlan }) {
     <p className={mutedText} data-testid="organise-estimate">
       <Plural
         value={plan.requests}
-        one={`At most about ${requests} request and ${tokens} tokens.`}
-        other={`At most about ${requests} requests and ${tokens} tokens.`}
+        one={`At most about ${requests} request and ${tokens} tokens sent, with the answers on top.`}
+        other={`At most about ${requests} requests and ${tokens} tokens sent, with the answers on top.`}
       />
     </p>
   )
@@ -171,7 +206,7 @@ function ScopeCard({ view, page }: { view: OrganiseScopeView; page: OrganisePage
         <p className={mutedText}>{t(SENT_MESSAGES[scope])}</p>
         <WhoAnswers answers={page.answers} />
       </div>
-      <IntentForm intent="start" book={page.book?.id}>
+      <IntentForm intent="start" page={page}>
         <input type="hidden" name="scope" value={scope} />
         <Button disabled={!plan || plan.items === 0 || page.run.state !== 'idle'} data-testid="organise-start">
           <Trans>
@@ -211,7 +246,7 @@ function NamedBook({ page, book }: { page: OrganisePageView; book: NonNullable<O
           </p>
           <WhoAnswers answers={page.answers} />
         </div>
-        <IntentForm intent="start" book={book.id}>
+        <IntentForm intent="start" page={page}>
           <Button disabled={!plan || plan.items === 0 || page.run.state !== 'idle'} data-testid="organise-start-book">
             <Trans>Suggest shelves</Trans>
           </Button>
@@ -263,7 +298,7 @@ function Run({ page, hydrated }: { page: OrganisePageView; hydrated: boolean }) 
       <p role="status" className={strong} data-testid="organise-progress">
         {progress()}
       </p>
-      {paused && (
+      {(run.state === 'interrupted' || (run.state === 'paused' && run.problem)) && (
         <p className={`${mutedText} mt-2`} data-testid="organise-why">
           <WhyPaused run={run} />
         </p>
@@ -279,14 +314,14 @@ function Run({ page, hydrated }: { page: OrganisePageView; hydrated: boolean }) 
       )}
       <div className="mt-4 flex flex-wrap items-center gap-3 empty:hidden">
         {paused && (
-          <IntentForm intent="continue" book={book}>
+          <IntentForm intent="continue" page={page}>
             <Button data-testid="organise-continue">
               <Trans>Continue</Trans>
             </Button>
           </IntentForm>
         )}
         {run.state !== 'idle' && (
-          <IntentForm intent="stop" book={book}>
+          <IntentForm intent="stop" page={page}>
             <Button variant="secondary" data-testid="organise-stop">
               <Trans>Stop</Trans>
             </Button>
@@ -374,6 +409,56 @@ function Group({ group, book }: { group: SuggestionGroup; book: string | undefin
   )
 }
 
+/** Every suggestion the reader is looking at, by shelf and then by tag, and the way to the ones that came since. */
+function Suggestions({
+  groups,
+  hasNew,
+  showNew,
+  book,
+}: {
+  groups: readonly SuggestionGroup[]
+  hasNew: boolean
+  showNew: () => Promise<boolean>
+  book: string | undefined
+}) {
+  const { t } = useLingui()
+  const top = useRef<HTMLDivElement>(null)
+  const sections = [
+    { id: 'shelves', title: t`Suggested shelves`, groups: groups.filter((group) => group.kind === 'book') },
+    { id: 'tags', title: t`Suggested tags`, groups: groups.filter((group) => group.kind === 'highlight') },
+  ]
+  const show = async () => {
+    /** The button goes away with what it showed, so the focus goes to the suggestions. */
+    if (await showNew()) top.current?.focus()
+  }
+  return (
+    <div ref={top} tabIndex={-1} className="outline-none" data-testid="organise-suggestions">
+      <div className={cn('flex flex-wrap items-center gap-3', hasNew && 'mt-8')}>
+        <p role="status" className={strong} data-testid="organise-more">
+          {hasNew && <Trans>New suggestions have come in.</Trans>}
+        </p>
+        {hasNew && (
+          <Button type="button" variant="secondary" onClick={() => void show()} data-testid="organise-show">
+            <Trans>Show them</Trans>
+          </Button>
+        )}
+      </div>
+      {sections.map(
+        (section) =>
+          section.groups.length > 0 && (
+            <Section key={section.id} id={section.id} title={section.title}>
+              <ul className="divide-y divide-line">
+                {section.groups.map((group) => (
+                  <Group key={keyOf(group)} group={group} book={book} />
+                ))}
+              </ul>
+            </Section>
+          ),
+      )}
+    </div>
+  )
+}
+
 /** What was asked about with nothing left to suggest, and the button that forgets it and every suggestion. */
 function Kept({ page }: { page: OrganisePageView }) {
   const { t, i18n } = useLingui()
@@ -399,7 +484,7 @@ function Kept({ page }: { page: OrganisePageView }) {
             </Trans>
           </p>
         </div>
-        <IntentForm intent="clear" book={page.book?.id}>
+        <IntentForm intent="clear" page={page}>
           <Button variant="secondary" data-testid="organise-clear">
             <Trans>Clear</Trans>
           </Button>
@@ -414,7 +499,7 @@ function Kept({ page }: { page: OrganisePageView }) {
  * tag, for the reader to accept. Plain forms, so it works without JavaScript.
  */
 export function OrganisePage({
-  page: loaded,
+  page: opened,
   notice,
   count,
 }: {
@@ -424,10 +509,7 @@ export function OrganisePage({
 }) {
   const { t, i18n } = useLingui()
   const hydrated = useMounted()
-  const page = useLatest(loaded)
-  const groups = useSteadyOrder(page.groups)
-  const shelves = groups.filter((group) => group.kind === 'book')
-  const tags = groups.filter((group) => group.kind === 'highlight')
+  const { page, groups, hasNew, showNew } = useLive(opened)
   const running = page.run.state === 'running'
   /** That a run began is news only while it goes on. */
   const over = (notice === 'started' || notice === 'continued') && !running
@@ -451,24 +533,7 @@ export function OrganisePage({
         </Notice>
       )}
       {page.book && <NamedBook page={page} book={page.book} />}
-      {shelves.length > 0 && (
-        <Section id="shelves" title={t`Suggested shelves`}>
-          <ul className="divide-y divide-line">
-            {shelves.map((group) => (
-              <Group key={keyOf(group)} group={group} book={page.book?.id} />
-            ))}
-          </ul>
-        </Section>
-      )}
-      {tags.length > 0 && (
-        <Section id="tags" title={t`Suggested tags`}>
-          <ul className="divide-y divide-line">
-            {tags.map((group) => (
-              <Group key={keyOf(group)} group={group} book={page.book?.id} />
-            ))}
-          </ul>
-        </Section>
-      )}
+      <Suggestions groups={groups} hasNew={hasNew} showNew={showNew} book={page.book?.id} />
       <Section id="unsorted" title={t`Not sorted yet`}>
         <ul className="divide-y divide-line">
           {page.scopes.map((view) => (

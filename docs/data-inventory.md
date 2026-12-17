@@ -83,7 +83,7 @@ How to read the columns:
 | `shelves` | Shelves: name, and a smart shelf's rules | Yes | Until removed | Removed | Yes |
 | `shelf_books` | Which books are on which shelf, and whether the reader's AI model put them there | Yes | Until removed | Removed | Yes, with the shelves |
 | `organise_items` | The books, articles and highlights the reader asked their AI model to sort on the Organise page, with the shelves or tags it suggested, or that it had none | Yes | Until the reader clears them, or with the book or highlight; 30 days at most (sweep) | Removed | Yes (`organiseSuggestions`) |
-| `organise_runs` | How far the last such run got: how many items, the model and endpoint address that answer, and why it waits | Yes | Until the items it was for are gone, then the hourly sweep | Removed | No: only a count, kept for days |
+| `organise_runs` | How far the last such run got: how many items, the model and endpoint address that answer, and why it waits | Yes | Until the reader clears it, or its items are gone, then the hourly sweep: 30 days at most after the last run | Removed | No: the progress of one run, with the model and address that `account` and `aiEndpoint` hold already |
 
 ### Highlights, notes and study
 

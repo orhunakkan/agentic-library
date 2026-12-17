@@ -51,6 +51,10 @@ ${digests.map((digest, i) => itemText(digest, i + 1)).join('\n')}
 
 Suggest ${WORDS[kind]} for each of these items.`
 
+/** The characters every request sends besides its names and its items: the prompt, the schema and the message around them. */
+export const requestOverhead = (kind: OrganiseKind): number =>
+  PROMPTS[kind].length + JSON.stringify(SUGGESTIONS_SCHEMA).length + organiseMessage(kind, [], []).length
+
 /**
  * The names a model gave each of the `count` items sent, by its number, still to be cleaned; null when the answer isn't
  * the schema. An entry of another shape, or for no item sent, is left out, unless nothing else is there.

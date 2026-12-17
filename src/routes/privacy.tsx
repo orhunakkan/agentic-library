@@ -454,11 +454,12 @@ function PrivacyPage() {
             its title, author, language, description, chapter titles and the first lines of its text (an audiobook’s
             text isn’t sent, as it has none). For an article: its title, site and language, with its summary if it has
             one, or else its description and the first lines of its text. For a highlight: the passage, your note on it,
-            and the book’s title and author. The names of your shelves, or the tags you use, go with them. From a book’s
-            own page, only that book goes. Nothing is sent until you press Start, or Continue on a run that stopped.
-            Folio keeps the shelves and tags that come back, or that there were none, with the model’s name and how far
-            the run got, for 30 days at most, or until you press Clear there or delete the book, the highlight or your
-            account. Nothing goes on a shelf or gets a tag until you accept it.
+            and the book’s title and author. The names of your shelves, or the tags you use most, go with them. From a
+            book’s own page, only that book goes. Nothing is sent until you press Start, or Continue on a run that
+            stopped. Folio keeps the shelves and tags that come back, or that there were none, with the model’s name,
+            your endpoint’s address if you use one, and how far the run got, for 30 days at most, or until you press
+            Clear there or delete the book, the highlight or your account. Your activity log keeps that a request was
+            made, with the model’s name, for a year. Nothing goes on a shelf or gets a tag until you accept it.
           </Trans>
         </p>
         <p>

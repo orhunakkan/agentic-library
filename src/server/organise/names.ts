@@ -6,7 +6,7 @@ import { isSmartShelf } from '../../shared/shelves/contract.ts'
 import { cleanShelfName, MAX_SHELVES_PER_USER, shelfNameKey } from '../../shared/shelves/shelves.ts'
 import { slugOf } from '../books/ref.ts'
 import type { Db } from '../db.ts'
-import { tagsForSuggesting } from '../highlights/tagging.ts'
+import { allTags, tagsForSuggesting } from '../highlights/tagging.ts'
 import { listShelves } from '../shelves/store.ts'
 import { pickShelves, type ShelfChoice } from '../shelves/suggest.ts'
 
@@ -32,7 +32,7 @@ export function pickTags(
 
 /** The names a batch may use, and how the model's answer for each of its items is cleaned. */
 export interface Names {
-  /** The reader's manual shelves, or their tags, then the new names suggested already. */
+  /** The reader's manual shelves, or the tags they use most, then the new names suggested already. */
   sent: string[]
   /**
    * The names kept for one item, less those it has: the book's id for shelves, or the tags a highlight has. A new name
@@ -83,12 +83,17 @@ async function shelfNames(db: Db, userId: number): Promise<Names> {
 }
 
 async function tagNames(db: Db, userId: number): Promise<Names> {
-  const [tags, open] = await Promise.all([tagsForSuggesting(db, userId), openNames(db, userId, 'highlight')])
-  const known = [...new Set([...tags, ...open])]
+  const [most, own, open] = await Promise.all([
+    tagsForSuggesting(db, userId),
+    allTags(db, userId),
+    openNames(db, userId, 'highlight'),
+  ])
+  /** Every tag in `known` past the reader's own is a new one; a tag of theirs too rare to be sent isn't. */
+  const known = [...new Set([...own, ...open])]
   return {
-    sent: [...known],
+    sent: [...new Set([...most, ...open])],
     pick(names, has) {
-      const left = MAX_FRESH.highlight - (known.length - tags.length)
+      const left = MAX_FRESH.highlight - (known.length - own.length)
       const picked = pickTags(names, known, oneFresh(left)).filter((tag) => !('tags' in has && has.tags.includes(tag)))
       for (const tag of picked) if (!known.includes(tag)) known.push(tag)
       return picked

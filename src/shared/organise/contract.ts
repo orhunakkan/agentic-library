@@ -73,10 +73,18 @@ export interface SuggestionGroup {
   items: SuggestedItem[]
 }
 
-export interface OrganisePageView {
-  /** The model that answers: the provider, and a listed model's id or the endpoint's model; null with neither. */
-  answers: { provider: AiProvider; model: string } | null
+/** How a run stands, with how many items have suggestions waiting: what a page left open asks for again. */
+export interface OrganiseProgress {
   run: OrganiseRunView
+  proposed: number
+}
+
+export interface OrganisePageView extends OrganiseProgress {
+  /**
+   * The model that answers: the provider, and a listed model's id or the endpoint's model; null with neither. `key`
+   * stands for it in the forms, which start nothing once another model would answer.
+   */
+  answers: { provider: AiProvider; model: string; key: string } | null
   scopes: OrganiseScopeView[]
   /** How many items were asked about and have nothing left to suggest. */
   settled: number
@@ -102,6 +110,7 @@ export const ORGANISE_DONE = [
 ] as const
 export const ORGANISE_ERRORS = [
   'no_key',
+  'model_changed',
   'busy',
   'nothing',
   'review',
@@ -111,6 +120,7 @@ export const ORGANISE_ERRORS = [
   'smart-shelf',
   'limit-shelves',
   'limit-books',
+  'full-tags',
   'invalid',
   'unavailable',
 ] as const

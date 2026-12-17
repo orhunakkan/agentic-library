@@ -39,17 +39,16 @@ export async function highlightsToTag(db: Db, userId: number, ids: readonly stri
   return ids.flatMap((id) => byId.get(id) ?? [])
 }
 
-/** The reader's tags, most used first. */
+/** The reader's tags to suggest from, most used first: as many as are offered as filters. */
 export async function tagsForSuggesting(db: Db, userId: number): Promise<string[]> {
   return (await tagsInUse(db, userId)).map(({ tag }) => tag)
 }
 
-/** Those of `tags` that a highlight of the reader's has, however rarely. */
-export async function tagsTaken(db: Db, userId: number, tags: readonly string[]): Promise<Set<string>> {
+/** Every tag the reader's highlights have, however rarely, in no set order. */
+export async function allTags(db: Db, userId: number): Promise<string[]> {
   const rows = await db<{ tag: string }[]>`
-    select distinct tag from highlights, unnest(tags) as tag
-    where user_id = ${userId} and tag = any(${[...tags]}::text[])`
-  return new Set(rows.map((row) => row.tag))
+    select distinct tag from highlights, unnest(tags) as tag where user_id = ${userId}`
+  return rows.map((row) => row.tag)
 }
 
 /** The reader's highlights with no tag that the Organise page hasn't asked about, newest first. */

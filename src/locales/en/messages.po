@@ -124,8 +124,8 @@ msgstr "{0, plural, one {Added {list} from the book’s ISBN. Change it under Co
 
 #. placeholder {0}: plan.requests
 #: src/client/features/organise/OrganisePage.tsx
-msgid "{0, plural, one {At most about {requests} request and {tokens} tokens.} other {At most about {requests} requests and {tokens} tokens.}}"
-msgstr "{0, plural, one {At most about {requests} request and {tokens} tokens.} other {At most about {requests} requests and {tokens} tokens.}}"
+msgid "{0, plural, one {At most about {requests} request and {tokens} tokens sent, with the answers on top.} other {At most about {requests} requests and {tokens} tokens sent, with the answers on top.}}"
+msgstr "{0, plural, one {At most about {requests} request and {tokens} tokens sent, with the answers on top.} other {At most about {requests} requests and {tokens} tokens sent, with the answers on top.}}"
 
 #. placeholder {0}: packages.length
 #: src/client/features/run-code/run-messages.ts
@@ -316,20 +316,20 @@ msgid "{count, plural, one {{shown} added to the shelf.} other {{shown} added to
 msgstr "{count, plural, one {{shown} added to the shelf.} other {{shown} added to the shelf.}}"
 
 #: src/client/features/organise/organise-text.ts
-msgid "{count, plural, one {{shown} article is on no shelf.} other {{shown} articles are on no shelf.}}"
-msgstr "{count, plural, one {{shown} article is on no shelf.} other {{shown} articles are on no shelf.}}"
+msgid "{count, plural, one {{shown} article on no shelf that your model hasn’t looked at.} other {{shown} articles on no shelf that your model hasn’t looked at.}}"
+msgstr "{count, plural, one {{shown} article on no shelf that your model hasn’t looked at.} other {{shown} articles on no shelf that your model hasn’t looked at.}}"
 
 #: src/client/features/organise/organise-text.ts
-msgid "{count, plural, one {{shown} book or audiobook is on no shelf.} other {{shown} books and audiobooks are on no shelf.}}"
-msgstr "{count, plural, one {{shown} book or audiobook is on no shelf.} other {{shown} books and audiobooks are on no shelf.}}"
-
-#: src/client/features/organise/organise-text.ts
-msgid "{count, plural, one {{shown} highlight has no tag.} other {{shown} highlights have no tag.}}"
-msgstr "{count, plural, one {{shown} highlight has no tag.} other {{shown} highlights have no tag.}}"
+msgid "{count, plural, one {{shown} book or audiobook on no shelf that your model hasn’t looked at.} other {{shown} books and audiobooks on no shelf that your model hasn’t looked at.}}"
+msgstr "{count, plural, one {{shown} book or audiobook on no shelf that your model hasn’t looked at.} other {{shown} books and audiobooks on no shelf that your model hasn’t looked at.}}"
 
 #: src/client/features/organise/organise-text.ts
 msgid "{count, plural, one {{shown} highlight tagged.} other {{shown} highlights tagged.}}"
 msgstr "{count, plural, one {{shown} highlight tagged.} other {{shown} highlights tagged.}}"
+
+#: src/client/features/organise/organise-text.ts
+msgid "{count, plural, one {{shown} highlight with no tag that your model hasn’t looked at.} other {{shown} highlights with no tag that your model hasn’t looked at.}}"
+msgstr "{count, plural, one {{shown} highlight with no tag that your model hasn’t looked at.} other {{shown} highlights with no tag that your model hasn’t looked at.}}"
 
 #: src/client/features/organise/organise-text.ts
 msgid "{count, plural, one {{shown} suggestion dismissed.} other {{shown} suggestions dismissed.}}"
@@ -6993,6 +6993,10 @@ msgstr "New shelf: {name}"
 msgid "New smart shelf"
 msgstr "New smart shelf"
 
+#: src/client/features/organise/OrganisePage.tsx
+msgid "New suggestions have come in."
+msgstr "New suggestions have come in."
+
 #: src/client/features/account/sign-in-text.ts
 msgid "New to Folio?"
 msgstr "New to Folio?"
@@ -7460,8 +7464,8 @@ msgid "Nothing is put on a shelf until you press it."
 msgstr "Nothing is put on a shelf until you press it."
 
 #: src/client/features/organise/organise-text.ts
-msgid "Nothing left to sort."
-msgstr "Nothing left to sort."
+msgid "Nothing new to look at."
+msgstr "Nothing new to look at."
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "Nothing new."
@@ -7480,8 +7484,8 @@ msgid "Nothing read in {year}."
 msgstr "Nothing read in {year}."
 
 #: src/client/features/organise/organise-text.ts
-msgid "Nothing to add: they’re on that shelf already."
-msgstr "Nothing to add: they’re on that shelf already."
+msgid "Nothing to add: they’re on that shelf already, or were deleted."
+msgstr "Nothing to add: they’re on that shelf already, or were deleted."
 
 #: src/client/features/player/HighlightSentenceButton.tsx
 msgid "Nothing to highlight yet"
@@ -7506,6 +7510,10 @@ msgstr "Nothing was added. Your shelves hold {MAX_SHELF_BOOKS_PER_USER} books at
 #: src/client/features/connected-apps/ConsentPage.tsx
 msgid "Nothing was connected"
 msgstr "Nothing was connected"
+
+#: src/client/features/organise/organise-text.ts
+msgid "Nothing was tagged: a highlight can have ten tags, and those have ten already."
+msgstr "Nothing was tagged: a highlight can have ten tags, and those have ten already."
 
 #: src/client/features/organise/organise-text.ts
 msgid "Nothing was ticked, so nothing changed."
@@ -9759,8 +9767,8 @@ msgid "Sent for each: its title, author, language, description, chapter titles a
 msgstr "Sent for each: its title, author, language, description, chapter titles and the first lines of its text, with the names of your shelves. An audiobook has no text to send."
 
 #: src/client/features/organise/organise-text.ts
-msgid "Sent for each: the passage, your note on it, and the book’s title and author, with the tags you use."
-msgstr "Sent for each: the passage, your note on it, and the book’s title and author, with the tags you use."
+msgid "Sent for each: the passage, your note on it, and the book’s title and author, with the tags you use most."
+msgstr "Sent for each: the passage, your note on it, and the book’s title and author, with the tags you use most."
 
 #: src/routes/account/api-keys.tsx
 msgid "Separated by commas, such as af_heart, am_michael. Leave it empty to use the list a Kokoro-FastAPI server gives."
@@ -9891,6 +9899,10 @@ msgstr "Show more"
 #: src/client/features/github-repos/RepoViewer.tsx
 msgid "Show pictures from other sites"
 msgstr "Show pictures from other sites"
+
+#: src/client/features/organise/OrganisePage.tsx
+msgid "Show them"
+msgstr "Show them"
 
 #: src/client/features/notes/NotesPage.tsx
 #: src/routes/account/highlights/index.tsx
@@ -12952,8 +12964,8 @@ msgid "When you look up a book’s details or a word, Folio’s server asks Open
 msgstr "When you look up a book’s details or a word, Folio’s server asks Open Library, Wiktionary or Wikipedia for the title, ISBN or word. When a book you import has an ISBN and lacks a cover, a description or a year, the server asks Open Library for that ISBN, and Google Books too if this site is set up to use it, to fill them in. Your IP address isn’t sent to them, except that your browser loads the covers a search of yours finds from Open Library or Google Books, which then see it."
 
 #: src/routes/privacy.tsx
-msgid "When you press Start on the Organise page, up to 100 of your books or articles on no shelf, or 250 of your highlights with no tag, go to that provider in the same way, on your own key, in short extracts. For a book: its title, author, language, description, chapter titles and the first lines of its text (an audiobook’s text isn’t sent, as it has none). For an article: its title, site and language, with its summary if it has one, or else its description and the first lines of its text. For a highlight: the passage, your note on it, and the book’s title and author. The names of your shelves, or the tags you use, go with them. From a book’s own page, only that book goes. Nothing is sent until you press Start, or Continue on a run that stopped. Folio keeps the shelves and tags that come back, or that there were none, with the model’s name and how far the run got, for 30 days at most, or until you press Clear there or delete the book, the highlight or your account. Nothing goes on a shelf or gets a tag until you accept it."
-msgstr "When you press Start on the Organise page, up to 100 of your books or articles on no shelf, or 250 of your highlights with no tag, go to that provider in the same way, on your own key, in short extracts. For a book: its title, author, language, description, chapter titles and the first lines of its text (an audiobook’s text isn’t sent, as it has none). For an article: its title, site and language, with its summary if it has one, or else its description and the first lines of its text. For a highlight: the passage, your note on it, and the book’s title and author. The names of your shelves, or the tags you use, go with them. From a book’s own page, only that book goes. Nothing is sent until you press Start, or Continue on a run that stopped. Folio keeps the shelves and tags that come back, or that there were none, with the model’s name and how far the run got, for 30 days at most, or until you press Clear there or delete the book, the highlight or your account. Nothing goes on a shelf or gets a tag until you accept it."
+msgid "When you press Start on the Organise page, up to 100 of your books or articles on no shelf, or 250 of your highlights with no tag, go to that provider in the same way, on your own key, in short extracts. For a book: its title, author, language, description, chapter titles and the first lines of its text (an audiobook’s text isn’t sent, as it has none). For an article: its title, site and language, with its summary if it has one, or else its description and the first lines of its text. For a highlight: the passage, your note on it, and the book’s title and author. The names of your shelves, or the tags you use most, go with them. From a book’s own page, only that book goes. Nothing is sent until you press Start, or Continue on a run that stopped. Folio keeps the shelves and tags that come back, or that there were none, with the model’s name, your endpoint’s address if you use one, and how far the run got, for 30 days at most, or until you press Clear there or delete the book, the highlight or your account. Your activity log keeps that a request was made, with the model’s name, for a year. Nothing goes on a shelf or gets a tag until you accept it."
+msgstr "When you press Start on the Organise page, up to 100 of your books or articles on no shelf, or 250 of your highlights with no tag, go to that provider in the same way, on your own key, in short extracts. For a book: its title, author, language, description, chapter titles and the first lines of its text (an audiobook’s text isn’t sent, as it has none). For an article: its title, site and language, with its summary if it has one, or else its description and the first lines of its text. For a highlight: the passage, your note on it, and the book’s title and author. The names of your shelves, or the tags you use most, go with them. From a book’s own page, only that book goes. Nothing is sent until you press Start, or Continue on a run that stopped. Folio keeps the shelves and tags that come back, or that there were none, with the model’s name, your endpoint’s address if you use one, and how far the run got, for 30 days at most, or until you press Clear there or delete the book, the highlight or your account. Your activity log keeps that a request was made, with the model’s name, for a year. Nothing goes on a shelf or gets a tag until you accept it."
 
 #: src/routes/privacy.tsx
 msgid "When you read a note’s handwriting with AI, from the note’s own page, Folio’s server draws each page as an image and sends it to that provider in the same way, on your own key, as Ask sends passages, and sends the text of the note’s pages when you ask for a summary or flashcards. When you ask a question about the note, it sends the question, up to six questions you asked before it with their answers, and the text of the note’s pages. Folio keeps neither the question nor the answer. Nothing is sent until you press Read the handwriting, Read again, Summarise, Make flashcards or Ask. Folio keeps the text that comes back with the note, as said above, until you delete the page, the note or your account. A page’s text can be your own: you can correct it or type it yourself, which sends it to no provider, and Folio keeps it in the same way. It is then the text that a summary, flashcards or a question sends, and it goes with the page’s image if you have a page read again after changing it. What Folio stores of a note is still never an image."
@@ -13822,6 +13834,10 @@ msgstr "Your answer is sent to your endpoint to be marked."
 #: src/client/features/organise/organise-text.ts
 msgid "Your API key was refused. Check it on API keys, then continue."
 msgstr "Your API key was refused. Check it on API keys, then continue."
+
+#: src/client/features/organise/organise-text.ts
+msgid "Your Ask model or endpoint changed since you opened this page, so nothing was sent. The page names the new one now: press again to use it."
+msgstr "Your Ask model or endpoint changed since you opened this page, so nothing was sent. The page names the new one now: press again to use it."
 
 #: src/client/features/organise/organise-text.ts
 msgid "Your Ask model or endpoint changed. Continue goes on with the one you chose now."
