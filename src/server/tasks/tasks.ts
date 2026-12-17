@@ -15,6 +15,7 @@ import { watchTasks } from '../metrics.ts'
 import { sweepApps } from '../oauth/store.ts'
 import { sweepStates } from '../oidc/store.ts'
 import { sweepOpdsKeys } from '../opds/keys.ts'
+import { sweepOrganise } from '../organise/run.ts'
 import { sweepPaceEvents } from '../pace.ts'
 import { sweepChallenges } from '../passkeys/store.ts'
 import { logError } from '../redact.ts'
@@ -62,6 +63,7 @@ const SWEEPS: Record<string, (db: Db) => Promise<unknown>> = {
   'hand-offs between requests': sweepHandoffs,
   'unfinished two-step setups': sweepTwoStepSetups,
   'webhook deliveries': sweepDeliveries,
+  'suggested shelves and tags': sweepOrganise,
 }
 
 /**

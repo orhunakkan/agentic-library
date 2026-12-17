@@ -243,6 +243,22 @@ describe('GET /account/export', () => {
         addedAt: '2026-12-08T09:00:00.000Z',
       },
     ])
+    expect(data.organiseSuggestions).toEqual([
+      {
+        book: { slug: privateBookSlug(ada.bookId), title: 'ada-mark book' },
+        passage: null,
+        names: ['ada-mark suggestion'],
+        state: 'proposed',
+        createdAt: '2026-12-17T09:00:00.000Z',
+      },
+      {
+        book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },
+        passage: 'ada-mark highlight',
+        names: [],
+        state: 'settled',
+        createdAt: '2026-12-17T08:00:00.000Z',
+      },
+    ])
     expect(data.speechUsage).toEqual([
       { minute: expect.any(String), characters: 321, otherCharacters: 45, requests: 3 },
     ])

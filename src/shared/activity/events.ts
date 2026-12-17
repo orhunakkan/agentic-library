@@ -30,6 +30,7 @@ export const AUDIT_EVENTS = [
   'article.summarised',
   'article.summary_changed',
   'article.filing_changed',
+  'library.organised',
   'book.deleted',
   'book.searched',
   'book.removed',

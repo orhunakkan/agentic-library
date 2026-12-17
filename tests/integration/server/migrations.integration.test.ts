@@ -83,6 +83,8 @@ describe('migrations', () => {
       'oauth_tokens',
       'oidc_states',
       'opds_keys',
+      'organise_items',
+      'organise_runs',
       'outbound_turns',
       'pace_events',
       'passkey_challenges',
@@ -1094,6 +1096,41 @@ describe('migrations', () => {
     await expect(guide({ slug: 'a', page: 0 })).rejects.toThrow(/check/)
     await sql`delete from users where id = ${userId}`
     expect(await sql`select 1 from study_guides`).toHaveLength(0)
+  })
+
+  it('add the Organise page’s runs and items: one run a reader, and one item a book or highlight, gone with it', async () => {
+    await migrateBefore('0094')
+    const userId = await newMember('sorter')
+    await migrate({ url: databaseUrl })
+    const run = (values: { answers?: string; done?: number }) => sql`
+      insert into organise_runs (user_id, answers, total, done)
+      values (${userId}, ${values.answers ?? 'anthropic claude'}, 1, ${values.done ?? 0})`
+    await expect(run({ answers: '' })).rejects.toThrow(/check/)
+    await expect(run({ done: -1 })).rejects.toThrow(/check/)
+    await run({})
+    await expect(run({})).rejects.toThrow(/organise_runs_pkey/)
+    const [book] = await sql<{ id: string }[]>`
+      insert into user_books (user_id, title, author, language, chapter_count)
+      values (${userId}, 'Tea', 'Ada', 'en', 1) returning id`
+    const bookId = book?.id ?? ''
+    const [highlight] = await sql<{ id: string }[]>`
+      insert into highlights (user_id, book_slug, page, start_offset, end_offset, exact, color)
+      values (${userId}, 'emma', 1, 0, 4, 'Once', 'yellow') returning id`
+    const highlightId = highlight?.id ?? ''
+    const item = (values: { book?: string; highlight?: string; state?: string; names?: string[] }) => sql`
+      insert into organise_items (user_id, user_book_id, highlight_id, state, names)
+      values (${userId}, ${values.book ?? null}, ${values.highlight ?? null}, ${values.state ?? 'waiting'},
+        ${values.names ?? []})`
+    await expect(item({})).rejects.toThrow(/check/)
+    await expect(item({ book: bookId, highlight: highlightId })).rejects.toThrow(/check/)
+    await expect(item({ book: bookId, state: 'done' })).rejects.toThrow(/check/)
+    await expect(item({ book: bookId, names: ['a', 'b', 'c', 'd', 'e', 'f'] })).rejects.toThrow(/check/)
+    await item({ book: bookId })
+    await expect(item({ book: bookId })).rejects.toThrow(/unique/)
+    await item({ highlight: highlightId, state: 'proposed', names: ['wit'] })
+    await sql`delete from user_books where id = ${bookId}`
+    await sql`delete from highlights where id = ${highlightId}`
+    expect(await sql`select 1 from organise_items`).toHaveLength(0)
   })
 
   it('roll a failing file back completely', async () => {

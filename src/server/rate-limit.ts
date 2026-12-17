@@ -34,6 +34,12 @@ export const NOTE_AI_LIMIT: Limit = { max: 120, windowMs: 60 * MINUTE, blockMs: 
 export const ARTICLE_SUMMARY_LIMIT: Limit = { max: 60, windowMs: 60 * MINUTE, blockMs: 0 }
 
 /**
+ * Requests for shelves and tags made from the Organise page per reader, on their own AI key. Each asks about several
+ * items, and one press makes at most 20.
+ */
+export const ORGANISE_LIMIT: Limit = { max: 60, windowMs: 60 * MINUTE, blockMs: 0 }
+
+/**
  * Transcripts of audiobooks started or gone on with a day, per reader. Each sends hours of sound, to a server readers
  * share or on the reader's own OpenAI key.
  */

@@ -416,6 +416,17 @@ const rows = (): AccountRows => ({
       link: null,
     },
   ],
+  organiseSuggestions: [
+    { slug: null, userBookId: BOOK_ID, passage: null, names: ['Trade'], state: 'proposed', createdAt: at(34) },
+    {
+      slug: 'pride-and-prejudice',
+      userBookId: null,
+      passage: 'It is a truth',
+      names: [],
+      state: 'settled',
+      createdAt: at(33),
+    },
+  ],
   speechUsage: [{ minute: at(21), characters: 1234, otherCharacters: 56, requests: 12 }],
   speechReplacements: [{ phrase: 'Nguyen', say: 'win', createdAt: at(33) }],
   webhooks: [
@@ -590,6 +601,7 @@ describe('toAccountExport', () => {
       'studyGuides',
       'askPrompts',
       'notes',
+      'organiseSuggestions',
       'speechUsage',
       'speechReplacements',
       'webhooks',
@@ -981,6 +993,22 @@ describe('toAccountExport', () => {
         link: null,
       },
     ])
+    expect(out.organiseSuggestions).toEqual([
+      {
+        book: { slug: privateBookSlug(BOOK_ID), title: 'My notes' },
+        passage: null,
+        names: ['Trade'],
+        state: 'proposed',
+        createdAt: at(34).toISOString(),
+      },
+      {
+        book: { slug: 'pride-and-prejudice', title: 'Pride and Prejudice' },
+        passage: 'It is a truth',
+        names: [],
+        state: 'settled',
+        createdAt: at(33).toISOString(),
+      },
+    ])
     expect(keysOf(out.speechUsage[0])).toEqual(['minute', 'characters', 'otherCharacters', 'requests'])
     expect(out.speechReplacements).toEqual([{ phrase: 'Nguyen', say: 'win', createdAt: at(33).toISOString() }])
     expect(out.webhooks).toEqual([
@@ -1289,6 +1317,7 @@ describe('toAccountExport', () => {
         journal: [],
         askPrompts: [],
         notes: [],
+        organiseSuggestions: [],
         speechUsage: [],
         speechReplacements: [],
         webhooks: [],

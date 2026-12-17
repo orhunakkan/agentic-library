@@ -103,6 +103,7 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     studyGuides,
     askPrompts,
     notes,
+    organiseSuggestions,
     speechUsage,
     speechReplacements,
     webhooks,
@@ -521,6 +522,20 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
         ) end as link
       from notes n left join note_links l on l.note_id = n.id
       where n.user_id = ${userId} order by n.created_at, n.id`,
+    db<
+      {
+        book_slug: string | null
+        user_book_id: string | null
+        passage: string | null
+        names: string[]
+        state: string
+        created_at: Date
+      }[]
+    >`
+      select h.book_slug, coalesce(i.user_book_id, h.user_book_id) as user_book_id, h.exact as passage, i.names, i.state,
+        i.created_at
+      from organise_items i left join highlights h on h.id = i.highlight_id
+      where i.user_id = ${userId} order by i.created_at desc, i.id`,
     db<{ minute: Date; characters: number; otherCharacters: number; requests: number }[]>`
       select minute, characters, other_characters as "otherCharacters", requests
       from speech_usage where user_id = ${userId} order by minute`,
@@ -938,6 +953,13 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
         highlightId: note.link.highlight_id,
         inText: note.link.in_text,
       },
+    })),
+    organiseSuggestions: organiseSuggestions.map((item) => ({
+      ...bookKey(item),
+      passage: item.passage,
+      names: item.names,
+      state: item.state,
+      createdAt: item.created_at,
     })),
     speechUsage,
     speechReplacements,

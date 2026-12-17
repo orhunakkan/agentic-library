@@ -407,6 +407,34 @@ export async function requestSummary(
   return article.summarised ? 'summarised' : 'waiting'
 }
 
+/** The summary the reader's AI model wrote of their article; null when it has none, or isn't their article. */
+export async function articleSummary(db: Db, userId: number, bookId: string): Promise<string | null> {
+  const [article] = await db<{ summary: string | null }[]>`
+    select summary from user_books
+    where id = ${bookId} and user_id = ${userId} and status = 'ready' and article_url is not null`
+  return article?.summary ?? null
+}
+
+/**
+ * The reader's ready books (audiobooks among them) or articles, archived ones too, that are on no shelf, newest first.
+ * One the Organise page has asked about is left out, and so is an article whose own card has shelves to suggest, or soon
+ * will.
+ */
+export async function unshelvedIds(db: Db, userId: number, scope: 'books' | 'articles'): Promise<string[]> {
+  const ofScope =
+    scope === 'books'
+      ? db`b.article_url is null`
+      : db`b.article_url is not null and cardinality(b.suggested_shelves) = 0
+          and b.summary_state is distinct from 'pending'`
+  const rows = await db<{ id: string }[]>`
+    select b.id from user_books b
+    where b.user_id = ${userId} and b.status = 'ready' and ${ofScope}
+      and not exists (select 1 from shelf_books s where s.user_book_id = b.id)
+      and not exists (select 1 from organise_items i where i.user_book_id = b.id)
+    order by b.ready_at desc, b.id`
+  return rows.map((row) => row.id)
+}
+
 /** The address of each of the reader's saved articles among `ids`, by book id; a book or someone else's is left out. */
 export async function articleUrls(db: Db, userId: number, ids: readonly string[]): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map()

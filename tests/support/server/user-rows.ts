@@ -182,6 +182,14 @@ export async function userWithEveryRow(raw: Sql, username: string, role = 'membe
       ${`${mark} repo note`}
     from github_repos where user_id = ${userId}`
   await raw`
+    insert into organise_runs (user_id, answers, total, done) values (${userId}, 'anthropic claude-haiku-5-5', 2, 2)`
+  await raw`
+    insert into organise_items (user_id, user_book_id, state, names, created_at)
+    values (${userId}, ${bookId}, 'proposed', ${[`${mark} suggestion`]}, '2026-12-17T09:00:00Z')`
+  await raw`
+    insert into organise_items (user_id, highlight_id, state, created_at)
+    values (${userId}, ${highlightId}, 'settled', '2026-12-17T08:00:00Z')`
+  await raw`
     insert into speech_usage (user_id, minute, characters, other_characters, requests)
     values (${userId}, date_trunc('minute', now()), 321, 45, 3)`
   const [note] = await raw<{ id: string }[]>`
@@ -345,6 +353,8 @@ export const ROWS_PER_USER = {
   note_links: 1,
   github_repos: 1,
   repo_highlights: 1,
+  organise_runs: 1,
+  organise_items: 2,
   speech_usage: 1,
   speech_replacements: 1,
   webhooks: 1,

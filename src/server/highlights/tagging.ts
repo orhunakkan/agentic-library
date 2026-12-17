@@ -44,6 +44,16 @@ export async function tagsForSuggesting(db: Db, userId: number): Promise<string[
   return (await tagsInUse(db, userId)).map(({ tag }) => tag)
 }
 
+/** The reader's highlights with no tag that the Organise page hasn't asked about, newest first. */
+export async function untaggedHighlights(db: Db, userId: number): Promise<string[]> {
+  const rows = await db<{ id: string }[]>`
+    select h.id from highlights h
+    where h.user_id = ${userId} and h.tags = '{}'
+      and not exists (select 1 from organise_items i where i.highlight_id = h.id)
+    order by h.created_at desc, h.id`
+  return rows.map((row) => row.id)
+}
+
 /**
  * Adds a tag to those of the reader's highlights that don't have it, and tells webhooks and Readwise as a change made
  * by hand does. `full` counts those left alone because they have as many tags as a highlight can.

@@ -57,6 +57,9 @@ export const USER_TABLES: Record<string, string | null> = {
   ask_prompts: 'askPrompts',
   notes: 'notes',
   note_links: 'notes',
+  organise_items: 'organiseSuggestions',
+  /** How far the last run got, for as long as its items are kept: not exported. */
+  organise_runs: null,
   speech_usage: 'speechUsage',
   speech_replacements: 'speechReplacements',
   webhooks: 'webhooks',
@@ -375,6 +378,11 @@ export interface AccountRows {
         })
       | null
   }[]
+  /**
+   * What the Organise page asked the reader's model about in the last 30 days: a book or article with the shelves
+   * suggested for it, or a highlight, by its passage, with the tags; `state` is where it stands.
+   */
+  organiseSuggestions: (BookKey & { passage: string | null; names: string[]; state: string; createdAt: Date })[]
   speechUsage: { minute: Date; characters: number; otherCharacters: number; requests: number }[]
   /** The words the reader wants read aloud differently. */
   speechReplacements: { phrase: string; say: string; createdAt: Date }[]
@@ -787,6 +795,13 @@ export function toAccountExport(
         highlight: note.link.highlightId,
         inText: note.link.inText,
       },
+    })),
+    organiseSuggestions: rows.organiseSuggestions.map((item) => ({
+      book: book(item),
+      passage: item.passage,
+      names: item.names,
+      state: item.state,
+      createdAt: iso(item.createdAt),
     })),
     speechUsage: rows.speechUsage.map((u) => ({
       minute: iso(u.minute),

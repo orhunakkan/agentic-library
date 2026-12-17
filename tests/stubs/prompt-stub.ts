@@ -167,8 +167,11 @@ export function wantedReads(question: unknown): string[][] {
     .filter((group) => group.length)
 }
 
-/** The kinds of note request, an article's summary and a quiz answer's mark, told apart by the system prompt each sends. */
-export type NoteKind = 'read' | 'summary' | 'cards' | 'ask' | 'article' | 'mark'
+/**
+ * The kinds of note request, an article's summary, a quiz answer's mark, and shelves or tags for saved items, told apart
+ * by the system prompt each sends.
+ */
+export type NoteKind = 'read' | 'summary' | 'cards' | 'ask' | 'article' | 'mark' | 'shelves' | 'tags'
 
 /** The name of the schema each kind of note request answers to; a note's summary is plain text. */
 export const NOTE_SCHEMAS: Record<Exclude<NoteKind, 'summary'>, string> = {
@@ -177,6 +180,8 @@ export const NOTE_SCHEMAS: Record<Exclude<NoteKind, 'summary'>, string> = {
   ask: 'note_answer',
   article: 'article_summary',
   mark: 'answer_mark',
+  shelves: 'suggestions',
+  tags: 'suggestions',
 }
 
 /** Which note request a system prompt or instructions belong to, or null when they aren't a note's or an article's. */
@@ -188,6 +193,8 @@ export function noteKind(system: unknown): NoteKind | null {
   if (text.startsWith('You answer a reader’s questions about their handwritten note')) return 'ask'
   if (text.startsWith('You summarise an article')) return 'article'
   if (text.startsWith('You mark a reader’s written answer')) return 'mark'
+  if (text.startsWith('You suggest shelves')) return 'shelves'
+  if (text.startsWith('You suggest tags')) return 'tags'
   return null
 }
 
@@ -218,6 +225,23 @@ function articleAnswer(text: string): string {
   })
 }
 
+/** A marker that makes the stubs answer a batch of saved items with JSON that isn't its schema when one holds it. */
+export const ORGANISE_JUNK = '[organise:junk]'
+
+/** The new shelf and the new tag the stubs suggest for the first item of every batch. */
+export const STUB_NEW_NAMES = { shelves: 'Stub shelf', tags: 'stubtag' }
+
+/** The stubs' shelves or tags: the first name the reader has, in capitals, for every item, and a new one for the first. */
+function suggestionsAnswer(text: string, kind: 'shelves' | 'tags'): string {
+  if (text.includes(ORGANISE_JUNK)) return JSON.stringify({ suggestions: 'History, mostly.' })
+  const own = unescaped(/<name>(.*)<\/name>/.exec(text)?.[1] ?? '')
+  const items = [...text.matchAll(/<item n="(\d+)">/g)].map((match, i) => ({
+    n: Number(match[1]),
+    names: [...(own ? [own.toUpperCase()] : []), ...(i === 0 ? [STUB_NEW_NAMES[kind]] : [])],
+  }))
+  return JSON.stringify({ items })
+}
+
 /** A marker that makes the stubs answer a note's flashcards or a question with text that isn't JSON when a page holds it. */
 export const NOTE_JUNK = '[note:junk]'
 
@@ -245,7 +269,7 @@ export const NOTE_LONG_TEXT = Array.from(
 ).join('\n')
 
 /**
- * The stubs' answer to a note request, or an article's summary. A read sees "Stub handwriting" when an image came with it and nothing when none
+ * The stubs' answer to a note request, an article's summary or shelves and tags. A read sees "Stub handwriting" when an image came with it and nothing when none
  * did; a summary counts the pages sent; cards are three within the limits and one whose front is too long, or text that
  * isn't JSON when a page holds NOTE_JUNK.
  */
@@ -255,6 +279,7 @@ export function noteAnswer(kind: NoteKind, { image, text }: { image: boolean; te
   if (kind === 'ask') return questionAnswer(text)
   if (kind === 'article') return articleAnswer(text)
   if (kind === 'mark') return markAnswer(text)
+  if (kind === 'shelves' || kind === 'tags') return suggestionsAnswer(text, kind)
   if (text.includes(NOTE_JUNK)) return 'Here are some cards: what is supply? what is demand?'
   return JSON.stringify({
     cards: [

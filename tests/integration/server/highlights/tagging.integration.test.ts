@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, vi } from 'vitest'
 import { closeDb, getDb } from '~/server/db'
-import { highlightsToTag, tagHighlights, tagsForSuggesting } from '~/server/highlights/tagging'
+import { highlightsToTag, tagHighlights, tagsForSuggesting, untaggedHighlights } from '~/server/highlights/tagging'
 import { scheduleReadwisePush } from '~/server/readwise/schedule'
 import { nudgeWebhooks } from '~/server/webhooks/schedule'
 import { it, raw } from '../../../support/server/db-test'
@@ -117,6 +117,20 @@ describe('highlightsToTag', () => {
       },
       { id: gone, quote: 'It is a truth', note: null, tags: [], bookTitle: null, bookAuthor: null },
     ])
+  })
+})
+
+describe('untaggedHighlights', () => {
+  it('names the reader’s highlights with no tag that weren’t asked about, newest first', async () => {
+    const { id: userId } = await newReader(db())
+    await highlight((await newReader(db())).id)
+    await highlight(userId, { tags: ['wit'] })
+    const older = await highlight(userId)
+    await raw`update highlights set created_at = now() - interval '1 day' where id = ${older}`
+    const newer = await highlight(userId)
+    const asked = await highlight(userId)
+    await raw`insert into organise_items (user_id, highlight_id, state) values (${userId}, ${asked}, 'settled')`
+    expect(await untaggedHighlights(db(), userId)).toEqual([newer, older])
   })
 })
 

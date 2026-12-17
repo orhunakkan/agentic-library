@@ -6160,6 +6160,11 @@ msgstr "Library"
 msgid "Library stats"
 msgstr "Library stats"
 
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "library.organised"
+msgstr "library.organised"
+
 #: src/client/features/notes/Toolbar.tsx
 #: src/client/features/reader/prefs.ts
 msgid "Light"

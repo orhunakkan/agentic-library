@@ -31,6 +31,7 @@ import {
   startImport,
   storeChapter,
   sweepStaleUploads,
+  unshelvedIds,
 } from '~/server/user-books'
 import { nudgeWebhooks } from '~/server/webhooks/schedule'
 import { privateBookSlug } from '~/shared/content/book-slug'
@@ -41,6 +42,7 @@ import { NO_DETAILS } from '~/shared/import/details.ts'
 import { MAX_BOOK_HTML_BYTES } from '~/shared/import/limits'
 import { countWords } from '~/shared/import/render'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
+import { readyAudiobook, readyEbook } from '../../support/server/audiobooks'
 import { PASSWORD_HASH } from '../../support/server/user-rows'
 import { sessionCookie, testUser } from '../../support/server/users'
 
@@ -428,6 +430,33 @@ describe('articleUrls', () => {
     const ids = [mine?.id ?? '', theirs?.id ?? '', bookId]
     expect(await articleUrls(db(), alice.id, ids)).toEqual(new Map([[mine?.id, 'https://news.test/mine']]))
     expect(await articleUrls(db(), alice.id, [])).toEqual(new Map())
+  })
+})
+
+describe('unshelvedIds', () => {
+  it('names the books, or the articles, on no shelf and not asked about, newest first', async () => {
+    const { id: userId } = await newUser('sorter')
+    const { id: other } = await newUser('other')
+    await readyEbook(raw, other)
+    await readyEbook(raw, userId, { uploading: true })
+    const audiobook = await readyAudiobook(raw, userId)
+    const [older, newer, shelved, asked] = await Promise.all([1, 2, 3, 4].map(() => readyEbook(raw, userId)))
+    await raw`update user_books set ready_at = now() - interval '1 day' where id = ${audiobook}`
+    await raw`update user_books set ready_at = now() - interval '2 days' where id = ${older ?? ''}`
+    await raw`
+      with made as (insert into shelves (user_id, name, name_key) values (${userId}, 'Trade', 'trade') returning id)
+      insert into shelf_books (shelf_id, user_id, user_book_id) select id, ${userId}, ${shelved ?? ''} from made`
+    await raw`insert into organise_items (user_id, user_book_id, state) values (${userId}, ${asked ?? ''}, 'settled')`
+    expect(await unshelvedIds(db(), userId, 'books')).toEqual([newer, audiobook, older])
+
+    const article = (n: number) => readyEbook(raw, userId, { articleUrl: `https://news.test/${n}` })
+    const [archived, suggested, pending, failed] = await Promise.all([1, 2, 3, 4].map(article))
+    await raw`
+      update user_books set archived_at = now(), ready_at = now() - interval '1 day' where id = ${archived ?? ''}`
+    await raw`update user_books set suggested_shelves = '{Trade}' where id = ${suggested ?? ''}`
+    await raw`update user_books set summary_state = 'pending' where id = ${pending ?? ''}`
+    await raw`update user_books set summary_state = 'failed' where id = ${failed ?? ''}`
+    expect(await unshelvedIds(db(), userId, 'articles')).toEqual([failed, archived])
   })
 })
 
