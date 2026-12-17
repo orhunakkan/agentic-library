@@ -250,6 +250,17 @@ describe('useAskVoice', () => {
   })
 
   describe('in a conversation', () => {
+    /**
+     * CI's Chromium has no microphone, so the real one fails there with `audio-capture` and ends each conversation before
+     * it listens. Each test gets a stand-in that opens, unless it stubs its own.
+     */
+    beforeEach(() => {
+      const track = { readyState: 'live', stop: () => {} }
+      vi.spyOn(navigator.mediaDevices, 'getUserMedia').mockResolvedValue({
+        getAudioTracks: () => [track],
+      } as unknown as MediaStream)
+    })
+
     const turn = (hook: ReturnType<typeof mountHook<AskVoiceOptions, ReturnType<typeof useAskVoice>>>) =>
       hook.current.turn
     /** Mounts the hook and starts a conversation, up to the microphone opening. */
