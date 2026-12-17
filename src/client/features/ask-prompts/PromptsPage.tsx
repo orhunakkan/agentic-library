@@ -1,5 +1,6 @@
 import { useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useToast } from '~/client/components/Toast'
 import { AccountPage, Button, Notice, Section } from '~/client/features/account/ui'
 import { DialogTitle, Modal } from '~/client/features/admin/ConfirmDialog'
@@ -19,9 +20,6 @@ import {
   statusText,
 } from './prompt-messages'
 import { useAskPrompts } from './use-ask-prompts'
-
-const focusEdit = (id: string) =>
-  requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-prompt-edit="${id}"]`)?.focus())
 
 function Starters({ onUse }: { onUse: (draft: PromptDraft) => void }) {
   const { t } = useLingui()
@@ -104,6 +102,15 @@ function PromptsList({ initial }: { initial: readonly AskPromptView[] }) {
     starterUses: 0,
   })
 
+  /**
+   * Puts the prompt's card back in place of its form, and the focus on its Edit button. It renders at once: after a save
+   * a frame can come before React's own render, with no Edit button there yet to focus.
+   */
+  const closeEdit = (id: string) => {
+    flushSync(() => setEditing(null))
+    document.querySelector<HTMLElement>(`[data-prompt-edit="${id}"]`)?.focus()
+  }
+
   const report = (next: PromptStatus, name: string) =>
     setStatus((s) => ({ status: next, name, reportCount: (s?.reportCount ?? 0) + 1 }))
   const refused = (problem: PromptProblem) => toast(t(promptProblemText(problem)))
@@ -167,19 +174,15 @@ function PromptsList({ initial }: { initial: readonly AskPromptView[] }) {
                   onSave={async (fields) => {
                     const result = await edit(prompt.id, fields)
                     if (result.ok) {
-                      setEditing(null)
                       report('saved', result.value.name)
-                      focusEdit(prompt.id)
+                      closeEdit(prompt.id)
                     } else if (result.problem === 'not_found') {
                       setEditing(null)
                       refused('not_found')
                     }
                     return result
                   }}
-                  onCancel={() => {
-                    setEditing(null)
-                    focusEdit(prompt.id)
-                  }}
+                  onCancel={() => closeEdit(prompt.id)}
                 />
               </li>
             ) : (

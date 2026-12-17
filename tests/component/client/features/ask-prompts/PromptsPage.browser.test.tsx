@@ -344,6 +344,19 @@ describe('PromptsPage: editing', () => {
     await expect.element(newPrompt).toBeVisible()
   })
 
+  it('gives focus back to Edit after a save even when the next frame comes before the page has rendered', async () => {
+    fetchSpy.mockResolvedValue(answer(200, { prompt: EXPLAIN }))
+    await mountPrompts([SUMMARISE, EXPLAIN])
+    await startEdit('Explain')
+    /** A busy device can draw a frame before React renders what the save changed, so here every frame is at once. */
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      callback(performance.now())
+      return 0
+    })
+    await editing.getByRole('button', { name: 'Save' }).click()
+    await expect.element(cardOf('Explain').getByRole('button', { name: 'Edit' })).toHaveFocus()
+  })
+
   it('cancels an edit, giving focus back to Edit', async () => {
     await mountPrompts([SUMMARISE, EXPLAIN])
     await startEdit('Summarise')
