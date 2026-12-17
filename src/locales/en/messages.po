@@ -5920,8 +5920,8 @@ msgid "Its audio files aren’t all MP3 or all MP4."
 msgstr "Its audio files aren’t all MP3 or all MP4."
 
 #: src/client/features/home/MoreFeatures.tsx
-msgid "JavaScript, TypeScript, Python (with numpy, pandas and sympy) and SQL code blocks run in your browser."
-msgstr "JavaScript, TypeScript, Python (with numpy, pandas and sympy) and SQL code blocks run in your browser."
+msgid "JavaScript, TypeScript, Python (with numpy, pandas, sympy and matplotlib) and SQL code blocks run in your browser."
+msgstr "JavaScript, TypeScript, Python (with numpy, pandas, sympy and matplotlib) and SQL code blocks run in your browser."
 
 #: src/client/components/AppSidebar.tsx
 #: src/client/features/book-journal/JournalPage.tsx

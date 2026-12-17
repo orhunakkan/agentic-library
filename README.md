@@ -129,8 +129,10 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
     you look up in the dictionary gather on a Words page, by book, with the sentence you met them in, and turn into
     flashcards. Saving them can be turned off there.
   - **Run the code in a book**: JavaScript, TypeScript, Python and SQL code blocks run in your browser. Python runs
-    with numpy, pandas and sympy, downloaded from Folio the first time an example imports one. A book's Python and SQL
-    examples share their variables and tables until you restart them or leave the book.
+    with numpy, pandas, sympy and matplotlib, downloaded from Folio the first time an example needs one, and
+    matplotlib's figures show under the code. A book's Python and SQL examples share their variables and tables until
+    you restart them or leave the book, and “Run all above, then this” first runs the earlier ones in the chapter that
+    haven't run yet.
   - **Follow feeds**: follow a site's RSS or Atom feed. New posts gather on the Feed page, and saving one makes it an
     article.
   - **Read GitHub repositories**: browse public repositories as they were at the last refresh, ask about one with
@@ -460,9 +462,9 @@ pnpm voices:fetch
 NODE_ENV=production pnpm start
 ```
 
-- `pnpm build` downloads the wheels for numpy, pandas and sympy (and the packages they need) once from Pyodide's CDN,
-  checks each against the SHA-256 in Pyodide's lock file, and keeps them in `.cache/run-code/`. A file with the wrong
-  hash fails the build. Readers then get them from your server, never from the CDN.
+- `pnpm build` downloads the wheels for numpy, pandas, sympy and matplotlib (and the packages they need) once from
+  Pyodide's CDN, checks each against the SHA-256 in Pyodide's lock file, and keeps them in `.cache/run-code/`. A file
+  with the wrong hash fails the build. Readers then get them from your server, never from the CDN.
 - `pnpm voices:fetch` downloads the Folio voice’s files to `VOICES_DIR`.
 - `pnpm start` listens on `HOST` and `PORT` (`127.0.0.1:3000` by default). Put a reverse proxy that terminates TLS in
   front of it, and have it set `X-Real-IP`: see [the client's address](#the-clients-address).

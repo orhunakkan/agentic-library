@@ -191,6 +191,7 @@ Accepted: the operator's server hears the audio of whoever uses it, and may keep
 | I | The code calling out | The frame's own CSP: `default-src 'none'`, `connect-src` only to the engines' path |
 | T | Another page talking to the frame, or the frame to the page | The frame takes its port only from its parent, and the page messages only from its own frame (`use-runner.ts`) |
 | I | A frame that navigated away receiving the next example's code | A book's code runs in the frame's worker, which can't navigate the frame. Even so, runs go through a `MessagePort` handed to the frame at its first load, which only that document holds, never posted to the frame's window; any later load closes the port, stops the run going and drops the frame, so the next run starts in a new one (`use-run-session.ts`, `frame-source.ts`) |
+| T, D | A picture the code posts that isn't one, or that is too large to hold or draw | A book's code can post any bytes as a figure. The page takes only a PNG of at most 8 MB and 4,000 pixels each way, reading the size from the bytes and not from the message (`sandbox/figure.ts`), and at most 20 figures and 32 MB in a run (`sandbox/output.ts`). It shows one as an image from a `blob:` address, never as markup, with the code's own labels only as its alt text |
 
 Accepted: a page that took the frame's place can post to the reader's page before its load is seen. The page takes
 only well-formed messages from the frame's window, and every one but `ready` must carry the run's random id, which only
