@@ -2,7 +2,7 @@ import type { I18n } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 
 /** The name `describeDevice` (`~/server/device`) gives a device it knows nothing of. */
-const UNKNOWN_DEVICE = 'Unknown device'
+export const UNKNOWN_DEVICE = 'Unknown device'
 
 /**
  * A device as the server stored it in English, such as “Safari on iPhone” (`describeDevice`), in the page's language.

@@ -66,8 +66,8 @@ export async function epubResponse(
 
 /** `GET /account/books/<id>/epub`: the reader's own book or article as an EPUB file, signed in by the cookie. */
 export async function handleEpubDownload(request: Request, id: string): Promise<Response> {
-  if (!isUuid(id)) return pageText(request, null, 404, NOT_FOUND)
   const session = isDatabaseConfigured() ? await sessionForRequest(request) : null
+  if (!isUuid(id)) return pageText(request, session, 404, NOT_FOUND)
   if (!session) return toSignIn(privateBookHref(id))
   try {
     return await epubResponse(getDb(), session.userId, id, { request, account: session })

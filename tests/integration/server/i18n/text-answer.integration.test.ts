@@ -3,8 +3,11 @@ import { afterAll, describe, expect } from 'vitest'
 import { handleEpubDownload } from '~/server/book-files/download'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
+import { handleAnkiExport } from '~/server/flashcards/export'
+import { handleExport } from '~/server/highlights/export'
 import { handleOpen } from '~/server/highlights/open'
 import { pageText } from '~/server/i18n/text-answer'
+import { handleQuoteCard } from '~/server/quote-card/handler'
 import { type Role, setUserLocale } from '~/server/users'
 import { loadMessages, pageI18n } from '~/shared/i18n/catalogs'
 import { it } from '../../../support/server/db-test'
@@ -67,6 +70,22 @@ describe('a reader with no language saved', () => {
 })
 
 describe('the answers behind download links', () => {
+  it('answer a malformed link in the reader’s saved language too', async () => {
+    await loadMessages('es')
+    const { cookie } = await savedLocale('member', 'es')
+    const spanish = pageI18n({ locale: 'es' })._(msg`Not found`)
+    for (const answer of [
+      await handleOpen(request('/account/highlights/x', { cookie, 'accept-language': 'en' }), 'not-an-id'),
+      await handleEpubDownload(request('/account/books/x/epub', { cookie }), 'not-an-id'),
+      await handleQuoteCard(request('/account/highlights/image/x', { cookie }), 'not-an-id'),
+      await handleExport(request('/account/highlights/x.md', { cookie }), 'Not A Slug!'),
+      await handleAnkiExport(request('/account/flashcards/x.txt', { cookie }), 'Not A Slug!'),
+    ]) {
+      expect(answer.status).toBe(404)
+      expect(await answer.text()).toBe(spanish)
+    }
+  })
+
   it('say Not found in the signed-in admin’s saved language', async () => {
     const { cookie } = await savedPseudo('admin')
     const answer = await handleOpen(

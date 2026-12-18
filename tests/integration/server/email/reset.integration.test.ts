@@ -164,8 +164,9 @@ describe('asking for a reset', () => {
     await forgot('family@example.com', { 'accept-language': 'en' })
     await resetWorkSettled()
     const messages = mailTo('family@example.com')
-    const annMail = messages.find((m) => m.text.includes('ann')) ?? null
-    const bobMail = messages.find((m) => m.text.includes('bob')) ?? null
+    /** Bob's mail is in English, which names him in quotes; Ann's, in the pseudo-locale, is the other one. */
+    const bobMail = messages.find((m) => m.text.includes('“bob”')) ?? null
+    const annMail = messages.find((m) => m !== bobMail) ?? null
     expect(
       untranslatedWords([annMail?.subject ?? 'missing', annMail?.text.split('\n\n')[1] ?? 'missing'], ['Folio', 'ann']),
     ).toEqual([])

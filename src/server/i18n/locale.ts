@@ -17,19 +17,22 @@ export const choosableLocales = (role: Role | null): string[] =>
   })
 
 /**
- * Where a reader reports a mistake in a translation: a new translation issue on the code's repository when SOURCE_URL is
- * on GitHub, otherwise the site's contact, by email or its own page; null with neither.
+ * Where a reader reports a mistake in a translation: a new translation issue on the code's repository when SOURCE_URL
+ * is on GitHub, otherwise the site's contact, by email or its own page; null with neither.
  */
 export function reportHref(sourceUrl: string | null, siteContact: SiteContact | null): string | null {
   const url = sourceUrl ? URL.parse(sourceUrl) : null
-  const [owner, repo] = url?.pathname.split('/').filter(Boolean) ?? []
-  if (url?.hostname === 'github.com' && owner && repo)
+  const [owner, name] = url?.pathname.split('/').filter(Boolean) ?? []
+  const repo = name?.replace(/\.git$/, '')
+  if ((url?.hostname === 'github.com' || url?.hostname === 'www.github.com') && owner && repo)
     return `https://github.com/${owner}/${repo}/issues/new?template=translation.yml`
   if (siteContact?.kind === 'email') return `mailto:${siteContact.value}`
   return siteContact?.value ?? null
 }
 
-/** An account as far as its language goes: its saved choice, if any, and its role, which may allow the pseudo-locale. */
+/**
+ * An account as far as its language goes: its saved choice, if any, and its role, which may allow the pseudo-locale.
+ */
 export type LocaleAccount = { locale: string | null; role: Role } | null
 
 /** The locale for `request` from `account`'s choice, then the request's Accept-Language, then English. */

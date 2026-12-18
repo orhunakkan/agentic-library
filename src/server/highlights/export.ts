@@ -42,8 +42,8 @@ const sourcesFor = (db: Db, userId: number, books: readonly ExportAllBook[], opt
   options.cite ? exportSources(db, userId, books) : Promise.resolve(new Map<string, CitationSource>())
 
 export async function handleExport(request: Request, slug: string): Promise<Response> {
-  if (!isBookSlug(slug)) return pageText(request, null, 404, NOT_FOUND)
   const session = isDatabaseConfigured() ? await sessionForRequest(request) : null
+  if (!isBookSlug(slug)) return pageText(request, session, 404, NOT_FOUND)
   if (!session) return toSignIn(`/account/highlights?book=${slug}`)
   try {
     const db = getDb()

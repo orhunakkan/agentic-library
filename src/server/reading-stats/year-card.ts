@@ -55,8 +55,9 @@ const mostHighlighted = (i18n: I18n) =>
   )
 
 /**
- * The year in review as a 1080×1350 card in the reader's language, in the link previews' colours and Literata throughout. With `titles`, it shows
- * up to six covers and the most-highlighted book; without, it names no book. It never carries the reader's name.
+ * The year in review as a 1080×1350 card in the reader's language, in the link previews' colours and Literata
+ * throughout. With `titles`, it shows up to six covers and the most-highlighted book; without, it names no book. It
+ * never carries the reader's name.
  */
 export function renderYearCardSvg(
   i18n: I18n,

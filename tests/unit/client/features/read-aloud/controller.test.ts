@@ -29,6 +29,7 @@ import type { KeyVoicesState, SpeechVoicesState } from '~/shared/read-aloud/clou
 import { ENGINE_BYTES, FOLIO_VOICES } from '~/shared/read-aloud/folio-voices'
 import { type SpeechChapterData, speechChapter } from '~/shared/read-aloud/speech-text'
 import { memoryStorage } from '../../../../fixtures/cache-storage'
+import { testI18n } from '../../../../support/client/i18n'
 import { fakeVoiceStore } from '../../../../support/client/voice-store'
 
 const book: ChapterBook = {
@@ -1659,7 +1660,7 @@ describe('a daily review', () => {
       },
     ],
     'en-US',
-    'Daily review',
+    testI18n('en'),
   )
   const KEY = data.book.slug
   const fetch = async (slug: string): Promise<FetchResult> =>

@@ -176,14 +176,14 @@
           const texts = JSON.parse(document.getElementById('offline-texts').textContent)
           const known = (tag) => {
             const language = String(tag || '').toLowerCase().split('-')[0]
-            return language === 'en' || language in texts ? language : null
+            return language === 'en' || Object.hasOwn(texts, language) ? language : null
           }
           let saved = null
           try {
             saved = localStorage.getItem('page-locale')
           } catch {
           }
-          const page = saved === 'en' || saved in texts ? saved : null
+          const page = saved === 'en' || (saved !== null && Object.hasOwn(texts, saved)) ? saved : null
           const wanted = page || (navigator.languages || [navigator.language]).map(known).find(Boolean) || 'en'
           if (wanted === 'en') return
           document.documentElement.lang = wanted

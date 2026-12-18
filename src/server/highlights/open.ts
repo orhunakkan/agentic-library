@@ -14,8 +14,8 @@ import { toView } from './view.ts'
  * listed. Someone else's highlight, or one that is gone, is not found, and a visitor who is signed out signs in first.
  */
 export async function handleOpen(request: Request, id: string): Promise<Response> {
-  if (!isHighlightId(id)) return pageText(request, null, 404, NOT_FOUND)
   const session = isDatabaseConfigured() ? await sessionForRequest(request) : null
+  if (!isHighlightId(id)) return pageText(request, session, 404, NOT_FOUND)
   if (!session) return toSignIn(`/account/highlights/${id}`)
   try {
     const db = getDb()

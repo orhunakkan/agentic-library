@@ -1059,6 +1059,10 @@ msgstr "{title} se movió a la posición {place} de {count}"
 msgid "{title} removed"
 msgstr "{title} se quitó"
 
+#: src/client/features/read-aloud/review-speech.ts
+msgid "{title}, by {author}."
+msgstr "{title}, de {author}."
+
 #: src/client/features/reading-stats/year-text.ts
 msgid "{title}: {list}."
 msgstr "{title}: {list}."
@@ -3782,6 +3786,7 @@ msgstr "Objetivo diario"
 
 #: src/client/features/daily-review/DailyReviewCard.tsx
 #: src/client/features/daily-review/DailyReviewPage.tsx
+#: src/client/features/read-aloud/review-speech.ts
 #: src/routes/account/highlights/index.tsx
 #: src/routes/account/review/index.tsx
 msgid "Daily review"

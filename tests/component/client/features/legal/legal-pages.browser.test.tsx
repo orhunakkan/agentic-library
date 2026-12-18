@@ -638,7 +638,9 @@ describe('the legal pages’ text', () => {
       const note = page.getByTestId('legal-english-note')
       await expect.element(note).toBeVisible()
       expect(untranslatedWords([note.element().textContent ?? ''])).toEqual([])
+      /** The wrapper inside the page, not the test page's own <html lang="en">. */
       const body = main.element().querySelector('section')?.closest('[lang]')
+      expect(main.element().contains(body ?? null)).toBe(true)
       expect(body?.getAttribute('lang')).toBe('en')
       const lead = note.element().nextElementSibling
       expect(lead?.getAttribute('lang')).toBe('en')

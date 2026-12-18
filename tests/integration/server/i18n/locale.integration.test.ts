@@ -109,6 +109,8 @@ describe('reportHref', () => {
     expect(reportHref('https://github.com/example/folio/tree/main/', null)).toBe(
       'https://github.com/example/folio/issues/new?template=translation.yml',
     )
+    for (const sourceUrl of ['https://github.com/example/folio.git', 'https://www.github.com/example/folio'])
+      expect(reportHref(sourceUrl, null)).toBe('https://github.com/example/folio/issues/new?template=translation.yml')
   })
 
   it('writes to the site’s contact when the code isn’t on GitHub', () => {

@@ -29,8 +29,8 @@ const LIMITED = msg`You’ve made a lot of images. Try again in a few minutes.`
  * is signed out signs in first. `?download=1` makes it a download. Nothing is kept: the card is drawn on each request.
  */
 export async function handleQuoteCard(request: Request, id: string): Promise<Response> {
-  if (!isUuid(id)) return pageText(request, null, 404, NOT_FOUND)
   const session = isDatabaseConfigured() ? await sessionForRequest(request) : null
+  if (!isUuid(id)) return pageText(request, session, 404, NOT_FOUND)
   if (!session) return toSignIn(`/account/highlights/image/${id}`)
   try {
     const quote = await highlightQuote(getDb(), session.userId, id)

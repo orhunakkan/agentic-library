@@ -225,9 +225,11 @@ render in it with `mount(ui, { locale: 'en-XA' })`, or `locale: 'en-XA'` in a ro
 Writing a translation, the commands that list and fill what a language lacks, the checks each translation passes, the
 tone and the glossary are in [TRANSLATING.md](TRANSLATING.md).
 
-To add a language, add its locale to `locales` in `lingui.config.ts`, run `pnpm i18n:extract`, and fill in the `msgstr`
-lines of `src/locales/<locale>/messages.po`, with any tool that edits PO files. The account page offers it once its
-catalogue exists.
+A new English string needs its Spanish and German before it lands: `tests/repo/i18n-translations.test.ts` fails without
+them, so run `pnpm i18n:todo es de` and `pnpm i18n:fill` after `pnpm i18n:extract`. If you can't write one of the
+languages, say so in the pull request and the maintainer fills it before merging. To add a language, follow
+[TRANSLATING.md](TRANSLATING.md#adding-a-language): a catalogue is offered only once its language is in `OFFERED_LOCALES`
+and every message is translated.
 
 ## Migrations
 

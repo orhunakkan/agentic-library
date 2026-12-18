@@ -26,9 +26,16 @@ interface Branch {
   text: string
 }
 
+/** A select argument's forms, as one message spells them. */
+interface Select {
+  name: string
+  forms: string[]
+}
+
 interface Parts {
   arguments: Arguments
   plurals: Plural[]
+  selects: Select[]
   branches: Branch[]
 }
 
@@ -37,7 +44,7 @@ const isChoices = (format: unknown): format is Record<string, CompiledMessage> =
 
 /** The arguments, plurals and branches of a compiled message, the plural and select forms' own included. */
 function partsOf(message: CompiledMessage): Parts {
-  const parts: Parts = { arguments: new Map(), plurals: [], branches: [] }
+  const parts: Parts = { arguments: new Map(), plurals: [], selects: [], branches: [] }
   const walk = (tokens: CompiledMessage, label: string | null) => {
     let text = ''
     for (const token of tokens as CompiledMessageToken[]) {
@@ -51,6 +58,7 @@ function partsOf(message: CompiledMessage): Parts {
       const forms = Object.keys(format).filter((key) => key !== 'offset')
       if (type === 'plural' || type === 'selectordinal')
         parts.plurals.push({ name, ordinal: type === 'selectordinal', forms })
+      if (type === 'select') parts.selects.push({ name, forms })
       for (const form of forms) walk(format[form] as CompiledMessage, form)
     }
     parts.branches.push({ label, text })
@@ -101,13 +109,34 @@ function argumentProblems(source: Arguments, translation: Arguments): string[] {
   return problems
 }
 
+/** How often each tag appears in the branch that has it most, both ends of a pair counted once. */
+function tagCounts(branches: Branch[]): Map<string, number> {
+  const most = new Map<string, number>()
+  for (const branch of branches) {
+    const here = new Map<string, number>()
+    for (const tag of tagsIn(branch.text)) here.set(tag, (here.get(tag) ?? 0) + 1)
+    for (const [tag, count] of here) {
+      const times = tag.endsWith('/>') ? count : count / 2
+      most.set(tag, Math.max(most.get(tag) ?? 0, Math.ceil(times)))
+    }
+  }
+  return most
+}
+
+const timesText = (count: number) => (count === 1 ? 'once' : `${count} times`)
+
 function tagProblems(source: Branch[], translation: Branch[]): string[] {
-  const ours = new Set(source.flatMap((branch) => tagsIn(branch.text)))
-  const theirs = new Set(translation.flatMap((branch) => tagsIn(branch.text)))
+  const ours = tagCounts(source)
+  const theirs = tagCounts(translation)
   const problems = [
-    ...[...ours].filter((tag) => !theirs.has(tag)).map((tag) => `The tag ${tag} is missing.`),
-    ...[...theirs].filter((tag) => !ours.has(tag)).map((tag) => `The tag ${tag} isn’t in the English.`),
+    ...[...ours.keys()].filter((tag) => !theirs.has(tag)).map((tag) => `The tag ${tag} is missing.`),
+    ...[...theirs.keys()].filter((tag) => !ours.has(tag)).map((tag) => `The tag ${tag} isn’t in the English.`),
   ]
+  for (const [tag, count] of theirs) {
+    const english = ours.get(tag)
+    if (english !== undefined && count > english)
+      problems.push(`The tag ${tag} appears ${timesText(count)}, and ${timesText(english)} in the English.`)
+  }
   for (const branch of translation)
     for (const tag of new Set(unclosedIn(branch.text)))
       problems.push(
@@ -133,6 +162,20 @@ function pluralProblems(source: Plural[], translation: Plural[], locale: string)
       } else if (!allowed.has(form))
         problems.push(`The plural {${plural.name}} has a “${form}” form, which ${locale} doesn’t use.`)
     }
+  }
+  return problems
+}
+
+function selectProblems(source: Select[], translation: Select[]): string[] {
+  const problems: string[] = []
+  for (const select of translation) {
+    const english = source.find((ours) => ours.name === select.name)
+    if (!english) continue
+    for (const form of english.forms)
+      if (!select.forms.includes(form)) problems.push(`The select {${select.name}} lacks the “${form}” form.`)
+    for (const form of select.forms)
+      if (!english.forms.includes(form))
+        problems.push(`The select {${select.name}} has a “${form}” form the English doesn’t.`)
   }
   return problems
 }
@@ -176,6 +219,7 @@ export function problemsWith(source: string, translation: string, locale: string
     ...argumentProblems(ours.arguments, theirs.arguments),
     ...tagProblems(ours.branches, theirs.branches),
     ...pluralProblems(ours.plurals, theirs.plurals, locale),
+    ...selectProblems(ours.selects, theirs.selects),
     ...spaceProblems(source, translation),
     ...(source.includes('Folio') && !translation.includes('Folio') ? ['“Folio” is lost.'] : []),
     ...(locale === 'de' || locale.startsWith('de-') ? germanQuoteProblems(translation) : []),

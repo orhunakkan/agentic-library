@@ -1,9 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { OFFERED_LOCALES, PSEUDO_LOCALE, SOURCE_LOCALE } from '~/shared/i18n/locales'
 import config from '../../lingui.config'
 import { problemsWith } from '../../scripts/i18n/check-message'
 import { isLegalOnly } from '../../scripts/i18n/translate'
-import { OFFERED_LOCALES, PSEUDO_LOCALE, SOURCE_LOCALE } from '../../src/shared/i18n/locales'
 
 /**
  * The translations in `src/locales/` are sound, and an offered language is complete. Every translation in a catalogue

@@ -1,11 +1,9 @@
 import type { I18n } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
-import { deviceText } from '~/client/lib/device-text'
+import { deviceText, UNKNOWN_DEVICE } from '~/client/lib/device-text'
 import { relativeTimeText } from '~/client/lib/format'
 import { pageLabelText } from '~/client/lib/page-label'
 import { isNewer, type ReadingPlace } from '~/shared/sync/sync'
-
-const UNKNOWN_DEVICE = 'Unknown device'
 
 export function offerFor({
   account,

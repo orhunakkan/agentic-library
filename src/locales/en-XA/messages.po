@@ -1059,6 +1059,10 @@ msgstr ""
 msgid "{title} removed"
 msgstr ""
 
+#: src/client/features/read-aloud/review-speech.ts
+msgid "{title}, by {author}."
+msgstr ""
+
 #: src/client/features/reading-stats/year-text.ts
 msgid "{title}: {list}."
 msgstr ""
@@ -3782,6 +3786,7 @@ msgstr ""
 
 #: src/client/features/daily-review/DailyReviewCard.tsx
 #: src/client/features/daily-review/DailyReviewPage.tsx
+#: src/client/features/read-aloud/review-speech.ts
 #: src/routes/account/highlights/index.tsx
 #: src/routes/account/review/index.tsx
 msgid "Daily review"

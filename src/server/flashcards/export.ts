@@ -15,8 +15,8 @@ const isoDate = (date: Date) => date.toISOString().slice(0, 10)
 
 /** One book's cards as an Anki import file, `folio-flashcards-<slug>.txt`. */
 export async function handleAnkiExport(request: Request, slug: string): Promise<Response> {
-  if (!isBookSlug(slug)) return pageText(request, null, 404, NOT_FOUND)
   const session = isDatabaseConfigured() ? await sessionForRequest(request) : null
+  if (!isBookSlug(slug)) return pageText(request, session, 404, NOT_FOUND)
   if (!session) return toSignIn(`${PAGE}?book=${slug}`)
   try {
     const db = getDb()

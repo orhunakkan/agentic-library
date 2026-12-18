@@ -166,7 +166,7 @@ const reviewPage = (index: number) => ({ chapter: 'review', page: index + 1 })
  * can read aloud.
  */
 function useReviewListen(day: string, items: readonly DailyReviewItem[], done: ReadonlySet<string>) {
-  const { t } = useLingui()
+  const { i18n } = useLingui()
   const readAloud = usePlayerIfAny()?.readAloud ?? null
   const [queue, setQueue] = useState<string[] | null>(null)
   if (!readAloud?.supported) return null
@@ -194,7 +194,7 @@ function useReviewListen(day: string, items: readonly DailyReviewItem[], done: R
       }
     }
     const left = items.filter((item) => !done.has(item.id))
-    registerReviewSpeech(key, reviewSpeechData(day, left, navigator.language, t`Daily review`))
+    registerReviewSpeech(key, reviewSpeechData(day, left, navigator.language, i18n))
     setQueue(left.map((item) => item.id))
     readAloud.start(key, { kind: 'page', chapter: 0, position: reviewPage(0) })
   }

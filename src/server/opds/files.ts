@@ -12,7 +12,11 @@ function idOf(file: string, extensions: readonly string[]): string | null {
   return dot > 0 && extensions.includes(file.slice(dot + 1)) && isUuid(id) ? id : null
 }
 
-/** `GET /opds/books/<id>.epub`: the reader's own book or article as an EPUB, taking one `book-download`. */
+/**
+ * `GET /opds/books/<id>.epub`: the reader's own book or article as an EPUB, taking one `book-download`. An e-reader
+ * has no session here, so a refusal from `epubResponse` follows its own Accept-Language; the gate's own answers stay
+ * English, as OPDS text for other software isn't translated.
+ */
 export const handleOpdsDownload = (request: Request, file: string) =>
   opdsRequest(request, 'opds download', async ({ db, owner }) => {
     const id = idOf(file, ['epub'])

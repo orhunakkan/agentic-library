@@ -92,4 +92,28 @@ describe('problemsWith', () => {
     ])
     expect(problemsWith('Delete “{name}”?', '„{name}„ löschen?', 'de')).toEqual(['The „ and “ don’t pair up.'])
   })
+
+  it('names a select’s form missing or added', () => {
+    const source = '{kind, select, book {A book} article {An article} other {Something}}'
+    expect(problemsWith(source, '{kind, select, book {Un libro} article {Un artículo} other {Algo}}', 'es')).toEqual([])
+    expect(problemsWith(source, '{kind, select, book {Un libro} other {Algo}}', 'es')).toEqual([
+      'The select {kind} lacks the “article” form.',
+    ])
+    expect(
+      problemsWith(source, '{kind, select, book {Un libro} article {Un artículo} note {Una nota} other {Algo}}', 'es'),
+    ).toEqual(['The select {kind} has a “note” form the English doesn’t.'])
+  })
+
+  it('names a tag used more often than in the English', () => {
+    expect(problemsWith('Open <0>the page</0>', 'Abre <0>la</0> <0>página</0>', 'es')).toEqual([
+      'The tag <0> appears 2 times, and once in the English.',
+    ])
+    expect(
+      problemsWith(
+        '{n, plural, one {<0>#</0> book} other {<0>#</0> books}}',
+        '{n, plural, one {<0>#</0> libro} other {<0>#</0> libros}}',
+        'es',
+      ),
+    ).toEqual([])
+  })
 })

@@ -131,7 +131,9 @@ describe('the app’s pages', () => {
   })
 
   it('still have each allowed exception, so the list stays short', () => {
-    const stale = ALLOWED.filter((allowed) => !found.some((each) => isAllowed(each) && each.text === allowed.text))
+    const stale = ALLOWED.filter(
+      (allowed) => !found.some((each) => each.file === allowed.file && each.text === allowed.text),
+    )
     expect(stale.map((allowed) => `${allowed.file} ${allowed.text}`)).toEqual([])
   })
 })

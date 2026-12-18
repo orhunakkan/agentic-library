@@ -6,6 +6,9 @@ import {
   withReviewSpeech,
 } from '~/client/features/read-aloud/review-speech'
 import type { DailyReviewItem } from '~/shared/daily-review/contract'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
+
+const english = testI18n('en')
 
 function item(id: string, text: string, book: { title: string; author: string }): DailyReviewItem {
   return {
@@ -33,7 +36,7 @@ describe('reviewSpeechKey', () => {
 
 describe('reviewSpeechData', () => {
   it('is a book titled Daily review, by the day, of one chapter with a page per highlight', () => {
-    const data = reviewSpeechData('2026-12-08', ITEMS, 'en-GB', 'Daily review')
+    const data = reviewSpeechData('2026-12-08', ITEMS, 'en-GB', english)
     expect(data.book).toMatchObject({
       slug: 'review:2026-12-08',
       title: 'Daily review',
@@ -50,15 +53,19 @@ describe('reviewSpeechData', () => {
     ])
   })
 
-  it('takes its title in the page’s language from the page that registers it', () => {
-    const data = reviewSpeechData('2026-12-08', ITEMS, 'de-DE', 'Tägliche Wiederholung')
-    expect(data.book.title).toBe('Tägliche Wiederholung')
-    expect(data.book.chapterTitles).toEqual(['Tägliche Wiederholung'])
-    expect(data.chapter.title).toBe('Tägliche Wiederholung')
+  it('says its title and each heading in the language of the page that registers it', () => {
+    const data = reviewSpeechData('2026-12-08', ITEMS, 'de-DE', testI18n('en-XA'))
+    expect(data.book.title).not.toBe('Daily review')
+    expect(data.book.chapterTitles).toEqual([data.book.title])
+    expect(data.chapter.title).toBe(data.book.title)
+    const [first] = data.chapter.pages
+    const heading = first?.text.split('\n')[0] ?? ''
+    expect(untranslatedWords([data.book.title, heading], ['Pride', 'and', 'Prejudice', 'Jane', 'Austen'])).toEqual([])
+    expect(first?.blocks[0]).toEqual({ start: 0, end: heading.length, kind: 'heading' })
   })
 
   it('reads each page’s book and author as a heading, then the passage, and never the note', () => {
-    const [first, second] = reviewSpeechData('2026-12-08', ITEMS, 'en-GB', 'Daily review').chapter.pages
+    const [first, second] = reviewSpeechData('2026-12-08', ITEMS, 'en-GB', english).chapter.pages
     expect(first?.text).toBe('Pride and Prejudice, by Jane Austen.\nIt is a truth universally acknowledged.')
     expect(first?.blocks).toEqual([
       { start: 0, end: 36, kind: 'heading' },
@@ -74,7 +81,7 @@ describe('reviewSpeechData', () => {
 
 describe('withReviewSpeech', () => {
   it('answers a registered review’s key from memory, and only its first chapter', async () => {
-    const data = reviewSpeechData('2026-12-09', ITEMS, 'en-US', 'Daily review')
+    const data = reviewSpeechData('2026-12-09', ITEMS, 'en-US', english)
     registerReviewSpeech(data.book.slug, data)
     const fetch = vi.fn(async () => ({ ok: false, reason: 'not-found' }) as const)
     const read = withReviewSpeech(fetch)
@@ -91,8 +98,8 @@ describe('withReviewSpeech', () => {
   })
 
   it('keeps one review, the latest registered', async () => {
-    const older = reviewSpeechData('2026-12-10', ITEMS, 'en-US', 'Daily review')
-    const newer = reviewSpeechData('2026-12-11', ITEMS.slice(0, 1), 'en-US', 'Daily review')
+    const older = reviewSpeechData('2026-12-10', ITEMS, 'en-US', english)
+    const newer = reviewSpeechData('2026-12-11', ITEMS.slice(0, 1), 'en-US', english)
     registerReviewSpeech(older.book.slug, older)
     registerReviewSpeech(newer.book.slug, newer)
     const read = withReviewSpeech(async () => ({ ok: false, reason: 'not-found' }))
