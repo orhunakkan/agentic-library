@@ -492,7 +492,7 @@ function StoppedBadge() {
       className="rounded-full bg-r-line/60 px-2 py-0.5 eink:bg-r-paper eink:ring-1 eink:ring-r-ink"
       data-testid="ask-stopped"
     >
-      {t`Stopped`}
+      {t({ message: 'Stopped', context: 'an answer the reader stopped' })}
     </span>
   )
 }

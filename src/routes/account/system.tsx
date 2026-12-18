@@ -139,7 +139,7 @@ function ReadersRows({ readers }: { readers: ReaderTotals }) {
           [t`Accounts`, count(readers.accounts)],
           [t`Admins`, count(readers.admins)],
           [t`Auditors`, count(readers.auditors)],
-          [t`Disabled`, count(readers.disabled)],
+          [t({ message: 'Disabled', context: 'a count of accounts' }), count(readers.disabled)],
           [t`New in the last 30 days`, count(readers.newIn30Days)],
           [t`Active in the last 24 hours`, count(readers.activeIn24Hours)],
           [t`Active in the last 7 days`, count(readers.activeIn7Days)],

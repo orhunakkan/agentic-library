@@ -113,7 +113,7 @@ export function PdfReading({ styles, report, overrides, edited, rereading, disab
                   <Trans>Font</Trans>
                 </th>
                 <th scope="col" className="py-2 pr-3 font-medium">
-                  <Trans>Share</Trans>
+                  <Trans context="the part of the text in a style">Share</Trans>
                 </th>
                 <th scope="col" className="py-2 font-medium">
                   <Trans>Read as</Trans>

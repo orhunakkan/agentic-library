@@ -529,6 +529,14 @@ msgstr "{count} past this book’s limit of {maxPictures} pictures or 30 MB"
 msgid "{count} too large, even shrunk"
 msgstr "{count} too large, even shrunk"
 
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "{current, plural, one {{days}-day streak} other {{days}-day streak}}"
+msgstr "{current, plural, one {{days}-day streak} other {{days}-day streak}}"
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "{current, plural, one {{more, plural, one {{days}-day streak. Read # more minute today to keep it.} other {{days}-day streak. Read # more minutes today to keep it.}}} other {{more, plural, one {{days}-day streak. Read # more minute today to keep it.} other {{days}-day streak. Read # more minutes today to keep it.}}}}"
+msgstr "{current, plural, one {{more, plural, one {{days}-day streak. Read # more minute today to keep it.} other {{days}-day streak. Read # more minutes today to keep it.}}} other {{more, plural, one {{days}-day streak. Read # more minute today to keep it.} other {{days}-day streak. Read # more minutes today to keep it.}}}}"
+
 #: src/client/features/reading-stats/LibraryStatsCard.tsx
 msgid "{current, plural, one {#-day streak} other {#-day streak}}"
 msgstr "{current, plural, one {#-day streak} other {#-day streak}}"
@@ -561,10 +569,6 @@ msgstr "{days, plural, one {# day} other {# days}}"
 #: src/client/features/ask/recap-offer.ts
 msgid "{days, plural, one {You last read this # day ago. Want a recap of the story so far?} other {You last read this # days ago. Want a recap of the story so far?}}"
 msgstr "{days, plural, one {You last read this # day ago. Want a recap of the story so far?} other {You last read this # days ago. Want a recap of the story so far?}}"
-
-#: src/client/features/reading-stats/stats-copy.ts
-msgid "{days}-day streak"
-msgstr "{days}-day streak"
 
 #: src/client/features/book-details/page-notices.ts
 msgid "{DESCRIPTION_MAX, plural, other {The description is over # characters. Shorten it, then save again.}}"
@@ -849,10 +853,6 @@ msgstr "{model} at <0>{baseUrl}</0> · {contextTokens, plural, one {# token} oth
 #: src/routes/account/api-keys.tsx
 msgid "{model} at <0>{baseUrl}</0> · {contextTokens, plural, one {# token} other {# tokens}} · no key · {voices, plural, one {reads aloud with {speechModel}, {voiceCount} voice} other {reads aloud with {speechModel}, {voiceCount} voices}}"
 msgstr "{model} at <0>{baseUrl}</0> · {contextTokens, plural, one {# token} other {# tokens}} · no key · {voices, plural, one {reads aloud with {speechModel}, {voiceCount} voice} other {reads aloud with {speechModel}, {voiceCount} voices}}"
-
-#: src/client/features/reading-stats/stats-copy.ts
-msgid "{more, plural, one {{days}-day streak. Read # more minute today to keep it.} other {{days}-day streak. Read # more minutes today to keep it.}}"
-msgstr "{more, plural, one {{days}-day streak. Read # more minute today to keep it.} other {{days}-day streak. Read # more minutes today to keep it.}}"
 
 #: src/client/features/organise/organise-text.ts
 msgid "{mostWaiting} suggestions are waiting for you, the most there can be. Look through some of them first."
@@ -4133,8 +4133,13 @@ msgstr "Disable"
 msgid "Disable {username}?"
 msgstr "Disable {username}?"
 
-#: src/client/features/admin/UsersList.tsx
 #: src/routes/account/system.tsx
+msgctxt "a count of accounts"
+msgid "Disabled"
+msgstr "Disabled"
+
+#: src/client/features/admin/UsersList.tsx
+msgctxt "one account’s state"
 msgid "Disabled"
 msgstr "Disabled"
 
@@ -6694,7 +6699,11 @@ msgid "Listen<0> to {title}</0>"
 msgstr "Listen<0> to {title}</0>"
 
 #: src/client/features/bookmarks/BookmarksTab.tsx
+msgid "Listening"
+msgstr "Listening"
+
 #: src/client/features/reading-stats/stats-copy.ts
+msgctxt "a kind of session: time spent listening"
 msgid "Listening"
 msgstr "Listening"
 
@@ -8970,8 +8979,12 @@ msgstr "Read a little further first: there isn’t enough on these pages yet to 
 
 #: src/client/features/import/PdfReading.tsx
 #: src/client/features/notes/PageTextPanel.tsx
-#: src/client/features/reading-stats/YearReviewPage.tsx
 #: src/client/features/reading-status/status-text.ts
+msgid "Read again"
+msgstr "Read again"
+
+#: src/client/features/reading-stats/YearReviewPage.tsx
+msgctxt "a book that was read once more"
 msgid "Read again"
 msgstr "Read again"
 
@@ -9106,8 +9119,12 @@ msgstr "Readers upload books, audiobooks and articles to their own private libra
 msgid "reading"
 msgstr "reading"
 
-#: src/client/features/reading-stats/stats-copy.ts
 #: src/client/features/reading-status/status-text.ts
+msgid "Reading"
+msgstr "Reading"
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgctxt "a kind of session: time spent reading"
 msgid "Reading"
 msgstr "Reading"
 
@@ -10264,9 +10281,13 @@ msgstr "Sepia"
 #: src/client/features/book-details/book-facts.ts
 #: src/client/features/book-details/PrivateBookPage.tsx
 #: src/client/features/import/BookImporter.tsx
-#: src/client/features/library/library-view.ts
 #: src/client/features/library/sort.ts
 #: src/routes/library/$series/index.tsx
+msgid "Series"
+msgstr "Series"
+
+#: src/client/features/library/library-view.ts
+msgctxt "a count of several series"
 msgid "Series"
 msgstr "Series"
 
@@ -10304,10 +10325,14 @@ msgstr "Set status"
 msgid "Settings"
 msgstr "Settings"
 
-#: src/client/features/import/PdfReading.tsx
 #: src/client/features/reader/PageNav.tsx
 #: src/client/features/reader/Reader.tsx
 #: src/routes/share.tsx
+msgid "Share"
+msgstr "Share"
+
+#: src/client/features/import/PdfReading.tsx
+msgctxt "the part of the text in a style"
 msgid "Share"
 msgstr "Share"
 
@@ -10908,8 +10933,12 @@ msgstr "Stop speaking"
 msgid "Stop the answer"
 msgstr "Stop the answer"
 
-#: src/client/features/ask/AskPanel.tsx
 #: src/client/features/reading-status/status-text.ts
+msgid "Stopped"
+msgstr "Stopped"
+
+#: src/client/features/ask/AskPanel.tsx
+msgctxt "an answer the reader stopped"
 msgid "Stopped"
 msgstr "Stopped"
 

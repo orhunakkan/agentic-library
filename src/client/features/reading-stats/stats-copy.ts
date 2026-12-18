@@ -34,12 +34,19 @@ export function todayText(i18n: I18n, todaySeconds: number, goalMinutes: number,
 export function streakText(i18n: I18n, current: number, todayMet: boolean, toKeepSeconds: number): string {
   if (current === 0) return i18n._(msg`No streak yet. Meet your goal today to start one.`)
   const days = formatNumber(i18n.locale, current)
-  if (todayMet) return i18n._(msg`${days}-day streak`)
+  /** The streak's count chooses the form of “day”, and the minutes left the form of “minute”. */
+  if (todayMet) return i18n._(msg`${plural(current, { one: `${days}-day streak`, other: `${days}-day streak` })}`)
   const more = Math.ceil(toKeepSeconds / 60)
   return i18n._(
-    msg`${plural(more, {
-      one: `${days}-day streak. Read # more minute today to keep it.`,
-      other: `${days}-day streak. Read # more minutes today to keep it.`,
+    msg`${plural(current, {
+      one: plural(more, {
+        one: `${days}-day streak. Read # more minute today to keep it.`,
+        other: `${days}-day streak. Read # more minutes today to keep it.`,
+      }),
+      other: plural(more, {
+        one: `${days}-day streak. Read # more minute today to keep it.`,
+        other: `${days}-day streak. Read # more minutes today to keep it.`,
+      }),
     })}`,
   )
 }
@@ -99,7 +106,10 @@ export function speedText(i18n: I18n, speed: { wordsPerMinute: number; days: num
   )
 }
 
-export const SESSION_KINDS = { reading: msg`Reading`, listening: msg`Listening` } as const
+export const SESSION_KINDS = {
+  reading: msg({ message: 'Reading', context: 'a kind of session: time spent reading' }),
+  listening: msg({ message: 'Listening', context: 'a kind of session: time spent listening' }),
+} as const
 
 /** A session's book, or "A book" for one with none: a repository file, or a private book since deleted. */
 export const sessionBookTitle = (i18n: I18n, title: string | null): string => title ?? i18n._(msg`A book`)

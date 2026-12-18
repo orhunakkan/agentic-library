@@ -147,7 +147,7 @@ export function libraryChips({
 export function libraryStats(stats: { books: number; series: number; audiobooks: number }) {
   return [
     { key: 'books', label: msg`Books`, value: stats.books },
-    { key: 'series', label: msg`Series`, value: stats.series },
+    { key: 'series', label: msg({ message: 'Series', context: 'a count of several series' }), value: stats.series },
     ...(stats.audiobooks > 0 ? [{ key: 'audiobooks', label: msg`Audiobooks`, value: stats.audiobooks }] : []),
   ]
 }

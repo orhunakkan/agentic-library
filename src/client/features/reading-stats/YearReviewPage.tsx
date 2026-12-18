@@ -166,7 +166,7 @@ function YearBooks({ review }: { review: YearReview }) {
             </p>
             {book.reread && (
               <p className="text-muted">
-                <Trans>Read again</Trans>
+                <Trans context="a book that was read once more">Read again</Trans>
               </p>
             )}
           </div>

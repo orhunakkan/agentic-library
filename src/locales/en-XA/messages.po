@@ -529,6 +529,14 @@ msgstr ""
 msgid "{count} too large, even shrunk"
 msgstr ""
 
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "{current, plural, one {{days}-day streak} other {{days}-day streak}}"
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "{current, plural, one {{more, plural, one {{days}-day streak. Read # more minute today to keep it.} other {{days}-day streak. Read # more minutes today to keep it.}}} other {{more, plural, one {{days}-day streak. Read # more minute today to keep it.} other {{days}-day streak. Read # more minutes today to keep it.}}}}"
+msgstr ""
+
 #: src/client/features/reading-stats/LibraryStatsCard.tsx
 msgid "{current, plural, one {#-day streak} other {#-day streak}}"
 msgstr ""
@@ -560,10 +568,6 @@ msgstr ""
 
 #: src/client/features/ask/recap-offer.ts
 msgid "{days, plural, one {You last read this # day ago. Want a recap of the story so far?} other {You last read this # days ago. Want a recap of the story so far?}}"
-msgstr ""
-
-#: src/client/features/reading-stats/stats-copy.ts
-msgid "{days}-day streak"
 msgstr ""
 
 #: src/client/features/book-details/page-notices.ts
@@ -848,10 +852,6 @@ msgstr ""
 
 #: src/routes/account/api-keys.tsx
 msgid "{model} at <0>{baseUrl}</0> · {contextTokens, plural, one {# token} other {# tokens}} · no key · {voices, plural, one {reads aloud with {speechModel}, {voiceCount} voice} other {reads aloud with {speechModel}, {voiceCount} voices}}"
-msgstr ""
-
-#: src/client/features/reading-stats/stats-copy.ts
-msgid "{more, plural, one {{days}-day streak. Read # more minute today to keep it.} other {{days}-day streak. Read # more minutes today to keep it.}}"
 msgstr ""
 
 #: src/client/features/organise/organise-text.ts
@@ -4133,8 +4133,13 @@ msgstr ""
 msgid "Disable {username}?"
 msgstr ""
 
-#: src/client/features/admin/UsersList.tsx
 #: src/routes/account/system.tsx
+msgctxt "a count of accounts"
+msgid "Disabled"
+msgstr ""
+
+#: src/client/features/admin/UsersList.tsx
+msgctxt "one account’s state"
 msgid "Disabled"
 msgstr ""
 
@@ -6694,7 +6699,11 @@ msgid "Listen<0> to {title}</0>"
 msgstr ""
 
 #: src/client/features/bookmarks/BookmarksTab.tsx
+msgid "Listening"
+msgstr ""
+
 #: src/client/features/reading-stats/stats-copy.ts
+msgctxt "a kind of session: time spent listening"
 msgid "Listening"
 msgstr ""
 
@@ -8970,8 +8979,12 @@ msgstr ""
 
 #: src/client/features/import/PdfReading.tsx
 #: src/client/features/notes/PageTextPanel.tsx
-#: src/client/features/reading-stats/YearReviewPage.tsx
 #: src/client/features/reading-status/status-text.ts
+msgid "Read again"
+msgstr ""
+
+#: src/client/features/reading-stats/YearReviewPage.tsx
+msgctxt "a book that was read once more"
 msgid "Read again"
 msgstr ""
 
@@ -9106,8 +9119,12 @@ msgstr ""
 msgid "reading"
 msgstr ""
 
-#: src/client/features/reading-stats/stats-copy.ts
 #: src/client/features/reading-status/status-text.ts
+msgid "Reading"
+msgstr ""
+
+#: src/client/features/reading-stats/stats-copy.ts
+msgctxt "a kind of session: time spent reading"
 msgid "Reading"
 msgstr ""
 
@@ -10264,9 +10281,13 @@ msgstr ""
 #: src/client/features/book-details/book-facts.ts
 #: src/client/features/book-details/PrivateBookPage.tsx
 #: src/client/features/import/BookImporter.tsx
-#: src/client/features/library/library-view.ts
 #: src/client/features/library/sort.ts
 #: src/routes/library/$series/index.tsx
+msgid "Series"
+msgstr ""
+
+#: src/client/features/library/library-view.ts
+msgctxt "a count of several series"
 msgid "Series"
 msgstr ""
 
@@ -10304,10 +10325,14 @@ msgstr ""
 msgid "Settings"
 msgstr ""
 
-#: src/client/features/import/PdfReading.tsx
 #: src/client/features/reader/PageNav.tsx
 #: src/client/features/reader/Reader.tsx
 #: src/routes/share.tsx
+msgid "Share"
+msgstr ""
+
+#: src/client/features/import/PdfReading.tsx
+msgctxt "the part of the text in a style"
 msgid "Share"
 msgstr ""
 
@@ -10908,8 +10933,12 @@ msgstr ""
 msgid "Stop the answer"
 msgstr ""
 
-#: src/client/features/ask/AskPanel.tsx
 #: src/client/features/reading-status/status-text.ts
+msgid "Stopped"
+msgstr ""
+
+#: src/client/features/ask/AskPanel.tsx
+msgctxt "an answer the reader stopped"
 msgid "Stopped"
 msgstr ""
 

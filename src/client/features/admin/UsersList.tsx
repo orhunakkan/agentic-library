@@ -57,7 +57,7 @@ function Status({ user }: { user: AdminUserView }) {
       )}
     >
       {user.status === 'active' && t`Active`}
-      {user.status === 'disabled' && t`Disabled`}
+      {user.status === 'disabled' && t({ message: 'Disabled', context: 'one account’s state' })}
       {user.status === 'locked' && <Trans>Locked until&nbsp;{until}</Trans>}
     </span>
   )
