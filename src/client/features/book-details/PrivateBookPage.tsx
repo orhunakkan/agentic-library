@@ -1,7 +1,7 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useRouter } from '@tanstack/react-router'
+import { useRouter, useRouterState } from '@tanstack/react-router'
 import { Archive, ArchiveRestore, Download, FileUp, Headphones, Search, Unlink, X } from 'lucide-react'
 import { type ReactNode, useMemo, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
@@ -66,6 +66,7 @@ import { matchesQuery } from '~/shared/lib/search'
 import type { RatingState } from '~/shared/ratings/ratings'
 import type { BookStatusState } from '~/shared/reading-status/status'
 import { OfferCard } from './OfferCard'
+import { SendBook } from './SendBook'
 
 /** A book's or an audiobook's page, as its details form takes it: a direction only for a book with pages. */
 export type DetailsPage = Omit<Page, 'startHref' | 'toc' | 'audiobook' | 'textDirection' | 'vertical'> & {
@@ -862,18 +863,17 @@ const DELETE_ARTICLE_TEXT = msg`Deleted articles are removed at once. Nightly ba
 /**
  * The book as a file to keep: a plain link the server answers with an EPUB as an attachment, so it works without
  * JavaScript. It has no `download` attribute, which would save a refusal over the hourly limit, or the sign-in page,
- * as a file instead of showing it.
+ * as a file instead of showing it. Under it are the ways to send the EPUB to a Kindle or Kobo, opened for an address
+ * that ends in #send, as an article's card links to.
  */
 function YourCopy({ page }: { page: DetailsPage }) {
   const { t } = useLingui()
+  const epubHref = `${privateBookHref(page.id)}/epub`
+  const hash = useRouterState({ select: (state) => state.location.hash })
   return (
-    <section aria-labelledby="copy-title">
+    <section aria-labelledby="copy-title" className="scroll-mt-[calc(var(--site-nav-h)+24px)]">
       <SectionTitle id="copy-title">{t`Your copy`}</SectionTitle>
-      <a
-        href={`${privateBookHref(page.id)}/epub`}
-        data-testid="private-book-epub"
-        className={cn(chooserButton, 'mt-4')}
-      >
+      <a href={epubHref} data-testid="private-book-epub" className={cn(chooserButton, 'mt-4')}>
         <Download className="size-4" aria-hidden />
         <Trans>Download as EPUB</Trans>
       </a>
@@ -898,6 +898,7 @@ function YourCopy({ page }: { page: DetailsPage }) {
           </Trans>
         )}
       </p>
+      <SendBook href={epubHref} article={Boolean(page.article)} opened={hash === 'send'} />
     </section>
   )
 }

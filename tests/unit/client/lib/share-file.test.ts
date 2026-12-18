@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  canShareEpub,
   canShareImage,
   downloadFile,
   fetchFile,
@@ -194,6 +195,33 @@ describe('canShareImage', () => {
     expect(canShareImage('folio-2026.png', device(false))).toBe(false)
     expect(canShareImage('folio-2026.png', { share: vi.fn() })).toBe(false)
     expect(canShareImage('folio-2026.png', undefined)).toBe(false)
+  })
+})
+
+describe('canShareEpub', () => {
+  it('says yes with WebKit’s shape, asking about an empty book.epub of the EPUB type', () => {
+    const nav = device(true)
+    expect(canShareEpub(nav)).toBe(true)
+    const [file] = vi.mocked(nav.canShare).mock.calls[0]?.[0]?.files ?? []
+    expect([file?.name, file?.type, file?.size]).toEqual(['book.epub', EPUB_TYPE, 0])
+  })
+
+  it('says no where canShare is missing, says no, or throws', () => {
+    expect(canShareEpub({ share: vi.fn() })).toBe(false)
+    expect(canShareEpub(device(false))).toBe(false)
+    const throwing = {
+      share: vi.fn(),
+      canShare: vi.fn((_data: ShareData): boolean => {
+        throw new TypeError('No')
+      }),
+    }
+    expect(canShareEpub(throwing)).toBe(false)
+    expect(canShareEpub(undefined)).toBe(false)
+  })
+
+  it('says no in Chromium, whose canShare says yes to a file its share refuses', () => {
+    const chromium = { ...device(true), userAgentData: { brands: [], mobile: true } }
+    expect(canShareEpub(chromium)).toBe(false)
   })
 })
 

@@ -128,6 +128,27 @@ describe('ArticlesPage: the listening queue', () => {
   })
 })
 
+describe('ArticlesPage: sending to an e-reader', () => {
+  it('links each card to its article’s steps for a Kindle or Kobo, named with the article', async () => {
+    await mountPage(ALL, { view: 'archive' })
+    const send = page.getByRole('link', { name: `Send to e-reader ${FILED_LATER.title}` })
+    await expect.element(send).toHaveAttribute('href', `/account/books/${FILED_LATER.id}#send`)
+    await expect.element(send).toHaveAttribute('data-testid', 'article-send')
+    await expect.element(send).toHaveAttribute('data-key', FILED_LATER.id)
+  })
+
+  it('has one on each card in the inbox too', async () => {
+    await mountPage(ALL)
+    await expect.element(page.getByTestId('article-card').first()).toBeVisible()
+    expect(
+      page
+        .getByTestId('article-send')
+        .elements()
+        .map((link) => link.getAttribute('href')),
+    ).toEqual([`/account/books/${NEW.id}#send`, `/account/books/${OLD.id}#send`])
+  })
+})
+
 describe('ArticlesPage', () => {
   it('opens on the inbox: the save form and the articles not archived, newest saved first', async () => {
     await mountPage(ALL)

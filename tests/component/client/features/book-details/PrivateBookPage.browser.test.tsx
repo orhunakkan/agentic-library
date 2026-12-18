@@ -323,6 +323,77 @@ describe('the private book page’s copy to download', () => {
   })
 })
 
+describe('the private book page’s steps to send the book to a Kindle or Kobo', () => {
+  const copy = page.getByRole('region', { name: 'Your copy' })
+  const steps = page.getByTestId('private-book-send')
+  const article = () =>
+    privateBook({ title: 'On Reading', author: 'Ada', articleUrl: 'https://example.com/on-reading', articleWords: 900 })
+
+  /** The steps' links, each by its test id: where it goes, and whether it opens a new tab. */
+  const outside = (testId: string) => {
+    const element = steps.getByTestId(testId).element()
+    return [element.getAttribute('href'), element.getAttribute('target'), element.getAttribute('rel')]
+  }
+
+  it('offers the steps closed at first, with links to download the EPUB and to where each reader takes it', async () => {
+    await openBook()
+    await expect.element(copy.getByText('Send to Kindle or Kobo')).toBeVisible()
+    await expect.element(steps).not.toHaveAttribute('open')
+    expect(steps.element().id).toBe('send')
+    /** Chromium's share refuses EPUBs, so it gets the steps but no Share EPUB button. */
+    expect(copy.getByTestId('private-book-share').query()).toBeNull()
+    await userEvent.click(copy.getByText('Send to Kindle or Kobo'))
+    await expect.element(steps).toHaveAttribute('open')
+    const downloads = steps.getByRole('link', { name: 'Download the EPUB' }).elements()
+    expect(downloads.map((link) => link.getAttribute('href'))).toEqual([
+      `/account/books/${BOOK_ID}/epub`,
+      `/account/books/${BOOK_ID}/epub`,
+    ])
+    expect(outside('private-book-send-kindle')).toEqual(['https://www.amazon.com/sendtokindle', '_blank', 'noreferrer'])
+    expect(outside('private-book-send-kobo-dropbox')).toEqual([
+      'https://help.kobo.com/hc/en-us/articles/360033830114-Add-books-to-your-eReader-using-Dropbox',
+      '_blank',
+      'noreferrer',
+    ])
+    expect(outside('private-book-send-kobo-drive')).toEqual([
+      'https://help.kobo.com/hc/en-us/articles/15335985512983-Add-books-to-your-eReader-using-Google-Drive',
+      '_blank',
+      'noreferrer',
+    ])
+    expect(outside('private-book-send-kobo-usb')[0]).toBe(
+      'https://help.kobo.com/hc/en-us/articles/360024775093-Add-non-protected-PDF-and-ePub-files-to-your-Kobo-eReader-using-your-computer',
+    )
+    await expect.element(steps.getByRole('heading', { name: 'Kindle', level: 3 })).toBeVisible()
+    await expect.element(steps.getByRole('heading', { name: 'Kobo', level: 3 })).toBeVisible()
+    await expect
+      .element(
+        steps.getByText('For several books, select them in the Library, choose Download EPUBs and unzip the file.'),
+      )
+      .toBeVisible()
+    await expect.element(steps.getByRole('link', { name: 'Library' })).toHaveAttribute('href', '/library')
+  })
+
+  it('opens the steps for an address that ends in #send, keeping clear of the sticky bar', async () => {
+    await openBook(privateBook(), '#send')
+    await expect.element(steps).toHaveAttribute('open')
+    expect(getComputedStyle(steps.element()).scrollMarginTop).not.toBe('0px')
+    expect(getComputedStyle(copy.element()).scrollMarginTop).not.toBe('0px')
+  })
+
+  it('offers an article the same steps, without the line on several books', async () => {
+    await openBook(article(), '#send')
+    await expect.element(steps).toHaveAttribute('open')
+    await expect.element(steps.getByTestId('private-book-send-kindle')).toBeVisible()
+    expect(steps.getByText(/For several books/).query()).toBeNull()
+  })
+
+  it('has no accessibility violations with the steps open', async () => {
+    await openBook(privateBook(), '#send')
+    await expect.element(steps).toHaveAttribute('open')
+    await expectNoAxeViolations(copy.element())
+  })
+})
+
 describe('the private book page’s KOReader link', () => {
   const block = page.getByTestId('private-book-koreader')
   const chooseFile = page.getByTestId('private-book-koreader-file')

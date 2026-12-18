@@ -101,6 +101,20 @@ export function canShareImage(fileName: string, nav: ShareNavigator | undefined 
   return canShareFile(pngFile([], fileName), nav)
 }
 
+export const EPUB_TYPE = 'application/epub+zip'
+
+/**
+ * Whether the device can share an EPUB, asked with an empty one before the book is fetched. Chromium, the one browser
+ * with `userAgentData`, isn't asked: its `canShare` doesn't look at a file's type, so it says yes to an EPUB that its
+ * `share` then refuses, as `.epub` isn't on its list of permitted types
+ * (https://chromium.googlesource.com/chromium/src/+/main/chrome/browser/webshare/share_service_impl.cc). Drop the
+ * `userAgentData` check once `.epub` is on that list.
+ */
+export function canShareEpub(nav: ShareNavigator | undefined = browserNavigator()): boolean {
+  if (nav?.userAgentData !== undefined) return false
+  return canShareFile(new File([], 'book.epub', { type: EPUB_TYPE }), nav)
+}
+
 /**
  * Fetches a PNG and opens the device's share sheet with it as a file named `fileName`. A share sheet the reader
  * closes answers `cancelled`, which isn't an error to show; anything but the PNG, such as the sign-in page, fails.

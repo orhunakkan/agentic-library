@@ -480,6 +480,12 @@ function PrivacyPage() {
         </p>
         <p>
           <Trans>
+            When you share or upload a book’s EPUB, as to a Kindle or Kobo, it goes from your device to the app or site
+            you choose. Folio’s server sends nothing to Amazon, Kobo, Dropbox or Google.
+          </Trans>
+        </p>
+        <p>
+          <Trans>
             If you turn on looking up new books by title on My books, Folio’s server also looks up each new book or
             audiobook that has no ISBN, or whose ISBN isn’t found. It is off until you do. Then its title and author go
             to Open Library, and to Google Books too if this site is set up to use it, and for an audiobook the start of

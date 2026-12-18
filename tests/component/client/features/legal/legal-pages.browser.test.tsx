@@ -173,6 +173,13 @@ describe('Privacy', () => {
       .toMatchTextContent('deleted when you sign out')
   })
 
+  it('says a shared or uploaded EPUB goes from the device, and the server sends nothing to the e-reader services', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    const sending = main.getByText(/When you share or upload a book’s EPUB/)
+    await expect.element(sending).toMatchTextContent('it goes from your device to the app or site you choose')
+    await expect.element(sending).toMatchTextContent('Folio’s server sends nothing to Amazon, Kobo, Dropbox or Google.')
+  })
+
   it('says the account keeps whether and when each saved article was archived', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
     await expect

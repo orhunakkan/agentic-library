@@ -4,7 +4,7 @@ import { AppLink } from '~/client/components/AppLink'
 import { AddToQueue } from '~/client/features/listen-queue/AddToQueue'
 import { cn } from '~/client/lib/cn'
 import type { ArticlesView, ArticleView, FiledShelf } from '~/shared/articles/contract'
-import { privateBookSlug } from '~/shared/content/book-slug'
+import { privateBookHref, privateBookSlug } from '~/shared/content/book-slug'
 import { formatDate } from '~/shared/i18n/intl-format'
 import { shelfFilter } from '~/shared/shelves/shelves'
 import { agoText, cardLine, READ_STATE_TEXT, SUMMARY_STATE_TEXT } from './article-messages'
@@ -41,6 +41,10 @@ function ReadState({ article }: { article: ArticleView }) {
   )
 }
 
+const actionShape =
+  'inline-flex min-h-10 max-w-full items-center justify-center rounded-xl px-4 text-[14px] font-semibold transition'
+const actionColours = 'border border-line bg-surface text-ink hover:border-accent-line hover:bg-panel'
+
 /**
  * One of the card's buttons: a plain form post to the Articles page, so it works without JavaScript. It carries the
  * tab it was on, so the reader lands back there, and says the article's title to a screen reader.
@@ -72,10 +76,10 @@ function CardAction({
       <button
         type="submit"
         className={cn(
-          'inline-flex min-h-10 max-w-full items-center justify-center rounded-xl px-4 text-[14px] font-semibold transition',
+          actionShape,
           danger
             ? 'border border-red-300 text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950/40'
-            : 'border border-line bg-surface text-ink hover:border-accent-line hover:bg-panel',
+            : actionColours,
         )}
         data-testid={testId}
         data-key={article.id}
@@ -277,6 +281,15 @@ export function ArticleCard({
             data-testid="article-mark-read"
           />
         )}
+        <AppLink
+          href={`${privateBookHref(article.id)}#send`}
+          className={cn(actionShape, actionColours)}
+          data-testid="article-send"
+          data-key={article.id}
+        >
+          {t`Send to e-reader`}
+          <span className="sr-only"> {article.title}</span>
+        </AppLink>
         <CardAction
           intent="delete"
           label={t`Delete`}

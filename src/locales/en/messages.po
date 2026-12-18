@@ -1203,6 +1203,14 @@ msgstr "<0>Import a book</0>, or <1>find a free public-domain book</1>, to start
 msgid "<0>Import this book’s EPUB, PDF or Markdown</0> to pair it with this audiobook."
 msgstr "<0>Import this book’s EPUB, PDF or Markdown</0> to pair it with this audiobook."
 
+#: src/client/features/book-details/SendBook.tsx
+msgid "<0>Open Send to Kindle</0> and choose the file there."
+msgstr "<0>Open Send to Kindle</0> and choose the file there."
+
+#: src/client/features/book-details/SendBook.tsx
+msgid "<0>Other Kobo readers take the file over USB</0>."
+msgstr "<0>Other Kobo readers take the file over USB</0>."
+
 #: src/client/features/reader/Page.tsx
 msgid "<0>Page </0>{number}"
 msgstr "<0>Page </0>{number}"
@@ -2922,6 +2930,10 @@ msgstr "Choose at least one rule."
 msgid "Choose book files"
 msgstr "Choose book files"
 
+#: src/client/features/book-details/SendBook.tsx
+msgid "Choose Kindle, Dropbox, Google Drive or Save to Files."
+msgstr "Choose Kindle, Dropbox, Google Drive or Save to Files."
+
 #: src/client/features/import/BookImporter.tsx
 msgid "Choose several to import them one after another, as they are. Choose one to review it first."
 msgstr "Choose several to import them one after another, as they are. Choose one to review it first."
@@ -3474,6 +3486,10 @@ msgstr "Couldn’t open Ask. Try again."
 msgid "Couldn’t open this conversation."
 msgstr "Couldn’t open this conversation."
 
+#: src/client/features/book-details/SendBook.tsx
+msgid "Couldn’t prepare the EPUB. Try again."
+msgstr "Couldn’t prepare the EPUB. Try again."
+
 #: src/client/features/lookup/lookup-messages.ts
 msgid "Couldn’t reach {name}."
 msgstr "Couldn’t reach {name}."
@@ -3540,6 +3556,10 @@ msgstr "Couldn’t save your reading status. Try again."
 #: src/client/features/notes/NoteEditor.tsx
 msgid "Couldn’t save, retrying"
 msgstr "Couldn’t save, retrying"
+
+#: src/client/features/book-details/SendBook.tsx
+msgid "Couldn’t share the EPUB. Try again."
+msgstr "Couldn’t share the EPUB. Try again."
 
 #: src/client/features/reading-stats/YearImage.tsx
 msgid "Couldn’t share the image. Download it instead."
@@ -4156,6 +4176,10 @@ msgstr "Download removed."
 #: src/client/features/ask-voice/voice-messages.ts
 msgid "Download speech recognition for {language}? It’s recognised on this device, so nothing you say leaves it. Your browser downloads it once."
 msgstr "Download speech recognition for {language}? It’s recognised on this device, so nothing you say leaves it. Your browser downloads it once."
+
+#: src/client/features/book-details/SendBook.tsx
+msgid "Download the EPUB"
+msgstr "Download the EPUB"
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "Download updated."
@@ -5360,6 +5384,10 @@ msgstr "For each EPUB or PDF you import, Folio keeps a fingerprint of the file (
 msgid "For read aloud, give the speech model and its voices. Kokoro-FastAPI, for example, is <0>http://localhost:8880/v1</0> with the model <1>kokoro</1>. A server that only speaks still needs a model in the first field: use its speech model, and keep your chosen model for Ask as it is."
 msgstr "For read aloud, give the speech model and its voices. Kokoro-FastAPI, for example, is <0>http://localhost:8880/v1</0> with the model <1>kokoro</1>. A server that only speaks still needs a model in the first field: use its speech model, and keep your chosen model for Ask as it is."
 
+#: src/client/features/book-details/SendBook.tsx
+msgid "For several books, select them in the <0>Library</0>, choose Download EPUBs and unzip the file."
+msgstr "For several books, select them in the <0>Library</0>, choose Download EPUBs and unzip the file."
+
 #: src/routes/reset-password.tsx
 msgid "For the account <0>{username}</0>. Changing it signs you out everywhere."
 msgstr "For the account <0>{username}</0>. Changing it signs you out everywhere."
@@ -6213,9 +6241,17 @@ msgstr "Key saved."
 msgid "Kind"
 msgstr "Kind"
 
+#: src/client/features/book-details/SendBook.tsx
+msgid "Kindle"
+msgstr "Kindle"
+
 #: src/routes/copyright.tsx
 msgid "Knowingly sending a false notice or reply may make you liable for the harm it causes."
 msgstr "Knowingly sending a false notice or reply may make you liable for the harm it causes."
+
+#: src/client/features/book-details/SendBook.tsx
+msgid "Kobo"
+msgstr "Kobo"
 
 #: src/client/features/read-aloud/messages.ts
 msgid "Kokoro · larger download, for faster devices"
@@ -7736,6 +7772,10 @@ msgstr "On a highlight in {book}. Its page can’t be found in the book any more
 msgid "On a passage you select"
 msgstr "On a passage you select"
 
+#: src/client/features/book-details/SendBook.tsx
+msgid "On a phone with the Kindle app, you can open the downloaded file and share it to Kindle instead."
+msgstr "On a phone with the Kindle app, you can open the downloaded file and share it to Kindle instead."
+
 #: src/client/features/account/TwoStepSection.tsx
 msgid "On since"
 msgstr "On since"
@@ -8439,6 +8479,10 @@ msgstr "Plays on this device. The book’s text isn’t sent anywhere."
 msgid "Posts from the sites you follow. Save one to read it here, or dismiss it. Folio checks each feed about once an hour."
 msgstr "Posts from the sites you follow. Save one to read it here, or dismiss it. Folio checks each feed about once an hour."
 
+#: src/client/features/book-details/SendBook.tsx
+msgid "Preparing the EPUB…"
+msgstr "Preparing the EPUB…"
+
 #: src/client/features/home/Features.tsx
 msgid "Press play on any page, or any audiobook."
 msgstr "Press play on any page, or any audiobook."
@@ -8562,6 +8606,10 @@ msgstr "Published"
 #: src/client/features/import/BookImporter.tsx
 msgid "Publisher"
 msgstr "Publisher"
+
+#: src/client/features/book-details/SendBook.tsx
+msgid "Put it in the Rakuten Kobo folder of the <0>Dropbox</0> (under Apps) or <1>Google Drive</1> linked to the reader, then sync. Kobo’s page for each says which readers can."
+msgstr "Put it in the Rakuten Kobo folder of the <0>Dropbox</0> (under Apps) or <1>Google Drive</1> linked to the reader, then sync. Kobo’s page for each says which readers can."
 
 #: src/client/features/run-code/run-messages.ts
 msgid "Python restarted, so earlier variables are gone."
@@ -9864,6 +9912,14 @@ msgstr "Send test"
 msgid "Send the question"
 msgstr "Send the question"
 
+#: src/client/features/articles/ArticleCard.tsx
+msgid "Send to e-reader"
+msgstr "Send to e-reader"
+
+#: src/client/features/book-details/SendBook.tsx
+msgid "Send to Kindle or Kobo"
+msgstr "Send to Kindle or Kobo"
+
 #: src/routes/account/highlights/index.tsx
 msgid "Send your highlights to Readwise"
 msgstr "Send your highlights to Readwise"
@@ -9972,9 +10028,17 @@ msgstr "Share as image"
 msgid "Share as image<0> of this highlight</0>"
 msgstr "Share as image<0> of this highlight</0>"
 
+#: src/client/features/book-details/SendBook.tsx
+msgid "Share EPUB"
+msgstr "Share EPUB"
+
 #: src/client/features/reading-stats/YearImage.tsx
 msgid "Share image"
 msgstr "Share image"
+
+#: src/client/features/book-details/SendBook.tsx
+msgid "Share now"
+msgstr "Share now"
 
 #: src/client/features/library/BulkBar.tsx
 msgid "Shelf"
@@ -11262,6 +11326,10 @@ msgstr "The ebook’s sentences were looked for in the transcript again."
 msgid "The email couldn’t be sent. Try again in a few minutes."
 msgstr "The email couldn’t be sent. Try again in a few minutes."
 
+#: src/client/features/book-details/SendBook.tsx
+msgid "The EPUB is ready. Press Share now."
+msgstr "The EPUB is ready. Press Share now."
+
 #: src/client/features/run-code/run-messages.ts
 msgid "The examples above have already run."
 msgstr "The examples above have already run."
@@ -11775,6 +11843,10 @@ msgstr "This book’s vertical text is always read in pages."
 #: src/client/features/passkeys/PasskeysSection.tsx
 msgid "This browser can’t make passkeys."
 msgstr "This browser can’t make passkeys."
+
+#: src/client/features/book-details/SendBook.tsx
+msgid "This browser can’t share an EPUB. Follow the steps for your reader."
+msgstr "This browser can’t share an EPUB. Follow the steps for your reader."
 
 #: src/client/features/offline/AudioDownloadButton.tsx
 msgid "This browser has about {free} free."
@@ -13147,6 +13219,10 @@ msgid "When you search for a free public-domain book on My books, Folio’s serv
 msgstr "When you search for a free public-domain book on My books, Folio’s server sends your search words to Project Gutenberg and fetches the book you choose, so Project Gutenberg sees Folio’s server, not you. Folio keeps neither the words nor the file. Your browser reads the file as it reads one you choose, and the book is kept only if you save it, as one of your private books."
 
 #: src/routes/privacy.tsx
+msgid "When you share or upload a book’s EPUB, as to a Kindle or Kobo, it goes from your device to the app or site you choose. Folio’s server sends nothing to Amazon, Kobo, Dropbox or Google."
+msgstr "When you share or upload a book’s EPUB, as to a Kindle or Kobo, it goes from your device to the app or site you choose. Folio’s server sends nothing to Amazon, Kobo, Dropbox or Google."
+
+#: src/routes/privacy.tsx
 msgid "When you use Ask the book, Explain, summaries, recaps, quizzes, flashcards, one of your saved prompts or Translate, the passages, your question, the prompt’s text and any highlights sent with it go to Anthropic or OpenAI, whichever your chosen model is from, on your own API key and under your own agreement with that provider. Folio asks OpenAI not to store them. Folio doesn’t log your questions or prompts. If you turn on keeping your conversations in Ask, Folio keeps them in your account, as said above, until you delete them or turn it off. Otherwise they stay in this browser."
 msgstr "When you use Ask the book, Explain, summaries, recaps, quizzes, flashcards, one of your saved prompts or Translate, the passages, your question, the prompt’s text and any highlights sent with it go to Anthropic or OpenAI, whichever your chosen model is from, on your own API key and under your own agreement with that provider. Folio asks OpenAI not to store them. Folio doesn’t log your questions or prompts. If you turn on keeping your conversations in Ask, Folio keeps them in your account, as said above, until you delete them or turn it off. Otherwise they stay in this browser."
 
@@ -13790,6 +13866,7 @@ msgstr "You’ve been signed out. Sign in again, then import the book again."
 
 #: src/client/features/book-details/lookup-problems.ts
 #: src/client/features/book-details/PrivateBookPage.tsx
+#: src/client/features/book-details/SendBook.tsx
 msgid "You’ve been signed out. Sign in and try again."
 msgstr "You’ve been signed out. Sign in and try again."
 
@@ -13818,6 +13895,10 @@ msgstr "You’ve built a lot of X-Ray this hour. Try again at {time}."
 #: src/client/features/github-repos/repo-messages.ts
 msgid "You’ve done that a lot in the last hour. Try again later."
 msgstr "You’ve done that a lot in the last hour. Try again later."
+
+#: src/client/features/book-details/SendBook.tsx
+msgid "You’ve downloaded {downloads} books in the last hour. Try again later."
+msgstr "You’ve downloaded {downloads} books in the last hour. Try again later."
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "You’ve followed a lot of feeds in the last hour. Try again after {time}."
