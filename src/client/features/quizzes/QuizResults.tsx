@@ -92,22 +92,11 @@ const actionButton =
   'inline-flex min-h-9 items-center rounded-full px-3 text-[13px] font-medium text-r-accent transition hover:bg-r-line/60 eink:hover:bg-transparent disabled:opacity-50'
 
 /**
- * A delete that asks first: its button, then the question with Delete and Cancel in its place. Focus goes to Cancel as
- * it asks, and back to the button when nothing was deleted; once something was, what it belonged to is gone.
+ * A delete that asks first: whether it is asking, the refs for its delete and Cancel buttons, and what they do. Focus
+ * goes to Cancel as it asks, and back to the delete button when nothing was deleted; once something was, what it
+ * belonged to is gone. `onDelete` deletes, and answers whether it did.
  */
-function AskedDelete({
-  label,
-  question,
-  testId,
-  onDelete,
-}: {
-  label: string
-  question: string
-  testId: string
-  /** Deletes, and answers whether it did. */
-  onDelete: () => Promise<boolean>
-}) {
-  const { t } = useLingui()
+export function useAskedDelete(onDelete: () => Promise<boolean>) {
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const deleteButton = useRef<HTMLButtonElement>(null)
@@ -119,23 +108,47 @@ function AskedDelete({
     else if (asked.current) deleteButton.current?.focus()
   }, [confirming])
 
-  const confirm = async () => {
-    setDeleting(true)
-    const deleted = await onDelete()
-    setDeleting(false)
-    asked.current = !deleted
-    setConfirming(false)
+  return {
+    confirming,
+    deleting,
+    deleteButton,
+    cancelButton,
+    askFirst: () => {
+      asked.current = true
+      setConfirming(true)
+    },
+    cancel: () => setConfirming(false),
+    confirm: async () => {
+      setDeleting(true)
+      const deleted = await onDelete()
+      setDeleting(false)
+      asked.current = !deleted
+      setConfirming(false)
+    },
   }
+}
+
+/** A delete that asks first: its button, then the question with Delete and Cancel in its place. */
+function AskedDelete({
+  label,
+  question,
+  testId,
+  onDelete,
+}: {
+  label: string
+  question: string
+  testId: string
+  onDelete: () => Promise<boolean>
+}) {
+  const { t } = useLingui()
+  const { confirming, deleting, deleteButton, cancelButton, askFirst, cancel, confirm } = useAskedDelete(onDelete)
 
   if (!confirming)
     return (
       <button
         type="button"
         ref={deleteButton}
-        onClick={() => {
-          asked.current = true
-          setConfirming(true)
-        }}
+        onClick={askFirst}
         data-testid={testId}
         className={`-ml-3 ${textButton}`}
       >
@@ -158,7 +171,7 @@ function AskedDelete({
         <button
           type="button"
           ref={cancelButton}
-          onClick={() => setConfirming(false)}
+          onClick={cancel}
           data-testid={`${testId}-cancel`}
           className={textButton}
         >
@@ -271,28 +284,18 @@ export function QuizResults({
 
   const chapters = state?.state === 'ready' ? state.chapters : []
   const guide = state?.state === 'ready' ? state.guide : null
-  /** Emptied first, so the same failure twice is said twice. */
-  const quiet = () => setSaid({ text: '', failed: false })
-  const deleteAll = async () => {
-    quiet()
-    const deleted = await remove()
+  /** Deletes with `remover`, and says so; emptied first, so the same failure twice is said twice. */
+  const deleteSaying = async (remover: () => Promise<boolean>, done: string, failed: string) => {
+    setSaid({ text: '', failed: false })
+    const deleted = await remover()
     if (deleted) onDeleted?.()
-    setSaid({
-      text: deleted ? t`Quiz results deleted.` : t`Couldn’t delete your quiz results. Try again.`,
-      failed: !deleted,
-    })
+    setSaid({ text: deleted ? done : failed, failed: !deleted })
     return deleted
   }
-  const deleteGuide = async () => {
-    quiet()
-    const deleted = await removeGuide()
-    if (deleted) onDeleted?.()
-    setSaid({
-      text: deleted ? t`Study guide deleted.` : t`Couldn’t delete your study guide. Try again.`,
-      failed: !deleted,
-    })
-    return deleted
-  }
+  const deleteAll = () =>
+    deleteSaying(remove, t`Quiz results deleted.`, t`Couldn’t delete your quiz results. Try again.`)
+  const deleteGuide = () =>
+    deleteSaying(removeGuide, t`Study guide deleted.`, t`Couldn’t delete your study guide. Try again.`)
   const write = onWriteGuide && chapters.some((chapter) => chapter.canFollowUp) && (
     <button
       type="button"

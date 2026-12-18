@@ -59,6 +59,11 @@ export interface AiCall {
   maxTokens: number
 }
 
+/** An object in a JSON schema as strict mode wants it: these properties and no others, every one of them required. */
+export function strictObject<const P extends Record<string, unknown>>(properties: P) {
+  return { type: 'object', additionalProperties: false, required: Object.keys(properties), properties } as const
+}
+
 /** What one call answered: the model's text, or null when it declined. */
 export interface AiAnswer extends Spent {
   text: string | null
@@ -113,7 +118,6 @@ async function askGpt(model: AiModelId, call: AiCall, apiKey: string, options: A
 }
 
 type ChatParams = OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming
-type ChatPart = OpenAI.Chat.Completions.ChatCompletionContentPart
 
 /**
  * The reader's endpoint, through the guarded fetch, to the strict schema when the call has one. One that can't follow
@@ -126,20 +130,23 @@ async function askEndpoint(
   options: AiCallOptions,
 ): Promise<AiAnswer> {
   const client = compatibleClient({ endpoint, apiKey, fetch: readerEndpointFetch() })
-  const userContent = (text: string): ChatPart[] | string =>
-    call.png
-      ? [
-          { type: 'image_url', image_url: { url: dataUrl(call.png) } },
-          { type: 'text', text },
-        ]
-      : text
+  /** The system prompt, and the message with `text` and the image if the call has one. */
+  const messagesWith = (text: string): ChatParams['messages'] => [
+    { role: 'system', content: call.system },
+    {
+      role: 'user',
+      content: call.png
+        ? [
+            { type: 'image_url', image_url: { url: dataUrl(call.png) } },
+            { type: 'text', text },
+          ]
+        : text,
+    },
+  ]
   const params: ChatParams = {
     model: endpoint.model,
     max_tokens: Math.min(call.maxTokens, Math.floor(endpoint.contextTokens / 4)),
-    messages: [
-      { role: 'system', content: call.system },
-      { role: 'user', content: userContent(call.text) },
-    ],
+    messages: messagesWith(call.text),
     ...(call.schema && {
       response_format: { type: 'json_schema', json_schema: { ...call.schema, strict: true } },
     }),
@@ -153,10 +160,7 @@ async function askEndpoint(
     const schema = schemaInstruction(call.schema.schema)
     completion = await create({
       ...params,
-      messages: [
-        { role: 'system', content: call.system },
-        { role: 'user', content: userContent(`${call.text}\n\n${schema}`) },
-      ],
+      messages: messagesWith(`${call.text}\n\n${schema}`),
       response_format: { type: 'json_object' },
     })
   }

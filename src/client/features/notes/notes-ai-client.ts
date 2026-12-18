@@ -1,3 +1,4 @@
+import { ASK_ERROR_CODES } from '~/shared/ask/events'
 import { type PagePosition, parsePosition } from '~/shared/content/position'
 import { isInt, isObject, isString } from '~/shared/lib/json-shape'
 import {
@@ -20,13 +21,7 @@ const PLAIN = [
   'no_book',
   'no_vision',
   'conflict',
-  'key_rejected',
-  'billing',
-  'busy',
-  'too_long',
-  'bad_format',
-  'unreachable',
-  'failed',
+  ...ASK_ERROR_CODES,
 ] as const
 
 /**

@@ -21,7 +21,7 @@ import '~/client/styles/app.css'
 import { chapterFixture, metaFor } from '../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
 import { json } from '../../../../support/client/answers'
-import { voiceAt } from '../../../../support/client/ask-voice'
+import { CLAUDE_SETUP, voiceAt } from '../../../../support/client/ask-voice'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { type TestLocale, testI18n, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
@@ -53,25 +53,14 @@ if (!builtView) throw new Error('The essays fixture has no page 2 of History')
 const VIEW = builtView
 const ASK_URL = `/read/${VIEW.book.slug}/ask`
 
-const CLAUDE: AskSetup = {
-  signedIn: true,
-  hasKey: true,
-  keys: { anthropic: true, openai: false, compatible: false },
-  model: 'claude-opus-5-5',
-  endpointModel: null,
-  provider: 'anthropic',
-  prompts: [],
-  saveWords: true,
-  keepAskHistory: false,
-}
 const GPT: AskSetup = {
-  ...CLAUDE,
+  ...CLAUDE_SETUP,
   keys: { anthropic: false, openai: true, compatible: false },
   model: 'gpt-6.2-astra',
   provider: 'openai',
 }
 const ENDPOINT: AskSetup = {
-  ...CLAUDE,
+  ...CLAUDE_SETUP,
   keys: { anthropic: false, openai: false, compatible: true },
   model: 'compatible',
   endpointModel: 'llama3.3',
@@ -144,7 +133,7 @@ beforeEach(() => {
     clearUnsavedThreads(localStorage)
   }
   forget()
-  setupMock.getAskSetup.mockResolvedValue(CLAUDE)
+  setupMock.getAskSetup.mockResolvedValue(CLAUDE_SETUP)
   quizMock.listQuizResults.mockReset().mockResolvedValue({ state: 'ready', chapters: [], guide: null })
   quizMock.saveQuizResult
     .mockReset()
@@ -184,7 +173,7 @@ async function openPanel({
 async function openReadyPanel(
   options: { quote?: string | null; setup?: AskSetup; width?: number; voice?: AskVoice } = {},
 ) {
-  const ready = options.setup ?? CLAUDE
+  const ready = options.setup ?? CLAUDE_SETUP
   if (!ready.signedIn) throw new Error('A ready panel needs a signed-in setup')
   const onClose = await openPanel(options)
   const modelName = ready.endpointModel ? `Your endpoint: ${ready.endpointModel}` : aiModelName(ready.model)
@@ -627,7 +616,7 @@ describe('AskPanel', () => {
     })
 
     it('asks for an API key for the chosen model’s provider', async () => {
-      await openPanel({ setup: { ...CLAUDE, hasKey: false } })
+      await openPanel({ setup: { ...CLAUDE_SETUP, hasKey: false } })
       await expect.element(panel.getByText(english._(PROBLEM_MESSAGES.no_key))).toBeVisible()
       await expect
         .element(panel.getByRole('link', { name: 'Add an API key' }))
@@ -642,7 +631,7 @@ describe('AskPanel', () => {
 
     it('checks the setup again when the server says the key is gone, and asks for one', async () => {
       await openReadyPanel()
-      setupMock.getAskSetup.mockResolvedValue({ ...CLAUDE, hasKey: false })
+      setupMock.getAskSetup.mockResolvedValue({ ...CLAUDE_SETUP, hasKey: false })
       fetchSpy.mockResolvedValueOnce(json(400, { error: 'no_key' }))
       await askByTyping('Still there?')
       await expect.element(panel.getByRole('link', { name: 'Add an API key' })).toBeVisible()
@@ -816,7 +805,7 @@ describe('AskPanel', () => {
     it('runs a saved prompt from its menu with the arrow keys, and Escape closes the menu', async () => {
       await openReadyPanel({
         setup: {
-          ...CLAUDE,
+          ...CLAUDE_SETUP,
           prompts: [
             { id: 'plain', name: 'Explain like I’m new', appliesTo: 'pages' },
             { id: 'argument', name: 'Find the argument', appliesTo: 'pages' },
@@ -851,7 +840,7 @@ describe('AskPanel', () => {
 
     it('has no accessibility problems with the prompts menu open', async () => {
       await openReadyPanel({
-        setup: { ...CLAUDE, prompts: [{ id: 'plain', name: 'Explain like I’m new', appliesTo: 'pages' }] },
+        setup: { ...CLAUDE_SETUP, prompts: [{ id: 'plain', name: 'Explain like I’m new', appliesTo: 'pages' }] },
       })
       await panel.getByRole('button', { name: 'Your prompts' }).click()
       const menu = page.getByRole('menu', { name: 'Your prompts' })
@@ -864,7 +853,7 @@ describe('AskPanel', () => {
 })
 
 describe('AskPanel conversations kept in the account', () => {
-  const KEEPING: AskSetup = { ...CLAUDE, keepAskHistory: true }
+  const KEEPING: AskSetup = { ...CLAUDE_SETUP, keepAskHistory: true }
   const idOf = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
   const conversation = (question: string, answer: string): Thread => ({
     v: 1,
@@ -1442,9 +1431,9 @@ describe('the Ask panel’s text', () => {
   const SIDEBAR = 'Àśķ ţĥĩś ƀōōķ'
   const QUESTION = 'Ŵĥý đōēś ĥĩśţōŕý màţţēŕ?'
   const ANSWER = 'Ēvēŕý mĩñđ ĩś ōñē mĩñđ.'
-  const KEEPING: AskSetup = { ...CLAUDE, keepAskHistory: true }
+  const KEEPING: AskSetup = { ...CLAUDE_SETUP, keepAskHistory: true }
   const PROMPTED: AskSetup = {
-    ...CLAUDE,
+    ...CLAUDE_SETUP,
     prompts: [
       { id: 'plain', name: 'Ēxƥĺàĩñ ĺĩķē Ĩ’m ñēŵ', appliesTo: 'pages' },
       { id: 'passage', name: 'Ŕēŵōŕđ ţĥĩś ƥàśśàĝē', appliesTo: 'passage' },
@@ -1491,7 +1480,11 @@ describe('the Ask panel’s text', () => {
   /** Opens the panel in `locale` as `setup`'s reader, and waits for the setup to arrive. */
   async function openText(
     locale: TestLocale,
-    { setup = CLAUDE, signedIn = true, quote = null }: { setup?: AskSetup; signedIn?: boolean; quote?: string | null },
+    {
+      setup = CLAUDE_SETUP,
+      signedIn = true,
+      quote = null,
+    }: { setup?: AskSetup; signedIn?: boolean; quote?: string | null },
   ) {
     setupMock.getAskSetup.mockResolvedValue(setup)
     await mountAt(
@@ -1609,7 +1602,7 @@ describe('the Ask panel’s text', () => {
       },
     ],
     ['signed out', (locale) => openText(locale, { setup: { signedIn: false }, signedIn: false })],
-    ['no key', (locale) => openText(locale, { setup: { ...CLAUDE, hasKey: false } })],
+    ['no key', (locale) => openText(locale, { setup: { ...CLAUDE_SETUP, hasKey: false } })],
     ['no key, on a GPT model', (locale) => openText(locale, { setup: { ...GPT, hasKey: false } })],
     ['no endpoint', (locale) => openText(locale, { setup: { ...ENDPOINT, hasKey: false } })],
     [
@@ -1631,7 +1624,7 @@ describe('the Ask panel’s text', () => {
     [
       'an answer, then the offer to keep conversations',
       async (locale) => {
-        await openText(locale, { setup: { ...CLAUDE, keepAskHistory: false } })
+        await openText(locale, { setup: { ...CLAUDE_SETUP, keepAskHistory: false } })
         await answered()
         await expect.element(textPanel.getByTestId('ask-history-offer')).toBeVisible()
       },
@@ -1891,9 +1884,9 @@ function Listening() {
 describe('AskPanel for a listener', () => {
   async function listen(saved?: Thread) {
     if (saved) localStorage.setItem(threadKey(VIEW.book.slug), JSON.stringify(saved))
-    if (!CLAUDE.signedIn) throw new Error('The player’s panel needs a signed-in setup')
+    if (!CLAUDE_SETUP.signedIn) throw new Error('The player’s panel needs a signed-in setup')
     const setup: AskSetup = {
-      ...CLAUDE,
+      ...CLAUDE_SETUP,
       prompts: [{ id: '6f1c0000-0000-4000-8000-000000000000', name: 'In my words', appliesTo: 'pages' }],
     }
     setupMock.getAskSetup.mockResolvedValue(setup)

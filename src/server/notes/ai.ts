@@ -65,6 +65,26 @@ const ask = (target: NoteAiTarget, call: AiCall, apiKey: string | null, options:
 
 const NONE_SPENT: Spent = { inputTokens: 0, outputTokens: 0 }
 
+/** What a call for JSON answered: its object, not yet checked, or null when it holds none; and the tokens spent. */
+interface JsonAnswer {
+  value: Record<string, unknown> | null
+  spent: Spent
+}
+
+/** Makes one call for an answer in `call`'s schema, for the caller to check. A model that declines is failed. */
+async function askJson(
+  target: NoteAiTarget,
+  call: AiCall,
+  apiKey: string | null,
+  options: NoteAiOptions,
+): Promise<JsonAnswer | NoteAiResult<never>> {
+  const answer = await ask(target, call, apiKey, options)
+  if ('error' in answer) return { error: answer.error, ...NONE_SPENT }
+  const spent = { inputTokens: answer.inputTokens, outputTokens: answer.outputTokens }
+  if (answer.text === null) return { error: 'failed', ...spent }
+  return { value: parseStudyAnswer(answer.text), spent }
+}
+
 /**
  * A model's text of a page as it is kept: cleaned, and cut to PAGE_TEXT_MAX characters, at the last line break before
  * the limit when there is one.
@@ -78,8 +98,7 @@ function cutText(text: string): string {
 }
 
 /** A read's answer, or null when it isn't the schema. */
-function parsePageText(text: string): { seen: boolean; text: string } | null {
-  const answer = parseStudyAnswer(text)
+function parsePageText(answer: Record<string, unknown> | null): { seen: boolean; text: string } | null {
   if (!answer || typeof answer.seen !== 'boolean' || typeof answer.text !== 'string') return null
   return { seen: answer.seen, text: answer.text }
 }
@@ -103,11 +122,10 @@ export async function readPage(
     schema: { name: 'page_text', schema: PAGE_TEXT_SCHEMA },
     maxTokens: 4_000,
   }
-  const answer = await ask(target, call, apiKey, options)
-  if ('error' in answer) return { error: answer.error, ...NONE_SPENT }
-  const spent = { inputTokens: answer.inputTokens, outputTokens: answer.outputTokens }
-  if (answer.text === null) return { error: 'failed', ...spent }
-  const read = parsePageText(answer.text)
+  const answer = await askJson(target, call, apiKey, options)
+  if ('error' in answer) return answer
+  const { spent } = answer
+  const read = parsePageText(answer.value)
   if (!read) return { error: 'bad_format', ...spent }
   if (!read.seen) return { error: 'no_vision', ...spent }
   return { text: cutText(read.text), model: modelOf(target), ...spent }
@@ -170,11 +188,10 @@ export async function noteCards(
     schema: { name: 'note_cards', schema: NOTE_CARDS_SCHEMA },
     maxTokens: 4_000,
   }
-  const answer = await ask(target, call, apiKey, options)
-  if ('error' in answer) return { error: answer.error, ...NONE_SPENT }
-  const spent = { inputTokens: answer.inputTokens, outputTokens: answer.outputTokens }
-  if (answer.text === null) return { error: 'failed', ...spent }
-  const cards = parseNoteCards(parseStudyAnswer(answer.text))
+  const answer = await askJson(target, call, apiKey, options)
+  if ('error' in answer) return answer
+  const { spent } = answer
+  const cards = parseNoteCards(answer.value)
   return cards ? { cards, model: modelOf(target), ...spent } : { error: 'bad_format', ...spent }
 }
 
@@ -211,12 +228,11 @@ export async function askNote(
     schema: { name: 'note_answer', schema: NOTE_ASK_SCHEMA },
     maxTokens: 2_000,
   }
-  const reply = await ask(target, call, apiKey, options)
-  if ('error' in reply) return { error: reply.error, ...NONE_SPENT }
-  const spent = { inputTokens: reply.inputTokens, outputTokens: reply.outputTokens }
-  if (reply.text === null) return { error: 'failed', ...spent }
+  const reply = await askJson(target, call, apiKey, options)
+  if ('error' in reply) return reply
+  const { spent } = reply
   const parsed = parseNoteAnswer(
-    parseStudyAnswer(reply.text),
+    reply.value,
     pages.map((page) => page.number),
   )
   return parsed ? { ...parsed, model: modelOf(target), ...spent } : { error: 'bad_format', ...spent }

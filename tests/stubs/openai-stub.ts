@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { anthropicStub } from './anthropic-stub.ts'
 import {
   isStudyRequest,
   isXrayPrompt,
@@ -503,4 +504,18 @@ export async function openAiStub(request: Request): Promise<Response> {
   if (path.endsWith('/v1/audio/transcriptions') && request.method === 'POST') return transcribe(request)
   if (path.endsWith('/stats')) return Response.json(stats)
   return new Response('not found', { status: 404 })
+}
+
+/**
+ * A fetch for a test that may send to either provider: a request to `openAiBase` reaches the OpenAI stub and any other
+ * the Anthropic stub, and the JSON body of each POST is kept, in order, in `sent`.
+ */
+export function capturingAi(openAiBase: string) {
+  const sent: Record<string, unknown>[] = []
+  const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init)
+    if (request.method === 'POST') sent.push(JSON.parse(await request.clone().text()) as Record<string, unknown>)
+    return request.url.startsWith(openAiBase) ? openAiStub(request) : anthropicStub(request)
+  }) as typeof globalThis.fetch
+  return { sent, fetch }
 }

@@ -45,7 +45,7 @@ function openingOf(chapters: Iterable<readonly string[]>): readonly string[] {
   return first ?? []
 }
 
-const labelled = (parts: readonly [label: string, text: string][]) =>
+const labelled = (parts: readonly (readonly [label: string, text: string])[]) =>
   parts
     .filter(([, text]) => text)
     .map(([label, text]) => `${label}: ${text}`)
@@ -68,7 +68,7 @@ export function digestText(facts: BookFacts): string {
           ['Chapters', part(chapterTitles.join('; '), MAX.chapters)],
           ['Opening', articleText(openingOf(chapters).map(escaped), MAX.opening)],
         ] as const)),
-  ] as [string, string][])
+  ])
 }
 
 /** A book's chapters as paragraphs, each made only when it is asked for. */

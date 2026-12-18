@@ -678,6 +678,18 @@ describe('useAsk keeping quiz results', () => {
     return study
   }
 
+  /** Holds back the answer to the next request, `body`, until the function it answers is called. */
+  function heldAnswer(body: unknown, onSent: (init: RequestInit | undefined) => void = () => {}) {
+    let land = () => {}
+    fetchSpy.mockImplementationOnce((_url, init) => {
+      onSent(init)
+      return new Promise((resolve) => {
+        land = () => resolve(refusal(200, body))
+      })
+    })
+    return () => land()
+  }
+
   beforeEach(() => {
     resultSaves = []
     failResults = 0
@@ -834,13 +846,7 @@ describe('useAsk keeping quiz results', () => {
   it('sends a quiz changed while its save was on the way once more, and then no more', async () => {
     const hook = mountHook(useAt, { book: BOOK, signedIn: true, active: true, position: PAGE_ONE })
     const id = await writtenQuiz(hook, blank)
-    let land = () => {}
-    fetchSpy.mockImplementationOnce((_url, init) => {
-      resultSaves.push(JSON.parse(String(init?.body)))
-      return new Promise((resolve) => {
-        land = () => resolve(refusal(200, { id }))
-      })
-    })
+    const land = heldAnswer({ id }, (init) => resultSaves.push(JSON.parse(String(init?.body))))
     hook.current.quizMarks.check(id, 0, 'Boston')
     await vi.waitFor(() => expect(resultSaves).toHaveLength(1))
     hook.current.quizMarks.markAs(id, 0, true)
@@ -870,13 +876,7 @@ describe('useAsk keeping quiz results', () => {
   it('sends nothing over and over while the player has the conversation', async () => {
     const hook = mountHook(useAt, { book: BOOK, signedIn: true, active: true, position: PAGE_ONE })
     const id = await writtenQuiz(hook, blank)
-    let land = () => {}
-    fetchSpy.mockImplementationOnce((_url, init) => {
-      resultSaves.push(JSON.parse(String(init?.body)))
-      return new Promise((resolve) => {
-        land = () => resolve(refusal(200, { id }))
-      })
-    })
+    const land = heldAnswer({ id }, (init) => resultSaves.push(JSON.parse(String(init?.body))))
     hook.current.quizMarks.check(id, 0, 'Nantucket')
     await vi.waitFor(() => expect(resultSaves).toHaveLength(1))
     const { release } = await claimThread(BOOK)
@@ -893,13 +893,7 @@ describe('useAsk keeping quiz results', () => {
   it('takes a mark that came while the player had the conversation once it is back', async () => {
     const hook = mountHook(useAt, { book: BOOK, signedIn: true, active: true, position: PAGE_ONE })
     const id = await writtenQuiz(hook, short)
-    let land = () => {}
-    fetchSpy.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          land = () => resolve(refusal(200, { right: true, feedback: 'Yes.' }))
-        }),
-    )
+    const land = heldAnswer({ right: true, feedback: 'Yes.' })
     hook.current.quizMarks.check(id, 0, 'To hunt')
     await vi.waitFor(() => expect(hook.current.quizMarks.markingOf(id, 0)).toBe('marking'))
     const { release } = await claimThread(BOOK)
@@ -914,13 +908,7 @@ describe('useAsk keeping quiz results', () => {
   it('drops a mark that comes after the reader opened another conversation', async () => {
     const hook = mountHook(useAt, { book: BOOK, signedIn: true, active: true, position: PAGE_ONE })
     const id = await writtenQuiz(hook, short)
-    let land = () => {}
-    fetchSpy.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          land = () => resolve(refusal(200, { right: true, feedback: 'Yes.' }))
-        }),
-    )
+    const land = heldAnswer({ right: true, feedback: 'Yes.' })
     hook.current.quizMarks.check(id, 0, 'To hunt')
     await vi.waitFor(() => expect(hook.current.quizMarks.markingOf(id, 0)).toBe('marking'))
     hook.current.clear()
@@ -989,17 +977,7 @@ describe('a conversation claimed by the player', () => {
 const useSignedInAsk = () => useAsk(BOOK, PAGE_ONE, { signedIn: true, active: true })
 
 describe('a setting changed in the player while it has the conversation', () => {
-  const setupWith = (keepAskHistory: boolean): AskSetup => ({
-    signedIn: true,
-    hasKey: true,
-    keys: { anthropic: true, openai: false, compatible: false },
-    model: 'claude-opus-5-5',
-    endpointModel: null,
-    provider: 'anthropic',
-    prompts: [],
-    saveWords: true,
-    keepAskHistory,
-  })
+  const setupWith = (keepAskHistory: boolean): AskSetup => ({ ...SETUP, keepAskHistory })
   const AT = '2026-12-16T10:00:00.000Z'
 
   it.each([true, false])('is asked for again before the conversation opens: keeping goes from %s', async (before) => {
@@ -1029,17 +1007,7 @@ describe('a setting changed in the player while it has the conversation', () => 
 
 it('keeps the setup it had when the connection is gone as the conversation comes back', async () => {
   fetchSpy.mockRejectedValue(new TypeError('Failed to fetch'))
-  const signedIn: AskSetup = {
-    signedIn: true,
-    hasKey: true,
-    keys: { anthropic: true, openai: false, compatible: false },
-    model: 'claude-opus-5-5',
-    endpointModel: null,
-    provider: 'anthropic',
-    prompts: [],
-    saveWords: true,
-    keepAskHistory: false,
-  }
+  const signedIn: AskSetup = { ...SETUP, keepAskHistory: false }
   setupMock.getAskSetup.mockResolvedValue(signedIn)
   const hook = mountHook(useSignedInAsk, {})
   await vi.waitFor(() => expect(hook.current.setup).toEqual(signedIn))

@@ -2,28 +2,20 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { getConfig } from '~/server/config'
 import { type ExtractJob, extractChapter } from '~/server/xray/extract'
 import { XRAY_SYSTEM_PROMPT } from '~/server/xray/prompt'
-import { anthropicKey, anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
+import { anthropicKey, STUB_KEYS } from '../../../stubs/anthropic-stub'
 import {
   type CompatibleStub,
   STUB_ENDPOINT_BEHAVIOURS,
   STUB_ENDPOINT_KEY,
   startCompatibleStub,
 } from '../../../stubs/compatible-stub'
-import { openAiKey, openAiStub, STUB_OPENAI_KEYS } from '../../../stubs/openai-stub'
+import { capturingAi, openAiKey, STUB_OPENAI_KEYS } from '../../../stubs/openai-stub'
 import { XRAY_JUNK } from '../../../stubs/prompt-stub'
 
 type Sent = Record<string, unknown>
 
 /** A fetch to the Anthropic and OpenAI stubs that keeps each body it sends. */
-function capturing() {
-  const sent: Sent[] = []
-  const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input, init)
-    if (request.method === 'POST') sent.push(JSON.parse(await request.clone().text()) as Sent)
-    return request.url.startsWith(getConfig().openAiApiBase) ? openAiStub(request) : anthropicStub(request)
-  }) as typeof globalThis.fetch
-  return { sent, fetch }
-}
+const capturing = () => capturingAi(getConfig().openAiApiBase)
 
 const job = (over: Partial<ExtractJob> = {}): ExtractJob => ({
   target: { provider: 'anthropic', model: 'claude-haiku-5-5' },

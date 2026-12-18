@@ -21,13 +21,11 @@ export interface StudyGuide {
   writtenAt: Date
 }
 
-export type NewGuide = StudyGuide
-
 /**
  * Keeps a book's study guide in place of the last, under the reader's row lock. It answers `'missing'`, keeping
  * nothing, when the book has no quiz results any more: they were deleted, or the book was, while it was being written.
  */
-export function saveGuide(pool: Pool, userId: number, book: BookRef, guide: NewGuide): Promise<'saved' | 'missing'> {
+export function saveGuide(pool: Pool, userId: number, book: BookRef, guide: StudyGuide): Promise<'saved' | 'missing'> {
   const { chapter, page } = toStored(guide.position)
   const body = cutAtWord(storableText(guide.text), GUIDE_MAX)
   const citations = guide.citations.map(({ pageHref, label, citedText }) => ({

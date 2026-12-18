@@ -1,5 +1,6 @@
 import type { AskVoice } from '~/client/features/ask-voice/use-ask-voice'
 import { IDLE, type VoiceTurn } from '~/client/features/ask-voice/voice-turn'
+import type { AskSetup } from '~/server/ask/setup'
 
 const nothing = () => {}
 
@@ -42,4 +43,17 @@ export function voiceAt(turn: Partial<VoiceTurn>, change: Partial<AskVoice> = {}
     typedSend: nothing,
     ...change,
   }
+}
+
+/** Ask's setup for a signed-in reader with only a Claude key, on Opus, saving looked-up words and keeping no history. */
+export const CLAUDE_SETUP: Extract<AskSetup, { signedIn: true }> = {
+  signedIn: true,
+  hasKey: true,
+  keys: { anthropic: true, openai: false, compatible: false },
+  model: 'claude-opus-5-5',
+  endpointModel: null,
+  provider: 'anthropic',
+  prompts: [],
+  saveWords: true,
+  keepAskHistory: false,
 }

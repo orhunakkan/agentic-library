@@ -1,3 +1,4 @@
+import { ASK_ERROR_CODES } from '~/shared/ask/events'
 import type { PagePosition } from '~/shared/content/position'
 import { AI_PROVIDERS } from '~/shared/lib/ai-models'
 import { isObject, isOneOf, isString } from '~/shared/lib/json-shape'
@@ -16,16 +17,7 @@ export type XrayProblem = XrayErrorCode | 'offline' | 'stopped'
 
 export type XrayResult<T> = { ok: true; value: T } | { ok: false; problem: XrayProblem }
 
-const BUILD_ERRORS = [
-  'rate',
-  'key_rejected',
-  'billing',
-  'busy',
-  'too_long',
-  'bad_format',
-  'unreachable',
-  'failed',
-] as const
+const BUILD_ERRORS = ['rate', ...ASK_ERROR_CODES] as const
 const CODES: readonly XrayErrorCode[] = ['signed_out', 'not_found', 'invalid', 'no_key', ...BUILD_ERRORS]
 
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value)

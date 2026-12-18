@@ -18,11 +18,11 @@ import type { PageRoot } from '~/client/features/reader/Page'
 import { BottomBar } from '~/client/features/reader/PageNav'
 import { DEFAULT_PREFS } from '~/client/features/reader/prefs'
 import { SettingsPopover } from '~/client/features/reader/SettingsPopover'
-import type { AskSetup } from '~/server/ask/setup'
 import { positionOf } from '~/shared/content/reader-view'
 import { loadMessages } from '~/shared/i18n/catalogs'
 import { chapterFixture } from '../../fixtures/books'
 import { privateAudiobook } from '../../fixtures/private-books'
+import { CLAUDE_SETUP } from '../../support/client/ask-voice'
 import type { TestLocale } from '../../support/client/i18n'
 import { readerViewAt } from '../../support/client/reader-view'
 import { mountAt } from '../../support/client/router'
@@ -65,20 +65,9 @@ const NAV = {
 } as unknown as NavData
 const HREF = '/read/essays/history/2'
 const VIEW = readerViewAt(chapterFixture, HREF)
-const CLAUDE: AskSetup = {
-  signedIn: true,
-  hasKey: true,
-  keys: { anthropic: true, openai: false, compatible: false },
-  model: 'claude-opus-5-5',
-  endpointModel: null,
-  provider: 'anthropic',
-  prompts: [],
-  saveWords: true,
-  keepAskHistory: false,
-}
 
 beforeEach(() => {
-  setup.getAskSetup.mockResolvedValue(CLAUDE)
+  setup.getAskSetup.mockResolvedValue(CLAUDE_SETUP)
   vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Nothing here fetches'))
 })
 

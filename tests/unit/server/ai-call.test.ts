@@ -2,22 +2,12 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { type AiCall, type AiTarget, askOnce, modelOf } from '~/server/ai-call'
 import { getConfig } from '~/server/config'
 import { NOTE_CARDS_PROMPT, NOTE_CARDS_SCHEMA, NOTE_SUMMARY_PROMPT } from '~/server/notes/ai-prompt'
-import { anthropicKey, anthropicStub, STUB_KEYS } from '../../stubs/anthropic-stub'
+import { anthropicKey, STUB_KEYS } from '../../stubs/anthropic-stub'
 import { type CompatibleStub, STUB_ENDPOINT_BEHAVIOURS, startCompatibleStub } from '../../stubs/compatible-stub'
-import { openAiKey, openAiStub, STUB_OPENAI_KEYS } from '../../stubs/openai-stub'
-
-type Sent = Record<string, unknown>
+import { capturingAi, openAiKey, STUB_OPENAI_KEYS } from '../../stubs/openai-stub'
 
 /** A fetch to the Anthropic and OpenAI stubs that keeps each body it sends. */
-function capturing() {
-  const sent: Sent[] = []
-  const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input, init)
-    if (request.method === 'POST') sent.push(JSON.parse(await request.clone().text()) as Sent)
-    return request.url.startsWith(getConfig().openAiApiBase) ? openAiStub(request) : anthropicStub(request)
-  }) as typeof globalThis.fetch
-  return { sent, fetch }
-}
+const capturing = () => capturingAi(getConfig().openAiApiBase)
 
 const claude: AiTarget = { provider: 'anthropic', model: 'claude-haiku-5-5' }
 const gpt: AiTarget = { provider: 'openai', model: 'gpt-6.1-terra' }

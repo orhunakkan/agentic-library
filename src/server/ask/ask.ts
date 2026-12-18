@@ -6,6 +6,7 @@ import { type CitationLink, citationMarker, cleanModelText } from '~/shared/ask/
 import type { ListeningBasis } from '~/shared/audiobooks/listening-place'
 import type { BookContent } from '~/shared/content/schema'
 import { type AiChoice, type AiModelId, type AiProvider, providerOf } from '~/shared/lib/ai-models'
+import { modelOf } from '../ai-call.ts'
 import {
   compatibleClient,
   compatibleErrorCode,
@@ -343,7 +344,7 @@ export async function prepareAsk(
     ip,
     detail: {
       book: found.slug,
-      model: target.provider === 'compatible' ? target.endpoint.model : target.model,
+      model: modelOf(target),
       provider,
       wholeBook: input.wholeBook,
       highlights: highlights.length,

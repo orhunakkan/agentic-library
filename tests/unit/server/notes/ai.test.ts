@@ -18,28 +18,20 @@ import {
 } from '~/server/notes/ai-prompt'
 import { BACK_MAX, FRONT_MAX } from '~/shared/flashcards/limits'
 import { PAGE_TEXT_MAX } from '~/shared/notes/limits'
-import { anthropicKey, anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
+import { anthropicKey, STUB_KEYS } from '../../../stubs/anthropic-stub'
 import {
   type CompatibleStub,
   STUB_ENDPOINT_BEHAVIOURS,
   STUB_ENDPOINT_KEY,
   startCompatibleStub,
 } from '../../../stubs/compatible-stub'
-import { openAiKey, openAiStub, STUB_OPENAI_KEYS } from '../../../stubs/openai-stub'
+import { capturingAi, openAiKey, STUB_OPENAI_KEYS } from '../../../stubs/openai-stub'
 import { NOTE_JUNK, NOTE_LONG_ANSWER, NOTE_LONG_TEXT } from '../../../stubs/prompt-stub'
 
 type Sent = Record<string, unknown>
 
 /** A fetch to the Anthropic and OpenAI stubs that keeps each body it sends. */
-function capturing() {
-  const sent: Sent[] = []
-  const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input, init)
-    if (request.method === 'POST') sent.push(JSON.parse(await request.clone().text()) as Sent)
-    return request.url.startsWith(getConfig().openAiApiBase) ? openAiStub(request) : anthropicStub(request)
-  }) as typeof globalThis.fetch
-  return { sent, fetch }
-}
+const capturing = () => capturingAi(getConfig().openAiApiBase)
 
 /** A tiny stand-in for a page's PNG: the calls only carry it. */
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])

@@ -96,9 +96,10 @@ async function shelfGroups(db: Db, userId: number, rows: readonly ProposedRow[])
   )
   const slugs = new Map<string, string>()
   const suggested = rows.flatMap((row): Suggested[] => {
-    const slug = row.user_book_id === null ? '' : privateBookSlug(row.user_book_id)
+    if (row.user_book_id === null) return []
+    const slug = privateBookSlug(row.user_book_id)
     const label = labels.get(slug)
-    if (!label || row.user_book_id === null) return []
+    if (!label) return []
     slugs.set(row.id, slug)
     const address = addresses.get(row.user_book_id)
     const by = (address === undefined ? label.author : siteOf(address)) || null

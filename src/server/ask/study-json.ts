@@ -1,6 +1,7 @@
 import '@tanstack/react-start/server-only'
 import { randomInt } from 'node:crypto'
 import { isObject, isString } from '~/shared/lib/json-shape'
+import { strictObject } from '../ai-call.ts'
 import type { BookText } from './book-text.ts'
 import { CITED_TEXT_MAX, cut, type StudyScope } from './context.ts'
 import {
@@ -33,75 +34,42 @@ const TEXTS = { type: 'array', items: TEXT } as const
 export const STUDY_SCHEMAS = {
   quiz: {
     name: 'quiz',
-    schema: {
-      type: 'object',
-      additionalProperties: false,
-      required: ['questions'],
-      properties: {
-        questions: {
-          type: 'array',
-          items: {
-            type: 'object',
-            additionalProperties: false,
-            required: ['question', 'choices', 'answer', 'why', 'quote'],
-            properties: {
-              question: TEXT,
-              choices: { type: 'array', items: TEXT, minItems: 4, maxItems: 4 },
-              answer: { type: 'integer', minimum: 0, maximum: 3 },
-              why: TEXT,
-              quote: TEXT,
-            },
-          },
-        },
+    schema: strictObject({
+      questions: {
+        type: 'array',
+        items: strictObject({
+          question: TEXT,
+          choices: { type: 'array', items: TEXT, minItems: 4, maxItems: 4 },
+          answer: { type: 'integer', minimum: 0, maximum: 3 },
+          why: TEXT,
+          quote: TEXT,
+        }),
       },
-    },
+    }),
   },
   mixed: {
     name: 'mixed_quiz',
-    schema: {
-      type: 'object',
-      additionalProperties: false,
-      required: ['questions'],
-      properties: {
-        questions: {
-          type: 'array',
-          items: {
-            type: 'object',
-            additionalProperties: false,
-            required: ['kind', 'question', 'choices', 'answer', 'answers', 'points', 'why', 'quote'],
-            properties: {
-              kind: { type: 'string', enum: ['choice', 'blank', 'short'] },
-              question: TEXT,
-              choices: TEXTS,
-              answer: { type: 'integer', minimum: 0, maximum: 3 },
-              answers: TEXTS,
-              points: TEXTS,
-              why: TEXT,
-              quote: TEXT,
-            },
-          },
-        },
+    schema: strictObject({
+      questions: {
+        type: 'array',
+        items: strictObject({
+          kind: { type: 'string', enum: ['choice', 'blank', 'short'] },
+          question: TEXT,
+          choices: TEXTS,
+          answer: { type: 'integer', minimum: 0, maximum: 3 },
+          answers: TEXTS,
+          points: TEXTS,
+          why: TEXT,
+          quote: TEXT,
+        }),
       },
-    },
+    }),
   },
   cards: {
     name: 'flashcards',
-    schema: {
-      type: 'object',
-      additionalProperties: false,
-      required: ['cards'],
-      properties: {
-        cards: {
-          type: 'array',
-          items: {
-            type: 'object',
-            additionalProperties: false,
-            required: ['front', 'back', 'quote'],
-            properties: { front: TEXT, back: TEXT, quote: TEXT },
-          },
-        },
-      },
-    },
+    schema: strictObject({
+      cards: { type: 'array', items: strictObject({ front: TEXT, back: TEXT, quote: TEXT }) },
+    }),
   },
 } as const satisfies Record<StudyKind, { name: string; schema: Record<string, unknown> }>
 

@@ -1,4 +1,5 @@
 import '@tanstack/react-start/server-only'
+import { type PagePosition, toStored } from '~/shared/content/position'
 import {
   type QuizChapterView,
   type QuizResultsErrorCode,
@@ -11,6 +12,7 @@ import {
 } from '~/shared/quizzes/contract'
 import { modelOf, readerAiTarget, withTargetKey } from '../ai-call.ts'
 import { type AskBook, type AskOptions, openAskBook } from '../ask/ask.ts'
+import type { BookText } from '../ask/book-text.ts'
 import { pageIndexAt } from '../ask/context.ts'
 import { requestIp } from '../auth.ts'
 import type { Db, Pool } from '../db.ts'
@@ -37,6 +39,12 @@ const MAX_BODY_BYTES = 192 * 1024
 
 const quizzes = signedInEndpoints<QuizResultsErrorCode, QuizResultsRefusal>({ maxBytes: MAX_BODY_BYTES })
 const { fail } = quizzes
+
+/** The page at a position in the book as it is now; undefined when the book has no such page. */
+function pageAt(text: BookText, position: PagePosition) {
+  const pageIndex = pageIndexAt(text, position)
+  return pageIndex === null ? undefined : text.pages[pageIndex]
+}
 
 /** The reader's results in a book, a row per chapter in reading order, each with its newest result, and the guide. */
 async function chaptersOf(db: Db, userId: number, book: AskBook, readerPage: number): Promise<QuizResultsReady> {
@@ -74,11 +82,10 @@ async function guideOf(
 ): Promise<StudyGuideView | null> {
   const guide = await getGuide(db, userId, found.ref)
   if (!guide) return null
-  const pageIndex = pageIndexAt(text, guide.position)
   return {
     text: guide.text,
     citations: guide.citations,
-    label: pageIndex === null ? null : (text.pages[pageIndex]?.label ?? null),
+    label: pageAt(text, guide.position)?.label ?? null,
     createdAt: guide.writtenAt.toISOString(),
     outdated: results.some((row) => row.createdAt > guide.writtenAt),
   }
@@ -97,8 +104,7 @@ async function marked(
   { question, expected, points, position, given }: ShortAnswerToMark,
   options: AskOptions,
 ): Promise<ShortMark | Response> {
-  const pageIndex = pageIndexAt(book.text, position)
-  const page = pageIndex === null ? undefined : book.text.pages[pageIndex]
+  const page = pageAt(book.text, position)
   if (!page) return fail(400, 'invalid')
   const target = await readerAiTarget(db, userId)
   if (!target) return fail(409, 'no_key')
@@ -144,16 +150,11 @@ export const handleQuizResults = (request: Request, slug: string, options: AskOp
            */
           const followed = input.followUpOf ? await findResult(db, userId, pre.found.ref, input.followUpOf) : null
           const upTo = followed && resultPageIndex(pre.text, followed) !== null ? positionOf(followed) : input.upTo
-          const pageIndex = pageIndexAt(pre.text, upTo)
-          const page = pageIndex === null ? undefined : pre.text.pages[pageIndex]
+          const page = pageAt(pre.text, upTo)
           if (!page) return fail(400, 'invalid')
-          const place =
-            'printedPage' in upTo
-              ? { chapter: null, page: upTo.printedPage }
-              : { chapter: upTo.chapter, page: upTo.page }
           const saved = await saveResult(db, userId, pre.found.ref, {
             id: input.id,
-            ...place,
+            ...toStored(upTo),
             chapterIndex: page.chapterIndex,
             span: input.span,
             questions: input.questions,

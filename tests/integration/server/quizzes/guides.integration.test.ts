@@ -1,7 +1,7 @@
 import { afterAll, describe, expect } from 'vitest'
 import { type BookRef, refFor } from '~/server/books/ref'
 import { closeDb, getDb } from '~/server/db'
-import { deleteGuide, GUIDE_MAX, getGuide, type NewGuide, saveGuide } from '~/server/quizzes/guides'
+import { deleteGuide, GUIDE_MAX, getGuide, type StudyGuide, saveGuide } from '~/server/quizzes/guides'
 import { deleteBookResults, saveResult } from '~/server/quizzes/store'
 import { deleteBook } from '~/server/user-books'
 import { citationMarker } from '~/shared/ask/events'
@@ -42,7 +42,7 @@ async function result(userId: number, book: BookRef) {
   expect(saved).toMatchObject({ total: 1 })
 }
 
-const guide = (over: Partial<NewGuide> = {}): NewGuide => ({
+const guide = (over: Partial<StudyGuide> = {}): StudyGuide => ({
   position: { chapter: 'on-love', page: 2 },
   text: `Focus on love.${citationMarker(0)}`,
   citations: [{ pageHref: '/read/the-prophet/on-love/2', label: 'Ch. 2 · p. 2', citedText: 'When love beckons' }],

@@ -3,7 +3,7 @@ import { type AskErrorCode, cleanModelText } from '~/shared/ask/events'
 import { cutAtWord } from '~/shared/lib/cut-at-word'
 import { storableText } from '~/shared/lib/storable-text'
 import { FEEDBACK_CHARS, type ShortMark } from '~/shared/quizzes/contract'
-import { type AiCallOptions, type AiTarget, askOnce, type Spent } from '../ai-call.ts'
+import { type AiCallOptions, type AiTarget, askOnce, type Spent, strictObject } from '../ai-call.ts'
 import { escapeText } from '../ask/context.ts'
 import { parseStudyAnswer } from '../ask/study-json.ts'
 
@@ -13,12 +13,7 @@ Set right to true when the answer says in substance what the points say, in any 
 
 In feedback, write one or two sentences to the reader, in the language of the question: what the answer gets right, and what is missing or wrong. Use nothing beyond what the message holds. Don’t add what you know about the book from elsewhere, and don’t hint at anything that comes later in it.`
 
-const MARK_SCHEMA = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['right', 'feedback'],
-  properties: { right: { type: 'boolean' }, feedback: { type: 'string' } },
-} as const
+const MARK_SCHEMA = strictObject({ right: { type: 'boolean' }, feedback: { type: 'string' } })
 
 const MAX_TOKENS = 600
 const TIMEOUT_MS = 60_000

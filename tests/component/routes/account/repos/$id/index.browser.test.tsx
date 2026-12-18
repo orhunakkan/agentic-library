@@ -11,6 +11,7 @@ import type { RepoEntry, RepoFile, RepoTarget, RepoViewState } from '~/shared/gi
 import type { RepoHighlightView } from '~/shared/github-repos/highlights'
 import type { CodeTokens, MdNode, RenderedMarkdown } from '~/shared/github-repos/md-node'
 import { REPO_ID, repoView } from '../../../../../fixtures/offline-repos'
+import { CLAUDE_SETUP } from '../../../../../support/client/ask-voice'
 import { expectNoAxeViolations } from '../../../../../support/client/axe'
 import { pageTitle, untranslatedWords, visibleText } from '../../../../../support/client/i18n'
 import { withPlayer } from '../../../../../support/client/player'
@@ -213,17 +214,7 @@ const showThen =
     return router
   }
 
-const CLAUDE: AskSetup = {
-  signedIn: true,
-  hasKey: true,
-  keys: { anthropic: true, openai: false, compatible: false },
-  model: 'claude-opus-5-5',
-  endpointModel: null,
-  provider: 'anthropic',
-  prompts: [],
-  saveWords: false,
-  keepAskHistory: false,
-}
+const CLAUDE: AskSetup = { ...CLAUDE_SETUP, saveWords: false }
 
 /** Ask's endpoint answers with `events`, one JSON line each, or with a refusal. */
 function serveAsk(events: AskEvent[] | { status: number; body: unknown } | 'hold') {

@@ -1,4 +1,5 @@
 import { type ChangeResult, post, sendChange } from '~/client/lib/post'
+import { ASK_ERROR_CODES } from '~/shared/ask/events'
 import { parseCitations } from '~/shared/ask/thread'
 import type { PagePosition } from '~/shared/content/position'
 import { isObject, isOneOf, isString } from '~/shared/lib/json-shape'
@@ -25,13 +26,7 @@ const MARK_CODES = [
   'no_key',
   'limit',
   'refusal',
-  'key_rejected',
-  'billing',
-  'busy',
-  'too_long',
-  'bad_format',
-  'unreachable',
-  'failed',
+  ...ASK_ERROR_CODES,
 ] as const satisfies readonly QuizResultsErrorCode[]
 export type MarkProblem = (typeof MARK_CODES)[number]
 export type MarkResult = { ok: true; value: ShortMark } | { ok: false; problem: MarkProblem; retryAt?: string }

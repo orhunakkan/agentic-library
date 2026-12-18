@@ -183,10 +183,14 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
     if (state.ended) emit({ ended: null })
   }
 
-  /** A recognition is over: the track it listened to goes too when "Interrupt by talking" was turned off meanwhile. */
-  const listened = () => {
+  /**
+   * A recognition is over, with `event`: the track it listened to goes too when "Interrupt by talking" was turned off
+   * meanwhile.
+   */
+  const listened = (event: VoiceEvent) => {
     session = null
     if (!state.interrupt) stopTrack()
+    dispatch(event)
   }
 
   const listen = (local: boolean, giveUpAfterMs?: number, track?: MediaStreamTrack) => {
@@ -196,18 +200,9 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
         giveUpAfterMs,
         track,
         onInterim: (text) => dispatch({ type: 'interim', text }),
-        onFinal: (text) => {
-          listened()
-          dispatch({ type: 'final', text })
-        },
-        onError: (code) => {
-          listened()
-          dispatch({ type: 'recognition-error', code })
-        },
-        onAborted: () => {
-          listened()
-          dispatch({ type: 'recognition-error', code: 'aborted' })
-        },
+        onFinal: (text) => listened({ type: 'final', text }),
+        onError: (code) => listened({ type: 'recognition-error', code }),
+        onAborted: () => listened({ type: 'recognition-error', code: 'aborted' }),
       }) ?? null
     refreshMic()
   }
@@ -289,18 +284,15 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
       },
       onFinal: (text) => {
         if (!taken) return lost()
-        listened()
-        dispatch({ type: 'final', text: speech(text) ?? heard })
+        listened({ type: 'final', text: speech(text) ?? heard })
       },
       onError: (code) => {
         if (!taken) return lost()
-        listened()
-        dispatch({ type: 'recognition-error', code })
+        listened({ type: 'recognition-error', code })
       },
       onAborted: () => {
         if (!taken) return lost()
-        listened()
-        dispatch({ type: 'recognition-error', code: 'aborted' })
+        listened({ type: 'recognition-error', code: 'aborted' })
       },
     })
     standby = mine

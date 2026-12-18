@@ -100,6 +100,8 @@ const at = (phase: Phase, patch: Partial<VoiceTurn> = {}): VoiceTurn => ({ ...ID
 const same = (turn: VoiceTurn): Step => ({ turn, effects: [] })
 /** Back to idle, running `effects` on the way. */
 const idle = (effects: Effect[] = []): Step => ({ turn: IDLE, effects })
+/** Shows `error`, running `effects` on the way. */
+const erred = (error: VoiceErrorCode, effects: Effect[] = []): Step => ({ turn: at('error', { error }), effects })
 
 function leave(turn: VoiceTurn): Effect[] {
   if (turn.phase === 'listening') return [{ type: 'abort-listening' }]
@@ -181,7 +183,7 @@ export function step(turn: VoiceTurn, event: VoiceEvent): Step {
         return event.consented
           ? listening(conversation, false, before)
           : { turn: at('consent', conversation), effects: before }
-      return { turn: at('error', { error: 'unsupported' }), effects: before }
+      return erred('unsupported', before)
     }
     case 'end':
       return endOf(turn, event.reason)
@@ -216,8 +218,8 @@ export function step(turn: VoiceTurn, event: VoiceEvent): Step {
     case 'final': {
       if (turn.phase !== 'listening') return same(turn)
       const text = collapse(event.text)
-      if (!text) return turn.talking ? idle(SILENCE) : { turn: at('error', { error: 'empty' }), effects: [] }
-      if (codePointCount(text) > QUESTION_MAX) return { turn: at('error', { error: 'too-long' }), effects: [] }
+      if (!text) return turn.talking ? idle(SILENCE) : erred('empty')
+      if (codePointCount(text) > QUESTION_MAX) return erred('too-long')
       const { talking, asked, local } = turn
       return {
         turn: at('sending', { ready: turn.ready, talking, asked: talking ? asked + 1 : 0, local }),
@@ -228,7 +230,7 @@ export function step(turn: VoiceTurn, event: VoiceEvent): Step {
       if (turn.phase !== 'listening') return same(turn)
       if (event.code === 'aborted') return idle(turn.talking ? [{ type: 'ended' }] : [])
       if (turn.talking && event.code === 'no-speech') return idle(SILENCE)
-      return { turn: at('error', { error: voiceErrorCode(event.code) }), effects: [] }
+      return erred(voiceErrorCode(event.code))
     case 'cancel':
       if (turn.phase === 'listening') return turn.talking ? endOf(turn, 'reader') : idle([{ type: 'abort-listening' }])
       if (['offer', 'consent', 'downloading', 'error'].includes(turn.phase)) return idle()
@@ -274,7 +276,7 @@ export function step(turn: VoiceTurn, event: VoiceEvent): Step {
       if (turn.phase !== 'speaking') return same(turn)
       return turn.streaming ? same({ ...turn, drained: true }) : answered(turn)
     case 'speech-failed':
-      return turn.phase === 'speaking' ? { turn: at('error', { error: 'voice-failed' }), effects: [] } : same(turn)
+      return turn.phase === 'speaking' ? erred('voice-failed') : same(turn)
     case 'speech-interrupted':
       if (turn.phase !== 'speaking') return same(turn)
       return idle(turn.talking ? [{ type: 'ended' }] : [])

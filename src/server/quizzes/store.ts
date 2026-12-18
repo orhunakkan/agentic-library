@@ -1,6 +1,6 @@
 import '@tanstack/react-start/server-only'
 import type { StudySpan } from '~/shared/ask/events'
-import type { PagePosition } from '~/shared/content/position'
+import { fromStored, type PagePosition } from '~/shared/content/position'
 import { isRightResult, parseResultQuestions, type QuizResultQuestion } from '~/shared/quizzes/contract'
 import { isUuid } from '../../shared/uuid.ts'
 import type { BookText } from '../ask/book-text.ts'
@@ -65,7 +65,7 @@ const COLUMNS = [
 
 /** A stored place as a position: a chapter book's chapter and screen page, or a paged book's printed page. */
 export const positionOf = (row: Pick<NewQuizResult, 'chapter' | 'page'>): PagePosition =>
-  row.chapter === null ? { printedPage: row.page } : { chapter: row.chapter, page: row.page }
+  fromStored(row.chapter, row.page)
 
 /** A result's page in the book as it is now; null when a re-import took it away. */
 export const resultPageIndex = (text: BookText, row: Pick<NewQuizResult, 'chapter' | 'page'>) =>

@@ -3,8 +3,8 @@ import type { AiTarget } from '~/server/ai-call'
 import { getConfig } from '~/server/config'
 import { type MarkInput, markMessage, markShort, PAGE_CHARS } from '~/server/quizzes/marking'
 import { FEEDBACK_CHARS } from '~/shared/quizzes/contract'
-import { anthropicKey, anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
-import { openAiKey, openAiStub } from '../../../stubs/openai-stub'
+import { anthropicKey, STUB_KEYS } from '../../../stubs/anthropic-stub'
+import { capturingAi, openAiKey } from '../../../stubs/openai-stub'
 import { MARK_JUNK } from '../../../stubs/prompt-stub'
 
 const claude: AiTarget = { provider: 'anthropic', model: 'claude-haiku-5-5' }
@@ -20,15 +20,7 @@ const input = (over: Partial<MarkInput> = {}): MarkInput => ({
 })
 
 /** A fetch to the stubs that keeps each body it sends. */
-function capturing() {
-  const sent: Record<string, unknown>[] = []
-  const fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(url, init)
-    sent.push(JSON.parse(await request.clone().text()) as Record<string, unknown>)
-    return request.url.startsWith(getConfig().openAiApiBase) ? openAiStub(request) : anthropicStub(request)
-  }) as typeof globalThis.fetch
-  return { sent, fetch }
-}
+const capturing = () => capturingAi(getConfig().openAiApiBase)
 
 /** A fetch whose Claude answers `text`. */
 const answering = (text: string) =>

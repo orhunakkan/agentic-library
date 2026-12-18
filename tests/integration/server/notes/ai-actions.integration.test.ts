@@ -10,9 +10,9 @@ import { saveNotePage } from '~/server/notes/store'
 import { NOTE_AI_LIMIT, NOTE_SAVE_LIMIT } from '~/server/rate-limit'
 import { setAiModel } from '~/server/users'
 import { EMPTY_PAGE, type NotePage } from '~/shared/notes/format'
-import { anthropicKey, anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
+import { anthropicKey, STUB_KEYS } from '../../../stubs/anthropic-stub'
 import { type CompatibleStub, STUB_ENDPOINT_BEHAVIOURS, startCompatibleStub } from '../../../stubs/compatible-stub'
-import { openAiStub } from '../../../stubs/openai-stub'
+import { capturingAi } from '../../../stubs/openai-stub'
 import { it, raw } from '../../../support/server/db-test'
 import { spend } from '../../../support/server/quota'
 import { sessionCookie, testUser } from '../../../support/server/users'
@@ -37,15 +37,7 @@ const config = getConfig()
 const origin = config.appOrigin
 
 /** A fetch to the Anthropic and OpenAI stubs that counts the calls it makes. */
-function capturing() {
-  const sent: Record<string, unknown>[] = []
-  const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input, init)
-    if (request.method === 'POST') sent.push(JSON.parse(await request.clone().text()) as Record<string, unknown>)
-    return request.url.startsWith(config.openAiApiBase) ? openAiStub(request) : anthropicStub(request)
-  }) as typeof globalThis.fetch
-  return { sent, fetch }
-}
+const capturing = () => capturingAi(config.openAiApiBase)
 
 let users = 0
 async function reader({ withKey = anthropicKey() as string | null } = {}) {

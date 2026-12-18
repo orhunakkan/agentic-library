@@ -61,7 +61,17 @@ export interface CardDraft {
 
 export type StudySpan = 'chapter' | 'two'
 
-export type AskErrorCode = 'key_rejected' | 'billing' | 'busy' | 'too_long' | 'bad_format' | 'unreachable' | 'failed'
+/** Why a call to the reader's AI provider failed, as every feature that calls one passes it on to the browser. */
+export const ASK_ERROR_CODES = [
+  'key_rejected',
+  'billing',
+  'busy',
+  'too_long',
+  'bad_format',
+  'unreachable',
+  'failed',
+] as const
+export type AskErrorCode = (typeof ASK_ERROR_CODES)[number]
 
 export type AskEvent =
   | { type: 'text'; text: string }

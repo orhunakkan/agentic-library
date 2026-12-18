@@ -308,7 +308,7 @@ function finish(db: Pool, userId: number, runId: string): Promise<void> {
     await tx`
       update organise_runs set run_id = null, leased_until = null, problem = null, retry_at = null
       where user_id = ${userId}`
-  }) as Promise<void>
+  })
 }
 
 /** An item as a batch sends it, with what its names are checked against. */
@@ -345,18 +345,17 @@ async function nextBatch(db: Db, userId: number, target: AiTarget, kind: Organis
     order by created_at desc, id limit ${batchSize(target, kind, namesLength)}`
   const chars = itemChars(target, kind, namesLength)
   const digests = new Map<string, Omit<BatchItem, 'id'>>()
-  if (kind === 'highlight')
-    for (const highlight of await highlightsToTag(
-      db,
-      userId,
-      waiting.map((item) => item.subject),
-    ))
+  if (kind === 'highlight') {
+    const subjects = waiting.map((item) => item.subject)
+    for (const highlight of await highlightsToTag(db, userId, subjects))
       digests.set(highlight.id, { digest: highlightDigest(highlight), has: { tags: highlight.tags } })
-  /** One after another, as a book's whole text is loaded to find its opening. */ else
+  } else {
+    /** One after another, as a book's whole text is loaded to find its opening. */
     for (const { subject } of waiting) {
       const digest = await bookDigest(db, userId, subject)
       if (digest !== null) digests.set(subject, { digest, has: { bookId: subject } })
     }
+  }
   const batch: Batch = { kind, names, items: [], unreadable: [] }
   for (const { id, subject } of waiting) {
     const found = digests.get(subject)

@@ -1,5 +1,6 @@
 import '@tanstack/react-start/server-only'
 import type { NoteTurn } from '~/shared/notes/ai-contract'
+import { strictObject } from '../ai-call.ts'
 
 export const NOTE_READ_PROMPT = `You read handwritten notes. Each message holds one page of a reader’s handwritten note, drawn as an image: dark ink on a plain light page. Write out the handwriting on it, word for word, in reading order.
 
@@ -33,38 +34,15 @@ Set answer to your answer, and pages to the numbers of the pages it comes from, 
 const TEXT = { type: 'string' } as const
 
 /** The JSON schema a page is read in: whether any handwriting was seen, and its text. */
-export const PAGE_TEXT_SCHEMA = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['seen', 'text'],
-  properties: { seen: { type: 'boolean' }, text: TEXT },
-} as const
+export const PAGE_TEXT_SCHEMA = strictObject({ seen: { type: 'boolean' }, text: TEXT })
 
 /** The JSON schema a note’s flashcards come in. Strict mode can’t cap a list or a string, so parseNoteCards does. */
-export const NOTE_CARDS_SCHEMA = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['cards'],
-  properties: {
-    cards: {
-      type: 'array',
-      items: {
-        type: 'object',
-        additionalProperties: false,
-        required: ['front', 'back'],
-        properties: { front: TEXT, back: TEXT },
-      },
-    },
-  },
-} as const
+export const NOTE_CARDS_SCHEMA = strictObject({
+  cards: { type: 'array', items: strictObject({ front: TEXT, back: TEXT }) },
+})
 
 /** The JSON schema an answer comes in: its text, and the numbers of the pages it used. parseNoteAnswer checks them. */
-export const NOTE_ASK_SCHEMA = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['answer', 'pages'],
-  properties: { answer: TEXT, pages: { type: 'array', items: { type: 'integer' } } },
-} as const
+export const NOTE_ASK_SCHEMA = strictObject({ answer: TEXT, pages: { type: 'array', items: { type: 'integer' } } })
 
 const escaped = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 

@@ -5,6 +5,7 @@ import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
 import { useToast } from '~/client/components/Toast'
 import type { AskThreadSummary } from '~/shared/ask/thread-contract'
 import { switchRoot, switchThumb } from '../ask-voice/MicButton'
+import { useAskedDelete } from '../quizzes/QuizResults'
 import type { AskState } from './AskPanel'
 import { threadMeta } from './history'
 
@@ -106,10 +107,12 @@ export function AskHistory({ ask, onClose }: { ask: AskState; onClose: () => voi
   }
 
   const remove = async (id: string) => {
-    if (await ask.removeThread(id)) {
+    const removed = await ask.removeThread(id)
+    if (removed) {
       setThreads((list) => list?.filter((t) => t.id !== id) ?? null)
       heading.current?.focus()
     } else toast(t`Couldn’t delete this conversation.`)
+    return removed
   }
 
   return (
@@ -191,7 +194,7 @@ function ThreadList({
   failed: boolean
   openId: string | null
   onOpen: (id: string) => void
-  onDelete: (id: string) => Promise<void>
+  onDelete: (id: string) => Promise<boolean>
   onRetry: () => void
 }) {
   const { t } = useLingui()
@@ -244,27 +247,11 @@ function ThreadRow({
   summary: AskThreadSummary
   open: boolean
   onOpen: () => void
-  onDelete: () => Promise<void>
+  onDelete: () => Promise<boolean>
 }) {
   const { t, i18n } = useLingui()
   const { title } = summary
-  const [confirming, setConfirming] = useState(false)
-  const [deleting, setDeleting] = useState(false)
-  const deleteButton = useRef<HTMLButtonElement>(null)
-  const cancelButton = useRef<HTMLButtonElement>(null)
-  const asked = useRef(false)
-
-  useEffect(() => {
-    if (confirming) cancelButton.current?.focus()
-    else if (asked.current) deleteButton.current?.focus()
-  }, [confirming])
-
-  const confirm = async () => {
-    setDeleting(true)
-    await onDelete()
-    setDeleting(false)
-    setConfirming(false)
-  }
+  const { confirming, deleting, deleteButton, cancelButton, askFirst, cancel, confirm } = useAskedDelete(onDelete)
 
   return (
     <li data-testid="ask-history-thread" data-key={summary.id} className="rounded-xl border border-r-line">
@@ -286,7 +273,7 @@ function ThreadRow({
             <button
               type="button"
               ref={cancelButton}
-              onClick={() => setConfirming(false)}
+              onClick={cancel}
               data-testid="ask-history-delete-cancel"
               className={textButton}
             >
@@ -312,10 +299,7 @@ function ThreadRow({
           <button
             type="button"
             ref={deleteButton}
-            onClick={() => {
-              asked.current = true
-              setConfirming(true)
-            }}
+            onClick={askFirst}
             aria-label={t`Delete “${title}”`}
             data-testid="ask-history-delete"
             className="m-1 grid size-9 shrink-0 place-items-center rounded-full text-r-muted transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink"

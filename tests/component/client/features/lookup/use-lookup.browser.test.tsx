@@ -4,6 +4,7 @@ import { LOOKUP_PREFS_KEY } from '~/client/features/lookup/lookup-prefs'
 import { type LookupTarget, type Setup, useLookup } from '~/client/features/lookup/use-lookup'
 import type { TranslateAnswer, TranslateErrorCode, WordAnswer, WordErrorCode } from '~/shared/lookup/contract'
 import { type ErrorAnswer, json } from '../../../../support/client/answers'
+import { CLAUDE_SETUP } from '../../../../support/client/ask-voice'
 import { mountHook } from '../../../../support/client/mount'
 
 /** The setup the hook loads for Translate, from a server function that imports TanStack Start. */
@@ -29,18 +30,6 @@ const sentTo = (path: string) =>
 
 type WordResult = LookupResult<WordAnswer, WordProblem>
 type TranslateResult = LookupResult<TranslateAnswer, TranslateProblem>
-
-const withKey: Setup = {
-  signedIn: true,
-  hasKey: true,
-  keys: { anthropic: true, openai: false, compatible: false },
-  model: 'claude-opus-5-5',
-  endpointModel: null,
-  provider: 'anthropic',
-  prompts: [],
-  saveWords: true,
-  keepAskHistory: false,
-}
 
 /** The dictionary's answer for a word it has no entry for, and what the hook shows for it. */
 const noEntry: WordAnswer = { state: 'not-found' }
@@ -104,7 +93,7 @@ describe('useLookup', () => {
   })
 
   it('looks a word up when it opens on one, and shows the answer when it comes', async () => {
-    server.getAskSetup.mockResolvedValue(withKey)
+    server.getAskSetup.mockResolvedValue(CLAUDE_SETUP)
     const answer = Promise.withResolvers<Response>()
     fetchSpy.mockReturnValue(answer.promise)
     const hook = mountHook(useLookupShown, signedIn)
@@ -116,17 +105,17 @@ describe('useLookup', () => {
     expect(sentTo(WORD_URL)).toContainEqual({ book: 'a-book', term: 'Haus', source: 'dictionary' })
     answer.resolve(wordJson(200, noEntry))
     await vi.waitFor(() => expect(hook.current.word).toEqual({ status: 'done', ...notFound }))
-    await vi.waitFor(() => expect(hook.current.setup).toEqual(withKey))
+    await vi.waitFor(() => expect(hook.current.setup).toEqual(CLAUDE_SETUP))
   })
 
   it('asks for the setup once, however often it opens', async () => {
-    server.getAskSetup.mockResolvedValue(withKey)
+    server.getAskSetup.mockResolvedValue(CLAUDE_SETUP)
     /** A fresh answer for each request, as a body can be read only once. */
     fetchSpy.mockImplementation(async () => wordJson(200, noEntry))
     const hook = mountHook(useLookupShown, signedIn)
 
     hook.current.open(term('Haus'), POSITION)
-    await vi.waitFor(() => expect(hook.current.setup).toEqual(withKey))
+    await vi.waitFor(() => expect(hook.current.setup).toEqual(CLAUDE_SETUP))
     hook.current.dispatch({ type: 'close' })
     hook.current.open(term('Baum'), POSITION)
     await vi.waitFor(() => expect(hook.current.word?.status).toBe('done'))
@@ -158,7 +147,7 @@ describe('useLookup', () => {
     await vi.waitFor(() => expect(hook.current.to).toBe('fr'))
     expect(sentTo(TRANSLATE_URL)).toEqual([])
 
-    setup.resolve(withKey)
+    setup.resolve(CLAUDE_SETUP)
     await vi.waitFor(() => expect(hook.current.translation).toEqual({ status: 'done', ...translation }))
     expect(sentTo(TRANSLATE_URL)).toContainEqual({ book: 'a-book', text: 'Ein ganzer Satz.', to: 'fr' })
   })
@@ -175,7 +164,7 @@ describe('useLookup', () => {
   })
 
   it('keeps showing the current word when an earlier one is answered late', async () => {
-    server.getAskSetup.mockResolvedValue(withKey)
+    server.getAskSetup.mockResolvedValue(CLAUDE_SETUP)
     const earlier = Promise.withResolvers<Response>()
     const current = Promise.withResolvers<Response>()
     fetchSpy.mockReturnValueOnce(earlier.promise).mockReturnValueOnce(current.promise)
@@ -196,7 +185,7 @@ describe('useLookup', () => {
   })
 
   it('looks a word up again only after a retry, once its lookup failed', async () => {
-    server.getAskSetup.mockResolvedValue(withKey)
+    server.getAskSetup.mockResolvedValue(CLAUDE_SETUP)
     /** The first request never reaches the server, as when the reader is offline. */
     fetchSpy.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce(wordJson(200, noEntry))
     const hook = mountHook(useLookupShown, signedIn)
@@ -256,7 +245,7 @@ describe('useLookup saving words', () => {
   }
 
   it('saves a word the dictionary finds, once, with its sentence, page and definition', async () => {
-    server.getAskSetup.mockResolvedValue(withKey)
+    server.getAskSetup.mockResolvedValue(CLAUDE_SETUP)
     serve()
     const hook = mountHook(useLookupShown, signedIn)
 
@@ -278,7 +267,7 @@ describe('useLookup saving words', () => {
   })
 
   it('sends the lemma the entry names, and saves no second word when the reader opens it', async () => {
-    server.getAskSetup.mockResolvedValue(withKey)
+    server.getAskSetup.mockResolvedValue(CLAUDE_SETUP)
     serve({ word: (text) => json(200, text === 'Häuser' ? found('Häuser', 'Haus') : found(text)) })
     const hook = mountHook(useLookupShown, signedIn)
 
@@ -293,7 +282,7 @@ describe('useLookup saving words', () => {
   })
 
   it('saves the word again when it is looked up again in a new card', async () => {
-    server.getAskSetup.mockResolvedValue(withKey)
+    server.getAskSetup.mockResolvedValue(CLAUDE_SETUP)
     serve()
     const hook = mountHook(useLookupShown, signedIn)
 
@@ -305,19 +294,19 @@ describe('useLookup saving words', () => {
   })
 
   it('saves nothing for a word the dictionary has no entry for', async () => {
-    server.getAskSetup.mockResolvedValue(withKey)
+    server.getAskSetup.mockResolvedValue(CLAUDE_SETUP)
     serve({ word: () => json(200, noEntry) })
     const hook = mountHook(useLookupShown, signedIn)
 
     hook.current.open(term('Haus'), POSITION)
     await vi.waitFor(() => expect(hook.current.word).toEqual({ status: 'done', ...notFound }))
-    await vi.waitFor(() => expect(hook.current.setup).toEqual(withKey))
+    await vi.waitFor(() => expect(hook.current.setup).toEqual(CLAUDE_SETUP))
     expect(sentTo(SAVE_URL)).toEqual([])
     expect(hook.current.saved).toBeNull()
   })
 
   it('saves nothing when the reader turned saving off', async () => {
-    server.getAskSetup.mockResolvedValue({ ...withKey, saveWords: false })
+    server.getAskSetup.mockResolvedValue({ ...CLAUDE_SETUP, saveWords: false })
     serve()
     const hook = mountHook(useLookupShown, signedIn)
 
@@ -329,7 +318,7 @@ describe('useLookup saving words', () => {
   })
 
   it('removes the saved word', async () => {
-    server.getAskSetup.mockResolvedValue(withKey)
+    server.getAskSetup.mockResolvedValue(CLAUDE_SETUP)
     serve()
     const hook = mountHook(useLookupShown, signedIn)
 
@@ -342,7 +331,7 @@ describe('useLookup saving words', () => {
   })
 
   it('keeps the word saved when removing it fails, and says so', async () => {
-    server.getAskSetup.mockResolvedValue(withKey)
+    server.getAskSetup.mockResolvedValue(CLAUDE_SETUP)
     serve({ remove: () => json(500, { error: 'failed' }) })
     const hook = mountHook(useLookupShown, signedIn)
 
@@ -353,7 +342,7 @@ describe('useLookup saving words', () => {
   })
 
   it('shows nothing when saving fails, keeps the definition, and doesn’t try again', async () => {
-    server.getAskSetup.mockResolvedValue(withKey)
+    server.getAskSetup.mockResolvedValue(CLAUDE_SETUP)
     serve({ save: () => json(409, { error: 'quota', scope: 'book', max: 2000 }) })
     const hook = mountHook(useLookupShown, signedIn)
 
@@ -366,7 +355,7 @@ describe('useLookup saving words', () => {
   })
 
   it('shows the definition before a slow save answers', async () => {
-    server.getAskSetup.mockResolvedValue(withKey)
+    server.getAskSetup.mockResolvedValue(CLAUDE_SETUP)
     const pending = Promise.withResolvers<Response>()
     serve({ save: () => pending.promise })
     const hook = mountHook(useLookupShown, signedIn)

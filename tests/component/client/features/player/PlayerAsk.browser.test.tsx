@@ -14,6 +14,7 @@ import { privateBookSlug } from '~/shared/content/book-slug'
 import type { AudiobookPlayer } from '~/shared/content/private-book'
 import '~/client/styles/app.css'
 import { BOOK_ID, EBOOK_ID, privateAudiobook } from '../../../../fixtures/private-books'
+import { CLAUDE_SETUP } from '../../../../support/client/ask-voice'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { useForcedColors } from '../../../../support/client/forced-colors'
 import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
@@ -33,17 +34,6 @@ vi.mock('~/server/account-functions', () => ({
 }))
 vi.mock('~/server/functions', () => ({ getSpeechChapter: vi.fn() }))
 
-const CLAUDE: AskSetup = {
-  signedIn: true,
-  hasKey: true,
-  keys: { anthropic: true, openai: false, compatible: false },
-  model: 'claude-opus-5-5',
-  endpointModel: null,
-  provider: 'anthropic',
-  prompts: [],
-  saveWords: true,
-  keepAskHistory: false,
-}
 const EBOOK = privateBookSlug(EBOOK_ID)
 const READY: ListeningAskState = { state: 'ready', basis: 'sentence', conversation: EBOOK, language: 'en' }
 const SIGNED_IN: TestRouteContext = { viewer: { username: 'ada' } }
@@ -67,7 +57,7 @@ beforeEach(async () => {
     { type: 'done', stop: 'end_turn' },
   ]
   server.getListeningAsk.mockReset().mockResolvedValue(READY)
-  server.getAskSetup.mockReset().mockResolvedValue(CLAUDE)
+  server.getAskSetup.mockReset().mockResolvedValue(CLAUDE_SETUP)
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
     if (!String(url).endsWith('/ask')) throw new TypeError(`Unexpected request: ${String(url)}`)
     asked.push({ url: String(url), ...(JSON.parse(String(init?.body)) as object) })

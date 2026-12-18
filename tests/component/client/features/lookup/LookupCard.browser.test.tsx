@@ -24,6 +24,7 @@ import type {
 } from '~/shared/lookup/contract'
 import type { WordView } from '~/shared/vocabulary/contract'
 import { type ErrorAnswer, json } from '../../../../support/client/answers'
+import { CLAUDE_SETUP } from '../../../../support/client/ask-voice'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { type TestLocale, testI18n, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
@@ -46,18 +47,6 @@ const WORD_ID = '6f1c0000-0000-4000-8000-00000000000b'
 const REMOVE_URL = `/account/vocabulary/${WORD_ID}`
 /** The page the card was opened on, as the Reader works it out from the target's path. */
 const POSITION = { chapter: 'history', page: 2 }
-
-const CLAUDE: Setup = {
-  signedIn: true,
-  hasKey: true,
-  keys: { anthropic: true, openai: false, compatible: false },
-  model: 'claude-opus-5-5',
-  endpointModel: null,
-  provider: 'anthropic',
-  prompts: [],
-  saveWords: true,
-  keepAskHistory: false,
-}
 
 const CONTEXT = 'It was pure serendipity that we met.'
 const TERM: Omit<LookupTarget, 'rect'> = {
@@ -159,7 +148,7 @@ const sentTo = (url: string) => fetchSpy.mock.calls.filter(([input]) => input ==
 beforeEach(() => {
   const forget = () => localStorage.removeItem(LOOKUP_PREFS_KEY)
   forget()
-  setupMock.getAskSetup.mockResolvedValue(CLAUDE)
+  setupMock.getAskSetup.mockResolvedValue(CLAUDE_SETUP)
   /**
    * A browser with no built-in translator, as every browser but Chrome on desktop. The test Chromium has one, whose
    * answer depends on what it has downloaded, so a test that needs one stubs its own.
@@ -283,7 +272,7 @@ function deviceTranslator(
   return translator
 }
 
-const NO_KEY: Setup = { ...CLAUDE, hasKey: false, keys: { anthropic: false, openai: false, compatible: false } }
+const NO_KEY: Setup = { ...CLAUDE_SETUP, hasKey: false, keys: { anthropic: false, openai: false, compatible: false } }
 const DEVICE_CREDIT = 'Translated on this device by your browser.'
 const DEVICE_PRIVACY = 'The text is translated on this device. It isn’t sent anywhere.'
 
@@ -450,7 +439,12 @@ describe('LookupCard', () => {
     })
 
     it('asks for a key before translating, naming the model’s provider', async () => {
-      setupMock.getAskSetup.mockResolvedValue({ ...CLAUDE, model: 'gpt-6-luna', provider: 'openai', hasKey: false })
+      setupMock.getAskSetup.mockResolvedValue({
+        ...CLAUDE_SETUP,
+        model: 'gpt-6-luna',
+        provider: 'openai',
+        hasKey: false,
+      })
       await openCard()
       await tab('Translate').click()
       await expect.element(panel.getByText('Translating uses your own OpenAI key.')).toBeVisible()
@@ -777,7 +771,7 @@ describe('LookupCard', () => {
     it('names the reader’s endpoint and its model in the choice', async () => {
       localStorage.setItem(LOOKUP_PREFS_KEY, JSON.stringify({ to: 'de', engine: 'device' }))
       setupMock.getAskSetup.mockResolvedValue({
-        ...CLAUDE,
+        ...CLAUDE_SETUP,
         keys: { anthropic: false, openai: false, compatible: true },
         model: 'compatible',
         endpointModel: 'llama-4-scout',
@@ -811,7 +805,7 @@ describe('LookupCard', () => {
       const translator = deviceTranslator('available')
       await openCard({ target: PASSAGE })
       await expect.poll(() => translator.availability.mock.calls.length).toBeGreaterThan(0)
-      setup.resolve(CLAUDE)
+      setup.resolve(CLAUDE_SETUP)
       await expect.element(passageCard.getByText('Es gibt einen Geist.')).toBeVisible()
       expect(translator.create).not.toHaveBeenCalled()
     })
@@ -935,7 +929,7 @@ const accentedWord: Reply = (request) =>
   wordJson(200, request.source === 'wikipedia' ? ACCENTED_WIKIPEDIA : ACCENTED_DICTIONARY)
 const accentedTranslation: Reply = () => translateJson(200, { translation: 'Ŝéŕéńđĩṕĩţé.', model: 'claude-opus-5-5' })
 const ENDPOINT: Setup = {
-  ...CLAUDE,
+  ...CLAUDE_SETUP,
   keys: { anthropic: false, openai: false, compatible: true },
   model: 'compatible',
   endpointModel: 'łłàḿà-4',
@@ -1096,18 +1090,18 @@ const TEXT_STATES: [string, TextState][] = [
   ],
   ...(
     [
-      ['key_rejected', 401, CLAUDE],
+      ['key_rejected', 401, CLAUDE_SETUP],
       ['key_rejected', 401, ENDPOINT],
-      ['refused', 422, CLAUDE],
+      ['refused', 422, CLAUDE_SETUP],
       ['refused', 422, ENDPOINT],
-      ['billing', 402, CLAUDE],
+      ['billing', 402, CLAUDE_SETUP],
       ['billing', 402, ENDPOINT],
-      ['busy', 503, CLAUDE],
+      ['busy', 503, CLAUDE_SETUP],
       ['busy', 503, ENDPOINT],
       ['unreachable', 502, ENDPOINT],
-      ['rate', 429, CLAUDE],
-      ['not_found', 404, CLAUDE],
-      ['failed', 500, CLAUDE],
+      ['rate', 429, CLAUDE_SETUP],
+      ['not_found', 404, CLAUDE_SETUP],
+      ['failed', 500, CLAUDE_SETUP],
     ] as const
   ).map(([code, status, setup]): [string, TextState] => [
     `a translation failing with ${code} on ${setup.provider}`,
@@ -1214,7 +1208,7 @@ const TEXT_STATES: [string, TextState][] = [
 ]
 
 async function showState(state: TextState, locale: TestLocale) {
-  setupMock.getAskSetup.mockResolvedValue(state.setup ?? CLAUDE)
+  setupMock.getAskSetup.mockResolvedValue(state.setup ?? CLAUDE_SETUP)
   if (state.prefs) localStorage.setItem(LOOKUP_PREFS_KEY, JSON.stringify(state.prefs))
   if (state.device) {
     const download = state.device === 'downloadable' ? { progress: [0.4], downloaded: new Promise<void>(() => {}) } : {}

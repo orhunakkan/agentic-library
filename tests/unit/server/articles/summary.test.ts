@@ -3,9 +3,9 @@ import type { AiTarget } from '~/server/ai-call'
 import { articleText, parseSummary, SUMMARY_MAX, summariseArticle } from '~/server/articles/summary'
 import { ARTICLE_SUMMARY_PROMPT } from '~/server/articles/summary-prompt'
 import { getConfig } from '~/server/config'
-import { anthropicKey, anthropicStub, STUB_KEYS } from '../../../stubs/anthropic-stub'
+import { anthropicKey, STUB_KEYS } from '../../../stubs/anthropic-stub'
 import { type CompatibleStub, STUB_ENDPOINT_BEHAVIOURS, startCompatibleStub } from '../../../stubs/compatible-stub'
-import { openAiKey, openAiStub } from '../../../stubs/openai-stub'
+import { capturingAi, openAiKey } from '../../../stubs/openai-stub'
 import { ARTICLE_JUNK } from '../../../stubs/prompt-stub'
 
 const manual = (name: string) => ({ name, smart: false })
@@ -75,15 +75,7 @@ describe('articleText', () => {
 type Sent = Record<string, unknown>
 
 /** A fetch to the Anthropic and OpenAI stubs that keeps each body it sends. */
-function capturing() {
-  const sent: Sent[] = []
-  const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input, init)
-    if (request.method === 'POST') sent.push(JSON.parse(await request.clone().text()) as Sent)
-    return request.url.startsWith(getConfig().openAiApiBase) ? openAiStub(request) : anthropicStub(request)
-  }) as typeof globalThis.fetch
-  return { sent, fetch }
-}
+const capturing = () => capturingAi(getConfig().openAiApiBase)
 
 const claude: AiTarget = { provider: 'anthropic', model: 'claude-haiku-5-5' }
 const gpt: AiTarget = { provider: 'openai', model: 'gpt-6.1-terra' }
