@@ -903,6 +903,19 @@ export const filesOfVoice = (voice: FolioVoice): FolioVoiceFile[] => [
 
 export const voiceFiles = (v: FolioVoice) => filesOfVoice(v).map((file) => ({ file, url: voiceUrl(file, v.id) }))
 
+/**
+ * The files removing `voices` deletes, each once: theirs that no other voice in `downloaded` needs, as Kokoro's voices
+ * share their model.
+ */
+export function filesFreedBy(voices: readonly FolioVoice[], downloaded: readonly FolioVoice[]) {
+  const removing = new Set(voices.map((voice) => voice.id))
+  const needed = new Set(
+    downloaded.filter((voice) => !removing.has(voice.id)).flatMap((voice) => voiceFiles(voice).map(({ url }) => url)),
+  )
+  const freed = voices.flatMap((voice) => voiceFiles(voice)).filter(({ url }) => !needed.has(url))
+  return [...new Map(freed.map((file) => [file.url, file])).values()]
+}
+
 export const ENGINE_SOFTWARE = [
   {
     name: 'piper-wasm',

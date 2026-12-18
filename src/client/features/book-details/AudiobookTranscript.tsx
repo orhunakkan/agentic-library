@@ -245,6 +245,30 @@ function Done({ transcript: { marks }, paired }: { transcript: Started; paired: 
   )
 }
 
+/** What the section shows for the transcript's state. */
+function Stage({ transcript, paired }: { transcript: TranscriptView; paired: boolean }) {
+  switch (transcript.state) {
+    case 'none':
+      return (
+        <>
+          <p className={mutedText}>
+            <Trans>
+              With a transcript, Folio marks each sentence of the paired ebook as the narrator reads it, and can start
+              listening from any of them.
+            </Trans>
+          </p>
+          <Start sources={transcript.sources} />
+        </>
+      )
+    case 'waiting':
+      return <Running transcript={transcript} />
+    case 'done':
+      return <Done transcript={transcript} paired={paired} />
+    default:
+      return <Halted transcript={transcript} />
+  }
+}
+
 /** Whether something is under way that a page left open should show: the work, or the matching just after it. */
 const isMoving = (transcript: TranscriptView | null | undefined, paired: boolean) =>
   transcript?.state === 'waiting' || (transcript?.state === 'done' && paired && !transcript.marks)
@@ -300,23 +324,7 @@ export function AudiobookTranscript({ page }: { page: PrivateAudiobookPage }) {
     >
       <SectionTitle id="transcript-title">{t`Transcript`}</SectionTitle>
       <div className="mt-4 grid gap-4">
-        {transcript.state === 'none' && (
-          <p className={mutedText}>
-            <Trans>
-              With a transcript, Folio marks each sentence of the paired ebook as the narrator reads it, and can start
-              listening from any of them.
-            </Trans>
-          </p>
-        )}
-        {transcript.state === 'none' ? (
-          <Start sources={transcript.sources} />
-        ) : transcript.state === 'waiting' ? (
-          <Running transcript={transcript} />
-        ) : transcript.state === 'done' ? (
-          <Done transcript={transcript} paired={paired} />
-        ) : (
-          <Halted transcript={transcript} />
-        )}
+        <Stage transcript={transcript} paired={paired} />
       </div>
     </section>
   )

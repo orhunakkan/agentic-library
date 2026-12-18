@@ -1,5 +1,5 @@
 import '@tanstack/react-start/server-only'
-import type { TranscriptRefusal, TranscriptSource } from '../../shared/audiobooks/transcript.ts'
+import { TRANSCRIPT_SOURCES, type TranscriptRefusal } from '../../shared/audiobooks/transcript.ts'
 import { isOneOf } from '../../shared/lib/json-shape.ts'
 import type { Pool } from '../db.ts'
 import { alignAudiobook } from './align-place.ts'
@@ -15,8 +15,6 @@ export const TRANSCRIPT_INTENTS = [
   'transcript-match',
 ] as const
 export type TranscriptIntent = (typeof TRANSCRIPT_INTENTS)[number]
-
-const SOURCES: readonly TranscriptSource[] = ['server', 'openai']
 
 /** What each refusal is called in the query the page's notices read. */
 const ERRORS: Record<TranscriptRefusal, string> = {
@@ -59,7 +57,7 @@ export async function postTranscript(
     switch (intent) {
       case 'transcribe': {
         const source = form.get('source')
-        return isOneOf(source, SOURCES) ? startTranscript(db, userId, bookId, source, ip) : 'no_source'
+        return isOneOf(source, TRANSCRIPT_SOURCES) ? startTranscript(db, userId, bookId, source, ip) : 'no_source'
       }
       case 'transcript-resume':
         return resumeTranscript(db, userId, bookId, ip)

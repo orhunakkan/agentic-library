@@ -1,6 +1,12 @@
 import { dismissOffer, offerDismissed } from '~/client/features/read-aloud/position-store'
 import { folioVoiceLike, type VoiceLike } from '~/client/features/read-aloud/voices'
-import { ENGINE_BYTES, type FolioVoice, folioVoicesFor, voiceFiles } from '~/shared/read-aloud/folio-voices'
+import {
+  ENGINE_BYTES,
+  type FolioVoice,
+  filesFreedBy,
+  folioVoicesFor,
+  voiceFiles,
+} from '~/shared/read-aloud/folio-voices'
 import type { DownloadOutcome, VoiceStore } from './voice-store'
 
 export interface LocalVoiceState {
@@ -89,16 +95,11 @@ export function createFolioDownloads(deps: FolioDownloadsDeps): FolioDownloads {
         bytes: downloadBytes(folioVoice),
       }),
     )
-    const removingIds = new Set(folioVoices.filter((v) => ready.has(v.id)).map((v) => v.id))
-    const keptUrls = new Set(
-      downloaded.filter((v) => !removingIds.has(v.id)).flatMap((v) => voiceFiles(v).map((f) => f.url)),
+    const freed = filesFreedBy(
+      folioVoices.filter((v) => ready.has(v.id)),
+      downloaded,
     )
-    const removableFiles = new Map<string, number>()
-    for (const v of folioVoices) {
-      if (!ready.has(v.id)) continue
-      for (const { file, url } of voiceFiles(v)) if (!keptUrls.has(url)) removableFiles.set(url, file.bytes)
-    }
-    const removable = [...removableFiles.values()].reduce((n, bytes) => n + bytes, 0)
+    const removable = freed.reduce((n, { file }) => n + file.bytes, 0)
     const offer =
       voices.length > 0 && voices.every((v) => v.state !== 'ready') && !inFlight && !offerDismissed(deps.storage)
     return { voices, offer, slow, removable }

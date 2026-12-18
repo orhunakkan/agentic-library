@@ -122,78 +122,71 @@ let loaded: Promise<Loaded> | null = null
 let activeVoice: Loaded | null = null
 let activeSynth: Promise<void> = Promise.resolve()
 
-async function load(
-  voice: WorkerVoice,
-  engine: Extract<ToWorker, { type: 'load' }>['engine'],
-  previous: Promise<Loaded> | null,
+type EngineFiles = Extract<ToWorker, { type: 'load' }>['engine']
+
+/** Any failure to load as the code the page is told: its own, or 'local_failed'. */
+const loadFailure = (error: unknown) => (error instanceof LoadError ? error : new LoadError('local_failed'))
+
+/** Makes `next` the voice that speaks. */
+function activate(next: Loaded): Loaded {
+  activeVoice = next
+  return next
+}
+
+/** A Kokoro voice. One with the same model as the voice before goes on with its session, so only its style is read. */
+async function loadKokoro(
+  voice: Extract<WorkerVoice, { engine: 'kokoro' }>,
+  engine: EngineFiles,
+  prev: Loaded | null,
 ): Promise<Loaded> {
-  if (previous) await previous.catch(() => null)
-  await activeSynth
-  const prev = activeVoice
-  if (voice.engine === 'kokoro') {
-    const reuse = prev?.engine === 'kokoro' && prev.modelUrl === voice.model ? prev : null
-    if (reuse) {
-      const styleResponse = await kept(voice.style)
-      if (!styleResponse) throw new LoadError('local_missing')
-      try {
-        const [styleBuffer, phonemize] = await Promise.all([
-          styleResponse.arrayBuffer(),
-          espeakPhonemizer(engine, voice.espeak),
-        ])
-        const style = readStyleTable(styleBuffer)
-        if (!style) throw new LoadError('local_failed')
-        const next: Loaded = {
-          engine: 'kokoro',
-          id: voice.id,
-          modelUrl: voice.model,
-          session: reuse.session,
-          vocab: reuse.vocab,
-          style,
-          accent: voice.espeak === 'en-us' ? 'us' : 'gb',
-          phonemize,
-        }
-        activeVoice = next
-        return next
-      } catch (error) {
-        throw error instanceof LoadError ? error : new LoadError('local_failed')
-      }
-    }
-    const [model, tokenizerResponse, styleResponse] = await Promise.all([
-      kept(voice.model),
-      kept(voice.tokenizer),
-      kept(voice.style),
-    ])
-    if (!model || !tokenizerResponse || !styleResponse) throw new LoadError('local_missing')
-    let session: ort.InferenceSession | null = null
+  const accent = voice.espeak === 'en-us' ? 'us' : 'gb'
+  const reuse = prev?.engine === 'kokoro' && prev.modelUrl === voice.model ? prev : null
+  if (reuse) {
+    const styleResponse = await kept(voice.style)
+    if (!styleResponse) throw new LoadError('local_missing')
     try {
-      const [vocabRaw, styleBuffer, createdSession, phonemize] = await Promise.all([
-        tokenizerResponse.json() as Promise<unknown>,
+      const [styleBuffer, phonemize] = await Promise.all([
         styleResponse.arrayBuffer(),
-        createSession(model, engine.ortWasm),
         espeakPhonemizer(engine, voice.espeak),
       ])
-      session = createdSession
-      const vocab = readTokenizerVocab(vocabRaw)
       const style = readStyleTable(styleBuffer)
-      if (!vocab || !style) throw new LoadError('local_failed')
-      if (prev) releaseSession(prev.session)
-      const next: Loaded = {
-        engine: 'kokoro',
-        id: voice.id,
-        modelUrl: voice.model,
-        session,
-        vocab,
-        style,
-        accent: voice.espeak === 'en-us' ? 'us' : 'gb',
-        phonemize,
-      }
-      activeVoice = next
-      return next
+      if (!style) throw new LoadError('local_failed')
+      return activate({ ...reuse, id: voice.id, style, accent, phonemize })
     } catch (error) {
-      if (session) releaseSession(session)
-      throw error instanceof LoadError ? error : new LoadError('local_failed')
+      throw loadFailure(error)
     }
   }
+  const [model, tokenizerResponse, styleResponse] = await Promise.all([
+    kept(voice.model),
+    kept(voice.tokenizer),
+    kept(voice.style),
+  ])
+  if (!model || !tokenizerResponse || !styleResponse) throw new LoadError('local_missing')
+  let session: ort.InferenceSession | null = null
+  try {
+    const [vocabRaw, styleBuffer, createdSession, phonemize] = await Promise.all([
+      tokenizerResponse.json() as Promise<unknown>,
+      styleResponse.arrayBuffer(),
+      createSession(model, engine.ortWasm),
+      espeakPhonemizer(engine, voice.espeak),
+    ])
+    session = createdSession
+    const vocab = readTokenizerVocab(vocabRaw)
+    const style = readStyleTable(styleBuffer)
+    if (!vocab || !style) throw new LoadError('local_failed')
+    if (prev) releaseSession(prev.session)
+    return activate({ engine: 'kokoro', id: voice.id, modelUrl: voice.model, session, vocab, style, accent, phonemize })
+  } catch (error) {
+    if (session) releaseSession(session)
+    throw loadFailure(error)
+  }
+}
+
+async function loadPiper(
+  voice: Extract<WorkerVoice, { engine: 'piper' }>,
+  engine: EngineFiles,
+  prev: Loaded | null,
+): Promise<Loaded> {
   const [model, configResponse] = await Promise.all([kept(voice.model), kept(voice.config)])
   if (!model || !configResponse) throw new LoadError('local_missing')
   let session: ort.InferenceSession | null = null
@@ -202,13 +195,18 @@ async function load(
     session = await createSession(model, engine.ortWasm)
     const phonemize = config.phoneme_type !== 'text' ? await espeakPhonemizer(engine, config.espeak.voice) : null
     if (prev) releaseSession(prev.session)
-    const next: Loaded = { engine: 'piper', id: voice.id, modelUrl: voice.model, session, config, phonemize }
-    activeVoice = next
-    return next
+    return activate({ engine: 'piper', id: voice.id, modelUrl: voice.model, session, config, phonemize })
   } catch (error) {
     if (session) releaseSession(session)
-    throw error instanceof LoadError ? error : new LoadError('local_failed')
+    throw loadFailure(error)
   }
+}
+
+/** Loads `voice` once the voice asked for before it has loaded or failed, and the sentence being made is done. */
+async function load(voice: WorkerVoice, engine: EngineFiles, previous: Promise<Loaded> | null): Promise<Loaded> {
+  if (previous) await previous.catch(() => null)
+  await activeSynth
+  return voice.engine === 'kokoro' ? loadKokoro(voice, engine, activeVoice) : loadPiper(voice, engine, activeVoice)
 }
 
 const quiet = (rate: number) => new Float32Array(Math.round(rate / 10))

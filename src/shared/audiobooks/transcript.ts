@@ -1,5 +1,6 @@
 /** What makes an audiobook's transcript: the operator's transcription server, or OpenAI on the reader's own key. */
-export type TranscriptSource = 'server' | 'openai'
+export const TRANSCRIPT_SOURCES = ['server', 'openai'] as const
+export type TranscriptSource = (typeof TRANSCRIPT_SOURCES)[number]
 
 /** Why a piece of an audiobook wasn't transcribed. The last three may pass, so they are tried again. */
 export type TranscribeProblem =

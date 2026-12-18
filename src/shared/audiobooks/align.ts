@@ -56,17 +56,22 @@ interface Tokens {
 
 type Pause = () => Promise<void>
 
+/** The number `key` has in `numbers`, given the next one the first time it is seen. */
+function numberOf<K>(numbers: Map<K, number>, key: K): number {
+  let id = numbers.get(key)
+  if (id === undefined) {
+    id = numbers.size
+    numbers.set(key, id)
+  }
+  return id
+}
+
 async function numbered(texts: readonly string[], numbers: Map<string, number>, pause: Pause): Promise<Tokens> {
   const tokens: Tokens = { ids: [], from: [] }
   for (const [i, text] of texts.entries()) {
     if (i % STEP === STEP - 1) await pause()
     for (const token of tokensOf(text)) {
-      let id = numbers.get(token)
-      if (id === undefined) {
-        id = numbers.size
-        numbers.set(token, id)
-      }
-      tokens.ids.push(id)
+      tokens.ids.push(numberOf(numbers, token))
       tokens.from.push(i)
     }
   }
@@ -87,13 +92,7 @@ async function pairs(lists: readonly (readonly number[])[], apart: number, pause
     const paired: number[] = []
     for (let i = 0; i + apart < list.length; i++) {
       if (i % (STEP * 10) === 0) await pause()
-      const key = (list[i] as number) * HALF + (list[i + apart] as number)
-      let id = numbers.get(key)
-      if (id === undefined) {
-        id = numbers.size
-        numbers.set(key, id)
-      }
-      paired.push(id)
+      paired.push(numberOf(numbers, (list[i] as number) * HALF + (list[i + apart] as number)))
     }
     out.push(paired)
   }

@@ -1,6 +1,10 @@
 import '@tanstack/react-start/server-only'
 import type { AudioFileType } from '../../shared/audiobooks/limits.ts'
-import type { TranscribeProblem, TranscriptSource } from '../../shared/audiobooks/transcript.ts'
+import {
+  TRANSCRIPT_SOURCES,
+  type TranscribeProblem,
+  type TranscriptSource,
+} from '../../shared/audiobooks/transcript.ts'
 import { withOptionalKey } from '../api-keys.ts'
 import { type Db, getDb, type Pool } from '../db.ts'
 import { logError } from '../redact.ts'
@@ -20,7 +24,6 @@ const RENEW_MS = 30_000
 
 /** How many pieces are sent at once: the operator's server works on one at a time, and OpenAI takes more. */
 const AT_ONCE: Record<TranscriptSource, number> = { server: 1, openai: 4 }
-const SOURCES: readonly TranscriptSource[] = ['server', 'openai']
 
 const MINUTE = 60
 const HOUR = 60 * MINUTE
@@ -312,7 +315,7 @@ async function work(db: Pool, source: TranscriptSource, root: string, options: W
  */
 export async function workTranscripts(db: Pool, options: WorkOptions = {}): Promise<void> {
   const root = await audiobooksDir()
-  if (root) await Promise.all(SOURCES.map((source) => work(db, source, root, options)))
+  if (root) await Promise.all(TRANSCRIPT_SOURCES.map((source) => work(db, source, root, options)))
 }
 
 /**
@@ -331,7 +334,7 @@ const running = new Map<TranscriptSource, { again: boolean }>()
 export function wakeTranscripts(db: Pool = getDb()): void {
   /** Outside the request that asked, as a loop works on other readers' books too. */
   requestContext.exit(() => {
-    for (const source of SOURCES) {
+    for (const source of TRANSCRIPT_SOURCES) {
       const current = running.get(source)
       if (current) current.again = true
       else void run(db, source)

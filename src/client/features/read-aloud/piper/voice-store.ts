@@ -1,5 +1,12 @@
 import { askPersistOnce, defaultStorageManager, hasRoom } from '~/client/features/offline/download'
-import { ENGINE_BYTES, FOLIO_VOICES, type FolioVoice, VOICES_CACHE, voiceFiles } from '~/shared/read-aloud/folio-voices'
+import {
+  ENGINE_BYTES,
+  FOLIO_VOICES,
+  type FolioVoice,
+  filesFreedBy,
+  VOICES_CACHE,
+  voiceFiles,
+} from '~/shared/read-aloud/folio-voices'
 
 export { VOICES_CACHE }
 
@@ -136,13 +143,10 @@ export function createVoiceStore(deps: VoiceStoreDeps): VoiceStore {
     remove: async (voices) => {
       const cache = await existing()
       if (!cache) return
-      const removingIds = new Set(voices.map((v) => v.id))
-      const remaining = (await downloaded()).filter((v) => !removingIds.has(v.id))
-      const needed = new Set(remaining.flatMap((v) => voiceFiles(v).map((f) => f.url)))
-      const drop = [...new Set(voices.flatMap((v) => voiceFiles(v).map((f) => f.url)))].filter(
-        (url) => !needed.has(url),
+      await deleteUrls(
+        cache,
+        filesFreedBy(voices, await downloaded()).map(({ url }) => url),
       )
-      await deleteUrls(cache, drop)
       if ((await downloaded()).length === 0) await deps.caches?.delete(VOICES_CACHE)
     },
     ensureEngine: async () => {

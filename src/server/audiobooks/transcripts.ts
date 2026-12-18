@@ -1,9 +1,10 @@
 import '@tanstack/react-start/server-only'
-import type {
-  TranscribeProblem,
-  TranscriptRefusal,
-  TranscriptSource,
-  TranscriptView,
+import {
+  TRANSCRIPT_SOURCES,
+  type TranscribeProblem,
+  type TranscriptRefusal,
+  type TranscriptSource,
+  type TranscriptView,
 } from '../../shared/audiobooks/transcript.ts'
 import { canUse } from '../api-keys.ts'
 import { recordEvent } from '../audit.ts'
@@ -191,7 +192,7 @@ export async function transcriptView(db: Db, userId: number, bookId: string): Pr
     from audio_transcripts t left join audio_transcript_pieces p on p.book_id = t.book_id
     where t.book_id = ${bookId} group by t.book_id`
   if (!row) {
-    const targets = await Promise.all([targetFor(db, userId, 'server'), targetFor(db, userId, 'openai')])
+    const targets = await Promise.all(TRANSCRIPT_SOURCES.map((source) => targetFor(db, userId, source)))
     return { state: 'none', sources: targets.flatMap((target) => (target ? [target.source] : [])) }
   }
   const { matched, sentences, ...transcript } = row
@@ -211,18 +212,7 @@ export interface TranscriptPiece {
 
 /** An audiobook's transcript so far, in the order of its audio; empty when it has none. */
 export async function transcriptWords(db: Db, bookId: string): Promise<TranscriptPiece[]> {
-  const rows = await db<
-    {
-      fileN: number
-      startMs: number
-      endMs: number
-      done: boolean
-      timed: boolean
-      words: string[]
-      starts: number[]
-      ends: number[]
-    }[]
-  >`
+  const rows = await db<(Omit<TranscriptPiece, 'words'> & { words: string[]; starts: number[]; ends: number[] })[]>`
     select p.file_n as "fileN", p.start_ms as "startMs", p.end_ms as "endMs", p.done_at is not null as done,
       t.source = 'server' as timed, p.words, p.starts_ms as starts, p.ends_ms as ends
     from audio_transcript_pieces p join audio_transcripts t on t.book_id = p.book_id
