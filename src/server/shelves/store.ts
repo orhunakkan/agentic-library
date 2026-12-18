@@ -164,6 +164,18 @@ export async function deleteEmptyShelf(pool: Pool, userId: number, id: string): 
   })
 }
 
+/**
+ * Takes the reader's lock, which every change that puts books on their shelves holds to the end of its transaction, and
+ * answers whether their shelf `id` is manual or smart: 'missing' when they have no such shelf.
+ */
+async function lockShelf(tx: Db, userId: number, id: string): Promise<'manual' | 'smart' | 'missing'> {
+  await tx`select id from users where id = ${userId} for update`
+  const [shelf] = await tx<{ smart: boolean }[]>`
+    select rules is not null as smart from shelves where id = ${id} and user_id = ${userId}`
+  if (!shelf) return 'missing'
+  return shelf.smart ? 'smart' : 'manual'
+}
+
 /** Puts a book on a manual shelf or takes it off. One the reader's model had put there is, once put on, their own choice. */
 export function setShelfBook(
   pool: Pool,
@@ -174,11 +186,8 @@ export function setShelfBook(
 ): Promise<ShelfRow | 'missing' | 'limit-books' | 'smart'> {
   if (!isUuid(id)) return Promise.resolve('missing')
   return pool.begin(async (tx): Promise<ShelfRow | 'missing' | 'limit-books' | 'smart'> => {
-    await tx`select id from users where id = ${userId} for update`
-    const [shelf] = await tx<{ smart: boolean }[]>`
-      select rules is not null as smart from shelves where id = ${id} and user_id = ${userId}`
-    if (!shelf) return 'missing'
-    if (shelf.smart) return 'smart'
+    const kind = await lockShelf(tx, userId, id)
+    if (kind !== 'manual') return kind
     if (!on) {
       await tx`delete from shelf_books where shelf_id = ${id} and user_id = ${userId} and ${onBook(tx, book)}`
     } else {
@@ -211,11 +220,8 @@ export function addShelfBooks(
 ): Promise<{ added: number; skipped: number } | 'missing' | 'smart' | 'limit-books'> {
   if (!isUuid(id)) return Promise.resolve('missing')
   return pool.begin(async (tx): Promise<{ added: number; skipped: number } | 'missing' | 'smart' | 'limit-books'> => {
-    await tx`select id from users where id = ${userId} for update`
-    const [shelf] = await tx<{ smart: boolean }[]>`
-      select rules is not null as smart from shelves where id = ${id} and user_id = ${userId}`
-    if (!shelf) return 'missing'
-    if (shelf.smart) return 'smart'
+    const kind = await lockShelf(tx, userId, id)
+    if (kind !== 'manual') return kind
     const rows = await tx<RawBook[]>`
       select shelf_id, book_slug, user_book_id from shelf_books where shelf_id = ${id} and user_id = ${userId}`
     const already = new Set(rows.map((row) => slugOf(bookOf(row))))

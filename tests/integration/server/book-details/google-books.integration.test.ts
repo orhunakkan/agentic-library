@@ -23,7 +23,7 @@ import { finishImport, loadBookPage, startImport, storeChapter } from '~/server/
 import { type BookDetails, FILLED_FIELDS, NO_DETAILS } from '~/shared/import/details'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { googleBooksStub, STUB_GOOGLE_TITLES, STUB_VOLUMES } from '../../../stubs/google-books-stub'
-import { openLibraryStub, STUB_ISBNS, STUB_TITLES } from '../../../stubs/open-library-stub'
+import { openLibraryAt, STUB_ISBNS, STUB_TITLES } from '../../../stubs/open-library-stub'
 import { forgetTurns, turnAt } from '../../../support/server/pace'
 import { spend } from '../../../support/server/quota'
 import { PASSWORD_HASH } from '../../../support/server/user-rows'
@@ -42,14 +42,7 @@ const sent: URL[] = []
 const stubFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = new URL(input instanceof Request ? input.url : input)
   sent.push(url)
-  const { openLibraryBase, openLibraryCoversBase } = getConfig()
-  for (const [base, kind] of [
-    [openLibraryBase, 'api'],
-    [openLibraryCoversBase, 'covers'],
-  ] as const)
-    if (url.href.startsWith(base))
-      return openLibraryStub(new Request(`http://stub/${kind}${url.href.slice(base.length)}`, init))
-  return googleBooksStub(url)
+  return openLibraryAt(url, init, getConfig()) ?? googleBooksStub(url)
 }) as typeof fetch
 
 const askedGoogle = () => sent.filter((url) => /google/.test(url.hostname))

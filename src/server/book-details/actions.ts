@@ -171,13 +171,14 @@ export function handleBookForm(request: Request, id: string): Promise<Response> 
       await recordEvent(db, 'book.cover_changed', { ...audit, detail: { bookId: id, source: 'generated' } })
       return back('status=cover-removed')
     }
+    const { title, author, details, language, textDirection, vertical } = input
     const saved = await saveDetails(db, session.userId, id, {
-      title: input.title,
-      author: input.author,
-      ...input.details,
-      ...(input.language === undefined ? {} : { language: input.language }),
-      ...(input.textDirection === undefined ? {} : { textDirection: input.textDirection }),
-      ...(input.vertical === undefined ? {} : { vertical: input.vertical }),
+      title,
+      author,
+      ...details,
+      language,
+      textDirection,
+      vertical,
     })
     if (saved === 'missing') return back('error=missing')
     if (saved.changed.length)

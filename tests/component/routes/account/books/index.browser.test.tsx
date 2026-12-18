@@ -72,6 +72,23 @@ const open = (query: string, context = SIGNED_IN) =>
 const pathOf = (input: RequestInfo | URL) =>
   typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
 
+/**
+ * Stubs the server an import of book `book-1` talks to: its start, its lookup, which `fill` answers when given, and the
+ * rest of its upload; any other address is a 404. Gives the addresses asked, in order.
+ */
+function importing(fill?: () => Response | Promise<Response>): string[] {
+  const asked: string[] = []
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const path = pathOf(input)
+    asked.push(path)
+    if (path === '/account/books/new') return Response.json({ id: 'book-1', imageBytesLeft: 0 }, { status: 201 })
+    if (fill && path === '/account/books/book-1/fill-details') return fill()
+    if (path.startsWith('/account/books/book-1/')) return Response.json({ ok: true })
+    return Response.json({}, { status: 404 })
+  })
+  return asked
+}
+
 const review = page.getByRole('form', { name: 'Review before saving' })
 const pickError = page.getByTestId('import-pick-error')
 
@@ -191,17 +208,9 @@ describe('My books’ setting to look new books up by title', () => {
     const diary = async () => new File([await (await realFetch(gardenDiaryUrl)).arrayBuffer()], 'garden-diary.md')
     const realFetch = globalThis.fetch.bind(globalThis)
     for (const titleLookup of [false, true]) {
-      const asked: string[] = []
       server.getMyBooksPage.mockResolvedValue({ ...(await server.getMyBooksPage()), titleLookup })
       const file = await diary()
-      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-        const path = pathOf(input)
-        asked.push(path)
-        if (path === '/account/books/new') return Response.json({ id: 'book-1', imageBytesLeft: 0 }, { status: 201 })
-        if (path.endsWith('/fill-details')) return Response.json({ changed: {}, offered: true })
-        if (path.startsWith('/account/books/book-1/')) return Response.json({ ok: true })
-        return Response.json({}, { status: 404 })
-      })
+      const asked = importing(() => Response.json({ changed: {}, offered: true }))
       await open('')
       await userEvent.upload(page.getByRole('button', { name: 'Choose book files' }), [file, new File(['x'], 'n.jpg')])
       await expect.element(page.getByTestId('import-queue-summary')).toHaveTextContent('1 of 2 imported')
@@ -274,12 +283,7 @@ describe('My books after importing several files', () => {
 
   it('lists the books the queue imported once it finishes, without leaving the page', async () => {
     const diary = new File([await (await fetch(gardenDiaryUrl)).arrayBuffer()], 'garden-diary.md')
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const path = pathOf(input)
-      if (path === '/account/books/new') return Response.json({ id: 'book-1', imageBytesLeft: 0 }, { status: 201 })
-      if (path.startsWith('/account/books/book-1/')) return Response.json({ ok: true })
-      return Response.json({}, { status: 404 })
-    })
+    importing()
     const router = await open('')
     await expect.element(page.getByTestId('my-books-empty')).toBeVisible()
     await expect.element(page.getByTestId('organise-link')).not.toBeInTheDocument()
@@ -299,14 +303,7 @@ describe('My books after importing several files', () => {
 describe('My books after importing one file', () => {
   it('opens the book’s page with what was filled in from its ISBN', async () => {
     const epub = new File([await (await fetch(fieldNotesUrl)).arrayBuffer()], 'field-notes.epub')
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const path = pathOf(input)
-      if (path === '/account/books/new') return Response.json({ id: 'book-1', imageBytesLeft: 0 }, { status: 201 })
-      if (path === '/account/books/book-1/fill-details')
-        return Response.json({ changed: { cover: true, description: false, year: true } })
-      if (path.startsWith('/account/books/book-1/')) return Response.json({ ok: true })
-      return Response.json({}, { status: 404 })
-    })
+    importing(() => Response.json({ changed: { cover: true, description: false, year: true } }))
     const router = await open('')
     await userEvent.upload(page.getByRole('button', { name: 'Choose book files' }), [epub])
     await expect.element(review).toBeVisible()
@@ -322,13 +319,7 @@ describe('My books left while a saved book is being looked up', () => {
   it('doesn’t take the reader from the page they went to', async () => {
     const epub = new File([await (await fetch(fieldNotesUrl)).arrayBuffer()], 'field-notes.epub')
     const lookup = Promise.withResolvers<Response>()
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const path = pathOf(input)
-      if (path === '/account/books/new') return Response.json({ id: 'book-1', imageBytesLeft: 0 }, { status: 201 })
-      if (path === '/account/books/book-1/fill-details') return lookup.promise
-      if (path.startsWith('/account/books/book-1/')) return Response.json({ ok: true })
-      return Response.json({}, { status: 404 })
-    })
+    importing(() => lookup.promise)
     const router = await open('')
     await userEvent.upload(page.getByRole('button', { name: 'Choose book files' }), [epub])
     await expect.element(review).toBeVisible()

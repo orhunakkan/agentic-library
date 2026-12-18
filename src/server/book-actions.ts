@@ -11,6 +11,7 @@ import { noStoreJson, requestIp, seeOther } from './auth.ts'
 import { setTitleLookup } from './book-details/offers.ts'
 import { chapterPages } from './chapter-pages.ts'
 import { getConfig } from './config.ts'
+import type { Db } from './db.ts'
 import { type Codes, signedInEndpoints, signedInForm } from './signed-in.ts'
 import { deleteBook, finishImport, startImport, storeChapter } from './user-books.ts'
 import { nudgeWebhooks } from './webhooks/schedule.ts'
@@ -133,6 +134,21 @@ export const handleFinish = (request: Request, id: string) =>
     },
   )
 
+/**
+ * Deletes one of the reader's own books, its audio files with it, and logs that; false when they have no such book.
+ * My books and the library's select mode both delete a book this way.
+ */
+export async function deleteOwnBook(
+  db: Db,
+  audit: { userId: number; ip: string | null },
+  bookId: string,
+): Promise<boolean> {
+  if (!(await deleteBook(db, audit.userId, bookId))) return false
+  await forgetBookAudio(audit.userId, bookId)
+  await recordEvent(db, 'book.deleted', { ...audit, detail: { bookId } })
+  return true
+}
+
 export const handleBooksForm = (request: Request) =>
   signedInForm(request, { log: 'my books form', next: '/account/books' }, async ({ session, db, form }) => {
     const intent = form.get('intent')
@@ -148,8 +164,6 @@ export const handleBooksForm = (request: Request) =>
     }
     const id = form.get('id')
     if (intent !== 'delete' || typeof id !== 'string' || !isUuid(id)) return seeOther('/account/books?error=invalid')
-    if (!(await deleteBook(db, session.userId, id))) return seeOther('/account/books?error=missing')
-    await forgetBookAudio(session.userId, id)
-    await recordEvent(db, 'book.deleted', { userId: session.userId, ip: requestIp(request), detail: { bookId: id } })
-    return seeOther('/account/books?status=deleted')
+    const deleted = await deleteOwnBook(db, { userId: session.userId, ip: requestIp(request) }, id)
+    return seeOther(deleted ? '/account/books?status=deleted' : '/account/books?error=missing')
   })

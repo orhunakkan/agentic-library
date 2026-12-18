@@ -19,7 +19,7 @@ import { closeDb } from '~/server/db'
 import { FILLED_FIELDS, type FilledField } from '~/shared/import/details'
 import { googleBooksStub, STUB_GOOGLE_TITLES, STUB_VOLUMES } from '../../../stubs/google-books-stub'
 import { librivoxStub, STUB_AUDIOBOOKS } from '../../../stubs/librivox-stub'
-import { openLibraryStub, STUB_TITLES } from '../../../stubs/open-library-stub'
+import { openLibraryAt, STUB_TITLES } from '../../../stubs/open-library-stub'
 import { forgetTurns, turnAt } from '../../../support/server/pace'
 
 afterAll(async () => {
@@ -31,13 +31,8 @@ const sent: URL[] = []
 const stubFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = new URL(input instanceof Request ? input.url : input)
   sent.push(url)
-  const { openLibraryBase, openLibraryCoversBase } = getConfig()
-  for (const [base, kind] of [
-    [openLibraryBase, 'api'],
-    [openLibraryCoversBase, 'covers'],
-  ] as const)
-    if (url.href.startsWith(base))
-      return openLibraryStub(new Request(`http://stub/${kind}${url.href.slice(base.length)}`, init))
+  const openLibrary = openLibraryAt(url, init, getConfig())
+  if (openLibrary) return openLibrary
   if (url.hostname === 'librivox.org' || url.hostname.endsWith('archive.org')) return librivoxStub(url)
   return googleBooksStub(url)
 }) as typeof fetch

@@ -2,7 +2,7 @@ import { uploadCover } from '~/client/features/book-details/details-client'
 import { sendLink } from '~/client/features/koreader/koreader-client'
 import { postBody } from '~/client/lib/post'
 import type { TextDirection } from '~/shared/content/direction'
-import { FILLED_FIELDS } from '~/shared/import/details'
+import { type BookDetails, FILLED_FIELDS } from '~/shared/import/details'
 import { type Duplicate, type DuplicateQuery, parseDuplicate, parseDuplicateQuery } from '~/shared/import/same-book'
 import { isObject } from '~/shared/lib/json-shape'
 import type { FillAnswer, PrivateBookSteps } from './private-book-save'
@@ -73,17 +73,11 @@ async function send<T>(
   return value === undefined ? failed : { ok: true, value }
 }
 
-export interface BookStart {
+export interface BookStart extends BookDetails {
   title: string
   author: string
   language: string
   chapterCount: number
-  description: string | null
-  isbn: string | null
-  publisher: string | null
-  publishedYear: number | null
-  series: string | null
-  seriesNumber: number | null
   images: { count: number; bytes: number }
   pageProgression: TextDirection | null
   textDirection: TextDirection | null

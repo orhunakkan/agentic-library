@@ -34,7 +34,7 @@ import { deleteBook, finishImport, listBooks, loadBookPage, startImport, storeCh
 import { NO_DETAILS } from '~/shared/import/details'
 import { sniffImage } from '~/shared/import/image'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
-import { openLibraryStub, STUB_COVERS, STUB_ISBNS, STUB_TITLES } from '../../../stubs/open-library-stub'
+import { openLibraryAt, STUB_COVERS, STUB_ISBNS, STUB_TITLES } from '../../../stubs/open-library-stub'
 import { brokenPool } from '../../../support/server/broken-db'
 import { forgetTurns, turnAt } from '../../../support/server/pace'
 import { spend } from '../../../support/server/quota'
@@ -636,18 +636,12 @@ describe('the book page’s form', () => {
   })
 })
 
-const OL = getConfig().openLibraryBase
 const COVERS = getConfig().openLibraryCoversBase
 const sent: string[] = []
-const stubFetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+const stubFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input instanceof Request ? input.url : input)
   sent.push(url)
-  const stubUrl = url.startsWith(COVERS)
-    ? `http://stub/covers${url.slice(COVERS.length)}`
-    : url.startsWith(OL)
-      ? `http://stub/api${url.slice(OL.length)}`
-      : `http://stub/elsewhere/${encodeURIComponent(url)}`
-  return openLibraryStub(new Request(stubUrl, init))
+  return openLibraryAt(new URL(url), init, getConfig()) ?? new Response('Not found', { status: 404 })
 }) as typeof fetch
 
 const lookup = (cookie: string | null, body: unknown) =>

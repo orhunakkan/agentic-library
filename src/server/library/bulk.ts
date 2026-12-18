@@ -1,13 +1,12 @@
 import '@tanstack/react-start/server-only'
 import { defaultStringifySearch } from '@tanstack/react-router'
 import { type BulkBack, type BulkError, type BulkForm, bulkBack, parseBulkForm } from '~/shared/library/bulk'
-import { forgetBookAudio } from '../audiobooks/files.ts'
-import { recordEvent } from '../audit.ts'
 import { NO_STORE, requestIp, seeOther } from '../auth.ts'
+import { deleteOwnBook } from '../book-actions.ts'
 import { epubFile } from '../book-files/download.ts'
 import { type ZipWriteEntry, zipStream } from '../book-files/zip-writer.ts'
 import { ownedRefs, playableRefs } from '../books/book.ts'
-import { refFor } from '../books/ref.ts'
+import { type BookRef, refFor } from '../books/ref.ts'
 import type { Pool } from '../db.ts'
 import { takeMany } from '../quota.ts'
 import { BOOK_DOWNLOAD_LIMIT } from '../rate-limit.ts'
@@ -17,7 +16,6 @@ import { setRemoved } from '../removed-books/store.ts'
 import { catalogueBook, catalogueBooks } from '../repository.ts'
 import { addShelfBooks } from '../shelves/store.ts'
 import { signedInForm } from '../signed-in.ts'
-import { deleteBook } from '../user-books.ts'
 
 type FormOf<I extends BulkForm['intent']> = Extract<BulkForm, { intent: I }>
 
@@ -40,10 +38,14 @@ type Outcome =
 const toLibrary = (back: BulkBack, outcome: Outcome) =>
   seeOther(`/library${defaultStringifySearch({ ...back, select: 1, ...outcome })}`)
 
-async function shelve({ db, userId }: Reader, { books, shelf }: FormOf<'shelve'>): Promise<Outcome> {
+/** The ticked books, less a catalogue book the catalogue doesn't have; the reader's own are checked where used. */
+async function knownRefs(books: readonly string[]): Promise<BookRef[]> {
   const catalogue = await catalogueBooks()
-  const refs = books.map(refFor).filter((ref) => ref.slug === null || catalogue.has(ref.slug))
-  const result = await addShelfBooks(db, userId, shelf, refs)
+  return books.map(refFor).filter((ref) => ref.slug === null || catalogue.has(ref.slug))
+}
+
+async function shelve({ db, userId }: Reader, { books, shelf }: FormOf<'shelve'>): Promise<Outcome> {
+  const result = await addShelfBooks(db, userId, shelf, await knownRefs(books))
   if (result === 'missing') return { error: 'missing' }
   if (result === 'smart') return { error: 'invalid' }
   if (result === 'limit-books') return { error: 'limit' }
@@ -51,12 +53,8 @@ async function shelve({ db, userId }: Reader, { books, shelf }: FormOf<'shelve'>
 }
 
 async function changeStatuses({ db, userId }: Reader, { books, status }: FormOf<'status'>): Promise<Outcome> {
-  const catalogue = await catalogueBooks()
   let count = 0
-  for (const ref of books.map(refFor)) {
-    if (ref.slug !== null && !catalogue.has(ref.slug)) continue
-    if ((await setStatus(db, userId, ref, status)) === 'ok') count += 1
-  }
+  for (const ref of await knownRefs(books)) if ((await setStatus(db, userId, ref, status)) === 'ok') count += 1
   return { done: 'status', count, skipped: books.length - count, set: status ?? 'none' }
 }
 
@@ -76,11 +74,7 @@ async function remove({ db, userId, ip }: Reader, { books, deleteOwn }: FormOf<'
       if (!(await catalogueBook(slug))) continue
       await setRemoved(db, userId, slug, true)
       hidden += 1
-    } else if (deleteOwn && (await deleteBook(db, userId, userBookId))) {
-      await forgetBookAudio(userId, userBookId)
-      await recordEvent(db, 'book.deleted', { userId, ip, detail: { bookId: userBookId } })
-      deleted += 1
-    }
+    } else if (deleteOwn && (await deleteOwnBook(db, { userId, ip }, userBookId))) deleted += 1
   }
   const count = hidden + deleted
   return { done: 'remove', count, deleted, skipped: books.length - count - kept, kept }

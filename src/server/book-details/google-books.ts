@@ -70,11 +70,22 @@ async function getJson(
   }
 }
 
+/** The volumes a search by `params` finds, or null, with nothing asked, when the operator set no key. */
+async function searchVolumes(
+  params: Record<string, string>,
+  options: SiteOptions,
+): Promise<Fetched<GoogleVolume[]> | null> {
+  const answer = await getJson(
+    '/volumes',
+    { ...params, maxResults: String(MAX_MATCHES), fields: `items(${VOLUME_FIELDS})` },
+    options,
+  )
+  return answer?.ok ? { ok: true, value: parseVolumes(answer.value) } : answer
+}
+
 /** The volumes Google Books finds for an ISBN, which may be other books, or null when the operator set no key. */
 export async function searchIsbn(isbn: string, options: SiteOptions = {}): Promise<Fetched<GoogleVolume[]> | null> {
-  const params = { q: `isbn:${isbn}`, maxResults: String(MAX_MATCHES), fields: `items(${VOLUME_FIELDS})` }
-  const answer = await getJson('/volumes', params, options)
-  return answer?.ok ? { ok: true, value: parseVolumes(answer.value) } : answer
+  return searchVolumes({ q: `isbn:${isbn}` }, options)
 }
 
 /**
@@ -93,12 +104,7 @@ export async function searchTitle(
       .trim()}"`
   const name = lookupAuthor(author)
   const query = name ? `intitle:${phrase(title)} inauthor:${phrase(name)}` : `intitle:${phrase(title)}`
-  const answer = await getJson(
-    '/volumes',
-    { q: query, printType: 'books', maxResults: String(MAX_MATCHES), fields: `items(${VOLUME_FIELDS})` },
-    options,
-  )
-  return answer?.ok ? { ok: true, value: parseVolumes(answer.value) } : answer
+  return searchVolumes({ q: query, printType: 'books' }, options)
 }
 
 /** One volume by its id; unavailable when the operator set no key. */

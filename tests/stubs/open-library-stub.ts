@@ -185,3 +185,21 @@ export async function openLibraryStub(request: Request): Promise<Response> {
   }
   return new Response('Not found', { status: 404 })
 }
+
+/**
+ * The stub's answer to `url` when it is at Open Library's API or covers base, as the config names them, for a test's
+ * `fetch` to give; null for any other site.
+ */
+export function openLibraryAt(
+  url: URL,
+  init: RequestInit | undefined,
+  bases: { openLibraryBase: string; openLibraryCoversBase: string },
+): Promise<Response> | null {
+  for (const [base, kind] of [
+    [bases.openLibraryBase, 'api'],
+    [bases.openLibraryCoversBase, 'covers'],
+  ] as const)
+    if (url.href.startsWith(base))
+      return openLibraryStub(new Request(`http://stub/${kind}${url.href.slice(base.length)}`, init))
+  return null
+}

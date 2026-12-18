@@ -38,18 +38,22 @@ const image = (n: number): CardCover => ({
 })
 const generated = (title: string): CardCover => ({ generated: { ...metaFor('walden'), title } })
 
+/** The English card of a review with `fields`, showing titles unless `titles` is false. */
+const card = (fields: Partial<YearReview> = {}, covers: readonly CardCover[] = [], titles = true) =>
+  renderYearCardSvg(e, review(fields), covers, { titles })
+
 const fontFamilies = (svg: string) => [...new Set([...svg.matchAll(/font-family="([^"]*)"/g)].map((m) => m[1]))]
 
 describe('renderYearCardSvg', () => {
   it('is a 1080×1350 portrait card that resvg draws at that size', () => {
-    const svg = renderYearCardSvg(e, review(), [image(1)], { titles: true })
+    const svg = card({}, [image(1)])
     expect(svg).toMatch(/^<svg[^>]+width="1080" height="1350"/)
     const rendered = new Resvg(svg, cardOptions(1080, { loadSystemFonts: false })).render()
     expect([rendered.width, rendered.height]).toEqual([1080, 1350])
   })
 
   it('shows the year, the time and the year’s numbers, all in Literata', () => {
-    const svg = renderYearCardSvg(e, review(), [], { titles: true })
+    const svg = card()
     expect(svg).toContain('>FOLIO · 2025<')
     expect(svg).toContain('font-weight="600">142 hours<')
     expect(svg).toContain('>reading and listening<')
@@ -60,27 +64,25 @@ describe('renderYearCardSvg', () => {
   })
 
   it('marks the wordmark with the app icon’s Folded F', () => {
-    const svg = renderYearCardSvg(e, review(), [], { titles: true })
+    const svg = card()
     expect(svg).toContain(`${brandMarkSvg({ x: 90, y: 1237, size: 26 })}<text x="124" y="1262"`)
     expect(svg).not.toContain('<circle')
   })
 
   it('leaves out a number that is nought', () => {
-    const svg = renderYearCardSvg(e, review({ highlights: 0, mostHighlighted: null, finished: [] }), [], {
-      titles: true,
-    })
+    const svg = card({ highlights: 0, mostHighlighted: null, finished: [] })
     expect(svg).not.toContain('highlights<')
     expect(svg).not.toContain('books finished<')
     expect(svg).not.toContain('Most highlighted')
   })
 
   it('says so far after the year while it runs', () => {
-    expect(renderYearCardSvg(e, review({ complete: false }), [], { titles: true })).toContain('>FOLIO · 2025 SO FAR<')
+    expect(card({ complete: false })).toContain('>FOLIO · 2025 SO FAR<')
   })
 
   it('draws at most six covers, embedded or generated in Literata', () => {
     const covers = [image(1), generated('Walden'), image(3), image(4), image(5), image(6), image(7), image(8)]
-    const svg = renderYearCardSvg(e, review(), covers, { titles: true })
+    const svg = card({}, covers)
     expect(svg.match(/href="data:image\/png;base64,IMG\d"/g)).toEqual([
       'href="data:image/png;base64,IMG1"',
       'href="data:image/png;base64,IMG3"',
@@ -93,18 +95,16 @@ describe('renderYearCardSvg', () => {
   })
 
   it('names the most-highlighted book last, escaped and cut to one line', () => {
-    const svg = renderYearCardSvg(
-      e,
-      review({
+    const svg = card(
+      {
         mostHighlighted: {
           book: 'tom',
           title: 'Tom & <Jerry> and the Very Long Afternoon of the Unending Chase Through Town',
           href: null,
           count: 9,
         },
-      }),
+      },
       [generated('Tom & <Jerry>')],
-      { titles: true },
     )
     expect(svg).toContain('Most highlighted: <tspan font-style="italic" fill="#ffffff">Tom &amp; &lt;Jerry&gt; ')
     expect(svg).toContain('…</tspan>')
@@ -114,7 +114,7 @@ describe('renderYearCardSvg', () => {
 
   it('without titles, draws no cover and names no book', () => {
     const covers = [image(1), generated('Walden')]
-    const svg = renderYearCardSvg(e, review(), covers, { titles: false })
+    const svg = card({}, covers, false)
     expect(svg).not.toContain('<image')
     expect(svg).not.toContain('Walden')
     expect(svg).not.toContain('Most highlighted')
@@ -129,15 +129,11 @@ describe('renderYearCardSvg', () => {
 
   it('draws the time in a smaller size when it’s longer than eleven characters', () => {
     const size = (svg: string) => /font-size="(\d+)" font-weight="600">\d/.exec(svg)?.[1]
-    expect(size(renderYearCardSvg(e, review(), [], { titles: true }))).toBe('132')
-    const long = renderYearCardSvg(e, review({ readingSeconds: 1_234 * 3_600, listeningSeconds: 0 }), [], {
-      titles: true,
-    })
+    expect(size(card())).toBe('132')
+    const long = card({ readingSeconds: 1_234 * 3_600, listeningSeconds: 0 })
     expect(long).toContain('>1,234 hours<')
     expect(size(long)).toBe('132')
-    const longer = renderYearCardSvg(e, review({ readingSeconds: 12_345 * 3_600, listeningSeconds: 0 }), [], {
-      titles: true,
-    })
+    const longer = card({ readingSeconds: 12_345 * 3_600, listeningSeconds: 0 })
     expect(longer).toContain('>12,345 hours<')
     expect(size(longer)).toBe('104')
   })

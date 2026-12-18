@@ -18,7 +18,7 @@ import { deleteBook, loadBookPage } from '~/server/user-books'
 import type { DetailsOffer } from '~/shared/content/details-offer'
 import { UNKNOWN_AUTHOR } from '~/shared/import/blocks'
 import { librivoxStub } from '../../../stubs/librivox-stub'
-import { openLibraryStub, STUB_ISBNS, STUB_TITLES } from '../../../stubs/open-library-stub'
+import { openLibraryAt, STUB_ISBNS, STUB_TITLES } from '../../../stubs/open-library-stub'
 import { readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
 import { forgetTurns } from '../../../support/server/pace'
 import { PASSWORD_HASH } from '../../../support/server/user-rows'
@@ -37,14 +37,7 @@ const sent: URL[] = []
 const stubFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = new URL(input instanceof Request ? input.url : input)
   sent.push(url)
-  const { openLibraryBase, openLibraryCoversBase } = getConfig()
-  for (const [base, kind] of [
-    [openLibraryBase, 'api'],
-    [openLibraryCoversBase, 'covers'],
-  ] as const)
-    if (url.href.startsWith(base))
-      return openLibraryStub(new Request(`http://stub/${kind}${url.href.slice(base.length)}`, init))
-  return librivoxStub(url)
+  return openLibraryAt(url, init, getConfig()) ?? librivoxStub(url)
 }) as typeof fetch
 
 beforeEach(async () => {
