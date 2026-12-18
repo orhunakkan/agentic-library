@@ -116,15 +116,15 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
   email newsletters and book files to it: a newsletter is saved as an article the next time you open Articles, and a
   book file waits on the books page for you to import it. An emailed file passes through Folio's server, unlike one
   you pick, and waits there until you import or discard it, for 30 days at most. Download each book or article as an
-  EPUB that Folio
-  builds from what it keeps (its text, cover, pictures, footnotes and maths, not your original file), and each
-  audiobook's files as you uploaded them. To read one on a Kindle or Kobo, Safari on an iPhone, iPad or Mac shares the
-  EPUB from its page to the Kindle app, Dropbox, Google Drive or Files; elsewhere, "Send to Kindle or Kobo" gives the
-  two steps, download it and then hand it to Amazon's Send to Kindle page or the Kobo folder in Dropbox or Google
-  Drive. Your device sends it, not Folio's server. ⌘K (Ctrl+K) searches the text of every book and article you have imported,
-  as well as their titles, and opens the page a passage is on. It finds words by their start, so in Chinese, Japanese
-  or Thai, written without spaces between words, it finds a run of text by its start only. On Android, share a link
-  or a book file to the installed app to save or import it; iPhones and iPads don’t offer this to web apps.
+  EPUB that Folio builds from what it keeps (its text, cover, pictures, footnotes and maths, not your original file),
+  and each audiobook's files as you uploaded them. To read one on a Kindle or Kobo, Safari, or any browser on an
+  iPhone or iPad, shares the EPUB from its page to the Kindle app, Dropbox, Google Drive or Files; elsewhere, "Send to
+  Kindle or Kobo" gives the two steps, download it and then hand it to Amazon's Send to Kindle page or the Kobo folder
+  in Dropbox or Google Drive. Your device sends it, not Folio's server. ⌘K (Ctrl+K) searches the text of every book
+  and article you have imported, as well as their titles, and opens the page a passage is on. It finds words by their
+  start, so in Chinese, Japanese or Thai, written without spaces between words, it finds a run of text by its start
+  only. On Android, share a link or a book file to the installed app to save or import it; iPhones and iPads don’t
+  offer this to web apps.
 - **Read your way.** Light, sepia, dark or high-contrast pages (the reader opens in high contrast when your system asks
   for more contrast), or your own paper and text colours, at 7.5:1 or more so every highlight stays readable. Five
   reading fonts, or a font file of your own, kept in your browser and never sent to the server, with an italic if you

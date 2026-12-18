@@ -179,6 +179,16 @@ describe('shareImage', () => {
     expect(await shareImage('/image', 'folio-2026.png', 'title', device(true), offline)).toBe('failed')
   })
 
+  it('fails when canShare throws, as it did before fetchFile', async () => {
+    const nav = {
+      canShare: vi.fn((_data: ShareData): boolean => {
+        throw new TypeError('No')
+      }),
+      share: vi.fn(async () => {}),
+    }
+    expect(await shareImage('/image', 'folio-2026.png', 'title', nav, loader())).toBe('failed')
+  })
+
   it('fails, sharing nothing, when the session has ended and the fetch is sent to the sign-in page', async () => {
     const nav = device(true)
     expect(await shareImage('/image', 'folio-2026.png', 'title', nav, async () => signInPage())).toBe('failed')

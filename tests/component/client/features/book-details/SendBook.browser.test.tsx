@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { SendBook } from '~/client/features/book-details/SendBook'
+import { SendBook, useEpubShare } from '~/client/features/book-details/SendBook'
 import type { ShareNavigator } from '~/client/lib/share-file'
-import { mount } from '../../../../support/client/mount'
+import { mount, mountHook } from '../../../../support/client/mount'
 
 const HREF = '/account/books/b1/epub'
 const EPUB = new Uint8Array([80, 75, 3, 4])
@@ -215,6 +215,62 @@ describe('SendBook’s share button', () => {
     answer(epubAnswer())
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(nav.share).not.toHaveBeenCalled()
+  })
+})
+
+describe('SendBook while the share sheet is open', () => {
+  it('ignores presses, says it is busy, and clears an earlier problem so the next one is announced again', async () => {
+    const share = refusing('DataError')
+    const nav = webkit({ share })
+    mount(<SendBook href={HREF} article={false} nav={nav} />)
+    await userEvent.click(button)
+    await expect.element(status).toHaveTextContent('Couldn’t share the EPUB. Try again.')
+    share.mockImplementation(() => new Promise<void>(() => {}))
+    await userEvent.click(button)
+    await expect.element(button).toHaveAttribute('aria-disabled', 'true')
+    expect(status.element().textContent).toBe('')
+    expect(document.activeElement).toBe(button.element())
+    await userEvent.keyboard('{Enter}')
+    expect(share).toHaveBeenCalledTimes(2)
+    expect(fetchSpy).toHaveBeenCalledOnce()
+  })
+})
+
+describe('useEpubShare on another book', () => {
+  const OTHER = '/account/books/b2/epub'
+  const named = (name: string) =>
+    new Response(EPUB, {
+      headers: { 'content-type': 'application/epub+zip', 'content-disposition': `attachment; filename="${name}"` },
+    })
+
+  it('lets go of the first book’s kept file, and fetches the new one on the next press', async () => {
+    fetchSpy.mockImplementation(async (input) => named(String(input) === OTHER ? 'emma.epub' : 'persuasion.epub'))
+    const nav = webkit({ active: false })
+    const hook = mountHook(({ href }: { href: string }) => useEpubShare(href, nav), { href: HREF })
+    hook.current.press()
+    await vi.waitFor(() => expect(hook.current.state).toBe('ready'))
+    hook.rerender({ href: OTHER })
+    expect([hook.current.state, hook.current.message]).toEqual(['idle', null])
+    hook.current.press()
+    await vi.waitFor(() => expect(hook.current.state).toBe('ready'))
+    expect(fetchSpy.mock.calls.map(([input]) => String(input))).toEqual([HREF, OTHER])
+    hook.current.press()
+    await vi.waitFor(() => expect(nav.share).toHaveBeenCalledOnce())
+    expect(sharedFiles(nav).map((file) => file?.name)).toEqual(['emma.epub'])
+  })
+
+  it('shares nothing from a fetch for the first book that answers after the page moved on', async () => {
+    let answer: (response: Response) => void = () => {}
+    fetchSpy.mockImplementation(() => new Promise((resolve) => (answer = resolve)))
+    const nav = webkit()
+    const hook = mountHook(({ href }: { href: string }) => useEpubShare(href, nav), { href: HREF })
+    hook.current.press()
+    await vi.waitFor(() => expect(hook.current.state).toBe('preparing'))
+    hook.rerender({ href: OTHER })
+    answer(named('persuasion.epub'))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(nav.share).not.toHaveBeenCalled()
+    expect(hook.current.state).toBe('idle')
   })
 })
 

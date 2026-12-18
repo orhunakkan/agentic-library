@@ -1187,6 +1187,10 @@ msgstr ""
 msgid "<0>Add an email address below</0> so you can reset a forgotten password."
 msgstr ""
 
+#: src/client/features/book-details/SendBook.tsx
+msgid "<0>Download the EPUB</0>."
+msgstr ""
+
 #: src/client/features/articles/SummarySetting.tsx
 msgid "<0>File new articles on my shelves.</0> Each new article goes on the shelves of yours your model suggests for it, as soon as its summary is written. A shelf you don’t have yet still waits for you to press it. Each article’s card says where it went, and takes it off again."
 msgstr ""
@@ -4175,10 +4179,6 @@ msgstr ""
 
 #: src/client/features/ask-voice/voice-messages.ts
 msgid "Download speech recognition for {language}? It’s recognised on this device, so nothing you say leaves it. Your browser downloads it once."
-msgstr ""
-
-#: src/client/features/book-details/SendBook.tsx
-msgid "Download the EPUB"
 msgstr ""
 
 #: src/client/features/github-repos/repo-messages.ts

@@ -1,6 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
-import { canShareFile, downloadFile, fetchFile, openShareSheet, type ShareNavigator } from '~/client/lib/share-file'
+import { downloadFile, fetchFile, openShareSheet, type ShareNavigator } from '~/client/lib/share-file'
 
 export const IMAGE_SAVED = msg`Image saved`
 export const IMAGE_LIMITED = msg`You’ve made a lot of images. Try again in a few minutes.`
@@ -32,13 +32,17 @@ export async function shareHighlightImage(
   const fetched = await fetchFile(highlightImageHref(highlight.id), 'image/png', 'quote.png', fetch)
   if (!fetched.ok) return toast(fetched.problem === 'limited' ? IMAGE_LIMITED : IMAGE_FAILED)
   const { file } = fetched
-  if (canShareFile(file, navigator)) {
-    const result = await openShareSheet(file, navigator, highlight.title)
-    if (result === 'shared' || result === 'cancelled') return
-    if (result === 'failed') return toast(IMAGE_FAILED)
+  try {
+    if (navigator?.canShare?.({ files: [file] })) {
+      const result = await openShareSheet(file, navigator, highlight.title)
+      if (result === 'shared' || result === 'cancelled') return
+      if (result === 'failed') return toast(IMAGE_FAILED)
+    }
+    download(file)
+    toast(IMAGE_SAVED)
+  } catch {
+    toast(IMAGE_FAILED)
   }
-  download(file)
-  toast(IMAGE_SAVED)
 }
 
 /** The browser's own fetch, navigator and download, with the page's toast saying `translate`'s words. */

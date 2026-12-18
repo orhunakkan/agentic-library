@@ -88,7 +88,7 @@ export function downloadFile(file: File): void {
 }
 
 /** Whether `nav.canShare` accepts the file; a browser without it, or one that throws, can't share it. */
-export function canShareFile(file: File, nav: ShareNavigator | undefined): nav is ShareNavigator {
+function canShareFile(file: File, nav: ShareNavigator | undefined): boolean {
   try {
     return nav?.canShare?.({ files: [file] }) === true
   } catch {
@@ -129,7 +129,11 @@ export async function shareImage(
   const fetched = await fetchFile(url, PNG_TYPE, fileName, load)
   if (!fetched.ok) return 'failed'
   const file = pngFile([fetched.file], fileName)
-  if (!canShareFile(file, nav)) return 'unsupported'
+  try {
+    if (!nav?.canShare?.({ files: [file] })) return 'unsupported'
+  } catch {
+    return 'failed'
+  }
   const result = await openShareSheet(file, nav, title)
   return result === 'refused' ? 'failed' : result
 }

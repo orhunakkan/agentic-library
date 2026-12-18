@@ -128,6 +128,28 @@ describe('shareHighlightImage', () => {
     expect(given.download).not.toHaveBeenCalled()
   })
 
+  it('says it couldn’t make the image when the download throws', async () => {
+    const download = vi.fn((_file: File) => {
+      throw new TypeError('No')
+    })
+    const given = deps({ navigator: device(false), download })
+    await shareHighlightImage(HIGHLIGHT, given)
+    expect(given.toast).toHaveBeenCalledExactlyOnceWith(IMAGE_FAILED)
+  })
+
+  it('says it couldn’t make the image when canShare throws', async () => {
+    const navigator = {
+      canShare: vi.fn((_data: ShareData): boolean => {
+        throw new TypeError('No')
+      }),
+      share: vi.fn(async () => {}),
+    }
+    const given = deps({ navigator })
+    await shareHighlightImage(HIGHLIGHT, given)
+    expect(given.toast).toHaveBeenCalledExactlyOnceWith(IMAGE_FAILED)
+    expect(given.download).not.toHaveBeenCalled()
+  })
+
   it.each([
     ['the server refuses it', { fetch: card(500) }],
     ['the fetch fails', { fetch: vi.fn(async () => Promise.reject(new TypeError('offline'))) }],

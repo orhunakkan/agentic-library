@@ -38,13 +38,15 @@ const READY = msg`The EPUB is ready. Press Share now.`
 const UNSUPPORTED = msg`This browser can’t share an EPUB. Follow the steps for your reader.`
 
 /**
- * `idle` has no file; `preparing` is fetching it, or has the share sheet open; `ready` keeps the file for the next
- * press; `unsupported` is a browser that refused the EPUB on a fresh tap, so it won't share one.
+ * `idle` has no file; `preparing` is fetching it; `ready` keeps the file for the next press; `unsupported` is a
+ * browser that refused the EPUB on a fresh tap, so it won't share one.
  */
 export type EpubShareState = 'idle' | 'preparing' | 'ready' | 'unsupported'
 
 export interface EpubShare {
   state: EpubShareState
+  /** Whether the share sheet is open, when presses are ignored as they are while preparing. */
+  sharing: boolean
   /** What the status line says: the file is ready, or what went wrong. */
   message: MessageDescriptor | null
   /** Whether the message is a problem rather than a step. */
@@ -52,73 +54,94 @@ export interface EpubShare {
   press: () => void
 }
 
+/** What the button shows, for the book at `href`. */
+interface ShareView {
+  href: string
+  state: EpubShareState
+  sharing: boolean
+  message: MessageDescriptor | null
+}
+
+const startView = (href: string): ShareView => ({ href, state: 'idle', sharing: false, message: null })
+
 /**
  * Shares a book's EPUB through the device's share sheet. The file is fetched on the press, not before, as each fetch
  * spends one of the hour's downloads. Safari lets a tap open the sheet for 5 seconds; a build that takes longer
  * keeps the file and asks for one more press, which shares it without a second fetch. Only the file is shared, with
  * no title or address: an app given both may take the text and drop the file.
+ *
+ * The book page stays mounted when the reader moves to another book, so `href` can change: the view belongs to the
+ * book it was made for, and another book, like leaving the page, lets the kept file go and leaves whatever is still in
+ * flight answering to no one.
  */
 export function useEpubShare(href: string, nav: ShareNavigator | undefined): EpubShare {
-  const [state, setState] = useState<EpubShareState>('idle')
-  const [message, setMessage] = useState<MessageDescriptor | null>(null)
-  const current = useRef<EpubShareState>('idle')
+  const [view, setView] = useState(() => startView(href))
+  const shown = view.href === href ? view : startView(href)
   const file = useRef<File | null>(null)
-  const live = useRef(true)
+  /** Set from a press until it settles, so a second press in the same moment is ignored too. */
+  const busy = useRef(false)
+  /** Counts books and leavings: a press acts only while the count is the one it started with. */
+  const run = useRef(0)
 
-  useEffect(() => {
-    live.current = true
-    return () => {
-      live.current = false
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the cleanup is the point, and runs when the book changes
+  useEffect(
+    () => () => {
+      run.current += 1
       file.current = null
-    }
-  }, [])
-
-  const move = (next: EpubShareState, said: MessageDescriptor | null) => {
-    current.current = next
-    setState(next)
-    setMessage(said)
-  }
-
-  /** `fresh` says the tap was known to be fresh, so a refusal is of the file, not of a tap too long past. */
-  const share = async (kept: File, device: ShareNavigator, fresh: boolean) => {
-    current.current = 'preparing'
-    const result = await openShareSheet(kept, device)
-    if (!live.current) return
-    switch (result) {
-      case 'shared':
-        file.current = null
-        return move('idle', null)
-      case 'cancelled':
-        return move('ready', null)
-      case 'refused':
-        if (!fresh) return move('ready', READY)
-        file.current = null
-        return move('unsupported', UNSUPPORTED)
-      case 'failed':
-        return move('ready', SHARE_FAILED)
-    }
-  }
+      busy.current = false
+    },
+    [href],
+  )
 
   const press = () => {
-    if (!nav || current.current === 'preparing' || current.current === 'unsupported') return
+    if (!nav || busy.current || shown.state === 'unsupported') return
+    busy.current = true
+    const mine = run.current
+    const here = () => run.current === mine
+    const move = (state: EpubShareState, message: MessageDescriptor | null, sharing = false) => {
+      if (!sharing) busy.current = false
+      setView({ href, state, sharing, message })
+    }
+
+    /** `fresh` says the tap was known to be fresh, so a refusal is of the file, not of a tap too long past. */
+    const share = async (kept: File, during: EpubShareState, fresh: boolean) => {
+      move(during, null, true)
+      const result = await openShareSheet(kept, nav)
+      if (!here()) return
+      switch (result) {
+        case 'shared':
+          file.current = null
+          return move('idle', null)
+        case 'cancelled':
+          return move('ready', null)
+        case 'refused':
+          if (!fresh) return move('ready', READY)
+          file.current = null
+          return move('unsupported', UNSUPPORTED)
+        case 'failed':
+          return move('ready', SHARE_FAILED)
+      }
+    }
+
     const kept = file.current
-    if (current.current === 'ready' && kept) {
-      void share(kept, nav, true)
+    if (shown.state === 'ready' && kept) {
+      void share(kept, 'ready', true)
       return
     }
-    move('preparing', null)
+    move('preparing', null, true)
     void (async () => {
       const fetched = await fetchFile(href, EPUB_TYPE, 'book.epub')
-      if (!live.current) return
+      if (!here()) return
       if (!fetched.ok) return move('idle', FETCH_PROBLEMS[fetched.problem])
       file.current = fetched.file
       const active = nav.userActivation?.isActive
       if (active === false) return move('ready', READY)
-      await share(fetched.file, nav, active === true)
+      await share(fetched.file, 'preparing', active === true)
     })()
   }
 
-  return { state, message, problem: message !== null && message !== READY, press }
+  const { state, sharing, message } = shown
+  return { state, sharing, message, problem: message !== null && message !== READY, press }
 }
 
 const BUTTON_TEXT = {
@@ -159,7 +182,7 @@ export function SendBook({
   const { t } = useLingui()
   const device = nav ?? browserNavigator()
   const mounted = useMounted()
-  const { state, message, problem, press } = useEpubShare(href, device)
+  const { state, sharing, message, problem, press } = useEpubShare(href, device)
   const steps = useRef<HTMLDetailsElement>(null)
   const summary = useRef<HTMLElement>(null)
   const hintId = useId()
@@ -184,7 +207,7 @@ export function SendBook({
           <button
             type="button"
             className={chooserButton}
-            aria-disabled={state === 'preparing' || undefined}
+            aria-disabled={state === 'preparing' || sharing || undefined}
             aria-describedby={hintId}
             onClick={press}
             data-testid="private-book-share"
@@ -199,7 +222,7 @@ export function SendBook({
       )}
       <p
         role="status"
-        className={cn('mt-2 text-[14.5px] empty:hidden', problem ? 'text-red-700 dark:text-red-300' : 'text-body')}
+        className={cn('mt-2 text-[14.5px]', problem ? 'text-red-700 dark:text-red-300' : 'text-body')}
         data-testid="private-book-share-status"
       >
         {message ? t(message) : ''}
@@ -210,7 +233,7 @@ export function SendBook({
         className="mt-4 max-w-[68ch] scroll-mt-[calc(var(--site-nav-h)+24px)] text-[14.5px] text-body"
         data-testid="private-book-send"
       >
-        <summary ref={summary} className="w-fit cursor-pointer font-semibold text-ink">
+        <summary ref={summary} className="w-fit cursor-pointer py-2 font-semibold text-ink">
           <Trans>Send to Kindle or Kobo</Trans>
         </summary>
         <h3 className="mt-4 font-semibold text-ink">
@@ -218,10 +241,12 @@ export function SendBook({
         </h3>
         <ol className="mt-2 list-decimal space-y-1 pl-5">
           <li>
-            <a href={href} className={link}>
-              <Trans>Download the EPUB</Trans>
-            </a>
-            .
+            <Trans>
+              <a href={href} className={link}>
+                Download the EPUB
+              </a>
+              .
+            </Trans>
           </li>
           <li>
             <Trans>
@@ -242,10 +267,12 @@ export function SendBook({
         </h3>
         <ol className="mt-2 list-decimal space-y-1 pl-5">
           <li>
-            <a href={href} className={link}>
-              <Trans>Download the EPUB</Trans>
-            </a>
-            .
+            <Trans>
+              <a href={href} className={link}>
+                Download the EPUB
+              </a>
+              .
+            </Trans>
           </li>
           <li>
             <Trans>
