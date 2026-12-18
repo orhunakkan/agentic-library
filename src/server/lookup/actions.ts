@@ -1,15 +1,13 @@
 import '@tanstack/react-start/server-only'
-import { type AiProvider, isAiModel, providerOf } from '../../shared/lib/ai-models.ts'
+import { type AiProvider, isAiModel } from '../../shared/lib/ai-models.ts'
 import type { TranslateErrorCode, WordAnswer, WordErrorCode } from '../../shared/lookup/contract.ts'
 import { primaryLanguage } from '../../shared/lookup/languages.ts'
-import { getEndpoint } from '../ai-endpoint/store.ts'
-import { canUse } from '../api-keys.ts'
+import { modelOf, readerAiTarget } from '../ai-call.ts'
 import { noStoreJson, requestIp } from '../auth.ts'
 import { openTextBook } from '../books/book.ts'
 import type { Db } from '../db.ts'
 import { take } from '../quota.ts'
 import { signedInEndpoints } from '../signed-in.ts'
-import { getAiModel } from '../users.ts'
 import { parseTranslateInput, parseWordInput } from './input.ts'
 import { runCompatibleTranslation, runOpenAiTranslation, runTranslation, type TranslateJob } from './translate.ts'
 import {
@@ -119,12 +117,10 @@ export const handleTranslate = (request: Request, options: LookupOptions = {}) =
       const { userId } = session
       const book = await lookupBook(db, userId, input.book)
       if (!book) return fail(404, 'not_found')
-      const model = await getAiModel(db, userId)
-      const provider = providerOf(model)
-      if (!(await canUse(db, userId, provider))) return fail(409, 'no_key')
-      const endpoint = model === 'compatible' ? await getEndpoint(db, userId) : null
-      if (model === 'compatible' && !endpoint) return fail(409, 'no_key')
-      const modelName = endpoint?.model ?? model
+      const target = await readerAiTarget(db, userId)
+      if (!target) return fail(409, 'no_key')
+      const { provider } = target
+      const modelName = modelOf(target)
       const taken = await take(db, userId, 'translate', {
         ip: requestIp(request),
         detail: { book: input.book, kind: input.kind, to: input.to, model: modelName, provider },
@@ -138,7 +134,7 @@ export const handleTranslate = (request: Request, options: LookupOptions = {}) =
         bookTitle: book.title,
         bookLang: book.lang,
         model: modelName,
-        ...(endpoint ? { endpoint } : {}),
+        ...(target.provider === 'compatible' ? { endpoint: target.endpoint } : {}),
       }
       const result = await TRANSLATORS[provider](db, userId, job, { signal: request.signal, fetch: options.fetch })
       await taken.settle({

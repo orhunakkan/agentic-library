@@ -6,7 +6,7 @@ import { type CitationLink, citationMarker, cleanModelText } from '~/shared/ask/
 import type { ListeningBasis } from '~/shared/audiobooks/listening-place'
 import type { BookContent } from '~/shared/content/schema'
 import { type AiChoice, type AiModelId, type AiProvider, providerOf } from '~/shared/lib/ai-models'
-import { modelOf } from '../ai-call.ts'
+import { type AiTarget, modelOf } from '../ai-call.ts'
 import {
   compatibleClient,
   compatibleErrorCode,
@@ -15,7 +15,7 @@ import {
   schemaInstruction,
 } from '../ai-endpoint/client.ts'
 import { readerEndpointFetch } from '../ai-endpoint/guarded-fetch.ts'
-import { type AiEndpoint, getEndpoint } from '../ai-endpoint/store.ts'
+import { getEndpoint } from '../ai-endpoint/store.ts'
 import { anthropicClient, FALLBACK_BETA } from '../anthropic.ts'
 import { canUse, withApiKey, withOptionalKey } from '../api-keys.ts'
 import { findPrompt } from '../ask-prompts/store.ts'
@@ -92,10 +92,7 @@ type AskRequest =
 /** The share of a reader's endpoint's context the book may fill, leaving room for the question and the answer. */
 const ENDPOINT_BOOK_SHARE = 0.7
 
-/** What answers: a listed model, or the reader's own endpoint, with the model and context size saved with it. */
-type AskTarget =
-  | { provider: 'anthropic' | 'openai'; model: AiModelId }
-  | { provider: 'compatible'; endpoint: AiEndpoint }
+type EndpointTarget = Extract<AiTarget, { provider: 'compatible' }>['endpoint']
 
 /** The system prompts a question is asked with: Claude's, which cites, and the one for models that can't. */
 export interface AskPrompts {
@@ -145,7 +142,7 @@ const ASK_REQUESTS = {
       ...(study ? { text: { format: { type: 'json_schema', ...STUDY_SCHEMAS[study], strict: true } } } : {}),
     },
   }),
-  compatible: (endpoint: AiEndpoint, messages: AskMessages, study: StudyKind | null): AskRequest => ({
+  compatible: (endpoint: EndpointTarget, messages: AskMessages, study: StudyKind | null): AskRequest => ({
     provider: 'compatible',
     baseUrl: endpoint.baseUrl,
     params: {
@@ -165,7 +162,7 @@ const NO_BOOK: BookContext = { documents: [], table: [], chars: 0, estimatedToke
  * How much of the book the reader's endpoint is sent: 70% of its context, less what the question sends besides the
  * book (the history, the passage, the highlights and the request), so the whole prompt fits. Its answer gets a quarter.
  */
-function endpointBookTokens(endpoint: AiEndpoint, asked: Omit<AskMessagesInput, 'context'>): number {
+function endpointBookTokens(endpoint: EndpointTarget, asked: Omit<AskMessagesInput, 'context'>): number {
   const besides = Math.ceil(charsBesidesBook(askMessages({ ...asked, context: NO_BOOK })) / CHARS_PER_TOKEN)
   return Math.floor(endpoint.contextTokens * ENDPOINT_BOOK_SHARE) - besides
 }
@@ -178,16 +175,19 @@ export const modelRequest = (
   prompts: AskPrompts,
 ): AskRequest => ASK_REQUESTS[provider](model, messages, null, prompts)
 
-const askRequest = (target: AskTarget, messages: AskMessages, study: StudyKind | null) =>
+const askRequest = (target: AiTarget, messages: AskMessages, study: StudyKind | null) =>
   target.provider === 'compatible'
     ? ASK_REQUESTS.compatible(target.endpoint, messages, study)
     : ASK_REQUESTS[target.provider](target.model, messages, study)
 
-/** The model that answers for the reader's choice; null when they chose their endpoint and none is saved. */
-async function askTarget(db: Db, userId: number, choice: AiChoice): Promise<AskTarget | null> {
-  if (choice !== 'compatible') return { provider: providerOf(choice) as 'anthropic' | 'openai', model: choice }
-  const endpoint = await getEndpoint(db, userId)
-  return endpoint && { provider: 'compatible', endpoint }
+/** The model that answers for the reader's choice; null when their key or endpoint is missing. */
+async function resolveTarget(db: Db, userId: number, choice: AiChoice): Promise<AiTarget | null> {
+  if (choice === 'compatible') {
+    const endpoint = await getEndpoint(db, userId)
+    return endpoint && { provider: 'compatible', endpoint }
+  }
+  const provider = providerOf(choice) as 'anthropic' | 'openai'
+  return (await canUse(db, userId, provider)) ? { provider, model: choice } : null
 }
 
 type AskMessages = ReturnType<typeof askMessages>
@@ -279,40 +279,77 @@ const REFUSAL_STATUS = {
   limit: 429,
 } as const satisfies Record<AskPrepRefusal['refusal'], number>
 
-/**
- * Readies a question about a book, from the reader's saved prompt to the quota: it checks the model and the key,
- * builds the context up to `pageIndex` (or the whole book), and takes one unit of the reader's Ask quota, recorded as
- * `book.asked`. It answers a refusal, or the job for `answer` to run.
- */
-export async function prepareAsk(
-  db: Pool,
+/** Which structured study output the model should return, or null for ordinary prose answers. */
+function studyKindOf(action: AskAction | null, mixed: boolean, scope: StudyScope | null): StudyKind | null {
+  if (!scope) return null
+  if (action !== 'quiz') return 'cards'
+  return mixed ? 'mixed' : 'quiz'
+}
+
+/** Builds the study-output reader attached to a quiz or flashcards job, or null for prose answers. */
+function buildStudyJob(
+  studyKind: StudyKind | null,
+  scope: StudyScope | null,
+  text: BookText,
+  studyPage: number,
+): AnswerJob['study'] {
+  if (!scope || !studyKind) return null
+  return {
+    scope,
+    kind: studyKind,
+    sourceOf: (index: number | null) => {
+      const at = index ?? studyPage
+      return { position: positionAt(text, at), label: text.pages[at]?.label ?? '' }
+    },
+    readJson: (value: unknown) => readStudyJson(value, studyKind, text, scope, studyPage),
+  }
+}
+
+interface AskPrerequisites {
+  prompt: Awaited<ReturnType<typeof findPrompt>>
+  followUp: Awaited<ReturnType<typeof missedIn>>
+  writtenAt: Date | null
+  guide: Awaited<ReturnType<typeof missedInBook>> | null
+  studyPage: number
+  scope: StudyScope | null
+}
+
+/** Validates saved-prompt, follow-up, study-guide and study-scope prerequisites in refusal-precedence order. */
+async function resolvePrerequisites(
+  db: Db,
   userId: number,
-  { book: { found, text, textBook }, input, pageIndex, heard, ip, detail }: AskPrep,
-): Promise<AskPrepRefusal | { refusal: null; job: AskJob }> {
+  { book: { found, text }, input, pageIndex }: Pick<AskPrep, 'book' | 'input' | 'pageIndex'>,
+): Promise<{ ok: true; value: AskPrerequisites } | { ok: false; refusal: 'no_prompt' | 'invalid' | 'too_little' }> {
   const prompt = input.prompt ? await findPrompt(db, userId, input.prompt) : null
-  const model = await getAiModel(db, userId)
-  const provider = providerOf(model)
-  const refused = (refusal: Exclude<AskPrepRefusal['refusal'], 'limit'>) => ({ refusal, provider })
-  if (input.prompt && !prompt) return refused('no_prompt')
-  if (prompt && (prompt.appliesTo === 'passage') !== (input.quote !== null)) return refused('invalid')
+  if (input.prompt && !prompt) return { ok: false, refusal: 'no_prompt' }
+  if (prompt && (prompt.appliesTo === 'passage') !== (input.quote !== null)) return { ok: false, refusal: 'invalid' }
   const followUp = input.followUp ? await missedIn(db, userId, text, found.ref, input.followUp, pageIndex) : null
-  if (input.followUp && !followUp) return refused('invalid')
+  if (input.followUp && !followUp) return { ok: false, refusal: 'invalid' }
   const writtenAt = input.action === 'guide' ? await databaseTime(db) : null
   const guide = writtenAt && (await missedInBook(db, userId, text, found.ref, pageIndex))
-  if (guide?.length === 0) return refused('invalid')
+  if (guide?.length === 0) return { ok: false, refusal: 'invalid' }
   /** A follow-up is drawn from the pages its first quiz covered; the book still goes up to the reader's page. */
   const studyPage = followUp?.pageIndex ?? pageIndex
   const scope = isStudyAction(input.action) ? studyScope(text, studyPage) : null
-  if (scope && scope.chars < STUDY_MIN_CHARS) return refused('too_little')
+  if (scope && scope.chars < STUDY_MIN_CHARS) return { ok: false, refusal: 'too_little' }
+  return { ok: true, value: { prompt, followUp, writtenAt, guide, studyPage, scope } }
+}
 
-  if (!(await canUse(db, userId, provider))) return refused('no_key')
-  const target = await askTarget(db, userId, model)
-  if (!target) return refused('no_key')
-
-  const highlights =
-    input.highlights && textBook ? await readerHighlights(db, userId, textBook, text, pageIndex, input.wholeBook) : []
-  const quizKind = input.mixed ? 'mixed' : 'quiz'
-  const studyKind: StudyKind | null = scope ? (input.action === 'quiz' ? quizKind : 'cards') : null
+/** Assembles the book context and provider request, or null when the book exceeds the model's budget. */
+function buildAskRequest(
+  target: AiTarget,
+  prep: Pick<AskPrep, 'book' | 'input' | 'pageIndex' | 'heard'>,
+  prereqs: Pick<AskPrerequisites, 'prompt' | 'followUp' | 'guide' | 'scope'>,
+  highlights: AskHighlight[],
+  studyKind: StudyKind | null,
+): { request: AskRequest; context: BookContext } | null {
+  const {
+    book: { found, text },
+    input,
+    pageIndex,
+    heard,
+  } = prep
+  const { prompt, followUp, guide, scope } = prereqs
   const asked = {
     wholeBook: input.wholeBook,
     where: heard?.where ?? describePosition(text, pageIndex),
@@ -336,8 +373,47 @@ export async function prepareAsk(
     wholeBook: input.wholeBook,
     maxTokens: target.provider === 'compatible' ? endpointBookTokens(target.endpoint, asked) : MAX_BOOK_TOKENS,
   })
-  if (!built.ok) return refused('too_long')
-  const ask = askRequest(target, askMessages({ ...asked, context: built.context }), studyKind)
+  if (!built.ok) return null
+  return {
+    request: askRequest(target, askMessages({ ...asked, context: built.context }), studyKind),
+    context: built.context,
+  }
+}
+
+/**
+ * Readies a question about a book, from the reader's saved prompt to the quota: it checks the model and the key,
+ * builds the context up to `pageIndex` (or the whole book), and takes one unit of the reader's Ask quota, recorded as
+ * `book.asked`. It answers a refusal, or the job for `answer` to run.
+ */
+export async function prepareAsk(
+  db: Pool,
+  userId: number,
+  prep: AskPrep,
+): Promise<AskPrepRefusal | { refusal: null; job: AskJob }> {
+  const {
+    book: { found, text, textBook },
+    input,
+    pageIndex,
+    heard,
+    ip,
+    detail,
+  } = prep
+  const model = await getAiModel(db, userId)
+  const provider = providerOf(model)
+  const refused = (refusal: Exclude<AskPrepRefusal['refusal'], 'limit'>) => ({ refusal, provider })
+
+  const prereqs = await resolvePrerequisites(db, userId, prep)
+  if (!prereqs.ok) return refused(prereqs.refusal)
+  const { prompt, writtenAt, studyPage, scope } = prereqs.value
+
+  const target = await resolveTarget(db, userId, model)
+  if (!target) return refused('no_key')
+
+  const highlights =
+    input.highlights && textBook ? await readerHighlights(db, userId, textBook, text, pageIndex, input.wholeBook) : []
+  const studyKind = studyKindOf(input.action, input.mixed, scope)
+  const built = buildAskRequest(target, prep, prereqs.value, highlights, studyKind)
+  if (!built) return refused('too_long')
 
   const action = prompt ? 'prompt' : input.action
   const taken = await take(db, userId, 'ask', {
@@ -364,17 +440,8 @@ export async function prepareAsk(
       userId,
       settle: taken.settle,
       action,
-      study: scope &&
-        studyKind && {
-          scope,
-          kind: studyKind,
-          sourceOf: (index: number | null) => {
-            const at = index ?? studyPage
-            return { position: positionAt(text, at), label: text.pages[at]?.label ?? '' }
-          },
-          readJson: (value: unknown) => readStudyJson(value, studyKind, text, scope, studyPage),
-        },
-      request: ask,
+      study: buildStudyJob(studyKind, scope, text, studyPage),
+      request: built.request,
       context: built.context,
       ...(writtenAt && {
         keep: async (answered: KeptAnswer) => {

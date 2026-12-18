@@ -28,8 +28,16 @@ import {
 } from './ai.ts'
 import { linkOf } from './page.ts'
 import { pageImage } from './page-image.ts'
-import { dropOwnText, pageTexts, pageTextView, saveOwnText, savePageText, storedPage } from './page-texts.ts'
-import { getNote } from './store.ts'
+import {
+  dropOwnText,
+  pageTexts,
+  pageTextView,
+  type StoredPageText,
+  saveOwnText,
+  savePageText,
+  storedPage,
+} from './page-texts.ts'
+import { getNote, type NoteRow } from './store.ts'
 
 const noteAis = signedInEndpoints<NoteAiErrorCode, NoteAiRefusal>({ maxBytes: NOTE_AI_MAX_BYTES })
 const { fail } = noteAis
@@ -44,24 +52,30 @@ const isInked = (page: NotePage) => page.strokes.length > 0
 /** How a failed call is answered: too_long as the request being too large, anything else as the model failing. */
 const failed = (error: NoteAiError) => fail(error === 'too_long' ? 413 : 502, error)
 
-interface Use {
+interface NoteAiContext {
   db: Pool
   userId: number
   noteId: string
-  action: 'read' | 'summary' | 'cards' | 'ask'
   request: Request
+  callOptions: NoteAiOptions
+}
+
+interface ReadyPage {
+  number: number
+  text: string
 }
 
 /**
  * Makes one call with the model that answers the reader, on their key, or their endpoint with its key if one is saved:
  * it takes a unit of the reader's note AI quota first, recorded as `note.ai_used`, and settles it with the call's
- * tokens or its error. Answers the call's result, a 409 when the reader has neither a key nor an endpoint, or a 429
- * past the limit.
+ * tokens or its error. Answers the call's result, a 409 when the reader has neither a key nor an endpoint, a 429 past
+ * the limit, or a 413/502 response when the call fails.
  */
-async function use<R extends NoteAiResult<object>>(
-  { db, userId, noteId, action, request }: Use,
-  call: (target: NoteAiTarget, apiKey: string | null) => Promise<R>,
-): Promise<R | Response> {
+async function use<T extends object>(
+  { db, userId, noteId, request }: NoteAiContext,
+  action: 'read' | 'summary' | 'cards' | 'ask',
+  call: (target: NoteAiTarget, apiKey: string | null) => Promise<NoteAiResult<T>>,
+): Promise<(T & { model: string }) | Response> {
   const target = await readerAiTarget(db, userId)
   if (!target) return fail(409, 'no_key')
   const taken = await take(db, userId, 'note-ai', {
@@ -71,7 +85,11 @@ async function use<R extends NoteAiResult<object>>(
   if (!taken.ok) return fail(429, 'rate', { retryAt: taken.retryAt.toISOString() })
   const result = await withTargetKey(db, userId, target, (apiKey) => call(target, apiKey))
   const spent = { inputTokens: result.inputTokens, outputTokens: result.outputTokens }
-  await taken.settle('error' in result ? { error: result.error, ...spent } : spent)
+  if ('error' in result) {
+    await taken.settle({ error: result.error, ...spent })
+    return failed(result.error)
+  }
+  await taken.settle(spent)
   return result
 }
 
@@ -102,6 +120,99 @@ async function changeOwnText(
   return { status: 200, answer: { action: 'correct', text: saved && pageTextView(saved) } }
 }
 
+/** Reads one inked page's handwriting, or answers the stored text when the page hasn't changed since. */
+async function readNotePage(
+  context: NoteAiContext,
+  texts: readonly StoredPageText[],
+  pageId: string,
+): Promise<Answered<NoteAiAnswer> | Response> {
+  const { db, userId, noteId, callOptions } = context
+  const page = await storedPage(db, userId, noteId, pageId)
+  if (!page) return fail(404, 'not_found')
+  if (!isInked(page.page)) return fail(400, 'empty')
+  const known = texts.find((text) => text.pageId === pageId)
+  if (known?.current) return { status: 200, answer: { action: 'read', text: pageTextView(known) } }
+  /** The page is drawn only once the quota is taken, so the limit bounds the server's own work too. */
+  const result = await use(context, 'read', (target, apiKey) =>
+    readPage(target, pageImage(page.page), known?.own?.text ?? null, apiKey, callOptions),
+  )
+  if (result instanceof Response) return result
+  /** The md5 read with the page: if the page changed during the call, the text is stored as out of date. */
+  const saved = await savePageText(db, userId, noteId, pageId, {
+    text: result.text,
+    model: result.model,
+    pageMd5: page.md5,
+  })
+  const stored = (await pageTexts(db, userId, noteId)).find((text) => text.pageId === pageId)
+  if (saved === 'missing' || !stored) return fail(404, 'not_found')
+  return { status: 200, answer: { action: 'read', text: pageTextView(stored) } }
+}
+
+/**
+ * Every inked page's current text, in page order, or a refusal when the note has no ink or any inked page has no
+ * current text yet.
+ */
+function readyInkedPages(note: NoteRow, texts: readonly StoredPageText[]): ReadyPage[] | Response {
+  const inked = note.pages
+    .map(({ id, page }, index) => ({ id, page, number: index + 1 }))
+    .filter((entry) => isInked(entry.page))
+  if (inked.length === 0) return fail(400, 'empty')
+  const current = new Map(texts.filter((text) => text.current).map((text) => [text.pageId, text.text]))
+  const unread = inked.filter((entry) => !current.has(entry.id)).map((entry) => entry.id)
+  if (unread.length) return fail(409, 'unread', { pageIds: unread })
+  return inked.map((entry) => ({ number: entry.number, text: current.get(entry.id) as string }))
+}
+
+async function summaryForNote(
+  context: NoteAiContext,
+  pagesText: readonly string[],
+): Promise<Answered<NoteAiAnswer> | Response> {
+  const result = await use(context, 'summary', (target, apiKey) =>
+    summariseNote(target, pagesText, apiKey, context.callOptions),
+  )
+  if (result instanceof Response) return result
+  return { status: 200, answer: { action: 'summary', summary: result.summary, model: result.model } }
+}
+
+async function askAboutNote(
+  context: NoteAiContext,
+  pages: readonly ReadyPage[],
+  input: Extract<NoteAiBody, { action: 'ask' }>,
+): Promise<Answered<NoteAiAnswer> | Response> {
+  const result = await use(context, 'ask', (target, apiKey) =>
+    askNote(target, pages, input.turns, input.question, apiKey, context.callOptions),
+  )
+  if (result instanceof Response) return result
+  return {
+    status: 200,
+    answer: { action: 'ask', answer: result.answer, pages: result.pages, model: result.model },
+  }
+}
+
+async function cardsForNote(
+  context: NoteAiContext,
+  note: NoteRow,
+  pagesText: readonly string[],
+): Promise<Answered<NoteAiAnswer> | Response> {
+  const link = await linkOf(context.db, context.userId, note)
+  const place = link?.place
+  if (!link || !place) return fail(409, 'no_book')
+  const result = await use(context, 'cards', (target, apiKey) =>
+    noteCards(target, pagesText, link.book.title, apiKey, context.callOptions),
+  )
+  if (result instanceof Response) return result
+  return {
+    status: 200,
+    answer: {
+      action: 'cards',
+      cards: result.cards,
+      book: link.book,
+      position: fromStored(place.chapter, place.page),
+      model: result.model,
+    },
+  }
+}
+
 /**
  * The AI endpoint for one of the reader's notes. `correct` and `drop-own` change the reader's own text of a page, with
  * no call to a model. `read` reads one inked page's handwriting with the reader's model and
@@ -119,89 +230,27 @@ export const handleNoteAi = (request: Request, id: string, options: NoteAiHandle
       if (input.action === 'correct' || input.action === 'drop-own') return changeOwnText(db, userId, id, input)
       const note = await getNote(db, userId, id)
       if (!note) return fail(404, 'not_found')
-      const callOptions: NoteAiOptions = { fetch: options.fetch, signal: request.signal }
+      const context: NoteAiContext = {
+        db,
+        userId,
+        noteId: id,
+        request,
+        callOptions: { fetch: options.fetch, signal: request.signal },
+      }
       const texts = await pageTexts(db, userId, id)
-
-      if (input.action === 'read') {
-        const page = await storedPage(db, userId, id, input.pageId)
-        if (!page) return fail(404, 'not_found')
-        if (!isInked(page.page)) return fail(400, 'empty')
-        const known = texts.find((text) => text.pageId === input.pageId)
-        if (known?.current)
-          return { status: 200, answer: { action: 'read', text: pageTextView(known) } satisfies NoteAiAnswer }
-        /** The page is drawn only once the quota is taken, so the limit bounds the server's own work too. */
-        const result = await use({ db, userId, noteId: id, action: 'read', request }, (target, apiKey) =>
-          readPage(target, pageImage(page.page), known?.own?.text ?? null, apiKey, callOptions),
+      if (input.action === 'read') return readNotePage(context, texts, input.pageId)
+      const pages = readyInkedPages(note, texts)
+      if (pages instanceof Response) return pages
+      if (input.action === 'summary')
+        return summaryForNote(
+          context,
+          pages.map((page) => page.text),
         )
-        if (result instanceof Response) return result
-        if ('error' in result) return failed(result.error)
-        /** The md5 read with the page: if the page changed during the call, the text is stored as out of date. */
-        const saved = await savePageText(db, userId, id, input.pageId, {
-          text: result.text,
-          model: result.model,
-          pageMd5: page.md5,
-        })
-        const stored = (await pageTexts(db, userId, id)).find((text) => text.pageId === input.pageId)
-        if (saved === 'missing' || !stored) return fail(404, 'not_found')
-        return { status: 200, answer: { action: 'read', text: pageTextView(stored) } satisfies NoteAiAnswer }
-      }
-
-      const inked = note.pages
-        .map(({ id, page }, index) => ({ id, page, number: index + 1 }))
-        .filter((entry) => isInked(entry.page))
-      if (inked.length === 0) return fail(400, 'empty')
-      const current = new Map(texts.filter((text) => text.current).map((text) => [text.pageId, text.text]))
-      const unread = inked.filter((entry) => !current.has(entry.id)).map((entry) => entry.id)
-      if (unread.length) return fail(409, 'unread', { pageIds: unread })
-      const pagesText = inked.map((entry) => current.get(entry.id) as string)
-
-      if (input.action === 'summary') {
-        const result = await use({ db, userId, noteId: id, action: 'summary', request }, (target, apiKey) =>
-          summariseNote(target, pagesText, apiKey, callOptions),
-        )
-        if (result instanceof Response) return result
-        if ('error' in result) return failed(result.error)
-        return {
-          status: 200,
-          answer: { action: 'summary', summary: result.summary, model: result.model } satisfies NoteAiAnswer,
-        }
-      }
-
-      if (input.action === 'ask') {
-        const pages = inked.map(({ number }, i) => ({ number, text: pagesText[i] as string }))
-        const result = await use({ db, userId, noteId: id, action: 'ask', request }, (target, apiKey) =>
-          askNote(target, pages, input.turns, input.question, apiKey, callOptions),
-        )
-        if (result instanceof Response) return result
-        if ('error' in result) return failed(result.error)
-        return {
-          status: 200,
-          answer: {
-            action: 'ask',
-            answer: result.answer,
-            pages: result.pages,
-            model: result.model,
-          } satisfies NoteAiAnswer,
-        }
-      }
-
-      const link = await linkOf(db, userId, note)
-      const place = link?.place
-      if (!link || !place) return fail(409, 'no_book')
-      const result = await use({ db, userId, noteId: id, action: 'cards', request }, (target, apiKey) =>
-        noteCards(target, pagesText, link.book.title, apiKey, callOptions),
+      if (input.action === 'ask') return askAboutNote(context, pages, input)
+      return cardsForNote(
+        context,
+        note,
+        pages.map((page) => page.text),
       )
-      if (result instanceof Response) return result
-      if ('error' in result) return failed(result.error)
-      return {
-        status: 200,
-        answer: {
-          action: 'cards',
-          cards: result.cards,
-          book: link.book,
-          position: fromStored(place.chapter, place.page),
-          model: result.model,
-        } satisfies NoteAiAnswer,
-      }
     },
   )

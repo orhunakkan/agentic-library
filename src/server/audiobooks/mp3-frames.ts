@@ -53,10 +53,15 @@ function frameAt(bytes: Uint8Array, at: number): Frame | null {
 const textAt = (bytes: Uint8Array, at: number, length: number) =>
   String.fromCharCode(...bytes.subarray(at, at + length))
 
+/** Side-information length in bytes between the 4-byte frame header and a Xing/Info tag: MPEG-1 vs MPEG-2/2.5. */
+function sideInfoBytes(mpeg1: boolean, mono: boolean): number {
+  if (mpeg1) return mono ? 17 : 32
+  return mono ? 9 : 17
+}
+
 /** Whether the frame at `at` holds an encoder's notes on the file, where its sound would be, rather than sound. */
 function isNotes(bytes: Uint8Array, at: number, { mpeg1, mono }: Frame): boolean {
-  const side = mpeg1 ? (mono ? 17 : 32) : mono ? 9 : 17
-  const name = textAt(bytes, at + 4 + side, 4)
+  const name = textAt(bytes, at + 4 + sideInfoBytes(mpeg1, mono), 4)
   return name === 'Xing' || name === 'Info' || textAt(bytes, at + 36, 4) === 'VBRI'
 }
 

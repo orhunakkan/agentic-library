@@ -1,16 +1,10 @@
 import '@tanstack/react-start/server-only'
-import { KB, MB } from '../../shared/import/limits.ts'
 import { getConfig } from '../config.ts'
-import { getDb } from '../db.ts'
-import { answerCache, type Fetched, fetchCapped, folioUserAgent, type SiteOptions } from '../outbound.ts'
-import { waitTurn } from '../outbound-turns.ts'
+import { answerCache, type Fetched, folioUserAgent, type SiteOptions } from '../outbound.ts'
+import { fetchCachedJson, fetchSpaced, OUTBOUND_MAX_IMAGE_BYTES, type SpacedSite } from '../outbound-turns.ts'
 import type { LookupQuery } from './input.ts'
 import { MAX_MATCHES, type OpenLibraryMatch, parseSearch, parseWork } from './open-library-parse.ts'
 
-const TIMEOUT_MS = 8000
-const MAX_JSON_BYTES = 256 * KB
-const MAX_IMAGE_BYTES = 1 * MB
-const MAX_REDIRECTS = 2
 const MAX_WAIT_MS = 5000
 const CACHE_MS = 60 * 60_000
 const CACHE_MAX = 200
@@ -42,37 +36,12 @@ function allowedRedirect(target: URL): boolean {
   return target.protocol === 'https:' && (target.hostname === 'archive.org' || target.hostname.endsWith('.archive.org'))
 }
 
-async function request(url: string, accept: string, max: number, options: SiteOptions): Promise<Fetched<Uint8Array>> {
-  if (options.signal?.aborted) return { ok: false, problem: 'unavailable' }
-  /** A turn shared by every app process, so Open Library sees at most one request a spacing from Folio. */
-  if (!(await waitTurn(getDb(), 'open-library', { spacingMs: spacing(), maxWaitMs: MAX_WAIT_MS })))
-    return { ok: false, problem: 'busy' }
-  const answer = await fetchCapped(url, {
-    accept,
-    maxBytes: max,
-    timeoutMs: TIMEOUT_MS,
-    redirects: MAX_REDIRECTS,
-    allowRedirect: allowedRedirect,
-    userAgent: folioUserAgent(getConfig().openLibraryContact),
-    log: { label: 'open library', path: (at) => at.pathname },
-    fetch: options.fetch,
-    signal: options.signal,
-  })
-  return answer.ok ? { ok: true, value: answer.body } : answer
-}
-
-async function getJson(url: string, options: SiteOptions): Promise<Fetched<unknown>> {
-  const hit = cache.get(url)
-  if (hit) return { ok: true, value: hit.value }
-  const body = await request(url, 'application/json', MAX_JSON_BYTES, options)
-  if (!body.ok) return body
-  try {
-    const value: unknown = JSON.parse(Buffer.from(body.value).toString('utf8'))
-    cache.set(url, value)
-    return { ok: true, value }
-  } catch {
-    return { ok: false, problem: 'unavailable' }
-  }
+const SITE: SpacedSite = {
+  service: 'open-library',
+  spacing: () => ({ spacingMs: spacing(), maxWaitMs: MAX_WAIT_MS }),
+  allowRedirect: allowedRedirect,
+  userAgent: () => folioUserAgent(getConfig().openLibraryContact),
+  log: { label: 'open library', path: (at) => at.pathname },
 }
 
 export async function search(query: LookupQuery, options: SiteOptions = {}): Promise<Fetched<OpenLibraryMatch[]>> {
@@ -84,20 +53,20 @@ export async function search(query: LookupQuery, options: SiteOptions = {}): Pro
   }
   params.set('fields', SEARCH_FIELDS)
   params.set('limit', String(MAX_MATCHES))
-  const answer = await getJson(`${getConfig().openLibraryBase}/search.json?${params}`, options)
+  const answer = await fetchCachedJson(SITE, cache, `${getConfig().openLibraryBase}/search.json?${params}`, options)
   return answer.ok ? { ok: true, value: parseSearch(answer.value) } : answer
 }
 
 export async function work(id: string, options: SiteOptions = {}): Promise<Fetched<{ description: string | null }>> {
-  const answer = await getJson(`${getConfig().openLibraryBase}/works/${id}.json`, options)
+  const answer = await fetchCachedJson(SITE, cache, `${getConfig().openLibraryBase}/works/${id}.json`, options)
   return answer.ok ? { ok: true, value: parseWork(answer.value) } : answer
 }
 
 export function cover(coverId: number, options: SiteOptions = {}): Promise<Fetched<Uint8Array>> {
-  return request(
+  return fetchSpaced(
+    SITE,
     `${getConfig().openLibraryCoversBase}/b/id/${coverId}-L.jpg?default=false`,
-    'image/*',
-    MAX_IMAGE_BYTES,
+    { accept: 'image/*', maxBytes: OUTBOUND_MAX_IMAGE_BYTES },
     options,
   )
 }

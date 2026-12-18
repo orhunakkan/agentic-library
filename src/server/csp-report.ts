@@ -1,4 +1,5 @@
 import '@tanstack/react-start/server-only'
+import { isObject } from '../shared/lib/json-shape.ts'
 import { requestIp } from './auth.ts'
 import { readCapped } from './json-body.ts'
 import { log } from './log.ts'
@@ -54,12 +55,9 @@ interface Violation {
   line: unknown
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
 /** The violations in a body of either shape; anything else in it is ignored. */
 function violationsIn(body: unknown): Violation[] {
-  if (isRecord(body) && isRecord(body['csp-report'])) {
+  if (isObject(body) && isObject(body['csp-report'])) {
     const old = body['csp-report']
     return [
       {
@@ -74,7 +72,7 @@ function violationsIn(body: unknown): Violation[] {
   }
   if (!Array.isArray(body)) return []
   return body.flatMap((entry) =>
-    isRecord(entry) && entry.type === 'csp-violation' && isRecord(entry.body)
+    isObject(entry) && entry.type === 'csp-violation' && isObject(entry.body)
       ? [
           {
             disposition: entry.body.disposition,
@@ -94,8 +92,8 @@ function clean(value: unknown, pathOnly = false): string | undefined {
   if (typeof value !== 'string' && typeof value !== 'number') return undefined
   const text = String(value)
   const url = URL.parse(text)
-  const shown =
-    url && /^https?:$/.test(url.protocol) ? (pathOnly ? url.pathname : `${url.origin}${url.pathname}`) : text
+  let shown = text
+  if (url && /^https?:$/.test(url.protocol)) shown = pathOnly ? url.pathname : `${url.origin}${url.pathname}`
   return shown.slice(0, FIELD_MAX).replace(/\s+/g, ' ')
 }
 

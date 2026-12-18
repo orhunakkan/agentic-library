@@ -8,8 +8,9 @@ import {
   SUMMARY_NOTE_MAX,
 } from '~/shared/book-journal/contract'
 import { dayIn } from '~/shared/reading-stats/days'
-import { labelRows, labelsFor, openBook } from '../books/book.ts'
-import { refFor } from '../books/ref.ts'
+import { type Book, type BookLabel, labelRows, labelsFor, openBook } from '../books/book.ts'
+import { type BookRef, refFor } from '../books/ref.ts'
+import type { Db } from '../db.ts'
 import { zoneOf } from '../reading-stats/read.ts'
 import { signedInRead } from '../signed-in.ts'
 import { countEntries, getBookNote, journalBooks, listEntries } from './store.ts'
@@ -51,11 +52,7 @@ export function journalPageState(request: Request, slug?: string, now = new Date
         listEntries(db, userId, ref),
         zoneOf(db, userId),
       ])
-      const label = opened
-        ? { title: opened.title, author: opened.author, removed: false, href: opened.href }
-        : note || entries.length
-          ? (await labelsFor(db, userId, [ref])).get(slug)
-          : undefined
+      const label = await bookLabelFor(db, userId, slug, ref, opened, Boolean(note || entries.length))
       if (!label) return { kind: 'not_found' }
       return {
         kind: 'book',
@@ -68,6 +65,20 @@ export function journalPageState(request: Request, slug?: string, now = new Date
     },
     { signedOut: { kind: 'signed_out' }, unavailable: { kind: 'unavailable' } },
   )
+}
+
+/** The book's heading on its journal page: from the opened book, or looked up only when a journal exists. */
+async function bookLabelFor(
+  db: Db,
+  userId: number,
+  slug: string,
+  ref: BookRef,
+  opened: Book | null,
+  hasJournal: boolean,
+): Promise<BookLabel | undefined> {
+  if (opened) return { title: opened.title, author: opened.author, removed: false, href: opened.href }
+  if (!hasJournal) return undefined
+  return (await labelsFor(db, userId, [ref])).get(slug)
 }
 
 /** The start of a note, at most `SUMMARY_NOTE_MAX` characters, never splitting one. */

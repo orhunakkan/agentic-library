@@ -458,6 +458,134 @@ const notesPageColorOf = (stored: string | null) => (stored === 'light' || store
 
 const SETTINGS_KEYS = ['theme', 'font', 'leading', 'measure'] as const
 
+type BookRefFn = (key: BookKey) => ExportBook
+
+function exportAccount(account: AccountRows['account']) {
+  return {
+    username: account.username,
+    role: account.role,
+    createdAt: iso(account.createdAt),
+    passwordChangedAt: iso(account.passwordChangedAt),
+    aiModel: resolveAiChoice(account.aiModel),
+    speechModel: resolveSpeechModel(account.speechModel),
+    notesPageColor: notesPageColorOf(account.notesPageColor),
+    email: account.email,
+    emailVerifiedAt: isoOrNull(account.emailVerifiedAt),
+    emailBouncedAt: isoOrNull(account.emailBouncedAt),
+    timeZone: account.timeZone,
+    locale: account.locale,
+    saveWords: account.saveWords,
+    keepAskHistory: account.keepAskHistory,
+    summariseArticles: account.summariseArticles,
+    fileArticles: account.fileArticles,
+    lookUpTitles: account.lookUpTitles,
+    dailyReviewSize: account.dailyReviewSize ?? DEFAULT_DAILY_SIZE,
+  }
+}
+
+function exportPrivateBook(privateBook: AccountRows['privateBooks'][number]) {
+  return {
+    slug: privateBookSlug(privateBook.id),
+    title: privateBook.title,
+    author: privateBook.author,
+    language: privateBook.language,
+    status: privateBook.status,
+    chapters: privateBook.chapters,
+    description: privateBook.description,
+    isbn: privateBook.isbn,
+    publisher: privateBook.publisher,
+    publishedYear: privateBook.publishedYear,
+    series: privateBook.series,
+    seriesNumber: privateBook.seriesNumber,
+    pageProgression: privateBook.pageProgression,
+    textDirection: privateBook.textDirection,
+    vertical: privateBook.vertical,
+    openLibraryWork: privateBook.openLibraryWork,
+    cover: privateBook.cover && {
+      source: privateBook.cover.source,
+      width: privateBook.cover.width,
+      height: privateBook.cover.height,
+    },
+    imageCount: privateBook.imageCount,
+    articleUrl: privateBook.articleUrl,
+    articleWords: privateBook.articleWords,
+    archivedAt: isoOrNull(privateBook.archivedAt),
+    summary: privateBook.summary,
+    summaryModel: privateBook.summaryModel,
+    suggestedShelves: privateBook.suggestedShelves,
+    audio: privateBook.audio && {
+      narrator: privateBook.audio.narrator,
+      lengthMs: privateBook.audio.lengthMs,
+      size: privateBook.audio.bytes,
+      files: privateBook.audio.files,
+      chapters: privateBook.audio.chapters.map((c) => ({ title: c.title, durationMs: c.durationMs })),
+      pairedWith: privateBook.audio.ebookId === null ? null : privateBookSlug(privateBook.audio.ebookId),
+    },
+    createdAt: iso(privateBook.createdAt),
+    readyAt: isoOrNull(privateBook.readyAt),
+  }
+}
+
+function exportHighlight(highlight: AccountRows['highlights'][number], book: BookRefFn) {
+  return {
+    book: book(highlight),
+    chapter: highlight.chapter,
+    page: highlight.page,
+    text: highlight.text,
+    color: highlight.color,
+    style: highlight.style,
+    note: highlight.note,
+    tags: highlight.tags,
+    createdAt: iso(highlight.createdAt),
+    updatedAt: iso(highlight.updatedAt),
+    review: highlight.review
+      ? {
+          dueAt: iso(highlight.review.dueAt),
+          reviewedAt: iso(highlight.review.reviewedAt),
+          retired: highlight.review.retiredAt !== null,
+        }
+      : null,
+  }
+}
+
+function exportNote(note: AccountRows['notes'][number], book: BookRefFn) {
+  return {
+    title: note.title,
+    createdAt: iso(note.createdAt),
+    updatedAt: iso(note.updatedAt),
+    pages: note.pages,
+    pageTexts: note.pageTexts.map(
+      (read) => read && { ...read, readAt: iso(read.readAt), ownAt: read.ownAt && iso(read.ownAt) },
+    ),
+    link: note.link && {
+      book: book(note.link),
+      kind: note.link.kind,
+      chapter: note.link.chapter,
+      page: note.link.page,
+      passage: note.link.passage,
+      highlight: note.link.highlightId,
+      inText: note.link.inText,
+    },
+  }
+}
+
+function exportFeed(feed: AccountRows['feeds'][number]) {
+  return {
+    url: feed.url,
+    siteUrl: feed.siteUrl,
+    title: feed.title,
+    followedAt: iso(feed.followedAt),
+    checkedAt: isoOrNull(feed.checkedAt),
+    items: feed.items.map((item) => ({
+      title: item.title,
+      url: item.url,
+      state: item.state,
+      publishedAt: isoOrNull(item.publishedAt),
+      foundAt: iso(item.foundAt),
+    })),
+  }
+}
+
 export function toAccountExport(
   rows: AccountRows,
   { now, origin, titles }: { now: Date; origin: string; titles: ReadonlyMap<string, string> },
@@ -474,26 +602,7 @@ export function toAccountExport(
     version: EXPORT_VERSION,
     exportedAt: iso(now),
     site: origin,
-    account: {
-      username: rows.account.username,
-      role: rows.account.role,
-      createdAt: iso(rows.account.createdAt),
-      passwordChangedAt: iso(rows.account.passwordChangedAt),
-      aiModel: resolveAiChoice(rows.account.aiModel),
-      speechModel: resolveSpeechModel(rows.account.speechModel),
-      notesPageColor: notesPageColorOf(rows.account.notesPageColor),
-      email: rows.account.email,
-      emailVerifiedAt: isoOrNull(rows.account.emailVerifiedAt),
-      emailBouncedAt: isoOrNull(rows.account.emailBouncedAt),
-      timeZone: rows.account.timeZone,
-      locale: rows.account.locale,
-      saveWords: rows.account.saveWords,
-      keepAskHistory: rows.account.keepAskHistory,
-      summariseArticles: rows.account.summariseArticles,
-      fileArticles: rows.account.fileArticles,
-      lookUpTitles: rows.account.lookUpTitles,
-      dailyReviewSize: rows.account.dailyReviewSize ?? DEFAULT_DAILY_SIZE,
-    },
+    account: exportAccount(rows.account),
     sessions: rows.sessions.map((session) => ({
       device: describeDevice(session.userAgent),
       ip: session.ip,
@@ -576,65 +685,8 @@ export function toAccountExport(
       updatedAt: iso(highlight.updatedAt),
     })),
     readerSettings: settings ? Object.fromEntries(SETTINGS_KEYS.map((key) => [key, settings[key] ?? null])) : null,
-    privateBooks: rows.privateBooks.map((privateBook) => ({
-      slug: privateBookSlug(privateBook.id),
-      title: privateBook.title,
-      author: privateBook.author,
-      language: privateBook.language,
-      status: privateBook.status,
-      chapters: privateBook.chapters,
-      description: privateBook.description,
-      isbn: privateBook.isbn,
-      publisher: privateBook.publisher,
-      publishedYear: privateBook.publishedYear,
-      series: privateBook.series,
-      seriesNumber: privateBook.seriesNumber,
-      pageProgression: privateBook.pageProgression,
-      textDirection: privateBook.textDirection,
-      vertical: privateBook.vertical,
-      openLibraryWork: privateBook.openLibraryWork,
-      cover: privateBook.cover && {
-        source: privateBook.cover.source,
-        width: privateBook.cover.width,
-        height: privateBook.cover.height,
-      },
-      imageCount: privateBook.imageCount,
-      articleUrl: privateBook.articleUrl,
-      articleWords: privateBook.articleWords,
-      archivedAt: isoOrNull(privateBook.archivedAt),
-      summary: privateBook.summary,
-      summaryModel: privateBook.summaryModel,
-      suggestedShelves: privateBook.suggestedShelves,
-      audio: privateBook.audio && {
-        narrator: privateBook.audio.narrator,
-        lengthMs: privateBook.audio.lengthMs,
-        size: privateBook.audio.bytes,
-        files: privateBook.audio.files,
-        chapters: privateBook.audio.chapters.map((c) => ({ title: c.title, durationMs: c.durationMs })),
-        pairedWith: privateBook.audio.ebookId === null ? null : privateBookSlug(privateBook.audio.ebookId),
-      },
-      createdAt: iso(privateBook.createdAt),
-      readyAt: isoOrNull(privateBook.readyAt),
-    })),
-    highlights: rows.highlights.map((highlight) => ({
-      book: book(highlight),
-      chapter: highlight.chapter,
-      page: highlight.page,
-      text: highlight.text,
-      color: highlight.color,
-      style: highlight.style,
-      note: highlight.note,
-      tags: highlight.tags,
-      createdAt: iso(highlight.createdAt),
-      updatedAt: iso(highlight.updatedAt),
-      review: highlight.review
-        ? {
-            dueAt: iso(highlight.review.dueAt),
-            reviewedAt: iso(highlight.review.reviewedAt),
-            retired: highlight.review.retiredAt !== null,
-          }
-        : null,
-    })),
+    privateBooks: rows.privateBooks.map(exportPrivateBook),
+    highlights: rows.highlights.map((highlight) => exportHighlight(highlight, book)),
     bookmarks: rows.bookmarks.map((bookmark) => ({
       book: book(bookmark),
       chapter: bookmark.chapter,
@@ -722,11 +774,11 @@ export function toAccountExport(
       linkedAt: iso(file.linkedAt),
       koreaderPlace: file.koreaderPlace && { ...file.koreaderPlace, at: iso(file.koreaderPlace.at) },
     })),
-    shelves: rows.shelves.map((s) => ({
-      name: s.name,
-      createdAt: iso(s.createdAt),
-      rules: s.rules,
-      books: s.books.map((b) => ({ book: book(b), addedAt: iso(b.addedAt), filedByModel: b.filedByModel })),
+    shelves: rows.shelves.map((shelf) => ({
+      name: shelf.name,
+      createdAt: iso(shelf.createdAt),
+      rules: shelf.rules,
+      books: shelf.books.map((b) => ({ book: book(b), addedAt: iso(b.addedAt), filedByModel: b.filedByModel })),
     })),
     removedBooks: rows.removedBooks.map((r) => ({ book: book(r), removedAt: iso(r.removedAt) })),
     ratings: rows.ratings.map((r) => ({ book: book(r), stars: r.stars, ratedAt: iso(r.ratedAt) })),
@@ -781,24 +833,7 @@ export function toAccountExport(
       createdAt: iso(askPrompt.createdAt),
       updatedAt: iso(askPrompt.updatedAt),
     })),
-    notes: rows.notes.map((note) => ({
-      title: note.title,
-      createdAt: iso(note.createdAt),
-      updatedAt: iso(note.updatedAt),
-      pages: note.pages,
-      pageTexts: note.pageTexts.map(
-        (read) => read && { ...read, readAt: iso(read.readAt), ownAt: read.ownAt && iso(read.ownAt) },
-      ),
-      link: note.link && {
-        book: book(note.link),
-        kind: note.link.kind,
-        chapter: note.link.chapter,
-        page: note.link.page,
-        passage: note.link.passage,
-        highlight: note.link.highlightId,
-        inText: note.link.inText,
-      },
-    })),
+    notes: rows.notes.map((note) => exportNote(note, book)),
     organiseSuggestions: rows.organiseSuggestions.map((item) => ({
       book: book(item),
       passage: item.passage,
@@ -806,11 +841,11 @@ export function toAccountExport(
       state: item.state,
       createdAt: iso(item.createdAt),
     })),
-    speechUsage: rows.speechUsage.map((u) => ({
-      minute: iso(u.minute),
-      characters: u.characters,
-      otherCharacters: u.otherCharacters,
-      requests: u.requests,
+    speechUsage: rows.speechUsage.map((usage) => ({
+      minute: iso(usage.minute),
+      characters: usage.characters,
+      otherCharacters: usage.otherCharacters,
+      requests: usage.requests,
     })),
     speechReplacements: rows.speechReplacements.map((replacement) => ({
       phrase: replacement.phrase,
@@ -824,10 +859,10 @@ export function toAccountExport(
       createdAt,
       lastSuccessAt,
     })),
-    readingTime: rows.readingTime.map((t) => ({
-      day: t.day,
-      readingSeconds: t.readingSeconds,
-      listeningSeconds: t.listeningSeconds,
+    readingTime: rows.readingTime.map((day) => ({
+      day: day.day,
+      readingSeconds: day.readingSeconds,
+      listeningSeconds: day.listeningSeconds,
     })),
     readingSessions: rows.readingSessions.map((session) => ({
       id: session.id,
@@ -840,11 +875,11 @@ export function toAccountExport(
       wordSeconds: session.wordSeconds,
     })),
     finishedBooks: rows.finishedBooks.map((f) => ({ book: book(f), finishedAt: iso(f.finishedAt) })),
-    readingStatus: rows.readingStatus.map((r) => ({
-      book: book(r),
-      status: r.status,
-      stopped: r.stopped,
-      changedAt: iso(r.changedAt),
+    readingStatus: rows.readingStatus.map((status) => ({
+      book: book(status),
+      status: status.status,
+      stopped: status.stopped,
+      changedAt: iso(status.changedAt),
     })),
     readingGoals: rows.readingGoals.map((g) => ({ fromDay: g.fromDay, minutes: g.minutes, setAt: iso(g.setAt) })),
     readingYearGoals: rows.readingYearGoals.map((goal) => ({
@@ -871,20 +906,7 @@ export function toAccountExport(
       size: item.size,
       receivedAt: iso(item.receivedAt),
     })),
-    feeds: rows.feeds.map((feed) => ({
-      url: feed.url,
-      siteUrl: feed.siteUrl,
-      title: feed.title,
-      followedAt: iso(feed.followedAt),
-      checkedAt: isoOrNull(feed.checkedAt),
-      items: feed.items.map((item) => ({
-        title: item.title,
-        url: item.url,
-        state: item.state,
-        publishedAt: isoOrNull(item.publishedAt),
-        foundAt: iso(item.foundAt),
-      })),
-    })),
+    feeds: rows.feeds.map(exportFeed),
     activity: [...rows.activity]
       .sort((a, b) => b.at.getTime() - a.at.getTime())
       .map((e) => ({ event: e.event, at: iso(e.at), ip: e.ip, detail: e.detail })),

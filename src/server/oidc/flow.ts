@@ -273,11 +273,7 @@ async function signInBack({ db, request, ip, taken, clear, finish }: Trip, oidc:
    * sign-on again only once it links from the account page, with its password.
    */
   if (identity.via === 'email' && isPrivileged(identity.role)) {
-    await recordEvent(db, 'identity.link_refused', {
-      userId: identity.userId,
-      ip,
-      detail: { issuer, email: claims.email, reason: 'role' },
-    })
+    await recordLinkRefused(db, identity.userId, issuer, claims.email, ip)
     return refuse('privileged', 'sso-unlinked', identity)
   }
   if (identity.disabled) return refuse('disabled', 'sso-failed', identity)
@@ -310,6 +306,52 @@ async function followGroups(db: Pool, owner: IdentityOwner, role: Role | null, i
 /** Tries to make a new account's username unique this many times before giving up, if others keep taking it. */
 const USERNAME_TRIES = 3
 
+/** Records that an email-based link was refused because the account holds a privileged role. */
+const recordLinkRefused = (
+  db: Pool,
+  userId: number,
+  issuer: string,
+  email: string | null,
+  ip: string | null,
+): Promise<void> =>
+  recordEvent(db, 'identity.link_refused', {
+    userId,
+    ip,
+    detail: { issuer, email, reason: 'role' },
+  })
+
+/**
+ * Tries to link a verified email to the one matching account. Refuses privileged accounts (recording the refusal) so
+ * `firstSignIn` never falls through to creating a second account for their address.
+ */
+async function tryLinkByEmail(
+  db: Pool,
+  verifiedEmail: string,
+  { issuer, claims }: { issuer: string; claims: OidcClaims },
+  ip: string | null,
+): Promise<'linked' | 'refused' | null> {
+  const match = await accountForEmail(db, verifiedEmail, issuer)
+  if (!match) return null
+  if (isPrivileged(match.role)) {
+    await recordLinkRefused(db, match.userId, issuer, claims.email, ip)
+    return 'refused'
+  }
+  const linked = await linkIdentity(db, {
+    userId: match.userId,
+    issuer,
+    subject: claims.subject,
+    email: claims.email,
+    via: 'email',
+  })
+  if (linked !== 'linked') return null
+  await recordEvent(db, 'identity.linked', {
+    userId: match.userId,
+    ip,
+    detail: { issuer, email: claims.email, via: 'email' },
+  })
+  return 'linked'
+}
+
 /**
  * A first sign-in with an identity no account is linked to. With OIDC_LINK_BY_EMAIL, a verified email links the one
  * account it matches, unless that account may do more than a member: an admin or auditor links only from the account
@@ -320,37 +362,15 @@ const USERNAME_TRIES = 3
 async function firstSignIn(
   db: Pool,
   oidc: OidcConfig,
-  { issuer, claims }: { issuer: string; claims: OidcClaims },
+  exchanged: { issuer: string; claims: OidcClaims },
   ip: string | null,
 ): Promise<'linked' | 'created' | null> {
+  const { issuer, claims } = exchanged
   const verifiedEmail = claims.emailVerified ? parseEmail(claims.email) : null
   if (oidc.linkByEmail && verifiedEmail) {
-    const match = await accountForEmail(db, verifiedEmail, issuer)
-    if (match && isPrivileged(match.role)) {
-      await recordEvent(db, 'identity.link_refused', {
-        userId: match.userId,
-        ip,
-        detail: { issuer, email: claims.email, reason: 'role' },
-      })
-      return null
-    }
-    const linked =
-      match &&
-      (await linkIdentity(db, {
-        userId: match.userId,
-        issuer,
-        subject: claims.subject,
-        email: claims.email,
-        via: 'email',
-      }))
-    if (match && linked === 'linked') {
-      await recordEvent(db, 'identity.linked', {
-        userId: match.userId,
-        ip,
-        detail: { issuer, email: claims.email, via: 'email' },
-      })
-      return 'linked'
-    }
+    const linked = await tryLinkByEmail(db, verifiedEmail, exchanged, ip)
+    if (linked === 'refused') return null
+    if (linked === 'linked') return 'linked'
   }
   if (!oidc.newAccounts) return null
   for (let i = 0; i < USERNAME_TRIES; i++) {

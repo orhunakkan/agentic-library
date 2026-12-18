@@ -111,12 +111,19 @@ export interface ResetToken extends LiveToken {
   username: string
 }
 
+/**
+ * The validity predicates shared by `findLiveResetToken` and `resetPassword`, so loading the reset page and saving
+ * the new password agree on when a link (`t`) and its account (`u`) are still live.
+ */
+const liveResetCondition = (db: Db) => db`
+  t.purpose = 'reset' and t.used_at is null and t.expires_at > now()
+  and t.created_at > u.password_changed_at and lower(t.email) = lower(u.email)
+  and u.disabled_at is null and u.email_bounced_at is null`
+
 export async function findLiveResetToken(db: Db, tokenHash: Buffer): Promise<ResetToken | null> {
   const [row] = await db<{ id: string; user_id: string; email: string; username: string }[]>`
     select t.id, t.user_id, t.email, u.username from email_tokens t join users u on u.id = t.user_id
-    where t.token_hash = ${tokenHash} and t.purpose = 'reset' and t.used_at is null and t.expires_at > now()
-      and t.created_at > u.password_changed_at and lower(t.email) = lower(u.email)
-      and u.disabled_at is null and u.email_bounced_at is null`
+    where t.token_hash = ${tokenHash} and ${liveResetCondition(db)}`
   return row ? { id: Number(row.id), userId: Number(row.user_id), email: row.email, username: row.username } : null
 }
 
@@ -150,9 +157,7 @@ export function resetPassword(
   return pool.begin(async (tx) => {
     const [row] = await tx<{ username: string; email: string; locale: string | null; role: Role }[]>`
       select u.username, t.email, u.locale, u.role from users u join email_tokens t on t.user_id = u.id
-      where u.id = ${userId} and t.id = ${tokenId} and t.purpose = 'reset' and t.used_at is null
-        and t.expires_at > now() and t.created_at > u.password_changed_at and lower(t.email) = lower(u.email)
-        and u.disabled_at is null and u.email_bounced_at is null
+      where u.id = ${userId} and t.id = ${tokenId} and ${liveResetCondition(tx)}
       for update of u, t`
     if (!row) return 'invalid' as const
     await tx`update users set password_hash = ${passwordHash}, password_changed_at = now() where id = ${userId}`

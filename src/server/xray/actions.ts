@@ -11,8 +11,9 @@ import {
   xrayEndpoint,
 } from '~/shared/xray/contract'
 import { BUILD_CHAPTERS_PER_REQUEST, MENTIONS_MAX, PART_CHARS_MAX } from '~/shared/xray/limits'
+import { modelOf, withTargetKey } from '../ai-call.ts'
 import { getEndpoint } from '../ai-endpoint/store.ts'
-import { canUse, withApiKey, withOptionalKey } from '../api-keys.ts'
+import { canUse } from '../api-keys.ts'
 import { type AskTextBook, openAskBook } from '../ask/ask.ts'
 import type { BookText, ChapterText, PageText } from '../ask/book-text.ts'
 import { CHARS_PER_TOKEN, MAX_BOOK_TOKENS, pageIndexAt } from '../ask/context.ts'
@@ -51,7 +52,7 @@ const tokensOf = (chars: number) => Math.ceil(chars / CHARS_PER_TOKEN)
 /** What indexes the reader's books: their Ask model's provider's X-Ray model, or their endpoint, when they have one. */
 interface Indexer {
   provider: AiProvider
-  /** Null when the reader chose their own endpoint and has none saved. */
+  /** Null when the reader has no key for their provider, or chose their own endpoint and has none saved. */
   target: XrayTarget | null
   model: string
   modelName: string
@@ -65,7 +66,8 @@ async function indexer(db: Pool, userId: number): Promise<Indexer> {
     return { provider, target: endpoint && { provider, endpoint }, model, modelName: model }
   }
   const model = XRAY_MODEL[provider] as AiModelId
-  return { provider, target: { provider, model }, model, modelName: aiModelName(model) }
+  const target = (await canUse(db, userId, provider)) ? { provider, model } : null
+  return { provider, target, model, modelName: aiModelName(model) }
 }
 
 /** The reader's book and page, as each action reads them. */
@@ -123,7 +125,7 @@ async function stateOf(
     model: who.model,
     modelName: who.modelName,
   }
-  const canBuild = who.target !== null && (await canUse(db, userId, who.provider))
+  const canBuild = who.target !== null
   const { chapter, built, missing, entries, upToPage } = index
   const current = {
     tokens: tokensOf(chapterText(book.text, chapter, pageIndex).length),
@@ -160,6 +162,59 @@ interface Todo {
   toPage: number | null
 }
 
+type BuiltChapter = { row: ChapterRow } | { stopped: NonNullable<XrayState['stopped']> }
+
+/** Builds and stores one chapter under the reader's X-Ray quota, answering its row or why it stopped. */
+async function buildChapter(
+  job: BuildJob,
+  rows: readonly ChapterRow[],
+  { chapterIndex, toPage }: Todo,
+  apiKey: string | null,
+): Promise<BuiltChapter> {
+  const { place, target } = job
+  const { db, userId, book } = place
+  const { found, text } = book
+  const to = toPage ?? undefined
+  const taken = await take(db, userId, 'xray', {
+    ip: job.ip,
+    detail: { book: found.slug, chapter: chapterIndex, model: modelOf(target), ...(toPage === null ? {} : { toPage }) },
+  })
+  if (!taken.ok) return { stopped: { error: 'rate', retryAt: taken.retryAt.toISOString() } }
+  const chapter = text.chapters[chapterIndex] as ChapterText
+  const before = visibleIndex(text, chapter.firstPage, rows).shown
+  const result = await extractChapter(
+    {
+      target,
+      bookTitle: found.title,
+      chapterTitle: chapter.title,
+      chapterNumber: chapterIndex + 1,
+      knownNames: namesFor(target, knownNames(mergeChapters(before.map((row) => asChapter(text, row))))),
+      parts: chapterParts(text, chapterIndex, to, partChars(target)),
+      signal: job.signal,
+    },
+    apiKey,
+    { fetch: job.fetch },
+  )
+  if ('error' in result) {
+    await taken.settle({ error: result.error, inputTokens: result.inputTokens, outputTokens: result.outputTokens })
+    return { stopped: { error: result.error satisfies XrayBuildError, retryAt: null } }
+  }
+  const row: ChapterRow = {
+    chapterIndex,
+    toPage,
+    textHash: chapterHash(text, chapterIndex, to),
+    model: result.model,
+    entries: result.entries,
+  }
+  await saveChapter(db, userId, found.ref, {
+    ...row,
+    inputTokens: result.inputTokens,
+    outputTokens: result.outputTokens,
+  })
+  await taken.settle({ inputTokens: result.inputTokens, outputTokens: result.outputTokens })
+  return { row }
+}
+
 /**
  * Builds chapters in order, on one decrypted key, each with the names the chapters before it found. Each chapter
  * takes a unit of the reader's X-Ray quota first, recorded as `book.xray_built` and settled with its tokens or its
@@ -167,58 +222,16 @@ interface Todo {
  * didn't.
  */
 async function build(job: BuildJob, todo: readonly Todo[]): Promise<XrayState['stopped']> {
-  const { place, target } = job
-  const { db, userId, book } = place
-  const { found, text } = book
-  let rows = await chapterRows(db, userId, found.ref)
-  const model = target.provider === 'compatible' ? target.endpoint.model : target.model
-  const run = async (apiKey: string | null): Promise<XrayState['stopped']> => {
-    for (const { chapterIndex, toPage } of todo) {
-      const to = toPage ?? undefined
-      const taken = await take(db, userId, 'xray', {
-        ip: job.ip,
-        detail: { book: found.slug, chapter: chapterIndex, model, ...(toPage === null ? {} : { toPage }) },
-      })
-      if (!taken.ok) return { error: 'rate', retryAt: taken.retryAt.toISOString() }
-      const chapter = text.chapters[chapterIndex] as ChapterText
-      const before = visibleIndex(text, chapter.firstPage, rows).shown
-      const result = await extractChapter(
-        {
-          target,
-          bookTitle: found.title,
-          chapterTitle: chapter.title,
-          chapterNumber: chapterIndex + 1,
-          knownNames: namesFor(target, knownNames(mergeChapters(before.map((row) => asChapter(text, row))))),
-          parts: chapterParts(text, chapterIndex, to, partChars(target)),
-          signal: job.signal,
-        },
-        apiKey,
-        { fetch: job.fetch },
-      )
-      if ('error' in result) {
-        await taken.settle({ error: result.error, inputTokens: result.inputTokens, outputTokens: result.outputTokens })
-        return { error: result.error satisfies XrayBuildError, retryAt: null }
-      }
-      const row = {
-        chapterIndex,
-        toPage,
-        textHash: chapterHash(text, chapterIndex, to),
-        model: result.model,
-        entries: result.entries,
-      }
-      await saveChapter(db, userId, found.ref, {
-        ...row,
-        inputTokens: result.inputTokens,
-        outputTokens: result.outputTokens,
-      })
-      await taken.settle({ inputTokens: result.inputTokens, outputTokens: result.outputTokens })
-      rows = [...rows.filter((r) => r.chapterIndex !== chapterIndex), row]
+  const { db, userId, book } = job.place
+  let rows = await chapterRows(db, userId, book.found.ref)
+  return withTargetKey(db, userId, job.target, async (apiKey) => {
+    for (const item of todo) {
+      const built = await buildChapter(job, rows, item, apiKey)
+      if ('stopped' in built) return built.stopped
+      rows = [...rows.filter((row) => row.chapterIndex !== item.chapterIndex), built.row]
     }
     return null
-  }
-  return target.provider === 'compatible'
-    ? withOptionalKey(userId, 'compatible', run, db)
-    : withApiKey(userId, target.provider, run, db)
+  })
 }
 
 /** Whether the book is longer than Ask would ever send, as a check on what one reader's index may cost. */
@@ -309,7 +322,7 @@ export const handleXray = (request: Request, slug: string, options: XrayOptions 
         }
         case 'build': {
           const who = await indexer(db, session.userId)
-          if (!who.target || !(await canUse(db, session.userId, who.provider))) return fail(409, 'no_key')
+          if (!who.target) return fail(409, 'no_key')
           if (tooLong(pre.text)) return fail(413, 'too_long')
           const rows = await chapterRows(db, session.userId, pre.found.ref)
           const todo = chaptersToBuild(pre.text, pageIndex, rows, input.scope)

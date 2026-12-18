@@ -11,7 +11,7 @@ import { pairAudiobook, rematch, saveChapterMap, unpairAudiobook } from '../audi
 import { postTranscript, TRANSCRIPT_INTENTS } from '../audiobooks/transcript-form.ts'
 import { recordEvent } from '../audit.ts'
 import { noStoreJson, requestIp, seeOther, sessionForRequest } from '../auth.ts'
-import { type Db, getDb, isDatabaseConfigured } from '../db.ts'
+import { type Db, getDb, isDatabaseConfigured, type Pool } from '../db.ts'
 import { handOff, pickUp } from '../handoffs.ts'
 import { readBytesBody } from '../json-body.ts'
 import type { Fetched, OutboundProblem, SiteOptions } from '../outbound.ts'
@@ -122,6 +122,75 @@ export const handleCoverGet = (request: Request, id: string) => serveCover(reque
 export const handleOfferCover = (request: Request, id: string) => serveCover(request, id, offerCover)
 
 const PAIR_ERRORS = { missing: 'missing', not_ebook: 'not-ebook', taken: 'taken' } as const
+const PAIR_INTENTS = ['pair', 'unpair', 'chapter-map', 'rematch'] as const
+const OFFER_INTENTS = ['use-offer', 'dismiss-offer'] as const
+
+interface FormAudit {
+  userId: number
+  ip: string | null
+}
+
+/** Handles audiobook pairing, unpairing and chapter-map forms, returning the redirect query string. */
+async function postPairing(db: Pool, audit: FormAudit, id: string, form: FormData): Promise<string> {
+  const pair = parsePairForm(form)
+  if ('problem' in pair) return `error=${pair.problem}`
+  if (pair.intent === 'chapter-map') {
+    const saved = await saveChapterMap(db, audit.userId, id, pair.map)
+    return saved === 'ok' ? 'status=chapters-saved' : `error=${saved}`
+  }
+  if (pair.intent === 'rematch')
+    return (await rematch(db, audit.userId, id)) === 'ok' ? 'status=chapters-saved' : 'error=missing'
+  if (pair.intent === 'unpair') {
+    if (!(await unpairAudiobook(db, audit.userId, id))) return 'error=missing'
+    await recordEvent(db, 'book.paired', { ...audit, detail: { bookId: id, ebookId: null } })
+    return 'status=unpaired'
+  }
+  const paired = await pairAudiobook(db, audit.userId, id, pair.ebook)
+  if (paired !== 'ok') return `error=${PAIR_ERRORS[paired]}`
+  await recordEvent(db, 'book.paired', { ...audit, detail: { bookId: id, ebookId: pair.ebook } })
+  return 'status=paired'
+}
+
+/** Handles accepting or dismissing a title-lookup offer, returning the redirect query string. */
+async function postOffer(
+  db: Pool,
+  audit: FormAudit,
+  id: string,
+  intent: (typeof OFFER_INTENTS)[number],
+): Promise<string> {
+  if (intent === 'dismiss-offer') {
+    const dismissed = await dismissOffer(db, audit.userId, id)
+    return dismissed === 'ok' ? 'status=offer-dismissed' : 'error=offer-gone'
+  }
+  const used = await applyOffer(db, audit.userId, id)
+  if (used === 'gone') return 'error=offer-gone'
+  await recordChanges(db, audit, id, used.changed, used.source)
+  return 'status=offer-used'
+}
+
+/** Handles editing a book's metadata or removing its cover, returning the redirect query string. */
+async function postDetails(db: Pool, audit: FormAudit, id: string, form: FormData): Promise<string> {
+  const input = parseDetailsForm(form)
+  if ('problem' in input) return `error=${input.problem}`
+  if (input.intent === 'remove-cover') {
+    if (!(await removeCover(db, audit.userId, id))) return 'error=missing'
+    await recordEvent(db, 'book.cover_changed', { ...audit, detail: { bookId: id, source: 'generated' } })
+    return 'status=cover-removed'
+  }
+  const { title, author, details, language, textDirection, vertical } = input
+  const saved = await saveDetails(db, audit.userId, id, {
+    title,
+    author,
+    ...details,
+    language,
+    textDirection,
+    vertical,
+  })
+  if (saved === 'missing') return 'error=missing'
+  if (saved.changed.length)
+    await recordEvent(db, 'book.details_changed', { ...audit, detail: { bookId: id, fields: saved.changed } })
+  return 'status=saved'
+}
 
 export function handleBookForm(request: Request, id: string): Promise<Response> {
   const page = `/account/books/${id}`
@@ -129,61 +198,16 @@ export function handleBookForm(request: Request, id: string): Promise<Response> 
   const before = () =>
     isUuid(id) ? undefined : new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } })
   return signedInForm(request, { log: 'book details form', next: page, before }, async ({ session, db, form }) => {
-    const audit = { userId: session.userId, ip: requestIp(request) }
+    const audit: FormAudit = { userId: session.userId, ip: requestIp(request) }
     const intent = form.get('intent')
     if (isOneOf(intent, TRANSCRIPT_INTENTS)) return back(await postTranscript(db, audit, id, intent, form))
-    if (intent === 'pair' || intent === 'unpair' || intent === 'chapter-map' || intent === 'rematch') {
-      const pair = parsePairForm(form)
-      if ('problem' in pair) return back(`error=${pair.problem}`)
-      if (pair.intent === 'chapter-map') {
-        const saved = await saveChapterMap(db, session.userId, id, pair.map)
-        return back(saved === 'ok' ? 'status=chapters-saved' : `error=${saved}`)
-      }
-      if (pair.intent === 'rematch')
-        return back((await rematch(db, session.userId, id)) === 'ok' ? 'status=chapters-saved' : 'error=missing')
-      if (pair.intent === 'unpair') {
-        if (!(await unpairAudiobook(db, session.userId, id))) return back('error=missing')
-        await recordEvent(db, 'book.paired', { ...audit, detail: { bookId: id, ebookId: null } })
-        return back('status=unpaired')
-      }
-      const paired = await pairAudiobook(db, session.userId, id, pair.ebook)
-      if (paired !== 'ok') return back(`error=${PAIR_ERRORS[paired]}`)
-      await recordEvent(db, 'book.paired', { ...audit, detail: { bookId: id, ebookId: pair.ebook } })
-      return back('status=paired')
-    }
-    if (intent === 'use-offer' || intent === 'dismiss-offer') {
+    if (isOneOf(intent, PAIR_INTENTS)) return back(await postPairing(db, audit, id, form))
+    if (isOneOf(intent, OFFER_INTENTS)) {
+      const query = await postOffer(db, audit, id, intent)
       /** My books lists the offers of several books, so an answer given there goes back to the rest. */
-      const answered = (query: string) =>
-        form.get('from') === 'books' ? seeOther(`/account/books?${query}`) : back(query)
-      if (intent === 'dismiss-offer') {
-        const dismissed = await dismissOffer(db, session.userId, id)
-        return answered(dismissed === 'ok' ? 'status=offer-dismissed' : 'error=offer-gone')
-      }
-      const used = await applyOffer(db, session.userId, id)
-      if (used === 'gone') return answered('error=offer-gone')
-      await recordChanges(db, audit, id, used.changed, used.source)
-      return answered('status=offer-used')
+      return form.get('from') === 'books' ? seeOther(`/account/books?${query}`) : back(query)
     }
-    const input = parseDetailsForm(form)
-    if ('problem' in input) return back(`error=${input.problem}`)
-    if (input.intent === 'remove-cover') {
-      if (!(await removeCover(db, session.userId, id))) return back('error=missing')
-      await recordEvent(db, 'book.cover_changed', { ...audit, detail: { bookId: id, source: 'generated' } })
-      return back('status=cover-removed')
-    }
-    const { title, author, details, language, textDirection, vertical } = input
-    const saved = await saveDetails(db, session.userId, id, {
-      title,
-      author,
-      ...details,
-      language,
-      textDirection,
-      vertical,
-    })
-    if (saved === 'missing') return back('error=missing')
-    if (saved.changed.length)
-      await recordEvent(db, 'book.details_changed', { ...audit, detail: { bookId: id, fields: saved.changed } })
-    return back('status=saved')
+    return back(await postDetails(db, audit, id, form))
   })
 }
 

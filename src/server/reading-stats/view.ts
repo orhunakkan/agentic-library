@@ -175,12 +175,11 @@ const sessionOf = (row: SessionRow): SessionStats => ({
   wordsPerMinute: row.wordSeconds >= MIN_SESSION_WORD_SECONDS ? Math.round((row.words / row.wordSeconds) * 60) : null,
 })
 
-export function toStatsState(rows: StatsRows): Omit<Extract<ReadingStatsState, { state: 'ready' }>, 'years'> {
-  const { today, zone, history } = rows
-  const summary = summaryOf(rows)
-  const week: DayStats[] = Array.from({ length: 7 }, (_, i) => {
+/** The last seven days up to today, with each day's reading, listening and goal status. */
+function weekDays(days: ReadonlyMap<Day, TotalStats>, today: Day, history: readonly GoalChange[]): DayStats[] {
+  return Array.from({ length: 7 }, (_, i) => {
     const day = addDays(today, i - 6)
-    const dayTotal = summary.days.get(day) ?? { reading: 0, listening: 0 }
+    const dayTotal = days.get(day) ?? { reading: 0, listening: 0 }
     const goalMinutes = goalOn(day, history)
     return {
       day,
@@ -190,20 +189,43 @@ export function toStatsState(rows: StatsRows): Omit<Extract<ReadingStatsState, {
       met: dayTotal.reading + dayTotal.listening >= goalMinutes * 60,
     }
   })
-  const calendarFrom = addDays(today, -weekdayOf(today) - CALENDAR_WEEKS * 7)
-  const calendar: CalendarDay[] = Array.from({ length: daysBetween(calendarFrom, today) + 1 }, (_, i) => {
-    const day = addDays(calendarFrom, i)
-    const dayTotal = summary.days.get(day)
+}
+
+/** Every day from the Sunday `CALENDAR_WEEKS` before this week's Sunday up to today. */
+function calendarDays(days: ReadonlyMap<Day, TotalStats>, today: Day, history: readonly GoalChange[]): CalendarDay[] {
+  const from = addDays(today, -weekdayOf(today) - CALENDAR_WEEKS * 7)
+  return Array.from({ length: daysBetween(from, today) + 1 }, (_, i) => {
+    const day = addDays(from, i)
+    const dayTotal = days.get(day)
     const seconds = dayTotal ? dayTotal.reading + dayTotal.listening : 0
     const goalMinutes = goalOn(day, history)
     return { day, seconds, goalMinutes, met: seconds >= goalMinutes * 60 }
   })
+}
+
+const finishedOf = (entry: ResolvedFinished): FinishedBook => ({
+  book: entry.book,
+  title: entry.title,
+  href: entry.href,
+  finishedAt: entry.finishedAt.toISOString(),
+  reads: entry.reads,
+})
+
+/** The day before which this year's time wasn't split by book, or null when every session this year has a start. */
+function unsplitBeforeOf(split: BookSplit, zone: string, today: Day): Day | null {
+  if (!split.unsplitThisYear) return null
+  return split.firstStartedAt ? dayIn(split.firstStartedAt, zone) : today
+}
+
+export function toStatsState(rows: StatsRows): Omit<Extract<ReadingStatsState, { state: 'ready' }>, 'years'> {
+  const { today, zone, history } = rows
+  const summary = summaryOf(rows)
   const sum = (keep: (day: Day) => boolean): TotalStats => {
     const total = { reading: 0, listening: 0 }
-    for (const [day, t] of summary.days) {
+    for (const [day, dayTotal] of summary.days) {
       if (!keep(day)) continue
-      total.reading += t.reading
-      total.listening += t.listening
+      total.reading += dayTotal.reading
+      total.listening += dayTotal.listening
     }
     return total
   }
@@ -225,22 +247,16 @@ export function toStatsState(rows: StatsRows): Omit<Extract<ReadingStatsState, {
     best: summary.best,
     todayMet: summary.todayMet,
     toKeepSeconds: summary.toKeepSeconds,
-    week,
-    calendar,
+    week: weekDays(summary.days, today, history),
+    calendar: calendarDays(summary.days, today, history),
     totals: {
       week: sum((day) => day >= weekStart),
       month: sum((day) => day.slice(0, 7) === today.slice(0, 7)),
       year: yearTotal,
       all: sum(() => true),
     },
-    finished: rows.finished.slice(0, MAX_FINISHED_SHOWN).map((f) => ({
-      book: f.book,
-      title: f.title,
-      href: f.href,
-      finishedAt: f.finishedAt.toISOString(),
-      reads: f.reads,
-    })),
-    finishedThisYear: rows.finished.filter((f) => inYear(f.finishedAt)).length,
+    finished: rows.finished.slice(0, MAX_FINISHED_SHOWN).map(finishedOf),
+    finishedThisYear: rows.finished.filter((entry) => inYear(entry.finishedAt)).length,
     hasAny: summary.days.size > 0 || rows.finished.length > 0,
     yearGoal: {
       year: Number(year),
@@ -253,10 +269,6 @@ export function toStatsState(rows: StatsRows): Omit<Extract<ReadingStatsState, {
       rows.speed.wordSeconds >= MIN_SPEED_WORD_SECONDS
         ? { wordsPerMinute: Math.round((rows.speed.words / rows.speed.wordSeconds) * 60), days: SPEED_DAYS }
         : null,
-    unsplitBefore: rows.split.unsplitThisYear
-      ? rows.split.firstStartedAt
-        ? dayIn(rows.split.firstStartedAt, zone)
-        : today
-      : null,
+    unsplitBefore: unsplitBeforeOf(rows.split, zone, today),
   }
 }
