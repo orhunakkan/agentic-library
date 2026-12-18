@@ -627,4 +627,24 @@ describe('the legal pages’ text', () => {
     timesAsIso()
     expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], LEGAL_DATA)).toEqual([])
   })
+
+  it.each(LEGAL_STATES)(
+    'marks the lead and body English, with a note in the page’s language: %s',
+    async (_s, state) => {
+      await openLegal('en-XA', state)
+      const note = page.getByTestId('legal-english-note')
+      await expect.element(note).toBeVisible()
+      expect(untranslatedWords([note.element().textContent ?? ''])).toEqual([])
+      const body = main.element().querySelector('section')?.closest('[lang]')
+      expect(body?.getAttribute('lang')).toBe('en')
+      const lead = note.element().nextElementSibling
+      expect(lead?.getAttribute('lang')).toBe('en')
+    },
+  )
+
+  it('shows no note on an English page', async () => {
+    await openLegal('en', LEGAL_STATES[0]?.[1] ?? { route: TermsRoute, path: '/terms', contact: null, sourceUrl: null })
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    expect(document.querySelector('[data-testid="legal-english-note"]')).toBeNull()
+  })
 })

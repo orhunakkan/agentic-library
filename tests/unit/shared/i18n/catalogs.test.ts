@@ -22,6 +22,12 @@ describe('readerLocales', () => {
     expect(readerLocales({ pseudo: false })).not.toContain('en-XA')
     expect(readerLocales({ pseudo: true })).toContain('en-XA')
   })
+
+  it('lists a catalogue only once its language is offered', () => {
+    expect(readerLocales({ pseudo: false }, ['en', 'en-XA', 'fr'])).toEqual(['en'])
+    expect(readerLocales({ pseudo: true }, ['en', 'en-XA', 'fr'])).toEqual(['en', 'en-XA'])
+    expect(readerLocales({ pseudo: false }, ['en', 'en-XA', 'fr'], ['en', 'fr'])).toEqual(['en', 'fr'])
+  })
 })
 
 describe('knownLocale', () => {

@@ -197,9 +197,9 @@ it ends the squash commit's message too, and stays a trailer.
 
 ## Translations
 
-Folio's own text is being moved into [Lingui](https://lingui.dev) message catalogues, one area at a time. The sign-in,
-sign-up and password pages and the account menu are done. In an area that's done, mark every piece of text a reader
-meets, aria-labels and page titles included:
+Folio's own text is in [Lingui](https://lingui.dev) message catalogues. Mark every piece of text a reader meets,
+aria-labels and page titles included (`tests/repo/i18n-unmarked.test.ts` fails on JSX text or a literal label left
+unmarked):
 
 - in a component, `const { t } = useLingui()` from `@lingui/react/macro`, then ``t`Save` `` for a prop or a string, and
   `<Trans>` around text that holds elements, such as a link inside a sentence;
@@ -221,6 +221,9 @@ everyone and a deployed Folio to admins. It shows every translated letter accent
 longer, `[~Śĩĝń ĩń~]`, so plain English is text that was missed and a missing `]` is text cut off. A component test can
 render in it with `mount(ui, { locale: 'en-XA' })`, or `locale: 'en-XA'` in a route test's context, and check with
 `untranslatedWords` from `tests/support/client/i18n.ts`.
+
+Writing a translation, the commands that list and fill what a language lacks, the checks each translation passes, the
+tone and the glossary are in [TRANSLATING.md](TRANSLATING.md).
 
 To add a language, add its locale to `locales` in `lingui.config.ts`, run `pnpm i18n:extract`, and fill in the `msgstr`
 lines of `src/locales/<locale>/messages.po`, with any tool that edits PO files. The account page offers it once its

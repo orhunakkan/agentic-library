@@ -2174,7 +2174,7 @@ msgid "Ask the book, Translate and the online voices of ElevenLabs and OpenAI ru
 msgstr "Ask the book, Translate and the online voices of ElevenLabs and OpenAI run on your own API keys, under your own agreements with those providers. Anything you send to an endpoint of your own goes under that service’s terms."
 
 #. Said in place of the site's contact when it has none, as in “Write to ask the site’s owner with:”
-#: src/client/components/LegalPage.tsx
+#: src/client/components/Contact.tsx
 msgid "ask the site’s owner"
 msgstr "ask the site’s owner"
 
@@ -3367,7 +3367,11 @@ msgstr "Copy your token from <0>readwise.io/access_token</0> while signed in to 
 #: src/client/components/SiteFooter.tsx
 #: src/client/features/home/HomeFooter.tsx
 #: src/routes/copyright.tsx
+msgid "Copyright"
+msgstr "Copyright"
+
 #: src/routes/terms.tsx
+msgctxt "legal page"
 msgid "Copyright"
 msgstr "Copyright"
 
@@ -8861,8 +8865,12 @@ msgstr "QR code for your authenticator app"
 
 #: src/client/features/home/Faq.tsx
 #: src/client/features/home/HomeHeader.tsx
+msgid "Questions"
+msgstr "Questions"
+
 #: src/routes/privacy.tsx
 #: src/routes/terms.tsx
+msgctxt "legal page"
 msgid "Questions"
 msgstr "Questions"
 
@@ -12413,6 +12421,10 @@ msgstr "This page is about uploads. Folio’s code and the parts it uses are cre
 msgid "This page is full. Erase something, or open the note to add a page."
 msgstr "This page is full. Erase something, or open the note to add a page."
 
+#: src/client/components/LegalPage.tsx
+msgid "This page is in English, which is the version that counts."
+msgstr "This page is in English, which is the version that counts."
+
 #: src/client/components/NotFound.tsx
 msgid "This page isn’t on our shelves"
 msgstr "This page isn’t on our shelves"
@@ -13301,7 +13313,11 @@ msgid "Voice model saved."
 msgstr "Voice model saved."
 
 #: src/routes/account/api-keys.tsx
+msgid "Voices"
+msgstr "Voices"
+
 #: src/routes/credits.tsx
+msgctxt "legal page"
 msgid "Voices"
 msgstr "Voices"
 
@@ -14372,7 +14388,11 @@ msgstr "Your access tokens"
 
 #: src/client/features/connected-apps/ConsentPage.tsx
 #: src/routes/signup.tsx
+msgid "Your account"
+msgstr "Your account"
+
 #: src/routes/terms.tsx
+msgctxt "legal page"
 msgid "Your account"
 msgstr "Your account"
 

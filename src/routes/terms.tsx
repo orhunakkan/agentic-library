@@ -5,7 +5,8 @@
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { createFileRoute, Link, useLoaderData } from '@tanstack/react-router'
-import { Contact, LegalPage, legalHead, legalLink, Part } from '~/client/components/LegalPage'
+import { Contact } from '~/client/components/Contact'
+import { LegalPage, legalHead, legalLink, Part } from '~/client/components/LegalPage'
 import { SourceLink } from '~/client/features/legal/SourceLink'
 import { getSiteContact } from '~/server/functions'
 import { pageI18n } from '~/shared/i18n/catalogs'
@@ -51,7 +52,7 @@ function TermsPage() {
         </p>
       </Part>
 
-      <Part id="account" title={t`Your account`}>
+      <Part id="account" title={t({ message: 'Your account', context: 'legal page' })}>
         <p>
           <Trans>
             You must be 16 or older. An account is for one person, so don’t share it or its password. Keep your email
@@ -102,7 +103,7 @@ function TermsPage() {
         </ul>
       </Part>
 
-      <Part id="copyright" title={t`Copyright`}>
+      <Part id="copyright" title={t({ message: 'Copyright', context: 'legal page' })}>
         <p>
           <Trans>
             Only upload what you have the right to. Folio removes books and articles named in a valid notice, and closes
@@ -169,7 +170,7 @@ function TermsPage() {
         </p>
       </Part>
 
-      <Part id="contact" title={t`Questions`}>
+      <Part id="contact" title={t({ message: 'Questions', context: 'legal page' })}>
         <p>
           <Trans>
             Questions about these terms: <Contact contact={contact} />.

@@ -1,7 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import type { ReactNode } from 'react'
-import type { SiteContact } from '~/server/config'
 import { intlLocale } from '~/shared/i18n/intl-locale'
+import { SOURCE_LOCALE } from '~/shared/i18n/locales'
 import { SITE_NAME } from '~/shared/lib/site'
 import { PageFrame } from './PageFrame'
 
@@ -18,6 +18,11 @@ export const legalHead = (title: string, path: string, description: string) => (
   links: [{ rel: 'canonical', href: path }],
 })
 
+/**
+ * A legal page: its title, date and, on a page in another language, a note that the page is in English, are in the
+ * page's language; its lead and body stay English, marked as such for screen readers, since the English text is the
+ * one that counts until the site's owner has reviewed a translation.
+ */
 export function LegalPage({
   title,
   titleTestId,
@@ -40,7 +45,12 @@ export function LegalPage({
       titleTestId={titleTestId}
       lead={
         <>
-          {lead}
+          {i18n.locale !== SOURCE_LOCALE && (
+            <span className="mb-2 block text-ink" data-testid="legal-english-note">
+              <Trans>This page is in English, which is the version that counts.</Trans>
+            </span>
+          )}
+          <span lang="en">{lead}</span>
           {updated && (
             <>
               {' '}
@@ -52,7 +62,7 @@ export function LegalPage({
         </>
       }
     >
-      {children}
+      <div lang="en">{children}</div>
     </PageFrame>
   )
 }
@@ -74,25 +84,5 @@ export function Part({ id, title, children }: { id: string; title: string; child
       </h2>
       <div className="mt-3 space-y-3 text-[16px] leading-relaxed text-ink">{children}</div>
     </section>
-  )
-}
-
-export function Contact({ contact }: { contact: SiteContact | null }) {
-  if (contact?.kind === 'email')
-    return (
-      <a href={`mailto:${contact.value}`} className={legalLink} data-testid="legal-contact">
-        {contact.value}
-      </a>
-    )
-  if (contact?.kind === 'url')
-    return (
-      <a href={contact.value} className={legalLink} rel="noopener" data-testid="legal-contact">
-        {contact.value}
-      </a>
-    )
-  return (
-    <Trans comment="Said in place of the site's contact when it has none, as in “Write to ask the site’s owner with:”">
-      ask the site’s owner
-    </Trans>
   )
 }

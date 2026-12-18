@@ -12,6 +12,7 @@ import { parse } from 'yaml'
 const DOCS = [
   'README.md',
   'CONTRIBUTING.md',
+  'TRANSLATING.md',
   'CODE_OF_CONDUCT.md',
   'SECURITY.md',
   '.github/pull_request_template.md',

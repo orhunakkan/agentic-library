@@ -5,6 +5,7 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { LegalPage, legalHead, legalLink, Part } from '~/client/components/LegalPage'
 import { pageI18n } from '~/shared/i18n/catalogs'
 import { intlLocale } from '~/shared/i18n/intl-locale'
+import { SOURCE_LOCALE } from '~/shared/i18n/locales'
 import {
   BASES,
   ENGINE_SOFTWARE,
@@ -38,9 +39,10 @@ const SOFTWARE_WHAT: Record<(typeof ENGINE_SOFTWARE)[number]['name'], MessageDes
 /** The file that lists the open source packages' licences, named as it is in every language. */
 const LICENCES_FILE = 'third-party-licenses.txt'
 
-const languageOf = (locale: string, lang: string) => {
+/** A voice's language, named in English as the rest of the page is: the legal pages stay English. */
+const languageOf = (lang: string) => {
   try {
-    return new Intl.DisplayNames([intlLocale(locale)], { type: 'language' }).of(lang) ?? lang
+    return new Intl.DisplayNames([intlLocale(SOURCE_LOCALE)], { type: 'language' }).of(lang) ?? lang
   } catch {
     return lang
   }
@@ -61,10 +63,10 @@ function Licence({ id, testId, dataKey }: { id: FolioVoice['licence']; testId: s
 }
 
 function VoiceCredit({ voice }: { voice: FolioVoice }) {
-  const { t, i18n } = useLingui()
+  const { t } = useLingui()
   const base = voice.base ? BASES[voice.base] : null
   const name = voice.name
-  const language = languageOf(i18n.locale, voice.lang)
+  const language = languageOf(voice.lang)
   const by = voice.dataset.by
   const datasetLink = (
     <a
@@ -198,7 +200,7 @@ function CreditsPage() {
         </Trans>
       }
     >
-      <Part id="voices" title={t`Voices`}>
+      <Part id="voices" title={t({ message: 'Voices', context: 'legal page' })}>
         <p>
           <Trans>
             Each voice’s licence allows commercial use along its whole training chain. Our copy of each model card is

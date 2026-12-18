@@ -6,7 +6,8 @@
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { Contact, LegalPage, legalHead, legalLink, Part } from '~/client/components/LegalPage'
+import { Contact } from '~/client/components/Contact'
+import { LegalPage, legalHead, legalLink, Part } from '~/client/components/LegalPage'
 import { getSiteContact } from '~/server/functions'
 import { pageI18n } from '~/shared/i18n/catalogs'
 import { PRIVACY_UPDATED } from '~/shared/lib/site'
@@ -643,7 +644,7 @@ function PrivacyPage() {
         </p>
       </Part>
 
-      <Part id="questions" title={t`Questions`}>
+      <Part id="questions" title={t({ message: 'Questions', context: 'legal page' })}>
         <p>
           <Trans>
             Folio is run by Orhun Akkan. Questions about your data: <Contact contact={contact} />.

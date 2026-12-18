@@ -17,6 +17,8 @@ pnpm test:integration   Integration tests (*.integration.test.ts), against Postg
 pnpm test:browser       Component tests (*.browser.test.tsx) in headless Chromium
 pnpm test:all           Unit, integration and component tests, one after another (needs Postgres)
 pnpm lint:fix           Apply Biome fixes and formatting
+pnpm i18n:extract       Write marked messages into the catalogues in src/locales/
+pnpm i18n:todo es de    List the messages a language lacks; pnpm i18n:fill <locale> <file.json> writes them (TRANSLATING.md)
 docker compose up -d --wait   Local Postgres for dev and tests
 ```
 

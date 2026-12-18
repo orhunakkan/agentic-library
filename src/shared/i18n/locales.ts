@@ -7,6 +7,13 @@ export const SOURCE_LOCALE = 'en'
  */
 export const PSEUDO_LOCALE = 'en-XA'
 
+/**
+ * The languages a reader is offered and a browser's languages may pick: a catalogue is shown only once its language is
+ * here. A catalogue that isn't is held to the message checks alone, so a translation can land bit by bit, and must be
+ * complete before its language is added (`tests/repo/i18n-translations.test.ts`).
+ */
+export const OFFERED_LOCALES: readonly string[] = ['en']
+
 /** At most this many entries of an Accept-Language header are read; browsers send a handful. */
 const MAX_ACCEPT_ENTRIES = 50
 

@@ -1,9 +1,9 @@
 import { type I18n, type Messages, setupI18n } from '@lingui/core'
-import { PSEUDO_LOCALE, SOURCE_LOCALE } from './locales'
+import { OFFERED_LOCALES, PSEUDO_LOCALE, SOURCE_LOCALE } from './locales'
 
 /**
  * Each catalogue in `src/locales/`, compiled by Lingui's Vite plugin when imported, and loaded only when a page needs
- * it. A locale is offered once its folder has a catalogue, so adding a translation needs no change here.
+ * it. A locale is offered once it has a catalogue and is in `OFFERED_LOCALES`.
  */
 const CATALOGS: Record<string, () => Promise<{ messages: Messages }>> = Object.fromEntries(
   Object.entries(import.meta.glob<{ messages: Messages }>('../../locales/*/messages.po')).map(([path, load]) => [
@@ -20,9 +20,15 @@ export const CATALOG_LOCALES: readonly string[] = [
     .sort(),
 ]
 
-/** The locales a reader may be shown: every catalogue, with the pseudo-locale only where `pseudo` allows it. */
-export const readerLocales = ({ pseudo }: { pseudo: boolean }): string[] =>
-  CATALOG_LOCALES.filter((locale) => pseudo || locale !== PSEUDO_LOCALE)
+/**
+ * The locales a reader may be shown: each catalogue whose language is offered, with the pseudo-locale only where
+ * `pseudo` allows it.
+ */
+export const readerLocales = (
+  { pseudo }: { pseudo: boolean },
+  catalogs: readonly string[] = CATALOG_LOCALES,
+  offered: readonly string[] = OFFERED_LOCALES,
+): string[] => catalogs.filter((locale) => (locale === PSEUDO_LOCALE ? pseudo : offered.includes(locale)))
 
 /** `locale` when it has a catalogue, otherwise English. */
 export const knownLocale = (locale: string | undefined): string =>

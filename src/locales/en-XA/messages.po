@@ -2174,7 +2174,7 @@ msgid "Ask the book, Translate and the online voices of ElevenLabs and OpenAI ru
 msgstr ""
 
 #. Said in place of the site's contact when it has none, as in “Write to ask the site’s owner with:”
-#: src/client/components/LegalPage.tsx
+#: src/client/components/Contact.tsx
 msgid "ask the site’s owner"
 msgstr ""
 
@@ -3367,7 +3367,11 @@ msgstr ""
 #: src/client/components/SiteFooter.tsx
 #: src/client/features/home/HomeFooter.tsx
 #: src/routes/copyright.tsx
+msgid "Copyright"
+msgstr ""
+
 #: src/routes/terms.tsx
+msgctxt "legal page"
 msgid "Copyright"
 msgstr ""
 
@@ -8861,8 +8865,12 @@ msgstr ""
 
 #: src/client/features/home/Faq.tsx
 #: src/client/features/home/HomeHeader.tsx
+msgid "Questions"
+msgstr ""
+
 #: src/routes/privacy.tsx
 #: src/routes/terms.tsx
+msgctxt "legal page"
 msgid "Questions"
 msgstr ""
 
@@ -12413,6 +12421,10 @@ msgstr ""
 msgid "This page is full. Erase something, or open the note to add a page."
 msgstr ""
 
+#: src/client/components/LegalPage.tsx
+msgid "This page is in English, which is the version that counts."
+msgstr ""
+
 #: src/client/components/NotFound.tsx
 msgid "This page isn’t on our shelves"
 msgstr ""
@@ -13301,7 +13313,11 @@ msgid "Voice model saved."
 msgstr ""
 
 #: src/routes/account/api-keys.tsx
+msgid "Voices"
+msgstr ""
+
 #: src/routes/credits.tsx
+msgctxt "legal page"
 msgid "Voices"
 msgstr ""
 
@@ -14372,7 +14388,11 @@ msgstr ""
 
 #: src/client/features/connected-apps/ConsentPage.tsx
 #: src/routes/signup.tsx
+msgid "Your account"
+msgstr ""
+
 #: src/routes/terms.tsx
+msgctxt "legal page"
 msgid "Your account"
 msgstr ""
 
