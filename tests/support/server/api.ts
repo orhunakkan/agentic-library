@@ -73,6 +73,15 @@ export function send(method: string, path: string, { bearer, cookie, from, body 
   })
 }
 
+/** A JSON-RPC message posted to the MCP endpoint as a client posts it, with whatever headers the test gives. */
+export function mcpPost(message: unknown, headers: Record<string, string> = {}): Request {
+  return new Request(`${origin}/api/mcp`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...headers },
+    body: typeof message === 'string' ? message : JSON.stringify(message),
+  })
+}
+
 /** A response's status and JSON body. */
 export async function read(response: Response): Promise<[number, unknown]> {
   return [response.status, await response.json()]

@@ -4,7 +4,7 @@ import { recordEvent } from '../audit.ts'
 import { forbidden, noStoreJson, requestIp } from '../auth.ts'
 import { getConfig } from '../config.ts'
 import { recheckPassword } from '../current-password.ts'
-import { type Db, getDb, isDatabaseConfigured } from '../db.ts'
+import { type Db, getDb, isDatabaseConfigured, type Pool } from '../db.ts'
 import { readJsonOr } from '../json-body.ts'
 import { markSucceeded } from '../login-attempts.ts'
 import { logError } from '../redact.ts'
@@ -13,8 +13,16 @@ import { checkSignIn, checkSignInCode, finishSignIn, recordCodeRequired, type Si
 import { insufficientScope, signedInEndpoints } from '../signed-in.ts'
 import { twoStepOn } from '../totp/store.ts'
 import { normalizeUsername } from '../users.ts'
-import { isTokenId, parseAccountTokenCreate, parseTokenCreate, parseTokenRevoke, scopeCovers } from './input.ts'
 import {
+  isTokenId,
+  parseAccountTokenCreate,
+  parseTokenCreate,
+  parseTokenRevoke,
+  scopeCovers,
+  type TokenCreateInput,
+} from './input.ts'
+import {
+  type AccessTokenRow,
   createAccessToken,
   listAccessTokens,
   MAX_ACCESS_TOKENS,
@@ -41,6 +49,26 @@ const { fail } = tokens
 /** A sign-in refused: a blocked address is told so, and any other isn't told why. */
 const refused = (refusal: SignInRefusal) =>
   refusal === 'ip blocked' ? fail(429, 'limited') : fail(401, 'invalid_credentials')
+
+/** Makes the reader a token, with the request's address and user agent, or answers 'quota' when they have their most. */
+async function makeToken(
+  db: Pool,
+  request: Request,
+  userId: number,
+  { name, days, scope }: Pick<TokenCreateInput, 'name' | 'days' | 'scope'>,
+): Promise<(AccessTokenRow & { token: string }) | 'quota'> {
+  const token = newAccessToken()
+  const made = await createAccessToken(db, {
+    userId,
+    tokenHash: hashToken(token),
+    name,
+    days,
+    scope,
+    ip: requestIp(request),
+    userAgent: request.headers.get('user-agent') ?? '',
+  })
+  return made === 'quota' ? made : { ...made, token }
+}
 
 export async function handleTokenCreate(request: Request): Promise<Response> {
   const origin = request.headers.get('origin')
@@ -72,16 +100,7 @@ export async function handleTokenCreate(request: Request): Promise<Response> {
       if (!second.ok) return refused(second.refusal)
       attempt = second.attempt
     }
-    const token = newAccessToken()
-    const made = await createAccessToken(db, {
-      userId: check.user.id,
-      tokenHash: hashToken(token),
-      name: input.name,
-      days: input.days,
-      scope: input.scope,
-      ip,
-      userAgent: request.headers.get('user-agent') ?? '',
-    })
+    const made = await makeToken(db, request, check.user.id, input)
     if (made === 'quota') {
       await markSucceeded(db, attempt)
       return fail(409, 'quota', { max: MAX_ACCESS_TOKENS })
@@ -94,7 +113,7 @@ export async function handleTokenCreate(request: Request): Promise<Response> {
     })
     sweepSoon(db)
     return noStoreJson(201, {
-      token,
+      token: made.token,
       tokenType: 'Bearer',
       expiresAt: made.expiresAt.toISOString(),
       id: made.id,
@@ -119,16 +138,7 @@ export const handleTokenCreateSignedIn = (request: Request) =>
       const check = await recheckPassword(db, session, input.password, ip, 'token')
       if (check === 'locked') return accountTokens.fail(429, 'limited')
       if (check === 'wrong') return accountTokens.fail(401, 'invalid_credentials')
-      const token = newAccessToken()
-      const made = await createAccessToken(db, {
-        userId: session.userId,
-        tokenHash: hashToken(token),
-        name: input.name,
-        days: input.days,
-        scope: input.scope,
-        ip,
-        userAgent: request.headers.get('user-agent') ?? '',
-      })
+      const made = await makeToken(db, request, session.userId, input)
       if (made === 'quota') return accountTokens.fail(409, 'quota', { max: MAX_ACCESS_TOKENS })
       const expiresAt = made.expiresAt.toISOString()
       await recordEvent(db, 'token.created', {
@@ -138,7 +148,7 @@ export const handleTokenCreateSignedIn = (request: Request) =>
       })
       sweepSoon(db)
       return noStoreJson(201, {
-        token,
+        token: made.token,
         tokenType: 'Bearer',
         id: made.id,
         name: made.name,

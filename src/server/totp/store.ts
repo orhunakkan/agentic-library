@@ -3,7 +3,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { recordEvent } from '../audit.ts'
 import { getConfig, type Kek } from '../config.ts'
 import type { Db, Pool } from '../db.ts'
-import { associatedData, open, seal } from '../key-crypto.ts'
+import { associatedData, openRow, resealRows, type SealedColumns, seal } from '../key-crypto.ts'
 import { hashToken } from '../security.ts'
 import { base32Decode, base32Encode, matchStep, readTypedCode } from './totp.ts'
 
@@ -18,12 +18,8 @@ const RECOVERY_CODE_LENGTH = 10
 /** How long a setup waits for the app's first code. */
 const SETUP_MS = 60 * 60 * 1000
 
-interface SecretRow {
+interface SecretRow extends SealedColumns {
   user_id: string
-  ciphertext: Buffer
-  iv: Buffer
-  auth_tag: Buffer
-  kek_id: number
 }
 
 function currentKek(): Kek {
@@ -32,25 +28,18 @@ function currentKek(): Kek {
   return kek
 }
 
-const sealSecret = (secret: string, userId: number | string, kek: Kek) =>
-  seal(secret, kek, associatedData(userId, 'totp'))
+const secretAad = (userId: number | string) => associatedData(userId, 'totp')
 
-/** The secret a row holds, as base32. Throws when its KEK is neither of `keks`: that is no wrong code. */
-function openSecret(row: SecretRow, keks: readonly (Kek | null)[]): string {
-  const kek = keks.find((known) => known?.id === row.kek_id)
-  if (!kek) throw new Error(`The two-step secret of user ${row.user_id} is under an unknown KEK (id ${row.kek_id})`)
-  return open(
-    { ciphertext: row.ciphertext, iv: row.iv, authTag: row.auth_tag },
-    kek,
-    associatedData(row.user_id, 'totp'),
-  )
-}
-
+/**
+ * The secret a row holds, as base32 and as bytes. Throws when it is under neither the KEK nor the previous one: that is
+ * no wrong code.
+ */
 function secretOf(row: SecretRow): { text: string; bytes: Uint8Array } {
   const { kek, kekPrevious } = getConfig()
-  const text = openSecret(row, [kek, kekPrevious])
+  const whose = `The two-step secret of user ${row.user_id}`
+  const text = openRow(row, [kek, kekPrevious], secretAad(row.user_id), whose)
   const bytes = base32Decode(text)
-  if (!bytes) throw new Error(`The two-step secret of user ${row.user_id} is not base32`)
+  if (!bytes) throw new Error(`${whose} is not base32`)
   return { text, bytes }
 }
 
@@ -60,7 +49,7 @@ function secretOf(row: SecretRow): { text: string; bytes: Uint8Array } {
  */
 export async function beginSetup(db: Db, userId: number, kek = currentKek()): Promise<Uint8Array | null> {
   const secret = randomBytes(SECRET_BYTES)
-  const sealed = sealSecret(base32Encode(secret), userId, kek)
+  const sealed = seal(base32Encode(secret), kek, secretAad(userId))
   const { count } = await db`
     insert into totp_credentials (user_id, ciphertext, iv, auth_tag, kek_id)
     values (${userId}, ${sealed.ciphertext}, ${sealed.iv}, ${sealed.authTag}, ${sealed.kekId})
@@ -211,19 +200,13 @@ export async function sweepTwoStepSetups(db: Db): Promise<void> {
 export async function rotateTotpSecrets(db: Db, current: Kek, previous: Kek | null) {
   const rows = await db<SecretRow[]>`
     select user_id, ciphertext, iv, auth_tag, kek_id from totp_credentials where kek_id <> ${current.id}`
-  let rotated = 0
-  let unreadable = 0
-  for (const row of rows) {
-    if (!previous || row.kek_id !== previous.id) {
-      unreadable++
-      continue
-    }
-    const sealed = sealSecret(openSecret(row, [previous]), row.user_id, current)
-    await db`
+  return resealRows(
+    rows,
+    { current, previous },
+    (row) => secretAad(row.user_id),
+    (row, sealed) => db`
       update totp_credentials set ciphertext = ${sealed.ciphertext}, iv = ${sealed.iv}, auth_tag = ${sealed.authTag},
         kek_id = ${sealed.kekId}
-      where user_id = ${row.user_id} and kek_id = ${row.kek_id}`
-    rotated++
-  }
-  return { rotated, unreadable }
+      where user_id = ${row.user_id} and kek_id = ${row.kek_id}`,
+  )
 }

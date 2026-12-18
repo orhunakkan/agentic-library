@@ -42,10 +42,16 @@ const ROLE_LIST = `${ROLES.slice(0, -1).join(', ')} or ${ROLES.at(-1)}`
 
 const detail = { via: 'users script', osUser: process.env.USER ?? process.env.USERNAME ?? null }
 
-const endedText = ({ sessionsEnded, tokensEnded, opdsKeysEnded, appsEnded }: AccessEnded) =>
-  `${sessionsEnded} session(s)${tokensEnded > 0 ? `, ${tokensEnded} access token(s)` : ''}${
-    opdsKeysEnded > 0 ? `, ${opdsKeysEnded} e-reader key(s)` : ''
-  }${appsEnded > 0 ? `, ${appsEnded} connected app(s)` : ''} ended`
+/** What ending the user's access ended: the sessions always, and each other kind only when there were some. */
+function endedText({ sessionsEnded, tokensEnded, opdsKeysEnded, appsEnded }: AccessEnded): string {
+  const others: [number, string][] = [
+    [tokensEnded, 'access token(s)'],
+    [opdsKeysEnded, 'e-reader key(s)'],
+    [appsEnded, 'connected app(s)'],
+  ]
+  const ended = others.filter(([count]) => count > 0).map(([count, kind]) => `${count} ${kind}`)
+  return `${[`${sessionsEnded} session(s)`, ...ended].join(', ')} ended`
+}
 
 async function existing(username: string | undefined) {
   if (!username) throw new UsageError('missing <username>')

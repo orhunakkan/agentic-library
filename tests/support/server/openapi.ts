@@ -46,3 +46,12 @@ export async function parsed(
   expect(matching, `${where}: not ${names.join(' or ')}`).toBeDefined()
   return body
 }
+
+/** A response's status, and its body as `parsed` checks it. */
+export async function parsedAnswer(
+  path: string,
+  method: Parameters<typeof parsed>[1],
+  response: Response,
+): Promise<readonly [number, unknown]> {
+  return [response.status, await parsed(path, method, response)]
+}

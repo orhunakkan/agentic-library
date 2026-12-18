@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, vi } from 'vitest'
-import { getConfig, type OidcConfig } from '~/server/config'
+import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 
 vi.mock('~/server/db', async (importOriginal) => {
@@ -24,8 +24,8 @@ import {
   oidcStubFetch,
   oidcStubState,
   resetOidcStub,
-  STUB_CLIENT_ID,
   STUB_ISSUER,
+  STUB_OIDC,
 } from '../../../stubs/oidc-stub'
 import { brokenPool } from '../../../support/server/broken-db'
 import { it, raw } from '../../../support/server/db-test'
@@ -37,21 +37,9 @@ const origin = config.appOrigin
 const sessionName = sessionCookieName()
 const stateName = config.cookieSecure ? '__Host-oidc' : 'oidc'
 const IP = '203.0.113.9'
-const OIDC: OidcConfig = {
-  issuer: STUB_ISSUER,
-  clientId: STUB_CLIENT_ID,
-  clientSecret: null,
-  name: 'Stub ID',
-  allowHttp: false,
-  linkByEmail: false,
-  newAccounts: false,
-  groupsClaim: 'groups',
-  adminGroups: [],
-  allowedGroups: [],
-}
 
 beforeEach(() => {
-  config.oidc = { ...OIDC }
+  config.oidc = { ...STUB_OIDC }
   resetOidcStub()
 })
 afterAll(async () => {
@@ -185,7 +173,7 @@ describe('starting', () => {
 
   it('says unavailable when the provider can’t be reached, on the page the reader came from', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    config.oidc = { ...OIDC, issuer: 'https://down.test' }
+    config.oidc = { ...STUB_OIDC, issuer: 'https://down.test' }
     expect((await start({ intent: 'sign-in' })).headers.get('location')).toBe('/login?error=unavailable')
     const { cookie } = await signedIn()
     expect((await start({ intent: 'link', current: PASSWORD }, cookie)).headers.get('location')).toBe(
@@ -220,7 +208,7 @@ describe('signing in', () => {
   })
 
   it('works with a confidential client, which authenticates with its secret', async () => {
-    config.oidc = { ...OIDC, clientSecret: 'stub-secret' }
+    config.oidc = { ...STUB_OIDC, clientSecret: 'stub-secret' }
     oidcStubState.clientSecret = 'stub-secret'
     await linked()
     const trip = await toProvider({ intent: 'sign-in' })
@@ -474,7 +462,7 @@ describe('a first sign-in that no account is linked to', () => {
 
   describe('with OIDC_LINK_BY_EMAIL', () => {
     beforeEach(() => {
-      config.oidc = { ...OIDC, linkByEmail: true }
+      config.oidc = { ...STUB_OIDC, linkByEmail: true }
     })
 
     it('links the one enabled account whose confirmed address matches the verified email, and signs in', async () => {
@@ -520,7 +508,7 @@ describe('a first sign-in that no account is linked to', () => {
     })
 
     it('never links an admin or auditor by email, records the refusal, and makes no account instead', async () => {
-      config.oidc = { ...OIDC, linkByEmail: true, newAccounts: true }
+      config.oidc = { ...STUB_OIDC, linkByEmail: true, newAccounts: true }
       for (const role of ['admin', 'auditor'] as const) {
         await raw`delete from users`
         await raw`delete from oidc_states`
@@ -576,7 +564,7 @@ describe('a first sign-in that no account is linked to', () => {
     })
 
     it('keeps signing in an account single sign-on made, once it is made an admin', async () => {
-      config.oidc = { ...OIDC, linkByEmail: true, newAccounts: true }
+      config.oidc = { ...STUB_OIDC, linkByEmail: true, newAccounts: true }
       expect((await signInAs(verified)).headers.get('location')).toBe('/account?status=welcome')
       await raw`update users set role = 'admin'`
       await raw`delete from oidc_states`
@@ -612,7 +600,7 @@ describe('a first sign-in that no account is linked to', () => {
 
   describe('with OIDC_NEW_ACCOUNTS', () => {
     beforeEach(() => {
-      config.oidc = { ...OIDC, newAccounts: true }
+      config.oidc = { ...STUB_OIDC, newAccounts: true }
     })
 
     it('makes a member with no password, the verified email confirmed, links it and signs in', async () => {
@@ -652,7 +640,7 @@ describe('a first sign-in that no account is linked to', () => {
     })
 
     it('links by email first, when that is on too', async () => {
-      config.oidc = { ...OIDC, newAccounts: true, linkByEmail: true }
+      config.oidc = { ...STUB_OIDC, newAccounts: true, linkByEmail: true }
       const ada = await withEmail('ada', 'ada@example.org')
       expect((await signInAs(verified)).headers.get('location')).toBe('/library/1')
       expect(await findIdentity(getDb(), STUB_ISSUER, 'sub-new')).toMatchObject({ userId: ada.id })
@@ -714,7 +702,7 @@ describe('confirming with single sign-on', () => {
   })
 
   it('refuses a sign-in in none of the allowed groups', async () => {
-    config.oidc = { ...OIDC, allowedGroups: ['readers'] }
+    config.oidc = { ...STUB_OIDC, allowedGroups: ['readers'] }
     const { tokenHash, cookie } = await passwordless()
     oidcStubState.claims = { sub: 'sub-1', groups: ['others'] }
     const { back } = await confirm(cookie)
@@ -805,7 +793,7 @@ describe('groups', () => {
     (await raw<{ role: string }[]>`select role from users where username = ${username}`)[0]?.role
 
   it('refuse a reader in none of the allowed groups, linked or not, before any account is made', async () => {
-    config.oidc = { ...OIDC, allowedGroups: ['readers'], newAccounts: true }
+    config.oidc = { ...STUB_OIDC, allowedGroups: ['readers'], newAccounts: true }
     const ann = await linked('ann', 'sub-1')
     oidcStubState.claims = { sub: 'sub-1', groups: ['others'] }
     const refused = await signIn()
@@ -823,7 +811,7 @@ describe('groups', () => {
   })
 
   it('keep a reader in none of the allowed groups from linking', async () => {
-    config.oidc = { ...OIDC, allowedGroups: ['readers'] }
+    config.oidc = { ...STUB_OIDC, allowedGroups: ['readers'] }
     const { user, cookie } = await signedIn()
     oidcStubState.claims = { sub: 'sub-ann', groups: ['others'] }
     const trip = await toProvider({ intent: 'link', current: PASSWORD }, cookie)
@@ -833,7 +821,7 @@ describe('groups', () => {
   })
 
   it('let in a reader in an allowed group, read from UserInfo when the ID token has none', async () => {
-    config.oidc = { ...OIDC, allowedGroups: ['readers'] }
+    config.oidc = { ...STUB_OIDC, allowedGroups: ['readers'] }
     await linked()
     oidcStubState.claims = { sub: 'sub-1', email: 'ann@idp.test', email_verified: true }
     oidcStubState.userinfo = { groups: ['readers'] }
@@ -842,7 +830,7 @@ describe('groups', () => {
   })
 
   it('make a reader in an admin group an admin, and a member once they leave it, recording each change', async () => {
-    config.oidc = { ...OIDC, adminGroups: ['admins'] }
+    config.oidc = { ...STUB_OIDC, adminGroups: ['admins'] }
     await createUser(getDb(), 'boss', 'hash', 'admin')
     const ann = await linked()
     oidcStubState.claims = { sub: 'sub-1', groups: ['readers', 'admins'] }
@@ -858,7 +846,7 @@ describe('groups', () => {
   })
 
   it('keep an auditor outside the admin groups an auditor, and make them an admin inside one (#147)', async () => {
-    config.oidc = { ...OIDC, adminGroups: ['admins'] }
+    config.oidc = { ...STUB_OIDC, adminGroups: ['admins'] }
     await createUser(getDb(), 'boss', 'hash', 'admin')
     const ann = await linked()
     await raw`update users set role = 'auditor' where id = ${ann.id}`
@@ -872,7 +860,7 @@ describe('groups', () => {
   })
 
   it('never demote the last enabled admin, and log that it was kept', async () => {
-    config.oidc = { ...OIDC, adminGroups: ['admins'] }
+    config.oidc = { ...STUB_OIDC, adminGroups: ['admins'] }
     const ann = await createUser(getDb(), 'ann', 'hash', 'admin')
     await linkIdentity(getDb(), { userId: ann.id, issuer: STUB_ISSUER, subject: 'sub-1', email: null, via: 'account' })
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
@@ -891,7 +879,7 @@ describe('groups', () => {
     await signIn()
     expect(await roleOf('boss')).toBe('admin')
 
-    config.oidc = { ...OIDC, adminGroups: ['admins'] }
+    config.oidc = { ...STUB_OIDC, adminGroups: ['admins'] }
     const { user, cookie } = await signedIn('ann')
     oidcStubState.claims = { sub: 'sub-9', groups: ['admins'] }
     const trip = await toProvider({ intent: 'link', current: PASSWORD }, cookie)

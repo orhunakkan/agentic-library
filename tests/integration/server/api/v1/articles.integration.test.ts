@@ -36,7 +36,7 @@ import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import { XSS_CORPUS } from '../../../../fixtures/xss-corpus'
 import { apiReader, origin, send } from '../../../../support/server/api'
 import { readyEbook } from '../../../../support/server/audiobooks'
-import { parsed } from '../../../../support/server/openapi'
+import { parsed, parsedAnswer } from '../../../../support/server/openapi'
 import { fillPace } from '../../../../support/server/pace'
 import { queuedEvents, webhookFor } from '../../../../support/server/webhooks'
 
@@ -104,18 +104,16 @@ const SITE = 'http://news.example'
 
 /** Each endpoint called as a script calls it, its answer checked against the document: the status and the body. */
 const calls = (bearer: string) => ({
-  save: async (body: unknown) => {
-    const response = await handleArticleSave(send('POST', ARTICLES, { bearer, body }), WEB)
-    return [response.status, await parsed(ARTICLES, 'post', response)] as const
-  },
-  change: async (book: string, body: unknown) => {
-    const response = await handleArticleChange(send('PATCH', `${ARTICLES}/${book}`, { bearer, body }), book)
-    return [response.status, await parsed(ARTICLE, 'patch', response)] as const
-  },
-  remove: async (book: string) => {
-    const response = await handleArticleDelete(send('DELETE', `${ARTICLES}/${book}`, { bearer }), book)
-    return [response.status, await parsed(ARTICLE, 'delete', response)] as const
-  },
+  save: async (body: unknown) =>
+    parsedAnswer(ARTICLES, 'post', await handleArticleSave(send('POST', ARTICLES, { bearer, body }), WEB)),
+  change: async (book: string, body: unknown) =>
+    parsedAnswer(
+      ARTICLE,
+      'patch',
+      await handleArticleChange(send('PATCH', `${ARTICLES}/${book}`, { bearer, body }), book),
+    ),
+  remove: async (book: string) =>
+    parsedAnswer(ARTICLE, 'delete', await handleArticleDelete(send('DELETE', `${ARTICLES}/${book}`, { bearer }), book)),
 })
 
 async function writer() {

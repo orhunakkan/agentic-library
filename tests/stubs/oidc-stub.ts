@@ -1,4 +1,5 @@
 import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto'
+import type { OidcConfig } from '~/server/config'
 
 /**
  * A stand-in OpenID Connect provider at https://idp.test, as a `fetch` handler: discovery, a JWKS, the token endpoint
@@ -9,6 +10,20 @@ import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto'
 
 export const STUB_ISSUER = 'https://idp.test'
 export const STUB_CLIENT_ID = 'folio-test'
+
+/** Folio's single sign-on set to the stub, as a public client, with every choice left at its default. */
+export const STUB_OIDC: OidcConfig = {
+  issuer: STUB_ISSUER,
+  clientId: STUB_CLIENT_ID,
+  clientSecret: null,
+  name: 'Stub ID',
+  allowHttp: false,
+  linkByEmail: false,
+  newAccounts: false,
+  groupsClaim: 'groups',
+  adminGroups: [],
+  allowedGroups: [],
+}
 
 /** The claims the next sign-in gets, beside the ones the stub sets itself (iss, aud, exp, iat, nonce). */
 export interface StubClaims {

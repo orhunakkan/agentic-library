@@ -110,6 +110,9 @@ export function resetRequestCounts(): void {
  * hour kept, or null before the first write. The hours are UTC's, as the rows are, whatever the session's time zone.
  */
 export async function requestTotals(db: Db, now = new Date()): Promise<ServerRequests> {
+  const thisHour = db`date_trunc('hour', ${now}::timestamptz, 'UTC')`
+  const lastDay = db`hour >= ${thisHour} - interval '23 hours'`
+  const lastMonth = db`hour >= ${thisHour} - interval '719 hours'`
   const [row] = await db<
     {
       day_requests: string
@@ -122,17 +125,12 @@ export async function requestTotals(db: Db, now = new Date()): Promise<ServerReq
     }[]
   >`
     select
-      coalesce(sum(requests) filter (where hour >= date_trunc('hour', ${now}::timestamptz, 'UTC') - interval '23 hours'), 0)::text
-        as day_requests,
-      coalesce(sum(errors) filter (where hour >= date_trunc('hour', ${now}::timestamptz, 'UTC') - interval '23 hours'), 0)::text
-        as day_errors,
-      coalesce(sum(slow) filter (where hour >= date_trunc('hour', ${now}::timestamptz, 'UTC') - interval '23 hours'), 0)::text as day_slow,
-      coalesce(sum(requests) filter (where hour >= date_trunc('hour', ${now}::timestamptz, 'UTC') - interval '719 hours'), 0)::text
-        as month_requests,
-      coalesce(sum(errors) filter (where hour >= date_trunc('hour', ${now}::timestamptz, 'UTC') - interval '719 hours'), 0)::text
-        as month_errors,
-      coalesce(sum(slow) filter (where hour >= date_trunc('hour', ${now}::timestamptz, 'UTC') - interval '719 hours'), 0)::text
-        as month_slow,
+      coalesce(sum(requests) filter (where ${lastDay}), 0)::text as day_requests,
+      coalesce(sum(errors) filter (where ${lastDay}), 0)::text as day_errors,
+      coalesce(sum(slow) filter (where ${lastDay}), 0)::text as day_slow,
+      coalesce(sum(requests) filter (where ${lastMonth}), 0)::text as month_requests,
+      coalesce(sum(errors) filter (where ${lastMonth}), 0)::text as month_errors,
+      coalesce(sum(slow) filter (where ${lastMonth}), 0)::text as month_slow,
       min(hour) as since
     from request_hours`
   return {

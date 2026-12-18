@@ -2,13 +2,12 @@ import '@tanstack/react-start/server-only'
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { isUuid } from '../../shared/uuid.ts'
 import type { TokenScope } from '../access-tokens/input.ts'
-import type { RevokeVia } from '../access-tokens/store.ts'
+import type { RevokeVia, TokenUserRow } from '../access-tokens/store.ts'
 import { recordEvent } from '../audit.ts'
 import type { Db, Pool } from '../db.ts'
 import { takePace } from '../pace.ts'
 import { hashToken, newOauthToken } from '../security.ts'
-import type { SessionUser } from '../sessions.ts'
-import type { Role } from '../users.ts'
+import { type SessionUser, sessionUserOf } from '../sessions.ts'
 
 /**
  * The connections readers allow apps, and their codes and tokens, kept as SHA-256 alone.
@@ -244,33 +243,14 @@ export interface AppUser extends SessionUser {
  * Notes the connection's use, at most every 10 minutes.
  */
 export async function findAppToken(db: Db, tokenHash: Buffer): Promise<AppUser | null> {
-  const [row] = await db<
-    {
-      id: string
-      user_id: string
-      username: string
-      role: Role
-      locale: string | null
-      expires_at: Date
-      scope: TokenScope
-      stale: boolean
-    }[]
-  >`
+  const [row] = await db<TokenUserRow[]>`
     select a.id, a.user_id, u.username, u.role, u.locale, t.expires_at, a.scope,
       (a.last_used_at is null or a.last_used_at <= now() - ${TOUCH_EVERY}::interval) as stale
     from oauth_tokens t join connected_apps a on a.id = t.app_id join users u on u.id = a.user_id
     where t.token_hash = ${tokenHash} and t.kind = 'access' and t.expires_at > now() and u.disabled_at is null`
   if (!row) return null
   if (row.stale) await db`update connected_apps set last_used_at = now() where id = ${row.id}`
-  return {
-    appId: row.id,
-    userId: Number(row.user_id),
-    username: row.username,
-    role: row.role,
-    locale: row.locale,
-    expiresAt: row.expires_at,
-    scope: row.scope,
-  }
+  return { appId: row.id, ...sessionUserOf(row), scope: row.scope }
 }
 
 export interface ConnectedAppRow {

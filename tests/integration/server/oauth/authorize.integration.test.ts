@@ -1,7 +1,7 @@
 import type { ReservedSql } from 'postgres'
 import { afterAll, beforeEach, describe, expect, vi } from 'vitest'
 import { handleLogin } from '~/server/account-actions'
-import { getConfig, type OidcConfig } from '~/server/config'
+import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
 import { handleMcp } from '~/server/mcp/handler'
 import { type ConsentShown, handleConsent, showConsent } from '~/server/oauth/authorize'
@@ -15,7 +15,8 @@ import { OAUTH_AUTHORIZE_LIMIT, USERNAME_LIMIT } from '~/server/rate-limit'
 import { hashToken } from '~/server/security'
 import { markReauthenticated } from '~/server/sessions'
 import { handleSignInCode } from '~/server/totp/sign-in'
-import { authorize, oidcStubFetch, resetOidcStub, STUB_CLIENT_ID, STUB_ISSUER } from '../../../stubs/oidc-stub'
+import { authorize, oidcStubFetch, resetOidcStub, STUB_ISSUER, STUB_OIDC } from '../../../stubs/oidc-stub'
+import { mcpPost } from '../../../support/server/api'
 import { it, raw } from '../../../support/server/db-test'
 import { askToken, CLIENT_ID, pkce, REDIRECT_URI } from '../../../support/server/oauth'
 import { fillPace } from '../../../support/server/pace'
@@ -27,18 +28,6 @@ const CHEAP = { memory: 1024, passes: 1, parallelism: 1 }
 const config = getConfig()
 const origin = config.appOrigin
 const CLI = 'https://claude.ai/oauth/claude-code-client-metadata'
-const OIDC: OidcConfig = {
-  issuer: STUB_ISSUER,
-  clientId: STUB_CLIENT_ID,
-  clientSecret: null,
-  name: 'Stub ID',
-  allowHttp: false,
-  linkByEmail: false,
-  newAccounts: false,
-  groupsClaim: 'groups',
-  adminGroups: [],
-  allowedGroups: [],
-}
 
 /** Claude's two documents, as it serves them. */
 const DOCUMENTS: Record<string, object> = {
@@ -130,13 +119,7 @@ const events = () =>
     select event, detail from audit_events where event like 'connected_app.%' order by id`
 
 const initialize = (headers: Record<string, string>, method = 'tools/list') =>
-  handleMcp(
-    new Request(`${origin}/api/mcp`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...headers },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: {} }),
-    }),
-  )
+  handleMcp(mcpPost({ jsonrpc: '2.0', id: 1, method, params: {} }, headers))
 
 describe('an app that has only the server’s address', () => {
   it('finds its way from a 401 through consent to a tool call, and refreshes', async () => {
@@ -357,6 +340,28 @@ describe('signing in on the way', () => {
       .find((line) => line.split('=')[0]?.endsWith(name))
       ?.split(';')[0] ?? ''
 
+  /** An account with no password, which signs in at the stub provider. */
+  async function ssoUser() {
+    config.oidc = { ...STUB_OIDC }
+    const sso = await testUser(getDb(), 'sso', null)
+    await linkIdentity(getDb(), { userId: sso.id, issuer: STUB_ISSUER, subject: 'sub-1', email: null, via: 'created' })
+    return sso
+  }
+
+  /** Goes to the provider to sign in or confirm and comes back, as a browser does: where Folio sends it on. */
+  async function viaProvider(intent: 'sign-in' | 'confirm', next: string, as = '') {
+    const started = await handleOidcStart(form('/oidc/start', { intent, next }, as), { fetch: oidcStubFetch })
+    const { code, state } = authorize(started.headers.get('location') ?? '')
+    const oidcCookie = cookieIn(started, 'oidc')
+    const back = await handleOidcCallback(
+      new Request(`${origin}/oidc/callback?${new URLSearchParams({ code, state })}`, {
+        headers: { cookie: as ? `${as}; ${oidcCookie}` : oidcCookie },
+      }),
+      { fetch: oidcStubFetch },
+    )
+    return back.headers.get('location')
+  }
+
   it('comes back with the same request after a password, and after a two-step code', async () => {
     const search = query({ state: `0123${'s'.repeat(1900)}` })
     const next = nextOf(await open(search, null))
@@ -374,19 +379,9 @@ describe('signing in on the way', () => {
   })
 
   it('comes back with the same request after single sign-on', async () => {
-    config.oidc = { ...OIDC }
-    const sso = await testUser(getDb(), 'sso', null)
-    await linkIdentity(getDb(), { userId: sso.id, issuer: STUB_ISSUER, subject: 'sub-1', email: null, via: 'created' })
+    await ssoUser()
     const next = nextOf(await open(query({ state: `0123${'s'.repeat(1900)}` }), null))
-    const started = await handleOidcStart(form('/oidc/start', { intent: 'sign-in', next }), { fetch: oidcStubFetch })
-    const { code, state } = authorize(started.headers.get('location') ?? '')
-    const back = await handleOidcCallback(
-      new Request(`${origin}/oidc/callback?${new URLSearchParams({ code, state })}`, {
-        headers: { cookie: cookieIn(started, 'oidc') },
-      }),
-      { fetch: oidcStubFetch },
-    )
-    expect(back.headers.get('location')).toBe(next)
+    expect(await viaProvider('sign-in', next)).toBe(next)
   })
 
   it('refuses an Allow whose password was changed, or whose session was ended, while it was being checked', async () => {
@@ -429,10 +424,7 @@ describe('signing in on the way', () => {
   })
 
   it('has an account with no password confirm at its provider, once for each app', async () => {
-    config.oidc = { ...OIDC }
-    const sso = await testUser(getDb(), 'sso', null)
-    await linkIdentity(getDb(), { userId: sso.id, issuer: STUB_ISSUER, subject: 'sub-1', email: null, via: 'created' })
-    const as = await sessionCookie(getDb(), sso.id)
+    const as = await sessionCookie(getDb(), (await ssoUser()).id)
     const page = asked(await open(query(), as))
     expect(page.confirmation).toEqual({ name: 'Stub ID', confirmed: false })
     expect(await post({ intent: 'allow', request: query(), scope: 'read' }, { as })).toMatchObject({
@@ -441,17 +433,7 @@ describe('signing in on the way', () => {
     })
 
     const next = `/oauth/authorize${query()}`
-    const started = await handleOidcStart(form('/oidc/start', { intent: 'confirm', next }, as), {
-      fetch: oidcStubFetch,
-    })
-    const { code, state } = authorize(started.headers.get('location') ?? '')
-    const back = await handleOidcCallback(
-      new Request(`${origin}/oidc/callback?${new URLSearchParams({ code, state })}`, {
-        headers: { cookie: `${as}; ${cookieIn(started, 'oidc')}` },
-      }),
-      { fetch: oidcStubFetch },
-    )
-    expect(back.headers.get('location')).toBe(next)
+    expect(await viaProvider('confirm', next, as)).toBe(next)
     expect(asked(await open(query(), as)).confirmation).toEqual({ name: 'Stub ID', confirmed: true })
     /** A request that can't be allowed leaves the confirmation for one that can. */
     const faulty = await post({ intent: 'allow', request: query({ response_type: 'token' }) }, { as })

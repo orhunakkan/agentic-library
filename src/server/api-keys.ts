@@ -1,7 +1,7 @@
 import '@tanstack/react-start/server-only'
 import { getConfig, type Kek } from './config.ts'
 import { type Db, getDb } from './db.ts'
-import { associatedData, open, seal } from './key-crypto.ts'
+import { associatedData, open, resealRows, type SealedColumns, seal } from './key-crypto.ts'
 
 /**
  * Whose key a row holds: the AI providers', the reader's own endpoint's, ElevenLabs' for read aloud, or Readwise's,
@@ -63,14 +63,10 @@ export async function deleteKey(db: Db, userId: number, provider: Provider): Pro
   return result.count > 0
 }
 
-interface SealedRow {
+interface SealedRow extends SealedColumns {
   id: string
   user_id: string
   provider: Provider
-  ciphertext: Buffer
-  iv: Buffer
-  auth_tag: Buffer
-  kek_id: number
 }
 
 function decryptRow(row: SealedRow, keks: readonly Kek[]): string {
@@ -124,19 +120,13 @@ export async function withOptionalKey<T>(
 export async function rotateKeys(db: Db, current: Kek, previous: Kek | null) {
   const rows = await db<SealedRow[]>`
     select id, user_id, provider, ciphertext, iv, auth_tag, kek_id from api_keys where kek_id <> ${current.id}`
-  let rotated = 0
-  let unreadable = 0
-  for (const row of rows) {
-    if (!previous || row.kek_id !== previous.id) {
-      unreadable++
-      continue
-    }
-    const sealed = seal(decryptRow(row, [previous]), current, associatedData(row.user_id, row.provider))
-    await db`
+  return resealRows(
+    rows,
+    { current, previous },
+    (row) => associatedData(row.user_id, row.provider),
+    (row, sealed) => db`
       update api_keys set ciphertext = ${sealed.ciphertext}, iv = ${sealed.iv}, auth_tag = ${sealed.authTag},
         kek_id = ${sealed.kekId}
-      where id = ${row.id} and kek_id = ${row.kek_id}`
-    rotated++
-  }
-  return { rotated, unreadable }
+      where id = ${row.id} and kek_id = ${row.kek_id}`,
+  )
 }

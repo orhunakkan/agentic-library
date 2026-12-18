@@ -26,3 +26,47 @@ export function open(sealed: Omit<Sealed, 'kekId'>, kek: Kek, aad: Buffer): stri
   decipher.setAuthTag(sealed.authTag)
   return Buffer.concat([decipher.update(sealed.ciphertext), decipher.final()]).toString('utf8')
 }
+
+/** A row that keeps a sealed secret, with the columns as the tables name them. */
+export interface SealedColumns {
+  ciphertext: Buffer
+  iv: Buffer
+  auth_tag: Buffer
+  kek_id: number
+}
+
+/**
+ * The secret a row holds, opened with whichever of `keks` it is under. Throws when it is under neither, naming the
+ * secret as `whose`.
+ */
+export function openRow(row: SealedColumns, keks: readonly (Kek | null)[], aad: Buffer, whose: string): string {
+  const kek = keks.find((known) => known?.id === row.kek_id)
+  if (!kek) throw new Error(`${whose} is under an unknown KEK (id ${row.kek_id})`)
+  return open({ ciphertext: row.ciphertext, iv: row.iv, authTag: row.auth_tag }, kek, aad)
+}
+
+/**
+ * A KEK rotation's work on one table: re-seals each of `rows` that is under `previous` with `current`, under the same
+ * associated data, and has `save` write it back. A row under any other KEK can't be opened, so it is left as it is and
+ * counted as unreadable.
+ */
+export async function resealRows<Row extends SealedColumns>(
+  rows: readonly Row[],
+  { current, previous }: { current: Kek; previous: Kek | null },
+  aadOf: (row: Row) => Buffer,
+  save: (row: Row, sealed: Sealed) => Promise<unknown>,
+): Promise<{ rotated: number; unreadable: number }> {
+  let rotated = 0
+  let unreadable = 0
+  for (const row of rows) {
+    if (!previous || row.kek_id !== previous.id) {
+      unreadable++
+      continue
+    }
+    const aad = aadOf(row)
+    const secret = open({ ciphertext: row.ciphertext, iv: row.iv, authTag: row.auth_tag }, previous, aad)
+    await save(row, seal(secret, current, aad))
+    rotated++
+  }
+  return { rotated, unreadable }
+}

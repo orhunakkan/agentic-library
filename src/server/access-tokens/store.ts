@@ -5,8 +5,7 @@ import type { Db, Pool } from '../db.ts'
 import { dropHandoffs } from '../handoffs.ts'
 import { endUserApps } from '../oauth/store.ts'
 import { endOpdsKeys } from '../opds/keys.ts'
-import { deleteUserSessions, SESSION_IDLE, type SessionUser } from '../sessions.ts'
-import type { Role } from '../users.ts'
+import { deleteUserSessions, SESSION_IDLE, type SessionUser, type SessionUserRow, sessionUserOf } from '../sessions.ts'
 import type { TokenScope } from './input.ts'
 
 export { MAX_ACCESS_TOKENS }
@@ -54,6 +53,13 @@ export interface TokenUser extends SessionUser {
   scope: TokenScope
 }
 
+/** What looking up a token reads of it and its reader: an access token here, a connected app's in `findAppToken`. */
+export interface TokenUserRow extends SessionUserRow {
+  id: string
+  scope: TokenScope
+  stale: boolean
+}
+
 export async function createAccessToken(
   pool: Pool,
   {
@@ -93,19 +99,7 @@ export async function createAccessToken(
 }
 
 export async function findAccessToken(db: Db, tokenHash: Buffer): Promise<TokenUser | null> {
-  const [row] = await db<
-    {
-      id: string
-      user_id: string
-      username: string
-      role: Role
-      locale: string | null
-      expires_at: Date
-      scope: TokenScope
-      ended: boolean
-      stale: boolean
-    }[]
-  >`
+  const [row] = await db<(TokenUserRow & { ended: boolean })[]>`
     select t.id, t.user_id, u.username, u.role, u.locale, t.expires_at, t.scope,
       (t.expires_at <= now() or coalesce(t.last_used_at, t.created_at) <= now() - ${SESSION_IDLE}::interval
         or u.disabled_at is not null) as ended,
@@ -118,15 +112,7 @@ export async function findAccessToken(db: Db, tokenHash: Buffer): Promise<TokenU
     return null
   }
   if (row.stale) await db`update access_tokens set last_used_at = now() where id = ${row.id}`
-  return {
-    tokenId: row.id,
-    userId: Number(row.user_id),
-    username: row.username,
-    role: row.role,
-    locale: row.locale,
-    expiresAt: row.expires_at,
-    scope: row.scope,
-  }
+  return { tokenId: row.id, ...sessionUserOf(row), scope: row.scope }
 }
 
 export async function listAccessTokens(db: Db, userId: number): Promise<AccessTokenRow[]> {

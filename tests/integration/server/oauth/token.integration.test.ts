@@ -8,7 +8,7 @@ import { endApp, findAppToken, listApps, MAX_CONNECTED_APPS, sweepApps } from '~
 import { handleRevoke, handleToken } from '~/server/oauth/token'
 import { OAUTH_REFRESH_LIMIT } from '~/server/rate-limit'
 import { hashToken } from '~/server/security'
-import { get, origin } from '../../../support/server/api'
+import { get, mcpPost, origin } from '../../../support/server/api'
 import { it, raw } from '../../../support/server/db-test'
 import { allowedApp, askToken, CLIENT_ID, codeGrant, connectedApp, formPost } from '../../../support/server/oauth'
 import { fillPace } from '../../../support/server/pace'
@@ -41,15 +41,7 @@ const age = (token: string, seconds: number) => raw`
 /** Whether a token is let in to the MCP endpoint. */
 async function worksAtMcp(token: string): Promise<boolean> {
   const response = await handleMcp(
-    new Request(`${origin}/api/mcp`, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${token}`,
-        'content-type': 'application/json',
-        accept: 'application/json, text/event-stream',
-      },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
-    }),
+    mcpPost({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }, { authorization: `Bearer ${token}` }),
   )
   if (response.status === 200) return true
   expect(response.status).toBe(401)

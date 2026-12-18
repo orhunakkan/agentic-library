@@ -17,6 +17,26 @@ export interface SessionUser {
   sessionTokenHash?: Buffer
 }
 
+/** The columns a session's, access token's or app token's lookup reads about its reader. */
+export interface SessionUserRow {
+  user_id: string
+  username: string
+  role: Role
+  locale: string | null
+  expires_at: Date
+}
+
+/** The reader a session or token row stands for. */
+export function sessionUserOf(row: SessionUserRow): SessionUser {
+  return {
+    userId: Number(row.user_id),
+    username: row.username,
+    role: row.role,
+    locale: row.locale,
+    expiresAt: row.expires_at,
+  }
+}
+
 /** How long a confirmation at the single sign-on provider stands in for the password, for one change. */
 const REAUTH_WINDOW = '5 minutes'
 
@@ -34,17 +54,7 @@ export async function createSession(
 }
 
 export async function findSession(db: Db, tokenHash: Buffer): Promise<SessionUser | null> {
-  const [row] = await db<
-    {
-      user_id: string
-      username: string
-      role: Role
-      locale: string | null
-      expires_at: Date
-      ended: boolean
-      stale: boolean
-    }[]
-  >`
+  const [row] = await db<(SessionUserRow & { ended: boolean; stale: boolean })[]>`
     select s.user_id, u.username, u.role, u.locale, s.expires_at,
       (s.expires_at <= now() or s.last_seen_at <= now() - ${SESSION_IDLE}::interval or u.disabled_at is not null)
         as ended,
@@ -57,14 +67,7 @@ export async function findSession(db: Db, tokenHash: Buffer): Promise<SessionUse
     return null
   }
   if (row.stale) await db`update sessions set last_seen_at = now() where token_hash = ${tokenHash}`
-  return {
-    userId: Number(row.user_id),
-    username: row.username,
-    role: row.role,
-    locale: row.locale,
-    expiresAt: row.expires_at,
-    sessionTokenHash: tokenHash,
-  }
+  return { ...sessionUserOf(row), sessionTokenHash: tokenHash }
 }
 
 /** Notes that the session's reader just signed in again at the single sign-on provider. */

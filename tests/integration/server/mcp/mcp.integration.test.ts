@@ -21,7 +21,7 @@ import { saveBatch } from '~/server/sync/store'
 import { apiArticleSavedSchema } from '~/shared/api/v1'
 import { privateBookSlug } from '~/shared/content/book-slug'
 import { anthropicKey, anthropicStub } from '../../../stubs/anthropic-stub'
-import { apiReader, get, origin, read } from '../../../support/server/api'
+import { apiReader, get, mcpPost, origin, read } from '../../../support/server/api'
 import { readyAudiobook, readyEbook } from '../../../support/server/audiobooks'
 import { it, raw } from '../../../support/server/db-test'
 import { connectedApp } from '../../../support/server/oauth'
@@ -81,14 +81,7 @@ const INITIALIZE = {
 
 /** A JSON-RPC message posted as a client would, with whatever headers the test gives. */
 function post(body: unknown, headers: Record<string, string> = {}): Promise<Response> {
-  return handleMcp(
-    new Request(MCP_URL, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...headers },
-      body: typeof body === 'string' ? body : JSON.stringify(body),
-    }),
-    { fetch: providerFetch, web: WEB },
-  )
+  return handleMcp(mcpPost(body, headers), { fetch: providerFetch, web: WEB })
 }
 
 /** The JSON-RPC message in an answer, sent as JSON or as the data of a server-sent event. */

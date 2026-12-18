@@ -13,7 +13,7 @@ import {
 import { recordEvent } from '../audit.ts'
 import { getConfig, type Kek } from '../config.ts'
 import type { Db, Pool } from '../db.ts'
-import { associatedData, open, type Sealed, seal } from '../key-crypto.ts'
+import { associatedData, openRow, resealRows, type Sealed, type SealedColumns, seal } from '../key-crypto.ts'
 import { SECRET_PREFIX } from './sign.ts'
 
 const SECRET_BYTES = 32
@@ -27,12 +27,8 @@ export const MAX_WAITING = 20_000
 /** How long a finished delivery is kept, to list it and to send a failed one again. */
 const KEPT_DAYS = 7
 
-export interface SealedSecret {
+export interface SealedSecret extends SealedColumns {
   user_id: string
-  ciphertext: Buffer
-  iv: Buffer
-  auth_tag: Buffer
-  kek_id: number
 }
 
 const secretAad = (userId: number | string) => associatedData(userId, 'webhook')
@@ -46,9 +42,7 @@ function newSecret(userId: number): { secret: string; sealed: Sealed } {
 
 /** The secret a row holds. Throws when its KEK is neither of `keks`. */
 export function openSecret(row: SealedSecret, keks: readonly (Kek | null)[]): string {
-  const kek = keks.find((known) => known?.id === row.kek_id)
-  if (!kek) throw new Error(`A webhook secret of user ${row.user_id} is under an unknown KEK (id ${row.kek_id})`)
-  return open({ ciphertext: row.ciphertext, iv: row.iv, authTag: row.auth_tag }, kek, secretAad(row.user_id))
+  return openRow(row, keks, secretAad(row.user_id), `A webhook secret of user ${row.user_id}`)
 }
 
 /**
@@ -257,19 +251,13 @@ export async function sweepDeliveries(db: Db): Promise<void> {
 export async function rotateWebhookSecrets(db: Db, current: Kek, previous: Kek | null) {
   const rows = await db<(SealedSecret & { id: string })[]>`
     select id, user_id, ciphertext, iv, auth_tag, kek_id from webhooks where kek_id <> ${current.id}`
-  let rotated = 0
-  let unreadable = 0
-  for (const row of rows) {
-    if (!previous || row.kek_id !== previous.id) {
-      unreadable++
-      continue
-    }
-    const sealed = seal(openSecret(row, [previous]), current, secretAad(row.user_id))
-    await db`
+  return resealRows(
+    rows,
+    { current, previous },
+    (row) => secretAad(row.user_id),
+    (row, sealed) => db`
       update webhooks set ciphertext = ${sealed.ciphertext}, iv = ${sealed.iv}, auth_tag = ${sealed.authTag},
         kek_id = ${sealed.kekId}
-      where id = ${row.id} and kek_id = ${row.kek_id}`
-    rotated++
-  }
-  return { rotated, unreadable }
+      where id = ${row.id} and kek_id = ${row.kek_id}`,
+  )
 }

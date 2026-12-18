@@ -15,7 +15,7 @@ import { MAX_SHELF_BOOKS_PER_USER, MAX_SHELVES_PER_USER } from '~/shared/shelves
 import { apiReader, get, read, type SendOptions, send } from '../../../../support/server/api'
 import { readyAudiobook, readyEbook } from '../../../../support/server/audiobooks'
 import { it, raw } from '../../../../support/server/db-test'
-import { parsed } from '../../../../support/server/openapi'
+import { parsed, parsedAnswer } from '../../../../support/server/openapi'
 import { fillPace } from '../../../../support/server/pace'
 
 afterAll(async () => {
@@ -29,32 +29,28 @@ const SHELF = '/api/v1/shelves/{id}'
 const SHELF_BOOK = '/api/v1/shelves/{id}/books/{book}'
 
 /** Each endpoint called as a client calls it, its answer checked against the document: the status and the body. */
-const calls = (auth: Pick<SendOptions, 'bearer' | 'cookie' | 'from'>) => {
-  const answer = async (path: string, method: Parameters<typeof parsed>[1], response: Response) =>
-    [response.status, await parsed(path, method, response)] as const
-  return {
-    list: async () => answer(SHELVES, 'get', await handleApiShelves(get(SHELVES, auth))),
-    create: async (body: unknown) =>
-      answer(SHELVES, 'post', await handleApiShelfCreate(send('POST', SHELVES, { ...auth, body }))),
-    one: async (id: string) => answer(SHELF, 'get', await handleApiShelf(get(`${SHELVES}/${id}`, auth), id)),
-    change: async (id: string, body: unknown) =>
-      answer(SHELF, 'patch', await handleApiShelfChange(send('PATCH', `${SHELVES}/${id}`, { ...auth, body }), id)),
-    remove: async (id: string) =>
-      answer(SHELF, 'delete', await handleApiShelfDelete(send('DELETE', `${SHELVES}/${id}`, auth), id)),
-    put: async (id: string, book: string) =>
-      answer(
-        SHELF_BOOK,
-        'put',
-        await handleApiShelfBook(send('PUT', `${SHELVES}/${id}/books/${book}`, auth), id, book, true),
-      ),
-    take: async (id: string, book: string) =>
-      answer(
-        SHELF_BOOK,
-        'delete',
-        await handleApiShelfBook(send('DELETE', `${SHELVES}/${id}/books/${book}`, auth), id, book, false),
-      ),
-  }
-}
+const calls = (auth: Pick<SendOptions, 'bearer' | 'cookie' | 'from'>) => ({
+  list: async () => parsedAnswer(SHELVES, 'get', await handleApiShelves(get(SHELVES, auth))),
+  create: async (body: unknown) =>
+    parsedAnswer(SHELVES, 'post', await handleApiShelfCreate(send('POST', SHELVES, { ...auth, body }))),
+  one: async (id: string) => parsedAnswer(SHELF, 'get', await handleApiShelf(get(`${SHELVES}/${id}`, auth), id)),
+  change: async (id: string, body: unknown) =>
+    parsedAnswer(SHELF, 'patch', await handleApiShelfChange(send('PATCH', `${SHELVES}/${id}`, { ...auth, body }), id)),
+  remove: async (id: string) =>
+    parsedAnswer(SHELF, 'delete', await handleApiShelfDelete(send('DELETE', `${SHELVES}/${id}`, auth), id)),
+  put: async (id: string, book: string) =>
+    parsedAnswer(
+      SHELF_BOOK,
+      'put',
+      await handleApiShelfBook(send('PUT', `${SHELVES}/${id}/books/${book}`, auth), id, book, true),
+    ),
+  take: async (id: string, book: string) =>
+    parsedAnswer(
+      SHELF_BOOK,
+      'delete',
+      await handleApiShelfBook(send('DELETE', `${SHELVES}/${id}/books/${book}`, auth), id, book, false),
+    ),
+})
 
 async function writer() {
   const reader = await apiReader('write')
