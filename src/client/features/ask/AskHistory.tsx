@@ -5,7 +5,7 @@ import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
 import { useToast } from '~/client/components/Toast'
 import type { AskThreadSummary } from '~/shared/ask/thread-contract'
 import { switchRoot, switchThumb } from '../ask-voice/MicButton'
-import { useAskedDelete } from '../quizzes/QuizResults'
+import { ConfirmDeleteFieldset, useAskedDelete } from '../quizzes/QuizResults'
 import type { AskState } from './AskPanel'
 import { threadMeta } from './history'
 
@@ -109,7 +109,7 @@ export function AskHistory({ ask, onClose }: { ask: AskState; onClose: () => voi
   const remove = async (id: string) => {
     const removed = await ask.removeThread(id)
     if (removed) {
-      setThreads((list) => list?.filter((t) => t.id !== id) ?? null)
+      setThreads((list) => list?.filter((summary) => summary.id !== id) ?? null)
       heading.current?.focus()
     } else toast(t`Couldn’t delete this conversation.`)
     return removed
@@ -256,31 +256,17 @@ function ThreadRow({
   return (
     <li data-testid="ask-history-thread" data-key={summary.id} className="rounded-xl border border-r-line">
       {confirming ? (
-        <fieldset className="space-y-2 px-3.5 py-2.5 text-[13.5px]">
-          <legend className="float-left mb-2 w-full">
-            <Trans>Delete this conversation? This can’t be undone.</Trans>
-          </legend>
-          <div className="clear-both flex gap-2">
-            <button
-              type="button"
-              onClick={() => void confirm()}
-              disabled={deleting}
-              data-testid="ask-history-delete-confirm"
-              className="inline-flex min-h-9 items-center rounded-full bg-r-accent px-3.5 text-[13px] font-semibold text-r-paper transition hover:brightness-105 disabled:opacity-50"
-            >
-              {t`Delete`}
-            </button>
-            <button
-              type="button"
-              ref={cancelButton}
-              onClick={cancel}
-              data-testid="ask-history-delete-cancel"
-              className={textButton}
-            >
-              {t`Cancel`}
-            </button>
-          </div>
-        </fieldset>
+        <ConfirmDeleteFieldset
+          question={<Trans>Delete this conversation? This can’t be undone.</Trans>}
+          confirmLabel={t`Delete`}
+          testId="ask-history-delete"
+          deleting={deleting}
+          cancelButton={cancelButton}
+          onConfirm={() => void confirm()}
+          onCancel={cancel}
+          className="space-y-2 px-3.5 py-2.5 text-[13.5px]"
+          cancelClassName={textButton}
+        />
       ) : (
         <div className="flex items-start gap-1">
           <button

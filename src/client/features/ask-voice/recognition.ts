@@ -119,11 +119,129 @@ function cachedFor<T>(cache: Map<string, Promise<T>>, lang: string, make: () => 
   return found
 }
 
+interface Timer {
+  set: (fn: () => void, ms: number) => void
+  setOnce: (fn: () => void, ms: number) => void
+  clear: () => void
+}
+
+/** One cancellable timeout: keeps explicit null checks so a handle of `0` clears too. */
+function createTimer(timers: Timers): Timer {
+  let id: unknown = null
+  const clear = () => {
+    if (id !== null) timers.clearTimeout(id)
+    id = null
+  }
+  const set = (fn: () => void, ms: number) => {
+    clear()
+    id = timers.setTimeout(fn, ms)
+  }
+  const setOnce = (fn: () => void, ms: number) => {
+    if (id === null) id = timers.setTimeout(fn, ms)
+  }
+  return { set, setOnce, clear }
+}
+
+function startListening(
+  ctor: RecognitionCtor,
+  timers: Timers,
+  lang: string,
+  options: ListenOptions,
+  onDone: () => void,
+): Session {
+  const recognition = new ctor()
+  recognition.lang = lang
+  recognition.interimResults = true
+  recognition.continuous = options.standby === true
+  recognition.maxAlternatives = 1
+  if (options.local) recognition.processLocally = true
+  let heard = ''
+  let error: string | null = null
+  let done = false
+  let aborted = false
+  let taken = false
+  const cap = createTimer(timers)
+  const quiet = createTimer(timers)
+  const grace = createTimer(timers)
+  const silence = createTimer(timers)
+  const stopRecognition = () => recognition.stop()
+  if (!options.standby) cap.set(stopRecognition, MAX_LISTEN_MS)
+
+  const finish = () => {
+    if (done) return
+    done = true
+    cap.clear()
+    quiet.clear()
+    grace.clear()
+    silence.clear()
+    onDone()
+    recognition.onstart = null
+    recognition.onresult = null
+    recognition.onerror = null
+    recognition.onend = null
+    if (aborted) return
+    if (error === 'aborted') options.onAborted?.()
+    else if (error) options.onError(error)
+    else options.onFinal(heard)
+  }
+
+  const giveUp = () => {
+    error = 'no-speech'
+    finish()
+    recognition.abort()
+  }
+
+  /** Counted from here rather than from `start()`, so a permission prompt doesn't use the wait up. */
+  recognition.onstart = () => {
+    if (options.giveUpAfterMs !== undefined && !heard) silence.setOnce(giveUp, options.giveUpAfterMs)
+  }
+  recognition.onresult = (event) => {
+    if (done) return
+    const before = heard
+    heard = heardText(event.results)
+    if (heard) silence.clear()
+    if (taken && heard !== before) quiet.set(stopRecognition, TAKEN_QUIET_MS)
+    options.onInterim(heard)
+  }
+  recognition.onerror = (event) => {
+    if (done) return
+    error = event.error || 'failed'
+    grace.setOnce(finish, ERROR_GRACE_MS)
+  }
+  recognition.onend = finish
+
+  const session: Session = {
+    stop: () => {
+      if (!done) recognition.stop()
+    },
+    abort: () => {
+      if (done) return
+      aborted = true
+      finish()
+      recognition.abort()
+    },
+    take: () => {
+      if (done || taken) return
+      taken = true
+      cap.setOnce(stopRecognition, MAX_LISTEN_MS)
+      quiet.set(stopRecognition, TAKEN_QUIET_MS)
+    },
+  }
+  try {
+    if (options.track) recognition.start(options.track)
+    else recognition.start()
+  } catch {
+    error = 'failed'
+    timers.setTimeout(finish, 0)
+  }
+  return session
+}
+
 export function createRecognition(deps: RecognitionDeps): Recognition {
   const { ctor, timers } = deps
   const modes = new Map<string, Promise<Mode>>()
   const onlines = new Map<string, Promise<boolean>>()
-  let open: { abort: () => void } | null = null
+  let open: Session | null = null
 
   const availability = async (lang: string, processLocally: boolean): Promise<Availability | 'failed'> => {
     try {
@@ -171,101 +289,13 @@ export function createRecognition(deps: RecognitionDeps): Recognition {
 
   const listen = (lang: string, options: ListenOptions): Session => {
     open?.abort()
-    const recognition = new ctor()
-    recognition.lang = lang
-    recognition.interimResults = true
-    recognition.continuous = options.standby === true
-    recognition.maxAlternatives = 1
-    if (options.local) recognition.processLocally = true
-    let heard = ''
-    let error: string | null = null
-    let done = false
-    let aborted = false
-    let grace: unknown = null
-    let silence: unknown = null
-    let quiet: unknown = null
-    let taken = false
-    const stopAfter = (ms: number) => timers.setTimeout(() => recognition.stop(), ms)
-    let cap = options.standby ? null : stopAfter(MAX_LISTEN_MS)
-
-    const endSilence = () => {
-      if (silence !== null) timers.clearTimeout(silence)
-      silence = null
-    }
-
-    const finish = () => {
-      if (done) return
-      done = true
-      if (cap !== null) timers.clearTimeout(cap)
-      if (quiet !== null) timers.clearTimeout(quiet)
-      if (grace !== null) timers.clearTimeout(grace)
-      endSilence()
+    let finished = false
+    let session: Session | null = null
+    session = startListening(ctor, timers, lang, options, () => {
+      finished = true
       if (open === session) open = null
-      recognition.onstart = null
-      recognition.onresult = null
-      recognition.onerror = null
-      recognition.onend = null
-      if (aborted) return
-      if (error === 'aborted') options.onAborted?.()
-      else if (error) options.onError(error)
-      else options.onFinal(heard)
-    }
-
-    const quietThenStop = () => {
-      if (quiet !== null) timers.clearTimeout(quiet)
-      quiet = stopAfter(TAKEN_QUIET_MS)
-    }
-
-    const giveUp = () => {
-      error = 'no-speech'
-      finish()
-      recognition.abort()
-    }
-
-    /** Counted from here rather than from `start()`, so a permission prompt doesn't use the wait up. */
-    recognition.onstart = () => {
-      if (options.giveUpAfterMs !== undefined && !heard) silence ??= timers.setTimeout(giveUp, options.giveUpAfterMs)
-    }
-    recognition.onresult = (event) => {
-      if (done) return
-      const before = heard
-      heard = heardText(event.results)
-      if (heard) endSilence()
-      if (taken && heard !== before) quietThenStop()
-      options.onInterim(heard)
-    }
-    recognition.onerror = (event) => {
-      if (done) return
-      error = event.error || 'failed'
-      grace ??= timers.setTimeout(finish, ERROR_GRACE_MS)
-    }
-    recognition.onend = finish
-
-    const session = {
-      stop: () => {
-        if (!done) recognition.stop()
-      },
-      abort: () => {
-        if (done) return
-        aborted = true
-        finish()
-        recognition.abort()
-      },
-      take: () => {
-        if (done || taken) return
-        taken = true
-        cap ??= stopAfter(MAX_LISTEN_MS)
-        quietThenStop()
-      },
-    }
-    open = session
-    try {
-      if (options.track) recognition.start(options.track)
-      else recognition.start()
-    } catch {
-      error = 'failed'
-      timers.setTimeout(finish, 0)
-    }
+    })
+    if (!finished) open = session
     return session
   }
 

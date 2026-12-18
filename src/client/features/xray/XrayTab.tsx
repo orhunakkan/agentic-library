@@ -253,6 +253,56 @@ function CurrentChapter({
   )
 }
 
+function BuildControls({
+  data,
+  fresh,
+  canBuild,
+  progress,
+  onBuild,
+  onStop,
+}: {
+  data: XrayState
+  fresh: boolean
+  canBuild: boolean
+  progress: { done: number; total: number } | null
+  onBuild: () => void
+  onStop: () => void
+}) {
+  const { t } = useLingui()
+  if (progress) {
+    const chapter = progress.done + 1
+    const { total } = progress
+    return (
+      <div className="flex items-center justify-between gap-3 rounded-xl bg-r-paper/60 eink:bg-r-paper px-3 py-2.5">
+        <p data-testid="xray-progress" role="status" className="text-[14px] font-medium tabular">
+          {t`Chapter ${chapter} of ${total}`}
+        </p>
+        <button type="button" data-testid="xray-stop" onClick={onStop} className={secondary}>
+          {t`Stop`}
+        </button>
+      </div>
+    )
+  }
+  if (!canBuild || data.missing.length === 0) return null
+  if (fresh) {
+    return (
+      <button type="button" data-testid="xray-build" onClick={onBuild} className={primary}>
+        {t`Build X-Ray`}
+      </button>
+    )
+  }
+  return (
+    <div className="space-y-1.5">
+      <button type="button" data-testid="xray-update" onClick={onBuild} className={secondary}>
+        {t(chaptersLabel(data.missing))}
+      </button>
+      <p data-testid="xray-update-estimate" className="text-[12.5px] leading-relaxed text-r-muted">
+        {t(updateEstimate(data.estimate, data.missing.length))}
+      </p>
+    </div>
+  )
+}
+
 export function XrayTab({
   view,
   signedIn,
@@ -294,8 +344,6 @@ export function XrayTab({
   const provider = data.estimate.provider
   const fresh = data.built.length === 0 && data.entries.length === 0 && data.current.builtTo === null
   const canBuild = data.canBuild && !progress && !adding
-  const chapter = (progress?.done ?? 0) + 1
-  const total = progress?.total ?? 0
   return (
     <div className="space-y-5 px-2 pt-2 pb-4">
       {fresh && (
@@ -306,43 +354,14 @@ export function XrayTab({
       )}
       {!data.canBuild && <Problem text={t(xrayProblemText('no_key', provider))} apiKeys />}
       {ended?.problem && <Problem text={t(xrayProblemText(ended.problem, provider, ended.retryAt, i18n.locale))} />}
-      {progress ? (
-        <div className="flex items-center justify-between gap-3 rounded-xl bg-r-paper/60 eink:bg-r-paper px-3 py-2.5">
-          <p data-testid="xray-progress" role="status" className="text-[14px] font-medium tabular">
-            {t`Chapter ${chapter} of ${total}`}
-          </p>
-          <button type="button" data-testid="xray-stop" onClick={xray.stop} className={secondary}>
-            {t`Stop`}
-          </button>
-        </div>
-      ) : (
-        canBuild &&
-        data.missing.length > 0 &&
-        (fresh ? (
-          <button
-            type="button"
-            data-testid="xray-build"
-            onClick={() => void xray.build(data.missing.length)}
-            className={primary}
-          >
-            {t`Build X-Ray`}
-          </button>
-        ) : (
-          <div className="space-y-1.5">
-            <button
-              type="button"
-              data-testid="xray-update"
-              onClick={() => void xray.build(data.missing.length)}
-              className={secondary}
-            >
-              {t(chaptersLabel(data.missing))}
-            </button>
-            <p data-testid="xray-update-estimate" className="text-[12.5px] leading-relaxed text-r-muted">
-              {t(updateEstimate(data.estimate, data.missing.length))}
-            </p>
-          </div>
-        ))
-      )}
+      <BuildControls
+        data={data}
+        fresh={fresh}
+        canBuild={canBuild}
+        progress={progress}
+        onBuild={() => void xray.build(data.missing.length)}
+        onStop={xray.stop}
+      />
       {data.entries.length > 0 && (
         <XrayIndex
           entries={data.entries}

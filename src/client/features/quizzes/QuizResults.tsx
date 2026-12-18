@@ -1,7 +1,7 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react'
+import { type ReactNode, type RefObject, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useToast } from '~/client/components/Toast'
 import { LocalDate } from '~/client/features/account/ui'
 import { pageLabelText } from '~/client/lib/page-label'
@@ -128,6 +128,56 @@ export function useAskedDelete(onDelete: () => Promise<boolean>) {
   }
 }
 
+/** The confirming step of a delete that asks first: the question, Delete, and Cancel (which takes focus first). */
+export function ConfirmDeleteFieldset({
+  question,
+  confirmLabel,
+  testId,
+  deleting,
+  cancelButton,
+  onConfirm,
+  onCancel,
+  className = 'space-y-2 rounded-xl border border-r-line px-3.5 py-2.5 text-[13.5px]',
+  cancelClassName = textButton,
+}: {
+  question: ReactNode
+  confirmLabel?: string
+  testId: string
+  deleting: boolean
+  cancelButton: RefObject<HTMLButtonElement | null>
+  onConfirm: () => void
+  onCancel: () => void
+  className?: string
+  cancelClassName?: string
+}) {
+  const { t } = useLingui()
+  return (
+    <fieldset className={className}>
+      <legend className="float-left mb-2 w-full">{question}</legend>
+      <div className="clear-both flex gap-2">
+        <button
+          type="button"
+          onClick={onConfirm}
+          disabled={deleting}
+          data-testid={`${testId}-confirm`}
+          className="inline-flex min-h-9 items-center rounded-full bg-r-accent px-3.5 text-[13px] font-semibold text-r-paper transition hover:brightness-105 disabled:opacity-50"
+        >
+          {confirmLabel ?? t`Delete`}
+        </button>
+        <button
+          type="button"
+          ref={cancelButton}
+          onClick={onCancel}
+          data-testid={`${testId}-cancel`}
+          className={cancelClassName}
+        >
+          {t`Cancel`}
+        </button>
+      </div>
+    </fieldset>
+  )
+}
+
 /** A delete that asks first: its button, then the question with Delete and Cancel in its place. */
 function AskedDelete({
   label,
@@ -140,7 +190,6 @@ function AskedDelete({
   testId: string
   onDelete: () => Promise<boolean>
 }) {
-  const { t } = useLingui()
   const { confirming, deleting, deleteButton, cancelButton, askFirst, cancel, confirm } = useAskedDelete(onDelete)
 
   if (!confirming)
@@ -156,29 +205,14 @@ function AskedDelete({
       </button>
     )
   return (
-    <fieldset className="space-y-2 rounded-xl border border-r-line px-3.5 py-2.5 text-[13.5px]">
-      <legend className="float-left mb-2 w-full">{question}</legend>
-      <div className="clear-both flex gap-2">
-        <button
-          type="button"
-          onClick={() => void confirm()}
-          disabled={deleting}
-          data-testid={`${testId}-confirm`}
-          className="inline-flex min-h-9 items-center rounded-full bg-r-accent px-3.5 text-[13px] font-semibold text-r-paper transition hover:brightness-105 disabled:opacity-50"
-        >
-          {t`Delete`}
-        </button>
-        <button
-          type="button"
-          ref={cancelButton}
-          onClick={cancel}
-          data-testid={`${testId}-cancel`}
-          className={textButton}
-        >
-          {t`Cancel`}
-        </button>
-      </div>
-    </fieldset>
+    <ConfirmDeleteFieldset
+      question={question}
+      testId={testId}
+      deleting={deleting}
+      cancelButton={cancelButton}
+      onConfirm={() => void confirm()}
+      onCancel={cancel}
+    />
   )
 }
 
@@ -241,6 +275,55 @@ function StudyGuide({
         />
       </div>
     </details>
+  )
+}
+
+function ChapterResultList({
+  chapters,
+  busy,
+  onFollowUp,
+}: {
+  chapters: readonly QuizChapterView[]
+  busy: boolean
+  onFollowUp?: (resultId: string) => void
+}) {
+  const { t } = useLingui()
+  return (
+    <ul className="space-y-1.5">
+      {chapters.map((chapter) => {
+        const name = t(chapterName(chapter))
+        return (
+          <li
+            key={chapter.chapterIndex}
+            className="rounded-xl border border-r-line px-3.5 py-2.5"
+            data-testid="ask-quiz-result"
+            data-key={chapter.chapterIndex}
+          >
+            <p className="text-[14px] leading-snug [overflow-wrap:anywhere]">{name}</p>
+            <p className="mt-0.5 text-[12.5px] text-r-muted">
+              {t(scoreText(chapter))}
+              {isWeak(chapter) && (
+                <span className="ml-2 font-medium text-r-accent" data-testid="ask-quiz-weak">
+                  {t`Worth another look`}
+                </span>
+              )}
+            </p>
+            {chapter.canFollowUp && onFollowUp && (
+              <button
+                type="button"
+                onClick={() => onFollowUp(chapter.latest.id)}
+                disabled={busy}
+                aria-label={t`Quiz me on what I missed in ${name}`}
+                data-testid="ask-quiz-follow-up"
+                className={`mt-1.5 -ml-3 ${actionButton}`}
+              >
+                {t`Quiz me on what I missed`}
+              </button>
+            )}
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 
@@ -315,43 +398,7 @@ export function QuizResults({
           <h3 id={headingId} className="text-[13.5px] font-medium text-r-muted">
             {t`Your quizzes in this book`}
           </h3>
-          {chapters.length > 0 && (
-            <ul className="space-y-1.5">
-              {chapters.map((chapter) => {
-                const name = t(chapterName(chapter))
-                return (
-                  <li
-                    key={chapter.chapterIndex}
-                    className="rounded-xl border border-r-line px-3.5 py-2.5"
-                    data-testid="ask-quiz-result"
-                    data-key={chapter.chapterIndex}
-                  >
-                    <p className="text-[14px] leading-snug [overflow-wrap:anywhere]">{name}</p>
-                    <p className="mt-0.5 text-[12.5px] text-r-muted">
-                      {t(scoreText(chapter))}
-                      {isWeak(chapter) && (
-                        <span className="ml-2 font-medium text-r-accent" data-testid="ask-quiz-weak">
-                          {t`Worth another look`}
-                        </span>
-                      )}
-                    </p>
-                    {chapter.canFollowUp && onFollowUp && (
-                      <button
-                        type="button"
-                        onClick={() => onFollowUp(chapter.latest.id)}
-                        disabled={busy}
-                        aria-label={t`Quiz me on what I missed in ${name}`}
-                        data-testid="ask-quiz-follow-up"
-                        className={`mt-1.5 -ml-3 ${actionButton}`}
-                      >
-                        {t`Quiz me on what I missed`}
-                      </button>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-          )}
+          {chapters.length > 0 && <ChapterResultList chapters={chapters} busy={busy} onFollowUp={onFollowUp} />}
           {guide ? (
             <StudyGuide guide={guide} write={write} onDelete={deleteGuide} onNavigate={onNavigate} />
           ) : (

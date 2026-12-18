@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { browserStorage } from '~/client/lib/storage-keys'
 import { useOnline } from '~/client/lib/use-online'
 import { getAskSetup } from '~/server/account-functions'
-import type { AskErrorCode } from '~/shared/ask/events'
+import type { AskErrorCode, AskEvent } from '~/shared/ask/events'
 import {
   questionWithQuote,
   type Thread,
@@ -80,10 +80,10 @@ function useAskSetup(active: boolean, signedIn: boolean) {
     if (!active || !signedIn) return
     let live = true
     getAskSetup()
-      .then((s) => {
+      .then((loaded) => {
         if (!live) return
         before.current = null
-        setSetup(s)
+        setSetup(loaded)
       })
       .catch(() => live && setSetup(before.current ?? SIGNED_OUT))
     return () => {
@@ -103,6 +103,184 @@ function useAskSetup(active: boolean, signedIn: boolean) {
 }
 
 const BROWSER_VIEW: KeeperView = { thread: emptyThread(), id: null, keptIn: 'browser', unsaved: false }
+
+interface AskCallOptions {
+  highlights?: boolean
+  action?: AskAction | null
+  prompt?: string | null
+  spoken?: boolean
+  /** With `spoken`: part of a conversation, whose answers are kept short to listen to. */
+  conversation?: boolean
+  /** Sends the book only up to the reader's place even when the thread's whole-book switch is on. */
+  upToPage?: boolean
+  /** With a quiz: the result of the quiz it follows up, on what the reader missed there. */
+  followUp?: string
+}
+
+function buildAskRequest(params: {
+  thread: Thread
+  position: PagePosition | null
+  question: string
+  quote: string | null
+  highlights: boolean
+  action: AskAction | null
+  prompt: string | null
+  upToPage: boolean
+  followUp: string | null
+  spoken: boolean
+  conversation: boolean
+}): AskRequest {
+  const { thread, position, question, quote, highlights, action, prompt, upToPage, followUp, spoken, conversation } =
+    params
+  return {
+    position,
+    wholeBook: thread.wholeBook && !upToPage,
+    question,
+    quote,
+    history: historyFor(thread.turns),
+    ...(highlights ? { highlights: true as const } : {}),
+    ...(action ? { action } : {}),
+    ...(prompt ? { prompt } : {}),
+    ...(spoken ? { spoken: true as const } : {}),
+    ...(spoken && conversation ? { conversation: true as const } : {}),
+    ...(thread.tutor && !action ? { tutor: true as const } : {}),
+    ...(followUp ? { followUp } : {}),
+    ...(action === 'quiz' ? { mixed: true as const } : {}),
+  }
+}
+
+function buildAssistantTurn(
+  answer: PendingAnswer,
+  study: ThreadStudy | null,
+  studying: boolean,
+  stopped: boolean,
+): ThreadTurn | null {
+  if (study) return { role: 'assistant', text: studyText(study), citations: [], at: Date.now(), study }
+  if (studying && stopped) return { role: 'assistant', text: '', citations: [], at: Date.now(), stopped: true }
+  if (!answer.text.trim()) return null
+  return {
+    role: 'assistant',
+    text: answer.text,
+    citations: answer.citations,
+    at: Date.now(),
+    ...(stopped ? { stopped: true as const } : {}),
+  }
+}
+
+function buildAskFailure(params: {
+  problem: AskProblem
+  retryAt?: string
+  question: string
+  quote: string | null
+  highlights: boolean
+  action: AskAction | null
+  prompt: string | null
+  upToPage: boolean
+  followUp: string | null
+}): AskFailure {
+  const { problem, retryAt, question, quote, highlights, action, prompt, upToPage, followUp } = params
+  return {
+    problem,
+    question,
+    quote,
+    highlights,
+    action,
+    prompt,
+    ...(retryAt ? { retryAt } : {}),
+    ...(upToPage ? { upToPage: true as const } : {}),
+    ...(followUp ? { followUp } : {}),
+  }
+}
+
+type StreamOutcome = { kind: 'continue' } | { kind: 'keep' } | { kind: 'fail'; problem: AskProblem }
+
+function handleStreamEvent(
+  event: AskEvent,
+  state: { answer: PendingAnswer; study: ThreadStudy | null },
+  context: { studying: boolean; upTo: PagePosition | null; followUp: string | null },
+): StreamOutcome {
+  switch (event.type) {
+    case 'text':
+      state.answer.text += cleanModelText(event.text)
+      return { kind: 'continue' }
+    case 'quiz':
+      state.study = newQuiz(event.span, event.questions, {
+        upTo: context.upTo ?? undefined,
+        resultId: crypto.randomUUID(),
+        followUpOf: context.followUp,
+      })
+      return { kind: 'continue' }
+    case 'cards':
+      state.study = { kind: 'cards', span: event.span, cards: event.cards }
+      return { kind: 'continue' }
+    case 'citation':
+      state.answer.text += citationMarker(state.answer.citations.length)
+      state.answer.citations.push({ pageHref: event.pageHref, label: event.label, citedText: event.citedText })
+      return { kind: 'continue' }
+    case 'error':
+      return {
+        kind: 'fail',
+        problem: Object.hasOwn(STREAM_ERRORS, event.code) ? STREAM_ERRORS[event.code] : 'failed',
+      }
+    case 'done':
+      if (event.stop === 'refusal') return { kind: 'fail', problem: 'refusal' }
+      if (context.studying && !state.study) return { kind: 'fail', problem: 'failed' }
+      return { kind: 'keep' }
+  }
+}
+
+/**
+ * Sends each finished quiz the account doesn't hold yet, and marks it saved once it does. It runs whenever the
+ * conversation changes while signed in, so a failed save is tried again on the next answer or the next load, and on
+ * reconnecting. It also runs after each save, for a quiz changed while its save was on the way. While the player has
+ * the conversation nothing could be marked saved here, so nothing is sent.
+ */
+function useQuizResultSync({
+  signedIn,
+  lent,
+  thread,
+  bookSlug,
+  current,
+  store,
+}: {
+  signedIn: boolean
+  lent: RefObject<boolean>
+  thread: Thread
+  bookSlug: string
+  current: () => Thread
+  store: (next: Thread) => void
+}) {
+  /** The ids of the quiz results on their way to the account, so each is sent once at a time. */
+  const savingResults = useRef(new Set<string>())
+  /** The ids the account refused for good (its book or page is gone, or the id is taken): not sent again. */
+  const refusedResults = useRef(new Set<string>())
+  const [savedResults, setSavedResults] = useState(0)
+  const online = useOnline()
+  const bumpSavedResults = useCallback(() => setSavedResults((n) => n + 1), [])
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `thread`, `savedResults` and `online` are what send the rest
+  useEffect(() => {
+    if (!signedIn || lent.current) return
+    /** The conversation as it is now, as a save may have been marked since the render this runs for. */
+    for (const result of unsavedResults(current())) {
+      if (savingResults.current.has(result.id) || refusedResults.current.has(result.id)) continue
+      savingResults.current.add(result.id)
+      void saveQuizResult(bookSlug, result).then((saved) => {
+        savingResults.current.delete(result.id)
+        if (!saved.ok) {
+          if (saved.problem === 'invalid' || saved.problem === 'not_found') refusedResults.current.add(result.id)
+          return
+        }
+        const open = current()
+        const marked = markSaved(open, result)
+        if (marked !== open) store(marked)
+        setSavedResults((n) => n + 1)
+      })
+    }
+  }, [signedIn, thread, bookSlug, store, current, savedResults, online])
+
+  return { savedResults, bumpSavedResults }
+}
 
 export interface AskOptions {
   signedIn?: boolean
@@ -143,12 +321,6 @@ export function useAsk(
   const [reopened, setReopened] = useState(0)
   /** The conversation to open in the account rather than the newest: the one open where it was handed over from. */
   const preferred = useRef(openId)
-  /** The ids of the quiz results on their way to the account, so each is sent once at a time. */
-  const savingResults = useRef(new Set<string>())
-  /** The ids the account refused for good (its book or page is gone, or the id is taken): not sent again. */
-  const refusedResults = useRef(new Set<string>())
-  const [savedResults, setSavedResults] = useState(0)
-  const online = useOnline()
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `reopened` is how a conversation given back opens again
   useEffect(() => {
@@ -201,23 +373,17 @@ export function useAsk(
 
   const store = useCallback((next: Thread) => keeperRef.current?.store(next), [])
 
+  const { savedResults, bumpSavedResults } = useQuizResultSync({
+    signedIn,
+    lent,
+    thread,
+    bookSlug,
+    current,
+    store,
+  })
+
   const ask = useCallback(
-    async (
-      question: string,
-      quote: string | null = null,
-      options: {
-        highlights?: boolean
-        action?: AskAction | null
-        prompt?: string | null
-        spoken?: boolean
-        /** With `spoken`: part of a conversation, whose answers are kept short to listen to. */
-        conversation?: boolean
-        /** Sends the book only up to the reader's place even when the thread's whole-book switch is on. */
-        upToPage?: boolean
-        /** With a quiz: the result of the quiz it follows up, on what the reader missed there. */
-        followUp?: string
-      } = {},
-    ) => {
+    async (question: string, quote: string | null = null, options: AskCallOptions = {}) => {
       const highlights = options.highlights === true
       const upToPage = options.upToPage === true
       const action = options.action ?? null
@@ -234,9 +400,9 @@ export function useAsk(
       const mine = generation.current
       setFailure(null)
       const answer: PendingAnswer = { question: text, quote, action, text: '', citations: [] }
+      const state: { answer: PendingAnswer; study: ThreadStudy | null } = { answer, study: null }
       const studying = isStudyAction(action)
       const upTo = positionRef.current
-      let study: ThreadStudy | null = null
       setPending({ ...answer })
       const asked: ThreadTurn = {
         role: 'user',
@@ -246,52 +412,30 @@ export function useAsk(
       }
       const keep = (stopped: boolean) => {
         if (generation.current !== mine) return
-        const turns = [...current().turns, asked]
-        if (study) {
-          turns.push({ role: 'assistant', text: studyText(study), citations: [], at: Date.now(), study })
-        } else if (studying && stopped) {
-          turns.push({ role: 'assistant', text: '', citations: [], at: Date.now(), stopped: true })
-        } else if (answer.text.trim()) {
-          turns.push({
-            role: 'assistant',
-            text: answer.text,
-            citations: answer.citations,
-            at: Date.now(),
-            ...(stopped ? { stopped: true as const } : {}),
-          })
-        }
+        const reply = buildAssistantTurn(answer, state.study, studying, stopped)
+        const turns = reply ? [...current().turns, asked, reply] : [...current().turns, asked]
         store({ ...current(), turns })
       }
       const fail = (problem: AskProblem, retryAt?: string) => {
-        if (generation.current === mine)
-          setFailure({
-            problem,
-            question: text,
-            quote,
-            highlights,
-            action,
-            prompt,
-            ...(retryAt ? { retryAt } : {}),
-            ...(upToPage ? { upToPage: true as const } : {}),
-            ...(followUp ? { followUp } : {}),
-          })
+        if (generation.current !== mine) return
+        setFailure(
+          buildAskFailure({ problem, retryAt, question: text, quote, highlights, action, prompt, upToPage, followUp }),
+        )
       }
       try {
-        const request: AskRequest = {
+        const request = buildAskRequest({
+          thread: current(),
           position: upTo,
-          wholeBook: current().wholeBook && !upToPage,
           question: text,
           quote,
-          history: historyFor(current().turns),
-          ...(highlights ? { highlights: true as const } : {}),
-          ...(action ? { action } : {}),
-          ...(prompt ? { prompt } : {}),
-          ...(options.spoken ? { spoken: true as const } : {}),
-          ...(options.spoken && options.conversation ? { conversation: true as const } : {}),
-          ...(current().tutor && !action ? { tutor: true as const } : {}),
-          ...(followUp ? { followUp } : {}),
-          ...(action === 'quiz' ? { mixed: true as const } : {}),
-        }
+          highlights,
+          action,
+          prompt,
+          upToPage,
+          followUp,
+          spoken: options.spoken === true,
+          conversation: options.conversation === true,
+        })
         const result = await (sendRef.current
           ? sendRef.current(request, controller.signal)
           : sendQuestion(bookSlug, request, controller.signal))
@@ -301,29 +445,15 @@ export function useAsk(
         }
         let finished = false
         for await (const event of result.events) {
-          if (event.type === 'text') answer.text += cleanModelText(event.text)
-          else if (event.type === 'quiz')
-            study = newQuiz(event.span, event.questions, {
-              upTo: upTo ?? undefined,
-              resultId: crypto.randomUUID(),
-              followUpOf: followUp,
-            })
-          else if (event.type === 'cards') study = { kind: 'cards', span: event.span, cards: event.cards }
-          else if (event.type === 'citation') {
-            answer.text += citationMarker(answer.citations.length)
-            answer.citations.push({ pageHref: event.pageHref, label: event.label, citedText: event.citedText })
-          } else if (event.type === 'error') {
-            fail(Object.hasOwn(STREAM_ERRORS, event.code) ? STREAM_ERRORS[event.code] : 'failed')
-            finished = true
-            break
-          } else if (event.type === 'done') {
-            if (event.stop === 'refusal') fail('refusal')
-            else if (studying && !study) fail('failed')
-            else keep(false)
-            finished = true
-            break
+          const outcome = handleStreamEvent(event, state, { studying, upTo, followUp })
+          if (outcome.kind === 'continue') {
+            setPending({ ...answer, citations: [...answer.citations] })
+            continue
           }
-          setPending({ ...answer, citations: [...answer.citations] })
+          if (outcome.kind === 'keep') keep(false)
+          else fail(outcome.problem)
+          finished = true
+          break
         }
         if (!finished) fail('failed')
       } catch {
@@ -334,38 +464,11 @@ export function useAsk(
         answered()
         setPending(null)
         /** The account may have kept the guide, even when its last lines never arrived. */
-        if (action === 'guide') setSavedResults((n) => n + 1)
+        if (action === 'guide') bumpSavedResults()
       }
     },
-    [bookSlug, store, current],
+    [bookSlug, store, current, bumpSavedResults],
   )
-
-  /**
-   * Sends each finished quiz the account doesn't hold yet, and marks it saved once it does. It runs whenever the
-   * conversation changes while signed in, so a failed save is tried again on the next answer or the next load, and on
-   * reconnecting. It also runs after each save, for a quiz changed while its save was on the way. While the player has
-   * the conversation nothing could be marked saved here, so nothing is sent.
-   */
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `thread`, `savedResults` and `online` are what send the rest
-  useEffect(() => {
-    if (!signedIn || lent.current) return
-    /** The conversation as it is now, as a save may have been marked since the render this runs for. */
-    for (const result of unsavedResults(current())) {
-      if (savingResults.current.has(result.id) || refusedResults.current.has(result.id)) continue
-      savingResults.current.add(result.id)
-      void saveQuizResult(bookSlug, result).then((saved) => {
-        savingResults.current.delete(result.id)
-        if (!saved.ok) {
-          if (saved.problem === 'invalid' || saved.problem === 'not_found') refusedResults.current.add(result.id)
-          return
-        }
-        const open = current()
-        const marked = markSaved(open, result)
-        if (marked !== open) store(marked)
-        setSavedResults((n) => n + 1)
-      })
-    }
-  }, [signedIn, thread, bookSlug, store, current, savedResults, online])
 
   const quizMarks = useQuizMarks(bookSlug, thread, current, store)
 
@@ -429,7 +532,7 @@ export function useAsk(
   const setKeep = useCallback(
     async (keep: boolean, deleteKept = false) => {
       const changed = (await keeperRef.current?.setKeep(keep, deleteKept)) ?? false
-      if (changed) setSetup((s) => (s?.signedIn ? { ...s, keepAskHistory: keep } : s))
+      if (changed) setSetup((known) => (known?.signedIn ? { ...known, keepAskHistory: keep } : known))
       return changed
     },
     [setSetup],

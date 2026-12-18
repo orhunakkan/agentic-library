@@ -94,6 +94,99 @@ function StatusText({
 /** Who gets the question: the chosen model's provider, or Anthropic until the setup says. */
 const providerFor = (setup: AskSetup | null): AiProvider => (setup?.signedIn ? setup.provider : 'anthropic')
 
+const headerButton =
+  'inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[13px] text-r-muted transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink'
+
+function ModelLink({ setup }: { setup: AskSetup | null }) {
+  const { t } = useLingui()
+  if (!setup?.signedIn || !setup.hasKey) return null
+  const { endpointModel } = setup
+  let label: string
+  if (setup.model !== 'compatible') label = aiModelName(setup.model)
+  else if (endpointModel) label = t`Your endpoint: ${endpointModel}`
+  else label = t`Your endpoint`
+  return (
+    <Link
+      to="/account/api-keys"
+      hash="model"
+      data-testid="ask-model"
+      className="block truncate text-[12px] text-r-muted underline-offset-2 hover:text-r-ink hover:underline"
+    >
+      {label}
+    </Link>
+  )
+}
+
+function PanelHeader({
+  heading,
+  setup,
+  signedIn,
+  showHistory,
+  historyButton,
+  canReset,
+  keptIn,
+  onToggleHistory,
+  onStartNew,
+  onClear,
+  onClose,
+}: {
+  heading: ReactNode
+  setup: AskSetup | null
+  signedIn: boolean
+  showHistory: boolean
+  historyButton: RefObject<HTMLButtonElement | null>
+  canReset: boolean
+  keptIn: AskState['keptIn']
+  onToggleHistory: () => void
+  onStartNew: () => void
+  onClear: () => void
+  onClose: () => void
+}) {
+  const { t } = useLingui()
+  return (
+    <div className="flex items-center gap-1 border-b border-r-line py-2 pr-2 pl-5">
+      <div className="min-w-0 flex-1">
+        {heading}
+        <ModelLink setup={setup} />
+      </div>
+      {signedIn && (
+        <button
+          type="button"
+          ref={historyButton}
+          onClick={onToggleHistory}
+          aria-pressed={showHistory}
+          data-testid="ask-history"
+          className={headerButton}
+        >
+          <History className="size-4" aria-hidden />
+          {t`History`}
+        </button>
+      )}
+      {canReset && keptIn === 'account' && (
+        <button type="button" onClick={onStartNew} data-testid="ask-new" className={headerButton}>
+          <SquarePen className="size-4" aria-hidden />
+          {t`New`}
+        </button>
+      )}
+      {canReset && keptIn === 'browser' && (
+        <button type="button" onClick={onClear} data-testid="ask-clear" className={headerButton}>
+          <Trash2 className="size-4" aria-hidden />
+          {t`Clear`}
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label={t`Close Ask this book`}
+        data-testid="ask-close"
+        className="grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-r-line/60 eink:hover:bg-transparent"
+      >
+        <X className="size-5" aria-hidden />
+      </button>
+    </div>
+  )
+}
+
 export interface AskPanelProps {
   place: AskPlace
   signedIn: boolean
@@ -126,7 +219,6 @@ export function AskPanel({
   onClearQuote,
   highlightPages = [],
 }: AskPanelProps) {
-  const { t } = useLingui()
   const { setup, refreshSetup } = ask
   const problem = ask.failure?.problem
   useEffect(() => {
@@ -136,8 +228,6 @@ export function AskPanel({
   const blocked = blockedBy(setup)
   const provider = providerFor(setup)
   const citesPages = AI_PROVIDERS[provider].citations
-  const ready = setup?.signedIn === true && setup.hasKey
-  const endpointModel = setup?.signedIn ? setup.endpointModel : null
   const listening = place.kind === 'listening'
   const prompts: readonly AskPromptChoice[] | null = setup?.signedIn && !listening ? setup.prompts : null
   const [question, setQuestion] = useState('')
@@ -152,8 +242,12 @@ export function AskPanel({
     setShowHistory(false)
     requestAnimationFrame(() => historyButton.current?.focus())
   }
-  const headerButton =
-    'inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[13px] text-r-muted transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink'
+  const toggleHistory = () => {
+    if (showHistory) return closeHistory()
+    /** History takes the place of the conversation's controls, so it can't go on unseen behind it. */
+    if (voice?.turn.talking) voice.reset()
+    setShowHistory(true)
+  }
   /** New in the account, Clear in this browser: both once the conversation has turns. */
   const canReset = !blocked && !showHistory && ask.thread.turns.length > 0
   const startQuestion = (text: string) => {
@@ -164,120 +258,69 @@ export function AskPanel({
     })
   }
 
+  let body: ReactNode
+  if (showHistory) {
+    body = <AskHistory ask={ask} onClose={closeHistory} />
+  } else if (blocked) {
+    body = <Blocked kind={blocked} currentHref={currentHref} provider={provider} />
+  } else {
+    body = (
+      <>
+        <ScopeLine place={place} ask={ask} />
+        <Thread
+          place={place}
+          ask={ask}
+          voice={voice}
+          onNavigate={onNavigate}
+          onCite={onCite}
+          onStart={startQuestion}
+          onFocusQuestion={() => box.current?.focus()}
+          highlightPages={highlightPages}
+          noPrompts={prompts?.length === 0}
+          provider={provider}
+          citesPages={citesPages}
+          signedIn={signedIn}
+          top={<HistoryOffer ask={ask} signedIn={signedIn} onSettled={() => box.current?.focus()} />}
+        />
+        <QuestionBox
+          place={place}
+          onStart={startQuestion}
+          ask={ask}
+          voice={voice}
+          question={question}
+          setQuestion={setQuestion}
+          box={box}
+          quote={quote}
+          onClearQuote={onClearQuote}
+          prompts={prompts ?? []}
+          provider={provider}
+        />
+      </>
+    )
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col font-sans text-r-ink">
-      <div className="flex items-center gap-1 border-b border-r-line py-2 pr-2 pl-5">
-        <div className="min-w-0 flex-1">
-          {heading}
-          {ready && (
-            <Link
-              to="/account/api-keys"
-              hash="model"
-              data-testid="ask-model"
-              className="block truncate text-[12px] text-r-muted underline-offset-2 hover:text-r-ink hover:underline"
-            >
-              {setup.model === 'compatible' && setup.endpointModel
-                ? t`Your endpoint: ${endpointModel}`
-                : setup.model === 'compatible'
-                  ? t`Your endpoint`
-                  : aiModelName(setup.model)}
-            </Link>
-          )}
-        </div>
-        {signedIn && (
-          <button
-            type="button"
-            ref={historyButton}
-            onClick={() => {
-              if (showHistory) return closeHistory()
-              /** History takes the place of the conversation's controls, so it can't go on unseen behind it. */
-              if (voice?.turn.talking) voice.reset()
-              setShowHistory(true)
-            }}
-            aria-pressed={showHistory}
-            data-testid="ask-history"
-            className={headerButton}
-          >
-            <History className="size-4" aria-hidden />
-            {t`History`}
-          </button>
-        )}
-        {canReset && ask.keptIn === 'account' && (
-          <button
-            type="button"
-            onClick={() => {
-              voice?.reset()
-              void ask.startNew()
-            }}
-            data-testid="ask-new"
-            className={headerButton}
-          >
-            <SquarePen className="size-4" aria-hidden />
-            {t`New`}
-          </button>
-        )}
-        {canReset && ask.keptIn === 'browser' && (
-          <button
-            type="button"
-            onClick={() => {
-              voice?.reset()
-              ask.clear()
-            }}
-            data-testid="ask-clear"
-            className={headerButton}
-          >
-            <Trash2 className="size-4" aria-hidden />
-            {t`Clear`}
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t`Close Ask this book`}
-          data-testid="ask-close"
-          className="grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-r-line/60 eink:hover:bg-transparent"
-        >
-          <X className="size-5" aria-hidden />
-        </button>
-      </div>
-
-      {showHistory ? (
-        <AskHistory ask={ask} onClose={closeHistory} />
-      ) : blocked ? (
-        <Blocked kind={blocked} currentHref={currentHref} provider={provider} />
-      ) : (
-        <>
-          <ScopeLine place={place} ask={ask} />
-          <Thread
-            place={place}
-            ask={ask}
-            voice={voice}
-            onNavigate={onNavigate}
-            onCite={onCite}
-            onStart={startQuestion}
-            onFocusQuestion={() => box.current?.focus()}
-            highlightPages={highlightPages}
-            noPrompts={prompts?.length === 0}
-            provider={provider}
-            citesPages={citesPages}
-            signedIn={signedIn}
-            top={<HistoryOffer ask={ask} signedIn={signedIn} onSettled={() => box.current?.focus()} />}
-          />
-          <QuestionBox
-            place={place}
-            onStart={startQuestion}
-            ask={ask}
-            voice={voice}
-            question={question}
-            setQuestion={setQuestion}
-            box={box}
-            quote={quote}
-            onClearQuote={onClearQuote}
-            prompts={prompts ?? []}
-            provider={provider}
-          />
-        </>
-      )}
+      <PanelHeader
+        heading={heading}
+        setup={setup}
+        signedIn={signedIn}
+        showHistory={showHistory}
+        historyButton={historyButton}
+        canReset={canReset}
+        keptIn={ask.keptIn}
+        onToggleHistory={toggleHistory}
+        onStartNew={() => {
+          voice?.reset()
+          void ask.startNew()
+        }}
+        onClear={() => {
+          voice?.reset()
+          ask.clear()
+        }}
+        onClose={onClose}
+      />
+      {body}
     </div>
   )
 }
@@ -771,6 +814,58 @@ function QuickQuestions({ place, ask, onStart }: { place: AskPlace; ask: AskStat
   )
 }
 
+function QuotedPassage({ quote, onClear }: { quote: string; onClear?: () => void }) {
+  const { t } = useLingui()
+  return (
+    <figure className="mb-2 flex items-start gap-2 rounded-xl border border-r-line bg-r-paper py-2 pr-1 pl-3">
+      <div className="min-w-0 flex-1">
+        <figcaption className="text-[11.5px] font-medium tracking-wide text-r-muted uppercase">
+          {t`Asking about`}
+        </figcaption>
+        <blockquote
+          data-testid="ask-quote"
+          className="mt-0.5 line-clamp-3 font-serif text-[13.5px] leading-snug text-r-ink"
+        >
+          {quote}
+        </blockquote>
+      </div>
+      <button
+        type="button"
+        onClick={onClear}
+        aria-label={t`Remove the quoted passage`}
+        data-testid="ask-quote-remove"
+        className="grid size-9 shrink-0 place-items-center rounded-full text-r-muted transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink"
+      >
+        <X className="size-4" aria-hidden />
+      </button>
+    </figure>
+  )
+}
+
+function ComposerFooter({ noteId, provider, count }: { noteId: string; provider: AiProvider; count: number }) {
+  const { t, i18n } = useLingui()
+  const providerLabel = providerName(provider)
+  const numbers = new Intl.NumberFormat(intlLocale(i18n.locale))
+  return (
+    <div className="mt-1.5 flex items-start justify-between gap-3 text-[12px] text-r-muted">
+      <p id={noteId} data-testid="ask-privacy">
+        {provider === 'compatible'
+          ? t`Your question and the book’s text are sent to your endpoint.`
+          : t`Your question and the book’s text are sent to ${providerLabel} with your API key.`}
+      </p>
+      {count >= COUNT_FROM && (
+        <p
+          aria-live="polite"
+          data-testid="ask-count"
+          className={cn('shrink-0 tabular', count >= QUESTION_MAX && 'text-r-ink')}
+        >
+          {numbers.format(count)} / {numbers.format(QUESTION_MAX)}
+        </p>
+      )}
+    </div>
+  )
+}
+
 function QuestionBox({
   place,
   onStart,
@@ -797,7 +892,7 @@ function QuestionBox({
   prompts: readonly AskPromptChoice[]
   provider: AiProvider
 }) {
-  const { t, i18n } = useLingui()
+  const { t } = useLingui()
   const id = useId()
   const fitting = promptsFor(prompts, quote !== null)
   const quick = ask.thread.turns.length > 0
@@ -813,8 +908,6 @@ function QuestionBox({
   }, [question])
 
   const listening = voice?.turn.phase === 'listening'
-  const providerLabel = providerName(provider)
-  const numbers = new Intl.NumberFormat(intlLocale(i18n.locale))
   const send = () => {
     if (ask.busy || !question.trim() || count > QUESTION_MAX) return
     voice?.typedSend()
@@ -837,30 +930,7 @@ function QuestionBox({
           {quick && <QuickQuestions place={place} ask={ask} onStart={onStart} />}
         </div>
       )}
-      {quote && (
-        <figure className="mb-2 flex items-start gap-2 rounded-xl border border-r-line bg-r-paper py-2 pr-1 pl-3">
-          <div className="min-w-0 flex-1">
-            <figcaption className="text-[11.5px] font-medium tracking-wide text-r-muted uppercase">
-              {t`Asking about`}
-            </figcaption>
-            <blockquote
-              data-testid="ask-quote"
-              className="mt-0.5 line-clamp-3 font-serif text-[13.5px] leading-snug text-r-ink"
-            >
-              {quote}
-            </blockquote>
-          </div>
-          <button
-            type="button"
-            onClick={onClearQuote}
-            aria-label={t`Remove the quoted passage`}
-            data-testid="ask-quote-remove"
-            className="grid size-9 shrink-0 place-items-center rounded-full text-r-muted transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink"
-          >
-            <X className="size-4" aria-hidden />
-          </button>
-        </figure>
-      )}
+      {quote && <QuotedPassage quote={quote} onClear={onClearQuote} />}
       {voice?.supported && <VoiceNotices voice={voice} />}
       <label htmlFor={id} className="sr-only">
         {t`Your question about this book`}
@@ -909,22 +979,7 @@ function QuestionBox({
           </button>
         )}
       </div>
-      <div className="mt-1.5 flex items-start justify-between gap-3 text-[12px] text-r-muted">
-        <p id={`${id}-note`} data-testid="ask-privacy">
-          {provider === 'compatible'
-            ? t`Your question and the book’s text are sent to your endpoint.`
-            : t`Your question and the book’s text are sent to ${providerLabel} with your API key.`}
-        </p>
-        {count >= COUNT_FROM && (
-          <p
-            aria-live="polite"
-            data-testid="ask-count"
-            className={cn('shrink-0 tabular', count >= QUESTION_MAX && 'text-r-ink')}
-          >
-            {numbers.format(count)} / {numbers.format(QUESTION_MAX)}
-          </p>
-        )}
-      </div>
+      <ComposerFooter noteId={`${id}-note`} provider={provider} count={count} />
     </div>
   )
 }

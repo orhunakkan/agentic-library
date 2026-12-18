@@ -1,6 +1,7 @@
+import type { MessageDescriptor } from '@lingui/core'
 import { useLingui } from '@lingui/react/macro'
 import { Mic, MicOff } from 'lucide-react'
-import { type ReactNode, useEffect, useRef } from 'react'
+import { type ReactNode, type RefObject, useEffect, useRef } from 'react'
 import { cn } from '~/client/lib/cn'
 import type { AskVoice } from './use-ask-voice'
 import {
@@ -41,6 +42,23 @@ function focusStart(scope: ParentNode) {
   ;(start ?? scope.querySelector<HTMLElement>('[data-testid="ask-voice"]'))?.focus()
 }
 
+function conversationStatusText(status: ReturnType<typeof statusOf>, micOpen: boolean): MessageDescriptor | null {
+  if (status === 'speaking' && !micOpen) return ANSWERING_MIC_OFF
+  if (status) return CONVERSATION_STATUS[status]
+  return null
+}
+
+/** Told once the conversation listens, rather than while a card still waits for the reader. */
+function conversationAnnouncement(
+  talking: boolean,
+  asking: boolean,
+  ended: AskVoice['ended'],
+): MessageDescriptor | null {
+  if (talking) return asking ? null : CONVERSATION_STARTED
+  if (ended) return CONVERSATION_ENDED[ended]
+  return null
+}
+
 /**
  * While a conversation is on: what it is doing, and whether the microphone is on, in words, with End conversation. It
  * isn't a live region, as a screen reader talking over the answer, or into the open microphone, would spoil both.
@@ -58,8 +76,7 @@ function ConversationBar({ voice }: { voice: AskVoice }) {
       if (focused.current) requestAnimationFrame(() => focusStart(scope))
     }
   }, [])
-  const words =
-    status === 'speaking' && !voice.micOpen ? ANSWERING_MIC_OFF : status ? CONVERSATION_STATUS[status] : null
+  const words = conversationStatusText(status, voice.micOpen)
   const MicIcon = voice.micOpen ? Mic : MicOff
   return (
     <div
@@ -91,6 +108,65 @@ function ConversationBar({ voice }: { voice: AskVoice }) {
   )
 }
 
+function OfferCard({ voice, downloadRef }: { voice: AskVoice; downloadRef: RefObject<HTMLButtonElement | null> }) {
+  const { t } = useLingui()
+  const { turn, language } = voice
+  return (
+    <div className={card} data-testid="ask-voice-offer">
+      {turn.failed ? (
+        <p role="alert" data-testid="ask-voice-error">
+          {t(voiceErrorText('download-failed', language))}
+        </p>
+      ) : (
+        <p>{t(offerText(language))}</p>
+      )}
+      <Actions>
+        <button
+          type="button"
+          ref={downloadRef}
+          onClick={voice.download}
+          className={primary}
+          data-testid="ask-voice-download"
+        >
+          {t`Download`}
+        </button>
+        {voice.online && (
+          <button type="button" onClick={voice.useOnline} className={secondary} data-testid="ask-voice-use-online">
+            {t`Use online recognition`}
+          </button>
+        )}
+        <button type="button" onClick={voice.notNow} className={secondary} data-testid="ask-voice-not-now">
+          {t`Not now`}
+        </button>
+      </Actions>
+    </div>
+  )
+}
+
+function ConsentCard({ voice, agreeRef }: { voice: AskVoice; agreeRef: RefObject<HTMLButtonElement | null> }) {
+  const { t } = useLingui()
+  return (
+    <div className={card} data-testid="ask-voice-online-note">
+      <p>{t(consentText(voice.vendor))}</p>
+      {voice.turn.talking && <p className="mt-1">{t(CONVERSATION_CONSENT)}</p>}
+      <Actions>
+        <button
+          type="button"
+          ref={agreeRef}
+          onClick={voice.consent}
+          className={primary}
+          data-testid="ask-voice-online-ok"
+        >
+          {t`Use voice`}
+        </button>
+        <button type="button" onClick={voice.decline} className={secondary} data-testid="ask-voice-online-cancel">
+          {t`Cancel`}
+        </button>
+      </Actions>
+    </div>
+  )
+}
+
 export function VoiceNotices({ voice }: { voice: AskVoice }) {
   const { t } = useLingui()
   const { turn, language } = voice
@@ -98,8 +174,7 @@ export function VoiceNotices({ voice }: { voice: AskVoice }) {
   /** While talking the bar says what the status would, so the status stays empty. */
   const status = talking ? null : statusOf(turn)
   const asking = turn.phase === 'offer' || turn.phase === 'downloading' || turn.phase === 'consent'
-  /** Told once the conversation listens, rather than while a card still waits for the reader. */
-  const said = talking ? (asking ? null : CONVERSATION_STARTED) : voice.ended ? CONVERSATION_ENDED[voice.ended] : null
+  const said = conversationAnnouncement(talking, asking, voice.ended)
   const download = useRef<HTMLButtonElement>(null)
   const agree = useRef<HTMLButtonElement>(null)
   const { phase } = turn
@@ -120,36 +195,7 @@ export function VoiceNotices({ voice }: { voice: AskVoice }) {
           {t(CONVERSATION_ENDED[voice.ended])}
         </p>
       )}
-      {turn.phase === 'offer' && (
-        <div className={card} data-testid="ask-voice-offer">
-          {turn.failed ? (
-            <p role="alert" data-testid="ask-voice-error">
-              {t(voiceErrorText('download-failed', language))}
-            </p>
-          ) : (
-            <p>{t(offerText(language))}</p>
-          )}
-          <Actions>
-            <button
-              type="button"
-              ref={download}
-              onClick={voice.download}
-              className={primary}
-              data-testid="ask-voice-download"
-            >
-              {t`Download`}
-            </button>
-            {voice.online && (
-              <button type="button" onClick={voice.useOnline} className={secondary} data-testid="ask-voice-use-online">
-                {t`Use online recognition`}
-              </button>
-            )}
-            <button type="button" onClick={voice.notNow} className={secondary} data-testid="ask-voice-not-now">
-              {t`Not now`}
-            </button>
-          </Actions>
-        </div>
-      )}
+      {turn.phase === 'offer' && <OfferCard voice={voice} downloadRef={download} />}
       {turn.phase === 'downloading' && (
         <div className={card} data-testid="ask-voice-downloading">
           <p>{t(downloadingText(language))}</p>
@@ -160,26 +206,7 @@ export function VoiceNotices({ voice }: { voice: AskVoice }) {
           </Actions>
         </div>
       )}
-      {turn.phase === 'consent' && (
-        <div className={card} data-testid="ask-voice-online-note">
-          <p>{t(consentText(voice.vendor))}</p>
-          {talking && <p className="mt-1">{t(CONVERSATION_CONSENT)}</p>}
-          <Actions>
-            <button
-              type="button"
-              ref={agree}
-              onClick={voice.consent}
-              className={primary}
-              data-testid="ask-voice-online-ok"
-            >
-              {t`Use voice`}
-            </button>
-            <button type="button" onClick={voice.decline} className={secondary} data-testid="ask-voice-online-cancel">
-              {t`Cancel`}
-            </button>
-          </Actions>
-        </div>
-      )}
+      {turn.phase === 'consent' && <ConsentCard voice={voice} agreeRef={agree} />}
       {turn.phase === 'error' && turn.error && (
         <p role="alert" className={card} data-testid="ask-voice-error">
           {t(voiceErrorText(turn.error, language, voice.vendor))}
