@@ -1,5 +1,5 @@
 import { Switch } from '@base-ui/react/switch'
-import type { MessageDescriptor } from '@lingui/core'
+import type { I18n, MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
@@ -178,7 +178,9 @@ export function AskPanel({
             >
               {setup.model === 'compatible' && setup.endpointModel
                 ? t`Your endpoint: ${endpointModel}`
-                : aiModelName(setup.model)}
+                : setup.model === 'compatible'
+                  ? t`Your endpoint`
+                  : aiModelName(setup.model)}
             </Link>
           )}
         </div>
@@ -520,7 +522,7 @@ function Turn({
   /** Whether "Save to journal" is offered: signed in, under an answer that finished. */
   canSave: boolean
 }) {
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   const toast = useToast()
   if (turn.role === 'user') return <Question text={turn.text} />
   if (turn.study?.kind === 'quiz') {
@@ -532,11 +534,11 @@ function Turn({
         marks={ask.quizMarks}
         provider={provider}
         onPick={(question, choice) => ask.pick(index, question, choice)}
-        onNewQuiz={quizzes ? () => void ask.ask(QUIZ_QUESTION, null, { action: 'quiz' }) : undefined}
+        onNewQuiz={quizzes ? () => void ask.ask(t(QUIZ_QUESTION), null, { action: 'quiz' }) : undefined}
         onFollowUp={
-          quizzes ? (followUp) => void ask.ask(FOLLOW_UP_QUESTION, null, { action: 'quiz', followUp }) : undefined
+          quizzes ? (followUp) => void ask.ask(t(FOLLOW_UP_QUESTION), null, { action: 'quiz', followUp }) : undefined
         }
-        onGuide={quizzes ? () => writeGuide(ask) : undefined}
+        onGuide={quizzes ? () => writeGuide(i18n, ask) : undefined}
         onNavigate={onNavigate}
       />
     )
@@ -580,7 +582,8 @@ function Turn({
 }
 
 /** Asks for a study guide, which goes no further than the reader whatever the whole-book switch says. */
-const writeGuide = (ask: AskState) => void ask.ask(GUIDE_QUESTION, null, { action: 'guide', upToPage: true })
+const writeGuide = (i18n: I18n, ask: AskState) =>
+  void ask.ask(i18n._(GUIDE_QUESTION), null, { action: 'guide', upToPage: true })
 
 type SaveState = 'idle' | 'saving' | 'saved'
 
@@ -640,9 +643,10 @@ function ListenButton({ voice, index, text }: { voice: AskVoice; index: number; 
   )
 }
 
-function choose(suggestion: Suggestion, ask: AskState, onStart: (text: string) => void) {
-  if (suggestion.kind === 'start') return onStart(suggestion.text)
-  void ask.ask(suggestion.question, null, { highlights: suggestion.highlights, action: suggestion.action })
+/** Sends a suggestion's question in the page's language, or starts one for the reader to finish. */
+function choose(i18n: I18n, suggestion: Suggestion, ask: AskState, onStart: (text: string) => void) {
+  if (suggestion.kind === 'start') return onStart(`${i18n._(suggestion.text)} `)
+  void ask.ask(i18n._(suggestion.question), null, { highlights: suggestion.highlights, action: suggestion.action })
 }
 
 /** What an empty conversation says Ask is for here, and whether its answers link to where they come from. */
@@ -676,7 +680,7 @@ function Suggestions({
   /** Signed in: the reader's quiz results in this book are listed below the suggestions. */
   signedIn: boolean
 }) {
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   const listening = place.kind === 'listening'
   const highlights = ask.thread.wholeBook
     ? highlightPages.length
@@ -702,7 +706,7 @@ function Suggestions({
           key={suggestion.id}
           type="button"
           className={chip}
-          onClick={() => choose(suggestion, ask, onStart)}
+          onClick={() => choose(i18n, suggestion, ask, onStart)}
           data-testid="ask-suggestion"
           data-key={suggestion.id}
         >
@@ -735,8 +739,8 @@ function Suggestions({
           busy={ask.busy}
           onDeleted={onFocusQuestion}
           onNavigate={onNavigate}
-          onWriteGuide={() => writeGuide(ask)}
-          onFollowUp={(followUp) => void ask.ask(FOLLOW_UP_QUESTION, null, { action: 'quiz', followUp })}
+          onWriteGuide={() => writeGuide(i18n, ask)}
+          onFollowUp={(followUp) => void ask.ask(t(FOLLOW_UP_QUESTION), null, { action: 'quiz', followUp })}
         />
       )}
     </div>
@@ -744,7 +748,7 @@ function Suggestions({
 }
 
 function QuickQuestions({ place, ask, onStart }: { place: AskPlace; ask: AskState; onStart: (text: string) => void }) {
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   const list =
     place.kind === 'listening'
       ? listeningSuggestions()
@@ -755,7 +759,7 @@ function QuickQuestions({ place, ask, onStart }: { place: AskPlace; ask: AskStat
         <button
           key={quickQuestion.id}
           type="button"
-          onClick={() => choose(quickQuestion, ask, onStart)}
+          onClick={() => choose(i18n, quickQuestion, ask, onStart)}
           data-testid="ask-quick-question"
           data-key={quickQuestion.id}
           className="inline-flex min-h-9 items-center rounded-full border border-r-line px-3.5 text-[13px] transition hover:border-r-accent/60 disabled:cursor-not-allowed disabled:opacity-50"

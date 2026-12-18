@@ -422,8 +422,12 @@ BACK: <the answer, citing the page>`
 const CARDS_EXAMPLE = `FRONT: What does a closure keep?
 BACK: The variables of the scope it was made in, even after that function has returned.`
 
+/**
+ * The text format a study answer is written in. Its labels stay in English whatever language the reader asks in,
+ * because `study-format.ts` reads them by name.
+ */
 const formatPart = (format: string, example: string, what: string) =>
-  `Write nothing but the ${what}, with no introduction and no closing line, in exactly this format, separated by a blank line:\n\n${format}\n\nAn example, from another book:\n\n${example}`
+  `Write nothing but the ${what}, with no introduction and no closing line, in exactly this format, separated by a blank line:\n\n${format}\n\nKeep the labels exactly as written, in English.\n\nAn example, from another book:\n\n${example}`
 
 const ACTION_REQUESTS = {
   explain: () =>
@@ -460,8 +464,12 @@ const JSON_STUDY_REQUESTS = {
     `Write ${CARDS_COUNT} flashcards on ${coverage(scope)}, for the reader to review later: each a question or a term on the front and its answer on the back, short enough to recall. ${jsonStudyRules(scope, 'card')}`,
 }
 
+/**
+ * A button's request. The button sends its question in the page's language, and the request asks for the answer in
+ * that language, since the request itself is in English.
+ */
 const requestPart = (kind: string, text: string) =>
-  `This is a fixed request from a button in the reader:\n<request kind="${kind}">\n${text}\n</request>`
+  `This is a fixed request from a button in the reader:\n<request kind="${kind}">\n${text} Answer in the language of the reader's question.\n</request>`
 
 export function actionPart(
   action: AskAction,

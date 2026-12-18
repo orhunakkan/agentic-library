@@ -560,8 +560,7 @@ function TranslateBody({ lookup, currentHref }: { lookup: LookupState; currentHr
 function EngineChoice({ lookup, setup }: { lookup: LookupState; setup: Extract<Setup, { signedIn: true }> }) {
   const { t } = useLingui()
   const id = useId()
-  const model =
-    setup.provider === 'compatible' ? (setup.endpointModel ?? aiModelName(setup.model)) : aiModelName(setup.model)
+  const model = setup.provider === 'compatible' ? (setup.endpointModel ?? t`Your endpoint`) : aiModelName(setup.model)
   const choices: [TranslateEngine, string][] = [
     ['key', t(keyChoiceText(model, setup.provider))],
     ['device', t`This device`],

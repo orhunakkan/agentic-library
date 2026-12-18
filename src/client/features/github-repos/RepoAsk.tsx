@@ -1,3 +1,4 @@
+import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { ArrowUp, Square, Trash2, X } from 'lucide-react'
@@ -31,7 +32,8 @@ export interface RepoAskOpen {
   question: string | null
 }
 
-export const EXPLAIN_QUESTION = 'Explain this.'
+/** The question Explain sends with a passage of code, in the page's language. */
+export const EXPLAIN_QUESTION = msg`Explain this.`
 
 interface Pending extends RepoAnswer {
   question: string
@@ -182,7 +184,7 @@ export function RepoAsk({
               className="block truncate text-[12px] text-muted underline-offset-2 hover:text-ink hover:underline"
               data-testid="repo-ask-model"
             >
-              {aiModelName(setup.model)}
+              {setup.model === 'compatible' ? t`Your endpoint` : aiModelName(setup.model)}
             </Link>
           )}
         </div>

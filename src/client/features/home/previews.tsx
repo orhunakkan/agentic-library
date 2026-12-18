@@ -33,8 +33,12 @@ export function ReadAloudPreview() {
   return (
     <PreviewCard>
       <p className="text-[12px] font-semibold tracking-[0.14em] text-muted uppercase">{t`Now playing`}</p>
-      <p className="mt-2 font-display text-[24px] font-bold text-ink">{READ_ALOUD.title}</p>
-      <p className="text-[14px] text-muted">{BOOK_TITLE}</p>
+      <p lang="en" className="mt-2 font-display text-[24px] font-bold text-ink">
+        {READ_ALOUD.title}
+      </p>
+      <p lang="en" className="text-[14px] text-muted">
+        {BOOK_TITLE}
+      </p>
       <p className="mt-4 text-[14px] text-body">{t`About ${minutes} min left in this chapter`}</p>
       <div className="mt-3 h-1.5 rounded-full bg-panel">
         <div className="h-full w-[3%] rounded-full bg-hue-cyan" />
@@ -78,9 +82,13 @@ export function AskPreview() {
       </div>
       <p className="self-end rounded-2xl rounded-br-md bg-panel px-3.5 py-2.5 text-ink">{t(FEATURE_ASK.question)}</p>
       <p className="leading-relaxed text-body">
-        {t(FEATURE_ASK.answer)} “{FEATURE_ASK.quote.text}.” <Chip accent>{t(label(FEATURE_ASK.quote))}</Chip>
+        {t(FEATURE_ASK.answer)} “<span lang="en">{FEATURE_ASK.quote.text}</span>.”{' '}
+        <Chip accent>{t(label(FEATURE_ASK.quote))}</Chip>
       </p>
-      <blockquote className="border-l-2 border-hue-violet pl-3 font-serif text-[14.5px] leading-relaxed text-muted">
+      <blockquote
+        lang="en"
+        className="border-l-2 border-hue-violet pl-3 font-serif text-[14.5px] leading-relaxed text-muted"
+      >
         …{FEATURE_ASK.quote.text}…
       </blockquote>
       <div className="flex items-center gap-3 rounded-full border border-line px-4 py-2">

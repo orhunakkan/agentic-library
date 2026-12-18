@@ -34,7 +34,7 @@ import { chapterFixture, metaFor } from '../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
 import { catalogueCopy } from '../../../../fixtures/offline-books'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
-import { type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
+import { type TestLocale, testI18n, untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { fontFile, testOwnFont } from '../../../../support/client/own-font'
 import { selectPhrase } from '../../../../support/client/page-text'
 import { playAtOnce, withPlayer } from '../../../../support/client/player'
@@ -3701,7 +3701,7 @@ describe('Reader’s recap offer, for a signed-in reader back after a week away'
     await recapButton.click()
     await expect.element(size === 'phone' ? askSheet : askPanel).toBeVisible()
     await expect.poll(() => asked().length).toBe(1)
-    expect(asked()[0]).toMatchObject({ question: RECAP_QUESTION, action: 'recap', wholeBook: false })
+    expect(asked()[0]).toMatchObject({ question: testI18n('en')._(RECAP_QUESTION), action: 'recap', wholeBook: false })
     await expect.element(offer).toBeEmptyDOMElement()
   })
 

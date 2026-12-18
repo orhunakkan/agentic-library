@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ArrowRight, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
@@ -26,6 +27,7 @@ export function ReadElsewhere({
   signedIn: boolean
   embedded: boolean
 }) {
+  const { i18n, t } = useLingui()
   const [shown, setShown] = useState<Shown | null>(null)
   const path = useRef(view.canonicalPath)
   path.current = view.canonicalPath
@@ -95,7 +97,7 @@ export function ReadElsewhere({
           data-testid="read-elsewhere-status"
           className={visible ? 'min-w-[12rem] flex-1 py-1.5 text-[14.5px] leading-snug' : 'sr-only'}
         >
-          {visible ? offerText(visible, Date.now()) : ''}
+          {visible ? offerText(i18n, visible, Date.now()) : ''}
         </p>
         {visible && (
           <div className="flex items-center gap-1">
@@ -106,12 +108,12 @@ export function ReadElsewhere({
               data-testid="read-elsewhere-go"
               className="inline-flex h-11 items-center gap-1.5 rounded-full bg-r-accent px-4 text-[14.5px] font-semibold text-r-paper transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-r-accent"
             >
-              Go there
+              <Trans>Go there</Trans>
               <ArrowRight className="size-4" aria-hidden />
             </AppLink>
             <button
               type="button"
-              aria-label="Dismiss"
+              aria-label={t`Dismiss`}
               onClick={dismiss}
               data-testid="read-elsewhere-dismiss"
               className="grid size-11 place-items-center rounded-full text-r-muted transition hover:bg-r-line/50 eink:hover:bg-transparent hover:text-r-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-r-accent"

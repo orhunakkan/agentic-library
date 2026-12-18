@@ -1,11 +1,13 @@
 import '@tanstack/react-start/server-only'
+import { msg } from '@lingui/core/macro'
 import { slugify } from '~/shared/import/slug'
 import { isUuid } from '~/shared/uuid'
-import { NO_STORE, noStoreText, retryAfterHeader, sessionForRequest, toSignIn } from '../auth.ts'
+import { retryAfterHeader, sessionForRequest, toSignIn } from '../auth.ts'
 import { COVER_HEADERS } from '../book-details/actions.ts'
 import { renderCardPng } from '../card-image.ts'
 import { getDb, isDatabaseConfigured } from '../db.ts'
 import { highlightQuote } from '../highlights/resolve.ts'
+import { FAILED, NOT_FOUND, pageText } from '../i18n/text-answer.ts'
 import { takePace } from '../pace.ts'
 import { logError } from '../redact.ts'
 import { renderQuoteSvg } from './svg.ts'
@@ -19,16 +21,7 @@ function quoteFileName(title: string): string {
   return slug ? `${slug}-quote.png` : 'quote.png'
 }
 
-function limited(retryAt: Date): Response {
-  return new Response('You’ve made a lot of images. Try again in a few minutes.', {
-    status: 429,
-    headers: {
-      'content-type': 'text/plain; charset=utf-8',
-      'cache-control': NO_STORE,
-      'retry-after': retryAfterHeader(retryAt, Date.now()),
-    },
-  })
-}
+const LIMITED = msg`You’ve made a lot of images. Try again in a few minutes.`
 
 /**
  * A highlight as a quote card, `/account/highlights/image/<id>`: a PNG of the passage with its book's title and
@@ -36,14 +29,18 @@ function limited(retryAt: Date): Response {
  * is signed out signs in first. `?download=1` makes it a download. Nothing is kept: the card is drawn on each request.
  */
 export async function handleQuoteCard(request: Request, id: string): Promise<Response> {
-  if (!isUuid(id)) return noStoreText(404, 'Not found')
+  if (!isUuid(id)) return pageText(request, null, 404, NOT_FOUND)
   const session = isDatabaseConfigured() ? await sessionForRequest(request) : null
   if (!session) return toSignIn(`/account/highlights/image/${id}`)
   try {
     const quote = await highlightQuote(getDb(), session.userId, id)
-    if (!quote) return noStoreText(404, 'Not found')
+    if (!quote) return await pageText(request, session, 404, NOT_FOUND)
     const retryAt = await takePace(getDb(), 'quote-card', String(session.userId))
-    if (retryAt) return limited(retryAt)
+    if (retryAt) {
+      const answer = await pageText(request, session, 429, LIMITED)
+      answer.headers.set('retry-after', retryAfterHeader(retryAt, Date.now()))
+      return answer
+    }
     const png = renderCardPng(renderQuoteSvg(quote), 1080)
     const disposition = new URL(request.url).searchParams.get('download') === '1' ? 'attachment' : 'inline'
     return new Response(png, {
@@ -56,6 +53,6 @@ export async function handleQuoteCard(request: Request, id: string): Promise<Res
     })
   } catch (error) {
     logError('quote card', error)
-    return noStoreText(500, 'Something went wrong. Try again in a few minutes.')
+    return await pageText(request, session, 500, FAILED)
   }
 }

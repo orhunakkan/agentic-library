@@ -227,6 +227,10 @@ msgstr "{bookLimit, plural, one {You’ve reached # highlight in this book.} oth
 msgid "{books, plural, one {# book {again}} other {# books {again}}}"
 msgstr "{books, plural, one {# book {again}} other {# books {again}}}"
 
+#: src/shared/reading-stats/year-copy.ts
+msgid "{books, plural, one {# book finished} other {# books finished}}"
+msgstr "{books, plural, one {# book finished} other {# books finished}}"
+
 #: src/client/features/reading-stats/year-text.ts
 msgid "{books, plural, one {# book} other {# books}}"
 msgstr "{books, plural, one {# book} other {# books}}"
@@ -235,6 +239,7 @@ msgstr "{books, plural, one {# book} other {# books}}"
 msgid "{bookTime} left in book"
 msgstr "{bookTime} left in book"
 
+#: src/client/lib/device-text.ts
 #: src/routes/account/index.tsx
 msgid "{browser} on {os}"
 msgstr "{browser} on {os}"
@@ -532,8 +537,13 @@ msgid "{days, plural, one {# day ago} other {# days ago}}"
 msgstr "{days, plural, one {# day ago} other {# days ago}}"
 
 #: src/client/features/reading-stats/year-text.ts
+#: src/shared/reading-stats/year-copy.ts
 msgid "{days, plural, one {# day in a row} other {# days in a row}}"
 msgstr "{days, plural, one {# day in a row} other {# days in a row}}"
+
+#: src/shared/reading-stats/year-copy.ts
+msgid "{days, plural, one {# day with reading} other {# days with reading}}"
+msgstr "{days, plural, one {# day with reading} other {# days with reading}}"
 
 #: src/client/features/reading-stats/year-text.ts
 msgid "{days, plural, one {# day} other {# days}}"
@@ -589,6 +599,7 @@ msgid "{hidden, plural, one {Removed {hiddenBooks} book.} other {Removed {hidden
 msgstr "{hidden, plural, one {Removed {hiddenBooks} book.} other {Removed {hiddenBooks} books.}}"
 
 #: src/client/features/reading-stats/year-text.ts
+#: src/shared/reading-stats/year-copy.ts
 msgid "{highlights, plural, one {# highlight} other {# highlights}}"
 msgstr "{highlights, plural, one {# highlight} other {# highlights}}"
 
@@ -598,6 +609,7 @@ msgstr "{hours, plural, one {# hour ago} other {# hours ago}}"
 
 #: src/client/features/reading-stats/stats-copy.ts
 #: src/client/features/reading-stats/year-text.ts
+#: src/shared/reading-stats/year-copy.ts
 msgid "{hours, plural, one {# hour} other {# hours}}"
 msgstr "{hours, plural, one {# hour} other {# hours}}"
 
@@ -795,6 +807,10 @@ msgstr "{minutes, plural, one {# minute ago} other {# minutes ago}}"
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "{minutes, plural, one {# minute today · goal met} other {# minutes today · goal met}}"
 msgstr "{minutes, plural, one {# minute today · goal met} other {# minutes today · goal met}}"
+
+#: src/shared/reading-stats/year-copy.ts
+msgid "{minutes, plural, one {# minute} other {# minutes}}"
+msgstr "{minutes, plural, one {# minute} other {# minutes}}"
 
 #: src/client/features/book-details/book-facts.ts
 #: src/client/features/import/length-text.ts
@@ -4119,6 +4135,7 @@ msgstr "Disconnect {name}, at {host}"
 
 #: src/client/features/articles/ArticleCard.tsx
 #: src/client/features/feeds/FeedItemCard.tsx
+#: src/client/features/sync/ReadElsewhere.tsx
 msgid "Dismiss"
 msgstr "Dismiss"
 
@@ -4790,12 +4807,28 @@ msgid "Explain my highlights in this chapter"
 msgstr "Explain my highlights in this chapter"
 
 #: src/client/features/ask/suggestions.ts
+msgid "Explain my highlights in this chapter."
+msgstr "Explain my highlights in this chapter."
+
+#: src/client/features/ask/suggestions.ts
 msgid "Explain the last code example"
 msgstr "Explain the last code example"
+
+#: src/client/features/ask/suggestions.ts
+msgid "Explain the last code example."
+msgstr "Explain the last code example."
 
 #: src/shared/ask-prompts/starters.ts
 msgid "Explain this passage as if I'm completely new to the subject and to the book. Use everyday words, give one short example or comparison, and say what any technical term means the first time it comes up."
 msgstr "Explain this passage as if I'm completely new to the subject and to the book. Use everyday words, give one short example or comparison, and say what any technical term means the first time it comes up."
+
+#: src/client/features/ask/suggestions.ts
+msgid "Explain this passage in plain words."
+msgstr "Explain this passage in plain words."
+
+#: src/client/features/github-repos/RepoAsk.tsx
+msgid "Explain this."
+msgstr "Explain this."
 
 #: src/client/features/highlights/ExportForm.tsx
 msgid "Export"
@@ -5027,6 +5060,10 @@ msgstr "Finished {date} · {reads, plural, one {read # time} other {read # times
 msgid "Finished {day}"
 msgstr "Finished {day}"
 
+#: src/client/features/reading-stats/stats-copy.ts
+msgid "Finished {title}. It’s in your reading stats."
+msgstr "Finished {title}. It’s in your reading stats."
+
 #: src/client/features/run-code/run-messages.ts
 msgid "Finished in {seconds} s, with no output."
 msgstr "Finished in {seconds} s, with no output."
@@ -5075,6 +5112,11 @@ msgstr "Flashcards belong to a book. This works for notes started from a book’
 #: src/client/features/home/Features.tsx
 msgid "Flashcards come back for review when they’re due. Ask makes the cards from the book, so you don’t have to write them."
 msgstr "Flashcards come back for review when they’re due. Ask makes the cards from the book, so you don’t have to write them."
+
+#. In capitals, as the year card’s top line.
+#: src/server/reading-stats/year-card.ts
+msgid "FOLIO · {year} SO FAR"
+msgstr "FOLIO · {year} SO FAR"
 
 #: src/routes/terms.tsx
 msgid "Folio at agenticlibrary.app is run by Orhun Akkan as a free service. Folio’s code is open source under the MIT licence. These terms cover using this site, not the code, whose licence is in its <0>repository</0>."
@@ -5653,6 +5695,10 @@ msgstr "Give this to the service that receives the events, so it can check that 
 #: src/client/features/connected-apps/ConsentPage.tsx
 msgid "Go back to {returnHost}"
 msgstr "Go back to {returnHost}"
+
+#: src/client/features/sync/ReadElsewhere.tsx
+msgid "Go there"
+msgstr "Go there"
 
 #: src/client/features/xray/XrayTab.tsx
 msgid "Go to API keys"
@@ -6279,6 +6325,7 @@ msgstr "Journal"
 
 #: src/client/features/articles/article-messages.ts
 #: src/client/features/github-repos/repo-messages.ts
+#: src/client/lib/format.ts
 msgid "just now"
 msgstr "just now"
 
@@ -6844,6 +6891,10 @@ msgstr "Make flashcards"
 msgid "Make flashcards from this chapter so far"
 msgstr "Make flashcards from this chapter so far"
 
+#: src/client/features/ask/suggestions.ts
+msgid "Make flashcards from this chapter so far."
+msgstr "Make flashcards from this chapter so far."
+
 #: src/client/features/account/OpdsSection.tsx
 msgid "Make key"
 msgstr "Make key"
@@ -7002,6 +7053,11 @@ msgstr "More results"
 #: src/client/features/reading-stats/YearReviewPage.tsx
 msgid "Most highlighted"
 msgstr "Most highlighted"
+
+#. On the year card, before a book’s title on the same line. At most 18 characters, to leave the title room.
+#: src/server/reading-stats/year-card.ts
+msgid "Most highlighted:"
+msgstr "Most highlighted:"
 
 #: src/client/features/reading-stats/year-text.ts
 msgid "Most in {name}"
@@ -7576,6 +7632,10 @@ msgstr "Not finished"
 msgid "Not finished: {title}"
 msgstr "Not finished: {title}"
 
+#: src/server/i18n/text-answer.ts
+msgid "Not found"
+msgstr "Not found"
+
 #: src/client/features/notes/NotesPanel.tsx
 msgid "Not found in this book"
 msgstr "Not found in this book"
@@ -7874,6 +7934,10 @@ msgstr "On {book}. Its page can’t be found in the book any more."
 #: src/client/features/notes/NoteCard.tsx
 msgid "On {bookTitle}"
 msgstr "On {bookTitle}"
+
+#: src/client/lib/format.ts
+msgid "on {date}"
+msgstr "on {date}"
 
 #: src/client/features/shelves/AddToShelf.tsx
 msgid "On {shelfCount, plural, other {# shelves}}"
@@ -8788,8 +8852,16 @@ msgid "Quiz me"
 msgstr "Quiz me"
 
 #: src/client/features/ask/suggestions.ts
+msgid "Quiz me again on what I missed."
+msgstr "Quiz me again on what I missed."
+
+#: src/client/features/ask/suggestions.ts
 msgid "Quiz me on this chapter so far"
 msgstr "Quiz me on this chapter so far"
+
+#: src/client/features/ask/suggestions.ts
+msgid "Quiz me on this chapter so far."
+msgstr "Quiz me on this chapter so far."
 
 #: src/client/features/ask/QuizTurn.tsx
 #: src/client/features/quizzes/QuizResults.tsx
@@ -9001,6 +9073,10 @@ msgstr "Reading aids"
 msgid "Reading aloud marks each sentence as it’s spoken. Ask the book answers from the pages so far, with a link to the page."
 msgstr "Reading aloud marks each sentence as it’s spoken. Ask the book answers from the pages so far, with a link to the page."
 
+#: src/server/reading-stats/year-card.ts
+msgid "reading and listening"
+msgstr "reading and listening"
+
 #: src/routes/signup.tsx
 msgid "Reading and listening need no account. An account keeps your highlights, bookmarks and own books, and lets you ask the book on your own API key."
 msgstr "Reading and listening need no account. An account keeps your highlights, bookmarks and own books, and lets you ask the book on your own API key."
@@ -9124,6 +9200,10 @@ msgstr "Recap so far"
 msgid "Recap the book so far"
 msgstr "Recap the book so far"
 
+#: src/client/features/ask/suggestions.ts
+msgid "Recap the book so far."
+msgstr "Recap the book so far."
+
 #: src/client/features/reading-stats/StatsPage.tsx
 msgid "Recent sessions"
 msgstr "Recent sessions"
@@ -9180,6 +9260,10 @@ msgstr "Reload the note"
 #: src/client/features/home/Features.tsx
 msgid "Remember"
 msgstr "Remember"
+
+#: src/client/features/ask/suggestions.ts
+msgid "Remind me what the book has said about"
+msgstr "Remind me what the book has said about"
 
 #: src/client/features/ask/suggestions.ts
 msgid "Remind me what the book has said about …"
@@ -10575,6 +10659,7 @@ msgstr "Something went wrong. Continue goes on from where it stopped."
 #: src/client/features/gutenberg/gutenberg-client.ts
 #: src/routes/account/books/index.tsx
 #: src/routes/account/journal/index.tsx
+#: src/server/i18n/text-answer.ts
 msgid "Something went wrong. Try again in a few minutes."
 msgstr "Something went wrong. Try again in a few minutes."
 
@@ -10886,6 +10971,14 @@ msgstr "Summarise this chapter"
 msgid "Summarise this chapter so far"
 msgstr "Summarise this chapter so far"
 
+#: src/client/features/ask/suggestions.ts
+msgid "Summarise this chapter so far."
+msgstr "Summarise this chapter so far."
+
+#: src/client/features/ask/suggestions.ts
+msgid "Summarise this chapter."
+msgstr "Summarise this chapter."
+
 #: src/client/features/articles/article-messages.ts
 msgid "Summarising… Open this page again in a moment to read it."
 msgstr "Summarising… Open this page again in a moment to read it."
@@ -11192,6 +11285,7 @@ msgid "That isn’t a web address. Paste one like https://example.com/a-long-rea
 msgstr "That isn’t a web address. Paste one like https://example.com/a-long-read."
 
 #: src/routes/account/activity.tsx
+#: src/server/activity/export.ts
 msgid "That isn’t an IP address or a range such as 203.0.113.0/24."
 msgstr "That isn’t an IP address or a range such as 203.0.113.0/24."
 
@@ -12694,6 +12788,10 @@ msgstr "Turn this off if a screen reader or other sound in the room keeps interr
 msgid "Tutor me on this chapter so far"
 msgstr "Tutor me on this chapter so far"
 
+#: src/client/features/ask/suggestions.ts
+msgid "Tutor me on this chapter so far. Start with a question for me."
+msgstr "Tutor me on this chapter so far. Start with a question for me."
+
 #: src/client/features/ask/AskPanel.tsx
 msgid "Tutor mode"
 msgstr "Tutor mode"
@@ -12796,6 +12894,7 @@ msgstr "Unfollowed. Its posts are gone from your Feed."
 msgid "Unknown"
 msgstr "Unknown"
 
+#: src/client/lib/device-text.ts
 #: src/routes/account/index.tsx
 msgid "Unknown device"
 msgstr "Unknown device"
@@ -13602,6 +13701,10 @@ msgstr "Write a number, such as 2 or 1.5."
 msgid "Write a study guide"
 msgstr "Write a study guide"
 
+#: src/client/features/ask/suggestions.ts
+msgid "Write a study guide from what I missed."
+msgstr "Write a study guide from what I missed."
+
 #: src/client/features/read-aloud/PronunciationPage.tsx
 msgid "Write a word or phrase as the book does, then how it sounds, such as “win” for “Nguyen”. Only whole words match, in capitals or not."
 msgstr "Write a word or phrase as the book does, then how it sounds, such as “win” for “Nguyen”. Only whole words match, in capitals or not."
@@ -13915,6 +14018,14 @@ msgstr "You removed every book in this series."
 msgid "You took these out of your library, its series and search. Everyone else still sees them. Restore one to put it back."
 msgstr "You took these out of your library, its series and search. Everyone else still sees them. Restore one to put it back."
 
+#: src/client/features/sync/offer.ts
+msgid "You were on {where} in {device}, {when}."
+msgstr "You were on {where} in {device}, {when}."
+
+#: src/client/features/sync/offer.ts
+msgid "You were on {where} on another device, {when}."
+msgstr "You were on {where} on another device, {when}."
+
 #: src/client/features/notes/PageTextPanel.tsx
 msgid "You were signed out, so the text wasn’t saved. Sign in again in another tab, then try again."
 msgstr "You were signed out, so the text wasn’t saved. Sign in again in another tab, then try again."
@@ -14057,6 +14168,14 @@ msgstr "You’ve done that a lot in the last hour. Try again later."
 msgid "You’ve downloaded {downloads} books in the last hour. Try again later."
 msgstr "You’ve downloaded {downloads} books in the last hour. Try again later."
 
+#: src/server/book-files/download.ts
+msgid "You’ve downloaded {max} books in the last hour. Try again later."
+msgstr "You’ve downloaded {max} books in the last hour. Try again later."
+
+#: src/server/account-data/handler.ts
+msgid "You’ve downloaded your data {max} times in the last hour. Try again later."
+msgstr "You’ve downloaded your data {max} times in the last hour. Try again later."
+
 #: src/client/features/feeds/feed-messages.ts
 msgid "You’ve followed a lot of feeds in the last hour. Try again after {time}."
 msgstr "You’ve followed a lot of feeds in the last hour. Try again after {time}."
@@ -14098,6 +14217,7 @@ msgid "You’ve made 60 requests in the last hour. Continue later."
 msgstr "You’ve made 60 requests in the last hour. Continue later."
 
 #: src/client/features/highlights/share-image.ts
+#: src/server/quote-card/handler.ts
 msgid "You’ve made a lot of images. Try again in a few minutes."
 msgstr "You’ve made a lot of images. Try again in a few minutes."
 
@@ -14405,6 +14525,9 @@ msgstr "Your email address has been removed."
 msgid "Your email address is confirmed."
 msgstr "Your email address is confirmed."
 
+#: src/client/features/ask/AskPanel.tsx
+#: src/client/features/github-repos/RepoAsk.tsx
+#: src/client/features/lookup/LookupCard.tsx
 #: src/client/features/read-aloud/VoiceMenu.tsx
 #: src/client/features/read-aloud/voices.ts
 #: src/routes/account/api-keys.tsx

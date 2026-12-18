@@ -326,6 +326,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@babel/parser':
+        specifier: 7.29.12
+        version: 7.29.12
       '@biomejs/biome':
         specifier: ^2.6.4
         version: 2.6.4

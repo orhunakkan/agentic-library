@@ -3,24 +3,25 @@ import { msg } from '@lingui/core/macro'
 import type { AskAction } from './ask-client'
 
 /**
- * The questions below are sent to the model as they are, and the thread shows each as it was sent, so they stay in
- * English whatever the page's language: translating them would change the language the model is asked in. Only the
- * labels and hints of the suggestions that send them are translated.
+ * The questions Ask's buttons send. Each is translated when it's sent, so the thread shows it in the reader's language
+ * and the model answers in that language. The kind of answer (a quiz, a summary) goes with it as an action, so no code
+ * reads a question's words.
  */
 
-export const EXPLAIN_QUESTION = 'Explain this passage in plain words.'
-export const RECAP_QUESTION = 'Recap the book so far.'
-export const summaryQuestion = (wholeBook: boolean) =>
-  wholeBook ? 'Summarise this chapter.' : 'Summarise this chapter so far.'
-export const EXPLAIN_HIGHLIGHTS = 'Explain my highlights in this chapter.'
-export const JUST_SAID_QUESTION = 'What was just said?'
-export const REMIND = 'Remind me what the book has said about '
-const EXPLAIN_CODE = 'Explain the last code example.'
-export const QUIZ_QUESTION = 'Quiz me on this chapter so far.'
-export const FOLLOW_UP_QUESTION = 'Quiz me again on what I missed.'
-export const GUIDE_QUESTION = 'Write a study guide from what I missed.'
-export const FLASHCARDS_QUESTION = 'Make flashcards from this chapter so far.'
-export const TUTOR_QUESTION = 'Tutor me on this chapter so far. Start with a question for me.'
+export const EXPLAIN_QUESTION = msg`Explain this passage in plain words.`
+export const RECAP_QUESTION = msg`Recap the book so far.`
+export const summaryQuestion = (wholeBook: boolean): MessageDescriptor =>
+  wholeBook ? msg`Summarise this chapter.` : msg`Summarise this chapter so far.`
+export const EXPLAIN_HIGHLIGHTS = msg`Explain my highlights in this chapter.`
+export const JUST_SAID_QUESTION = msg`What was just said?`
+/** The start of a question the reader finishes; the panel adds a space after it. */
+export const REMIND = msg`Remind me what the book has said about`
+const EXPLAIN_CODE = msg`Explain the last code example.`
+export const QUIZ_QUESTION = msg`Quiz me on this chapter so far.`
+export const FOLLOW_UP_QUESTION = msg`Quiz me again on what I missed.`
+export const GUIDE_QUESTION = msg`Write a study guide from what I missed.`
+export const FLASHCARDS_QUESTION = msg`Make flashcards from this chapter so far.`
+export const TUTOR_QUESTION = msg`Tutor me on this chapter so far. Start with a question for me.`
 
 export type Suggestion =
   | {
@@ -28,16 +29,16 @@ export type Suggestion =
       id: 'tutor' | 'explain' | 'summary' | 'recap' | 'quiz' | 'flashcards' | 'code' | 'highlights'
       label: MessageDescriptor
       hint?: MessageDescriptor
-      question: string
+      question: MessageDescriptor
       action?: Extract<AskAction, 'explain' | 'summary' | 'recap' | 'quiz' | 'flashcards'>
       highlights?: true
     }
-  | { kind: 'start'; id: 'remind'; label: MessageDescriptor; text: string }
+  | { kind: 'start'; id: 'remind'; label: MessageDescriptor; text: MessageDescriptor }
 
 const withAction = (
   action: 'explain' | 'summary' | 'recap' | 'quiz' | 'flashcards',
   label: MessageDescriptor,
-  question: string,
+  question: MessageDescriptor,
 ): Suggestion => ({ kind: 'ask', id: action, label, question, action })
 
 const summary = (wholeBook: boolean, label: MessageDescriptor) =>

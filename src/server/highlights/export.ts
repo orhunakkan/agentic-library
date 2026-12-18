@@ -13,17 +13,16 @@ import {
   toMarkdownAll,
 } from '~/shared/highlights/markdown'
 import { isBookSlug } from '../../shared/content/book-slug.ts'
-import { attachment, noStoreText, sessionForRequest, toSignIn } from '../auth.ts'
+import { attachment, sessionForRequest, toSignIn } from '../auth.ts'
 import { openTextBook } from '../books/book.ts'
 import { slugOf } from '../books/ref.ts'
 import { getConfig } from '../config.ts'
 import { type Db, getDb, isDatabaseConfigured } from '../db.ts'
+import { FAILED, NOT_FOUND, pageText } from '../i18n/text-answer.ts'
 import { logError } from '../redact.ts'
 import { highlightsFor, resolvedHighlights } from './resolve.ts'
 import { exportSources } from './sources.ts'
 import { bookSummaries } from './store.ts'
-
-const FAILED = 'Something went wrong. Try again in a few minutes.'
 
 const FILES: Record<ExportFormat, { ext: ExportExtension; type: string }> = {
   markdown: { ext: 'md', type: 'text/markdown; charset=utf-8' },
@@ -43,13 +42,13 @@ const sourcesFor = (db: Db, userId: number, books: readonly ExportAllBook[], opt
   options.cite ? exportSources(db, userId, books) : Promise.resolve(new Map<string, CitationSource>())
 
 export async function handleExport(request: Request, slug: string): Promise<Response> {
-  if (!isBookSlug(slug)) return noStoreText(404, 'Not found')
+  if (!isBookSlug(slug)) return pageText(request, null, 404, NOT_FOUND)
   const session = isDatabaseConfigured() ? await sessionForRequest(request) : null
   if (!session) return toSignIn(`/account/highlights?book=${slug}`)
   try {
     const db = getDb()
     const book = await openTextBook(db, session.userId, slug)
-    if (!book) return noStoreText(404, 'Not found')
+    if (!book) return await pageText(request, session, 404, NOT_FOUND)
     const { format, cite } = parseExportQuery(new URL(request.url).searchParams)
     const options: ExportOptions = { origin: getConfig().appOrigin, now: new Date(), cite }
     const highlights = await resolvedHighlights(db, session.userId, book)
@@ -62,7 +61,7 @@ export async function handleExport(request: Request, slug: string): Promise<Resp
     return attachment(body, exportFileName(slug, book.title, file.ext), file.type)
   } catch (error) {
     logError('highlights export', error)
-    return noStoreText(500, FAILED)
+    return await pageText(request, session, 500, FAILED)
   }
 }
 
@@ -87,6 +86,6 @@ export async function handleExportAll(request: Request): Promise<Response> {
     return attachment(body, exportAllFileName(options.now, file.ext), file.type)
   } catch (error) {
     logError('highlights export all', error)
-    return noStoreText(500, FAILED)
+    return await pageText(request, session, 500, FAILED)
   }
 }

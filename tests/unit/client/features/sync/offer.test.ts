@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { offerFor, offerText } from '~/client/features/sync/offer'
 import type { ReadingPlace } from '~/shared/sync/sync'
+import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
 const place: ReadingPlace = {
   book: 'pride-and-prejudice',
@@ -32,20 +33,35 @@ describe('offerFor', () => {
 })
 
 describe('offerText', () => {
+  const english = testI18n('en')
+
   it('says where, on which device and when', () => {
-    expect(offerText(place, 1000 + 2 * 3_600_000)).toBe('You were on Ch. 8 · p. 3 in Safari on iPhone, 2 hours ago.')
+    expect(offerText(english, place, 1000 + 2 * 3_600_000)).toBe(
+      'You were on Ch. 8 · p. 3 in Safari on iPhone, 2 hours ago.',
+    )
   })
 
   it('gives a paged book’s printed page', () => {
-    expect(offerText({ ...place, label: 'p. 112', device: 'Chrome on macOS' }, 1000)).toBe(
+    expect(offerText(english, { ...place, label: 'p. 112', device: 'Chrome on macOS' }, 1000)).toBe(
       'You were on p. 112 in Chrome on macOS, just now.',
     )
   })
 
   it('says another device when the device has no name', () => {
-    expect(offerText({ ...place, device: 'Unknown device' }, 1000 + 5 * 60_000)).toBe(
+    expect(offerText(english, { ...place, device: 'Unknown device' }, 1000 + 5 * 60_000)).toBe(
       'You were on Ch. 8 · p. 3 on another device, 5 minutes ago.',
     )
-    expect(offerText({ ...place, device: '' }, 1000)).toBe('You were on Ch. 8 · p. 3 on another device, just now.')
+    expect(offerText(english, { ...place, device: '' }, 1000)).toBe(
+      'You were on Ch. 8 · p. 3 on another device, just now.',
+    )
+  })
+
+  it('leaves no plain English word in another locale but the names of the browser and system', () => {
+    const pseudo = testI18n('en-XA')
+    const texts = [
+      offerText(pseudo, place, 1000 + 2 * 3_600_000),
+      offerText(pseudo, { ...place, label: 'p. 112', device: 'Unknown device' }, 1000),
+    ]
+    expect(untranslatedWords(texts, ['Safari', 'iPhone'])).toEqual([])
   })
 })

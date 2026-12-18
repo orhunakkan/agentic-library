@@ -7,7 +7,7 @@ import { type AskPlace, askPlaceOf } from '~/client/features/ask/ask-place'
 import { failureMessage, PROBLEM_MESSAGES } from '~/client/features/ask/ask-problems'
 import { HISTORY_OFFER_KEY } from '~/client/features/ask/history'
 import { PROMPTS_HINT } from '~/client/features/ask/prompts'
-import { FLASHCARDS_QUESTION, QUIZ_QUESTION, REMIND, TUTOR_QUESTION } from '~/client/features/ask/suggestions'
+import { QUIZ_QUESTION, REMIND, TUTOR_QUESTION } from '~/client/features/ask/suggestions'
 import { clearUnsavedThreads, loadThread, threadKey } from '~/client/features/ask/thread-store'
 import { useAsk } from '~/client/features/ask/use-ask'
 import type { AskVoice } from '~/client/features/ask-voice/use-ask-voice'
@@ -532,7 +532,7 @@ describe('AskPanel', () => {
       await turn(tutor)
       const first = streamNextAnswer()
       await panel.getByRole('button', { name: 'Tutor me on this chapter so far' }).click()
-      expect(sentQuestion()).toMatchObject({ question: TUTOR_QUESTION, tutor: true })
+      expect(sentQuestion()).toMatchObject({ question: english._(TUTOR_QUESTION), tutor: true })
       expect(sentQuestion()).not.toHaveProperty('action')
       first.send({ type: 'text', text: 'What does the essay say history is for?' }, { type: 'done', stop: 'end_turn' })
       await expect.element(thread.getByText('What does the essay say history is for?')).toBeVisible()
@@ -783,9 +783,9 @@ describe('AskPanel', () => {
       panel.getByRole('button', { name: 'Remind me what the book has said about …' }).element().focus()
       await userEvent.keyboard('{Enter}')
       await expect.element(questionBox).toHaveFocus()
-      await expect.element(questionBox).toHaveValue(REMIND)
+      await expect.element(questionBox).toHaveValue(`${english._(REMIND)} `)
       await userEvent.keyboard('self-reliance')
-      await expect.element(questionBox).toHaveValue(`${REMIND}self-reliance`)
+      await expect.element(questionBox).toHaveValue(`${english._(REMIND)} self-reliance`)
       expect(fetchSpy).not.toHaveBeenCalled()
     })
 
@@ -1802,19 +1802,22 @@ describe('the Ask panel’s text', () => {
     return visibleText(document.body).map((line) => line.replace(time, RETRY_AT))
   }
 
+  it('sends a suggestion’s question in the page’s language, and still shows the quiz that comes back', async () => {
+    await openText('en-XA', {})
+    await quiz([])
+    const sent = (sentQuestion() as { question: string; action: string }) ?? { question: '', action: '' }
+    expect(sent.action).toBe('quiz')
+    expect(sent.question).toBe(testI18n('en-XA')._(QUIZ_QUESTION))
+    expect(untranslatedWords([sent.question])).toEqual([])
+  })
+
   it.each(STATES)('reads in English as it did before translation: %s', async (_state, show) => {
     await show('en')
     expect(panelText()).toMatchSnapshot()
   })
 
-  /**
-   * Allowed: the names of Folio, the providers and their models; and the built-in questions a quiz
-   * and flashcards send, which the thread shows as sent, in English, since they are what the model is asked.
-   */
-  const ALLOWED = [
-    ...['Folio', 'Claude', 'Opus', 'Anthropic', 'OpenAI', 'GPT', 'Astra', 'llama'],
-    ...`${QUIZ_QUESTION} ${FLASHCARDS_QUESTION}`.split(/\W+/),
-  ]
+  /** Allowed: the names of Folio, the providers and their models. */
+  const ALLOWED = ['Folio', 'Claude', 'Opus', 'Anthropic', 'OpenAI', 'GPT', 'Astra', 'llama']
 
   /**
    * The text in the pseudo-locale, with the time after the hourly limit and each kept conversation's day written as
@@ -1948,7 +1951,7 @@ describe('AskPanel for a listener', () => {
   it('puts the start of a reminder in the box, from the quick questions too', async () => {
     await listen(answered('Marlow.'))
     await panel.getByRole('button', { name: 'Remind me what the book has said about …' }).click()
-    await expect.element(questionBox).toHaveValue(REMIND)
+    await expect.element(questionBox).toHaveValue(`${english._(REMIND)} `)
     await expect.element(questionBox).toHaveFocus()
   })
 

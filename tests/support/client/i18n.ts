@@ -2,6 +2,8 @@ import type { I18n } from '@lingui/core'
 import type { AnyRouter } from '@tanstack/react-router'
 import { loadMessages, pageI18n } from '~/shared/i18n/catalogs'
 
+export { untranslatedWords } from '../shared/i18n-words'
+
 /** The locales tests render in. */
 export type TestLocale = 'en' | 'en-XA'
 
@@ -29,17 +31,6 @@ export function visibleText(root: HTMLElement): string[] {
     .flatMap((element) => TEXT_ATTRIBUTES.map((name) => element.getAttribute(name)?.trim() ?? ''))
     .filter(Boolean)
   return [...lines, ...labels]
-}
-
-/**
- * The words in `texts` that the pseudo-locale would have accented: two or more letters, all plain A to Z. The
- * pseudo-locale accents every letter but v and x, so a word made only of plain letters was never translated. `allowed`
- * names words that stay as they are in every language, such as the site's name.
- */
-export function untranslatedWords(texts: readonly string[], allowed: readonly string[] = []): string[] {
-  return texts
-    .flatMap((text) => (text.match(/\p{L}+/gu) ?? []).filter((word) => /^[A-Za-z]{2,}$/.test(word)))
-    .filter((word) => !allowed.includes(word))
 }
 
 /** The title a router's matched routes give the page, from the deepest route that sets one. */

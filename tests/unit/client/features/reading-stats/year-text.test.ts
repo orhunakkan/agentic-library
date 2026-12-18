@@ -32,8 +32,8 @@ const REVIEW: YearReview = {
 
 describe('the year in review’s words', () => {
   it('say in English what the card the server draws says', () => {
-    expect([runText(english, 1), runText(english, 23)]).toEqual([runLine(1), runLine(23)])
-    expect(highlightsText(english, 1_318)).toBe(highlightsLine(1_318))
+    expect([runText(english, 1), runText(english, 23)]).toEqual([runLine(english, 1), runLine(english, 23)])
+    expect(highlightsText(english, 1_318)).toBe(highlightsLine(english, 1_318))
   })
 
   it('title the year, and name its busiest month, or say it had nothing', () => {

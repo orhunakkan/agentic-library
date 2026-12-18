@@ -8,6 +8,7 @@ import { readCover } from '../book-details/store.ts'
 import { refFor } from '../books/ref.ts'
 import { renderCardPng } from '../card-image.ts'
 import { type Db, getDb, isDatabaseConfigured } from '../db.ts'
+import { i18nFor } from '../i18n/locale.ts'
 import { logError } from '../redact.ts'
 import { catalogueBook, coverFile } from '../repository.ts'
 import { yearReviewFor } from './year.ts'
@@ -58,7 +59,8 @@ export async function handleYearImage(request: Request, yearText: string): Promi
     if (found.state !== 'ready' || !found.years.includes(year)) return notFound()
     const titles = new URL(request.url).searchParams.get('titles') !== '0'
     const covers = titles ? await yearCovers(db, session.userId, found.review.finished) : []
-    const png = renderCardPng(renderYearCardSvg(found.review, covers, { titles }), 1080)
+    const i18n = await i18nFor(request, session)
+    const png = renderCardPng(renderYearCardSvg(i18n, found.review, covers, { titles }), 1080)
     return new Response(png, {
       headers: {
         'content-type': 'image/png',

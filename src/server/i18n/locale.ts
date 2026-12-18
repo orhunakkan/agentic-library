@@ -1,5 +1,6 @@
 import '@tanstack/react-start/server-only'
-import { readerLocales } from '../../shared/i18n/catalogs.ts'
+import type { I18n } from '@lingui/core'
+import { loadMessages, pageI18n, readerLocales } from '../../shared/i18n/catalogs.ts'
 import { pickLocale } from '../../shared/i18n/locales.ts'
 import { can } from '../../shared/permissions.ts'
 import { sessionForRequest, type Viewer } from '../auth.ts'
@@ -14,6 +15,28 @@ export const choosableLocales = (role: Role | null): string[] =>
     pseudo: import.meta.env.MODE === 'development' || (role !== null && can(role, 'locales.preview')),
   })
 
+/** An account as far as its language goes: its saved choice, if any, and its role, which may allow the pseudo-locale. */
+export type LocaleAccount = { locale: string | null; role: Role } | null
+
+/** The locale for `request` from `account`'s choice, then the request's Accept-Language, then English. */
+const localeFor = (request: Request, account: LocaleAccount): string =>
+  pickLocale({
+    account: account?.locale ?? null,
+    acceptLanguage: request.headers.get('accept-language'),
+    available: choosableLocales(account?.role ?? null),
+  })
+
+/**
+ * The i18n instance for text the server writes for `request` outside a page, such as a download's error or an email,
+ * in the locale a page for the same request and account would be shown in, with its catalogue loaded. `account` is
+ * the signed-in session, or null.
+ */
+export async function i18nFor(request: Request, account: LocaleAccount): Promise<I18n> {
+  const locale = localeFor(request, account)
+  await loadMessages(locale)
+  return pageI18n({ locale })
+}
+
 /**
  * What every page needs before it renders: who is signed in, and the locale to show it in, from the account's choice,
  * then the request's Accept-Language, then English. The root route asks for it on the server and on each navigation.
@@ -23,10 +46,6 @@ export async function rootContextFor(request: Request): Promise<{ viewer: Viewer
   const session = await sessionForRequest(request)
   return {
     viewer: session && { username: session.username, role: session.role },
-    locale: pickLocale({
-      account: session?.locale ?? null,
-      acceptLanguage: request.headers.get('accept-language'),
-      available: choosableLocales(session?.role ?? null),
-    }),
+    locale: localeFor(request, session),
   }
 }

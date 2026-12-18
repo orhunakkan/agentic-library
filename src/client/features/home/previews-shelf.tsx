@@ -43,7 +43,9 @@ export function HighlightsPreview() {
           <li key={highlight.passage.text} className="flex gap-3">
             <span className={cn('mt-1 w-1 shrink-0 self-stretch rounded-full', DOT[highlight.color])} />
             <div className="min-w-0">
-              <p className="line-clamp-3 font-serif text-[14.5px] leading-relaxed text-ink">{highlight.passage.text}</p>
+              <p lang="en" className="line-clamp-3 font-serif text-[14.5px] leading-relaxed text-ink">
+                {highlight.passage.text}
+              </p>
               {highlight.note && <p className="mt-1.5 text-body">{t(highlight.note)}</p>}
               <p className="mt-2">
                 <Chip accent>{t(label(highlight.passage))}</Chip>

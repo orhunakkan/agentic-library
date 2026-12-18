@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatClock, formatDuration, lengthText, pad2, relativeTime } from '~/client/lib/format'
+import { formatClock, formatDuration, lengthText, pad2, relativeTimeText } from '~/client/lib/format'
 import { testI18n, untranslatedWords } from '../../../support/client/i18n'
 
 describe('formatDuration', () => {
@@ -45,9 +45,10 @@ describe('pad2', () => {
   })
 })
 
-describe('relativeTime', () => {
+describe('relativeTimeText', () => {
+  const english = testI18n('en')
   const now = new Date(2026, 10, 5, 12, 0, 0).getTime()
-  const ago = (ms: number) => relativeTime(now - ms, now)
+  const ago = (ms: number) => relativeTimeText(english, now - ms, now)
   const minute = 60_000
   const hour = 60 * minute
   const day = 24 * hour
@@ -70,8 +71,16 @@ describe('relativeTime', () => {
   })
 
   it('gives the date from 30 days, with the year when it was another year', () => {
-    expect(relativeTime(new Date(2026, 9, 3, 12).getTime(), now)).toBe('on 3 October')
-    expect(relativeTime(new Date(2025, 11, 24, 12).getTime(), now)).toBe('on 24 December 2025')
+    expect(relativeTimeText(english, new Date(2026, 9, 3, 12).getTime(), now)).toBe('on 3 October')
+    expect(relativeTimeText(english, new Date(2025, 11, 24, 12).getTime(), now)).toBe('on 24 December 2025')
+  })
+
+  it('leaves no plain English word in another locale', () => {
+    const pseudo = testI18n('en-XA')
+    const times = [0, 5 * minute, 2 * hour, day, 3 * day, 40 * day, 400 * day].map((ms) =>
+      relativeTimeText(pseudo, now - ms, now),
+    )
+    expect(untranslatedWords(times)).toEqual([])
   })
 })
 

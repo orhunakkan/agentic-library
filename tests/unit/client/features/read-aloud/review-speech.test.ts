@@ -33,7 +33,7 @@ describe('reviewSpeechKey', () => {
 
 describe('reviewSpeechData', () => {
   it('is a book titled Daily review, by the day, of one chapter with a page per highlight', () => {
-    const data = reviewSpeechData('2026-12-08', ITEMS, 'en-GB')
+    const data = reviewSpeechData('2026-12-08', ITEMS, 'en-GB', 'Daily review')
     expect(data.book).toMatchObject({
       slug: 'review:2026-12-08',
       title: 'Daily review',
@@ -50,8 +50,15 @@ describe('reviewSpeechData', () => {
     ])
   })
 
+  it('takes its title in the page’s language from the page that registers it', () => {
+    const data = reviewSpeechData('2026-12-08', ITEMS, 'de-DE', 'Tägliche Wiederholung')
+    expect(data.book.title).toBe('Tägliche Wiederholung')
+    expect(data.book.chapterTitles).toEqual(['Tägliche Wiederholung'])
+    expect(data.chapter.title).toBe('Tägliche Wiederholung')
+  })
+
   it('reads each page’s book and author as a heading, then the passage, and never the note', () => {
-    const [first, second] = reviewSpeechData('2026-12-08', ITEMS, 'en-GB').chapter.pages
+    const [first, second] = reviewSpeechData('2026-12-08', ITEMS, 'en-GB', 'Daily review').chapter.pages
     expect(first?.text).toBe('Pride and Prejudice, by Jane Austen.\nIt is a truth universally acknowledged.')
     expect(first?.blocks).toEqual([
       { start: 0, end: 36, kind: 'heading' },
@@ -67,7 +74,7 @@ describe('reviewSpeechData', () => {
 
 describe('withReviewSpeech', () => {
   it('answers a registered review’s key from memory, and only its first chapter', async () => {
-    const data = reviewSpeechData('2026-12-09', ITEMS, 'en-US')
+    const data = reviewSpeechData('2026-12-09', ITEMS, 'en-US', 'Daily review')
     registerReviewSpeech(data.book.slug, data)
     const fetch = vi.fn(async () => ({ ok: false, reason: 'not-found' }) as const)
     const read = withReviewSpeech(fetch)
@@ -84,8 +91,8 @@ describe('withReviewSpeech', () => {
   })
 
   it('keeps one review, the latest registered', async () => {
-    const older = reviewSpeechData('2026-12-10', ITEMS, 'en-US')
-    const newer = reviewSpeechData('2026-12-11', ITEMS.slice(0, 1), 'en-US')
+    const older = reviewSpeechData('2026-12-10', ITEMS, 'en-US', 'Daily review')
+    const newer = reviewSpeechData('2026-12-11', ITEMS.slice(0, 1), 'en-US', 'Daily review')
     registerReviewSpeech(older.book.slug, older)
     registerReviewSpeech(newer.book.slug, newer)
     const read = withReviewSpeech(async () => ({ ok: false, reason: 'not-found' }))

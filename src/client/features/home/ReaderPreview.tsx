@@ -17,10 +17,14 @@ function Control({ children, active }: { children: ReactNode; active?: boolean }
   )
 }
 
+/** The book's opening page, in English in every language, as the book is. */
 function Page() {
   const [first, second, netherfield, ...rest] = OPENING
   return (
-    <div className="bg-surface px-5 py-7 font-serif text-[16px] leading-[1.8] text-body sm:px-10 sm:py-9 sm:text-[17px]">
+    <div
+      lang="en"
+      className="bg-surface px-5 py-7 font-serif text-[16px] leading-[1.8] text-body sm:px-10 sm:py-9 sm:text-[17px]"
+    >
       <p className="mb-5 font-sans text-[12px] font-semibold tracking-[0.14em] text-muted uppercase">
         {OPENING_CHAPTER}
       </p>
@@ -51,7 +55,7 @@ function AskPanel() {
       </div>
       <p className="self-end rounded-2xl rounded-br-md bg-panel px-3.5 py-2.5 text-ink">{t(READER_ASK.question)}</p>
       <p className="leading-relaxed text-body">
-        {t(READER_ASK.answer)} “{READER_ASK.quote.text}”{' '}
+        {t(READER_ASK.answer)} “<span lang="en">{READER_ASK.quote.text}</span>”{' '}
         <span className="ml-0.5 inline-flex rounded-full bg-accent-soft px-2 py-0.5 text-[12px] font-semibold whitespace-nowrap text-accent">
           {t(label(READER_ASK.quote))}
         </span>
@@ -73,7 +77,9 @@ function PlayerBar() {
         className="h-11 w-8 shrink-0 rounded-[4px] object-cover"
       />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[14px] font-semibold text-ink">{BOOK_TITLE}</p>
+        <p lang="en" className="truncate text-[14px] font-semibold text-ink">
+          {BOOK_TITLE}
+        </p>
         <p className="truncate text-[12.5px] text-muted">{t`${place} · Device voice`}</p>
       </div>
       <div className="flex items-center gap-1 text-ink">
@@ -101,7 +107,7 @@ export function ReaderPreview() {
         className="overflow-hidden rounded-2xl border border-line bg-page shadow-[0_24px_80px_-32px_rgb(0_0_0/0.5)]"
       >
         <div className="flex h-12 items-center gap-2 border-b border-line bg-page px-3 sm:px-4">
-          <p className="min-w-0 flex-1 truncate text-[14px] font-medium text-ink">
+          <p lang="en" className="min-w-0 flex-1 truncate text-[14px] font-medium text-ink">
             {title} · {OPENING_CHAPTER}
           </p>
           <Control active>

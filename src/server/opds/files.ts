@@ -1,6 +1,5 @@
 import '@tanstack/react-start/server-only'
 import { isUuid } from '../../shared/uuid.ts'
-import { requestIp } from '../auth.ts'
 import { bookCoverImage } from '../book-files/cover.ts'
 import { epubResponse } from '../book-files/download.ts'
 import { readyTextBookName } from '../user-books.ts'
@@ -18,7 +17,7 @@ export const handleOpdsDownload = (request: Request, file: string) =>
   opdsRequest(request, 'opds download', async ({ db, owner }) => {
     const id = idOf(file, ['epub'])
     if (id === null) return opdsNotFound()
-    return epubResponse(db, owner.userId, id, { ip: requestIp(request), detail: { via: 'opds' } })
+    return epubResponse(db, owner.userId, id, { request, account: null, detail: { via: 'opds' } })
   })
 
 /**

@@ -1,5 +1,8 @@
 import type { I18n } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
+import { formatDate, inPage } from '~/shared/i18n/intl-format'
+import { intlLocale } from '~/shared/i18n/intl-locale'
+
 export function pad2(value: number): string {
   return String(value).padStart(2, '0')
 }
@@ -35,20 +38,25 @@ export function formatClock(ms: number, options: { remaining?: boolean } = {}): 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
-const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
 
-export function relativeTime(then: number, now: number): string {
+/**
+ * How long ago `then` was, in the page's language: “just now” under a minute, then minutes, hours and days as
+ * `Intl.RelativeTimeFormat` says them (“yesterday”), then the day itself from 30 days, with the year when it was
+ * another year.
+ */
+export function relativeTimeText(i18n: I18n, then: number, now: number): string {
   const ago = now - then
-  if (ago < MINUTE) return 'just now'
-  if (ago < HOUR) return relative.format(-Math.floor(ago / MINUTE), 'minute')
-  if (ago < DAY) return relative.format(-Math.floor(ago / HOUR), 'hour')
-  if (ago < 30 * DAY) return relative.format(-Math.floor(ago / DAY), 'day')
-  const date = new Date(then)
-  const sameYear = date.getFullYear() === new Date(now).getFullYear()
-  const format = new Intl.DateTimeFormat('en-GB', {
+  if (ago < MINUTE) return i18n._(msg`just now`)
+  const relative = (value: number, unit: Intl.RelativeTimeFormatUnit) =>
+    inPage(i18n.locale, new Intl.RelativeTimeFormat(intlLocale(i18n.locale), { numeric: 'auto' }).format(value, unit))
+  if (ago < HOUR) return relative(-Math.floor(ago / MINUTE), 'minute')
+  if (ago < DAY) return relative(-Math.floor(ago / HOUR), 'hour')
+  if (ago < 30 * DAY) return relative(-Math.floor(ago / DAY), 'day')
+  const sameYear = new Date(then).getFullYear() === new Date(now).getFullYear()
+  const date = formatDate(i18n.locale, then, {
     day: 'numeric',
     month: 'long',
     ...(sameYear ? {} : { year: 'numeric' }),
   })
-  return `on ${format.format(date)}`
+  return i18n._(msg`on ${date}`)
 }

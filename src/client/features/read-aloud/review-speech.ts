@@ -11,8 +11,6 @@ export const reviewSpeechKey = (day: string) => `${PREFIX}${day}`
 /** The chapter slug the review's pages are read under. */
 const REVIEW_CHAPTER = 'review'
 
-const TITLE = 'Daily review'
-
 /** A highlight as one page: its book and author said as a heading, then the passage. The note isn't read. */
 function pageOf(item: DailyReviewItem, index: number): SpeechPage {
   const heading = item.book.author ? `${item.book.title}, by ${item.book.author}.` : `${item.book.title}.`
@@ -30,27 +28,32 @@ function pageOf(item: DailyReviewItem, index: number): SpeechPage {
 }
 
 /**
- * A day's highlights as read aloud reads a book: titled "Daily review", with the day as its author, and one chapter
- * with a page per highlight, in the order given. Every passage is read in `language`, the browser's, as a
- * repository file is.
+ * A day's highlights as read aloud reads a book: titled `title` (“Daily review”, in the page's language), with the day
+ * as its author, and one chapter with a page per highlight, in the order given. Every passage is read in `language`,
+ * the browser's, as a repository file is.
  */
-export function reviewSpeechData(day: string, items: readonly DailyReviewItem[], language: string): SpeechChapterData {
+export function reviewSpeechData(
+  day: string,
+  items: readonly DailyReviewItem[],
+  language: string,
+  title: string,
+): SpeechChapterData {
   return {
     book: {
       slug: reviewSpeechKey(day),
-      title: TITLE,
+      title,
       author: day,
       href: DAILY_REVIEW_PATH,
-      coverUrl: coverUrlOf(null, TITLE, day),
-      cover: privateCover(TITLE),
+      coverUrl: coverUrlOf(null, title, day),
+      cover: privateCover(title),
       image: null,
       language,
-      chapterTitles: [TITLE],
+      chapterTitles: [title],
     },
     chapter: {
       index: 0,
       slug: REVIEW_CHAPTER,
-      title: TITLE,
+      title,
       number: null,
       chapterCount: 1,
       pages: items.map(pageOf),

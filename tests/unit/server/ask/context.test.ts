@@ -487,7 +487,7 @@ describe('askMessages with an action', () => {
   const DEFINE =
     "The reader looked up a word or phrase in the selected passage; their question names it. Say what it means here, at this point in the book, in one or two sentences: the sense it has in this passage, and anything a newcomer to the book or its subject would need to know about it. If the book has used it before in another sense, add one line on that and cite the page. Don't retell the passage."
   const request = (kind: string, text: string) =>
-    `This is a fixed request from a button in the reader:\n<request kind="${kind}">\n${text}\n</request>`
+    `This is a fixed request from a button in the reader:\n<request kind="${kind}">\n${text} Answer in the language of the reader's question.\n</request>`
 
   it('puts the request after the passage and the highlights, and before the question', () => {
     const text = lastMessageText(
@@ -790,6 +790,21 @@ describe('the quiz and flashcards requests', () => {
     expect(cards).toContain("Write 8 flashcards on the previous chapter and the current one up to the reader's page")
     expect(cards).toContain('Cite the page in each BACK.')
     expect(cards).toContain('FRONT: <a question or a term>\nBACK: <the answer, citing the page>')
+  })
+
+  it('ask for the answer in the reader’s language, with the format’s labels kept in English', () => {
+    for (const request of [
+      actionPart('quiz', false, one),
+      actionPart('flashcards', false, one),
+      actionPart('quiz', false, one, 'text', true),
+      actionPart('quiz', false, one, 'json'),
+      actionPart('guide', false),
+    ])
+      expect(request).toMatch(/Answer in the language of the reader's question\.\n<\/request>$/)
+    expect(actionPart('quiz', false, one)).toContain('separated by a blank line:\n\nQUESTION: <the question>')
+    for (const request of [actionPart('quiz', false, one), actionPart('quiz', false, one, 'text', true)])
+      expect(request).toContain('Keep the labels exactly as written, in English.')
+    expect(actionPart('quiz', false, one, 'json')).not.toContain('Keep the labels')
   })
 
   it('ask models that answer in JSON for a quote from each item’s page, without the text format', () => {

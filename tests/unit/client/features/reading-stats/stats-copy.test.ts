@@ -115,7 +115,7 @@ describe('finished books', () => {
   })
 
   it('toast a newly finished book, and confirm taking the mark off', () => {
-    expect(finishedToast('Pride and Prejudice')).toBe('Finished Pride and Prejudice. It’s in your reading stats.')
+    expect(e._(finishedToast('Pride and Prejudice'))).toBe('Finished Pride and Prejudice. It’s in your reading stats.')
     expect(unfinishedText(e, 'Pride and Prejudice')).toBe('Pride and Prejudice is no longer marked finished.')
   })
 })

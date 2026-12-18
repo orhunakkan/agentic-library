@@ -1,8 +1,11 @@
+import type { MessageDescriptor } from '@lingui/core'
 import { describe, expect, it } from 'vitest'
 import {
   EXPLAIN_HIGHLIGHTS,
   EXPLAIN_QUESTION,
   FLASHCARDS_QUESTION,
+  FOLLOW_UP_QUESTION,
+  GUIDE_QUESTION,
   JUST_SAID_QUESTION,
   listeningSuggestions,
   QUIZ_QUESTION,
@@ -19,12 +22,15 @@ import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 const at = { chapterIndex: 3, hasCode: true, highlights: 2, wholeBook: false }
 const ids = (list: Suggestion[]) => list.map((s) => s.id)
 const english = testI18n('en')
-/** A suggestion as the panel shows it, with its label and hint in English. */
+/** A suggestion as the panel shows and sends it, with its label, hint, question and text in English. */
 const shown = (s: Suggestion) => ({
   ...s,
   label: english._(s.label),
   ...(s.kind === 'ask' && s.hint ? { hint: english._(s.hint) } : {}),
+  ...(s.kind === 'ask' ? { question: english._(s.question) } : { text: english._(s.text) }),
 })
+/** A fixed question in English, as it's sent from an English page. */
+const en = (question: MessageDescriptor) => english._(question)
 const byId = (list: Suggestion[], id: Suggestion['id']) => {
   const found = list.find((s) => s.id === id)
   return found && shown(found)
@@ -46,9 +52,9 @@ describe('suggestions', () => {
       kind: 'ask',
       id: 'tutor',
       label: 'Tutor me on this chapter so far',
-      question: TUTOR_QUESTION,
+      question: en(TUTOR_QUESTION),
     })
-    expect(TUTOR_QUESTION).toBe('Tutor me on this chapter so far. Start with a question for me.')
+    expect(en(TUTOR_QUESTION)).toBe('Tutor me on this chapter so far. Start with a question for me.')
     expect(ids(suggestions(at))).not.toContain('tutor')
     expect(ids(suggestions({ ...at, tutor: false }))).not.toContain('tutor')
   })
@@ -69,8 +75,8 @@ describe('suggestions', () => {
       label: 'Summarise this chapter',
       question: 'Summarise this chapter.',
     })
-    expect(summaryQuestion(false)).toBe('Summarise this chapter so far.')
-    expect(summaryQuestion(true)).toBe('Summarise this chapter.')
+    expect(en(summaryQuestion(false))).toBe('Summarise this chapter so far.')
+    expect(en(summaryQuestion(true))).toBe('Summarise this chapter.')
   })
 
   it('offers the recap only from the second chapter on', () => {
@@ -79,10 +85,10 @@ describe('suggestions', () => {
       kind: 'ask',
       id: 'recap',
       label: 'Recap the book so far',
-      question: RECAP_QUESTION,
+      question: en(RECAP_QUESTION),
       action: 'recap',
     })
-    expect(RECAP_QUESTION).toBe('Recap the book so far.')
+    expect(en(RECAP_QUESTION)).toBe('Recap the book so far.')
   })
 
   it('offers the code example only with code, and the highlights only when there are some', () => {
@@ -91,7 +97,7 @@ describe('suggestions', () => {
     expect(byId(suggestions({ ...at, highlights: 0 }), 'highlights')).toBeUndefined()
     expect(byId(suggestions(at), 'highlights')).toMatchObject({
       kind: 'ask',
-      question: EXPLAIN_HIGHLIGHTS,
+      question: en(EXPLAIN_HIGHLIGHTS),
       highlights: true,
       hint: 'Sends your highlights and notes in this chapter with the question.',
     })
@@ -121,8 +127,8 @@ describe('suggestions', () => {
         action: 'flashcards',
       })
     }
-    expect(QUIZ_QUESTION).toBe('Quiz me on this chapter so far.')
-    expect(FLASHCARDS_QUESTION).toBe('Make flashcards from this chapter so far.')
+    expect(en(QUIZ_QUESTION)).toBe('Quiz me on this chapter so far.')
+    expect(en(FLASHCARDS_QUESTION)).toBe('Make flashcards from this chapter so far.')
   })
 
   it('starts the reminder for the reader to finish rather than asking it', () => {
@@ -130,16 +136,17 @@ describe('suggestions', () => {
       kind: 'start',
       id: 'remind',
       label: 'Remind me what the book has said about …',
-      text: REMIND,
+      text: 'Remind me what the book has said about',
     })
+    expect(en(REMIND)).toBe('Remind me what the book has said about')
   })
 
   it('labels have no full stop; the questions sent do', () => {
     for (const s of suggestions(at)) {
       expect(english._(s.label).endsWith('.')).toBe(false)
-      if (s.kind === 'ask') expect(s.question.endsWith('.')).toBe(true)
+      if (s.kind === 'ask') expect(en(s.question).endsWith('.')).toBe(true)
     }
-    expect(EXPLAIN_QUESTION).toBe('Explain this passage in plain words.')
+    expect(en(EXPLAIN_QUESTION)).toBe('Explain this passage in plain words.')
   })
 })
 
@@ -173,34 +180,41 @@ describe('quickQuestions', () => {
   })
 })
 
-describe('the suggestions’ labels', () => {
-  it('are translated, while the questions they send stay as they are', () => {
+describe('the suggestions’ labels and questions', () => {
+  it('are translated, so a question is sent in the page’s language', () => {
     const pseudo = testI18n('en-XA')
-    const all = [...suggestions({ ...at, tutor: true }), ...quickQuestions({ chapterIndex: 2, wholeBook: true })]
-    const labels = all.flatMap((s) => [s.label, ...(s.kind === 'ask' && s.hint ? [s.hint] : [])])
-    expect(untranslatedWords(labels.map((label) => pseudo._(label)))).toEqual([])
-    expect(byId(all, 'quiz')).toMatchObject({ question: QUIZ_QUESTION })
+    const all = [
+      ...suggestions({ ...at, tutor: true }),
+      ...quickQuestions({ chapterIndex: 2, wholeBook: true }),
+      ...listeningSuggestions(),
+    ]
+    const texts = all.flatMap((s) => [
+      s.label,
+      ...(s.kind === 'ask' ? [s.question, ...(s.hint ? [s.hint] : [])] : [s.text]),
+    ])
+    const fixed = [EXPLAIN_QUESTION, FOLLOW_UP_QUESTION, GUIDE_QUESTION]
+    expect(untranslatedWords([...texts, ...fixed].map((text) => pseudo._(text)))).toEqual([])
   })
 })
 
 describe('listeningSuggestions', () => {
   it('asks what was just said first, then a recap, the chapter so far and a reminder', () => {
     expect(listeningSuggestions().map(shown)).toEqual([
-      { kind: 'ask', id: 'explain', label: 'What was just said?', question: JUST_SAID_QUESTION, action: 'explain' },
-      { kind: 'ask', id: 'recap', label: 'Recap so far', question: RECAP_QUESTION, action: 'recap' },
+      { kind: 'ask', id: 'explain', label: 'What was just said?', question: en(JUST_SAID_QUESTION), action: 'explain' },
+      { kind: 'ask', id: 'recap', label: 'Recap so far', question: en(RECAP_QUESTION), action: 'recap' },
       {
         kind: 'ask',
         id: 'summary',
         label: 'Summarise this chapter so far',
-        question: summaryQuestion(false),
+        question: en(summaryQuestion(false)),
         action: 'summary',
       },
-      { kind: 'start', id: 'remind', label: 'Remind me what the book has said about …', text: REMIND },
+      { kind: 'start', id: 'remind', label: 'Remind me what the book has said about …', text: en(REMIND) },
     ])
-    expect(JUST_SAID_QUESTION).toBe('What was just said?')
+    expect(en(JUST_SAID_QUESTION)).toBe('What was just said?')
   })
 
-  it('is in the page’s language, while the questions sent stay as they are', () => {
+  it('is in the page’s language', () => {
     const pseudo = testI18n('en-XA')
     expect(untranslatedWords(listeningSuggestions().map((s) => pseudo._(s.label)))).toEqual([])
   })

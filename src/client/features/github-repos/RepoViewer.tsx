@@ -628,7 +628,7 @@ export function RepoViewer({
                 file={file}
                 highlights={highlights}
                 onAsk={(quote) => openAsk(quote)}
-                onExplain={(quote) => openAsk(quote, EXPLAIN_QUESTION)}
+                onExplain={(quote) => openAsk(quote, t(EXPLAIN_QUESTION))}
                 onNote={openNote}
                 onPlaced={onPlaced}
                 onReadAloud={listen && previewed ? listen.listenFrom : undefined}

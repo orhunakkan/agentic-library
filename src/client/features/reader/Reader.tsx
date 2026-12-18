@@ -447,14 +447,14 @@ export function Reader({
     openAsk()
     void ask.ask(question, quote, { action })
   }
-  const explain = (quote: string) => askAction('explain', quote, EXPLAIN_QUESTION)
+  const explain = (quote: string) => askAction('explain', quote, i18n._(EXPLAIN_QUESTION))
   /**
    * The recap offer's Recap: Ask's own recap, sent with the pages up to here as the offer says, even when the whole
    * book is on for this book's Ask. While Ask is still answering, `ask` ignores it.
    */
   const recap = () => {
     openAsk()
-    void ask.ask(RECAP_QUESTION, null, { action: 'recap', upToPage: true })
+    void ask.ask(i18n._(RECAP_QUESTION), null, { action: 'recap', upToPage: true })
   }
   const popoverItem = (popover && highlights.items.find((h) => h.key === popover.key)) || null
   /** Closes the popover and hands its passage, as a quote no longer than Ask takes, to `send`. */
@@ -774,7 +774,7 @@ export function Reader({
   useEffect(() => {
     const arrived = intent.arrival(view.canonicalPath, false)
     intent.send({ type: 'arrived', href: view.canonicalPath })
-    if (view.nav.next.kind === 'end') void noteFinished(view.book.slug, view.book.title, { signedIn, toast })
+    if (view.nav.next.kind === 'end') void noteFinished(view.book.slug, view.book.title, { signedIn, toast, i18n })
     if (arrived.turn !== null) setTurn(arrived.turn)
     if (arrived.closeOverlays) {
       setFootnoteAt(null)

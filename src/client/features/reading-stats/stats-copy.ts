@@ -222,5 +222,5 @@ export const STATS_EMPTY = msg`Your reading time shows here once you read or lis
 export const STATS_UNAVAILABLE = msg`Your stats can’t be loaded right now. Try again in a moment.`
 export const STATS_INTRO = msg`Time you spend reading and listening while signed in, on every device, by your local day and by book.`
 
-/** The reader's toast for a finished book, in English until the reader is translated. */
-export const finishedToast = (title: string) => `Finished ${title}. It’s in your reading stats.`
+/** The toast for a book just finished, in the reader or the player. */
+export const finishedToast = (title: string): MessageDescriptor => msg`Finished ${title}. It’s in your reading stats.`

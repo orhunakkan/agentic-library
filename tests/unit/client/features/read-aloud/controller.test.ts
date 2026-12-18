@@ -1659,6 +1659,7 @@ describe('a daily review', () => {
       },
     ],
     'en-US',
+    'Daily review',
   )
   const KEY = data.book.slug
   const fetch = async (slug: string): Promise<FetchResult> =>
