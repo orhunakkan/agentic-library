@@ -120,7 +120,7 @@ msgstr "{0, plural, one {# palabra} other {# palabras}}"
 #. placeholder {0}: speed.wordsPerMinute
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "{0, plural, one {About # word a minute, over the last {days} days} other {About # words a minute, over the last {days} days}}"
-msgstr "{0, plural, one {Unas # palabra por minuto en los últimos {days} días} other {Unas # palabras por minuto en los últimos {days} días}}"
+msgstr "{0, plural, one {Aproximadamente # palabra por minuto en los últimos {days} días} other {Unas # palabras por minuto en los últimos {days} días}}"
 
 #. placeholder {0}: fields.length
 #: src/client/features/book-details/page-notices.ts
@@ -135,7 +135,7 @@ msgstr "{0, plural, one {Como mucho, unos {tokens} tokens en {requests} solicitu
 #. placeholder {0}: packages.length
 #: src/client/features/run-code/run-messages.ts
 msgid "{0, plural, one {Loading {list}. The first time downloads it once.} other {Loading {list}. The first time downloads them once.}}"
-msgstr "{0, plural, one {Cargando {list}. La primera vez se descarga una sola vez.} other {Cargando {list}. La primera vez se descargan una sola vez.}}"
+msgstr "{0, plural, one {Cargando {list}. Solo se descarga la primera vez.} other {Cargando {list}. Solo se descargan la primera vez.}}"
 
 #. placeholder {0}: word.lookups
 #: src/client/features/vocabulary/VocabularyPage.tsx
@@ -1357,7 +1357,7 @@ msgstr "Una página cambió mientras se leía. Vuelve a intentarlo."
 
 #: src/client/features/ask-prompts/prompt-messages.ts
 msgid "A passage I select"
-msgstr "Un pasaje que selecciono"
+msgstr "Un pasaje que seleccione"
 
 #: src/server/mail/messages.ts
 msgid "A passkey named “{name}” was added to your Folio account “{username}” on {when}. If this wasn’t you, sign in, remove it under Account → Passkeys, and change your password."
@@ -1983,7 +1983,7 @@ msgstr "Archivar"
 
 #: src/client/features/articles/article-messages.ts
 msgid "Archive ({count})"
-msgstr "Archivo ({count})"
+msgstr "Archivados ({count})"
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "archived"
@@ -2159,7 +2159,7 @@ msgstr "Preguntar necesita conexión"
 
 #: src/client/features/home/Features.tsx
 msgid "Ask out loud and hear the answer spoken. Have it quiz you, or make flashcards from the book, and save the prompts you use often."
-msgstr "Pregunta en voz alta y escucha la respuesta. Pídele que te haga un cuestionario o que cree tarjetas a partir del libro, y guarda las instrucciones que usas a menudo."
+msgstr "Pregunta en voz alta y escucha la respuesta. Pídele que te haga un cuestionario o que cree tarjetas a partir del libro, y guarda los prompts que usas a menudo."
 
 #: src/client/features/home/Features.tsx
 msgid "Ask the AI"
@@ -2209,7 +2209,7 @@ msgstr "Pregunta: {question}"
 
 #: src/client/features/ask/AskPanel.tsx
 msgid "Asking about"
-msgstr "Preguntas sobre"
+msgstr "Preguntando sobre"
 
 #: src/client/features/github-repos/RepoAsk.tsx
 msgid "Asking about {path}, at commit {commit}"
@@ -2360,7 +2360,7 @@ msgstr "Volver a las notas"
 #: src/routes/forgot-password.tsx
 #: src/routes/login-code.tsx
 msgid "Back to sign in"
-msgstr "Volver a iniciar sesión"
+msgstr "Volver al inicio de sesión"
 
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "Back to the book"
@@ -2458,7 +2458,7 @@ msgstr "Libro eliminado."
 
 #: src/client/features/import/BookImporter.tsx
 msgid "Book details"
-msgstr "Detalles del libro"
+msgstr "Datos del libro"
 
 #: src/client/features/mail-in/MailFiles.tsx
 msgid "Book file"
@@ -2905,11 +2905,11 @@ msgstr "Comprobar"
 
 #: src/client/features/import/BookImporter.tsx
 msgid "Check the details and chapters. Nothing is saved until you choose Import anyway."
-msgstr "Revisa los detalles y los capítulos. No se guarda nada hasta que elijas Importar igualmente."
+msgstr "Revisa los datos y los capítulos. No se guarda nada hasta que elijas Importar igualmente."
 
 #: src/client/features/import/BookImporter.tsx
 msgid "Check the details and chapters. Nothing is saved until you choose Save to my shelf."
-msgstr "Revisa los detalles y los capítulos. No se guarda nada hasta que elijas Guardar en mi estantería."
+msgstr "Revisa los datos y los capítulos. No se guarda nada hasta que elijas Guardar en mi estantería."
 
 #: src/client/features/account/access-token-text.ts
 msgid "Check the name and the number of days, from 1 to 30."
@@ -2957,7 +2957,7 @@ msgstr "Comprobando…"
 
 #: src/client/features/admin/task-text.ts
 msgid "Checks the feeds readers follow for new posts."
-msgstr "Comprueba si hay entradas nuevas en los feeds que siguen los lectores."
+msgstr "Comprueba si hay publicaciones nuevas en las fuentes que siguen los lectores."
 
 #: src/routes/privacy.tsx
 msgid "Children"
@@ -3099,7 +3099,7 @@ msgstr "Borrar búsqueda"
 
 #: src/client/features/organise/organise-text.ts
 msgid "Cleared. Start may ask about those again."
-msgstr "Borrado. Al pulsar Empezar, puede volver a preguntarse por ellos."
+msgstr "Borrado. Empezar puede volver a preguntar por ellos."
 
 #: src/client/features/book-details/LookupPanel.tsx
 #: src/client/features/lookup/LookupCard.tsx
@@ -3515,7 +3515,7 @@ msgstr "No se encontraron las menciones. Cierra esto y vuelve a abrirlo para int
 
 #: src/client/features/player/PlayerAskSheet.tsx
 msgid "Couldn’t find your place in the book."
-msgstr "No se encontró tu punto en el libro."
+msgstr "No se encontró tu posición en el libro."
 
 #: src/client/features/run-code/run-messages.ts
 msgid "Couldn’t get {engine} ready. Check your connection and try again."
@@ -4048,7 +4048,7 @@ msgstr "Eliminada. Las voces dicen la palabra tal como está escrita desde el pr
 
 #: src/client/features/admin/task-text.ts
 msgid "Deletes what has expired, such as old sessions, sign-up links and keys, emailed files after 30 days, and activity older than a year."
-msgstr "Elimina lo que ha caducado, como sesiones antiguas, enlaces de registro y claves, archivos enviados por correo después de 30 días y la actividad de más de un año."
+msgstr "Elimina lo que ha caducado, como sesiones antiguas, enlaces para crear cuenta y claves, archivos enviados por correo después de 30 días y la actividad de más de un año."
 
 #: src/client/features/webhooks/webhook-text.ts
 msgid "Delivered"
@@ -4141,7 +4141,7 @@ msgstr "Desactivadas"
 #: src/client/features/admin/UsersList.tsx
 msgctxt "one account’s state"
 msgid "Disabled"
-msgstr "Desactivada"
+msgstr "Desactivado"
 
 #: src/client/features/mail-in/MailFiles.tsx
 #: src/client/features/mail-in/MailWaitingList.tsx
@@ -4851,7 +4851,7 @@ msgstr "Explica el último ejemplo de código."
 
 #: src/shared/ask-prompts/starters.ts
 msgid "Explain this passage as if I'm completely new to the subject and to the book. Use everyday words, give one short example or comparison, and say what any technical term means the first time it comes up."
-msgstr "Explica este pasaje como si yo fuera completamente nuevo en el tema y en el libro. Usa palabras cotidianas, da un ejemplo o una comparación breve y explica qué significa cada término técnico la primera vez que aparezca."
+msgstr "Explica este pasaje como si no supiera nada del tema ni del libro. Usa palabras cotidianas, da un ejemplo o una comparación breve y explica qué significa cada término técnico la primera vez que aparezca."
 
 #: src/client/features/ask/suggestions.ts
 msgid "Explain this passage in plain words."
@@ -4935,7 +4935,7 @@ msgstr "Funciones"
 #: src/client/features/feeds/FeedPage.tsx
 #: src/routes/account/feed/index.tsx
 msgid "Feed"
-msgstr "Feed"
+msgstr "Novedades"
 
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event group"
@@ -4954,7 +4954,7 @@ msgstr "feed.unfollowed"
 
 #: src/client/features/admin/task-text.ts
 msgid "Feeds"
-msgstr "Feeds"
+msgstr "Fuentes"
 
 #: src/client/features/read-aloud/messages.ts
 msgid "female"
@@ -5024,7 +5024,7 @@ msgstr "Buscar portada y datos"
 
 #: src/shared/ask-prompts/starters.ts
 msgid "Find the argument"
-msgstr "Encuentra el argumento"
+msgstr "Encuentra la tesis"
 
 #: src/client/features/import/NarrationImport.tsx
 msgid "Finding each narrated sentence in the book…"
@@ -5040,7 +5040,7 @@ msgstr "Buscando el artículo…"
 
 #: src/client/features/player/PlayerAskSheet.tsx
 msgid "Finding your place in the book…"
-msgstr "Buscando tu punto en el libro…"
+msgstr "Buscando tu posición en el libro…"
 
 #: src/client/features/notes/Toolbar.tsx
 msgid "Fine"
@@ -5227,7 +5227,7 @@ msgstr "Folio no pudo conectar con OpenAI. Pulsa reproducir para intentarlo de n
 
 #: src/client/features/webhooks/webhook-text.ts
 msgid "Folio couldn’t reach the address."
-msgstr "Folio no pudo llegar a la dirección."
+msgstr "Folio no pudo conectar con la dirección."
 
 #: src/client/features/organise/organise-text.ts
 msgid "Folio couldn’t reach the model. Check that it’s running, then continue."
@@ -5321,7 +5321,7 @@ msgstr "Folio dibuja cada página como una imagen y la envía a tu propio endpoi
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "Folio found no feed at that address."
-msgstr "Folio no encontró ningún feed en esa dirección."
+msgstr "Folio no encontró ninguna fuente en esa dirección."
 
 #: src/routes/privacy.tsx
 msgid "Folio gives your data to no one else, unless the law requires it. Nothing is sold. There are no ads, analytics or trackers."
@@ -5918,7 +5918,7 @@ msgstr "Subrayados al día"
 
 #: src/routes/account/review/index.tsx
 msgid "Highlights a day saved."
-msgstr "Subrayados por día guardados."
+msgstr "Se guardó el número de subrayados al día."
 
 #: src/routes/account/index.tsx
 msgid "Highlights and notes are also on the <0>Highlights</0> page as Markdown."
@@ -6168,7 +6168,7 @@ msgstr "Importado"
 
 #: src/client/features/import/ImportQueue.tsx
 msgid "Imported. Details to check"
-msgstr "Importado. Revisa los detalles"
+msgstr "Importado. Revisa los datos"
 
 #: src/routes/account/books/index.tsx
 msgid "Importing needs JavaScript."
@@ -7955,7 +7955,7 @@ msgstr "Desactivado"
 
 #: src/client/features/reader/SettingsPopover.tsx
 msgid "Offer a recap after a week away"
-msgstr "Ofrecer un resumen tras una semana sin leer"
+msgstr "Ofrecer un repaso tras una semana sin leer"
 
 #: src/client/features/book-details/PrivateAudiobookPage.tsx
 #: src/client/features/github-repos/repo-messages.ts
@@ -8566,7 +8566,7 @@ msgstr "Pegar"
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "Paste a feed’s or a site’s address."
-msgstr "Pega la dirección de un feed o de un sitio."
+msgstr "Pega la dirección de una fuente o de un sitio."
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "Paste a repository’s address."
@@ -8736,7 +8736,7 @@ msgstr "Suena en este dispositivo. El texto del libro no se envía a ningún sit
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "Posts from the sites you follow. Save one to read it here, or dismiss it. Folio checks each feed about once an hour."
-msgstr "Publicaciones de los sitios que sigues. Guarda una para leerla aquí, o descártala. Folio revisa cada feed más o menos una vez por hora."
+msgstr "Publicaciones de los sitios que sigues. Guarda una para leerla aquí, o descártala. Folio revisa cada fuente más o menos una vez por hora."
 
 #: src/client/features/book-details/SendBook.tsx
 msgid "Preparing the EPUB…"
@@ -8840,7 +8840,7 @@ msgstr "Project Gutenberg está ocupado. Inténtalo de nuevo en un minuto."
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
 msgid "Prompts"
-msgstr "Instrucciones"
+msgstr "Prompts"
 
 #: src/client/features/account/ui.tsx
 #: src/client/features/read-aloud/PronunciationPage.tsx
@@ -9171,7 +9171,7 @@ msgstr "Leer y escuchar no necesitan cuenta. Al iniciar sesión, abres los ajust
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Reading goals and streaks"
-msgstr "Metas de lectura y rachas"
+msgstr "Objetivos de lectura y rachas"
 
 #: src/client/features/reader/SettingsPopover.tsx
 msgid "Reading mode"
@@ -9767,7 +9767,7 @@ msgstr "Guardar {subject}"
 
 #: src/client/features/articles/article-messages.ts
 msgid "Save a web article to read here, with everything a book has: highlights, Ask, read aloud and offline. Folio fetches the page from its own server, so the site never sees you. Archive an article when you’re done with it; it keeps its highlights and notes. On Android, you can also share a page to Folio from the share menu once Folio is installed. Newsletters emailed to your Folio address, where this server offers one, are saved here too. Or follow a site’s feed on the Feed page."
-msgstr "Guarda un artículo web para leerlo aquí, con todo lo que tiene un libro: subrayados, Preguntar, leer en voz alta y sin conexión. Folio obtiene la página desde su propio servidor, así que el sitio nunca te ve. Archiva un artículo cuando termines con él; conserva sus subrayados y notas. En Android, también puedes compartir una página con Folio desde el menú de compartir una vez que Folio esté instalado. Los boletines enviados por correo a tu dirección de Folio, si este servidor ofrece una, también se guardan aquí. O sigue el feed de un sitio en la página Feed."
+msgstr "Guarda un artículo web para leerlo aquí, con todo lo que tiene un libro: subrayados, Preguntar, leer en voz alta y sin conexión. Folio obtiene la página desde su propio servidor, así que el sitio nunca te ve. Archiva un artículo cuando termines con él; conserva sus subrayados y notas. En Android, también puedes compartir una página con Folio desde el menú de compartir una vez que Folio esté instalado. Los boletines enviados por correo a tu dirección de Folio, si este servidor ofrece una, también se guardan aquí. O sigue la fuente de un sitio en la página Novedades."
 
 #: src/client/features/ask/CardsTurn.tsx
 #: src/client/features/notes/NoteAi.tsx
@@ -10044,7 +10044,7 @@ msgstr "Buscar libros, series y capítulos"
 
 #: src/client/features/gutenberg/gutenberg-client.ts
 msgid "Search for {shortest} to {longest} characters."
-msgstr "Busca con entre {shortest} y {longest} caracteres."
+msgstr "La búsqueda debe tener entre {shortest} y {longest} caracteres."
 
 #: src/client/features/highlights/HighlightFilters.tsx
 msgid "Search highlights"
@@ -10230,7 +10230,7 @@ msgstr "Enviar la pregunta"
 
 #: src/client/features/articles/ArticleCard.tsx
 msgid "Send to e-reader"
-msgstr "Enviar al e-reader"
+msgstr "Enviar al lector electrónico"
 
 #: src/client/features/book-details/SendBook.tsx
 msgid "Send to Kindle or Kobo"
@@ -10238,7 +10238,7 @@ msgstr "Enviar a Kindle o Kobo"
 
 #: src/routes/account/highlights/index.tsx
 msgid "Send your highlights to Readwise"
-msgstr "Envía tus subrayados a Readwise"
+msgstr "Enviar tus subrayados a Readwise"
 
 #: src/client/features/mail-in/MailFiles.tsx
 #: src/client/features/mail-in/MailWaitingList.tsx
@@ -10315,7 +10315,7 @@ msgstr "sessions.revoked"
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Set a daily goal, keep your streak going, and see the books you finished this year."
-msgstr "Fija una meta diaria, mantén tu racha y mira los libros que terminaste este año."
+msgstr "Fija un objetivo diario, mantén tu racha y mira los libros que terminaste este año."
 
 #: src/routes/account/index.tsx
 msgid "Set password"
@@ -10561,7 +10561,7 @@ msgstr "Cerrar sesión en todas partes"
 
 #: src/routes/account/index.tsx
 msgid "Sign out everywhere else"
-msgstr "Cerrar sesión en todos los demás sitios"
+msgstr "Cerrar todas las demás sesiones"
 
 #: src/routes/privacy.tsx
 msgid "sign-in attempts, with the IP address, for 30 days, to stop password guessing. The networks your password sign-ins in that time and your signed-in sessions came from can still sign in while guessing from elsewhere has your username locked;"
@@ -10602,7 +10602,7 @@ msgstr ""
 
 #: src/routes/account/index.tsx
 msgid "Signs in with single sign-on only."
-msgstr "Solo inicia sesión mediante inicio de sesión único."
+msgstr "Solo puedes iniciar sesión con el inicio de sesión único."
 
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event group"
@@ -10972,11 +10972,11 @@ msgstr "Detenido: la salida llegó a su límite."
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "Stopped: the site no longer has this feed. Follow it again to try again."
-msgstr "Detenido: el sitio ya no tiene este feed. Vuelve a seguirlo para intentarlo de nuevo."
+msgstr "Detenida: el sitio ya no tiene esta fuente. Vuelve a seguirla para intentarlo de nuevo."
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "Stopped: this feed hasn’t answered for over a week. Follow it again to try again."
-msgstr "Detenido: este feed lleva más de una semana sin responder. Vuelve a seguirlo para intentarlo de nuevo."
+msgstr "Detenida: esta fuente lleva más de una semana sin responder. Vuelve a seguirla para intentarlo de nuevo."
 
 #: src/client/features/github-repos/RepoAsk.tsx
 #: src/client/features/run-code/run-messages.ts
@@ -11073,11 +11073,11 @@ msgstr "Resumir los artículos nuevos con mi modelo de IA"
 
 #: src/client/features/ask/suggestions.ts
 msgid "Summarise this chapter"
-msgstr "Resumir este capítulo"
+msgstr "Resume este capítulo"
 
 #: src/client/features/ask/suggestions.ts
 msgid "Summarise this chapter so far"
-msgstr "Resumir este capítulo hasta aquí"
+msgstr "Resume este capítulo hasta aquí"
 
 #: src/client/features/ask/suggestions.ts
 msgid "Summarise this chapter so far."
@@ -11329,7 +11329,7 @@ msgstr "Ese libro electrónico ya está vinculado a otro audiolibro. Desvincúla
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "That feed wasn’t found. You may have unfollowed it already."
-msgstr "No se encontró ese feed. Puede que ya hayas dejado de seguirlo."
+msgstr "No se encontró esa fuente. Puede que ya hayas dejado de seguirla."
 
 #: src/client/features/mail-in/MailFiles.tsx
 msgid "That file couldn’t be discarded. Try again."
@@ -11699,7 +11699,7 @@ msgstr "El más rápido y barato: unos 0,25 USD por una primera pregunta sobre u
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "The Feed needs JavaScript."
-msgstr "Para el Feed hace falta JavaScript."
+msgstr "Para ver Novedades hace falta JavaScript."
 
 #: src/client/features/notes/ExportNote.tsx
 msgid "The file couldn’t be made. Try again, or export one page as SVG."
@@ -11776,19 +11776,19 @@ msgstr "Los últimos 7 días"
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "The last check failed: Folio couldn’t reach the site. It will try again."
-msgstr "La última comprobación falló: Folio no pudo conectar con el sitio. Lo volverá a intentar."
+msgstr "La última comprobación falló: Folio no pudo conectar con el sitio. Se volverá a intentar."
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "The last check failed: Folio couldn’t read a feed there. It will try again."
-msgstr "La última comprobación falló: Folio no pudo leer un feed allí. Lo volverá a intentar."
+msgstr "La última comprobación falló: Folio no pudo leer una fuente allí. Se volverá a intentar."
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "The last check failed: the address redirects too many times. It will try again."
-msgstr "La última comprobación falló: la dirección redirige demasiadas veces. Lo volverá a intentar."
+msgstr "La última comprobación falló: la dirección redirige demasiadas veces. Se volverá a intentar."
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "The last check failed: the feed is over 5 MB. It will try again."
-msgstr "La última comprobación falló: el feed ocupa más de 5 MB. Lo volverá a intentar."
+msgstr "La última comprobación falló: la fuente ocupa más de 5 MB. Se volverá a intentar."
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "The last check failed: the feed’s address is on a private network. It will try again."
@@ -12048,7 +12048,7 @@ msgstr "No hay ningún ejemplo de {language} antes de este en este archivo."
 
 #: src/client/features/reader/SettingsPopover.tsx
 msgid "There isn’t enough room on this device. Remove some downloads and try again."
-msgstr "No hay espacio suficiente en este dispositivo. Elimina algunas descargas e inténtalo de nuevo."
+msgstr "No hay espacio suficiente en este dispositivo. Quita algunas descargas e inténtalo de nuevo."
 
 #: src/client/features/read-aloud/messages.ts
 msgid "There isn’t room on this device for the Folio voice ({size} MB)."
@@ -12551,7 +12551,7 @@ msgstr "Este servidor solo llama a endpoints por https://."
 
 #: src/routes/account/api-keys.tsx
 msgid "This server can only reach public HTTPS endpoints, so a model on your own computer needs a self-hosted Folio."
-msgstr "Este servidor solo puede llegar a endpoints HTTPS públicos, así que un modelo en tu propio equipo necesita un Folio autoalojado."
+msgstr "Este servidor solo puede conectar con endpoints HTTPS públicos, así que un modelo en tu propio equipo necesita un Folio autoalojado."
 
 #: src/client/features/webhooks/webhook-text.ts
 msgid "This server doesn’t send to private or reserved addresses."
@@ -12910,11 +12910,11 @@ msgstr "Desactívalo si un lector de pantalla u otro sonido de la habitación no
 
 #: src/client/features/ask/suggestions.ts
 msgid "Tutor me on this chapter so far"
-msgstr "Repasar conmigo este capítulo hasta aquí"
+msgstr "Sé mi tutor en este capítulo hasta aquí"
 
 #: src/client/features/ask/suggestions.ts
 msgid "Tutor me on this chapter so far. Start with a question for me."
-msgstr "Repasa conmigo este capítulo hasta aquí. Empieza haciéndome una pregunta."
+msgstr "Sé mi tutor en este capítulo hasta aquí. Empieza haciéndome una pregunta."
 
 #: src/client/features/ask/AskPanel.tsx
 msgid "Tutor mode"
@@ -13012,7 +13012,7 @@ msgstr "Dejar de seguir"
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "Unfollowed. Its posts are gone from your Feed."
-msgstr "Has dejado de seguirla. Sus publicaciones ya no están en tu Feed."
+msgstr "Has dejado de seguirla. Sus publicaciones ya no están en tus Novedades."
 
 #: src/routes/account/system.tsx
 msgid "Unknown"
@@ -13413,7 +13413,7 @@ msgstr "Artículos web que guardaste. Solo tú puedes verlos."
 
 #: src/client/features/webhooks/webhook-text.ts
 msgid "Webhook removed. Nothing more is sent to it."
-msgstr "Webhook eliminado. Ya no se le envía nada."
+msgstr "Webhook quitado. Ya no se le envía nada."
 
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event group"
@@ -13719,7 +13719,7 @@ msgstr ""
 
 #: src/client/features/home/Features.tsx
 msgid "With an account, ask the AI about what you’re reading and get answers from the book itself, each with a link to the page it came from. It only sees the pages you’ve read, unless you ask it to use the whole book. Select a passage to have it explained, or ask for a recap of the story so far."
-msgstr "Con una cuenta, pregunta a la IA sobre lo que lees y obtén respuestas del propio libro, cada una con un enlace a la página de donde salió. Solo ve las páginas que has leído, salvo que le pidas que use el libro entero. Selecciona un pasaje para que te lo explique, o pide un resumen de la historia hasta ahora."
+msgstr "Con una cuenta, pregunta a la IA sobre lo que lees y obtén respuestas del propio libro, cada una con un enlace a la página de donde salió. Solo ve las páginas que has leído, salvo que le pidas que use el libro entero. Selecciona un pasaje para que te lo explique, o pide un repaso de la historia hasta ahora."
 
 #: src/client/features/home/Faq.tsx
 msgid "With an account, download a book, an audiobook, or a GitHub repository you’ve added, to read or listen with no connection. You can highlight, add notes and bookmark in a downloaded book offline too, and the changes are saved to your account once you’re back online. Your account page lists what this device keeps, and how much room it takes. Downloads are removed when you sign out."
@@ -13967,7 +13967,7 @@ msgstr "Sí, con Progress sync de KOReader. Crea una clave de lector electrónic
 
 #: src/client/features/home/Faq.tsx
 msgid "Yes. Folio doesn’t come with books: you bring your own, and they’re kept in your account. An account is free, and it also gives you Ask the AI and X-Ray, audiobooks and articles, highlights, notes and flashcards, a reading journal, word lookup and a vocabulary list, running code, GitHub repositories, reading goals, shelves, offline reading and listening, sync across devices and passkeys. The Sign in page says how to get one."
-msgstr "Sí. Folio no trae libros: traes los tuyos y se guardan en tu cuenta. La cuenta es gratis y además te da Preguntar a la IA y X-Ray, audiolibros y artículos, subrayados, notas y tarjetas, un diario de lectura, consulta de palabras y una lista de vocabulario, ejecución de código, repositorios de GitHub, metas de lectura, estanterías, lectura y escucha sin conexión, sincronización entre dispositivos y llaves de acceso. La página Iniciar sesión explica cómo conseguir una."
+msgstr "Sí. Folio no trae libros: traes los tuyos y se guardan en tu cuenta. La cuenta es gratis y además te da Preguntar a la IA y X-Ray, audiolibros y artículos, subrayados, notas y tarjetas, un diario de lectura, consulta de palabras y una lista de vocabulario, ejecución de código, repositorios de GitHub, objetivos de lectura, estanterías, lectura y escucha sin conexión, sincronización entre dispositivos y llaves de acceso. La página Iniciar sesión explica cómo conseguir una."
 
 #: src/client/features/home/Faq.tsx
 msgid "Yes. Only you can open them. Other readers never see them in their library, in search or in share links, and deleting one removes it at once."
@@ -14076,7 +14076,7 @@ msgstr "Tienes {max} artículos guardados, el máximo que puede tener una cuenta
 
 #: src/client/features/webhooks/webhook-text.ts
 msgid "You have {max} webhooks. Remove one to add another."
-msgstr "Tienes {max} webhooks. Elimina uno para añadir otro."
+msgstr "Tienes {max} webhooks. Quita uno para añadir otro."
 
 #: src/client/features/organise/organise-text.ts
 msgid "You have {mostShelves} shelves, the most there can be. Delete one, then add these."
@@ -14214,7 +14214,7 @@ msgstr "Se cerró tu sesión. Vuelve a iniciar sesión para buscar."
 
 #: src/client/features/feeds/FeedPage.tsx
 msgid "You’re signed out. Sign in again to see your Feed."
-msgstr "Se cerró tu sesión. Vuelve a iniciar sesión para ver tu Feed."
+msgstr "Se cerró tu sesión. Vuelve a iniciar sesión para ver tus Novedades."
 
 #: src/client/features/account/account-messages.ts
 msgid "You’re the only admin. Make someone else an admin on the Users page first."
@@ -14415,7 +14415,7 @@ msgstr "Has usado mucho ElevenLabs para leer en esta hora. Inténtalo de nuevo m
 
 #: src/client/features/lookup/lookup-messages.ts
 msgid "Your {name} account needs credit."
-msgstr "Tu cuenta de {name} necesita saldo."
+msgstr "Tu cuenta de {name} necesita créditos."
 
 #: src/client/features/reading-stats/year-text.ts
 msgid "Your {year} in reading"
@@ -14714,7 +14714,7 @@ msgstr "La cuenta de tu endpoint no tiene créditos."
 
 #: src/client/features/lookup/lookup-messages.ts
 msgid "Your endpoint’s account needs credit."
-msgstr "La cuenta de tu endpoint necesita saldo."
+msgstr "La cuenta de tu endpoint necesita créditos."
 
 #: src/client/features/ask/ask-problems.ts
 msgid "Your endpoint’s provider couldn’t bill your account."
@@ -14880,7 +14880,7 @@ msgstr "Tus notas sobre el libro en su conjunto"
 
 #: src/client/features/book-details/AudiobookTranscript.tsx
 msgid "Your OpenAI account has no credit left."
-msgstr "Tu cuenta de OpenAI no tiene saldo."
+msgstr "Tu cuenta de OpenAI no tiene créditos."
 
 #: src/client/features/read-aloud/messages.ts
 msgid "Your OpenAI account is out of credits."
@@ -14951,7 +14951,7 @@ msgstr "Tus prompts"
 
 #: src/client/features/organise/organise-text.ts
 msgid "Your provider says there is no credit left on your key. Continue once there is."
-msgstr "Tu proveedor dice que no queda crédito en tu clave. Continúa cuando lo haya."
+msgstr "Tu proveedor dice que no quedan créditos en tu clave. Continúa cuando los haya."
 
 #: src/client/features/github-repos/RepoAsk.tsx
 msgid "Your question about the repository"

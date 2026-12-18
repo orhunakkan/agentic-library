@@ -22,11 +22,11 @@ msgstr "„{title}“ kann in Wikipedia mehreres bedeuten."
 
 #: src/client/features/run-code/run-messages.ts
 msgid "“Run all above, then this” runs the earlier ones in this chapter."
-msgstr "„Alle oben, dann dieses“ führt die früheren Beispiele in diesem Kapitel aus."
+msgstr "„Alle davor und dieses ausführen“ führt die früheren Beispiele in diesem Kapitel aus."
 
 #: src/client/features/run-code/run-messages.ts
 msgid "“Run all above, then this” runs the earlier ones in this file."
-msgstr "„Alle oben, dann dieses“ führt die früheren Beispiele in dieser Datei aus."
+msgstr "„Alle davor und dieses ausführen“ führt die früheren Beispiele in dieser Datei aus."
 
 #: src/routes/account/api-keys.tsx
 msgid "(default)"
@@ -581,7 +581,7 @@ msgstr "{gigabytes, plural, one {# GB} other {# GB}}"
 
 #: src/client/features/gutenberg/FreeBooks.tsx
 msgid "{handed} is open for review under Import a book."
-msgstr "{handed} ist unter Buch importieren zur Prüfung geöffnet."
+msgstr "{handed} ist unter „Buch importieren“ zur Prüfung geöffnet."
 
 #: src/client/features/library/bulk-notice.ts
 msgid "{hidden, plural, one {Removed {hiddenBooks} book.} other {Removed {hiddenBooks} books.}}"
@@ -711,7 +711,7 @@ msgstr "{lines, plural, one {# Zeile} other {# Zeilen}}"
 
 #: src/client/features/vocabulary/VocabularyPage.tsx
 msgid "{made, plural, one {Made # flashcard first.} other {Made # flashcards first.}}"
-msgstr "{made, plural, one {Zuerst wurde # Karteikarte erstellt.} other {Zuerst wurden # Karteikarten erstellt.}}"
+msgstr "{made, plural, one {# Karteikarte wurde noch erstellt.} other {# Karteikarten wurden noch erstellt.}}"
 
 #: src/client/features/vocabulary/VocabularyPage.tsx
 msgid "{made, plural, one {Made # flashcard. Review it on the Flashcards page.} other {Made # flashcards. Review them on the Flashcards page.}}"
@@ -1218,7 +1218,7 @@ msgstr "<0>Lade das EPUB herunter</0>."
 
 #: src/client/features/articles/SummarySetting.tsx
 msgid "<0>File new articles on my shelves.</0> Each new article goes on the shelves of yours your model suggests for it, as soon as its summary is written. A shelf you don’t have yet still waits for you to press it. Each article’s card says where it went, and takes it off again."
-msgstr "<0>Neue Artikel in meine Regale einsortieren.</0> Jeder neue Artikel kommt in die Regale, die dein Modell für ihn vorschlägt, sobald seine Zusammenfassung geschrieben ist. Ein Regal, das du noch nicht hast, wartet weiter darauf, dass du es auswählst. Die Karte jedes Artikels zeigt, wohin er kam, und nimmt ihn dort wieder heraus."
+msgstr "<0>Neue Artikel in meine Regale einsortieren.</0> Jeder neue Artikel kommt in die Regale, die dein Modell für ihn vorschlägt, sobald seine Zusammenfassung geschrieben ist. Ein Regal, das du noch nicht hast, wartet weiter darauf, dass du es auswählst. Die Karte jedes Artikels zeigt, wohin er kam, und dort kannst du ihn wieder herausnehmen."
 
 #: src/routes/library/index.tsx
 msgid "<0>Import a book</0> to start reading."
@@ -1337,7 +1337,7 @@ msgstr "Eine Markierung"
 
 #: src/client/features/account/OpdsSection.tsx
 msgid "A key ends when you revoke it, after 180 days unused, or when you change your password or sign out everywhere."
-msgstr "Ein Schlüssel endet, wenn du ihn widerrufst, nach 180 Tagen ohne Nutzung oder wenn du dein Passwort änderst oder dich überall abmeldest."
+msgstr "Ein Schlüssel wird ungültig, wenn du ihn widerrufst, nach 180 Tagen ohne Nutzung oder wenn du dein Passwort änderst oder dich überall abmeldest."
 
 #: src/client/features/book-details/TitleLookupSetting.tsx
 msgid "A match with a cover or a description waits for you to check, and nothing about the book changes until you say yes. Books with an ISBN are looked up by it either way."
@@ -1447,7 +1447,7 @@ msgstr "Zugriffstoken"
 
 #: src/client/features/account/access-token-text.ts
 msgid "Access tokens let a script, an app or an AI agent read your library through Folio’s API. An AI agent can also connect to Folio’s MCP server, at /api/mcp on this site, to read your library and ask about your books on your own AI key. Claude can connect by signing in instead, with no token: see Connected apps below. A read and write token can also add, change and delete your highlights, saved articles and shelves. A read-only token can’t change anything. Changing your password or signing out everywhere else ends them all."
-msgstr "Mit Zugriffstoken kann ein Skript, eine App oder ein KI-Agent deine Bibliothek über die API von Folio lesen. Ein KI-Agent kann sich auch mit dem MCP-Server von Folio unter /api/mcp auf dieser Website verbinden, um deine Bibliothek zu lesen und mit deinem eigenen KI-Schlüssel Fragen zu deinen Büchern zu stellen. Claude kann sich stattdessen per Anmeldung verbinden, ganz ohne Token: siehe „Verbundene Apps“ unten. Ein Token zum Lesen und Schreiben kann außerdem deine Markierungen, gespeicherten Artikel und Regale hinzufügen, ändern und löschen. Ein Token nur zum Lesen kann nichts ändern. Wenn du dein Passwort änderst oder dich überall sonst abmeldest, enden alle."
+msgstr "Mit Zugriffstoken kann ein Skript, eine App oder ein KI-Agent deine Bibliothek über die API von Folio lesen. Ein KI-Agent kann sich auch mit dem MCP-Server von Folio unter /api/mcp auf dieser Website verbinden, um deine Bibliothek zu lesen und mit deinem eigenen KI-Schlüssel Fragen zu deinen Büchern zu stellen. Claude kann sich stattdessen per Anmeldung verbinden, ganz ohne Token: siehe „Verbundene Apps“ unten. Ein Token zum Lesen und Schreiben kann außerdem deine Markierungen, gespeicherten Artikel und Regale hinzufügen, ändern und löschen. Ein Token nur zum Lesen kann nichts ändern. Wenn du dein Passwort änderst oder dich überall sonst abmeldest, werden alle ungültig."
 
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
@@ -1999,7 +1999,7 @@ msgstr "Sind meine eigenen Bücher privat?"
 
 #: src/client/features/notes/SelectionBox.tsx
 msgid "Arrow keys move the strokes, Shift with an arrow key moves them further, plus and minus resize them, Delete deletes them, and Escape clears the selection."
-msgstr "Die Pfeiltasten verschieben die Striche, Shift mit einer Pfeiltaste verschiebt sie weiter, Plus und Minus ändern ihre Größe, Delete löscht sie und Escape hebt die Auswahl auf."
+msgstr "Die Pfeiltasten verschieben die Striche, Umschalt mit einer Pfeiltaste verschiebt sie weiter, Plus und Minus ändern ihre Größe, Entf löscht sie und Esc hebt die Auswahl auf."
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Article"
@@ -2159,7 +2159,7 @@ msgstr "Fragen braucht eine Verbindung"
 
 #: src/client/features/home/Features.tsx
 msgid "Ask out loud and hear the answer spoken. Have it quiz you, or make flashcards from the book, and save the prompts you use often."
-msgstr "Frag laut und hör die Antwort gesprochen. Lass dich abfragen oder lass Karteikarten aus dem Buch erstellen, und speichere die Prompts, die du oft nutzt."
+msgstr "Frag laut und hör dir die Antwort an. Lass dich abfragen oder lass Karteikarten aus dem Buch erstellen, und speichere die Prompts, die du oft nutzt."
 
 #: src/client/features/home/Features.tsx
 msgid "Ask the AI"
@@ -2188,7 +2188,7 @@ msgstr "Bitte den Betreiber der Website um eine neue Einladung."
 #: src/client/features/reader/ChromeButtons.tsx
 #: src/client/features/reader/Reader.tsx
 msgid "Ask this book"
-msgstr "Dieses Buch fragen"
+msgstr "Das Buch fragen"
 
 #: src/client/features/ask/AskPanel.tsx
 msgid "Ask, or answer the tutor"
@@ -2692,7 +2692,7 @@ msgstr "Kann KOReader meine Position mit Folio synchron halten?"
 
 #: src/client/features/home/Faq.tsx
 msgid "Can my highlights go to Readwise, Obsidian or Notion?"
-msgstr "Können meine Markierungen zu Readwise, Obsidian oder Notion?"
+msgstr "Können meine Markierungen zu Readwise, Obsidian oder Notion gelangen?"
 
 #: src/routes/account/system.tsx
 msgid "Can’t be read"
@@ -2905,11 +2905,11 @@ msgstr "Prüfen"
 
 #: src/client/features/import/BookImporter.tsx
 msgid "Check the details and chapters. Nothing is saved until you choose Import anyway."
-msgstr "Prüfe die Details und Kapitel. Nichts wird gespeichert, bis du Trotzdem importieren wählst."
+msgstr "Prüfe die Details und Kapitel. Nichts wird gespeichert, bis du „Trotzdem importieren“ wählst."
 
 #: src/client/features/import/BookImporter.tsx
 msgid "Check the details and chapters. Nothing is saved until you choose Save to my shelf."
-msgstr "Prüfe die Details und Kapitel. Nichts wird gespeichert, bis du In mein Regal speichern wählst."
+msgstr "Prüfe die Details und Kapitel. Nichts wird gespeichert, bis du „In mein Regal speichern“ wählst."
 
 #: src/client/features/account/access-token-text.ts
 msgid "Check the name and the number of days, from 1 to 30."
@@ -3025,7 +3025,7 @@ msgstr "Wähle mehrere, um sie nacheinander unverändert zu importieren. Wähle 
 
 #: src/client/features/book-details/ChapterMatches.tsx
 msgid "Choose the ebook chapter each audio chapter is read in. Listen and Read switch between the two at these chapters."
-msgstr "Wähle, in welchem E-Book-Kapitel jedes Audiokapitel gelesen wird. Hören und Lesen wechseln an diesen Kapiteln zwischen beiden."
+msgstr "Wähle für jedes Audiokapitel das passende E-Book-Kapitel. „Anhören“ und „Lesen“ wechseln an diesen Kapiteln zwischen beiden."
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Choose the EPUB or PDF file you imported."
@@ -3095,7 +3095,7 @@ msgstr "Bewertung entfernen"
 
 #: src/client/features/reader/ReaderSearch.tsx
 msgid "Clear search"
-msgstr "Suche löschen"
+msgstr "Suche leeren"
 
 #: src/client/features/organise/organise-text.ts
 msgid "Cleared. Start may ask about those again."
@@ -3511,7 +3511,7 @@ msgstr "Dieses Repository konnte nicht heruntergeladen werden. Prüf deine Verbi
 
 #: src/client/features/xray/XrayIndex.tsx
 msgid "Couldn’t find the mentions. Close this and open it again to retry."
-msgstr "Die Erwähnungen wurden nicht gefunden. Schließe dies und öffne es erneut, um es noch einmal zu versuchen."
+msgstr "Die Erwähnungen wurden nicht gefunden. Schließe die Ansicht und öffne sie erneut, um es noch einmal zu versuchen."
 
 #: src/client/features/player/PlayerAskSheet.tsx
 msgid "Couldn’t find your place in the book."
@@ -3632,7 +3632,7 @@ msgstr "Der Prompt konnte nicht gespeichert werden. Versuch es noch einmal."
 
 #: src/client/features/ask/save-answer.ts
 msgid "Couldn’t save to your journal."
-msgstr "Konnte nicht in deinem Journal gespeichert werden."
+msgstr "Das Speichern in deinem Lesetagebuch hat nicht geklappt."
 
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "Couldn’t save your goal. Try again."
@@ -3969,7 +3969,7 @@ msgstr "Transkript löschen"
 
 #: src/client/features/admin/DeleteUserDialog.tsx
 msgid "Delete user"
-msgstr "Nutzer löschen"
+msgstr "Benutzer löschen"
 
 #: src/client/features/xray/XrayTab.tsx
 msgid "Delete X-Ray for this book"
@@ -4392,7 +4392,7 @@ msgstr "E-Ink-Display"
 
 #: src/client/features/reader/SettingsPopover.tsx
 msgid "E-ink display is on, so pages are black on white."
-msgstr "Das E-Ink-Display ist an, daher sind die Seiten schwarz auf weiß."
+msgstr "„E-Ink-Display“ ist an, daher sind die Seiten schwarz auf weiß."
 
 #: src/client/features/account/OpdsSection.tsx
 msgid "E-reader"
@@ -4746,7 +4746,7 @@ msgstr "Alle anderen Sitzungen wurden abgemeldet."
 
 #: src/client/features/notes/NoteAi.tsx
 msgid "Every page with handwriting has its text, under the page."
-msgstr "Jede Seite mit Handschrift hat ihren Text, unter der Seite."
+msgstr "Unter jeder Seite mit Handschrift steht ihr Text."
 
 #: src/client/features/notes/ExportNote.tsx
 msgid "Every page, for printing or sharing"
@@ -4888,7 +4888,7 @@ msgstr "Markierungen dieses Buchs exportieren"
 
 #: src/client/features/notes/ExportNote.tsx
 msgid "Exports the page as you see it, with its template, on your page colour. It’s made on this device; nothing is sent to Folio."
-msgstr "Exportiert die Seite so, wie du sie siehst, mit ihrer Vorlage und in deiner Seitenfarbe. Sie entsteht auf diesem Gerät; nichts wird an Folio gesendet."
+msgstr "Exportiert die Seite so, wie du sie siehst, mit ihrer Vorlage und in deiner Seitenfarbe. Der Export entsteht auf diesem Gerät; nichts wird an Folio gesendet."
 
 #: src/client/features/webhooks/webhook-text.ts
 #: src/routes/account/system.tsx
@@ -5219,7 +5219,7 @@ msgstr "Folio hat auf dieser Seite keinen Artikel gefunden. Vielleicht braucht s
 
 #: src/client/features/import/overlay-import.ts
 msgid "Folio couldn’t pair it with the book."
-msgstr "Folio konnte sie nicht dem Buch zuordnen."
+msgstr "Folio konnte sie dem Buch nicht zuordnen."
 
 #: src/client/features/read-aloud/messages.ts
 msgid "Folio couldn’t reach OpenAI. Press play to try again."
@@ -5297,7 +5297,7 @@ msgstr ""
 
 #: src/client/features/home/Faq.tsx
 msgid "Folio doesn’t charge for them. You add your own Anthropic or OpenAI API key, and they bill you for what you use: a question to Ask costs from about a cent to a few dollars, depending on the model and how much of the book it reads, and an X-Ray of a whole novel about ten cents. Or save your own OpenAI-compatible endpoint, such as OpenRouter: your text then goes to that address, under its terms, and costs what it charges. Translating on this device, in browsers that offer it, is free and needs no key."
-msgstr "Folio verlangt dafür nichts. Du fügst deinen eigenen API-Schlüssel von Anthropic oder OpenAI hinzu, und sie berechnen dir, was du nutzt: Eine Frage an Fragen kostet etwa einen Cent bis ein paar Dollar, je nach Modell und wie viel vom Buch gelesen wird, und ein X-Ray eines ganzen Romans etwa zehn Cent. Oder speichere deinen eigenen OpenAI-kompatiblen Endpunkt, etwa OpenRouter: Dein Text geht dann an diese Adresse, zu deren Bedingungen, und kostet, was dort berechnet wird. Übersetzen auf diesem Gerät, in Browsern, die es anbieten, ist kostenlos und braucht keinen Schlüssel."
+msgstr "Folio verlangt dafür nichts. Du fügst deinen eigenen API-Schlüssel von Anthropic oder OpenAI hinzu, und sie berechnen dir, was du nutzt: Eine Frage an die KI kostet etwa einen Cent bis ein paar Dollar, je nach Modell und wie viel vom Buch gelesen wird, und ein X-Ray eines ganzen Romans etwa zehn Cent. Oder speichere deinen eigenen OpenAI-kompatiblen Endpunkt, etwa OpenRouter: Dein Text geht dann an diese Adresse, zu deren Bedingungen, und kostet, was dort berechnet wird. Übersetzen auf diesem Gerät, in Browsern, die es anbieten, ist kostenlos und braucht keinen Schlüssel."
 
 #: src/client/features/ask/ask-problems.ts
 msgid "Folio doesn’t have this audiobook’s words up to this moment yet."
@@ -5305,7 +5305,7 @@ msgstr "Folio hat den Text dieses Hörbuchs bis zu dieser Stelle noch nicht."
 
 #: src/routes/account/system.tsx
 msgid "Folio doesn’t know about this server’s backups. The README’s Backups section says how to set them up and show them here."
-msgstr "Folio weiß nichts von den Sicherungen dieses Servers. Der Abschnitt Backups in der README erklärt, wie du sie einrichtest und hier anzeigst."
+msgstr "Folio weiß nichts von den Sicherungen dieses Servers. Der Abschnitt „Backups“ in der README erklärt, wie du sie einrichtest und hier anzeigst."
 
 #: src/client/features/notes/NoteAi.tsx
 msgid "Folio draws each page as an image and sends it to Anthropic on your key. If the page changed after you corrected its text, your text goes with the image. The text that comes back is kept with the note. A question goes there too, with the text of the pages and your earlier questions and their answers."
@@ -5536,7 +5536,7 @@ msgstr "Gib zum Vorlesen das Sprachmodell und seine Stimmen an. Kokoro-FastAPI i
 
 #: src/client/features/book-details/SendBook.tsx
 msgid "For several books, select them in the <0>Library</0>, choose Download EPUBs and unzip the file."
-msgstr "Für mehrere Bücher: Markiere sie in der <0>Bibliothek</0>, wähle „EPUBs herunterladen“ und entpacke die Datei."
+msgstr "Für mehrere Bücher: Wähle sie in der <0>Bibliothek</0> aus, wähle „EPUBs herunterladen“ und entpacke die Datei."
 
 #: src/routes/reset-password.tsx
 msgid "For the account <0>{username}</0>. Changing it signs you out everywhere."
@@ -5620,7 +5620,7 @@ msgstr "Aus {title}"
 
 #: src/client/features/account/NewAccessToken.tsx
 msgid "From 1 to 30. A token unused for 7 days ends sooner."
-msgstr "Von 1 bis 30. Ein Token, das 7 Tage unbenutzt bleibt, endet früher."
+msgstr "Von 1 bis 30. Ein Token, das 7 Tage unbenutzt bleibt, wird früher ungültig."
 
 #: src/client/features/github-repos/RepoHighlightsTab.tsx
 msgid "From an earlier version of the file."
@@ -5846,7 +5846,7 @@ msgstr "Hallo,"
 
 #: src/client/features/reader/Contents.tsx
 msgid "Hide contents panel"
-msgstr "Inhaltsbereich ausblenden"
+msgstr "Inhaltsleiste ausblenden"
 
 #: src/client/features/highlights/HighlightPopover.tsx
 #: src/client/features/highlights/SelectionToolbar.tsx
@@ -5918,7 +5918,7 @@ msgstr "Markierungen pro Tag"
 
 #: src/routes/account/review/index.tsx
 msgid "Highlights a day saved."
-msgstr "Markierungen pro Tag gespeichert."
+msgstr "Anzahl der Markierungen pro Tag gespeichert."
 
 #: src/routes/account/index.tsx
 msgid "Highlights and notes are also on the <0>Highlights</0> page as Markdown."
@@ -6034,7 +6034,7 @@ msgstr ""
 
 #: src/client/components/ErrorPage.tsx
 msgid "If it keeps happening, quote this to the site’s owner. <0>Reference: {requestId}</0>"
-msgstr "Wenn es weiter passiert, nenne dem Betreiber der Website diese Angabe. <0>Referenz: {requestId}</0>"
+msgstr "Wenn das wiederholt passiert, nenne dem Betreiber der Website diese Angabe. <0>Referenz: {requestId}</0>"
 
 #: src/routes/forgot-password.tsx
 msgid "If that account has a confirmed email address, a link is on its way. It works once, for 30 minutes. Check your spam folder if it doesn’t arrive."
@@ -6319,11 +6319,11 @@ msgstr "Es geht an {maker}, für dein Modell für Fragen, {name}, mit deinem eig
 
 #: src/client/features/organise/OrganisePage.tsx
 msgid "It goes to your own endpoint, for your Ask model, {name}."
-msgstr "Es geht an deinen eigenen Endpoint, für dein Modell für Fragen, {name}."
+msgstr "Es geht an deinen eigenen Endpunkt, für dein Modell für Fragen, {name}."
 
 #: src/client/features/import/overlay-import.ts
 msgid "It has more than {clips, plural, other {# narrated sentences}}."
-msgstr "Sie hat mehr als {clips, plural, one {# vorgelesenen Satz} other {# vorgelesene Sätze}}."
+msgstr "Die Vertonung hat mehr als {clips, plural, one {# vorgelesenen Satz} other {# vorgelesene Sätze}}."
 
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "It lists every book that meets all the rules you choose."
@@ -6331,7 +6331,7 @@ msgstr "Es zeigt jedes Buch, das alle gewählten Regeln erfüllt."
 
 #: src/client/features/connected-apps/ConsentPage.tsx
 msgid "It sends you back to {returnHost}, which isn’t {clientHost}. Only continue if you know both."
-msgstr "Sie schickt dich zurück zu {returnHost}, das nicht {clientHost} ist. Mach nur weiter, wenn du beide kennst."
+msgstr "Die App schickt dich zurück zu {returnHost}, das nicht {clientHost} ist. Mach nur weiter, wenn du beide kennst."
 
 #: src/client/features/reader/SettingsPopover.tsx
 msgid "It stays in this browser and is never sent to Folio."
@@ -6363,11 +6363,11 @@ msgstr "Sein Audio konnte nicht gelesen werden."
 
 #: src/client/features/import/overlay-import.ts
 msgid "Its audio files are compressed inside the EPUB."
-msgstr "Ihre Audiodateien sind im EPUB komprimiert."
+msgstr "Die Audiodateien sind im EPUB komprimiert."
 
 #: src/client/features/import/overlay-import.ts
 msgid "Its audio files aren’t all MP3 or all MP4."
-msgstr "Ihre Audiodateien sind weder alle MP3 noch alle MP4."
+msgstr "Die Audiodateien sind weder alle MP3 noch alle MP4."
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "JavaScript, TypeScript, Python (with numpy, pandas, sympy and matplotlib) and SQL code blocks run in your browser."
@@ -6377,7 +6377,7 @@ msgstr "Codeblöcke in JavaScript, TypeScript, Python (mit numpy, pandas, sympy 
 #: src/client/features/book-journal/JournalPage.tsx
 #: src/routes/account/journal/index.tsx
 msgid "Journal"
-msgstr "Tagebuch"
+msgstr "Lesetagebuch"
 
 #: src/client/features/articles/article-messages.ts
 #: src/client/features/github-repos/repo-messages.ts
@@ -6451,7 +6451,7 @@ msgstr "KOReader erkennt ein Buch an seiner Datei. Es synchronisiert also Büche
 
 #: src/client/features/account/OpdsSection.tsx
 msgid "KOReader progress sync"
-msgstr "Fortschritt-Sync mit KOReader"
+msgstr "Fortschrittsabgleich mit KOReader"
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "KOReader’s progress sync finds a book by its file. The file is read in your browser and isn’t uploaded."
@@ -6941,7 +6941,7 @@ msgstr "Karteikarte<0> für {term}</0> erstellen"
 
 #: src/client/features/vocabulary/VocabularyPage.tsx
 msgid "Make cards for all ({withoutCount})"
-msgstr "Karteikarten für alle ({withoutCount})"
+msgstr "Karteikarten für alle erstellen ({withoutCount})"
 
 #: src/client/features/notes/NoteAi.tsx
 msgid "Make flashcards"
@@ -7430,7 +7430,7 @@ msgstr "Kein Konto"
 
 #: src/routes/account/system.tsx
 msgid "No backup has reported yet."
-msgstr "Noch keine Sicherung hat sich gemeldet."
+msgstr "Es wurde noch keine Sicherung gemeldet."
 
 #: src/routes/account/system.tsx
 msgid "No backup in {lateHours} hours"
@@ -7512,7 +7512,7 @@ msgstr "Noch keine Ereignisse."
 
 #: src/client/features/flashcards/FlashcardsPage.tsx
 msgid "No flashcards yet. In a book, open Ask and press Make flashcards, or save a quiz question as a card. In the reader’s Highlights tab, make a card from a highlight or write one of your own. You can also make cards from the words you look up, on the Words page."
-msgstr "Noch keine Karteikarten. Öffne in einem Buch Fragen und wähle Karteikarten erstellen, oder speichere eine Quizfrage als Karte. Erstelle im Tab Markierungen der Leseansicht eine Karte aus einer Markierung oder schreib selbst eine. Du kannst auch Karten aus den Wörtern erstellen, die du nachschlägst, auf der Seite Wörter."
+msgstr "Noch keine Karteikarten. Öffne in einem Buch „Fragen“ und wähle „Karteikarten erstellen“, oder speichere eine Quizfrage als Karte. Erstelle im Tab „Markierungen“ der Leseansicht eine Karte aus einer Markierung oder schreib selbst eine. Auf der Seite „Wörter“ kannst du auch Karten aus den Wörtern erstellen, die du nachschlägst."
 
 #: src/client/features/account/sign-in-text.ts
 msgid "No Folio account is linked to that sign-in. Sign in with your password, then link it on your account page."
@@ -7556,7 +7556,7 @@ msgstr "Kein Mikrofon gefunden."
 
 #: src/client/features/organise/organise-text.ts
 msgid "No model can answer. Add an API key for the model you chose for Ask, or your own endpoint, on API keys."
-msgstr "Kein Modell kann antworten. Füge unter API-Schlüssel einen API-Schlüssel für das Modell hinzu, das du für Fragen gewählt hast, oder deinen eigenen Endpoint."
+msgstr "Kein Modell kann antworten. Füge unter API-Schlüssel einen API-Schlüssel für das Modell hinzu, das du für Fragen gewählt hast, oder deinen eigenen Endpunkt."
 
 #: src/client/features/admin/InvitesList.tsx
 msgid "No note"
@@ -7955,7 +7955,7 @@ msgstr "Aus"
 
 #: src/client/features/reader/SettingsPopover.tsx
 msgid "Offer a recap after a week away"
-msgstr "Nach einer Woche Pause eine Zusammenfassung anbieten"
+msgstr "Nach einer Woche Pause einen Rückblick anbieten"
 
 #: src/client/features/book-details/PrivateAudiobookPage.tsx
 #: src/client/features/github-repos/repo-messages.ts
@@ -7993,7 +7993,7 @@ msgstr "Zu {book}, {pageLabel}"
 
 #: src/client/features/notes/NoteLinkLine.tsx
 msgid "On {book}. Its page can’t be found in the book any more."
-msgstr "Zu {book}. Ihre Seite ist im Buch nicht mehr zu finden."
+msgstr "Zu {book}. Die Seite ist im Buch nicht mehr zu finden."
 
 #: src/client/features/notes/NoteCard.tsx
 msgid "On {bookTitle}"
@@ -8017,7 +8017,7 @@ msgstr "Zu einer Markierung in {book}"
 
 #: src/client/features/notes/NoteLinkLine.tsx
 msgid "On a highlight in {book}. Its page can’t be found in the book any more."
-msgstr "Zu einer Markierung in {book}. Ihre Seite ist im Buch nicht mehr zu finden."
+msgstr "Zu einer Markierung in {book}. Die Seite ist im Buch nicht mehr zu finden."
 
 #: src/client/features/ask-prompts/prompt-messages.ts
 msgid "On a passage you select"
@@ -8029,7 +8029,7 @@ msgstr "Auf einem Handy mit der Kindle-App kannst du stattdessen die heruntergel
 
 #: src/client/features/account/TwoStepSection.tsx
 msgid "On since"
-msgstr "An seit"
+msgstr "Eingeschaltet seit"
 
 #: src/client/features/ask-prompts/prompt-messages.ts
 msgid "On the pages you’ve read"
@@ -8097,7 +8097,7 @@ msgstr "Online: wird mit deinem Schlüssel an OpenAI gesendet und von OpenAI abg
 
 #: src/client/features/read-aloud/VoiceMenu.tsx
 msgid "Online: sent to your endpoint"
-msgstr "Online: wird an deinen Endpoint gesendet"
+msgstr "Online: wird an deinen Endpunkt gesendet"
 
 #: src/client/features/read-aloud/voices.ts
 msgid "Online: the text is sent to {vendor} to be spoken"
@@ -8129,7 +8129,7 @@ msgstr ""
 
 #: src/client/features/account/OpdsSection.tsx
 msgid "OPDS only: make a new key for progress sync"
-msgstr "Nur OPDS: Erstelle einen neuen Schlüssel für den Fortschritt-Sync"
+msgstr "Nur OPDS: Erstelle einen neuen Schlüssel für den Fortschrittsabgleich"
 
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event group"
@@ -8620,7 +8620,7 @@ msgstr "Pausiert, weil seine Adresse ein Ereignis in acht Versuchen über zwei T
 
 #: src/client/features/webhooks/webhook-text.ts
 msgid "Paused, because too many events were waiting for it. Resume sends them, and it pauses again if more come before there is room."
-msgstr "Pausiert, weil zu viele Ereignisse darauf gewartet haben. Fortsetzen sendet sie, und es pausiert wieder, wenn mehr kommen, bevor Platz ist."
+msgstr "Pausiert, weil zu viele Ereignisse auf ihn gewartet haben. Fortsetzen sendet sie, und er pausiert erneut, wenn weitere kommen, bevor wieder Platz ist."
 
 #: src/client/features/webhooks/webhook-text.ts
 msgid "Paused, because your password was reset. Check that this address is yours before you resume it."
@@ -8644,7 +8644,7 @@ msgstr "Wähle eine M4B-Datei oder die MP3-Dateien eines Hörbuchs."
 
 #: src/client/features/home/Features.tsx
 msgid "Pick the page’s colours, one of five reading fonts, the size of the type, the line spacing, the width of the column, and whether pages turn or scroll. Folio remembers them, and your theme, font, spacing and width follow you to every device."
-msgstr "Wähle die Farben der Seite, eine von fünf Leseschriften, die Schriftgröße, den Zeilenabstand, die Spaltenbreite und ob Seiten blättern oder scrollen. Folio merkt sich das, und dein Farbschema, deine Schrift, Abstände und Breite folgen dir auf jedes Gerät."
+msgstr "Wähle die Farben der Seite, eine von fünf Leseschriften, die Schriftgröße, den Zeilenabstand, die Spaltenbreite und ob Seiten blättern oder scrollen. Folio merkt sich das, und dein Design, deine Schrift, Abstände und Breite folgen dir auf jedes Gerät."
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Pick up on any device"
@@ -9052,7 +9052,7 @@ msgstr "Im Vollbild lesen"
 
 #: src/client/features/reader/Reader.tsx
 msgid "Read fullscreen — hide menus"
-msgstr "Im Vollbild lesen — blendet die Menüs aus"
+msgstr "Im Vollbild lesen — Menüs ausblenden"
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Read GitHub repositories"
@@ -9155,7 +9155,7 @@ msgstr "Lesehilfen"
 
 #: src/client/features/home/ReaderPreview.tsx
 msgid "Reading aloud marks each sentence as it’s spoken. Ask the book answers from the pages so far, with a link to the page."
-msgstr "Beim Vorlesen wird jeder Satz hervorgehoben, während er gesprochen wird. Dieses Buch fragen antwortet aus den bisher gelesenen Seiten, mit einem Link zur Seite."
+msgstr "Beim Vorlesen wird jeder Satz hervorgehoben, während er gesprochen wird. „Das Buch fragen“ antwortet aus den bisher gelesenen Seiten, mit einem Link zur Seite."
 
 #: src/server/reading-stats/year-card.ts
 msgid "reading and listening"
@@ -9347,11 +9347,11 @@ msgstr "Behalten"
 
 #: src/client/features/ask/suggestions.ts
 msgid "Remind me what the book has said about"
-msgstr "Erinnere mich, was das Buch bisher sagt zum Thema"
+msgstr "Erinnere mich: Was sagt das Buch bisher zum Thema"
 
 #: src/client/features/ask/suggestions.ts
 msgid "Remind me what the book has said about …"
-msgstr "Erinnere mich, was das Buch bisher sagt zum Thema …"
+msgstr "Erinnere mich: Was sagt das Buch bisher zum Thema …"
 
 #. Removes the reader’s own font from this browser
 #: src/client/features/github-repos/ReposPage.tsx
@@ -9690,7 +9690,7 @@ msgstr "Beispiel in {language} ausführen"
 
 #: src/client/features/run-code/run-messages.ts
 msgid "Run all above, then this"
-msgstr "Alle oben, dann dieses"
+msgstr "Alle davor und dieses ausführen"
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Run the code in a book"
@@ -9826,7 +9826,7 @@ msgstr "Titel speichern"
 
 #: src/client/features/ask/AskPanel.tsx
 msgid "Save to journal"
-msgstr "Im Journal speichern"
+msgstr "Im Lesetagebuch speichern"
 
 #: src/client/features/import/BookImporter.tsx
 msgid "Save to my shelf"
@@ -9915,7 +9915,7 @@ msgstr "Gespeicherte Artikel"
 
 #: src/client/features/ask/AskPanel.tsx
 msgid "Saved to journal"
-msgstr "Im Journal gespeichert"
+msgstr "Im Lesetagebuch gespeichert"
 
 #: src/client/features/ask/QuizTurn.tsx
 msgid "Saved to your quiz results."
@@ -10044,7 +10044,7 @@ msgstr "Bücher, Reihen und Kapitel durchsuchen"
 
 #: src/client/features/gutenberg/gutenberg-client.ts
 msgid "Search for {shortest} to {longest} characters."
-msgstr "Suche mit {shortest} bis {longest} Zeichen."
+msgstr "Gib für die Suche {shortest} bis {longest} Zeichen ein."
 
 #: src/client/features/highlights/HighlightFilters.tsx
 msgid "Search highlights"
@@ -10166,7 +10166,7 @@ msgstr "Alle angezeigten auswählen"
 
 #: src/client/features/highlights/SelectionToolbar.tsx
 msgid "Select less than about a page to highlight it"
-msgstr "Wähle weniger als etwa eine Seite aus, um sie zu markieren"
+msgstr "Wähle weniger als etwa eine Seite aus, um den Text zu markieren"
 
 #: src/client/features/highlights/HighlightsTab.tsx
 msgid "Select text on the page to highlight it or add a note."
@@ -10486,7 +10486,7 @@ msgstr "Melde dich wieder an, um deine ElevenLabs-Stimme zu verwenden."
 
 #: src/client/features/read-aloud/messages.ts
 msgid "Sign in again to use your endpoint’s voice."
-msgstr "Melde dich wieder an, um die Stimme deines Endpoints zu verwenden."
+msgstr "Melde dich wieder an, um die Stimme deines Endpunkts zu verwenden."
 
 #: src/client/features/read-aloud/messages.ts
 msgid "Sign in again to use your OpenAI voice."
@@ -10578,7 +10578,7 @@ msgstr "Die Registrierung ist auf diesem Server geschlossen. Konten erstellt der
 #: src/client/features/admin/admin-client.ts
 #: src/client/features/admin/InvitesList.tsx
 msgid "Sign-up is turned off on this server, so invites can’t be made."
-msgstr "Registrieren ist auf diesem Server ausgeschaltet, daher können keine Einladungen erstellt werden."
+msgstr "Die Registrierung ist auf diesem Server ausgeschaltet, daher können keine Einladungen erstellt werden."
 
 #: src/client/features/account/signup-messages.ts
 msgid "Sign-up isn’t working right now. Try again in a few minutes."
@@ -10602,7 +10602,7 @@ msgstr ""
 
 #: src/routes/account/index.tsx
 msgid "Signs in with single sign-on only."
-msgstr "Meldet sich nur per Single Sign-on an."
+msgstr "Anmeldung nur per Single Sign-on."
 
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event group"
@@ -10981,7 +10981,7 @@ msgstr "Angehalten: Dieser Feed hat seit über einer Woche nicht geantwortet. Fo
 #: src/client/features/github-repos/RepoAsk.tsx
 #: src/client/features/run-code/run-messages.ts
 msgid "Stopped."
-msgstr "Gestoppt."
+msgstr "Angehalten."
 
 #: src/client/features/organise/organise-text.ts
 msgid "Stopped. Nothing more is sent, and what was suggested already is kept."
@@ -11235,7 +11235,7 @@ msgstr "Diese Adresse ist zu lang."
 
 #: src/client/features/articles/article-messages.ts
 msgid "That address isn’t a web page. To read a PDF or EPUB, import it on My books."
-msgstr "Diese Adresse ist keine Webseite. Um ein PDF oder EPUB zu lesen, importiere es unter Meine Bücher."
+msgstr "Diese Adresse ist keine Webseite. Um ein PDF oder EPUB zu lesen, importiere es unter „Meine Bücher“."
 
 #: src/client/features/account/account-messages.ts
 msgid "That address redirects somewhere else. Enter the address it redirects to."
@@ -11483,7 +11483,7 @@ msgstr "Das hat zu lange gedauert. Versuche es noch einmal."
 
 #: src/client/features/admin/admin-client.ts
 msgid "That user no longer exists. Reload the page."
-msgstr "Diesen Nutzer gibt es nicht mehr. Lade die Seite neu."
+msgstr "Diesen Benutzer gibt es nicht mehr. Lade die Seite neu."
 
 #: src/client/features/admin/admin-client.ts
 msgid "That username is taken."
@@ -11776,19 +11776,19 @@ msgstr "Die letzten 7 Tage"
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "The last check failed: Folio couldn’t reach the site. It will try again."
-msgstr "Die letzte Prüfung ist fehlgeschlagen: Folio hat die Website nicht erreicht. Es versucht es erneut."
+msgstr "Die letzte Prüfung ist fehlgeschlagen: Folio hat die Website nicht erreicht. Es wird erneut versucht."
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "The last check failed: Folio couldn’t read a feed there. It will try again."
-msgstr "Die letzte Prüfung ist fehlgeschlagen: Folio konnte dort keinen Feed lesen. Es versucht es erneut."
+msgstr "Die letzte Prüfung ist fehlgeschlagen: Folio konnte dort keinen Feed lesen. Es wird erneut versucht."
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "The last check failed: the address redirects too many times. It will try again."
-msgstr "Die letzte Prüfung ist fehlgeschlagen: Die Adresse leitet zu oft weiter. Es versucht es erneut."
+msgstr "Die letzte Prüfung ist fehlgeschlagen: Die Adresse leitet zu oft weiter. Es wird erneut versucht."
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "The last check failed: the feed is over 5 MB. It will try again."
-msgstr "Die letzte Prüfung ist fehlgeschlagen: Der Feed ist größer als 5 MB. Es versucht es erneut."
+msgstr "Die letzte Prüfung ist fehlgeschlagen: Der Feed ist größer als 5 MB. Es wird erneut versucht."
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "The last check failed: the feed’s address is on a private network. It will try again."
@@ -12080,7 +12080,7 @@ msgstr "Auf dieser Seite gibt es keine Handschrift, daher kann sie keinen Text h
 
 #: src/client/features/ask/ask-problems.ts
 msgid "There’s nothing you still miss up to this page, so there’s no study guide to write."
-msgstr "Bis zu dieser Seite gibt es nichts, was du noch falsch machst, also gibt es keinen Lernleitfaden zu schreiben."
+msgstr "Bis zu dieser Seite gibt es nichts, was du noch nicht kannst, also braucht es keinen Lernzettel."
 
 #: src/client/features/account/TwoStepSection.tsx
 msgid "These are your new recovery codes. The old ones no longer work."
@@ -12193,7 +12193,7 @@ msgstr "Dieses Buch ist nicht mehr in deinem Regal."
 
 #: src/client/features/ask/save-answer.ts
 msgid "This book’s journal is full."
-msgstr "Das Journal dieses Buchs ist voll."
+msgstr "Das Lesetagebuch dieses Buchs ist voll."
 
 #: src/client/features/import/import-problems.ts
 msgid "This book’s pictures no longer fit the room left in your library. Choose the file again to review it."
@@ -12414,7 +12414,7 @@ msgstr "Diese Notiz ist größer als erlaubt, daher wurden ihre letzten Änderun
 
 #: src/client/features/notes/NoteAi.tsx
 msgid "This note is more than your model can read at once."
-msgstr "Diese Notiz ist mehr, als dein Modell auf einmal lesen kann."
+msgstr "Diese Notiz ist länger, als dein Modell auf einmal lesen kann."
 
 #: src/client/features/notes/NoteAi.tsx
 msgid "This note or page isn’t there any more. It may have been changed on another device."
@@ -12422,7 +12422,7 @@ msgstr "Diese Notiz oder Seite ist nicht mehr da. Vielleicht wurde sie auf einem
 
 #: src/client/features/notes/NoteEditor.tsx
 msgid "This note was changed in another tab or on another device, so the changes here weren’t saved over it."
-msgstr "Diese Notiz wurde in einem anderen Tab oder auf einem anderen Gerät geändert, daher haben die Änderungen hier sie nicht überschrieben."
+msgstr "Diese Notiz wurde in einem anderen Tab oder auf einem anderen Gerät geändert, daher wurde sie mit den Änderungen hier nicht überschrieben."
 
 #: src/client/features/notes/NoteAi.tsx
 msgid "This note was changed in another tab or on another device, so the text wasn’t saved. Copy what you want to keep, then reload the note."
@@ -12849,7 +12849,7 @@ msgstr "Rest erneut versuchen"
 
 #: src/client/features/lookup/lookup-messages.ts
 msgid "Try the Wikipedia tab or Explain in context."
-msgstr "Probier den Tab Wikipedia oder Im Kontext erklären."
+msgstr "Probier den Tab „Wikipedia“ oder „Im Kontext erklären“."
 
 #: src/client/features/webhooks/webhook-text.ts
 msgid "Trying again"
@@ -12992,7 +12992,7 @@ msgstr "Gib den sechsstelligen Code ein, den deine Authenticator-App für Folio 
 
 #: src/client/features/run-code/run-messages.ts
 msgid "Types aren’t checked here. They’re removed, and the code runs as JavaScript."
-msgstr "Typen werden hier nicht geprüft. Sie werden entfernt, und der Code läuft als JavaScript."
+msgstr "Typen werden hier nicht geprüft, sondern entfernt, und der Code läuft als JavaScript."
 
 #: src/client/features/reader/progress-label.ts
 msgid "under a minute"
@@ -13182,7 +13182,7 @@ msgstr "Nutze Fingerabdruck, Gesicht oder Geräte-PIN, ohne ein Passwort einzuge
 
 #: src/client/features/admin/UsersList.tsx
 msgid "User"
-msgstr "Nutzer"
+msgstr "Benutzer"
 
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event group"
@@ -13389,7 +13389,7 @@ msgstr "Wartet auf dich"
 #: src/client/features/passkeys/PasskeySignIn.tsx
 #: src/client/features/passkeys/PasskeysSection.tsx
 msgid "Waiting for your passkey…"
-msgstr "Warte auf deinen Passkey…"
+msgstr "Warten auf deinen Passkey…"
 
 #: src/client/features/webhooks/webhook-text.ts
 msgid "Waiting to be sent"
@@ -13413,7 +13413,7 @@ msgstr "Webartikel, die du gespeichert hast. Nur du kannst sie sehen."
 
 #: src/client/features/webhooks/webhook-text.ts
 msgid "Webhook removed. Nothing more is sent to it."
-msgstr "Webhook entfernt. Es wird nichts mehr daran gesendet."
+msgstr "Webhook entfernt. An ihn wird nichts mehr gesendet."
 
 #: src/client/features/admin/activity-names.ts
 msgctxt "activity event group"
@@ -13695,7 +13695,7 @@ msgstr "Weit"
 #. The most space between letters or words
 #: src/client/features/reader/prefs.ts
 msgid "Wider"
-msgstr "Weiter"
+msgstr "Sehr weit"
 
 #: src/client/features/lookup/lookup-messages.ts
 msgid "Wikipedia has no article called “{term}”."
@@ -13719,7 +13719,7 @@ msgstr ""
 
 #: src/client/features/home/Features.tsx
 msgid "With an account, ask the AI about what you’re reading and get answers from the book itself, each with a link to the page it came from. It only sees the pages you’ve read, unless you ask it to use the whole book. Select a passage to have it explained, or ask for a recap of the story so far."
-msgstr "Mit einem Konto fragst du die KI zu dem, was du liest, und bekommst Antworten aus dem Buch selbst, jede mit einem Link zur Seite, von der sie stammt. Die KI sieht nur die Seiten, die du gelesen hast, außer du bittest sie, das ganze Buch zu nutzen. Wähle eine Passage aus, um sie erklärt zu bekommen, oder bitte um eine Zusammenfassung der bisherigen Geschichte."
+msgstr "Mit einem Konto fragst du die KI zu dem, was du liest, und bekommst Antworten aus dem Buch selbst, jede mit einem Link zur Seite, von der sie stammt. Die KI sieht nur die Seiten, die du gelesen hast, außer du bittest sie, das ganze Buch zu nutzen. Wähle eine Passage aus, um sie erklärt zu bekommen, oder bitte um einen Rückblick auf die bisherige Geschichte."
 
 #: src/client/features/home/Faq.tsx
 msgid "With an account, download a book, an audiobook, or a GitHub repository you’ve added, to read or listen with no connection. You can highlight, add notes and bookmark in a downloaded book offline too, and the changes are saved to your account once you’re back online. Your account page lists what this device keeps, and how much room it takes. Downloads are removed when you sign out."
@@ -13827,7 +13827,7 @@ msgstr "Gib eine Zahl ein, etwa 2 oder 1.5."
 #: src/client/features/ask/QuizTurn.tsx
 #: src/client/features/quizzes/QuizResults.tsx
 msgid "Write a study guide"
-msgstr "Lernleitfaden schreiben"
+msgstr "Lernzettel schreiben"
 
 #: src/client/features/ask/suggestions.ts
 msgid "Write a study guide from what I missed."
@@ -13883,7 +13883,7 @@ msgstr "Dein Quiz wird geschrieben…"
 
 #: src/client/features/ask/AskPanel.tsx
 msgid "Writing your study guide…"
-msgstr "Dein Lernleitfaden wird geschrieben…"
+msgstr "Dein Lernzettel wird geschrieben…"
 
 #: src/client/features/notes/NoteLinkLine.tsx
 msgid "Written in the text of {book}, {pageLabel}"
@@ -13951,7 +13951,7 @@ msgstr "Ja, über die API von Folio. Erstelle auf deiner Kontoseite ein Zugriffs
 
 #: src/client/features/home/Faq.tsx
 msgid "Yes, through Readwise. Save your Readwise access token under API keys on your account page, and Folio sends your highlights and their notes to your Readwise account, then each new or edited one shortly after. From Readwise they can go on to Obsidian, Notion and others. Removing the token stops it."
-msgstr "Ja, über Readwise. Speichere dein Readwise-Zugriffstoken unter API-Schlüssel auf deiner Kontoseite, und Folio sendet deine Markierungen und ihre Notizen an dein Readwise-Konto, danach jede neue oder bearbeitete kurz darauf. Von Readwise können sie weiter zu Obsidian, Notion und anderen. Wenn du das Token entfernst, hört das auf."
+msgstr "Ja, über Readwise. Speichere dein Readwise-Zugriffstoken unter API-Schlüssel auf deiner Kontoseite, und Folio sendet deine Markierungen und ihre Notizen an dein Readwise-Konto, danach jede neue oder bearbeitete kurz darauf. Von Readwise aus gelangen sie weiter zu Obsidian, Notion und anderen. Wenn du das Token entfernst, hört das auf."
 
 #: src/client/features/home/Faq.tsx
 msgid "Yes, under the MIT licence, so you can read how it works or run your own copy."
@@ -13963,11 +13963,11 @@ msgstr "Ja, unter der MIT-Lizenz. Lies den <0>Quellcode</0>, um zu sehen, wie es
 
 #: src/client/features/home/Faq.tsx
 msgid "Yes, with KOReader’s Progress sync. Make an e-reader key on your account page, then in KOReader choose Progress sync, then Custom sync server, with Folio’s address followed by {koreaderPath}, your username, and the key as the password. It syncs EPUB or PDF books you imported from the same file KOReader opens. It keeps your place, not highlights."
-msgstr "Ja, mit Progress sync von KOReader. Erstelle auf deiner Kontoseite einen E-Reader-Schlüssel und wähle dann in KOReader Progress sync und danach Custom sync server, mit der Adresse von Folio gefolgt von {koreaderPath}, deinem Benutzernamen und dem Schlüssel als Passwort. Synchronisiert werden EPUB- oder PDF-Bücher, die du aus derselben Datei importiert hast, die KOReader öffnet. Es behält deine Position, nicht die Markierungen."
+msgstr "Ja, mit „Progress sync“ von KOReader. Erstelle auf deiner Kontoseite einen E-Reader-Schlüssel und wähle dann in KOReader „Progress sync“ und danach „Custom sync server“, mit der Adresse von Folio gefolgt von {koreaderPath}, deinem Benutzernamen und dem Schlüssel als Passwort. Synchronisiert werden EPUB- oder PDF-Bücher, die du aus derselben Datei importiert hast, die KOReader öffnet. Abgeglichen wird deine Stelle, nicht deine Markierungen."
 
 #: src/client/features/home/Faq.tsx
 msgid "Yes. Folio doesn’t come with books: you bring your own, and they’re kept in your account. An account is free, and it also gives you Ask the AI and X-Ray, audiobooks and articles, highlights, notes and flashcards, a reading journal, word lookup and a vocabulary list, running code, GitHub repositories, reading goals, shelves, offline reading and listening, sync across devices and passkeys. The Sign in page says how to get one."
-msgstr "Ja. Folio bringt keine Bücher mit: Du bringst deine eigenen mit, und sie liegen in deinem Konto. Ein Konto ist kostenlos und bietet dir außerdem Fragen an die KI und X-Ray, Hörbücher und Artikel, Markierungen, Notizen und Karteikarten, ein Lesetagebuch, Wörter nachschlagen und eine Vokabelliste, Code ausführen, GitHub-Repositorys, Leseziele, Regale, offline lesen und hören, Synchronisierung zwischen Geräten und Passkeys. Auf der Anmeldeseite steht, wie du eins bekommst."
+msgstr "Ja. Folio bringt keine Bücher mit: Du bringst deine eigenen mit, und sie liegen in deinem Konto. Ein Konto ist kostenlos und bietet dir außerdem Fragen an die KI und X-Ray, Hörbücher und Artikel, Markierungen, Notizen und Karteikarten, ein Lesetagebuch, Wörter nachschlagen und eine Vokabelliste, Code ausführen, GitHub-Repositorys, Leseziele, Regale, Offline-Lesen und -Hören, Synchronisierung zwischen Geräten und Passkeys. Auf der Anmeldeseite steht, wie du eins bekommst."
 
 #: src/client/features/home/Faq.tsx
 msgid "Yes. Only you can open them. Other readers never see them in their library, in search or in share links, and deleting one removes it at once."
@@ -14498,11 +14498,11 @@ msgstr "Dein API-Schlüssel wurde abgelehnt. Prüfe ihn unter API-Schlüssel und
 
 #: src/client/features/organise/organise-text.ts
 msgid "Your Ask model or endpoint changed since you opened this page, so nothing was sent. The page names the new one now: press again to use it."
-msgstr "Dein Modell oder Endpoint für Fragen hat sich geändert, seit du diese Seite geöffnet hast, daher wurde nichts gesendet. Die Seite nennt jetzt den neuen: Drück noch einmal, um ihn zu verwenden."
+msgstr "Dein Modell oder Endpunkt für Fragen hat sich geändert, seit du diese Seite geöffnet hast, daher wurde nichts gesendet. Die Seite nennt jetzt den neuen: Drück noch einmal, um ihn zu verwenden."
 
 #: src/client/features/organise/organise-text.ts
 msgid "Your Ask model or endpoint changed. Continue goes on with the one you chose now."
-msgstr "Dein Modell oder Endpoint für Fragen hat sich geändert. Weiter macht mit dem jetzt gewählten weiter."
+msgstr "Dein Modell oder Endpunkt für Fragen hat sich geändert. Weiter macht mit dem jetzt gewählten weiter."
 
 #: src/client/features/articles/SummarySetting.tsx
 msgid "Your Ask model, now {model}, writes a short summary of each article you save, and suggests shelves for it. The article’s text and the names of your shelves go to your own endpoint. If you change your Ask model, they go to the new one."
@@ -14672,11 +14672,11 @@ msgstr "Dein Endpunkt ({model})"
 
 #: src/client/features/read-aloud/messages.ts
 msgid "Your endpoint has no speech model now. Add one on the API keys page."
-msgstr "Dein Endpoint hat jetzt kein Sprachmodell. Füge auf der Seite API-Schlüssel eins hinzu."
+msgstr "Dein Endpunkt hat jetzt kein Sprachmodell. Füge auf der Seite API-Schlüssel eins hinzu."
 
 #: src/client/features/read-aloud/messages.ts
 msgid "Your endpoint is busy. Press play to try again."
-msgstr "Dein Endpoint ist ausgelastet. Drück auf Wiedergabe, um es noch einmal zu versuchen."
+msgstr "Dein Endpunkt ist ausgelastet. Drück auf Wiedergabe, um es noch einmal zu versuchen."
 
 #: src/client/features/ask/ask-problems.ts
 #: src/client/features/lookup/lookup-messages.ts
@@ -14685,7 +14685,7 @@ msgstr "Dein Endpunkt ist ausgelastet. Versuch es gleich noch einmal."
 
 #: src/client/features/read-aloud/messages.ts
 msgid "Your endpoint no longer has this voice. Pick another voice."
-msgstr "Dein Endpoint hat diese Stimme nicht mehr. Wähl eine andere Stimme."
+msgstr "Dein Endpunkt hat diese Stimme nicht mehr. Wähl eine andere Stimme."
 
 #: src/client/features/account/account-messages.ts
 msgid "Your endpoint refused this key."
@@ -14693,7 +14693,7 @@ msgstr "Dein Endpunkt hat diesen Schlüssel abgelehnt."
 
 #: src/client/features/read-aloud/messages.ts
 msgid "Your endpoint rejected its key. Check it on the API keys page."
-msgstr "Dein Endpoint hat seinen Schlüssel abgelehnt. Prüfe ihn auf der Seite API-Schlüssel."
+msgstr "Dein Endpunkt hat seinen Schlüssel abgelehnt. Prüfe ihn auf der Seite API-Schlüssel."
 
 #: src/client/features/ask/ask-problems.ts
 msgid "Your endpoint rejected your API key. Update it on the API keys page."
@@ -14710,7 +14710,7 @@ msgstr "Dein Endpunkt: {endpointModel}"
 
 #: src/client/features/read-aloud/messages.ts
 msgid "Your endpoint’s account is out of credits."
-msgstr "Das Konto deines Endpoints hat kein Guthaben mehr."
+msgstr "Das Konto deines Endpunkts hat kein Guthaben mehr."
 
 #: src/client/features/lookup/lookup-messages.ts
 msgid "Your endpoint’s account needs credit."
@@ -14766,7 +14766,7 @@ msgstr "Dein Lesetagebuch"
 
 #: src/routes/account/journal/index.tsx
 msgid "Your journal can’t hold more entries: a book takes {perBook} and your journal {perReader}. Delete some to add more."
-msgstr "Dein Tagebuch fasst keine weiteren Einträge: Ein Buch fasst {perBook} und dein Tagebuch {perReader}. Lösche einige, um weitere hinzuzufügen."
+msgstr "Dein Lesetagebuch fasst keine weiteren Einträge: Ein Buch fasst {perBook} und dein Lesetagebuch {perReader}. Lösche einige, um weitere hinzuzufügen."
 
 #: src/client/features/book-journal/BookJournal.tsx
 msgid "Your journal couldn’t be loaded. Try again later."
@@ -14774,7 +14774,7 @@ msgstr "Dein Lesetagebuch ließ sich nicht laden. Versuch es später noch einmal
 
 #: src/client/features/ask/save-answer.ts
 msgid "Your journal is full."
-msgstr "Dein Journal ist voll."
+msgstr "Dein Lesetagebuch ist voll."
 
 #: src/client/features/lookup/lookup-messages.ts
 msgid "Your key ({model})"
@@ -14908,7 +14908,7 @@ msgstr "Dein eigenes KI-Modell kann eine kurze Zusammenfassung jedes Artikels sc
 
 #: src/client/features/organise/OrganisePage.tsx
 msgid "Your own AI model does this. First, add an API key for the model you chose for Ask, or your own endpoint, on <0>API keys</0>."
-msgstr "Das macht dein eigenes KI-Modell. Füge zuerst unter <0>API-Schlüssel</0> einen API-Schlüssel für das Modell hinzu, das du für Fragen gewählt hast, oder deinen eigenen Endpoint."
+msgstr "Das macht dein eigenes KI-Modell. Füge zuerst unter <0>API-Schlüssel</0> einen API-Schlüssel für das Modell hinzu, das du für Fragen gewählt hast, oder deinen eigenen Endpunkt."
 
 #: src/routes/terms.tsx
 msgid "Your own API keys"
@@ -14995,7 +14995,7 @@ msgstr "Dein Lesen"
 
 #: src/client/features/reading-stats/YearCalendar.tsx
 msgid "Your reading by month, the last year"
-msgstr "Dein Lesen nach Monaten, das letzte Jahr"
+msgstr "Dein Lesen im letzten Jahr, nach Monaten"
 
 #: src/client/features/reading-status/status-text.ts
 msgid "Your reading status can’t be loaded right now."
