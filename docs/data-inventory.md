@@ -144,6 +144,7 @@ How to read the columns:
 | The reverse proxy's access log | IP address and the path asked for | Yes | 14 days on agenticlibrary.app, set on the server | Not removed: ages out | No |
 | The error tracker (`ERROR_REPORTING_DSN`, optional) | An error, where in the code it happened, the request id and the page; never what was sent with the request | Yes | As the tracker its operator runs keeps them | Not removed: ages out | No |
 | Backups (restic, [scripts/backup/](../scripts/backup/)) | The database, `AUDIOBOOKS_DIR` and the KEK, encrypted | Yes | 7 daily, 4 weekly and 6 monthly copies on the server; the pull machine keeps its copies 2 months more (`MONTHS=2`) | **Not removed.** What a reader deletes stays in the backups for up to eight months | No |
+| The Docker `backup` profile's dumps (`backups/` beside `compose.yaml`) | The database, unencrypted, readable by root alone | Yes | 14 days, then deleted after the next good dump | **Not removed.** What a reader deletes stays in the dumps for up to 14 days | No |
 | The reader's browser | Downloaded books, audiobooks and repositories, offline highlights waiting to sync, a copy of the pronunciation list, reading speed, settings and places before sign-in, the Folio voice, Python's files and the reader's own font file | Yes | Until removed, sign-out, or 30 days offline, as the privacy page says for each | Private downloads are removed the next time Folio opens in that browser signed out, as it is after the deletion | No: they're on the reader's device |
 
 ## Answering a reader's request

@@ -1796,7 +1796,7 @@ msgid "Also delete my own books for good"
 msgstr ""
 
 #: src/routes/privacy.tsx
-msgid "an activity log of events such as signing in, changing your password or address, importing a book or asking a question, with the IP address, for a year. It records counts and outcomes, never your text, a book’s contents or a password. The one exception is a book removed after a legal notice, described below. The site’s admins and auditors can look through this log, by account, event, IP address and date, on an Activity page, and download it; each download is recorded in the log too;"
+msgid "an activity log of events such as signing in, changing your password or address, importing a book or asking a question, with the IP address, for a year. It records counts and outcomes, never your text, a book’s contents or a password. The one exception is a book removed after a legal notice, described below. The site’s admins and auditors can look through this log, by account, event, IP address and date, on an Activity page, and download it; each download is recorded in the log too. They also see totals for the whole site, such as how many accounts and books it has and how much space they take, never whose they are or what they are;"
 msgstr ""
 
 #: src/client/features/account/account-messages.ts
@@ -2036,6 +2036,10 @@ msgstr ""
 
 #: src/routes/terms.tsx
 msgid "As far as the law allows, Folio isn’t liable for lost data or for indirect loss from using it. Nothing here limits liability that the law doesn’t let anyone limit."
+msgstr ""
+
+#: src/routes/account/system.tsx
+msgid "As the backup job reports it. Folio doesn’t open the backup."
 msgstr ""
 
 #. The settings for Ask this book
@@ -2339,6 +2343,14 @@ msgstr ""
 
 #: src/client/features/github-repos/RepoViewer.tsx
 msgid "Back to the repository."
+msgstr ""
+
+#: src/routes/account/system.tsx
+msgid "Backed up"
+msgstr ""
+
+#: src/routes/account/system.tsx
+msgid "Backups"
 msgstr ""
 
 #: src/routes/account/api-keys.tsx
@@ -2646,6 +2658,10 @@ msgstr ""
 
 #: src/client/features/home/Faq.tsx
 msgid "Can my highlights go to Readwise, Obsidian or Notion?"
+msgstr ""
+
+#: src/routes/account/system.tsx
+msgid "Can’t be read"
 msgstr ""
 
 #: src/client/features/account/TwoStepSection.tsx
@@ -5080,6 +5096,10 @@ msgstr ""
 msgid "Folio can’t open addresses on a private network."
 msgstr ""
 
+#: src/routes/account/system.tsx
+msgid "Folio can’t read the folder in {BACKUP_SETTING}."
+msgstr ""
+
 #: src/client/features/account/account-messages.ts
 msgid "Folio can’t send more mail right now. Try again later."
 msgstr ""
@@ -5204,6 +5224,10 @@ msgstr ""
 
 #: src/client/features/ask/ask-problems.ts
 msgid "Folio doesn’t have this audiobook’s words up to this moment yet."
+msgstr ""
+
+#: src/routes/account/system.tsx
+msgid "Folio doesn’t know about this server’s backups. The README’s Backups section says how to set them up and show them here."
 msgstr ""
 
 #: src/client/features/notes/NoteAi.tsx
@@ -6361,6 +6385,10 @@ msgstr ""
 msgid "Last active <0/>"
 msgstr ""
 
+#: src/routes/account/system.tsx
+msgid "Last backup"
+msgstr ""
+
 #: src/client/features/webhooks/WebhooksPage.tsx
 msgid "Last delivered <0/>"
 msgstr ""
@@ -6371,6 +6399,10 @@ msgstr ""
 
 #: src/routes/account/system.tsx
 msgid "Last failure"
+msgstr ""
+
+#: src/routes/account/system.tsx
+msgid "Last restore check"
 msgstr ""
 
 #: src/routes/account/system.tsx
@@ -7276,6 +7308,14 @@ msgstr ""
 msgid "No account"
 msgstr ""
 
+#: src/routes/account/system.tsx
+msgid "No backup has reported yet."
+msgstr ""
+
+#: src/routes/account/system.tsx
+msgid "No backup in {LATE_BACKUP_HOURS} hours"
+msgstr ""
+
 #: src/client/features/player/ListeningBookmarks.tsx
 msgid "No bookmarks yet. Press Bookmark to mark a moment."
 msgstr ""
@@ -7576,12 +7616,20 @@ msgstr ""
 msgid "Not rated yet"
 msgstr ""
 
+#: src/routes/account/system.tsx
+msgid "Not reported yet"
+msgstr ""
+
 #: src/client/features/admin/task-text.ts
 msgid "Not run yet"
 msgstr ""
 
 #: src/client/features/notes/NoteEditor.tsx
 msgid "Not saved"
+msgstr ""
+
+#: src/routes/account/system.tsx
+msgid "Not set up"
 msgstr ""
 
 #: src/client/features/account/SsoSection.tsx

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 import { metricsText } from '~/server/metrics'
+import { LATE_BACKUP_HOURS } from '~/shared/system/overview'
 
 /**
  * Keeps the example monitoring setup (`selfhost/monitoring/`) in step with the code: every alert asks about a metric
@@ -132,6 +133,16 @@ describe('the alert rules', () => {
       'folio_task_last_success_timestamp_seconds',
     ])
     expect(metricNames(exprs.FolioBackupLate ?? '')).toEqual(['folio_backup_last_success_timestamp_seconds'])
+  })
+})
+
+describe('the late backup', () => {
+  it('is late after the hours the System page flags a late backup after', () => {
+    const rule = alertRules().find((alert) => alert.alert === 'FolioBackupLate')
+    expect(String(rule?.expr)).toMatch(new RegExp(`> ${LATE_BACKUP_HOURS} \\* 3600$`))
+    expect(isRecord(rule?.annotations) && rule.annotations.summary).toBe(
+      `No backup has succeeded in ${LATE_BACKUP_HOURS} hours.`,
+    )
   })
 })
 

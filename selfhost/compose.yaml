@@ -37,6 +37,9 @@ services:
       KEK: ${KEK:?set KEK in .env (generate one with openssl rand -base64 32)}
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
       AUDIOBOOKS_DIR: /data/audiobooks
+      # Where the backup profile reports its last dump, for the System page. Empty, and the page says no backup has
+      # reported, while the profile is off.
+      BACKUP_STATUS_DIR: /data/backup-status
       # A proxy on this machine reaches the container from Docker's bridge gateway, which Docker's default address
       # pools put in 172.16.0.0/12, then 192.168.0.0/16. Only this machine reaches the port while FOLIO_BIND is unset.
       # README "The client's address" says when to set your own.
@@ -78,6 +81,7 @@ services:
     volumes:
       - voices:/data/voices
       - audiobooks:/data/audiobooks
+      - backup-status:/data/backup-status:ro
 
   # The monitoring profile: `docker compose --profile monitoring up -d`, or COMPOSE_PROFILES=monitoring in .env so
   # every `docker compose up` keeps it. Both share Folio's network, so they reach its metrics and each other on
@@ -102,6 +106,42 @@ services:
     volumes:
       - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
       - alertmanager:/alertmanager
+
+  # The backup profile: `docker compose --profile backup up -d`, or COMPOSE_PROFILES=backup in .env. Once a day after
+  # 03:00 UTC it dumps the database to ./backups, readable by root alone, catching up when the machine was off and
+  # trying again 10 minutes after a failure. After a good dump it writes the time for the System page and deletes dumps
+  # over 14 days old. It saves the database only, unencrypted, on this disk: README.md, "Backups with Docker", says what
+  # else to copy elsewhere, and how to restore.
+  backup:
+    image: postgres:18@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b # the postgres service's
+    profiles: [backup]
+    init: true
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./backups:/backups
+      - backup-status:/status
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        umask 077
+        while :; do
+          dump=/backups/folio-$$(date +%F).dump
+          if [ "$$(date +%-H)" -ge 3 ] && [ ! -e "$$dump" ]; then
+            if pg_dump -h postgres -U postgres --format=custom --file="$$dump.part" folio && mv "$$dump.part" "$$dump"; then
+              echo "folio_backup_last_success_timestamp_seconds $$(date +%s)" > /status/last-success.prom.part
+              chmod 644 /status/last-success.prom.part && mv /status/last-success.prom.part /status/last-success.prom
+              find /backups -name 'folio-*' -mtime +14 -delete
+            else
+              echo 'backup failed; trying again in 10 minutes' >&2
+            fi
+          fi
+          sleep 600
+        done
 
   # The transcription profile: `docker compose --profile transcription up -d`, or COMPOSE_PROFILES=transcription in
   # .env, with TRANSCRIPTION_URL=http://whisper:8080/v1. whisper.cpp's server writes down what readers' audiobooks say,
@@ -132,6 +172,7 @@ volumes:
   postgres:
   voices:
   audiobooks:
+  backup-status:
   prometheus:
   alertmanager:
   whisper-models:

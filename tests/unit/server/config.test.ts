@@ -447,6 +447,22 @@ describe('the audiobooks’ directory', () => {
   })
 })
 
+describe('the backups’ status folder', () => {
+  it('is unset unless BACKUP_STATUS_DIR is set', () => {
+    expect(parseConfig(PROD, noFiles).backupStatusDir).toBeNull()
+    expect(parseConfig({ ...PROD, BACKUP_STATUS_DIR: ' ' }, noFiles).backupStatusDir).toBeNull()
+  })
+
+  it('takes an absolute path and refuses a relative one', () => {
+    expect(parseConfig({ ...PROD, BACKUP_STATUS_DIR: ' /data/backup-status/ ' }, noFiles).backupStatusDir).toBe(
+      '/data/backup-status',
+    )
+    expect(() => parseConfig({ ...PROD, BACKUP_STATUS_DIR: 'backup-status' }, noFiles)).toThrow(
+      /BACKUP_STATUS_DIR must be an absolute path/,
+    )
+  })
+})
+
 describe('leftover billing settings', () => {
   it('are ignored, so a server that still has them starts, with no billing in its config', () => {
     const files: Record<string, string> = {

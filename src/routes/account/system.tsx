@@ -10,13 +10,15 @@ import { getSystemPage } from '~/server/account-functions'
 import { pageI18n } from '~/shared/i18n/catalogs'
 import { formatNumber } from '~/shared/i18n/intl-format'
 import { SITE_NAME } from '~/shared/lib/site'
-import type {
-  LibraryTotals,
-  ReaderTotals,
-  RequestTotals,
-  ServerOverview,
-  ServerRequests,
-  StorageTotals,
+import {
+  type BackupStatus,
+  LATE_BACKUP_HOURS,
+  type LibraryTotals,
+  type ReaderTotals,
+  type RequestTotals,
+  type ServerOverview,
+  type ServerRequests,
+  type StorageTotals,
 } from '~/shared/system/overview'
 import type { TaskHealth, TaskStatusView } from '~/shared/system/tasks'
 
@@ -41,6 +43,8 @@ const HEALTH_TONE: Record<TaskHealth, string> = {
   waiting: 'bg-panel text-muted',
 }
 
+const BADGE = 'inline-flex rounded-full px-2.5 py-0.5 text-[13px] font-semibold whitespace-nowrap'
+
 function When({ iso }: { iso: string | null }) {
   const { t } = useLingui()
   return iso ? <DateTime iso={iso} /> : t`Never`
@@ -61,13 +65,7 @@ function TaskSection({ task }: { task: TaskStatusView }) {
         <h3 id={titleId} className="font-display text-[20px] font-bold tracking-[-0.02em] text-ink">
           {t(text.title)}
         </h3>
-        <span
-          data-testid="system-task-health"
-          className={cn(
-            'inline-flex rounded-full px-2.5 py-0.5 text-[13px] font-semibold whitespace-nowrap',
-            HEALTH_TONE[task.health],
-          )}
-        >
+        <span data-testid="system-task-health" className={cn(BADGE, HEALTH_TONE[task.health])}>
           {t(healthText(i18n.locale, task))}
         </span>
       </div>
@@ -236,10 +234,62 @@ function RequestsTable({ requests }: { requests: ServerRequests }) {
   )
 }
 
+/** The backups' states toned as the tasks' health is: fine, late or broken, and waiting for what isn't there yet. */
+const BACKUP_TONE: Record<BackupStatus['state'], string> = {
+  ok: HEALTH_TONE.ok,
+  late: HEALTH_TONE.late,
+  unreadable: HEALTH_TONE.failing,
+  none: HEALTH_TONE.waiting,
+  off: HEALTH_TONE.waiting,
+}
+
+/** The setting that names the backups' status folder, the same in every language. */
+const BACKUP_SETTING = 'BACKUP_STATUS_DIR'
+
+function BackupsSection({ backups }: { backups: BackupStatus }) {
+  const { t } = useLingui()
+  const { state, lastSuccessAt, lastRestoreCheckAt } = backups
+  const badge = {
+    ok: t`Backed up`,
+    late: t`No backup in ${LATE_BACKUP_HOURS} hours`,
+    none: t`Not reported yet`,
+    off: t`Not set up`,
+    unreadable: t`Can’t be read`,
+  }[state]
+  const said = {
+    ok: null,
+    late: null,
+    none: t`No backup has reported yet.`,
+    off: t`Folio doesn’t know about this server’s backups. The README’s Backups section says how to set them up and show them here.`,
+    unreadable: t`Folio can’t read the folder in ${BACKUP_SETTING}.`,
+  }[state]
+  return (
+    <Section id="system-backups" data-testid="system-backups" title={t`Backups`}>
+      <span data-testid="system-backups-state" className={cn(BADGE, BACKUP_TONE[state])}>
+        {badge}
+      </span>
+      {said && <p className={cn(mutedText, 'mt-3')}>{said}</p>}
+      {(lastSuccessAt !== null || lastRestoreCheckAt !== null) && (
+        <>
+          <div className="mt-4">
+            <Rows
+              rows={[
+                [t`Last backup`, <When key="backup" iso={lastSuccessAt} />],
+                [t`Last restore check`, <When key="check" iso={lastRestoreCheckAt} />],
+              ]}
+            />
+          </div>
+          <p className={cn(mutedText, 'mt-4')}>{t`As the backup job reports it. Folio doesn’t open the backup.`}</p>
+        </>
+      )}
+    </Section>
+  )
+}
+
 /** The site's totals, above the tasks: each group, or a line saying it couldn't be counted. */
 function Overview({ overview }: { overview: ServerOverview }) {
   const { t } = useLingui()
-  const { readers, library, storage, requests } = overview
+  const { readers, library, storage, requests, backups } = overview
   return (
     <>
       <Section id="system-readers" data-testid="system-readers" title={t`Readers`}>
@@ -254,6 +304,7 @@ function Overview({ overview }: { overview: ServerOverview }) {
       <Section id="system-requests" data-testid="system-requests" title={t`Requests`}>
         {requests ? <RequestsTable requests={requests} /> : <Uncounted />}
       </Section>
+      <BackupsSection backups={backups} />
     </>
   )
 }

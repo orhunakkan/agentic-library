@@ -105,6 +105,10 @@ describe('serverOverview', () => {
     expect(storage?.parts.activity).toBeGreaterThan(0)
   })
 
+  it('says the backups aren’t set up when BACKUP_STATUS_DIR isn’t', async () => {
+    expect((await serverOverview(raw)).backups).toEqual({ state: 'off', lastSuccessAt: null, lastRestoreCheckAt: null })
+  })
+
   it('leaves the audiobooks out of storage when they are off', async () => {
     const { storage } = await serverOverview(raw)
     expect(storage?.audio).toBeNull()

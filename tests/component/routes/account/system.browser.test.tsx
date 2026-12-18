@@ -2,7 +2,7 @@ import '~/client/styles/app.css'
 import { describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { Route } from '~/routes/account/system'
-import type { ServerOverview, ServerRequests, StorageTotals } from '~/shared/system/overview'
+import type { BackupStatus, ServerOverview, ServerRequests, StorageTotals } from '~/shared/system/overview'
 import type { TaskStatusView } from '~/shared/system/tasks'
 import { expectNoAxeViolations } from '../../../support/client/axe'
 import { pageTitle, untranslatedWords, visibleText } from '../../../support/client/i18n'
@@ -44,13 +44,25 @@ const OVERVIEW: ServerOverview = {
   library: { books: 5321, audiobooks: 14, articles: 230, notes: 77 },
   storage: STORAGE,
   requests: REQUESTS,
+  backups: {
+    state: 'ok',
+    lastSuccessAt: '2026-12-10T03:10:00.000Z',
+    lastRestoreCheckAt: '2026-12-07T04:00:00.000Z',
+  },
 }
-const UNCOUNTED: ServerOverview = { readers: null, library: null, storage: null, requests: null }
-/** Audiobooks off, and no request written yet. */
+const UNCOUNTED: ServerOverview = {
+  readers: null,
+  library: null,
+  storage: null,
+  requests: null,
+  backups: { state: 'off', lastSuccessAt: null, lastRestoreCheckAt: null },
+}
+/** Audiobooks off, no request written yet, and the backup late. */
 const NO_AUDIOBOOKS: ServerOverview = {
   ...OVERVIEW,
   storage: { ...STORAGE, audio: null },
   requests: { ...REQUESTS, since: null },
+  backups: { state: 'late', lastSuccessAt: '2026-12-01T03:10:00.000Z', lastRestoreCheckAt: null },
 }
 
 const SWEEPS: TaskStatusView = {
@@ -125,7 +137,7 @@ describe('the System page’s totals', () => {
       .getByRole('heading', { level: 2 })
       .elements()
       .map((heading) => heading.textContent)
-    expect(headings).toEqual(['Readers', 'Library', 'Storage', 'Requests', 'Scheduled tasks'])
+    expect(headings).toEqual(['Readers', 'Library', 'Storage', 'Requests', 'Backups', 'Scheduled tasks'])
     await expect.element(page.getByRole('heading', { level: 3, name: 'Feeds' })).toBeVisible()
     await expectNoAxeViolations()
   })
@@ -203,6 +215,65 @@ describe('the System page’s request totals', () => {
   })
 })
 
+const backups = (status: BackupStatus) => openSystem([FEEDS], AUDITOR, { ...OVERVIEW, backups: status })
+const backupsSection = () => page.getByTestId('system-backups')
+
+describe('the System page’s backups', () => {
+  it('gives the last backup and restore check, as the job reports them', async () => {
+    await backups(OVERVIEW.backups)
+    await expect.element(backupsSection().getByTestId('system-backups-state')).toHaveTextContent('Backed up')
+    expect(rows('system-backups')).toEqual([
+      ['Last backup', expect.any(String)],
+      ['Last restore check', expect.any(String)],
+    ])
+    await expect
+      .element(backupsSection().getByRole('time').first())
+      .toHaveAttribute('datetime', '2026-12-10T03:10:00.000Z')
+    await expect
+      .element(backupsSection().getByText('As the backup job reports it. Folio doesn’t open the backup.'))
+      .toBeVisible()
+    await expectNoAxeViolations()
+  })
+
+  it('flags a late backup, and says never for a restore check that hasn’t run', async () => {
+    await backups({ state: 'late', lastSuccessAt: '2026-12-01T03:10:00.000Z', lastRestoreCheckAt: null })
+    await expect
+      .element(backupsSection().getByTestId('system-backups-state'))
+      .toHaveTextContent('No backup in 26 hours')
+    expect(rows('system-backups')).toEqual([
+      ['Last backup', expect.any(String)],
+      ['Last restore check', 'Never'],
+    ])
+    await expectNoAxeViolations()
+  })
+
+  it.each([
+    [
+      'off',
+      'Not set up',
+      'Folio doesn’t know about this server’s backups. The README’s Backups section says how to set them up and show them here.',
+    ],
+    ['unreadable', 'Can’t be read', 'Folio can’t read the folder in BACKUP_STATUS_DIR.'],
+    ['none', 'Not reported yet', 'No backup has reported yet.'],
+  ] as const)('says what it knows when the backups are %s', async (state, badge, text) => {
+    await backups({ state, lastSuccessAt: null, lastRestoreCheckAt: null })
+    await expect.element(backupsSection().getByTestId('system-backups-state')).toHaveTextContent(badge)
+    await expect.element(backupsSection().getByText(text)).toBeVisible()
+    expect(rows('system-backups')).toEqual([])
+    await expect.element(backupsSection().getByText(/As the backup job reports it/)).not.toBeInTheDocument()
+    await expectNoAxeViolations()
+  })
+
+  it('gives a restore check that reported before any backup', async () => {
+    await backups({ state: 'none', lastSuccessAt: null, lastRestoreCheckAt: '2026-12-07T04:00:00.000Z' })
+    await expect.element(backupsSection().getByText('No backup has reported yet.')).toBeVisible()
+    expect(rows('system-backups')).toEqual([
+      ['Last backup', 'Never'],
+      ['Last restore check', expect.any(String)],
+    ])
+  })
+})
+
 describe('the System page', () => {
   it('shows a failing task’s error and flags it as late, beside a task that runs', async () => {
     await openSystem([SWEEPS, FEEDS])
@@ -256,11 +327,13 @@ const SYSTEM_STATES: [string, TaskStatusView[], ServerOverview][] = [
 ]
 
 /**
- * The page's text with each run's time written as its ISO timestamp: those times are in the zone of whoever renders
+ * The page's text with each run's and backup's time written as its ISO timestamp: those times are in the zone of whoever renders
  * them, which differs between machines, and the account pages' own tests check how they're written.
  */
 function systemText(): string[] {
-  for (const time of document.querySelectorAll<HTMLTimeElement>('[data-testid="system-task"] time'))
+  for (const time of document.querySelectorAll<HTMLTimeElement>(
+    '[data-testid="system-task"] time, [data-testid="system-backups"] time',
+  ))
     time.textContent = time.dateTime
   return visibleText(document.body)
 }
@@ -288,6 +361,17 @@ describe('the System page’s text', () => {
     timesAsIso()
     expect(untranslatedWords(visibleText(document.body), ['Folio'])).toEqual([])
   })
+
+  it.each(['unreadable', 'none'] as const)(
+    'leaves no English in the pseudo-locale when the backups are %s',
+    async (state) => {
+      const backups: BackupStatus = { state, lastSuccessAt: null, lastRestoreCheckAt: null }
+      await openSystem([FEEDS], { ...AUDITOR, locale: 'en-XA' }, { ...OVERVIEW, backups })
+      await expect.element(page.getByTestId('system-backups-state')).toBeVisible()
+      /** The setting's name is the same in every language. */
+      expect(untranslatedWords(visibleText(document.body), ['Folio', 'BACKUP', 'STATUS', 'DIR'])).toEqual([])
+    },
+  )
 
   it('writes a thousand runs or more without grouping, as it did before translation', async () => {
     await openSystem([{ ...FEEDS, runs: 1440, failures: 1200 }])

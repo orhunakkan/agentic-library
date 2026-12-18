@@ -1796,8 +1796,8 @@ msgid "Also delete my own books for good"
 msgstr "Also delete my own books for good"
 
 #: src/routes/privacy.tsx
-msgid "an activity log of events such as signing in, changing your password or address, importing a book or asking a question, with the IP address, for a year. It records counts and outcomes, never your text, a book’s contents or a password. The one exception is a book removed after a legal notice, described below. The site’s admins and auditors can look through this log, by account, event, IP address and date, on an Activity page, and download it; each download is recorded in the log too;"
-msgstr "an activity log of events such as signing in, changing your password or address, importing a book or asking a question, with the IP address, for a year. It records counts and outcomes, never your text, a book’s contents or a password. The one exception is a book removed after a legal notice, described below. The site’s admins and auditors can look through this log, by account, event, IP address and date, on an Activity page, and download it; each download is recorded in the log too;"
+msgid "an activity log of events such as signing in, changing your password or address, importing a book or asking a question, with the IP address, for a year. It records counts and outcomes, never your text, a book’s contents or a password. The one exception is a book removed after a legal notice, described below. The site’s admins and auditors can look through this log, by account, event, IP address and date, on an Activity page, and download it; each download is recorded in the log too. They also see totals for the whole site, such as how many accounts and books it has and how much space they take, never whose they are or what they are;"
+msgstr "an activity log of events such as signing in, changing your password or address, importing a book or asking a question, with the IP address, for a year. It records counts and outcomes, never your text, a book’s contents or a password. The one exception is a book removed after a legal notice, described below. The site’s admins and auditors can look through this log, by account, event, IP address and date, on an Activity page, and download it; each download is recorded in the log too. They also see totals for the whole site, such as how many accounts and books it has and how much space they take, never whose they are or what they are;"
 
 #: src/client/features/account/account-messages.ts
 msgid "An API key is at most 300 characters, with no spaces."
@@ -2037,6 +2037,10 @@ msgstr "Articles summarised from now on will go on the suggested shelves you alr
 #: src/routes/terms.tsx
 msgid "As far as the law allows, Folio isn’t liable for lost data or for indirect loss from using it. Nothing here limits liability that the law doesn’t let anyone limit."
 msgstr "As far as the law allows, Folio isn’t liable for lost data or for indirect loss from using it. Nothing here limits liability that the law doesn’t let anyone limit."
+
+#: src/routes/account/system.tsx
+msgid "As the backup job reports it. Folio doesn’t open the backup."
+msgstr "As the backup job reports it. Folio doesn’t open the backup."
 
 #. The settings for Ask this book
 #: src/client/features/github-repos/RepoPanel.tsx
@@ -2340,6 +2344,14 @@ msgstr "Back to the library"
 #: src/client/features/github-repos/RepoViewer.tsx
 msgid "Back to the repository."
 msgstr "Back to the repository."
+
+#: src/routes/account/system.tsx
+msgid "Backed up"
+msgstr "Backed up"
+
+#: src/routes/account/system.tsx
+msgid "Backups"
+msgstr "Backups"
 
 #: src/routes/account/api-keys.tsx
 msgid "Base URL"
@@ -2647,6 +2659,10 @@ msgstr "Can KOReader keep my place in step with Folio?"
 #: src/client/features/home/Faq.tsx
 msgid "Can my highlights go to Readwise, Obsidian or Notion?"
 msgstr "Can my highlights go to Readwise, Obsidian or Notion?"
+
+#: src/routes/account/system.tsx
+msgid "Can’t be read"
+msgstr "Can’t be read"
 
 #: src/client/features/account/TwoStepSection.tsx
 msgid "Can’t scan it? Type this key into the app instead:"
@@ -5080,6 +5096,10 @@ msgstr "Folio can send again after <0/>, with your next highlight or when you se
 msgid "Folio can’t open addresses on a private network."
 msgstr "Folio can’t open addresses on a private network."
 
+#: src/routes/account/system.tsx
+msgid "Folio can’t read the folder in {BACKUP_SETTING}."
+msgstr "Folio can’t read the folder in {BACKUP_SETTING}."
+
 #: src/client/features/account/account-messages.ts
 msgid "Folio can’t send more mail right now. Try again later."
 msgstr "Folio can’t send more mail right now. Try again later."
@@ -5205,6 +5225,10 @@ msgstr "Folio doesn’t charge for them. You add your own Anthropic or OpenAI AP
 #: src/client/features/ask/ask-problems.ts
 msgid "Folio doesn’t have this audiobook’s words up to this moment yet."
 msgstr "Folio doesn’t have this audiobook’s words up to this moment yet."
+
+#: src/routes/account/system.tsx
+msgid "Folio doesn’t know about this server’s backups. The README’s Backups section says how to set them up and show them here."
+msgstr "Folio doesn’t know about this server’s backups. The README’s Backups section says how to set them up and show them here."
 
 #: src/client/features/notes/NoteAi.tsx
 msgid "Folio draws each page as an image and sends it to Anthropic on your key. If the page changed after you corrected its text, your text goes with the image. The text that comes back is kept with the note. A question goes there too, with the text of the pages and your earlier questions and their answers."
@@ -6361,6 +6385,10 @@ msgstr "Last active {when}"
 msgid "Last active <0/>"
 msgstr "Last active <0/>"
 
+#: src/routes/account/system.tsx
+msgid "Last backup"
+msgstr "Last backup"
+
 #: src/client/features/webhooks/WebhooksPage.tsx
 msgid "Last delivered <0/>"
 msgstr "Last delivered <0/>"
@@ -6372,6 +6400,10 @@ msgstr "Last error"
 #: src/routes/account/system.tsx
 msgid "Last failure"
 msgstr "Last failure"
+
+#: src/routes/account/system.tsx
+msgid "Last restore check"
+msgstr "Last restore check"
 
 #: src/routes/account/system.tsx
 msgid "Last success"
@@ -7276,6 +7308,14 @@ msgstr "No {name} key saved yet."
 msgid "No account"
 msgstr "No account"
 
+#: src/routes/account/system.tsx
+msgid "No backup has reported yet."
+msgstr "No backup has reported yet."
+
+#: src/routes/account/system.tsx
+msgid "No backup in {LATE_BACKUP_HOURS} hours"
+msgstr "No backup in {LATE_BACKUP_HOURS} hours"
+
 #: src/client/features/player/ListeningBookmarks.tsx
 msgid "No bookmarks yet. Press Bookmark to mark a moment."
 msgstr "No bookmarks yet. Press Bookmark to mark a moment."
@@ -7576,6 +7616,10 @@ msgstr "Not quite. The answer is {answer}."
 msgid "Not rated yet"
 msgstr "Not rated yet"
 
+#: src/routes/account/system.tsx
+msgid "Not reported yet"
+msgstr "Not reported yet"
+
 #: src/client/features/admin/task-text.ts
 msgid "Not run yet"
 msgstr "Not run yet"
@@ -7583,6 +7627,10 @@ msgstr "Not run yet"
 #: src/client/features/notes/NoteEditor.tsx
 msgid "Not saved"
 msgstr "Not saved"
+
+#: src/routes/account/system.tsx
+msgid "Not set up"
+msgstr "Not set up"
 
 #: src/client/features/account/SsoSection.tsx
 msgid "Not shared"

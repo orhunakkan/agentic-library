@@ -60,6 +60,11 @@ export interface Config {
   sourceUrl: string | null
   voicesDir: string
   audiobooksDir: string | null
+  /**
+   * The folder the backup job writes `last-success.prom` and `last-restore-check.prom` to, for the System page; null
+   * when unset, and the page says Folio doesn't know about the backups.
+   */
+  backupStatusDir: string | null
   articleTestHosts: string[]
   /** Whether readers' AI endpoints may be on private and loopback addresses, such as an Ollama on this machine. */
   aiEndpointPrivate: boolean
@@ -456,7 +461,8 @@ export function parseConfig(env: Env, readFile: ReadFile = readOptionalFile): Co
     siteContact,
     sourceUrl: parseHttpsUrl(env.SOURCE_URL, 'SOURCE_URL'),
     voicesDir: voicesDirOf(env),
-    audiobooksDir: parseAudiobooksDir(env.AUDIOBOOKS_DIR),
+    audiobooksDir: parseAbsoluteDir(env.AUDIOBOOKS_DIR, 'AUDIOBOOKS_DIR'),
+    backupStatusDir: parseAbsoluteDir(env.BACKUP_STATUS_DIR, 'BACKUP_STATUS_DIR'),
     articleTestHosts: parseArticleTestHosts(env.ARTICLE_TEST_HOSTS, appOrigin),
     aiEndpointPrivate: parsePrivateAddresses(env.AI_ENDPOINT_PRIVATE_ADDRESSES, 'AI_ENDPOINT_PRIVATE_ADDRESSES'),
     webhookPrivate: parsePrivateAddresses(env.WEBHOOK_PRIVATE_ADDRESSES, 'WEBHOOK_PRIVATE_ADDRESSES'),
@@ -561,10 +567,11 @@ export function parseOidc(
   }
 }
 
-function parseAudiobooksDir(value: string | undefined): string | null {
+/** A folder's absolute path, set in `name`, or null when unset. */
+function parseAbsoluteDir(value: string | undefined, name: string): string | null {
   const text = value?.trim()
   if (!text) return null
-  if (!isAbsolute(text)) throw new ConfigError(`AUDIOBOOKS_DIR must be an absolute path, got "${text}"`)
+  if (!isAbsolute(text)) throw new ConfigError(`${name} must be an absolute path, got "${text}"`)
   return resolve(text)
 }
 

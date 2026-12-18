@@ -7,8 +7,10 @@ import type {
   StorageTotals,
 } from '../../shared/system/overview.ts'
 import { audiobooksDir, freeBytes } from '../audiobooks/files.ts'
+import { getConfig } from '../config.ts'
 import type { Db } from '../db.ts'
 import { logError } from '../redact.ts'
+import { readBackups } from './backups.ts'
 import { requestTotals } from './request-hours.ts'
 
 /**
@@ -107,7 +109,8 @@ async function orNull<T>(what: string, count: () => Promise<T>): Promise<T | nul
 }
 
 /**
- * The site's totals for the System page: its readers, library, storage and requests. Never one reader's: no name, title or
+ * The site's totals for the System page: its readers, library, storage and requests, and its backups as the
+ * backup job reports them. Never one reader's: no name, title or
  * reading. The groups run one after another, so the page holds one of the pool's connections at a time, and each query
  * is bounded by the pool's statement timeout. Only the small tables are counted, never chapters, pages or the activity
  * log; storage reads file sizes.
@@ -117,5 +120,6 @@ export async function serverOverview(db: Db): Promise<ServerOverview> {
   const library = await orNull('library', () => libraryTotals(db))
   const storage = await orNull('storage', () => storageTotals(db))
   const requests = await orNull('requests', () => requestTotals(db))
-  return { readers, library, storage, requests }
+  const backups = await readBackups(getConfig().backupStatusDir)
+  return { readers, library, storage, requests, backups }
 }

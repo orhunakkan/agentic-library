@@ -50,10 +50,25 @@ export interface ServerRequests {
   since: string | null
 }
 
+/** A backup is late once this many hours pass with none, as `FolioBackupLate` in selfhost/monitoring/alerts.yml says. */
+export const LATE_BACKUP_HOURS = 26
+
+/**
+ * The backups, as the backup job's own files report them: `off` with no folder set, `unreadable` when the folder can't
+ * be read, `none` before the first backup reports, `late` after `LATE_BACKUP_HOURS` with none, and `ok`. Times are ISO
+ * strings, or null for none.
+ */
+export interface BackupStatus {
+  state: 'off' | 'unreadable' | 'none' | 'ok' | 'late'
+  lastSuccessAt: string | null
+  lastRestoreCheckAt: string | null
+}
+
 /** Null for a group means it couldn't be counted just now; the log says why. */
 export interface ServerOverview {
   readers: ReaderTotals | null
   library: LibraryTotals | null
   storage: StorageTotals | null
   requests: ServerRequests | null
+  backups: BackupStatus
 }

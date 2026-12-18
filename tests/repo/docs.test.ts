@@ -125,8 +125,9 @@ const postgresDigest = (text: string) => /image:\s*postgres:[\w.-]+@(sha256:[0-9
 const LOOPBACK_BINDS = ['127.0.0.1:', `\${FOLIO_BIND:-127.0.0.1}:`]
 
 /**
- * Each way a compose file can expose more than it should: Postgres not on ci.yml's digest, a port published beyond
- * loopback by default, or, with `privatePostgres`, Postgres publishing a port at all.
+ * Each way a compose file can expose more than it should: a service on the postgres image, such as Postgres or the
+ * backup, not on ci.yml's digest, a port published beyond loopback by default, or, with `privatePostgres`, Postgres
+ * publishing a port at all.
  */
 function composeProblems(
   file: string,
@@ -135,12 +136,15 @@ function composeProblems(
   { privatePostgres = false } = {},
 ): string[] {
   const problems: string[] = []
-  const digest = postgresDigest(composeText)
-  if (!digest) problems.push(`${file}: postgres is not pinned by @sha256:`)
-  else if (digest !== postgresDigest(ciText)) problems.push(`${file}: postgres is not pinned by ci.yml’s digest`)
   const compose: unknown = parse(composeText)
   const services = isRecord(compose) && isRecord(compose.services) ? compose.services : {}
   for (const [name, service] of Object.entries(services)) {
+    const image = isRecord(service) && typeof service.image === 'string' ? service.image : ''
+    if (image.startsWith('postgres:')) {
+      const digest = postgresDigest(`image: ${image}`)
+      if (!digest) problems.push(`${file}: ${name} is not pinned by @sha256:`)
+      else if (digest !== postgresDigest(ciText)) problems.push(`${file}: ${name} is not pinned by ci.yml’s digest`)
+    }
     const ports = isRecord(service) && Array.isArray(service.ports) ? service.ports : []
     if (privatePostgres && name === 'postgres' && ports.length)
       problems.push(`${file}: postgres publishes a port, but only Folio should reach it`)
@@ -179,6 +183,15 @@ describe('the contributor docs', () => {
   it('pin the self-hosters’ Postgres like CI, unpublished, with Folio on 127.0.0.1 unless FOLIO_BIND says otherwise', () => {
     const file = 'selfhost/compose.yaml'
     expect(composeProblems(file, read(file), read('.github/workflows/ci.yml'), { privatePostgres: true })).toEqual([])
+  })
+
+  it('keep the self-hosters’ backup behind its own profile, on the postgres image, publishing no port', () => {
+    const compose: unknown = parse(read('selfhost/compose.yaml'))
+    const services = isRecord(compose) && isRecord(compose.services) ? compose.services : {}
+    const backup = isRecord(services.backup) ? services.backup : {}
+    expect(backup.profiles).toEqual(['backup'])
+    expect(backup.ports).toBeUndefined()
+    expect(String(backup.image)).toMatch(/^postgres:/)
   })
 
   it.each(ISSUE_FORMS)('%s parses as YAML', (file) => {
@@ -268,6 +281,10 @@ describe('each check fails on a doc that drifted', () => {
     const published = `services:\n  postgres:\n    image: postgres:18@${pinned}\n    ports: ["127.0.0.1:5432:5432"]\n`
     expect(composeProblems('selfhost/compose.yaml', published, ci, { privatePostgres: true })).toEqual([
       'selfhost/compose.yaml: postgres publishes a port, but only Folio should reach it',
+    ])
+    const backup = `services:\n  postgres:\n    image: postgres:18@${pinned}\n  backup:\n    image: postgres:17\n`
+    expect(composeProblems('selfhost/compose.yaml', backup, ci)).toEqual([
+      'selfhost/compose.yaml: backup is not pinned by @sha256:',
     ])
     const folio = (port: string) =>
       `services:\n  postgres:\n    image: postgres:18@${pinned}\n  folio:\n    ports: ["${port}"]\n`

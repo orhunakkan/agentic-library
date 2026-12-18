@@ -55,11 +55,12 @@ tracks it. [docs/data-inventory.md](data-inventory.md) lists the data itself. To
   `src/shared/import/render.ts`, MathML in `src/shared/import/math.ts`). No HTML from a book reaches the page as is.
 - **Repudiation.** The activity log records sign-ins, failures, locks, key and token changes, imports, questions asked,
   admin actions and exports, with the IP, for a year (`src/server/audit.ts`, the Activity page). Admins and auditors
-  read it; nobody can edit it from the app.
+  read it; nobody can edit it from the app. They also see the site's totals on the System page
+  (`src/server/system/overview.ts`): counts and sizes for the whole site, and no one reader's.
 - **Secrets at rest.** Readers' AI keys, two-step sign-in secrets and webhook signing secrets are sealed with AES-256-GCM under the KEK, with the
   account and what the secret is for as associated data, so one can't be moved to another account
   (`src/server/key-crypto.ts`, `src/server/api-keys.ts`, `src/server/totp/store.ts`,
-  `src/server/webhooks/store.ts`). The KEK comes from a systemd credential or `KEK`, with `KEK_PREVIOUS` for rotation. Backups are encrypted by restic.
+  `src/server/webhooks/store.ts`). The KEK comes from a systemd credential or `KEK`, with `KEK_PREVIOUS` for rotation. The systemd setup's backups are encrypted by restic; the Docker `backup` profile's dumps aren't, and are readable by root alone.
 
 ## Entry points
 

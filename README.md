@@ -463,7 +463,8 @@ Folio answers at http://localhost:3000, on this machine only.
 - **Settings.** [selfhost/.env.example](selfhost/.env.example) lists the settings the compose file passes on, such as
   `SIGNUP`, `SITE_CONTACT`, mail and the [limits](#limits).
 - **Upgrades.** `docker compose pull && docker compose up -d`. The migrations run on every start.
-- **Backups.** See [Backups](#backups): with Docker, a cron line saves the database each night.
+- **Backups.** See [Backups with Docker](#backups-with-docker): the `backup` profile saves the database each night,
+  and the System page flags a late one.
 - **Tags.** `latest` is what agenticlibrary.app runs in production, `main` is every commit that passed CI, and
   `sha-<commit>` is one exact build. Set `FOLIO_IMAGE` in `.env` to choose another, such as
   `ghcr.io/orhunakkan/agentic-library:main`.
@@ -515,6 +516,10 @@ NODE_ENV=production pnpm start
 - Folio sweeps expired rows every hour, checks followed feeds every 2 minutes and sends due webhooks every minute,
   whether or not anyone signs in. The System page (`/account/system`), for admins and auditors, shows each task's
   last success and failure, with the error, and flags one with no success in three of its intervals.
+- The System page also shows totals for the whole site, never one reader's: how many accounts there are, by role, how
+  many are new or were active lately; how many books, audiobooks, articles and notes; how much space the database
+  takes, by kind, and the audiobooks with their disk's free space; the requests of the last day and 30 days, with how
+  many failed or were slow; and the last backup and restore check, when [the backup reports them](#installing-the-backup).
 - `pnpm db:books find <text> --reason <text>` finds books, audiobooks and articles by title or author across every
   account, and `pnpm db:books remove <book-id> --reason <text>` deletes one, for a copyright notice. Each records its
   reason in the activity log.
@@ -620,7 +625,15 @@ journalctl -u folio-backup -u folio-backup-restore-check
 ```
 
 Each writes the time it last passed to `/var/lib/folio-backup/last-success.prom` and `last-restore-check.prom`, which
-node_exporter's textfile collector can read. The restore check fails when the backup holds more rows of a table than
+node_exporter's textfile collector can read. To show them on the System page, set `BACKUP_STATUS_DIR` in Folio's
+environment to a folder holding copies Folio's user can read, and restart Folio: node_exporter's textfile directory,
+where [the monitoring's cron line](#on-a-systemd-install) copies them, or the same line with a folder of its own:
+
+```sh
+*/5 * * * * root mkdir -p /var/lib/folio-backup-status && cd /var/lib/folio-backup-status && for f in /var/lib/folio-backup/*.prom; do cp "$f" .folio.tmp && mv .folio.tmp "$(basename "$f")"; done
+```
+
+The restore check fails when the backup holds more rows of a table than
 the live database, so rows deleted between that night's backup and the check, on Sunday at 05:00, show up as a
 failure: run it again after the next backup to tell that from a real one.
 
@@ -713,16 +726,32 @@ Postgres, Folio and its systemd unit first, and create the app's database role, 
 
 ### Backups with Docker
 
-The scripted setup is for a systemd install. With [Docker](#running-with-docker), save a dump each night with a cron
-line on the host (`crontab -e`), in the folder that holds `compose.yaml`:
+The scripted setup is for a systemd install. With [Docker](#running-with-docker), the compose file's `backup` profile
+saves the database each night:
 
 ```sh
-30 3 * * * cd /path/to/folio && mkdir -p backups && docker compose exec -T postgres pg_dump -U postgres --format=custom folio > backups/folio-$(date +\%F).dump && find backups -name 'folio-*.dump' -mtime +14 -delete
+docker compose --profile backup up -d
 ```
 
-Copy the `backups` folder, the `audiobooks` volume (`docker compose cp folio:/data/audiobooks ./audiobooks`) and
-`.env`, which holds the KEK, to another machine. `.env` and the dumps aren't encrypted, so keep the copies somewhere
-private. To restore, start Postgres alone with `docker compose up -d postgres`, then load a dump:
+Add `COMPOSE_PROFILES=backup` to `.env` (`backup,monitoring` for both) so that every `docker compose up` keeps it.
+Once a day after 03:00 UTC it writes `backups/folio-<date>.dump` beside `compose.yaml`, catching up when the machine
+was off and trying again 10 minutes after a failure, and after a good dump deletes those over 14 days old. It tells
+Folio when the last one succeeded: the System page shows it, and flags one more than 26 hours old. If you added the
+cron line these instructions used to give, remove it from your crontab.
+
+The dumps keep the cron line's names, but the container writes them as root, readable by root alone, so copying the
+`backups` folder needs `sudo`. The profile saves only the database, unencrypted, on the same disk as Folio. Copy the
+`backups` folder, the `audiobooks` volume (`docker compose cp folio:/data/audiobooks ./audiobooks`) and `.env`, which
+holds the KEK, to another machine, and keep the copies somewhere private.
+
+To restore, start Postgres alone with `docker compose up -d postgres`, then load a dump through the backup service, in
+place of its nightly loop, so it never dumps the empty database first:
+
+```sh
+docker compose --profile backup run --rm --entrypoint pg_restore backup -h postgres -U postgres --clean --if-exists --dbname=folio /backups/folio-<date>.dump
+```
+
+A dump the old cron line made loads as before:
 `docker compose exec -T postgres pg_restore -U postgres --clean --if-exists --dbname=folio < backups/folio-<date>.dump`.
 The voices can be downloaded again.
 
@@ -828,8 +857,9 @@ docker compose --profile monitoring up -d
 
 Prometheus and Alertmanager share Folio's network, so they publish no port. Add `COMPOSE_PROFILES=monitoring` to
 `.env` so that every `docker compose up` starts them again with Folio. To see the alerts firing, run
-`docker compose exec prometheus wget -qO- http://127.0.0.1:9090/api/v1/alerts`. A Docker install has no backup
-timer, so `FolioBackupLate` never fires there.
+`docker compose exec prometheus wget -qO- http://127.0.0.1:9090/api/v1/alerts`. A Docker install has no
+node_exporter, so `FolioBackupLate` never fires there: the System page flags a late backup from the `backup` profile
+instead.
 
 ### A check from outside
 
