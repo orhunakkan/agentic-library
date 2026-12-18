@@ -20,6 +20,14 @@ function device(canShare: boolean, share: ShareNavigator['share'] = vi.fn(async 
   return { canShare: vi.fn((_data: ShareData) => canShare), share }
 }
 
+/** A device whose canShare throws instead of answering. */
+const throwingDevice = () => ({
+  canShare: vi.fn((_data: ShareData): boolean => {
+    throw new TypeError('No')
+  }),
+  share: vi.fn(async () => {}),
+})
+
 const failing = (name: string) =>
   vi.fn(async () => {
     throw new DOMException('No', name)
@@ -180,13 +188,7 @@ describe('shareImage', () => {
   })
 
   it('fails when canShare throws, as it did before fetchFile', async () => {
-    const nav = {
-      canShare: vi.fn((_data: ShareData): boolean => {
-        throw new TypeError('No')
-      }),
-      share: vi.fn(async () => {}),
-    }
-    expect(await shareImage('/image', 'folio-2026.png', 'title', nav, loader())).toBe('failed')
+    expect(await shareImage('/image', 'folio-2026.png', 'title', throwingDevice(), loader())).toBe('failed')
   })
 
   it('fails, sharing nothing, when the session has ended and the fetch is sent to the sign-in page', async () => {
@@ -219,13 +221,7 @@ describe('canShareEpub', () => {
   it('says no where canShare is missing, says no, or throws', () => {
     expect(canShareEpub({ share: vi.fn() })).toBe(false)
     expect(canShareEpub(device(false))).toBe(false)
-    const throwing = {
-      share: vi.fn(),
-      canShare: vi.fn((_data: ShareData): boolean => {
-        throw new TypeError('No')
-      }),
-    }
-    expect(canShareEpub(throwing)).toBe(false)
+    expect(canShareEpub(throwingDevice())).toBe(false)
     expect(canShareEpub(undefined)).toBe(false)
   })
 

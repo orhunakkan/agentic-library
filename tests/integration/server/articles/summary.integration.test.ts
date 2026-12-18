@@ -32,11 +32,12 @@ afterAll(async () => {
   await closeDb()
 })
 
-/** A fetch to the Anthropic stub that counts the calls made through it. */
-function counting() {
+/** A fetch to the Anthropic stub that counts the calls made through it, and answers each once `before` has run. */
+function counting(before: () => Promise<unknown> = async () => {}) {
   const calls = { count: 0 }
   const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     calls.count++
+    await before()
     return anthropicStub(new Request(input, init))
   }) as typeof globalThis.fetch
   return { calls, fetch }
@@ -47,6 +48,15 @@ async function reader({ key = anthropicKey() as string | null, on = true } = {})
   const user = await newReader(db())
   if (key) await saveKey(db(), user.id, 'anthropic', key)
   if (on) await raw`update users set summarise_articles = true where id = ${user.id}`
+  return user
+}
+
+/** A reader whose model is their own endpoint, the stub, with no key. */
+async function endpointReader() {
+  config.aiEndpointPrivate = true
+  const user = await reader({ key: null })
+  await saveEndpoint(db(), user.id, { baseUrl: stub.base, model: 'stub-llama', contextTokens: 8_000 })
+  await setAiModel(db(), user.id, 'compatible')
   return user
 }
 
@@ -132,10 +142,9 @@ describe('runSummary', () => {
   it('writes nothing over an article another run has taken over', async () => {
     const user = await reader()
     const id = await savedArticle(user.id)
-    const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      await raw`update user_books set summary_leased_until = now() + interval '1 hour' where id = ${id}`
-      return anthropicStub(new Request(input, init))
-    }) as typeof globalThis.fetch
+    const { fetch } = counting(
+      () => raw`update user_books set summary_leased_until = now() + interval '1 hour' where id = ${id}`,
+    )
     await runSummary(db(), user.id, id, { fetch })
     expect(await rowOf(id)).toMatchObject({ summary: null, summary_state: 'pending' })
   })
@@ -145,12 +154,11 @@ describe('runSummary', () => {
     const id = await savedArticle(user.id)
     const timeout = vi.spyOn(AbortSignal, 'timeout')
     let held = 0
-    const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const { fetch } = counting(async () => {
       const [row] = await raw<{ ms: number }[]>`
         select extract(epoch from summary_leased_until - now())::float8 * 1000 as ms from user_books where id = ${id}`
       held = row?.ms ?? 0
-      return anthropicStub(new Request(input, init))
-    }) as typeof globalThis.fetch
+    })
     await runSummary(db(), user.id, id, { fetch })
     const longest = Math.max(...timeout.mock.calls.map(([ms]) => ms))
     expect(longest).toBe(5 * 60_000)
@@ -248,10 +256,7 @@ describe('runSummary', () => {
 
 describe('scheduleSummary', () => {
   it('writes the summary with the reader’s own endpoint, after the caller has gone on', async () => {
-    config.aiEndpointPrivate = true
-    const user = await reader({ key: null })
-    await saveEndpoint(db(), user.id, { baseUrl: stub.base, model: 'stub-llama', contextTokens: 8_000 })
-    await setAiModel(db(), user.id, 'compatible')
+    const user = await endpointReader()
     const id = await savedArticle(user.id)
     scheduleSummary(user.id, id)
     expect(await rowOf(id)).toMatchObject({ summary: null })
@@ -262,10 +267,7 @@ describe('scheduleSummary', () => {
 
 describe('scheduleSummary for several articles', () => {
   it('writes one reader’s one after another, each held only on its turn, past one that breaks', async () => {
-    config.aiEndpointPrivate = true
-    const user = await reader({ key: null })
-    await saveEndpoint(db(), user.id, { baseUrl: stub.base, model: 'stub-llama', contextTokens: 8_000 })
-    await setAiModel(db(), user.id, 'compatible')
+    const user = await endpointReader()
     const ids = [
       await savedArticle(user.id, 'One'),
       await savedArticle(user.id, 'Two'),

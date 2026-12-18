@@ -113,20 +113,19 @@ function FiledShelfName({ id, name, archived }: FiledShelf & { archived: boolean
   )
 }
 
+interface CardProps {
+  article: ArticleView
+  view: ArticlesView
+  /** Whether the reader has new articles summarised, so one without a summary offers it too. */
+  summarising: boolean
+}
+
 /**
  * What the reader's AI model wrote of the article: its summary, closed until opened, or why there is none, with a
  * button to ask for one; the shelves it put the article on, each with a button to take it off; and the shelves it
  * suggested, each a button. `summarising` is the reader's setting.
  */
-function ArticleSummary({
-  article,
-  view,
-  summarising,
-}: {
-  article: ArticleView
-  view: ArticlesView
-  summarising: boolean
-}) {
+function ArticleSummary({ article, view, summarising }: CardProps) {
   const { t } = useLingui()
   const { summary, summaryState, suggestedShelves, filedShelves } = article
   const askable = summary === null && summaryState !== 'pending' && (summaryState !== null || summarising)
@@ -212,16 +211,7 @@ function ArticleSummary({
   )
 }
 
-export function ArticleCard({
-  article,
-  view,
-  summarising,
-}: {
-  article: ArticleView
-  view: ArticlesView
-  /** Whether the reader has new articles summarised, so one without a summary offers it too. */
-  summarising: boolean
-}) {
+export function ArticleCard({ article, view, summarising }: CardProps) {
   const { t } = useLingui()
   const line = t(cardLine(article.site, article.words))
   const archived = article.archivedAt !== null

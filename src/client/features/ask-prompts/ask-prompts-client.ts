@@ -1,4 +1,4 @@
-import { type ChangeResult, post } from '~/client/lib/post'
+import { type ChangeResult, jsonBody, post } from '~/client/lib/post'
 import type { AskPromptView, PromptFields } from '~/shared/ask-prompts/prompts'
 import type { PromptProblem } from './prompt-messages'
 
@@ -19,7 +19,7 @@ export async function readPromptAnswer<T>(
   response: Response,
   pick: (body: Record<string, unknown>) => T | undefined,
 ): Promise<PromptResult<T>> {
-  const body = (await response.json().catch(() => ({}))) as Record<string, unknown>
+  const body = await jsonBody(response)
   if (response.ok) {
     const value = pick(body)
     return value === undefined ? fail('failed') : { ok: true, value }

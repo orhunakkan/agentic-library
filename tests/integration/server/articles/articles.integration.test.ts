@@ -137,6 +137,17 @@ async function saved(cookie: string, url = 'http://news.test/article') {
   return id
 }
 
+/** The database serves the next request's session lookup, and is down for what comes after it. */
+function databaseDownAfterSignIn() {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const actual = getDb()
+  vi.mocked(getDb)
+    .mockImplementationOnce(() => actual)
+    .mockImplementationOnce(() => {
+      throw new Error('down')
+    })
+}
+
 async function fillArticles(userId: number, count: number) {
   await raw`
     insert into user_books (user_id, title, author, language, chapter_count, status, ready_at, article_url)
@@ -264,13 +275,7 @@ describe('POST /account/articles/fetch', () => {
 
   it('fails when the database does', async () => {
     const { cookie } = await signedIn()
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    const actual = getDb()
-    vi.mocked(getDb)
-      .mockImplementationOnce(() => actual)
-      .mockImplementationOnce(() => {
-        throw new Error('down')
-      })
+    databaseDownAfterSignIn()
     expect(await answer(await fetchArticle(cookie, 'http://news.test/article'))).toEqual([500, 'failed'])
   })
 })
@@ -667,13 +672,7 @@ describe('POST /account/articles (Delete)', () => {
       '/account/articles?error=invalid',
     ])
     expect(where(await form(cookie, { intent: 'delete' }))).toEqual([303, '/account/articles?error=invalid'])
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    const actual = getDb()
-    vi.mocked(getDb)
-      .mockImplementationOnce(() => actual)
-      .mockImplementationOnce(() => {
-        throw new Error('down')
-      })
+    databaseDownAfterSignIn()
     expect(where(await form(cookie, { intent: 'delete', id }))).toEqual([303, '/account/articles?error=unavailable'])
   })
 })

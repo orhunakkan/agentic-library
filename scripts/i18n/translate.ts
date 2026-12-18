@@ -98,20 +98,21 @@ export async function todo(root: string, locales: readonly string[], limit = 150
   return [...lacking.values()].sort((a, b) => (a.files[0] ?? '').localeCompare(b.files[0] ?? '', 'en')).slice(0, limit)
 }
 
+/** Why `translation` can't be written into `entry`, in `locale`; nothing when it can. */
+function refusalOf(entry: Entry | undefined, translation: unknown, locale: string): string[] {
+  if (entry === undefined || entry.obsolete) return ['No message has this id.']
+  if (isLegalOnly(filesOf(entry))) return ['This message is only on the legal pages, which stay in English.']
+  if (typeof translation !== 'string' || translation === '') return ['The translation is empty.']
+  return problemsWith(entry.message ?? '', translation, locale)
+}
+
 /** Writes each of `translations` that passes the checks into `locale`'s catalogue, and says why it refused the rest. */
 export async function fill(root: string, locale: string, translations: Record<string, unknown>): Promise<FillResult> {
   const { text, catalog } = await readCatalog(root, locale)
   const result: FillResult = { written: [], refused: [] }
   for (const [id, translation] of Object.entries(translations)) {
     const entry = catalog[id]
-    const problems =
-      entry === undefined || entry.obsolete
-        ? ['No message has this id.']
-        : isLegalOnly(filesOf(entry))
-          ? ['This message is only on the legal pages, which stay in English.']
-          : typeof translation !== 'string' || translation === ''
-            ? ['The translation is empty.']
-            : problemsWith(entry.message ?? '', translation, locale)
+    const problems = refusalOf(entry, translation, locale)
     if (problems.length > 0 || entry === undefined || typeof translation !== 'string') {
       result.refused.push({ id, problems })
       continue

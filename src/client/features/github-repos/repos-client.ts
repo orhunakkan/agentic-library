@@ -1,4 +1,4 @@
-import { type ChangeResult, post } from '~/client/lib/post'
+import { type ChangeResult, jsonBody, post } from '~/client/lib/post'
 import { REPO_URL_PROBLEMS, type RepoView } from '~/shared/github-repos/contract'
 import { repoPath } from '~/shared/github-repos/links'
 import type { RepoProblem } from './repo-messages'
@@ -29,7 +29,7 @@ export async function readRepoAnswer<T>(
   response: Response,
   pick: (body: Record<string, unknown>) => T | undefined,
 ): Promise<RepoResult<T>> {
-  const body = (await response.json().catch(() => ({}))) as Record<string, unknown>
+  const body = await jsonBody(response)
   if (response.ok) {
     const value = pick(body)
     return value === undefined ? failed({ problem: 'failed' }) : { ok: true, value }

@@ -1,5 +1,5 @@
 import { type BookStart, startedOf } from '~/client/features/import/import-client'
-import { type ChangeResult, post } from '~/client/lib/post'
+import { type ChangeResult, jsonBody, post } from '~/client/lib/post'
 import { ARTICLE_URL_PROBLEMS, type ArticleFetch, WEB_FETCH_PROBLEMS } from '~/shared/articles/contract'
 import type { ArticleProblem } from './article-messages'
 
@@ -28,7 +28,7 @@ export async function readArticleAnswer<T>(
   response: Response,
   pick: (body: Record<string, unknown>) => T | undefined,
 ): Promise<ArticleResult<T>> {
-  const body = (await response.json().catch(() => ({}))) as Record<string, unknown>
+  const body = await jsonBody(response)
   if (response.ok) {
     const value = pick(body)
     return value === undefined ? failed({ problem: 'failed' }) : { ok: true, value }

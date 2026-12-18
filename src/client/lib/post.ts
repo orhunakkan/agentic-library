@@ -17,7 +17,7 @@ export function post(path: string, body: unknown, signal?: AbortSignal): Promise
 }
 
 /** The response's JSON body, `{}` when it has none or it isn't JSON. */
-function jsonBody(response: Response): Promise<Record<string, unknown>> {
+export function jsonBody(response: Response): Promise<Record<string, unknown>> {
   return response.json().catch(() => ({})) as Promise<Record<string, unknown>>
 }
 
