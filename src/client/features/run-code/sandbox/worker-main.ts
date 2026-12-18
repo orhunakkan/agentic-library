@@ -608,23 +608,42 @@ class FigureCanvas(FigureCanvasAgg):
   /** A notebook's `%matplotlib inline` and the like, which isn't Python. Blanked, so every other line keeps its number. */
   const MATPLOTLIB_MAGIC = /^[ \t]*%matplotlib\b.*$/gm
 
-  const runPython = async (owner: Run, source: string, base: string, imports: Map<string, string>) => {
-    if (!python) {
-      post({ kind: 'loading', id: owner.id, engine: 'python' })
-      try {
-        const module = (await load(`${base}pyodide.mjs`)) as {
-          loadPyodide(options: { indexURL: string; packages: string[] }): Promise<Python>
-        }
-        const engine = await module.loadPyodide({ indexURL: base, packages: [] })
-        engine.runPython(PRELUDE, { filename: '<folio>' })
-        engine.setStdout({ write: writer('log') })
-        engine.setStderr({ write: writer('error') })
-        python = engine
-      } catch {
-        return engineFailed(owner)
+  const ensurePython = async (owner: Run, base: string): Promise<Python | null> => {
+    if (python) return python
+    post({ kind: 'loading', id: owner.id, engine: 'python' })
+    try {
+      const module = (await load(`${base}pyodide.mjs`)) as {
+        loadPyodide(options: { indexURL: string; packages: string[] }): Promise<Python>
       }
+      const engine = await module.loadPyodide({ indexURL: base, packages: [] })
+      engine.runPython(PRELUDE, { filename: '<folio>' })
+      engine.setStdout({ write: writer('log') })
+      engine.setStderr({ write: writer('error') })
+      python = engine
+      return engine
+    } catch {
+      engineFailed(owner)
+      return null
     }
-    const engine = python
+  }
+
+  const reportPythonError = (owner: Run, engine: Python, error: unknown) => {
+    try {
+      showFigures(engine)
+    } catch {
+      /** The code's own error is the one to show. */
+    }
+    flushStreams(engine)
+    const text = messageOf(error)
+    const { lines, last, at } = traceback(text)
+    line('error', last)
+    for (const entry of lines) line('error', entry)
+    finish(owner, at ? { message: cutText(last), line: at } : { message: cutText(last) })
+  }
+
+  const runPython = async (owner: Run, source: string, base: string, imports: Map<string, string>) => {
+    const engine = await ensurePython(owner, base)
+    if (!engine) return
     const code = source.replace(MATPLOTLIB_MAGIC, '')
     if (!(await preparePackages(owner, engine, packagesFor(engine, code, imports)))) return
     /** A task an earlier example left running may have drawn since, and that is no part of this run. */
@@ -644,17 +663,7 @@ class FigureCanvas(FigureCanvasAgg):
     } catch (error) {
       /** Something else ended it first, as an error in a timer does, and the next run may be going already. */
       if (owner.ended) return
-      try {
-        showFigures(engine)
-      } catch {
-        /** The code's own error is the one to show. */
-      }
-      flushStreams(engine)
-      const text = messageOf(error)
-      const { lines, last, at } = traceback(text)
-      line('error', last)
-      for (const entry of lines) line('error', entry)
-      finish(owner, at ? { message: cutText(last), line: at } : { message: cutText(last) })
+      reportPythonError(owner, engine, error)
     }
   }
 
@@ -683,55 +692,69 @@ class FigureCanvas(FigureCanvasAgg):
     }
   }
 
-  const runSql = async (owner: Run, code: string, base: string) => {
-    if (!sqlite) {
-      post({ kind: 'loading', id: owner.id, engine: 'sqlite' })
-      try {
-        const module = (await load(`${base}sqlite3.mjs`)) as {
-          default(options: { print: () => void; printErr: () => void }): Promise<Sqlite>
-        }
-        sqlite = await module.default({ print: () => {}, printErr: () => {} })
-      } catch {
-        return engineFailed(owner)
+  const ensureSqlite = async (owner: Run, base: string): Promise<Sqlite | null> => {
+    if (sqlite) return sqlite
+    post({ kind: 'loading', id: owner.id, engine: 'sqlite' })
+    try {
+      const module = (await load(`${base}sqlite3.mjs`)) as {
+        default(options: { print: () => void; printErr: () => void }): Promise<Sqlite>
       }
+      sqlite = await module.default({ print: () => {}, printErr: () => {} })
+      return sqlite
+    } catch {
+      engineFailed(owner)
+      return null
     }
-    const engine = sqlite
+  }
+
+  const prepareSql = (
+    db: SqliteDb,
+    rest: string,
+  ): { kind: 'ready'; stmt: SqliteStmt } | { kind: 'empty' } | { kind: 'error'; error: unknown } => {
+    try {
+      return { kind: 'ready', stmt: db.prepare(rest) }
+    } catch (error) {
+      if (isError(error) && /empty SQL/i.test(String(error.message))) return { kind: 'empty' }
+      return { kind: 'error', error }
+    }
+  }
+
+  const failSql = (owner: Run, code: string, statement: number, start: number, error: unknown) => {
+    const reason = messageOf(error).replace(/^SQLITE_\w+: sqlite3 result code \d+: /, '')
+    const message = cutText(`Error in statement ${statement}: ${reason}`)
+    line('error', message)
+    finish(owner, { message, line: lineAt(code, start) })
+  }
+
+  const runSql = async (owner: Run, code: string, base: string) => {
+    const engine = await ensureSqlite(owner, base)
+    if (!engine) return
     begin(owner)
     database ??= new engine.oo1.DB(':memory:', 'c')
     const db = database
     let rest = code
     let consumed = 0
     let statementCount = 0
-    try {
-      while (/\S/.test(rest)) {
-        const start = consumed + (rest.length - rest.trimStart().length)
-        let stmt: SqliteStmt
-        try {
-          stmt = db.prepare(rest)
-        } catch (error) {
-          if (isError(error) && /empty SQL/i.test(String(error.message))) break
-          throw { error, statement: statementCount + 1, start }
-        }
-        statementCount++
-        const text = engine.capi.sqlite3_sql(stmt.pointer) ?? rest
-        try {
-          runStatement(db, stmt)
-        } catch (error) {
-          throw { error, statement: statementCount, start }
-        } finally {
-          stmt.finalize()
-        }
-        consumed += text.length
-        rest = rest.slice(text.length)
+    while (/\S/.test(rest)) {
+      const start = consumed + (rest.length - rest.trimStart().length)
+      const prepared = prepareSql(db, rest)
+      if (prepared.kind === 'empty') break
+      if (prepared.kind === 'error') return failSql(owner, code, statementCount + 1, start, prepared.error)
+      statementCount++
+      const text = engine.capi.sqlite3_sql(prepared.stmt.pointer) ?? rest
+      let failed: { error: unknown } | null = null
+      try {
+        runStatement(db, prepared.stmt)
+      } catch (error) {
+        failed = { error }
+      } finally {
+        prepared.stmt.finalize()
       }
-      finish(owner)
-    } catch (thrown) {
-      const { error, statement, start } = thrown as { error: unknown; statement: number; start: number }
-      const reason = messageOf(error).replace(/^SQLITE_\w+: sqlite3 result code \d+: /, '')
-      const message = cutText(`Error in statement ${statement}: ${reason}`)
-      line('error', message)
-      finish(owner, { message, line: lineAt(code, start) })
+      if (failed) return failSql(owner, code, statementCount, start, failed.error)
+      consumed += text.length
+      rest = rest.slice(text.length)
     }
+    finish(owner)
   }
 
   scope.addEventListener('message', (event) => {

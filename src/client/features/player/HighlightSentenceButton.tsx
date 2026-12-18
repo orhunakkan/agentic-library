@@ -43,34 +43,30 @@ export function HighlightSentenceButton({ variant, className }: { variant: 'dock
 
   const sentence = narration?.clip ? narratedSentenceOf(narration.clip, narration.ebook) : sentenceOf(now)
   const label = t`Highlight this sentence`
-  const why = !sentence
-    ? t`Nothing to highlight yet`
-    : !online && !listOpen
-      ? t`Open the book in the reader to highlight offline`
-      : null
+  function disabledReason() {
+    if (!sentence) return t`Nothing to highlight yet`
+    if (!online && !listOpen) return t`Open the book in the reader to highlight offline`
+    return null
+  }
+  const why = disabledReason()
   const press = () => {
     if (!sentence || why) return
     const outcome = highlightSentence(sentence, (message) => toast(t(message)))
     toast(t(outcome === 'duplicate' ? ALREADY_HIGHLIGHTED : highlightedText(sentence.text)))
   }
-  const shared = {
-    type: 'button' as const,
-    onClick: press,
-    'aria-label': label,
-    'aria-disabled': why ? true : undefined,
-    'data-testid': 'player-highlight-sentence',
-  }
-  if (variant === 'dock') {
-    return (
-      <button {...shared} title={why ?? label} className={cn(dockButton, disabledLook, className)}>
-        <Highlighter className="size-5" aria-hidden />
-      </button>
-    )
-  }
+  const dock = variant === 'dock'
   return (
-    <button {...shared} title={why ?? undefined} className={cn(pill, disabledLook, className)}>
-      <Highlighter className="size-4" aria-hidden />
-      {t`Highlight`}
+    <button
+      type="button"
+      onClick={press}
+      aria-label={label}
+      aria-disabled={why ? true : undefined}
+      title={why ?? (dock ? label : undefined)}
+      data-testid="player-highlight-sentence"
+      className={cn(dock ? dockButton : pill, disabledLook, className)}
+    >
+      <Highlighter className={dock ? 'size-5' : 'size-4'} aria-hidden />
+      {!dock && t`Highlight`}
     </button>
   )
 }

@@ -126,6 +126,45 @@ export function PlayButton({ size, playing, onClick }: { size: 'sm' | 'lg'; play
   )
 }
 
+function isInteractiveControl(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLButtonElement || target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
+  )
+}
+
+function useSheetShortcuts(covered: boolean, onToggle: () => void, onMinimize: () => void) {
+  const toggleRef = useRef(onToggle)
+  toggleRef.current = onToggle
+  const minimizeRef = useRef(onMinimize)
+  minimizeRef.current = onMinimize
+  const coveredRef = useRef(covered)
+  coveredRef.current = covered
+
+  useEffect(() => {
+    /** Read as the key goes down, as Escape has closed what covers the sheet by the time it gets here. */
+    let wasCovered = false
+    const onKeyStart = () => {
+      wasCovered = coveredRef.current
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (wasCovered || document.querySelector('[role="menu"][data-open]')) return
+      if (event.key === 'Escape') minimizeRef.current()
+      else if (event.key === ' ' && !isInteractiveControl(event.target)) {
+        event.preventDefault()
+        toggleRef.current()
+      }
+    }
+    window.addEventListener('keydown', onKeyStart, true)
+    window.addEventListener('keydown', onKey)
+    document.body.style.overflow = 'hidden'
+    return () => {
+      window.removeEventListener('keydown', onKeyStart, true)
+      window.removeEventListener('keydown', onKey)
+      document.body.style.overflow = ''
+    }
+  }, [])
+}
+
 export function SheetFrame({
   cover,
   onClose,
@@ -143,43 +182,10 @@ export function SheetFrame({
   const { t } = useLingui()
   const { setExpanded } = usePlayer()
   const minimizeRef = useRef<HTMLButtonElement>(null)
-  const toggleRef = useRef(onToggle)
-  toggleRef.current = onToggle
-  const coveredRef = useRef(covered)
-  coveredRef.current = covered
-
   useEffect(() => {
     minimizeRef.current?.focus()
-    /** Read as the key goes down, as Escape has closed what covers the sheet by the time it gets here. */
-    let wasCovered = false
-    const onKeyStart = () => {
-      wasCovered = coveredRef.current
-    }
-    const onKey = (event: KeyboardEvent) => {
-      if (wasCovered || document.querySelector('[role="menu"][data-open]')) return
-      const { target } = event
-      if (event.key === 'Escape') setExpanded(false)
-      else if (
-        event.key === ' ' &&
-        !(
-          target instanceof HTMLButtonElement ||
-          target instanceof HTMLInputElement ||
-          target instanceof HTMLTextAreaElement
-        )
-      ) {
-        event.preventDefault()
-        toggleRef.current()
-      }
-    }
-    window.addEventListener('keydown', onKeyStart, true)
-    window.addEventListener('keydown', onKey)
-    document.body.style.overflow = 'hidden'
-    return () => {
-      window.removeEventListener('keydown', onKeyStart, true)
-      window.removeEventListener('keydown', onKey)
-      document.body.style.overflow = ''
-    }
-  }, [setExpanded])
+  }, [])
+  useSheetShortcuts(covered, onToggle, () => setExpanded(false))
 
   return (
     <motion.div

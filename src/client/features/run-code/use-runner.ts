@@ -18,7 +18,13 @@ import {
   takeRun,
 } from './run-session'
 import { appendOutput, EMPTY_OUTPUT, type Output } from './sandbox/output'
-import { ENGINE_LOAD_LIMIT, parseFrameMessage, RUN_TIME_LIMIT, type RunError } from './sandbox/protocol'
+import {
+  ENGINE_LOAD_LIMIT,
+  type FrameMessage,
+  parseFrameMessage,
+  RUN_TIME_LIMIT,
+  type RunError,
+} from './sandbox/protocol'
 import { transpile } from './transpile'
 import { createRunFrame, type RunFrame } from './use-run-session'
 
@@ -60,6 +66,32 @@ export interface RunAbove {
   key: string
 }
 
+type FailedReason = Extract<FrameMessage, { kind: 'failed' }>['reason']
+
+const FAILED_STATUS = {
+  packages: 'packages_failed',
+  engine: 'engine_failed',
+  worker: 'failed',
+} as const satisfies Record<FailedReason, RunStatus>
+
+type TranspileOutcome =
+  | { kind: 'ok'; code: string }
+  | { kind: 'failed' }
+  | { kind: 'error'; error: RunError; output: Output }
+
+async function transpileTypeScript(code: string): Promise<TranspileOutcome> {
+  const result = await transpile(code).catch(() => null)
+  if (!result) return { kind: 'failed' }
+  if (!result.ok) {
+    return {
+      kind: 'error',
+      error: result.error,
+      output: appendOutput(EMPTY_OUTPUT, [{ t: 'line', level: 'error', text: result.error.message, indent: 0 }]),
+    }
+  }
+  return { kind: 'ok', code: result.code }
+}
+
 /**
  * Runs examples in `lang`. Python and SQL run in the session's frame for the language, so their state carries over;
  * JavaScript and TypeScript get a new frame for each run, removed when it ends.
@@ -99,8 +131,37 @@ export function useRunner(lang: RunLang, session: RunSession, options: RunnerOpt
     [lang, removeFrame],
   )
 
-  useEffect(() => {
-    const onMessage = (event: MessageEvent) => {
+  const armTimeout = useCallback(
+    (run: CurrentRun, status: RunStatus, ms: number) => {
+      if (run.timer) clearTimeout(run.timer)
+      run.timer = setTimeout(() => end(status), ms)
+    },
+    [end],
+  )
+
+  const detachLeftListener = useCallback(() => {
+    listening.current?.frame.leftListeners.delete(listening.current.listener)
+    listening.current = null
+  }, [])
+
+  /** A frame that loaded another page stops the run going, and is let go, so the next run gets a new one. */
+  const watchFrame = useCallback(
+    (own: RunFrame) => {
+      if (listening.current?.frame === own) return
+      detachLeftListener()
+      const listener = () => {
+        if (frame.current !== own) return
+        if (currentRun.current) end('left')
+        else removeFrame()
+      }
+      own.leftListeners.add(listener)
+      listening.current = { frame: own, listener }
+    },
+    [detachLeftListener, end, removeFrame],
+  )
+
+  const handleFrameMessage = useCallback(
+    (event: MessageEvent) => {
       const own = frame.current
       if (!own || event.source !== own.el.contentWindow) return
       const message = parseFrameMessage(event.data)
@@ -114,16 +175,12 @@ export function useRunner(lang: RunLang, session: RunSession, options: RunnerOpt
       switch (message.kind) {
         case 'loading': {
           const packages = message.packages
-          if (packages) {
-            if (run.timer) clearTimeout(run.timer)
-            run.timer = setTimeout(() => end('packages_timeout'), ENGINE_LOAD_LIMIT)
-          }
+          if (packages) armTimeout(run, 'packages_timeout', ENGINE_LOAD_LIMIT)
           setState((s) => ({ ...s, status: 'loading', packages: packages ?? s.packages }))
           return
         }
         case 'started':
-          if (run.timer) clearTimeout(run.timer)
-          run.timer = setTimeout(() => end('timeout'), RUN_TIME_LIMIT[lang])
+          armTimeout(run, 'timeout', RUN_TIME_LIMIT[lang])
           setState((s) => ({ ...s, status: 'running' }))
           return
         case 'output':
@@ -142,15 +199,17 @@ export function useRunner(lang: RunLang, session: RunSession, options: RunnerOpt
           return
         }
         case 'failed':
-          if (message.reason === 'packages') end('packages_failed')
-          else end(message.reason === 'engine' ? 'engine_failed' : 'failed')
+          end(FAILED_STATUS[message.reason])
       }
-    }
-    window.addEventListener('message', onMessage)
+    },
+    [lang, session, end, armTimeout],
+  )
+
+  useEffect(() => {
+    window.addEventListener('message', handleFrameMessage)
     return () => {
-      window.removeEventListener('message', onMessage)
-      listening.current?.frame.leftListeners.delete(listening.current.listener)
-      listening.current = null
+      window.removeEventListener('message', handleFrameMessage)
+      detachLeftListener()
       const wasGoing = goingAbove.current !== null
       goingAbove.current = null
       const run = takeRun(currentRun, 'stopped')
@@ -161,43 +220,31 @@ export function useRunner(lang: RunLang, session: RunSession, options: RunnerOpt
       if (run?.shows) setState((s) => ({ ...s, status: 'stopped', output: run.output }))
       else if (wasGoing) setState({ ...IDLE, status: 'stopped' })
     }
-  }, [lang, session, end, removeFrame])
+  }, [lang, handleFrameMessage, detachLeftListener, removeFrame])
 
   /** Sends a run to its frame. It ends through `end`, or by being taken out of `currentRun`. */
   const send = useCallback(
     async (started: CurrentRun) => {
       let source = started.code
       if (lang === 'typescript') {
-        const result = await transpile(started.code).catch(() => null)
+        const outcome = await transpileTypeScript(started.code)
         if (currentRun.current !== started) return
-        if (!result) return end('failed')
-        if (!result.ok) {
-          started.output = appendOutput(EMPTY_OUTPUT, [
-            { t: 'line', level: 'error', text: result.error.message, indent: 0 },
-          ])
-          return end('error', { error: result.error })
+        if (outcome.kind === 'failed') return end('failed')
+        if (outcome.kind === 'error') {
+          started.output = outcome.output
+          return end('error', { error: outcome.error })
         }
-        source = result.code
+        source = outcome.code
       }
       const own = isSessionLang(lang) ? session.frame(lang) : createRunFrame()
       frame.current = own
-      /** A frame that loaded another page stops the run going, and is let go, so the next run gets a new one. */
-      if (listening.current?.frame !== own) {
-        listening.current?.frame.leftListeners.delete(listening.current.listener)
-        const listener = () => {
-          if (frame.current !== own) return
-          if (currentRun.current) end('left')
-          else removeFrame()
-        }
-        own.leftListeners.add(listener)
-        listening.current = { frame: own, listener }
-      }
-      started.timer = setTimeout(() => end(isSessionLang(lang) ? 'engine_failed' : 'failed'), ENGINE_LOAD_LIMIT)
+      watchFrame(own)
+      armTimeout(started, isSessionLang(lang) ? 'engine_failed' : 'failed', ENGINE_LOAD_LIMIT)
       await own.ready
       if (currentRun.current !== started || frame.current !== own) return
       own.send(runRequest(started.id, lang, source, window.location.origin))
     },
-    [lang, session, end, removeFrame],
+    [lang, session, end, watchFrame, armTimeout],
   )
 
   /** Runs `code`, and resolves once it ends, however it ends. */

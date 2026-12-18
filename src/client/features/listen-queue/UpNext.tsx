@@ -52,7 +52,6 @@ function UpNextBody({ queue, titleId }: { queue: ReturnType<typeof useListenQueu
     void store.order(order)
     const title = moving.title
     const place = to + 1
-    const count = items.length
     setMoved(t`${title} moved to ${place} of ${count}`)
     const atEdge = by === -1 ? to === 0 : to === items.length - 1
     const same = by === -1 ? 'up' : 'down'
@@ -123,40 +122,52 @@ function UpNextBody({ queue, titleId }: { queue: ReturnType<typeof useListenQueu
           </button>
         )}
       </div>
-      {confirming && (
-        <fieldset
-          onKeyDown={(event) => {
-            /** Escape cancels the question, not the whole sheet around it. */
-            if (event.key !== 'Escape') return
-            event.preventDefault()
-            event.stopPropagation()
-            cancelClear()
-          }}
-          className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface p-3"
-        >
-          <legend className="float-left mr-1 text-[14.5px] text-body">
-            <Trans>Clear all {count} from your queue?</Trans>
-          </legend>
-          <button
-            type="button"
-            onClick={clear}
-            data-testid="up-next-clear-confirm"
-            className={cn(textButton, 'border-red-300 text-red-700 dark:border-red-800 dark:text-red-300')}
-          >
-            <Trans>Clear queue</Trans>
-          </button>
-          {/** biome-ignore lint/a11y/noAutofocus: the confirmation replaces the Clear button that had focus */}
-          <button type="button" autoFocus onClick={cancelClear} className={textButton}>
-            <Trans>Cancel</Trans>
-          </button>
-        </fieldset>
-      )}
+      {confirming && <ClearConfirmation count={count} onConfirm={clear} onCancel={cancelClear} />}
       <AutoplaySwitch />
       <QueueList queue={queue} listRef={list} onMove={move} onPlay={playNow} onRemove={remove} />
       <p role="status" className="sr-only">
         {moved}
       </p>
     </>
+  )
+}
+
+function ClearConfirmation({
+  count,
+  onConfirm,
+  onCancel,
+}: {
+  count: number
+  onConfirm: () => void
+  onCancel: () => void
+}) {
+  return (
+    <fieldset
+      onKeyDown={(event) => {
+        /** Escape cancels the question, not the whole sheet around it. */
+        if (event.key !== 'Escape') return
+        event.preventDefault()
+        event.stopPropagation()
+        onCancel()
+      }}
+      className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface p-3"
+    >
+      <legend className="float-left mr-1 text-[14.5px] text-body">
+        <Trans>Clear all {count} from your queue?</Trans>
+      </legend>
+      <button
+        type="button"
+        onClick={onConfirm}
+        data-testid="up-next-clear-confirm"
+        className={cn(textButton, 'border-red-300 text-red-700 dark:border-red-800 dark:text-red-300')}
+      >
+        <Trans>Clear queue</Trans>
+      </button>
+      {/** biome-ignore lint/a11y/noAutofocus: the confirmation replaces the Clear button that had focus */}
+      <button type="button" autoFocus onClick={onCancel} className={textButton}>
+        <Trans>Cancel</Trans>
+      </button>
+    </fieldset>
   )
 }
 
@@ -197,6 +208,79 @@ function AutoplaySwitch() {
   )
 }
 
+function QueueRow({
+  item,
+  first,
+  last,
+  onMove,
+  onPlay,
+  onRemove,
+}: {
+  item: QueueItem
+  first: boolean
+  last: boolean
+  onMove: (book: string, by: -1 | 1) => void
+  onPlay: (item: QueueItem) => void
+  onRemove: (item: QueueItem) => void
+}) {
+  const { t } = useLingui()
+  const { title } = item
+  return (
+    <li
+      className="flex items-center gap-1 rounded-2xl border border-line bg-surface py-1.5 pr-1 pl-1.5"
+      data-testid="up-next-item"
+      data-key={item.book}
+    >
+      <button
+        type="button"
+        onClick={() => onPlay(item)}
+        aria-label={t`Play ${title} now`}
+        title={t`Play now`}
+        data-testid="up-next-play"
+        className={iconButton}
+      >
+        <Play className="size-4" aria-hidden />
+      </button>
+      <div className="min-w-0 flex-1 px-1 py-1">
+        <span className="block truncate text-[14.5px] font-semibold text-ink">{item.title}</span>
+        {item.author && <span className="block truncate text-[13px] text-muted">{item.author}</span>}
+      </div>
+      <button
+        type="button"
+        onClick={() => onMove(item.book, -1)}
+        disabled={first}
+        aria-label={t`Move up ${title}`}
+        title={t`Move up`}
+        data-testid="up-next-up"
+        className={iconButton}
+      >
+        <ArrowUp className="size-4" aria-hidden />
+      </button>
+      <button
+        type="button"
+        onClick={() => onMove(item.book, 1)}
+        disabled={last}
+        aria-label={t`Move down ${title}`}
+        title={t`Move down`}
+        data-testid="up-next-down"
+        className={iconButton}
+      >
+        <ArrowDown className="size-4" aria-hidden />
+      </button>
+      <button
+        type="button"
+        onClick={() => onRemove(item)}
+        aria-label={t`Remove ${title}`}
+        title={t`Remove`}
+        data-testid="up-next-remove"
+        className={iconButton}
+      >
+        <X className="size-4" aria-hidden />
+      </button>
+    </li>
+  )
+}
+
 function QueueList({
   queue,
   listRef,
@@ -210,7 +294,6 @@ function QueueList({
   onPlay: (item: QueueItem) => void
   onRemove: (item: QueueItem) => void
 }) {
-  const { t } = useLingui()
   const { state, items, store } = queue
   if (state === 'loading' && items.length === 0)
     return (
@@ -237,64 +320,17 @@ function QueueList({
     )
   return (
     <ol ref={listRef} className="mt-3 space-y-2">
-      {items.map((item, i) => {
-        const { title } = item
-        return (
-          <li
-            key={item.book}
-            className="flex items-center gap-1 rounded-2xl border border-line bg-surface py-1.5 pr-1 pl-1.5"
-            data-testid="up-next-item"
-            data-key={item.book}
-          >
-            <button
-              type="button"
-              onClick={() => onPlay(item)}
-              aria-label={t`Play ${title} now`}
-              title={t`Play now`}
-              data-testid="up-next-play"
-              className={iconButton}
-            >
-              <Play className="size-4" aria-hidden />
-            </button>
-            <div className="min-w-0 flex-1 px-1 py-1">
-              <span className="block truncate text-[14.5px] font-semibold text-ink">{item.title}</span>
-              {item.author && <span className="block truncate text-[13px] text-muted">{item.author}</span>}
-            </div>
-            <button
-              type="button"
-              onClick={() => onMove(item.book, -1)}
-              disabled={i === 0}
-              aria-label={t`Move up ${title}`}
-              title={t`Move up`}
-              data-testid="up-next-up"
-              className={iconButton}
-            >
-              <ArrowUp className="size-4" aria-hidden />
-            </button>
-            <button
-              type="button"
-              onClick={() => onMove(item.book, 1)}
-              disabled={i === items.length - 1}
-              aria-label={t`Move down ${title}`}
-              title={t`Move down`}
-              data-testid="up-next-down"
-              className={iconButton}
-            >
-              <ArrowDown className="size-4" aria-hidden />
-            </button>
-            <button
-              type="button"
-              onClick={() => onRemove(item)}
-              aria-label={t`Remove ${title}`}
-              title={t`Remove`}
-              data-testid="up-next-remove"
-              className={iconButton}
-            >
-              <X className="size-4" aria-hidden />
-            </button>
-          </li>
-        )
-      })}
+      {items.map((item, i) => (
+        <QueueRow
+          key={item.book}
+          item={item}
+          first={i === 0}
+          last={i === items.length - 1}
+          onMove={onMove}
+          onPlay={onPlay}
+          onRemove={onRemove}
+        />
+      ))}
     </ol>
   )
 }

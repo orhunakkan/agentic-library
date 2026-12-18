@@ -29,7 +29,7 @@ import {
 } from './cursor'
 import { isMemorySpeechKey } from './memory-speech'
 import type { DownloadNotice } from './messages'
-import { createFolioDownloads, type LocalState, NO_LOCAL } from './piper/folio-downloads'
+import { createFolioDownloads, type DownloadFinished, type LocalState, NO_LOCAL } from './piper/folio-downloads'
 import type { VoiceStore } from './piper/voice-store'
 import {
   finishPosition,
@@ -203,6 +203,68 @@ const cloudVoicesOf = (answer: SpeechVoicesState, lang: string): CloudVoices => 
   }
 }
 
+const engineOf = (voice: VoiceLike | null): ReadAloudState['engine'] => {
+  if (isCloudVoice(voice)) return 'cloud'
+  if (isLocalVoice(voice)) return 'local'
+  return 'device'
+}
+
+const chapterSummary = (chapter: SpeechChapter): NonNullable<ReadAloudState['chapter']> => ({
+  index: chapter.index,
+  slug: chapter.slug,
+  title: chapter.title,
+  number: chapter.number,
+  chapterCount: chapter.chapterCount,
+})
+
+const progressFor = (
+  chapter: SpeechChapter,
+  plan: Plan,
+  cursor: Cursor,
+  intro: boolean,
+  rate: number,
+  engine: ReadAloudState['engine'],
+): Pick<ReadAloudState, 'page' | 'utterance' | 'fraction' | 'minutesLeft'> => {
+  const page = chapter.pages[cursor.pageIndex]
+  const utterance = intro ? null : utteranceAt(plan, cursor)
+  return {
+    page: page ? { index: cursor.pageIndex, href: page.href, label: page.label, position: page.position } : null,
+    utterance:
+      utterance && page
+        ? { start: utterance.start, end: utterance.end, text: page.text.slice(utterance.start, utterance.end) }
+        : null,
+    fraction: fraction(plan, cursor),
+    minutesLeft: minutesLeft(plan, cursor, playedSpeed(rate, engine)),
+  }
+}
+
+const startTarget = (
+  pages: SpeechChapter['pages'],
+  chapter: number,
+  position: PagePosition | null,
+  saved: SavedPosition | null,
+  at: StartAt,
+): { at: 'start' | { pageIndex: number; offset: number }; play: boolean; noIntro: boolean } => {
+  const pageIndex = position ? pages.findIndex((p) => samePosition(p.position, position)) : -1
+  const page = pages[pageIndex]
+  const savedHere =
+    saved !== null && saved.chapter === chapter && page !== undefined && samePosition(saved.position, page.position)
+  const resume = savedHere ? saved.offset : 0
+  const offset = at.kind === 'offset' ? at.offset : resume
+  return {
+    at: page ? { pageIndex, offset } : 'start',
+    play: true,
+    noIntro: at.kind === 'offset',
+  }
+}
+
+const downloadNoticeOf = ({ outcome, bytes }: DownloadFinished): DownloadNotice | null => {
+  if (outcome === 'ok') return { kind: 'ready' }
+  if (outcome === 'failed') return { kind: 'failed' }
+  if (outcome === 'no_room') return { kind: 'no_room', bytes }
+  return null
+}
+
 /**
  * A list of voices for one book at a time, asked for once and shared. An answer that isn't `ready` is forgotten, so the
  * next call asks again; a load that throws answers `failed`.
@@ -251,17 +313,9 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
   const emit = (patch: Partial<ReadAloudState> = {}) => {
     state = { ...state, ...patch }
     if (current && cursor) {
-      const page = current.data.chapter.pages[cursor.pageIndex]
-      const utterance = intro ? null : utteranceAt(current.plan, cursor)
       state = {
         ...state,
-        page: page ? { index: cursor.pageIndex, href: page.href, label: page.label, position: page.position } : null,
-        utterance:
-          utterance && page
-            ? { start: utterance.start, end: utterance.end, text: page.text.slice(utterance.start, utterance.end) }
-            : null,
-        fraction: fraction(current.plan, cursor),
-        minutesLeft: minutesLeft(current.plan, cursor, playedSpeed(state.rate, state.engine)),
+        ...progressFor(current.data.chapter, current.plan, cursor, intro, state.rate, state.engine),
       }
     }
     publish()
@@ -306,11 +360,6 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
   const speaker = () => speakerFor(state.voice)
   const stopSpeaking = () => {
     for (const s of speakers) s.stop()
-  }
-  const engineOf = (voice: VoiceLike | null): ReadAloudState['engine'] => {
-    if (isCloudVoice(voice)) return 'cloud'
-    if (isLocalVoice(voice)) return 'local'
-    return 'device'
   }
 
   const localFor = (lang: string): LocalState => folio?.local(lang) ?? NO_LOCAL
@@ -531,13 +580,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     intro = !to.noIntro && !isMemorySpeechKey(slug ?? '') && sameCursor(cursor, start)
     emit({
       book,
-      chapter: {
-        index: chapter.index,
-        slug: chapter.slug,
-        title: chapter.title,
-        number: chapter.number,
-        chapterCount: chapter.chapterCount,
-      },
+      chapter: chapterSummary(chapter),
     })
     if (to.play) speakNow()
     else {
@@ -596,19 +639,63 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     if (mine === session) state = { ...state, keyVoices: keyVoiceLikes(answer, lang) }
   }
 
-  const showKeyVoicesLater = (mine: number, answer: Promise<KeyVoicesState>, lang: string) => {
-    void answer.then((a) => {
-      showKeyVoices(mine, a, lang)
-      if (mine === session) emit()
+  /** Shows a voice list once it arrives, if the reader is still in the same session. */
+  const showVoicesLater = <T>(mine: number, answer: Promise<T>, apply: (loaded: T) => void) => {
+    void answer.then((loaded) => {
+      if (mine !== session) return
+      apply(loaded)
+      emit()
     })
   }
 
-  /** Shows the cloud voices once the list comes, if the reader is still in the same session. */
-  const showCloudVoicesLater = (mine: number, answer: Promise<SpeechVoicesState>, lang: string) => {
-    void answer.then((a) => {
-      showCloudVoices(mine, a, lang)
-      if (mine === session) emit()
+  const resolveStartVoice = async (
+    mine: number,
+    book: string,
+    language: string,
+    voices: VoiceLike[],
+    downloaded: FolioVoice[],
+    cloud: Promise<SpeechVoicesState>,
+    keys: Promise<KeyVoicesState>,
+  ): Promise<boolean> => {
+    const resolved = resolveVoice({
+      voices,
+      downloaded: deps.localSpeaker ? downloaded : [],
+      lang: language,
+      privateBook: isPrivateBookSlug(book),
+      locale: deps.locale,
+      storage: deps.storage,
     })
+    if (voices.length > 0 && resolved.device.length === 0 && resolved.folio.length === 0) {
+      close({ kind: 'no-voice', language })
+      return false
+    }
+    const { cloudChoice } = resolved
+    let voice = resolved.voice
+    if (cloudChoice && deps.cloudSpeaker && cloudChoice.startsWith(CLOUD_VOICE_PREFIX)) {
+      const answer = await cloud
+      if (mine !== session) return false
+      showCloudVoices(mine, answer, language)
+      showVoicesLater(mine, keys, (loaded) => showKeyVoices(mine, loaded, language))
+      const list = state.cloudVoices
+      voice = (Array.isArray(list) ? list.find((v) => v.voiceURI === cloudChoice) : undefined) ?? voice
+    } else if (cloudChoice && deps.cloudSpeaker) {
+      const answer = await keys
+      if (mine !== session) return false
+      showKeyVoices(mine, answer, language)
+      showVoicesLater(mine, cloud, (loaded) => showCloudVoices(mine, loaded, language))
+      voice = state.keyVoices.find((v) => v.voiceURI === cloudChoice) ?? voice
+    } else {
+      showVoicesLater(mine, cloud, (loaded) => showCloudVoices(mine, loaded, language))
+      showVoicesLater(mine, keys, (loaded) => showKeyVoices(mine, loaded, language))
+    }
+    state = {
+      ...state,
+      voices: resolved.device,
+      voice,
+      engine: engineOf(voice),
+      local: localFor(language),
+    }
+    return true
   }
 
   const start = (book: string, at: StartAt) => {
@@ -655,59 +742,10 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
         close(fetched.reason === 'not-found' ? { kind: 'unavailable' } : { kind: 'load-failed' })
         return
       }
-      const language = fetched.data.book.language
-      const privateBook = isPrivateBookSlug(book)
-      const resolved = resolveVoice({
-        voices,
-        downloaded: deps.localSpeaker ? downloaded : [],
-        lang: language,
-        privateBook,
-        locale: deps.locale,
-        storage: deps.storage,
-      })
-      if (voices.length > 0 && resolved.device.length === 0 && resolved.folio.length === 0) {
-        close({ kind: 'no-voice', language })
-        return
-      }
-      const { cloudChoice } = resolved
-      let voice = resolved.voice
-      if (cloudChoice && deps.cloudSpeaker && cloudChoice.startsWith(CLOUD_VOICE_PREFIX)) {
-        const answer = await cloud
-        if (mine !== session) return
-        showCloudVoices(mine, answer, language)
-        showKeyVoicesLater(mine, keys, language)
-        const list = state.cloudVoices
-        voice = (Array.isArray(list) ? list.find((v) => v.voiceURI === cloudChoice) : undefined) ?? voice
-      } else if (cloudChoice && deps.cloudSpeaker) {
-        const answer = await keys
-        if (mine !== session) return
-        showKeyVoices(mine, answer, language)
-        showCloudVoicesLater(mine, cloud, language)
-        voice = state.keyVoices.find((v) => v.voiceURI === cloudChoice) ?? voice
-      } else {
-        showCloudVoicesLater(mine, cloud, language)
-        showKeyVoicesLater(mine, keys, language)
-      }
-      state = {
-        ...state,
-        voices: resolved.device,
-        voice,
-        engine: engineOf(voice),
-        local: localFor(language),
-      }
+      const ready = await resolveStartVoice(mine, book, fetched.data.book.language, voices, downloaded, cloud, keys)
+      if (!ready || mine !== session) return
       if (downloaded.length > 0) void deps.voiceStore?.ensureEngine().catch(() => {})
-      const pages = fetched.data.chapter.pages
-      const pageIndex = position ? pages.findIndex((p) => samePosition(p.position, position)) : -1
-      const page = pages[pageIndex]
-      const savedHere =
-        saved !== null && saved.chapter === chapter && page !== undefined && samePosition(saved.position, page.position)
-      const resume = savedHere ? saved.offset : 0
-      const offset = at.kind === 'offset' ? at.offset : resume
-      await goToChapter(chapter, {
-        at: page ? { pageIndex, offset } : 'start',
-        play: true,
-        noIntro: at.kind === 'offset',
-      })
+      await goToChapter(chapter, startTarget(fetched.data.chapter.pages, chapter, position, saved, at))
     })()
   }
 
@@ -727,26 +765,99 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     }
   }
 
+  const toggle = () => {
+    if (!slug || state.status === 'loading') return
+    if (state.status === 'playing') {
+      pause()
+      return
+    }
+    if (state.problem?.kind === 'load-failed') {
+      retryAction?.()
+      return
+    }
+    if (state.status === 'ended') {
+      void goToChapter(0, { at: 'start', play: true })
+      return
+    }
+    failures = 0
+    speaker().prime()
+    speakNow()
+  }
+
+  const setVoice = (voiceURI: string) => {
+    const cloud = Array.isArray(state.cloudVoices) ? state.cloudVoices : []
+    const local = state.local.voices.filter((v) => v.state === 'ready').map((v) => v.voice)
+    const voice = [...local, ...state.voices, ...cloud, ...state.keyVoices].find((v) => v.voiceURI === voiceURI)
+    const key = choiceKey()
+    if (!voice || !key) return
+    rememberVoice(deps.storage, key, voiceURI)
+    speakerFor(voice).prime()
+    state = { ...state, voice, engine: engineOf(voice) }
+    const kind = state.problem?.kind
+    if (kind === 'cloud' || kind === 'local' || kind === 'blocked') state = { ...state, problem: null }
+    restartIfPlaying()
+  }
+
+  const downloadLocal = (id: string) => {
+    const language = state.book?.language
+    if (!folio || !language) return
+    void folio.download(id, language).then((finished) => {
+      if (!finished) return
+      const { voice, outcome } = finished
+      const like = folioVoiceLike(voice)
+      const lang = state.book?.language
+      if (outcome === 'ok') {
+        const base = primarySubtag(lang ?? voice.lang)
+        rememberVoice(deps.storage, voiceChoiceKey(base, false), like.voiceURI)
+        rememberVoice(deps.storage, voiceChoiceKey(base, true), like.voiceURI)
+      }
+      const local = lang ? localFor(lang) : null
+      if (local?.voices.some((v) => v.id === voice.id)) {
+        const patch: Partial<ReadAloudState> = { local }
+        if (outcome === 'ok' && deps.localSpeaker) {
+          patch.voice = like
+          patch.engine = 'local'
+        }
+        if (outcome === 'ok' && state.problem?.kind === 'local') patch.problem = null
+        emit(patch)
+      }
+      const notice = downloadNoticeOf(finished)
+      if (notice) deps.onNotice?.(notice)
+    })
+  }
+
+  const removeLocal = () => {
+    const language = state.book?.language
+    if (!folio || !language) return
+    const mine = session
+    void folio.remove(language).then((voices) => {
+      const key = choiceKey()
+      const base = primarySubtag(language)
+      for (const v of voices) {
+        const uri = folioVoiceLike(v).voiceURI
+        if (key) forgetVoice(deps.storage, key, uri)
+        forgetVoice(deps.storage, voiceChoiceKey(base, false), uri)
+        forgetVoice(deps.storage, voiceChoiceKey(base, true), uri)
+      }
+      if (mine !== session) return
+      const wasLocal = isLocalVoice(state.voice)
+      state = { ...state, local: localFor(language) }
+      if (wasLocal) {
+        const voice = pickVoice(state.voices, undefined)
+        state = {
+          ...state,
+          voice,
+          engine: 'device',
+          problem: state.problem?.kind === 'local' ? null : state.problem,
+        }
+        restartIfPlaying()
+      } else emit()
+    })
+  }
+
   return {
     start,
-    toggle: () => {
-      if (!slug || state.status === 'loading') return
-      if (state.status === 'playing') {
-        pause()
-        return
-      }
-      if (state.problem?.kind === 'load-failed') {
-        retryAction?.()
-        return
-      }
-      if (state.status === 'ended') {
-        void goToChapter(0, { at: 'start', play: true })
-        return
-      }
-      failures = 0
-      speaker().prime()
-      speakNow()
-    },
+    toggle,
     pause: () => {
       if (state.status === 'playing') pause()
     },
@@ -791,19 +902,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
       state = { ...state, rate }
       restartIfPlaying()
     },
-    setVoice: (voiceURI) => {
-      const cloud = Array.isArray(state.cloudVoices) ? state.cloudVoices : []
-      const local = state.local.voices.filter((v) => v.state === 'ready').map((v) => v.voice)
-      const voice = [...local, ...state.voices, ...cloud, ...state.keyVoices].find((v) => v.voiceURI === voiceURI)
-      const key = choiceKey()
-      if (!voice || !key) return
-      rememberVoice(deps.storage, key, voiceURI)
-      speakerFor(voice).prime()
-      state = { ...state, voice, engine: engineOf(voice) }
-      const kind = state.problem?.kind
-      if (kind === 'cloud' || kind === 'local' || kind === 'blocked') state = { ...state, problem: null }
-      restartIfPlaying()
-    },
+    setVoice,
     useDeviceVoice: () => {
       const voice = pickVoice(state.voices, undefined)
       state = { ...state, voice, engine: 'device', problem: null }
@@ -817,65 +916,11 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
       if (!book || !language || (state.cloudVoices !== 'failed' && state.cloudVoices !== 'permission')) return
       const mine = session
       emit({ cloudVoices: 'loading' })
-      showCloudVoicesLater(mine, cloudVoicesFor(book), language)
+      showVoicesLater(mine, cloudVoicesFor(book), (loaded) => showCloudVoices(mine, loaded, language))
     },
-    downloadLocal: (id) => {
-      const language = state.book?.language
-      if (!folio || !language) return
-      void folio.download(id, language).then((finished) => {
-        if (!finished) return
-        const { voice, outcome, bytes } = finished
-        const like = folioVoiceLike(voice)
-        const lang = state.book?.language
-        if (outcome === 'ok') {
-          const base = primarySubtag(lang ?? voice.lang)
-          rememberVoice(deps.storage, voiceChoiceKey(base, false), like.voiceURI)
-          rememberVoice(deps.storage, voiceChoiceKey(base, true), like.voiceURI)
-        }
-        const local = lang ? localFor(lang) : null
-        if (local?.voices.some((v) => v.id === voice.id)) {
-          const patch: Partial<ReadAloudState> = { local }
-          if (outcome === 'ok' && deps.localSpeaker) {
-            patch.voice = like
-            patch.engine = 'local'
-          }
-          if (outcome === 'ok' && state.problem?.kind === 'local') patch.problem = null
-          emit(patch)
-        }
-        if (outcome === 'ok') deps.onNotice?.({ kind: 'ready' })
-        else if (outcome === 'failed') deps.onNotice?.({ kind: 'failed' })
-        else if (outcome === 'no_room') deps.onNotice?.({ kind: 'no_room', bytes })
-      })
-    },
+    downloadLocal,
     cancelDownload: () => folio?.cancel(),
-    removeLocal: () => {
-      const language = state.book?.language
-      if (!folio || !language) return
-      const mine = session
-      void folio.remove(language).then((voices) => {
-        const key = choiceKey()
-        const base = primarySubtag(language)
-        for (const v of voices) {
-          const uri = folioVoiceLike(v).voiceURI
-          if (key) forgetVoice(deps.storage, key, uri)
-          forgetVoice(deps.storage, voiceChoiceKey(base, false), uri)
-          forgetVoice(deps.storage, voiceChoiceKey(base, true), uri)
-        }
-        if (mine !== session) return
-        const wasLocal = isLocalVoice(state.voice)
-        state = { ...state, local: localFor(language) }
-        if (wasLocal) {
-          const voice = pickVoice(state.voices, undefined)
-          state = {
-            ...state,
-            voice,
-            engine: 'device',
-            problem: state.problem?.kind === 'local' ? null : state.problem,
-          }
-          restartIfPlaying()
-        } else emit()
-      })
-    },
+    removeLocal,
     dismissOffer: () => folio?.dismissOffer(),
     noteSlow: () => folio?.noteSlow(),
     setFollowing: (following) => {

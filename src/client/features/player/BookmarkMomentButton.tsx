@@ -29,30 +29,19 @@ export function BookmarkMomentButton({
     }
     if (moment) bookmarks.add(moment)
   }
-  if (variant === 'dock') {
-    return (
-      <button
-        type="button"
-        onClick={press}
-        aria-label={t`Bookmark this moment`}
-        title={t`Bookmark this moment`}
-        className={cn(dockButton, className)}
-        data-testid="player-bookmark-moment"
-      >
-        <BookmarkPlus className="size-5" aria-hidden />
-      </button>
-    )
-  }
+  const label = t`Bookmark this moment`
+  const dock = variant === 'dock'
   return (
     <button
       type="button"
       onClick={press}
-      aria-label={t`Bookmark this moment`}
-      className={cn(pill, className)}
+      aria-label={label}
+      title={dock ? label : undefined}
+      className={cn(dock ? dockButton : pill, className)}
       data-testid="player-bookmark-moment"
     >
-      <BookmarkPlus className="size-4" aria-hidden />
-      {t`Bookmark`}
+      <BookmarkPlus className={dock ? 'size-5' : 'size-4'} aria-hidden />
+      {!dock && t`Bookmark`}
     </button>
   )
 }

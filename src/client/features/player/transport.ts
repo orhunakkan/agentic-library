@@ -93,6 +93,36 @@ export const IDLE_TRANSPORT: TransportState = {
   hasNext: false,
 }
 
+function createFader(audio: Pick<MediaLike, 'volume' | 'pause'>, timers: Timers, now: () => number) {
+  let fade: { timer: unknown; volume: number } | null = null
+
+  const stop = () => {
+    if (!fade) return
+    timers.clearTimeout(fade.timer)
+    audio.volume = fade.volume
+    fade = null
+  }
+
+  const start = () => {
+    stop()
+    const volume = audio.volume
+    const startedAt = now()
+    const step = () => {
+      const fadeProgress = (now() - startedAt) / FADE_MS
+      if (fadeProgress >= 1) {
+        audio.pause()
+        stop()
+        return
+      }
+      audio.volume = volume * (1 - fadeProgress)
+      if (fade) fade.timer = timers.setTimeout(step, FADE_STEP_MS)
+    }
+    fade = { volume, timer: timers.setTimeout(step, FADE_STEP_MS) }
+  }
+
+  return { start, stop }
+}
+
 export function createTransport(deps: TransportDeps): Transport {
   const { audio, storage } = deps
   const sourceOf = deps.sourceOf ?? ((url: string) => url)
@@ -104,7 +134,7 @@ export function createTransport(deps: TransportDeps): Transport {
   }
   let lastSaved = 0
   let ended: string | null = null
-  let fade: { timer: unknown; volume: number } | null = null
+  const fader = createFader(audio, timers, now)
   let disposed = false
 
   const state = (): TransportState => {
@@ -140,33 +170,9 @@ export function createTransport(deps: TransportDeps): Transport {
     deps.queue({ book: book.slug, kind: 'episode', episode: episode.id, positionMs: null, at })
   }
 
-  const stopFade = () => {
-    if (!fade) return
-    timers.clearTimeout(fade.timer)
-    audio.volume = fade.volume
-    fade = null
-  }
-
-  const fadeOut = () => {
-    stopFade()
-    const volume = audio.volume
-    const startedAt = now()
-    const step = () => {
-      const fadeProgress = (now() - startedAt) / FADE_MS
-      if (fadeProgress >= 1) {
-        audio.pause()
-        stopFade()
-        return
-      }
-      audio.volume = volume * (1 - fadeProgress)
-      if (fade) fade.timer = timers.setTimeout(step, FADE_STEP_MS)
-    }
-    fade = { volume, timer: timers.setTimeout(step, FADE_STEP_MS) }
-  }
-
   const load = (book: PlayerBook, episodes: PlayerEpisode[], episode: PlayerEpisode, autoplay = true, at?: number) => {
     deps.arbiter.beforeAudiobook()
-    stopFade()
+    fader.stop()
     const resume = resumeAt(episode, readEpisode(storage, book.slug, episode.id, legacyUrl(book, episode)).ms, at) ?? 0
     const previous = transportState.current
     const source = sourceOf(episode.audioUrl)
@@ -191,7 +197,7 @@ export function createTransport(deps: TransportDeps): Transport {
 
   const toggle = () => {
     if (!transportState.current) return
-    stopFade()
+    fader.stop()
     if (audio.paused) void audio.play().catch(() => {})
     else audio.pause()
   }
@@ -223,37 +229,54 @@ export function createTransport(deps: TransportDeps): Transport {
     step('next', !stop)
   }
 
-  const listen = (type: Parameters<MediaLike['addEventListener']>[0], listener: () => void) =>
-    audio.addEventListener(type, () => {
-      if (!disposed) listener()
-    })
-  listen('play', () => {
-    set({ playing: true })
-    deps.arbiter.playing('audiobook', true)
-  })
-  listen('pause', () => {
-    saveHere()
-    set({ playing: false })
-    deps.arbiter.playing('audiobook', false)
-  })
-  listen('timeupdate', () => {
-    const { book, current } = transportState
-    if (!current) return
-    const elementMs = audio.currentTime * 1000
-    const ms = timeInEpisode(elementMs, current)
-    set({ positionMs: ms })
-    if (book && !finished() && Math.abs(ms - lastSaved) > SAVE_EVERY_MS) {
-      lastSaved = ms
-      save(book, current, ms)
+  const close = () => {
+    fader.stop()
+    const wasLoaded = transportState.current !== null
+    if (wasLoaded) {
+      saveHere()
+      audio.pause()
+      audio.removeAttribute('src')
+      audio.load()
     }
-    if (endsInsideFile(transportState.episodes, current) && reachedEnd(elementMs, current)) episodeEnded()
-  })
-  listen('loadedmetadata', () => {
-    const ms = audio.duration * 1000
-    if (transportState.current && isWindowed(transportState.episodes, transportState.current)) return
-    if (Number.isFinite(ms) && ms > 0) set({ durationMs: ms })
-  })
-  listen('ended', episodeEnded)
+    set({ book: null, episodes: [], current: null, playing: false, positionMs: 0 })
+    if (wasLoaded) deps.arbiter.closed()
+  }
+
+  const bindAudioEvents = () => {
+    const listen = (type: Parameters<MediaLike['addEventListener']>[0], listener: () => void) =>
+      audio.addEventListener(type, () => {
+        if (!disposed) listener()
+      })
+    listen('play', () => {
+      set({ playing: true })
+      deps.arbiter.playing('audiobook', true)
+    })
+    listen('pause', () => {
+      saveHere()
+      set({ playing: false })
+      deps.arbiter.playing('audiobook', false)
+    })
+    listen('timeupdate', () => {
+      const { book, current } = transportState
+      if (!current) return
+      const elementMs = audio.currentTime * 1000
+      const ms = timeInEpisode(elementMs, current)
+      set({ positionMs: ms })
+      if (book && !finished() && Math.abs(ms - lastSaved) > SAVE_EVERY_MS) {
+        lastSaved = ms
+        save(book, current, ms)
+      }
+      if (endsInsideFile(transportState.episodes, current) && reachedEnd(elementMs, current)) episodeEnded()
+    })
+    listen('loadedmetadata', () => {
+      const ms = audio.duration * 1000
+      if (transportState.current && isWindowed(transportState.episodes, transportState.current)) return
+      if (Number.isFinite(ms) && ms > 0) set({ durationMs: ms })
+    })
+    listen('ended', episodeEnded)
+  }
+
+  bindAudioEvents()
 
   return {
     play: (book, episodes, episodeId) => {
@@ -265,7 +288,7 @@ export function createTransport(deps: TransportDeps): Transport {
       const episode = episodes.find((e) => e.id === episodeId)
       if (!episode) return
       if (!isCurrentEpisode(book, episodeId)) return load(book, episodes, episode, true, ms)
-      stopFade()
+      fader.stop()
       seek(ms)
       void audio.play().catch(() => {})
     },
@@ -287,24 +310,13 @@ export function createTransport(deps: TransportDeps): Transport {
       writeSpeed(storage, speed)
       set({ speed })
     },
-    fadeOut,
-    close: () => {
-      stopFade()
-      const wasLoaded = transportState.current !== null
-      if (wasLoaded) {
-        saveHere()
-        audio.pause()
-        audio.removeAttribute('src')
-        audio.load()
-      }
-      set({ book: null, episodes: [], current: null, playing: false, positionMs: 0 })
-      if (wasLoaded) deps.arbiter.closed()
-    },
+    fadeOut: fader.start,
+    close,
     loaded: () => transportState.current !== null,
     state,
     dispose: () => {
       disposed = true
-      stopFade()
+      fader.stop()
     },
   }
 }

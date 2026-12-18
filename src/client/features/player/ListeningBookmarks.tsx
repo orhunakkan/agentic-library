@@ -163,11 +163,84 @@ function BookmarksBody({
 const iconButton =
   'grid size-11 shrink-0 place-items-center rounded-full text-muted transition hover:bg-panel hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent'
 
+function bookmarkSubtitle(item: AudioBookmarkItem): string | null {
+  if (item.kind === 'voice') return item.opening ? `${item.opening}…` : null
+  return item.episode?.title ?? null
+}
+
+function BookmarkSummary({
+  item,
+  label,
+  onPlay,
+}: {
+  item: AudioBookmarkItem
+  label: string | null
+  onPlay: () => void
+}) {
+  const { t } = useLingui()
+  if (!label) {
+    return (
+      <div className="min-w-0 flex-1 px-2 py-1">
+        <span className="block line-clamp-2 text-[14px] leading-snug text-body">
+          {item.kind === 'voice' ? `${item.opening}…` : t`Episode removed`}
+        </span>
+        <p className="mt-1 text-[13px] text-muted" data-testid="player-bookmark-missing" data-key={item.key}>
+          {t`This part of the book changed, so the bookmark can’t play it.`}
+        </p>
+      </div>
+    )
+  }
+  const subtitle = bookmarkSubtitle(item)
+  return (
+    <button
+      type="button"
+      onClick={onPlay}
+      disabled={item.pending}
+      data-testid="player-bookmark-play"
+      data-key={item.key}
+      className="block min-h-11 min-w-0 flex-1 rounded-xl px-2 py-1 text-left transition hover:bg-panel disabled:opacity-70"
+    >
+      <span className="block text-[13px] font-semibold text-muted tabular">{label}</span>
+      {subtitle !== null && <span className="mt-0.5 line-clamp-2 text-[14px] leading-snug text-body">{subtitle}</span>}
+    </button>
+  )
+}
+
+function BookmarkNote({
+  note,
+  editing,
+  onSave,
+  onCancel,
+}: {
+  note: string | null | undefined
+  editing: boolean
+  onSave: (note: string) => Promise<boolean>
+  onCancel: () => void
+}) {
+  const { t } = useLingui()
+  if (editing) {
+    return (
+      <div className="px-2 pb-1.5">
+        <NoteEditor initial={note ?? ''} look="page" autoFocus onSave={onSave} onCancel={onCancel} />
+      </div>
+    )
+  }
+  if (!note) return null
+  return (
+    <p
+      className="mx-2 mt-0.5 mb-1.5 line-clamp-3 text-[14px] leading-snug whitespace-pre-line text-ink [overflow-wrap:anywhere]"
+      data-testid="player-bookmark-note"
+    >
+      <span className="sr-only">{t`Note:`} </span>
+      {note}
+    </p>
+  )
+}
+
 function Row({ item, api }: { item: AudioBookmarkItem; api: AudioBookmarksApi }) {
   const { t, i18n } = useLingui()
   const player = usePlayer()
   const label = momentLabel(item, i18n)
-  const play = () => player.playBookmark(item)
   const [editing, setEditing] = useState(false)
   const pencil = useRef<HTMLButtonElement>(null)
   const row = useRef<HTMLLIElement>(null)
@@ -179,14 +252,14 @@ function Row({ item, api }: { item: AudioBookmarkItem; api: AudioBookmarksApi })
     if (focusIsFree(row.current)) pencil.current?.focus()
     setEditing(false)
   }
+  const saveNote = async (note: string) => {
+    const sentFrom = closed.current
+    const kept = await api.setNote(item.key, note)
+    if (kept && closed.current === sentFrom) closeEditor()
+    return kept
+  }
   const addLabel = label ? t`Add note, ${label}` : t`Add note`
   const editLabel = label ? t`Edit note, ${label}` : t`Edit note`
-  const second =
-    item.kind === 'voice'
-      ? item.opening && <span className="mt-0.5 line-clamp-2 text-[14px] leading-snug text-body">{item.opening}…</span>
-      : item.episode && (
-          <span className="mt-0.5 line-clamp-2 text-[14px] leading-snug text-body">{item.episode.title}</span>
-        )
   return (
     <li
       ref={row}
@@ -195,28 +268,7 @@ function Row({ item, api }: { item: AudioBookmarkItem; api: AudioBookmarksApi })
       data-key={item.key}
     >
       <div className="flex items-start gap-1">
-        {label ? (
-          <button
-            type="button"
-            onClick={play}
-            disabled={item.pending}
-            data-testid="player-bookmark-play"
-            data-key={item.key}
-            className="block min-h-11 min-w-0 flex-1 rounded-xl px-2 py-1 text-left transition hover:bg-panel disabled:opacity-70"
-          >
-            <span className="block text-[13px] font-semibold text-muted tabular">{label}</span>
-            {second}
-          </button>
-        ) : (
-          <div className="min-w-0 flex-1 px-2 py-1">
-            <span className="block line-clamp-2 text-[14px] leading-snug text-body">
-              {item.kind === 'voice' ? `${item.opening}…` : t`Episode removed`}
-            </span>
-            <p className="mt-1 text-[13px] text-muted" data-testid="player-bookmark-missing" data-key={item.key}>
-              {t`This part of the book changed, so the bookmark can’t play it.`}
-            </p>
-          </div>
-        )}
+        <BookmarkSummary item={item} label={label} onPlay={() => player.playBookmark(item)} />
         <button
           ref={pencil}
           type="button"
@@ -243,32 +295,7 @@ function Row({ item, api }: { item: AudioBookmarkItem; api: AudioBookmarksApi })
           <X className="size-4" aria-hidden />
         </button>
       </div>
-      {editing ? (
-        <div className="px-2 pb-1.5">
-          <NoteEditor
-            initial={item.note ?? ''}
-            look="page"
-            autoFocus
-            onSave={async (note) => {
-              const sentFrom = closed.current
-              const kept = await api.setNote(item.key, note)
-              if (kept && closed.current === sentFrom) closeEditor()
-              return kept
-            }}
-            onCancel={closeEditor}
-          />
-        </div>
-      ) : (
-        item.note && (
-          <p
-            className="mx-2 mt-0.5 mb-1.5 line-clamp-3 text-[14px] leading-snug whitespace-pre-line text-ink [overflow-wrap:anywhere]"
-            data-testid="player-bookmark-note"
-          >
-            <span className="sr-only">{t`Note:`} </span>
-            {item.note}
-          </p>
-        )
-      )}
+      <BookmarkNote note={item.note} editing={editing} onSave={saveNote} onCancel={closeEditor} />
     </li>
   )
 }

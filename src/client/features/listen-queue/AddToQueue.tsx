@@ -42,6 +42,11 @@ export function AddToQueue({ book, compact = false, name }: { book: string; comp
   const label = queued ? t`In queue` : t`Add to queue`
   const Icon = queued ? ListCheck : ListEnd
 
+  function compactLabel() {
+    if (!name) return label
+    return queued ? t`In queue ${name}` : t`Add to queue ${name}`
+  }
+
   return (
     <button
       type="button"
@@ -60,11 +65,7 @@ export function AddToQueue({ book, compact = false, name }: { book: string; comp
       )}
     >
       <Icon className="size-[18px]" aria-hidden />
-      {compact ? (
-        <span className="sr-only">{name ? (queued ? t`In queue ${name}` : t`Add to queue ${name}`) : label}</span>
-      ) : (
-        label
-      )}
+      {compact ? <span className="sr-only">{compactLabel()}</span> : label}
     </button>
   )
 }
