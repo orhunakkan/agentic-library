@@ -7,6 +7,11 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
+#. An account’s name in an email, in the language’s quotation marks.
+#: src/server/mail/messages.ts
+msgid "“{name}”"
+msgstr "“{name}”"
+
 #: src/client/features/notes/DeleteNote.tsx
 msgid "“{name}” will be deleted for good, with everything on its page. This can’t be undone."
 msgstr "“{name}” will be deleted for good, with everything on its page. This can’t be undone."
@@ -475,6 +480,10 @@ msgstr "{count, plural, one {Set {books} book to {status}.} other {Set {books} b
 #: src/client/features/organise/organise-text.ts
 msgid "{count, plural, one {Tagged, but for {shown} highlight that has ten tags already.} other {Tagged, but for {shown} highlights that have ten tags already.}}"
 msgstr "{count, plural, one {Tagged, but for {shown} highlight that has ten tags already.} other {Tagged, but for {shown} highlights that have ten tags already.}}"
+
+#: src/server/mail/messages.ts
+msgid "{count, plural, one {This address already belongs to the Folio account {accounts}. To get back into it, reset its password: {forgot}} other {This address already belongs to the Folio accounts {accounts}. To get back into one, reset its password: {forgot}}}"
+msgstr "{count, plural, one {This address already belongs to the Folio account {accounts}. To get back into it, reset its password: {forgot}} other {This address already belongs to the Folio accounts {accounts}. To get back into one, reset its password: {forgot}}}"
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "{count, plural, one {This file shows # picture from other sites. Showing them lets those sites see your visit.} other {This file shows # pictures from other sites. Showing them lets those sites see your visit.}}"
@@ -1349,6 +1358,14 @@ msgstr "A page changed while it was being read. Try again."
 #: src/client/features/ask-prompts/prompt-messages.ts
 msgid "A passage I select"
 msgstr "A passage I select"
+
+#: src/server/mail/messages.ts
+msgid "A passkey named “{name}” was added to your Folio account “{username}” on {when}. If this wasn’t you, sign in, remove it under Account → Passkeys, and change your password."
+msgstr "A passkey named “{name}” was added to your Folio account “{username}” on {when}. If this wasn’t you, sign in, remove it under Account → Passkeys, and change your password."
+
+#: src/server/mail/messages.ts
+msgid "A passkey was added to your Folio account"
+msgstr "A passkey was added to your Folio account"
 
 #: src/client/features/import/import-problems.ts
 msgid "A picture couldn’t be saved, so the book wasn’t imported. Try again, or tell the owner if it keeps happening."
@@ -3193,6 +3210,10 @@ msgstr "Confirm with {name}"
 msgid "Confirm your email address"
 msgstr "Confirm your email address"
 
+#: src/server/mail/messages.ts
+msgid "Confirm your email address for Folio"
+msgstr "Confirm your email address for Folio"
+
 #: src/client/features/admin/UsersList.tsx
 #: src/routes/account/index.tsx
 msgid "Confirmed"
@@ -5024,6 +5045,10 @@ msgstr "Fine-tuned from Piper’s {baseName} voice (CC0)."
 msgid "Fine-tuned from Piper’s {baseName} voice, trained on <0>{0}</0>, <1/>."
 msgstr "Fine-tuned from Piper’s {baseName} voice, trained on <0>{0}</0>, <1/>."
 
+#: src/server/mail/messages.ts
+msgid "Finish signing up for Folio"
+msgstr "Finish signing up for Folio"
+
 #: src/routes/account/books/index.tsx
 msgid "Finish the import above first, then choose another book."
 msgstr "Finish the import above first, then choose another book."
@@ -5800,6 +5825,14 @@ msgstr "Have Folio tell another service, such as Zapier, Make, n8n or Home Assis
 msgid "Have your own AI model suggest shelves for the books and articles that are on none, and tags for your highlights. Nothing is sent until you press Start, and nothing is put on a shelf or tagged until you accept it."
 msgstr "Have your own AI model suggest shelves for the books and articles that are on none, and tags for your highlights. Nothing is sent until you press Start, and nothing is put on a shelf or tagged until you accept it."
 
+#: src/server/mail/messages.ts
+msgid "Hello {username},"
+msgstr "Hello {username},"
+
+#: src/server/mail/messages.ts
+msgid "Hello,"
+msgstr "Hello,"
+
 #: src/client/features/reader/Contents.tsx
 msgid "Hide contents panel"
 msgstr "Hide contents panel"
@@ -6292,6 +6325,18 @@ msgstr "It sends you back to {returnHost}, which isn’t {clientHost}. Only cont
 #: src/client/features/reader/SettingsPopover.tsx
 msgid "It stays in this browser and is never sent to Folio."
 msgstr "It stays in this browser and is never sent to Folio."
+
+#: src/server/mail/messages.ts
+msgid "It works for 24 hours, and only while you’re signed in to the account that asked. Until then Folio won’t use this address. If you didn’t ask for this, ignore this email."
+msgstr "It works for 24 hours, and only while you’re signed in to the account that asked. Until then Folio won’t use this address. If you didn’t ask for this, ignore this email."
+
+#: src/server/mail/messages.ts
+msgid "It works once, for 24 hours. If you didn’t ask for this, ignore this email: no account is made."
+msgstr "It works once, for 24 hours. If you didn’t ask for this, ignore this email: no account is made."
+
+#: src/server/mail/messages.ts
+msgid "It works once, for 30 minutes. Changing the password signs the account out everywhere. If it wasn’t you, ignore this email: your password stays as it is."
+msgstr "It works once, for 30 minutes. Changing the password signs the account out everywhere. If it wasn’t you, ignore this email: your password stays as it is."
 
 #: src/client/features/book-details/OfferCard.tsx
 msgid "It would add {adds}."
@@ -8172,6 +8217,10 @@ msgstr "Open the note"
 msgid "Open the note to add pages"
 msgstr "Open the note to add pages"
 
+#: src/server/mail/messages.ts
+msgid "Open this link to confirm {email} as the email address of your Folio account:"
+msgstr "Open this link to confirm {email} as the email address of your Folio account:"
+
 #: src/client/features/import/ImportQueue.tsx
 msgid "Open<0> {title}</0>"
 msgstr "Open<0> {title}</0>"
@@ -9463,6 +9512,10 @@ msgstr "Reset {username}’s password?"
 msgid "Reset password"
 msgstr "Reset password"
 
+#: src/server/mail/messages.ts
+msgid "Reset your Folio password"
+msgstr "Reset your Folio password"
+
 #: src/routes/forgot-password.tsx
 msgid "Reset your password"
 msgstr "Reset your password"
@@ -10620,6 +10673,14 @@ msgstr "Software Folio is built on"
 msgid "Some device voices can’t go faster than 2×."
 msgstr "Some device voices can’t go faster than 2×."
 
+#: src/server/mail/messages.ts
+msgid "Someone asked to create a Folio account with this address. To choose a username and password, open this link:"
+msgstr "Someone asked to create a Folio account with this address. To choose a username and password, open this link:"
+
+#: src/server/mail/messages.ts
+msgid "Someone asked to reset the password of the Folio account “{username}”. To choose a new one, open this link:"
+msgstr "Someone asked to reset the password of the Folio account “{username}”. To choose a new one, open this link:"
+
 #: src/client/components/ErrorPage.tsx
 msgid "Something went wrong"
 msgstr "Something went wrong"
@@ -11565,6 +11626,10 @@ msgstr "the e-reader keys you make, with the name you gave each, when it was mad
 msgid "The ebook’s sentences were looked for in the transcript again."
 msgstr "The ebook’s sentences were looked for in the transcript again."
 
+#: src/server/mail/messages.ts
+msgid "The email address of the Folio account “{username}” was changed from this address to {masked} on {when}. Folio won’t send mail here any more. If it wasn’t you, tell the site’s owner."
+msgstr "The email address of the Folio account “{username}” was changed from this address to {masked} on {when}. Folio won’t send mail here any more. If it wasn’t you, tell the site’s owner."
+
 #: src/client/features/account/account-messages.ts
 msgid "The email couldn’t be sent. Try again in a few minutes."
 msgstr "The email couldn’t be sent. Try again in a few minutes."
@@ -11761,6 +11826,10 @@ msgstr "The old secret stops working at once, so give the new one to the service
 #: src/client/features/ask-prompts/prompt-messages.ts
 msgid "The pages I’ve read"
 msgstr "The pages I’ve read"
+
+#: src/server/mail/messages.ts
+msgid "The password of the Folio account “{username}” was reset on {when}, from a link sent to this address. If it wasn’t you, tell the site’s owner."
+msgstr "The password of the Folio account “{username}” was reset on {when}, from a link sent to this address. If it wasn’t you, tell the site’s owner."
 
 #: src/client/features/import/PdfReading.tsx
 msgid "The PDF’s bookmarks"
@@ -14603,6 +14672,14 @@ msgstr "Your Folio email address is off. Mail already waiting stays until you sa
 #: src/client/features/articles/article-messages.ts
 msgid "Your Folio email address is ready."
 msgstr "Your Folio email address is ready."
+
+#: src/server/mail/messages.ts
+msgid "Your Folio email address was changed"
+msgstr "Your Folio email address was changed"
+
+#: src/server/mail/messages.ts
+msgid "Your Folio password was reset"
+msgstr "Your Folio password was reset"
 
 #: src/client/features/reader/SettingsPopover.tsx
 msgid "Your font file is no longer on this device. Add it again."

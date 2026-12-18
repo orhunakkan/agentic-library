@@ -1,4 +1,5 @@
 import '@tanstack/react-start/server-only'
+import type { I18n } from '@lingui/core'
 import { type AddPasskeyError, MAX_PASSKEYS, NAME_MAX } from '../../shared/passkeys/passkeys.ts'
 import { recordEvent } from '../audit.ts'
 import { noStoreJson, requestIp } from '../auth.ts'
@@ -6,6 +7,7 @@ import { getConfig } from '../config.ts'
 import { checkCurrentPassword } from '../current-password.ts'
 import { getDb } from '../db.ts'
 import { describeDevice } from '../device.ts'
+import { i18nFor } from '../i18n/locale.ts'
 import { afterAnswer, mailAvailable, sendMail } from '../mail/mail.ts'
 import { passkeyAddedNotice } from '../mail/messages.ts'
 import type { SessionUser } from '../sessions.ts'
@@ -70,7 +72,8 @@ const passkeyMail = afterAnswer('passkey mail')
 
 export const passkeyMailSettled = passkeyMail.settled
 
-function mailAboutPasskey(session: SessionUser, name: string, at: Date): void {
+/** Mails the account about a new passkey, in `i18n`'s language: the account's, or the request's. */
+function mailAboutPasskey(i18n: I18n, session: SessionUser, name: string, at: Date): void {
   if (!mailAvailable()) return
   passkeyMail.start(async () => {
     const db = getDb()
@@ -78,7 +81,7 @@ function mailAboutPasskey(session: SessionUser, name: string, at: Date): void {
     if (!user?.email || user.emailBouncedAt) return
     await sendMail(db, {
       to: user.email,
-      ...passkeyAddedNotice({ username: session.username, name, at, origin: getConfig().appOrigin }),
+      ...passkeyAddedNotice(i18n, { username: session.username, name, at, origin: getConfig().appOrigin }),
     })
   })
 }
@@ -110,7 +113,7 @@ export const handleNewPasskey = (request: Request) =>
         ip,
         detail: { passkey: added.id, backedUp: added.backedUp },
       })
-      mailAboutPasskey(session, name, added.createdAt)
+      mailAboutPasskey(await i18nFor(request, session), session, name, added.createdAt)
       return noStoreJson(200, { passkey: toPasskeyView(added) })
     },
   )

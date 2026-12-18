@@ -50,6 +50,7 @@ import { brokenPool } from '../../../support/server/broken-db'
 import { viaProxy } from '../../../support/server/requests'
 import { turnOnTwoStep } from '../../../support/server/two-step'
 import { sessionCookie } from '../../../support/server/users'
+import { untranslatedWords } from '../../../support/shared/i18n-words'
 
 const config = getConfig()
 const origin = config.appOrigin
@@ -292,6 +293,19 @@ describe('the mail about a new passkey', () => {
     const [mail] = mailTo('ann@example.com')
     expect(mail?.subject).toBe('A passkey was added to your Folio account')
     expect(mail?.text).toContain('A passkey named “Chrome on macOS” was added to your Folio account “ann”')
+  })
+
+  it('is in the account’s saved language', async () => {
+    const { user, cookie } = await signedIn('ann', 'admin')
+    await confirm(user.id, 'ann@example.com')
+    await raw`update users set locale = 'en-XA' where id = ${user.id}`
+    await added(cookie)
+    await passkeyMailSettled()
+    const [mail] = mailTo('ann@example.com')
+    const text = (mail?.text ?? '').replace(/\S*https?:\S*/g, '')
+    expect(
+      untranslatedWords([mail?.subject ?? 'missing', text], ['Folio', 'ann', 'Chrome', 'on', 'macOS', 'UTC']),
+    ).toEqual([])
   })
 
   it('isn’t sent to a bounced address, without an address, or with mail off', async () => {

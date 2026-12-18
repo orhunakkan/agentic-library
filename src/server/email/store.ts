@@ -7,6 +7,7 @@ import type { MailEventKind } from '../mail/webhook-input.ts'
 import { removePasskeysForReset } from '../passkeys/store.ts'
 import { type Limit, overLimit } from '../rate-limit.ts'
 import { hashToken, newSessionToken } from '../security.ts'
+import type { Role } from '../users.ts'
 import { pauseForReset } from '../webhooks/store.ts'
 import type { ResetIdentifier } from './input.ts'
 
@@ -125,13 +126,17 @@ export interface ResetCandidate {
   email: string | null
   disabled: boolean
   bounced: boolean
+  /** The account's saved language, and its role, which together choose the language of its mail. */
+  locale: string | null
+  role: Role
 }
 
 const MAX_RESET_ACCOUNTS = 5
 
 export async function accountsForReset(db: Db, identifier: ResetIdentifier): Promise<ResetCandidate[]> {
-  const rows = await db<{ id: string; username: string; email: string | null; disabled: boolean; bounced: boolean }[]>`
-    select id, username, email, disabled_at is not null as disabled, email_bounced_at is not null as bounced
+  const rows = await db<(Omit<ResetCandidate, 'id'> & { id: string })[]>`
+    select id, username, email, disabled_at is not null as disabled, email_bounced_at is not null as bounced,
+      locale, role
     from users
     where ${identifier.by === 'username' ? db`username = ${identifier.username}` : db`lower(email) = lower(${identifier.email})`}
     order by id limit ${MAX_RESET_ACCOUNTS}`
@@ -141,10 +146,10 @@ export async function accountsForReset(db: Db, identifier: ResetIdentifier): Pro
 export function resetPassword(
   pool: Pool,
   { tokenId, userId, passwordHash, ip }: { tokenId: number; userId: number; passwordHash: string; ip: string | null },
-): Promise<{ username: string; email: string } | 'invalid'> {
+): Promise<{ username: string; email: string; locale: string | null; role: Role } | 'invalid'> {
   return pool.begin(async (tx) => {
-    const [row] = await tx<{ username: string; email: string }[]>`
-      select u.username, t.email from users u join email_tokens t on t.user_id = u.id
+    const [row] = await tx<{ username: string; email: string; locale: string | null; role: Role }[]>`
+      select u.username, t.email, u.locale, u.role from users u join email_tokens t on t.user_id = u.id
       where u.id = ${userId} and t.id = ${tokenId} and t.purpose = 'reset' and t.used_at is null
         and t.expires_at > now() and t.created_at > u.password_changed_at and lower(t.email) = lower(u.email)
         and u.disabled_at is null and u.email_bounced_at is null

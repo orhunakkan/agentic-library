@@ -1,8 +1,10 @@
 import '@tanstack/react-start/server-only'
+import type { I18n } from '@lingui/core'
 import { ipOverLimit, recordEvent } from '../audit.ts'
 import { forbidden, loginHref, requestIp, seeOther, sessionForRequest } from '../auth.ts'
 import { getConfig } from '../config.ts'
 import { getDb, type Pool } from '../db.ts'
+import { i18nFor } from '../i18n/locale.ts'
 import { formField, readForm, SIGNED_OUT_FORM_BYTES } from '../json-body.ts'
 import { afterAnswer, mailAvailable, sendMail } from '../mail/mail.ts'
 import { addressChangedNotice, confirmMessage, passwordResetNotice, resetMessage } from '../mail/messages.ts'
@@ -34,7 +36,7 @@ const section = (query = '') => seeOther(`/account${query ? `?${query}` : ''}#em
 
 const confirmHref = (token: string) => `${getConfig().appOrigin}/confirm-email?token=${token}`
 
-async function sendConfirmation(session: SessionUser, email: string, ip: string | null, resend: boolean) {
+async function sendConfirmation(i18n: I18n, session: SessionUser, email: string, ip: string | null, resend: boolean) {
   const db = getDb()
   const issued = await createToken(db, {
     userId: session.userId,
@@ -46,7 +48,7 @@ async function sendConfirmation(session: SessionUser, email: string, ip: string 
   const origin = getConfig().appOrigin
   const result = await sendMail(db, {
     to: email,
-    ...confirmMessage({ email, link: confirmHref(issued.token), origin }),
+    ...confirmMessage(i18n, { email, link: confirmHref(issued.token), origin }),
   })
   if (result !== 'sent') {
     await cancelToken(db, issued.id)
@@ -59,7 +61,9 @@ async function sendConfirmation(session: SessionUser, email: string, ip: string 
   return section('status=email-sent')
 }
 
+/** The email section's forms. `i18n` is the language of the confirmation mail: the account's, or the request's. */
 export async function handleEmailForm(
+  i18n: I18n,
   session: SessionUser,
   form: FormData,
   ip: string | null,
@@ -74,12 +78,12 @@ export async function handleEmailForm(
       if (!(await checkPassword(formField(form, 'current')))) return section('error=email-current')
       const user = await findUserById(db, session.userId)
       if (user?.email && sameAddress(user.email, email) && !user.emailBouncedAt) return section('error=email-same')
-      return sendConfirmation(session, email, ip, false)
+      return sendConfirmation(i18n, session, email, ip, false)
     }
     case 'email-resend': {
       const pending = await pendingAddress(db, session.userId)
       if (!pending || pending.bounced) return section()
-      return sendConfirmation(session, pending.email, ip, true)
+      return sendConfirmation(i18n, session, pending.email, ip, true)
     }
     default: {
       const pendingOnly = formField(form, 'pending') === '1'
@@ -138,7 +142,7 @@ export async function handleConfirmEmail(request: Request): Promise<Response> {
     if (previous && !previous.bounced && !sameAddress(previous.email, confirmed.email))
       await sendMail(db, {
         to: previous.email,
-        ...addressChangedNotice({
+        ...addressChangedNotice(await i18nFor(request, session), {
           username: session.username,
           newEmail: confirmed.email,
           at: new Date(),
@@ -156,7 +160,8 @@ const resetHref = (token: string) => `${getConfig().appOrigin}/reset-password?to
 
 export type ResetOutcome = 'sent' | 'unknown' | 'disabled' | 'no-address' | 'bounced' | 'limited' | 'failed'
 
-async function resetFor(db: Pool, account: ResetCandidate): Promise<ResetOutcome> {
+/** Mails `account` a reset link, in its saved language, or else the language of `request`, which asked for it. */
+async function resetFor(db: Pool, request: Request, account: ResetCandidate): Promise<ResetOutcome> {
   if (account.disabled) return 'disabled'
   if (!account.email) return 'no-address'
   if (account.bounced) return 'bounced'
@@ -169,19 +174,23 @@ async function resetFor(db: Pool, account: ResetCandidate): Promise<ResetOutcome
   if (issued === 'limit') return 'limited'
   const result = await sendMail(db, {
     to: account.email,
-    ...resetMessage({ username: account.username, link: resetHref(issued.token), origin: getConfig().appOrigin }),
+    ...resetMessage(await i18nFor(request, account), {
+      username: account.username,
+      link: resetHref(issued.token),
+      origin: getConfig().appOrigin,
+    }),
   })
   if (result === 'sent') return 'sent'
   await cancelToken(db, issued.id)
   return result === 'skipped' ? 'bounced' : 'failed'
 }
 
-async function requestReset(input: string, ip: string | null): Promise<void> {
+async function requestReset(request: Request, input: string, ip: string | null): Promise<void> {
   const db = getDb()
   const identifier = parseResetIdentifier(input)
   const accounts = identifier ? await accountsForReset(db, identifier) : []
   const outcomes: ResetOutcome[] = []
-  for (const account of accounts) outcomes.push(await resetFor(db, account))
+  for (const account of accounts) outcomes.push(await resetFor(db, request, account))
   const outcome = outcomes.includes('sent') ? 'sent' : (outcomes[0] ?? 'unknown')
   await recordEvent(db, 'password.reset_requested', {
     userId: accounts.length === 1 ? (accounts[0] as ResetCandidate).id : null,
@@ -212,7 +221,7 @@ export async function handleForgotPassword(request: Request): Promise<Response> 
     logError('forgot password', error)
     return seeOther('/forgot-password?error=unavailable')
   }
-  resetWork.start(() => requestReset(input, ip))
+  resetWork.start(() => requestReset(request, input, ip))
   return seeOther('/forgot-password?status=sent')
 }
 
@@ -261,7 +270,11 @@ export async function handleResetPassword(request: Request): Promise<Response> {
     if (done === 'invalid') return seeOther(page)
     await sendMail(db, {
       to: done.email,
-      ...passwordResetNotice({ username: done.username, at: new Date(), origin: getConfig().appOrigin }),
+      ...passwordResetNotice(await i18nFor(request, done), {
+        username: done.username,
+        at: new Date(),
+        origin: getConfig().appOrigin,
+      }),
     })
     return seeOther('/login?status=password-reset')
   } catch (error) {

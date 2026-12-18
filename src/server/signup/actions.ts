@@ -1,10 +1,12 @@
 import '@tanstack/react-start/server-only'
+import type { I18n } from '@lingui/core'
 import type { SignupMode } from '../../shared/signup/signup.ts'
 import { startSession } from '../account-actions.ts'
 import { ipOverLimit, recordEvent } from '../audit.ts'
 import { forbidden, requestIp, seeOther, sessionForRequest } from '../auth.ts'
 import { getConfig } from '../config.ts'
 import { getDb, isDatabaseConfigured, type Pool } from '../db.ts'
+import { i18nFor } from '../i18n/locale.ts'
 import { readForm, SIGNED_OUT_FORM_BYTES } from '../json-body.ts'
 import { afterAnswer, sendMail } from '../mail/mail.ts'
 import { signupMessage } from '../mail/messages.ts'
@@ -34,7 +36,8 @@ const kindAllowed = (kind: SignupKind) => {
 
 export type SignupOutcome = 'sent' | 'existing' | 'bounced' | 'address-limited' | 'busy' | 'failed' | 'honeypot'
 
-async function mailLink(db: Pool, email: string): Promise<{ outcome: SignupOutcome; existing: number }> {
+/** Mails a sign-up link in `i18n`'s language, the request's, as no account has one yet. */
+async function mailLink(db: Pool, i18n: I18n, email: string): Promise<{ outcome: SignupOutcome; existing: number }> {
   if (await isSignupBounced(db, email)) return { outcome: 'bounced', existing: 0 }
   const issued = await createSignupToken(db, { email })
   if (issued === 'address') return { outcome: 'address-limited', existing: 0 }
@@ -44,16 +47,16 @@ async function mailLink(db: Pool, email: string): Promise<{ outcome: SignupOutco
   const origin = getConfig().appOrigin
   const result = await sendMail(db, {
     to: email,
-    ...signupMessage({ link: signupHref(issued.token), origin, existing: accounts }),
+    ...signupMessage(i18n, { link: signupHref(issued.token), origin, existing: accounts }),
   })
   if (result === 'sent') return { outcome: existing > 0 ? 'existing' : 'sent', existing }
   await cancelSignupToken(db, issued.id)
   return { outcome: result === 'skipped' ? 'bounced' : 'failed', existing }
 }
 
-async function requestLink(email: string, ip: string | null): Promise<void> {
+async function requestLink(i18n: I18n, email: string, ip: string | null): Promise<void> {
   const db = getDb()
-  const detail = await mailLink(db, email)
+  const detail = await mailLink(db, i18n, email)
   await recordEvent(db, 'signup.requested', { ip, detail })
 }
 
@@ -82,7 +85,8 @@ async function handleRequest(request: Request, form: FormData | null): Promise<R
     if (ip && (await ipOverLimit(db, ip, 'signup.requested', SIGNUP_IP_LIMIT))) return seeOther('/signup?error=limited')
     if ((await dailySignupCount(db)) >= SIGNUP_DAILY_LIMIT.max) return seeOther('/signup?error=busy')
     const { email } = input
-    signupWork.start(() => requestLink(email, ip))
+    const i18n = await i18nFor(request, null)
+    signupWork.start(() => requestLink(i18n, email, ip))
     return seeOther(SENT)
   } catch (error) {
     logError('sign-up request', error)

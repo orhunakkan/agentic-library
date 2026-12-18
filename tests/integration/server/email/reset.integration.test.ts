@@ -26,6 +26,7 @@ import { checkSecondStep } from '~/server/totp/store'
 import { createUser, findUserById, type User } from '~/server/users'
 import { viaProxy } from '../../../support/server/requests'
 import { turnOnTwoStep } from '../../../support/server/two-step'
+import { untranslatedWords } from '../../../support/shared/i18n-words'
 
 const config = getConfig()
 const origin = config.appOrigin
@@ -149,6 +150,22 @@ describe('asking for a reset', () => {
     expect(new Set(messages.map((m) => tokenIn(m.text))).size).toBe(2)
     expect(await requested()).toEqual([[null, IP, { by: 'email', outcome: 'sent', accounts: 2 }]])
     expect([ann.id, bob.id]).toHaveLength(2)
+  })
+
+  it('mails each account in its own saved language, where its role may see it', async () => {
+    const ann = await reader('ann', 'family@example.com')
+    await reader('bob', 'family@example.com')
+    await raw`update users set locale = 'en-XA', role = 'admin' where id = ${ann.id}`
+    await raw`update users set locale = 'en-XA' where username = 'bob'`
+    await forgot('family@example.com', { 'accept-language': 'en' })
+    await resetWorkSettled()
+    const messages = mailTo('family@example.com')
+    const annMail = messages.find((m) => m.text.includes('ann')) ?? null
+    const bobMail = messages.find((m) => m.text.includes('bob')) ?? null
+    expect(
+      untranslatedWords([annMail?.subject ?? 'missing', annMail?.text.split('\n\n')[1] ?? 'missing'], ['Folio', 'ann']),
+    ).toEqual([])
+    expect(bobMail?.subject).toBe('Reset your Folio password')
   })
 
   it('refuses the 21st request in an hour from one IP, and not another IP', async () => {
@@ -289,6 +306,15 @@ describe('the reset link', () => {
 
     expect(where(await reset(token, 'yet another long password'))).toEqual([303, `/reset-password?token=${token}`])
     expect(await verifyPassword(NEW_PASSWORD, (await findUserById(getDb(), ann.id))?.passwordHash ?? '')).toBe(true)
+  })
+
+  it('tells the address in the account’s saved language', async () => {
+    const ann = await reader('ann')
+    await raw`update users set locale = 'en-XA', role = 'admin' where id = ${ann.id}`
+    expect(where(await reset(await resetToken('ann')))).toEqual([303, '/login?status=password-reset'])
+    const notice = mailTo('ann@example.com').find((m) => m.kind === 'password-reset')
+    const text = (notice?.text ?? '').replace(/\S*https?:\S*/g, '')
+    expect(untranslatedWords([notice?.subject ?? 'missing', text], ['Folio', 'ann', 'UTC'])).toEqual([])
   })
 
   it('keeps two-step sign-in on, so the email alone doesn’t pass the second step, and says so', async () => {

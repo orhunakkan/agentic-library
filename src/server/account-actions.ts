@@ -36,7 +36,7 @@ import { getConfig } from './config.ts'
 import { checkCurrentPassword } from './current-password.ts'
 import { type Db, getDb, isDatabaseConfigured, type Pool } from './db.ts'
 import { handleEmailForm } from './email/actions.ts'
-import { choosableLocales } from './i18n/locale.ts'
+import { choosableLocales, i18nFor } from './i18n/locale.ts'
 import { formField, readForm, SIGNED_OUT_FORM_BYTES } from './json-body.ts'
 import { endApp } from './oauth/store.ts'
 import { identitiesOf, unlinkIdentity } from './oidc/store.ts'
@@ -200,7 +200,7 @@ export const handleAccount = (request: Request) =>
       case 'email-add':
       case 'email-resend':
       case 'email-remove':
-        return await handleEmailForm(session, form, ip, (password) =>
+        return await handleEmailForm(await i18nFor(request, session), session, form, ip, (password) =>
           checkCurrentPassword(db, session, password, ip, 'email'),
         )
       case 'language': {

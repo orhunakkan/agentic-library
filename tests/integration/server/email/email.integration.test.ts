@@ -15,6 +15,7 @@ import { hashToken, newSessionToken } from '~/server/security'
 import { createUser, findUserById } from '~/server/users'
 import { it, raw } from '../../../support/server/db-test'
 import { sessionCookie } from '../../../support/server/users'
+import { untranslatedWords } from '../../../support/shared/i18n-words'
 
 const config = getConfig()
 const origin = config.appOrigin
@@ -121,6 +122,15 @@ describe('adding an address', () => {
       bounced: false,
       pending: { id: 1, email: 'Ann@example.com', bounced: false },
     })
+  })
+
+  it('mails the link in the account’s saved language', async () => {
+    const { user, cookie } = await signedIn()
+    await raw`update users set locale = 'en-XA', role = 'admin' where id = ${user.id}`
+    await add(cookie, 'ann@example.com')
+    const [message] = mailTo('ann@example.com')
+    const text = (message?.text ?? '').replace(/\S*(https?:|@)\S*/g, '')
+    expect(untranslatedWords([message?.subject ?? 'missing', text], ['Folio'])).toEqual([])
   })
 
   it('refuses a malformed address and a wrong password, which counts towards the lock', async () => {
@@ -282,6 +292,20 @@ describe('confirming', () => {
     expect(notice?.subject).toBe('Your Folio email address was changed')
     expect(notice?.text).toContain('to n…@example.org on ')
     expect(notice?.text).not.toContain('nora')
+  })
+
+  it('tells the old address in the account’s saved language', async () => {
+    const { user, cookie } = await signedIn()
+    await confirmed(cookie, 'old@example.com')
+    await raw`update users set locale = 'en-XA', role = 'admin' where id = ${user.id}`
+    await add(cookie, 'nora@example.org')
+    expect(where(await confirm(cookie, firstToken('nora@example.org')))).toEqual([
+      303,
+      '/account?status=email-confirmed#email',
+    ])
+    const [notice] = mailTo('old@example.com').filter((m) => m.kind === 'address-changed')
+    const text = (notice?.text ?? '').replace(/\S*(https?:|@)\S*/g, '')
+    expect(untranslatedWords([notice?.subject ?? 'missing', text], ['Folio', 'ann', 'UTC'])).toEqual([])
   })
 
   it('confirms a bounced address again, which clears the mark, and tells nobody', async () => {
