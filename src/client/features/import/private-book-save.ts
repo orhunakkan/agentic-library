@@ -100,6 +100,36 @@ function firstProgress({ cover, pictures, chapters }: PrivateBookDraft): SavePro
   return { stage: 'chapters', done: 0, total: chapters.length }
 }
 
+/** Uploads up to `AT_ONCE` pictures in parallel, stopping on the first failure and rethrowing it. */
+async function uploadPictures<R extends { ok: false }>(
+  id: string,
+  pictures: readonly Blob[],
+  steps: Pick<PrivateBookSteps<R>, 'uploadPicture'>,
+  onProgress: (progress: SaveProgress) => void,
+): Promise<void> {
+  if (!pictures.length) return
+  let next = 0
+  let uploaded = 0
+  const failures: unknown[] = []
+  const worker = async () => {
+    while (next < pictures.length && failures.length === 0) {
+      const n = ++next
+      try {
+        await must(steps.uploadPicture(id, n, pictures[n - 1] as Blob), (problem) => ({
+          ok: false,
+          at: 'picture',
+          problem,
+        }))
+        if (failures.length === 0) onProgress({ stage: 'pictures', done: ++uploaded, total: pictures.length })
+      } catch (error) {
+        failures.push(error)
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(AT_ONCE, pictures.length) }, worker))
+  if (failures.length > 0) throw failures[0]
+}
+
 export async function savePrivateBook<R extends { ok: false }>(
   draft: PrivateBookDraft,
   steps: PrivateBookSteps<R>,
@@ -136,26 +166,7 @@ export async function savePrivateBook<R extends { ok: false }>(
   let at: Failure['at'] = 'picture'
   try {
     if (pictures.length) begin('pictures', pictures.length)
-    let next = 0
-    let uploaded = 0
-    let stopped: { error: unknown } | null = null
-    const worker = async () => {
-      while (next < pictures.length && !stopped) {
-        const n = ++next
-        try {
-          await must(steps.uploadPicture(id, n, pictures[n - 1] as Blob), (problem) => ({
-            ok: false,
-            at: 'picture',
-            problem,
-          }))
-          if (!stopped) onProgress({ stage: 'pictures', done: ++uploaded, total: pictures.length })
-        } catch (error) {
-          stopped ??= { error }
-        }
-      }
-    }
-    await Promise.all(Array.from({ length: Math.min(AT_ONCE, pictures.length) }, worker))
-    if (stopped) throw (stopped as { error: unknown }).error
+    await uploadPictures(id, pictures, steps, onProgress)
 
     at = 'chapter'
     begin('chapters', chapters.length)

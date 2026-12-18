@@ -1,9 +1,10 @@
 import { useLingui } from '@lingui/react/macro'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { CardEditor, type CardText } from '~/client/features/flashcards/CardEditor'
 import { type FlashcardProblem, saveCard } from '~/client/features/flashcards/flashcards-client'
 import type { PagePosition } from '~/shared/content/position'
 import type { CardOrigin } from '~/shared/flashcards/limits'
+import { useReturnFocus } from './NoteEditor'
 
 /**
  * Saves a card made in the reader at `position`: null once saved, or the problem that stopped it. A front the book
@@ -25,18 +26,10 @@ export function NewReaderCard({ book, position }: { book: string; position: Page
   const { t } = useLingui()
   const [writing, setWriting] = useState(false)
   const [saved, setSaved] = useState(false)
-  const button = useRef<HTMLButtonElement>(null)
-  /** Set when the editor closes, so focus goes back to New card. */
-  const refocus = useRef(false)
-
-  useEffect(() => {
-    if (writing || !refocus.current) return
-    refocus.current = false
-    button.current?.focus()
-  }, [writing])
+  const returnFocus = useReturnFocus(writing)
 
   const close = () => {
-    refocus.current = true
+    returnFocus.arm()
     setWriting(false)
   }
 
@@ -61,7 +54,7 @@ export function NewReaderCard({ book, position }: { book: string; position: Page
   return (
     <div className="flex flex-wrap items-center gap-3 px-1">
       <button
-        ref={button}
+        ref={returnFocus.ref}
         type="button"
         data-testid="highlights-new-card"
         onClick={() => {

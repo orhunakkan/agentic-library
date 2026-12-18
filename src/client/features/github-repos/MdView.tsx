@@ -58,6 +58,113 @@ function render(nodes: readonly MdNode[], context: Context): ReactNode {
   return nodes.map((node, i) => <Fragment key={i}>{renderNode(node, context)}</Fragment>)
 }
 
+function renderCode(node: Extract<MdNode, { t: 'code' }>, context: Context): ReactNode {
+  const { run } = context
+  const lang = run ? fenceLang(node.lang) : null
+  if (!run || !lang) return <CodeFence code={node.code} lang={node.lang} />
+  const { fences } = context
+  const fenceNumber = fences.length + 1
+  const code = codeText(node.code)
+  const key = `fence-${fenceNumber}`
+  fences.push({ key, page: null, number: fenceNumber, lang, code })
+  const above =
+    fenceNumber > 1
+      ? async () => fences.filter((fence) => fence.lang === lang && fence.number < fenceNumber)
+      : undefined
+  return (
+    <div className="relative">
+      <CodeFence code={node.code} lang={node.lang} runnable />
+      <span data-highlight-skip>
+        <RunOpenButton
+          lang={lang}
+          listingNumber={fenceNumber}
+          tone="site"
+          onOpen={(opener) => run.open({ lang, code, key, opener, above })}
+        />
+      </span>
+    </div>
+  )
+}
+
+function renderLink(node: Extract<MdNode, { t: 'link' }>, context: Context): ReactNode {
+  const children = render(node.c, context)
+  const { to } = node
+  if (to.kind === 'external')
+    return (
+      <a
+        href={to.href}
+        title={node.title}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+        data-testid="repo-md-link"
+      >
+        {children}
+      </a>
+    )
+  if (to.kind === 'anchor')
+    return (
+      <a href={`#${to.id}`} title={node.title} data-testid="repo-md-link">
+        {children}
+      </a>
+    )
+  return (
+    <AppLink
+      href={repoHref(context.repoId, to.path, 'preview', to.anchor)}
+      title={node.title}
+      data-testid="repo-md-link"
+    >
+      {children}
+    </AppLink>
+  )
+}
+
+function renderImage(node: Extract<MdNode, { t: 'img' }>, context: Context): ReactNode {
+  const size = { width: node.width, height: node.height, align: node.align }
+  if (node.source.kind === 'repo' && !context.pictureShows(node.source.path))
+    return (
+      <PicturePlaceholder alt={node.alt} note={context.i18n._(PICTURES_OFFLINE_TEXT)} testId="repo-offline-picture" />
+    )
+  if (node.source.kind === 'repo')
+    return (
+      <img
+        src={repoRawHref(context.repoId, node.source.path)}
+        alt={node.alt}
+        title={node.title}
+        loading="lazy"
+        {...size}
+      />
+    )
+  if (context.showExternal)
+    return (
+      <img
+        src={node.source.src}
+        alt={node.alt}
+        title={node.title}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        {...size}
+      />
+    )
+  return <PicturePlaceholder alt={node.alt} note={node.source.host} testId="repo-external-image" />
+}
+
+function renderElement(node: Extract<MdNode, { t: 'el' }>, context: Context): ReactNode {
+  if (!isMdTag(node.tag)) return render(node.c, context)
+  const { attrs = {} } = node
+  const props: Record<string, unknown> = {
+    id: attrs.id,
+    title: attrs.title,
+    align: attrs.align,
+    colSpan: attrs.colSpan,
+    rowSpan: attrs.rowSpan,
+    open: attrs.open,
+    start: attrs.start,
+  }
+  if (node.tag === 'summary') props['data-testid'] = 'repo-md-summary'
+  if (node.tag === 'br' || node.tag === 'hr') return createElement(node.tag, props)
+  return createElement(node.tag, props, render(node.c, context))
+}
+
 function renderNode(node: MdNode, context: Context): ReactNode {
   switch (node.t) {
     case 'text':
@@ -73,33 +180,8 @@ function renderNode(node: MdNode, context: Context): ReactNode {
           data-testid="repo-md-task"
         />
       )
-    case 'code': {
-      const { run } = context
-      const lang = run ? fenceLang(node.lang) : null
-      if (!run || !lang) return <CodeFence code={node.code} lang={node.lang} />
-      const { fences } = context
-      const fenceNumber = fences.length + 1
-      const code = codeText(node.code)
-      const key = `fence-${fenceNumber}`
-      fences.push({ key, page: null, number: fenceNumber, lang, code })
-      const above =
-        fenceNumber > 1
-          ? async () => fences.filter((fence) => fence.lang === lang && fence.number < fenceNumber)
-          : undefined
-      return (
-        <div className="relative">
-          <CodeFence code={node.code} lang={node.lang} runnable />
-          <span data-highlight-skip>
-            <RunOpenButton
-              lang={lang}
-              listingNumber={fenceNumber}
-              tone="site"
-              onOpen={(opener) => run.open({ lang, code, key, opener, above })}
-            />
-          </span>
-        </div>
-      )
-    }
+    case 'code':
+      return renderCode(node, context)
     case 'alert':
       return (
         <div className="repo-alert" data-kind={node.kind}>
@@ -109,86 +191,12 @@ function renderNode(node: MdNode, context: Context): ReactNode {
           {render(node.c, context)}
         </div>
       )
-    case 'link': {
-      const children = render(node.c, context)
-      const { to } = node
-      if (to.kind === 'external')
-        return (
-          <a
-            href={to.href}
-            title={node.title}
-            target="_blank"
-            rel="noopener noreferrer nofollow"
-            data-testid="repo-md-link"
-          >
-            {children}
-          </a>
-        )
-      if (to.kind === 'anchor')
-        return (
-          <a href={`#${to.id}`} title={node.title} data-testid="repo-md-link">
-            {children}
-          </a>
-        )
-      return (
-        <AppLink
-          href={repoHref(context.repoId, to.path, 'preview', to.anchor)}
-          title={node.title}
-          data-testid="repo-md-link"
-        >
-          {children}
-        </AppLink>
-      )
-    }
-    case 'img': {
-      const size = { width: node.width, height: node.height, align: node.align }
-      if (node.source.kind === 'repo' && !context.pictureShows(node.source.path))
-        return (
-          <PicturePlaceholder
-            alt={node.alt}
-            note={context.i18n._(PICTURES_OFFLINE_TEXT)}
-            testId="repo-offline-picture"
-          />
-        )
-      if (node.source.kind === 'repo')
-        return (
-          <img
-            src={repoRawHref(context.repoId, node.source.path)}
-            alt={node.alt}
-            title={node.title}
-            loading="lazy"
-            {...size}
-          />
-        )
-      if (context.showExternal)
-        return (
-          <img
-            src={node.source.src}
-            alt={node.alt}
-            title={node.title}
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            {...size}
-          />
-        )
-      return <PicturePlaceholder alt={node.alt} note={node.source.host} testId="repo-external-image" />
-    }
-    case 'el': {
-      if (!isMdTag(node.tag)) return render(node.c, context)
-      const { attrs = {} } = node
-      const props: Record<string, unknown> = {
-        id: attrs.id,
-        title: attrs.title,
-        align: attrs.align,
-        colSpan: attrs.colSpan,
-        rowSpan: attrs.rowSpan,
-        open: attrs.open,
-        start: attrs.start,
-      }
-      if (node.tag === 'summary') props['data-testid'] = 'repo-md-summary'
-      if (node.tag === 'br' || node.tag === 'hr') return createElement(node.tag, props)
-      return createElement(node.tag, props, render(node.c, context))
-    }
+    case 'link':
+      return renderLink(node, context)
+    case 'img':
+      return renderImage(node, context)
+    case 'el':
+      return renderElement(node, context)
   }
 }
 

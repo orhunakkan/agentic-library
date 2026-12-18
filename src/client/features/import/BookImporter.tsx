@@ -3,10 +3,13 @@ import { msg, plural } from '@lingui/core/macro'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { ChevronLeft, ChevronRight, Eye, FileUp, LoaderCircle, Merge, Trash2 } from 'lucide-react'
 import {
+  type Dispatch,
   type DragEvent,
   type FormEvent,
   lazy,
   type ReactNode,
+  type RefObject,
+  type SetStateAction,
   Suspense,
   useEffect,
   useId,
@@ -110,32 +113,363 @@ interface PdfReview {
   run: number
 }
 
+interface ReviewSession {
+  draft: DraftBook
+  fileName: string
+  pdf?: PdfReview
+  koreader?: KoreaderSource | null
+  narration?: Narration
+}
+
 type Stage =
   | { kind: 'pick'; error?: MessageDescriptor }
   | { kind: 'audio'; files: File[] }
   | { kind: 'reading'; fileName: string; progress?: PdfProgress; cancel?: () => void }
-  | {
-      kind: 'review'
-      draft: DraftBook
-      fileName: string
-      error?: MessageDescriptor
-      pdf?: PdfReview
-      koreader?: KoreaderSource | null
-      narration?: Narration
-    }
-  | {
-      kind: 'saving'
-      draft: DraftBook
-      fileName: string
-      progress: SaveProgress
-      pdf?: PdfReview
-      koreader?: KoreaderSource | null
-      narration?: Narration
-    }
+  | (ReviewSession & { kind: 'review'; error?: MessageDescriptor })
+  | (ReviewSession & { kind: 'saving'; progress: SaveProgress })
   | { kind: 'queue'; items: QueueItem[]; running: boolean }
   /** The book is saved, and its narration is being imported as an audiobook. */
   | { kind: 'narrating'; progress: NarrationProgress }
   | { kind: 'narration-failed'; ebookId: string; reason: NarrationReason }
+
+function sessionOf({ draft, fileName, pdf, koreader, narration }: ReviewSession): ReviewSession {
+  return { draft, fileName, pdf, koreader, narration }
+}
+
+/** Closes the previous PDF document when switching books or unmounting the importer. */
+function usePdfLifecycle(pdfBook: PdfBook | undefined) {
+  const openPdfBook = useRef<PdfBook | undefined>(undefined)
+  useEffect(() => {
+    if (openPdfBook.current !== pdfBook) openPdfBook.current?.close()
+    openPdfBook.current = pdfBook
+  }, [pdfBook])
+  useEffect(() => () => openPdfBook.current?.close(), [])
+}
+
+/** Asks the browser to confirm before leaving while a multi-step import is active. */
+function useBeforeUnloadGuard(active: boolean) {
+  useEffect(() => {
+    if (!active) return
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', ask)
+    return () => window.removeEventListener('beforeunload', ask)
+  }, [active])
+}
+
+/** Handles reading a single book file, PDF rereading, and asynchronous duplicate lookup. */
+function useFileReader({
+  setStage,
+  backToPicker,
+  picks,
+  source,
+  audiobooks,
+  audioBytesUsed,
+  bookCount,
+  limits,
+  locale,
+}: {
+  setStage: Dispatch<SetStateAction<Stage>>
+  backToPicker: (error?: MessageDescriptor) => void
+  picks: ReturnType<typeof latestPick>
+  source: RefObject<File | undefined>
+  audiobooks: boolean
+  audioBytesUsed: number
+  bookCount: number
+  limits: InstanceLimits
+  locale: string
+}) {
+  /** Why a file couldn't be read, in the page's language. */
+  const readProblem = (error: unknown, otherwise: MessageDescriptor) =>
+    error instanceof ImportError ? importFileText(error.problem, locale) : otherwise
+
+  /**
+   * The book the reader already has of the file being reviewed, once the server has said. It is kept apart from the
+   * stage, so an answer that comes while a save runs is still there if the save fails.
+   */
+  const [duplicate, setDuplicate] = useState<Duplicate | null>(null)
+
+  /** Shows a file as read for review, and asks meanwhile whether the reader already has its book. */
+  function startReview(pick: PickToken, read: ReviewSession) {
+    setStage({ kind: 'review', ...read })
+    void findDuplicate(duplicateQuery(read.draft, read.koreader ?? null)).then((found) => {
+      if (picks.isCurrent(pick)) setDuplicate(found)
+    })
+  }
+
+  /** Reads an EPUB by slices, so a narrated one's audio stays on disk, then checks whether its narration can come too. */
+  async function readEpubFile(file: File, pick: PickToken) {
+    const { draft, overlay } = await openEpub(file)
+    const koreader = epubSource(await fileSourceOf(file), draft)
+    if (!picks.isCurrent(pick)) return
+    startReview(pick, {
+      draft,
+      fileName: file.name,
+      koreader,
+      narration: overlay ? { overlay, check: null, keep: true } : undefined,
+    })
+    if (!overlay) return
+    const check = await checkNarration(overlay, {
+      audiobooks,
+      audioBytesUsed,
+      bookCount,
+      limits,
+      locale,
+    }).catch(() => ({
+      kind: 'refused' as const,
+      reason: msg`Its audio couldn’t be read.`,
+    }))
+    setStage((current) =>
+      current.kind === 'review' && current.narration?.overlay === overlay
+        ? { ...current, narration: { ...current.narration, check } }
+        : current,
+    )
+  }
+
+  async function readPdf(file: File, pick: PickToken) {
+    const controller = new AbortController()
+    const cancel = () => {
+      controller.abort()
+      picks.invalidate()
+      backToPicker()
+    }
+    setStage({ kind: 'reading', fileName: file.name, cancel })
+    const { openPdf } = await import('./pdf-open')
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    /** Fingerprinted before pdf.js is given the bytes, as its worker may take them. */
+    const koreaderSource = fileSource(file.name, bytes)
+    const book = await openPdf(file.name, bytes, {
+      signal: controller.signal,
+      onProgress: (progress) => {
+        if (picks.isCurrent(pick)) setStage({ kind: 'reading', fileName: file.name, progress, cancel })
+      },
+    })
+    if (!picks.isCurrent(pick)) {
+      book.close()
+      return
+    }
+    const { draft, styles, report, overrides } = book
+    startReview(pick, {
+      draft,
+      fileName: file.name,
+      pdf: { book, read: { styles, report, overrides }, edited: false, rereading: false, run: 0 },
+      koreader: koreaderSource && { ...koreaderSource, pdfPages: report.pages },
+    })
+  }
+
+  async function read(file: File) {
+    const pick = picks.start()
+    source.current = file
+    setDuplicate(null)
+    const kind = sourceKind(file.name)
+    /** An EPUB is held to the limit without its narration's audio, which only reading its directory tells. */
+    if (kind !== 'epub' && file.size > MAX_SOURCE_BYTES) return backToPicker(SOURCE_TOO_LARGE)
+    try {
+      if (kind === 'pdf') {
+        await readPdf(file, pick)
+        return
+      }
+      setStage({ kind: 'reading', fileName: file.name })
+      if (kind === 'epub') {
+        await readEpubFile(file, pick)
+        return
+      }
+      if (kind === 'mobi') {
+        const draft = await readKindleFile(file)
+        if (picks.isCurrent(pick)) startReview(pick, { draft, fileName: file.name })
+        return
+      }
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      const draft = await openBook(file.name, bytes)
+      const koreader = epubSource(fileSource(file.name, bytes), draft)
+      if (picks.isCurrent(pick)) startReview(pick, { draft, fileName: file.name, koreader })
+    } catch (error) {
+      if (!picks.isCurrent(pick)) return
+      if (isAbort(error)) return backToPicker()
+      backToPicker(readProblem(error, READ_FAILED))
+    }
+  }
+
+  async function reread(pdf: PdfReview, overrides: PdfOverrides) {
+    const pick = picks.current()
+    const isCurrentReview = (current: Stage): current is Extract<Stage, { kind: 'review' }> =>
+      picks.isCurrent(pick) && current.kind === 'review' && current.pdf?.book === pdf.book
+    setStage((current) =>
+      isCurrentReview(current) ? { ...current, error: undefined, pdf: { ...pdf, rereading: true } } : current,
+    )
+    try {
+      const { draft: next, styles, report } = await pdf.book.reread(overrides)
+      setStage((previousStage) =>
+        isCurrentReview(previousStage)
+          ? {
+              ...previousStage,
+              draft: { ...previousStage.draft, chapters: next.chapters, pictures: next.pictures },
+              pdf: {
+                book: pdf.book,
+                read: { styles, report, overrides },
+                edited: false,
+                rereading: false,
+                run: pdf.run + 1,
+              },
+            }
+          : previousStage,
+      )
+    } catch (error) {
+      const message = readProblem(error, REREAD_FAILED)
+      setStage((current) =>
+        isCurrentReview(current) ? { ...current, error: message, pdf: { ...pdf, rereading: false } } : current,
+      )
+    }
+  }
+
+  return { duplicate, read, reread }
+}
+
+/** Runs and cancels multi-file import queues. */
+function useQueueRunner({
+  setStage,
+  imageBytesUsed,
+  titleLookup,
+  limits,
+  locale,
+  onQueueDone,
+}: {
+  setStage: Dispatch<SetStateAction<Stage>>
+  imageBytesUsed: number
+  titleLookup: boolean
+  limits: InstanceLimits
+  locale: string
+  onQueueDone?: () => void
+}) {
+  const queueRun = useRef<AbortController | null>(null)
+  const [stopping, setStopping] = useState(false)
+  useEffect(() => () => queueRun.current?.abort(), [])
+
+  /** Imports the waiting files one after another, as they were read, and lists what came of each. */
+  async function runFiles(items: QueueItem[]) {
+    const controller = new AbortController()
+    queueRun.current = controller
+    setStopping(false)
+    setStage({ kind: 'queue', items, running: true })
+    const steps: QueueSteps = {
+      locale,
+      imageBytesLeft: Math.max(0, limits.userPictureBytes - imageBytesUsed),
+      titleLookup,
+      read: readForQueue,
+      duplicate: (draft, koreader) => findDuplicate(skipQuery(draft, koreader)),
+      prepare: (draft, left) => prepareDraft(draft, { imageBytesLeft: left }),
+      book: BOOK_STEPS,
+    }
+    const done = await runQueue(
+      items,
+      steps,
+      (next) => setStage({ kind: 'queue', items: next, running: true }),
+      controller.signal,
+    )
+    if (queueRun.current === controller) queueRun.current = null
+    setStage({ kind: 'queue', items: done, running: false })
+    onQueueDone?.()
+  }
+
+  function stopQueue() {
+    setStopping(true)
+    queueRun.current?.abort()
+  }
+
+  return { stopping, runFiles, stopQueue }
+}
+
+/** Saves a reviewed book and, when kept, imports its paired narration as an audiobook. */
+function useBookSaver({
+  setStage,
+  source,
+  audioBytesUsed,
+  titleLookup,
+  limits,
+  locale,
+  onImported,
+}: {
+  setStage: Dispatch<SetStateAction<Stage>>
+  source: RefObject<File | undefined>
+  audioBytesUsed: number
+  titleLookup: boolean
+  limits: InstanceLimits
+  locale: string
+  onImported: (id: string, coverRefusal?: CoverRefusal, source?: File, filled?: FilledField[]) => Promise<void>
+}) {
+  const narrationRun = useRef<AbortController | null>(null)
+  useEffect(() => () => narrationRun.current?.abort(), [])
+
+  /** Imports a saved book's narration as its paired audiobook; 'left' when the importer was left meanwhile. */
+  async function saveNarration(
+    narration: Narration,
+    ebookId: string,
+    book: Pick<DraftBook, 'title' | 'author' | 'language' | 'details'>,
+    cover: ReviewCover | null,
+  ): Promise<NarrationResult | 'left'> {
+    const abort = new AbortController()
+    narrationRun.current = abort
+    const show = (progress: NarrationProgress) => {
+      if (!abort.signal.aborted) setStage({ kind: 'narrating', progress })
+    }
+    show({ step: 'reading', done: 0, total: narration.overlay.audio.length })
+    let result: NarrationResult
+    try {
+      result = await importNarration(
+        { ebookId, overlay: narration.overlay, book, cover, audioBytesUsed, limits },
+        NARRATION_STEPS,
+        show,
+        abort.signal,
+      )
+    } catch (error) {
+      if (isAbort(error)) return 'left'
+      result = { ok: false, reason: msg`Something went wrong while it was imported.` }
+    } finally {
+      if (narrationRun.current === abort) narrationRun.current = null
+    }
+    return abort.signal.aborted ? 'left' : result
+  }
+
+  async function save(
+    session: ReviewSession,
+    cover: ReviewCover | null,
+    plan: PicturePlan,
+    pictures: ReadonlyMap<number, ReviewPicture>,
+  ) {
+    const { draft, koreader, narration } = session
+    const fail = (error: MessageDescriptor) => setStage({ kind: 'review', ...session, error })
+    const saveable = saveableChapters(plan.chapters)
+    if (!saveable.ok) return fail(importSaveText(saveable, locale))
+    if (isBadIsbn(draft.details.isbn)) return fail(BAD_ISBN)
+    const blobs = keptPictures(plan.uploads, (n) => pictures.get(n)?.blob)
+    if (!blobs) return fail(PICTURE_FAILED)
+
+    const { title, author, language, details } = draft
+    const direction = { pageProgression: draft.pageProgression ?? null, textDirection: draft.textDirection ?? null }
+    const saved = await savePrivateBook(
+      {
+        book: { title, author, language, ...details, ...direction },
+        chapters: saveable.chapters,
+        pictures: blobs,
+        cover,
+        koreader,
+        titleLookup,
+      },
+      BOOK_STEPS,
+      (progress) => setStage({ kind: 'saving', ...session, progress }),
+    ).catch(() => null)
+    if (!saved) return fail(SAVE_FAILED)
+    if (!saved.ok) return fail(importSaveText(saved, locale))
+    if (keepsNarration(narration)) {
+      const narrated = await saveNarration(narration, saved.id, { title, author, language, details }, cover)
+      /** The importer was left, as by following a link: the book is saved, and the page is already moving on. */
+      if (narrated === 'left') return
+      if (!narrated.ok) return setStage({ kind: 'narration-failed', ebookId: saved.id, reason: narrated.reason })
+    }
+    await onImported(saved.id, saved.coverRefusal, source.current, saved.filled)
+  }
+
+  return { save }
+}
 
 export function BookImporter({
   imageBytesUsed,
@@ -178,269 +512,47 @@ export function BookImporter({
   const size = (bytes: number) => byteSize(i18n, bytes)
   const [stage, setStage] = useState<Stage>({ kind: 'pick' })
   const backToPicker = (error?: MessageDescriptor) => setStage({ kind: 'pick', error })
-  /** Why a file couldn't be read, in the page's language. */
-  const readProblem = (error: unknown, otherwise: MessageDescriptor) =>
-    error instanceof ImportError ? importFileText(error.problem, i18n.locale) : otherwise
   const [picks] = useState(latestPick)
-
-  const pdfBook = stage.kind === 'review' || stage.kind === 'saving' ? stage.pdf?.book : undefined
-  const openPdfBook = useRef<PdfBook | undefined>(undefined)
-  useEffect(() => {
-    if (openPdfBook.current !== pdfBook) openPdfBook.current?.close()
-    openPdfBook.current = pdfBook
-  }, [pdfBook])
-  useEffect(() => () => openPdfBook.current?.close(), [])
-
-  /**
-   * The book the reader already has of the file being reviewed, once the server has said. It is kept apart from the
-   * stage, so an answer that comes while a save runs is still there if the save fails.
-   */
-  const [duplicate, setDuplicate] = useState<Duplicate | null>(null)
-
-  /** Shows a file as read for review, and asks meanwhile whether the reader already has its book. */
-  function startReview(pick: PickToken, read: Omit<Extract<Stage, { kind: 'review' }>, 'kind'>) {
-    setStage({ kind: 'review', ...read })
-    void findDuplicate(duplicateQuery(read.draft, read.koreader ?? null)).then((found) => {
-      if (picks.isCurrent(pick)) setDuplicate(found)
-    })
-  }
-
   /** The book file being read or reviewed, which `onImported` names once it is saved. */
   const source = useRef<File | undefined>(undefined)
 
-  async function read(file: File) {
-    const pick = picks.start()
-    source.current = file
-    setDuplicate(null)
-    const kind = sourceKind(file.name)
-    /** An EPUB is held to the limit without its narration's audio, which only reading its directory tells. */
-    if (kind !== 'epub' && file.size > MAX_SOURCE_BYTES) return backToPicker(SOURCE_TOO_LARGE)
-    try {
-      if (kind === 'pdf') {
-        await readPdf(file, pick)
-        return
-      }
-      setStage({ kind: 'reading', fileName: file.name })
-      if (kind === 'epub') {
-        await readEpubFile(file, pick)
-        return
-      }
-      if (kind === 'mobi') {
-        const draft = await readKindleFile(file)
-        if (picks.isCurrent(pick)) startReview(pick, { draft, fileName: file.name })
-        return
-      }
-      const bytes = new Uint8Array(await file.arrayBuffer())
-      const draft = await openBook(file.name, bytes)
-      const koreader = epubSource(fileSource(file.name, bytes), draft)
-      if (picks.isCurrent(pick)) startReview(pick, { draft, fileName: file.name, koreader })
-    } catch (error) {
-      if (!picks.isCurrent(pick)) return
-      if (isAbort(error)) return backToPicker()
-      backToPicker(readProblem(error, READ_FAILED))
-    }
-  }
+  const pdfBook = stage.kind === 'review' || stage.kind === 'saving' ? stage.pdf?.book : undefined
+  usePdfLifecycle(pdfBook)
 
-  /** Reads an EPUB by slices, so a narrated one's audio stays on disk, then checks whether its narration can come too. */
-  async function readEpubFile(file: File, pick: PickToken) {
-    const { draft, overlay } = await openEpub(file)
-    const koreader = epubSource(await fileSourceOf(file), draft)
-    if (!picks.isCurrent(pick)) return
-    startReview(pick, {
-      draft,
-      fileName: file.name,
-      koreader,
-      narration: overlay ? { overlay, check: null, keep: true } : undefined,
-    })
-    if (!overlay) return
-    const check = await checkNarration(overlay, {
-      audiobooks,
-      audioBytesUsed,
-      bookCount,
-      limits,
-      locale: i18n.locale,
-    }).catch(() => ({
-      kind: 'refused' as const,
-      reason: msg`Its audio couldn’t be read.`,
-    }))
-    setStage((s) =>
-      s.kind === 'review' && s.narration?.overlay === overlay ? { ...s, narration: { ...s.narration, check } } : s,
-    )
-  }
+  const { duplicate, read, reread } = useFileReader({
+    setStage,
+    backToPicker,
+    picks,
+    source,
+    audiobooks,
+    audioBytesUsed,
+    bookCount,
+    limits,
+    locale: i18n.locale,
+  })
+  const { stopping, runFiles, stopQueue } = useQueueRunner({
+    setStage,
+    imageBytesUsed,
+    titleLookup,
+    limits,
+    locale: i18n.locale,
+    onQueueDone,
+  })
+  const { save } = useBookSaver({
+    setStage,
+    source,
+    audioBytesUsed,
+    titleLookup,
+    limits,
+    locale: i18n.locale,
+    onImported,
+  })
 
-  async function readPdf(file: File, pick: PickToken) {
-    const controller = new AbortController()
-    const cancel = () => {
-      controller.abort()
-      picks.invalidate()
-      backToPicker()
-    }
-    setStage({ kind: 'reading', fileName: file.name, cancel })
-    const { openPdf } = await import('./pdf-open')
-    const bytes = new Uint8Array(await file.arrayBuffer())
-    /** Fingerprinted before pdf.js is given the bytes, as its worker may take them. */
-    const source = fileSource(file.name, bytes)
-    const book = await openPdf(file.name, bytes, {
-      signal: controller.signal,
-      onProgress: (progress) => {
-        if (picks.isCurrent(pick)) setStage({ kind: 'reading', fileName: file.name, progress, cancel })
-      },
-    })
-    if (!picks.isCurrent(pick)) {
-      book.close()
-      return
-    }
-    const { draft, styles, report, overrides } = book
-    startReview(pick, {
-      draft,
-      fileName: file.name,
-      pdf: { book, read: { styles, report, overrides }, edited: false, rereading: false, run: 0 },
-      koreader: source && { ...source, pdfPages: report.pages },
-    })
-  }
-
-  async function reread(pdf: PdfReview, overrides: PdfOverrides) {
-    const pick = picks.current()
-    const current = (s: Stage): s is Extract<Stage, { kind: 'review' }> =>
-      picks.isCurrent(pick) && s.kind === 'review' && s.pdf?.book === pdf.book
-    setStage((s) => (current(s) ? { ...s, error: undefined, pdf: { ...pdf, rereading: true } } : s))
-    try {
-      const { draft: next, styles, report } = await pdf.book.reread(overrides)
-      setStage((previousStage) =>
-        current(previousStage)
-          ? {
-              ...previousStage,
-              draft: { ...previousStage.draft, chapters: next.chapters, pictures: next.pictures },
-              pdf: {
-                book: pdf.book,
-                read: { styles, report, overrides },
-                edited: false,
-                rereading: false,
-                run: pdf.run + 1,
-              },
-            }
-          : previousStage,
-      )
-    } catch (error) {
-      const message = readProblem(error, REREAD_FAILED)
-      setStage((s) => (current(s) ? { ...s, error: message, pdf: { ...pdf, rereading: false } } : s))
-    }
-  }
-
-  const queueRun = useRef<AbortController | null>(null)
-  const [stopping, setStopping] = useState(false)
-  useEffect(() => () => queueRun.current?.abort(), [])
   /** A saved book whose narration is still to come: leaving now would keep the book and lose its audiobook. */
   const narrationToCome =
     stage.kind === 'saving' && stage.progress.stage === 'details' && keepsNarration(stage.narration)
   const asksBeforeLeaving = (stage.kind === 'queue' && stage.running) || stage.kind === 'narrating' || narrationToCome
-  const narrationRun = useRef<AbortController | null>(null)
-  useEffect(() => () => narrationRun.current?.abort(), [])
-  useEffect(() => {
-    if (!asksBeforeLeaving) return
-    const ask = (event: BeforeUnloadEvent) => event.preventDefault()
-    window.addEventListener('beforeunload', ask)
-    return () => window.removeEventListener('beforeunload', ask)
-  }, [asksBeforeLeaving])
-
-  /** Imports the waiting files one after another, as they were read, and lists what came of each. */
-  async function runFiles(items: QueueItem[]) {
-    const controller = new AbortController()
-    queueRun.current = controller
-    setStopping(false)
-    setStage({ kind: 'queue', items, running: true })
-    const steps: QueueSteps = {
-      locale: i18n.locale,
-      imageBytesLeft: Math.max(0, limits.userPictureBytes - imageBytesUsed),
-      titleLookup,
-      read: readForQueue,
-      duplicate: (draft, koreader) => findDuplicate(skipQuery(draft, koreader)),
-      prepare: (draft, left) => prepareDraft(draft, { imageBytesLeft: left }),
-      book: BOOK_STEPS,
-    }
-    const done = await runQueue(
-      items,
-      steps,
-      (next) => setStage({ kind: 'queue', items: next, running: true }),
-      controller.signal,
-    )
-    if (queueRun.current === controller) queueRun.current = null
-    setStage({ kind: 'queue', items: done, running: false })
-    onQueueDone?.()
-  }
-
-  async function save(
-    draft: DraftBook,
-    fileName: string,
-    cover: ReviewCover | null,
-    plan: PicturePlan,
-    pictures: ReadonlyMap<number, ReviewPicture>,
-  ) {
-    const pdf = stage.kind === 'review' ? stage.pdf : undefined
-    const koreader = stage.kind === 'review' ? stage.koreader : undefined
-    const narration = stage.kind === 'review' ? stage.narration : undefined
-    const fail = (error: MessageDescriptor) =>
-      setStage({ kind: 'review', draft, fileName, error, pdf, koreader, narration })
-    const saveable = saveableChapters(plan.chapters)
-    if (!saveable.ok) return fail(importSaveText(saveable, i18n.locale))
-    if (isBadIsbn(draft.details.isbn)) return fail(BAD_ISBN)
-    const blobs = keptPictures(plan.uploads, (n) => pictures.get(n)?.blob)
-    if (!blobs) return fail(PICTURE_FAILED)
-
-    const { title, author, language, details } = draft
-    const direction = { pageProgression: draft.pageProgression ?? null, textDirection: draft.textDirection ?? null }
-    const saved = await savePrivateBook(
-      {
-        book: { title, author, language, ...details, ...direction },
-        chapters: saveable.chapters,
-        pictures: blobs,
-        cover,
-        koreader,
-        titleLookup,
-      },
-      BOOK_STEPS,
-      (progress) => setStage({ kind: 'saving', draft, fileName, progress, pdf, koreader, narration }),
-    ).catch(() => null)
-    if (!saved) return fail(SAVE_FAILED)
-    if (!saved.ok) return fail(importSaveText(saved, i18n.locale))
-    if (keepsNarration(narration)) {
-      const narrated = await saveNarration(narration, saved.id, { title, author, language, details }, cover)
-      /** The importer was left, as by following a link: the book is saved, and the page is already moving on. */
-      if (narrated === 'left') return
-      if (!narrated.ok) return setStage({ kind: 'narration-failed', ebookId: saved.id, reason: narrated.reason })
-    }
-    await onImported(saved.id, saved.coverRefusal, source.current, saved.filled)
-  }
-
-  /** Imports a saved book's narration as its paired audiobook; 'left' when the importer was left meanwhile. */
-  async function saveNarration(
-    narration: Narration,
-    ebookId: string,
-    book: Pick<DraftBook, 'title' | 'author' | 'language' | 'details'>,
-    cover: ReviewCover | null,
-  ): Promise<NarrationResult | 'left'> {
-    const abort = new AbortController()
-    narrationRun.current = abort
-    const show = (progress: NarrationProgress) => {
-      if (!abort.signal.aborted) setStage({ kind: 'narrating', progress })
-    }
-    show({ step: 'reading', done: 0, total: narration.overlay.audio.length })
-    let result: NarrationResult
-    try {
-      result = await importNarration(
-        { ebookId, overlay: narration.overlay, book, cover, audioBytesUsed, limits },
-        NARRATION_STEPS,
-        show,
-        abort.signal,
-      )
-    } catch (error) {
-      if (isAbort(error)) return 'left'
-      result = { ok: false, reason: msg`Something went wrong while it was imported.` }
-    } finally {
-      if (narrationRun.current === abort) narrationRun.current = null
-    }
-    return abort.signal.aborted ? 'left' : result
-  }
+  useBeforeUnloadGuard(asksBeforeLeaving)
 
   function pick(files: File[]) {
     const route = routePick(files)
@@ -496,10 +608,7 @@ export function BookImporter({
         items={stage.items}
         running={stage.running}
         stopping={stopping}
-        onStop={() => {
-          setStopping(true)
-          queueRun.current?.abort()
-        }}
+        onStop={stopQueue}
         onRetry={() => void runFiles(stage.items)}
         onDone={() => backToPicker()}
       />
@@ -538,7 +647,11 @@ export function BookImporter({
       chaptersLocked={pdf?.rereading ?? false}
       narration={stage.narration}
       onNarration={(keep) =>
-        setStage((s) => (s.kind === 'review' && s.narration ? { ...s, narration: { ...s.narration, keep } } : s))
+        setStage((current) =>
+          current.kind === 'review' && current.narration
+            ? { ...current, narration: { ...current.narration, keep } }
+            : current,
+        )
       }
       howRead={
         pdf && (
@@ -553,17 +666,11 @@ export function BookImporter({
           />
         )
       }
-      onChange={(draft) =>
-        setStage({
-          kind: 'review',
-          draft,
-          fileName: stage.fileName,
-          pdf: pdf && { ...pdf, edited: pdf.edited || draft.chapters !== stage.draft.chapters },
-          koreader: stage.koreader,
-          narration: stage.narration,
-        })
-      }
-      onSave={(draft, cover, plan, pictures) => save(draft, stage.fileName, cover, plan, pictures)}
+      onChange={(draft) => {
+        const nextPdf = pdf && { ...pdf, edited: pdf.edited || draft.chapters !== stage.draft.chapters }
+        setStage({ kind: 'review', ...sessionOf(stage), draft, pdf: nextPdf })
+      }}
+      onSave={(draft, cover, plan, pictures) => void save({ ...sessionOf(stage), draft }, cover, plan, pictures)}
       onCancel={() => {
         picks.invalidate()
         backToPicker()
@@ -815,7 +922,6 @@ function Review({
   const [preview, setPreview] = useState<number | null>(null)
   const [cover, setCover] = useState<ReviewCover | null>(null)
   const words = useMemo(() => draft.chapters.map(chapterWords), [draft.chapters])
-  const chapterCount = draft.chapters.length
   const setChapters = (chapters: DraftChapter[]) => onChange({ ...draft, chapters })
   const busy = saving !== null
   const badIsbn = isBadIsbn(draft.details.isbn)
@@ -911,45 +1017,21 @@ function Review({
 
       {narration && <NarrationNote narration={narration} disabled={busy} onKeep={(keep) => onNarration?.(keep)} />}
 
-      <fieldset disabled={busy || chaptersLocked}>
-        <legend className="text-[14px] font-medium text-ink">
-          <Trans>
-            Chapters{' '}
-            <span className="font-normal text-muted" data-testid="import-chapter-count">
-              ({chapterCount})
-            </span>
-          </Trans>
-        </legend>
-        {hasPictures && (
-          <PictureSummary
-            reading={reading}
-            plan={plan}
-            imageBytesLeft={imageBytesLeft}
-            userPictureBytes={userPictureBytes}
-          />
-        )}
-        <ol className="mt-3 divide-y divide-line rounded-xl border border-line">
-          {draft.chapters.map((chapter, i) => (
-            <ChapterRow
-              // biome-ignore lint/suspicious/noArrayIndexKey: chapters have no id; the index is their identity here.
-              key={i}
-              index={i}
-              chapter={chapter}
-              words={words[i] ?? 0}
-              previewing={preview === i}
-              onRename={(title) => setChapters(renameChapter(draft.chapters, i, title))}
-              onPreview={() => setPreview(preview === i ? null : i)}
-              onMerge={() => edit(mergeIntoPrevious(draft.chapters, i), i)}
-              onDrop={() => edit(dropChapter(draft.chapters, i), i)}
-            />
-          ))}
-        </ol>
-        {draft.chapters.length === 0 && (
-          <p className="mt-3 text-[14px] text-muted" data-testid="import-no-chapters">
-            <Trans>Every chapter has been dropped.</Trans>
-          </p>
-        )}
-      </fieldset>
+      <ChapterList
+        chapters={draft.chapters}
+        words={words}
+        preview={preview}
+        disabled={busy || chaptersLocked}
+        hasPictures={hasPictures}
+        reading={reading}
+        plan={plan}
+        imageBytesLeft={imageBytesLeft}
+        userPictureBytes={userPictureBytes}
+        onRename={(i, title) => setChapters(renameChapter(draft.chapters, i, title))}
+        onTogglePreview={(i) => setPreview(preview === i ? null : i)}
+        onMerge={(i) => edit(mergeIntoPrevious(draft.chapters, i), i)}
+        onDrop={(i) => edit(dropChapter(draft.chapters, i), i)}
+      />
 
       {preview !== null && draft.chapters[preview] && (
         <Preview
@@ -989,6 +1071,79 @@ function Review({
         )}
       </div>
     </form>
+  )
+}
+
+function ChapterList({
+  chapters,
+  words,
+  preview,
+  disabled,
+  hasPictures,
+  reading,
+  plan,
+  imageBytesLeft,
+  userPictureBytes,
+  onRename,
+  onTogglePreview,
+  onMerge,
+  onDrop,
+}: {
+  chapters: readonly DraftChapter[]
+  words: readonly number[]
+  preview: number | null
+  disabled: boolean
+  hasPictures: boolean
+  reading: boolean
+  plan: PicturePlan
+  imageBytesLeft: number
+  userPictureBytes: number
+  onRename: (index: number, title: string) => void
+  onTogglePreview: (index: number) => void
+  onMerge: (index: number) => void
+  onDrop: (index: number) => void
+}) {
+  const chapterCount = chapters.length
+  return (
+    <fieldset disabled={disabled}>
+      <legend className="text-[14px] font-medium text-ink">
+        <Trans>
+          Chapters{' '}
+          <span className="font-normal text-muted" data-testid="import-chapter-count">
+            ({chapterCount})
+          </span>
+        </Trans>
+      </legend>
+      {hasPictures && (
+        <PictureSummary
+          reading={reading}
+          plan={plan}
+          imageBytesLeft={imageBytesLeft}
+          userPictureBytes={userPictureBytes}
+        />
+      )}
+      <ol className="mt-3 divide-y divide-line rounded-xl border border-line">
+        {chapters.map((chapter, i) => (
+          <ChapterRow
+            // biome-ignore lint/suspicious/noArrayIndexKey: chapters have no id; the index is their identity here.
+            key={i}
+            index={i}
+            chapter={chapter}
+            words={words[i] ?? 0}
+            previewing={preview === i}
+            onRename={(title) => onRename(i, title)}
+            onPreview={() => onTogglePreview(i)}
+            onMerge={() => onMerge(i)}
+            onDrop={() => onDrop(i)}
+          />
+        ))}
+      </ol>
+      {chapters.length === 0 && (
+        <p className="mt-3 text-[14px] text-muted" data-testid="import-no-chapters">
+          <Trans>Every chapter has been dropped.</Trans>
+        </p>
+      )}
+    </fieldset>
   )
 }
 
@@ -1148,36 +1303,15 @@ function useObjectUrl(blob: Blob | null): string | null {
   return url
 }
 
-export interface ReviewBook {
-  title: string
-  author: string
-  details: DraftBook['details']
-  cover: DraftBook['cover']
-}
-
-export function CoverAndDetails<T extends ReviewBook>({
-  draft,
-  busy,
-  cover,
-  badIsbn,
-  onCover,
-  onChange,
-}: {
-  draft: T
-  busy: boolean
-  cover: ReviewCover | null
-  badIsbn: boolean
-  onCover: (cover: ReviewCover | null) => void
-  onChange: (draft: T) => void
-}) {
-  const { t, i18n } = useLingui()
+function useReviewCover(
+  source: DraftBook['cover'],
+  cover: ReviewCover | null,
+  onCover: (cover: ReviewCover | null) => void,
+) {
   const [problem, setProblem] = useState<MessageDescriptor | null>(null)
   const [drawing, setDrawing] = useState(false)
   const url = useObjectUrl(cover?.blob ?? null)
-  const details = draft.details
-  const setDetails = (next: Partial<DraftBook['details']>) => onChange({ ...draft, details: { ...details, ...next } })
 
-  const source = draft.cover
   useEffect(() => {
     if (!source) return
     let live = true
@@ -1205,6 +1339,41 @@ export function CoverAndDetails<T extends ReviewBook>({
     onCover({ ...drawn, from: 'upload' })
   }
 
+  function clearCover() {
+    setProblem(null)
+    onCover(null)
+  }
+
+  return { url, drawing, problem, choose, clearCover }
+}
+
+export interface ReviewBook {
+  title: string
+  author: string
+  details: DraftBook['details']
+  cover: DraftBook['cover']
+}
+
+export function CoverAndDetails<T extends ReviewBook>({
+  draft,
+  busy,
+  cover,
+  badIsbn,
+  onCover,
+  onChange,
+}: {
+  draft: T
+  busy: boolean
+  cover: ReviewCover | null
+  badIsbn: boolean
+  onCover: (cover: ReviewCover | null) => void
+  onChange: (draft: T) => void
+}) {
+  const { t, i18n } = useLingui()
+  const { url, drawing, problem, choose, clearCover } = useReviewCover(draft.cover, cover, onCover)
+  const details = draft.details
+  const setDetails = (next: Partial<DraftBook['details']>) => onChange({ ...draft, details: { ...details, ...next } })
+
   const typed = countText((details.description ?? '').length, i18n.locale)
   const most = countText(DESCRIPTION_MAX, i18n.locale)
   /** The number as typed, so "1." can be on its way to "1.5"; the draft holds what it parses to, or null. */
@@ -1226,10 +1395,7 @@ export function CoverAndDetails<T extends ReviewBook>({
         cover={cover && url ? { src: url, width: cover.width, height: cover.height } : null}
         sourceText={t(coverSource(cover?.from ?? null))}
         onChoose={(file) => void choose(file)}
-        onGenerated={() => {
-          setProblem(null)
-          onCover(null)
-        }}
+        onGenerated={clearCover}
         busy={drawing ? t`Reading the image…` : null}
         error={problem && t(problem)}
       />

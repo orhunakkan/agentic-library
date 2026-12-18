@@ -1,6 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
-import { useEffect, useId, useRef, useState } from 'react'
+import { type RefObject, useId, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { CardEditor } from '~/client/features/flashcards/CardEditor'
 import { SavedLaterNote, TAB_MESSAGE, TabNotice } from '~/client/features/reader/TabNotice'
@@ -13,7 +13,7 @@ import { groupByChapter, inReadingOrder } from '~/shared/highlights/group'
 import { countTags } from '~/shared/highlights/tags'
 import { HIGHLIGHT_OF } from './color-names'
 import { SWATCH } from './HighlightPopover'
-import { NoteEditor } from './NoteEditor'
+import { NoteEditor, useReturnFocus } from './NoteEditor'
 import { NewReaderCard, saveReaderCard } from './ReaderCard'
 import { TagEditor } from './TagEditor'
 import type { HighlightItem, HighlightsApi } from './use-highlights'
@@ -139,6 +139,9 @@ export function HighlightsTab({
   )
 }
 
+const SMALL_ACTION =
+  'inline-flex min-h-9 items-center rounded-full px-2.5 text-[12.5px] text-r-muted transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink'
+
 function Entry({
   item,
   api,
@@ -160,44 +163,25 @@ function Entry({
   setEditing: (editing: Editing | null) => void
   onNavigate?: () => void
 }) {
-  const { t, i18n } = useLingui()
+  const { t } = useLingui()
   const [expanded, setExpanded] = useState(false)
-  const [confirming, setConfirming] = useState(false)
   const [cardSaved, setCardSaved] = useState(false)
   const makingCard = editing?.card === true
   const editingTags = editing?.tags === true
-  const editingNote = editing !== null && !makingCard && !editingTags
   const place = item.status === 'missing' ? null : item.place
-  const makeCard = useRef<HTMLButtonElement>(null)
-  const editTags = useRef<HTMLButtonElement>(null)
-  /** Set when the card editor closes, so focus goes back to Make card. */
-  const refocus = useRef(false)
-  /** Set when the tag editor closes, so focus goes back to Tags. */
-  const refocusTags = useRef(false)
-
-  useEffect(() => {
-    if (makingCard || !refocus.current) return
-    refocus.current = false
-    makeCard.current?.focus()
-  }, [makingCard])
-
-  useEffect(() => {
-    if (editingTags || !refocusTags.current) return
-    refocusTags.current = false
-    editTags.current?.focus()
-  }, [editingTags])
+  const cardFocus = useReturnFocus(makingCard)
+  const tagsFocus = useReturnFocus(editingTags)
 
   const closeCard = () => {
-    refocus.current = true
+    cardFocus.arm()
     setEditing(null)
   }
   const closeTags = () => {
-    refocusTags.current = true
+    tagsFocus.arm()
     setEditing(null)
   }
   const long = item.text.length > 260 || item.text.split('\n').length > 4
-  const small =
-    'inline-flex min-h-9 items-center rounded-full px-2.5 text-[12.5px] text-r-muted transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink'
+
   return (
     <li
       data-testid="highlight-item"
@@ -221,8 +205,8 @@ function Entry({
             type="button"
             data-testid="highlight-show-more"
             data-key={item.key}
-            onClick={() => setExpanded((e) => !e)}
-            className={cn(small, '-ml-2.5')}
+            onClick={() => setExpanded((wasExpanded) => !wasExpanded)}
+            className={cn(SMALL_ACTION, '-ml-2.5')}
           >
             {expanded ? t`Show less` : t`Show more`}
           </button>
@@ -232,132 +216,220 @@ function Entry({
             <Trans>This passage changed or moved, so it can’t be shown on the page.</Trans>
           </p>
         )}
-        {makingCard && place && (
-          <div className="mt-2">
-            <CardEditor
-              initial={{ front: '', back: cardBackFromHighlight(item.text, item.note) }}
-              look="reader"
-              saveLabel={t`Save card`}
-              onCancel={closeCard}
-              onSave={async (text) => {
-                const problem = await saveReaderCard(book, fromStored(place.chapter, place.page), 'highlight', text)
-                if (problem) return problem
-                setCardSaved(true)
-                closeCard()
-                return null
-              }}
-            />
-          </div>
-        )}
-        {editingNote ? (
-          <NoteEditor
-            initial={item.note ?? ''}
-            autoFocus={editing.focus}
-            onSave={async (note) => {
-              const ok = await api.saveNote(item.key, note)
-              if (ok) setEditing(null)
-              return ok
-            }}
-            onCancel={() => setEditing(null)}
-          />
-        ) : (
-          item.note &&
-          !makingCard && (
-            <p className="mt-1.5 text-[13.5px] leading-relaxed whitespace-pre-line text-r-muted [overflow-wrap:anywhere]">
-              <span className="sr-only">{t`Note:`} </span>
-              {item.note}
-            </p>
-          )
-        )}
-        {editingTags ? (
-          <TagEditor
-            initial={item.tags}
-            suggestions={tagsUsed}
-            autoFocus={editing.focus}
-            onSave={async (tags) => {
-              const ok = await api.saveTags(item.key, tags)
-              if (ok) closeTags()
-              return ok
-            }}
-            onCancel={closeTags}
-          />
-        ) : (
-          item.tags.length > 0 &&
-          !makingCard && (
-            <ul aria-label={t`Tags`} className="mt-1.5 flex flex-wrap gap-1">
-              {item.tags.map((tag) => (
-                <li
-                  key={tag}
-                  data-testid="highlight-tag"
-                  data-key={tag}
-                  className="max-w-full rounded-full bg-r-line/60 px-2 py-0.5 text-[12px] text-r-muted [overflow-wrap:anywhere] eink:bg-r-paper eink:ring-1 eink:ring-r-ink"
-                >
-                  #{tag}
-                </li>
-              ))}
-            </ul>
-          )
-        )}
-        <div className="mt-1.5 flex flex-wrap items-center gap-1">
-          {item.place && (
-            <AppLink
-              href={item.place.href}
-              data-testid="highlight-page-link"
-              data-key={item.key}
-              preload={false}
-              onClick={onNavigate}
-              className="mr-1 inline-flex min-h-9 items-center rounded-full bg-r-accent/12 px-2.5 text-[12px] font-medium text-r-accent transition hover:bg-r-accent/20 eink:bg-r-paper eink:ring-1 eink:ring-r-ink"
-            >
-              {pageLabelText(i18n, item.place.label)}
-            </AppLink>
-          )}
-          {item.status !== 'missing' && !editing && (
-            <button
-              type="button"
-              data-testid="highlight-edit-note"
-              data-key={item.key}
-              onClick={() => setEditing({ key: item.key, focus: true })}
-              className={small}
-            >
-              {item.note ? t`Edit note` : t`Add note`}
-            </button>
-          )}
-          {item.status !== 'missing' && !editing && (
-            <button
-              ref={editTags}
-              type="button"
-              data-testid="highlight-edit-tags"
-              data-key={item.key}
-              onClick={() => setEditing({ key: item.key, focus: true, tags: true })}
-              className={small}
-            >
-              {t`Tags`}
-            </button>
-          )}
-          {cards && place && !editing && (
-            <button
-              ref={makeCard}
-              type="button"
-              data-testid="highlight-make-card"
-              data-key={item.key}
-              onClick={() => setEditing({ key: item.key, focus: true, card: true })}
-              className={small}
-            >
-              {cardSaved ? t`Card saved` : t`Make card`}
-            </button>
-          )}
-          <button
-            type="button"
-            data-testid="highlight-delete"
-            data-key={item.key}
-            onClick={() => (item.note && !confirming ? setConfirming(true) : void api.remove(item.key))}
-            onBlur={() => setConfirming(false)}
-            className={cn(small, confirming && 'font-medium text-r-emph')}
-          >
-            {confirming ? t`Delete highlight and note?` : t`Delete`}
-          </button>
-        </div>
+        <EntryEditors
+          item={item}
+          api={api}
+          book={book}
+          tagsUsed={tagsUsed}
+          place={place}
+          editing={editing}
+          onCloseNote={() => setEditing(null)}
+          onCloseCard={closeCard}
+          onCloseTags={closeTags}
+          onCardSaved={() => setCardSaved(true)}
+        />
+        <EntryActions
+          item={item}
+          place={place}
+          cards={cards}
+          editing={editing !== null}
+          cardSaved={cardSaved}
+          editTagsRef={tagsFocus.ref}
+          makeCardRef={cardFocus.ref}
+          onEdit={setEditing}
+          onRemove={() => void api.remove(item.key)}
+          onNavigate={onNavigate}
+        />
       </div>
     </li>
+  )
+}
+
+function EntryEditors({
+  item,
+  api,
+  book,
+  tagsUsed,
+  place,
+  editing,
+  onCloseNote,
+  onCloseCard,
+  onCloseTags,
+  onCardSaved,
+}: {
+  item: HighlightItem
+  api: HighlightsApi
+  book: string
+  tagsUsed: readonly string[]
+  place: HighlightItem['place']
+  editing: Editing | null
+  onCloseNote: () => void
+  onCloseCard: () => void
+  onCloseTags: () => void
+  onCardSaved: () => void
+}) {
+  const { t } = useLingui()
+  const makingCard = editing?.card === true
+  const editingTags = editing?.tags === true
+  const editingNote = editing !== null && !makingCard && !editingTags
+
+  return (
+    <>
+      {makingCard && place && (
+        <div className="mt-2">
+          <CardEditor
+            initial={{ front: '', back: cardBackFromHighlight(item.text, item.note) }}
+            look="reader"
+            saveLabel={t`Save card`}
+            onCancel={onCloseCard}
+            onSave={async (text) => {
+              const problem = await saveReaderCard(book, fromStored(place.chapter, place.page), 'highlight', text)
+              if (problem) return problem
+              onCardSaved()
+              onCloseCard()
+              return null
+            }}
+          />
+        </div>
+      )}
+      {editingNote ? (
+        <NoteEditor
+          initial={item.note ?? ''}
+          autoFocus={editing.focus}
+          onSave={async (note) => {
+            const ok = await api.saveNote(item.key, note)
+            if (ok) onCloseNote()
+            return ok
+          }}
+          onCancel={onCloseNote}
+        />
+      ) : (
+        item.note &&
+        !makingCard && (
+          <p className="mt-1.5 text-[13.5px] leading-relaxed whitespace-pre-line text-r-muted [overflow-wrap:anywhere]">
+            <span className="sr-only">{t`Note:`} </span>
+            {item.note}
+          </p>
+        )
+      )}
+      {editingTags ? (
+        <TagEditor
+          initial={item.tags}
+          suggestions={tagsUsed}
+          autoFocus={editing.focus}
+          onSave={async (tags) => {
+            const ok = await api.saveTags(item.key, tags)
+            if (ok) onCloseTags()
+            return ok
+          }}
+          onCancel={onCloseTags}
+        />
+      ) : (
+        item.tags.length > 0 &&
+        !makingCard && (
+          <ul aria-label={t`Tags`} className="mt-1.5 flex flex-wrap gap-1">
+            {item.tags.map((tag) => (
+              <li
+                key={tag}
+                data-testid="highlight-tag"
+                data-key={tag}
+                className="max-w-full rounded-full bg-r-line/60 px-2 py-0.5 text-[12px] text-r-muted [overflow-wrap:anywhere] eink:bg-r-paper eink:ring-1 eink:ring-r-ink"
+              >
+                #{tag}
+              </li>
+            ))}
+          </ul>
+        )
+      )}
+    </>
+  )
+}
+
+function EntryActions({
+  item,
+  place,
+  cards,
+  editing,
+  cardSaved,
+  editTagsRef,
+  makeCardRef,
+  onEdit,
+  onRemove,
+  onNavigate,
+}: {
+  item: HighlightItem
+  place: HighlightItem['place']
+  cards: boolean
+  editing: boolean
+  cardSaved: boolean
+  editTagsRef: RefObject<HTMLButtonElement | null>
+  makeCardRef: RefObject<HTMLButtonElement | null>
+  onEdit: (editing: Editing) => void
+  onRemove: () => void
+  onNavigate?: () => void
+}) {
+  const { t, i18n } = useLingui()
+  const [confirming, setConfirming] = useState(false)
+
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center gap-1">
+      {item.place && (
+        <AppLink
+          href={item.place.href}
+          data-testid="highlight-page-link"
+          data-key={item.key}
+          preload={false}
+          onClick={onNavigate}
+          className="mr-1 inline-flex min-h-9 items-center rounded-full bg-r-accent/12 px-2.5 text-[12px] font-medium text-r-accent transition hover:bg-r-accent/20 eink:bg-r-paper eink:ring-1 eink:ring-r-ink"
+        >
+          {pageLabelText(i18n, item.place.label)}
+        </AppLink>
+      )}
+      {item.status !== 'missing' && !editing && (
+        <button
+          type="button"
+          data-testid="highlight-edit-note"
+          data-key={item.key}
+          onClick={() => onEdit({ key: item.key, focus: true })}
+          className={SMALL_ACTION}
+        >
+          {item.note ? t`Edit note` : t`Add note`}
+        </button>
+      )}
+      {item.status !== 'missing' && !editing && (
+        <button
+          ref={editTagsRef}
+          type="button"
+          data-testid="highlight-edit-tags"
+          data-key={item.key}
+          onClick={() => onEdit({ key: item.key, focus: true, tags: true })}
+          className={SMALL_ACTION}
+        >
+          {t`Tags`}
+        </button>
+      )}
+      {cards && place && !editing && (
+        <button
+          ref={makeCardRef}
+          type="button"
+          data-testid="highlight-make-card"
+          data-key={item.key}
+          onClick={() => onEdit({ key: item.key, focus: true, card: true })}
+          className={SMALL_ACTION}
+        >
+          {cardSaved ? t`Card saved` : t`Make card`}
+        </button>
+      )}
+      <button
+        type="button"
+        data-testid="highlight-delete"
+        data-key={item.key}
+        onClick={() => (item.note && !confirming ? setConfirming(true) : onRemove())}
+        onBlur={() => setConfirming(false)}
+        className={cn(SMALL_ACTION, confirming && 'font-medium text-r-emph')}
+      >
+        {confirming ? t`Delete highlight and note?` : t`Delete`}
+      </button>
+    </div>
   )
 }

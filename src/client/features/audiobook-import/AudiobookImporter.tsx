@@ -1,7 +1,7 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
+import { type Dispatch, type FormEvent, type ReactNode, type SetStateAction, useEffect, useRef, useState } from 'react'
 import { Button, Notice, TextField } from '~/client/features/account/ui'
 import { fileSizeMessage, lengthMessage } from '~/client/features/book-details/book-facts'
 import { uploadCover } from '~/client/features/book-details/details-client'
@@ -58,59 +58,31 @@ const detailsOf = ({ details }: AudiobookDraft) => ({
   ...seriesForUpload(details),
 })
 
-export function AudiobookImporter({
-  files,
-  audioBytesUsed,
+/** Manages audiobook upload, resume, finish, detail lookup, cancellation, and beforeunload protection. */
+function useAudiobookUpload({
+  stage,
+  setStage,
+  cover,
   titleLookup,
-  limits,
   onImported,
   onCancel,
 }: {
-  files: File[]
-  audioBytesUsed: number
-  /** Whether the reader has new books looked up by title and author. */
+  stage: Stage
+  setStage: Dispatch<SetStateAction<Stage>>
+  cover: ReviewCover | null
   titleLookup: boolean
-  limits: InstanceLimits
   onImported: (id: string, coverRefusal?: CoverRefusal, source?: File, filled?: FilledField[]) => Promise<void>
   onCancel: (error?: MessageDescriptor) => void
 }) {
   const { i18n } = useLingui()
   const size = (bytes: number) => byteSize(i18n, bytes)
-  const [stage, setStage] = useState<Stage>({ kind: 'reading', done: 0, total: files.length })
-  const [cover, setCover] = useState<ReviewCover | null>(null)
   const controller = useRef<AbortController | null>(null)
   const coverRefusal = useRef<CoverRefusal | undefined>(undefined)
-  const cancelled = useRef(onCancel)
-  cancelled.current = onCancel
-
-  useEffect(() => {
-    const reading = new AbortController()
-    void readAudiobook(files, {
-      audioBytesUsed,
-      limits,
-      signal: reading.signal,
-      onProgress: (done, total) => !reading.signal.aborted && setStage({ kind: 'reading', done, total }),
-    }).then(
-      (draft) => !reading.signal.aborted && setStage({ kind: 'review', draft }),
-      (error) => {
-        if (reading.signal.aborted || isAbort(error)) return
-        const problem = error instanceof AudiobookReadError ? error.problem : null
-        cancelled.current(
-          problemText(
-            problem ?? { code: 'unreadable', reason: READ_REASONS.unknown },
-            (bytes) => byteSize(i18n, bytes),
-            i18n.locale,
-          ),
-        )
-      },
-    )
-    return () => reading.abort()
-  }, [files, audioBytesUsed, limits, i18n])
 
   const busy = stage.kind === 'uploading' || stage.kind === 'stopped' || stage.kind === 'checking'
   useEffect(() => {
     if (!busy) return
-    const ask = (e: BeforeUnloadEvent) => e.preventDefault()
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault()
     window.addEventListener('beforeunload', ask)
     return () => window.removeEventListener('beforeunload', ask)
   }, [busy])
@@ -160,7 +132,10 @@ export function AudiobookImporter({
   }
 
   async function start(draft: AudiobookDraft) {
-    const chapters = draft.chapters.map((c, i) => ({ ...c, title: c.title.trim() || `Chapter ${i + 1}` }))
+    const chapters = draft.chapters.map((chapter, i) => ({
+      ...chapter,
+      title: chapter.title.trim() || `Chapter ${i + 1}`,
+    }))
     setStage({ kind: 'uploading', draft, id: '', sent: 0 })
     const started = await startAudiobook({
       title: draft.title.trim(),
@@ -168,7 +143,7 @@ export function AudiobookImporter({
       narrator: draft.narrator.trim() || null,
       language: draft.language.trim(),
       details: detailsOf(draft),
-      files: draft.files.map((f) => ({ type: draft.type, bytes: f.size })),
+      files: draft.files.map((file) => ({ type: draft.type, bytes: file.size })),
       chapters,
       cover: cover !== null,
     })
@@ -192,6 +167,64 @@ export function AudiobookImporter({
     onCancel()
   }
 
+  return { start, resume: upload, cancel }
+}
+
+export function AudiobookImporter({
+  files,
+  audioBytesUsed,
+  titleLookup,
+  limits,
+  onImported,
+  onCancel,
+}: {
+  files: File[]
+  audioBytesUsed: number
+  /** Whether the reader has new books looked up by title and author. */
+  titleLookup: boolean
+  limits: InstanceLimits
+  onImported: (id: string, coverRefusal?: CoverRefusal, source?: File, filled?: FilledField[]) => Promise<void>
+  onCancel: (error?: MessageDescriptor) => void
+}) {
+  const { i18n } = useLingui()
+  const [stage, setStage] = useState<Stage>({ kind: 'reading', done: 0, total: files.length })
+  const [cover, setCover] = useState<ReviewCover | null>(null)
+  const cancelled = useRef(onCancel)
+  cancelled.current = onCancel
+
+  useEffect(() => {
+    const reading = new AbortController()
+    void readAudiobook(files, {
+      audioBytesUsed,
+      limits,
+      signal: reading.signal,
+      onProgress: (done, total) => !reading.signal.aborted && setStage({ kind: 'reading', done, total }),
+    }).then(
+      (draft) => !reading.signal.aborted && setStage({ kind: 'review', draft }),
+      (error) => {
+        if (reading.signal.aborted || isAbort(error)) return
+        const problem = error instanceof AudiobookReadError ? error.problem : null
+        cancelled.current(
+          problemText(
+            problem ?? { code: 'unreadable', reason: READ_REASONS.unknown },
+            (bytes) => byteSize(i18n, bytes),
+            i18n.locale,
+          ),
+        )
+      },
+    )
+    return () => reading.abort()
+  }, [files, audioBytesUsed, limits, i18n])
+
+  const { start, resume, cancel } = useAudiobookUpload({
+    stage,
+    setStage,
+    cover,
+    titleLookup,
+    onImported,
+    onCancel,
+  })
+
   if (stage.kind === 'reading')
     return (
       <div className="mt-4 grid justify-items-center gap-3 rounded-xl border-2 border-dashed border-line px-5 py-10">
@@ -206,32 +239,6 @@ export function AudiobookImporter({
 
   const { draft } = stage
 
-  function progressOf(stage: Exclude<Stage, { kind: 'reading' }>) {
-    if (stage.kind === 'uploading' || stage.kind === 'stopped')
-      return (
-        <UploadProgress
-          sent={stage.sent}
-          total={draft.bytes}
-          stopped={stage.kind === 'stopped'}
-          onResume={stage.kind === 'stopped' ? () => void upload(draft, stage.id, stage.received) : undefined}
-          onCancel={cancel}
-        />
-      )
-    if (stage.kind === 'checking')
-      return (
-        <StatusLine testId="audiobook-import-checking">
-          <Trans>Checking the audiobook…</Trans>
-        </StatusLine>
-      )
-    if (stage.kind === 'details')
-      return (
-        <StatusLine testId="audiobook-import-details">
-          <Trans>Looking up the cover and details…</Trans>
-        </StatusLine>
-      )
-    return null
-  }
-
   return (
     <Review
       draft={draft}
@@ -242,7 +249,16 @@ export function AudiobookImporter({
       onChange={(next) => stage.kind === 'review' && setStage({ kind: 'review', draft: next })}
       onImport={() => void start(draft)}
       onCancel={cancel}
-      progress={progressOf(stage)}
+      progress={
+        stage.kind === 'review' ? null : (
+          <UploadStageProgress
+            stage={stage}
+            totalBytes={draft.bytes}
+            onResume={(id, received) => void resume(draft, id, received)}
+            onCancel={cancel}
+          />
+        )
+      }
     />
   )
 }
@@ -253,6 +269,40 @@ function ReadingFiles({ done, total }: { done: string; total: string }) {
     <Trans>
       Reading the files… {done} of {total}
     </Trans>
+  )
+}
+
+function UploadStageProgress({
+  stage,
+  totalBytes,
+  onResume,
+  onCancel,
+}: {
+  stage: Exclude<Stage, { kind: 'reading' | 'review' }>
+  totalBytes: number
+  onResume: (id: string, received: number[]) => void
+  onCancel: () => void
+}) {
+  if (stage.kind === 'uploading' || stage.kind === 'stopped')
+    return (
+      <UploadProgress
+        sent={stage.sent}
+        total={totalBytes}
+        stopped={stage.kind === 'stopped'}
+        onResume={stage.kind === 'stopped' ? () => onResume(stage.id, stage.received) : undefined}
+        onCancel={onCancel}
+      />
+    )
+  if (stage.kind === 'checking')
+    return (
+      <StatusLine testId="audiobook-import-checking">
+        <Trans>Checking the audiobook…</Trans>
+      </StatusLine>
+    )
+  return (
+    <StatusLine testId="audiobook-import-details">
+      <Trans>Looking up the cover and details…</Trans>
+    </StatusLine>
   )
 }
 

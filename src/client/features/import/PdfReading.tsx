@@ -27,23 +27,19 @@ export interface PdfReadingProps {
 }
 
 export function PdfReading({ styles, report, overrides, edited, rereading, disabled, onReread }: PdfReadingProps) {
-  const { t, i18n } = useLingui()
+  const { t } = useLingui()
   const id = useId()
   const [pending, setPending] = useState<PdfOverrides | null>(null)
-  const dialog = useRef<HTMLDialogElement>(null)
-  const shown = shownStyles(styles)
-  const body = bodyOf(styles)
-
-  useEffect(() => {
-    const el = dialog.current
-    if (!el) return
-    if (pending && !el.open) el.showModal()
-    if (!pending && el.open) el.close()
-  }, [pending])
 
   const change = (next: PdfOverrides) => {
     if (edited) setPending(next)
     else onReread(next)
+  }
+
+  const confirmReread = () => {
+    const next = pending
+    setPending(null)
+    if (next) onReread(next)
   }
 
   return (
@@ -99,78 +95,7 @@ export function PdfReading({ styles, report, overrides, edited, rereading, disab
           </div>
         )}
 
-        <div>
-          <p id={`${id}-styles`} className="text-[14px] font-medium text-ink">
-            <Trans>Text styles</Trans>
-          </p>
-          <table aria-labelledby={`${id}-styles`} className="mt-2 block w-full text-left text-[13.5px] sm:table">
-            <thead className="sr-only sm:not-sr-only sm:table-header-group">
-              <tr className="text-muted">
-                <th scope="col" className="py-2 pr-3 font-medium">
-                  <Trans>Sample</Trans>
-                </th>
-                <th scope="col" className="py-2 pr-3 font-medium">
-                  <Trans>Font</Trans>
-                </th>
-                <th scope="col" className="py-2 pr-3 font-medium">
-                  <Trans context="the part of the text in a style">Share</Trans>
-                </th>
-                <th scope="col" className="py-2 font-medium">
-                  <Trans>Read as</Trans>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="block divide-y divide-line sm:table-row-group">
-              {shown.map((style) => {
-                const selectId = `${id}-${style.key}`
-                const font = t(fontText(style, i18n.locale))
-                return (
-                  <tr
-                    key={style.key}
-                    className="block py-3 sm:table-row sm:py-0"
-                    data-testid="pdf-style"
-                    data-key={style.key}
-                  >
-                    <td className="block max-w-full truncate sm:table-cell sm:max-w-[22ch] sm:py-2 sm:pr-3">
-                      <span
-                        className="text-ink"
-                        style={{ fontFamily: 'var(--font-reader)', fontSize: `${sampleScale(style, body)}em` }}
-                      >
-                        {style.sample}
-                      </span>
-                    </td>
-                    <td className="inline sm:table-cell sm:py-2 sm:pr-3 text-muted">{font}</td>
-                    <td className="inline pl-2 sm:table-cell sm:py-2 sm:pr-3 sm:pl-0 text-muted tabular">
-                      <span className="sm:hidden" aria-hidden>
-                        ·{' '}
-                      </span>
-                      {shareText(style, styles, i18n.locale)}
-                    </td>
-                    <td className="mt-2 block sm:mt-0 sm:table-cell sm:py-2">
-                      <label htmlFor={selectId} className="sr-only">
-                        <Trans>Read {font} as</Trans>
-                      </label>
-                      <select
-                        id={selectId}
-                        value={kindOf(style, overrides)}
-                        onChange={(e) => change(withKind(overrides, style, e.target.value as StyleKind))}
-                        className="h-11 w-full rounded-xl border border-line bg-page px-3 text-[15px] text-ink outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15 sm:w-auto"
-                        data-testid="pdf-style-kind"
-                        data-key={style.key}
-                      >
-                        {KIND_LABELS.map(({ kind, label }) => (
-                          <option key={kind} value={kind}>
-                            {t(label)}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+        <TextStylesTable id={id} styles={styles} overrides={overrides} onChange={change} />
       </fieldset>
 
       {rereading && (
@@ -181,36 +106,149 @@ export function PdfReading({ styles, report, overrides, edited, rereading, disab
         </div>
       )}
 
-      <dialog
-        ref={dialog}
-        aria-labelledby={`${id}-confirm`}
-        data-testid="pdf-reread-dialog"
-        onCancel={(e) => {
-          e.preventDefault()
-          setPending(null)
-        }}
-        className="m-auto max-w-[min(420px,calc(100vw-32px))] rounded-[22px] border border-line bg-surface p-6 text-ink backdrop:bg-black/40"
-      >
-        <p id={`${id}-confirm`} className="text-[15px] leading-relaxed">
-          <Trans>Reading the PDF again undoes your chapter changes.</Trans>
-        </p>
-        <div className="mt-5 flex flex-wrap gap-3">
-          <Button
-            type="button"
-            data-testid="pdf-reread-confirm"
-            onClick={() => {
-              const next = pending
-              setPending(null)
-              if (next) onReread(next)
-            }}
-          >
-            <Trans>Read again</Trans>
-          </Button>
-          <Button type="button" variant="secondary" onClick={() => setPending(null)} data-testid="pdf-reread-cancel">
-            <Trans>Cancel</Trans>
-          </Button>
-        </div>
-      </dialog>
+      <RereadConfirmDialog
+        id={id}
+        open={pending !== null}
+        onConfirm={confirmReread}
+        onCancel={() => setPending(null)}
+      />
     </section>
+  )
+}
+
+function TextStylesTable({
+  id,
+  styles,
+  overrides,
+  onChange,
+}: {
+  id: string
+  styles: readonly PdfStyle[]
+  overrides: PdfOverrides
+  onChange: (next: PdfOverrides) => void
+}) {
+  const { t, i18n } = useLingui()
+  const shown = shownStyles(styles)
+  const body = bodyOf(styles)
+
+  return (
+    <div>
+      <p id={`${id}-styles`} className="text-[14px] font-medium text-ink">
+        <Trans>Text styles</Trans>
+      </p>
+      <table aria-labelledby={`${id}-styles`} className="mt-2 block w-full text-left text-[13.5px] sm:table">
+        <thead className="sr-only sm:not-sr-only sm:table-header-group">
+          <tr className="text-muted">
+            <th scope="col" className="py-2 pr-3 font-medium">
+              <Trans>Sample</Trans>
+            </th>
+            <th scope="col" className="py-2 pr-3 font-medium">
+              <Trans>Font</Trans>
+            </th>
+            <th scope="col" className="py-2 pr-3 font-medium">
+              <Trans context="the part of the text in a style">Share</Trans>
+            </th>
+            <th scope="col" className="py-2 font-medium">
+              <Trans>Read as</Trans>
+            </th>
+          </tr>
+        </thead>
+        <tbody className="block divide-y divide-line sm:table-row-group">
+          {shown.map((style) => {
+            const selectId = `${id}-${style.key}`
+            const font = t(fontText(style, i18n.locale))
+            return (
+              <tr
+                key={style.key}
+                className="block py-3 sm:table-row sm:py-0"
+                data-testid="pdf-style"
+                data-key={style.key}
+              >
+                <td className="block max-w-full truncate sm:table-cell sm:max-w-[22ch] sm:py-2 sm:pr-3">
+                  <span
+                    className="text-ink"
+                    style={{ fontFamily: 'var(--font-reader)', fontSize: `${sampleScale(style, body)}em` }}
+                  >
+                    {style.sample}
+                  </span>
+                </td>
+                <td className="inline sm:table-cell sm:py-2 sm:pr-3 text-muted">{font}</td>
+                <td className="inline pl-2 sm:table-cell sm:py-2 sm:pr-3 sm:pl-0 text-muted tabular">
+                  <span className="sm:hidden" aria-hidden>
+                    ·{' '}
+                  </span>
+                  {shareText(style, styles, i18n.locale)}
+                </td>
+                <td className="mt-2 block sm:mt-0 sm:table-cell sm:py-2">
+                  <label htmlFor={selectId} className="sr-only">
+                    <Trans>Read {font} as</Trans>
+                  </label>
+                  <select
+                    id={selectId}
+                    value={kindOf(style, overrides)}
+                    onChange={(event) => onChange(withKind(overrides, style, event.target.value as StyleKind))}
+                    className="h-11 w-full rounded-xl border border-line bg-page px-3 text-[15px] text-ink outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15 sm:w-auto"
+                    data-testid="pdf-style-kind"
+                    data-key={style.key}
+                  >
+                    {KIND_LABELS.map(({ kind, label }) => (
+                      <option key={kind} value={kind}>
+                        {t(label)}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function RereadConfirmDialog({
+  id,
+  open,
+  onConfirm,
+  onCancel,
+}: {
+  id: string
+  open: boolean
+  onConfirm: () => void
+  onCancel: () => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    const element = dialog.current
+    if (!element) return
+    if (open && !element.open) element.showModal()
+    if (!open && element.open) element.close()
+  }, [open])
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={`${id}-confirm`}
+      data-testid="pdf-reread-dialog"
+      onCancel={(event) => {
+        event.preventDefault()
+        onCancel()
+      }}
+      className="m-auto max-w-[min(420px,calc(100vw-32px))] rounded-[22px] border border-line bg-surface p-6 text-ink backdrop:bg-black/40"
+    >
+      <p id={`${id}-confirm`} className="text-[15px] leading-relaxed">
+        <Trans>Reading the PDF again undoes your chapter changes.</Trans>
+      </p>
+      <div className="mt-5 flex flex-wrap gap-3">
+        <Button type="button" data-testid="pdf-reread-confirm" onClick={onConfirm}>
+          <Trans>Read again</Trans>
+        </Button>
+        <Button type="button" variant="secondary" onClick={onCancel} data-testid="pdf-reread-cancel">
+          <Trans>Cancel</Trans>
+        </Button>
+      </div>
+    </dialog>
   )
 }

@@ -27,6 +27,27 @@ export function focusIsFree(within: Element | null): boolean {
   return activeElement === null || activeElement === body || within?.contains(activeElement) === true
 }
 
+/**
+ * Returns focus to a trigger button once its inline editor closes. Only focuses when `arm` was called before closing,
+ * so mounting with `open === false` leaves focus untouched.
+ */
+export function useReturnFocus(open: boolean) {
+  const ref = useRef<HTMLButtonElement>(null)
+  const armed = useRef(false)
+
+  useEffect(() => {
+    if (open || !armed.current) return
+    armed.current = false
+    ref.current?.focus()
+  }, [open])
+
+  const arm = () => {
+    armed.current = true
+  }
+
+  return { ref, arm }
+}
+
 /** The editor's colours, as `CardEditor`'s: the app's own pages', or the reader's, which follow its theme. */
 const LOOKS = {
   page: {

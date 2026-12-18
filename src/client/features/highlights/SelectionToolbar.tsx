@@ -5,11 +5,12 @@ import {
   Highlighter,
   Languages,
   Lightbulb,
+  type LucideIcon,
   MessagesSquare,
   NotebookPen,
   PenLine,
 } from 'lucide-react'
-import { type RefObject, useEffect, useState } from 'react'
+import { type MouseEvent, type ReactNode, type RefObject, useEffect, useState } from 'react'
 import { QUOTE_MAX } from '~/client/features/ask/ask-client'
 import type { LookupTarget } from '~/client/features/lookup/lookup-answers'
 import type { PageRoot } from '~/client/features/reader/Page'
@@ -70,11 +71,12 @@ export function toolbarWidth(
 
 const BLOCKS = 'p, li, blockquote, dd, dt, td, th, figcaption, h1, h2, h3, h4, h5, h6'
 
+function elementOf(node: Node): Element | null {
+  return node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement
+}
+
 function sentenceOf(range: Range, root: HTMLElement, lang: string): string | null {
-  const start = range.startContainer
-  const block = (start.nodeType === Node.ELEMENT_NODE ? (start as Element) : start.parentElement)?.closest<HTMLElement>(
-    BLOCKS,
-  )
+  const block = elementOf(range.startContainer)?.closest<HTMLElement>(BLOCKS)
   if (!block || !root.contains(block)) return null
   /** Read as the page's text is, so a note shown in the text is no part of the sentence. */
   const page = readPage(block)
@@ -87,17 +89,14 @@ function sentenceOf(range: Range, root: HTMLElement, lang: string): string | nul
  * the selection is often as tall as the page.
  */
 function anchorOf(range: Range): DOMRect {
-  const end = range.endContainer
-  const element = end.nodeType === Node.ELEMENT_NODE ? (end as Element) : end.parentElement
+  const element = elementOf(range.endContainer)
   const isVertical = element !== null && getComputedStyle(element).writingMode.startsWith('vertical')
   const lines = isVertical ? [...range.getClientRects()].filter((box) => box.width > 0 && box.height > 0) : []
   return lines.at(-1) ?? range.getBoundingClientRect()
 }
 
 function inCode(range: Range): boolean {
-  const node = range.commonAncestorContainer
-  const el = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement
-  return el?.closest('pre, code') != null
+  return elementOf(range.commonAncestorContainer)?.closest('pre, code') != null
 }
 
 export function selectionIn(area: HTMLElement | null, selection: Selection | null): string | null {
@@ -106,6 +105,43 @@ export function selectionIn(area: HTMLElement | null, selection: Selection | nul
   if (!area.contains(range.commonAncestorContainer)) return null
   const text = selection.toString().replace(/\s+/g, ' ').trim()
   return text ? [...text].slice(0, QUOTE_MAX).join('') : null
+}
+
+function passageFor(
+  range: Range,
+  rootOf: (node: Node) => PageRoot | null,
+  highlighting: boolean,
+): { root: PageRoot | null; passage: Selected | null; path: string | null } {
+  const root = highlighting ? (rootOf(range.startContainer) ?? rootOf(range.endContainer)) : null
+  if (!root?.el.isConnected) return { root, passage: null, path: null }
+  const page = readPage(root.el)
+  const span = spanOf(page, range)
+  if (!span) return { root, passage: null, path: null }
+  return { root, passage: { ...span, text: page.text.slice(span.start, span.end) }, path: root.path }
+}
+
+function lookupFor(
+  selection: Selection,
+  range: Range,
+  rect: DOMRect,
+  {
+    canLookUp,
+    passage,
+    root,
+    lang,
+  }: { canLookUp: boolean; passage: Selected | null; root: PageRoot | null; lang: string },
+): LookupTarget | null {
+  const selectedText = selection.toString().trim()
+  const kind = canLookUp && !inCode(range) ? selectionKind(selectedText) : null
+  if (!kind) return null
+  return {
+    kind,
+    text: selectedText,
+    term: kind === 'term' ? lookupTerm(selectedText) : null,
+    context: kind === 'term' && passage && root ? sentenceOf(range, root.el, lang) : null,
+    path: root?.path ?? null,
+    rect,
+  }
 }
 
 function spotFor(
@@ -134,31 +170,10 @@ function spotFor(
   const quote = selectionIn(area, selection)
   if (!quote || !selection) return null
   const range = selection.getRangeAt(0)
-  let passage: Selected | null = null
-  let path: string | null = null
-  const root = highlighting ? (rootOf(range.startContainer) ?? rootOf(range.endContainer)) : null
-  if (root?.el.isConnected) {
-    const page = readPage(root.el)
-    const span = spanOf(page, range)
-    if (span) {
-      passage = { ...span, text: page.text.slice(span.start, span.end) }
-      path = root.path
-    }
-  }
+  const { root, passage, path } = passageFor(range, rootOf, highlighting)
   const tooLong = passage !== null && codePointCount(passage.text) > MAX_PASSAGE
   const rect = anchorOf(range)
-  const selectedText = selection.toString().trim()
-  const kind = canLookUp && !inCode(range) ? selectionKind(selectedText) : null
-  const lookup: LookupTarget | null = kind
-    ? {
-        kind,
-        text: selectedText,
-        term: kind === 'term' ? lookupTerm(selectedText) : null,
-        context: kind === 'term' && passage && root ? sentenceOf(range, root.el, lang) : null,
-        path: root?.path ?? null,
-        rect,
-      }
-    : null
+  const lookup = lookupFor(selection, range, rect, { canLookUp, passage, root, lang })
   if (!canAsk && !passage && !lookup) return null
   const width = toolbarWidth(
     { passage: passage !== null, readAloud: canReadAloud, lookup: lookup !== null, write: canWrite },
@@ -168,6 +183,101 @@ function spotFor(
   const playerHeight = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--player-h')) || 0
   const top = toolbarTop(rect, { touch, viewportHeight: window.innerHeight, playerHeight })
   return { quote, lookup, passage, path, tooLong, top, left, width }
+}
+
+/** Tracks the current text selection's toolbar anchor across selectionchange, scroll, and resize events. */
+function useSelectionSpot({
+  area,
+  rootOf,
+  highlighting,
+  canAsk,
+  canReadAloud,
+  canLookUp,
+  canWrite,
+  lang,
+}: {
+  area: RefObject<HTMLElement | null>
+  rootOf: (node: Node) => PageRoot | null
+  highlighting: boolean
+  canAsk: boolean
+  canReadAloud: boolean
+  canLookUp: boolean
+  canWrite: boolean
+  lang: string
+}) {
+  const [spot, setSpot] = useState<Spot | null>(null)
+
+  useEffect(() => {
+    let timer = 0
+    const touch = window.matchMedia('(pointer: coarse)').matches
+    const place = () =>
+      setSpot(
+        spotFor(area.current, document.getSelection(), {
+          rootOf,
+          highlighting,
+          canAsk,
+          canReadAloud,
+          canLookUp,
+          canWrite,
+          lang,
+          touch,
+        }),
+      )
+    const onChange = () => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(place, 120)
+    }
+    document.addEventListener('selectionchange', onChange)
+    window.addEventListener('scroll', onChange, { passive: true, capture: true })
+    window.addEventListener('resize', onChange)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('selectionchange', onChange)
+      window.removeEventListener('scroll', onChange, { capture: true })
+      window.removeEventListener('resize', onChange)
+    }
+  }, [area, rootOf, highlighting, canAsk, canReadAloud, canLookUp, canWrite, lang])
+
+  return [spot, setSpot] as const
+}
+
+const TOOLBAR_BUTTON =
+  'inline-flex h-10 min-w-0 items-center justify-center gap-2 rounded-full px-3.5 max-[559px]:gap-1.5 max-[559px]:px-2.5 font-sans text-[13.5px] font-medium text-r-ink transition hover:bg-r-line/60 eink:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-r-accent disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent'
+
+/** Prevents mouse-down on a toolbar button from collapsing the active text selection before click runs. */
+const keepSelection = (event: MouseEvent) => event.preventDefault()
+
+function ToolbarButton({
+  icon: Icon,
+  testId,
+  title,
+  disabled,
+  className,
+  onClick,
+  children,
+}: {
+  icon: LucideIcon
+  testId: string
+  title?: string
+  disabled?: boolean
+  className?: string
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      onMouseDown={keepSelection}
+      disabled={disabled}
+      title={title}
+      data-testid={testId}
+      onClick={onClick}
+      className={cn(TOOLBAR_BUTTON, className)}
+    >
+      <Icon className="size-4 shrink-0 text-r-accent" aria-hidden />
+      {children}
+    </button>
+  )
 }
 
 export function SelectionToolbar({
@@ -203,50 +313,41 @@ export function SelectionToolbar({
   onWrite?: (end: number, path: string) => void
 }) {
   const { t } = useLingui()
-  const [spot, setSpot] = useState<Spot | null>(null)
-  const canAsk = onAsk !== undefined
-  const canReadAloud = onReadAloud !== undefined
-  const canLookUp = onLookUp !== undefined
-  const canWrite = onWrite !== undefined
-
-  useEffect(() => {
-    let timer = 0
-    const touch = window.matchMedia('(pointer: coarse)').matches
-    const place = () =>
-      setSpot(
-        spotFor(area.current, document.getSelection(), {
-          rootOf,
-          highlighting,
-          canAsk,
-          canReadAloud,
-          canLookUp,
-          canWrite,
-          lang,
-          touch,
-        }),
-      )
-    const onChange = () => {
-      window.clearTimeout(timer)
-      timer = window.setTimeout(place, 120)
-    }
-    document.addEventListener('selectionchange', onChange)
-    window.addEventListener('scroll', onChange, { passive: true, capture: true })
-    window.addEventListener('resize', onChange)
-    return () => {
-      window.clearTimeout(timer)
-      document.removeEventListener('selectionchange', onChange)
-      window.removeEventListener('scroll', onChange, { capture: true })
-      window.removeEventListener('resize', onChange)
-    }
-  }, [area, rootOf, highlighting, canAsk, canReadAloud, canLookUp, canWrite, lang])
+  const [spot, setSpot] = useSelectionSpot({
+    area,
+    rootOf,
+    highlighting,
+    canAsk: onAsk !== undefined,
+    canReadAloud: onReadAloud !== undefined,
+    canLookUp: onLookUp !== undefined,
+    canWrite: onWrite !== undefined,
+    lang,
+  })
 
   if (!spot) return null
-  const button =
-    'inline-flex h-10 min-w-0 items-center justify-center gap-2 rounded-full px-3.5 max-[559px]:gap-1.5 max-[559px]:px-2.5 font-sans text-[13.5px] font-medium text-r-ink transition hover:bg-r-line/60 eink:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-r-accent disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent'
-  const keep = (e: React.MouseEvent) => e.preventDefault()
   const passage = spot.passage
   const path = spot.path ?? ''
   const tooLongTitle = spot.tooLong ? t`Select less than about a page to highlight it` : undefined
+  const act = (action: () => void) => () => {
+    action()
+    setSpot(null)
+  }
+
+  let audio: { testId: string; label: string; onClick: () => void } | null = null
+  if (passage && onListen && listensAt?.(path)) {
+    audio = {
+      testId: 'selection-listen',
+      label: t`Listen from here`,
+      onClick: act(() => onListen(passage.start, path)),
+    }
+  } else if (passage && onReadAloud) {
+    audio = {
+      testId: 'selection-read-aloud',
+      label: t`Read aloud from here`,
+      onClick: act(() => onReadAloud(passage.start, path)),
+    }
+  }
+
   return (
     <div
       data-chrome
@@ -256,143 +357,87 @@ export function SelectionToolbar({
     >
       {passage && (
         <>
-          <button
-            type="button"
-            onMouseDown={keep}
+          <ToolbarButton
+            icon={Highlighter}
             disabled={spot.tooLong}
             title={tooLongTitle}
-            data-testid="selection-highlight"
-            onClick={() => {
-              onHighlight(passage, false, path)
-              setSpot(null)
-            }}
-            className={button}
+            testId="selection-highlight"
+            onClick={act(() => onHighlight(passage, false, path))}
           >
-            <Highlighter className="size-4 shrink-0 text-r-accent" aria-hidden />
             {t`Highlight`}
-          </button>
-          <button
-            type="button"
-            onMouseDown={keep}
+          </ToolbarButton>
+          <ToolbarButton
+            icon={NotebookPen}
             disabled={spot.tooLong}
             title={tooLongTitle}
-            data-testid="selection-note"
-            onClick={() => {
-              onHighlight(passage, true, path)
-              setSpot(null)
-            }}
-            className={button}
+            testId="selection-note"
+            onClick={act(() => onHighlight(passage, true, path))}
           >
-            <NotebookPen className="size-4 shrink-0 text-r-accent" aria-hidden />
             <span className="max-[419px]:sr-only">{t`Note`}</span>
-          </button>
+          </ToolbarButton>
           {onWrite && (
-            <button
-              type="button"
-              onMouseDown={keep}
+            <ToolbarButton
+              icon={PenLine}
               title={t`Write below this paragraph`}
-              data-testid="selection-write"
-              onClick={() => {
-                onWrite(passage.end, path)
-                setSpot(null)
-              }}
-              className={cn(button, 'max-[559px]:hidden')}
+              testId="selection-write"
+              onClick={act(() => onWrite(passage.end, path))}
+              className="max-[559px]:hidden"
             >
-              <PenLine className="size-4 shrink-0 text-r-accent" aria-hidden />
               <span className="max-[899px]:sr-only">{t`Write`}</span>
-            </button>
+            </ToolbarButton>
           )}
         </>
       )}
       {onAsk && onExplain && (
         <>
-          <button
-            type="button"
-            onMouseDown={keep}
-            data-testid="selection-ask"
-            onClick={() => {
-              onAsk(spot.quote)
-              setSpot(null)
-            }}
-            className={cn(button, 'whitespace-nowrap')}
+          <ToolbarButton
+            icon={MessagesSquare}
+            testId="selection-ask"
+            onClick={act(() => onAsk(spot.quote))}
+            className="whitespace-nowrap"
           >
-            <MessagesSquare className="size-4 shrink-0 text-r-accent" aria-hidden />
             <span>
               <Trans>
                 Ask<span className="max-[559px]:sr-only"> about this</span>
               </Trans>
             </span>
-          </button>
-          <button
-            type="button"
-            onMouseDown={keep}
+          </ToolbarButton>
+          <ToolbarButton
+            icon={Lightbulb}
             disabled={explainDisabled}
             title={explainDisabled ? t`Wait for the current answer to finish` : t`Explain`}
-            data-testid="selection-explain"
-            onClick={() => {
-              onExplain(spot.quote)
-              setSpot(null)
-            }}
-            className={cn(button, 'whitespace-nowrap')}
+            testId="selection-explain"
+            onClick={act(() => onExplain(spot.quote))}
+            className="whitespace-nowrap"
           >
-            <Lightbulb className="size-4 shrink-0 text-r-accent" aria-hidden />
             <span className="max-[419px]:sr-only">{t`Explain`}</span>
-          </button>
+          </ToolbarButton>
         </>
       )}
       {spot.lookup && onLookUp && (
-        <button
-          type="button"
-          onMouseDown={keep}
-          data-testid={spot.lookup.kind === 'term' ? 'selection-look-up' : 'selection-translate'}
+        <ToolbarButton
+          icon={spot.lookup.kind === 'term' ? BookA : Languages}
+          testId={spot.lookup.kind === 'term' ? 'selection-look-up' : 'selection-translate'}
           onClick={() => {
             const selected = spot.lookup
             setSpot(null)
             if (selected) onLookUp(selected)
           }}
-          className={cn(button, 'whitespace-nowrap')}
+          className="whitespace-nowrap"
         >
-          {spot.lookup.kind === 'term' ? (
-            <BookA className="size-4 shrink-0 text-r-accent" aria-hidden />
-          ) : (
-            <Languages className="size-4 shrink-0 text-r-accent" aria-hidden />
-          )}
           <span className="max-[419px]:sr-only">{spot.lookup.kind === 'term' ? t`Look up` : t`Translate`}</span>
-        </button>
+        </ToolbarButton>
       )}
-      {passage && onListen && listensAt?.(path) ? (
-        <button
-          type="button"
-          onMouseDown={keep}
-          title={t`Listen from here`}
-          data-testid="selection-listen"
-          onClick={() => {
-            onListen(passage.start, path)
-            setSpot(null)
-          }}
-          className={cn(button, 'whitespace-nowrap')}
+      {audio && (
+        <ToolbarButton
+          icon={AudioLines}
+          title={audio.label}
+          testId={audio.testId}
+          onClick={audio.onClick}
+          className="whitespace-nowrap"
         >
-          <AudioLines className="size-4 shrink-0 text-r-accent" aria-hidden />
-          <span className="max-[559px]:sr-only">{t`Listen from here`}</span>
-        </button>
-      ) : (
-        passage &&
-        onReadAloud && (
-          <button
-            type="button"
-            onMouseDown={keep}
-            title={t`Read aloud from here`}
-            data-testid="selection-read-aloud"
-            onClick={() => {
-              onReadAloud(passage.start, path)
-              setSpot(null)
-            }}
-            className={cn(button, 'whitespace-nowrap')}
-          >
-            <AudioLines className="size-4 shrink-0 text-r-accent" aria-hidden />
-            <span className="max-[559px]:sr-only">{t`Read aloud from here`}</span>
-          </button>
-        )
+          <span className="max-[559px]:sr-only">{audio.label}</span>
+        </ToolbarButton>
       )}
     </div>
   )

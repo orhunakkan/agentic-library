@@ -411,6 +411,169 @@ function useRefresh(repoId: string, loaded: Ready['refreshed']) {
   return { refreshing, refreshed, error, refresh }
 }
 
+/** Tracks highlight placements across files for the current commit, skipping identical updates to avoid repaint loops. */
+function usePlacedHighlights(commit: string) {
+  const [placed, setPlaced] = useState<ReadonlyMap<string, Placed>>(new Map())
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new commit is the trigger: what was placed was in the old one.
+  useEffect(() => setPlaced(new Map()), [commit])
+  const onPlaced = useCallback(
+    (found: ReadonlyMap<string, Placed>) =>
+      setPlaced((known) => {
+        const same = [...found].every(([key, at]) => {
+          const was = known.get(key)
+          return was === at || (was && at && was.start === at.start && was.end === at.end)
+        })
+        return same ? known : new Map([...known, ...found])
+      }),
+    [],
+  )
+  return { placed, onPlaced }
+}
+
+/** Manages the Ask/Highlights side panel state and the currently edited highlight note. */
+function useRepoPanel() {
+  const [panel, setPanel] = useState<{ tab: PanelTab; ask: RepoAskOpen } | null>(null)
+  const [editing, setEditing] = useState<EditingNote | null>(null)
+  const openAsk = useCallback(
+    (quote: string | null = null, question: string | null = null) =>
+      setPanel((open) => ({ tab: 'ask', ask: { id: (open?.ask.id ?? 0) + 1, quote, question } })),
+    [],
+  )
+  const openNote = useCallback((key: string) => {
+    setPanel((open) => ({ tab: 'highlights', ask: open?.ask ?? { id: 0, quote: null, question: null } }))
+    setEditing({ key, focus: true })
+  }, [])
+  const setTab = useCallback((tab: PanelTab) => setPanel((open) => open && { ...open, tab }), [])
+  const close = useCallback(() => setPanel(null), [])
+  return { panel, editing, setEditing, openAsk, openNote, setTab, close }
+}
+
+function RepoHeader({
+  repo,
+  offline,
+  askable,
+  onGitHub,
+  panelOpen,
+  refreshing,
+  refreshed,
+  error,
+  onOpenFiles,
+  onTogglePanel,
+  onRefresh,
+}: {
+  repo: RepoView
+  offline: Offline
+  askable: boolean
+  onGitHub: string
+  panelOpen: boolean
+  refreshing: boolean
+  refreshed: Ready['refreshed']
+  error: { problem: RepoProblem; retryAt?: string | null } | null
+  onOpenFiles: () => void
+  onTogglePanel: () => void
+  onRefresh: () => void
+}) {
+  const { t, i18n } = useLingui()
+  return (
+    <header className="flex flex-col gap-4 border-b border-line pb-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="eyebrow text-accent">
+            <AppLink href="/account/repos" className="hover:underline" data-testid="repo-all">
+              {t`Repositories`}
+            </AppLink>
+          </p>
+          <h1
+            className="mt-2 break-words font-display text-[clamp(26px,3vw,38px)] leading-[1.1] font-bold tracking-[-0.02em] text-ink"
+            data-testid="repo-title"
+          >
+            {repo.owner}/{repo.name}
+          </h1>
+          {offline && (
+            <span
+              className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-inset px-3 text-[13px] font-medium text-muted"
+              data-testid="repo-offline"
+            >
+              <CloudOff className="size-4" aria-hidden />
+              {t(OFFLINE_CHIP_TEXT)}
+            </span>
+          )}
+          {repo.description && <p className="mt-2 max-w-[70ch] text-[15px] text-body">{repo.description}</p>}
+          <p className="mt-2 text-[14px] text-muted">
+            <RefLine repo={repo} />
+          </p>
+          <p className="mt-1 text-[14px] text-muted" data-testid="repo-version">
+            <VersionLine repo={repo} />
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            className="lg:hidden"
+            onClick={onOpenFiles}
+            data-testid="repo-files-toggle"
+          >
+            <FolderTree className="size-4" aria-hidden />
+            {t`Files`}
+          </Button>
+          {askable && (
+            <Button
+              type="button"
+              variant="secondary"
+              aria-expanded={panelOpen}
+              onClick={onTogglePanel}
+              data-testid="repo-ask-toggle"
+            >
+              <MessagesSquare className="size-4" aria-hidden />
+              {t`Ask`}
+            </Button>
+          )}
+          {!offline && (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={refreshing}
+              aria-busy={refreshing || undefined}
+              onClick={onRefresh}
+              data-testid="repo-refresh"
+            >
+              <RefreshCw className={cn('size-4', refreshing && 'animate-spin')} aria-hidden />
+              {refreshing ? t`Refreshing…` : t`Refresh`}
+            </Button>
+          )}
+          <a
+            href={onGitHub}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-12 items-center gap-2 rounded-xl border border-line bg-surface px-5 text-[15px] font-semibold text-ink transition hover:border-accent-line hover:bg-panel"
+            data-testid="repo-on-github"
+          >
+            <ExternalLink className="size-4" aria-hidden />
+            {t`Open on GitHub`}
+          </a>
+        </div>
+      </div>
+      {askable && <RepoDownload repo={repo} />}
+      {refreshed && (
+        <Notice kind="success" data-testid="repo-refreshed">
+          {t(refreshedMessage(refreshed.changed, repo.commit))}
+        </Notice>
+      )}
+      {error && (
+        <Notice kind="error" data-testid="repo-error">
+          {t(repoProblemMessage(error.problem, error.retryAt, { locale: i18n.locale }))}
+        </Notice>
+      )}
+      {repo.goneAt && (
+        <Notice kind="warning" data-testid="repo-gone">
+          {t(GONE_TEXT)}
+        </Notice>
+      )}
+    </header>
+  )
+}
+
 export function RepoViewer({
   data,
   path,
@@ -420,7 +583,7 @@ export function RepoViewer({
   path: string
   offline?: { pictures: readonly string[] } | null
 }) {
-  const { t, i18n } = useLingui()
+  const { t } = useLingui()
   const repo = data.repo
   const offline: Offline = useMemo(() => (copy ? { pictures: new Set(copy.pictures) } : null), [copy])
   const { state, toggle } = useTree(repo.id, data, path)
@@ -435,7 +598,12 @@ export function RepoViewer({
     isFile || data.target.kind === 'folder' ? path : '',
     isFile ? 'blob' : 'tree',
   )
-  const tree = <RepoTree repoId={repo.id} state={state} currentPath={path} onToggle={(p) => void toggle(p)} />
+  const treeProps = {
+    repoId: repo.id,
+    state,
+    currentPath: path,
+    onToggle: (folderPath: string) => void toggle(folderPath),
+  }
   const viewer = useRouteContext({ from: '__root__' }).viewer
   const [runTarget, setRunTarget] = useState<RunTarget | null>(null)
   const runEdits = useRunEdits(`${repo.id}:${repo.commit}:${path}`)
@@ -444,35 +612,12 @@ export function RepoViewer({
   const runCode = useMemo(() => ({ open: (target: RunTarget) => setRunTarget({ ...target, noteScope: path }) }), [path])
   /** Online, with files to read: what Ask, highlights and the download all need. */
   const askable = !offline && !repo.goneAt && data.target.kind !== 'empty' && data.target.kind !== 'gone'
-  const [panel, setPanel] = useState<{ tab: PanelTab; ask: RepoAskOpen } | null>(null)
-  const [editing, setEditing] = useState<EditingNote | null>(null)
-  const openAsk = useCallback(
-    (quote: string | null = null, question: string | null = null) =>
-      setPanel((open) => ({ tab: 'ask', ask: { id: (open?.ask.id ?? 0) + 1, quote, question } })),
-    [],
-  )
-  const openNote = useCallback((key: string) => {
-    setPanel((open) => ({ tab: 'highlights', ask: open?.ask ?? { id: 0, quote: null, question: null } }))
-    setEditing({ key, focus: true })
-  }, [])
+  const { panel, editing, setEditing, openAsk, openNote, setTab, close: closePanel } = useRepoPanel()
   const wide = useMediaQuery('(min-width: 900px)')
   const askPath = (data.target.kind === 'file' || data.target.kind === 'folder') && path ? path : null
   const body = useRef<HTMLDivElement>(null)
   const highlights = useRepoHighlights(repo.id, askable)
-  const [placed, setPlaced] = useState<ReadonlyMap<string, Placed>>(new Map())
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new commit is the trigger: what was placed was in the old one.
-  useEffect(() => setPlaced(new Map()), [repo.commit])
-  const onPlaced = useCallback(
-    (found: ReadonlyMap<string, Placed>) =>
-      setPlaced((known) => {
-        const same = [...found].every(([key, at]) => {
-          const was = known.get(key)
-          return was === at || (was && at && was.start === at.start && was.end === at.end)
-        })
-        return same ? known : new Map([...known, ...found])
-      }),
-    [],
-  )
+  const { placed, onPlaced } = usePlacedHighlights(repo.commit)
   const shown = data.target.kind === 'file' ? data.target.file : null
   const previewed = useMemo(
     () =>
@@ -486,8 +631,8 @@ export function RepoViewer({
   const panelView = panel && (
     <RepoPanel
       tab={panel.tab}
-      onTab={(tab) => setPanel((open) => open && { ...open, tab })}
-      onClose={() => setPanel(null)}
+      onTab={setTab}
+      onClose={closePanel}
       ask={<RepoAsk key={repo.id} repo={repo} path={askPath} opened={panel.ask} active={panel.tab === 'ask'} />}
       highlights={
         <RepoHighlightsTab
@@ -507,108 +652,25 @@ export function RepoViewer({
       className="mx-auto w-full max-w-[1400px] px-4 pt-8 md:px-8 md:pt-12"
       style={{ paddingBottom: 'calc(96px + var(--player-h))' }}
     >
-      <header className="flex flex-col gap-4 border-b border-line pb-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
-            <p className="eyebrow text-accent">
-              <AppLink href="/account/repos" className="hover:underline" data-testid="repo-all">
-                {t`Repositories`}
-              </AppLink>
-            </p>
-            <h1
-              className="mt-2 break-words font-display text-[clamp(26px,3vw,38px)] leading-[1.1] font-bold tracking-[-0.02em] text-ink"
-              data-testid="repo-title"
-            >
-              {repo.owner}/{repo.name}
-            </h1>
-            {offline && (
-              <span
-                className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-inset px-3 text-[13px] font-medium text-muted"
-                data-testid="repo-offline"
-              >
-                <CloudOff className="size-4" aria-hidden />
-                {t(OFFLINE_CHIP_TEXT)}
-              </span>
-            )}
-            {repo.description && <p className="mt-2 max-w-[70ch] text-[15px] text-body">{repo.description}</p>}
-            <p className="mt-2 text-[14px] text-muted">
-              <RefLine repo={repo} />
-            </p>
-            <p className="mt-1 text-[14px] text-muted" data-testid="repo-version">
-              <VersionLine repo={repo} />
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              className="lg:hidden"
-              onClick={() => setDrawer(true)}
-              data-testid="repo-files-toggle"
-            >
-              <FolderTree className="size-4" aria-hidden />
-              {t`Files`}
-            </Button>
-            {askable && (
-              <Button
-                type="button"
-                variant="secondary"
-                aria-expanded={panel !== null}
-                onClick={() => (panel ? setPanel(null) : openAsk())}
-                data-testid="repo-ask-toggle"
-              >
-                <MessagesSquare className="size-4" aria-hidden />
-                {t`Ask`}
-              </Button>
-            )}
-            {!offline && (
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={refreshing}
-                aria-busy={refreshing || undefined}
-                onClick={() => void refresh()}
-                data-testid="repo-refresh"
-              >
-                <RefreshCw className={cn('size-4', refreshing && 'animate-spin')} aria-hidden />
-                {refreshing ? t`Refreshing…` : t`Refresh`}
-              </Button>
-            )}
-            <a
-              href={onGitHub}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-12 items-center gap-2 rounded-xl border border-line bg-surface px-5 text-[15px] font-semibold text-ink transition hover:border-accent-line hover:bg-panel"
-              data-testid="repo-on-github"
-            >
-              <ExternalLink className="size-4" aria-hidden />
-              {t`Open on GitHub`}
-            </a>
-          </div>
-        </div>
-        {askable && <RepoDownload repo={repo} />}
-        {refreshed && (
-          <Notice kind="success" data-testid="repo-refreshed">
-            {t(refreshedMessage(refreshed.changed, repo.commit))}
-          </Notice>
-        )}
-        {error && (
-          <Notice kind="error" data-testid="repo-error">
-            {t(repoProblemMessage(error.problem, error.retryAt, { locale: i18n.locale }))}
-          </Notice>
-        )}
-        {repo.goneAt && (
-          <Notice kind="warning" data-testid="repo-gone">
-            {t(GONE_TEXT)}
-          </Notice>
-        )}
-      </header>
+      <RepoHeader
+        repo={repo}
+        offline={offline}
+        askable={askable}
+        onGitHub={onGitHub}
+        panelOpen={panel !== null}
+        refreshing={refreshing}
+        refreshed={refreshed}
+        error={error}
+        onOpenFiles={() => setDrawer(true)}
+        onTogglePanel={() => (panel ? closePanel() : openAsk())}
+        onRefresh={() => void refresh()}
+      />
 
       <div className="mt-6 flex gap-8">
         <div className="min-w-0 flex-1 lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-8">
           <aside className="hidden lg:block">
             <div className="sticky top-6 max-h-[calc(100dvh-3rem)] overflow-y-auto rounded-xl border border-line bg-inset p-2">
-              {tree}
+              <RepoTree {...treeProps} />
             </div>
           </aside>
           <div className="min-w-0">
@@ -646,7 +708,7 @@ export function RepoViewer({
       </div>
       <BottomSheet
         open={!wide && panelView !== null}
-        onOpenChange={(open) => !open && setPanel(null)}
+        onOpenChange={(open) => !open && closePanel()}
         tone="default"
         data-testid="repo-ask-sheet"
         className="h-[85dvh] max-w-[640px] overflow-hidden bg-surface"
@@ -662,13 +724,7 @@ export function RepoViewer({
         onClose={() => setRunTarget(null)}
       />
       <Drawer open={drawer} onClose={() => setDrawer(false)}>
-        <RepoTree
-          repoId={repo.id}
-          state={state}
-          currentPath={path}
-          onToggle={(p) => void toggle(p)}
-          onNavigate={() => setDrawer(false)}
-        />
+        <RepoTree {...treeProps} onNavigate={() => setDrawer(false)} />
       </Drawer>
     </main>
   )

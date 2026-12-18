@@ -80,10 +80,6 @@ export function HighlightFilters({
     setText((current) => (typedQuery(current) === filter.q ? current : (filter.q ?? '')))
   }, [filter.q, router])
 
-  const hidden = (fields: Record<string, string | undefined>) =>
-    Object.entries(fields).map(([name, value]) =>
-      value === undefined ? null : <input key={name} type="hidden" name={name} value={value} />,
-    )
   /** What a form's hidden `noted` field holds: "1" while "With a note" is on. */
   const noted = filter.noted ? '1' : undefined
 
@@ -97,7 +93,7 @@ export function HighlightFilters({
           go({ ...filter, q: typedQuery(text) })
         }}
       >
-        {hidden({ book })}
+        <HiddenFields fields={{ book }} />
         <div className="relative max-w-[640px]">
           <Search
             className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-subtle"
@@ -121,87 +117,125 @@ export function HighlightFilters({
             <Trans>Search</Trans>
           </button>
         </div>
-        {hidden({ color: filter.color, noted, tag: filter.tag })}
+        <HiddenFields fields={{ color: filter.color, noted, tag: filter.tag }} />
       </form>
-      <form id={colorForm} method="get" action={ACTION} hidden>
-        {hidden({ book, q: filter.q, noted, tag: filter.tag })}
-      </form>
-      <form id={notedForm} method="get" action={ACTION} hidden>
-        {hidden({ book, q: filter.q, color: filter.color, tag: filter.tag })}
-      </form>
-      {tags.length > 0 && (
-        <form id={tagForm} method="get" action={ACTION} hidden>
-          {hidden({ book, q: filter.q, color: filter.color, noted })}
-        </form>
-      )}
-      <fieldset aria-label={t`Filter highlights`} className="mt-4 flex min-w-0 flex-wrap items-center gap-2">
-        <Chip
-          form={colorForm}
-          pressed={!filter.color}
-          onClick={(event) => pick(event, { ...filter, color: undefined })}
-        >
-          <Trans>All</Trans>
-        </Chip>
-        {HIGHLIGHT_COLORS.map((color) => (
-          <Chip
-            key={color}
-            form={colorForm}
-            name="color"
-            value={color}
-            dataKey={color}
-            pressed={filter.color === color}
-            onClick={(event) => pick(event, { ...filter, color })}
-          >
-            <span aria-hidden className={cn('size-3 rounded-full ring-1 ring-ink/15 eink:bg-r-ink', SWATCH[color])} />
-            {t(COLOR_MESSAGES[color])}
-          </Chip>
-        ))}
-        <Chip
-          form={notedForm}
-          name={filter.noted ? undefined : 'noted'}
-          value="1"
-          dataKey="noted"
-          pressed={filter.noted === true}
-          onClick={(event) => pick(event, { ...filter, noted: filter.noted ? undefined : true })}
-        >
-          <NotebookPen className="size-3.5" aria-hidden />
-          <Trans>With a note</Trans>
-        </Chip>
-      </fieldset>
-      {tags.length > 0 && (
-        <fieldset aria-label={t`Filter by tag`} className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
-          <Chip
-            form={tagForm}
-            testId="my-highlights-tag"
-            pressed={!filter.tag}
-            onClick={(event) => pick(event, { ...filter, tag: undefined })}
-          >
-            <Trans>All tags</Trans>
-          </Chip>
-          {tags.map(({ tag, count }) => (
-            <Chip
-              key={tag}
-              form={tagForm}
-              name="tag"
-              value={tag}
-              testId="my-highlights-tag"
-              dataKey={tag}
-              pressed={filter.tag === tag}
-              onClick={(event) => pick(event, { ...filter, tag })}
-            >
-              <span className="truncate">#{tag}</span>{' '}
-              <span className="tabular-nums opacity-75">
-                {count}
-                <span className="sr-only">
-                  {' '}
-                  <Plural value={count} one="highlight" other="highlights" />
-                </span>
-              </span>
-            </Chip>
-          ))}
-        </fieldset>
-      )}
+      <HiddenFilterForm id={colorForm} fields={{ book, q: filter.q, noted, tag: filter.tag }} />
+      <HiddenFilterForm id={notedForm} fields={{ book, q: filter.q, color: filter.color, tag: filter.tag }} />
+      {tags.length > 0 && <HiddenFilterForm id={tagForm} fields={{ book, q: filter.q, color: filter.color, noted }} />}
+      <ColorAndNoteFilters filter={filter} colorForm={colorForm} notedForm={notedForm} onPick={pick} />
+      {tags.length > 0 && <TagFilters filter={filter} tags={tags} tagForm={tagForm} onPick={pick} />}
     </search>
+  )
+}
+
+function HiddenFields({ fields }: { fields: Record<string, string | undefined> }) {
+  return Object.entries(fields).map(([name, value]) =>
+    value === undefined ? null : <input key={name} type="hidden" name={name} value={value} />,
+  )
+}
+
+function HiddenFilterForm({ id, fields }: { id: string; fields: Record<string, string | undefined> }) {
+  return (
+    <form id={id} method="get" action={ACTION} hidden>
+      <HiddenFields fields={fields} />
+    </form>
+  )
+}
+
+function ColorAndNoteFilters({
+  filter,
+  colorForm,
+  notedForm,
+  onPick,
+}: {
+  filter: HighlightFilter
+  colorForm: string
+  notedForm: string
+  onPick: (event: MouseEvent, next: HighlightFilter) => void
+}) {
+  const { t } = useLingui()
+  return (
+    <fieldset aria-label={t`Filter highlights`} className="mt-4 flex min-w-0 flex-wrap items-center gap-2">
+      <Chip
+        form={colorForm}
+        pressed={!filter.color}
+        onClick={(event) => onPick(event, { ...filter, color: undefined })}
+      >
+        <Trans>All</Trans>
+      </Chip>
+      {HIGHLIGHT_COLORS.map((color) => (
+        <Chip
+          key={color}
+          form={colorForm}
+          name="color"
+          value={color}
+          dataKey={color}
+          pressed={filter.color === color}
+          onClick={(event) => onPick(event, { ...filter, color })}
+        >
+          <span aria-hidden className={cn('size-3 rounded-full ring-1 ring-ink/15 eink:bg-r-ink', SWATCH[color])} />
+          {t(COLOR_MESSAGES[color])}
+        </Chip>
+      ))}
+      <Chip
+        form={notedForm}
+        name={filter.noted ? undefined : 'noted'}
+        value="1"
+        dataKey="noted"
+        pressed={filter.noted === true}
+        onClick={(event) => onPick(event, { ...filter, noted: filter.noted ? undefined : true })}
+      >
+        <NotebookPen className="size-3.5" aria-hidden />
+        <Trans>With a note</Trans>
+      </Chip>
+    </fieldset>
+  )
+}
+
+function TagFilters({
+  filter,
+  tags,
+  tagForm,
+  onPick,
+}: {
+  filter: HighlightFilter
+  tags: readonly TagCount[]
+  tagForm: string
+  onPick: (event: MouseEvent, next: HighlightFilter) => void
+}) {
+  const { t } = useLingui()
+  return (
+    <fieldset aria-label={t`Filter by tag`} className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
+      <Chip
+        form={tagForm}
+        testId="my-highlights-tag"
+        pressed={!filter.tag}
+        onClick={(event) => onPick(event, { ...filter, tag: undefined })}
+      >
+        <Trans>All tags</Trans>
+      </Chip>
+      {tags.map(({ tag, count }) => (
+        <Chip
+          key={tag}
+          form={tagForm}
+          name="tag"
+          value={tag}
+          testId="my-highlights-tag"
+          dataKey={tag}
+          pressed={filter.tag === tag}
+          onClick={(event) => onPick(event, { ...filter, tag })}
+        >
+          <span className="truncate">#{tag}</span>{' '}
+          <span className="tabular-nums opacity-75">
+            {count}
+            <span className="sr-only">
+              {' '}
+              <Plural value={count} one="highlight" other="highlights" />
+            </span>
+          </span>
+        </Chip>
+      ))}
+    </fieldset>
   )
 }
 

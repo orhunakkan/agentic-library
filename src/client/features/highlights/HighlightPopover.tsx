@@ -1,7 +1,18 @@
 import { Popover } from '@base-ui/react/popover'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { Copy, ImageDown, Layers, Lightbulb, MessagesSquare, NotebookPen, PenLine, Tag, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import {
+  Copy,
+  ImageDown,
+  Layers,
+  Lightbulb,
+  type LucideIcon,
+  MessagesSquare,
+  NotebookPen,
+  PenLine,
+  Tag,
+  Trash2,
+} from 'lucide-react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { cn } from '~/client/lib/cn'
 import type { Tone } from '~/shared/content/schema'
 import { HIGHLIGHT_COLORS, type HighlightColor } from '~/shared/highlights/colors'
@@ -55,6 +66,122 @@ const FORCED_FILL =
 
 /** A choice's name: for screen readers, and on e-ink, where no colour shows, on the page. */
 const NAME = 'sr-only eink:not-sr-only eink:text-[13px] eink:font-medium'
+
+const ACTION_CLASS =
+  'flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-[14px] text-r-ink transition hover:bg-r-line/60 eink:hover:bg-transparent'
+
+function ColorPicker({ value, onChange }: { value: HighlightColor; onChange: (color: HighlightColor) => void }) {
+  const { t } = useLingui()
+  return (
+    <fieldset className="px-3 pt-1.5 pb-2">
+      <legend className="eyebrow mb-2 text-r-muted">
+        <Trans>Colour</Trans>
+      </legend>
+      <div className="flex flex-wrap gap-2">
+        {HIGHLIGHT_COLORS.map((color) => (
+          <label key={color} title={t(COLOR_MESSAGES[color])} className={CHOICE}>
+            <input
+              type="radio"
+              data-testid="highlight-popover-color"
+              data-key={color}
+              name="highlight-colour"
+              value={color}
+              checked={value === color}
+              onChange={() => onChange(color)}
+              className="peer sr-only"
+            />
+            <span aria-hidden className={cn('size-7 rounded-full', SHOWN, SWATCH[color])} />
+            <span className={NAME}>{t(COLOR_MESSAGES[color])}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
+function StylePicker({
+  color,
+  value,
+  onChange,
+}: {
+  color: HighlightColor
+  value: HighlightStyle
+  onChange: (style: HighlightStyle) => void
+}) {
+  const { t } = useLingui()
+  return (
+    <fieldset className="px-3 pt-1.5 pb-2">
+      <legend className="eyebrow mb-2 text-r-muted">
+        <Trans>Style</Trans>
+      </legend>
+      <div className="flex flex-wrap gap-2">
+        {HIGHLIGHT_STYLES.map((style) => (
+          <label key={style} title={t(STYLE_MESSAGES[style])} className={CHOICE}>
+            <input
+              type="radio"
+              data-testid="highlight-popover-style"
+              data-key={style}
+              name="highlight-style"
+              value={style}
+              checked={value === style}
+              onChange={() => onChange(style)}
+              className="peer sr-only"
+            />
+            <span
+              aria-hidden
+              className={cn(
+                'rounded-md px-1.5 pt-0.5 pb-1 font-serif text-[17px] leading-tight decoration-2 underline-offset-4',
+                SHOWN,
+                SAMPLE[style][color],
+                style === 'fill' && FORCED_FILL,
+              )}
+            >
+              {t({
+                message: 'Aa',
+                comment: 'A sample of highlighted text: a capital and a small letter',
+              })}
+            </span>
+            <span className={NAME}>{t(STYLE_MESSAGES[style])}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
+function PopoverAction({
+  testId,
+  icon: Icon,
+  iconClassName = 'text-r-muted',
+  onClick,
+  disabled,
+  title,
+  className,
+  children,
+}: {
+  testId: string
+  icon: LucideIcon
+  iconClassName?: string
+  onClick: () => void
+  disabled?: boolean
+  title?: string
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      onClick={onClick}
+      disabled={disabled}
+      title={title}
+      className={cn(ACTION_CLASS, className)}
+    >
+      <Icon className={cn('size-4', iconClassName)} aria-hidden />
+      {children}
+    </button>
+  )
+}
 
 export function HighlightPopover({
   item,
@@ -120,8 +247,6 @@ export function HighlightPopover({
   useEffect(() => setConfirming(false), [key])
 
   const open = item !== null && rect !== null
-  const action =
-    'flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-[14px] text-r-ink transition hover:bg-r-line/60 eink:hover:bg-transparent'
   return (
     <Popover.Root
       open={open}
@@ -149,141 +274,61 @@ export function HighlightPopover({
             </Popover.Title>
             {item && (
               <>
-                <fieldset className="px-3 pt-1.5 pb-2">
-                  <legend className="eyebrow mb-2 text-r-muted">
-                    <Trans>Colour</Trans>
-                  </legend>
-                  <div className="flex flex-wrap gap-2">
-                    {HIGHLIGHT_COLORS.map((color) => (
-                      <label key={color} title={t(COLOR_MESSAGES[color])} className={CHOICE}>
-                        <input
-                          type="radio"
-                          data-testid="highlight-popover-color"
-                          data-key={color}
-                          name="highlight-colour"
-                          value={color}
-                          checked={item.color === color}
-                          onChange={() => onColor(color)}
-                          className="peer sr-only"
-                        />
-                        <span aria-hidden className={cn('size-7 rounded-full', SHOWN, SWATCH[color])} />
-                        <span className={NAME}>{t(COLOR_MESSAGES[color])}</span>
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-                {onStyle && (
-                  <fieldset className="px-3 pt-1.5 pb-2">
-                    <legend className="eyebrow mb-2 text-r-muted">
-                      <Trans>Style</Trans>
-                    </legend>
-                    <div className="flex flex-wrap gap-2">
-                      {HIGHLIGHT_STYLES.map((style) => (
-                        <label key={style} title={t(STYLE_MESSAGES[style])} className={CHOICE}>
-                          <input
-                            type="radio"
-                            data-testid="highlight-popover-style"
-                            data-key={style}
-                            name="highlight-style"
-                            value={style}
-                            checked={(item.style ?? DEFAULT_STYLE) === style}
-                            onChange={() => onStyle(style)}
-                            className="peer sr-only"
-                          />
-                          <span
-                            aria-hidden
-                            className={cn(
-                              'rounded-md px-1.5 pt-0.5 pb-1 font-serif text-[17px] leading-tight decoration-2 underline-offset-4',
-                              SHOWN,
-                              SAMPLE[style][item.color],
-                              style === 'fill' && FORCED_FILL,
-                            )}
-                          >
-                            {t({
-                              message: 'Aa',
-                              comment: 'A sample of highlighted text: a capital and a small letter',
-                            })}
-                          </span>
-                          <span className={NAME}>{t(STYLE_MESSAGES[style])}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
-                )}
+                <ColorPicker value={item.color} onChange={onColor} />
+                {onStyle && <StylePicker color={item.color} value={item.style ?? DEFAULT_STYLE} onChange={onStyle} />}
                 <div className="border-t border-r-line pt-1">
-                  <button type="button" data-testid="highlight-popover-note" onClick={onNote} className={action}>
-                    <NotebookPen className="size-4 text-r-muted" aria-hidden />
+                  <PopoverAction testId="highlight-popover-note" icon={NotebookPen} onClick={onNote}>
                     {item.note ? t`Edit note` : t`Add note`}
-                  </button>
+                  </PopoverAction>
                   {onTags && (
-                    <button type="button" data-testid="highlight-popover-tags" onClick={onTags} className={action}>
-                      <Tag className="size-4 text-r-muted" aria-hidden />
+                    <PopoverAction testId="highlight-popover-tags" icon={Tag} onClick={onTags}>
                       {item.tags?.length ? t`Edit tags` : t`Add tags`}
-                    </button>
+                    </PopoverAction>
                   )}
                   {drawnNote && !item.pending && (
-                    <button
-                      type="button"
-                      data-testid="highlight-popover-drawn-note"
-                      onClick={drawnNote.onOpen}
-                      className={action}
-                    >
-                      <PenLine className="size-4 text-r-muted" aria-hidden />
+                    <PopoverAction testId="highlight-popover-drawn-note" icon={PenLine} onClick={drawnNote.onOpen}>
                       {drawnNote.exists ? t`Open drawn note` : t`Draw a note`}
-                    </button>
+                    </PopoverAction>
                   )}
                   {onMakeCard && (
-                    <button type="button" data-testid="highlight-popover-card" onClick={onMakeCard} className={action}>
-                      <Layers className="size-4 text-r-muted" aria-hidden />
+                    <PopoverAction testId="highlight-popover-card" icon={Layers} onClick={onMakeCard}>
                       <Trans>Make card</Trans>
-                    </button>
+                    </PopoverAction>
                   )}
                   {onAsk && (
-                    <button type="button" data-testid="highlight-popover-ask" onClick={onAsk} className={action}>
-                      <MessagesSquare className="size-4 text-r-muted" aria-hidden />
+                    <PopoverAction testId="highlight-popover-ask" icon={MessagesSquare} onClick={onAsk}>
                       <Trans>Ask about this</Trans>
-                    </button>
+                    </PopoverAction>
                   )}
                   {onExplain && (
-                    <button
-                      type="button"
-                      data-testid="highlight-popover-explain"
+                    <PopoverAction
+                      testId="highlight-popover-explain"
+                      icon={Lightbulb}
                       onClick={onExplain}
                       disabled={explainDisabled}
                       title={explainDisabled ? t`Wait for the current answer to finish` : undefined}
-                      className={cn(
-                        action,
-                        'disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent',
-                      )}
+                      className="disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent"
                     >
-                      <Lightbulb className="size-4 text-r-muted" aria-hidden />
                       <Trans>Explain</Trans>
-                    </button>
+                    </PopoverAction>
                   )}
-                  <button type="button" data-testid="highlight-popover-copy" onClick={onCopy} className={action}>
-                    <Copy className="size-4 text-r-muted" aria-hidden />
+                  <PopoverAction testId="highlight-popover-copy" icon={Copy} onClick={onCopy}>
                     <Trans>Copy</Trans>
-                  </button>
+                  </PopoverAction>
                   {onShareImage && !item.pending && (
-                    <button
-                      type="button"
-                      data-testid="highlight-popover-share-image"
-                      onClick={onShareImage}
-                      className={action}
-                    >
-                      <ImageDown className="size-4 text-r-muted" aria-hidden />
+                    <PopoverAction testId="highlight-popover-share-image" icon={ImageDown} onClick={onShareImage}>
                       <Trans>Share as image</Trans>
-                    </button>
+                    </PopoverAction>
                   )}
-                  <button
-                    type="button"
-                    data-testid="highlight-popover-delete"
+                  <PopoverAction
+                    testId="highlight-popover-delete"
+                    icon={Trash2}
+                    iconClassName=""
                     onClick={() => (item.note && !confirming ? setConfirming(true) : onDelete())}
-                    className={cn(action, confirming && 'font-medium text-r-emph')}
+                    className={confirming ? 'font-medium text-r-emph' : undefined}
                   >
-                    <Trash2 className="size-4" aria-hidden />
                     {confirming ? t`Delete highlight and note?` : t`Delete`}
-                  </button>
+                  </PopoverAction>
                 </div>
               </>
             )}

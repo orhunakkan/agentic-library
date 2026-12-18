@@ -2,7 +2,7 @@ import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { ArrowUp, Square, Trash2, X } from 'lucide-react'
-import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { type FormEvent, type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { getAskSetup } from '~/server/account-functions'
 import { questionWithQuote, type ThreadTurn } from '~/shared/ask/thread'
 import type { RepoView } from '~/shared/github-repos/contract'
@@ -55,30 +55,12 @@ function blockedBy(setup: Setup | null): Blocker | null {
   return setup.hasKey && setup.provider !== 'compatible' ? null : 'no_key'
 }
 
-/**
- * Ask about a saved repository: a thread kept in memory per repository, on the reader's own key. Questions are about
- * the open path, at the commit the page shows, and citations link to the files they cite.
- */
-export function RepoAsk({
-  repo,
-  path,
-  opened,
-  active,
-}: {
-  repo: RepoView
-  path: string | null
-  opened: RepoAskOpen
-  /** Whether its tab shows, so a request to open it takes the focus only then. */
-  active: boolean
-}) {
-  const { t } = useLingui()
+/** Manages Ask setup, per-repository thread state, SSE streaming, cancellation, and thread clearing. */
+function useRepoAskSession(repoId: string, path: string | null, onAccepted: () => void) {
   const [setup, setSetup] = useState<Setup | null>(null)
-  const [turns, setTurns] = useState<readonly ThreadTurn[]>(() => repoThread(repo.id))
+  const [turns, setTurns] = useState<readonly ThreadTurn[]>(() => repoThread(repoId))
   const [pending, setPending] = useState<Pending | null>(null)
   const [failure, setFailure] = useState<Failure | null>(null)
-  const [question, setQuestion] = useState('')
-  const [quote, setQuote] = useState<string | null>(null)
-  const box = useRef<HTMLTextAreaElement>(null)
   const abort = useRef<AbortController | null>(null)
   const turnsRef = useRef(turns)
   turnsRef.current = turns
@@ -86,7 +68,7 @@ export function RepoAsk({
   useEffect(() => {
     let live = true
     getAskSetup()
-      .then((s) => live && setSetup(s))
+      .then((result) => live && setSetup(result))
       .catch(() => live && setSetup({ signedIn: false }))
     return () => {
       live = false
@@ -97,9 +79,9 @@ export function RepoAsk({
   const keep = useCallback(
     (next: readonly ThreadTurn[]) => {
       setTurns(next)
-      setRepoThread(repo.id, next)
+      setRepoThread(repoId, next)
     },
-    [repo.id],
+    [repoId],
   )
 
   const send = useCallback(
@@ -109,8 +91,7 @@ export function RepoAsk({
       const controller = new AbortController()
       abort.current = controller
       setFailure(null)
-      setQuestion('')
-      setQuote(null)
+      onAccepted()
       setPending({ question: trimmed, quote: asked, text: '', citations: [] })
       const fail = (problem: RepoAskProblem, retryAt?: string) =>
         setFailure({ problem, question: trimmed, quote: asked, ...(retryAt ? { retryAt } : {}) })
@@ -131,7 +112,7 @@ export function RepoAsk({
       let latest: RepoAnswer = { text: '', citations: [] }
       try {
         const result = await sendRepoQuestion(
-          repo.id,
+          repoId,
           { path, question: trimmed, quote: asked, history: historyFor(turnsRef.current) },
           controller.signal,
         )
@@ -150,8 +131,40 @@ export function RepoAsk({
         setPending(null)
       }
     },
-    [repo.id, path, keep],
+    [repoId, path, keep, onAccepted],
   )
+
+  const stop = useCallback(() => abort.current?.abort(), [])
+  const clear = useCallback(() => keep([]), [keep])
+
+  return { setup, turns, pending, failure, send, stop, clear }
+}
+
+/**
+ * Ask about a saved repository: a thread kept in memory per repository, on the reader's own key. Questions are about
+ * the open path, at the commit the page shows, and citations link to the files they cite.
+ */
+export function RepoAsk({
+  repo,
+  path,
+  opened,
+  active,
+}: {
+  repo: RepoView
+  path: string | null
+  opened: RepoAskOpen
+  /** Whether its tab shows, so a request to open it takes the focus only then. */
+  active: boolean
+}) {
+  const { t } = useLingui()
+  const [question, setQuestion] = useState('')
+  const [quote, setQuote] = useState<string | null>(null)
+  const box = useRef<HTMLTextAreaElement>(null)
+  const clearComposer = useCallback(() => {
+    setQuestion('')
+    setQuote(null)
+  }, [])
+  const { setup, turns, pending, failure, send, stop, clear } = useRepoAskSession(repo.id, path, clearComposer)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: each new request to open is the trigger, by its id.
   useEffect(() => {
@@ -165,10 +178,6 @@ export function RepoAsk({
 
   const blocked = blockedBy(setup)
   const provider: AiProvider = setup?.signedIn ? setup.provider : 'anthropic'
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    void send(question, quote)
-  }
   const tooLong = codePointCount(question) > QUESTION_MAX
   const commit = shortSha(repo.commit)
 
@@ -191,7 +200,7 @@ export function RepoAsk({
         {!blocked && turns.length > 0 && (
           <button
             type="button"
-            onClick={() => keep([])}
+            onClick={clear}
             data-testid="repo-ask-clear"
             className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[13px] text-muted transition hover:bg-panel hover:text-ink"
           >
@@ -226,64 +235,105 @@ export function RepoAsk({
             provider={provider}
             onRetry={() => failure && void send(failure.question, failure.quote)}
           />
-          <form onSubmit={submit} className="border-t border-line px-4 pt-3 pb-4">
-            {quote && (
-              <div
-                className="mb-2 flex items-start gap-2 rounded-lg border border-line bg-inset px-3 py-2 text-[13px]"
-                data-testid="repo-ask-quote"
-              >
-                <p className="line-clamp-3 min-w-0 flex-1 text-body">“{quote}”</p>
-                <button
-                  type="button"
-                  onClick={() => setQuote(null)}
-                  aria-label={t`Remove the passage`}
-                  className="grid size-6 shrink-0 place-items-center rounded-full text-muted hover:bg-panel hover:text-ink"
-                >
-                  <X className="size-3.5" aria-hidden />
-                </button>
-              </div>
-            )}
-            <div className="flex items-end gap-2">
-              <textarea
-                ref={box}
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) submit(e)
-                }}
-                rows={2}
-                aria-label={t`Your question about the repository`}
-                aria-invalid={tooLong || undefined}
-                placeholder={quote ? t`Ask about this passage` : t`Ask about the code or the docs`}
-                data-testid="repo-ask-question"
-                className="min-h-11 flex-1 resize-none rounded-xl border border-line bg-inset px-3 py-2 text-[14.5px] text-ink placeholder:text-subtle focus-visible:border-accent-line focus-visible:outline-none"
-              />
-              {pending ? (
-                <button
-                  type="button"
-                  onClick={() => abort.current?.abort()}
-                  aria-label={t`Stop the answer`}
-                  data-testid="repo-ask-stop"
-                  className="grid size-11 shrink-0 place-items-center rounded-full border border-line text-ink transition hover:bg-panel"
-                >
-                  <Square className="size-4" aria-hidden />
-                </button>
-              ) : (
-                <button
-                  type="submit"
-                  disabled={!question.trim() || tooLong}
-                  aria-label={t`Send the question`}
-                  data-testid="repo-ask-send"
-                  className="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-on-accent transition hover:brightness-105 disabled:opacity-40"
-                >
-                  <ArrowUp className="size-5" aria-hidden />
-                </button>
-              )}
-            </div>
-          </form>
+          <QuestionForm
+            inputRef={box}
+            question={question}
+            quote={quote}
+            pending={pending !== null}
+            tooLong={tooLong}
+            onQuestionChange={setQuestion}
+            onRemoveQuote={() => setQuote(null)}
+            onSubmit={() => void send(question, quote)}
+            onStop={stop}
+          />
         </>
       )}
     </div>
+  )
+}
+
+function QuestionForm({
+  inputRef,
+  question,
+  quote,
+  pending,
+  tooLong,
+  onQuestionChange,
+  onRemoveQuote,
+  onSubmit,
+  onStop,
+}: {
+  inputRef: RefObject<HTMLTextAreaElement | null>
+  question: string
+  quote: string | null
+  pending: boolean
+  tooLong: boolean
+  onQuestionChange: (value: string) => void
+  onRemoveQuote: () => void
+  onSubmit: () => void
+  onStop: () => void
+}) {
+  const { t } = useLingui()
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    onSubmit()
+  }
+  return (
+    <form onSubmit={submit} className="border-t border-line px-4 pt-3 pb-4">
+      {quote && (
+        <div
+          className="mb-2 flex items-start gap-2 rounded-lg border border-line bg-inset px-3 py-2 text-[13px]"
+          data-testid="repo-ask-quote"
+        >
+          <p className="line-clamp-3 min-w-0 flex-1 text-body">“{quote}”</p>
+          <button
+            type="button"
+            onClick={onRemoveQuote}
+            aria-label={t`Remove the passage`}
+            className="grid size-6 shrink-0 place-items-center rounded-full text-muted hover:bg-panel hover:text-ink"
+          >
+            <X className="size-3.5" aria-hidden />
+          </button>
+        </div>
+      )}
+      <div className="flex items-end gap-2">
+        <textarea
+          ref={inputRef}
+          value={question}
+          onChange={(event) => onQuestionChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) submit(event)
+          }}
+          rows={2}
+          aria-label={t`Your question about the repository`}
+          aria-invalid={tooLong || undefined}
+          placeholder={quote ? t`Ask about this passage` : t`Ask about the code or the docs`}
+          data-testid="repo-ask-question"
+          className="min-h-11 flex-1 resize-none rounded-xl border border-line bg-inset px-3 py-2 text-[14.5px] text-ink placeholder:text-subtle focus-visible:border-accent-line focus-visible:outline-none"
+        />
+        {pending ? (
+          <button
+            type="button"
+            onClick={onStop}
+            aria-label={t`Stop the answer`}
+            data-testid="repo-ask-stop"
+            className="grid size-11 shrink-0 place-items-center rounded-full border border-line text-ink transition hover:bg-panel"
+          >
+            <Square className="size-4" aria-hidden />
+          </button>
+        ) : (
+          <button
+            type="submit"
+            disabled={!question.trim() || tooLong}
+            aria-label={t`Send the question`}
+            data-testid="repo-ask-send"
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-on-accent transition hover:brightness-105 disabled:opacity-40"
+          >
+            <ArrowUp className="size-5" aria-hidden />
+          </button>
+        )}
+      </div>
+    </form>
   )
 }
 
@@ -301,6 +351,12 @@ function Question({ text }: { text: string }) {
       </p>
     </li>
   )
+}
+
+function threadStatus(pending: Pending | null, failureText: string | null, readingText: string): string {
+  if (pending) return pending.text ? '' : readingText
+  if (failureText) return failureText
+  return ''
 }
 
 function Thread({
@@ -324,13 +380,8 @@ function Thread({
     if (el) el.scrollTop = el.scrollHeight
   }, [turns.length, pending?.text, failure])
 
-  const status = pending
-    ? pending.text
-      ? ''
-      : t`Reading the repository…`
-    : failure
-      ? t(repoAskMessage(failure.problem, provider, failure.retryAt, i18n.locale))
-      : ''
+  const failureMessage = failure ? repoAskMessage(failure.problem, provider, failure.retryAt, i18n.locale) : null
+  const status = threadStatus(pending, failureMessage ? t(failureMessage) : null, t`Reading the repository…`)
   return (
     <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 text-[14.5px]">
       {turns.length === 0 && !pending && !failure ? (
@@ -364,10 +415,10 @@ function Thread({
               </li>
             </>
           )}
-          {failure && (
+          {failure && failureMessage && (
             <AskFailureNotice
               failure={{ problem: askProblemOf(failure.problem), action: null }}
-              text={repoAskMessage(failure.problem, provider, failure.retryAt, i18n.locale)}
+              text={failureMessage}
               retryable={failure.problem === 'github_unavailable' || canRetry(askProblemOf(failure.problem))}
               onRetry={onRetry}
               provider={provider}

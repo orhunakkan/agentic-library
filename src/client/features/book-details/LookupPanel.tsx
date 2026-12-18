@@ -1,6 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { LoaderCircle, Search, X } from 'lucide-react'
-import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
+import { type FormEvent, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { BookCover } from '~/client/components/BookCover'
 import { cn } from '~/client/lib/cn'
 import { privateCover } from '~/shared/content/private-book'
@@ -116,53 +116,17 @@ export function LookupPanel({
         </Trans>
       </p>
 
-      <form onSubmit={search} className="mt-4 grid gap-4 sm:grid-cols-[1fr_1fr_180px_auto] sm:items-end">
-        <label className="block text-[14px] font-medium text-ink">
-          <Trans>Title</Trans>
-          <input
-            ref={titleField}
-            value={title}
-            maxLength={300}
-            onChange={(e) => setTitle(e.target.value)}
-            className={field}
-            data-testid="book-lookup-title"
-          />
-        </label>
-        <label className="block text-[14px] font-medium text-ink">
-          <Trans>Author</Trans>
-          <input
-            value={author}
-            maxLength={200}
-            onChange={(e) => setAuthor(e.target.value)}
-            className={field}
-            data-testid="book-lookup-author"
-          />
-        </label>
-        <label className="block text-[14px] font-medium text-ink">
-          <Trans>ISBN</Trans>
-          <input
-            value={isbn}
-            inputMode="numeric"
-            maxLength={40}
-            onChange={(e) => setIsbn(e.target.value)}
-            className={field}
-            data-testid="book-lookup-isbn"
-          />
-        </label>
-        <button
-          type="submit"
-          disabled={searching}
-          className={cn(button, 'h-12 bg-accent-fill text-on-accent hover:brightness-105')}
-          data-testid="book-lookup-search"
-        >
-          {searching ? (
-            <LoaderCircle className="size-4 animate-spin" aria-hidden />
-          ) : (
-            <Search className="size-4" aria-hidden />
-          )}
-          {searching ? t`Searching…` : t`Search`}
-        </button>
-      </form>
+      <LookupForm
+        titleRef={titleField}
+        title={title}
+        author={author}
+        isbn={isbn}
+        searching={searching}
+        onTitleChange={setTitle}
+        onAuthorChange={setAuthor}
+        onIsbnChange={setIsbn}
+        onSubmit={search}
+      />
 
       <div aria-busy={searching || undefined} className="mt-5">
         <p role="status" className="min-h-[1.5em] text-[14px] text-ink" data-testid="book-lookup-status">
@@ -178,7 +142,7 @@ export function LookupPanel({
                 <input
                   type="checkbox"
                   checked={useCover}
-                  onChange={(e) => setUseCover(e.target.checked)}
+                  onChange={(event) => setUseCover(event.target.checked)}
                   className="size-5 accent-accent"
                   data-testid="book-lookup-use-cover"
                 />
@@ -188,7 +152,7 @@ export function LookupPanel({
                 <input
                   type="checkbox"
                   checked={useDescription}
-                  onChange={(e) => setUseDescription(e.target.checked)}
+                  onChange={(event) => setUseDescription(event.target.checked)}
                   className="size-5 accent-accent"
                   data-testid="book-lookup-use-description"
                 />
@@ -196,77 +160,161 @@ export function LookupPanel({
               </label>
             </fieldset>
             <ul className="mt-3 divide-y divide-line rounded-xl border border-line">
-              {matches.map((match) => {
-                const matchTitle = match.title
-                const matchId = idOf(match)
-                const site = t(SITE_NAMES[match.source])
-                return (
-                  <li
-                    key={matchId}
-                    className="flex flex-wrap items-center gap-3 p-3"
-                    data-testid="book-lookup-match"
-                    data-key={matchId}
-                  >
-                    {match.thumb ? (
-                      <img
-                        src={match.thumb}
-                        alt=""
-                        width={48}
-                        height={72}
-                        loading="lazy"
-                        referrerPolicy="no-referrer"
-                        className="aspect-[2/3] w-12 shrink-0 rounded-md bg-surface object-cover"
-                      />
-                    ) : (
-                      <BookCover
-                        title={match.title}
-                        author={match.author ?? ''}
-                        cover={privateCover(match.title)}
-                        className="w-12 shrink-0 rounded-md"
-                      />
-                    )}
-                    <div className="min-w-0 flex-[1_1_160px] text-[14.5px]">
-                      <p className="font-semibold break-words text-ink">{match.title}</p>
-                      <p className="text-muted">{[match.author, match.year].filter(Boolean).join(' · ')}</p>
-                      <p className="text-[13px] text-subtle">{site}</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => use(match)}
-                      disabled={applying !== null}
-                      data-testid="book-lookup-use-match"
-                      data-key={matchId}
-                      className={cn(
-                        button,
-                        'border border-line bg-surface text-ink hover:border-accent-line hover:bg-panel',
-                      )}
-                    >
-                      {applying === matchId && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
-                      {applying === matchId ? (
-                        <Trans>
-                          Applying…
-                          <span className="sr-only">
-                            {' '}
-                            for {matchTitle}, from {site}
-                          </span>
-                        </Trans>
-                      ) : (
-                        <Trans>
-                          Use this match
-                          <span className="sr-only">
-                            {' '}
-                            for {matchTitle}, from {site}
-                          </span>
-                        </Trans>
-                      )}
-                    </button>
-                  </li>
-                )
-              })}
+              {matches.map((match) => (
+                <MatchRow
+                  key={idOf(match)}
+                  match={match}
+                  applyingId={applying}
+                  onApply={(chosen) => void use(chosen)}
+                />
+              ))}
             </ul>
           </>
         )}
       </div>
     </section>
+  )
+}
+
+function LookupForm({
+  titleRef,
+  title,
+  author,
+  isbn,
+  searching,
+  onTitleChange,
+  onAuthorChange,
+  onIsbnChange,
+  onSubmit,
+}: {
+  titleRef: RefObject<HTMLInputElement | null>
+  title: string
+  author: string
+  isbn: string
+  searching: boolean
+  onTitleChange: (value: string) => void
+  onAuthorChange: (value: string) => void
+  onIsbnChange: (value: string) => void
+  onSubmit: (event: FormEvent) => void
+}) {
+  const { t } = useLingui()
+  return (
+    <form onSubmit={onSubmit} className="mt-4 grid gap-4 sm:grid-cols-[1fr_1fr_180px_auto] sm:items-end">
+      <label className="block text-[14px] font-medium text-ink">
+        <Trans>Title</Trans>
+        <input
+          ref={titleRef}
+          value={title}
+          maxLength={300}
+          onChange={(event) => onTitleChange(event.target.value)}
+          className={field}
+          data-testid="book-lookup-title"
+        />
+      </label>
+      <label className="block text-[14px] font-medium text-ink">
+        <Trans>Author</Trans>
+        <input
+          value={author}
+          maxLength={200}
+          onChange={(event) => onAuthorChange(event.target.value)}
+          className={field}
+          data-testid="book-lookup-author"
+        />
+      </label>
+      <label className="block text-[14px] font-medium text-ink">
+        <Trans>ISBN</Trans>
+        <input
+          value={isbn}
+          inputMode="numeric"
+          maxLength={40}
+          onChange={(event) => onIsbnChange(event.target.value)}
+          className={field}
+          data-testid="book-lookup-isbn"
+        />
+      </label>
+      <button
+        type="submit"
+        disabled={searching}
+        className={cn(button, 'h-12 bg-accent-fill text-on-accent hover:brightness-105')}
+        data-testid="book-lookup-search"
+      >
+        {searching ? (
+          <LoaderCircle className="size-4 animate-spin" aria-hidden />
+        ) : (
+          <Search className="size-4" aria-hidden />
+        )}
+        {searching ? t`Searching…` : t`Search`}
+      </button>
+    </form>
+  )
+}
+
+function MatchRow({
+  match,
+  applyingId,
+  onApply,
+}: {
+  match: LookupMatch
+  applyingId: string | null
+  onApply: (match: LookupMatch) => void
+}) {
+  const { t } = useLingui()
+  const matchTitle = match.title
+  const matchId = idOf(match)
+  const site = t(SITE_NAMES[match.source])
+  const isApplying = applyingId === matchId
+  return (
+    <li className="flex flex-wrap items-center gap-3 p-3" data-testid="book-lookup-match" data-key={matchId}>
+      {match.thumb ? (
+        <img
+          src={match.thumb}
+          alt=""
+          width={48}
+          height={72}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          className="aspect-[2/3] w-12 shrink-0 rounded-md bg-surface object-cover"
+        />
+      ) : (
+        <BookCover
+          title={match.title}
+          author={match.author ?? ''}
+          cover={privateCover(match.title)}
+          className="w-12 shrink-0 rounded-md"
+        />
+      )}
+      <div className="min-w-0 flex-[1_1_160px] text-[14.5px]">
+        <p className="font-semibold break-words text-ink">{match.title}</p>
+        <p className="text-muted">{[match.author, match.year].filter(Boolean).join(' · ')}</p>
+        <p className="text-[13px] text-subtle">{site}</p>
+      </div>
+      <button
+        type="button"
+        onClick={() => onApply(match)}
+        disabled={applyingId !== null}
+        data-testid="book-lookup-use-match"
+        data-key={matchId}
+        className={cn(button, 'border border-line bg-surface text-ink hover:border-accent-line hover:bg-panel')}
+      >
+        {isApplying && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
+        {isApplying ? (
+          <Trans>
+            Applying…
+            <span className="sr-only">
+              {' '}
+              for {matchTitle}, from {site}
+            </span>
+          </Trans>
+        ) : (
+          <Trans>
+            Use this match
+            <span className="sr-only">
+              {' '}
+              for {matchTitle}, from {site}
+            </span>
+          </Trans>
+        )}
+      </button>
+    </li>
   )
 }

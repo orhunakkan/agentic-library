@@ -16,7 +16,13 @@ import {
   UNKNOWN_FILE,
 } from './import-problems'
 import type { PreparedDraft } from './prepare-draft'
-import { type PrivateBookSteps, type SaveProgress, savePrivateBook } from './private-book-save'
+import {
+  type PrivateBookDraft,
+  type PrivateBookResult,
+  type PrivateBookSteps,
+  type SaveProgress,
+  savePrivateBook,
+} from './private-book-save'
 
 export type QueueState =
   | { kind: 'waiting' }
@@ -91,6 +97,67 @@ export function queueFiles(
 
 const runnable = (item: QueueItem) => item.state.kind === 'waiting'
 
+type PrepareOutcome =
+  | { ok: true; draft: PrivateBookDraft; read: QueueRead }
+  | { ok: false; state: QueueState; read?: QueueRead }
+
+interface SaveOutcome {
+  state: QueueState
+  stop: boolean
+  applyToRest?: boolean
+}
+
+/** Reads a file, skips known duplicates, and prepares its draft without closing the source. */
+async function readAndPrepare(file: File, steps: QueueSteps, imageBytesLeft: number): Promise<PrepareOutcome> {
+  let read: QueueRead | undefined
+  try {
+    read = await steps.read(file)
+    const had = await steps.duplicate(read.draft, read.koreader ?? null).catch(() => null)
+    if (had) return { ok: false, state: { kind: 'duplicate', id: had.id, title: had.title }, read }
+    const prepared = await steps.prepare(read.draft, imageBytesLeft)
+    if (!prepared.ok) return { ok: false, state: refused(importSaveText(prepared, steps.locale)), read }
+    return {
+      ok: true,
+      draft: { ...prepared.draft, koreader: read.koreader ?? null, titleLookup: steps.titleLookup },
+      read,
+    }
+  } catch (error) {
+    return {
+      ok: false,
+      state: refused(error instanceof ImportError ? importFileText(error.problem, steps.locale) : READ_FAILED),
+      read,
+    }
+  }
+}
+
+/** Maps a save result to the item's final state and whether the remaining queue must stop. */
+function saveOutcome(
+  saved: PrivateBookResult<Refusal<ImportProblem>> | null,
+  title: string,
+  locale: string,
+): SaveOutcome {
+  if (!saved) return { state: refused(SAVE_FAILED), stop: false }
+  if (saved.ok) {
+    return {
+      state: { kind: 'imported', id: saved.id, title, ...(saved.offered ? { offered: saved.offered } : {}) },
+      stop: false,
+    }
+  }
+  const message = importSaveText(saved, locale)
+  if (saved.at === 'start' && saved.refused.problem === 'rate') {
+    const { retryAt } = saved.refused
+    return {
+      state: retryAt ? { kind: 'held', message, retryAt } : { kind: 'held', message },
+      stop: true,
+      applyToRest: true,
+    }
+  }
+  if (saved.at === 'start' && saved.refused.problem === 'quota') {
+    return { state: refused(message), stop: true, applyToRest: true }
+  }
+  return { state: refused(message), stop: false }
+}
+
 /**
  * Imports the waiting files, and those held at the hourly limit, one after another, as they were read. A file that
  * can't be read or saved is refused and the next one starts, and a book the reader already has is skipped. The hourly
@@ -113,63 +180,31 @@ export async function runQueue(
   }
   let imageBytesLeft = steps.imageBytesLeft
 
-  /** Imports one file, and answers whether the queue must stop there. */
-  async function importOne({ key, file }: QueueItem): Promise<boolean> {
-    let read: QueueRead | undefined
+  /** Imports one file and tells the loop whether to continue with the remaining items or stop. */
+  async function importOne({ key, file }: QueueItem): Promise<'continue' | 'stop'> {
+    set(key, { kind: 'reading' })
+    const prepared = await readAndPrepare(file, steps, imageBytesLeft)
     try {
-      set(key, { kind: 'reading' })
-      let prepared: Awaited<ReturnType<QueueSteps['prepare']>>
-      try {
-        read = await steps.read(file)
-        const had = await steps.duplicate(read.draft, read.koreader ?? null).catch(() => null)
-        if (had) {
-          set(key, { kind: 'duplicate', id: had.id, title: had.title })
-          return false
-        }
-        prepared = await steps.prepare(read.draft, imageBytesLeft)
-      } catch (error) {
-        set(key, refused(error instanceof ImportError ? importFileText(error.problem, steps.locale) : READ_FAILED))
-        return false
-      }
       if (!prepared.ok) {
-        set(key, refused(importSaveText(prepared, steps.locale)))
-        return false
+        set(key, prepared.state)
+        return 'continue'
       }
-      const draft = { ...prepared.draft, koreader: read.koreader ?? null, titleLookup: steps.titleLookup }
-      const saved = await savePrivateBook(draft, steps.book, (progress) =>
+      const saved = await savePrivateBook(prepared.draft, steps.book, (progress) =>
         set(key, { kind: 'saving', progress }),
       ).catch(() => null)
-      if (!saved) {
-        set(key, refused(SAVE_FAILED))
-        return false
-      }
-      if (saved.ok) {
-        imageBytesLeft -= draft.pictures.reduce((n, picture) => n + picture.size, 0)
-        const { id, offered } = saved
-        set(key, { kind: 'imported', id, title: draft.book.title, ...(offered ? { offered } : {}) })
-        return false
-      }
-      const message = importSaveText(saved, steps.locale)
-      if (saved.at === 'start' && saved.refused.problem === 'rate') {
-        const { retryAt } = saved.refused
-        set(key, retryAt ? { kind: 'held', message, retryAt } : { kind: 'held', message }, true)
-        return true
-      }
-      if (saved.at === 'start' && saved.refused.problem === 'quota') {
-        set(key, refused(message), true)
-        return true
-      }
-      set(key, refused(message))
-      return false
+      if (saved?.ok) imageBytesLeft -= prepared.draft.pictures.reduce((n, picture) => n + picture.size, 0)
+      const outcome = saveOutcome(saved, prepared.draft.book.title, steps.locale)
+      set(key, outcome.state, outcome.applyToRest)
+      return outcome.stop ? 'stop' : 'continue'
     } finally {
-      read?.close?.()
+      prepared.read?.close?.()
     }
   }
 
   for (const { key } of items) {
     if (signal.aborted) break
     const item = current.find((each) => each.key === key)
-    if (item && runnable(item) && (await importOne(item))) break
+    if (item && runnable(item) && (await importOne(item)) === 'stop') break
   }
   return current
 }
