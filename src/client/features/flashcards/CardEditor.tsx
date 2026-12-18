@@ -94,7 +94,9 @@ export function CardEditor({
     <div className="space-y-1">
       <div className="flex items-baseline justify-between gap-2">
         <label htmlFor={`${id}-${side}`} className={classes.label}>
-          {side === 'front' ? t`Front` : t`Back`}
+          {side === 'front'
+            ? t({ message: 'Front', context: 'flashcard side' })
+            : t({ message: 'Back', context: 'flashcard side' })}
         </label>
         <p id={`${id}-${side}-count`} className={count > max ? classes.over : classes.count}>
           {formatNumber(i18n.locale, count)} / {formatNumber(i18n.locale, max)}

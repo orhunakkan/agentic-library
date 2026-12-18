@@ -187,7 +187,7 @@ export const viewLabel = (view: ArticlesView, count: number) => VIEW_NAMES[view]
 export const READ_STATE_TEXT: Record<ArticleReadState, MessageDescriptor> = {
   unread: msg`Unread`,
   started: msg`Started`,
-  read: msg`Read`,
+  read: msg({ message: 'Read', context: 'article state: finished reading' }),
 }
 
 /** What the Articles page says after each of its buttons. */

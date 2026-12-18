@@ -2329,6 +2329,7 @@ msgid "Automatic, from the book and its language"
 msgstr "Automatic, from the book and its language"
 
 #: src/client/features/flashcards/CardEditor.tsx
+msgctxt "flashcard side"
 msgid "Back"
 msgstr "Back"
 
@@ -5642,6 +5643,7 @@ msgid "From your email"
 msgstr "From your email"
 
 #: src/client/features/flashcards/CardEditor.tsx
+msgctxt "flashcard side"
 msgid "Front"
 msgstr "Front"
 
@@ -8941,8 +8943,12 @@ msgstr "rated {stars}"
 msgid "Rating"
 msgstr "Rating"
 
-#: src/client/features/articles/article-messages.ts
 #: src/client/features/book-details/PairedEbook.tsx
+msgid "Read"
+msgstr "Read"
+
+#: src/client/features/articles/article-messages.ts
+msgctxt "article state: finished reading"
 msgid "Read"
 msgstr "Read"
 
@@ -11127,8 +11133,12 @@ msgstr "Template of page {number}"
 
 #: src/client/components/SiteFooter.tsx
 #: src/client/features/home/HomeFooter.tsx
-#: src/client/features/xray/xray-view.ts
 #: src/routes/terms.tsx
+msgid "Terms"
+msgstr "Terms"
+
+#: src/client/features/xray/xray-view.ts
+msgctxt "x-ray: words and ideas a book uses"
 msgid "Terms"
 msgstr "Terms"
 

@@ -2329,6 +2329,7 @@ msgid "Automatic, from the book and its language"
 msgstr ""
 
 #: src/client/features/flashcards/CardEditor.tsx
+msgctxt "flashcard side"
 msgid "Back"
 msgstr ""
 
@@ -5642,6 +5643,7 @@ msgid "From your email"
 msgstr ""
 
 #: src/client/features/flashcards/CardEditor.tsx
+msgctxt "flashcard side"
 msgid "Front"
 msgstr ""
 
@@ -8941,8 +8943,12 @@ msgstr ""
 msgid "Rating"
 msgstr ""
 
-#: src/client/features/articles/article-messages.ts
 #: src/client/features/book-details/PairedEbook.tsx
+msgid "Read"
+msgstr ""
+
+#: src/client/features/articles/article-messages.ts
+msgctxt "article state: finished reading"
 msgid "Read"
 msgstr ""
 
@@ -11127,8 +11133,12 @@ msgstr ""
 
 #: src/client/components/SiteFooter.tsx
 #: src/client/features/home/HomeFooter.tsx
-#: src/client/features/xray/xray-view.ts
 #: src/routes/terms.tsx
+msgid "Terms"
+msgstr ""
+
+#: src/client/features/xray/xray-view.ts
+msgctxt "x-ray: words and ideas a book uses"
 msgid "Terms"
 msgstr ""
 

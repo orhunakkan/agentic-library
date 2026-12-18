@@ -8,7 +8,11 @@ import { foldText } from '~/shared/lib/search'
 import { XRAY_KINDS, type XrayEntry, type XrayKind, type XrayNote } from '~/shared/xray/contract'
 import type { XrayProblem } from './xray-client'
 
-const TITLES: Record<XrayKind, MessageDescriptor> = { person: msg`People`, place: msg`Places`, term: msg`Terms` }
+const TITLES: Record<XrayKind, MessageDescriptor> = {
+  person: msg`People`,
+  place: msg`Places`,
+  term: msg({ message: 'Terms', context: 'x-ray: words and ideas a book uses' }),
+}
 
 export interface EntryGroup {
   kind: XrayKind
