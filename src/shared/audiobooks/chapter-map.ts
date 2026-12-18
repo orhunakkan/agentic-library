@@ -244,33 +244,14 @@ function titleAnchors(
   return { parsedAudio, anchors: longestRun(titleMatches(parsedAudio, parsedText)) }
 }
 
-/**
- * Matches a paired audiobook's chapters to its ebook's. Titles that match are anchors, kept only in the longest run
- * that never goes back in the ebook. Credits outside the anchors map to nothing. Every other audio chapter gets the
- * text chapter at the same share of the way between the anchors around it (or the ends), by duration on the audio
- * side and by page count on the text side, taken at the audio chapter's midpoint. With no anchors and as many audio
- * chapters left as text chapters, they map one to one.
- */
-export function autoMap(
-  audio: readonly { title: string; durationMs: number }[],
-  text: readonly { title: string; pageCount: number }[],
-): ChapterMap {
-  const map: ChapterMap = audio.map(() => null)
-  if (!text.length) return map
-  const { parsedAudio, anchors } = titleAnchors(audio, text)
-  const firstAnchor = anchors[0]?.[0] ?? audio.length
-  const lastAnchor = anchors.at(-1)?.[0] ?? -1
-  const credit = (i: number) => (i < firstAnchor || i > lastAnchor) && isCredit(parsedAudio[i] as ParsedTitle)
-  for (const [audioIndex, textIndex] of anchors) map[audioIndex] = textIndex
-
-  const rest = audio.flatMap((_, i) => (credit(i) || map[i] !== null ? [] : [i]))
-  if (!anchors.length && rest.length === text.length) {
-    rest.forEach((audioIndex, i) => {
-      map[audioIndex] = i
-    })
-    return map
-  }
-
+function interpolateRemaining(
+  audio: readonly { durationMs: number }[],
+  text: readonly { pageCount: number }[],
+  anchors: readonly [number, number][],
+  credit: (i: number) => boolean,
+  rest: readonly number[],
+  map: ChapterMap,
+): void {
   const audioAt = starts(audio.map((chapter, i) => (credit(i) ? 0 : Math.max(0, chapter.durationMs))))
   const pageAt = starts(text.map((chapter) => Math.max(1, chapter.pageCount)))
   const end = {
@@ -302,6 +283,36 @@ export function autoMap(
     while (textIndex < to.textIndex && (pageAt[textIndex + 1] ?? Number.POSITIVE_INFINITY) <= page) textIndex++
     map[audioIndex] = textIndex
   }
+}
+
+/**
+ * Matches a paired audiobook's chapters to its ebook's. Titles that match are anchors, kept only in the longest run
+ * that never goes back in the ebook. Credits outside the anchors map to nothing. Every other audio chapter gets the
+ * text chapter at the same share of the way between the anchors around it (or the ends), by duration on the audio
+ * side and by page count on the text side, taken at the audio chapter's midpoint. With no anchors and as many audio
+ * chapters left as text chapters, they map one to one.
+ */
+export function autoMap(
+  audio: readonly { title: string; durationMs: number }[],
+  text: readonly { title: string; pageCount: number }[],
+): ChapterMap {
+  const map: ChapterMap = audio.map(() => null)
+  if (!text.length) return map
+  const { parsedAudio, anchors } = titleAnchors(audio, text)
+  const firstAnchor = anchors[0]?.[0] ?? audio.length
+  const lastAnchor = anchors.at(-1)?.[0] ?? -1
+  const credit = (i: number) => (i < firstAnchor || i > lastAnchor) && isCredit(parsedAudio[i] as ParsedTitle)
+  for (const [audioIndex, textIndex] of anchors) map[audioIndex] = textIndex
+
+  const rest = audio.flatMap((_, i) => (credit(i) || map[i] !== null ? [] : [i]))
+  if (!anchors.length && rest.length === text.length) {
+    rest.forEach((audioIndex, i) => {
+      map[audioIndex] = i
+    })
+    return map
+  }
+
+  interpolateRemaining(audio, text, anchors, credit, rest, map)
   return map
 }
 

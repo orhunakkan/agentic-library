@@ -27,3 +27,13 @@ export function matchesQuery(query: string, fields: readonly string[]): boolean 
   const haystack = fields.map(foldText).join(' \u0000 ')
   return words.every((word) => haystack.includes(word))
 }
+
+/**
+ * The query string's text for `value`. The router reads `?q=1984` as the number 1984 and `?q=true` as a boolean, so
+ * those count as text too.
+ */
+export function searchParamText(value: unknown): string | undefined {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  return undefined
+}

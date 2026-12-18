@@ -39,38 +39,29 @@ function parseChapter(value: unknown, fileCount: number): AudioChapter | null {
   return { title, fileN, startMs, durationMs }
 }
 
-/** A start the browser sent, checked: `maxBytes` caps each file and the audiobook as a whole. */
-export function parseAudiobookStart(value: unknown, maxBytes: number, now = new Date()): AudiobookStart | null {
-  if (!isObject(value)) return null
-  if (!only(value, ['title', 'author', 'narrator', 'language', 'details', 'files', 'chapters', 'cover'])) return null
-  const title = line(value.title, TITLE_MAX)
-  const author = line(value.author, AUTHOR_MAX)
-  const language = typeof value.language === 'string' ? value.language.trim() : ''
-  if (!title || !author || !LANGUAGE_TAG.test(language) || typeof value.cover !== 'boolean') return null
-  let narrator: string | null = null
-  if (value.narrator !== undefined && value.narrator !== null) {
-    if (typeof value.narrator !== 'string') return null
-    if (value.narrator.trim()) {
-      narrator = line(value.narrator, NARRATOR_MAX)
-      if (!narrator) return null
-    }
-  }
+/** Absent or blank narrator is valid (`null`); malformed or overlong narrator is `undefined`. */
+function parseNarrator(value: unknown): string | null | undefined {
+  if (value === undefined || value === null) return null
+  if (typeof value !== 'string') return undefined
+  if (!value.trim()) return null
+  return line(value, NARRATOR_MAX) ?? undefined
+}
 
-  const raw = value.details
-  if (!isObject(raw) || !only(raw, ['description', 'isbn', 'publisher', 'publishedYear', 'series', 'seriesNumber']))
+function parseBookDetails(value: unknown, now: Date): BookDetails | null {
+  if (!isObject(value) || !only(value, ['description', 'isbn', 'publisher', 'publishedYear', 'series', 'seriesNumber']))
     return null
-  let details: BookDetails
   try {
-    details = checkDetails(raw, now)
+    return checkDetails(value, now)
   } catch {
     return null
   }
+}
 
-  const list = value.files
-  if (!Array.isArray(list) || list.length < 1 || list.length > MAX_AUDIO_FILES) return null
+function parseAudioFiles(value: unknown, maxBytes: number): { type: AudioFileType; files: number[] } | null {
+  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_AUDIO_FILES) return null
   const files: number[] = []
   let type: AudioFileType | null = null
-  for (const file of list) {
+  for (const file of value) {
     if (!isObject(file) || !only(file, ['type', 'bytes'])) return null
     if ((file.type !== 'mp4' && file.type !== 'mp3') || (type && file.type !== type)) return null
     if (!isInt(file.bytes, 1, maxBytes)) return null
@@ -78,17 +69,46 @@ export function parseAudiobookStart(value: unknown, maxBytes: number, now = new 
     files.push(file.bytes)
   }
   /** Several MP4 files are a narrated EPUB's audio; the picker still takes one M4B file for an audiobook. */
-  if (!type) return null
-  if (files.reduce((n, b) => n + b, 0) > maxBytes) return null
+  if (!type || files.reduce((n, b) => n + b, 0) > maxBytes) return null
+  return { type, files }
+}
 
-  if (!Array.isArray(value.chapters) || value.chapters.length < 1 || value.chapters.length > MAX_AUDIO_CHAPTERS)
-    return null
+function parseAudioChapters(value: unknown, fileCount: number): AudioChapter[] | null {
+  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_AUDIO_CHAPTERS) return null
   const chapters: AudioChapter[] = []
-  for (const item of value.chapters) {
-    const chapter = parseChapter(item, files.length)
+  for (const item of value) {
+    const chapter = parseChapter(item, fileCount)
     if (!chapter) return null
     chapters.push(chapter)
   }
-  if (!chaptersTile(chapters, files.length)) return null
-  return { title, author, narrator, language, details, type, files, chapters, cover: value.cover }
+  return chaptersTile(chapters, fileCount) ? chapters : null
+}
+
+/** A start the browser sent, checked: `maxBytes` caps each file and the audiobook as a whole. */
+export function parseAudiobookStart(value: unknown, maxBytes: number, now = new Date()): AudiobookStart | null {
+  if (!isObject(value)) return null
+  if (!only(value, ['title', 'author', 'narrator', 'language', 'details', 'files', 'chapters', 'cover'])) return null
+  const title = line(value.title, TITLE_MAX)
+  const author = line(value.author, AUTHOR_MAX)
+  const language = typeof value.language === 'string' ? value.language.trim() : ''
+  const narrator = parseNarrator(value.narrator)
+  if (!title || !author || narrator === undefined || !LANGUAGE_TAG.test(language) || typeof value.cover !== 'boolean')
+    return null
+  const details = parseBookDetails(value.details, now)
+  if (!details) return null
+  const audio = parseAudioFiles(value.files, maxBytes)
+  if (!audio) return null
+  const chapters = parseAudioChapters(value.chapters, audio.files.length)
+  if (!chapters) return null
+  return {
+    title,
+    author,
+    narrator,
+    language,
+    details,
+    type: audio.type,
+    files: audio.files,
+    chapters,
+    cover: value.cover,
+  }
 }

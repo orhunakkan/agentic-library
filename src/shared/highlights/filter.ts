@@ -1,4 +1,4 @@
-import { matchesQuery } from '../lib/search.ts'
+import { matchesQuery, searchParamText } from '../lib/search.ts'
 import { type HighlightColor, isHighlightColor } from './colors.ts'
 import { normaliseTag } from './tags.ts'
 
@@ -17,28 +17,18 @@ export interface HighlightFilter {
 }
 
 /**
- * The query string's text for `value`. The router reads `?q=1984` as the number 1984 and `?q=true` as a boolean, so
- * those count as text too.
- */
-function textOf(value: unknown): string | undefined {
-  if (typeof value === 'string') return value
-  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
-  return undefined
-}
-
-/**
  * The filter in a query string, as the router or a form reads it: `q` trimmed and cut to `HIGHLIGHT_QUERY_MAX`, a
  * known `color`, `noted` for `noted=1` or `noted=true`, and a `tag` as `normaliseTag` keeps it, including the tags
  * `true`, `false` and `null`, which the router reads as those values. Anything else is dropped.
  */
 export function parseHighlightFilter(search: Record<string, unknown>): HighlightFilter {
   const filter: HighlightFilter = {}
-  const q = textOf(search.q)?.trim().slice(0, HIGHLIGHT_QUERY_MAX).trim()
+  const q = searchParamText(search.q)?.trim().slice(0, HIGHLIGHT_QUERY_MAX).trim()
   if (q) filter.q = q
   if (isHighlightColor(search.color)) filter.color = search.color
-  const noted = textOf(search.noted)
+  const noted = searchParamText(search.noted)
   if (noted === '1' || noted === 'true') filter.noted = true
-  const tagText = search.tag === null ? 'null' : textOf(search.tag)
+  const tagText = search.tag === null ? 'null' : searchParamText(search.tag)
   const tag = tagText === undefined ? null : normaliseTag(tagText)
   if (tag) filter.tag = tag
   return filter

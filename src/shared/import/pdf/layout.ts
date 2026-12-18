@@ -259,6 +259,84 @@ function footnoteLines(entries: readonly Entry[], body: BodyStyle): Set<PdfLine>
   return notes
 }
 
+const entryAt = (entry: Entry) => ({ page: entry.line.page, y: entry.line.y })
+
+function regionElement(region: Region, index: number): Element {
+  const block: BookBlock = {
+    type: 'image',
+    image: index + 1,
+    alt: region.alt,
+    ...(region.caption ? { caption: [{ text: region.caption }] } : {}),
+  }
+  return { type: 'block', block, page: region.page, y: region.box.y }
+}
+
+function noteRuns(line: PdfLine, marker: RegExpExecArray): TextRun[] {
+  return [
+    { text: (marker[1] as string).trim(), style: 'sup' },
+    { text: ' ' },
+    ...dropLeading(lineRuns(line), marker[0].length),
+  ]
+}
+
+function continuesHeading(heading: { entry: Entry; text: string[] }, entry: Entry): boolean {
+  const last = heading.entry.line
+  const { line } = entry
+  return (
+    heading.entry.kind === entry.kind &&
+    last.style === line.style &&
+    last.page === line.page &&
+    line.y - last.y < line.size * 1.8
+  )
+}
+
+function opensListItem(
+  items: readonly Item[],
+  lists: readonly OpenList[],
+  start: ItemStart,
+  index: number,
+  page: number,
+): boolean {
+  if (lists.some((list) => Math.abs(list.markerX - start.markerX) <= HANGING_SLACK)) return true
+  const next = items.slice(index + 1).find((later): later is { entry: Entry } => 'entry' in later)
+  if (!next) return false
+  const { line } = next.entry
+  if (next.entry.kind !== 'body' || line.page !== page) return false
+  return Math.abs(line.x - start.textX) <= HANGING_SLACK || itemStart(line) !== null
+}
+
+function addListItem(lists: OpenList[], entry: Entry, start: ItemStart, elements: Element[]): void {
+  while (lists.length && (lists.at(-1) as OpenList).markerX > start.markerX + HANGING_SLACK) lists.pop()
+  const current = lists.at(-1)
+  const runs = tidy(dropLeading(lineRuns(entry.line), start.length))
+  const listItem: ListItem = { runs }
+  if (
+    current &&
+    Math.abs(current.markerX - start.markerX) <= HANGING_SLACK &&
+    current.block.ordered === start.ordered
+  ) {
+    current.block.items.push(listItem)
+    current.textX = start.textX
+  } else if (current && start.markerX > current.markerX + HANGING_SLACK && lists.length < LIST_DEPTH_MAX) {
+    const nested: ListBlock = { type: 'list', ordered: start.ordered, items: [listItem] }
+    const parent = current.block.items.at(-1) as ListItem
+    parent.lists = [...(parent.lists ?? []), nested]
+    lists.push({ block: nested, markerX: start.markerX, textX: start.textX })
+  } else {
+    lists.length = 0
+    const block: ListBlock = { type: 'list', ordered: start.ordered, items: [listItem] }
+    lists.push({ block, markerX: start.markerX, textX: start.textX })
+    elements.push({ type: 'block', block, ...entryAt(entry) })
+  }
+}
+
+function appendToListItem(openList: OpenList, line: PdfLine): void {
+  const last = openList.block.items.at(-1) as ListItem
+  const joined = [...(last.runs as TextRun[])]
+  joinRuns(joined, lineRuns(line))
+  last.runs = tidy(joined)
+}
+
 function walk(items: readonly Item[], notesOf: ReadonlySet<PdfLine>): Walk {
   const elements: Element[] = []
   const notes: Element[] = []
@@ -269,12 +347,11 @@ function walk(items: readonly Item[], notesOf: ReadonlySet<PdfLine>): Walk {
   let note: { entry: Entry; runs: TextRun[] } | null = null
   let waiting: Element[] = []
 
-  const at = (entry: Entry) => ({ page: entry.line.page, y: entry.line.y })
   const flushParagraph = () => {
     if (paragraph) {
       const runs = tidy(paragraph.runs)
       const first = paragraph.entries[0] as Entry
-      if (runsText(runs)) elements.push({ type: 'block', block: { type: 'paragraph', runs }, ...at(first) })
+      if (runsText(runs)) elements.push({ type: 'block', block: { type: 'paragraph', runs }, ...entryAt(first) })
       paragraph = null
     }
     elements.push(...waiting)
@@ -284,7 +361,7 @@ function walk(items: readonly Item[], notesOf: ReadonlySet<PdfLine>): Walk {
     const first = code[0]
     if (first) {
       const text = codeText(code)
-      if (text.trim()) elements.push({ type: 'block', block: { type: 'code', text }, ...at(first) })
+      if (text.trim()) elements.push({ type: 'block', block: { type: 'code', text }, ...entryAt(first) })
     }
     code = []
   }
@@ -297,17 +374,17 @@ function walk(items: readonly Item[], notesOf: ReadonlySet<PdfLine>): Walk {
     const { entry } = heading
     heading = null
     if (!text) return
-    if (entry.kind === 'chapter') elements.push({ type: 'title', text, ...at(entry) })
+    if (entry.kind === 'chapter') elements.push({ type: 'title', text, ...entryAt(entry) })
     else
       elements.push({
         type: 'block',
         block: { type: 'heading', level: entry.kind === 'h3' ? 3 : 4, runs: [{ text }] },
-        ...at(entry),
+        ...entryAt(entry),
       })
   }
   const flushNote = () => {
     if (note) {
-      notes.push({ type: 'note', runs: tidy(note.runs), ...at(note.entry) })
+      notes.push({ type: 'note', runs: tidy(note.runs), ...entryAt(note.entry) })
       note = null
     }
   }
@@ -318,27 +395,10 @@ function walk(items: readonly Item[], notesOf: ReadonlySet<PdfLine>): Walk {
     flushLists()
   }
 
-  const opensItem = (start: ItemStart | null, index: number, page: number) => {
-    if (!start) return false
-    if (lists.some((l) => Math.abs(l.markerX - start.markerX) <= HANGING_SLACK)) return true
-    const next = items.slice(index + 1).find((later): later is { entry: Entry } => 'entry' in later)
-    if (!next) return false
-    const line = next.entry.line
-    if (next.entry.kind !== 'body' || line.page !== page) return false
-    return Math.abs(line.x - start.textX) <= HANGING_SLACK || itemStart(line) !== null
-  }
-
   for (let index = 0; index < items.length; index++) {
     const item = items[index] as Item
     if ('region' in item) {
-      const { region } = item
-      const block: BookBlock = {
-        type: 'image',
-        image: item.index + 1,
-        alt: region.alt,
-        ...(region.caption ? { caption: [{ text: region.caption }] } : {}),
-      }
-      const element: Element = { type: 'block', block, page: region.page, y: region.box.y }
+      const element = regionElement(item.region, item.index)
       flushHeading()
       flushCode()
       flushLists()
@@ -354,30 +414,14 @@ function walk(items: readonly Item[], notesOf: ReadonlySet<PdfLine>): Walk {
       const marker = NOTE_MARKER.exec(line.text)
       if (marker) {
         flushNote()
-        const rest = lineRuns(line)
-        note = {
-          entry,
-          runs: [
-            { text: (marker[1] as string).trim(), style: 'sup' },
-            { text: ' ' },
-            ...dropLeading(rest, marker[0].length),
-          ],
-        }
+        note = { entry, runs: noteRuns(line, marker) }
       } else if (note) joinRuns(note.runs, lineRuns(line))
       continue
     }
     flushNote()
 
     if (isHeading(kind)) {
-      const last = heading?.entry.line
-      if (
-        heading &&
-        last &&
-        heading.entry.kind === kind &&
-        last.style === line.style &&
-        last.page === line.page &&
-        line.y - last.y < line.size * 1.8
-      ) {
+      if (heading && continuesHeading(heading, entry)) {
         heading.text.push(line.text)
         continue
       }
@@ -396,38 +440,14 @@ function walk(items: readonly Item[], notesOf: ReadonlySet<PdfLine>): Walk {
     flushCode()
 
     const start = itemStart(line)
-    if (start && opensItem(start, index, line.page)) {
+    if (start && opensListItem(items, lists, start, index, line.page)) {
       flushParagraph()
-      while (lists.length && (lists.at(-1) as OpenList).markerX > start.markerX + HANGING_SLACK) lists.pop()
-      const current = lists.at(-1)
-      const runs = tidy(dropLeading(lineRuns(line), start.length))
-      const listItem: ListItem = { runs }
-      if (
-        current &&
-        Math.abs(current.markerX - start.markerX) <= HANGING_SLACK &&
-        current.block.ordered === start.ordered
-      ) {
-        current.block.items.push(listItem)
-        current.textX = start.textX
-      } else if (current && start.markerX > current.markerX + HANGING_SLACK && lists.length < LIST_DEPTH_MAX) {
-        const nested: ListBlock = { type: 'list', ordered: start.ordered, items: [listItem] }
-        const parent = current.block.items.at(-1) as ListItem
-        parent.lists = [...(parent.lists ?? []), nested]
-        lists.push({ block: nested, markerX: start.markerX, textX: start.textX })
-      } else {
-        flushLists()
-        const block: ListBlock = { type: 'list', ordered: start.ordered, items: [listItem] }
-        lists = [{ block, markerX: start.markerX, textX: start.textX }]
-        elements.push({ type: 'block', block, ...at(entry) })
-      }
+      addListItem(lists, entry, start, elements)
       continue
     }
     const openList = lists.at(-1)
     if (openList && Math.abs(line.x - openList.textX) <= HANGING_SLACK) {
-      const last = openList.block.items.at(-1) as ListItem
-      const joined = [...(last.runs as TextRun[])]
-      joinRuns(joined, lineRuns(line))
-      last.runs = tidy(joined)
+      appendToListItem(openList, line)
       continue
     }
     flushLists()
@@ -538,6 +558,36 @@ function chapterMode(
   return elements.some((e) => e.type === 'title') ? 'headings' : 'single'
 }
 
+function collectPageItems(
+  pages: readonly PdfPage[],
+  ordered: readonly { lines: PdfLine[]; columns: number }[],
+  kinds: ReadonlyMap<string, StyleKind>,
+  body: BodyStyle,
+): { items: Item[]; regions: Region[]; notes: Set<PdfLine> } {
+  const regions: Region[] = []
+  const items: Item[] = []
+  const notes = new Set<PdfLine>()
+  pages.forEach((page, i) => {
+    const { lines, columns } = ordered[i] as { lines: PdfLine[]; columns: number }
+    const found = pageRegions(page, lines, kinds, body)
+    const frameOf = pageFrames(lines, page, columns, body)
+    const entries: Entry[] = []
+    for (const pageItem of found.items) {
+      if ('region' in pageItem) {
+        items.push({ region: pageItem.region, index: regions.length })
+        regions.push(pageItem.region)
+      } else {
+        const { line } = pageItem
+        const entry: Entry = { line, kind: kinds.get(line.style) ?? 'body', frame: frameOf(line) }
+        entries.push(entry)
+        items.push({ entry })
+      }
+    }
+    for (const note of footnoteLines(entries, body)) notes.add(note)
+  })
+  return { items, regions, notes }
+}
+
 export function layoutPdf(
   allPages: readonly PdfPage[],
   outline: readonly PdfOutlineEntry[],
@@ -557,27 +607,7 @@ export function layoutPdf(
   )
   const kinds = styleKinds(styles, overrides.styles)
 
-  const regions: Region[] = []
-  const items: Item[] = []
-  const notes = new Set<PdfLine>()
-  pages.forEach((page, i) => {
-    const { lines, columns } = ordered[i] as { lines: PdfLine[]; columns: number }
-    const found = pageRegions(page, lines, kinds, body)
-    const frameOf = pageFrames(lines, page, columns, body)
-    const entries: Entry[] = []
-    for (const pageItem of found.items) {
-      if ('region' in pageItem) {
-        items.push({ region: pageItem.region, index: regions.length })
-        regions.push(pageItem.region)
-      } else {
-        const line = pageItem.line
-        const entry: Entry = { line, kind: kinds.get(line.style) ?? 'body', frame: frameOf(line) }
-        entries.push(entry)
-        items.push({ entry })
-      }
-    }
-    for (const note of footnoteLines(entries, body)) notes.add(note)
-  })
+  const { items, regions, notes } = collectPageItems(pages, ordered, kinds, body)
 
   const { elements, notes: footnotes } = walk(items, notes)
   const entries = usableOutline(outline, pages)

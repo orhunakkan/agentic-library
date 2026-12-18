@@ -1,3 +1,4 @@
+import { searchParamText } from '../lib/search.ts'
 import { type Day, isDay } from '../reading-stats/days.ts'
 import { EVENT_GROUPS, isAuditEvent } from './events.ts'
 
@@ -26,16 +27,6 @@ export interface ActivityFilter {
   after?: string
 }
 
-/**
- * The query string's text for `value`. The router reads `?user=1984` as the number 1984 and `?user=true` as a boolean,
- * so those count as text too.
- */
-function textOf(value: unknown): string | undefined {
-  if (typeof value === 'string') return value.trim()
-  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
-  return undefined
-}
-
 const within = (text: string | undefined, max: number) => (text && text.length <= max ? text : undefined)
 
 /**
@@ -47,15 +38,15 @@ const isFilterDay = (value: unknown): value is Day => isDay(value) && value >= '
 /** The filter in a query string, as the router or a form reads it. Anything malformed is dropped. */
 export function parseActivityFilter(search: Record<string, unknown>): ActivityFilter {
   const filter: ActivityFilter = {}
-  const user = within(textOf(search.user)?.toLowerCase(), USER_MAX)
+  const user = within(searchParamText(search.user)?.trim().toLowerCase(), USER_MAX)
   if (user) filter.user = user
-  const event = textOf(search.event)
+  const event = searchParamText(search.event)?.trim()
   if (event && (isAuditEvent(event) || EVENT_GROUPS.includes(event))) filter.event = event
-  const ip = within(textOf(search.ip), IP_MAX)
+  const ip = within(searchParamText(search.ip)?.trim(), IP_MAX)
   if (ip) filter.ip = ip
   if (isFilterDay(search.from)) filter.from = search.from
   if (isFilterDay(search.to)) filter.to = search.to
-  const after = within(textOf(search.after), CURSOR_MAX)
+  const after = within(searchParamText(search.after)?.trim(), CURSOR_MAX)
   if (after && BASE64URL.test(after)) filter.after = after
   return filter
 }

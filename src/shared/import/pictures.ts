@@ -9,6 +9,14 @@ export const MAX_PICTURE_SOURCE_BYTES = 50 * MB
 
 export type ReadEntry = (path: string) => Promise<{ size: number; read: () => Promise<Uint8Array> } | null>
 
+/** A `ReadEntry` backed by an in-memory map of file bytes by path. */
+export function mapEntry(files: ReadonlyMap<string, Uint8Array>): ReadEntry {
+  return async (path) => {
+    const data = files.get(path)
+    return data ? { size: data.length, read: async () => data } : null
+  }
+}
+
 type Resolved = { key: string; path: string } | { key: string; problem: SourceProblem }
 
 export function resolveSource(src: string, base: string): Resolved {

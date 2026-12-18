@@ -181,6 +181,28 @@ function inlineSpans() {
   }
 }
 
+const isInlineKind = (kind: SpeechBlockKind | undefined) => kind === 'skip' || kind === 'math'
+
+function resolveBlockKind(
+  skipping: readonly string[],
+  formula: string | null,
+  ownerTag: string | undefined,
+): SpeechBlockKind {
+  if (skipping.length) return 'skip'
+  if (formula !== null) return 'math'
+  return kindOf(ownerTag ?? 'p')
+}
+
+function updateBlockStack(open: { tag: string; id: number }[], name: string, closing: boolean, nextId: number): number {
+  if (closing) {
+    const index = open.findLastIndex((entry) => entry.tag === name)
+    if (index >= 0) open.length = index
+    return nextId
+  }
+  open.push({ tag: name, id: nextId })
+  return nextId + 1
+}
+
 export function chapterPageBlocks(pageHtml: string): SpeechPageText {
   const html = withoutReadings(pageHtml)
   let text = ''
@@ -206,12 +228,11 @@ export function chapterPageBlocks(pageHtml: string): SpeechPageText {
     if (last.id !== id || last.broken) lineStart = start
     if (current && current.id === id && current.block.end === start) current.block.end = text.length
     else {
-      const kind = skipping.length ? 'skip' : formula !== null ? 'math' : kindOf(owner?.tag ?? 'p')
+      const kind = resolveBlockKind(skipping, formula, owner?.tag)
       const block: SpeechBlock = { start, end: text.length, kind }
       if (kind === 'math') block.say = formula ?? MATH_SAY
       const before = blocks.at(-1)
-      const isInline = (k: SpeechBlockKind | undefined) => k === 'skip' || k === 'math'
-      const marker = isInline(kind) || isInline(before?.kind)
+      const marker = isInlineKind(kind) || isInlineKind(before?.kind)
       if (marker && before && last.id === id && !last.broken && before.end === start) block.joins = true
       blocks.push(block)
       current = { block, id }
@@ -220,34 +241,38 @@ export function chapterPageBlocks(pageHtml: string): SpeechPageText {
     last.broken = false
   }
 
-  let at = 0
-  for (const m of html.matchAll(/<[^>]*>/g)) {
-    addText(html.slice(at, m.index))
-    at = m.index + m[0].length
-    const tag = /^<(\/?)([a-z][a-z0-9]*)/i.exec(m[0])
+  const handleTag = (rawTag: string) => {
+    const tag = /^<(\/?)([a-z][a-z0-9]*)/i.exec(rawTag)
     const name = tag?.[2]?.toLowerCase() ?? ''
-    inline.tag(name, Boolean(tag?.[1]), text, lineStart)
+    const closing = Boolean(tag?.[1])
+    inline.tag(name, closing, text, lineStart)
     if (name === 'br') {
       current = null
       last.broken = true
-      continue
+      return
     }
     if (name === 'math') {
-      formula = tag?.[1] ? null : formulaSay(m[0])
+      formula = closing ? null : formulaSay(rawTag)
       current = null
       lineStart = text.length
     }
-    if (tag?.[1] ? skipping.at(-1) === name : skipStart(m[0], name)) {
-      if (tag?.[1]) skipping.pop()
-      else skipping.push(name)
+    if (closing && skipping.at(-1) === name) {
+      skipping.pop()
+      current = null
+    } else if (!closing && skipStart(rawTag, name)) {
+      skipping.push(name)
       current = null
     }
-    if (!BLOCK_TAGS.has(name)) continue
-    if (tag?.[1]) {
-      const index = open.findLastIndex((o) => o.tag === name)
-      if (index >= 0) open.length = index
-    } else open.push({ tag: name, id: nextId++ })
+    if (!BLOCK_TAGS.has(name)) return
+    nextId = updateBlockStack(open, name, closing, nextId)
     current = null
+  }
+
+  let at = 0
+  for (const match of html.matchAll(/<[^>]*>/g)) {
+    addText(html.slice(at, match.index))
+    at = match.index + match[0].length
+    handleTag(match[0])
   }
   addText(html.slice(at))
   return withoutCitations({ text, blocks }, inline.superscripts, inline.code)

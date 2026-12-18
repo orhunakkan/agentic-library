@@ -2,7 +2,7 @@ import type { DraftBook } from './blocks.ts'
 import { cleanDescription, NO_DETAILS, oneLine } from './details.ts'
 import { chaptersOf, languageTag, titleFromFileName } from './detect.ts'
 import { type HtmlItem, parseHtml, walkHtml } from './html.ts'
-import { PicturePool, pictureSources, type ReadEntry } from './pictures.ts'
+import { mapEntry, PicturePool, pictureSources } from './pictures.ts'
 import { openZip, type ZipOptions } from './zip.ts'
 
 type Mammoth = typeof import('mammoth')
@@ -59,11 +59,7 @@ export async function readDocx(
 
   const root = parseHtml(html)
   const pool = new PicturePool()
-  const entry: ReadEntry = async (path) => {
-    const data = media.get(path)
-    return data ? { size: data.length, read: async () => data } : null
-  }
-  await pool.load(pictureSources(root), '', entry)
+  await pool.load(pictureSources(root), '', mapEntry(media))
   const items: HtmlItem[] = []
   walkHtml(root, items, { pictures: pool.lookup('') })
 

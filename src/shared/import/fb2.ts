@@ -1,5 +1,5 @@
 import { type HTMLElement, type Node, NodeType, TextNode } from 'node-html-parser'
-import type { DraftBook, Run, SourceCover } from './blocks.ts'
+import type { BookMetadata, DraftBook, Run, SourceCover } from './blocks.ts'
 import { cleanDescription, oneLine, yearFrom } from './details.ts'
 import { chaptersOf, languageTag, titleFromFileName } from './detect.ts'
 import { capped } from './epub.ts'
@@ -7,7 +7,7 @@ import { type HtmlItem, noteParagraphs, parseHtml, tagOf, walkHtml } from './htm
 import { sniffImage } from './image.ts'
 import { normalizeIsbn } from './isbn.ts'
 import { MB, PUBLISHER_MAX } from './limits.ts'
-import { PicturePool, pictureSources, type ReadEntry } from './pictures.ts'
+import { mapEntry, PicturePool, pictureSources } from './pictures.ts'
 import { escapeAttribute, escapeHtml } from './render.ts'
 import { parseSeriesNumber, seriesNameFrom } from './series.ts'
 import { decodeDeclared } from './text.ts'
@@ -207,33 +207,7 @@ async function fb2Bytes(bytes: Uint8Array, zipOptions?: ZipOptions): Promise<Uin
   return entry.read()
 }
 
-export async function readFb2(
-  bytes: Uint8Array,
-  fileName: string,
-  options: { zip?: ZipOptions } = {},
-): Promise<DraftBook> {
-  /** An HTML parser reads a `<style>` as raw text, but FictionBook's `<style name>` is inline markup like any other. */
-  const xml = decodeDeclared(await fb2Bytes(bytes, options.zip), DECLARATION).replace(
-    /<(\/?)style(?=[\s/>])/gi,
-    '<$1x-style',
-  )
-  const root = parseHtml(xml)
-  const bodies = root.querySelectorAll('body')
-  const main = bodies.find((b) => !b.getAttribute('name'))
-  if (!main) throw new Fb2Error('missing <body>')
-  const binaries = binariesOf(root)
-
-  const html = parseHtml(main.childNodes.map((c) => blockHtml(c, 0)).join(''))
-  const pool = new PicturePool()
-  const entry: ReadEntry = async (path) => {
-    const data = binaries.get(path)
-    return data ? { size: data.length, read: async () => data } : null
-  }
-  await pool.load(pictureSources(html), '', entry)
-  const items: HtmlItem[] = []
-  const notes = notesOf(bodies.filter((b) => b !== main))
-  walkHtml(html, items, { pictures: pool.lookup(''), titleAsCaption: true, notes })
-
+function fb2Metadata(root: HTMLElement, fileName: string, binaries: ReadonlyMap<string, Uint8Array>): BookMetadata {
   const description = root.querySelector('description')
   const titleInfo = description?.querySelector('title-info') ?? null
   const publishInfo = description?.querySelector('publish-info') ?? null
@@ -259,7 +233,36 @@ export async function readFb2(
       seriesNumber: series && sequenceNumber ? parseSeriesNumber(sequenceNumber) : null,
     },
     cover: coverOf(titleInfo, binaries),
-    chapters: chaptersOf(items, title).chapters,
+  }
+}
+
+export async function readFb2(
+  bytes: Uint8Array,
+  fileName: string,
+  options: { zip?: ZipOptions } = {},
+): Promise<DraftBook> {
+  /** An HTML parser reads a `<style>` as raw text, but FictionBook's `<style name>` is inline markup like any other. */
+  const xml = decodeDeclared(await fb2Bytes(bytes, options.zip), DECLARATION).replace(
+    /<(\/?)style(?=[\s/>])/gi,
+    '<$1x-style',
+  )
+  const root = parseHtml(xml)
+  const bodies = root.querySelectorAll('body')
+  const main = bodies.find((b) => !b.getAttribute('name'))
+  if (!main) throw new Fb2Error('missing <body>')
+  const binaries = binariesOf(root)
+
+  const html = parseHtml(main.childNodes.map((c) => blockHtml(c, 0)).join(''))
+  const pool = new PicturePool()
+  await pool.load(pictureSources(html), '', mapEntry(binaries))
+  const items: HtmlItem[] = []
+  const notes = notesOf(bodies.filter((b) => b !== main))
+  walkHtml(html, items, { pictures: pool.lookup(''), titleAsCaption: true, notes })
+
+  const metadata = fb2Metadata(root, fileName, binaries)
+  return {
+    ...metadata,
+    chapters: chaptersOf(items, metadata.title).chapters,
     pictures: pool.pictures,
   }
 }

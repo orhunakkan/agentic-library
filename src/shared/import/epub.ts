@@ -1,7 +1,14 @@
 import { NodeType } from 'node-html-parser'
 import { isClipEnd, isClipText } from '../audiobooks/overlay.ts'
 import { type TextDirection, textDirectionOrNull, turnsForVerticalLines } from '../content/direction.ts'
-import { type DraftBook, NOTE_PARAGRAPHS_MAX, NOTE_TEXT_MAX, type Run, type SourceCover } from './blocks.ts'
+import {
+  type BookMetadata,
+  type DraftBook,
+  NOTE_PARAGRAPHS_MAX,
+  NOTE_TEXT_MAX,
+  type Run,
+  type SourceCover,
+} from './blocks.ts'
 import { type BookDetails, cleanDescription, oneLine, yearFrom } from './details.ts'
 import { type ChapterLevel, chaptersOf, type FileStart, languageTag, titleFromFileName } from './detect.ts'
 import {
@@ -122,6 +129,32 @@ function progressionOf(opf: Opf, language: string): TextDirection | null {
   return /-lr\s*$/i.test(mode) ? 'ltr' : null
 }
 
+async function opfMetadata(
+  opf: Opf,
+  opfPath: string,
+  fileName: string | undefined,
+  find: (path: string) => ZipEntry | undefined,
+): Promise<BookMetadata> {
+  const dc = (name: string) => oneLine(opf.getElementsByTagName(`dc:${name}`)[0]?.text)
+  const title = dc('title') ?? titleFromFileName(fileName ?? 'Untitled')
+  const language = languageTag(dc('language')) ?? 'en'
+  const isbn =
+    opf
+      .getElementsByTagName('dc:identifier')
+      .map((identifier) => normalizeIsbn(identifier.text))
+      .find(Boolean) ?? null
+  const details: BookDetails = {
+    description: cleanDescription(opf.getElementsByTagName('dc:description')[0]?.innerHTML),
+    isbn,
+    publisher: dc('publisher')?.slice(0, PUBLISHER_MAX) ?? null,
+    publishedYear: yearFrom(dc('date')),
+    ...seriesOf(opf),
+  }
+  const href = coverHref(opf)
+  const cover = await epubCover(href ? find(joinPath(dirname(opfPath), href)) : undefined)
+  return { title, author: dc('creator') ?? '', language, details, cover }
+}
+
 /**
  * Reads an EPUB from its bytes, or from a `Blob` (a `File`) by slices, so a narrated EPUB's audio is never read into
  * memory: its overlay's audio entries answer slices of the file.
@@ -158,43 +191,67 @@ export async function readEpub(file: Uint8Array | Blob, options: EpubOptions = {
     walkHtml(body, items, { pictures: pool.lookup(dirname(path)), notes: (href) => notes(targetOf(href, path)) })
   }
 
-  const dc = (name: string) => oneLine(opf.getElementsByTagName(`dc:${name}`)[0]?.text)
-  const title = dc('title') ?? titleFromFileName(options.fileName ?? 'Untitled')
-  const language = languageTag(dc('language')) ?? 'en'
-
-  const isbn =
-    opf
-      .getElementsByTagName('dc:identifier')
-      .map((i) => normalizeIsbn(i.text))
-      .find(Boolean) ?? null
-  const details = {
-    description: cleanDescription(opf.getElementsByTagName('dc:description')[0]?.innerHTML),
-    isbn,
-    publisher: dc('publisher')?.slice(0, PUBLISHER_MAX) ?? null,
-    publishedYear: yearFrom(dc('date')),
-    ...seriesOf(opf),
-  }
-
-  const href = coverHref(opf)
-  const cover = await epubCover(href ? find(joinPath(dirname(opfPath), href)) : undefined)
+  const metadata = await opfMetadata(opf, opfPath, options.fileName, find)
 
   const level = options.chapterHeading ? (Number(options.chapterHeading.slice(1)) as ChapterLevel) : undefined
-  const { chapters, level: chapterLevel } = chaptersOf(items, title, level, starts, 'text')
+  const { chapters, level: chapterLevel } = chaptersOf(items, metadata.title, level, starts, 'text')
   const skip = new Set(options.skipChapters ?? [])
   const kept = chapters.filter((c) => !skip.has(c.title))
   return {
-    title,
-    author: dc('creator') ?? '',
-    language,
-    details,
-    cover,
+    ...metadata,
     chapters: options.numberedChapters ? kept.map((c) => ({ ...c, title: numberedTitle(c.title) })) : kept,
     pictures: pool.pictures,
-    pageProgression: progressionOf(opf, language),
+    pageProgression: progressionOf(opf, metadata.language),
     spine: files.map((f) => f.path),
     chapterLevel,
     overlay: await readOverlay(opf, opfPath, spineIds, files, find),
   }
+}
+
+function overlaySmilPaths(opf: Opf, opfPath: string, spineIds: readonly (string | undefined)[]): Set<string> {
+  const items = new Map(opf.querySelectorAll('manifest item').map((item) => [item.getAttribute('id'), item]))
+  const smilPaths = new Set<string>()
+  for (const id of spineIds) {
+    const href = items.get(items.get(id)?.getAttribute('media-overlay'))?.getAttribute('href')
+    if (href) smilPaths.add(joinPath(dirname(opfPath), href))
+  }
+  return smilPaths
+}
+
+function createElementLookup(files: readonly SpineFile[]): (textSrc: string) => Element | undefined {
+  const bodies = new Map(files.map((file) => [decodePath(file.path), file.body]))
+  const idMaps = new Map<string, Map<string, Element>>()
+  return (textSrc) => {
+    const hash = textSrc.indexOf('#')
+    if (hash < 0) return undefined
+    const path = textSrc.slice(0, hash)
+    let ids = idMaps.get(path)
+    if (!ids) {
+      ids = new Map(
+        bodies
+          .get(path)
+          ?.querySelectorAll('[id]')
+          .map((el) => [el.getAttribute('id') ?? '', el]),
+      )
+      idMaps.set(path, ids)
+    }
+    return ids.get(textSrc.slice(hash + 1))
+  }
+}
+
+function unrefinedMeta(opf: Opf, property: string): string {
+  const meta = opf
+    .querySelectorAll('metadata meta')
+    .find((m) => m.getAttribute('property') === property && !m.getAttribute('refines'))
+  return meta ? metaText(meta) : ''
+}
+
+function overlayDurationMs(opf: Opf, clips: readonly EpubOverlay['clips'][number][]): number {
+  const declared = parseClock(unrefinedMeta(opf, 'media:duration'))
+  if (declared !== null) return declared
+  const fileEnds = new Map<number, number>()
+  for (const clip of clips) fileEnds.set(clip.audio, Math.max(fileEnds.get(clip.audio) ?? 0, clip.endMs))
+  return [...fileEnds.values()].reduce((sum, ms) => sum + ms, 0)
 }
 
 /**
@@ -211,36 +268,24 @@ async function readOverlay(
   files: readonly SpineFile[],
   find: (path: string) => ZipEntry | undefined,
 ): Promise<EpubOverlay | null> {
-  const items = new Map(opf.querySelectorAll('manifest item').map((item) => [item.getAttribute('id'), item]))
-  const smilPaths = new Set<string>()
-  for (const id of spineIds) {
-    const href = items.get(items.get(id)?.getAttribute('media-overlay'))?.getAttribute('href')
-    if (href) smilPaths.add(joinPath(dirname(opfPath), href))
-  }
+  const smilPaths = overlaySmilPaths(opf, opfPath, spineIds)
   if (!smilPaths.size) return null
 
   for (const { body } of files) for (const reading of body.querySelectorAll(READING_TAGS.join())) reading.remove()
-  const bodies = new Map(files.map((f) => [decodePath(f.path), f.body]))
-  const idMaps = new Map<string, Map<string, Element>>()
-  const elementAt = (textSrc: string) => {
-    const hash = textSrc.indexOf('#')
-    if (hash < 0) return undefined
-    const path = textSrc.slice(0, hash)
-    let ids = idMaps.get(path)
-    if (!ids) {
-      ids = new Map(
-        bodies
-          .get(path)
-          ?.querySelectorAll('[id]')
-          .map((el) => [el.getAttribute('id') ?? '', el]),
-      )
-      idMaps.set(path, ids)
-    }
-    return ids.get(textSrc.slice(hash + 1))
-  }
+  const elementAt = createElementLookup(files)
 
   const audio: EpubOverlay['audio'] = []
   const audioIndex = new Map<string, number>()
+  const audioIndexFor = (audioSrc: string): number | null => {
+    const existing = audioIndex.get(audioSrc)
+    if (existing !== undefined) return existing
+    const entry = find(audioSrc)
+    if (!entry) return null
+    const slot = audio.push({ path: audioSrc, entry, bytes: entry.size }) - 1
+    audioIndex.set(audioSrc, slot)
+    return slot
+  }
+
   const clips: EpubOverlay['clips'] = []
   for (const smilPath of smilPaths) {
     const smil = await find(smilPath)
@@ -251,31 +296,18 @@ async function readOverlay(
       const element = elementAt(par.textSrc)
       const text = element ? element.structuredText.replace(/\s+/g, ' ').trim() : ''
       if (!isClipText(text) || !isClipEnd(par.endMs)) continue
-      let n = audioIndex.get(par.audioSrc)
-      if (n === undefined) {
-        const entry = find(par.audioSrc)
-        if (!entry) continue
-        n = audio.push({ path: par.audioSrc, entry, bytes: entry.size }) - 1
-        audioIndex.set(par.audioSrc, n)
-      }
-      clips.push({ text, audio: n, beginMs: par.beginMs, endMs: par.endMs })
+      const audioSlot = audioIndexFor(par.audioSrc)
+      if (audioSlot === null) continue
+      clips.push({ text, audio: audioSlot, beginMs: par.beginMs, endMs: par.endMs })
     }
   }
   if (!clips.length) return null
 
-  const bookMeta = (property: string) => {
-    const meta = opf
-      .querySelectorAll('metadata meta')
-      .find((m) => m.getAttribute('property') === property && !m.getAttribute('refines'))
-    return meta ? metaText(meta) : ''
-  }
-  const fileEnds = new Map<number, number>()
-  for (const clip of clips) fileEnds.set(clip.audio, Math.max(fileEnds.get(clip.audio) ?? 0, clip.endMs))
   return {
     audio,
     clips,
-    narrator: bookMeta('media:narrator') || null,
-    durationMs: parseClock(bookMeta('media:duration')) ?? [...fileEnds.values()].reduce((sum, ms) => sum + ms, 0),
+    narrator: unrefinedMeta(opf, 'media:narrator') || null,
+    durationMs: overlayDurationMs(opf, clips),
   }
 }
 

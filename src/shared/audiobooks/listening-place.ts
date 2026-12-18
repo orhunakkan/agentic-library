@@ -39,6 +39,58 @@ export function readLater(map: ChapterMap, episode: number): Set<number> {
   return new Set(map.slice(episode).filter((chapter): chapter is number => chapter !== null && chapter < reached))
 }
 
+function audioStretch(
+  audio: readonly number[],
+  map: ChapterMap,
+  sure: readonly boolean[],
+  playing: number,
+): { matched: number | null; inStretch: (i: number) => boolean } {
+  const from = audio.findLastIndex((_, i) => i <= playing && sure[i])
+  const matched = from < 0 ? null : (map[from] ?? null)
+  /** Where the stretch ends: at a sure match further on in the ebook than anything read so far. */
+  let reached = matched ?? -1
+  let end = Math.max(0, from)
+  while (end < audio.length) {
+    const chapter = map[end] ?? -1
+    if (end > from && sure[end] && chapter > reached) break
+    reached = Math.max(reached, chapter)
+    end++
+  }
+  const inStretch = (i: number) =>
+    (i >= from && i < end) || (matched !== null && sure[i] === true && map[i] === matched)
+  return { matched, inStretch }
+}
+
+function heardShare(
+  audio: readonly number[],
+  map: ChapterMap,
+  inStretch: (i: number) => boolean,
+  at: ListeningAt,
+): number {
+  const playing = at.episode - 1
+  const lengths = audio.map((ms, i) => (inStretch(i) ? Math.max(0, ms) : 0))
+  /** An unmatched chapter's time may be spent on the text, so it counts as time to hear, and never as text heard. */
+  const heard = sum(
+    lengths.map((ms, i) => {
+      if (map[i] === null || i > playing) return 0
+      return i < playing ? ms : Math.min(Math.max(0, at.ms), ms)
+    }),
+  )
+  return heard > 0 ? heard / sum(lengths) : 0
+}
+
+function placeAtChar(
+  sizes: readonly number[],
+  first: number,
+  last: number,
+  chars: number,
+): { chapter: number; chars: number } {
+  let remaining = chars
+  let chapter = first
+  while (chapter < last && remaining >= (sizes[chapter] ?? 0)) remaining -= sizes[chapter++] ?? 0
+  return { chapter, chars: remaining }
+}
+
 /**
  * A cautious guess at how far into the ebook's text a listener is, for a pair with only a chapter map. `audio` holds
  * the audio chapters' lengths, `textChars` the ebook chapters' characters, and `sure` which matches say what an audio
@@ -60,20 +112,7 @@ export function estimatePlace(
   if (playing < 0 || playing >= audio.length) return null
   if (map.slice(0, at.episode).every((chapter) => chapter === null)) return null
 
-  const from = audio.findLastIndex((_, i) => i <= playing && sure[i])
-  const matched = from < 0 ? null : (map[from] ?? null)
-  /** Where the stretch ends: at a sure match further on in the ebook than anything read so far. */
-  let reached = matched ?? -1
-  let end = Math.max(0, from)
-  while (end < audio.length) {
-    const chapter = map[end] ?? -1
-    if (end > from && sure[end] && chapter > reached) break
-    reached = Math.max(reached, chapter)
-    end++
-  }
-  const inStretch = (i: number) =>
-    (i >= from && i < end) || (matched !== null && sure[i] === true && map[i] === matched)
-
+  const { matched, inStretch } = audioStretch(audio, map, sure, playing)
   const read = map.filter((chapter, i): chapter is number => chapter !== null && inStretch(i))
   const begins = matched === null ? 0 : map.indexOf(matched)
   const before = Math.max(-1, ...map.slice(0, begins).map((chapter) => chapter ?? -1))
@@ -86,20 +125,9 @@ export function estimatePlace(
   )
   const sizes = textChars.map((chars, chapter) => (later.has(chapter) ? 0 : chars))
 
-  const lengths = audio.map((ms, i) => (inStretch(i) ? Math.max(0, ms) : 0))
-  /** An unmatched chapter's time may be spent on the text, so it counts as time to hear, and never as text heard. */
-  const heard = sum(
-    lengths.map((ms, i) => {
-      if (map[i] === null || i > playing) return 0
-      return i < playing ? ms : Math.min(Math.max(0, at.ms), ms)
-    }),
-  )
-  const share = heard > 0 ? heard / sum(lengths) : 0
-
-  let chars = Math.floor(share * CAUTION * sum(sizes.slice(first, last + 1)))
-  let chapter = first
-  while (chapter < last && chars >= (sizes[chapter] ?? 0)) chars -= sizes[chapter++] ?? 0
-  return { chapter, chars }
+  const share = heardShare(audio, map, inStretch, at)
+  const chars = Math.floor(share * CAUTION * sum(sizes.slice(first, last + 1)))
+  return placeAtChar(sizes, first, last, chars)
 }
 
 /** A time in an audio chapter as a place names it: 4:00, or 1:04:05 past an hour. */

@@ -7,7 +7,7 @@ import { type HtmlItem, parseHtml, tagOf, walkHtml } from './html.ts'
 import { sniffImage } from './image.ts'
 import { normalizeIsbn } from './isbn.ts'
 import { MB, PUBLISHER_MAX } from './limits.ts'
-import { PicturePool, pictureSources, type ReadEntry } from './pictures.ts'
+import { mapEntry, PicturePool, pictureSources } from './pictures.ts'
 
 const MAX_MOBI_COVER_BYTES = 10 * MB
 
@@ -148,10 +148,7 @@ function coverOf(bytes: Uint8Array | null): SourceCover | null {
 /** Makes a book of a Kindle file's parts. Only the browser can read the file itself, in mobi-open.ts. */
 export async function readMobiParts(parts: MobiParts, fileName: string): Promise<DraftBook> {
   const pool = new PicturePool()
-  const entry: ReadEntry = async (path) => {
-    const data = parts.pictures.get(path)
-    return data ? { size: data.length, read: async () => data } : null
-  }
+  const entry = mapEntry(parts.pictures)
   const sections: Section[] = []
   for (const { html, tocTitle } of parts.sections) {
     const root = parseHtml(inParagraphs(parseHtml(html)))

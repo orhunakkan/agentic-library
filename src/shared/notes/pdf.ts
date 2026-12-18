@@ -112,6 +112,40 @@ const textString = (value: string): string => `<FEFF${utf16(value)}>`
 /** A moment as a PDF date, in UTC: `D:YYYYMMDDHHmmSSZ`. */
 const pdfDate = (date: Date): string => `D:${date.toISOString().replace(/[-:T]/g, '').slice(0, 14)}Z`
 
+/** Serializes PDF objects into a `%PDF-1.7` container with an `xref` table and `trailer`. */
+function serializePdf(objects: readonly (readonly (string | Uint8Array)[])[]): Uint8Array<ArrayBuffer> {
+  const chunks: Uint8Array[] = []
+  let length = 0
+  const write = (part: string | Uint8Array) => {
+    const bytes = typeof part === 'string' ? encoder.encode(part) : part
+    chunks.push(bytes)
+    length += bytes.length
+  }
+  /** A comment of bytes over 127 after the header, so tools treat the file as binary. */
+  write('%PDF-1.7\n%âãÏÓ\n')
+  const offsets: number[] = []
+  for (const [index, parts] of objects.entries()) {
+    offsets.push(length)
+    write(`${index + 1} 0 obj\n`)
+    for (const part of parts) write(part)
+    write('\nendobj\n')
+  }
+  const table = length
+  const entries = offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n\r\n`).join('')
+  write(`xref\n0 ${objects.length + 1}\n0000000000 65535 f\r\n${entries}`)
+  write(
+    `trailer\n<< /Size ${objects.length + 1} /Root ${CATALOG} 0 R /Info ${INFO} 0 R >>\nstartxref\n${table}\n%%EOF\n`,
+  )
+
+  const file = new Uint8Array(length)
+  let at = 0
+  for (const chunk of chunks) {
+    file.set(chunk, at)
+    at += chunk.length
+  }
+  return file
+}
+
 /**
  * Every page of a note as a PDF of vector A4 pages, in order, drawn as the editor draws them: the paper and ruling
  * in the page colour, then the highlighter strokes, translucent, and the pen. It is titled with the note's name. It needs
@@ -158,34 +192,5 @@ export async function notePdf(
       objects.push([fontObject(chars, glyph, fontNumber(index) + 1)], await streamObject(toUnicodeMap(chars)))
   }
 
-  const chunks: Uint8Array[] = []
-  let length = 0
-  const write = (part: string | Uint8Array) => {
-    const bytes = typeof part === 'string' ? encoder.encode(part) : part
-    chunks.push(bytes)
-    length += bytes.length
-  }
-  /** A comment of bytes over 127 after the header, so tools treat the file as binary. */
-  write('%PDF-1.7\n%âãÏÓ\n')
-  const offsets: number[] = []
-  for (const [index, parts] of objects.entries()) {
-    offsets.push(length)
-    write(`${index + 1} 0 obj\n`)
-    for (const part of parts) write(part)
-    write('\nendobj\n')
-  }
-  const table = length
-  const entries = offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n\r\n`).join('')
-  write(`xref\n0 ${objects.length + 1}\n0000000000 65535 f\r\n${entries}`)
-  write(
-    `trailer\n<< /Size ${objects.length + 1} /Root ${CATALOG} 0 R /Info ${INFO} 0 R >>\nstartxref\n${table}\n%%EOF\n`,
-  )
-
-  const file = new Uint8Array(length)
-  let at = 0
-  for (const chunk of chunks) {
-    file.set(chunk, at)
-    at += chunk.length
-  }
-  return file
+  return serializePdf(objects)
 }
