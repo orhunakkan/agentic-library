@@ -1,5 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useEffect, useRef, useState } from 'react'
+import { type RefObject, useEffect, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { placeLabel } from '~/client/features/highlights/highlight-text'
 import type { FlashcardView } from '~/shared/flashcards/contract'
@@ -36,57 +36,29 @@ const small =
   'inline-flex min-h-9 items-center rounded-full px-3 text-[13px] font-medium transition disabled:opacity-50'
 const danger = `${small} text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40`
 
-function CardItem({
+function CardViewItem({
   card,
+  editButton,
+  onEdit,
   onDeleted,
-  onEdited,
 }: {
   card: FlashcardView
+  editButton: RefObject<HTMLButtonElement | null>
+  onEdit: () => void
   onDeleted: () => void
-  onEdited: (card: FlashcardView) => void
 }) {
   const { t, i18n } = useLingui()
   const [confirming, setConfirming] = useState(false)
-  const [editing, setEditing] = useState(false)
   const [state, setState] = useState<'idle' | 'deleting' | 'failed'>('idle')
-  const editButton = useRef<HTMLButtonElement>(null)
-  /** Set when the editor closes, so focus goes back to Edit once the card is shown again. */
-  const refocus = useRef(false)
+  const place = card.source ? placeLabel(i18n, card.source.label) : ''
 
-  useEffect(() => {
-    if (editing || !refocus.current) return
-    refocus.current = false
-    editButton.current?.focus()
-  }, [editing])
-
-  const close = () => {
-    refocus.current = true
-    setEditing(false)
-  }
   const remove = async () => {
     setState('deleting')
     const result = await deleteCard(card.id)
     if (result.ok || result.problem === 'not_found') onDeleted()
     else setState('failed')
   }
-  const place = card.source ? placeLabel(i18n, card.source.label) : ''
-  if (editing)
-    return (
-      <li className="py-4 text-[14.5px] first:pt-0 last:pb-0" data-testid="flashcards-card" data-key={card.id}>
-        <CardEditor
-          initial={{ front: card.front, back: card.back }}
-          look="page"
-          onCancel={close}
-          onSave={async (text) => {
-            const result = await editCard(card.id, text)
-            if (!result.ok) return result.problem
-            onEdited(result.value)
-            close()
-            return null
-          }}
-        />
-      </li>
-    )
+
   return (
     <li className="py-4 text-[14.5px] first:pt-0 last:pb-0" data-testid="flashcards-card" data-key={card.id}>
       <p className="font-semibold text-ink [overflow-wrap:anywhere]">{card.front}</p>
@@ -109,11 +81,7 @@ function CardItem({
         <button
           ref={editButton}
           type="button"
-          onClick={() => {
-            setConfirming(false)
-            setState('idle')
-            setEditing(true)
-          }}
+          onClick={onEdit}
           className={`${small} text-ink hover:bg-panel/60`}
           data-testid="flashcards-card-edit"
           data-key={card.id}
@@ -176,4 +144,51 @@ function CardItem({
       )}
     </li>
   )
+}
+
+function CardItem({
+  card,
+  onDeleted,
+  onEdited,
+}: {
+  card: FlashcardView
+  onDeleted: () => void
+  onEdited: (card: FlashcardView) => void
+}) {
+  const [editing, setEditing] = useState(false)
+  const editButton = useRef<HTMLButtonElement>(null)
+  /** Set when the editor closes, so focus goes back to Edit once the card is shown again. */
+  const refocus = useRef(false)
+
+  useEffect(() => {
+    if (editing || !refocus.current) return
+    refocus.current = false
+    editButton.current?.focus()
+  }, [editing])
+
+  const close = () => {
+    refocus.current = true
+    setEditing(false)
+  }
+
+  if (editing) {
+    return (
+      <li className="py-4 text-[14.5px] first:pt-0 last:pb-0" data-testid="flashcards-card" data-key={card.id}>
+        <CardEditor
+          initial={{ front: card.front, back: card.back }}
+          look="page"
+          onCancel={close}
+          onSave={async (text) => {
+            const result = await editCard(card.id, text)
+            if (!result.ok) return result.problem
+            onEdited(result.value)
+            close()
+            return null
+          }}
+        />
+      </li>
+    )
+  }
+
+  return <CardViewItem card={card} editButton={editButton} onEdit={() => setEditing(true)} onDeleted={onDeleted} />
 }

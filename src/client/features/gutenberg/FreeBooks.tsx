@@ -33,7 +33,6 @@ export function FreeBooks({
 }) {
   const { t } = useLingui()
   const fieldId = useId()
-  const blockedId = useId()
   const [handed, setHanded] = useState<string | null>(null)
   const [found, setFound] = useState<Found | null>(null)
   const [searching, setSearching] = useState(false)
@@ -70,6 +69,12 @@ export function FreeBooks({
     setHanded(book.title)
   }
 
+  function statusText() {
+    if (searching) return t`Searching…`
+    if (handed) return t`${handed} is open for review under Import a book.`
+    return ''
+  }
+
   return (
     <Section id="free-books" title={t`Free public-domain books`}>
       <p className={mutedText}>
@@ -102,7 +107,7 @@ export function FreeBooks({
       </search>
 
       <p role="status" className="mt-3 min-h-5 text-[14px] text-muted" data-testid="free-books-status">
-        {searching ? t`Searching…` : handed ? t`${handed} is open for review under Import a book.` : ''}
+        {statusText()}
       </p>
 
       {problem && (
@@ -111,60 +116,91 @@ export function FreeBooks({
         </Notice>
       )}
 
-      {importBlocked && found && found.books.length > 0 && (
-        <p id={blockedId} className="mt-4 text-[14.5px] font-medium text-ink" data-testid="free-books-blocked">
-          {importBlocked}
-        </p>
+      {found && (
+        <FreeBookResults
+          found={found}
+          searching={searching}
+          fetching={fetching}
+          importBlocked={importBlocked}
+          onImport={(book) => void take(book)}
+          onMore={() => void load(found.query, found.page + 1, found)}
+        />
       )}
+    </Section>
+  )
+}
 
-      {found && found.books.length === 0 && (
+function FreeBookResults({
+  found,
+  searching,
+  fetching,
+  importBlocked,
+  onImport,
+  onMore,
+}: {
+  found: Found
+  searching: boolean
+  fetching: number | null
+  importBlocked?: string
+  onImport: (book: GutenbergBook) => void
+  onMore: () => void
+}) {
+  const blockedId = useId()
+  return (
+    <>
+      {found.books.length === 0 ? (
         <p className="mt-4 text-[14.5px] text-muted" data-testid="free-books-none">
           <Trans>No books found.</Trans>
         </p>
-      )}
-
-      {found && found.books.length > 0 && (
-        <ul className="mt-4 divide-y divide-line">
-          {found.books.map((book) => (
-            <li
-              key={book.id}
-              className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0"
-              data-testid="free-books-result"
-              data-key={book.id}
-            >
-              <div className="min-w-0 flex-[1_1_200px] text-[14.5px]">
-                <p className="font-medium break-words text-ink">{book.title}</p>
-                {book.author && <p className="break-words text-muted">{book.author}</p>}
-              </div>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={fetching !== null || importBlocked !== undefined}
-                aria-describedby={importBlocked ? blockedId : undefined}
-                onClick={() => void take(book)}
-                data-testid="free-books-import"
+      ) : (
+        <>
+          {importBlocked && (
+            <p id={blockedId} className="mt-4 text-[14.5px] font-medium text-ink" data-testid="free-books-blocked">
+              {importBlocked}
+            </p>
+          )}
+          <ul className="mt-4 divide-y divide-line">
+            {found.books.map((book) => (
+              <li
+                key={book.id}
+                className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0"
+                data-testid="free-books-result"
                 data-key={book.id}
               >
-                <ImportLabel title={book.title} fetching={fetching === book.id} />
-              </Button>
-            </li>
-          ))}
-        </ul>
+                <div className="min-w-0 flex-[1_1_200px] text-[14.5px]">
+                  <p className="font-medium break-words text-ink">{book.title}</p>
+                  {book.author && <p className="break-words text-muted">{book.author}</p>}
+                </div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={fetching !== null || importBlocked !== undefined}
+                  aria-describedby={importBlocked ? blockedId : undefined}
+                  onClick={() => onImport(book)}
+                  data-testid="free-books-import"
+                  data-key={book.id}
+                >
+                  <ImportLabel title={book.title} fetching={fetching === book.id} />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
 
-      {found?.next && (
+      {found.next && (
         <Button
           type="button"
           variant="secondary"
           className="mt-4"
           disabled={searching}
-          onClick={() => void load(found.query, found.page + 1, found)}
+          onClick={onMore}
           data-testid="free-books-more"
         >
           <Trans>More results</Trans>
         </Button>
       )}
-    </Section>
+    </>
   )
 }
 

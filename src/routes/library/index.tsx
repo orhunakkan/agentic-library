@@ -92,8 +92,9 @@ export const Route = createFileRoute('/library/')({
   component: LibraryPage,
 })
 
+type LibraryData = ReturnType<typeof Route.useLoaderData>
+
 function LibraryPage() {
-  const { t, i18n } = useLingui()
   const library = Route.useLoaderData()
   const signedIn = Route.useRouteContext().viewer !== null
   const urlSearch = Route.useSearch()
@@ -118,18 +119,7 @@ function LibraryPage() {
     ],
     [library.myShelf, library.myArticles, library.shelves],
   )
-  /**
-   * When each book was last read, here or on a synced device. It reads browser storage, so it starts empty, as on the
-   * server, and is read after mount and after each sync that brings in reading: "Recently read" applies on hydration.
-   */
-  const [recent, setRecent] = useState<ReadonlyMap<string, number>>(() => new Map())
-  useEffect(() => {
-    const read = () => setRecent(new Map(readRecent().map((entry) => [entry.bookSlug, entry.at])))
-    read()
-    return onSynced((kinds) => {
-      if (kinds.includes('reading')) read()
-    })
-  }, [])
+  const recent = useRecentReads()
   /** What a smart shelf's rules are matched against: each book's status and stars, and which are articles. */
   const marks = useMemo(
     () => libraryMarks(statuses, library.ratings, library.myArticles),
@@ -151,23 +141,9 @@ function LibraryPage() {
   )
 
   const shownSlugs = useMemo(() => new Set(shelves.flatMap((s) => s.books.map((b) => b.slug))), [shelves])
-  const [picked, setPicked] = usePickedBooks(selecting)
+  const { picked, pick, pickAll } = useBookPicker(selecting)
   /** The answer the notice no longer shows: a download leaves the page as it is, so an old refusal would stay. */
   const [pastOutcome, setPastOutcome] = useState<LibrarySearch | null>(null)
-  /** What a book's card needs to be ticked; a book on two shelves is ticked on both. */
-  const pick: PickBook | undefined = selecting
-    ? (slug) => ({
-        form: BULK_FORM_ID,
-        checked: picked.has(slug),
-        onChange: (checked) =>
-          setPicked((before) => {
-            const after = new Set(before)
-            if (checked) after.add(slug)
-            else after.delete(slug)
-            return after
-          }),
-      })
-    : undefined
 
   const setSearch = (next: LibrarySearch) =>
     navigate({ search: (prev) => ({ ...withoutOutcome(prev), ...next }), replace: true, resetScroll: false })
@@ -187,45 +163,17 @@ function LibraryPage() {
     myArticles: library.myArticles,
     audiobooks: library.stats.audiobooks,
   })
-  const shelfChips = readerShelves.shelves.map((s) => ({
-    value: shelfFilter(s.id),
-    label: s.name,
-    smart: isSmartShelf(s),
+  const shelfChips = readerShelves.shelves.map((shelf) => ({
+    value: shelfFilter(shelf.id),
+    label: shelf.name,
+    smart: isSmartShelf(shelf),
   }))
-  const stats = libraryStats(library.stats)
 
   return (
     <main id="main" className="page-wrap pt-7 md:pt-8" style={{ paddingBottom: 'var(--player-h)' }}>
       <SearchBox query={text} onChange={typed} />
 
-      <div className="mt-9 flex flex-wrap items-end gap-x-6 gap-y-4">
-        <h1
-          data-testid="library-title"
-          className="font-display text-[clamp(44px,5vw,60px)] leading-none font-bold tracking-[-0.03em] text-ink"
-        >
-          <Trans>Library</Trans>
-        </h1>
-        {libraryHeading(library, i18n.locale).showsStats && (
-          <aside aria-label={t`Library stats`}>
-            <dl className="flex flex-wrap gap-2">
-              {stats.map(({ key, label, value }) => (
-                <div
-                  key={key}
-                  data-testid="library-stat"
-                  data-key={key}
-                  className="flex items-baseline gap-2 rounded-full border border-line bg-surface px-3.5 py-1.5"
-                >
-                  <dt className="text-[13px] text-subtle">{t(label)}</dt>
-                  <dd className="text-[15px] font-semibold text-ink tabular">{formatCount(i18n.locale, value)}</dd>
-                </div>
-              ))}
-            </dl>
-          </aside>
-        )}
-      </div>
-      <p className="mt-3 max-w-[56ch] text-[17px] leading-relaxed text-body">
-        <Trans>Books to read and listen to, free and in your browser. Search the shelves, or add your own.</Trans>
-      </p>
+      <LibraryHeader library={library} />
 
       {signedIn && pastOutcome !== urlSearch && (
         <BulkNoticeLine search={urlSearch} shelves={readerShelves.shelves} removedAny={library.removed.length > 0} />
@@ -268,55 +216,34 @@ function LibraryPage() {
         </div>
       )}
 
-      {shelves.length === 0 ? (
-        <NoRows
-          browsing={browsing}
-          removedAny={library.removed.length > 0}
-          signedIn={signedIn}
-          freeBooks={library.freeBooks}
-          query={deferredQuery}
-          onClear={() => {
-            setText('')
-            setSearch({ q: undefined, filter: undefined, status: undefined })
-          }}
-        />
-      ) : (
-        shelves.map((shelf) => {
-          if (pressedShelf && shelf.slug === shelfFilter(pressedShelf.id)) {
-            return (
-              <ReaderShelfRow
-                key={shelf.slug}
-                shelf={shelf}
-                readerShelf={pressedShelf}
-                api={readerShelves}
-                searching={deferredQuery.trim() !== ''}
-                pick={pick}
-                onDeleted={() => {
-                  setSearch({ filter: undefined })
-                  requestAnimationFrame(() => document.getElementById(ALL_CHIP_ID)?.focus())
-                }}
-              />
-            )
-          }
-          const privateHref = privateShelfHref(shelf.slug, library)
-          return (
-            <ShelfRow
-              key={shelf.slug}
-              shelf={shelf}
-              collection={privateHref ? t`Private` : collectionTitles.get(shelf.collectionSlug)}
-              href={privateHref}
-              pick={pick}
-            />
-          )
-        })
-      )}
+      <LibraryShelves
+        shelves={shelves}
+        pressedShelf={pressedShelf}
+        readerShelves={readerShelves}
+        ownShelves={library}
+        collectionTitles={collectionTitles}
+        browsing={browsing}
+        removedAny={library.removed.length > 0}
+        signedIn={signedIn}
+        freeBooks={library.freeBooks}
+        query={deferredQuery}
+        pick={pick}
+        onClear={() => {
+          setText('')
+          setSearch({ q: undefined, filter: undefined, status: undefined })
+        }}
+        onShelfDeleted={() => {
+          setSearch({ filter: undefined })
+          requestAnimationFrame(() => document.getElementById(ALL_CHIP_ID)?.focus())
+        }}
+      />
 
       {selecting && (
         <BulkBar
           shelves={readerShelves.shelves.filter((s) => !isSmartShelf(s))}
           picked={[...shownSlugs].filter((slug) => picked.has(slug)).length}
           back={bulkBackField(urlSearch)}
-          onAll={() => setPicked((before) => new Set([...before, ...shownSlugs]))}
+          onAll={() => pickAll(shownSlugs)}
           onDownload={() => setPastOutcome(urlSearch)}
         />
       )}
@@ -327,6 +254,149 @@ function LibraryPage() {
 }
 
 type PickBook = (slug: string) => SelectableCard
+
+/**
+ * When each book was last read, here or on a synced device. It reads browser storage, so it starts empty, as on the
+ * server, and is read after mount and after each sync that brings in reading: "Recently read" applies on hydration.
+ */
+function useRecentReads(): ReadonlyMap<string, number> {
+  const [recent, setRecent] = useState<ReadonlyMap<string, number>>(() => new Map())
+  useEffect(() => {
+    const read = () => setRecent(new Map(readRecent().map((entry) => [entry.bookSlug, entry.at])))
+    read()
+    return onSynced((kinds) => {
+      if (kinds.includes('reading')) read()
+    })
+  }, [])
+  return recent
+}
+
+/** Ticked books in select mode: the per-card checkbox bindings, the ticked set, and selecting every shown book. */
+function useBookPicker(selecting: boolean) {
+  const [picked, setPicked] = usePickedBooks(selecting)
+  /** What a book's card needs to be ticked; a book on two shelves is ticked on both. */
+  const pick: PickBook | undefined = selecting
+    ? (slug) => ({
+        form: BULK_FORM_ID,
+        checked: picked.has(slug),
+        onChange: (checked) =>
+          setPicked((before) => {
+            const after = new Set(before)
+            if (checked) after.add(slug)
+            else after.delete(slug)
+            return after
+          }),
+      })
+    : undefined
+  const pickAll = (slugs: ReadonlySet<string>) => setPicked((before) => new Set([...before, ...slugs]))
+  return { picked, pick, pickAll }
+}
+
+function LibraryHeader({ library }: { library: Pick<LibraryData, 'stats' | 'removed'> }) {
+  const { t, i18n } = useLingui()
+  const stats = libraryStats(library.stats)
+  return (
+    <>
+      <div className="mt-9 flex flex-wrap items-end gap-x-6 gap-y-4">
+        <h1
+          data-testid="library-title"
+          className="font-display text-[clamp(44px,5vw,60px)] leading-none font-bold tracking-[-0.03em] text-ink"
+        >
+          <Trans>Library</Trans>
+        </h1>
+        {libraryHeading(library, i18n.locale).showsStats && (
+          <aside aria-label={t`Library stats`}>
+            <dl className="flex flex-wrap gap-2">
+              {stats.map(({ key, label, value }) => (
+                <div
+                  key={key}
+                  data-testid="library-stat"
+                  data-key={key}
+                  className="flex items-baseline gap-2 rounded-full border border-line bg-surface px-3.5 py-1.5"
+                >
+                  <dt className="text-[13px] text-subtle">{t(label)}</dt>
+                  <dd className="text-[15px] font-semibold text-ink tabular">{formatCount(i18n.locale, value)}</dd>
+                </div>
+              ))}
+            </dl>
+          </aside>
+        )}
+      </div>
+      <p className="mt-3 max-w-[56ch] text-[17px] leading-relaxed text-body">
+        <Trans>Books to read and listen to, free and in your browser. Search the shelves, or add your own.</Trans>
+      </p>
+    </>
+  )
+}
+
+function LibraryShelves({
+  shelves,
+  pressedShelf,
+  readerShelves,
+  ownShelves,
+  collectionTitles,
+  browsing,
+  removedAny,
+  signedIn,
+  freeBooks,
+  query,
+  pick,
+  onClear,
+  onShelfDeleted,
+}: {
+  shelves: readonly Shelf[]
+  pressedShelf: ShelfItem | undefined
+  readerShelves: ShelvesApi
+  ownShelves: Pick<LibraryData, 'myShelf' | 'myArticles'>
+  collectionTitles: ReadonlyMap<string, string>
+  browsing: boolean
+  removedAny: boolean
+  signedIn: boolean
+  freeBooks: boolean
+  query: string
+  pick: PickBook | undefined
+  onClear: () => void
+  onShelfDeleted: () => void
+}) {
+  const { t } = useLingui()
+  if (shelves.length === 0) {
+    return (
+      <NoRows
+        browsing={browsing}
+        removedAny={removedAny}
+        signedIn={signedIn}
+        freeBooks={freeBooks}
+        query={query}
+        onClear={onClear}
+      />
+    )
+  }
+  return shelves.map((shelf) => {
+    if (pressedShelf && shelf.slug === shelfFilter(pressedShelf.id)) {
+      return (
+        <ReaderShelfRow
+          key={shelf.slug}
+          shelf={shelf}
+          readerShelf={pressedShelf}
+          api={readerShelves}
+          searching={query.trim() !== ''}
+          pick={pick}
+          onDeleted={onShelfDeleted}
+        />
+      )
+    }
+    const privateHref = privateShelfHref(shelf.slug, ownShelves)
+    return (
+      <ShelfRow
+        key={shelf.slug}
+        shelf={shelf}
+        collection={privateHref ? t`Private` : collectionTitles.get(shelf.collectionSlug)}
+        href={privateHref}
+        pick={pick}
+      />
+    )
+  })
+}
 
 /** What the last bulk action came to, with a link to Removed books once it has put a catalogue book there. */
 function BulkNoticeLine({
@@ -549,6 +619,102 @@ function useStatuses(
   return fresh && fresh.from === loaded ? fresh.statuses : loaded
 }
 
+function FilterChipButton({
+  chip,
+  active,
+  onSelect,
+}: {
+  chip: FilterChip
+  active: boolean
+  onSelect: (filter: string | undefined) => void
+}) {
+  const { t } = useLingui()
+  return (
+    <button
+      id={chip.value === 'all' ? ALL_CHIP_ID : undefined}
+      data-testid="library-filter"
+      data-key={chip.value}
+      data-smart={chip.smart || undefined}
+      type="button"
+      aria-pressed={active}
+      onClick={() => onSelect(chip.value === 'all' ? undefined : chip.value)}
+      className={cn(
+        'inline-flex h-11 max-w-full items-center gap-1.5 rounded-full border px-4 text-[14px] font-semibold transition',
+        active
+          ? 'border-accent-fill bg-accent-fill text-on-accent'
+          : 'border-line bg-surface text-body hover:border-accent-line hover:text-ink',
+      )}
+    >
+      {chip.value === 'audio' && <Headphones className="size-3.5" aria-hidden />}
+      {chip.smart && <ListFilter className="size-3.5" aria-hidden />}
+      <span className="truncate">{typeof chip.label === 'string' ? chip.label : t(chip.label)}</span>
+    </button>
+  )
+}
+
+function LibraryControls({
+  shown,
+  sort,
+  onSort,
+  status,
+  onStatus,
+  selecting,
+}: {
+  shown: number
+  sort: LibrarySort
+  onSort: (sort: LibrarySort) => void
+  status: LibraryStatusFilter | null | undefined
+  onStatus: (status: LibraryStatusFilter | null) => void
+  selecting: boolean | undefined
+}) {
+  const { t, i18n } = useLingui()
+  const shownCount = formatCount(i18n.locale, shown)
+  return (
+    <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 pt-1 sm:ml-auto sm:w-auto sm:pt-0">
+      <p className="text-[14px] text-subtle" aria-live="polite" data-testid="library-count">
+        {t`${plural(shown, { one: `Showing ${shownCount} book`, other: `Showing ${shownCount} books` })}`}
+      </p>
+      <label className="flex items-center gap-2 text-[14px] text-subtle">
+        <Trans>Sort</Trans>
+        <select
+          data-testid="library-sort"
+          value={sort}
+          onChange={(e) => {
+            const next = LIBRARY_SORTS.find((s) => s === e.target.value)
+            if (next) onSort(next)
+          }}
+          className={MENU_CLASS}
+        >
+          {LIBRARY_SORTS.map((option) => (
+            <option key={option} value={option}>
+              {t(SORT_LABELS[option])}
+            </option>
+          ))}
+        </select>
+      </label>
+      {status !== undefined && (
+        <label className="flex items-center gap-2 text-[14px] text-subtle">
+          <Trans>Status</Trans>
+          <select
+            data-testid="library-status"
+            value={status ?? ''}
+            onChange={(e) => onStatus(LIBRARY_STATUS_FILTERS.find((s) => s === e.target.value) ?? null)}
+            className={MENU_CLASS}
+          >
+            <option value="">{t(ANY_STATUS_LABEL)}</option>
+            {LIBRARY_STATUS_FILTERS.map((option) => (
+              <option key={option} value={option}>
+                {t(LIBRARY_STATUS_LABELS[option])}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {selecting !== undefined && <SelectLink selecting={selecting} />}
+    </div>
+  )
+}
+
 function FilterChips({
   chips,
   shelfChips,
@@ -577,87 +743,29 @@ function FilterChips({
   /** Whether books are being ticked; undefined leaves the link out, as signed out or with no books. */
   selecting: boolean | undefined
 }) {
-  const { t, i18n } = useLingui()
-  const shownCount = formatCount(i18n.locale, shown)
-  const chip = (filterChip: FilterChip) => {
-    const active = filter === filterChip.value
-    return (
-      <button
-        key={filterChip.value}
-        id={filterChip.value === 'all' ? ALL_CHIP_ID : undefined}
-        data-testid="library-filter"
-        data-key={filterChip.value}
-        data-smart={filterChip.smart || undefined}
-        type="button"
-        aria-pressed={active}
-        onClick={() => onSelect(filterChip.value === 'all' ? undefined : filterChip.value)}
-        className={cn(
-          'inline-flex h-11 max-w-full items-center gap-1.5 rounded-full border px-4 text-[14px] font-semibold transition',
-          active
-            ? 'border-accent-fill bg-accent-fill text-on-accent'
-            : 'border-line bg-surface text-body hover:border-accent-line hover:text-ink',
-        )}
-      >
-        {filterChip.value === 'audio' && <Headphones className="size-3.5" aria-hidden />}
-        {filterChip.smart && <ListFilter className="size-3.5" aria-hidden />}
-        <span className="truncate">
-          {typeof filterChip.label === 'string' ? filterChip.label : t(filterChip.label)}
-        </span>
-      </button>
-    )
-  }
+  const { t } = useLingui()
   return (
     <fieldset aria-label={t`Filter books`} className="mt-5 flex min-w-0 flex-wrap items-center gap-2">
-      {chips.map(chip)}
-      <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 pt-1 sm:ml-auto sm:w-auto sm:pt-0">
-        <p className="text-[14px] text-subtle" aria-live="polite" data-testid="library-count">
-          {t`${plural(shown, { one: `Showing ${shownCount} book`, other: `Showing ${shownCount} books` })}`}
-        </p>
-        <label className="flex items-center gap-2 text-[14px] text-subtle">
-          <Trans>Sort</Trans>
-          <select
-            data-testid="library-sort"
-            value={sort}
-            onChange={(e) => {
-              const next = LIBRARY_SORTS.find((s) => s === e.target.value)
-              if (next) onSort(next)
-            }}
-            className={MENU_CLASS}
-          >
-            {LIBRARY_SORTS.map((option) => (
-              <option key={option} value={option}>
-                {t(SORT_LABELS[option])}
-              </option>
-            ))}
-          </select>
-        </label>
-        {status !== undefined && (
-          <label className="flex items-center gap-2 text-[14px] text-subtle">
-            <Trans>Status</Trans>
-            <select
-              data-testid="library-status"
-              value={status ?? ''}
-              onChange={(e) => onStatus(LIBRARY_STATUS_FILTERS.find((s) => s === e.target.value) ?? null)}
-              className={MENU_CLASS}
-            >
-              <option value="">{t(ANY_STATUS_LABEL)}</option>
-              {LIBRARY_STATUS_FILTERS.map((option) => (
-                <option key={option} value={option}>
-                  {t(LIBRARY_STATUS_LABELS[option])}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {selecting !== undefined && <SelectLink selecting={selecting} />}
-      </div>
+      {chips.map((chip) => (
+        <FilterChipButton key={chip.value} chip={chip} active={filter === chip.value} onSelect={onSelect} />
+      ))}
+      <LibraryControls
+        shown={shown}
+        sort={sort}
+        onSort={onSort}
+        status={status}
+        onStatus={onStatus}
+        selecting={selecting}
+      />
       {(shelfChips.length > 0 || onNewSmart) && (
         <>
           <span aria-hidden className="basis-full" />
           <span className="mr-1 text-[14px] text-subtle">
             <Trans>Your shelves</Trans>
           </span>
-          {shelfChips.map(chip)}
+          {shelfChips.map((chip) => (
+            <FilterChipButton key={chip.value} chip={chip} active={filter === chip.value} onSelect={onSelect} />
+          ))}
           {onNewSmart && (
             <button
               type="button"

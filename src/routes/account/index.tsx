@@ -178,6 +178,9 @@ function AccountScreen() {
   )
 }
 
+type PendingAddress = NonNullable<NonNullable<EmailState>['pending']>
+type EmailError = keyof typeof EMAIL_ERRORS
+
 function EmailSection({
   username,
   email,
@@ -204,7 +207,6 @@ function EmailSection({
       </Section>
     )
   const { confirmed, pending } = email
-  const waiting = pending?.email
   const bounced = bouncedAddresses(email)
   const heading = newAddressHeading(email)
   return (
@@ -246,76 +248,14 @@ function EmailSection({
           </dd>
         </dl>
       )}
-      {pending && (
-        <div className="mt-6 first:mt-0">
-          <p className="text-[15px] leading-relaxed text-ink" data-testid="account-email-pending">
-            <Trans>
-              Waiting for confirmation: <strong className="font-semibold break-all">{waiting}</strong>. Open the link we
-              sent within 24 hours, while signed in.
-            </Trans>
-          </p>
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            {!pending.bounced && (
-              <form method="post" action="/account">
-                <input type="hidden" name="intent" value="email-resend" />
-                <Button variant="secondary" data-testid="account-email-resend">
-                  <Trans>Send it again</Trans>
-                </Button>
-              </form>
-            )}
-            <form method="post" action="/account">
-              <input type="hidden" name="intent" value="email-remove" />
-              <input type="hidden" name="pending" value="1" />
-              <button
-                type="submit"
-                data-testid="account-email-cancel"
-                className="inline-flex h-12 items-center rounded-xl px-3 text-[15px] font-semibold text-accent underline-offset-2 hover:underline"
-              >
-                <Trans>Cancel</Trans>
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-      <ConfirmFirst confirmation={confirmation} next="/account#email" testId="account-email-sso-confirm">
-        <form method="post" action="/account" className="mt-6 space-y-5 first:mt-0">
-          {heading && <h3 className="font-display text-[17px] font-bold tracking-[-0.01em] text-ink">{t(heading)}</h3>}
-          {confirmed && (
-            <p className="text-[14px] text-muted">
-              <Trans>Your current address stays in use until you confirm the new one.</Trans>
-            </p>
-          )}
-          <input type="hidden" name="intent" value="email-add" />
-          <input type="hidden" name="username" autoComplete="username" value={username} />
-          <TextField
-            label={t`Email address`}
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            maxLength={254}
-            aria-invalid={shown === 'email-invalid' || shown === 'email-same' || undefined}
-            aria-describedby={shown ? 'email-error' : undefined}
-          />
-          {!confirmation && (
-            <TextField
-              id="field-email-current"
-              data-testid="account-email-current-password"
-              label={t`Current password`}
-              name="current"
-              type="password"
-              autoComplete="current-password"
-              required
-              maxLength={1024}
-              aria-invalid={shown === 'email-current' || undefined}
-              aria-describedby={shown ? 'email-error' : undefined}
-            />
-          )}
-          <Button data-testid="account-email-send">
-            <Trans>Send confirmation link</Trans>
-          </Button>
-        </form>
-      </ConfirmFirst>
+      {pending && <PendingEmail pending={pending} />}
+      <AddEmailForm
+        username={username}
+        heading={heading}
+        hasConfirmed={confirmed !== null}
+        shown={shown}
+        confirmation={confirmation}
+      />
       {confirmed && (
         <form method="post" action="/account" className="mt-8 border-t border-line pt-6">
           <input type="hidden" name="intent" value="email-remove" />
@@ -328,6 +268,92 @@ function EmailSection({
         </form>
       )}
     </Section>
+  )
+}
+
+function PendingEmail({ pending }: { pending: PendingAddress }) {
+  const waiting = pending.email
+  return (
+    <div className="mt-6 first:mt-0">
+      <p className="text-[15px] leading-relaxed text-ink" data-testid="account-email-pending">
+        <Trans>
+          Waiting for confirmation: <strong className="font-semibold break-all">{waiting}</strong>. Open the link we
+          sent within 24 hours, while signed in.
+        </Trans>
+      </p>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        {!pending.bounced && (
+          <form method="post" action="/account">
+            <input type="hidden" name="intent" value="email-resend" />
+            <Button variant="secondary" data-testid="account-email-resend">
+              <Trans>Send it again</Trans>
+            </Button>
+          </form>
+        )}
+        <form method="post" action="/account">
+          <input type="hidden" name="intent" value="email-remove" />
+          <input type="hidden" name="pending" value="1" />
+          <button
+            type="submit"
+            data-testid="account-email-cancel"
+            className="inline-flex h-12 items-center rounded-xl px-3 text-[15px] font-semibold text-accent underline-offset-2 hover:underline"
+          >
+            <Trans>Cancel</Trans>
+          </button>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+function AddEmailForm({
+  username,
+  heading,
+  hasConfirmed,
+  shown,
+  confirmation,
+}: {
+  username: string
+  heading: ReturnType<typeof newAddressHeading>
+  hasConfirmed: boolean
+  shown: EmailError | undefined
+  confirmation: Confirmation | null
+}) {
+  const { t } = useLingui()
+  return (
+    <ConfirmFirst confirmation={confirmation} next="/account#email" testId="account-email-sso-confirm">
+      <form method="post" action="/account" className="mt-6 space-y-5 first:mt-0">
+        {heading && <h3 className="font-display text-[17px] font-bold tracking-[-0.01em] text-ink">{t(heading)}</h3>}
+        {hasConfirmed && (
+          <p className="text-[14px] text-muted">
+            <Trans>Your current address stays in use until you confirm the new one.</Trans>
+          </p>
+        )}
+        <input type="hidden" name="intent" value="email-add" />
+        <input type="hidden" name="username" autoComplete="username" value={username} />
+        <TextField
+          label={t`Email address`}
+          name="email"
+          type="email"
+          autoComplete="email"
+          required
+          maxLength={254}
+          aria-invalid={shown === 'email-invalid' || shown === 'email-same' || undefined}
+          aria-describedby={shown ? 'email-error' : undefined}
+        />
+        {!confirmation && (
+          <CurrentPasswordField
+            id="field-email-current"
+            testId="account-email-current-password"
+            invalid={shown === 'email-current'}
+            errorId={shown ? 'email-error' : undefined}
+          />
+        )}
+        <Button data-testid="account-email-send">
+          <Trans>Send confirmation link</Trans>
+        </Button>
+      </form>
+    </ConfirmFirst>
   )
 }
 
@@ -398,17 +424,11 @@ function DeleteSection({
           <input type="hidden" name="intent" value="delete-account" />
           <input type="hidden" name="username" autoComplete="username" value={username} />
           {!confirmation && (
-            <TextField
+            <CurrentPasswordField
               id="field-delete-current"
-              data-testid="account-delete-current-password"
-              label={t`Current password`}
-              name="current"
-              type="password"
-              autoComplete="current-password"
-              required
-              maxLength={1024}
-              aria-invalid={shown === 'delete-current' || undefined}
-              aria-describedby={shown ? 'delete-error' : undefined}
+              testId="account-delete-current-password"
+              invalid={shown === 'delete-current'}
+              errorId={shown ? 'delete-error' : undefined}
             />
           )}
           <Button variant="danger" data-testid="account-delete">
@@ -500,6 +520,35 @@ function PasswordSection({
         </Button>
       </form>
     </Section>
+  )
+}
+
+/** The current password field that confirms a sensitive account change, marked when it was wrong. */
+function CurrentPasswordField({
+  id,
+  testId,
+  invalid,
+  errorId,
+}: {
+  id: string
+  testId: string
+  invalid: boolean
+  errorId: string | undefined
+}) {
+  const { t } = useLingui()
+  return (
+    <TextField
+      id={id}
+      data-testid={testId}
+      label={t`Current password`}
+      name="current"
+      type="password"
+      autoComplete="current-password"
+      required
+      maxLength={1024}
+      aria-invalid={invalid || undefined}
+      aria-describedby={errorId}
+    />
   )
 }
 

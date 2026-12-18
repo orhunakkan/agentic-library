@@ -2,7 +2,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, type RefObject, useEffect, useRef, useState } from 'react'
 import { Button } from '~/client/features/account/ui'
 import { useMounted } from '~/client/lib/use-mounted'
 import type { FlashcardView } from '~/shared/flashcards/contract'
@@ -33,6 +33,96 @@ const GRADES: readonly { grade: ReviewResult; label: MessageDescriptor; key: str
   { grade: 'easy', label: msg`Easy`, key: '4', look: 'border-accent-line text-accent hover:bg-accent/10' },
 ]
 
+function ActiveReviewCard({
+  queue,
+  card,
+  shown,
+  sending,
+  failed,
+  frontRef,
+  answerRef,
+  onShowAnswer,
+  onGrade,
+}: {
+  queue: ReviewQueue
+  card: FlashcardView
+  shown: boolean
+  sending: ReviewResult | null
+  failed: ReviewResult | null
+  frontRef: RefObject<HTMLParagraphElement | null>
+  answerRef: RefObject<HTMLParagraphElement | null>
+  onShowAnswer: () => void
+  onGrade: (result: ReviewResult) => void
+}) {
+  const { t } = useLingui()
+  return (
+    <div className="space-y-4">
+      <p className="text-[13px] font-medium text-muted" aria-live="polite" data-testid="review-progress">
+        {t(progress(queue))}
+      </p>
+      <p
+        ref={frontRef}
+        tabIndex={-1}
+        data-testid="review-front"
+        className="font-display text-[20px] leading-snug font-semibold text-ink outline-none [overflow-wrap:anywhere]"
+      >
+        {card.front}
+      </p>
+      {shown ? (
+        <>
+          <p
+            ref={answerRef}
+            tabIndex={-1}
+            data-testid="review-answer"
+            className="border-t border-line pt-4 text-[15.5px] leading-relaxed whitespace-pre-line text-ink outline-none [overflow-wrap:anywhere]"
+          >
+            <span className="sr-only">{t`Answer:`} </span>
+            {card.back}
+          </p>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {GRADES.map(({ grade: result, label, look }) => (
+              <button
+                key={result}
+                type="button"
+                onClick={() => onGrade(result)}
+                disabled={sending !== null}
+                data-testid={`review-${result}`}
+                className={`${gradeButton} ${look}`}
+              >
+                {t(label)}
+              </button>
+            ))}
+          </div>
+          {failed && (
+            <div
+              role="alert"
+              data-testid="review-error"
+              className="flex flex-wrap items-center gap-3 text-[14px] text-ink"
+            >
+              <p>{t(REVIEW_PROBLEM)}</p>
+              <button
+                type="button"
+                onClick={() => onGrade(failed)}
+                data-testid="review-retry"
+                className="inline-flex h-10 items-center rounded-full border border-line px-4 text-[13.5px] font-medium hover:bg-panel/60"
+              >
+                <Trans>Retry</Trans>
+              </button>
+            </div>
+          )}
+        </>
+      ) : (
+        <Button type="button" onClick={onShowAnswer} data-testid="review-show-answer">
+          <Trans>Show answer</Trans>
+        </Button>
+      )}
+      <p className="hidden text-[12.5px] text-muted min-[900px]:block">
+        <Trans>Space shows the answer · 1 Again · 2 Hard · 3 Good · 4 Easy</Trans>
+      </p>
+    </div>
+  )
+}
+
 export function ReviewSession({
   due,
   cards,
@@ -59,7 +149,6 @@ export function ReviewSession({
   }, [deleted])
 
   const live = due.filter((c) => !deleted.includes(c.id))
-  const dueCount = formatNumber(i18n.locale, live.length)
   const card = queue ? currentCard(queue) : null
   const finished = queue !== null && isFinished(queue)
 
@@ -100,117 +189,67 @@ export function ReviewSession({
     }
   }
 
-  let body: React.ReactNode
-  if (!hydrated)
-    body = (
-      <p className="text-[14.5px] text-muted" data-testid="review-needs-js">
-        <Trans>Reviewing needs JavaScript.</Trans>
-      </p>
-    )
-  else if (finished) {
-    body = (
-      <div className="space-y-4 text-[14.5px]">
-        <p
-          ref={end}
-          tabIndex={-1}
-          className="text-ink outline-none"
-          suppressHydrationWarning
-          data-testid="review-finished"
+  function renderBody() {
+    if (!hydrated) {
+      return (
+        <p className="text-[14.5px] text-muted" data-testid="review-needs-js">
+          <Trans>Reviewing needs JavaScript.</Trans>
+        </p>
+      )
+    }
+    if (finished) {
+      return (
+        <div className="space-y-4 text-[14.5px]">
+          <p
+            ref={end}
+            tabIndex={-1}
+            className="text-ink outline-none"
+            suppressHydrationWarning
+            data-testid="review-finished"
+          >
+            {t(nextDueLine(soonest(cards), new Date(), true, i18n.locale))}
+          </p>
+          <Link
+            to="/account/flashcards"
+            data-testid="review-back"
+            className="font-medium text-accent underline-offset-2 hover:underline"
+          >
+            <Trans>Back to all books</Trans>
+          </Link>
+        </div>
+      )
+    }
+    if (!queue || !card) {
+      const dueCount = formatNumber(i18n.locale, live.length)
+      return live.length ? (
+        <Button
+          type="button"
+          data-testid="review-start"
+          onClick={() => {
+            setQueue(startQueue(live))
+            setShown(false)
+          }}
         >
-          {t(nextDueLine(soonest(cards), new Date(), true, i18n.locale))}
+          {t`Start review (${dueCount})`}
+        </Button>
+      ) : (
+        <p className="text-[14.5px] text-muted" suppressHydrationWarning data-testid="review-next-due">
+          {t(nextDueLine(soonest(cards), new Date(), false, i18n.locale))}
         </p>
-        <Link
-          to="/account/flashcards"
-          data-testid="review-back"
-          className="font-medium text-accent underline-offset-2 hover:underline"
-        >
-          <Trans>Back to all books</Trans>
-        </Link>
-      </div>
-    )
-  } else if (!queue || !card) {
-    body = live.length ? (
-      <Button
-        type="button"
-        data-testid="review-start"
-        onClick={() => {
-          setQueue(startQueue(live))
-          setShown(false)
-        }}
-      >
-        {t`Start review (${dueCount})`}
-      </Button>
-    ) : (
-      <p className="text-[14.5px] text-muted" suppressHydrationWarning data-testid="review-next-due">
-        {t(nextDueLine(soonest(cards), new Date(), false, i18n.locale))}
-      </p>
-    )
-  } else {
-    body = (
-      <div className="space-y-4">
-        <p className="text-[13px] font-medium text-muted" aria-live="polite" data-testid="review-progress">
-          {t(progress(queue))}
-        </p>
-        <p
-          ref={front}
-          tabIndex={-1}
-          data-testid="review-front"
-          className="font-display text-[20px] leading-snug font-semibold text-ink outline-none [overflow-wrap:anywhere]"
-        >
-          {card.front}
-        </p>
-        {shown ? (
-          <>
-            <p
-              ref={answer}
-              tabIndex={-1}
-              data-testid="review-answer"
-              className="border-t border-line pt-4 text-[15.5px] leading-relaxed whitespace-pre-line text-ink outline-none [overflow-wrap:anywhere]"
-            >
-              <span className="sr-only">{t`Answer:`} </span>
-              {card.back}
-            </p>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {GRADES.map(({ grade, label, look }) => (
-                <button
-                  key={grade}
-                  type="button"
-                  onClick={() => void send(grade)}
-                  disabled={sending !== null}
-                  data-testid={`review-${grade}`}
-                  className={`${gradeButton} ${look}`}
-                >
-                  {t(label)}
-                </button>
-              ))}
-            </div>
-            {failed && (
-              <div
-                role="alert"
-                data-testid="review-error"
-                className="flex flex-wrap items-center gap-3 text-[14px] text-ink"
-              >
-                <p>{t(REVIEW_PROBLEM)}</p>
-                <button
-                  type="button"
-                  onClick={() => void send(failed)}
-                  data-testid="review-retry"
-                  className="inline-flex h-10 items-center rounded-full border border-line px-4 text-[13.5px] font-medium hover:bg-panel/60"
-                >
-                  <Trans>Retry</Trans>
-                </button>
-              </div>
-            )}
-          </>
-        ) : (
-          <Button type="button" onClick={() => setShown(true)} data-testid="review-show-answer">
-            <Trans>Show answer</Trans>
-          </Button>
-        )}
-        <p className="hidden text-[12.5px] text-muted min-[900px]:block">
-          <Trans>Space shows the answer · 1 Again · 2 Hard · 3 Good · 4 Easy</Trans>
-        </p>
-      </div>
+      )
+    }
+    return (
+      <ActiveReviewCard
+        queue={queue}
+        card={card}
+        shown={shown}
+        sending={sending}
+        failed={failed}
+        frontRef={front}
+        answerRef={answer}
+        onShowAnswer={() => setShown(true)}
+        onGrade={(result) => void send(result)}
+      />
     )
   }
 
@@ -223,7 +262,7 @@ export function ReviewSession({
       <h2 id="review-title" className="mb-4 font-display text-[22px] font-bold tracking-[-0.02em] text-ink">
         <Trans>Review</Trans>
       </h2>
-      {body}
+      {renderBody()}
     </section>
   )
 }

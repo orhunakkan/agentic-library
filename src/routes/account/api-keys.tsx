@@ -645,6 +645,152 @@ function SavedEndpoint({ endpoint }: { endpoint: EndpointData }) {
   )
 }
 
+function endpointErrorProps(invalid: EndpointField | null, field: EndpointField) {
+  return invalid === field ? { 'aria-invalid': true, 'aria-describedby': 'compatible-key-error' } : {}
+}
+
+function EndpointIntro({ allowsPrivate }: { allowsPrivate: boolean }) {
+  return (
+    <div className="mb-4 space-y-2 text-[14.5px] leading-relaxed text-muted">
+      <p>
+        <Trans>
+          Use any server that speaks OpenAI’s Chat Completions, such as OpenRouter or a model you run yourself. Give its
+          base URL as its documentation does:
+        </Trans>
+      </p>
+      <ul className="space-y-1">
+        {ENDPOINT_EXAMPLES.map(([name, url]) => (
+          <li key={name}>
+            {name}: <code className="font-mono text-[13.5px] text-ink">{url}</code>
+          </li>
+        ))}
+      </ul>
+      {!allowsPrivate && (
+        <p>
+          <Trans>
+            This server can only reach public HTTPS endpoints, so a model on your own computer needs a self-hosted
+            Folio.
+          </Trans>
+        </p>
+      )}
+    </div>
+  )
+}
+
+function EndpointSpeechFields({ endpoint, invalid }: { endpoint: EndpointData | null; invalid: EndpointField | null }) {
+  const { t } = useLingui()
+  return (
+    <>
+      <p className="text-[14.5px] leading-relaxed text-muted">
+        <Trans>
+          For read aloud, give the speech model and its voices. Kokoro-FastAPI, for example, is{' '}
+          <code className="font-mono text-[13.5px] text-ink">http://localhost:8880/v1</code> with the model{' '}
+          <code className="font-mono text-[13.5px] text-ink">kokoro</code>. A server that only speaks still needs a
+          model in the first field: use its speech model, and keep your chosen model for Ask as it is.
+        </Trans>
+      </p>
+      <TextField
+        id="compatible-speech-model"
+        label={t`Speech model`}
+        hint={t`Such as kokoro or tts-1.`}
+        name="speech_model"
+        autoComplete="off"
+        spellCheck={false}
+        maxLength={200}
+        placeholder="kokoro"
+        defaultValue={endpoint?.speechModel ?? undefined}
+        {...endpointErrorProps(invalid, 'speech-model')}
+      />
+      <TextField
+        id="compatible-speech-voices"
+        label={t`Voices`}
+        hint={t`Separated by commas, such as af_heart, am_michael. Leave it empty to use the list a Kokoro-FastAPI server gives.`}
+        name="speech_voices"
+        autoComplete="off"
+        spellCheck={false}
+        placeholder="af_heart, am_michael"
+        defaultValue={endpoint?.speechVoices.join(', ')}
+        {...endpointErrorProps(invalid, 'speech-voices')}
+      />
+    </>
+  )
+}
+
+function EndpointForm({ endpoint, invalid }: { endpoint: EndpointData | null; invalid: EndpointField | null }) {
+  const { t } = useLingui()
+  return (
+    <form method="post" action="/account/api-keys" className="space-y-4">
+      <input type="hidden" name="intent" value="save" />
+      <input type="hidden" name="provider" value="compatible" />
+      <TextField
+        id="compatible-base-url"
+        label={t`Base URL`}
+        name="base_url"
+        type="url"
+        inputMode="url"
+        autoComplete="off"
+        spellCheck={false}
+        required
+        maxLength={500}
+        placeholder="https://openrouter.ai/api/v1"
+        defaultValue={endpoint?.baseUrl}
+        {...endpointErrorProps(invalid, 'url')}
+      />
+      <TextField
+        id="compatible-model"
+        label={t`Model name`}
+        name="model"
+        autoComplete="off"
+        spellCheck={false}
+        required
+        maxLength={200}
+        placeholder="llama3.3"
+        defaultValue={endpoint?.model}
+        {...endpointErrorProps(invalid, 'model')}
+      />
+      <TextField
+        id="compatible-key"
+        label={t`API key (optional)`}
+        hint={
+          endpoint?.keyLast4
+            ? t`Leave it empty to keep the key you saved, or for a server that needs none, such as Ollama.`
+            : t`Leave it empty for a server that needs none, such as Ollama.`
+        }
+        name="key"
+        type="password"
+        autoComplete="off"
+        spellCheck={false}
+        maxLength={300}
+        {...endpointErrorProps(invalid, 'key')}
+      />
+      {endpoint?.keyLast4 && (
+        <label className="flex items-center gap-2 text-[14px] text-ink">
+          <input type="checkbox" name="remove_key" className="size-4 accent-accent" data-testid="api-keys-remove-key" />
+          <Trans>Remove the saved key</Trans>
+        </label>
+      )}
+      <TextField
+        id="compatible-context"
+        label={t`Context size, in tokens`}
+        hint={t`How much text the model reads at once. Folio sends the pages nearest yours that fit.`}
+        name="context"
+        type="number"
+        inputMode="numeric"
+        required
+        min={4000}
+        max={2000000}
+        step={1}
+        defaultValue={endpoint?.contextTokens ?? 32000}
+        {...endpointErrorProps(invalid, 'context')}
+      />
+      <EndpointSpeechFields endpoint={endpoint} invalid={invalid} />
+      <Button data-testid="api-keys-save" data-key="compatible">
+        <Trans>Save</Trans>
+      </Button>
+    </form>
+  )
+}
+
 /**
  * The reader's own OpenAI-compatible endpoint: its base URL, model, optional key and context size, checked when
  * saved. With one saved, the form holds its settings, to change them, and Remove takes it away.
@@ -660,140 +806,13 @@ function EndpointSection({
   invalid: EndpointField | null
   children?: ReactNode
 }) {
-  const errorFor = (field: EndpointField) =>
-    invalid === field ? { 'aria-invalid': true, 'aria-describedby': 'compatible-key-error' } : {}
   const { t } = useLingui()
   return (
     <Section id="compatible" title={t`Your own endpoint`}>
       {children && <div className="-mt-6 mb-5">{children}</div>}
       {endpoint && <SavedEndpoint endpoint={endpoint} />}
-      <div className="mb-4 space-y-2 text-[14.5px] leading-relaxed text-muted">
-        <p>
-          <Trans>
-            Use any server that speaks OpenAI’s Chat Completions, such as OpenRouter or a model you run yourself. Give
-            its base URL as its documentation does:
-          </Trans>
-        </p>
-        <ul className="space-y-1">
-          {ENDPOINT_EXAMPLES.map(([name, url]) => (
-            <li key={name}>
-              {name}: <code className="font-mono text-[13.5px] text-ink">{url}</code>
-            </li>
-          ))}
-        </ul>
-        {!allowsPrivate && (
-          <p>
-            <Trans>
-              This server can only reach public HTTPS endpoints, so a model on your own computer needs a self-hosted
-              Folio.
-            </Trans>
-          </p>
-        )}
-      </div>
-      <form method="post" action="/account/api-keys" className="space-y-4">
-        <input type="hidden" name="intent" value="save" />
-        <input type="hidden" name="provider" value="compatible" />
-        <TextField
-          id="compatible-base-url"
-          label={t`Base URL`}
-          name="base_url"
-          type="url"
-          inputMode="url"
-          autoComplete="off"
-          spellCheck={false}
-          required
-          maxLength={500}
-          placeholder="https://openrouter.ai/api/v1"
-          defaultValue={endpoint?.baseUrl}
-          {...errorFor('url')}
-        />
-        <TextField
-          id="compatible-model"
-          label={t`Model name`}
-          name="model"
-          autoComplete="off"
-          spellCheck={false}
-          required
-          maxLength={200}
-          placeholder="llama3.3"
-          defaultValue={endpoint?.model}
-          {...errorFor('model')}
-        />
-        <TextField
-          id="compatible-key"
-          label={t`API key (optional)`}
-          hint={
-            endpoint?.keyLast4
-              ? t`Leave it empty to keep the key you saved, or for a server that needs none, such as Ollama.`
-              : t`Leave it empty for a server that needs none, such as Ollama.`
-          }
-          name="key"
-          type="password"
-          autoComplete="off"
-          spellCheck={false}
-          maxLength={300}
-          {...errorFor('key')}
-        />
-        {endpoint?.keyLast4 && (
-          <label className="flex items-center gap-2 text-[14px] text-ink">
-            <input
-              type="checkbox"
-              name="remove_key"
-              className="size-4 accent-accent"
-              data-testid="api-keys-remove-key"
-            />
-            <Trans>Remove the saved key</Trans>
-          </label>
-        )}
-        <TextField
-          id="compatible-context"
-          label={t`Context size, in tokens`}
-          hint={t`How much text the model reads at once. Folio sends the pages nearest yours that fit.`}
-          name="context"
-          type="number"
-          inputMode="numeric"
-          required
-          min={4000}
-          max={2000000}
-          step={1}
-          defaultValue={endpoint?.contextTokens ?? 32000}
-          {...errorFor('context')}
-        />
-        <p className="text-[14.5px] leading-relaxed text-muted">
-          <Trans>
-            For read aloud, give the speech model and its voices. Kokoro-FastAPI, for example, is{' '}
-            <code className="font-mono text-[13.5px] text-ink">http://localhost:8880/v1</code> with the model{' '}
-            <code className="font-mono text-[13.5px] text-ink">kokoro</code>. A server that only speaks still needs a
-            model in the first field: use its speech model, and keep your chosen model for Ask as it is.
-          </Trans>
-        </p>
-        <TextField
-          id="compatible-speech-model"
-          label={t`Speech model`}
-          hint={t`Such as kokoro or tts-1.`}
-          name="speech_model"
-          autoComplete="off"
-          spellCheck={false}
-          maxLength={200}
-          placeholder="kokoro"
-          defaultValue={endpoint?.speechModel ?? undefined}
-          {...errorFor('speech-model')}
-        />
-        <TextField
-          id="compatible-speech-voices"
-          label={t`Voices`}
-          hint={t`Separated by commas, such as af_heart, am_michael. Leave it empty to use the list a Kokoro-FastAPI server gives.`}
-          name="speech_voices"
-          autoComplete="off"
-          spellCheck={false}
-          placeholder="af_heart, am_michael"
-          defaultValue={endpoint?.speechVoices.join(', ')}
-          {...errorFor('speech-voices')}
-        />
-        <Button data-testid="api-keys-save" data-key="compatible">
-          <Trans>Save</Trans>
-        </Button>
-      </form>
+      <EndpointIntro allowsPrivate={allowsPrivate} />
+      <EndpointForm endpoint={endpoint} invalid={invalid} />
       {endpoint && (
         <form method="post" action="/account/api-keys" className="mt-3">
           <input type="hidden" name="intent" value="delete" />

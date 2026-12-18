@@ -1,4 +1,4 @@
-import { type AnswerProblem, type ChangeResult, post, postChange, readChange } from '~/client/lib/post'
+import { type AnswerProblem, type ChangeResult, postChange, sendChange } from '~/client/lib/post'
 import type { PagePosition } from '~/shared/content/position'
 import type { FlashcardView } from '~/shared/flashcards/contract'
 import type { CardOrigin } from '~/shared/flashcards/limits'
@@ -43,14 +43,6 @@ export function deleteCard(id: string): Promise<FlashcardResult<true>> {
 
 const EDIT_PROBLEMS = ['exists', 'not_found', 'signed_out', 'invalid'] as const
 
-export async function editCard(
-  id: string,
-  text: { front: string; back: string },
-): Promise<FlashcardResult<FlashcardView>> {
-  try {
-    const response = await post(`/account/flashcards/${encodeURIComponent(id)}`, { edit: text })
-    return await readChange(response, cardOf, EDIT_PROBLEMS)
-  } catch {
-    return { ok: false, problem: 'failed' }
-  }
+export function editCard(id: string, text: { front: string; back: string }): Promise<FlashcardResult<FlashcardView>> {
+  return sendChange(`/account/flashcards/${encodeURIComponent(id)}`, { edit: text }, cardOf, EDIT_PROBLEMS)
 }

@@ -51,20 +51,17 @@ const languageOf = (lang: string) => {
 function Licence({ id, testId, dataKey }: { id: FolioVoice['licence']; testId: string; dataKey: string }) {
   const licence = LICENCES[id]
   const { t } = useLingui()
-  return licence.url ? (
-    <a href={licence.url} className={legalLink} rel="license noreferrer" data-testid={testId} data-key={dataKey}>
-      {licence.name}
-    </a>
-  ) : id === 'public-domain' ? (
-    t`public domain`
-  ) : (
-    licence.name
-  )
+  if (licence.url) {
+    return (
+      <a href={licence.url} className={legalLink} rel="license noreferrer" data-testid={testId} data-key={dataKey}>
+        {licence.name}
+      </a>
+    )
+  }
+  return id === 'public-domain' ? t`public domain` : licence.name
 }
 
-function VoiceCredit({ voice }: { voice: FolioVoice }) {
-  const { t } = useLingui()
-  const base = voice.base ? BASES[voice.base] : null
+function VoiceOrigin({ voice }: { voice: FolioVoice }) {
   const name = voice.name
   const language = languageOf(voice.lang)
   const by = voice.dataset.by
@@ -80,46 +77,58 @@ function VoiceCredit({ voice }: { voice: FolioVoice }) {
     </a>
   )
   const licence = <Licence id={voice.licence} testId="credits-voice-licence" dataKey={voice.id} />
-  const baseName = base?.name
+  if (voice.engine === 'kokoro') {
+    return (
+      <Trans>
+        <strong>{name}</strong>, {language}, from {datasetLink}, {licence}.
+      </Trans>
+    )
+  }
+  if (by) {
+    return (
+      <Trans>
+        <strong>{name}</strong>, {language}, by {by}, from the {datasetLink} dataset, {licence}.
+      </Trans>
+    )
+  }
+  return (
+    <Trans>
+      <strong>{name}</strong>, {language}, from the {datasetLink} dataset, {licence}.
+    </Trans>
+  )
+}
+
+function VoiceBaseCredit({ voiceId, baseId }: { voiceId: string; baseId: keyof typeof BASES }) {
+  const base = BASES[baseId]
+  const baseName = base.name
+  if (base.credit && base.url) {
+    return (
+      <>
+        {' '}
+        <Trans>
+          Fine-tuned from Piper’s {baseName} voice, trained on{' '}
+          <a href={base.url} className={legalLink} rel="noreferrer" data-testid="credits-voice-base" data-key={voiceId}>
+            {base.credit}
+          </a>
+          , <Licence id={base.licence} testId="credits-base-licence" dataKey={voiceId} />.
+        </Trans>
+      </>
+    )
+  }
+  return !base.credit ? (
+    <>
+      {' '}
+      <Trans>Fine-tuned from Piper’s {baseName} voice (CC0).</Trans>
+    </>
+  ) : null
+}
+
+function VoiceCredit({ voice }: { voice: FolioVoice }) {
+  const { t } = useLingui()
   return (
     <li>
-      {voice.engine === 'kokoro' ? (
-        <Trans>
-          <strong>{name}</strong>, {language}, from {datasetLink}, {licence}.
-        </Trans>
-      ) : by ? (
-        <Trans>
-          <strong>{name}</strong>, {language}, by {by}, from the {datasetLink} dataset, {licence}.
-        </Trans>
-      ) : (
-        <Trans>
-          <strong>{name}</strong>, {language}, from the {datasetLink} dataset, {licence}.
-        </Trans>
-      )}
-      {base?.credit && base.url && (
-        <>
-          {' '}
-          <Trans>
-            Fine-tuned from Piper’s {baseName} voice, trained on{' '}
-            <a
-              href={base.url}
-              className={legalLink}
-              rel="noreferrer"
-              data-testid="credits-voice-base"
-              data-key={voice.id}
-            >
-              {base.credit}
-            </a>
-            , <Licence id={base.licence} testId="credits-base-licence" dataKey={voice.id} />.
-          </Trans>
-        </>
-      )}
-      {base && !base.credit && (
-        <>
-          {' '}
-          <Trans>Fine-tuned from Piper’s {baseName} voice (CC0).</Trans>
-        </>
-      )}{' '}
+      <VoiceOrigin voice={voice} />
+      {voice.base && <VoiceBaseCredit voiceId={voice.id} baseId={voice.base} />}{' '}
       <a
         href={voiceUrl(voice.files.card, voice.id)}
         className={legalLink}

@@ -665,22 +665,23 @@ interface BodyProps {
   headingRef: React.RefObject<HTMLHeadingElement | null>
 }
 
-function CardBody({
-  lookup,
-  signedIn,
+function CardHeader({
+  passage,
+  term,
   bookLang,
-  currentHref,
-  explainDisabled,
-  onExplain,
   Title,
   Close,
   headingRef,
-}: BodyProps) {
+}: {
+  passage: boolean
+  term: string | null
+  bookLang: string
+  Title: ElementType
+  Close: ElementType
+  headingRef: React.RefObject<HTMLHeadingElement | null>
+}) {
   const { t } = useLingui()
-  const { target, term } = lookup
-  if (!target) return null
-  const passage = target.kind === 'passage'
-  const header = (
+  return (
     <div className="mb-2 flex items-start justify-between gap-2">
       <Title
         ref={headingRef}
@@ -703,19 +704,27 @@ function CardBody({
       </Close>
     </div>
   )
-  const translatePanel = signedIn ? (
-    <TranslatePanel lookup={lookup} currentHref={currentHref} />
-  ) : (
-    <SignedOut currentHref={currentHref} />
-  )
-  if (passage)
-    return (
-      <>
-        {header}
-        {!pairsShown(lookup) && <QuotedPassage text={target.text} />}
-        {translatePanel}
-      </>
-    )
+}
+
+function WordTabs({
+  lookup,
+  signedIn,
+  bookLang,
+  currentHref,
+  context,
+  explainDisabled,
+  onExplain,
+}: {
+  lookup: LookupState
+  signedIn: boolean
+  bookLang: string
+  currentHref: string
+  context: string | null
+  explainDisabled: boolean
+  onExplain: (term: string, quote: string) => void
+}) {
+  const { t } = useLingui()
+  const { term } = lookup
   const panel = (source: WordSource) =>
     signedIn ? (
       <WordPanel
@@ -731,9 +740,9 @@ function CardBody({
     ) : (
       <SignedOut currentHref={currentHref} />
     )
+
   return (
     <>
-      {header}
       <Tabs.Root
         value={lookup.tab}
         onValueChange={(value) => lookup.dispatch({ type: 'tab', tab: value as LookupTab })}
@@ -756,7 +765,12 @@ function CardBody({
           {lookup.tab === 'wikipedia' && panel('wikipedia')}
         </Tabs.Panel>
         <Tabs.Panel value="translate" className="outline-none">
-          {lookup.tab === 'translate' && translatePanel}
+          {lookup.tab === 'translate' &&
+            (signedIn ? (
+              <TranslatePanel lookup={lookup} currentHref={currentHref} />
+            ) : (
+              <SignedOut currentHref={currentHref} />
+            ))}
         </Tabs.Panel>
       </Tabs.Root>
       <div className="mt-4 border-t border-r-line pt-3">
@@ -765,7 +779,7 @@ function CardBody({
           data-testid="lookup-explain"
           disabled={explainDisabled}
           title={explainDisabled ? t`Wait for the current answer to finish` : undefined}
-          onClick={() => term && onExplain(term, target.context ?? term)}
+          onClick={() => term && onExplain(term, context ?? term)}
           className={cn(secondary, 'disabled:cursor-not-allowed disabled:opacity-45')}
         >
           <Lightbulb className="size-4 text-r-accent" aria-hidden />
@@ -773,6 +787,54 @@ function CardBody({
         </button>
         <p className="mt-1.5 text-[13px] text-r-muted">{t(explainUsesText(providerFor(lookup.setup)))}</p>
       </div>
+    </>
+  )
+}
+
+function CardBody({
+  lookup,
+  signedIn,
+  bookLang,
+  currentHref,
+  explainDisabled,
+  onExplain,
+  Title,
+  Close,
+  headingRef,
+}: BodyProps) {
+  const { target, term } = lookup
+  if (!target) return null
+  const passage = target.kind === 'passage'
+  return (
+    <>
+      <CardHeader
+        passage={passage}
+        term={term}
+        bookLang={bookLang}
+        Title={Title}
+        Close={Close}
+        headingRef={headingRef}
+      />
+      {passage ? (
+        <>
+          {!pairsShown(lookup) && <QuotedPassage text={target.text} />}
+          {signedIn ? (
+            <TranslatePanel lookup={lookup} currentHref={currentHref} />
+          ) : (
+            <SignedOut currentHref={currentHref} />
+          )}
+        </>
+      ) : (
+        <WordTabs
+          lookup={lookup}
+          signedIn={signedIn}
+          bookLang={bookLang}
+          currentHref={currentHref}
+          context={target.context}
+          explainDisabled={explainDisabled}
+          onExplain={onExplain}
+        />
+      )}
     </>
   )
 }

@@ -3,7 +3,7 @@ import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Link, useRouter } from '@tanstack/react-router'
 import { AudioLines, Pause } from 'lucide-react'
-import { type MouseEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { type MouseEvent, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { AccountPage, Button, mutedText, Notice, Section } from '~/client/features/account/ui'
 import { COLOR_MESSAGES } from '~/client/features/highlights/color-names'
@@ -65,8 +65,75 @@ export function DailyReviewPage({
 /** The ids of the highlights the server says are done today. */
 const doneIn = (items: readonly DailyReviewItem[]) => new Set(items.filter((item) => item.done).map((item) => item.id))
 
-function ReadyReview({ state }: { state: Ready }) {
+function ReviewBody({
+  size,
+  at,
+  total,
+  current,
+  problem,
+  listening,
+  doneLine,
+  onAct,
+}: {
+  size: number
+  at: number
+  total: number
+  current: DailyReviewItem | undefined
+  problem: 'failed' | 'missing' | null
+  listening: { playing: boolean; listen: () => void } | null
+  doneLine: RefObject<HTMLParagraphElement | null>
+  onAct: (event: MouseEvent<HTMLButtonElement>, id: string, action: ReviewAction) => void
+}) {
   const { t } = useLingui()
+  if (size === 0) {
+    return (
+      <p className={cn(mutedText, 'mt-6')} data-testid="daily-review-off">
+        <Trans>Daily review is off.</Trans>
+      </p>
+    )
+  }
+  if (total === 0) {
+    return (
+      <p className={cn(mutedText, 'mt-6')} data-testid="daily-review-empty">
+        <Trans>
+          Highlight passages while you read, and a few will come back here each day.{' '}
+          <Link to="/library" className="font-medium text-accent underline-offset-2 hover:underline">
+            Go to your library
+          </Link>
+        </Trans>
+      </p>
+    )
+  }
+  return (
+    <>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <p role="status" className="text-[14px] font-medium text-muted" data-testid="daily-review-progress">
+          {t`${at} of ${total}`}
+        </p>
+        {listening && current && <ListenButton playing={listening.playing} onListen={listening.listen} />}
+      </div>
+      {problem && (
+        <Notice kind="error" data-testid="daily-review-failed">
+          {t(PROBLEM_MESSAGES[problem])}
+        </Notice>
+      )}
+      {current ? (
+        <ReviewCard item={current} onAct={onAct} />
+      ) : (
+        <p
+          ref={doneLine}
+          tabIndex={-1}
+          className="mt-4 font-display text-[22px] font-bold tracking-[-0.02em] text-ink outline-none"
+          data-testid="daily-review-done"
+        >
+          <Trans>That’s today’s review. More tomorrow.</Trans>
+        </p>
+      )}
+    </>
+  )
+}
+
+function ReadyReview({ state }: { state: Ready }) {
   const [done, setDone] = useState(() => doneIn(state.items))
   const router = useRouter()
   /** Why the last save didn't happen: it failed, or the highlight isn't in today's review (deleted, or a new day). */
@@ -110,46 +177,16 @@ function ReadyReview({ state }: { state: Ready }) {
 
   return (
     <>
-      {state.size === 0 ? (
-        <p className={cn(mutedText, 'mt-6')} data-testid="daily-review-off">
-          <Trans>Daily review is off.</Trans>
-        </p>
-      ) : total === 0 ? (
-        <p className={cn(mutedText, 'mt-6')} data-testid="daily-review-empty">
-          <Trans>
-            Highlight passages while you read, and a few will come back here each day.{' '}
-            <Link to="/library" className="font-medium text-accent underline-offset-2 hover:underline">
-              Go to your library
-            </Link>
-          </Trans>
-        </p>
-      ) : (
-        <>
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-            <p role="status" className="text-[14px] font-medium text-muted" data-testid="daily-review-progress">
-              {t`${at} of ${total}`}
-            </p>
-            {listening && current && <ListenButton playing={listening.playing} onListen={listening.listen} />}
-          </div>
-          {problem && (
-            <Notice kind="error" data-testid="daily-review-failed">
-              {t(PROBLEM_MESSAGES[problem])}
-            </Notice>
-          )}
-          {current ? (
-            <ReviewCard item={current} onAct={act} />
-          ) : (
-            <p
-              ref={doneLine}
-              tabIndex={-1}
-              className="mt-4 font-display text-[22px] font-bold tracking-[-0.02em] text-ink outline-none"
-              data-testid="daily-review-done"
-            >
-              <Trans>That’s today’s review. More tomorrow.</Trans>
-            </p>
-          )}
-        </>
-      )}
+      <ReviewBody
+        size={state.size}
+        at={at}
+        total={total}
+        current={current}
+        problem={problem}
+        listening={listening}
+        doneLine={doneLine}
+        onAct={act}
+      />
       <SizeForm size={state.size} />
     </>
   )

@@ -1,5 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
+import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { SignInAgain } from '~/client/components/SignInAgain'
 import { Button } from '~/client/features/account/ui'
 import type { ShelfView } from '~/shared/shelves/contract'
@@ -13,6 +14,131 @@ const FIELD =
   'h-11 w-full rounded-xl border border-line bg-surface px-3 text-[15px] text-ink outline-none focus:border-accent focus:ring-4 focus:ring-accent/15'
 const LABEL = 'text-[13.5px] font-semibold text-body'
 const CHECK = 'size-5 shrink-0 accent-[var(--color-accent-fill)]'
+
+function RuleSelect<V extends string>({
+  id,
+  testId,
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  id: string
+  testId: string
+  label: ReactNode
+  value: V
+  options: readonly { value: V; label: MessageDescriptor }[]
+  onChange: (value: V) => void
+}) {
+  const { t } = useLingui()
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className={LABEL}>
+        {label}
+      </label>
+      <select
+        id={id}
+        data-testid={testId}
+        value={value}
+        onChange={(event) => {
+          const picked = options.find((option) => option.value === event.target.value) ?? options[0]
+          if (picked) onChange(picked.value)
+        }}
+        className={FIELD}
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {t(option.label)}
+          </option>
+        ))}
+      </select>
+    </div>
+  )
+}
+
+function SmartRulesFields({
+  id,
+  form,
+  onChange,
+}: {
+  id: string
+  form: SmartForm
+  onChange: (change: Partial<SmartForm>) => void
+}) {
+  const { t } = useLingui()
+  return (
+    <>
+      <fieldset className="min-w-0">
+        <legend className={LABEL}>
+          <Trans>Status</Trans>
+        </legend>
+        <div className="mt-1 grid grid-cols-1 gap-x-4 sm:grid-cols-2">
+          {STATUS_OPTIONS.map((option) => (
+            <label key={option.value} className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px]">
+              <input
+                type="checkbox"
+                data-testid="smart-shelf-status"
+                data-key={option.value}
+                checked={form.statuses.includes(option.value)}
+                onChange={(event) =>
+                  onChange({
+                    statuses: event.target.checked
+                      ? [...form.statuses, option.value]
+                      : form.statuses.filter((status) => status !== option.value),
+                  })
+                }
+                className={CHECK}
+              />
+              {t(option.label)}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <RuleSelect
+          id={`${id}-kind`}
+          testId="smart-shelf-kind"
+          label={<Trans>Kind</Trans>}
+          value={form.kind}
+          options={KIND_OPTIONS}
+          onChange={(kind) => onChange({ kind })}
+        />
+        <RuleSelect
+          id={`${id}-rating`}
+          testId="smart-shelf-rating"
+          label={<Trans>Rating</Trans>}
+          value={form.rating}
+          options={RATING_OPTIONS}
+          onChange={(rating) => onChange({ rating })}
+        />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={`${id}-author`} className={LABEL}>
+          <Trans>Author</Trans>
+        </label>
+        <input
+          id={`${id}-author`}
+          data-testid="smart-shelf-author"
+          value={form.author}
+          maxLength={SMART_AUTHOR_MAX}
+          autoComplete="off"
+          onChange={(event) => onChange({ author: event.target.value })}
+          className={FIELD}
+        />
+      </div>
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px]">
+        <input
+          type="checkbox"
+          data-testid="smart-shelf-audio"
+          checked={form.audio}
+          onChange={(event) => onChange({ audio: event.target.checked })}
+          className={CHECK}
+        />
+        <Trans>Has audiobook</Trans>
+      </label>
+    </>
+  )
+}
 
 /**
  * Makes a smart shelf, or edits one's rules (`editing` is then its name, and Rename changes the name). Shown while
@@ -80,8 +206,8 @@ export function SmartShelfDialog({
       data-testid="smart-shelf-dialog"
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-about`}
-      onCancel={(e) => {
-        e.preventDefault()
+      onCancel={(event) => {
+        event.preventDefault()
         /** Closing mid-save would leave the server's answer, kept or refused, with nowhere to show. */
         if (!saving) onClose()
       }}
@@ -105,101 +231,14 @@ export function SmartShelfDialog({
               value={name}
               maxLength={SHELF_NAME_MAX}
               autoComplete="off"
-              onChange={(e) => setName(e.target.value)}
+              onChange={(event) => setName(event.target.value)}
               aria-invalid={problem?.aboutName || undefined}
               aria-describedby={problem?.aboutName ? `${id}-error` : undefined}
               className={FIELD}
             />
           </div>
         )}
-        <fieldset className="min-w-0">
-          <legend className={LABEL}>
-            <Trans>Status</Trans>
-          </legend>
-          <div className="mt-1 grid grid-cols-1 gap-x-4 sm:grid-cols-2">
-            {STATUS_OPTIONS.map((option) => (
-              <label key={option.value} className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px]">
-                <input
-                  type="checkbox"
-                  data-testid="smart-shelf-status"
-                  data-key={option.value}
-                  checked={form.statuses.includes(option.value)}
-                  onChange={(e) =>
-                    set({
-                      statuses: e.target.checked
-                        ? [...form.statuses, option.value]
-                        : form.statuses.filter((s) => s !== option.value),
-                    })
-                  }
-                  className={CHECK}
-                />
-                {t(option.label)}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={`${id}-kind`} className={LABEL}>
-              <Trans>Kind</Trans>
-            </label>
-            <select
-              id={`${id}-kind`}
-              data-testid="smart-shelf-kind"
-              value={form.kind}
-              onChange={(e) => set({ kind: KIND_OPTIONS.find((o) => o.value === e.target.value)?.value ?? '' })}
-              className={FIELD}
-            >
-              {KIND_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {t(option.label)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={`${id}-rating`} className={LABEL}>
-              <Trans>Rating</Trans>
-            </label>
-            <select
-              id={`${id}-rating`}
-              data-testid="smart-shelf-rating"
-              value={form.rating}
-              onChange={(e) => set({ rating: RATING_OPTIONS.find((o) => o.value === e.target.value)?.value ?? '' })}
-              className={FIELD}
-            >
-              {RATING_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {t(option.label)}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor={`${id}-author`} className={LABEL}>
-            <Trans>Author</Trans>
-          </label>
-          <input
-            id={`${id}-author`}
-            data-testid="smart-shelf-author"
-            value={form.author}
-            maxLength={SMART_AUTHOR_MAX}
-            autoComplete="off"
-            onChange={(e) => set({ author: e.target.value })}
-            className={FIELD}
-          />
-        </div>
-        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px]">
-          <input
-            type="checkbox"
-            data-testid="smart-shelf-audio"
-            checked={form.audio}
-            onChange={(e) => set({ audio: e.target.checked })}
-            className={CHECK}
-          />
-          <Trans>Has audiobook</Trans>
-        </label>
+        <SmartRulesFields id={id} form={form} onChange={set} />
         {problem && (
           <p
             id={`${id}-error`}

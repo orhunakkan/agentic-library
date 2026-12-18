@@ -20,6 +20,77 @@ type State =
 
 const link = 'font-semibold underline underline-offset-2'
 
+function SaveStatus({ state, readHref }: { state: State; readHref: (id: string) => string }) {
+  const { t, i18n } = useLingui()
+  return (
+    <p className="mt-3 min-h-[1.5em] text-[14.5px] text-muted" aria-live="polite" data-testid="articles-progress">
+      {state.kind === 'saving' && t(progressText(state.progress))}
+      {state.kind === 'saved' && (
+        <>
+          {t(savedText(state.failed, state.capped, i18n.locale))}{' '}
+          <AppLink
+            href={readHref(state.id)}
+            preload={false}
+            className={`${link} text-ink`}
+            data-testid="articles-read-new"
+          >
+            {t`Read it`}
+          </AppLink>
+        </>
+      )}
+    </p>
+  )
+}
+
+function SaveFailureNotice({
+  failure,
+  max,
+  readHref,
+  onRetry,
+}: {
+  failure: ArticleFailure
+  max: number
+  readHref: (id: string) => string
+  onRetry: () => void
+}) {
+  const { t, i18n } = useLingui()
+  const limit = failure.problem === 'quota' ? (failure.max ?? max) : failure.max
+  return (
+    <Notice kind="error" id="articles-error" data-testid="articles-error">
+      {t(articleFailureText(failure, i18n, limit))}
+      {failure.problem === 'not_html' && (
+        <>
+          {' '}
+          <AppLink href="/account/books" className={link} data-testid="articles-my-books">
+            {t`My books`}
+          </AppLink>
+        </>
+      )}
+      {failure.problem === 'exists' && failure.existingId && (
+        <>
+          {' '}
+          <AppLink
+            href={readHref(failure.existingId)}
+            preload={false}
+            className={link}
+            data-testid="articles-open-existing"
+          >
+            {t`Read it`}
+          </AppLink>
+        </>
+      )}
+      {canRetry(failure.problem) && (
+        <>
+          {' '}
+          <button type="button" className={link} onClick={onRetry} data-testid="articles-retry">
+            {t`Retry`}
+          </button>
+        </>
+      )}
+    </Notice>
+  )
+}
+
 export function SaveArticleForm({
   initialUrl = '',
   shareId,
@@ -41,7 +112,7 @@ export function SaveArticleForm({
   limits: InstanceLimits
   articles: readonly ArticleView[]
 }) {
-  const { t, i18n } = useLingui()
+  const { t } = useLingui()
   const router = useRouter()
   const [url, setUrl] = useState(initialUrl)
   const [state, setState] = useState<State>({ kind: 'idle' })
@@ -119,56 +190,8 @@ export function SaveArticleForm({
           {t`Save`}
         </Button>
       </div>
-      <p className="mt-3 min-h-[1.5em] text-[14.5px] text-muted" aria-live="polite" data-testid="articles-progress">
-        {state.kind === 'saving' && t(progressText(state.progress))}
-        {state.kind === 'saved' && (
-          <>
-            {t(savedText(state.failed, state.capped, i18n.locale))}{' '}
-            <AppLink
-              href={readHref(state.id)}
-              preload={false}
-              className={`${link} text-ink`}
-              data-testid="articles-read-new"
-            >
-              {t`Read it`}
-            </AppLink>
-          </>
-        )}
-      </p>
-      {failure && (
-        <Notice kind="error" id="articles-error" data-testid="articles-error">
-          {t(articleFailureText(failure, i18n, failure.problem === 'quota' ? (failure.max ?? max) : failure.max))}
-          {failure.problem === 'not_html' && (
-            <>
-              {' '}
-              <AppLink href="/account/books" className={link} data-testid="articles-my-books">
-                {t`My books`}
-              </AppLink>
-            </>
-          )}
-          {failure.problem === 'exists' && failure.existingId && (
-            <>
-              {' '}
-              <AppLink
-                href={readHref(failure.existingId)}
-                preload={false}
-                className={link}
-                data-testid="articles-open-existing"
-              >
-                {t`Read it`}
-              </AppLink>
-            </>
-          )}
-          {canRetry(failure.problem) && (
-            <>
-              {' '}
-              <button type="button" className={link} onClick={() => void submit()} data-testid="articles-retry">
-                {t`Retry`}
-              </button>
-            </>
-          )}
-        </Notice>
-      )}
+      <SaveStatus state={state} readHref={readHref} />
+      {failure && <SaveFailureNotice failure={failure} max={max} readHref={readHref} onRetry={() => void submit()} />}
     </form>
   )
 }

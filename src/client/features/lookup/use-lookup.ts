@@ -2,7 +2,7 @@ import { type Dispatch, useEffect, useMemo, useReducer, useRef, useState } from 
 import { deleteWord, saveWord } from '~/client/features/vocabulary/vocabulary-client'
 import { getAskSetup } from '~/server/account-functions'
 import type { PagePosition } from '~/shared/content/position'
-import { defaultTarget, primaryLanguage } from '~/shared/lookup/languages'
+import { defaultTarget, primaryLanguage, type TranslateLanguage } from '~/shared/lookup/languages'
 import { type DeviceAvailability, deviceAvailability, deviceTranslatorSupported } from './device-translator'
 import {
   AnswerStore,
@@ -13,6 +13,7 @@ import {
   cardReducer,
   deviceRequest,
   engineFor,
+  type LookupTab,
   type LookupTarget,
   nextRequest,
 } from './lookup-answers'
@@ -56,6 +57,36 @@ interface DeviceAnswer {
   availability: DeviceAvailability
 }
 
+/** The device is asked afresh each time the card opens on Translate, and when the target language changes. */
+function useDeviceAvailability(
+  lang: string,
+  target: LookupTarget | null,
+  tab: LookupTab,
+  to: TranslateLanguage | null,
+  signedIn: boolean,
+): DeviceAvailability | null {
+  const [deviceAnswer, setDeviceAnswer] = useState<DeviceAnswer | null>(null)
+  const supported = deviceTranslatorSupported()
+  const from = primaryLanguage(lang)
+  const pair = to && `${from}|${to}`
+  const askDevice = supported && signedIn && tab === 'translate' ? target : null
+
+  useEffect(() => {
+    if (!askDevice || !to || !pair) return
+    let current = true
+    void deviceAvailability(from, to).then((availability) => {
+      if (current) setDeviceAnswer({ target: askDevice, pair, availability })
+    })
+    return () => {
+      current = false
+    }
+  }, [askDevice, from, to, pair])
+
+  if (!supported) return 'unavailable'
+  if (deviceAnswer?.target === target && deviceAnswer?.pair === pair) return deviceAnswer.availability
+  return null
+}
+
 export function useLookup({ book, lang, signedIn }: { book: string; lang: string; signedIn: boolean }): LookupState {
   const [card, dispatch] = useReducer(cardReducer, CLOSED)
   const [setup, setSetup] = useState<Setup | null>(null)
@@ -73,27 +104,7 @@ export function useLookup({ book, lang, signedIn }: { book: string; lang: string
       .catch(() => setSetup({ signedIn: false }))
   }, [card.target, signedIn, asked])
 
-  /** The device is asked afresh each time the card opens on Translate, and when the target language changes. */
-  const [deviceAnswer, setDeviceAnswer] = useState<DeviceAnswer | null>(null)
-  const supported = deviceTranslatorSupported()
-  const from = primaryLanguage(lang)
-  const pair = card.to && `${from}|${card.to}`
-  const askDevice = supported && signedIn && card.tab === 'translate' ? card.target : null
-  useEffect(() => {
-    if (!askDevice || !card.to || !pair) return
-    let current = true
-    void deviceAvailability(from, card.to).then((availability) => {
-      if (current) setDeviceAnswer({ target: askDevice, pair, availability })
-    })
-    return () => {
-      current = false
-    }
-  }, [askDevice, from, card.to, pair])
-  const device: DeviceAvailability | null = !supported
-    ? 'unavailable'
-    : deviceAnswer?.target === card.target && deviceAnswer?.pair === pair
-      ? deviceAnswer.availability
-      : null
+  const device = useDeviceAvailability(lang, card.target, card.tab, card.to, signedIn)
 
   /** Unknown until the setup comes, so neither way starts before it says whether the reader has a key. */
   const canTranslate = setup?.signedIn ? setup.hasKey : null

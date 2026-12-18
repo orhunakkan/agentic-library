@@ -93,23 +93,18 @@ export function forgetSearchIndex() {
   indexPromise = undefined
 }
 
-function PaletteBody({ signedIn, label, onClose }: { signedIn: boolean; label: string; onClose: () => void }) {
-  const router = useRouter()
+function useSearchEntries(signedIn: boolean) {
   const [catalogue, setCatalogue] = useState<Entry[] | null>(null)
   /** The reader's own books and chapters, asked for each time the palette opens; none signed out or when that fails. */
   const [own, setOwn] = useState<Entry[] | null>(signedIn ? null : [])
-  const [query, setQuery] = useState('')
-  const [active, setActive] = useState(0)
-  const listRef = useRef<HTMLDivElement>(null)
-  const { t } = useLingui()
 
   useEffect(() => {
     indexPromise ??= getSearchIndex()
     let live = true
-    indexPromise.then((e) => live && setCatalogue(e)).catch(() => (indexPromise = undefined))
+    indexPromise.then((list) => live && setCatalogue(list)).catch(() => (indexPromise = undefined))
     if (signedIn) {
       getMySearchIndex()
-        .then((e) => live && setOwn(e))
+        .then((list) => live && setOwn(list))
         .catch(() => live && setOwn([]))
     }
     return () => {
@@ -117,18 +112,79 @@ function PaletteBody({ signedIn, label, onClose }: { signedIn: boolean; label: s
     }
   }, [signedIn])
 
-  const entries = useMemo(() => (catalogue && own ? [...own, ...catalogue] : null), [catalogue, own])
+  return useMemo(() => (catalogue && own ? [...own, ...catalogue] : null), [catalogue, own])
+}
+
+function PaletteOptionRow({
+  index,
+  active,
+  icon: Icon,
+  testId,
+  dataKey,
+  align,
+  onHover,
+  onSelect,
+  children,
+}: {
+  index: number
+  active: boolean
+  icon: typeof BookOpen
+  testId: string
+  dataKey?: string
+  align: 'center' | 'start'
+  onHover: () => void
+  onSelect: () => void
+  children: ReactNode
+}) {
+  return (
+    <div
+      id={`palette-${index}`}
+      data-index={index}
+      role="option"
+      tabIndex={-1}
+      aria-selected={active}
+      onMouseMove={onHover}
+      onClick={onSelect}
+      onKeyDown={() => {}}
+      data-testid={testId}
+      data-key={dataKey}
+      className={cn(
+        'flex cursor-pointer gap-3 rounded-xl px-3 py-2.5',
+        align === 'center' ? 'items-center' : 'items-start',
+        active ? 'bg-panel' : 'hover:bg-panel/60',
+      )}
+    >
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-panel text-accent">
+        <Icon className="size-[18px]" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">{children}</span>
+      {active && (
+        <CornerDownLeft
+          className={align === 'center' ? 'size-4 text-subtle' : 'mt-2.5 size-4 shrink-0 text-subtle'}
+          aria-hidden
+        />
+      )}
+    </div>
+  )
+}
+
+function PaletteBody({ signedIn, label, onClose }: { signedIn: boolean; label: string; onClose: () => void }) {
+  const router = useRouter()
+  const entries = useSearchEntries(signedIn)
+  const [query, setQuery] = useState('')
+  const [active, setActive] = useState(0)
+  const listRef = useRef<HTMLDivElement>(null)
+  const { t } = useLingui()
+  const shownQuery = query.trim()
 
   const results = useMemo(() => {
     if (!entries) return []
-    const q = query.trim()
-    const pool = q
-      ? entries.filter((e) => matchesQuery(q, [e.title, e.context]))
-      : entries.filter((e) => e.kind !== 'chapter')
+    const pool = shownQuery
+      ? entries.filter((entry) => matchesQuery(shownQuery, [entry.title, entry.context]))
+      : entries.filter((entry) => entry.kind !== 'chapter')
     return [...pool].sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind]).slice(0, 40)
-  }, [entries, query])
+  }, [entries, shownQuery])
 
-  const shownQuery = query.trim()
   /** Pages of the reader's own books whose text matched; null signed out, under two characters, or while searching. */
   const textHits = useLibrarySearch(shownQuery, signedIn)
   const searchingText = searchesText(shownQuery, signedIn) && textHits === null
@@ -152,18 +208,6 @@ function PaletteBody({ signedIn, label, onClose }: { signedIn: boolean; label: s
     onClose()
     void router.navigate({ href: option.kind === 'entry' ? option.entry.href : option.hit.href })
   }
-
-  /** The props every option shares, by its place in the list the arrow keys go through. */
-  const optionProps = (i: number) => ({
-    id: `palette-${i}`,
-    'data-index': i,
-    role: 'option',
-    tabIndex: -1,
-    'aria-selected': i === active,
-    onMouseMove: () => setActive(i),
-    onClick: () => go(options[i]),
-    onKeyDown: () => {},
-  })
 
   return (
     <div>
@@ -215,64 +259,50 @@ function PaletteBody({ signedIn, label, onClose }: { signedIn: boolean; label: s
             <Trans>No results for “{shownQuery}”. Try another word.</Trans>
           </p>
         )}
-        {results.map((entry, i) => {
-          const Icon = KIND_ICON[entry.kind]
-          return (
-            <div
-              key={`${entry.kind}:${entry.href}`}
-              {...optionProps(i)}
-              data-testid="search-result"
-              data-key={`${entry.kind}:${entry.href}`}
-              className={cn(
-                'flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5',
-                i === active ? 'bg-panel' : 'hover:bg-panel/60',
-              )}
-            >
-              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-panel text-accent">
-                <Icon className="size-[18px]" aria-hidden />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium text-ink">{entry.title}</span>
-                <span className="block truncate text-[13px] text-subtle">
-                  {t(KIND_LABEL[entry.kind])} ·{' '}
-                  {entry.bookCount === undefined ? entry.context : t(seriesBooks(entry.bookCount))}
-                </span>
-              </span>
-              {i === active && <CornerDownLeft className="size-4 text-subtle" aria-hidden />}
-            </div>
-          )
-        })}
+        {results.map((entry, i) => (
+          <PaletteOptionRow
+            key={`${entry.kind}:${entry.href}`}
+            index={i}
+            active={i === active}
+            icon={KIND_ICON[entry.kind]}
+            testId="search-result"
+            dataKey={`${entry.kind}:${entry.href}`}
+            align="center"
+            onHover={() => setActive(i)}
+            onSelect={() => go(options[i])}
+          >
+            <span className="block truncate font-medium text-ink">{entry.title}</span>
+            <span className="block truncate text-[13px] text-subtle">
+              {t(KIND_LABEL[entry.kind])} ·{' '}
+              {entry.bookCount === undefined ? entry.context : t(seriesBooks(entry.bookCount))}
+            </span>
+          </PaletteOptionRow>
+        ))}
         {textHits && textHits.length > 0 && (
           // biome-ignore lint/a11y/useSemanticElements: a group of options in a listbox, which a fieldset of form controls is not.
           <div role="group" aria-labelledby="palette-text-hits" data-testid="search-text-hits" className="mt-1">
             <div id="palette-text-hits" className="px-3 pt-3 pb-1.5 font-medium text-[12px] text-subtle">
               {t`In the text of your books`}
             </div>
-            {textHits.map((hit, n) => {
-              const i = results.length + n
-              const Icon = HIT_ICON[hit.kind]
+            {textHits.map((hit, hitIndex) => {
+              const i = results.length + hitIndex
               return (
-                <div
+                <PaletteOptionRow
                   key={hit.href}
-                  {...optionProps(i)}
-                  data-testid="search-text-hit"
-                  className={cn(
-                    'flex cursor-pointer items-start gap-3 rounded-xl px-3 py-2.5',
-                    i === active ? 'bg-panel' : 'hover:bg-panel/60',
-                  )}
+                  index={i}
+                  active={i === active}
+                  icon={HIT_ICON[hit.kind]}
+                  testId="search-text-hit"
+                  align="start"
+                  onHover={() => setActive(i)}
+                  onSelect={() => go(options[i])}
                 >
-                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-panel text-accent">
-                    <Icon className="size-[18px]" aria-hidden />
+                  <span className="block truncate font-medium text-ink">{hit.bookTitle}</span>
+                  <span className="block truncate text-[13px] text-subtle">{t(hitPlace(hit))}</span>
+                  <span className="mt-0.5 line-clamp-2 text-[13px] text-muted">
+                    <HitSnippet snippet={hit.snippet} markClassName={HIT_MARK_CLASS} />
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium text-ink">{hit.bookTitle}</span>
-                    <span className="block truncate text-[13px] text-subtle">{t(hitPlace(hit))}</span>
-                    <span className="mt-0.5 line-clamp-2 text-[13px] text-muted">
-                      <HitSnippet snippet={hit.snippet} markClassName={HIT_MARK_CLASS} />
-                    </span>
-                  </span>
-                  {i === active && <CornerDownLeft className="mt-2.5 size-4 shrink-0 text-subtle" aria-hidden />}
-                </div>
+                </PaletteOptionRow>
               )
             })}
           </div>

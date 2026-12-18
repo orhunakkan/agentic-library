@@ -1,7 +1,7 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
-import { createFileRoute, redirect, useNavigate, useRouter } from '@tanstack/react-router'
+import { createFileRoute, redirect, type UseNavigateResult, useNavigate, useRouter } from '@tanstack/react-router'
 import { BookOpen, Headphones } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
@@ -111,6 +111,36 @@ export const Route = createFileRoute('/account/books/')({
   component: BooksScreen,
 })
 
+/** A file handed to the importer from this page: a free book, or a book file emailed to the reader. */
+interface OfferedFile {
+  file: File
+  key: string
+  mailId?: string
+}
+
+/** Takes a one-shot `?shared=` file from Cache Storage once hydrated, stripping the parameter first. */
+function useSharedBookPick(
+  hydrated: boolean,
+  shared: string | undefined,
+  navigate: UseNavigateResult<'/account/books/'>,
+) {
+  const [sharedPick, setSharedPick] = useState<SharedPick | null>(null)
+  const shareTaken = useRef(false)
+  useEffect(() => {
+    if (!hydrated || !shared || shareTaken.current) return
+    shareTaken.current = true
+    /** First, so leaving the page while a large file is read back can't bring the reader here again. */
+    void navigate({ search: ({ shared: _, ...rest }) => rest, replace: true })
+    if (shared === SHARED_TOO_LARGE) return setSharedPick({ problem: 'too-large' })
+    void takeSharedFile(shared)
+      .catch(() => null)
+      .then((file) => setSharedPick(file ? { file } : { problem: 'gone' }))
+  }, [hydrated, shared, navigate])
+  const sharedFile = sharedPick && 'file' in sharedPick ? { file: sharedPick.file, key: 'shared' } : undefined
+  const sharedProblem = sharedPick && 'problem' in sharedPick ? sharedPick.problem : undefined
+  return { sharedFile, sharedProblem }
+}
+
 function BooksScreen() {
   const {
     books,
@@ -132,39 +162,28 @@ function BooksScreen() {
   const navigate = useNavigate({ from: '/account/books/' })
   const router = useRouter()
   const hydrated = useMounted()
-  const [sharedPick, setSharedPick] = useState<SharedPick | null>(null)
-  /** A file handed to the importer from this page: a free book, or a book file emailed to the reader. */
-  const [offer, setOffer] = useState<{ file: File; key: string; mailId?: string } | null>(null)
+  const { sharedFile, sharedProblem } = useSharedBookPick(hydrated, shared, navigate)
+  const [offer, setOffer] = useState<OfferedFile | null>(null)
   const [importing, setImporting] = useState(false)
-  const shareTaken = useRef(false)
-  useEffect(() => {
-    if (!hydrated || !shared || shareTaken.current) return
-    shareTaken.current = true
-    /** First, so leaving the page while a large file is read back can't bring the reader here again. */
-    void navigate({ search: ({ shared: _, ...rest }) => rest, replace: true })
-    if (shared === SHARED_TOO_LARGE) return setSharedPick({ problem: 'too-large' })
-    void takeSharedFile(shared)
-      .catch(() => null)
-      .then((file) => setSharedPick(file ? { file } : { problem: 'gone' }))
-  }, [hydrated, shared, navigate])
   const listed = [...books.map((b) => b.id), ...articleIds].join(' ')
   useEffect(() => {
     void forgetUnlistedCopies(listed ? listed.split(' ') : [])
   }, [listed])
 
-  /** A free book fetched from Project Gutenberg goes to the importer, which the reader is taken to. */
-  function offerFreeBook(file: File, key: string) {
-    setOffer({ file, key })
+  /** Hands a fetched book file to the importer and scrolls it into view. */
+  function offerToImporter(next: OfferedFile) {
+    setOffer(next)
     document.getElementById('import')?.scrollIntoView({ block: 'start' })
   }
 
+  /** A free book fetched from Project Gutenberg goes to the importer, which the reader is taken to. */
+  const offerFreeBook = (file: File, key: string) => offerToImporter({ file, key })
+
   /** An emailed book file goes to the importer the same way, and leaves the waiting list once it is imported. */
-  function offerMailFile(file: File, mailId: string) {
-    setOffer({ file, key: `mail:${mailId}:${Date.now()}`, mailId })
-    document.getElementById('import')?.scrollIntoView({ block: 'start' })
-  }
+  const offerMailFile = (file: File, mailId: string) =>
+    offerToImporter({ file, key: `mail:${mailId}:${Date.now()}`, mailId })
+
   const freeBlocked = freeBookBlocked(importing, bookCount, limits.books, i18n.locale)
-  const sharedFile = sharedPick && 'file' in sharedPick ? { file: sharedPick.file, key: 'shared' } : undefined
 
   /** Whether the reader has gone to another page, where a book that finishes importing doesn't take them back. */
   const left = useRef(false)
@@ -212,70 +231,23 @@ function BooksScreen() {
         />
       )}
 
-      {offers.length > 0 && (
-        <Section id="details-to-check" title={t`Details to check`}>
-          <p className="text-[14.5px] leading-relaxed text-muted">
-            <Trans>Found by title and author. Nothing about a book changes until you add the details.</Trans>
-          </p>
-          <ul className="mt-4 divide-y divide-line" data-testid="details-offers">
-            {offers.map((each) => (
-              <li key={each.book.id} className="py-5 first:pt-0 last:pb-0">
-                <OfferCard offer={each} listed />
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
+      {offers.length > 0 && <DetailsOffersSection offers={offers} />}
 
-      <Section id="import" title={t`Import a book`}>
-        <p className="text-[14.5px] leading-relaxed text-muted">
-          <Trans>Import only books you have the right to read. Imported books are private to your account.</Trans>
-        </p>
-        {hydrated ? (
-          <Suspense
-            fallback={
-              <p className="mt-4 text-[14.5px] text-muted" data-testid="import-loading">
-                <Trans>Loading the importer…</Trans>
-              </p>
-            }
-          >
-            <div className="mt-2">
-              <BookImporter
-                imageBytesUsed={imageBytesUsed}
-                audiobooks={audiobooks}
-                audioBytesUsed={audioBytesUsed}
-                titleLookup={titleLookup}
-                bookCount={bookCount}
-                limits={limits}
-                offered={offer ?? sharedFile}
-                initialProblem={sharedPick && 'problem' in sharedPick ? sharedPick.problem : undefined}
-                onImported={imported}
-                onQueueDone={() => void router.invalidate()}
-                onBusy={setImporting}
-              />
-            </div>
-          </Suspense>
-        ) : (
-          <p className="mt-4 text-[14.5px] font-medium text-ink" data-testid="import-needs-javascript">
-            <Trans>Importing needs JavaScript.</Trans>
-          </p>
-        )}
-        {mailOffer && (
-          <p className="mt-4 text-[14px] text-muted" data-testid="mail-offer">
-            <Trans>
-              You can also email a book file to your Folio address. Get one on{' '}
-              <AppLink
-                href="/account/articles"
-                data-testid="mail-offer-articles"
-                className="font-semibold text-ink underline decoration-line underline-offset-4 transition hover:decoration-accent"
-              >
-                Articles
-              </AppLink>
-              .
-            </Trans>
-          </p>
-        )}
-      </Section>
+      <ImportSection
+        hydrated={hydrated}
+        imageBytesUsed={imageBytesUsed}
+        audiobooks={audiobooks}
+        audioBytesUsed={audioBytesUsed}
+        titleLookup={titleLookup}
+        bookCount={bookCount}
+        limits={limits}
+        offered={offer ?? sharedFile}
+        initialProblem={sharedProblem}
+        mailOffer={mailOffer}
+        onImported={imported}
+        onQueueDone={() => void router.invalidate()}
+        onBusy={setImporting}
+      />
 
       {freeBooks &&
         (hydrated ? (
@@ -290,48 +262,158 @@ function BooksScreen() {
 
       <TitleLookupSetting on={titleLookup} googleBooks={googleBooks} />
 
-      <Section id="books" title={t`Your books`}>
-        {books.length === 0 ? (
-          <p className="text-[14.5px] text-muted" data-testid="my-books-empty">
-            <Trans>No books yet. Imported books appear here and on your shelf in the Library.</Trans>
-            {freeBooks && (
-              <>
-                {' '}
-                <Trans>
-                  Or{' '}
-                  <a
-                    href="#free-books"
-                    data-testid="my-books-free-books"
-                    className="font-semibold text-ink underline decoration-line underline-offset-4 transition hover:decoration-accent"
-                  >
-                    find a free public-domain book
-                  </a>
-                  .
-                </Trans>
-              </>
-            )}
-          </p>
-        ) : (
-          <>
-            <p className="mb-4">
-              <OrganiseLink />
-            </p>
-            <ul className="divide-y divide-line">
-              {books.map((book) => (
-                <BookRow key={book.id} book={book} />
-              ))}
-            </ul>
-          </>
-        )}
-        <p className="mt-5 text-[13.5px] text-muted">
-          <Trans>Deleted books are removed at once. Nightly backups keep a copy for up to eight months.</Trans>
-        </p>
-      </Section>
+      <YourBooksSection books={books} freeBooks={freeBooks} />
     </AccountPage>
   )
 }
 
-type ListedBook = ReturnType<typeof Route.useLoaderData>['books'][number]
+type BooksPageData = ReturnType<typeof Route.useLoaderData>
+type ListedBook = BooksPageData['books'][number]
+type DetailsOffer = BooksPageData['offers'][number]
+
+function DetailsOffersSection({ offers }: { offers: readonly DetailsOffer[] }) {
+  const { t } = useLingui()
+  return (
+    <Section id="details-to-check" title={t`Details to check`}>
+      <p className="text-[14.5px] leading-relaxed text-muted">
+        <Trans>Found by title and author. Nothing about a book changes until you add the details.</Trans>
+      </p>
+      <ul className="mt-4 divide-y divide-line" data-testid="details-offers">
+        {offers.map((each) => (
+          <li key={each.book.id} className="py-5 first:pt-0 last:pb-0">
+            <OfferCard offer={each} listed />
+          </li>
+        ))}
+      </ul>
+    </Section>
+  )
+}
+
+function ImportSection({
+  hydrated,
+  imageBytesUsed,
+  audiobooks,
+  audioBytesUsed,
+  titleLookup,
+  bookCount,
+  limits,
+  offered,
+  initialProblem,
+  mailOffer,
+  onImported,
+  onQueueDone,
+  onBusy,
+}: {
+  hydrated: boolean
+  imageBytesUsed: number
+  audiobooks: boolean
+  audioBytesUsed: number
+  titleLookup: boolean
+  bookCount: number
+  limits: BooksPageData['limits']
+  offered: { file: File; key: string } | undefined
+  initialProblem: 'gone' | 'too-large' | undefined
+  mailOffer: boolean
+  onImported: (id: string, cover?: CoverRefusal, source?: File, filled?: FilledField[]) => Promise<void>
+  onQueueDone: () => void
+  onBusy: (busy: boolean) => void
+}) {
+  const { t } = useLingui()
+  return (
+    <Section id="import" title={t`Import a book`}>
+      <p className="text-[14.5px] leading-relaxed text-muted">
+        <Trans>Import only books you have the right to read. Imported books are private to your account.</Trans>
+      </p>
+      {hydrated ? (
+        <Suspense
+          fallback={
+            <p className="mt-4 text-[14.5px] text-muted" data-testid="import-loading">
+              <Trans>Loading the importer…</Trans>
+            </p>
+          }
+        >
+          <div className="mt-2">
+            <BookImporter
+              imageBytesUsed={imageBytesUsed}
+              audiobooks={audiobooks}
+              audioBytesUsed={audioBytesUsed}
+              titleLookup={titleLookup}
+              bookCount={bookCount}
+              limits={limits}
+              offered={offered}
+              initialProblem={initialProblem}
+              onImported={onImported}
+              onQueueDone={onQueueDone}
+              onBusy={onBusy}
+            />
+          </div>
+        </Suspense>
+      ) : (
+        <p className="mt-4 text-[14.5px] font-medium text-ink" data-testid="import-needs-javascript">
+          <Trans>Importing needs JavaScript.</Trans>
+        </p>
+      )}
+      {mailOffer && (
+        <p className="mt-4 text-[14px] text-muted" data-testid="mail-offer">
+          <Trans>
+            You can also email a book file to your Folio address. Get one on{' '}
+            <AppLink
+              href="/account/articles"
+              data-testid="mail-offer-articles"
+              className="font-semibold text-ink underline decoration-line underline-offset-4 transition hover:decoration-accent"
+            >
+              Articles
+            </AppLink>
+            .
+          </Trans>
+        </p>
+      )}
+    </Section>
+  )
+}
+
+function YourBooksSection({ books, freeBooks }: { books: readonly ListedBook[]; freeBooks: boolean }) {
+  const { t } = useLingui()
+  return (
+    <Section id="books" title={t`Your books`}>
+      {books.length === 0 ? (
+        <p className="text-[14.5px] text-muted" data-testid="my-books-empty">
+          <Trans>No books yet. Imported books appear here and on your shelf in the Library.</Trans>
+          {freeBooks && (
+            <>
+              {' '}
+              <Trans>
+                Or{' '}
+                <a
+                  href="#free-books"
+                  data-testid="my-books-free-books"
+                  className="font-semibold text-ink underline decoration-line underline-offset-4 transition hover:decoration-accent"
+                >
+                  find a free public-domain book
+                </a>
+                .
+              </Trans>
+            </>
+          )}
+        </p>
+      ) : (
+        <>
+          <p className="mb-4">
+            <OrganiseLink />
+          </p>
+          <ul className="divide-y divide-line">
+            {books.map((book) => (
+              <BookRow key={book.id} book={book} />
+            ))}
+          </ul>
+        </>
+      )}
+      <p className="mt-5 text-[13.5px] text-muted">
+        <Trans>Deleted books are removed at once. Nightly backups keep a copy for up to eight months.</Trans>
+      </p>
+    </Section>
+  )
+}
 
 /** A book on the list: its cover, title, facts, and the ways to read or listen to it and to delete it. */
 function BookRow({ book }: { book: ListedBook }) {
