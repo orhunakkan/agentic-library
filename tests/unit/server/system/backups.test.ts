@@ -67,6 +67,7 @@ describe('readBackups', () => {
     ['a number glued to the name', `${SUCCESS}${seconds(ago(1))}\n`],
     ['a time more than 5 minutes ahead', `${SUCCESS} ${seconds(NOW) + 5 * 60 + 1}\n`],
     ['a file past 4 KB', `${'#'.repeat(4096)}\n${SUCCESS} ${seconds(ago(1))}\n`],
+    ['a file past 4 KB in bytes, if not in letters', `${SUCCESS} ${seconds(ago(1))}\n# ${'é'.repeat(2030)}\n`],
   ])('takes %s as no time at all', async (_what, text) => {
     write('last-success.prom', text)
     expect(await readBackups(dir, NOW)).toMatchObject({ state: 'none', lastSuccessAt: null })
@@ -77,7 +78,7 @@ describe('readBackups', () => {
     expect((await readBackups(dir, NOW)).state).toBe('ok')
   })
 
-  it('says, and logs, when the folder can’t be read', async () => {
+  it('says, and logs with the reason, when the folder can’t be read', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
     expect(await readBackups(join(dir, 'missing'), NOW)).toEqual({
       state: 'unreadable',
@@ -86,6 +87,15 @@ describe('readBackups', () => {
     })
     expect(logged).toHaveBeenCalledTimes(1)
     expect(String(logged.mock.calls[0]?.[0])).toContain('BACKUP_STATUS_DIR')
+    expect(String(logged.mock.calls[0]?.[0])).toContain('ENOENT')
+  })
+
+  it('says, and logs, when a status file is there but can’t be read', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    write('last-success.prom', `${SUCCESS} ${seconds(ago(1))}\n`)
+    chmodSync(join(dir, 'last-success.prom'), 0o000)
+    expect(await readBackups(dir, NOW)).toEqual({ state: 'unreadable', lastSuccessAt: null, lastRestoreCheckAt: null })
+    expect(String(logged.mock.calls[0]?.[0])).toContain('EACCES')
   })
 
   it('says the folder can’t be read when it is a file', async () => {

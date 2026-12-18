@@ -23,7 +23,8 @@ const HOUR = 60 * 60 * 1000
 
 /** The start of the hour `back` hours before the one under way, by the database's clock. */
 async function hourAgo(back: number): Promise<Date> {
-  const [row] = await raw<{ hour: Date }[]>`select date_trunc('hour', now()) - make_interval(hours => ${back}) as hour`
+  const [row] = await raw<{ hour: Date }[]>`
+    select date_trunc('hour', now(), 'UTC') - make_interval(hours => ${back}) as hour`
   return row?.hour ?? new Date(Number.NaN)
 }
 
@@ -111,6 +112,26 @@ describe('requestTotals', () => {
     expect(totals.day).toEqual({ requests: 11, errors: 1, slow: 1 })
     expect(totals.month).toEqual({ requests: 1111, errors: 2, slow: 1 })
     expect(totals.since).toBe((await hourAgo(720)).toISOString())
+  })
+
+  it('counts whole UTC hours in a time zone half an hour off UTC', async () => {
+    const india = postgres(databaseUrl, { max: 1, onnotice: () => {}, connection: { TimeZone: 'Asia/Kolkata' } })
+    try {
+      /** 16:15 in India, where its own hour started at 10:30 UTC. */
+      const now = new Date('2026-12-18T10:45:00Z')
+      const utcHour = (back: number) => new Date(Date.parse('2026-12-18T10:00:00Z') - back * HOUR)
+      await raw`
+        insert into request_hours (hour, requests)
+        values (${utcHour(0)}, 1), (${utcHour(23)}, 10), (${utcHour(24)}, 100), (${utcHour(719)}, 1000),
+          (${utcHour(720)}, 10000)`
+
+      const totals = await requestTotals(india, now)
+
+      expect(totals.day.requests).toBe(11)
+      expect(totals.month.requests).toBe(1111)
+    } finally {
+      await india.end()
+    }
   })
 })
 

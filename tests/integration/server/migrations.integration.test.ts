@@ -99,6 +99,7 @@ describe('migrations', () => {
       'readwise_sync',
       'removed_books',
       'repo_highlights',
+      'request_hours',
       'schema_migrations',
       'sessions',
       'shelf_books',

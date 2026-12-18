@@ -22,6 +22,7 @@ vi.mock('~/server/db', async (importOriginal) => {
 })
 
 import { isDatabaseConfigured } from '~/server/db'
+import { requestContext } from '~/server/request-context'
 import { countRequest, resetRequestCounts, WRITE_AFTER_MS } from '~/server/system/request-hours'
 
 const at = (iso: string) => new Date(iso)
@@ -95,6 +96,32 @@ describe('countRequest', () => {
     fake.during = undefined
     await writeDue()
     expect(fake.writes).toEqual([[['2026-12-18T09:00:00.000Z'], [2], [1], [0]]])
+  })
+
+  it('tries a failed write again a minute later, with no request since', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    fake.failing = true
+    countRequest(503, 2000, at('2026-12-18T09:00:00Z'))
+    await writeDue()
+    expect(vi.getTimerCount()).toBe(1)
+    fake.failing = false
+    await writeDue()
+    expect(fake.writes).toEqual([[['2026-12-18T09:00:00.000Z'], [1], [1], [1]]])
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('sets its timer outside the request that counted, and doesn’t keep the process alive with it', () => {
+    /** Node's own timers carry the context they were made in; the fake ones don't, so it is read as each is made. */
+    const madeIn: unknown[] = []
+    const fakeTimeout = globalThis.setTimeout
+    const made = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((...args: Parameters<typeof setTimeout>) => {
+      madeIn.push(requestContext.getStore())
+      return fakeTimeout(...args)
+    }) as typeof setTimeout)
+    requestContext.run({ requestId: 'request-that-counted' }, () => countRequest(200, 1))
+    expect(madeIn).toEqual([undefined])
+    const timer = made.mock.results[0]?.value as NodeJS.Timeout | undefined
+    expect(timer?.hasRef()).toBe(false)
   })
 
   it('counts nothing and sets no timer without a database', async () => {

@@ -26,7 +26,8 @@ export const Route = createFileRoute('/account/system')({
   beforeLoad: ({ context }) => {
     if (!context.viewer) throw redirect({ to: '/login', search: { next: '/account/system' } })
   },
-  loader: () => getSystemPage(),
+  /** The time is taken here, so the server's page and the browser's agree on what is under 30 days old. */
+  loader: async () => ({ ...(await getSystemPage()), now: Date.now() }),
   head: ({ match }) => ({
     meta: [
       { title: `${pageI18n(match.context)._(msg`System`)} | ${SITE_NAME}` },
@@ -99,15 +100,22 @@ function TaskSection({ task }: { task: TaskStatusView }) {
   )
 }
 
-/** A row of a section's list: its term, what it says, and whether it is a part of the row above it. */
+/**
+ * A row of a section's list: its term, what it says, and whether it is a part of the database's size, set in under it
+ * and named as such to a screen reader.
+ */
 type Row = [term: string, value: ReactNode, part?: boolean]
 
 function Rows({ rows }: { rows: Row[] }) {
+  const { t } = useLingui()
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-8 gap-y-2 text-[15px]">
       {rows.map(([term, value, part]) => (
         <div key={term} className="contents">
-          <dt className={cn('text-muted', part && 'pl-4')}>{term}</dt>
+          <dt className={cn('text-muted', part && 'pl-4')}>
+            {part && <span className="sr-only">{t`In the database:`} </span>}
+            {term}
+          </dt>
           <dd className="text-ink tabular-nums">{value}</dd>
         </div>
       ))}
@@ -186,7 +194,7 @@ function StorageRows({ storage }: { storage: StorageTotals }) {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-function RequestsTable({ requests }: { requests: ServerRequests }) {
+function RequestsTable({ requests, now }: { requests: ServerRequests; now: number }) {
   const { t, i18n } = useLingui()
   const { since } = requests
   if (since === null) return <p className={mutedText}>{t`Nothing counted yet. Totals are saved every minute.`}</p>
@@ -223,7 +231,7 @@ function RequestsTable({ requests }: { requests: ServerRequests }) {
           ))}
         </tbody>
       </table>
-      {Date.parse(since) > Date.now() - 30 * DAY_MS && (
+      {Date.parse(since) > now - 30 * DAY_MS && (
         <p data-testid="system-requests-since" className={cn(mutedText, 'mt-4')}>
           <Trans>
             Counted since <LocalDate iso={since} />.
@@ -247,11 +255,12 @@ const BACKUP_TONE: Record<BackupStatus['state'], string> = {
 const BACKUP_SETTING = 'BACKUP_STATUS_DIR'
 
 function BackupsSection({ backups }: { backups: BackupStatus }) {
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
+  const lateHours = formatNumber(i18n.locale, LATE_BACKUP_HOURS)
   const { state, lastSuccessAt, lastRestoreCheckAt } = backups
   const badge = {
     ok: t`Backed up`,
-    late: t`No backup in ${LATE_BACKUP_HOURS} hours`,
+    late: t`No backup in ${lateHours} hours`,
     none: t`Not reported yet`,
     off: t`Not set up`,
     unreadable: t`Can’t be read`,
@@ -287,7 +296,7 @@ function BackupsSection({ backups }: { backups: BackupStatus }) {
 }
 
 /** The site's totals, above the tasks: each group, or a line saying it couldn't be counted. */
-function Overview({ overview }: { overview: ServerOverview }) {
+function Overview({ overview, now }: { overview: ServerOverview; now: number }) {
   const { t } = useLingui()
   const { readers, library, storage, requests, backups } = overview
   return (
@@ -302,7 +311,7 @@ function Overview({ overview }: { overview: ServerOverview }) {
         {storage ? <StorageRows storage={storage} /> : <Uncounted />}
       </Section>
       <Section id="system-requests" data-testid="system-requests" title={t`Requests`}>
-        {requests ? <RequestsTable requests={requests} /> : <Uncounted />}
+        {requests ? <RequestsTable requests={requests} now={now} /> : <Uncounted />}
       </Section>
       <BackupsSection backups={backups} />
     </>
@@ -310,7 +319,7 @@ function Overview({ overview }: { overview: ServerOverview }) {
 }
 
 function SystemScreen() {
-  const { tasks, overview } = Route.useLoaderData()
+  const { tasks, overview, now } = Route.useLoaderData()
   const { t } = useLingui()
   return (
     <AccountPage
@@ -320,7 +329,7 @@ function SystemScreen() {
       lead={t`What this Folio holds, how it’s running, and what it does on its own. Totals are for the whole site.`}
       nav
     >
-      <Overview overview={overview} />
+      <Overview overview={overview} now={now} />
       <section aria-labelledby="system-tasks-title" className="mt-10">
         <h2 id="system-tasks-title" className="font-display text-[22px] font-bold tracking-[-0.02em] text-ink">
           {t`Scheduled tasks`}

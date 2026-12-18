@@ -121,6 +121,9 @@ function billingWords(file: string, text: string): string[] {
 /** The `@sha256:` digest of the postgres image in a compose file or in ci.yml's service, or null. */
 const postgresDigest = (text: string) => /image:\s*postgres:[\w.-]+@(sha256:[0-9a-f]{64})/.exec(text)?.[1] ?? null
 
+/** The postgres image, by any of the names Docker Hub answers to, with or without a tag or digest. */
+const POSTGRES_IMAGE = /^(docker\.io\/(library\/)?)?postgres([:@]|$)/
+
 /** The bind addresses a published port may start with: loopback, or FOLIO_BIND with loopback as its default. */
 const LOOPBACK_BINDS = ['127.0.0.1:', `\${FOLIO_BIND:-127.0.0.1}:`]
 
@@ -140,8 +143,10 @@ function composeProblems(
   const services = isRecord(compose) && isRecord(compose.services) ? compose.services : {}
   for (const [name, service] of Object.entries(services)) {
     const image = isRecord(service) && typeof service.image === 'string' ? service.image : ''
-    if (image.startsWith('postgres:')) {
-      const digest = postgresDigest(`image: ${image}`)
+    if (name === 'postgres' && !POSTGRES_IMAGE.test(image))
+      problems.push(`${file}: postgres is not on the postgres image`)
+    if (POSTGRES_IMAGE.test(image)) {
+      const digest = /@(sha256:[0-9a-f]{64})$/.exec(image)?.[1] ?? null
       if (!digest) problems.push(`${file}: ${name} is not pinned by @sha256:`)
       else if (digest !== postgresDigest(ciText)) problems.push(`${file}: ${name} is not pinned by ci.yml’s digest`)
     }
@@ -285,6 +290,15 @@ describe('each check fails on a doc that drifted', () => {
     const backup = `services:\n  postgres:\n    image: postgres:18@${pinned}\n  backup:\n    image: postgres:17\n`
     expect(composeProblems('selfhost/compose.yaml', backup, ci)).toEqual([
       'selfhost/compose.yaml: backup is not pinned by @sha256:',
+    ])
+    for (const image of ['postgres', 'docker.io/library/postgres:18', `postgres@sha256:${'0'.repeat(64)}`])
+      expect(composeProblems('compose.yaml', `services:\n  postgres:\n    image: ${image}\n`, ci), image).toHaveLength(
+        1,
+      )
+    const named = `services:\n  postgres:\n    image: docker.io/library/postgres:18@${pinned}\n`
+    expect(composeProblems('compose.yaml', named, ci)).toEqual([])
+    expect(composeProblems('compose.yaml', 'services:\n  postgres:\n    image: mysql:9\n', ci)).toEqual([
+      'compose.yaml: postgres is not on the postgres image',
     ])
     const folio = (port: string) =>
       `services:\n  postgres:\n    image: postgres:18@${pinned}\n  folio:\n    ports: ["${port}"]\n`

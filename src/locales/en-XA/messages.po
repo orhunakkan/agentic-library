@@ -6104,6 +6104,10 @@ msgstr ""
 msgid "In queue {name}"
 msgstr ""
 
+#: src/routes/account/system.tsx
+msgid "In the database:"
+msgstr ""
+
 #: src/client/features/book-details/ChapterMatches.tsx
 msgid "In the ebook: <0>{chapterTitle}</0>"
 msgstr ""
@@ -7313,7 +7317,7 @@ msgid "No backup has reported yet."
 msgstr ""
 
 #: src/routes/account/system.tsx
-msgid "No backup in {LATE_BACKUP_HOURS} hours"
+msgid "No backup in {lateHours} hours"
 msgstr ""
 
 #: src/client/features/player/ListeningBookmarks.tsx

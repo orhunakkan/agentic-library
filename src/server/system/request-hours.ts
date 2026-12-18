@@ -70,7 +70,8 @@ export function countRequest(status: number, ms: number, now = new Date()): void
  * Adds the tally to `request_hours` in one statement, leaving an empty tally for requests that come meanwhile. Each
  * hour's row is locked as it is added to, so two processes' writes of one hour both count; the hours go in oldest
  * first, so two processes whose tallies span the same two hours lock them in the same order and never deadlock. A write
- * that fails puts its counts back for the next try, which comes a minute later, and logs one line.
+ * that fails puts its counts back for the next try, which comes a minute later, and logs one line. A write that
+ * commits but loses its connection before the answer is put back too, and counted twice: rare, and fine for totals.
  */
 export async function writeRequestCounts(db: Db): Promise<void> {
   if (tally.size === 0) return
@@ -105,10 +106,10 @@ export function resetRequestCounts(): void {
 }
 
 /**
- * The site's requests in the last 24 hours and the last 720, the hour under way included, and the oldest hour kept, or
- * null before the first write.
+ * The site's requests in the last 24 hours and the last 720 before `now`, the hour under way included, and the oldest
+ * hour kept, or null before the first write. The hours are UTC's, as the rows are, whatever the session's time zone.
  */
-export async function requestTotals(db: Db): Promise<ServerRequests> {
+export async function requestTotals(db: Db, now = new Date()): Promise<ServerRequests> {
   const [row] = await db<
     {
       day_requests: string
@@ -121,16 +122,16 @@ export async function requestTotals(db: Db): Promise<ServerRequests> {
     }[]
   >`
     select
-      coalesce(sum(requests) filter (where hour >= date_trunc('hour', now()) - interval '23 hours'), 0)::text
+      coalesce(sum(requests) filter (where hour >= date_trunc('hour', ${now}::timestamptz, 'UTC') - interval '23 hours'), 0)::text
         as day_requests,
-      coalesce(sum(errors) filter (where hour >= date_trunc('hour', now()) - interval '23 hours'), 0)::text
+      coalesce(sum(errors) filter (where hour >= date_trunc('hour', ${now}::timestamptz, 'UTC') - interval '23 hours'), 0)::text
         as day_errors,
-      coalesce(sum(slow) filter (where hour >= date_trunc('hour', now()) - interval '23 hours'), 0)::text as day_slow,
-      coalesce(sum(requests) filter (where hour >= date_trunc('hour', now()) - interval '719 hours'), 0)::text
+      coalesce(sum(slow) filter (where hour >= date_trunc('hour', ${now}::timestamptz, 'UTC') - interval '23 hours'), 0)::text as day_slow,
+      coalesce(sum(requests) filter (where hour >= date_trunc('hour', ${now}::timestamptz, 'UTC') - interval '719 hours'), 0)::text
         as month_requests,
-      coalesce(sum(errors) filter (where hour >= date_trunc('hour', now()) - interval '719 hours'), 0)::text
+      coalesce(sum(errors) filter (where hour >= date_trunc('hour', ${now}::timestamptz, 'UTC') - interval '719 hours'), 0)::text
         as month_errors,
-      coalesce(sum(slow) filter (where hour >= date_trunc('hour', now()) - interval '719 hours'), 0)::text
+      coalesce(sum(slow) filter (where hour >= date_trunc('hour', ${now}::timestamptz, 'UTC') - interval '719 hours'), 0)::text
         as month_slow,
       min(hour) as since
     from request_hours`

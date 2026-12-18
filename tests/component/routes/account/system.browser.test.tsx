@@ -124,12 +124,12 @@ describe('the System page’s totals', () => {
     ])
     expect(rows('system-storage')).toEqual([
       ['Database', '2 GB'],
-      ['Text of books and articles', '900 MB'],
-      ['Search index', '300 MB'],
-      ['Pictures and covers', '500 MB'],
-      ['Notes', '100 MB'],
-      ['Activity log', '50 MB'],
-      ['Everything else', '198 MB'],
+      ['In the database: Text of books and articles', '900 MB'],
+      ['In the database: Search index', '300 MB'],
+      ['In the database: Pictures and covers', '500 MB'],
+      ['In the database: Notes', '100 MB'],
+      ['In the database: Activity log', '50 MB'],
+      ['In the database: Everything else', '198 MB'],
       ['Audiobooks', '12 GB'],
       ['Free on the audiobooks’ disk', '80 GB'],
     ])

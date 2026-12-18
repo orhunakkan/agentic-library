@@ -109,9 +109,8 @@ async function orNull<T>(what: string, count: () => Promise<T>): Promise<T | nul
 }
 
 /**
- * The site's totals for the System page: its readers, library, storage and requests, and its backups as the
- * backup job reports them. Never one reader's: no name, title or
- * reading. The groups run one after another, so the page holds one of the pool's connections at a time, and each query
+ * The site's totals for the System page: its readers, library, storage and requests, and its backups as the backup
+ * job reports them. Never one reader's: no name, title or reading. The groups run one after another, so the page holds one of the pool's connections at a time, and each query
  * is bounded by the pool's statement timeout. Only the small tables are counted, never chapters, pages or the activity
  * log; storage reads file sizes.
  */

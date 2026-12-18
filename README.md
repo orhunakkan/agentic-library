@@ -627,15 +627,16 @@ journalctl -u folio-backup -u folio-backup-restore-check
 Each writes the time it last passed to `/var/lib/folio-backup/last-success.prom` and `last-restore-check.prom`, which
 node_exporter's textfile collector can read. To show them on the System page, set `BACKUP_STATUS_DIR` in Folio's
 environment to a folder holding copies Folio's user can read, and restart Folio: node_exporter's textfile directory,
-where [the monitoring's cron line](#on-a-systemd-install) copies them, or the same line with a folder of its own:
+where [the monitoring's cron line](#on-a-systemd-install) copies them, or the same line with a folder of its own, as a
+root cron entry in `/etc/cron.d/folio-backup-status`:
 
 ```sh
 */5 * * * * root mkdir -p /var/lib/folio-backup-status && cd /var/lib/folio-backup-status && for f in /var/lib/folio-backup/*.prom; do cp "$f" .folio.tmp && mv .folio.tmp "$(basename "$f")"; done
 ```
 
-The restore check fails when the backup holds more rows of a table than
-the live database, so rows deleted between that night's backup and the check, on Sunday at 05:00, show up as a
-failure: run it again after the next backup to tell that from a real one.
+The restore check fails when the backup holds more rows of a table than the live database, so rows deleted between
+that night's backup and the check, on Sunday at 05:00, show up as a failure: run it again after the next backup to tell
+that from a real one.
 
 ### The copy on a second machine
 
