@@ -10,8 +10,9 @@ import { BrandLink } from './Logo'
 import { NavDrawer } from './NavDrawer'
 import { ThemeToggle } from './ThemeToggle'
 
+/** 40 pixels on the narrowest phones, so the bar fits 320 pixels, and 44 from 360. */
 const iconButton =
-  'grid size-11 shrink-0 place-items-center rounded-full text-body transition hover:bg-panel hover:text-ink'
+  'grid size-10 min-[360px]:size-11 shrink-0 place-items-center rounded-full text-body transition hover:bg-panel hover:text-ink'
 
 export function TopBar({ nav, viewer, alwaysShown }: { nav: NavData; viewer: Viewer | null; alwaysShown: boolean }) {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -27,7 +28,7 @@ export function TopBar({ nav, viewer, alwaysShown }: { nav: NavData; viewer: Vie
         !alwaysShown && 'lg:hidden',
       )}
     >
-      <div className="flex h-full items-center gap-1 px-4 md:px-6">
+      <div className="flex h-full items-center gap-1 px-2 min-[360px]:px-4 md:px-6">
         <BrandLink />
         <div className="ml-auto flex items-center gap-1">
           <button

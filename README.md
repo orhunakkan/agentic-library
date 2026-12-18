@@ -187,6 +187,9 @@ It’s free to use at [agenticlibrary.app](https://agenticlibrary.app), and open
     on to Obsidian, Notion and others.
   - **Send webhooks**: have Folio tell another service the moment you make, change or delete a highlight or save an
     article: Zapier, Make, n8n, Home Assistant or anything that takes a POST. See [Webhooks](#webhooks).
+- **In English, Spanish or German.** Folio's menus, pages and emails follow your browser's language, or the one you
+  choose on your account page. The Spanish and German were written with AI; the account page links to where to report
+  a mistake. Books keep their own language, and the legal pages stay in English.
 - **Install it as an app** on your home screen or desktop, with or without an account.
 - **Your own API key.** Every AI feature (Ask, explain, recaps, quizzes, flashcards, X-Ray, article summaries, suggested shelves and tags,
   translating a word or a passage, and explaining a word) runs on the reader’s own Anthropic or OpenAI key, or on any OpenAI-compatible endpoint they save, such as
@@ -509,8 +512,9 @@ NODE_ENV=production pnpm start
 - An account is an `admin`, an `auditor` or a `member`. An auditor sees the Users page and every account on it, and
   can change none; admins set roles there or with `pnpm db:users set-role`.
 - Each reader picks the language of Folio's own pages under Language on the account page; until they do, it follows
-  the browser's. English is the only language so far (CONTRIBUTING's "Translations" says how to add one). Admins can
-  also pick a pseudo-locale that shows which text isn't translated yet.
+  the browser's. Folio is in English, Spanish and German ([TRANSLATING.md](TRANSLATING.md) says how to add a language).
+  Admins can also pick a pseudo-locale that shows which text isn't translated yet. The account page's "Report a mistake"
+  link opens a translation issue on the repository when `SOURCE_URL` is on GitHub, or writes to `SITE_CONTACT`.
 - With `SIGNUP=invite`, the default, an admin invites readers from the Users page of their account
   (`/account/users`).
 - Folio sweeps expired rows every hour, checks followed feeds every 2 minutes and sends due webhooks every minute,

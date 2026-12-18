@@ -11,9 +11,19 @@ export interface LanguageChoice {
 
 /**
  * The language of Folio's own pages: the browser's, or one with a catalogue. Books keep their own language. Saving
- * posts to the account page, which works without JavaScript and reloads the page in the new language.
+ * posts to the account page, which works without JavaScript and reloads the page in the new language. The section
+ * says the translations were written with AI, and links to `report`, where a reader tells of a mistake, when there is
+ * such a place.
  */
-export function LanguageSection({ locale, choices }: { locale: string | null; choices: readonly LanguageChoice[] }) {
+export function LanguageSection({
+  locale,
+  choices,
+  report,
+}: {
+  locale: string | null
+  choices: readonly LanguageChoice[]
+  report: string | null
+}) {
   const { t } = useLingui()
   const id = useId()
   const selected = choices.some((choice) => choice.locale === locale) ? (locale ?? '') : ''
@@ -46,6 +56,19 @@ export function LanguageSection({ locale, choices }: { locale: string | null; ch
       </form>
       <p className={cn(mutedText, 'mt-3')}>
         <Trans>The language of Folio’s menus and pages. Books keep their own.</Trans>
+      </p>
+      <p className={cn(mutedText, 'mt-2')} data-testid="language-ai-note">
+        <Trans>The Spanish and German translations were written with AI, and may have mistakes.</Trans>{' '}
+        {report && (
+          <a
+            href={report}
+            rel="noopener"
+            className="font-medium text-accent underline-offset-2 hover:underline"
+            data-testid="language-report"
+          >
+            <Trans>Report a mistake</Trans>
+          </a>
+        )}
       </p>
     </Section>
   )

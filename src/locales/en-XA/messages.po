@@ -6468,6 +6468,10 @@ msgstr ""
 msgid "Language saved."
 msgstr ""
 
+#: src/client/components/SiteFooter.tsx
+msgid "Language: {language}"
+msgstr ""
+
 #: src/routes/account/system.tsx
 msgid "Last 24 hours"
 msgstr ""
@@ -9500,6 +9504,10 @@ msgctxt "activity event"
 msgid "repo.removed"
 msgstr ""
 
+#: src/client/features/account/LanguageSection.tsx
+msgid "Report a mistake"
+msgstr ""
+
 #: src/routes/copyright.tsx
 msgid "Report anything else you believe is illegal to the same contact, saying what it is and why. Folio handles it the same way."
 msgstr ""
@@ -11912,6 +11920,10 @@ msgstr ""
 
 #: src/client/features/audiobook-import/audiobook-problems.ts
 msgid "The server is short of space for audiobooks right now. Try again later."
+msgstr ""
+
+#: src/client/features/account/LanguageSection.tsx
+msgid "The Spanish and German translations were written with AI, and may have mistakes."
 msgstr ""
 
 #: src/routes/terms.tsx

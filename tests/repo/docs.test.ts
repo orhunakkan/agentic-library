@@ -19,7 +19,7 @@ const DOCS = [
   'docs/data-inventory.md',
   'docs/threat-model.md',
 ]
-const ISSUE_FORMS = ['config.yml', 'bug_report.yml', 'feature_request.yml'].map(
+const ISSUE_FORMS = ['config.yml', 'bug_report.yml', 'feature_request.yml', 'translation.yml'].map(
   (name) => `.github/ISSUE_TEMPLATE/${name}`,
 )
 /** pnpm's own commands that the docs may show, beside the package's scripts. */

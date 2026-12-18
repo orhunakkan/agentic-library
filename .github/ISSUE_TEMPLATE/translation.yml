@@ -1,0 +1,32 @@
+name: Translation mistake
+description: Something in Folio's Spanish or German reads wrong.
+labels: [bug]
+body:
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      options:
+        - Spanish (es)
+        - German (de)
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: Where you saw it, such as the address of the page or the name of the menu.
+    validations:
+      required: true
+  - type: textarea
+    id: says
+    attributes:
+      label: What it says
+    validations:
+      required: true
+  - type: textarea
+    id: should
+    attributes:
+      label: What it should say
+    validations:
+      required: true

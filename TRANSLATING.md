@@ -1,7 +1,7 @@
 # Translating Folio
 
-Folio's interface is written in English and translated through message catalogues. This page is for anyone who
-writes or checks a translation, person or agent. How text is marked for translation in the code is in [CONTRIBUTING.md](CONTRIBUTING.md#translations).
+Folio's interface is in English, Spanish and German. This page is for anyone who writes or checks a translation,
+person or agent. How text is marked for translation in the code is in [CONTRIBUTING.md](CONTRIBUTING.md#translations).
 
 ## The catalogues
 
@@ -62,7 +62,8 @@ left empty in every catalogue, and the commands skip them.
 2. Work through `pnpm i18n:todo <locale>` and `pnpm i18n:fill`. A language that isn't offered is held only to the
    checks, so it can land part by part.
 3. Have someone else proofread it by area, beside the English, against the glossary.
-4. Add it to `OFFERED_LOCALES`.
+4. Add it to `OFFERED_LOCALES`, to the table in `public/offline.html`, and to the translation issue form
+   (`.github/ISSUE_TEMPLATE/translation.yml`).
 
 ## Tone
 

@@ -1,6 +1,8 @@
 import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import { Link, useRouterState } from '@tanstack/react-router'
+import { Globe } from 'lucide-react'
+import { localeName } from '~/shared/i18n/locales'
 import { SITE_NAME } from '~/shared/lib/site'
 import { Logo } from './Logo'
 
@@ -9,11 +11,16 @@ export const SITE_CREDIT = msg`Books you upload stay private to your account. A 
 
 const footerLink = 'font-medium whitespace-nowrap text-accent hover:text-accent-strong hover:underline'
 
-/** The footer on every page but the home page and the reader. `sourceUrl` is null when the code isn't linked. */
-export function SiteFooter({ sourceUrl }: { sourceUrl: string | null }) {
+/**
+ * The footer on every page but the home page and the reader. `sourceUrl` is null when the code isn't linked. A
+ * signed-in reader also gets a link to the language choice, named in the page's own language, the way out for one who
+ * lands in a language they don't want.
+ */
+export function SiteFooter({ sourceUrl, signedIn }: { sourceUrl: string | null; signedIn: boolean }) {
   const inReader = useRouterState({ select: (s) => s.location.pathname.startsWith('/read/') })
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   if (inReader) return null
+  const language = localeName(i18n.locale)
   return (
     <footer
       data-chrome
@@ -46,6 +53,19 @@ export function SiteFooter({ sourceUrl }: { sourceUrl: string | null }) {
           <Link to="/credits" className={footerLink} data-testid="footer-link" data-key="credits">
             {t`Credits`}
           </Link>
+          {signedIn && (
+            <Link
+              to="/account"
+              hash="language"
+              className={`${footerLink} inline-flex items-center gap-1.5`}
+              data-testid="footer-link"
+              data-key="language"
+              aria-label={t`Language: ${language}`}
+            >
+              <Globe className="size-4" aria-hidden />
+              <span lang={i18n.locale}>{language}</span>
+            </Link>
+          )}
           {sourceUrl && (
             <a href={sourceUrl} rel="noopener" className={footerLink} data-testid="footer-link" data-key="source">
               {t`Source code`}

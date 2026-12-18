@@ -12,7 +12,7 @@ export const PSEUDO_LOCALE = 'en-XA'
  * here. A catalogue that isn't is held to the message checks alone, so a translation can land bit by bit, and must be
  * complete before its language is added (`tests/repo/i18n-translations.test.ts`).
  */
-export const OFFERED_LOCALES: readonly string[] = ['en']
+export const OFFERED_LOCALES: readonly string[] = ['en', 'es', 'de']
 
 /** At most this many entries of an Accept-Language header are read; browsers send a handful. */
 const MAX_ACCEPT_ENTRIES = 50

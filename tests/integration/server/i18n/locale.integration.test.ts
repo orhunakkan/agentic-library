@@ -2,7 +2,7 @@ import { afterAll, describe, expect, vi } from 'vitest'
 import { handleAccount } from '~/server/account-actions'
 import { getConfig } from '~/server/config'
 import { closeDb, getDb } from '~/server/db'
-import { choosableLocales, rootContextFor } from '~/server/i18n/locale'
+import { choosableLocales, reportHref, rootContextFor } from '~/server/i18n/locale'
 import { getUserLocale, type Role, setUserLocale } from '~/server/users'
 import { it, raw } from '../../../support/server/db-test'
 import { PASSWORD_HASH } from '../../../support/server/user-rows'
@@ -35,6 +35,19 @@ describe('rootContextFor', () => {
     })
     expect((await rootContextFor(page({ 'accept-language': 'ja' }))).locale).toBe('en')
     expect((await rootContextFor(page({}))).locale).toBe('en')
+  })
+
+  it('picks Spanish and German from any region of them, and English for a language Folio lacks', async () => {
+    expect((await rootContextFor(page({ 'accept-language': 'es-MX,es;q=0.9' }))).locale).toBe('es')
+    expect((await rootContextFor(page({ 'accept-language': 'de-AT' }))).locale).toBe('de')
+    expect((await rootContextFor(page({ 'accept-language': 'fr-FR, fr;q=0.9' }))).locale).toBe('en')
+    expect((await rootContextFor(page({ 'accept-language': 'fr, de;q=0.5' }))).locale).toBe('de')
+  })
+
+  it('keeps an account that chose English in English, whatever the browser asks for', async () => {
+    const { user, cookie } = await signedIn()
+    await setUserLocale(getDb(), user.id, 'en')
+    expect((await rootContextFor(page({ cookie, 'accept-language': 'de-DE,de' }))).locale).toBe('en')
   })
 
   it("names the signed-in reader, and uses the account's language before the browser's", async () => {
@@ -75,16 +88,42 @@ describe('rootContextFor', () => {
 describe('choosableLocales', () => {
   it('offers the pseudo-locale to admins only, outside the dev server', () => {
     vi.stubEnv('MODE', 'production')
-    expect(choosableLocales('admin')).toEqual(['en', 'en-XA'])
-    expect(choosableLocales('auditor')).toEqual(['en'])
-    expect(choosableLocales('member')).toEqual(['en'])
-    expect(choosableLocales(null)).toEqual(['en'])
+    expect(choosableLocales('admin')).toEqual(['en', 'de', 'en-XA', 'es'])
+    expect(choosableLocales('auditor')).toEqual(['en', 'de', 'es'])
+    expect(choosableLocales('member')).toEqual(['en', 'de', 'es'])
+    expect(choosableLocales(null)).toEqual(['en', 'de', 'es'])
   })
 
   it('offers it to everyone on the dev server', () => {
     vi.stubEnv('MODE', 'development')
-    expect(choosableLocales('member')).toEqual(['en', 'en-XA'])
-    expect(choosableLocales(null)).toEqual(['en', 'en-XA'])
+    expect(choosableLocales('member')).toEqual(['en', 'de', 'en-XA', 'es'])
+    expect(choosableLocales(null)).toEqual(['en', 'de', 'en-XA', 'es'])
+  })
+})
+
+describe('reportHref', () => {
+  it('opens a translation issue on a repository on GitHub', () => {
+    expect(reportHref('https://github.com/example/folio', { kind: 'email', value: 'owner@example.org' })).toBe(
+      'https://github.com/example/folio/issues/new?template=translation.yml',
+    )
+    expect(reportHref('https://github.com/example/folio/tree/main/', null)).toBe(
+      'https://github.com/example/folio/issues/new?template=translation.yml',
+    )
+  })
+
+  it('writes to the site’s contact when the code isn’t on GitHub', () => {
+    expect(reportHref('https://git.example.org/folio', { kind: 'email', value: 'owner@example.org' })).toBe(
+      'mailto:owner@example.org',
+    )
+    expect(reportHref(null, { kind: 'url', value: 'https://example.org/contact' })).toBe('https://example.org/contact')
+    expect(reportHref('https://github.com/', { kind: 'url', value: 'https://example.org/contact' })).toBe(
+      'https://example.org/contact',
+    )
+  })
+
+  it('gives no link with neither', () => {
+    expect(reportHref(null, null)).toBeNull()
+    expect(reportHref('https://git.example.org/folio', null)).toBeNull()
   })
 })
 
@@ -123,6 +162,14 @@ describe('the account page’s language choice', () => {
     await setUserLocale(getDb(), user.id, 'en')
     await post(cookie, '')
     expect(await getUserLocale(getDb(), user.id)).toBeNull()
+  })
+
+  it('lets anyone choose Spanish or German', async () => {
+    const { user, cookie } = await signedIn()
+    await post(cookie, 'de')
+    expect(await getUserLocale(getDb(), user.id)).toBe('de')
+    await post(cookie, 'es')
+    expect(await getUserLocale(getDb(), user.id)).toBe('es')
   })
 
   it('lets an admin choose the pseudo-locale', async () => {

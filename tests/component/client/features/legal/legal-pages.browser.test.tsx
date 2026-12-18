@@ -7,6 +7,7 @@ import { Route as CreditsRoute } from '~/routes/credits'
 import { Route as PrivacyRoute } from '~/routes/privacy'
 import { Route as TermsRoute } from '~/routes/terms'
 import type { SiteContact } from '~/server/config'
+import { loadMessages } from '~/shared/i18n/catalogs'
 import { BASES, ENGINE_SOFTWARE, FOLIO_VOICES, LICENCES } from '~/shared/read-aloud/folio-voices'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { pageTitle, type TestLocale, untranslatedWords, visibleText } from '../../../../support/client/i18n'
@@ -19,6 +20,8 @@ const server = vi.hoisted(() => ({
   getSiteContact: vi.fn(async (): Promise<SiteContact | null> => ({ kind: 'email', value: 'notices@example.org' })),
 }))
 vi.mock('~/server/functions', () => ({ getSearchIndex: vi.fn(), getSiteContact: server.getSiteContact }))
+
+await loadMessages('de')
 
 const SOURCE = 'https://github.com/example/folio'
 /** Words left from the paid plan that no legal page may use again. */
@@ -646,5 +649,15 @@ describe('the legal pages’ text', () => {
     await openLegal('en', LEGAL_STATES[0]?.[1] ?? { route: TermsRoute, path: '/terms', contact: null, sourceUrl: null })
     await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
     expect(document.querySelector('[data-testid="legal-english-note"]')).toBeNull()
+  })
+
+  it.each(LEGAL_STATES)('keeps the body in English on a German page, with a note in German: %s', async (_s, state) => {
+    await openLegal('en', state)
+    const english = [...document.querySelectorAll('main [lang="en"]')].map((part) => part.textContent)
+    document.body.replaceChildren()
+    await openLegal('de', state)
+    const german = [...document.querySelectorAll('main [lang="en"]')].map((part) => part.textContent)
+    expect(german).toEqual(english)
+    await expect.element(page.getByTestId('legal-english-note')).toBeVisible()
   })
 })

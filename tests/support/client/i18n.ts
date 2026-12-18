@@ -4,8 +4,11 @@ import { loadMessages, pageI18n } from '~/shared/i18n/catalogs'
 
 export { untranslatedWords } from '../shared/i18n-words'
 
-/** The locales tests render in. */
-export type TestLocale = 'en' | 'en-XA'
+/**
+ * The locales tests render in. Only English and the pseudo-locale are loaded here; a test file that renders in Spanish
+ * or German loads that catalogue itself with `loadMessages`, so other files don't pay for it.
+ */
+export type TestLocale = 'en' | 'en-XA' | 'es' | 'de'
 
 /** Both catalogues, loaded as the client entry loads a page's before hydrating, so a test can render in either. */
 await Promise.all([loadMessages('en'), loadMessages('en-XA')])

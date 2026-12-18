@@ -4,6 +4,7 @@ import { loadMessages, pageI18n, readerLocales } from '../../shared/i18n/catalog
 import { pickLocale } from '../../shared/i18n/locales.ts'
 import { can } from '../../shared/permissions.ts'
 import { sessionForRequest, type Viewer } from '../auth.ts'
+import type { SiteContact } from '../config.ts'
 import type { Role } from '../users.ts'
 
 /**
@@ -14,6 +15,19 @@ export const choosableLocales = (role: Role | null): string[] =>
   readerLocales({
     pseudo: import.meta.env.MODE === 'development' || (role !== null && can(role, 'locales.preview')),
   })
+
+/**
+ * Where a reader reports a mistake in a translation: a new translation issue on the code's repository when SOURCE_URL is
+ * on GitHub, otherwise the site's contact, by email or its own page; null with neither.
+ */
+export function reportHref(sourceUrl: string | null, siteContact: SiteContact | null): string | null {
+  const url = sourceUrl ? URL.parse(sourceUrl) : null
+  const [owner, repo] = url?.pathname.split('/').filter(Boolean) ?? []
+  if (url?.hostname === 'github.com' && owner && repo)
+    return `https://github.com/${owner}/${repo}/issues/new?template=translation.yml`
+  if (siteContact?.kind === 'email') return `mailto:${siteContact.value}`
+  return siteContact?.value ?? null
+}
 
 /** An account as far as its language goes: its saved choice, if any, and its role, which may allow the pseudo-locale. */
 export type LocaleAccount = { locale: string | null; role: Role } | null

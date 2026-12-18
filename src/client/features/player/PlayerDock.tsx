@@ -167,7 +167,7 @@ function ExpandedPlayer({ onAsk, asking, askLoading }: { onAsk: OnAsk; asking: b
         </span>
       </div>
 
-      <div className="mt-6 flex items-center gap-3 sm:gap-5">
+      <div className="mt-6 flex items-center gap-3 max-[359px]:flex-wrap max-[359px]:justify-center sm:gap-5">
         <button
           type="button"
           onClick={player.prev}

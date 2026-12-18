@@ -6,6 +6,7 @@ import { closeDb, getDb } from '~/server/db'
 import { handleOpen } from '~/server/highlights/open'
 import { pageText } from '~/server/i18n/text-answer'
 import { type Role, setUserLocale } from '~/server/users'
+import { loadMessages, pageI18n } from '~/shared/i18n/catalogs'
 import { it } from '../../../support/server/db-test'
 import { PASSWORD_HASH } from '../../../support/server/user-rows'
 import { sessionCookie, testUser } from '../../../support/server/users'
@@ -17,12 +18,14 @@ afterAll(async () => {
   await closeDb()
 })
 
-/** A reader of `role` with the pseudo-locale saved, and their session's cookie. */
-async function savedPseudo(role: Role) {
+/** A reader of `role` with `locale` saved, and their session's cookie. */
+async function savedLocale(role: Role, locale: string) {
   const user = await testUser(getDb(), 'reader', PASSWORD_HASH, role)
-  await setUserLocale(getDb(), user.id, 'en-XA')
+  await setUserLocale(getDb(), user.id, locale)
   return { user, cookie: await sessionCookie(getDb(), user.id) }
 }
+
+const savedPseudo = (role: Role) => savedLocale(role, 'en-XA')
 
 const request = (path: string, headers: Record<string, string> = {}) => new Request(`${origin}${path}`, { headers })
 
@@ -42,6 +45,24 @@ describe('pageText', () => {
     expect(untranslatedWords([await admin.text()])).toEqual([])
     const member = await pageText(request('/x'), { locale: 'en-XA', role: 'member' }, 500, msg`Not found`)
     expect(await member.text()).toBe('Not found')
+  })
+})
+
+describe('a reader with no language saved', () => {
+  it('gets the answer in the browser’s language, and one who saved Spanish gets Spanish', async () => {
+    await Promise.all([loadMessages('de'), loadMessages('es')])
+    const german = await pageText(request('/x', { 'accept-language': 'de-DE,de' }), null, 404, msg`Not found`)
+    expect(german.headers.get('content-language')).toBe('de')
+    expect(await german.text()).toBe(pageI18n({ locale: 'de' })._(msg`Not found`))
+    const { cookie } = await savedLocale('member', 'es')
+    const spanish = await handleOpen(
+      request('/account/highlights/x', { cookie, 'accept-language': 'de' }),
+      '7a1c0000-0000-4000-8000-00000000dead',
+    )
+    expect(spanish.headers.get('content-language')).toBe('es')
+    const text = await spanish.text()
+    expect(text).toBe(pageI18n({ locale: 'es' })._(msg`Not found`))
+    expect(text).not.toBe('Not found')
   })
 })
 

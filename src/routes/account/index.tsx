@@ -110,7 +110,11 @@ function AccountScreen() {
         </dl>
       </Section>
 
-      <LanguageSection locale={account.language.locale} choices={account.language.choices} />
+      <LanguageSection
+        locale={account.language.locale}
+        choices={account.language.choices}
+        report={account.language.report}
+      />
 
       <StorageSection storage={account.storage} />
 

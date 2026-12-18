@@ -160,7 +160,7 @@ function RootComponent() {
                 <div className="min-w-0 flex-1">
                   <TopBar nav={nav} viewer={viewer} alwaysShown={shell === 'reader'} />
                   <Outlet />
-                  <SiteFooter sourceUrl={nav.sourceUrl} />
+                  <SiteFooter sourceUrl={nav.sourceUrl} signedIn={viewer !== null} />
                 </div>
               </div>
             )}

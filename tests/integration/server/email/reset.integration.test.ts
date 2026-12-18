@@ -1,6 +1,7 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { msg } from '@lingui/core/macro'
 import { afterAll, afterEach, beforeEach, describe, expect, vi } from 'vitest'
 import { getConfig } from '~/server/config'
 import { recheckPasswordAndCode } from '~/server/current-password'
@@ -24,9 +25,12 @@ import { hashToken, newSessionToken } from '~/server/security'
 import { createSession, findSession } from '~/server/sessions'
 import { checkSecondStep } from '~/server/totp/store'
 import { createUser, findUserById, type User } from '~/server/users'
+import { loadMessages, pageI18n } from '~/shared/i18n/catalogs'
 import { viaProxy } from '../../../support/server/requests'
 import { turnOnTwoStep } from '../../../support/server/two-step'
 import { untranslatedWords } from '../../../support/shared/i18n-words'
+
+await Promise.all([loadMessages('de'), loadMessages('es')])
 
 const config = getConfig()
 const origin = config.appOrigin
@@ -166,6 +170,18 @@ describe('asking for a reset', () => {
       untranslatedWords([annMail?.subject ?? 'missing', annMail?.text.split('\n\n')[1] ?? 'missing'], ['Folio', 'ann']),
     ).toEqual([])
     expect(bobMail?.subject).toBe('Reset your Folio password')
+  })
+
+  it('mails an account with no saved language in the browser’s, and one that saved Spanish in Spanish', async () => {
+    await reader('ann', 'ann@example.com')
+    const bob = await reader('bob', 'bob@example.com')
+    await raw`update users set locale = 'es' where id = ${bob.id}`
+    await forgot('ann', { 'accept-language': 'de' })
+    await forgot('bob', { 'accept-language': 'de' })
+    await resetWorkSettled()
+    expect(mailTo('ann@example.com')[0]?.subject).toBe(pageI18n({ locale: 'de' })._(msg`Reset your Folio password`))
+    expect(mailTo('bob@example.com')[0]?.subject).toBe(pageI18n({ locale: 'es' })._(msg`Reset your Folio password`))
+    expect(mailTo('ann@example.com')[0]?.subject).not.toBe('Reset your Folio password')
   })
 
   it('refuses the 21st request in an hour from one IP, and not another IP', async () => {

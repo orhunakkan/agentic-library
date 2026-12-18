@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0B0D17" />
-    <title>Offline · Folio</title>
+    <title data-text="title">Offline · Folio</title>
     <script>
       try {
         if (localStorage.getItem('folio-theme') === 'light') document.documentElement.classList.remove('dark')
@@ -120,25 +120,81 @@
         <path d="M37 14V22H45Z" fill="#B8F35C" fill-opacity="0.4" />
         <rect x="20" y="30" width="18" height="9" rx="2.5" fill="#0B0D17" />
       </svg>
-      <h1>You’re offline</h1>
-      <p>Folio needs a connection to open this page. Check your connection, then try again.</p>
-      <button type="button" onclick="location.reload()">Try again</button>
+      <h1 data-text="offline">You’re offline</h1>
+      <p data-text="needs">Folio needs a connection to open this page. Check your connection, then try again.</p>
+      <button type="button" onclick="location.reload()" data-text="retry">Try again</button>
       <section id="downloads" aria-labelledby="downloads-heading" hidden>
-        <h2 id="downloads-heading">Downloaded books</h2>
-        <p>These open without a connection.</p>
+        <h2 id="downloads-heading" data-text="books">Downloaded books</h2>
+        <p data-text="open">These open without a connection.</p>
         <ul id="downloads-list"></ul>
       </section>
       <section id="repos" aria-labelledby="repos-heading" hidden>
-        <h2 id="repos-heading">Downloaded repositories</h2>
-        <p>These open without a connection.</p>
+        <h2 id="repos-heading" data-text="repos">Downloaded repositories</h2>
+        <p data-text="open">These open without a connection.</p>
         <ul id="repos-list"></ul>
       </section>
       <section id="audiobooks" aria-labelledby="audiobooks-heading" hidden>
-        <h2 id="audiobooks-heading">Downloaded audiobooks</h2>
-        <p>These play without a connection.</p>
+        <h2 id="audiobooks-heading" data-text="audiobooks">Downloaded audiobooks</h2>
+        <p data-text="play">These play without a connection.</p>
         <ul id="audiobooks-list"></ul>
       </section>
     </main>
+    <script type="application/json" id="offline-texts">
+      {
+        "es": {
+          "title": "Sin conexión · Folio",
+          "offline": "No tienes conexión",
+          "needs": "Folio necesita conexión para abrir esta página. Revisa tu conexión y vuelve a intentarlo.",
+          "retry": "Reintentar",
+          "books": "Libros descargados",
+          "repos": "Repositorios descargados",
+          "audiobooks": "Audiolibros descargados",
+          "open": "Se abren sin conexión.",
+          "play": "Se reproducen sin conexión."
+        },
+        "de": {
+          "title": "Offline · Folio",
+          "offline": "Du bist offline",
+          "needs": "Folio braucht eine Verbindung, um diese Seite zu öffnen. Prüfe deine Verbindung und versuche es dann noch einmal.",
+          "retry": "Erneut versuchen",
+          "books": "Heruntergeladene Bücher",
+          "repos": "Heruntergeladene Repositorys",
+          "audiobooks": "Heruntergeladene Hörbücher",
+          "open": "Diese lassen sich ohne Verbindung öffnen.",
+          "play": "Diese lassen sich ohne Verbindung abspielen."
+        }
+      }
+    </script>
+    <script>
+      /**
+       * The page in the language Folio's pages were last shown in on this device, then the first of the browser's
+       * languages it has texts for, then English. A language with no texts here, such as the pseudo-locale, is skipped.
+       * Without this script the page stays English.
+       */
+      ;(() => {
+        try {
+          const texts = JSON.parse(document.getElementById('offline-texts').textContent)
+          const known = (tag) => {
+            const language = String(tag || '').toLowerCase().split('-')[0]
+            return language === 'en' || language in texts ? language : null
+          }
+          let saved = null
+          try {
+            saved = localStorage.getItem('page-locale')
+          } catch {
+          }
+          const page = saved === 'en' || saved in texts ? saved : null
+          const wanted = page || (navigator.languages || [navigator.language]).map(known).find(Boolean) || 'en'
+          if (wanted === 'en') return
+          document.documentElement.lang = wanted
+          for (const element of document.querySelectorAll('[data-text]')) {
+            const text = texts[wanted][element.dataset.text]
+            if (text) element.textContent = text
+          }
+        } catch {
+        }
+      })()
+    </script>
     <script>
       ;(async () => {
         try {

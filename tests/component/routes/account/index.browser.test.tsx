@@ -42,7 +42,7 @@ const ACCOUNT: AccountAnswer = {
   username: 'ada',
   role: 'member',
   hasPassword: true,
-  language: { locale: null, choices: [{ locale: 'en', name: 'English' }] },
+  language: { locale: null, choices: [{ locale: 'en', name: 'English' }], report: null },
   confirmed: false,
   email: { confirmed: null, bounced: false, pending: null },
   twoStep: { since: null, recoveryCodesLeft: 0 },
@@ -121,7 +121,7 @@ describe('the account page', () => {
 
   it('offers the language choice right after Profile, with the saved choice selected, and says when it’s saved', async () => {
     await openAccount('?status=language-saved', {
-      language: { locale: 'en', choices: [{ locale: 'en', name: 'English' }] },
+      language: { locale: 'en', choices: [{ locale: 'en', name: 'English' }], report: null },
     })
     await expect.element(section('Language').getByRole('combobox', { name: 'Language' })).toHaveValue('en')
     await expect.element(page.getByTestId('account-saved')).toHaveTextContent('Language saved.')
@@ -666,6 +666,7 @@ const FULL: Partial<AccountAnswer> = {
       { locale: 'en', name: 'English' },
       { locale: 'en-XA', name: 'Ƥśéúđó' },
     ],
+    report: 'https://github.com/example/folio/issues/new?template=translation.yml',
   },
 }
 

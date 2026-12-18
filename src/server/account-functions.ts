@@ -72,7 +72,7 @@ import { repoFolderState, reposState, repoViewState } from './github-repos/actio
 import { parseView } from './github-repos/input.ts'
 import { highlightsPageState } from './highlights/page.ts'
 import { bookHighlightsState } from './highlights/read.ts'
-import { choosableLocales, rootContextFor } from './i18n/locale.ts'
+import { choosableLocales, reportHref, rootContextFor } from './i18n/locale.ts'
 import { koreaderState } from './koreader/link.ts'
 import { libraryHits } from './library-search/search.ts'
 import { listenQueueState } from './listen-queue/read.ts'
@@ -147,10 +147,14 @@ export const getAccountPage = createServerFn({ method: 'GET' }).handler(async ()
     username: session.username,
     role: session.role,
     hasPassword: Boolean(user?.passwordHash),
-    /** The language the reader chose for Folio's pages, or null for the browser's, and what they may choose. */
+    /**
+     * The language the reader chose for Folio's pages, or null for the browser's, what they may choose, and where to
+     * report a mistake in a translation, if anywhere.
+     */
     language: {
       locale,
       choices: choosableLocales(session.role).map((choice) => ({ locale: choice, name: localeName(choice) })),
+      report: reportHref(getConfig().sourceUrl, getConfig().siteContact),
     },
     /** Whether this session confirmed at the single sign-on provider in the last 5 minutes, for an account with no password. */
     confirmed,

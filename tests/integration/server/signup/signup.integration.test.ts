@@ -1,6 +1,7 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { msg } from '@lingui/core/macro'
 import { afterAll, afterEach, beforeEach, describe, expect, vi } from 'vitest'
 import { sessionCookieName } from '~/server/auth'
 import { getConfig } from '~/server/config'
@@ -23,8 +24,12 @@ import { findSession } from '~/server/sessions'
 import { handleSignup, signupPage, signupWorkSettled } from '~/server/signup/actions'
 import { createAccountFromToken, createInvite, createSignupToken } from '~/server/signup/store'
 import { createUser, findUserByUsername, type User } from '~/server/users'
+import { loadMessages, pageI18n } from '~/shared/i18n/catalogs'
 import { viaProxy } from '../../../support/server/requests'
 import { sessionCookie } from '../../../support/server/users'
+
+await loadMessages('de')
+const german = pageI18n({ locale: 'de' })
 
 const config = getConfig()
 const origin = config.appOrigin
@@ -153,6 +158,15 @@ describe('asking for a link', () => {
     expect(tokenIn(mail?.text ?? '')).toHaveLength(43)
     expect(await events('signup.requested')).toEqual([[null, IP, { outcome: 'sent', existing: 0 }]])
     expect(JSON.stringify(await raw`select detail from audit_events`)).not.toMatch(/ann/i)
+  })
+
+  it('mails the link in the language the browser asks for', async () => {
+    await ask('ann@example.com', { 'accept-language': 'de-DE,de;q=0.9,en;q=0.5' })
+    await signupWorkSettled()
+    const [mail] = mailTo('ann@example.com')
+    expect(mail?.subject).toBe(german._(msg`Finish signing up for Folio`))
+    expect(mail?.subject).not.toBe('Finish signing up for Folio')
+    expect(mail?.text.startsWith(`${german._(msg`Hello,`)}\n\n`)).toBe(true)
   })
 
   it('answers sent for an address with accounts, a bounced one, one over its limit and a honeypot', async () => {
