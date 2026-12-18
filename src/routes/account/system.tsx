@@ -1,12 +1,16 @@
 import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import { createFileRoute, redirect } from '@tanstack/react-router'
-import { AccountPage, DateTime } from '~/client/features/account/ui'
+import type { ReactNode } from 'react'
+import { AccountPage, DateTime, mutedText, Section } from '~/client/features/account/ui'
 import { everyText, healthText, runsText, TASK_TEXT } from '~/client/features/admin/task-text'
+import { byteSize } from '~/client/lib/byte-size'
 import { cn } from '~/client/lib/cn'
 import { getSystemPage } from '~/server/account-functions'
 import { pageI18n } from '~/shared/i18n/catalogs'
+import { formatNumber } from '~/shared/i18n/intl-format'
 import { SITE_NAME } from '~/shared/lib/site'
+import type { LibraryTotals, ReaderTotals, ServerOverview, StorageTotals } from '~/shared/system/overview'
 import type { TaskHealth, TaskStatusView } from '~/shared/system/tasks'
 
 export const Route = createFileRoute('/account/system')({
@@ -47,9 +51,9 @@ function TaskSection({ task }: { task: TaskStatusView }) {
       className="mt-6 rounded-[22px] border border-line bg-surface p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id={titleId} className="font-display text-[20px] font-bold tracking-[-0.02em] text-ink">
+        <h3 id={titleId} className="font-display text-[20px] font-bold tracking-[-0.02em] text-ink">
           {t(text.title)}
-        </h2>
+        </h3>
         <span
           data-testid="system-task-health"
           className={cn(
@@ -90,20 +94,131 @@ function TaskSection({ task }: { task: TaskStatusView }) {
   )
 }
 
+/** A row of a section's list: its term, what it says, and whether it is a part of the row above it. */
+type Row = [term: string, value: ReactNode, part?: boolean]
+
+function Rows({ rows }: { rows: Row[] }) {
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-8 gap-y-2 text-[15px]">
+      {rows.map(([term, value, part]) => (
+        <div key={term} className="contents">
+          <dt className={cn('text-muted', part && 'pl-4')}>{term}</dt>
+          <dd className="text-ink tabular-nums">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+/** What a section of totals says when its group couldn't be counted. */
+function Uncounted() {
+  const { t } = useLingui()
+  return <p className={mutedText}>{t`Couldn’t be counted just now. Folio’s log says why.`}</p>
+}
+
+function ReadersRows({ readers }: { readers: ReaderTotals }) {
+  const { t, i18n } = useLingui()
+  const count = (n: number) => formatNumber(i18n.locale, n)
+  return (
+    <>
+      <Rows
+        rows={[
+          [t`Accounts`, count(readers.accounts)],
+          [t`Admins`, count(readers.admins)],
+          [t`Auditors`, count(readers.auditors)],
+          [t`Disabled`, count(readers.disabled)],
+          [t`New in the last 30 days`, count(readers.newIn30Days)],
+          [t`Active in the last 24 hours`, count(readers.activeIn24Hours)],
+          [t`Active in the last 7 days`, count(readers.activeIn7Days)],
+        ]}
+      />
+      <p className={cn(mutedText, 'mt-4')}>
+        {t`Readers signed in with a browser. Apps that use an access token or an e-reader key aren’t counted.`}
+      </p>
+    </>
+  )
+}
+
+function LibraryRows({ library }: { library: LibraryTotals }) {
+  const { t, i18n } = useLingui()
+  const count = (n: number) => formatNumber(i18n.locale, n)
+  return (
+    <Rows
+      rows={[
+        [t`Books`, count(library.books)],
+        [t`Audiobooks`, count(library.audiobooks)],
+        [t`Articles`, count(library.articles)],
+        [t`Notes`, count(library.notes)],
+      ]}
+    />
+  )
+}
+
+function StorageRows({ storage }: { storage: StorageTotals }) {
+  const { t, i18n } = useLingui()
+  const size = (bytes: number) => byteSize(i18n, bytes)
+  const { parts, audio } = storage
+  return (
+    <Rows
+      rows={[
+        [t`Database`, size(storage.database)],
+        [t`Text of books and articles`, size(parts.text), true],
+        [t`Search index`, size(parts.search), true],
+        [t`Pictures and covers`, size(parts.pictures), true],
+        [t`Notes`, size(parts.notes), true],
+        [t`Activity log`, size(parts.activity), true],
+        [t`Everything else`, size(parts.other), true],
+        ...(audio
+          ? ([
+              [t`Audiobooks`, size(audio.bytes)],
+              [t`Free on the audiobooks’ disk`, audio.free === null ? t`Unknown` : size(audio.free)],
+            ] satisfies Row[])
+          : []),
+      ]}
+    />
+  )
+}
+
+/** The site's totals, above the tasks: each group, or a line saying it couldn't be counted. */
+function Overview({ overview }: { overview: ServerOverview }) {
+  const { t } = useLingui()
+  const { readers, library, storage } = overview
+  return (
+    <>
+      <Section id="system-readers" data-testid="system-readers" title={t`Readers`}>
+        {readers ? <ReadersRows readers={readers} /> : <Uncounted />}
+      </Section>
+      <Section id="system-library" data-testid="system-library" title={t`Library`}>
+        {library ? <LibraryRows library={library} /> : <Uncounted />}
+      </Section>
+      <Section id="system-storage" data-testid="system-storage" title={t`Storage`}>
+        {storage ? <StorageRows storage={storage} /> : <Uncounted />}
+      </Section>
+    </>
+  )
+}
+
 function SystemScreen() {
-  const { tasks } = Route.useLoaderData()
+  const { tasks, overview } = Route.useLoaderData()
   const { t } = useLingui()
   return (
     <AccountPage
       eyebrow={t`Account`}
       title={t`System`}
       titleTestId="system-title"
-      lead={t`What Folio does on its own, and whether it’s working. A task is late when it hasn’t succeeded in three of its intervals.`}
+      lead={t`What this Folio holds, how it’s running, and what it does on its own. Totals are for the whole site.`}
       nav
     >
-      {tasks.map((task) => (
-        <TaskSection key={task.name} task={task} />
-      ))}
+      <Overview overview={overview} />
+      <section aria-labelledby="system-tasks-title" className="mt-10">
+        <h2 id="system-tasks-title" className="font-display text-[22px] font-bold tracking-[-0.02em] text-ink">
+          {t`Scheduled tasks`}
+        </h2>
+        <p className={cn(mutedText, 'mt-2')}>{t`A task is late when it hasn’t succeeded in three of its intervals.`}</p>
+        {tasks.map((task) => (
+          <TaskSection key={task.name} task={task} />
+        ))}
+      </section>
     </AccountPage>
   )
 }

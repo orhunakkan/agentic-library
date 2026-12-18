@@ -1,9 +1,14 @@
-import { afterAll, describe, expect } from 'vitest'
-import { closeDb } from '~/server/db'
+import { afterAll, describe, expect, vi } from 'vitest'
+import { closeDb, getDb } from '~/server/db'
 import type { SessionUser } from '~/server/sessions'
 import { systemPage } from '~/server/tasks/status'
 import type { Role } from '~/server/users'
 import { it, raw } from '../../../support/server/db-test'
+
+vi.mock('~/server/db', async (original) => {
+  const actual = await original<typeof import('~/server/db')>()
+  return { ...actual, getDb: vi.fn(actual.getDb) }
+})
 
 afterAll(async () => {
   await closeDb()
@@ -18,8 +23,19 @@ const session = (role: Role): SessionUser => ({
 })
 
 describe('systemPage', () => {
-  it('is null for a member, who may not see it', async () => {
+  it('is null for a member, who may not see it, before any query runs', async () => {
     expect(await systemPage(session('member'))).toBeNull()
+    expect(getDb).not.toHaveBeenCalled()
+  })
+
+  it('gives an admin and an auditor the site’s totals', async () => {
+    await raw`insert into users (username, password_hash, role) values ('ada', 'x', 'admin'), ('bea', 'x', 'member')`
+    for (const role of ['admin', 'auditor'] as const) {
+      const page = await systemPage(session(role))
+      expect(page?.overview.readers).toMatchObject({ accounts: 2, admins: 1, auditors: 0 })
+      expect(page?.overview.library).toEqual({ books: 0, audiobooks: 0, articles: 0, notes: 0 })
+      expect(page?.overview.storage?.database).toBeGreaterThan(0)
+    }
   })
 
   it('shows an admin and an auditor every task, with its last success, failure and error', async () => {

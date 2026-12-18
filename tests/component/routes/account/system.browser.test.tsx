@@ -2,6 +2,7 @@ import '~/client/styles/app.css'
 import { describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { Route } from '~/routes/account/system'
+import type { ServerOverview, StorageTotals } from '~/shared/system/overview'
 import type { TaskStatusView } from '~/shared/system/tasks'
 import { expectNoAxeViolations } from '../../../support/client/axe'
 import { pageTitle, untranslatedWords, visibleText } from '../../../support/client/i18n'
@@ -15,6 +16,30 @@ const server = vi.hoisted(() => ({ getSystemPage: vi.fn<() => Promise<SystemAnsw
 vi.mock('~/server/account-functions', () => server)
 
 const HOUR = 60 * 60 * 1000
+const MB = 1024 * 1024
+const GB = 1024 * MB
+
+const STORAGE: StorageTotals = {
+  database: 2 * GB,
+  parts: { text: 900 * MB, search: 300 * MB, pictures: 500 * MB, notes: 100 * MB, activity: 50 * MB, other: 198 * MB },
+  audio: { bytes: 12 * GB, free: 80 * GB },
+}
+/** A site with every total counted, audiobooks on. */
+const OVERVIEW: ServerOverview = {
+  readers: {
+    accounts: 1240,
+    admins: 2,
+    auditors: 1,
+    disabled: 3,
+    newIn30Days: 12,
+    activeIn24Hours: 8,
+    activeIn7Days: 40,
+  },
+  library: { books: 5321, audiobooks: 14, articles: 230, notes: 77 },
+  storage: STORAGE,
+}
+const UNCOUNTED: ServerOverview = { readers: null, library: null, storage: null }
+const NO_AUDIOBOOKS: ServerOverview = { ...OVERVIEW, storage: { ...STORAGE, audio: null } }
 
 const SWEEPS: TaskStatusView = {
   name: 'sweeps',
@@ -40,12 +65,88 @@ const WAITING: TaskStatusView = { ...FEEDS, health: 'waiting', lastSucceededAt: 
 
 const AUDITOR: TestRouteContext = { viewer: { username: 'reader', role: 'auditor' } }
 
-function openSystem(tasks: TaskStatusView[], context: TestRouteContext = AUDITOR) {
-  server.getSystemPage.mockResolvedValue({ tasks })
+function openSystem(tasks: TaskStatusView[], context: TestRouteContext = AUDITOR, overview = OVERVIEW) {
+  server.getSystemPage.mockResolvedValue({ tasks, overview })
   return mountRoute(Route, '/account/system', { sourceUrl: null }, { context })
 }
 
 const task = (name: string) => page.getByTestId('system-task').and(page.getByRole('region', { name }))
+
+/** A section's rows, each as its term and what it says. */
+const rows = (testId: string) =>
+  [...document.querySelectorAll(`[data-testid="${testId}"] dt`)].map((term) => [
+    term.textContent,
+    term.nextElementSibling?.textContent,
+  ])
+
+describe('the System page’s totals', () => {
+  it('shows the site’s readers, library and storage above the scheduled tasks', async () => {
+    await openSystem([FEEDS])
+    await expect.element(page.getByRole('region', { name: 'Readers' })).toBeVisible()
+    expect(rows('system-readers')).toEqual([
+      ['Accounts', '1,240'],
+      ['Admins', '2'],
+      ['Auditors', '1'],
+      ['Disabled', '3'],
+      ['New in the last 30 days', '12'],
+      ['Active in the last 24 hours', '8'],
+      ['Active in the last 7 days', '40'],
+    ])
+    expect(rows('system-library')).toEqual([
+      ['Books', '5,321'],
+      ['Audiobooks', '14'],
+      ['Articles', '230'],
+      ['Notes', '77'],
+    ])
+    expect(rows('system-storage')).toEqual([
+      ['Database', '2 GB'],
+      ['Text of books and articles', '900 MB'],
+      ['Search index', '300 MB'],
+      ['Pictures and covers', '500 MB'],
+      ['Notes', '100 MB'],
+      ['Activity log', '50 MB'],
+      ['Everything else', '198 MB'],
+      ['Audiobooks', '12 GB'],
+      ['Free on the audiobooks’ disk', '80 GB'],
+    ])
+    const headings = page
+      .getByRole('heading', { level: 2 })
+      .elements()
+      .map((heading) => heading.textContent)
+    expect(headings).toEqual(['Readers', 'Library', 'Storage', 'Scheduled tasks'])
+    await expect.element(page.getByRole('heading', { level: 3, name: 'Feeds' })).toBeVisible()
+    await expectNoAxeViolations()
+  })
+
+  it('leaves the audiobooks out of storage when they are off', async () => {
+    await openSystem([FEEDS], AUDITOR, NO_AUDIOBOOKS)
+    await expect.element(page.getByTestId('system-storage')).toBeVisible()
+    expect(rows('system-storage').map(([term]) => term)).not.toContain('Audiobooks')
+    expect(rows('system-storage').map(([term]) => term)).not.toContain('Free on the audiobooks’ disk')
+  })
+
+  it('says the free space is unknown when the audiobooks’ disk couldn’t be read', async () => {
+    await openSystem([FEEDS], AUDITOR, {
+      ...OVERVIEW,
+      storage: { ...STORAGE, audio: { bytes: 0, free: null } },
+    })
+    await expect.element(page.getByTestId('system-storage')).toBeVisible()
+    expect(rows('system-storage').slice(-2)).toEqual([
+      ['Audiobooks', '0 KB'],
+      ['Free on the audiobooks’ disk', 'Unknown'],
+    ])
+  })
+
+  it('says a group couldn’t be counted, and still shows the others and the tasks', async () => {
+    await openSystem([FEEDS], AUDITOR, { ...OVERVIEW, library: null })
+    await expect
+      .element(page.getByTestId('system-library'))
+      .toHaveTextContent('LibraryCouldn’t be counted just now. Folio’s log says why.')
+    expect(rows('system-readers')).toHaveLength(7)
+    await expect.element(task('Feeds')).toBeVisible()
+    await expectNoAxeViolations()
+  })
+})
 
 describe('the System page', () => {
   it('shows a failing task’s error and flags it as late, beside a task that runs', async () => {
@@ -88,11 +189,15 @@ describe('the System page', () => {
   })
 })
 
-/** Every state a task can be in, with one run and with many. */
-const SYSTEM_STATES: [string, TaskStatusView[]][] = [
-  ['late, with an error, beside one running', [SWEEPS, FEEDS]],
-  ['failing, after one run', [{ ...SWEEPS, health: 'failing', lastSucceededAt: null, runs: 1, failures: 1 }]],
-  ['not run yet', [{ ...FEEDS, health: 'waiting', lastSucceededAt: null, runs: 0 }]],
+/** Every state a task can be in, with one run and with many, and the totals counted, not counted and without audio. */
+const SYSTEM_STATES: [string, TaskStatusView[], ServerOverview][] = [
+  ['late, with an error, beside one running', [SWEEPS, FEEDS], OVERVIEW],
+  [
+    'failing, after one run',
+    [{ ...SWEEPS, health: 'failing', lastSucceededAt: null, runs: 1, failures: 1 }],
+    NO_AUDIOBOOKS,
+  ],
+  ['not run yet, nothing counted', [{ ...FEEDS, health: 'waiting', lastSucceededAt: null, runs: 0 }], UNCOUNTED],
 ]
 
 /**
@@ -106,14 +211,14 @@ function systemText(): string[] {
 }
 
 describe('the System page’s text', () => {
-  it.each(SYSTEM_STATES)('reads in English as it did before translation: %s', async (_state, tasks) => {
-    const router = await openSystem(tasks)
+  it.each(SYSTEM_STATES)('reads in English as it did before translation: %s', async (_state, tasks, overview) => {
+    const router = await openSystem(tasks, AUDITOR, overview)
     await expect.element(page.getByTestId('system-title')).toBeVisible()
     expect({ title: pageTitle(router), text: systemText() }).toMatchSnapshot()
   })
 
-  it.each(SYSTEM_STATES)('leaves no English in the pseudo-locale: %s', async (_state, tasks) => {
-    const router = await openSystem(tasks, { ...AUDITOR, locale: 'en-XA' })
+  it.each(SYSTEM_STATES)('leaves no English in the pseudo-locale: %s', async (_state, tasks, overview) => {
+    const router = await openSystem(tasks, { ...AUDITOR, locale: 'en-XA' }, overview)
     await expect.element(page.getByTestId('system-title')).toBeVisible()
     timesAsIso()
     /** A task's last error is what the task threw, kept as it was, in English or not. */

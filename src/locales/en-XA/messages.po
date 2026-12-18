@@ -1366,6 +1366,10 @@ msgstr ""
 msgid "A tag such as en or pt-BR. {note}"
 msgstr ""
 
+#: src/routes/account/system.tsx
+msgid "A task is late when it hasn’t succeeded in three of its intervals."
+msgstr ""
+
 #: src/client/features/notes/ExportNote.tsx
 msgid "A word found is marked near where it’s written, not exactly on it."
 msgstr ""
@@ -1451,6 +1455,10 @@ msgctxt "activity event"
 msgid "account.exported"
 msgstr ""
 
+#: src/routes/account/system.tsx
+msgid "Accounts"
+msgstr ""
+
 #: src/client/features/account/sign-in-text.ts
 msgid "Accounts are by invitation: the site’s owner sends you a link to create one."
 msgstr ""
@@ -1483,9 +1491,21 @@ msgstr ""
 msgid "Active"
 msgstr ""
 
+#: src/routes/account/system.tsx
+msgid "Active in the last 24 hours"
+msgstr ""
+
+#: src/routes/account/system.tsx
+msgid "Active in the last 7 days"
+msgstr ""
+
 #: src/client/features/account/ui.tsx
 #: src/routes/account/activity.tsx
 msgid "Activity"
+msgstr ""
+
+#: src/routes/account/system.tsx
+msgid "Activity log"
 msgstr ""
 
 #: src/client/features/admin/activity-names.ts
@@ -1671,6 +1691,10 @@ msgstr ""
 
 #: src/client/features/admin/role-names.ts
 msgid "Admin"
+msgstr ""
+
+#: src/routes/account/system.tsx
+msgid "Admins"
 msgstr ""
 
 #: src/client/features/account/TwoStepSection.tsx
@@ -1998,6 +2022,7 @@ msgstr ""
 #: src/client/features/organise/organise-text.ts
 #: src/client/features/shelves/smart-form.ts
 #: src/routes/account/articles/index.tsx
+#: src/routes/account/system.tsx
 msgid "Articles"
 msgstr ""
 
@@ -2223,6 +2248,7 @@ msgstr ""
 
 #: src/client/features/account/storage-text.ts
 #: src/client/features/library/library-view.ts
+#: src/routes/account/system.tsx
 msgid "Audiobooks"
 msgstr ""
 
@@ -2236,6 +2262,10 @@ msgstr ""
 
 #: src/client/features/admin/role-names.ts
 msgid "Auditor"
+msgstr ""
+
+#: src/routes/account/system.tsx
+msgid "Auditors"
 msgstr ""
 
 #: src/client/features/audiobook-import/AudiobookImporter.tsx
@@ -2509,6 +2539,7 @@ msgstr ""
 #: src/client/features/library/library-view.ts
 #: src/client/features/organise/organise-text.ts
 #: src/client/features/shelves/smart-form.ts
+#: src/routes/account/system.tsx
 msgid "Books"
 msgstr ""
 
@@ -3303,6 +3334,10 @@ msgstr ""
 msgid "Corrections"
 msgstr ""
 
+#: src/routes/account/system.tsx
+msgid "Couldn’t be counted just now. Folio’s log says why."
+msgstr ""
+
 #: src/client/features/bookmarks/bookmark-list.ts
 msgid "Couldn’t bookmark that page."
 msgstr ""
@@ -3703,6 +3738,10 @@ msgstr ""
 msgid "Dark theme"
 msgstr ""
 
+#: src/routes/account/system.tsx
+msgid "Database"
+msgstr ""
+
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "Day"
 msgstr ""
@@ -4033,6 +4072,7 @@ msgid "Disable {username}?"
 msgstr ""
 
 #: src/client/features/admin/UsersList.tsx
+#: src/routes/account/system.tsx
 msgid "Disabled"
 msgstr ""
 
@@ -4658,6 +4698,10 @@ msgstr ""
 
 #: src/routes/account/users/index.tsx
 msgid "Everyone who can sign in to Folio. You can look at every account here, but not change one."
+msgstr ""
+
+#: src/routes/account/system.tsx
+msgid "Everything else"
 msgstr ""
 
 #: src/client/features/notes/PageMenu.tsx
@@ -5428,6 +5472,10 @@ msgstr ""
 
 #: src/routes/credits.tsx
 msgid "Free books"
+msgstr ""
+
+#: src/routes/account/system.tsx
+msgid "Free on the audiobooks’ disk"
 msgstr ""
 
 #: src/client/features/gutenberg/FreeBooks.tsx
@@ -6386,6 +6434,7 @@ msgid "Liability"
 msgstr ""
 
 #: src/client/components/AppSidebar.tsx
+#: src/routes/account/system.tsx
 #: src/routes/library/$series/$book.tsx
 #: src/routes/library/$series/index.tsx
 #: src/routes/library/index.tsx
@@ -7090,6 +7139,10 @@ msgstr ""
 msgid "New entry"
 msgstr ""
 
+#: src/routes/account/system.tsx
+msgid "New in the last 30 days"
+msgstr ""
+
 #: src/client/features/notes/NoteEditor.tsx
 #: src/client/features/notes/NotesPage.tsx
 #: src/client/features/notes/OpenStrip.tsx
@@ -7587,6 +7640,7 @@ msgstr ""
 #: src/client/features/notes/NoteEditor.tsx
 #: src/client/features/notes/NotesPage.tsx
 #: src/routes/account/notes/index.tsx
+#: src/routes/account/system.tsx
 msgid "Notes"
 msgstr ""
 
@@ -8409,6 +8463,10 @@ msgstr ""
 msgid "Pictures"
 msgstr ""
 
+#: src/routes/account/system.tsx
+msgid "Pictures and covers"
+msgstr ""
+
 #: src/client/features/github-repos/repo-messages.ts
 msgid "Pictures show when you’re back online"
 msgstr ""
@@ -8826,6 +8884,14 @@ msgstr ""
 
 #: src/routes/account/books/index.tsx
 msgid "Read<0> {title}</0>"
+msgstr ""
+
+#: src/routes/account/system.tsx
+msgid "Readers"
+msgstr ""
+
+#: src/routes/account/system.tsx
+msgid "Readers signed in with a browser. Apps that use an access token or an e-reader key aren’t counted."
 msgstr ""
 
 #: src/routes/copyright.tsx
@@ -9706,6 +9772,10 @@ msgstr ""
 msgid "Scan this with an authenticator app on your phone, then type the six-digit code it shows."
 msgstr ""
 
+#: src/routes/account/system.tsx
+msgid "Scheduled tasks"
+msgstr ""
+
 #. Reading mode: the pages in one scrolling column
 #: src/client/features/reader/prefs.ts
 msgid "Scroll"
@@ -9741,6 +9811,7 @@ msgid "Search in book"
 msgstr ""
 
 #: src/client/features/admin/task-text.ts
+#: src/routes/account/system.tsx
 msgid "Search index"
 msgstr ""
 
@@ -10663,6 +10734,7 @@ msgid "Stopping after this book…"
 msgstr ""
 
 #: src/client/features/account/StorageSection.tsx
+#: src/routes/account/system.tsx
 msgid "Storage"
 msgstr ""
 
@@ -10843,6 +10915,10 @@ msgstr ""
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Text direction"
+msgstr ""
+
+#: src/routes/account/system.tsx
+msgid "Text of books and articles"
 msgstr ""
 
 #: src/client/features/notes/PageSlot.tsx
@@ -12639,6 +12715,10 @@ msgstr ""
 msgid "Unfollowed. Its posts are gone from your Feed."
 msgstr ""
 
+#: src/routes/account/system.tsx
+msgid "Unknown"
+msgstr ""
+
 #: src/routes/account/index.tsx
 msgid "Unknown device"
 msgstr ""
@@ -13102,10 +13182,6 @@ msgstr ""
 msgid "What Folio does"
 msgstr ""
 
-#: src/routes/account/system.tsx
-msgid "What Folio does on its own, and whether it’s working. A task is late when it hasn’t succeeded in three of its intervals."
-msgstr ""
-
 #: src/routes/privacy.tsx
 msgid "What Folio keeps about you, why, and for how long."
 msgstr ""
@@ -13144,6 +13220,10 @@ msgstr ""
 
 #: src/client/features/offline/DeviceDownloads.tsx
 msgid "What this browser keeps for reading and listening offline. Removing a download here frees its space; the book, repository or audiobook stays in your account."
+msgstr ""
+
+#: src/routes/account/system.tsx
+msgid "What this Folio holds, how it’s running, and what it does on its own. Totals are for the whole site."
 msgstr ""
 
 #: src/client/features/book-details/LookupPanel.tsx
