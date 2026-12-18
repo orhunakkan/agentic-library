@@ -1033,22 +1033,41 @@ function reasonText(
   locale: string,
   size: (bytes: number) => string,
 ): MessageDescriptor {
+  /** Each reason is a plural on the count, so a language can choose its noun's and verb's forms. */
   const count = countText(n, locale)
   switch (reason) {
     case 'remote':
-      return msg`${count} from the web (Folio doesn’t fetch them)`
+      return msg`${plural(n, {
+        one: `${count} from the web (Folio doesn’t fetch them)`,
+        other: `${count} from the web (Folio doesn’t fetch them)`,
+      })}`
     case 'large':
-      return msg`${count} too large, even shrunk`
+      return msg`${plural(n, {
+        one: `${count} too large, even shrunk`,
+        other: `${count} too large, even shrunk`,
+      })}`
     case 'unreadable':
-      return msg`${count} couldn’t be read`
+      return msg`${plural(n, {
+        one: `${count} couldn’t be read`,
+        other: `${count} couldn’t be read`,
+      })}`
     case 'missing':
-      return msg`${count} not in the file`
+      return msg`${plural(n, {
+        one: `${count} not in the file`,
+        other: `${count} not in the file`,
+      })}`
     case 'book':
-      return msg`${count} past this book’s limit of ${maxPictures} pictures or 30 MB`
+      return msg`${plural(n, {
+        one: `${count} past this book’s limit of ${maxPictures} pictures or 30 MB`,
+        other: `${count} past this book’s limit of ${maxPictures} pictures or 30 MB`,
+      })}`
     case 'room': {
       const left = size(imageBytesLeft)
       const room = size(userPictureBytes)
-      return msg`${count} past the room left in your library (${left} of ${room})`
+      return msg`${plural(n, {
+        one: `${count} past the room left in your library (${left} of ${room})`,
+        other: `${count} past the room left in your library (${left} of ${room})`,
+      })}`
     }
   }
 }

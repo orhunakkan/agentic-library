@@ -70,12 +70,12 @@ msgstr "{0, plural, one {# Buch beendet} other {# Bücher beendet}}"
 #. placeholder {0}: book.cards
 #: src/client/features/flashcards/dates.ts
 msgid "{0, plural, one {# card · {due} due} other {# cards · {due} due}}"
-msgstr ""
+msgstr "{0, plural, one {# Karte · {due} fällig} other {# Karten · {due} fällig}}"
 
 #. placeholder {0}: book.cards
 #: src/client/features/flashcards/dates.ts
 msgid "{0, plural, one {# card · next due {day}} other {# cards · next due {day}}}"
-msgstr ""
+msgstr "{0, plural, one {# Karte · nächste fällig am {day}} other {# Karten · nächste fällig am {day}}}"
 
 #. placeholder {0}: review.daysRead
 #: src/client/features/reading-stats/year-text.ts
@@ -194,7 +194,7 @@ msgstr "{accountLimit, plural, one {Du hast das Maximum von # Lesezeichen erreic
 
 #: src/client/features/highlights/highlight-list.ts
 msgid "{accountLimit, plural, one {You’ve reached # highlight.} other {You’ve reached # highlights.}}"
-msgstr ""
+msgstr "{accountLimit, plural, one {Du hast die Grenze von # Markierung erreicht.} other {Du hast die Grenze von # Markierungen erreicht.}}"
 
 #: src/client/features/daily-review/DailyReviewPage.tsx
 msgid "{at} of {total}"
@@ -226,7 +226,7 @@ msgstr "{bookLimit, plural, one {Du hast das Maximum von # Lesezeichen in diesem
 
 #: src/client/features/highlights/highlight-list.ts
 msgid "{bookLimit, plural, one {You’ve reached # highlight in this book.} other {You’ve reached # highlights in this book.}}"
-msgstr ""
+msgstr "{bookLimit, plural, one {Du hast die Grenze von # Markierung in diesem Buch erreicht.} other {Du hast die Grenze von # Markierungen in diesem Buch erreicht.}}"
 
 #: src/client/features/reading-stats/year-text.ts
 msgid "{books, plural, one {# book {again}} other {# books {again}}}"
@@ -251,7 +251,7 @@ msgstr "{browser} auf {os}"
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "{bytes, plural, one {# byte} other {# bytes}}"
-msgstr ""
+msgstr "{bytes, plural, one {# Byte} other {# Bytes}}"
 
 #: src/client/features/ask/study.ts
 msgid "{cards, plural, one {# flashcard from this chapter so far and the one before} other {# flashcards from this chapter so far and the one before}}"
@@ -263,7 +263,7 @@ msgstr "{cards, plural, one {# Karteikarte aus diesem Kapitel bis hier} other {#
 
 #: src/client/features/home/previews-shelf.tsx
 msgid "{chapters, plural, one {# chapter found · ready to review} other {# chapters found · ready to review}}"
-msgstr ""
+msgstr "{chapters, plural, one {# Kapitel gefunden · bereit zur Prüfung} other {# Kapitel gefunden · bereit zur Prüfung}}"
 
 #: src/client/features/library/book-page-text.ts
 msgid "{chapterTitle} · p. {page}"
@@ -455,7 +455,7 @@ msgstr "{count, plural, one {Datei} other {Dateien}}"
 
 #: src/client/features/highlights/HighlightFilters.tsx
 msgid "{count, plural, one {highlight} other {highlights}}"
-msgstr ""
+msgstr "{count, plural, one {Markierung} other {Markierungen}}"
 
 #: src/client/features/admin/task-text.ts
 msgid "{count, plural, one {No success in a minute} other {No success in {span} minutes}}"
@@ -487,7 +487,7 @@ msgstr "{count, plural, one {Diese Adresse gehört bereits zum Folio-Konto {acco
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "{count, plural, one {This file shows # picture from other sites. Showing them lets those sites see your visit.} other {This file shows # pictures from other sites. Showing them lets those sites see your visit.}}"
-msgstr ""
+msgstr "{count, plural, one {Diese Datei zeigt # Bild von anderen Websites. Wenn du es anzeigst, sehen diese Websites deinen Besuch.} other {Diese Datei zeigt # Bilder von anderen Websites. Wenn du sie anzeigst, sehen diese Websites deinen Besuch.}}"
 
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "{count} ahead"
@@ -497,37 +497,13 @@ msgstr "{count} voraus"
 msgid "{count} behind"
 msgstr "{count} im Rückstand"
 
-#: src/client/features/import/BookImporter.tsx
-msgid "{count} couldn’t be read"
-msgstr ""
-
-#: src/client/features/import/BookImporter.tsx
-msgid "{count} from the web (Folio doesn’t fetch them)"
-msgstr ""
-
-#: src/client/features/import/BookImporter.tsx
-msgid "{count} not in the file"
-msgstr ""
-
 #: src/client/features/github-repos/repo-messages.ts
 msgid "{count} of {most} repositories"
-msgstr ""
+msgstr "{count} von {most} Repositorys"
 
 #: src/client/features/ratings/rating-text.ts
 msgid "{count} out of 5"
 msgstr "{count} von 5"
-
-#: src/client/features/import/BookImporter.tsx
-msgid "{count} past the room left in your library ({left} of {room})"
-msgstr ""
-
-#: src/client/features/import/BookImporter.tsx
-msgid "{count} past this book’s limit of {maxPictures} pictures or 30 MB"
-msgstr ""
-
-#: src/client/features/import/BookImporter.tsx
-msgid "{count} too large, even shrunk"
-msgstr ""
 
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "{current, plural, one {{days}-day streak} other {{days}-day streak}}"
@@ -551,7 +527,7 @@ msgstr "{day} · {turns, plural, one {# Nachricht} other {# Nachrichten}}"
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "{days, plural, one {# day ago} other {# days ago}}"
-msgstr ""
+msgstr "{days, plural, one {vor # Tag} other {vor # Tagen}}"
 
 #: src/client/features/reading-stats/year-text.ts
 #: src/shared/reading-stats/year-copy.ts
@@ -593,7 +569,7 @@ msgstr "{family} hat das nicht übersetzt."
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "{files, plural, one {# file} other {# files}}"
-msgstr ""
+msgstr "{files, plural, one {# Datei} other {# Dateien}}"
 
 #: src/client/features/import/pdf-reading.ts
 msgid "{font}, {size}pt"
@@ -601,11 +577,11 @@ msgstr "{font}, {size} pt"
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "{gigabytes, plural, other {# GB}}"
-msgstr ""
+msgstr "{gigabytes, plural, one {# GB} other {# GB}}"
 
 #: src/client/features/gutenberg/FreeBooks.tsx
 msgid "{handed} is open for review under Import a book."
-msgstr ""
+msgstr "{handed} ist unter Buch importieren zur Prüfung geöffnet."
 
 #: src/client/features/library/bulk-notice.ts
 msgid "{hidden, plural, one {Removed {hiddenBooks} book.} other {Removed {hiddenBooks} books.}}"
@@ -618,7 +594,7 @@ msgstr "{highlights, plural, one {# Markierung} other {# Markierungen}}"
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "{hours, plural, one {# hour ago} other {# hours ago}}"
-msgstr ""
+msgstr "{hours, plural, one {vor # Stunde} other {vor # Stunden}}"
 
 #: src/client/features/reading-stats/stats-copy.ts
 #: src/client/features/reading-stats/year-text.ts
@@ -679,7 +655,7 @@ msgstr "{kept} von {most}"
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "{kilobytes, plural, other {# KB}}"
-msgstr ""
+msgstr "{kilobytes, plural, one {# KB} other {# KB}}"
 
 #: src/client/features/book-details/book-facts.ts
 msgid "{kilobytes} KB"
@@ -731,7 +707,7 @@ msgstr "{line} · gespeichert <0/>"
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "{lines, plural, one {# line} other {# lines}}"
-msgstr ""
+msgstr "{lines, plural, one {# Zeile} other {# Zeilen}}"
 
 #: src/client/features/vocabulary/VocabularyPage.tsx
 msgid "{made, plural, one {Made # flashcard first.} other {Made # flashcards first.}}"
@@ -747,15 +723,15 @@ msgstr "{MAX_FIGURES, plural, one {Nur die erste Abbildung wird gezeigt.} other 
 
 #: src/client/features/github-repos/repo-highlight-list.ts
 msgid "{MAX_REPO_HIGHLIGHTS_PER_REPO, plural, one {You’ve reached # highlight in this repository.} other {You’ve reached # highlights in this repository.}}"
-msgstr ""
+msgstr "{MAX_REPO_HIGHLIGHTS_PER_REPO, plural, one {Du hast die Grenze von # Markierung in diesem Repository erreicht.} other {Du hast die Grenze von # Markierungen in diesem Repository erreicht.}}"
 
 #: src/client/features/github-repos/repo-highlight-list.ts
 msgid "{MAX_REPO_HIGHLIGHTS_PER_USER, plural, one {You’ve reached # highlight in repositories.} other {You’ve reached # highlights in repositories.}}"
-msgstr ""
+msgstr "{MAX_REPO_HIGHLIGHTS_PER_USER, plural, one {Du hast die Grenze von # Markierung in Repositorys erreicht.} other {Du hast die Grenze von # Markierungen in Repositorys erreicht.}}"
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "{MAX_REPOS, plural, one {You have # repository, the most an account can keep. Remove it to add another.} other {You have # repositories, the most an account can keep. Remove one to add another.}}"
-msgstr ""
+msgstr "{MAX_REPOS, plural, one {Du hast # Repository, mehr kann ein Konto nicht haben. Entferne es, um ein anderes hinzuzufügen.} other {Du hast # Repositorys, mehr kann ein Konto nicht haben. Entferne eins, um ein weiteres hinzuzufügen.}}"
 
 #: src/routes/account/activity.tsx
 msgid "{max, plural, one {(the newest # at most)} other {(the newest # at most)}}"
@@ -795,11 +771,11 @@ msgstr "{max, plural, one {Du hast # Prompt, das Maximum für ein Konto. Lösche
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "{maxFiles, plural, one {# file} other {# files}}"
-msgstr ""
+msgstr "{maxFiles, plural, one {# Datei} other {# Dateien}}"
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "{megabytes, plural, other {# MB}}"
-msgstr ""
+msgstr "{megabytes, plural, one {# MB} other {# MB}}"
 
 #: src/client/features/book-details/book-facts.ts
 msgid "{megabytes} MB"
@@ -815,7 +791,7 @@ msgstr "{minutes, plural, one {{date}: # Minute, Ziel nicht erreicht} other {{da
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "{minutes, plural, one {# minute ago} other {# minutes ago}}"
-msgstr ""
+msgstr "{minutes, plural, one {vor # Minute} other {vor # Minuten}}"
 
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "{minutes, plural, one {# minute today · goal met} other {# minutes today · goal met}}"
@@ -857,6 +833,30 @@ msgstr "{model} unter <0>{baseUrl}</0> · {contextTokens, plural, one {# Token} 
 #: src/client/features/organise/organise-text.ts
 msgid "{mostWaiting} suggestions are waiting for you, the most there can be. Look through some of them first."
 msgstr "{mostWaiting} Vorschläge warten auf dich, mehr geht nicht. Sieh dir zuerst einige davon an."
+
+#: src/client/features/import/BookImporter.tsx
+msgid "{n, plural, one {{count} couldn’t be read} other {{count} couldn’t be read}}"
+msgstr "{n, plural, one {{count} nicht lesbar} other {{count} nicht lesbar}}"
+
+#: src/client/features/import/BookImporter.tsx
+msgid "{n, plural, one {{count} from the web (Folio doesn’t fetch them)} other {{count} from the web (Folio doesn’t fetch them)}}"
+msgstr "{n, plural, one {{count} aus dem Web (Folio lädt es nicht)} other {{count} aus dem Web (Folio lädt sie nicht)}}"
+
+#: src/client/features/import/BookImporter.tsx
+msgid "{n, plural, one {{count} not in the file} other {{count} not in the file}}"
+msgstr "{n, plural, one {{count} nicht in der Datei} other {{count} nicht in der Datei}}"
+
+#: src/client/features/import/BookImporter.tsx
+msgid "{n, plural, one {{count} past the room left in your library ({left} of {room})} other {{count} past the room left in your library ({left} of {room})}}"
+msgstr "{n, plural, one {{count} über dem freien Platz in deiner Bibliothek ({left} von {room})} other {{count} über dem freien Platz in deiner Bibliothek ({left} von {room})}}"
+
+#: src/client/features/import/BookImporter.tsx
+msgid "{n, plural, one {{count} past this book’s limit of {maxPictures} pictures or 30 MB} other {{count} past this book’s limit of {maxPictures} pictures or 30 MB}}"
+msgstr "{n, plural, one {{count} über dem Limit dieses Buchs von {maxPictures} Bildern oder 30 MB} other {{count} über dem Limit dieses Buchs von {maxPictures} Bildern oder 30 MB}}"
+
+#: src/client/features/import/BookImporter.tsx
+msgid "{n, plural, one {{count} too large, even shrunk} other {{count} too large, even shrunk}}"
+msgstr "{n, plural, one {{count} zu groß, auch verkleinert} other {{count} zu groß, auch verkleinert}}"
 
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "{n, plural, one {# book} other {# books}}"
@@ -905,11 +905,11 @@ msgstr "{percent}% des Kapitels"
 
 #: src/client/features/import/BookImporter.tsx
 msgid "{pictures, plural, one {# picture} other {# pictures}}"
-msgstr ""
+msgstr "{pictures, plural, one {# Bild} other {# Bilder}}"
 
 #: src/client/features/import/BookImporter.tsx
 msgid "{pictures, plural, one {# picture} other {# pictures}} · {left} left out"
-msgstr ""
+msgstr "{pictures, plural, one {# Bild} other {# Bilder}} · {left} ausgelassen"
 
 #: src/client/features/import/pdf-reading.ts
 msgid "{pictures, plural, one {# picture} other {# pictures}} cropped from the pages"
@@ -917,7 +917,7 @@ msgstr "{pictures, plural, one {# Bild} other {# Bilder}} aus den Seiten ausgesc
 
 #: src/client/features/home/ReaderPreview.tsx
 msgid "{place} · Device voice"
-msgstr ""
+msgstr "{place} · Gerätestimme"
 
 #: src/client/features/player/PlayerDock.tsx
 msgid "{position} of {duration}"
@@ -1101,11 +1101,11 @@ msgstr "{total, plural, one {Damit werden die Markierung und ihre Notizen gelös
 
 #: src/client/features/highlights/NoteEditor.tsx
 msgid "{typed} / {limit}"
-msgstr ""
+msgstr "{typed} / {limit}"
 
 #: src/client/features/import/BookImporter.tsx
 msgid "{typed} of {most}"
-msgstr ""
+msgstr "{typed} von {most}"
 
 #: src/client/features/ask-prompts/prompt-messages.ts
 msgid "{used} of {max}"
@@ -1169,7 +1169,7 @@ msgstr "{waiting, plural, one {# Markierung wartet darauf, gesendet zu werden.} 
 
 #: src/client/features/import/BookImporter.tsx
 msgid "{words, plural, one {# word} other {# words}}"
-msgstr ""
+msgstr "{words, plural, one {# Wort} other {# Wörter}}"
 
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "{wordsPerMinute, plural, one {# word a minute} other {# words a minute}}"
@@ -1186,7 +1186,7 @@ msgstr "{written} von {max}"
 #: src/client/features/flashcards/FlashcardsPage.tsx
 #: src/client/features/vocabulary/VocabularyPage.tsx
 msgid "← All books"
-msgstr ""
+msgstr "← Alle Bücher"
 
 #: src/client/features/account/StorageSection.tsx
 msgid "<0>{label}:</0> {text}"
@@ -1285,7 +1285,7 @@ msgstr "Ein Buch kann höchstens {maxChapters} Kapitel haben. Führe zuerst eini
 
 #: src/client/features/flashcards/flashcard-problems.ts
 msgid "A card with that front already exists in this book."
-msgstr ""
+msgstr "In diesem Buch gibt es schon eine Karte mit dieser Vorderseite."
 
 #: src/client/features/xray/xray-view.ts
 msgid "A chapter didn’t come back as a list. Try again."
@@ -1321,7 +1321,7 @@ msgstr "Ein Download umfasst höchstens {downloads} Bücher. Wähle weniger aus 
 
 #: src/client/features/feeds/FollowFeedForm.tsx
 msgid "A feed’s address, or a site’s that links to one."
-msgstr ""
+msgstr "Die Adresse eines Feeds oder einer Website, die auf einen verlinkt."
 
 #: src/client/features/daily-review/DailyReviewPage.tsx
 msgid "A few of your highlights each day, from across your books."
@@ -1381,7 +1381,7 @@ msgstr "Ein ruhiger Ort zum Lesen und Hören."
 
 #: src/client/features/home/Hero.tsx
 msgid "A reading app with AI that won’t spoil the ending"
-msgstr ""
+msgstr "Eine Lese-App mit KI, die dir das Ende nicht verrät"
 
 #: src/routes/copyright.tsx
 msgid "a statement that the notice is accurate, and that you own the right or may act for its owner;"
@@ -1414,12 +1414,12 @@ msgstr "Ein gefundenes Wort wird nahe der Stelle hervorgehoben, an der es geschr
 #: src/client/features/reader/Reader.tsx
 #: src/client/features/reader/SettingsPopover.tsx
 msgid "Aa"
-msgstr ""
+msgstr "Aa"
 
 #: src/client/features/home/previews.tsx
 #: src/client/features/read-aloud/messages.ts
 msgid "About {minutes} min left in this chapter"
-msgstr ""
+msgstr "Noch etwa {minutes} Min. in diesem Kapitel"
 
 #: src/client/components/SiteFooter.tsx
 msgid "About Folio"
@@ -1550,7 +1550,7 @@ msgstr "activity.exported"
 #: src/client/features/read-aloud/PronunciationPage.tsx
 #: src/client/features/shelves/AddToShelf.tsx
 msgid "Add"
-msgstr ""
+msgstr "Hinzufügen"
 
 #: src/client/features/lookup/LookupCard.tsx
 msgid "Add a key"
@@ -1591,7 +1591,7 @@ msgstr "Füge einen API-Schlüssel für dein Modell oder deinen eigenen Endpunkt
 
 #: src/client/features/home/Features.tsx
 msgid "Add an audiobook as one M4B file or the MP3 files of one book; its audio is uploaded to your account. Save web articles to read later, with highlights, Ask and read aloud."
-msgstr ""
+msgstr "Füge ein Hörbuch als eine M4B-Datei oder als die MP3-Dateien eines Buchs hinzu; sein Audio wird in dein Konto hochgeladen. Speichere Webartikel für später, mit Markierungen, Fragen und Vorlesen."
 
 #: src/routes/account/index.tsx
 msgid "Add an email address so you can reset your password if you forget it. Folio uses it for nothing else, and only once you’ve confirmed it."
@@ -1620,7 +1620,7 @@ msgstr "Eintrag hinzufügen"
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Add Folio to your home screen or desktop. On Android, the installed app is in the share menu, for links and book files."
-msgstr ""
+msgstr "Füge Folio zu deinem Startbildschirm oder Desktop hinzu. Unter Android erscheint die installierte App im Teilen-Menü, für Links und Buchdateien."
 
 #: src/client/features/reader/SettingsPopover.tsx
 msgid "Add italic"
@@ -1631,7 +1631,7 @@ msgstr "Kursiv hinzufügen"
 #: src/client/features/highlights/HighlightsTab.tsx
 #: src/client/features/player/ListeningBookmarks.tsx
 msgid "Add note"
-msgstr ""
+msgstr "Notiz hinzufügen"
 
 #: src/client/features/player/ListeningBookmarks.tsx
 msgid "Add note, {label}"
@@ -1643,7 +1643,7 @@ msgstr "Seite hinzufügen"
 
 #: src/client/features/highlights/HighlightPopover.tsx
 msgid "Add tags"
-msgstr ""
+msgstr "Tags hinzufügen"
 
 #: src/client/features/organise/OrganisePage.tsx
 msgid "Add the tag {name}"
@@ -1736,7 +1736,7 @@ msgstr "Nach deinem Passwort fragt Folio zusätzlich nach einem sechsstelligen C
 
 #: src/client/features/flashcards/ReviewSession.tsx
 msgid "Again"
-msgstr ""
+msgstr "Nochmal"
 
 #: src/client/features/notes/NoteAi.tsx
 msgid "AI needs your own key or endpoint. <0>Add a key or endpoint</0>"
@@ -1770,7 +1770,7 @@ msgstr "ai_model.changed"
 #: src/client/features/highlights/HighlightFilters.tsx
 #: src/client/features/library/library-view.ts
 msgid "All"
-msgstr ""
+msgstr "Alle"
 
 #: src/client/components/AppSidebar.tsx
 #: src/client/features/book-journal/JournalPage.tsx
@@ -1780,12 +1780,12 @@ msgstr "Alle Bücher"
 
 #: src/client/features/flashcards/FlashcardsPage.tsx
 msgid "All cards ({count})"
-msgstr ""
+msgstr "Alle Karten ({count})"
 
 #: src/client/features/highlights/HighlightsTab.tsx
 #: src/client/features/home/previews-shelf.tsx
 msgid "All highlights"
-msgstr ""
+msgstr "Alle Markierungen"
 
 #: src/client/features/reading-stats/YearReviewPage.tsx
 msgid "All reading stats"
@@ -1793,7 +1793,7 @@ msgstr "Gesamte Lesestatistik"
 
 #: src/client/features/highlights/HighlightFilters.tsx
 msgid "All tags"
-msgstr ""
+msgstr "Alle Tags"
 
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "All time"
@@ -1806,7 +1806,7 @@ msgstr "Erlauben"
 #: src/client/features/home/ClosingCall.tsx
 #: src/routes/signup.tsx
 msgid "Already have an account? <0>Sign in</0>"
-msgstr ""
+msgstr "Du hast schon ein Konto? <0>Anmelden</0>"
 
 #: src/client/features/import/ImportQueue.tsx
 msgid "Already in your library"
@@ -1822,7 +1822,7 @@ msgstr "Schon gespeichert"
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "Already up to date."
-msgstr ""
+msgstr "Schon auf dem neuesten Stand."
 
 #: src/client/features/library/BulkBar.tsx
 msgid "Also delete my own books for good"
@@ -1846,7 +1846,7 @@ msgstr "Ein Hörbuch kann höchstens 500 MP3-Dateien haben."
 
 #: src/client/features/import/BookImporter.tsx
 msgid "An audiobook is one M4B file, or all the MP3 files of one audiobook: pick them together. An EPUB with its own narration may be larger, up to your audiobook limit, and its narration is uploaded as an audiobook."
-msgstr ""
+msgstr "Ein Hörbuch ist eine M4B-Datei oder alle MP3-Dateien eines Hörbuchs: Wähle sie zusammen aus. Ein EPUB mit eigener Vertonung darf größer sein, bis zu deinem Hörbuch-Limit, und seine Vertonung wird als Hörbuch hochgeladen."
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "An EPUB built from the article as Folio keeps it, with its pictures, footnotes and maths, and the address it was saved from. Highlights and notes aren’t in it: export them from <0>Highlights</0>."
@@ -1870,7 +1870,7 @@ msgstr "Ein OpenAI-Schlüssel betreibt „Das Buch fragen“ und „Übersetzen�
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "And everything around the reading."
-msgstr ""
+msgstr "Und alles rund ums Lesen."
 
 #: src/client/features/ask/AskPanel.tsx
 msgid "Answer copied"
@@ -1878,7 +1878,7 @@ msgstr "Antwort kopiert"
 
 #: src/client/features/flashcards/ReviewSession.tsx
 msgid "Answer:"
-msgstr ""
+msgstr "Antwort:"
 
 #: src/client/features/ask-voice/voice-messages.ts
 msgid "Answering. The microphone is off: press it to interrupt."
@@ -1918,7 +1918,7 @@ msgstr "Beliebig"
 
 #: src/client/features/home/Features.tsx
 msgid "Any book can be read aloud by your device’s own voices, or by the Folio voice, which sounds the same on every device and works offline. Each sentence is marked as it’s spoken, the page turns by itself, and the reading carries on while you browse the library."
-msgstr ""
+msgstr "Jedes Buch kann von den eigenen Stimmen deines Geräts vorgelesen werden oder von der Folio-Stimme, die auf jedem Gerät gleich klingt und offline funktioniert. Jeder Satz wird beim Sprechen hervorgehoben, die Seite blättert von selbst um, und das Vorlesen läuft weiter, während du die Bibliothek durchstöberst."
 
 #: src/routes/account/activity.tsx
 msgid "Any event"
@@ -1995,7 +1995,7 @@ msgstr "Archiviert."
 
 #: src/client/features/home/Faq.tsx
 msgid "Are my own books private?"
-msgstr ""
+msgstr "Sind meine eigenen Bücher privat?"
 
 #: src/client/features/notes/SelectionBox.tsx
 msgid "Arrow keys move the strokes, Shift with an arrow key moves them further, plus and minus resize them, Delete deletes them, and Escape clears the selection."
@@ -2084,7 +2084,7 @@ msgstr "So, wie der Sicherungsjob es meldet. Folio öffnet die Sicherung nicht."
 #: src/client/features/reader/ChromeButtons.tsx
 #: src/client/features/reader/SettingsPopover.tsx
 msgid "Ask"
-msgstr ""
+msgstr "Fragen"
 
 #: src/client/features/ask/AskPanel.tsx
 #: src/client/features/home/previews.tsx
@@ -2093,19 +2093,19 @@ msgstr "Stell eine Frage zum Buch"
 
 #: src/client/features/github-repos/repo-ask-client.ts
 msgid "Ask about a repository works with a Claude or GPT model. Choose one on the API keys page."
-msgstr ""
+msgstr "Fragen zu einem Repository funktioniert mit einem Claude- oder GPT-Modell. Wähle eins auf der Seite API-Schlüssel."
 
 #: src/client/features/github-repos/RepoAsk.tsx
 msgid "Ask about the code or the docs"
-msgstr ""
+msgstr "Frag zum Code oder zur Dokumentation"
 
 #: src/client/features/github-repos/RepoAsk.tsx
 msgid "Ask about the code or the docs. Answers use the file list, the README and what you have open, and Ask can read other files when it needs them."
-msgstr ""
+msgstr "Frag zum Code oder zur Dokumentation. Antworten nutzen die Dateiliste, die README und was du geöffnet hast, und Fragen kann bei Bedarf weitere Dateien lesen."
 
 #: src/client/features/highlights/HighlightPopover.tsx
 msgid "Ask about this"
-msgstr ""
+msgstr "Dazu fragen"
 
 #: src/client/features/notes/NoteQuestions.tsx
 msgid "Ask about this note"
@@ -2113,12 +2113,12 @@ msgstr "Fragen zu dieser Notiz"
 
 #: src/client/features/github-repos/RepoAsk.tsx
 msgid "Ask about this passage"
-msgstr ""
+msgstr "Zu dieser Passage fragen"
 
 #: src/client/features/github-repos/RepoAsk.tsx
 #: src/client/features/github-repos/RepoViewer.tsx
 msgid "Ask about this repository"
-msgstr ""
+msgstr "Zu diesem Repository fragen"
 
 #: src/client/features/ask/AskPanel.tsx
 msgid "Ask about what you’ve heard."
@@ -2159,11 +2159,11 @@ msgstr "Fragen braucht eine Verbindung"
 
 #: src/client/features/home/Features.tsx
 msgid "Ask out loud and hear the answer spoken. Have it quiz you, or make flashcards from the book, and save the prompts you use often."
-msgstr ""
+msgstr "Frag laut und hör die Antwort gesprochen. Lass dich abfragen oder lass Karteikarten aus dem Buch erstellen, und speichere die Prompts, die du oft nutzt."
 
 #: src/client/features/home/Features.tsx
 msgid "Ask the AI"
-msgstr ""
+msgstr "Frag die KI"
 
 #: src/routes/account/api-keys.tsx
 msgid "Ask the book, quizzes, flashcards and Translate use this model with your key for its provider, and that provider bills you for it. Only Claude’s answers link to the pages they use. Costs are rough; your own endpoint costs what its provider charges, or nothing on your own machine."
@@ -2188,7 +2188,7 @@ msgstr "Bitte den Betreiber der Website um eine neue Einladung."
 #: src/client/features/reader/ChromeButtons.tsx
 #: src/client/features/reader/Reader.tsx
 msgid "Ask this book"
-msgstr ""
+msgstr "Dieses Buch fragen"
 
 #: src/client/features/ask/AskPanel.tsx
 msgid "Ask, or answer the tutor"
@@ -2201,7 +2201,7 @@ msgstr "ask.history_changed"
 
 #: src/client/features/highlights/SelectionToolbar.tsx
 msgid "Ask<0> about this</0>"
-msgstr ""
+msgstr "Fragen<0> zu dieser Stelle</0>"
 
 #: src/client/features/book-journal/JournalPage.tsx
 msgid "Asked: {question}"
@@ -2213,11 +2213,11 @@ msgstr "Deine Frage zu"
 
 #: src/client/features/github-repos/RepoAsk.tsx
 msgid "Asking about {path}, at commit {commit}"
-msgstr ""
+msgstr "Frage zu {path}, bei Commit {commit}"
 
 #: src/client/features/github-repos/RepoAsk.tsx
 msgid "Asking about the repository, at commit {commit}"
-msgstr ""
+msgstr "Frage zum Repository, bei Commit {commit}"
 
 #: src/routes/account/index.tsx
 msgid "At least 15 characters. A few unrelated words make a good one."
@@ -2331,7 +2331,7 @@ msgstr "Automatisch, nach Buch und Sprache"
 #: src/client/features/flashcards/CardEditor.tsx
 msgctxt "flashcard side"
 msgid "Back"
-msgstr ""
+msgstr "Rückseite"
 
 #: src/client/features/player/PlayerDock.tsx
 msgid "Back 15 seconds"
@@ -2351,7 +2351,7 @@ msgstr "Wieder in deiner Bibliothek."
 
 #: src/client/features/flashcards/ReviewSession.tsx
 msgid "Back to all books"
-msgstr ""
+msgstr "Zurück zu allen Büchern"
 
 #: src/client/features/notes/PanelHeader.tsx
 msgid "Back to notes"
@@ -2377,7 +2377,7 @@ msgstr "Zurück zur Bibliothek"
 
 #: src/client/features/github-repos/RepoViewer.tsx
 msgid "Back to the repository."
-msgstr ""
+msgstr "Zurück zum Repository."
 
 #: src/routes/account/system.tsx
 msgid "Backed up"
@@ -2393,7 +2393,7 @@ msgstr "Basis-URL"
 
 #: src/client/features/home/sample.ts
 msgid "Because the new tenant is single and rich, and she has five daughters to marry. As she tells her husband,"
-msgstr ""
+msgstr "Weil der neue Mieter ledig und reich ist und sie fünf Töchter zu verheiraten hat. Wie sie ihrem Mann sagt:"
 
 #. A high-contrast reading theme: black text on white
 #: src/client/features/reader/prefs.ts
@@ -2415,19 +2415,19 @@ msgstr "Leer"
 #: src/client/features/highlights/color-names.ts
 #: src/client/features/notes/Toolbar.tsx
 msgid "Blue"
-msgstr ""
+msgstr "Blau"
 
 #: src/client/features/highlights/color-names.ts
 msgid "Blue highlight:"
-msgstr ""
+msgstr "Blaue Markierung:"
 
 #: src/client/features/highlights/color-names.ts
 msgid "Blue strikethrough:"
-msgstr ""
+msgstr "Blaue Durchstreichung:"
 
 #: src/client/features/highlights/color-names.ts
 msgid "Blue underline:"
-msgstr ""
+msgstr "Blaue Unterstreichung:"
 
 #: src/client/features/import/pdf-reading.ts
 msgid "Body text"
@@ -2458,7 +2458,7 @@ msgstr "Buch gelöscht."
 
 #: src/client/features/import/BookImporter.tsx
 msgid "Book details"
-msgstr ""
+msgstr "Buchdetails"
 
 #: src/client/features/mail-in/MailFiles.tsx
 msgid "Book file"
@@ -2636,19 +2636,19 @@ msgstr "Unzustellbar"
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "Branch"
-msgstr ""
+msgstr "Branch"
 
 #: src/client/features/github-repos/RepoViewer.tsx
 msgid "Breadcrumbs"
-msgstr ""
+msgstr "Pfadnavigation"
 
 #: src/client/features/home/Features.tsx
 msgid "Bring the books you already own."
-msgstr ""
+msgstr "Bring die Bücher mit, die du schon hast."
 
 #: src/client/features/home/ClosingCall.tsx
 msgid "Bring your own books, free."
-msgstr ""
+msgstr "Bring deine eigenen Bücher mit, kostenlos."
 
 #: src/client/features/library/empty-state.ts
 msgid "Bring your own books."
@@ -2664,7 +2664,7 @@ msgstr "Hörbücher entdecken"
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Browse public repositories as they were at the last refresh. Folio never changes anything on GitHub."
-msgstr ""
+msgstr "Durchstöbere öffentliche Repositorys so, wie sie bei der letzten Aktualisierung waren. Folio ändert nie etwas auf GitHub."
 
 #: src/client/components/SiteFooter.tsx
 msgid "Browse the library"
@@ -2684,15 +2684,15 @@ msgstr "von {author}"
 
 #: src/client/features/home/Faq.tsx
 msgid "Can a script or an AI agent use my library?"
-msgstr ""
+msgstr "Kann ein Skript oder ein KI-Agent meine Bibliothek nutzen?"
 
 #: src/client/features/home/Faq.tsx
 msgid "Can KOReader keep my place in step with Folio?"
-msgstr ""
+msgstr "Kann KOReader meine Position mit Folio synchron halten?"
 
 #: src/client/features/home/Faq.tsx
 msgid "Can my highlights go to Readwise, Obsidian or Notion?"
-msgstr ""
+msgstr "Können meine Markierungen zu Readwise, Obsidian oder Notion?"
 
 #: src/routes/account/system.tsx
 msgid "Can’t be read"
@@ -2748,7 +2748,7 @@ msgstr "Umbenennen abbrechen"
 
 #: src/client/features/flashcards/review-queue.ts
 msgid "Card {at} of {total}"
-msgstr ""
+msgstr "Karte {at} von {total}"
 
 #: src/client/features/vocabulary/VocabularyPage.tsx
 msgid "Card made<0> for {term}</0>"
@@ -2757,15 +2757,15 @@ msgstr "Karteikarte<0> für {term}</0> erstellt"
 #: src/client/features/highlights/HighlightsTab.tsx
 #: src/client/features/highlights/ReaderCard.tsx
 msgid "Card saved"
-msgstr ""
+msgstr "Karte gespeichert"
 
 #: src/client/features/flashcards/FlashcardsPage.tsx
 msgid "Cards you saved from Ask, made from your highlights and words, or wrote yourself, by book. Review the ones that are due."
-msgstr ""
+msgstr "Karten, die du aus Fragen gespeichert, aus deinen Markierungen und Wörtern erstellt oder selbst geschrieben hast, nach Buch. Wiederhole die fälligen."
 
 #: src/client/features/github-repos/MdView.tsx
 msgid "Caution"
-msgstr ""
+msgstr "Vorsicht"
 
 #: src/client/lib/page-label.ts
 msgid "Ch. {chapter} · {time}"
@@ -2776,7 +2776,7 @@ msgstr "Kap. {chapter} · {time}"
 #: src/client/features/reading-status/status-text.ts
 #: src/client/lib/page-label.ts
 msgid "Ch. {chapter} · p. {page}"
-msgstr ""
+msgstr "Kap. {chapter} · S. {page}"
 
 #: src/client/features/account/account-messages.ts
 msgid "Change address"
@@ -2819,7 +2819,7 @@ msgstr "Kapitel {chapter} von {total}"
 #: src/client/features/read-aloud/SpeechSheet.tsx
 #: src/client/features/reader/Page.tsx
 msgid "Chapter {chapterNumber}"
-msgstr ""
+msgstr "Kapitel {chapterNumber}"
 
 #: src/client/features/reader/progress-label.ts
 msgid "Chapter {chapterNumber} · {bookTime} left in book"
@@ -2905,11 +2905,11 @@ msgstr "Prüfen"
 
 #: src/client/features/import/BookImporter.tsx
 msgid "Check the details and chapters. Nothing is saved until you choose Import anyway."
-msgstr ""
+msgstr "Prüfe die Details und Kapitel. Nichts wird gespeichert, bis du Trotzdem importieren wählst."
 
 #: src/client/features/import/BookImporter.tsx
 msgid "Check the details and chapters. Nothing is saved until you choose Save to my shelf."
-msgstr ""
+msgstr "Prüfe die Details und Kapitel. Nichts wird gespeichert, bis du In mein Regal speichern wählst."
 
 #: src/client/features/account/access-token-text.ts
 msgid "Check the name and the number of days, from 1 to 30."
@@ -2949,11 +2949,11 @@ msgstr "Vertonung wird geprüft…"
 
 #: src/client/features/feeds/FeedPage.tsx
 msgid "Checking your feeds for new posts…"
-msgstr ""
+msgstr "Deine Feeds werden auf neue Beiträge geprüft…"
 
 #: src/client/features/github-repos/ReposPage.tsx
 msgid "Checking…"
-msgstr ""
+msgstr "Wird geprüft…"
 
 #: src/client/features/admin/task-text.ts
 msgid "Checks the feeds readers follow for new posts."
@@ -2977,7 +2977,7 @@ msgstr "Wähle eine Sprache, in die übersetzt werden soll."
 
 #: src/client/features/github-repos/RepoAsk.tsx
 msgid "Choose a model"
-msgstr ""
+msgstr "Modell wählen"
 
 #: src/routes/reset-password.tsx
 msgid "Choose a new password"
@@ -2989,7 +2989,7 @@ msgstr "E-Book wählen"
 
 #: src/client/features/import/BookImporter.tsx
 msgid "Choose an EPUB, PDF, Markdown, text, HTML, Word (.docx), FictionBook or DRM-free Kindle (.mobi, .azw3) file, or a ZIP of Markdown files, up to {megabytes} MB, or drop it here. The file is read in your browser and is not uploaded."
-msgstr ""
+msgstr "Wähle eine EPUB-, PDF-, Markdown-, Text-, HTML-, Word- (.docx), FictionBook- oder DRM-freie Kindle-Datei (.mobi, .azw3) oder ein ZIP mit Markdown-Dateien, bis {megabytes} MB, oder leg sie hier ab. Die Datei wird in deinem Browser gelesen und nicht hochgeladen."
 
 #: src/client/features/import/import-problems.ts
 msgid "Choose an EPUB, PDF, Markdown, text, HTML, Word, FictionBook or Kindle (MOBI, AZW3) file."
@@ -3001,7 +3001,7 @@ msgstr "Bild wählen…"
 
 #: src/client/features/import/BookImporter.tsx
 msgid "Choose another file"
-msgstr ""
+msgstr "Andere Datei wählen"
 
 #: src/client/features/webhooks/webhook-text.ts
 msgid "Choose at least one event."
@@ -3013,7 +3013,7 @@ msgstr "Wähle mindestens eine Regel."
 
 #: src/client/features/import/BookImporter.tsx
 msgid "Choose book files"
-msgstr ""
+msgstr "Buchdateien wählen"
 
 #: src/client/features/book-details/SendBook.tsx
 msgid "Choose Kindle, Dropbox, Google Drive or Save to Files."
@@ -3021,7 +3021,7 @@ msgstr "Wähle Kindle, Dropbox, Google Drive oder „In Dateien sichern“."
 
 #: src/client/features/import/BookImporter.tsx
 msgid "Choose several to import them one after another, as they are. Choose one to review it first."
-msgstr ""
+msgstr "Wähle mehrere, um sie nacheinander unverändert zu importieren. Wähle eine, um sie vorher zu prüfen."
 
 #: src/client/features/book-details/ChapterMatches.tsx
 msgid "Choose the ebook chapter each audio chapter is read in. Listen and Read switch between the two at these chapters."
@@ -3049,11 +3049,11 @@ msgstr "Zum Wählen der Datei ist JavaScript nötig."
 
 #: src/client/features/highlights/ExportForm.tsx
 msgid "Citation"
-msgstr ""
+msgstr "Zitierstil"
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Claude can sign in to Folio, and another agent can use an access token. It searches your library over MCP, asks about a book only up to your place, and saves highlights if you let it."
-msgstr ""
+msgstr "Claude kann sich bei Folio anmelden, und andere Agenten können ein Zugriffstoken nutzen. Der Agent durchsucht deine Bibliothek über MCP, fragt zu einem Buch nur bis zu deiner Stelle und speichert Markierungen, wenn du es erlaubst."
 
 #: src/client/features/ask/ask-problems.ts
 msgid "Claude couldn’t answer that question."
@@ -3119,7 +3119,7 @@ msgstr "„Das Buch fragen“ schließen"
 
 #: src/client/features/github-repos/RepoViewer.tsx
 msgid "Close files"
-msgstr ""
+msgstr "Dateien schließen"
 
 #: src/client/features/notes/PanelHeader.tsx
 msgid "Close handwritten notes"
@@ -3140,7 +3140,7 @@ msgstr "Player schließen"
 
 #: src/client/features/import/BookImporter.tsx
 msgid "Close preview"
-msgstr ""
+msgstr "Vorschau schließen"
 
 #: src/client/features/reader/SpeedReader.tsx
 msgid "Close speed reading"
@@ -3148,7 +3148,7 @@ msgstr "Schnelllesen schließen"
 
 #: src/client/features/github-repos/RepoPanel.tsx
 msgid "Close the panel"
-msgstr ""
+msgstr "Panel schließen"
 
 #: src/client/features/account/TwoStepSection.tsx
 #: src/client/features/github-repos/RepoViewer.tsx
@@ -3176,16 +3176,16 @@ msgstr "Sammlungen"
 
 #: src/client/features/highlights/HighlightPopover.tsx
 msgid "Colour"
-msgstr ""
+msgstr "Farbe"
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "Commit"
-msgstr ""
+msgstr "Commit"
 
 #: src/client/features/home/previews-shelf.tsx
 #: src/client/features/reader/prefs.ts
 msgid "Compact"
-msgstr ""
+msgstr "Kompakt"
 
 #: src/routes/privacy.tsx
 msgid "complain to the data protection authority where you live."
@@ -3226,7 +3226,7 @@ msgstr "Das Bestätigen funktioniert gerade nicht. Versuch es in ein paar Minute
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Connect an AI agent"
-msgstr ""
+msgstr "KI-Agenten verbinden"
 
 #: src/client/features/connected-apps/ConsentPage.tsx
 #: src/routes/oauth/authorize.tsx
@@ -3439,7 +3439,7 @@ msgstr "Die Antwort konnte nicht kopiert werden"
 #: src/client/features/github-repos/RepoMarks.tsx
 #: src/client/features/reader/Reader.tsx
 msgid "Couldn’t copy the passage"
-msgstr ""
+msgstr "Passage konnte nicht kopiert werden"
 
 #: src/client/features/quizzes/QuizResults.tsx
 msgid "Couldn’t copy the study guide"
@@ -3455,7 +3455,7 @@ msgstr "Kopieren hat nicht geklappt. Wähle den Text aus und kopiere ihn selbst.
 
 #: src/client/features/flashcards/flashcard-problems.ts
 msgid "Couldn’t delete the card. Try again."
-msgstr ""
+msgstr "Die Karte konnte nicht gelöscht werden. Versuch es noch einmal."
 
 #: src/client/features/shelves/ShelfActions.tsx
 msgid "Couldn’t delete the shelf. Try again."
@@ -3483,11 +3483,11 @@ msgstr "Verwerfen hat nicht geklappt. Versuche es noch einmal."
 
 #: src/client/features/feeds/FeedItemCard.tsx
 msgid "Couldn’t dismiss it. Try again."
-msgstr ""
+msgstr "Das ließ sich nicht ausblenden. Versuch es noch einmal."
 
 #: src/client/features/feeds/FeedPage.tsx
 msgid "Couldn’t dismiss them. Try again."
-msgstr ""
+msgstr "Die Beiträge ließen sich nicht ausblenden. Versuch es noch einmal."
 
 #: src/client/features/ask-voice/voice-messages.ts
 msgid "Couldn’t download speech recognition. Try again, or use online recognition."
@@ -3507,7 +3507,7 @@ msgstr "Dieses Buch konnte nicht heruntergeladen werden. Prüfe deine Verbindung
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "Couldn’t download this repository. Check your connection and try again."
-msgstr ""
+msgstr "Dieses Repository konnte nicht heruntergeladen werden. Prüf deine Verbindung und versuch es noch einmal."
 
 #: src/client/features/xray/XrayIndex.tsx
 msgid "Couldn’t find the mentions. Close this and open it again to retry."
@@ -3529,7 +3529,7 @@ msgstr "Es kam keine Antwort. Versuch es noch einmal."
 #: src/client/features/github-repos/repo-highlight-list.ts
 #: src/client/features/highlights/highlight-list.ts
 msgid "Couldn’t highlight that passage."
-msgstr ""
+msgstr "Diese Passage konnte nicht markiert werden."
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Couldn’t link the file. Try again."
@@ -3569,11 +3569,11 @@ msgstr "Deine ElevenLabs-Stimmen konnten nicht geladen werden."
 
 #: src/client/features/github-repos/RepoHighlightsTab.tsx
 msgid "Couldn’t load your highlights."
-msgstr ""
+msgstr "Deine Markierungen konnten nicht geladen werden."
 
 #: src/client/features/highlights/share-image.ts
 msgid "Couldn’t make the image. Try again."
-msgstr ""
+msgstr "Das Bild konnte nicht erstellt werden. Versuch es noch einmal."
 
 #: src/client/features/player/PlayerAsk.tsx
 msgid "Couldn’t open Ask. Try again."
@@ -3597,7 +3597,7 @@ msgstr "Folio ist nicht erreichbar. Prüfe deine Verbindung und versuch es noch 
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "Couldn’t reach GitHub. Try again."
-msgstr ""
+msgstr "GitHub ist nicht erreichbar. Versuch es noch einmal."
 
 #: src/client/features/articles/article-messages.ts
 msgid "Couldn’t reach that site. Check the address and try again."
@@ -3624,7 +3624,7 @@ msgstr "Das ließ sich nicht speichern. Versuch es noch einmal."
 
 #: src/client/features/flashcards/flashcard-problems.ts
 msgid "Couldn’t save the card. Try again."
-msgstr ""
+msgstr "Die Karte konnte nicht gespeichert werden. Versuch es noch einmal."
 
 #: src/client/features/ask-prompts/prompt-messages.ts
 msgid "Couldn’t save the prompt. Try again."
@@ -3822,7 +3822,7 @@ msgstr "Schrift verkleinern"
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "Default branch"
-msgstr ""
+msgstr "Standard-Branch"
 
 #: src/client/features/articles/ArticleCard.tsx
 #: src/client/features/ask-prompts/PromptCard.tsx
@@ -3872,7 +3872,7 @@ msgstr "Alle Markierungen in diesem Buch löschen"
 
 #: src/client/features/flashcards/FlashcardsPage.tsx
 msgid "Delete all<0> cards for {title}</0>"
-msgstr ""
+msgstr "Alle<0> Karten zu {title}</0> löschen"
 
 #: src/client/features/vocabulary/VocabularyPage.tsx
 msgid "Delete all<0> words for {title}</0>"
@@ -3885,7 +3885,7 @@ msgstr "Lernzettel löschen"
 #: src/client/features/highlights/HighlightPopover.tsx
 #: src/client/features/highlights/HighlightsTab.tsx
 msgid "Delete highlight and note?"
-msgstr ""
+msgstr "Markierung und Notiz löschen?"
 
 #: src/routes/privacy.tsx
 msgid "delete it, by deleting your account;"
@@ -3945,7 +3945,7 @@ msgstr "X-Ray dieses Buchs löschen? Du kannst es erneut erstellen, zu denselben
 
 #: src/client/features/flashcards/CardList.tsx
 msgid "Delete this card?"
-msgstr ""
+msgstr "Diese Karte löschen?"
 
 #: src/client/features/ask/AskHistory.tsx
 msgid "Delete this conversation? This can’t be undone."
@@ -3998,7 +3998,7 @@ msgstr "<0>Den </0>Eintrag<1> vom {day}</1> löschen"
 
 #: src/client/features/flashcards/CardList.tsx
 msgid "Delete<0> this card</0>"
-msgstr ""
+msgstr "Löschen<0>: diese Karte</0>"
 
 #: src/routes/account/highlights/index.tsx
 msgid "Delete<0> this highlight</0>"
@@ -4032,7 +4032,7 @@ msgstr "Gelöschte Bücher werden sofort entfernt. Nächtliche Backups behalten 
 
 #: src/client/features/flashcards/FlashcardsPage.tsx
 msgid "Deleted every card in that book."
-msgstr ""
+msgstr "Alle Karten dieses Buchs wurden gelöscht."
 
 #: src/routes/account/highlights/index.tsx
 msgid "Deleted every highlight in this book."
@@ -4172,7 +4172,7 @@ msgstr "Ausblenden"
 
 #: src/client/features/feeds/FeedPage.tsx
 msgid "Dismiss all"
-msgstr ""
+msgstr "Alle ausblenden"
 
 #: src/client/features/organise/OrganisePage.tsx
 msgid "Dismiss<0> for {name}</0>"
@@ -4185,11 +4185,11 @@ msgstr "Anzeige"
 
 #: src/client/features/home/Faq.tsx
 msgid "Do I need an account to read?"
-msgstr ""
+msgstr "Brauche ich ein Konto zum Lesen?"
 
 #: src/client/features/home/Faq.tsx
 msgid "Does Folio work offline?"
-msgstr ""
+msgstr "Funktioniert Folio offline?"
 
 #: src/routes/terms.tsx
 msgid "Don’t make accounts in bulk or by script."
@@ -4224,11 +4224,11 @@ msgstr "Fertig"
 
 #: src/client/features/flashcards/dates.ts
 msgid "Done for now. Next card due on {day}."
-msgstr ""
+msgstr "Fertig für jetzt. Die nächste Karte ist am {day} fällig."
 
 #: src/client/features/flashcards/dates.ts
 msgid "Done for now. You’ve reviewed every card."
-msgstr ""
+msgstr "Fertig für jetzt. Du hast alle Karten wiederholt."
 
 #: src/client/features/notes/PageMenu.tsx
 msgid "Dotted"
@@ -4247,7 +4247,7 @@ msgstr "Herunterladen · Etwa {size} MB"
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Download a book, an audiobook, or a GitHub repository you’ve added, to read or listen without a connection."
-msgstr ""
+msgstr "Lade ein Buch, ein Hörbuch oder ein hinzugefügtes GitHub-Repository herunter, um ohne Verbindung zu lesen oder zu hören."
 
 #: src/client/features/lookup/LookupCard.tsx
 msgid "Download and translate"
@@ -4268,7 +4268,7 @@ msgstr "EPUBs herunterladen"
 #: src/client/features/github-repos/repo-messages.ts
 #: src/client/features/offline/DownloadButton.tsx
 msgid "Download for offline"
-msgstr ""
+msgstr "Offline verfügbar machen"
 
 #: src/client/features/offline/AudioDownloadButton.tsx
 msgid "Download for offline · {size}"
@@ -4283,7 +4283,7 @@ msgstr "Bild herunterladen"
 #: src/client/features/offline/DeviceDownloads.tsx
 #: src/client/features/offline/DownloadButton.tsx
 msgid "Download removed."
-msgstr ""
+msgstr "Download entfernt."
 
 #: src/client/features/ask-voice/voice-messages.ts
 msgid "Download speech recognition for {language}? It’s recognised on this device, so nothing you say leaves it. Your browser downloads it once."
@@ -4291,7 +4291,7 @@ msgstr "Spracherkennung für {language} herunterladen? Sie läuft auf diesem Ger
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "Download updated."
-msgstr ""
+msgstr "Download aktualisiert."
 
 #: src/routes/account/index.tsx
 msgid "Download your data"
@@ -4301,7 +4301,7 @@ msgstr "Deine Daten herunterladen"
 #: src/client/features/offline/AudioDownloadButton.tsx
 #: src/client/features/offline/DownloadButton.tsx
 msgid "Downloaded · {size}"
-msgstr ""
+msgstr "Heruntergeladen · {size}"
 
 #: src/routes/read/$book/$part/{-$n}.tsx
 msgid "Downloaded books"
@@ -4314,11 +4314,11 @@ msgstr "Zum Offline-Hören heruntergeladen."
 #: src/client/features/github-repos/repo-messages.ts
 #: src/client/features/offline/DownloadButton.tsx
 msgid "Downloaded for offline reading."
-msgstr ""
+msgstr "Zum Offline-Lesen heruntergeladen."
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "Downloading {owner}/{name}"
-msgstr ""
+msgstr "{owner}/{name} wird heruntergeladen"
 
 #: src/client/features/offline/AudioDownloadButton.tsx
 #: src/client/features/offline/DownloadButton.tsx
@@ -4346,16 +4346,16 @@ msgstr "Wird heruntergeladen… {percent}"
 #: src/client/features/offline/DownloadButton.tsx
 #: src/client/features/read-aloud/messages.ts
 msgid "Downloading… {percent}%"
-msgstr ""
+msgstr "Wird heruntergeladen… {percent} %"
 
 #: src/client/features/github-repos/RepoViewer.tsx
 #: src/routes/account/books/$id/index.tsx
 msgid "Downloads"
-msgstr ""
+msgstr "Downloads"
 
 #: src/client/features/highlights/HighlightPopover.tsx
 msgid "Draw a note"
-msgstr ""
+msgstr "Notiz zeichnen"
 
 #: src/client/features/notes/OpenStrip.tsx
 msgid "Draw with a finger"
@@ -4363,7 +4363,7 @@ msgstr "Mit dem Finger zeichnen"
 
 #: src/client/features/import/BookImporter.tsx
 msgid "Drawing pictures… {done} of {total}"
-msgstr ""
+msgstr "Bilder werden gezeichnet… {done} von {total}"
 
 #: src/client/features/notes/Toolbar.tsx
 msgid "Drawing tools"
@@ -4371,16 +4371,16 @@ msgstr "Zeichenwerkzeuge"
 
 #: src/client/features/home/previews-shelf.tsx
 msgid "Drop a book here"
-msgstr ""
+msgstr "Buch hier ablegen"
 
 #: src/client/features/import/BookImporter.tsx
 msgid "Drop<0> chapter {chapterNumber}</0>"
-msgstr ""
+msgstr "Entfernen<0>: Kapitel {chapterNumber}</0>"
 
 #: src/client/features/flashcards/dates.ts
 #: src/client/features/home/previews-shelf.tsx
 msgid "Due now"
-msgstr ""
+msgstr "Jetzt fällig"
 
 #: src/client/features/notes/SelectionBox.tsx
 msgid "Duplicate selection"
@@ -4424,7 +4424,7 @@ msgstr "Frühere Jahre"
 
 #: src/client/features/flashcards/ReviewSession.tsx
 msgid "Easy"
-msgstr ""
+msgstr "Einfach"
 
 #: src/client/features/book-details/PairedEbook.tsx
 msgid "Ebook"
@@ -4444,7 +4444,7 @@ msgstr "Kapitelzuordnung bearbeiten"
 #: src/client/features/highlights/HighlightsTab.tsx
 #: src/client/features/player/ListeningBookmarks.tsx
 msgid "Edit note"
-msgstr ""
+msgstr "Notiz bearbeiten"
 
 #: src/client/features/player/ListeningBookmarks.tsx
 msgid "Edit note, {label}"
@@ -4460,7 +4460,7 @@ msgstr "Regeln für „{editing}“ bearbeiten"
 
 #: src/client/features/highlights/HighlightPopover.tsx
 msgid "Edit tags"
-msgstr ""
+msgstr "Tags bearbeiten"
 
 #: src/routes/account/highlights/index.tsx
 msgid "Edit tags<0> of this highlight</0>"
@@ -4476,7 +4476,7 @@ msgstr "Bearbeiten<0>: Eintrag vom {day}</0>"
 
 #: src/client/features/flashcards/CardList.tsx
 msgid "Edit<0> this card</0>"
-msgstr ""
+msgstr "Bearbeiten<0>: diese Karte</0>"
 
 #: src/client/features/notes/NoteCard.tsx
 msgid "Edited {time}"
@@ -4690,7 +4690,7 @@ msgstr "Folge entfernt"
 
 #: src/client/features/home/previews-shelf.tsx
 msgid "EPUB, PDF, Markdown, M4B or MP3"
-msgstr ""
+msgstr "EPUB, PDF, Markdown, M4B oder MP3"
 
 #: src/client/features/notes/Toolbar.tsx
 msgid "Eraser"
@@ -4734,7 +4734,7 @@ msgstr "Ereignisse, neueste zuerst. Zeiten sind in {timeZone}."
 
 #: src/client/features/import/BookImporter.tsx
 msgid "Every chapter has been dropped."
-msgstr ""
+msgstr "Alle Kapitel wurden entfernt."
 
 #: src/routes/privacy.tsx
 msgid "Every night, Folio makes an encrypted backup of its database and of the audiobooks you imported, to recover the site after a failure, not to bring back something you deleted. It keeps one a day for a week, one a week for a month and one a month for six months, and a second machine its operator owns keeps copies of these for up to two months more, so what you delete stays in the backups for up to eight months."
@@ -4819,7 +4819,7 @@ msgstr "Läuft am {expires} ab"
 #: src/client/features/highlights/HighlightPopover.tsx
 #: src/client/features/highlights/SelectionToolbar.tsx
 msgid "Explain"
-msgstr ""
+msgstr "Erklären"
 
 #: src/client/features/lookup/LookupCard.tsx
 msgid "Explain in context"
@@ -4859,11 +4859,11 @@ msgstr "Erklär diese Stelle in einfachen Worten."
 
 #: src/client/features/github-repos/RepoAsk.tsx
 msgid "Explain this."
-msgstr ""
+msgstr "Erklär das."
 
 #: src/client/features/highlights/ExportForm.tsx
 msgid "Export"
-msgstr ""
+msgstr "Exportieren"
 
 #: src/routes/account/highlights/index.tsx
 msgid "Export all highlights"
@@ -4872,11 +4872,11 @@ msgstr "Alle Markierungen exportieren"
 #: src/client/features/highlights/HighlightsTab.tsx
 #: src/client/features/home/previews-shelf.tsx
 msgid "Export as Markdown"
-msgstr ""
+msgstr "Als Markdown exportieren"
 
 #: src/client/features/flashcards/FlashcardsPage.tsx
 msgid "Export for Anki"
-msgstr ""
+msgstr "Für Anki exportieren"
 
 #: src/client/features/notes/ExportNote.tsx
 msgid "Export note"
@@ -4928,7 +4928,7 @@ msgstr "Ausgewählte Reihen"
 
 #: src/client/features/home/HomeHeader.tsx
 msgid "Features"
-msgstr ""
+msgstr "Funktionen"
 
 #: src/client/components/AccountMenu.tsx
 #: src/client/components/AppSidebar.tsx
@@ -4966,7 +4966,7 @@ msgstr "Seite wird abgerufen…"
 
 #: src/client/features/gutenberg/FreeBooks.tsx
 msgid "Fetching…<0> {title}</0>"
-msgstr ""
+msgstr "Wird geladen…<0> {title}</0>"
 
 #: src/client/features/run-code/run-messages.ts
 msgid "Figure {number}, with no title or labels"
@@ -4987,11 +4987,11 @@ msgstr "Datei {n} · MP3 · {size}"
 #: src/client/features/github-repos/RepoTree.tsx
 #: src/client/features/github-repos/RepoViewer.tsx
 msgid "Files"
-msgstr ""
+msgstr "Dateien"
 
 #: src/client/features/highlights/color-names.ts
 msgid "Fill"
-msgstr ""
+msgstr "Füllung"
 
 #: src/routes/account/activity.tsx
 msgid "Filter"
@@ -5007,11 +5007,11 @@ msgstr "Nach Name filtern"
 
 #: src/client/features/highlights/HighlightFilters.tsx
 msgid "Filter by tag"
-msgstr ""
+msgstr "Nach Tag filtern"
 
 #: src/client/features/highlights/HighlightFilters.tsx
 msgid "Filter highlights"
-msgstr ""
+msgstr "Markierungen filtern"
 
 #: src/client/features/xray/XrayIndex.tsx
 msgid "Filter people, places and terms"
@@ -5129,7 +5129,7 @@ msgstr "Bild einpassen"
 
 #: src/client/features/home/previews-shelf.tsx
 msgid "Flashcard"
-msgstr ""
+msgstr "Karteikarte"
 
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
@@ -5146,7 +5146,7 @@ msgstr "Karteikarten gehören zu einem Buch. Das funktioniert bei Notizen, die a
 
 #: src/client/features/home/Features.tsx
 msgid "Flashcards come back for review when they’re due. Ask makes the cards from the book, so you don’t have to write them."
-msgstr ""
+msgstr "Karteikarten kommen zur Wiederholung zurück, wenn sie fällig sind. Fragen erstellt die Karten aus dem Buch, du musst sie also nicht schreiben."
 
 #. In capitals, as the year card’s top line.
 #: src/server/reading-stats/year-card.ts
@@ -5297,7 +5297,7 @@ msgstr ""
 
 #: src/client/features/home/Faq.tsx
 msgid "Folio doesn’t charge for them. You add your own Anthropic or OpenAI API key, and they bill you for what you use: a question to Ask costs from about a cent to a few dollars, depending on the model and how much of the book it reads, and an X-Ray of a whole novel about ten cents. Or save your own OpenAI-compatible endpoint, such as OpenRouter: your text then goes to that address, under its terms, and costs what it charges. Translating on this device, in browsers that offer it, is free and needs no key."
-msgstr ""
+msgstr "Folio verlangt dafür nichts. Du fügst deinen eigenen API-Schlüssel von Anthropic oder OpenAI hinzu, und sie berechnen dir, was du nutzt: Eine Frage an Fragen kostet etwa einen Cent bis ein paar Dollar, je nach Modell und wie viel vom Buch gelesen wird, und ein X-Ray eines ganzen Romans etwa zehn Cent. Oder speichere deinen eigenen OpenAI-kompatiblen Endpunkt, etwa OpenRouter: Dein Text geht dann an diese Adresse, zu deren Bedingungen, und kostet, was dort berechnet wird. Übersetzen auf diesem Gerät, in Browsern, die es anbieten, ist kostenlos und braucht keinen Schlüssel."
 
 #: src/client/features/ask/ask-problems.ts
 msgid "Folio doesn’t have this audiobook’s words up to this moment yet."
@@ -5337,7 +5337,7 @@ msgstr "Folio importiert Hörbücher als M4B- oder MP3-Dateien. Diese Datei ist 
 
 #: src/client/features/home/Hero.tsx
 msgid "Folio is a calm place to read on any screen. Ask the AI about what you’re reading and it answers from the book, using only the pages you’ve read. Have any page read aloud, and keep your highlights in one place."
-msgstr ""
+msgstr "Folio ist ein ruhiger Ort zum Lesen auf jedem Bildschirm. Frag die KI zu dem, was du liest, und sie antwortet aus dem Buch, nur mit den Seiten, die du gelesen hast. Lass dir jede Seite vorlesen und behalte deine Markierungen an einem Ort."
 
 #: src/client/features/account/account-messages.ts
 msgid "Folio is already sending your highlights to Readwise."
@@ -5349,7 +5349,7 @@ msgstr "Folio ruft gerade sehr viele Seiten ab. Versuch es in einer Minute noch 
 
 #: src/client/features/home/Hero.tsx
 msgid "Folio is free."
-msgstr ""
+msgstr "Folio ist kostenlos."
 
 #: src/client/features/install/use-install.ts
 msgid "Folio is installed."
@@ -5443,7 +5443,7 @@ msgstr "Folio bietet diesen Treffer nicht mehr an."
 
 #: src/client/features/home/HomeHeader.tsx
 msgid "Folio, back to the top"
-msgstr ""
+msgstr "Folio, zurück nach oben"
 
 #: src/routes/index.tsx
 msgid "Folio: read it, hear it, ask it"
@@ -5471,11 +5471,11 @@ msgstr "Der Server von Folio sendet den Titel und Autor oder die ISBN unten an O
 
 #: src/client/features/feeds/FollowFeedForm.tsx
 msgid "Follow"
-msgstr ""
+msgstr "Folgen"
 
 #: src/client/features/feeds/FollowFeedForm.tsx
 msgid "Follow a feed"
-msgstr ""
+msgstr "Einem Feed folgen"
 
 #: src/client/features/read-aloud/SpeechDock.tsx
 msgid "Follow the voice"
@@ -5483,11 +5483,11 @@ msgstr "Der Stimme folgen"
 
 #: src/client/features/feeds/FeedPage.tsx
 msgid "Following"
-msgstr ""
+msgstr "Gefolgte Feeds"
 
 #: src/client/features/feeds/FollowFeedForm.tsx
 msgid "Following {title}."
-msgstr ""
+msgstr "Du folgst {title}."
 
 #: src/client/features/import/PdfReading.tsx
 #: src/client/features/reader/SettingsPopover.tsx
@@ -5504,7 +5504,7 @@ msgstr "Schriftgröße {fontSize} Pixel"
 
 #: src/client/features/home/HomeFooter.tsx
 msgid "Footer"
-msgstr ""
+msgstr "Fußzeile"
 
 #: src/client/features/reader/Sheets.tsx
 msgid "Footnote"
@@ -5558,7 +5558,7 @@ msgstr "Passwort vergessen?"
 #: src/client/features/notes/ExportNote.tsx
 #: src/routes/library/$series/$book.tsx
 msgid "Format"
-msgstr ""
+msgstr "Format"
 
 #: src/client/features/player/PlayerDock.tsx
 msgid "Forward 15 seconds"
@@ -5587,7 +5587,7 @@ msgstr "Frei auf dem Hörbuch-Laufwerk"
 #: src/client/features/gutenberg/FreeBooks.tsx
 #: src/routes/account/books/index.tsx
 msgid "Free public-domain books"
-msgstr ""
+msgstr "Kostenlose gemeinfreie Bücher"
 
 #: src/routes/terms.tsx
 msgid "Free, with limits"
@@ -5604,7 +5604,7 @@ msgstr "Von {name} · CC BY-SA"
 #: src/client/features/flashcards/CardList.tsx
 #: src/client/features/vocabulary/VocabularyPage.tsx
 msgid "From {place}"
-msgstr ""
+msgstr "Aus {place}"
 
 #: src/client/features/articles/article-messages.ts
 msgid "From {site} · {minutes} min read"
@@ -5624,7 +5624,7 @@ msgstr "Von 1 bis 30. Ein Token, das 7 Tage unbenutzt bleibt, endet früher."
 
 #: src/client/features/github-repos/RepoHighlightsTab.tsx
 msgid "From an earlier version of the file."
-msgstr ""
+msgstr "Aus einer früheren Version der Datei."
 
 #: src/client/features/book-journal/BookJournal.tsx
 #: src/client/features/book-journal/JournalPage.tsx
@@ -5650,7 +5650,7 @@ msgstr "Aus deinen E-Mails"
 #: src/client/features/flashcards/CardEditor.tsx
 msgctxt "flashcard side"
 msgid "Front"
-msgstr ""
+msgstr "Vorderseite"
 
 #: src/client/features/book-details/CoverChooser.tsx
 msgid "Generated from the title"
@@ -5682,19 +5682,19 @@ msgstr "Die Beispiele oben werden geholt…"
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "GitHub has no public repository at that address. It may be private, renamed or deleted."
-msgstr ""
+msgstr "GitHub hat unter dieser Adresse kein öffentliches Repository. Es ist vielleicht privat, umbenannt oder gelöscht."
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "GitHub is busy or Folio’s share of it is used up. Try again after {time}."
-msgstr ""
+msgstr "GitHub ist ausgelastet oder das Kontingent von Folio ist aufgebraucht. Versuch es nach {time} Uhr noch einmal."
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "GitHub is busy or Folio’s share of it is used up. Try again in a minute."
-msgstr ""
+msgstr "GitHub ist ausgelastet oder das Kontingent von Folio ist aufgebraucht. Versuch es in einer Minute noch einmal."
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "GitHub no longer shows this repository. It may have been deleted or made private."
-msgstr ""
+msgstr "GitHub zeigt dieses Repository nicht mehr. Es wurde vielleicht gelöscht oder auf privat gestellt."
 
 #: src/routes/privacy.tsx
 msgid "GitHub repositories you download stay in this browser until you remove them. They’re deleted when you sign out, when you remove the repository from your account, and after 30 days without a connection."
@@ -5767,7 +5767,7 @@ msgstr "Es geht weiter. Was dein Modell vorschlägt, erscheint hier, sobald es k
 
 #: src/client/features/flashcards/ReviewSession.tsx
 msgid "Good"
-msgstr ""
+msgstr "Gut"
 
 #: src/client/features/book-details/lookup-problems.ts
 msgid "Google Books"
@@ -5780,19 +5780,19 @@ msgstr "GPT konnte diese Frage nicht beantworten."
 #: src/client/features/highlights/color-names.ts
 #: src/client/features/notes/Toolbar.tsx
 msgid "Green"
-msgstr ""
+msgstr "Grün"
 
 #: src/client/features/highlights/color-names.ts
 msgid "Green highlight:"
-msgstr ""
+msgstr "Grüne Markierung:"
 
 #: src/client/features/highlights/color-names.ts
 msgid "Green strikethrough:"
-msgstr ""
+msgstr "Grüne Durchstreichung:"
 
 #: src/client/features/highlights/color-names.ts
 msgid "Green underline:"
-msgstr ""
+msgstr "Grüne Unterstreichung:"
 
 #: src/client/features/notes/PageMenu.tsx
 msgid "Grid"
@@ -5817,7 +5817,7 @@ msgstr "Handschriftliche Notizen, einige auf dieser Seite"
 
 #: src/client/features/flashcards/ReviewSession.tsx
 msgid "Hard"
-msgstr ""
+msgstr "Schwer"
 
 #: src/client/features/shelves/rules-text.ts
 msgid "has audiobook"
@@ -5852,7 +5852,7 @@ msgstr "Inhaltsbereich ausblenden"
 #: src/client/features/highlights/SelectionToolbar.tsx
 #: src/client/features/player/HighlightSentenceButton.tsx
 msgid "Highlight"
-msgstr ""
+msgstr "Markieren"
 
 #: src/client/features/webhooks/webhook-text.ts
 msgid "Highlight changed"
@@ -5862,7 +5862,7 @@ msgstr "Markierung geändert"
 #: src/client/features/highlights/highlight-list.ts
 #: src/client/features/webhooks/webhook-text.ts
 msgid "Highlight deleted"
-msgstr ""
+msgstr "Markierung gelöscht"
 
 #: src/routes/account/highlights/index.tsx
 msgid "Highlight deleted."
@@ -5883,11 +5883,11 @@ msgstr "Diesen Satz markieren"
 #: src/client/features/github-repos/RepoMarks.tsx
 #: src/client/features/reader/Reader.tsx
 msgid "Highlighted"
-msgstr ""
+msgstr "Markiert"
 
 #: src/client/features/highlights/live-lists.ts
 msgid "Highlighted: “{shown}”"
-msgstr ""
+msgstr "Markiert: „{shown}“"
 
 #: src/client/features/notes/Toolbar.tsx
 msgid "Highlighter"
@@ -5895,7 +5895,7 @@ msgstr "Textmarker"
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "Highlighting is off for files this large."
-msgstr ""
+msgstr "Markieren ist bei so großen Dateien ausgeschaltet."
 
 #: src/client/components/AccountMenu.tsx
 #: src/client/components/AppSidebar.tsx
@@ -5910,7 +5910,7 @@ msgstr "Markierungen"
 
 #: src/client/features/home/previews-shelf.tsx
 msgid "Highlights <0>{count}</0>"
-msgstr ""
+msgstr "Markierungen <0>{count}</0>"
 
 #: src/client/features/daily-review/DailyReviewPage.tsx
 msgid "Highlights a day"
@@ -5962,11 +5962,11 @@ msgstr "https://example.com/a-long-read"
 
 #: src/client/features/feeds/FollowFeedForm.tsx
 msgid "https://example.com/feed.xml"
-msgstr ""
+msgstr "https://example.com/feed.xml"
 
 #: src/client/features/github-repos/ReposPage.tsx
 msgid "https://github.com/owner/repository"
-msgstr ""
+msgstr "https://github.com/owner/repository"
 
 #: src/client/features/webhooks/webhook-text.ts
 msgid "I change a highlight"
@@ -6118,7 +6118,7 @@ msgstr ""
 
 #: src/client/features/highlights/share-image.ts
 msgid "Image saved"
-msgstr ""
+msgstr "Bild gespeichert"
 
 #: src/client/features/audiobook-import/AudiobookImporter.tsx
 #: src/client/features/mail-in/MailFiles.tsx
@@ -6135,7 +6135,7 @@ msgstr "Buch importieren"
 
 #: src/client/features/import/BookImporter.tsx
 msgid "Import anyway"
-msgstr ""
+msgstr "Trotzdem importieren"
 
 #: src/client/features/import/ImportQueue.tsx
 msgid "Import more books"
@@ -6155,11 +6155,11 @@ msgstr "Importiere deine eigenen Bücher als EPUB, PDF, Markdown, Text, HTML, Wo
 
 #: src/client/features/gutenberg/FreeBooks.tsx
 msgid "Import<0> {title}</0>"
-msgstr ""
+msgstr "Importieren<0>: {title}</0>"
 
 #: src/client/features/github-repos/MdView.tsx
 msgid "Important"
-msgstr ""
+msgstr "Wichtig"
 
 #: src/client/features/book-details/book-facts.ts
 #: src/client/features/import/ImportQueue.tsx
@@ -6244,7 +6244,7 @@ msgstr "Folio installieren"
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Install it as an app"
-msgstr ""
+msgstr "Als App installieren"
 
 #: src/client/features/ask-voice/MicButton.tsx
 msgid "Interrupt and ask"
@@ -6292,11 +6292,11 @@ msgstr "IP-Adresse oder Bereich"
 
 #: src/client/features/home/Faq.tsx
 msgid "Is Folio open source?"
-msgstr ""
+msgstr "Ist Folio Open Source?"
 
 #: src/client/features/home/sample.ts
 msgid "Is Mr. Darcy as proud as everyone says?"
-msgstr ""
+msgstr "Ist Mr. Darcy so stolz, wie alle sagen?"
 
 #: src/client/features/book-details/OfferCard.tsx
 msgid "Is this your book?"
@@ -6359,7 +6359,7 @@ msgstr "Adresse"
 
 #: src/client/features/import/BookImporter.tsx
 msgid "Its audio couldn’t be read."
-msgstr ""
+msgstr "Sein Audio konnte nicht gelesen werden."
 
 #: src/client/features/import/overlay-import.ts
 msgid "Its audio files are compressed inside the EPUB."
@@ -6371,7 +6371,7 @@ msgstr "Ihre Audiodateien sind weder alle MP3 noch alle MP4."
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "JavaScript, TypeScript, Python (with numpy, pandas, sympy and matplotlib) and SQL code blocks run in your browser."
-msgstr ""
+msgstr "Codeblöcke in JavaScript, TypeScript, Python (mit numpy, pandas, sympy und matplotlib) und SQL laufen in deinem Browser."
 
 #: src/client/components/AppSidebar.tsx
 #: src/client/features/book-journal/JournalPage.tsx
@@ -6623,7 +6623,7 @@ msgstr "Helles Design"
 
 #: src/client/features/home/Features.tsx
 msgid "Light, sepia, dark or high contrast. Your font, your size, your spacing."
-msgstr ""
+msgstr "Hell, Sepia, Dunkel oder hoher Kontrast. Deine Schrift, deine Größe, deine Abstände."
 
 #: src/client/features/ask-prompts/prompt-messages.ts
 msgid "Like Explain: shows after Ask about this on a passage."
@@ -6651,7 +6651,7 @@ msgstr "Link kopiert"
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "Link to"
-msgstr ""
+msgstr "Verweis auf"
 
 #: src/client/features/account/SsoSection.tsx
 msgid "Linked"
@@ -6692,7 +6692,7 @@ msgstr "Ab {time} in Kapitel {chapter} hören"
 
 #: src/client/features/highlights/SelectionToolbar.tsx
 msgid "Listen from here"
-msgstr ""
+msgstr "Ab hier anhören"
 
 #: src/routes/account/books/index.tsx
 msgid "Listen<0> to {title}</0>"
@@ -6717,7 +6717,7 @@ msgstr "Hört zu…"
 
 #: src/client/features/github-repos/RepoHighlightsTab.tsx
 msgid "Loading highlights…"
-msgstr ""
+msgstr "Markierungen werden geladen…"
 
 #: src/client/features/reader/Reader.tsx
 msgid "Loading page"
@@ -6725,7 +6725,7 @@ msgstr "Seite wird geladen"
 
 #: src/client/features/import/BookImporter.tsx
 msgid "Loading the audiobook importer…"
-msgstr ""
+msgstr "Hörbuch-Import wird geladen…"
 
 #: src/client/components/CommandPalette.tsx
 msgid "Loading the catalogue…"
@@ -6819,7 +6819,7 @@ msgstr "Meiste Tage in Folge"
 
 #: src/client/features/highlights/SelectionToolbar.tsx
 msgid "Look up"
-msgstr ""
+msgstr "Nachschlagen"
 
 #: src/client/features/lookup/LookupCard.tsx
 msgid "Look up “{lemma}”"
@@ -6827,7 +6827,7 @@ msgstr "„{lemma}“ nachschlagen"
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Look up any word"
-msgstr ""
+msgstr "Jedes Wort nachschlagen"
 
 #: src/client/features/book-details/TitleLookupSetting.tsx
 msgid "Look up new books by title and author"
@@ -6839,7 +6839,7 @@ msgstr "{done} von {total} angesehen"
 
 #: src/client/features/feeds/FollowFeedForm.tsx
 msgid "Looking for the feed…"
-msgstr ""
+msgstr "Feed wird gesucht…"
 
 #: src/client/features/lookup/LookupCard.tsx
 msgid "Looking it up…"
@@ -6933,7 +6933,7 @@ msgstr "Zum Auditor machen"
 #: src/client/features/highlights/HighlightPopover.tsx
 #: src/client/features/highlights/HighlightsTab.tsx
 msgid "Make card"
-msgstr ""
+msgstr "Karte erstellen"
 
 #: src/client/features/vocabulary/VocabularyPage.tsx
 msgid "Make card<0> for {term}</0>"
@@ -6997,7 +6997,7 @@ msgstr "Als ungelesen markieren"
 
 #: src/client/features/home/Features.tsx
 msgid "Mark it once. Find it anywhere."
-msgstr ""
+msgstr "Einmal markieren. Überall finden."
 
 #: src/client/features/articles/article-messages.ts
 msgid "Marked as read."
@@ -7056,7 +7056,7 @@ msgstr "Menü"
 
 #: src/client/features/import/BookImporter.tsx
 msgid "Merge<0> chapter {chapterNumber} into the one before</0>"
-msgstr ""
+msgstr "Zusammenführen<0>: Kapitel {chapterNumber} mit dem vorigen</0>"
 
 #: src/client/features/ask-voice/VoiceNotices.tsx
 msgid "Microphone off"
@@ -7108,7 +7108,7 @@ msgstr "Mehr aus dieser Reihe"
 
 #: src/client/features/gutenberg/FreeBooks.tsx
 msgid "More results"
-msgstr ""
+msgstr "Mehr Ergebnisse"
 
 #: src/client/features/reading-stats/YearReviewPage.tsx
 msgid "Most highlighted"
@@ -7293,7 +7293,7 @@ msgstr "Neue Bücher werden nicht mehr nach Titel nachgeschlagen."
 #: src/client/features/flashcards/FlashcardsPage.tsx
 #: src/client/features/highlights/ReaderCard.tsx
 msgid "New card"
-msgstr ""
+msgstr "Neue Karte"
 
 #: src/routes/account/api-keys.tsx
 msgid "New ElevenLabs API key"
@@ -7335,7 +7335,7 @@ msgstr "Neues Passwort"
 
 #: src/client/features/feeds/FeedPage.tsx
 msgid "New posts"
-msgstr ""
+msgstr "Neue Beiträge"
 
 #: src/client/features/ask-prompts/PromptsPage.tsx
 msgid "New prompt"
@@ -7405,7 +7405,7 @@ msgstr "Nächster Teil der Seite"
 
 #: src/client/features/flashcards/dates.ts
 msgid "Next review {day}"
-msgstr ""
+msgstr "Nächste Wiederholung: {day}"
 
 #: src/client/features/read-aloud/SpeechDock.tsx
 #: src/client/features/read-aloud/SpeechSheet.tsx
@@ -7454,7 +7454,7 @@ msgstr "Dieses Jahr noch keine Bücher beendet."
 
 #: src/client/features/gutenberg/FreeBooks.tsx
 msgid "No books found."
-msgstr ""
+msgstr "Keine Bücher gefunden."
 
 #: src/routes/library/index.tsx
 msgid "No books match these filters."
@@ -7475,11 +7475,11 @@ msgstr "Noch keine Bücher. Importierte Bücher erscheinen hier und in deinem Re
 #: src/client/features/flashcards/dates.ts
 #: src/client/features/flashcards/FlashcardsPage.tsx
 msgid "No cards in this book yet."
-msgstr ""
+msgstr "Noch keine Karten in diesem Buch."
 
 #: src/client/features/flashcards/CardList.tsx
 msgid "No cards left in this book."
-msgstr ""
+msgstr "In diesem Buch sind keine Karten mehr."
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 #: src/routes/library/$series/$book.tsx
@@ -7512,7 +7512,7 @@ msgstr "Noch keine Ereignisse."
 
 #: src/client/features/flashcards/FlashcardsPage.tsx
 msgid "No flashcards yet. In a book, open Ask and press Make flashcards, or save a quiz question as a card. In the reader’s Highlights tab, make a card from a highlight or write one of your own. You can also make cards from the words you look up, on the Words page."
-msgstr ""
+msgstr "Noch keine Karteikarten. Öffne in einem Buch Fragen und wähle Karteikarten erstellen, oder speichere eine Quizfrage als Karte. Erstelle im Tab Markierungen der Leseansicht eine Karte aus einer Markierung oder schreib selbst eine. Du kannst auch Karten aus den Wörtern erstellen, die du nachschlägst, auf der Seite Wörter."
 
 #: src/client/features/account/sign-in-text.ts
 msgid "No Folio account is linked to that sign-in. Sign in with your password, then link it on your account page."
@@ -7592,7 +7592,7 @@ msgstr "Kein Telefon zur Hand? Nutze stattdessen einen Wiederherstellungscode: G
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "No repository is downloaded on this device."
-msgstr ""
+msgstr "Auf diesem Gerät ist kein Repository heruntergeladen."
 
 #: src/routes/library/index.tsx
 msgid "No results for “{searched}”. Try another word."
@@ -7661,7 +7661,7 @@ msgstr "Keines dieser Bücher lässt sich herunterladen. Das geht nur mit Büche
 #: src/client/features/home/previews-shelf.tsx
 #: src/client/features/reader/prefs.ts
 msgid "Normal"
-msgstr ""
+msgstr "Normal"
 
 #. The usual margins at the sides of the page
 #: src/client/features/reader/prefs.ts
@@ -7702,7 +7702,7 @@ msgstr "Nicht in diesem Buch gefunden"
 
 #: src/client/features/github-repos/RepoHighlightsTab.tsx
 msgid "Not found in this version"
-msgstr ""
+msgstr "In dieser Version nicht gefunden"
 
 #: src/client/features/book-details/ChapterMatches.tsx
 msgid "Not in the ebook"
@@ -7784,14 +7784,18 @@ msgstr "Nicht bei vertikalem Text auf einem Touchscreen."
 msgid "Not with vertical text."
 msgstr "Nicht bei vertikalem Text."
 
-#: src/client/features/github-repos/MdView.tsx
 #: src/client/features/highlights/NoteEditor.tsx
 #: src/client/features/highlights/SelectionToolbar.tsx
 #: src/client/features/notes/PanelNote.tsx
 #: src/client/features/reader/Sheets.tsx
 #: src/routes/account/notes/$id/index.tsx
 msgid "Note"
-msgstr ""
+msgstr "Notiz"
+
+#: src/client/features/github-repos/MdView.tsx
+msgctxt "a callout in a Markdown file"
+msgid "Note"
+msgstr "Hinweis"
 
 #: src/client/features/admin/InviteDialog.tsx
 msgid "Note (optional)"
@@ -7851,7 +7855,7 @@ msgstr "Noch nichts zugestellt"
 
 #: src/client/features/flashcards/dates.ts
 msgid "Nothing due. Next card due on {day}."
-msgstr ""
+msgstr "Nichts fällig. Die nächste Karte ist am {day} fällig."
 
 #: src/client/components/CommandPalette.tsx
 msgid "Nothing found in the text of your books"
@@ -7932,7 +7936,7 @@ msgstr "Es wartete nichts darauf, an Readwise gesendet zu werden."
 #: src/client/features/home/previews.tsx
 #: src/client/features/player/PlayerFrames.tsx
 msgid "Now playing"
-msgstr ""
+msgstr "Läuft gerade"
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 #: src/client/features/import/BookImporter.tsx
@@ -8041,7 +8045,7 @@ msgstr "Auf diesem Gerät"
 #: src/client/features/home/HomeHeader.tsx
 #: src/client/features/notes/NotesPanel.tsx
 msgid "On this page"
-msgstr ""
+msgstr "Auf dieser Seite"
 
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "On track"
@@ -8053,7 +8057,7 @@ msgstr ""
 
 #: src/client/features/home/Features.tsx
 msgid "One app for reading, listening and remembering."
-msgstr ""
+msgstr "Eine App zum Lesen, Hören und Behalten."
 
 #: src/client/features/audiobook-import/AudiobookImporter.tsx
 msgid "One chapter per file, in track order."
@@ -8077,7 +8081,7 @@ msgstr "Eine Seite als Bild"
 
 #: src/client/features/highlights/TagEditor.tsx
 msgid "One-word tags"
-msgstr ""
+msgstr "Tags aus einem Wort"
 
 #: src/client/features/read-aloud/VoiceMenu.tsx
 msgid "Online: sent to {host}"
@@ -8109,7 +8113,7 @@ msgstr "Mach nur weiter, wenn du das über eine App auf diesem Computer gestarte
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "Only github.com repositories can be added."
-msgstr ""
+msgstr "Nur Repositorys von github.com können hinzugefügt werden."
 
 #: src/client/features/articles/article-messages.ts
 msgid "Only http and https addresses can be saved."
@@ -8144,15 +8148,15 @@ msgstr "opds_key.revoked"
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Open a book on another device, and Folio offers the place you reached."
-msgstr ""
+msgstr "Öffne ein Buch auf einem anderen Gerät, und Folio bietet dir die Stelle an, bis zu der du gekommen bist."
 
 #: src/client/features/home/ClosingCall.tsx
 msgid "Open a book. Press play."
-msgstr ""
+msgstr "Öffne ein Buch. Drück auf Play."
 
 #: src/client/features/highlights/HighlightPopover.tsx
 msgid "Open drawn note"
-msgstr ""
+msgstr "Gezeichnete Notiz öffnen"
 
 #: src/routes/share.tsx
 msgid "Open Folio"
@@ -8181,7 +8185,7 @@ msgstr "Offene Einladungen"
 #: src/client/features/github-repos/ReposPage.tsx
 #: src/client/features/import/BookImporter.tsx
 msgid "Open it"
-msgstr ""
+msgstr "Öffnen"
 
 #: src/client/features/import/ImportQueue.tsx
 msgid "Open it<0>: {title}</0>"
@@ -8201,7 +8205,7 @@ msgstr "Gerade offen"
 
 #: src/client/features/github-repos/RepoViewer.tsx
 msgid "Open on GitHub"
-msgstr ""
+msgstr "Auf GitHub öffnen"
 
 #: src/client/features/player/PlayerFrames.tsx
 msgid "Open player:"
@@ -8221,7 +8225,7 @@ msgstr "Öffne das Buch im Reader, um offline zu markieren"
 
 #: src/client/features/home/HomeHeader.tsx
 msgid "Open the library"
-msgstr ""
+msgstr "Bibliothek öffnen"
 
 #: src/client/features/notes/InkStrips.tsx
 #: src/client/features/notes/OpenStrip.tsx
@@ -8352,7 +8356,7 @@ msgstr "Über dem Limit. Lösche etwas, um mehr hinzuzufügen."
 #: src/client/features/reading-status/status-text.ts
 #: src/client/lib/page-label.ts
 msgid "p. {page}"
-msgstr ""
+msgstr "S. {page}"
 
 #. What the progress line shows: the page in the chapter
 #: src/client/features/notes/ExportNote.tsx
@@ -8485,7 +8489,7 @@ msgstr "Ein Teil dieses Buchs ist länger, als der Import erlaubt. Entferne das 
 #: src/client/features/highlights/HighlightsTab.tsx
 #: src/routes/account/highlights/index.tsx
 msgid "Passages no longer found"
-msgstr ""
+msgstr "Nicht mehr gefundene Passagen"
 
 #: src/routes/privacy.tsx
 msgid "Passages you highlight in a repository’s files are kept with that repository: the file, the commit, the passage with a little text either side, its colour and your note. Removing the repository from your account, or deleting your account, deletes them, and they’re in your data’s download."
@@ -8566,7 +8570,7 @@ msgstr "Füge die Adresse eines Feeds oder einer Website ein."
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "Paste a repository’s address."
-msgstr ""
+msgstr "Füge die Adresse eines Repositorys ein."
 
 #: src/client/features/articles/article-messages.ts
 msgid "Paste an article’s address."
@@ -8604,7 +8608,7 @@ msgstr "Pausiere zuerst das Hören."
 #: src/client/features/library/ReadAloudButton.tsx
 #: src/client/features/reader/ChromeButtons.tsx
 msgid "Pause reading"
-msgstr ""
+msgstr "Vorlesen pausieren"
 
 #: src/client/features/webhooks/webhook-text.ts
 msgid "Paused, because its address answered that it’s gone (410)."
@@ -8640,16 +8644,16 @@ msgstr "Wähle eine M4B-Datei oder die MP3-Dateien eines Hörbuchs."
 
 #: src/client/features/home/Features.tsx
 msgid "Pick the page’s colours, one of five reading fonts, the size of the type, the line spacing, the width of the column, and whether pages turn or scroll. Folio remembers them, and your theme, font, spacing and width follow you to every device."
-msgstr ""
+msgstr "Wähle die Farben der Seite, eine von fünf Leseschriften, die Schriftgröße, den Zeilenabstand, die Spaltenbreite und ob Seiten blättern oder scrollen. Folio merkt sich das, und dein Farbschema, deine Schrift, Abstände und Breite folgen dir auf jedes Gerät."
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Pick up on any device"
-msgstr ""
+msgstr "Auf jedem Gerät weitermachen"
 
 #: src/client/features/github-repos/MdView.tsx
 #: src/client/features/reader/PictureViewer.tsx
 msgid "Picture"
-msgstr ""
+msgstr "Bild"
 
 #: src/client/features/reader/PictureViewer.tsx
 msgid "Picture at {announced}"
@@ -8666,24 +8670,24 @@ msgstr "Bilder und Cover"
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "Pictures show when you’re back online"
-msgstr ""
+msgstr "Bilder erscheinen, wenn du wieder online bist"
 
 #: src/client/features/highlights/color-names.ts
 #: src/client/features/notes/Toolbar.tsx
 msgid "Pink"
-msgstr ""
+msgstr "Rosa"
 
 #: src/client/features/highlights/color-names.ts
 msgid "Pink highlight:"
-msgstr ""
+msgstr "Rosa Markierung:"
 
 #: src/client/features/highlights/color-names.ts
 msgid "Pink strikethrough:"
-msgstr ""
+msgstr "Rosa Durchstreichung:"
 
 #: src/client/features/highlights/color-names.ts
 msgid "Pink underline:"
-msgstr ""
+msgstr "Rosa Unterstreichung:"
 
 #: src/routes/credits.tsx
 msgid "piper-phonemize and espeak-ng, compiled to WebAssembly by Diffusion Studio"
@@ -8740,7 +8744,7 @@ msgstr "EPUB wird vorbereitet…"
 
 #: src/client/features/home/Features.tsx
 msgid "Press play on any page, or any audiobook."
-msgstr ""
+msgstr "Drück auf Play, auf jeder Seite oder bei jedem Hörbuch."
 
 #: src/client/features/read-aloud/messages.ts
 msgid "Press play to start."
@@ -8752,7 +8756,7 @@ msgstr "Drück auf Ausführen oder {shortcut}."
 
 #: src/client/features/github-repos/RepoViewer.tsx
 msgid "Preview"
-msgstr ""
+msgstr "Vorschau"
 
 #: src/client/features/import/BookImporter.tsx
 msgid "Preview: chapter {chapterNumber}, page {pageNumber} of {pageCount}"
@@ -8823,15 +8827,15 @@ msgstr "Fortschritt auf der Seite"
 
 #: src/client/features/gutenberg/gutenberg-client.ts
 msgid "Project Gutenberg can’t be reached just now. Try again later."
-msgstr ""
+msgstr "Project Gutenberg ist gerade nicht erreichbar. Versuch es später noch einmal."
 
 #: src/client/features/gutenberg/gutenberg-client.ts
 msgid "Project Gutenberg doesn’t have that book any more."
-msgstr ""
+msgstr "Project Gutenberg hat dieses Buch nicht mehr."
 
 #: src/client/features/gutenberg/gutenberg-client.ts
 msgid "Project Gutenberg is busy. Try again in a minute."
-msgstr ""
+msgstr "Project Gutenberg ist ausgelastet. Versuch es in einer Minute noch einmal."
 
 #: src/client/components/AccountMenu.tsx
 #: src/client/features/account/ui.tsx
@@ -8877,7 +8881,7 @@ msgstr "QR-Code für deine Authenticator-App"
 #: src/client/features/home/Faq.tsx
 #: src/client/features/home/HomeHeader.tsx
 msgid "Questions"
-msgstr ""
+msgstr "Häufige Fragen"
 
 #: src/routes/privacy.tsx
 #: src/routes/terms.tsx
@@ -8897,7 +8901,7 @@ msgstr "Fragen und Antworten"
 
 #: src/client/features/home/Features.tsx
 msgid "Questions that can’t spoil the ending."
-msgstr ""
+msgstr "Fragen, die dir das Ende nicht verraten können."
 
 #: src/shared/ask-prompts/starters.ts
 msgid "Questions to think about"
@@ -9004,7 +9008,7 @@ msgstr "Vorlesen und Nachschlagen nutzen auch diese Sprache."
 
 #: src/client/features/highlights/SelectionToolbar.tsx
 msgid "Read aloud from here"
-msgstr ""
+msgstr "Ab hier vorlesen"
 
 #: src/client/features/account/account-messages.ts
 msgid "Read aloud hasn’t used this key in the last 30 days."
@@ -9016,7 +9020,7 @@ msgstr ""
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Read and listen offline"
-msgstr ""
+msgstr "Offline lesen und hören"
 
 #: src/client/features/account/access-token-text.ts
 msgid "Read and write"
@@ -9052,7 +9056,7 @@ msgstr "Im Vollbild lesen — blendet die Menüs aus"
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Read GitHub repositories"
-msgstr ""
+msgstr "GitHub-Repositorys lesen"
 
 #: src/client/features/articles/SaveArticleForm.tsx
 #: src/client/features/feeds/FeedItemCard.tsx
@@ -9061,7 +9065,7 @@ msgstr "Lesen"
 
 #: src/client/features/home/Hero.tsx
 msgid "Read it. Hear it. <0>Ask it.</0>"
-msgstr ""
+msgstr "Lies es. Hör es. <0>Frag es.</0>"
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Read more"
@@ -9077,7 +9081,7 @@ msgstr "Nur lesen"
 
 #: src/client/features/github-repos/ReposPage.tsx
 msgid "Read public GitHub repositories here. Folio shows them as they were at the last refresh, and never changes anything on GitHub."
-msgstr ""
+msgstr "Lies hier öffentliche GitHub-Repositorys. Folio zeigt sie so, wie sie bei der letzten Aktualisierung waren, und ändert nie etwas auf GitHub."
 
 #: src/client/features/notes/NoteAi.tsx
 msgid "Read the handwriting"
@@ -9097,7 +9101,7 @@ msgstr "Mit KI lesen"
 
 #: src/client/features/home/Features.tsx
 msgid "Read your way"
-msgstr ""
+msgstr "Lies, wie du willst"
 
 #: src/routes/account/books/index.tsx
 msgid "Read<0> {title}</0>"
@@ -9151,7 +9155,7 @@ msgstr "Lesehilfen"
 
 #: src/client/features/home/ReaderPreview.tsx
 msgid "Reading aloud marks each sentence as it’s spoken. Ask the book answers from the pages so far, with a link to the page."
-msgstr ""
+msgstr "Beim Vorlesen wird jeder Satz hervorgehoben, während er gesprochen wird. Dieses Buch fragen antwortet aus den bisher gelesenen Seiten, mit einem Link zur Seite."
 
 #: src/server/reading-stats/year-card.ts
 msgid "reading and listening"
@@ -9167,7 +9171,7 @@ msgstr "Lesen und Hören brauchen kein Konto. Mit der Anmeldung öffnest du dein
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Reading goals and streaks"
-msgstr ""
+msgstr "Leseziele und Tage in Folge"
 
 #: src/client/features/reader/SettingsPopover.tsx
 msgid "Reading mode"
@@ -9237,7 +9241,7 @@ msgstr "Wenn du das PDF erneut liest, gehen deine Änderungen an den Kapiteln ve
 
 #: src/client/features/github-repos/RepoAsk.tsx
 msgid "Reading the repository…"
-msgstr ""
+msgstr "Repository wird gelesen…"
 
 #: src/client/features/import/ImportQueue.tsx
 #: src/client/features/notes/PageTextPanel.tsx
@@ -9311,12 +9315,12 @@ msgstr "Wiederholen"
 #: src/client/features/github-repos/ReposPage.tsx
 #: src/client/features/github-repos/RepoViewer.tsx
 msgid "Refresh"
-msgstr ""
+msgstr "Aktualisieren"
 
 #: src/client/features/github-repos/ReposPage.tsx
 #: src/client/features/github-repos/RepoViewer.tsx
 msgid "Refreshing…"
-msgstr ""
+msgstr "Wird aktualisiert…"
 
 #. Text weight between light and medium
 #: src/client/features/reader/prefs.ts
@@ -9326,7 +9330,7 @@ msgstr "Normal"
 #: src/client/features/home/previews-shelf.tsx
 #: src/client/features/reader/prefs.ts
 msgid "Relaxed"
-msgstr ""
+msgstr "Weit"
 
 #: src/client/features/organise/OrganisePage.tsx
 msgid "Reload"
@@ -9339,7 +9343,7 @@ msgstr "Notiz neu laden"
 
 #: src/client/features/home/Features.tsx
 msgid "Remember"
-msgstr ""
+msgstr "Behalten"
 
 #: src/client/features/ask/suggestions.ts
 msgid "Remind me what the book has said about"
@@ -9360,7 +9364,7 @@ msgstr "Erinnere mich, was das Buch bisher sagt zum Thema …"
 #: src/client/features/webhooks/WebhooksPage.tsx
 #: src/routes/account/api-keys.tsx
 msgid "Remove"
-msgstr ""
+msgstr "Entfernen"
 
 #: src/client/features/passkeys/PasskeysSection.tsx
 msgid "Remove {name}, added {addedOn}"
@@ -9368,7 +9372,7 @@ msgstr "{name} entfernen, hinzugefügt am {addedOn}"
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "Remove {owner}/{name} from your repositories? Your highlights in it are deleted too. Nothing changes on GitHub."
-msgstr ""
+msgstr "{owner}/{name} aus deinen Repositorys entfernen? Deine Markierungen darin werden auch gelöscht. Auf GitHub ändert sich nichts."
 
 #: src/client/features/listen-queue/UpNext.tsx
 #: src/client/features/offline/DeviceDownloads.tsx
@@ -9394,7 +9398,7 @@ msgstr "Lesezeichen entfernen, {label}"
 #: src/client/features/offline/AudioDownloadButton.tsx
 #: src/client/features/offline/DownloadButton.tsx
 msgid "Remove download"
-msgstr ""
+msgstr "Download entfernen"
 
 #: src/client/features/read-aloud/messages.ts
 msgid "Remove Folio voices from this device ({size} MB)"
@@ -9410,7 +9414,7 @@ msgstr "Kursiv entfernen"
 
 #: src/client/features/github-repos/ReposPage.tsx
 msgid "Remove repository"
-msgstr ""
+msgstr "Repository entfernen"
 
 #: src/client/features/articles/article-messages.ts
 msgid "Remove the name and password from the address, then try again."
@@ -9418,7 +9422,7 @@ msgstr "Entferne Name und Passwort aus der Adresse und versuch es dann noch einm
 
 #: src/client/features/github-repos/RepoAsk.tsx
 msgid "Remove the passage"
-msgstr ""
+msgstr "Passage entfernen"
 
 #: src/client/features/ask/AskPanel.tsx
 msgid "Remove the quoted passage"
@@ -9444,7 +9448,7 @@ msgstr "Aus deinen Wörtern entfernt."
 #: src/client/features/offline/AudioDownloadButton.tsx
 #: src/client/features/offline/DownloadButton.tsx
 msgid "Removed when you sign out."
-msgstr ""
+msgstr "Wird beim Abmelden entfernt."
 
 #: src/client/features/shelves/ShelfActions.tsx
 msgid "Rename"
@@ -9512,15 +9516,15 @@ msgstr "Repositorys"
 #: src/client/features/offline/DeviceDownloads.tsx
 #: src/routes/account/repos/$id/index.tsx
 msgid "Repository"
-msgstr ""
+msgstr "Repository"
 
 #: src/client/features/github-repos/ReposPage.tsx
 msgid "Repository address"
-msgstr ""
+msgstr "Repository-Adresse"
 
 #: src/client/features/github-repos/RepoPanel.tsx
 msgid "Repository panel"
-msgstr ""
+msgstr "Repository-Panel"
 
 #: src/routes/account/system.tsx
 msgid "Requests"
@@ -9611,11 +9615,11 @@ msgstr "{subject} erneut versuchen"
 
 #: src/client/features/flashcards/ReviewSession.tsx
 msgid "Review"
-msgstr ""
+msgstr "Wiederholung"
 
 #: src/client/features/flashcards/FlashcardsPage.tsx
 msgid "Review {due}<0> cards in {title}</0>"
-msgstr ""
+msgstr "{due}<0> Karten aus {title}</0> wiederholen"
 
 #: src/client/features/import/BookImporter.tsx
 msgid "Review before saving"
@@ -9631,7 +9635,7 @@ msgstr "Wiederhole sie auf der Seite Karteikarten"
 
 #: src/client/features/flashcards/ReviewSession.tsx
 msgid "Reviewing needs JavaScript."
-msgstr ""
+msgstr "Zum Wiederholen wird JavaScript benötigt."
 
 #: src/client/features/account/AccessTokensSection.tsx
 #: src/client/features/account/OpdsSection.tsx
@@ -9678,7 +9682,7 @@ msgstr "Rolle"
 #: src/client/features/run-code/RunButtons.tsx
 #: src/client/features/run-code/RunDialog.tsx
 msgid "Run"
-msgstr ""
+msgstr "Ausführen"
 
 #: src/client/features/run-code/run-messages.ts
 msgid "Run {language} example"
@@ -9690,7 +9694,7 @@ msgstr "Alle oben, dann dieses"
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Run the code in a book"
-msgstr ""
+msgstr "Den Code in einem Buch ausführen"
 
 #: src/client/features/run-code/run-messages.ts
 msgid "Run the example that creates this table first. Tables stay until you restart SQLite or leave the book."
@@ -9778,7 +9782,7 @@ msgstr "Als Karteikarte speichern"
 #: src/client/features/highlights/HighlightsTab.tsx
 #: src/client/features/highlights/ReaderCard.tsx
 msgid "Save card"
-msgstr ""
+msgstr "Karte speichern"
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Save details"
@@ -9830,7 +9834,7 @@ msgstr "In mein Regal speichern"
 
 #: src/client/features/home/previews-shelf.tsx
 msgid "Save to My shelf"
-msgstr ""
+msgstr "In mein Regal speichern"
 
 #: src/routes/account/api-keys.tsx
 msgid "Save token"
@@ -9870,7 +9874,7 @@ msgstr "Speichere deine eigenen Prompts, etwa „Erklär es mir wie einem Anfän
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Save your Readwise token, and your highlights and notes go to Readwise, and from there to Obsidian, Notion and others."
-msgstr ""
+msgstr "Speichere dein Readwise-Token, und deine Markierungen und Notizen gehen zu Readwise und von dort zu Obsidian, Notion und anderen."
 
 #: src/client/features/account/TwoStepSection.tsx
 msgid "Save your recovery codes"
@@ -10040,11 +10044,11 @@ msgstr "Bücher, Reihen und Kapitel durchsuchen"
 
 #: src/client/features/gutenberg/gutenberg-client.ts
 msgid "Search for {shortest} to {longest} characters."
-msgstr ""
+msgstr "Suche mit {shortest} bis {longest} Zeichen."
 
 #: src/client/features/highlights/HighlightFilters.tsx
 msgid "Search highlights"
-msgstr ""
+msgstr "Markierungen durchsuchen"
 
 #: src/client/features/library/InBookSearch.tsx
 #: src/client/features/reader/ReaderSearch.tsx
@@ -10066,7 +10070,7 @@ msgstr "Notizen durchsuchen"
 
 #: src/client/features/gutenberg/FreeBooks.tsx
 msgid "Search Project Gutenberg’s free public-domain books and import one into your library. Like any book you import, it’s private to your account."
-msgstr ""
+msgstr "Durchsuche die kostenlosen gemeinfreien Bücher von Project Gutenberg und importiere eins in deine Bibliothek. Wie jedes Buch, das du importierst, ist es nur in deinem Konto sichtbar."
 
 #: src/client/components/CommandPalette.tsx
 msgid "Search the library"
@@ -10112,7 +10116,7 @@ msgstr "Abschnittsüberschrift"
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "See it in Wiktionary and Wikipedia, or have the AI translate it or explain it in context."
-msgstr ""
+msgstr "Sieh es in Wiktionary und Wikipedia nach, oder lass es von der KI übersetzen oder im Kontext erklären."
 
 #: src/client/features/book-details/OfferCard.tsx
 msgid "See it on {site}"
@@ -10129,7 +10133,7 @@ msgstr "Die Möglichkeiten auf Wikipedia ansehen"
 
 #: src/client/features/home/Hero.tsx
 msgid "See what it does"
-msgstr ""
+msgstr "Sieh, was es kann"
 
 #: src/client/features/reading-stats/StatsPage.tsx
 msgid "See your {current} in reading"
@@ -10146,7 +10150,7 @@ msgstr "Auswählen"
 
 #: src/client/features/github-repos/RepoHighlightsTab.tsx
 msgid "Select a passage in a Markdown file’s preview and choose Highlight to keep it here."
-msgstr ""
+msgstr "Wähle in der Vorschau einer Markdown-Datei eine Passage aus und dann Markieren, um sie hier zu behalten."
 
 #: src/client/features/notes/NoteEditor.tsx
 msgid "Select all"
@@ -10162,11 +10166,11 @@ msgstr "Alle angezeigten auswählen"
 
 #: src/client/features/highlights/SelectionToolbar.tsx
 msgid "Select less than about a page to highlight it"
-msgstr ""
+msgstr "Wähle weniger als etwa eine Seite aus, um sie zu markieren"
 
 #: src/client/features/highlights/HighlightsTab.tsx
 msgid "Select text on the page to highlight it or add a note."
-msgstr ""
+msgstr "Wähle Text auf der Seite aus, um ihn zu markieren oder eine Notiz hinzuzufügen."
 
 #: src/client/features/library/BulkBar.tsx
 msgid "Selected books"
@@ -10190,7 +10194,7 @@ msgstr "Bestätigungslink senden"
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Send highlights to Readwise"
-msgstr ""
+msgstr "Markierungen an Readwise senden"
 
 #: src/routes/account/index.tsx
 msgid "Send it again"
@@ -10222,7 +10226,7 @@ msgstr "Test senden"
 
 #: src/client/features/github-repos/RepoAsk.tsx
 msgid "Send the question"
-msgstr ""
+msgstr "Frage senden"
 
 #: src/client/features/articles/ArticleCard.tsx
 msgid "Send to e-reader"
@@ -10311,7 +10315,7 @@ msgstr "sessions.revoked"
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Set a daily goal, keep your streak going, and see the books you finished this year."
-msgstr ""
+msgstr "Setz dir ein Tagesziel, sammle Tage in Folge und sieh die Bücher, die du dieses Jahr beendet hast."
 
 #: src/routes/account/index.tsx
 msgid "Set password"
@@ -10342,7 +10346,7 @@ msgstr "Noch einmal teilen"
 
 #: src/client/features/highlights/HighlightPopover.tsx
 msgid "Share as image"
-msgstr ""
+msgstr "Als Bild teilen"
 
 #: src/routes/account/highlights/index.tsx
 msgid "Share as image<0> of this highlight</0>"
@@ -10374,7 +10378,7 @@ msgstr "Regalreihenfolge"
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Shelves and ratings"
-msgstr ""
+msgstr "Regale und Bewertungen"
 
 #: src/client/features/organise/OrganisePage.tsx
 msgid "Shelves for this book"
@@ -10383,7 +10387,7 @@ msgstr "Regale für dieses Buch"
 #: src/client/features/flashcards/ReviewSession.tsx
 #: src/client/features/home/previews-shelf.tsx
 msgid "Show answer"
-msgstr ""
+msgstr "Antwort zeigen"
 
 #: src/client/features/reading-stats/YearImage.tsx
 msgid "Show book covers and titles"
@@ -10404,16 +10408,16 @@ msgstr "Im Text zeigen: {name}"
 #: src/client/features/highlights/HighlightsTab.tsx
 #: src/client/features/lookup/LookupCard.tsx
 msgid "Show less"
-msgstr ""
+msgstr "Weniger zeigen"
 
 #: src/client/features/highlights/HighlightsTab.tsx
 #: src/client/features/lookup/LookupCard.tsx
 msgid "Show more"
-msgstr ""
+msgstr "Mehr zeigen"
 
 #: src/client/features/github-repos/RepoViewer.tsx
 msgid "Show pictures from other sites"
-msgstr ""
+msgstr "Bilder von anderen Websites zeigen"
 
 #: src/client/features/organise/OrganisePage.tsx
 msgid "Show them"
@@ -10470,7 +10474,7 @@ msgstr "Melde dich erneut an, um deine Prompts zu ändern."
 
 #: src/client/features/flashcards/flashcard-problems.ts
 msgid "Sign in again to save cards."
-msgstr ""
+msgstr "Melde dich wieder an, um Karten zu speichern."
 
 #: src/client/features/notes/NoteAi.tsx
 msgid "Sign in again to use AI on your notes."
@@ -10519,7 +10523,7 @@ msgstr "Melde dich an, um diese Adresse zu bestätigen. Der Link funktioniert nu
 
 #: src/client/features/highlights/HighlightsTab.tsx
 msgid "Sign in to highlight passages and keep notes on this book."
-msgstr ""
+msgstr "Melde dich an, um Passagen zu markieren und Notizen zu diesem Buch zu behalten."
 
 #: src/client/features/lookup/lookup-messages.ts
 msgid "Sign in to look up words and translate passages."
@@ -10536,7 +10540,7 @@ msgstr "Mit {ssoName} anmelden"
 #: src/client/features/home/MoreFeatures.tsx
 #: src/client/features/passkeys/PasskeySignIn.tsx
 msgid "Sign in with a passkey"
-msgstr ""
+msgstr "Mit Passkey anmelden"
 
 #: src/client/features/passkeys/PasskeysSection.tsx
 msgid "Sign in with Face ID, Touch ID, Windows Hello, your phone or a security key instead of your password. Your password keeps working."
@@ -10659,7 +10663,7 @@ msgstr "Übersprungen"
 
 #: src/client/features/home/previews.tsx
 msgid "Sleep"
-msgstr ""
+msgstr "Schlaf-Timer"
 
 #: src/client/features/player/sleep.ts
 msgid "Sleep · {minutes} min"
@@ -10667,7 +10671,7 @@ msgstr "Sleep-Timer · {minutes} Min."
 
 #: src/client/features/home/ReaderPreview.tsx
 msgid "Sleep · 12 min"
-msgstr ""
+msgstr "Schlaf-Timer · 12 Min."
 
 #: src/client/features/player/sleep.ts
 msgid "Sleep · End of chapter"
@@ -10775,7 +10779,7 @@ msgstr "Sortieren"
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Sort your books onto shelves of your own, and rate them."
-msgstr ""
+msgstr "Sortiere deine Bücher in eigene Regale und bewerte sie."
 
 #: src/client/components/SiteFooter.tsx
 #: src/client/features/home/HomeFooter.tsx
@@ -10788,7 +10792,7 @@ msgstr "Quelle: {label}"
 
 #: src/client/features/flashcards/ReviewSession.tsx
 msgid "Space shows the answer · 1 Again · 2 Hard · 3 Good · 4 Easy"
-msgstr ""
+msgstr "Leertaste zeigt die Antwort · 1 Nochmal · 2 Schwer · 3 Gut · 4 Einfach"
 
 #: src/client/features/ask-voice/voice-messages.ts
 msgid "Speech is recognised in {language}, the book’s language."
@@ -10825,7 +10829,7 @@ msgstr "Tempo {shown}x"
 
 #: src/client/features/home/previews.tsx
 msgid "Speed 1.0x"
-msgstr ""
+msgstr "Tempo 1,0x"
 
 #. Opens the page shown one word at a time
 #: src/client/features/reader/SettingsPopover.tsx
@@ -10860,11 +10864,11 @@ msgstr "Lesen beginnen"
 #: src/client/features/home/Hero.tsx
 #: src/client/features/home/HomeHeader.tsx
 msgid "Start reading free"
-msgstr ""
+msgstr "Kostenlos loslesen"
 
 #: src/client/features/flashcards/ReviewSession.tsx
 msgid "Start review ({dueCount})"
-msgstr ""
+msgstr "Wiederholung starten ({dueCount})"
 
 #: src/client/features/organise/OrganisePage.tsx
 msgid "Start<0> with {title}</0>"
@@ -10977,7 +10981,7 @@ msgstr "Angehalten: Dieser Feed hat seit über einer Woche nicht geantwortet. Fo
 #: src/client/features/github-repos/RepoAsk.tsx
 #: src/client/features/run-code/run-messages.ts
 msgid "Stopped."
-msgstr ""
+msgstr "Gestoppt."
 
 #: src/client/features/organise/organise-text.ts
 msgid "Stopped. Nothing more is sent, and what was suggested already is kept."
@@ -11002,7 +11006,7 @@ msgstr "Speicher"
 
 #: src/client/features/highlights/color-names.ts
 msgid "Strikethrough"
-msgstr ""
+msgstr "Durchstreichung"
 
 #: src/client/features/quizzes/QuizResults.tsx
 msgid "Study guide copied"
@@ -11022,7 +11026,7 @@ msgstr "Lernzettel, bis {place}, {date}"
 
 #: src/client/features/highlights/HighlightPopover.tsx
 msgid "Style"
-msgstr ""
+msgstr "Stil"
 
 #: src/client/features/import/pdf-reading.ts
 msgid "Subheading"
@@ -11107,22 +11111,22 @@ msgstr "Tabellen bleiben zwischen den SQL-Beispielen erhalten, die du in diesem 
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "Tag"
-msgstr ""
+msgstr "Tag"
 
 #: src/client/features/highlights/HighlightsTab.tsx
 #: src/client/features/highlights/TagEditor.tsx
 #: src/routes/account/highlights/index.tsx
 msgid "Tags"
-msgstr ""
+msgstr "Tags"
 
 #: src/client/features/highlights/highlight-text.ts
 #: src/client/features/highlights/TagEditor.tsx
 msgid "Tags are single words of up to 32 letters, numbers, hyphens or underscores, ten at most."
-msgstr ""
+msgstr "Tags sind einzelne Wörter aus bis zu 32 Buchstaben, Ziffern, Binde- oder Unterstrichen, höchstens zehn."
 
 #: src/client/features/highlights/highlight-list.ts
 msgid "Tags saved"
-msgstr ""
+msgstr "Tags gespeichert"
 
 #: src/routes/account/highlights/index.tsx
 msgid "Tags saved."
@@ -11150,7 +11154,7 @@ msgstr "Tippe auf die Teilen-Taste<0/> und dann auf <1>Zum Home-Bildschirm</1>. 
 
 #: src/client/features/github-repos/MdView.tsx
 msgid "Task"
-msgstr ""
+msgstr "Aufgabe"
 
 #: src/client/features/notes/PageMenu.tsx
 msgid "Template"
@@ -11272,7 +11276,7 @@ msgstr "Dieses Buch wurde nicht gefunden. Vielleicht wurde es gelöscht."
 
 #: src/client/features/gutenberg/gutenberg-client.ts
 msgid "That book’s file is larger than 50 MB."
-msgstr ""
+msgstr "Die Datei dieses Buchs ist größer als 50 MB."
 
 #: src/client/features/bookmarks/audio-bookmark-list.ts
 #: src/client/features/bookmarks/bookmark-list.ts
@@ -11362,7 +11366,7 @@ msgstr "Diese Markierung ist nicht mehr im heutigen Rückblick. Vielleicht wurde
 #: src/client/features/github-repos/repo-highlight-list.ts
 #: src/client/features/highlights/highlight-list.ts
 msgid "That highlight was already deleted."
-msgstr ""
+msgstr "Diese Markierung wurde schon gelöscht."
 
 #: src/routes/account/highlights/index.tsx
 msgid "That highlight wasn’t found. It may have been deleted already."
@@ -11386,7 +11390,7 @@ msgstr "Diese ISBN ist ungültig. Prüfe sie oder lass das Feld leer."
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "That isn’t a web address. Paste one like {EXAMPLE}."
-msgstr ""
+msgstr "Das ist keine Webadresse. Füge eine wie {EXAMPLE} ein."
 
 #: src/client/features/articles/article-messages.ts
 msgid "That isn’t a web address. Paste one like https://example.com/a-long-read."
@@ -11420,7 +11424,7 @@ msgstr "Diesen Prompt gibt es nicht mehr. Vielleicht wurde er auf einem anderen 
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "That repository has no branch or tag by that name."
-msgstr ""
+msgstr "Dieses Repository hat keinen Branch und kein Tag mit diesem Namen."
 
 #: src/client/features/admin/admin-client.ts
 msgid "That request wasn’t understood. Reload and try again."
@@ -11543,7 +11547,7 @@ msgstr "Das ist mehr, als das Modell deines Endpunkts auf einmal lesen kann. Erh
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "That’s not a repository’s address. Paste the repository’s own address, like {EXAMPLE}."
-msgstr ""
+msgstr "Das ist keine Repository-Adresse. Füge die Adresse des Repositorys selbst ein, wie {EXAMPLE}."
 
 #: src/client/features/account/account-messages.ts
 msgid "That’s this Folio server’s own address."
@@ -11663,7 +11667,7 @@ msgstr "Die Datenbank ist auf diesem Server nicht eingerichtet, daher ist keine 
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "The download is of an older version ({sha}). It still opens offline until you update it."
-msgstr ""
+msgstr "Der Download ist eine ältere Version ({sha}). Er lässt sich offline weiter öffnen, bis du ihn aktualisierst."
 
 #: src/routes/privacy.tsx
 msgid "the e-reader keys you make, with the name you gave each, when it was made and last used, never the key itself. A key can list your own books and articles and download them as EPUB files, and sync your reading place with KOReader, until you revoke it, it goes 180 days unused, or you change your password or sign out everywhere;"
@@ -11788,15 +11792,15 @@ msgstr "Die letzte Prüfung ist fehlgeschlagen: Der Feed ist größer als 5 MB. 
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "The last check failed: the feed’s address is on a private network. It will try again."
-msgstr ""
+msgstr "Die letzte Prüfung ist fehlgeschlagen: Die Adresse des Feeds liegt in einem privaten Netzwerk. Es wird erneut versucht."
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "The last check failed: the site didn’t let Folio in. It will try again."
-msgstr ""
+msgstr "Die letzte Prüfung ist fehlgeschlagen: Die Website hat Folio nicht hereingelassen. Es wird erneut versucht."
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "The last check failed: the site has no feed at that address. It will try again."
-msgstr ""
+msgstr "Die letzte Prüfung ist fehlgeschlagen: Die Website hat unter dieser Adresse keinen Feed. Es wird erneut versucht."
 
 #: src/client/features/reading-stats/StatsPage.tsx
 msgid "The last year"
@@ -11808,7 +11812,7 @@ msgstr "Das letzte Jahr, Tag für Tag"
 
 #: src/client/features/home/HomeFooter.tsx
 msgid "The library"
-msgstr ""
+msgstr "Die Bibliothek"
 
 #: src/client/components/NotFound.tsx
 msgid "The link may be old, or the page number may be outside the book."
@@ -11884,7 +11888,7 @@ msgstr "Lesezeichen des PDFs"
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "The people, places and terms in the chapters you’ve read, with the pages that name them, built on your own AI key."
-msgstr ""
+msgstr "Die Personen, Orte und Begriffe in den Kapiteln, die du gelesen hast, mit den Seiten, die sie nennen, erstellt mit deinem eigenen KI-Schlüssel."
 
 #: src/routes/credits.tsx
 msgid "the phoneme rules Kokoro’s voices need, ported from kokoro.js by hexgrad"
@@ -11900,7 +11904,7 @@ msgstr "den Verlag"
 
 #: src/client/features/home/sample.ts
 msgid "The room thinks so by the end of his first evening: his manners turn the tide of his popularity, and he is"
-msgstr ""
+msgstr "So sieht es der Saal am Ende seines ersten Abends: Sein Benehmen kostet ihn die Gunst aller, und er gilt als"
 
 #: src/client/features/book-details/page-notices.ts
 msgid "the series"
@@ -12004,7 +12008,7 @@ msgstr ""
 
 #: src/client/features/home/sample.ts
 msgid "The whole plot in one sentence, said with a straight face."
-msgstr ""
+msgstr "Die ganze Handlung in einem Satz, todernst gesagt."
 
 #: src/routes/copyright.tsx
 msgid "the work you own;"
@@ -12060,7 +12064,7 @@ msgstr "Auf diesem Gerät ist kein Platz für dieses Buch ({size})."
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "There isn’t room on this device for this repository (about {size})."
-msgstr ""
+msgstr "Auf diesem Gerät ist kein Platz für dieses Repository (etwa {size})."
 
 #: src/client/features/organise/organise-text.ts
 msgid "There was nothing to go through. The page is up to date now."
@@ -12084,7 +12088,7 @@ msgstr "Das sind deine neuen Wiederherstellungscodes. Die alten funktionieren ni
 
 #: src/client/features/github-repos/RepoHighlightsTab.tsx
 msgid "These passages changed or moved since you highlighted them, so they can’t be shown in the file."
-msgstr ""
+msgstr "Diese Passagen haben sich geändert oder wurden verschoben, seit du sie markiert hast, daher können sie nicht in der Datei gezeigt werden."
 
 #: src/routes/library/index.tsx
 msgid "These rules can’t be read any more. Edit them to use this shelf."
@@ -12250,7 +12254,7 @@ msgstr "Dieses Gerät erzeugt die Folio-Stimme langsamer, als sie liest, daher k
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "This download has no pictures: the repository has more than {most} of them, or more than {size}. They show when you’re online."
-msgstr ""
+msgstr "Dieser Download hat keine Bilder: Das Repository hat mehr als {most} davon oder mehr als {size}. Die Bilder erscheinen, wenn du online bist."
 
 #: src/client/features/read-aloud/messages.ts
 msgid "This ElevenLabs voice is no longer available. Pick another voice."
@@ -12306,15 +12310,15 @@ msgstr "Diese Datei konnte nicht gelesen werden."
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "This file is stored with Git LFS, which Folio can’t show."
-msgstr ""
+msgstr "Diese Datei liegt in Git LFS, das Folio nicht anzeigen kann."
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "This file is too large to show here ({size}). Open it on GitHub."
-msgstr ""
+msgstr "Diese Datei ist zu groß, um sie hier zu zeigen ({size}). Öffne sie auf GitHub."
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "This file isn’t in the latest version."
-msgstr ""
+msgstr "Diese Datei ist nicht in der neuesten Version."
 
 #: src/client/features/import/BookImporter.tsx
 msgid "This file’s cover couldn’t be read. Choose an image or keep the generated cover."
@@ -12334,11 +12338,11 @@ msgstr "Diese Markierung hat schon eine Notiz. <0>Diese Notiz öffnen</0>"
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "This is a binary file ({size})."
-msgstr ""
+msgstr "Das ist eine Binärdatei ({size})."
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "This is a submodule: another repository, which Folio doesn’t open."
-msgstr ""
+msgstr "Das ist ein Submodul: ein anderes Repository, das Folio nicht öffnet."
 
 #: src/client/features/notes/NoteEditor.tsx
 msgid "This is the end of the page."
@@ -12450,7 +12454,7 @@ msgstr "Diese Seite wurde geändert oder verschoben, daher kann das Lesezeichen 
 
 #: src/client/features/highlights/highlight-list.ts
 msgid "This page changed since it loaded. Reload it to highlight."
-msgstr ""
+msgstr "Diese Seite hat sich seit dem Laden geändert. Lade sie neu, um zu markieren."
 
 #: src/routes/copyright.tsx
 msgid "This page is about uploads. Folio’s code and the parts it uses are credited on <0>Credits</0>, and in the <1>source repository</1>."
@@ -12491,7 +12495,7 @@ msgstr "Dieser Teil des Buchs hat sich geändert, daher kann das Lesezeichen ihn
 #: src/client/features/highlights/HighlightsTab.tsx
 #: src/routes/account/highlights/index.tsx
 msgid "This passage changed or moved, so it can’t be shown on the page."
-msgstr ""
+msgstr "Diese Passage hat sich geändert oder wurde verschoben, daher kann sie nicht auf der Seite gezeigt werden."
 
 #: src/client/features/passkeys/passkey-problems.ts
 msgid "This passkey is already set up for a Folio account."
@@ -12515,27 +12519,27 @@ msgstr "Dieses PDF besteht aus gescannten Seiten ohne Text. Folio kann solche Se
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "This repository is empty."
-msgstr ""
+msgstr "Dieses Repository ist leer."
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "This repository is too big to download: {fileCount}, {size} of source. Downloads hold up to {mostFiles} and {mostSize} of source."
-msgstr ""
+msgstr "Dieses Repository ist zu groß zum Herunterladen: {fileCount}, {size} Quellcode. Downloads fassen bis zu {mostFiles} und {mostSize} Quellcode."
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "This repository is too big to download: GitHub lists only part of its files. Downloads hold up to {mostFiles} and {mostSize} of source."
-msgstr ""
+msgstr "Dieses Repository ist zu groß zum Herunterladen: GitHub listet nur einen Teil seiner Dateien. Downloads fassen bis zu {mostFiles} und {mostSize} Quellcode."
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "This repository isn’t downloaded on this device."
-msgstr ""
+msgstr "Dieses Repository ist auf diesem Gerät nicht heruntergeladen."
 
 #: src/client/features/github-repos/repo-highlight-list.ts
 msgid "This repository was refreshed on another device. Reload the page to highlight."
-msgstr ""
+msgstr "Dieses Repository wurde auf einem anderen Gerät aktualisiert. Lade die Seite neu, um zu markieren."
 
 #: src/client/features/highlights/live-lists.ts
 msgid "This sentence is already highlighted."
-msgstr ""
+msgstr "Dieser Satz ist schon markiert."
 
 #: src/client/features/book-details/AudiobookTranscript.tsx
 msgid "This server"
@@ -12563,7 +12567,7 @@ msgstr "Dieses Jahr"
 
 #: src/client/features/flashcards/FlashcardsPage.tsx
 msgid "Those cards weren’t found. They may have been deleted already."
-msgstr ""
+msgstr "Diese Karten wurden nicht gefunden. Vielleicht wurden sie schon gelöscht."
 
 #: src/client/features/book-details/page-notices.ts
 msgid "Those details couldn’t be saved. Check the title and author, then try again."
@@ -12607,7 +12611,7 @@ msgstr "Die Zeit, die du angemeldet mit Lesen und Hören verbringst, auf allen G
 
 #: src/client/features/github-repos/MdView.tsx
 msgid "Tip"
-msgstr ""
+msgstr "Tipp"
 
 #: src/client/features/audiobook-import/AudiobookImporter.tsx
 #: src/client/features/book-details/LookupPanel.tsx
@@ -12620,7 +12624,7 @@ msgstr "Titel"
 
 #: src/client/features/gutenberg/FreeBooks.tsx
 msgid "Title or author"
-msgstr ""
+msgstr "Titel oder Autor"
 
 #: src/routes/library/index.tsx
 msgid "Title, author or series"
@@ -12781,7 +12785,7 @@ msgstr "Transkripte"
 #: src/client/features/highlights/SelectionToolbar.tsx
 #: src/client/features/lookup/LookupCard.tsx
 msgid "Translate"
-msgstr ""
+msgstr "Übersetzen"
 
 #: src/client/features/lookup/LookupCard.tsx
 msgid "Translate passage"
@@ -12996,7 +13000,7 @@ msgstr "unter einer Minute"
 
 #: src/client/features/highlights/color-names.ts
 msgid "Underline"
-msgstr ""
+msgstr "Unterstreichung"
 
 #: src/client/features/notes/Toolbar.tsx
 msgid "Undo"
@@ -13004,11 +13008,11 @@ msgstr "Rückgängig"
 
 #: src/client/features/feeds/FeedPage.tsx
 msgid "Unfollow"
-msgstr ""
+msgstr "Nicht mehr folgen"
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "Unfollowed. Its posts are gone from your Feed."
-msgstr ""
+msgstr "Du folgst ihm nicht mehr. Seine Beiträge sind nicht mehr in deinem Feed."
 
 #: src/routes/account/system.tsx
 msgid "Unknown"
@@ -13062,15 +13066,15 @@ msgstr "Als Nächstes: {title}"
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "Update download"
-msgstr ""
+msgstr "Download aktualisieren"
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "Updated to {sha}."
-msgstr ""
+msgstr "Auf {sha} aktualisiert."
 
 #: src/client/features/github-repos/ReposPage.tsx
 msgid "Updated to <0>{sha}</0> · checked {checked}"
-msgstr ""
+msgstr "Auf <0>{sha}</0> aktualisiert · geprüft {checked}"
 
 #: src/client/features/import/ImportQueue.tsx
 msgid "Uploading pictures… {done} of {total}"
@@ -13174,7 +13178,7 @@ msgstr "Sprache nutzen"
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Use your fingerprint, face or device PIN, with no password to type."
-msgstr ""
+msgstr "Nutze Fingerabdruck, Gesicht oder Geräte-PIN, ohne ein Passwort einzugeben."
 
 #: src/client/features/admin/UsersList.tsx
 msgid "User"
@@ -13262,7 +13266,7 @@ msgstr "Nutzt deinen Endpunkt, mit den Seiten bis hier."
 
 #: src/client/features/home/Features.tsx
 msgid "Uses your own Anthropic or OpenAI key, or your own OpenAI-compatible endpoint, and they bill you directly; Folio adds nothing. Answers link to pages with a Claude model."
-msgstr ""
+msgstr "Nutzt deinen eigenen Anthropic- oder OpenAI-Schlüssel oder deinen eigenen OpenAI-kompatiblen Endpunkt, und sie rechnen direkt mit dir ab; Folio schlägt nichts auf. Mit einem Claude-Modell verlinken Antworten auf Seiten."
 
 #: src/routes/terms.tsx
 msgid "Using Folio"
@@ -13279,7 +13283,7 @@ msgstr "Nutzt die Seiten bis {page}. Tutormodus: Fragen antwortet mit Gegenfrage
 #: src/client/features/home/previews.tsx
 #: src/client/features/home/ReaderPreview.tsx
 msgid "Using pages up to {scope}"
-msgstr ""
+msgstr "Nutzt die Seiten bis {scope}"
 
 #: src/client/features/player/PlayerAskSheet.tsx
 msgid "Using the book up to {time} in chapter {chapter}"
@@ -13327,7 +13331,7 @@ msgstr "Vertikal, von rechts nach links"
 
 #: src/client/features/github-repos/RepoViewer.tsx
 msgid "View"
-msgstr ""
+msgstr "Ansicht"
 
 #: src/routes/privacy.tsx
 msgid "Visiting Folio"
@@ -13341,7 +13345,7 @@ msgstr "vocabulary.saving_changed"
 #: src/client/features/home/previews.tsx
 #: src/client/features/read-aloud/VoiceMenu.tsx
 msgid "Voice"
-msgstr ""
+msgstr "Stimme"
 
 #: src/routes/account/api-keys.tsx
 msgid "Voice model"
@@ -13368,7 +13372,7 @@ msgstr "Die Stimmen kommen von deinem Gerät. Weitere fügst du in den Einstellu
 #: src/client/features/highlights/SelectionToolbar.tsx
 #: src/client/features/lookup/LookupCard.tsx
 msgid "Wait for the current answer to finish"
-msgstr ""
+msgstr "Warte, bis die aktuelle Antwort fertig ist"
 
 #: src/client/features/import/ImportQueue.tsx
 msgid "Waiting"
@@ -13397,7 +13401,7 @@ msgstr "Wartet, bis du fortsetzt"
 
 #: src/client/features/github-repos/MdView.tsx
 msgid "Warning"
-msgstr ""
+msgstr "Warnung"
 
 #: src/client/features/run-code/RunDialog.tsx
 msgid "Warning:"
@@ -13464,7 +13468,7 @@ msgstr "Willkommen bei Folio, <0>{username}</0>. Dein Konto ist bereit."
 
 #: src/client/features/home/Faq.tsx
 msgid "What do the AI features cost?"
-msgstr ""
+msgstr "Was kosten die KI-Funktionen?"
 
 #: src/client/features/reader/Reader.tsx
 msgid "What does “{term}” mean here?"
@@ -13500,7 +13504,7 @@ msgstr "Was er fragt"
 
 #: src/client/features/home/Features.tsx
 msgid "What it does"
-msgstr ""
+msgstr "Was es kann"
 
 #: src/client/features/connected-apps/ConsentPage.tsx
 msgid "What it may do"
@@ -13612,7 +13616,7 @@ msgstr ""
 
 #: src/client/features/home/Faq.tsx
 msgid "Which voices does Read aloud use?"
-msgstr ""
+msgstr "Welche Stimmen nutzt Vorlesen?"
 
 #: src/routes/privacy.tsx
 msgid "while you sign in with a passkey or single sign-on, or add a passkey, the IP address it started from, for up to two hours;"
@@ -13645,7 +13649,7 @@ msgstr ""
 
 #: src/client/features/home/sample.ts
 msgid "Who says Elizabeth is only “tolerable”?"
-msgstr ""
+msgstr "Wer sagt, Elizabeth sei nur „passabel“?"
 
 #: src/shared/ask-prompts/starters.ts
 msgid "Who's who so far"
@@ -13653,11 +13657,11 @@ msgstr "Wer ist wer bisher"
 
 #: src/client/features/home/previews.tsx
 msgid "Whole book"
-msgstr ""
+msgstr "Ganzes Buch"
 
 #: src/client/features/home/sample.ts
 msgid "Why does Mrs. Bennet care who rents Netherfield?"
-msgstr ""
+msgstr "Warum ist es Mrs. Bennet wichtig, wer Netherfield mietet?"
 
 #: src/routes/privacy.tsx
 msgid "Why Folio keeps it"
@@ -13703,7 +13707,7 @@ msgstr "Wiktionary hat keinen Eintrag zu „{term}“."
 
 #: src/client/features/highlights/HighlightFilters.tsx
 msgid "With a note"
-msgstr ""
+msgstr "Mit Notiz"
 
 #: src/client/features/book-details/AudiobookTranscript.tsx
 msgid "With a transcript, Folio marks each sentence of the paired ebook as the narrator reads it, and can start listening from any of them."
@@ -13715,23 +13719,23 @@ msgstr ""
 
 #: src/client/features/home/Features.tsx
 msgid "With an account, ask the AI about what you’re reading and get answers from the book itself, each with a link to the page it came from. It only sees the pages you’ve read, unless you ask it to use the whole book. Select a passage to have it explained, or ask for a recap of the story so far."
-msgstr ""
+msgstr "Mit einem Konto fragst du die KI zu dem, was du liest, und bekommst Antworten aus dem Buch selbst, jede mit einem Link zur Seite, von der sie stammt. Die KI sieht nur die Seiten, die du gelesen hast, außer du bittest sie, das ganze Buch zu nutzen. Wähle eine Passage aus, um sie erklärt zu bekommen, oder bitte um eine Zusammenfassung der bisherigen Geschichte."
 
 #: src/client/features/home/Faq.tsx
 msgid "With an account, download a book, an audiobook, or a GitHub repository you’ve added, to read or listen with no connection. You can highlight, add notes and bookmark in a downloaded book offline too, and the changes are saved to your account once you’re back online. Your account page lists what this device keeps, and how much room it takes. Downloads are removed when you sign out."
-msgstr ""
+msgstr "Mit einem Konto lädst du ein Buch, ein Hörbuch oder ein hinzugefügtes GitHub-Repository herunter, um ohne Verbindung zu lesen oder zu hören. Auch offline kannst du in einem heruntergeladenen Buch markieren, Notizen hinzufügen und Lesezeichen setzen, und die Änderungen werden in deinem Konto gespeichert, sobald du wieder online bist. Deine Kontoseite zeigt, was dieses Gerät speichert und wie viel Platz es braucht. Downloads werden beim Abmelden entfernt."
 
 #: src/client/features/home/Features.tsx
 msgid "With an account, highlight a passage in one of four colours, as a fill, an underline or a line through, and add a note to it. Your highlights follow you to every device and gather on one page across your books. Bookmark a page to come back to, and export your highlights as Markdown, CSV or JSON, with a citation under each if you want one."
-msgstr ""
+msgstr "Mit einem Konto markierst du eine Passage in einer von vier Farben, als Füllung, Unterstreichung oder Durchstreichung, und fügst eine Notiz hinzu. Deine Markierungen folgen dir auf jedes Gerät und sammeln sich auf einer Seite über alle Bücher hinweg. Setz ein Lesezeichen auf eine Seite, um zu ihr zurückzukehren, und exportiere deine Markierungen als Markdown, CSV oder JSON, auf Wunsch mit einer Quellenangabe unter jeder."
 
 #: src/client/features/home/Features.tsx
 msgid "With an account, import an EPUB, a PDF, a Markdown file or a ZIP of Markdown, a plain text file, a saved web page, a Word document, a FictionBook file or a DRM-free Kindle book. Your browser reads the file, so the file itself is never uploaded, and the book is yours alone: no one else can open it."
-msgstr ""
+msgstr "Mit einem Konto importierst du ein EPUB, ein PDF, eine Markdown-Datei oder ein ZIP mit Markdown, eine reine Textdatei, eine gespeicherte Webseite, ein Word-Dokument, eine FictionBook-Datei oder ein DRM-freies Kindle-Buch. Dein Browser liest die Datei, die Datei selbst wird also nie hochgeladen, und das Buch gehört nur dir: Niemand sonst kann es öffnen."
 
 #: src/client/features/home/Features.tsx
 msgid "With an account, import an M4B or MP3 audiobook and play it in the same player, with chapters, a sleep timer and listening bookmarks. Ask the AI a question out loud while you listen: the reading pauses, and you hear the answer."
-msgstr ""
+msgstr "Mit einem Konto importierst du ein M4B- oder MP3-Hörbuch und hörst es im selben Player, mit Kapiteln, Schlaf-Timer und Hör-Lesezeichen. Stell der KI beim Zuhören laut eine Frage: Die Wiedergabe pausiert, und du hörst die Antwort."
 
 #: src/client/features/book-details/TitleLookupSetting.tsx
 msgid "With this on, Folio’s server sends the title and author of each new book or audiobook with no ISBN, or whose ISBN isn’t found, to Open Library and Google Books, and the start of an audiobook’s title to LibriVox."
@@ -13743,7 +13747,7 @@ msgstr "Wenn das an ist, sendet der Server von Folio Titel und Autor jedes neuen
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "With your account."
-msgstr ""
+msgstr "Mit deinem Konto."
 
 #: src/routes/account/api-keys.tsx
 msgid "With your Readwise token saved, Folio sends your highlights and their notes to your Readwise account: the ones you have now, then each new or edited one shortly after you save it. From Readwise they can go on to Obsidian, Notion and others. Removing the token stops it."
@@ -13789,7 +13793,7 @@ msgstr "Wörter ({wordCount})"
 
 #: src/client/features/highlights/HighlightFilters.tsx
 msgid "Words in a passage, note or tag"
-msgstr ""
+msgstr "Wörter in Passage, Notiz oder Tag"
 
 #: src/client/features/vocabulary/VocabularyPage.tsx
 msgid "Words you look up are no longer saved."
@@ -13814,7 +13818,7 @@ msgstr "Einen zweiten Blick wert"
 #: src/client/features/highlights/SelectionToolbar.tsx
 #: src/client/features/notes/InkStrips.tsx
 msgid "Write"
-msgstr ""
+msgstr "Schreiben"
 
 #: src/client/features/import/BookImporter.tsx
 msgid "Write a number, such as 2 or 1.5."
@@ -13835,7 +13839,7 @@ msgstr "Schreib ein Wort oder eine Wendung so, wie das Buch es schreibt, und dan
 
 #: src/client/features/highlights/SelectionToolbar.tsx
 msgid "Write below this paragraph"
-msgstr ""
+msgstr "Unter diesem Absatz schreiben"
 
 #: src/client/features/notes/NotesPanel.tsx
 msgid "Write in the text"
@@ -13907,7 +13911,7 @@ msgstr "X-Ray braucht eine Verbindung. Versuch es noch einmal, wenn du wieder on
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "X-Ray: who’s who so far"
-msgstr ""
+msgstr "X-Ray: Wer ist wer bisher"
 
 #: src/client/features/book-details/PrivateBookPage.tsx
 #: src/client/features/import/BookImporter.tsx
@@ -13927,47 +13931,47 @@ msgstr "Jahresziele"
 #: src/client/features/highlights/color-names.ts
 #: src/client/features/notes/Toolbar.tsx
 msgid "Yellow"
-msgstr ""
+msgstr "Gelb"
 
 #: src/client/features/highlights/color-names.ts
 msgid "Yellow highlight:"
-msgstr ""
+msgstr "Gelbe Markierung:"
 
 #: src/client/features/highlights/color-names.ts
 msgid "Yellow strikethrough:"
-msgstr ""
+msgstr "Gelbe Durchstreichung:"
 
 #: src/client/features/highlights/color-names.ts
 msgid "Yellow underline:"
-msgstr ""
+msgstr "Gelbe Unterstreichung:"
 
 #: src/client/features/home/Faq.tsx
 msgid "Yes, through Folio’s API. Make an access token on your account page, and a script, an app or an AI agent can read your books, reading progress, highlights, notes and flashcards with it. An agent such as Claude Code can also connect to Folio’s MCP server at {mcpPath} with the token, to search your books and ask about them on your own AI key, only up to your place. Claude can connect by signing in, with no token: add a custom connector with that address, and choose what it may do. With a read and write token, the API can also add, change and delete highlights, saved articles and shelves. A read-only token can’t change anything, and you can revoke a token or disconnect an app at any time."
-msgstr ""
+msgstr "Ja, über die API von Folio. Erstelle auf deiner Kontoseite ein Zugriffstoken, und ein Skript, eine App oder ein KI-Agent kann damit deine Bücher, deinen Lesefortschritt, deine Markierungen, Notizen und Karteikarten lesen. Ein Agent wie Claude Code kann sich mit dem Token auch mit dem MCP-Server von Folio unter {mcpPath} verbinden, um deine Bücher zu durchsuchen und mit deinem eigenen KI-Schlüssel Fragen zu ihnen zu stellen, nur bis zu deiner Stelle. Claude kann sich per Anmeldung verbinden, ohne Token: Füge einen benutzerdefinierten Connector mit dieser Adresse hinzu und wähle, was er darf. Mit einem Token zum Lesen und Schreiben kann die API auch Markierungen, gespeicherte Artikel und Regale hinzufügen, ändern und löschen. Ein Token nur zum Lesen kann nichts ändern, und du kannst ein Token jederzeit widerrufen oder eine App trennen."
 
 #: src/client/features/home/Faq.tsx
 msgid "Yes, through Readwise. Save your Readwise access token under API keys on your account page, and Folio sends your highlights and their notes to your Readwise account, then each new or edited one shortly after. From Readwise they can go on to Obsidian, Notion and others. Removing the token stops it."
-msgstr ""
+msgstr "Ja, über Readwise. Speichere dein Readwise-Zugriffstoken unter API-Schlüssel auf deiner Kontoseite, und Folio sendet deine Markierungen und ihre Notizen an dein Readwise-Konto, danach jede neue oder bearbeitete kurz darauf. Von Readwise können sie weiter zu Obsidian, Notion und anderen. Wenn du das Token entfernst, hört das auf."
 
 #: src/client/features/home/Faq.tsx
 msgid "Yes, under the MIT licence, so you can read how it works or run your own copy."
-msgstr ""
+msgstr "Ja, unter der MIT-Lizenz, also kannst du nachlesen, wie es funktioniert, oder deine eigene Kopie betreiben."
 
 #: src/client/features/home/Faq.tsx
 msgid "Yes, under the MIT licence. Read the <0>source code</0> to see how it works, or to run your own copy."
-msgstr ""
+msgstr "Ja, unter der MIT-Lizenz. Lies den <0>Quellcode</0>, um zu sehen, wie es funktioniert, oder um deine eigene Kopie zu betreiben."
 
 #: src/client/features/home/Faq.tsx
 msgid "Yes, with KOReader’s Progress sync. Make an e-reader key on your account page, then in KOReader choose Progress sync, then Custom sync server, with Folio’s address followed by {koreaderPath}, your username, and the key as the password. It syncs EPUB or PDF books you imported from the same file KOReader opens. It keeps your place, not highlights."
-msgstr ""
+msgstr "Ja, mit Progress sync von KOReader. Erstelle auf deiner Kontoseite einen E-Reader-Schlüssel und wähle dann in KOReader Progress sync und danach Custom sync server, mit der Adresse von Folio gefolgt von {koreaderPath}, deinem Benutzernamen und dem Schlüssel als Passwort. Synchronisiert werden EPUB- oder PDF-Bücher, die du aus derselben Datei importiert hast, die KOReader öffnet. Es behält deine Position, nicht die Markierungen."
 
 #: src/client/features/home/Faq.tsx
 msgid "Yes. Folio doesn’t come with books: you bring your own, and they’re kept in your account. An account is free, and it also gives you Ask the AI and X-Ray, audiobooks and articles, highlights, notes and flashcards, a reading journal, word lookup and a vocabulary list, running code, GitHub repositories, reading goals, shelves, offline reading and listening, sync across devices and passkeys. The Sign in page says how to get one."
-msgstr ""
+msgstr "Ja. Folio bringt keine Bücher mit: Du bringst deine eigenen mit, und sie liegen in deinem Konto. Ein Konto ist kostenlos und bietet dir außerdem Fragen an die KI und X-Ray, Hörbücher und Artikel, Markierungen, Notizen und Karteikarten, ein Lesetagebuch, Wörter nachschlagen und eine Vokabelliste, Code ausführen, GitHub-Repositorys, Leseziele, Regale, offline lesen und hören, Synchronisierung zwischen Geräten und Passkeys. Auf der Anmeldeseite steht, wie du eins bekommst."
 
 #: src/client/features/home/Faq.tsx
 msgid "Yes. Only you can open them. Other readers never see them in their library, in search or in share links, and deleting one removes it at once."
-msgstr ""
+msgstr "Ja. Nur du kannst sie öffnen. Andere Leser sehen sie nie in ihrer Bibliothek, in der Suche oder in geteilten Links, und wenn du eins löschst, ist es sofort weg."
 
 #: src/client/features/admin/UsersList.tsx
 msgid "You"
@@ -13975,7 +13979,7 @@ msgstr "Du"
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "You already follow that feed."
-msgstr ""
+msgstr "Du folgst diesem Feed schon."
 
 #: src/client/features/import/BookImporter.tsx
 msgid "You already have “{title}” by {author}."
@@ -14007,7 +14011,7 @@ msgstr "Du hast diese Datei schon: „{title}“ von {author}."
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "You already have this repository."
-msgstr ""
+msgstr "Du hast dieses Repository schon."
 
 #: src/client/features/ask/AskPanel.tsx
 #: src/client/features/github-repos/RepoAsk.tsx
@@ -14040,15 +14044,15 @@ msgstr "Du kannst bis zu {MAX_SHELVES_PER_USER, plural, one {# Regal} other {# R
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "You don’t follow any feeds yet."
-msgstr ""
+msgstr "Du folgst noch keinen Feeds."
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "You follow {max} feeds, the most Folio keeps. Unfollow one first."
-msgstr ""
+msgstr "Du folgst {max} Feeds, so vielen, wie Folio speichert. Folge zuerst einem nicht mehr."
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "You follow as many feeds as Folio keeps. Unfollow one first."
-msgstr ""
+msgstr "Du folgst so vielen Feeds, wie Folio speichert. Folge zuerst einem nicht mehr."
 
 #: src/client/features/ask/study.ts
 msgid "You got {right} of {total} right."
@@ -14108,7 +14112,7 @@ msgstr ""
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "You haven’t added a repository yet."
-msgstr ""
+msgstr "Du hast noch kein Repository hinzugefügt."
 
 #: src/client/features/ask-prompts/prompt-messages.ts
 msgid "You haven’t saved a prompt yet. Start from one of these, or write your own."
@@ -14170,7 +14174,7 @@ msgstr "Du kehrst zurück zu"
 #: src/routes/account/books/$id/index.tsx
 #: src/routes/read/$book/$part/{-$n}.tsx
 msgid "You’re offline"
-msgstr ""
+msgstr "Du bist offline"
 
 #: src/client/features/ask/WrittenQuestion.tsx
 msgid "You’re offline, so your answer can’t be marked."
@@ -14178,11 +14182,11 @@ msgstr "Du bist offline, deshalb kann deine Antwort nicht bewertet werden."
 
 #: src/client/features/gutenberg/gutenberg-client.ts
 msgid "You’re offline. Check your connection and try again."
-msgstr ""
+msgstr "Du bist offline. Prüf deine Verbindung und versuch es noch einmal."
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "You’re offline. These repositories are downloaded on this device."
-msgstr ""
+msgstr "Du bist offline. Diese Repositorys sind auf diesem Gerät heruntergeladen."
 
 #: src/client/features/listen-queue/queue-store.ts
 msgid "You’re offline. Try again when you’re back online."
@@ -14198,7 +14202,7 @@ msgstr "Du bist abgemeldet. Melde dich wieder an, um Fragen zu diesem Buch zu st
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "You’re signed out. Sign in again to follow feeds."
-msgstr ""
+msgstr "Du bist abgemeldet. Melde dich wieder an, um Feeds zu folgen."
 
 #: src/client/features/articles/article-messages.ts
 msgid "You’re signed out. Sign in again to save articles."
@@ -14206,11 +14210,11 @@ msgstr "Du bist abgemeldet. Melde dich erneut an, um Artikel zu speichern."
 
 #: src/client/features/gutenberg/gutenberg-client.ts
 msgid "You’re signed out. Sign in again to search."
-msgstr ""
+msgstr "Du bist abgemeldet. Melde dich wieder an, um zu suchen."
 
 #: src/client/features/feeds/FeedPage.tsx
 msgid "You’re signed out. Sign in again to see your Feed."
-msgstr ""
+msgstr "Du bist abgemeldet. Melde dich wieder an, um deinen Feed zu sehen."
 
 #: src/client/features/account/account-messages.ts
 msgid "You’re the only admin. Make someone else an admin on the Users page first."
@@ -14274,7 +14278,7 @@ msgstr "Du wurdest abgemeldet. Melde dich an, um Lesezeichen zu behalten."
 #: src/client/features/github-repos/repo-highlight-list.ts
 #: src/client/features/highlights/highlight-list.ts
 msgid "You’ve been signed out. Sign in to keep highlights."
-msgstr ""
+msgstr "Du wurdest abgemeldet. Melde dich an, um Markierungen zu behalten."
 
 #: src/client/features/xray/xray-view.ts
 msgid "You’ve built a lot of X-Ray this hour."
@@ -14286,7 +14290,7 @@ msgstr "Du hast in dieser Stunde viel X-Ray erstellt. Versuch es um {time} noch 
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "You’ve done that a lot in the last hour. Try again later."
-msgstr ""
+msgstr "Das hast du in der letzten Stunde oft gemacht. Versuch es später noch einmal."
 
 #: src/client/features/book-details/SendBook.tsx
 msgid "You’ve downloaded {downloads} books in the last hour. Try again later."
@@ -14302,11 +14306,11 @@ msgstr "Du hast deine Daten in der letzten Stunde {max}-mal heruntergeladen. Ver
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "You’ve followed a lot of feeds in the last hour. Try again after {time}."
-msgstr ""
+msgstr "Du bist in der letzten Stunde vielen Feeds gefolgt. Versuch es nach {time} Uhr noch einmal."
 
 #: src/client/features/feeds/feed-messages.ts
 msgid "You’ve followed a lot of feeds in the last hour. Try again later."
-msgstr ""
+msgstr "Du bist in der letzten Stunde vielen Feeds gefolgt. Versuch es später noch einmal."
 
 #: src/client/features/import/import-problems.ts
 msgid "You’ve imported {books} books in the last hour. Try again after {time}."
@@ -14343,7 +14347,7 @@ msgstr "Du hast in der letzten Stunde 60 Anfragen gestellt. Mach später weiter.
 #: src/client/features/highlights/share-image.ts
 #: src/server/quote-card/handler.ts
 msgid "You’ve made a lot of images. Try again in a few minutes."
-msgstr ""
+msgstr "Du hast viele Bilder erstellt. Versuch es in ein paar Minuten noch einmal."
 
 #: src/client/features/connected-apps/ConsentPage.tsx
 msgid "You’ve opened this page many times in a few minutes. Wait 15 minutes, then connect again from the app."
@@ -14351,11 +14355,11 @@ msgstr "Du hast diese Seite in wenigen Minuten sehr oft geöffnet. Warte 15 Minu
 
 #: src/client/features/flashcards/flashcard-problems.ts
 msgid "You’ve reached {max} flashcards for this book. Delete some on the Flashcards page to save more."
-msgstr ""
+msgstr "Du hast die Grenze von {max} Karteikarten für dieses Buch erreicht. Lösche einige auf der Seite Karteikarten, um mehr zu speichern."
 
 #: src/client/features/flashcards/flashcard-problems.ts
 msgid "You’ve reached {max} flashcards. Delete some on the Flashcards page to save more."
-msgstr ""
+msgstr "Du hast die Grenze von {max} Karteikarten erreicht. Lösche einige auf der Seite Karteikarten, um mehr zu speichern."
 
 #: src/client/features/read-aloud/messages.ts
 msgid "You’ve read a lot aloud with online voices this hour. Try again at {time}."
@@ -14379,7 +14383,7 @@ msgstr "Du hast in der letzten Minute viel gespeichert. Warte kurz und versuche 
 
 #: src/client/features/gutenberg/gutenberg-client.ts
 msgid "You’ve searched or fetched many free books this hour. Try again in {minutes, plural, one {# minute} other {# minutes}}."
-msgstr ""
+msgstr "Du hast in dieser Stunde viele kostenlose Bücher gesucht oder geladen. Versuch es in {minutes, plural, one {# Minute} other {# Minuten}} noch einmal."
 
 #: src/client/features/webhooks/webhook-text.ts
 msgid "You’ve sent ten tests in the last hour. Try again later."
@@ -14619,7 +14623,7 @@ msgstr "Deine Daten"
 
 #: src/client/features/home/Faq.tsx
 msgid "Your device’s own voices, which are free and speak any language your device does. Or the Folio voice, a natural voice in many languages that’s downloaded once, sounds the same on every device and works offline. With your own ElevenLabs or OpenAI key, their voices can read too, and so can a speech server of your own, such as Kokoro, saved as your endpoint. Online voices are labelled, because they send the text to their maker to be spoken."
-msgstr ""
+msgstr "Die eigenen Stimmen deines Geräts, die kostenlos sind und jede Sprache sprechen, die dein Gerät spricht. Oder die Folio-Stimme, eine natürliche Stimme in vielen Sprachen, die einmal heruntergeladen wird, auf jedem Gerät gleich klingt und offline funktioniert. Mit deinem eigenen ElevenLabs- oder OpenAI-Schlüssel können auch deren Stimmen vorlesen, ebenso ein eigener Sprachserver wie Kokoro, als dein Endpunkt gespeichert. Online-Stimmen sind gekennzeichnet, weil sie den Text zum Sprechen an ihren Anbieter senden."
 
 #: src/client/features/account/OpdsSection.tsx
 msgid "Your e-reader keys"
@@ -14912,7 +14916,7 @@ msgstr ""
 
 #: src/client/features/home/Features.tsx
 msgid "Your own books"
-msgstr ""
+msgstr "Deine eigenen Bücher"
 
 #: src/routes/account/api-keys.tsx
 msgid "Your own endpoint"
@@ -14951,7 +14955,7 @@ msgstr "Dein Anbieter meldet, dass auf deinem Schlüssel kein Guthaben mehr ist.
 
 #: src/client/features/github-repos/RepoAsk.tsx
 msgid "Your question about the repository"
-msgstr ""
+msgstr "Deine Frage zum Repository"
 
 #: src/client/features/ask/AskPanel.tsx
 msgid "Your question about this book"

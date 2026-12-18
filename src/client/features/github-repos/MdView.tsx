@@ -14,7 +14,7 @@ import { PICTURES_OFFLINE_TEXT } from './repo-messages'
 import { repoHref, repoRawHref } from './repos-client'
 
 const ALERT_TITLE: Record<AlertKind, MessageDescriptor> = {
-  note: msg`Note`,
+  note: msg({ message: 'Note', context: 'a callout in a Markdown file' }),
   tip: msg`Tip`,
   important: msg`Important`,
   warning: msg`Warning`,

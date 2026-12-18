@@ -497,36 +497,12 @@ msgstr ""
 msgid "{count} behind"
 msgstr ""
 
-#: src/client/features/import/BookImporter.tsx
-msgid "{count} couldn’t be read"
-msgstr ""
-
-#: src/client/features/import/BookImporter.tsx
-msgid "{count} from the web (Folio doesn’t fetch them)"
-msgstr ""
-
-#: src/client/features/import/BookImporter.tsx
-msgid "{count} not in the file"
-msgstr ""
-
 #: src/client/features/github-repos/repo-messages.ts
 msgid "{count} of {most} repositories"
 msgstr ""
 
 #: src/client/features/ratings/rating-text.ts
 msgid "{count} out of 5"
-msgstr ""
-
-#: src/client/features/import/BookImporter.tsx
-msgid "{count} past the room left in your library ({left} of {room})"
-msgstr ""
-
-#: src/client/features/import/BookImporter.tsx
-msgid "{count} past this book’s limit of {maxPictures} pictures or 30 MB"
-msgstr ""
-
-#: src/client/features/import/BookImporter.tsx
-msgid "{count} too large, even shrunk"
 msgstr ""
 
 #: src/client/features/reading-stats/stats-copy.ts
@@ -856,6 +832,30 @@ msgstr ""
 
 #: src/client/features/organise/organise-text.ts
 msgid "{mostWaiting} suggestions are waiting for you, the most there can be. Look through some of them first."
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "{n, plural, one {{count} couldn’t be read} other {{count} couldn’t be read}}"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "{n, plural, one {{count} from the web (Folio doesn’t fetch them)} other {{count} from the web (Folio doesn’t fetch them)}}"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "{n, plural, one {{count} not in the file} other {{count} not in the file}}"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "{n, plural, one {{count} past the room left in your library ({left} of {room})} other {{count} past the room left in your library ({left} of {room})}}"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "{n, plural, one {{count} past this book’s limit of {maxPictures} pictures or 30 MB} other {{count} past this book’s limit of {maxPictures} pictures or 30 MB}}"
+msgstr ""
+
+#: src/client/features/import/BookImporter.tsx
+msgid "{n, plural, one {{count} too large, even shrunk} other {{count} too large, even shrunk}}"
 msgstr ""
 
 #: src/client/features/reading-stats/stats-copy.ts
@@ -7784,12 +7784,16 @@ msgstr ""
 msgid "Not with vertical text."
 msgstr ""
 
-#: src/client/features/github-repos/MdView.tsx
 #: src/client/features/highlights/NoteEditor.tsx
 #: src/client/features/highlights/SelectionToolbar.tsx
 #: src/client/features/notes/PanelNote.tsx
 #: src/client/features/reader/Sheets.tsx
 #: src/routes/account/notes/$id/index.tsx
+msgid "Note"
+msgstr ""
+
+#: src/client/features/github-repos/MdView.tsx
+msgctxt "a callout in a Markdown file"
 msgid "Note"
 msgstr ""
 

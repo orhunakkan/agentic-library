@@ -497,18 +497,6 @@ msgstr "{count} ahead"
 msgid "{count} behind"
 msgstr "{count} behind"
 
-#: src/client/features/import/BookImporter.tsx
-msgid "{count} couldn’t be read"
-msgstr "{count} couldn’t be read"
-
-#: src/client/features/import/BookImporter.tsx
-msgid "{count} from the web (Folio doesn’t fetch them)"
-msgstr "{count} from the web (Folio doesn’t fetch them)"
-
-#: src/client/features/import/BookImporter.tsx
-msgid "{count} not in the file"
-msgstr "{count} not in the file"
-
 #: src/client/features/github-repos/repo-messages.ts
 msgid "{count} of {most} repositories"
 msgstr "{count} of {most} repositories"
@@ -516,18 +504,6 @@ msgstr "{count} of {most} repositories"
 #: src/client/features/ratings/rating-text.ts
 msgid "{count} out of 5"
 msgstr "{count} out of 5"
-
-#: src/client/features/import/BookImporter.tsx
-msgid "{count} past the room left in your library ({left} of {room})"
-msgstr "{count} past the room left in your library ({left} of {room})"
-
-#: src/client/features/import/BookImporter.tsx
-msgid "{count} past this book’s limit of {maxPictures} pictures or 30 MB"
-msgstr "{count} past this book’s limit of {maxPictures} pictures or 30 MB"
-
-#: src/client/features/import/BookImporter.tsx
-msgid "{count} too large, even shrunk"
-msgstr "{count} too large, even shrunk"
 
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "{current, plural, one {{days}-day streak} other {{days}-day streak}}"
@@ -857,6 +833,30 @@ msgstr "{model} at <0>{baseUrl}</0> · {contextTokens, plural, one {# token} oth
 #: src/client/features/organise/organise-text.ts
 msgid "{mostWaiting} suggestions are waiting for you, the most there can be. Look through some of them first."
 msgstr "{mostWaiting} suggestions are waiting for you, the most there can be. Look through some of them first."
+
+#: src/client/features/import/BookImporter.tsx
+msgid "{n, plural, one {{count} couldn’t be read} other {{count} couldn’t be read}}"
+msgstr "{n, plural, one {{count} couldn’t be read} other {{count} couldn’t be read}}"
+
+#: src/client/features/import/BookImporter.tsx
+msgid "{n, plural, one {{count} from the web (Folio doesn’t fetch them)} other {{count} from the web (Folio doesn’t fetch them)}}"
+msgstr "{n, plural, one {{count} from the web (Folio doesn’t fetch them)} other {{count} from the web (Folio doesn’t fetch them)}}"
+
+#: src/client/features/import/BookImporter.tsx
+msgid "{n, plural, one {{count} not in the file} other {{count} not in the file}}"
+msgstr "{n, plural, one {{count} not in the file} other {{count} not in the file}}"
+
+#: src/client/features/import/BookImporter.tsx
+msgid "{n, plural, one {{count} past the room left in your library ({left} of {room})} other {{count} past the room left in your library ({left} of {room})}}"
+msgstr "{n, plural, one {{count} past the room left in your library ({left} of {room})} other {{count} past the room left in your library ({left} of {room})}}"
+
+#: src/client/features/import/BookImporter.tsx
+msgid "{n, plural, one {{count} past this book’s limit of {maxPictures} pictures or 30 MB} other {{count} past this book’s limit of {maxPictures} pictures or 30 MB}}"
+msgstr "{n, plural, one {{count} past this book’s limit of {maxPictures} pictures or 30 MB} other {{count} past this book’s limit of {maxPictures} pictures or 30 MB}}"
+
+#: src/client/features/import/BookImporter.tsx
+msgid "{n, plural, one {{count} too large, even shrunk} other {{count} too large, even shrunk}}"
+msgstr "{n, plural, one {{count} too large, even shrunk} other {{count} too large, even shrunk}}"
 
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "{n, plural, one {# book} other {# books}}"
@@ -7784,12 +7784,16 @@ msgstr "Not with vertical text on a touch screen."
 msgid "Not with vertical text."
 msgstr "Not with vertical text."
 
-#: src/client/features/github-repos/MdView.tsx
 #: src/client/features/highlights/NoteEditor.tsx
 #: src/client/features/highlights/SelectionToolbar.tsx
 #: src/client/features/notes/PanelNote.tsx
 #: src/client/features/reader/Sheets.tsx
 #: src/routes/account/notes/$id/index.tsx
+msgid "Note"
+msgstr "Note"
+
+#: src/client/features/github-repos/MdView.tsx
+msgctxt "a callout in a Markdown file"
 msgid "Note"
 msgstr "Note"
 
