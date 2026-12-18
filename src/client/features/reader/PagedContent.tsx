@@ -10,20 +10,23 @@ interface Props {
   highlightRoot?: React.Ref<HTMLDivElement>
 }
 
-export function PagedContent({ blocks, footnotes, onFootnote, highlightRoot }: Props) {
-  const { t } = useLingui()
-  const [open, setOpen] = useState<{ key: string; meaning: string; left: number; top: number } | null>(null)
-  const rootRef = useRef<HTMLDivElement>(null)
-  const tipId = useId()
-  const footnotesId = useId()
+interface GlossTooltip {
+  key: string
+  meaning: string
+  left: number
+  top: number
+}
+
+function useGlossTooltip(blocks: Block[], rootRef: React.RefObject<HTMLDivElement | null>) {
+  const [open, setOpen] = useState<GlossTooltip | null>(null)
 
   useEffect(() => {
     if (!open) return
-    const onPointer = (e: PointerEvent) => {
-      if (!(e.target as HTMLElement).closest?.('[data-gloss]')) setOpen(null)
+    const onPointer = (event: PointerEvent) => {
+      if (!(event.target as HTMLElement).closest?.('[data-gloss]')) setOpen(null)
     }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(null)
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(null)
     }
     const onResize = () => setOpen(null)
     document.addEventListener('pointerdown', onPointer)
@@ -64,61 +67,111 @@ export function PagedContent({ blocks, footnotes, onFootnote, highlightRoot }: P
     })
   }
 
-  const footnoteLabel = (mark: string) => t`Footnote ${mark}`
+  return { open, showGloss }
+}
 
-  const renderInline = (inline: Inline, key: string): ReactNode => {
-    if (inline.type === 'arabic') {
-      return (
-        <span key={key} lang="ar" dir="rtl" className="arabic">
-          {inline.text}
-        </span>
-      )
-    }
-    if (inline.type === 'footnoteRef') {
-      return (
-        <button
-          key={key}
-          type="button"
-          data-highlight-skip
-          data-testid="reader-footnote-ref"
-          data-key={inline.refId}
-          onClick={() => onFootnote(inline.refId)}
-          aria-label={footnoteLabel(inline.text)}
-          className="mx-0.5 inline-grid min-w-[1.35em] -translate-y-[0.45em] place-items-center rounded-[5px] bg-r-accent/12 px-1 align-baseline font-sans text-[0.62em] leading-[1.5] font-semibold text-r-accent transition hover:bg-r-accent hover:text-r-paper eink:bg-r-paper eink:ring-1 eink:ring-r-ink"
-        >
-          {inline.text}
-        </button>
-      )
-    }
-    let node: ReactNode = inline.text
-    if (inline.italic) node = <em>{node}</em>
-    if (inline.bold) node = <strong>{node}</strong>
-    if (inline.gloss) {
-      const meaning = inline.gloss
-      return (
-        <button
-          key={key}
-          type="button"
-          data-gloss
-          data-testid="reader-gloss"
-          data-key={key}
-          aria-expanded={open?.key === key}
-          aria-describedby={open?.key === key ? tipId : undefined}
-          onClick={(e) => showGloss(key, meaning, e.currentTarget)}
-          className="gloss inline p-0 text-inherit [font:inherit]"
-        >
-          {node}
-        </button>
-      )
-    }
-    return <span key={key}>{node}</span>
+interface InlineRenderContext {
+  openGlossKey: string | null
+  tipId: string
+  footnoteLabel: (mark: string) => string
+  onFootnote: (id: string) => void
+  onShowGloss: (key: string, meaning: string, target: HTMLElement) => void
+}
+
+function renderInline(inline: Inline, key: string, context: InlineRenderContext): ReactNode {
+  if (inline.type === 'arabic') {
+    return (
+      <span key={key} lang="ar" dir="rtl" className="arabic">
+        {inline.text}
+      </span>
+    )
+  }
+  if (inline.type === 'footnoteRef') {
+    return (
+      <button
+        key={key}
+        type="button"
+        data-highlight-skip
+        data-testid="reader-footnote-ref"
+        data-key={inline.refId}
+        onClick={() => context.onFootnote(inline.refId)}
+        aria-label={context.footnoteLabel(inline.text)}
+        className="mx-0.5 inline-grid min-w-[1.35em] -translate-y-[0.45em] place-items-center rounded-[5px] bg-r-accent/12 px-1 align-baseline font-sans text-[0.62em] leading-[1.5] font-semibold text-r-accent transition hover:bg-r-accent hover:text-r-paper eink:bg-r-paper eink:ring-1 eink:ring-r-ink"
+      >
+        {inline.text}
+      </button>
+    )
+  }
+  let node: ReactNode = inline.text
+  if (inline.italic) node = <em>{node}</em>
+  if (inline.bold) node = <strong>{node}</strong>
+  if (inline.gloss) {
+    const meaning = inline.gloss
+    return (
+      <button
+        key={key}
+        type="button"
+        data-gloss
+        data-testid="reader-gloss"
+        data-key={key}
+        aria-expanded={context.openGlossKey === key}
+        aria-describedby={context.openGlossKey === key ? context.tipId : undefined}
+        onClick={(event) => context.onShowGloss(key, meaning, event.currentTarget)}
+        className="gloss inline p-0 text-inherit [font:inherit]"
+      >
+        {node}
+      </button>
+    )
+  }
+  return <span key={key}>{node}</span>
+}
+
+function PageFootnotes({ footnotes, onFootnote }: { footnotes: Footnote[]; onFootnote: (id: string) => void }) {
+  const { t } = useLingui()
+  const footnotesId = useId()
+  return (
+    <aside aria-labelledby={footnotesId} className="mt-10 border-t border-r-line pt-5">
+      <h2 id={footnotesId} className="eyebrow mb-3 font-sans text-r-muted">
+        {t`Footnotes`}
+      </h2>
+      <ol className="space-y-1.5 font-sans text-[14px] leading-snug text-r-muted">
+        {footnotes.map((footnote, i) => (
+          <li key={footnote.id}>
+            <button
+              type="button"
+              data-testid="reader-footnote"
+              data-key={footnote.id}
+              onClick={() => onFootnote(footnote.id)}
+              className="flex gap-2 text-left transition hover:text-r-ink"
+            >
+              <span className="font-semibold text-r-accent">{i + 1}.</span>
+              <span className="line-clamp-2">{footnote.content.map((c) => c.text).join('')}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </aside>
+  )
+}
+
+export function PagedContent({ blocks, footnotes, onFootnote, highlightRoot }: Props) {
+  const { t } = useLingui()
+  const rootRef = useRef<HTMLDivElement>(null)
+  const tipId = useId()
+  const { open, showGloss } = useGlossTooltip(blocks, rootRef)
+  const inlineContext: InlineRenderContext = {
+    openGlossKey: open?.key ?? null,
+    tipId,
+    footnoteLabel: (mark) => t`Footnote ${mark}`,
+    onFootnote,
+    onShowGloss: showGloss,
   }
 
   return (
     <div ref={rootRef} className="relative [.reader-spread_&]:static">
       <div ref={highlightRoot} data-highlight-root={highlightRoot ? '' : undefined}>
         {blocks.map((block) => {
-          const children = block.content.map((inline, i) => renderInline(inline, `${block.id}:${i}`))
+          const children = block.content.map((inline, i) => renderInline(inline, `${block.id}:${i}`, inlineContext))
           if (block.type === 'heading') {
             const shallow = (block.depth ?? 2) <= 2
             const Tag = shallow ? 'h2' : 'h3'
@@ -128,7 +181,7 @@ export function PagedContent({ blocks, footnotes, onFootnote, highlightRoot }: P
               </Tag>
             )
           }
-          const onlyArabic = block.content.length > 0 && block.content.every((i) => i.type === 'arabic')
+          const onlyArabic = block.content.length > 0 && block.content.every((inline) => inline.type === 'arabic')
           return (
             <p
               key={block.id}
@@ -152,29 +205,7 @@ export function PagedContent({ blocks, footnotes, onFootnote, highlightRoot }: P
         </div>
       )}
 
-      {footnotes.length > 0 && (
-        <aside aria-labelledby={footnotesId} className="mt-10 border-t border-r-line pt-5">
-          <h2 id={footnotesId} className="eyebrow mb-3 font-sans text-r-muted">
-            {t`Footnotes`}
-          </h2>
-          <ol className="space-y-1.5 font-sans text-[14px] leading-snug text-r-muted">
-            {footnotes.map((footnote, i) => (
-              <li key={footnote.id}>
-                <button
-                  type="button"
-                  data-testid="reader-footnote"
-                  data-key={footnote.id}
-                  onClick={() => onFootnote(footnote.id)}
-                  className="flex gap-2 text-left transition hover:text-r-ink"
-                >
-                  <span className="font-semibold text-r-accent">{i + 1}.</span>
-                  <span className="line-clamp-2">{footnote.content.map((c) => c.text).join('')}</span>
-                </button>
-              </li>
-            ))}
-          </ol>
-        </aside>
-      )}
+      {footnotes.length > 0 && <PageFootnotes footnotes={footnotes} onFootnote={onFootnote} />}
     </div>
   )
 }

@@ -111,25 +111,18 @@ export function Page({
               : undefined
           }
         >
-          {vertical ? (
+          {vertical || spread ? (
             <>
               {corner}
               {/** Until it is measured, and without JavaScript, a strip to scroll sideways, which the keyboard can reach. */}
               <div
-                data-testid="reader-vertical"
-                className="reader-vertical"
-                data-measured={spread ? 'on' : undefined}
-                tabIndex={spread ? undefined : 0}
+                key={vertical ? 'vertical' : 'spread'}
+                data-testid={vertical ? 'reader-vertical' : 'reader-spread'}
+                className={vertical ? 'reader-vertical' : 'reader-spread'}
+                data-measured={vertical && spread ? 'on' : undefined}
+                tabIndex={vertical && !spread ? 0 : undefined}
               >
-                <PageBody view={view} onFootnote={onFootnote} onRoot={onRoot} vertical />
-                <div className="reader-spread-end" aria-hidden />
-              </div>
-            </>
-          ) : spread ? (
-            <>
-              {corner}
-              <div data-testid="reader-spread" className="reader-spread">
-                <PageBody view={view} onFootnote={onFootnote} onRoot={onRoot} />
+                <PageBody view={view} onFootnote={onFootnote} onRoot={onRoot} vertical={vertical} />
                 <div className="reader-spread-end" aria-hidden />
               </div>
             </>
@@ -240,6 +233,12 @@ const REDUCED_VARIANTS = {
 const TAP_SLOP = 10
 /** A tap ends within this many milliseconds; a longer press is the start of selecting a word. */
 const TAP_MS = 500
+/** Minimum horizontal travel in pixels for a touch gesture to count as a page-turn swipe. */
+const SWIPE_MIN_PX = 64
+/** Minimum ratio of horizontal to vertical travel for a swipe, so diagonal scrolls don't turn pages. */
+const SWIPE_RATIO = 1.5
+/** A swipe completes within this many milliseconds; slower drags are ignored. */
+const SWIPE_MAX_MS = 800
 
 /**
  * Turns on touch: a quick horizontal swipe turns a whole page, forward when pushed against the way the book's lines
@@ -257,24 +256,24 @@ function useTouchTurns({
 }) {
   const touch = useRef<{ x: number; y: number; at: number } | null>(null)
   return {
-    onTouchStart: (e: React.TouchEvent) => {
-      const t = e.touches[0]
-      touch.current = t ? { x: t.clientX, y: t.clientY, at: Date.now() } : null
+    onTouchStart: (event: React.TouchEvent) => {
+      const startTouch = event.touches[0]
+      touch.current = startTouch ? { x: startTouch.clientX, y: startTouch.clientY, at: Date.now() } : null
     },
-    onTouchEnd: (e: React.TouchEvent) => {
+    onTouchEnd: (event: React.TouchEvent) => {
       const start = touch.current
-      const endTouch = e.changedTouches[0]
+      const endTouch = event.changedTouches[0]
       touch.current = null
       if (!start || !endTouch) return
       const dx = endTouch.clientX - start.x
       const dy = endTouch.clientY - start.y
       const elapsed = Date.now() - start.at
       if (Math.abs(dx) < TAP_SLOP && Math.abs(dy) < TAP_SLOP && elapsed <= TAP_MS) {
-        if (onTap({ x: endTouch.clientX, y: endTouch.clientY, target: e.target })) e.preventDefault()
+        if (onTap({ x: endTouch.clientX, y: endTouch.clientY, target: event.target })) event.preventDefault()
         return
       }
-      if (window.getSelection()?.toString() || dragsSideways(e.target)) return
-      if (Math.abs(dx) >= 64 && Math.abs(dx) >= 1.5 * Math.abs(dy) && elapsed <= 800)
+      if (window.getSelection()?.toString() || dragsSideways(event.target)) return
+      if (Math.abs(dx) >= SWIPE_MIN_PX && Math.abs(dx) >= SWIPE_RATIO * Math.abs(dy) && elapsed <= SWIPE_MAX_MS)
         onSwipe(swipeDirection(dx, progression))
     },
   }

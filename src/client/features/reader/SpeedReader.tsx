@@ -69,47 +69,24 @@ function readWords(root: HTMLElement, lang: string) {
 const ROUND_BUTTON =
   'grid size-11 shrink-0 place-items-center rounded-full text-r-ink transition hover:bg-r-line/60 eink:hover:bg-transparent aria-disabled:cursor-default aria-disabled:opacity-35 eink:size-12 forced-colors:border forced-colors:border-[ButtonText]'
 
-/**
- * Speed reading: the page one word at a time, large and centred in the book's type, in a modal dialog over the reader.
- * It opens playing, from `source.from`, each word shown for its `wordMs`, with a bar of progress through the page.
- * Space pauses and plays, the arrows move a sentence back or forward the way the book reads, ArrowUp and ArrowDown
- * change the pace in steps of 25, and Escape closes. At the page's end it offers the next page, which `onNextPage`
- * turns to: the next `source` then reads from its start. `onClose` is told the last word shown. The pace is kept on
- * this device.
- */
-export function SpeedReader({
+function useSpeedPlayback({
   open,
-  source,
-  lang,
-  dir,
-  atBookEnd,
-  onNextPage,
-  onClose,
+  words,
+  sentences,
+  from,
+  toggleButton,
 }: {
   open: boolean
-  /** The page read; null while the next page loads. */
-  source: SpeedSource | null
-  lang: string
-  dir: TextDirection
-  /** Whether the page read is the book's last. */
-  atBookEnd: boolean
-  onNextPage: () => void
-  onClose: (last: ShownWord | null) => void
+  words: RsvpWord[]
+  sentences: [number, number][]
+  from: number
+  toggleButton: React.RefObject<HTMLButtonElement | null>
 }) {
-  const { t } = useLingui()
-  const dialog = useRef<HTMLDialogElement>(null)
-  const toggleButton = useRef<HTMLButtonElement>(null)
   const [pace, setPace] = useState(() => speedReadingPace(readItem(browserStorage(), SPEED_READING_KEY)))
   const [index, setIndex] = useState(0)
   const [playing, setPlaying] = useState(true)
   /** Whether the page's last word has had its time, so the page's end shows. */
   const [ended, setEnded] = useState(false)
-  const root = source?.root ?? null
-  const from = source?.from ?? 0
-  const { words, sentences } = useMemo<{ words: RsvpWord[]; sentences: [number, number][] }>(
-    () => (root ? readWords(root, lang) : { words: [], sentences: [] }),
-    [root, lang],
-  )
 
   /**
    * A new page, or the same page opened again, starts playing from where it was opened, with focus on Pause: the Next
@@ -120,17 +97,7 @@ export function SpeedReader({
     setPlaying(true)
     setEnded(false)
     toggleButton.current?.focus({ preventScroll: true })
-  }, [words, from])
-
-  useEffect(() => {
-    const el = dialog.current
-    if (!el || !open) return
-    if (!el.open) el.showModal()
-    toggleButton.current?.focus({ preventScroll: true })
-    return () => {
-      if (el.open) el.close()
-    }
-  }, [open])
+  }, [words, from, toggleButton])
 
   const word = words[index]
   const atPageEnd = words.length === 0 || ended
@@ -166,6 +133,144 @@ export function SpeedReader({
     }
     setPlaying(!playing)
   }
+
+  return { pace, index, playing, word, atPageEnd, changePace, toSentence, toggle }
+}
+
+function SpeedControls({
+  dir,
+  playing,
+  pace,
+  toggleButton,
+  onSentence,
+  onToggle,
+  onPace,
+}: {
+  dir: TextDirection
+  playing: boolean
+  pace: number
+  toggleButton: React.RefObject<HTMLButtonElement | null>
+  onSentence: (direction: 1 | -1) => void
+  onToggle: () => void
+  onPace: (direction: 1 | -1) => void
+}) {
+  const { t } = useLingui()
+  return (
+    <div dir={dir} className="flex flex-wrap items-center justify-center gap-1">
+      <button
+        type="button"
+        data-testid="reader-speed-back"
+        aria-label={t`Back a sentence`}
+        onClick={() => onSentence(-1)}
+        className={ROUND_BUTTON}
+      >
+        <ChevronsLeft className="size-5 rtl:-scale-x-100" aria-hidden />
+      </button>
+      <button
+        ref={toggleButton}
+        type="button"
+        data-testid="reader-speed-toggle"
+        aria-label={t({ message: 'Pause', comment: 'Pauses speed reading; pressed while it is paused' })}
+        aria-pressed={!playing}
+        onClick={onToggle}
+        className={ROUND_BUTTON}
+      >
+        {playing ? <Pause className="size-5" aria-hidden /> : <Play className="size-5" aria-hidden />}
+      </button>
+      <button
+        type="button"
+        data-testid="reader-speed-forward"
+        aria-label={t`Forward a sentence`}
+        onClick={() => onSentence(1)}
+        className={ROUND_BUTTON}
+      >
+        <ChevronsRight className="size-5 rtl:-scale-x-100" aria-hidden />
+      </button>
+      <button
+        type="button"
+        data-testid="reader-speed-slower"
+        aria-label={t({ message: 'Slower', comment: 'Shows the words of speed reading more slowly' })}
+        aria-disabled={pace <= MIN_SPEED_PACE}
+        onClick={() => onPace(-1)}
+        className={ROUND_BUTTON}
+      >
+        <Minus className="size-5" aria-hidden />
+      </button>
+      <span
+        data-testid="reader-speed-pace"
+        aria-live="polite"
+        className="min-w-[7.5rem] px-1 text-center text-[13px] tabular-nums"
+      >
+        {t`${pace} words a minute`}
+      </span>
+      <button
+        type="button"
+        data-testid="reader-speed-faster"
+        aria-label={t({ message: 'Faster', comment: 'Shows the words of speed reading more quickly' })}
+        aria-disabled={pace >= MAX_SPEED_PACE}
+        onClick={() => onPace(1)}
+        className={ROUND_BUTTON}
+      >
+        <Plus className="size-5" aria-hidden />
+      </button>
+    </div>
+  )
+}
+
+/**
+ * Speed reading: the page one word at a time, large and centred in the book's type, in a modal dialog over the reader.
+ * It opens playing, from `source.from`, each word shown for its `wordMs`, with a bar of progress through the page.
+ * Space pauses and plays, the arrows move a sentence back or forward the way the book reads, ArrowUp and ArrowDown
+ * change the pace in steps of 25, and Escape closes. At the page's end it offers the next page, which `onNextPage`
+ * turns to: the next `source` then reads from its start. `onClose` is told the last word shown. The pace is kept on
+ * this device.
+ */
+export function SpeedReader({
+  open,
+  source,
+  lang,
+  dir,
+  atBookEnd,
+  onNextPage,
+  onClose,
+}: {
+  open: boolean
+  /** The page read; null while the next page loads. */
+  source: SpeedSource | null
+  lang: string
+  dir: TextDirection
+  /** Whether the page read is the book's last. */
+  atBookEnd: boolean
+  onNextPage: () => void
+  onClose: (last: ShownWord | null) => void
+}) {
+  const { t } = useLingui()
+  const dialog = useRef<HTMLDialogElement>(null)
+  const toggleButton = useRef<HTMLButtonElement>(null)
+  const root = source?.root ?? null
+  const from = source?.from ?? 0
+  const { words, sentences } = useMemo<{ words: RsvpWord[]; sentences: [number, number][] }>(
+    () => (root ? readWords(root, lang) : { words: [], sentences: [] }),
+    [root, lang],
+  )
+  const { pace, index, playing, word, atPageEnd, changePace, toSentence, toggle } = useSpeedPlayback({
+    open,
+    words,
+    sentences,
+    from,
+    toggleButton,
+  })
+
+  useEffect(() => {
+    const el = dialog.current
+    if (!el || !open) return
+    if (!el.open) el.showModal()
+    toggleButton.current?.focus({ preventScroll: true })
+    return () => {
+      if (el.open) el.close()
+    }
+  }, [open])
+
   const close = () => onClose(root && word ? { root, start: word.start, end: word.end } : null)
 
   const forwardKey = dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight'
@@ -178,12 +283,14 @@ export function SpeedReader({
     /** Space presses a focused button, as it always does, unless that button is Pause itself. */
     const button = (event.target as Element).closest?.('button')
     if (key === ' ' && button && button !== toggleButton.current) return
-    let run: (() => void) | null = null
-    if (key === ' ') run = toggle
-    else if (key === forwardKey) run = () => toSentence(1)
-    else if (key === backKey) run = () => toSentence(-1)
-    else if (key === 'ArrowUp') run = () => changePace(1)
-    else if (key === 'ArrowDown') run = () => changePace(-1)
+    const actions = new Map<string, () => void>([
+      [' ', toggle],
+      [forwardKey, () => toSentence(1)],
+      [backKey, () => toSentence(-1)],
+      ['ArrowUp', () => changePace(1)],
+      ['ArrowDown', () => changePace(-1)],
+    ])
+    const run = actions.get(key)
     if (!run) return
     event.preventDefault()
     run()
@@ -252,64 +359,15 @@ export function SpeedReader({
             />
           </div>
 
-          <div dir={dir} className="flex flex-wrap items-center justify-center gap-1">
-            <button
-              type="button"
-              data-testid="reader-speed-back"
-              aria-label={t`Back a sentence`}
-              onClick={() => toSentence(-1)}
-              className={ROUND_BUTTON}
-            >
-              <ChevronsLeft className="size-5 rtl:-scale-x-100" aria-hidden />
-            </button>
-            <button
-              ref={toggleButton}
-              type="button"
-              data-testid="reader-speed-toggle"
-              aria-label={t({ message: 'Pause', comment: 'Pauses speed reading; pressed while it is paused' })}
-              aria-pressed={!playing}
-              onClick={toggle}
-              className={ROUND_BUTTON}
-            >
-              {playing ? <Pause className="size-5" aria-hidden /> : <Play className="size-5" aria-hidden />}
-            </button>
-            <button
-              type="button"
-              data-testid="reader-speed-forward"
-              aria-label={t`Forward a sentence`}
-              onClick={() => toSentence(1)}
-              className={ROUND_BUTTON}
-            >
-              <ChevronsRight className="size-5 rtl:-scale-x-100" aria-hidden />
-            </button>
-            <button
-              type="button"
-              data-testid="reader-speed-slower"
-              aria-label={t({ message: 'Slower', comment: 'Shows the words of speed reading more slowly' })}
-              aria-disabled={pace <= MIN_SPEED_PACE}
-              onClick={() => changePace(-1)}
-              className={ROUND_BUTTON}
-            >
-              <Minus className="size-5" aria-hidden />
-            </button>
-            <span
-              data-testid="reader-speed-pace"
-              aria-live="polite"
-              className="min-w-[7.5rem] px-1 text-center text-[13px] tabular-nums"
-            >
-              {t`${pace} words a minute`}
-            </span>
-            <button
-              type="button"
-              data-testid="reader-speed-faster"
-              aria-label={t({ message: 'Faster', comment: 'Shows the words of speed reading more quickly' })}
-              aria-disabled={pace >= MAX_SPEED_PACE}
-              onClick={() => changePace(1)}
-              className={ROUND_BUTTON}
-            >
-              <Plus className="size-5" aria-hidden />
-            </button>
-          </div>
+          <SpeedControls
+            dir={dir}
+            playing={playing}
+            pace={pace}
+            toggleButton={toggleButton}
+            onSentence={toSentence}
+            onToggle={toggle}
+            onPace={changePace}
+          />
         </div>
       )}
     </dialog>

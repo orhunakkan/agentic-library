@@ -1,5 +1,6 @@
 import { Popover } from '@base-ui/react/popover'
 import { Switch } from '@base-ui/react/switch'
+import type { MessageDescriptor } from '@lingui/core'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { BookOpen, Minus, Plus, ScrollText } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -96,15 +97,15 @@ export function SettingsPopover({
 }: Props) {
   const { t } = useLingui()
   const vertical = verticalBook && prefs.vertical
-  const hasMouse = useMediaQuery(MOUSE_QUERY)
-  const sizeIndex = FONT_SIZES.indexOf(prefs.fontSize as never)
-  const { fontSize } = prefs
-  const customColors = prefs.custom ?? DEFAULT_CUSTOM
   const inUse = ownFontInUse(prefs, ownFont.font)
   const weights = weightChoices(prefs.font, inUse)
-  const fonts: { value: ReaderFont | typeof OWN; label: string }[] = ownFont.font
-    ? [...FONTS, { value: OWN, label: ownFont.font.name }]
-    : FONTS
+
+  const marginsFooter = () => {
+    if (vertical) return <Note>{t`Vertical text keeps its own margins.`}</Note>
+    if (prefs.spread && prefs.layout === 'pages') return <Note>{t`Two columns keep their own margins.`}</Note>
+    return null
+  }
+
   return (
     <Popover.Root
       open={open}
@@ -124,166 +125,50 @@ export function SettingsPopover({
           >
             <Popover.Title className="sr-only">{t`Reading settings`}</Popover.Title>
 
-            <RadioGroup
-              label={t`Theme`}
-              name="reader-theme"
-              testId="reader-settings-theme"
-              options={THEMES}
-              value={prefs.theme}
-              onChange={(theme) =>
-                update(theme === 'custom' && !prefs.custom ? { theme, custom: DEFAULT_CUSTOM } : { theme })
-              }
-              footer={
-                <>
-                  {prefs.eink && (
-                    <p data-testid="reader-settings-eink-note" className="mt-2 text-[12.5px] leading-snug text-r-muted">
-                      {t`E-ink display is on, so pages are black on white.`}
-                    </p>
-                  )}
-                  {prefs.theme === 'custom' && (
-                    <CustomColorFields colors={customColors} onChange={(custom) => update({ custom })} />
-                  )}
-                </>
-              }
-            >
-              {(theme) => (
-                <>
-                  <span
-                    className={cn(
-                      'grid size-9 place-items-center rounded-full border font-serif text-[15px]',
-                      theme.swatch,
-                    )}
-                    style={
-                      theme.value === 'custom'
-                        ? {
-                            backgroundColor: customColors.paper,
-                            color: customColors.ink,
-                            borderColor: customColors.ink,
-                          }
-                        : undefined
-                    }
-                    aria-hidden
-                  >
-                    {t({ message: 'Aa', comment: 'A sample of a theme’s text: a capital and a small letter' })}
-                  </span>
-                  <span className="text-[12.5px]">{t(THEME_NAMES[theme.value])}</span>
-                </>
-              )}
-            </RadioGroup>
+            <ThemeSection prefs={prefs} update={update} />
+            <FontSection prefs={prefs} ownFont={ownFont} inUse={Boolean(inUse)} update={update} />
+            <FontSizeSection prefs={prefs} update={update} />
 
-            <RadioGroup
-              label={t`Font`}
-              name="reader-font"
-              testId="reader-settings-font"
-              options={fonts}
-              value={inUse ? OWN : prefs.font}
-              onChange={(font) => update(font === OWN ? { ownFont: true } : { font, ownFont: false })}
-              columns={2}
-              footer={canKeepFont() && <OwnFontControls ownFont={ownFont} on={prefs.ownFont} update={update} />}
-            >
-              {(f) => (
-                <span
-                  className={cn('text-center text-[14px] leading-tight', f.value === OWN && '[overflow-wrap:anywhere]')}
-                  style={{ fontFamily: f.value === OWN ? ownFontFamily(prefs.font) : FONT_FAMILIES[f.value] }}
-                >
-                  {f.label}
-                </span>
-              )}
-            </RadioGroup>
-
-            <Group label={t`Font size`}>
-              {() => (
-                <div className="flex items-center gap-3">
-                  <StepButton
-                    label={t`Decrease font size`}
-                    testId="reader-settings-font-smaller"
-                    disabled={sizeIndex <= 0}
-                    onClick={() => update({ fontSize: stepFontSize(prefs.fontSize, -1) })}
-                  >
-                    <Minus className="size-4" />
-                    <span className="font-serif text-[13px]">
-                      {t({
-                        message: 'A',
-                        comment: 'A capital letter, small, on the button that makes the text smaller',
-                      })}
-                    </span>
-                  </StepButton>
-                  <div className="flex flex-1 items-center gap-1" aria-hidden>
-                    {FONT_SIZES.map((size, i) => (
-                      <span
-                        key={size}
-                        className={cn(
-                          'h-1 flex-1 rounded-full transition',
-                          i <= sizeIndex ? 'bg-r-accent' : 'bg-r-line eink:bg-r-paper eink:ring-1 eink:ring-r-ink',
-                        )}
-                      />
-                    ))}
-                  </div>
-                  <StepButton
-                    label={t`Increase font size`}
-                    testId="reader-settings-font-larger"
-                    disabled={sizeIndex >= FONT_SIZES.length - 1}
-                    onClick={() => update({ fontSize: stepFontSize(prefs.fontSize, 1) })}
-                  >
-                    <span className="font-serif text-[17px]">
-                      {t({
-                        message: 'A',
-                        comment: 'A capital letter, large, on the button that makes the text larger',
-                      })}
-                    </span>
-                    <Plus className="size-4" />
-                  </StepButton>
-                  <span className="sr-only" aria-live="polite" data-testid="reader-settings-font-size">
-                    {t`Font size ${fontSize} pixels`}
-                  </span>
-                </div>
-              )}
-            </Group>
-
-            <RadioGroup
+            <NamedRadioGroup
               label={t`Text weight`}
               name="reader-weight"
               testId="reader-settings-weight"
               options={WEIGHT_OPTIONS.filter((option) => weights.includes(option.value))}
+              names={WEIGHT_NAMES}
               value={shownWeight(prefs.font, prefs.weight, inUse)}
               onChange={(weight) => update({ weight })}
               columns={2}
-            >
-              {(option) => <span className="text-[13px]">{t(WEIGHT_NAMES[option.value])}</span>}
-            </RadioGroup>
+            />
 
-            <RadioGroup
+            <NamedRadioGroup
               label={t`Line spacing`}
               name="reader-leading"
               testId="reader-settings-line-spacing"
               options={LEADINGS}
+              names={LEADING_NAMES}
               value={prefs.leading}
               onChange={(leading) => update({ leading })}
-            >
-              {(l) => <span className="text-[13px]">{t(LEADING_NAMES[l.value])}</span>}
-            </RadioGroup>
+            />
 
-            <RadioGroup
+            <NamedRadioGroup
               label={t`Letter spacing`}
               name="reader-letter-spacing"
               testId="reader-settings-letter-spacing"
               options={SPACING_OPTIONS}
+              names={SPACING_NAMES}
               value={prefs.letterSpacing}
               onChange={(letterSpacing) => update({ letterSpacing })}
-            >
-              {(option) => <span className="text-[13px]">{t(SPACING_NAMES[option.value])}</span>}
-            </RadioGroup>
+            />
 
-            <RadioGroup
+            <NamedRadioGroup
               label={t`Word spacing`}
               name="reader-word-spacing"
               testId="reader-settings-word-spacing"
               options={SPACING_OPTIONS}
+              names={SPACING_NAMES}
               value={prefs.wordSpacing}
               onChange={(wordSpacing) => update({ wordSpacing })}
-            >
-              {(option) => <span className="text-[13px]">{t(SPACING_NAMES[option.value])}</span>}
-            </RadioGroup>
+            />
 
             <Group label={t({ message: 'Text', comment: 'The settings for how the lines of text are set' })}>
               {() => (
@@ -307,135 +192,50 @@ export function SettingsPopover({
               )}
             </Group>
 
-            <RadioGroup
+            <NamedRadioGroup
               label={t`Page width`}
               name="reader-measure"
               testId="reader-settings-page-width"
               options={MEASURES}
+              names={MEASURE_NAMES}
               value={prefs.measure}
               onChange={(measure) => update({ measure })}
-            >
-              {(m) => <span className="text-[13px]">{t(MEASURE_NAMES[m.value])}</span>}
-            </RadioGroup>
+            />
 
-            <RadioGroup
+            <NamedRadioGroup
               label={t`Margins`}
               name="reader-margins"
               testId="reader-settings-margins"
               options={MARGIN_OPTIONS}
+              names={MARGIN_NAMES}
               value={prefs.margins}
               onChange={(margins) => update({ margins })}
-              footer={
-                vertical ? (
-                  <Note>{t`Vertical text keeps its own margins.`}</Note>
-                ) : (
-                  prefs.spread && prefs.layout === 'pages' && <Note>{t`Two columns keep their own margins.`}</Note>
-                )
-              }
-            >
-              {(m) => <span className="text-[13px]">{t(MARGIN_NAMES[m.value])}</span>}
-            </RadioGroup>
+              footer={marginsFooter()}
+            />
 
-            <RadioGroup
-              label={t`Reading mode`}
-              name="reader-layout"
-              testId="reader-settings-mode"
-              options={LAYOUTS}
-              value={vertical ? 'pages' : prefs.layout}
-              disabled={vertical ? ['scroll'] : []}
-              onChange={(layout) => update({ layout })}
-              columns={2}
-              footer={
-                vertical ? (
-                  <Note>{t`This book’s vertical text is always read in pages.`}</Note>
-                ) : (
-                  prefs.layout === 'pages' && (
-                    <div className="mt-2">
-                      <SettingSwitch
-                        label={t`Two columns on wide screens`}
-                        hint={t`When the window has room for two.`}
-                        testId="reader-settings-spread"
-                        checked={prefs.spread}
-                        onChange={(spread) => update({ spread })}
-                      />
-                    </div>
-                  )
-                )
-              }
-            >
-              {(layout) => (
-                <>
-                  {layout.value === 'pages' ? (
-                    <BookOpen className="size-5" aria-hidden />
-                  ) : (
-                    <ScrollText className="size-5" aria-hidden />
-                  )}
-                  <span className="text-[13px]">{t(LAYOUT_NAMES[layout.value])}</span>
-                </>
-              )}
-            </RadioGroup>
+            <ReadingModeSection prefs={prefs} vertical={vertical} update={update} />
 
-            <RadioGroup
+            <NamedRadioGroup
               label={t`Progress`}
               name="reader-progress"
               testId="reader-settings-progress"
               options={PROGRESS_OPTIONS}
+              names={PROGRESS_NAMES}
               value={prefs.progress}
               onChange={(progress) => update({ progress })}
               columns={3}
-            >
-              {(option) => <span className="text-[13px]">{t(PROGRESS_NAMES[option.value])}</span>}
-            </RadioGroup>
+            />
 
-            <Group label={t({ message: 'Reading aids', comment: 'The settings that help a reader follow the text' })}>
-              {() => (
-                <div className="flex flex-col gap-2">
-                  <SettingSwitch
-                    label={t`Reading ruler`}
-                    hint={
-                      !vertical
-                        ? t`Dims the page above and below the line you read.`
-                        : hasMouse
-                          ? t`Dims the page on both sides of the line you read.`
-                          : t`Not with vertical text on a touch screen.`
-                    }
-                    testId="reader-settings-ruler"
-                    checked={prefs.ruler}
-                    onChange={(ruler) => update({ ruler })}
-                  />
-                  {onAutoScroll && (
-                    <AidButton
-                      label={t({ message: 'Auto-scroll', comment: 'Starts moving the page down by itself' })}
-                      testId="reader-settings-auto-scroll"
-                      off={
-                        playing
-                          ? t`Pause listening first.`
-                          : vertical
-                            ? t`Not with vertical text.`
-                            : twoColumns
-                              ? t`Not with two columns.`
-                              : null
-                      }
-                      onClick={() => {
-                        onOpenChange(false)
-                        onAutoScroll()
-                      }}
-                    />
-                  )}
-                  {onSpeedRead && (
-                    <AidButton
-                      label={t({ message: 'Speed read', comment: 'Opens the page shown one word at a time' })}
-                      testId="reader-settings-speed-read"
-                      off={playing ? t`Pause listening first.` : null}
-                      onClick={() => {
-                        onOpenChange(false)
-                        onSpeedRead()
-                      }}
-                    />
-                  )}
-                </div>
-              )}
-            </Group>
+            <ReadingAidsSection
+              prefs={prefs}
+              vertical={vertical}
+              playing={playing}
+              twoColumns={twoColumns}
+              onOpenChange={onOpenChange}
+              onAutoScroll={onAutoScroll}
+              onSpeedRead={onSpeedRead}
+              update={update}
+            />
 
             <Group
               label={t({ message: 'Display', comment: 'The settings for the kind of screen the book is read on' })}
@@ -452,31 +252,7 @@ export function SettingsPopover({
               )}
             </Group>
 
-            {showPanel && (
-              <Group label={t`Panel`} last={!offersRecap}>
-                {() => (
-                  <button
-                    type="button"
-                    data-testid="reader-settings-panel"
-                    aria-pressed={!prefs.sidebarHidden}
-                    onClick={() => update({ sidebarHidden: !prefs.sidebarHidden })}
-                    className="flex w-full items-center justify-between rounded-xl border border-r-line px-3.5 py-2.5 text-[13.5px] transition hover:border-r-accent/50"
-                  >
-                    {t`Contents panel`}
-                    <span
-                      className={cn(
-                        'rounded-full px-2.5 py-0.5 text-[12px] font-semibold',
-                        prefs.sidebarHidden
-                          ? 'bg-r-line text-r-muted eink:bg-r-paper eink:ring-1 eink:ring-r-ink'
-                          : 'bg-r-accent text-r-paper',
-                      )}
-                    >
-                      {prefs.sidebarHidden ? t`Off` : t`On`}
-                    </span>
-                  </button>
-                )}
-              </Group>
-            )}
+            {showPanel && <PanelToggleSection prefs={prefs} update={update} last={!offersRecap} />}
 
             {offersRecap && (
               <Group label={t({ message: 'Ask', comment: 'The settings for Ask this book' })} last>
@@ -496,6 +272,311 @@ export function SettingsPopover({
         </Popover.Positioner>
       </Popover.Portal>
     </Popover.Root>
+  )
+}
+
+function ThemeSection({ prefs, update }: { prefs: ReaderPrefs; update: (patch: Partial<ReaderPrefs>) => void }) {
+  const { t } = useLingui()
+  const customColors = prefs.custom ?? DEFAULT_CUSTOM
+  return (
+    <RadioGroup
+      label={t`Theme`}
+      name="reader-theme"
+      testId="reader-settings-theme"
+      options={THEMES}
+      value={prefs.theme}
+      onChange={(theme) => update(theme === 'custom' && !prefs.custom ? { theme, custom: DEFAULT_CUSTOM } : { theme })}
+      footer={
+        <>
+          {prefs.eink && (
+            <p data-testid="reader-settings-eink-note" className="mt-2 text-[12.5px] leading-snug text-r-muted">
+              {t`E-ink display is on, so pages are black on white.`}
+            </p>
+          )}
+          {prefs.theme === 'custom' && (
+            <CustomColorFields colors={customColors} onChange={(custom) => update({ custom })} />
+          )}
+        </>
+      }
+    >
+      {(theme) => (
+        <>
+          <span
+            className={cn('grid size-9 place-items-center rounded-full border font-serif text-[15px]', theme.swatch)}
+            style={
+              theme.value === 'custom'
+                ? {
+                    backgroundColor: customColors.paper,
+                    color: customColors.ink,
+                    borderColor: customColors.ink,
+                  }
+                : undefined
+            }
+            aria-hidden
+          >
+            {t({ message: 'Aa', comment: 'A sample of a theme’s text: a capital and a small letter' })}
+          </span>
+          <span className="text-[12.5px]">{t(THEME_NAMES[theme.value])}</span>
+        </>
+      )}
+    </RadioGroup>
+  )
+}
+
+function FontSection({
+  prefs,
+  ownFont,
+  inUse,
+  update,
+}: {
+  prefs: ReaderPrefs
+  ownFont: OwnFontView
+  inUse: boolean
+  update: (patch: Partial<ReaderPrefs>) => void
+}) {
+  const { t } = useLingui()
+  const fonts: { value: ReaderFont | typeof OWN; label: string }[] = ownFont.font
+    ? [...FONTS, { value: OWN, label: ownFont.font.name }]
+    : FONTS
+  return (
+    <RadioGroup
+      label={t`Font`}
+      name="reader-font"
+      testId="reader-settings-font"
+      options={fonts}
+      value={inUse ? OWN : prefs.font}
+      onChange={(font) => update(font === OWN ? { ownFont: true } : { font, ownFont: false })}
+      columns={2}
+      footer={canKeepFont() && <OwnFontControls ownFont={ownFont} on={prefs.ownFont} update={update} />}
+    >
+      {(font) => (
+        <span
+          className={cn('text-center text-[14px] leading-tight', font.value === OWN && '[overflow-wrap:anywhere]')}
+          style={{ fontFamily: font.value === OWN ? ownFontFamily(prefs.font) : FONT_FAMILIES[font.value] }}
+        >
+          {font.label}
+        </span>
+      )}
+    </RadioGroup>
+  )
+}
+
+function FontSizeSection({ prefs, update }: { prefs: ReaderPrefs; update: (patch: Partial<ReaderPrefs>) => void }) {
+  const { t } = useLingui()
+  const sizeIndex = FONT_SIZES.indexOf(prefs.fontSize as never)
+  const { fontSize } = prefs
+  return (
+    <Group label={t`Font size`}>
+      {() => (
+        <div className="flex items-center gap-3">
+          <StepButton
+            label={t`Decrease font size`}
+            testId="reader-settings-font-smaller"
+            disabled={sizeIndex <= 0}
+            onClick={() => update({ fontSize: stepFontSize(prefs.fontSize, -1) })}
+          >
+            <Minus className="size-4" />
+            <span className="font-serif text-[13px]">
+              {t({
+                message: 'A',
+                comment: 'A capital letter, small, on the button that makes the text smaller',
+              })}
+            </span>
+          </StepButton>
+          <div className="flex flex-1 items-center gap-1" aria-hidden>
+            {FONT_SIZES.map((size, i) => (
+              <span
+                key={size}
+                className={cn(
+                  'h-1 flex-1 rounded-full transition',
+                  i <= sizeIndex ? 'bg-r-accent' : 'bg-r-line eink:bg-r-paper eink:ring-1 eink:ring-r-ink',
+                )}
+              />
+            ))}
+          </div>
+          <StepButton
+            label={t`Increase font size`}
+            testId="reader-settings-font-larger"
+            disabled={sizeIndex >= FONT_SIZES.length - 1}
+            onClick={() => update({ fontSize: stepFontSize(prefs.fontSize, 1) })}
+          >
+            <span className="font-serif text-[17px]">
+              {t({
+                message: 'A',
+                comment: 'A capital letter, large, on the button that makes the text larger',
+              })}
+            </span>
+            <Plus className="size-4" />
+          </StepButton>
+          <span className="sr-only" aria-live="polite" data-testid="reader-settings-font-size">
+            {t`Font size ${fontSize} pixels`}
+          </span>
+        </div>
+      )}
+    </Group>
+  )
+}
+
+function ReadingModeSection({
+  prefs,
+  vertical,
+  update,
+}: {
+  prefs: ReaderPrefs
+  vertical: boolean
+  update: (patch: Partial<ReaderPrefs>) => void
+}) {
+  const { t } = useLingui()
+  const readingModeFooter = () => {
+    if (vertical) return <Note>{t`This book’s vertical text is always read in pages.`}</Note>
+    if (prefs.layout !== 'pages') return null
+    return (
+      <div className="mt-2">
+        <SettingSwitch
+          label={t`Two columns on wide screens`}
+          hint={t`When the window has room for two.`}
+          testId="reader-settings-spread"
+          checked={prefs.spread}
+          onChange={(spread) => update({ spread })}
+        />
+      </div>
+    )
+  }
+
+  return (
+    <RadioGroup
+      label={t`Reading mode`}
+      name="reader-layout"
+      testId="reader-settings-mode"
+      options={LAYOUTS}
+      value={vertical ? 'pages' : prefs.layout}
+      disabled={vertical ? ['scroll'] : []}
+      onChange={(layout) => update({ layout })}
+      columns={2}
+      footer={readingModeFooter()}
+    >
+      {(layout) => (
+        <>
+          {layout.value === 'pages' ? (
+            <BookOpen className="size-5" aria-hidden />
+          ) : (
+            <ScrollText className="size-5" aria-hidden />
+          )}
+          <span className="text-[13px]">{t(LAYOUT_NAMES[layout.value])}</span>
+        </>
+      )}
+    </RadioGroup>
+  )
+}
+
+function ReadingAidsSection({
+  prefs,
+  vertical,
+  playing,
+  twoColumns,
+  onOpenChange,
+  onAutoScroll,
+  onSpeedRead,
+  update,
+}: {
+  prefs: ReaderPrefs
+  vertical: boolean
+  playing: boolean
+  twoColumns: boolean
+  onOpenChange: (open: boolean) => void
+  onAutoScroll?: () => void
+  onSpeedRead?: () => void
+  update: (patch: Partial<ReaderPrefs>) => void
+}) {
+  const { t } = useLingui()
+  const hasMouse = useMediaQuery(MOUSE_QUERY)
+
+  const rulerHint = () => {
+    if (!vertical) return t`Dims the page above and below the line you read.`
+    if (hasMouse) return t`Dims the page on both sides of the line you read.`
+    return t`Not with vertical text on a touch screen.`
+  }
+
+  const autoScrollDisabledReason = () => {
+    if (playing) return t`Pause listening first.`
+    if (vertical) return t`Not with vertical text.`
+    if (twoColumns) return t`Not with two columns.`
+    return null
+  }
+
+  return (
+    <Group label={t({ message: 'Reading aids', comment: 'The settings that help a reader follow the text' })}>
+      {() => (
+        <div className="flex flex-col gap-2">
+          <SettingSwitch
+            label={t`Reading ruler`}
+            hint={rulerHint()}
+            testId="reader-settings-ruler"
+            checked={prefs.ruler}
+            onChange={(ruler) => update({ ruler })}
+          />
+          {onAutoScroll && (
+            <AidButton
+              label={t({ message: 'Auto-scroll', comment: 'Starts moving the page down by itself' })}
+              testId="reader-settings-auto-scroll"
+              off={autoScrollDisabledReason()}
+              onClick={() => {
+                onOpenChange(false)
+                onAutoScroll()
+              }}
+            />
+          )}
+          {onSpeedRead && (
+            <AidButton
+              label={t({ message: 'Speed read', comment: 'Opens the page shown one word at a time' })}
+              testId="reader-settings-speed-read"
+              off={playing ? t`Pause listening first.` : null}
+              onClick={() => {
+                onOpenChange(false)
+                onSpeedRead()
+              }}
+            />
+          )}
+        </div>
+      )}
+    </Group>
+  )
+}
+
+function PanelToggleSection({
+  prefs,
+  update,
+  last,
+}: {
+  prefs: ReaderPrefs
+  update: (patch: Partial<ReaderPrefs>) => void
+  last: boolean
+}) {
+  const { t } = useLingui()
+  return (
+    <Group label={t`Panel`} last={last}>
+      {() => (
+        <button
+          type="button"
+          data-testid="reader-settings-panel"
+          aria-pressed={!prefs.sidebarHidden}
+          onClick={() => update({ sidebarHidden: !prefs.sidebarHidden })}
+          className="flex w-full items-center justify-between rounded-xl border border-r-line px-3.5 py-2.5 text-[13.5px] transition hover:border-r-accent/50"
+        >
+          {t`Contents panel`}
+          <span
+            className={cn(
+              'rounded-full px-2.5 py-0.5 text-[12px] font-semibold',
+              prefs.sidebarHidden
+                ? 'bg-r-line text-r-muted eink:bg-r-paper eink:ring-1 eink:ring-r-ink'
+                : 'bg-r-accent text-r-paper',
+            )}
+          >
+            {prefs.sidebarHidden ? t`Off` : t`On`}
+          </span>
+        </button>
+      )}
+    </Group>
   )
 }
 
@@ -888,6 +969,16 @@ function Group({
       {children(id)}
     </div>
   )
+}
+
+function NamedRadioGroup<V extends string, Option extends { value: V; label: string }>({
+  names,
+  ...props
+}: Omit<Parameters<typeof RadioGroup<V, Option>>[0], 'children'> & {
+  names: Record<V, MessageDescriptor>
+}) {
+  const { t } = useLingui()
+  return <RadioGroup {...props}>{(option) => <span className="text-[13px]">{t(names[option.value])}</span>}</RadioGroup>
 }
 
 function RadioGroup<V extends string, O extends { value: V; label: string }>({

@@ -26,6 +26,7 @@ import {
   prepended,
   prevHref,
 } from './scroll-column'
+import { bandTop } from './text-blocks'
 
 const LINE = 0.3
 const HOLD_MS = 250
@@ -78,57 +79,55 @@ function useLoadPage() {
   )
 }
 
-export function ScrollColumn({
-  view,
-  areaRef,
-  onRoot,
-  onFootnote,
-  corner,
-  onPages,
-  intent,
-  handle,
-}: {
-  view: ReaderView
-  areaRef: React.Ref<HTMLDivElement>
-  onRoot: OnRoot
-  onFootnote: (path: string, id: string) => void
-  corner: (page: ReaderView) => React.ReactNode
-  onPages: (pages: readonly ColumnPage[]) => void
-  intent: ColumnIntent
-  handle: React.RefObject<ColumnHandle | null>
-}) {
-  const { t, i18n } = useLingui()
-  /** Reduced as the device asks, or always on an e-ink display, as the Reader's MotionConfig says. */
-  const reduce = useReducedMotionConfig()
-  const toast = useToast()
+/** Runs `onStop` once when the reader scrolls, after `timeoutMs`, or when the returned `stop` is called. */
+function untilUserScrolls(onStop: () => void, timeoutMs = SETTLE_AFTER_INSERT_MS): () => void {
+  let stopped = false
+  const stop = () => {
+    if (stopped) return
+    stopped = true
+    window.clearTimeout(timer)
+    for (const type of USER_SCROLL) window.removeEventListener(type, stop)
+    onStop()
+  }
+  const timer = window.setTimeout(stop, timeoutMs)
+  for (const type of USER_SCROLL) window.addEventListener(type, stop, { passive: true })
+  return stop
+}
+
+/** Keeps an anchored page at its viewport offset while an earlier page prepended above it settles. */
+function holdPrependAnchor(
+  at: { href: string; top: number },
+  el: HTMLElement,
+  inserted: HTMLElement | undefined,
+  holding: React.RefObject<(() => void) | null>,
+): void {
+  const putBack = () => {
+    const moved = el.getBoundingClientRect().top - at.top
+    if (Math.abs(moved) >= 1) window.scrollBy(0, moved)
+  }
+  putBack()
+  holding.current?.()
+  const frame = window.requestAnimationFrame(putBack)
+  const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(putBack)
+  if (inserted) observer?.observe(inserted)
+  const stop = untilUserScrolls(() => {
+    window.cancelAnimationFrame(frame)
+    observer?.disconnect()
+    if (holding.current === stop) holding.current = null
+  })
+  holding.current = stop
+}
+
+/**
+ * Remembers where the reader was on each page they left for another address, and restores that offset when returning
+ * through browser history so following a link in the text loses no ground coming back.
+ */
+function useReturnPlace(
+  articles: React.RefObject<Map<string, HTMLElement>>,
+  routeHref: React.RefObject<string>,
+  endSelfScroll: () => void,
+) {
   const router = useRouter()
-  const loadPage = useLoadPage()
-  const hash = useRouterState({ select: (s) => s.location.hash })
-  const [column, setColumnState] = useState<Column>(() => columnAt(view))
-  const columnRef = useRef(column)
-  const setColumn = useCallback((next: Column) => {
-    columnRef.current = next
-    setColumnState(next)
-  }, [])
-  const inflight = useRef<Promise<boolean> | null>(null)
-  const articles = useRef(new Map<string, HTMLElement>())
-  const anchor = useRef<{ href: string; top: number } | null>(null)
-  const holding = useRef<(() => void) | null>(null)
-  useEffect(() => () => holding.current?.(), [])
-  const held = useRef<{ href: string; timer: number } | null>(null)
-  const dropHeld = useCallback(() => {
-    if (held.current) window.clearTimeout(held.current.timer)
-    held.current = null
-  }, [])
-  const scrollTarget = useRef<string | null>(null)
-  const selfScroll = useRef<{ settle: number; cap: number } | null>(null)
-  const routeHref = useRef(view.canonicalPath)
-  routeHref.current = view.canonicalPath
-  /**
-   * Where the reader was on each page they left for another address, as how far the window's top sat below the
-   * page's top, and the address a move back or forward in the history is going to. Going back to a page comes back to
-   * that place, not to the page's top, so a reader who follows a link in the text loses no ground coming back.
-   */
   const placesLeft = useRef(new Map<string, number>())
   const returningTo = useRef<string | null>(null)
   useEffect(
@@ -142,7 +141,7 @@ export function ScrollColumn({
         const el = articles.current.get(routeHref.current)
         if (el) placesLeft.current.set(routeHref.current, -el.getBoundingClientRect().top)
       }),
-    [router],
+    [router, articles, routeHref],
   )
   const placeOnReturn = (href: string): Place | null => {
     const returning = returningTo.current === href
@@ -158,60 +157,12 @@ export function ScrollColumn({
   const holdPlace = useCallback((place: Place | null) => {
     placeTo.current?.stop()
     if (!place) return
-    const stop = () => {
-      window.clearTimeout(timer)
-      for (const type of USER_SCROLL) window.removeEventListener(type, stop)
+    const stop = untilUserScrolls(() => {
       if (placeTo.current?.stop === stop) placeTo.current = null
-    }
-    const timer = window.setTimeout(stop, SETTLE_AFTER_INSERT_MS)
-    for (const type of USER_SCROLL) window.addEventListener(type, stop, { passive: true })
+    })
     placeTo.current = { ...place, stop }
   }, [])
   useEffect(() => () => placeTo.current?.stop(), [])
-
-  useEffect(() => onPages(column.pages), [column.pages, onPages])
-
-  const load = useCallback(
-    (end: 'next' | 'prev'): Promise<boolean> => {
-      const current = columnRef.current
-      if (current.loading) return inflight.current ?? Promise.resolve(false)
-      const href = end === 'next' ? nextHref(current) : prevHref(current)
-      if (!href) return Promise.resolve(false)
-      setColumn({ ...current, loading: end, failed: current.failed === end ? null : current.failed })
-      const promise = (async () => {
-        const page = await loadPage(href)
-        const latest = columnRef.current
-        if (latest.pages[0]?.href !== current.pages[0]?.href || latest.chapterIndex !== current.chapterIndex)
-          return false
-        if (!page) {
-          setColumn({ ...latest, loading: null, failed: end })
-          if (end === 'prev') toast(t`Couldn’t load the earlier page`)
-          return false
-        }
-        if (end === 'prev') {
-          const first = latest.pages[0]
-          const el = first && articles.current.get(first.href)
-          anchor.current = first && el ? { href: first.href, top: el.getBoundingClientRect().top } : null
-        }
-        setColumn(end === 'next' ? appended(latest, page) : prepended(latest, page))
-        return true
-      })()
-      inflight.current = promise
-      void promise.finally(() => {
-        if (inflight.current === promise) inflight.current = null
-      })
-      return promise
-    },
-    [loadPage, setColumn, toast, t],
-  )
-
-  const endSelfScroll = useCallback(() => {
-    const self = selfScroll.current
-    if (!self) return
-    window.clearTimeout(self.settle)
-    window.clearTimeout(self.cap)
-    selfScroll.current = null
-  }, [])
 
   const putAtPlace = useCallback((): boolean => {
     const place = placeTo.current
@@ -220,134 +171,34 @@ export function ScrollColumn({
     endSelfScroll()
     window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY + place.offset })
     return true
-  }, [endSelfScroll])
+  }, [articles, endSelfScroll])
   useEffect(() => router.subscribe('onRendered', putAtPlace), [router, putAtPlace])
 
-  const scrollToPage = useCallback(
-    (href: string) => {
-      const el = articles.current.get(href)
-      if (!el) {
-        scrollTarget.current = href
-        return
-      }
-      scrollTarget.current = null
-      endSelfScroll()
-      selfScroll.current = { settle: 0, cap: window.setTimeout(endSelfScroll, SELF_SCROLL_CAP_MS) }
-      const nav = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--site-nav-h')) || 0
-      const below = nav + (window.innerWidth >= 900 ? 16 : 48)
-      window.scrollTo({
-        top: el.getBoundingClientRect().top + window.scrollY - below,
-        behavior: reduce ? 'auto' : 'smooth',
-      })
-    },
-    [reduce, endSelfScroll],
-  )
+  return { placeOnReturn, holdPlace, putAtPlace }
+}
 
-  const measureLine = useCallback((): string | null => {
-    const pages = columnRef.current.pages
-    const tops = pages.map((p) => articles.current.get(p.href)?.getBoundingClientRect().top ?? Number.POSITIVE_INFINITY)
-    const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2
-    return pages[pageAtLine(tops, window.innerHeight * LINE, atBottom)]?.href ?? null
+/** Updates the route URL to follow whichever page stays under the reading line, while ignoring programmatic scrolls. */
+function useFollowReadingLine({
+  columnRef,
+  routeHref,
+  selfScroll,
+  measureLine,
+  endSelfScroll,
+  intent,
+}: {
+  columnRef: React.RefObject<Column>
+  routeHref: React.RefObject<string>
+  selfScroll: React.RefObject<{ settle: number; cap: number } | null>
+  measureLine: () => string | null
+  endSelfScroll: () => void
+  intent: ColumnIntent
+}) {
+  const router = useRouter()
+  const held = useRef<{ href: string; timer: number } | null>(null)
+  const dropHeld = useCallback(() => {
+    if (held.current) window.clearTimeout(held.current.timer)
+    held.current = null
   }, [])
-
-  const reveal = useCallback(
-    (href: string, { scroll }: { scroll: boolean }) => {
-      const chapter = columnRef.current.pages[0]?.view.nav.dots.map((d) => d.href) ?? []
-      const target = chapter.indexOf(href)
-      if (target < 0) return
-      if (scroll) {
-        placeTo.current?.stop()
-        scrollTarget.current = href
-      }
-      void (async () => {
-        for (let guard = 0; guard <= chapter.length; guard++) {
-          const pages = columnRef.current.pages
-          if (pages.some((p) => p.href === href)) break
-          const first = chapter.indexOf(pages[0]?.href ?? '')
-          if (!(await load(target < first ? 'prev' : 'next'))) return
-        }
-        if (scroll) scrollToPage(href)
-      })()
-    },
-    [load, scrollToPage],
-  )
-  useEffect(() => {
-    handle.current = { reveal, pageAtLine: measureLine }
-    return () => {
-      handle.current = null
-    }
-  }, [handle, reveal, measureLine])
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs after the column's pages change.
-  useLayoutEffect(() => {
-    const at = anchor.current
-    anchor.current = null
-    const el = at && articles.current.get(at.href)
-    const above = columnRef.current.pages[0]
-    const inserted = above && articles.current.get(above.href)
-    if (at && el) {
-      const putBack = () => {
-        const moved = el.getBoundingClientRect().top - at.top
-        if (Math.abs(moved) >= 1) window.scrollBy(0, moved)
-      }
-      putBack()
-      holding.current?.()
-      const frame = window.requestAnimationFrame(putBack)
-      const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(putBack)
-      if (inserted) observer?.observe(inserted)
-      const stop = () => {
-        window.cancelAnimationFrame(frame)
-        observer?.disconnect()
-        window.clearTimeout(timer)
-        for (const type of USER_SCROLL) window.removeEventListener(type, stop)
-        if (holding.current === stop) holding.current = null
-      }
-      const timer = window.setTimeout(stop, SETTLE_AFTER_INSERT_MS)
-      for (const type of USER_SCROLL) window.addEventListener(type, stop, { passive: true })
-      holding.current = stop
-    }
-    if (putAtPlace()) return
-    if (scrollTarget.current && articles.current.has(scrollTarget.current)) scrollToPage(scrollTarget.current)
-  }, [column.pages])
-
-  const seenPath = useRef(view.canonicalPath)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per route page.
-  useEffect(() => {
-    if (seenPath.current === view.canonicalPath) return
-    seenPath.current = view.canonicalPath
-    dropHeld()
-    const arrival = intent.arrival(view.canonicalPath)
-    const change = onRouteChange(columnRef.current, view, arrival === 'leave')
-    const toHighlight = /^#?highlight-/.test(hash)
-    holdPlace(toHighlight ? null : placeOnReturn(view.canonicalPath))
-    if (change.kind === 'reset') {
-      endSelfScroll()
-      scrollTarget.current = null
-      setColumn(change.column)
-      if (!toHighlight && !placeTo.current) window.scrollTo({ top: 0 })
-      return
-    }
-    if (change.kind === 'scroll' && arrival === 'place' && !toHighlight && !putAtPlace()) {
-      const page = columnRef.current.pages[change.index]
-      if (page) scrollToPage(page.href)
-    }
-  }, [view.canonicalPath])
-
-  const sentinel = useRef<HTMLDivElement>(null)
-  const canLoadNext = nextHref(column) !== null && !column.loading && column.failed !== 'next'
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new observer whenever the column's pages change.
-  useEffect(() => {
-    const el = sentinel.current
-    if (!el || !canLoadNext || typeof IntersectionObserver === 'undefined') return
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) void load('next')
-      },
-      { rootMargin: '0px 0px 150% 0px' },
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [canLoadNext, column.pages, load])
 
   useEffect(() => {
     let frame = 0
@@ -387,7 +238,212 @@ export function ScrollColumn({
       dropHeld()
       endSelfScroll()
     }
-  }, [intent, measureLine, endSelfScroll, dropHeld, router])
+  }, [columnRef, routeHref, selfScroll, intent, measureLine, endSelfScroll, dropHeld, router])
+
+  return dropHeld
+}
+
+export function ScrollColumn({
+  view,
+  areaRef,
+  onRoot,
+  onFootnote,
+  corner,
+  onPages,
+  intent,
+  handle,
+}: {
+  view: ReaderView
+  areaRef: React.Ref<HTMLDivElement>
+  onRoot: OnRoot
+  onFootnote: (path: string, id: string) => void
+  corner: (page: ReaderView) => React.ReactNode
+  onPages: (pages: readonly ColumnPage[]) => void
+  intent: ColumnIntent
+  handle: React.RefObject<ColumnHandle | null>
+}) {
+  const { t, i18n } = useLingui()
+  /** Reduced as the device asks, or always on an e-ink display, as the Reader's MotionConfig says. */
+  const reduce = useReducedMotionConfig()
+  const toast = useToast()
+  const loadPage = useLoadPage()
+  const hash = useRouterState({ select: (s) => s.location.hash })
+  const [column, setColumnState] = useState<Column>(() => columnAt(view))
+  const columnRef = useRef(column)
+  const setColumn = useCallback((next: Column) => {
+    columnRef.current = next
+    setColumnState(next)
+  }, [])
+  const inflight = useRef<Promise<boolean> | null>(null)
+  const articles = useRef(new Map<string, HTMLElement>())
+  const anchor = useRef<{ href: string; top: number } | null>(null)
+  const holding = useRef<(() => void) | null>(null)
+  useEffect(() => () => holding.current?.(), [])
+  const scrollTarget = useRef<string | null>(null)
+  const selfScroll = useRef<{ settle: number; cap: number } | null>(null)
+  const routeHref = useRef(view.canonicalPath)
+  routeHref.current = view.canonicalPath
+
+  const endSelfScroll = useCallback(() => {
+    const self = selfScroll.current
+    if (!self) return
+    window.clearTimeout(self.settle)
+    window.clearTimeout(self.cap)
+    selfScroll.current = null
+  }, [])
+
+  const { placeOnReturn, holdPlace, putAtPlace } = useReturnPlace(articles, routeHref, endSelfScroll)
+
+  useEffect(() => onPages(column.pages), [column.pages, onPages])
+
+  const load = useCallback(
+    (end: 'next' | 'prev'): Promise<boolean> => {
+      const current = columnRef.current
+      if (current.loading) return inflight.current ?? Promise.resolve(false)
+      const href = end === 'next' ? nextHref(current) : prevHref(current)
+      if (!href) return Promise.resolve(false)
+      setColumn({ ...current, loading: end, failed: current.failed === end ? null : current.failed })
+      const promise = (async () => {
+        const page = await loadPage(href)
+        const latest = columnRef.current
+        if (latest.pages[0]?.href !== current.pages[0]?.href || latest.chapterIndex !== current.chapterIndex)
+          return false
+        if (!page) {
+          setColumn({ ...latest, loading: null, failed: end })
+          if (end === 'prev') toast(t`Couldn’t load the earlier page`)
+          return false
+        }
+        if (end === 'prev') {
+          const first = latest.pages[0]
+          const el = first && articles.current.get(first.href)
+          anchor.current = first && el ? { href: first.href, top: el.getBoundingClientRect().top } : null
+        }
+        setColumn(end === 'next' ? appended(latest, page) : prepended(latest, page))
+        return true
+      })()
+      inflight.current = promise
+      void promise.finally(() => {
+        if (inflight.current === promise) inflight.current = null
+      })
+      return promise
+    },
+    [loadPage, setColumn, toast, t],
+  )
+
+  const scrollToPage = useCallback(
+    (href: string) => {
+      const el = articles.current.get(href)
+      if (!el) {
+        scrollTarget.current = href
+        return
+      }
+      scrollTarget.current = null
+      endSelfScroll()
+      selfScroll.current = { settle: 0, cap: window.setTimeout(endSelfScroll, SELF_SCROLL_CAP_MS) }
+      const below = bandTop() + (window.innerWidth >= 900 ? 16 : 48)
+      window.scrollTo({
+        top: el.getBoundingClientRect().top + window.scrollY - below,
+        behavior: reduce ? 'auto' : 'smooth',
+      })
+    },
+    [reduce, endSelfScroll],
+  )
+
+  const measureLine = useCallback((): string | null => {
+    const pages = columnRef.current.pages
+    const tops = pages.map((p) => articles.current.get(p.href)?.getBoundingClientRect().top ?? Number.POSITIVE_INFINITY)
+    const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2
+    return pages[pageAtLine(tops, window.innerHeight * LINE, atBottom)]?.href ?? null
+  }, [])
+
+  const reveal = useCallback(
+    (href: string, { scroll }: { scroll: boolean }) => {
+      const chapter = columnRef.current.pages[0]?.view.nav.dots.map((d) => d.href) ?? []
+      const target = chapter.indexOf(href)
+      if (target < 0) return
+      if (scroll) {
+        holdPlace(null)
+        scrollTarget.current = href
+      }
+      void (async () => {
+        for (let guard = 0; guard <= chapter.length; guard++) {
+          const pages = columnRef.current.pages
+          if (pages.some((p) => p.href === href)) break
+          const first = chapter.indexOf(pages[0]?.href ?? '')
+          if (!(await load(target < first ? 'prev' : 'next'))) return
+        }
+        if (scroll) scrollToPage(href)
+      })()
+    },
+    [holdPlace, load, scrollToPage],
+  )
+  useEffect(() => {
+    handle.current = { reveal, pageAtLine: measureLine }
+    return () => {
+      handle.current = null
+    }
+  }, [handle, reveal, measureLine])
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs after the column's pages change.
+  useLayoutEffect(() => {
+    const at = anchor.current
+    anchor.current = null
+    const el = at && articles.current.get(at.href)
+    const above = columnRef.current.pages[0]
+    const inserted = above && articles.current.get(above.href)
+    if (at && el) holdPrependAnchor(at, el, inserted, holding)
+    if (putAtPlace()) return
+    if (scrollTarget.current && articles.current.has(scrollTarget.current)) scrollToPage(scrollTarget.current)
+  }, [column.pages])
+
+  const dropHeld = useFollowReadingLine({
+    columnRef,
+    routeHref,
+    selfScroll,
+    measureLine,
+    endSelfScroll,
+    intent,
+  })
+
+  const seenPath = useRef(view.canonicalPath)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per route page.
+  useEffect(() => {
+    if (seenPath.current === view.canonicalPath) return
+    seenPath.current = view.canonicalPath
+    dropHeld()
+    const arrival = intent.arrival(view.canonicalPath)
+    const change = onRouteChange(columnRef.current, view, arrival === 'leave')
+    const toHighlight = /^#?highlight-/.test(hash)
+    const returnPlace = toHighlight ? null : placeOnReturn(view.canonicalPath)
+    holdPlace(returnPlace)
+    if (change.kind === 'reset') {
+      endSelfScroll()
+      scrollTarget.current = null
+      setColumn(change.column)
+      if (!toHighlight && !returnPlace) window.scrollTo({ top: 0 })
+      return
+    }
+    if (change.kind === 'scroll' && arrival === 'place' && !toHighlight && !putAtPlace()) {
+      const page = columnRef.current.pages[change.index]
+      if (page) scrollToPage(page.href)
+    }
+  }, [view.canonicalPath])
+
+  const sentinel = useRef<HTMLDivElement>(null)
+  const canLoadNext = nextHref(column) !== null && !column.loading && column.failed !== 'next'
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new observer whenever the column's pages change.
+  useEffect(() => {
+    const el = sentinel.current
+    if (!el || !canLoadNext || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) void load('next')
+      },
+      { rootMargin: '0px 0px 150% 0px' },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [canLoadNext, column.pages, load])
 
   const last = column.pages.at(-1)?.view
   const end = last && nextHref(column) === null ? last.nav.next : null

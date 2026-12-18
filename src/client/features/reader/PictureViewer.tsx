@@ -97,77 +97,34 @@ function measureSpace(img: HTMLImageElement, area: HTMLElement, caption: HTMLEle
   return pictureSpace(fitSize(natural, available), natural)
 }
 
-/**
- * A book's picture, full screen in a modal dialog, with the notes' camera: two fingers pinch it, one finger or the
- * mouse drags it while zoomed in, Ctrl or ⌘ with the wheel or a trackpad pinch zooms around the pointer, and a click
- * toggles fit and the picture's actual size. `+`, `-`, `0` and the arrows zoom and pan, and Zoom out, the level and
- * Zoom in sit at the bottom, with the level said politely once it settles. Escape, Close and a click on the backdrop
- * close it, and focus goes back to the link.
- */
-export function PictureViewer({ picture, onClose }: { picture: OpenPicture | null; onClose: () => void }) {
-  const { t, i18n } = useLingui()
-  const dialog = useRef<HTMLDialogElement>(null)
-  const area = useRef<HTMLDivElement>(null)
-  const frame = useRef<HTMLDivElement>(null)
-  const image = useRef<HTMLImageElement>(null)
-  const captionRef = useRef<HTMLParagraphElement>(null)
-  const [space, setSpaceState] = useState<PictureSpace | null>(null)
-  const [camera, setCameraState] = useState<Camera>(FIT)
-  const [dragging, setDragging] = useState(false)
+function frameCursor(zoomed: boolean, dragging: boolean): string {
+  if (!zoomed) return 'cursor-zoom-in'
+  return dragging ? 'cursor-grabbing' : 'cursor-grab'
+}
 
-  /** The wheel and gesture listeners and `measure` outlive a render, so they read the camera and space from refs. */
-  const cameraRef = useRef(camera)
-  const spaceRef = useRef(space)
+function usePictureGestures({
+  dialog,
+  frame,
+  picture,
+  space,
+  spaceRef,
+  cameraRef,
+  setCamera,
+  setDragging,
+}: {
+  dialog: RefObject<HTMLDialogElement | null>
+  frame: RefObject<HTMLDivElement | null>
+  picture: OpenPicture | null
+  space: PictureSpace | null
+  spaceRef: RefObject<PictureSpace | null>
+  cameraRef: RefObject<Camera>
+  setCamera: (next: Camera) => void
+  setDragging: (dragging: boolean) => void
+}) {
   const gesture = useRef<PointerGesture | null>(null)
-  /** Whether the last press began on the backdrop, so a drag that ends there doesn't close the viewer. */
-  const pressOnBackdrop = useRef(false)
-  const setCamera = useCallback((next: Camera) => {
-    cameraRef.current = next
-    setCameraState(next)
+  const resetGesture = useCallback(() => {
+    gesture.current = null
   }, [])
-  const setSpace = useCallback((next: PictureSpace | null) => {
-    spaceRef.current = next
-    setSpaceState(next)
-  }, [])
-
-  useEffect(() => {
-    const el = dialog.current
-    if (!el || !picture) return
-    if (!el.open) el.showModal()
-    const link = picture.link
-    return () => {
-      if (el.open) el.close()
-      if (link.isConnected) link.focus({ preventScroll: true })
-      /** The next picture opens at fit, measured afresh. */
-      setCamera(FIT)
-      setSpace(null)
-      setDragging(false)
-      gesture.current = null
-    }
-  }, [picture, setCamera, setSpace])
-
-  /** Fits the picture again, keeping the zoom and the view's place on a resize. */
-  const measure = useCallback(() => {
-    const img = image.current
-    const box = area.current
-    if (!img || !box) return
-    const next = measureSpace(img, box, captionRef.current)
-    if (!next) return
-    const was = spaceRef.current
-    setSpace(next)
-    if (!was) return
-    const scale = next.width / was.width
-    const { zoom, x, y } = cameraRef.current
-    setCamera(clampCamera({ zoom, x: x * scale, y: y * scale }, next))
-  }, [setCamera, setSpace])
-
-  useEffect(() => {
-    if (!picture) return
-    /** A picture already in the cache may have loaded before React saw it. */
-    if (image.current?.complete) measure()
-    window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
-  }, [picture, measure])
 
   /** The wheel and Safari's gestures are listened to on the whole dialog, so the document never zooms under it. */
   useEffect(() => {
@@ -214,7 +171,7 @@ export function PictureViewer({ picture, onClose }: { picture: OpenPicture | nul
       el.removeEventListener('gesturechange', onGestureChange)
       el.removeEventListener('gestureend', onGestureEnd)
     }
-  }, [picture, setCamera])
+  }, [dialog, frame, picture, spaceRef, cameraRef, setCamera])
 
   /** Starts a pinch of the first two pointers down, from where they are now. */
   const beginPinch = (running: PointerGesture) => {
@@ -298,6 +255,19 @@ export function PictureViewer({ picture, onClose }: { picture: OpenPicture | nul
     }
   }
 
+  return { onPointerDown, onPointerMove, onPointerEnd, resetGesture }
+}
+
+function PictureZoomControls({
+  camera,
+  space,
+  setCamera,
+}: {
+  camera: Camera
+  space: PictureSpace | null
+  setCamera: (next: Camera) => void
+}) {
+  const { t, i18n } = useLingui()
   const level = new Intl.NumberFormat(intlLocale(i18n.locale), { style: 'percent' }).format(
     Math.round(camera.zoom * 100) / 100,
   )
@@ -306,13 +276,144 @@ export function PictureViewer({ picture, onClose }: { picture: OpenPicture | nul
     const timer = setTimeout(() => setAnnounced(level), ANNOUNCE_DELAY_MS)
     return () => clearTimeout(timer)
   }, [level])
-  const zoomed = camera.zoom > MIN_ZOOM
   const atLeast = camera.zoom <= MIN_ZOOM
   const atMost = !space || camera.zoom >= space.maxZoom
   const zoomBy = (factor: number) => {
     if (space) setCamera(zoomAround(camera, factor, [0.5, 0.5], space))
   }
 
+  return (
+    <fieldset
+      aria-label={t`Zoom the picture`}
+      className="fixed bottom-3 left-1/2 m-0 flex -translate-x-1/2 items-center gap-1 rounded-full border-0 bg-black/60 p-0"
+      data-testid="reader-picture-zoom"
+    >
+      <button
+        type="button"
+        aria-label={t`Zoom out of the picture`}
+        title={t`Zoom out`}
+        className={ZOOM_BUTTON}
+        aria-disabled={atLeast}
+        onClick={() => {
+          if (!atLeast) zoomBy(1 / ZOOM_STEP)
+        }}
+        data-testid="reader-picture-zoom-out"
+      >
+        <ZoomOut className="size-5" aria-hidden />
+      </button>
+      <button
+        type="button"
+        aria-label={t`${level}, fit the picture`}
+        title={t`Fit the picture`}
+        className="h-11 min-w-16 rounded-full px-2 text-[0.875rem] font-medium tabular-nums text-white transition hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-white eink:h-12"
+        onClick={() => setCamera(FIT)}
+        data-testid="reader-picture-zoom-level"
+      >
+        {level}
+      </button>
+      <button
+        type="button"
+        aria-label={t`Zoom in on the picture`}
+        title={t`Zoom in`}
+        className={ZOOM_BUTTON}
+        aria-disabled={atMost}
+        onClick={() => {
+          if (!atMost) zoomBy(ZOOM_STEP)
+        }}
+        data-testid="reader-picture-zoom-in"
+      >
+        <ZoomIn className="size-5" aria-hidden />
+      </button>
+      <span role="status" className="sr-only" data-testid="reader-picture-zoom-status">
+        <Trans>Picture at {announced}</Trans>
+      </span>
+    </fieldset>
+  )
+}
+
+/**
+ * A book's picture, full screen in a modal dialog, with the notes' camera: two fingers pinch it, one finger or the
+ * mouse drags it while zoomed in, Ctrl or ⌘ with the wheel or a trackpad pinch zooms around the pointer, and a click
+ * toggles fit and the picture's actual size. `+`, `-`, `0` and the arrows zoom and pan, and Zoom out, the level and
+ * Zoom in sit at the bottom, with the level said politely once it settles. Escape, Close and a click on the backdrop
+ * close it, and focus goes back to the link.
+ */
+export function PictureViewer({ picture, onClose }: { picture: OpenPicture | null; onClose: () => void }) {
+  const { t } = useLingui()
+  const dialog = useRef<HTMLDialogElement>(null)
+  const area = useRef<HTMLDivElement>(null)
+  const frame = useRef<HTMLDivElement>(null)
+  const image = useRef<HTMLImageElement>(null)
+  const captionRef = useRef<HTMLParagraphElement>(null)
+  const [space, setSpaceState] = useState<PictureSpace | null>(null)
+  const [camera, setCameraState] = useState<Camera>(FIT)
+  const [dragging, setDragging] = useState(false)
+
+  /** The wheel and gesture listeners and `measure` outlive a render, so they read the camera and space from refs. */
+  const cameraRef = useRef(camera)
+  const spaceRef = useRef(space)
+  /** Whether the last press began on the backdrop, so a drag that ends there doesn't close the viewer. */
+  const pressOnBackdrop = useRef(false)
+  const setCamera = useCallback((next: Camera) => {
+    cameraRef.current = next
+    setCameraState(next)
+  }, [])
+  const setSpace = useCallback((next: PictureSpace | null) => {
+    spaceRef.current = next
+    setSpaceState(next)
+  }, [])
+
+  const { onPointerDown, onPointerMove, onPointerEnd, resetGesture } = usePictureGestures({
+    dialog,
+    frame,
+    picture,
+    space,
+    spaceRef,
+    cameraRef,
+    setCamera,
+    setDragging,
+  })
+
+  useEffect(() => {
+    const el = dialog.current
+    if (!el || !picture) return
+    if (!el.open) el.showModal()
+    const link = picture.link
+    return () => {
+      if (el.open) el.close()
+      if (link.isConnected) link.focus({ preventScroll: true })
+      /** The next picture opens at fit, measured afresh. */
+      setCamera(FIT)
+      setSpace(null)
+      setDragging(false)
+      resetGesture()
+    }
+  }, [picture, setCamera, setSpace, resetGesture])
+
+  /** Fits the picture again, keeping the zoom and the view's place on a resize. */
+  const measure = useCallback(() => {
+    const img = image.current
+    const box = area.current
+    if (!img || !box) return
+    const next = measureSpace(img, box, captionRef.current)
+    if (!next) return
+    const was = spaceRef.current
+    setSpace(next)
+    if (!was) return
+    const scale = next.width / was.width
+    const { zoom, x, y } = cameraRef.current
+    setCamera(clampCamera({ zoom, x: x * scale, y: y * scale }, next))
+  }, [setCamera, setSpace])
+
+  useEffect(() => {
+    if (!picture) return
+    /** A picture already in the cache may have loaded before React saw it. */
+    if (image.current?.complete) measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [picture, measure])
+
+  const zoomed = camera.zoom > MIN_ZOOM
   const label = picture?.caption || picture?.alt || t`Picture`
   return (
     <dialog
@@ -356,7 +457,7 @@ export function PictureViewer({ picture, onClose }: { picture: OpenPicture | nul
             className={cn(
               'relative shrink-0 touch-none overflow-visible',
               !space && 'invisible',
-              zoomed ? (dragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-zoom-in',
+              frameCursor(zoomed, dragging),
             )}
             style={space ? { width: space.width, height: space.height } : undefined}
             onPointerDown={onPointerDown}
@@ -399,53 +500,7 @@ export function PictureViewer({ picture, onClose }: { picture: OpenPicture | nul
       >
         <X className="size-5" aria-hidden />
       </button>
-      {picture && (
-        <fieldset
-          aria-label={t`Zoom the picture`}
-          className="fixed bottom-3 left-1/2 m-0 flex -translate-x-1/2 items-center gap-1 rounded-full border-0 bg-black/60 p-0"
-          data-testid="reader-picture-zoom"
-        >
-          <button
-            type="button"
-            aria-label={t`Zoom out of the picture`}
-            title={t`Zoom out`}
-            className={ZOOM_BUTTON}
-            aria-disabled={atLeast}
-            onClick={() => {
-              if (!atLeast) zoomBy(1 / ZOOM_STEP)
-            }}
-            data-testid="reader-picture-zoom-out"
-          >
-            <ZoomOut className="size-5" aria-hidden />
-          </button>
-          <button
-            type="button"
-            aria-label={t`${level}, fit the picture`}
-            title={t`Fit the picture`}
-            className="h-11 min-w-16 rounded-full px-2 text-[0.875rem] font-medium tabular-nums text-white transition hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-white eink:h-12"
-            onClick={() => setCamera(FIT)}
-            data-testid="reader-picture-zoom-level"
-          >
-            {level}
-          </button>
-          <button
-            type="button"
-            aria-label={t`Zoom in on the picture`}
-            title={t`Zoom in`}
-            className={ZOOM_BUTTON}
-            aria-disabled={atMost}
-            onClick={() => {
-              if (!atMost) zoomBy(ZOOM_STEP)
-            }}
-            data-testid="reader-picture-zoom-in"
-          >
-            <ZoomIn className="size-5" aria-hidden />
-          </button>
-          <span role="status" className="sr-only" data-testid="reader-picture-zoom-status">
-            <Trans>Picture at {announced}</Trans>
-          </span>
-        </fieldset>
-      )}
+      {picture && <PictureZoomControls camera={camera} space={space} setCamera={setCamera} />}
     </dialog>
   )
 }

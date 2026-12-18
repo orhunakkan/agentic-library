@@ -33,6 +33,114 @@ type Phase = 'scrolling' | 'turning' | 'arriving'
 /** How often the loop measures the page in view and the free band again, rather than at every frame. */
 const MEASURE_MS = 250
 
+interface LiveScrollState {
+  pageInView: () => PageInView | null
+  freeBand: () => FreeBand
+  turnPage: (direction: Direction) => void
+  paged: boolean
+  next: NavTarget['kind']
+}
+
+/** Whether auto-scroll has reached the end of the current page or chapter and should stop or turn. */
+function isAtScrollEnd(page: PageInView, free: FreeBand, paged: boolean, next: NavTarget['kind']): boolean {
+  if (paged) {
+    const box = page.article.getBoundingClientRect()
+    return (
+      screenStep('next', { pageTop: box.top, pageBottom: box.bottom, viewTop: free.top, viewBottom: free.bottom })
+        .kind === 'turn'
+    )
+  }
+  const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1
+  return atBottom && next !== 'page'
+}
+
+/** Drives the requestAnimationFrame scroll loop and its page-turn timers, returning a cleanup callback. */
+function startAutoScrollLoop({
+  pace,
+  path,
+  phase,
+  turnedFrom,
+  giveUp,
+  live,
+  clearGiveUp,
+  onEnd,
+}: {
+  pace: number
+  path: string
+  phase: React.RefObject<Phase>
+  turnedFrom: React.RefObject<string | null>
+  giveUp: React.RefObject<number | null>
+  live: React.RefObject<LiveScrollState>
+  clearGiveUp: () => void
+  onEnd: () => void
+}): () => void {
+  const timers: number[] = []
+  const later = (ms: number, run: () => void) => timers.push(window.setTimeout(run, ms))
+  const goOn = () => {
+    phase.current = 'scrolling'
+  }
+  /** A turn that was waiting when the loop stopped is looked for again, from the page as it is now. */
+  if (phase.current === 'turning') phase.current = 'scrolling'
+  /** The turned page has arrived: auto-scroll goes on after a moment. Until then, the turn is still awaited. */
+  if (phase.current === 'arriving' && path !== turnedFrom.current) {
+    clearGiveUp()
+    later(ARRIVE_WAIT_MS, goOn)
+  }
+
+  const scheduleTurn = (turn: (direction: Direction) => void, after: NavTarget['kind']) => {
+    if (after === 'end') {
+      onEnd()
+      return
+    }
+    phase.current = 'turning'
+    later(TURN_WAIT_MS, () => {
+      phase.current = 'arriving'
+      turnedFrom.current = path
+      clearGiveUp()
+      giveUp.current = window.setTimeout(goOn, TURN_GIVE_UP_MS)
+      turn('next')
+    })
+  }
+
+  let frame = 0
+  let last: number | null = null
+  let carry = 0
+  let measured: { href: string; speed: number } | null = null
+  let seen: { at: number; page: PageInView | null; free: FreeBand } | null = null
+  const tick = (now: number) => {
+    frame = window.requestAnimationFrame(tick)
+    if (phase.current !== 'scrolling') {
+      last = null
+      return
+    }
+    const seconds = last === null ? 0 : Math.min((now - last) / 1000, MAX_FRAME_S)
+    last = now
+    const { turnPage: turn, paged: pages, next: after } = live.current
+    if (!seen || now - seen.at >= MEASURE_MS) {
+      seen = { at: now, page: live.current.pageInView(), free: live.current.freeBand() }
+    }
+    const { page, free } = seen
+    if (!page) return
+    if (isAtScrollEnd(page, free, pages, after)) {
+      scheduleTurn(turn, after)
+      return
+    }
+    if (measured?.href !== page.href) {
+      measured = { href: page.href, speed: scrollSpeed(pace, page.words, textHeight(page.article)) }
+    }
+    carry += measured.speed * seconds
+    const whole = Math.floor(carry)
+    if (whole < 1) return
+    carry -= whole
+    window.scrollBy({ top: whole, behavior: 'instant' })
+  }
+  frame = window.requestAnimationFrame(tick)
+  return () => {
+    window.cancelAnimationFrame(frame)
+    for (const timer of timers) window.clearTimeout(timer)
+  }
+}
+
 /**
  * Auto-scroll: moves the window down the page at a pace in words per minute, on `requestAnimationFrame`, by the page
  * in view's words and height. At a page's end in the pages layout, and at a chapter's end in the scroll layout, it
@@ -106,70 +214,16 @@ export function useAutoScroll({
 
   useEffect(() => {
     if (status !== 'running' || blocked) return
-    const timers: number[] = []
-    const later = (ms: number, run: () => void) => timers.push(window.setTimeout(run, ms))
-    const goOn = () => {
-      phase.current = 'scrolling'
-    }
-    /** A turn that was waiting when the loop stopped is looked for again, from the page as it is now. */
-    if (phase.current === 'turning') phase.current = 'scrolling'
-    /** The turned page has arrived: auto-scroll goes on after a moment. Until then, the turn is still awaited. */
-    if (phase.current === 'arriving' && path !== turnedFrom.current) {
-      clearGiveUp()
-      later(ARRIVE_WAIT_MS, goOn)
-    }
-
-    let frame = 0
-    let last: number | null = null
-    let carry = 0
-    let measured: { href: string; speed: number } | null = null
-    let seen: { at: number; page: PageInView | null; free: FreeBand } | null = null
-    const tick = (now: number) => {
-      frame = window.requestAnimationFrame(tick)
-      if (phase.current !== 'scrolling') {
-        last = null
-        return
-      }
-      const seconds = last === null ? 0 : Math.min((now - last) / 1000, MAX_FRAME_S)
-      last = now
-      const { turnPage: turn, paged: pages, next: after } = live.current
-      if (!seen || now - seen.at >= MEASURE_MS) {
-        seen = { at: now, page: live.current.pageInView(), free: live.current.freeBand() }
-      }
-      const { page, free } = seen
-      if (!page) return
-      const box = page.article.getBoundingClientRect()
-      const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1
-      const atEnd = pages
-        ? screenStep('next', { pageTop: box.top, pageBottom: box.bottom, viewTop: free.top, viewBottom: free.bottom })
-            .kind === 'turn'
-        : atBottom && after !== 'page'
-      if (atEnd) {
-        if (after === 'end') return setStatus('off')
-        phase.current = 'turning'
-        later(TURN_WAIT_MS, () => {
-          phase.current = 'arriving'
-          turnedFrom.current = path
-          clearGiveUp()
-          giveUp.current = window.setTimeout(goOn, TURN_GIVE_UP_MS)
-          turn('next')
-        })
-        return
-      }
-      if (measured?.href !== page.href) {
-        measured = { href: page.href, speed: scrollSpeed(pace, page.words, textHeight(page.article)) }
-      }
-      carry += measured.speed * seconds
-      const whole = Math.floor(carry)
-      if (whole < 1) return
-      carry -= whole
-      window.scrollBy({ top: whole, behavior: 'instant' })
-    }
-    frame = window.requestAnimationFrame(tick)
-    return () => {
-      window.cancelAnimationFrame(frame)
-      for (const timer of timers) window.clearTimeout(timer)
-    }
+    return startAutoScrollLoop({
+      pace,
+      path,
+      phase,
+      turnedFrom,
+      giveUp,
+      live,
+      clearGiveUp,
+      onEnd: () => setStatus('off'),
+    })
   }, [status, pace, path, blocked, clearGiveUp])
 
   useEffect(() => {

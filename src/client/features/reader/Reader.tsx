@@ -141,12 +141,6 @@ export function Reader({
   const [columnPages, setColumnPages] = useState<readonly ColumnPage[]>([])
   const column = useRef<ColumnHandle | null>(null)
   const [settingsOpen, setSettingsOpen] = useState<'toolbar' | 'floating' | null>(null)
-  /** The page speed reading reads, the offset it starts from, and the Settings button it was opened from. */
-  const [speedReading, setSpeedReading] = useState<{
-    href: string
-    from: number
-    opener: 'toolbar' | 'floating'
-  } | null>(null)
   const [tocOpen, setTocOpen] = useState(false)
   /** The note open in the sheet: a printed page's footnote by its page and id, or an imported book's note. */
   const [footnoteAt, setFootnoteAt] = useState<
@@ -154,25 +148,7 @@ export function Reader({
   >(null)
   const [turn, setTurn] = useState<Turn>('fade')
   const intent = useNavigationIntent()
-  const [askSheetOpen, setAskSheetOpen] = useState(false)
-  const askButton = useRef<HTMLButtonElement>(null)
-  const askBox = useRef<HTMLTextAreaElement>(null)
-  const askFocus = useRef<'box' | 'button' | null>(null)
-  const [askQuote, setAskQuote] = useState<string | null>(null)
   const readingArea = useRef<HTMLDivElement>(null)
-  const panelOpen = desktop && prefs.askOpen
-  const sheetOpen = askSheetOpen && !desktop
-  const ask = useAsk(view.book.slug, positionOf(view), { signedIn, active: panelOpen || sheetOpen })
-  const askVoice = useAskVoice({
-    ask,
-    lang: view.book.language,
-    privateBook: isPrivateBookSlug(view.book.slug),
-    active: panelOpen || sheetOpen,
-    send: (text, conversation) => {
-      void ask.ask(text, askQuote, { spoken: true, conversation })
-      setAskQuote(null)
-    },
-  })
   /** No smooth scrolls or pulses when the device asks for reduced motion, or on an e-ink screen, where they smear. */
   const reduce = useReducedMotion() || prefs.eink
   /**
@@ -189,32 +165,10 @@ export function Reader({
   const highlights = useHighlights(view.book.slug, { signedIn, embedded, offline: keptAs })
   const bookmarks = useBookmarks(view.book.slug, { signedIn, embedded, offline: keptAs })
   const lookup = useLookup({ book: view.book.slug, lang: view.book.language, signedIn })
-  /**
-   * Handwritten notes need the server: signed in, online, and not in an offline copy or an embed. The panel's open
-   * state is the reader's own, not a saved setting, so it never comes back by itself after a reload.
-   */
   const online = useOnline()
-  const notesEnabled = signedIn && online && !offline && !embedded
-  const notes = useHandwrittenNotes(view.book.slug, view.canonicalPath, notesEnabled)
-  const [notesOpen, setNotesOpen] = useState(false)
-  /** The list, or the note open beside the page, which stays open as the pages turn. */
-  const [notesView, setNotesView] = useState<PanelView>({ kind: 'list' })
-  const [notesSheetOpen, setNotesSheetOpen] = useState(false)
-  /** What the phone's sheet shows: the list, or the notes to attach one of. A note opens on its own page there. */
-  const [notesSheetView, setNotesSheetView] = useState<PanelView>({ kind: 'list' })
-  /**
-   * The panel stays open, with any note in it, when the connection drops: its editor keeps the strokes and retries,
-   * as the note's own page does. Only the button, and loading the list, need the connection.
-   */
-  const notesPanelOpen = desktop && notesOpen && signedIn && !offline && !embedded
-  const notesHere = notes.split.here.length > 0
-  /** Whether the notes shown in the text are in it, or there will be none, so nothing is left to move its lines. */
-  const notesSettled = !notesEnabled || notes.state !== 'loading'
   const audioBookmarks = useAudioBookmarks(view.book.slug)
   const listening = embedded ? null : audioBookmarks
   const [tocTab, setTocTab] = useState<TocTab>('contents')
-  const [editing, setEditing] = useState<Editing | null>(null)
-  const [popover, setPopover] = useState<{ key: string; rect: DOMRect } | null>(null)
   const { picture, close: closePicture } = usePictureLinks(readingArea)
   useChapterLinks(readingArea)
   useNoteLinks(readingArea, (html) => setFootnoteAt({ kind: 'html', html }))
@@ -229,7 +183,6 @@ export function Reader({
   const runEdits = useRunEdits(view.book.slug)
   const runSession = useRunSession(view.book.slug, 'book')
   const runCode = useMemo(() => (offline ? null : { open: setRunTarget }), [offline])
-  const [flash, setFlash] = useState<string | null>(null)
   const mounted: readonly ReaderView[] = useMemo(
     () => (scrollMode && columnPages.length > 0 ? columnPages.map((p) => p.view) : [view]),
     [scrollMode, columnPages, view],
@@ -261,27 +214,6 @@ export function Reader({
     },
     [roots, viewFor],
   )
-  const itemsOn = useCallback(
-    (path: string) => highlights.items.filter((h) => h.place?.pageHref === path),
-    [highlights.items],
-  )
-  const pageItems = useMemo(() => itemsOn(view.canonicalPath), [itemsOn, view.canonicalPath])
-  const highlightPages = useMemo(
-    () =>
-      highlights.items.flatMap((h) =>
-        h.place && h.status !== 'missing' && h.place.chapterIndex === view.chapterIndex ? [h.place.page] : [],
-      ),
-    [highlights.items, view.chapterIndex],
-  )
-  const ranges = useRef<{ key: string; range: Range }[]>([])
-  const popoverKey = popover?.key ?? null
-  useEffect(() => {
-    const pages = [...roots].flatMap(([path, el]) =>
-      viewFor(path) ? [{ page: readPage(el), items: itemsOn(path) }] : [],
-    )
-    ranges.current = paintPages(pages, popoverKey, flash)
-  }, [roots, viewFor, itemsOn, popoverKey, flash])
-  useEffect(() => clearPaint, [])
 
   const { canReadAloud, readingHere, readAloudHere, readAloudFrom, stopFollowing, voicePlacesPage } = useVoiceOnPage(
     view,
@@ -314,238 +246,6 @@ export function Reader({
     follow,
     reveal: spread.revealRange,
   })
-
-  const toggleAsk = () => {
-    if (!desktop) {
-      setAskSheetOpen(true)
-      return
-    }
-    askFocus.current = prefs.askOpen ? 'button' : 'box'
-    if (!prefs.askOpen) closeNotes()
-    update({ askOpen: !prefs.askOpen })
-  }
-  /** Opens or closes the notes: beside the page on a wide screen, where they take Ask's place, or in a sheet. */
-  const toggleNotes = () => {
-    if (!desktop) {
-      setNotesSheetView({ kind: 'list' })
-      sheetOpensPaper.current = false
-      setNotesSheetOpen(true)
-      return
-    }
-    if (!notesOpen && prefs.askOpen) update({ askOpen: false })
-    setNotesOpen(!notesOpen)
-    setNotesView({ kind: 'list' })
-  }
-  const closeNotes = () => {
-    setNotesOpen(false)
-    setNotesView({ kind: 'list' })
-  }
-  /** The note open beside the page, which its strip in the text doesn't open a second time. */
-  const openBeside = notesPanelOpen && notesView.kind === 'note' ? notesView.id : null
-  const notesPanel = useRef<HTMLElement>(null)
-  /** Opens a note beside the page, in Ask's place, or goes to it when it is open there, with any change unsaved. */
-  const openInPanel = (note: NoteToOpen) => {
-    if (note.kind === 'note' && note.id === openBeside) {
-      notesPanel.current?.focus()
-      return
-    }
-    if (prefs.askOpen) update({ askOpen: false })
-    setNotesOpen(true)
-    setNotesView(panelViewOf(note))
-  }
-  /**
-   * Opens the handwritten note drawn from a saved highlight, or a new one attached to it: beside the page on a wide
-   * screen, and on the note's own page on a narrow one, where drawing in a sheet would fight its swipe to close.
-   */
-  const openDrawnNote = (highlightId: string) => {
-    const noteId = notes.links.find((link) => link.highlightId === highlightId)?.noteId
-    if (!desktop) {
-      if (noteId) void router.navigate({ to: '/account/notes/$id', params: { id: noteId } })
-      else
-        void router.navigate({
-          to: '/account/notes/new',
-          search: newNoteSearch(view.book.slug, { highlight: highlightId }),
-        })
-      return
-    }
-    openInPanel(
-      noteId ? { kind: 'note', id: noteId } : { kind: 'new', link: { book: view.book.slug, highlight: highlightId } },
-    )
-  }
-  /** Opens a note shown in the text beside the page on a wide screen; its link opens its own page on a narrow one. */
-  const openStripNote = (noteId: string, event: React.MouseEvent) => {
-    if (!desktop || !isPlainClick(event)) return
-    event.preventDefault()
-    openInPanel({ kind: 'note', id: noteId })
-  }
-  const writer = useOpenStrip({
-    links: notes.links,
-    reload: notes.reload,
-    roots,
-    viewFor,
-    onOpenNote: (noteId) => {
-      if (desktop) openInPanel({ kind: 'note', id: noteId })
-      else void router.navigate({ to: '/account/notes/$id', params: { id: noteId } })
-    },
-  })
-  const writing = writer.open !== null
-  /** Writing in the text stops following the voice, whose next page turn would take the strip away; it goes on. */
-  useEffect(() => {
-    if (!writing) return
-    stopFollowing()
-    follow(null)
-  }, [writing, stopFollowing, follow])
-  /**
-   * Brings a strip into view: in two columns the spread holding it, which growing may have moved it out of; otherwise
-   * the window scrolls as little as shows it, and for one that has grown only when it is off screen, so the paper
-   * doesn't move under the pen between strokes.
-   */
-  const revealStrip = (strip: HTMLElement, why: 'opened' | 'grown') => {
-    const range = document.createRange()
-    range.selectNodeContents(strip)
-    spread.revealRange(range, null)
-    const by = spread.layout ? 0 : stripScroll(strip.getBoundingClientRect(), why)
-    if (by !== 0) window.scrollBy({ top: by, behavior: reduce ? 'auto' : 'smooth' })
-  }
-  const notesButton = (where: 'toolbar' | 'floating') =>
-    notesEnabled && (
-      <IconButton
-        label={notesHere ? t`Handwritten notes, some on this page` : t`Handwritten notes`}
-        data-testid="reader-notes"
-        onClick={toggleNotes}
-        expanded={where === 'toolbar' ? notesSheetOpen : notesOpen}
-        bordered={where === 'floating'}
-        dot={notesHere}
-      >
-        <PenLine className="size-[18px]" />
-      </IconButton>
-    )
-  const notesPanelProps = {
-    notes,
-    newNote: newNoteSearch(view.book.slug, positionOf(view)),
-    bookTitle: view.book.title,
-    highlightColor: (id: string) => highlights.items.find((item) => item.id === id)?.color,
-  }
-  const openAsk = () => {
-    if (!desktop) {
-      setAskSheetOpen(true)
-      return
-    }
-    if (prefs.askOpen) askBox.current?.focus()
-    else {
-      askFocus.current = 'box'
-      closeNotes()
-      update({ askOpen: true })
-    }
-  }
-  const askAbout = (quote: string) => {
-    setAskQuote(quote)
-    openAsk()
-  }
-  const askAction = (action: 'explain' | 'define', quote: string, question: string) => {
-    if (!signedIn) return askAbout(quote)
-    openAsk()
-    void ask.ask(question, quote, { action })
-  }
-  const explain = (quote: string) => askAction('explain', quote, i18n._(EXPLAIN_QUESTION))
-  /**
-   * The recap offer's Recap: Ask's own recap, sent with the pages up to here as the offer says, even when the whole
-   * book is on for this book's Ask. While Ask is still answering, `ask` ignores it.
-   */
-  const recap = () => {
-    openAsk()
-    void ask.ask(i18n._(RECAP_QUESTION), null, { action: 'recap', upToPage: true })
-  }
-  const popoverItem = (popover && highlights.items.find((h) => h.key === popover.key)) || null
-  /** Closes the popover and hands its passage, as a quote no longer than Ask takes, to `send`. */
-  const sendPopoverQuote = (send: (quote: string) => void) => () => {
-    const quote = popoverItem ? [...popoverItem.text.replace(/\s+/g, ' ')].slice(0, QUOTE_MAX).join('') : null
-    setPopover(null)
-    if (quote) send(quote)
-  }
-  const showTocTab = (tab: TocTab) => {
-    setTocTab(tab)
-    if (!desktop) setTocOpen(true)
-    else if (prefs.sidebarHidden) update({ sidebarHidden: false })
-  }
-  const openHighlights = (next: Editing | null) => {
-    showTocTab('highlights')
-    setEditing(next)
-  }
-  /** Closes the popover and opens its highlight in the Highlights tab, at its note, or at its tags or a new card. */
-  const editPopoverItem = (at: Pick<Editing, 'tags' | 'card'> = {}) => {
-    setPopover(null)
-    if (popoverItem) openHighlights({ key: popoverItem.key, focus: true, ...at })
-  }
-  const openBookmarks = () => showTocTab('bookmarks')
-  const ribbonFor = (page: ReaderView) =>
-    (offline && !marksOffline) || bookmarks.state === 'off' ? null : (
-      <BookmarkRibbon
-        pressed={bookmarks.onPage(page.canonicalPath).length > 0}
-        state={bookmarks.state}
-        onToggle={() => (bookmarks.state === 'signed_out' ? openBookmarks() : bookmarks.toggle(page))}
-      />
-    )
-  const openContents = () => {
-    setTocTab('contents')
-    setTocOpen(true)
-  }
-  const openPopover = useCallback((key: string) => {
-    const rect = paintedRect(ranges.current, key)
-    if (rect) setPopover({ key, rect })
-  }, [])
-
-  const highlightSelection = (passage: Selected, withNote: boolean, path: string) => {
-    document.getSelection()?.removeAllRanges()
-    if (highlights.state === 'signed_out') {
-      openHighlights(null)
-      return
-    }
-    const page = viewFor(path)
-    if (!page) return
-    const twin = itemsOn(path).find((h) => h.place?.start === passage.start && h.place?.end === passage.end)
-    if (twin) {
-      if (withNote) openHighlights({ key: twin.key, focus: true })
-      else openPopover(twin.key)
-      return
-    }
-    const key = highlights.create(newHighlight(page, passage))
-    if (withNote) openHighlights({ key, focus: true })
-    else {
-      toast(t`Highlighted`)
-      document.getElementById('reader-content')?.focus({ preventScroll: true })
-    }
-  }
-
-  useEffect(() => {
-    const area = readingArea.current
-    if (!area) return
-    const onClick = (e: MouseEvent) => {
-      if (document.getSelection()?.isCollapsed === false) return
-      if ((e.target as HTMLElement).closest?.('a, button, input, textarea, [data-run-layer], [data-ink-strip]')) return
-      const key = hitTest(ranges.current, e.clientX, e.clientY)
-      if (key) openPopover(key)
-    }
-    area.addEventListener('click', onClick)
-    return () => area.removeEventListener('click', onClick)
-  }, [openPopover])
-
-  useHighlightArrival(
-    view.canonicalPath,
-    pageItems,
-    spread.root === pageRoot && notesSettled ? pageRoot : null,
-    reduce,
-    spread.revealRange,
-    setFlash,
-  )
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the panel opens or closes
-  useEffect(() => {
-    const target = askFocus.current
-    askFocus.current = null
-    if (target === 'box') askBox.current?.focus()
-    else if (target === 'button') askButton.current?.focus()
-  }, [panelOpen])
 
   const navRef = useRef(view.nav)
   navRef.current = view.nav
@@ -609,22 +309,6 @@ export function Reader({
     [moveSpread, turnPage, stepScreen],
   )
 
-  const overlays: ReaderOverlays = useMemo(
-    () => ({
-      settings: Boolean(settingsOpen),
-      contents: tocOpen,
-      footnote: Boolean(footnoteAt),
-      askSheet: askSheetOpen,
-      popover: Boolean(popover),
-      lookup: Boolean(lookup.target),
-      picture: Boolean(picture),
-      runCode: Boolean(runTarget),
-      speedReading: Boolean(speedReading),
-    }),
-    [settingsOpen, tocOpen, footnoteAt, askSheetOpen, popover, lookup.target, picture, runTarget, speedReading],
-  )
-  const overlayOpen = Object.values(overlays).some(Boolean)
-
   /** The page the reader is in: the one shown, or in the scroll layout the one at the reading line. */
   const pageInView = useCallback((): PageInView | null => {
     if (!scrollMode) {
@@ -654,42 +338,97 @@ export function Reader({
     const block = blockAt(inView.root, inView.first ?? Number.MAX_SAFE_INTEGER)
     return block && { path: inView.href, start: block.start }
   }
-  /** Whether the phone's sheet closes for paper in the text, which takes focus, rather than back to its button. */
-  const sheetOpensPaper = useRef(false)
-  const closeSheetFor = (paper: boolean) => {
-    sheetOpensPaper.current = paper
-    setNotesSheetOpen(false)
+
+  const showTocTab = (tab: TocTab) => {
+    setTocTab(tab)
+    if (!desktop) setTocOpen(true)
+    else if (prefs.sidebarHidden) update({ sidebarHidden: false })
   }
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a page drawn again (`view`) may have other blocks
-  const hasBlocks = useMemo(() => pageRoot !== null && textBlocks(pageRoot).length > 0, [pageRoot, view])
-  const notesInText: NotesInText | undefined =
-    notesEnabled && hasBlocks
-      ? {
-          onWrite: () => {
-            const place = blockInView()
-            closeSheetFor(place !== null)
-            if (place) writer.write(null, place)
-          },
-          placeInView: () => {
-            const place = blockInView()
-            const root = place && roots.get(place.path)
-            const page = place && viewFor(place.path)
-            return root && page ? paragraphLink(page, root, place.start) : null
-          },
-          writing: writer.open?.noteId ?? null,
-          onGoToWriting: () => {
-            closeSheetFor(true)
-            document.querySelector<HTMLElement>(WRITING)?.focus()
-          },
-        }
-      : undefined
-  /** Opens paper below the block that holds the selection's last character. */
-  const writeBelowSelection = (end: number, path: string) => {
-    document.getSelection()?.removeAllRanges()
-    const root = roots.get(path)
-    const block = root && blockAt(root, end - 1)
-    if (block) writer.write(null, { path, start: block.start })
+  const openBookmarks = () => showTocTab('bookmarks')
+  const openContents = () => {
+    setTocTab('contents')
+    setTocOpen(true)
   }
+
+  const readerHighlights = useReaderHighlights({
+    view,
+    highlights,
+    roots,
+    viewFor,
+    readingArea,
+    showTocTab,
+  })
+  const readerNotes = useReaderNotes({
+    view,
+    signedIn,
+    online,
+    offline,
+    embedded,
+    desktop,
+    askOpen: prefs.askOpen,
+    update,
+    roots,
+    viewFor,
+    pageRoot,
+    spread,
+    reduce,
+    highlightItems: highlights.items,
+    blockInView,
+    stopFollowing,
+    follow,
+  })
+  const readerAsk = useReaderAsk({
+    view,
+    signedIn,
+    desktop,
+    askOpen: prefs.askOpen,
+    update,
+    onCloseNotes: readerNotes.close,
+    highlightPages: readerHighlights.highlightPages,
+  })
+  const speed = useSpeedReading({
+    roots,
+    viewFor,
+    textInView,
+    goTo,
+    revealRange: spread.revealRange,
+  })
+
+  useHighlightArrival(
+    view.canonicalPath,
+    readerHighlights.pageItems,
+    spread.root === pageRoot && readerNotes.settled ? pageRoot : null,
+    reduce,
+    spread.revealRange,
+    readerHighlights.setFlash,
+  )
+
+  const overlays: ReaderOverlays = useMemo(
+    () => ({
+      settings: Boolean(settingsOpen),
+      contents: tocOpen,
+      footnote: Boolean(footnoteAt),
+      askSheet: readerAsk.askSheetOpen,
+      popover: Boolean(readerHighlights.popover),
+      lookup: Boolean(lookup.target),
+      picture: Boolean(picture),
+      runCode: Boolean(runTarget),
+      speedReading: speed.active,
+    }),
+    [
+      settingsOpen,
+      tocOpen,
+      footnoteAt,
+      readerAsk.askSheetOpen,
+      readerHighlights.popover,
+      lookup.target,
+      picture,
+      runTarget,
+      speed.active,
+    ],
+  )
+  const overlayOpen = Object.values(overlays).some(Boolean)
+
   const autoScroll = useAutoScroll({
     pageInView,
     freeBand,
@@ -697,7 +436,7 @@ export function Reader({
     paged: !scrollMode,
     path: view.canonicalPath,
     next: view.nav.next.kind,
-    blocked: overlayOpen || playing || writing,
+    blocked: overlayOpen || playing || readerNotes.writing,
     overlayOpen,
   })
   useScrollAway(autoScroll.running, autoScroll.pause)
@@ -710,52 +449,7 @@ export function Reader({
    * Learns the reader's pace on this device from the pages they turn, not while read aloud or an audiobook plays, nor
    * while auto-scroll sets the pace, nor from a page they wrote on.
    */
-  const wordsPerMinute = useReadingSpeed(view, playing || autoScroll.active || speedReading !== null || writing)
-
-  /** Opens speed reading on the page in view, at the first word on screen (see textInView). */
-  const openSpeedReading = (opener: 'toolbar' | 'floating') => {
-    const inView = textInView()
-    if (inView) setSpeedReading({ href: inView.href, from: inView.first ?? 0, opener })
-  }
-  const speedRoot = speedReading ? (roots.get(speedReading.href) ?? null) : null
-  const speedView = speedReading ? viewFor(speedReading.href) : null
-  const speedSource = useMemo(
-    () =>
-      speedReading && speedRoot && speedView
-        ? { root: speedRoot, href: speedReading.href, from: speedReading.from }
-        : null,
-    [speedReading, speedRoot, speedView],
-  )
-  /**
-   * Turns to the page after the one read, and reads it from its start once it is laid out. A turn refused or failed,
-   * as offline, goes back to the page's last word, so its end, and Next page, show again.
-   */
-  const speedNextPage = () => {
-    const next = speedView ? nextPageHref(speedView.nav.next) : null
-    if (!speedReading || !speedView || !next) return
-    const left = { ...speedReading, from: Number.POSITIVE_INFINITY }
-    setSpeedReading({ ...speedReading, href: next, from: 0 })
-    void goTo(speedView.nav.next, turnFor('next')).then((went) => {
-      if (!went) setSpeedReading((current) => (current?.href === next ? left : current))
-    })
-  }
-  /** Where focus goes once speed reading has closed: the Settings button it was opened from. */
-  const speedOpener = useRef<'toolbar' | 'floating' | null>(null)
-  /** Closes speed reading, leaving the last word shown a third of the way down the screen, or in its spread. */
-  const closeSpeedReading = (last: ShownWord | null) => {
-    speedOpener.current = speedReading?.opener ?? null
-    setSpeedReading(null)
-    const range = last?.root.isConnected ? rangeFor(readPage(last.root), last.start, last.end) : null
-    if (range) spread.revealRange(range, 'third')
-  }
-  useEffect(() => {
-    const opener = speedOpener.current
-    if (speedReading || !opener) return
-    speedOpener.current = null
-    document
-      .querySelector<HTMLElement>(`[data-testid="reader-settings"][data-where="${opener}"]`)
-      ?.focus({ preventScroll: true })
-  }, [speedReading])
+  const wordsPerMinute = useReadingSpeed(view, playing || autoScroll.active || speed.active || readerNotes.writing)
 
   /**
    * A tap on the page's left or right edge steps back or forward a screen, as PageUp and PageDown do, the other way
@@ -763,8 +457,8 @@ export function Reader({
    * written in the text or text is selected, and on a link, a control or a painted highlight, whose click then does what it always does.
    */
   const tapPage: OnTap = ({ x, y, target }) => {
-    if (writing || overlayOpen || document.getSelection()?.isCollapsed === false) return false
-    if ((target as Element | null)?.closest?.(TAP_KEEPS) || hitTest(ranges.current, x, y)) return false
+    if (readerNotes.writing || overlayOpen || document.getSelection()?.isCollapsed === false) return false
+    if ((target as Element | null)?.closest?.(TAP_KEEPS) || hitTest(readerHighlights.ranges.current, x, y)) return false
     const direction = tapZone(x, window.innerWidth, progression)
     if (!direction) return false
     step(direction, 'screen')
@@ -780,7 +474,7 @@ export function Reader({
     if (arrived.closeOverlays) {
       setFootnoteAt(null)
       setTocOpen(false)
-      setPopover(null)
+      readerHighlights.closePopover()
       lookup.dispatch({ type: 'close' })
       closePicture()
     }
@@ -862,6 +556,15 @@ export function Reader({
     }
   }
 
+  const ribbonFor = (page: ReaderView) =>
+    (offline && !marksOffline) || bookmarks.state === 'off' ? null : (
+      <BookmarkRibbon
+        pressed={bookmarks.onPage(page.canonicalPath).length > 0}
+        state={bookmarks.state}
+        onToggle={() => (bookmarks.state === 'signed_out' ? openBookmarks() : bookmarks.toggle(page))}
+      />
+    )
+
   const footnotePage = footnoteAt?.kind === 'paged' ? viewFor(footnoteAt.path)?.page : undefined
   const pagedFootnote =
     footnotePage?.kind === 'paged' && footnoteAt?.kind === 'paged'
@@ -869,43 +572,24 @@ export function Reader({
       : undefined
   const openNote: OpenNote | undefined =
     footnoteAt?.kind === 'html' ? footnoteAt : pagedFootnote && { kind: 'paged', footnote: pagedFootnote }
-  /** The Settings button in the phone's bar or among the floating buttons, marked by where, for focus to come back. */
-  const settingsButton = (where: 'toolbar' | 'floating') => (
-    <button
-      type="button"
-      data-testid="reader-settings"
-      data-where={where}
-      className="inline-flex h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper/90 eink:bg-r-paper px-3.5 text-[13.5px] text-r-ink shadow-sm backdrop-blur transition hover:border-r-accent/50 eink:h-12"
-    >
-      <span className="font-serif text-[16px]" aria-hidden>
-        {t({
-          message: 'Aa',
-          comment: 'A sample of the book’s text on the reading settings button: a capital and a small letter',
-        })}
-      </span>
-      <span className="max-sm:sr-only">{t`Settings`}</span>
-    </button>
-  )
-  const settingsPopover = (where: 'toolbar' | 'floating') => (
-    <SettingsPopover
-      tone={view.book.tone}
-      prefs={prefs}
-      update={updatePrefs}
-      showPanel={where === 'floating'}
-      syncs={signedIn && !embedded}
-      offersRecap={signedIn && !embedded}
-      ownFont={ownFont}
-      open={settingsOpen === where}
-      onOpenChange={(open) => setSettingsOpen(open ? where : null)}
-      onClosed={settingsClosed}
-      trigger={settingsButton(where)}
-      playing={playing}
-      twoColumns={spread.layout?.axis === 'across'}
-      verticalBook={view.book.vertical}
-      onAutoScroll={() => autoScroll.start(wordsPerMinute)}
-      onSpeedRead={() => openSpeedReading(where)}
-    />
-  )
+
+  const settingsProps = {
+    tone: view.book.tone,
+    prefs,
+    update: updatePrefs,
+    syncs: signedIn && !embedded,
+    offersRecap: signedIn && !embedded,
+    ownFont,
+    openWhere: settingsOpen,
+    onOpenWhereChange: setSettingsOpen,
+    onClosed: settingsClosed,
+    playing,
+    twoColumns: spread.layout?.axis === 'across',
+    verticalBook: view.book.vertical,
+    onAutoScroll: () => autoScroll.start(wordsPerMinute),
+    onSpeedRead: speed.open,
+  }
+
   const tocTabs = (onNavigate?: () => void) => ({
     tab: tocTab,
     onTab: setTocTab,
@@ -914,8 +598,8 @@ export function Reader({
         <HighlightsTab
           api={highlights}
           view={view}
-          editing={editing}
-          setEditing={setEditing}
+          editing={readerHighlights.editing}
+          setEditing={readerHighlights.setEditing}
           onNavigate={onNavigate}
           offline={offline && !marksOffline}
           savedLater={marksOffline}
@@ -938,25 +622,15 @@ export function Reader({
     xray: offline || embedded ? null : <XrayTab view={view} signedIn={signedIn} onNavigate={onNavigate} />,
     offline,
   })
-  const askPanelProps = {
-    place: askPlaceOf(view),
-    signedIn,
-    ask,
-    voice: askVoice,
-    currentHref: view.canonicalPath,
-    quote: askQuote,
-    onClearQuote: () => setAskQuote(null),
-    highlightPages,
-  }
 
   return (
     <div
       data-reader
       data-tone={view.book.tone}
       className="min-h-[calc(100dvh-var(--site-nav-h))] bg-r-page text-r-ink transition-colors duration-300"
-      onClickCapture={(e) => {
-        if ((e.target as HTMLElement).closest?.('a[href^="/"]')) stopFollowing()
-        scrollToLinked(e)
+      onClickCapture={(event) => {
+        if ((event.target as HTMLElement).closest?.('a[href^="/"]')) stopFollowing()
+        scrollToLinked(event)
       }}
     >
       <a
@@ -988,9 +662,15 @@ export function Reader({
         </IconButton>
         {canListen && <ListenButton listening={listeningHere} onClick={listenHere} compact />}
         {canReadAloud && <ReadAloudButton reading={readingHere} onClick={readAloudHere} compact />}
-        {offline ? <OfflineChip /> : <AskButton onClick={toggleAsk} expanded={askSheetOpen} compact />}
-        {notesButton('toolbar')}
-        {settingsPopover('toolbar')}
+        {offline ? <OfflineChip /> : <AskButton onClick={readerAsk.toggle} expanded={readerAsk.askSheetOpen} compact />}
+        <NotesChromeButton
+          where="toolbar"
+          enabled={readerNotes.enabled}
+          notesHere={readerNotes.here}
+          expanded={readerNotes.sheetOpen}
+          onClick={readerNotes.toggle}
+        />
+        <ReaderSettingsPopover where="toolbar" {...settingsProps} />
         <IconButton label={t`Read fullscreen`} data-testid="reader-fullscreen" onClick={toggleFullscreen}>
           <Maximize className="size-[18px]" />
         </IconButton>
@@ -1025,9 +705,19 @@ export function Reader({
           >
             {canListen && <ListenButton listening={listeningHere} onClick={listenHere} />}
             {canReadAloud && <ReadAloudButton reading={readingHere} onClick={readAloudHere} />}
-            {offline ? <OfflineChip /> : <AskButton ref={askButton} onClick={toggleAsk} expanded={prefs.askOpen} />}
-            {notesButton('floating')}
-            {settingsPopover('floating')}
+            {offline ? (
+              <OfflineChip />
+            ) : (
+              <AskButton ref={readerAsk.buttonRef} onClick={readerAsk.toggle} expanded={prefs.askOpen} />
+            )}
+            <NotesChromeButton
+              where="floating"
+              enabled={readerNotes.enabled}
+              notesHere={readerNotes.here}
+              expanded={readerNotes.open}
+              onClick={readerNotes.toggle}
+            />
+            <ReaderSettingsPopover where="floating" {...settingsProps} />
             <IconButton
               label={t`Read fullscreen`}
               title={t`Read fullscreen — hide menus`}
@@ -1058,7 +748,7 @@ export function Reader({
             online={online}
             offline={offline}
             embedded={embedded}
-            onRecap={recap}
+            onRecap={readerAsk.recap}
           />
           <RunCodeContext.Provider value={runCode}>
             {scrollMode ? (
@@ -1077,7 +767,7 @@ export function Reader({
                 view={view}
                 turn={turn}
                 onFootnote={(id) => setFootnoteAt({ kind: 'paged', path: view.canonicalPath, id })}
-                onSwipe={(direction) => !writing && step(direction, 'page')}
+                onSwipe={(direction) => !readerNotes.writing && step(direction, 'page')}
                 onTap={tapPage}
                 areaRef={readingArea}
                 onRoot={onRoot}
@@ -1089,16 +779,16 @@ export function Reader({
           </RunCodeContext.Provider>
           {signedIn && !offline && !embedded && (
             <InkStrips
-              links={notes.links}
+              links={readerNotes.notes.links}
               roots={roots}
               views={mounted}
-              pageColor={notes.pageColor}
+              pageColor={readerNotes.notes.pageColor}
               bookTitle={view.book.title}
-              writer={writer}
-              canWrite={notesEnabled}
-              openBeside={openBeside}
-              onOpenNote={openStripNote}
-              onReveal={revealStrip}
+              writer={readerNotes.writer}
+              canWrite={readerNotes.enabled}
+              openBeside={readerNotes.openBeside}
+              onOpenNote={readerNotes.openStripNote}
+              onReveal={readerNotes.revealStrip}
               onStayed={() => intent.send({ type: 'turnFailed' })}
             />
           )}
@@ -1107,10 +797,10 @@ export function Reader({
               area={readingArea}
               rootOf={rootOf}
               highlighting={!embedded}
-              onAsk={offline ? undefined : askAbout}
-              onExplain={offline ? undefined : explain}
-              explainDisabled={ask.busy}
-              onHighlight={highlightSelection}
+              onAsk={offline ? undefined : readerAsk.askAbout}
+              onExplain={offline ? undefined : readerAsk.explain}
+              explainDisabled={readerAsk.busy}
+              onHighlight={readerHighlights.highlightSelection}
               onReadAloud={canReadAloud ? readAloudFrom : undefined}
               listensAt={embedded ? undefined : listensAt}
               onListen={listenFrom}
@@ -1123,7 +813,7 @@ export function Reader({
                       lookup.open(selected, positionOf((selected.path ? viewFor(selected.path) : null) ?? view))
                     }
               }
-              onWrite={notesEnabled ? writeBelowSelection : undefined}
+              onWrite={readerNotes.enabled ? readerNotes.writeBelowSelection : undefined}
             />
           )}
 
@@ -1136,13 +826,13 @@ export function Reader({
           )}
           <AutoScrollBar scroller={autoScroll} />
           <SpeedReader
-            open={speedReading !== null}
-            source={speedSource}
+            open={speed.active}
+            source={speed.source}
             lang={view.book.language}
             dir={view.book.direction}
-            atBookEnd={speedView?.nav.next.kind === 'end'}
-            onNextPage={speedNextPage}
-            onClose={closeSpeedReading}
+            atBookEnd={speed.atBookEnd}
+            onNextPage={speed.nextPage}
+            onClose={speed.close}
           />
           <SideArrows
             view={view}
@@ -1168,32 +858,34 @@ export function Reader({
             className="sticky top-[var(--site-nav-h)] z-20 hidden h-[calc(100dvh-var(--site-nav-h)-var(--player-h))] w-[380px] shrink-0 flex-col border-l border-r-line bg-r-page min-[900px]:ask-open:flex embed:hidden!"
           >
             <AskPanel
-              {...askPanelProps}
+              {...readerAsk.panelProps}
               heading={<h2 className="font-display text-[16px] font-semibold">{t`Ask this book`}</h2>}
-              onClose={toggleAsk}
-              textareaRef={askBox}
+              onClose={readerAsk.toggle}
+              textareaRef={readerAsk.boxRef}
             />
           </aside>
         )}
-        {notesPanelOpen && (
+        {readerNotes.panelOpen && (
           <aside
-            ref={notesPanel}
+            ref={readerNotes.panelRef}
             tabIndex={-1}
             aria-label={t`Handwritten notes`}
             data-chrome
             data-testid="reader-notes-panel"
             className={cn(
               'sticky top-[var(--site-nav-h)] z-20 flex h-[calc(100dvh-var(--site-nav-h)-var(--player-h))] shrink-0 flex-col border-l border-r-line bg-r-page outline-none',
-              notesView.kind === 'list' || notesView.kind === 'attach' ? 'w-[380px]' : 'w-[440px]',
+              readerNotes.panelView.kind === 'list' || readerNotes.panelView.kind === 'attach'
+                ? 'w-[380px]'
+                : 'w-[440px]',
             )}
           >
             <NotesPanel
-              {...notesPanelProps}
-              inText={notesInText}
+              {...readerNotes.panelProps}
+              inText={readerNotes.inText}
               heading={<h2 className="font-display text-[16px] font-semibold">{t`Handwritten notes`}</h2>}
-              onClose={closeNotes}
-              view={notesView}
-              onView={setNotesView}
+              onClose={readerNotes.close}
+              view={readerNotes.panelView}
+              onView={readerNotes.setPanelView}
             />
           </aside>
         )}
@@ -1216,32 +908,33 @@ export function Reader({
         {...tocTabs(() => setTocOpen(false))}
       />
       <HighlightPopover
-        item={popoverItem}
-        rect={popover?.rect ?? null}
+        item={readerHighlights.popoverItem}
+        rect={readerHighlights.popover?.rect ?? null}
         tone={view.book.tone}
-        onClose={() => setPopover(null)}
-        onColor={(color) => popoverItem && highlights.recolor(popoverItem.key, color)}
-        onStyle={(style) => popoverItem && highlights.restyle(popoverItem.key, style)}
-        onNote={() => editPopoverItem()}
-        onTags={() => editPopoverItem({ tags: true })}
+        onClose={readerHighlights.closePopover}
+        onColor={(color) => readerHighlights.popoverItem && highlights.recolor(readerHighlights.popoverItem.key, color)}
+        onStyle={(style) => readerHighlights.popoverItem && highlights.restyle(readerHighlights.popoverItem.key, style)}
+        onNote={() => readerHighlights.editPopoverItem()}
+        onTags={() => readerHighlights.editPopoverItem({ tags: true })}
         drawnNote={
-          notesEnabled && popoverItem
+          readerNotes.enabled && readerHighlights.popoverItem
             ? {
-                exists: notes.links.some((link) => link.highlightId === popoverItem.id),
+                exists: readerNotes.notes.links.some((link) => link.highlightId === readerHighlights.popoverItem?.id),
                 onOpen: () => {
-                  setPopover(null)
-                  openDrawnNote(popoverItem.id)
+                  const id = readerHighlights.popoverItem?.id
+                  readerHighlights.closePopover()
+                  if (id) readerNotes.openDrawnNote(id)
                 },
               }
             : undefined
         }
-        onMakeCard={offline ? undefined : () => editPopoverItem({ card: true })}
-        onAsk={offline ? undefined : sendPopoverQuote(askAbout)}
-        onExplain={offline ? undefined : sendPopoverQuote(explain)}
-        explainDisabled={ask.busy}
+        onMakeCard={offline ? undefined : () => readerHighlights.editPopoverItem({ card: true })}
+        onAsk={offline ? undefined : readerHighlights.sendPopoverQuote(readerAsk.askAbout)}
+        onExplain={offline ? undefined : readerHighlights.sendPopoverQuote(readerAsk.explain)}
+        explainDisabled={readerAsk.busy}
         onCopy={async () => {
-          const text = popoverItem?.text ?? ''
-          setPopover(null)
+          const text = readerHighlights.popoverItem?.text ?? ''
+          readerHighlights.closePopover()
           try {
             await navigator.clipboard.writeText(text)
             toast(t`Copied`)
@@ -1253,17 +946,19 @@ export function Reader({
           offline
             ? undefined
             : () => {
-                setPopover(null)
-                if (popoverItem)
+                const item = readerHighlights.popoverItem
+                readerHighlights.closePopover()
+                if (item)
                   void shareHighlightImage(
-                    { id: popoverItem.id, title: view.book.title },
+                    { id: item.id, title: view.book.title },
                     browserShareDeps(toast, (message) => i18n._(message)),
                   )
               }
         }
         onDelete={() => {
-          setPopover(null)
-          if (popoverItem) void highlights.remove(popoverItem.key)
+          const item = readerHighlights.popoverItem
+          readerHighlights.closePopover()
+          if (item) void highlights.remove(item.key)
         }}
       />
       <LookupCard
@@ -1273,10 +968,10 @@ export function Reader({
         tone={view.book.tone}
         desktop={desktop}
         currentHref={view.canonicalPath}
-        explainDisabled={ask.busy}
+        explainDisabled={readerAsk.busy}
         onExplain={(term, quote) => {
           lookup.dispatch({ type: 'close' })
-          askAction('define', quote, t`What does “${term}” mean here?`)
+          readerAsk.askAction('define', quote, t`What does “${term}” mean here?`)
         }}
       />
       <FootnoteSheet
@@ -1286,34 +981,641 @@ export function Reader({
         note={openNote}
         onClose={() => setFootnoteAt(null)}
       />
-      <AskSheet open={sheetOpen && !offline} onOpenChange={setAskSheetOpen} tone={view.book.tone}>
+      <AskSheet open={readerAsk.sheetOpen && !offline} onOpenChange={readerAsk.setAskSheetOpen} tone={view.book.tone}>
         <AskPanel
-          {...askPanelProps}
+          {...readerAsk.panelProps}
           heading={<Drawer.Title className="font-display text-[16px] font-semibold">{t`Ask this book`}</Drawer.Title>}
-          onClose={() => setAskSheetOpen(false)}
-          onNavigate={() => setAskSheetOpen(false)}
+          onClose={() => readerAsk.setAskSheetOpen(false)}
+          onNavigate={() => readerAsk.setAskSheetOpen(false)}
         />
       </AskSheet>
       <NotesSheet
-        open={notesSheetOpen && !desktop && notesEnabled}
-        onOpenChange={setNotesSheetOpen}
-        finalFocus={() => !sheetOpensPaper.current}
+        open={readerNotes.sheetOpen && !desktop && readerNotes.enabled}
+        onOpenChange={readerNotes.setSheetOpen}
+        finalFocus={() => !readerNotes.sheetOpensPaper.current}
         tone={view.book.tone}
       >
         <NotesPanel
-          {...notesPanelProps}
-          inText={notesInText}
+          {...readerNotes.panelProps}
+          inText={readerNotes.inText}
           heading={
             <Drawer.Title className="font-display text-[16px] font-semibold">{t`Handwritten notes`}</Drawer.Title>
           }
-          onClose={() => setNotesSheetOpen(false)}
-          onNavigate={() => setNotesSheetOpen(false)}
-          view={notesSheetView}
-          onView={setNotesSheetView}
+          onClose={() => readerNotes.setSheetOpen(false)}
+          onNavigate={() => readerNotes.setSheetOpen(false)}
+          view={readerNotes.sheetView}
+          onView={readerNotes.setSheetView}
           notesOpenHere={false}
         />
       </NotesSheet>
     </div>
+  )
+}
+
+/** Manages speed reading's active page, page-turn fallback, and focus return to the Settings trigger that opened it. */
+function useSpeedReading({
+  roots,
+  viewFor,
+  textInView,
+  goTo,
+  revealRange,
+}: {
+  roots: ReadonlyMap<string, HTMLElement>
+  viewFor: (path: string) => ReaderView | null
+  textInView: () => { href: string; root: HTMLElement; first: number | null } | null
+  goTo: (target: NavTarget, direction: Turn) => Promise<boolean>
+  revealRange: RevealRange
+}) {
+  /** The page speed reading reads, the offset it starts from, and the Settings button it was opened from. */
+  const [speedReading, setSpeedReading] = useState<{
+    href: string
+    from: number
+    opener: 'toolbar' | 'floating'
+  } | null>(null)
+  /** Where focus goes once speed reading has closed: the Settings button it was opened from. */
+  const speedOpener = useRef<'toolbar' | 'floating' | null>(null)
+
+  /** Opens speed reading on the page in view, at the first word on screen (see textInView). */
+  const open = (opener: 'toolbar' | 'floating') => {
+    const inView = textInView()
+    if (inView) setSpeedReading({ href: inView.href, from: inView.first ?? 0, opener })
+  }
+  const speedRoot = speedReading ? (roots.get(speedReading.href) ?? null) : null
+  const speedView = speedReading ? viewFor(speedReading.href) : null
+  const source = useMemo(
+    () =>
+      speedReading && speedRoot && speedView
+        ? { root: speedRoot, href: speedReading.href, from: speedReading.from }
+        : null,
+    [speedReading, speedRoot, speedView],
+  )
+  /**
+   * Turns to the page after the one read, and reads it from its start once it is laid out. A turn refused or failed,
+   * as offline, goes back to the page's last word, so its end, and Next page, show again.
+   */
+  const nextPage = () => {
+    const next = speedView ? nextPageHref(speedView.nav.next) : null
+    if (!speedReading || !speedView || !next) return
+    const left = { ...speedReading, from: Number.POSITIVE_INFINITY }
+    setSpeedReading({ ...speedReading, href: next, from: 0 })
+    void goTo(speedView.nav.next, turnFor('next')).then((went) => {
+      if (!went) setSpeedReading((current) => (current?.href === next ? left : current))
+    })
+  }
+  /** Closes speed reading, leaving the last word shown a third of the way down the screen, or in its spread. */
+  const close = (last: ShownWord | null) => {
+    speedOpener.current = speedReading?.opener ?? null
+    setSpeedReading(null)
+    const range = last?.root.isConnected ? rangeFor(readPage(last.root), last.start, last.end) : null
+    if (range) revealRange(range, 'third')
+  }
+  useEffect(() => {
+    const opener = speedOpener.current
+    if (speedReading || !opener) return
+    speedOpener.current = null
+    document
+      .querySelector<HTMLElement>(`[data-testid="reader-settings"][data-where="${opener}"]`)
+      ?.focus({ preventScroll: true })
+  }, [speedReading])
+
+  return {
+    active: speedReading !== null,
+    source,
+    atBookEnd: speedView?.nav.next.kind === 'end',
+    open,
+    nextPage,
+    close,
+  }
+}
+
+/** Manages the Ask panel, mobile sheet, voice input, quote state, focus handoff, and quick actions. */
+function useReaderAsk({
+  view,
+  signedIn,
+  desktop,
+  askOpen,
+  update,
+  onCloseNotes,
+  highlightPages,
+}: {
+  view: ReaderView
+  signedIn: boolean
+  desktop: boolean
+  askOpen: boolean
+  update: (patch: Partial<ReaderPrefs>) => void
+  onCloseNotes: () => void
+  highlightPages: readonly number[]
+}) {
+  const { i18n } = useLingui()
+  const [askSheetOpen, setAskSheetOpen] = useState(false)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const boxRef = useRef<HTMLTextAreaElement>(null)
+  const focusTarget = useRef<'box' | 'button' | null>(null)
+  const [askQuote, setAskQuote] = useState<string | null>(null)
+  const panelOpen = desktop && askOpen
+  const sheetOpen = askSheetOpen && !desktop
+  const ask = useAsk(view.book.slug, positionOf(view), { signedIn, active: panelOpen || sheetOpen })
+  const askVoice = useAskVoice({
+    ask,
+    lang: view.book.language,
+    privateBook: isPrivateBookSlug(view.book.slug),
+    active: panelOpen || sheetOpen,
+    send: (text, conversation) => {
+      void ask.ask(text, askQuote, { spoken: true, conversation })
+      setAskQuote(null)
+    },
+  })
+
+  const toggle = () => {
+    if (!desktop) {
+      setAskSheetOpen(true)
+      return
+    }
+    focusTarget.current = askOpen ? 'button' : 'box'
+    if (!askOpen) onCloseNotes()
+    update({ askOpen: !askOpen })
+  }
+  const open = () => {
+    if (!desktop) {
+      setAskSheetOpen(true)
+      return
+    }
+    if (askOpen) boxRef.current?.focus()
+    else {
+      focusTarget.current = 'box'
+      onCloseNotes()
+      update({ askOpen: true })
+    }
+  }
+  const askAbout = (quote: string) => {
+    setAskQuote(quote)
+    open()
+  }
+  const askAction = (action: 'explain' | 'define', quote: string, question: string) => {
+    if (!signedIn) return askAbout(quote)
+    open()
+    void ask.ask(question, quote, { action })
+  }
+  const explain = (quote: string) => askAction('explain', quote, i18n._(EXPLAIN_QUESTION))
+  /**
+   * The recap offer's Recap: Ask's own recap, sent with the pages up to here as the offer says, even when the whole
+   * book is on for this book's Ask. While Ask is still answering, `ask` ignores it.
+   */
+  const recap = () => {
+    open()
+    void ask.ask(i18n._(RECAP_QUESTION), null, { action: 'recap', upToPage: true })
+  }
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the panel opens or closes
+  useEffect(() => {
+    const target = focusTarget.current
+    focusTarget.current = null
+    if (target === 'box') boxRef.current?.focus()
+    else if (target === 'button') buttonRef.current?.focus()
+  }, [panelOpen])
+
+  const panelProps = {
+    place: askPlaceOf(view),
+    signedIn,
+    ask,
+    voice: askVoice,
+    currentHref: view.canonicalPath,
+    quote: askQuote,
+    onClearQuote: () => setAskQuote(null),
+    highlightPages,
+  }
+
+  return {
+    toggle,
+    askAbout,
+    askAction,
+    explain,
+    recap,
+    busy: ask.busy,
+    askSheetOpen,
+    sheetOpen,
+    setAskSheetOpen,
+    buttonRef,
+    boxRef,
+    panelProps,
+  }
+}
+
+/** Manages handwritten notes panel, phone sheet, and in-text ink-strip writing state. */
+function useReaderNotes({
+  view,
+  signedIn,
+  online,
+  offline,
+  embedded,
+  desktop,
+  askOpen,
+  update,
+  roots,
+  viewFor,
+  pageRoot,
+  spread,
+  reduce,
+  highlightItems,
+  blockInView,
+  stopFollowing,
+  follow,
+}: {
+  view: ReaderView
+  signedIn: boolean
+  online: boolean
+  offline: boolean
+  embedded: boolean
+  desktop: boolean
+  askOpen: boolean
+  update: (patch: Partial<ReaderPrefs>) => void
+  roots: ReadonlyMap<string, HTMLElement>
+  viewFor: (path: string) => ReaderView | null
+  pageRoot: HTMLElement | null
+  spread: { layout: SpreadLayout | null; revealRange: RevealRange }
+  reduce: boolean
+  highlightItems: readonly HighlightItem[]
+  blockInView: () => TextPlace | null
+  stopFollowing: () => void
+  follow: (chapter: string | null) => void
+}) {
+  const router = useRouter()
+  /**
+   * Handwritten notes need the server: signed in, online, and not in an offline copy or an embed. The panel's open
+   * state is the reader's own, not a saved setting, so it never comes back by itself after a reload.
+   */
+  const enabled = signedIn && online && !offline && !embedded
+  const notes = useHandwrittenNotes(view.book.slug, view.canonicalPath, enabled)
+  const [open, setOpen] = useState(false)
+  /** The list, or the note open beside the page, which stays open as the pages turn. */
+  const [panelView, setPanelView] = useState<PanelView>({ kind: 'list' })
+  const [sheetOpen, setSheetOpen] = useState(false)
+  /** What the phone's sheet shows: the list, or the notes to attach one of. A note opens on its own page there. */
+  const [sheetView, setSheetView] = useState<PanelView>({ kind: 'list' })
+  /**
+   * The panel stays open, with any note in it, when the connection drops: its editor keeps the strokes and retries,
+   * as the note's own page does. Only the button, and loading the list, need the connection.
+   */
+  const panelOpen = desktop && open && signedIn && !offline && !embedded
+  const here = notes.split.here.length > 0
+  /** Whether the notes shown in the text are in it, or there will be none, so nothing is left to move its lines. */
+  const settled = !enabled || notes.state !== 'loading'
+  /** The note open beside the page, which its strip in the text doesn't open a second time. */
+  const openBeside = panelOpen && panelView.kind === 'note' ? panelView.id : null
+  const panelRef = useRef<HTMLElement>(null)
+  /** Whether the phone's sheet closes for paper in the text, which takes focus, rather than back to its button. */
+  const sheetOpensPaper = useRef(false)
+
+  const close = () => {
+    setOpen(false)
+    setPanelView({ kind: 'list' })
+  }
+  /** Opens or closes the notes: beside the page on a wide screen, where they take Ask's place, or in a sheet. */
+  const toggle = () => {
+    if (!desktop) {
+      setSheetView({ kind: 'list' })
+      sheetOpensPaper.current = false
+      setSheetOpen(true)
+      return
+    }
+    if (!open && askOpen) update({ askOpen: false })
+    setOpen(!open)
+    setPanelView({ kind: 'list' })
+  }
+  /** Opens a note beside the page, in Ask's place, or goes to it when it is open there, with any change unsaved. */
+  const openInPanel = (note: NoteToOpen) => {
+    if (note.kind === 'note' && note.id === openBeside) {
+      panelRef.current?.focus()
+      return
+    }
+    if (askOpen) update({ askOpen: false })
+    setOpen(true)
+    setPanelView(panelViewOf(note))
+  }
+  /**
+   * Opens the handwritten note drawn from a saved highlight, or a new one attached to it: beside the page on a wide
+   * screen, and on the note's own page on a narrow one, where drawing in a sheet would fight its swipe to close.
+   */
+  const openDrawnNote = (highlightId: string) => {
+    const noteId = notes.links.find((link) => link.highlightId === highlightId)?.noteId
+    if (!desktop) {
+      if (noteId) void router.navigate({ to: '/account/notes/$id', params: { id: noteId } })
+      else
+        void router.navigate({
+          to: '/account/notes/new',
+          search: newNoteSearch(view.book.slug, { highlight: highlightId }),
+        })
+      return
+    }
+    openInPanel(
+      noteId ? { kind: 'note', id: noteId } : { kind: 'new', link: { book: view.book.slug, highlight: highlightId } },
+    )
+  }
+  /** Opens a note shown in the text beside the page on a wide screen; its link opens its own page on a narrow one. */
+  const openStripNote = (noteId: string, event: React.MouseEvent) => {
+    if (!desktop || !isPlainClick(event)) return
+    event.preventDefault()
+    openInPanel({ kind: 'note', id: noteId })
+  }
+  const writer = useOpenStrip({
+    links: notes.links,
+    reload: notes.reload,
+    roots,
+    viewFor,
+    onOpenNote: (noteId) => {
+      if (desktop) openInPanel({ kind: 'note', id: noteId })
+      else void router.navigate({ to: '/account/notes/$id', params: { id: noteId } })
+    },
+  })
+  const writing = writer.open !== null
+  /** Writing in the text stops following the voice, whose next page turn would take the strip away; it goes on. */
+  useEffect(() => {
+    if (!writing) return
+    stopFollowing()
+    follow(null)
+  }, [writing, stopFollowing, follow])
+  /**
+   * Brings a strip into view: in two columns the spread holding it, which growing may have moved it out of; otherwise
+   * the window scrolls as little as shows it, and for one that has grown only when it is off screen, so the paper
+   * doesn't move under the pen between strokes.
+   */
+  const revealStrip = (strip: HTMLElement, why: 'opened' | 'grown') => {
+    const range = document.createRange()
+    range.selectNodeContents(strip)
+    spread.revealRange(range, null)
+    const by = spread.layout ? 0 : stripScroll(strip.getBoundingClientRect(), why)
+    if (by !== 0) window.scrollBy({ top: by, behavior: reduce ? 'auto' : 'smooth' })
+  }
+  const closeSheetFor = (paper: boolean) => {
+    sheetOpensPaper.current = paper
+    setSheetOpen(false)
+  }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a page drawn again (`view`) may have other blocks
+  const hasBlocks = useMemo(() => pageRoot !== null && textBlocks(pageRoot).length > 0, [pageRoot, view])
+  const inText: NotesInText | undefined =
+    enabled && hasBlocks
+      ? {
+          onWrite: () => {
+            const place = blockInView()
+            closeSheetFor(place !== null)
+            if (place) writer.write(null, place)
+          },
+          placeInView: () => {
+            const place = blockInView()
+            const root = place && roots.get(place.path)
+            const page = place && viewFor(place.path)
+            return root && page ? paragraphLink(page, root, place.start) : null
+          },
+          writing: writer.open?.noteId ?? null,
+          onGoToWriting: () => {
+            closeSheetFor(true)
+            document.querySelector<HTMLElement>(WRITING)?.focus()
+          },
+        }
+      : undefined
+  /** Opens paper below the block that holds the selection's last character. */
+  const writeBelowSelection = (end: number, path: string) => {
+    document.getSelection()?.removeAllRanges()
+    const root = roots.get(path)
+    const block = root && blockAt(root, end - 1)
+    if (block) writer.write(null, { path, start: block.start })
+  }
+  const panelProps = {
+    notes,
+    newNote: newNoteSearch(view.book.slug, positionOf(view)),
+    bookTitle: view.book.title,
+    highlightColor: (id: string) => highlightItems.find((item) => item.id === id)?.color,
+  }
+
+  return {
+    notes,
+    enabled,
+    here,
+    settled,
+    open,
+    panelOpen,
+    panelView,
+    setPanelView,
+    sheetOpen,
+    setSheetOpen,
+    sheetView,
+    setSheetView,
+    openBeside,
+    panelRef,
+    sheetOpensPaper,
+    writer,
+    writing,
+    inText,
+    panelProps,
+    toggle,
+    close,
+    openDrawnNote,
+    openStripNote,
+    revealStrip,
+    writeBelowSelection,
+  }
+}
+
+/** Manages highlight painting, click hit-testing, selection creation, and popover editing state. */
+function useReaderHighlights({
+  view,
+  highlights,
+  roots,
+  viewFor,
+  readingArea,
+  showTocTab,
+}: {
+  view: ReaderView
+  highlights: ReturnType<typeof useHighlights>
+  roots: ReadonlyMap<string, HTMLElement>
+  viewFor: (path: string) => ReaderView | null
+  readingArea: React.RefObject<HTMLDivElement | null>
+  showTocTab: (tab: TocTab) => void
+}) {
+  const { t } = useLingui()
+  const toast = useToast()
+  const [editing, setEditing] = useState<Editing | null>(null)
+  const [popover, setPopover] = useState<{ key: string; rect: DOMRect } | null>(null)
+  const [flash, setFlash] = useState<string | null>(null)
+  const ranges = useRef<{ key: string; range: Range }[]>([])
+
+  const itemsOn = useCallback(
+    (path: string) => highlights.items.filter((h) => h.place?.pageHref === path),
+    [highlights.items],
+  )
+  const pageItems = useMemo(() => itemsOn(view.canonicalPath), [itemsOn, view.canonicalPath])
+  const highlightPages = useMemo(
+    () =>
+      highlights.items.flatMap((h) =>
+        h.place && h.status !== 'missing' && h.place.chapterIndex === view.chapterIndex ? [h.place.page] : [],
+      ),
+    [highlights.items, view.chapterIndex],
+  )
+  const popoverKey = popover?.key ?? null
+  useEffect(() => {
+    const pages = [...roots].flatMap(([path, el]) =>
+      viewFor(path) ? [{ page: readPage(el), items: itemsOn(path) }] : [],
+    )
+    ranges.current = paintPages(pages, popoverKey, flash)
+  }, [roots, viewFor, itemsOn, popoverKey, flash])
+  useEffect(() => clearPaint, [])
+
+  const popoverItem = (popover && highlights.items.find((h) => h.key === popover.key)) || null
+  const closePopover = useCallback(() => setPopover(null), [])
+  const openPopover = useCallback((key: string) => {
+    const rect = paintedRect(ranges.current, key)
+    if (rect) setPopover({ key, rect })
+  }, [])
+  const openHighlights = (next: Editing | null) => {
+    showTocTab('highlights')
+    setEditing(next)
+  }
+  /** Closes the popover and hands its passage, as a quote no longer than Ask takes, to `send`. */
+  const sendPopoverQuote = (send: (quote: string) => void) => () => {
+    const quote = popoverItem ? [...popoverItem.text.replace(/\s+/g, ' ')].slice(0, QUOTE_MAX).join('') : null
+    setPopover(null)
+    if (quote) send(quote)
+  }
+  /** Closes the popover and opens its highlight in the Highlights tab, at its note, or at its tags or a new card. */
+  const editPopoverItem = (at: Pick<Editing, 'tags' | 'card'> = {}) => {
+    setPopover(null)
+    if (popoverItem) openHighlights({ key: popoverItem.key, focus: true, ...at })
+  }
+  const highlightSelection = (passage: Selected, withNote: boolean, path: string) => {
+    document.getSelection()?.removeAllRanges()
+    if (highlights.state === 'signed_out') {
+      openHighlights(null)
+      return
+    }
+    const page = viewFor(path)
+    if (!page) return
+    const twin = itemsOn(path).find((h) => h.place?.start === passage.start && h.place?.end === passage.end)
+    if (twin) {
+      if (withNote) openHighlights({ key: twin.key, focus: true })
+      else openPopover(twin.key)
+      return
+    }
+    const key = highlights.create(newHighlight(page, passage))
+    if (withNote) openHighlights({ key, focus: true })
+    else {
+      toast(t`Highlighted`)
+      document.getElementById('reader-content')?.focus({ preventScroll: true })
+    }
+  }
+
+  useEffect(() => {
+    const area = readingArea.current
+    if (!area) return
+    const onClick = (event: MouseEvent) => {
+      if (document.getSelection()?.isCollapsed === false) return
+      if ((event.target as HTMLElement).closest?.('a, button, input, textarea, [data-run-layer], [data-ink-strip]'))
+        return
+      const key = hitTest(ranges.current, event.clientX, event.clientY)
+      if (key) openPopover(key)
+    }
+    area.addEventListener('click', onClick)
+    return () => area.removeEventListener('click', onClick)
+  }, [readingArea, openPopover])
+
+  return {
+    editing,
+    setEditing,
+    popover,
+    popoverItem,
+    closePopover,
+    setFlash,
+    ranges,
+    pageItems,
+    highlightPages,
+    highlightSelection,
+    sendPopoverQuote,
+    editPopoverItem,
+  }
+}
+
+interface ReaderSettingsProps {
+  tone: ReaderView['book']['tone']
+  prefs: ReaderPrefs
+  update: (patch: Partial<ReaderPrefs>) => void
+  syncs: boolean
+  offersRecap: boolean
+  ownFont: OwnFontView
+  openWhere: 'toolbar' | 'floating' | null
+  onOpenWhereChange: (where: 'toolbar' | 'floating' | null) => void
+  onClosed: () => void
+  playing: boolean
+  twoColumns: boolean
+  verticalBook: boolean
+  onAutoScroll: () => void
+  onSpeedRead: (where: 'toolbar' | 'floating') => void
+}
+
+/** The Settings popover and its trigger button, marked by `where` so focus returns after speed reading. */
+function ReaderSettingsPopover({ where, ...props }: ReaderSettingsProps & { where: 'toolbar' | 'floating' }) {
+  const { t } = useLingui()
+  return (
+    <SettingsPopover
+      tone={props.tone}
+      prefs={props.prefs}
+      update={props.update}
+      showPanel={where === 'floating'}
+      syncs={props.syncs}
+      offersRecap={props.offersRecap}
+      ownFont={props.ownFont}
+      open={props.openWhere === where}
+      onOpenChange={(open) => props.onOpenWhereChange(open ? where : null)}
+      onClosed={props.onClosed}
+      trigger={
+        <button
+          type="button"
+          data-testid="reader-settings"
+          data-where={where}
+          className="inline-flex h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper/90 eink:bg-r-paper px-3.5 text-[13.5px] text-r-ink shadow-sm backdrop-blur transition hover:border-r-accent/50 eink:h-12"
+        >
+          <span className="font-serif text-[16px]" aria-hidden>
+            {t({
+              message: 'Aa',
+              comment: 'A sample of the book’s text on the reading settings button: a capital and a small letter',
+            })}
+          </span>
+          <span className="max-sm:sr-only">{t`Settings`}</span>
+        </button>
+      }
+      playing={props.playing}
+      twoColumns={props.twoColumns}
+      verticalBook={props.verticalBook}
+      onAutoScroll={props.onAutoScroll}
+      onSpeedRead={() => props.onSpeedRead(where)}
+    />
+  )
+}
+
+function NotesChromeButton({
+  where,
+  enabled,
+  notesHere,
+  expanded,
+  onClick,
+}: {
+  where: 'toolbar' | 'floating'
+  enabled: boolean
+  notesHere: boolean
+  expanded: boolean
+  onClick: () => void
+}) {
+  const { t } = useLingui()
+  if (!enabled) return null
+  return (
+    <IconButton
+      label={notesHere ? t`Handwritten notes, some on this page` : t`Handwritten notes`}
+      data-testid="reader-notes"
+      onClick={onClick}
+      expanded={expanded}
+      bordered={where === 'floating'}
+      dot={notesHere}
+    >
+      <PenLine className="size-[18px]" />
+    </IconButton>
   )
 }
 
@@ -1417,6 +1719,34 @@ function useHighlightArrival(
 }
 
 /**
+ * Turns to `href` while following read aloud or an audiobook: reveals it inside the scrolling column when it belongs
+ * to the current chapter, or navigates via the router with `voiceTurned`/`voiceTurnFailed` intent.
+ */
+function turnForVoice({
+  href,
+  router,
+  intent,
+  column,
+  dots,
+  onBeforeNavigate,
+}: {
+  href: string
+  router: ReturnType<typeof useRouter>
+  intent: NavigationIntent
+  column?: React.RefObject<ColumnHandle | null> | null
+  dots?: readonly { href: string }[]
+  onBeforeNavigate?: () => void
+}): 'column' | Promise<void> {
+  if (column?.current && dots?.some((dot) => dot.href === href)) {
+    column.current.reveal(href, { scroll: false })
+    return 'column'
+  }
+  onBeforeNavigate?.()
+  intent.send({ type: 'voiceTurned' })
+  return router.navigate({ href, replace: true }).catch(() => intent.send({ type: 'voiceTurnFailed' }))
+}
+
+/**
  * Listen on a chapter the recording reads: plays where the listener last was when that is inside this chapter's
  * audio, or else the chapter's first part from its start. While this chapter's audio plays, it pauses instead.
  *
@@ -1469,8 +1799,7 @@ function useListenHere(
     if (followed === null || playingChapter === null || playingChapter === followed) return
     setFollowed(playingChapter)
     if (byClipRef.current) return
-    intent.send({ type: 'voiceTurned' })
-    router.navigate({ href: playingChapter, replace: true }).catch(() => intent.send({ type: 'voiceTurnFailed' }))
+    void turnForVoice({ href: playingChapter, router, intent })
   }, [playingChapter, followed, router, intent])
 
   return { canListen, listeningHere, listenHere, followed, follow: setFollowed }
@@ -1504,14 +1833,16 @@ function useOverlayClips(view: ReaderView, audio: AudiobookPlayer | null, enable
     const ask = asked.current
     const wanted: ({ chapter: number } | { episode: string })[] = [{ chapter }]
     if (episode !== null) wanted.push({ episode })
-    for (const of of wanted) {
-      const key = 'chapter' in of ? `chapter:${of.chapter}` : `episode:${of.episode}`
+    for (const request of wanted) {
+      const key = 'chapter' in request ? `chapter:${request.chapter}` : `episode:${request.episode}`
       if (ask.none || ask.keys.has(key)) continue
       ask.keys.add(key)
       /** Started in a promise, so a call that throws at once only means no clips, never a broken reader. */
       Promise.resolve()
         .then(() =>
-          'episode' in of ? narratedClips(book, of.episode) : getOverlayClips({ data: { book, chapter: of.chapter } }),
+          'episode' in request
+            ? narratedClips(book, request.episode)
+            : getOverlayClips({ data: { book, chapter: request.chapter } }),
         )
         .then(
           (state) => {
@@ -1522,9 +1853,9 @@ function useOverlayClips(view: ReaderView, audio: AudiobookPlayer | null, enable
               return {
                 book,
                 clips:
-                  'chapter' in of
-                    ? { ...clips, byChapter: new Map(clips.byChapter).set(of.chapter, state.clips) }
-                    : { ...clips, byEpisode: new Map(clips.byEpisode).set(of.episode, state.clips) },
+                  'chapter' in request
+                    ? { ...clips, byChapter: new Map(clips.byChapter).set(request.chapter, state.clips) }
+                    : { ...clips, byEpisode: new Map(clips.byEpisode).set(request.episode, state.clips) },
               }
             })
           },
@@ -1613,14 +1944,19 @@ function useOverlayFollow({
     const shown = shownRef.current
     if (!following || clipPage === null || clipPage === shown.canonicalPath || turningTo.current === clipPage) return
     turningTo.current = clipPage
-    if (column?.current && shown.nav.dots.some((d) => d.href === clipPage)) {
-      column.current.reveal(clipPage, { scroll: false })
-      return
-    }
-    const chapter = shown.toc.find((t) => clipPage === t.href || clipPage.startsWith(`${t.href}/`))?.href
-    if (chapter) follow(chapter)
-    intent.send({ type: 'voiceTurned' })
-    router.navigate({ href: clipPage, replace: true }).catch(() => intent.send({ type: 'voiceTurnFailed' }))
+    void turnForVoice({
+      href: clipPage,
+      router,
+      intent,
+      column,
+      dots: shown.nav.dots,
+      onBeforeNavigate: () => {
+        const chapter = shown.toc.find(
+          (entry) => clipPage === entry.href || clipPage.startsWith(`${entry.href}/`),
+        )?.href
+        if (chapter) follow(chapter)
+      },
+    })
   }, [following, clipPage, column, router, intent, follow])
 
   /** In the page layout, arriving at a page that is neither the sentence's nor this hook's turn was the reader's own. */
@@ -1772,17 +2108,12 @@ function useVoiceOnPage(
     if (!voiceHref || voiceHere || !following || readAloud.status !== 'playing') return
     if (turningTo.current === voiceHref) return
     turningTo.current = voiceHref
-    if (column?.current && view.nav.dots.some((d) => d.href === voiceHref)) {
-      column.current.reveal(voiceHref, { scroll: false })
-      return
-    }
-    intent.send({ type: 'voiceTurned' })
-    router
-      .navigate({ href: voiceHref, replace: true })
-      .catch(() => intent.send({ type: 'voiceTurnFailed' }))
-      .finally(() => {
+    const result = turnForVoice({ href: voiceHref, router, intent, column, dots: view.nav.dots })
+    if (result !== 'column') {
+      void result.finally(() => {
         if (turningTo.current === voiceHref) turningTo.current = null
       })
+    }
   }, [voiceHref, voiceHere, following, readAloud.status, router, column, view.nav.dots, intent])
   useEffect(() => {
     if (!following) turningTo.current = null
@@ -1888,6 +2219,108 @@ const offsetIn = (shown: ShownSpreads, box: DOMRect): number =>
 const spreadOf = (shown: ShownSpreads, range: Range) =>
   spreadAt(offsetIn(shown, range.getClientRects()[0] ?? range.getBoundingClientRect()), shown.pitch)
 
+const sameSpreadLayout = (a: SpreadLayout | null, b: SpreadLayout | null): boolean =>
+  a?.axis === b?.axis && a?.column === b?.column && a?.height === b?.height
+
+/**
+ * Measures the spread layout whenever the reading area, page bar or window resizes, running `onBeforeChange` before
+ * updating `layoutRef` so the caller can anchor the current reading position before entering spreads.
+ */
+function useMeasuredSpread(
+  readingArea: React.RefObject<HTMLDivElement | null>,
+  {
+    wanted,
+    vertical,
+    fontSize,
+    measure,
+    layoutRef,
+    onBeforeChange,
+  }: {
+    wanted: boolean
+    vertical: boolean
+    fontSize: number
+    measure: ReaderPrefs['measure']
+    layoutRef: React.RefObject<SpreadLayout | null>
+    onBeforeChange: () => void
+  },
+): SpreadLayout | null {
+  const [layout, setLayout] = useState<SpreadLayout | null>(null)
+  useLayoutEffect(() => {
+    const area = readingArea.current
+    const apply = (next: SpreadLayout | null) => {
+      if (sameSpreadLayout(layoutRef.current, next)) return
+      onBeforeChange()
+      layoutRef.current = next
+      setLayout(next)
+    }
+    /** Before the saved settings are read, the page is set as the boot script says, which may be horizontally. */
+    const setOff = vertical && document.documentElement.getAttribute('data-reader-vertical') === 'off'
+    if (!wanted || setOff || !area) {
+      apply(null)
+      return
+    }
+    const remeasure = () => {
+      const next = measureSpread(area, { fontSize, measure: MEASURE_VALUES[measure], vertical })
+      if (next !== undefined) apply(next)
+    }
+    remeasure()
+    const observer = new ResizeObserver(remeasure)
+    observer.observe(area)
+    if (area.parentElement) observer.observe(area.parentElement)
+    const bar = document.querySelector('[data-testid="reader-page-nav"]')
+    if (bar) observer.observe(bar)
+    window.addEventListener('resize', remeasure)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', remeasure)
+    }
+  }, [wanted, vertical, fontSize, measure, readingArea, layoutRef, onBeforeChange])
+  return layout
+}
+
+/**
+ * When spreads end on the same page, scrolls the window to the text the reader was at, just below the bars. Not to the
+ * page's first text, which would leave the chapter's heading above the window.
+ */
+function restoreWindowScrollAfterSpreads(
+  root: HTMLElement,
+  anchorOffset: number | null,
+  hadSpreads: boolean,
+  samePage: boolean,
+) {
+  const moved = anchorOffset !== null && anchorOffset !== firstTextReached(root, () => true)
+  const range = samePage && hadSpreads && moved ? rangeAt(root, anchorOffset ?? 0) : null
+  if (range) window.scrollBy({ top: range.getBoundingClientRect().top - bandTop() - 24 })
+}
+
+/**
+ * Snaps an unexpected scroll of the flow to a whole spread: to a link focused into view, the spread holding it;
+ * otherwise, as find in page scrolls, the spread nearest the scroll, a half spread's tie going the way it moved (a
+ * scroll that only just brings its target in leaves it at the edge it moved towards, half a spread from that spread's
+ * start).
+ */
+function snapSpreadOnScroll(
+  spreads: ShownSpreads,
+  way: SpreadWay,
+  show: (spreads: ShownSpreads, index: number) => void,
+  note: (spreads: ShownSpreads) => void,
+) {
+  const { flow } = spreads
+  const scrolled = flow[scrollOf(way)]
+  if (Math.abs(scrolled - spreadScroll(spreads.index, spreads.pitch, way)) < 1) return
+  recount(spreads)
+  const box = flow.getBoundingClientRect()
+  const focused = document.activeElement
+  const target = focused instanceof HTMLElement && focused !== flow && flow.contains(focused) ? focused : null
+  const rect = target?.getBoundingClientRect()
+  if (rect && inFlow(way, box, rect)) show(spreads, spreadAt(offsetIn(spreads, rect), spreads.pitch))
+  else {
+    const at = Math.abs(scrolled) / spreads.pitch
+    show(spreads, at > spreads.index ? Math.round(at) : Math.ceil(at - 0.5))
+  }
+  note(spreads)
+}
+
 /**
  * A page shown a spread at a time: two columns side by side on a wide screen, in the pages layout, while the reader asks
  * for them, or a vertical book's lines, a screen at a time (spread.ts). Measures the room the reading area has whenever
@@ -1931,11 +2364,10 @@ function useSpread(
   },
 ) {
   const wanted = vertical || (prefs.spread && prefs.layout === 'pages')
-  const [layout, setLayout] = useState<SpreadLayout | null>(null)
   /** The page root last laid out, in one column or as spreads, once its layout is settled. */
   const [laidRoot, setLaidRoot] = useState<HTMLElement | null>(null)
   const [more, setMore] = useState<{ prev: boolean; next: boolean }>(NO_MORE)
-  const layoutRef = useRef(layout)
+  const layoutRef = useRef<SpreadLayout | null>(null)
   const rootRef = useRef(pageRoot)
   rootRef.current = pageRoot
   /**
@@ -1980,37 +2412,15 @@ function useSpread(
     },
     [noteInView],
   )
-  useLayoutEffect(() => {
-    const area = readingArea.current
-    const apply = (next: SpreadLayout | null) => {
-      const current = layoutRef.current
-      if (current?.axis === next?.axis && current?.column === next?.column && current?.height === next?.height) return
-      noteInView(rootRef.current)
-      layoutRef.current = next
-      setLayout(next)
-    }
-    /** Before the saved settings are read, the page is set as the boot script says, which may be horizontally. */
-    const setOff = vertical && document.documentElement.getAttribute('data-reader-vertical') === 'off'
-    if (!wanted || setOff || !area) {
-      apply(null)
-      return
-    }
-    const remeasure = () => {
-      const next = measureSpread(area, { fontSize, measure: MEASURE_VALUES[measure], vertical })
-      if (next !== undefined) apply(next)
-    }
-    remeasure()
-    const observer = new ResizeObserver(remeasure)
-    observer.observe(area)
-    if (area.parentElement) observer.observe(area.parentElement)
-    const bar = document.querySelector('[data-testid="reader-page-nav"]')
-    if (bar) observer.observe(bar)
-    window.addEventListener('resize', remeasure)
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('resize', remeasure)
-    }
-  }, [wanted, vertical, fontSize, measure, readingArea, noteInView])
+  const onBeforeLayoutChange = useCallback(() => noteInView(rootRef.current), [noteInView])
+  const layout = useMeasuredSpread(readingArea, {
+    wanted,
+    vertical,
+    fontSize,
+    measure,
+    layoutRef,
+    onBeforeChange: onBeforeLayoutChange,
+  })
 
   const show = useCallback((spreads: ShownSpreads, index: number) => {
     spreads.index = Math.min(Math.max(0, index), spreads.count - 1)
@@ -2053,13 +2463,7 @@ function useSpread(
     if (!flow) {
       shown.current = null
       setMore(NO_MORE)
-      /**
-       * The spreads ended on this page: the window scrolls to the text the reader was at, just below the bars. Not to the
-       * page's first text, which would leave the chapter's heading above the window.
-       */
-      const moved = anchor.current !== null && anchor.current !== firstTextReached(root, () => true)
-      const range = samePage && before?.spreads && moved ? rangeAt(root, anchor.current ?? 0) : null
-      if (range) window.scrollBy({ top: range.getBoundingClientRect().top - bandTop() - 24 })
+      restoreWindowScrollAfterSpreads(root, anchor.current, Boolean(before?.spreads), samePage)
       if (!samePage) anchor.current = null
       return
     }
@@ -2079,26 +2483,7 @@ function useSpread(
     const observer = new ResizeObserver(() => relayout(spreads))
     observer.observe(flow)
     observer.observe(root)
-    const onScroll = () => {
-      const scrolled = flow[scrollOf(way)]
-      if (Math.abs(scrolled - spreadScroll(spreads.index, spreads.pitch, way)) < 1) return
-      recount(spreads)
-      const box = flow.getBoundingClientRect()
-      const focused = document.activeElement
-      const target = focused instanceof HTMLElement && focused !== flow && flow.contains(focused) ? focused : null
-      const rect = target?.getBoundingClientRect()
-      /**
-       * To a link focused into view, the spread holding it. Otherwise, as find in page scrolls, the spread nearest
-       * the scroll, a half spread's tie going the way it moved: a scroll that only just brings its target in leaves
-       * it at the edge it moved towards, half a spread from that spread's start.
-       */
-      if (rect && inFlow(way, box, rect)) show(spreads, spreadAt(offsetIn(spreads, rect), spreads.pitch))
-      else {
-        const at = Math.abs(scrolled) / spreads.pitch
-        show(spreads, at > spreads.index ? Math.round(at) : Math.ceil(at - 0.5))
-      }
-      note(spreads)
-    }
+    const onScroll = () => snapSpreadOnScroll(spreads, way, show, note)
     flow.addEventListener('scroll', onScroll)
     return () => {
       observer.disconnect()

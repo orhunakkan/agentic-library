@@ -89,6 +89,82 @@ function Segment({
   )
 }
 
+function TocChapterList({ view, tab }: { view: ReaderView; tab: TocTab }) {
+  const { t } = useLingui()
+  const listRef = useRef<HTMLElement>(null)
+  /** At once when the device asks for reduced motion, or on an e-ink display, as the site's MotionConfig says. */
+  const reduce = useReducedMotionConfig()
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-centre per page.
+  useEffect(() => {
+    const list = listRef.current
+    if (!list) return
+    const active =
+      list.querySelector<HTMLElement>('[data-active-leaf="true"]') ??
+      list.querySelector<HTMLElement>('[aria-current="page"]')
+    if (!active) return
+    const top = active.offsetTop - list.clientHeight / 2 + active.clientHeight / 2
+    list.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' })
+  }, [view.canonicalPath, tab])
+
+  return (
+    <nav
+      ref={listRef}
+      aria-label={t`Contents`}
+      className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6"
+    >
+      <ol>
+        {view.toc.map((chapter, i) => {
+          const current = i === view.chapterIndex
+          return (
+            <li key={chapter.id}>
+              <AppLink
+                href={chapter.href}
+                data-testid="contents-chapter"
+                data-key={chapter.id}
+                preload={false}
+                aria-current={current ? 'page' : undefined}
+                className={cn(
+                  'flex gap-3 rounded-r-md border-l-2 py-2 pr-2 pl-3 text-[14px] leading-snug transition',
+                  current
+                    ? 'border-r-accent bg-r-paper font-medium text-r-ink shadow-sm'
+                    : 'border-transparent text-r-muted hover:text-r-ink',
+                )}
+              >
+                <span className="w-5 shrink-0 text-[12px] leading-[21px] tabular">{pad2(i + 1)}</span>
+                <span dir="auto">{chapter.title}</span>
+              </AppLink>
+              {current && chapter.children.length > 0 && (
+                <ol className="mt-1 mb-2 ml-8 border-l border-r-line">
+                  {chapter.children.map((child) => (
+                    <li key={child.id}>
+                      <AppLink
+                        href={child.href}
+                        data-testid="contents-section"
+                        data-key={child.id}
+                        preload={false}
+                        data-active-leaf={child.onPage}
+                        className={cn(
+                          '-ml-px block border-l-2 py-1.5 pr-2 pl-3 text-[13px] leading-snug transition',
+                          child.onPage
+                            ? 'border-r-accent font-medium text-r-accent'
+                            : 'border-transparent text-r-muted hover:text-r-ink',
+                        )}
+                      >
+                        {child.title}
+                      </AppLink>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </li>
+          )
+        })}
+      </ol>
+    </nav>
+  )
+}
+
 export function TocPanel({
   view,
   onCollapse,
@@ -103,22 +179,7 @@ export function TocPanel({
   offline,
 }: { view: ReaderView; onCollapse?: () => void; onClose?: () => void } & TabProps) {
   const { t } = useLingui()
-  const listRef = useRef<HTMLElement>(null)
   const tab = highlights === null || (chosen === 'xray' && xray === null) ? 'contents' : chosen
-
-  /** At once when the device asks for reduced motion, or on an e-ink display, as the site's MotionConfig says. */
-  const reduce = useReducedMotionConfig()
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-centre per page.
-  useEffect(() => {
-    const list = listRef.current
-    if (!list) return
-    const active =
-      list.querySelector<HTMLElement>('[data-active-leaf="true"]') ??
-      list.querySelector<HTMLElement>('[aria-current="page"]')
-    if (!active) return
-    const top = active.offsetTop - list.clientHeight / 2 + active.clientHeight / 2
-    list.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' })
-  }, [view.canonicalPath, tab])
 
   return (
     <>
@@ -178,60 +239,7 @@ export function TocPanel({
         )}
         <Tabs.Panel value="contents" className="flex min-h-0 flex-1 flex-col outline-none">
           <ReaderSearch slug={view.book.slug} paged={view.page.kind === 'paged'} offline={offline} onNavigate={onClose}>
-            <nav
-              ref={listRef}
-              aria-label={t`Contents`}
-              className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6"
-            >
-              <ol>
-                {view.toc.map((chapter, i) => {
-                  const current = i === view.chapterIndex
-                  return (
-                    <li key={chapter.id}>
-                      <AppLink
-                        href={chapter.href}
-                        data-testid="contents-chapter"
-                        data-key={chapter.id}
-                        preload={false}
-                        aria-current={current ? 'page' : undefined}
-                        className={cn(
-                          'flex gap-3 rounded-r-md border-l-2 py-2 pr-2 pl-3 text-[14px] leading-snug transition',
-                          current
-                            ? 'border-r-accent bg-r-paper font-medium text-r-ink shadow-sm'
-                            : 'border-transparent text-r-muted hover:text-r-ink',
-                        )}
-                      >
-                        <span className="w-5 shrink-0 text-[12px] leading-[21px] tabular">{pad2(i + 1)}</span>
-                        <span dir="auto">{chapter.title}</span>
-                      </AppLink>
-                      {current && chapter.children.length > 0 && (
-                        <ol className="mt-1 mb-2 ml-8 border-l border-r-line">
-                          {chapter.children.map((child) => (
-                            <li key={child.id}>
-                              <AppLink
-                                href={child.href}
-                                data-testid="contents-section"
-                                data-key={child.id}
-                                preload={false}
-                                data-active-leaf={child.onPage}
-                                className={cn(
-                                  '-ml-px block border-l-2 py-1.5 pr-2 pl-3 text-[13px] leading-snug transition',
-                                  child.onPage
-                                    ? 'border-r-accent font-medium text-r-accent'
-                                    : 'border-transparent text-r-muted hover:text-r-ink',
-                                )}
-                              >
-                                {child.title}
-                              </AppLink>
-                            </li>
-                          ))}
-                        </ol>
-                      )}
-                    </li>
-                  )
-                })}
-              </ol>
-            </nav>
+            <TocChapterList view={view} tab={tab} />
           </ReaderSearch>
         </Tabs.Panel>
         {highlights !== null && (
