@@ -2,7 +2,6 @@ import type { MessageDescriptor } from '@lingui/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   browserShareDeps,
-  downloadFile,
   highlightImageHref,
   IMAGE_FAILED,
   IMAGE_LIMITED,
@@ -10,7 +9,7 @@ import {
   type ShareImageDeps,
   shareHighlightImage,
 } from '~/client/features/highlights/share-image'
-import type { ShareNavigator } from '~/client/lib/share-file'
+import { downloadFile, type ShareNavigator } from '~/client/lib/share-file'
 import { testI18n } from '../../../../support/client/i18n'
 
 const english = testI18n('en')
@@ -139,34 +138,6 @@ describe('shareHighlightImage', () => {
     expect(given.toast).toHaveBeenCalledExactlyOnceWith(IMAGE_FAILED)
     expect(english._(IMAGE_FAILED)).toBe('Couldn’t make the image. Try again.')
     expect(given.download).not.toHaveBeenCalled()
-  })
-})
-
-describe('downloadFile', () => {
-  afterEach(() => {
-    vi.useRealTimers()
-    vi.unstubAllGlobals()
-  })
-
-  it('downloads the file through a temporary link, and lets go of its address afterwards', () => {
-    vi.useFakeTimers()
-    const link = { href: '', download: '', click: vi.fn(), remove: vi.fn() }
-    const body = { append: vi.fn() }
-    const createElement = vi.fn((_tag: string) => link)
-    vi.stubGlobal('document', { createElement, body })
-    const revoke = vi.fn()
-    vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:card'), revokeObjectURL: revoke })
-
-    downloadFile(new File([PNG], 'pride-and-prejudice-quote.png', { type: 'image/png' }))
-
-    expect(createElement).toHaveBeenCalledWith('a')
-    expect([link.href, link.download]).toEqual(['blob:card', 'pride-and-prejudice-quote.png'])
-    expect(body.append).toHaveBeenCalledWith(link)
-    expect(link.click).toHaveBeenCalledOnce()
-    expect(link.remove).toHaveBeenCalledOnce()
-    expect(revoke).not.toHaveBeenCalled()
-    vi.runAllTimers()
-    expect(revoke).toHaveBeenCalledWith('blob:card')
   })
 })
 
