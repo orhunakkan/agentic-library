@@ -3,6 +3,8 @@ import {
   type CSSProperties,
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
+  type RefObject,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -85,6 +87,8 @@ const NO_STROKES: readonly Stroke[] = []
 /** Where a finger draws, it doesn't scroll. */
 const FINGERS_DRAW: CSSProperties = { touchAction: 'none' }
 
+const MODE_CURSOR: Record<PointerMode['kind'], string> = { ink: 'crosshair', erase: 'cell', select: 'default' }
+
 /**
  * What the pointer that is down is doing: drawing a stroke (with the parts of it already ended at their point limit),
  * erasing, from the last place it was, drawing a lasso through page points [x, y, …], moving the selected strokes from
@@ -149,6 +153,323 @@ function drawDashed(
   if (closed) context.closePath()
   context.stroke()
   context.setLineDash([])
+}
+
+/** Draws a closed dashed rectangle in page units, `SELECTION_LINE` CSS pixels wide whatever the zoom. */
+function drawDashedBox(
+  context: CanvasRenderingContext2D,
+  minX: number,
+  minY: number,
+  maxX: number,
+  maxY: number,
+  pixelsPerUnit: number,
+  pageColor: PageColor,
+) {
+  drawDashed(context, [minX, minY, maxX, minY, maxX, maxY, minX, maxY], pixelsPerUnit, pageColor, true)
+}
+
+/** Draws the in-progress stroke, lasso, move preview, or resize preview onto the overlay canvas. */
+function drawLiveOverlay(
+  context: CanvasRenderingContext2D,
+  live: Exclude<Live, { kind: 'erase' }>,
+  pixelsPerUnit: number,
+  pageColor: PageColor,
+) {
+  if (live.kind === 'lasso') {
+    drawDashed(context, live.path, pixelsPerUnit, pageColor, false)
+    return
+  }
+  if (live.kind === 'move') {
+    const [dx, dy] = live.by
+    context.translate(dx, dy)
+    for (const stroke of inDrawOrder(live.strokes)) drawStroke(context, stroke, pageColor)
+    const { minX, minY, maxX, maxY } = live.around
+    drawDashedBox(context, minX, minY, maxX, maxY, pixelsPerUnit, pageColor)
+    return
+  }
+  if (live.kind === 'resize') {
+    const { minX, minY, maxX, maxY } = live.around
+    /** Scaled as they will be stored, not stretched by the view, as widths stay as they are. */
+    for (const stroke of inDrawOrder(scaleStrokes(live.strokes, [minX, minY], live.factor)))
+      drawStroke(context, stroke, pageColor)
+    const right = minX + (maxX - minX) * live.factor
+    const bottom = minY + (maxY - minY) * live.factor
+    drawDashedBox(context, minX, minY, right, bottom, pixelsPerUnit, pageColor)
+    return
+  }
+  for (const part of live.ended) drawStroke(context, part, pageColor)
+  drawStroke(context, live.stroke, pageColor, false)
+}
+
+/** Builds the initial `Live` state when a drawing, erasing, or selecting pointer goes down. */
+function startLive(
+  mode: PointerMode,
+  event: ReactPointerEvent<HTMLDivElement>,
+  box: PageBox,
+  camera: Camera,
+  selected: readonly Stroke[],
+  x: number,
+  y: number,
+  pressure: number,
+): Live {
+  const { pointerId } = event
+  if (mode.kind === 'ink') {
+    const stroke = { ...mode.ink, points: [x, y, pressure] }
+    return { kind: 'draw', pointerId, box, camera, ended: [], stroke, points: 1 }
+  }
+  if (mode.kind === 'erase') {
+    return { kind: 'erase', pointerId, box, camera, at: [x, y] }
+  }
+  const around = selected.length > 0 ? selectionBox(selected) : null
+  const onHandle = event.target instanceof Element && event.target.closest('[data-selection-resize]')
+  if (around && onHandle) {
+    return { kind: 'resize', pointerId, box, camera, strokes: selected, around, from: [x, y], factor: 1 }
+  }
+  if (around && inside(around, x, y)) {
+    return { kind: 'move', pointerId, box, camera, strokes: selected, around, from: [x, y], by: [0, 0] }
+  }
+  return { kind: 'lasso', pointerId, box, camera, path: [x, y] }
+}
+
+type DrawLive = Extract<Live, { kind: 'draw' }>
+
+/** Appends one point to a live stroke in place; returns false once the page has no room for more. */
+function advanceDrawLive(live: DrawLive, pagePoint: readonly [number, number, number], room: PageRoom): boolean {
+  const pointsBefore = pointCount(live.stroke)
+  const startsAnother = pointsBefore >= MAX_POINTS_PER_STROKE
+  if (live.points >= room.points || (startsAnother && live.ended.length + 1 >= room.strokes)) return false
+  const next = addPoint(live.stroke, pagePoint)
+  if (next.ended) live.ended.push(next.ended)
+  if (next.ended || pointCount(next.live) > pointsBefore) live.points++
+  live.stroke = next.live
+  return true
+}
+
+/** Updates `live` in place for one pointer sample; returns false to stop processing remaining coalesced points. */
+function stepLive(
+  live: Live,
+  pagePoint: readonly [number, number, number],
+  room: PageRoom,
+  moving: boolean,
+  onErase: (path: number[] | null) => void,
+  onStartMoving: () => void,
+): boolean {
+  if (live.kind === 'draw') return advanceDrawLive(live, pagePoint, room)
+  if (live.kind === 'erase') {
+    if (pagePoint[0] !== live.at[0] || pagePoint[1] !== live.at[1]) {
+      onErase([...live.at, pagePoint[0], pagePoint[1]])
+      live.at = [pagePoint[0], pagePoint[1]]
+    }
+    return true
+  }
+  if (live.kind === 'lasso') {
+    addLassoPoint(live.path, pagePoint[0], pagePoint[1])
+    return true
+  }
+  if (live.kind === 'move') {
+    live.by = clampMove(live.around, pagePoint[0] - live.from[0], pagePoint[1] - live.from[1])
+    if (!moving && (live.by[0] !== 0 || live.by[1] !== 0)) onStartMoving()
+    return true
+  }
+  const { around } = live
+  const factor = cornerFactor(around, pagePoint[0] - live.from[0], pagePoint[1] - live.from[1])
+  live.factor = clampScale(around, [around.minX, around.minY], factor)
+  if (!moving && live.factor !== 1) onStartMoving()
+  return true
+}
+
+/**
+ * The frame's own listeners, none of them passive, so each can cancel what the browser would do:
+ *
+ * - iPadOS scrolls under the Pencil unless its touch is cancelled. One finger's touch is left alone, so it scrolls the
+ *   column, zoomed or not.
+ * - Two fingers on the frame pinch to zoom and move to pan, unless a stroke is being drawn: a palm resting while the
+ *   pen writes is a touch. The pinch is shown with a CSS transform on both canvases, and the page is drawn again once
+ *   at the new camera when a finger lifts. A second finger that lands after the browser has started scrolling, whose
+ *   touchmove can't be cancelled, is left to the browser.
+ * - Ctrl or ⌘ with the wheel, or a trackpad pinch, zooms the page, and a plain wheel pans it while zoomed in.
+ * - Safari sends a pinch as gesture events, which are always cancelled so Safari never zooms the document here. They
+ *   zoom the page only from a trackpad; on a touch screen the touches decide.
+ *
+ * While a stroke is drawn the camera holds still, as the stroke is drawn through the camera it began with.
+ */
+function useCanvasGestures({
+  frameRef,
+  baseRef,
+  overlayRef,
+  liveRef,
+  camera,
+  onCamera,
+}: {
+  frameRef: RefObject<HTMLDivElement | null>
+  baseRef: RefObject<HTMLCanvasElement | null>
+  overlayRef: RefObject<HTMLCanvasElement | null>
+  liveRef: RefObject<Live | null>
+  camera: Camera
+  onCamera?: (camera: Camera) => void
+}) {
+  /**
+   * The camera as the frame's listeners last moved it, ahead of the next render, so wheel events that come quicker than
+   * renders add up.
+   */
+  const cameraRef = useRef(camera)
+  cameraRef.current = camera
+  const onCameraRef = useRef(onCamera)
+  onCameraRef.current = onCamera
+  const pinchRef = useRef<Pinch | null>(null)
+  /** The fingers on the frame now, by `identifier`, as the last touch event listed them. */
+  const fingersRef = useRef<readonly number[]>([])
+  /**
+   * The touches that were on the frame while a stroke was drawn. They never pinch, even after the pen lifts between
+   * letters: a palm or the side of the hand is a touch.
+   */
+  const heldRef = useRef(new Set<number>())
+  /** Ends a pinch under way where it is: set by the frame's listeners, for a pen that goes down mid-pinch. */
+  const endPinchRef = useRef<() => void>(() => {})
+
+  useEffect(() => {
+    const frame = frameRef.current
+    if (!frame) return
+    const moveCamera = (next: Camera) => {
+      const move = onCameraRef.current
+      if (!move) return
+      cameraRef.current = next
+      move(next)
+    }
+
+    const canvases = () => [baseRef.current, overlayRef.current]
+    /** Ends the pinch: at the camera it reached, or, with `keep` false, back where it began. */
+    const finishPinch = (keep: boolean) => {
+      const pinch = pinchRef.current
+      if (!pinch) return
+      pinchRef.current = null
+      const [base, overlay] = canvases()
+      if (overlay) overlay.style.transform = ''
+      const moved = previewTransform(pinch.start, pinch.next, frame.getBoundingClientRect().width) !== ''
+      if (keep && moved) moveCamera(pinch.next)
+      else if (base) base.style.transform = ''
+    }
+    endPinchRef.current = () => finishPinch(true)
+
+    /**
+     * Whether the browser has taken the touches on the frame to scroll, which it says by sending a touchmove that can't
+     * be cancelled. No pinch starts until every finger has lifted.
+     */
+    let scrolling = false
+    /** Notes which fingers are on the frame, and holds back any that came down while a stroke is drawn. */
+    const noteFingers = (fingers: readonly TouchPoint[]) => {
+      fingersRef.current = fingers.map((finger) => finger.identifier)
+      if (fingers.length === 0) scrolling = false
+      const held = heldRef.current
+      for (const id of held) if (!fingersRef.current.includes(id)) held.delete(id)
+      if (liveRef.current) for (const id of fingersRef.current) held.add(id)
+    }
+
+    const updateActivePinch = (event: TouchEvent, pinch: Pinch, fingers: readonly TouchPoint[]) => {
+      if (!event.cancelable) {
+        finishPinch(false)
+        return
+      }
+      event.preventDefault()
+      const first = fingers.find((finger) => finger.identifier === pinch.ids[0])
+      const second = fingers.find((finger) => finger.identifier === pinch.ids[1])
+      if (!first || !second) return
+      const rect = frame.getBoundingClientRect()
+      pinch.next = pinchCamera(pinch.start, pinch.from, [first, second], rect)
+      const transform = previewTransform(pinch.start, pinch.next, rect.width)
+      for (const canvas of canvases()) if (canvas) canvas.style.transform = transform
+    }
+
+    /** A pinch starts as its second finger lands, never later, so a hand drifting on the page can't start one. */
+    const tryStartPinch = (event: TouchEvent, fingers: readonly TouchPoint[]) => {
+      const [first, second] = fingers.filter((finger) => !heldRef.current.has(finger.identifier))
+      if (event.type !== 'touchstart' || !first || !second) return
+      if (liveRef.current || scrolling || !onCameraRef.current || !event.cancelable) return
+      event.preventDefault()
+      const start = cameraRef.current
+      pinchRef.current = {
+        ids: [first.identifier, second.identifier],
+        from: [placeOf(first), placeOf(second)],
+        start,
+        next: start,
+      }
+    }
+
+    const onTouch = (event: TouchEvent) => {
+      if (isStylusTouch(event)) event.preventDefault()
+      const fingers = fingersOf(event.targetTouches)
+      noteFingers(fingers)
+      if (event.type === 'touchmove' && !event.cancelable) scrolling = true
+      if (pinchRef.current) updateActivePinch(event, pinchRef.current, fingers)
+      else tryStartPinch(event, fingers)
+    }
+
+    /** A pinch ends when one of its two fingers lifts; a third finger coming and going changes nothing. */
+    const onTouchEnd = (event: TouchEvent) => {
+      const left = fingersOf(event.targetTouches)
+      noteFingers(left)
+      const pinch = pinchRef.current
+      if (!pinch) return
+      if (pinch.ids.every((id) => left.some((finger) => finger.identifier === id))) return
+      finishPinch(true)
+    }
+
+    const onWheel = (event: WheelEvent) => {
+      if (liveRef.current || pinchRef.current) {
+        if (event.ctrlKey || event.metaKey) event.preventDefault()
+        return
+      }
+      const next = wheelCamera(cameraRef.current, event, frame.getBoundingClientRect())
+      if (!next) return
+      event.preventDefault()
+      moveCamera(next)
+    }
+    /** The camera when the gesture began: Safari's scale is the pinch's since then. */
+    let gestureStart: Camera | null = null
+    const onGestureStart = (event: Event) => {
+      event.preventDefault()
+      gestureStart = cameraRef.current
+    }
+    const onGestureChange = (event: Event) => {
+      event.preventDefault()
+      const gesture = gestureOf(event)
+      /**
+       * On a touch screen Safari sends a pinch as touches too, and the touches decide: whether it pinches, or is left to
+       * the browser. Only a trackpad, with no finger on the frame, zooms by gesture events.
+       */
+      if (!gesture || liveRef.current || fingersRef.current.length > 0) return
+      gestureStart ??= cameraRef.current
+      const anchor = frameAnchor(frame.getBoundingClientRect(), gesture.clientX, gesture.clientY)
+      moveCamera(zoomAround(gestureStart, gesture.scale, anchor))
+    }
+    const onGestureEnd = (event: Event) => {
+      event.preventDefault()
+      gestureStart = null
+    }
+
+    const listeners = new AbortController()
+    const { signal } = listeners
+    frame.addEventListener('touchstart', onTouch, { passive: false, signal })
+    frame.addEventListener('touchmove', onTouch, { passive: false, signal })
+    frame.addEventListener('touchend', onTouchEnd, { signal })
+    frame.addEventListener('touchcancel', onTouchEnd, { signal })
+    frame.addEventListener('wheel', onWheel, { passive: false, signal })
+    frame.addEventListener('gesturestart', onGestureStart, { signal })
+    frame.addEventListener('gesturechange', onGestureChange, { signal })
+    frame.addEventListener('gestureend', onGestureEnd, { signal })
+    return () => {
+      listeners.abort()
+      pinchRef.current = null
+    }
+  }, [frameRef, baseRef, overlayRef, liveRef])
+
+  const isPinching = useCallback(() => pinchRef.current !== null, [])
+  const holdCurrentFingers = useCallback(() => {
+    for (const id of fingersRef.current) heldRef.current.add(id)
+  }, [])
+  const endPinch = useCallback(() => endPinchRef.current(), [])
+
+  return { cameraRef, isPinching, holdCurrentFingers, endPinch }
 }
 
 /**
@@ -269,24 +590,14 @@ export function PageCanvas({
   const [width, setWidth] = useState(0)
   /** Whether the selected strokes are being moved, so the page's canvas leaves them out. */
   const [moving, setMoving] = useState(false)
-  /**
-   * The camera as the frame's listeners last moved it, ahead of the next render, so wheel events that come quicker than
-   * renders add up.
-   */
-  const cameraRef = useRef(camera)
-  cameraRef.current = camera
-  const onCameraRef = useRef(onCamera)
-  onCameraRef.current = onCamera
-  const pinchRef = useRef<Pinch | null>(null)
-  /** The fingers on the frame now, by `identifier`, as the last touch event listed them. */
-  const fingersRef = useRef<readonly number[]>([])
-  /**
-   * The touches that were on the frame while a stroke was drawn. They never pinch, even after the pen lifts between
-   * letters: a palm or the side of the hand is a touch.
-   */
-  const heldRef = useRef(new Set<number>())
-  /** Ends a pinch under way where it is: set by the frame's listeners, for a pen that goes down mid-pinch. */
-  const endPinchRef = useRef<() => void>(() => {})
+  const { cameraRef, isPinching, holdCurrentFingers, endPinch } = useCanvasGestures({
+    frameRef,
+    baseRef,
+    overlayRef,
+    liveRef,
+    camera,
+    onCamera,
+  })
 
   /** The page takes the width of the box around it, which has no padding, so its content width is all of it. */
   useLayoutEffect(() => {
@@ -317,8 +628,8 @@ export function PageCanvas({
     const scale = sizeCanvas(canvas, width, shownHeight)
     renderPage(context, notePageOf(shown, template), { pageColor, scale, camera })
     /** A pinch that ended is shown with a transform until the page is drawn at its camera, which is now. */
-    if (!pinchRef.current) canvas.style.transform = ''
-  }, [shown, template, pageColor, width, shownHeight, camera])
+    if (!isPinching()) canvas.style.transform = ''
+  }, [shown, template, pageColor, width, shownHeight, camera, isPinching])
 
   const drawLive = () => {
     frameRequest.current = 0
@@ -331,30 +642,7 @@ export function PageCanvas({
     const live = liveRef.current
     if (!live || live.kind === 'erase') return
     const pixelsPerUnit = setView(context, scale, live.camera)
-    if (live.kind === 'lasso') {
-      drawDashed(context, live.path, pixelsPerUnit, pageColor, false)
-      return
-    }
-    if (live.kind === 'move') {
-      const [dx, dy] = live.by
-      context.translate(dx, dy)
-      for (const stroke of inDrawOrder(live.strokes)) drawStroke(context, stroke, pageColor)
-      const { minX, minY, maxX, maxY } = live.around
-      drawDashed(context, [minX, minY, maxX, minY, maxX, maxY, minX, maxY], pixelsPerUnit, pageColor, true)
-      return
-    }
-    if (live.kind === 'resize') {
-      const { minX, minY, maxX, maxY } = live.around
-      /** Scaled as they will be stored, not stretched by the view, as widths stay as they are. */
-      for (const stroke of inDrawOrder(scaleStrokes(live.strokes, [minX, minY], live.factor)))
-        drawStroke(context, stroke, pageColor)
-      const right = minX + (maxX - minX) * live.factor
-      const bottom = minY + (maxY - minY) * live.factor
-      drawDashed(context, [minX, minY, right, minY, right, bottom, minX, bottom], pixelsPerUnit, pageColor, true)
-      return
-    }
-    for (const part of live.ended) drawStroke(context, part, pageColor)
-    drawStroke(context, live.stroke, pageColor, false)
+    drawLiveOverlay(context, live, pixelsPerUnit, pageColor)
   }
 
   const scheduleDraw = () => {
@@ -362,157 +650,6 @@ export function PageCanvas({
   }
 
   useEffect(() => () => cancelAnimationFrame(frameRequest.current), [])
-
-  /**
-   * The frame's own listeners, none of them passive, so each can cancel what the browser would do:
-   *
-   * - iPadOS scrolls under the Pencil unless its touch is cancelled. One finger's touch is left alone, so it scrolls the
-   *   column, zoomed or not.
-   * - Two fingers on the frame pinch to zoom and move to pan, unless a stroke is being drawn: a palm resting while the
-   *   pen writes is a touch. The pinch is shown with a CSS transform on both canvases, and the page is drawn again once
-   *   at the new camera when a finger lifts. A second finger that lands after the browser has started scrolling, whose
-   *   touchmove can't be cancelled, is left to the browser.
-   * - Ctrl or ⌘ with the wheel, or a trackpad pinch, zooms the page, and a plain wheel pans it while zoomed in.
-   * - Safari sends a pinch as gesture events, which are always cancelled so Safari never zooms the document here. They
-   *   zoom the page only from a trackpad; on a touch screen the touches decide.
-   *
-   * While a stroke is drawn the camera holds still, as the stroke is drawn through the camera it began with.
-   */
-  useEffect(() => {
-    const frame = frameRef.current
-    if (!frame) return
-    const moveCamera = (next: Camera) => {
-      const move = onCameraRef.current
-      if (!move) return
-      cameraRef.current = next
-      move(next)
-    }
-
-    const canvases = () => [baseRef.current, overlayRef.current]
-    /** Ends the pinch: at the camera it reached, or, with `keep` false, back where it began. */
-    const endPinch = (keep: boolean) => {
-      const pinch = pinchRef.current
-      if (!pinch) return
-      pinchRef.current = null
-      const [base, overlay] = canvases()
-      if (overlay) overlay.style.transform = ''
-      const moved = previewTransform(pinch.start, pinch.next, frame.getBoundingClientRect().width) !== ''
-      if (keep && moved) moveCamera(pinch.next)
-      else if (base) base.style.transform = ''
-    }
-    endPinchRef.current = () => endPinch(true)
-
-    /**
-     * Whether the browser has taken the touches on the frame to scroll, which it says by sending a touchmove that can't
-     * be cancelled. No pinch starts until every finger has lifted.
-     */
-    let scrolling = false
-    /** Notes which fingers are on the frame, and holds back any that came down while a stroke is drawn. */
-    const noteFingers = (fingers: readonly TouchPoint[]) => {
-      fingersRef.current = fingers.map((finger) => finger.identifier)
-      if (fingers.length === 0) scrolling = false
-      const held = heldRef.current
-      for (const id of held) if (!fingersRef.current.includes(id)) held.delete(id)
-      if (liveRef.current) for (const id of fingersRef.current) held.add(id)
-    }
-
-    const onTouch = (event: TouchEvent) => {
-      if (isStylusTouch(event)) event.preventDefault()
-      const fingers = fingersOf(event.targetTouches)
-      noteFingers(fingers)
-      if (event.type === 'touchmove' && !event.cancelable) scrolling = true
-      const pinch = pinchRef.current
-      if (pinch) {
-        if (!event.cancelable) {
-          endPinch(false)
-          return
-        }
-        event.preventDefault()
-        const first = fingers.find((finger) => finger.identifier === pinch.ids[0])
-        const second = fingers.find((finger) => finger.identifier === pinch.ids[1])
-        if (!first || !second) return
-        const rect = frame.getBoundingClientRect()
-        pinch.next = pinchCamera(pinch.start, pinch.from, [first, second], rect)
-        const transform = previewTransform(pinch.start, pinch.next, rect.width)
-        for (const canvas of canvases()) if (canvas) canvas.style.transform = transform
-        return
-      }
-      /** A pinch starts as its second finger lands, never later, so a hand drifting on the page can't start one. */
-      const [first, second] = fingers.filter((finger) => !heldRef.current.has(finger.identifier))
-      if (event.type !== 'touchstart' || !first || !second) return
-      if (liveRef.current || scrolling || !onCameraRef.current || !event.cancelable) return
-      event.preventDefault()
-      const start = cameraRef.current
-      pinchRef.current = {
-        ids: [first.identifier, second.identifier],
-        from: [placeOf(first), placeOf(second)],
-        start,
-        next: start,
-      }
-    }
-    /** A pinch ends when one of its two fingers lifts; a third finger coming and going changes nothing. */
-    const onTouchEnd = (event: TouchEvent) => {
-      const left = fingersOf(event.targetTouches)
-      noteFingers(left)
-      const pinch = pinchRef.current
-      if (!pinch) return
-      if (pinch.ids.every((id) => left.some((finger) => finger.identifier === id))) return
-      endPinch(true)
-    }
-
-    const onWheel = (event: WheelEvent) => {
-      if (liveRef.current || pinchRef.current) {
-        if (event.ctrlKey || event.metaKey) event.preventDefault()
-        return
-      }
-      const next = wheelCamera(cameraRef.current, event, frame.getBoundingClientRect())
-      if (!next) return
-      event.preventDefault()
-      moveCamera(next)
-    }
-    /** The camera when the gesture began: Safari's scale is the pinch's since then. */
-    let gestureStart: Camera | null = null
-    const onGestureStart = (event: Event) => {
-      event.preventDefault()
-      gestureStart = cameraRef.current
-    }
-    const onGestureChange = (event: Event) => {
-      event.preventDefault()
-      const gesture = gestureOf(event)
-      /**
-       * On a touch screen Safari sends a pinch as touches too, and the touches decide: whether it pinches, or is left to
-       * the browser. Only a trackpad, with no finger on the frame, zooms by gesture events.
-       */
-      if (!gesture || liveRef.current || fingersRef.current.length > 0) return
-      gestureStart ??= cameraRef.current
-      const anchor = frameAnchor(frame.getBoundingClientRect(), gesture.clientX, gesture.clientY)
-      moveCamera(zoomAround(gestureStart, gesture.scale, anchor))
-    }
-    const onGestureEnd = (event: Event) => {
-      event.preventDefault()
-      gestureStart = null
-    }
-
-    frame.addEventListener('touchstart', onTouch, { passive: false })
-    frame.addEventListener('touchmove', onTouch, { passive: false })
-    frame.addEventListener('touchend', onTouchEnd)
-    frame.addEventListener('touchcancel', onTouchEnd)
-    frame.addEventListener('wheel', onWheel, { passive: false })
-    frame.addEventListener('gesturestart', onGestureStart)
-    frame.addEventListener('gesturechange', onGestureChange)
-    frame.addEventListener('gestureend', onGestureEnd)
-    return () => {
-      frame.removeEventListener('touchstart', onTouch)
-      frame.removeEventListener('touchmove', onTouch)
-      frame.removeEventListener('touchend', onTouchEnd)
-      frame.removeEventListener('touchcancel', onTouchEnd)
-      frame.removeEventListener('wheel', onWheel)
-      frame.removeEventListener('gesturestart', onGestureStart)
-      frame.removeEventListener('gesturechange', onGestureChange)
-      frame.removeEventListener('gestureend', onGestureEnd)
-      pinchRef.current = null
-    }
-  }, [])
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!isDrawingPointer(event, fingers) || (mode.kind === 'ink' && isFull(room))) return
@@ -530,8 +667,8 @@ export function PageCanvas({
     setMoving(false)
     byFinger.current = event.pointerType === 'touch'
     /** The pen wins: a pinch under way ends where it is, and the pen draws through the camera it reached. */
-    endPinchRef.current()
-    for (const id of fingersRef.current) heldRef.current.add(id)
+    endPinch()
+    holdCurrentFingers()
     const target = event.currentTarget
     try {
       target.setPointerCapture(event.pointerId)
@@ -543,57 +680,19 @@ export function PageCanvas({
     /** The camera a wheel moved to may not be rendered yet, and the pen draws where the page now is. */
     const camera = cameraRef.current
     const [x, y, pressure] = toPagePoint(event, box, camera)
-    const { pointerId } = event
-    if (mode.kind === 'ink') {
-      const stroke = { ...mode.ink, points: [x, y, pressure] }
-      liveRef.current = { kind: 'draw', pointerId, box, camera, ended: [], stroke, points: 1 }
-      scheduleDraw()
-    } else if (mode.kind === 'erase') {
-      liveRef.current = { kind: 'erase', pointerId, box, camera, at: [x, y] }
-      onErase([x, y])
-    } else {
-      const around = selected.length > 0 ? selectionBox(selected) : null
-      const onHandle = event.target instanceof Element && event.target.closest('[data-selection-resize]')
-      if (around && onHandle) {
-        liveRef.current = { kind: 'resize', pointerId, box, camera, strokes: selected, around, from: [x, y], factor: 1 }
-      } else {
-        liveRef.current =
-          around && inside(around, x, y)
-            ? { kind: 'move', pointerId, box, camera, strokes: selected, around, from: [x, y], by: [0, 0] }
-            : { kind: 'lasso', pointerId, box, camera, path: [x, y] }
-      }
-    }
+    const live = startLive(mode, event, box, camera, selected, x, y, pressure)
+    liveRef.current = live
+    if (live.kind === 'draw') scheduleDraw()
+    else if (live.kind === 'erase') onErase([x, y])
   }
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const live = liveRef.current
     if (!live || live.pointerId !== event.pointerId) return
+    const startMoving = () => setMoving(true)
     for (const point of pointsOf(event.nativeEvent)) {
       const pagePoint = toPagePoint(point, live.box, live.camera)
-      if (live.kind === 'draw') {
-        const pointsBefore = pointCount(live.stroke)
-        const startsAnother = pointsBefore >= MAX_POINTS_PER_STROKE
-        if (live.points >= room.points || (startsAnother && live.ended.length + 1 >= room.strokes)) break
-        const next = addPoint(live.stroke, pagePoint)
-        if (next.ended) live.ended.push(next.ended)
-        if (next.ended || pointCount(next.live) > pointsBefore) live.points++
-        live.stroke = next.live
-      } else if (live.kind === 'erase') {
-        if (pagePoint[0] !== live.at[0] || pagePoint[1] !== live.at[1]) {
-          onErase([...live.at, pagePoint[0], pagePoint[1]])
-          live.at = [pagePoint[0], pagePoint[1]]
-        }
-      } else if (live.kind === 'lasso') {
-        addLassoPoint(live.path, pagePoint[0], pagePoint[1])
-      } else if (live.kind === 'move') {
-        live.by = clampMove(live.around, pagePoint[0] - live.from[0], pagePoint[1] - live.from[1])
-        if (!moving && (live.by[0] !== 0 || live.by[1] !== 0)) setMoving(true)
-      } else {
-        const { around } = live
-        const factor = cornerFactor(around, pagePoint[0] - live.from[0], pagePoint[1] - live.from[1])
-        live.factor = clampScale(around, [around.minX, around.minY], factor)
-        if (!moving && live.factor !== 1) setMoving(true)
-      }
+      if (!stepLive(live, pagePoint, room, moving, onErase, startMoving)) break
     }
     if (live.kind !== 'erase') scheduleDraw()
   }
@@ -620,7 +719,7 @@ export function PageCanvas({
   }
 
   const height = (width * shownHeight) / PAGE_WIDTH
-  const cursor = mode.kind === 'ink' ? 'crosshair' : mode.kind === 'erase' ? 'cell' : 'default'
+  const cursor = MODE_CURSOR[mode.kind]
   /**
    * The pointer's handlers are on a box round the frame and what is drawn over it, so a drag that starts on the
    * selection's handle reaches them too. The frame keeps its own touch and wheel listeners.

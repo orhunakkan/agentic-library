@@ -2,7 +2,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Pencil, RefreshCw } from 'lucide-react'
-import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { type ReactNode, type Ref, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Button, Notice } from '~/client/features/account/ui'
 import { focusIsFree } from '~/client/features/highlights/NoteEditor'
 import { intlLocale } from '~/shared/i18n/intl-locale'
@@ -304,6 +304,182 @@ function ShownText({
 
 const SMALL = 'h-9 px-3 text-[13.5px]'
 
+/** Button that opens the page's text editor, as Edit or Type its text. */
+function EditTextButton({
+  label,
+  name,
+  testId,
+  disabled,
+  onClick,
+  ref,
+}: {
+  label: string
+  name: string
+  testId: string
+  disabled: boolean
+  onClick: () => void
+  ref?: Ref<HTMLButtonElement>
+}) {
+  return (
+    <button
+      ref={ref}
+      type="button"
+      aria-label={name}
+      onClick={onClick}
+      disabled={disabled}
+      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3.5 text-[13px] font-medium transition hover:border-accent/60 disabled:opacity-50"
+      data-testid={testId}
+    >
+      <Pencil className="size-3.5" aria-hidden />
+      {label}
+    </button>
+  )
+}
+
+/** Notice that the page's ink changed after its text was read or corrected, with Read again. */
+function StaleTextBanner({
+  corrected,
+  reading,
+  disabled,
+  onReadAgain,
+}: {
+  corrected: boolean
+  reading: boolean
+  disabled: boolean
+  onReadAgain: () => void
+}) {
+  const { t } = useLingui()
+  return (
+    <div className="mb-2 flex flex-wrap items-center gap-2" data-testid="note-page-text-stale">
+      <p className="text-[13.5px] font-medium">
+        {corrected ? (
+          <Trans>This page changed after you corrected its text.</Trans>
+        ) : (
+          <Trans>This page changed after it was read.</Trans>
+        )}
+      </p>
+      <Button
+        type="button"
+        variant="secondary"
+        className={SMALL}
+        onClick={onReadAgain}
+        disabled={disabled}
+        aria-busy={reading || undefined}
+        data-testid="note-page-text-read-again"
+      >
+        <RefreshCw className="size-4" aria-hidden />
+        {reading ? t`Reading…` : t`Read again`}
+      </Button>
+    </div>
+  )
+}
+
+/** Error notice when reading or saving a page's text stopped, offering Reload on conflict. */
+function TextProblemNotice({
+  stopped,
+  provider,
+  onReload,
+}: {
+  stopped: TextStop
+  provider: AiProvider
+  onReload: () => void
+}) {
+  const { t } = useLingui()
+  const savingText = stopped.saving ? SAVING_TEXT[stopped.stop.problem] : undefined
+  return (
+    <Notice kind="error" data-testid="note-page-text-problem">
+      {savingText ? t(savingText) : <NoteAiProblemText stop={stopped.stop} provider={provider} />}
+      {stopped.stop.problem === 'conflict' && (
+        <>
+          {' '}
+          <Button
+            type="button"
+            variant="secondary"
+            className="mt-2 h-10"
+            onClick={onReload}
+            data-testid="note-page-text-reload"
+          >
+            {t`Reload the note`}
+          </Button>
+        </>
+      )}
+    </Notice>
+  )
+}
+
+/** Lets the reader keep a fresh AI read or restore their earlier corrected text. */
+function OwnTextChoice({
+  ownText,
+  saving,
+  onUseOwn,
+  onDropOwn,
+}: {
+  ownText: string
+  saving: boolean
+  onUseOwn: () => void
+  onDropOwn: () => void
+}) {
+  const { t } = useLingui()
+  return (
+    <div className="mb-3 border-b border-line pb-3" data-testid="note-page-text-own">
+      <p className="text-[13.5px] font-medium">
+        <Trans>Read again after the page changed, starting from your text.</Trans>
+      </p>
+      <details className="mt-1.5">
+        <summary className="cursor-pointer text-[13.5px] text-muted">{t`Your text`}</summary>
+        <p
+          className="mt-1.5 text-[15px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]"
+          data-testid="note-page-text-own-body"
+        >
+          {ownText}
+        </p>
+      </details>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant="secondary"
+          className={SMALL}
+          onClick={onUseOwn}
+          aria-busy={saving || undefined}
+          data-testid="note-page-text-use-own"
+        >
+          {t`Use my text`}
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          className={SMALL}
+          onClick={onDropOwn}
+          aria-busy={saving || undefined}
+          data-testid="note-page-text-drop-own"
+        >
+          {t`Keep the new text`}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/** Alert above the editor when the page's text changed or was removed elsewhere while typing. */
+function NewerTextBanner({ text }: { text: PageText | null }) {
+  return (
+    <div className="mb-3 border-b border-line pb-3" data-testid="note-page-text-newer">
+      <p role="alert" className="text-[13.5px] font-medium">
+        {text ? (
+          <Trans>This page’s text changed after you began. Saving replaces it with yours:</Trans>
+        ) : (
+          <Trans>This page’s text was removed after you began. Saving keeps yours.</Trans>
+        )}
+      </p>
+      {text && (
+        <p className="mt-1.5 max-h-[40vh] overflow-y-auto text-[15px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
+          {text.text}
+        </p>
+      )}
+    </div>
+  )
+}
+
 /**
  * A page's text, under the page: as read or typed, with its line breaks, then who read or corrected it and when, Edit
  * and Copy. Once the page has changed since, it says so and offers to read it again; after such a read of a page the
@@ -337,7 +513,6 @@ export function PageTextPanel({
   /** The reader's own text while another is in use: a read replaced it, and they haven't chosen yet. */
   const own = text && !isOwn(text) ? text.own : null
   const newer = draft !== undefined && (text?.text ?? null) !== draft.from
-  const savingText = stopped?.saving ? SAVING_TEXT[stopped.stop.problem] : undefined
 
   const root = useRef<HTMLDivElement>(null)
   const editButton = useRef<HTMLButtonElement>(null)
@@ -357,23 +532,10 @@ export function PageTextPanel({
     wasChoosing.current = choosing
   }, [choosing])
 
-  const edit = (label: string, name: string, testId: string) => (
-    <button
-      ref={editButton}
-      type="button"
-      aria-label={name}
-      onClick={() => {
-        opened.current = true
-        texts.edit(page.id)
-      }}
-      disabled={saving}
-      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3.5 text-[13px] font-medium transition hover:border-accent/60 disabled:opacity-50"
-      data-testid={testId}
-    >
-      <Pencil className="size-3.5" aria-hidden />
-      {label}
-    </button>
-  )
+  const openEditor = () => {
+    opened.current = true
+    texts.edit(page.id)
+  }
 
   return (
     <div ref={root} className="mx-auto mt-3 max-w-[900px]">
@@ -384,103 +546,27 @@ export function PageTextPanel({
           data-testid="note-page-text"
         >
           {stale && !draft && (
-            <div className="mb-2 flex flex-wrap items-center gap-2" data-testid="note-page-text-stale">
-              <p className="text-[13.5px] font-medium">
-                {text && isOwn(text) ? (
-                  <Trans>This page changed after you corrected its text.</Trans>
-                ) : (
-                  <Trans>This page changed after it was read.</Trans>
-                )}
-              </p>
-              <Button
-                type="button"
-                variant="secondary"
-                className={SMALL}
-                onClick={() => void texts.readAgain(page.id)}
-                disabled={reading || saving}
-                aria-busy={reading || undefined}
-                data-testid="note-page-text-read-again"
-              >
-                <RefreshCw className="size-4" aria-hidden />
-                {reading ? t`Reading…` : t`Read again`}
-              </Button>
-            </div>
+            <StaleTextBanner
+              corrected={Boolean(text && isOwn(text))}
+              reading={reading}
+              disabled={reading || saving}
+              onReadAgain={() => void texts.readAgain(page.id)}
+            />
           )}
           {stopped && !(newer && stopped.stop.problem === 'changed') && (
-            <Notice kind="error" data-testid="note-page-text-problem">
-              {savingText ? t(savingText) : <NoteAiProblemText stop={stopped.stop} provider={provider} />}
-              {stopped.stop.problem === 'conflict' && (
-                <>
-                  {' '}
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className="mt-2 h-10"
-                    onClick={onReload}
-                    data-testid="note-page-text-reload"
-                  >
-                    {t`Reload the note`}
-                  </Button>
-                </>
-              )}
-            </Notice>
+            <TextProblemNotice stopped={stopped} provider={provider} onReload={onReload} />
           )}
           {own && !draft && (
-            <div className="mb-3 border-b border-line pb-3" data-testid="note-page-text-own">
-              <p className="text-[13.5px] font-medium">
-                <Trans>Read again after the page changed, starting from your text.</Trans>
-              </p>
-              <details className="mt-1.5">
-                <summary className="cursor-pointer text-[13.5px] text-muted">{t`Your text`}</summary>
-                <p
-                  className="mt-1.5 text-[15px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]"
-                  data-testid="note-page-text-own-body"
-                >
-                  {own.text}
-                </p>
-              </details>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className={SMALL}
-                  onClick={() => texts.takeOwn(page.id)}
-                  aria-busy={saving || undefined}
-                  data-testid="note-page-text-use-own"
-                >
-                  {t`Use my text`}
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className={SMALL}
-                  onClick={() => texts.dropOwn(page.id)}
-                  aria-busy={saving || undefined}
-                  data-testid="note-page-text-drop-own"
-                >
-                  {t`Keep the new text`}
-                </Button>
-              </div>
-            </div>
+            <OwnTextChoice
+              ownText={own.text}
+              saving={saving}
+              onUseOwn={() => texts.takeOwn(page.id)}
+              onDropOwn={() => texts.dropOwn(page.id)}
+            />
           )}
           {draft ? (
             <>
-              {newer && (
-                <div className="mb-3 border-b border-line pb-3" data-testid="note-page-text-newer">
-                  <p role="alert" className="text-[13.5px] font-medium">
-                    {text ? (
-                      <Trans>This page’s text changed after you began. Saving replaces it with yours:</Trans>
-                    ) : (
-                      <Trans>This page’s text was removed after you began. Saving keeps yours.</Trans>
-                    )}
-                  </p>
-                  {text && (
-                    <p className="mt-1.5 max-h-[40vh] overflow-y-auto text-[15px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
-                      {text.text}
-                    </p>
-                  )}
-                </div>
-              )}
+              {newer && <NewerTextBanner text={text} />}
               <PageTextEditor
                 number={number}
                 typed={draft.typed}
@@ -497,13 +583,29 @@ export function PageTextPanel({
           ) : (
             text && (
               <ShownText text={text} stale={stale}>
-                {edit(t`Edit`, t`Edit the text of page ${number}`, 'note-page-text-edit')}
+                <EditTextButton
+                  ref={editButton}
+                  label={t`Edit`}
+                  name={t`Edit the text of page ${number}`}
+                  testId="note-page-text-edit"
+                  disabled={saving}
+                  onClick={openEditor}
+                />
               </ShownText>
             )
           )}
         </section>
       ) : (
-        page.strokes.length > 0 && edit(t`Type its text`, t`Type its text: page ${number}`, 'note-page-text-type')
+        page.strokes.length > 0 && (
+          <EditTextButton
+            ref={editButton}
+            label={t`Type its text`}
+            name={t`Type its text: page ${number}`}
+            testId="note-page-text-type"
+            disabled={saving}
+            onClick={openEditor}
+          />
+        )
       )}
       <p role="status" className="mt-1.5 text-[13.5px] text-muted empty:mt-0" data-testid="note-page-text-status">
         {said && t(said)}

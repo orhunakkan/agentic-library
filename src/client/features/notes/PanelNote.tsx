@@ -51,14 +51,12 @@ export function PanelNote({
       await navigate({ to: '/account/notes/$id', params: { id } })
   }
 
-  const stored = loaded.state === 'ready' ? loaded.note : null
-  const name = stored
-    ? noteName(stored, locale)
-    : createdAt !== null
-      ? noteName({ title: null, createdAt }, locale)
-      : view.kind === 'new'
-        ? t`New note`
-        : t`Note`
+  const panelTitle = () => {
+    if (loaded.state === 'ready' && loaded.note) return noteName(loaded.note, locale)
+    if (createdAt !== null) return noteName({ title: null, createdAt }, locale)
+    return view.kind === 'new' ? t`New note` : t`Note`
+  }
+  const name = panelTitle()
 
   return (
     <div className="flex h-full min-h-0 flex-col font-sans text-r-ink" data-testid="notes-panel" data-panel-note>

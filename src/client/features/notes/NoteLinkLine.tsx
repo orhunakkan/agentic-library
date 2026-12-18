@@ -1,6 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { BookOpen, Unlink } from 'lucide-react'
-import { useId, useState } from 'react'
+import { type ReactNode, useId, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { Button, Notice } from '~/client/features/account/ui'
 import { DialogTitle, Modal } from '~/client/features/admin/ConfirmDialog'
@@ -33,6 +33,31 @@ export function NewNoteLinkLine({ bookTitle, made }: { bookTitle: string; made: 
   )
 }
 
+/** The sentence naming where a stored note sits: book, page, highlight, or a page the book no longer has. */
+function LinkSummary({ link, book, pageLabel }: { link: NoteLinkView; book: ReactNode; pageLabel: string | null }) {
+  if (!link.place) {
+    if (link.kind === 'passage') {
+      return <Trans>On a highlight in {book}. Its page can’t be found in the book any more.</Trans>
+    }
+    return <Trans>On {book}. Its page can’t be found in the book any more.</Trans>
+  }
+  if (link.kind === 'passage') {
+    return <Trans>On a highlight in {book}</Trans>
+  }
+  if (link.strip) {
+    return (
+      <Trans>
+        Written in the text of {book}, {pageLabel}
+      </Trans>
+    )
+  }
+  return (
+    <Trans>
+      On {book}, {pageLabel}
+    </Trans>
+  )
+}
+
 /**
  * Where a stored note is attached, under its title: the book and the page, or the highlight's passage. It opens the
  * book at that page, unless the page can't be found any more, and detaches the note after asking.
@@ -45,7 +70,7 @@ export function NoteLinkLine({ link, onDetached }: { link: NoteLinkView; onDetac
   const [failed, setFailed] = useState(false)
   const { place } = link
   const book = <BookTitle title={link.book.title} />
-  const pageLabel = place && pageLabelText(i18n, place.label)
+  const pageLabel = place ? pageLabelText(i18n, place.label) : null
 
   const close = () => {
     setAsking(false)
@@ -67,23 +92,7 @@ export function NoteLinkLine({ link, onDetached }: { link: NoteLinkView; onDetac
   return (
     <div className="-mt-2 mb-4 text-[14px] leading-relaxed text-muted" data-testid="note-link">
       <p data-testid="note-link-text">
-        {!place ? (
-          link.kind === 'passage' ? (
-            <Trans>On a highlight in {book}. Its page can’t be found in the book any more.</Trans>
-          ) : (
-            <Trans>On {book}. Its page can’t be found in the book any more.</Trans>
-          )
-        ) : link.kind === 'passage' ? (
-          <Trans>On a highlight in {book}</Trans>
-        ) : link.strip ? (
-          <Trans>
-            Written in the text of {book}, {pageLabel}
-          </Trans>
-        ) : (
-          <Trans>
-            On {book}, {pageLabel}
-          </Trans>
-        )}
+        <LinkSummary link={link} book={book} pageLabel={pageLabel} />
       </p>
       {link.kind === 'passage' && (
         <p className="mt-1 border-l-2 border-line pl-2.5 italic" data-testid="note-link-passage">

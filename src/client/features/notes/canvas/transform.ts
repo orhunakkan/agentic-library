@@ -40,12 +40,32 @@ export const clampMove = (box: Box, dx: number, dy: number): [number, number] =>
   clampAxis(dy, box.minY, box.maxY, PAGE_HEIGHT),
 ]
 
+/**
+ * Each stroke with its x and y coordinates mapped by `mapX` and `mapY`, as new stroke objects. Pressures stay as they
+ * were.
+ */
+function mapStrokePoints(
+  strokes: readonly Stroke[],
+  mapX: (x: number) => number,
+  mapY: (y: number) => number,
+): Stroke[] {
+  return strokes.map((stroke) => {
+    const points = stroke.points.slice()
+    for (let i = 0; i < points.length; i += 3) {
+      points[i] = mapX(points[i] as number)
+      points[i + 1] = mapY(points[i + 1] as number)
+    }
+    return { ...stroke, points }
+  })
+}
+
 /** The strokes moved by whole page units `dx` and `dy`, as new stroke objects. Pressures stay as they were. */
 export function moveStrokes(strokes: readonly Stroke[], dx: number, dy: number): Stroke[] {
-  return strokes.map((stroke) => ({
-    ...stroke,
-    points: stroke.points.map((value, i) => (i % 3 === 0 ? value + dx : i % 3 === 1 ? value + dy : value)),
-  }))
+  return mapStrokePoints(
+    strokes,
+    (x) => x + dx,
+    (y) => y + dy,
+  )
 }
 
 /**
@@ -78,15 +98,14 @@ export function scaleStrokes(
   strokes: readonly Stroke[],
   [originX, originY]: readonly [number, number],
   factor: number,
-) {
+): Stroke[] {
   const scale = (value: number, origin: number, size: number) =>
     within(Math.round(origin + (value - origin) * factor), 0, size) + 0
-  return strokes.map((stroke) => ({
-    ...stroke,
-    points: stroke.points.map((value, i) =>
-      i % 3 === 0 ? scale(value, originX, PAGE_WIDTH) : i % 3 === 1 ? scale(value, originY, PAGE_HEIGHT) : value,
-    ),
-  }))
+  return mapStrokePoints(
+    strokes,
+    (x) => scale(x, originX, PAGE_WIDTH),
+    (y) => scale(y, originY, PAGE_HEIGHT),
+  )
 }
 
 /**

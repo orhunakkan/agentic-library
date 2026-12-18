@@ -3,7 +3,7 @@ import { Link, useNavigate, useRouter } from '@tanstack/react-router'
 import { Plus, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { NoteListRow } from '~/shared/notes/contract'
-import { type PageColorChoice, resolvePageColor } from '~/shared/notes/palette'
+import { type PageColor, type PageColorChoice, resolvePageColor } from '~/shared/notes/palette'
 import { NOTES_QUERY_MAX, parseNotesSearch } from '~/shared/notes/search'
 import { NoteCard } from './NoteCard'
 import { useSiteDark } from './use-site-dark'
@@ -154,7 +154,35 @@ export function NotesPage({
           </Trans>
         </p>
       )}
-      {searching && notes.length === 0 ? (
+      <NotesListContent
+        notes={notes}
+        searching={searching}
+        pageColor={color}
+        now={now}
+        onDelete={(id) => setDeleted((current) => new Set([...current, id]))}
+      />
+    </main>
+  )
+}
+
+/** Either the empty state (no matches, or no notes yet) or the grid of note cards. */
+function NotesListContent({
+  notes,
+  searching,
+  pageColor,
+  now,
+  onDelete,
+}: {
+  notes: NoteListRow[]
+  searching: boolean
+  pageColor: PageColor
+  now: number
+  onDelete: (id: string) => void
+}) {
+  const { t } = useLingui()
+  if (notes.length === 0) {
+    if (searching) {
+      return (
         <p role="status" className="mt-8 text-[14.5px] text-muted" data-testid="notes-search-none">
           <Trans>
             No notes match.{' '}
@@ -167,26 +195,22 @@ export function NotesPage({
             </Link>
           </Trans>
         </p>
-      ) : notes.length === 0 ? (
-        <p className="mt-10 text-[14.5px] text-muted" data-testid="notes-empty">
-          <Trans>No notes yet. Start one with New note: write or draw on its first page, and it saves itself.</Trans>
-        </p>
-      ) : (
-        <ul
-          aria-label={t`Your notes`}
-          className="mt-10 grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-3 gap-y-5"
-        >
-          {notes.map((note) => (
-            <NoteCard
-              key={note.id}
-              note={note}
-              pageColor={color}
-              now={now}
-              onDeleted={() => setDeleted((current) => new Set([...current, note.id]))}
-            />
-          ))}
-        </ul>
-      )}
-    </main>
+      )
+    }
+    return (
+      <p className="mt-10 text-[14.5px] text-muted" data-testid="notes-empty">
+        <Trans>No notes yet. Start one with New note: write or draw on its first page, and it saves itself.</Trans>
+      </p>
+    )
+  }
+  return (
+    <ul
+      aria-label={t`Your notes`}
+      className="mt-10 grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-3 gap-y-5"
+    >
+      {notes.map((note) => (
+        <NoteCard key={note.id} note={note} pageColor={pageColor} now={now} onDeleted={() => onDelete(note.id)} />
+      ))}
+    </ul>
   )
 }

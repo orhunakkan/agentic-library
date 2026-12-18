@@ -153,39 +153,62 @@ const WORKING: Record<Exclude<Task, 'read'>, MessageDescriptor> = {
   ask: msg`Writing the answer…`,
 }
 
-/**
- * The note's AI button and its dialog, on the note's own page once it is stored. Read the handwriting saves the note
- * first, then reads each inked page without current text, one request at a time, with Stop between them; Summarise, Make
- * flashcards and a question read the pages that need it first. Nothing is sent until the reader presses one of them.
- * Questions and their answers stay while the note is open, through closing the dialog, and are gone after.
- */
-export function NoteAi({
-  noteId,
-  provider,
-  pages,
-  texts,
-  link,
-  whenSaved,
-  onText,
-  onShowPage,
+/** Status line and Stop button while an AI task is running. */
+function TaskProgress({
+  task,
+  progress,
+  onStop,
 }: {
-  noteId: string
-  /** Whose model the reader's Ask choice is, which reads the pages. */
-  provider: AiProvider
-  pages: readonly EditorPage[]
-  texts: ReadonlyMap<string, KnownText>
-  link: NoteLinkView | null
-  /** Saves what is unsaved, answering whether the note is saved, so the server reads what the page shows. */
-  whenSaved: () => Promise<boolean>
-  /** A page's new text, with the strokes the page had when it was sent. */
-  onText: (text: PageText, strokes: readonly Stroke[]) => void
-  /** Brings a page an answer came from into view, once the dialog is closed. */
-  onShowPage: (pageId: string) => void
+  task: Task
+  progress: { done: number; total: number } | null
+  onStop: () => void
 }) {
   const { t } = useLingui()
-  const titleId = useId()
-  const whyId = useId()
-  const [open, setOpen] = useState(false)
+  const statusText = () => {
+    if (progress) {
+      /** The page being read, from 1, and how many are to be read. */
+      const reading = progress.done + 1
+      const { total } = progress
+      return t`Reading page ${reading} of ${total}…`
+    }
+    if (task === 'read') return t`Saving the note…`
+    return t(WORKING[task])
+  }
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-3">
+      <p role="status" className="text-[14px]" data-testid="note-ai-progress">
+        {statusText()}
+      </p>
+      <Button
+        type="button"
+        variant="secondary"
+        className="h-9 px-3 text-[13.5px]"
+        onClick={onStop}
+        data-testid="note-ai-stop"
+      >
+        {t`Stop`}
+      </Button>
+    </div>
+  )
+}
+
+/**
+ * Runs the note's AI tasks one at a time, reading unread pages first and retrying once if the server reports pages
+ * without current text. Keeps questions and answers across dialog closes.
+ */
+function useNoteAiSession({
+  noteId,
+  pages,
+  texts,
+  whenSaved,
+  onText,
+}: {
+  noteId: string
+  pages: readonly EditorPage[]
+  texts: ReadonlyMap<string, KnownText>
+  whenSaved: () => Promise<boolean>
+  onText: (text: PageText, strokes: readonly Stroke[]) => void
+}) {
   const [task, setTask] = useState<Task | null>(null)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [stop, setStop] = useState<NoteAiStop | null>(null)
@@ -200,7 +223,6 @@ export function NoteAi({
   pagesRef.current = pages
   const textsRef = useRef(texts)
   textsRef.current = texts
-  const canMakeCards = link?.place != null
 
   const readPages = async (signal: AbortSignal, unread?: ReadonlySet<string>): Promise<NoteAiStop | null> => {
     const saved = await untilStopped(whenSaved(), signal)
@@ -276,28 +298,84 @@ export function NoteAi({
     setStop(stopped)
   }
 
-  const close = () => {
+  const abort = () => controller.current?.abort()
+
+  const reset = () => {
     controller.current?.abort()
     controller.current = null
     setTask(null)
     setProgress(null)
+  }
+
+  return {
+    task,
+    progress,
+    stop,
+    done,
+    summary,
+    cards,
+    question,
+    setQuestion,
+    answered,
+    start,
+    abort,
+    reset,
+    clearAnswers,
+  }
+}
+
+/**
+ * The note's AI button and its dialog, on the note's own page once it is stored. Read the handwriting saves the note
+ * first, then reads each inked page without current text, one request at a time, with Stop between them; Summarise, Make
+ * flashcards and a question read the pages that need it first. Nothing is sent until the reader presses one of them.
+ * Questions and their answers stay while the note is open, through closing the dialog, and are gone after.
+ */
+export function NoteAi({
+  noteId,
+  provider,
+  pages,
+  texts,
+  link,
+  whenSaved,
+  onText,
+  onShowPage,
+}: {
+  noteId: string
+  /** Whose model the reader's Ask choice is, which reads the pages. */
+  provider: AiProvider
+  pages: readonly EditorPage[]
+  texts: ReadonlyMap<string, KnownText>
+  link: NoteLinkView | null
+  /** Saves what is unsaved, answering whether the note is saved, so the server reads what the page shows. */
+  whenSaved: () => Promise<boolean>
+  /** A page's new text, with the strokes the page had when it was sent. */
+  onText: (text: PageText, strokes: readonly Stroke[]) => void
+  /** Brings a page an answer came from into view, once the dialog is closed. */
+  onShowPage: (pageId: string) => void
+}) {
+  const { t } = useLingui()
+  const titleId = useId()
+  const whyId = useId()
+  const [open, setOpen] = useState(false)
+  const session = useNoteAiSession({ noteId, pages, texts, whenSaved, onText })
+  const canMakeCards = link?.place != null
+  const busy = session.task !== null
+
+  const close = () => {
+    session.reset()
     setOpen(false)
   }
 
   const show = () => {
-    clearAnswers()
+    session.clearAnswers()
     setOpen(true)
   }
 
-  const busy = task !== null
   const showAnswerPage = (pageId: string) => {
     close()
     onShowPage(pageId)
   }
 
-  /** The page being read, from 1, and how many are to be read. */
-  const reading = (progress?.done ?? 0) + 1
-  const total = progress?.total ?? 0
   return (
     <>
       <button
@@ -316,13 +394,13 @@ export function NoteAi({
           {t(SENT_TEXT[provider])}
         </p>
         <div className="mt-4 flex flex-col items-start gap-2">
-          <Button type="button" onClick={() => void start('read')} disabled={busy} data-testid="note-ai-read">
+          <Button type="button" onClick={() => void session.start('read')} disabled={busy} data-testid="note-ai-read">
             {t`Read the handwriting`}
           </Button>
           <Button
             type="button"
             variant="secondary"
-            onClick={() => void start('summary')}
+            onClick={() => void session.start('summary')}
             disabled={busy}
             data-testid="note-ai-summary"
           >
@@ -331,7 +409,7 @@ export function NoteAi({
           <Button
             type="button"
             variant="secondary"
-            onClick={() => void start('cards')}
+            onClick={() => void session.start('cards')}
             disabled={busy || !canMakeCards}
             aria-describedby={canMakeCards ? undefined : whyId}
             data-testid="note-ai-cards"
@@ -345,57 +423,38 @@ export function NoteAi({
           )}
         </div>
         <AskForm
-          question={question}
+          question={session.question}
           busy={busy}
-          answers={answered.length}
-          onQuestion={setQuestion}
-          onAsk={() => void start('ask')}
+          answers={session.answered.length}
+          onQuestion={session.setQuestion}
+          onAsk={() => void session.start('ask')}
         />
-        {busy && (
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            <p role="status" className="text-[14px]" data-testid="note-ai-progress">
-              {progress
-                ? t`Reading page ${reading} of ${total}…`
-                : task === 'read'
-                  ? t`Saving the note…`
-                  : t(WORKING[task])}
-            </p>
-            <Button
-              type="button"
-              variant="secondary"
-              className="h-9 px-3 text-[13.5px]"
-              onClick={() => controller.current?.abort()}
-              data-testid="note-ai-stop"
-            >
-              {t`Stop`}
-            </Button>
-          </div>
-        )}
-        {done && (
+        {session.task && <TaskProgress task={session.task} progress={session.progress} onStop={session.abort} />}
+        {session.done && (
           <p role="status" className="mt-4 text-[14px]" data-testid="note-ai-done">
             <Trans>Every page with handwriting has its text, under the page.</Trans>
           </p>
         )}
-        {stop && (
+        {session.stop && (
           <Notice kind="error" data-testid="note-ai-problem">
-            <NoteAiProblemText stop={stop} provider={provider} />
+            <NoteAiProblemText stop={session.stop} provider={provider} />
           </Notice>
         )}
-        {summary !== null && (
+        {session.summary !== null && (
           <section className="mt-5" aria-label={t`Summary`}>
             <p
               className="max-h-[45vh] overflow-y-auto text-[14.5px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]"
               data-testid="note-ai-summary-text"
             >
-              {summary}
+              {session.summary}
             </p>
             <div className="mt-2">
-              <CopyButton text={summary} testId="note-ai-copy" statusTestId="note-ai-copied" />
+              <CopyButton text={session.summary} testId="note-ai-copy" statusTestId="note-ai-copied" />
             </div>
           </section>
         )}
-        {cards && <NoteCards value={cards} />}
-        <Answers answered={answered} pages={pages} onShowPage={showAnswerPage} />
+        {session.cards && <NoteCards value={session.cards} />}
+        <Answers answered={session.answered} pages={pages} onShowPage={showAnswerPage} />
         <div className="mt-6">
           <Button type="button" variant="secondary" onClick={close} data-testid="note-ai-close">
             {t`Close`}

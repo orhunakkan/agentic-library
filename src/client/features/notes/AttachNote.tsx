@@ -57,12 +57,12 @@ export function AttachNote({
 
   /** The latest search, so an answer to older words is dropped. */
   const latest = useRef(0)
-  const load = useCallback((q: string | null) => {
+  const load = useCallback((query: string | null) => {
     const call = ++latest.current
     const arrived = (next: NotesListState | 'failed') => {
       if (call === latest.current) setLoaded(next)
     }
-    getNotesList({ data: { q } }).then(arrived, () => arrived('failed'))
+    getNotesList({ data: { q: query } }).then(arrived, () => arrived('failed'))
   }, [])
 
   const first = useRef(true)
@@ -84,6 +84,8 @@ export function AttachNote({
     if (result.ok) onAttached()
     else setRefusal({ holder: result.problem === 'linked' ? result.noteId : null })
   }
+
+  const holder = refusal?.holder ?? null
 
   return (
     <div className="flex h-full min-h-0 flex-col font-sans text-r-ink" data-testid="notes-panel">
@@ -107,15 +109,15 @@ export function AttachNote({
         </search>
         {refusal && (
           <p role="alert" className="mt-4 px-2 text-[14px]" data-testid="attach-note-refused">
-            {refusal.holder === null ? (
+            {holder === null ? (
               ATTACH_FAILED
             ) : (
               <Trans>
                 This highlight has a note already.{' '}
                 <Link
                   to="/account/notes/$id"
-                  params={{ id: refusal.holder }}
-                  onClick={(event) => refusal.holder && onOpenNote(refusal.holder, event)}
+                  params={{ id: holder }}
+                  onClick={(event) => onOpenNote(holder, event)}
                   className="font-medium text-r-accent underline underline-offset-2"
                 >
                   Open that note
@@ -125,31 +127,49 @@ export function AttachNote({
           </p>
         )}
         <div className="mt-4">
-          {loaded === 'loading' ? (
-            <p className="px-2 text-[14px] text-r-muted">
-              <Trans>Loading your notes…</Trans>
-            </p>
-          ) : loaded === 'failed' ? (
-            <div className="px-2 text-[14px] text-r-muted" data-testid="attach-note-failed">
-              <p>
-                <Trans>Your notes couldn’t be loaded.</Trans>
-              </p>
-              <button
-                type="button"
-                onClick={() => load(words)}
-                className="mt-2 inline-flex min-h-11 items-center font-medium text-r-accent underline-offset-2 hover:underline"
-                data-testid="attach-note-retry"
-              >
-                {t`Try again`}
-              </button>
-            </div>
-          ) : (
-            <NoteChoices list={loaded} onChoose={(id) => void attach(id)} />
-          )}
+          <AttachNoteResults loaded={loaded} onRetry={() => load(words)} onChoose={(id) => void attach(id)} />
         </div>
       </div>
     </div>
   )
+}
+
+/** Loading indicator, retry prompt, or selectable list of the reader's notes. */
+function AttachNoteResults({
+  loaded,
+  onRetry,
+  onChoose,
+}: {
+  loaded: NotesListState | 'loading' | 'failed'
+  onRetry: () => void
+  onChoose: (id: string) => void
+}) {
+  const { t } = useLingui()
+  if (loaded === 'loading') {
+    return (
+      <p className="px-2 text-[14px] text-r-muted">
+        <Trans>Loading your notes…</Trans>
+      </p>
+    )
+  }
+  if (loaded === 'failed') {
+    return (
+      <div className="px-2 text-[14px] text-r-muted" data-testid="attach-note-failed">
+        <p>
+          <Trans>Your notes couldn’t be loaded.</Trans>
+        </p>
+        <button
+          type="button"
+          onClick={onRetry}
+          className="mt-2 inline-flex min-h-11 items-center font-medium text-r-accent underline-offset-2 hover:underline"
+          data-testid="attach-note-retry"
+        >
+          {t`Try again`}
+        </button>
+      </div>
+    )
+  }
+  return <NoteChoices list={loaded} onChoose={onChoose} />
 }
 
 /** The notes found, each a button that attaches it, or that there are none. */

@@ -1,7 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { PenLine, Plus } from 'lucide-react'
-import { type MouseEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { type MouseEvent, type ReactNode, type Ref, useEffect, useId, useRef, useState } from 'react'
 import { AppLink, isPlainClick } from '~/client/components/AppLink'
 import { SWATCH } from '~/client/features/highlights/HighlightPopover'
 import { cn } from '~/client/lib/cn'
@@ -197,8 +197,6 @@ export function NotesPanel({
   /** Whether a note opens in the panel; false on a phone, where each opens on its own page. */
   notesOpenHere?: boolean
 }) {
-  const { t, i18n } = useLingui()
-  const pageColor = resolvePageColor('auto', useSiteDark())
   /** What the panel shows now, for a new note stored only after the reader has left it. */
   const shown = useRef(view)
   shown.current = view
@@ -255,6 +253,48 @@ export function NotesPanel({
       />
     )
   }
+  return (
+    <NotesPanelList
+      notes={notes}
+      newNote={newNote}
+      heading={heading}
+      onClose={onClose}
+      onNavigate={onNavigate}
+      highlightColor={highlightColor}
+      inText={inText}
+      onOpenHere={openHere}
+      onAttach={onView ? (link) => onView({ kind: 'attach', link }) : undefined}
+      attachButtonRef={attachButton}
+    />
+  )
+}
+
+/** The panel's list view: notes on this page, elsewhere in the book, and those whose page is gone. */
+function NotesPanelList({
+  notes,
+  newNote,
+  heading,
+  onClose,
+  onNavigate,
+  highlightColor,
+  inText,
+  onOpenHere,
+  onAttach,
+  attachButtonRef,
+}: {
+  notes: PanelNotes
+  newNote: NewNoteSearch
+  heading: ReactNode
+  onClose: () => void
+  onNavigate?: () => void
+  highlightColor?: (highlightId: string) => HighlightColor | undefined
+  inText?: NotesInText
+  onOpenHere: (next: NoteToOpen) => (event: MouseEvent) => void
+  onAttach?: (link: NoteLinkRequest) => void
+  attachButtonRef: Ref<HTMLButtonElement>
+}) {
+  const { t, i18n } = useLingui()
+  const pageColor = resolvePageColor('auto', useSiteDark())
   const newLink = linkOfSearch(newNote)
   const { here, elsewhere, missing } = notes.split
   const nameOf = (link: NoteLinkView) => noteName(link, intlLocale(i18n.locale))
@@ -316,7 +356,7 @@ export function NotesPanel({
                     to="/account/notes/$id"
                     params={{ id: link.noteId }}
                     className={ROW}
-                    onClick={openHere({ kind: 'note', id: link.noteId })}
+                    onClick={onOpenHere({ kind: 'note', id: link.noteId })}
                     data-testid="notes-panel-note"
                   >
                     <NoteThumbnail
@@ -337,7 +377,7 @@ export function NotesPanel({
             <Link
               to="/account/notes/new"
               search={newNote}
-              onClick={newLink ? openHere({ kind: 'new', link: newLink }) : onNavigate}
+              onClick={newLink ? onOpenHere({ kind: 'new', link: newLink }) : onNavigate}
               className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-r-line px-4 text-[14px] font-medium transition hover:border-r-accent/50"
               data-testid="reader-new-note"
             >
@@ -357,9 +397,9 @@ export function NotesPanel({
                 </button>
               </div>
             )}
-            {onView && newLink && (
+            {onAttach && newLink && (
               <div className="mt-2">
-                <AttachButton ref={attachButton} onClick={() => onView({ kind: 'attach', link: newLink })} />
+                <AttachButton ref={attachButtonRef} onClick={() => onAttach(newLink)} />
               </div>
             )}
             {elsewhere.length > 0 && (
@@ -389,7 +429,7 @@ export function NotesPanel({
                     <Link
                       to="/account/notes/$id"
                       params={{ id: link.noteId }}
-                      onClick={openHere({ kind: 'note', id: link.noteId })}
+                      onClick={onOpenHere({ kind: 'note', id: link.noteId })}
                       className={ROW}
                       data-testid="notes-panel-missing"
                     >
