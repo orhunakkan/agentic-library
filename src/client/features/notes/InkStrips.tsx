@@ -189,7 +189,7 @@ export function InkStrips({
     returned()
   }, [returnTo, hosts, keyOf, returned])
 
-  return strips.map(({ key, path, link, open: opened }) => {
+  return strips.map(({ key, path, start, link, open: opened }) => {
     const host = hostOf(key)
     const ink = link?.strip && (
       <StripInk
@@ -226,9 +226,7 @@ export function InkStrips({
             ink={ink}
             onOpenNote={onOpenNote}
             onWrite={
-              canWrite && openBeside !== link.noteId
-                ? () => writer.write(link.noteId, { path, start: link.strip?.start ?? 0 })
-                : undefined
+              canWrite && openBeside !== link.noteId ? () => writer.write(link.noteId, { path, start }) : undefined
             }
           />
         )

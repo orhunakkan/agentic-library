@@ -166,9 +166,9 @@ const points = (value: number): string => String(Math.round(value * 1000) / 1000
 
 const hexByte = (byte: number) => byte.toString(16).padStart(2, '0').toUpperCase()
 
-/** A character in UTF-16BE, in hex: one past U+FFFF takes a surrogate pair. */
-const utf16 = (char: string): string =>
-  Array.from({ length: char.length }, (_, i) => char.charCodeAt(i).toString(16).padStart(4, '0').toUpperCase()).join('')
+/** Text in UTF-16BE, in hex: a character past U+FFFF takes a surrogate pair. */
+export const utf16 = (text: string): string =>
+  Array.from({ length: text.length }, (_, i) => text.charCodeAt(i).toString(16).padStart(4, '0').toUpperCase()).join('')
 
 /** The place of each character among the note's fonts, one after another. */
 type Codes = ReadonlyMap<string, number>

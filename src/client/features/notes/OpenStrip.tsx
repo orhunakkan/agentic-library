@@ -129,10 +129,15 @@ export function useOpenStrip({
     return attached.ok
   }
 
-  const write = (noteId: string | null, { path, start }: TextPlace) => {
+  /** What attaches a note below the block at a place on a page on screen, or nothing when there isn't one. */
+  const linkAt = ({ path, start }: TextPlace) => {
     const root = roots.get(path)
     const view = viewFor(path)
-    const to = root && view && paragraphLink(view, root, start)
+    return root && view && paragraphLink(view, root, start)
+  }
+
+  const write = (noteId: string | null, { path, start }: TextPlace) => {
+    const to = linkAt({ path, start })
     if (!to) return
     const key = (noteId && keys.get(noteId)) ?? noteId ?? newSessionId()
     once(() => close({ key, noteId, path, start, link: to, opening: to.from.opening }))
@@ -151,9 +156,7 @@ export function useOpenStrip({
   const move = (by: -1 | 1) =>
     once(async () => {
       const to = blockBeside(by)
-      const root = to && roots.get(to.path)
-      const view = to && viewFor(to.path)
-      const request = root && view && paragraphLink(view, root, to.start)
+      const request = to && linkAt(to)
       const noteId = openedRef.current?.noteId
       if (!request || !noteId || !(await relink(noteId, request))) return
       const current = openedRef.current

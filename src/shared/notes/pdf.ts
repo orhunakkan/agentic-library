@@ -2,7 +2,7 @@ import type { NotePage, Stroke } from './format.ts'
 import { inDrawOrder, outlineCurves, outlineOf } from './outline.ts'
 import { PAGE_HEIGHT, PAGE_WIDTH } from './page.ts'
 import { HIGHLIGHTER_OPACITY, inkShade, type PageColor, pageShades } from './palette.ts'
-import { EMPTY_GLYPH, fontObject, textLayer, toUnicodeMap } from './pdf-text.ts'
+import { EMPTY_GLYPH, fontObject, textLayer, toUnicodeMap, utf16 } from './pdf-text.ts'
 import { DOT_SIZE, type Ruling, ruling, templateOf } from './templates.ts'
 
 /** A4 in PDF points (1/72 inch): 210 × 297 mm. */
@@ -107,11 +107,7 @@ async function streamObject(text: string): Promise<(string | Uint8Array)[]> {
 }
 
 /** Text as a PDF string in UTF-16BE with a byte-order mark, written in hex, so any character goes in with no escaping. */
-function textString(value: string): string {
-  let hex = 'FEFF'
-  for (let i = 0; i < value.length; i++) hex += value.charCodeAt(i).toString(16).padStart(4, '0').toUpperCase()
-  return `<${hex}>`
-}
+const textString = (value: string): string => `<FEFF${utf16(value)}>`
 
 /** A moment as a PDF date, in UTC: `D:YYYYMMDDHHmmSSZ`. */
 const pdfDate = (date: Date): string => `D:${date.toISOString().replace(/[-:T]/g, '').slice(0, 14)}Z`
