@@ -52,12 +52,12 @@ const TAGS = [slugify(SITE_NAME), 'highlights']
 /** How a book's highlights are cited: its style and source, or null for no citation line. */
 export type Citing = { style: CitationStyle; source: CitationSource } | null
 
-function highlightBlock(h: HighlightView, origin: string, citing: Citing): string {
-  const parts = [quote(h.text)]
-  if (h.note) parts.push(h.note)
-  if (h.tags.length) parts.push(h.tags.map((tag) => `#${tag}`).join(' '))
-  if (h.place) parts.push(`[${h.place.label}](${origin}${h.place.href})`)
-  if (citing) parts.push(`Cite: ${citation(citing.style, citing.source, h.place).markdown}`)
+function highlightBlock(highlight: HighlightView, origin: string, citing: Citing): string {
+  const parts = [quote(highlight.text)]
+  if (highlight.note) parts.push(highlight.note)
+  if (highlight.tags.length) parts.push(highlight.tags.map((tag) => `#${tag}`).join(' '))
+  if (highlight.place) parts.push(`[${highlight.place.label}](${origin}${highlight.place.href})`)
+  if (citing) parts.push(`Cite: ${citation(citing.style, citing.source, highlight.place).markdown}`)
   return parts.join('\n\n')
 }
 
@@ -82,8 +82,8 @@ function bookBody(highlights: readonly HighlightView[], origin: string, level: n
   let written = 0
   for (const section of sections) {
     out.push(section.heading)
-    for (const h of section.items) {
-      out.push(highlightBlock(h, origin, citing))
+    for (const highlight of section.items) {
+      out.push(highlightBlock(highlight, origin, citing))
       if (++written < total) out.push('---')
     }
   }

@@ -74,10 +74,10 @@ export function score(study: ThreadStudy): { right: number; answered: number; to
 }
 
 /** What the quiz says once a question is finished: right, or else the answer, but for a short question's, which is long. */
-export function verdict(q: ThreadQuestion): MessageDescriptor {
-  if (isRight(q)) return msg`Right.`
-  if (q.kind === 'short') return msg`Not quite.`
-  const answer = q.kind ? rightAnswerOf(q) : letter(q.answer)
+export function verdict(question: ThreadQuestion): MessageDescriptor {
+  if (isRight(question)) return msg`Right.`
+  if (question.kind === 'short') return msg`Not quite.`
+  const answer = question.kind ? rightAnswerOf(question) : letter(question.answer)
   return msg`Not quite. The answer is ${answer}.`
 }
 
@@ -98,11 +98,11 @@ function cut(text: string, max: number): string {
 /** An answer as a sentence, with one full stop whatever it ended with. */
 const sentence = (answer: string) => `${answer.replace(/[.!?]+$/, '')}.`
 
-export function cardFromQuestion(q: QuizQuestion): Pick<CardDraft, 'front' | 'back' | 'source'> {
+export function cardFromQuestion(question: QuizQuestion): Pick<CardDraft, 'front' | 'back' | 'source'> {
   return {
-    front: q.question,
-    back: cut(`${sentence(rightAnswerOf(q))} ${withoutMarkers(q.why)}`, BACK_MAX),
-    source: q.source,
+    front: question.question,
+    back: cut(`${sentence(rightAnswerOf(question))} ${withoutMarkers(question.why)}`, BACK_MAX),
+    source: question.source,
   }
 }
 
@@ -112,10 +112,10 @@ export function cardFromQuestion(q: QuizQuestion): Pick<CardDraft, 'front' | 'ba
  */
 export function studyText(study: ThreadStudy): string {
   if (study.kind === 'quiz') {
-    const items = study.questions.map((q, i) => {
-      const choices = q.kind ? '' : `${q.choices.map((c, j) => `${letter(j)}) ${c}`).join('\n')}\n`
-      const answer = sentence(q.kind ? rightAnswerOf(q) : letter(q.answer))
-      return `${i + 1}. ${q.question}\n${choices}Right answer: ${answer} Why: ${withoutMarkers(q.why)}`
+    const items = study.questions.map((question, i) => {
+      const choices = question.kind ? '' : `${question.choices.map((c, j) => `${letter(j)}) ${c}`).join('\n')}\n`
+      const answer = sentence(question.kind ? rightAnswerOf(question) : letter(question.answer))
+      return `${i + 1}. ${question.question}\n${choices}Right answer: ${answer} Why: ${withoutMarkers(question.why)}`
     })
     return `Quiz on ${where(study.span)}:\n\n${items.join('\n\n')}`
   }

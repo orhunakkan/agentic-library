@@ -29,16 +29,16 @@ const STATUS_MESSAGES: Record<NonNullable<JournalSearch['status']>, MessageDescr
 
 /** Why a form wasn't saved, with the journal's limits written for `locale`. */
 function errorMessage(error: NonNullable<JournalSearch['error']>, locale: string): MessageDescriptor {
-  const n = (value: number) => formatNumber(locale, value)
+  const count = (value: number) => formatNumber(locale, value)
   switch (error) {
     case 'invalid': {
-      const noteMax = n(BOOK_NOTE_MAX)
-      const entryMax = n(ENTRY_MAX)
+      const noteMax = count(BOOK_NOTE_MAX)
+      const entryMax = count(ENTRY_MAX)
       return msg`That wasn’t saved. A book note can be up to ${noteMax} characters, and an entry needs some text, up to ${entryMax}, and a day no later than tomorrow.`
     }
     case 'quota': {
-      const perBook = n(MAX_ENTRIES_PER_BOOK)
-      const perReader = n(MAX_ENTRIES_PER_USER)
+      const perBook = count(MAX_ENTRIES_PER_BOOK)
+      const perReader = count(MAX_ENTRIES_PER_USER)
       return msg`Your journal can’t hold more entries: a book takes ${perBook} and your journal ${perReader}. Delete some to add more.`
     }
     case 'missing':

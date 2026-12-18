@@ -112,10 +112,10 @@ export const newNoteInput = (data: unknown): { book: string | null } => ({
 
 /**
  * The list's loader: the reader's notes, newest-updated first, and their page colour, or a redirect to sign in. With
- * `q`, only the notes whose title or text read from their handwriting holds every word, folded as the library search
+ * `query`, only the notes whose title or text read from their handwriting holds every word, folded as the library search
  * folds them; the texts are read only then. `total` counts every note either way.
  */
-export async function loadNotesList(request: Request, q: string | null = null): Promise<NotesListState> {
+export async function loadNotesList(request: Request, query: string | null = null): Promise<NotesListState> {
   const session = await sessionForRequest(request)
   if (!session) throw redirect({ href: loginHref('/account/notes') })
   const db = getDb()
@@ -123,12 +123,12 @@ export async function loadNotesList(request: Request, q: string | null = null): 
     listNotes(db, session.userId),
     getNotesPageColor(db, session.userId),
     linkedBooks(db, session.userId),
-    q === null ? null : noteTexts(db, session.userId),
+    query === null ? null : noteTexts(db, session.userId),
   ])
   const notes =
-    q === null || texts === null
+    query === null || texts === null
       ? all
-      : all.filter((note) => matchesQuery(q, [note.title ?? '', ...(texts.get(note.id) ?? [])]))
+      : all.filter((note) => matchesQuery(query, [note.title ?? '', ...(texts.get(note.id) ?? [])]))
   const labels = await labelsFor(db, session.userId, [...books.values()])
   const bookOf = (noteId: string) => {
     const ref = books.get(noteId)
@@ -139,7 +139,7 @@ export async function loadNotesList(request: Request, q: string | null = null): 
   return {
     kind: 'list',
     pageColor,
-    q,
+    q: query,
     total: all.length,
     notes: notes.map((note) => ({
       id: note.id,

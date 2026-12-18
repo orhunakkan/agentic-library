@@ -87,12 +87,12 @@ export async function bookTotals(db: Db, userId: number, fromDay: Day): Promise<
     from reading_time
     where user_id = ${userId} and day >= ${fromDay}::date and (book_slug is not null or user_book_id is not null)
     group by book_slug, user_book_id, kind`
-  return rows.map((r) => ({
-    ref: bookOf(r),
-    kind: r.kind,
-    seconds: Number(r.seconds),
-    sessions: Number(r.sessions),
-    lastDay: r.last_day,
+  return rows.map((row) => ({
+    ref: bookOf(row),
+    kind: row.kind,
+    seconds: Number(row.seconds),
+    sessions: Number(row.sessions),
+    lastDay: row.last_day,
   }))
 }
 
@@ -124,14 +124,14 @@ export async function recentSessions(db: Db, userId: number, limit: number): Pro
     select id, book_slug, user_book_id, kind, started_at, seconds, words, word_seconds from reading_time
     where user_id = ${userId} and started_at is not null
     order by started_at desc, id limit ${limit}`
-  return rows.map((r) => ({
-    id: r.id,
-    ref: r.book_slug === null && r.user_book_id === null ? null : bookOf(r),
-    kind: r.kind,
-    startedAt: r.started_at,
-    seconds: r.seconds,
-    words: r.words,
-    wordSeconds: r.word_seconds,
+  return rows.map((row) => ({
+    id: row.id,
+    ref: row.book_slug === null && row.user_book_id === null ? null : bookOf(row),
+    kind: row.kind,
+    startedAt: row.started_at,
+    seconds: row.seconds,
+    words: row.words,
+    wordSeconds: row.word_seconds,
   }))
 }
 

@@ -47,11 +47,11 @@ const rulesOf = (stored: unknown): SmartRules | null => (stored === null ? null 
 
 function withBooks(shelves: readonly RawShelf[], rows: readonly RawBook[]): ShelfRow[] {
   const books = Map.groupBy(rows, (row) => row.shelf_id)
-  return shelves.map((s) => ({
-    id: s.id,
-    name: s.name,
-    books: books.get(s.id)?.map(bookOf) ?? [],
-    rules: rulesOf(s.rules),
+  return shelves.map((shelf) => ({
+    id: shelf.id,
+    name: shelf.name,
+    books: books.get(shelf.id)?.map(bookOf) ?? [],
+    rules: rulesOf(shelf.rules),
   }))
 }
 
