@@ -128,6 +128,7 @@ How to read the columns:
 | Table | What it holds | Personal | Kept | Deleting the account | In the download |
 | --- | --- | --- | --- | --- | --- |
 | `task_runs` | Each scheduled task's last start, success and failure, with the last error, redacted | No | One row per task, replaced at each run | Not linked to accounts | No |
+| `request_hours` | How many requests the app answered each hour, how many failed and how many were slow: counts only, no path, account or address | No | 31 days, then the hourly sweep deletes them | Not linked to accounts | No |
 | `outbound_turns` | When the next request to Open Library, Google Books, LibriVox or Project Gutenberg may start, one row a site, so every process keeps to their rate together | No | One row per site, replaced at each request | Not linked to accounts | No |
 | `schema_migrations` | Which migrations ran, with their checksums. Made by `scripts/db/migrate.ts`, not by a migration | No | For good | Not linked to accounts | No |
 

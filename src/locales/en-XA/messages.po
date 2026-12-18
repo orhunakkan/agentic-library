@@ -3620,6 +3620,10 @@ msgstr ""
 msgid "Count it as wrong"
 msgstr ""
 
+#: src/routes/account/system.tsx
+msgid "Counted since <0/>."
+msgstr ""
+
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Cover"
 msgstr ""
@@ -4807,6 +4811,7 @@ msgid "Exports the page as you see it, with its template, on your page colour. I
 msgstr ""
 
 #: src/client/features/webhooks/webhook-text.ts
+#: src/routes/account/system.tsx
 msgid "Failed"
 msgstr ""
 
@@ -6332,6 +6337,14 @@ msgstr ""
 msgid "Language saved."
 msgstr ""
 
+#: src/routes/account/system.tsx
+msgid "Last 24 hours"
+msgstr ""
+
+#: src/routes/account/system.tsx
+msgid "Last 30 days"
+msgstr ""
+
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "Last 7 days"
 msgstr ""
@@ -7654,6 +7667,10 @@ msgstr ""
 
 #: src/client/features/library/bulk-notice.ts
 msgid "Nothing changed. Tick from 1 to {MAX_BULK_BOOKS} books, then choose what to do with them."
+msgstr ""
+
+#: src/routes/account/system.tsx
+msgid "Nothing counted yet. Totals are saved every minute."
 msgstr ""
 
 #: src/client/features/webhooks/WebhooksPage.tsx
@@ -9287,6 +9304,10 @@ msgstr ""
 
 #: src/client/features/github-repos/RepoPanel.tsx
 msgid "Repository panel"
+msgstr ""
+
+#: src/routes/account/system.tsx
+msgid "Requests"
 msgstr ""
 
 #: src/routes/privacy.tsx
@@ -12437,6 +12458,10 @@ msgstr ""
 
 #: src/client/features/account/access-token-text.ts
 msgid "Too many wrong passwords. Try again in 15 minutes."
+msgstr ""
+
+#: src/routes/account/system.tsx
+msgid "Took over a second"
 msgstr ""
 
 #: src/client/features/reading-stats/StatsPage.tsx

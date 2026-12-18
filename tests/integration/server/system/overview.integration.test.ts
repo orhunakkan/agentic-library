@@ -127,12 +127,13 @@ describe('serverOverview', () => {
     ['readers', 'from users'],
     ['library', 'from user_books'],
     ['storage', 'pg_database_size'],
+    ['requests', 'from request_hours'],
   ] as const)('answers %s as null, logged, when its count fails, and shows the rest', async (group, marker) => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
       const overview = await serverOverview(failingOn(marker))
       expect(overview[group]).toBeNull()
-      for (const other of ['readers', 'library', 'storage'] as const)
+      for (const other of ['readers', 'library', 'storage', 'requests'] as const)
         if (other !== group) expect(overview[other]).not.toBeNull()
       expect(logged.mock.calls.map((call) => String(call[0])).join('\n')).toContain(`no ${marker} today`)
     } finally {

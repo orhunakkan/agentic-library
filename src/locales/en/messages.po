@@ -3620,6 +3620,10 @@ msgstr "Count it as right"
 msgid "Count it as wrong"
 msgstr "Count it as wrong"
 
+#: src/routes/account/system.tsx
+msgid "Counted since <0/>."
+msgstr "Counted since <0/>."
+
 #: src/client/features/book-details/PrivateBookPage.tsx
 msgid "Cover"
 msgstr "Cover"
@@ -4807,6 +4811,7 @@ msgid "Exports the page as you see it, with its template, on your page colour. I
 msgstr "Exports the page as you see it, with its template, on your page colour. It’s made on this device; nothing is sent to Folio."
 
 #: src/client/features/webhooks/webhook-text.ts
+#: src/routes/account/system.tsx
 msgid "Failed"
 msgstr "Failed"
 
@@ -6332,6 +6337,14 @@ msgstr "Language"
 msgid "Language saved."
 msgstr "Language saved."
 
+#: src/routes/account/system.tsx
+msgid "Last 24 hours"
+msgstr "Last 24 hours"
+
+#: src/routes/account/system.tsx
+msgid "Last 30 days"
+msgstr "Last 30 days"
+
 #: src/client/features/reading-stats/stats-copy.ts
 msgid "Last 7 days"
 msgstr "Last 7 days"
@@ -7655,6 +7668,10 @@ msgstr "Nothing archived yet. Archive an article when you’re done with it."
 #: src/client/features/library/bulk-notice.ts
 msgid "Nothing changed. Tick from 1 to {MAX_BULK_BOOKS} books, then choose what to do with them."
 msgstr "Nothing changed. Tick from 1 to {MAX_BULK_BOOKS} books, then choose what to do with them."
+
+#: src/routes/account/system.tsx
+msgid "Nothing counted yet. Totals are saved every minute."
+msgstr "Nothing counted yet. Totals are saved every minute."
 
 #: src/client/features/webhooks/WebhooksPage.tsx
 msgid "Nothing delivered yet"
@@ -9288,6 +9305,10 @@ msgstr "Repository address"
 #: src/client/features/github-repos/RepoPanel.tsx
 msgid "Repository panel"
 msgstr "Repository panel"
+
+#: src/routes/account/system.tsx
+msgid "Requests"
+msgstr "Requests"
 
 #: src/routes/privacy.tsx
 msgid "Resend sends Folio’s mail, so it receives your address and the message."
@@ -12438,6 +12459,10 @@ msgstr "Too many wrong passwords or codes. Try again in 15 minutes."
 #: src/client/features/account/access-token-text.ts
 msgid "Too many wrong passwords. Try again in 15 minutes."
 msgstr "Too many wrong passwords. Try again in 15 minutes."
+
+#: src/routes/account/system.tsx
+msgid "Took over a second"
+msgstr "Took over a second"
 
 #: src/client/features/reading-stats/StatsPage.tsx
 msgid "Totals"

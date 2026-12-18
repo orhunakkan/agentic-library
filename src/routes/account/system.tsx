@@ -1,8 +1,8 @@
 import { msg } from '@lingui/core/macro'
-import { useLingui } from '@lingui/react/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
-import { AccountPage, DateTime, mutedText, Section } from '~/client/features/account/ui'
+import { AccountPage, DateTime, LocalDate, mutedText, Section } from '~/client/features/account/ui'
 import { everyText, healthText, runsText, TASK_TEXT } from '~/client/features/admin/task-text'
 import { byteSize } from '~/client/lib/byte-size'
 import { cn } from '~/client/lib/cn'
@@ -10,7 +10,14 @@ import { getSystemPage } from '~/server/account-functions'
 import { pageI18n } from '~/shared/i18n/catalogs'
 import { formatNumber } from '~/shared/i18n/intl-format'
 import { SITE_NAME } from '~/shared/lib/site'
-import type { LibraryTotals, ReaderTotals, ServerOverview, StorageTotals } from '~/shared/system/overview'
+import type {
+  LibraryTotals,
+  ReaderTotals,
+  RequestTotals,
+  ServerOverview,
+  ServerRequests,
+  StorageTotals,
+} from '~/shared/system/overview'
 import type { TaskHealth, TaskStatusView } from '~/shared/system/tasks'
 
 export const Route = createFileRoute('/account/system')({
@@ -179,10 +186,60 @@ function StorageRows({ storage }: { storage: StorageTotals }) {
   )
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000
+
+function RequestsTable({ requests }: { requests: ServerRequests }) {
+  const { t, i18n } = useLingui()
+  const { since } = requests
+  if (since === null) return <p className={mutedText}>{t`Nothing counted yet. Totals are saved every minute.`}</p>
+  const count = (n: number) => formatNumber(i18n.locale, n)
+  const kinds: [string, keyof RequestTotals][] = [
+    [t`Requests`, 'requests'],
+    [t`Failed`, 'errors'],
+    [t`Took over a second`, 'slow'],
+  ]
+  const cell = 'py-1.5 pl-8 text-right font-normal'
+  return (
+    <>
+      <table aria-labelledby="system-requests-title" className="text-[15px]">
+        <thead>
+          <tr>
+            <td />
+            <th scope="col" className={cn(cell, 'text-muted')}>
+              {t`Last 24 hours`}
+            </th>
+            <th scope="col" className={cn(cell, 'text-muted')}>
+              {t`Last 30 days`}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {kinds.map(([label, kind]) => (
+            <tr key={kind}>
+              <th scope="row" className="py-1.5 text-left font-normal text-muted">
+                {label}
+              </th>
+              <td className={cn(cell, 'text-ink tabular-nums')}>{count(requests.day[kind])}</td>
+              <td className={cn(cell, 'text-ink tabular-nums')}>{count(requests.month[kind])}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {Date.parse(since) > Date.now() - 30 * DAY_MS && (
+        <p data-testid="system-requests-since" className={cn(mutedText, 'mt-4')}>
+          <Trans>
+            Counted since <LocalDate iso={since} />.
+          </Trans>
+        </p>
+      )}
+    </>
+  )
+}
+
 /** The site's totals, above the tasks: each group, or a line saying it couldn't be counted. */
 function Overview({ overview }: { overview: ServerOverview }) {
   const { t } = useLingui()
-  const { readers, library, storage } = overview
+  const { readers, library, storage, requests } = overview
   return (
     <>
       <Section id="system-readers" data-testid="system-readers" title={t`Readers`}>
@@ -193,6 +250,9 @@ function Overview({ overview }: { overview: ServerOverview }) {
       </Section>
       <Section id="system-storage" data-testid="system-storage" title={t`Storage`}>
         {storage ? <StorageRows storage={storage} /> : <Uncounted />}
+      </Section>
+      <Section id="system-requests" data-testid="system-requests" title={t`Requests`}>
+        {requests ? <RequestsTable requests={requests} /> : <Uncounted />}
       </Section>
     </>
   )

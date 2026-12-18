@@ -2,7 +2,7 @@ import '~/client/styles/app.css'
 import { describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { Route } from '~/routes/account/system'
-import type { ServerOverview, StorageTotals } from '~/shared/system/overview'
+import type { ServerOverview, ServerRequests, StorageTotals } from '~/shared/system/overview'
 import type { TaskStatusView } from '~/shared/system/tasks'
 import { expectNoAxeViolations } from '../../../support/client/axe'
 import { pageTitle, untranslatedWords, visibleText } from '../../../support/client/i18n'
@@ -24,6 +24,12 @@ const STORAGE: StorageTotals = {
   parts: { text: 900 * MB, search: 300 * MB, pictures: 500 * MB, notes: 100 * MB, activity: 50 * MB, other: 198 * MB },
   audio: { bytes: 12 * GB, free: 80 * GB },
 }
+/** Requests counted for longer than 30 days. */
+const REQUESTS: ServerRequests = {
+  day: { requests: 48210, errors: 3, slow: 12 },
+  month: { requests: 1302400, errors: 41, slow: 380 },
+  since: '2026-09-01T00:00:00.000Z',
+}
 /** A site with every total counted, audiobooks on. */
 const OVERVIEW: ServerOverview = {
   readers: {
@@ -37,9 +43,15 @@ const OVERVIEW: ServerOverview = {
   },
   library: { books: 5321, audiobooks: 14, articles: 230, notes: 77 },
   storage: STORAGE,
+  requests: REQUESTS,
 }
-const UNCOUNTED: ServerOverview = { readers: null, library: null, storage: null }
-const NO_AUDIOBOOKS: ServerOverview = { ...OVERVIEW, storage: { ...STORAGE, audio: null } }
+const UNCOUNTED: ServerOverview = { readers: null, library: null, storage: null, requests: null }
+/** Audiobooks off, and no request written yet. */
+const NO_AUDIOBOOKS: ServerOverview = {
+  ...OVERVIEW,
+  storage: { ...STORAGE, audio: null },
+  requests: { ...REQUESTS, since: null },
+}
 
 const SWEEPS: TaskStatusView = {
   name: 'sweeps',
@@ -113,7 +125,7 @@ describe('the System page’s totals', () => {
       .getByRole('heading', { level: 2 })
       .elements()
       .map((heading) => heading.textContent)
-    expect(headings).toEqual(['Readers', 'Library', 'Storage', 'Scheduled tasks'])
+    expect(headings).toEqual(['Readers', 'Library', 'Storage', 'Requests', 'Scheduled tasks'])
     await expect.element(page.getByRole('heading', { level: 3, name: 'Feeds' })).toBeVisible()
     await expectNoAxeViolations()
   })
@@ -145,6 +157,49 @@ describe('the System page’s totals', () => {
     expect(rows('system-readers')).toHaveLength(7)
     await expect.element(task('Feeds')).toBeVisible()
     await expectNoAxeViolations()
+  })
+})
+
+/** The requests table's cells, a row each, its header first. */
+const requestCells = () =>
+  [...document.querySelectorAll('[data-testid="system-requests"] tr')].map((row) =>
+    [...row.querySelectorAll('th, td')].map((cell) => cell.textContent),
+  )
+
+describe('the System page’s request totals', () => {
+  it('shows the requests of the last day and month in a table', async () => {
+    await openSystem([FEEDS])
+    await expect.element(page.getByRole('table', { name: 'Requests' })).toBeVisible()
+    expect(requestCells()).toEqual([
+      ['', 'Last 24 hours', 'Last 30 days'],
+      ['Requests', '48,210', '1,302,400'],
+      ['Failed', '3', '41'],
+      ['Took over a second', '12', '380'],
+    ])
+    await expect.element(page.getByTestId('system-requests-since')).not.toBeInTheDocument()
+    await expectNoAxeViolations()
+  })
+
+  it('says since when it has counted, when that is under 30 days', async () => {
+    const since = new Date(Date.now() - 3 * 24 * HOUR).toISOString()
+    await openSystem([FEEDS], AUDITOR, { ...OVERVIEW, requests: { ...REQUESTS, since } })
+    await expect.element(page.getByTestId('system-requests-since')).toMatchTextContent(/^Counted since .+\.$/)
+    await expect.element(page.getByTestId('system-requests-since').getByRole('time')).toHaveAttribute('datetime', since)
+  })
+
+  it('says nothing has been counted yet before the first write', async () => {
+    await openSystem([FEEDS], AUDITOR, { ...OVERVIEW, requests: { ...REQUESTS, since: null } })
+    await expect
+      .element(page.getByTestId('system-requests'))
+      .toHaveTextContent('RequestsNothing counted yet. Totals are saved every minute.')
+    expect(requestCells()).toEqual([])
+  })
+
+  it('says the requests couldn’t be counted', async () => {
+    await openSystem([FEEDS], AUDITOR, { ...OVERVIEW, requests: null })
+    await expect
+      .element(page.getByTestId('system-requests'))
+      .toHaveTextContent('RequestsCouldn’t be counted just now. Folio’s log says why.')
   })
 })
 
@@ -225,6 +280,15 @@ describe('the System page’s text', () => {
     for (const error of document.querySelectorAll('[data-testid="system-task-error"]')) error.textContent = ''
     expect(untranslatedWords([pageTitle(router), ...visibleText(document.body)], ['Folio'])).toEqual([])
   })
+  it('leaves no English in the pseudo-locale where it says since when requests were counted', async () => {
+    const since = new Date(Date.now() - 3 * 24 * HOUR).toISOString()
+    const requests = { ...REQUESTS, since }
+    await openSystem([FEEDS], { ...AUDITOR, locale: 'en-XA' }, { ...OVERVIEW, requests })
+    await expect.element(page.getByTestId('system-requests-since')).toBeVisible()
+    timesAsIso()
+    expect(untranslatedWords(visibleText(document.body), ['Folio'])).toEqual([])
+  })
+
   it('writes a thousand runs or more without grouping, as it did before translation', async () => {
     await openSystem([{ ...FEEDS, runs: 1440, failures: 1200 }])
     await expect.element(page.getByTestId('system-title')).toBeVisible()

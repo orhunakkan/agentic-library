@@ -36,9 +36,24 @@ export interface StorageTotals {
   audio: { bytes: number; free: number | null } | null
 }
 
+/** Requests the app answered: those that failed with a 5xx, and those that took over a second to start answering. */
+export interface RequestTotals {
+  requests: number
+  errors: number
+  slow: number
+}
+
+/** The site's requests over the last 24 hours and 30 days, and the oldest hour counted, or null before the first. */
+export interface ServerRequests {
+  day: RequestTotals
+  month: RequestTotals
+  since: string | null
+}
+
 /** Null for a group means it couldn't be counted just now; the log says why. */
 export interface ServerOverview {
   readers: ReaderTotals | null
   library: LibraryTotals | null
   storage: StorageTotals | null
+  requests: ServerRequests | null
 }

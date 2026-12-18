@@ -22,6 +22,7 @@ import { logError } from '../redact.ts'
 import { sweepSessions } from '../sessions.ts'
 import { sweepSignupTokens } from '../signup/store.ts'
 import { sweepSpeechUsage } from '../speech/store.ts'
+import { sweepRequestHours } from '../system/request-hours.ts'
 import { sweepTwoStepSetups } from '../totp/store.ts'
 import { deliverWebhooks } from '../webhooks/schedule.ts'
 import { sweepDeliveries } from '../webhooks/store.ts'
@@ -64,6 +65,7 @@ const SWEEPS: Record<string, (db: Db) => Promise<unknown>> = {
   'unfinished two-step setups': sweepTwoStepSetups,
   'webhook deliveries': sweepDeliveries,
   'suggested shelves and tags': sweepOrganise,
+  'request totals': sweepRequestHours,
 }
 
 /**
