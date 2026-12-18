@@ -3,13 +3,10 @@ import { page } from 'vitest/browser'
 import { PageBody } from '~/client/features/reader/Page'
 import { RunCodeContext } from '~/client/features/run-code/RunButtons'
 import type { RunTarget } from '~/client/features/run-code/RunDialog'
-import { readerParams } from '~/shared/content/position'
-import { buildReaderView } from '~/shared/content/reader-view'
 import type { ChapterBook } from '~/shared/content/schema'
 import type { RunLang } from '~/shared/run-code/langs'
 import { type ChapterListing, chapterListings } from '~/shared/run-code/listings'
-import { metaFor } from '../../../../fixtures/books'
-import { fixtureCatalog } from '../../../../fixtures/catalog'
+import { readerViewAt } from '../../../../support/client/reader-view'
 import { mountAt } from '../../../../support/client/router'
 
 type Asked = { data: { book: string; chapter: number; lang: RunLang } }
@@ -36,10 +33,7 @@ const book: ChapterBook = {
 
 /** Puts the page at `href` up, presses the Run button of its `number`th listing, and gives what it opens. */
 async function openListing(href: string, number: number): Promise<RunTarget> {
-  const params = readerParams(href)
-  const view =
-    params && buildReaderView({ meta: metaFor('essays'), catalog: fixtureCatalog }, book, params.part, params.n)
-  if (!view) throw new Error(`No page at ${href}`)
+  const view = readerViewAt(book, href)
   const opened: RunTarget[] = []
   await mountAt(
     href,

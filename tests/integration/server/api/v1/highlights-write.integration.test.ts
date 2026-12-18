@@ -20,7 +20,7 @@ import { privateBookSlug } from '~/shared/content/book-slug'
 import { MAX_HIGHLIGHTS_PER_BOOK, MAX_HIGHLIGHTS_PER_USER } from '~/shared/highlights/limits'
 import { apiReader, get, origin, send } from '../../../../support/server/api'
 import { readyAudiobook, readyEbook } from '../../../../support/server/audiobooks'
-import { parsed } from '../../../../support/server/openapi'
+import { parsedAnswer } from '../../../../support/server/openapi'
 import { queuedEvents, webhookFor } from '../../../../support/server/webhooks'
 
 afterAll(async () => {
@@ -44,22 +44,22 @@ const PAGES = [
 
 /** Each endpoint called as a script calls it, its answer checked against the document: the status and the body. */
 const calls = (bearer: string) => ({
-  create: async (body: unknown) => {
-    const response = await handleHighlightCreate(send('POST', HIGHLIGHTS, { bearer, body }))
-    return [response.status, await parsed(HIGHLIGHTS, 'post', response)] as const
-  },
-  one: async (id: string) => {
-    const response = await handleHighlight(get(`${HIGHLIGHTS}/${id}`, { bearer }), id)
-    return [response.status, await parsed(HIGHLIGHT, 'get', response)] as const
-  },
-  change: async (id: string, body: unknown) => {
-    const response = await handleHighlightChange(send('PATCH', `${HIGHLIGHTS}/${id}`, { bearer, body }), id)
-    return [response.status, await parsed(HIGHLIGHT, 'patch', response)] as const
-  },
-  remove: async (id: string) => {
-    const response = await handleHighlightDelete(send('DELETE', `${HIGHLIGHTS}/${id}`, { bearer }), id)
-    return [response.status, await parsed(HIGHLIGHT, 'delete', response)] as const
-  },
+  create: async (body: unknown) =>
+    parsedAnswer(HIGHLIGHTS, 'post', await handleHighlightCreate(send('POST', HIGHLIGHTS, { bearer, body }))),
+  one: async (id: string) =>
+    parsedAnswer(HIGHLIGHT, 'get', await handleHighlight(get(`${HIGHLIGHTS}/${id}`, { bearer }), id)),
+  change: async (id: string, body: unknown) =>
+    parsedAnswer(
+      HIGHLIGHT,
+      'patch',
+      await handleHighlightChange(send('PATCH', `${HIGHLIGHTS}/${id}`, { bearer, body }), id),
+    ),
+  remove: async (id: string) =>
+    parsedAnswer(
+      HIGHLIGHT,
+      'delete',
+      await handleHighlightDelete(send('DELETE', `${HIGHLIGHTS}/${id}`, { bearer }), id),
+    ),
 })
 
 /** A reader with a write token, a webhook, and the two-page book above. */

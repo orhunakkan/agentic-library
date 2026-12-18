@@ -147,6 +147,13 @@ async function mountReader({
   return router
 }
 
+/** Mounts the reader with vertical text off and `patch` saved, the page set horizontally as the boot script sets it. */
+async function mountHorizontal(patch: Partial<ReaderPrefs> = {}) {
+  savePrefs({ vertical: false, ...patch })
+  document.documentElement.setAttribute('data-reader-vertical', 'off')
+  await mountAt('/read/essays/history', withPlayer(<RoutedReader signedIn={false} />, false))
+}
+
 beforeEach(async () => {
   localStorage.removeItem(PREFS_KEY)
   localStorage.removeItem(PREFS_AT_KEY)
@@ -639,9 +646,7 @@ describe('Reader of a vertical book, with its settings and tools', () => {
   })
 
   it('keeps the text read between the scroll layout and vertical pages, and the layout saved', async () => {
-    savePrefs({ vertical: false, layout: 'scroll' })
-    document.documentElement.setAttribute('data-reader-vertical', 'off')
-    await mountAt('/read/essays/history', withPlayer(<RoutedReader signedIn={false} />, false))
+    await mountHorizontal({ layout: 'scroll' })
     await vi.waitFor(() => expect(document.querySelector('[data-page-href]')).not.toBeNull())
     await document.fonts.ready
     window.scrollBy({ top: paragraph('一頁の30番').getBoundingClientRect().top - 90 })
@@ -663,9 +668,7 @@ describe('Reader of a vertical book, with its settings and tools', () => {
   })
 
   it('opens horizontally from its top where vertical text was turned off', async () => {
-    document.documentElement.setAttribute('data-reader-vertical', 'off')
-    savePrefs({ vertical: false })
-    await mountAt('/read/essays/history', withPlayer(<RoutedReader signedIn={false} />, false))
+    await mountHorizontal()
     await expect.element(page.getByTestId('reader-chapter-title')).toBeVisible()
     await expect.element(verticalFlow).not.toBeInTheDocument()
     await nextFrames()
@@ -691,9 +694,7 @@ describe('Reader of a vertical book, with its settings and tools', () => {
   )
 
   it('stops auto-scroll, which the switch can turn on under', async () => {
-    savePrefs({ vertical: false })
-    document.documentElement.setAttribute('data-reader-vertical', 'off')
-    await mountAt('/read/essays/history', withPlayer(<RoutedReader signedIn={false} />, false))
+    await mountHorizontal()
     await expect.element(page.getByTestId('reader-chapter-title')).toBeVisible()
     await settings.click()
     await page.getByRole('button', { name: 'Auto-scroll' }).click()
@@ -815,14 +816,18 @@ describe('a vertical page from the server', () => {
       </I18nProvider>
     )
   }
-
-  it('is a strip that starts at its right edge and scrolls sideways to its end, and hydrates as it is', async () => {
+  /** The novel's first page as the server writes it, in a host on the page for the test, and its vertical flow. */
+  const fromServer = () => {
     const app = ui('/read/essays/history')
     const host = document.createElement('div')
     document.body.append(host)
     onTestFinished(() => host.remove())
     host.innerHTML = renderToString(app)
-    const flow = host.querySelector('.reader-vertical') as HTMLElement
+    return { app, host, flow: host.querySelector('.reader-vertical') as HTMLElement }
+  }
+
+  it('is a strip that starts at its right edge and scrolls sideways to its end, and hydrates as it is', async () => {
+    const { app, host, flow } = fromServer()
     expect(getComputedStyle(flow).writingMode).toBe('vertical-rl')
     expect(flow.tabIndex).toBe(0)
     expect(flow.scrollLeft).toBe(0)
@@ -849,11 +854,7 @@ describe('a vertical page from the server', () => {
 
   it('is drawn horizontally from the start where vertical text is turned off', () => {
     document.documentElement.setAttribute('data-reader-vertical', 'off')
-    const host = document.createElement('div')
-    document.body.append(host)
-    onTestFinished(() => host.remove())
-    host.innerHTML = renderToString(ui('/read/essays/history'))
-    const flow = host.querySelector('.reader-vertical') as HTMLElement
+    const { flow } = fromServer()
     expect(getComputedStyle(flow).writingMode).toBe('horizontal-tb')
     expect(getComputedStyle(flow).fontFamily).not.toContain('Hiragino')
     expect(flow.scrollWidth).toBeLessThanOrEqual(flow.clientWidth)
@@ -864,11 +865,7 @@ describe('a vertical page from the server', () => {
     onTestFinished(() => {
       document.documentElement.style.removeProperty('--reader-own-font')
     })
-    const host = document.createElement('div')
-    document.body.append(host)
-    onTestFinished(() => host.remove())
-    host.innerHTML = renderToString(ui('/read/essays/history'))
-    const flow = host.querySelector('.reader-vertical') as HTMLElement
+    const { flow } = fromServer()
     expect(getComputedStyle(flow).fontFamily).toMatch(/^"Folio Own", "Hiragino Mincho ProN"/)
   })
 })

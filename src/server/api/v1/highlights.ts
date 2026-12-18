@@ -13,7 +13,7 @@ import { isUuid } from '../../../shared/uuid.ts'
 import type { OpenedPages } from '../../books/opened.ts'
 import { refFor } from '../../books/ref.ts'
 import { getConfig } from '../../config.ts'
-import type { Db } from '../../db.ts'
+import type { Db, Pool } from '../../db.ts'
 import { type BookUpdateInput, parseBookUpdate, parseNote } from '../../highlights/change.ts'
 import { type FeedHighlight, feedHighlight, highlightsFeed } from '../../highlights/feed.ts'
 import { changeHighlight, type PassageInput, removeHighlight, saveHighlight } from '../../highlights/write.ts'
@@ -105,22 +105,33 @@ export const handleHighlightCreate = (request: Request) =>
     },
   )
 
-type HighlightEdit = Exclude<BookUpdateInput, { intent: 'delete' }>
+/** A change to a highlight's colour, style, note or tags. */
+type HighlightEdit = Omit<Extract<BookUpdateInput, { intent: 'update' }>, 'intent'>
 
 /** Reads a change as the app reads it, but for the `intent` the app's one address needs and PATCH doesn't. */
 export function parseHighlightChange(value: unknown): HighlightEdit | null {
   if (!isObject(value) || 'intent' in value) return null
   const change = parseBookUpdate({ ...value, intent: 'update' })
-  return change?.intent === 'update' ? change : null
+  if (change?.intent !== 'update') return null
+  const { intent: _, ...edit } = change
+  return edit
+}
+
+/** Changes one of the reader's highlights and answers it as the list does, or `not_found` when they have no such one. */
+export async function editHighlight(
+  db: Pool,
+  userId: number,
+  id: string,
+  edit: HighlightEdit,
+): Promise<ApiHighlight | ApiRefusal> {
+  return ((await changeHighlight(db, userId, id, edit)) && (await highlightData(db, userId, id))) ?? NOT_FOUND
 }
 
 export const handleHighlightChange = (request: Request, id: string) =>
   apiWrite(
     request,
     { log: 'api highlight change', body: MAX_HIGHLIGHT_BYTES, parse: parseHighlightChange },
-    async ({ session, db, input: { intent: _, ...change } }) =>
-      ((await changeHighlight(db, session.userId, id, change)) && (await highlightData(db, session.userId, id))) ??
-      NOT_FOUND,
+    async ({ session, db, input }) => editHighlight(db, session.userId, id, input),
   )
 
 export const handleHighlightDelete = (request: Request, id: string) =>

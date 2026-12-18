@@ -58,7 +58,8 @@ async function created(userId: number, book: BookRef, over: Partial<NewBookmark>
   return result
 }
 
-async function privateBook(userId: number): Promise<BookRef> {
+/** A private book whose import has started and not finished: its id. */
+async function uploadingBook(userId: number): Promise<string> {
   const start = await startImport(
     db(),
     userId,
@@ -73,9 +74,14 @@ async function privateBook(userId: number): Promise<BookRef> {
     DEFAULT_LIMITS,
   )
   if (!start.ok) throw new Error('could not start')
-  await storeChapter(db(), userId, start.id, 0, { title: 'Only', pages: ['<p>one</p>'] }, DEFAULT_LIMITS)
-  expect(await finishImport(db(), userId, start.id, null)).toBe('ok')
-  return privateRef(start.id)
+  return start.id
+}
+
+async function privateBook(userId: number): Promise<BookRef> {
+  const id = await uploadingBook(userId)
+  await storeChapter(db(), userId, id, 0, { title: 'Only', pages: ['<p>one</p>'] }, DEFAULT_LIMITS)
+  expect(await finishImport(db(), userId, id, null)).toBe('ok')
+  return privateRef(id)
 }
 
 describe('the bookmarks table', () => {
@@ -140,21 +146,7 @@ describe('the store', () => {
 
   it('refuses a bookmark on a private book that is still uploading', async () => {
     const user = await newUser()
-    const start = await startImport(
-      db(),
-      user.id,
-      {
-        title: 'N',
-        author: 'A',
-        language: 'en',
-        details: NO_DETAILS,
-        chapterCount: 1,
-      },
-      new Date(),
-      DEFAULT_LIMITS,
-    )
-    if (!start.ok) throw new Error('could not start')
-    expect(await createBookmark(db(), user.id, privateRef(start.id), row())).toBe('missing')
+    expect(await createBookmark(db(), user.id, privateRef(await uploadingBook(user.id)), row())).toBe('missing')
   })
 
   it('deletes a private book’s bookmarks with the book, and every bookmark with the user', async () => {

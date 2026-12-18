@@ -1,7 +1,7 @@
 import dyslexicItalicUrl from '@fontsource/opendyslexic/files/opendyslexic-latin-400-italic.woff2?url'
 import dyslexicUrl from '@fontsource/opendyslexic/files/opendyslexic-latin-400-normal.woff?url'
 import literataUrl from '@fontsource-variable/literata/files/literata-latin-wght-normal.woff2?url'
-import { onTestFinished } from 'vitest'
+import { onTestFinished, vi } from 'vitest'
 import { createOwnFont, OWN_FONT_FAMILY, OWN_FONT_KEY, type OwnFontStore } from '~/client/features/reader/own-font'
 import { FakeCacheStorage } from '../../fixtures/cache-storage'
 
@@ -10,6 +10,23 @@ const URLS = { static: dyslexicUrl, italic: dyslexicItalicUrl, variable: literat
 /** A real font file: OpenDyslexic as WOFF, its italic as WOFF2, or Literata, which is variable, as WOFF2. */
 export async function fontFile(kind: keyof typeof URLS, name: string): Promise<File> {
   return new File([await (await fetch(URLS[kind])).arrayBuffer()], name)
+}
+
+/**
+ * Keeps every file read from `caches` waiting until the function it answers is called, as for a font that is slow to
+ * load.
+ */
+export function holdFontFiles(caches: FakeCacheStorage): () => void {
+  let release: () => void = () => {}
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const match = caches.match.bind(caches)
+  vi.spyOn(caches, 'match').mockImplementation(async (...args) => {
+    await held
+    return match(...args)
+  })
+  return release
 }
 
 /**

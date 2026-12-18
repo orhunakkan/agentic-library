@@ -1,10 +1,10 @@
 import '@tanstack/react-start/server-only'
 import { type AudioBookmarkView, inListeningOrder } from '~/shared/bookmarks/audio'
+import { bookmarkPlace } from '~/shared/bookmarks/bookmarks'
 import type { AudioBook } from '~/shared/content/schema'
 import { resolve } from '~/shared/highlights/anchor'
 import type { BookPage } from '~/shared/highlights/page-text'
 import type { AudioBookmarkRow } from './audio-store.ts'
-import { bookmarkPlace } from './view.ts'
 
 export function toAudioBookmarkView(
   row: AudioBookmarkRow,

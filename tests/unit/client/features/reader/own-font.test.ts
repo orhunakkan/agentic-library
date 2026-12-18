@@ -48,6 +48,14 @@ const savedKey = (): unknown => JSON.parse(storage.getItem(OWN_FONT_KEY) ?? 'nul
 
 const REGULAR = { family: '"Folio Own"', weight: '400', style: 'normal', body: 1 }
 
+/** A page's own font with a static font saved, A (body 1), and its static italic, A-Italic (body 2). */
+async function withItalic() {
+  const own = ownFont()
+  await own.save('regular', file('A.ttf', STATIC_FONT))
+  await own.save('italic', file('A-Italic.ttf', STATIC_FONT, 2))
+  return own
+}
+
 beforeEach(() => {
   caches = new FakeCacheStorage()
   storage = memoryStorage()
@@ -118,9 +126,7 @@ describe('saving a font', () => {
   })
 
   it('replaces the regular font, and drops the italic, which belonged to the old one', async () => {
-    const own = ownFont()
-    await own.save('regular', file('A.ttf', STATIC_FONT))
-    await own.save('italic', file('A-Italic.ttf', STATIC_FONT, 2))
+    const own = await withItalic()
     const before = own.view().revision
     expect(await own.save('regular', file('B.ttf', STATIC_FONT, 3))).toBe('ok')
     expect(kept()).toEqual(['/reader-font/regular'])
@@ -141,9 +147,7 @@ describe('saving a font', () => {
   })
 
   it('replaces the italic alone', async () => {
-    const own = ownFont()
-    await own.save('regular', file('A.ttf', STATIC_FONT))
-    await own.save('italic', file('A-Italic.ttf', STATIC_FONT, 2))
+    const own = await withItalic()
     await own.save('italic', file('B-Italic.ttf', STATIC_FONT, 3))
     expect(facesIn(fonts).map((face) => face.body)).toEqual([1, 3])
   })
@@ -210,9 +214,7 @@ describe('a font that can’t be saved', () => {
   it.each(refusals.filter(([problem]) => problem !== 'failed'))(
     'answers %s, and leaves the font that was there',
     async (problem, given, arrange) => {
-      const own = ownFont()
-      await own.save('regular', file('A.ttf', STATIC_FONT))
-      await own.save('italic', file('A-Italic.ttf', STATIC_FONT, 2))
+      const own = await withItalic()
       const before = own.view()
       arrange?.()
       for (const slot of ['regular', 'italic'] as const) expect(await own.save(slot, given())).toBe(problem)
@@ -413,9 +415,7 @@ describe('hiding the text while the font loads', () => {
 
 describe('removing the font', () => {
   it('takes the italic, the files and what is remembered with the regular one', async () => {
-    const own = ownFont()
-    await own.save('regular', file('A.ttf', STATIC_FONT))
-    await own.save('italic', file('A-Italic.ttf', STATIC_FONT, 2))
+    const own = await withItalic()
     await own.remove('regular')
     expect(caches.caches.has(OWN_FONT_CACHE)).toBe(false)
     expect(storage.getItem(OWN_FONT_KEY)).toBeNull()
@@ -424,9 +424,7 @@ describe('removing the font', () => {
   })
 
   it('removes the italic alone', async () => {
-    const own = ownFont()
-    await own.save('regular', file('A.ttf', STATIC_FONT))
-    await own.save('italic', file('A-Italic.ttf', STATIC_FONT, 2))
+    const own = await withItalic()
     await own.remove('italic')
     expect(kept()).toEqual(['/reader-font/regular'])
     expect(savedKey()).toEqual({ name: 'A', variable: false, italic: null })
@@ -435,9 +433,7 @@ describe('removing the font', () => {
   })
 
   it('forgets the font even when the cache can’t be cleared', async () => {
-    const own = ownFont()
-    await own.save('regular', file('A.ttf', STATIC_FONT))
-    await own.save('italic', file('A-Italic.ttf', STATIC_FONT, 2))
+    const own = await withItalic()
     vi.spyOn(caches, 'open').mockRejectedValue(new Error('broken'))
     vi.spyOn(caches, 'delete').mockRejectedValue(new Error('broken'))
     await own.remove('italic')

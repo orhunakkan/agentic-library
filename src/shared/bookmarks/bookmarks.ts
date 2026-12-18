@@ -15,6 +15,19 @@ export interface BookmarkPlace {
   position: number
 }
 
+/** A bookmark's place on `page`, the book's page at index `position` in reading order. */
+export function bookmarkPlace(page: BookPage, position: number): BookmarkPlace {
+  return {
+    chapterIndex: page.chapterIndex,
+    chapterTitle: page.chapterTitle,
+    chapter: page.chapterSlug,
+    page: page.page,
+    pageHref: page.href,
+    label: page.label,
+    position,
+  }
+}
+
 export interface BookmarkView {
   id: string
   status: 'ok' | 'moved' | 'missing'

@@ -1,4 +1,5 @@
 import type { HighlightColor } from './colors.ts'
+import type { BookPage } from './page-text.ts'
 import type { HighlightStyle } from './styles.ts'
 
 export interface HighlightPlace {
@@ -12,6 +13,27 @@ export interface HighlightPlace {
   position: number
   start: number
   end: number
+}
+
+/** The place of highlight `id`: `start` to `end` on `page`, the book's page at index `position` in reading order. */
+export function highlightPlace(
+  page: BookPage,
+  position: number,
+  id: string,
+  { start, end }: { start: number; end: number },
+): HighlightPlace {
+  return {
+    chapterIndex: page.chapterIndex,
+    chapterTitle: page.chapterTitle,
+    chapter: page.chapterSlug,
+    page: page.page,
+    pageHref: page.href,
+    href: `${page.href}#highlight-${id}`,
+    label: page.label,
+    position,
+    start,
+    end,
+  }
 }
 
 export interface HighlightView {

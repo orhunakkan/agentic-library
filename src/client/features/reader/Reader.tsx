@@ -636,14 +636,22 @@ export function Reader({
     const article = href ? document.querySelector<HTMLElement>(`[data-page-href="${CSS.escape(href)}"]`) : null
     return href && page && article ? { href, article, words: page.words.page } : null
   }, [scrollMode, view, viewFor])
-  /** The first block of the page in view: the one the first text on screen is in. */
-  const blockInView = (): TextPlace | null => {
+  /**
+   * The page in view, by its address and its text's root, with the page-text offset of the first text on screen: the
+   * first in the spread while two columns show, or else the first whose box reaches below the free band's top.
+   */
+  const textInView = () => {
     const inView = pageInView()
     const root = inView && roots.get(inView.href)
-    if (!root) return null
+    if (!inView || !root) return null
     const top = bandTop()
-    const first = spread.firstShown() ?? firstTextReached(root, (box) => box.bottom > top)
-    const block = blockAt(root, first ?? Number.MAX_SAFE_INTEGER)
+    return { href: inView.href, root, first: spread.firstShown() ?? firstTextReached(root, (box) => box.bottom > top) }
+  }
+  /** The first block of the page in view: the one the first text on screen is in. */
+  const blockInView = (): TextPlace | null => {
+    const inView = textInView()
+    if (!inView) return null
+    const block = blockAt(inView.root, inView.first ?? Number.MAX_SAFE_INTEGER)
     return block && { path: inView.href, start: block.start }
   }
   /** Whether the phone's sheet closes for paper in the text, which takes focus, rather than back to its button. */
@@ -704,17 +712,10 @@ export function Reader({
    */
   const wordsPerMinute = useReadingSpeed(view, playing || autoScroll.active || speedReading !== null || writing)
 
-  /**
-   * Opens speed reading on the page in view, at the first word on screen: the first in the spread while two columns
-   * show, or else the first whose box reaches below the free band's top.
-   */
+  /** Opens speed reading on the page in view, at the first word on screen (see textInView). */
   const openSpeedReading = (opener: 'toolbar' | 'floating') => {
-    const page = pageInView()
-    const root = page ? roots.get(page.href) : undefined
-    if (!page || !root) return
-    const top = bandTop()
-    const from = spread.firstShown() ?? firstTextReached(root, (box) => box.bottom > top) ?? 0
-    setSpeedReading({ href: page.href, from, opener })
+    const inView = textInView()
+    if (inView) setSpeedReading({ href: inView.href, from: inView.first ?? 0, opener })
   }
   const speedRoot = speedReading ? (roots.get(speedReading.href) ?? null) : null
   const speedView = speedReading ? viewFor(speedReading.href) : null
@@ -762,7 +763,7 @@ export function Reader({
    * written in the text or text is selected, and on a link, a control or a painted highlight, whose click then does what it always does.
    */
   const tapPage: OnTap = ({ x, y, target }) => {
-    if (writing || Object.values(overlays).some(Boolean) || document.getSelection()?.isCollapsed === false) return false
+    if (writing || overlayOpen || document.getSelection()?.isCollapsed === false) return false
     if ((target as Element | null)?.closest?.(TAP_KEEPS) || hitTest(ranges.current, x, y)) return false
     const direction = tapZone(x, window.innerWidth, progression)
     if (!direction) return false

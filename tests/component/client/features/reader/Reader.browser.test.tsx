@@ -35,7 +35,7 @@ import { fixtureCatalog } from '../../../../fixtures/catalog'
 import { catalogueCopy } from '../../../../fixtures/offline-books'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { type TestLocale, testI18n, untranslatedWords, visibleText } from '../../../../support/client/i18n'
-import { fontFile, testOwnFont } from '../../../../support/client/own-font'
+import { fontFile, holdFontFiles, testOwnFont } from '../../../../support/client/own-font'
 import { selectPhrase } from '../../../../support/client/page-text'
 import { playAtOnce, withPlayer } from '../../../../support/client/player'
 import { deviceVoice, ESSAYS, type FakeSpeech, fakeSpeech } from '../../../../support/client/read-aloud'
@@ -1406,6 +1406,19 @@ describe('Reader’s reading ruler', () => {
   })
 })
 
+/** Opens the essays on a desktop, reads them aloud through fake speakers, and opens the settings meanwhile. */
+async function settingsWhileReadAloud() {
+  speech.current = fakeSpeech({ voices: [deviceVoice('Samantha')] })
+  onTestFinished(() => {
+    speech.current = null
+  })
+  await page.viewport(DESKTOP.width, DESKTOP.height)
+  await mountReader({ content: ESSAYS })
+  await page.getByRole('button', { name: 'Read aloud' }).first().click()
+  await vi.waitFor(() => expect(speech.current?.said).toEqual(['Chapter 1. History.']))
+  await settingsButton('desktop').click()
+}
+
 describe('Reader’s auto-scroll', () => {
   const bar = page.getByRole('group', { name: 'Auto-scroll' })
   const autoScrollButton = settingsDialog.getByRole('button', { name: 'Auto-scroll' })
@@ -1629,15 +1642,7 @@ describe('Reader’s auto-scroll', () => {
   })
 
   it('can’t start while the book is read aloud', async () => {
-    speech.current = fakeSpeech({ voices: [deviceVoice('Samantha')] })
-    onTestFinished(() => {
-      speech.current = null
-    })
-    await page.viewport(DESKTOP.width, DESKTOP.height)
-    await mountReader({ content: ESSAYS })
-    await page.getByRole('button', { name: 'Read aloud' }).first().click()
-    await vi.waitFor(() => expect(speech.current?.said).toEqual(['Chapter 1. History.']))
-    await settingsButton('desktop').click()
+    await settingsWhileReadAloud()
     await expect.element(autoScrollButton).toBeDisabled()
     await expect.element(autoScrollButton).toHaveAccessibleDescription('Pause listening first.')
   })
@@ -1845,15 +1850,7 @@ describe('Reader’s speed reading', () => {
   })
 
   it('can’t open while the book is read aloud', async () => {
-    speech.current = fakeSpeech({ voices: [deviceVoice('Samantha')] })
-    onTestFinished(() => {
-      speech.current = null
-    })
-    await page.viewport(DESKTOP.width, DESKTOP.height)
-    await mountReader({ content: ESSAYS })
-    await page.getByRole('button', { name: 'Read aloud' }).first().click()
-    await vi.waitFor(() => expect(speech.current?.said).toEqual(['Chapter 1. History.']))
-    await settingsButton('desktop').click()
+    await settingsWhileReadAloud()
     await expect.element(speedReadButton).toBeDisabled()
   })
 })
@@ -2040,15 +2037,7 @@ describe('Reader in the reader’s own font', () => {
   it('lets the article take the focus while the font loads, and shows the text after 400ms', async () => {
     withAppCss()
     await keepFont()
-    let find: () => void = () => {}
-    const held = new Promise<void>((resolve) => {
-      find = resolve
-    })
-    const match = fontOnDevice.caches.match.bind(fontOnDevice.caches)
-    vi.spyOn(fontOnDevice.caches, 'match').mockImplementation(async (...args) => {
-      await held
-      return match(...args)
-    })
+    const find = holdFontFiles(fontOnDevice.caches)
     await mountReader({ content: longEssays })
     await vi.waitFor(() => expect(getComputedStyle(line()).visibility).toBe('visible'))
     document.documentElement.setAttribute('data-own-font', 'loading')

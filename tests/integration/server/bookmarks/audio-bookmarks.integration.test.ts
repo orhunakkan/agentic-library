@@ -79,7 +79,8 @@ async function created(userId: number, book: BookRef, moment: NewAudioBookmark) 
   return result
 }
 
-async function privateBook(userId: number): Promise<BookRef> {
+/** A private book whose import has started and not finished: its id. */
+async function uploadingBook(userId: number): Promise<string> {
   const start = await startImport(
     db(),
     userId,
@@ -94,16 +95,21 @@ async function privateBook(userId: number): Promise<BookRef> {
     DEFAULT_LIMITS,
   )
   if (!start.ok) throw new Error('could not start')
+  return start.id
+}
+
+async function privateBook(userId: number): Promise<BookRef> {
+  const id = await uploadingBook(userId)
   await storeChapter(
     db(),
     userId,
-    start.id,
+    id,
     0,
     { title: 'Only', pages: ['<p>One sentence. Another one.</p>'] },
     DEFAULT_LIMITS,
   )
-  expect(await finishImport(db(), userId, start.id, null)).toBe('ok')
-  return privateRef(start.id)
+  expect(await finishImport(db(), userId, id, null)).toBe('ok')
+  return privateRef(id)
 }
 
 describe('the audio_bookmarks table', () => {
@@ -242,21 +248,7 @@ describe('the store', () => {
 
   it('refuses one on a private book that is still uploading', async () => {
     const user = await newUser()
-    const start = await startImport(
-      db(),
-      user.id,
-      {
-        title: 'N',
-        author: 'A',
-        language: 'en',
-        details: NO_DETAILS,
-        chapterCount: 1,
-      },
-      new Date(),
-      DEFAULT_LIMITS,
-    )
-    if (!start.ok) throw new Error('could not start')
-    expect(await createAudioBookmark(db(), user.id, privateRef(start.id), voice())).toBe('missing')
+    expect(await createAudioBookmark(db(), user.id, privateRef(await uploadingBook(user.id)), voice())).toBe('missing')
   })
 
   it('deletes a private book’s audio bookmarks with the book, and every one with the user', async () => {

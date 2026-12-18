@@ -1,12 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { PageBody } from '~/client/features/reader/Page'
-import { buildReaderView } from '~/shared/content/reader-view'
 import type { ChapterBook } from '~/shared/content/schema'
 import { paginate } from '~/shared/import/paginate'
 import { renderBlocks } from '~/shared/import/render'
-import { metaFor } from '../../../../fixtures/books'
-import { fixtureCatalog } from '../../../../fixtures/catalog'
+import { readerViewAt } from '../../../../support/client/reader-view'
 import { mountAt } from '../../../../support/client/router'
 
 /** What a page's Run buttons ask for the examples above one, which nothing here presses. */
@@ -45,8 +43,7 @@ const book: ChapterBook = {
 
 describe('a chapter page with maths', () => {
   it('lays the formula out natively, with the words around it intact', async () => {
-    const view = buildReaderView({ meta: metaFor('essays'), catalog: fixtureCatalog }, book, 'history')
-    if (!view) throw new Error('no view')
+    const view = readerViewAt(book, '/read/essays/history')
     await mountAt(
       '/read/essays/history',
       <div className="prose-reader">

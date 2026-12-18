@@ -16,12 +16,12 @@ import { parseShelfCreate } from '../../shared/shelves/contract.ts'
 import { SHELF_NAME_MAX } from '../../shared/shelves/shelves.ts'
 import { isUuid } from '../../shared/uuid.ts'
 import { savedArticleData } from '../api/v1/articles.ts'
-import { highlightData, parseHighlightChange, parseHighlightCreate } from '../api/v1/highlights.ts'
+import { editHighlight, highlightData, parseHighlightChange, parseHighlightCreate } from '../api/v1/highlights.ts'
 import { addShelf, putShelfBook } from '../api/v1/shelves.ts'
 import { fetchOptions } from '../articles/actions.ts'
 import { saveArticleFor } from '../articles/save.ts'
 import { recordEvent } from '../audit.ts'
-import { changeHighlight, saveHighlight } from '../highlights/write.ts'
+import { saveHighlight } from '../highlights/write.ts'
 import { takePace } from '../pace.ts'
 import { bookId, FAILED, guarded, jsonResult, type McpReader, NO_BOOK, retryTime, toolError } from './tool.ts'
 
@@ -201,11 +201,8 @@ export function registerWriteTools(server: McpServer, { db, userId, ip, web }: M
           invalid: `A highlight can have ${MARKS}.`,
         },
         async () => {
-          const parsed = parseHighlightChange(change)
-          if (!parsed) return INVALID
-          const { intent: _, ...marks } = parsed
-          if (!(await changeHighlight(db, userId, id, marks))) return NOT_FOUND
-          return (await highlightData(db, userId, id)) ?? NOT_FOUND
+          const edit = parseHighlightChange(change)
+          return edit ? editHighlight(db, userId, id, edit) : INVALID
         },
       ),
   )

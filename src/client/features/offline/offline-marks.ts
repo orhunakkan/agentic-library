@@ -2,10 +2,10 @@ import type { MessageDescriptor } from '@lingui/core'
 import type { Deps as BookmarkDeps } from '~/client/features/bookmarks/bookmark-list'
 import type { HighlightDeps } from '~/client/features/highlights/highlight-list'
 import type { HighlightChange, NewHighlightRequest } from '~/client/features/highlights/highlights-client'
-import { type BookmarkView, pageAnchor } from '~/shared/bookmarks/bookmarks'
+import { type BookmarkView, bookmarkPlace, pageAnchor } from '~/shared/bookmarks/bookmarks'
 import type { PagePosition } from '~/shared/content/position'
 import { contextAt } from '~/shared/highlights/anchor'
-import type { HighlightView } from '~/shared/highlights/group'
+import { type HighlightView, highlightPlace } from '~/shared/highlights/group'
 import { type BookPage, bookPages, pageIndexOf } from '~/shared/highlights/page-text'
 import { DEFAULT_STYLE } from '~/shared/highlights/styles'
 import { readMarks } from './marks-store'
@@ -43,18 +43,7 @@ export function highlightViewAt(
     tags: request.tags ?? [],
     text: request.text,
     status: 'ok',
-    place: {
-      chapterIndex: page.chapterIndex,
-      chapterTitle: page.chapterTitle,
-      chapter: page.chapterSlug,
-      page: page.page,
-      pageHref: page.href,
-      href: `${page.href}#highlight-${id}`,
-      label: page.label,
-      position,
-      start: request.start,
-      end: request.end,
-    },
+    place: highlightPlace(page, position, id, request),
     createdAt: iso(at),
     updatedAt: iso(at),
   }
@@ -74,15 +63,7 @@ export function bookmarkViewAt(
     id,
     status: 'ok',
     opening: pageAnchor(page.text).exact.replace(/\s+/g, ' ').trim(),
-    place: {
-      chapterIndex: page.chapterIndex,
-      chapterTitle: page.chapterTitle,
-      chapter: page.chapterSlug,
-      page: page.page,
-      pageHref: page.href,
-      label: page.label,
-      position: index,
-    },
+    place: bookmarkPlace(page, index),
     createdAt: iso(at),
   }
 }

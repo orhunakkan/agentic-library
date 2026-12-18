@@ -18,7 +18,7 @@ import type { NoteLinkView } from '~/shared/notes/contract'
 import { metaFor } from '../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
-import { fontFile, testOwnFont } from '../../../../support/client/own-font'
+import { fontFile, holdFontFiles, testOwnFont } from '../../../../support/client/own-font'
 import { selectPhrase } from '../../../../support/client/page-text'
 import { withPlayer } from '../../../../support/client/player'
 import { deviceVoice, type FakeSpeech, fakeSpeech } from '../../../../support/client/read-aloud'
@@ -213,13 +213,42 @@ const shownParagraphs = () => pageParagraphs().filter(inFlow)
 
 const at = (router: Awaited<ReturnType<typeof mountReader>>) => router.state.location.pathname
 
+/**
+ * Answers a signed-in reader's loads with one green highlight, of `text` from page-text offset `start` of History's
+ * first page, and no notes, with no highlight painted yet.
+ */
+function answerHighlight(id: string, text: string, start: number) {
+  const highlight: HighlightView = {
+    id,
+    color: 'green',
+    style: 'fill',
+    note: null,
+    tags: [],
+    text,
+    status: 'ok',
+    place: {
+      chapterIndex: 0,
+      chapterTitle: 'History',
+      chapter: 'history',
+      page: 1,
+      pageHref: '/read/essays/history',
+      href: `/read/essays/history#highlight-${id}`,
+      label: 'Ch. 1 · p. 1',
+      position: 0,
+      start,
+      end: start + text.length,
+    },
+    createdAt: '2026-11-01T10:00:00Z',
+    updatedAt: '2026-11-01T10:00:00Z',
+  }
+  CSS.highlights.clear()
+  account.getBookHighlights.mockResolvedValue({ state: 'ready', highlights: [highlight] })
+  account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [], pageColor: 'auto' })
+}
+
 /** Taps the page at `x`, `y` with a finger. */
 function tap(x: number, y: number) {
-  const target = document.elementFromPoint(x, y)
-  if (!target) throw new Error(`Nothing on screen at ${x}, ${y}`)
-  const touch = new Touch({ identifier: 3, target, clientX: x, clientY: y })
-  target.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [touch] }))
-  target.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, changedTouches: [touch] }))
+  swipe(x, y, 0)
 }
 
 /** Swipes a finger `dx` pixels across the page from `x`, `y`. */
@@ -535,33 +564,7 @@ describe('Reader in two columns, bringing a place into view', () => {
   it('shows the spread holding the highlight a #highlight- link names', async () => {
     const id = '7a1c0000-0000-4000-8000-000000000120'
     const text = 'History page 1, paragraph 120.'
-    const start = offsetOf(120)
-    const highlight: HighlightView = {
-      id,
-      color: 'green',
-      style: 'fill',
-      note: null,
-      tags: [],
-      text,
-      status: 'ok',
-      place: {
-        chapterIndex: 0,
-        chapterTitle: 'History',
-        chapter: 'history',
-        page: 1,
-        pageHref: '/read/essays/history',
-        href: `/read/essays/history#highlight-${id}`,
-        label: 'Ch. 1 · p. 1',
-        position: 0,
-        start,
-        end: start + text.length,
-      },
-      createdAt: '2026-11-01T10:00:00Z',
-      updatedAt: '2026-11-01T10:00:00Z',
-    }
-    CSS.highlights.clear()
-    account.getBookHighlights.mockResolvedValue({ state: 'ready', highlights: [highlight] })
-    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [], pageColor: 'auto' })
+    answerHighlight(id, text, offsetOf(120))
     await mountReader({ at: `/read/essays/history#highlight-${id}`, signedIn: true })
     await expect.element(spreadFlow).toBeInTheDocument()
     await vi.waitFor(() => {
@@ -677,12 +680,25 @@ describe('Reader in two columns, bringing a place into view', () => {
   })
 })
 
-/** The text at the start edge of the shown spread, where the browser places a caret. */
-function textAtSpreadStart(): { node: Text; offset: number } {
+/** The first whole word of the long paragraph at the shown spread's start edge, where the browser places a caret. */
+function wordAtSpreadStart(): string {
   const box = flowElement().getBoundingClientRect()
   const caret = document.caretPositionFromPoint(box.left + 2, box.top + 8)
   if (!(caret?.offsetNode instanceof Text)) throw new Error('No text at the spread’s start')
-  return { node: caret.offsetNode, offset: caret.offset }
+  const word = /word-\d+/.exec(caret.offsetNode.data.slice(caret.offset))?.[0]
+  if (!word) throw new Error('No word at the spread’s start')
+  return word
+}
+
+/** The box of a whole word of the long paragraph. */
+function wordBox(word: string): DOMRect {
+  const text = document.querySelector('#reader-content [data-highlight-root] p')?.firstChild
+  if (!(text instanceof Text)) throw new Error('No paragraph')
+  const at = text.data.indexOf(`${word} `)
+  const range = document.createRange()
+  range.setStart(text, at)
+  range.setEnd(text, at + word.length)
+  return range.getBoundingClientRect()
 }
 
 describe('Reader in two columns of one long paragraph', () => {
@@ -693,20 +709,12 @@ describe('Reader in two columns of one long paragraph', () => {
     await userEvent.keyboard('{ArrowRight}')
     await userEvent.keyboard('{ArrowRight}')
     await vi.waitFor(() => expect(shownIndex()).toBe(2))
-    const { node, offset } = textAtSpreadStart()
-    const word = /word-\d+/.exec(node.data.slice(offset))?.[0]
-    if (!word) throw new Error('No word at the spread’s start')
+    const word = wordAtSpreadStart()
 
     await page.getByRole('button', { name: 'Ask', exact: true }).click()
     await expect.element(spreadFlow).not.toBeInTheDocument()
     await vi.waitFor(() => {
-      const text = document.querySelector('#reader-content [data-highlight-root] p')?.firstChild
-      if (!(text instanceof Text)) throw new Error('No paragraph')
-      const at = text.data.indexOf(`${word} `)
-      const range = document.createRange()
-      range.setStart(text, at)
-      range.setEnd(text, at + word.length)
-      const rect = range.getBoundingClientRect()
+      const rect = wordBox(word)
       expect(rect.top).toBeGreaterThanOrEqual(0)
       expect(rect.bottom).toBeLessThanOrEqual(window.innerHeight / 2)
     })
@@ -720,20 +728,25 @@ describe('Reader in two columns, when the type changes', () => {
   /** Presses a choice's tile, which covers its radio. */
   const choose = (group: string, choice: string) =>
     page.getByRole('radiogroup', { name: group }).getByText(choice, { exact: true }).click()
-  /** The box of a whole word of the long paragraph. */
-  const wordBox = (word: string) => {
-    const text = document.querySelector('#reader-content [data-highlight-root] p')?.firstChild
-    if (!(text instanceof Text)) throw new Error('No paragraph')
-    const at = text.data.indexOf(`${word} `)
-    const range = document.createRange()
-    range.setStart(text, at)
-    range.setEnd(text, at + word.length)
-    return range.getBoundingClientRect()
-  }
   const wordShown = (word: string) => {
     const box = flowElement().getBoundingClientRect()
     const rect = wordBox(word)
     return rect.left >= box.left - 1 && rect.right <= box.right + 1
+  }
+  /**
+   * Steps on to spread FAR with the page text's box as tall as it could ever need to be, so nothing that watches its
+   * size hears of a change to the type, and answers the first word shown there.
+   */
+  const wordAtFarSpread = async () => {
+    const root = document.querySelector<HTMLElement>('#reader-content [data-highlight-root]')
+    if (!root) throw new Error('No page text')
+    root.style.height = '60000px'
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    for (let i = 1; i <= FAR; i++) {
+      await userEvent.keyboard('{ArrowRight}')
+      await vi.waitFor(() => expect(shownIndex()).toBe(i))
+    }
+    return wordAtSpreadStart()
   }
 
   it.each([
@@ -745,18 +758,7 @@ describe('Reader in two columns, when the type changes', () => {
       savePrefs({ spread: true, fontSize: 23 })
       await mountReader({ content: longParagraph })
       await expect.element(spreadFlow).toBeInTheDocument()
-      /** As tall as it could ever need to be, so nothing that watches its size hears of the change. */
-      const root = document.querySelector<HTMLElement>('#reader-content [data-highlight-root]')
-      if (!root) throw new Error('No page text')
-      root.style.height = '60000px'
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-      for (let i = 1; i <= FAR; i++) {
-        await userEvent.keyboard('{ArrowRight}')
-        await vi.waitFor(() => expect(shownIndex()).toBe(i))
-      }
-      const { node, offset } = textAtSpreadStart()
-      const word = /word-\d+/.exec(node.data.slice(offset))?.[0]
-      if (!word) throw new Error('No word at the spread’s start')
+      const word = await wordAtFarSpread()
       expect(wordShown(word)).toBe(true)
       const width = wordBox(word).width
 
@@ -773,31 +775,13 @@ describe('Reader in two columns, when the type changes', () => {
   it('shows the spread with the words read once a font of the reader’s own arrives late', async () => {
     await fontOnDevice.store().save('regular', await fontFile('static', 'Mine.woff'))
     fontOnDevice.reload()
-    let find: () => void = () => {}
-    const held = new Promise<void>((resolve) => {
-      find = resolve
-    })
-    const match = fontOnDevice.caches.match.bind(fontOnDevice.caches)
-    vi.spyOn(fontOnDevice.caches, 'match').mockImplementation(async (...args) => {
-      await held
-      return match(...args)
-    })
+    const find = holdFontFiles(fontOnDevice.caches)
     savePrefs({ spread: true, fontSize: 23, ownFont: true })
     await mountReader({ content: longParagraph })
     await expect.element(spreadFlow).toBeInTheDocument()
     /** The text is hidden for a moment first, in case the font comes in time. */
     await vi.waitFor(() => expect(getComputedStyle(flowElement()).visibility).toBe('visible'))
-    const root = document.querySelector<HTMLElement>('#reader-content [data-highlight-root]')
-    if (!root) throw new Error('No page text')
-    root.style.height = '60000px'
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-    for (let i = 1; i <= FAR; i++) {
-      await userEvent.keyboard('{ArrowRight}')
-      await vi.waitFor(() => expect(shownIndex()).toBe(i))
-    }
-    const { node, offset } = textAtSpreadStart()
-    const word = /word-\d+/.exec(node.data.slice(offset))?.[0]
-    if (!word) throw new Error('No word at the spread’s start')
+    const word = await wordAtFarSpread()
     const width = wordBox(word).width
 
     find()
@@ -814,17 +798,7 @@ describe('Reader in two columns, when the type changes', () => {
     await expect.element(spreadFlow).toBeInTheDocument()
     const weight = () => document.documentElement.style.getPropertyValue('--reader-weight')
     expect(weight()).toBe('400')
-    const root = document.querySelector<HTMLElement>('#reader-content [data-highlight-root]')
-    if (!root) throw new Error('No page text')
-    root.style.height = '60000px'
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-    for (let i = 1; i <= FAR; i++) {
-      await userEvent.keyboard('{ArrowRight}')
-      await vi.waitFor(() => expect(shownIndex()).toBe(i))
-    }
-    const { node, offset } = textAtSpreadStart()
-    const word = /word-\d+/.exec(node.data.slice(offset))?.[0]
-    if (!word) throw new Error('No word at the spread’s start')
+    const word = await wordAtFarSpread()
 
     await fontOnDevice.store().save('regular', await fontFile('variable', 'Variable.woff2'))
 
@@ -836,36 +810,7 @@ describe('Reader in two columns, when the type changes', () => {
     const id = '7a1c0000-0000-4000-8000-000000000200'
     const text = 'word-200 word-201'
     const start = Array.from({ length: 199 }, (_, i) => `word-${i + 1} `).join('').length
-    CSS.highlights.clear()
-    account.getBookHighlights.mockResolvedValue({
-      state: 'ready',
-      highlights: [
-        {
-          id,
-          color: 'green',
-          style: 'fill',
-          note: null,
-          tags: [],
-          text,
-          status: 'ok',
-          place: {
-            chapterIndex: 0,
-            chapterTitle: 'History',
-            chapter: 'history',
-            page: 1,
-            pageHref: '/read/essays/history',
-            href: `/read/essays/history#highlight-${id}`,
-            label: 'Ch. 1 · p. 1',
-            position: 0,
-            start,
-            end: start + text.length,
-          },
-          createdAt: '2026-11-01T10:00:00Z',
-          updatedAt: '2026-11-01T10:00:00Z',
-        },
-      ],
-    })
-    account.getBookNoteLinks.mockResolvedValue({ state: 'ready', links: [], pageColor: 'auto' })
+    answerHighlight(id, text, start)
     await mountReader({ content: longParagraph, signedIn: true })
     await expect.element(spreadFlow).toBeInTheDocument()
     const marked = () => [...(CSS.highlights.get('hl-green') ?? [])].map((range) => range.toString())

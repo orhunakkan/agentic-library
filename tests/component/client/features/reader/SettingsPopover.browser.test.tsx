@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from 'react'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { page, userEvent } from 'vitest/browser'
+import { type Locator, page, userEvent } from 'vitest/browser'
 import { DEFAULT_CUSTOM } from '~/client/features/reader/custom-theme'
 import type * as OwnFontModule from '~/client/features/reader/own-font'
 import { NO_OWN_FONT, OWN_FONT_KEY, OWN_FONT_MAX_BYTES, type OwnFontStore } from '~/client/features/reader/own-font'
@@ -96,6 +96,12 @@ function Syncing() {
 const trigger = page.getByRole('button', { name: 'Settings' })
 const dialog = page.getByRole('dialog', { name: 'Reading settings' })
 const group = (name: string) => dialog.getByRole('radiogroup', { name })
+
+/** Turns a switch from the keyboard: without the app's CSS it has no width to click. */
+async function turn(control: Locator) {
+  control.element().focus()
+  await userEvent.keyboard(' ')
+}
 
 async function openSettings({
   prefs = {},
@@ -674,21 +680,15 @@ describe('SettingsPopover', () => {
   describe('the justify switch', () => {
     const justifySwitch = dialog.getByRole('switch', { name: 'Justify text' })
 
-    /** Without the app's CSS the switch has no width to click, so it is turned from the keyboard. */
-    const turn = async () => {
-      await justifySwitch.element().focus()
-      await userEvent.keyboard(' ')
-    }
-
     it('is on by default, under the Text heading, and turns justified text off and back on', async () => {
       const update = await openSettings()
       await expect.element(justifySwitch).toHaveAttribute('data-testid', 'reader-settings-justify')
       await expect.element(dialog.getByText('Text', { exact: true })).toBeVisible()
       await expect.element(justifySwitch).toBeChecked()
-      await turn()
+      await turn(justifySwitch)
       expect(update).toHaveBeenLastCalledWith({ justify: false })
       await expect.element(justifySwitch).not.toBeChecked()
-      await turn()
+      await turn(justifySwitch)
       expect(update).toHaveBeenLastCalledWith({ justify: true })
       await expectNoAxeViolations()
     })
@@ -702,12 +702,6 @@ describe('SettingsPopover', () => {
   describe('the two columns switch', () => {
     const spreadSwitch = dialog.getByRole('switch', { name: 'Two columns on wide screens' })
 
-    /** Without the app's CSS the switch has no width to click, so it is turned from the keyboard. */
-    const turn = async () => {
-      await spreadSwitch.element().focus()
-      await userEvent.keyboard(' ')
-    }
-
     it('is off by default, under Reading mode while it is Pages, says when it applies, and turns on', async () => {
       const update = await openSettings()
       await expect.element(spreadSwitch).toHaveAttribute('data-testid', 'reader-settings-spread')
@@ -717,7 +711,7 @@ describe('SettingsPopover', () => {
       expect(mode.compareDocumentPosition(spreadSwitch.element()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       const progress = group('Progress').element()
       expect(spreadSwitch.element().compareDocumentPosition(progress) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      await turn()
+      await turn(spreadSwitch)
       expect(update).toHaveBeenLastCalledWith({ spread: true })
       await expect.element(spreadSwitch).toBeChecked()
       await expectNoAxeViolations()
@@ -751,13 +745,11 @@ describe('SettingsPopover', () => {
 
     it('turns the reading ruler on and off', async () => {
       const update = await openSettings()
-      /** Without the app's CSS the switch has no width to click, so it is turned from the keyboard. */
-      await rulerSwitch.element().focus()
-      await userEvent.keyboard(' ')
+      await turn(rulerSwitch)
       expect(update).toHaveBeenLastCalledWith({ ruler: true })
       await expect.element(rulerSwitch).toBeChecked()
       await expectNoAxeViolations()
-      await userEvent.keyboard(' ')
+      await turn(rulerSwitch)
       expect(update).toHaveBeenLastCalledWith({ ruler: false })
     })
 
@@ -823,12 +815,6 @@ describe('SettingsPopover', () => {
     const einkSwitch = dialog.getByRole('switch', { name: 'E-ink display' })
     const note = dialog.getByTestId('reader-settings-eink-note')
 
-    /** Without the app's CSS the switch has no width to click, so it is turned from the keyboard. */
-    const turn = async () => {
-      await einkSwitch.element().focus()
-      await userEvent.keyboard(' ')
-    }
-
     it('is off by default, under the Display heading after Reading aids, and says what it does', async () => {
       await openSettings()
       await expect.element(einkSwitch).toHaveAttribute('data-testid', 'reader-settings-eink')
@@ -843,13 +829,13 @@ describe('SettingsPopover', () => {
 
     it('turns the e-ink display on and off, saying under Theme that pages are black on white while it is on', async () => {
       const update = await openSettings({ prefs: { theme: 'sepia' } })
-      await turn()
+      await turn(einkSwitch)
       expect(update).toHaveBeenLastCalledWith({ eink: true })
       await expect.element(einkSwitch).toBeChecked()
       await expect.element(note).toHaveTextContent('E-ink display is on, so pages are black on white.')
       await expect.element(group('Theme').getByRole('radio', { name: 'Sepia' })).toBeChecked()
       await expectNoAxeViolations()
-      await turn()
+      await turn(einkSwitch)
       expect(update).toHaveBeenLastCalledWith({ eink: false })
       await expect.element(note).not.toBeInTheDocument()
     })
@@ -866,20 +852,14 @@ describe('SettingsPopover', () => {
 
     beforeEach(() => localStorage.removeItem('recap-offers'))
 
-    /** Without the app's CSS the switch has no width to click, so it is turned from the keyboard. */
-    const turn = async () => {
-      await recapSwitch.element().focus()
-      await userEvent.keyboard(' ')
-    }
-
     it('is on by default for a signed-in reader, and turns the offer off and back on', async () => {
       await openSettings({ offersRecap: true })
       await expect.element(recapSwitch).toHaveAttribute('data-testid', 'reader-settings-recap')
       await expect.element(recapSwitch).toBeChecked()
-      await turn()
+      await turn(recapSwitch)
       await expect.element(recapSwitch).not.toBeChecked()
       expect(localStorage.getItem('recap-offers')).toBe('off')
-      await turn()
+      await turn(recapSwitch)
       await expect.element(recapSwitch).toBeChecked()
       expect(localStorage.getItem('recap-offers')).toBe('on')
       await expectNoAxeViolations()
@@ -1016,11 +996,6 @@ describe('SettingsPopover for a vertical book', () => {
   }
   const aids = { verticalBook: true, onAutoScroll: vi.fn(), onSpeedRead: vi.fn() }
   const verticalText = dialog.getByRole('switch', { name: 'Vertical text' })
-  /** Without the app's CSS the switch has no width to click, so it is turned from the keyboard. */
-  const turn = async () => {
-    await verticalText.element().focus()
-    await userEvent.keyboard(' ')
-  }
   const option = (name: string, choice: string) => group(name).getByRole('radio', { name: choice })
 
   it('offers vertical text for such a book alone', async () => {
@@ -1044,12 +1019,12 @@ describe('SettingsPopover for a vertical book', () => {
     await expect.element(autoScroll).toHaveAccessibleDescription('Not with vertical text.')
     await expect.element(dialog.getByRole('button', { name: 'Speed read' })).toBeEnabled()
 
-    await turn()
+    await turn(verticalText)
     expect(update).toHaveBeenCalledExactlyOnceWith({ vertical: false })
     await expect.element(note).not.toBeInTheDocument()
     await expect.element(option('Reading mode', 'Scroll')).toBeChecked()
     await expect.element(autoScroll).toBeEnabled()
-    await turn()
+    await turn(verticalText)
     expect(update).toHaveBeenLastCalledWith({ vertical: true })
   })
 

@@ -46,6 +46,12 @@ import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 const LIGHT: SiteLook = { dark: false, moreContrast: false, slowScreen: false }
 const DARK: SiteLook = { dark: true, moreContrast: false, slowScreen: false }
 
+/** Checks that `patch` changes a setting of this device's alone, which sync neither sends nor takes. */
+function expectStaysOnDevice(patch: Partial<ReaderPrefs>) {
+  expect(changesSynced(patch, DEFAULT_PREFS)).toBe(false)
+  expect(pickSynced({ ...DEFAULT_PREFS, ...patch })).toEqual(pickSynced(DEFAULT_PREFS))
+}
+
 describe('defaultTheme', () => {
   it('follows the site’s light or dark, in high contrast when the system asks for more contrast', () => {
     expect(defaultTheme({ dark: false, moreContrast: false })).toBe('light')
@@ -193,8 +199,7 @@ describe('justify', () => {
   })
 
   it('stays on this device', () => {
-    expect(changesSynced({ justify: false }, DEFAULT_PREFS)).toBe(false)
-    expect(pickSynced({ ...DEFAULT_PREFS, justify: false })).toEqual(pickSynced(DEFAULT_PREFS))
+    expectStaysOnDevice({ justify: false })
   })
 })
 
@@ -217,10 +222,7 @@ describe('text weight, spacing and margins', () => {
   })
 
   it.each(keys)('keeps %s on this device', (key) => {
-    for (const value of CHOICES[key].values) {
-      expect(changesSynced({ [key]: value }, DEFAULT_PREFS)).toBe(false)
-      expect(pickSynced({ ...DEFAULT_PREFS, [key]: value })).toEqual(pickSynced(DEFAULT_PREFS))
-    }
+    for (const value of CHOICES[key].values) expectStaysOnDevice({ [key]: value })
     const last = CHOICES[key].values.at(-1)
     expect(withSynced({ ...DEFAULT_PREFS, [key]: last }, pickSynced(DEFAULT_PREFS))[key]).toBe(last)
   })
@@ -252,8 +254,7 @@ describe('the reader’s own font', () => {
     expect(parsePrefs('{"ownFont":true}', LIGHT).ownFont).toBe(true)
     for (const ownFont of [false, 'true', 1, null])
       expect(parsePrefs(JSON.stringify({ ownFont }), LIGHT).ownFont, String(ownFont)).toBe(false)
-    expect(changesSynced({ ownFont: true }, DEFAULT_PREFS)).toBe(false)
-    expect(pickSynced({ ...DEFAULT_PREFS, ownFont: true })).toEqual(pickSynced(DEFAULT_PREFS))
+    expectStaysOnDevice({ ownFont: true })
   })
 
   it('stays on when another font arrives by sync, which changes only what is underneath', () => {
@@ -285,32 +286,17 @@ describe('the reader’s own font', () => {
   })
 })
 
-describe('spread', () => {
+describe.each(['spread', 'ruler'] as const)('%s', (key) => {
   it('is off unless it was saved as true', () => {
-    expect(DEFAULT_PREFS.spread).toBe(false)
-    expect(parsePrefs(null, LIGHT).spread).toBe(false)
-    expect(parsePrefs('{"spread":true}', LIGHT).spread).toBe(true)
-    for (const spread of [false, 'true', 1, null])
-      expect(parsePrefs(JSON.stringify({ spread }), LIGHT).spread).toBe(false)
+    expect(DEFAULT_PREFS[key]).toBe(false)
+    expect(parsePrefs(null, LIGHT)[key]).toBe(false)
+    expect(parsePrefs(JSON.stringify({ [key]: true }), LIGHT)[key]).toBe(true)
+    for (const value of [false, 'true', 1, null])
+      expect(parsePrefs(JSON.stringify({ [key]: value }), LIGHT)[key]).toBe(false)
   })
 
   it('stays on this device', () => {
-    expect(changesSynced({ spread: true }, DEFAULT_PREFS)).toBe(false)
-    expect(pickSynced({ ...DEFAULT_PREFS, spread: true })).toEqual(pickSynced(DEFAULT_PREFS))
-  })
-})
-
-describe('ruler', () => {
-  it('is off unless it was saved as true', () => {
-    expect(DEFAULT_PREFS.ruler).toBe(false)
-    expect(parsePrefs(null, LIGHT).ruler).toBe(false)
-    expect(parsePrefs('{"ruler":true}', LIGHT).ruler).toBe(true)
-    for (const ruler of [false, 'true', 1, null]) expect(parsePrefs(JSON.stringify({ ruler }), LIGHT).ruler).toBe(false)
-  })
-
-  it('stays on this device', () => {
-    expect(changesSynced({ ruler: true }, DEFAULT_PREFS)).toBe(false)
-    expect(pickSynced({ ...DEFAULT_PREFS, ruler: true })).toEqual(pickSynced(DEFAULT_PREFS))
+    expectStaysOnDevice({ [key]: true })
   })
 })
 
@@ -340,8 +326,7 @@ describe('eink', () => {
   })
 
   it('stays on this device', () => {
-    expect(changesSynced({ eink: true }, DEFAULT_PREFS)).toBe(false)
-    expect(pickSynced({ ...DEFAULT_PREFS, eink: true })).toEqual(pickSynced(DEFAULT_PREFS))
+    expectStaysOnDevice({ eink: true })
   })
 })
 
@@ -500,8 +485,7 @@ describe('progress', () => {
   })
 
   it('stays on this device', () => {
-    expect(changesSynced({ progress: 'time' }, DEFAULT_PREFS)).toBe(false)
-    expect(pickSynced({ ...DEFAULT_PREFS, progress: 'time' })).toEqual(pickSynced(DEFAULT_PREFS))
+    expectStaysOnDevice({ progress: 'time' })
   })
 
   it('offers page, percent and time left, in that order', () => {

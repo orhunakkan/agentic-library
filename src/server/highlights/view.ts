@@ -1,7 +1,7 @@
 import '@tanstack/react-start/server-only'
 import { resolve } from '~/shared/highlights/anchor'
 import { knownColor } from '~/shared/highlights/colors'
-import { type HighlightView, inReadingOrder } from '~/shared/highlights/group'
+import { type HighlightView, highlightPlace, inReadingOrder } from '~/shared/highlights/group'
 import type { BookPage } from '~/shared/highlights/page-text'
 import { knownStyle } from '~/shared/highlights/styles'
 import type { HighlightRow } from './store.ts'
@@ -17,21 +17,7 @@ export function toView(row: HighlightRow, pages: readonly BookPage[] | null): Hi
     tags: row.tags,
     text: row.exact,
     status: page ? found.status : 'missing',
-    place:
-      page && found.status !== 'missing'
-        ? {
-            chapterIndex: page.chapterIndex,
-            chapterTitle: page.chapterTitle,
-            chapter: page.chapterSlug,
-            page: page.page,
-            pageHref: page.href,
-            href: `${page.href}#highlight-${row.id}`,
-            label: page.label,
-            position: found.pageIndex,
-            start: found.start,
-            end: found.end,
-          }
-        : null,
+    place: page && found.status !== 'missing' ? highlightPlace(page, found.pageIndex, row.id, found) : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }
