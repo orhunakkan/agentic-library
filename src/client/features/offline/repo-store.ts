@@ -97,6 +97,57 @@ export interface RepoPictures {
   onPicture?: () => void
 }
 
+/** Stores every rendered file from `batches` under `(id, commit)` and returns their serialized byte count. */
+async function cacheRepoFiles(
+  cache: Cache,
+  id: string,
+  commit: string,
+  batches: AsyncIterable<readonly RepoFile[]>,
+  signal?: AbortSignal,
+): Promise<number> {
+  let bytes = 0
+  for await (const files of batches) {
+    signal?.throwIfAborted()
+    for (const file of files) {
+      const body = JSON.stringify(file)
+      bytes += body.length
+      await cache.put(repoFileUrl(id, commit, file.path), json(body))
+    }
+  }
+  return bytes
+}
+
+/** Fetches and caches each listed picture under `(id, commit)`, skipping 404s; returns total bytes and saved paths. */
+async function cacheRepoPictures(
+  cache: Cache,
+  id: string,
+  commit: string,
+  pictures: RepoPictures | undefined,
+  signal?: AbortSignal,
+): Promise<{ bytes: number; saved: string[] }> {
+  if (!pictures) return { bytes: 0, saved: [] }
+  let bytes = 0
+  const saved: string[] = []
+  await inBatches(pictures.paths, PICTURE_CONCURRENCY, async (path) => {
+    signal?.throwIfAborted()
+    const response = await pictures.fetch(path)
+    if (response.ok) {
+      bytes += Number(response.headers.get('content-length')) || 0
+      await cache.put(repoPictureUrl(id, commit, path), response)
+      saved.push(path)
+    } else if (response.status !== 404) throw new Error(`Picture ${path}: ${response.status}`)
+    pictures.onPicture?.()
+  })
+  return { bytes, saved }
+}
+
+/** Confirms every path in `files` is cached under `(id, commit)`, throwing on the first missing path. */
+async function assertAllFilesCached(cache: Cache, id: string, commit: string, files: readonly string[]): Promise<void> {
+  const held = new Set((await cache.keys()).map(pathnameOf))
+  const missing = files.find((path) => !held.has(siteUrl(repoFileUrl(id, commit, path)).pathname))
+  if (missing !== undefined) throw new Error(`The copy is missing ${missing}`)
+}
+
 /**
  * Saves a copy from its batches of rendered files, writing the copy's entry last.
  *
@@ -117,35 +168,14 @@ export async function saveRepoCopy(
   const commit = repo.commit
   const cache = await env.caches.open(REPOS_CACHE)
   const current = await readRepoCopy(id, env)
-  let bytes = 0
-  const saved: string[] = []
   let copied: RepoCopy
   try {
-    for await (const files of batches) {
-      signal?.throwIfAborted()
-      for (const file of files) {
-        const body = JSON.stringify(file)
-        bytes += body.length
-        await cache.put(repoFileUrl(id, commit, file.path), json(body))
-      }
-    }
+    const fileBytes = await cacheRepoFiles(cache, id, commit, batches, signal)
     signal?.throwIfAborted()
-    await inBatches(pictures?.paths ?? [], PICTURE_CONCURRENCY, async (path) => {
-      signal?.throwIfAborted()
-      const response = await (pictures as RepoPictures).fetch(path)
-      if (response.ok) {
-        bytes += Number(response.headers.get('content-length')) || 0
-        await cache.put(repoPictureUrl(id, commit, path), response)
-        saved.push(path)
-      } else if (response.status !== 404) throw new Error(`Picture ${path}: ${response.status}`)
-      pictures?.onPicture?.()
-    })
+    const { bytes: pictureBytes, saved } = await cacheRepoPictures(cache, id, commit, pictures, signal)
     signal?.throwIfAborted()
-    const held = new Set((await cache.keys()).map(pathnameOf))
-    const missing = copy.files.find((path) => !held.has(siteUrl(repoFileUrl(id, commit, path)).pathname))
-    if (missing !== undefined) throw new Error(`The copy is missing ${missing}`)
+    await assertAllFilesCached(cache, id, commit, copy.files)
     const folderBytes = JSON.stringify(folders).length
-    const picturesSkipped = copy.picturesSkipped === true
     copied = {
       v: REPO_COPY_VERSION,
       id,
@@ -153,10 +183,10 @@ export async function saveRepoCopy(
       repo,
       folders,
       commit,
-      bytes: bytes + folderBytes,
+      bytes: fileBytes + pictureBytes + folderBytes,
       savedAt: env.now(),
       pictures: saved.sort(),
-      picturesSkipped,
+      picturesSkipped: copy.picturesSkipped === true,
     }
     const summary = encodeRepoSummary(summaryOf(copied))
     await cache.put(repoCopyUrl(id), json(JSON.stringify(copied), { [REPO_SUMMARY_HEADER]: summary }))

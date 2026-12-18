@@ -10,7 +10,14 @@ import {
 import { isObject } from '~/shared/lib/json-shape'
 import { parseBatchFiles, parseOfflinePlan, parseTooLarge, planPictures, type RepoCopy } from '~/shared/offline/repo'
 import { planAppCache, refreshAppCache } from './app-cache'
-import { askPersistOnce, type DownloadOptions, defaultStorageManager, hasRoom } from './download'
+import {
+  askPersistOnce,
+  bindFetcher,
+  type DownloadOptions,
+  defaultStorageManager,
+  hasRoom,
+  isQuotaError,
+} from './download'
 import { saveRepoCopy, sweepRepoOrphans } from './repo-store'
 import { type OfflineEnv, offlineEnv, saveNav } from './store'
 
@@ -136,38 +143,33 @@ async function* batchesOf(context: Context, plan: RepoOfflinePlan, step: () => v
   }
 }
 
-const isQuotaError = (error: unknown) => error instanceof DOMException && error.name === 'QuotaExceededError'
+/** Thrown when storage fills up partway through an attempt, carrying the estimated byte need for the caller. */
+class NoRoom extends Error {
+  constructor(readonly bytes: number) {
+    super('no_room')
+  }
+}
 
-/**
- * Downloads saved repository `id` at its pinned commit: the plan, the app's files, each batch in turn, then its
- * pictures through the raw route, saved through `saveRepoCopy`, so a copy already here keeps opening until the new one
- * is whole. Past 200 pictures or 30 MB of them it keeps none. When the repository moves to another commit partway, it
- * starts again once.
- */
-export async function downloadRepo(
-  id: string,
-  options: RepoDownloadOptions,
-  env: OfflineEnv = offlineEnv(),
+/** Runs one download attempt for `context.id`, wrapping quota errors with the byte estimate `needed`. */
+async function attemptRepoDownload(
+  context: Context,
+  options: Pick<RepoDownloadOptions, 'account' | 'nav' | 'onProgress'>,
+  manager: DownloadOptions['storageManager'],
 ): Promise<RepoDownloadResult> {
-  const { signal, onProgress, nav, account } = options
-  const manager = options.storageManager === undefined ? defaultStorageManager() : options.storageManager
-  /** Called on its own, never as `context.fetcher(…)`: the browser's fetch throws "Illegal invocation" on any `this`. */
-  const given = options.fetcher ?? fetch
-  const fetcher: typeof fetch = (input, init) => given(input, init)
-  const context: Context = { id, fetcher, signal, wait: options.wait ?? sleep, env }
-  let needed = 0
-  const attempt = async (): Promise<RepoDownloadResult> => {
-    let done = 0
-    let total = 1
-    const step = () => {
-      done++
-      onProgress?.(Math.min(100, Math.round((done / total) * 100)))
-    }
-    onProgress?.(0)
-    const plan = await fetchPlan(context)
-    const pictures = planPictures(plan)
-    needed = plan.bytes * RENDER_RATIO + pictures.bytes
-    if (!(await hasRoom(needed, manager))) return { result: 'no_room', bytes: needed }
+  const { id, signal, env } = context
+  const { account, nav, onProgress } = options
+  let done = 0
+  let total = 1
+  const step = () => {
+    done++
+    onProgress?.(Math.min(100, Math.round((done / total) * 100)))
+  }
+  onProgress?.(0)
+  const plan = await fetchPlan(context)
+  const pictures = planPictures(plan)
+  const needed = plan.bytes * RENDER_RATIO + pictures.bytes
+  if (!(await hasRoom(needed, manager))) return { result: 'no_room', bytes: needed }
+  try {
     await askPersistOnce(env, manager)
     const appPlan = await planAppCache(env, context.fetcher)
     const batches = Math.ceil(plan.files.length / OFFLINE_BATCH_MAX)
@@ -192,17 +194,41 @@ export async function downloadRepo(
     if (nav !== undefined) await saveNav(nav, env)
     onProgress?.(100)
     return { result: 'ok', copy }
+  } catch (error) {
+    if (isQuotaError(error)) throw new NoRoom(needed)
+    throw error
   }
+}
+
+/** Maps a caught attempt error to a download result once orphans have been swept. */
+function errorToRepoResult(error: unknown, signal?: AbortSignal): RepoDownloadResult {
+  if (signal?.aborted) return { result: 'cancelled' }
+  if (error instanceof Stopped && error.tooLarge) return { result: 'too_large', tooLarge: error.tooLarge }
+  if (error instanceof NoRoom) return { result: 'no_room', bytes: error.bytes }
+  return { result: 'failed' }
+}
+
+/**
+ * Downloads saved repository `id` at its pinned commit: the plan, the app's files, each batch in turn, then its
+ * pictures through the raw route, saved through `saveRepoCopy`, so a copy already here keeps opening until the new one
+ * is whole. Past 200 pictures or 30 MB of them it keeps none. When the repository moves to another commit partway, it
+ * starts again once.
+ */
+export async function downloadRepo(
+  id: string,
+  options: RepoDownloadOptions,
+  env: OfflineEnv = offlineEnv(),
+): Promise<RepoDownloadResult> {
+  const { signal } = options
+  const manager = options.storageManager === undefined ? defaultStorageManager() : options.storageManager
+  const context: Context = { id, fetcher: bindFetcher(options.fetcher), signal, wait: options.wait ?? sleep, env }
   for (let tries = 0; ; tries++) {
     try {
-      return await attempt()
+      return await attemptRepoDownload(context, options, manager)
     } catch (error) {
       await sweepRepoOrphans(env).catch(() => {})
-      if (signal?.aborted) return { result: 'cancelled' }
-      if (error instanceof Stopped && error.reason === 'changed' && tries === 0) continue
-      if (error instanceof Stopped && error.tooLarge) return { result: 'too_large', tooLarge: error.tooLarge }
-      if (isQuotaError(error)) return { result: 'no_room', bytes: needed }
-      return { result: 'failed' }
+      if (!signal?.aborted && error instanceof Stopped && error.reason === 'changed' && tries === 0) continue
+      return errorToRepoResult(error, signal)
     }
   }
 }

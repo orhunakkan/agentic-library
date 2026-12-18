@@ -1,3 +1,4 @@
+import type { I18n, MessageDescriptor } from '@lingui/core'
 import { msg, plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useRouter } from '@tanstack/react-router'
@@ -21,11 +22,94 @@ type ItemState =
   | { kind: 'failed'; failure: ArticleFailure; discardFailed?: boolean }
   | { kind: 'gone' }
 
+type ShownItemState = Extract<ItemState, { kind: 'held' | 'failed' }>
+
 const textButton =
   'font-semibold text-ink underline decoration-line underline-offset-4 transition hover:decoration-accent'
 
 export const savingText = (count: number) =>
   msg`Saving ${plural(count, { one: '# newsletter', other: '# newsletters' })} from your email…`
+
+/** Records a failed discard on a held or failed newsletter without disturbing one that is saving or already gone. */
+function markDiscardFailed(now: Record<string, ItemState>, id: string): Record<string, ItemState> {
+  const state = now[id]
+  if (state?.kind === 'failed') return { ...now, [id]: { ...state, discardFailed: true } }
+  if (state === undefined || state.kind === 'held') return { ...now, [id]: { kind: 'held', discardFailed: true } }
+  return now
+}
+
+/** The alert message for a newsletter whose save or discard failed, or null when it is simply held. */
+function alertMessage(state: ShownItemState, i18n: I18n): MessageDescriptor | null {
+  if (state.discardFailed) return msg`Couldn’t discard it. Try again.`
+  if (state.kind === 'failed') return articleFailureText(state.failure, i18n)
+  return null
+}
+
+function MailWaitingItem({
+  item,
+  state,
+  onSave,
+  onDiscard,
+}: {
+  item: MailItemView
+  state: ShownItemState
+  onSave: () => void
+  onDiscard: () => void
+}) {
+  const { t, i18n } = useLingui()
+  const subject = item.subject || t`No subject`
+  const sender = item.sender.name || item.sender.address
+  const alert = alertMessage(state, i18n)
+  const held = state.kind === 'held'
+  return (
+    <li
+      className="rounded-xl border border-line bg-surface px-4 py-3 text-[14.5px]"
+      data-testid="mail-item"
+      data-key={item.id}
+    >
+      <p className="font-semibold text-ink [overflow-wrap:anywhere]">
+        <Trans>
+          {subject}
+          <span className="font-normal text-muted"> · from {sender}</span>
+        </Trans>
+      </p>
+      {!item.senderVerified && (
+        <p className="mt-1 font-semibold text-ink" data-testid="mail-unverified">
+          {t`Sender not verified`}
+        </p>
+      )}
+      {alert ? (
+        <p className="mt-1 text-body" role="alert">
+          {t(alert)}
+        </p>
+      ) : (
+        <p className="mt-1 text-body">
+          {t`Folio couldn’t confirm who sent it, so it wasn’t saved. Save it only if you expected it.`}
+        </p>
+      )}
+      <div className="mt-2 flex gap-5">
+        <button
+          type="button"
+          className={textButton}
+          aria-label={held ? t`Save ${subject}` : t`Retry ${subject}`}
+          onClick={onSave}
+          data-testid={held ? 'mail-item-save' : 'mail-item-retry'}
+        >
+          {held ? t`Save` : t`Retry`}
+        </button>
+        <button
+          type="button"
+          className={textButton}
+          aria-label={t`Discard ${subject}`}
+          onClick={onDiscard}
+          data-testid="mail-item-discard"
+        >
+          {t`Discard`}
+        </button>
+      </div>
+    </li>
+  )
+}
 
 /**
  * The newsletters emailed to the reader, which the Articles page saves as articles once it is hydrated, one at a time,
@@ -42,7 +126,7 @@ export function MailWaitingList({
   imageBytesUsed: number
   limits: InstanceLimits
 }) {
-  const { t, i18n } = useLingui()
+  const { t } = useLingui()
   const router = useRouter()
   /** Save and Discard need JavaScript, so a held newsletter shows only once the page is running. */
   const mounted = useMounted()
@@ -78,20 +162,13 @@ export function MailWaitingList({
 
   const discard = async (id: string) => {
     if (await discardMailItem(id)) setStates((now) => ({ ...now, [id]: { kind: 'gone' } }))
-    else
-      setStates((now) => {
-        const state = now[id]
-        if (state?.kind === 'failed') return { ...now, [id]: { ...state, discardFailed: true } }
-        return state === undefined || state.kind === 'held'
-          ? { ...now, [id]: { kind: 'held', discardFailed: true } }
-          : now
-      })
+    else setStates((now) => markDiscardFailed(now, id))
   }
 
   const saving = items.filter((item) => states[item.id]?.kind === 'saving').length
   /** The failures, and the unverified newsletters the reader hasn't chosen for yet, in the order they came. */
   const shown = items.flatMap((item) => {
-    const state = states[item.id] ?? (item.senderVerified || !mounted ? undefined : { kind: 'held' })
+    const state = states[item.id] ?? (item.senderVerified || !mounted ? undefined : { kind: 'held' as const })
     return state?.kind === 'failed' || state?.kind === 'held' ? [{ item, state }] : []
   })
   if (!saving && !shown.length) return null
@@ -104,73 +181,15 @@ export function MailWaitingList({
       )}
       {shown.length > 0 && (
         <ul className="mt-3 flex flex-col gap-3">
-          {shown.map(({ item, state }) => {
-            const subject = item.subject || t`No subject`
-            const sender = item.sender.name || item.sender.address
-            return (
-              <li
-                key={item.id}
-                className="rounded-xl border border-line bg-surface px-4 py-3 text-[14.5px]"
-                data-testid="mail-item"
-                data-key={item.id}
-              >
-                <p className="font-semibold text-ink [overflow-wrap:anywhere]">
-                  <Trans>
-                    {subject}
-                    <span className="font-normal text-muted"> · from {sender}</span>
-                  </Trans>
-                </p>
-                {!item.senderVerified && (
-                  <p className="mt-1 font-semibold text-ink" data-testid="mail-unverified">
-                    {t`Sender not verified`}
-                  </p>
-                )}
-                {state.kind === 'held' && !state.discardFailed ? (
-                  <p className="mt-1 text-body">
-                    {t`Folio couldn’t confirm who sent it, so it wasn’t saved. Save it only if you expected it.`}
-                  </p>
-                ) : (
-                  <p className="mt-1 text-body" role="alert">
-                    {state.discardFailed
-                      ? t`Couldn’t discard it. Try again.`
-                      : state.kind === 'failed' && t(articleFailureText(state.failure, i18n))}
-                  </p>
-                )}
-                <div className="mt-2 flex gap-5">
-                  {state.kind === 'held' ? (
-                    <button
-                      type="button"
-                      className={textButton}
-                      aria-label={t`Save ${subject}`}
-                      onClick={() => void save([item.id])}
-                      data-testid="mail-item-save"
-                    >
-                      {t`Save`}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className={textButton}
-                      aria-label={t`Retry ${subject}`}
-                      onClick={() => void save([item.id])}
-                      data-testid="mail-item-retry"
-                    >
-                      {t`Retry`}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className={textButton}
-                    aria-label={t`Discard ${subject}`}
-                    onClick={() => void discard(item.id)}
-                    data-testid="mail-item-discard"
-                  >
-                    {t`Discard`}
-                  </button>
-                </div>
-              </li>
-            )
-          })}
+          {shown.map(({ item, state }) => (
+            <MailWaitingItem
+              key={item.id}
+              item={item}
+              state={state}
+              onSave={() => void save([item.id])}
+              onDiscard={() => void discard(item.id)}
+            />
+          ))}
         </ul>
       )}
     </div>

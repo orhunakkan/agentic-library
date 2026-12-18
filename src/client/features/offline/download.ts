@@ -24,6 +24,18 @@ export interface DownloadOptions {
 
 export const defaultStorageManager = () => (typeof navigator === 'undefined' ? null : (navigator.storage ?? null))
 
+/** Whether `error` is the browser reporting that storage quota ran out. */
+export const isQuotaError = (error: unknown): boolean =>
+  error instanceof DOMException && error.name === 'QuotaExceededError'
+
+/**
+ * Wraps `given` (or `fetch`) so it is called unbound: the browser's `fetch` throws "Illegal invocation" on any `this`.
+ */
+export function bindFetcher(given?: typeof fetch): typeof fetch {
+  const fetcher = given ?? fetch
+  return (input, init) => fetcher(input, init)
+}
+
 async function fetchCopy(slug: string, fetcher: typeof fetch, signal?: AbortSignal): Promise<OfflineBook | null> {
   const response = await fetcher(offlineBookUrl(slug), { cache: 'no-store', credentials: 'same-origin', signal })
   if (!response.ok) return null

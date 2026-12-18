@@ -1,7 +1,7 @@
 import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import { Link, useRouteContext } from '@tanstack/react-router'
-import { CircleAlert, CircleCheck, TriangleAlert } from 'lucide-react'
+import { CircleAlert, CircleCheck, type LucideIcon, TriangleAlert } from 'lucide-react'
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 import { PageFrame } from '~/client/components/PageFrame'
 import { cn } from '~/client/lib/cn'
@@ -195,6 +195,49 @@ export function Button({
       )}
       {...button}
     />
+  )
+}
+
+export interface AccountRowAction {
+  intent: string
+  field: string
+  testId: string
+  ariaLabel: string
+  label: ReactNode
+}
+
+/** One row in an account section's list of revocable items, paired with its `/account` POST form. */
+export function AccountActionRow({
+  icon: Icon,
+  testId,
+  itemId,
+  action,
+  children,
+}: {
+  icon: LucideIcon
+  testId: string
+  itemId: string
+  action: AccountRowAction
+  children: ReactNode
+}) {
+  return (
+    <li
+      data-testid={testId}
+      data-key={itemId}
+      className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <div className="flex min-w-0 items-start gap-3 text-[14.5px]">
+        <Icon className="mt-0.5 size-5 shrink-0 text-subtle" aria-hidden />
+        <div className="min-w-0">{children}</div>
+      </div>
+      <form method="post" action="/account" className="shrink-0">
+        <input type="hidden" name="intent" value={action.intent} />
+        <input type="hidden" name={action.field} value={itemId} />
+        <Button variant="secondary" data-testid={action.testId} data-key={itemId} aria-label={action.ariaLabel}>
+          {action.label}
+        </Button>
+      </form>
+    </li>
   )
 }
 

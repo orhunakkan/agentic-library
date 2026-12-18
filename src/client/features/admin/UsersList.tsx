@@ -98,106 +98,118 @@ function Actions({ user, busy, onChoose }: { user: AdminUserView } & Omit<ListPr
   )
 }
 
-export function UsersList({ users, busy, onChoose }: ListProps) {
-  const { t, i18n } = useLingui()
+function UsersTable({ users, busy, onChoose }: ListProps) {
+  const { t } = useLingui()
   return (
-    <>
-      <div className="relative hidden overflow-x-auto rounded-[22px] border border-line bg-surface md:block">
-        <table className="w-full min-w-[800px] text-left text-[14.5px]">
-          <thead className="border-b border-line text-[13px] text-muted">
-            <tr>
-              <th scope="col" className="px-5 py-3 font-semibold">
-                {t`User`}
+    <div className="relative hidden overflow-x-auto rounded-[22px] border border-line bg-surface md:block">
+      <table className="w-full min-w-[800px] text-left text-[14.5px]">
+        <thead className="border-b border-line text-[13px] text-muted">
+          <tr>
+            <th scope="col" className="px-5 py-3 font-semibold">
+              {t`User`}
+            </th>
+            {COLUMNS.map((column) => (
+              <th key={column.id} scope="col" className="px-3 py-3 font-semibold">
+                {t(column)}
               </th>
-              {COLUMNS.map((column) => (
-                <th key={column.id} scope="col" className="px-3 py-3 font-semibold">
-                  {t(column)}
-                </th>
-              ))}
+            ))}
+            {onChoose && (
+              <th scope="col" className="px-3 py-3">
+                <span className="sr-only">{t`Actions`}</span>
+              </th>
+            )}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line">
+          {users.map((user) => (
+            <tr
+              key={user.username}
+              id={`user-${user.username}`}
+              data-testid="user"
+              data-key={user.username}
+              className="scroll-mt-[calc(var(--site-nav-h)+24px)] target:bg-accent-soft"
+            >
+              <th scope="row" className="px-5 py-2.5 font-medium whitespace-nowrap text-ink">
+                {user.username}
+                {user.you && <You />}
+              </th>
+              <td className="px-3 py-2.5 text-ink">
+                <Role user={user} />
+              </td>
+              <td className="px-3 py-2.5">
+                <Status user={user} />
+              </td>
+              <td className="px-3 py-2.5 whitespace-nowrap text-muted">
+                {user.lastActiveAt ? <DateTime iso={user.lastActiveAt} /> : '—'}
+              </td>
+              <td className="px-3 py-2.5 text-muted">{user.sessions}</td>
+              <td className="px-3 py-2.5 text-muted">{user.hasKey ? t`Saved` : '—'}</td>
+              <td
+                className={cn(
+                  'px-3 py-2.5',
+                  user.email === 'bounced' ? 'text-red-700 dark:text-red-300' : 'text-muted',
+                )}
+              >
+                {t(EMAIL_TEXT[user.email])}
+              </td>
               {onChoose && (
-                <th scope="col" className="px-3 py-3">
-                  <span className="sr-only">{t`Actions`}</span>
-                </th>
+                <td className="px-3 py-1 text-right">
+                  <Actions user={user} busy={busy} onChoose={onChoose} />
+                </td>
               )}
             </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {users.map((user) => (
-              <tr
-                key={user.username}
-                id={`user-${user.username}`}
-                data-testid="user"
-                data-key={user.username}
-                className="scroll-mt-[calc(var(--site-nav-h)+24px)] target:bg-accent-soft"
-              >
-                <th scope="row" className="px-5 py-2.5 font-medium whitespace-nowrap text-ink">
-                  {user.username}
-                  {user.you && <You />}
-                </th>
-                <td className="px-3 py-2.5 text-ink">
-                  <Role user={user} />
-                </td>
-                <td className="px-3 py-2.5">
-                  <Status user={user} />
-                </td>
-                <td className="px-3 py-2.5 whitespace-nowrap text-muted">
-                  {user.lastActiveAt ? <DateTime iso={user.lastActiveAt} /> : '—'}
-                </td>
-                <td className="px-3 py-2.5 text-muted">{user.sessions}</td>
-                <td className="px-3 py-2.5 text-muted">{user.hasKey ? t`Saved` : '—'}</td>
-                <td
-                  className={cn(
-                    'px-3 py-2.5',
-                    user.email === 'bounced' ? 'text-red-700 dark:text-red-300' : 'text-muted',
-                  )}
-                >
-                  {t(EMAIL_TEXT[user.email])}
-                </td>
-                {onChoose && (
-                  <td className="px-3 py-1 text-right">
-                    <Actions user={user} busy={busy} onChoose={onChoose} />
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
 
-      <ul className="space-y-3 md:hidden">
-        {users.map((user) => (
-          <li
-            key={user.username}
-            data-testid="user"
-            data-key={user.username}
-            className="rounded-[22px] border border-line bg-surface p-4"
-          >
-            <div className="flex items-start gap-3">
-              <div className="min-w-0 flex-1">
-                <p className="font-medium break-words text-ink">
-                  {user.username}
-                  {user.you && <You />}
-                </p>
-                <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[14px] text-muted">
-                  <Role user={user} />
-                  <span aria-hidden>·</span>
-                  <Status user={user} />
-                  <span aria-hidden>·</span>
-                  <span>{t(sessionsText(user.sessions, i18n.locale))}</span>
-                  <span aria-hidden>·</span>
-                  <span>{user.hasKey ? t`Key saved` : t`No key`}</span>
-                  <span aria-hidden>·</span>
-                  <span>{t(EMAIL_CARD_TEXT[user.email])}</span>
-                </p>
-                <p className="mt-1 text-[14px] text-muted">
-                  <LastActive iso={user.lastActiveAt} />
-                </p>
-              </div>
-              <Actions user={user} busy={busy} onChoose={onChoose} />
+function UsersCards({ users, busy, onChoose }: ListProps) {
+  const { t, i18n } = useLingui()
+  return (
+    <ul className="space-y-3 md:hidden">
+      {users.map((user) => (
+        <li
+          key={user.username}
+          data-testid="user"
+          data-key={user.username}
+          className="rounded-[22px] border border-line bg-surface p-4"
+        >
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="font-medium break-words text-ink">
+                {user.username}
+                {user.you && <You />}
+              </p>
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[14px] text-muted">
+                <Role user={user} />
+                <span aria-hidden>·</span>
+                <Status user={user} />
+                <span aria-hidden>·</span>
+                <span>{t(sessionsText(user.sessions, i18n.locale))}</span>
+                <span aria-hidden>·</span>
+                <span>{user.hasKey ? t`Key saved` : t`No key`}</span>
+                <span aria-hidden>·</span>
+                <span>{t(EMAIL_CARD_TEXT[user.email])}</span>
+              </p>
+              <p className="mt-1 text-[14px] text-muted">
+                <LastActive iso={user.lastActiveAt} />
+              </p>
             </div>
-          </li>
-        ))}
-      </ul>
+            <Actions user={user} busy={busy} onChoose={onChoose} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+export function UsersList(props: ListProps) {
+  return (
+    <>
+      <UsersTable {...props} />
+      <UsersCards {...props} />
     </>
   )
 }

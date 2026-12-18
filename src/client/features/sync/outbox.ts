@@ -54,6 +54,45 @@ interface Held {
   item: OutboxItem
 }
 
+/** When the next send is due: the earliest of each waiting group's first add plus its delay, or Infinity. */
+function earliestDue(waitingSince: Record<Group, number | null>): number {
+  return Math.min(
+    ...GROUPS.map((group) => {
+      const since = waitingSince[group]
+      return since === null ? Number.POSITIVE_INFINITY : since + SEND_AFTER_MS[group]
+    }),
+  )
+}
+
+/** Splits held writes into request batches: reading, listening and settings chunks first, then time chunks. */
+function buildBatches(entries: Iterable<Held>, zone: () => string | null): { batch: SyncBatch; entries: Held[] }[] {
+  const all = [...entries]
+  const time = all.filter((entry) => entry.group === 'time')
+  const reading = all.filter((entry) => entry.group === 'reading')
+  const listening = all.filter((entry) => entry.group === 'listening')
+  const settings = all.find((entry) => entry.group === 'settings')
+  const out: { batch: SyncBatch; entries: Held[] }[] = []
+  const count = Math.max(reading.length, listening.length, settings ? 1 : 0)
+  for (let i = 0; i < count; i += MAX_BATCH_ITEMS) {
+    const readingChunk = reading.slice(i, i + MAX_BATCH_ITEMS)
+    const listeningChunk = listening.slice(i, i + MAX_BATCH_ITEMS)
+    const heldSettings = i === 0 ? settings : undefined
+    const batch: SyncBatch = {}
+    if (readingChunk.length) batch.reading = readingChunk.map((entry) => entry.item as ReadingWrite)
+    if (listeningChunk.length) batch.listening = listeningChunk.map((entry) => entry.item as ListeningWrite)
+    if (heldSettings) batch.settings = heldSettings.item as SettingsWrite
+    out.push({ batch, entries: [...readingChunk, ...listeningChunk, ...(heldSettings ? [heldSettings] : [])] })
+  }
+  for (let i = 0; i < time.length; i += MAX_BATCH_ITEMS) {
+    const timeChunk = time.slice(i, i + MAX_BATCH_ITEMS)
+    const currentZone = zone()
+    const batch: SyncBatch = { time: timeChunk.map((entry) => entry.item as TimeWrite) }
+    if (currentZone !== null) batch.zone = currentZone
+    out.push({ batch, entries: timeChunk })
+  }
+  return out
+}
+
 export function createOutbox(deps: OutboxDeps): Outbox {
   let account: string | null = null
   let epoch = 0
@@ -76,19 +115,10 @@ export function createOutbox(deps: OutboxDeps): Outbox {
     waitingSince[group] ??= deps.now()
   }
 
-  /** When the next send is due: the earliest of each waiting group's first add plus its delay, or Infinity. */
-  const nextDue = () =>
-    Math.min(
-      ...GROUPS.map((group) => {
-        const since = waitingSince[group]
-        return since === null ? Number.POSITIVE_INFINITY : since + SEND_AFTER_MS[group]
-      }),
-    )
-
   const schedule = () => {
     cancelTimer()
     if (account === null || held.size === 0) return
-    const at = retryAt ?? nextDue()
+    const at = retryAt ?? earliestDue(waitingSince)
     if (!Number.isFinite(at)) return
     timer = deps.setTimer(
       () => {
@@ -125,34 +155,6 @@ export function createOutbox(deps: OutboxDeps): Outbox {
     if (retryAt === null) schedule()
   }
 
-  const batches = () => {
-    const all = [...held.values()]
-    const time = all.filter((h) => h.group === 'time')
-    const reading = all.filter((h) => h.group === 'reading')
-    const listening = all.filter((h) => h.group === 'listening')
-    const settings = all.find((h) => h.group === 'settings')
-    const out: { batch: SyncBatch; entries: Held[] }[] = []
-    for (let i = 0; i === 0 || i < Math.max(reading.length, listening.length); i += MAX_BATCH_ITEMS) {
-      const readingChunk = reading.slice(i, i + MAX_BATCH_ITEMS)
-      const listeningChunk = listening.slice(i, i + MAX_BATCH_ITEMS)
-      const heldSettings = i === 0 ? settings : undefined
-      if (!readingChunk.length && !listeningChunk.length && !heldSettings) continue
-      const batch: SyncBatch = {}
-      if (readingChunk.length) batch.reading = readingChunk.map((h) => h.item as ReadingWrite)
-      if (listeningChunk.length) batch.listening = listeningChunk.map((h) => h.item as ListeningWrite)
-      if (heldSettings) batch.settings = heldSettings.item as SettingsWrite
-      out.push({ batch, entries: [...readingChunk, ...listeningChunk, ...(heldSettings ? [heldSettings] : [])] })
-    }
-    for (let i = 0; i < time.length; i += MAX_BATCH_ITEMS) {
-      const timeChunk = time.slice(i, i + MAX_BATCH_ITEMS)
-      const zone = deps.zone()
-      const batch: SyncBatch = { time: timeChunk.map((h) => h.item as TimeWrite) }
-      if (zone !== null) batch.zone = zone
-      out.push({ batch, entries: timeChunk })
-    }
-    return out
-  }
-
   const forget = (entries: Held[]) => {
     for (const entry of entries) {
       const key = keyOf(entry.item)
@@ -165,7 +167,7 @@ export function createOutbox(deps: OutboxDeps): Outbox {
     const mine = epoch
     cancelTimer()
     clearWaiting()
-    const out = batches()
+    const out = buildBatches(held.values(), deps.zone)
     const sending = keepalive ? out.map(({ batch }) => deps.send(batch, { keepalive })) : null
     for (const [i, { batch, entries }] of out.entries()) {
       const result = await (sending?.[i] ?? deps.send(batch, { keepalive }))
@@ -184,7 +186,7 @@ export function createOutbox(deps: OutboxDeps): Outbox {
       failures = 0
       retryAt = null
     }
-    for (const h of held.values()) markWaiting(h.group)
+    for (const entry of held.values()) markWaiting(entry.group)
     schedule()
   }
 
@@ -203,7 +205,7 @@ export function createOutbox(deps: OutboxDeps): Outbox {
     add,
     flush,
     size: () => held.size,
-    timeSize: () => [...held.values()].filter((h) => h.group === 'time').length,
+    timeSize: () => [...held.values()].filter((entry) => entry.group === 'time').length,
   }
 }
 

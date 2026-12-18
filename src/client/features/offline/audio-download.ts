@@ -5,7 +5,14 @@ import { AUDIO_CACHE, type OfflineAudiobook } from '~/shared/offline/audio'
 import { planAppCache, refreshAppCache } from './app-cache'
 import { holdingAudio } from './audio-locks'
 import { audioWritable, dropAudioCopy, readWholeAudioCopy, saveAudioCopy } from './audio-store'
-import { askPersistOnce, type DownloadOptions, defaultStorageManager, hasRoom } from './download'
+import {
+  askPersistOnce,
+  bindFetcher,
+  type DownloadOptions,
+  defaultStorageManager,
+  hasRoom,
+  isQuotaError,
+} from './download'
 import { addFiles, afterRemoval, type OfflineEnv, offlineEnv, saveNav } from './store'
 
 /** From this size a download asks first: a 2 GB audiobook on a phone's data plan shouldn't take one press. */
@@ -36,8 +43,6 @@ class Broken extends Error {
     super('The stream broke')
   }
 }
-
-const isQuotaError = (error: unknown) => error instanceof DOMException && error.name === 'QuotaExceededError'
 
 /** Whether a 206 answer starts at byte `at`, as its `Content-Range` says. */
 const startsAt = (response: Response, at: number) =>
@@ -109,6 +114,60 @@ async function saveFile(href: string, file: AudiobookFile, run: FileRun): Promis
 /** Where file `n` of audiobook `id` is served: the address its chapters play from. */
 const fileHref = (id: string, n: number) => `${privateBookHref(id)}/audio/${n}`
 
+interface AudioTransferContext {
+  account: string
+  bytes: number
+  caches: CacheStorage
+  fetcher: typeof fetch
+  manager: DownloadOptions['storageManager']
+  nav?: unknown
+  onProgress?: (percent: number) => void
+  signal?: AbortSignal
+  env: OfflineEnv
+}
+
+/** Runs the locked download body: reuses an already-finished copy, or streams the cover and audio files into OPFS. */
+async function transferAudiobook(
+  page: PrivateAudiobookPage,
+  context: AudioTransferContext,
+): Promise<AudioDownloadResult> {
+  const { account, bytes, caches, fetcher, manager, nav, onProgress, signal, env } = context
+  /** Another download of this book, in this tab or another, may have kept it whole while this one waited. */
+  const kept = await readWholeAudioCopy(page.id, env)
+  if (kept?.account === account) {
+    onProgress?.(100)
+    return { result: 'ok', copy: kept }
+  }
+  let done = 0
+  const report = () => onProgress?.(Math.min(100, Math.floor((done * 100) / Math.max(1, bytes))))
+  try {
+    onProgress?.(0)
+    await askPersistOnce(env, manager)
+    await refreshAppCache({ force: true, plan: await planAppCache(env, fetcher), signal, fetcher }, env)
+    const cache = await caches.open(AUDIO_CACHE)
+    if (page.image) await addFiles(cache, [page.image.src], 1, { signal })
+    for (const file of page.files) {
+      signal?.throwIfAborted()
+      const before = done
+      const onWritten = (written: number) => {
+        done = before + written
+        report()
+      }
+      await saveFile(fileHref(page.id, file.n), file, { id: page.id, fetcher, signal, env, onWritten })
+    }
+    signal?.throwIfAborted()
+    const copy = await saveAudioCopy({ id: page.id, account, page }, env)
+    if (nav !== undefined) await saveNav(nav, env)
+    onProgress?.(100)
+    return { result: 'ok', copy }
+  } catch (error) {
+    await dropAudioCopy(page.id, env).catch(() => {})
+    if (signal?.aborted) return { result: 'cancelled' }
+    if (isQuotaError(error)) return { result: 'no_room', bytes }
+    return { result: 'failed' }
+  }
+}
+
 /**
  * Downloads one of the reader's audiobooks to this browser: the app's files, the cover, each audio file in turn
  * streamed into the Origin Private File System, then the copy's entry. One file at a time keeps the owner's server and
@@ -120,52 +179,25 @@ export async function downloadAudiobook(
   env: OfflineEnv = offlineEnv(),
 ): Promise<AudioDownloadResult> {
   const { signal, onProgress, nav, account } = options
-  const given = options.fetcher ?? fetch
-  /** Called on its own, never as `options.fetcher(…)`: the browser's fetch throws "Illegal invocation" on any `this`. */
-  const fetcher: typeof fetch = (input, init) => given(input, init)
+  const fetcher = bindFetcher(options.fetcher)
   const manager = options.storageManager === undefined ? defaultStorageManager() : options.storageManager
   const bytes = page.files.reduce((sum, file) => sum + file.bytes, 0)
   if (!env.caches || !(await env.files?.())) return { result: 'unavailable' }
   if (!(await hasRoom(bytes, manager))) return { result: 'no_room', bytes }
-  const run = async (): Promise<AudioDownloadResult> => {
-    /** Another download of this book, in this tab or another, may have kept it whole while this one waited. */
-    const kept = await readWholeAudioCopy(page.id, env)
-    if (kept?.account === account) {
-      onProgress?.(100)
-      return { result: 'ok', copy: kept }
-    }
-    let done = 0
-    const report = () => onProgress?.(Math.min(100, Math.floor((done * 100) / Math.max(1, bytes))))
-    try {
-      onProgress?.(0)
-      await askPersistOnce(env, manager)
-      await refreshAppCache({ force: true, plan: await planAppCache(env, fetcher), signal, fetcher }, env)
-      const cache = await (env.caches as CacheStorage).open(AUDIO_CACHE)
-      if (page.image) await addFiles(cache, [page.image.src], 1, { signal })
-      for (const file of page.files) {
-        signal?.throwIfAborted()
-        const before = done
-        const onWritten = (written: number) => {
-          done = before + written
-          report()
-        }
-        await saveFile(fileHref(page.id, file.n), file, { id: page.id, fetcher, signal, env, onWritten })
-      }
-      signal?.throwIfAborted()
-      const copy = await saveAudioCopy({ id: page.id, account, page }, env)
-      if (nav !== undefined) await saveNav(nav, env)
-      onProgress?.(100)
-      return { result: 'ok', copy }
-    } catch (error) {
-      await dropAudioCopy(page.id, env).catch(() => {})
-      if (signal?.aborted) return { result: 'cancelled' }
-      if (isQuotaError(error)) return { result: 'no_room', bytes }
-      return { result: 'failed' }
-    }
+  const context: AudioTransferContext = {
+    account,
+    bytes,
+    caches: env.caches,
+    fetcher,
+    manager,
+    nav,
+    onProgress,
+    signal,
+    env,
   }
   let outcome: AudioDownloadResult
   try {
-    outcome = await holdingAudio(page.id, run, signal)
+    outcome = await holdingAudio(page.id, () => transferAudiobook(page, context), signal)
   } catch {
     /** Cancelled while it waited for another download of this book to end: it wrote nothing, so has nothing to undo. */
     return { result: 'cancelled' }

@@ -11,7 +11,7 @@ import { MAX_OPDS_KEYS } from '~/shared/opds/limits'
 import { LIMITED_MESSAGE, NETWORK_MESSAGE, SHOWN_ONCE } from './access-token-text'
 import { FAILED_MESSAGE, WRONG_PASSWORD_MESSAGE } from './account-messages'
 import { type Confirmation, ConfirmFirst } from './ConfirmFirst'
-import { Button, mutedText, Notice, Section, TextField } from './ui'
+import { AccountActionRow, Button, mutedText, Notice, Section, TextField } from './ui'
 
 export interface OpdsKeyItem {
   id: string
@@ -109,37 +109,27 @@ export function OpdsSection({
             const { name } = key
             const made = formatShortDate(i18n.locale, key.createdAt)
             return (
-              <li
+              <AccountActionRow
                 key={key.id}
-                data-testid="opds-key"
-                data-key={key.id}
-                className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                icon={BookDown}
+                testId="opds-key"
+                itemId={key.id}
+                action={{
+                  intent: 'opds-key-revoke',
+                  field: 'key',
+                  testId: 'opds-key-revoke',
+                  ariaLabel: t`Revoke ${name}, made ${made}`,
+                  label: <Trans>Revoke</Trans>,
+                }}
               >
-                <div className="flex min-w-0 items-start gap-3 text-[14.5px]">
-                  <BookDown className="mt-0.5 size-5 shrink-0 text-subtle" aria-hidden />
-                  <div className="min-w-0">
-                    <p className="font-medium break-words text-ink">{key.name}</p>
-                    <p className="text-muted">{t(keyDates(key, i18n.locale))}</p>
-                    {!key.sync && (
-                      <p className="text-muted" data-testid="opds-key-opds-only" data-key={key.id}>
-                        <Trans>OPDS only: make a new key for progress sync</Trans>
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <form method="post" action="/account" className="shrink-0">
-                  <input type="hidden" name="intent" value="opds-key-revoke" />
-                  <input type="hidden" name="key" value={key.id} />
-                  <Button
-                    variant="secondary"
-                    data-testid="opds-key-revoke"
-                    data-key={key.id}
-                    aria-label={t`Revoke ${name}, made ${made}`}
-                  >
-                    <Trans>Revoke</Trans>
-                  </Button>
-                </form>
-              </li>
+                <p className="font-medium break-words text-ink">{key.name}</p>
+                <p className="text-muted">{t(keyDates(key, i18n.locale))}</p>
+                {!key.sync && (
+                  <p className="text-muted" data-testid="opds-key-opds-only" data-key={key.id}>
+                    <Trans>OPDS only: make a new key for progress sync</Trans>
+                  </p>
+                )}
+              </AccountActionRow>
             )
           })}
         </ul>

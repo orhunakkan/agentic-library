@@ -3,7 +3,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { Plug } from 'lucide-react'
 import { formatShortDate } from '~/shared/i18n/intl-format'
 import { tokenScopeMessage } from './access-token-text'
-import { Button, mutedText, Notice, Section } from './ui'
+import { AccountActionRow, mutedText, Notice, Section } from './ui'
 
 export interface ConnectedAppItem {
   id: string
@@ -69,36 +69,26 @@ export function ConnectedAppsSection({
           {apps.map((app) => {
             const { name, host } = app
             return (
-              <li
+              <AccountActionRow
                 key={app.id}
-                data-testid="connected-app"
-                data-key={app.id}
-                className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                icon={Plug}
+                testId="connected-app"
+                itemId={app.id}
+                action={{
+                  intent: 'app-disconnect',
+                  field: 'app',
+                  testId: 'connected-app-remove',
+                  ariaLabel: t`Disconnect ${name}, at ${host}`,
+                  label: <Trans>Disconnect</Trans>,
+                }}
               >
-                <div className="flex min-w-0 items-start gap-3 text-[14.5px]">
-                  <Plug className="mt-0.5 size-5 shrink-0 text-subtle" aria-hidden />
-                  <div className="min-w-0">
-                    <p className="font-medium break-words text-ink">
-                      <bdi>{name}</bdi>
-                    </p>
-                    <p className="break-all text-muted">{host}</p>
-                    <p className="text-muted">{t(tokenScopeMessage(app.scope))}</p>
-                    <p className="text-muted">{t(appDates(app, i18n.locale))}</p>
-                  </div>
-                </div>
-                <form method="post" action="/account" className="shrink-0">
-                  <input type="hidden" name="intent" value="app-disconnect" />
-                  <input type="hidden" name="app" value={app.id} />
-                  <Button
-                    variant="secondary"
-                    data-testid="connected-app-remove"
-                    data-key={app.id}
-                    aria-label={t`Disconnect ${name}, at ${host}`}
-                  >
-                    <Trans>Disconnect</Trans>
-                  </Button>
-                </form>
-              </li>
+                <p className="font-medium break-words text-ink">
+                  <bdi>{name}</bdi>
+                </p>
+                <p className="break-all text-muted">{host}</p>
+                <p className="text-muted">{t(tokenScopeMessage(app.scope))}</p>
+                <p className="text-muted">{t(appDates(app, i18n.locale))}</p>
+              </AccountActionRow>
             )
           })}
         </ul>

@@ -194,89 +194,106 @@ const isSame = (change: PendingChange, key: ChangeKey) =>
 
 const merged = (a: HighlightChange, b: HighlightChange): HighlightChange => ({ ...a, ...b })
 
+type HighlightCreateChange = Extract<PendingChange, { kind: 'highlight-create' }>
+type HighlightUpdateChange = Extract<PendingChange, { kind: 'highlight-update' }>
+type FoldResult = { changes: PendingChange[]; answer: 'ok' | { restored: string } }
+
+/** Folds an offline edit into the queued create of the same highlight so both reach the server as one create. */
+function applyUpdateToCreate(creating: HighlightCreateChange, change: HighlightUpdateChange): HighlightCreateChange {
+  const { request, view } = creating
+  const { color, style, note, tags } = merged(
+    { color: request.color, style: request.style, note: request.note, tags: request.tags },
+    change.change,
+  )
+  const updatedAt = new Date(change.at).toISOString()
+  return {
+    ...creating,
+    request: {
+      ...request,
+      color: color ?? request.color,
+      note: note ?? null,
+      ...(style ? { style } : {}),
+      ...(tags ? { tags } : {}),
+    },
+    view: {
+      ...view,
+      color: color ?? view.color,
+      style: style ?? view.style,
+      note: note ?? null,
+      tags: tags ?? view.tags,
+      updatedAt,
+    },
+  }
+}
+
+/** Folds a highlight update into an earlier open create or update of the same highlight, or appends it. */
+function foldHighlightUpdate(
+  out: PendingChange[],
+  change: HighlightUpdateChange,
+  indexOf: (match: (queued: PendingChange) => boolean) => number,
+): FoldResult {
+  const created = indexOf((queued) => queued.kind === 'highlight-create' && queued.id === change.id)
+  const creating = out[created]
+  if (creating?.kind === 'highlight-create') {
+    out[created] = applyUpdateToCreate(creating, change)
+    return { changes: out, answer: 'ok' }
+  }
+  const updated = indexOf((queued) => queued.kind === 'highlight-update' && queued.id === change.id)
+  const updating = out[updated]
+  if (updating?.kind === 'highlight-update') {
+    out[updated] = { ...updating, change: merged(updating.change, change.change), at: change.at }
+    return { changes: out, answer: 'ok' }
+  }
+  return { changes: [...out, change], answer: 'ok' }
+}
+
 /**
  * `changes` with `change` folded in, and what that came to. `sending` is a change on its way to the server, which is
  * never folded into or dropped, since the server may already have it.
  */
-function fold(
-  changes: readonly PendingChange[],
-  change: PendingChange,
-  sending: ChangeKey | undefined,
-): { changes: PendingChange[]; answer: 'ok' | { restored: string } } {
+function fold(changes: readonly PendingChange[], change: PendingChange, sending: ChangeKey | undefined): FoldResult {
   const open = (queued: PendingChange) => sending === undefined || !isSame(queued, sending)
   const out = [...changes]
   const indexOf = (match: (queued: PendingChange) => boolean) =>
     out.findIndex((queued) => queued.book === change.book && open(queued) && match(queued))
 
-  if (change.kind === 'highlight-update') {
-    const created = indexOf((queued) => queued.kind === 'highlight-create' && queued.id === change.id)
-    const creating = out[created]
-    if (creating?.kind === 'highlight-create') {
-      const { request, view } = creating
-      const { color, style, note, tags } = merged(
-        { color: request.color, style: request.style, note: request.note, tags: request.tags },
-        change.change,
-      )
-      const updatedAt = new Date(change.at).toISOString()
-      out[created] = {
-        ...creating,
-        request: {
-          ...request,
-          color: color ?? request.color,
-          note: note ?? null,
-          ...(style ? { style } : {}),
-          ...(tags ? { tags } : {}),
-        },
-        view: {
-          ...view,
-          color: color ?? view.color,
-          style: style ?? view.style,
-          note: note ?? null,
-          tags: tags ?? view.tags,
-          updatedAt,
-        },
+  switch (change.kind) {
+    case 'highlight-create':
+      return { changes: [...out, change], answer: 'ok' }
+    case 'highlight-update':
+      return foldHighlightUpdate(out, change, indexOf)
+    case 'highlight-delete': {
+      const created = indexOf((queued) => queued.kind === 'highlight-create' && queued.id === change.id)
+      if (created >= 0) {
+        out.splice(created, 1)
+        return { changes: out, answer: 'ok' }
       }
-      return { changes: out, answer: 'ok' }
+      const kept = out.filter(
+        (queued) => !(queued.kind === 'highlight-update' && queued.id === change.id && open(queued)),
+      )
+      return { changes: [...kept, change], answer: 'ok' }
     }
-    const updated = indexOf((queued) => queued.kind === 'highlight-update' && queued.id === change.id)
-    const updating = out[updated]
-    if (updating?.kind === 'highlight-update') {
-      out[updated] = { ...updating, change: merged(updating.change, change.change), at: change.at }
-      return { changes: out, answer: 'ok' }
+    case 'bookmark-delete': {
+      const created = indexOf((queued) => queued.kind === 'bookmark-create' && queued.key === change.id)
+      if (created >= 0) {
+        out.splice(created, 1)
+        return { changes: out, answer: 'ok' }
+      }
+      return { changes: [...out, change], answer: 'ok' }
     }
-  }
-
-  if (change.kind === 'highlight-delete') {
-    const created = indexOf((queued) => queued.kind === 'highlight-create' && queued.id === change.id)
-    if (created >= 0) {
-      out.splice(created, 1)
-      return { changes: out, answer: 'ok' }
-    }
-    const kept = out.filter(
-      (queued) => !(queued.kind === 'highlight-update' && queued.id === change.id && open(queued)),
-    )
-    return { changes: [...kept, change], answer: 'ok' }
-  }
-
-  if (change.kind === 'bookmark-delete') {
-    const created = indexOf((queued) => queued.kind === 'bookmark-create' && queued.key === change.id)
-    if (created >= 0) {
-      out.splice(created, 1)
-      return { changes: out, answer: 'ok' }
+    case 'bookmark-create': {
+      const page = change.view.place?.pageHref
+      const deleted = indexOf(
+        (queued) => queued.kind === 'bookmark-delete' && page !== undefined && queued.page === page,
+      )
+      const deleting = out[deleted]
+      if (deleting?.kind === 'bookmark-delete') {
+        out.splice(deleted, 1)
+        return { changes: out, answer: { restored: deleting.id } }
+      }
+      return { changes: [...out, change], answer: 'ok' }
     }
   }
-
-  if (change.kind === 'bookmark-create') {
-    const page = change.view.place?.pageHref
-    const deleted = indexOf((queued) => queued.kind === 'bookmark-delete' && page !== undefined && queued.page === page)
-    const deleting = out[deleted]
-    if (deleting?.kind === 'bookmark-delete') {
-      out.splice(deleted, 1)
-      return { changes: out, answer: { restored: deleting.id } }
-    }
-  }
-
-  return { changes: [...out, change], answer: 'ok' }
 }
 
 type Sent = ChangeResult<unknown, PendingProblem>
@@ -306,6 +323,51 @@ function outcomeOf(change: PendingChange, result: Sent): 'done' | 'refused' | 'r
   if (result.problem === 'signed_out') return 'stop'
   if (result.problem === 'not_found' && !change.kind.endsWith('-create')) return 'done'
   return 'refused'
+}
+
+/** Drops `sent` from `changes` and gives a bookmark made offline its server id in any delete queued for it. */
+function settleChanges(changes: readonly PendingChange[], sent: PendingChange, result: Sent): PendingChange[] {
+  const serverId =
+    sent.kind === 'bookmark-create' && result.ok ? (result.value as { bookmark: BookmarkView }).bookmark.id : null
+  const sentKey = keyOf(sent)
+  return changes.flatMap((queued): PendingChange[] => {
+    if (isSame(queued, sentKey)) return []
+    if (serverId !== null && queued.kind === 'bookmark-delete' && queued.id === subjectOf(sent)) {
+      return [{ ...queued, id: serverId }]
+    }
+    return [queued]
+  })
+}
+
+/** Collects `book`'s queued highlights and bookmarks in queue order, ready to lay over the book's snapshot. */
+function collectPendingMarks(changes: readonly PendingChange[], book: string): PendingMarks {
+  const marks: PendingMarks = {
+    highlights: { created: [], changed: new Map(), deleted: new Set() },
+    bookmarks: { created: [], deleted: new Set() },
+  }
+  for (const change of changes) {
+    if (change.book !== book) continue
+    switch (change.kind) {
+      case 'highlight-create':
+        marks.highlights.created.push(change.view)
+        break
+      case 'highlight-update': {
+        const before = marks.highlights.changed.get(change.id) ?? {}
+        marks.highlights.changed.set(change.id, merged(before, change.change))
+        break
+      }
+      case 'highlight-delete':
+        marks.highlights.deleted.add(change.id)
+        break
+      case 'bookmark-create':
+        marks.bookmarks.created.push(change.view)
+        break
+      case 'bookmark-delete':
+        marks.bookmarks.deleted.add(change.id)
+        break
+    }
+  }
+  return marks
 }
 
 /**
@@ -350,18 +412,7 @@ export function createPendingChanges(storage: () => Storage | null): PendingQueu
   /** Takes the change sent off the queue, and gives a bookmark made offline its id in any delete queued for it. */
   const settle = (account: string, sent: PendingChange, result: Sent) => {
     const there = read()
-    if (there?.account !== account) return
-    const serverId =
-      sent.kind === 'bookmark-create' && result.ok ? (result.value as { bookmark: BookmarkView }).bookmark.id : null
-    const sentKey = keyOf(sent)
-    const changes = there.changes.flatMap((queued): PendingChange[] => {
-      if (isSame(queued, sentKey)) return []
-      if (serverId !== null && queued.kind === 'bookmark-delete' && queued.id === subjectOf(sent)) {
-        return [{ ...queued, id: serverId }]
-      }
-      return [queued]
-    })
-    write(account, changes)
+    if (there?.account === account) write(account, settleChanges(there.changes, sent, result))
   }
 
   const drainNow = async (account: string, senders: PendingSenders): Promise<DrainAnswer> => {
@@ -403,23 +454,8 @@ export function createPendingChanges(storage: () => Storage | null): PendingQueu
   }
 
   const pendingFor = (book: string, account: string): PendingMarks => {
-    const marks: PendingMarks = {
-      highlights: { created: [], changed: new Map(), deleted: new Set() },
-      bookmarks: { created: [], deleted: new Set() },
-    }
     const there = read()
-    if (there?.account !== account) return marks
-    for (const change of there.changes) {
-      if (change.book !== book) continue
-      if (change.kind === 'highlight-create') marks.highlights.created.push(change.view)
-      else if (change.kind === 'highlight-update') {
-        const before = marks.highlights.changed.get(change.id) ?? {}
-        marks.highlights.changed.set(change.id, merged(before, change.change))
-      } else if (change.kind === 'highlight-delete') marks.highlights.deleted.add(change.id)
-      else if (change.kind === 'bookmark-create') marks.bookmarks.created.push(change.view)
-      else marks.bookmarks.deleted.add(change.id)
-    }
-    return marks
+    return collectPendingMarks(there?.account === account ? there.changes : [], book)
   }
 
   return {

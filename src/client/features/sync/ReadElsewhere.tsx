@@ -18,20 +18,11 @@ interface Shown {
   path: string
 }
 
-export function ReadElsewhere({
-  view,
-  signedIn,
-  embedded,
-}: {
-  view: ReaderView
-  signedIn: boolean
-  embedded: boolean
-}) {
-  const { i18n, t } = useLingui()
+/** Polls the reader's synced place for `book` on open and after returning from away, returning any offer to show. */
+function useElsewhereOffer(book: string, canonicalPath: string, signedIn: boolean, embedded: boolean) {
   const [shown, setShown] = useState<Shown | null>(null)
-  const path = useRef(view.canonicalPath)
-  path.current = view.canonicalPath
-  const book = view.book.slug
+  const path = useRef(canonicalPath)
+  path.current = canonicalPath
 
   useEffect(() => {
     if (!signedIn || embedded || isEmbedded()) {
@@ -74,14 +65,30 @@ export function ReadElsewhere({
   }, [book, signedIn, embedded])
 
   useEffect(() => {
-    setShown((current) => (current && current.path !== view.canonicalPath ? null : current))
-  }, [view.canonicalPath])
+    setShown((current) => (current && current.path !== canonicalPath ? null : current))
+  }, [canonicalPath])
 
-  const visible = shown !== null && shown.path === view.canonicalPath ? shown.place : null
+  const visible = shown !== null && shown.path === canonicalPath ? shown.place : null
   const dismiss = () => {
     if (visible) dismissed.set(book, visible.at)
     setShown(null)
   }
+  const clear = () => setShown(null)
+
+  return { visible, dismiss, clear }
+}
+
+export function ReadElsewhere({
+  view,
+  signedIn,
+  embedded,
+}: {
+  view: ReaderView
+  signedIn: boolean
+  embedded: boolean
+}) {
+  const { i18n, t } = useLingui()
+  const { visible, dismiss, clear } = useElsewhereOffer(view.book.slug, view.canonicalPath, signedIn, embedded)
 
   return (
     <div className={visible ? 'px-5 pt-4 sm:px-10 md:px-6 md:pt-6 min-[900px]:clear-right' : undefined}>
@@ -104,7 +111,7 @@ export function ReadElsewhere({
             <AppLink
               href={visible.href}
               preload={false}
-              onClick={() => setShown(null)}
+              onClick={clear}
               data-testid="read-elsewhere-go"
               className="inline-flex h-11 items-center gap-1.5 rounded-full bg-r-accent px-4 text-[14.5px] font-semibold text-r-paper transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-r-accent"
             >

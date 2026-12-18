@@ -11,7 +11,7 @@ import {
   tokenUseMessage,
 } from './access-token-text'
 import { NewAccessToken } from './NewAccessToken'
-import { Button, mutedText, Notice, Section } from './ui'
+import { AccountActionRow, mutedText, Notice, Section } from './ui'
 
 export interface AccessTokenItem {
   id: string
@@ -51,38 +51,28 @@ export function AccessTokensSection({
             const { name } = token
             const created = formatShortDate(i18n.locale, token.createdAt)
             return (
-              <li
+              <AccountActionRow
                 key={token.id}
-                data-testid="account-token"
-                data-key={token.id}
-                className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                icon={KeySquare}
+                testId="account-token"
+                itemId={token.id}
+                action={{
+                  intent: 'token-revoke',
+                  field: 'token',
+                  testId: 'account-token-revoke',
+                  ariaLabel: t`Revoke ${name}, created ${created}`,
+                  label: <Trans>Revoke</Trans>,
+                }}
               >
-                <div className="flex min-w-0 items-start gap-3 text-[14.5px]">
-                  <KeySquare className="mt-0.5 size-5 shrink-0 text-subtle" aria-hidden />
-                  <div className="min-w-0">
-                    <p className="font-medium break-words text-ink" data-testid="account-token-name">
-                      {token.name}
-                    </p>
-                    <p className="text-muted" data-testid="account-token-scope">
-                      {t(tokenScopeMessage(token.scope))}
-                    </p>
-                    <p className="text-muted">{t(tokenUseMessage(token, i18n.locale))}</p>
-                    <p className="text-muted">{t(tokenExpiryMessage(token, i18n.locale))}</p>
-                  </div>
-                </div>
-                <form method="post" action="/account" className="shrink-0">
-                  <input type="hidden" name="intent" value="token-revoke" />
-                  <input type="hidden" name="token" value={token.id} />
-                  <Button
-                    variant="secondary"
-                    data-testid="account-token-revoke"
-                    data-key={token.id}
-                    aria-label={t`Revoke ${name}, created ${created}`}
-                  >
-                    <Trans>Revoke</Trans>
-                  </Button>
-                </form>
-              </li>
+                <p className="font-medium break-words text-ink" data-testid="account-token-name">
+                  {token.name}
+                </p>
+                <p className="text-muted" data-testid="account-token-scope">
+                  {t(tokenScopeMessage(token.scope))}
+                </p>
+                <p className="text-muted">{t(tokenUseMessage(token, i18n.locale))}</p>
+                <p className="text-muted">{t(tokenExpiryMessage(token, i18n.locale))}</p>
+              </AccountActionRow>
             )
           })}
         </ul>

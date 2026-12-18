@@ -1,6 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural } from '@lingui/core/macro'
-import { type ChangeResult, post, readChange } from '~/client/lib/post'
+import { type ChangeResult, sendChange } from '~/client/lib/post'
 import {
   ADMIN_PROBLEMS,
   type AdminProblem,
@@ -23,18 +23,12 @@ export interface ChangedUser {
   password: string | null
 }
 
-async function send<T>(
+function send<T>(
   path: string,
   body: unknown,
   pick: (body: Record<string, unknown>) => T | undefined,
 ): Promise<AdminResult<T>> {
-  let response: Response
-  try {
-    response = await post(path, body)
-  } catch {
-    return { ok: false, problem: 'failed' }
-  }
-  return readChange(response, pick, ADMIN_PROBLEMS)
+  return sendChange(path, body, pick, ADMIN_PROBLEMS)
 }
 
 const changedOf = (body: Record<string, unknown>): ChangedUser | undefined =>
