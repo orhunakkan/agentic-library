@@ -57,31 +57,27 @@ export const Route = createFileRoute('/share')({
 function SharePage() {
   const { problem } = Route.useSearch()
   const { t } = useLingui()
-  if (problem === 'no-worker')
-    return (
-      <AccountPage
-        eyebrow={t`Share`}
-        title={t`Share again`}
-        titleTestId="share-title"
-        lead={t`Open Folio once, then share again.`}
-      >
-        <p className="mt-8 text-[15px] text-body">
-          <AppLink href="/library" className={link} data-testid="share-open-folio">
-            {t`Open Folio`}
-          </AppLink>
-        </p>
-      </AccountPage>
-    )
+  const copy =
+    problem === 'no-worker'
+      ? {
+          title: t`Share again`,
+          lead: t`Open Folio once, then share again.`,
+          href: '/library',
+          testId: 'share-open-folio',
+          action: t`Open Folio`,
+        }
+      : {
+          title: t`Nothing to save`,
+          lead: t`Folio can save a link to a web page, or a book file. What was shared had neither.`,
+          href: '/account/articles',
+          testId: 'share-no-link',
+          action: t`Go to Articles`,
+        }
   return (
-    <AccountPage
-      eyebrow={t`Share`}
-      title={t`Nothing to save`}
-      titleTestId="share-title"
-      lead={t`Folio can save a link to a web page, or a book file. What was shared had neither.`}
-    >
+    <AccountPage eyebrow={t`Share`} title={copy.title} titleTestId="share-title" lead={copy.lead}>
       <p className="mt-8 text-[15px] text-body">
-        <AppLink href="/account/articles" className={link} data-testid="share-no-link">
-          {t`Go to Articles`}
+        <AppLink href={copy.href} className={link} data-testid={copy.testId}>
+          {copy.action}
         </AppLink>
       </p>
     </AccountPage>

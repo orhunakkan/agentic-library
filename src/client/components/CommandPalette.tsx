@@ -4,7 +4,16 @@ import { msg, plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useRouteContext, useRouter } from '@tanstack/react-router'
 import { BookOpen, CornerDownLeft, Layers, Newspaper, Search, TextQuote } from 'lucide-react'
-import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  createContext,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { HIT_MARK_CLASS, HitSnippet } from '~/client/features/library/InBookSearch'
 import { searchesText, useLibrarySearch } from '~/client/features/library/use-library-search'
 import { cn } from '~/client/lib/cn'
@@ -37,9 +46,6 @@ const textFound = (count: number) =>
   count === 0
     ? msg`Nothing found in the text of your books`
     : msg`${plural(count, { one: '# page found in the text of your books', other: '# pages found in the text of your books' })}`
-
-/** What the palette lists, in the order the arrow keys go through it: title matches, then pages whose text matched. */
-type PaletteOption = { kind: 'entry'; entry: Entry } | { kind: 'text'; hit: LibraryHit }
 
 const KIND_LABEL: Record<Entry['kind'], MessageDescriptor> = {
   book: msg`Book`,
@@ -168,6 +174,59 @@ function PaletteOptionRow({
   )
 }
 
+function filterSearchEntries(entries: Entry[] | null, shownQuery: string): Entry[] {
+  if (!entries) return []
+  const pool = shownQuery
+    ? entries.filter((entry) => matchesQuery(shownQuery, [entry.title, entry.context]))
+    : entries.filter((entry) => entry.kind !== 'chapter')
+  return [...pool].sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind]).slice(0, 40)
+}
+
+function PaletteTextHits({
+  hits,
+  offset,
+  active,
+  onHover,
+  onSelect,
+}: {
+  hits: LibraryHit[]
+  offset: number
+  active: number
+  onHover: (index: number) => void
+  onSelect: (href: string) => void
+}) {
+  const { t } = useLingui()
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a group of options in a listbox, which a fieldset of form controls is not.
+    <div role="group" aria-labelledby="palette-text-hits" data-testid="search-text-hits" className="mt-1">
+      <div id="palette-text-hits" className="px-3 pt-3 pb-1.5 font-medium text-[12px] text-subtle">
+        {t`In the text of your books`}
+      </div>
+      {hits.map((hit, hitIndex) => {
+        const index = offset + hitIndex
+        return (
+          <PaletteOptionRow
+            key={hit.href}
+            index={index}
+            active={index === active}
+            icon={HIT_ICON[hit.kind]}
+            testId="search-text-hit"
+            align="start"
+            onHover={() => onHover(index)}
+            onSelect={() => onSelect(hit.href)}
+          >
+            <span className="block truncate font-medium text-ink">{hit.bookTitle}</span>
+            <span className="block truncate text-[13px] text-subtle">{t(hitPlace(hit))}</span>
+            <span className="mt-0.5 line-clamp-2 text-[13px] text-muted">
+              <HitSnippet snippet={hit.snippet} markClassName={HIT_MARK_CLASS} />
+            </span>
+          </PaletteOptionRow>
+        )
+      })}
+    </div>
+  )
+}
+
 function PaletteBody({ signedIn, label, onClose }: { signedIn: boolean; label: string; onClose: () => void }) {
   const router = useRouter()
   const entries = useSearchEntries(signedIn)
@@ -177,22 +236,13 @@ function PaletteBody({ signedIn, label, onClose }: { signedIn: boolean; label: s
   const { t } = useLingui()
   const shownQuery = query.trim()
 
-  const results = useMemo(() => {
-    if (!entries) return []
-    const pool = shownQuery
-      ? entries.filter((entry) => matchesQuery(shownQuery, [entry.title, entry.context]))
-      : entries.filter((entry) => entry.kind !== 'chapter')
-    return [...pool].sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind]).slice(0, 40)
-  }, [entries, shownQuery])
+  const results = useMemo(() => filterSearchEntries(entries, shownQuery), [entries, shownQuery])
 
   /** Pages of the reader's own books whose text matched; null signed out, under two characters, or while searching. */
   const textHits = useLibrarySearch(shownQuery, signedIn)
   const searchingText = searchesText(shownQuery, signedIn) && textHits === null
-  const options = useMemo<PaletteOption[]>(
-    () => [
-      ...results.map((entry) => ({ kind: 'entry' as const, entry })),
-      ...(textHits ?? []).map((hit) => ({ kind: 'text' as const, hit })),
-    ],
+  const optionHrefs = useMemo(
+    () => [...results.map((entry) => entry.href), ...(textHits ?? []).map((hit) => hit.href)],
     [results, textHits],
   )
 
@@ -203,10 +253,23 @@ function PaletteBody({ signedIn, label, onClose }: { signedIn: boolean; label: s
     listRef.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [active])
 
-  const go = (option: PaletteOption | undefined) => {
-    if (!option) return
+  const navigateTo = (href: string | undefined) => {
+    if (href === undefined) return
     onClose()
-    void router.navigate({ href: option.kind === 'entry' ? option.entry.href : option.hit.href })
+    void router.navigate({ href })
+  }
+
+  const handleKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      setActive((i) => Math.min(optionHrefs.length - 1, i + 1))
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      setActive((i) => Math.max(0, i - 1))
+    } else if (event.key === 'Enter') {
+      event.preventDefault()
+      navigateTo(optionHrefs[active])
+    }
   }
 
   return (
@@ -218,25 +281,14 @@ function PaletteBody({ signedIn, label, onClose }: { signedIn: boolean; label: s
           autoFocus
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'ArrowDown') {
-              event.preventDefault()
-              setActive((i) => Math.min(options.length - 1, i + 1))
-            } else if (event.key === 'ArrowUp') {
-              event.preventDefault()
-              setActive((i) => Math.max(0, i - 1))
-            } else if (event.key === 'Enter') {
-              event.preventDefault()
-              go(options[active])
-            }
-          }}
+          onKeyDown={handleKeyDown}
           placeholder={label}
           aria-label={label}
           role="combobox"
           data-testid="search-input"
           aria-expanded="true"
           aria-controls="palette-results"
-          aria-activedescendant={options[active] ? `palette-${active}` : undefined}
+          aria-activedescendant={optionHrefs[active] !== undefined ? `palette-${active}` : undefined}
           className="h-14 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-subtle"
         />
         <kbd className="rounded-md border border-line px-1.5 py-0.5 text-[11px] text-subtle">{t`Esc`}</kbd>
@@ -254,7 +306,7 @@ function PaletteBody({ signedIn, label, onClose }: { signedIn: boolean; label: s
             {t`Loading the catalogue…`}
           </p>
         )}
-        {entries && options.length === 0 && !searchingText && (
+        {entries && optionHrefs.length === 0 && !searchingText && (
           <p className="px-3 py-6 text-center text-sm text-subtle" data-testid="search-empty">
             <Trans>No results for “{shownQuery}”. Try another word.</Trans>
           </p>
@@ -269,7 +321,7 @@ function PaletteBody({ signedIn, label, onClose }: { signedIn: boolean; label: s
             dataKey={`${entry.kind}:${entry.href}`}
             align="center"
             onHover={() => setActive(i)}
-            onSelect={() => go(options[i])}
+            onSelect={() => navigateTo(entry.href)}
           >
             <span className="block truncate font-medium text-ink">{entry.title}</span>
             <span className="block truncate text-[13px] text-subtle">
@@ -279,33 +331,13 @@ function PaletteBody({ signedIn, label, onClose }: { signedIn: boolean; label: s
           </PaletteOptionRow>
         ))}
         {textHits && textHits.length > 0 && (
-          // biome-ignore lint/a11y/useSemanticElements: a group of options in a listbox, which a fieldset of form controls is not.
-          <div role="group" aria-labelledby="palette-text-hits" data-testid="search-text-hits" className="mt-1">
-            <div id="palette-text-hits" className="px-3 pt-3 pb-1.5 font-medium text-[12px] text-subtle">
-              {t`In the text of your books`}
-            </div>
-            {textHits.map((hit, hitIndex) => {
-              const i = results.length + hitIndex
-              return (
-                <PaletteOptionRow
-                  key={hit.href}
-                  index={i}
-                  active={i === active}
-                  icon={HIT_ICON[hit.kind]}
-                  testId="search-text-hit"
-                  align="start"
-                  onHover={() => setActive(i)}
-                  onSelect={() => go(options[i])}
-                >
-                  <span className="block truncate font-medium text-ink">{hit.bookTitle}</span>
-                  <span className="block truncate text-[13px] text-subtle">{t(hitPlace(hit))}</span>
-                  <span className="mt-0.5 line-clamp-2 text-[13px] text-muted">
-                    <HitSnippet snippet={hit.snippet} markClassName={HIT_MARK_CLASS} />
-                  </span>
-                </PaletteOptionRow>
-              )
-            })}
-          </div>
+          <PaletteTextHits
+            hits={textHits}
+            offset={results.length}
+            active={active}
+            onHover={setActive}
+            onSelect={navigateTo}
+          />
         )}
       </div>
       {signedIn && (

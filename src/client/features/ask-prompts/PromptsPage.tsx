@@ -4,7 +4,12 @@ import { flushSync } from 'react-dom'
 import { useToast } from '~/client/components/Toast'
 import { AccountPage, Button, Notice, Section } from '~/client/features/account/ui'
 import { DialogTitle, Modal } from '~/client/features/admin/ConfirmDialog'
-import { type AskPromptsState, type AskPromptView, MAX_ASK_PROMPTS } from '~/shared/ask-prompts/prompts'
+import {
+  type AskPromptsState,
+  type AskPromptView,
+  MAX_ASK_PROMPTS,
+  type PromptFields,
+} from '~/shared/ask-prompts/prompts'
 import { STARTER_PROMPTS } from '~/shared/ask-prompts/starters'
 import { PromptCard } from './PromptCard'
 import { EMPTY_DRAFT, type PromptDraft, PromptForm } from './PromptForm'
@@ -128,6 +133,27 @@ function PromptsList({ initial }: { initial: readonly AskPromptView[] }) {
     else refused(result.problem)
   }
 
+  const saveNew = async (fields: PromptFields) => {
+    const result = await create(fields)
+    if (result.ok) {
+      report('saved', result.value.name)
+      setDraft({ draft: EMPTY_DRAFT, starterUses: 0 })
+    }
+    return result
+  }
+
+  const saveEdit = async (id: string, fields: PromptFields) => {
+    const result = await edit(id, fields)
+    if (result.ok) {
+      report('saved', result.value.name)
+      closeEdit(id)
+    } else if (result.problem === 'not_found') {
+      setEditing(null)
+      refused('not_found')
+    }
+    return result
+  }
+
   const full = prompts.length >= MAX_ASK_PROMPTS
 
   return (
@@ -144,14 +170,7 @@ function PromptsList({ initial }: { initial: readonly AskPromptView[] }) {
             key={draft.starterUses}
             initial={draft.draft}
             focusName={draft.starterUses > 0}
-            onSave={async (fields) => {
-              const result = await create(fields)
-              if (result.ok) {
-                report('saved', result.value.name)
-                setDraft({ draft: EMPTY_DRAFT, starterUses: 0 })
-              }
-              return result
-            }}
+            onSave={saveNew}
           />
         </Section>
       )}
@@ -171,17 +190,7 @@ function PromptsList({ initial }: { initial: readonly AskPromptView[] }) {
                 <PromptForm
                   initial={prompt}
                   focusName
-                  onSave={async (fields) => {
-                    const result = await edit(prompt.id, fields)
-                    if (result.ok) {
-                      report('saved', result.value.name)
-                      closeEdit(prompt.id)
-                    } else if (result.problem === 'not_found') {
-                      setEditing(null)
-                      refused('not_found')
-                    }
-                    return result
-                  }}
+                  onSave={(fields) => saveEdit(prompt.id, fields)}
                   onCancel={() => closeEdit(prompt.id)}
                 />
               </li>

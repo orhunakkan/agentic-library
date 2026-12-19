@@ -2,7 +2,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
-import { type KeyboardEvent, type RefObject, useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import { Button } from '~/client/features/account/ui'
 import { useMounted } from '~/client/lib/use-mounted'
 import type { FlashcardView } from '~/shared/flashcards/contract'
@@ -123,6 +123,61 @@ function ActiveReviewCard({
   )
 }
 
+function ReviewFinished({
+  cards,
+  endRef,
+}: {
+  cards: readonly FlashcardView[]
+  endRef: RefObject<HTMLParagraphElement | null>
+}) {
+  const { t, i18n } = useLingui()
+  return (
+    <div className="space-y-4 text-[14.5px]">
+      <p
+        ref={endRef}
+        tabIndex={-1}
+        className="text-ink outline-none"
+        suppressHydrationWarning
+        data-testid="review-finished"
+      >
+        {t(nextDueLine(soonest(cards), new Date(), true, i18n.locale))}
+      </p>
+      <Link
+        to="/account/flashcards"
+        data-testid="review-back"
+        className="font-medium text-accent underline-offset-2 hover:underline"
+      >
+        <Trans>Back to all books</Trans>
+      </Link>
+    </div>
+  )
+}
+
+function ReviewIdle({
+  live,
+  cards,
+  onStart,
+}: {
+  live: readonly FlashcardView[]
+  cards: readonly FlashcardView[]
+  onStart: () => void
+}) {
+  const { t, i18n } = useLingui()
+  if (live.length === 0) {
+    return (
+      <p className="text-[14.5px] text-muted" suppressHydrationWarning data-testid="review-next-due">
+        {t(nextDueLine(soonest(cards), new Date(), false, i18n.locale))}
+      </p>
+    )
+  }
+  const dueCount = formatNumber(i18n.locale, live.length)
+  return (
+    <Button type="button" data-testid="review-start" onClick={onStart}>
+      {t`Start review (${dueCount})`}
+    </Button>
+  )
+}
+
 export function ReviewSession({
   due,
   cards,
@@ -134,7 +189,6 @@ export function ReviewSession({
   deleted: string[]
   onGraded: (card: FlashcardView) => void
 }) {
-  const { t, i18n } = useLingui()
   const hydrated = useMounted()
   const [queue, setQueue] = useState<ReviewQueue | null>(null)
   const [shown, setShown] = useState(false)
@@ -189,56 +243,24 @@ export function ReviewSession({
     }
   }
 
-  function renderBody() {
-    if (!hydrated) {
-      return (
-        <p className="text-[14.5px] text-muted" data-testid="review-needs-js">
-          <Trans>Reviewing needs JavaScript.</Trans>
-        </p>
-      )
-    }
-    if (finished) {
-      return (
-        <div className="space-y-4 text-[14.5px]">
-          <p
-            ref={end}
-            tabIndex={-1}
-            className="text-ink outline-none"
-            suppressHydrationWarning
-            data-testid="review-finished"
-          >
-            {t(nextDueLine(soonest(cards), new Date(), true, i18n.locale))}
-          </p>
-          <Link
-            to="/account/flashcards"
-            data-testid="review-back"
-            className="font-medium text-accent underline-offset-2 hover:underline"
-          >
-            <Trans>Back to all books</Trans>
-          </Link>
-        </div>
-      )
-    }
-    if (!queue || !card) {
-      const dueCount = formatNumber(i18n.locale, live.length)
-      return live.length ? (
-        <Button
-          type="button"
-          data-testid="review-start"
-          onClick={() => {
-            setQueue(startQueue(live))
-            setShown(false)
-          }}
-        >
-          {t`Start review (${dueCount})`}
-        </Button>
-      ) : (
-        <p className="text-[14.5px] text-muted" suppressHydrationWarning data-testid="review-next-due">
-          {t(nextDueLine(soonest(cards), new Date(), false, i18n.locale))}
-        </p>
-      )
-    }
-    return (
+  const start = () => {
+    setQueue(startQueue(live))
+    setShown(false)
+  }
+
+  let body: ReactNode
+  if (!hydrated) {
+    body = (
+      <p className="text-[14.5px] text-muted" data-testid="review-needs-js">
+        <Trans>Reviewing needs JavaScript.</Trans>
+      </p>
+    )
+  } else if (finished) {
+    body = <ReviewFinished cards={cards} endRef={end} />
+  } else if (!queue || !card) {
+    body = <ReviewIdle live={live} cards={cards} onStart={start} />
+  } else {
+    body = (
       <ActiveReviewCard
         queue={queue}
         card={card}
@@ -262,7 +284,7 @@ export function ReviewSession({
       <h2 id="review-title" className="mb-4 font-display text-[22px] font-bold tracking-[-0.02em] text-ink">
         <Trans>Review</Trans>
       </h2>
-      {renderBody()}
+      {body}
     </section>
   )
 }

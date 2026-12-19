@@ -83,6 +83,42 @@ function SavingSwitch({ on }: { on: boolean }) {
   )
 }
 
+function VocabularyBookRow({ book }: { book: WordBookSummary }) {
+  const { title } = book
+  return (
+    <li className="flex items-start gap-3 py-3 first:pt-0 last:pb-0" data-testid="vocabulary-book" data-key={book.slug}>
+      <BookA className="mt-0.5 size-5 shrink-0 text-subtle" aria-hidden />
+      <div className="min-w-0 flex-1 text-[14.5px]">
+        {book.removed ? (
+          <p className="font-medium text-ink">{book.title}</p>
+        ) : (
+          <Link
+            to={PAGE}
+            search={{ book: book.slug }}
+            className="font-medium text-ink transition hover:text-accent"
+            data-testid="vocabulary-book-link"
+            data-key={book.slug}
+          >
+            {book.title}
+          </Link>
+        )}
+        <p className="text-muted" data-testid="vocabulary-book-count" data-key={book.slug}>
+          <Plural value={book.words} one="# word" other="# words" />
+        </p>
+      </div>
+      <form method="post" action={PAGE} className="shrink-0">
+        <input type="hidden" name="intent" value="delete-book" />
+        <input type="hidden" name="book" value={book.slug} />
+        <Button variant="danger" data-testid="vocabulary-delete-book" data-key={book.slug}>
+          <Trans>
+            Delete all<span className="sr-only"> words for {title}</span>
+          </Trans>
+        </Button>
+      </form>
+    </li>
+  )
+}
+
 export function VocabularyBooksPage({
   books,
   saveWords,
@@ -117,46 +153,9 @@ export function VocabularyBooksPage({
           </p>
         ) : (
           <ul className="divide-y divide-line">
-            {books.map((book) => {
-              const { title } = book
-              return (
-                <li
-                  key={book.slug}
-                  className="flex items-start gap-3 py-3 first:pt-0 last:pb-0"
-                  data-testid="vocabulary-book"
-                  data-key={book.slug}
-                >
-                  <BookA className="mt-0.5 size-5 shrink-0 text-subtle" aria-hidden />
-                  <div className="min-w-0 flex-1 text-[14.5px]">
-                    {book.removed ? (
-                      <p className="font-medium text-ink">{book.title}</p>
-                    ) : (
-                      <Link
-                        to={PAGE}
-                        search={{ book: book.slug }}
-                        className="font-medium text-ink transition hover:text-accent"
-                        data-testid="vocabulary-book-link"
-                        data-key={book.slug}
-                      >
-                        {book.title}
-                      </Link>
-                    )}
-                    <p className="text-muted" data-testid="vocabulary-book-count" data-key={book.slug}>
-                      <Plural value={book.words} one="# word" other="# words" />
-                    </p>
-                  </div>
-                  <form method="post" action={PAGE} className="shrink-0">
-                    <input type="hidden" name="intent" value="delete-book" />
-                    <input type="hidden" name="book" value={book.slug} />
-                    <Button variant="danger" data-testid="vocabulary-delete-book" data-key={book.slug}>
-                      <Trans>
-                        Delete all<span className="sr-only"> words for {title}</span>
-                      </Trans>
-                    </Button>
-                  </form>
-                </li>
-              )
-            })}
+            {books.map((book) => (
+              <VocabularyBookRow key={book.slug} book={book} />
+            ))}
           </ul>
         )}
       </Section>

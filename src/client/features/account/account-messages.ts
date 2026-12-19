@@ -459,5 +459,8 @@ export const bouncedAddresses = ({ confirmed, bounced, pending }: EmailAddresses
 ]
 
 /** The heading over the form for a new address, or none when the account has no address yet. */
-export const newAddressHeading = ({ confirmed, pending }: EmailAddresses): MessageDescriptor | null =>
-  confirmed ? msg`Change address` : pending ? msg`Use a different address` : null
+export function newAddressHeading({ confirmed, pending }: EmailAddresses): MessageDescriptor | null {
+  if (confirmed) return msg`Change address`
+  if (pending) return msg`Use a different address`
+  return null
+}

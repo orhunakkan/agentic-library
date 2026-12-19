@@ -142,26 +142,30 @@ function ReadyFeed({ state, hydrated }: { state: Extract<FeedState, { state: 're
           </ul>
         )}
       </section>
-      <section aria-labelledby="feed-list-title" className="mt-12">
-        <h2 id="feed-list-title" className={heading}>
-          {t`Following`}
-        </h2>
-        {state.feeds.length === 0 ? (
-          <p className="mt-4 text-[15px] text-body" data-testid="feed-empty-list">
-            {t(EMPTY_FOLLOWING)}
-          </p>
-        ) : (
-          <ul
-            className="mt-4 divide-y divide-line rounded-[22px] border border-line bg-surface"
-            data-testid="feed-list"
-          >
-            {state.feeds.map((feed) => (
-              <FeedRow key={feed.id} feed={feed} />
-            ))}
-          </ul>
-        )}
-      </section>
+      <FollowingSection feeds={state.feeds} />
     </>
+  )
+}
+
+function FollowingSection({ feeds }: { feeds: readonly FeedView[] }) {
+  const { t } = useLingui()
+  return (
+    <section aria-labelledby="feed-list-title" className="mt-12">
+      <h2 id="feed-list-title" className={heading}>
+        {t`Following`}
+      </h2>
+      {feeds.length === 0 ? (
+        <p className="mt-4 text-[15px] text-body" data-testid="feed-empty-list">
+          {t(EMPTY_FOLLOWING)}
+        </p>
+      ) : (
+        <ul className="mt-4 divide-y divide-line rounded-[22px] border border-line bg-surface" data-testid="feed-list">
+          {feeds.map((feed) => (
+            <FeedRow key={feed.id} feed={feed} />
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }
 

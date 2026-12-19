@@ -50,7 +50,7 @@ import { HUE_CLASSES } from '~/client/lib/hue-classes'
 import { useMounted } from '~/client/lib/use-mounted'
 import { getMyArticles, getMyRatings, getMyShelf, getReadingStatuses, getShelves } from '~/server/account-functions'
 import { getLibrary } from '~/server/functions'
-import type { Shelf } from '~/shared/content/library'
+import type { Shelf, ShelfBook } from '~/shared/content/library'
 import { pageI18n } from '~/shared/i18n/catalogs'
 import { formatCount } from '~/shared/i18n/intl-format'
 import { SITE_NAME } from '~/shared/lib/site'
@@ -94,23 +94,59 @@ export const Route = createFileRoute('/library/')({
 
 type LibraryData = ReturnType<typeof Route.useLoaderData>
 
-function LibraryPage() {
-  const library = Route.useLoaderData()
-  const signedIn = Route.useRouteContext().viewer !== null
-  const urlSearch = Route.useSearch()
-  const { q: urlQuery, filter: asked = 'all', sort = 'shelf', status: askedStatus } = urlSearch
-  const selecting = signedIn && urlSearch.select === 1
-  /** Signed out there are no statuses to filter by, so a status in the address is ignored. */
-  const status = signedIn ? askedStatus : undefined
-  const statuses = useStatuses(library.statuses, status)
+function useLibrarySearchSync(urlQuery: string | undefined) {
   const navigate = useNavigate({ from: '/library/' })
   const router = useRouter()
   const [text, setText] = useState(urlQuery ?? '')
-  const [makingSmart, setMakingSmart] = useState(false)
   const deferredQuery = useDeferredValue(text)
-  const readerShelves = useShelves({ initial: library.readerShelves })
-  const filter = resolveFilter(asked, readerShelves.shelves)
 
+  const setSearch = (next: LibrarySearch) =>
+    navigate({ search: (prev) => ({ ...withoutOutcome(prev), ...next }), replace: true, resetScroll: false })
+
+  const typed = (next: string) => {
+    setText(next)
+    setSearch({ q: queryOf(next) })
+  }
+
+  useEffect(() => {
+    const latest = librarySearch(router.latestLocation.search).q
+    setText((current) => textForQuery(current, urlQuery, latest))
+  }, [urlQuery, router])
+
+  const clearFilters = () => {
+    setText('')
+    setSearch({ q: undefined, filter: undefined, status: undefined })
+  }
+
+  return { text, deferredQuery, setSearch, typed, clearFilters }
+}
+
+interface LibraryViewSource {
+  myShelf: Shelf | null
+  myArticles: Shelf | null
+  shelves: readonly Shelf[]
+  collections: readonly { slug: string; title: string }[]
+  statuses: Readonly<Record<string, ReadingStatus>>
+  ratings: Parameters<typeof libraryMarks>[1]
+}
+
+function useLibraryView(
+  library: LibraryViewSource,
+  readerShelves: readonly ShelfItem[],
+  {
+    query,
+    filter,
+    status,
+    sort,
+  }: {
+    query: string
+    filter: string
+    status: LibraryStatusFilter | undefined
+    sort: LibrarySort
+  },
+) {
+  const statuses = useStatuses(library.statuses, status)
+  const recent = useRecentReads()
   const allShelves = useMemo(
     () => [
       ...(library.myShelf ? [library.myShelf] : []),
@@ -119,42 +155,50 @@ function LibraryPage() {
     ],
     [library.myShelf, library.myArticles, library.shelves],
   )
-  const recent = useRecentReads()
   /** What a smart shelf's rules are matched against: each book's status and stars, and which are articles. */
   const marks = useMemo(
     () => libraryMarks(statuses, library.ratings, library.myArticles),
     [statuses, library.ratings, library.myArticles],
   )
   const shelves = useMemo(() => {
-    const found = filterShelves(allShelves, deferredQuery, filter, readerShelves.shelves, marks)
+    const found = filterShelves(allShelves, query, filter, readerShelves, marks)
     return sortShelfBooks(status ? filterByStatus(found, status, statuses) : found, sort, recent)
-  }, [allShelves, deferredQuery, filter, readerShelves.shelves, marks, status, statuses, sort, recent])
-  const pressedShelf = readerShelves.shelves.find((s) => s.id === shelfIdOf(filter))
-  const shown = countBooks(shelves)
-  const covers = useMemo(
+  }, [allShelves, query, filter, readerShelves, marks, status, statuses, sort, recent])
+  const covers = useMemo<ReadonlyMap<string, ShelfBook>>(
     () => new Map(allShelves.flatMap((s) => s.books.map((b) => [b.slug, b] as const))),
     [allShelves],
   )
-  const collectionTitles = useMemo(
+  const collectionTitles = useMemo<ReadonlyMap<string, string>>(
     () => new Map(library.collections.map((c) => [c.slug, c.title])),
     [library.collections],
   )
-
   const shownSlugs = useMemo(() => new Set(shelves.flatMap((s) => s.books.map((b) => b.slug))), [shelves])
+  return { allShelves, shelves, covers, collectionTitles, shownSlugs }
+}
+
+function LibraryPage() {
+  const library = Route.useLoaderData()
+  const signedIn = Route.useRouteContext().viewer !== null
+  const urlSearch = Route.useSearch()
+  const { q: urlQuery, filter: asked = 'all', sort = 'shelf', status: askedStatus } = urlSearch
+  const selecting = signedIn && urlSearch.select === 1
+  /** Signed out there are no statuses to filter by, so a status in the address is ignored. */
+  const status = signedIn ? askedStatus : undefined
+  const [makingSmart, setMakingSmart] = useState(false)
+  const readerShelves = useShelves({ initial: library.readerShelves })
+  const filter = resolveFilter(asked, readerShelves.shelves)
+  const { text, deferredQuery, setSearch, typed, clearFilters } = useLibrarySearchSync(urlQuery)
+  const { allShelves, shelves, covers, collectionTitles, shownSlugs } = useLibraryView(library, readerShelves.shelves, {
+    query: deferredQuery,
+    filter,
+    status,
+    sort,
+  })
+  const pressedShelf = readerShelves.shelves.find((s) => s.id === shelfIdOf(filter))
+  const shown = countBooks(shelves)
   const { picked, pick, pickAll } = useBookPicker(selecting)
   /** The answer the notice no longer shows: a download leaves the page as it is, so an old refusal would stay. */
   const [pastOutcome, setPastOutcome] = useState<LibrarySearch | null>(null)
-
-  const setSearch = (next: LibrarySearch) =>
-    navigate({ search: (prev) => ({ ...withoutOutcome(prev), ...next }), replace: true, resetScroll: false })
-  const typed = (next: string) => {
-    setText(next)
-    setSearch({ q: queryOf(next) })
-  }
-  useEffect(() => {
-    const latest = librarySearch(router.latestLocation.search).q
-    setText((current) => textForQuery(current, urlQuery, latest))
-  }, [urlQuery, router])
 
   const hasAudio = library.stats.audiobooks > 0
   const browsing = !text && filter === 'all' && !status
@@ -228,10 +272,7 @@ function LibraryPage() {
         freeBooks={library.freeBooks}
         query={deferredQuery}
         pick={pick}
-        onClear={() => {
-          setText('')
-          setSearch({ q: undefined, filter: undefined, status: undefined })
-        }}
+        onClear={clearFilters}
         onShelfDeleted={() => {
           setSearch({ filter: undefined })
           requestAnimationFrame(() => document.getElementById(ALL_CHIP_ID)?.focus())

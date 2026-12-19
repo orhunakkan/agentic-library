@@ -40,8 +40,60 @@ function AnkiExport({ href }: { href: string }) {
   )
 }
 
-export function FlashcardBooksPage({ books, notice }: { books: FlashcardBookSummary[]; notice?: FlashcardsNotice }) {
+function FlashcardBookRow({ book, now }: { book: FlashcardBookSummary; now: Date }) {
   const { t, i18n } = useLingui()
+  const { title } = book
+  const due = formatNumber(i18n.locale, book.due)
+  return (
+    <li className="flex items-start gap-3 py-3 first:pt-0 last:pb-0" data-testid="flashcards-book" data-key={book.slug}>
+      <Layers className="mt-0.5 size-5 shrink-0 text-subtle" aria-hidden />
+      <div className="min-w-0 flex-1 text-[14.5px]">
+        {book.removed ? (
+          <p className="font-medium text-ink">{book.title}</p>
+        ) : (
+          <Link
+            to="/account/flashcards"
+            search={{ book: book.slug }}
+            className="font-medium text-ink transition hover:text-accent"
+            data-testid="flashcards-book-link"
+            data-key={book.slug}
+          >
+            {book.title}
+          </Link>
+        )}
+        <p className="text-muted" suppressHydrationWarning data-testid="flashcards-book-count" data-key={book.slug}>
+          {t(bookLine(book, now, i18n.locale))}
+        </p>
+      </div>
+      {book.due > 0 && !book.removed && (
+        <Link
+          to="/account/flashcards"
+          search={{ book: book.slug }}
+          data-testid="flashcards-book-review"
+          data-key={book.slug}
+          className="inline-flex min-h-9 shrink-0 items-center rounded-full bg-accent/12 px-3 text-[13px] font-medium text-accent transition hover:bg-accent/20"
+        >
+          <Trans>
+            Review {due}
+            <span className="sr-only"> cards in {title}</span>
+          </Trans>
+        </Link>
+      )}
+      <form method="post" action="/account/flashcards" className="shrink-0">
+        <input type="hidden" name="intent" value="delete-book" />
+        <input type="hidden" name="book" value={book.slug} />
+        <Button variant="danger" data-testid="flashcards-delete-book" data-key={book.slug}>
+          <Trans>
+            Delete all<span className="sr-only"> cards for {title}</span>
+          </Trans>
+        </Button>
+      </form>
+    </li>
+  )
+}
+
+export function FlashcardBooksPage({ books, notice }: { books: FlashcardBookSummary[]; notice?: FlashcardsNotice }) {
+  const { t } = useLingui()
   const now = new Date()
   return (
     <AccountPage
@@ -70,66 +122,9 @@ export function FlashcardBooksPage({ books, notice }: { books: FlashcardBookSumm
           </p>
         ) : (
           <ul className="divide-y divide-line">
-            {books.map((book) => {
-              const { title } = book
-              const due = formatNumber(i18n.locale, book.due)
-              return (
-                <li
-                  key={book.slug}
-                  className="flex items-start gap-3 py-3 first:pt-0 last:pb-0"
-                  data-testid="flashcards-book"
-                  data-key={book.slug}
-                >
-                  <Layers className="mt-0.5 size-5 shrink-0 text-subtle" aria-hidden />
-                  <div className="min-w-0 flex-1 text-[14.5px]">
-                    {book.removed ? (
-                      <p className="font-medium text-ink">{book.title}</p>
-                    ) : (
-                      <Link
-                        to="/account/flashcards"
-                        search={{ book: book.slug }}
-                        className="font-medium text-ink transition hover:text-accent"
-                        data-testid="flashcards-book-link"
-                        data-key={book.slug}
-                      >
-                        {book.title}
-                      </Link>
-                    )}
-                    <p
-                      className="text-muted"
-                      suppressHydrationWarning
-                      data-testid="flashcards-book-count"
-                      data-key={book.slug}
-                    >
-                      {t(bookLine(book, now, i18n.locale))}
-                    </p>
-                  </div>
-                  {book.due > 0 && !book.removed && (
-                    <Link
-                      to="/account/flashcards"
-                      search={{ book: book.slug }}
-                      data-testid="flashcards-book-review"
-                      data-key={book.slug}
-                      className="inline-flex min-h-9 shrink-0 items-center rounded-full bg-accent/12 px-3 text-[13px] font-medium text-accent transition hover:bg-accent/20"
-                    >
-                      <Trans>
-                        Review {due}
-                        <span className="sr-only"> cards in {title}</span>
-                      </Trans>
-                    </Link>
-                  )}
-                  <form method="post" action="/account/flashcards" className="shrink-0">
-                    <input type="hidden" name="intent" value="delete-book" />
-                    <input type="hidden" name="book" value={book.slug} />
-                    <Button variant="danger" data-testid="flashcards-delete-book" data-key={book.slug}>
-                      <Trans>
-                        Delete all<span className="sr-only"> cards for {title}</span>
-                      </Trans>
-                    </Button>
-                  </form>
-                </li>
-              )
-            })}
+            {books.map((book) => (
+              <FlashcardBookRow key={book.slug} book={book} now={now} />
+            ))}
           </ul>
         )}
         {books.length > 0 && <AnkiExport href="/account/flashcards/export" />}

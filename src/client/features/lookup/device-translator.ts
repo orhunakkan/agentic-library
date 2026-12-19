@@ -93,6 +93,11 @@ function translatorFor(factory: TranslatorFactory, from: string, to: string, onP
   return making
 }
 
+function lineBreakAfter(separator: string): string {
+  if (!separator) return ''
+  return /\n\s*\n/u.test(separator) ? '\n\n' : '\n'
+}
+
 /**
  * The text's lines, each with the break that follows it: a blank line between paragraphs, or a single line break, as
  * in verse. Each line is translated alone, so the translation has the same lines as the passage, whatever the browser
@@ -102,8 +107,7 @@ function linesOf(text: string): { line: string; after: string }[] {
   const parts = text.trim().split(/([^\S\n]*\n\s*)/u)
   const lines: { line: string; after: string }[] = []
   for (let i = 0; i < parts.length; i += 2) {
-    const after = parts[i + 1] ?? ''
-    lines.push({ line: parts[i] ?? '', after: !after ? '' : /\n\s*\n/u.test(after) ? '\n\n' : '\n' })
+    lines.push({ line: parts[i] ?? '', after: lineBreakAfter(parts[i + 1] ?? '') })
   }
   return lines
 }

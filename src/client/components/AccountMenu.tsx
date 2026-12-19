@@ -19,7 +19,7 @@ import {
   UserRound,
   Webhook,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { type RefObject, useEffect, useRef, useState } from 'react'
 import { signOutSubmit } from '~/client/features/account/sign-out'
 import { cn } from '~/client/lib/cn'
 import type { Viewer } from '~/server/auth'
@@ -57,6 +57,36 @@ const MENU_LINKS = [
   { to: '/account/webhooks', label: msg`Webhooks`, icon: Webhook, key: 'webhooks' },
 ] as const
 
+const MENU_ITEM_CLASS =
+  'flex h-11 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[15px] text-body transition hover:bg-panel hover:text-ink'
+
+function useDetailsDismiss(ref: RefObject<HTMLDetailsElement | null>, open: boolean) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: pathname is the trigger, not a value used inside.
+  useEffect(() => {
+    if (ref.current) ref.current.open = false
+  }, [pathname])
+
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = (event: PointerEvent) => {
+      if (ref.current && !ref.current.contains(event.target as Node)) ref.current.open = false
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !ref.current) return
+      ref.current.open = false
+      ref.current.querySelector('summary')?.focus()
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open, ref])
+}
+
 export function AccountMenu({
   viewer,
   placement,
@@ -69,33 +99,11 @@ export function AccountMenu({
   const { t } = useLingui()
   const { username } = viewer
   const ref = useRef<HTMLDetailsElement>(null)
-  const pathname = useRouterState({ select: (s) => s.location.pathname })
   const [open, setOpen] = useState(false)
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: pathname is the trigger, not a value used inside.
-  useEffect(() => {
-    if (ref.current) ref.current.open = false
-  }, [pathname])
-
-  useEffect(() => {
-    if (!open) return
-    const close = (e: Event) => {
-      const isKey = e instanceof KeyboardEvent
-      if (isKey ? e.key !== 'Escape' : ref.current?.contains(e.target as Node)) return
-      if (ref.current) ref.current.open = false
-      if (isKey) ref.current?.querySelector('summary')?.focus()
-    }
-    document.addEventListener('pointerdown', close)
-    document.addEventListener('keydown', close)
-    return () => {
-      document.removeEventListener('pointerdown', close)
-      document.removeEventListener('keydown', close)
-    }
-  }, [open])
+  useDetailsDismiss(ref, open)
 
   const up = placement === 'up'
-  const itemClass =
-    'flex h-11 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[15px] text-body transition hover:bg-panel hover:text-ink'
   return (
     <details ref={ref} className={cn('relative', className)} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary
@@ -124,13 +132,13 @@ export function AccountMenu({
           </Trans>
         </p>
         {MENU_LINKS.map(({ to, label, icon: Icon, key }) => (
-          <Link key={to} to={to} className={itemClass} data-testid="account-menu-link" data-key={key}>
+          <Link key={to} to={to} className={MENU_ITEM_CLASS} data-testid="account-menu-link" data-key={key}>
             <Icon className="size-4" aria-hidden />
             {t(label)}
           </Link>
         ))}
         <form method="post" action="/logout" className="mt-1 border-t border-line pt-1" onSubmit={signOutSubmit}>
-          <button type="submit" className={itemClass} data-testid="account-sign-out">
+          <button type="submit" className={MENU_ITEM_CLASS} data-testid="account-sign-out">
             <LogOut className="size-4" aria-hidden />
             <Trans>Sign out</Trans>
           </button>

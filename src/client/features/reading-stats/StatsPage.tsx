@@ -93,38 +93,7 @@ function ReadyStats({ data }: { data: Ready }) {
             <YearCalendar calendar={data.calendar} />
           </Section>
           <Section id="totals" title={t`Totals`}>
-            <dl className="divide-y divide-line">
-              {(['week', 'month', 'year', 'all'] as const).map((key) => {
-                const total = data.totals[key]
-                return (
-                  <div
-                    key={key}
-                    data-testid="stats-total"
-                    data-key={key}
-                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0"
-                  >
-                    <dt className="text-[14.5px] text-muted">{t(TOTAL_LABELS[key])}</dt>
-                    <dd className="text-right">
-                      <span className="block text-[16px] font-semibold text-ink tabular">
-                        {durationText(i18n, total.reading + total.listening)}
-                      </span>
-                      <span className="block text-[13px] text-muted">{totalsText(i18n, total)}</span>
-                    </dd>
-                  </div>
-                )
-              })}
-              <div
-                data-testid="stats-speed"
-                className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0"
-              >
-                <dt className="text-[14.5px] text-muted">
-                  <Trans>Reading speed</Trans>
-                </dt>
-                <dd className="text-right text-[14.5px] text-ink" data-testid="stats-speed-line">
-                  {speedText(i18n, data.speed)}
-                </dd>
-              </div>
-            </dl>
+            <TotalsList totals={data.totals} speed={data.speed} />
           </Section>
           <Section id="book-time" title={t`Time by book`}>
             <BookTimeList books={data.books} unsplitBefore={data.unsplitBefore} />
@@ -147,6 +116,44 @@ function ReadyStats({ data }: { data: Ready }) {
         <YearReviewLinks today={data.today} years={data.years} />
       </Section>
     </>
+  )
+}
+
+function TotalsList({ totals, speed }: { totals: Ready['totals']; speed: Ready['speed'] }) {
+  const { t, i18n } = useLingui()
+  return (
+    <dl className="divide-y divide-line">
+      {(['week', 'month', 'year', 'all'] as const).map((key) => {
+        const total = totals[key]
+        return (
+          <div
+            key={key}
+            data-testid="stats-total"
+            data-key={key}
+            className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0"
+          >
+            <dt className="text-[14.5px] text-muted">{t(TOTAL_LABELS[key])}</dt>
+            <dd className="text-right">
+              <span className="block text-[16px] font-semibold text-ink tabular">
+                {durationText(i18n, total.reading + total.listening)}
+              </span>
+              <span className="block text-[13px] text-muted">{totalsText(i18n, total)}</span>
+            </dd>
+          </div>
+        )
+      })}
+      <div
+        data-testid="stats-speed"
+        className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0"
+      >
+        <dt className="text-[14.5px] text-muted">
+          <Trans>Reading speed</Trans>
+        </dt>
+        <dd className="text-right text-[14.5px] text-ink" data-testid="stats-speed-line">
+          {speedText(i18n, speed)}
+        </dd>
+      </div>
+    </dl>
   )
 }
 

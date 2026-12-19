@@ -5,6 +5,44 @@ import type { InviteView } from '~/shared/admin/users'
 import { formatShortDate } from '~/shared/i18n/intl-format'
 import type { SignupMode } from '~/shared/signup/signup'
 
+function InviteRow({ invite, onRevoke }: { invite: InviteView; onRevoke: (id: string) => void }) {
+  const { t, i18n } = useLingui()
+  const note = invite.note ?? t`No note`
+  const by = invite.by
+  const expires = <time dateTime={invite.expiresAt}>{formatShortDate(i18n.locale, invite.expiresAt)}</time>
+  return (
+    <li
+      data-testid="invite"
+      data-key={invite.id}
+      className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
+    >
+      <div className="min-w-0">
+        <p className="font-medium break-words text-ink">{note}</p>
+        <p className="mt-1 text-[14px] text-muted">
+          {by ? (
+            <Trans>
+              Made by <strong className="font-semibold text-ink">{by}</strong> · Expires {expires}
+            </Trans>
+          ) : (
+            <Trans>Made by a deleted account · Expires {expires}</Trans>
+          )}
+        </p>
+      </div>
+      <Button
+        type="button"
+        variant="danger"
+        data-testid="invite-revoke"
+        data-key={invite.id}
+        className="h-11"
+        onClick={() => onRevoke(invite.id)}
+        aria-label={t`Revoke the invite: ${note}`}
+      >
+        {t`Revoke`}
+      </Button>
+    </li>
+  )
+}
+
 export function InvitesList({
   invites,
   signup,
@@ -16,7 +54,7 @@ export function InvitesList({
   onInvite: () => void
   onRevoke: (id: string) => void
 }) {
-  const { t, i18n } = useLingui()
+  const { t } = useLingui()
   return (
     <section id="invites" aria-labelledby="invites-title" className="mt-12">
       <h2 id="invites-title" className="font-display text-[22px] font-bold tracking-[-0.02em] text-ink">
@@ -52,45 +90,9 @@ export function InvitesList({
               aria-label={t`Open invites`}
               className="mt-5 divide-y divide-line rounded-[22px] border border-line bg-surface"
             >
-              {invites.map((invite) => {
-                const note = invite.note ?? t`No note`
-                const by = invite.by
-                const expires = (
-                  <time dateTime={invite.expiresAt}>{formatShortDate(i18n.locale, invite.expiresAt)}</time>
-                )
-                return (
-                  <li
-                    key={invite.id}
-                    data-testid="invite"
-                    data-key={invite.id}
-                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-medium break-words text-ink">{note}</p>
-                      <p className="mt-1 text-[14px] text-muted">
-                        {by ? (
-                          <Trans>
-                            Made by <strong className="font-semibold text-ink">{by}</strong> · Expires {expires}
-                          </Trans>
-                        ) : (
-                          <Trans>Made by a deleted account · Expires {expires}</Trans>
-                        )}
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="danger"
-                      data-testid="invite-revoke"
-                      data-key={invite.id}
-                      className="h-11"
-                      onClick={() => onRevoke(invite.id)}
-                      aria-label={t`Revoke the invite: ${note}`}
-                    >
-                      {t`Revoke`}
-                    </Button>
-                  </li>
-                )
-              })}
+              {invites.map((invite) => (
+                <InviteRow key={invite.id} invite={invite} onRevoke={onRevoke} />
+              ))}
             </ul>
           )}
         </>

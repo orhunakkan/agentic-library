@@ -197,31 +197,35 @@ function BookHighlights({
           <HighlightList highlights={missing} title={book.title} linked={false} filter={filter} tagList={tagList} />
         </Section>
       )}
-      {total > 0 && (
-        <details className="mt-10 rounded-[22px] border border-line bg-surface p-5 md:p-6">
-          <summary
-            className="cursor-pointer text-[14.5px] font-semibold text-ink"
-            data-testid="my-highlights-delete-all-open"
-          >
-            <Trans>Delete all highlights in this book</Trans>
-          </summary>
-          <p className="mt-3 text-[14.5px] text-muted" data-testid="my-highlights-delete-all-count">
-            <Plural
-              value={total}
-              one="This deletes the highlight and their notes. It can’t be undone."
-              other="This deletes all # highlights and their notes. It can’t be undone."
-            />
-          </p>
-          <form method="post" action="/account/highlights" className="mt-4">
-            <input type="hidden" name="intent" value="delete-book" />
-            <input type="hidden" name="book" value={book.slug} />
-            <Button variant="danger" data-testid="my-highlights-delete-all">
-              <Trans>Delete all highlights</Trans>
-            </Button>
-          </form>
-        </details>
-      )}
+      {total > 0 && <DeleteBookHighlights slug={book.slug} total={total} />}
     </AccountPage>
+  )
+}
+
+function DeleteBookHighlights({ slug, total }: { slug: string; total: number }) {
+  return (
+    <details className="mt-10 rounded-[22px] border border-line bg-surface p-5 md:p-6">
+      <summary
+        className="cursor-pointer text-[14.5px] font-semibold text-ink"
+        data-testid="my-highlights-delete-all-open"
+      >
+        <Trans>Delete all highlights in this book</Trans>
+      </summary>
+      <p className="mt-3 text-[14.5px] text-muted" data-testid="my-highlights-delete-all-count">
+        <Plural
+          value={total}
+          one="This deletes the highlight and their notes. It can’t be undone."
+          other="This deletes all # highlights and their notes. It can’t be undone."
+        />
+      </p>
+      <form method="post" action="/account/highlights" className="mt-4">
+        <input type="hidden" name="intent" value="delete-book" />
+        <input type="hidden" name="book" value={slug} />
+        <Button variant="danger" data-testid="my-highlights-delete-all">
+          <Trans>Delete all highlights</Trans>
+        </Button>
+      </form>
+    </details>
   )
 }
 

@@ -16,7 +16,7 @@ interface AddProblem {
   password: boolean
 }
 
-function statusMessage(added: boolean, removed: boolean): MessageDescriptor | null {
+function statusMessage({ added, removed }: { added: boolean; removed: boolean }): MessageDescriptor | null {
   if (added) return ADDED_MESSAGE
   if (removed) return ACCOUNT_STATUS_MESSAGES['passkey-removed']
   return null
@@ -194,7 +194,7 @@ export function PasskeysSection({
     if (message) setProblem({ message, password: passwordRefused })
   }
 
-  const status = statusMessage(added, removed)
+  const status = statusMessage({ added, removed })
 
   return (
     <Section id="passkeys" title={t`Passkeys`}>

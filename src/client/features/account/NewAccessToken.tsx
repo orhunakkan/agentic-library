@@ -19,6 +19,51 @@ const field = (form: FormData, name: string) => {
   return typeof value === 'string' ? value : ''
 }
 
+async function createAccessToken(form: FormData): Promise<ChangeResult<string, NewTokenProblem>> {
+  try {
+    const response = await post('/account/tokens/new', {
+      name: field(form, 'name'),
+      expiresInDays: Number(field(form, 'days')),
+      scope: field(form, 'scope'),
+      password: field(form, 'current'),
+    })
+    return await readChange(
+      response,
+      (answer) => (typeof answer.token === 'string' ? answer.token : undefined),
+      NEW_TOKEN_REFUSALS,
+    )
+  } catch {
+    return { ok: false, problem: 'network' }
+  }
+}
+
+function ScopeFieldset() {
+  const { t } = useLingui()
+  return (
+    <fieldset>
+      <legend className="text-[14px] font-medium text-ink">
+        <Trans>Access</Trans>
+      </legend>
+      <div className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
+        {SCOPES.map((scope) => (
+          <label key={scope} className="flex min-h-11 items-center gap-2.5 text-[15px] text-ink">
+            <input
+              type="radio"
+              name="scope"
+              value={scope}
+              defaultChecked={scope === 'read'}
+              data-testid="new-access-token-scope"
+              data-key={scope}
+              className="size-4 accent-[var(--color-accent)]"
+            />
+            {t(tokenScopeMessage(scope))}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
 /**
  * Makes an access token on the account page: a name, a lifetime, a scope and the current password. The new token is
  * shown once, to copy; `onMade` then refreshes the list of tokens.
@@ -35,25 +80,8 @@ export function NewAccessToken({ username, onMade }: { username?: string; onMade
     const form = new FormData(event.currentTarget)
     setBusy(true)
     setProblem(null)
-    const body = {
-      name: field(form, 'name'),
-      expiresInDays: Number(field(form, 'days')),
-      scope: field(form, 'scope'),
-      password: field(form, 'current'),
-    }
-    let made: ChangeResult<string, NewTokenProblem> | null
-    try {
-      const response = await post('/account/tokens/new', body)
-      made = await readChange(
-        response,
-        (answer) => (typeof answer.token === 'string' ? answer.token : undefined),
-        NEW_TOKEN_REFUSALS,
-      )
-    } catch {
-      made = null
-    }
+    const made = await createAccessToken(form)
     setBusy(false)
-    if (!made) return setProblem('network')
     if (!made.ok) return setProblem(made.problem)
     setToken(made.value)
     onMade()
@@ -116,27 +144,7 @@ export function NewAccessToken({ username, onMade }: { username?: string; onMade
         defaultValue={30}
         required
       />
-      <fieldset>
-        <legend className="text-[14px] font-medium text-ink">
-          <Trans>Access</Trans>
-        </legend>
-        <div className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
-          {SCOPES.map((scope) => (
-            <label key={scope} className="flex min-h-11 items-center gap-2.5 text-[15px] text-ink">
-              <input
-                type="radio"
-                name="scope"
-                value={scope}
-                defaultChecked={scope === 'read'}
-                data-testid="new-access-token-scope"
-                data-key={scope}
-                className="size-4 accent-[var(--color-accent)]"
-              />
-              {t(tokenScopeMessage(scope))}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <ScopeFieldset />
       {wrongPassword && (
         <Notice kind="error" id="new-access-token-password-error" data-testid="new-access-token-password-error">
           {t(newTokenProblemMessage(problem))}

@@ -20,16 +20,25 @@ function MailForm({ intent, children }: { intent: 'mail-on' | 'mail-new' | 'mail
   )
 }
 
-/**
- * The reader's private email address on the Articles page: an offer to get one, or the address with Copy, a new
- * address (asked first, in a disclosure that works without JavaScript) and Turn off.
- */
-export function MailAddressSection({ address, hydrated }: { address: string | null; hydrated: boolean }) {
+function MailOffer() {
+  const { t } = useLingui()
+  return (
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <p className={mutedText}>{t(MAIL_OFFER)}</p>
+      <MailForm intent="mail-on">
+        <Button variant="secondary" className="shrink-0" data-testid="mail-address-on">
+          {t`Get an address`}
+        </Button>
+      </MailForm>
+    </div>
+  )
+}
+
+function ActiveMailAddress({ address, hydrated }: { address: string; hydrated: boolean }) {
   const { t } = useLingui()
   const [copied, setCopied] = useState<'yes' | 'failed' | null>(null)
 
   const copy = async () => {
-    if (!address) return
     try {
       await navigator.clipboard.writeText(address)
       setCopied('yes')
@@ -39,72 +48,68 @@ export function MailAddressSection({ address, hydrated }: { address: string | nu
   }
 
   return (
-    <Section id="mail-address" title={t`Your Folio email address`}>
-      {address === null ? (
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className={mutedText}>{t(MAIL_OFFER)}</p>
-          <MailForm intent="mail-on">
-            <Button variant="secondary" className="shrink-0" data-testid="mail-address-on">
-              {t`Get an address`}
-            </Button>
-          </MailForm>
-        </div>
-      ) : (
-        <>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <TextField
-              label={t`Your address`}
-              name="mail-address"
-              readOnly
-              value={address}
-              spellCheck={false}
-              className="min-w-0 flex-1"
-              onFocus={(event) => event.currentTarget.select()}
-              data-testid="mail-address"
-            />
-            {hydrated && (
-              <Button
-                type="button"
-                variant="secondary"
-                className="shrink-0"
-                onClick={() => void copy()}
-                data-testid="mail-address-copy"
-              >
-                {t`Copy`}
-              </Button>
-            )}
-          </div>
-          <p
-            className="mt-2 min-h-[1.5em] text-[13.5px] text-muted"
-            aria-live="polite"
-            data-testid="mail-address-copied"
+    <>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+        <TextField
+          label={t`Your address`}
+          name="mail-address"
+          readOnly
+          value={address}
+          spellCheck={false}
+          className="min-w-0 flex-1"
+          onFocus={(event) => event.currentTarget.select()}
+          data-testid="mail-address"
+        />
+        {hydrated && (
+          <Button
+            type="button"
+            variant="secondary"
+            className="shrink-0"
+            onClick={() => void copy()}
+            data-testid="mail-address-copy"
           >
-            {copied === 'yes' && t`Copied.`}
-            {copied === 'failed' && t`Couldn’t copy it. Select the address and copy it yourself.`}
-          </p>
-          <p className={`mt-2 ${mutedText}`}>{t(MAIL_HELP)}</p>
-          <div className="mt-4 flex flex-wrap items-start gap-x-6 gap-y-3 text-[14.5px]">
-            <details className="group">
-              <summary className={`cursor-pointer list-none ${textButton}`} data-testid="mail-address-new">
-                {t`New address`}
-              </summary>
-              <div className="mt-3 rounded-xl border border-line bg-page p-4">
-                <p className="text-ink">{t(MAIL_NEW_WARNING)}</p>
-                <MailForm intent="mail-new">
-                  <Button className="mt-3" data-testid="mail-address-new-confirm">
-                    {t`Make a new address`}
-                  </Button>
-                </MailForm>
-              </div>
-            </details>
-            <MailForm intent="mail-off">
-              <button type="submit" className={textButton} data-testid="mail-address-off">
-                {t`Turn off`}
-              </button>
+            {t`Copy`}
+          </Button>
+        )}
+      </div>
+      <p className="mt-2 min-h-[1.5em] text-[13.5px] text-muted" aria-live="polite" data-testid="mail-address-copied">
+        {copied === 'yes' && t`Copied.`}
+        {copied === 'failed' && t`Couldn’t copy it. Select the address and copy it yourself.`}
+      </p>
+      <p className={`mt-2 ${mutedText}`}>{t(MAIL_HELP)}</p>
+      <div className="mt-4 flex flex-wrap items-start gap-x-6 gap-y-3 text-[14.5px]">
+        <details className="group">
+          <summary className={`cursor-pointer list-none ${textButton}`} data-testid="mail-address-new">
+            {t`New address`}
+          </summary>
+          <div className="mt-3 rounded-xl border border-line bg-page p-4">
+            <p className="text-ink">{t(MAIL_NEW_WARNING)}</p>
+            <MailForm intent="mail-new">
+              <Button className="mt-3" data-testid="mail-address-new-confirm">
+                {t`Make a new address`}
+              </Button>
             </MailForm>
           </div>
-        </>
-      )}
+        </details>
+        <MailForm intent="mail-off">
+          <button type="submit" className={textButton} data-testid="mail-address-off">
+            {t`Turn off`}
+          </button>
+        </MailForm>
+      </div>
+    </>
+  )
+}
+
+/**
+ * The reader's private email address on the Articles page: an offer to get one, or the address with Copy, a new
+ * address (asked first, in a disclosure that works without JavaScript) and Turn off.
+ */
+export function MailAddressSection({ address, hydrated }: { address: string | null; hydrated: boolean }) {
+  const { t } = useLingui()
+  return (
+    <Section id="mail-address" title={t`Your Folio email address`}>
+      {address === null ? <MailOffer /> : <ActiveMailAddress address={address} hydrated={hydrated} />}
     </Section>
   )
 }

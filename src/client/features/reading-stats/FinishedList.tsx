@@ -9,6 +9,55 @@ import { forgetFinished } from './finish'
 import { type FinishedProblem, setFinished } from './stats-client'
 import { FINISHED_ERRORS, finishedCountText, finishedDateText, finishedReadsText, unfinishedText } from './stats-copy'
 
+function FinishedBookRow({
+  book,
+  disabled,
+  onUnfinish,
+}: {
+  book: FinishedBook
+  disabled: boolean
+  onUnfinish: () => void
+}) {
+  const { t, i18n } = useLingui()
+  const { title } = book
+  return (
+    <li
+      data-testid="stats-finished-book"
+      data-key={book.book}
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0"
+    >
+      <BookCheck className="size-5 shrink-0 text-subtle" aria-hidden />
+      <div className="min-w-0 flex-[1_1_180px] text-[14.5px]">
+        <AppLink
+          href={book.href}
+          data-testid="stats-finished-link"
+          data-key={book.book}
+          className="font-medium text-ink transition [overflow-wrap:anywhere] hover:text-accent"
+        >
+          {book.title}
+        </AppLink>
+        <p className="text-muted">
+          <time dateTime={book.finishedAt} suppressHydrationWarning>
+            {finishedDateText(i18n, book.finishedAt)}
+          </time>
+        </p>
+        {book.reads > 1 && <p className="text-muted">{finishedReadsText(i18n, book.reads)}</p>}
+      </div>
+      <button
+        type="button"
+        onClick={onUnfinish}
+        disabled={disabled}
+        data-testid="stats-unfinish"
+        data-key={book.book}
+        aria-label={t`Not finished: ${title}`}
+        className="inline-flex min-h-10 items-center rounded-full px-3 text-[13.5px] font-medium text-muted transition hover:bg-panel hover:text-ink disabled:opacity-50"
+      >
+        <Trans>Not finished</Trans>
+      </button>
+    </li>
+  )
+}
+
 export function FinishedList({ books, thisYear }: { books: FinishedBook[]; thisYear: number }) {
   const { t, i18n } = useLingui()
   const router = useRouter()
@@ -38,46 +87,14 @@ export function FinishedList({ books, thisYear }: { books: FinishedBook[]; thisY
       </p>
       {books.length > 0 && (
         <ul className="mt-4 divide-y divide-line">
-          {books.map((book) => {
-            const { title } = book
-            return (
-              <li
-                key={book.book}
-                data-testid="stats-finished-book"
-                data-key={book.book}
-                className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0"
-              >
-                <BookCheck className="size-5 shrink-0 text-subtle" aria-hidden />
-                <div className="min-w-0 flex-[1_1_180px] text-[14.5px]">
-                  <AppLink
-                    href={book.href}
-                    data-testid="stats-finished-link"
-                    data-key={book.book}
-                    className="font-medium text-ink transition [overflow-wrap:anywhere] hover:text-accent"
-                  >
-                    {book.title}
-                  </AppLink>
-                  <p className="text-muted">
-                    <time dateTime={book.finishedAt} suppressHydrationWarning>
-                      {finishedDateText(i18n, book.finishedAt)}
-                    </time>
-                  </p>
-                  {book.reads > 1 && <p className="text-muted">{finishedReadsText(i18n, book.reads)}</p>}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void unfinish(book)}
-                  disabled={busy !== null}
-                  data-testid="stats-unfinish"
-                  data-key={book.book}
-                  aria-label={t`Not finished: ${title}`}
-                  className="inline-flex min-h-10 items-center rounded-full px-3 text-[13.5px] font-medium text-muted transition hover:bg-panel hover:text-ink disabled:opacity-50"
-                >
-                  <Trans>Not finished</Trans>
-                </button>
-              </li>
-            )
-          })}
+          {books.map((book) => (
+            <FinishedBookRow
+              key={book.book}
+              book={book}
+              disabled={busy !== null}
+              onUnfinish={() => void unfinish(book)}
+            />
+          ))}
         </ul>
       )}
       {status && (

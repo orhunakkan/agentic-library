@@ -69,7 +69,7 @@ export function OpdsSection({
   /** For an account with no password: how it confirms instead. */
   confirmation: Confirmation | null
 }) {
-  const { t, i18n } = useLingui()
+  const { t } = useLingui()
   const router = useRouter()
   return (
     <Section id="e-readers" title={t`E-readers (OPDS)`}>
@@ -99,41 +99,7 @@ export function OpdsSection({
           <Trans>E-reader key revoked.</Trans>
         </Notice>
       )}
-      {keys.length === 0 ? (
-        <p className="mt-5 text-[15px] text-ink">
-          <Trans>You have no e-reader keys.</Trans>
-        </p>
-      ) : (
-        <ul className="mt-5 divide-y divide-line" aria-label={t`Your e-reader keys`}>
-          {keys.map((key) => {
-            const { name } = key
-            const made = formatShortDate(i18n.locale, key.createdAt)
-            return (
-              <AccountActionRow
-                key={key.id}
-                icon={BookDown}
-                testId="opds-key"
-                itemId={key.id}
-                action={{
-                  intent: 'opds-key-revoke',
-                  field: 'key',
-                  testId: 'opds-key-revoke',
-                  ariaLabel: t`Revoke ${name}, made ${made}`,
-                  label: <Trans>Revoke</Trans>,
-                }}
-              >
-                <p className="font-medium break-words text-ink">{key.name}</p>
-                <p className="text-muted">{t(keyDates(key, i18n.locale))}</p>
-                {!key.sync && (
-                  <p className="text-muted" data-testid="opds-key-opds-only" data-key={key.id}>
-                    <Trans>OPDS only: make a new key for progress sync</Trans>
-                  </p>
-                )}
-              </AccountActionRow>
-            )
-          })}
-        </ul>
-      )}
+      <OpdsKeyList keys={keys} />
       <p className={`${mutedText} mt-5`}>
         <Trans>
           A key ends when you revoke it, after 180 days unused, or when you change your password or sign out everywhere.
@@ -150,6 +116,47 @@ export function OpdsSection({
       </div>
       <KoreaderSync url={syncUrl} />
     </Section>
+  )
+}
+
+function OpdsKeyList({ keys }: { keys: OpdsKeyItem[] }) {
+  const { t, i18n } = useLingui()
+  if (keys.length === 0)
+    return (
+      <p className="mt-5 text-[15px] text-ink">
+        <Trans>You have no e-reader keys.</Trans>
+      </p>
+    )
+  return (
+    <ul className="mt-5 divide-y divide-line" aria-label={t`Your e-reader keys`}>
+      {keys.map((key) => {
+        const { name } = key
+        const made = formatShortDate(i18n.locale, key.createdAt)
+        return (
+          <AccountActionRow
+            key={key.id}
+            icon={BookDown}
+            testId="opds-key"
+            itemId={key.id}
+            action={{
+              intent: 'opds-key-revoke',
+              field: 'key',
+              testId: 'opds-key-revoke',
+              ariaLabel: t`Revoke ${name}, made ${made}`,
+              label: <Trans>Revoke</Trans>,
+            }}
+          >
+            <p className="font-medium break-words text-ink">{key.name}</p>
+            <p className="text-muted">{t(keyDates(key, i18n.locale))}</p>
+            {!key.sync && (
+              <p className="text-muted" data-testid="opds-key-opds-only" data-key={key.id}>
+                <Trans>OPDS only: make a new key for progress sync</Trans>
+              </p>
+            )}
+          </AccountActionRow>
+        )
+      })}
+    </ul>
   )
 }
 
@@ -188,6 +195,18 @@ const field = (form: FormData, name: string) => {
   return typeof value === 'string' ? value : ''
 }
 
+async function createOpdsKey(form: FormData): Promise<ChangeResult<string, Problem>> {
+  try {
+    const response = await post('/account/opds-keys/new', {
+      name: field(form, 'name'),
+      password: field(form, 'current'),
+    })
+    return await readChange(response, (answer) => (typeof answer.key === 'string' ? answer.key : undefined), REFUSALS)
+  } catch {
+    return { ok: false, problem: 'network' }
+  }
+}
+
 /** Makes a key: a name and the current password, or a single sign-on confirmation for an account with none. */
 function NewOpdsKey({
   username,
@@ -211,18 +230,8 @@ function NewOpdsKey({
     const form = new FormData(event.currentTarget)
     setBusy(true)
     setProblem(null)
-    let made: ChangeResult<string, Problem> | null
-    try {
-      const response = await post('/account/opds-keys/new', {
-        name: field(form, 'name'),
-        password: field(form, 'current'),
-      })
-      made = await readChange(response, (answer) => (typeof answer.key === 'string' ? answer.key : undefined), REFUSALS)
-    } catch {
-      made = null
-    }
+    const made = await createOpdsKey(form)
     setBusy(false)
-    if (!made) return setProblem('network')
     if (confirmation && (made.ok || made.problem === 'invalid_credentials')) setConfirmUsed(true)
     if (!made.ok) return setProblem(made.problem)
     setKey(made.value)

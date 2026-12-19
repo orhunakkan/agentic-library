@@ -136,67 +136,21 @@ export function SidebarContent({
           ))}
       </nav>
 
-      <section aria-labelledby={`${id}-collections`}>
-        <h2 id={`${id}-collections`} className="eyebrow mx-3 mb-2 text-subtle">
-          {t`Collections`}
-        </h2>
-        <ul className="flex flex-col gap-0.5">
-          {nav.collections.map((collection) => {
-            const active = isCollectionActive(collection, pathname, filter)
-            return (
-              <li key={collection.slug}>
-                <AppLink
-                  href={collection.href}
-                  onClick={onNavigate}
-                  aria-current={active ? 'page' : undefined}
-                  className={itemClass(active)}
-                  data-testid="nav-collection"
-                  data-key={collection.slug}
-                >
-                  <span aria-hidden className={cn('size-2.5 shrink-0 rounded-full', HUE_CLASSES[collection.hue].dot)} />
-                  <span className="min-w-0 flex-1 truncate">{collection.title}</span>
-                  <span className="text-[13px] font-normal text-subtle tabular">{collection.bookCount}</span>
-                </AppLink>
-              </li>
-            )
-          })}
-          <li>
-            <AppLink href="/library" onClick={onNavigate} className={itemClass(false)} data-testid="nav-all-books">
-              <span aria-hidden className="size-2.5 shrink-0 rounded-full border border-faint" />
-              {t`All books`}
-            </AppLink>
-          </li>
-        </ul>
-      </section>
+      <SidebarCollections
+        collections={nav.collections}
+        pathname={pathname}
+        filter={filter}
+        headingId={`${id}-collections`}
+        onNavigate={onNavigate}
+      />
 
       {nav.featured.length > 0 && (
-        <section aria-labelledby={`${id}-featured`}>
-          <h2 id={`${id}-featured`} className="eyebrow mx-3 mb-2 text-subtle">
-            {t`Featured series`}
-          </h2>
-          <ul className="flex flex-col gap-0.5">
-            {nav.featured.map((series) => {
-              const { volumes, label } = series
-              const href = `/library/${series.slug}`
-              const active = pathname === href
-              return (
-                <li key={series.slug}>
-                  <AppLink
-                    href={href}
-                    onClick={onNavigate}
-                    aria-current={active ? 'page' : undefined}
-                    className={cn('block rounded-xl px-3 py-2 transition', active ? 'bg-panel' : 'hover:bg-panel/60')}
-                    data-testid="nav-series"
-                    data-key={series.slug}
-                  >
-                    <span className="block text-[15px] font-medium text-ink">{series.title}</span>
-                    <span className="block text-[13px] text-subtle">{t`${volumes} vol. · ${label}`}</span>
-                  </AppLink>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
+        <SidebarFeatured
+          featured={nav.featured}
+          pathname={pathname}
+          headingId={`${id}-featured`}
+          onNavigate={onNavigate}
+        />
       )}
 
       <div className="mt-auto flex flex-col gap-2">
@@ -222,6 +176,99 @@ const itemClass = (active: boolean) =>
     'flex h-11 items-center gap-3 rounded-xl px-3 text-[15px] transition',
     active ? 'bg-panel font-semibold text-ink' : 'font-medium text-body hover:bg-panel/60 hover:text-ink',
   )
+
+function SidebarCollections({
+  collections,
+  pathname,
+  filter,
+  headingId,
+  onNavigate,
+}: {
+  collections: NavData['collections']
+  pathname: string
+  filter: string | undefined
+  headingId: string
+  onNavigate?: () => void
+}) {
+  const { t } = useLingui()
+  return (
+    <section aria-labelledby={headingId}>
+      <h2 id={headingId} className="eyebrow mx-3 mb-2 text-subtle">
+        {t`Collections`}
+      </h2>
+      <ul className="flex flex-col gap-0.5">
+        {collections.map((collection) => {
+          const active = isCollectionActive(collection, pathname, filter)
+          return (
+            <li key={collection.slug}>
+              <AppLink
+                href={collection.href}
+                onClick={onNavigate}
+                aria-current={active ? 'page' : undefined}
+                className={itemClass(active)}
+                data-testid="nav-collection"
+                data-key={collection.slug}
+              >
+                <span aria-hidden className={cn('size-2.5 shrink-0 rounded-full', HUE_CLASSES[collection.hue].dot)} />
+                <span className="min-w-0 flex-1 truncate">{collection.title}</span>
+                <span className="text-[13px] font-normal text-subtle tabular">{collection.bookCount}</span>
+              </AppLink>
+            </li>
+          )
+        })}
+        <li>
+          <AppLink href="/library" onClick={onNavigate} className={itemClass(false)} data-testid="nav-all-books">
+            <span aria-hidden className="size-2.5 shrink-0 rounded-full border border-faint" />
+            {t`All books`}
+          </AppLink>
+        </li>
+      </ul>
+    </section>
+  )
+}
+
+function SidebarFeatured({
+  featured,
+  pathname,
+  headingId,
+  onNavigate,
+}: {
+  featured: NavData['featured']
+  pathname: string
+  headingId: string
+  onNavigate?: () => void
+}) {
+  const { t } = useLingui()
+  return (
+    <section aria-labelledby={headingId}>
+      <h2 id={headingId} className="eyebrow mx-3 mb-2 text-subtle">
+        {t`Featured series`}
+      </h2>
+      <ul className="flex flex-col gap-0.5">
+        {featured.map((series) => {
+          const { volumes, label } = series
+          const href = `/library/${series.slug}`
+          const active = pathname === href
+          return (
+            <li key={series.slug}>
+              <AppLink
+                href={href}
+                onClick={onNavigate}
+                aria-current={active ? 'page' : undefined}
+                className={cn('block rounded-xl px-3 py-2 transition', active ? 'bg-panel' : 'hover:bg-panel/60')}
+                data-testid="nav-series"
+                data-key={series.slug}
+              >
+                <span className="block text-[15px] font-medium text-ink">{series.title}</span>
+                <span className="block text-[13px] text-subtle">{t`${volumes} vol. · ${label}`}</span>
+              </AppLink>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
 
 function NavItem({
   href,

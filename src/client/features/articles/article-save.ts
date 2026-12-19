@@ -42,6 +42,32 @@ async function inTwos(total: number, work: (i: number) => Promise<void>): Promis
   await Promise.all(Array.from({ length: Math.min(AT_ONCE, total) }, worker))
 }
 
+async function fetchPictures(
+  wanted: readonly [number, string][],
+  fetchId: string,
+  steps: Pick<SaveSteps, 'fetchPicture' | 'drawPicture'>,
+  onProgress: (progress: SaveStage) => void,
+): Promise<{ states: Map<number, PictureState>; blobs: Map<number, Blob> }> {
+  const states = new Map<number, PictureState>()
+  const blobs = new Map<number, Blob>()
+  let fetched = 0
+  if (wanted.length) onProgress({ stage: 'pictures', done: 0, total: wanted.length })
+  await inTwos(wanted.length, async (i) => {
+    const [pictureNumber, address] = wanted[i] as [number, string]
+    const bytes = await steps.fetchPicture(fetchId, address)
+    const type = bytes && sniffImage(bytes)?.type
+    const drawn: DrawnPicture = bytes && type ? await steps.drawPicture(bytes, type) : { problem: 'unreadable' }
+    if ('blob' in drawn) {
+      states.set(pictureNumber, { ok: true, bytes: drawn.blob.size, width: drawn.width, height: drawn.height })
+      blobs.set(pictureNumber, drawn.blob)
+    } else states.set(pictureNumber, { ok: false, problem: drawn.problem })
+    onProgress({ stage: 'pictures', done: ++fetched, total: wanted.length })
+  })
+  return { states, blobs }
+}
+
+const isSpacer = (state: PictureState | undefined) => state?.ok === false && state.problem === 'small'
+
 export async function saveArticle(
   url: string,
   steps: SaveSteps,
@@ -62,30 +88,17 @@ export async function saveArticle(
   const { book, pictureUrls, capped } = drafted.draft
 
   const wanted = [...pictureUrls]
-  const states = new Map<number, PictureState>()
-  const blobs = new Map<number, Blob>()
-  let fetched = 0
-  if (wanted.length) onProgress({ stage: 'pictures', done: 0, total: wanted.length })
-  await inTwos(wanted.length, async (i) => {
-    const [pictureNumber, address] = wanted[i] as [number, string]
-    const bytes = await steps.fetchPicture(fetchId, address)
-    const type = bytes && sniffImage(bytes)?.type
-    const drawn: DrawnPicture = bytes && type ? await steps.drawPicture(bytes, type) : { problem: 'unreadable' }
-    if ('blob' in drawn) {
-      states.set(pictureNumber, { ok: true, bytes: drawn.blob.size, width: drawn.width, height: drawn.height })
-      blobs.set(pictureNumber, drawn.blob)
-    } else states.set(pictureNumber, { ok: false, problem: drawn.problem })
-    onProgress({ stage: 'pictures', done: ++fetched, total: wanted.length })
-  })
+  const { states, blobs } = await fetchPictures(wanted, fetchId, steps, onProgress)
   const plan = planPictures(
     book.chapters,
-    (n) => states.get(n),
+    (pictureNumber) => states.get(pictureNumber),
     BOOK_ROOM(Math.max(0, userPictureBytes - imageBytesUsed)),
   )
-  const isSpacer = (state: PictureState | undefined) => state?.ok === false && state.problem === 'small'
-  const failed = wanted.filter(([n]) => !plan.numbers.has(n) && !isSpacer(states.get(n))).length
+  const failed = wanted.filter(
+    ([pictureNumber]) => !plan.numbers.has(pictureNumber) && !isSpacer(states.get(pictureNumber)),
+  ).length
   const saveable = saveableChapters(plan.chapters)
-  const pictures = keptPictures(plan.uploads, (n) => blobs.get(n))
+  const pictures = keptPictures(plan.uploads, (pictureNumber) => blobs.get(pictureNumber))
   if (!saveable.ok || !pictures) return failure('failed')
 
   onProgress({ stage: 'saving' })

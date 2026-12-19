@@ -36,6 +36,58 @@ const small =
   'inline-flex min-h-9 items-center rounded-full px-3 text-[13px] font-medium transition disabled:opacity-50'
 const danger = `${small} text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40`
 
+function CardDeleteControl({
+  cardId,
+  confirming,
+  deleting,
+  onStart,
+  onConfirm,
+  onCancel,
+}: {
+  cardId: string
+  confirming: boolean
+  deleting: boolean
+  onStart: () => void
+  onConfirm: () => void
+  onCancel: () => void
+}) {
+  if (!confirming) {
+    return (
+      <button type="button" onClick={onStart} className={danger} data-testid="flashcards-card-delete" data-key={cardId}>
+        <Trans>
+          Delete<span className="sr-only"> this card</span>
+        </Trans>
+      </button>
+    )
+  }
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <span className="text-ink">
+        <Trans>Delete this card?</Trans>
+      </span>
+      <button
+        type="button"
+        onClick={onConfirm}
+        disabled={deleting}
+        className={danger}
+        data-testid="flashcards-card-delete-confirm"
+        data-key={cardId}
+      >
+        <Trans>Delete</Trans>
+      </button>
+      <button
+        type="button"
+        onClick={onCancel}
+        className={`${small} text-ink hover:bg-panel/60`}
+        data-testid="flashcards-card-delete-cancel"
+        data-key={cardId}
+      >
+        <Trans>Cancel</Trans>
+      </button>
+    </span>
+  )
+}
+
 function CardViewItem({
   card,
   editButton,
@@ -90,47 +142,17 @@ function CardViewItem({
             Edit<span className="sr-only"> this card</span>
           </Trans>
         </button>
-        {confirming ? (
-          <span className="inline-flex flex-wrap items-center gap-2">
-            <span className="text-ink">
-              <Trans>Delete this card?</Trans>
-            </span>
-            <button
-              type="button"
-              onClick={() => void remove()}
-              disabled={state === 'deleting'}
-              className={danger}
-              data-testid="flashcards-card-delete-confirm"
-              data-key={card.id}
-            >
-              <Trans>Delete</Trans>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setConfirming(false)
-                setState('idle')
-              }}
-              className={`${small} text-ink hover:bg-panel/60`}
-              data-testid="flashcards-card-delete-cancel"
-              data-key={card.id}
-            >
-              <Trans>Cancel</Trans>
-            </button>
-          </span>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setConfirming(true)}
-            className={danger}
-            data-testid="flashcards-card-delete"
-            data-key={card.id}
-          >
-            <Trans>
-              Delete<span className="sr-only"> this card</span>
-            </Trans>
-          </button>
-        )}
+        <CardDeleteControl
+          cardId={card.id}
+          confirming={confirming}
+          deleting={state === 'deleting'}
+          onStart={() => setConfirming(true)}
+          onConfirm={() => void remove()}
+          onCancel={() => {
+            setConfirming(false)
+            setState('idle')
+          }}
+        />
       </div>
       {state === 'failed' && (
         <p

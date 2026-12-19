@@ -1,5 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
+import { type KeyboardEvent, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { BACK_MAX, FRONT_MAX } from '~/shared/flashcards/limits'
 import { formatNumber } from '~/shared/i18n/intl-format'
 import { codePointCount } from '~/shared/lib/code-point-count'
@@ -36,6 +36,58 @@ const LOOKS = {
     problem: 'text-[13px] text-r-ink',
   },
 } as const
+
+function CardSideField({
+  id,
+  side,
+  value,
+  max,
+  count,
+  rows,
+  classes,
+  textareaRef,
+  onKeyDown,
+  onChange,
+}: {
+  id: string
+  side: keyof CardText
+  value: string
+  max: number
+  count: number
+  rows: number
+  classes: (typeof LOOKS)[CardEditorLook]
+  textareaRef?: RefObject<HTMLTextAreaElement | null>
+  onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void
+  onChange: (value: string) => void
+}) {
+  const { t, i18n } = useLingui()
+  return (
+    <div className="space-y-1">
+      <div className="flex items-baseline justify-between gap-2">
+        <label htmlFor={`${id}-${side}`} className={classes.label}>
+          {side === 'front'
+            ? t({ message: 'Front', context: 'flashcard side' })
+            : t({ message: 'Back', context: 'flashcard side' })}
+        </label>
+        <p id={`${id}-${side}-count`} className={count > max ? classes.over : classes.count}>
+          {formatNumber(i18n.locale, count)} / {formatNumber(i18n.locale, max)}
+        </p>
+      </div>
+      <textarea
+        ref={textareaRef}
+        id={`${id}-${side}`}
+        data-testid={`card-editor-${side}`}
+        value={value}
+        rows={rows}
+        aria-describedby={`${id}-${side}-count`}
+        aria-invalid={count > max}
+        onKeyDown={onKeyDown}
+        onChange={(event) => onChange(event.target.value)}
+        className={classes.field}
+      />
+    </div>
+  )
+}
 
 /**
  * A card's front and back, with their character counts, Save and Cancel. `onSave` answers the problem that stopped the
@@ -90,37 +142,31 @@ export function CardEditor({
     }
   }
 
-  const field = (side: keyof CardText, max: number, count: number, rows: number) => (
-    <div className="space-y-1">
-      <div className="flex items-baseline justify-between gap-2">
-        <label htmlFor={`${id}-${side}`} className={classes.label}>
-          {side === 'front'
-            ? t({ message: 'Front', context: 'flashcard side' })
-            : t({ message: 'Back', context: 'flashcard side' })}
-        </label>
-        <p id={`${id}-${side}-count`} className={count > max ? classes.over : classes.count}>
-          {formatNumber(i18n.locale, count)} / {formatNumber(i18n.locale, max)}
-        </p>
-      </div>
-      <textarea
-        ref={side === 'front' ? front : undefined}
-        id={`${id}-${side}`}
-        data-testid={`card-editor-${side}`}
-        value={text[side]}
-        rows={rows}
-        aria-describedby={`${id}-${side}-count`}
-        aria-invalid={count > max}
-        onKeyDown={onKeyDown}
-        onChange={(event) => setText((now) => ({ ...now, [side]: event.target.value }))}
-        className={classes.field}
-      />
-    </div>
-  )
-
   return (
     <div data-card-editor className="space-y-3">
-      {field('front', FRONT_MAX, frontCount, 2)}
-      {field('back', BACK_MAX, backCount, 4)}
+      <CardSideField
+        id={id}
+        side="front"
+        value={text.front}
+        max={FRONT_MAX}
+        count={frontCount}
+        rows={2}
+        classes={classes}
+        textareaRef={front}
+        onKeyDown={onKeyDown}
+        onChange={(frontText) => setText((now) => ({ ...now, front: frontText }))}
+      />
+      <CardSideField
+        id={id}
+        side="back"
+        value={text.back}
+        max={BACK_MAX}
+        count={backCount}
+        rows={4}
+        classes={classes}
+        onKeyDown={onKeyDown}
+        onChange={(backText) => setText((now) => ({ ...now, back: backText }))}
+      />
       {problem && (
         <p role="alert" data-testid="card-editor-problem" className={classes.problem}>
           {t(saveProblemMessage(problem, i18n.locale))}

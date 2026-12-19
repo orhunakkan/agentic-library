@@ -50,13 +50,48 @@ const bookOf = (slug: string | null): string | null => (isBookSlug(slug) ? slug 
 
 const MAX_SESSION_MS = MAX_SESSION_SECONDS * 1000
 
-export function newSessionId(c: Pick<Crypto, 'getRandomValues'> & { randomUUID?: () => string } = crypto): string {
-  if (typeof c.randomUUID === 'function') return c.randomUUID()
-  const b = c.getRandomValues(new Uint8Array(16))
-  b[6] = ((b[6] ?? 0) & 0x0f) | 0x40
-  b[8] = ((b[8] ?? 0) & 0x3f) | 0x80
-  const hex = [...b].map((n) => n.toString(16).padStart(2, '0')).join('')
+export function newSessionId(
+  cryptoApi: Pick<Crypto, 'getRandomValues'> & { randomUUID?: () => string } = crypto,
+): string {
+  if (typeof cryptoApi.randomUUID === 'function') return cryptoApi.randomUUID()
+  const bytes = cryptoApi.getRandomValues(new Uint8Array(16))
+  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40
+  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80
+  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('')
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
+function canContinueSession(
+  current: Session | null,
+  kind: Session['kind'],
+  day: string,
+  book: string | null,
+  startedAt: number,
+): current is Session {
+  return (
+    current !== null &&
+    current.kind === kind &&
+    current.day === day &&
+    current.book === book &&
+    current.ms < MAX_SESSION_MS &&
+    startedAt - current.lastCountedAt <= SESSION_GAP_MS
+  )
+}
+
+function startSession(id: string, kind: Session['kind'], day: string, book: string | null, startedAt: number): Session {
+  return {
+    id,
+    kind,
+    day,
+    book,
+    startedAt,
+    lastCountedAt: startedAt,
+    ms: 0,
+    sent: 0,
+    words: 0,
+    wordMs: 0,
+    sentWords: 0,
+  }
 }
 
 export function createTracker(deps: TrackerDeps): Tracker {
@@ -72,30 +107,9 @@ export function createTracker(deps: TrackerDeps): Tracker {
 
   /** The session to add time to: the current one, or a new one where a reader would see a new sitting. */
   const sessionFor = (kind: Session['kind'], day: string, book: string | null, startedAt: number): Session => {
-    const current = session
-    const same =
-      current !== null &&
-      current.kind === kind &&
-      current.day === day &&
-      current.book === book &&
-      current.ms < MAX_SESSION_MS &&
-      startedAt - current.lastCountedAt <= SESSION_GAP_MS
-    if (same) return current
-    const started: Session = {
-      id: deps.newId(),
-      kind,
-      day,
-      book,
-      startedAt,
-      lastCountedAt: startedAt,
-      ms: 0,
-      sent: 0,
-      words: 0,
-      wordMs: 0,
-      sentWords: 0,
-    }
-    session = started
-    return started
+    if (canContinueSession(session, kind, day, book, startedAt)) return session
+    session = startSession(deps.newId(), kind, day, book, startedAt)
+    return session
   }
 
   /**
