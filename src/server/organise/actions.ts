@@ -155,10 +155,15 @@ interface RunRow {
   retry_at: Date | null
 }
 
+function runState(run: RunRow): 'running' | 'interrupted' | 'paused' {
+  if (run.live) return 'running'
+  return run.held ? 'interrupted' : 'paused'
+}
+
 function runView(run: RunRow | undefined, counts: Counts): OrganiseRunView {
   if (!run || (!run.live && counts.waiting + counts.failed === 0)) return { state: 'idle' }
   return {
-    state: run.live ? 'running' : run.held ? 'interrupted' : 'paused',
+    state: runState(run),
     done: run.done,
     total: run.total,
     failed: counts.failed,

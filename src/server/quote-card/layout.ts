@@ -40,7 +40,11 @@ const WIDE =
 const CAPITAL = /[\p{Lu}\p{Nd}]/u
 
 /** A grapheme's estimated width, in lower-case Latin characters. */
-const unitsOf = (grapheme: string) => (WIDE.test(grapheme) ? 2 : CAPITAL.test(grapheme) ? 1.4 : 1)
+function unitsOf(grapheme: string): number {
+  if (WIDE.test(grapheme)) return 2
+  if (CAPITAL.test(grapheme)) return 1.4
+  return 1
+}
 
 const widthOf = (text: string) => graphemesOf(text).reduce((sum, grapheme) => sum + unitsOf(grapheme), 0)
 
@@ -81,6 +85,23 @@ function cutShort(text: string, kept: string): string {
   return `${(nearEnd ? kept.slice(0, lastBreak) : kept).trimEnd()}${ELLIPSIS}`
 }
 
+/** Appends a single word that exceeds `units` to `lines`, breaking between graphemes and returning the trailing line. */
+function wrapLongWord(word: string, currentLine: string, units: number, lines: string[]): string {
+  let line = currentLine ? `${currentLine} ` : ''
+  let width = currentLine ? widthOf(currentLine) + 1 : 0
+  for (const grapheme of graphemesOf(word)) {
+    const graphemeWidth = unitsOf(grapheme)
+    if (width + graphemeWidth > units && line.trim()) {
+      lines.push(line.trimEnd())
+      line = ''
+      width = 0
+    }
+    line += grapheme
+    width += graphemeWidth
+  }
+  return line
+}
+
 /** One paragraph wrapped into lines no wider than `units`, breaking a word too long for a line between graphemes. */
 function wrapParagraph(paragraph: string, units: number): string[] {
   const lines: string[] = []
@@ -96,17 +117,7 @@ function wrapParagraph(paragraph: string, units: number): string[] {
       line = word
       continue
     }
-    let width = line ? widthOf(line) + 1 : 0
-    if (line) line += ' '
-    for (const grapheme of graphemesOf(word)) {
-      if (width + unitsOf(grapheme) > units && line.trim()) {
-        lines.push(line.trimEnd())
-        line = ''
-        width = 0
-      }
-      line += grapheme
-      width += unitsOf(grapheme)
-    }
+    line = wrapLongWord(word, line, units, lines)
   }
   if (line) lines.push(line)
   return lines

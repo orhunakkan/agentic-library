@@ -14,6 +14,35 @@ export function eventMapper(context: BookContext, options: { collect?: boolean }
   let text = ''
   let stop: string | null = null
   const blocks: StudyBlock[] = []
+
+  function onDelta(delta: Anthropic.Beta.BetaRawContentBlockDelta): AskEvent[] {
+    if (!inText) return []
+    if (delta.type === 'text_delta') {
+      if (options.collect) {
+        text += delta.text
+        return []
+      }
+      return delta.text ? [{ type: 'text', text: delta.text }] : []
+    }
+    if (delta.type === 'citations_delta' && delta.citation.type === 'content_block_location') {
+      const found = studyCitation(context, delta.citation)
+      if (found && !includesPassage(pending, found)) pending.push(found)
+    }
+    return []
+  }
+
+  function onBlockStop(): AskEvent[] {
+    const cited = pending
+    const wasText = inText
+    pending = []
+    inText = false
+    if (options.collect) {
+      if (wasText) blocks.push({ text, citations: cited })
+      return []
+    }
+    return cited.map((c): AskEvent => ({ type: 'citation', ...linkOf(c) }))
+  }
+
   return {
     map(event: Anthropic.Beta.BetaRawMessageStreamEvent): AskEvent[] {
       switch (event.type) {
@@ -22,33 +51,10 @@ export function eventMapper(context: BookContext, options: { collect?: boolean }
           pending = []
           text = ''
           return []
-        case 'content_block_delta': {
-          if (!inText) return []
-          const delta = event.delta
-          if (delta.type === 'text_delta') {
-            if (options.collect) {
-              text += delta.text
-              return []
-            }
-            return delta.text ? [{ type: 'text', text: delta.text }] : []
-          }
-          if (delta.type === 'citations_delta' && delta.citation.type === 'content_block_location') {
-            const found = studyCitation(context, delta.citation)
-            if (found && !includesPassage(pending, found)) pending.push(found)
-          }
-          return []
-        }
-        case 'content_block_stop': {
-          const cited = pending
-          pending = []
-          if (options.collect) {
-            if (inText) blocks.push({ text, citations: cited })
-            inText = false
-            return []
-          }
-          inText = false
-          return cited.map((c): AskEvent => ({ type: 'citation', ...linkOf(c) }))
-        }
+        case 'content_block_delta':
+          return onDelta(event.delta)
+        case 'content_block_stop':
+          return onBlockStop()
         case 'message_delta':
           stop = event.delta.stop_reason ?? stop
           return []

@@ -264,20 +264,23 @@ export async function shelveByModel(
     for key share`
   const on = await tx<{ shelf_id: string }[]>`
     select shelf_id from shelf_books where user_id = ${userId} and ${onBook(tx, book)}`
+  const shelfByKey = new Map(shelves.map((shelf) => [shelf.name_key, shelf.id]))
+  const existing = new Set(on.map((row) => row.shelf_id))
   let room = MAX_SHELF_BOOKS_PER_USER - (await shelfBookCount(tx, userId))
   const shelved: string[] = []
   for (const name of names) {
-    const key = shelfNameKey(name)
-    const shelf = shelves.find((one) => one.name_key === key)
-    if (!shelf) continue
-    if (!on.some((row) => row.shelf_id === shelf.id)) {
-      if (room <= 0) continue
-      room--
-      await tx`
-        insert into shelf_books (shelf_id, user_id, book_slug, user_book_id, filed_by_model)
-        values (${shelf.id}, ${userId}, ${book.slug}, ${book.userBookId}, true)
-        on conflict do nothing`
+    const shelfId = shelfByKey.get(shelfNameKey(name))
+    if (!shelfId) continue
+    if (existing.has(shelfId)) {
+      shelved.push(name)
+      continue
     }
+    if (room <= 0) continue
+    room--
+    await tx`
+      insert into shelf_books (shelf_id, user_id, book_slug, user_book_id, filed_by_model)
+      values (${shelfId}, ${userId}, ${book.slug}, ${book.userBookId}, true)
+      on conflict do nothing`
     shelved.push(name)
   }
   return shelved

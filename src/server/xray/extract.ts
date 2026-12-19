@@ -175,6 +175,22 @@ function withNames(known: readonly string[], entries: readonly XrayChapterEntry[
   return names.slice(0, KNOWN_NAMES_MAX)
 }
 
+async function runPart(
+  job: ExtractJob,
+  messages: Messages,
+  apiKey: string | null,
+  options: ExtractOptions,
+): Promise<{ ok: true; answer: PartAnswer } | { ok: false; error: Exclude<AskErrorCode, 'bad_format'> }> {
+  try {
+    return { ok: true, answer: await askPart(job, messages, apiKey, options) }
+  } catch (error) {
+    const code = ERROR_CODES[job.target.provider](error) ?? 'failed'
+    if (code === 'failed' && !job.signal?.aborted)
+      logError('xray', job.target.provider === 'compatible' ? endpointFailure(error) : error)
+    return { ok: false, error: code }
+  }
+}
+
 /**
  * Indexes one chapter on the reader's key: each part in turn, each sent with the names known so far, including those
  * the parts before it found. The parts' entries are joined as parseChapterEntries joins one answer's, the first of
@@ -199,15 +215,9 @@ export async function extractChapter(
       knownNames: known,
       text: part,
     })
-    let answer: PartAnswer
-    try {
-      answer = await askPart(job, messages, apiKey, options)
-    } catch (error) {
-      const code = ERROR_CODES[job.target.provider](error) ?? 'failed'
-      if (code === 'failed' && !job.signal?.aborted)
-        logError('xray', job.target.provider === 'compatible' ? endpointFailure(error) : error)
-      return { error: code, inputTokens, outputTokens }
-    }
+    const result = await runPart(job, messages, apiKey, options)
+    if (!result.ok) return { error: result.error, inputTokens, outputTokens }
+    const { answer } = result
     inputTokens += answer.inputTokens
     outputTokens += answer.outputTokens
     if (answer.text === null) return { error: 'failed', inputTokens, outputTokens }

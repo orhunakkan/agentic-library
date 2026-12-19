@@ -37,6 +37,12 @@ export function audioFileName(file: { title: string; fileCount: number; mediaTyp
   return file.fileCount > 1 ? `${base}-${n}.${extension}` : `${base}.${extension}`
 }
 
+function logMissingOnce(path: string, fileNumber: number): void {
+  if (missingLogged.has(path)) return
+  missingLogged.add(path)
+  logError('audiobook serve', new Error(`a ready audiobook's file ${fileNumber} is missing`))
+}
+
 export async function serveAudio(request: Request, id: string, number: string): Promise<Response> {
   const fileNumber = parseFileNumber(number)
   if (!isUuid(id) || fileNumber === null || !isDatabaseConfigured()) return notFound()
@@ -50,10 +56,7 @@ export async function serveAudio(request: Request, id: string, number: string): 
     const path = audioPath(root, session.userId, id, fileNumber, typeOfMedia(file.mediaType))
     const info = await stat(path).catch(() => null)
     if (!info?.isFile()) {
-      if (!missingLogged.has(path)) {
-        missingLogged.add(path)
-        logError('audiobook serve', new Error(`a ready audiobook's file ${fileNumber} is missing`))
-      }
+      logMissingOnce(path, fileNumber)
       return notFound()
     }
     const download = new URL(request.url).searchParams.get('download') === '1'

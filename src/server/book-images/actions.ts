@@ -29,13 +29,13 @@ export const handleImage = (request: Request, id: string, number: string) =>
       signedOut: 404,
       body: { bytes: MAX_IMAGE_BYTES, types: ['image/jpeg', 'image/png'] },
       before: () => {
-        const n = parseImageNumber(number)
-        return isUuid(id) && n !== null ? n : notFound()
+        const imageNumber = parseImageNumber(number)
+        return isUuid(id) && imageNumber !== null ? imageNumber : notFound()
       },
       parse: checkPicture,
     },
-    async ({ session, db, pre: n, input: { bytes, info } }) => {
-      const result = await storeImage(db, session.userId, id, n, newImage(bytes, info), getConfig().limits)
+    async ({ session, db, pre: imageNumber, input: { bytes, info } }) => {
+      const result = await storeImage(db, session.userId, id, imageNumber, newImage(bytes, info), getConfig().limits)
       if (result === 'missing') return notFound()
       if (result === 'position') return fail(400, 'invalid')
       if (result !== 'ok') return fail(409, 'quota', { scope: result.quota, max: result.max })

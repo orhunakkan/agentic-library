@@ -43,6 +43,14 @@ export function resetWikimedia(): void {
 
 export const requestsInFlight = () => inFlight
 
+function parseJson(body: Uint8Array): { ok: true; value: unknown } | { ok: false } {
+  try {
+    return { ok: true, value: JSON.parse(Buffer.from(body).toString('utf8')) }
+  } catch {
+    return { ok: false }
+  }
+}
+
 async function getParsed<T>(
   url: string,
   parse: (json: unknown) => T | null,
@@ -65,19 +73,15 @@ async function getParsed<T>(
       fetch: options.fetch,
       signal: options.signal,
     })
+    if (!answer.ok && answer.problem !== 'not-found')
+      return { ok: false, problem: answer.problem === 'busy' ? 'busy' : 'unavailable' }
     if (!answer.ok) {
-      if (answer.problem !== 'not-found')
-        return { ok: false, problem: answer.problem === 'busy' ? 'busy' : 'unavailable' }
       cache.set(url, null)
       return { ok: true, value: null }
     }
-    let json: unknown
-    try {
-      json = JSON.parse(Buffer.from(answer.body).toString('utf8'))
-    } catch {
-      return { ok: false, problem: 'unavailable' }
-    }
-    const value = parse(json)
+    const parsed = parseJson(answer.body)
+    if (!parsed.ok) return { ok: false, problem: 'unavailable' }
+    const value = parse(parsed.value)
     cache.set(url, value)
     return { ok: true, value }
   } finally {

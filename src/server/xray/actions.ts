@@ -104,8 +104,9 @@ function visibleIndex(text: BookText, pageIndex: number, rows: readonly ChapterR
   const whole = current.filter((row) => row.toPage === null)
   const partial = current.filter((row) => row.toPage !== null && row.toPage <= pageIndex)
   const built = whole.map((row) => row.chapterIndex)
-  const missing: number[] = []
-  for (let i = 0; i < chapter; i++) if (!built.includes(i) && chapterText(text, i)) missing.push(i)
+  const missing = Array.from({ length: chapter }, (_, i) => i).filter(
+    (i) => !built.includes(i) && Boolean(chapterText(text, i)),
+  )
   const shown = [...whole.filter((row) => row.chapterIndex < chapter), ...partial]
   const entries = mergeChapters(shown.map((row) => asChapter(text, row)))
   return { chapter, built, missing, shown, entries, upToPage: partial.find((row) => row.chapterIndex === chapter) }
@@ -253,19 +254,18 @@ async function mentionsOf(place: Place, name: string): Promise<XrayMention[] | n
   if (!entry) return null
   const content = await book.textBook.content()
   const pageOf = new Map(book.text.pages.map((page, i) => [page.href, i]))
+  const names = [entry.name, ...entry.aliases].slice(0, MENTION_NAMES_MAX)
+  const options = { phrase: true, capitals: entry.kind !== 'term', upTo: pageIndex, limit: MENTIONS_MAX }
   const hits = new Map<string, XrayMention & { pageIndex: number }>()
-  for (const searched of [entry.name, ...entry.aliases].slice(0, MENTION_NAMES_MAX)) {
-    const options = { phrase: true, capitals: entry.kind !== 'term', upTo: pageIndex, limit: MENTIONS_MAX }
-    for (const hit of searchBook(content, searched, options)) {
-      const at = pageOf.get(hit.href)
-      if (at === undefined || hits.has(hit.href)) continue
-      hits.set(hit.href, {
-        href: hit.href,
-        label: (book.text.pages[at] as PageText).label,
-        snippet: hit.snippet,
-        pageIndex: at,
-      })
-    }
+  for (const hit of names.flatMap((searched) => searchBook(content, searched, options))) {
+    const at = pageOf.get(hit.href)
+    if (at === undefined || hits.has(hit.href)) continue
+    hits.set(hit.href, {
+      href: hit.href,
+      label: (book.text.pages[at] as PageText).label,
+      snippet: hit.snippet,
+      pageIndex: at,
+    })
   }
   return [...hits.values()]
     .sort((a, b) => a.pageIndex - b.pageIndex)

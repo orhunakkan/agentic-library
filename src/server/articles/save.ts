@@ -155,6 +155,43 @@ function cleanTitle(title: string): string | null {
   return cleaned && cleaned.length <= TITLE_MAX ? cleaned : null
 }
 
+type Limits = ReturnType<typeof getConfig>['limits']
+
+async function uploadArticlePictures(
+  db: Pool,
+  userId: number,
+  bookId: string,
+  uploads: readonly number[],
+  images: ReadonlyMap<number, NewImage>,
+  limits: Limits,
+): Promise<ApiRefusal | null> {
+  for (const [index, draftNumber] of uploads.entries()) {
+    const stored = await storeImage(db, userId, bookId, index + 1, images.get(draftNumber) as NewImage, limits)
+    if (typeof stored === 'object') return { error: 'quota', scope: 'pictures', max: stored.max }
+    if (stored !== 'ok') throw new Error(`an article's picture was refused: ${stored}`)
+  }
+  return null
+}
+
+async function uploadArticleChapters(
+  db: Pool,
+  userId: number,
+  bookId: string,
+  chapters: readonly Parameters<typeof chapterRequest>[0][],
+  limits: Limits,
+  tooLarge: ApiRefusal,
+): Promise<ApiRefusal | null> {
+  for (const [position, draftChapter] of chapters.entries()) {
+    const chapter = checkChapterUpload(JSON.parse(chapterRequest(draftChapter)))
+    const pages = await chapterPages(db, userId, bookId, chapter)
+    if (typeof pages === 'string') return NO_ARTICLE
+    const stored = await storeChapter(db, userId, bookId, position, { title: chapter.title, pages }, limits)
+    if (stored === 'article-too-big' || stored === 'too-big') return tooLarge
+    if (stored !== 'ok') throw new Error(`an article's chapter was refused: ${stored}`)
+  }
+  return null
+}
+
 /**
  * Stores a draft as the reader's article. It goes through the checks a browser's save does, on the same data: the start
  * and each chapter are written as the browser sends them and read back through `checkBookUpload` and
@@ -199,19 +236,10 @@ async function storeArticle(
   }
   const { id } = started
   try {
-    for (const [index, draftNumber] of plan.uploads.entries()) {
-      const stored = await storeImage(db, userId, id, index + 1, images.get(draftNumber) as NewImage, limits)
-      if (typeof stored === 'object') return { error: 'quota', scope: 'pictures', max: stored.max }
-      if (stored !== 'ok') throw new Error(`an article's picture was refused: ${stored}`)
-    }
-    for (const [position, draftChapter] of chapters.entries()) {
-      const chapter = checkChapterUpload(JSON.parse(chapterRequest(draftChapter)))
-      const pages = await chapterPages(db, userId, id, chapter)
-      if (typeof pages === 'string') return NO_ARTICLE
-      const stored = await storeChapter(db, userId, id, position, { title: chapter.title, pages }, limits)
-      if (stored === 'article-too-big' || stored === 'too-big') return tooLarge
-      if (stored !== 'ok') throw new Error(`an article's chapter was refused: ${stored}`)
-    }
+    const pictureProblem = await uploadArticlePictures(db, userId, id, plan.uploads, images, limits)
+    if (pictureProblem) return pictureProblem
+    const chapterProblem = await uploadArticleChapters(db, userId, id, chapters, limits, tooLarge)
+    if (chapterProblem) return chapterProblem
     const result = await finishImport(db, userId, id, ip, { detail: { via }, oncePerAddress: true })
     if (typeof result === 'object') return already(result.exists)
     if (result !== 'ok') throw new Error(`an article wasn't finished: ${result}`)

@@ -12,10 +12,12 @@ export type Probe =
   | { ok: false; problem: 'drm' }
   | { ok: false; problem: 'unreadable'; reason: string }
 
-const unreadable = (reason: string): Probe => ({ ok: false, problem: 'unreadable', reason })
+const unreadable = (reason: string): Extract<Probe, { ok: false }> => ({ ok: false, problem: 'unreadable', reason })
 
-export async function probeFile(path: string, type: AudioFileType): Promise<Probe> {
-  let soundless = false
+type HeaderCheck = { ok: true; soundless: boolean } | Extract<Probe, { ok: false }>
+
+/** Sniffs the file's header bytes and, for MP4, checks its audio boxes before full metadata parsing. */
+async function inspectHeader(path: string, type: AudioFileType): Promise<HeaderCheck> {
   const file = await open(path, 'r')
   try {
     const { size } = await file.stat()
@@ -28,15 +30,19 @@ export async function probeFile(path: string, type: AudioFileType): Promise<Prob
     const sniffed = sniffAudio(await read(0, SNIFF_BYTES))
     if (sniffed === 'aax' || sniffed === 'm4a-drm') return { ok: false, problem: 'drm' }
     if (sniffed !== type) return unreadable(type === 'mp4' ? SERVER_UNREADABLE.notM4b : SERVER_UNREADABLE.notMp3File)
-    if (type === 'mp4') {
-      const kind = await mp4Audio(read, size)
-      if (kind === 'drm') return { ok: false, problem: 'drm' }
-      if (kind === 'other') return unreadable(SERVER_UNREADABLE.notAac)
-      soundless = kind === 'none'
-    }
+    if (type !== 'mp4') return { ok: true, soundless: false }
+    const kind = await mp4Audio(read, size)
+    if (kind === 'drm') return { ok: false, problem: 'drm' }
+    if (kind === 'other') return unreadable(SERVER_UNREADABLE.notAac)
+    return { ok: true, soundless: kind === 'none' }
   } finally {
     await file.close()
   }
+}
+
+export async function probeFile(path: string, type: AudioFileType): Promise<Probe> {
+  const header = await inspectHeader(path, type)
+  if (!header.ok) return header
 
   let seconds: number | undefined
   let codec: string | undefined
@@ -48,7 +54,7 @@ export async function probeFile(path: string, type: AudioFileType): Promise<Prob
     const message = error instanceof Error ? error.message : ''
     return unreadable(redact(message).replace(/\s+/g, ' ').trim().slice(0, 200) || SERVER_UNREADABLE.unread)
   }
-  if (soundless) return unreadable(SERVER_UNREADABLE.noSound)
+  if (header.soundless) return unreadable(SERVER_UNREADABLE.noSound)
   if (type === 'mp3' && !/layer 3/i.test(codec ?? '')) return unreadable(SERVER_UNREADABLE.notMp3)
   const ms = Math.round((seconds ?? 0) * 1000)
   if (!Number.isFinite(ms) || ms < MIN_FILE_MS) return unreadable(SERVER_UNREADABLE.short)

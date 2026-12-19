@@ -450,42 +450,14 @@ async function readBooksAndLibrary(db: Db, userId: number): Promise<BooksAndLibr
   }
 }
 
-type AnnotationsAndStudyRows = Pick<
+type AnnotationsRows = Pick<
   AccountRows,
-  | 'highlights'
-  | 'bookmarks'
-  | 'audioBookmarks'
-  | 'flashcards'
-  | 'flashcardReviews'
-  | 'vocabulary'
-  | 'xray'
-  | 'bookNotes'
-  | 'journal'
-  | 'askThreads'
-  | 'quizResults'
-  | 'studyGuides'
-  | 'askPrompts'
-  | 'notes'
+  'highlights' | 'bookmarks' | 'audioBookmarks' | 'bookNotes' | 'journal' | 'notes'
 >
 
-/** Loads highlights, bookmarks, flashcards, vocabulary, X-Ray chapters, journals, Ask history and handwritten notes. */
-async function readAnnotationsAndStudy(db: Db, userId: number): Promise<AnnotationsAndStudyRows> {
-  const [
-    highlights,
-    bookmarks,
-    flashcards,
-    flashcardReviews,
-    vocabulary,
-    xray,
-    audioBookmarks,
-    bookNotes,
-    journal,
-    askThreads,
-    quizResults,
-    studyGuides,
-    askPrompts,
-    notes,
-  ] = await Promise.all([
+/** Loads highlights, bookmarks, audio bookmarks, book notes, journals and handwritten notes. */
+async function readAnnotations(db: Db, userId: number): Promise<AnnotationsRows> {
+  const [highlights, bookmarks, audioBookmarks, bookNotes, journal, notes] = await Promise.all([
     db<
       {
         book_slug: string | null
@@ -524,67 +496,6 @@ async function readAnnotationsAndStudy(db: Db, userId: number): Promise<Annotati
       {
         book_slug: string | null
         user_book_id: string | null
-        front: string
-        back: string
-        chapter: string | null
-        page: number | null
-        box: number
-        fsrs: unknown
-        due_at: Date
-        created_at: Date
-      }[]
-    >`
-      select book_slug, user_book_id, front, back, chapter, page, box, fsrs, due_at, created_at from flashcards
-      where user_id = ${userId} order by created_at, id`,
-    db<
-      {
-        book_slug: string | null
-        user_book_id: string | null
-        front: string
-        grade: number
-        reviewed_at: Date
-        revlog: unknown
-      }[]
-    >`
-      select f.book_slug, f.user_book_id, f.front, r.grade, r.reviewed_at, r.revlog
-      from flashcard_reviews r join flashcards f on f.id = r.card_id
-      where r.user_id = ${userId} order by r.reviewed_at, r.id`,
-    db<
-      {
-        book_slug: string | null
-        user_book_id: string | null
-        term: string
-        lemma: string | null
-        language: string
-        sentence: string | null
-        definition: string
-        chapter: string | null
-        page: number
-        lookups: number
-        created_at: Date
-        last_looked_up_at: Date
-      }[]
-    >`
-      select book_slug, user_book_id, term, lemma, language, sentence, definition, chapter, page, lookups, created_at,
-        last_looked_up_at
-      from vocabulary_words where user_id = ${userId} order by created_at, id`,
-    db<
-      {
-        book_slug: string | null
-        user_book_id: string | null
-        chapter_index: number
-        to_page: number | null
-        model: string
-        entries: unknown
-        created_at: Date
-      }[]
-    >`
-      select book_slug, user_book_id, chapter_index, to_page, model, entries, created_at
-      from xray_chapters where user_id = ${userId} order by book_slug, user_book_id, chapter_index`,
-    db<
-      {
-        book_slug: string | null
-        user_book_id: string | null
         kind: string
         episode: string | null
         position_ms: number | null
@@ -614,62 +525,6 @@ async function readAnnotationsAndStudy(db: Db, userId: number): Promise<Annotati
     >`
       select book_slug, user_book_id, day::text as day, body, source, question, created_at, updated_at
       from journal_entries where user_id = ${userId} order by day desc, created_at desc, id`,
-    db<
-      {
-        book_slug: string | null
-        user_book_id: string | null
-        title: string
-        thread: unknown
-        created_at: Date
-        updated_at: Date
-      }[]
-    >`
-      select book_slug, user_book_id, title, thread, created_at, updated_at
-      from ask_threads where user_id = ${userId} order by updated_at desc, id`,
-    db<
-      {
-        id: string
-        book_slug: string | null
-        user_book_id: string | null
-        chapter: string | null
-        page: number
-        chapter_index: number
-        span: string
-        correct: number
-        total: number
-        questions: unknown
-        follow_up_of: string | null
-        created_at: Date
-      }[]
-    >`
-      select id, book_slug, user_book_id, chapter, page, chapter_index, span, correct, total, questions, follow_up_of,
-        created_at
-      from quiz_results where user_id = ${userId} order by created_at desc, id`,
-    db<
-      {
-        book_slug: string | null
-        user_book_id: string | null
-        chapter: string | null
-        page: number
-        body: string
-        citations: unknown
-        created_at: Date
-      }[]
-    >`
-      select book_slug, user_book_id, chapter, page, body, citations, created_at
-      from study_guides where user_id = ${userId} order by created_at desc, id`,
-    db<
-      {
-        name: string
-        applies_to: string
-        instruction: string
-        position: number
-        created_at: Date
-        updated_at: Date
-      }[]
-    >`
-      select name, applies_to, instruction, position, created_at, updated_at from ask_prompts
-      where user_id = ${userId} order by position, created_at, id`,
     db<
       {
         title: string | null
@@ -729,6 +584,197 @@ async function readAnnotationsAndStudy(db: Db, userId: number): Promise<Annotati
       text: bookmark.exact,
       createdAt: bookmark.created_at,
     })),
+    audioBookmarks: audioBookmarks.map((audioBookmark) => ({
+      ...bookKey(audioBookmark),
+      kind: audioBookmark.kind,
+      episode: audioBookmark.episode,
+      positionMs: audioBookmark.position_ms,
+      chapter: audioBookmark.chapter,
+      page: audioBookmark.page,
+      text: audioBookmark.exact,
+      note: audioBookmark.note,
+      createdAt: audioBookmark.created_at,
+    })),
+    bookNotes: bookNotes.map((note) => ({
+      ...bookKey(note),
+      body: note.body,
+      createdAt: note.created_at,
+      updatedAt: note.updated_at,
+    })),
+    journal: journal.map((entry) => ({
+      ...bookKey(entry),
+      day: entry.day,
+      body: entry.body,
+      source: entry.source,
+      question: entry.question,
+      createdAt: entry.created_at,
+      updatedAt: entry.updated_at,
+    })),
+    notes: notes.map((note) => ({
+      title: note.title,
+      pages: note.pages,
+      pageTexts: note.page_texts.map(
+        (read) =>
+          read && {
+            text: read.text,
+            model: read.model,
+            readAt: new Date(read.read_at),
+            current: read.current,
+            ownText: read.own_text,
+            ownAt: read.own_at === null ? null : new Date(read.own_at),
+          },
+      ),
+      createdAt: note.created_at,
+      updatedAt: note.updated_at,
+      link: note.link && {
+        ...bookKey(note.link),
+        kind: note.link.kind,
+        chapter: note.link.chapter,
+        page: note.link.page,
+        passage: note.link.exact,
+        highlightId: note.link.highlight_id,
+        inText: note.link.in_text,
+      },
+    })),
+  }
+}
+
+type StudyAndAskRows = Pick<
+  AccountRows,
+  | 'flashcards'
+  | 'flashcardReviews'
+  | 'vocabulary'
+  | 'xray'
+  | 'askThreads'
+  | 'quizResults'
+  | 'studyGuides'
+  | 'askPrompts'
+>
+
+/** Loads flashcards, vocabulary, X-Ray chapters, Ask history, quizzes, study guides and custom prompts. */
+async function readStudyAndAsk(db: Db, userId: number): Promise<StudyAndAskRows> {
+  const [flashcards, flashcardReviews, vocabulary, xray, askThreads, quizResults, studyGuides, askPrompts] =
+    await Promise.all([
+      db<
+        {
+          book_slug: string | null
+          user_book_id: string | null
+          front: string
+          back: string
+          chapter: string | null
+          page: number | null
+          box: number
+          fsrs: unknown
+          due_at: Date
+          created_at: Date
+        }[]
+      >`
+        select book_slug, user_book_id, front, back, chapter, page, box, fsrs, due_at, created_at from flashcards
+        where user_id = ${userId} order by created_at, id`,
+      db<
+        {
+          book_slug: string | null
+          user_book_id: string | null
+          front: string
+          grade: number
+          reviewed_at: Date
+          revlog: unknown
+        }[]
+      >`
+        select f.book_slug, f.user_book_id, f.front, r.grade, r.reviewed_at, r.revlog
+        from flashcard_reviews r join flashcards f on f.id = r.card_id
+        where r.user_id = ${userId} order by r.reviewed_at, r.id`,
+      db<
+        {
+          book_slug: string | null
+          user_book_id: string | null
+          term: string
+          lemma: string | null
+          language: string
+          sentence: string | null
+          definition: string
+          chapter: string | null
+          page: number
+          lookups: number
+          created_at: Date
+          last_looked_up_at: Date
+        }[]
+      >`
+        select book_slug, user_book_id, term, lemma, language, sentence, definition, chapter, page, lookups, created_at,
+          last_looked_up_at
+        from vocabulary_words where user_id = ${userId} order by created_at, id`,
+      db<
+        {
+          book_slug: string | null
+          user_book_id: string | null
+          chapter_index: number
+          to_page: number | null
+          model: string
+          entries: unknown
+          created_at: Date
+        }[]
+      >`
+        select book_slug, user_book_id, chapter_index, to_page, model, entries, created_at
+        from xray_chapters where user_id = ${userId} order by book_slug, user_book_id, chapter_index`,
+      db<
+        {
+          book_slug: string | null
+          user_book_id: string | null
+          title: string
+          thread: unknown
+          created_at: Date
+          updated_at: Date
+        }[]
+      >`
+        select book_slug, user_book_id, title, thread, created_at, updated_at
+        from ask_threads where user_id = ${userId} order by updated_at desc, id`,
+      db<
+        {
+          id: string
+          book_slug: string | null
+          user_book_id: string | null
+          chapter: string | null
+          page: number
+          chapter_index: number
+          span: string
+          correct: number
+          total: number
+          questions: unknown
+          follow_up_of: string | null
+          created_at: Date
+        }[]
+      >`
+        select id, book_slug, user_book_id, chapter, page, chapter_index, span, correct, total, questions, follow_up_of,
+          created_at
+        from quiz_results where user_id = ${userId} order by created_at desc, id`,
+      db<
+        {
+          book_slug: string | null
+          user_book_id: string | null
+          chapter: string | null
+          page: number
+          body: string
+          citations: unknown
+          created_at: Date
+        }[]
+      >`
+        select book_slug, user_book_id, chapter, page, body, citations, created_at
+        from study_guides where user_id = ${userId} order by created_at desc, id`,
+      db<
+        {
+          name: string
+          applies_to: string
+          instruction: string
+          position: number
+          created_at: Date
+          updated_at: Date
+        }[]
+      >`
+        select name, applies_to, instruction, position, created_at, updated_at from ask_prompts
+        where user_id = ${userId} order by position, created_at, id`,
+    ])
+
+  return {
     flashcards: flashcards.map((flashcard) => ({
       ...bookKey(flashcard),
       front: flashcard.front,
@@ -768,32 +814,6 @@ async function readAnnotationsAndStudy(db: Db, userId: number): Promise<Annotati
       entries: chapter.entries,
       createdAt: chapter.created_at,
     })),
-    audioBookmarks: audioBookmarks.map((audioBookmark) => ({
-      ...bookKey(audioBookmark),
-      kind: audioBookmark.kind,
-      episode: audioBookmark.episode,
-      positionMs: audioBookmark.position_ms,
-      chapter: audioBookmark.chapter,
-      page: audioBookmark.page,
-      text: audioBookmark.exact,
-      note: audioBookmark.note,
-      createdAt: audioBookmark.created_at,
-    })),
-    bookNotes: bookNotes.map((note) => ({
-      ...bookKey(note),
-      body: note.body,
-      createdAt: note.created_at,
-      updatedAt: note.updated_at,
-    })),
-    journal: journal.map((entry) => ({
-      ...bookKey(entry),
-      day: entry.day,
-      body: entry.body,
-      source: entry.source,
-      question: entry.question,
-      createdAt: entry.created_at,
-      updatedAt: entry.updated_at,
-    })),
     askThreads: askThreads.map((kept) => ({
       ...bookKey(kept),
       title: kept.title,
@@ -829,32 +849,6 @@ async function readAnnotationsAndStudy(db: Db, userId: number): Promise<Annotati
       position: askPrompt.position,
       createdAt: askPrompt.created_at,
       updatedAt: askPrompt.updated_at,
-    })),
-    notes: notes.map((note) => ({
-      title: note.title,
-      pages: note.pages,
-      pageTexts: note.page_texts.map(
-        (read) =>
-          read && {
-            text: read.text,
-            model: read.model,
-            readAt: new Date(read.read_at),
-            current: read.current,
-            ownText: read.own_text,
-            ownAt: read.own_at === null ? null : new Date(read.own_at),
-          },
-      ),
-      createdAt: note.created_at,
-      updatedAt: note.updated_at,
-      link: note.link && {
-        ...bookKey(note.link),
-        kind: note.link.kind,
-        chapter: note.link.chapter,
-        page: note.link.page,
-        passage: note.link.exact,
-        highlightId: note.link.highlight_id,
-        inText: note.link.in_text,
-      },
     })),
   }
 }
@@ -1117,11 +1111,12 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     from users where id = ${userId}`
   if (!account) return null
 
-  const [securityAndConnections, booksAndLibrary, annotationsAndStudy, readingActivity, mailAndFeeds] =
+  const [securityAndConnections, booksAndLibrary, annotations, studyAndAsk, readingActivity, mailAndFeeds] =
     await Promise.all([
       readSecurityAndConnections(db, userId),
       readBooksAndLibrary(db, userId),
-      readAnnotationsAndStudy(db, userId),
+      readAnnotations(db, userId),
+      readStudyAndAsk(db, userId),
       readReadingActivity(db, userId),
       readMailAndFeeds(db, userId),
     ])
@@ -1149,7 +1144,8 @@ export async function readAccount(db: Db, userId: number): Promise<AccountRows |
     },
     ...securityAndConnections,
     ...booksAndLibrary,
-    ...annotationsAndStudy,
+    ...annotations,
+    ...studyAndAsk,
     ...readingActivity,
     ...mailAndFeeds,
   }

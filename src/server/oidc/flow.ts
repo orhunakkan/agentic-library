@@ -117,6 +117,13 @@ function startNext(intent: StateIntent, next: string): string {
   return safeNext(next)
 }
 
+async function startRateLimited(db: Pool, ip: string | null): Promise<boolean> {
+  if (!ip) return false
+  const now = new Date()
+  const times = await stateTimes(db, ip, new Date(now.getTime() - OIDC_START_LIMIT.windowMs))
+  return overLimit(times, OIDC_START_LIMIT, now)
+}
+
 export async function handleOidcStart(request: Request, options: OidcOptions = {}): Promise<Response> {
   const { oidc, appOrigin } = getConfig()
   if (!oidc) return notFound()
@@ -132,11 +139,7 @@ export async function handleOidcStart(request: Request, options: OidcOptions = {
   const ip = requestIp(request)
   try {
     const db = getDb()
-    if (ip) {
-      const now = new Date()
-      const times = await stateTimes(db, ip, new Date(now.getTime() - OIDC_START_LIMIT.windowMs))
-      if (overLimit(times, OIDC_START_LIMIT, now)) return unavailable()
-    }
+    if (await startRateLimited(db, ip)) return unavailable()
     /** Linking adds a way in, so like adding a passkey it asks for the password again first. */
     if (
       intent === 'link' &&

@@ -6,13 +6,13 @@ import { getConfig } from '../config.ts'
 import { recheckPassword } from '../current-password.ts'
 import { type Db, getDb, isDatabaseConfigured, type Pool } from '../db.ts'
 import { readJsonOr } from '../json-body.ts'
-import { markSucceeded } from '../login-attempts.ts'
+import { type Attempt, markSucceeded } from '../login-attempts.ts'
 import { logError } from '../redact.ts'
 import { hashToken, newAccessToken } from '../security.ts'
 import { checkSignIn, checkSignInCode, finishSignIn, recordCodeRequired, type SignInRefusal } from '../sign-in.ts'
 import { insufficientScope, signedInEndpoints } from '../signed-in.ts'
 import { twoStepOn } from '../totp/store.ts'
-import { normalizeUsername } from '../users.ts'
+import { normalizeUsername, type User } from '../users.ts'
 import {
   isTokenId,
   parseAccountTokenCreate,
@@ -70,6 +70,24 @@ async function makeToken(
   return made === 'quota' ? made : { ...made, token }
 }
 
+/** Verifies the second sign-in step when two-step auth is enabled, returning the updated attempt or a refusal. */
+async function verifyTwoStep(
+  db: Pool,
+  user: User,
+  code: string | undefined,
+  passwordAttempt: Attempt,
+  ip: string | null,
+): Promise<{ ok: true; attempt: Attempt } | { ok: false; response: Response }> {
+  if (!(await twoStepOn(db, user.id))) return { ok: true, attempt: passwordAttempt }
+  if (code === undefined) {
+    await recordCodeRequired(db, { user, ip, via: 'token' })
+    return { ok: false, response: fail(401, 'code_required') }
+  }
+  const second = await checkSignInCode(db, { user, code, passwordAttempt, ip, via: 'token' })
+  if (!second.ok) return { ok: false, response: refused(second.refusal) }
+  return { ok: true, attempt: second.attempt }
+}
+
 export async function handleTokenCreate(request: Request): Promise<Response> {
   const origin = request.headers.get('origin')
   if (origin !== null && origin !== getConfig().appOrigin) return forbidden()
@@ -84,28 +102,14 @@ export async function handleTokenCreate(request: Request): Promise<Response> {
     const username = normalizeUsername(input.username).slice(0, 64)
     const check = await checkSignIn(db, { username, password: input.password, ip, via: 'token' })
     if (!check.ok) return refused(check.refusal)
-    let { attempt } = check
-    if (await twoStepOn(db, check.user.id)) {
-      if (input.code === undefined) {
-        await recordCodeRequired(db, { user: check.user, ip, via: 'token' })
-        return fail(401, 'code_required')
-      }
-      const second = await checkSignInCode(db, {
-        user: check.user,
-        code: input.code,
-        passwordAttempt: attempt,
-        ip,
-        via: 'token',
-      })
-      if (!second.ok) return refused(second.refusal)
-      attempt = second.attempt
-    }
+    const verified = await verifyTwoStep(db, check.user, input.code, check.attempt, ip)
+    if (!verified.ok) return verified.response
     const made = await makeToken(db, request, check.user.id, input)
     if (made === 'quota') {
-      await markSucceeded(db, attempt)
+      await markSucceeded(db, verified.attempt)
       return fail(409, 'quota', { max: MAX_ACCESS_TOKENS })
     }
-    await finishSignIn(db, { attempt, userId: check.user.id, ip, via: 'token' })
+    await finishSignIn(db, { attempt: verified.attempt, userId: check.user.id, ip, via: 'token' })
     await recordEvent(db, 'token.created', {
       userId: check.user.id,
       ip,

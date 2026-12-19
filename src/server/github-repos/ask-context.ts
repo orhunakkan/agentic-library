@@ -237,6 +237,25 @@ const isStop = (read: FileRead): read is Extract<FileRead, { limited: Date }> | 
 const stopOf = (read: Extract<FileRead, { limited: Date }> | GitHubFailure): RepoAskLoad =>
   'limited' in read ? { ok: false, problem: 'limited', retryAt: read.limited } : read
 
+/** Opens the folders needed to resolve `path` in `tree`, returning the entry or a load failure. */
+async function resolveOpenEntry(
+  key: ReturnType<typeof treeKey>,
+  tree: RepoTree,
+  path: string | null,
+  options: GitHubOptions,
+): Promise<{ ok: true; entry: TreeEntry | null } | { ok: false; problem: 'missing' } | GitHubFailure> {
+  if (!path) return { ok: true, entry: null }
+  const parent = await loadFolder(key, tree, parentOf(path), options)
+  if (!parent.ok && parent.problem !== 'missing') return parent
+  const entry = tree.byPath.get(path) ?? null
+  if (!entry) return { ok: false, problem: 'missing' }
+  if (entry.type === 'tree') {
+    const folder = await loadFolder(key, tree, path, options)
+    if (!folder.ok && folder.problem !== 'missing') return folder
+  }
+  return { ok: true, entry }
+}
+
 /**
  * Loads what Ask sends about a repository, all at the row's pinned commit: its tree (one view), the root README (one
  * view) and the open file, or the open folder's README (one view). `path` must be in the tree, or null for the root.
@@ -253,17 +272,9 @@ export async function loadRepoAsk(
   const loaded = await loadTree(key, options)
   if (!loaded.ok) return loaded.problem === 'not-found' ? { ok: false, problem: 'gone' } : loaded
   const tree = loaded.value
-  let entry: TreeEntry | null = null
-  if (path) {
-    const parent = await loadFolder(key, tree, parentOf(path), options)
-    if (!parent.ok && parent.problem !== 'missing') return parent
-    entry = tree.byPath.get(path) ?? null
-    if (!entry) return { ok: false, problem: 'missing' }
-    if (entry.type === 'tree') {
-      const folder = await loadFolder(key, tree, path, options)
-      if (!folder.ok && folder.problem !== 'missing') return folder
-    }
-  }
+  const resolved = await resolveOpenEntry(key, tree, path, options)
+  if (!resolved.ok) return resolved
+  const { entry } = resolved
   const openFile = entry && entry.type !== 'tree' ? entry : null
   const rootReadme = readmeEntry(tree, '')
   const wanted: { entry: TreeEntry; role: RepoSource['role']; max: number }[] = []

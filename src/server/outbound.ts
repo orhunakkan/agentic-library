@@ -77,6 +77,23 @@ async function okAnswer(response: Response, max: number): Promise<OutboundResult
   return { ok: true, status: response.status, body: new Uint8Array(bytes), headers: response.headers }
 }
 
+async function cancelBody(response: Response): Promise<void> {
+  await response.body?.cancel().catch(() => {})
+}
+
+function nextRedirectUrl(response: Response, current: URL, hop: number, options: OutboundOptions): URL {
+  const location = response.headers.get('location')
+  const next = location ? new URL(location, current) : null
+  if (!next || hop >= options.redirects || !options.allowRedirect(next)) throw new Failure('unavailable')
+  return next
+}
+
+function failureDetail(timedOut: boolean, status: number | undefined): string {
+  if (timedOut) return ' (timed out)'
+  if (status) return ` (HTTP ${status})`
+  return ''
+}
+
 export async function fetchCapped(url: string, options: OutboundOptions): Promise<OutboundResult> {
   const doFetch = options.fetch ?? fetch
   const deadline = new AbortController()
@@ -92,15 +109,12 @@ export async function fetchCapped(url: string, options: OutboundOptions): Promis
       })
       if (options.passStatuses?.includes(response.status)) return await okAnswer(response, options.maxBytes)
       if (response.status >= 300 && response.status < 400) {
-        await response.body?.cancel().catch(() => {})
-        const location = response.headers.get('location')
-        const next = location ? new URL(location, current) : null
-        if (!next || hop >= options.redirects || !options.allowRedirect(next)) throw new Failure('unavailable')
-        current = next
+        await cancelBody(response)
+        current = nextRedirectUrl(response, current, hop, options)
         continue
       }
       if (response.status === 404) {
-        await response.body?.cancel().catch(() => {})
+        await cancelBody(response)
         return { ok: false, problem: 'not-found' }
       }
       if (response.status === 429 || response.status === 503) throw new Failure('busy', response.status)
@@ -109,7 +123,7 @@ export async function fetchCapped(url: string, options: OutboundOptions): Promis
     }
   } catch (error) {
     const { problem, status } = error instanceof Failure ? error : new Failure('unavailable')
-    const why = deadline.signal.aborted ? ' (timed out)' : status ? ` (HTTP ${status})` : ''
+    const why = failureDetail(deadline.signal.aborted, status)
     logError(options.log.label, new Error(`${options.log.path(current)}: ${problem}${why}`))
     return { ok: false, problem }
   } finally {

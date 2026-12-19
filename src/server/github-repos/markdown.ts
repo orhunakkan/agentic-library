@@ -167,6 +167,22 @@ function repoPathAfterRef(segments: readonly string[], kindOf: MarkdownContext['
   return null
 }
 
+/** Resolves a GitHub raw/blob image URL pointing at the same repository to its repo-relative file path. */
+function repoImagePath(url: URL, context: MarkdownContext): string | null {
+  const segments = url.pathname.split('/').slice(1).map(safeDecode)
+  if (!segments.every((segment): segment is string => segment !== null)) return null
+  const host = url.hostname.toLowerCase()
+  const isRawHost = host === RAW_HOST
+  const isGithubRaw =
+    GITHUB_HOSTS.has(host) &&
+    (segments[2] === 'raw' || (segments[2] === 'blob' && url.searchParams.get('raw') === 'true'))
+  const sameRepo =
+    segments[0]?.toLowerCase() === context.owner.toLowerCase() &&
+    segments[1]?.toLowerCase() === context.name.toLowerCase()
+  if (!sameRepo || (!isRawHost && !isGithubRaw)) return null
+  return repoPathAfterRef(segments.slice(isRawHost ? 2 : 3), context.kindOf)
+}
+
 export function imageSource(src: string, context: MarkdownContext): MdImageSource | null {
   const address = readAddress(src)
   if (address.kind === 'refused') return null
@@ -177,23 +193,8 @@ export function imageSource(src: string, context: MarkdownContext): MdImageSourc
   }
   const { url } = address
   if (url.protocol !== 'https:') return null
-  const host = url.hostname.toLowerCase()
-  const segments = url.pathname.split('/').slice(1).map(safeDecode)
-  if (segments.every((s): s is string => s !== null)) {
-    const sameRepo =
-      segments[0]?.toLowerCase() === context.owner.toLowerCase() &&
-      segments[1]?.toLowerCase() === context.name.toLowerCase()
-    if (sameRepo && host === RAW_HOST) {
-      const path = repoPathAfterRef(segments.slice(2), context.kindOf)
-      if (path) return { kind: 'repo', path }
-    }
-    const githubForm = segments[2] === 'raw' || (segments[2] === 'blob' && url.searchParams.get('raw') === 'true')
-    if (sameRepo && GITHUB_HOSTS.has(host) && githubForm) {
-      const path = repoPathAfterRef(segments.slice(3), context.kindOf)
-      if (path) return { kind: 'repo', path }
-    }
-  }
-  return { kind: 'external', src: url.href, host: url.host }
+  const repoPath = repoImagePath(url, context)
+  return repoPath ? { kind: 'repo', path: repoPath } : { kind: 'external', src: url.href, host: url.host }
 }
 
 const FRONT_MATTER = /^﻿?---\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/

@@ -82,10 +82,10 @@ function around(list: readonly Utterance[], want: number, fromEnd: boolean): str
   const picked: string[] = []
   let length = 0
   for (let i = 0; i < list.length && length < want; i++) {
-    const u = list[fromEnd ? list.length - 1 - i : i]
-    if (!u) break
-    picked.push(u.say)
-    length += u.say.length + 1
+    const utterance = list[fromEnd ? list.length - 1 - i : i]
+    if (!utterance) break
+    picked.push(utterance.say)
+    length += utterance.say.length + 1
   }
   return (fromEnd ? picked.reverse() : picked).join(' ')
 }
@@ -97,17 +97,20 @@ function around(list: readonly Utterance[], want: number, fromEnd: boolean): str
 function spokenFor(input: SpeakInput, loaded: LoadedChapter, replacements: CompiledReplacements | null): Spoken | null {
   const { chapter, language } = loaded
   const all = chapter.pages.flatMap((page, pageIndex) =>
-    utterances(page, language, { replacements }).map((u) => ({ u, pageIndex })),
+    utterances(page, language, { replacements }).map((utterance) => ({ utterance, pageIndex })),
   )
-  const flat = all.map((a) => a.u)
+  const flat = all.map((entry) => entry.utterance)
   const enough = 400
   if (input.kind === 'intro')
     return { say: chapterIntro(chapter, replacements), previous: '', next: around(flat, enough, false), words: null }
   const pageIndex = chapter.pages.findIndex((p) => samePosition(p.position, input.position))
   const page = chapter.pages[pageIndex]
   if (!page) return null
-  const at = all.findIndex((a) => a.pageIndex === pageIndex && a.u.start === input.start && a.u.end === input.end)
-  const utterance = all[at]?.u
+  const at = all.findIndex(
+    (entry) =>
+      entry.pageIndex === pageIndex && entry.utterance.start === input.start && entry.utterance.end === input.end,
+  )
+  const utterance = all[at]?.utterance
   if (!utterance) return null
   return {
     say: utterance.say,

@@ -334,6 +334,27 @@ async function nextKind(db: Db, userId: number): Promise<OrganiseKind | null> {
   return next?.kind ?? null
 }
 
+/** Loads item digests for a batch, sequentially for books so only one book's text is loaded at once. */
+async function loadDigests(
+  db: Db,
+  userId: number,
+  kind: OrganiseKind,
+  subjects: readonly string[],
+): Promise<Map<string, Omit<BatchItem, 'id'>>> {
+  const digests = new Map<string, Omit<BatchItem, 'id'>>()
+  if (kind === 'highlight') {
+    for (const highlight of await highlightsToTag(db, userId, subjects))
+      digests.set(highlight.id, { digest: highlightDigest(highlight), has: { tags: highlight.tags } })
+    return digests
+  }
+  /** One after another, as a book's whole text is loaded to find its opening. */
+  for (const subject of subjects) {
+    const digest = await bookDigest(db, userId, subject)
+    if (digest !== null) digests.set(subject, { digest, has: { bookId: subject } })
+  }
+  return digests
+}
+
 /** The next items of one kind that wait, read and cut to what the model takes. */
 async function nextBatch(db: Db, userId: number, target: AiTarget, kind: OrganiseKind): Promise<Batch> {
   const names = await namesFor(db, userId, kind)
@@ -344,18 +365,12 @@ async function nextBatch(db: Db, userId: number, target: AiTarget, kind: Organis
     where user_id = ${userId} and state = 'waiting' and ${column} is not null
     order by created_at desc, id limit ${batchSize(target, kind, namesLength)}`
   const chars = itemChars(target, kind, namesLength)
-  const digests = new Map<string, Omit<BatchItem, 'id'>>()
-  if (kind === 'highlight') {
-    const subjects = waiting.map((item) => item.subject)
-    for (const highlight of await highlightsToTag(db, userId, subjects))
-      digests.set(highlight.id, { digest: highlightDigest(highlight), has: { tags: highlight.tags } })
-  } else {
-    /** One after another, as a book's whole text is loaded to find its opening. */
-    for (const { subject } of waiting) {
-      const digest = await bookDigest(db, userId, subject)
-      if (digest !== null) digests.set(subject, { digest, has: { bookId: subject } })
-    }
-  }
+  const digests = await loadDigests(
+    db,
+    userId,
+    kind,
+    waiting.map((item) => item.subject),
+  )
   const batch: Batch = { kind, names, items: [], unreadable: [] }
   for (const { id, subject } of waiting) {
     const found = digests.get(subject)

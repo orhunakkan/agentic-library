@@ -196,20 +196,9 @@ export function askResult(answer: AgentAnswer): CallToolResult {
 /** Whether the reader can open the book: one of their own that is ready, or a catalogue book. */
 const canOpen = async ({ db, userId }: McpReader, book: string) => (await openBook(db, userId, book)) !== null
 
-/**
- * A new server with the tools bound to one reader: the read tools, and the write tools only for a caller that may
- * write, so an agent that may not never sees them. Each request gets its own, so nothing is kept between calls.
- */
-export function folioServer(reader: McpReader): McpServer {
-  const { db, userId, tokenId, appId, ip } = reader
-  /**
-   * The tools never change while a server runs, so it says so: the SDK otherwise offers tool-list notifications, and
-   * a 2026-07-28 `subscriptions/listen` for them would hold its stream open with nothing ever to send.
-   */
-  const server = new McpServer(
-    { name: 'folio', version: MCP_SERVER_VERSION },
-    { capabilities: { tools: { listChanged: false } } },
-  )
+/** Registers the read-only library, progress, annotation and shelf listing tools. */
+function registerBrowseTools(server: McpServer, reader: McpReader): void {
+  const { db, userId } = reader
 
   server.registerTool(
     'list_books',
@@ -302,6 +291,11 @@ export function folioServer(reader: McpReader): McpServer {
     },
     () => guarded('list_shelves', async () => jsonResult(await shelvesData(db, userId))),
   )
+}
+
+/** Registers library search, in-book search and Ask tools. */
+function registerSearchAndAskTools(server: McpServer, reader: McpReader): void {
+  const { db, userId, tokenId, appId, ip } = reader
 
   server.registerTool(
     'search_library',
@@ -361,7 +355,24 @@ export function folioServer(reader: McpReader): McpServer {
         )
       }),
   )
+}
 
+/**
+ * A new server with the tools bound to one reader: the read tools, and the write tools only for a caller that may
+ * write, so an agent that may not never sees them. Each request gets its own, so nothing is kept between calls.
+ */
+export function folioServer(reader: McpReader): McpServer {
+  /**
+   * The tools never change while a server runs, so it says so: the SDK otherwise offers tool-list notifications, and
+   * a 2026-07-28 `subscriptions/listen` for them would hold its stream open with nothing ever to send.
+   */
+  const server = new McpServer(
+    { name: 'folio', version: MCP_SERVER_VERSION },
+    { capabilities: { tools: { listChanged: false } } },
+  )
+
+  registerBrowseTools(server, reader)
+  registerSearchAndAskTools(server, reader)
   if (reader.scope === 'write') registerWriteTools(server, reader)
   return server
 }

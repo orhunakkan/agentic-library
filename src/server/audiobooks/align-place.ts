@@ -4,6 +4,7 @@ import { alignSentences } from '../../shared/audiobooks/align.ts'
 import { chapterMapFrom, isClipText, MAX_OVERLAY_CLIPS } from '../../shared/audiobooks/overlay.ts'
 import { privateBookSlug } from '../../shared/content/book-slug.ts'
 import { utterances } from '../../shared/read-aloud/sentences.ts'
+import type { SpeechPageText } from '../../shared/read-aloud/speech-text.ts'
 import { openTextBook } from '../books/book.ts'
 import type { Db, Pool } from '../db.ts'
 import { audioWindows } from './overlay-place.ts'
@@ -32,6 +33,14 @@ interface PlacedSentence {
   end: number
 }
 
+/** A page's spoken sentences, excluding code blocks and text too short to form a clip. */
+function pageSentences(page: SpeechPageText, language: string, chapter: number, pageNumber: number): PlacedSentence[] {
+  return utterances(page, language).flatMap(({ start, end, say, kind }) => {
+    const text = page.text.slice(start, end)
+    return kind !== 'code' && isClipText(text) ? [{ say, text, chapter, page: pageNumber, start, end }] : []
+  })
+}
+
 /**
  * The ebook's sentences in order, as read aloud marks them: headings too, and code, which a narrator doesn't read out,
  * left out. None when the ebook can't be opened.
@@ -43,16 +52,14 @@ async function sentencesOf(
   pause: () => Promise<void>,
 ): Promise<PlacedSentence[]> {
   const book = await openTextBook(db, userId, privateBookSlug(ebookId))
+  if (!book) return []
   const sentences: PlacedSentence[] = []
   for (let chapter = 0; ; chapter++) {
-    const loaded = await book?.speechChapter(chapter)
+    const loaded = await book.speechChapter(chapter)
     if (!loaded) return sentences
     for (const [i, page] of loaded.chapter.pages.entries()) {
       await pause()
-      for (const { start, end, say, kind } of utterances(page, loaded.book.language)) {
-        const text = page.text.slice(start, end)
-        if (kind !== 'code' && isClipText(text)) sentences.push({ say, text, chapter, page: i + 1, start, end })
-      }
+      sentences.push(...pageSentences(page, loaded.book.language, chapter, i + 1))
     }
   }
 }

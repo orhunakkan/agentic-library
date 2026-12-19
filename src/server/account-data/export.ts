@@ -586,23 +586,8 @@ function exportFeed(feed: AccountRows['feeds'][number]) {
   }
 }
 
-export function toAccountExport(
-  rows: AccountRows,
-  { now, origin, titles }: { now: Date; origin: string; titles: ReadonlyMap<string, string> },
-) {
-  const privateTitles = new Map(rows.privateBooks.map((b) => [b.id, b.title]))
-  const book = (key: BookKey): ExportBook =>
-    key.userBookId !== null
-      ? { slug: privateBookSlug(key.userBookId), title: privateTitles.get(key.userBookId) ?? null }
-      : { slug: key.slug ?? '', title: titles.get(key.slug ?? '') ?? null }
-  const settings = rows.readerSettings
-
+function exportSecurityAndConnections(rows: AccountRows) {
   return {
-    format: EXPORT_FORMAT,
-    version: EXPORT_VERSION,
-    exportedAt: iso(now),
-    site: origin,
-    account: exportAccount(rows.account),
     sessions: rows.sessions.map((session) => ({
       device: describeDevice(session.userAgent),
       ip: session.ip,
@@ -684,6 +669,12 @@ export function toAccountExport(
       createdAt: iso(highlight.createdAt),
       updatedAt: iso(highlight.updatedAt),
     })),
+  }
+}
+
+function exportLibraryAndProgress(rows: AccountRows, book: BookRefFn) {
+  const settings = rows.readerSettings
+  return {
     readerSettings: settings ? Object.fromEntries(SETTINGS_KEYS.map((key) => [key, settings[key] ?? null])) : null,
     privateBooks: rows.privateBooks.map(exportPrivateBook),
     highlights: rows.highlights.map((highlight) => exportHighlight(highlight, book)),
@@ -782,6 +773,11 @@ export function toAccountExport(
     })),
     removedBooks: rows.removedBooks.map((r) => ({ book: book(r), removedAt: iso(r.removedAt) })),
     ratings: rows.ratings.map((r) => ({ book: book(r), stars: r.stars, ratedAt: iso(r.ratedAt) })),
+  }
+}
+
+function exportNotesAndAsk(rows: AccountRows, book: BookRefFn) {
+  return {
     bookNotes: rows.bookNotes.map((note) => ({
       book: book(note),
       text: note.body,
@@ -834,6 +830,11 @@ export function toAccountExport(
       updatedAt: iso(askPrompt.updatedAt),
     })),
     notes: rows.notes.map((note) => exportNote(note, book)),
+  }
+}
+
+function exportActivityAndFeeds(rows: AccountRows, book: BookRefFn) {
+  return {
     organiseSuggestions: rows.organiseSuggestions.map((item) => ({
       book: book(item),
       passage: item.passage,
@@ -910,6 +911,29 @@ export function toAccountExport(
     activity: [...rows.activity]
       .sort((a, b) => b.at.getTime() - a.at.getTime())
       .map((e) => ({ event: e.event, at: iso(e.at), ip: e.ip, detail: e.detail })),
+  }
+}
+
+export function toAccountExport(
+  rows: AccountRows,
+  { now, origin, titles }: { now: Date; origin: string; titles: ReadonlyMap<string, string> },
+) {
+  const privateTitles = new Map(rows.privateBooks.map((b) => [b.id, b.title]))
+  const book = (key: BookKey): ExportBook =>
+    key.userBookId !== null
+      ? { slug: privateBookSlug(key.userBookId), title: privateTitles.get(key.userBookId) ?? null }
+      : { slug: key.slug ?? '', title: titles.get(key.slug ?? '') ?? null }
+
+  return {
+    format: EXPORT_FORMAT,
+    version: EXPORT_VERSION,
+    exportedAt: iso(now),
+    site: origin,
+    account: exportAccount(rows.account),
+    ...exportSecurityAndConnections(rows),
+    ...exportLibraryAndProgress(rows, book),
+    ...exportNotesAndAsk(rows, book),
+    ...exportActivityAndFeeds(rows, book),
   }
 }
 

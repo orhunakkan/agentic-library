@@ -54,14 +54,14 @@ const textAt = (bytes: Uint8Array, at: number, length: number) =>
   String.fromCharCode(...bytes.subarray(at, at + length))
 
 /** Side-information length in bytes between the 4-byte frame header and a Xing/Info tag: MPEG-1 vs MPEG-2/2.5. */
-function sideInfoBytes(mpeg1: boolean, mono: boolean): number {
-  if (mpeg1) return mono ? 17 : 32
-  return mono ? 9 : 17
+function sideInfoBytes(frame: Pick<Frame, 'mpeg1' | 'mono'>): number {
+  if (frame.mpeg1) return frame.mono ? 17 : 32
+  return frame.mono ? 9 : 17
 }
 
 /** Whether the frame at `at` holds an encoder's notes on the file, where its sound would be, rather than sound. */
-function isNotes(bytes: Uint8Array, at: number, { mpeg1, mono }: Frame): boolean {
-  const name = textAt(bytes, at + 4 + sideInfoBytes(mpeg1, mono), 4)
+function isNotes(bytes: Uint8Array, at: number, frame: Frame): boolean {
+  const name = textAt(bytes, at + 4 + sideInfoBytes(frame), 4)
   return name === 'Xing' || name === 'Info' || textAt(bytes, at + 36, 4) === 'VBRI'
 }
 
@@ -118,12 +118,11 @@ async function indexFrames(read: Read, size: number): Promise<Mp3Index> {
       continue
     }
     lost = false
-    if (first) {
-      first = false
-      if (isNotes(chunk, here, frame)) {
-        at = next
-        continue
-      }
+    const isFirst = first
+    first = false
+    if (isFirst && isNotes(chunk, here, frame)) {
+      at = next
+      continue
     }
     const endsMs = timeMs + (frame.samples * 1000) / frame.rate
     while (index.offsets.length * 1000 < endsMs) {
@@ -145,6 +144,21 @@ async function indexFrames(read: Read, size: number): Promise<Mp3Index> {
   }
 }
 
+/** Reads up to `length` bytes starting at `at`, looping over short reads until full or EOF. */
+function readerFor(file: Awaited<ReturnType<typeof open>>, size: number): Read {
+  return async (at, length) => {
+    const wanted = Math.max(0, Math.min(length, size - at))
+    const buffer = new Uint8Array(wanted)
+    let got = 0
+    while (got < wanted) {
+      const { bytesRead } = await file.read(buffer, got, wanted - got, at + got)
+      if (!bytesRead) throw new UnreadableAudio('The MP3 file ended while it was read')
+      got += bytesRead
+    }
+    return buffer
+  }
+}
+
 /**
  * Opens an MP3 for cutting. A run of its frames is itself an MP3 file, so a piece is the bytes between two frames:
  * the one that plays at the whole second a stretch starts in, up to the one that plays at the second it ends.
@@ -153,17 +167,7 @@ export async function openMp3(path: string): Promise<Cutter> {
   const file = await open(path, 'r')
   try {
     const { size } = await file.stat()
-    const read: Read = async (at, length) => {
-      const wanted = Math.max(0, Math.min(length, size - at))
-      const buffer = new Uint8Array(wanted)
-      let got = 0
-      while (got < wanted) {
-        const { bytesRead } = await file.read(buffer, got, wanted - got, at + got)
-        if (!bytesRead) throw new UnreadableAudio('The MP3 file ended while it was read')
-        got += bytesRead
-      }
-      return buffer
-    }
+    const read = readerFor(file, size)
     const { offsets, timesMs, end } = await indexFrames(read, size)
     if (!offsets.length) throw new UnreadableAudio('The MP3 file has no Layer III frames')
     return {

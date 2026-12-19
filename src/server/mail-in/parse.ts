@@ -100,6 +100,17 @@ function closingQuote(text: string, start: number): number {
   return -1
 }
 
+/** Where the (possibly nested) comment opening at `start` closes, past any escaped character; -1 if it never does. */
+function closingComment(text: string, start: number): number {
+  let depth = 1
+  for (let i = start + 1; i < text.length; i++) {
+    if (text[i] === '\\') i++
+    else if (text[i] === '(') depth++
+    else if (text[i] === ')' && --depth === 0) return i
+  }
+  return -1
+}
+
 /**
  * An Authentication-Results value as its `;`-separated parts, each a list of words and `=` signs. Comments go, nested
  * ones too; a quoted string stays whole inside its word, so a `;`, `(` or `=` in it splits nothing. Null for an
@@ -108,30 +119,34 @@ function closingQuote(text: string, start: number): number {
 function resultParts(value: string): string[][] | null {
   const parts: string[][] = [[]]
   let word = ''
-  let depth = 0
   const flush = () => {
     if (word) parts[parts.length - 1]?.push(word)
     word = ''
   }
   for (let i = 0; i < value.length; i++) {
     const char = value[i] ?? ''
-    if (depth > 0) {
-      if (char === '\\') i++
-      else if (char === '(') depth++
-      else if (char === ')') depth--
-    } else if (char === '"') {
+    if (char === '"') {
       const end = closingQuote(value, i)
       if (end < 0) return null
       word += value.slice(i, end + 1)
       i = end
-    } else if (char === '(' || char === ';' || char === '=' || /\s/.test(char)) {
+    } else if (char === '(') {
       flush()
-      if (char === '(') depth = 1
-      else if (char === ';') parts.push([])
-      else if (char === '=') parts[parts.length - 1]?.push('=')
-    } else word += char
+      const end = closingComment(value, i)
+      if (end < 0) return null
+      i = end
+    } else if (char === ';') {
+      flush()
+      parts.push([])
+    } else if (char === '=') {
+      flush()
+      parts[parts.length - 1]?.push('=')
+    } else if (/\s/.test(char)) {
+      flush()
+    } else {
+      word += char
+    }
   }
-  if (depth > 0) return null
   flush()
   return parts
 }

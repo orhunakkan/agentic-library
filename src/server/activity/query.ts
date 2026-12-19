@@ -1,6 +1,5 @@
 import '@tanstack/react-start/server-only'
-import { isObject, only } from '../../shared/lib/json-shape.ts'
-import { encodeCursor, isUtcTime } from '../api/cursor.ts'
+import { decodeCursorWith, encodeCursor } from '../api/cursor.ts'
 import { isProxyEntry } from '../security.ts'
 import type { AuditCursor } from './store.ts'
 
@@ -20,15 +19,5 @@ export const encodeAuditCursor: (cursor: AuditCursor) => string = encodeCursor
 
 /** The cursor a page answered with, or null for anything else, which starts the list again. */
 export function decodeAuditCursor(value: string): AuditCursor | null {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(Buffer.from(value, 'base64url').toString('utf8'))
-  } catch {
-    return null
-  }
-  if (!isObject(parsed) || !only(parsed, ['at', 'id'])) return null
-  const { at, id } = parsed
-  if (typeof at !== 'string' || !MICROSECOND_TIME.test(at) || !isUtcTime(at)) return null
-  if (typeof id !== 'string' || !EVENT_ID.test(id)) return null
-  return { at, id }
+  return decodeCursorWith(value, { timePattern: MICROSECOND_TIME, isId: (id) => EVENT_ID.test(id) })
 }

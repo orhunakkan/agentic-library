@@ -654,6 +654,42 @@ function meterClaude(meter: Meter, message: Anthropic.Beta.BetaMessage | undefin
   meter.outputTokens = message.usage.output_tokens ?? 0
 }
 
+/** Streams one Claude round and adds its token usage to `meter`, even if the stream ends early. */
+async function streamClaudeRound(
+  client: Anthropic,
+  sent: AskParams,
+  signal: AbortSignal,
+  mapper: ReturnType<typeof eventMapper>,
+  out: ReturnType<typeof roundsSender>,
+  meter: Meter,
+): Promise<Anthropic.Beta.BetaMessage> {
+  const stream = client.beta.messages.stream(sent, { signal })
+  const spent = emptyMeter()
+  let message: Anthropic.Beta.BetaMessage | undefined
+  try {
+    for await (const event of stream) {
+      for (const mapped of mapper.map(event)) out.send(mapped)
+    }
+    message = await stream.finalMessage()
+    return message
+  } finally {
+    meterClaude(spent, message ?? stream.currentMessage)
+    addRound(meter, spent)
+  }
+}
+
+/** Runs Claude tool calls sequentially so stateful tool budgets and call ordering are preserved. */
+async function callClaudeTools(
+  calls: Anthropic.Beta.BetaToolUseBlock[],
+  tools: AskTools,
+): Promise<Anthropic.Beta.BetaToolResultBlockParam[]> {
+  const results: Anthropic.Beta.BetaToolResultBlockParam[] = []
+  for (const call of calls) {
+    results.push({ type: 'tool_result', tool_use_id: call.id, content: await tools.call(call.name, call.input) })
+  }
+  return results
+}
+
 /**
  * Claude, streamed. With tools, while it stops to use them, it runs each call, adds its turn (thinking included,
  * unchanged) and a tool_result per call, and streams again; text from every round reaches the reader. The first
@@ -668,24 +704,13 @@ const claude: Runner<AskRequest & { provider: 'anthropic' }> = {
     let messages = params.messages
     for (let round = 1; ; round++) {
       const sent = tools ? { ...params, messages, tools: tools.claude, tool_choice: toolChoice(tools, round) } : params
-      const stream = client.beta.messages.stream(sent, { signal: job.signal })
-      const spent = emptyMeter()
-      let message: Anthropic.Beta.BetaMessage | undefined
-      try {
-        for await (const event of stream) for (const mapped of mapper.map(event)) out.send(mapped)
-        message = await stream.finalMessage()
-      } finally {
-        meterClaude(spent, message ?? stream.currentMessage)
-        addRound(meter, spent)
-      }
+      const message = await streamClaudeRound(client, sent, job.signal, mapper, out, meter)
       const calls = message.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use')
       if (!tools || message.stop_reason !== 'tool_use' || !calls.length || round >= tools.maxRounds) {
         const read = job.study ? readStudy(mapper.blocks, job.study.kind) : null
         return { stop: message.stop_reason ?? mapper.stop ?? 'end_turn', read }
       }
-      const results: Anthropic.Beta.BetaToolResultBlockParam[] = []
-      for (const call of calls)
-        results.push({ type: 'tool_result', tool_use_id: call.id, content: await tools.call(call.name, call.input) })
+      const results = await callClaudeTools(calls, tools)
       messages = [...messages, { role: 'assistant', content: message.content }, { role: 'user', content: results }]
       out.nextRound()
     }
@@ -695,6 +720,44 @@ const claude: Runner<AskRequest & { provider: 'anthropic' }> = {
 
 const toolChoice = (tools: AskTools, round: number): Anthropic.Beta.BetaToolChoice =>
   mayCall(tools, round) ? { type: 'auto' } : { type: 'none' }
+
+/** Streams one OpenAI Responses round and adds its usage to `meter`, even if the stream ends early. */
+async function streamGptRound(
+  client: OpenAI,
+  sent: OpenAiAskParams,
+  signal: AbortSignal,
+  rounds: ReturnType<typeof roundsSender>,
+  meter: Meter,
+): Promise<ReturnType<typeof openAiEventMapper>> {
+  /** Each round's own: a round refused before it streams must not meter the last one's usage again. */
+  const mapper = openAiEventMapper()
+  try {
+    const stream = await client.responses.create({ ...sent, stream: true }, { signal })
+    for await (const event of stream) {
+      for (const mapped of mapper.map(event)) rounds.send(mapped)
+    }
+    return mapper
+  } finally {
+    const response = mapper.response
+    if (response) addRound(meter, { servedBy: response.model, ...openAiUsage(response.usage) })
+  }
+}
+
+/** Runs OpenAI tool calls sequentially so stateful tool budgets and call ordering are preserved. */
+async function callOpenAiTools(
+  calls: OpenAI.Responses.ResponseFunctionToolCall[],
+  tools: AskTools,
+): Promise<OpenAI.Responses.ResponseInputItem[]> {
+  const answers: OpenAI.Responses.ResponseInputItem[] = []
+  for (const call of calls) {
+    answers.push({
+      type: 'function_call_output',
+      call_id: call.call_id,
+      output: await tools.call(call.name, call.arguments),
+    })
+  }
+  return answers
+}
 
 /**
  * GPT through the Responses API. With tools, while it calls functions, it appends the response's whole output
@@ -714,8 +777,6 @@ const gpt: Runner<AskRequest & { provider: 'openai' }> = {
     const { tools } = job
     let input = params.input
     for (let round = 1; ; round++) {
-      /** Each round's own: a round refused before it streams must not meter the last one's usage again. */
-      const mapper = openAiEventMapper()
       const sent = tools
         ? {
             ...params,
@@ -724,13 +785,7 @@ const gpt: Runner<AskRequest & { provider: 'openai' }> = {
             tool_choice: mayCall(tools, round) ? ('auto' as const) : ('none' as const),
           }
         : params
-      try {
-        const stream = await client.responses.create({ ...sent, stream: true }, { signal: job.signal })
-        for await (const event of stream) for (const mapped of mapper.map(event)) rounds.send(mapped)
-      } finally {
-        const response = mapper.response
-        if (response) addRound(meter, { servedBy: response.model, ...openAiUsage(response.usage) })
-      }
+      const mapper = await streamGptRound(client, sent, job.signal, rounds, meter)
       const stop = mapper.stop()
       if (stop === null) throw new OpenAiResponseError(null)
       const output = mapper.response?.output ?? []
@@ -738,13 +793,7 @@ const gpt: Runner<AskRequest & { provider: 'openai' }> = {
         (item): item is OpenAI.Responses.ResponseFunctionToolCall => item.type === 'function_call',
       )
       if (!tools || stop !== 'end_turn' || !calls.length || round >= tools.maxRounds) return { stop, read: out.read() }
-      const answers: OpenAI.Responses.ResponseInputItem[] = []
-      for (const call of calls)
-        answers.push({
-          type: 'function_call_output',
-          call_id: call.call_id,
-          output: await tools.call(call.name, call.arguments),
-        })
+      const answers = await callOpenAiTools(calls, tools)
       input = [
         ...(typeof input === 'string' ? [{ role: 'user' as const, content: input }] : (input ?? [])),
         ...toResponseInputItems(output),
@@ -828,12 +877,15 @@ async function keepAnswer(job: AnswerJob, { text, citations }: KeptAnswer, stop:
   }
 }
 
-/** Asks the provider and sends each event of the answer, then settles the question's audit with the outcome. */
-export async function answer(job: AnswerJob): Promise<void> {
-  const runner = RUNNERS[job.request.provider] as Runner<AskRequest>
-  const meter = emptyMeter()
+type AnswerOutcome = { stop: string } | { error: AskErrorCode | 'stopped' } | { stop: string; error: 'bad_format' }
+
+/** Runs the provider for a question, emitting study, done, or error events, and returns its audit outcome. */
+async function runQuestion(
+  job: AnswerJob,
+  runner: Runner<AskRequest>,
+  meter: Meter,
+): Promise<{ outcome: AnswerOutcome; items: number | null }> {
   let items: number | null = null
-  let outcome: { stop: string } | { error: AskErrorCode | 'stopped' } | { stop: string; error: 'bad_format' }
   const gathered = job.keep ? gathering(job.send) : null
   const sent = gathered ? { ...job, send: gathered.send } : job
   try {
@@ -842,23 +894,28 @@ export async function answer(job: AnswerJob): Promise<void> {
       job.request.provider === 'compatible'
         ? await withOptionalKey(job.userId, 'compatible', run, job.db)
         : await withApiKey(job.userId, job.request.provider, run, job.db)
-    outcome = { stop }
     if (job.study && stop !== 'refusal') {
       const read = studyEvent(studied, job.study.scope.span, job.study.sourceOf)
       items = read.items
       job.send(read.event)
-      if (read.items === null) outcome = { stop, error: 'bad_format' }
+      if (items === null) return { outcome: { stop, error: 'bad_format' }, items }
     }
-    if (!('error' in outcome)) {
-      if (gathered) await keepAnswer(job, gathered.answered, stop)
-      job.send({ type: 'done', stop })
-    }
+    if (gathered) await keepAnswer(job, gathered.answered, stop)
+    job.send({ type: 'done', stop })
+    return { outcome: { stop }, items }
   } catch (error) {
     const code = job.signal.aborted ? null : runner.errorCode(error)
     if (code === 'failed') logError('ask', job.request.provider === 'compatible' ? endpointFailure(error) : error)
     if (code) job.send({ type: 'error', code })
-    outcome = { error: code ?? 'stopped' }
+    return { outcome: { error: code ?? 'stopped' }, items }
   }
+}
+
+/** Asks the provider and sends each event of the answer, then settles the question's audit with the outcome. */
+export async function answer(job: AnswerJob): Promise<void> {
+  const runner = RUNNERS[job.request.provider] as Runner<AskRequest>
+  const meter = emptyMeter()
+  const { outcome, items } = await runQuestion(job, runner, meter)
   try {
     await job.settle({
       servedBy: meter.servedBy ?? null,

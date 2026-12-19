@@ -59,6 +59,16 @@ interface Answer {
   body: Uint8Array
 }
 
+/** Translates a 403 or 429 GitHub response into a busy/unavailable failure and updates the local backoff clock. */
+function rateLimitFailure(status: number, headers: Headers): GitHubFailure {
+  const limit = parseRateLimit(headers)
+  const used = limit.remaining === 0 || limit.retryAt !== null || status === 429
+  if (!used) return { ok: false, problem: 'unavailable' }
+  const until = limit.retryAt ?? (limit.remaining === 0 ? limit.resetAt : null)
+  blockedUntil = Math.max(blockedUntil, until?.getTime() ?? Date.now() + DEFAULT_BACKOFF_MS)
+  return { ok: false, problem: 'busy', retryAt: new Date(blockedUntil) }
+}
+
 async function api(
   path: string,
   shape: string,
@@ -90,14 +100,7 @@ async function api(
       fetch: options.fetch,
     })
     if (!answer.ok) return answer
-    if (answer.status === 403 || answer.status === 429) {
-      const limit = parseRateLimit(answer.headers)
-      const used = limit.remaining === 0 || limit.retryAt !== null || answer.status === 429
-      if (!used) return { ok: false, problem: 'unavailable' }
-      const until = limit.retryAt ?? (limit.remaining === 0 ? limit.resetAt : null)
-      blockedUntil = Math.max(blockedUntil, until?.getTime() ?? Date.now() + DEFAULT_BACKOFF_MS)
-      return { ok: false, problem: 'busy', retryAt: new Date(blockedUntil) }
-    }
+    if (answer.status === 403 || answer.status === 429) return rateLimitFailure(answer.status, answer.headers)
     return { ok: true, value: answer }
   } finally {
     inFlight--

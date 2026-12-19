@@ -213,6 +213,59 @@ export interface FinishOptions {
   oncePerAddress?: boolean
 }
 
+interface FinishArticleParams {
+  userId: number
+  bookId: string
+  articleUrl: string
+  imageCount: number
+  summariseArticles: boolean
+  ip: string | null
+  detail: object
+  oncePerAddress: boolean
+}
+
+/** Finalises an uploaded article: checks duplicate address, counts words, marks ready, notifies webhooks and clears mail. */
+async function finishArticleImport(
+  tx: Db,
+  { userId, bookId, articleUrl, imageCount, summariseArticles, ip, detail, oncePerAddress }: FinishArticleParams,
+): Promise<'ok' | { exists: string }> {
+  if (oncePerAddress || isMailArticle(articleUrl)) {
+    /**
+     * Two devices can open one newsletter, or a script send one address twice, and start saving it before either
+     * finishes, as only a finished article is refused at the start: the later finish gives way, so it is saved once.
+     */
+    const [saved] = await tx<{ id: string }[]>`
+      select id from user_books
+      where user_id = ${userId} and article_url = ${articleUrl} and status = 'ready' and id <> ${bookId}
+      limit 1`
+    if (saved) {
+      await tx`delete from user_books where id = ${bookId}`
+      return { exists: saved.id }
+    }
+  }
+  const chapters = await tx<{ pages: string[] }[]>`select pages from user_book_chapters where book_id = ${bookId}`
+  const words = chapters.flatMap((c) => c.pages).reduce((total, page) => total + countWords(page), 0)
+  /** With the reader's setting on, the article waits for its summary, which the caller then schedules. */
+  await tx`
+    update user_books
+    set status = 'ready', ready_at = now(), article_words = ${words}, summary_leased_until = null,
+      summary_state = ${summariseArticles ? 'pending' : null}
+    where id = ${bookId}`
+  await recordEvent(tx, 'article.saved', {
+    userId,
+    ip,
+    detail: { id: bookId, pictures: imageCount, ...detail },
+  })
+  await queueEvent(tx, userId, 'article.saved', [bookId], privateBookSlug(bookId))
+  /** A saved newsletter leaves the waiting mail once, whichever device saved it. */
+  if (isMailArticle(articleUrl))
+    await tx`
+      delete from mail_items
+      where user_id = ${userId} and kind = 'newsletter'
+        and message_id = ${articleUrl.slice(MAIL_ARTICLE_PREFIX.length)}`
+  return 'ok'
+}
+
 export async function finishImport(
   pool: Pool,
   userId: number,
@@ -239,42 +292,17 @@ export async function finishImport(
         (select count(*) from user_book_images where book_id = ${bookId}) as images`
     if (Number(stored?.chapters ?? 0) !== book.chapter_count) return 'incomplete'
     if (Number(stored?.images ?? 0) !== (book.image_count ?? 0)) return 'incomplete'
-    if (book.article_url !== null && (oncePerAddress || isMailArticle(book.article_url))) {
-      /**
-       * Two devices can open one newsletter, or a script send one address twice, and start saving it before either
-       * finishes, as only a finished article is refused at the start: the later finish gives way, so it is saved once.
-       */
-      const [saved] = await tx<{ id: string }[]>`
-        select id from user_books
-        where user_id = ${userId} and article_url = ${book.article_url} and status = 'ready' and id <> ${bookId}
-        limit 1`
-      if (saved) {
-        await tx`delete from user_books where id = ${bookId}`
-        return { exists: saved.id }
-      }
-    }
     if (book.article_url !== null) {
-      const chapters = await tx<{ pages: string[] }[]>`select pages from user_book_chapters where book_id = ${bookId}`
-      const words = chapters.flatMap((c) => c.pages).reduce((total, page) => total + countWords(page), 0)
-      /** With the reader's setting on, the article waits for its summary, which the caller then schedules. */
-      await tx`
-        update user_books
-        set status = 'ready', ready_at = now(), article_words = ${words}, summary_leased_until = null,
-          summary_state = ${reader?.summarise_articles ? 'pending' : null}
-        where id = ${bookId}`
-      await recordEvent(tx, 'article.saved', {
+      return finishArticleImport(tx, {
         userId,
+        bookId,
+        articleUrl: book.article_url,
+        imageCount: book.image_count ?? 0,
+        summariseArticles: Boolean(reader?.summarise_articles),
         ip,
-        detail: { id: bookId, pictures: book.image_count ?? 0, ...detail },
+        detail,
+        oncePerAddress,
       })
-      await queueEvent(tx, userId, 'article.saved', [bookId], privateBookSlug(bookId))
-      /** A saved newsletter leaves the waiting mail once, whichever device saved it. */
-      if (isMailArticle(book.article_url))
-        await tx`
-          delete from mail_items
-          where user_id = ${userId} and kind = 'newsletter'
-            and message_id = ${book.article_url.slice(MAIL_ARTICLE_PREFIX.length)}`
-      return 'ok'
     }
     await tx`update user_books set status = 'ready', ready_at = now() where id = ${bookId}`
     await recordEvent(tx, 'book.imported', {
@@ -324,6 +352,11 @@ export async function listBooks(db: Db, userId: number): Promise<UserBook[]> {
   }))
 }
 
+function archivedFilter(db: Db, archived: boolean | undefined) {
+  if (archived === undefined) return db``
+  return archived ? db`and b.archived_at is not null` : db`and b.archived_at is null`
+}
+
 /**
  * The reader's ready articles, newest saved first: every one when `archived` is left out, the inbox for false and the
  * archive for true.
@@ -333,8 +366,7 @@ export async function listArticles(
   userId: number,
   { archived }: { archived?: boolean } = {},
 ): Promise<UserArticle[]> {
-  const filed =
-    archived === undefined ? db`` : archived ? db`and b.archived_at is not null` : db`and b.archived_at is null`
+  const filed = archivedFilter(db, archived)
   const rows = await db<
     ({
       id: string

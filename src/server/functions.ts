@@ -21,7 +21,7 @@ import { statusState } from './reading-status/read'
 import { libraryExclusionsFor } from './removed-books/actions'
 import { loadAudio, loadBook, loadCatalog } from './repository'
 
-const str = (value: unknown, name: string): string => {
+const requireText = (value: unknown, name: string): string => {
   if (typeof value !== 'string' || value.length === 0 || value.length > 200) throw new Error(`Invalid ${name}`)
   return value
 }
@@ -54,14 +54,14 @@ export const getNavData = createServerFn({ method: 'GET' }).handler(async () => 
           : `/library?filter=${collection.slug}`,
     })),
     featured: catalog.series
-      .filter((s) => s.featuredLabel)
+      .filter((series) => series.featuredLabel)
       .slice(0, 5)
-      .map((s) => ({
-        slug: s.slug,
-        title: s.title,
-        volumes: catalog.books.filter((b) => b.seriesSlug === s.slug).length,
+      .map((series) => ({
+        slug: series.slug,
+        title: series.title,
+        volumes: catalog.books.filter((b) => b.seriesSlug === series.slug).length,
         /** The catalogue's own words for the series, shown as they are. */
-        label: s.featuredLabel ?? '',
+        label: series.featuredLabel ?? '',
       })),
     sourceUrl: getConfig().sourceUrl,
   }
@@ -78,7 +78,7 @@ export const getLibrary = createServerFn({ method: 'GET' }).handler(async () => 
 })
 
 export const getSeriesPage = createServerFn({ method: 'GET' })
-  .validator((data: { series: string }) => ({ series: str(data.series, 'series') }))
+  .validator((data: { series: string }) => ({ series: requireText(data.series, 'series') }))
   .handler(async ({ data }) => {
     const [catalog, removed] = await Promise.all([loadCatalog(), libraryExclusionsFor(getRequest())])
     const series = catalog.series.find((s) => s.slug === data.series)
@@ -99,8 +99,8 @@ export const getSeriesPage = createServerFn({ method: 'GET' })
 
 export const getBookPage = createServerFn({ method: 'GET' })
   .validator((data: { series: string; book: string }) => ({
-    series: str(data.series, 'series'),
-    book: str(data.book, 'book'),
+    series: requireText(data.series, 'series'),
+    book: requireText(data.book, 'book'),
   }))
   .handler(async ({ data }) => {
     if (isPrivateBookSlug(data.book)) throw notFound()
@@ -121,9 +121,9 @@ export const getBookPage = createServerFn({ method: 'GET' })
 
 export const getReaderPage = createServerFn({ method: 'GET' })
   .validator((data: { book: string; part: string; n?: string }) => ({
-    book: str(data.book, 'book'),
-    part: str(data.part, 'part'),
-    n: data.n === undefined ? undefined : str(data.n, 'n'),
+    book: requireText(data.book, 'book'),
+    part: requireText(data.part, 'part'),
+    n: data.n === undefined ? undefined : requireText(data.n, 'n'),
   }))
   .handler(async ({ data }): Promise<ReaderPage> => {
     const book = await readerTextBook(data.book)
@@ -134,7 +134,7 @@ export const getReaderPage = createServerFn({ method: 'GET' })
 
 export const searchInBook = createServerFn({ method: 'GET' })
   .validator((data: { book: string; q: string }) => ({
-    book: str(data.book, 'book'),
+    book: requireText(data.book, 'book'),
     q: String(data.q ?? '').slice(0, 120),
   }))
   .handler(async ({ data }) => (await readerTextBook(data.book)).search(data.q))

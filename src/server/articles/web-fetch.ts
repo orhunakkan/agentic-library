@@ -253,6 +253,45 @@ function typeProblem(kind: Kind, contentType: string | null): 'not_html' | 'not_
   return null
 }
 
+/** Follows redirects and reads the final response body, throwing `Failure` on any guard or protocol error. */
+async function followRedirects(
+  address: string,
+  kind: Kind,
+  options: WebFetchOptions & FeedValidators,
+  headers: Record<string, string>,
+  signal: AbortSignal,
+  timeouts: Timeouts,
+): Promise<Extract<Fetched, { ok: true }>> {
+  let current = checkedUrl(address, options)
+  for (let hop = 0; ; hop++) {
+    const addresses = await addressesOf(current, options.resolve)
+    if (!isTestHost(current, options.testHosts) && !checkAddresses(addresses)) throw new Failure('blocked')
+    const checked = addresses[0] as ResolvedAddress
+    const chosen = options.connect ? options.connect(checked) : checked
+    const response = await request(current, chosen, headers, signal, timeouts.headersMs)
+    const status = response.statusCode ?? 0
+    if (status === 304 && kind === 'feed') {
+      response.destroy()
+      return { ok: true, finalUrl: current.href, body: new Uint8Array(), response }
+    }
+    if (status >= 300 && status < 400 && status !== 304) {
+      response.destroy()
+      if (hop >= MAX_REDIRECTS) throw new Failure('too_many_redirects', status)
+      current = redirectTarget(response.headers.location, current, options)
+      continue
+    }
+    const problem = statusProblem(status) ?? typeProblem(kind, mediaType(response.headers['content-type']))
+    if (problem) {
+      response.destroy()
+      throw new Failure(problem, status)
+    }
+    const body = await readBody(response, MAX_BYTES[kind], timeouts.stallMs)
+    if (kind === 'page' && !response.headers['content-type'] && !looksLikeHtml(body))
+      throw new Failure('not_html', status)
+    return { ok: true, finalUrl: current.href, body, response }
+  }
+}
+
 async function fetchWeb(address: string, kind: Kind, options: WebFetchOptions & FeedValidators): Promise<Fetched> {
   const timeouts = { ...TIMEOUTS, ...options.timeouts }
   const deadline = new AbortController()
@@ -260,34 +299,7 @@ async function fetchWeb(address: string, kind: Kind, options: WebFetchOptions & 
   const signal = options.signal ? AbortSignal.any([deadline.signal, options.signal]) : deadline.signal
   const headers = requestHeaders(kind, options)
   try {
-    let current = checkedUrl(address, options)
-    for (let hop = 0; ; hop++) {
-      const addresses = await addressesOf(current, options.resolve)
-      if (!isTestHost(current, options.testHosts) && !checkAddresses(addresses)) throw new Failure('blocked')
-      const checked = addresses[0] as ResolvedAddress
-      const chosen = options.connect ? options.connect(checked) : checked
-      const response = await request(current, chosen, headers, signal, timeouts.headersMs)
-      const status = response.statusCode ?? 0
-      if (status === 304 && kind === 'feed') {
-        response.destroy()
-        return { ok: true, finalUrl: current.href, body: new Uint8Array(), response }
-      }
-      if (status >= 300 && status < 400 && status !== 304) {
-        response.destroy()
-        if (hop >= MAX_REDIRECTS) throw new Failure('too_many_redirects', status)
-        current = redirectTarget(response.headers.location, current, options)
-        continue
-      }
-      const problem = statusProblem(status) ?? typeProblem(kind, mediaType(response.headers['content-type']))
-      if (problem) {
-        response.destroy()
-        throw new Failure(problem, status)
-      }
-      const body = await readBody(response, MAX_BYTES[kind], timeouts.stallMs)
-      if (kind === 'page' && !response.headers['content-type'] && !looksLikeHtml(body))
-        throw new Failure('not_html', status)
-      return { ok: true, finalUrl: current.href, body, response }
-    }
+    return await followRedirects(address, kind, options, headers, signal, timeouts)
   } catch (error) {
     const failure = error instanceof Failure ? error : new Failure('unavailable')
     if (failure.problem !== 'page_not_found') {

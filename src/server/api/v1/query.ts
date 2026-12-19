@@ -41,8 +41,10 @@ function limitOf(value: string | undefined): number | null {
   return limit >= 1 && limit <= MAX_LIMIT ? limit : null
 }
 
-const bookOf = (value: string | undefined): string | null | false =>
-  value === undefined ? null : isBookSlug(value) ? value : false
+function bookOf(value: string | undefined): string | null | false {
+  if (value === undefined) return null
+  return isBookSlug(value) ? value : false
+}
 
 const cursorOf = (value: string | undefined): PageCursor | null | false =>
   value === undefined ? null : (decodeCursor(value) ?? false)

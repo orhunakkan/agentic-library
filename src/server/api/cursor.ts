@@ -11,8 +11,11 @@ export function encodeCursor(cursor: PageCursor): string {
   return Buffer.from(JSON.stringify({ at: cursor.at, id: cursor.id })).toString('base64url')
 }
 
-/** The cursor a page answered with, or null for anything else. */
-export function decodeCursor(value: string): PageCursor | null {
+/** Decodes a base64url `{ at, id }` cursor whose time matches `timePattern` and whose id passes `isId`. */
+export function decodeCursorWith(
+  value: string,
+  { timePattern, isId }: { timePattern: RegExp; isId: (id: string) => boolean },
+): PageCursor | null {
   if (value.length > MAX_CURSOR || !BASE64URL.test(value)) return null
   let parsed: unknown
   try {
@@ -22,9 +25,14 @@ export function decodeCursor(value: string): PageCursor | null {
   }
   if (!isObject(parsed) || !only(parsed, ['at', 'id'])) return null
   const { at, id } = parsed
-  if (typeof at !== 'string' || !UTC_TIME.test(at) || !isUtcTime(at)) return null
-  if (typeof id !== 'string' || !isUuid(id)) return null
+  if (typeof at !== 'string' || !timePattern.test(at) || !isUtcTime(at)) return null
+  if (typeof id !== 'string' || !isId(id)) return null
   return { at, id }
+}
+
+/** The cursor a page answered with, or null for anything else. */
+export function decodeCursor(value: string): PageCursor | null {
+  return decodeCursorWith(value, { timePattern: UTC_TIME, isId: isUuid })
 }
 
 /** Whether a UTC time names a real moment: its date and clock read back unchanged. */

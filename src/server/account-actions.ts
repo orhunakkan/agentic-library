@@ -53,7 +53,7 @@ import { scheduleReadwisePush } from './readwise/schedule.ts'
 import { readwiseTokenDeleted, readwiseTokenSaved } from './readwise/sync.ts'
 import { logError } from './redact.ts'
 import { hashToken, isSameOrigin, newSessionToken } from './security.ts'
-import { createSession, deleteSession } from './sessions.ts'
+import { createSession, deleteSession, type SessionUser } from './sessions.ts'
 import { checkSignIn, finishSignIn, recordCodeRequired } from './sign-in.ts'
 import { signedInForm } from './signed-in.ts'
 import { checkKey as checkElevenLabsKey, elevenLabsKeyProblem } from './speech/elevenlabs.ts'
@@ -124,23 +124,63 @@ export async function handleLogout(request: Request): Promise<Response> {
   return seeOther('/', { 'set-cookie': clearSessionCookie() })
 }
 
+async function changePassword(
+  db: Pool,
+  session: SessionUser,
+  form: FormData,
+  currentTokenHash: Buffer,
+  ip: string | null,
+): Promise<Response> {
+  const password = formField(form, 'password')
+  if (password !== formField(form, 'confirm')) return seeOther('/account?error=mismatch#password')
+  const problem = passwordProblem(password, session.username)
+  if (problem) return seeOther(`/account?error=policy&reason=${problem}#password`)
+  if (!(await checkCurrentPassword(db, session, formField(form, 'current'), ip, 'change password')))
+    return seeOther('/account?error=current#password')
+  await setPasswordHash(db, session.userId, await hashPassword(password))
+  const ended = await endUserAccess(db, session.userId, { keep: currentTokenHash, via: 'password change', ip })
+  await recordEvent(db, 'password.changed', { userId: session.userId, ip, detail: endedDetail(ended) })
+  return seeOther('/account?status=password-changed')
+}
+
+async function unlinkSso(db: Pool, userId: number, ip: string | null): Promise<Response> {
+  const oidc = getConfig().oidc
+  if (!oidc) return seeOther('/account?error=invalid')
+  const linked = providerIdentity(oidc, await identitiesOf(db, userId))
+  if (linked && (await hasNoPassword(db, userId))) return seeOther('/account?error=sso-last-way-in#sso')
+  if (linked && (await unlinkIdentity(db, userId, linked.issuer)))
+    await recordEvent(db, 'identity.unlinked', {
+      userId,
+      ip,
+      detail: { issuer: linked.issuer, via: 'account' },
+    })
+  return seeOther('/account?status=sso-unlinked#sso')
+}
+
+async function deleteOwnAccount(db: Pool, session: SessionUser, form: FormData, ip: string | null): Promise<Response> {
+  if (!(await checkCurrentPassword(db, session, formField(form, 'current'), ip, 'delete account')))
+    return seeOther('/account?error=delete-current#delete')
+  const result = await deleteAccount(db, session.userId, { ip, detail: { via: 'account page' } })
+  if (result === 'last_admin') return seeOther('/account?error=last-admin#delete')
+  return seeOther('/login?status=account-deleted', { 'set-cookie': clearSessionCookie() })
+}
+
+async function saveLanguage(db: Pool, session: SessionUser, form: FormData): Promise<Response> {
+  const chosen = formField(form, 'locale')
+  const locale = chosen === '' ? null : chosen
+  if (locale !== null && !choosableLocales(session.role).includes(locale))
+    return seeOther('/account?error=invalid#language')
+  await setUserLocale(db, session.userId, locale)
+  return seeOther('/account?status=language-saved#language')
+}
+
 export const handleAccount = (request: Request) =>
   signedInForm(request, { log: 'account', next: '/account' }, async ({ session, db, form }) => {
     const ip = requestIp(request)
     const currentTokenHash = hashToken(readSessionToken(request.headers) as string)
     switch (formField(form, 'intent')) {
-      case 'change-password': {
-        const password = formField(form, 'password')
-        if (password !== formField(form, 'confirm')) return seeOther('/account?error=mismatch#password')
-        const problem = passwordProblem(password, session.username)
-        if (problem) return seeOther(`/account?error=policy&reason=${problem}#password`)
-        if (!(await checkCurrentPassword(db, session, formField(form, 'current'), ip, 'change password')))
-          return seeOther('/account?error=current#password')
-        await setPasswordHash(db, session.userId, await hashPassword(password))
-        const ended = await endUserAccess(db, session.userId, { keep: currentTokenHash, via: 'password change', ip })
-        await recordEvent(db, 'password.changed', { userId: session.userId, ip, detail: endedDetail(ended) })
-        return seeOther('/account?status=password-changed')
-      }
+      case 'change-password':
+        return changePassword(db, session, form, currentTokenHash, ip)
       case 'revoke-others': {
         const ended = await endUserAccess(db, session.userId, {
           keep: currentTokenHash,
@@ -171,46 +211,24 @@ export const handleAccount = (request: Request) =>
         await endApp(db, session.userId, formField(form, 'app'), ip)
         return seeOther('/account?status=app-disconnected#connected-apps')
       }
-      case 'delete-account': {
-        if (!(await checkCurrentPassword(db, session, formField(form, 'current'), ip, 'delete account')))
-          return seeOther('/account?error=delete-current#delete')
-        const result = await deleteAccount(db, session.userId, { ip, detail: { via: 'account page' } })
-        if (result === 'last_admin') return seeOther('/account?error=last-admin#delete')
-        return seeOther('/login?status=account-deleted', { 'set-cookie': clearSessionCookie() })
-      }
+      case 'delete-account':
+        return deleteOwnAccount(db, session, form, ip)
       case 'passkey-remove': {
         const id = parsePasskeyId(formField(form, 'passkey'))
         if (id && (await removePasskey(db, session.userId, id)))
           await recordEvent(db, 'passkey.removed', { userId: session.userId, ip, detail: { via: 'account' } })
         return seeOther('/account?status=passkey-removed#passkeys')
       }
-      case 'sso-unlink': {
-        const oidc = getConfig().oidc
-        if (!oidc) return seeOther('/account?error=invalid')
-        const linked = providerIdentity(oidc, await identitiesOf(db, session.userId))
-        if (linked && (await hasNoPassword(db, session.userId))) return seeOther('/account?error=sso-last-way-in#sso')
-        if (linked && (await unlinkIdentity(db, session.userId, linked.issuer)))
-          await recordEvent(db, 'identity.unlinked', {
-            userId: session.userId,
-            ip,
-            detail: { issuer: linked.issuer, via: 'account' },
-          })
-        return seeOther('/account?status=sso-unlinked#sso')
-      }
+      case 'sso-unlink':
+        return unlinkSso(db, session.userId, ip)
       case 'email-add':
       case 'email-resend':
       case 'email-remove':
         return await handleEmailForm(await i18nFor(request, session), session, form, ip, (password) =>
           checkCurrentPassword(db, session, password, ip, 'email'),
         )
-      case 'language': {
-        const chosen = formField(form, 'locale')
-        const locale = chosen === '' ? null : chosen
-        if (locale !== null && !choosableLocales(session.role).includes(locale))
-          return seeOther('/account?error=invalid#language')
-        await setUserLocale(db, session.userId, locale)
-        return seeOther('/account?status=language-saved#language')
-      }
+      case 'language':
+        return saveLanguage(db, session, form)
       default:
         return seeOther('/account?error=invalid')
     }
