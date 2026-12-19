@@ -28,7 +28,7 @@ const FIRST_PAGE = 6
 const encoder = new TextEncoder()
 
 /** A coordinate, to one decimal place: a tenth of a page unit is 0.01 mm. */
-const num = (value: number): string => String(Math.round(value * 10) / 10)
+const roundUnit = (value: number): string => String(Math.round(value * 10) / 10)
 
 /** A palette shade (`#rrggbb`) as the PDF's red, green and blue, each from 0 to 1. */
 function rgb(hex: string): string {
@@ -48,13 +48,15 @@ function strokeOps(stroke: Stroke): string {
    */
   const { start, curves } = outlineCurves(outlineOf(stroke, true))
   let [x0, y0] = start
-  const ops = [`${num(x0)} ${num(y0)} m`]
+  const ops = [`${roundUnit(x0)} ${roundUnit(y0)} m`]
   for (const [qx, qy, x, y] of curves) {
     const c1x = x0 + (2 / 3) * (qx - x0)
     const c1y = y0 + (2 / 3) * (qy - y0)
     const c2x = x + (2 / 3) * (qx - x)
     const c2y = y + (2 / 3) * (qy - y)
-    ops.push(`${num(c1x)} ${num(c1y)} ${num(c2x)} ${num(c2y)} ${num(x)} ${num(y)} c`)
+    ops.push(
+      `${roundUnit(c1x)} ${roundUnit(c1y)} ${roundUnit(c2x)} ${roundUnit(c2y)} ${roundUnit(x)} ${roundUnit(y)} c`,
+    )
     x0 = x
     y0 = y
   }

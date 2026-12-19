@@ -61,48 +61,58 @@ function boxOf(m: Matrix, x0: number, y0: number, x1: number, y1: number): Box {
   return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }
 }
 
-function drawings(fnArray: readonly number[], argsArray: readonly unknown[], viewport: Matrix) {
-  const images: Box[] = []
-  const paths: Box[] = []
-  const stack: Matrix[] = []
-  let ctm: Matrix = IDENTITY
-  for (let i = 0; i < fnArray.length; i++) {
-    const args = argsArray[i] as unknown[] | null
-    switch (fnArray[i]) {
-      case OP.save:
-        stack.push(ctm)
-        break
-      case OP.restore:
-        ctm = stack.pop() ?? IDENTITY
-        break
-      case OP.transform:
-        ctm = multiply(ctm, args as number[])
-        break
-      case OP.paintFormXObjectBegin: {
-        stack.push(ctm)
-        const matrix = args?.[0] as number[] | null | undefined
-        if (matrix && matrix.length === 6) ctm = multiply(ctm, matrix)
-        break
-      }
-      case OP.paintFormXObjectEnd:
-        ctm = stack.pop() ?? IDENTITY
-        break
-      case OP.paintImageXObject:
-      case OP.paintInlineImageXObject:
-      case OP.paintImageMaskXObject:
-        images.push(boxOf(multiply(viewport, ctm), 0, 0, 1, 1))
-        break
-      case OP.constructPath: {
-        const [paint, , minMax] = (args ?? []) as [number, unknown, ArrayLike<number> | null]
-        if (paint === OP.endPath || !minMax || minMax.length < 4) break
-        const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = Array.from(minMax)
-        if (!Number.isFinite(x0) || !Number.isFinite(x1) || x1 < x0 || y1 < y0) break
-        paths.push(boxOf(multiply(viewport, ctm), x0, y0, x1, y1))
-        break
-      }
+interface DrawingState {
+  images: Box[]
+  paths: Box[]
+  stack: Matrix[]
+  ctm: Matrix
+}
+
+function pathBox(args: readonly unknown[] | null, viewport: Matrix, ctm: Matrix): Box | null {
+  const [paint, , minMax] = (args ?? []) as [number, unknown, ArrayLike<number> | null]
+  if (paint === OP.endPath || !minMax || minMax.length < 4) return null
+  const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = Array.from(minMax)
+  if (!Number.isFinite(x0) || !Number.isFinite(x1) || x1 < x0 || y1 < y0) return null
+  return boxOf(multiply(viewport, ctm), x0, y0, x1, y1)
+}
+
+function applyDrawingOp(state: DrawingState, op: number | undefined, args: unknown[] | null, viewport: Matrix): void {
+  switch (op) {
+    case OP.save:
+      state.stack.push(state.ctm)
+      break
+    case OP.restore:
+    case OP.paintFormXObjectEnd:
+      state.ctm = state.stack.pop() ?? IDENTITY
+      break
+    case OP.transform:
+      state.ctm = multiply(state.ctm, args as number[])
+      break
+    case OP.paintFormXObjectBegin: {
+      state.stack.push(state.ctm)
+      const matrix = args?.[0] as number[] | null | undefined
+      if (matrix && matrix.length === 6) state.ctm = multiply(state.ctm, matrix)
+      break
+    }
+    case OP.paintImageXObject:
+    case OP.paintInlineImageXObject:
+    case OP.paintImageMaskXObject:
+      state.images.push(boxOf(multiply(viewport, state.ctm), 0, 0, 1, 1))
+      break
+    case OP.constructPath: {
+      const box = pathBox(args, viewport, state.ctm)
+      if (box) state.paths.push(box)
+      break
     }
   }
-  return { images, paths }
+}
+
+function drawings(fnArray: readonly number[], argsArray: readonly unknown[], viewport: Matrix) {
+  const state: DrawingState = { images: [], paths: [], stack: [], ctm: IDENTITY }
+  for (let i = 0; i < fnArray.length; i++) {
+    applyDrawingOp(state, fnArray[i], argsArray[i] as unknown[] | null, viewport)
+  }
+  return { images: state.images, paths: state.paths }
 }
 
 function fontName(page: PDFPageProxy, id: string): string {
@@ -168,6 +178,27 @@ export interface ExtractOptions {
   pages?: { first: number; last: number }
 }
 
+function createScanCheck(): { record: (page: PdfPage) => void; finish: () => void } {
+  let pages = 0
+  let chars = 0
+  let decided = false
+  const decide = () => {
+    decided = true
+    if (pages && chars / pages < SCANNED_MIN_CHARS) throw new ImportError(PDF_SCANNED, { code: 'pdf-scanned' })
+  }
+  return {
+    record(page) {
+      if (decided || !drawnOn(page)) return
+      pages++
+      chars += textChars(page)
+      if (pages === SCAN_SAMPLE_PAGES) decide()
+    },
+    finish() {
+      if (!decided) decide()
+    },
+  }
+}
+
 export async function extractPdf(doc: PDFDocumentProxy, options: ExtractOptions = {}): Promise<PdfSource> {
   const { signal, onProgress } = options
   if (doc.numPages > MAX_PDF_PAGES) throw new ImportError(PDF_TOO_LONG, { code: 'pdf-too-long', pages: MAX_PDF_PAGES })
@@ -175,12 +206,7 @@ export async function extractPdf(doc: PDFDocumentProxy, options: ExtractOptions 
   const last = Math.min(doc.numPages, options.pages?.last ?? doc.numPages)
   const total = Math.max(0, last - first + 1)
   const pages: PdfPage[] = []
-  const sample = { pages: 0, chars: 0, decided: false }
-  const decide = () => {
-    sample.decided = true
-    if (sample.pages && sample.chars / sample.pages < SCANNED_MIN_CHARS)
-      throw new ImportError(PDF_SCANNED, { code: 'pdf-scanned' })
-  }
+  const scan = createScanCheck()
   for (let pageNumber = first; pageNumber <= last; pageNumber++) {
     signal?.throwIfAborted()
     const page = await doc.getPage(pageNumber)
@@ -191,14 +217,10 @@ export async function extractPdf(doc: PDFDocumentProxy, options: ExtractOptions 
       page.cleanup()
     }
     pages.push(read)
-    if (!sample.decided && drawnOn(read)) {
-      sample.pages++
-      sample.chars += textChars(read)
-      if (sample.pages === SCAN_SAMPLE_PAGES) decide()
-    }
+    scan.record(read)
     onProgress?.(pages.length, total)
   }
-  if (!sample.decided) decide()
+  scan.finish()
   signal?.throwIfAborted()
   const outline = await readOutline(doc)
   const info = await readInfo(doc)
@@ -209,16 +231,16 @@ type OutlineNode = Awaited<ReturnType<PDFDocumentProxy['getOutline']>>[number]
 
 function destinationTop(dest: readonly unknown[]): { x: number; y: number } | null {
   const kind = (dest[1] as { name?: string } | undefined)?.name
-  const num = (i: number) => (typeof dest[i] === 'number' ? dest[i] : null)
+  const numberAt = (i: number) => (typeof dest[i] === 'number' ? dest[i] : null)
   const point = (x: number | null, y: number | null) => (y === null ? null : { x: x ?? 0, y })
   switch (kind) {
     case 'XYZ':
-      return point(num(2), num(3))
+      return point(numberAt(2), numberAt(3))
     case 'FitH':
     case 'FitBH':
-      return point(0, num(2))
+      return point(0, numberAt(2))
     case 'FitR':
-      return point(num(2), num(5))
+      return point(numberAt(2), numberAt(5))
     default:
       return null
   }

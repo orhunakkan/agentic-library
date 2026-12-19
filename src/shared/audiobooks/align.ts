@@ -183,9 +183,18 @@ function matchGap(book: readonly number[], said: readonly number[], gap: Gap, fo
       const both = (above[column - 1] as number) + (token === said[gap.saidFrom + column - 1] ? 2 : -1)
       const bookOnly = (above[column] as number) - 1
       const saidOnly = (scores[column - 1] as number) - 1
-      const best = Math.max(both, bookOnly, saidOnly)
+      let best = both
+      let step = BOTH
+      if (bookOnly > best) {
+        best = bookOnly
+        step = BOOK_ONLY
+      }
+      if (saidOnly > best) {
+        best = saidOnly
+        step = SAID_ONLY
+      }
       scores[column] = best
-      steps[row * width + column] = best === both ? BOTH : best === bookOnly ? BOOK_ONLY : SAID_ONLY
+      steps[row * width + column] = step
     }
     ;[above, scores] = [scores, above]
   }

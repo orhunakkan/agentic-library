@@ -41,9 +41,6 @@ export type OverlayRequest =
   | { intent: 'clips'; from: number; clips: OverlayClipInput[] }
   | { intent: 'match'; ebook: string }
 
-/** The answers to an overlay request: how many clips are stored, or how many of them were found in the ebook. */
-export type OverlayAnswer = { stored: number } | { matched: number; total: number }
-
 /** A clip's text as it can be stored: one to `MAX_CLIP_TEXT` characters, well-formed, with no NUL, which Postgres refuses. */
 export const isClipText = (value: unknown): value is string =>
   typeof value === 'string' &&
@@ -91,17 +88,9 @@ export interface ClipPlace {
 
 const SPACE = /\s/
 
-/**
- * Finds each clip's text on the book's pages, in order. Whitespace is folded away on both sides, so a line break, a
- * run of spaces, or two paragraphs whose page text joins them with none all match. A cursor walks forward: each clip
- * is looked for within `MATCH_WINDOW` past the last one found (or past the window, if it is `RESYNC_MIN` long and the
- * last `RESYNC_MISSES` such searches didn't all fail), and
- * one found moves the cursor past it. One not found answers null and leaves the cursor, so a chapter left out at
- * import, or a heading the narration skips, doesn't derail the rest. A clip that runs over a page's end is marked to
- * the end of the page it starts on.
- */
-export function matchClips(pages: readonly BookPage[], clips: readonly { text: string }[]): (ClipPlace | null)[] {
-  const size = pages.reduce((n, page) => n + page.text.length, 0)
+/** The book's pages joined without whitespace, alongside each kept character's page index and offset on that page. */
+function foldPages(pages: readonly BookPage[]): { folded: string; pageAt: Int32Array; offsetAt: Int32Array } {
+  const size = pages.reduce((total, page) => total + page.text.length, 0)
   const pageAt = new Int32Array(size)
   const offsetAt = new Int32Array(size)
   const parts: string[] = []
@@ -118,7 +107,20 @@ export function matchClips(pages: readonly BookPage[], clips: readonly { text: s
     }
     parts.push(kept)
   }
-  const folded = parts.join('')
+  return { folded: parts.join(''), pageAt, offsetAt }
+}
+
+/**
+ * Finds each clip's text on the book's pages, in order. Whitespace is folded away on both sides, so a line break, a
+ * run of spaces, or two paragraphs whose page text joins them with none all match. A cursor walks forward: each clip
+ * is looked for within `MATCH_WINDOW` past the last one found (or past the window, if it is `RESYNC_MIN` long and the
+ * last `RESYNC_MISSES` such searches didn't all fail), and
+ * one found moves the cursor past it. One not found answers null and leaves the cursor, so a chapter left out at
+ * import, or a heading the narration skips, doesn't derail the rest. A clip that runs over a page's end is marked to
+ * the end of the page it starts on.
+ */
+export function matchClips(pages: readonly BookPage[], clips: readonly { text: string }[]): (ClipPlace | null)[] {
+  const { folded, pageAt, offsetAt } = foldPages(pages)
 
   let cursor = 0
   let misses = 0
@@ -177,9 +179,9 @@ export function chapterMapFrom(
   }
   return counts.map((tally) => {
     let best: number | null = null
-    for (const [ebookChapter, n] of tally) {
+    for (const [ebookChapter, count] of tally) {
       const bestCount = best === null ? 0 : (tally.get(best) as number)
-      if (n > bestCount || (n === bestCount && best !== null && ebookChapter < best)) best = ebookChapter
+      if (count > bestCount || (count === bestCount && best !== null && ebookChapter < best)) best = ebookChapter
     }
     return best
   })

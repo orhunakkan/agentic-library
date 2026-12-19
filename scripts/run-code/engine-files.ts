@@ -21,6 +21,20 @@ export interface EngineFileOptions {
   fetchPackages?: (lock: PyodideLock, names: readonly string[], dir: string) => Promise<unknown>
 }
 
+function copyEngine(engine: (typeof ENGINES)[keyof typeof ENGINES], modules: string, target: string): number {
+  const dir = join(target, engine.dir)
+  mkdirSync(dir, { recursive: true })
+  let count = 0
+  for (const [name, file] of Object.entries(engine.files)) {
+    const source = join(modules, engine.package, file)
+    if (!existsSync(source)) throw new Error(`${engine.package}/${file} is missing`)
+    if (engine === ENGINES.python && name === PYODIDE_LOCK) continue
+    copyFileSync(source, join(dir, name))
+    count++
+  }
+  return count
+}
+
 /**
  * Copies the engines' files into the client build under `/run-code/`: each listed file from its npm package, Pyodide's
  * lock cut to the Python packages Folio serves, and those packages' wheels, fetched into the cache first if missing.
@@ -35,17 +49,7 @@ export async function copyEngineFiles(clientDir: string, options: EngineFileOpti
   const target = join(clientDir, RUN_CODE_PREFIX)
   rmSync(target, { recursive: true, force: true })
   let count = 0
-  for (const engine of Object.values(ENGINES)) {
-    const dir = join(target, engine.dir)
-    mkdirSync(dir, { recursive: true })
-    for (const [name, file] of Object.entries(engine.files)) {
-      const source = join(modules, engine.package, file)
-      if (!existsSync(source)) throw new Error(`${engine.package}/${file} is missing`)
-      if (engine === ENGINES.python && name === PYODIDE_LOCK) continue
-      copyFileSync(source, join(dir, name))
-      count++
-    }
-  }
+  for (const engine of Object.values(ENGINES)) count += copyEngine(engine, modules, target)
   const lock = installedLock(modules)
   const pythonDir = join(target, ENGINES.python.dir)
   writeFileSync(join(pythonDir, PYODIDE_LOCK), JSON.stringify(trimLock(lock, PYTHON_PACKAGES)))

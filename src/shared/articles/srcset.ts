@@ -6,8 +6,20 @@ export interface SrcsetCandidate {
   density: number | null
 }
 
+function parseDescriptors(descriptors: string): { width: number | null; density: number | null } {
+  let width: number | null = null
+  let density: number | null = null
+  for (const token of descriptors.trim().split(/\s+/).filter(Boolean)) {
+    const match = /^(\d+(?:\.\d+)?)([wx])$/i.exec(token)
+    if (!match) continue
+    if ((match[2] as string).toLowerCase() === 'w') width = Math.round(Number(match[1]))
+    else density = Number(match[1])
+  }
+  return { width, density: width === null && density === null ? 1 : density }
+}
+
 export function parseSrcset(srcset: string): SrcsetCandidate[] {
-  const out: SrcsetCandidate[] = []
+  const candidates: SrcsetCandidate[] = []
   let at = 0
   while (at < srcset.length) {
     while (at < srcset.length && /[\s,]/.test(srcset[at] as string)) at++
@@ -23,18 +35,9 @@ export function parseSrcset(srcset: string): SrcsetCandidate[] {
       descriptors = srcset.slice(at, comma === -1 ? srcset.length : comma)
       at = comma === -1 ? srcset.length : comma + 1
     }
-    if (!url) continue
-    let width: number | null = null
-    let density: number | null = null
-    for (const d of descriptors.trim().split(/\s+/).filter(Boolean)) {
-      const m = /^(\d+(?:\.\d+)?)([wx])$/i.exec(d)
-      if (!m) continue
-      if ((m[2] as string).toLowerCase() === 'w') width = Math.round(Number(m[1]))
-      else density = Number(m[1])
-    }
-    out.push({ url, width, density: width === null && density === null ? 1 : density })
+    if (url) candidates.push({ url, ...parseDescriptors(descriptors) })
   }
-  return out
+  return candidates
 }
 
 function largestWithin(

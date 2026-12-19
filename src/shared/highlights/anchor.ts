@@ -71,9 +71,32 @@ function better(a: Candidate, b: Candidate | null): boolean {
   return a.offset < b.offset
 }
 
+function bestMatchIn(
+  pageIndexes: readonly number[],
+  pages: readonly BookPage[],
+  anchor: Anchor,
+  distance: (pageIndex: number) => number,
+): Candidate | null {
+  let best: Candidate | null = null
+  for (const pageIndex of pageIndexes) {
+    const text = (pages[pageIndex] as BookPage).text
+    for (const start of occurrences(text, anchor.exact)) {
+      const candidate: Candidate = {
+        pageIndex,
+        start,
+        score: contextScore(text, start, anchor),
+        distance: distance(pageIndex),
+        offset: Math.abs(start - anchor.start),
+      }
+      if (better(candidate, best)) best = candidate
+    }
+  }
+  return best
+}
+
 export function resolve(anchor: Anchor, pages: readonly BookPage[]): Resolved {
   if (!anchor.exact) return { status: 'missing' }
-  const stored = pages.findIndex((p) => p.chapterSlug === anchor.chapter && p.page === anchor.page)
+  const stored = pages.findIndex((page) => page.chapterSlug === anchor.chapter && page.page === anchor.page)
   const home = pages[stored]
   if (home && home.text.slice(anchor.start, anchor.end) === anchor.exact) {
     return { status: 'ok', pageIndex: stored, start: anchor.start, end: anchor.end }
@@ -91,20 +114,7 @@ export function resolve(anchor: Anchor, pages: readonly BookPage[]): Resolved {
   const all = pages.map((_, i) => i)
   const tiers = [stored >= 0 ? [stored] : [], all.filter((i) => i !== stored && inChapter(i)), all]
   for (const tier of tiers) {
-    let best: Candidate | null = null
-    for (const pageIndex of tier) {
-      const text = (pages[pageIndex] as BookPage).text
-      for (const start of occurrences(text, anchor.exact)) {
-        const candidate = {
-          pageIndex,
-          start,
-          score: contextScore(text, start, anchor),
-          distance: distance(pageIndex),
-          offset: Math.abs(start - anchor.start),
-        }
-        if (better(candidate, best)) best = candidate
-      }
-    }
+    const best = bestMatchIn(tier, pages, anchor, distance)
     if (best)
       return { status: 'moved', pageIndex: best.pageIndex, start: best.start, end: best.start + anchor.exact.length }
   }

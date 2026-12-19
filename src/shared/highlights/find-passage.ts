@@ -122,8 +122,8 @@ export function findPassage(pages: readonly BookPage[], text: string, context: P
       return settled()
     })
   }
-  const [only] = matches.length === 1 ? matches : exact.length === 1 ? exact : []
-  if (only) return { found: only }
+  if (matches.length === 1 && matches[0]) return { found: matches[0] }
+  if (exact.length === 1 && exact[0]) return { found: exact[0] }
   if (!matches.length) return { none: true }
   return {
     many: matches.map((place) => ({ ...place, ...surroundings(pages[place.pageIndex]?.text ?? '', place) })),

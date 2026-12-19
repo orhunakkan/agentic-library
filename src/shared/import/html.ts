@@ -469,39 +469,52 @@ export function walkHtml(node: Node, out: HtmlItem[], options: WalkOptions = {})
   walk(node, out, { ...options, lifted: [] })
 }
 
-function walk(node: Node, out: HtmlItem[], state: Walk, except = ''): void {
-  const push = (block: BookBlock) => {
-    if (renderBlock(block) || block.type === 'image') out.push({ kind: 'block', block })
-  }
+function pushBlock(out: HtmlItem[], block: BookBlock): void {
+  if (renderBlock(block) || block.type === 'image') out.push({ kind: 'block', block })
+}
+
+function walkElement(el: HTMLElement, out: HtmlItem[], state: Walk): void {
   const withLifted = (make: (walk: Walk) => HtmlItem | BookBlock) => {
     const lifted: ImageBlock[] = []
     const item = make({ ...state, lifted })
     if ('kind' in item) out.push(item)
-    else push(item)
-    for (const block of lifted) push(block)
+    else pushBlock(out, item)
+    for (const block of lifted) pushBlock(out, block)
   }
+  const tag = tagOf(el)
+  const heading = /^h([1-6])$/.exec(tag)
+  if (heading) {
+    withLifted((lifting) => ({
+      kind: 'heading',
+      level: Number(heading[1]),
+      title: collapse(plainTitle(el, state)).trim(),
+      runs: trimRuns(inlineRuns(el, lifting)),
+    }))
+  } else if (tag === 'p') {
+    withLifted((lifting) => ({ type: 'paragraph', runs: trimRuns(inlineRuns(el, lifting)) }))
+  } else if (isMath(tag)) {
+    pushBlock(out, { type: 'paragraph', runs: [mathRun(el)] })
+  } else if (tag === 'pre') {
+    pushBlock(out, codeOf(el))
+  } else if (tag === 'ul' || tag === 'ol') {
+    withLifted((lifting) => listBlock(el, lifting))
+  } else if (tag === 'table') {
+    withLifted((lifting) => ({ type: 'table', ...tableRows(el, lifting) }))
+  } else if (tag === 'blockquote') {
+    withLifted((lifting) => blockquote(el, lifting))
+  } else if (PICTURE.has(tag)) {
+    if (state.pictures) blockPicture(el, out, state)
+  } else if (!SKIP.has(tag) && !(tag === 'aside' && asideLeftOut(el))) {
+    walk(el, out, state)
+  }
+}
+
+function walk(node: Node, out: HtmlItem[], state: Walk, except = ''): void {
   for (const child of node.childNodes) {
     if (child.nodeType !== NodeType.ELEMENT_NODE) continue
     const el = child as HTMLElement
-    const tag = tagOf(el)
-    if (tag === except) continue
-    const heading = /^h([1-6])$/.exec(tag)
-    if (heading)
-      withLifted((lifting) => ({
-        kind: 'heading',
-        level: Number(heading[1]),
-        title: collapse(plainTitle(el, state)).trim(),
-        runs: trimRuns(inlineRuns(el, lifting)),
-      }))
-    else if (tag === 'p') withLifted((lifting) => ({ type: 'paragraph', runs: trimRuns(inlineRuns(el, lifting)) }))
-    else if (isMath(tag)) push({ type: 'paragraph', runs: [mathRun(el)] })
-    else if (tag === 'pre') push(codeOf(el))
-    else if (tag === 'ul' || tag === 'ol') withLifted((lifting) => listBlock(el, lifting))
-    else if (tag === 'table') withLifted((lifting) => ({ type: 'table', ...tableRows(el, lifting) }))
-    else if (tag === 'blockquote') withLifted((lifting) => blockquote(el, lifting))
-    else if (PICTURE.has(tag)) {
-      if (state.pictures) blockPicture(el, out, state)
-    } else if (!SKIP.has(tag) && !(tag === 'aside' && asideLeftOut(el))) walk(el, out, state)
+    if (tagOf(el) === except) continue
+    walkElement(el, out, state)
   }
 }
 

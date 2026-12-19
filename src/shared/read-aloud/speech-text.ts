@@ -203,79 +203,94 @@ function updateBlockStack(open: { tag: string; id: number }[], name: string, clo
   return nextId + 1
 }
 
+interface PageWalkState {
+  text: string
+  blocks: SpeechBlock[]
+  inline: ReturnType<typeof inlineSpans>
+  open: { tag: string; id: number }[]
+  skipping: string[]
+  formula: string | null
+  nextId: number
+  current: { block: SpeechBlock; id: number } | null
+  /** The element the last text was in, and whether a line break came after it. */
+  last: { id: number; broken: boolean }
+  /** Where the text in one element since its last line break or formula began: what a superscript can follow. */
+  lineStart: number
+}
+
+function appendPageText(state: PageWalkState, raw: string): void {
+  const chunk = decodeEntities(raw.replace(/&nbsp;/gi, ' '))
+  if (!chunk) return
+  const owner = state.open.at(-1)
+  const start = state.text.length
+  state.text += chunk
+  const id = owner?.id ?? -1
+  if (state.last.id !== id || state.last.broken) state.lineStart = start
+  if (state.current && state.current.id === id && state.current.block.end === start) {
+    state.current.block.end = state.text.length
+  } else {
+    const kind = resolveBlockKind(state.skipping, state.formula, owner?.tag)
+    const block: SpeechBlock = { start, end: state.text.length, kind }
+    if (kind === 'math') block.say = state.formula ?? MATH_SAY
+    const before = state.blocks.at(-1)
+    const marker = isInlineKind(kind) || isInlineKind(before?.kind)
+    if (marker && before && state.last.id === id && !state.last.broken && before.end === start) block.joins = true
+    state.blocks.push(block)
+    state.current = { block, id }
+  }
+  state.last.id = id
+  state.last.broken = false
+}
+
+function handlePageTag(state: PageWalkState, rawTag: string): void {
+  const tag = /^<(\/?)([a-z][a-z0-9]*)/i.exec(rawTag)
+  const name = tag?.[2]?.toLowerCase() ?? ''
+  const closing = Boolean(tag?.[1])
+  state.inline.tag(name, closing, state.text, state.lineStart)
+  if (name === 'br') {
+    state.current = null
+    state.last.broken = true
+    return
+  }
+  if (name === 'math') {
+    state.formula = closing ? null : formulaSay(rawTag)
+    state.current = null
+    state.lineStart = state.text.length
+  }
+  if (closing && state.skipping.at(-1) === name) {
+    state.skipping.pop()
+    state.current = null
+  } else if (!closing && skipStart(rawTag, name)) {
+    state.skipping.push(name)
+    state.current = null
+  }
+  if (!BLOCK_TAGS.has(name)) return
+  state.nextId = updateBlockStack(state.open, name, closing, state.nextId)
+  state.current = null
+}
+
 export function chapterPageBlocks(pageHtml: string): SpeechPageText {
   const html = withoutReadings(pageHtml)
-  let text = ''
-  const inline = inlineSpans()
-  const blocks: SpeechBlock[] = []
-  const open: { tag: string; id: number }[] = []
-  const skipping: string[] = []
-  let formula: string | null = null
-  let nextId = 0
-  let current = null as { block: SpeechBlock; id: number } | null
-  /** The element the last text was in, and whether a line break came after it. */
-  const last = { id: Number.NaN, broken: true }
-  /** Where the text in one element since its last line break or formula began: what a superscript can follow. */
-  let lineStart = 0
-
-  const addText = (raw: string) => {
-    const chunk = decodeEntities(raw.replace(/&nbsp;/gi, ' '))
-    if (!chunk) return
-    const owner = open.at(-1)
-    const start = text.length
-    text += chunk
-    const id = owner?.id ?? -1
-    if (last.id !== id || last.broken) lineStart = start
-    if (current && current.id === id && current.block.end === start) current.block.end = text.length
-    else {
-      const kind = resolveBlockKind(skipping, formula, owner?.tag)
-      const block: SpeechBlock = { start, end: text.length, kind }
-      if (kind === 'math') block.say = formula ?? MATH_SAY
-      const before = blocks.at(-1)
-      const marker = isInlineKind(kind) || isInlineKind(before?.kind)
-      if (marker && before && last.id === id && !last.broken && before.end === start) block.joins = true
-      blocks.push(block)
-      current = { block, id }
-    }
-    last.id = id
-    last.broken = false
+  const state: PageWalkState = {
+    text: '',
+    blocks: [],
+    inline: inlineSpans(),
+    open: [],
+    skipping: [],
+    formula: null,
+    nextId: 0,
+    current: null,
+    last: { id: Number.NaN, broken: true },
+    lineStart: 0,
   }
-
-  const handleTag = (rawTag: string) => {
-    const tag = /^<(\/?)([a-z][a-z0-9]*)/i.exec(rawTag)
-    const name = tag?.[2]?.toLowerCase() ?? ''
-    const closing = Boolean(tag?.[1])
-    inline.tag(name, closing, text, lineStart)
-    if (name === 'br') {
-      current = null
-      last.broken = true
-      return
-    }
-    if (name === 'math') {
-      formula = closing ? null : formulaSay(rawTag)
-      current = null
-      lineStart = text.length
-    }
-    if (closing && skipping.at(-1) === name) {
-      skipping.pop()
-      current = null
-    } else if (!closing && skipStart(rawTag, name)) {
-      skipping.push(name)
-      current = null
-    }
-    if (!BLOCK_TAGS.has(name)) return
-    nextId = updateBlockStack(open, name, closing, nextId)
-    current = null
-  }
-
   let at = 0
   for (const match of html.matchAll(/<[^>]*>/g)) {
-    addText(html.slice(at, match.index))
+    appendPageText(state, html.slice(at, match.index))
     at = match.index + match[0].length
-    handleTag(match[0])
+    handlePageTag(state, match[0])
   }
-  addText(html.slice(at))
-  return withoutCitations({ text, blocks }, inline.superscripts, inline.code)
+  appendPageText(state, html.slice(at))
+  return withoutCitations({ text: state.text, blocks: state.blocks }, state.inline.superscripts, state.inline.code)
 }
 
 export function pagedPageBlocks(blocks: readonly Block[]): SpeechPageText {

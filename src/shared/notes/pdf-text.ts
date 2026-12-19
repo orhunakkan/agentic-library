@@ -73,6 +73,20 @@ function directions(chars: readonly string[]): Direction[] {
   })
 }
 
+/** Where the run starting at `from` ends: matching characters with spaces and punctuation between, or outside ones. */
+function runEnd(own: readonly Direction[], from: number, direction: 'rtl' | 'ltr'): number {
+  if (own[from] !== direction) {
+    let end = from
+    while (end < own.length && own[end] !== direction) end++
+    return end
+  }
+  let end = from
+  for (let i = from; i < own.length && (own[i] === direction || own[i] === null); i++) {
+    if (own[i] === direction) end = i + 1
+  }
+  return end
+}
+
 /**
  * A line cut into runs of `direction`, each from its first such character to its last with any spaces and punctuation
  * between, and what lies outside them.
@@ -82,11 +96,7 @@ function runsOf(chars: readonly string[], direction: 'rtl' | 'ltr'): { run: bool
   const parts: { run: boolean; chars: string[] }[] = []
   let from = 0
   while (from < chars.length) {
-    let end = from
-    if (own[from] === direction) {
-      for (let i = from; i < chars.length && (own[i] === direction || own[i] === null); i++)
-        if (own[i] === direction) end = i + 1
-    } else while (end < chars.length && own[end] !== direction) end++
+    const end = runEnd(own, from, direction)
     parts.push({ run: own[from] === direction, chars: chars.slice(from, end) })
     from = end
   }

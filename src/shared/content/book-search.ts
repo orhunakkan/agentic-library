@@ -13,41 +13,46 @@ export interface BookSearchHit {
 
 export const IN_BOOK_HIT_LIMIT = 40
 
-/** Each paragraph in reading order, with the index of its page among all the book's pages. */
-function* paragraphs(
-  content: BookContent,
-): Generator<{ href: string; chapterTitle: string; page: number; pageIndex: number; text: string }> {
-  if (content.kind === 'paged') {
-    for (const [pageIndex, page] of content.pages.entries()) {
-      const chapter = content.chapters.find((c) => c.startPage <= page.pageNumber && page.pageNumber <= c.endPage)
-      for (const block of page.blocks) {
-        const text = block.content.map((i) => i.text).join('')
-        yield {
-          href: pagedHref(content.slug, page.pageNumber),
-          chapterTitle: chapter?.title ?? '',
-          page: page.pageNumber,
-          pageIndex,
-          text,
-        }
+interface BookParagraph {
+  href: string
+  chapterTitle: string
+  page: number
+  pageIndex: number
+  text: string
+}
+
+function* pagedParagraphs(content: Extract<BookContent, { kind: 'paged' }>): Generator<BookParagraph> {
+  for (const [pageIndex, page] of content.pages.entries()) {
+    const chapter = content.chapters.find(
+      (entry) => entry.startPage <= page.pageNumber && page.pageNumber <= entry.endPage,
+    )
+    const href = pagedHref(content.slug, page.pageNumber)
+    for (const block of page.blocks) {
+      yield {
+        href,
+        chapterTitle: chapter?.title ?? '',
+        page: page.pageNumber,
+        pageIndex,
+        text: block.content.map((part) => part.text).join(''),
       }
     }
-    return
   }
+}
+
+function* chapterParagraphs(content: Extract<BookContent, { kind: 'chapter' }>): Generator<BookParagraph> {
   let pageIndex = 0
   for (const chapter of content.chapters) {
     for (const [i, html] of chapter.pages.entries()) {
-      for (const text of htmlParagraphs(html)) {
-        yield {
-          href: chapterPageHref(content.slug, chapter.slug, i + 1),
-          chapterTitle: chapter.title,
-          page: i + 1,
-          pageIndex,
-          text,
-        }
-      }
+      const href = chapterPageHref(content.slug, chapter.slug, i + 1)
+      for (const text of htmlParagraphs(html)) yield { href, chapterTitle: chapter.title, page: i + 1, pageIndex, text }
       pageIndex++
     }
   }
+}
+
+/** Each paragraph in reading order, with the index of its page among all the book's pages. */
+function paragraphs(content: BookContent): Generator<BookParagraph> {
+  return content.kind === 'paged' ? pagedParagraphs(content) : chapterParagraphs(content)
 }
 
 /** A word: a letter or digit, then letters, combining marks (a decomposed accent, an Indic vowel sign), digits, ' and -. */

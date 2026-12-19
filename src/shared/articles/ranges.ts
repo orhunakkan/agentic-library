@@ -79,7 +79,7 @@ export function ipv6Number(text: string): bigint | null {
     if (!/^[0-9a-f]{1,4}$/i.test(group)) return null
     groups.push(Number.parseInt(group, 16))
   }
-  return groups.reduce((n, g) => (n << 16n) | BigInt(g), 0n)
+  return groups.reduce((value, group) => (value << 16n) | BigInt(group), 0n)
 }
 
 /** The IPv4 address an IPv6 one carries: mapped (::ffff:a.b.c.d), translated (::ffff:0:a.b.c.d) or compatible. */
@@ -108,25 +108,26 @@ export const ALWAYS_BLOCKED: readonly AddressRange[] = [
 ]
 
 interface RangeCheck {
-  ipv4: (n: number) => boolean
+  ipv4: (address: number) => boolean
   ipv6: (value: bigint) => boolean
 }
 
 function rangeCheck(ranges: readonly AddressRange[]): RangeCheck {
   const ipv4Ranges = ranges
-    .filter((r) => r.family === 'ipv4')
-    .map((r) => ({ start: ipv4Number(r.network) as number, size: 2 ** (32 - r.prefix) }))
+    .filter((range) => range.family === 'ipv4')
+    .map((range) => ({ start: ipv4Number(range.network) as number, size: 2 ** (32 - range.prefix) }))
   const ipv6Ranges = ranges
-    .filter((r) => r.family === 'ipv6')
-    .map((r) => {
-      const bits = BigInt(128 - r.prefix)
-      return { start: ((ipv6Number(r.network) as bigint) >> bits) << bits, bits }
+    .filter((range) => range.family === 'ipv6')
+    .map((range) => {
+      const bits = BigInt(128 - range.prefix)
+      return { start: ((ipv6Number(range.network) as bigint) >> bits) << bits, bits }
     })
-  const ipv4 = (n: number) => ipv4Ranges.some((r) => n >= r.start && n < r.start + r.size)
+  const ipv4 = (address: number) =>
+    ipv4Ranges.some((range) => address >= range.start && address < range.start + range.size)
   const ipv6 = (value: bigint) => {
     const v4value = value === 1n ? null : embeddedIpv4(value)
     if (v4value !== null && ipv4(v4value)) return true
-    return ipv6Ranges.some((r) => value >> r.bits === r.start >> r.bits)
+    return ipv6Ranges.some((range) => value >> range.bits === range.start >> range.bits)
   }
   return { ipv4, ipv6 }
 }
@@ -142,7 +143,8 @@ function checkFor(ranges: readonly AddressRange[]): RangeCheck {
   return check
 }
 
-export const isBlockedIpv4 = (n: number, ranges: readonly AddressRange[] = BLOCKED_RANGES) => checkFor(ranges).ipv4(n)
+export const isBlockedIpv4 = (address: number, ranges: readonly AddressRange[] = BLOCKED_RANGES) =>
+  checkFor(ranges).ipv4(address)
 
 /** Whether an IPv6 address is in `ranges`, an embedded IPv4 address checked as IPv4. `::1` is loopback, not 0.0.0.1. */
 export const isBlockedIpv6 = (value: bigint, ranges: readonly AddressRange[] = BLOCKED_RANGES) =>

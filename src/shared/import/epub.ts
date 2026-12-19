@@ -254,6 +254,24 @@ function overlayDurationMs(opf: Opf, clips: readonly EpubOverlay['clips'][number
   return [...fileEnds.values()].reduce((sum, ms) => sum + ms, 0)
 }
 
+function createAudioRegistry(find: (path: string) => ZipEntry | undefined): {
+  audio: EpubOverlay['audio']
+  slotFor: (audioSrc: string) => number | null
+} {
+  const audio: EpubOverlay['audio'] = []
+  const audioIndex = new Map<string, number>()
+  const slotFor = (audioSrc: string): number | null => {
+    const existing = audioIndex.get(audioSrc)
+    if (existing !== undefined) return existing
+    const entry = find(audioSrc)
+    if (!entry) return null
+    const slot = audio.push({ path: audioSrc, entry, bytes: entry.size }) - 1
+    audioIndex.set(audioSrc, slot)
+    return slot
+  }
+  return { audio, slotFor }
+}
+
 /**
  * The narration, from each spine item's `media-overlay` SMIL file, in spine order. A clip's text is its element's,
  * whitespace collapsed, read after the walk took back links out of notes, and without readings, as the page's text is. A clip is dropped when its element is
@@ -273,33 +291,24 @@ async function readOverlay(
 
   for (const { body } of files) for (const reading of body.querySelectorAll(READING_TAGS.join())) reading.remove()
   const elementAt = createElementLookup(files)
+  const { audio, slotFor } = createAudioRegistry(find)
 
-  const audio: EpubOverlay['audio'] = []
-  const audioIndex = new Map<string, number>()
-  const audioIndexFor = (audioSrc: string): number | null => {
-    const existing = audioIndex.get(audioSrc)
-    if (existing !== undefined) return existing
-    const entry = find(audioSrc)
-    if (!entry) return null
-    const slot = audio.push({ path: audioSrc, entry, bytes: entry.size }) - 1
-    audioIndex.set(audioSrc, slot)
-    return slot
-  }
-
-  const clips: EpubOverlay['clips'] = []
+  const pars = []
   for (const smilPath of smilPaths) {
     const smil = await find(smilPath)
       ?.read()
       .catch(() => null)
-    if (!smil) continue
-    for (const par of readSmil(utf8.decode(smil), smilPath)) {
-      const element = elementAt(par.textSrc)
-      const text = element ? element.structuredText.replace(/\s+/g, ' ').trim() : ''
-      if (!isClipText(text) || !isClipEnd(par.endMs)) continue
-      const audioSlot = audioIndexFor(par.audioSrc)
-      if (audioSlot === null) continue
-      clips.push({ text, audio: audioSlot, beginMs: par.beginMs, endMs: par.endMs })
-    }
+    if (smil) pars.push(...readSmil(utf8.decode(smil), smilPath))
+  }
+
+  const clips: EpubOverlay['clips'] = []
+  for (const par of pars) {
+    const element = elementAt(par.textSrc)
+    const text = element ? element.structuredText.replace(/\s+/g, ' ').trim() : ''
+    if (!isClipText(text) || !isClipEnd(par.endMs)) continue
+    const audioSlot = slotFor(par.audioSrc)
+    if (audioSlot === null) continue
+    clips.push({ text, audio: audioSlot, beginMs: par.beginMs, endMs: par.endMs })
   }
   if (!clips.length) return null
 
@@ -341,6 +350,36 @@ function typedNote(el: Element): boolean {
 const isBacklink = (anchor: Element) =>
   epubTypes(anchor).includes('backlink') || anchor.getAttribute('role') === 'doc-backlink'
 
+interface SpineAnchor {
+  anchor: Element
+  target: string
+  path: string
+}
+
+function referenceIds(notes: ReadonlyMap<string, Element>, anchors: readonly SpineAnchor[]): Set<string> {
+  const references = new Set<string>()
+  for (const { anchor, target, path } of anchors) {
+    if (!notes.has(target)) continue
+    const anchorId = anchor.getAttribute('id')
+    if (anchorId) references.add(`${path}#${anchorId}`)
+    const parentId = anchor.parentNode?.getAttribute?.('id')
+    if (parentId) references.add(`${path}#${parentId}`)
+  }
+  return references
+}
+
+function stripNoteBacklinks(notes: ReadonlyMap<string, Element>, anchors: readonly SpineAnchor[]): void {
+  const references = referenceIds(notes, anchors)
+  const noteFiles = new Map<Element, string>()
+  for (const [key, el] of notes) noteFiles.set(el, key.slice(0, key.lastIndexOf('#')))
+  for (const [el, path] of noteFiles) {
+    const backlinks = el
+      .querySelectorAll('a[href]')
+      .filter((anchor) => isBacklink(anchor) || references.has(targetOf(anchor.getAttribute('href') ?? '', path)))
+    for (const anchor of backlinks) anchor.remove()
+  }
+}
+
 /**
  * Finds every note of the book: elements typed as notes, and whatever element a typed reference names. A note is an
  * id's element, or the block around an id on an inline element, as in `<p><a id="n1">1</a> Text</p>`. Back links
@@ -354,7 +393,7 @@ function collectNotes(files: readonly SpineFile[]): (target: string) => Run[][] 
 
   const notes = new Map<string, Element>()
   for (const [key, el] of byId) if (typedNote(el)) notes.set(key, el)
-  const anchors = files.flatMap(({ path, body }) =>
+  const anchors: SpineAnchor[] = files.flatMap(({ path, body }) =>
     body
       .querySelectorAll('a[href]')
       .map((anchor) => ({ anchor, target: targetOf(anchor.getAttribute('href') ?? '', path), path })),
@@ -373,19 +412,7 @@ function collectNotes(files: readonly SpineFile[]): (target: string) => Run[][] 
     noteElements.add(block)
   }
 
-  const references = new Set<string>()
-  for (const { anchor, target, path } of anchors) {
-    if (!notes.has(target)) continue
-    for (const el of [anchor, anchor.parentNode]) {
-      const id = el?.getAttribute?.('id')
-      if (id) references.add(`${path}#${id}`)
-    }
-  }
-  const noteFiles = new Map<Element, string>()
-  for (const [key, el] of notes) noteFiles.set(el, key.slice(0, key.lastIndexOf('#')))
-  for (const [el, path] of noteFiles)
-    for (const anchor of el.querySelectorAll('a[href]'))
-      if (isBacklink(anchor) || references.has(targetOf(anchor.getAttribute('href') ?? '', path))) anchor.remove()
+  stripNoteBacklinks(notes, anchors)
 
   const bodies = new Map<Element, Run[][]>()
   return (target) => {
@@ -400,6 +427,27 @@ function collectNotes(files: readonly SpineFile[]): (target: string) => Run[][] 
   }
 }
 
+function capParagraph(paragraph: readonly Run[], budget: number): { runs: Run[]; left: number } {
+  let left = budget
+  const runs: Run[] = []
+  for (const run of paragraph) {
+    if (!('text' in run)) {
+      runs.push(run)
+      continue
+    }
+    if (left <= 0) continue
+    if (run.text.length > left) {
+      const { ruby: _, ...cut } = run
+      runs.push({ ...cut, text: run.text.slice(0, left) })
+      left = 0
+    } else {
+      runs.push(run)
+      left -= run.text.length
+    }
+  }
+  return { runs, left }
+}
+
 /**
  * A note's paragraphs, cut to the most paragraphs and text the server takes in one note. A run that is cut loses its
  * reading, which is of the whole of it.
@@ -409,18 +457,9 @@ export function capped(paragraphs: readonly Run[][]): Run[][] {
   const out: Run[][] = []
   for (const paragraph of paragraphs.slice(0, NOTE_PARAGRAPHS_MAX)) {
     if (left <= 0) break
-    const runs: Run[] = []
-    for (const run of paragraph) {
-      if (!('text' in run)) runs.push(run)
-      else if (left > 0) {
-        if (run.text.length > left) {
-          const { ruby: _, ...cut } = run
-          runs.push({ ...cut, text: run.text.slice(0, left) })
-        } else runs.push(run)
-        left -= Math.min(left, run.text.length)
-      }
-    }
-    out.push(runs)
+    const result = capParagraph(paragraph, left)
+    out.push(result.runs)
+    left = result.left
   }
   return out
 }

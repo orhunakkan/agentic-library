@@ -39,25 +39,24 @@ interface CatalogFile {
 function uuidFrom(name: string): string {
   const hex = createHash('sha1').update(`agentic-library:${name}`).digest('hex')
   const variant = ((parseInt(hex.charAt(16), 16) & 0x3) | 0x8).toString(16)
-  const s = `${hex.slice(0, 12)}5${hex.slice(13, 16)}${variant}${hex.slice(17, 32)}`
-  return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20, 32)}`
+  const raw = `${hex.slice(0, 12)}5${hex.slice(13, 16)}${variant}${hex.slice(17, 32)}`
+  return `${raw.slice(0, 8)}-${raw.slice(8, 12)}-${raw.slice(12, 16)}-${raw.slice(16, 20)}-${raw.slice(20, 32)}`
 }
 
 async function sourceFile(def: BookDef, sourceDir: string): Promise<Buffer> {
   const path = join(sourceDir, def.file)
-  if (!existsSync(path)) {
-    if (!def.download) throw new Error(`${path} is missing and ${def.slug} has no download link`)
-    console.log(`  downloading ${def.download} …`)
-    const res = await fetch(def.download)
-    if (!res.ok) throw new Error(`${def.download}: HTTP ${res.status}`)
-    const bytes = Buffer.from(await res.arrayBuffer())
-    const magic = def.reader.format === 'epub' ? 'PK' : '%PDF'
-    if (bytes.subarray(0, magic.length).toString('latin1') !== magic)
-      throw new Error(`${def.download} did not answer with the ${def.reader.format.toUpperCase()} file`)
-    mkdirSync(sourceDir, { recursive: true })
-    writeFileSync(path, bytes)
-  }
-  return readFileSync(path)
+  if (existsSync(path)) return readFileSync(path)
+  if (!def.download) throw new Error(`${path} is missing and ${def.slug} has no download link`)
+  console.log(`  downloading ${def.download} …`)
+  const response = await fetch(def.download)
+  if (!response.ok) throw new Error(`${def.download}: HTTP ${response.status}`)
+  const bytes = Buffer.from(await response.arrayBuffer())
+  const magic = def.reader.format === 'epub' ? 'PK' : '%PDF'
+  if (bytes.subarray(0, magic.length).toString('latin1') !== magic)
+    throw new Error(`${def.download} did not answer with the ${def.reader.format.toUpperCase()} file`)
+  mkdirSync(sourceDir, { recursive: true })
+  writeFileSync(path, bytes)
+  return bytes
 }
 
 async function readChapters(
@@ -245,7 +244,7 @@ export async function importCollection(plan: CollectionPlan, only: readonly stri
       ? keptBook(def.slug, bookPath, previous)
       : await rebuildBook(def, sourceDir, contentDir, bookPath)
     const series = must(
-      allSeries.find((s) => s.slug === def.seriesSlug),
+      allSeries.find((entry) => entry.slug === def.seriesSlug),
       `series ${def.seriesSlug}`,
     )
     metas.push({
@@ -271,7 +270,7 @@ export async function importCollection(plan: CollectionPlan, only: readonly stri
       ...collection,
       tagline: `${allSeries.length} series · ${books.length} book${books.length === 1 ? '' : 's'}`,
     },
-    series: allSeries.map(({ cover: _cover, ...s }) => ({ ...s, collectionSlug: collection.slug })),
+    series: allSeries.map(({ cover: _cover, ...rest }) => ({ ...rest, collectionSlug: collection.slug })),
     books: metas,
   }
   writeFileSync(catalogPath, `${JSON.stringify(catalog, null, 2)}\n`)

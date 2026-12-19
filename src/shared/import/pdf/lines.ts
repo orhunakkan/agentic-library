@@ -29,37 +29,43 @@ function isSuperscript(item: PdfText, size: number, y: number): boolean {
   return item.size <= size * (1 - SUP_SMALLER) && raise >= size * SUP_RAISE && raise <= size * SUP_RAISE_MAX
 }
 
+function superscriptHost(item: PdfText, source: Baseline, lines: readonly Baseline[]): Baseline | undefined {
+  return lines.find(
+    (other) =>
+      other !== source &&
+      other.items.length &&
+      isSuperscript(item, other.size, other.y) &&
+      other.items.some((member) => item.x >= member.x - other.size && item.x <= member.x + member.width + other.size),
+  )
+}
+
+function reassignSuperscripts(line: Baseline, lines: readonly Baseline[]): void {
+  const kept: PdfText[] = []
+  for (const item of line.items) {
+    const host = superscriptHost(item, line, lines)
+    if (host) host.sups.push(item)
+    else kept.push(item)
+  }
+  line.items = kept
+}
+
 function baselines(items: readonly PdfText[]): Baseline[] {
   const groups: PdfText[][] = []
   for (const item of [...items].sort((a, b) => a.y - b.y)) {
-    const group = groups.find((g) =>
-      g.some((other) => Math.abs(other.y - item.y) <= LINE_TOLERANCE * Math.max(other.size, item.size)),
+    const group = groups.find((members) =>
+      members.some((other) => Math.abs(other.y - item.y) <= LINE_TOLERANCE * Math.max(other.size, item.size)),
     )
     if (group) group.push(item)
     else groups.push([item])
   }
-  const lines: Baseline[] = groups.map((g) => ({ items: g, sups: [], ...mainOf(g) }))
+  const lines: Baseline[] = groups.map((members) => ({ items: members, sups: [], ...mainOf(members) }))
   for (const line of lines) {
-    const sups = line.items.filter((i) => isSuperscript(i, line.size, line.y))
-    line.items = line.items.filter((i) => !sups.includes(i))
+    const sups = line.items.filter((item) => isSuperscript(item, line.size, line.y))
+    line.items = line.items.filter((item) => !sups.includes(item))
     line.sups.push(...sups)
   }
-  for (const line of lines) {
-    const kept: PdfText[] = []
-    for (const item of line.items) {
-      const host = lines.find(
-        (other) =>
-          other !== line &&
-          other.items.length &&
-          isSuperscript(item, other.size, other.y) &&
-          other.items.some((i) => item.x >= i.x - other.size && item.x <= i.x + i.width + other.size),
-      )
-      if (host) host.sups.push(item)
-      else kept.push(item)
-    }
-    line.items = kept
-  }
-  return lines.filter((l) => l.items.length)
+  for (const line of lines) reassignSuperscripts(line, lines)
+  return lines.filter((line) => line.items.length)
 }
 
 function toRun(item: PdfText, sup: boolean): LineRun {

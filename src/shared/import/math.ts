@@ -177,7 +177,9 @@ export function mathFromHtml(math: HTMLElement, onDrop: (el: HTMLElement) => voi
   const read = (node: Node, inToken: boolean): MathChild[] => {
     if (node instanceof TextNode) {
       const text = node.text.replace(/\s+/g, ' ')
-      return inToken ? [text] : text.trim() ? [text.trim()] : []
+      if (inToken) return [text]
+      const trimmed = text.trim()
+      return trimmed ? [trimmed] : []
     }
     if (node.nodeType !== NodeType.ELEMENT_NODE) return []
     const el = node as HTMLElement

@@ -15,16 +15,16 @@ const unescapeAttribute = (value: string) =>
     .replaceAll('&gt;', '>')
     .replaceAll('&amp;', '&')
 
+const isBookPicture = (src: string) => CATALOGUE_PICTURE.test(src) || PRIVATE_PICTURE.test(src)
+
+function pagePictureUrls(html: string): string[] {
+  return [...html.matchAll(IMG_SRC)].map((match) => unescapeAttribute(match[1] ?? '')).filter(isBookPicture)
+}
+
 export function pictureUrls(content: BookContent): string[] {
   if (content.kind !== 'chapter') return []
-  const urls = new Set<string>()
-  for (const chapter of content.chapters)
-    for (const html of chapter.pages)
-      for (const match of html.matchAll(IMG_SRC)) {
-        const src = unescapeAttribute(match[1] ?? '')
-        if (CATALOGUE_PICTURE.test(src) || PRIVATE_PICTURE.test(src)) urls.add(src)
-      }
-  return [...urls]
+  const pages = content.chapters.flatMap((chapter) => chapter.pages)
+  return [...new Set(pages.flatMap(pagePictureUrls))]
 }
 
 export function bookOfUrl(pathname: string): string | null {

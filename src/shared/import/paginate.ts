@@ -12,10 +12,10 @@ function pageCost(words: number, endsWithHeading: boolean): number {
   return cost
 }
 
-function at<T>(arr: readonly T[], i: number): T {
-  const v = arr[i]
-  if (v === undefined) throw new Error(`paginate: index ${i} out of range`)
-  return v
+function at<T>(items: readonly T[], i: number): T {
+  const item = items[i]
+  if (item === undefined) throw new Error(`paginate: index ${i} out of range`)
+  return item
 }
 
 const NOTE_MARKER = /<button type="button" data-note( aria-label="[^"]*")>([^<]*)<\/button>/g
@@ -42,35 +42,47 @@ function joinPage(blocks: readonly Block[]): string {
   return `${html}<aside class="notes" role="doc-endnotes" aria-label="Notes"><ol>${items.join('')}</ol></aside>`
 }
 
+function bestBreakBefore(
+  end: number,
+  endsWithHeading: boolean,
+  prefix: readonly number[],
+  best: readonly number[],
+): { cost: number; start: number } {
+  const hardMax = PAGE_MAX * 3
+  let bestCost = Infinity
+  let start = -1
+  for (let j = end - 1; j >= 0; j--) {
+    const words = at(prefix, end) - at(prefix, j)
+    if (words > hardMax && end - j > 1) break
+    const before = at(best, j)
+    if (before === Infinity) continue
+    const cost = before + pageCost(words, endsWithHeading)
+    if (cost < bestCost) {
+      bestCost = cost
+      start = j
+    }
+  }
+  return { cost: bestCost, start }
+}
+
 export function paginate(blocks: Block[]): string[] {
   const blockCount = blocks.length
   if (blockCount === 0) return []
   const prefix = [0]
   let running = 0
-  for (const b of blocks) {
-    running += b.words
+  for (const block of blocks) {
+    running += block.words
     prefix.push(running)
   }
-  const total = running
-  if (total <= PAGE_MAX) return [joinPage(blocks)]
+  if (running <= PAGE_MAX) return [joinPage(blocks)]
 
   const best = new Array<number>(blockCount + 1).fill(Infinity)
   const from = new Array<number>(blockCount + 1).fill(-1)
   best[0] = 0
-  const hardMax = PAGE_MAX * 3
   for (let i = 1; i <= blockCount; i++) {
-    const endsWithHeading = at(blocks, i - 1).heading
-    for (let j = i - 1; j >= 0; j--) {
-      const words = at(prefix, i) - at(prefix, j)
-      if (words > hardMax && i - j > 1) break
-      const before = at(best, j)
-      if (before === Infinity) continue
-      const c = before + pageCost(words, endsWithHeading)
-      if (c < at(best, i)) {
-        best[i] = c
-        from[i] = j
-      }
-    }
+    const { cost, start } = bestBreakBefore(i, at(blocks, i - 1).heading, prefix, best)
+    best[i] = cost
+    from[i] = start
   }
   const pages: string[] = []
   let i = blockCount

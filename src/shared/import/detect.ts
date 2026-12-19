@@ -1,4 +1,4 @@
-import { type BookBlock, type DraftChapter, LANGUAGE_TAG } from './blocks.ts'
+import { type BookBlock, type DraftChapter, LANGUAGE_TAG, type Run } from './blocks.ts'
 import type { HtmlItem } from './html.ts'
 import { renderBlock } from './render.ts'
 
@@ -20,6 +20,27 @@ export interface FileStart {
  */
 export type FileAnchor = 'chapter' | 'text'
 
+/** Whether the file at `starts[index]` begins with text that continues the chapter before it, not a chapter heading. */
+function fileContinuesChapter(
+  items: readonly HtmlItem[],
+  starts: readonly FileStart[],
+  index: number,
+  level: ChapterLevel,
+): boolean {
+  const end = starts[index + 1]?.at ?? items.length
+  for (let i = starts[index]?.at ?? end; i < end; i++) {
+    const item = items[i]
+    if (item?.kind === 'block' || (item?.kind === 'heading' && item.level > level)) return true
+    if (item?.kind === 'heading' && item.level === level) return false
+  }
+  return false
+}
+
+function pushHeading(blocks: BookBlock[], level: 3 | 4, runs: Run[]): void {
+  const heading: BookBlock = { type: 'heading', level, runs }
+  if (renderBlock(heading)) blocks.push(heading)
+}
+
 /**
  * A file belongs to the first chapter that starts after it begins, or with `text`, to the chapter already open when its
  * first text continues it. A file that starts no chapter before the next file begins belongs to the chapter its text
@@ -40,22 +61,13 @@ function splitChapters(
     chapter.anchors = [...(chapter.anchors ?? []), ...waiting]
     waiting = []
   }
-  /** Whether the file at `starts[n]` begins with text that continues the chapter before it, not a chapter heading. */
-  const continues = (n: number) => {
-    const end = starts[n + 1]?.at ?? items.length
-    for (let i = starts[n]?.at ?? end; i < end; i++) {
-      const item = items[i]
-      if (item?.kind === 'block' || (item?.kind === 'heading' && item.level > level)) return true
-      if (item?.kind === 'heading' && item.level === level) return false
-    }
-    return false
-  }
   const arrive = (upTo: number) => {
     if ((starts[next]?.at ?? Infinity) > upTo) return
     settle()
     for (let start = starts[next]; start && start.at <= upTo; start = starts[++next]) {
       const open = chapters.at(-1)
-      if (anchor === 'text' && open && continues(next)) open.anchors = [...(open.anchors ?? []), start.key]
+      if (anchor === 'text' && open && fileContinuesChapter(items, starts, next, level))
+        open.anchors = [...(open.anchors ?? []), start.key]
       else waiting.push(start.key)
     }
   }
@@ -70,8 +82,7 @@ function splitChapters(
       chapters.push({ title: item.title, blocks: [] })
       settle()
     } else if (item.level > level && current) {
-      const heading: BookBlock = { type: 'heading', level: item.level === level + 1 ? 3 : 4, runs: item.runs }
-      if (renderBlock(heading)) current.blocks.push(heading)
+      pushHeading(current.blocks, item.level === level + 1 ? 3 : 4, item.runs)
     }
   }
   arrive(Infinity)
@@ -103,10 +114,7 @@ export function singleChapter(
   const blocks: BookBlock[] = []
   for (const item of items) {
     if (item.kind === 'block') blocks.push(item.block)
-    else {
-      const heading: BookBlock = { type: 'heading', level: item.level === top ? 3 : 4, runs: item.runs }
-      if (renderBlock(heading)) blocks.push(heading)
-    }
+    else pushHeading(blocks, item.level === top ? 3 : 4, item.runs)
   }
   if (!blocks.length) return []
   return starts.length ? [{ title, blocks, anchors: starts.map((s) => s.key) }] : [{ title, blocks }]

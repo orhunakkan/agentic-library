@@ -165,8 +165,8 @@ export function partialChapterBook(
       id: `ch_${i + 1}`,
       slug: chapter.slug,
       title: chapter.title,
-      pages: Array.from({ length: chapter.pageCount }, (_, n) =>
-        chapter.slug === page.chapterSlug && n === page.index && page.html !== null ? page.html : '',
+      pages: Array.from({ length: chapter.pageCount }, (_, pageIndex) =>
+        chapter.slug === page.chapterSlug && pageIndex === page.index && page.html !== null ? page.html : '',
       ),
     })),
   }

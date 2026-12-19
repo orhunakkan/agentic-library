@@ -39,10 +39,6 @@ export type JournalErrorAnswer =
   /** Past the entries a book or a reader may have. */
   | { error: 'quota'; scope: 'book' | 'user'; max: number }
 
-export type JournalEntryAnswer = { entry: JournalEntryView }
-
-export type JournalChangeAnswer = JournalEntryAnswer | { deleted: true }
-
 const VIEW_STRINGS = ['id', 'book', 'day', 'text', 'createdAt', 'updatedAt'] as const
 
 /** Whether a parsed answer is an entry as the server sends it. */

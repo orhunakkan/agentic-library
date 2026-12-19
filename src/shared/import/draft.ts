@@ -110,6 +110,27 @@ const AUDIO_ENTRY = /\.(mp3|m4a|m4b|mp4|aac|opus|ogg|oga|flac|wav)$/i
 
 const megabytes = (bytes: number) => (bytes / MB).toLocaleString('en-GB')
 
+function epubTooLargeError(maxSourceBytes: number, narration: number): ImportError {
+  if (narration) {
+    return new ImportError(`This EPUB is larger than ${megabytes(maxSourceBytes)} MB, not counting its narration.`, {
+      code: 'epub-too-large',
+      megabytes: maxSourceBytes / MB,
+    })
+  }
+  return new ImportError(`The file is larger than ${megabytes(maxSourceBytes)} MB.`, {
+    code: 'too-large',
+    megabytes: maxSourceBytes / MB,
+  })
+}
+
+async function storedAudioBytes(file: File): Promise<number> {
+  let total = 0
+  for (const entry of (await openZipBlob(file)).values()) {
+    if (AUDIO_ENTRY.test(entry.name) && entry.blob()) total += entry.size
+  }
+  return total
+}
+
 /**
  * Reads an EPUB from its file by slices, as `openBook` reads one from its bytes, with its narration if it has one. The
  * file is held to `maxSourceBytes` without its narration's stored audio, which stays on disk until it is uploaded:
@@ -120,23 +141,11 @@ export async function openEpub(
   { maxSourceBytes = MAX_SOURCE_BYTES }: { maxSourceBytes?: number } = {},
 ): Promise<{ draft: DraftBook; overlay: EpubOverlay | null }> {
   try {
-    let audio = 0
-    for (const entry of (await openZipBlob(file)).values())
-      if (AUDIO_ENTRY.test(entry.name) && entry.blob()) audio += entry.size
-    const tooLarge = (narration: number) =>
-      narration
-        ? new ImportError(`This EPUB is larger than ${megabytes(maxSourceBytes)} MB, not counting its narration.`, {
-            code: 'epub-too-large',
-            megabytes: maxSourceBytes / MB,
-          })
-        : new ImportError(`The file is larger than ${megabytes(maxSourceBytes)} MB.`, {
-            code: 'too-large',
-            megabytes: maxSourceBytes / MB,
-          })
-    if (file.size - audio > maxSourceBytes) throw tooLarge(audio)
+    const audio = await storedAudioBytes(file)
+    if (file.size - audio > maxSourceBytes) throw epubTooLargeError(maxSourceBytes, audio)
     const { overlay, ...book } = await readEpub(file, { fileName: file.name })
-    const narration = overlay?.audio.reduce((n, a) => n + (a.entry.blob() ? a.bytes : 0), 0) ?? 0
-    if (file.size - narration > maxSourceBytes) throw tooLarge(narration)
+    const narration = overlay?.audio.reduce((total, track) => total + (track.entry.blob() ? track.bytes : 0), 0) ?? 0
+    if (file.size - narration > maxSourceBytes) throw epubTooLargeError(maxSourceBytes, narration)
     return { draft: finishDraft(book), overlay }
   } catch (error) {
     if (error instanceof ImportError) throw error

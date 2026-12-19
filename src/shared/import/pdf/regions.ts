@@ -173,6 +173,26 @@ function findDrawings(page: PdfPage, lines: readonly PdfLine[], kinds: ReadonlyM
   return found
 }
 
+function expandFigureBox(
+  box: Box,
+  lines: readonly PdfLine[],
+  used: ReadonlySet<PdfLine>,
+  kinds: ReadonlyMap<string, StyleKind>,
+  body: BodyStyle,
+): Box {
+  const labels = lines.filter(
+    (line) =>
+      !used.has(line) &&
+      !inside(lineBox(line), box) &&
+      near(lineBox(line), box, CLUSTER_GAP) &&
+      line.style !== body.style &&
+      (kinds.get(line.style) ?? 'body') === 'body' &&
+      line.width <= box.width &&
+      !CAPTION.test(line.text.trim()),
+  )
+  return labels.length ? union([box, ...labels.map(lineBox)]) : box
+}
+
 export function pageRegions(
   page: PdfPage,
   lines: readonly PdfLine[],
@@ -182,21 +202,9 @@ export function pageRegions(
   const found = findDrawings(page, lines, kinds)
   const used = new Set<PdfLine>()
   for (const drawing of found) {
-    if (drawing.kind === 'figure') {
-      const labels = lines.filter(
-        (line) =>
-          !used.has(line) &&
-          !inside(lineBox(line), drawing.box) &&
-          near(lineBox(line), drawing.box, CLUSTER_GAP) &&
-          line.style !== body.style &&
-          (kinds.get(line.style) ?? 'body') === 'body' &&
-          line.width <= drawing.box.width &&
-          !CAPTION.test(line.text.trim()),
-      )
-      if (labels.length) drawing.box = union([drawing.box, ...labels.map(lineBox)])
-    }
-    drawing.lines = lines.filter((l) => !used.has(l) && inside(lineBox(l), drawing.box))
-    for (const l of drawing.lines) used.add(l)
+    if (drawing.kind === 'figure') drawing.box = expandFigureBox(drawing.box, lines, used, kinds, body)
+    drawing.lines = lines.filter((line) => !used.has(line) && inside(lineBox(line), drawing.box))
+    for (const line of drawing.lines) used.add(line)
   }
   const gap = lineGap(lines, body)
   const free = lines.filter((l) => !used.has(l))

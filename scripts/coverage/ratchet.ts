@@ -134,43 +134,48 @@ const SIDES = [
   },
 ]
 
+type Side = (typeof SIDES)[number]
+
+function ratchetSide(side: Side, newestSource: number): void {
+  let summary: string
+  let perFile: unknown
+  try {
+    const stale = [side.summary, side.perFile].find((file) => statSync(file).mtimeMs < newestSource)
+    if (stale) {
+      console.log(`${side.label}: ${stale} is older than src/; run \`${side.run}\` and try again.`)
+      return
+    }
+    summary = readFileSync(side.summary, 'utf8')
+    perFile = JSON.parse(readFileSync(side.perFile, 'utf8'))
+  } catch {
+    console.log(`${side.label}: no ${side.summary} or ${side.perFile}; run \`${side.run}\` first.`)
+    return
+  }
+  const totals = parseSummary(summary)
+  if (!totals) {
+    console.log(`${side.label}: ${side.summary} has no coverage summary in it; run \`${side.run}\` again.`)
+    return
+  }
+  const overall = ratchet(readFileSync(side.config, 'utf8'), totals)
+  const files = ratchetFiles(overall.config, parseFileSummary(perFile, process.cwd()))
+  for (const file of files.missing)
+    console.log(`${side.label}: ${file} has a threshold but no row in ${side.perFile}; left as it is.`)
+  if (overall.raised.length === 0 && files.raised.length === 0) {
+    console.log(`${side.label}: every threshold already matches the coverage, rounded down.`)
+    return
+  }
+  writeFileSync(side.config, files.config)
+  if (overall.raised.length > 0) {
+    const list = overall.raised.map((raise) => `${raise.metric} ${raise.from} → ${raise.to}`).join(', ')
+    console.log(`${side.label}: raised in ${side.config}: ${list}.`)
+  }
+  for (const raise of files.raised)
+    console.log(`${side.label}: raised ${raise.file} ${raise.metric} ${raise.from} → ${raise.to}`)
+}
+
 function main(): void {
   const newestSource = newestUnder('src')
-  for (const side of SIDES) {
-    let summary: string
-    let perFile: unknown
-    try {
-      const stale = [side.summary, side.perFile].find((file) => statSync(file).mtimeMs < newestSource)
-      if (stale) {
-        console.log(`${side.label}: ${stale} is older than src/; run \`${side.run}\` and try again.`)
-        continue
-      }
-      summary = readFileSync(side.summary, 'utf8')
-      perFile = JSON.parse(readFileSync(side.perFile, 'utf8'))
-    } catch {
-      console.log(`${side.label}: no ${side.summary} or ${side.perFile}; run \`${side.run}\` first.`)
-      continue
-    }
-    const totals = parseSummary(summary)
-    if (!totals) {
-      console.log(`${side.label}: ${side.summary} has no coverage summary in it; run \`${side.run}\` again.`)
-      continue
-    }
-    const overall = ratchet(readFileSync(side.config, 'utf8'), totals)
-    const files = ratchetFiles(overall.config, parseFileSummary(perFile, process.cwd()))
-    for (const file of files.missing)
-      console.log(`${side.label}: ${file} has a threshold but no row in ${side.perFile}; left as it is.`)
-    if (overall.raised.length === 0 && files.raised.length === 0) {
-      console.log(`${side.label}: every threshold already matches the coverage, rounded down.`)
-      continue
-    }
-    writeFileSync(side.config, files.config)
-    if (overall.raised.length > 0) {
-      const list = overall.raised.map((r) => `${r.metric} ${r.from} → ${r.to}`).join(', ')
-      console.log(`${side.label}: raised in ${side.config}: ${list}.`)
-    }
-    for (const r of files.raised) console.log(`${side.label}: raised ${r.file} ${r.metric} ${r.from} → ${r.to}`)
-  }
+  for (const side of SIDES) ratchetSide(side, newestSource)
 }
 
 if (import.meta.main) main()

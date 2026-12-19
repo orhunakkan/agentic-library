@@ -51,5 +51,7 @@ export const inkShade = (ink: Ink, page: PageColor): string =>
   ink.tool === 'pen' ? PEN_SHADES[ink.color][page] : HIGHLIGHTER_SHADES[ink.color][page]
 
 /** The page colour a choice comes to: Auto is dark when the site theme is. */
-export const resolvePageColor = (choice: PageColorChoice, siteIsDark: boolean): PageColor =>
-  choice === 'auto' ? (siteIsDark ? 'dark' : 'light') : choice
+export function resolvePageColor(choice: PageColorChoice, siteIsDark: boolean): PageColor {
+  if (choice !== 'auto') return choice
+  return siteIsDark ? 'dark' : 'light'
+}

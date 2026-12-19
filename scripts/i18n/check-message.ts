@@ -147,23 +147,26 @@ function tagProblems(source: Branch[], translation: Branch[]): string[] {
   return problems
 }
 
-function pluralProblems(source: Plural[], translation: Plural[], locale: string): string[] {
+function checkPlural(plural: Plural, source: Plural[], locale: string): string[] {
+  const { needed, allowed } = categoriesOf(locale, plural.ordinal)
+  const exact = new Set(source.filter((ours) => ours.name === plural.name).flatMap((ours) => ours.forms))
   const problems: string[] = []
-  for (const plural of translation) {
-    const { needed, allowed } = categoriesOf(locale, plural.ordinal)
-    const exact = new Set(source.filter((ours) => ours.name === plural.name).flatMap((ours) => ours.forms))
-    for (const form of needed)
-      if (!plural.forms.includes(form))
-        problems.push(`The plural {${plural.name}} lacks the “${form}” form, which ${locale} uses.`)
-    for (const form of plural.forms) {
-      if (isExact(form)) {
-        if (!exact.has(form))
-          problems.push(`The plural {${plural.name}} has an exact form “=${form}” that the English doesn’t.`)
-      } else if (!allowed.has(form))
-        problems.push(`The plural {${plural.name}} has a “${form}” form, which ${locale} doesn’t use.`)
-    }
+  for (const form of needed) {
+    if (!plural.forms.includes(form))
+      problems.push(`The plural {${plural.name}} lacks the “${form}” form, which ${locale} uses.`)
+  }
+  for (const form of plural.forms) {
+    const exactForm = isExact(form)
+    if (exactForm && !exact.has(form))
+      problems.push(`The plural {${plural.name}} has an exact form “=${form}” that the English doesn’t.`)
+    else if (!exactForm && !allowed.has(form))
+      problems.push(`The plural {${plural.name}} has a “${form}” form, which ${locale} doesn’t use.`)
   }
   return problems
+}
+
+function pluralProblems(source: Plural[], translation: Plural[], locale: string): string[] {
+  return translation.flatMap((plural) => checkPlural(plural, source, locale))
 }
 
 function selectProblems(source: Select[], translation: Select[]): string[] {

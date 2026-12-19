@@ -32,7 +32,7 @@ const UNESCAPED_DOLLAR = /(?<!\\)\$/
  * Code spans and code blocks are left alone. TeX that `toMathml` can't read is kept as code.
  */
 export function mathsExtension(toMathml: ToMathml): MarkedExtension {
-  const formula = (tex: string, display: boolean, block: boolean) => {
+  const formula = (tex: string, { display, block }: { display: boolean; block: boolean }) => {
     const mathml = toMathml(tex, display)
     if (mathml !== null) return mathml
     const code = `<code>${escapeHtml(tex)}</code>`
@@ -49,7 +49,7 @@ export function mathsExtension(toMathml: ToMathml): MarkedExtension {
           if (!match) return undefined
           return { type: 'mathsBlock', raw: match[0], tex: (match[1] ?? '').trim(), display: true }
         },
-        renderer: (token) => formula((token as MathsToken).tex, true, true),
+        renderer: (token) => formula((token as MathsToken).tex, { display: true, block: true }),
       },
       {
         name: 'mathsInline',
@@ -62,11 +62,13 @@ export function mathsExtension(toMathml: ToMathml): MarkedExtension {
           if (!inline) return undefined
           return { type: 'mathsInline', raw: inline[0], tex: inline[1] ?? '', display: false }
         },
-        renderer: (token) => formula((token as MathsToken).tex, (token as MathsToken).display, false),
+        renderer: (token) =>
+          formula((token as MathsToken).tex, { display: (token as MathsToken).display, block: false }),
       },
       {
         name: 'code',
-        renderer: (token) => (token.lang === 'math' ? formula(String(token.text ?? '').trim(), true, true) : false),
+        renderer: (token) =>
+          token.lang === 'math' ? formula(String(token.text ?? '').trim(), { display: true, block: true }) : false,
       },
     ],
   }

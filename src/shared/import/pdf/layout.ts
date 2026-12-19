@@ -180,30 +180,36 @@ function dropLeading(runs: readonly TextRun[], count: number): TextRun[] {
   return out
 }
 
+function blankLinesBetween(previous: PdfLine | undefined, line: PdfLine, leading: number): number {
+  if (!previous || !leading || line.page !== previous.page) return 0
+  return Math.max(0, Math.min(Math.round((line.y - previous.y) / leading) - 1, 3))
+}
+
+function codeLineText(line: PdfLine, left: number, charWidth: number): string {
+  let text = ''
+  for (const run of line.runs) {
+    const column = Math.max(0, Math.round((run.x - left) / charWidth))
+    if (column > text.length) text += ' '.repeat(column - text.length)
+    else if (text && !/\s$/.test(text) && !/^\s/.test(run.text)) text += ' '
+    text += run.text
+  }
+  return text.trimEnd()
+}
+
 function codeText(entries: readonly Entry[]): string {
-  const runs = entries.flatMap((e) => e.line.runs).filter((r) => r.text.trim().length > 1)
-  const charWidth = median(runs.map((r) => r.width / r.text.length)) ?? 5
-  const left = entries.reduce((least, e) => Math.min(least, e.line.x), Number.POSITIVE_INFINITY)
-  const gaps = entries.slice(1).flatMap((e, i) => {
+  const runs = entries.flatMap((entry) => entry.line.runs).filter((run) => run.text.trim().length > 1)
+  const charWidth = median(runs.map((run) => run.width / run.text.length)) ?? 5
+  const left = entries.reduce((least, entry) => Math.min(least, entry.line.x), Number.POSITIVE_INFINITY)
+  const gaps = entries.slice(1).flatMap((entry, i) => {
     const before = (entries[i] as Entry).line
-    return e.line.page === before.page && e.line.y > before.y ? [e.line.y - before.y] : []
+    return entry.line.page === before.page && entry.line.y > before.y ? [entry.line.y - before.y] : []
   })
   const leading = median(gaps) ?? 0
   const lines: string[] = []
   let previous: PdfLine | undefined
   for (const { line } of entries) {
-    if (previous && leading && line.page === previous.page) {
-      const blanks = Math.round((line.y - previous.y) / leading) - 1
-      for (let i = 0; i < Math.min(blanks, 3); i++) lines.push('')
-    }
-    let text = ''
-    for (const run of line.runs) {
-      const column = Math.max(0, Math.round((run.x - left) / charWidth))
-      if (column > text.length) text += ' '.repeat(column - text.length)
-      else if (text && !/\s$/.test(text) && !/^\s/.test(run.text)) text += ' '
-      text += run.text
-    }
-    lines.push(text.trimEnd())
+    for (let i = blankLinesBetween(previous, line, leading); i > 0; i--) lines.push('')
+    lines.push(codeLineText(line, left, charWidth))
     previous = line
   }
   return lines.join('\n')
@@ -337,134 +343,158 @@ function appendToListItem(openList: OpenList, line: PdfLine): void {
   last.runs = tidy(joined)
 }
 
+interface WalkState {
+  elements: Element[]
+  notes: Element[]
+  paragraph: { entries: Entry[]; runs: TextRun[] } | null
+  code: Entry[]
+  lists: OpenList[]
+  heading: { entry: Entry; text: string[] } | null
+  note: { entry: Entry; runs: TextRun[] } | null
+  waiting: Element[]
+}
+
+function flushParagraph(state: WalkState): void {
+  if (state.paragraph) {
+    const runs = tidy(state.paragraph.runs)
+    const first = state.paragraph.entries[0] as Entry
+    if (runsText(runs)) state.elements.push({ type: 'block', block: { type: 'paragraph', runs }, ...entryAt(first) })
+    state.paragraph = null
+  }
+  state.elements.push(...state.waiting)
+  state.waiting = []
+}
+
+function flushCode(state: WalkState): void {
+  const first = state.code[0]
+  if (first) {
+    const text = codeText(state.code)
+    if (text.trim()) state.elements.push({ type: 'block', block: { type: 'code', text }, ...entryAt(first) })
+  }
+  state.code = []
+}
+
+function flushHeading(state: WalkState): void {
+  if (!state.heading) return
+  const text = state.heading.text.join(' ').replace(/\s+/g, ' ').trim()
+  const { entry } = state.heading
+  state.heading = null
+  if (!text) return
+  if (entry.kind === 'chapter') {
+    state.elements.push({ type: 'title', text, ...entryAt(entry) })
+    return
+  }
+  state.elements.push({
+    type: 'block',
+    block: { type: 'heading', level: entry.kind === 'h3' ? 3 : 4, runs: [{ text }] },
+    ...entryAt(entry),
+  })
+}
+
+function flushNote(state: WalkState): void {
+  if (!state.note) return
+  state.notes.push({ type: 'note', runs: tidy(state.note.runs), ...entryAt(state.note.entry) })
+  state.note = null
+}
+
+function flushAll(state: WalkState): void {
+  flushHeading(state)
+  flushParagraph(state)
+  flushCode(state)
+  state.lists = []
+}
+
+function walkRegion(state: WalkState, region: Region, index: number): void {
+  const element = regionElement(region, index)
+  flushHeading(state)
+  flushCode(state)
+  state.lists = []
+  if (state.paragraph) state.waiting.push(element)
+  else state.elements.push(element)
+}
+
+function walkEntry(
+  state: WalkState,
+  items: readonly Item[],
+  index: number,
+  entry: Entry,
+  notesOf: ReadonlySet<PdfLine>,
+): void {
+  const { line, kind } = entry
+  if (kind === 'drop') return
+
+  if (notesOf.has(line)) {
+    const marker = NOTE_MARKER.exec(line.text)
+    if (marker) {
+      flushNote(state)
+      state.note = { entry, runs: noteRuns(line, marker) }
+    } else if (state.note) joinRuns(state.note.runs, lineRuns(line))
+    return
+  }
+  flushNote(state)
+
+  if (isHeading(kind)) {
+    if (state.heading && continuesHeading(state.heading, entry)) {
+      state.heading.text.push(line.text)
+      return
+    }
+    flushAll(state)
+    state.heading = { entry, text: [line.text] }
+    return
+  }
+  flushHeading(state)
+
+  if (kind === 'code') {
+    flushParagraph(state)
+    state.lists = []
+    state.code.push(entry)
+    return
+  }
+  flushCode(state)
+
+  const start = itemStart(line)
+  if (start && opensListItem(items, state.lists, start, index, line.page)) {
+    flushParagraph(state)
+    addListItem(state.lists, entry, start, state.elements)
+    return
+  }
+  const openList = state.lists.at(-1)
+  if (openList && Math.abs(line.x - openList.textX) <= HANGING_SLACK) {
+    appendToListItem(openList, line)
+    return
+  }
+  state.lists = []
+
+  if (state.paragraph && continuesParagraph(state.paragraph.entries.at(-1) as Entry, entry)) {
+    joinRuns(state.paragraph.runs, lineRuns(line))
+    state.paragraph.entries.push(entry)
+    return
+  }
+  flushParagraph(state)
+  state.paragraph = { entries: [entry], runs: lineRuns(line) }
+}
+
 function walk(items: readonly Item[], notesOf: ReadonlySet<PdfLine>): Walk {
-  const elements: Element[] = []
-  const notes: Element[] = []
-  let paragraph: { entries: Entry[]; runs: TextRun[] } | null = null
-  let code: Entry[] = []
-  let lists: OpenList[] = []
-  let heading: { entry: Entry; text: string[] } | null = null
-  let note: { entry: Entry; runs: TextRun[] } | null = null
-  let waiting: Element[] = []
-
-  const flushParagraph = () => {
-    if (paragraph) {
-      const runs = tidy(paragraph.runs)
-      const first = paragraph.entries[0] as Entry
-      if (runsText(runs)) elements.push({ type: 'block', block: { type: 'paragraph', runs }, ...entryAt(first) })
-      paragraph = null
-    }
-    elements.push(...waiting)
-    waiting = []
+  const state: WalkState = {
+    elements: [],
+    notes: [],
+    paragraph: null,
+    code: [],
+    lists: [],
+    heading: null,
+    note: null,
+    waiting: [],
   }
-  const flushCode = () => {
-    const first = code[0]
-    if (first) {
-      const text = codeText(code)
-      if (text.trim()) elements.push({ type: 'block', block: { type: 'code', text }, ...entryAt(first) })
-    }
-    code = []
-  }
-  const flushLists = () => {
-    lists = []
-  }
-  const flushHeading = () => {
-    if (!heading) return
-    const text = heading.text.join(' ').replace(/\s+/g, ' ').trim()
-    const { entry } = heading
-    heading = null
-    if (!text) return
-    if (entry.kind === 'chapter') elements.push({ type: 'title', text, ...entryAt(entry) })
-    else
-      elements.push({
-        type: 'block',
-        block: { type: 'heading', level: entry.kind === 'h3' ? 3 : 4, runs: [{ text }] },
-        ...entryAt(entry),
-      })
-  }
-  const flushNote = () => {
-    if (note) {
-      notes.push({ type: 'note', runs: tidy(note.runs), ...entryAt(note.entry) })
-      note = null
-    }
-  }
-  const flushAll = () => {
-    flushHeading()
-    flushParagraph()
-    flushCode()
-    flushLists()
-  }
-
   for (let index = 0; index < items.length; index++) {
     const item = items[index] as Item
-    if ('region' in item) {
-      const element = regionElement(item.region, item.index)
-      flushHeading()
-      flushCode()
-      flushLists()
-      if (paragraph) waiting.push(element)
-      else elements.push(element)
-      continue
-    }
-    const { entry } = item
-    const { line, kind } = entry
-    if (kind === 'drop') continue
-
-    if (notesOf.has(line)) {
-      const marker = NOTE_MARKER.exec(line.text)
-      if (marker) {
-        flushNote()
-        note = { entry, runs: noteRuns(line, marker) }
-      } else if (note) joinRuns(note.runs, lineRuns(line))
-      continue
-    }
-    flushNote()
-
-    if (isHeading(kind)) {
-      if (heading && continuesHeading(heading, entry)) {
-        heading.text.push(line.text)
-        continue
-      }
-      flushAll()
-      heading = { entry, text: [line.text] }
-      continue
-    }
-    flushHeading()
-
-    if (kind === 'code') {
-      flushParagraph()
-      flushLists()
-      code.push(entry)
-      continue
-    }
-    flushCode()
-
-    const start = itemStart(line)
-    if (start && opensListItem(items, lists, start, index, line.page)) {
-      flushParagraph()
-      addListItem(lists, entry, start, elements)
-      continue
-    }
-    const openList = lists.at(-1)
-    if (openList && Math.abs(line.x - openList.textX) <= HANGING_SLACK) {
-      appendToListItem(openList, line)
-      continue
-    }
-    flushLists()
-
-    if (paragraph && continuesParagraph(paragraph.entries.at(-1) as Entry, entry)) {
-      joinRuns(paragraph.runs, lineRuns(line))
-      paragraph.entries.push(entry)
-      continue
-    }
-    flushParagraph()
-    paragraph = { entries: [entry], runs: lineRuns(line) }
+    if ('region' in item) walkRegion(state, item.region, item.index)
+    else walkEntry(state, items, index, item.entry, notesOf)
   }
-  flushNote()
-  flushHeading()
-  flushParagraph()
-  flushCode()
-  return { elements, notes }
+  flushNote(state)
+  flushHeading(state)
+  flushParagraph(state)
+  flushCode(state)
+  return { elements: state.elements, notes: state.notes }
 }
 
 function continuesParagraph(previous: Entry, next: Entry): boolean {
@@ -476,8 +506,7 @@ function continuesParagraph(previous: Entry, next: Entry): boolean {
   const short = previousLine.x + previousLine.width - previous.frame.left < SHORT_LINE * previous.frame.width
   if (short && ENDS_SENTENCE.test(previousLine.text)) return false
   const sameFrame = previousLine.page === nextLine.page && previous.frame === frame && nextLine.y > previousLine.y
-  if (sameFrame && nextLine.y - previousLine.y > PARAGRAPH_GAP * frame.gap) return false
-  return true
+  return !sameFrame || nextLine.y - previousLine.y <= PARAGRAPH_GAP * frame.gap
 }
 
 const normal = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')

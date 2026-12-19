@@ -5,7 +5,7 @@ import { HIGHLIGHTER_OPACITY, inkShade, type PageColor, pageShades } from './pal
 import { DOT_SIZE, type Ruling, type RulingLine, ruling, templateOf } from './templates.ts'
 
 /** A number for a drawing, to one decimal place: a tenth of a page unit is 0.01 mm. */
-const num = (value: number): string => String(Math.round(value * 10) / 10)
+const roundUnit = (value: number): string => String(Math.round(value * 10) / 10)
 
 const linePath = ({ x1, y1, x2, y2 }: RulingLine): string => `M${x1} ${y1}${x1 === x2 ? `V${y2}` : `H${x2}`}`
 
@@ -25,9 +25,10 @@ function rulingPaths({ lines, dots }: Ruling, color: string): string[] {
 /** A stroke's outline as path data, smoothed as the canvas draws it and closed. */
 function strokePath(stroke: Stroke): string {
   const { start, curves } = outlineCurves(strokeOutline(stroke))
-  let d = `M${num(start[0])} ${num(start[1])}`
-  for (const [controlX, controlY, x, y] of curves) d += `Q${num(controlX)} ${num(controlY)} ${num(x)} ${num(y)}`
-  return `${d}Z`
+  let path = `M${roundUnit(start[0])} ${roundUnit(start[1])}`
+  for (const [controlX, controlY, x, y] of curves)
+    path += `Q${roundUnit(controlX)} ${roundUnit(controlY)} ${roundUnit(x)} ${roundUnit(y)}`
+  return `${path}Z`
 }
 
 /**

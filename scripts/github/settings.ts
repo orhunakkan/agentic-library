@@ -70,8 +70,9 @@ const shown = (candidate: unknown) => {
 
 /** The list a list expectation reads: the body itself, or one of its fields. */
 function listOf(body: unknown, list: string | undefined): unknown[] | null {
-  const candidate = list ? (isObject(body) ? body[list] : undefined) : body
-  return Array.isArray(candidate) ? candidate : null
+  if (!list) return Array.isArray(body) ? body : null
+  if (!isObject(body)) return null
+  return Array.isArray(body[list]) ? body[list] : null
 }
 
 /** The fields of a ruleset that the import format sets. Anything else GitHub adds (ids, dates, links) is ignored. */
