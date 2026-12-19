@@ -9,6 +9,20 @@ function encode(canvas: Canvas, quality: number): Promise<Blob | null> {
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality))
 }
 
+async function encodeWithinLimit(canvas: Canvas, width: number, height: number): Promise<DrawnCover> {
+  for (const quality of COVER_QUALITIES) {
+    const blob = await encode(canvas, quality)
+    if (!blob) return { problem: 'unreadable' }
+    if (blob.type !== 'image/jpeg') {
+      return blob.type === 'image/png' && blob.size <= MAX_COVER_BYTES
+        ? { blob, width, height }
+        : { problem: 'unreadable' }
+    }
+    if (blob.size <= MAX_COVER_BYTES) return { blob, width, height }
+  }
+  return { problem: 'unreadable' }
+}
+
 export async function drawCover(source: Blob): Promise<DrawnCover> {
   let bitmap: ImageBitmap
   try {
@@ -27,16 +41,7 @@ export async function drawCover(source: Blob): Promise<DrawnCover> {
     context.imageSmoothingEnabled = true
     context.imageSmoothingQuality = 'high'
     context.drawImage(bitmap, 0, 0, width, height)
-    for (const quality of COVER_QUALITIES) {
-      const blob = await encode(canvas, quality)
-      if (!blob) return { problem: 'unreadable' }
-      if (blob.type !== 'image/jpeg')
-        return blob.type === 'image/png' && blob.size <= MAX_COVER_BYTES
-          ? { blob, width, height }
-          : { problem: 'unreadable' }
-      if (blob.size <= MAX_COVER_BYTES) return { blob, width, height }
-    }
-    return { problem: 'unreadable' }
+    return await encodeWithinLimit(canvas, width, height)
   } finally {
     bitmap.close()
   }

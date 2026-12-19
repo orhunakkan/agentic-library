@@ -156,6 +156,18 @@ function useBeforeUnloadGuard(active: boolean) {
   }, [active])
 }
 
+interface FileReaderOptions {
+  setStage: Dispatch<SetStateAction<Stage>>
+  backToPicker: (error?: MessageDescriptor) => void
+  picks: ReturnType<typeof latestPick>
+  source: RefObject<File | undefined>
+  audiobooks: boolean
+  audioBytesUsed: number
+  bookCount: number
+  limits: InstanceLimits
+  locale: string
+}
+
 /** Handles reading a single book file, PDF rereading, and asynchronous duplicate lookup. */
 function useFileReader({
   setStage,
@@ -167,17 +179,7 @@ function useFileReader({
   bookCount,
   limits,
   locale,
-}: {
-  setStage: Dispatch<SetStateAction<Stage>>
-  backToPicker: (error?: MessageDescriptor) => void
-  picks: ReturnType<typeof latestPick>
-  source: RefObject<File | undefined>
-  audiobooks: boolean
-  audioBytesUsed: number
-  bookCount: number
-  limits: InstanceLimits
-  locale: string
-}) {
+}: FileReaderOptions) {
   /** Why a file couldn't be read, in the page's language. */
   const readProblem = (error: unknown, otherwise: MessageDescriptor) =>
     error instanceof ImportError ? importFileText(error.problem, locale) : otherwise
@@ -273,15 +275,8 @@ function useFileReader({
         await readEpubFile(file, pick)
         return
       }
-      if (kind === 'mobi') {
-        const draft = await readKindleFile(file)
-        if (picks.isCurrent(pick)) startReview(pick, { draft, fileName: file.name })
-        return
-      }
-      const bytes = new Uint8Array(await file.arrayBuffer())
-      const draft = await openBook(file.name, bytes)
-      const koreader = epubSource(fileSource(file.name, bytes), draft)
-      if (picks.isCurrent(pick)) startReview(pick, { draft, fileName: file.name, koreader })
+      const book = await readStandardBook(file, kind)
+      if (picks.isCurrent(pick)) startReview(pick, { ...book, fileName: file.name })
     } catch (error) {
       if (!picks.isCurrent(pick)) return
       if (isAbort(error)) return backToPicker()
@@ -324,22 +319,17 @@ function useFileReader({
   return { duplicate, read, reread }
 }
 
-/** Runs and cancels multi-file import queues. */
-function useQueueRunner({
-  setStage,
-  imageBytesUsed,
-  titleLookup,
-  limits,
-  locale,
-  onQueueDone,
-}: {
+interface QueueRunnerOptions {
   setStage: Dispatch<SetStateAction<Stage>>
   imageBytesUsed: number
   titleLookup: boolean
   limits: InstanceLimits
   locale: string
   onQueueDone?: () => void
-}) {
+}
+
+/** Runs and cancels multi-file import queues. */
+function useQueueRunner({ setStage, imageBytesUsed, titleLookup, limits, locale, onQueueDone }: QueueRunnerOptions) {
   const queueRun = useRef<AbortController | null>(null)
   const [stopping, setStopping] = useState(false)
   useEffect(() => () => queueRun.current?.abort(), [])
@@ -378,16 +368,7 @@ function useQueueRunner({
   return { stopping, runFiles, stopQueue }
 }
 
-/** Saves a reviewed book and, when kept, imports its paired narration as an audiobook. */
-function useBookSaver({
-  setStage,
-  source,
-  audioBytesUsed,
-  titleLookup,
-  limits,
-  locale,
-  onImported,
-}: {
+interface BookSaverOptions {
   setStage: Dispatch<SetStateAction<Stage>>
   source: RefObject<File | undefined>
   audioBytesUsed: number
@@ -395,7 +376,10 @@ function useBookSaver({
   limits: InstanceLimits
   locale: string
   onImported: (id: string, coverRefusal?: CoverRefusal, source?: File, filled?: FilledField[]) => Promise<void>
-}) {
+}
+
+/** Saves a reviewed book and, when kept, imports its paired narration as an audiobook. */
+function useBookSaver({ setStage, source, audioBytesUsed, titleLookup, limits, locale, onImported }: BookSaverOptions) {
   const narrationRun = useRef<AbortController | null>(null)
   useEffect(() => () => narrationRun.current?.abort(), [])
 
@@ -471,19 +455,7 @@ function useBookSaver({
   return { save }
 }
 
-export function BookImporter({
-  imageBytesUsed,
-  audiobooks = false,
-  audioBytesUsed = 0,
-  titleLookup = false,
-  bookCount = 0,
-  limits,
-  offered,
-  initialProblem,
-  onImported,
-  onQueueDone,
-  onBusy,
-}: {
+interface BookImporterProps {
   imageBytesUsed: number
   bookCount?: number
   /**
@@ -507,7 +479,21 @@ export function BookImporter({
   onQueueDone?: () => void
   /** Told whether the importer is saving, uploading or running a queue, when an offered file has to wait. */
   onBusy?: (busy: boolean) => void
-}) {
+}
+
+export function BookImporter({
+  imageBytesUsed,
+  audiobooks = false,
+  audioBytesUsed = 0,
+  titleLookup = false,
+  bookCount = 0,
+  limits,
+  offered,
+  initialProblem,
+  onImported,
+  onQueueDone,
+  onBusy,
+}: BookImporterProps) {
   const { i18n } = useLingui()
   const size = (bytes: number) => byteSize(i18n, bytes)
   const [stage, setStage] = useState<Stage>({ kind: 'pick' })
@@ -634,6 +620,47 @@ export function BookImporter({
         />
       </Suspense>
     )
+  return (
+    <ReviewStage
+      stage={stage}
+      imageBytesUsed={imageBytesUsed}
+      userPictureBytes={limits.userPictureBytes}
+      duplicate={duplicate}
+      setStage={setStage}
+      onReread={(pdf, overrides) => void reread(pdf, overrides)}
+      onSave={(session, cover, plan, pictures) => void save(session, cover, plan, pictures)}
+      onCancel={() => {
+        picks.invalidate()
+        backToPicker()
+      }}
+    />
+  )
+}
+
+function ReviewStage({
+  stage,
+  imageBytesUsed,
+  userPictureBytes,
+  duplicate,
+  setStage,
+  onReread,
+  onSave,
+  onCancel,
+}: {
+  stage: Extract<Stage, { kind: 'review' | 'saving' }>
+  imageBytesUsed: number
+  userPictureBytes: number
+  duplicate: Duplicate | null
+  setStage: Dispatch<SetStateAction<Stage>>
+  onReread: (pdf: PdfReview, overrides: PdfOverrides) => void
+  onSave: (
+    session: ReviewSession,
+    cover: ReviewCover | null,
+    plan: PicturePlan,
+    pictures: ReadonlyMap<number, ReviewPicture>,
+  ) => void
+  onCancel: () => void
+}) {
   const { pdf } = stage
   return (
     <Review
@@ -641,8 +668,8 @@ export function BookImporter({
       draft={stage.draft}
       error={stage.kind === 'review' ? stage.error : undefined}
       saving={stage.kind === 'saving' ? stage.progress : null}
-      imageBytesLeft={Math.max(0, limits.userPictureBytes - imageBytesUsed)}
-      userPictureBytes={limits.userPictureBytes}
+      imageBytesLeft={Math.max(0, userPictureBytes - imageBytesUsed)}
+      userPictureBytes={userPictureBytes}
       duplicate={duplicate}
       chaptersLocked={pdf?.rereading ?? false}
       narration={stage.narration}
@@ -662,7 +689,7 @@ export function BookImporter({
             edited={pdf.edited}
             rereading={pdf.rereading}
             disabled={stage.kind === 'saving'}
-            onReread={(overrides) => void reread(pdf, overrides)}
+            onReread={(overrides) => onReread(pdf, overrides)}
           />
         )
       }
@@ -670,11 +697,8 @@ export function BookImporter({
         const nextPdf = pdf && { ...pdf, edited: pdf.edited || draft.chapters !== stage.draft.chapters }
         setStage({ kind: 'review', ...sessionOf(stage), draft, pdf: nextPdf })
       }}
-      onSave={(draft, cover, plan, pictures) => void save({ ...sessionOf(stage), draft }, cover, plan, pictures)}
-      onCancel={() => {
-        picks.invalidate()
-        backToPicker()
-      }}
+      onSave={(draft, cover, plan, pictures) => onSave({ ...sessionOf(stage), draft }, cover, plan, pictures)}
+      onCancel={onCancel}
     />
   )
 }
@@ -682,15 +706,22 @@ export function BookImporter({
 /** Reads a Kindle book with mobi-open.ts, downloaded when one is first picked. It has no fingerprints: KOReader can't sync it. */
 const readKindleFile = async (file: File) => (await import('./mobi-open')).openMobi(file)
 
+/** Reads a non-PDF book file (Kindle or any format handled by `openBook`) and its optional KOReader fingerprints. */
+async function readStandardBook(
+  file: File,
+  kind: ReturnType<typeof sourceKind>,
+): Promise<{ draft: DraftBook; koreader?: KoreaderSource | null }> {
+  if (kind === 'mobi') return { draft: await readKindleFile(file) }
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const draft = await openBook(file.name, bytes)
+  return { draft, koreader: epubSource(fileSource(file.name, bytes), draft) }
+}
+
 /** Reads a file for the queue as the review would first read it, keeping a PDF open until its book is saved. */
 async function readForQueue(file: File): Promise<QueueRead> {
   const kind = sourceKind(file.name)
-  if (kind === 'mobi') return { draft: await readKindleFile(file) }
+  if (kind !== 'pdf') return readStandardBook(file, kind)
   const bytes = new Uint8Array(await file.arrayBuffer())
-  if (kind !== 'pdf') {
-    const draft = await openBook(file.name, bytes)
-    return { draft, koreader: epubSource(fileSource(file.name, bytes), draft) }
-  }
   const source = fileSource(file.name, bytes)
   const { openPdf } = await import('./pdf-open')
   const book = await openPdf(file.name, bytes)
@@ -974,35 +1005,7 @@ function Review({
         </Notice>
       )}
 
-      <fieldset className="grid gap-4 sm:grid-cols-2" disabled={busy}>
-        <legend className="sr-only">
-          <Trans>Book details</Trans>
-        </legend>
-        <TextField
-          className="sm:col-span-2"
-          label={t`Title`}
-          name="title"
-          data-testid="import-title"
-          required
-          maxLength={300}
-          value={draft.title}
-          onChange={(e) => onChange({ ...draft, title: e.target.value })}
-        />
-        <TextField
-          label={t`Author`}
-          name="author"
-          data-testid="import-author"
-          required
-          maxLength={200}
-          value={draft.author}
-          onChange={(e) => onChange({ ...draft, author: e.target.value })}
-        />
-        <LanguageField
-          data-testid="import-language"
-          value={draft.language}
-          onChange={(language) => onChange({ ...draft, language })}
-        />
-      </fieldset>
+      <PrimaryBookFields draft={draft} busy={busy} onChange={onChange} />
 
       <CoverAndDetails
         draft={draft}
@@ -1046,31 +1049,99 @@ function Review({
 
       {duplicate && <DuplicateNotice id={duplicateId} duplicate={duplicate} />}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Button
-          disabled={busy || reading || draft.chapters.length === 0}
-          aria-describedby={duplicate ? duplicateId : undefined}
-          data-testid="import-save"
-        >
-          {busy && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
-          {duplicate ? <Trans>Import anyway</Trans> : <Trans>Save to my shelf</Trans>}
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={busy}
-          onClick={onCancel}
-          data-testid="import-choose-another"
-        >
-          <Trans>Choose another file</Trans>
-        </Button>
-        {saving && (
-          <p role="status" className="text-[14px] text-muted" data-testid="import-saving">
-            {t(savingText(saving))}
-          </p>
-        )}
-      </div>
+      <ReviewActions
+        busy={busy}
+        reading={reading}
+        emptyChapters={draft.chapters.length === 0}
+        duplicate={duplicate !== null}
+        duplicateId={duplicateId}
+        saving={saving}
+        onCancel={onCancel}
+      />
     </form>
+  )
+}
+
+function PrimaryBookFields({
+  draft,
+  busy,
+  onChange,
+}: {
+  draft: DraftBook
+  busy: boolean
+  onChange: (draft: DraftBook) => void
+}) {
+  const { t } = useLingui()
+  return (
+    <fieldset className="grid gap-4 sm:grid-cols-2" disabled={busy}>
+      <legend className="sr-only">
+        <Trans>Book details</Trans>
+      </legend>
+      <TextField
+        className="sm:col-span-2"
+        label={t`Title`}
+        name="title"
+        data-testid="import-title"
+        required
+        maxLength={300}
+        value={draft.title}
+        onChange={(e) => onChange({ ...draft, title: e.target.value })}
+      />
+      <TextField
+        label={t`Author`}
+        name="author"
+        data-testid="import-author"
+        required
+        maxLength={200}
+        value={draft.author}
+        onChange={(e) => onChange({ ...draft, author: e.target.value })}
+      />
+      <LanguageField
+        data-testid="import-language"
+        value={draft.language}
+        onChange={(language) => onChange({ ...draft, language })}
+      />
+    </fieldset>
+  )
+}
+
+function ReviewActions({
+  busy,
+  reading,
+  emptyChapters,
+  duplicate,
+  duplicateId,
+  saving,
+  onCancel,
+}: {
+  busy: boolean
+  reading: boolean
+  emptyChapters: boolean
+  duplicate: boolean
+  duplicateId: string
+  saving: SaveProgress | null
+  onCancel: () => void
+}) {
+  const { t } = useLingui()
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <Button
+        disabled={busy || reading || emptyChapters}
+        aria-describedby={duplicate ? duplicateId : undefined}
+        data-testid="import-save"
+      >
+        {busy && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
+        {duplicate ? <Trans>Import anyway</Trans> : <Trans>Save to my shelf</Trans>}
+      </Button>
+      <Button type="button" variant="secondary" disabled={busy} onClick={onCancel} data-testid="import-choose-another">
+        <Trans>Choose another file</Trans>
+      </Button>
+      {saving && (
+        <p role="status" className="text-[14px] text-muted" data-testid="import-saving">
+          {t(savingText(saving))}
+        </p>
+      )}
+    </div>
   )
 }
 
@@ -1376,11 +1447,6 @@ export function CoverAndDetails<T extends ReviewBook>({
 
   const typed = countText((details.description ?? '').length, i18n.locale)
   const most = countText(DESCRIPTION_MAX, i18n.locale)
-  /** The number as typed, so "1." can be on its way to "1.5"; the draft holds what it parses to, or null. */
-  const [seriesNumber, setSeriesNumber] = useState(
-    details.seriesNumber === null ? '' : seriesNumberText(details.seriesNumber),
-  )
-  const badSeriesNumber = seriesNumber.trim() !== '' && parseSeriesNumber(seriesNumber) === null
   return (
     <fieldset disabled={busy} className="space-y-5">
       <legend className="text-[16px] font-semibold text-ink">
@@ -1423,64 +1489,98 @@ export function CoverAndDetails<T extends ReviewBook>({
           </Trans>
         </p>
       </div>
-      <div className="grid gap-4 sm:grid-cols-[1fr_1fr_120px]">
-        <div>
-          <label htmlFor="review-isbn" className="block text-[14px] font-medium text-ink">
-            <Trans>ISBN</Trans>
-          </label>
-          <input
-            id="review-isbn"
-            inputMode="numeric"
-            maxLength={40}
-            value={details.isbn ?? ''}
-            onChange={(e) => setDetails({ isbn: e.target.value })}
-            aria-invalid={badIsbn || undefined}
-            aria-describedby={badIsbn ? 'review-isbn-error' : undefined}
-            className={cn(reviewField, 'h-12')}
-            data-testid="import-isbn"
-          />
-          {badIsbn && (
-            <p
-              id="review-isbn-error"
-              className="mt-1 text-[13px] text-red-700 dark:text-red-300"
-              data-testid="import-isbn-error"
-            >
-              {t(BAD_ISBN)}
-            </p>
-          )}
-        </div>
-        <label className="block text-[14px] font-medium text-ink">
-          <Trans>Publisher</Trans>
-          <input
-            maxLength={PUBLISHER_MAX}
-            value={details.publisher ?? ''}
-            onChange={(e) => setDetails({ publisher: e.target.value })}
-            className={cn(reviewField, 'h-12')}
-            data-testid="import-publisher"
-          />
+      <PublicationFields details={details} badIsbn={badIsbn} onChange={setDetails} />
+      <SeriesFields series={details.series} initialNumber={details.seriesNumber} onChange={setDetails} />
+    </fieldset>
+  )
+}
+
+function PublicationFields({
+  details,
+  badIsbn,
+  onChange,
+}: {
+  details: DraftBook['details']
+  badIsbn: boolean
+  onChange: (next: Partial<DraftBook['details']>) => void
+}) {
+  const { t } = useLingui()
+  return (
+    <div className="grid gap-4 sm:grid-cols-[1fr_1fr_120px]">
+      <div>
+        <label htmlFor="review-isbn" className="block text-[14px] font-medium text-ink">
+          <Trans>ISBN</Trans>
         </label>
-        <label className="block text-[14px] font-medium text-ink">
-          <Trans>Year</Trans>
-          <input
-            inputMode="numeric"
-            maxLength={4}
-            value={details.publishedYear ?? ''}
-            onChange={(e) => {
-              const digits = e.target.value.replace(/\D/g, '').slice(0, 4)
-              setDetails({ publishedYear: digits ? Number(digits) : null })
-            }}
-            className={cn(reviewField, 'h-12')}
-            data-testid="import-year"
-          />
-        </label>
+        <input
+          id="review-isbn"
+          inputMode="numeric"
+          maxLength={40}
+          value={details.isbn ?? ''}
+          onChange={(e) => onChange({ isbn: e.target.value })}
+          aria-invalid={badIsbn || undefined}
+          aria-describedby={badIsbn ? 'review-isbn-error' : undefined}
+          className={cn(reviewField, 'h-12')}
+          data-testid="import-isbn"
+        />
+        {badIsbn && (
+          <p
+            id="review-isbn-error"
+            className="mt-1 text-[13px] text-red-700 dark:text-red-300"
+            data-testid="import-isbn-error"
+          >
+            {t(BAD_ISBN)}
+          </p>
+        )}
       </div>
+      <label className="block text-[14px] font-medium text-ink">
+        <Trans>Publisher</Trans>
+        <input
+          maxLength={PUBLISHER_MAX}
+          value={details.publisher ?? ''}
+          onChange={(e) => onChange({ publisher: e.target.value })}
+          className={cn(reviewField, 'h-12')}
+          data-testid="import-publisher"
+        />
+      </label>
+      <label className="block text-[14px] font-medium text-ink">
+        <Trans>Year</Trans>
+        <input
+          inputMode="numeric"
+          maxLength={4}
+          value={details.publishedYear ?? ''}
+          onChange={(e) => {
+            const digits = e.target.value.replace(/\D/g, '').slice(0, 4)
+            onChange({ publishedYear: digits ? Number(digits) : null })
+          }}
+          className={cn(reviewField, 'h-12')}
+          data-testid="import-year"
+        />
+      </label>
+    </div>
+  )
+}
+
+function SeriesFields({
+  series,
+  initialNumber,
+  onChange,
+}: {
+  series: string | null
+  initialNumber: number | null
+  onChange: (next: Partial<DraftBook['details']>) => void
+}) {
+  /** The number as typed, so "1." can be on its way to "1.5"; the draft holds what it parses to, or null. */
+  const [seriesNumber, setSeriesNumber] = useState(initialNumber === null ? '' : seriesNumberText(initialNumber))
+  const badSeriesNumber = seriesNumber.trim() !== '' && parseSeriesNumber(seriesNumber) === null
+  return (
+    <>
       <div className="grid gap-4 sm:grid-cols-[1fr_100px]">
         <label className="block text-[14px] font-medium text-ink">
           <Trans>Series</Trans>
           <input
             maxLength={SERIES_MAX}
-            value={details.series ?? ''}
-            onChange={(e) => setDetails({ series: e.target.value })}
+            value={series ?? ''}
+            onChange={(e) => onChange({ series: e.target.value })}
             className={cn(reviewField, 'h-12')}
             data-testid="import-series"
           />
@@ -1497,7 +1597,7 @@ export function CoverAndDetails<T extends ReviewBook>({
             value={seriesNumber}
             onChange={(e) => {
               setSeriesNumber(e.target.value)
-              setDetails({ seriesNumber: parseSeriesNumber(e.target.value) })
+              onChange({ seriesNumber: parseSeriesNumber(e.target.value) })
             }}
             aria-invalid={badSeriesNumber || undefined}
             aria-describedby={badSeriesNumber ? 'review-series-number-error' : undefined}
@@ -1515,7 +1615,7 @@ export function CoverAndDetails<T extends ReviewBook>({
           <Trans>Write a number, such as 2 or 1.5.</Trans>
         </p>
       )}
-    </fieldset>
+    </>
   )
 }
 

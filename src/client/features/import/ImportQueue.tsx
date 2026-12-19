@@ -2,7 +2,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { CircleAlert, CircleCheck, Clock, LibraryBig, LoaderCircle } from 'lucide-react'
-import { type ReactNode, useEffect, useId, useRef } from 'react'
+import { type ReactNode, type RefObject, useEffect, useId, useRef } from 'react'
 import { Button } from '~/client/features/account/ui'
 import { privateBookHref } from '~/shared/content/book-slug'
 import { formatCount } from '~/shared/i18n/intl-format'
@@ -63,7 +63,7 @@ export function ImportQueue({
   onRetry: () => void
   onDone: () => void
 }) {
-  const { t, i18n } = useLingui()
+  const { i18n } = useLingui()
   const headingId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
   const actions = useRef<HTMLDivElement>(null)
@@ -108,62 +108,100 @@ export function ImportQueue({
         className="divide-y divide-line rounded-xl border border-line"
         data-testid="import-queue"
       >
-        {items.map(({ key, fileName, state }) => (
-          <li
-            key={key}
-            className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-3 sm:px-4"
-            data-testid="import-queue-row"
-            data-key={key}
-          >
-            <span className="min-w-0 flex-[1_1_200px] text-[14.5px] font-medium break-words text-ink">{fileName}</span>
-            <span
-              className={
-                state.kind === 'refused'
-                  ? 'flex items-center gap-1.5 text-[13.5px] text-red-700 dark:text-red-300'
-                  : 'flex items-center gap-1.5 text-[13.5px] text-muted'
-              }
-              data-testid="import-queue-status"
-            >
-              {statusOf(state).icon}
-              {t(statusOf(state).text)}
-            </span>
-            {state.kind === 'imported' && <OpenLink id={state.id} title={state.title} />}
-            {state.kind === 'duplicate' && <OpenLink id={state.id} title={state.title} had />}
-          </li>
+        {items.map((item) => (
+          <QueueRow key={item.key} item={item} />
         ))}
       </ol>
-      <div ref={actions} className="flex flex-wrap items-center gap-3">
-        {running ? (
+      <QueueActions
+        actionsRef={actions}
+        running={running}
+        stopping={stopping}
+        held={held}
+        onStop={onStop}
+        onRetry={onRetry}
+        onDone={onDone}
+      />
+    </section>
+  )
+}
+
+function QueueRow({ item: { key, fileName, state } }: { item: QueueItem }) {
+  const { t } = useLingui()
+  const status = statusOf(state)
+  return (
+    <li
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-3 sm:px-4"
+      data-testid="import-queue-row"
+      data-key={key}
+    >
+      <span className="min-w-0 flex-[1_1_200px] text-[14.5px] font-medium break-words text-ink">{fileName}</span>
+      <span
+        className={
+          state.kind === 'refused'
+            ? 'flex items-center gap-1.5 text-[13.5px] text-red-700 dark:text-red-300'
+            : 'flex items-center gap-1.5 text-[13.5px] text-muted'
+        }
+        data-testid="import-queue-status"
+      >
+        {status.icon}
+        {t(status.text)}
+      </span>
+      {state.kind === 'imported' && <OpenLink id={state.id} title={state.title} />}
+      {state.kind === 'duplicate' && <OpenLink id={state.id} title={state.title} had />}
+    </li>
+  )
+}
+
+function QueueActions({
+  actionsRef,
+  running,
+  stopping,
+  held,
+  onStop,
+  onRetry,
+  onDone,
+}: {
+  actionsRef: RefObject<HTMLDivElement | null>
+  running: boolean
+  stopping: boolean
+  held: boolean
+  onStop: () => void
+  onRetry: () => void
+  onDone: () => void
+}) {
+  const { t } = useLingui()
+  return (
+    <div ref={actionsRef} className="flex flex-wrap items-center gap-3">
+      {running ? (
+        <Button
+          type="button"
+          variant="secondary"
+          aria-disabled={stopping || undefined}
+          onClick={() => {
+            if (!stopping) onStop()
+          }}
+          data-testid="import-queue-stop"
+        >
+          {stopping ? t`Stopping after this book…` : t`Stop after this book`}
+        </Button>
+      ) : (
+        <>
+          {held && (
+            <Button type="button" onClick={onRetry} data-testid="import-queue-retry">
+              <Trans>Try the rest again</Trans>
+            </Button>
+          )}
           <Button
             type="button"
-            variant="secondary"
-            aria-disabled={stopping || undefined}
-            onClick={() => {
-              if (!stopping) onStop()
-            }}
-            data-testid="import-queue-stop"
+            variant={held ? 'secondary' : 'primary'}
+            onClick={onDone}
+            data-testid="import-queue-done"
           >
-            {stopping ? t`Stopping after this book…` : t`Stop after this book`}
+            <Trans>Import more books</Trans>
           </Button>
-        ) : (
-          <>
-            {held && (
-              <Button type="button" onClick={onRetry} data-testid="import-queue-retry">
-                <Trans>Try the rest again</Trans>
-              </Button>
-            )}
-            <Button
-              type="button"
-              variant={held ? 'secondary' : 'primary'}
-              onClick={onDone}
-              data-testid="import-queue-done"
-            >
-              <Trans>Import more books</Trans>
-            </Button>
-          </>
-        )}
-      </div>
-    </section>
+        </>
+      )}
+    </div>
   )
 }
 

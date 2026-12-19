@@ -15,6 +15,12 @@ const button =
 /** The id the match's own site knows it by; the two sites' ids never look alike. */
 const idOf = (match: LookupMatch) => (match.source === 'open-library' ? match.work : match.volume)
 
+/** The request fields identifying a chosen lookup match for its source site. */
+const matchPayload = (match: LookupMatch) =>
+  match.source === 'open-library'
+    ? { source: match.source, work: match.work, coverId: match.coverId }
+    : { source: match.source, volume: match.volume }
+
 export interface LookupBook {
   id: string
   title: string
@@ -69,11 +75,7 @@ export function LookupPanel({
     if (applying) return
     setApplying(idOf(match))
     setStatus('')
-    const chosen =
-      match.source === 'open-library'
-        ? { source: match.source, work: match.work, coverId: match.coverId }
-        : { source: match.source, volume: match.volume }
-    const applied = await applyMatch(book.id, { ...chosen, useCover, useDescription })
+    const applied = await applyMatch(book.id, { ...matchPayload(match), useCover, useDescription })
     setApplying(null)
     if (!applied.ok) {
       setStatus(t(LOOKUP_PROBLEMS[applied.problem]))
@@ -133,47 +135,84 @@ export function LookupPanel({
           {status}
         </p>
         {matches && matches.length > 0 && (
-          <>
-            <fieldset className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
-              <legend className="sr-only">
-                <Trans>What to use from a match</Trans>
-              </legend>
-              <label className="inline-flex min-h-11 items-center gap-2 text-[14.5px] text-ink">
-                <input
-                  type="checkbox"
-                  checked={useCover}
-                  onChange={(event) => setUseCover(event.target.checked)}
-                  className="size-5 accent-accent"
-                  data-testid="book-lookup-use-cover"
-                />
-                <Trans>Use its cover</Trans>
-              </label>
-              <label className="inline-flex min-h-11 items-center gap-2 text-[14.5px] text-ink">
-                <input
-                  type="checkbox"
-                  checked={useDescription}
-                  onChange={(event) => setUseDescription(event.target.checked)}
-                  className="size-5 accent-accent"
-                  data-testid="book-lookup-use-description"
-                />
-                <Trans>Use its description</Trans>
-              </label>
-            </fieldset>
-            <ul className="mt-3 divide-y divide-line rounded-xl border border-line">
-              {matches.map((match) => (
-                <MatchRow
-                  key={idOf(match)}
-                  match={match}
-                  applyingId={applying}
-                  onApply={(chosen) => void use(chosen)}
-                />
-              ))}
-            </ul>
-          </>
+          <LookupMatches
+            matches={matches}
+            useCover={useCover}
+            useDescription={useDescription}
+            applyingId={applying}
+            onUseCoverChange={setUseCover}
+            onUseDescriptionChange={setUseDescription}
+            onApply={(chosen) => void use(chosen)}
+          />
         )}
       </div>
     </section>
   )
+}
+
+function LookupMatches({
+  matches,
+  useCover,
+  useDescription,
+  applyingId,
+  onUseCoverChange,
+  onUseDescriptionChange,
+  onApply,
+}: {
+  matches: readonly LookupMatch[]
+  useCover: boolean
+  useDescription: boolean
+  applyingId: string | null
+  onUseCoverChange: (checked: boolean) => void
+  onUseDescriptionChange: (checked: boolean) => void
+  onApply: (match: LookupMatch) => void
+}) {
+  return (
+    <>
+      <fieldset className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+        <legend className="sr-only">
+          <Trans>What to use from a match</Trans>
+        </legend>
+        <label className="inline-flex min-h-11 items-center gap-2 text-[14.5px] text-ink">
+          <input
+            type="checkbox"
+            checked={useCover}
+            onChange={(event) => onUseCoverChange(event.target.checked)}
+            className="size-5 accent-accent"
+            data-testid="book-lookup-use-cover"
+          />
+          <Trans>Use its cover</Trans>
+        </label>
+        <label className="inline-flex min-h-11 items-center gap-2 text-[14.5px] text-ink">
+          <input
+            type="checkbox"
+            checked={useDescription}
+            onChange={(event) => onUseDescriptionChange(event.target.checked)}
+            className="size-5 accent-accent"
+            data-testid="book-lookup-use-description"
+          />
+          <Trans>Use its description</Trans>
+        </label>
+      </fieldset>
+      <ul className="mt-3 divide-y divide-line rounded-xl border border-line">
+        {matches.map((match) => (
+          <MatchRow key={idOf(match)} match={match} applyingId={applyingId} onApply={onApply} />
+        ))}
+      </ul>
+    </>
+  )
+}
+
+interface LookupFormProps {
+  titleRef: RefObject<HTMLInputElement | null>
+  title: string
+  author: string
+  isbn: string
+  searching: boolean
+  onTitleChange: (value: string) => void
+  onAuthorChange: (value: string) => void
+  onIsbnChange: (value: string) => void
+  onSubmit: (event: FormEvent) => void
 }
 
 function LookupForm({
@@ -186,17 +225,7 @@ function LookupForm({
   onAuthorChange,
   onIsbnChange,
   onSubmit,
-}: {
-  titleRef: RefObject<HTMLInputElement | null>
-  title: string
-  author: string
-  isbn: string
-  searching: boolean
-  onTitleChange: (value: string) => void
-  onAuthorChange: (value: string) => void
-  onIsbnChange: (value: string) => void
-  onSubmit: (event: FormEvent) => void
-}) {
+}: LookupFormProps) {
   const { t } = useLingui()
   return (
     <form onSubmit={onSubmit} className="mt-4 grid gap-4 sm:grid-cols-[1fr_1fr_180px_auto] sm:items-end">

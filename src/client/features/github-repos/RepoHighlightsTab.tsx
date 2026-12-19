@@ -74,37 +74,37 @@ function Item({
               onCancel={() => setEditing(null)}
             />
           ) : (
-            item.note && (
-              <p
-                className="mt-1.5 text-[13.5px] leading-relaxed whitespace-pre-line text-muted [overflow-wrap:anywhere]"
-                data-testid="repo-highlight-note"
-              >
-                <span className="sr-only">{t`Note:`} </span>
-                {item.note}
-              </p>
-            )
-          )}
-          {!editingNote && (
-            <div className="mt-1 -ml-2.5 flex flex-wrap gap-1">
-              <button
-                type="button"
-                className={small}
-                onClick={() => setEditing({ key: item.key, focus: true })}
-                data-testid="repo-highlight-edit-note"
-              >
-                <NotebookPen className="size-3.5" aria-hidden />
-                {item.note ? t`Edit note` : t`Add note`}
-              </button>
-              <button
-                type="button"
-                className={small}
-                onClick={() => void highlights.list.remove(item.key)}
-                data-testid="repo-highlight-delete"
-              >
-                <Trash2 className="size-3.5" aria-hidden />
-                {t`Delete`}
-              </button>
-            </div>
+            <>
+              {item.note && (
+                <p
+                  className="mt-1.5 text-[13.5px] leading-relaxed whitespace-pre-line text-muted [overflow-wrap:anywhere]"
+                  data-testid="repo-highlight-note"
+                >
+                  <span className="sr-only">{t`Note:`} </span>
+                  {item.note}
+                </p>
+              )}
+              <div className="mt-1 -ml-2.5 flex flex-wrap gap-1">
+                <button
+                  type="button"
+                  className={small}
+                  onClick={() => setEditing({ key: item.key, focus: true })}
+                  data-testid="repo-highlight-edit-note"
+                >
+                  <NotebookPen className="size-3.5" aria-hidden />
+                  {item.note ? t`Edit note` : t`Add note`}
+                </button>
+                <button
+                  type="button"
+                  className={small}
+                  onClick={() => void highlights.list.remove(item.key)}
+                  data-testid="repo-highlight-delete"
+                >
+                  <Trash2 className="size-3.5" aria-hidden />
+                  {t`Delete`}
+                </button>
+              </div>
+            </>
           )}
         </div>
       </div>

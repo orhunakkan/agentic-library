@@ -244,6 +244,49 @@ function reasonOf(found: AudiobookProblem): NarrationReason {
   return found
 }
 
+/** Reads an EPUB's audio entries into an audiobook draft, rethrowing abort and mapping read errors to a reason. */
+async function readNarrationDraft(
+  files: File[],
+  input: Pick<NarrationInput, 'audioBytesUsed' | 'limits'>,
+  steps: Pick<NarrationSteps, 'read'>,
+  onProgress: (progress: NarrationProgress) => void,
+  signal: AbortSignal,
+): Promise<{ ok: true; draft: AudiobookDraft } | { ok: false; reason: NarrationReason }> {
+  onProgress({ step: 'reading', done: 0, total: files.length })
+  try {
+    const draft = await steps.read(files, {
+      audioBytesUsed: input.audioBytesUsed,
+      limits: input.limits,
+      keepOrder: true,
+      signal,
+      onProgress: (done, total) => onProgress({ step: 'reading', done, total }),
+    })
+    return { ok: true, draft }
+  } catch (error) {
+    if (isAbort(error)) throw error
+    const found = error instanceof AudiobookReadError ? error.problem : null
+    return { ok: false, reason: reasonOf(found ?? { code: 'unreadable', reason: READ_REASONS.unknown }) }
+  }
+}
+
+/** Sends all narration clips in size-bounded batches; returns the refusal reason on failure, or null on success. */
+async function sendAllClips(
+  id: string,
+  overlay: EpubOverlay,
+  files: readonly File[],
+  draftFiles: readonly File[],
+  steps: Pick<NarrationSteps, 'clips'>,
+): Promise<NarrationReason | null> {
+  const fileNumbers = files.map((file) => draftFiles.indexOf(file) + 1)
+  let from = 0
+  for (const batch of clipBatches(overlay.clips, fileNumbers)) {
+    const sent = await steps.clips(id, from, batch)
+    if (sent !== 'ok') return sent === 'quota' ? TOO_MANY_CLIPS : msg`Folio couldn’t save the timing of its sentences.`
+    from += batch.length
+  }
+  return null
+}
+
 /**
  * Imports a narrated EPUB's narration after its ebook was saved: reads the audio files from the EPUB in its order,
  * starts an audiobook with the book's details, the EPUB's narrator (or the audio's) and its cover, uploads and
@@ -260,21 +303,9 @@ export async function importNarration(
   const files = audioFiles(overlay)
   if (files.length !== overlay.audio.length || !files.length) return { ok: false, reason: COMPRESSED }
 
-  let draft: AudiobookDraft
-  onProgress({ step: 'reading', done: 0, total: files.length })
-  try {
-    draft = await steps.read(files, {
-      audioBytesUsed: input.audioBytesUsed,
-      limits: input.limits,
-      keepOrder: true,
-      signal,
-      onProgress: (done, total) => onProgress({ step: 'reading', done, total }),
-    })
-  } catch (error) {
-    if (isAbort(error)) throw error
-    const found = error instanceof AudiobookReadError ? error.problem : null
-    return { ok: false, reason: reasonOf(found ?? { code: 'unreadable', reason: READ_REASONS.unknown }) }
-  }
+  const read = await readNarrationDraft(files, input, steps, onProgress, signal)
+  if (!read.ok) return read
+  const { draft } = read
 
   const { description, isbn, publisher, publishedYear } = book.details
   const started = await steps.start({
@@ -308,14 +339,8 @@ export async function importNarration(
     if (!finished.ok) return failed(reasonOf(finished.problem))
 
     onProgress({ step: 'placing' })
-    const fileNumbers = files.map((file) => draft.files.indexOf(file) + 1)
-    let from = 0
-    for (const batch of clipBatches(overlay.clips, fileNumbers)) {
-      const sent = await steps.clips(id, from, batch)
-      if (sent !== 'ok')
-        return failed(sent === 'quota' ? TOO_MANY_CLIPS : msg`Folio couldn’t save the timing of its sentences.`)
-      from += batch.length
-    }
+    const clipFailure = await sendAllClips(id, overlay, files, draft.files, steps)
+    if (clipFailure) return failed(clipFailure)
     const matched = await steps.match(id, input.ebookId)
     if (!matched) return failed(msg`Folio couldn’t pair it with the book.`)
     return { ok: true, audiobookId: id, ...matched }

@@ -2,7 +2,7 @@ import type { I18n, MessageDescriptor } from '@lingui/core'
 import { useLingui } from '@lingui/react/macro'
 import { useLoaderData } from '@tanstack/react-router'
 import { ArrowDownToLine, CircleCheck } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { type RefObject, useEffect, useRef } from 'react'
 import { useToast } from '~/client/components/Toast'
 import { Notice } from '~/client/features/account/ui'
 import { type RepoDownloadProblem, useRepoDownload } from '~/client/features/offline/use-repo-download'
@@ -53,7 +53,7 @@ function Problem({ problem }: { problem: RepoDownloadProblem | null }) {
 export function RepoDownload({ repo }: { repo: RepoView }) {
   const nav = useLoaderData({ from: '__root__' })
   const { state, download, cancel, remove } = useRepoDownload(repo.id, nav)
-  const { t, i18n } = useLingui()
+  const { t } = useLingui()
   const toast = useToast()
   const focusNext = useRef<'cancel' | 'remove' | 'download' | null>(null)
   const downloadRef = useRef<HTMLButtonElement>(null)
@@ -122,11 +122,40 @@ export function RepoDownload({ repo }: { repo: RepoView }) {
     )
   }
 
+  return (
+    <DownloadedView
+      repo={repo}
+      state={state}
+      removeRef={removeRef}
+      onUpdate={() => void start(true)}
+      onRemove={async () => {
+        focusNext.current = 'download'
+        await remove()
+        toast(t(DOWNLOAD_REMOVED_TOAST))
+      }}
+    />
+  )
+}
+
+function DownloadedView({
+  repo,
+  state,
+  removeRef,
+  onUpdate,
+  onRemove,
+}: {
+  repo: RepoView
+  state: Extract<ReturnType<typeof useRepoDownload>['state'], { kind: 'downloaded' }>
+  removeRef: RefObject<HTMLButtonElement | null>
+  onUpdate: () => void
+  onRemove: () => Promise<void>
+}) {
+  const { t, i18n } = useLingui()
   const older = state.commit !== repo.commit
   return (
     <div className="flex basis-full flex-wrap items-center gap-x-4 gap-y-2">
       {older && (
-        <button type="button" onClick={() => void start(true)} className={SECONDARY} data-testid="repo-download-update">
+        <button type="button" onClick={onUpdate} className={SECONDARY} data-testid="repo-download-update">
           <ArrowDownToLine className="size-4" aria-hidden />
           {t(UPDATE_DOWNLOAD_TEXT)}
         </button>
@@ -141,11 +170,7 @@ export function RepoDownload({ repo }: { repo: RepoView }) {
       <button
         ref={removeRef}
         type="button"
-        onClick={async () => {
-          focusNext.current = 'download'
-          await remove()
-          toast(t(DOWNLOAD_REMOVED_TOAST))
-        }}
+        onClick={() => void onRemove()}
         className={TEXT_BUTTON}
         data-testid="repo-download-remove"
       >

@@ -2,7 +2,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Share2 } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { cn } from '~/client/lib/cn'
 import {
   browserNavigator,
@@ -227,87 +227,101 @@ export function SendBook({
       >
         {message ? t(message) : ''}
       </p>
-      <details
-        ref={steps}
-        id="send"
-        className="mt-4 max-w-[68ch] scroll-mt-[calc(var(--site-nav-h)+24px)] text-[14.5px] text-body"
-        data-testid="private-book-send"
-      >
-        <summary ref={summary} className="w-fit cursor-pointer py-2 font-semibold text-ink">
-          <Trans>Send to Kindle or Kobo</Trans>
-        </summary>
-        <h3 className="mt-4 font-semibold text-ink">
-          <Trans>Kindle</Trans>
-        </h3>
-        <ol className="mt-2 list-decimal space-y-1 pl-5">
-          <li>
-            <Trans>
-              <a href={href} className={link}>
-                Download the EPUB
-              </a>
-              .
-            </Trans>
-          </li>
-          <li>
-            <Trans>
-              <Outside href={SEND_TO_KINDLE_URL} testId="private-book-send-kindle">
-                Open Send to Kindle
-              </Outside>{' '}
-              and choose the file there.
-            </Trans>
-          </li>
-        </ol>
-        <p className="mt-2 text-muted">
+      <ReaderSteps stepsRef={steps} summaryRef={summary} href={href} article={article} />
+    </>
+  )
+}
+
+function ReaderSteps({
+  stepsRef,
+  summaryRef,
+  href,
+  article,
+}: {
+  stepsRef: RefObject<HTMLDetailsElement | null>
+  summaryRef: RefObject<HTMLElement | null>
+  href: string
+  article: boolean
+}) {
+  return (
+    <details
+      ref={stepsRef}
+      id="send"
+      className="mt-4 max-w-[68ch] scroll-mt-[calc(var(--site-nav-h)+24px)] text-[14.5px] text-body"
+      data-testid="private-book-send"
+    >
+      <summary ref={summaryRef} className="w-fit cursor-pointer py-2 font-semibold text-ink">
+        <Trans>Send to Kindle or Kobo</Trans>
+      </summary>
+      <h3 className="mt-4 font-semibold text-ink">
+        <Trans>Kindle</Trans>
+      </h3>
+      <ol className="mt-2 list-decimal space-y-1 pl-5">
+        <li>
           <Trans>
-            On a phone with the Kindle app, you can open the downloaded file and share it to Kindle instead.
-          </Trans>
-        </p>
-        <h3 className="mt-4 font-semibold text-ink">
-          <Trans>Kobo</Trans>
-        </h3>
-        <ol className="mt-2 list-decimal space-y-1 pl-5">
-          <li>
-            <Trans>
-              <a href={href} className={link}>
-                Download the EPUB
-              </a>
-              .
-            </Trans>
-          </li>
-          <li>
-            <Trans>
-              Put it in the Rakuten Kobo folder of the{' '}
-              <Outside href={KOBO_DROPBOX_URL} testId="private-book-send-kobo-dropbox">
-                Dropbox
-              </Outside>{' '}
-              (under Apps) or{' '}
-              <Outside href={KOBO_DRIVE_URL} testId="private-book-send-kobo-drive">
-                Google Drive
-              </Outside>{' '}
-              linked to the reader, then sync. Kobo’s page for each says which readers can.
-            </Trans>
-          </li>
-        </ol>
-        <p className="mt-2 text-muted">
-          <Trans>
-            <Outside href={KOBO_USB_URL} testId="private-book-send-kobo-usb">
-              Other Kobo readers take the file over USB
-            </Outside>
+            <a href={href} className={link}>
+              Download the EPUB
+            </a>
             .
           </Trans>
+        </li>
+        <li>
+          <Trans>
+            <Outside href={SEND_TO_KINDLE_URL} testId="private-book-send-kindle">
+              Open Send to Kindle
+            </Outside>{' '}
+            and choose the file there.
+          </Trans>
+        </li>
+      </ol>
+      <p className="mt-2 text-muted">
+        <Trans>On a phone with the Kindle app, you can open the downloaded file and share it to Kindle instead.</Trans>
+      </p>
+      <h3 className="mt-4 font-semibold text-ink">
+        <Trans>Kobo</Trans>
+      </h3>
+      <ol className="mt-2 list-decimal space-y-1 pl-5">
+        <li>
+          <Trans>
+            <a href={href} className={link}>
+              Download the EPUB
+            </a>
+            .
+          </Trans>
+        </li>
+        <li>
+          <Trans>
+            Put it in the Rakuten Kobo folder of the{' '}
+            <Outside href={KOBO_DROPBOX_URL} testId="private-book-send-kobo-dropbox">
+              Dropbox
+            </Outside>{' '}
+            (under Apps) or{' '}
+            <Outside href={KOBO_DRIVE_URL} testId="private-book-send-kobo-drive">
+              Google Drive
+            </Outside>{' '}
+            linked to the reader, then sync. Kobo’s page for each says which readers can.
+          </Trans>
+        </li>
+      </ol>
+      <p className="mt-2 text-muted">
+        <Trans>
+          <Outside href={KOBO_USB_URL} testId="private-book-send-kobo-usb">
+            Other Kobo readers take the file over USB
+          </Outside>
+          .
+        </Trans>
+      </p>
+      {!article && (
+        <p className="mt-4">
+          <Trans>
+            For several books, select them in the{' '}
+            <a href="/library" className={link}>
+              Library
+            </a>
+            , choose Download EPUBs and unzip the file.
+          </Trans>
         </p>
-        {!article && (
-          <p className="mt-4">
-            <Trans>
-              For several books, select them in the{' '}
-              <a href="/library" className={link}>
-                Library
-              </a>
-              , choose Download EPUBs and unzip the file.
-            </Trans>
-          </p>
-        )}
-      </details>
-    </>
+      )}
+    </details>
   )
 }

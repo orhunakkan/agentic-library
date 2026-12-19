@@ -63,36 +63,11 @@ export function PdfReading({ styles, report, overrides, edited, rereading, disab
           <Trans>Corrections</Trans>
         </legend>
         {report.hasOutline && (
-          <div
-            role="radiogroup"
-            aria-labelledby={`${id}-from`}
-            className="flex flex-wrap items-center gap-x-4 gap-y-2"
-            data-testid="pdf-chapters-from"
-          >
-            <span id={`${id}-from`} className="text-[14px] font-medium text-ink">
-              <Trans>Chapters from:</Trans>
-            </span>
-            {(
-              [
-                ['outline', t`The PDF’s bookmarks`],
-                ['headings', t`The headings`],
-              ] as const
-            ).map(([value, label]) => (
-              <label key={value} className="inline-flex min-h-11 items-center gap-2 text-[14px] text-ink">
-                <input
-                  type="radio"
-                  name={`${id}-chapters`}
-                  value={value}
-                  checked={chapterSource(report) === value}
-                  onChange={() => change({ ...overrides, chapters: value })}
-                  className="size-4 accent-accent"
-                  data-testid="pdf-chapters-source"
-                  data-key={value}
-                />
-                {label}
-              </label>
-            ))}
-          </div>
+          <ChaptersFromGroup
+            id={id}
+            selected={chapterSource(report)}
+            onSelect={(chapters) => change({ ...overrides, chapters })}
+          />
         )}
 
         <TextStylesTable id={id} styles={styles} overrides={overrides} onChange={change} />
@@ -116,6 +91,108 @@ export function PdfReading({ styles, report, overrides, edited, rereading, disab
   )
 }
 
+function ChaptersFromGroup({
+  id,
+  selected,
+  onSelect,
+}: {
+  id: string
+  selected: 'outline' | 'headings'
+  onSelect: (chapters: 'outline' | 'headings') => void
+}) {
+  const { t } = useLingui()
+  return (
+    <div
+      role="radiogroup"
+      aria-labelledby={`${id}-from`}
+      className="flex flex-wrap items-center gap-x-4 gap-y-2"
+      data-testid="pdf-chapters-from"
+    >
+      <span id={`${id}-from`} className="text-[14px] font-medium text-ink">
+        <Trans>Chapters from:</Trans>
+      </span>
+      {(
+        [
+          ['outline', t`The PDF’s bookmarks`],
+          ['headings', t`The headings`],
+        ] as const
+      ).map(([value, label]) => (
+        <label key={value} className="inline-flex min-h-11 items-center gap-2 text-[14px] text-ink">
+          <input
+            type="radio"
+            name={`${id}-chapters`}
+            value={value}
+            checked={selected === value}
+            onChange={() => onSelect(value)}
+            className="size-4 accent-accent"
+            data-testid="pdf-chapters-source"
+            data-key={value}
+          />
+          {label}
+        </label>
+      ))}
+    </div>
+  )
+}
+
+function StyleRow({
+  id,
+  style,
+  styles,
+  body,
+  kind,
+  onChangeKind,
+}: {
+  id: string
+  style: PdfStyle
+  styles: readonly PdfStyle[]
+  body: PdfStyle | undefined
+  kind: StyleKind
+  onChangeKind: (next: StyleKind) => void
+}) {
+  const { t, i18n } = useLingui()
+  const selectId = `${id}-${style.key}`
+  const font = t(fontText(style, i18n.locale))
+  return (
+    <tr className="block py-3 sm:table-row sm:py-0" data-testid="pdf-style" data-key={style.key}>
+      <td className="block max-w-full truncate sm:table-cell sm:max-w-[22ch] sm:py-2 sm:pr-3">
+        <span
+          className="text-ink"
+          style={{ fontFamily: 'var(--font-reader)', fontSize: `${sampleScale(style, body)}em` }}
+        >
+          {style.sample}
+        </span>
+      </td>
+      <td className="inline sm:table-cell sm:py-2 sm:pr-3 text-muted">{font}</td>
+      <td className="inline pl-2 sm:table-cell sm:py-2 sm:pr-3 sm:pl-0 text-muted tabular">
+        <span className="sm:hidden" aria-hidden>
+          ·{' '}
+        </span>
+        {shareText(style, styles, i18n.locale)}
+      </td>
+      <td className="mt-2 block sm:mt-0 sm:table-cell sm:py-2">
+        <label htmlFor={selectId} className="sr-only">
+          <Trans>Read {font} as</Trans>
+        </label>
+        <select
+          id={selectId}
+          value={kind}
+          onChange={(event) => onChangeKind(event.target.value as StyleKind)}
+          className="h-11 w-full rounded-xl border border-line bg-page px-3 text-[15px] text-ink outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15 sm:w-auto"
+          data-testid="pdf-style-kind"
+          data-key={style.key}
+        >
+          {KIND_LABELS.map(({ kind: optionKind, label }) => (
+            <option key={optionKind} value={optionKind}>
+              {t(label)}
+            </option>
+          ))}
+        </select>
+      </td>
+    </tr>
+  )
+}
+
 function TextStylesTable({
   id,
   styles,
@@ -127,7 +204,6 @@ function TextStylesTable({
   overrides: PdfOverrides
   onChange: (next: PdfOverrides) => void
 }) {
-  const { t, i18n } = useLingui()
   const shown = shownStyles(styles)
   const body = bodyOf(styles)
 
@@ -154,53 +230,17 @@ function TextStylesTable({
           </tr>
         </thead>
         <tbody className="block divide-y divide-line sm:table-row-group">
-          {shown.map((style) => {
-            const selectId = `${id}-${style.key}`
-            const font = t(fontText(style, i18n.locale))
-            return (
-              <tr
-                key={style.key}
-                className="block py-3 sm:table-row sm:py-0"
-                data-testid="pdf-style"
-                data-key={style.key}
-              >
-                <td className="block max-w-full truncate sm:table-cell sm:max-w-[22ch] sm:py-2 sm:pr-3">
-                  <span
-                    className="text-ink"
-                    style={{ fontFamily: 'var(--font-reader)', fontSize: `${sampleScale(style, body)}em` }}
-                  >
-                    {style.sample}
-                  </span>
-                </td>
-                <td className="inline sm:table-cell sm:py-2 sm:pr-3 text-muted">{font}</td>
-                <td className="inline pl-2 sm:table-cell sm:py-2 sm:pr-3 sm:pl-0 text-muted tabular">
-                  <span className="sm:hidden" aria-hidden>
-                    ·{' '}
-                  </span>
-                  {shareText(style, styles, i18n.locale)}
-                </td>
-                <td className="mt-2 block sm:mt-0 sm:table-cell sm:py-2">
-                  <label htmlFor={selectId} className="sr-only">
-                    <Trans>Read {font} as</Trans>
-                  </label>
-                  <select
-                    id={selectId}
-                    value={kindOf(style, overrides)}
-                    onChange={(event) => onChange(withKind(overrides, style, event.target.value as StyleKind))}
-                    className="h-11 w-full rounded-xl border border-line bg-page px-3 text-[15px] text-ink outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15 sm:w-auto"
-                    data-testid="pdf-style-kind"
-                    data-key={style.key}
-                  >
-                    {KIND_LABELS.map(({ kind, label }) => (
-                      <option key={kind} value={kind}>
-                        {t(label)}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-              </tr>
-            )
-          })}
+          {shown.map((style) => (
+            <StyleRow
+              key={style.key}
+              id={id}
+              style={style}
+              styles={styles}
+              body={body}
+              kind={kindOf(style, overrides)}
+              onChangeKind={(next) => onChange(withKind(overrides, style, next))}
+            />
+          ))}
         </tbody>
       </table>
     </div>

@@ -147,6 +147,55 @@ export async function pdfPageCount(bytes: Uint8Array): Promise<number> {
   }
 }
 
+async function cropRegion(
+  doc: PDFDocumentProxy,
+  region: Region,
+  page: { width: number; height: number } | undefined,
+): Promise<Uint8Array | null> {
+  if (!page) return null
+  const box = paddedBox(region.box, page)
+  try {
+    return await render(doc, region.page, box, cropScale(box), 'image/png')
+  } catch {
+    return null
+  }
+}
+
+async function buildPdfRead(
+  doc: PDFDocumentProxy,
+  fileName: string,
+  extracted: PdfSource,
+  cover: SourceCover | null,
+  crops: Map<string, Uint8Array | null>,
+  overrides: PdfOverrides,
+  step: OpenOptions,
+): Promise<PdfRead> {
+  const meta = pdfMetadata(extracted.info, extracted.pages, fileName)
+  const layout = layoutPdf(extracted.pages, extracted.outline, overrides, meta.title)
+  const pages = new Map(extracted.pages.map((p) => [p.number, p]))
+  const wanted = layout.regions.filter((r) => !crops.has(boxKey(r.page, r.box)))
+  for (const [done, region] of wanted.entries()) {
+    step.signal?.throwIfAborted()
+    step.onProgress?.({ stage: 'drawing', done, total: wanted.length })
+    crops.set(boxKey(region.page, region.box), await cropRegion(doc, region, pages.get(region.page)))
+  }
+  if (wanted.length) step.onProgress?.({ stage: 'drawing', done: wanted.length, total: wanted.length })
+  const pictures = layout.regions.map((r): SourcePicture => {
+    const cropped = crops.get(boxKey(r.page, r.box))
+    return cropped ? { key: r.key, bytes: cropped, type: 'image/png' } : { key: r.key, problem: 'unreadable' }
+  })
+  const draft = finishDraft({
+    title: meta.title,
+    author: meta.author,
+    language: meta.language,
+    details: { ...NO_DETAILS, isbn: meta.isbn },
+    cover,
+    chapters: layout.chapters,
+    pictures,
+  })
+  return { draft, styles: layout.styles, report: layout.report, overrides }
+}
+
 export async function openPdf(fileName: string, bytes: Uint8Array, options: OpenOptions = {}): Promise<PdfBook> {
   const { signal, onProgress } = options
   signal?.throwIfAborted()
@@ -165,56 +214,19 @@ export async function openPdf(fileName: string, bytes: Uint8Array, options: Open
   let source: PdfSource | null = null
   let cover: SourceCover | null = null
 
-  async function layOut(extracted: PdfSource, overrides: PdfOverrides, step: OpenOptions): Promise<PdfRead> {
-    const meta = pdfMetadata(extracted.info, extracted.pages, fileName)
-    const layout = layoutPdf(extracted.pages, extracted.outline, overrides, meta.title)
-    const pages = new Map(extracted.pages.map((p) => [p.number, p]))
-    const wanted = layout.regions.filter((r) => !crops.has(boxKey(r.page, r.box)))
-    for (const [done, region] of wanted.entries()) {
-      step.signal?.throwIfAborted()
-      step.onProgress?.({ stage: 'drawing', done, total: wanted.length })
-      crops.set(boxKey(region.page, region.box), await crop(region, pages.get(region.page)))
-    }
-    if (wanted.length) step.onProgress?.({ stage: 'drawing', done: wanted.length, total: wanted.length })
-    const pictures = layout.regions.map((r): SourcePicture => {
-      const cropped = crops.get(boxKey(r.page, r.box))
-      return cropped ? { key: r.key, bytes: cropped, type: 'image/png' } : { key: r.key, problem: 'unreadable' }
-    })
-    const draft = finishDraft({
-      title: meta.title,
-      author: meta.author,
-      language: meta.language,
-      details: { ...NO_DETAILS, isbn: meta.isbn },
-      cover,
-      chapters: layout.chapters,
-      pictures,
-    })
-    return { draft, styles: layout.styles, report: layout.report, overrides }
-  }
-
-  async function crop(region: Region, page: { width: number; height: number } | undefined): Promise<Uint8Array | null> {
-    if (!page) return null
-    const box = paddedBox(region.box, page)
-    try {
-      return await render(doc, region.page, box, cropScale(box), 'image/png')
-    } catch {
-      return null
-    }
-  }
-
   try {
     source = await extractPdf(doc, {
       signal,
       onProgress: (done, total) => onProgress?.({ stage: 'reading', done, total }),
     })
     cover = await coverOf(doc, source)
-    const first = await layOut(source, {}, { signal, onProgress })
+    const first = await buildPdfRead(doc, fileName, source, cover, crops, {}, { signal, onProgress })
     return {
       ...first,
       reread: async (overrides, step = {}) => {
         if (!source) throw new ImportError('This PDF has been closed. Choose the file again.', { code: 'pdf-closed' })
         try {
-          return await layOut(source, overrides, step)
+          return await buildPdfRead(doc, fileName, source, cover, crops, overrides, step)
         } catch (error) {
           throw readError(error, step.signal)
         }

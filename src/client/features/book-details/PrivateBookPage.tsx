@@ -108,15 +108,7 @@ function seriesMessage(name: string, seriesNumber: number | null, locale: string
 
 const link = 'font-semibold text-ink underline decoration-line underline-offset-4 transition hover:decoration-accent'
 
-export function BookHeader({
-  page,
-  eyebrow,
-  titleTestId,
-  narrator,
-  audiobook,
-  editable = true,
-  children,
-}: {
+interface BookHeaderProps {
   page: DetailsPage
   eyebrow: string
   titleTestId: string
@@ -125,10 +117,94 @@ export function BookHeader({
   /** False on a page opened offline from its copy, which can't save an edit, so it offers none. */
   editable?: boolean
   children: ReactNode
+}
+
+function BookDescription({
+  firstParagraph,
+  hasMore,
+  editable,
+}: {
+  firstParagraph: string | undefined
+  hasMore: boolean
+  editable: boolean
 }) {
+  if (firstParagraph)
+    return (
+      <>
+        <p className="mt-4 line-clamp-5 max-w-[56ch] text-[16.5px] leading-relaxed break-words text-body">
+          {firstParagraph}
+        </p>
+        {hasMore && (
+          <a href="#about" className={cn('mt-2 inline-block text-[15px]', link)} data-testid="private-book-read-more">
+            <Trans>Read more</Trans>
+          </a>
+        )}
+      </>
+    )
+  if (!editable) return null
+  return (
+    <p className="mt-4 text-[16px] text-subtle">
+      <Trans>
+        No description yet.{' '}
+        <a href="#details" className={link} data-testid="private-book-add-description">
+          Add one
+        </a>
+      </Trans>
+    </p>
+  )
+}
+
+function BookFacts({
+  facts,
+  audiobook,
+}: {
+  facts: readonly PrivateBookFact[]
+  audiobook?: { title: string; href: string } | null
+}) {
+  return (
+    <dl className="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-3 md:col-span-2 xl:col-span-1 xl:grid-cols-1">
+      {facts.map((fact) => (
+        <div
+          key={fact.label}
+          className="rounded-2xl bg-surface/70 p-5"
+          data-testid="private-book-fact"
+          data-key={fact.label}
+        >
+          <dt className="text-[13px] text-subtle">
+            <FactName fact={fact} />
+          </dt>
+          <dd className="mt-1 font-display text-[18px] font-semibold break-words text-ink">
+            <FactValue fact={fact} />
+          </dd>
+        </div>
+      ))}
+      {audiobook && (
+        <div className="rounded-2xl bg-surface/70 p-5" data-testid="private-book-audiobook">
+          <dt className="text-[13px] text-subtle">
+            <Trans>Audiobook</Trans>
+          </dt>
+          <dd className="mt-1 font-display text-[18px] font-semibold break-words text-ink">
+            <AppLink href={audiobook.href} data-testid="private-book-audiobook-link" className={link}>
+              {audiobook.title}
+            </AppLink>
+          </dd>
+        </div>
+      )}
+    </dl>
+  )
+}
+
+export function BookHeader({
+  page,
+  eyebrow,
+  titleTestId,
+  narrator,
+  audiobook,
+  editable = true,
+  children,
+}: BookHeaderProps) {
   const { t, i18n } = useLingui()
   const colors = HUE_CLASSES[PRIVATE_SHELF_HUE]
-  const first = page.aboutParagraphs[0]
   return (
     <section
       aria-labelledby="book-title"
@@ -173,64 +249,10 @@ export function BookHeader({
           </p>
         )}
         {page.article && <ArticleLine article={page.article} />}
-        {first ? (
-          <>
-            <p className="mt-4 line-clamp-5 max-w-[56ch] text-[16.5px] leading-relaxed break-words text-body">
-              {first}
-            </p>
-            {page.hasMore && (
-              <a
-                href="#about"
-                className={cn('mt-2 inline-block text-[15px]', link)}
-                data-testid="private-book-read-more"
-              >
-                <Trans>Read more</Trans>
-              </a>
-            )}
-          </>
-        ) : (
-          editable && (
-            <p className="mt-4 text-[16px] text-subtle">
-              <Trans>
-                No description yet.{' '}
-                <a href="#details" className={link} data-testid="private-book-add-description">
-                  Add one
-                </a>
-              </Trans>
-            </p>
-          )
-        )}
+        <BookDescription firstParagraph={page.aboutParagraphs[0]} hasMore={page.hasMore} editable={editable} />
         {children}
       </div>
-      <dl className="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-3 md:col-span-2 xl:col-span-1 xl:grid-cols-1">
-        {page.facts.map((fact) => (
-          <div
-            key={fact.label}
-            className="rounded-2xl bg-surface/70 p-5"
-            data-testid="private-book-fact"
-            data-key={fact.label}
-          >
-            <dt className="text-[13px] text-subtle">
-              <FactName fact={fact} />
-            </dt>
-            <dd className="mt-1 font-display text-[18px] font-semibold break-words text-ink">
-              <FactValue fact={fact} />
-            </dd>
-          </div>
-        ))}
-        {audiobook && (
-          <div className="rounded-2xl bg-surface/70 p-5" data-testid="private-book-audiobook">
-            <dt className="text-[13px] text-subtle">
-              <Trans>Audiobook</Trans>
-            </dt>
-            <dd className="mt-1 font-display text-[18px] font-semibold break-words text-ink">
-              <AppLink href={audiobook.href} data-testid="private-book-audiobook-link" className={link}>
-                {audiobook.title}
-              </AppLink>
-            </dd>
-          </div>
-        )}
-      </dl>
+      <BookFacts facts={page.facts} audiobook={audiobook} />
     </section>
   )
 }
@@ -476,14 +498,111 @@ function ReadingFields({ language, direction }: { language: string; direction: T
   )
 }
 
-function DetailsForm({ page }: { page: DetailsPage }) {
+function DescriptionField({ initial }: { initial: string | null }) {
   const { i18n } = useLingui()
-  const [description, setDescription] = useState(page.details.description ?? '')
-  const [isbn, setIsbn] = useState(page.details.isbn ?? '')
-  const badIsbn = isBadIsbn(isbn)
-  const nextYear = new Date().getFullYear() + 1
+  const [description, setDescription] = useState(initial ?? '')
   const written = formatNumber(i18n.locale, description.length)
   const max = formatNumber(i18n.locale, DESCRIPTION_MAX)
+  return (
+    <div>
+      <label htmlFor="details-description" className="block text-[14px] font-medium text-ink">
+        <Trans>Description</Trans>
+      </label>
+      <textarea
+        id="details-description"
+        name="description"
+        rows={5}
+        maxLength={DESCRIPTION_MAX}
+        value={description}
+        onChange={(e) => setDescription(e.target.value)}
+        aria-describedby="details-description-count"
+        className={cn(inputClass, 'py-3 leading-relaxed')}
+        data-testid="private-book-details-description"
+      />
+      <p
+        id="details-description-count"
+        className="mt-1 text-[13px] text-muted tabular"
+        data-testid="private-book-details-description-count"
+      >
+        <Trans>
+          {written} of {max}
+        </Trans>
+      </p>
+    </div>
+  )
+}
+
+function PublicationFields({
+  isbn,
+  badIsbn,
+  publisher,
+  publishedYear,
+  onIsbnChange,
+}: {
+  isbn: string
+  badIsbn: boolean
+  publisher: string | null
+  publishedYear: number | null
+  onIsbnChange: (value: string) => void
+}) {
+  const nextYear = new Date().getFullYear() + 1
+  return (
+    <div className="grid gap-5 sm:grid-cols-[1fr_1fr_120px]">
+      <div>
+        <label htmlFor="details-isbn" className="block text-[14px] font-medium text-ink">
+          <Trans>ISBN</Trans>
+        </label>
+        <input
+          id="details-isbn"
+          name="isbn"
+          inputMode="numeric"
+          value={isbn}
+          onChange={(e) => onIsbnChange(e.target.value)}
+          aria-invalid={badIsbn || undefined}
+          aria-describedby={badIsbn ? 'details-isbn-error' : undefined}
+          className={cn(inputClass, 'h-12')}
+          data-testid="private-book-details-isbn"
+        />
+        {badIsbn && (
+          <p
+            id="details-isbn-error"
+            className="mt-1 text-[13px] text-red-700 dark:text-red-300"
+            data-testid="private-book-details-isbn-error"
+          >
+            <Trans>Not a valid ISBN.</Trans>
+          </p>
+        )}
+      </div>
+      <label className="block text-[14px] font-medium text-ink">
+        <Trans>Publisher</Trans>
+        <input
+          name="publisher"
+          maxLength={PUBLISHER_MAX}
+          defaultValue={publisher ?? ''}
+          className={cn(inputClass, 'h-12')}
+          data-testid="private-book-details-publisher"
+        />
+      </label>
+      <label className="block text-[14px] font-medium text-ink">
+        <Trans>Year</Trans>
+        <input
+          name="year"
+          inputMode="numeric"
+          pattern="[0-9]{1,4}"
+          min={1}
+          max={nextYear}
+          defaultValue={publishedYear ?? ''}
+          className={cn(inputClass, 'h-12')}
+          data-testid="private-book-details-year"
+        />
+      </label>
+    </div>
+  )
+}
+
+function DetailsForm({ page }: { page: DetailsPage }) {
+  const [isbn, setIsbn] = useState(page.details.isbn ?? '')
+  const badIsbn = isBadIsbn(isbn)
   return (
     <form method="post" className="mt-6 grid gap-5" onSubmit={(e) => badIsbn && e.preventDefault()}>
       <input type="hidden" name="intent" value="details" />
@@ -511,81 +630,14 @@ function DetailsForm({ page }: { page: DetailsPage }) {
           />
         </label>
       </div>
-      <div>
-        <label htmlFor="details-description" className="block text-[14px] font-medium text-ink">
-          <Trans>Description</Trans>
-        </label>
-        <textarea
-          id="details-description"
-          name="description"
-          rows={5}
-          maxLength={DESCRIPTION_MAX}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          aria-describedby="details-description-count"
-          className={cn(inputClass, 'py-3 leading-relaxed')}
-          data-testid="private-book-details-description"
-        />
-        <p
-          id="details-description-count"
-          className="mt-1 text-[13px] text-muted tabular"
-          data-testid="private-book-details-description-count"
-        >
-          <Trans>
-            {written} of {max}
-          </Trans>
-        </p>
-      </div>
-      <div className="grid gap-5 sm:grid-cols-[1fr_1fr_120px]">
-        <div>
-          <label htmlFor="details-isbn" className="block text-[14px] font-medium text-ink">
-            <Trans>ISBN</Trans>
-          </label>
-          <input
-            id="details-isbn"
-            name="isbn"
-            inputMode="numeric"
-            value={isbn}
-            onChange={(e) => setIsbn(e.target.value)}
-            aria-invalid={badIsbn || undefined}
-            aria-describedby={badIsbn ? 'details-isbn-error' : undefined}
-            className={cn(inputClass, 'h-12')}
-            data-testid="private-book-details-isbn"
-          />
-          {badIsbn && (
-            <p
-              id="details-isbn-error"
-              className="mt-1 text-[13px] text-red-700 dark:text-red-300"
-              data-testid="private-book-details-isbn-error"
-            >
-              <Trans>Not a valid ISBN.</Trans>
-            </p>
-          )}
-        </div>
-        <label className="block text-[14px] font-medium text-ink">
-          <Trans>Publisher</Trans>
-          <input
-            name="publisher"
-            maxLength={PUBLISHER_MAX}
-            defaultValue={page.details.publisher ?? ''}
-            className={cn(inputClass, 'h-12')}
-            data-testid="private-book-details-publisher"
-          />
-        </label>
-        <label className="block text-[14px] font-medium text-ink">
-          <Trans>Year</Trans>
-          <input
-            name="year"
-            inputMode="numeric"
-            pattern="[0-9]{1,4}"
-            min={1}
-            max={nextYear}
-            defaultValue={page.details.publishedYear ?? ''}
-            className={cn(inputClass, 'h-12')}
-            data-testid="private-book-details-year"
-          />
-        </label>
-      </div>
+      <DescriptionField initial={page.details.description} />
+      <PublicationFields
+        isbn={isbn}
+        badIsbn={badIsbn}
+        publisher={page.details.publisher}
+        publishedYear={page.details.publishedYear}
+        onIsbnChange={setIsbn}
+      />
       {page.textDirection !== undefined && (
         <ReadingFields language={page.language} direction={page.vertical ? 'vertical' : page.textDirection} />
       )}

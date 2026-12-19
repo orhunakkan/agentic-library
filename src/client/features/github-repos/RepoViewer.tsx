@@ -258,24 +258,27 @@ function FileBody({ repo, file, offline }: { repo: RepoView; file: RepoFile; off
         <img src={repoRawHref(repo.id, file.path)} alt={file.name} className="max-h-[70vh] max-w-full object-contain" />
       </div>
     )
-  if (content.notice === 'link')
-    return (
-      <FileNotice>
-        {t(noticeMessage(content, i18n))}{' '}
-        {content.targetPath !== null ? (
-          <AppLink
-            href={repoHref(repo.id, content.targetPath)}
-            className="font-mono text-accent underline"
-            data-testid="repo-link-target"
-          >
-            {content.target}
-          </AppLink>
-        ) : (
-          <code className="font-mono">{content.target}</code>
-        )}
-      </FileNotice>
-    )
-  return <FileNotice>{t(noticeMessage(content, i18n))}</FileNotice>
+  return (
+    <FileNotice>
+      {t(noticeMessage(content, i18n))}
+      {content.notice === 'link' && (
+        <>
+          {' '}
+          {content.targetPath !== null ? (
+            <AppLink
+              href={repoHref(repo.id, content.targetPath)}
+              className="font-mono text-accent underline"
+              data-testid="repo-link-target"
+            >
+              {content.target}
+            </AppLink>
+          ) : (
+            <code className="font-mono">{content.target}</code>
+          )}
+        </>
+      )}
+    </FileNotice>
+  )
 }
 
 function FileView({ repo, file, offline }: { repo: RepoView; file: RepoFile; offline: Offline }) {
@@ -448,6 +451,85 @@ function useRepoPanel() {
   return { panel, editing, setEditing, openAsk, openNote, setTab, close }
 }
 
+interface RepoHeaderProps {
+  repo: RepoView
+  offline: Offline
+  askable: boolean
+  onGitHub: string
+  panelOpen: boolean
+  refreshing: boolean
+  refreshed: Ready['refreshed']
+  error: { problem: RepoProblem; retryAt?: string | null } | null
+  onOpenFiles: () => void
+  onTogglePanel: () => void
+  onRefresh: () => void
+}
+
+function RepoHeaderActions({
+  offline,
+  askable,
+  onGitHub,
+  panelOpen,
+  refreshing,
+  onOpenFiles,
+  onTogglePanel,
+  onRefresh,
+}: Pick<
+  RepoHeaderProps,
+  'offline' | 'askable' | 'onGitHub' | 'panelOpen' | 'refreshing' | 'onOpenFiles' | 'onTogglePanel' | 'onRefresh'
+>) {
+  const { t } = useLingui()
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button
+        type="button"
+        variant="secondary"
+        className="lg:hidden"
+        onClick={onOpenFiles}
+        data-testid="repo-files-toggle"
+      >
+        <FolderTree className="size-4" aria-hidden />
+        {t`Files`}
+      </Button>
+      {askable && (
+        <Button
+          type="button"
+          variant="secondary"
+          aria-expanded={panelOpen}
+          onClick={onTogglePanel}
+          data-testid="repo-ask-toggle"
+        >
+          <MessagesSquare className="size-4" aria-hidden />
+          {t`Ask`}
+        </Button>
+      )}
+      {!offline && (
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={refreshing}
+          aria-busy={refreshing || undefined}
+          onClick={onRefresh}
+          data-testid="repo-refresh"
+        >
+          <RefreshCw className={cn('size-4', refreshing && 'animate-spin')} aria-hidden />
+          {refreshing ? t`Refreshing…` : t`Refresh`}
+        </Button>
+      )}
+      <a
+        href={onGitHub}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex h-12 items-center gap-2 rounded-xl border border-line bg-surface px-5 text-[15px] font-semibold text-ink transition hover:border-accent-line hover:bg-panel"
+        data-testid="repo-on-github"
+      >
+        <ExternalLink className="size-4" aria-hidden />
+        {t`Open on GitHub`}
+      </a>
+    </div>
+  )
+}
+
 function RepoHeader({
   repo,
   offline,
@@ -460,19 +542,7 @@ function RepoHeader({
   onOpenFiles,
   onTogglePanel,
   onRefresh,
-}: {
-  repo: RepoView
-  offline: Offline
-  askable: boolean
-  onGitHub: string
-  panelOpen: boolean
-  refreshing: boolean
-  refreshed: Ready['refreshed']
-  error: { problem: RepoProblem; retryAt?: string | null } | null
-  onOpenFiles: () => void
-  onTogglePanel: () => void
-  onRefresh: () => void
-}) {
+}: RepoHeaderProps) {
   const { t, i18n } = useLingui()
   return (
     <header className="flex flex-col gap-4 border-b border-line pb-6">
@@ -506,53 +576,16 @@ function RepoHeader({
             <VersionLine repo={repo} />
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="secondary"
-            className="lg:hidden"
-            onClick={onOpenFiles}
-            data-testid="repo-files-toggle"
-          >
-            <FolderTree className="size-4" aria-hidden />
-            {t`Files`}
-          </Button>
-          {askable && (
-            <Button
-              type="button"
-              variant="secondary"
-              aria-expanded={panelOpen}
-              onClick={onTogglePanel}
-              data-testid="repo-ask-toggle"
-            >
-              <MessagesSquare className="size-4" aria-hidden />
-              {t`Ask`}
-            </Button>
-          )}
-          {!offline && (
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={refreshing}
-              aria-busy={refreshing || undefined}
-              onClick={onRefresh}
-              data-testid="repo-refresh"
-            >
-              <RefreshCw className={cn('size-4', refreshing && 'animate-spin')} aria-hidden />
-              {refreshing ? t`Refreshing…` : t`Refresh`}
-            </Button>
-          )}
-          <a
-            href={onGitHub}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-12 items-center gap-2 rounded-xl border border-line bg-surface px-5 text-[15px] font-semibold text-ink transition hover:border-accent-line hover:bg-panel"
-            data-testid="repo-on-github"
-          >
-            <ExternalLink className="size-4" aria-hidden />
-            {t`Open on GitHub`}
-          </a>
-        </div>
+        <RepoHeaderActions
+          offline={offline}
+          askable={askable}
+          onGitHub={onGitHub}
+          panelOpen={panelOpen}
+          refreshing={refreshing}
+          onOpenFiles={onOpenFiles}
+          onTogglePanel={onTogglePanel}
+          onRefresh={onRefresh}
+        />
       </div>
       {askable && <RepoDownload repo={repo} />}
       {refreshed && (
@@ -572,6 +605,17 @@ function RepoHeader({
       )}
     </header>
   )
+}
+
+/** Manages the code-runner dialog target, per-file edits, and shared repository session. */
+function useRepoRunCode(repo: RepoView, path: string) {
+  const viewer = useRouteContext({ from: '__root__' }).viewer
+  const [target, setTarget] = useState<RunTarget | null>(null)
+  const edits = useRunEdits(`${repo.id}:${repo.commit}:${path}`)
+  const session = useRunSession(`${repo.id}:${repo.commit}`, 'repository')
+  /** The session spans the repository's files, and their examples' keys are alike, so each says which file it is in. */
+  const context = useMemo(() => ({ open: (next: RunTarget) => setTarget({ ...next, noteScope: path }) }), [path])
+  return { access: runAccess(viewer), target, edits, session, context, close: () => setTarget(null) }
 }
 
 export function RepoViewer({
@@ -604,12 +648,7 @@ export function RepoViewer({
     currentPath: path,
     onToggle: (folderPath: string) => void toggle(folderPath),
   }
-  const viewer = useRouteContext({ from: '__root__' }).viewer
-  const [runTarget, setRunTarget] = useState<RunTarget | null>(null)
-  const runEdits = useRunEdits(`${repo.id}:${repo.commit}:${path}`)
-  const runSession = useRunSession(`${repo.id}:${repo.commit}`, 'repository')
-  /** The session spans the repository's files, and their examples' keys are alike, so each says which file it is in. */
-  const runCode = useMemo(() => ({ open: (target: RunTarget) => setRunTarget({ ...target, noteScope: path }) }), [path])
+  const run = useRepoRunCode(repo, path)
   /** Online, with files to read: what Ask, highlights and the download all need. */
   const askable = !offline && !repo.goneAt && data.target.kind !== 'empty' && data.target.kind !== 'gone'
   const { panel, editing, setEditing, openAsk, openNote, setTab, close: closePanel } = useRepoPanel()
@@ -678,7 +717,7 @@ export function RepoViewer({
               <Breadcrumbs repo={repo} path={path} />
               {listen && <ListenButton playing={listen.playing} onListen={listen.listen} />}
             </div>
-            <RunCodeContext.Provider value={runCode}>
+            <RunCodeContext.Provider value={run.context}>
               <div ref={body}>
                 <Target data={data} repo={repo} offline={offline} />
               </div>
@@ -716,13 +755,7 @@ export function RepoViewer({
         {!wide && panelView}
       </BottomSheet>
 
-      <RunDialog
-        target={runTarget}
-        access={runAccess(viewer)}
-        edits={runEdits}
-        session={runSession}
-        onClose={() => setRunTarget(null)}
-      />
+      <RunDialog target={run.target} access={run.access} edits={run.edits} session={run.session} onClose={run.close} />
       <Drawer open={drawer} onClose={() => setDrawer(false)}>
         <RepoTree {...treeProps} onNavigate={() => setDrawer(false)} />
       </Drawer>

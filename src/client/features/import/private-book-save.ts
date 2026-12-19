@@ -130,6 +130,36 @@ async function uploadPictures<R extends { ok: false }>(
   if (failures.length > 0) throw failures[0]
 }
 
+/** Uploads the optional cover; returns a refusal code if it could not be saved, or undefined on success. */
+async function uploadOptionalCover<R extends { ok: false }>(
+  id: string,
+  cover: PrivateBookDraft['cover'],
+  steps: Pick<PrivateBookSteps<R>, 'uploadCover'>,
+): Promise<CoverRefusal | undefined> {
+  if (!cover || !steps.uploadCover) return undefined
+  const saved = await steps.uploadCover(id, cover.blob, cover.from).catch(() => null)
+  if (saved?.ok) return undefined
+  return saved ? refusalOf(saved.problem) : 'unavailable'
+}
+
+/** Uploads every chapter in order, reporting progress after each one. */
+async function uploadChapters<R extends { ok: false }>(
+  id: string,
+  chapters: readonly DraftChapter[],
+  steps: Pick<PrivateBookSteps<R>, 'uploadChapter'>,
+  onProgress: (progress: SaveProgress) => void,
+): Promise<void> {
+  const targets = chapterTargets(chapters)
+  for (const [i, chapter] of chapters.entries()) {
+    await must(steps.uploadChapter(id, i, chapterRequest(chapter, targets)), (problem) => ({
+      ok: false,
+      at: 'chapter',
+      problem,
+    }))
+    onProgress({ stage: 'chapters', done: i + 1, total: chapters.length })
+  }
+}
+
 export async function savePrivateBook<R extends { ok: false }>(
   draft: PrivateBookDraft,
   steps: PrivateBookSteps<R>,
@@ -157,11 +187,7 @@ export async function savePrivateBook<R extends { ok: false }>(
   if (!started.ok) return { ok: false, at: 'start', refused: started }
   const { id } = started.value
 
-  let coverRefusal: CoverRefusal | undefined
-  if (cover && steps.uploadCover) {
-    const saved = await steps.uploadCover(id, cover.blob, cover.from).catch(() => null)
-    if (!saved?.ok) coverRefusal = saved ? refusalOf(saved.problem) : 'unavailable'
-  }
+  const coverRefusal = await uploadOptionalCover(id, cover, steps)
 
   let at: Failure['at'] = 'picture'
   try {
@@ -170,15 +196,8 @@ export async function savePrivateBook<R extends { ok: false }>(
 
     at = 'chapter'
     begin('chapters', chapters.length)
-    const targets = chapterTargets(chapters)
-    for (const [i, chapter] of chapters.entries()) {
-      await must(steps.uploadChapter(id, i, chapterRequest(chapter, targets)), (problem) => ({
-        ok: false,
-        at: 'chapter',
-        problem,
-      }))
-      onProgress({ stage: 'chapters', done: i + 1, total: chapters.length })
-    }
+    await uploadChapters(id, chapters, steps, onProgress)
+
     at = 'finish'
     await must(steps.finish(id), (problem) => ({ ok: false, at: 'finish', problem }))
   } catch (error) {

@@ -183,46 +183,10 @@ export function RepoAsk({
 
   return (
     <div data-tone="default" className="flex h-full min-h-0 flex-col bg-surface text-ink">
-      <div className="flex items-center gap-1 border-b border-line py-2 pr-2 pl-5">
-        <div className="min-w-0 flex-1">
-          <h2 className="font-semibold text-ink">{t`Ask about this repository`}</h2>
-          {setup?.signedIn && !blocked && (
-            <Link
-              to="/account/api-keys"
-              hash="model"
-              className="block truncate text-[12px] text-muted underline-offset-2 hover:text-ink hover:underline"
-              data-testid="repo-ask-model"
-            >
-              {setup.model === 'compatible' ? t`Your endpoint` : aiModelName(setup.model)}
-            </Link>
-          )}
-        </div>
-        {!blocked && turns.length > 0 && (
-          <button
-            type="button"
-            onClick={clear}
-            data-testid="repo-ask-clear"
-            className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[13px] text-muted transition hover:bg-panel hover:text-ink"
-          >
-            <Trash2 className="size-4" aria-hidden />
-            {t`Clear`}
-          </button>
-        )}
-      </div>
+      <AskHeader setup={setup} blocked={blocked} canClear={!blocked && turns.length > 0} onClear={clear} />
 
       {blocked ? (
-        <div className="space-y-4 px-5 py-6 text-[14.5px] leading-relaxed">
-          <p data-testid="repo-ask-blocked">
-            {provider === 'compatible' ? t(repoAskMessage('no_key', provider)) : t(problemMessage(blocked, provider))}
-          </p>
-          <Link
-            to="/account/api-keys"
-            className="inline-flex h-11 items-center rounded-xl bg-accent px-5 text-[14.5px] font-semibold text-on-accent transition hover:brightness-105"
-            data-testid="repo-ask-add-key"
-          >
-            {provider === 'compatible' ? t`Choose a model` : t`Add an API key`}
-          </Link>
-        </div>
+        <AskBlocked blocked={blocked} provider={provider} />
       ) : (
         <>
           <p className="border-b border-line px-5 py-2.5 text-[13px] break-all text-muted" data-testid="repo-ask-scope">
@@ -252,6 +216,78 @@ export function RepoAsk({
   )
 }
 
+function AskHeader({
+  setup,
+  blocked,
+  canClear,
+  onClear,
+}: {
+  setup: Setup | null
+  blocked: Blocker | null
+  canClear: boolean
+  onClear: () => void
+}) {
+  const { t } = useLingui()
+  return (
+    <div className="flex items-center gap-1 border-b border-line py-2 pr-2 pl-5">
+      <div className="min-w-0 flex-1">
+        <h2 className="font-semibold text-ink">{t`Ask about this repository`}</h2>
+        {setup?.signedIn && !blocked && (
+          <Link
+            to="/account/api-keys"
+            hash="model"
+            className="block truncate text-[12px] text-muted underline-offset-2 hover:text-ink hover:underline"
+            data-testid="repo-ask-model"
+          >
+            {setup.model === 'compatible' ? t`Your endpoint` : aiModelName(setup.model)}
+          </Link>
+        )}
+      </div>
+      {canClear && (
+        <button
+          type="button"
+          onClick={onClear}
+          data-testid="repo-ask-clear"
+          className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[13px] text-muted transition hover:bg-panel hover:text-ink"
+        >
+          <Trash2 className="size-4" aria-hidden />
+          {t`Clear`}
+        </button>
+      )}
+    </div>
+  )
+}
+
+function AskBlocked({ blocked, provider }: { blocked: Blocker; provider: AiProvider }) {
+  const { t } = useLingui()
+  return (
+    <div className="space-y-4 px-5 py-6 text-[14.5px] leading-relaxed">
+      <p data-testid="repo-ask-blocked">
+        {provider === 'compatible' ? t(repoAskMessage('no_key', provider)) : t(problemMessage(blocked, provider))}
+      </p>
+      <Link
+        to="/account/api-keys"
+        className="inline-flex h-11 items-center rounded-xl bg-accent px-5 text-[14.5px] font-semibold text-on-accent transition hover:brightness-105"
+        data-testid="repo-ask-add-key"
+      >
+        {provider === 'compatible' ? t`Choose a model` : t`Add an API key`}
+      </Link>
+    </div>
+  )
+}
+
+interface QuestionFormProps {
+  inputRef: RefObject<HTMLTextAreaElement | null>
+  question: string
+  quote: string | null
+  pending: boolean
+  tooLong: boolean
+  onQuestionChange: (value: string) => void
+  onRemoveQuote: () => void
+  onSubmit: () => void
+  onStop: () => void
+}
+
 function QuestionForm({
   inputRef,
   question,
@@ -262,17 +298,7 @@ function QuestionForm({
   onRemoveQuote,
   onSubmit,
   onStop,
-}: {
-  inputRef: RefObject<HTMLTextAreaElement | null>
-  question: string
-  quote: string | null
-  pending: boolean
-  tooLong: boolean
-  onQuestionChange: (value: string) => void
-  onRemoveQuote: () => void
-  onSubmit: () => void
-  onStop: () => void
-}) {
+}: QuestionFormProps) {
   const { t } = useLingui()
   const submit = (event: FormEvent) => {
     event.preventDefault()

@@ -58,22 +58,17 @@ const detailsOf = ({ details }: AudiobookDraft) => ({
   ...seriesForUpload(details),
 })
 
-/** Manages audiobook upload, resume, finish, detail lookup, cancellation, and beforeunload protection. */
-function useAudiobookUpload({
-  stage,
-  setStage,
-  cover,
-  titleLookup,
-  onImported,
-  onCancel,
-}: {
+interface AudiobookUploadOptions {
   stage: Stage
   setStage: Dispatch<SetStateAction<Stage>>
   cover: ReviewCover | null
   titleLookup: boolean
   onImported: (id: string, coverRefusal?: CoverRefusal, source?: File, filled?: FilledField[]) => Promise<void>
   onCancel: (error?: MessageDescriptor) => void
-}) {
+}
+
+/** Manages audiobook upload, resume, finish, detail lookup, cancellation, and beforeunload protection. */
+function useAudiobookUpload({ stage, setStage, cover, titleLookup, onImported, onCancel }: AudiobookUploadOptions) {
   const { i18n } = useLingui()
   const size = (bytes: number) => byteSize(i18n, bytes)
   const controller = useRef<AbortController | null>(null)
@@ -91,6 +86,18 @@ function useAudiobookUpload({
   const refused = (draft: AudiobookDraft, id: string | null, problem: AudiobookProblem) => {
     if (id) discardUpload(id)
     setStage({ kind: 'review', draft, error: problemText(problem, size, i18n.locale) })
+  }
+
+  async function finishAndImport(draft: AudiobookDraft, id: string) {
+    setStage({ kind: 'checking', draft })
+    const finished = await finishAudiobook(id)
+    if (!finished.ok) return refused(draft, id, finished.problem)
+    let filled: FilledField[] = []
+    if (wantsLookup(detailsOf(draft), cover !== null && !coverRefusal.current, titleLookup)) {
+      setStage({ kind: 'details', draft })
+      filled = (await fillDetails(id).catch(() => null))?.filled ?? []
+    }
+    await onImported(id, coverRefusal.current, undefined, filled.length ? filled : undefined)
   }
 
   async function upload(draft: AudiobookDraft, id: string, received: number[]) {
@@ -120,15 +127,7 @@ function useAudiobookUpload({
       }
       return refused(draft, id, result.problem)
     }
-    setStage({ kind: 'checking', draft })
-    const finished = await finishAudiobook(id)
-    if (!finished.ok) return refused(draft, id, finished.problem)
-    let filled: FilledField[] = []
-    if (wantsLookup(detailsOf(draft), cover !== null && !coverRefusal.current, titleLookup)) {
-      setStage({ kind: 'details', draft })
-      filled = (await fillDetails(id).catch(() => null))?.filled ?? []
-    }
-    await onImported(id, coverRefusal.current, undefined, filled.length ? filled : undefined)
+    await finishAndImport(draft, id)
   }
 
   async function start(draft: AudiobookDraft) {
@@ -170,14 +169,7 @@ function useAudiobookUpload({
   return { start, resume: upload, cancel }
 }
 
-export function AudiobookImporter({
-  files,
-  audioBytesUsed,
-  titleLookup,
-  limits,
-  onImported,
-  onCancel,
-}: {
+interface AudiobookImporterProps {
   files: File[]
   audioBytesUsed: number
   /** Whether the reader has new books looked up by title and author. */
@@ -185,7 +177,16 @@ export function AudiobookImporter({
   limits: InstanceLimits
   onImported: (id: string, coverRefusal?: CoverRefusal, source?: File, filled?: FilledField[]) => Promise<void>
   onCancel: (error?: MessageDescriptor) => void
-}) {
+}
+
+export function AudiobookImporter({
+  files,
+  audioBytesUsed,
+  titleLookup,
+  limits,
+  onImported,
+  onCancel,
+}: AudiobookImporterProps) {
   const { i18n } = useLingui()
   const [stage, setStage] = useState<Stage>({ kind: 'reading', done: 0, total: files.length })
   const [cover, setCover] = useState<ReviewCover | null>(null)
@@ -293,15 +294,10 @@ function UploadStageProgress({
         onCancel={onCancel}
       />
     )
-  if (stage.kind === 'checking')
-    return (
-      <StatusLine testId="audiobook-import-checking">
-        <Trans>Checking the audiobook…</Trans>
-      </StatusLine>
-    )
+  const isChecking = stage.kind === 'checking'
   return (
-    <StatusLine testId="audiobook-import-details">
-      <Trans>Looking up the cover and details…</Trans>
+    <StatusLine testId={isChecking ? 'audiobook-import-checking' : 'audiobook-import-details'}>
+      {isChecking ? <Trans>Checking the audiobook…</Trans> : <Trans>Looking up the cover and details…</Trans>}
     </StatusLine>
   )
 }
@@ -358,6 +354,18 @@ function UploadProgress({
   )
 }
 
+interface AudiobookReviewProps {
+  draft: AudiobookDraft
+  error?: MessageDescriptor
+  cover: ReviewCover | null
+  onCover: (cover: ReviewCover | null) => void
+  locked: boolean
+  onChange: (draft: AudiobookDraft) => void
+  onImport: () => void
+  onCancel: () => void
+  progress: ReactNode
+}
+
 function Review({
   draft,
   error,
@@ -368,20 +376,9 @@ function Review({
   onImport,
   onCancel,
   progress,
-}: {
-  draft: AudiobookDraft
-  error?: MessageDescriptor
-  cover: ReviewCover | null
-  onCover: (cover: ReviewCover | null) => void
-  locked: boolean
-  onChange: (draft: AudiobookDraft) => void
-  onImport: () => void
-  onCancel: () => void
-  progress: ReactNode
-}) {
+}: AudiobookReviewProps) {
   const { t, i18n } = useLingui()
   const badIsbn = isBadIsbn(draft.details.isbn)
-  const chapterCount = draft.chapters.length
   const ready = Boolean(draft.title.trim() && draft.author.trim()) && !badIsbn
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -454,49 +451,7 @@ function Review({
         onChange={onChange}
       />
 
-      <fieldset disabled={locked}>
-        <legend className="text-[14px] font-medium text-ink">
-          <Trans>
-            Chapters{' '}
-            <span className="font-normal text-muted" data-testid="audiobook-import-chapter-count">
-              ({chapterCount})
-            </span>
-          </Trans>
-        </legend>
-        <ol className="mt-3 divide-y divide-line rounded-xl border border-line">
-          {draft.chapters.map((chapter, i) => {
-            const chapterNumber = i + 1
-            return (
-              <li
-                // biome-ignore lint/suspicious/noArrayIndexKey: chapters have no id; their position is their identity here.
-                key={i}
-                className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3 sm:px-4"
-                data-testid="audiobook-import-chapter"
-                data-key={chapterNumber}
-              >
-                <span className="w-9 shrink-0 text-right text-[13px] text-subtle tabular" aria-hidden>
-                  {chapterNumber}.
-                </span>
-                <div className="min-w-[160px] flex-1">
-                  <label htmlFor={`audio-chapter-${chapterNumber}`} className="sr-only">
-                    <Trans>Chapter {chapterNumber} title</Trans>
-                  </label>
-                  <input
-                    id={`audio-chapter-${chapterNumber}`}
-                    value={chapter.title}
-                    maxLength={300}
-                    onChange={(e) => rename(i, e.target.value)}
-                    data-testid="audiobook-import-chapter-title"
-                    data-key={chapterNumber}
-                    className="h-11 w-full rounded-xl border border-line bg-page px-3 text-[15px] text-ink outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15"
-                  />
-                </div>
-                <span className="shrink-0 text-[13px] text-muted tabular">{t(lengthMessage(chapter.durationMs))}</span>
-              </li>
-            )
-          })}
-        </ol>
-      </fieldset>
+      <AudiobookChapters chapters={draft.chapters} locked={locked} onRename={rename} />
 
       {progress ?? (
         <div className="flex flex-wrap items-center gap-3">
@@ -509,5 +464,63 @@ function Review({
         </div>
       )}
     </form>
+  )
+}
+
+function AudiobookChapters({
+  chapters,
+  locked,
+  onRename,
+}: {
+  chapters: AudiobookDraft['chapters']
+  locked: boolean
+  onRename: (index: number, title: string) => void
+}) {
+  const { t } = useLingui()
+  const chapterCount = chapters.length
+  return (
+    <fieldset disabled={locked}>
+      <legend className="text-[14px] font-medium text-ink">
+        <Trans>
+          Chapters{' '}
+          <span className="font-normal text-muted" data-testid="audiobook-import-chapter-count">
+            ({chapterCount})
+          </span>
+        </Trans>
+      </legend>
+      <ol className="mt-3 divide-y divide-line rounded-xl border border-line">
+        {chapters.map((chapter, i) => {
+          const chapterNumber = i + 1
+          return (
+            <li
+              // biome-ignore lint/suspicious/noArrayIndexKey: chapters have no id; their position is their identity here.
+              key={i}
+              className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3 sm:px-4"
+              data-testid="audiobook-import-chapter"
+              data-key={chapterNumber}
+            >
+              <span className="w-9 shrink-0 text-right text-[13px] text-subtle tabular" aria-hidden>
+                {chapterNumber}.
+              </span>
+              <div className="min-w-[160px] flex-1">
+                <label htmlFor={`audio-chapter-${chapterNumber}`} className="sr-only">
+                  <Trans>Chapter {chapterNumber} title</Trans>
+                </label>
+                <input
+                  id={`audio-chapter-${chapterNumber}`}
+                  value={chapter.title}
+                  maxLength={300}
+                  onChange={(e) => onRename(i, e.target.value)}
+                  data-testid="audiobook-import-chapter-title"
+                  data-key={chapterNumber}
+                  className="h-11 w-full rounded-xl border border-line bg-page px-3 text-[15px] text-ink outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15"
+                />
+              </div>
+              <span className="shrink-0 text-[13px] text-muted tabular">{t(lengthMessage(chapter.durationMs))}</span>
+            </li>
+          )
+        })}
+      </ol>
+    </fieldset>
   )
 }

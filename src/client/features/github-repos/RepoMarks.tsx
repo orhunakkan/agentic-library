@@ -95,6 +95,19 @@ function usePaintedRepoHighlights({
   return { ranges, placedNow }
 }
 
+interface RepoMarksProps {
+  repo: RepoView
+  body: RefObject<HTMLDivElement | null>
+  file: MarkedFile | null
+  highlights: RepoHighlights
+  onAsk: (quote: string) => void
+  onExplain: (quote: string) => void
+  onNote: (key: string) => void
+  onPlaced: (placed: ReadonlyMap<string, Placed>) => void
+  /** Reads the preview aloud from an offset in its text; left out where read aloud can't run. */
+  onReadAloud?: (offset: number) => void
+}
+
 /**
  * The selection toolbar over a file's body, and, on a Markdown preview, the reader's highlights in it: placed by
  * their text in the preview as it shows now, painted, and opened in a popover by a tap. `onPlaced` hears where each of
@@ -110,18 +123,7 @@ export function RepoMarks({
   onNote,
   onPlaced,
   onReadAloud,
-}: {
-  repo: RepoView
-  body: RefObject<HTMLDivElement | null>
-  file: MarkedFile | null
-  highlights: RepoHighlights
-  onAsk: (quote: string) => void
-  onExplain: (quote: string) => void
-  onNote: (key: string) => void
-  onPlaced: (placed: ReadonlyMap<string, Placed>) => void
-  /** Reads the preview aloud from an offset in its text; left out where read aloud can't run. */
-  onReadAloud?: (offset: number) => void
-}) {
+}: RepoMarksProps) {
   const { t } = useLingui()
   const toast = useToast()
   const [popover, setPopover] = useState<{ key: string; rect: DOMRect } | null>(null)
@@ -174,6 +176,17 @@ export function RepoMarks({
     if (text) act(text)
   }
 
+  const copyPassage = async () => {
+    const text = item?.text ?? ''
+    setPopover(null)
+    try {
+      await navigator.clipboard.writeText(text)
+      toast(t`Copied`)
+    } catch {
+      toast(t`Couldn’t copy the passage`)
+    }
+  }
+
   return (
     <>
       <SelectionToolbar
@@ -200,16 +213,7 @@ export function RepoMarks({
         onAsk={fromPopover(onAsk)}
         onExplain={fromPopover(onExplain)}
         explainDisabled={false}
-        onCopy={async () => {
-          const text = item?.text ?? ''
-          setPopover(null)
-          try {
-            await navigator.clipboard.writeText(text)
-            toast(t`Copied`)
-          } catch {
-            toast(t`Couldn’t copy the passage`)
-          }
-        }}
+        onCopy={copyPassage}
         onDelete={() => {
           setPopover(null)
           if (item) void list.remove(item.key)
