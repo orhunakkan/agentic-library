@@ -82,6 +82,29 @@ export const bandTop = () =>
 /** The boxes a range's text is drawn in, without the empty ones collapsed white space leaves. */
 const drawnBoxes = (range: Range) => [...range.getClientRects()].filter((box) => box.width > 0 || box.height > 0)
 
+/** The first character from `from` on with a box, and whether that box has reached the place. */
+function charReached(node: Text, from: number, range: Range, reached: (box: DOMRect) => boolean): boolean {
+  for (let j = from; j < node.length; j++) {
+    range.setStart(node, j)
+    range.setEnd(node, j + 1)
+    const box = drawnBoxes(range)[0]
+    if (box) return reached(box)
+  }
+  return true
+}
+
+/** Searches `node` by halves for the first character whose box has reached the place. */
+function firstCharReached(node: Text, range: Range, reached: (box: DOMRect) => boolean): number {
+  let low = 0
+  let high = node.length - 1
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2)
+    if (charReached(node, mid, range, reached)) high = mid
+    else low = mid + 1
+  }
+  return low
+}
+
 /**
  * The page-text offset of the first character in `root` whose box has `reached` a place, or null when none has, as
  * the first character at the top of the window or in a spread. `reached` must hold from some character to the page's
@@ -93,26 +116,9 @@ export function firstTextReached(root: HTMLElement, reached: (box: DOMRect) => b
   const range = document.createRange()
   for (const [i, node] of page.nodes.entries()) {
     range.selectNodeContents(node)
-    const boxes = drawnBoxes(range)
-    const last = boxes.at(-1)
+    const last = drawnBoxes(range).at(-1)
     if (!last || !reached(last)) continue
-    /** The first character from `k` on with a box, and whether that box has reached the place. */
-    const hasReached = (k: number) => {
-      for (let j = k; j < node.length; j++) {
-        range.setStart(node, j)
-        range.setEnd(node, j + 1)
-        const box = drawnBoxes(range)[0]
-        if (box) return reached(box)
-      }
-      return true
-    }
-    let [low, high] = [0, node.length - 1]
-    while (low < high) {
-      const mid = Math.floor((low + high) / 2)
-      if (hasReached(mid)) high = mid
-      else low = mid + 1
-    }
-    return offsetOf(page.lengths, i, low)
+    return offsetOf(page.lengths, i, firstCharReached(node, range, reached))
   }
   return null
 }

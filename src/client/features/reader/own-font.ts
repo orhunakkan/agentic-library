@@ -106,6 +106,46 @@ export interface OwnFontStore {
   remove: (slot: OwnFontSlot) => Promise<void>
 }
 
+/** Takes the font's faces off the page: those of one file, or all of them. The boot script's are among them. */
+function dropFaces(fonts: FontFaceSet, slot?: OwnFontSlot): void {
+  for (const face of [...fonts]) {
+    if (face.family.replaceAll('"', '') === OWN_FONT_FAMILY && (!slot || face.style === STYLES[slot])) {
+      fonts.delete(face)
+    }
+  }
+}
+
+/** Hides the page's text while the saved font loads, revealing it after `HIDE_MS` at most or when cancelled. */
+function hidePageText(page: Pick<Element, 'setAttribute' | 'removeAttribute'>): () => void {
+  const reveal = () => page.removeAttribute(HIDE_ATTRIBUTE)
+  page.setAttribute(HIDE_ATTRIBUTE, 'loading')
+  const timer = setTimeout(reveal, HIDE_MS)
+  return () => {
+    clearTimeout(timer)
+    reveal()
+  }
+}
+
+/** Puts a file in the cache and remembers the font with it, or leaves both as they were. */
+async function keepFontFile(
+  cache: Cache,
+  storage: Storage | null,
+  slot: OwnFontSlot,
+  bytes: ArrayBuffer,
+  font: OwnFont,
+): Promise<boolean> {
+  const path = OWN_FONT_PATHS[slot]
+  /** Read before it is replaced, as a response can't be read once its entry is gone. */
+  const before = await (await cache.match(path))?.arrayBuffer()
+  await cache.put(path, new Response(bytes))
+  if (writeItem(storage, OWN_FONT_KEY, JSON.stringify(font))) return true
+  if (before) await cache.put(path, new Response(before))
+  else await cache.delete(path)
+  return false
+}
+
+const isQuotaError = (error: unknown): boolean => (error as { name?: unknown } | null)?.name === 'QuotaExceededError'
+
 export function createOwnFont({
   caches,
   storage,
@@ -128,13 +168,6 @@ export function createOwnFont({
   const faceOf = (slot: OwnFontSlot, variable: boolean, bytes: ArrayBuffer) =>
     createFace(OWN_FONT_FAMILY, bytes, faceDescriptors(variable, STYLES[slot])).load()
 
-  /** Takes the font's faces off the page: those of one file, or all of them. The boot script's are among them. */
-  const dropFaces = (slot?: OwnFontSlot) => {
-    for (const face of [...fonts])
-      if (face.family.replaceAll('"', '') === OWN_FONT_FAMILY && (!slot || face.style === STYLES[slot]))
-        fonts.delete(face)
-  }
-
   const keptFace = async (slot: OwnFontSlot, file: OwnFontFile): Promise<FontFace | null> => {
     const kept = await caches?.match(OWN_FONT_PATHS[slot], { cacheName: OWN_FONT_CACHE })
     return kept ? faceOf(slot, file.variable, await kept.arrayBuffer()) : null
@@ -151,22 +184,12 @@ export function createOwnFont({
     return 'ready'
   }
 
-  const hideText = () => {
-    const reveal = () => page.removeAttribute(HIDE_ATTRIBUTE)
-    page.setAttribute(HIDE_ATTRIBUTE, 'loading')
-    const timer = setTimeout(reveal, HIDE_MS)
-    return () => {
-      clearTimeout(timer)
-      reveal()
-    }
-  }
-
   const load: OwnFontStore['load'] = ({ hide = false } = {}) => {
     if (loading) return loading
     const font = readOwnFont(storage)
     if (!font) return Promise.resolve('missing')
     const started = boot()
-    const reveal = hide && !started ? hideText() : () => {}
+    const reveal = hide && !started ? hidePageText(page) : () => {}
     show({ state: 'loading', font })
     loading = (started ?? addFaces(font)).then((state) => {
       reveal()
@@ -184,16 +207,18 @@ export function createOwnFont({
     return turn
   }
 
-  /** Puts a file in the cache and remembers the font with it, or leaves both as they were and says why. */
-  const keep = async (cache: Cache, slot: OwnFontSlot, bytes: ArrayBuffer, font: OwnFont) => {
-    const path = OWN_FONT_PATHS[slot]
-    /** Read before it is replaced, as a response can't be read once its entry is gone. */
-    const before = await (await cache.match(path))?.arrayBuffer()
-    await cache.put(path, new Response(bytes))
-    if (writeItem(storage, OWN_FONT_KEY, JSON.stringify(font))) return true
-    if (before) await cache.put(path, new Response(before))
-    else await cache.delete(path)
-    return false
+  const applySavedFace = async (cache: Cache, slot: OwnFontSlot, face: FontFace, font: OwnFont) => {
+    if (slot === 'regular') {
+      await cache.delete(OWN_FONT_PATHS.italic).catch(() => false)
+      dropFaces(fonts)
+      boot = () => undefined
+      loading = Promise.resolve('ready')
+    } else {
+      dropFaces(fonts, 'italic')
+    }
+    /** An italic for a font that isn't on the page comes with it, when it is loaded. */
+    if (slot === 'regular' || view.state === 'ready') fonts.add(face)
+    show({ state: slot === 'regular' ? 'ready' : view.state, font, revision: view.revision + 1 })
   }
 
   const save = async (slot: OwnFontSlot, file: File): Promise<'ok' | OwnFontProblem> => {
@@ -212,19 +237,11 @@ export function createOwnFont({
       if (!(await hasRoom(bytes.byteLength, storageManager))) return 'no-room'
       await askPersistOnce({ storage }, storageManager)
       const cache = await caches.open(OWN_FONT_CACHE)
-      if (!(await keep(cache, slot, bytes, font))) return 'failed'
-      if (slot === 'regular') {
-        await cache.delete(OWN_FONT_PATHS.italic).catch(() => false)
-        dropFaces()
-        boot = () => undefined
-        loading = Promise.resolve('ready')
-      } else dropFaces('italic')
-      /** An italic for a font that isn't on the page comes with it, when it is loaded. */
-      if (slot === 'regular' || view.state === 'ready') fonts.add(face)
-      show({ state: slot === 'regular' ? 'ready' : view.state, font, revision: view.revision + 1 })
+      if (!(await keepFontFile(cache, storage, slot, bytes, font))) return 'failed'
+      await applySavedFace(cache, slot, face, font)
       return 'ok'
     } catch (error) {
-      return (error as { name?: unknown } | null)?.name === 'QuotaExceededError' ? 'no-room' : 'failed'
+      return isQuotaError(error) ? 'no-room' : 'failed'
     }
   }
 
@@ -237,13 +254,13 @@ export function createOwnFont({
         ?.open(OWN_FONT_CACHE)
         .then((cache) => cache.delete(OWN_FONT_PATHS.italic))
         .catch(() => false)
-      dropFaces('italic')
+      dropFaces(fonts, 'italic')
       show({ font, revision: view.revision + 1 })
       return
     }
     removeItem(storage, OWN_FONT_KEY)
     await caches?.delete(OWN_FONT_CACHE).catch(() => false)
-    dropFaces()
+    dropFaces(fonts)
     boot = () => undefined
     loading = null
     show({ state: 'none', font: null, revision: view.revision + 1 })

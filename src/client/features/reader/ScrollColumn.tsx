@@ -243,60 +243,24 @@ function useFollowReadingLine({
   return dropHeld
 }
 
-export function ScrollColumn({
-  view,
-  areaRef,
-  onRoot,
-  onFootnote,
-  corner,
-  onPages,
-  intent,
-  handle,
+/** Loads the next or previous page into the column, guarding against concurrent or stale loads. */
+function useColumnLoader({
+  columnRef,
+  setColumn,
+  articles,
+  anchor,
 }: {
-  view: ReaderView
-  areaRef: React.Ref<HTMLDivElement>
-  onRoot: OnRoot
-  onFootnote: (path: string, id: string) => void
-  corner: (page: ReaderView) => React.ReactNode
-  onPages: (pages: readonly ColumnPage[]) => void
-  intent: ColumnIntent
-  handle: React.RefObject<ColumnHandle | null>
+  columnRef: React.RefObject<Column>
+  setColumn: (next: Column) => void
+  articles: React.RefObject<Map<string, HTMLElement>>
+  anchor: React.RefObject<{ href: string; top: number } | null>
 }) {
-  const { t, i18n } = useLingui()
-  /** Reduced as the device asks, or always on an e-ink display, as the Reader's MotionConfig says. */
-  const reduce = useReducedMotionConfig()
+  const { t } = useLingui()
   const toast = useToast()
   const loadPage = useLoadPage()
-  const hash = useRouterState({ select: (s) => s.location.hash })
-  const [column, setColumnState] = useState<Column>(() => columnAt(view))
-  const columnRef = useRef(column)
-  const setColumn = useCallback((next: Column) => {
-    columnRef.current = next
-    setColumnState(next)
-  }, [])
   const inflight = useRef<Promise<boolean> | null>(null)
-  const articles = useRef(new Map<string, HTMLElement>())
-  const anchor = useRef<{ href: string; top: number } | null>(null)
-  const holding = useRef<(() => void) | null>(null)
-  useEffect(() => () => holding.current?.(), [])
-  const scrollTarget = useRef<string | null>(null)
-  const selfScroll = useRef<{ settle: number; cap: number } | null>(null)
-  const routeHref = useRef(view.canonicalPath)
-  routeHref.current = view.canonicalPath
 
-  const endSelfScroll = useCallback(() => {
-    const self = selfScroll.current
-    if (!self) return
-    window.clearTimeout(self.settle)
-    window.clearTimeout(self.cap)
-    selfScroll.current = null
-  }, [])
-
-  const { placeOnReturn, holdPlace, putAtPlace } = useReturnPlace(articles, routeHref, endSelfScroll)
-
-  useEffect(() => onPages(column.pages), [column.pages, onPages])
-
-  const load = useCallback(
+  return useCallback(
     (end: 'next' | 'prev'): Promise<boolean> => {
       const current = columnRef.current
       if (current.loading) return inflight.current ?? Promise.resolve(false)
@@ -327,8 +291,132 @@ export function ScrollColumn({
       })
       return promise
     },
-    [loadPage, setColumn, toast, t],
+    [columnRef, setColumn, articles, anchor, loadPage, toast, t],
   )
+}
+
+/** Triggers loading the next page when the bottom sentinel nears the viewport. */
+function useLoadNextSentinel({
+  sentinel,
+  canLoadNext,
+  pages,
+  onLoadNext,
+}: {
+  sentinel: React.RefObject<HTMLDivElement | null>
+  canLoadNext: boolean
+  pages: readonly ColumnPage[]
+  onLoadNext: () => void
+}) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new observer whenever the column's pages change.
+  useEffect(() => {
+    const el = sentinel.current
+    if (!el || !canLoadNext || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) onLoadNext()
+      },
+      { rootMargin: '0px 0px 150% 0px' },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [sentinel, canLoadNext, pages, onLoadNext])
+}
+
+function LoadEarlierButton({ loading, onClick }: { loading: boolean; onClick: () => void }) {
+  const { t } = useLingui()
+  return (
+    <div className="absolute inset-x-0 top-0.5 z-10 flex justify-center md:top-[26px]">
+      <button
+        type="button"
+        data-testid="reader-load-earlier"
+        onClick={onClick}
+        disabled={loading}
+        className="inline-flex h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper px-4 font-sans text-[13.5px] text-r-ink shadow-sm transition hover:border-r-accent/50 disabled:opacity-60"
+      >
+        <ChevronUp className="size-4" aria-hidden />
+        {loading ? t`Loading the earlier page…` : t`Show earlier pages`}
+      </button>
+    </div>
+  )
+}
+
+function NextPageStatus({ loading, onRetry }: { loading: boolean; onRetry: () => void }) {
+  const { t } = useLingui()
+  return (
+    <div
+      role="status"
+      data-testid="reader-load-next-status"
+      className="flex flex-wrap items-center justify-center gap-3 py-6 font-sans text-[13.5px] text-r-muted"
+    >
+      {loading ? (
+        t`Loading the next page…`
+      ) : (
+        <>
+          {t`Couldn’t load the next page.`}
+          <button
+            type="button"
+            data-testid="reader-load-next-retry"
+            onClick={onRetry}
+            className="inline-flex h-11 items-center rounded-full border border-r-line bg-r-paper px-4 text-r-ink transition hover:border-r-accent/50"
+          >
+            {t`Retry`}
+          </button>
+        </>
+      )}
+    </div>
+  )
+}
+
+export function ScrollColumn({
+  view,
+  areaRef,
+  onRoot,
+  onFootnote,
+  corner,
+  onPages,
+  intent,
+  handle,
+}: {
+  view: ReaderView
+  areaRef: React.Ref<HTMLDivElement>
+  onRoot: OnRoot
+  onFootnote: (path: string, id: string) => void
+  corner: (page: ReaderView) => React.ReactNode
+  onPages: (pages: readonly ColumnPage[]) => void
+  intent: ColumnIntent
+  handle: React.RefObject<ColumnHandle | null>
+}) {
+  const { i18n } = useLingui()
+  /** Reduced as the device asks, or always on an e-ink display, as the Reader's MotionConfig says. */
+  const reduce = useReducedMotionConfig()
+  const hash = useRouterState({ select: (s) => s.location.hash })
+  const [column, setColumnState] = useState<Column>(() => columnAt(view))
+  const columnRef = useRef(column)
+  const setColumn = useCallback((next: Column) => {
+    columnRef.current = next
+    setColumnState(next)
+  }, [])
+  const articles = useRef(new Map<string, HTMLElement>())
+  const anchor = useRef<{ href: string; top: number } | null>(null)
+  const holding = useRef<(() => void) | null>(null)
+  useEffect(() => () => holding.current?.(), [])
+  const scrollTarget = useRef<string | null>(null)
+  const selfScroll = useRef<{ settle: number; cap: number } | null>(null)
+  const routeHref = useRef(view.canonicalPath)
+  routeHref.current = view.canonicalPath
+
+  const endSelfScroll = useCallback(() => {
+    const self = selfScroll.current
+    if (!self) return
+    window.clearTimeout(self.settle)
+    window.clearTimeout(self.cap)
+    selfScroll.current = null
+  }, [])
+
+  const { placeOnReturn, holdPlace, putAtPlace } = useReturnPlace(articles, routeHref, endSelfScroll)
+  useEffect(() => onPages(column.pages), [column.pages, onPages])
+
+  const load = useColumnLoader({ columnRef, setColumn, articles, anchor })
 
   const scrollToPage = useCallback(
     (href: string) => {
@@ -431,19 +519,10 @@ export function ScrollColumn({
 
   const sentinel = useRef<HTMLDivElement>(null)
   const canLoadNext = nextHref(column) !== null && !column.loading && column.failed !== 'next'
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new observer whenever the column's pages change.
-  useEffect(() => {
-    const el = sentinel.current
-    if (!el || !canLoadNext || typeof IntersectionObserver === 'undefined') return
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) void load('next')
-      },
-      { rootMargin: '0px 0px 150% 0px' },
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [canLoadNext, column.pages, load])
+  const loadNext = useCallback(() => {
+    void load('next')
+  }, [load])
+  useLoadNextSentinel({ sentinel, canLoadNext, pages: column.pages, onLoadNext: loadNext })
 
   const last = column.pages.at(-1)?.view
   const end = last && nextHref(column) === null ? last.nav.next : null
@@ -458,20 +537,7 @@ export function ScrollColumn({
         dir={view.book.direction}
         className="relative outline-none"
       >
-        {canLoadPrev && (
-          <div className="absolute inset-x-0 top-0.5 z-10 flex justify-center md:top-[26px]">
-            <button
-              type="button"
-              data-testid="reader-load-earlier"
-              onClick={() => void load('prev')}
-              disabled={column.loading === 'prev'}
-              className="inline-flex h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper px-4 font-sans text-[13.5px] text-r-ink shadow-sm transition hover:border-r-accent/50 disabled:opacity-60"
-            >
-              <ChevronUp className="size-4" aria-hidden />
-              {column.loading === 'prev' ? t`Loading the earlier page…` : t`Show earlier pages`}
-            </button>
-          </div>
-        )}
+        {canLoadPrev && <LoadEarlierButton loading={column.loading === 'prev'} onClick={() => void load('prev')} />}
         {column.pages.map((page, i) => (
           <div key={page.href}>
             {i > 0 && (
@@ -507,27 +573,7 @@ export function ScrollColumn({
         ))}
         <div ref={sentinel} aria-hidden />
         {(column.loading === 'next' || column.failed === 'next') && (
-          <div
-            role="status"
-            data-testid="reader-load-next-status"
-            className="flex flex-wrap items-center justify-center gap-3 py-6 font-sans text-[13.5px] text-r-muted"
-          >
-            {column.loading === 'next' ? (
-              t`Loading the next page…`
-            ) : (
-              <>
-                {t`Couldn’t load the next page.`}
-                <button
-                  type="button"
-                  data-testid="reader-load-next-retry"
-                  onClick={() => void load('next')}
-                  className="inline-flex h-11 items-center rounded-full border border-r-line bg-r-paper px-4 text-r-ink transition hover:border-r-accent/50"
-                >
-                  {t`Retry`}
-                </button>
-              </>
-            )}
-          </div>
+          <NextPageStatus loading={column.loading === 'next'} onRetry={loadNext} />
         )}
         {end && (end.kind === 'chapter' || end.kind === 'end') && (
           <EndCard next={end} book={{ href: view.book.href, title: view.book.title, direction: view.book.direction }} />

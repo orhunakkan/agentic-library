@@ -12,13 +12,13 @@ const SHORT_NUMBER = /(?<![\p{Script=Latin}\d]|\d[.,])\d{1,2}(?![\p{Script=Latin
 /** Two exclamation or question marks, and no more. */
 const MARK_PAIR = /(?<![!?])[!?]{2}(?![!?])/g
 
-/**
- * A page's HTML with its short numbers and pairs of marks upright in vertical lines, as Japanese and Chinese books set
- * them: each goes in `<span class="tcy">`, which app.css draws across the line. The text stays the same.
- */
-export function uprightNumbers(html: string): string {
-  const pieces = html.match(PIECES) ?? []
-  /** The running text, with a line break for what ends it, and where in it each piece of text starts. */
+interface TextSpan {
+  start: number
+  end: number
+}
+
+/** Collects running text from HTML pieces, skipping `LEFT_ALONE` subtrees and tracking each text piece's start offset. */
+function collectRunningText(pieces: readonly string[]): { text: string; starts: Map<number, number> } {
   let text = ''
   const starts = new Map<number, number>()
   let leftAlone: string | null = null
@@ -26,34 +26,62 @@ export function uprightNumbers(html: string): string {
     const tag = /^<\/?([a-z][a-z0-9]*)/i.exec(piece)?.[1]?.toLowerCase()
     if (leftAlone) {
       if (tag === leftAlone && piece.startsWith('</')) leftAlone = null
-    } else if (tag) {
+      continue
+    }
+    if (tag) {
       if (LEFT_ALONE.has(tag)) leftAlone = tag
       if (!INLINE.has(tag)) text += '\n'
-    } else if (piece.startsWith('&')) text += '\n'
-    else {
-      starts.set(i, text.length)
-      text += piece
+      continue
     }
+    if (piece.startsWith('&')) {
+      text += '\n'
+      continue
+    }
+    starts.set(i, text.length)
+    text += piece
   }
-  const upright = [...text.matchAll(SHORT_NUMBER), ...text.matchAll(MARK_PAIR)]
+  return { text, starts }
+}
+
+/** Finds all upright-eligible short numbers and mark pairs in running text, sorted by start offset. */
+function uprightSpans(text: string): TextSpan[] {
+  return [...text.matchAll(SHORT_NUMBER), ...text.matchAll(MARK_PAIR)]
     .map((match) => ({ start: match.index, end: match.index + match[0].length }))
     .sort((a, b) => a.start - b.start)
+}
+
+/** Wraps upright spans contained wholly within `piece` in `<span class="tcy">`. */
+function wrapPiece(piece: string, pieceStart: number, spans: readonly TextSpan[]): string {
+  let out = ''
+  let at = 0
+  for (const span of spans) {
+    const from = span.start - pieceStart
+    const to = span.end - pieceStart
+    /** One that runs on into another tag, as 1<em>2</em>, stays on its side. */
+    if (from < at || to > piece.length) continue
+    out += `${piece.slice(at, from)}<span class="tcy">${piece.slice(from, to)}</span>`
+    at = to
+  }
+  return out + piece.slice(at)
+}
+
+/**
+ * A page's HTML with its short numbers and pairs of marks upright in vertical lines, as Japanese and Chinese books set
+ * them: each goes in `<span class="tcy">`, which app.css draws across the line. The text stays the same.
+ */
+export function uprightNumbers(html: string): string {
+  const pieces = html.match(PIECES) ?? []
+  const { text, starts } = collectRunningText(pieces)
+  const upright = uprightSpans(text)
   let next = 0
   return pieces
     .map((piece, i) => {
       const start = starts.get(i)
       if (start === undefined) return piece
-      let out = ''
-      let at = 0
-      for (let span = upright[next]; span && span.start < start + piece.length; span = upright[++next]) {
-        const from = span.start - start
-        const to = span.end - start
-        /** One that runs on into another tag, as 1<em>2</em>, stays on its side. */
-        if (from < at || to > piece.length) continue
-        out += `${piece.slice(at, from)}<span class="tcy">${piece.slice(from, to)}</span>`
-        at = to
-      }
-      return out + piece.slice(at)
+      const end = start + piece.length
+      const spans: TextSpan[] = []
+      for (let span = upright[next]; span && span.start < end; span = upright[++next]) spans.push(span)
+      return wrapPiece(piece, start, spans)
     })
     .join('')
 }

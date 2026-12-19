@@ -648,45 +648,12 @@ function OwnFontControls({
   return (
     <div ref={box} className="mt-2 text-[13px]">
       {font ? (
-        <>
-          {state === 'missing' && (
-            <p data-testid="reader-settings-own-font-missing" className="mb-2 leading-snug text-r-muted">
-              {t`Your font file is no longer on this device. Add it again.`}
-            </p>
-          )}
-          {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would need a legend shown, and the buttons say enough. */}
-          <div role="group" aria-label={t`Your own font`} className="flex flex-wrap gap-2">
-            <FontFileButton testId={OWN_FONT_IDS.replace} onChoose={(file, input) => void save('regular', file, input)}>
-              {t({ message: 'Replace', comment: 'Chooses another file for the reader’s own font' })}
-            </FontFileButton>
-            {state !== 'missing' &&
-              (font.italic ? (
-                <button
-                  type="button"
-                  data-testid={OWN_FONT_IDS.italic}
-                  onClick={(event) => void remove('italic', event.currentTarget)}
-                  className={fontButton}
-                >
-                  {t`Remove italic`}
-                </button>
-              ) : (
-                <FontFileButton
-                  testId={OWN_FONT_IDS.italic}
-                  onChoose={(file, input) => void save('italic', file, input)}
-                >
-                  {t`Add italic`}
-                </FontFileButton>
-              ))}
-            <button
-              type="button"
-              data-testid="reader-settings-own-font-remove"
-              onClick={(event) => void remove('regular', event.currentTarget)}
-              className={fontButton}
-            >
-              {t({ message: 'Remove', comment: 'Removes the reader’s own font from this browser' })}
-            </button>
-          </div>
-        </>
+        <InstalledOwnFontControls
+          missing={state === 'missing'}
+          hasItalic={Boolean(font.italic)}
+          onSave={save}
+          onRemove={remove}
+        />
       ) : (
         <>
           <p id={hintId} className="mb-2 text-[12.5px] leading-snug text-r-muted">
@@ -707,6 +674,58 @@ function OwnFontControls({
         </p>
       )}
     </div>
+  )
+}
+
+function InstalledOwnFontControls({
+  missing,
+  hasItalic,
+  onSave,
+  onRemove,
+}: {
+  missing: boolean
+  hasItalic: boolean
+  onSave: (slot: OwnFontSlot, file: File, control: HTMLElement) => Promise<void>
+  onRemove: (slot: OwnFontSlot, control: HTMLElement) => Promise<void>
+}) {
+  const { t } = useLingui()
+  return (
+    <>
+      {missing && (
+        <p data-testid="reader-settings-own-font-missing" className="mb-2 leading-snug text-r-muted">
+          {t`Your font file is no longer on this device. Add it again.`}
+        </p>
+      )}
+      {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would need a legend shown, and the buttons say enough. */}
+      <div role="group" aria-label={t`Your own font`} className="flex flex-wrap gap-2">
+        <FontFileButton testId={OWN_FONT_IDS.replace} onChoose={(file, input) => void onSave('regular', file, input)}>
+          {t({ message: 'Replace', comment: 'Chooses another file for the reader’s own font' })}
+        </FontFileButton>
+        {!missing &&
+          (hasItalic ? (
+            <button
+              type="button"
+              data-testid={OWN_FONT_IDS.italic}
+              onClick={(event) => void onRemove('italic', event.currentTarget)}
+              className={fontButton}
+            >
+              {t`Remove italic`}
+            </button>
+          ) : (
+            <FontFileButton testId={OWN_FONT_IDS.italic} onChoose={(file, input) => void onSave('italic', file, input)}>
+              {t`Add italic`}
+            </FontFileButton>
+          ))}
+        <button
+          type="button"
+          data-testid="reader-settings-own-font-remove"
+          onClick={(event) => void onRemove('regular', event.currentTarget)}
+          className={fontButton}
+        >
+          {t({ message: 'Remove', comment: 'Removes the reader’s own font from this browser' })}
+        </button>
+      </div>
+    </>
   )
 }
 

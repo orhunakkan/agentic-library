@@ -97,36 +97,29 @@ function measureSpace(img: HTMLImageElement, area: HTMLElement, caption: HTMLEle
   return pictureSpace(fitSize(natural, available), natural)
 }
 
-function frameCursor(zoomed: boolean, dragging: boolean): string {
+function frameCursor({ zoomed, dragging }: { zoomed: boolean; dragging: boolean }): string {
   if (!zoomed) return 'cursor-zoom-in'
   return dragging ? 'cursor-grabbing' : 'cursor-grab'
 }
 
-function usePictureGestures({
+/** Handles Ctrl/⌘-wheel zoom and Safari trackpad pinch gestures on the dialog so the document never zooms under it. */
+function useWheelAndSafariZoom({
   dialog,
   frame,
   picture,
-  space,
   spaceRef,
   cameraRef,
+  gesture,
   setCamera,
-  setDragging,
 }: {
   dialog: RefObject<HTMLDialogElement | null>
   frame: RefObject<HTMLDivElement | null>
   picture: OpenPicture | null
-  space: PictureSpace | null
   spaceRef: RefObject<PictureSpace | null>
   cameraRef: RefObject<Camera>
+  gesture: RefObject<PointerGesture | null>
   setCamera: (next: Camera) => void
-  setDragging: (dragging: boolean) => void
 }) {
-  const gesture = useRef<PointerGesture | null>(null)
-  const resetGesture = useCallback(() => {
-    gesture.current = null
-  }, [])
-
-  /** The wheel and Safari's gestures are listened to on the whole dialog, so the document never zooms under it. */
   useEffect(() => {
     const el = dialog.current
     if (!el || !picture) return
@@ -171,7 +164,34 @@ function usePictureGestures({
       el.removeEventListener('gesturechange', onGestureChange)
       el.removeEventListener('gestureend', onGestureEnd)
     }
-  }, [dialog, frame, picture, spaceRef, cameraRef, setCamera])
+  }, [dialog, frame, picture, spaceRef, cameraRef, gesture, setCamera])
+}
+
+function usePictureGestures({
+  dialog,
+  frame,
+  picture,
+  space,
+  spaceRef,
+  cameraRef,
+  setCamera,
+  setDragging,
+}: {
+  dialog: RefObject<HTMLDialogElement | null>
+  frame: RefObject<HTMLDivElement | null>
+  picture: OpenPicture | null
+  space: PictureSpace | null
+  spaceRef: RefObject<PictureSpace | null>
+  cameraRef: RefObject<Camera>
+  setCamera: (next: Camera) => void
+  setDragging: (dragging: boolean) => void
+}) {
+  const gesture = useRef<PointerGesture | null>(null)
+  const resetGesture = useCallback(() => {
+    gesture.current = null
+  }, [])
+
+  useWheelAndSafariZoom({ dialog, frame, picture, spaceRef, cameraRef, gesture, setCamera })
 
   /** Starts a pinch of the first two pointers down, from where they are now. */
   const beginPinch = (running: PointerGesture) => {
@@ -331,6 +351,54 @@ function PictureZoomControls({
   )
 }
 
+/** Tracks the picture's fitted space on load and window resize, scaling the camera to preserve zoom and view place. */
+function usePictureSpace({
+  picture,
+  image,
+  area,
+  captionRef,
+  cameraRef,
+  setCamera,
+}: {
+  picture: OpenPicture | null
+  image: RefObject<HTMLImageElement | null>
+  area: RefObject<HTMLDivElement | null>
+  captionRef: RefObject<HTMLParagraphElement | null>
+  cameraRef: RefObject<Camera>
+  setCamera: (next: Camera) => void
+}) {
+  const [space, setSpaceState] = useState<PictureSpace | null>(null)
+  const spaceRef = useRef(space)
+  const setSpace = useCallback((next: PictureSpace | null) => {
+    spaceRef.current = next
+    setSpaceState(next)
+  }, [])
+
+  const measure = useCallback(() => {
+    const img = image.current
+    const box = area.current
+    if (!img || !box) return
+    const next = measureSpace(img, box, captionRef.current)
+    if (!next) return
+    const was = spaceRef.current
+    setSpace(next)
+    if (!was) return
+    const scale = next.width / was.width
+    const { zoom, x, y } = cameraRef.current
+    setCamera(clampCamera({ zoom, x: x * scale, y: y * scale }, next))
+  }, [image, area, captionRef, cameraRef, setCamera, setSpace])
+
+  useEffect(() => {
+    if (!picture) return
+    /** A picture already in the cache may have loaded before React saw it. */
+    if (image.current?.complete) measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [picture, image, measure])
+
+  return { space, spaceRef, setSpace, measure }
+}
+
 /**
  * A book's picture, full screen in a modal dialog, with the notes' camera: two fingers pinch it, one finger or the
  * mouse drags it while zoomed in, Ctrl or ⌘ with the wheel or a trackpad pinch zooms around the pointer, and a click
@@ -345,23 +413,26 @@ export function PictureViewer({ picture, onClose }: { picture: OpenPicture | nul
   const frame = useRef<HTMLDivElement>(null)
   const image = useRef<HTMLImageElement>(null)
   const captionRef = useRef<HTMLParagraphElement>(null)
-  const [space, setSpaceState] = useState<PictureSpace | null>(null)
   const [camera, setCameraState] = useState<Camera>(FIT)
   const [dragging, setDragging] = useState(false)
 
   /** The wheel and gesture listeners and `measure` outlive a render, so they read the camera and space from refs. */
   const cameraRef = useRef(camera)
-  const spaceRef = useRef(space)
   /** Whether the last press began on the backdrop, so a drag that ends there doesn't close the viewer. */
   const pressOnBackdrop = useRef(false)
   const setCamera = useCallback((next: Camera) => {
     cameraRef.current = next
     setCameraState(next)
   }, [])
-  const setSpace = useCallback((next: PictureSpace | null) => {
-    spaceRef.current = next
-    setSpaceState(next)
-  }, [])
+
+  const { space, spaceRef, setSpace, measure } = usePictureSpace({
+    picture,
+    image,
+    area,
+    captionRef,
+    cameraRef,
+    setCamera,
+  })
 
   const { onPointerDown, onPointerMove, onPointerEnd, resetGesture } = usePictureGestures({
     dialog,
@@ -389,29 +460,6 @@ export function PictureViewer({ picture, onClose }: { picture: OpenPicture | nul
       resetGesture()
     }
   }, [picture, setCamera, setSpace, resetGesture])
-
-  /** Fits the picture again, keeping the zoom and the view's place on a resize. */
-  const measure = useCallback(() => {
-    const img = image.current
-    const box = area.current
-    if (!img || !box) return
-    const next = measureSpace(img, box, captionRef.current)
-    if (!next) return
-    const was = spaceRef.current
-    setSpace(next)
-    if (!was) return
-    const scale = next.width / was.width
-    const { zoom, x, y } = cameraRef.current
-    setCamera(clampCamera({ zoom, x: x * scale, y: y * scale }, next))
-  }, [setCamera, setSpace])
-
-  useEffect(() => {
-    if (!picture) return
-    /** A picture already in the cache may have loaded before React saw it. */
-    if (image.current?.complete) measure()
-    window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
-  }, [picture, measure])
 
   const zoomed = camera.zoom > MIN_ZOOM
   const label = picture?.caption || picture?.alt || t`Picture`
@@ -457,7 +505,7 @@ export function PictureViewer({ picture, onClose }: { picture: OpenPicture | nul
             className={cn(
               'relative shrink-0 touch-none overflow-visible',
               !space && 'invisible',
-              frameCursor(zoomed, dragging),
+              frameCursor({ zoomed, dragging }),
             )}
             style={space ? { width: space.width, height: space.height } : undefined}
             onPointerDown={onPointerDown}

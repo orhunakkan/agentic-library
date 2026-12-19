@@ -105,10 +105,328 @@ import { useReaderPrefs } from './use-reader-prefs'
 import { useReadingSpeed } from './use-reading-speed'
 import { markScrollers, scrollsFirst } from './vertical'
 
+type FootnoteAt = { kind: 'paged'; path: string; id: string } | { kind: 'html'; html: string }
+
 function useEmbedded(): boolean {
   const [embedded, setEmbedded] = useState(false)
   useEffect(() => setEmbedded(isEmbedded()), [])
   return embedded
+}
+
+/** Tracks the currently mounted page views and their text root elements across single-page and scroll layouts. */
+function usePageRoots(view: ReaderView, scrollMode: boolean, columnPages: readonly ColumnPage[]) {
+  const mounted: readonly ReaderView[] = useMemo(
+    () => (scrollMode && columnPages.length > 0 ? columnPages.map((p) => p.view) : [view]),
+    [scrollMode, columnPages, view],
+  )
+  const viewFor = useCallback((path: string) => mounted.find((v) => v.canonicalPath === path) ?? null, [mounted])
+  const [roots, setRoots] = useState<ReadonlyMap<string, HTMLElement>>(() => new Map())
+  const onRoot: OnRoot = useCallback(({ el, path }, isMounted) => {
+    setRoots((current) => {
+      if (isMounted ? current.get(path) === el : current.get(path) !== el) return current
+      const next = new Map(current)
+      if (isMounted) next.set(path, el)
+      else next.delete(path)
+      return next
+    })
+  }, [])
+  const pageRoot = roots.get(view.canonicalPath) ?? null
+  const rootOf = useCallback(
+    (node: Node): PageRoot | null => {
+      for (const [path, el] of roots) if (viewFor(path) && el.contains(node)) return { el, path }
+      return null
+    },
+    [roots, viewFor],
+  )
+  return { mounted, viewFor, roots, onRoot, pageRoot, rootOf }
+}
+
+/** Handles page turns, one-screen stepping, and spread-aware forward/backward navigation. */
+function usePageStepping({
+  nav,
+  scrollMode,
+  column,
+  intent,
+  stopFollowing,
+  moveSpread,
+  reduce,
+}: {
+  nav: ReaderView['nav']
+  scrollMode: boolean
+  column: React.RefObject<ColumnHandle | null>
+  intent: NavigationIntent
+  stopFollowing: () => void
+  moveSpread: (direction: Direction) => 'shown' | 'turn' | 'off'
+  reduce: boolean
+}) {
+  const router = useRouter()
+  const navRef = useRef(nav)
+  navRef.current = nav
+
+  /** Turns to `target`; answers whether the turn went, false when it was refused or failed. */
+  const goTo = useCallback(
+    async (target: NavTarget, direction: Turn): Promise<boolean> => {
+      if (target.kind === 'start' || target.kind === 'end' || !intent.canTurn()) return false
+      stopFollowing()
+      if (scrollMode && target.kind === 'page' && column.current) {
+        column.current.reveal(target.href, { scroll: true })
+        return true
+      }
+      intent.send({ type: 'turned', turn: direction })
+      try {
+        await router.navigate({ href: target.href })
+        return true
+      } catch {
+        intent.send({ type: 'turnFailed' })
+        return false
+      }
+    },
+    [router, stopFollowing, scrollMode, column, intent],
+  )
+  const turnPage = useCallback(
+    (direction: Direction) =>
+      goTo(direction === 'next' ? navRef.current.next : navRef.current.prev, turnFor(direction)),
+    [goTo],
+  )
+
+  /** One screen down or up the page, the way a page turner reads, and the next or previous page past its end. */
+  const stepScreen = useCallback(
+    (direction: Direction) => {
+      const page = document.getElementById('reader-content')?.getBoundingClientRect()
+      if (!page) return
+      const free = freeBand()
+      const move = screenStep(direction, {
+        pageTop: page.top,
+        pageBottom: page.bottom,
+        viewTop: free.top,
+        viewBottom: free.bottom,
+      })
+      if (move.kind === 'turn') turnPage(direction)
+      else window.scrollBy({ top: move.by, behavior: reduce ? 'auto' : 'smooth' })
+    },
+    [turnPage, reduce],
+  )
+
+  /**
+   * A step forward or back, from a key, a tap, a swipe or a side arrow: the next or previous spread while two columns
+   * show, turning the page past its first or last; otherwise a whole page, or a screen down or up it, as `by` says.
+   */
+  const step = useCallback(
+    (direction: Direction, by: PageStep['by']) => {
+      const moved = moveSpread(direction)
+      if (moved === 'shown') return
+      if (moved === 'turn' || by === 'page') turnPage(direction)
+      else stepScreen(direction)
+    },
+    [moveSpread, turnPage, stepScreen],
+  )
+
+  return { goTo, turnPage, step }
+}
+
+/** Reads which page, text offset, and text block are currently at the top of the reading viewport. */
+function useViewportPlace({
+  scrollMode,
+  view,
+  viewFor,
+  column,
+  roots,
+  firstShown,
+}: {
+  scrollMode: boolean
+  view: ReaderView
+  viewFor: (path: string) => ReaderView | null
+  column: React.RefObject<ColumnHandle | null>
+  roots: ReadonlyMap<string, HTMLElement>
+  firstShown: () => number | null
+}) {
+  /** The page the reader is in: the one shown, or in the scroll layout the one at the reading line. */
+  const pageInView = useCallback((): PageInView | null => {
+    if (!scrollMode) {
+      const article = document.getElementById('reader-content')
+      return article ? { href: view.canonicalPath, article, words: view.words.page } : null
+    }
+    const href = column.current?.pageAtLine() ?? null
+    const page = href ? viewFor(href) : null
+    const article = href ? document.querySelector<HTMLElement>(`[data-page-href="${CSS.escape(href)}"]`) : null
+    return href && page && article ? { href, article, words: page.words.page } : null
+  }, [scrollMode, view, viewFor, column])
+
+  /**
+   * The page in view, by its address and its text's root, with the page-text offset of the first text on screen: the
+   * first in the spread while two columns show, or else the first whose box reaches below the free band's top.
+   */
+  const textInView = () => {
+    const inView = pageInView()
+    const root = inView && roots.get(inView.href)
+    if (!inView || !root) return null
+    const top = bandTop()
+    return { href: inView.href, root, first: firstShown() ?? firstTextReached(root, (box) => box.bottom > top) }
+  }
+
+  /** The first block of the page in view: the one the first text on screen is in. */
+  const blockInView = (): TextPlace | null => {
+    const inView = textInView()
+    if (!inView) return null
+    const block = blockAt(inView.root, inView.first ?? Number.MAX_SAFE_INTEGER)
+    return block && { path: inView.href, start: block.start }
+  }
+
+  return { pageInView, textInView, blockInView }
+}
+
+/** Coordinates navigation intent, reading history, completion tracking, and overlay dismissal on page arrival. */
+function usePageArrival({
+  view,
+  signedIn,
+  intent,
+  setTurn,
+  onCloseOverlays,
+}: {
+  view: ReaderView
+  signedIn: boolean
+  intent: NavigationIntent
+  setTurn: (turn: Turn) => void
+  onCloseOverlays: () => void
+}) {
+  const { i18n } = useLingui()
+  const toast = useToast()
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per page.
+  useEffect(() => {
+    const arrived = intent.arrival(view.canonicalPath, false)
+    intent.send({ type: 'arrived', href: view.canonicalPath })
+    if (view.nav.next.kind === 'end') void noteFinished(view.book.slug, view.book.title, { signedIn, toast, i18n })
+    if (arrived.turn !== null) setTurn(arrived.turn)
+    if (arrived.closeOverlays) onCloseOverlays()
+    rememberReading(view)
+  }, [view.canonicalPath])
+}
+
+/** Listens for keyboard page/screen navigation shortcuts while no blocking overlay or scroller handles them. */
+function usePageKeyboard({
+  overlays,
+  scrollMode,
+  progression,
+  step,
+}: {
+  overlays: ReaderOverlays
+  scrollMode: boolean
+  progression: SpreadWay['progression']
+  step: (direction: Direction, by: PageStep['by']) => void
+}) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const pressed = keyStep(event, overlays, { layout: scrollMode ? 'scroll' : 'pages', progression })
+      if (!pressed || scrollsFirst(event)) return
+      event.preventDefault()
+      step(pressed.direction, pressed.by)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [step, overlays, scrollMode, progression])
+}
+
+/** Coordinates scroll-column route syncing, layout switches out of scroll mode, and in-chapter link clicks. */
+function useScrollTransition({
+  view,
+  scrollMode,
+  column,
+  roots,
+  intent,
+  voicePlacesPage,
+  carryPlace,
+  update,
+  setTocOpen,
+}: {
+  view: ReaderView
+  scrollMode: boolean
+  column: React.RefObject<ColumnHandle | null>
+  roots: ReadonlyMap<string, HTMLElement>
+  intent: NavigationIntent
+  voicePlacesPage: (href: string) => boolean
+  carryPlace: (from: PageRoot) => void
+  update: (patch: Partial<ReaderPrefs>) => void
+  setTocOpen: (open: boolean) => void
+}) {
+  const router = useRouter()
+  const voicePlacesRef = useRef(voicePlacesPage)
+  voicePlacesRef.current = voicePlacesPage
+  const [columnIntent] = useState<navigation.ColumnIntent>(() => ({
+    follow: (href) => {
+      intent.send({ type: 'scrolledTo', href })
+      void router
+        .navigate({ href, replace: true, resetScroll: false })
+        .catch(() => intent.send({ type: 'scrollFailed', href }))
+    },
+    arrival: (href) => intent.arrival(href, voicePlacesRef.current(href)).column,
+  }))
+  const leftScroll = useRef(false)
+  const updatePrefs = (patch: Partial<ReaderPrefs>) => {
+    if (view.book.vertical && patch.vertical !== undefined) {
+      const path = (scrollMode && column.current?.pageAtLine()) || view.canonicalPath
+      const el = roots.get(path)
+      if (el) carryPlace({ el, path })
+    }
+    if ((patch.layout === 'pages' || (view.book.vertical && patch.vertical)) && scrollMode) {
+      const href = column.current?.pageAtLine()
+      if (href && href !== view.canonicalPath) void router.navigate({ href, replace: true })
+      leftScroll.current = true
+    }
+    update(patch)
+  }
+  useEffect(() => {
+    if (!scrollMode && leftScroll.current) window.scrollTo({ top: 0 })
+  }, [scrollMode])
+  const settingsClosed = () => {
+    if (scrollMode || !leftScroll.current) return
+    leftScroll.current = false
+    window.requestAnimationFrame(() => window.scrollTo({ top: 0 }))
+  }
+  const scrollToLinked = (event: React.MouseEvent) => {
+    if (!scrollMode || !isPlainClick(event)) return
+    const link = (event.target as HTMLElement).closest?.('a[href^="/read/"]')
+    const href = link?.getAttribute('href')
+    if (!href || href.includes('#') || !view.nav.dots.some((d) => d.href === href) || !column.current) return
+    event.preventDefault()
+    setTocOpen(false)
+    column.current.reveal(href, { scroll: true })
+  }
+  return { columnIntent, updatePrefs, settingsClosed, scrollToLinked }
+}
+
+/** Shares the current page URL through the system share sheet, falling back to copying it to the clipboard. */
+function useSharePage(view: ReaderView) {
+  const { t } = useLingui()
+  const toast = useToast()
+  return async () => {
+    const url = new URL(view.canonicalPath, window.location.origin).toString()
+    const title = `${view.book.title} · ${view.chapterTitle}`
+    if (navigator.share) {
+      try {
+        await navigator.share({ title, url })
+        return
+      } catch (error) {
+        if ((error as DOMException).name === 'AbortError') return
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+      toast(t`Link copied`)
+    } catch {
+      toast(url)
+    }
+  }
+}
+
+function resolveOpenNote(
+  footnoteAt: FootnoteAt | null,
+  viewFor: (path: string) => ReaderView | null,
+): OpenNote | undefined {
+  if (!footnoteAt) return undefined
+  if (footnoteAt.kind === 'html') return footnoteAt
+  const page = viewFor(footnoteAt.path)?.page
+  const footnote = page?.kind === 'paged' ? page.footnotes.find((f) => f.id === footnoteAt.id) : undefined
+  return footnote && { kind: 'paged', footnote }
 }
 
 export function Reader({
@@ -129,9 +447,7 @@ export function Reader({
    */
   offlineAccount?: string | null
 }) {
-  const { t, i18n } = useLingui()
-  const router = useRouter()
-  const toast = useToast()
+  const { t } = useLingui()
   const desktop = useMediaQuery('(min-width: 900px)')
   const [prefs, update, ownFont] = useReaderPrefs(view.book.vertical)
   /** Set in vertical lines, always in pages, which turn right to left. */
@@ -143,9 +459,7 @@ export function Reader({
   const [settingsOpen, setSettingsOpen] = useState<'toolbar' | 'floating' | null>(null)
   const [tocOpen, setTocOpen] = useState(false)
   /** The note open in the sheet: a printed page's footnote by its page and id, or an imported book's note. */
-  const [footnoteAt, setFootnoteAt] = useState<
-    { kind: 'paged'; path: string; id: string } | { kind: 'html'; html: string } | null
-  >(null)
+  const [footnoteAt, setFootnoteAt] = useState<FootnoteAt | null>(null)
   const [turn, setTurn] = useState<Turn>('fade')
   const intent = useNavigationIntent()
   const readingArea = useRef<HTMLDivElement>(null)
@@ -183,22 +497,8 @@ export function Reader({
   const runEdits = useRunEdits(view.book.slug)
   const runSession = useRunSession(view.book.slug, 'book')
   const runCode = useMemo(() => (offline ? null : { open: setRunTarget }), [offline])
-  const mounted: readonly ReaderView[] = useMemo(
-    () => (scrollMode && columnPages.length > 0 ? columnPages.map((p) => p.view) : [view]),
-    [scrollMode, columnPages, view],
-  )
-  const viewFor = useCallback((path: string) => mounted.find((v) => v.canonicalPath === path) ?? null, [mounted])
-  const [roots, setRoots] = useState<ReadonlyMap<string, HTMLElement>>(() => new Map())
-  const onRoot: OnRoot = useCallback(({ el, path }, isMounted) => {
-    setRoots((current) => {
-      if (isMounted ? current.get(path) === el : current.get(path) !== el) return current
-      const next = new Map(current)
-      if (isMounted) next.set(path, el)
-      else next.delete(path)
-      return next
-    })
-  }, [])
-  const pageRoot = roots.get(view.canonicalPath) ?? null
+
+  const { mounted, viewFor, roots, onRoot, pageRoot, rootOf } = usePageRoots(view, scrollMode, columnPages)
   const spread = useSpread(readingArea, prefs, ownFont, {
     path: view.canonicalPath,
     vertical,
@@ -207,32 +507,25 @@ export function Reader({
     turn,
     reduce,
   })
-  const rootOf = useCallback(
-    (node: Node): PageRoot | null => {
-      for (const [path, el] of roots) if (viewFor(path) && el.contains(node)) return { el, path }
-      return null
-    },
-    [roots, viewFor],
-  )
 
-  const { canReadAloud, readingHere, readAloudHere, readAloudFrom, stopFollowing, voicePlacesPage } = useVoiceOnPage(
+  const { canReadAloud, readingHere, readAloudHere, readAloudFrom, stopFollowing, voicePlacesPage } = useVoiceOnPage({
     view,
     roots,
     viewFor,
     embedded,
-    scrollMode ? column : null,
+    column: scrollMode ? column : null,
     intent,
-    spread.revealRange,
-  )
+    reveal: spread.revealRange,
+  })
   const overlayClips = useOverlayClips(view, audio, !embedded && !offline)
   const narrated = useNarratedClip(audio, overlayClips)
-  const { canListen, listeningHere, listenHere, followed, follow } = useListenHere(
+  const { canListen, listeningHere, listenHere, followed, follow } = useListenHere({
     view,
     audio,
     embedded,
     intent,
-    narrated !== null,
-  )
+    byClip: narrated !== null,
+  })
   const { listensAt, listenFrom } = useOverlayFollow({
     view,
     audio,
@@ -247,97 +540,23 @@ export function Reader({
     reveal: spread.revealRange,
   })
 
-  const navRef = useRef(view.nav)
-  navRef.current = view.nav
-
-  /** Turns to `target`; answers whether the turn went, false when it was refused or failed. */
-  const goTo = useCallback(
-    async (target: NavTarget, direction: Turn): Promise<boolean> => {
-      if (target.kind === 'start' || target.kind === 'end' || !intent.canTurn()) return false
-      stopFollowing()
-      if (scrollMode && target.kind === 'page' && column.current) {
-        column.current.reveal(target.href, { scroll: true })
-        return true
-      }
-      intent.send({ type: 'turned', turn: direction })
-      try {
-        await router.navigate({ href: target.href })
-        return true
-      } catch {
-        intent.send({ type: 'turnFailed' })
-        return false
-      }
-    },
-    [router, stopFollowing, scrollMode, intent],
-  )
-  const turnPage = useCallback(
-    (direction: Direction) =>
-      goTo(direction === 'next' ? navRef.current.next : navRef.current.prev, turnFor(direction)),
-    [goTo],
-  )
-
-  /** One screen down or up the page, the way a page turner reads, and the next or previous page past its end. */
-  const stepScreen = useCallback(
-    (direction: Direction) => {
-      const page = document.getElementById('reader-content')?.getBoundingClientRect()
-      if (!page) return
-      const free = freeBand()
-      const move = screenStep(direction, {
-        pageTop: page.top,
-        pageBottom: page.bottom,
-        viewTop: free.top,
-        viewBottom: free.bottom,
-      })
-      if (move.kind === 'turn') turnPage(direction)
-      else window.scrollBy({ top: move.by, behavior: reduce ? 'auto' : 'smooth' })
-    },
-    [turnPage, reduce],
-  )
-
-  /**
-   * A step forward or back, from a key, a tap, a swipe or a side arrow: the next or previous spread while two columns
-   * show, turning the page past its first or last; otherwise a whole page, or a screen down or up it, as `by` says.
-   */
-  const { move: moveSpread } = spread
-  const step = useCallback(
-    (direction: Direction, by: PageStep['by']) => {
-      const moved = moveSpread(direction)
-      if (moved === 'shown') return
-      if (moved === 'turn' || by === 'page') turnPage(direction)
-      else stepScreen(direction)
-    },
-    [moveSpread, turnPage, stepScreen],
-  )
-
-  /** The page the reader is in: the one shown, or in the scroll layout the one at the reading line. */
-  const pageInView = useCallback((): PageInView | null => {
-    if (!scrollMode) {
-      const article = document.getElementById('reader-content')
-      return article ? { href: view.canonicalPath, article, words: view.words.page } : null
-    }
-    const href = column.current?.pageAtLine() ?? null
-    const page = href ? viewFor(href) : null
-    const article = href ? document.querySelector<HTMLElement>(`[data-page-href="${CSS.escape(href)}"]`) : null
-    return href && page && article ? { href, article, words: page.words.page } : null
-  }, [scrollMode, view, viewFor])
-  /**
-   * The page in view, by its address and its text's root, with the page-text offset of the first text on screen: the
-   * first in the spread while two columns show, or else the first whose box reaches below the free band's top.
-   */
-  const textInView = () => {
-    const inView = pageInView()
-    const root = inView && roots.get(inView.href)
-    if (!inView || !root) return null
-    const top = bandTop()
-    return { href: inView.href, root, first: spread.firstShown() ?? firstTextReached(root, (box) => box.bottom > top) }
-  }
-  /** The first block of the page in view: the one the first text on screen is in. */
-  const blockInView = (): TextPlace | null => {
-    const inView = textInView()
-    if (!inView) return null
-    const block = blockAt(inView.root, inView.first ?? Number.MAX_SAFE_INTEGER)
-    return block && { path: inView.href, start: block.start }
-  }
+  const { goTo, turnPage, step } = usePageStepping({
+    nav: view.nav,
+    scrollMode,
+    column,
+    intent,
+    stopFollowing,
+    moveSpread: spread.move,
+    reduce,
+  })
+  const { pageInView, textInView, blockInView } = useViewportPlace({
+    scrollMode,
+    view,
+    viewFor,
+    column,
+    roots,
+    firstShown: spread.firstShown,
+  })
 
   const showTocTab = (tab: TocTab) => {
     setTocTab(tab)
@@ -465,96 +684,34 @@ export function Reader({
     return true
   }
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per page.
-  useEffect(() => {
-    const arrived = intent.arrival(view.canonicalPath, false)
-    intent.send({ type: 'arrived', href: view.canonicalPath })
-    if (view.nav.next.kind === 'end') void noteFinished(view.book.slug, view.book.title, { signedIn, toast, i18n })
-    if (arrived.turn !== null) setTurn(arrived.turn)
-    if (arrived.closeOverlays) {
+  usePageArrival({
+    view,
+    signedIn,
+    intent,
+    setTurn,
+    onCloseOverlays: () => {
       setFootnoteAt(null)
       setTocOpen(false)
       readerHighlights.closePopover()
       lookup.dispatch({ type: 'close' })
       closePicture()
-    }
-    rememberReading(view)
-  }, [view.canonicalPath])
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const pressed = keyStep(event, overlays, { layout: scrollMode ? 'scroll' : 'pages', progression })
-      if (!pressed || scrollsFirst(event)) return
-      event.preventDefault()
-      step(pressed.direction, pressed.by)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [step, overlays, scrollMode, progression])
+    },
+  })
+  usePageKeyboard({ overlays, scrollMode, progression, step })
 
   const [fullscreen, toggleFullscreen] = useFullscreen()
-
-  const voicePlacesRef = useRef(voicePlacesPage)
-  voicePlacesRef.current = voicePlacesPage
-  const [columnIntent] = useState<navigation.ColumnIntent>(() => ({
-    follow: (href) => {
-      intent.send({ type: 'scrolledTo', href })
-      void router
-        .navigate({ href, replace: true, resetScroll: false })
-        .catch(() => intent.send({ type: 'scrollFailed', href }))
-    },
-    arrival: (href) => intent.arrival(href, voicePlacesRef.current(href)).column,
-  }))
-  const leftScroll = useRef(false)
-  const updatePrefs = (patch: Partial<typeof prefs>) => {
-    if (view.book.vertical && patch.vertical !== undefined) {
-      const path = (scrollMode && column.current?.pageAtLine()) || view.canonicalPath
-      const el = roots.get(path)
-      if (el) spread.carryPlace({ el, path })
-    }
-    if ((patch.layout === 'pages' || (view.book.vertical && patch.vertical)) && scrollMode) {
-      const href = column.current?.pageAtLine()
-      if (href && href !== view.canonicalPath) void router.navigate({ href, replace: true })
-      leftScroll.current = true
-    }
-    update(patch)
-  }
-  useEffect(() => {
-    if (!scrollMode && leftScroll.current) window.scrollTo({ top: 0 })
-  }, [scrollMode])
-  const settingsClosed = () => {
-    if (scrollMode || !leftScroll.current) return
-    leftScroll.current = false
-    window.requestAnimationFrame(() => window.scrollTo({ top: 0 }))
-  }
-  const scrollToLinked = (event: React.MouseEvent) => {
-    if (!scrollMode || !isPlainClick(event)) return
-    const link = (event.target as HTMLElement).closest?.('a[href^="/read/"]')
-    const href = link?.getAttribute('href')
-    if (!href || href.includes('#') || !view.nav.dots.some((d) => d.href === href) || !column.current) return
-    event.preventDefault()
-    setTocOpen(false)
-    column.current.reveal(href, { scroll: true })
-  }
-
-  const share = async () => {
-    const url = new URL(view.canonicalPath, window.location.origin).toString()
-    const title = `${view.book.title} · ${view.chapterTitle}`
-    if (navigator.share) {
-      try {
-        await navigator.share({ title, url })
-        return
-      } catch (error) {
-        if ((error as DOMException).name === 'AbortError') return
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url)
-      toast(t`Link copied`)
-    } catch {
-      toast(url)
-    }
-  }
+  const { columnIntent, updatePrefs, settingsClosed, scrollToLinked } = useScrollTransition({
+    view,
+    scrollMode,
+    column,
+    roots,
+    intent,
+    voicePlacesPage,
+    carryPlace: spread.carryPlace,
+    update,
+    setTocOpen,
+  })
+  const share = useSharePage(view)
 
   const ribbonFor = (page: ReaderView) =>
     (offline && !marksOffline) || bookmarks.state === 'off' ? null : (
@@ -565,15 +722,9 @@ export function Reader({
       />
     )
 
-  const footnotePage = footnoteAt?.kind === 'paged' ? viewFor(footnoteAt.path)?.page : undefined
-  const pagedFootnote =
-    footnotePage?.kind === 'paged' && footnoteAt?.kind === 'paged'
-      ? footnotePage.footnotes.find((f) => f.id === footnoteAt.id)
-      : undefined
-  const openNote: OpenNote | undefined =
-    footnoteAt?.kind === 'html' ? footnoteAt : pagedFootnote && { kind: 'paged', footnote: pagedFootnote }
+  const openNote = resolveOpenNote(footnoteAt, viewFor)
 
-  const settingsProps = {
+  const settingsProps: ReaderSettingsProps = {
     tone: view.book.tone,
     prefs,
     update: updatePrefs,
@@ -642,39 +793,27 @@ export function Reader({
       </a>
       <LoadingBar shows={intent.showsLoadingBar} />
 
-      <div
-        data-chrome
-        className="sticky top-[var(--site-nav-h)] z-30 flex h-12 items-center gap-1 border-b border-r-line bg-r-page/92 eink:bg-r-page px-2 backdrop-blur-md min-[900px]:hidden eink:h-[57px] eink:overflow-x-auto eink:[scrollbar-width:none]"
-      >
-        <IconButton label={t`Contents`} data-testid="reader-contents" onClick={openContents} expanded={tocOpen}>
-          <List className="size-5" />
-        </IconButton>
-        <AppLink
-          href={view.book.href}
-          data-testid="reader-book-link"
-          className="flex min-w-0 flex-1 items-center gap-1 px-1 text-[14px] text-r-muted"
-        >
-          <ArrowLeft className="size-4 shrink-0" aria-hidden />
-          <span className="truncate">{view.book.title}</span>
-        </AppLink>
-        <IconButton label={t`Share`} data-testid="reader-share" onClick={share}>
-          <Share2 className="size-[18px]" />
-        </IconButton>
-        {canListen && <ListenButton listening={listeningHere} onClick={listenHere} compact />}
-        {canReadAloud && <ReadAloudButton reading={readingHere} onClick={readAloudHere} compact />}
-        {offline ? <OfflineChip /> : <AskButton onClick={readerAsk.toggle} expanded={readerAsk.askSheetOpen} compact />}
-        <NotesChromeButton
-          where="toolbar"
-          enabled={readerNotes.enabled}
-          notesHere={readerNotes.here}
-          expanded={readerNotes.sheetOpen}
-          onClick={readerNotes.toggle}
-        />
-        <ReaderSettingsPopover where="toolbar" {...settingsProps} />
-        <IconButton label={t`Read fullscreen`} data-testid="reader-fullscreen" onClick={toggleFullscreen}>
-          <Maximize className="size-[18px]" />
-        </IconButton>
-      </div>
+      <ReaderMobileToolbar
+        book={view.book}
+        tocOpen={tocOpen}
+        onOpenContents={openContents}
+        onShare={share}
+        canListen={canListen}
+        listeningHere={listeningHere}
+        onListenHere={listenHere}
+        canReadAloud={canReadAloud}
+        readingHere={readingHere}
+        onReadAloudHere={readAloudHere}
+        offline={offline}
+        askExpanded={readerAsk.askSheetOpen}
+        onToggleAsk={readerAsk.toggle}
+        notesEnabled={readerNotes.enabled}
+        notesHere={readerNotes.here}
+        notesExpanded={readerNotes.sheetOpen}
+        onToggleNotes={readerNotes.toggle}
+        settingsProps={settingsProps}
+        onToggleFullscreen={toggleFullscreen}
+      />
 
       <div className="flex">
         <aside
@@ -686,60 +825,29 @@ export function Reader({
         </aside>
 
         <div className={cn('relative min-w-0 flex-1', !spread.layout && 'pb-[calc(60px+var(--player-h)+40px)]')}>
-          <button
-            type="button"
-            data-chrome
-            data-testid="reader-show-contents"
-            onClick={() => {
+          <ReaderFloatingControls
+            onShowContents={() => {
               setTocTab('contents')
               update({ sidebarHidden: false })
             }}
-            className="fixed top-[calc(var(--site-nav-h)+16px)] left-4 z-20 hidden h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper/90 eink:bg-r-paper px-3.5 text-[13.5px] shadow-sm backdrop-blur transition hover:border-r-accent/50 eink:h-12 min-[900px]:rail-hidden:inline-flex"
-          >
-            <List className="size-4" aria-hidden />
-            {t`Contents`}
-          </button>
-          <div
-            data-chrome
-            className="sticky top-[calc(var(--site-nav-h)+16px)] z-20 float-right mr-4 flex items-center gap-2 max-[899px]:hidden"
-          >
-            {canListen && <ListenButton listening={listeningHere} onClick={listenHere} />}
-            {canReadAloud && <ReadAloudButton reading={readingHere} onClick={readAloudHere} />}
-            {offline ? (
-              <OfflineChip />
-            ) : (
-              <AskButton ref={readerAsk.buttonRef} onClick={readerAsk.toggle} expanded={prefs.askOpen} />
-            )}
-            <NotesChromeButton
-              where="floating"
-              enabled={readerNotes.enabled}
-              notesHere={readerNotes.here}
-              expanded={readerNotes.open}
-              onClick={readerNotes.toggle}
-            />
-            <ReaderSettingsPopover where="floating" {...settingsProps} />
-            <IconButton
-              label={t`Read fullscreen`}
-              title={t`Read fullscreen — hide menus`}
-              data-testid="reader-fullscreen"
-              onClick={toggleFullscreen}
-              bordered
-            >
-              <Maximize className="size-[18px]" />
-            </IconButton>
-          </div>
-
-          {fullscreen && (
-            <button
-              type="button"
-              data-testid="reader-exit-fullscreen"
-              onClick={toggleFullscreen}
-              className="fixed top-4 right-4 z-40 inline-flex h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper/90 eink:bg-r-paper px-3.5 text-[13.5px] shadow-sm backdrop-blur transition hover:border-r-accent/50 eink:h-12"
-            >
-              <Minimize className="size-4" aria-hidden />
-              {t`Exit fullscreen`}
-            </button>
-          )}
+            canListen={canListen}
+            listeningHere={listeningHere}
+            onListenHere={listenHere}
+            canReadAloud={canReadAloud}
+            readingHere={readingHere}
+            onReadAloudHere={readAloudHere}
+            offline={offline}
+            askButtonRef={readerAsk.buttonRef}
+            askOpen={prefs.askOpen}
+            onToggleAsk={readerAsk.toggle}
+            notesEnabled={readerNotes.enabled}
+            notesHere={readerNotes.here}
+            notesOpen={readerNotes.open}
+            onToggleNotes={readerNotes.toggle}
+            settingsProps={settingsProps}
+            fullscreen={fullscreen}
+            onToggleFullscreen={toggleFullscreen}
+          />
 
           <ReadElsewhere view={view} signedIn={signedIn} embedded={embedded} />
           <RecapOffer
@@ -851,44 +959,7 @@ export function Reader({
           />
         </div>
 
-        {!offline && (
-          <aside
-            aria-label={t`Ask this book`}
-            data-chrome
-            className="sticky top-[var(--site-nav-h)] z-20 hidden h-[calc(100dvh-var(--site-nav-h)-var(--player-h))] w-[380px] shrink-0 flex-col border-l border-r-line bg-r-page min-[900px]:ask-open:flex embed:hidden!"
-          >
-            <AskPanel
-              {...readerAsk.panelProps}
-              heading={<h2 className="font-display text-[16px] font-semibold">{t`Ask this book`}</h2>}
-              onClose={readerAsk.toggle}
-              textareaRef={readerAsk.boxRef}
-            />
-          </aside>
-        )}
-        {readerNotes.panelOpen && (
-          <aside
-            ref={readerNotes.panelRef}
-            tabIndex={-1}
-            aria-label={t`Handwritten notes`}
-            data-chrome
-            data-testid="reader-notes-panel"
-            className={cn(
-              'sticky top-[var(--site-nav-h)] z-20 flex h-[calc(100dvh-var(--site-nav-h)-var(--player-h))] shrink-0 flex-col border-l border-r-line bg-r-page outline-none',
-              readerNotes.panelView.kind === 'list' || readerNotes.panelView.kind === 'attach'
-                ? 'w-[380px]'
-                : 'w-[440px]',
-            )}
-          >
-            <NotesPanel
-              {...readerNotes.panelProps}
-              inText={readerNotes.inText}
-              heading={<h2 className="font-display text-[16px] font-semibold">{t`Handwritten notes`}</h2>}
-              onClose={readerNotes.close}
-              view={readerNotes.panelView}
-              onView={readerNotes.setPanelView}
-            />
-          </aside>
-        )}
+        <ReaderRightPanels offline={offline} readerAsk={readerAsk} readerNotes={readerNotes} />
       </div>
 
       <BottomBar
@@ -907,59 +978,13 @@ export function Reader({
         onOpenChange={setTocOpen}
         {...tocTabs(() => setTocOpen(false))}
       />
-      <HighlightPopover
-        item={readerHighlights.popoverItem}
-        rect={readerHighlights.popover?.rect ?? null}
-        tone={view.book.tone}
-        onClose={readerHighlights.closePopover}
-        onColor={(color) => readerHighlights.popoverItem && highlights.recolor(readerHighlights.popoverItem.key, color)}
-        onStyle={(style) => readerHighlights.popoverItem && highlights.restyle(readerHighlights.popoverItem.key, style)}
-        onNote={() => readerHighlights.editPopoverItem()}
-        onTags={() => readerHighlights.editPopoverItem({ tags: true })}
-        drawnNote={
-          readerNotes.enabled && readerHighlights.popoverItem
-            ? {
-                exists: readerNotes.notes.links.some((link) => link.highlightId === readerHighlights.popoverItem?.id),
-                onOpen: () => {
-                  const id = readerHighlights.popoverItem?.id
-                  readerHighlights.closePopover()
-                  if (id) readerNotes.openDrawnNote(id)
-                },
-              }
-            : undefined
-        }
-        onMakeCard={offline ? undefined : () => readerHighlights.editPopoverItem({ card: true })}
-        onAsk={offline ? undefined : readerHighlights.sendPopoverQuote(readerAsk.askAbout)}
-        onExplain={offline ? undefined : readerHighlights.sendPopoverQuote(readerAsk.explain)}
-        explainDisabled={readerAsk.busy}
-        onCopy={async () => {
-          const text = readerHighlights.popoverItem?.text ?? ''
-          readerHighlights.closePopover()
-          try {
-            await navigator.clipboard.writeText(text)
-            toast(t`Copied`)
-          } catch {
-            toast(t`Couldn’t copy the passage`)
-          }
-        }}
-        onShareImage={
-          offline
-            ? undefined
-            : () => {
-                const item = readerHighlights.popoverItem
-                readerHighlights.closePopover()
-                if (item)
-                  void shareHighlightImage(
-                    { id: item.id, title: view.book.title },
-                    browserShareDeps(toast, (message) => i18n._(message)),
-                  )
-              }
-        }
-        onDelete={() => {
-          const item = readerHighlights.popoverItem
-          readerHighlights.closePopover()
-          if (item) void highlights.remove(item.key)
-        }}
+      <ReaderHighlightPopover
+        view={view}
+        offline={offline}
+        highlights={highlights}
+        readerHighlights={readerHighlights}
+        readerAsk={readerAsk}
+        readerNotes={readerNotes}
       />
       <LookupCard
         lookup={lookup}
@@ -1009,6 +1034,305 @@ export function Reader({
         />
       </NotesSheet>
     </div>
+  )
+}
+
+function ReaderMobileToolbar({
+  book,
+  tocOpen,
+  onOpenContents,
+  onShare,
+  canListen,
+  listeningHere,
+  onListenHere,
+  canReadAloud,
+  readingHere,
+  onReadAloudHere,
+  offline,
+  askExpanded,
+  onToggleAsk,
+  notesEnabled,
+  notesHere,
+  notesExpanded,
+  onToggleNotes,
+  settingsProps,
+  onToggleFullscreen,
+}: {
+  book: ReaderView['book']
+  tocOpen: boolean
+  onOpenContents: () => void
+  onShare: () => void
+  canListen: boolean
+  listeningHere: boolean
+  onListenHere: () => void
+  canReadAloud: boolean
+  readingHere: boolean
+  onReadAloudHere: () => void
+  offline: boolean
+  askExpanded: boolean
+  onToggleAsk: () => void
+  notesEnabled: boolean
+  notesHere: boolean
+  notesExpanded: boolean
+  onToggleNotes: () => void
+  settingsProps: ReaderSettingsProps
+  onToggleFullscreen: () => void
+}) {
+  const { t } = useLingui()
+  return (
+    <div
+      data-chrome
+      className="sticky top-[var(--site-nav-h)] z-30 flex h-12 items-center gap-1 border-b border-r-line bg-r-page/92 eink:bg-r-page px-2 backdrop-blur-md min-[900px]:hidden eink:h-[57px] eink:overflow-x-auto eink:[scrollbar-width:none]"
+    >
+      <IconButton label={t`Contents`} data-testid="reader-contents" onClick={onOpenContents} expanded={tocOpen}>
+        <List className="size-5" />
+      </IconButton>
+      <AppLink
+        href={book.href}
+        data-testid="reader-book-link"
+        className="flex min-w-0 flex-1 items-center gap-1 px-1 text-[14px] text-r-muted"
+      >
+        <ArrowLeft className="size-4 shrink-0" aria-hidden />
+        <span className="truncate">{book.title}</span>
+      </AppLink>
+      <IconButton label={t`Share`} data-testid="reader-share" onClick={onShare}>
+        <Share2 className="size-[18px]" />
+      </IconButton>
+      {canListen && <ListenButton listening={listeningHere} onClick={onListenHere} compact />}
+      {canReadAloud && <ReadAloudButton reading={readingHere} onClick={onReadAloudHere} compact />}
+      {offline ? <OfflineChip /> : <AskButton onClick={onToggleAsk} expanded={askExpanded} compact />}
+      <NotesChromeButton
+        where="toolbar"
+        enabled={notesEnabled}
+        notesHere={notesHere}
+        expanded={notesExpanded}
+        onClick={onToggleNotes}
+      />
+      <ReaderSettingsPopover where="toolbar" {...settingsProps} />
+      <IconButton label={t`Read fullscreen`} data-testid="reader-fullscreen" onClick={onToggleFullscreen}>
+        <Maximize className="size-[18px]" />
+      </IconButton>
+    </div>
+  )
+}
+
+function ReaderFloatingControls({
+  onShowContents,
+  canListen,
+  listeningHere,
+  onListenHere,
+  canReadAloud,
+  readingHere,
+  onReadAloudHere,
+  offline,
+  askButtonRef,
+  askOpen,
+  onToggleAsk,
+  notesEnabled,
+  notesHere,
+  notesOpen,
+  onToggleNotes,
+  settingsProps,
+  fullscreen,
+  onToggleFullscreen,
+}: {
+  onShowContents: () => void
+  canListen: boolean
+  listeningHere: boolean
+  onListenHere: () => void
+  canReadAloud: boolean
+  readingHere: boolean
+  onReadAloudHere: () => void
+  offline: boolean
+  askButtonRef: React.RefObject<HTMLButtonElement | null>
+  askOpen: boolean
+  onToggleAsk: () => void
+  notesEnabled: boolean
+  notesHere: boolean
+  notesOpen: boolean
+  onToggleNotes: () => void
+  settingsProps: ReaderSettingsProps
+  fullscreen: boolean
+  onToggleFullscreen: () => void
+}) {
+  const { t } = useLingui()
+  return (
+    <>
+      <button
+        type="button"
+        data-chrome
+        data-testid="reader-show-contents"
+        onClick={onShowContents}
+        className="fixed top-[calc(var(--site-nav-h)+16px)] left-4 z-20 hidden h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper/90 eink:bg-r-paper px-3.5 text-[13.5px] shadow-sm backdrop-blur transition hover:border-r-accent/50 eink:h-12 min-[900px]:rail-hidden:inline-flex"
+      >
+        <List className="size-4" aria-hidden />
+        {t`Contents`}
+      </button>
+      <div
+        data-chrome
+        className="sticky top-[calc(var(--site-nav-h)+16px)] z-20 float-right mr-4 flex items-center gap-2 max-[899px]:hidden"
+      >
+        {canListen && <ListenButton listening={listeningHere} onClick={onListenHere} />}
+        {canReadAloud && <ReadAloudButton reading={readingHere} onClick={onReadAloudHere} />}
+        {offline ? <OfflineChip /> : <AskButton ref={askButtonRef} onClick={onToggleAsk} expanded={askOpen} />}
+        <NotesChromeButton
+          where="floating"
+          enabled={notesEnabled}
+          notesHere={notesHere}
+          expanded={notesOpen}
+          onClick={onToggleNotes}
+        />
+        <ReaderSettingsPopover where="floating" {...settingsProps} />
+        <IconButton
+          label={t`Read fullscreen`}
+          title={t`Read fullscreen — hide menus`}
+          data-testid="reader-fullscreen"
+          onClick={onToggleFullscreen}
+          bordered
+        >
+          <Maximize className="size-[18px]" />
+        </IconButton>
+      </div>
+
+      {fullscreen && (
+        <button
+          type="button"
+          data-testid="reader-exit-fullscreen"
+          onClick={onToggleFullscreen}
+          className="fixed top-4 right-4 z-40 inline-flex h-11 items-center gap-2 rounded-full border border-r-line bg-r-paper/90 eink:bg-r-paper px-3.5 text-[13.5px] shadow-sm backdrop-blur transition hover:border-r-accent/50 eink:h-12"
+        >
+          <Minimize className="size-4" aria-hidden />
+          {t`Exit fullscreen`}
+        </button>
+      )}
+    </>
+  )
+}
+
+function ReaderRightPanels({
+  offline,
+  readerAsk,
+  readerNotes,
+}: {
+  offline: boolean
+  readerAsk: ReturnType<typeof useReaderAsk>
+  readerNotes: ReturnType<typeof useReaderNotes>
+}) {
+  const { t } = useLingui()
+  return (
+    <>
+      {!offline && (
+        <aside
+          aria-label={t`Ask this book`}
+          data-chrome
+          className="sticky top-[var(--site-nav-h)] z-20 hidden h-[calc(100dvh-var(--site-nav-h)-var(--player-h))] w-[380px] shrink-0 flex-col border-l border-r-line bg-r-page min-[900px]:ask-open:flex embed:hidden!"
+        >
+          <AskPanel
+            {...readerAsk.panelProps}
+            heading={<h2 className="font-display text-[16px] font-semibold">{t`Ask this book`}</h2>}
+            onClose={readerAsk.toggle}
+            textareaRef={readerAsk.boxRef}
+          />
+        </aside>
+      )}
+      {readerNotes.panelOpen && (
+        <aside
+          ref={readerNotes.panelRef}
+          tabIndex={-1}
+          aria-label={t`Handwritten notes`}
+          data-chrome
+          data-testid="reader-notes-panel"
+          className={cn(
+            'sticky top-[var(--site-nav-h)] z-20 flex h-[calc(100dvh-var(--site-nav-h)-var(--player-h))] shrink-0 flex-col border-l border-r-line bg-r-page outline-none',
+            readerNotes.panelView.kind === 'list' || readerNotes.panelView.kind === 'attach'
+              ? 'w-[380px]'
+              : 'w-[440px]',
+          )}
+        >
+          <NotesPanel
+            {...readerNotes.panelProps}
+            inText={readerNotes.inText}
+            heading={<h2 className="font-display text-[16px] font-semibold">{t`Handwritten notes`}</h2>}
+            onClose={readerNotes.close}
+            view={readerNotes.panelView}
+            onView={readerNotes.setPanelView}
+          />
+        </aside>
+      )}
+    </>
+  )
+}
+
+function ReaderHighlightPopover({
+  view,
+  offline,
+  highlights,
+  readerHighlights,
+  readerAsk,
+  readerNotes,
+}: {
+  view: ReaderView
+  offline: boolean
+  highlights: ReturnType<typeof useHighlights>
+  readerHighlights: ReturnType<typeof useReaderHighlights>
+  readerAsk: ReturnType<typeof useReaderAsk>
+  readerNotes: ReturnType<typeof useReaderNotes>
+}) {
+  const { t, i18n } = useLingui()
+  const toast = useToast()
+  const item = readerHighlights.popoverItem
+  return (
+    <HighlightPopover
+      item={item}
+      rect={readerHighlights.popover?.rect ?? null}
+      tone={view.book.tone}
+      onClose={readerHighlights.closePopover}
+      onColor={(color) => item && highlights.recolor(item.key, color)}
+      onStyle={(style) => item && highlights.restyle(item.key, style)}
+      onNote={() => readerHighlights.editPopoverItem()}
+      onTags={() => readerHighlights.editPopoverItem({ tags: true })}
+      drawnNote={
+        readerNotes.enabled && item
+          ? {
+              exists: readerNotes.notes.links.some((link) => link.highlightId === item.id),
+              onOpen: () => {
+                readerHighlights.closePopover()
+                readerNotes.openDrawnNote(item.id)
+              },
+            }
+          : undefined
+      }
+      onMakeCard={offline ? undefined : () => readerHighlights.editPopoverItem({ card: true })}
+      onAsk={offline ? undefined : readerHighlights.sendPopoverQuote(readerAsk.askAbout)}
+      onExplain={offline ? undefined : readerHighlights.sendPopoverQuote(readerAsk.explain)}
+      explainDisabled={readerAsk.busy}
+      onCopy={async () => {
+        const text = item?.text ?? ''
+        readerHighlights.closePopover()
+        try {
+          await navigator.clipboard.writeText(text)
+          toast(t`Copied`)
+        } catch {
+          toast(t`Couldn’t copy the passage`)
+        }
+      }}
+      onShareImage={
+        offline
+          ? undefined
+          : () => {
+              readerHighlights.closePopover()
+              if (item)
+                void shareHighlightImage(
+                  { id: item.id, title: view.book.title },
+                  browserShareDeps(toast, (message) => i18n._(message)),
+                )
+            }
+      }
+      onDelete={() => {
+        readerHighlights.closePopover()
+        if (item) void highlights.remove(item.key)
+      }}
+    />
   )
 }
 
@@ -1201,6 +1525,105 @@ function useReaderAsk({
   }
 }
 
+/** Manages in-text ink-strip writing, strip reveal scrolling, and paragraph link resolution. */
+function useNotesInText({
+  view,
+  enabled,
+  desktop,
+  notes,
+  roots,
+  viewFor,
+  pageRoot,
+  spread,
+  reduce,
+  blockInView,
+  stopFollowing,
+  follow,
+  openInPanel,
+  closeSheetFor,
+}: {
+  view: ReaderView
+  enabled: boolean
+  desktop: boolean
+  notes: ReturnType<typeof useHandwrittenNotes>
+  roots: ReadonlyMap<string, HTMLElement>
+  viewFor: (path: string) => ReaderView | null
+  pageRoot: HTMLElement | null
+  spread: { layout: SpreadLayout | null; revealRange: RevealRange }
+  reduce: boolean
+  blockInView: () => TextPlace | null
+  stopFollowing: () => void
+  follow: (chapter: string | null) => void
+  openInPanel: (note: NoteToOpen) => void
+  closeSheetFor: (paper: boolean) => void
+}) {
+  const router = useRouter()
+  const writer = useOpenStrip({
+    links: notes.links,
+    reload: notes.reload,
+    roots,
+    viewFor,
+    onOpenNote: (noteId) => {
+      if (desktop) openInPanel({ kind: 'note', id: noteId })
+      else void router.navigate({ to: '/account/notes/$id', params: { id: noteId } })
+    },
+  })
+  const writing = writer.open !== null
+  /** Writing in the text stops following the voice, whose next page turn would take the strip away; it goes on. */
+  useEffect(() => {
+    if (!writing) return
+    stopFollowing()
+    follow(null)
+  }, [writing, stopFollowing, follow])
+
+  /**
+   * Brings a strip into view: in two columns the spread holding it, which growing may have moved it out of; otherwise
+   * the window scrolls as little as shows it, and for one that has grown only when it is off screen, so the paper
+   * doesn't move under the pen between strokes.
+   */
+  const revealStrip = (strip: HTMLElement, why: 'opened' | 'grown') => {
+    const range = document.createRange()
+    range.selectNodeContents(strip)
+    spread.revealRange(range, null)
+    const by = spread.layout ? 0 : stripScroll(strip.getBoundingClientRect(), why)
+    if (by !== 0) window.scrollBy({ top: by, behavior: reduce ? 'auto' : 'smooth' })
+  }
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a page drawn again (`view`) may have other blocks
+  const hasBlocks = useMemo(() => pageRoot !== null && textBlocks(pageRoot).length > 0, [pageRoot, view])
+  const inText: NotesInText | undefined =
+    enabled && hasBlocks
+      ? {
+          onWrite: () => {
+            const place = blockInView()
+            closeSheetFor(place !== null)
+            if (place) writer.write(null, place)
+          },
+          placeInView: () => {
+            const place = blockInView()
+            const root = place && roots.get(place.path)
+            const page = place && viewFor(place.path)
+            return root && page ? paragraphLink(page, root, place.start) : null
+          },
+          writing: writer.open?.noteId ?? null,
+          onGoToWriting: () => {
+            closeSheetFor(true)
+            document.querySelector<HTMLElement>(WRITING)?.focus()
+          },
+        }
+      : undefined
+
+  /** Opens paper below the block that holds the selection's last character. */
+  const writeBelowSelection = (end: number, path: string) => {
+    document.getSelection()?.removeAllRanges()
+    const root = roots.get(path)
+    const block = root && blockAt(root, end - 1)
+    if (block) writer.write(null, { path, start: block.start })
+  }
+
+  return { writer, writing, inText, revealStrip, writeBelowSelection }
+}
+
 /** Manages handwritten notes panel, phone sheet, and in-text ink-strip writing state. */
 function useReaderNotes({
   view,
@@ -1317,69 +1740,26 @@ function useReaderNotes({
     event.preventDefault()
     openInPanel({ kind: 'note', id: noteId })
   }
-  const writer = useOpenStrip({
-    links: notes.links,
-    reload: notes.reload,
-    roots,
-    viewFor,
-    onOpenNote: (noteId) => {
-      if (desktop) openInPanel({ kind: 'note', id: noteId })
-      else void router.navigate({ to: '/account/notes/$id', params: { id: noteId } })
-    },
-  })
-  const writing = writer.open !== null
-  /** Writing in the text stops following the voice, whose next page turn would take the strip away; it goes on. */
-  useEffect(() => {
-    if (!writing) return
-    stopFollowing()
-    follow(null)
-  }, [writing, stopFollowing, follow])
-  /**
-   * Brings a strip into view: in two columns the spread holding it, which growing may have moved it out of; otherwise
-   * the window scrolls as little as shows it, and for one that has grown only when it is off screen, so the paper
-   * doesn't move under the pen between strokes.
-   */
-  const revealStrip = (strip: HTMLElement, why: 'opened' | 'grown') => {
-    const range = document.createRange()
-    range.selectNodeContents(strip)
-    spread.revealRange(range, null)
-    const by = spread.layout ? 0 : stripScroll(strip.getBoundingClientRect(), why)
-    if (by !== 0) window.scrollBy({ top: by, behavior: reduce ? 'auto' : 'smooth' })
-  }
   const closeSheetFor = (paper: boolean) => {
     sheetOpensPaper.current = paper
     setSheetOpen(false)
   }
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a page drawn again (`view`) may have other blocks
-  const hasBlocks = useMemo(() => pageRoot !== null && textBlocks(pageRoot).length > 0, [pageRoot, view])
-  const inText: NotesInText | undefined =
-    enabled && hasBlocks
-      ? {
-          onWrite: () => {
-            const place = blockInView()
-            closeSheetFor(place !== null)
-            if (place) writer.write(null, place)
-          },
-          placeInView: () => {
-            const place = blockInView()
-            const root = place && roots.get(place.path)
-            const page = place && viewFor(place.path)
-            return root && page ? paragraphLink(page, root, place.start) : null
-          },
-          writing: writer.open?.noteId ?? null,
-          onGoToWriting: () => {
-            closeSheetFor(true)
-            document.querySelector<HTMLElement>(WRITING)?.focus()
-          },
-        }
-      : undefined
-  /** Opens paper below the block that holds the selection's last character. */
-  const writeBelowSelection = (end: number, path: string) => {
-    document.getSelection()?.removeAllRanges()
-    const root = roots.get(path)
-    const block = root && blockAt(root, end - 1)
-    if (block) writer.write(null, { path, start: block.start })
-  }
+  const { writer, writing, inText, revealStrip, writeBelowSelection } = useNotesInText({
+    view,
+    enabled,
+    desktop,
+    notes,
+    roots,
+    viewFor,
+    pageRoot,
+    spread,
+    reduce,
+    blockInView,
+    stopFollowing,
+    follow,
+    openInPanel,
+    closeSheetFor,
+  })
   const panelProps = {
     notes,
     newNote: newNoteSearch(view.book.slug, positionOf(view)),
@@ -1755,13 +2135,19 @@ function turnForVoice({
  * Turning pages inside the chapter keeps following; leaving it by hand stops following until Listen is pressed again.
  * When the narration's sentences are known (`byClip`), `useOverlayFollow` turns to the sentence's page instead.
  */
-function useListenHere(
-  view: ReaderView,
-  audio: AudiobookPlayer | null,
-  embedded: boolean,
-  intent: NavigationIntent,
-  byClip: boolean,
-) {
+function useListenHere({
+  view,
+  audio,
+  embedded,
+  intent,
+  byClip,
+}: {
+  view: ReaderView
+  audio: AudiobookPlayer | null
+  embedded: boolean
+  intent: NavigationIntent
+  byClip: boolean
+}) {
   const router = useRouter()
   const player = usePlayer()
   const tocHref = view.toc[view.chapterIndex]?.href ?? null
@@ -2032,15 +2418,23 @@ function useScrollAway(active: boolean, stop: () => void) {
   }, [active, stop])
 }
 
-function useVoiceOnPage(
-  view: ReaderView,
-  roots: ReadonlyMap<string, HTMLElement>,
-  viewFor: (path: string) => ReaderView | null,
-  embedded: boolean,
-  column: React.RefObject<ColumnHandle | null> | null,
-  intent: NavigationIntent,
-  reveal: RevealRange,
-) {
+function useVoiceOnPage({
+  view,
+  roots,
+  viewFor,
+  embedded,
+  column,
+  intent,
+  reveal,
+}: {
+  view: ReaderView
+  roots: ReadonlyMap<string, HTMLElement>
+  viewFor: (path: string) => ReaderView | null
+  embedded: boolean
+  column: React.RefObject<ColumnHandle | null> | null
+  intent: NavigationIntent
+  reveal: RevealRange
+}) {
   const router = useRouter()
   const { readAloud } = usePlayer()
   const canReadAloud = readAloud.supported && !embedded
@@ -2282,14 +2676,9 @@ function useMeasuredSpread(
  * When spreads end on the same page, scrolls the window to the text the reader was at, just below the bars. Not to the
  * page's first text, which would leave the chapter's heading above the window.
  */
-function restoreWindowScrollAfterSpreads(
-  root: HTMLElement,
-  anchorOffset: number | null,
-  hadSpreads: boolean,
-  samePage: boolean,
-) {
-  const moved = anchorOffset !== null && anchorOffset !== firstTextReached(root, () => true)
-  const range = samePage && hadSpreads && moved ? rangeAt(root, anchorOffset ?? 0) : null
+function restoreWindowScrollAfterSpreads(root: HTMLElement, anchorOffset: number | null) {
+  if (anchorOffset === null || anchorOffset === firstTextReached(root, () => true)) return
+  const range = rangeAt(root, anchorOffset)
   if (range) window.scrollBy({ top: range.getBoundingClientRect().top - bandTop() - 24 })
 }
 
@@ -2319,6 +2708,54 @@ function snapSpreadOnScroll(
     show(spreads, at > spreads.index ? Math.round(at) : Math.ceil(at - 0.5))
   }
   note(spreads)
+}
+
+/** Mounts spread tracking, initial scroll positioning, resize relayout, and scroll-snap listeners on `flow`. */
+function mountSpreads({
+  flow,
+  root,
+  way,
+  samePage,
+  turn,
+  anchor,
+  shown,
+  show,
+  note,
+  relayout,
+}: {
+  flow: HTMLElement
+  root: HTMLElement
+  way: SpreadWay
+  samePage: boolean
+  turn: Turn
+  anchor: React.RefObject<number | null>
+  shown: React.RefObject<ShownSpreads | null>
+  show: (spreads: ShownSpreads, index: number) => void
+  note: (spreads: ShownSpreads) => void
+  relayout: (spreads: ShownSpreads) => void
+}): () => void {
+  if (window.scrollY !== 0) window.scrollTo({ top: 0 })
+  const spreads: ShownSpreads = { flow, root, ...way, pitch: 1, index: 0, count: 1 }
+  shown.current = spreads
+  recount(spreads)
+  if (samePage) {
+    const range = anchor.current === null ? null : rangeAt(root, anchor.current)
+    show(spreads, range ? spreadOf(spreads, range) : 0)
+  } else {
+    show(spreads, turn === 'back' ? spreads.count - 1 : 0)
+    note(spreads)
+  }
+  /** The flow or its text resized, as when the window does or a picture loads. */
+  const observer = new ResizeObserver(() => relayout(spreads))
+  observer.observe(flow)
+  observer.observe(root)
+  const onScroll = () => snapSpreadOnScroll(spreads, way, show, note)
+  flow.addEventListener('scroll', onScroll)
+  return () => {
+    observer.disconnect()
+    flow.removeEventListener('scroll', onScroll)
+    if (shown.current === spreads) shown.current = null
+  }
 }
 
 /**
@@ -2463,33 +2900,22 @@ function useSpread(
     if (!flow) {
       shown.current = null
       setMore(NO_MORE)
-      restoreWindowScrollAfterSpreads(root, anchor.current, Boolean(before?.spreads), samePage)
+      if (samePage && before?.spreads) restoreWindowScrollAfterSpreads(root, anchor.current)
       if (!samePage) anchor.current = null
       return
     }
-    if (window.scrollY !== 0) window.scrollTo({ top: 0 })
-    const way: SpreadWay = { axis: layout?.axis ?? 'across', progression }
-    const spreads: ShownSpreads = { flow, root, ...way, pitch: 1, index: 0, count: 1 }
-    shown.current = spreads
-    recount(spreads)
-    if (samePage) {
-      const range = anchor.current === null ? null : rangeAt(root, anchor.current)
-      show(spreads, range ? spreadOf(spreads, range) : 0)
-    } else {
-      show(spreads, turnRef.current === 'back' ? spreads.count - 1 : 0)
-      note(spreads)
-    }
-    /** The flow or its text resized, as when the window does or a picture loads. */
-    const observer = new ResizeObserver(() => relayout(spreads))
-    observer.observe(flow)
-    observer.observe(root)
-    const onScroll = () => snapSpreadOnScroll(spreads, way, show, note)
-    flow.addEventListener('scroll', onScroll)
-    return () => {
-      observer.disconnect()
-      flow.removeEventListener('scroll', onScroll)
-      if (shown.current === spreads) shown.current = null
-    }
+    return mountSpreads({
+      flow,
+      root,
+      way: { axis: layout?.axis ?? 'across', progression },
+      samePage,
+      turn: turnRef.current,
+      anchor,
+      shown,
+      show,
+      note,
+      relayout,
+    })
   }, [path, pageRoot, layout, progression, show, note, relayout])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs whenever the type's settings change.

@@ -217,6 +217,68 @@ function SpeedControls({
   )
 }
 
+function SpeedStage({
+  source,
+  word,
+  lang,
+  dir,
+  atPageEnd,
+  atBookEnd,
+  wordCount,
+  index,
+  onNextPage,
+}: {
+  source: SpeedSource | null
+  word: RsvpWord | undefined
+  lang: string
+  dir: TextDirection
+  atPageEnd: boolean
+  atBookEnd: boolean
+  wordCount: number
+  index: number
+  onNextPage: () => void
+}) {
+  const { t } = useLingui()
+  return (
+    <div className="flex w-full max-w-[40rem] flex-1 flex-col items-center justify-center gap-6">
+      {atPageEnd && source ? (
+        <div dir={dir} className="flex flex-col items-center gap-4 text-center">
+          <p role="status" className="text-[17px] text-r-muted">
+            {atBookEnd ? t`End of the book.` : t`End of page`}
+          </p>
+          {!atBookEnd && (
+            <button
+              type="button"
+              data-testid="reader-speed-next-page"
+              onClick={onNextPage}
+              className="inline-flex h-11 items-center gap-2 rounded-full border border-r-line px-5 text-[14px] transition hover:border-r-accent/50 eink:h-12"
+            >
+              {t`Next page`}
+              <ChevronsRight className="size-4 rtl:-scale-x-100" aria-hidden />
+            </button>
+          )}
+        </div>
+      ) : (
+        <p
+          data-testid="reader-speed-word"
+          lang={lang}
+          dir={dir}
+          className="min-h-[1.3em] text-center font-reader text-[clamp(2rem,8vw,3.5rem)] leading-tight break-words"
+        >
+          {source ? word?.text : t`Loading the next page…`}
+        </p>
+      )}
+      <progress
+        data-testid="reader-speed-progress"
+        aria-label={t`Progress through the page`}
+        value={wordCount === 0 ? 0 : index + 1}
+        max={Math.max(1, wordCount)}
+        className="h-1 w-full max-w-[24rem] accent-r-accent"
+      />
+    </div>
+  )
+}
+
 /**
  * Speed reading: the page one word at a time, large and centred in the book's type, in a modal dialog over the reader.
  * It opens playing, from `source.from`, each word shown for its `wordMs`, with a bar of progress through the page.
@@ -273,8 +335,6 @@ export function SpeedReader({
 
   const close = () => onClose(root && word ? { root, start: word.start, end: word.end } : null)
 
-  const forwardKey = dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight'
-  const backKey = dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft'
   const onKeyDown = (event: React.KeyboardEvent) => {
     /** The page's own keys stay off while speed reading is open. */
     event.stopPropagation()
@@ -283,17 +343,15 @@ export function SpeedReader({
     /** Space presses a focused button, as it always does, unless that button is Pause itself. */
     const button = (event.target as Element).closest?.('button')
     if (key === ' ' && button && button !== toggleButton.current) return
-    const actions = new Map<string, () => void>([
-      [' ', toggle],
-      [forwardKey, () => toSentence(1)],
-      [backKey, () => toSentence(-1)],
-      ['ArrowUp', () => changePace(1)],
-      ['ArrowDown', () => changePace(-1)],
-    ])
-    const run = actions.get(key)
-    if (!run) return
+    const forwardKey = dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight'
+    const backKey = dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft'
+    if (key === ' ') toggle()
+    else if (key === forwardKey) toSentence(1)
+    else if (key === backKey) toSentence(-1)
+    else if (key === 'ArrowUp') changePace(1)
+    else if (key === 'ArrowDown') changePace(-1)
+    else return
     event.preventDefault()
-    run()
   }
 
   return (
@@ -322,42 +380,17 @@ export function SpeedReader({
             </button>
           </div>
 
-          <div className="flex w-full max-w-[40rem] flex-1 flex-col items-center justify-center gap-6">
-            {atPageEnd && source ? (
-              <div dir={dir} className="flex flex-col items-center gap-4 text-center">
-                <p role="status" className="text-[17px] text-r-muted">
-                  {atBookEnd ? t`End of the book.` : t`End of page`}
-                </p>
-                {!atBookEnd && (
-                  <button
-                    type="button"
-                    data-testid="reader-speed-next-page"
-                    onClick={onNextPage}
-                    className="inline-flex h-11 items-center gap-2 rounded-full border border-r-line px-5 text-[14px] transition hover:border-r-accent/50 eink:h-12"
-                  >
-                    {t`Next page`}
-                    <ChevronsRight className="size-4 rtl:-scale-x-100" aria-hidden />
-                  </button>
-                )}
-              </div>
-            ) : (
-              <p
-                data-testid="reader-speed-word"
-                lang={lang}
-                dir={dir}
-                className="min-h-[1.3em] text-center font-reader text-[clamp(2rem,8vw,3.5rem)] leading-tight break-words"
-              >
-                {source ? word?.text : t`Loading the next page…`}
-              </p>
-            )}
-            <progress
-              data-testid="reader-speed-progress"
-              aria-label={t`Progress through the page`}
-              value={words.length === 0 ? 0 : index + 1}
-              max={Math.max(1, words.length)}
-              className="h-1 w-full max-w-[24rem] accent-r-accent"
-            />
-          </div>
+          <SpeedStage
+            source={source}
+            word={word}
+            lang={lang}
+            dir={dir}
+            atPageEnd={atPageEnd}
+            atBookEnd={atBookEnd}
+            wordCount={words.length}
+            index={index}
+            onNextPage={onNextPage}
+          />
 
           <SpeedControls
             dir={dir}

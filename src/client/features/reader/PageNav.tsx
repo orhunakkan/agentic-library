@@ -129,36 +129,7 @@ export function BottomBar({
           <span id={hintId} hidden>
             <Trans>Changes what progress shows: the page, the percentage or the time left</Trans>
           </span>
-          {dots.length > 1 && tier && (
-            <ol
-              dir={progression}
-              data-testid="reader-page-dots"
-              className={cn('hidden items-center', tier[1])}
-              aria-label={t`Pages in this chapter`}
-            >
-              {dots.map((dot, i) => {
-                const number = i + 1
-                return (
-                  <li key={dot.href}>
-                    <AppLink
-                      href={dot.href}
-                      data-testid="reader-page-dot"
-                      data-key={dot.href}
-                      preload={false}
-                      aria-label={t`Page ${number}`}
-                      aria-current={dot.current ? 'page' : undefined}
-                      className={cn(
-                        'box-content block h-1.5 rounded-full bg-clip-content py-[9px] transition-all forced-colors:forced-color-adjust-none',
-                        dot.current
-                          ? 'w-[18px] px-[3px] bg-r-accent forced-colors:bg-[Highlight]'
-                          : 'w-1.5 px-[9px] bg-r-line hover:bg-r-muted forced-colors:bg-[CanvasText]',
-                      )}
-                    />
-                  </li>
-                )
-              })}
-            </ol>
-          )}
+          {dots.length > 1 && tier && <ChapterDots dots={dots} progression={progression} showClass={tier[1]} />}
           <button
             type="button"
             data-testid="reader-share"
@@ -172,6 +143,48 @@ export function BottomBar({
         <PageLink target={next} direction="next" goTo={goTo} progression={progression} />
       </div>
     </nav>
+  )
+}
+
+function ChapterDots({
+  dots,
+  progression,
+  showClass,
+}: {
+  dots: ReaderView['nav']['dots']
+  progression: TextDirection
+  showClass: string
+}) {
+  const { t } = useLingui()
+  return (
+    <ol
+      dir={progression}
+      data-testid="reader-page-dots"
+      className={cn('hidden items-center', showClass)}
+      aria-label={t`Pages in this chapter`}
+    >
+      {dots.map((dot, i) => {
+        const number = i + 1
+        return (
+          <li key={dot.href}>
+            <AppLink
+              href={dot.href}
+              data-testid="reader-page-dot"
+              data-key={dot.href}
+              preload={false}
+              aria-label={t`Page ${number}`}
+              aria-current={dot.current ? 'page' : undefined}
+              className={cn(
+                'box-content block h-1.5 rounded-full bg-clip-content py-[9px] transition-all forced-colors:forced-color-adjust-none',
+                dot.current
+                  ? 'w-[18px] px-[3px] bg-r-accent forced-colors:bg-[Highlight]'
+                  : 'w-1.5 px-[9px] bg-r-line hover:bg-r-muted forced-colors:bg-[CanvasText]',
+              )}
+            />
+          </li>
+        )
+      })}
+    </ol>
   )
 }
 
