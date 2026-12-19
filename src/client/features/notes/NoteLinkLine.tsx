@@ -35,15 +35,13 @@ export function NewNoteLinkLine({ bookTitle, made }: { bookTitle: string; made: 
 
 /** The sentence naming where a stored note sits: book, page, highlight, or a page the book no longer has. */
 function LinkSummary({ link, book, pageLabel }: { link: NoteLinkView; book: ReactNode; pageLabel: string | null }) {
+  if (!link.place && link.kind === 'passage') {
+    return <Trans>On a highlight in {book}. Its page can’t be found in the book any more.</Trans>
+  }
   if (!link.place) {
-    if (link.kind === 'passage') {
-      return <Trans>On a highlight in {book}. Its page can’t be found in the book any more.</Trans>
-    }
     return <Trans>On {book}. Its page can’t be found in the book any more.</Trans>
   }
-  if (link.kind === 'passage') {
-    return <Trans>On a highlight in {book}</Trans>
-  }
+  if (link.kind === 'passage') return <Trans>On a highlight in {book}</Trans>
   if (link.strip) {
     return (
       <Trans>

@@ -1,7 +1,16 @@
 import { plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Copy, CopyPlus, Trash2 } from 'lucide-react'
-import { type CSSProperties, type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type RefObject,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import type { Stroke } from '~/shared/notes/format'
 import { PAGE_WIDTH } from '~/shared/notes/page'
 import { HIGHLIGHTER_COLORS, type Ink, inkShade, type PageColor, PEN_COLORS } from '~/shared/notes/palette'
@@ -75,6 +84,93 @@ export interface SelectionActions {
   onDuplicate: () => void
 }
 
+/** Tracks the selection toolbar's rendered pixel size so it stays clamped inside the page frame. */
+function useBarSize(barRef: RefObject<HTMLDivElement | null>) {
+  const [size, setSize] = useState({ width: 0, height: 0 })
+  useLayoutEffect(() => {
+    const bar = barRef.current
+    if (!bar) return
+    const measure = () => setSize({ width: bar.offsetWidth, height: bar.offsetHeight })
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(bar)
+    return () => observer.disconnect()
+  }, [barRef])
+  return size
+}
+
+/** Projects the selected strokes' bounds and toolbar placement into frame CSS pixels. */
+function selectionGeometry(strokes: readonly Stroke[], view: FrameView, barSize: { width: number; height: number }) {
+  const { width, height, camera } = view
+  const pixelsPerUnit = (width * camera.zoom) / PAGE_WIDTH
+  const box = selectionBox(strokes)
+  const left = (box.minX - camera.x) * pixelsPerUnit
+  const top = (box.minY - camera.y) * pixelsPerUnit
+  const right = (box.maxX - camera.x) * pixelsPerUnit
+  const bottom = (box.maxY - camera.y) * pixelsPerUnit
+  const above = top - GAP - barSize.height
+  return {
+    left,
+    top,
+    right,
+    bottom,
+    barTop: within(above >= GAP ? above : bottom + GAP, GAP, height - barSize.height - GAP),
+    barLeft: within(left, GAP, width - barSize.width - GAP),
+  }
+}
+
+/** Floating action bar above or below the selection: tool colour swatches, Copy, Duplicate, and Delete. */
+function SelectionToolbar({
+  barRef,
+  strokes,
+  pageColor,
+  style,
+  actions,
+}: {
+  barRef: RefObject<HTMLDivElement | null>
+  strokes: readonly Stroke[]
+  pageColor: PageColor
+  style: CSSProperties
+  actions: Pick<SelectionActions, 'onRecolour' | 'onCopy' | 'onDuplicate' | 'onDelete'>
+}) {
+  const { t } = useLingui()
+  const swatches = swatchesFor(strokes)
+  /** A colour is pressed when every selected stroke of its tool is in it. */
+  const inColour = (ink: Ink) => strokes.every((stroke) => stroke.tool !== ink.tool || stroke.color === ink.color)
+  return (
+    <div
+      ref={barRef}
+      role="toolbar"
+      aria-label={t`Selection`}
+      data-testid="note-selection-bar"
+      data-selection-bar
+      className="flex items-center gap-0.5 rounded-full border border-line bg-surface p-1 shadow-[0_1px_4px_rgb(0_0_0/0.18)]"
+      style={style}
+      onKeyDown={moveFocusInBar}
+    >
+      {swatches.map((ink) => (
+        <SwatchButton
+          key={`${ink.tool}-${ink.color}`}
+          ink={ink}
+          pageColor={pageColor}
+          pressed={inColour(ink)}
+          onClick={() => actions.onRecolour(ink)}
+        />
+      ))}
+      {swatches.length > 0 && <Divider />}
+      <ToolButton label={t`Copy selection`} onClick={actions.onCopy} testId="note-selection-copy">
+        <Copy className="size-[18px]" aria-hidden />
+      </ToolButton>
+      <ToolButton label={t`Duplicate selection`} onClick={actions.onDuplicate} testId="note-selection-duplicate">
+        <CopyPlus className="size-[18px]" aria-hidden />
+      </ToolButton>
+      <ToolButton label={t`Delete selection`} onClick={actions.onDelete} testId="note-selection-delete">
+        <Trash2 className="size-[18px]" aria-hidden />
+      </ToolButton>
+    </div>
+  )
+}
+
 /**
  * The selected strokes of a page, shown over its frame through its camera: a dashed box round their ink with a resize
  * handle at its bottom right, and above it (below it near the top of the frame, and always inside the frame) a bar to
@@ -106,11 +202,11 @@ export function SelectionBox({
   actions: SelectionActions
 }) {
   const { t } = useLingui()
-  const { onDelete, onClear, onMove, onScale, onRecolour, onCopy, onDuplicate } = actions
+  const { onDelete, onClear, onMove, onScale } = actions
   const groupRef = useRef<HTMLDivElement>(null)
   const hintId = useId()
   const barRef = useRef<HTMLDivElement>(null)
-  const [barSize, setBarSize] = useState({ width: 0, height: 0 })
+  const barSize = useBarSize(barRef)
 
   /** The group takes focus once for each selection made, not after each change to it, which keeps it anyway. */
   useEffect(() => {
@@ -119,27 +215,8 @@ export function SelectionBox({
     groupRef.current?.focus({ preventScroll: true })
   }, [focusKey, focused])
 
-  useLayoutEffect(() => {
-    const bar = barRef.current
-    if (!bar) return
-    const measure = () => setBarSize({ width: bar.offsetWidth, height: bar.offsetHeight })
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(bar)
-    return () => observer.disconnect()
-  }, [])
-
-  const { width, height, camera, busy } = view
-  const pixelsPerUnit = (width * camera.zoom) / PAGE_WIDTH
-  const box = selectionBox(strokes)
-  const left = (box.minX - camera.x) * pixelsPerUnit
-  const top = (box.minY - camera.y) * pixelsPerUnit
-  const right = (box.maxX - camera.x) * pixelsPerUnit
-  const bottom = (box.maxY - camera.y) * pixelsPerUnit
-  const above = top - GAP - barSize.height
-  const barTop = within(above >= GAP ? above : bottom + GAP, GAP, height - barSize.height - GAP)
-  const barLeft = within(left, GAP, width - barSize.width - GAP)
-  const hidden: CSSProperties = busy ? { opacity: 0 } : {}
+  const { left, top, right, bottom, barTop, barLeft } = selectionGeometry(strokes, view, barSize)
+  const hidden: CSSProperties = view.busy ? { opacity: 0 } : {}
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey) return
@@ -157,9 +234,6 @@ export function SelectionBox({
   }
 
   const count = strokes.length
-  const swatches = swatchesFor(strokes)
-  /** A colour is pressed when every selected stroke of its tool is in it. */
-  const inColour = (ink: Ink) => strokes.every((stroke) => stroke.tool !== ink.tool || stroke.color === ink.color)
   return (
     <div style={LAYER} data-selection-layer>
       {/** What the keyboard does to the selection, given as the box's description, as nothing on screen says it. */}
@@ -203,36 +277,13 @@ export function SelectionBox({
           style={{ width: HANDLE, height: HANDLE }}
         />
       </div>
-      <div
-        ref={barRef}
-        role="toolbar"
-        aria-label={t`Selection`}
-        data-testid="note-selection-bar"
-        data-selection-bar
-        className="flex items-center gap-0.5 rounded-full border border-line bg-surface p-1 shadow-[0_1px_4px_rgb(0_0_0/0.18)]"
+      <SelectionToolbar
+        barRef={barRef}
+        strokes={strokes}
+        pageColor={pageColor}
         style={{ position: 'absolute', left: barLeft, top: barTop, pointerEvents: 'auto', ...hidden }}
-        onKeyDown={moveFocusInBar}
-      >
-        {swatches.map((ink) => (
-          <SwatchButton
-            key={`${ink.tool}-${ink.color}`}
-            ink={ink}
-            pageColor={pageColor}
-            pressed={inColour(ink)}
-            onClick={() => onRecolour(ink)}
-          />
-        ))}
-        {swatches.length > 0 && <Divider />}
-        <ToolButton label={t`Copy selection`} onClick={onCopy} testId="note-selection-copy">
-          <Copy className="size-[18px]" aria-hidden />
-        </ToolButton>
-        <ToolButton label={t`Duplicate selection`} onClick={onDuplicate} testId="note-selection-duplicate">
-          <CopyPlus className="size-[18px]" aria-hidden />
-        </ToolButton>
-        <ToolButton label={t`Delete selection`} onClick={onDelete} testId="note-selection-delete">
-          <Trash2 className="size-[18px]" aria-hidden />
-        </ToolButton>
-      </div>
+        actions={actions}
+      />
     </div>
   )
 }

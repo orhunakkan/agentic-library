@@ -780,6 +780,320 @@ function NoRoomNotice({ number }: { number: number }) {
 }
 
 /**
+ * Tracks strokes touched during an in-progress eraser drag, hiding them immediately and committing a single erase
+ * history step when the drag ends (or restoring them if a stylus takes over from a palm).
+ */
+function useEraseDrag({
+  historyRef,
+  onActivePage,
+  onCommitErase,
+}: {
+  historyRef: RefObject<History>
+  onActivePage: (pageId: string) => void
+  onCommitErase: (pageId: string, touched: ReadonlySet<Stroke>) => void
+}) {
+  const erasing = useRef<ReadonlySet<Stroke>>(NOTHING_ERASED)
+  const [hidden, setHidden] = useState<ReadonlySet<Stroke>>(NOTHING_ERASED)
+
+  const onErase = (pageId: string, path: number[] | null) => {
+    onActivePage(pageId)
+    if (path === null) {
+      const touched = erasing.current
+      erasing.current = NOTHING_ERASED
+      setHidden(NOTHING_ERASED)
+      if (touched.size > 0) onCommitErase(pageId, touched)
+      return
+    }
+    const strokes = strokesOn(historyRef.current.pages, pageId)
+    const hit = [...strokesHitBy(strokes, path, ERASER_RADIUS)].map((index) => strokes[index] as Stroke)
+    const fresh = hit.filter((stroke) => !erasing.current.has(stroke))
+    if (fresh.length === 0) return
+    erasing.current = new Set([...erasing.current, ...fresh])
+    setHidden(erasing.current)
+  }
+
+  /** Shows the strokes a palm was erasing again, as the pen has taken over. */
+  const onEraseDropped = () => {
+    erasing.current = NOTHING_ERASED
+    setHidden(NOTHING_ERASED)
+  }
+
+  return { hidden, onErase, onEraseDropped }
+}
+
+/**
+ * Blocks leaving a note with unsaved changes (or failed saves in a strip), while allowing page turns beside the reader
+ * and reloads/deletes that explicitly mark `leaving`.
+ */
+function useNoteLeaveGuard({
+  panel,
+  strip,
+  unsaved,
+  hasSaveFailed,
+  leaving,
+}: {
+  panel: boolean
+  strip?: StripOptions
+  unsaved: () => boolean
+  hasSaveFailed: () => boolean
+  leaving: RefObject<boolean>
+}) {
+  const { t } = useLingui()
+  const asksToLeave = (pathname: string) => {
+    if (panel) return false
+    return strip ? hasSaveFailed() && !leaving.current && !strip.staysOpen(pathname) : unsaved()
+  }
+  useBlocker({
+    shouldBlockFn: ({ next }) => {
+      if (!asksToLeave(next.pathname) || window.confirm(t`This note has changes that aren’t saved yet. Leave anyway?`))
+        return false
+      strip?.onStayed()
+      return true
+    },
+    enableBeforeUnload: unsaved,
+  })
+}
+
+/**
+ * Keys that work from anywhere in the editor but a text field: Escape clears the selection, Ctrl or ⌘ + C copies it,
+ * and, with the Select tool in hand, Ctrl or ⌘ + V pastes the copied ink.
+ */
+function handleEditorKey(
+  event: KeyboardEvent<HTMLElement>,
+  { tool, ink }: { tool: ToolState['tool']; ink: ReturnType<typeof useInkSelection> },
+): void {
+  if (event.defaultPrevented || event.altKey) return
+  if (event.target instanceof HTMLElement && event.target.closest('input, textarea, [contenteditable="true"]')) return
+  const command = (event.ctrlKey || event.metaKey) && !event.shiftKey ? event.key.toLowerCase() : null
+  if (command === 'c' && ink.selection) ink.copySelection()
+  else if (command === 'v' && tool === 'select' && ink.clipboard.length > 0) {
+    const pageId = ink.pastePage()
+    if (pageId) ink.paste(pageId)
+  } else if (event.key === 'Escape' && ink.selection) ink.dropSelection()
+  else return
+  event.preventDefault()
+}
+
+/** Top chrome of the note page and side panel: back link, title, save/copy status, AI, Export, and Delete. */
+function NoteEditorHeader({
+  panel,
+  name,
+  title,
+  noteId,
+  statusText,
+  copied,
+  aiProvider,
+  pages,
+  pageTexts,
+  link,
+  pageColor,
+  whenSaved,
+  onRename,
+  onShowPage,
+  onDeleted,
+}: {
+  panel: boolean
+  name: string
+  title: string | null
+  noteId: string | null
+  statusText: MessageDescriptor | null
+  copied: string
+  aiProvider?: AiProvider
+  pages: readonly EditorPage[]
+  pageTexts: ReturnType<typeof usePageTexts>
+  link: EditorNote['link']
+  pageColor: ReturnType<typeof resolvePageColor>
+  whenSaved: () => Promise<boolean>
+  onRename: (next: string | null) => Promise<boolean>
+  onShowPage: (pageId: string) => void
+  onDeleted: () => void
+}) {
+  const { t } = useLingui()
+  return (
+    <>
+      {!panel && (
+        <Link
+          to="/account/notes"
+          className="mb-3 inline-flex items-center gap-1.5 text-[14px] font-medium text-muted transition hover:text-ink"
+          data-testid="note-back"
+        >
+          <ArrowLeft className="size-4" aria-hidden />
+          {t`Notes`}
+        </Link>
+      )}
+      <div
+        className={panel ? 'mb-3 flex items-center justify-end gap-2' : 'mb-4 flex items-center justify-between gap-3'}
+      >
+        {!panel && <NoteTitle name={name} title={title} onRename={onRename} />}
+        <div className="flex shrink-0 items-center gap-2">
+          <p
+            role="status"
+            aria-label={t`Save status`}
+            className="text-[13.5px] text-muted"
+            data-testid="note-save-status"
+          >
+            {statusText && t(statusText)}
+          </p>
+          <p role="status" className="sr-only" data-testid="note-copied">
+            {copied}
+          </p>
+          {!panel && noteId !== null && aiProvider && (
+            <NoteAi
+              noteId={noteId}
+              provider={aiProvider}
+              pages={pages}
+              texts={pageTexts.texts}
+              link={link}
+              whenSaved={whenSaved}
+              onText={pageTexts.keep}
+              onShowPage={onShowPage}
+            />
+          )}
+          {!panel && (
+            <ExportNote
+              pages={pages}
+              texts={pages.map((page) => {
+                const known = pageTexts.texts.get(page.id)
+                return known && isCurrentText(known, page.strokes) ? known.text.text : null
+              })}
+              pageColor={pageColor}
+              name={name}
+            />
+          )}
+          {noteId !== null && (
+            <DeleteNote
+              id={noteId}
+              name={name}
+              label={t`Delete note`}
+              className="inline-flex size-10 items-center justify-center rounded-full text-muted transition hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/40 dark:hover:text-red-300"
+              onDeleted={onDeleted}
+            >
+              <Trash2 className="size-[18px]" aria-hidden />
+            </DeleteNote>
+          )}
+        </div>
+      </div>
+    </>
+  )
+}
+
+/** Stacked page slots for the full note and side panel, followed by the Add page button and page limit note. */
+function NotePageList({
+  pages,
+  panel,
+  noteId,
+  selecting,
+  aiProvider,
+  ink,
+  pageTexts,
+  atPageLimit,
+  canvasOf,
+  onTemplate,
+  onMovePage,
+  onDeletePage,
+  onAddPage,
+  onReload,
+}: {
+  pages: readonly EditorPage[]
+  panel: boolean
+  noteId: string | null
+  selecting: boolean
+  aiProvider?: AiProvider
+  ink: ReturnType<typeof useInkSelection>
+  pageTexts: ReturnType<typeof usePageTexts>
+  atPageLimit: boolean
+  canvasOf: (page: EditorPage) => ComponentProps<typeof PageSlot>['canvas']
+  onTemplate: (pageId: string, template: PageTemplate) => void
+  onMovePage: (pageId: string, by: -1 | 1) => void
+  onDeletePage: (pageId: string) => void
+  onAddPage: () => void
+  onReload: () => void
+}) {
+  const { t } = useLingui()
+  const limitId = useId()
+  const total = pages.length
+  return (
+    <>
+      <div className="flex flex-col gap-8">
+        {pages.map((page, index) => {
+          const number = index + 1
+          /**
+           * A page's text shows on the note's own page, where AI is offered, not beside the reader. A stored page with
+           * ink and none offers to type it, and one with no ink still says its text was removed.
+           */
+          const hasText = pageTexts.texts.has(page.id) || pageTexts.drafts.has(page.id)
+          const showsText =
+            !panel && noteId !== null && (hasText || page.strokes.length > 0 || pageTexts.said.has(page.id))
+          return (
+            <PageSlot
+              key={page.id}
+              id={page.id}
+              number={number}
+              total={total}
+              nearAtFirst={index === 0}
+              layout={panel ? 'panel' : 'page'}
+              hasText={hasText}
+              text={
+                showsText && (
+                  <PageTextPanel
+                    number={number}
+                    page={page}
+                    texts={pageTexts}
+                    provider={aiProvider ?? 'anthropic'}
+                    onReload={onReload}
+                  />
+                )
+              }
+              notice={ink.noRoom === page.id && <NoRoomNotice number={number} />}
+              actions={
+                <>
+                  <PageInkButtons
+                    selecting={selecting}
+                    hasClipboard={ink.clipboard.length > 0}
+                    hasStrokes={page.strokes.length > 0}
+                    number={number}
+                    onPaste={() => ink.paste(page.id)}
+                    onSelectAll={() => ink.select(page.id, page.strokes)}
+                  />
+                  <PageMenu
+                    number={number}
+                    total={total}
+                    inked={page.strokes.length > 0}
+                    template={page.template}
+                    onTemplate={(template) => onTemplate(page.id, template)}
+                    onMove={(by) => onMovePage(page.id, by)}
+                    onDelete={() => onDeletePage(page.id)}
+                  />
+                </>
+              }
+              canvas={canvasOf(page)}
+            />
+          )
+        })}
+      </div>
+      <div className="mt-8 flex flex-col items-center gap-2">
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={onAddPage}
+          disabled={atPageLimit}
+          aria-describedby={atPageLimit ? limitId : undefined}
+          data-testid="note-add-page"
+        >
+          <Plus className="size-[18px]" aria-hidden />
+          {t`Add page`}
+        </Button>
+        {atPageLimit && (
+          <p id={limitId} className="text-[13.5px] text-muted" data-testid="note-page-limit">
+            <Trans>A note holds up to {MAX_PAGES_PER_NOTE} pages. Start a new note to keep writing.</Trans>
+          </p>
+        )}
+      </div>
+    </>
+  )
+}
+
+/**
  * The note editor: up to 50 A4 pages, one under the other, each ruled with the template its menu chooses and drawn on
  * with a pen or a mouse. Each page zooms from 100% to 400% inside its own frame, with two fingers, the wheel or its
  * zoom buttons, while the toolbar and the column stay put; zoom is a view, never saved. With the Select tool, a lasso
@@ -832,16 +1146,11 @@ export function NoteEditor({
   const { t, i18n } = useLingui()
   const locale = intlLocale(i18n.locale)
   const inText = layout === 'strip'
+  const panel = layout === 'panel'
   /** What a new note's page is ruled with until a template is chosen: nothing in a book's text. */
   const newTemplate = useRef<PageTemplate>(inText ? 'blank' : DEFAULT_TEMPLATE)
   const [history, setHistory] = useState<History>(() => startHistory(openingPages(note, newTemplate.current)))
   const [tools, setTools] = useState<ToolState>(INITIAL_TOOLS)
-  /**
-   * The strokes the eraser has touched in the drag under way, hidden at once and taken off when the drag ends. They are
-   * kept as strokes, not places in the list, as an undo or redo during the drag moves the others about.
-   */
-  const erasing = useRef<ReadonlySet<Stroke>>(NOTHING_ERASED)
-  const [hidden, setHidden] = useState<ReadonlySet<Stroke>>(NOTHING_ERASED)
   const [colorChoice, setColorChoice] = useState(pageColorChoice)
   const pageColor = resolvePageColor(colorChoice, useSiteDark())
   const [noteId, setNoteId] = useState(note?.id ?? null)
@@ -854,7 +1163,6 @@ export function NoteEditor({
   useEffect(() => {
     if (shown) showPage(shown)
   }, [shown])
-  const limitId = useId()
 
   /**
    * The latest history, kept here as each change is made rather than at the next render, so a save that starts before
@@ -891,6 +1199,13 @@ export function NoteEditor({
     commitHistory(next)
   }
 
+  const { hidden, onErase, onEraseDropped } = useEraseDrag({
+    historyRef,
+    onActivePage: ink.noteActivePage,
+    onCommitErase: (pageId, touched) =>
+      change((current) => eraseStrokes(current, pageId, placesOf(strokesOn(current.pages, pageId), touched))),
+  })
+
   const pageTexts = usePageTexts({
     note,
     noteId,
@@ -900,30 +1215,10 @@ export function NoteEditor({
     whenSaved: autosave.whenSaved,
   })
 
-  /**
-   * Leaving after a conflict (to reload) or a delete mustn't ask about changes, which can't be saved anyway.
-   */
+  /** Leaving after a conflict (to reload) or a delete mustn't ask about changes, which can't be saved anyway. */
   const leaving = useRef(false)
   const unsaved = () => (autosave.hasUnsaved() || pageTexts.unsaved()) && !leaving.current
-  /**
-   * Beside the reader, a route change is a page turn, which the note stays open across, so it never asks. In the text
-   * it is open while its page is, and saves at once when that goes, so it asks only when saving has failed. Every one
-   * asks before the tab is closed, and saves at once when it closes, as the effect's cleanup flushes.
-   */
-  const panel = layout === 'panel'
-  const asksToLeave = (pathname: string) => {
-    if (panel) return false
-    return strip ? autosave.hasSaveFailed() && !leaving.current && !strip.staysOpen(pathname) : unsaved()
-  }
-  useBlocker({
-    shouldBlockFn: ({ next }) => {
-      if (!asksToLeave(next.pathname) || window.confirm(t`This note has changes that aren’t saved yet. Leave anyway?`))
-        return false
-      strip?.onStayed()
-      return true
-    },
-    enableBeforeUnload: unsaved,
-  })
+  useNoteLeaveGuard({ panel, strip, unsaved, hasSaveFailed: autosave.hasSaveFailed, leaving })
 
   useImperativeHandle(handle, () => ({
     settle: autosave.settle,
@@ -948,65 +1243,21 @@ export function NoteEditor({
     setTools(next)
   }
 
-  /**
-   * Keys that work from anywhere in the editor but a text field: Escape clears the selection, Ctrl or ⌘ + C copies it,
-   * and, with the Select tool in hand, Ctrl or ⌘ + V pastes the copied ink.
-   */
-  const onEditorKey = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.defaultPrevented || event.altKey) return
-    if (event.target instanceof HTMLElement && event.target.closest('input, textarea, [contenteditable="true"]')) return
-    const command = (event.ctrlKey || event.metaKey) && !event.shiftKey ? event.key.toLowerCase() : null
-    if (command === 'c' && ink.selection) ink.copySelection()
-    else if (command === 'v' && tools.tool === 'select' && ink.clipboard.length > 0) {
-      const pageId = ink.pastePage()
-      if (pageId) ink.paste(pageId)
-    } else if (event.key === 'Escape' && ink.selection) ink.dropSelection()
-    else return
-    event.preventDefault()
-  }
-
-  const onErase = (pageId: string, path: number[] | null) => {
-    ink.noteActivePage(pageId)
-    if (path === null) {
-      const touched = erasing.current
-      erasing.current = NOTHING_ERASED
-      setHidden(NOTHING_ERASED)
-      if (touched.size > 0) {
-        change((current) => eraseStrokes(current, pageId, placesOf(strokesOn(current.pages, pageId), touched)))
-      }
-      return
-    }
-    const strokes = strokesOn(history.pages, pageId)
-    const hit = [...strokesHitBy(strokes, path, ERASER_RADIUS)].map((index) => strokes[index] as Stroke)
-    const fresh = hit.filter((stroke) => !erasing.current.has(stroke))
-    if (fresh.length === 0) return
-    erasing.current = new Set([...erasing.current, ...fresh])
-    setHidden(erasing.current)
-  }
-
-  /** Shows the strokes a palm was erasing again, as the pen has taken over. */
-  const onEraseDropped = () => {
-    erasing.current = NOTHING_ERASED
-    setHidden(NOTHING_ERASED)
-  }
+  const onEditorKey = (event: KeyboardEvent<HTMLElement>) => handleEditorKey(event, { tool: tools.tool, ink })
 
   const atPageLimit = history.pages.length >= MAX_PAGES_PER_NOTE
-
   const onAddPage = () => {
     if (atPageLimit) return
     const pageId = newSessionId()
     change((current) => addPage(current, pageId))
     setShown({ pageId, always: true })
   }
-
   const onTemplate = (pageId: string, template: PageTemplate) =>
     change((current) => setTemplate(current, pageId, template))
-
   const onMovePage = (pageId: string, by: -1 | 1) => {
     change((current) => movePage(current, pageId, by))
     setShown({ pageId, always: false, focus: by < 0 ? 'up' : 'down' })
   }
-
   /** Deletes a page, and moves focus to the page that takes its place, or the one before when it was the last. */
   const onDeletePage = (pageId: string) => {
     const { pages } = historyRef.current
@@ -1016,7 +1267,6 @@ export function NoteEditor({
     change((current) => removePage(current, pageId))
     if (next) setShown({ pageId: next.id, always: false, focus: 'page' })
   }
-
   /** Undoes or redoes, and scrolls the page it changed into view when it is off screen. */
   const step = (move: (current: History) => History, pageId: string | null) => {
     ink.clearSelection()
@@ -1064,8 +1314,6 @@ export function NoteEditor({
   }
 
   const name = title ?? (createdAt === null ? t`New note` : noteName({ title: null, createdAt }, locale))
-
-  const total = history.pages.length
   const statusText = STATUS_TEXT[autosave.status]
   const Frame = panel ? PanelFrame : PageFrame
   const selecting = tools.tool === 'select'
@@ -1163,68 +1411,23 @@ export function NoteEditor({
   }
   return (
     <Frame onKeyDown={onEditorKey}>
-      {!panel && (
-        <Link
-          to="/account/notes"
-          className="mb-3 inline-flex items-center gap-1.5 text-[14px] font-medium text-muted transition hover:text-ink"
-          data-testid="note-back"
-        >
-          <ArrowLeft className="size-4" aria-hidden />
-          {t`Notes`}
-        </Link>
-      )}
-      <div
-        className={panel ? 'mb-3 flex items-center justify-end gap-2' : 'mb-4 flex items-center justify-between gap-3'}
-      >
-        {!panel && <NoteTitle name={name} title={title} onRename={rename} />}
-        <div className="flex shrink-0 items-center gap-2">
-          <p
-            role="status"
-            aria-label={t`Save status`}
-            className="text-[13.5px] text-muted"
-            data-testid="note-save-status"
-          >
-            {statusText && t(statusText)}
-          </p>
-          <p role="status" className="sr-only" data-testid="note-copied">
-            {ink.copied}
-          </p>
-          {!panel && noteId !== null && aiProvider && (
-            <NoteAi
-              noteId={noteId}
-              provider={aiProvider}
-              pages={history.pages}
-              texts={pageTexts.texts}
-              link={link}
-              whenSaved={autosave.whenSaved}
-              onText={pageTexts.keep}
-              onShowPage={(pageId) => setShown({ pageId, always: true, focus: 'page' })}
-            />
-          )}
-          {!panel && (
-            <ExportNote
-              pages={history.pages}
-              texts={history.pages.map((page) => {
-                const known = pageTexts.texts.get(page.id)
-                return known && isCurrentText(known, page.strokes) ? known.text.text : null
-              })}
-              pageColor={pageColor}
-              name={name}
-            />
-          )}
-          {noteId !== null && (
-            <DeleteNote
-              id={noteId}
-              name={name}
-              label={t`Delete note`}
-              className="inline-flex size-10 items-center justify-center rounded-full text-muted transition hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/40 dark:hover:text-red-300"
-              onDeleted={deleted}
-            >
-              <Trash2 className="size-[18px]" aria-hidden />
-            </DeleteNote>
-          )}
-        </div>
-      </div>
+      <NoteEditorHeader
+        panel={panel}
+        name={name}
+        title={title}
+        noteId={noteId}
+        statusText={statusText}
+        copied={ink.copied}
+        aiProvider={aiProvider}
+        pages={history.pages}
+        pageTexts={pageTexts}
+        link={link}
+        pageColor={pageColor}
+        whenSaved={autosave.whenSaved}
+        onRename={rename}
+        onShowPage={(pageId) => setShown({ pageId, always: true, focus: 'page' })}
+        onDeleted={deleted}
+      />
       {link ? (
         <NoteLinkLine link={link} onDetached={detached} />
       ) : (
@@ -1244,81 +1447,22 @@ export function NoteEditor({
           )}
         </Toolbar>
       </div>
-      <div className="flex flex-col gap-8">
-        {history.pages.map((page, index) => {
-          const number = index + 1
-          /**
-           * A page's text shows on the note's own page, where AI is offered, not beside the reader. A stored page with
-           * ink and none offers to type it, and one with no ink still says its text was removed.
-           */
-          const hasText = pageTexts.texts.has(page.id) || pageTexts.drafts.has(page.id)
-          const showsText =
-            !panel && noteId !== null && (hasText || page.strokes.length > 0 || pageTexts.said.has(page.id))
-          return (
-            <PageSlot
-              key={page.id}
-              id={page.id}
-              number={number}
-              total={total}
-              nearAtFirst={index === 0}
-              layout={panel ? 'panel' : 'page'}
-              hasText={hasText}
-              text={
-                showsText && (
-                  <PageTextPanel
-                    number={number}
-                    page={page}
-                    texts={pageTexts}
-                    provider={aiProvider ?? 'anthropic'}
-                    onReload={reload}
-                  />
-                )
-              }
-              notice={ink.noRoom === page.id && <NoRoomNotice number={number} />}
-              actions={
-                <>
-                  <PageInkButtons
-                    selecting={selecting}
-                    hasClipboard={ink.clipboard.length > 0}
-                    hasStrokes={page.strokes.length > 0}
-                    number={number}
-                    onPaste={() => ink.paste(page.id)}
-                    onSelectAll={() => ink.select(page.id, page.strokes)}
-                  />
-                  <PageMenu
-                    number={number}
-                    total={total}
-                    inked={page.strokes.length > 0}
-                    template={page.template}
-                    onTemplate={(template) => onTemplate(page.id, template)}
-                    onMove={(by) => onMovePage(page.id, by)}
-                    onDelete={() => onDeletePage(page.id)}
-                  />
-                </>
-              }
-              canvas={canvasOf(page)}
-            />
-          )
-        })}
-      </div>
-      <div className="mt-8 flex flex-col items-center gap-2">
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={onAddPage}
-          disabled={atPageLimit}
-          aria-describedby={atPageLimit ? limitId : undefined}
-          data-testid="note-add-page"
-        >
-          <Plus className="size-[18px]" aria-hidden />
-          {t`Add page`}
-        </Button>
-        {atPageLimit && (
-          <p id={limitId} className="text-[13.5px] text-muted" data-testid="note-page-limit">
-            <Trans>A note holds up to {MAX_PAGES_PER_NOTE} pages. Start a new note to keep writing.</Trans>
-          </p>
-        )}
-      </div>
+      <NotePageList
+        pages={history.pages}
+        panel={panel}
+        noteId={noteId}
+        selecting={selecting}
+        aiProvider={aiProvider}
+        ink={ink}
+        pageTexts={pageTexts}
+        atPageLimit={atPageLimit}
+        canvasOf={canvasOf}
+        onTemplate={onTemplate}
+        onMovePage={onMovePage}
+        onDeletePage={onDeletePage}
+        onAddPage={onAddPage}
+        onReload={reload}
+      />
     </Frame>
   )
 }

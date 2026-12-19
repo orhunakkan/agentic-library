@@ -39,6 +39,148 @@ function pagePng(page: NotePage, pageColor: PageColor): Promise<Blob> {
   })
 }
 
+/** Builds the export file named for the note: every page for a PDF, or the chosen page for PNG and SVG. */
+async function buildExportFile({
+  pages,
+  texts,
+  format,
+  pageIndex,
+  includeText,
+  pageColor,
+  name,
+}: {
+  pages: readonly Pick<EditorPage, 'strokes' | 'template'>[]
+  texts: readonly (string | null)[]
+  format: ExportFormat
+  pageIndex: number
+  includeText: boolean
+  pageColor: PageColor
+  name: string
+}): Promise<File> {
+  const notePages = pages.map((page) => notePageOf(page.strokes, page.template))
+  if (format === 'pdf') {
+    const pdf = await notePdf(notePages, { pageColor, title: name, texts: includeText ? texts : undefined })
+    return new File([pdf], exportFileName(name, format), { type: 'application/pdf' })
+  }
+  const page = notePages[pageIndex] ?? EMPTY_PAGE
+  const fileName = exportFileName(name, format, pageIndex + 1)
+  if (format === 'svg') return new File([pageSvg(page, { pageColor })], fileName, { type: 'image/svg+xml' })
+  return new File([await pagePng(page, pageColor)], fileName, { type: 'image/png' })
+}
+
+function FormatFieldset({ format, onChange }: { format: ExportFormat; onChange: (next: ExportFormat) => void }) {
+  const { t } = useLingui()
+  return (
+    <fieldset className="mt-4">
+      <legend className="text-[14px] font-medium text-ink">{t`Format`}</legend>
+      <div className="mt-1 flex flex-col">
+        {FORMATS.map((option) => (
+          <label key={option.format} className="flex min-h-11 items-center gap-2.5 text-[15px] text-ink">
+            <input
+              type="radio"
+              name="note-export-format"
+              value={option.format}
+              checked={format === option.format}
+              onChange={() => onChange(option.format)}
+              className="size-4 accent-[var(--color-accent)]"
+              data-testid="note-export-format"
+            />
+            <span>
+              <span className="font-medium">{option.name}</span>
+              <span className="text-muted"> · {t(option.holds)}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
+function ExportOptions({
+  format,
+  pageCount,
+  pageIndex,
+  onPageIndex,
+  inked,
+  withText,
+  includeText,
+  onIncludeText,
+}: {
+  format: ExportFormat
+  pageCount: number
+  pageIndex: number
+  onPageIndex: (index: number) => void
+  inked: number
+  withText: number
+  includeText: boolean
+  onIncludeText: (checked: boolean) => void
+}) {
+  const { t } = useLingui()
+  const pageId = useId()
+  const textId = useId()
+  if (format !== 'pdf') {
+    if (pageCount <= 1) return null
+    return (
+      <div className="mt-3">
+        <label htmlFor={pageId} className="block text-[14px] font-medium text-ink">
+          {t`Page`}
+        </label>
+        <select
+          id={pageId}
+          value={pageIndex}
+          onChange={(event) => onPageIndex(Number(event.target.value))}
+          className={SELECT}
+          data-testid="note-export-page"
+        >
+          {Array.from({ length: pageCount }, (_, index) => {
+            const number = index + 1
+            return (
+              // biome-ignore lint/suspicious/noArrayIndexKey: a page's place is what the option names
+              <option key={index} value={index}>
+                {t`Page ${number}`}
+              </option>
+            )
+          })}
+        </select>
+      </div>
+    )
+  }
+  if (withText > 0) {
+    return (
+      <div className="mt-3">
+        <label className="flex min-h-11 items-center gap-2.5 text-[15px] text-ink">
+          <input
+            type="checkbox"
+            checked={includeText}
+            onChange={(event) => onIncludeText(event.target.checked)}
+            aria-describedby={textId}
+            className="size-4 shrink-0 accent-[var(--color-accent)]"
+            data-testid="note-export-text"
+          />
+          <span>
+            <Plural
+              value={inked}
+              one="Include the page’s text, so the PDF can be searched"
+              other={`Include the text of ${withText} of # pages, so the PDF can be searched`}
+            />
+          </span>
+        </label>
+        <p id={textId} className="text-[13.5px] leading-relaxed text-muted">
+          <Trans>A word found is marked near where it’s written, not exactly on it.</Trans>
+        </p>
+      </div>
+    )
+  }
+  if (inked > 0) {
+    return (
+      <p className="mt-3 text-[14px] leading-relaxed text-muted" data-testid="note-export-no-text">
+        <Trans>Read the handwriting first to make the PDF searchable.</Trans>
+      </p>
+    )
+  }
+  return null
+}
+
 /**
  * The note's Export button and its dialog. The file is made here, on the device, from the pages the editor shows,
  * so strokes not saved yet are in it and nothing is sent to Folio. The browser-only work (canvas, Blob, download link)
@@ -61,8 +203,6 @@ export function ExportNote({
 }) {
   const { t } = useLingui()
   const titleId = useId()
-  const pageId = useId()
-  const textId = useId()
   const [open, setOpen] = useState(false)
   const [format, setFormat] = useState<ExportFormat>('pdf')
   const [pageIndex, setPageIndex] = useState(0)
@@ -91,26 +231,13 @@ export function ExportNote({
     setOpen(false)
   }
 
-  /** The file, named for the note: every page for a PDF, the chosen page for PNG and SVG. */
-  const makeFile = async (): Promise<File> => {
-    const notePages = pages.map((page) => notePageOf(page.strokes, page.template))
-    if (format === 'pdf') {
-      const pdf = await notePdf(notePages, { pageColor, title: name, texts: includeText ? texts : undefined })
-      return new File([pdf], exportFileName(name, format), { type: 'application/pdf' })
-    }
-    const page = notePages[pageIndex] ?? EMPTY_PAGE
-    const fileName = exportFileName(name, format, pageIndex + 1)
-    if (format === 'svg') return new File([pageSvg(page, { pageColor })], fileName, { type: 'image/svg+xml' })
-    return new File([await pagePng(page, pageColor)], fileName, { type: 'image/png' })
-  }
-
   const exportFile = async () => {
     attempt.current += 1
     const mine = attempt.current
     setMaking(true)
     setFailed(false)
     try {
-      const file = await makeFile()
+      const file = await buildExportFile({ pages, texts, format, pageIndex, includeText, pageColor, name })
       if (attempt.current !== mine) return
       downloadFile(file)
       close()
@@ -135,81 +262,17 @@ export function ExportNote({
       </button>
       <Modal open={open} labelledBy={titleId} onClose={close}>
         <DialogTitle id={titleId}>{t`Export note`}</DialogTitle>
-        <fieldset className="mt-4">
-          <legend className="text-[14px] font-medium text-ink">{t`Format`}</legend>
-          <div className="mt-1 flex flex-col">
-            {FORMATS.map((option) => (
-              <label key={option.format} className="flex min-h-11 items-center gap-2.5 text-[15px] text-ink">
-                <input
-                  type="radio"
-                  name="note-export-format"
-                  value={option.format}
-                  checked={format === option.format}
-                  onChange={() => setFormat(option.format)}
-                  className="size-4 accent-[var(--color-accent)]"
-                  data-testid="note-export-format"
-                />
-                <span>
-                  <span className="font-medium">{option.name}</span>
-                  <span className="text-muted"> · {t(option.holds)}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        {format !== 'pdf' && pages.length > 1 && (
-          <div className="mt-3">
-            <label htmlFor={pageId} className="block text-[14px] font-medium text-ink">
-              {t`Page`}
-            </label>
-            <select
-              id={pageId}
-              value={pageIndex}
-              onChange={(event) => setPageIndex(Number(event.target.value))}
-              className={SELECT}
-              data-testid="note-export-page"
-            >
-              {pages.map((_, index) => {
-                const number = index + 1
-                return (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: a page's place is what the option names
-                  <option key={index} value={index}>
-                    {t`Page ${number}`}
-                  </option>
-                )
-              })}
-            </select>
-          </div>
-        )}
-        {format === 'pdf' && withText > 0 && (
-          <div className="mt-3">
-            <label className="flex min-h-11 items-center gap-2.5 text-[15px] text-ink">
-              <input
-                type="checkbox"
-                checked={includeText}
-                onChange={(event) => setIncludeText(event.target.checked)}
-                aria-describedby={textId}
-                className="size-4 shrink-0 accent-[var(--color-accent)]"
-                data-testid="note-export-text"
-              />
-              <span>
-                <Plural
-                  value={inked}
-                  one="Include the page’s text, so the PDF can be searched"
-                  other={`Include the text of ${withText} of # pages, so the PDF can be searched`}
-                />
-              </span>
-            </label>
-            <p id={textId} className="text-[13.5px] leading-relaxed text-muted">
-              <Trans>A word found is marked near where it’s written, not exactly on it.</Trans>
-            </p>
-          </div>
-        )}
-        {format === 'pdf' && withText === 0 && inked > 0 && (
-          <p className="mt-3 text-[14px] leading-relaxed text-muted" data-testid="note-export-no-text">
-            <Trans>Read the handwriting first to make the PDF searchable.</Trans>
-          </p>
-        )}
+        <FormatFieldset format={format} onChange={setFormat} />
+        <ExportOptions
+          format={format}
+          pageCount={pages.length}
+          pageIndex={pageIndex}
+          onPageIndex={setPageIndex}
+          inked={inked}
+          withText={withText}
+          includeText={includeText}
+          onIncludeText={setIncludeText}
+        />
         <p className="mt-4 text-[14px] leading-relaxed text-muted">
           <Trans>
             Exports the page as you see it, with its template, on your page colour. It’s made on this device; nothing is

@@ -66,21 +66,21 @@ export function NoteThumbnail({
   )
 }
 
+function EditedWhen({ when, updatedAt }: { when: ReturnType<typeof editedWhen>; updatedAt: string }) {
+  if (when.kind === 'now') return <Trans>Edited just now</Trans>
+  const time = <time dateTime={updatedAt}>{when.text}</time>
+  if (when.kind === 'ago') return <Trans>Edited {time}</Trans>
+  return <Trans>Edited on {time}</Trans>
+}
+
 /** When a note was last edited, the time in a `time` element, and how many pages it holds when that is more than one. */
 function EditedLine({ updatedAt, now, pageCount }: { updatedAt: string; now: number; pageCount: number }) {
   const { t, i18n } = useLingui()
   const when = editedWhen(updatedAt, now, intlLocale(i18n.locale))
   const pages = t`${plural(pageCount, { one: '# page', other: '# pages' })}`
-  const time = when.kind === 'now' ? null : <time dateTime={updatedAt}>{when.text}</time>
   return (
     <>
-      {when.kind === 'now' ? (
-        <Trans>Edited just now</Trans>
-      ) : when.kind === 'ago' ? (
-        <Trans>Edited {time}</Trans>
-      ) : (
-        <Trans>Edited on {time}</Trans>
-      )}
+      <EditedWhen when={when} updatedAt={updatedAt} />
       {pageCount > 1 && ` · ${pages}`}
     </>
   )

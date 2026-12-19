@@ -180,23 +180,23 @@ function NotesListContent({
   onDelete: (id: string) => void
 }) {
   const { t } = useLingui()
+  if (notes.length === 0 && searching) {
+    return (
+      <p role="status" className="mt-8 text-[14.5px] text-muted" data-testid="notes-search-none">
+        <Trans>
+          No notes match.{' '}
+          <Link
+            to={ACTION}
+            className="font-medium text-accent underline underline-offset-2"
+            data-testid="notes-search-clear"
+          >
+            Clear
+          </Link>
+        </Trans>
+      </p>
+    )
+  }
   if (notes.length === 0) {
-    if (searching) {
-      return (
-        <p role="status" className="mt-8 text-[14.5px] text-muted" data-testid="notes-search-none">
-          <Trans>
-            No notes match.{' '}
-            <Link
-              to={ACTION}
-              className="font-medium text-accent underline underline-offset-2"
-              data-testid="notes-search-clear"
-            >
-              Clear
-            </Link>
-          </Trans>
-        </p>
-      )
-    }
     return (
       <p className="mt-10 text-[14.5px] text-muted" data-testid="notes-empty">
         <Trans>No notes yet. Start one with New note: write or draw on its first page, and it saves itself.</Trans>

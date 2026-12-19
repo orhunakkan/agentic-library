@@ -269,12 +269,37 @@ export function NotesPanel({
   )
 }
 
-/** The panel's list view: notes on this page, elsewhere in the book, and those whose page is gone. */
-function NotesPanelList({
+/** Loading or failure placeholder for the notes list panel. */
+function NotesPanelStatus({ state, onRetry }: { state: 'loading' | 'failed'; onRetry: () => void }) {
+  const { t } = useLingui()
+  if (state === 'loading') {
+    return (
+      <p className="mt-5 px-2 text-[14px] text-r-muted" data-testid="notes-panel-loading">
+        <Trans>Loading your notes…</Trans>
+      </p>
+    )
+  }
+  return (
+    <div className="mt-5 px-2 text-[14px] text-r-muted" data-testid="notes-panel-failed">
+      <p>
+        <Trans>Your notes couldn’t be loaded.</Trans>
+      </p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="mt-2 inline-flex min-h-11 items-center font-medium text-r-accent underline-offset-2 hover:underline"
+        data-testid="notes-panel-retry"
+      >
+        {t`Try again`}
+      </button>
+    </div>
+  )
+}
+
+/** Sections of notes on this page, elsewhere in the book, and those whose page is gone. */
+function ReadyNotesList({
   notes,
   newNote,
-  heading,
-  onClose,
   onNavigate,
   highlightColor,
   inText,
@@ -284,8 +309,6 @@ function NotesPanelList({
 }: {
   notes: PanelNotes
   newNote: NewNoteSearch
-  heading: ReactNode
-  onClose: () => void
   onNavigate?: () => void
   highlightColor?: (highlightId: string) => HighlightColor | undefined
   inText?: NotesInText
@@ -321,125 +344,145 @@ function NotesPanelList({
     }
   }
   return (
+    <>
+      <Section title={t`On this page`}>
+        {here.map((link) => (
+          <NoteItem key={link.noteId} link={link} action={showAction(link)} onAttached={notes.reload}>
+            <Link
+              to="/account/notes/$id"
+              params={{ id: link.noteId }}
+              className={ROW}
+              onClick={onOpenHere({ kind: 'note', id: link.noteId })}
+              data-testid="notes-panel-note"
+            >
+              <NoteThumbnail
+                note={{ id: link.noteId, revision: link.revision }}
+                pageColor={pageColor}
+                className="w-9 shrink-0 rounded-sm"
+              />
+              <NoteLabel link={link} highlightColor={highlightColor} />
+            </Link>
+          </NoteItem>
+        ))}
+      </Section>
+      {here.length === 0 && (
+        <p className="px-2 text-[14px] text-r-muted" data-testid="notes-panel-none-here">
+          <Trans>No notes on this page yet.</Trans>
+        </p>
+      )}
+      <Link
+        to="/account/notes/new"
+        search={newNote}
+        onClick={newLink ? onOpenHere({ kind: 'new', link: newLink }) : onNavigate}
+        className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-r-line px-4 text-[14px] font-medium transition hover:border-r-accent/50"
+        data-testid="reader-new-note"
+      >
+        <Plus className="size-4" aria-hidden />
+        {t`New note on this page`}
+      </Link>
+      {inText && (
+        <div className="mt-2">
+          <button
+            type="button"
+            onClick={inText.onWrite}
+            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-r-line px-4 text-[14px] font-medium transition hover:border-r-accent/50"
+            data-testid="notes-panel-write"
+          >
+            <PenLine className="size-4" aria-hidden />
+            {t`Write in the text`}
+          </button>
+        </div>
+      )}
+      {onAttach && newLink && (
+        <div className="mt-2">
+          <AttachButton ref={attachButtonRef} onClick={() => onAttach(newLink)} />
+        </div>
+      )}
+      {elsewhere.length > 0 && (
+        <Section title={t`Elsewhere in this book`}>
+          {elsewhere.map((link) => (
+            <li key={link.noteId}>
+              <AppLink
+                href={link.place?.pageHref ?? ''}
+                preload={false}
+                onClick={onNavigate}
+                className={`${ROW} justify-between`}
+                data-testid="notes-panel-elsewhere"
+              >
+                <NoteLabel link={link} highlightColor={highlightColor} />
+                <span className="shrink-0 text-[12.5px] text-r-muted">
+                  {link.place && pageLabelText(i18n, link.place.label)}
+                </span>
+              </AppLink>
+            </li>
+          ))}
+        </Section>
+      )}
+      {missing.length > 0 && (
+        <Section title={t`Not found in this book`}>
+          {missing.map((link) => (
+            <NoteItem key={link.noteId} link={link} action={attachAction(link)} onAttached={notes.reload}>
+              <Link
+                to="/account/notes/$id"
+                params={{ id: link.noteId }}
+                onClick={onOpenHere({ kind: 'note', id: link.noteId })}
+                className={ROW}
+                data-testid="notes-panel-missing"
+              >
+                <NoteLabel link={link} highlightColor={highlightColor} />
+              </Link>
+            </NoteItem>
+          ))}
+        </Section>
+      )}
+    </>
+  )
+}
+
+/** The panel's list view: notes on this page, elsewhere in the book, and those whose page is gone. */
+function NotesPanelList({
+  notes,
+  newNote,
+  heading,
+  onClose,
+  onNavigate,
+  highlightColor,
+  inText,
+  onOpenHere,
+  onAttach,
+  attachButtonRef,
+}: {
+  notes: PanelNotes
+  newNote: NewNoteSearch
+  heading: ReactNode
+  onClose: () => void
+  onNavigate?: () => void
+  highlightColor?: (highlightId: string) => HighlightColor | undefined
+  inText?: NotesInText
+  onOpenHere: (next: NoteToOpen) => (event: MouseEvent) => void
+  onAttach?: (link: NoteLinkRequest) => void
+  attachButtonRef: Ref<HTMLButtonElement>
+}) {
+  return (
     <div className="flex h-full min-h-0 flex-col font-sans text-r-ink" data-testid="notes-panel">
       <div className="flex items-center gap-1 border-b border-r-line py-2 pr-2 pl-5">
         <div className="min-w-0 flex-1">{heading}</div>
         <ClosePanelButton onClose={onClose} />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-6">
-        {notes.state === 'loading' && (
-          <p className="mt-5 px-2 text-[14px] text-r-muted" data-testid="notes-panel-loading">
-            <Trans>Loading your notes…</Trans>
-          </p>
-        )}
-        {notes.state === 'failed' && (
-          <div className="mt-5 px-2 text-[14px] text-r-muted" data-testid="notes-panel-failed">
-            <p>
-              <Trans>Your notes couldn’t be loaded.</Trans>
-            </p>
-            <button
-              type="button"
-              onClick={notes.reload}
-              className="mt-2 inline-flex min-h-11 items-center font-medium text-r-accent underline-offset-2 hover:underline"
-              data-testid="notes-panel-retry"
-            >
-              {t`Try again`}
-            </button>
-          </div>
-        )}
-        {notes.state === 'ready' && (
-          <>
-            <Section title={t`On this page`}>
-              {here.map((link) => (
-                <NoteItem key={link.noteId} link={link} action={showAction(link)} onAttached={notes.reload}>
-                  <Link
-                    to="/account/notes/$id"
-                    params={{ id: link.noteId }}
-                    className={ROW}
-                    onClick={onOpenHere({ kind: 'note', id: link.noteId })}
-                    data-testid="notes-panel-note"
-                  >
-                    <NoteThumbnail
-                      note={{ id: link.noteId, revision: link.revision }}
-                      pageColor={pageColor}
-                      className="w-9 shrink-0 rounded-sm"
-                    />
-                    <NoteLabel link={link} highlightColor={highlightColor} />
-                  </Link>
-                </NoteItem>
-              ))}
-            </Section>
-            {here.length === 0 && (
-              <p className="px-2 text-[14px] text-r-muted" data-testid="notes-panel-none-here">
-                <Trans>No notes on this page yet.</Trans>
-              </p>
-            )}
-            <Link
-              to="/account/notes/new"
-              search={newNote}
-              onClick={newLink ? onOpenHere({ kind: 'new', link: newLink }) : onNavigate}
-              className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-r-line px-4 text-[14px] font-medium transition hover:border-r-accent/50"
-              data-testid="reader-new-note"
-            >
-              <Plus className="size-4" aria-hidden />
-              {t`New note on this page`}
-            </Link>
-            {inText && (
-              <div className="mt-2">
-                <button
-                  type="button"
-                  onClick={inText.onWrite}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-full border border-r-line px-4 text-[14px] font-medium transition hover:border-r-accent/50"
-                  data-testid="notes-panel-write"
-                >
-                  <PenLine className="size-4" aria-hidden />
-                  {t`Write in the text`}
-                </button>
-              </div>
-            )}
-            {onAttach && newLink && (
-              <div className="mt-2">
-                <AttachButton ref={attachButtonRef} onClick={() => onAttach(newLink)} />
-              </div>
-            )}
-            {elsewhere.length > 0 && (
-              <Section title={t`Elsewhere in this book`}>
-                {elsewhere.map((link) => (
-                  <li key={link.noteId}>
-                    <AppLink
-                      href={link.place?.pageHref ?? ''}
-                      preload={false}
-                      onClick={onNavigate}
-                      className={`${ROW} justify-between`}
-                      data-testid="notes-panel-elsewhere"
-                    >
-                      <NoteLabel link={link} highlightColor={highlightColor} />
-                      <span className="shrink-0 text-[12.5px] text-r-muted">
-                        {link.place && pageLabelText(i18n, link.place.label)}
-                      </span>
-                    </AppLink>
-                  </li>
-                ))}
-              </Section>
-            )}
-            {missing.length > 0 && (
-              <Section title={t`Not found in this book`}>
-                {missing.map((link) => (
-                  <NoteItem key={link.noteId} link={link} action={attachAction(link)} onAttached={notes.reload}>
-                    <Link
-                      to="/account/notes/$id"
-                      params={{ id: link.noteId }}
-                      onClick={onOpenHere({ kind: 'note', id: link.noteId })}
-                      className={ROW}
-                      data-testid="notes-panel-missing"
-                    >
-                      <NoteLabel link={link} highlightColor={highlightColor} />
-                    </Link>
-                  </NoteItem>
-                ))}
-              </Section>
-            )}
-          </>
+        {notes.state === 'ready' ? (
+          <ReadyNotesList
+            notes={notes}
+            newNote={newNote}
+            onNavigate={onNavigate}
+            highlightColor={highlightColor}
+            inText={inText}
+            onOpenHere={onOpenHere}
+            onAttach={onAttach}
+            attachButtonRef={attachButtonRef}
+          />
+        ) : (
+          <NotesPanelStatus state={notes.state} onRetry={notes.reload} />
         )}
       </div>
     </div>

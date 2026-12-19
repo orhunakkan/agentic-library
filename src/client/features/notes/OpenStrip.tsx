@@ -51,6 +51,42 @@ export function paragraphLink(view: ReaderView, root: HTMLElement, start: number
   )
 }
 
+/** Closes the open strip if its page unmounts or its note stops showing in the text. */
+function useCloseStaleStrip({
+  pageGone,
+  openKey,
+  listed,
+  shows,
+  onPageGone,
+  onUnlisted,
+}: {
+  pageGone: boolean
+  openKey: string | null
+  listed: boolean
+  shows: boolean
+  onPageGone: () => void
+  onUnlisted: (returns: boolean) => void
+}) {
+  useEffect(() => {
+    if (pageGone) onPageGone()
+  }, [pageGone, onPageGone])
+
+  /**
+   * Its note no longer shows in the text: it was attached to a page from the panel, or, in another tab, detached or
+   * deleted, which leaves it out of the book's notes. A new note isn't in them until they load after it is stored.
+   */
+  const listedKey = useRef<string | null>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: asked when the note's link changes, not at every render
+  useEffect(() => {
+    const wasListed = openKey !== null && listedKey.current === openKey
+    if (listed) listedKey.current = openKey
+    if (openKey === null || shows || !(listed || wasListed)) return
+    /** Focus goes back to the page only from the strip: it may be in the panel that took the note off. */
+    const returns = document.activeElement?.closest('[data-ink-strip="open"]') != null
+    onUnlisted(returns)
+  }, [openKey, listed, shows])
+}
+
 /**
  * The one strip open to write in, and everything that opens, moves or closes it. Opening another, or closing it, first
  * saves what is left and loads the book's notes again; when saving fails it asks, as leaving the page does. It closes by
@@ -198,29 +234,15 @@ export function useOpenStrip({
       if (noteId && (await close(null))) onOpenNote(noteId)
     })
 
-  /** Its page has gone, as when it was turned: the editor went with it, and saved as it did. */
-  const pageGone = open !== null && !roots.has(open.path)
-  useEffect(() => {
-    if (pageGone) setOpened(null)
-  }, [pageGone, setOpened])
-
-  /**
-   * Its note no longer shows in the text: it was attached to a page from the panel, or, in another tab, detached or
-   * deleted, which leaves it out of the book's notes. A new note isn't in them until they load after it is stored.
-   */
-  const openKey = opened?.key ?? null
-  const listedKey = useRef<string | null>(null)
-  const listed = link !== undefined
-  const shows = Boolean(link?.strip)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: asked when the note's link changes, not at every render
-  useEffect(() => {
-    const wasListed = openKey !== null && listedKey.current === openKey
-    if (listed) listedKey.current = openKey
-    if (openKey === null || shows || !(listed || wasListed)) return
-    /** Focus goes back to the page only from the strip: it may be in the panel that took the note off. */
-    const returns = document.activeElement?.closest('[data-ink-strip="open"]') != null
-    once(() => close(null, { returns }))
-  }, [openKey, listed, shows])
+  const clearOpened = useCallback(() => setOpened(null), [setOpened])
+  useCloseStaleStrip({
+    pageGone: open !== null && !roots.has(open.path),
+    openKey: opened?.key ?? null,
+    listed: link !== undefined,
+    shows: Boolean(link?.strip),
+    onPageGone: clearOpened,
+    onUnlisted: (returns) => once(() => close(null, { returns })),
+  })
 
   return {
     open,
@@ -264,6 +286,47 @@ function fingersAtFirst(): boolean {
   return kept === null ? !window.matchMedia('(min-width: 900px)').matches : kept === 'on'
 }
 
+/** Tracks whether finger drawing is active for this strip, yielding to a stylus once a pen touches the paper. */
+function useFingersDraw() {
+  const [fingers, setFingers] = useState(fingersAtFirst)
+  /** A pen was used, so a touch is a palm until the reader says otherwise, or the strip closes. */
+  const [penUsed, setPenUsed] = useState(false)
+  const fingersDraw = fingers && !penUsed
+  const toggleFingers = () => {
+    const next = !fingersDraw
+    setPenUsed(false)
+    setFingers(next)
+    writeItem(browserStorage(), FINGER_KEY, next ? 'on' : 'off')
+  }
+  return { fingersDraw, toggleFingers, markPenUsed: () => setPenUsed(true) }
+}
+
+function OpenStripWaiting({
+  failed,
+  waiting,
+  done,
+}: {
+  failed: boolean
+  waiting: React.ReactNode
+  done: React.ReactNode
+}) {
+  return (
+    <>
+      {waiting}
+      <div className="flex items-center gap-2 p-2">
+        <p role="status" className="mr-auto px-1 text-[13.5px] text-muted" data-testid="ink-strip-loading">
+          {failed ? (
+            <Trans>This note couldn’t be opened here. Check your connection and try again.</Trans>
+          ) : (
+            <Trans>Opening the note…</Trans>
+          )}
+        </p>
+        {done}
+      </div>
+    </>
+  )
+}
+
 /**
  * The strip open to write in: the note's first page with the drawing tools, whether a finger draws, what can be done
  * with the note, and Done. Its closed drawing, `waiting`, shows until the note has loaded.
@@ -294,16 +357,7 @@ export function OpenStripEditor({
   )
   /** Where a new note is attached, kept from when it opened. */
   const [attach] = useState(() => (strip.noteId === null ? { link: strip.link, bookTitle } : null))
-  const [fingers, setFingers] = useState(fingersAtFirst)
-  /** A pen was used, so a touch is a palm until the reader says otherwise, or the strip closes. */
-  const [penUsed, setPenUsed] = useState(false)
-  const fingersDraw = fingers && !penUsed
-  const chooseFingers = () => {
-    const next = !fingersDraw
-    setPenUsed(false)
-    setFingers(next)
-    writeItem(browserStorage(), FINGER_KEY, next ? 'on' : 'off')
-  }
+  const { fingersDraw, toggleFingers, markPenUsed } = useFingersDraw()
   const laidOut = useRef(false)
   const opening = excerpt(writer.link?.passage ?? strip.opening.replace(/\s+/g, ' ').trim(), 40)
   const done = (
@@ -346,7 +400,7 @@ export function OpenStripEditor({
           handle={writer.editor}
           strip={{
             fingers: fingersDraw,
-            onPen: () => setPenUsed(true),
+            onPen: markPenUsed,
             onGrown: () => {
               onLaidOut(laidOut.current)
               laidOut.current = true
@@ -359,7 +413,7 @@ export function OpenStripEditor({
                 <ToolButton
                   label={t`Draw with a finger`}
                   pressed={fingersDraw}
-                  onClick={chooseFingers}
+                  onClick={toggleFingers}
                   testId="ink-strip-finger"
                 >
                   <Pointer className="size-[18px]" aria-hidden />
@@ -371,19 +425,7 @@ export function OpenStripEditor({
           }}
         />
       ) : (
-        <>
-          {waiting}
-          <div className="flex items-center gap-2 p-2">
-            <p role="status" className="mr-auto px-1 text-[13.5px] text-muted" data-testid="ink-strip-loading">
-              {loaded.state === 'failed' ? (
-                <Trans>This note couldn’t be opened here. Check your connection and try again.</Trans>
-              ) : (
-                <Trans>Opening the note…</Trans>
-              )}
-            </p>
-            {done}
-          </div>
-        </>
+        <OpenStripWaiting failed={loaded.state === 'failed'} waiting={waiting} done={done} />
       )}
     </div>
   )

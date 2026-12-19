@@ -4,6 +4,7 @@ import { PenLine } from 'lucide-react'
 import {
   type MouseEvent,
   type ReactNode,
+  type RefObject,
   useEffect,
   useEffectEvent,
   useId,
@@ -63,6 +64,94 @@ function holdText(roots: Iterable<HTMLElement>): (() => void) | null {
     }
   }
   return null
+}
+
+/** Places and updates portal host elements inside the book's text while keeping focus and window scroll anchored. */
+function usePlaceStripHosts({
+  strips,
+  roots,
+  views,
+  hosts,
+}: {
+  strips: readonly PlacedStrip[]
+  roots: ReadonlyMap<string, HTMLElement>
+  views: readonly ReaderView[]
+  hosts: Map<string, HTMLElement>
+}) {
+  useLayoutEffect(
+    () => () => {
+      for (const host of hosts.values()) host.remove()
+    },
+    [hosts],
+  )
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a page drawn again (`views`) has new text, with no strips in it
+  useLayoutEffect(() => {
+    const shown = new Map(strips.map((strip) => [strip.key, strip]))
+    for (const [key, host] of hosts) {
+      const strip = shown.get(key)
+      if (strip) host.dataset.inkStrip = strip.open ? 'open' : ''
+      else {
+        host.remove()
+        hosts.delete(key)
+      }
+    }
+    const moves = strips.flatMap(({ key, path, start }) => {
+      const root = roots.get(path)
+      const host = hosts.get(key)
+      const block = root && blockAt(root, start)?.element
+      return host && block && !isPlaced(block, host) ? [{ block, host }] : []
+    })
+    if (moves.length === 0) return
+    const putBack = holdText(roots.values())
+    for (const { block, host } of moves) {
+      /** An element that moves loses its focus, which a strip moved by its menu keeps. */
+      const focused = document.activeElement
+      placeStrip(block, host)
+      if (focused instanceof HTMLElement && host.contains(focused)) focused.focus({ preventScroll: true })
+    }
+    if (!putBack) return
+    putBack()
+    const frame = window.requestAnimationFrame(putBack)
+    return () => window.cancelAnimationFrame(frame)
+  }, [strips, roots, views, hosts])
+}
+
+/** Moves focus into a newly opened strip, reveals it when opened or moved, and returns focus when it closes. */
+function useStripFocusAndReveal({
+  open,
+  hosts,
+  writing,
+  returnTo,
+  keyOf,
+  returned,
+  onReveal,
+}: {
+  open: OpenStrip | null
+  hosts: Map<string, HTMLElement>
+  writing: RefObject<HTMLDivElement | null>
+  returnTo: { noteId: string | null } | null
+  keyOf: (noteId: string) => string
+  returned: () => void
+  onReveal: (strip: HTMLElement, why: 'opened' | 'grown') => void
+}) {
+  const openKey = open?.key ?? null
+  useEffect(() => {
+    if (openKey !== null) writing.current?.focus({ preventScroll: true })
+  }, [openKey, writing])
+  const reveal = useEffectEvent(onReveal)
+  const openPlace = open && `${open.path} ${open.start}`
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a strip comes into view as it opens and each time it moves (`openPlace`)
+  useEffect(() => {
+    const host = openKey === null ? undefined : hosts.get(openKey)
+    if (host?.isConnected) reveal(host, 'opened')
+  }, [openKey, openPlace, hosts])
+  useEffect(() => {
+    if (returnTo === null) return
+    const host = returnTo.noteId === null ? undefined : hosts.get(keyOf(returnTo.noteId))
+    const button = host?.querySelector<HTMLElement>('[data-ink-strip-write]')
+    ;(button ?? document.getElementById('reader-content'))?.focus({ preventScroll: true })
+    returned()
+  }, [returnTo, hosts, keyOf, returned])
 }
 
 /**
@@ -133,61 +222,8 @@ export function InkStrips({
   }
   const writing = useRef<HTMLDivElement>(null)
 
-  useLayoutEffect(
-    () => () => {
-      for (const host of hosts.values()) host.remove()
-    },
-    [hosts],
-  )
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a page drawn again (`views`) has new text, with no strips in it
-  useLayoutEffect(() => {
-    const shown = new Map(strips.map((strip) => [strip.key, strip]))
-    for (const [key, host] of hosts) {
-      const strip = shown.get(key)
-      if (strip) host.dataset.inkStrip = strip.open ? 'open' : ''
-      else {
-        host.remove()
-        hosts.delete(key)
-      }
-    }
-    const moves = strips.flatMap(({ key, path, start }) => {
-      const root = roots.get(path)
-      const host = hosts.get(key)
-      const block = root && blockAt(root, start)?.element
-      return host && block && !isPlaced(block, host) ? [{ block, host }] : []
-    })
-    if (moves.length === 0) return
-    const putBack = holdText(roots.values())
-    for (const { block, host } of moves) {
-      /** An element that moves loses its focus, which a strip moved by its menu keeps. */
-      const focused = document.activeElement
-      placeStrip(block, host)
-      if (focused instanceof HTMLElement && host.contains(focused)) focused.focus({ preventScroll: true })
-    }
-    if (!putBack) return
-    putBack()
-    const frame = window.requestAnimationFrame(putBack)
-    return () => window.cancelAnimationFrame(frame)
-  }, [strips, roots, views, hosts])
-
-  const openKey = open?.key ?? null
-  useEffect(() => {
-    if (openKey !== null) writing.current?.focus({ preventScroll: true })
-  }, [openKey])
-  const reveal = useEffectEvent(onReveal)
-  const openPlace = open && `${open.path} ${open.start}`
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a strip comes into view as it opens and each time it moves (`openPlace`)
-  useEffect(() => {
-    const host = openKey === null ? undefined : hosts.get(openKey)
-    if (host?.isConnected) reveal(host, 'opened')
-  }, [openKey, openPlace, hosts])
-  useEffect(() => {
-    if (returnTo === null) return
-    const host = returnTo.noteId === null ? undefined : hosts.get(keyOf(returnTo.noteId))
-    const button = host?.querySelector<HTMLElement>('[data-ink-strip-write]')
-    ;(button ?? document.getElementById('reader-content'))?.focus({ preventScroll: true })
-    returned()
-  }, [returnTo, hosts, keyOf, returned])
+  usePlaceStripHosts({ strips, roots, views, hosts })
+  useStripFocusAndReveal({ open, hosts, writing, returnTo, keyOf, returned, onReveal })
 
   return strips.map(({ key, path, start, link, open: opened }) => {
     const host = hostOf(key)

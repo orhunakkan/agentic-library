@@ -29,6 +29,13 @@ export interface WheelInput {
 /** The CSS pixels one line of a wheel scrolls, where a browser counts in lines, as Firefox can. */
 const LINE_PIXELS = 16
 
+/** CSS pixels represented by one wheel delta unit for `deltaMode` (0 = pixels, 1 = lines, 2 = pages). */
+function wheelUnitPixels(deltaMode: number, frameHeight: number): number {
+  if (deltaMode === 1) return LINE_PIXELS
+  if (deltaMode === 2) return frameHeight
+  return 1
+}
+
 /**
  * What a wheel does to a camera over a space, a note page unless another is given: the camera it moves to, with the
  * event to be cancelled, or null to leave the event to the browser.
@@ -44,7 +51,7 @@ export function wheelCamera(
   frame: FrameRect,
   space: CameraSpace = NOTE_PAGE,
 ): Camera | null {
-  const perDelta = wheel.deltaMode === 1 ? LINE_PIXELS : wheel.deltaMode === 2 ? frame.height : 1
+  const perDelta = wheelUnitPixels(wheel.deltaMode, frame.height)
   const deltaX = wheel.deltaX * perDelta
   const deltaY = wheel.deltaY * perDelta
   if (wheel.ctrlKey || wheel.metaKey) {

@@ -55,5 +55,3 @@ export function useHandwrittenNotes(book: string, pageHref: string, enabled: boo
   const split = useMemo(() => splitNoteLinks(loaded.links, pageHref), [loaded.links, pageHref])
   return { enabled, state: loaded.state, links: loaded.links, pageColor: loaded.pageColor, split, reload: load }
 }
-
-export type NoteLinksApi = ReturnType<typeof useHandwrittenNotes>

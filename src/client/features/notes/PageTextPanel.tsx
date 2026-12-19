@@ -44,6 +44,17 @@ function withEntry<V>(map: ReadonlyMap<string, V>, key: string, value: V | null)
   return next
 }
 
+/** Builds the initial map of known page texts paired with each page's opening strokes. */
+function initialKnownTexts(note: EditorNote | null): ReadonlyMap<string, KnownText> {
+  return new Map(
+    (note?.texts ?? []).map((text) => [
+      text.pageId,
+      /** The opening pages share the note's stroke lists, so this is the very list the page opens with. */
+      { text, strokes: note?.pages.find((entry) => entry.id === text.pageId)?.page.strokes ?? [] },
+    ]),
+  )
+}
+
 /**
  * The text the editor knows for each page: what the note opened with, then each page read or corrected since, and what
  * the reader is typing. What they type is kept here, not in the box, so hiding a page's text or undoing the page's
@@ -67,16 +78,7 @@ export function usePageTexts({
   latestRevision: () => number
   whenSaved: () => Promise<boolean>
 }) {
-  const [texts, setTexts] = useState<ReadonlyMap<string, KnownText>>(
-    () =>
-      new Map(
-        (note?.texts ?? []).map((text) => [
-          text.pageId,
-          /** The opening pages share the note's stroke lists, so this is the very list the page opens with. */
-          { text, strokes: note?.pages.find((entry) => entry.id === text.pageId)?.page.strokes ?? [] },
-        ]),
-      ),
-  )
+  const [texts, setTexts] = useState<ReadonlyMap<string, KnownText>>(() => initialKnownTexts(note))
   const [rereading, setRereading] = useState<string | null>(null)
   const [stops, setStops] = useState<ReadonlyMap<string, TextStop>>(new Map())
   const [drafts, setDrafts] = useState<ReadonlyMap<string, TextDraft>>(new Map())
@@ -480,6 +482,103 @@ function NewerTextBanner({ text }: { text: PageText | null }) {
   )
 }
 
+function PageTextSection({
+  number,
+  pageId,
+  text,
+  draft,
+  stopped,
+  stale,
+  reading,
+  saving,
+  canCancel,
+  own,
+  newer,
+  autoFocus,
+  provider,
+  editButton,
+  texts,
+  onReload,
+  onEdit,
+}: {
+  number: number
+  pageId: string
+  text: PageText | null
+  draft: TextDraft | undefined
+  stopped: TextStop | undefined
+  stale: boolean
+  reading: boolean
+  saving: boolean
+  canCancel: boolean
+  own: NonNullable<PageText['own']> | null
+  newer: boolean
+  autoFocus: boolean
+  provider: AiProvider
+  editButton: Ref<HTMLButtonElement>
+  texts: ReturnType<typeof usePageTexts>
+  onReload: () => void
+  onEdit: () => void
+}) {
+  const { t } = useLingui()
+  return (
+    <section
+      aria-label={t`Text of page ${number}`}
+      className="rounded-xl border border-line bg-surface px-4 py-3"
+      data-testid="note-page-text"
+    >
+      {stale && !draft && (
+        <StaleTextBanner
+          corrected={Boolean(text && isOwn(text))}
+          reading={reading}
+          disabled={reading || saving}
+          onReadAgain={() => void texts.readAgain(pageId)}
+        />
+      )}
+      {stopped && !(newer && stopped.stop.problem === 'changed') && (
+        <TextProblemNotice stopped={stopped} provider={provider} onReload={onReload} />
+      )}
+      {own && !draft && (
+        <OwnTextChoice
+          ownText={own.text}
+          saving={saving}
+          onUseOwn={() => texts.takeOwn(pageId)}
+          onDropOwn={() => texts.dropOwn(pageId)}
+        />
+      )}
+      {draft ? (
+        <>
+          {newer && <NewerTextBanner text={text} />}
+          <PageTextEditor
+            number={number}
+            typed={draft.typed}
+            had={text !== null}
+            stale={stale}
+            saving={saving}
+            canCancel={canCancel}
+            autoFocus={autoFocus}
+            onType={(typed) => texts.type(pageId, typed)}
+            onSave={() => texts.save(pageId)}
+            onCancel={() => texts.cancel(pageId)}
+          />
+        </>
+      ) : (
+        text && (
+          <ShownText text={text} stale={stale}>
+            <EditTextButton
+              ref={editButton}
+              label={t`Edit`}
+              name={t`Edit the text of page ${number}`}
+              testId="note-page-text-edit"
+              disabled={saving}
+              onClick={onEdit}
+            />
+          </ShownText>
+        )
+      )}
+    </section>
+  )
+}
+
 /**
  * A page's text, under the page: as read or typed, with its line breaks, then who read or corrected it and when, Edit
  * and Copy. Once the page has changed since, it says so and offers to read it again; after such a read of a page the
@@ -540,61 +639,25 @@ export function PageTextPanel({
   return (
     <div ref={root} className="mx-auto mt-3 max-w-[900px]">
       {text || draft ? (
-        <section
-          aria-label={t`Text of page ${number}`}
-          className="rounded-xl border border-line bg-surface px-4 py-3"
-          data-testid="note-page-text"
-        >
-          {stale && !draft && (
-            <StaleTextBanner
-              corrected={Boolean(text && isOwn(text))}
-              reading={reading}
-              disabled={reading || saving}
-              onReadAgain={() => void texts.readAgain(page.id)}
-            />
-          )}
-          {stopped && !(newer && stopped.stop.problem === 'changed') && (
-            <TextProblemNotice stopped={stopped} provider={provider} onReload={onReload} />
-          )}
-          {own && !draft && (
-            <OwnTextChoice
-              ownText={own.text}
-              saving={saving}
-              onUseOwn={() => texts.takeOwn(page.id)}
-              onDropOwn={() => texts.dropOwn(page.id)}
-            />
-          )}
-          {draft ? (
-            <>
-              {newer && <NewerTextBanner text={text} />}
-              <PageTextEditor
-                number={number}
-                typed={draft.typed}
-                had={text !== null}
-                stale={stale}
-                saving={saving}
-                canCancel={phase !== 'sent'}
-                autoFocus={opened.current}
-                onType={(typed) => texts.type(page.id, typed)}
-                onSave={() => texts.save(page.id)}
-                onCancel={() => texts.cancel(page.id)}
-              />
-            </>
-          ) : (
-            text && (
-              <ShownText text={text} stale={stale}>
-                <EditTextButton
-                  ref={editButton}
-                  label={t`Edit`}
-                  name={t`Edit the text of page ${number}`}
-                  testId="note-page-text-edit"
-                  disabled={saving}
-                  onClick={openEditor}
-                />
-              </ShownText>
-            )
-          )}
-        </section>
+        <PageTextSection
+          number={number}
+          pageId={page.id}
+          text={text}
+          draft={draft}
+          stopped={stopped}
+          stale={stale}
+          reading={reading}
+          saving={saving}
+          canCancel={phase !== 'sent'}
+          own={own}
+          newer={newer}
+          autoFocus={opened.current}
+          provider={provider}
+          editButton={editButton}
+          texts={texts}
+          onReload={onReload}
+          onEdit={openEditor}
+        />
       ) : (
         page.strokes.length > 0 && (
           <EditTextButton
