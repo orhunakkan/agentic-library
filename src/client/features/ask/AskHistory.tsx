@@ -88,7 +88,7 @@ export function AskHistory({ ask, onClose }: { ask: AskState; onClose: () => voi
     onClose()
   }
 
-  const setKeep = async (keep: boolean, deleteKept = false) => {
+  const changeKeep = async ({ keep, deleteKept = false }: { keep: boolean; deleteKept?: boolean }) => {
     setBusy(true)
     const changed = await ask.setKeep(keep, deleteKept)
     setBusy(false)
@@ -153,32 +153,56 @@ export function AskHistory({ ask, onClose }: { ask: AskState; onClose: () => voi
         </p>
       )}
 
-      <div className="space-y-2 border-t border-r-line pt-4">
-        {!known && (
-          <p className="animate-pulse text-[13.5px] text-r-muted">
-            <Trans>Loading your conversations…</Trans>
-          </p>
-        )}
-        <KeepSwitch
-          checked={keeping && !turningOff}
-          disabled={busy || !known}
-          onChange={(on) => (on ? void setKeep(true) : setTurningOff(true))}
-          testId="ask-history-keep"
-        />
-        {known && !keeping && (
-          <p className="text-[12.5px] text-r-muted" data-testid="ask-history-browser-only">
-            <Trans>Your conversations are kept in this browser only.</Trans>
-          </p>
-        )}
-        {keeping && turningOff && (
-          <TurnOff
-            busy={busy}
-            onChoose={(deleteKept) => void setKeep(false, deleteKept)}
-            onCancel={() => setTurningOff(false)}
-          />
-        )}
-      </div>
+      <KeepHistorySection
+        known={known}
+        keeping={keeping}
+        turningOff={turningOff}
+        busy={busy}
+        onToggle={(on) => (on ? void changeKeep({ keep: true }) : setTurningOff(true))}
+        onTurnOff={(deleteKept) => void changeKeep({ keep: false, deleteKept })}
+        onCancelTurnOff={() => setTurningOff(false)}
+      />
     </section>
+  )
+}
+
+function KeepHistorySection({
+  known,
+  keeping,
+  turningOff,
+  busy,
+  onToggle,
+  onTurnOff,
+  onCancelTurnOff,
+}: {
+  known: boolean
+  keeping: boolean
+  turningOff: boolean
+  busy: boolean
+  onToggle: (on: boolean) => void
+  onTurnOff: (deleteKept: boolean) => void
+  onCancelTurnOff: () => void
+}) {
+  return (
+    <div className="space-y-2 border-t border-r-line pt-4">
+      {!known && (
+        <p className="animate-pulse text-[13.5px] text-r-muted">
+          <Trans>Loading your conversations…</Trans>
+        </p>
+      )}
+      <KeepSwitch
+        checked={keeping && !turningOff}
+        disabled={busy || !known}
+        onChange={onToggle}
+        testId="ask-history-keep"
+      />
+      {known && !keeping && (
+        <p className="text-[12.5px] text-r-muted" data-testid="ask-history-browser-only">
+          <Trans>Your conversations are kept in this browser only.</Trans>
+        </p>
+      )}
+      {keeping && turningOff && <TurnOff busy={busy} onChoose={onTurnOff} onCancel={onCancelTurnOff} />}
+    </div>
   )
 }
 

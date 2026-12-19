@@ -153,17 +153,12 @@ function FailedMarkActions({ onRetry, onMarkAs }: { onRetry: () => void; onMarkA
       <button type="button" onClick={onRetry} data-testid="quiz-mark-retry" className={smallButton}>
         {t`Try again`}
       </button>
-      {[true, false].map((own) => (
-        <button
-          key={String(own)}
-          type="button"
-          onClick={() => onMarkAs(own)}
-          data-testid={own ? 'quiz-mark-right' : 'quiz-mark-wrong'}
-          className={smallButton}
-        >
-          {own ? t`I got it right` : t`I missed it`}
-        </button>
-      ))}
+      <button type="button" onClick={() => onMarkAs(true)} data-testid="quiz-mark-right" className={smallButton}>
+        {t`I got it right`}
+      </button>
+      <button type="button" onClick={() => onMarkAs(false)} data-testid="quiz-mark-wrong" className={smallButton}>
+        {t`I missed it`}
+      </button>
     </div>
   )
 }

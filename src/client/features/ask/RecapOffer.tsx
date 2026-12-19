@@ -24,6 +24,32 @@ interface Shown {
   path: string
 }
 
+async function checkRecapOffer(book: string, getView: () => ReaderView, isLive: () => boolean): Promise<Shown | null> {
+  /** The reader remembers the page in its own effect, which runs after this one, so read the visit a tick later. */
+  await Promise.resolve()
+  if (!isLive()) return null
+  const visit = visitOf(book)
+  const opened = getView()
+  if (!visit || visit.viewedAt !== visit.openedAt) return null
+  const storage = browserStorage()
+  if (!recapOffersOn(storage) || !readEnough(opened)) return null
+  const now = Date.now()
+  const due = (lastRead: number | null, dismissedFor: number | null) =>
+    recapDue({ lastRead, now, readEnough: true, enabled: true, dismissedFor })
+  /** Another device's newer place can only shorten the gap, so a short gap here needs no request. */
+  if (visit.before > 0 && !due(visit.before, null)) return null
+  const answer = await getReadingPlace({ data: { book } })
+  /** Only the account knows of reads on the reader's other devices, so without its answer there is no offer. */
+  if (!isLive() || answer.state !== 'ready') return null
+  const accountAt = answer.place?.at ?? null
+  const lastRead = lastReadAt({ localBefore: visit.before, accountAt, openedAt: visit.openedAt })
+  if (lastRead === null || !due(lastRead, dismissedRecap(storage, book))) return null
+  const setup = await getAskSetup()
+  /** A reader who has read on while the answers came has passed the first page of the visit. */
+  if (!isLive() || !setup.signedIn || !setup.hasKey || getView().canonicalPath !== opened.canonicalPath) return null
+  return { lastRead, provider: setup.provider, path: opened.canonicalPath }
+}
+
 /**
  * Offers a recap of the book so far to a reader back after a week or more, on the first page of their visit. It asks
  * the account only when this device's own gap is already long enough, and Ask's setup only when a recap is due, so
@@ -58,32 +84,15 @@ export function RecapOffer({
       return
     }
     let live = true
-    const decide = async () => {
-      /** The reader remembers the page in its own effect, which runs after this one, so read the visit a tick later. */
-      await Promise.resolve()
-      if (!live) return
-      const visit = visitOf(book)
-      const opened = latest.current
-      if (!visit || visit.viewedAt !== visit.openedAt) return
-      const storage = browserStorage()
-      if (!recapOffersOn(storage) || !readEnough(opened)) return
-      const now = Date.now()
-      const due = (lastRead: number | null, dismissedFor: number | null) =>
-        recapDue({ lastRead, now, readEnough: true, enabled: true, dismissedFor })
-      /** Another device's newer place can only shorten the gap, so a short gap here needs no request. */
-      if (visit.before > 0 && !due(visit.before, null)) return
-      const answer = await getReadingPlace({ data: { book } })
-      /** Only the account knows of reads on the reader's other devices, so without its answer there is no offer. */
-      if (!live || answer.state !== 'ready') return
-      const accountAt = answer.place?.at ?? null
-      const lastRead = lastReadAt({ localBefore: visit.before, accountAt, openedAt: visit.openedAt })
-      if (lastRead === null || !due(lastRead, dismissedRecap(storage, book))) return
-      const setup = await getAskSetup()
-      /** A reader who has read on while the answers came has passed the first page of the visit. */
-      if (!live || !setup.signedIn || !setup.hasKey || latest.current.canonicalPath !== opened.canonicalPath) return
-      setShown({ lastRead, provider: setup.provider, path: opened.canonicalPath })
-    }
-    decide().catch(() => {})
+    void checkRecapOffer(
+      book,
+      () => latest.current,
+      () => live,
+    )
+      .then((offer) => {
+        if (live && offer) setShown(offer)
+      })
+      .catch(() => {})
     return () => {
       live = false
       setShown(null)

@@ -46,18 +46,20 @@ export function historyFor(turns: readonly ThreadTurn[]): { role: 'user' | 'assi
   return plain
 }
 
+function parseAskEvent(line: string): AskEvent | null {
+  if (!line.trim()) return null
+  try {
+    const value: unknown = JSON.parse(line)
+    return isObject(value) && typeof value.type === 'string' ? (value as AskEvent) : null
+  } catch {
+    return null
+  }
+}
+
 export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<AskEvent> {
   const reader = body.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
-  const parse = (line: string): AskEvent | null => {
-    try {
-      const value: unknown = JSON.parse(line)
-      return isObject(value) && typeof value.type === 'string' ? (value as AskEvent) : null
-    } catch {
-      return null
-    }
-  }
   try {
     for (;;) {
       const { done, value } = await reader.read()
@@ -65,7 +67,7 @@ export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenera
       const lines = buffer.split('\n')
       buffer = done ? '' : (lines.pop() ?? '')
       for (const line of lines) {
-        const event = line.trim() ? parse(line) : null
+        const event = parseAskEvent(line)
         if (event) yield event
       }
       if (done) return

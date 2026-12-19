@@ -65,12 +65,9 @@ export function appendOutput(state: Output, entries: readonly OutputEntry[]): Ou
   if (state.capped || entries.length === 0) return state
   let { count, chars, figures, figureBytes } = state
   let shown = [...state.shown]
-  let capped = false
+  const cap = (): Output => ({ shown, count, chars, figures, figureBytes, capped: true })
   for (const entry of entries) {
-    if (count >= MAX_OUTPUT_ENTRIES) {
-      capped = true
-      break
-    }
+    if (count >= MAX_OUTPUT_ENTRIES) return cap()
     count++
     if (entry.t === 'clear') {
       shown = []
@@ -78,10 +75,7 @@ export function appendOutput(state: Output, entries: readonly OutputEntry[]): Ou
     }
     if (entry.t === 'figure') {
       /** The worker stops before either limit, so only code posting figures of its own gets here. */
-      if (figures >= MAX_FIGURES || figureBytes + entry.png.byteLength > MAX_ALL_FIGURE_BYTES) {
-        capped = true
-        break
-      }
+      if (figures >= MAX_FIGURES || figureBytes + entry.png.byteLength > MAX_ALL_FIGURE_BYTES) return cap()
       figures++
       figureBytes += entry.png.byteLength
     }
@@ -91,11 +85,10 @@ export function appendOutput(state: Output, entries: readonly OutputEntry[]): Ou
     if (size > room) {
       if (next.t === 'line' && room > 0) shown.push({ ...next, text: cut(next.text, room) })
       chars = MAX_OUTPUT_CHARS
-      capped = true
-      break
+      return cap()
     }
     chars += size
     shown.push(next)
   }
-  return { shown, count, chars, figures, figureBytes, capped }
+  return { shown, count, chars, figures, figureBytes, capped: false }
 }

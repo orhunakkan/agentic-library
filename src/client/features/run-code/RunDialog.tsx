@@ -318,6 +318,51 @@ function RunStatusFooter({
   )
 }
 
+function RunOutput({ output, status }: { output: RunnerState['output']; status: RunnerState['status'] }) {
+  const { t } = useLingui()
+  return (
+    <section
+      aria-label={t`Output`}
+      data-testid="run-output"
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: a region that scrolls must be reachable by keyboard.
+      tabIndex={0}
+      className={cn(
+        'min-h-[calc(6lh+1.5rem)] flex-1 overflow-auto rounded-lg border border-line bg-surface p-3 font-mono text-[13px] leading-snug text-ink',
+        output.figures > 0 && 'max-sm:min-h-[50vh]',
+      )}
+    >
+      {output.shown.length === 0 && status === 'idle' ? (
+        <p className="font-sans text-muted">{t(OUTPUT_EMPTY)}</p>
+      ) : (
+        output.shown.map((entry, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: output only grows during a run, and starts again with the next.
+          <Entry key={i} entry={entry} />
+        ))
+      )}
+    </section>
+  )
+}
+
+function SignedOutNotice({ code, here }: { code: string; here: string }) {
+  const { t } = useLingui()
+  return (
+    <div className="min-h-0 overflow-auto">
+      <div className="rounded-xl border border-line bg-inset p-4 text-[14.5px] leading-relaxed">
+        <p data-testid="run-signed-out">{t(SIGNED_OUT_TEXT)}</p>
+        <Link
+          to="/login"
+          search={{ next: here }}
+          data-testid="run-sign-in"
+          className="mt-3 inline-flex h-11 items-center rounded-xl bg-accent-fill px-5 font-semibold text-on-accent transition hover:brightness-105"
+        >
+          {t`Sign in`}
+        </Link>
+      </div>
+      <ReadOnlyCode code={code} />
+    </div>
+  )
+}
+
 function RunPanel({ target, edits, session }: { target: RunTarget; edits: RunEdits; session: RunSession }) {
   const { t } = useLingui()
   const { lang, code: original, key, noteScope } = target
@@ -392,25 +437,7 @@ function RunPanel({ target, edits, session }: { target: RunTarget; edits: RunEdi
           {t(TYPESCRIPT_NOTE)}
         </p>
       )}
-      <section
-        aria-label={t`Output`}
-        data-testid="run-output"
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: a region that scrolls must be reachable by keyboard.
-        tabIndex={0}
-        className={cn(
-          'min-h-[calc(6lh+1.5rem)] flex-1 overflow-auto rounded-lg border border-line bg-surface p-3 font-mono text-[13px] leading-snug text-ink',
-          output.figures > 0 && 'max-sm:min-h-[50vh]',
-        )}
-      >
-        {output.shown.length === 0 && status === 'idle' ? (
-          <p className="font-sans text-muted">{t(OUTPUT_EMPTY)}</p>
-        ) : (
-          output.shown.map((entry, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: output only grows during a run, and starts again with the next.
-            <Entry key={i} entry={entry} />
-          ))
-        )}
-      </section>
+      <RunOutput output={output} status={status} />
       <RunStatusFooter lang={lang} mac={mac} sessionPlace={session.place} runner={runner} />
     </div>
   )
@@ -482,20 +509,7 @@ export function RunDialog({
           {access === 'signed_in' ? (
             <RunPanel key={target.key} target={target} edits={edits} session={session} />
           ) : (
-            <div className="min-h-0 overflow-auto">
-              <div className="rounded-xl border border-line bg-inset p-4 text-[14.5px] leading-relaxed">
-                <p data-testid="run-signed-out">{t(SIGNED_OUT_TEXT)}</p>
-                <Link
-                  to="/login"
-                  search={{ next: here }}
-                  data-testid="run-sign-in"
-                  className="mt-3 inline-flex h-11 items-center rounded-xl bg-accent-fill px-5 font-semibold text-on-accent transition hover:brightness-105"
-                >
-                  {t`Sign in`}
-                </Link>
-              </div>
-              <ReadOnlyCode code={target.code} />
-            </div>
+            <SignedOutNotice code={target.code} here={here} />
           )}
         </div>
       )}

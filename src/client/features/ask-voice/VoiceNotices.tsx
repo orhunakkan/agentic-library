@@ -49,11 +49,15 @@ function conversationStatusText(status: ReturnType<typeof statusOf>, micOpen: bo
 }
 
 /** Told once the conversation listens, rather than while a card still waits for the reader. */
-function conversationAnnouncement(
-  talking: boolean,
-  asking: boolean,
-  ended: AskVoice['ended'],
-): MessageDescriptor | null {
+function conversationAnnouncement({
+  talking,
+  asking,
+  ended,
+}: {
+  talking: boolean
+  asking: boolean
+  ended: AskVoice['ended']
+}): MessageDescriptor | null {
   if (talking) return asking ? null : CONVERSATION_STARTED
   if (ended) return CONVERSATION_ENDED[ended]
   return null
@@ -167,6 +171,38 @@ function ConsentCard({ voice, agreeRef }: { voice: AskVoice; agreeRef: RefObject
   )
 }
 
+function VoiceStatusLine({
+  status,
+  speaking,
+  onStopSpeaking,
+}: {
+  status: ReturnType<typeof statusOf>
+  speaking: boolean
+  onStopSpeaking: () => void
+}) {
+  const { t } = useLingui()
+  return (
+    <div className={cn('flex items-center gap-2 text-[13px] text-r-muted', (status || speaking) && 'mb-2')}>
+      <p aria-live="polite" className="flex items-center gap-2" data-testid="ask-voice-status">
+        {status === 'listening' && (
+          <span aria-hidden className="size-2 rounded-full bg-r-accent motion-safe:animate-pulse" />
+        )}
+        {status ? t(STATUS[status]) : ''}
+      </p>
+      {speaking && (
+        <button
+          type="button"
+          onClick={onStopSpeaking}
+          data-testid="ask-voice-stop-speaking"
+          className="ml-auto inline-flex min-h-9 items-center rounded-full border border-r-line px-3.5 text-[13px] text-r-ink transition hover:border-r-accent/60"
+        >
+          {t`Stop speaking`}
+        </button>
+      )}
+    </div>
+  )
+}
+
 export function VoiceNotices({ voice }: { voice: AskVoice }) {
   const { t } = useLingui()
   const { turn, language } = voice
@@ -174,7 +210,7 @@ export function VoiceNotices({ voice }: { voice: AskVoice }) {
   /** While talking the bar says what the status would, so the status stays empty. */
   const status = talking ? null : statusOf(turn)
   const asking = turn.phase === 'offer' || turn.phase === 'downloading' || turn.phase === 'consent'
-  const said = conversationAnnouncement(talking, asking, voice.ended)
+  const said = conversationAnnouncement({ talking, asking, ended: voice.ended })
   const download = useRef<HTMLButtonElement>(null)
   const agree = useRef<HTMLButtonElement>(null)
   const { phase } = turn
@@ -222,29 +258,7 @@ export function VoiceNotices({ voice }: { voice: AskVoice }) {
           {t(ELEVENLABS_NOTE)}
         </p>
       )}
-      <div
-        className={cn(
-          'flex items-center gap-2 text-[13px] text-r-muted',
-          (status || turn.phase === 'speaking') && 'mb-2',
-        )}
-      >
-        <p aria-live="polite" className="flex items-center gap-2" data-testid="ask-voice-status">
-          {status === 'listening' && (
-            <span aria-hidden className="size-2 rounded-full bg-r-accent motion-safe:animate-pulse" />
-          )}
-          {status ? t(STATUS[status]) : ''}
-        </p>
-        {turn.phase === 'speaking' && (
-          <button
-            type="button"
-            onClick={voice.stopSpeaking}
-            data-testid="ask-voice-stop-speaking"
-            className="ml-auto inline-flex min-h-9 items-center rounded-full border border-r-line px-3.5 text-[13px] text-r-ink transition hover:border-r-accent/60"
-          >
-            {t`Stop speaking`}
-          </button>
-        )}
-      </div>
+      <VoiceStatusLine status={status} speaking={turn.phase === 'speaking'} onStopSpeaking={voice.stopSpeaking} />
     </>
   )
 }

@@ -217,49 +217,64 @@ export function workerMain(
     return [head, ...args.slice(next).map((a) => inspect(a))].join(' ')
   }
 
-  const table = (data: unknown, only?: unknown) => {
-    if (typeof data !== 'object' || data === null) {
-      line('log', formatArgs([data]))
-      return
-    }
-    const entries = (method: () => Iterable<unknown>) => {
+  const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+
+  const tablePairs = (data: object): [string, unknown][] => {
+    const readIterable = <T>(method: () => Iterable<T>): T[] | null => {
       try {
         return [...method()]
       } catch {
         return null
       }
     }
-    const mapped = entries(() => Map.prototype.entries.call(data)) as [unknown, unknown][] | null
-    const setted = mapped ? null : entries(() => Set.prototype.values.call(data))
-    let pairs: [string, unknown][]
-    if (mapped) pairs = mapped.map(([k, v], i) => [String(i), { Key: k, Values: v }])
-    else if (setted) pairs = setted.map((v, i) => [String(i), v])
-    else pairs = Object.entries(data)
-    const keys: string[] = []
-    let values = false
-    for (const [, value] of pairs.slice(0, MAX_ROWS)) {
-      if (typeof value === 'object' && value !== null) {
-        for (const key of Object.keys(value)) if (!keys.includes(key)) keys.push(key)
-      } else values = true
+    const mapped = readIterable(() => Map.prototype.entries.call(data) as Iterable<[unknown, unknown]>)
+    if (mapped) return mapped.map(([key, value], i) => [String(i), { Key: key, Values: value }])
+    const setValues = readIterable(() => Set.prototype.values.call(data))
+    if (setValues) return setValues.map((value, i) => [String(i), value])
+    return Object.entries(data)
+  }
+
+  const tableColumns = (
+    sample: readonly [string, unknown][],
+    only?: unknown,
+  ): { columns: string[]; wanted: string[] } => {
+    const keySet = new Set<string>()
+    let hasValues = false
+    for (const [, value] of sample) {
+      if (isRecord(value)) {
+        for (const key of Object.keys(value)) keySet.add(key)
+      } else {
+        hasValues = true
+      }
     }
-    const wanted = Array.isArray(only) ? keys.filter((k) => only.map(String).includes(k)) : keys
-    const columns = ['(index)', ...wanted, ...(values ? ['Values'] : [])].slice(0, MAX_COLUMNS)
-    const cell = (value: unknown) => cutText(typeof value === 'string' ? value : inspect(value))
-    const rows = pairs.slice(0, MAX_ROWS).map(([index, value]) =>
-      columns.map((column) => {
-        if (column === '(index)') return index
-        const object = typeof value === 'object' && value !== null
-        if (column === 'Values' && !wanted.includes('Values')) return object ? '' : cell(value)
-        return object && Object.hasOwn(value, column) ? cell((value as Record<string, unknown>)[column]) : ''
-      }),
-    )
+    const keys = [...keySet]
+    const onlySet = Array.isArray(only) ? new Set(only.map(String)) : null
+    const wanted = onlySet ? keys.filter((key) => onlySet.has(key)) : keys
+    const columns = ['(index)', ...wanted, ...(hasValues ? ['Values'] : [])].slice(0, MAX_COLUMNS)
+    return { columns, wanted }
+  }
+
+  const tableCell = (value: unknown) => cutText(typeof value === 'string' ? value : inspect(value))
+
+  const table = (data: unknown, only?: unknown) => {
+    if (!isRecord(data)) {
+      line('log', formatArgs([data]))
+      return
+    }
+    const sample = tablePairs(data).slice(0, MAX_ROWS)
+    const { columns, wanted } = tableColumns(sample, only)
+    const hasOwnValuesColumn = wanted.includes('Values')
+    const formatCell = (index: string, value: unknown, column: string): string => {
+      if (column === '(index)') return index
+      if (column === 'Values' && !hasOwnValuesColumn) return isRecord(value) ? '' : tableCell(value)
+      return isRecord(value) && Object.hasOwn(value, column) ? tableCell(value[column]) : ''
+    }
+    const rows = sample.map(([index, value]) => columns.map((column) => formatCell(index, value, column)))
     emit({ t: 'table', columns, rows }, rows.length * columns.length)
   }
 
-  const shim = () => {
-    if (shimmed) return
-    shimmed = true
-    const ms = (n: number) => `${Number(n.toFixed(3))} ms`
+  const shimConsole = () => {
+    const formatMs = (ms: number) => `${Number(ms.toFixed(3))} ms`
     const label = (value: unknown) => (value === undefined ? 'default' : String(value))
     const log = (...args: unknown[]) => line('log', formatArgs(args))
     const elapsed = (name: unknown): boolean => {
@@ -268,10 +283,9 @@ export function workerMain(
         line('warn', `Timer '${label(name)}' does not exist`)
         return false
       }
-      line('log', `${label(name)}: ${ms(now() - start)}`)
+      line('log', `${label(name)}: ${formatMs(now() - start)}`)
       return true
     }
-    const asked = (message: unknown) => (message === undefined ? '' : formatArgs([message]))
     const group = (...args: unknown[]) => {
       if (args.length) log(...args)
       if (run) run.indent = Math.min(run.indent + 1, 20)
@@ -302,12 +316,16 @@ export function workerMain(
         if (elapsed(name)) run?.times.delete(label(name))
       },
       count: (name?: unknown) => {
-        const n = (run?.counts.get(label(name)) ?? 0) + 1
-        run?.counts.set(label(name), n)
-        line('log', `${label(name)}: ${n}`)
+        const count = (run?.counts.get(label(name)) ?? 0) + 1
+        run?.counts.set(label(name), count)
+        line('log', `${label(name)}: ${count}`)
       },
       countReset: (name?: unknown) => run?.counts.set(label(name), 0),
     }
+  }
+
+  const shimDialogs = () => {
+    const asked = (message: unknown) => (message === undefined ? '' : formatArgs([message]))
     scope.alert = (message?: unknown) => line('info', `alert: ${asked(message)}`)
     scope.confirm = (message?: unknown) => {
       line('info', `confirm: ${asked(message)} (no answer here, so false)`)
@@ -317,6 +335,9 @@ export function workerMain(
       line('info', `prompt: ${asked(message)} (no answer here, so null)`)
       return null
     }
+  }
+
+  const shimTimers = () => {
     scope.setTimeout = (handler: unknown, delay?: number, ...args: unknown[]) => {
       const owner = run
       const handle = realSetTimeout(() => {
@@ -341,6 +362,14 @@ export function workerMain(
       realClearInterval(handle)
       if (run?.timers.delete(handle)) settle(run)
     }
+  }
+
+  const shim = () => {
+    if (shimmed) return
+    shimmed = true
+    shimConsole()
+    shimDialogs()
+    shimTimers()
   }
 
   const unparsable = (error: unknown, code: string) => {
@@ -757,6 +786,31 @@ class FigureCanvas(FigureCanvasAgg):
     finish(owner)
   }
 
+  const createRun = (id: string): Run => ({
+    id,
+    indent: 0,
+    batch: [],
+    batchChars: 0,
+    timers: new Set(),
+    counts: new Map(),
+    times: new Map(),
+    figures: 0,
+    figureBytes: 0,
+    figureCuts: new Set(),
+    started: now(),
+    topDone: false,
+    ended: false,
+  })
+
+  const parseImports = (raw: unknown): Map<string, string> => {
+    const imports = new Map<string, string>()
+    if (!isRecord(raw)) return imports
+    for (const [name, known] of Object.entries(raw)) {
+      if (typeof known === 'string') imports.set(name, known)
+    }
+    return imports
+  }
+
   scope.addEventListener('message', (event) => {
     const request = event.data as {
       kind?: unknown
@@ -768,28 +822,10 @@ class FigureCanvas(FigureCanvasAgg):
     }
     if (request?.kind !== 'run' || typeof request.id !== 'string' || typeof request.code !== 'string') return
     if (run && !run.ended) return
-    const owner: Run = {
-      id: request.id,
-      indent: 0,
-      batch: [],
-      batchChars: 0,
-      timers: new Set(),
-      counts: new Map(),
-      times: new Map(),
-      figures: 0,
-      figureBytes: 0,
-      figureCuts: new Set(),
-      started: now(),
-      topDone: false,
-      ended: false,
-    }
+    const owner = createRun(request.id)
     run = owner
     const base = typeof request.engineBase === 'string' ? request.engineBase : ''
-    const imports = new Map<string, string>()
-    if (typeof request.imports === 'object' && request.imports !== null)
-      for (const [name, known] of Object.entries(request.imports))
-        if (typeof known === 'string') imports.set(name, known)
-    if (request.lang === 'python') void runPython(owner, request.code, base, imports)
+    if (request.lang === 'python') void runPython(owner, request.code, base, parseImports(request.imports))
     else if (request.lang === 'sql') void runSql(owner, request.code, base)
     else void runJavaScript(owner, request.code)
   })

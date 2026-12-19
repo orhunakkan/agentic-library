@@ -347,7 +347,7 @@ function Blocked({ kind, currentHref, provider }: { kind: Blocker; currentHref: 
 }
 
 /** What the answers draw on, and in tutor mode how Ask answers: a whole sentence for each. */
-function scopeText(page: string, whole: boolean, tutor: boolean): MessageDescriptor {
+function scopeText({ page, whole, tutor }: { page: string; whole: boolean; tutor: boolean }): MessageDescriptor {
   if (whole)
     return tutor
       ? msg`Using the whole book (may include spoilers). Tutor mode: Ask answers with questions.`
@@ -371,7 +371,7 @@ function ScopeLine({ place, ask }: { place: AskPlace; ask: AskState }) {
   return (
     <div className="space-y-2 border-b border-r-line px-5 py-2.5 text-[13px]">
       <p className="text-r-muted" aria-live="polite" data-testid="ask-scope">
-        {t(scopeText(pageLabelText(i18n, place.scope), whole, tutor))}
+        {t(scopeText({ page: pageLabelText(i18n, place.scope), whole, tutor }))}
       </p>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <ScopeSwitch
@@ -411,6 +411,30 @@ function ScopeSwitch({
         <Switch.Thumb className={switchThumb} />
       </Switch.Root>
     </label>
+  )
+}
+
+function PendingTurn({
+  pending,
+  onNavigate,
+  onCite,
+}: {
+  pending: NonNullable<AskState['pending']>
+  onNavigate?: () => void
+  onCite?: (href: string) => boolean
+}) {
+  const { t } = useLingui()
+  return (
+    <>
+      <Question text={questionWithQuote(pending.question, pending.quote)} />
+      <li className="text-r-ink" data-testid="ask-pending">
+        {pending.text ? (
+          <AnswerText text={pending.text} citations={pending.citations} onNavigate={onNavigate} onCite={onCite} />
+        ) : (
+          <p className="animate-pulse text-[14px] text-r-muted">{t(waitingText(pending.action))}</p>
+        )}
+      </li>
+    </>
   )
 }
 
@@ -489,23 +513,7 @@ function Thread({
               canSave={signedIn}
             />
           ))}
-          {pending && (
-            <>
-              <Question text={questionWithQuote(pending.question, pending.quote)} />
-              <li className="text-r-ink" data-testid="ask-pending">
-                {pending.text ? (
-                  <AnswerText
-                    text={pending.text}
-                    citations={pending.citations}
-                    onNavigate={onNavigate}
-                    onCite={onCite}
-                  />
-                ) : (
-                  <p className="animate-pulse text-[14px] text-r-muted">{t(waitingText(pending.action))}</p>
-                )}
-              </li>
-            </>
-          )}
+          {pending && <PendingTurn pending={pending} onNavigate={onNavigate} onCite={onCite} />}
           {failure && <AskFailureNotice failure={failure} onRetry={ask.retry} provider={provider} />}
         </ol>
       )}
@@ -693,7 +701,7 @@ function choose(i18n: I18n, suggestion: Suggestion, ask: AskState, onStart: (tex
 }
 
 /** What an empty conversation says Ask is for here, and whether its answers link to where they come from. */
-function introText(listening: boolean, cites: boolean): MessageDescriptor {
+function introText({ listening, cites }: { listening: boolean; cites: boolean }): MessageDescriptor {
   if (listening)
     return cites
       ? msg`Ask about what you’ve heard. Answers link to the place they come from.`
@@ -742,7 +750,7 @@ function Suggestions({
   return (
     <div className="space-y-2">
       <p className="mb-3 text-[13.5px] text-r-muted" data-testid="ask-intro">
-        {t(introText(listening, citesPages))}
+        {t(introText({ listening, cites: citesPages }))}
       </p>
       {list.map((suggestion) => (
         <button
@@ -866,6 +874,56 @@ function ComposerFooter({ noteId, provider, count }: { noteId: string; provider:
   )
 }
 
+function useAutoResizeTextarea(ref: RefObject<HTMLTextAreaElement | null>, value: string) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when the text changes
+  useEffect(() => {
+    const box = ref.current
+    if (!box) return
+    box.style.height = 'auto'
+    const line = Number.parseFloat(getComputedStyle(box).lineHeight) || 22
+    box.style.height = `${Math.min(box.scrollHeight, line * 6 + 20)}px`
+  }, [value])
+}
+
+function SendOrStopButton({
+  busy,
+  canSend,
+  onSend,
+  onStop,
+}: {
+  busy: boolean
+  canSend: boolean
+  onSend: () => void
+  onStop: () => void
+}) {
+  const { t } = useLingui()
+  if (busy) {
+    return (
+      <button
+        type="button"
+        onClick={onStop}
+        aria-label={t`Stop the answer`}
+        data-testid="ask-stop"
+        className="grid size-9 shrink-0 place-items-center rounded-full border border-r-line text-r-ink transition hover:border-r-accent/60"
+      >
+        <Square className="size-3.5 fill-current" aria-hidden />
+      </button>
+    )
+  }
+  return (
+    <button
+      type="button"
+      onClick={onSend}
+      disabled={!canSend}
+      aria-label={t`Send question`}
+      data-testid="ask-send"
+      className="grid size-9 shrink-0 place-items-center rounded-full bg-r-accent text-r-paper transition hover:brightness-105 disabled:opacity-40"
+    >
+      <ArrowUp className="size-4.5" aria-hidden />
+    </button>
+  )
+}
+
 function QuestionBox({
   place,
   onStart,
@@ -897,15 +955,7 @@ function QuestionBox({
   const fitting = promptsFor(prompts, quote !== null)
   const quick = ask.thread.turns.length > 0
   const count = codePointCount(question)
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when the text changes
-  useEffect(() => {
-    const box = ref.current
-    if (!box) return
-    box.style.height = 'auto'
-    const line = Number.parseFloat(getComputedStyle(box).lineHeight) || 22
-    box.style.height = `${Math.min(box.scrollHeight, line * 6 + 20)}px`
-  }, [question])
+  useAutoResizeTextarea(ref, question)
 
   const listening = voice?.turn.phase === 'listening'
   const send = () => {
@@ -956,28 +1006,7 @@ function QuestionBox({
           className="max-h-[calc(6lh+20px)] min-h-6 flex-1 resize-none bg-transparent py-1 text-[16px] leading-[1.45] text-r-ink outline-none placeholder:text-r-muted md:text-[15px]"
         />
         {voice?.supported && <MicButton voice={voice} busy={ask.busy} />}
-        {ask.busy ? (
-          <button
-            type="button"
-            onClick={ask.stop}
-            aria-label={t`Stop the answer`}
-            data-testid="ask-stop"
-            className="grid size-9 shrink-0 place-items-center rounded-full border border-r-line text-r-ink transition hover:border-r-accent/60"
-          >
-            <Square className="size-3.5 fill-current" aria-hidden />
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={send}
-            disabled={!question.trim()}
-            aria-label={t`Send question`}
-            data-testid="ask-send"
-            className="grid size-9 shrink-0 place-items-center rounded-full bg-r-accent text-r-paper transition hover:brightness-105 disabled:opacity-40"
-          >
-            <ArrowUp className="size-4.5" aria-hidden />
-          </button>
-        )}
+        <SendOrStopButton busy={ask.busy} canSend={Boolean(question.trim())} onSend={send} onStop={ask.stop} />
       </div>
       <ComposerFooter noteId={`${id}-note`} provider={provider} count={count} />
     </div>

@@ -95,9 +95,7 @@ export function browserRecognition(scope: Record<string, unknown> = globalThis a
 }
 
 export function heardText(results: ResultListLike): string {
-  const parts: string[] = []
-  for (let i = 0; i < results.length; i++) parts.push(results[i]?.[0]?.transcript ?? '')
-  return collapse(parts.join(' '))
+  return collapse(Array.from(results, (result) => result?.[0]?.transcript ?? '').join(' '))
 }
 
 export function vendorOf(userAgent: string): 'Google' | 'Microsoft' | 'Apple' | null {
@@ -142,6 +140,23 @@ function createTimer(timers: Timers): Timer {
   return { set, setOnce, clear }
 }
 
+function configureRecognition(ctor: RecognitionCtor, lang: string, options: ListenOptions): RecognitionLike {
+  const recognition = new ctor()
+  recognition.lang = lang
+  recognition.interimResults = true
+  recognition.continuous = options.standby === true
+  recognition.maxAlternatives = 1
+  if (options.local) recognition.processLocally = true
+  return recognition
+}
+
+function detachRecognition(recognition: RecognitionLike): void {
+  recognition.onstart = null
+  recognition.onresult = null
+  recognition.onerror = null
+  recognition.onend = null
+}
+
 function startListening(
   ctor: RecognitionCtor,
   timers: Timers,
@@ -149,12 +164,7 @@ function startListening(
   options: ListenOptions,
   onDone: () => void,
 ): Session {
-  const recognition = new ctor()
-  recognition.lang = lang
-  recognition.interimResults = true
-  recognition.continuous = options.standby === true
-  recognition.maxAlternatives = 1
-  if (options.local) recognition.processLocally = true
+  const recognition = configureRecognition(ctor, lang, options)
   let heard = ''
   let error: string | null = null
   let done = false
@@ -164,21 +174,16 @@ function startListening(
   const quiet = createTimer(timers)
   const grace = createTimer(timers)
   const silence = createTimer(timers)
+  const allTimers = [cap, quiet, grace, silence]
   const stopRecognition = () => recognition.stop()
   if (!options.standby) cap.set(stopRecognition, MAX_LISTEN_MS)
 
   const finish = () => {
     if (done) return
     done = true
-    cap.clear()
-    quiet.clear()
-    grace.clear()
-    silence.clear()
+    for (const timer of allTimers) timer.clear()
     onDone()
-    recognition.onstart = null
-    recognition.onresult = null
-    recognition.onerror = null
-    recognition.onend = null
+    detachRecognition(recognition)
     if (aborted) return
     if (error === 'aborted') options.onAborted?.()
     else if (error) options.onError(error)

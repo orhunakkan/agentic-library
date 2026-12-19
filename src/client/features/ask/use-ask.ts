@@ -71,7 +71,7 @@ const SIGNED_OUT: AskSetup = { signedIn: false }
  * The reader's Ask setup, asked for each time the panel opens while signed in; `refresh` asks again. One request serves
  * the panel and where the conversation is kept.
  */
-function useAskSetup(active: boolean, signedIn: boolean) {
+function useAskSetup({ active, signedIn }: { active: boolean; signedIn: boolean }) {
   const [setup, setSetup] = useState<AskSetup | null>(null)
   const [version, setVersion] = useState(0)
   const before = useRef<AskSetup | null>(null)
@@ -149,12 +149,17 @@ function buildAskRequest(params: {
   }
 }
 
-function buildAssistantTurn(
-  answer: PendingAnswer,
-  study: ThreadStudy | null,
-  studying: boolean,
-  stopped: boolean,
-): ThreadTurn | null {
+function buildAssistantTurn({
+  answer,
+  study,
+  studying,
+  stopped,
+}: {
+  answer: PendingAnswer
+  study: ThreadStudy | null
+  studying: boolean
+  stopped: boolean
+}): ThreadTurn | null {
   if (study) return { role: 'assistant', text: studyText(study), citations: [], at: Date.now(), study }
   if (studying && stopped) return { role: 'assistant', text: '', citations: [], at: Date.now(), stopped: true }
   if (!answer.text.trim()) return null
@@ -229,6 +234,42 @@ function handleStreamEvent(
   }
 }
 
+type AskStreamResult = { kind: 'keep'; stopped: boolean } | { kind: 'fail'; problem: AskProblem; retryAt?: string }
+
+async function streamAskAnswer({
+  bookSlug,
+  request,
+  send,
+  signal,
+  state,
+  context,
+  onProgress,
+}: {
+  bookSlug: string
+  request: AskRequest
+  send: AskOptions['send']
+  signal: AbortSignal
+  state: { answer: PendingAnswer; study: ThreadStudy | null }
+  context: { studying: boolean; upTo: PagePosition | null; followUp: string | null }
+  onProgress: (pending: PendingAnswer) => void
+}): Promise<AskStreamResult> {
+  try {
+    const result = await (send ? send(request, signal) : sendQuestion(bookSlug, request, signal))
+    if (!result.ok) return { kind: 'fail', problem: result.problem, retryAt: result.retryAt }
+    for await (const event of result.events) {
+      const outcome = handleStreamEvent(event, state, context)
+      if (outcome.kind === 'continue') {
+        onProgress({ ...state.answer, citations: [...state.answer.citations] })
+        continue
+      }
+      return outcome.kind === 'keep' ? { kind: 'keep', stopped: false } : { kind: 'fail', problem: outcome.problem }
+    }
+    return { kind: 'fail', problem: 'failed' }
+  } catch {
+    return signal.aborted ? { kind: 'keep', stopped: true } : { kind: 'fail', problem: 'failed' }
+  }
+}
+
 /**
  * Sends each finished quiz the account doesn't hold yet, and marks it saved once it does. It runs whenever the
  * conversation changes while signed in, so a failed save is tried again on the next answer or the next load, and on
@@ -297,7 +338,7 @@ export function useAsk(
   position: PagePosition | null,
   { signedIn = false, active = false, send, openId = null }: AskOptions = {},
 ) {
-  const { setup, setSetup, refresh: refreshSetup, reread: rereadSetup } = useAskSetup(active, signedIn)
+  const { setup, setSetup, refresh: refreshSetup, reread: rereadSetup } = useAskSetup({ active, signedIn })
   const [keeper, setKeeper] = useState<ThreadKeeper | null>(null)
   const [view, setView] = useState<KeeperView>(BROWSER_VIEW)
   const thread = view.thread
@@ -393,10 +434,8 @@ export function useAsk(
       if (!text || abort.current || lent.current) return
       const controller = new AbortController()
       abort.current = controller
-      let answered = () => {}
-      answering.current = new Promise((resolve) => {
-        answered = resolve
-      })
+      const { promise, resolve: answered } = Promise.withResolvers<void>()
+      answering.current = promise
       const mine = generation.current
       setFailure(null)
       const answer: PendingAnswer = { question: text, quote, action, text: '', citations: [] }
@@ -409,18 +448,6 @@ export function useAsk(
         text: questionWithQuote(text, quote),
         citations: [],
         at: Date.now(),
-      }
-      const keep = (stopped: boolean) => {
-        if (generation.current !== mine) return
-        const reply = buildAssistantTurn(answer, state.study, studying, stopped)
-        const turns = reply ? [...current().turns, asked, reply] : [...current().turns, asked]
-        store({ ...current(), turns })
-      }
-      const fail = (problem: AskProblem, retryAt?: string) => {
-        if (generation.current !== mine) return
-        setFailure(
-          buildAskFailure({ problem, retryAt, question: text, quote, highlights, action, prompt, upToPage, followUp }),
-        )
       }
       try {
         const request = buildAskRequest({
@@ -436,29 +463,35 @@ export function useAsk(
           spoken: options.spoken === true,
           conversation: options.conversation === true,
         })
-        const result = await (sendRef.current
-          ? sendRef.current(request, controller.signal)
-          : sendQuestion(bookSlug, request, controller.signal))
-        if (!result.ok) {
-          fail(result.problem, result.retryAt)
-          return
+        const outcome = await streamAskAnswer({
+          bookSlug,
+          request,
+          send: sendRef.current,
+          signal: controller.signal,
+          state,
+          context: { studying, upTo, followUp },
+          onProgress: setPending,
+        })
+        if (generation.current !== mine) return
+        if (outcome.kind === 'keep') {
+          const reply = buildAssistantTurn({ answer, study: state.study, studying, stopped: outcome.stopped })
+          const turns = reply ? [...current().turns, asked, reply] : [...current().turns, asked]
+          store({ ...current(), turns })
+        } else {
+          setFailure(
+            buildAskFailure({
+              problem: outcome.problem,
+              retryAt: outcome.retryAt,
+              question: text,
+              quote,
+              highlights,
+              action,
+              prompt,
+              upToPage,
+              followUp,
+            }),
+          )
         }
-        let finished = false
-        for await (const event of result.events) {
-          const outcome = handleStreamEvent(event, state, { studying, upTo, followUp })
-          if (outcome.kind === 'continue') {
-            setPending({ ...answer, citations: [...answer.citations] })
-            continue
-          }
-          if (outcome.kind === 'keep') keep(false)
-          else fail(outcome.problem)
-          finished = true
-          break
-        }
-        if (!finished) fail('failed')
-      } catch {
-        if (controller.signal.aborted) keep(true)
-        else fail('failed')
       } finally {
         abort.current = null
         answered()

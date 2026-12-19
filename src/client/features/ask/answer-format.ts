@@ -58,6 +58,17 @@ export function parseInlines(text: string): Inline[] {
 const FENCE = /^\s*```\s*([\w+-]*)\s*$/
 const ITEM = /^\s*([-*+]|\d{1,3}[.)])\s+(.*)$/
 
+function consumeCodeBlock(lines: readonly string[], startIndex: number, language: string, blocks: Block[]): number {
+  const code: string[] = []
+  let index = startIndex
+  while (++index < lines.length && !FENCE.test(lines[index] as string)) code.push(lines[index] as string)
+  const raw = code.join('\n')
+  blocks.push({ kind: 'code', language, text: plainAnswer(raw) })
+  const after = cites(raw)
+  if (after.length) blocks.push({ kind: 'p', inlines: after })
+  return index
+}
+
 export function parseAnswer(text: string): Block[] {
   const blocks: Block[] = []
   const lines = text.replace(/\r\n?/g, '\n').split('\n')
@@ -76,12 +87,7 @@ export function parseAnswer(text: string): Block[] {
     const fence = FENCE.exec(line)
     if (fence) {
       flush()
-      const code: string[] = []
-      while (++i < lines.length && !FENCE.test(lines[i] as string)) code.push(lines[i] as string)
-      const raw = code.join('\n')
-      blocks.push({ kind: 'code', language: fence[1] ?? '', text: plainAnswer(raw) })
-      const after = cites(raw)
-      if (after.length) blocks.push({ kind: 'p', inlines: after })
+      i = consumeCodeBlock(lines, i, fence[1] ?? '', blocks)
       continue
     }
     if (!line.trim()) {

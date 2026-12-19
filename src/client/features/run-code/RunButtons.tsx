@@ -56,6 +56,20 @@ interface Placed {
   pre: HTMLElement
 }
 
+function measureListings(layer: HTMLElement, listings: readonly HTMLElement[]): Placed[] {
+  const base = layer.getBoundingClientRect()
+  return listings.map((pre, i) => {
+    const box = pre.getBoundingClientRect()
+    return {
+      listingNumber: i + 1,
+      lang: pre.dataset.lang as RunLang,
+      top: box.top - base.top,
+      right: base.right - box.right,
+      pre,
+    }
+  })
+}
+
 /**
  * The Run buttons over a page's listings. `listings` fetches its chapter's in a language, for the examples above one;
  * the first listing of the page that opens the chapter (`startsChapter`) has none above.
@@ -86,21 +100,7 @@ export function RunButtons({
     const listings = [...root.querySelectorAll<HTMLElement>('pre[data-lang]')].filter((pre) =>
       isRunLang(pre.dataset.lang),
     )
-    const measure = () => {
-      const base = el.getBoundingClientRect()
-      setPlaced(
-        listings.map((pre, i) => {
-          const box = pre.getBoundingClientRect()
-          return {
-            listingNumber: i + 1,
-            lang: pre.dataset.lang as RunLang,
-            top: box.top - base.top,
-            right: base.right - box.right,
-            pre,
-          }
-        }),
-      )
-    }
+    const measure = () => setPlaced(measureListings(el, listings))
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(root)

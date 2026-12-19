@@ -104,9 +104,23 @@ const STANDBY_RESTARTS = 3
 
 const live = (track: MediaStreamTrack | null | undefined): track is MediaStreamTrack => track?.readyState === 'live'
 
-function conversationEndFor(limit: boolean, played: boolean): ConversationEnd {
+function conversationEndFor({ limit, played }: { limit: boolean; played: boolean }): ConversationEnd {
   if (limit) return 'limit'
   return played ? 'carried-on' : 'ended'
+}
+
+function initialVoiceState(storage: Storage | null): VoiceState {
+  return {
+    turn: IDLE,
+    mode: null,
+    online: false,
+    consented: onlineAgreed(storage),
+    speak: speakAnswers(storage),
+    elevenLabsNote: false,
+    ended: null,
+    interrupt: interruptByTalking(storage),
+    micOpen: false,
+  }
 }
 
 interface MicControlDeps {
@@ -169,7 +183,15 @@ function createMicControl(deps: MicControlDeps) {
     deps.dispatch(event)
   }
 
-  const listen = (local: boolean, giveUpAfterMs?: number, track?: MediaStreamTrack) => {
+  const listen = ({
+    local,
+    giveUpAfterMs,
+    track,
+  }: {
+    local: boolean
+    giveUpAfterMs?: number
+    track?: MediaStreamTrack
+  }) => {
     session =
       recognition?.listen(deps.lang(), {
         local,
@@ -214,7 +236,7 @@ function createMicControl(deps: MicControlDeps) {
       else return deps.dispatch({ type: 'recognition-error', code: opened.problem })
     }
     await mine?.cue.play()
-    if (still()) listen(local, CONVERSATION_SILENCE_MS, track)
+    if (still()) listen({ local, giveUpAfterMs: CONVERSATION_SILENCE_MS, track })
   }
 
   /** Listens over an answer for the reader, on the conversation's track, while one is open and the answer isn't the last. */
@@ -248,6 +270,10 @@ function createMicControl(deps: MicControlDeps) {
       else stopTrack()
       refreshMic()
     }
+    const finishOrLose = (event: VoiceEvent) => {
+      if (!taken) return lost()
+      listened(event)
+    }
     const mine: Session = recognition.listen(lang, {
       local: true,
       track,
@@ -267,18 +293,9 @@ function createMicControl(deps: MicControlDeps) {
         mine.take()
         deps.dispatch({ type: 'reader-spoke', text: words })
       },
-      onFinal: (text) => {
-        if (!taken) return lost()
-        listened({ type: 'final', text: speech(text) ?? heard })
-      },
-      onError: (code) => {
-        if (!taken) return lost()
-        listened({ type: 'recognition-error', code })
-      },
-      onAborted: () => {
-        if (!taken) return lost()
-        listened({ type: 'recognition-error', code: 'aborted' })
-      },
+      onFinal: (text) => finishOrLose({ type: 'final', text: speech(text) ?? heard }),
+      onError: (code) => finishOrLose({ type: 'recognition-error', code }),
+      onAborted: () => finishOrLose({ type: 'recognition-error', code: 'aborted' }),
     })
     standby = mine
   }
@@ -337,17 +354,7 @@ function createMicControl(deps: MicControlDeps) {
 
 export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
   const { recognition, storage, aside } = deps
-  let state: VoiceState = {
-    turn: IDLE,
-    mode: null,
-    online: false,
-    consented: onlineAgreed(storage),
-    speak: speakAnswers(storage),
-    elevenLabsNote: false,
-    ended: null,
-    interrupt: interruptByTalking(storage),
-    micOpen: false,
-  }
+  let state = initialVoiceState(storage)
   let lang = 'en'
   let privateBook = false
   let probed: string | null = null
@@ -405,14 +412,14 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
         aside().hush()
         return
       case 'listen':
-        mic.listen(effect.local)
+        mic.listen({ local: effect.local })
         return
       case 'cue-listen':
         void mic.listenAfterCue(effect.local)
         return
       case 'carry-on': {
         const played = mic.carryOn()
-        emit({ ended: conversationEndFor(effect.limit, played) })
+        emit({ ended: conversationEndFor({ limit: effect.limit, played }) })
         return
       }
       case 'ended':
@@ -488,11 +495,15 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
     if (state.elevenLabsNote) emit({ elevenLabsNote: false })
   }
 
-  const press = () => {
-    if (!recognition) return
+  const prepareStart = () => {
     forget()
     probe()
     hideNote()
+  }
+
+  const press = () => {
+    if (!recognition) return
+    prepareStart()
     aside().hush()
     withMode(recognition, (mode) => dispatch({ type: 'press', mode, consented: onlineAgreed(storage) }))
   }
@@ -500,9 +511,7 @@ export function createVoiceSession(deps: VoiceSessionDeps): VoiceSession {
   const converse = () => {
     const { talking, phase } = state.turn
     if (!recognition || mic.hasConversation() || talking || phase === 'downloading') return
-    forget()
-    probe()
-    hideNote()
+    prepareStart()
     const isCurrent = mic.beginConversation({
       carryOn: aside().hush(),
       cue: deps.cue(),

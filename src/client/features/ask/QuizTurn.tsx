@@ -104,42 +104,70 @@ export function QuizTurn({
         )
       })}
       {quizScore.done && (
-        <div className="flex flex-wrap items-center gap-3 text-[14.5px]">
-          <p className="font-medium" data-testid="quiz-score">
-            {t(scoreLine(study))}
-          </p>
-          {study.saved && (
-            <p className="text-[13px] text-r-muted" data-testid="quiz-saved">
-              <Trans>Saved to your quiz results.</Trans>
-            </p>
-          )}
-          {onNewQuiz && (
-            <button type="button" onClick={onNewQuiz} disabled={busy} data-testid="quiz-new" className={quizButton}>
-              {t`New quiz`}
-            </button>
-          )}
-          {followUpOf && onFollowUp && (
-            <button
-              type="button"
-              onClick={() => onFollowUp(followUpOf)}
-              disabled={busy}
-              data-testid="quiz-follow-up"
-              className={quizButton}
-            >
-              {t`Quiz me on what I missed`}
-            </button>
-          )}
-          {followUpOf && onGuide && (
-            <button type="button" onClick={onGuide} disabled={busy} data-testid="quiz-guide" className={quizButton}>
-              {t`Write a study guide`}
-            </button>
-          )}
-        </div>
+        <QuizScoreBar
+          study={study}
+          followUpOf={followUpOf}
+          busy={busy}
+          onNewQuiz={onNewQuiz}
+          onFollowUp={onFollowUp}
+          onGuide={onGuide}
+        />
       )}
       <p className="sr-only" aria-live="polite" data-testid="quiz-status">
         <span key={said.count}>{said.text}</span>
       </p>
     </li>
+  )
+}
+
+function QuizScoreBar({
+  study,
+  followUpOf,
+  busy,
+  onNewQuiz,
+  onFollowUp,
+  onGuide,
+}: {
+  study: Extract<ThreadStudy, { kind: 'quiz' }>
+  followUpOf: string | undefined
+  busy: boolean
+  onNewQuiz?: () => void
+  onFollowUp?: (resultId: string) => void
+  onGuide?: () => void
+}) {
+  const { t } = useLingui()
+  return (
+    <div className="flex flex-wrap items-center gap-3 text-[14.5px]">
+      <p className="font-medium" data-testid="quiz-score">
+        {t(scoreLine(study))}
+      </p>
+      {study.saved && (
+        <p className="text-[13px] text-r-muted" data-testid="quiz-saved">
+          <Trans>Saved to your quiz results.</Trans>
+        </p>
+      )}
+      {onNewQuiz && (
+        <button type="button" onClick={onNewQuiz} disabled={busy} data-testid="quiz-new" className={quizButton}>
+          {t`New quiz`}
+        </button>
+      )}
+      {followUpOf && onFollowUp && (
+        <button
+          type="button"
+          onClick={() => onFollowUp(followUpOf)}
+          disabled={busy}
+          data-testid="quiz-follow-up"
+          className={quizButton}
+        >
+          {t`Quiz me on what I missed`}
+        </button>
+      )}
+      {followUpOf && onGuide && (
+        <button type="button" onClick={onGuide} disabled={busy} data-testid="quiz-guide" className={quizButton}>
+          {t`Write a study guide`}
+        </button>
+      )}
+    </div>
   )
 }
 
