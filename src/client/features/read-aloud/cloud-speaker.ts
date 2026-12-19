@@ -75,6 +75,43 @@ interface Entry {
   url: string | null
 }
 
+/** Tracks the active spoken word during playback using animation frames. */
+function createWordTracker(
+  audio: AudioLike,
+  frames: Frames,
+  isCurrent: () => boolean,
+  onWord: (span: { start: number; end: number } | null) => void,
+) {
+  let list: SpokenWord[] = []
+  let frame: unknown = null
+  let activeWord: SpokenWord | null = null
+
+  const tick = () => {
+    if (!isCurrent()) return
+    const elapsedMs = audio.currentTime * 1000
+    const match = list.findLast((word) => word.t0 <= elapsedMs) ?? null
+    const said = match && elapsedMs < match.t1 + 250 ? match : null
+    if (said !== activeWord) {
+      activeWord = said
+      onWord(said && { start: said.start, end: said.end })
+    }
+    frame = frames.request(tick)
+  }
+
+  return {
+    setWords: (words: SpokenWord[]) => {
+      list = words
+    },
+    start: () => {
+      if (list.length) tick()
+    },
+    clear: () => {
+      if (frame !== null) frames.cancel(frame)
+      if (activeWord) onWord(null)
+    },
+  }
+}
+
 export function createCloudSpeaker(deps: CloudSpeakerDeps): Speaker {
   const { audio } = deps
   const urls = deps.urls ?? browserUrls
@@ -87,7 +124,7 @@ export function createCloudSpeaker(deps: CloudSpeakerDeps): Speaker {
   })
   let format: SpeechFormat = 'low'
 
-  const inFlight = () => cache.values().filter((e) => e.controller !== null)
+  const inFlight = () => cache.values().filter((entry) => entry.controller !== null)
 
   const fetchEntry = (key: string, request: SpeakRequest): Entry => {
     const controller = new AbortController()
@@ -110,7 +147,12 @@ export function createCloudSpeaker(deps: CloudSpeakerDeps): Speaker {
     return entry
   }
 
-  const entryFor = (ref: SpeakRef, voiceURI: string, model: string, force: boolean): Entry | null => {
+  const entryFor = (
+    ref: SpeakRef,
+    voiceURI: string,
+    model: string,
+    { evictIfBusy }: { evictIfBusy: boolean },
+  ): Entry | null => {
     const spoken = providerOf(voiceURI)
     if (!spoken) return null
     /** The model is ElevenLabs' own; OpenAI and endpoints aren't asked for it, so their recordings don't depend on it. */
@@ -119,7 +161,7 @@ export function createCloudSpeaker(deps: CloudSpeakerDeps): Speaker {
     if (found) return found
     const busy = inFlight()
     if (busy.length >= MAX_IN_FLIGHT) {
-      if (!force) return null
+      if (!evictIfBusy) return null
       const [oldest] = busy
       oldest?.controller?.abort()
       if (oldest) cache.deleteValue(oldest)
@@ -139,28 +181,12 @@ export function createCloudSpeaker(deps: CloudSpeakerDeps): Speaker {
       handlers.onError(FAILED)
       return
     }
-    const words: { list: SpokenWord[]; frame: unknown; word: SpokenWord | null } = { list: [], frame: null, word: null }
-    const track = () => {
-      if (!element.isCurrent(turn)) return
-      const t = audio.currentTime * 1000
-      const word = words.list.findLast((w) => w.t0 <= t) ?? null
-      const said = word && t < word.t1 + 250 ? word : null
-      if (said !== words.word) {
-        words.word = said
-        deps.onWord(said && { start: said.start, end: said.end })
-      }
-      words.frame = frames.request(track)
-    }
+    const words = createWordTracker(audio, frames, () => element.isCurrent(turn), deps.onWord)
     const turn = element.begin(handlers, options.rate, {
-      onPlaying: () => {
-        if (words.list.length) track()
-      },
-      onClear: () => {
-        if (words.frame !== null) frames.cancel(words.frame)
-        if (words.word) deps.onWord(null)
-      },
+      onPlaying: words.start,
+      onClear: words.clear,
     })
-    const entry = entryFor(ref, voiceURI, model, true) as Entry
+    const entry = entryFor(ref, voiceURI, model, { evictIfBusy: true }) as Entry
     void entry.result.then((result) => {
       if (!element.isCurrent(turn)) return
       if (!result.ok || !entry.url) {
@@ -168,8 +194,8 @@ export function createCloudSpeaker(deps: CloudSpeakerDeps): Speaker {
         return
       }
       const upcoming = options.ahead.slice(0, options.rate >= FAST_RATE ? 2 : 1)
-      for (const { ref: next } of upcoming) if (next) entryFor(next, voiceURI, model, false)
-      words.list = result.words
+      for (const { ref: next } of upcoming) if (next) entryFor(next, voiceURI, model, { evictIfBusy: false })
+      words.setWords(result.words)
       element.play(turn, entry.url)
     })
   }

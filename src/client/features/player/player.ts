@@ -166,7 +166,7 @@ export function createPlayer(deps: PlayerDeps): Player {
     },
     aside: { interrupt: () => reading?.aside.interrupt() },
     onSleepEnded: () => deps.onSleepEnded(),
-    onChange: () => changed(),
+    onChange: () => notify(),
   })
 
   const snapshotOf = (): PlayerState => ({
@@ -178,14 +178,16 @@ export function createPlayer(deps: PlayerDeps): Player {
   })
   let snapshot = snapshotOf()
 
-  /** Tells subscribers; `sourceState` when a source's own state moved, so now playing and the lock screen follow. */
-  function changed(sourceState = false) {
-    if (sourceState) {
-      now = nowPlaying(audiobookState, readAloudState)
-      lockScreen?.update(now)
-    }
+  function notify() {
     snapshot = snapshotOf()
     for (const listener of listeners) listener()
+  }
+
+  /** Recomputes now playing and updates the lock screen when a source's own state moved. */
+  function syncNowPlaying() {
+    now = nowPlaying(audiobookState, readAloudState)
+    lockScreen?.update(now)
+    notify()
   }
 
   const stopReading = () => {
@@ -196,7 +198,7 @@ export function createPlayer(deps: PlayerDeps): Player {
     reading = null
     current.dispose()
     readAloudState = closedState(readAloudState.rate)
-    changed(true)
+    syncNowPlaying()
   }
 
   const timers = deps.timers ?? browserTimers
@@ -237,7 +239,7 @@ export function createPlayer(deps: PlayerDeps): Player {
       onState: (next) => {
         readAloudState = next
         if (next.status !== 'ended') waiting = null
-        changed(true)
+        syncNowPlaying()
       },
       onSaved: (book, saved) => {
         /** A repository file or a daily review keeps no place: the server would refuse it, and the outbox drops a refused batch. */
@@ -252,7 +254,7 @@ export function createPlayer(deps: PlayerDeps): Player {
     const aside = createAside({ ...parts.aside, storage: deps.storage, pauseBook: () => arbiter.beforeAside() })
     reading = { controller, aside, dispose: parts.dispose }
     readAloudState = controller.state()
-    changed(true)
+    syncNowPlaying()
   }
 
   const audiobook = forward(AUDIOBOOK_ACTIONS, () => transport)
@@ -274,7 +276,7 @@ export function createPlayer(deps: PlayerDeps): Player {
         arbiter,
         onState: (next) => {
           audiobookState = next
-          changed(true)
+          syncNowPlaying()
         },
       })
       audiobookState = transport.state()
@@ -291,7 +293,7 @@ export function createPlayer(deps: PlayerDeps): Player {
       transport = null
       audiobookState = IDLE_TRANSPORT
       arbiter.playing('audiobook', false)
-      changed(true)
+      syncNowPlaying()
     },
     setSignedIn: (next) => {
       if (next === signedIn) return

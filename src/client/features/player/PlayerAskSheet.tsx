@@ -142,6 +142,52 @@ function Frame({ onClose, children }: { onClose: () => void; children: ReactNode
 const action =
   'inline-flex min-h-11 items-center rounded-xl bg-r-accent px-5 text-[14.5px] font-semibold text-r-paper transition hover:brightness-105'
 
+function NoTextNotice({
+  paired,
+  bookHref,
+  onLeave,
+}: {
+  paired: boolean
+  bookHref: string | undefined
+  onLeave: (event: MouseEvent) => void
+}) {
+  const { t } = useLingui()
+  return (
+    <>
+      <p data-testid="player-ask-no-text">
+        {paired ? (
+          <Trans>
+            Folio can’t tell where you are in the paired ebook, as none of its chapters is matched to this audiobook.
+            Match them, or transcribe the audiobook.
+          </Trans>
+        ) : (
+          <Trans>
+            Folio needs this audiobook’s words to answer. Pair it with your ebook of the same book, or transcribe it.
+          </Trans>
+        )}
+      </p>
+      <p className="flex flex-wrap gap-3">
+        <AppLink
+          href={`${bookHref}${paired ? '?edit=chapters#chapter-map-edit' : '#pair-title'}`}
+          onClick={onLeave}
+          data-testid="player-ask-pair"
+          className={action}
+        >
+          {paired ? t`Match chapters` : t`Pair an ebook`}
+        </AppLink>
+        <AppLink
+          href={`${bookHref}#transcript`}
+          onClick={onLeave}
+          data-testid="player-ask-transcribe"
+          className={action}
+        >
+          {t`Transcribe it`}
+        </AppLink>
+      </p>
+    </>
+  )
+}
+
 /** Why there is nothing to answer from at the place, and what gets some; null while that is being found out. */
 function NotReady({
   state,
@@ -169,41 +215,7 @@ function NotReady({
     )
   switch (state.state) {
     case 'no_text':
-      return (
-        <>
-          <p data-testid="player-ask-no-text">
-            {state.paired ? (
-              <Trans>
-                Folio can’t tell where you are in the paired ebook, as none of its chapters is matched to this
-                audiobook. Match them, or transcribe the audiobook.
-              </Trans>
-            ) : (
-              <Trans>
-                Folio needs this audiobook’s words to answer. Pair it with your ebook of the same book, or transcribe
-                it.
-              </Trans>
-            )}
-          </p>
-          <p className="flex flex-wrap gap-3">
-            <AppLink
-              href={`${book?.href}${state.paired ? '?edit=chapters#chapter-map-edit' : '#pair-title'}`}
-              onClick={leave}
-              data-testid="player-ask-pair"
-              className={action}
-            >
-              {state.paired ? t`Match chapters` : t`Pair an ebook`}
-            </AppLink>
-            <AppLink
-              href={`${book?.href}#transcript`}
-              onClick={leave}
-              data-testid="player-ask-transcribe"
-              className={action}
-            >
-              {t`Transcribe it`}
-            </AppLink>
-          </p>
-        </>
-      )
+      return <NoTextNotice paired={state.paired} bookHref={book?.href} onLeave={leave} />
     case 'transcribing': {
       const { done, pieces } = state
       return (
@@ -248,11 +260,22 @@ function NotReady({
 }
 
 /** How far the answers draw on the book, about or to the sentence, and in tutor mode how Ask answers. */
-function scopeMessage(time: string, chapter: number, about: boolean, tutor: boolean) {
-  if (about)
+function scopeMessage({
+  time,
+  chapter,
+  basis,
+  tutor,
+}: {
+  time: string
+  chapter: number
+  basis: Ready['basis']
+  tutor: boolean
+}) {
+  if (basis === 'chapter') {
     return tutor
       ? msg`Using the book up to about ${time} in chapter ${chapter}. Tutor mode: Ask answers with questions.`
       : msg`Using the book up to ${time} in chapter ${chapter} (about)`
+  }
   return tutor
     ? msg`Using the book up to ${time} in chapter ${chapter}. Tutor mode: Ask answers with questions.`
     : msg`Using the book up to ${time} in chapter ${chapter}`
@@ -307,7 +330,7 @@ function ListeningPanel({
     return true
   }
   const chapter = current?.number ?? 0
-  const scope = t(scopeMessage(placeClock(positionMs), chapter, basis === 'chapter', ask.thread.tutor === true))
+  const scope = t(scopeMessage({ time: placeClock(positionMs), chapter, basis, tutor: ask.thread.tutor === true }))
   return (
     <AskPanel
       place={{

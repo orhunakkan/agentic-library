@@ -97,6 +97,12 @@ export function createArbiter(deps: ArbiterDeps): Arbiter {
     }
   }
 
+  const activeSource = () => {
+    if (on.audiobook) return deps.audiobook
+    if (on['read-aloud']) return deps.readAloud
+    return null
+  }
+
   return {
     beforeAudiobook: () => {
       changes++
@@ -111,7 +117,7 @@ export function createArbiter(deps: ArbiterDeps): Arbiter {
       sleepOff()
     },
     beforeAside: () => {
-      const wasPlaying = on.audiobook ? deps.audiobook : on['read-aloud'] ? deps.readAloud : null
+      const wasPlaying = activeSource()
       deps.audiobook.pause()
       deps.readAloud.pause()
       const before = changes

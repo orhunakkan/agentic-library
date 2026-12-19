@@ -42,28 +42,24 @@ function pack(items: readonly string[], overflow: (item: string) => string[]): s
   const parts: string[] = []
   let current = ''
   let currentLen = 0
+  const flush = () => {
+    if (!current) return
+    parts.push(current)
+    current = ''
+    currentLen = 0
+  }
   for (const item of items) {
     const itemLen = charCount(item)
     if (itemLen > MAX_PART_PHONEMES) {
-      if (current) {
-        parts.push(current)
-        current = ''
-        currentLen = 0
-      }
+      flush()
       parts.push(...overflow(item))
       continue
     }
-    const nextLen = current ? currentLen + 1 + itemLen : itemLen
-    if (nextLen <= MAX_PART_PHONEMES) {
-      current = current ? `${current} ${item}` : item
-      currentLen = nextLen
-    } else {
-      parts.push(current)
-      current = item
-      currentLen = itemLen
-    }
+    if (current && currentLen + 1 + itemLen > MAX_PART_PHONEMES) flush()
+    current = current ? `${current} ${item}` : item
+    currentLen = currentLen ? currentLen + 1 + itemLen : itemLen
   }
-  if (current) parts.push(current)
+  flush()
   return parts
 }
 

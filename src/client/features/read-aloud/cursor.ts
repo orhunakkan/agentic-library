@@ -24,8 +24,8 @@ export function utteranceAt(plan: Plan, cursor: Cursor): Utterance | null {
 }
 
 function fromPage(plan: Plan, pageIndex: number): Cursor | null {
-  for (let p = Math.max(0, pageIndex); p < plan.length; p++)
-    if (plan[p]?.length) return { pageIndex: p, utteranceIndex: 0 }
+  for (let i = Math.max(0, pageIndex); i < plan.length; i++)
+    if (plan[i]?.length) return { pageIndex: i, utteranceIndex: 0 }
   return null
 }
 
@@ -39,9 +39,9 @@ export function next(plan: Plan, cursor: Cursor): Cursor | null {
 
 export function prev(plan: Plan, cursor: Cursor): Cursor | null {
   if (cursor.utteranceIndex > 0) return { pageIndex: cursor.pageIndex, utteranceIndex: cursor.utteranceIndex - 1 }
-  for (let p = cursor.pageIndex - 1; p >= 0; p--) {
-    const length = plan[p]?.length ?? 0
-    if (length) return { pageIndex: p, utteranceIndex: length - 1 }
+  for (let i = cursor.pageIndex - 1; i >= 0; i--) {
+    const length = plan[i]?.length ?? 0
+    if (length) return { pageIndex: i, utteranceIndex: length - 1 }
   }
   return null
 }
@@ -49,21 +49,25 @@ export function prev(plan: Plan, cursor: Cursor): Cursor | null {
 export function atOffset(plan: Plan, pageIndex: number, offset: number): Cursor | null {
   const page = plan[pageIndex]
   if (!page) return null
-  const index = page.findIndex((u) => u.end > offset)
+  const index = page.findIndex((utterance) => utterance.end > offset)
   return index >= 0 ? { pageIndex, utteranceIndex: index } : fromPage(plan, pageIndex + 1)
 }
 
-const length = (u: Utterance) => u.say.length
+const charLength = (utterance: Utterance) => utterance.say.length
 
 function totalChars(plan: Plan): number {
-  return plan.reduce((n, page) => n + page.reduce((m, u) => m + length(u), 0), 0)
+  return plan.reduce((total, page) => total + page.reduce((sum, utterance) => sum + charLength(utterance), 0), 0)
 }
 
 function charsBefore(plan: Plan, cursor: Cursor): number {
-  let n = 0
-  for (let p = 0; p < cursor.pageIndex; p++) for (const u of plan[p] ?? []) n += length(u)
-  for (const u of (plan[cursor.pageIndex] ?? []).slice(0, cursor.utteranceIndex)) n += length(u)
-  return n
+  let count = 0
+  for (let i = 0; i < cursor.pageIndex; i++) {
+    for (const utterance of plan[i] ?? []) count += charLength(utterance)
+  }
+  for (const utterance of (plan[cursor.pageIndex] ?? []).slice(0, cursor.utteranceIndex)) {
+    count += charLength(utterance)
+  }
+  return count
 }
 
 export function fraction(plan: Plan, cursor: Cursor): number {
@@ -71,15 +75,15 @@ export function fraction(plan: Plan, cursor: Cursor): number {
   return total > 0 ? charsBefore(plan, cursor) / total : 0
 }
 
-export function atFraction(plan: Plan, f: number): Cursor | null {
-  const target = Math.min(Math.max(f, 0), 1) * totalChars(plan)
+export function atFraction(plan: Plan, ratio: number): Cursor | null {
+  const target = Math.min(Math.max(ratio, 0), 1) * totalChars(plan)
   let charsSoFar = 0
   let last: Cursor | null = null
   for (const [pageIndex, page] of plan.entries()) {
-    for (const [utteranceIndex, u] of page.entries()) {
+    for (const [utteranceIndex, utterance] of page.entries()) {
       last = { pageIndex, utteranceIndex }
-      if (charsSoFar + length(u) > target) return last
-      charsSoFar += length(u)
+      if (charsSoFar + charLength(utterance) > target) return last
+      charsSoFar += charLength(utterance)
     }
   }
   return last

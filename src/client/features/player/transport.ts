@@ -123,11 +123,27 @@ function createFader(audio: Pick<MediaLike, 'volume' | 'pause'>, timers: Timers,
   return { start, stop }
 }
 
+function createProgressSaver(storage: Storage | null, now: () => number, queue: (item: OutboxItem) => void) {
+  return {
+    save: (book: PlayerBook, episode: PlayerEpisode, ms: number) => {
+      const at = now()
+      writeEpisode(storage, book.slug, episode.id, ms, at, legacyUrl(book, episode))
+      queue({ book: book.slug, kind: 'episode', episode: episode.id, positionMs: Math.max(0, Math.round(ms)), at })
+    },
+    finish: (book: PlayerBook, episode: PlayerEpisode) => {
+      const at = now()
+      finishEpisode(storage, book.slug, episode.id, at, legacyUrl(book, episode))
+      queue({ book: book.slug, kind: 'episode', episode: episode.id, positionMs: null, at })
+    },
+  }
+}
+
 export function createTransport(deps: TransportDeps): Transport {
   const { audio, storage } = deps
   const sourceOf = deps.sourceOf ?? ((url: string) => url)
   const now = deps.now ?? Date.now
   const timers = deps.timers ?? browserTimers
+  const progress = createProgressSaver(storage, now, deps.queue)
   let transportState: Omit<TransportState, 'hasPrev' | 'hasNext'> = {
     ...IDLE_TRANSPORT,
     speed: readSpeed(storage) ?? 1,
@@ -155,25 +171,26 @@ export function createTransport(deps: TransportDeps): Transport {
     durationMs: transportState.durationMs || current.durationMs,
   })
 
-  const save = (book: PlayerBook, episode: PlayerEpisode, ms: number) => {
-    const at = now()
-    writeEpisode(storage, book.slug, episode.id, ms, at, legacyUrl(book, episode))
-    deps.queue({ book: book.slug, kind: 'episode', episode: episode.id, positionMs: Math.max(0, Math.round(ms)), at })
-  }
   const saveHere = () => {
-    if (transportState.book && transportState.current && !finished())
-      save(transportState.book, transportState.current, timeInEpisode(audio.currentTime * 1000, transportState.current))
-  }
-  const finish = (book: PlayerBook, episode: PlayerEpisode) => {
-    const at = now()
-    finishEpisode(storage, book.slug, episode.id, at, legacyUrl(book, episode))
-    deps.queue({ book: book.slug, kind: 'episode', episode: episode.id, positionMs: null, at })
+    if (transportState.book && transportState.current && !finished()) {
+      progress.save(
+        transportState.book,
+        transportState.current,
+        timeInEpisode(audio.currentTime * 1000, transportState.current),
+      )
+    }
   }
 
-  const load = (book: PlayerBook, episodes: PlayerEpisode[], episode: PlayerEpisode, autoplay = true, at?: number) => {
+  const load = (
+    book: PlayerBook,
+    episodes: PlayerEpisode[],
+    episode: PlayerEpisode,
+    { autoplay = true, startMs }: { autoplay?: boolean; startMs?: number } = {},
+  ) => {
     deps.arbiter.beforeAudiobook()
     fader.stop()
-    const resume = resumeAt(episode, readEpisode(storage, book.slug, episode.id, legacyUrl(book, episode)).ms, at) ?? 0
+    const saved = readEpisode(storage, book.slug, episode.id, legacyUrl(book, episode)).ms
+    const resume = resumeAt(episode, saved, startMs) ?? 0
     const previous = transportState.current
     const source = sourceOf(episode.audioUrl)
     const sameFile = previous?.audioUrl === episode.audioUrl && audio.getAttribute('src') === source
@@ -183,8 +200,9 @@ export function createTransport(deps: TransportDeps): Transport {
       audio.src = source
       const start = elementTime(resume, episode)
       if (start) audio.currentTime = start / 1000
-    } else if (needsSeek(audio.currentTime * 1000, previous, episode, resume))
+    } else if (needsSeek(audio.currentTime * 1000, previous, episode, resume)) {
       audio.currentTime = elementTime(resume, episode) / 1000
+    }
     audio.playbackRate = transportState.speed
     if (autoplay) audio.play().catch(refused)
     else if (sameFile) audio.pause()
@@ -211,10 +229,10 @@ export function createTransport(deps: TransportDeps): Transport {
     set({ positionMs: timeInEpisode(at, episodeWindow) })
   }
 
-  const step = (direction: 'prev' | 'next', autoplay = true) => {
+  const step = (direction: 'prev' | 'next', options?: { autoplay?: boolean }) => {
     if (!transportState.book || !transportState.current) return
     const target = neighbours(transportState.episodes, transportState.current.id)[direction]
-    if (target) load(transportState.book, transportState.episodes, target, autoplay)
+    if (target) load(transportState.book, transportState.episodes, target, options)
     else if (direction === 'prev') seek(0)
   }
 
@@ -225,8 +243,8 @@ export function createTransport(deps: TransportDeps): Transport {
     if (transportState.episodes.at(-1)?.id === current.id) deps.onBookFinished(book)
     const stop = deps.arbiter.partEnded() === 'stop'
     if (stop) audio.pause()
-    finish(book, current)
-    step('next', !stop)
+    progress.finish(book, current)
+    step('next', { autoplay: !stop })
   }
 
   const close = () => {
@@ -264,7 +282,7 @@ export function createTransport(deps: TransportDeps): Transport {
       set({ positionMs: ms })
       if (book && !finished() && Math.abs(ms - lastSaved) > SAVE_EVERY_MS) {
         lastSaved = ms
-        save(book, current, ms)
+        progress.save(book, current, ms)
       }
       if (endsInsideFile(transportState.episodes, current) && reachedEnd(elementMs, current)) episodeEnded()
     })
@@ -285,9 +303,9 @@ export function createTransport(deps: TransportDeps): Transport {
       if (episode) load(book, episodes, episode)
     },
     playAt: (book, episodes, episodeId, ms) => {
-      const episode = episodes.find((e) => e.id === episodeId)
+      const episode = episodes.find((item) => item.id === episodeId)
       if (!episode) return
-      if (!isCurrentEpisode(book, episodeId)) return load(book, episodes, episode, true, ms)
+      if (!isCurrentEpisode(book, episodeId)) return load(book, episodes, episode, { startMs: ms })
       fader.stop()
       seek(ms)
       void audio.play().catch(() => {})

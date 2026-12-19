@@ -52,24 +52,33 @@ export function createEngine(
     failAll('local_failed')
   }
 
-  const ensureWorker = (): WorkerLike => {
-    if (worker) return worker
-    const started = makeWorker()
-    started.onmessage = ({ data: message }) => {
-      if (started !== worker) return
-      if (message.type === 'ready') {
+  const handleMessage = (message: FromWorker) => {
+    switch (message.type) {
+      case 'ready':
         if (voice?.id === message.voice) voice.settle.resolve()
-      } else if (message.type === 'audio') {
+        return
+      case 'audio':
         jobs.get(message.id)?.resolve({ wav: message.wav, ms: message.ms })
         jobs.delete(message.id)
-      } else if (message.id !== undefined) {
-        jobs.get(message.id)?.reject(new EngineError(message.code))
-        jobs.delete(message.id)
-      } else {
+        return
+      case 'error': {
+        if (message.id !== undefined) {
+          jobs.get(message.id)?.reject(new EngineError(message.code))
+          jobs.delete(message.id)
+          return
+        }
         const failed = voice
         voice = null
         failed?.settle.reject(new EngineError(message.code))
       }
+    }
+  }
+
+  const ensureWorker = (): WorkerLike => {
+    if (worker) return worker
+    const started = makeWorker()
+    started.onmessage = ({ data }) => {
+      if (started === worker) handleMessage(data)
     }
     started.onerror = () => {
       if (started === worker) stopWorker()
@@ -81,12 +90,9 @@ export function createEngine(
   return {
     load: (next) => {
       if (voice?.id === next.id) return voice.ready
-      let settle = { resolve: () => {}, reject: (_e: EngineError) => {} }
-      const ready = new Promise<void>((resolve, reject) => {
-        settle = { resolve, reject }
-      })
+      const { promise: ready, resolve, reject } = Promise.withResolvers<void>()
       ready.catch(() => {})
-      voice = { id: next.id, ready, settle }
+      voice = { id: next.id, ready, settle: { resolve, reject } }
       ensureWorker().postMessage({ type: 'load', voice: next, engine: engineFiles })
       return ready
     },

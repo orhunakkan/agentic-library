@@ -133,28 +133,35 @@ function activate(next: Loaded): Loaded {
   return next
 }
 
-/** A Kokoro voice. One with the same model as the voice before goes on with its session, so only its style is read. */
-async function loadKokoro(
-  voice: Extract<WorkerVoice, { engine: 'kokoro' }>,
+type KokoroVoice = Extract<WorkerVoice, { engine: 'kokoro' }>
+type LoadedKokoro = Extract<Loaded, { engine: 'kokoro' }>
+
+async function reuseKokoroSession(
+  reuse: LoadedKokoro,
+  voice: KokoroVoice,
   engine: EngineFiles,
-  prev: Loaded | null,
+  accent: 'us' | 'gb',
 ): Promise<Loaded> {
+  const styleResponse = await kept(voice.style)
+  if (!styleResponse) throw new LoadError('local_missing')
+  try {
+    const [styleBuffer, phonemize] = await Promise.all([
+      styleResponse.arrayBuffer(),
+      espeakPhonemizer(engine, voice.espeak),
+    ])
+    const style = readStyleTable(styleBuffer)
+    if (!style) throw new LoadError('local_failed')
+    return activate({ ...reuse, id: voice.id, style, accent, phonemize })
+  } catch (error) {
+    throw loadFailure(error)
+  }
+}
+
+/** A Kokoro voice. One with the same model as the voice before goes on with its session, so only its style is read. */
+async function loadKokoro(voice: KokoroVoice, engine: EngineFiles, prev: Loaded | null): Promise<Loaded> {
   const accent = voice.espeak === 'en-us' ? 'us' : 'gb'
-  const reuse = prev?.engine === 'kokoro' && prev.modelUrl === voice.model ? prev : null
-  if (reuse) {
-    const styleResponse = await kept(voice.style)
-    if (!styleResponse) throw new LoadError('local_missing')
-    try {
-      const [styleBuffer, phonemize] = await Promise.all([
-        styleResponse.arrayBuffer(),
-        espeakPhonemizer(engine, voice.espeak),
-      ])
-      const style = readStyleTable(styleBuffer)
-      if (!style) throw new LoadError('local_failed')
-      return activate({ ...reuse, id: voice.id, style, accent, phonemize })
-    } catch (error) {
-      throw loadFailure(error)
-    }
+  if (prev?.engine === 'kokoro' && prev.modelUrl === voice.model) {
+    return reuseKokoroSession(prev, voice, engine, accent)
   }
   const [model, tokenizerResponse, styleResponse] = await Promise.all([
     kept(voice.model),
@@ -279,35 +286,35 @@ async function synth(voice: Loaded, text: string): Promise<Float32Array> {
 const queue: { id: string; text: string }[] = []
 let running = false
 
+async function runSynthJob(job: { id: string; text: string }) {
+  let voice: Loaded
+  try {
+    if (!loaded) throw new LoadError('local_failed')
+    voice = await loaded
+  } catch (error) {
+    post({ type: 'error', id: job.id, code: error instanceof LoadError ? error.code : 'local_failed' })
+    return
+  }
+  const { promise, resolve } = Promise.withResolvers<void>()
+  activeSynth = promise
+  try {
+    const started = performance.now()
+    const pcm = await synth(voice, job.text)
+    const bytes = wav(pcm, sampleRateOf(voice))
+    post({ type: 'audio', id: job.id, wav: bytes.buffer, ms: Math.round(performance.now() - started) }, [bytes.buffer])
+  } catch {
+    post({ type: 'error', id: job.id, code: 'synth_failed' })
+  } finally {
+    resolve()
+  }
+}
+
 async function pump() {
   if (running) return
   running = true
   while (queue.length > 0) {
-    const job = queue.shift() as { id: string; text: string }
-    let voice: Loaded
-    try {
-      if (!loaded) throw new LoadError('local_failed')
-      voice = await loaded
-    } catch (error) {
-      post({ type: 'error', id: job.id, code: error instanceof LoadError ? error.code : 'local_failed' })
-      continue
-    }
-    let finishSynth: () => void = () => {}
-    activeSynth = new Promise<void>((resolve) => {
-      finishSynth = resolve
-    })
-    try {
-      const started = performance.now()
-      const pcm = await synth(voice, job.text)
-      const bytes = wav(pcm, sampleRateOf(voice))
-      post({ type: 'audio', id: job.id, wav: bytes.buffer, ms: Math.round(performance.now() - started) }, [
-        bytes.buffer,
-      ])
-    } catch {
-      post({ type: 'error', id: job.id, code: 'synth_failed' })
-    } finally {
-      finishSynth()
-    }
+    const job = queue.shift()
+    if (job) await runSynthJob(job)
   }
   running = false
 }

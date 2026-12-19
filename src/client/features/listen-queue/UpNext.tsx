@@ -29,6 +29,19 @@ export function UpNext() {
   )
 }
 
+function reorderBooks(items: readonly QueueItem[], from: number, to: number): string[] {
+  const order = items.map((item) => item.book)
+  const [moved] = order.splice(from, 1)
+  if (moved !== undefined) order.splice(to, 0, moved)
+  return order
+}
+
+function focusButtonAfterMove(by: -1 | 1, to: number, length: number): 'up' | 'down' {
+  const atEdge = by === -1 ? to === 0 : to === length - 1
+  if (by === -1) return atEdge ? 'down' : 'up'
+  return atEdge ? 'up' : 'down'
+}
+
 function UpNextBody({ queue, titleId }: { queue: ReturnType<typeof useListenQueue>; titleId: string }) {
   const { t } = useLingui()
   const { readAloud } = usePlayer()
@@ -42,21 +55,15 @@ function UpNextBody({ queue, titleId }: { queue: ReturnType<typeof useListenQueu
 
   /** Moves a book one place, then keeps focus on its button, or its other one where this one is now off. */
   function move(book: string, by: -1 | 1) {
-    const from = items.findIndex((i) => i.book === book)
+    const from = items.findIndex((item) => item.book === book)
     const to = from + by
     const moving = items[from]
     if (!moving || to < 0 || to >= items.length) return
-    const order = items.map((i) => i.book)
-    order.splice(from, 1)
-    order.splice(to, 0, book)
-    void store.order(order)
+    void store.order(reorderBooks(items, from, to))
     const title = moving.title
     const place = to + 1
     setMoved(t`${title} moved to ${place} of ${count}`)
-    const atEdge = by === -1 ? to === 0 : to === items.length - 1
-    const same = by === -1 ? 'up' : 'down'
-    const other = by === -1 ? 'down' : 'up'
-    focusRow(book, atEdge ? other : same)
+    focusRow(book, focusButtonAfterMove(by, to, items.length))
   }
 
   /** Focuses a button of `book`'s row once the list has drawn it, or the heading when there is no such book. */

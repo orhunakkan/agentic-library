@@ -55,11 +55,67 @@ export interface FolioDownloads {
   noteSlow: () => void
 }
 
+interface ActiveDownload {
+  id: string
+  percent: number
+  controller: AbortController
+}
+
+function buildLocalState({
+  lang,
+  downloaded,
+  inFlight,
+  slow,
+  locale,
+  storage,
+}: {
+  lang: string
+  downloaded: readonly FolioVoice[]
+  inFlight: ActiveDownload | null
+  slow: boolean
+  locale?: string
+  storage: Storage | null
+}): LocalState {
+  const ready = new Set(downloaded.map((voice) => voice.id))
+  const downloadedShared = new Set(
+    downloaded.flatMap((voice) => voiceFiles(voice).flatMap((file) => (file.file.shared ? [file.url] : []))),
+  )
+  const stateOf = (id: string): LocalVoiceState['state'] => {
+    if (ready.has(id)) return 'ready'
+    return inFlight?.id === id ? 'downloading' : 'absent'
+  }
+  const downloadBytes = (folioVoice: FolioVoice): number => {
+    const voiceBytes = voiceFiles(folioVoice)
+      .filter(({ file, url }) => !(file.shared && downloadedShared.has(url)))
+      .reduce((sum, { file }) => sum + file.bytes, 0)
+    return voiceBytes + (downloaded.length > 0 ? 0 : ENGINE_BYTES)
+  }
+  const folioVoices = folioVoicesFor(lang, locale)
+  const voices = folioVoices.map(
+    (folioVoice): LocalVoiceState => ({
+      id: folioVoice.id,
+      engine: folioVoice.engine,
+      voice: folioVoiceLike(folioVoice),
+      state: stateOf(folioVoice.id),
+      percent: inFlight?.id === folioVoice.id ? inFlight.percent : 0,
+      bytes: downloadBytes(folioVoice),
+    }),
+  )
+  const freed = filesFreedBy(
+    folioVoices.filter((voice) => ready.has(voice.id)),
+    downloaded,
+  )
+  const removable = freed.reduce((sum, { file }) => sum + file.bytes, 0)
+  const offer =
+    voices.length > 0 && voices.every((voice) => voice.state !== 'ready') && !inFlight && !offerDismissed(storage)
+  return { voices, offer, slow, removable }
+}
+
 /** The Folio voices on the device: which are downloaded, the one downloading, and the offer to download one. */
 export function createFolioDownloads(deps: FolioDownloadsDeps): FolioDownloads {
   let downloaded: readonly FolioVoice[] = []
   let refreshes = 0
-  let inFlight: { id: string; percent: number; controller: AbortController } | null = null
+  let inFlight: ActiveDownload | null = null
   let slow = false
 
   const refresh = async () => {
@@ -69,41 +125,8 @@ export function createFolioDownloads(deps: FolioDownloadsDeps): FolioDownloads {
     return found
   }
 
-  const local = (lang: string): LocalState => {
-    const ready = new Set(downloaded.map((v) => v.id))
-    const downloadedShared = new Set(
-      downloaded.flatMap((v) => voiceFiles(v).flatMap((f) => (f.file.shared ? [f.url] : []))),
-    )
-    const stateOf = (id: string): LocalVoiceState['state'] => {
-      if (ready.has(id)) return 'ready'
-      return inFlight?.id === id ? 'downloading' : 'absent'
-    }
-    const downloadBytes = (folioVoice: FolioVoice): number => {
-      const voiceBytes = voiceFiles(folioVoice)
-        .filter(({ file, url }) => !(file.shared && downloadedShared.has(url)))
-        .reduce((sum, { file }) => sum + file.bytes, 0)
-      return voiceBytes + (downloaded.length > 0 ? 0 : ENGINE_BYTES)
-    }
-    const folioVoices = folioVoicesFor(lang, deps.locale)
-    const voices = folioVoices.map(
-      (folioVoice): LocalVoiceState => ({
-        id: folioVoice.id,
-        engine: folioVoice.engine,
-        voice: folioVoiceLike(folioVoice),
-        state: stateOf(folioVoice.id),
-        percent: inFlight?.id === folioVoice.id ? inFlight.percent : 0,
-        bytes: downloadBytes(folioVoice),
-      }),
-    )
-    const freed = filesFreedBy(
-      folioVoices.filter((v) => ready.has(v.id)),
-      downloaded,
-    )
-    const removable = freed.reduce((n, { file }) => n + file.bytes, 0)
-    const offer =
-      voices.length > 0 && voices.every((v) => v.state !== 'ready') && !inFlight && !offerDismissed(deps.storage)
-    return { voices, offer, slow, removable }
-  }
+  const local = (lang: string): LocalState =>
+    buildLocalState({ lang, downloaded, inFlight, slow, locale: deps.locale, storage: deps.storage })
 
   return {
     refresh,

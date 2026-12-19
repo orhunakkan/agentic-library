@@ -94,7 +94,13 @@ export function createAside(deps: AsideDeps): Aside {
   const { all: speakers, speakerFor } = speakersFor({ device: deps.speaker, folio: deps.localSpeaker })
 
   const silence = () => {
-    for (const s of speakers) s.stop()
+    for (const speaker of speakers) speaker.stop()
+  }
+
+  const advance = (mine: Run) => {
+    mine.speaking = false
+    mine.at++
+    next()
   }
 
   const next = () => {
@@ -107,19 +113,6 @@ export function createAside(deps: AsideDeps): Aside {
     }
     mine.speaking = true
     const { voice } = mine.voice
-    const done = (ok: boolean) => {
-      if (run !== mine) return
-      mine.speaking = false
-      mine.at++
-      mine.failures = ok ? 0 : mine.failures + 1
-      if (mine.failures >= MAX_FAILURES) {
-        run = null
-        silence()
-        mine.handlers.onFailed()
-        return
-      }
-      next()
-    }
     mine.handlers.onSay?.(text)
     speakerFor(voice).speak(
       text,
@@ -127,18 +120,32 @@ export function createAside(deps: AsideDeps): Aside {
         lang: voice?.lang ?? mine.lang,
         rate: playedSpeed(readSpeed(deps.storage), voice?.engine ?? 'device'),
         voice,
-        ahead: mine.queue.slice(mine.at + 1, mine.at + 1 + LOOK_AHEAD).map((text) => ({ text })),
+        ahead: mine.queue.slice(mine.at + 1, mine.at + 1 + LOOK_AHEAD).map((upcoming) => ({ text: upcoming })),
       },
       {
-        onEnd: () => done(true),
-        onError: () => done(false),
+        onEnd: () => {
+          if (run !== mine) return
+          mine.failures = 0
+          advance(mine)
+        },
+        onError: () => {
+          if (run !== mine) return
+          mine.failures++
+          if (mine.failures >= MAX_FAILURES) {
+            run = null
+            silence()
+            mine.handlers.onFailed()
+            return
+          }
+          advance(mine)
+        },
       },
     )
   }
 
   const hush = () => {
     const carryOn = deps.pauseBook()
-    for (const s of speakers) s.prime()
+    for (const speaker of speakers) speaker.prime()
     return carryOn
   }
 

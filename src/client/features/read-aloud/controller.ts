@@ -288,16 +288,104 @@ function listPerBook<T extends { state: string }>(failed: T) {
   }
 }
 
+interface LoadedChapter {
+  data: SpeechChapterData
+  plan: Plan
+  replacements: CompiledReplacements | null
+}
+
+function refAt(slug: string | null, current: LoadedChapter | null, at: Cursor, asIntro: boolean): SpeakRef | null {
+  if (!slug || !current) return null
+  const chapter = current.data.chapter.index
+  if (asIntro) return { book: slug, chapter, intro: true }
+  const utterance = utteranceAt(current.plan, at)
+  const page = current.data.chapter.pages[at.pageIndex]
+  return utterance && page
+    ? { book: slug, chapter, position: page.position, start: utterance.start, end: utterance.end }
+    : null
+}
+
+/** What follows the current utterance, up to the next chapter's intro, whose text isn't loaded yet. */
+function upcomingUtterances(
+  slug: string | null,
+  current: LoadedChapter | null,
+  cursor: Cursor | null,
+  intro: boolean,
+): Utterance[] {
+  if (!current || !cursor || !slug) return []
+  const list: Utterance[] = []
+  let at: Cursor | null = intro ? cursor : next(current.plan, cursor)
+  while (at && list.length < LOOK_AHEAD) {
+    const utterance = utteranceAt(current.plan, at)
+    const ref = refAt(slug, current, at, false)
+    if (utterance && ref) list.push({ text: utterance.say, ref })
+    at = next(current.plan, at)
+  }
+  const chapter = current.data.chapter
+  if (!at && list.length < LOOK_AHEAD && hasNextChapter(chapter))
+    list.push({ ref: { book: slug, chapter: chapter.index + 1, intro: true } })
+  return list
+}
+
+function availableVoices(state: ReadAloudState): VoiceLike[] {
+  const cloud = Array.isArray(state.cloudVoices) ? state.cloudVoices : []
+  const local = state.local.voices.filter((voice) => voice.state === 'ready').map((voice) => voice.voice)
+  return [...local, ...state.voices, ...cloud, ...state.keyVoices]
+}
+
+function createChapterCache(fetchChapter: ControllerDeps['fetchChapter'], storage: Storage | null) {
+  let chapters = new Map<number, Promise<FetchResult>>()
+  return {
+    get: (book: string | null, index: number): Promise<FetchResult> => {
+      if (!book) return Promise.resolve({ ok: false, reason: 'failed' })
+      let found = chapters.get(index)
+      if (!found) {
+        found = fetchChapter(book, index).catch((): FetchResult => ({ ok: false, reason: 'failed' }))
+        chapters.set(index, found)
+        void found.then((result) => {
+          if (!result.ok && chapters.get(index) === found) chapters.delete(index)
+          if (result.ok && result.data.replacements) writeReplacements(storage, result.data.replacements)
+        })
+      }
+      return found
+    },
+    clear: () => {
+      chapters = new Map()
+    },
+  }
+}
+
+function rememberLocalChoice(storage: Storage | null, lang: string, voiceURI: string): void {
+  const base = primarySubtag(lang)
+  rememberVoice(storage, voiceChoiceKey(base, false), voiceURI)
+  rememberVoice(storage, voiceChoiceKey(base, true), voiceURI)
+}
+
+function forgetLocalChoices(
+  storage: Storage | null,
+  activeKey: string | null,
+  language: string,
+  voices: readonly FolioVoice[],
+): void {
+  const base = primarySubtag(language)
+  for (const voice of voices) {
+    const uri = folioVoiceLike(voice).voiceURI
+    if (activeKey) forgetVoice(storage, activeKey, uri)
+    forgetVoice(storage, voiceChoiceKey(base, false), uri)
+    forgetVoice(storage, voiceChoiceKey(base, true), uri)
+  }
+}
+
 export function createReadAloud(deps: ControllerDeps): ReadAloud {
   const now = deps.now ?? Date.now
   const closed = () => closedState(readSpeed(deps.storage))
   let state = closed()
   const cloudLists = listPerBook<SpeechVoicesState>({ state: 'unavailable' })
   const keyLists = listPerBook<KeyVoicesState>({ state: 'unavailable' })
+  const chapters = createChapterCache(deps.fetchChapter, deps.storage)
   let session = 0
   let slug: string | null = null
-  let chapters = new Map<number, Promise<FetchResult>>()
-  let current: { data: SpeechChapterData; plan: Plan; replacements: CompiledReplacements | null } | null = null
+  let current: LoadedChapter | null = null
   let cursor: Cursor | null = null
   let intro = false
   let failures = 0
@@ -337,20 +425,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     deps.onSaved?.(slug, saved)
   }
 
-  const getChapter = (index: number): Promise<FetchResult> => {
-    const book = slug
-    if (!book) return Promise.resolve({ ok: false, reason: 'failed' })
-    let found = chapters.get(index)
-    if (!found) {
-      found = deps.fetchChapter(book, index).catch((): FetchResult => ({ ok: false, reason: 'failed' }))
-      chapters.set(index, found)
-      void found.then((r) => {
-        if (!r.ok && chapters.get(index) === found) chapters.delete(index)
-        if (r.ok && r.data.replacements) writeReplacements(deps.storage, r.data.replacements)
-      })
-    }
-    return found
-  }
+  const getChapter = (index: number) => chapters.get(slug, index)
 
   const { all: speakers, speakerFor } = speakersFor({
     device: deps.speaker,
@@ -359,7 +434,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
   })
   const speaker = () => speakerFor(state.voice)
   const stopSpeaking = () => {
-    for (const s of speakers) s.stop()
+    for (const each of speakers) each.stop()
   }
 
   const localFor = (lang: string): LocalState => folio?.local(lang) ?? NO_LOCAL
@@ -385,39 +460,13 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     emit({ local: localFor(lang) })
   }
 
-  const refAt = (at: Cursor, asIntro: boolean): SpeakRef | null => {
-    if (!slug || !current) return null
-    const chapter = current.data.chapter.index
-    if (asIntro) return { book: slug, chapter, intro: true }
-    const u = utteranceAt(current.plan, at)
-    const page = current.data.chapter.pages[at.pageIndex]
-    return u && page ? { book: slug, chapter, position: page.position, start: u.start, end: u.end } : null
-  }
-
-  /** What follows the current utterance, up to the next chapter's intro, whose text isn't loaded yet. */
-  const ahead = (): Utterance[] => {
-    if (!current || !cursor || !slug) return []
-    const list: Utterance[] = []
-    let at: Cursor | null = intro ? cursor : next(current.plan, cursor)
-    while (at && list.length < LOOK_AHEAD) {
-      const u = utteranceAt(current.plan, at)
-      const ref = refAt(at, false)
-      if (u && ref) list.push({ text: u.say, ref })
-      at = next(current.plan, at)
-    }
-    const chapter = current.data.chapter
-    if (!at && list.length < LOOK_AHEAD && hasNextChapter(chapter))
-      list.push({ ref: { book: slug, chapter: chapter.index + 1, intro: true } })
-    return list
-  }
-
   const options = (): SpeakOptions => {
-    const ref = cursor ? refAt(cursor, intro) : null
+    const ref = cursor ? refAt(slug, current, cursor, intro) : null
     return {
       lang: state.voice?.lang ?? state.book?.language ?? 'en',
       rate: playedSpeed(state.rate, state.engine),
       voice: state.voice,
-      ahead: ahead(),
+      ahead: upcomingUtterances(slug, current, cursor, intro),
       ...(ref ? { ref } : {}),
       model: state.cloudModel,
     }
@@ -434,11 +483,26 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
 
   /** Primes every speaker inside the press that starts a book, since its voice is resolved only after. */
   const primeBeforeVoice = () => {
-    for (const s of speakers) s.prime()
+    for (const each of speakers) each.prime()
   }
 
-  const failWith = (session_: number, problem: SpeakProblem, wasIntro = false) => {
-    if (session_ !== session) return
+  const forgetActiveVoice = () => {
+    const key = choiceKey()
+    if (key && state.voice) forgetVoice(deps.storage, key, state.voice.voiceURI)
+  }
+
+  const recordFailure = (onContinue: () => void) => {
+    failures++
+    if (failures >= MAX_FAILURES) {
+      failures = 0
+      pause({ problem: { kind: 'voice-failed' } })
+      return
+    }
+    onContinue()
+  }
+
+  const handleSpeakProblem = (mine: number, problem: SpeakProblem, onFailed: () => void) => {
+    if (mine !== session) return
     switch (problem.kind) {
       case 'not-found':
         close({ kind: 'unavailable' })
@@ -450,33 +514,44 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
       case 'local':
         failures = 0
         pause({ problem })
-        if (problem.code === 'local_missing') void refreshLocal(session_)
+        if (problem.code === 'local_missing') void refreshLocal(mine)
         return
       case 'cloud': {
         const { code, provider, retryAt } = problem
-        if (code === 'voice_gone' && state.voice) {
-          const key = choiceKey()
-          if (key) forgetVoice(deps.storage, key, state.voice.voiceURI)
-        }
+        if (code === 'voice_gone') forgetActiveVoice()
         failures = 0
         pause({ problem: { kind: 'cloud', code, provider, ...(retryAt ? { retryAt: retryAt.getTime() } : {}) } })
         return
       }
       case 'failed':
-        fail(wasIntro)
+        recordFailure(onFailed)
     }
   }
 
-  const fail = (wasIntro: boolean) => {
-    failures++
-    if (failures >= MAX_FAILURES) {
-      failures = 0
-      pause({ problem: { kind: 'voice-failed' } })
-      return
-    }
-    if (!wasIntro) advance()
-    else if (stopAfter) finishForSleep()
-    else speakNow()
+  const speakIntro = (
+    active: Speaker,
+    mine: number,
+    chapter: SpeechChapter,
+    replacements: CompiledReplacements | null,
+  ) => {
+    emit({ status: 'playing', problem: null })
+    active.speak(chapterIntro(chapter, replacements), options(), {
+      onEnd: () => {
+        if (mine !== session) return
+        failures = 0
+        intro = false
+        if (stopAfter) return finishForSleep()
+        speakNow()
+      },
+      onError: (problem) => {
+        if (mine !== session) return
+        if (problem.kind === 'failed') intro = false
+        handleSpeakProblem(mine, problem, () => {
+          if (stopAfter) finishForSleep()
+          else speakNow()
+        })
+      },
+    })
   }
 
   const speakNow = () => {
@@ -485,26 +560,8 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     const chapter = current.data.chapter
     if (onLastPage(current.plan, cursor) && hasNextChapter(chapter)) void getChapter(chapter.index + 1)
     const active = speaker()
-    for (const s of speakers) if (s !== active) s.stop()
-    if (intro) {
-      emit({ status: 'playing', problem: null })
-      active.speak(chapterIntro(chapter, current.replacements), options(), {
-        onEnd: () => {
-          if (mine !== session) return
-          failures = 0
-          intro = false
-          if (stopAfter) return finishForSleep()
-          speakNow()
-        },
-        onError: (problem) => {
-          if (mine !== session) return
-          const passOver = problem.kind === 'failed'
-          if (passOver) intro = false
-          failWith(mine, problem, passOver)
-        },
-      })
-      return
-    }
+    for (const each of speakers) if (each !== active) each.stop()
+    if (intro) return speakIntro(active, mine, chapter, current.replacements)
     const utterance = utteranceAt(current.plan, cursor)
     if (!utterance) return
     emit({ status: 'playing', problem: null })
@@ -515,7 +572,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
         failures = 0
         advance()
       },
-      onError: (problem) => failWith(mine, problem),
+      onError: (problem) => handleSpeakProblem(mine, problem, advance),
     })
   }
 
@@ -592,15 +649,15 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
   const close = (problem: Problem | null = null) => {
     const wasOpen = slug !== null
     save()
-    for (const s of speakers) {
-      s.stop()
-      s.close()
+    for (const each of speakers) {
+      each.stop()
+      each.close()
     }
     cloudLists.forget()
     keyLists.forget()
     session++
     slug = null
-    chapters = new Map()
+    chapters.clear()
     current = null
     cursor = null
     intro = false
@@ -671,22 +728,24 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     }
     const { cloudChoice } = resolved
     let voice = resolved.voice
+    const showCloud = (loaded: SpeechVoicesState) => showCloudVoices(mine, loaded, language)
+    const showKeys = (loaded: KeyVoicesState) => showKeyVoices(mine, loaded, language)
     if (cloudChoice && deps.cloudSpeaker && cloudChoice.startsWith(CLOUD_VOICE_PREFIX)) {
       const answer = await cloud
       if (mine !== session) return false
-      showCloudVoices(mine, answer, language)
-      showVoicesLater(mine, keys, (loaded) => showKeyVoices(mine, loaded, language))
+      showCloud(answer)
+      showVoicesLater(mine, keys, showKeys)
       const list = state.cloudVoices
-      voice = (Array.isArray(list) ? list.find((v) => v.voiceURI === cloudChoice) : undefined) ?? voice
+      voice = (Array.isArray(list) ? list.find((item) => item.voiceURI === cloudChoice) : undefined) ?? voice
     } else if (cloudChoice && deps.cloudSpeaker) {
       const answer = await keys
       if (mine !== session) return false
-      showKeyVoices(mine, answer, language)
-      showVoicesLater(mine, cloud, (loaded) => showCloudVoices(mine, loaded, language))
-      voice = state.keyVoices.find((v) => v.voiceURI === cloudChoice) ?? voice
+      showKeys(answer)
+      showVoicesLater(mine, cloud, showCloud)
+      voice = state.keyVoices.find((item) => item.voiceURI === cloudChoice) ?? voice
     } else {
-      showVoicesLater(mine, cloud, (loaded) => showCloudVoices(mine, loaded, language))
-      showVoicesLater(mine, keys, (loaded) => showKeyVoices(mine, loaded, language))
+      showVoicesLater(mine, cloud, showCloud)
+      showVoicesLater(mine, keys, showKeys)
     }
     state = {
       ...state,
@@ -710,7 +769,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
             keyVoices: state.keyVoices,
           }
         : {}
-    if (slug !== book) chapters = new Map()
+    if (slug !== book) chapters.clear()
     primeBeforeVoice()
     stopSpeaking()
     session++
@@ -785,9 +844,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
   }
 
   const setVoice = (voiceURI: string) => {
-    const cloud = Array.isArray(state.cloudVoices) ? state.cloudVoices : []
-    const local = state.local.voices.filter((v) => v.state === 'ready').map((v) => v.voice)
-    const voice = [...local, ...state.voices, ...cloud, ...state.keyVoices].find((v) => v.voiceURI === voiceURI)
+    const voice = availableVoices(state).find((item) => item.voiceURI === voiceURI)
     const key = choiceKey()
     if (!voice || !key) return
     rememberVoice(deps.storage, key, voiceURI)
@@ -806,13 +863,9 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
       const { voice, outcome } = finished
       const like = folioVoiceLike(voice)
       const lang = state.book?.language
-      if (outcome === 'ok') {
-        const base = primarySubtag(lang ?? voice.lang)
-        rememberVoice(deps.storage, voiceChoiceKey(base, false), like.voiceURI)
-        rememberVoice(deps.storage, voiceChoiceKey(base, true), like.voiceURI)
-      }
+      if (outcome === 'ok') rememberLocalChoice(deps.storage, lang ?? voice.lang, like.voiceURI)
       const local = lang ? localFor(lang) : null
-      if (local?.voices.some((v) => v.id === voice.id)) {
+      if (local?.voices.some((item) => item.id === voice.id)) {
         const patch: Partial<ReadAloudState> = { local }
         if (outcome === 'ok' && deps.localSpeaker) {
           patch.voice = like
@@ -831,14 +884,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     if (!folio || !language) return
     const mine = session
     void folio.remove(language).then((voices) => {
-      const key = choiceKey()
-      const base = primarySubtag(language)
-      for (const v of voices) {
-        const uri = folioVoiceLike(v).voiceURI
-        if (key) forgetVoice(deps.storage, key, uri)
-        forgetVoice(deps.storage, voiceChoiceKey(base, false), uri)
-        forgetVoice(deps.storage, voiceChoiceKey(base, true), uri)
-      }
+      forgetLocalChoices(deps.storage, choiceKey(), language, voices)
       if (mine !== session) return
       const wasLocal = isLocalVoice(state.voice)
       state = { ...state, local: localFor(language) }

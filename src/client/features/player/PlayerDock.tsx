@@ -125,6 +125,71 @@ function AudioDock({ onAsk, askLoading }: { onAsk: OnAsk; askLoading: boolean })
   )
 }
 
+function AudiobookTransport({
+  playing,
+  hasPrev,
+  hasNext,
+  onPrev,
+  onSkip,
+  onToggle,
+  onNext,
+}: {
+  playing: boolean
+  hasPrev: boolean
+  hasNext: boolean
+  onPrev: () => void
+  onSkip: (deltaMs: number) => void
+  onToggle: () => void
+  onNext: () => void
+}) {
+  const { t } = useLingui()
+  return (
+    <div className="mt-6 flex items-center gap-3 max-[359px]:flex-wrap max-[359px]:justify-center sm:gap-5">
+      <button
+        type="button"
+        onClick={onPrev}
+        disabled={!hasPrev}
+        aria-label={t`Previous`}
+        className={roundButton}
+        data-testid="player-previous"
+      >
+        <SkipBack className="size-5" fill="currentColor" />
+      </button>
+      <button
+        type="button"
+        onClick={() => onSkip(-15_000)}
+        className={pill}
+        aria-label={t`Back 15s`}
+        data-testid="player-back"
+      >
+        <RotateCcw className="size-4" aria-hidden />
+        {t`15s`}
+      </button>
+      <PlayButton size="lg" playing={playing} onClick={onToggle} />
+      <button
+        type="button"
+        onClick={() => onSkip(15_000)}
+        className={pill}
+        aria-label={t`Forward 15s`}
+        data-testid="player-forward"
+      >
+        {t`15s`}
+        <RotateCw className="size-4" aria-hidden />
+      </button>
+      <button
+        type="button"
+        onClick={onNext}
+        disabled={!hasNext}
+        aria-label={t`Next`}
+        className={roundButton}
+        data-testid="player-next"
+      >
+        <SkipForward className="size-5" fill="currentColor" />
+      </button>
+    </div>
+  )
+}
+
 function ExpandedPlayer({ onAsk, asking, askLoading }: { onAsk: OnAsk; asking: boolean; askLoading: boolean }) {
   const { t, i18n } = useLingui()
   const player = usePlayer()
@@ -167,49 +232,15 @@ function ExpandedPlayer({ onAsk, asking, askLoading }: { onAsk: OnAsk; asking: b
         </span>
       </div>
 
-      <div className="mt-6 flex items-center gap-3 max-[359px]:flex-wrap max-[359px]:justify-center sm:gap-5">
-        <button
-          type="button"
-          onClick={player.prev}
-          disabled={!player.hasPrev}
-          aria-label={t`Previous`}
-          className={roundButton}
-          data-testid="player-previous"
-        >
-          <SkipBack className="size-5" fill="currentColor" />
-        </button>
-        <button
-          type="button"
-          onClick={() => player.skip(-15_000)}
-          className={pill}
-          aria-label={t`Back 15s`}
-          data-testid="player-back"
-        >
-          <RotateCcw className="size-4" aria-hidden />
-          {t`15s`}
-        </button>
-        <PlayButton size="lg" playing={player.playing} onClick={player.toggle} />
-        <button
-          type="button"
-          onClick={() => player.skip(15_000)}
-          className={pill}
-          aria-label={t`Forward 15s`}
-          data-testid="player-forward"
-        >
-          {t`15s`}
-          <RotateCw className="size-4" aria-hidden />
-        </button>
-        <button
-          type="button"
-          onClick={player.next}
-          disabled={!player.hasNext}
-          aria-label={t`Next`}
-          className={roundButton}
-          data-testid="player-next"
-        >
-          <SkipForward className="size-5" fill="currentColor" />
-        </button>
-      </div>
+      <AudiobookTransport
+        playing={player.playing}
+        hasPrev={player.hasPrev}
+        hasNext={player.hasNext}
+        onPrev={player.prev}
+        onSkip={player.skip}
+        onToggle={player.toggle}
+        onNext={player.next}
+      />
 
       <SheetSettings onGoToPage={goToPage} goToLabel={goToLabel}>
         <ChaptersMenu />

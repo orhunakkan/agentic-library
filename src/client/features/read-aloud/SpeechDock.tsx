@@ -6,12 +6,52 @@ import { HighlightSentenceButton } from '~/client/features/player/HighlightSente
 import { DockFrame, DockSummary, dockButton, PlayButton, SleepBadge } from '~/client/features/player/PlayerFrames'
 import { usePlayer } from '~/client/features/player/PlayerProvider'
 import { pageLabelText } from '~/client/lib/page-label'
+import type { Problem } from './controller'
 import { isMemorySpeechKey } from './memory-speech'
 import { keysSection, offersDeviceVoice, problemMessage } from './messages'
 import { engineName } from './voices'
 
 const wideButton =
   'inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-2.5 text-[14px] font-medium text-body transition hover:bg-panel hover:text-ink sm:border sm:border-line sm:px-3.5'
+
+function DockProblemActions({
+  problem,
+  onUseDeviceVoice,
+  onRetry,
+}: {
+  problem: Problem | null
+  onUseDeviceVoice: () => void
+  onRetry: () => void
+}) {
+  const { t } = useLingui()
+  const section = keysSection(problem)
+  return (
+    <>
+      {section && (
+        <Link
+          to="/account/api-keys"
+          hash={section}
+          className={dockButton}
+          aria-label={t`API keys page`}
+          data-testid="speech-api-keys"
+        >
+          <KeyRound className="size-5" aria-hidden />
+        </Link>
+      )}
+      {offersDeviceVoice(problem) && (
+        <button type="button" onClick={onUseDeviceVoice} className={wideButton} data-testid="speech-use-device-voice">
+          <Smartphone className="size-5 sm:size-4" aria-hidden />
+          <span className="max-sm:sr-only">{t`Use device voice`}</span>
+        </button>
+      )}
+      {problem?.kind === 'load-failed' && (
+        <button type="button" onClick={onRetry} className={dockButton} aria-label={t`Retry`} data-testid="speech-retry">
+          <RotateCw className="size-5" aria-hidden />
+        </button>
+      )}
+    </>
+  )
+}
 
 export function SpeechDock() {
   const { t, i18n } = useLingui()
@@ -29,7 +69,6 @@ export function SpeechDock() {
     if (page) void router.navigate({ href: page.href, resetScroll: !column })
   }
   const message = ra.problem ? t(problemMessage(ra.problem, i18n.locale)) : null
-  const section = keysSection(ra.problem)
   return (
     <DockFrame label={t`Read aloud`} ratio={ra.fraction}>
       <DockSummary
@@ -43,34 +82,7 @@ export function SpeechDock() {
       <p role="status" className="sr-only" data-testid="speech-problem">
         {message}
       </p>
-      {section && (
-        <Link
-          to="/account/api-keys"
-          hash={section}
-          className={dockButton}
-          aria-label={t`API keys page`}
-          data-testid="speech-api-keys"
-        >
-          <KeyRound className="size-5" aria-hidden />
-        </Link>
-      )}
-      {offersDeviceVoice(ra.problem) && (
-        <button type="button" onClick={ra.useDeviceVoice} className={wideButton} data-testid="speech-use-device-voice">
-          <Smartphone className="size-5 sm:size-4" aria-hidden />
-          <span className="max-sm:sr-only">{t`Use device voice`}</span>
-        </button>
-      )}
-      {ra.problem?.kind === 'load-failed' && (
-        <button
-          type="button"
-          onClick={ra.retry}
-          className={dockButton}
-          aria-label={t`Retry`}
-          data-testid="speech-retry"
-        >
-          <RotateCw className="size-5" aria-hidden />
-        </button>
-      )}
+      <DockProblemActions problem={ra.problem} onUseDeviceVoice={ra.useDeviceVoice} onRetry={ra.retry} />
       <div className="flex shrink-0 items-center gap-1">
         <button
           type="button"
