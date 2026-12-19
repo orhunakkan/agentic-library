@@ -370,14 +370,8 @@ function collectPendingMarks(changes: readonly PendingChange[], book: string): P
   return marks
 }
 
-/**
- * The changes made offline, kept in `localStorage` so they outlive the tab, and sent once the same account is back
- * online. Every call reads the stored queue afresh, so another page's changes are never lost.
- */
-export function createPendingChanges(storage: () => Storage | null): PendingQueue {
-  let failures = 0
-  let running: Promise<unknown> = Promise.resolve()
-
+/** Reads and writes the pending-changes record in `storage`, keeping cross-tab updates safe by re-reading on each step. */
+function createPendingStorage(storage: () => Storage | null) {
   const read = () => parseStored(readItem(storage(), PENDING_KEY))
 
   const forget = () => {
@@ -395,14 +389,6 @@ export function createPendingChanges(storage: () => Storage | null): PendingQueu
     return writeItem(storage(), PENDING_KEY, JSON.stringify(stored))
   }
 
-  const add = (account: string, change: PendingChange): AddAnswer => {
-    const there = read()
-    const mine = there?.account === account
-    const next = fold(mine ? there.changes : [], change, mine ? there.sending : undefined)
-    if (next.changes.length > MAX_PENDING_CHANGES) return 'full'
-    return write(account, next.changes, mine ? there.sending : undefined) ? next.answer : 'full'
-  }
-
   /** Marks `change` as on its way, or no change when null, keeping what is queued. */
   const markSending = (account: string, change: PendingChange | null) => {
     const there = read()
@@ -415,22 +401,42 @@ export function createPendingChanges(storage: () => Storage | null): PendingQueu
     if (there?.account === account) write(account, settleChanges(there.changes, sent, result))
   }
 
+  return { read, forget, write, markSending, settle }
+}
+
+/**
+ * The changes made offline, kept in `localStorage` so they outlive the tab, and sent once the same account is back
+ * online. Every call reads the stored queue afresh, so another page's changes are never lost.
+ */
+export function createPendingChanges(storage: () => Storage | null): PendingQueue {
+  const store = createPendingStorage(storage)
+  let failures = 0
+  let running: Promise<unknown> = Promise.resolve()
+
+  const add = (account: string, change: PendingChange): AddAnswer => {
+    const there = store.read()
+    const mine = there?.account === account
+    const next = fold(mine ? there.changes : [], change, mine ? there.sending : undefined)
+    if (next.changes.length > MAX_PENDING_CHANGES) return 'full'
+    return store.write(account, next.changes, mine ? there.sending : undefined) ? next.answer : 'full'
+  }
+
   const drainNow = async (account: string, senders: PendingSenders): Promise<DrainAnswer> => {
     const answer: DrainAnswer = { sent: 0, refused: [], left: 0, retryInMs: null, books: [] }
     for (;;) {
-      const there = read()
+      const there = store.read()
       const next = there?.account === account ? there.changes[0] : undefined
       if (!next) break
-      markSending(account, next)
+      store.markSending(account, next)
       let result: Sent
       try {
         result = await send(next, senders)
       } catch (error) {
-        markSending(account, null)
+        store.markSending(account, null)
         throw error
       }
       const outcome = outcomeOf(next, result)
-      if (outcome === 'stop' || outcome === 'retry') markSending(account, null)
+      if (outcome === 'stop' || outcome === 'retry') store.markSending(account, null)
       if (outcome === 'stop') break
       if (outcome === 'retry') {
         answer.retryInMs = RETRY_MS[Math.min(failures, RETRY_MS.length - 1)] ?? null
@@ -438,12 +444,12 @@ export function createPendingChanges(storage: () => Storage | null): PendingQueu
         break
       }
       failures = 0
-      settle(account, next, result)
+      store.settle(account, next, result)
       if (!answer.books.includes(next.book)) answer.books.push(next.book)
       if (outcome === 'done') answer.sent++
       else if (!result.ok) answer.refused.push({ change: next, problem: result.problem })
     }
-    answer.left = read()?.changes.length ?? 0
+    answer.left = store.read()?.changes.length ?? 0
     return answer
   }
 
@@ -454,16 +460,16 @@ export function createPendingChanges(storage: () => Storage | null): PendingQueu
   }
 
   const pendingFor = (book: string, account: string): PendingMarks => {
-    const there = read()
+    const there = store.read()
     return collectPendingMarks(there?.account === account ? there.changes : [], book)
   }
 
   return {
-    account: () => read()?.account ?? null,
+    account: () => store.read()?.account ?? null,
     add,
     pendingFor,
-    count: () => read()?.changes.length ?? 0,
-    forget,
+    count: () => store.read()?.changes.length ?? 0,
+    forget: store.forget,
     drain,
   }
 }

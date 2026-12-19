@@ -19,7 +19,17 @@ interface Shown {
 }
 
 /** Polls the reader's synced place for `book` on open and after returning from away, returning any offer to show. */
-function useElsewhereOffer(book: string, canonicalPath: string, signedIn: boolean, embedded: boolean) {
+function useElsewhereOffer({
+  book,
+  canonicalPath,
+  signedIn,
+  embedded,
+}: {
+  book: string
+  canonicalPath: string
+  signedIn: boolean
+  embedded: boolean
+}) {
   const [shown, setShown] = useState<Shown | null>(null)
   const path = useRef(canonicalPath)
   path.current = canonicalPath
@@ -88,7 +98,12 @@ export function ReadElsewhere({
   embedded: boolean
 }) {
   const { i18n, t } = useLingui()
-  const { visible, dismiss, clear } = useElsewhereOffer(view.book.slug, view.canonicalPath, signedIn, embedded)
+  const { visible, dismiss, clear } = useElsewhereOffer({
+    book: view.book.slug,
+    canonicalPath: view.canonicalPath,
+    signedIn,
+    embedded,
+  })
 
   return (
     <div className={visible ? 'px-5 pt-4 sm:px-10 md:px-6 md:pt-6 min-[900px]:clear-right' : undefined}>

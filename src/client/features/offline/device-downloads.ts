@@ -23,20 +23,26 @@ export interface DeviceDownload {
 export async function listDeviceDownloads(env: OfflineEnv = offlineEnv()): Promise<DeviceDownload[]> {
   const [books, repos, audiobooks] = await Promise.all([listDownloads(env), listRepoCopies(env), listAudioCopies(env)])
   return [
-    ...books.map((b) => ({ kind: 'book' as const, id: b.slug, title: b.title, bytes: b.bytes, savedAt: b.savedAt })),
-    ...repos.map((r) => ({
-      kind: 'repository' as const,
-      id: r.id,
-      title: `${r.owner}/${r.name}`,
-      bytes: r.bytes,
-      savedAt: r.savedAt,
+    ...books.map((book) => ({
+      kind: 'book' as const,
+      id: book.slug,
+      title: book.title,
+      bytes: book.bytes,
+      savedAt: book.savedAt,
     })),
-    ...audiobooks.map((a) => ({
+    ...repos.map((repo) => ({
+      kind: 'repository' as const,
+      id: repo.id,
+      title: `${repo.owner}/${repo.name}`,
+      bytes: repo.bytes,
+      savedAt: repo.savedAt,
+    })),
+    ...audiobooks.map((audiobook) => ({
       kind: 'audiobook' as const,
-      id: a.id,
-      title: a.title,
-      bytes: a.bytes,
-      savedAt: a.savedAt,
+      id: audiobook.id,
+      title: audiobook.title,
+      bytes: audiobook.bytes,
+      savedAt: audiobook.savedAt,
     })),
   ].sort((a, b) => b.savedAt - a.savedAt)
 }

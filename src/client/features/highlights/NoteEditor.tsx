@@ -48,6 +48,18 @@ export function useReturnFocus(open: boolean) {
   return { ref, arm }
 }
 
+/** Grows `box` to fit `text`, capped at eight lines. */
+function useAutoGrow(box: RefObject<HTMLTextAreaElement | null>, text: string) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when the text changes
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    el.style.height = 'auto'
+    const line = Number.parseFloat(getComputedStyle(el).lineHeight) || 22
+    el.style.height = `${Math.min(el.scrollHeight, line * 8 + 18)}px`
+  }, [text])
+}
+
 /** The editor's colours, as `CardEditor`'s: the app's own pages', or the reader's, which follow its theme. */
 const LOOKS = {
   page: {
@@ -93,15 +105,7 @@ export function NoteEditor({
   const limit = numbers.format(MAX_NOTE)
 
   useFocusOnOpen(box, autoFocus, text.length)
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when the text changes
-  useEffect(() => {
-    const el = box.current
-    if (!el) return
-    el.style.height = 'auto'
-    const line = Number.parseFloat(getComputedStyle(el).lineHeight) || 22
-    el.style.height = `${Math.min(el.scrollHeight, line * 8 + 18)}px`
-  }, [text])
+  useAutoGrow(box, text)
 
   const save = async () => {
     if (saving || over) return

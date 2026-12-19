@@ -1,6 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
-import { type RefObject, useId, useState } from 'react'
+import { type ReactNode, type RefObject, useId, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
 import { CardEditor } from '~/client/features/flashcards/CardEditor'
 import { SavedLaterNote, TAB_MESSAGE, TabNotice } from '~/client/features/reader/TabNotice'
@@ -27,6 +27,27 @@ export interface Editing {
   focus: boolean
   card?: boolean
   tags?: boolean
+}
+
+function HighlightSection({
+  headingId,
+  heading,
+  headingClassName = 'mb-2 px-1 text-[13px] font-semibold text-r-ink',
+  children,
+}: {
+  headingId: string
+  heading: ReactNode
+  headingClassName?: string
+  children: ReactNode
+}) {
+  return (
+    <section aria-labelledby={headingId}>
+      <h3 id={headingId} className={headingClassName}>
+        {heading}
+      </h3>
+      <ul className="space-y-2">{children}</ul>
+    </section>
+  )
 }
 
 export function HighlightsTab({
@@ -93,29 +114,32 @@ export function HighlightsTab({
         </p>
       )}
       {here.length > 0 && (
-        <section aria-labelledby={`${id}-here`}>
-          <h3 id={`${id}-here`} className="eyebrow mb-2 px-1 text-r-muted">
-            <Trans>On this page</Trans>
-          </h3>
-          <ul className="space-y-2">{here.map(renderEntry)}</ul>
-        </section>
+        <HighlightSection
+          headingId={`${id}-here`}
+          heading={<Trans>On this page</Trans>}
+          headingClassName="eyebrow mb-2 px-1 text-r-muted"
+        >
+          {here.map(renderEntry)}
+        </HighlightSection>
       )}
       {chapters.map((chapter) => (
-        <section key={chapter.chapterIndex} aria-labelledby={`${id}-ch-${chapter.chapterIndex}`}>
-          <h3 id={`${id}-ch-${chapter.chapterIndex}`} className="mb-2 px-1 text-[13px] font-semibold text-r-ink">
-            <span className="mr-1.5 text-r-muted tabular">{chapter.chapterIndex + 1}.</span>
-            {chapter.chapterTitle}
-          </h3>
-          <ul className="space-y-2">{chapter.highlights.map(renderEntry)}</ul>
-        </section>
+        <HighlightSection
+          key={chapter.chapterIndex}
+          headingId={`${id}-ch-${chapter.chapterIndex}`}
+          heading={
+            <>
+              <span className="mr-1.5 text-r-muted tabular">{chapter.chapterIndex + 1}.</span>
+              {chapter.chapterTitle}
+            </>
+          }
+        >
+          {chapter.highlights.map(renderEntry)}
+        </HighlightSection>
       ))}
       {missing.length > 0 && (
-        <section aria-labelledby={`${id}-missing`}>
-          <h3 id={`${id}-missing`} className="mb-2 px-1 text-[13px] font-semibold text-r-ink">
-            <Trans>Passages no longer found</Trans>
-          </h3>
-          <ul className="space-y-2">{missing.map(renderEntry)}</ul>
-        </section>
+        <HighlightSection headingId={`${id}-missing`} heading={<Trans>Passages no longer found</Trans>}>
+          {missing.map(renderEntry)}
+        </HighlightSection>
       )}
       <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-r-line px-1 pt-4 text-[13.5px]">
         <a
@@ -245,6 +269,72 @@ function Entry({
   )
 }
 
+function NoteSection({
+  note,
+  editing,
+  autoFocus,
+  hidden,
+  onSave,
+  onCancel,
+}: {
+  note: string | null
+  editing: boolean
+  autoFocus: boolean
+  hidden: boolean
+  onSave: (note: string) => Promise<boolean>
+  onCancel: () => void
+}) {
+  const { t } = useLingui()
+  if (editing) return <NoteEditor initial={note ?? ''} autoFocus={autoFocus} onSave={onSave} onCancel={onCancel} />
+  if (!note || hidden) return null
+  return (
+    <p className="mt-1.5 text-[13.5px] leading-relaxed whitespace-pre-line text-r-muted [overflow-wrap:anywhere]">
+      <span className="sr-only">{t`Note:`} </span>
+      {note}
+    </p>
+  )
+}
+
+function TagsSection({
+  tags,
+  suggestions,
+  editing,
+  autoFocus,
+  hidden,
+  onSave,
+  onCancel,
+}: {
+  tags: readonly string[]
+  suggestions: readonly string[]
+  editing: boolean
+  autoFocus: boolean
+  hidden: boolean
+  onSave: (tags: string[]) => Promise<boolean>
+  onCancel: () => void
+}) {
+  const { t } = useLingui()
+  if (editing) {
+    return (
+      <TagEditor initial={tags} suggestions={suggestions} autoFocus={autoFocus} onSave={onSave} onCancel={onCancel} />
+    )
+  }
+  if (tags.length === 0 || hidden) return null
+  return (
+    <ul aria-label={t`Tags`} className="mt-1.5 flex flex-wrap gap-1">
+      {tags.map((tag) => (
+        <li
+          key={tag}
+          data-testid="highlight-tag"
+          data-key={tag}
+          className="max-w-full rounded-full bg-r-line/60 px-2 py-0.5 text-[12px] text-r-muted [overflow-wrap:anywhere] eink:bg-r-paper eink:ring-1 eink:ring-r-ink"
+        >
+          #{tag}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function EntryEditors({
   item,
   api,
@@ -292,55 +382,31 @@ function EntryEditors({
           />
         </div>
       )}
-      {editingNote ? (
-        <NoteEditor
-          initial={item.note ?? ''}
-          autoFocus={editing.focus}
-          onSave={async (note) => {
-            const ok = await api.saveNote(item.key, note)
-            if (ok) onCloseNote()
-            return ok
-          }}
-          onCancel={onCloseNote}
-        />
-      ) : (
-        item.note &&
-        !makingCard && (
-          <p className="mt-1.5 text-[13.5px] leading-relaxed whitespace-pre-line text-r-muted [overflow-wrap:anywhere]">
-            <span className="sr-only">{t`Note:`} </span>
-            {item.note}
-          </p>
-        )
-      )}
-      {editingTags ? (
-        <TagEditor
-          initial={item.tags}
-          suggestions={tagsUsed}
-          autoFocus={editing.focus}
-          onSave={async (tags) => {
-            const ok = await api.saveTags(item.key, tags)
-            if (ok) onCloseTags()
-            return ok
-          }}
-          onCancel={onCloseTags}
-        />
-      ) : (
-        item.tags.length > 0 &&
-        !makingCard && (
-          <ul aria-label={t`Tags`} className="mt-1.5 flex flex-wrap gap-1">
-            {item.tags.map((tag) => (
-              <li
-                key={tag}
-                data-testid="highlight-tag"
-                data-key={tag}
-                className="max-w-full rounded-full bg-r-line/60 px-2 py-0.5 text-[12px] text-r-muted [overflow-wrap:anywhere] eink:bg-r-paper eink:ring-1 eink:ring-r-ink"
-              >
-                #{tag}
-              </li>
-            ))}
-          </ul>
-        )
-      )}
+      <NoteSection
+        note={item.note}
+        editing={editingNote}
+        autoFocus={editing?.focus ?? false}
+        hidden={makingCard}
+        onSave={async (note) => {
+          const ok = await api.saveNote(item.key, note)
+          if (ok) onCloseNote()
+          return ok
+        }}
+        onCancel={onCloseNote}
+      />
+      <TagsSection
+        tags={item.tags}
+        suggestions={tagsUsed}
+        editing={editingTags}
+        autoFocus={editing?.focus ?? false}
+        hidden={makingCard}
+        onSave={async (tags) => {
+          const ok = await api.saveTags(item.key, tags)
+          if (ok) onCloseTags()
+          return ok
+        }}
+        onCancel={onCloseTags}
+      />
     </>
   )
 }
@@ -370,6 +436,7 @@ function EntryActions({
 }) {
   const { t, i18n } = useLingui()
   const [confirming, setConfirming] = useState(false)
+  const canEdit = item.status !== 'missing' && !editing
 
   return (
     <div className="mt-1.5 flex flex-wrap items-center gap-1">
@@ -385,28 +452,28 @@ function EntryActions({
           {pageLabelText(i18n, item.place.label)}
         </AppLink>
       )}
-      {item.status !== 'missing' && !editing && (
-        <button
-          type="button"
-          data-testid="highlight-edit-note"
-          data-key={item.key}
-          onClick={() => onEdit({ key: item.key, focus: true })}
-          className={SMALL_ACTION}
-        >
-          {item.note ? t`Edit note` : t`Add note`}
-        </button>
-      )}
-      {item.status !== 'missing' && !editing && (
-        <button
-          ref={editTagsRef}
-          type="button"
-          data-testid="highlight-edit-tags"
-          data-key={item.key}
-          onClick={() => onEdit({ key: item.key, focus: true, tags: true })}
-          className={SMALL_ACTION}
-        >
-          {t`Tags`}
-        </button>
+      {canEdit && (
+        <>
+          <button
+            type="button"
+            data-testid="highlight-edit-note"
+            data-key={item.key}
+            onClick={() => onEdit({ key: item.key, focus: true })}
+            className={SMALL_ACTION}
+          >
+            {item.note ? t`Edit note` : t`Add note`}
+          </button>
+          <button
+            ref={editTagsRef}
+            type="button"
+            data-testid="highlight-edit-tags"
+            data-key={item.key}
+            onClick={() => onEdit({ key: item.key, focus: true, tags: true })}
+            className={SMALL_ACTION}
+          >
+            {t`Tags`}
+          </button>
+        </>
       )}
       {cards && place && !editing && (
         <button

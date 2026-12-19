@@ -21,7 +21,10 @@ export function BookmarkRibbon({
 }) {
   const { t } = useLingui()
   const message = TITLE[state]
-  const title = message ? t(message) : pressed ? t`Remove bookmark` : t`Bookmark this page`
+  let title: string
+  if (message) title = t(message)
+  else if (pressed) title = t`Remove bookmark`
+  else title = t`Bookmark this page`
   return (
     <button
       type="button"

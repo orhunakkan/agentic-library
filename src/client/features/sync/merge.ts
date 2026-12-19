@@ -60,10 +60,28 @@ function sameListening(localPlace: LocalListening, remotePlace: ListeningPlace):
   )
 }
 
-function toWrite(l: LocalListening): ListeningWrite {
-  return l.kind === 'episode'
-    ? { book: l.book, kind: 'episode', episode: l.episode, positionMs: l.ms, at: l.at }
-    : { book: l.book, kind: 'voice', position: l.saved?.position ?? null, offset: l.saved?.offset ?? 0, at: l.at }
+function toWrite(localPlace: LocalListening): ListeningWrite {
+  return localPlace.kind === 'episode'
+    ? {
+        book: localPlace.book,
+        kind: 'episode',
+        episode: localPlace.episode,
+        positionMs: localPlace.ms,
+        at: localPlace.at,
+      }
+    : {
+        book: localPlace.book,
+        kind: 'voice',
+        position: localPlace.saved?.position ?? null,
+        offset: localPlace.saved?.offset ?? 0,
+        at: localPlace.at,
+      }
+}
+
+/** An entry saved before entries stored a position is read from its href; only a private book's kind is known from its slug. */
+function readingWriteOf(entry: RecentReading): ReadingWrite | null {
+  const position = entry.position ?? positionFromHref(entry.href, isPrivateBookSlug(entry.bookSlug) ? 'chapter' : null)
+  return position ? { book: entry.bookSlug, position, at: entry.at } : null
 }
 
 function mergeReading(local: readonly RecentReading[], remote: readonly ReadingPlace[]) {
@@ -75,29 +93,23 @@ function mergeReading(local: readonly RecentReading[], remote: readonly ReadingP
   const list: RecentReading[] = []
   const push: ReadingWrite[] = []
   let changed = false
-  /** An entry saved before entries stored a position is read from its href; only a private book's kind is known from its slug. */
-  const pushEntry = (e: RecentReading) => {
-    const position = e.position ?? positionFromHref(e.href, isPrivateBookSlug(e.bookSlug) ? 'chapter' : null)
-    if (position) push.push({ book: e.bookSlug, position, at: e.at })
-  }
   for (const entry of local) {
     const remotePlace = remoteBy.get(entry.bookSlug)
     remoteBy.delete(entry.bookSlug)
-    if (!remotePlace) {
-      if (entry.at > floor) pushEntry(entry)
-      list.push(entry)
-    } else if (isNewer(entry.at, remotePlace.at)) {
-      pushEntry(entry)
-      list.push(entry)
-    } else {
+    if (remotePlace && !isNewer(entry.at, remotePlace.at)) {
       const theirs = toEntry(remotePlace)
-      if (!sameEntry(entry, theirs)) changed = true
+      changed ||= !sameEntry(entry, theirs)
       list.push(theirs)
+      continue
     }
+    list.push(entry)
+    if (!remotePlace && !(entry.at > floor)) continue
+    const write = readingWriteOf(entry)
+    if (write) push.push(write)
   }
-  for (const r of remoteBy.values()) {
+  for (const remotePlace of remoteBy.values()) {
     changed = true
-    list.push(toEntry(r))
+    list.push(toEntry(remotePlace))
   }
   return { list, push, changed }
 }
@@ -116,8 +128,13 @@ function mergeListening(local: readonly LocalListening[], remote: readonly Liste
     remoteBy.delete(key)
     if (!remotePlace) {
       if (localPlace.at > floor) push.push(toWrite(localPlace))
-    } else if (isNewer(localPlace.at, remotePlace.at)) push.push(toWrite(localPlace))
-    else if (isNewer(remotePlace.at, localPlace.at) || !sameListening(localPlace, remotePlace)) write.push(remotePlace)
+      continue
+    }
+    if (isNewer(localPlace.at, remotePlace.at)) {
+      push.push(toWrite(localPlace))
+      continue
+    }
+    if (isNewer(remotePlace.at, localPlace.at) || !sameListening(localPlace, remotePlace)) write.push(remotePlace)
   }
   write.push(...remoteBy.values())
   return { write, push }

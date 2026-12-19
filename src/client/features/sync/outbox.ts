@@ -93,11 +93,27 @@ function buildBatches(entries: Iterable<Held>, zone: () => string | null): { bat
   return out
 }
 
+function emptyWaiting(): Record<Group, number | null> {
+  return { reading: null, settings: null, listening: null, time: null }
+}
+
+function retryDelay(failures: number): number {
+  return RETRY_MS[Math.min(failures, RETRY_MS.length - 1)] ?? 0
+}
+
+/** Removes each sent entry from `held` unless a newer write for the same key replaced it while sending. */
+function dropUnchanged(held: Map<string, Held>, entries: Held[]) {
+  for (const entry of entries) {
+    const key = keyOf(entry.item)
+    if (held.get(key) === entry) held.delete(key)
+  }
+}
+
 export function createOutbox(deps: OutboxDeps): Outbox {
   let account: string | null = null
   let epoch = 0
   const held = new Map<string, Held>()
-  const waitingSince: Record<Group, number | null> = { reading: null, settings: null, listening: null, time: null }
+  const waitingSince = emptyWaiting()
   const clearWaiting = () => {
     for (const group of GROUPS) waitingSince[group] = null
   }
@@ -129,18 +145,14 @@ export function createOutbox(deps: OutboxDeps): Outbox {
     )
   }
 
-  const reset = () => {
+  const enable = (next: string | null) => {
+    if (next === account) return
+    epoch++
     held.clear()
     clearWaiting()
     failures = 0
     retryAt = null
     cancelTimer()
-  }
-
-  const enable = (next: string | null) => {
-    if (next === account) return
-    epoch++
-    reset()
     account = next
   }
 
@@ -153,13 +165,6 @@ export function createOutbox(deps: OutboxDeps): Outbox {
     held.set(key, { group, item })
     markWaiting(group)
     if (retryAt === null) schedule()
-  }
-
-  const forget = (entries: Held[]) => {
-    for (const entry of entries) {
-      const key = keyOf(entry.item)
-      if (held.get(key) === entry) held.delete(key)
-    }
   }
 
   const drain = async (keepalive: boolean) => {
@@ -177,12 +182,12 @@ export function createOutbox(deps: OutboxDeps): Outbox {
         return
       }
       if (result === 'failed') {
-        retryAt = deps.now() + (RETRY_MS[Math.min(failures, RETRY_MS.length - 1)] ?? 0)
+        retryAt = deps.now() + retryDelay(failures)
         failures++
         schedule()
         return
       }
-      forget(entries)
+      dropUnchanged(held, entries)
       failures = 0
       retryAt = null
     }

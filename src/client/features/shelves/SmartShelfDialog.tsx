@@ -56,6 +56,41 @@ function RuleSelect<V extends string>({
   )
 }
 
+function StatusFieldset({
+  statuses,
+  onChange,
+}: {
+  statuses: SmartForm['statuses']
+  onChange: (statuses: SmartForm['statuses']) => void
+}) {
+  const { t } = useLingui()
+  const toggleStatus = (value: SmartForm['statuses'][number], checked: boolean) => {
+    onChange(checked ? [...statuses, value] : statuses.filter((status) => status !== value))
+  }
+  return (
+    <fieldset className="min-w-0">
+      <legend className={LABEL}>
+        <Trans>Status</Trans>
+      </legend>
+      <div className="mt-1 grid grid-cols-1 gap-x-4 sm:grid-cols-2">
+        {STATUS_OPTIONS.map((option) => (
+          <label key={option.value} className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px]">
+            <input
+              type="checkbox"
+              data-testid="smart-shelf-status"
+              data-key={option.value}
+              checked={statuses.includes(option.value)}
+              onChange={(event) => toggleStatus(option.value, event.target.checked)}
+              className={CHECK}
+            />
+            {t(option.label)}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
 function SmartRulesFields({
   id,
   form,
@@ -65,35 +100,9 @@ function SmartRulesFields({
   form: SmartForm
   onChange: (change: Partial<SmartForm>) => void
 }) {
-  const { t } = useLingui()
   return (
     <>
-      <fieldset className="min-w-0">
-        <legend className={LABEL}>
-          <Trans>Status</Trans>
-        </legend>
-        <div className="mt-1 grid grid-cols-1 gap-x-4 sm:grid-cols-2">
-          {STATUS_OPTIONS.map((option) => (
-            <label key={option.value} className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px]">
-              <input
-                type="checkbox"
-                data-testid="smart-shelf-status"
-                data-key={option.value}
-                checked={form.statuses.includes(option.value)}
-                onChange={(event) =>
-                  onChange({
-                    statuses: event.target.checked
-                      ? [...form.statuses, option.value]
-                      : form.statuses.filter((status) => status !== option.value),
-                  })
-                }
-                className={CHECK}
-              />
-              {t(option.label)}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <StatusFieldset statuses={form.statuses} onChange={(statuses) => onChange({ statuses })} />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <RuleSelect
           id={`${id}-kind`}
@@ -137,6 +146,37 @@ function SmartRulesFields({
         <Trans>Has audiobook</Trans>
       </label>
     </>
+  )
+}
+
+function ShelfNameField({
+  id,
+  name,
+  invalid,
+  onChange,
+}: {
+  id: string
+  name: string
+  invalid: boolean
+  onChange: (name: string) => void
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={`${id}-name`} className={LABEL}>
+        <Trans>Name</Trans>
+      </label>
+      <input
+        id={`${id}-name`}
+        data-testid="smart-shelf-name"
+        value={name}
+        maxLength={SHELF_NAME_MAX}
+        autoComplete="off"
+        onChange={(event) => onChange(event.target.value)}
+        aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? `${id}-error` : undefined}
+        className={FIELD}
+      />
+    </div>
   )
 }
 
@@ -221,22 +261,7 @@ export function SmartShelfDialog({
       </p>
       <form onSubmit={submit} className="mt-4 flex flex-col gap-4" noValidate>
         {editing === null && (
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={`${id}-name`} className={LABEL}>
-              <Trans>Name</Trans>
-            </label>
-            <input
-              id={`${id}-name`}
-              data-testid="smart-shelf-name"
-              value={name}
-              maxLength={SHELF_NAME_MAX}
-              autoComplete="off"
-              onChange={(event) => setName(event.target.value)}
-              aria-invalid={problem?.aboutName || undefined}
-              aria-describedby={problem?.aboutName ? `${id}-error` : undefined}
-              className={FIELD}
-            />
-          </div>
+          <ShelfNameField id={id} name={name} invalid={Boolean(problem?.aboutName)} onChange={setName} />
         )}
         <SmartRulesFields id={id} form={form} onChange={set} />
         {problem && (

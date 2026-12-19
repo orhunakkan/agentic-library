@@ -7,6 +7,38 @@ import { inLibrary, type RecentReading, readRecent } from '~/client/features/rea
 import { onSynced } from '~/client/features/sync/engine'
 import type { ShelfBook } from '~/shared/content/library'
 
+function RecentReadingRow({ entry, book }: { entry: RecentReading; book: ShelfBook | undefined }) {
+  return (
+    <li>
+      <AppLink
+        href={entry.href}
+        preload={false}
+        data-testid="continue-reading-recent"
+        data-key={entry.bookSlug}
+        className="group flex items-center gap-3 rounded-2xl border border-line bg-surface p-3 transition hover:-translate-y-0.5 hover:border-accent-line"
+      >
+        {book && (
+          <BookCover
+            title={book.title}
+            author={book.author}
+            cover={book.cover}
+            image={book.image}
+            className="w-10 shrink-0 rounded-md"
+          />
+        )}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[15px] font-semibold text-ink">{entry.bookTitle}</span>
+          <span className="block truncate text-[13px] text-subtle">{entry.chapterTitle}</span>
+        </span>
+        <ArrowRight
+          className="size-4 shrink-0 text-subtle transition group-hover:translate-x-0.5 group-hover:text-accent"
+          aria-hidden
+        />
+      </AppLink>
+    </li>
+  )
+}
+
 export function ContinueReading({ covers }: { covers: ReadonlyMap<string, ShelfBook> }) {
   const { t } = useLingui()
   const [recent, setRecent] = useState<RecentReading[]>([])
@@ -57,38 +89,9 @@ export function ContinueReading({ covers }: { covers: ReadonlyMap<string, ShelfB
       </div>
       {rest.length > 0 && (
         <ul className="grid gap-3 sm:grid-cols-2">
-          {rest.map((entry) => {
-            const book = covers.get(entry.bookSlug)
-            return (
-              <li key={entry.bookSlug}>
-                <AppLink
-                  href={entry.href}
-                  preload={false}
-                  data-testid="continue-reading-recent"
-                  data-key={entry.bookSlug}
-                  className="group flex items-center gap-3 rounded-2xl border border-line bg-surface p-3 transition hover:-translate-y-0.5 hover:border-accent-line"
-                >
-                  {book && (
-                    <BookCover
-                      title={book.title}
-                      author={book.author}
-                      cover={book.cover}
-                      image={book.image}
-                      className="w-10 shrink-0 rounded-md"
-                    />
-                  )}
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-semibold text-ink">{entry.bookTitle}</span>
-                    <span className="block truncate text-[13px] text-subtle">{entry.chapterTitle}</span>
-                  </span>
-                  <ArrowRight
-                    className="size-4 shrink-0 text-subtle transition group-hover:translate-x-0.5 group-hover:text-accent"
-                    aria-hidden
-                  />
-                </AppLink>
-              </li>
-            )
-          })}
+          {rest.map((entry) => (
+            <RecentReadingRow key={entry.bookSlug} entry={entry} book={covers.get(entry.bookSlug)} />
+          ))}
         </ul>
       )}
     </section>

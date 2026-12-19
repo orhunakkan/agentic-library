@@ -289,12 +289,12 @@ function Run({ page, hydrated }: { page: OrganisePageView; hydrated: boolean }) 
   const failed = run.state === 'idle' ? 0 : run.failed
   const failedShown = count(failed)
   const paused = run.state === 'interrupted' || run.state === 'paused'
+  let title: string
+  if (run.state === 'running') title = t`Your model is answering`
+  else if (paused) title = t`Waiting for you`
+  else title = t`Your last run`
   return (
-    <Section
-      id="run"
-      title={run.state === 'running' ? t`Your model is answering` : paused ? t`Waiting for you` : t`Your last run`}
-      data-testid="organise-run"
-    >
+    <Section id="run" title={title} data-testid="organise-run">
       <p role="status" className={strong} data-testid="organise-progress">
         {progress()}
       </p>

@@ -24,30 +24,12 @@ const chipClass = (pressed: boolean) =>
       : 'border-line bg-surface text-body hover:border-accent-line hover:text-ink',
   )
 
-/**
- * The search box and chips above a list of highlights, with the filter in the URL. Without JavaScript the box and
- * each chip submit a plain GET form, so the page reloads filtered. Each chip group submits a hidden form of its own
- * that carries the other fields, since one form can't carry the current colour and also offer a chip for another.
- * With JavaScript, typing updates the URL `TYPING_DELAY_MS` after the last key and a chip updates it at once. The tag
- * chips show only when some highlight has a tag.
- */
-export function HighlightFilters({
-  filter,
-  book,
-  tags,
-}: {
-  filter: HighlightFilter
-  book?: string
-  tags: readonly TagCount[]
-}) {
-  const { t } = useLingui()
+/** Keeps the highlight search box in sync with the URL, debouncing typing while applying chip picks immediately. */
+function useFilterNavigation(filter: HighlightFilter, book: string | undefined) {
   const navigate = useNavigate()
   const router = useRouter()
   const [text, setText] = useState(filter.q ?? '')
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const colorForm = useId()
-  const notedForm = useId()
-  const tagForm = useId()
 
   const stopTyping = () => {
     clearTimeout(timer.current)
@@ -79,6 +61,31 @@ export function HighlightFilters({
     if (parseHighlightFilter(router.latestLocation.search).q !== filter.q) return
     setText((current) => (typedQuery(current) === filter.q ? current : (filter.q ?? '')))
   }, [filter.q, router])
+
+  return { text, go, typed, pick }
+}
+
+/**
+ * The search box and chips above a list of highlights, with the filter in the URL. Without JavaScript the box and
+ * each chip submit a plain GET form, so the page reloads filtered. Each chip group submits a hidden form of its own
+ * that carries the other fields, since one form can't carry the current colour and also offer a chip for another.
+ * With JavaScript, typing updates the URL `TYPING_DELAY_MS` after the last key and a chip updates it at once. The tag
+ * chips show only when some highlight has a tag.
+ */
+export function HighlightFilters({
+  filter,
+  book,
+  tags,
+}: {
+  filter: HighlightFilter
+  book?: string
+  tags: readonly TagCount[]
+}) {
+  const { t } = useLingui()
+  const { text, go, typed, pick } = useFilterNavigation(filter, book)
+  const colorForm = useId()
+  const notedForm = useId()
+  const tagForm = useId()
 
   /** What a form's hidden `noted` field holds: "1" while "With a note" is on. */
   const noted = filter.noted ? '1' : undefined

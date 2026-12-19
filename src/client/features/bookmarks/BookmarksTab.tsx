@@ -66,37 +66,76 @@ export function BookmarksTab({
       </>
     )
   }
-  const renderEntry = (tabEntry: TabEntry, navigate?: () => void) => {
-    if (tabEntry.kind === 'page') {
-      const item = tabEntry.bookmark as BookmarkItem
-      return <Entry key={item.key} item={item} api={api} current={view.canonicalPath} onNavigate={navigate} />
-    }
-    const item = tabEntry.bookmark as AudioBookmarkItem & { kind: 'voice' }
-    return (
-      <VoiceEntry
-        key={item.key}
-        item={item}
-        audio={audio}
-        canPlay={canPlay}
-        book={view.book.slug}
-        current={view.canonicalPath}
-        onNavigate={navigate}
-      />
-    )
-  }
   return (
     <div className="space-y-6 px-2 pt-2 pb-4">
       {note}
-      {found.length > 0 && <ul className="space-y-2">{found.map((e) => renderEntry(e, onNavigate))}</ul>}
+      {found.length > 0 && (
+        <ul className="space-y-2">
+          {found.map((entry) => (
+            <BookmarkRow
+              key={entryKey(entry)}
+              tabEntry={entry}
+              api={api}
+              audio={audio}
+              canPlay={canPlay}
+              book={view.book.slug}
+              current={view.canonicalPath}
+              onNavigate={onNavigate}
+            />
+          ))}
+        </ul>
+      )}
       {missing.length > 0 && (
         <section aria-labelledby={`${id}-missing`}>
           <h3 id={`${id}-missing`} className="mb-2 px-1 text-[13px] font-semibold text-r-ink">
             <Trans>Pages no longer found</Trans>
           </h3>
-          <ul className="space-y-2">{missing.map((e) => renderEntry(e))}</ul>
+          <ul className="space-y-2">
+            {missing.map((entry) => (
+              <BookmarkRow
+                key={entryKey(entry)}
+                tabEntry={entry}
+                api={api}
+                audio={audio}
+                canPlay={canPlay}
+                book={view.book.slug}
+                current={view.canonicalPath}
+              />
+            ))}
+          </ul>
         </section>
       )}
     </div>
+  )
+}
+
+const entryKey = (tabEntry: TabEntry) =>
+  tabEntry.kind === 'page' ? (tabEntry.bookmark as BookmarkItem).key : (tabEntry.bookmark as AudioBookmarkItem).key
+
+function BookmarkRow({
+  tabEntry,
+  api,
+  audio,
+  canPlay,
+  book,
+  current,
+  onNavigate,
+}: {
+  tabEntry: TabEntry
+  api: BookmarksApi
+  audio: AudioBookmarksApi | null
+  canPlay: boolean
+  book: string
+  current: string
+  onNavigate?: () => void
+}) {
+  if (tabEntry.kind === 'page') {
+    const item = tabEntry.bookmark as BookmarkItem
+    return <Entry item={item} api={api} current={current} onNavigate={onNavigate} />
+  }
+  const item = tabEntry.bookmark as AudioBookmarkItem & { kind: 'voice' }
+  return (
+    <VoiceEntry item={item} audio={audio} canPlay={canPlay} book={book} current={current} onNavigate={onNavigate} />
   )
 }
 
@@ -160,6 +199,37 @@ function PageLink({
   )
 }
 
+const ICON_BUTTON =
+  'grid size-11 shrink-0 place-items-center rounded-full text-r-muted transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink'
+const VOICE_ICON_BUTTON = `${ICON_BUTTON} disabled:opacity-40`
+
+function RemoveBookmarkButton({
+  itemKey,
+  label,
+  onRemove,
+  className,
+}: {
+  itemKey: string
+  label: string | null | undefined
+  onRemove: () => void
+  className: string
+}) {
+  const { t } = useLingui()
+  return (
+    <button
+      type="button"
+      data-testid="bookmark-remove"
+      data-key={itemKey}
+      onClick={onRemove}
+      aria-label={label ? t`Remove bookmark, ${label}` : t`Remove bookmark`}
+      title={t`Remove bookmark`}
+      className={className}
+    >
+      <X className="size-4" aria-hidden />
+    </button>
+  )
+}
+
 function Entry({
   item,
   api,
@@ -171,7 +241,7 @@ function Entry({
   current: string
   onNavigate?: () => void
 }) {
-  const { t, i18n } = useLingui()
+  const { i18n } = useLingui()
   const place = item.place
   const label = place && pageLabelText(i18n, place.label)
   return (
@@ -181,17 +251,12 @@ function Entry({
       className="flex items-start gap-1 rounded-xl border border-r-line bg-r-paper py-1.5 pr-1 pl-1.5"
     >
       <PageLink itemKey={item.key} place={place} opening={item.opening} current={current} onNavigate={onNavigate} />
-      <button
-        type="button"
-        data-testid="bookmark-remove"
-        data-key={item.key}
-        onClick={() => api.remove(item.key)}
-        aria-label={label ? t`Remove bookmark, ${label}` : t`Remove bookmark`}
-        title={t`Remove bookmark`}
-        className="grid size-11 shrink-0 place-items-center rounded-full text-r-muted transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink"
-      >
-        <X className="size-4" aria-hidden />
-      </button>
+      <RemoveBookmarkButton
+        itemKey={item.key}
+        label={label}
+        onRemove={() => api.remove(item.key)}
+        className={ICON_BUTTON}
+      />
     </li>
   )
 }
@@ -224,8 +289,6 @@ function VoiceEntry({
       offset: place.start,
     })
   }
-  const iconButton =
-    'grid size-11 shrink-0 place-items-center rounded-full text-r-muted transition hover:bg-r-line/60 eink:hover:bg-transparent hover:text-r-ink disabled:opacity-40'
   return (
     <li
       data-testid="bookmark-listening-item"
@@ -255,22 +318,17 @@ function VoiceEntry({
             disabled={item.pending}
             aria-label={t`Play from here, ${label}`}
             title={t`Play from here`}
-            className={iconButton}
+            className={VOICE_ICON_BUTTON}
           >
             <Play className="size-4" aria-hidden />
           </button>
         )}
-        <button
-          type="button"
-          data-testid="bookmark-remove"
-          data-key={item.key}
-          onClick={() => audio?.remove(item.key)}
-          aria-label={label ? t`Remove bookmark, ${label}` : t`Remove bookmark`}
-          title={t`Remove bookmark`}
-          className={iconButton}
-        >
-          <X className="size-4" aria-hidden />
-        </button>
+        <RemoveBookmarkButton
+          itemKey={item.key}
+          label={label}
+          onRemove={() => audio?.remove(item.key)}
+          className={VOICE_ICON_BUTTON}
+        />
       </div>
       {item.note && (
         <p

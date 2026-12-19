@@ -1,6 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { ListFilter, Pencil, Trash2 } from 'lucide-react'
-import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { type FormEvent, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { Button } from '~/client/features/account/ui'
 import { QueueShelf } from '~/client/features/listen-queue/QueueShelf'
 import { isSmartShelf } from '~/shared/shelves/contract'
@@ -186,6 +186,88 @@ function DeleteShelfDialog({
   )
 }
 
+function ShelfActionBar({
+  shelf,
+  api,
+  renaming,
+  confirming,
+  editingRules,
+  renameButton,
+  deleteButton,
+  onStartEditRules,
+  onCloseEditRules,
+  onStartRename,
+  onStartDelete,
+  onFinishDelete,
+  onCancelDelete,
+}: {
+  shelf: ShelfItem
+  api: Pick<ShelvesApi, 'shelves' | 'remove' | 'setRules'>
+  renaming: boolean
+  confirming: boolean
+  editingRules: boolean
+  renameButton: RefObject<HTMLButtonElement | null>
+  deleteButton: RefObject<HTMLButtonElement | null>
+  onStartEditRules: () => void
+  onCloseEditRules: () => void
+  onStartRename: () => void
+  onStartDelete: () => void
+  onFinishDelete: (problem: ShelfProblem | null) => void
+  onCancelDelete: () => void
+}) {
+  const smart = isSmartShelf(shelf)
+  return (
+    <span className="flex flex-wrap items-center gap-1 sm:ml-auto">
+      {smart && (
+        <button type="button" data-testid="smart-shelf-edit" onClick={onStartEditRules} className={textButton}>
+          <ListFilter className="size-3.5" aria-hidden />
+          <Trans>Edit rules</Trans>
+        </button>
+      )}
+      {editingRules && smart && (
+        <SmartShelfDialog
+          shelves={api.shelves}
+          initial={shelf.rules}
+          editing={shelf.name}
+          onSave={(_, rules) => api.setRules(shelf.key, rules)}
+          onClose={onCloseEditRules}
+        />
+      )}
+      {/** A smart shelf's books are picked by the library page, so the server can't queue them (#102). */}
+      {!smart && !shelf.pending && <QueueShelf shelf={shelf.id} className={textButton} />}
+      {!renaming && (
+        <button
+          ref={renameButton}
+          type="button"
+          data-testid="shelf-rename"
+          onClick={onStartRename}
+          className={textButton}
+        >
+          <Pencil className="size-3.5" aria-hidden />
+          <Trans>Rename</Trans>
+        </button>
+      )}
+      <button
+        ref={deleteButton}
+        type="button"
+        data-testid="shelf-delete"
+        onClick={onStartDelete}
+        className={textButton}
+      >
+        <Trash2 className="size-3.5" aria-hidden />
+        <Trans>Delete</Trans>
+      </button>
+      <DeleteShelfDialog
+        open={confirming}
+        shelfName={shelf.name}
+        onRemove={() => api.remove(shelf.key)}
+        onDone={onFinishDelete}
+        onCancel={onCancelDelete}
+      />
+    </span>
+  )
+}
+
 export function ShelfActions({
   shelf,
   titleId,
@@ -267,69 +349,31 @@ export function ShelfActions({
   )
 
   const actions = (
-    <span className="flex flex-wrap items-center gap-1 sm:ml-auto">
-      {isSmartShelf(shelf) && (
-        <button
-          type="button"
-          data-testid="smart-shelf-edit"
-          onClick={() => {
-            setDeleteError(null)
-            setEditingRules(true)
-          }}
-          className={textButton}
-        >
-          <ListFilter className="size-3.5" aria-hidden />
-          <Trans>Edit rules</Trans>
-        </button>
-      )}
-      {editingRules && isSmartShelf(shelf) && (
-        <SmartShelfDialog
-          shelves={api.shelves}
-          initial={shelf.rules}
-          editing={shelf.name}
-          onSave={(_, rules) => api.setRules(shelf.key, rules)}
-          onClose={() => setEditingRules(false)}
-        />
-      )}
-      {/** A smart shelf's books are picked by the library page, so the server can't queue them (#102). */}
-      {!isSmartShelf(shelf) && !shelf.pending && <QueueShelf shelf={shelf.id} className={textButton} />}
-      {!rename && (
-        <button
-          ref={renameButton}
-          type="button"
-          data-testid="shelf-rename"
-          onClick={() => {
-            setDeleteError(null)
-            renameAttempt.current += 1
-            setRename({ id: renameAttempt.current, initial: shelf.name, error: null })
-          }}
-          className={textButton}
-        >
-          <Pencil className="size-3.5" aria-hidden />
-          <Trans>Rename</Trans>
-        </button>
-      )}
-      <button
-        ref={deleteButton}
-        type="button"
-        data-testid="shelf-delete"
-        onClick={() => {
-          setDeleteError(null)
-          setConfirming(true)
-        }}
-        className={textButton}
-      >
-        <Trash2 className="size-3.5" aria-hidden />
-        <Trans>Delete</Trans>
-      </button>
-      <DeleteShelfDialog
-        open={confirming}
-        shelfName={shelf.name}
-        onRemove={() => api.remove(shelf.key)}
-        onDone={finishDelete}
-        onCancel={cancelDelete}
-      />
-    </span>
+    <ShelfActionBar
+      shelf={shelf}
+      api={api}
+      renaming={rename !== null}
+      confirming={confirming}
+      editingRules={editingRules}
+      renameButton={renameButton}
+      deleteButton={deleteButton}
+      onStartEditRules={() => {
+        setDeleteError(null)
+        setEditingRules(true)
+      }}
+      onCloseEditRules={() => setEditingRules(false)}
+      onStartRename={() => {
+        setDeleteError(null)
+        renameAttempt.current += 1
+        setRename({ id: renameAttempt.current, initial: shelf.name, error: null })
+      }}
+      onStartDelete={() => {
+        setDeleteError(null)
+        setConfirming(true)
+      }}
+      onFinishDelete={finishDelete}
+      onCancelDelete={cancelDelete}
+    />
   )
 
   const notice = deleteError && (

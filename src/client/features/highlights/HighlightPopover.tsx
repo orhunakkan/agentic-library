@@ -183,6 +183,98 @@ function PopoverAction({
   )
 }
 
+type PopoverHighlight = Pick<HighlightItem, 'key' | 'color' | 'note'> &
+  Partial<Pick<HighlightItem, 'pending' | 'style'>> & { tags?: readonly string[] }
+
+function PopoverActions({
+  item,
+  onNote,
+  onTags,
+  drawnNote,
+  onMakeCard,
+  onAsk,
+  onExplain,
+  explainDisabled,
+  onCopy,
+  onShareImage,
+  onDelete,
+}: {
+  item: PopoverHighlight
+  onNote: () => void
+  onTags?: () => void
+  drawnNote?: { exists: boolean; onOpen: () => void }
+  onMakeCard?: () => void
+  onAsk?: () => void
+  onExplain?: () => void
+  explainDisabled: boolean
+  onCopy: () => void
+  onShareImage?: () => void
+  onDelete: () => void
+}) {
+  const { t } = useLingui()
+  const [confirming, setConfirming] = useState(false)
+  const key = item.key
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset per highlight
+  useEffect(() => setConfirming(false), [key])
+
+  return (
+    <div className="border-t border-r-line pt-1">
+      <PopoverAction testId="highlight-popover-note" icon={NotebookPen} onClick={onNote}>
+        {item.note ? t`Edit note` : t`Add note`}
+      </PopoverAction>
+      {onTags && (
+        <PopoverAction testId="highlight-popover-tags" icon={Tag} onClick={onTags}>
+          {item.tags?.length ? t`Edit tags` : t`Add tags`}
+        </PopoverAction>
+      )}
+      {drawnNote && !item.pending && (
+        <PopoverAction testId="highlight-popover-drawn-note" icon={PenLine} onClick={drawnNote.onOpen}>
+          {drawnNote.exists ? t`Open drawn note` : t`Draw a note`}
+        </PopoverAction>
+      )}
+      {onMakeCard && (
+        <PopoverAction testId="highlight-popover-card" icon={Layers} onClick={onMakeCard}>
+          <Trans>Make card</Trans>
+        </PopoverAction>
+      )}
+      {onAsk && (
+        <PopoverAction testId="highlight-popover-ask" icon={MessagesSquare} onClick={onAsk}>
+          <Trans>Ask about this</Trans>
+        </PopoverAction>
+      )}
+      {onExplain && (
+        <PopoverAction
+          testId="highlight-popover-explain"
+          icon={Lightbulb}
+          onClick={onExplain}
+          disabled={explainDisabled}
+          title={explainDisabled ? t`Wait for the current answer to finish` : undefined}
+          className="disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent"
+        >
+          <Trans>Explain</Trans>
+        </PopoverAction>
+      )}
+      <PopoverAction testId="highlight-popover-copy" icon={Copy} onClick={onCopy}>
+        <Trans>Copy</Trans>
+      </PopoverAction>
+      {onShareImage && !item.pending && (
+        <PopoverAction testId="highlight-popover-share-image" icon={ImageDown} onClick={onShareImage}>
+          <Trans>Share as image</Trans>
+        </PopoverAction>
+      )}
+      <PopoverAction
+        testId="highlight-popover-delete"
+        icon={Trash2}
+        iconClassName=""
+        onClick={() => (item.note && !confirming ? setConfirming(true) : onDelete())}
+        className={confirming ? 'font-medium text-r-emph' : undefined}
+      >
+        {confirming ? t`Delete highlight and note?` : t`Delete`}
+      </PopoverAction>
+    </div>
+  )
+}
+
 export function HighlightPopover({
   item,
   rect,
@@ -206,10 +298,7 @@ export function HighlightPopover({
    * What the popover reads of a highlight, so a repository highlight fits as a book highlight does. One still
    * `pending` has no id on the server yet, so no handwritten note can be attached to it.
    */
-  item:
-    | (Pick<HighlightItem, 'key' | 'color' | 'note'> &
-        Partial<Pick<HighlightItem, 'pending' | 'style'>> & { tags?: readonly string[] })
-    | null
+  item: PopoverHighlight | null
   rect: DOMRect | null
   tone: Tone
   onClose: () => void
@@ -240,12 +329,6 @@ export function HighlightPopover({
   /** Called once it has finished closing, and focus has gone back: what opens next can take the focus. */
   onClosed?: () => void
 }) {
-  const { t } = useLingui()
-  const [confirming, setConfirming] = useState(false)
-  const key = item?.key
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset per highlight
-  useEffect(() => setConfirming(false), [key])
-
   const open = item !== null && rect !== null
   return (
     <Popover.Root
@@ -276,60 +359,19 @@ export function HighlightPopover({
               <>
                 <ColorPicker value={item.color} onChange={onColor} />
                 {onStyle && <StylePicker color={item.color} value={item.style ?? DEFAULT_STYLE} onChange={onStyle} />}
-                <div className="border-t border-r-line pt-1">
-                  <PopoverAction testId="highlight-popover-note" icon={NotebookPen} onClick={onNote}>
-                    {item.note ? t`Edit note` : t`Add note`}
-                  </PopoverAction>
-                  {onTags && (
-                    <PopoverAction testId="highlight-popover-tags" icon={Tag} onClick={onTags}>
-                      {item.tags?.length ? t`Edit tags` : t`Add tags`}
-                    </PopoverAction>
-                  )}
-                  {drawnNote && !item.pending && (
-                    <PopoverAction testId="highlight-popover-drawn-note" icon={PenLine} onClick={drawnNote.onOpen}>
-                      {drawnNote.exists ? t`Open drawn note` : t`Draw a note`}
-                    </PopoverAction>
-                  )}
-                  {onMakeCard && (
-                    <PopoverAction testId="highlight-popover-card" icon={Layers} onClick={onMakeCard}>
-                      <Trans>Make card</Trans>
-                    </PopoverAction>
-                  )}
-                  {onAsk && (
-                    <PopoverAction testId="highlight-popover-ask" icon={MessagesSquare} onClick={onAsk}>
-                      <Trans>Ask about this</Trans>
-                    </PopoverAction>
-                  )}
-                  {onExplain && (
-                    <PopoverAction
-                      testId="highlight-popover-explain"
-                      icon={Lightbulb}
-                      onClick={onExplain}
-                      disabled={explainDisabled}
-                      title={explainDisabled ? t`Wait for the current answer to finish` : undefined}
-                      className="disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent"
-                    >
-                      <Trans>Explain</Trans>
-                    </PopoverAction>
-                  )}
-                  <PopoverAction testId="highlight-popover-copy" icon={Copy} onClick={onCopy}>
-                    <Trans>Copy</Trans>
-                  </PopoverAction>
-                  {onShareImage && !item.pending && (
-                    <PopoverAction testId="highlight-popover-share-image" icon={ImageDown} onClick={onShareImage}>
-                      <Trans>Share as image</Trans>
-                    </PopoverAction>
-                  )}
-                  <PopoverAction
-                    testId="highlight-popover-delete"
-                    icon={Trash2}
-                    iconClassName=""
-                    onClick={() => (item.note && !confirming ? setConfirming(true) : onDelete())}
-                    className={confirming ? 'font-medium text-r-emph' : undefined}
-                  >
-                    {confirming ? t`Delete highlight and note?` : t`Delete`}
-                  </PopoverAction>
-                </div>
+                <PopoverActions
+                  item={item}
+                  onNote={onNote}
+                  onTags={onTags}
+                  drawnNote={drawnNote}
+                  onMakeCard={onMakeCard}
+                  onAsk={onAsk}
+                  onExplain={onExplain}
+                  explainDisabled={explainDisabled}
+                  onCopy={onCopy}
+                  onShareImage={onShareImage}
+                  onDelete={onDelete}
+                />
               </>
             )}
           </Popover.Popup>

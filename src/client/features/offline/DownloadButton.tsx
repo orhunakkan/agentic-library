@@ -29,6 +29,80 @@ export function useFocusNext<K extends string>(refs: Record<K, RefObject<HTMLBut
   return focusNext
 }
 
+function DownloadProgress({
+  percent,
+  title,
+  cancelRef,
+  onCancel,
+}: {
+  percent: number
+  title: string
+  cancelRef: RefObject<HTMLButtonElement | null>
+  onCancel: () => void
+}) {
+  const { t } = useLingui()
+  return (
+    <div className="inline-flex h-12 items-center gap-3 rounded-xl border border-line bg-surface px-4">
+      <span className="text-[14.5px] font-semibold text-ink tabular-nums" data-testid="download-progress">
+        <Trans>Downloading… {percent}%</Trans>
+      </span>
+      <progress
+        value={percent}
+        max={100}
+        aria-label={t`Downloading ${title}`}
+        className="h-1.5 w-20 overflow-hidden rounded-full accent-accent"
+      />
+      <button ref={cancelRef} type="button" onClick={onCancel} className={TEXT_BUTTON} data-testid="download-cancel">
+        <Trans>Cancel</Trans>
+      </button>
+    </div>
+  )
+}
+
+function DownloadedControls({
+  size,
+  isPrivate,
+  showSafariNote,
+  removeRef,
+  onRemove,
+}: {
+  size: string
+  isPrivate: boolean
+  showSafariNote: boolean
+  removeRef: RefObject<HTMLButtonElement | null>
+  onRemove: () => void
+}) {
+  return (
+    <>
+      <div className="inline-flex h-12 items-center gap-4">
+        <span className="inline-flex items-center gap-2 text-[15px] font-semibold text-ink" data-testid="download-done">
+          <CircleCheck className="size-[18px] text-accent" aria-hidden />
+          <Trans>Downloaded · {size}</Trans>
+        </span>
+        <button ref={removeRef} type="button" onClick={onRemove} className={TEXT_BUTTON} data-testid="download-remove">
+          <Trans>Remove download</Trans>
+        </button>
+      </div>
+      {(isPrivate || showSafariNote) && (
+        <div className="basis-full space-y-1 text-[14px] text-muted">
+          {isPrivate && (
+            <p data-testid="download-private-note">
+              <Trans>Removed when you sign out.</Trans>
+            </p>
+          )}
+          {showSafariNote && (
+            <p data-testid="download-safari-note">
+              <Trans>
+                Safari may remove downloads after 7 days without a visit. Add Folio to your Home Screen to keep them.
+              </Trans>
+            </p>
+          )}
+        </div>
+      )}
+    </>
+  )
+}
+
 export function DownloadButton({ slug, title }: { slug: string; title: string }) {
   const nav = useLoaderData({ from: '__root__' })
   const { state, download, cancel, remove } = useDownload(slug, nav)
@@ -63,64 +137,21 @@ export function DownloadButton({ slug, title }: { slug: string; title: string })
       </button>
     )
 
-  if (state.kind === 'downloading') {
-    const { percent } = state
-    return (
-      <div className="inline-flex h-12 items-center gap-3 rounded-xl border border-line bg-surface px-4">
-        <span className="text-[14.5px] font-semibold text-ink tabular-nums" data-testid="download-progress">
-          <Trans>Downloading… {percent}%</Trans>
-        </span>
-        <progress
-          value={state.percent}
-          max={100}
-          aria-label={t`Downloading ${title}`}
-          className="h-1.5 w-20 overflow-hidden rounded-full accent-accent"
-        />
-        <button ref={refs.cancel} type="button" onClick={cancel} className={TEXT_BUTTON} data-testid="download-cancel">
-          <Trans>Cancel</Trans>
-        </button>
-      </div>
-    )
-  }
+  if (state.kind === 'downloading')
+    return <DownloadProgress percent={state.percent} title={title} cancelRef={refs.cancel} onCancel={cancel} />
 
   const size = byteSize(i18n, state.bytes)
   return (
-    <>
-      <div className="inline-flex h-12 items-center gap-4">
-        <span className="inline-flex items-center gap-2 text-[15px] font-semibold text-ink" data-testid="download-done">
-          <CircleCheck className="size-[18px] text-accent" aria-hidden />
-          <Trans>Downloaded · {size}</Trans>
-        </span>
-        <button
-          ref={refs.remove}
-          type="button"
-          onClick={async () => {
-            focusNext.current = 'download'
-            await remove()
-            toast(t`Download removed.`)
-          }}
-          className={TEXT_BUTTON}
-          data-testid="download-remove"
-        >
-          <Trans>Remove download</Trans>
-        </button>
-      </div>
-      {(isPrivateBookSlug(slug) || offer === 'ios') && (
-        <div className="basis-full space-y-1 text-[14px] text-muted">
-          {isPrivateBookSlug(slug) && (
-            <p data-testid="download-private-note">
-              <Trans>Removed when you sign out.</Trans>
-            </p>
-          )}
-          {offer === 'ios' && (
-            <p data-testid="download-safari-note">
-              <Trans>
-                Safari may remove downloads after 7 days without a visit. Add Folio to your Home Screen to keep them.
-              </Trans>
-            </p>
-          )}
-        </div>
-      )}
-    </>
+    <DownloadedControls
+      size={size}
+      isPrivate={isPrivateBookSlug(slug)}
+      showSafariNote={offer === 'ios'}
+      removeRef={refs.remove}
+      onRemove={async () => {
+        focusNext.current = 'download'
+        await remove()
+        toast(t`Download removed.`)
+      }}
+    />
   )
 }

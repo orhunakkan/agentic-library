@@ -29,6 +29,17 @@ function newBookmark(view: ReaderView): NewBookmark {
   }
 }
 
+function initialListState({
+  signedIn,
+  embedded,
+}: {
+  signedIn: boolean
+  embedded: boolean
+}): 'off' | 'loading' | 'signed_out' {
+  if (embedded) return 'off'
+  return signedIn ? 'loading' : 'signed_out'
+}
+
 /**
  * The reader's page bookmarks in `book`. Offline, for the account whose bookmarks are kept with the download
  * (`offline`), the list reads that snapshot and queues its changes to send later.
@@ -61,7 +72,7 @@ export function useBookmarks(
           remove: client.deleteBookmark,
           toast: say,
         }
-    return new BookmarkList(book, deps, embedded ? 'off' : signedIn ? 'loading' : 'signed_out', (message) =>
+    return new BookmarkList(book, deps, initialListState({ signedIn, embedded }), (message) =>
       i18nRef.current._(message),
     )
   }, [book, account])

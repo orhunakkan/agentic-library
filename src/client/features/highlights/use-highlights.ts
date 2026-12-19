@@ -14,6 +14,17 @@ import { registerList } from './live-lists'
 
 export type { HighlightItem, NewHighlight } from './highlight-list'
 
+function initialListState({
+  signedIn,
+  embedded,
+}: {
+  signedIn: boolean
+  embedded: boolean
+}): 'off' | 'loading' | 'signed_out' {
+  if (embedded) return 'off'
+  return signedIn ? 'loading' : 'signed_out'
+}
+
 /**
  * The reader's highlights in `book`. Offline, for the account whose highlights are kept with the download (`offline`),
  * the list reads that snapshot and queues its changes to send later.
@@ -47,7 +58,7 @@ export function useHighlights(
           remove: client.deleteHighlight,
           toast: say,
         }
-    return new HighlightList(book, deps, embedded ? 'off' : signedIn ? 'loading' : 'signed_out', (message) =>
+    return new HighlightList(book, deps, initialListState({ signedIn, embedded }), (message) =>
       i18nRef.current._(message),
     )
   }, [book, account])

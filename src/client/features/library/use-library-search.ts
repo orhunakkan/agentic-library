@@ -13,23 +13,23 @@ export const searchesText = (query: string, enabled: boolean) => enabled && quer
  */
 export function useLibrarySearch(query: string, enabled: boolean): LibraryHit[] | null {
   /** The last answer, with the query it answers. */
-  const [answer, setAnswer] = useState<{ q: string; hits: LibraryHit[] } | null>(null)
-  const q = query.trim()
-  const searching = searchesText(q, enabled)
+  const [answer, setAnswer] = useState<{ query: string; hits: LibraryHit[] } | null>(null)
+  const trimmed = query.trim()
+  const searching = searchesText(trimmed, enabled)
 
   useEffect(() => {
     if (!searching) return
     let live = true
     const timer = setTimeout(() => {
-      searchMyLibrary({ data: { q } })
+      searchMyLibrary({ data: { q: trimmed } })
         .catch(() => [])
-        .then((hits) => live && setAnswer({ q, hits }))
+        .then((hits) => live && setAnswer({ query: trimmed, hits }))
     }, 220)
     return () => {
       live = false
       clearTimeout(timer)
     }
-  }, [q, searching])
+  }, [trimmed, searching])
 
-  return searching && answer?.q === q ? answer.hits : null
+  return searching && answer?.query === trimmed ? answer.hits : null
 }

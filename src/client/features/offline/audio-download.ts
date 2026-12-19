@@ -58,32 +58,23 @@ interface FileRun {
 }
 
 /**
- * Fetches one try at `file` from byte `at` into its OPFS file, and answers how many bytes the file holds after it. The
- * stream is closed, not aborted, when the answer breaks, so the bytes written are kept for the next try to carry on
- * from. Read and written chunk by chunk, rather than piped, so the count is of bytes on the device.
+ * Copies `body` chunk by chunk into `writable` starting from `startOffset`, closing cleanly on stream errors so already
+ * written bytes remain on disk for the next retry.
  */
-async function fetchFrom(href: string, file: AudiobookFile, at: number, run: FileRun): Promise<number> {
-  const { fetcher, signal, env } = run
-  const headers: HeadersInit = at > 0 ? { range: `bytes=${at}-` } : {}
-  const response = await fetcher(href, { credentials: 'same-origin', cache: 'no-store', headers, signal })
-  let written = at
-  if (response.status >= 500) throw new Error(`${href}: ${response.status}`)
-  if (response.status === 200) written = 0
-  else if (response.status !== 206 || !startsAt(response, at)) throw new Refused(`${href}: ${response.status}`)
-  const body = response.body ?? new ReadableStream<Uint8Array>({ start: (controller) => controller.close() })
-  /** A file that can't be carried on from `written`, gone or short, won't be by asking again. */
-  const writable = await audioWritable(run.id, file, written, env).catch((error: unknown) => {
-    throw written > 0 ? new Refused(String(error)) : error
-  })
+async function writeStream(
+  body: ReadableStream<Uint8Array>,
+  writable: FileSystemWritableFileStream,
+  startOffset: number,
+  onWritten: (written: number) => void,
+): Promise<number> {
   const writer = writable.getWriter()
   const reader = body.getReader()
+  let written = startOffset
   try {
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      await writer.write(value)
-      written += value.byteLength
-      run.onWritten(written)
+    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+      await writer.write(chunk.value)
+      written += chunk.value.byteLength
+      onWritten(written)
     }
   } catch (error) {
     /** A full disk has errored the stream already, which drops what it wrote. */
@@ -93,6 +84,28 @@ async function fetchFrom(href: string, file: AudiobookFile, at: number, run: Fil
   }
   await writer.close()
   return written
+}
+
+/**
+ * Fetches one try at `file` from byte `at` into its OPFS file, and answers how many bytes the file holds after it. The
+ * stream is closed, not aborted, when the answer breaks, so the bytes written are kept for the next try to carry on
+ * from. Read and written chunk by chunk, rather than piped, so the count is of bytes on the device.
+ */
+async function fetchFrom(href: string, file: AudiobookFile, at: number, run: FileRun): Promise<number> {
+  const { fetcher, signal, env } = run
+  const headers: HeadersInit = at > 0 ? { range: `bytes=${at}-` } : {}
+  const response = await fetcher(href, { credentials: 'same-origin', cache: 'no-store', headers, signal })
+  if (response.status >= 500) throw new Error(`${href}: ${response.status}`)
+  if (response.status !== 200 && (response.status !== 206 || !startsAt(response, at))) {
+    throw new Refused(`${href}: ${response.status}`)
+  }
+  const startOffset = response.status === 200 ? 0 : at
+  const body = response.body ?? new ReadableStream<Uint8Array>({ start: (controller) => controller.close() })
+  /** A file that can't be carried on from `startOffset`, gone or short, won't be by asking again. */
+  const writable = await audioWritable(run.id, file, startOffset, env).catch((error: unknown) => {
+    throw startOffset > 0 ? new Refused(String(error)) : error
+  })
+  return writeStream(body, writable, startOffset, run.onWritten)
 }
 
 /** Saves `file` whole, trying again from the bytes kept when its stream breaks, then checks its size. */

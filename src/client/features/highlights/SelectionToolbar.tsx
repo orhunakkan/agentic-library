@@ -280,6 +280,134 @@ function ToolbarButton({
   )
 }
 
+function PassageActions({
+  passage,
+  path,
+  tooLong,
+  onHighlight,
+  onWrite,
+  onAct,
+}: {
+  passage: Selected
+  path: string
+  tooLong: boolean
+  onHighlight: (passage: Selected, withNote: boolean, path: string) => void
+  onWrite?: (end: number, path: string) => void
+  onAct: (action: () => void) => () => void
+}) {
+  const { t } = useLingui()
+  const tooLongTitle = tooLong ? t`Select less than about a page to highlight it` : undefined
+
+  return (
+    <>
+      <ToolbarButton
+        icon={Highlighter}
+        disabled={tooLong}
+        title={tooLongTitle}
+        testId="selection-highlight"
+        onClick={onAct(() => onHighlight(passage, false, path))}
+      >
+        {t`Highlight`}
+      </ToolbarButton>
+      <ToolbarButton
+        icon={NotebookPen}
+        disabled={tooLong}
+        title={tooLongTitle}
+        testId="selection-note"
+        onClick={onAct(() => onHighlight(passage, true, path))}
+      >
+        <span className="max-[419px]:sr-only">{t`Note`}</span>
+      </ToolbarButton>
+      {onWrite && (
+        <ToolbarButton
+          icon={PenLine}
+          title={t`Write below this paragraph`}
+          testId="selection-write"
+          onClick={onAct(() => onWrite(passage.end, path))}
+          className="max-[559px]:hidden"
+        >
+          <span className="max-[899px]:sr-only">{t`Write`}</span>
+        </ToolbarButton>
+      )}
+    </>
+  )
+}
+
+function AskActions({
+  quote,
+  explainDisabled,
+  onAsk,
+  onExplain,
+  onAct,
+}: {
+  quote: string
+  explainDisabled: boolean
+  onAsk: (quote: string) => void
+  onExplain: (quote: string) => void
+  onAct: (action: () => void) => () => void
+}) {
+  const { t } = useLingui()
+
+  return (
+    <>
+      <ToolbarButton
+        icon={MessagesSquare}
+        testId="selection-ask"
+        onClick={onAct(() => onAsk(quote))}
+        className="whitespace-nowrap"
+      >
+        <span>
+          <Trans>
+            Ask<span className="max-[559px]:sr-only"> about this</span>
+          </Trans>
+        </span>
+      </ToolbarButton>
+      <ToolbarButton
+        icon={Lightbulb}
+        disabled={explainDisabled}
+        title={explainDisabled ? t`Wait for the current answer to finish` : t`Explain`}
+        testId="selection-explain"
+        onClick={onAct(() => onExplain(quote))}
+        className="whitespace-nowrap"
+      >
+        <span className="max-[419px]:sr-only">{t`Explain`}</span>
+      </ToolbarButton>
+    </>
+  )
+}
+
+function AudioAction({
+  passage,
+  path,
+  listensAt,
+  onListen,
+  onReadAloud,
+  onAct,
+}: {
+  passage: Selected | null
+  path: string
+  listensAt?: (path: string) => boolean
+  onListen?: (start: number, path: string) => void
+  onReadAloud?: (start: number, path: string) => void
+  onAct: (action: () => void) => () => void
+}) {
+  const { t } = useLingui()
+  if (!passage) return null
+
+  const listen = onListen && listensAt?.(path)
+  if (!listen && !onReadAloud) return null
+
+  const label = listen ? t`Listen from here` : t`Read aloud from here`
+  const testId = listen ? 'selection-listen' : 'selection-read-aloud'
+  const onClick = listen ? onAct(() => onListen(passage.start, path)) : onAct(() => onReadAloud?.(passage.start, path))
+
+  return (
+    <ToolbarButton icon={AudioLines} title={label} testId={testId} onClick={onClick} className="whitespace-nowrap">
+      <span className="max-[559px]:sr-only">{label}</span>
+    </ToolbarButton>
+  )
+}
+
 export function SelectionToolbar({
   area,
   rootOf,
@@ -327,25 +455,9 @@ export function SelectionToolbar({
   if (!spot) return null
   const passage = spot.passage
   const path = spot.path ?? ''
-  const tooLongTitle = spot.tooLong ? t`Select less than about a page to highlight it` : undefined
   const act = (action: () => void) => () => {
     action()
     setSpot(null)
-  }
-
-  let audio: { testId: string; label: string; onClick: () => void } | null = null
-  if (passage && onListen && listensAt?.(path)) {
-    audio = {
-      testId: 'selection-listen',
-      label: t`Listen from here`,
-      onClick: act(() => onListen(passage.start, path)),
-    }
-  } else if (passage && onReadAloud) {
-    audio = {
-      testId: 'selection-read-aloud',
-      label: t`Read aloud from here`,
-      onClick: act(() => onReadAloud(passage.start, path)),
-    }
   }
 
   return (
@@ -356,63 +468,23 @@ export function SelectionToolbar({
       className="fixed z-[60] flex items-center gap-0.5 rounded-full border border-r-line bg-r-paper p-0.5 shadow-[0_12px_30px_-12px_rgba(9,13,27,.45)] embed:hidden"
     >
       {passage && (
-        <>
-          <ToolbarButton
-            icon={Highlighter}
-            disabled={spot.tooLong}
-            title={tooLongTitle}
-            testId="selection-highlight"
-            onClick={act(() => onHighlight(passage, false, path))}
-          >
-            {t`Highlight`}
-          </ToolbarButton>
-          <ToolbarButton
-            icon={NotebookPen}
-            disabled={spot.tooLong}
-            title={tooLongTitle}
-            testId="selection-note"
-            onClick={act(() => onHighlight(passage, true, path))}
-          >
-            <span className="max-[419px]:sr-only">{t`Note`}</span>
-          </ToolbarButton>
-          {onWrite && (
-            <ToolbarButton
-              icon={PenLine}
-              title={t`Write below this paragraph`}
-              testId="selection-write"
-              onClick={act(() => onWrite(passage.end, path))}
-              className="max-[559px]:hidden"
-            >
-              <span className="max-[899px]:sr-only">{t`Write`}</span>
-            </ToolbarButton>
-          )}
-        </>
+        <PassageActions
+          passage={passage}
+          path={path}
+          tooLong={spot.tooLong}
+          onHighlight={onHighlight}
+          onWrite={onWrite}
+          onAct={act}
+        />
       )}
       {onAsk && onExplain && (
-        <>
-          <ToolbarButton
-            icon={MessagesSquare}
-            testId="selection-ask"
-            onClick={act(() => onAsk(spot.quote))}
-            className="whitespace-nowrap"
-          >
-            <span>
-              <Trans>
-                Ask<span className="max-[559px]:sr-only"> about this</span>
-              </Trans>
-            </span>
-          </ToolbarButton>
-          <ToolbarButton
-            icon={Lightbulb}
-            disabled={explainDisabled}
-            title={explainDisabled ? t`Wait for the current answer to finish` : t`Explain`}
-            testId="selection-explain"
-            onClick={act(() => onExplain(spot.quote))}
-            className="whitespace-nowrap"
-          >
-            <span className="max-[419px]:sr-only">{t`Explain`}</span>
-          </ToolbarButton>
-        </>
+        <AskActions
+          quote={spot.quote}
+          explainDisabled={explainDisabled}
+          onAsk={onAsk}
+          onExplain={onExplain}
+          onAct={act}
+        />
       )}
       {spot.lookup && onLookUp && (
         <ToolbarButton
@@ -428,17 +500,14 @@ export function SelectionToolbar({
           <span className="max-[419px]:sr-only">{spot.lookup.kind === 'term' ? t`Look up` : t`Translate`}</span>
         </ToolbarButton>
       )}
-      {audio && (
-        <ToolbarButton
-          icon={AudioLines}
-          title={audio.label}
-          testId={audio.testId}
-          onClick={audio.onClick}
-          className="whitespace-nowrap"
-        >
-          <span className="max-[559px]:sr-only">{audio.label}</span>
-        </ToolbarButton>
-      )}
+      <AudioAction
+        passage={passage}
+        path={path}
+        listensAt={listensAt}
+        onListen={onListen}
+        onReadAloud={onReadAloud}
+        onAct={act}
+      />
     </div>
   )
 }

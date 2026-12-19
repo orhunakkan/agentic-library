@@ -26,6 +26,41 @@ const KINDS: Record<DeviceDownloadKind, { label: MessageDescriptor; icon: Lucide
 
 const keyOf = (download: DeviceDownload) => `${download.kind}:${download.id}`
 
+function DeviceDownloadRow({
+  download,
+  disabled,
+  onRemove,
+}: {
+  download: DeviceDownload
+  disabled: boolean
+  onRemove: () => void
+}) {
+  const { t, i18n } = useLingui()
+  const { label, icon: Icon } = KINDS[download.kind]
+  const key = keyOf(download)
+  const { title } = download
+  return (
+    <li data-testid="device-download" className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+      <Icon className="size-5 shrink-0 text-subtle" aria-hidden />
+      <div className="min-w-0 flex-1 text-[14.5px]">
+        <p className="text-[11px] font-bold tracking-[0.08em] text-muted uppercase">{t(label)}</p>
+        <p className="font-medium break-words text-ink">{download.title}</p>
+        <p className="text-muted">{byteSize(i18n, download.bytes)}</p>
+      </div>
+      <button
+        type="button"
+        data-key={key}
+        aria-label={t`Remove ${title}`}
+        disabled={disabled}
+        onClick={onRemove}
+        className={`${TEXT_BUTTON} shrink-0 disabled:opacity-50`}
+      >
+        <Trans>Remove</Trans>
+      </button>
+    </li>
+  )
+}
+
 /**
  * What this browser keeps for reading and listening offline: each download with a Remove button, their total, and the
  * browser's allowance where it gives one. Nothing at all where there are no downloads. The lists load in an effect, so
@@ -82,31 +117,14 @@ export function DeviceDownloads() {
           </Trans>
         </p>
         <ul ref={list} className="mt-5 divide-y divide-line">
-          {downloads.map((download, index) => {
-            const { label, icon: Icon } = KINDS[download.kind]
-            const key = keyOf(download)
-            const { title } = download
-            return (
-              <li key={key} data-testid="device-download" className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                <Icon className="size-5 shrink-0 text-subtle" aria-hidden />
-                <div className="min-w-0 flex-1 text-[14.5px]">
-                  <p className="text-[11px] font-bold tracking-[0.08em] text-muted uppercase">{t(label)}</p>
-                  <p className="font-medium break-words text-ink">{download.title}</p>
-                  <p className="text-muted">{byteSize(i18n, download.bytes)}</p>
-                </div>
-                <button
-                  type="button"
-                  data-key={key}
-                  aria-label={t`Remove ${title}`}
-                  disabled={removing !== null}
-                  onClick={() => void remove(download, index)}
-                  className={`${TEXT_BUTTON} shrink-0 disabled:opacity-50`}
-                >
-                  <Trans>Remove</Trans>
-                </button>
-              </li>
-            )
-          })}
+          {downloads.map((download, index) => (
+            <DeviceDownloadRow
+              key={keyOf(download)}
+              download={download}
+              disabled={removing !== null}
+              onRemove={() => void remove(download, index)}
+            />
+          ))}
         </ul>
         <p className="mt-5 text-[14.5px] font-medium text-ink" data-testid="device-downloads-total">
           {totalText(downloads, i18n)}

@@ -93,13 +93,13 @@ export async function readWholeAudioCopy(id: string, env: OfflineEnv = offlineEn
   return folder && !(await firstMissing(folder, copy.files)) ? copy : null
 }
 
-/** File `n` of audiobook `id`, from this device, or null when it isn't here. */
-export async function audioFile(id: string, n: number, env: OfflineEnv = offlineEnv()): Promise<File | null> {
+/** File `fileNumber` of audiobook `id`, from this device, or null when it isn't here. */
+export async function audioFile(id: string, fileNumber: number, env: OfflineEnv = offlineEnv()): Promise<File | null> {
   const folder = await bookFolder(id, env, false)
   if (!folder) return null
   return (
-    (await fileIn(folder, audioFileName({ n, mediaType: 'audio/mp4' }))) ??
-    (await fileIn(folder, audioFileName({ n, mediaType: 'audio/mpeg' })))
+    (await fileIn(folder, audioFileName({ n: fileNumber, mediaType: 'audio/mp4' }))) ??
+    (await fileIn(folder, audioFileName({ n: fileNumber, mediaType: 'audio/mpeg' })))
   )
 }
 
