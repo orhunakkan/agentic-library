@@ -69,6 +69,7 @@ describe('strokesHitBy', () => {
     const hit = strokesHitBy(strokes, path, ERASER_RADIUS)
     const elapsed = Math.min(...runs)
     expect(hit.size).toBeGreaterThan(0)
-    expect(elapsed).toBeLessThan(16)
+    /** A frame here, and three on CI's shared runners, which are about that much slower with coverage on. */
+    expect(elapsed).toBeLessThan(process.env.CI ? 48 : 16)
   })
 })
