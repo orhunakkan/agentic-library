@@ -199,12 +199,14 @@ export function SheetFrame({
       transition={{ type: 'spring', stiffness: 300, damping: 36 }}
       className="fixed inset-0 z-[95] overflow-y-auto bg-page text-ink"
     >
-      {/** Fixed, so the glow stays put and whole while a small screen scrolls the sheet over it. */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden data-testid="player-glow">
-        <div
-          className="absolute -top-1/3 left-1/2 size-[1100px] -translate-x-1/2 opacity-20 dark:opacity-40"
-          style={{ background: `radial-gradient(closest-side, ${cover.cover.background[1]}, transparent)` }}
-        />
+      {/** Sticky, so the glow stays put and whole while a small screen scrolls the sheet over it. */}
+      <div className="pointer-events-none sticky top-0 h-0" aria-hidden>
+        <div className="absolute inset-x-0 top-0 h-dvh overflow-hidden" data-testid="player-glow">
+          <div
+            className="absolute -top-1/3 left-1/2 size-[1100px] -translate-x-1/2 opacity-20 dark:opacity-40"
+            style={{ background: `radial-gradient(closest-side, ${cover.cover.background[1]}, transparent)` }}
+          />
+        </div>
       </div>
       <div className="relative mx-auto flex min-h-full max-w-[1200px] flex-col px-5 pt-5 pb-10 md:px-10">
         <header className="grid grid-cols-[1fr_auto_1fr] items-start">

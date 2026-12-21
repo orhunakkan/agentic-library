@@ -40,6 +40,10 @@ describe('openPdf in an older browser', () => {
 
   beforeEach(() => {
     vi.stubGlobal('Worker', OlderWorker)
+    /** pdf.js draws in animation frames, which a browser holds back on a page behind others, as on a busy CI machine. */
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((draw) => {
+      return window.setTimeout(() => draw(performance.now()), 0)
+    })
     for (const method of NEWER_METHODS) {
       const descriptor = Object.getOwnPropertyDescriptor(ownerOf(method), nameOf(method))
       if (descriptor) taken.set(method, descriptor)
