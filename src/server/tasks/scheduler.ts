@@ -1,5 +1,5 @@
 import '@tanstack/react-start/server-only'
-import { getDb, isDatabaseConfigured, type Pool } from '../db.ts'
+import { getDb, getLockDb, isDatabaseConfigured, type Pool } from '../db.ts'
 import { countTaskRun } from '../metrics.ts'
 import { describeError, logError } from '../redact.ts'
 import { requestContext } from '../request-context.ts'
@@ -83,7 +83,7 @@ export function startScheduler(
   const timers = new Map<string, NodeJS.Timeout>()
   holder[HOLDER] = timers
   let taskStore = store
-  const storeOf = () => (taskStore ??= postgresTaskStore(db()))
+  const storeOf = () => (taskStore ??= postgresTaskStore(db(), getLockDb()))
 
   for (const task of tasks) {
     let running = false

@@ -29,22 +29,38 @@ class DatabaseNotConfiguredError extends Error {
  */
 let client: Sql | undefined
 
+/**
+ * The connections that hold the scheduled tasks' locks, apart from `client`'s: a task keeps its lock's connection for
+ * the whole run, and its work takes others. From one pool, as many tasks as it has connections could each hold one and
+ * wait for a second for ever, with every request waiting behind them. Two processes: each has its own.
+ */
+let lockClient: Sql | undefined
+
 export function isDatabaseConfigured(): boolean {
   return getConfig().databaseUrl !== null
 }
 
-export function getDb(): Sql {
-  if (client) return client
+function connect(): Sql {
   const url = getConfig().databaseUrl
   if (!url) throw new DatabaseNotConfiguredError()
-  client = postgres(url, {
+  return postgres(url, {
     max: 5,
     idle_timeout: 30,
     connect_timeout: 5,
     onnotice: () => {},
     connection: { application_name: 'agentic-library', statement_timeout: 5000 },
   })
+}
+
+export function getDb(): Sql {
+  client ??= connect()
   return client
+}
+
+/** The pool for the scheduled tasks' locks alone. Nothing else may take a connection from it. */
+export function getLockDb(): Sql {
+  lockClient ??= connect()
+  return lockClient
 }
 
 /** Whether `error` is Postgres refusing a write because it would break the unique `constraint` (code 23505). */
@@ -52,7 +68,8 @@ export const isUniqueViolation = (error: unknown, constraint: string) =>
   isObject(error) && error.code === '23505' && error.constraint_name === constraint
 
 export async function closeDb(): Promise<void> {
-  const current = client
+  const open = [client, lockClient]
   client = undefined
-  await current?.end({ timeout: 5 })
+  lockClient = undefined
+  await Promise.all(open.map((pool) => pool?.end({ timeout: 5 })))
 }

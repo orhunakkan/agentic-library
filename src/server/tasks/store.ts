@@ -7,13 +7,14 @@ import type { TaskStore } from './scheduler.ts'
 const ERROR_MAX = 4000
 
 /**
- * Records runs in `task_runs`, and locks each task with a session advisory lock on its own connection, taken from
- * `db` for the run and given back with it. A process that dies mid-run loses its connection, and with it the lock.
+ * Records runs in `task_runs` through `db`, and locks each task with a session advisory lock on its own connection,
+ * taken from `locks` for the run and given back with it. A process that dies mid-run loses its connection, and with it
+ * the lock. `locks` is a pool of its own (`getLockDb`), so a run never waits for a connection another run holds.
  */
-export function postgresTaskStore(db: Pool): TaskStore {
+export function postgresTaskStore(db: Pool, locks: Pool): TaskStore {
   return {
     claim: async (name) => {
-      const connection = await db.reserve()
+      const connection = await locks.reserve()
       try {
         const [row] = await connection<{ locked: boolean }[]>`
           select pg_try_advisory_lock(hashtext('folio.task.' || ${name})) as locked`

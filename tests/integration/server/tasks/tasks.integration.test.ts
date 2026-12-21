@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, vi } from 'vitest'
-import { closeDb, getDb } from '~/server/db'
+import { closeDb, getDb, getLockDb } from '~/server/db'
 import { metricsText, resetMetrics } from '~/server/metrics'
 import { runTask, stopScheduler } from '~/server/tasks/scheduler'
 import { postgresTaskStore, taskRuns } from '~/server/tasks/store'
@@ -28,7 +28,7 @@ const taskNamed = (name: string) => {
   if (!task) throw new Error(`no task named ${name}`)
   return task
 }
-const run = (name: string) => runTask(taskNamed(name), postgresTaskStore(getDb()), getDb())
+const run = (name: string) => runTask(taskNamed(name), postgresTaskStore(getDb(), getLockDb()), getDb())
 
 describe('the tasks', () => {
   it('sweep every hour, check due feeds every 2 minutes, index older books every 10 minutes, send webhooks and start transcribing every minute', () => {
