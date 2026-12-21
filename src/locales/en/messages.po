@@ -1841,6 +1841,10 @@ msgstr "Already up to date."
 msgid "Also delete my own books for good"
 msgstr "Also delete my own books for good"
 
+#: src/routes/signup.tsx
+msgid "An account keeps your own books, highlights and bookmarks, and lets you ask the book on your own API key."
+msgstr "An account keeps your own books, highlights and bookmarks, and lets you ask the book on your own API key."
+
 #: src/routes/privacy.tsx
 msgid "an activity log of events such as signing in, changing your password or address, importing a book or asking a question, with the IP address, for a year. It records counts and outcomes, never your text, a book’s contents or a password. The one exception is a book removed after a legal notice, described below. The site’s admins and auditors can look through this log, by account, event, IP address and date, on an Activity page, and download it; each download is recorded in the log too. They also see totals for the whole site, such as how many accounts and books it has and how much space they take, never whose they are or what they are;"
 msgstr "an activity log of events such as signing in, changing your password or address, importing a book or asking a question, with the IP address, for a year. It records counts and outcomes, never your text, a book’s contents or a password. The one exception is a book removed after a legal notice, described below. The site’s admins and auditors can look through this log, by account, event, IP address and date, on an Activity page, and download it; each download is recorded in the log too. They also see totals for the whole site, such as how many accounts and books it has and how much space they take, never whose they are or what they are;"
@@ -9253,14 +9257,6 @@ msgstr "Reading aloud marks each sentence as it’s spoken. Ask the book answers
 msgid "reading and listening"
 msgstr "reading and listening"
 
-#: src/routes/signup.tsx
-msgid "Reading and listening need no account. An account keeps your highlights, bookmarks and own books, and lets you ask the book on your own API key."
-msgstr "Reading and listening need no account. An account keeps your highlights, bookmarks and own books, and lets you ask the book on your own API key."
-
-#: src/routes/login.tsx
-msgid "Reading and listening need no account. Signing in opens your account settings and API keys."
-msgstr "Reading and listening need no account. Signing in opens your account settings and API keys."
-
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Reading goals and streaks"
 msgstr "Reading goals and streaks"
@@ -10660,6 +10656,10 @@ msgstr "Sign in to highlight passages and keep notes on this book."
 msgid "Sign in to look up words and translate passages."
 msgstr "Sign in to look up words and translate passages."
 
+#: src/routes/login.tsx
+msgid "Sign in to read and listen to your own books, with your highlights, notes and settings."
+msgstr "Sign in to read and listen to your own books, with your highlights, notes and settings."
+
 #: src/client/features/run-code/run-messages.ts
 msgid "Sign in to run code."
 msgstr "Sign in to run code."
@@ -11803,6 +11803,10 @@ msgstr "The browser’s default voice"
 #: src/routes/login.tsx
 msgid "The database isn’t configured on this server, so signing in isn’t available."
 msgstr "The database isn’t configured on this server, so signing in isn’t available."
+
+#: src/client/features/read-aloud/messages.ts
+msgid "The device’s voice stops when Folio isn’t on screen. Press play to go on."
+msgstr "The device’s voice stops when Folio isn’t on screen. Press play to go on."
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "The download is of an older version ({sha}). It still opens offline until you update it."

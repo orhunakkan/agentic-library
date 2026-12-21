@@ -466,6 +466,20 @@ describe('reading on', () => {
     expect(t.state()).toMatchObject({ status: 'playing', problem: null })
   })
 
+  it('pauses on the sentence a device voice was cut off in when the page was hidden, and says it again', async () => {
+    const t = setup()
+    await t.start(page(0, 'history', 1))
+    await t.end()
+    const cutOff = t.texts().at(-1)
+    const spoken = t.texts().length
+    await t.fail({ kind: 'hidden' })
+    expect(t.state()).toMatchObject({ status: 'paused', problem: { kind: 'hidden' } })
+    expect(t.texts()).toHaveLength(spoken)
+    t.readAloud.toggle()
+    expect(t.state()).toMatchObject({ status: 'playing', problem: null })
+    expect(t.texts().at(-1)).toBe(cutOff)
+  })
+
   it('looks two utterances ahead whatever the voice, ending at the next chapter’s intro, with no text yet', async () => {
     const t = setup()
     await t.start(page(0, 'history', 1))

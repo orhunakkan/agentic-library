@@ -49,7 +49,7 @@ function LoginPage() {
       eyebrow={t`Account`}
       title={t`Sign in`}
       titleTestId="sign-in-title"
-      lead={t`Reading and listening need no account. Signing in opens your account settings and API keys.`}
+      lead={t`Sign in to read and listen to your own books, with your highlights, notes and settings.`}
     >
       {!available && (
         <Notice kind="error" data-testid="sign-in-unavailable">

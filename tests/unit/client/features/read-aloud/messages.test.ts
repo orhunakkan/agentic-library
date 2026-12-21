@@ -35,6 +35,13 @@ describe('problemMessage', () => {
     expect(said(problemMessage({ kind: 'end-of-book' }, 'en'))).toBe('End of the book')
   })
 
+  it('says why a device voice stopped when the page was hidden, and how to go on', () => {
+    expect(said(problemMessage({ kind: 'hidden' }, 'en'))).toBe(
+      'The device’s voice stops when Folio isn’t on screen. Press play to go on.',
+    )
+    expect(offersDeviceVoice({ kind: 'hidden' })).toBe(false)
+  })
+
   it('asks for a press when the browser blocked playback, whichever voice was speaking', () => {
     expect(said(problemMessage({ kind: 'blocked' }, 'en'))).toBe('Press play to start.')
     expect(keysSection({ kind: 'blocked' })).toBeNull()
@@ -224,6 +231,7 @@ describe('in the pseudo-locale', () => {
     { kind: 'voice-failed' },
     { kind: 'end-of-book' },
     { kind: 'blocked' },
+    { kind: 'hidden' },
     { kind: 'local', code: 'local_missing' },
     { kind: 'local', code: 'local_failed' },
     ...PROVIDERS.flatMap((provider) =>

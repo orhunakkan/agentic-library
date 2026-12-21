@@ -77,6 +77,7 @@ export type Problem =
   | { kind: 'cloud'; code: CloudProblemCode; provider: SpeechProvider; retryAt?: number }
   | { kind: 'local'; code: LocalProblemCode }
   | { kind: 'blocked' }
+  | { kind: 'hidden' }
 
 export type CloudVoices = 'off' | 'loading' | 'failed' | 'permission' | 'no-key' | VoiceLike[]
 
@@ -508,6 +509,7 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
         close({ kind: 'unavailable' })
         return
       case 'blocked':
+      case 'hidden':
         failures = 0
         pause({ problem })
         return
@@ -851,7 +853,8 @@ export function createReadAloud(deps: ControllerDeps): ReadAloud {
     speakerFor(voice).prime()
     state = { ...state, voice, engine: engineOf(voice) }
     const kind = state.problem?.kind
-    if (kind === 'cloud' || kind === 'local' || kind === 'blocked') state = { ...state, problem: null }
+    if (kind === 'cloud' || kind === 'local' || kind === 'blocked' || kind === 'hidden')
+      state = { ...state, problem: null }
     restartIfPlaying()
   }
 

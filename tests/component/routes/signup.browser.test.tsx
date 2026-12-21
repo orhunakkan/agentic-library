@@ -41,7 +41,7 @@ describe('the sign-up page, asking for a link', () => {
     await openSignup({ state: 'request' })
     await expect.element(heading).toBeVisible()
     expect(server.getSignupPage).toHaveBeenCalledWith({ data: { token: undefined } })
-    await expect.element(page.getByText(/^Reading and listening need no account\./)).toBeVisible()
+    await expect.element(page.getByText(/^An account keeps your own books/)).toBeVisible()
     await expect.element(emailField).toHaveAttribute('type', 'email')
     await expect.element(emailField).toHaveAccessibleDescription(/^Folio mails you a link to finish signing up\./)
     await expect.element(page.getByRole('button', { name: 'Send sign-up link' })).toBeVisible()
@@ -118,7 +118,7 @@ describe('the sign-up page’s other states', () => {
       .element(page.getByText(/^You’re signed in as/))
       .toHaveTextContent('You’re signed in as ada. Sign out first to create another account.')
     await expect.element(page.getByRole('link', { name: 'Your account' })).toHaveAttribute('href', '/account')
-    expect(page.getByText(/^Reading and listening need no account\./).query()).toBeNull()
+    expect(page.getByText(/^An account keeps your own books/).query()).toBeNull()
   })
 
   it('says sign-up is off on this server', async () => {
@@ -174,7 +174,7 @@ describe('the sign-up page, finishing', () => {
     await expect.element(page.getByRole('button', { name: 'Create account' })).toBeVisible()
     const form = document.querySelector<HTMLFormElement>('form[action="/signup"]')
     expect(new FormData(form ?? undefined).get('token')).toBe('t1')
-    expect(page.getByText(/^Reading and listening need no account\./).query()).toBeNull()
+    expect(page.getByText(/^An account keeps your own books/).query()).toBeNull()
   })
 
   it('welcomes an invited reader, keeping the username they typed', async () => {

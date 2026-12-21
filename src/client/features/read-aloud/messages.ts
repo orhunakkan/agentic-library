@@ -96,6 +96,8 @@ export function problemMessage(problem: Problem, locale: string, timeZone?: stri
       return msg`End of the book`
     case 'blocked':
       return msg`Press play to start.`
+    case 'hidden':
+      return msg`The device’s voice stops when Folio isn’t on screen. Press play to go on.`
     case 'local':
       return LOCAL_TEXT[problem.code]
     case 'cloud':

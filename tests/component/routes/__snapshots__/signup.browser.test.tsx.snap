@@ -5,7 +5,7 @@ exports[`the sign-up page’s text > reads in English as it did before translati
   "text": [
     "ACCOUNT",
     "Create an account",
-    "Reading and listening need no account. An account keeps your highlights, bookmarks and own books, and lets you ask the book on your own API key.",
+    "An account keeps your own books, highlights and bookmarks, and lets you ask the book on your own API key.",
     "Check your inbox. If the address can receive mail, a link to finish signing up is on its way. It works for 24 hours.",
     "Use a different address",
   ],
@@ -18,7 +18,7 @@ exports[`the sign-up page’s text > reads in English as it did before translati
   "text": [
     "ACCOUNT",
     "Create an account",
-    "Reading and listening need no account. An account keeps your highlights, bookmarks and own books, and lets you ask the book on your own API key.",
+    "An account keeps your own books, highlights and bookmarks, and lets you ask the book on your own API key.",
     "Email address",
     "Folio mails you a link to finish signing up. It uses the address only for that, for resetting a forgotten password and for notices about your account.",
     "Send sign-up link",
@@ -34,7 +34,7 @@ exports[`the sign-up page’s text > reads in English as it did before translati
   "text": [
     "ACCOUNT",
     "Create an account",
-    "Reading and listening need no account. An account keeps your highlights, bookmarks and own books, and lets you ask the book on your own API key.",
+    "An account keeps your own books, highlights and bookmarks, and lets you ask the book on your own API key.",
     "Sign-up is busy today. Try again tomorrow.",
     "Email address",
     "Folio mails you a link to finish signing up. It uses the address only for that, for resetting a forgotten password and for notices about your account.",
@@ -51,7 +51,7 @@ exports[`the sign-up page’s text > reads in English as it did before translati
   "text": [
     "ACCOUNT",
     "Create an account",
-    "Reading and listening need no account. An account keeps your highlights, bookmarks and own books, and lets you ask the book on your own API key.",
+    "An account keeps your own books, highlights and bookmarks, and lets you ask the book on your own API key.",
     "Enter an email address, like name@example.com.",
     "Email address",
     "Folio mails you a link to finish signing up. It uses the address only for that, for resetting a forgotten password and for notices about your account.",
@@ -68,7 +68,7 @@ exports[`the sign-up page’s text > reads in English as it did before translati
   "text": [
     "ACCOUNT",
     "Create an account",
-    "Reading and listening need no account. An account keeps your highlights, bookmarks and own books, and lets you ask the book on your own API key.",
+    "An account keeps your own books, highlights and bookmarks, and lets you ask the book on your own API key.",
     "Too many sign-up requests from this network. Try again in an hour.",
     "Email address",
     "Folio mails you a link to finish signing up. It uses the address only for that, for resetting a forgotten password and for notices about your account.",
@@ -85,7 +85,7 @@ exports[`the sign-up page’s text > reads in English as it did before translati
   "text": [
     "ACCOUNT",
     "Create an account",
-    "Reading and listening need no account. An account keeps your highlights, bookmarks and own books, and lets you ask the book on your own API key.",
+    "An account keeps your own books, highlights and bookmarks, and lets you ask the book on your own API key.",
     "Sign-up isn’t working right now. Try again in a few minutes.",
     "Email address",
     "Folio mails you a link to finish signing up. It uses the address only for that, for resetting a forgotten password and for notices about your account.",

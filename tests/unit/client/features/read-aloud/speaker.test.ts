@@ -103,6 +103,19 @@ describe('createSpeaker', () => {
     expect(handlers.onError.mock.calls).toEqual([[{ kind: 'failed' }], [{ kind: 'failed' }]])
   })
 
+  it('says the page was hidden when the browser ends a device voice for it, as Android does when the screen locks', () => {
+    const fake = fakeSynth()
+    let hidden = false
+    const speaker = createSpeaker(fake.synth, makeUtterance, undefined, () => hidden)
+    const handlers = { onEnd: vi.fn(), onError: vi.fn() }
+    speaker.speak('One.', options(), handlers)
+    hidden = true
+    fake.last().onerror?.({ error: 'interrupted' })
+    speaker.speak('Two.', options(), handlers)
+    vi.advanceTimersByTime(watchdogMs('Two.', 1))
+    expect(handlers.onError.mock.calls).toEqual([[{ kind: 'hidden' }], [{ kind: 'hidden' }]])
+  })
+
   it('has nothing to prime or close', () => {
     const fake = fakeSynth()
     const speaker = createSpeaker(fake.synth, makeUtterance)

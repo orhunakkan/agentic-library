@@ -46,12 +46,15 @@ export type LocalProblemCode = 'local_missing' | 'local_failed'
 
 /**
  * Why a speaker couldn't say an utterance. `failed` is a passing error, worth trying the next one.
- * `blocked` is the browser refusing to play until the reader presses, whichever voice was speaking.
+ * `blocked` is the browser refusing to play until the reader presses, whichever voice was speaking. `hidden` is a device
+ * voice cut off because the page isn't showing: Chrome on Android ends it when the screen locks or another app opens, and
+ * starts no other until the page is back.
  */
 export type SpeakProblem =
   | { kind: 'cloud'; code: CloudProblemCode; provider: SpeechProvider; retryAt?: Date }
   | { kind: 'local'; code: LocalProblemCode }
   | { kind: 'blocked' }
+  | { kind: 'hidden' }
   | { kind: 'not-found' }
   | { kind: 'failed' }
 
@@ -109,12 +112,17 @@ export const browserTimers: Timers = {
   clearTimeout: (id) => globalThis.clearTimeout(id as ReturnType<typeof setTimeout>),
 }
 
+const pageHidden = () => typeof document !== 'undefined' && document.hidden
+
 export function createSpeaker(
   synth: SynthLike,
   makeUtterance: (text: string) => UtteranceLike,
   timers: Timers = browserTimers,
+  isHidden: () => boolean = pageHidden,
 ): Speaker {
   let current: { utterance: UtteranceLike; watchdog: unknown } | null = null
+
+  const problemNow = (): SpeakProblem => (isHidden() ? { kind: 'hidden' } : FAILED)
 
   const finish = (utterance: UtteranceLike): boolean => {
     if (current?.utterance !== utterance) return false
@@ -144,13 +152,13 @@ export function createSpeaker(
       if (finish(utterance)) handlers.onEnd()
     }
     utterance.onerror = () => {
-      if (finish(utterance)) handlers.onError(FAILED)
+      if (finish(utterance)) handlers.onError(problemNow())
     }
     const watchdog = timers.setTimeout(
       () => {
         if (!finish(utterance)) return
         synth.cancel()
-        handlers.onError(FAILED)
+        handlers.onError(problemNow())
       },
       watchdogMs(text, options.rate),
     )

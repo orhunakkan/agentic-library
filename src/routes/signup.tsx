@@ -78,7 +78,7 @@ function SignupScreen() {
       titleTestId="sign-up-title"
       lead={
         page.state === 'request'
-          ? t`Reading and listening need no account. An account keeps your highlights, bookmarks and own books, and lets you ask the book on your own API key.`
+          ? t`An account keeps your own books, highlights and bookmarks, and lets you ask the book on your own API key.`
           : undefined
       }
     >
