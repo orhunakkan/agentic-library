@@ -44,7 +44,7 @@ account's details or the service account file. They live in `~/.config/folio-and
 | 2 `assetlinks.json` | done | `feat: name the Android apps a site trusts in assetlinks.json` |
 | 3 Android project | done | `feat: add the Android app` |
 | 4 Repo check | done | `test: keep the Android app in step with the web manifest` |
-| 5 Verified on dev | emulator done, but for what needs an account | Verified with no address bar and no bypass; links, the missing page and `/oauth/` behave. The phone waits for owner action D |
+| 5 Verified on dev | emulator done | Verified with no address bar and no bypass, signed in and out: [test results](#test-results). The phone waits for owner action D |
 | 6 Report endpoint | done | `feat: take reports of AI answers` |
 | 7 Report button in Ask | done | `feat: report an answer in Ask` |
 | 8 Report button elsewhere | done | `feat: report AI summaries, X-Ray, note answers and translations`. X-Ray entries are in `XrayIndex.tsx` |
@@ -52,13 +52,13 @@ account's details or the service account file. They live in `~/.config/folio-and
 | 10 CI job | done | `ci: build the Android app` |
 | 11 Upload key and publish script | done | Key made 21 December 2026; `check` waits for owner action C. `feat: publish the Android app from a script` |
 | 12 Docs | done | `docs: explain the Android app` |
-| 13 Production | emulator done | `c0ec0439` promoted 21 December 2026 with `ANDROID_APPS`; the phone waits for owner action D |
-| 14 Store graphics and text | text, icon and feature graphics done | Screenshots wait for the review account (task 15). `feat: add the Play listing` |
-| 15 Review account | not started | |
-| 16 First internal release | not started | |
-| 17 Play's signing keys | not started | |
-| 18 Play declarations | not started | |
-| 19 Closed test | not started | |
+| 13 Production | emulator done | Promoted 21 December 2026 with `ANDROID_APPS`; the phone waits for owner action D |
+| 14 Store graphics and text | waits for owner action F | Every picture but Ask’s, which needs a real answer; each claim checked against the app in three languages. `feat: add the Play listing’s screenshots` |
+| 15 Review account | waits for owner action F | Made and filled on production; only the article’s summary is missing |
+| 16 First internal release | bundle ready | Signed, version code 1, checked; waits for owner actions B and G |
+| 17 Play’s signing keys | not started | Waits for owner actions C and G |
+| 18 Play declarations | answers ready | Checked on 21 December 2026 against the data inventory, the privacy page and Google’s rules; waits for owner action H |
+| 19 Closed test | not started | Waits for tasks 17 and 18, and owner action A |
 | 20 Public release | not started | |
 
 ## Decisions
@@ -106,18 +106,19 @@ Console.
 | Emulator | `$ANDROID_HOME/emulator/emulator -avd medium_phone`; `adb` is in `$ANDROID_HOME/platform-tools` |
 | Local rights | Passwordless `sudo`; `gh` is signed in as the repository's owner |
 | Server | Reached over SSH; the host alias and what the login may do are in the agent's memory, not here. Services: `agentic-library` (production) and `agentic-library-dev`. Settings are drop-ins in `/etc/systemd/system/<service>.service.d/*.conf` |
-| Production | Ran `ac5e9cca` on 21 December 2026. The 27 commits after it are refactors with no migrations, and go out with task 13 |
+| Production | Updated on 21 December 2026 with the fixes the [test results](#test-results) name |
 | Sign-up | Open on both sites; accounts need an email address and are for people aged 16 or over |
 | Contact | `SITE_CONTACT` is an email address on both sites; mail goes through Resend |
 
 ## Owner actions
 
-Tell the owner about **A, B and C on the first day**, because they take the longest.
+Tell the owner about **A, B and C on the first day**, because they take the longest. The exact steps, with the text to
+paste, are in `~/.config/folio-android/owner-steps.md` on the owner's PC.
 
 | | When | What |
 | --- | --- | --- |
 | A | Now | **Find testers.** Google makes personal accounts created after 13 November 2023 run a closed test: at least 12 people, opted in for 14 days in a row. Find 15 to 20, so a dropout doesn't restart the wait. Each needs an Android phone, a Google account and a free Folio account. Send the agent nothing: the addresses go straight into Play Console. |
-| B | Now | **Create the app** in [Play Console](https://play.google.com/console): Create app, name `Folio: Read and Listen`, package `app.agenticlibrary`, English (United States), App, Free. Accept the declarations and the Play App Signing terms. If Play says the package name is taken, stop and tell the agent. |
+| B | Now | **Create the app** in [Play Console](https://play.google.com/console): Create app, name `Folio: Read and Listen`, package `app.agenticlibrary`, English (United States), App, Free, and the site’s contact address. That also registers the package name for Android’s developer verification. Accept the declarations and the Play App Signing terms. If Play says the package name is taken, stop and tell the agent. |
 | C | Now | **Make the service account.** In [Google Cloud](https://console.cloud.google.com) create a project, enable "Google Play Android Developer API", create a service account with no roles and download a JSON key to `~/.config/folio-android/play-service-account.json`. In Play Console, Users and permissions, invite its address **for this app only**, with: view app information, release to testing tracks, release to production, manage testing tracks, manage store presence. It costs nothing, and needs no billing account. |
 | D | Task 5 | **Connect the phone**: Settings, Developer options, Wireless debugging on, then in Android Studio's Device Manager, Pair Devices Using Wi-Fi. |
 | E | Task 11 | **Back up** `~/.config/folio-android/` in a password manager. |
@@ -463,7 +464,9 @@ Everything goes in `android/play/<en-US|es-ES|de-DE>/`: `title.txt`, `short.txt`
 
   Show, in this order: a page of a book, the library, Ask with an answer that links to its pages, highlights, the
   audiobook player, the dark theme. Use the review account and public-domain books only. No real name, address or
-  modern cover may show.
+  modern cover may show. From 800 px wide the top bar shows the review account's username, which must stay private:
+  replace it on the page with "reader" before taking the picture. Play takes no alpha channel, so save 24-bit PNGs.
+  Android's demo mode (`com.android.systemui.demo`) gives a clean status bar.
 - [ ] `tests/repo/android.test.ts` also checks each language's text lengths (title 30, short 80, full 4,000, notes 500)
       and the size of each picture.
 
@@ -485,11 +488,11 @@ Everything goes in `android/play/<en-US|es-ES|de-DE>/`: `title.txt`, `short.txt`
 > • Right-to-left and vertical books
 >
 > LISTEN
-> • Have any book read aloud, or import your audiobooks
+> • Have your books read aloud, or import your audiobooks
 > • Pick up where you left off, on any device
 >
 > REMEMBER WHAT YOU READ
-> • Highlights, notes, bookmarks and handwritten pages
+> • Highlights, bookmarks, and notes typed or written by hand
 > • Flashcards and a short daily review
 > • Export to Markdown, CSV and more
 >
@@ -497,7 +500,7 @@ Everything goes in `android/play/<en-US|es-ES|de-DE>/`: `title.txt`, `short.txt`
 > • Ask about what you have read, with links to the pages an answer comes from
 > • Quizzes, recaps and a guide to a book's people and places
 > • These use your own key from Anthropic or OpenAI, or a model you run yourself, and that provider may charge you.
->   Everything else works without one
+>   Reading, listening, highlights and flashcards work without one
 >
 > PRIVATE BY DESIGN
 > • Your books are for you alone
@@ -564,11 +567,12 @@ The owner fills these in under App content (action H). Before handing them over,
 | --- | --- |
 | Privacy policy | `https://agenticlibrary.app/privacy` |
 | Ads | No |
-| App access | Restricted. Username and password from `review-account.txt`. Instructions: "Sign in with this username and password. No code is needed. The AI features need the reader's own key from Anthropic, OpenAI or their own server, so they show how to add one. Open Articles to see AI-written text with its Report button. Delete the account from Account, Delete account." |
+| App access | Restricted. Username and password from `review-account.txt`. Instructions: "Sign in with this username and password. No code is needed. The account already has books, an audiobook, an article, highlights, a note, a bookmark and a shelf. The AI features use the reader's own key from Anthropic or OpenAI, or their own server, so without one they show how to add it. To see AI-written text with its Report button, open Articles: "Self-Reliance" has a summary. To delete an account: Account, Delete account." |
 | Content rating | Category: all other app types. No violence, sexual content, drugs, gambling or bad language of its own. Readers can't contact each other or share content in the app. It doesn't share location or sell anything. Say yes if asked whether it has generative AI |
-| Target audience | 16–17, and 18 and over. Not meant for children |
-| News, government, financial, health | None |
-| Advertising ID | Not used |
+| Target audience | Ages 16-17, and Ages 18 and over. Not meant for children. Google notes that 16-17 counts as children in some countries |
+| News, government, health | None |
+| Financial features | "My app doesn't provide any financial features" |
+| Advertising ID | Not used; the app asks for no Android permission at all |
 | AI-generated content | Yes: text only, about the reader's own books. Report is under every answer |
 | Category and contact | Books & Reference; email: the site's contact; website: `https://agenticlibrary.app` |
 | Countries | Every country Play offers |
@@ -579,16 +583,27 @@ The owner fills these in under App content (action H). Before handing them over,
 | Data type | Collected | Required | Purpose |
 | --- | --- | --- | --- |
 | Email address | Yes | Yes | Account management |
-| User IDs (username) | Yes | Yes | App functionality, account management |
-| Other user-generated content (notes, highlights, questions kept) | Yes | No | App functionality |
+| User IDs (username) | Yes | Yes | App functionality; Account management |
+| Other user-generated content (highlights, notes, journal, questions kept) | Yes | No | App functionality |
 | Files and docs (imported books) | Yes | No | App functionality |
-| Music and other audio files (audiobooks) | Yes | No | App functionality |
-| App interactions (reading time and places, activity log) | Yes | Yes | App functionality, security |
-| Diagnostics (request and error logs) | Yes | Yes | App functionality, security |
-| Location, contacts, photos, messages, health, financial, device IDs | No | | |
+| Other audio files (audiobooks) | Yes | No | App functionality |
+| Photos (a cover picture the reader chooses) | Yes | No | App functionality |
+| App interactions (reading time and places, activity log) | Yes | Yes | App functionality; Fraud prevention, security, and compliance |
+| Diagnostics (request and error logs) | Yes | Yes | App functionality; Fraud prevention, security, and compliance |
+| Everything else | No | | |
 
-**Shared: none.** Text goes to an AI or voice provider only when the reader asks, on their own key, which the form
-treats as a user-initiated transfer. Cloudflare and Resend work for the site as service providers. If the form's own
+None of it is processed only in memory, so "ephemeral" is No throughout. Why the near misses are No, on 21 December 2026:
+
+- **Approximate location:** Google asks for it when an IP address is used to work out a place. Folio keeps addresses for
+  security and never does that.
+- **Device or other IDs:** a session, a reading place and the reader's settings keep the browser's name, such as "Chrome
+  on Android", and no identifier.
+- **Voice recordings:** the browser turns speech into text, and Folio gets the text.
+- **Emails:** receiving mail is off on agenticlibrary.app. Turning on `MAIL_IN_DOMAIN` there makes this a Yes.
+- **Search and browsing history:** searches aren't kept, and the request log leaves out the query.
+
+**Shared: none.** Text goes to an AI or voice provider, Readwise or a webhook only when the reader sets it up and asks,
+which the form treats as a user-initiated transfer. Open Library is asked for a book's ISBN with nothing about the reader. Cloudflare and Resend work for the site as service providers. If the form's own
 wording disagrees on the day, follow the form.
 
 - [ ] `pnpm android:publish listing`, then the owner looks at the store page and submits.
@@ -663,7 +678,8 @@ Run on the emulator and a real phone, signed in with a test account.
    hidden by the status bar, the camera cut-out or the navigation buttons.
 4. Share an EPUB, then a PDF, from Files to Folio: the importer opens with it. Share a link from Chrome: it's offered as
    an article.
-5. Play an audiobook and read aloud with the screen locked; the lock screen's controls work.
+5. Play an audiobook and read aloud with the screen locked; the lock screen's controls work. Read aloud needs the Folio
+   voice for this: Chrome on Android stops the phone's own voices as soon as the page is hidden.
 6. Ask by voice: the microphone prompt appears once and works.
 7. Download a book, turn on flight mode, close the app, open it and read. Turn it off: highlights sync.
 8. Open a Folio link from an email: the app opens there. An `/oauth/authorize` link opens in the browser.
@@ -676,6 +692,32 @@ Run on the emulator and a real phone, signed in with a test account.
 15. Long-press the icon, Site Settings: Chrome's settings for Folio open.
 16. With Chrome disabled and another browser as the default, the app still opens Folio, with an address bar at worst.
 17. `adb logcat -d | grep 'FATAL EXCEPTION'` shows nothing from Folio.
+
+## Test results
+
+On the emulator (Android 16, Chrome 133), signed in on dev as a member made for it, on 21 December 2026. What failed was
+fixed the same day with a test.
+
+| Item | Result |
+| --- | --- |
+| 1 Cold start | Passed: splash screen, library, no address bar |
+| 2 Signing in | Password: passed, and still signed in after the app and Chrome were stopped. Passkey: needs a phone |
+| 3 Importing and reading | Passed from the file picker and Project Gutenberg, with page turns, a highlight by touch, rotation, a camera cut-out and three-button navigation |
+| 4 Sharing | EPUB and link passed. **PDF failed:** pdf.js called methods that only Chrome 140 has, and Android 8 and 9 stop at 138. Fixed |
+| 5 Locked screen | Audiobook passed, with pause, play, next and previous. Read aloud passed with the Folio voice. **The phone's own voice stopped, and Folio blamed the voice** and lost the place. It now keeps the place and says why |
+| 6 Asking by voice | Needs a phone and an AI key |
+| 7 Offline | Passed: a cold start offline lists the download, it opens, and a highlight made there syncs. **The page lost the dark theme and the reader's settings.** Fixed |
+| 8 to 13 Links, missing page, outside link, Back, install offer, export | Passed |
+| 14 TalkBack and font size | TalkBack focuses, names and opens things; a person should still listen to it. Usable at the largest font size, which Chrome doesn't apply to pages: the reader has its own |
+| 15 Site Settings | Passed |
+| 16 Another browser | Passed with Firefox as the default and Chrome disabled: an address bar, and no crash |
+| 17 Crashes | None |
+
+Found on the way and fixed: **a pen couldn't write in Notes on Android**, as Chrome scrolled under it; an audiobook's page
+was wider than a phone when an ebook to pair it with had a long title; the player's Next button was cut off on tablets; and
+the sign-in and sign-up pages said that reading needs no account.
+
+Reports of AI answers: dev accepted one marked as a test and handed it to Resend. The owner checks that it arrived.
 
 ## Risks
 
