@@ -8,18 +8,18 @@ LIES, WIE DU MAGST
 • Bücher von rechts nach links und in vertikaler Schrift
 
 HÖR ZU
-• Lass dir jedes Buch vorlesen oder importiere deine Hörbücher
+• Lass dir deine Bücher vorlesen oder importiere deine Hörbücher
 • Mach auf jedem Gerät dort weiter, wo du aufgehört hast
 
 BEHALTE, WAS DU LIEST
-• Markierungen, Notizen, Lesezeichen und handgeschriebene Seiten
+• Markierungen, Lesezeichen und Notizen, getippt oder von Hand geschrieben
 • Karteikarten und ein kurzer täglicher Rückblick
 • Export als Markdown, CSV und mehr
 
 FRAG DAS BUCH
 • Stell Fragen zu dem, was du gelesen hast, mit Links zu den Seiten, von denen eine Antwort stammt
 • Quizfragen, Rückblicke und ein Verzeichnis der Personen und Orte eines Buchs
-• Dafür brauchst du einen eigenen Schlüssel von Anthropic oder OpenAI oder ein Modell, das du selbst betreibst, und der Anbieter kann dir das berechnen. Alles andere funktioniert ohne
+• Dafür brauchst du einen eigenen Schlüssel von Anthropic oder OpenAI oder ein Modell, das du selbst betreibst, und der Anbieter kann dir das berechnen. Lesen, Hören, Markierungen und Karteikarten funktionieren ohne
 
 PRIVAT VON GRUND AUF
 • Deine Bücher sind nur für dich da

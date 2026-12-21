@@ -8,18 +8,18 @@ READ YOUR WAY
 • Right-to-left and vertical books
 
 LISTEN
-• Have any book read aloud, or import your audiobooks
+• Have your books read aloud, or import your audiobooks
 • Pick up where you left off, on any device
 
 REMEMBER WHAT YOU READ
-• Highlights, notes, bookmarks and handwritten pages
+• Highlights, bookmarks, and notes typed or written by hand
 • Flashcards and a short daily review
 • Export to Markdown, CSV and more
 
 ASK THE BOOK
 • Ask about what you have read, with links to the pages an answer comes from
 • Quizzes, recaps and a guide to a book's people and places
-• These use your own key from Anthropic or OpenAI, or a model you run yourself, and that provider may charge you. Everything else works without one
+• These use your own key from Anthropic or OpenAI, or a model you run yourself, and that provider may charge you. Reading, listening, highlights and flashcards work without one
 
 PRIVATE BY DESIGN
 • Your books are for you alone
