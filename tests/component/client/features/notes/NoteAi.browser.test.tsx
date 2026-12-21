@@ -7,6 +7,7 @@ import type { AiProvider } from '~/shared/lib/ai-models'
 import type { PageText } from '~/shared/notes/ai-contract'
 import type { EditorNote, NoteLinkView } from '~/shared/notes/contract'
 import type { NotePage } from '~/shared/notes/format'
+import { reportSentBy, takingReports } from '../../../../support/client/ai-reports'
 import { json } from '../../../../support/client/answers'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { type TestLocale, testI18n, untranslatedWords, visibleText } from '../../../../support/client/i18n'
@@ -312,6 +313,67 @@ describe('Read with AI', () => {
     await userEvent.click(page.getByTestId('note-ai-read'))
     await expect.element(page.getByTestId('note-ai-done')).toBeVisible()
     expect(server.sent).toEqual([])
+  })
+})
+
+describe('a report of what AI wrote about a note', () => {
+  const open = async (link: NoteLinkView | null = null) => {
+    await mountAt(
+      `/account/notes/${NOTE_ID}`,
+      takingReports(
+        <NoteEditor
+          note={noteOf([INKED], [textOf(pageId(1))], link)}
+          pageColor="light"
+          aiProvider="anthropic"
+          onCreated={vi.fn()}
+          onReload={vi.fn()}
+        />,
+      ),
+      { viewer: { username: 'ada' } },
+    )
+    await openDialog()
+  }
+
+  it('sends the summary, from a dialog above the note’s own', async () => {
+    serve(() => json(200, { action: 'summary', summary: 'A summary.', model: 'm' }))
+    await open()
+    await page.getByTestId('note-ai-summary').click()
+    expect(await reportSentBy(page.getByTestId('ai-report'))).toEqual({
+      surface: 'note',
+      reason: 'other',
+      answer: 'A summary.',
+    })
+    /** The note's dialog is still open beneath, with the focus back on the button in it. */
+    await expect.element(page.getByTestId('note-ai-summary-text')).toBeVisible()
+    await expect.element(page.getByTestId('ai-report')).toHaveFocus()
+  })
+
+  it('sends the flashcards', async () => {
+    const cards = [
+      { front: 'Who?', back: 'Ada.' },
+      { front: 'Why?', back: 'To count.' },
+    ]
+    const position = { chapter: 'chapter-1', page: 1 }
+    serve(() => json(200, { action: 'cards', cards, book: LINK.book, position, model: 'm' }))
+    await open(LINK)
+    await page.getByTestId('note-ai-cards').click()
+    expect(await reportSentBy(page.getByTestId('ai-report'))).toEqual({
+      surface: 'note',
+      reason: 'other',
+      answer: 'Who?\nAda.\n\nWhy?\nTo count.',
+    })
+  })
+
+  it('sends an answer without the question', async () => {
+    serve(() => json(200, { action: 'ask', answer: 'On page 1.', pages: [1], model: 'm' }))
+    await open()
+    await page.getByTestId('note-ai-question').fill('Where is it?')
+    await page.getByTestId('note-ai-ask').click()
+    expect(await reportSentBy(page.getByTestId('ai-report'))).toEqual({
+      surface: 'note',
+      reason: 'other',
+      answer: 'On page 1.',
+    })
   })
 })
 

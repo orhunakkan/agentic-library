@@ -6,6 +6,7 @@ import { Sparkles } from 'lucide-react'
 import { type ReactNode, useId, useRef, useState } from 'react'
 import { Button, Notice } from '~/client/features/account/ui'
 import { DialogTitle, Modal } from '~/client/features/admin/ConfirmDialog'
+import { ReportAnswer } from '~/client/features/ai-reports/ReportAnswer'
 import { problemMessage } from '~/client/features/ask/ask-problems'
 import { SaveCardButton, useCardSaves } from '~/client/features/ask/SaveCardButton'
 import { intlLocale } from '~/shared/i18n/intl-locale'
@@ -141,6 +142,13 @@ function NoteCards({ value }: { value: NoteCardsValue }) {
           </li>
         ))}
       </ul>
+      <div className="mt-1 -ml-2">
+        <ReportAnswer
+          surface="note"
+          text={value.cards.map(({ front, back }) => `${front}\n${back}`).join('\n\n')}
+          site
+        />
+      </div>
     </section>
   )
 }
@@ -448,8 +456,9 @@ export function NoteAi({
             >
               {session.summary}
             </p>
-            <div className="mt-2">
+            <div className="mt-2 flex flex-wrap items-center gap-2">
               <CopyButton text={session.summary} testId="note-ai-copy" statusTestId="note-ai-copied" />
+              <ReportAnswer key={session.summary} surface="note" text={session.summary} site />
             </div>
           </section>
         )}

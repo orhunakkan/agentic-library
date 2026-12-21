@@ -23,6 +23,7 @@ import type {
   WordErrorCode,
 } from '~/shared/lookup/contract'
 import type { WordView } from '~/shared/vocabulary/contract'
+import { reportSentBy, takingReports } from '../../../../support/client/ai-reports'
 import { type ErrorAnswer, json } from '../../../../support/client/answers'
 import { CLAUDE_SETUP } from '../../../../support/client/ask-voice'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
@@ -222,23 +223,29 @@ async function openCard({
   desktop = true,
   explainDisabled = false,
   locale = 'en',
+  reports = false,
 }: {
   target?: Omit<LookupTarget, 'rect'>
   signedIn?: boolean
   desktop?: boolean
   explainDisabled?: boolean
   locale?: TestLocale
+  /** Whether the site takes reports of AI answers. */
+  reports?: boolean
 } = {}) {
   const onExplain = vi.fn<(term: string, quote: string) => void>()
   await mountAt(
     HREF,
-    <Harness
-      target={target}
-      signedIn={signedIn}
-      desktop={desktop}
-      explainDisabled={explainDisabled}
-      onExplain={onExplain}
-    />,
+    takingReports(
+      <Harness
+        target={target}
+        signedIn={signedIn}
+        desktop={desktop}
+        explainDisabled={explainDisabled}
+        onExplain={onExplain}
+      />,
+      reports,
+    ),
     { viewer: signedIn ? { username: 'reader' } : null, locale },
   )
   await page.getByRole('button', { name: 'Look up' }).click()
@@ -361,6 +368,27 @@ describe('LookupCard', () => {
     const toast = page.getByTestId('toast')
     await expect.element(toast).toHaveRole('status')
     await expect.element(toast).toHaveTextContent('Copied')
+  })
+
+  it.each([
+    ['card', true],
+    ['sheet on a phone', false],
+  ])('reports a translation by the reader’s model, from above the %s', async (_name, desktop) => {
+    localStorage.setItem(LOOKUP_PREFS_KEY, JSON.stringify({ to: 'fr' }))
+    await openCard({ reports: true, desktop })
+    await expect.element(panel.getByText('A happy accident.')).toBeVisible()
+    /** The dictionary's words aren't AI's. */
+    expect(page.getByTestId('ai-report').query()).toBeNull()
+    /** By keyboard, as the sheet's overlay covers it without the app's CSS. */
+    tab('Translate').element().focus()
+    await userEvent.keyboard('{Enter}')
+    expect(await reportSentBy(panel.getByTestId('ai-report'))).toEqual({
+      surface: 'lookup',
+      reason: 'other',
+      answer: 'sérendipité',
+    })
+    /** The card is still open beneath. */
+    await expect.element(panel.getByText('sérendipité')).toBeVisible()
   })
 
   it('translates at once into the reader’s own language when it differs from the book’s', async () => {
@@ -680,9 +708,11 @@ describe('LookupCard', () => {
       localStorage.setItem(LOOKUP_PREFS_KEY, JSON.stringify({ to: 'fr' }))
       setupMock.getAskSetup.mockResolvedValue(NO_KEY)
       deviceTranslator('available')
-      await openCard()
+      await openCard({ reports: true })
       await tab('Translate').click()
       await expect.element(panel.getByText('[fr] serendipity')).toBeVisible()
+      /** The device's own translator is the browser's, which the site's owner can do nothing about. */
+      expect(page.getByTestId('ai-report').query()).toBeNull()
       expect(sentTo(TRANSLATE_URL)).toEqual([])
     })
 

@@ -2,12 +2,13 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { ChevronDown } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import { AppLink } from '~/client/components/AppLink'
+import { ReportAnswer } from '~/client/features/ai-reports/ReportAnswer'
 import { TAB_MESSAGE } from '~/client/features/reader/TabNotice'
 import { cn } from '~/client/lib/cn'
 import type { PagePosition } from '~/shared/content/position'
 import type { XrayEntry, XrayMention } from '~/shared/xray/contract'
 import { xrayMentions } from './xray-client'
-import { groupEntries, latestNote } from './xray-view'
+import { entryText, groupEntries, latestNote } from './xray-view'
 
 type Mentions = { state: 'loading' } | { state: 'ready'; mentions: XrayMention[] } | { state: 'failed' }
 
@@ -137,6 +138,9 @@ function Entry({
               </li>
             ))}
           </ol>
+          <div className="-ml-2">
+            <ReportAnswer surface="xray" text={entryText(entry)} about={name} />
+          </div>
           <section aria-label={t`Mentions of ${name}`} className="space-y-1.5">
             <h4 className="text-[11.5px] font-semibold tracking-wide text-r-muted uppercase">{t`Mentions`}</h4>
             {found && <MentionList mentions={found} onNavigate={onNavigate} />}

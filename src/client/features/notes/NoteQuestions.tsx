@@ -1,6 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useId, useRef } from 'react'
 import { Button } from '~/client/features/account/ui'
+import { ReportAnswer } from '~/client/features/ai-reports/ReportAnswer'
 import { focusIsFree } from '~/client/features/highlights/NoteEditor'
 import { NOTE_QUESTION_MAX } from '~/shared/notes/limits'
 import { CopyButton } from './CopyButton'
@@ -133,6 +134,7 @@ export function Answers({
                 )
               })}
               <CopyButton text={answer} testId="note-ai-turn-copy" statusTestId="note-ai-turn-copied" />
+              <ReportAnswer surface="note" text={answer} site />
             </div>
           </article>
         ))}

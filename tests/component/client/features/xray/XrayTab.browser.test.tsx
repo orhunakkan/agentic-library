@@ -6,6 +6,7 @@ import { positionOf } from '~/shared/content/reader-view'
 import { isObject } from '~/shared/lib/json-shape'
 import type { XrayEntry, XrayMentionsAnswer, XrayRefusal, XrayState } from '~/shared/xray/contract'
 import { chapterFixture } from '../../../../fixtures/books'
+import { reportSentBy, takingReports } from '../../../../support/client/ai-reports'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { readerViewAt } from '../../../../support/client/reader-view'
@@ -197,6 +198,18 @@ describe('XrayTab', () => {
     )
     await links.first().click()
     expect(onNavigate).toHaveBeenCalled()
+  })
+
+  it('reports an open entry with all its notes', async () => {
+    fetchSpy.mockResolvedValueOnce(json(200, BUILT)).mockResolvedValueOnce(json(200, { mentions: [] }))
+    await mountAt(VIEW.canonicalPath, takingReports(<XrayTab view={VIEW} signedIn />))
+    await page.getByTestId('xray-entry-toggle').first().click()
+    await expect.element(page.getByRole('button', { name: 'Report Mr. Darcy' })).toBeVisible()
+    expect(await reportSentBy(page.getByTestId('ai-report'))).toEqual({
+      surface: 'xray',
+      reason: 'other',
+      answer: 'Mr. Darcy (Darcy)\n\nThought proud at the assembly.\n\nWatches Elizabeth at Netherfield.',
+    })
   })
 
   it('offers to add the chapters finished since the last build', async () => {

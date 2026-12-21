@@ -6,6 +6,7 @@ import { Link } from '@tanstack/react-router'
 import { Copy, Lightbulb, X } from 'lucide-react'
 import { type ElementType, useEffect, useId, useRef, useState } from 'react'
 import { useToast } from '~/client/components/Toast'
+import { ReportAnswer } from '~/client/features/ai-reports/ReportAnswer'
 import { BottomSheet } from '~/client/features/reader/Sheets'
 import { cn } from '~/client/lib/cn'
 import type { Tone } from '~/shared/content/schema'
@@ -403,11 +404,14 @@ function Translation({
   credit,
   lang,
   lookup,
+  byModel = false,
 }: {
   text: string
   credit: string
   lang: TranslateLanguage
   lookup: LookupState
+  /** Whether the reader's AI model wrote it, so it can be reported, and not the device's own translator. */
+  byModel?: boolean
 }) {
   const { t } = useLingui()
   const pairs = pairsShown(lookup)
@@ -448,10 +452,13 @@ function Translation({
         <span className="text-r-muted" data-testid="lookup-translated-by">
           {credit}
         </span>
-        <button type="button" data-testid="lookup-copy" className={secondary} onClick={copy}>
-          <Copy className="size-4" aria-hidden />
-          {t`Copy`}
-        </button>
+        <span className="flex items-center gap-2">
+          {byModel && <ReportAnswer key={text} surface="lookup" text={text} />}
+          <button type="button" data-testid="lookup-copy" className={secondary} onClick={copy}>
+            <Copy className="size-4" aria-hidden />
+            {t`Copy`}
+          </button>
+        </span>
       </div>
     </div>
   )
@@ -553,7 +560,7 @@ function TranslateBody({ lookup, currentHref }: { lookup: LookupState; currentHr
     )
   const { model } = translation.value
   const credit = t(translatedByText(isAiModel(model) ? aiModelName(model) : model, provider))
-  return <Translation text={translation.value.translation} credit={credit} lang={to} lookup={lookup} />
+  return <Translation text={translation.value.translation} credit={credit} lang={to} lookup={lookup} byModel />
 }
 
 /** Where the reader has a key and the browser can translate the pair: which of the two translates. */

@@ -1,6 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useRouter } from '@tanstack/react-router'
 import { AppLink } from '~/client/components/AppLink'
+import { ReportAnswer } from '~/client/features/ai-reports/ReportAnswer'
 import { AddToQueue } from '~/client/features/listen-queue/AddToQueue'
 import { cn } from '~/client/lib/cn'
 import type { ArticlesView, ArticleView, FiledShelf } from '~/shared/articles/contract'
@@ -199,6 +200,9 @@ function ArticleSummary({ article, view, summarising }: CardProps) {
           >
             {summary}
           </p>
+          <div className="mt-1 -ml-2">
+            <ReportAnswer surface="summary" text={summary} about={article.title} site />
+          </div>
         </details>
       )}
       {summary === null && summaryState !== null && (

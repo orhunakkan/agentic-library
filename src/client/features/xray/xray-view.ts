@@ -93,3 +93,9 @@ export function xrayProblemText(
       return TEXT[problem]
   }
 }
+
+/** An entry as a report of it sends it: its name, its other names, and each chapter's note. */
+export function entryText({ name, aliases, notes }: XrayEntry): string {
+  const heading = aliases.length > 0 ? `${name} (${aliases.join(', ')})` : name
+  return [heading, ...notes.map(({ note }) => note)].join('\n\n')
+}

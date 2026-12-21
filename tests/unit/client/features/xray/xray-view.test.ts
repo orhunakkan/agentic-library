@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chaptersLabel, groupEntries, latestNote, xrayProblemText } from '~/client/features/xray/xray-view'
+import { chaptersLabel, entryText, groupEntries, latestNote, xrayProblemText } from '~/client/features/xray/xray-view'
 import type { XrayEntry } from '~/shared/xray/contract'
 import { testI18n, untranslatedWords } from '../../../../support/client/i18n'
 
@@ -20,6 +20,15 @@ const ENTRIES = [
   entry('Netherfield', 'place'),
   entry('entail', 'term'),
 ]
+
+describe('entryText', () => {
+  it('has the name with its other names, then each chapter’s note', () => {
+    expect(entryText(entry('Mr. Darcy', 'person', ['Darcy', 'Fitzwilliam'], ['Proud.', 'Watches.']))).toBe(
+      'Mr. Darcy (Darcy, Fitzwilliam)\n\nProud.\n\nWatches.',
+    )
+    expect(entryText(entry('entail', 'term'))).toBe('entail\n\nA note.')
+  })
+})
 
 describe('groupEntries', () => {
   it('groups people, places and terms, in that order, leaving out an empty group', () => {

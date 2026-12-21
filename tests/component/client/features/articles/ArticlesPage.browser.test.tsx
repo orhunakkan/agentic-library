@@ -9,6 +9,7 @@ import { privateBookSlug } from '~/shared/content/book-slug'
 import { DEFAULT_LIMITS } from '~/shared/limits/limits'
 import type { QueueState } from '~/shared/listen-queue/contract'
 import type { MailItemView } from '~/shared/mail-in/contract'
+import { reportSentBy, takingReports } from '../../../../support/client/ai-reports'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { mountAt, mountRoutes } from '../../../../support/client/router'
 
@@ -502,6 +503,23 @@ describe('ArticlesPage: an article’s summary', () => {
     await vi.waitFor(() => expect(text?.checkVisibility({ contentVisibilityAuto: true })).toBe(true))
     expect(page.getByTestId('article-summarise').query()).toBeNull()
     await expectNoAxeViolations()
+  })
+
+  it('can be reported, from a button named with the article', async () => {
+    await mountAt(
+      '/account/articles',
+      takingReports(<ArticlesPage state={ready([{ ...OLD, summary: 'A short summary.' }, NEW])} />),
+      { viewer: { username: 'ada' } },
+    )
+    await page.getByTestId('article-summary').getByText(`Summary ${OLD.title}`).click()
+    const report = page.getByRole('button', { name: `Report ${OLD.title}` })
+    await expect.element(report).toBeVisible()
+    await expectNoAxeViolations()
+    expect(await reportSentBy(page.getByTestId('ai-report'))).toEqual({
+      surface: 'summary',
+      reason: 'other',
+      answer: 'A short summary.',
+    })
   })
 
   it('says when one is being written, without a button to ask again', async () => {
