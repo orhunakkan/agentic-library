@@ -53,7 +53,7 @@ account's details or the service account file. They live in `~/.config/folio-and
 | 11 Upload key and publish script | done | Key made 21 December 2026, and `check` signs in. `feat: publish the Android app from a script` |
 | 12 Docs | done | `docs: explain the Android app` |
 | 13 Production | emulator done | Promoted 21 December 2026 with `ANDROID_APPS`; the phone waits for owner action D |
-| 14 Store graphics and text | waits for owner action F | `listing` sends everything, but Play refuses its commit (403): see [task 18](#task-18-plays-declarations). Every picture but Ask’s, which needs a real answer; each claim checked against the app in three languages. `feat: add the Play listing’s screenshots` |
+| 14 Store graphics and text | waits for owner action F | Sent to Play on 21 December 2026. Every picture but Ask’s, which needs a real answer; each claim checked against the app in three languages. `feat: add the Play listing’s screenshots` |
 | 15 Review account | waits for owner action F | Made and filled on production; only the article’s summary is missing |
 | 16 First internal release | done | Version code 1 released to Internal testing on 21 December 2026 |
 | 17 Play’s signing keys | emulator done | Play signs with three keys, and all are in production’s `ANDROID_APPS`. Google’s own signed copy opens with no address bar; the phone waits for owner action D |
@@ -610,10 +610,9 @@ None of it is processed only in memory, so "ephemeral" is No throughout. Why the
 which the form treats as a user-initiated transfer. Open Library is asked for a book's ISBN with nothing about the reader. Cloudflare and Resend work for the site as service providers. If the form's own
 wording disagrees on the day, follow the form.
 
-- [ ] `pnpm android:publish listing`, then the owner looks at the store page and submits. On 21 December 2026 Play took
-      every text and picture and refused only the commit: "The caller does not have permission". The likely causes are
-      the app permission "Edit and delete draft apps", as the app has never been published, or new permissions that
-      take up to a day.
+- [ ] `pnpm android:publish listing`, then the owner looks at the store page and submits. Until the app is
+      published, the service account also needs the app permission "Edit and delete draft apps": without it Play takes
+      every text and picture and refuses only the commit, with "The caller does not have permission".
 
 **Depends on:** 9, 14, 15, 17.
 
