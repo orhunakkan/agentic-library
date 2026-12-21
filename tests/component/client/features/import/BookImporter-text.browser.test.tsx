@@ -146,6 +146,12 @@ async function review(file: File, props: Partial<ComponentProps<typeof BookImpor
   await userEvent.fill(page.getByTestId('import-author'), 'Àðà Ŀóvéłàćé')
 }
 
+/** Opens the review of a book with a cover of its own, and waits for it: the cover is read after the title shows. */
+async function reviewFieldNotes() {
+  await review(await fieldNotes())
+  await expect.element(page.getByTestId('cover-use-generated')).toBeVisible()
+}
+
 /** Answers that the reader already has every book, found in the way given. */
 function alreadyHas(by: 'file' | 'isbn' | 'title') {
   const duplicate = { id: 'had-1', title: 'Ţĥé Ółð Ŝàḿṕłé', author: 'Àðà Ŀóvéłàćé', by }
@@ -283,7 +289,7 @@ const STATES: [string, () => Promise<string>][] = [
   [
     'reviewing a book',
     async () => {
-      await review(await fieldNotes())
+      await reviewFieldNotes()
       return 'import-chapter'
     },
   ],
@@ -306,7 +312,7 @@ const STATES: [string, () => Promise<string>][] = [
   [
     'previewing a chapter',
     async () => {
-      await review(await fieldNotes())
+      await reviewFieldNotes()
       await page.getByTestId('import-chapter-preview').first().click()
       return 'import-preview-label'
     },
