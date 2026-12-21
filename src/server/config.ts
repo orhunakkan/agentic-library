@@ -89,6 +89,16 @@ export interface Config {
    * 127.0.0.1 and ::1 unless set. A request from anywhere else is known by its socket's address.
    */
   trustedProxies: readonly string[]
+  /**
+   * The Android apps that may open this site's pages as their own, ANDROID_APPS, each with the SHA-256 fingerprints of
+   * the keys that sign it. Empty, the default, vouches for none.
+   */
+  androidApps: AndroidApp[]
+}
+
+export interface AndroidApp {
+  packageName: string
+  fingerprints: string[]
 }
 
 export interface OidcConfig {
@@ -473,6 +483,7 @@ export function parseConfig(env: Env, readFile: ReadFile = readOptionalFile): Co
     errorReportingDsn: parseDsn(env.ERROR_REPORTING_DSN),
     metrics: parseMetrics(env),
     trustedProxies: parseTrustedProxies(env.TRUSTED_PROXIES),
+    androidApps: parseAndroidApps(env.ANDROID_APPS),
   }
 }
 
@@ -615,6 +626,25 @@ function parseTrustedProxies(value: string | undefined): readonly string[] {
   if (wrong !== undefined)
     throw new ConfigError(`TRUSTED_PROXIES must list IP addresses or ranges such as 172.16.0.0/12, got "${wrong}"`)
   return entries
+}
+
+const ANDROID_PACKAGE = /^[A-Za-z]\w*(\.[A-Za-z]\w*)+$/
+const SHA256_FINGERPRINT = /^[0-9A-F]{2}(:[0-9A-F]{2}){31}$/
+
+/** Comma-separated `<package>=<fingerprint>` entries. A package may come again, as Play signs an app with several keys. */
+function parseAndroidApps(value: string | undefined): AndroidApp[] {
+  const apps = new Map<string, Set<string>>()
+  for (const entry of (value ?? '').split(',').map((text) => text.trim())) {
+    if (!entry) continue
+    const [, packageName = '', hex = ''] = /^([^=]*)=(.*)$/.exec(entry) ?? []
+    const fingerprint = hex.toUpperCase()
+    if (!ANDROID_PACKAGE.test(packageName) || !SHA256_FINGERPRINT.test(fingerprint))
+      throw new ConfigError(
+        `ANDROID_APPS must list <package>=<SHA-256 fingerprint> entries, such as app.example=AB:CD:…, got "${entry}"`,
+      )
+    apps.set(packageName, (apps.get(packageName) ?? new Set()).add(fingerprint))
+  }
+  return [...apps].map(([packageName, fingerprints]) => ({ packageName, fingerprints: [...fingerprints] }))
 }
 
 function checkedLogFormat(env: Env): LogFormat {

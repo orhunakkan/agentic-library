@@ -40,8 +40,8 @@ account's details or the service account file. They live in `~/.config/folio-and
 
 | Task | State | Commit or note |
 | --- | --- | --- |
-| 1 Check the machine | not started | |
-| 2 `assetlinks.json` | not started | |
+| 1 Check the machine | done | Emulator, SSH, `gh` and Postgres work; `pnpm check` passed at `a6b7aafb` |
+| 2 `assetlinks.json` | done | `feat: name the Android apps a site trusts in assetlinks.json` |
 | 3 Android project | not started | |
 | 4 Repo check | not started | |
 | 5 Verified on dev | not started | |

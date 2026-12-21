@@ -12,6 +12,7 @@ const PUBLIC_PATHS: ReadonlySet<string> = new Set([
   '/.well-known/oauth-protected-resource',
   '/.well-known/oauth-protected-resource/api/mcp',
   '/.well-known/oauth-authorization-server',
+  '/.well-known/assetlinks.json',
 ])
 
 export function privateHeaders(pathname: string, cookie: string | null): Record<string, string> | null {

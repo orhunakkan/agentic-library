@@ -88,6 +88,11 @@ describe('privateHeaders', () => {
     ])
       for (const cookie of [null, 'session=abc']) expect(privateHeaders(path, cookie), path).toBeNull()
   })
+
+  it('leaves the list of trusted Android apps cacheable, for anyone', () => {
+    for (const cookie of [null, 'session=abc'])
+      expect(privateHeaders('/.well-known/assetlinks.json', cookie)).toBeNull()
+  })
 })
 
 describe('varyByLanguage', () => {

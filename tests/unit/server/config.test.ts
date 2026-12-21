@@ -951,3 +951,46 @@ describe('TRUSTED_PROXIES', () => {
     )
   })
 })
+
+describe('ANDROID_APPS', () => {
+  const PACKAGE = 'app.agenticlibrary'
+  const FIRST = Array(32).fill('AB').join(':')
+  const SECOND = Array(32).fill('0F').join(':')
+  const androidApps = (value?: string) => parseConfig({ ...PROD, ANDROID_APPS: value }, noFiles).androidApps
+
+  it('trusts no app unless set', () => {
+    expect(androidApps()).toEqual([])
+    expect(androidApps(' ')).toEqual([])
+  })
+
+  it('takes a package and its fingerprint, in upper case', () => {
+    expect(androidApps(`${PACKAGE}=${FIRST.toLowerCase()}`)).toEqual([{ packageName: PACKAGE, fingerprints: [FIRST] }])
+  })
+
+  it('groups the fingerprints of one package, each once, apart from another package’s', () => {
+    const list = ` ${PACKAGE}=${FIRST}, ${PACKAGE}.dev=${SECOND},, ${PACKAGE}=${SECOND},${PACKAGE}=${FIRST} `
+    expect(androidApps(list)).toEqual([
+      { packageName: PACKAGE, fingerprints: [FIRST, SECOND] },
+      { packageName: `${PACKAGE}.dev`, fingerprints: [SECOND] },
+    ])
+  })
+
+  it.each([
+    ['no fingerprint', PACKAGE],
+    ['an empty fingerprint', `${PACKAGE}=`],
+    ['no package', `=${FIRST}`],
+    ['a package of one part', `agenticlibrary=${FIRST}`],
+    ['a package part that starts with a digit', `app.1library=${FIRST}`],
+    ['a package with a hyphen', `app.agentic-library=${FIRST}`],
+    ['a fingerprint too short', `${PACKAGE}=${FIRST.slice(3)}`],
+    ['a fingerprint too long', `${PACKAGE}=${FIRST}:AB`],
+    ['a fingerprint without colons', `${PACKAGE}=${FIRST.replaceAll(':', '')}`],
+    ['a fingerprint that isn’t hex', `${PACKAGE}=${FIRST.replace('AB', 'XY')}`],
+  ])('refuses %s', (_, entry) => {
+    expect(() => androidApps(`${PACKAGE}=${FIRST},${entry}`)).toThrow(
+      new ConfigError(
+        `ANDROID_APPS must list <package>=<SHA-256 fingerprint> entries, such as app.example=AB:CD:…, got "${entry}"`,
+      ),
+    )
+  })
+})

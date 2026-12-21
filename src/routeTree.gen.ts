@@ -26,6 +26,7 @@ import { Route as RunFrameRouteImport } from './routes/run-frame'
 import { Route as ShareRouteImport } from './routes/share'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as DotwellKnownAssetlinksDotjsonRouteImport } from './routes/[.]well-known/assetlinks[.]json'
 import { Route as DotwellKnownOauthAuthorizationServerRouteImport } from './routes/[.]well-known/oauth-authorization-server'
 import { Route as AccountIndexRouteImport } from './routes/account/index'
 import { Route as AccountActivityRouteImport } from './routes/account/activity'
@@ -276,6 +277,12 @@ const TermsRoute = TermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotwellKnownAssetlinksDotjsonRoute =
+  DotwellKnownAssetlinksDotjsonRouteImport.update({
+    id: '/.well-known/assetlinks.json',
+    path: '/.well-known/assetlinks.json',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const DotwellKnownOauthAuthorizationServerRoute =
   DotwellKnownOauthAuthorizationServerRouteImport.update({
     id: '/.well-known/oauth-authorization-server',
@@ -1140,6 +1147,7 @@ export interface FileRoutesByFullPath {
   '/share': typeof ShareRoute
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
+  '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
   '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRoute
   '/account/activity': typeof AccountActivityRoute
   '/account/activity.csv': typeof AccountActivityDotcsvRoute
@@ -1323,6 +1331,7 @@ export interface FileRoutesByTo {
   '/share': typeof ShareRoute
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
+  '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
   '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRoute
   '/account/activity': typeof AccountActivityRoute
   '/account/activity.csv': typeof AccountActivityDotcsvRoute
@@ -1507,6 +1516,7 @@ export interface FileRoutesById {
   '/share': typeof ShareRoute
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
+  '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
   '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRoute
   '/account/activity': typeof AccountActivityRoute
   '/account/activity.csv': typeof AccountActivityDotcsvRoute
@@ -1692,6 +1702,7 @@ export interface FileRouteTypes {
     | '/share'
     | '/signup'
     | '/terms'
+    | '/.well-known/assetlinks.json'
     | '/.well-known/oauth-authorization-server'
     | '/account/activity'
     | '/account/activity.csv'
@@ -1875,6 +1886,7 @@ export interface FileRouteTypes {
     | '/share'
     | '/signup'
     | '/terms'
+    | '/.well-known/assetlinks.json'
     | '/.well-known/oauth-authorization-server'
     | '/account/activity'
     | '/account/activity.csv'
@@ -2058,6 +2070,7 @@ export interface FileRouteTypes {
     | '/share'
     | '/signup'
     | '/terms'
+    | '/.well-known/assetlinks.json'
     | '/.well-known/oauth-authorization-server'
     | '/account/activity'
     | '/account/activity.csv'
@@ -2242,6 +2255,7 @@ export interface RootRouteChildren {
   ShareRoute: typeof ShareRoute
   SignupRoute: typeof SignupRoute
   TermsRoute: typeof TermsRoute
+  DotwellKnownAssetlinksDotjsonRoute: typeof DotwellKnownAssetlinksDotjsonRoute
   DotwellKnownOauthAuthorizationServerRoute: typeof DotwellKnownOauthAuthorizationServerRoute
   AccountActivityRoute: typeof AccountActivityRoute
   AccountActivityDotcsvRoute: typeof AccountActivityDotcsvRoute
@@ -2527,6 +2541,13 @@ declare module '@tanstack/react-router' {
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/assetlinks.json': {
+      id: '/.well-known/assetlinks.json'
+      path: '/.well-known/assetlinks.json'
+      fullPath: '/.well-known/assetlinks.json'
+      preLoaderRoute: typeof DotwellKnownAssetlinksDotjsonRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.well-known/oauth-authorization-server': {
@@ -3698,6 +3719,7 @@ const rootRouteChildren: RootRouteChildren = {
   ShareRoute: ShareRoute,
   SignupRoute: SignupRoute,
   TermsRoute: TermsRoute,
+  DotwellKnownAssetlinksDotjsonRoute: DotwellKnownAssetlinksDotjsonRoute,
   DotwellKnownOauthAuthorizationServerRoute:
     DotwellKnownOauthAuthorizationServerRoute,
   AccountActivityRoute: AccountActivityRoute,
