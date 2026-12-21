@@ -48,6 +48,7 @@ export const AUDIT_EVENTS = [
   'book.transcript_ended',
   'word.looked_up',
   'word.translated',
+  'ai.reported',
   'email.verification_sent',
   'email.verified',
   'email.removed',

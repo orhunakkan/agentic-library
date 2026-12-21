@@ -11,6 +11,7 @@ import type { SearchEntry } from '~/shared/content/search-index'
 import type { SpeechChapterData } from '~/shared/read-aloud/speech-text'
 import { isRunLang, type RunLang } from '~/shared/run-code/langs'
 import type { ChapterListing } from '~/shared/run-code/listings'
+import { aiReportsTo } from './ai-reports/actions'
 import { readerOf } from './auth'
 import { journalSummaryState } from './book-journal/page.ts'
 import { openTextBook, type ReaderPage, type TextBook } from './books/book'
@@ -64,6 +65,8 @@ export const getNavData = createServerFn({ method: 'GET' }).handler(async () => 
         label: series.featuredLabel ?? '',
       })),
     sourceUrl: getConfig().sourceUrl,
+    /** Whether an answer AI wrote can be reported: it is emailed, so not on a site without mail. */
+    aiReports: aiReportsTo() !== null,
   }
 })
 

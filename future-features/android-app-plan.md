@@ -45,7 +45,7 @@ account's details or the service account file. They live in `~/.config/folio-and
 | 3 Android project | done | `feat: add the Android app` |
 | 4 Repo check | done | `test: keep the Android app in step with the web manifest` |
 | 5 Verified on dev | not started | |
-| 6 Report endpoint | not started | |
+| 6 Report endpoint | done | `feat: take reports of AI answers` |
 | 7 Report button in Ask | not started | |
 | 8 Report button elsewhere | not started | |
 | 9 Account deletion page | not started | |

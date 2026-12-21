@@ -124,6 +124,9 @@ export const NOTE_SAVE_LIMIT: Limit = { max: 120, windowMs: MINUTE, blockMs: 0 }
 /** Tests a reader sends from the Webhooks page, each a request this server makes at once. */
 export const WEBHOOK_TEST_LIMIT: Limit = { max: 10, windowMs: 60 * MINUTE, blockMs: 0 }
 
+/** Reports of AI answers a reader sends, each an email to the site's contact. */
+export const AI_REPORT_LIMIT: Limit = { max: 20, windowMs: 60 * MINUTE, blockMs: 0 }
+
 export function lookback(limit: Limit): number {
   return limit.windowMs + limit.blockMs
 }

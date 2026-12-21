@@ -1771,6 +1771,11 @@ msgctxt "activity event"
 msgid "ai_model.changed"
 msgstr "ai_model.changed"
 
+#: src/client/features/admin/activity-names.ts
+msgctxt "activity event"
+msgid "ai.reported"
+msgstr "ai.reported"
+
 #: src/client/features/highlights/HighlightFilters.tsx
 #: src/client/features/library/library-view.ts
 msgid "All"

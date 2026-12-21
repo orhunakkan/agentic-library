@@ -52,6 +52,7 @@ const EVENT_NAMES: Record<AuditEvent, MessageDescriptor> = {
   'book.transcript_ended': msg({ message: 'book.transcript_ended', context: 'activity event' }),
   'word.looked_up': msg({ message: 'word.looked_up', context: 'activity event' }),
   'word.translated': msg({ message: 'word.translated', context: 'activity event' }),
+  'ai.reported': msg({ message: 'ai.reported', context: 'activity event' }),
   'email.verification_sent': msg({ message: 'email.verification_sent', context: 'activity event' }),
   'email.verified': msg({ message: 'email.verified', context: 'activity event' }),
   'email.removed': msg({ message: 'email.removed', context: 'activity event' }),

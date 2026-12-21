@@ -1,6 +1,7 @@
 import '@tanstack/react-start/server-only'
 import type { Db, Pool } from './db.ts'
 import {
+  AI_REPORT_LIMIT,
   API_READ_LIMIT,
   API_WRITE_LIMIT,
   ARTICLE_FETCH_LIMIT,
@@ -51,6 +52,8 @@ export const PACERS = {
   'repo-view': REPO_VIEW_LIMIT,
   /** Tests sent from the Webhooks page, by reader. */
   'webhook-test': WEBHOOK_TEST_LIMIT,
+  /** Reports of AI answers, by reader. */
+  'ai-report': AI_REPORT_LIMIT,
   /** Apps' requests to connect that a reader opened or answered, by reader. */
   'oauth-authorize': OAUTH_AUTHORIZE_LIMIT,
   /** Refreshes of a connected app's tokens, by connection. */

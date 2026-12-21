@@ -45,6 +45,7 @@ const EMPTY_NAV: NavData = {
   collections: [],
   featured: [],
   sourceUrl: null,
+  aiReports: false,
 }
 
 const prerendering = () =>

@@ -31,6 +31,7 @@ import { Route as DotwellKnownOauthAuthorizationServerRouteImport } from './rout
 import { Route as AccountIndexRouteImport } from './routes/account/index'
 import { Route as AccountActivityRouteImport } from './routes/account/activity'
 import { Route as AccountActivityDotcsvRouteImport } from './routes/account/activity[.]csv'
+import { Route as AccountAiReportsRouteImport } from './routes/account/ai-reports'
 import { Route as AccountApiKeysRouteImport } from './routes/account/api-keys'
 import { Route as AccountAskHistoryRouteImport } from './routes/account/ask-history'
 import { Route as AccountExportRouteImport } from './routes/account/export'
@@ -302,6 +303,11 @@ const AccountActivityRoute = AccountActivityRouteImport.update({
 const AccountActivityDotcsvRoute = AccountActivityDotcsvRouteImport.update({
   id: '/account/activity.csv',
   path: '/account/activity.csv',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountAiReportsRoute = AccountAiReportsRouteImport.update({
+  id: '/account/ai-reports',
+  path: '/account/ai-reports',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountApiKeysRoute = AccountApiKeysRouteImport.update({
@@ -1151,6 +1157,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRoute
   '/account/activity': typeof AccountActivityRoute
   '/account/activity.csv': typeof AccountActivityDotcsvRoute
+  '/account/ai-reports': typeof AccountAiReportsRoute
   '/account/api-keys': typeof AccountApiKeysRoute
   '/account/ask-history': typeof AccountAskHistoryRoute
   '/account/export': typeof AccountExportRoute
@@ -1335,6 +1342,7 @@ export interface FileRoutesByTo {
   '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRoute
   '/account/activity': typeof AccountActivityRoute
   '/account/activity.csv': typeof AccountActivityDotcsvRoute
+  '/account/ai-reports': typeof AccountAiReportsRoute
   '/account/api-keys': typeof AccountApiKeysRoute
   '/account/ask-history': typeof AccountAskHistoryRoute
   '/account/export': typeof AccountExportRoute
@@ -1520,6 +1528,7 @@ export interface FileRoutesById {
   '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRoute
   '/account/activity': typeof AccountActivityRoute
   '/account/activity.csv': typeof AccountActivityDotcsvRoute
+  '/account/ai-reports': typeof AccountAiReportsRoute
   '/account/api-keys': typeof AccountApiKeysRoute
   '/account/ask-history': typeof AccountAskHistoryRoute
   '/account/export': typeof AccountExportRoute
@@ -1706,6 +1715,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-authorization-server'
     | '/account/activity'
     | '/account/activity.csv'
+    | '/account/ai-reports'
     | '/account/api-keys'
     | '/account/ask-history'
     | '/account/export'
@@ -1890,6 +1900,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-authorization-server'
     | '/account/activity'
     | '/account/activity.csv'
+    | '/account/ai-reports'
     | '/account/api-keys'
     | '/account/ask-history'
     | '/account/export'
@@ -2074,6 +2085,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-authorization-server'
     | '/account/activity'
     | '/account/activity.csv'
+    | '/account/ai-reports'
     | '/account/api-keys'
     | '/account/ask-history'
     | '/account/export'
@@ -2259,6 +2271,7 @@ export interface RootRouteChildren {
   DotwellKnownOauthAuthorizationServerRoute: typeof DotwellKnownOauthAuthorizationServerRoute
   AccountActivityRoute: typeof AccountActivityRoute
   AccountActivityDotcsvRoute: typeof AccountActivityDotcsvRoute
+  AccountAiReportsRoute: typeof AccountAiReportsRoute
   AccountApiKeysRoute: typeof AccountApiKeysRoute
   AccountAskHistoryRoute: typeof AccountAskHistoryRoute
   AccountExportRoute: typeof AccountExportRoute
@@ -2576,6 +2589,13 @@ declare module '@tanstack/react-router' {
       path: '/account/activity.csv'
       fullPath: '/account/activity.csv'
       preLoaderRoute: typeof AccountActivityDotcsvRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/ai-reports': {
+      id: '/account/ai-reports'
+      path: '/account/ai-reports'
+      fullPath: '/account/ai-reports'
+      preLoaderRoute: typeof AccountAiReportsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account/api-keys': {
@@ -3724,6 +3744,7 @@ const rootRouteChildren: RootRouteChildren = {
     DotwellKnownOauthAuthorizationServerRoute,
   AccountActivityRoute: AccountActivityRoute,
   AccountActivityDotcsvRoute: AccountActivityDotcsvRoute,
+  AccountAiReportsRoute: AccountAiReportsRoute,
   AccountApiKeysRoute: AccountApiKeysRoute,
   AccountAskHistoryRoute: AccountAskHistoryRoute,
   AccountExportRoute: AccountExportRoute,

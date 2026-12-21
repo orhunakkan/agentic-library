@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addressChangedNotice,
+  aiReportMessage,
   confirmMessage,
   mailDate,
   maskEmail,
@@ -139,6 +140,30 @@ describe('passkeyAddedNotice', () => {
         'this wasn’t you, sign in, remove it under Account → Passkeys, and change your password.',
     )
     expect(count(message.text, 'http')).toBe(1)
+  })
+})
+
+describe('aiReportMessage', () => {
+  const report = { surface: 'xray', reason: 'hateful', answer: 'An answer.', model: 'qwen3:8b', origin } as const
+
+  it('says why, where and by which model, then the comment and the answer', () => {
+    expect(aiReportMessage({ ...report, comment: 'A comment.' })).toEqual({
+      kind: 'ai-report',
+      subject: 'Folio: an AI answer was reported (hateful)',
+      text: [
+        'A reader reported an answer that AI wrote.',
+        'Reason: hateful\nWhere: xray\nThe reader’s model: qwen3:8b',
+        'Comment:\nA comment.',
+        'Answer:\nAn answer.',
+        '— Folio, https://agenticlibrary.app',
+      ].join('\n\n'),
+    })
+  })
+
+  it('says when there is no comment or no model', () => {
+    const { text } = aiReportMessage({ ...report, comment: null, model: null })
+    expect(text).toContain('Comment:\nNone')
+    expect(text).toContain('The reader’s model: none')
   })
 })
 

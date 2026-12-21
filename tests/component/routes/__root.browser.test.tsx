@@ -48,6 +48,7 @@ const NAV: NavData = {
   ],
   featured: [],
   sourceUrl: 'https://example.com/folio-source',
+  aiReports: false,
 }
 
 const NO_NETWORK = () => Promise.reject(new TypeError('Failed to fetch'))

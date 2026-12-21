@@ -1,5 +1,6 @@
 import type { I18n } from '@lingui/core'
 import { msg, plural } from '@lingui/core/macro'
+import type { AiReport } from '../../shared/ai-reports/contract.ts'
 import { formatDate, formatList } from '../../shared/i18n/intl-format.ts'
 import { SOURCE_LOCALE } from '../../shared/i18n/locales.ts'
 
@@ -9,7 +10,14 @@ import { SOURCE_LOCALE } from '../../shared/i18n/locales.ts'
  * addresses go in as they are.
  */
 
-export type MailKind = 'confirm' | 'reset' | 'password-reset' | 'address-changed' | 'signup' | 'passkey-added'
+export type MailKind =
+  | 'confirm'
+  | 'reset'
+  | 'password-reset'
+  | 'address-changed'
+  | 'signup'
+  | 'passkey-added'
+  | 'ai-report'
 
 export interface Message {
   kind: MailKind
@@ -194,6 +202,31 @@ export function signupMessage(
       link,
       i18n._(msg`It works once, for 24 hours. If you didn’t ask for this, ignore this email: no account is made.`),
       ...shared,
+      signOff(origin),
+    ].join('\n\n'),
+  }
+}
+
+/**
+ * A reader's report of an answer AI wrote, for the people who run the site. Unlike the others it isn't written to a
+ * reader, so it is always in English. `model` is the one the reader has chosen now, which may not be the answer's.
+ */
+export function aiReportMessage({
+  surface,
+  reason,
+  answer,
+  comment,
+  model,
+  origin,
+}: AiReport & { model: string | null; origin: string }): Message {
+  return {
+    kind: 'ai-report',
+    subject: `Folio: an AI answer was reported (${reason})`,
+    text: [
+      'A reader reported an answer that AI wrote.',
+      [`Reason: ${reason}`, `Where: ${surface}`, `The reader’s model: ${model ?? 'none'}`].join('\n'),
+      `Comment:\n${comment ?? 'None'}`,
+      `Answer:\n${answer}`,
       signOff(origin),
     ].join('\n\n'),
   }
