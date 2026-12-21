@@ -16,4 +16,5 @@ coverage
 .claude
 tests
 future-features
+android
 db/local

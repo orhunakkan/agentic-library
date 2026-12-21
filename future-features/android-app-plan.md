@@ -42,7 +42,7 @@ account's details or the service account file. They live in `~/.config/folio-and
 | --- | --- | --- |
 | 1 Check the machine | done | Emulator, SSH, `gh` and Postgres work; `pnpm check` passed at `a6b7aafb` |
 | 2 `assetlinks.json` | done | `feat: name the Android apps a site trusts in assetlinks.json` |
-| 3 Android project | not started | |
+| 3 Android project | done | `feat: add the Android app` |
 | 4 Repo check | not started | |
 | 5 Verified on dev | not started | |
 | 6 Report endpoint | not started | |
