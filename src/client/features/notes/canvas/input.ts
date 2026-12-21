@@ -25,10 +25,12 @@ export const isDrawingPointer = ({ pointerType, button, isPrimary }: PointerKind
 /**
  * Whether a touch event comes from a stylus, whose default (scrolling) is cancelled so the Pencil draws instead. Safari
  * gives each touch a `touchType`, `'stylus'` for an Apple Pencil and `'direct'` for a finger, which the DOM's types
- * leave out.
+ * leave out. Chrome gives none, so there `penDown` decides: whether a pen's pointerdown came and it hasn't lifted.
  */
-export function isStylusTouch(event: { changedTouches: ArrayLike<object> }): boolean {
-  return Array.from(event.changedTouches).some((touch) => 'touchType' in touch && touch.touchType === 'stylus')
+export function isStylusTouch(event: { changedTouches: ArrayLike<object> }, penDown = false): boolean {
+  return Array.from(event.changedTouches).some((touch) =>
+    'touchType' in touch ? touch.touchType === 'stylus' : penDown,
+  )
 }
 
 /** Where the page is on the screen. Its scale follows from its width, as the page's shape is fixed. */

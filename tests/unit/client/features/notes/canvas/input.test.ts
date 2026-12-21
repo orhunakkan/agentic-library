@@ -42,6 +42,11 @@ describe('isStylusTouch', () => {
     expect(isStylusTouch({ changedTouches: [{}] })).toBe(false)
     expect(isStylusTouch({ changedTouches: [] })).toBe(false)
   })
+
+  it('takes a touch with no type for a stylus’s while a pen is down, and a finger’s own type before that', () => {
+    expect(isStylusTouch({ changedTouches: [{}] }, true)).toBe(true)
+    expect(isStylusTouch({ changedTouches: [{ touchType: 'direct' }] }, true)).toBe(false)
+  })
 })
 
 describe('toPagePoint', () => {

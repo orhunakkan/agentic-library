@@ -361,8 +361,20 @@ function bindTouchPinch({
     }
   }
 
+  /**
+   * Whether a pen is on the page. Chrome's touches don't say that they are a pen's, as Safari's do, but its pointerdown
+   * comes first and does. Without this, Chrome on Android scrolls under the pen and cancels the stroke.
+   */
+  let penDown = false
+  const onPenDown = (event: PointerEvent) => {
+    if (event.pointerType === 'pen') penDown = true
+  }
+  const onPenUp = (event: PointerEvent) => {
+    if (event.pointerType === 'pen') penDown = false
+  }
+
   const onTouch = (event: TouchEvent) => {
-    if (isStylusTouch(event)) event.preventDefault()
+    if (isStylusTouch(event, penDown)) event.preventDefault()
     const fingers = fingersOf(event.targetTouches)
     noteFingers(fingers)
     if (event.type === 'touchmove' && !event.cancelable) scrolling = true
@@ -380,6 +392,9 @@ function bindTouchPinch({
     finishPinch(true)
   }
 
+  frame.addEventListener('pointerdown', onPenDown, { capture: true, signal })
+  frame.addEventListener('pointerup', onPenUp, { capture: true, signal })
+  frame.addEventListener('pointercancel', onPenUp, { capture: true, signal })
   frame.addEventListener('touchstart', onTouch, { passive: false, signal })
   frame.addEventListener('touchmove', onTouch, { passive: false, signal })
   frame.addEventListener('touchend', onTouchEnd, { signal })
@@ -446,7 +461,7 @@ function bindWheelAndSafariZoom({
 /**
  * The frame's own listeners, none of them passive, so each can cancel what the browser would do:
  *
- * - iPadOS scrolls under the Pencil unless its touch is cancelled. One finger's touch is left alone, so it scrolls the
+ * - iPadOS and Android scroll under a pen unless its touch is cancelled. One finger's touch is left alone, so it scrolls the
  *   column, zoomed or not.
  * - Two fingers on the frame pinch to zoom and move to pan, unless a stroke is being drawn: a palm resting while the
  *   pen writes is a touch. The pinch is shown with a CSS transform on both canvases, and the page is drawn again once

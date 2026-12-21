@@ -168,11 +168,11 @@ function pixelAt(across: number, down: number): [number, number, number] {
 const hex = (rgb: [number, number, number]) =>
   `#${rgb.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`
 
-/** Sends a touchstart whose one touch reports `touchType`, as iPadOS Safari does, and returns it. */
-function touchStart(touchType: 'stylus' | 'direct') {
+/** Sends a touchstart whose one touch reports `touchType`, as iPadOS Safari does, or none, as Chrome does; returns it. */
+function touchStart(touchType?: 'stylus' | 'direct') {
   const target = notePage.element()
   const event = new TouchEvent('touchstart', { bubbles: true, cancelable: true })
-  Object.defineProperty(event, 'changedTouches', { value: [{ touchType }] })
+  Object.defineProperty(event, 'changedTouches', { value: [touchType ? { touchType } : {}] })
   target.dispatchEvent(event)
   return event
 }
@@ -237,6 +237,15 @@ describe('NoteEditor', () => {
     expect(pointerAt('pointerdown', 'pen', 0.5, 0.5).defaultPrevented).toBe(true)
     pointerAt('pointerup', 'pen', 0.5, 0.5)
     expect(pointerAt('pointerdown', 'touch', 0.5, 0.5).defaultPrevented).toBe(false)
+  })
+
+  it('cancels the touch of a pen on Android, which only the pointerdown before it tells from a finger’s', async () => {
+    await openEditor()
+    pointerAt('pointerdown', 'pen', 0.5, 0.5)
+    expect(touchStart().defaultPrevented).toBe(true)
+    pointerAt('pointerup', 'pen', 0.5, 0.5)
+    pointerAt('pointerdown', 'touch', 0.5, 0.5)
+    expect(touchStart().defaultPrevented).toBe(false)
   })
 
   it('turns off text selection and the long-press callout on the page', async () => {
