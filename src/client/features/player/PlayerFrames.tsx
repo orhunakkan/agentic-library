@@ -199,7 +199,8 @@ export function SheetFrame({
       transition={{ type: 'spring', stiffness: 300, damping: 36 }}
       className="fixed inset-0 z-[95] overflow-y-auto bg-page text-ink"
     >
-      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+      {/** Fixed, so the glow stays put and whole while a small screen scrolls the sheet over it. */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden data-testid="player-glow">
         <div
           className="absolute -top-1/3 left-1/2 size-[1100px] -translate-x-1/2 opacity-20 dark:opacity-40"
           style={{ background: `radial-gradient(closest-side, ${cover.cover.background[1]}, transparent)` }}
@@ -231,7 +232,7 @@ export function SheetFrame({
           </div>
         </header>
 
-        <div className="my-auto grid items-center gap-10 py-10 md:grid-cols-[minmax(240px,360px)_1fr] md:gap-16">
+        <div className="my-auto grid items-center gap-10 py-10 md:grid-cols-[min(34%,360px)_minmax(0,1fr)] lg:gap-16">
           <div className="mx-auto w-[min(62vw,300px)] md:w-full">
             <BookCover
               title={cover.title}

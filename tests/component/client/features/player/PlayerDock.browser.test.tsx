@@ -555,6 +555,41 @@ describe('Highlight this sentence, for a narrated EPUB’s audiobook', () => {
  * Every state the audiobook player shows, for its text in English and in the pseudo-locale: the audiobook, the root
  * context, the server's bookmarks, and how to reach the state once the dock shows it playing.
  */
+describe('the expanded player on small screens', () => {
+  /** The sheet, drawn with the app's CSS on a screen of `width` by `height`. */
+  async function sheetOn(width: number, height: number): Promise<HTMLElement> {
+    const style = document.createElement('style')
+    style.textContent = appCss
+    document.head.append(style)
+    const { innerWidth, innerHeight } = window
+    onTestFinished(async () => {
+      style.remove()
+      await page.viewport(innerWidth, innerHeight)
+    })
+    await page.viewport(width, height)
+    await openSheet(privateAudiobook().player)
+    const sheet = page.getByTestId('player-sheet').element() as HTMLElement
+    /** It slides up from the bottom, so it is measured once it is in place. */
+    await expect.poll(() => sheet.getBoundingClientRect().top).toBe(0)
+    return sheet
+  }
+
+  it.each([768, 800, 1024])('shows every control whole at %d px, a tablet’s width', async (width) => {
+    const sheet = await sheetOn(width, 1200)
+    const next = page.getByTestId('player-next').element().getBoundingClientRect()
+    expect(next.right).toBeLessThanOrEqual(width - 40)
+    expect(sheet.scrollWidth).toBe(sheet.clientWidth)
+  })
+
+  it('keeps its glow behind the whole screen when it is scrolled', async () => {
+    const sheet = await sheetOn(412, 600)
+    sheet.scrollTo({ top: 250 })
+    const glow = page.getByTestId('player-glow').element().getBoundingClientRect()
+    expect(glow.top).toBe(0)
+    expect(glow.bottom).toBe(600)
+  })
+})
+
 const TEXT_STATES: [string, () => AudiobookPlayer, TestRouteContext, unknown, () => Promise<void>][] = [
   ['the dock', () => accented(), SIGNED_IN, undefined, async () => {}],
   [
