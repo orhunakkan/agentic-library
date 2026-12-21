@@ -1,0 +1,30 @@
+Folio is a quiet place to read and listen to the books you already have.
+
+Bring your own books: EPUB, PDF, Kindle files without copy protection, Word, FictionBook, Markdown and plain text, or pick a free classic from Project Gutenberg. Save articles from the web, and share a link or a file to Folio from another app.
+
+READ YOUR WAY
+• Pages or scrolling, light, dark, high-contrast and e-ink themes
+• Your choice of type, size, spacing and margins, or a font of your own
+• Right-to-left and vertical books
+
+LISTEN
+• Have any book read aloud, or import your audiobooks
+• Pick up where you left off, on any device
+
+REMEMBER WHAT YOU READ
+• Highlights, notes, bookmarks and handwritten pages
+• Flashcards and a short daily review
+• Export to Markdown, CSV and more
+
+ASK THE BOOK
+• Ask about what you have read, with links to the pages an answer comes from
+• Quizzes, recaps and a guide to a book's people and places
+• These use your own key from Anthropic or OpenAI, or a model you run yourself, and that provider may charge you. Everything else works without one
+
+PRIVATE BY DESIGN
+• Your books are for you alone
+• No ads and no tracking
+• Download your data or delete your account at any time
+• Open source, so you can run your own
+
+Folio is free. You need an account, and to be 16 or older. Books you download can be read offline.

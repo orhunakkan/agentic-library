@@ -53,7 +53,7 @@ account's details or the service account file. They live in `~/.config/folio-and
 | 11 Upload key and publish script | done | Key made 21 December 2026; `check` waits for owner action C. `feat: publish the Android app from a script` |
 | 12 Docs | done | `docs: explain the Android app` |
 | 13 Production | not started | |
-| 14 Store graphics and text | not started | |
+| 14 Store graphics and text | text, icon and feature graphics done | Screenshots wait for the review account (task 15). `feat: add the Play listing` |
 | 15 Review account | not started | |
 | 16 First internal release | not started | |
 | 17 Play's signing keys | not started | |
@@ -628,7 +628,8 @@ wording disagrees on the day, follow the form.
       seven days. If it asks for more testing, do what it says and apply again.
 - [ ] `pnpm android:publish promote --from alpha --to production --rollout 0.2`. If Play refuses a staged rollout for
       an app's first public release, leave `--rollout` out.
-- [ ] After two days with no crash above 1% of users and no serious report, raise it to 0.5 and then to 1.
+- [ ] After two days with no crash above 1% of users and no serious report, raise it to 0.5 and then to 1 with
+      `promote --from production --to production --rollout 0.5`, which takes the release already there.
 - [ ] Add a "Get it on Google Play" badge, following
       [Google's badge rules](https://play.google.com/intl/en_us/badges/), to the home page and README, with a test. Show
       it on agenticlibrary.app only: put it behind a true `ANDROID_APPS` entry for `app.agenticlibrary`.

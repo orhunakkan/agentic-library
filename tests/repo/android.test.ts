@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { BOOK_FILE_ACCEPT } from '~/shared/import/book-files'
 import { ICON_LIME } from '~/shared/pwa/app-icon'
@@ -94,5 +94,47 @@ describe('the app', () => {
     /** Strings go first, as an https:// address in one isn't a comment. */
     const code = text.replace(/"""[\s\S]*?"""|"(?:[^"\\\n]|\\.)*"/g, '""')
     expect(all(code, /(\/\/.*|\/\*(?!\*).*)/g)).toEqual([])
+  })
+})
+
+describe('the Google Play listing', () => {
+  const PLAY = 'android/play'
+  const LANGUAGES = ['de-DE', 'en-US', 'es-ES']
+  /** The longest each text may be, in characters. */
+  const TEXTS = { 'title.txt': 30, 'short.txt': 80, 'full.txt': 4_000, 'whats-new.txt': 500 }
+  /** Every screenshot is upright, 9:16; Play takes two to eight for a phone, and four or more to feature the app. */
+  const SCREENSHOTS = {
+    phoneScreenshots: [1080, 1920],
+    sevenInchScreenshots: [1080, 1920],
+    tenInchScreenshots: [1440, 2560],
+  }
+
+  const sizeOf = (path: string) => {
+    const png = readFileSync(path)
+    return [png.readUInt32BE(16), png.readUInt32BE(20)]
+  }
+
+  it('is in each language the site has', () => {
+    expect(readdirSync(PLAY).toSorted()).toEqual(LANGUAGES)
+  })
+
+  it.each(LANGUAGES)('fits what Play takes, in %s', (language) => {
+    for (const [name, max] of Object.entries(TEXTS)) {
+      const text = readFileSync(`${PLAY}/${language}/${name}`, 'utf8').trim()
+      expect(text.length, name).toBeGreaterThan(0)
+      expect([...text].length, name).toBeLessThanOrEqual(max)
+    }
+    expect(sizeOf(`${PLAY}/${language}/images/featureGraphic.png`)).toEqual([1024, 500])
+  })
+
+  it('has an icon, and pictures of the sizes Play takes', () => {
+    expect(sizeOf(`${PLAY}/en-US/images/icon.png`)).toEqual([512, 512])
+    for (const language of LANGUAGES)
+      for (const [folder, size] of Object.entries(SCREENSHOTS)) {
+        const path = `${PLAY}/${language}/images/${folder}`
+        const names = existsSync(path) ? readdirSync(path) : []
+        expect(names.length, path).toBeLessThanOrEqual(8)
+        for (const name of names) expect(sizeOf(`${path}/${name}`), `${path}/${name}`).toEqual(size)
+      }
   })
 })
