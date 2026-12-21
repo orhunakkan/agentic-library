@@ -84,6 +84,12 @@ function DeleteAccountPage() {
             </Trans>
           </li>
           <li>
+            <Trans>
+              If a book of yours was removed after a legal notice, the record of that, with the book’s title and your
+              username, until it’s a year old.
+            </Trans>
+          </li>
+          <li>
             <Trans>The server’s logs, for up to 14 days.</Trans>
           </li>
           <li>

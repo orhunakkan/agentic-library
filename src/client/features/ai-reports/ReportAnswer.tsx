@@ -148,7 +148,13 @@ function ReportForm({
         </Notice>
       )}
       <div className="mt-5 flex flex-wrap gap-3">
-        <Button type="submit" disabled={sending} aria-busy={sending || undefined} data-testid="ai-report-send">
+        {/** Not disabled, which would drop the focus, and the reader's next key with it, onto the page behind. */}
+        <Button
+          type="submit"
+          aria-disabled={sending || undefined}
+          aria-busy={sending || undefined}
+          data-testid="ai-report-send"
+        >
           {sending ? t`Sending…` : t({ message: 'Send', context: 'a report of an AI answer' })}
         </Button>
         <Button type="button" variant="secondary" onClick={onCancel} data-testid="ai-report-cancel">
@@ -179,7 +185,9 @@ function ReportButton({ surface, text, about, site = false }: ReportProps) {
   const toast = useToast()
   const titleId = useId()
   const [open, setOpen] = useState(false)
-  const [reported, setReported] = useState(false)
+  /** The text that was reported, so an answer that takes its place, or gains more, can be reported too. */
+  const [reportedText, setReportedText] = useState<string | null>(null)
+  const reported = reportedText === text
   return (
     <>
       <button
@@ -207,7 +215,7 @@ function ReportButton({ surface, text, about, site = false }: ReportProps) {
           text={text}
           onSent={() => {
             setOpen(false)
-            setReported(true)
+            setReportedText(text)
             toast(t`Report sent. Thank you.`)
           }}
           onCancel={() => setOpen(false)}

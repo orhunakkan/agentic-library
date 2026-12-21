@@ -27,6 +27,8 @@ export function Modal({
       ref={ref}
       aria-labelledby={labelledBy}
       onCancel={(event) => {
+        /** React passes a dialog's cancel up to one it is in, which the browser doesn't. */
+        if (event.target !== event.currentTarget) return
         event.preventDefault()
         onClose()
       }}

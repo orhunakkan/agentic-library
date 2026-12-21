@@ -547,6 +547,7 @@ describe('Delete your account', () => {
     await expect.element(kept).toMatchTextContent('no longer linked to you, until they’re a year old')
     await expect.element(kept).toMatchTextContent('a record of the deletion with your username')
     await expect.element(kept).toMatchTextContent('14 days')
+    await expect.element(kept).toMatchTextContent('removed after a legal notice')
     await expect.element(kept).toMatchTextContent('up to eight months')
   })
 })

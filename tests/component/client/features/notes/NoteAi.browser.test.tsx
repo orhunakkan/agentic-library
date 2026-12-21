@@ -348,6 +348,17 @@ describe('a report of what AI wrote about a note', () => {
     await expect.element(page.getByTestId('ai-report')).toHaveFocus()
   })
 
+  it('closes alone with Escape, leaving the summary', async () => {
+    serve(() => json(200, { action: 'summary', summary: 'A summary.', model: 'm' }))
+    await open()
+    await page.getByTestId('note-ai-summary').click()
+    await page.getByTestId('ai-report').click()
+    await expect.element(page.getByTestId('ai-report-send')).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(page.getByTestId('ai-report-send')).not.toBeInTheDocument()
+    await expect.element(page.getByTestId('note-ai-summary-text')).toBeVisible()
+  })
+
   it('sends the flashcards', async () => {
     const cards = [
       { front: 'Who?', back: 'Ada.' },

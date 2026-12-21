@@ -6096,6 +6096,10 @@ msgctxt "activity event"
 msgid "identity.unlinked"
 msgstr "identity.unlinked"
 
+#: src/routes/delete-account.tsx
+msgid "If a book of yours was removed after a legal notice, the record of that, with the book’s title and your username, until it’s a year old."
+msgstr "If a book of yours was removed after a legal notice, the record of that, with the book’s title and your username, until it’s a year old."
+
 #: src/client/features/read-aloud/VoiceMenu.tsx
 msgid "If a voice gets a word wrong, fix it in <0>Pronunciation</0>."
 msgstr "If a voice gets a word wrong, fix it in <0>Pronunciation</0>."

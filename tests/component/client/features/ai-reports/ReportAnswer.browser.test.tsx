@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { ToastProvider } from '~/client/components/Toast'
@@ -26,6 +27,19 @@ function show({ on = true, text = ANSWER, locale }: { on?: boolean; text?: strin
       </AiReportsProvider>
     </ToastProvider>,
     { locale },
+  )
+}
+
+/** An answer another takes the place of, as a study guide written again does. */
+function Rewritten() {
+  const [text, setText] = useState('First.')
+  return (
+    <AiReportsProvider value>
+      <button type="button" onClick={() => setText('Second.')}>
+        Write it again
+      </button>
+      <ReportAnswer surface="guide" text={text} />
+    </AiReportsProvider>
   )
 }
 
@@ -74,6 +88,19 @@ describe('ReportAnswer', () => {
     expect(dialog.query()).toBeNull()
   })
 
+  it('can report the answer that takes a reported one’s place', async () => {
+    answer(201, { sent: true })
+    mount(<Rewritten />)
+    await button.click()
+    await reason('Something else').click()
+    await send.click()
+    await expect.element(button).toHaveTextContent('Reported')
+    await page.getByRole('button', { name: 'Write it again' }).click()
+    await expect.element(button).toHaveTextContent('Report')
+    await button.click()
+    await expect.element(dialog).toBeVisible()
+  })
+
   it('leaves out an empty comment and cuts a long answer at a word', async () => {
     const fetch = answer(201, { sent: true })
     show({ text: 'word '.repeat(REPORT_ANSWER_MAX) })
@@ -112,6 +139,8 @@ describe('ReportAnswer', () => {
     await expect.element(dialog.getByRole('alert')).toHaveTextContent(words)
     await expect.element(comment).toHaveValue('Kept.')
     await expect.element(reason('Sexual')).toBeChecked()
+    /** Focus stays in the dialog, so the next key doesn't reach the page behind it. */
+    await expect.element(send).toHaveFocus()
     await expect.element(send).toBeEnabled()
   })
 
