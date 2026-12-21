@@ -1335,8 +1335,11 @@ pnpm android:publish promote --from internal --to production --rollout 0.2
 pnpm android:publish promote --from production --to production        # raise it to everyone
 ```
 
-`pnpm android:publish check` signs in and shows what is on each track, `fingerprints <versionCode>` prints the keys Play
+`pnpm android:publish check` signs in and shows what is on each track, `fingerprints <versionCode>` prints the key Play
 signs that version with, for `ANDROID_APPS`, and `listing` sends the store page's text and pictures from `android/play/`.
+Play may sign with more keys than its API lists, such as two more for Android 17 and newer. To see them all, download the
+universal APK from Play Console's App bundle explorer, run `apksigner verify --print-certs` on it, and add every signer
+but the source stamp.
 
 ### Making your own
 

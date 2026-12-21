@@ -50,13 +50,13 @@ account's details or the service account file. They live in `~/.config/folio-and
 | 8 Report button elsewhere | done | `feat: report AI summaries, X-Ray, note answers and translations`. X-Ray entries are in `XrayIndex.tsx` |
 | 9 Account deletion page | done | `feat: say how to delete an account on a public page` |
 | 10 CI job | done | `ci: build the Android app` |
-| 11 Upload key and publish script | done | Key made 21 December 2026; `check` waits for owner action C. `feat: publish the Android app from a script` |
+| 11 Upload key and publish script | done | Key made 21 December 2026, and `check` signs in. `feat: publish the Android app from a script` |
 | 12 Docs | done | `docs: explain the Android app` |
 | 13 Production | emulator done | Promoted 21 December 2026 with `ANDROID_APPS`; the phone waits for owner action D |
-| 14 Store graphics and text | waits for owner action F | Every picture but Ask’s, which needs a real answer; each claim checked against the app in three languages. `feat: add the Play listing’s screenshots` |
+| 14 Store graphics and text | waits for owner action F | `listing` sends everything, but Play refuses its commit (403): see [task 18](#task-18-plays-declarations). Every picture but Ask’s, which needs a real answer; each claim checked against the app in three languages. `feat: add the Play listing’s screenshots` |
 | 15 Review account | waits for owner action F | Made and filled on production; only the article’s summary is missing |
-| 16 First internal release | bundle ready | Signed, version code 1, checked; waits for owner actions B and G |
-| 17 Play’s signing keys | not started | Waits for owner actions C and G |
+| 16 First internal release | done | Version code 1 released to Internal testing on 21 December 2026 |
+| 17 Play’s signing keys | emulator done | Play signs with three keys, and all are in production’s `ANDROID_APPS`. Google’s own signed copy opens with no address bar; the phone waits for owner action D |
 | 18 Play declarations | answers ready | Checked on 21 December 2026 against the data inventory, the privacy page and Google’s rules; waits for owner action H |
 | 19 Closed test | not started | Waits for tasks 17 and 18, and owner action A |
 | 20 Public release | not started | |
@@ -550,6 +550,10 @@ Play signs the app again with its own keys, and may use up to three for a new ap
 
 - [ ] `pnpm android:publish fingerprints 1`. Compare with Play Console (Protected with Play, Play Store distribution,
       Manage Play app signing) and use every SHA-256 under "App signing key", even one the API didn't list.
+      **The API lists one key of three.** `apksigner verify --print-certs` on the universal APK from `generatedApks`
+      shows them all: one for Android 16 and older, and two ("V3.2 Hybrid") for Android 17 and newer. The source stamp
+      isn't one of them. A copy that didn't come from the store sends its reader there, because Play's automatic
+      protection is on, so test with the `unprotectedGeneratedSplitApks`.
 - [ ] Add them all to production's `ANDROID_APPS`, keep the upload key's, reload systemd and restart the production
       service. Check `/healthz` and Google's checker.
 - [ ] On the phone, install from Play: no address bar, `pm get-app-links app.agenticlibrary` says `verified`, and the
@@ -606,7 +610,10 @@ None of it is processed only in memory, so "ephemeral" is No throughout. Why the
 which the form treats as a user-initiated transfer. Open Library is asked for a book's ISBN with nothing about the reader. Cloudflare and Resend work for the site as service providers. If the form's own
 wording disagrees on the day, follow the form.
 
-- [ ] `pnpm android:publish listing`, then the owner looks at the store page and submits.
+- [ ] `pnpm android:publish listing`, then the owner looks at the store page and submits. On 21 December 2026 Play took
+      every text and picture and refused only the commit: "The caller does not have permission". The likely causes are
+      the app permission "Edit and delete draft apps", as the app has never been published, or new permissions that
+      take up to a day.
 
 **Depends on:** 9, 14, 15, 17.
 
