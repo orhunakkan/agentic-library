@@ -53,8 +53,8 @@ account's details or the service account file. They live in `~/.config/folio-and
 | 11 Upload key and publish script | done | Key made 21 December 2026, and `check` signs in. `feat: publish the Android app from a script` |
 | 12 Docs | done | `docs: explain the Android app` |
 | 13 Production | emulator done | Promoted 21 December 2026 with `ANDROID_APPS`; the phone waits for owner action D |
-| 14 Store graphics and text | waits for owner action F | Sent to Play on 21 December 2026. Every picture but Ask’s, which needs a real answer; each claim checked against the app in three languages. `feat: add the Play listing’s screenshots` |
-| 15 Review account | waits for owner action F | Made and filled on production; only the article’s summary is missing |
+| 14 Store graphics and text | done | All in Play Console since 21 December 2026, in three languages; each claim checked against the app. `feat: add the Ask picture to the Play listing` |
+| 15 Review account | done | On production, with an article summary and one kept Ask conversation, and no AI key left on it |
 | 16 First internal release | done | Version code 1 released to Internal testing on 21 December 2026 |
 | 17 Play’s signing keys | emulator done | Play signs with three keys, and all are in production’s `ANDROID_APPS`. Google’s own signed copy opens with no address bar; the phone waits for owner action D |
 | 18 Play declarations | answers ready | Checked on 21 December 2026 against the data inventory, the privacy page and Google’s rules; waits for owner action H |
@@ -525,8 +525,8 @@ Google's reviewers need an account that works at any time, from anywhere, with n
       prints a generated password once: save both in `~/.config/folio-android/review-account.txt`. No two-step sign-in.
 - [ ] Signed in as it: add two English Project Gutenberg classics, save one article in the public domain, and make three
       highlights, a note, a bookmark and a shelf.
-- [ ] Owner action F: the owner signs in to the review account, adds their own AI key, presses Summarise on the article, and
-      removes the key. The summary stays, so a reviewer can see AI text and its Report button with no key and no cost.
+- [ ] Owner action F: the owner signs in to the review account, adds their own AI key, presses Turn on summaries and then
+      Summarise on the article, turns summaries off again, and removes the key. The summary stays, so a reviewer can see AI text and its Report button with no key and no cost.
 - [ ] Check both signed in on the emulator.
 
 If Google refuses the app because it can't try Ask, the owner adds a key with a spending limit at the provider and
