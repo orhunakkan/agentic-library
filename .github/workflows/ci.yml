@@ -197,12 +197,25 @@ jobs:
           persist-credentials: false
       # The runner has the SDK's tools and JDK 21, and Gradle's wrapper checks the hash of the Gradle it downloads. With no
       # upload key here, the release bundle is unsigned: only the owner's machine makes one that Play takes.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-
+      # Maven Central answers 429 to a runner whose address others have used a lot, and a failed job here holds up the
+      # deploy. Gradle keeps what it did download, so each further try asks for less.
       - name: Build the app and lint it
         working-directory: android
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
-          ./gradlew --no-daemon assembleDevDebug bundleProdRelease lintProdRelease
+          for wait in 60 120 0; do
+            if ./gradlew --no-daemon assembleDevDebug bundleProdRelease lintProdRelease; then exit 0; fi
+            sleep "$wait"
+          done
+          exit 1
 
   # image-arm64 below repeats this job for arm64, so change the two together.
   image:

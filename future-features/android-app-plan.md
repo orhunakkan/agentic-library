@@ -44,7 +44,7 @@ account's details or the service account file. They live in `~/.config/folio-and
 | 2 `assetlinks.json` | done | `feat: name the Android apps a site trusts in assetlinks.json` |
 | 3 Android project | done | `feat: add the Android app` |
 | 4 Repo check | done | `test: keep the Android app in step with the web manifest` |
-| 5 Verified on dev | not started | |
+| 5 Verified on dev | emulator done, but for what needs an account | Verified with no address bar and no bypass; links, the missing page and `/oauth/` behave. The phone waits for owner action D |
 | 6 Report endpoint | done | `feat: take reports of AI answers` |
 | 7 Report button in Ask | done | `feat: report an answer in Ask` |
 | 8 Report button elsewhere | done | `feat: report AI summaries, X-Ray, note answers and translations`. X-Ray entries are in `XrayIndex.tsx` |
