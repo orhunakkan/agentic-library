@@ -154,10 +154,22 @@ describe('upload', () => {
     })
   })
 
-  it('makes a draft', async () => {
-    const server = google({ [UPLOAD]: [200, { versionCode: 3 }], [PUT('alpha')]: [200, {}] })
+  it('makes a draft, and keeps what readers have now beside it', async () => {
+    const live = [
+      { name: '1.1.0', versionCodes: ['2'], status: 'inProgress', userFraction: 0.2 },
+      { name: '1.0.0', versionCodes: ['1'], status: 'completed' },
+    ]
+    const old = { name: '1.2.0', versionCodes: ['3'], status: 'draft' }
+    const server = google({
+      [UPLOAD]: [200, { versionCode: 3 }],
+      [`GET ${EDIT}/tracks/alpha`]: [200, { track: 'alpha', releases: [old, ...live] }],
+      [PUT('alpha')]: [200, {}],
+    })
     expect(await publish(server, 'upload', '--track', 'alpha', '--status', 'draft')).toBe(0)
-    expect(bodyOf(server, PUT('alpha'))).toMatchObject({ releases: [{ status: 'draft' }] })
+    expect(bodyOf(server, PUT('alpha'))).toEqual({
+      track: 'alpha',
+      releases: [expect.objectContaining({ status: 'draft', versionCodes: ['3'] }), ...live],
+    })
   })
 
   it('refuses a bundle that isn’t the version in version.properties, and deletes the edit', async () => {
@@ -257,6 +269,20 @@ describe('promote', () => {
     const body = bodyOf(everyone, PUT('production')) as { releases: unknown[] }
     expect(body.releases).toEqual([expect.objectContaining({ versionCodes: ['3'], status: 'completed' })])
     expect(body.releases[0]).not.toHaveProperty('userFraction')
+  })
+
+  it('raises a staged release from its own track, whatever has been uploaded since', async () => {
+    const running = { name: '1.2.0', versionCodes: ['3'], status: 'inProgress', userFraction: 0.2 }
+    const old = { name: '1.0.0', versionCodes: ['1'], status: 'completed' }
+    const server = google({
+      [`GET ${EDIT}/tracks/production`]: [200, { track: 'production', releases: [old, running] }],
+      [PUT('production')]: [200, {}],
+    })
+    expect(await publish(server, 'promote', '--from', 'production', '--to', 'production')).toBe(0)
+    expect(bodyOf(server, PUT('production'))).toEqual({
+      track: 'production',
+      releases: [{ name: '1.2.0', versionCodes: ['3'], status: 'completed' }],
+    })
   })
 
   it('stops when the track has nothing released', async () => {

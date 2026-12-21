@@ -13,6 +13,7 @@ import { isObject, isOneOf } from '../../src/shared/lib/json-shape.ts'
  *   pnpm android:publish fingerprints <versionCode>                print the SHA-256 of each key Play signs with
  *   pnpm android:publish upload --track internal [--status draft] [--rollout 0.2]
  *   pnpm android:publish promote --from alpha --to production [--rollout 0.2]
+ *   pnpm android:publish promote --from production --to production [--rollout 0.5]   raise a staged release
  *   pnpm android:publish listing                                   send the text and pictures in android/play/
  *
  * It signs in as a service account whose key is in `~/.config/folio-android/play-service-account.json`, or the file
@@ -192,6 +193,11 @@ function releasesOf(track: unknown): Release[] {
   )
 }
 
+const RELEASED = ['completed', 'inProgress'] as const
+
+/** Which of a track's releases stay beside a new one, by the new one's status; none beside one for everyone. */
+const KEPT_BESIDE: Readonly<Record<string, readonly string[]>> = { draft: RELEASED, inProgress: ['completed'] }
+
 const describeRelease = ({ name, versionCodes, status, userFraction }: Release) =>
   `${name ?? 'unnamed'} (${versionCodes.join(', ')}) ${status}${userFraction === undefined ? '' : `, ${Math.round(userFraction * 100)}%`}`
 
@@ -275,21 +281,21 @@ async function upload(play: Play, { log, root }: PublishOptions, track: Track, s
 }
 
 /**
- * Sets a track's release. While it goes to some readers only, the version everyone else has stays on the track beside
- * it; Play would otherwise take that one away.
+ * Sets a track's release. A list without a version readers have could take it away, so while the new one goes to some
+ * readers only, the version everyone else has stays beside it, and beside a draft everything released does.
  */
 async function putRelease(play: Play, edit: string, track: Track, release: Release) {
+  const kept = KEPT_BESIDE[release.status] ?? []
   const others =
-    release.status === 'inProgress'
+    kept.length > 0
       ? releasesOf(await play.request('GET', `${edit}/tracks/${track}`)).filter(
           (other) =>
-            other.status === 'completed' && !other.versionCodes.some((code) => release.versionCodes.includes(code)),
+            kept.includes(other.status) && !other.versionCodes.some((code) => release.versionCodes.includes(code)),
         )
       : []
   await play.request('PUT', `${edit}/tracks/${track}`, { track, releases: [release, ...others] })
 }
 
-const RELEASED = ['completed', 'inProgress'] as const
 const newest = ({ versionCodes }: Release) => Math.max(...versionCodes.map(Number))
 
 async function promote(play: Play, { log }: PublishOptions, from: Track, to: Track, rollout: number) {

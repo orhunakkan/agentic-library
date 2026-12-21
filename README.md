@@ -1332,7 +1332,7 @@ new in `android/play/<language>/whats-new.txt`, and then:
 (cd android && ./gradlew bundleProdRelease)
 pnpm android:publish upload --track internal                          # try it on a phone first
 pnpm android:publish promote --from internal --to production --rollout 0.2
-pnpm android:publish promote --from internal --to production          # everyone
+pnpm android:publish promote --from production --to production        # raise it to everyone
 ```
 
 `pnpm android:publish check` signs in and shows what is on each track, `fingerprints <versionCode>` prints the keys Play
