@@ -91,12 +91,23 @@ describe('serverOverview', () => {
     const one = await account('reader-one')
     await readyEbook(raw, one)
 
-    const { storage } = await serverOverview(raw)
-
-    const [{ size } = { size: '0' }] = await raw<
-      { size: string }[]
-    >`select pg_database_size(current_database()) as size`
-    expect(storage?.database).toBe(Number(size))
+    const databaseSize = async () => {
+      const [{ size } = { size: '0' }] = await raw<
+        { size: string }[]
+      >`select pg_database_size(current_database()) as size`
+      return Number(size)
+    }
+    /** Postgres's own upkeep can change the size at any time, so it is read before and after, until it held still. */
+    const { storage } = await vi.waitFor(
+      async () => {
+        const before = await databaseSize()
+        const overview = await serverOverview(raw)
+        expect(await databaseSize()).toBe(before)
+        expect(overview.storage?.database).toBe(before)
+        return overview
+      },
+      { timeout: 10_000 },
+    )
     if (!storage) throw new Error('storage wasn’t counted')
     expect(Object.keys(storage.parts).sort()).toEqual([...STORAGE_PARTS].sort())
     for (const part of STORAGE_PARTS) expect(storage.parts[part]).toBeGreaterThanOrEqual(0)
