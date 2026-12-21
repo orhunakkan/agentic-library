@@ -2717,6 +2717,7 @@ msgstr ""
 #: src/client/features/admin/ConfirmDialog.tsx
 #: src/client/features/admin/DeleteUserDialog.tsx
 #: src/client/features/admin/InviteDialog.tsx
+#: src/client/features/ai-reports/ReportAnswer.tsx
 #: src/client/features/ask-prompts/PromptForm.tsx
 #: src/client/features/ask-prompts/PromptsPage.tsx
 #: src/client/features/ask-voice/MicButton.tsx
@@ -2992,6 +2993,10 @@ msgstr ""
 msgid "Choose a new password"
 msgstr ""
 
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "Choose a reason."
+msgstr ""
+
 #: src/client/features/book-details/PairedEbook.tsx
 msgid "Choose an ebook"
 msgstr ""
@@ -3185,6 +3190,10 @@ msgstr ""
 
 #: src/client/features/highlights/HighlightPopover.tsx
 msgid "Colour"
+msgstr ""
+
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "Comment (optional)"
 msgstr ""
 
 #: src/client/features/github-repos/repo-messages.ts
@@ -3661,6 +3670,10 @@ msgstr ""
 
 #: src/client/features/notes/NoteEditor.tsx
 msgid "Couldn’t save, retrying"
+msgstr ""
+
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "Couldn’t send the report. Try again."
 msgstr ""
 
 #: src/client/features/book-details/SendBook.tsx
@@ -4917,6 +4930,10 @@ msgstr ""
 msgid "False notices"
 msgstr ""
 
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "False or misleading"
+msgstr ""
+
 #: src/client/features/account/account-messages.ts
 msgid "Fast and efficient: about $0.20–0.80 for a first question on a long book, a cent or two after that."
 msgstr ""
@@ -5211,6 +5228,7 @@ msgstr ""
 msgid "Folio costs nothing, and there’s no paid plan. Each account has storage limits, which the Storage section of your account page shows. They may change, and a lower limit never deletes what you already have."
 msgstr ""
 
+#: src/client/features/ai-reports/ReportAnswer.tsx
 #: src/client/features/notes/NoteAi.tsx
 msgid "Folio couldn’t be reached. Check your connection and try again."
 msgstr ""
@@ -5829,6 +5847,10 @@ msgstr ""
 msgid "Hard"
 msgstr ""
 
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "Harmful or dangerous"
+msgstr ""
+
 #: src/client/features/shelves/rules-text.ts
 msgid "has audiobook"
 msgstr ""
@@ -5836,6 +5858,10 @@ msgstr ""
 #: src/client/features/library/library-view.ts
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "Has audiobook"
+msgstr ""
+
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "Hateful or abusive"
 msgstr ""
 
 #: src/client/features/webhooks/WebhooksPage.tsx
@@ -9514,12 +9540,29 @@ msgctxt "activity event"
 msgid "repo.removed"
 msgstr ""
 
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgctxt "the button that reports an AI answer"
+msgid "Report"
+msgstr ""
+
 #: src/client/features/account/LanguageSection.tsx
 msgid "Report a mistake"
 msgstr ""
 
 #: src/routes/copyright.tsx
 msgid "Report anything else you believe is illegal to the same contact, saying what it is and why. Folio handles it the same way."
+msgstr ""
+
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "Report sent. Thank you."
+msgstr ""
+
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "Report this answer"
+msgstr ""
+
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "Reported"
 msgstr ""
 
 #: src/client/components/AccountMenu.tsx
@@ -10198,6 +10241,11 @@ msgstr ""
 msgid "Selection"
 msgstr ""
 
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgctxt "a report of an AI answer"
+msgid "Send"
+msgstr ""
+
 #: src/routes/confirm-email.tsx
 msgid "Send a new one from your account"
 msgstr ""
@@ -10269,6 +10317,10 @@ msgstr ""
 
 #: src/client/features/ask-voice/voice-messages.ts
 msgid "Sending your question…"
+msgstr ""
+
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "Sending…"
 msgstr ""
 
 #: src/client/features/admin/task-text.ts
@@ -10345,6 +10397,11 @@ msgstr ""
 
 #: src/client/features/reader/Reader.tsx
 msgid "Settings"
+msgstr ""
+
+#. Why an AI answer is reported: it has sexual content.
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "Sexual"
 msgstr ""
 
 #: src/client/features/reader/PageNav.tsx
@@ -10740,6 +10797,10 @@ msgstr ""
 
 #: src/server/mail/messages.ts
 msgid "Someone asked to reset the password of the Folio account “{username}”. To choose a new one, open this link:"
+msgstr ""
+
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "Something else"
 msgstr ""
 
 #: src/client/components/ErrorPage.tsx
@@ -12559,6 +12620,10 @@ msgstr ""
 msgid "This repository was refreshed on another device. Reload the page to highlight."
 msgstr ""
 
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "This sends the answer and your comment by email to the people who run this site. It doesn’t include your name, the book or your question."
+msgstr ""
+
 #: src/client/features/highlights/live-lists.ts
 msgid "This sentence is already highlighted."
 msgstr ""
@@ -13576,6 +13641,10 @@ msgstr ""
 msgid "What’s on Folio"
 msgstr ""
 
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "What’s wrong with it?"
+msgstr ""
+
 #: src/client/features/reader/SettingsPopover.tsx
 msgid "When the window has room for two."
 msgstr ""
@@ -14282,6 +14351,7 @@ msgstr ""
 msgid "You’ve been signed out. Sign in again, then import the book again."
 msgstr ""
 
+#: src/client/features/ai-reports/ReportAnswer.tsx
 #: src/client/features/book-details/lookup-problems.ts
 #: src/client/features/book-details/PrivateBookPage.tsx
 #: src/client/features/book-details/SendBook.tsx
@@ -14405,6 +14475,10 @@ msgstr ""
 
 #: src/client/features/gutenberg/gutenberg-client.ts
 msgid "You’ve searched or fetched many free books this hour. Try again in {minutes, plural, one {# minute} other {# minutes}}."
+msgstr ""
+
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "You’ve sent a lot of reports. Try again in an hour."
 msgstr ""
 
 #: src/client/features/webhooks/webhook-text.ts

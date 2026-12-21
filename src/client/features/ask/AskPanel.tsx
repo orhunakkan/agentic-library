@@ -26,6 +26,7 @@ import type { AskPromptChoice } from '~/shared/ask-prompts/prompts'
 import { intlLocale } from '~/shared/i18n/intl-locale'
 import { AI_PROVIDERS, type AiProvider, aiModelName, providerName } from '~/shared/lib/ai-models'
 import { codePointCount } from '~/shared/lib/code-point-count'
+import { ReportAnswer } from '../ai-reports/ReportAnswer'
 import { MicButton, switchRoot, switchThumb } from '../ask-voice/MicButton'
 import type { AskVoice } from '../ask-voice/use-ask-voice'
 import { VoiceNotices } from '../ask-voice/VoiceNotices'
@@ -613,7 +614,7 @@ function Turn({
   return (
     <li data-testid="ask-answer" data-key={turn.at}>
       <AnswerText text={turn.text} citations={turn.citations} onNavigate={onNavigate} onCite={onCite} />
-      <div className="mt-1.5 flex items-center gap-2 text-[12.5px] text-r-muted">
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-2 text-[12.5px] text-r-muted">
         {turn.stopped && <StoppedBadge />}
         <button
           type="button"
@@ -627,6 +628,7 @@ function Turn({
         </button>
         {voice?.canListen && <ListenButton voice={voice} index={index} text={turn.text} />}
         {canSave && !turn.stopped && <SaveToJournal ask={ask} index={index} bookSlug={bookSlug} at={turn.at} />}
+        <ReportAnswer surface="ask" text={plainAnswer(turn.text)} />
       </div>
     </li>
   )

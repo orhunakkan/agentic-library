@@ -2,9 +2,10 @@ import { useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import type { CardDraft } from '~/shared/ask/events'
 import type { ThreadStudy } from '~/shared/ask/thread'
+import { ReportAnswer } from '../ai-reports/ReportAnswer'
 import { AnswerText } from './AnswerText'
 import { SaveCardButton, useCardSaves } from './SaveCardButton'
-import { studyHeading } from './study'
+import { studyHeading, studyReport } from './study'
 
 export function CardsTurn({
   study,
@@ -75,6 +76,7 @@ export function CardsTurn({
           </li>
         ))}
       </ul>
+      <ReportAnswer surface="cards" text={studyReport(study)} />
     </li>
   )
 }

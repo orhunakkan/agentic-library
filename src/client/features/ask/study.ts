@@ -122,3 +122,17 @@ export function studyText(study: ThreadStudy): string {
   const items = study.cards.map((c, i) => `${i + 1}. ${c.front}\n${withoutMarkers(c.back)}`)
   return `Flashcards from ${where(study.span)}:\n\n${items.join('\n\n')}`
 }
+
+/**
+ * A quiz or flashcards as a report of them sends it: its text, with what the model said of each answer it marked. The
+ * reader's own answers aren't in it.
+ */
+export function studyReport(study: ThreadStudy): string {
+  if (study.kind !== 'quiz') return studyText(study)
+  const markings = study.questions.flatMap((question, i) =>
+    question.kind && question.markedBy === 'model' && question.feedback
+      ? [`Marking of ${i + 1}: ${question.feedback}`]
+      : [],
+  )
+  return [studyText(study), ...markings].join('\n\n')
+}

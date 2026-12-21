@@ -8,6 +8,7 @@ import type { AskSetup } from '~/server/ask/setup'
 import type { AskEvent } from '~/shared/ask/events'
 import type { RepoViewState } from '~/shared/github-repos/contract'
 import { REPO_ID, repoView } from '../../../../fixtures/offline-repos'
+import { reportSentBy, takingReports } from '../../../../support/client/ai-reports'
 import { testI18n } from '../../../../support/client/i18n'
 import { selectPhrase } from '../../../../support/client/page-text'
 import { mountAt } from '../../../../support/client/router'
@@ -84,12 +85,18 @@ function serve(events: AskEvent[] | { status: number; body: unknown }) {
   })
 }
 
-async function open(data: Ready = readme(), offline: { pictures: string[] } | null = null) {
+async function open(
+  data: Ready = readme(),
+  { offline = null, reports = false }: { offline?: { pictures: string[] } | null; reports?: boolean } = {},
+) {
   await mountAt(
     `/account/repos/${REPO_ID}?path=README.md`,
-    <ToastProvider>
-      <RepoViewer data={data} path="README.md" offline={offline} />
-    </ToastProvider>,
+    takingReports(
+      <ToastProvider>
+        <RepoViewer data={data} path="README.md" offline={offline} />
+      </ToastProvider>,
+      reports,
+    ),
     { viewer: { username: 'ada' } },
   )
 }
@@ -126,6 +133,22 @@ describe('Ask on the repository page', () => {
     await textOf('repo-ask-answer').toContain('It says Folio reads repositories')
     await expect.element(page.getByTestId('ask-citation')).toHaveAttribute('href', CITATION.pageHref)
     expect(asked).toEqual([{ path: 'README.md', question: 'What does it say?', quote: null, history: [] }])
+  })
+
+  it('reports an answer', async () => {
+    serve([
+      { type: 'text', text: 'It says Folio reads repositories.' },
+      { type: 'done', stop: 'end_turn' },
+    ])
+    await open(readme(), { reports: true })
+    await userEvent.click(page.getByTestId('repo-ask-toggle'))
+    await userEvent.fill(page.getByTestId('repo-ask-question'), 'What does it say?')
+    await userEvent.click(page.getByTestId('repo-ask-send'))
+    expect(await reportSentBy(page.getByTestId('ai-report'))).toEqual({
+      surface: 'repo',
+      reason: 'other',
+      answer: 'It says Folio reads repositories.',
+    })
   })
 
   it('says how to add a key when the reader has none', async () => {
@@ -213,7 +236,7 @@ describe('Ask on the repository page', () => {
   })
 
   it('has no Ask offline', async () => {
-    await open(readme(), { pictures: [] })
+    await open(readme(), { offline: { pictures: [] } })
     await expect.element(page.getByTestId('repo-title')).toBeVisible()
     await expect.element(page.getByTestId('repo-ask-toggle')).not.toBeInTheDocument()
   })

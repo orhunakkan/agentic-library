@@ -2,6 +2,7 @@ import '~/client/styles/app.css'
 import { type AnyRouter, createMemoryHistory, createRoute, createRouter, RouterProvider } from '@tanstack/react-router'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page } from 'vitest/browser'
+import { ReportAnswer } from '~/client/features/ai-reports/ReportAnswer'
 import { APP_CACHE_PREFIX, BOOKS_CACHE, saveNav } from '~/client/features/offline/store'
 import { Route as RootRoute } from '~/routes/__root'
 import { privateBookSlug } from '~/shared/content/book-slug'
@@ -59,7 +60,16 @@ const NO_NETWORK = () => Promise.reject(new TypeError('Failed to fetch'))
  */
 /** `update` types only the options a file route can change; the shell is the root's own. */
 RootRoute.update({ shellComponent: undefined } as never)
-const anyPage = createRoute({ getParentRoute: () => RootRoute, path: '$', component: () => <p>The page itself</p> })
+const anyPage = createRoute({
+  getParentRoute: () => RootRoute,
+  path: '$',
+  component: () => (
+    <>
+      <p>The page itself</p>
+      <ReportAnswer surface="ask" text="An answer." />
+    </>
+  ),
+})
 const brokenPage = createRoute({
   getParentRoute: () => RootRoute,
   path: 'broken',
@@ -142,6 +152,15 @@ describe('the app shell', () => {
     expect(tags).toContainEqual({ property: 'og:locale', content: 'en_XA' })
     server.getRootContext.mockResolvedValue({ viewer: null, locale: 'en' })
     expect(metaOf(await openAt('/library'))).toContainEqual({ property: 'og:locale', content: 'en_US' })
+  })
+
+  it('offers to report an AI answer only on a site that takes reports', async () => {
+    await openAt('/library')
+    await expect.element(body).toBeVisible()
+    expect(page.getByTestId('ai-report').query()).toBeNull()
+    server.getNavData.mockResolvedValue({ ...NAV, aiReports: true })
+    await openAt('/library')
+    await expect.element(page.getByTestId('ai-report')).toBeVisible()
   })
 
   it('translates the skip link', async () => {

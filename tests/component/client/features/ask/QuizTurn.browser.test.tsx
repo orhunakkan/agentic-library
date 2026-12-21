@@ -9,6 +9,7 @@ import { type BlankQuestion, type ChoiceQuestion, citationMarker, type ShortQues
 import type { Thread, ThreadQuiz } from '~/shared/ask/thread'
 import type { AiProvider } from '~/shared/lib/ai-models'
 import '~/client/styles/app.css'
+import { reportSentBy, takingReports } from '../../../../support/client/ai-reports'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { mountAt } from '../../../../support/client/router'
@@ -81,7 +82,7 @@ function Harness({ quiz, provider }: { quiz: ThreadQuiz; provider: AiProvider })
 const show = (
   quiz: ThreadQuiz,
   { provider = 'anthropic', locale }: { provider?: AiProvider; locale?: 'en' | 'en-XA' } = {},
-) => mountAt('/read/essays/history', <Harness quiz={quiz} provider={provider} />, { locale })
+) => mountAt('/read/essays/history', takingReports(<Harness quiz={quiz} provider={provider} />), { locale })
 
 const quizOf = (...questions: (ChoiceQuestion | BlankQuestion | ShortQuestion)[]) =>
   newQuiz('chapter', questions, { upTo: POSITION, resultId: RESULT })
@@ -245,6 +246,20 @@ describe('a short answer', () => {
     await second.getByRole('button', { name: 'I missed it' }).click()
     await expect.element(second.getByTestId('quiz-verdict')).toHaveTextContent('Not quite.')
     await expect.element(page.getByTestId('quiz-score')).toHaveTextContent('You got 1 of 2 right.')
+  })
+})
+
+describe('a report of a quiz', () => {
+  it('has the questions and what the model said of an answer, not the answer the reader gave', async () => {
+    await show(quizOf(short))
+    await GROUP_SHORT.getByRole('textbox', { name: 'Your answer' }).fill('My own words')
+    await GROUP_SHORT.getByRole('button', { name: 'Check' }).click()
+    await expect.element(GROUP_SHORT.getByTestId('quiz-verdict')).toBeVisible()
+    const body = (await reportSentBy(page.getByTestId('ai-report'))) as { surface: string; answer: string }
+    expect(body.surface).toBe('quiz')
+    expect(body.answer).toContain(short.question)
+    expect(body.answer).toContain('Marking of 1: Ŷēś.')
+    expect(body.answer).not.toContain('My own words')
   })
 })
 

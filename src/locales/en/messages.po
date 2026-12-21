@@ -2717,6 +2717,7 @@ msgstr "Can’t scan it? Type this key into the app instead:"
 #: src/client/features/admin/ConfirmDialog.tsx
 #: src/client/features/admin/DeleteUserDialog.tsx
 #: src/client/features/admin/InviteDialog.tsx
+#: src/client/features/ai-reports/ReportAnswer.tsx
 #: src/client/features/ask-prompts/PromptForm.tsx
 #: src/client/features/ask-prompts/PromptsPage.tsx
 #: src/client/features/ask-voice/MicButton.tsx
@@ -2992,6 +2993,10 @@ msgstr "Choose a model"
 msgid "Choose a new password"
 msgstr "Choose a new password"
 
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "Choose a reason."
+msgstr "Choose a reason."
+
 #: src/client/features/book-details/PairedEbook.tsx
 msgid "Choose an ebook"
 msgstr "Choose an ebook"
@@ -3186,6 +3191,10 @@ msgstr "Collections"
 #: src/client/features/highlights/HighlightPopover.tsx
 msgid "Colour"
 msgstr "Colour"
+
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "Comment (optional)"
+msgstr "Comment (optional)"
 
 #: src/client/features/github-repos/repo-messages.ts
 msgid "Commit"
@@ -3662,6 +3671,10 @@ msgstr "Couldn’t save your reading status. Try again."
 #: src/client/features/notes/NoteEditor.tsx
 msgid "Couldn’t save, retrying"
 msgstr "Couldn’t save, retrying"
+
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "Couldn’t send the report. Try again."
+msgstr "Couldn’t send the report. Try again."
 
 #: src/client/features/book-details/SendBook.tsx
 msgid "Couldn’t share the EPUB. Try again."
@@ -4917,6 +4930,10 @@ msgstr "Failing, no success yet"
 msgid "False notices"
 msgstr "False notices"
 
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "False or misleading"
+msgstr "False or misleading"
+
 #: src/client/features/account/account-messages.ts
 msgid "Fast and efficient: about $0.20–0.80 for a first question on a long book, a cent or two after that."
 msgstr "Fast and efficient: about $0.20–0.80 for a first question on a long book, a cent or two after that."
@@ -5211,6 +5228,7 @@ msgstr "Folio closes an account after its third valid notice."
 msgid "Folio costs nothing, and there’s no paid plan. Each account has storage limits, which the Storage section of your account page shows. They may change, and a lower limit never deletes what you already have."
 msgstr "Folio costs nothing, and there’s no paid plan. Each account has storage limits, which the Storage section of your account page shows. They may change, and a lower limit never deletes what you already have."
 
+#: src/client/features/ai-reports/ReportAnswer.tsx
 #: src/client/features/notes/NoteAi.tsx
 msgid "Folio couldn’t be reached. Check your connection and try again."
 msgstr "Folio couldn’t be reached. Check your connection and try again."
@@ -5829,6 +5847,10 @@ msgstr "Handwritten notes, some on this page"
 msgid "Hard"
 msgstr "Hard"
 
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "Harmful or dangerous"
+msgstr "Harmful or dangerous"
+
 #: src/client/features/shelves/rules-text.ts
 msgid "has audiobook"
 msgstr "has audiobook"
@@ -5837,6 +5859,10 @@ msgstr "has audiobook"
 #: src/client/features/shelves/SmartShelfDialog.tsx
 msgid "Has audiobook"
 msgstr "Has audiobook"
+
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "Hateful or abusive"
+msgstr "Hateful or abusive"
 
 #: src/client/features/webhooks/WebhooksPage.tsx
 msgid "Have Folio tell another service, such as Zapier, Make, n8n or Home Assistant, as soon as you change a highlight or save an article."
@@ -9514,6 +9540,11 @@ msgctxt "activity event"
 msgid "repo.removed"
 msgstr "repo.removed"
 
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgctxt "the button that reports an AI answer"
+msgid "Report"
+msgstr "Report"
+
 #: src/client/features/account/LanguageSection.tsx
 msgid "Report a mistake"
 msgstr "Report a mistake"
@@ -9521,6 +9552,18 @@ msgstr "Report a mistake"
 #: src/routes/copyright.tsx
 msgid "Report anything else you believe is illegal to the same contact, saying what it is and why. Folio handles it the same way."
 msgstr "Report anything else you believe is illegal to the same contact, saying what it is and why. Folio handles it the same way."
+
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "Report sent. Thank you."
+msgstr "Report sent. Thank you."
+
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "Report this answer"
+msgstr "Report this answer"
+
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "Reported"
+msgstr "Reported"
 
 #: src/client/components/AccountMenu.tsx
 #: src/client/components/AppSidebar.tsx
@@ -10198,6 +10241,11 @@ msgstr "Selected books"
 msgid "Selection"
 msgstr "Selection"
 
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgctxt "a report of an AI answer"
+msgid "Send"
+msgstr "Send"
+
 #: src/routes/confirm-email.tsx
 msgid "Send a new one from your account"
 msgstr "Send a new one from your account"
@@ -10270,6 +10318,10 @@ msgstr "Sending a notice"
 #: src/client/features/ask-voice/voice-messages.ts
 msgid "Sending your question…"
 msgstr "Sending your question…"
+
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "Sending…"
+msgstr "Sending…"
 
 #: src/client/features/admin/task-text.ts
 msgid "Sends readers’ webhooks, and tries again those that failed."
@@ -10346,6 +10398,11 @@ msgstr "Set status"
 #: src/client/features/reader/Reader.tsx
 msgid "Settings"
 msgstr "Settings"
+
+#. Why an AI answer is reported: it has sexual content.
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "Sexual"
+msgstr "Sexual"
 
 #: src/client/features/reader/PageNav.tsx
 #: src/client/features/reader/Reader.tsx
@@ -10741,6 +10798,10 @@ msgstr "Someone asked to create a Folio account with this address. To choose a u
 #: src/server/mail/messages.ts
 msgid "Someone asked to reset the password of the Folio account “{username}”. To choose a new one, open this link:"
 msgstr "Someone asked to reset the password of the Folio account “{username}”. To choose a new one, open this link:"
+
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "Something else"
+msgstr "Something else"
 
 #: src/client/components/ErrorPage.tsx
 msgid "Something went wrong"
@@ -12559,6 +12620,10 @@ msgstr "This repository isn’t downloaded on this device."
 msgid "This repository was refreshed on another device. Reload the page to highlight."
 msgstr "This repository was refreshed on another device. Reload the page to highlight."
 
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "This sends the answer and your comment by email to the people who run this site. It doesn’t include your name, the book or your question."
+msgstr "This sends the answer and your comment by email to the people who run this site. It doesn’t include your name, the book or your question."
+
 #: src/client/features/highlights/live-lists.ts
 msgid "This sentence is already highlighted."
 msgstr "This sentence is already highlighted."
@@ -13576,6 +13641,10 @@ msgstr "What your account holds, and the most this server lets each account keep
 msgid "What’s on Folio"
 msgstr "What’s on Folio"
 
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "What’s wrong with it?"
+msgstr "What’s wrong with it?"
+
 #: src/client/features/reader/SettingsPopover.tsx
 msgid "When the window has room for two."
 msgstr "When the window has room for two."
@@ -14282,6 +14351,7 @@ msgstr "You’ve been signed out. Sign in again, then import the audiobook again
 msgid "You’ve been signed out. Sign in again, then import the book again."
 msgstr "You’ve been signed out. Sign in again, then import the book again."
 
+#: src/client/features/ai-reports/ReportAnswer.tsx
 #: src/client/features/book-details/lookup-problems.ts
 #: src/client/features/book-details/PrivateBookPage.tsx
 #: src/client/features/book-details/SendBook.tsx
@@ -14406,6 +14476,10 @@ msgstr "You’ve saved a lot in the last minute. Wait a moment, then try again."
 #: src/client/features/gutenberg/gutenberg-client.ts
 msgid "You’ve searched or fetched many free books this hour. Try again in {minutes, plural, one {# minute} other {# minutes}}."
 msgstr "You’ve searched or fetched many free books this hour. Try again in {minutes, plural, one {# minute} other {# minutes}}."
+
+#: src/client/features/ai-reports/ReportAnswer.tsx
+msgid "You’ve sent a lot of reports. Try again in an hour."
+msgstr "You’ve sent a lot of reports. Try again in an hour."
 
 #: src/client/features/webhooks/webhook-text.ts
 msgid "You’ve sent ten tests in the last hour. Try again later."

@@ -8,6 +8,7 @@ import { pageLabelText } from '~/client/lib/page-label'
 import { useOnline } from '~/client/lib/use-online'
 import type { PagePosition } from '~/shared/content/position'
 import type { QuizChapterView, QuizResultsState, StudyGuideView } from '~/shared/quizzes/contract'
+import { ReportAnswer } from '../ai-reports/ReportAnswer'
 import { AnswerText } from '../ask/AnswerText'
 import { plainAnswer } from '../ask/answer-format'
 import { deleteQuizResults, deleteStudyGuide, listQuizResults } from './quiz-results-client'
@@ -266,6 +267,7 @@ function StudyGuide({
           <button type="button" onClick={() => void copy()} data-testid="ask-guide-copy" className={textButton}>
             {t`Copy`}
           </button>
+          <ReportAnswer surface="guide" text={plainAnswer(guide.text)} />
         </div>
         <AskedDelete
           label={t`Delete guide`}

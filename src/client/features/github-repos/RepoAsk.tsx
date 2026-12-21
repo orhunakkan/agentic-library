@@ -8,8 +8,10 @@ import { questionWithQuote, type ThreadTurn } from '~/shared/ask/thread'
 import type { RepoView } from '~/shared/github-repos/contract'
 import { type AiProvider, aiModelName } from '~/shared/lib/ai-models'
 import { codePointCount } from '~/shared/lib/code-point-count'
+import { ReportAnswer } from '../ai-reports/ReportAnswer'
 import { AnswerText } from '../ask/AnswerText'
 import { AskFailureNotice } from '../ask/AskFailureNotice'
+import { plainAnswer } from '../ask/answer-format'
 import { type AskProblem, historyFor, QUESTION_MAX } from '../ask/ask-client'
 import { canRetry, problemMessage } from '../ask/ask-problems'
 import {
@@ -426,6 +428,11 @@ function Thread({
               <li key={`answer-${turn.at}`} data-testid="repo-ask-answer">
                 <AnswerText text={turn.text} citations={turn.citations} />
                 {turn.stopped && <p className="mt-1 text-[13px] text-muted">{t`Stopped.`}</p>}
+                {turn.text.trim() && (
+                  <div className="mt-1 -ml-2">
+                    <ReportAnswer surface="repo" text={plainAnswer(turn.text)} site />
+                  </div>
+                )}
               </li>
             ),
           )}

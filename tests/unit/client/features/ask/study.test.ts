@@ -7,6 +7,7 @@ import {
   score,
   scoreLine,
   studyHeading,
+  studyReport,
   studyText,
   verdict,
 } from '~/client/features/ask/study'
@@ -39,6 +40,26 @@ const unanswered = { given: null, right: null, markedBy: null, feedback: null }
 
 /** A quiz with its questions as given, whatever was answered. */
 const quizOf = (...questions: ThreadQuestion[]): ThreadQuiz => ({ kind: 'quiz', span: 'chapter', questions })
+
+describe('studyReport', () => {
+  it('is the quiz as text, with what the model said of each answer it marked, but no answer the reader gave', () => {
+    const marked = {
+      ...short,
+      given: 'My own words',
+      right: false,
+      markedBy: 'model',
+      feedback: 'Not to help.',
+    } as const
+    const quiz = quizOf({ ...question(1), picked: 2 }, marked)
+    expect(studyReport(quiz)).toBe(`${studyText(quiz)}\n\nMarking of 2: Not to help.`)
+    expect(studyReport(quiz)).not.toContain('My own words')
+  })
+
+  it('is the text alone with nothing marked by the model', () => {
+    const quiz = newQuiz('chapter', [question(1), short])
+    expect(studyReport(quiz)).toBe(studyText(quiz))
+  })
+})
 
 describe('a mixed quiz', () => {
   it('starts with nothing answered, whatever the type', () => {

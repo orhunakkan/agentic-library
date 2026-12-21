@@ -20,6 +20,7 @@ import { isObject as isRecord } from '~/shared/lib/json-shape'
 import '~/client/styles/app.css'
 import { chapterFixture, metaFor } from '../../../../fixtures/books'
 import { fixtureCatalog } from '../../../../fixtures/catalog'
+import { reportSentBy, takingReports } from '../../../../support/client/ai-reports'
 import { json } from '../../../../support/client/answers'
 import { CLAUDE_SETUP, voiceAt } from '../../../../support/client/ask-voice'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
@@ -160,7 +161,7 @@ async function openPanel({
   const onClose = vi.fn()
   await mountAt(
     VIEW.canonicalPath,
-    <Harness signedIn={signedIn} initialQuote={quote} onClose={onClose} width={width} voice={voice} />,
+    takingReports(<Harness signedIn={signedIn} initialQuote={quote} onClose={onClose} width={width} voice={voice} />),
     {
       viewer: signedIn ? { username: 'reader' } : null,
     },
@@ -351,6 +352,46 @@ describe('AskPanel', () => {
     write.mockRejectedValue(new Error('denied'))
     await thread.getByRole('button', { name: 'Copy' }).click()
     await expect.element(toast).toHaveTextContent('Couldn’t copy the answer')
+  })
+
+  it('reports an answer without its source marks', async () => {
+    await openReadyPanel()
+    const stream = streamNextAnswer()
+    await askByTyping('Why does history matter?')
+    stream.send({ type: 'text', text: 'Every mind is one mind.' }, { type: 'citation', ...CITATION })
+    expect(thread.getByRole('button', { name: 'Report' }).query()).toBeNull()
+    stream.send({ type: 'done', stop: 'end_turn' })
+    expect(await reportSentBy(thread.getByTestId('ai-report'))).toEqual({
+      surface: 'ask',
+      reason: 'other',
+      answer: 'Every mind is one mind.',
+    })
+  })
+
+  it('reports a set of flashcards', async () => {
+    const source = { position: positionOf(VIEW), label: 'Ch. 1 · p. 2' }
+    const cards = [{ front: 'Who?', back: `Everyone.${citationMarker(0)}`, citations: [CITATION], source }]
+    const saved: Thread = {
+      v: 1,
+      wholeBook: false,
+      turns: [
+        { role: 'user', text: 'Make flashcards', citations: [], at: 1 },
+        {
+          role: 'assistant',
+          text: 'Flashcards',
+          citations: [],
+          at: 2,
+          study: { kind: 'cards', span: 'chapter', cards },
+        },
+      ],
+    }
+    localStorage.setItem(threadKey(VIEW.book.slug), JSON.stringify(saved))
+    await openReadyPanel()
+    expect(await reportSentBy(thread.getByTestId('ai-report'))).toEqual({
+      surface: 'cards',
+      reason: 'other',
+      answer: 'Flashcards from this chapter so far:\n\n1. Who?\nEveryone.',
+    })
   })
 
   it('clears the thread back to the suggestions, and forgets it', async () => {

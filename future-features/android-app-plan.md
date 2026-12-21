@@ -46,7 +46,7 @@ account's details or the service account file. They live in `~/.config/folio-and
 | 4 Repo check | done | `test: keep the Android app in step with the web manifest` |
 | 5 Verified on dev | not started | |
 | 6 Report endpoint | done | `feat: take reports of AI answers` |
-| 7 Report button in Ask | not started | |
+| 7 Report button in Ask | done | `feat: report an answer in Ask` |
 | 8 Report button elsewhere | not started | |
 | 9 Account deletion page | not started | |
 | 10 CI job | not started | |
@@ -286,8 +286,8 @@ failing, and an audit row without the answer's text.
 
 ### Task 7: The report button, in Ask
 
-- [ ] `src/client/features/ai-reports/ReportAnswer.tsx`: a "Report" button with a flag icon that opens a Base UI dialog
-      (as `CommandPalette.tsx` uses), with the five reasons as radio buttons, a comment box, Send and Cancel. The dialog
+- [ ] `src/client/features/ai-reports/ReportAnswer.tsx`: a "Report" button with a flag icon that opens a native modal
+      (`Modal`, as `NoteAi.tsx` uses; a Base UI dialog would open underneath that one), with the five reasons as radio buttons, a comment box, Send and Cancel. The dialog
       says exactly what goes: "This sends the answer and your comment by email to the people who run this site. It
       doesn't include your name, the book or your question." After sending, a toast says "Report sent. Thank you."
 - [ ] A context, false unless `RootComponent` sets it from `nav.aiReports`. The button shows nothing when it is false,

@@ -19,6 +19,7 @@ import { SiteFooter } from '~/client/components/SiteFooter'
 import { SiteMotion } from '~/client/components/SiteMotion'
 import { ToastProvider } from '~/client/components/Toast'
 import { TopBar } from '~/client/components/TopBar'
+import { AiReportsProvider } from '~/client/features/ai-reports/ReportAnswer'
 import { registerServiceWorker } from '~/client/features/install/service-worker'
 import { offlineFallback } from '~/client/features/offline/network'
 import { reconcileDownloads } from '~/client/features/offline/reconcile'
@@ -142,32 +143,34 @@ function RootComponent() {
     <SiteMotion>
       <ToastProvider>
         <SendChangesMadeOffline username={username} />
-        <PlayerProvider signedIn={viewer !== null}>
-          <CommandPaletteProvider>
-            {shell !== 'reader' && (
-              <a
-                href="#main"
-                data-testid="skip-link"
-                className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-xl focus:bg-accent-fill focus:px-4 focus:py-2.5 focus:text-[15px] focus:font-semibold focus:text-on-accent"
-              >
-                {t`Skip to content`}
-              </a>
-            )}
-            {shell === 'home' ? (
-              <Outlet />
-            ) : (
-              <div className="lg:flex">
-                {shell === 'app' && <AppSidebar nav={nav} viewer={viewer} />}
-                <div className="min-w-0 flex-1">
-                  <TopBar nav={nav} viewer={viewer} alwaysShown={shell === 'reader'} />
-                  <Outlet />
-                  <SiteFooter sourceUrl={nav.sourceUrl} signedIn={viewer !== null} />
+        <AiReportsProvider value={nav.aiReports}>
+          <PlayerProvider signedIn={viewer !== null}>
+            <CommandPaletteProvider>
+              {shell !== 'reader' && (
+                <a
+                  href="#main"
+                  data-testid="skip-link"
+                  className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-xl focus:bg-accent-fill focus:px-4 focus:py-2.5 focus:text-[15px] focus:font-semibold focus:text-on-accent"
+                >
+                  {t`Skip to content`}
+                </a>
+              )}
+              {shell === 'home' ? (
+                <Outlet />
+              ) : (
+                <div className="lg:flex">
+                  {shell === 'app' && <AppSidebar nav={nav} viewer={viewer} />}
+                  <div className="min-w-0 flex-1">
+                    <TopBar nav={nav} viewer={viewer} alwaysShown={shell === 'reader'} />
+                    <Outlet />
+                    <SiteFooter sourceUrl={nav.sourceUrl} signedIn={viewer !== null} />
+                  </div>
                 </div>
-              </div>
-            )}
-            <PlayerDock />
-          </CommandPaletteProvider>
-        </PlayerProvider>
+              )}
+              <PlayerDock />
+            </CommandPaletteProvider>
+          </PlayerProvider>
+        </AiReportsProvider>
       </ToastProvider>
     </SiteMotion>
   )

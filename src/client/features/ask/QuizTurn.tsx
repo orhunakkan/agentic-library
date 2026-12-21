@@ -4,10 +4,11 @@ import { useState } from 'react'
 import { cn } from '~/client/lib/cn'
 import type { ThreadChoice, ThreadQuestion, ThreadStudy } from '~/shared/ask/thread'
 import type { AiProvider } from '~/shared/lib/ai-models'
+import { ReportAnswer } from '../ai-reports/ReportAnswer'
 import type { QuizMarks } from '../quizzes/use-quiz-marks'
 import { AnswerText } from './AnswerText'
 import { SaveCardButton, useCardSaves } from './SaveCardButton'
-import { cardFromQuestion, letter, score, scoreLine, studyHeading, verdict } from './study'
+import { cardFromQuestion, letter, score, scoreLine, studyHeading, studyReport, verdict } from './study'
 import { WrittenQuestion } from './WrittenQuestion'
 
 const quizButton =
@@ -113,6 +114,7 @@ export function QuizTurn({
           onGuide={onGuide}
         />
       )}
+      <ReportAnswer surface="quiz" text={studyReport(study)} />
       <p className="sr-only" aria-live="polite" data-testid="quiz-status">
         <span key={said.count}>{said.text}</span>
       </p>

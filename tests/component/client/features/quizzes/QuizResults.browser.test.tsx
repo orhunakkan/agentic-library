@@ -7,6 +7,7 @@ import { positionOf } from '~/shared/content/reader-view'
 import type { QuizChapterView, StudyGuideView } from '~/shared/quizzes/contract'
 import '~/client/styles/app.css'
 import { chapterFixture } from '../../../../fixtures/books'
+import { reportSentBy, takingReports } from '../../../../support/client/ai-reports'
 import { expectNoAxeViolations } from '../../../../support/client/axe'
 import { untranslatedWords, visibleText } from '../../../../support/client/i18n'
 import { readerViewAt } from '../../../../support/client/reader-view'
@@ -66,23 +67,27 @@ async function showResults(
     chapters = CHAPTERS,
     guide = null,
     busy = false,
-  }: { chapters?: QuizChapterView[]; guide?: StudyGuideView | null; busy?: boolean } = {},
+    reports = false,
+  }: { chapters?: QuizChapterView[]; guide?: StudyGuideView | null; busy?: boolean; reports?: boolean } = {},
 ) {
   client.listQuizResults.mockResolvedValue({ state: 'ready', chapters, guide })
   await mountAt(
     VIEW.canonicalPath,
-    <ToastProvider>
-      <QuizResults
-        book="essays"
-        position={positionOf(VIEW)}
-        enabled
-        reloadKey={0}
-        busy={busy}
-        onFollowUp={vi.fn()}
-        onWriteGuide={onWriteGuide}
-        onDeleted={onDeleted}
-      />
-    </ToastProvider>,
+    takingReports(
+      <ToastProvider>
+        <QuizResults
+          book="essays"
+          position={positionOf(VIEW)}
+          enabled
+          reloadKey={0}
+          busy={busy}
+          onFollowUp={vi.fn()}
+          onWriteGuide={onWriteGuide}
+          onDeleted={onDeleted}
+        />
+      </ToastProvider>,
+      reports,
+    ),
     { locale },
   )
   await expect.element(page.getByTestId('ask-quiz-results')).toBeVisible()
@@ -159,6 +164,16 @@ describe('the study guide', () => {
     write.mockRejectedValue(new Error('denied'))
     await guideBox.getByRole('button', { name: 'Copy' }).click()
     await expect.element(page.getByTestId('toast').getByText('Couldn’t copy the study guide')).toBeVisible()
+  })
+
+  it('can be reported, without its markers', async () => {
+    await showResults('en', { guide: GUIDE, reports: true })
+    await openGuide()
+    expect(await reportSentBy(guideBox.getByTestId('ai-report'))).toEqual({
+      surface: 'guide',
+      reason: 'other',
+      answer: 'Ŕēàđ àĝàĩñ.\n\n**Ţĥē Ƀàĺĺ**\n\nŜĥē śţàýś ĥōmē.',
+    })
   })
 
   it('is deleted after asking, leaving the results', async () => {
