@@ -296,7 +296,7 @@ export function PrivateAudiobookPage({
       <Header page={page} rating={rating} status={status} offline={offline} startAt={startAt} />
       {offer && <OfferCard offer={offer} />}
       {!offer && hydrated && !offline && !page.image && <CoverPrompt actions={actions} />}
-      <div className="grid gap-12 py-12">
+      <div className="grid grid-cols-1 gap-12 py-12">
         <About page={page} />
         <BookJournal slug={page.slug} journal={journal} />
         {!offline && <PairedEbook page={page} />}

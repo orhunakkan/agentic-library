@@ -165,6 +165,15 @@ describe('the private audiobook page', () => {
     await expectNoAxeViolations()
   })
 
+  it('fits a phone, however long the titles of the ebooks it can be paired with', async () => {
+    await page.viewport(412, 800)
+    const title = 'The Adventures of Sherlock Holmes, and Other Stories of the Detective'
+    const choices = [{ id: EBOOK_ID, title, author: 'Arthur Conan Doyle', suggested: false }]
+    await openAudiobook(privateAudiobook({ pair: { ebook: null, choices } }))
+    await expect.element(page.getByLabelText('Ebook')).toBeVisible()
+    expect(document.documentElement.scrollWidth).toBe(412)
+  })
+
   it('names its place in its series under the author, lists the series, and fills the series fields', async () => {
     await openAudiobook(privateAudiobook({ details: { ...NO_DETAILS, series: 'The Expanse', seriesNumber: 3 } }))
     await expect.element(main.getByTestId('private-book-series')).toHaveTextContent('Book 3 of The Expanse')

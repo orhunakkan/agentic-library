@@ -1053,7 +1053,7 @@ export function PrivateBookPage({
       <Header page={page} rating={rating} status={status} />
       {offer && <OfferCard offer={offer} />}
       {!offer && hydrated && !page.image && !page.article && <CoverPrompt actions={actions} />}
-      <div className="grid gap-12 py-12">
+      <div className="grid grid-cols-1 gap-12 py-12">
         <About page={page} />
         <BookJournal slug={page.slug} journal={journal} />
         <Contents page={page} />
