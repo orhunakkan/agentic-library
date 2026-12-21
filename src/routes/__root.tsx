@@ -7,6 +7,7 @@ import {
   HeadContent,
   Outlet,
   Scripts,
+  useHydrated,
   useRouter,
   useRouterState,
 } from '@tanstack/react-router'
@@ -124,7 +125,13 @@ function RootComponent() {
   const username = viewer?.username ?? null
   useSync(username)
   useReadingTime(username)
-  const shell = useRouterState({ select: (s) => shellFor(s.location.pathname) })
+  /**
+   * The offline shell is prerendered as the home page, so a page opened from it is drawn that way until React has taken
+   * the shell over. Otherwise React finds another page than the shell's, draws the document again, and `<html>` loses what the boot script set on
+   * it: the dark theme and the reader's text settings.
+   */
+  const hydrated = useHydrated()
+  const shell = useRouterState({ select: (s) => (fromShell && !hydrated ? 'home' : shellFor(s.location.pathname)) })
   useEffect(() => {
     document.documentElement.dataset.hydrated = 'true'
     void registerServiceWorker({

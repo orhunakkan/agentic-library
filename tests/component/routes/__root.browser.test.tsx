@@ -1,5 +1,9 @@
 import '~/client/styles/app.css'
+import { I18nProvider } from '@lingui/react'
 import { type AnyRouter, createMemoryHistory, createRoute, createRouter, RouterProvider } from '@tanstack/react-router'
+import type { ReactNode } from 'react'
+import { hydrateRoot } from 'react-dom/client'
+import { renderToString } from 'react-dom/server'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { ReportAnswer } from '~/client/features/ai-reports/ReportAnswer'
@@ -10,7 +14,7 @@ import { pageI18n } from '~/shared/i18n/catalogs'
 import type { SyncState } from '~/shared/sync/sync'
 import { BOOK_ID } from '../../fixtures/private-books'
 import { expectNoAxeViolations } from '../../support/client/axe'
-import { type TestLocale, untranslatedWords } from '../../support/client/i18n'
+import { type TestLocale, testI18n, untranslatedWords } from '../../support/client/i18n'
 import { mount } from '../../support/client/mount'
 
 /** What getNavData sends, as the shell's sidebar, top bar and footer read it. */
@@ -101,7 +105,27 @@ beforeEach(async () => {
   vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
 })
 
+function rootMatch(router: AnyRouter) {
+  const [match] = router.state.matches
+  if (!match) throw new Error('the root has no match')
+  return match
+}
 const rootContext = (router: AnyRouter): Record<string, unknown> => ({ ...router.state.matches[0]?.context })
+/** The app at `url`, with the root's context as the offline shell carries it: as it was prerendered. */
+async function openedFromShell(url: string): Promise<ReactNode> {
+  const router = createRouter({
+    routeTree,
+    context: { requestId: undefined },
+    history: createMemoryHistory({ initialEntries: [url] }),
+  })
+  await router.load()
+  Object.assign(rootMatch(router).context, { shell: true })
+  return (
+    <I18nProvider i18n={testI18n('en')}>
+      <RouterProvider router={router} />
+    </I18nProvider>
+  )
+}
 const metaOf = (router: AnyRouter) => router.state.matches[0]?.meta ?? []
 const body = page.getByText('The page itself')
 const skipLink = page.getByRole('link', { name: 'Skip to content' })
@@ -125,6 +149,22 @@ describe('the app shell', () => {
     await expect.element(sourceLink).toHaveAttribute('href', 'https://example.com/folio-source')
     expect(rootContext(router)).toMatchObject({ viewer: null, offline: false, shell: false })
     expect(document.documentElement.dataset.hydrated).toBe('true')
+  })
+
+  it('takes over the offline shell, which is the home page, at another page’s address, then draws that page’s frame', async () => {
+    const shell = renderToString(await openedFromShell('/'))
+    expect(shell).toContain('Skip to content')
+    const host = document.createElement('div')
+    host.innerHTML = shell
+    document.body.append(host)
+    const recovered = vi.fn()
+    const root = hydrateRoot(host, await openedFromShell('/library'), { onRecoverableError: recovered })
+    onTestFinished(() => {
+      root.unmount()
+      host.remove()
+    })
+    await expect.element(menuButton).toBeInTheDocument()
+    expect(recovered).not.toHaveBeenCalled()
   })
 
   it('takes the reader from the server into the context', async () => {
