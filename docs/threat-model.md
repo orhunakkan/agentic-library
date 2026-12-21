@@ -173,6 +173,38 @@ Accepted:
 - With private addresses allowed, another name for this machine reaches Folio's own port, with no session and only to
   POST.
 
+### Reports of AI answers
+
+A reader can report an answer that AI wrote, which emails it to `SITE_CONTACT` (`src/server/ai-reports/`).
+
+| | Threat | In place |
+| --- | --- | --- |
+| T | A report that fakes a link or a header in the email | The email is plain text, its subject is made of a fixed list of reasons, and it goes through Resend's JSON API, so nothing a reader writes can become a header |
+| R | Reports nobody can trace | The activity log keeps who sent one, when, its reason and where the answer was |
+| I | A report telling the operator what someone reads | It carries the answer, the comment and the model's name alone. The parser refuses any other field, such as the book or the question, and the dialog says what is sent before it is |
+| D | Filling the operator's inbox, or using up the mail allowance | Signed in only, 20 an hour a reader, 4,000 characters of the answer and 1,000 of the comment |
+
+Accepted:
+
+- The text of an answer comes from the reader's browser, so a report can hold words no model wrote. It is read by a person
+  and starts nothing by itself.
+
+### The Android app
+
+A small wrapper that opens the site in the reader's own browser (`android/`). It holds no session, key or book: those
+stay in the browser.
+
+| | Threat | In place |
+| --- | --- | --- |
+| S | Another app or site posing as Folio's app | The browser hides its address bar only for an app whose signing key the site names in `/.well-known/assetlinks.json` (`ANDROID_APPS`). A wrong or missing fingerprint only brings the address bar back |
+| T | Another app starting the exported activity with an address of its own | Links reach it only for Folio's own host and the paths in the manifest. The browser shows an address bar on any other site |
+| I | A file shared to Folio that the sender may not read | Android hands over a file only with the sending app's own read grant, and it is posted to the site's importer, where the reader sees it before anything is saved |
+| E | The exported service being called by any app | It is `androidbrowserhelper`'s, and answers only the browser it has verified |
+
+Accepted:
+
+- A link to `/oauth/` never opens in the app, so an app that asks to connect finishes in the browser it began in.
+
 ### Transcribing audiobooks
 
 A reader has their audiobook transcribed by the operator's server (`TRANSCRIPTION_URL`) or by OpenAI on their own key,

@@ -1248,6 +1248,10 @@ msgstr "<0>Otros lectores Kobo reciben el archivo por USB</0>."
 msgid "<0>Page </0>{number}"
 msgstr "<0>Página </0>{number}"
 
+#: src/routes/delete-account.tsx
+msgid "<0>Reset your password</0>, then sign in. If that doesn’t work, write from your account’s email address to <1/>."
+msgstr ""
+
 #: src/client/features/player/PlayerFrames.tsx
 msgid "<0>Sleep · </0>{remaining}"
 msgstr "<0>Temporizador · </0>{remaining}"
@@ -3221,6 +3225,10 @@ msgstr "Confirma la contraseña nueva"
 msgid "Confirm password"
 msgstr "Confirma la contraseña"
 
+#: src/routes/delete-account.tsx
+msgid "Confirm that it’s you, and press Delete my account."
+msgstr ""
+
 #: src/client/features/account/ConfirmFirst.tsx
 msgid "Confirm with {name}"
 msgstr "Confirmar con {name}"
@@ -3998,6 +4006,10 @@ msgstr "Eliminar usuario"
 msgid "Delete X-Ray for this book"
 msgstr "Eliminar el X-Ray de este libro"
 
+#: src/routes/delete-account.tsx
+msgid "Delete your Folio account"
+msgstr ""
+
 #: src/client/features/quizzes/QuizResults.tsx
 msgid "Delete your quiz results and study guide for this book? Your conversation stays."
 msgstr "¿Eliminar los resultados de tus cuestionarios y la guía de estudio de este libro? Tu conversación se mantiene."
@@ -4072,6 +4084,10 @@ msgstr "Eliminada. Las voces dicen la palabra tal como está escrita desde el pr
 #: src/client/features/admin/task-text.ts
 msgid "Deletes what has expired, such as old sessions, sign-up links and keys, emailed files after 30 days, and activity older than a year."
 msgstr "Elimina lo que ha caducado, como sesiones antiguas, enlaces para crear cuenta y claves, archivos enviados por correo después de 30 días y la actividad de más de un año."
+
+#: src/routes/delete-account.tsx
+msgid "Deleting only some of your data"
+msgstr ""
 
 #: src/client/features/webhooks/webhook-text.ts
 msgid "Delivered"
@@ -4593,6 +4609,10 @@ msgstr "email.verified"
 #: src/client/features/admin/admin-client.ts
 msgid "Enable"
 msgstr "Activar"
+
+#: src/routes/delete-account.tsx
+msgid "Encrypted backups, for up to eight months. They’re there to recover the site after a failure, not to bring an account back."
+msgstr ""
 
 #: src/client/features/ask-voice/VoiceNotices.tsx
 msgid "End conversation"
@@ -5478,6 +5498,10 @@ msgid "Folio: read it, hear it, ask it"
 msgstr "Folio: léelo, escúchalo, pregúntale"
 
 #: src/routes/privacy.tsx
+msgid "Folio’s Android app opens this same site in the browser on your phone, so all of this page applies there too. The app collects nothing of its own. Google Play, if you install it from there, tells Folio’s operator how often it was installed and how often it crashed, in totals and in crash reports that don’t name anyone."
+msgstr ""
+
+#: src/routes/privacy.tsx
 msgid "Folio’s code is public, and your data isn’t part of it."
 msgstr ""
 
@@ -5988,6 +6012,18 @@ msgstr "Cuánto texto lee el modelo a la vez. Folio envía las páginas más cer
 msgid "How the PDF was read"
 msgstr "Cómo se leyó el PDF"
 
+#: src/routes/delete-account.tsx
+msgid "How to delete it"
+msgstr ""
+
+#: src/routes/privacy.tsx
+msgid "How to delete your account, also when you can’t sign in, is on <0>a page of its own</0>."
+msgstr ""
+
+#: src/routes/delete-account.tsx
+msgid "How to delete your Folio account, what goes with it, and what stays for a while."
+msgstr ""
+
 #: src/routes/copyright.tsx
 msgid "How to report a book or article on Folio that you think infringes your copyright, and what happens next."
 msgstr ""
@@ -6094,6 +6130,10 @@ msgstr ""
 
 #: src/routes/privacy.tsx
 msgid "If you ask by voice, your browser turns your speech into text. In Chrome and Firefox it does that on your device when it can. Otherwise, and only after you agree, your browser’s maker (Google, Apple or Microsoft) receives the audio to do it. Folio receives only the text, as if you had typed it. Answers are read aloud by your device. In a conversation the microphone opens again after each answer, until you end it, stay quiet or leave the page. It stays open while Folio thinks and answers only when speech is recognised on your device, so that you can interrupt by talking."
+msgstr ""
+
+#: src/routes/delete-account.tsx
+msgid "If you can’t sign in"
 msgstr ""
 
 #: src/routes/privacy.tsx
@@ -6356,6 +6396,10 @@ msgstr "Va a {maker}, para tu modelo de Preguntar, {name}, con tu propia clave d
 #: src/client/features/organise/OrganisePage.tsx
 msgid "It goes to your own endpoint, for your Ask model, {name}."
 msgstr "Va a tu propio endpoint, para tu modelo de Preguntar, {name}."
+
+#: src/routes/delete-account.tsx
+msgid "It happens at once and can’t be undone. If you want to keep anything, download your data on the same page first."
+msgstr ""
 
 #: src/client/features/import/overlay-import.ts
 msgid "It has more than {clips, plural, other {# narrated sentences}}."
@@ -8185,6 +8229,10 @@ msgstr "opds_key.created"
 msgctxt "activity event"
 msgid "opds_key.revoked"
 msgstr "opds_key.revoked"
+
+#: src/routes/delete-account.tsx
+msgid "Open <0>Delete account on your account page</0>."
+msgstr ""
 
 #: src/client/features/home/MoreFeatures.tsx
 msgid "Open a book on another device, and Folio offers the place you reached."
@@ -10596,6 +10644,10 @@ msgstr "Inicia sesión para crear un X-Ray de este libro."
 msgid "Sign in to confirm this address. The link only works for the account that asked for it."
 msgstr "Inicia sesión para confirmar esta dirección. El enlace solo funciona para la cuenta que lo pidió."
 
+#: src/routes/delete-account.tsx
+msgid "Sign in to Folio, on this site or in the Android app."
+msgstr ""
+
 #: src/client/features/highlights/HighlightsTab.tsx
 msgid "Sign in to highlight passages and keep notes on this book."
 msgstr "Inicia sesión para subrayar pasajes y guardar notas de este libro."
@@ -11636,6 +11688,10 @@ msgstr "Esa es la dirección de este mismo servidor de Folio."
 msgid "That’s today’s review. More tomorrow."
 msgstr "Ese es el repaso de hoy. Mañana, más."
 
+#: src/routes/delete-account.tsx
+msgid "The <0>privacy page</0> says what each of these holds."
+msgstr ""
+
 #: src/routes/privacy.tsx
 msgid "the access tokens you make for scripts, apps or AI agents, with the name you gave each, whether it can only read or also change things, the device and IP address that made it and when it was last used, until it ends (30 days at most), never the token itself. A token can read your books’ details, your reading progress, highlights, notes and flashcards until it ends or you revoke it. An AI agent connected with it to Folio’s MCP server sees the same, can search your books, and can ask questions about a book on your own AI key, up to your place in it. Each question counts toward your hourly limit and is logged as one you asked, with the token that asked it. Revoking the token ends it;"
 msgstr ""
@@ -11992,6 +12048,10 @@ msgstr "la serie"
 #: src/client/features/audiobook-import/audiobook-problems.ts
 msgid "The server is short of space for audiobooks right now. Try again later."
 msgstr "Ahora mismo al servidor le falta espacio para audiolibros. Vuelve a intentarlo más tarde."
+
+#: src/routes/delete-account.tsx
+msgid "The server’s logs, for up to 14 days."
+msgstr ""
 
 #: src/client/features/account/LanguageSection.tsx
 msgid "The Spanish and German translations were written with AI, and may have mistakes."
@@ -13581,6 +13641,10 @@ msgstr ""
 msgid "What Folio keeps: your username, a hash of your password, your email address and what you add to your account. Nothing is sold or shared. You can download or delete all of it from your account page. <0>Privacy</0> has the details. Making an account means you agree to the <1>Terms</1>."
 msgstr "Lo que guarda Folio: tu nombre de usuario, un hash de tu contraseña, tu dirección de correo y lo que añades a tu cuenta. No se vende ni se comparte nada. Puedes descargarlo o eliminarlo todo desde la página de tu cuenta. En <0>Privacidad</0> están los detalles. Al crear una cuenta, aceptas las <1>Condiciones</1>."
 
+#: src/routes/delete-account.tsx
+msgid "What is deleted"
+msgstr ""
+
 #: src/shared/ask-prompts/starters.ts
 msgid "What is this passage arguing or claiming? Give the main point in one sentence, then the reasons or evidence it gives, then any assumption it rests on."
 msgstr "¿Qué argumenta o afirma este pasaje? Da la idea principal en una frase, luego las razones o pruebas que ofrece y después cualquier supuesto en el que se basa."
@@ -13607,6 +13671,10 @@ msgstr "Aquello de lo que trataba se eliminó antes de enviarse."
 
 #: src/routes/copyright.tsx
 msgid "what on Folio you believe copies it, such as the title and author as uploaded, the username or the article’s address: whatever you know;"
+msgstr ""
+
+#: src/routes/delete-account.tsx
+msgid "What stays, and for how long"
 msgstr ""
 
 #: src/client/features/offline/DeviceDownloads.tsx
@@ -13679,6 +13747,10 @@ msgstr ""
 
 #: src/routes/privacy.tsx
 msgid "When you read a note’s handwriting with AI, from the note’s own page, Folio’s server draws each page as an image and sends it to that provider in the same way, on your own key, as Ask sends passages, and sends the text of the note’s pages when you ask for a summary or flashcards. When you ask a question about the note, it sends the question, up to six questions you asked before it with their answers, and the text of the note’s pages. Folio keeps neither the question nor the answer. Nothing is sent until you press Read the handwriting, Read again, Summarise, Make flashcards or Ask. Folio keeps the text that comes back with the note, as said above, until you delete the page, the note or your account. A page’s text can be your own: you can correct it or type it yourself, which sends it to no provider, and Folio keeps it in the same way. It is then the text that a summary, flashcards or a question sends, and it goes with the page’s image if you have a page read again after changing it. What Folio stores of a note is still never an image."
+msgstr ""
+
+#: src/routes/privacy.tsx
+msgid "When you report an answer that AI wrote, by pressing Report under it and then Send, Folio emails the site’s contact the answer, the reason you chose, your comment if you wrote one, where in Folio the answer was and the name of the AI model you use. It doesn’t include your name, the book or your question. Resend carries it, as it carries Folio’s other mail. Folio doesn’t keep the report, only a line in the activity log, for a year, that you sent one, with its reason and where the answer was."
 msgstr ""
 
 #: src/routes/privacy.tsx
@@ -14137,6 +14209,10 @@ msgstr "Puedes tener hasta {MAX_SHELVES_PER_USER, plural, one {# estantería} ot
 msgid "You don’t follow any feeds yet."
 msgstr "Aún no sigues ninguna fuente."
 
+#: src/routes/delete-account.tsx
+msgid "You don’t have to close your account to delete something. You can delete a book, an article, a note, a highlight or a conversation where you find it in Folio, and it goes at once."
+msgstr ""
+
 #: src/client/features/feeds/feed-messages.ts
 msgid "You follow {max} feeds, the most Folio keeps. Unfollow one first."
 msgstr "Sigues {max} fuentes, el máximo que guarda Folio. Deja de seguir una primero."
@@ -14539,6 +14615,10 @@ msgstr ""
 msgid "Your account and everything in it have been deleted."
 msgstr "Se han eliminado tu cuenta y todo lo que contenía."
 
+#: src/routes/delete-account.tsx
+msgid "Your account and everything in it: your username and email address, your books, articles and audiobooks, your highlights, notes, bookmarks, flashcards, journal and kept conversations, your reading history, your settings, and any API keys you saved."
+msgstr ""
+
 #: src/client/features/account/SsoSection.tsx
 msgid "Your account has no password and isn’t linked to {name}. To link it, ask an admin to set a password first."
 msgstr "Tu cuenta no tiene contraseña y no está vinculada a {name}. Para vincularla, pide primero a un administrador que establezca una contraseña."
@@ -14815,6 +14895,10 @@ msgstr "La cuenta de tu endpoint necesita créditos."
 #: src/client/features/ask/ask-problems.ts
 msgid "Your endpoint’s provider couldn’t bill your account."
 msgstr "El proveedor de tu endpoint no pudo cobrar a tu cuenta."
+
+#: src/routes/delete-account.tsx
+msgid "Your entries in the activity log, no longer linked to you, until they’re a year old, and a record of the deletion with your username, for a year."
+msgstr ""
 
 #: src/client/features/book-details/PrivateAudiobookPage.tsx
 msgid "Your files"

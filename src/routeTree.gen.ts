@@ -14,6 +14,7 @@ import { Route as ConfirmEmailRouteImport } from './routes/confirm-email'
 import { Route as CopyrightRouteImport } from './routes/copyright'
 import { Route as CreditsRouteImport } from './routes/credits'
 import { Route as CspReportRouteImport } from './routes/csp-report'
+import { Route as DeleteAccountRouteImport } from './routes/delete-account'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as HealthzRouteImport } from './routes/healthz'
 import { Route as LoginRouteImport } from './routes/login'
@@ -216,6 +217,11 @@ const CreditsRoute = CreditsRouteImport.update({
 const CspReportRoute = CspReportRouteImport.update({
   id: '/csp-report',
   path: '/csp-report',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeleteAccountRoute = DeleteAccountRouteImport.update({
+  id: '/delete-account',
+  path: '/delete-account',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -1141,6 +1147,7 @@ export interface FileRoutesByFullPath {
   '/copyright': typeof CopyrightRoute
   '/credits': typeof CreditsRoute
   '/csp-report': typeof CspReportRoute
+  '/delete-account': typeof DeleteAccountRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/healthz': typeof HealthzRoute
   '/login': typeof LoginRoute
@@ -1326,6 +1333,7 @@ export interface FileRoutesByTo {
   '/copyright': typeof CopyrightRoute
   '/credits': typeof CreditsRoute
   '/csp-report': typeof CspReportRoute
+  '/delete-account': typeof DeleteAccountRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/healthz': typeof HealthzRoute
   '/login': typeof LoginRoute
@@ -1512,6 +1520,7 @@ export interface FileRoutesById {
   '/copyright': typeof CopyrightRoute
   '/credits': typeof CreditsRoute
   '/csp-report': typeof CspReportRoute
+  '/delete-account': typeof DeleteAccountRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/healthz': typeof HealthzRoute
   '/login': typeof LoginRoute
@@ -1699,6 +1708,7 @@ export interface FileRouteTypes {
     | '/copyright'
     | '/credits'
     | '/csp-report'
+    | '/delete-account'
     | '/forgot-password'
     | '/healthz'
     | '/login'
@@ -1884,6 +1894,7 @@ export interface FileRouteTypes {
     | '/copyright'
     | '/credits'
     | '/csp-report'
+    | '/delete-account'
     | '/forgot-password'
     | '/healthz'
     | '/login'
@@ -2069,6 +2080,7 @@ export interface FileRouteTypes {
     | '/copyright'
     | '/credits'
     | '/csp-report'
+    | '/delete-account'
     | '/forgot-password'
     | '/healthz'
     | '/login'
@@ -2255,6 +2267,7 @@ export interface RootRouteChildren {
   CopyrightRoute: typeof CopyrightRoute
   CreditsRoute: typeof CreditsRoute
   CspReportRoute: typeof CspReportRoute
+  DeleteAccountRoute: typeof DeleteAccountRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   HealthzRoute: typeof HealthzRoute
   LoginRoute: typeof LoginRoute
@@ -2470,6 +2483,13 @@ declare module '@tanstack/react-router' {
       path: '/csp-report'
       fullPath: '/csp-report'
       preLoaderRoute: typeof CspReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/delete-account': {
+      id: '/delete-account'
+      path: '/delete-account'
+      fullPath: '/delete-account'
+      preLoaderRoute: typeof DeleteAccountRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -3727,6 +3747,7 @@ const rootRouteChildren: RootRouteChildren = {
   CopyrightRoute: CopyrightRoute,
   CreditsRoute: CreditsRoute,
   CspReportRoute: CspReportRoute,
+  DeleteAccountRoute: DeleteAccountRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   HealthzRoute: HealthzRoute,
   LoginRoute: LoginRoute,

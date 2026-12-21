@@ -22,7 +22,7 @@ const APP_CSS = "import '~/client/styles/app.css'"
  * Pages whose screen is tested somewhere other than their route test: the component the route renders, and the test
  * that mounts it. The check below also makes sure the route still renders that component.
  */
-/** The four legal pages, mounted through their routes in one file. */
+/** The legal pages and the one on deleting an account, mounted through their routes in one file. */
 const LEGAL_TEST = 'tests/component/client/features/legal/legal-pages.browser.test.tsx'
 
 const SCREEN_TESTS: Record<string, { screen: string; test: string }> = {
@@ -65,6 +65,7 @@ const SCREEN_TESTS: Record<string, { screen: string; test: string }> = {
   'index.tsx': { screen: 'HomePage', test: 'tests/component/client/features/home/HomePage.browser.test.tsx' },
   'copyright.tsx': { screen: 'CopyrightPage', test: LEGAL_TEST },
   'credits.tsx': { screen: 'CreditsPage', test: LEGAL_TEST },
+  'delete-account.tsx': { screen: 'DeleteAccountPage', test: LEGAL_TEST },
   'privacy.tsx': { screen: 'PrivacyPage', test: LEGAL_TEST },
   'terms.tsx': { screen: 'TermsPage', test: LEGAL_TEST },
   /**

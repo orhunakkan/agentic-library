@@ -119,12 +119,66 @@ exports[`the legal pages’ text > reads in English as it did before translation
 }
 `;
 
+exports[`the legal pages’ text > reads in English as it did before translation: Delete your account, with an email 1`] = `
+{
+  "text": [
+    "FOLIO",
+    "Delete your Folio account",
+    "How to delete your Folio account, what goes with it, and what stays for a while.",
+    "How to delete it",
+    "Sign in to Folio, on this site or in the Android app.",
+    "Open Delete account on your account page.",
+    "Confirm that it’s you, and press Delete my account.",
+    "It happens at once and can’t be undone. If you want to keep anything, download your data on the same page first.",
+    "If you can’t sign in",
+    "Reset your password, then sign in. If that doesn’t work, write from your account’s email address to notices@example.org.",
+    "What is deleted",
+    "Your account and everything in it: your username and email address, your books, articles and audiobooks, your highlights, notes, bookmarks, flashcards, journal and kept conversations, your reading history, your settings, and any API keys you saved.",
+    "What stays, and for how long",
+    "Your entries in the activity log, no longer linked to you, until they’re a year old, and a record of the deletion with your username, for a year.",
+    "The server’s logs, for up to 14 days.",
+    "Encrypted backups, for up to eight months. They’re there to recover the site after a failure, not to bring an account back.",
+    "The privacy page says what each of these holds.",
+    "Deleting only some of your data",
+    "You don’t have to close your account to delete something. You can delete a book, an article, a note, a highlight or a conversation where you find it in Folio, and it goes at once.",
+  ],
+  "title": "Delete your Folio account | Folio",
+}
+`;
+
+exports[`the legal pages’ text > reads in English as it did before translation: Delete your account, with no contact 1`] = `
+{
+  "text": [
+    "FOLIO",
+    "Delete your Folio account",
+    "How to delete your Folio account, what goes with it, and what stays for a while.",
+    "How to delete it",
+    "Sign in to Folio, on this site or in the Android app.",
+    "Open Delete account on your account page.",
+    "Confirm that it’s you, and press Delete my account.",
+    "It happens at once and can’t be undone. If you want to keep anything, download your data on the same page first.",
+    "If you can’t sign in",
+    "Reset your password, then sign in. If that doesn’t work, write from your account’s email address to ask the site’s owner.",
+    "What is deleted",
+    "Your account and everything in it: your username and email address, your books, articles and audiobooks, your highlights, notes, bookmarks, flashcards, journal and kept conversations, your reading history, your settings, and any API keys you saved.",
+    "What stays, and for how long",
+    "Your entries in the activity log, no longer linked to you, until they’re a year old, and a record of the deletion with your username, for a year.",
+    "The server’s logs, for up to 14 days.",
+    "Encrypted backups, for up to eight months. They’re there to recover the site after a failure, not to bring an account back.",
+    "The privacy page says what each of these holds.",
+    "Deleting only some of your data",
+    "You don’t have to close your account to delete something. You can delete a book, an article, a note, a highlight or a conversation where you find it in Folio, and it goes at once.",
+  ],
+  "title": "Delete your Folio account | Folio",
+}
+`;
+
 exports[`the legal pages’ text > reads in English as it did before translation: Privacy, with an email 1`] = `
 {
   "text": [
     "FOLIO",
     "Privacy",
-    "What Folio keeps about you, why, and for how long. Last updated 18 Dec 2026.",
+    "What Folio keeps about you, why, and for how long. Last updated 21 Dec 2026.",
     "Visiting Folio",
     "Folio sets no cookie until you sign in. Your settings and reading places are kept in this browser’s storage, on your device, and Folio’s server doesn’t receive them until you sign in and they’re saved to your account.",
     "To show the time left, Folio learns how fast you read from how long you spend on each page. That stays in this browser and is never sent to Folio.",
@@ -192,11 +246,14 @@ exports[`the legal pages’ text > reads in English as it did before translation
     "If you save a Readwise access token, Folio’s server sends your highlights, their notes, and each book’s title and author to Readwise on that token, with when you made each highlight, its place in the book, a saved article’s address and a link back to the highlight in Folio. It sends the ones you have when you save the token, then each new or changed one shortly after. Readwise’s own terms then apply. Folio keeps how many it has sent and when, which is in your data’s download. Removing the token stops it; highlights already sent stay in Readwise until you delete them there.",
     "If you connect an app such as Claude, or give an AI agent an access token, what it asks Folio for goes to the company that runs the app: your books’ titles and places, passages it finds by searching, your highlights, notes’ titles and the text of their pages, flashcards and shelves, and the answers to questions it asks about a book. It gets only what it asks for while you use it, and that company’s own terms then apply. If you let it write, it can also save and change highlights, save articles, and make and fill shelves. Disconnecting it on your account page stops it; what it has already received stays with that company.",
     "If you add a webhook, Folio’s server sends the address you gave what you chose to send, within seconds, when you make, change or delete a highlight, or save an article. A highlight goes with its text, your note and tags, its book’s title, its place and a link to it in Folio; an article with its title, author, address and how far you’ve read; a deleted highlight only with its id and its book’s. What the service there does with them is up to it. If it doesn’t answer, Folio tries again for about two days, then stops until you resume. Folio keeps the address, its signing secret, encrypted, and for seven days a list of what was sent and whether it arrived, without the text. Removing the webhook stops it and deletes these; the activity log keeps which site it was for, for a year. Resetting your password pauses every webhook until you resume it.",
+    "When you report an answer that AI wrote, by pressing Report under it and then Send, Folio emails the site’s contact the answer, the reason you chose, your comment if you wrote one, where in Folio the answer was and the name of the AI model you use. It doesn’t include your name, the book or your question. Resend carries it, as it carries Folio’s other mail. Folio doesn’t keep the report, only a line in the activity log, for a year, that you sent one, with its reason and where the answer was.",
+    "Folio’s Android app opens this same site in the browser on your phone, so all of this page applies there too. The app collects nothing of its own. Google Play, if you install it from there, tells Folio’s operator how often it was installed and how often it crashed, in totals and in crash reports that don’t name anyone.",
     "If you ask by voice, your browser turns your speech into text. In Chrome and Firefox it does that on your device when it can. Otherwise, and only after you agree, your browser’s maker (Google, Apple or Microsoft) receives the audio to do it. Folio receives only the text, as if you had typed it. Answers are read aloud by your device. In a conversation the microphone opens again after each answer, until you end it, stay quiet or leave the page. It stays open while Folio thinks and answers only when speech is recognised on your device, so that you can interrupt by talking.",
     "Folio gives your data to no one else, unless the law requires it. Nothing is sold. There are no ads, analytics or trackers.",
     "Folio’s code is public, and your data isn’t part of it.",
     "Your choices and rights",
     "From your account page you can download everything your account holds, change or remove your email address, add or remove passkeys, turn two-step sign-in on or off, link or unlink single sign-on, sign out other devices, and delete your account. Deleting it removes everything in it at once, except from the activity log: your account’s entries there stay, no longer linked to any account or naming you, and a record of the deletion with your username is added, each until it’s a year old. Folio’s logs keep what they recorded for their 14 days.",
+    "How to delete your account, also when you can’t sign in, is on a page of its own.",
     "Every night, Folio makes an encrypted backup of its database and of the audiobooks you imported, to recover the site after a failure, not to bring back something you deleted. It keeps one a day for a week, one a week for a month and one a month for six months, and a second machine its operator owns keeps copies of these for up to two months more, so what you delete stays in the backups for up to eight months.",
     "You have the right to:",
     "get a copy of your data, which is the download on your account page;",
@@ -218,7 +275,7 @@ exports[`the legal pages’ text > reads in English as it did before translation
   "text": [
     "FOLIO",
     "Privacy",
-    "What Folio keeps about you, why, and for how long. Last updated 18 Dec 2026.",
+    "What Folio keeps about you, why, and for how long. Last updated 21 Dec 2026.",
     "Visiting Folio",
     "Folio sets no cookie until you sign in. Your settings and reading places are kept in this browser’s storage, on your device, and Folio’s server doesn’t receive them until you sign in and they’re saved to your account.",
     "To show the time left, Folio learns how fast you read from how long you spend on each page. That stays in this browser and is never sent to Folio.",
@@ -286,11 +343,14 @@ exports[`the legal pages’ text > reads in English as it did before translation
     "If you save a Readwise access token, Folio’s server sends your highlights, their notes, and each book’s title and author to Readwise on that token, with when you made each highlight, its place in the book, a saved article’s address and a link back to the highlight in Folio. It sends the ones you have when you save the token, then each new or changed one shortly after. Readwise’s own terms then apply. Folio keeps how many it has sent and when, which is in your data’s download. Removing the token stops it; highlights already sent stay in Readwise until you delete them there.",
     "If you connect an app such as Claude, or give an AI agent an access token, what it asks Folio for goes to the company that runs the app: your books’ titles and places, passages it finds by searching, your highlights, notes’ titles and the text of their pages, flashcards and shelves, and the answers to questions it asks about a book. It gets only what it asks for while you use it, and that company’s own terms then apply. If you let it write, it can also save and change highlights, save articles, and make and fill shelves. Disconnecting it on your account page stops it; what it has already received stays with that company.",
     "If you add a webhook, Folio’s server sends the address you gave what you chose to send, within seconds, when you make, change or delete a highlight, or save an article. A highlight goes with its text, your note and tags, its book’s title, its place and a link to it in Folio; an article with its title, author, address and how far you’ve read; a deleted highlight only with its id and its book’s. What the service there does with them is up to it. If it doesn’t answer, Folio tries again for about two days, then stops until you resume. Folio keeps the address, its signing secret, encrypted, and for seven days a list of what was sent and whether it arrived, without the text. Removing the webhook stops it and deletes these; the activity log keeps which site it was for, for a year. Resetting your password pauses every webhook until you resume it.",
+    "When you report an answer that AI wrote, by pressing Report under it and then Send, Folio emails the site’s contact the answer, the reason you chose, your comment if you wrote one, where in Folio the answer was and the name of the AI model you use. It doesn’t include your name, the book or your question. Resend carries it, as it carries Folio’s other mail. Folio doesn’t keep the report, only a line in the activity log, for a year, that you sent one, with its reason and where the answer was.",
+    "Folio’s Android app opens this same site in the browser on your phone, so all of this page applies there too. The app collects nothing of its own. Google Play, if you install it from there, tells Folio’s operator how often it was installed and how often it crashed, in totals and in crash reports that don’t name anyone.",
     "If you ask by voice, your browser turns your speech into text. In Chrome and Firefox it does that on your device when it can. Otherwise, and only after you agree, your browser’s maker (Google, Apple or Microsoft) receives the audio to do it. Folio receives only the text, as if you had typed it. Answers are read aloud by your device. In a conversation the microphone opens again after each answer, until you end it, stay quiet or leave the page. It stays open while Folio thinks and answers only when speech is recognised on your device, so that you can interrupt by talking.",
     "Folio gives your data to no one else, unless the law requires it. Nothing is sold. There are no ads, analytics or trackers.",
     "Folio’s code is public, and your data isn’t part of it.",
     "Your choices and rights",
     "From your account page you can download everything your account holds, change or remove your email address, add or remove passkeys, turn two-step sign-in on or off, link or unlink single sign-on, sign out other devices, and delete your account. Deleting it removes everything in it at once, except from the activity log: your account’s entries there stay, no longer linked to any account or naming you, and a record of the deletion with your username is added, each until it’s a year old. Folio’s logs keep what they recorded for their 14 days.",
+    "How to delete your account, also when you can’t sign in, is on a page of its own.",
     "Every night, Folio makes an encrypted backup of its database and of the audiobooks you imported, to recover the site after a failure, not to bring back something you deleted. It keeps one a day for a week, one a week for a month and one a month for six months, and a second machine its operator owns keeps copies of these for up to two months more, so what you delete stays in the backups for up to eight months.",
     "You have the right to:",
     "get a copy of your data, which is the download on your account page;",

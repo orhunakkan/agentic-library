@@ -54,6 +54,7 @@ describe('privateHeaders', () => {
       '/terms',
       '/copyright',
       '/credits',
+      '/delete-account',
       '/loginx',
       '/accounts',
       '/signups',

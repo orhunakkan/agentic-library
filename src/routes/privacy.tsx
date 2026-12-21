@@ -575,6 +575,22 @@ function PrivacyPage() {
         </p>
         <p>
           <Trans>
+            When you report an answer that AI wrote, by pressing Report under it and then Send, Folio emails the site’s
+            contact the answer, the reason you chose, your comment if you wrote one, where in Folio the answer was and
+            the name of the AI model you use. It doesn’t include your name, the book or your question. Resend carries
+            it, as it carries Folio’s other mail. Folio doesn’t keep the report, only a line in the activity log, for a
+            year, that you sent one, with its reason and where the answer was.
+          </Trans>
+        </p>
+        <p>
+          <Trans>
+            Folio’s Android app opens this same site in the browser on your phone, so all of this page applies there
+            too. The app collects nothing of its own. Google Play, if you install it from there, tells Folio’s operator
+            how often it was installed and how often it crashed, in totals and in crash reports that don’t name anyone.
+          </Trans>
+        </p>
+        <p>
+          <Trans>
             If you ask by voice, your browser turns your speech into text. In Chrome and Firefox it does that on your
             device when it can. Otherwise, and only after you agree, your browser’s maker (Google, Apple or Microsoft)
             receives the audio to do it. Folio receives only the text, as if you had typed it. Answers are read aloud by
@@ -606,6 +622,15 @@ function PrivacyPage() {
             account. Deleting it removes everything in it at once, except from the activity log: your account’s entries
             there stay, no longer linked to any account or naming you, and a record of the deletion with your username
             is added, each until it’s a year old. Folio’s logs keep what they recorded for their 14 days.
+          </Trans>
+        </p>
+        <p>
+          <Trans>
+            How to delete your account, also when you can’t sign in, is on{' '}
+            <Link to="/delete-account" className={legalLink} data-testid="privacy-delete-link">
+              a page of its own
+            </Link>
+            .
           </Trans>
         </p>
         <p>

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { Route as CopyrightRoute } from '~/routes/copyright'
 import { Route as CreditsRoute } from '~/routes/credits'
+import { Route as DeleteAccountRoute } from '~/routes/delete-account'
 import { Route as PrivacyRoute } from '~/routes/privacy'
 import { Route as TermsRoute } from '~/routes/terms'
 import type { SiteContact } from '~/server/config'
@@ -487,12 +488,66 @@ describe('Privacy', () => {
     await expect.element(feeds).toMatchTextContent('so the site sees Folio’s server, not you')
   })
 
+  it('says what a report of an AI answer sends, who carries it, and what is kept', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    /** Plain text in a part, with no role or name of its own to check. */
+    const reports = main.getByText(/When you report an answer that AI wrote/)
+    await expect
+      .element(reports)
+      .toMatchTextContent(
+        'the answer, the reason you chose, your comment if you wrote one, where in Folio the answer was and the name of the AI model you use',
+      )
+    await expect.element(reports).toMatchTextContent('It doesn’t include your name, the book or your question')
+    await expect.element(reports).toMatchTextContent('Resend carries it')
+    await expect.element(reports).toMatchTextContent('Folio doesn’t keep the report')
+  })
+
+  it('says the Android app is this site and collects nothing of its own, and what Google Play tells', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    /** Plain text in a part, with no role or name of its own to check. */
+    const app = main.getByText(/Folio’s Android app opens this same site/)
+    await expect.element(app).toMatchTextContent('collects nothing of its own')
+    await expect.element(app).toMatchTextContent('Google Play')
+    await expect.element(app).toMatchTextContent('in totals')
+  })
+
+  it('links to how to delete an account', async () => {
+    await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
+    await expect.element(page.getByTestId('privacy-delete-link')).toHaveAttribute('href', '/delete-account')
+  })
+
   it('says searches and removals for notices are logged with the reason', async () => {
     await mountRoute(PrivacyRoute, '/privacy', { sourceUrl: null })
     /** Plain text in a part, with no role or name of its own to check. */
     await expect
       .element(main.getByText(/each removal with the reason, the book’s title and its owner’s username/))
       .toBeVisible()
+  })
+})
+
+describe('Delete your account', () => {
+  it('has no accessibility problems', async () => {
+    await mountRoute(DeleteAccountRoute, '/delete-account', { sourceUrl: SOURCE })
+    await expect.element(page.getByTestId('delete-account-title')).toBeVisible()
+    await expectNoAxeViolations()
+  })
+
+  it('says how, what to do when you can’t sign in, and links both', async () => {
+    await mountRoute(DeleteAccountRoute, '/delete-account', { sourceUrl: null })
+    await expectMainAndTitle('delete-account-title', 'Delete your Folio account')
+    await expectParts(['how', 'locked-out', 'deleted', 'kept', 'part'])
+    await expectContactAndNoBilling()
+    await expect.element(page.getByTestId('delete-account-link')).toHaveAttribute('href', '/account#delete')
+    await expect.element(page.getByTestId('delete-account-reset-link')).toHaveAttribute('href', '/forgot-password')
+  })
+
+  it('says what stays, and for how long', async () => {
+    await mountRoute(DeleteAccountRoute, '/delete-account', { sourceUrl: null })
+    const kept = main.getByRole('region', { name: 'What stays, and for how long' })
+    await expect.element(kept).toMatchTextContent('no longer linked to you, until they’re a year old')
+    await expect.element(kept).toMatchTextContent('a record of the deletion with your username')
+    await expect.element(kept).toMatchTextContent('14 days')
+    await expect.element(kept).toMatchTextContent('up to eight months')
   })
 })
 
@@ -575,6 +630,14 @@ const LEGAL_STATES: [
     { route: CopyrightRoute, path: '/copyright', contact: null, sourceUrl: null },
   ],
   ['Credits', { route: CreditsRoute, path: '/credits', contact: null, sourceUrl: SOURCE }],
+  [
+    'Delete your account, with an email',
+    { route: DeleteAccountRoute, path: '/delete-account', contact: EMAIL, sourceUrl: SOURCE },
+  ],
+  [
+    'Delete your account, with no contact',
+    { route: DeleteAccountRoute, path: '/delete-account', contact: null, sourceUrl: null },
+  ],
 ]
 
 afterEach(() => {

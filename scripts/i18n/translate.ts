@@ -22,6 +22,7 @@ export const LEGAL_FILES: readonly string[] = [
   'src/routes/terms.tsx',
   'src/routes/copyright.tsx',
   'src/routes/credits.tsx',
+  'src/routes/delete-account.tsx',
   'src/client/features/legal/SourceLink.tsx',
   'src/client/components/Contact.tsx',
 ]
