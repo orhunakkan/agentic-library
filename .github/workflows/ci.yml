@@ -7,9 +7,10 @@ name: CI
 # The three gate jobs run side by side, so a run takes as long as the slowest one. Each keeps its lcov.info as an
 # artifact, and the changed-line coverage job then judges the change on all three at once, since a line one suite
 # doesn't run may be one another suite does. Beside them, the two container image jobs build the production image for
-# amd64 and arm64 and smoke-test it through selfhost/compose.yaml. These jobs' names (Lint, types, unit tests, build,
-# audit; Integration tests; Component tests; Changed-line coverage; Container image; Container image (arm64)) are the
-# required checks in .github/rulesets/main-changes.json, so rename them together.
+# amd64 and arm64 and smoke-test it through selfhost/compose.yaml, and the Android job builds and lints the app. The
+# other jobs' names (Lint, types, unit tests, build, audit; Integration tests; Component tests; Changed-line coverage;
+# Container image; Container image (arm64)) are the required checks in .github/rulesets/main-changes.json, so rename
+# them together.
 
 on:
   push:
@@ -186,6 +187,23 @@ jobs:
             coverage/lcov-unit/lcov.info coverage/lcov-server/lcov.info coverage/lcov-browser/lcov.info |
             tee -a "$GITHUB_STEP_SUMMARY"
 
+  android:
+    name: Android app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The runner has the SDK's tools and JDK 21, and Gradle's wrapper checks the hash of the Gradle it downloads. With no
+      # upload key here, the release bundle is unsigned: only the owner's machine makes one that Play takes.
+      - name: Build the app and lint it
+        working-directory: android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
+          ./gradlew --no-daemon assembleDevDebug bundleProdRelease lintProdRelease
+
   # image-arm64 below repeats this job for arm64, so change the two together.
   image:
     name: Container image
@@ -327,7 +345,7 @@ jobs:
     name: Request the dev deploy
     # Last, after publish-image too: the poller refuses a request whose run failed, and a run that fails after the
     # request leaves it refused. Re-running a failed job re-runs this one after it, which asks again.
-    needs: [checks, integration, component, changed-lines, image, image-arm64, publish-image]
+    needs: [checks, integration, component, changed-lines, android, image, image-arm64, publish-image]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5

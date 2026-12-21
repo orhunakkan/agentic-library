@@ -49,7 +49,7 @@ account's details or the service account file. They live in `~/.config/folio-and
 | 7 Report button in Ask | done | `feat: report an answer in Ask` |
 | 8 Report button elsewhere | done | `feat: report AI summaries, X-Ray, note answers and translations`. X-Ray entries are in `XrayIndex.tsx` |
 | 9 Account deletion page | done | `feat: say how to delete an account on a public page` |
-| 10 CI job | not started | |
+| 10 CI job | done | `ci: build the Android app` |
 | 11 Upload key and publish script | not started | |
 | 12 Docs | not started | |
 | 13 Production | not started | |

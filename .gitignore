@@ -15,5 +15,7 @@ android/.kotlin/
 android/build/
 android/app/build/
 android/local.properties
+# Android Studio writes this to pin Gradle's own JDK to one exact version, but any JDK from 21 on builds the app.
+android/gradle/gradle-daemon-jvm.properties
 *.jks
 *.keystore
