@@ -125,8 +125,15 @@ function readError(error: unknown, signal?: AbortSignal): unknown {
 
 let workerSet = false
 
+/**
+ * pdf.js's build for older browsers, which brings the newer methods it uses. The usual build needs Chrome 140 or later,
+ * and Android 8 and 9 stop at Chrome 138.
+ */
 async function loadPdfjs() {
-  const [pdfjs, worker] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')])
+  const [pdfjs, worker] = await Promise.all([
+    import('pdfjs-dist/legacy/build/pdf.mjs'),
+    import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'),
+  ])
   if (!workerSet) {
     pdfjs.GlobalWorkerOptions.workerSrc = worker.default
     workerSet = true

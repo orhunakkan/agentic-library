@@ -6,8 +6,8 @@ import { OP, PDF_PASSWORD } from '~/shared/import/pdf/extract'
 
 const getDocument = vi.fn()
 const workerOptions = { workerSrc: '' }
-vi.mock('pdfjs-dist', () => ({ getDocument, GlobalWorkerOptions: workerOptions }))
-vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?url', () => ({ default: '/assets/pdf.worker.min.mjs' }))
+vi.mock('pdfjs-dist/legacy/build/pdf.mjs', () => ({ getDocument, GlobalWorkerOptions: workerOptions }))
+vi.mock('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url', () => ({ default: '/assets/pdf.worker.min.mjs' }))
 
 const be16 = (n: number) => [n >> 8, n & 0xff]
 const be32 = (n: number) => [n >>> 24, (n >> 16) & 0xff, (n >> 8) & 0xff, n & 0xff]

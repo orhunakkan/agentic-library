@@ -52,7 +52,7 @@ account's details or the service account file. They live in `~/.config/folio-and
 | 10 CI job | done | `ci: build the Android app` |
 | 11 Upload key and publish script | done | Key made 21 December 2026; `check` waits for owner action C. `feat: publish the Android app from a script` |
 | 12 Docs | done | `docs: explain the Android app` |
-| 13 Production | not started | |
+| 13 Production | emulator done | `c0ec0439` promoted 21 December 2026 with `ANDROID_APPS`; the phone waits for owner action D |
 | 14 Store graphics and text | text, icon and feature graphics done | Screenshots wait for the review account (task 15). `feat: add the Play listing` |
 | 15 Review account | not started | |
 | 16 First internal release | not started | |
