@@ -28,7 +28,10 @@ and merged.
 3. Install Postgres 18’s command-line client, which the backup restore check’s integration test runs (`pg_dump`,
    `pg_restore` and `psql`). On Ubuntu 26.04 that’s `sudo apt install postgresql-client`; elsewhere, the
    `postgresql-client-18` package from [the PostgreSQL apt repository](https://wiki.postgresql.org/wiki/Apt).
-4. Optionally, turn on the git hooks. The pre-commit hook scans the staged changes for secrets, then runs Biome, the
+4. Only to change the Android app in `android/`: install a JDK, 21 or newer, and the Android SDK, both of which come
+   with Android Studio. Nothing else in the repository needs them. See
+   [Android app in the README](README.md#android-app).
+5. Optionally, turn on the git hooks. The pre-commit hook scans the staged changes for secrets, then runs Biome, the
    typecheck, the repo checks in `tests/repo/`, and the unit tests related to the staged `.ts` and `.tsx` files (a
    second or two; a commit of docs alone runs none). The pre-push hook runs `pnpm check`, `pnpm test:integration` and
    `pnpm test:browser` in full, then `pnpm coverage:changed`, so it needs Postgres running and a working tree with no

@@ -20,6 +20,8 @@ pnpm lint:fix           Apply Biome fixes and formatting
 pnpm i18n:extract       Write marked messages into the catalogues in src/locales/
 pnpm i18n:todo es de    List the messages a language lacks; pnpm i18n:fill <locale> <file.json> writes them (TRANSLATING.md)
 docker compose up -d --wait   Local Postgres for dev and tests
+pnpm android:publish check    Google Play: what is on each track (README, "Android app", has the other commands)
+cd android && ./gradlew assembleDevDebug bundleProdRelease lintProdRelease   Build and lint the Android app
 ```
 
 The pre-commit hook in `.githooks/pre-commit` scans the staged diff for secrets with gitleaks (skipped, with a
@@ -80,5 +82,7 @@ Import app code as `~/…`, not by a relative path. Run Vitest through the `pnpm
 - `tests/`: every test, in `unit/`, `integration/`, `component/` and `repo/`, with the helpers only tests use
   (`support/`), test fixtures (`fixtures/`), stand-ins for outside services (`stubs/`) and the three Vitest configs
 - `db/migrations/`: SQL migrations, applied with `pnpm db:migrate`
-- `scripts/`: the production server (`serve.ts`) and tooling for the build, CI, coverage, the database, deploys, the
+- `android/`: the Android app, a Trusted Web Activity that opens the site (Gradle, its own build). Its share types,
+  start page and colours must match the web manifest (`tests/repo/android.test.ts`)
+- `scripts/`: the production server (`serve.ts`) and tooling for the Android app's releases, the build, CI, coverage, the database, deploys, the
   GitHub repo settings, icons, book ingest, offline files, code running and voices

@@ -51,7 +51,7 @@ account's details or the service account file. They live in `~/.config/folio-and
 | 9 Account deletion page | done | `feat: say how to delete an account on a public page` |
 | 10 CI job | done | `ci: build the Android app` |
 | 11 Upload key and publish script | done | Key made 21 December 2026; `check` waits for owner action C. `feat: publish the Android app from a script` |
-| 12 Docs | not started | |
+| 12 Docs | done | `docs: explain the Android app` |
 | 13 Production | not started | |
 | 14 Store graphics and text | not started | |
 | 15 Review account | not started | |
@@ -626,7 +626,8 @@ wording disagrees on the day, follow the form.
       their feedback, what changed because of it, who the app is for, what it offers, installs expected in the first year
       (0 to 10,000), and why it is ready. Only what happened: no invented feedback. Google's answer usually takes up to
       seven days. If it asks for more testing, do what it says and apply again.
-- [ ] `pnpm android:publish promote --from alpha --to production --rollout 0.2`.
+- [ ] `pnpm android:publish promote --from alpha --to production --rollout 0.2`. If Play refuses a staged rollout for
+      an app's first public release, leave `--rollout` out.
 - [ ] After two days with no crash above 1% of users and no serious report, raise it to 0.5 and then to 1.
 - [ ] Add a "Get it on Google Play" badge, following
       [Google's badge rules](https://play.google.com/intl/en_us/badges/), to the home page and README, with a test. Show

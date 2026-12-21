@@ -931,6 +931,7 @@ service:
 - [src/routes/terms.tsx](src/routes/terms.tsx);
 - [src/routes/privacy.tsx](src/routes/privacy.tsx);
 - [src/routes/copyright.tsx](src/routes/copyright.tsx);
+- [src/routes/delete-account.tsx](src/routes/delete-account.tsx), which Google Play links to for the Android app;
 - the © line in [src/client/features/home/HomeFooter.tsx](src/client/features/home/HomeFooter.tsx).
 
 [docs/data-inventory.md](docs/data-inventory.md) lists what Folio keeps, table by table and outside the database, for how
@@ -1282,6 +1283,66 @@ or app that asked it.
 Text in a book or an article can try to steer the agent that reads it. With read and write, that could make it add or
 change things in your library, or save an address with something of yours in it, so allow writing only to an agent you
 watch. An article it tried to save and couldn't is in your activity log, with its site; one it saved is in your articles.
+
+## Android app
+
+`android/` is Folio as an Android app: a Trusted Web Activity, a small wrapper that opens the live site full screen in
+the browser already on the phone, with that browser's sign-ins, passkeys, downloads and offline copies. It also takes
+books and links shared from other apps, and opens links to the site. A change to the site reaches the app at once, so
+the app itself changes only for its icon, name, links, share types or Android version.
+
+### Building it
+
+It needs a JDK, 21 or newer, and the Android SDK with platform 37. Android Studio has both; on the command line, point
+`JAVA_HOME` and `ANDROID_HOME` at them. From `android/`:
+
+```sh
+./gradlew assembleDevDebug                       # an APK to install: app/build/outputs/apk/dev/debug/
+./gradlew bundleProdRelease lintProdRelease      # the bundle Google Play takes
+```
+
+There are two flavours: `prod` opens agenticlibrary.app, and `dev`, "Folio Dev", opens dev.agenticlibrary.app and can be
+installed beside it. CI builds both. `tests/repo/android.test.ts` keeps the share types, start page and colours the same
+as the site's web manifest.
+
+### Trusting the app: `ANDROID_APPS`
+
+The browser hides its address bar only when the site names the app and the key it is signed with. `ANDROID_APPS` is that
+list, `<package>=<SHA-256 fingerprint>` separated by commas, with one entry for each key:
+
+```sh
+ANDROID_APPS=app.agenticlibrary=AB:CD:…,app.agenticlibrary=12:34:…
+```
+
+The site then serves it at `/.well-known/assetlinks.json`, and answers 404 there while it is unset. A missing or wrong
+fingerprint does no more than leave the address bar showing. Never take one out while anyone may have an app signed with
+that key.
+
+### Publishing it
+
+Releases go to Google Play from the owner's machine, never from CI, which holds no secrets. The upload key's settings
+are read from `~/.config/folio-android/keystore.properties` (or the file `FOLIO_ANDROID_SIGNING` names) and the Play
+service account's key from `~/.config/folio-android/play-service-account.json` (or `PLAY_SERVICE_ACCOUNT`). Without the
+first, a release is built unsigned.
+
+To release: raise both lines in `android/version.properties`, as a `versionCode` can never be used twice, write what's
+new in `android/play/<language>/whats-new.txt`, and then:
+
+```sh
+(cd android && ./gradlew bundleProdRelease)
+pnpm android:publish upload --track internal                          # try it on a phone first
+pnpm android:publish promote --from internal --to production --rollout 0.2
+pnpm android:publish promote --from internal --to production          # everyone
+```
+
+`pnpm android:publish check` signs in and shows what is on each track, `fingerprints <versionCode>` prints the keys Play
+signs that version with, for `ANDROID_APPS`, and `listing` sends the store page's text and pictures from `android/play/`.
+
+### Making your own
+
+For your own Folio, change the `prod` flavour's host and label and the `applicationId` in `android/app/build.gradle.kts`
+to yours, sign it with your own key, and set `ANDROID_APPS` on your server to your package and that key's fingerprint
+(`keytool -list -v -keystore <your keystore>`). You can install the APK on your phone without Google Play.
 
 ## Contributing
 
