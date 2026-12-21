@@ -30,6 +30,7 @@
     "db:migrate": "node --env-file-if-exists=.env scripts/db/migrate.ts",
     "db:users": "node --env-file-if-exists=.env scripts/db/users.ts",
     "db:books": "node --env-file-if-exists=.env scripts/db/books.ts",
+    "android:publish": "node scripts/android/publish.ts",
     "i18n:extract": "lingui extract --clean",
     "i18n:todo": "node scripts/i18n/translate.ts todo",
     "i18n:fill": "node scripts/i18n/translate.ts fill"

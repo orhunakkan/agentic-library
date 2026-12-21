@@ -50,7 +50,7 @@ account's details or the service account file. They live in `~/.config/folio-and
 | 8 Report button elsewhere | done | `feat: report AI summaries, X-Ray, note answers and translations`. X-Ray entries are in `XrayIndex.tsx` |
 | 9 Account deletion page | done | `feat: say how to delete an account on a public page` |
 | 10 CI job | done | `ci: build the Android app` |
-| 11 Upload key and publish script | not started | |
+| 11 Upload key and publish script | done | Key made 21 December 2026; `check` waits for owner action C. `feat: publish the Android app from a script` |
 | 12 Docs | not started | |
 | 13 Production | not started | |
 | 14 Store graphics and text | not started | |
