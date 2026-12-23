@@ -793,6 +793,7 @@ describe('article summaries', () => {
   it('takes up a summary asked for by hand that a restart lost before it began, with the setting off too', async () => {
     const { cookie } = await withEndpoint()
     const id = await saved(cookie)
+    await summariesSettled()
     await raw`update user_books set summary_state = 'pending' where id = ${id}`
     await articlesState(get(cookie))
     await summariesSettled()
@@ -805,6 +806,8 @@ describe('article summaries', () => {
     const mine = await saved(cookie)
     const held = await saved(cookie, 'http://news.test/article?held')
     const theirs = await saved(other.cookie)
+    /** Each save schedules a run after its answer. Let those end first, or one may take a row set waiting below. */
+    await summariesSettled()
     await raw`update user_books set summary_state = 'pending'`
     await raw`update users set summarise_articles = true where id = ${user.id}`
     await raw`update user_books set summary_leased_until = now() - interval '1 second' where id = ${mine}`
