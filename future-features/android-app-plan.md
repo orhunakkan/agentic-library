@@ -57,8 +57,8 @@ account's details or the service account file. They live in `~/.config/folio-and
 | 15 Review account | done | On production, with an article summary and one kept Ask conversation, and no AI key left on it |
 | 16 First internal release | done | Version code 1 released to Internal testing on 21 December 2026 |
 | 17 Play’s signing keys | emulator done | Play signs with three keys, and all are in production’s `ANDROID_APPS`. Google’s own signed copy opens with no address bar; the phone waits for owner action D |
-| 18 Play declarations | answers ready | Checked on 21 December 2026 against the data inventory, the privacy page and Google’s rules; waits for owner action H |
-| 19 Closed test | not started | Waits for tasks 17 and 18, and owner action A |
+| 18 Play declarations | done | Filled in on 22 December 2026; the Dashboard shows setup complete. Sent for review with the closed test |
+| 19 Closed test | uploaded | Version code 2 on alpha as a draft on 22 December 2026, as a draft app takes no other; the owner rolls it out and sends it for review, then action I |
 | 20 Public release | not started | |
 
 ## Decisions
@@ -627,6 +627,8 @@ wording disagrees on the day, follow the form.
 ### Task 19: The closed test
 
 - [ ] Raise `versionCode`, then `pnpm android:publish upload --track alpha --status completed`. Google reviews it first.
+      Until the app's first review Play calls it a draft app and takes only `--status draft`. The owner then rolls the
+      release out under Closed testing, adds the countries, and sends it all for review from Publishing overview.
 - [ ] Owner action I: add the testers' addresses, set the feedback address to the site's contact, and send the link. A
       message to send:
 
