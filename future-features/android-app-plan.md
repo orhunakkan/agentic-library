@@ -58,7 +58,7 @@ account's details or the service account file. They live in `~/.config/folio-and
 | 16 First internal release | done | Version code 1 released to Internal testing on 21 December 2026 |
 | 17 Play’s signing keys | emulator done | Play signs with three keys, and all are in production’s `ANDROID_APPS`. Google’s own signed copy opens with no address bar; the phone waits for owner action D |
 | 18 Play declarations | done | Filled in on 22 December 2026; the Dashboard shows setup complete. Sent for review with the closed test |
-| 19 Closed test | uploaded | Version code 2 on alpha as a draft on 22 December 2026, as a draft app takes no other; the owner rolls it out and sends it for review, then action I |
+| 19 Closed test | in review | Version code 2 on alpha, uploaded as a draft (a draft app takes no other), rolled out to 178 countries and sent for review with everything else on 22 December 2026. Next: owner action I once Google approves |
 | 20 Public release | not started | |
 
 ## Decisions
