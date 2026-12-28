@@ -4,13 +4,13 @@ name: CI
 # read-only, and the runner is thrown away after the job, so a PR has nothing to reach. Deploys don't run here: the
 # last job only asks for one, and the server's poller (scripts/deploy/poll.ts) checks the request itself.
 #
-# The three gate jobs run side by side, so a run takes as long as the slowest one. Each keeps its lcov.info as an
-# artifact, and the changed-line coverage job then judges the change on all three at once, since a line one suite
-# doesn't run may be one another suite does. Beside them, the two container image jobs build the production image for
-# amd64 and arm64 and smoke-test it through selfhost/compose.yaml, and the Android job builds and lints the app. The
-# other jobs' names (Lint, types, unit tests, build, audit; Integration tests; Component tests; Changed-line coverage;
-# Container image; Container image (arm64)) are the required checks in .github/rulesets/main-changes.json, so rename
-# them together.
+# The three coverage gate jobs and the end-to-end tests run side by side, so a run takes as long as the slowest one.
+# Each coverage job keeps its lcov.info as an artifact, and the changed-line coverage job then judges the change on all
+# three at once, since a line one suite doesn't run may be one another suite does. Beside them, the two container image
+# jobs build the production image for amd64 and arm64 and smoke-test it through selfhost/compose.yaml, and the Android
+# job builds and lints the app. The other jobs' names (Lint, types, unit tests, build, audit; Integration tests;
+# Component tests; End-to-end tests; Changed-line coverage; Container image; Container image (arm64)) are the required
+# checks in .github/rulesets/main-changes.json, so rename them together.
 
 on:
   push:
@@ -155,6 +155,54 @@ jobs:
           path: coverage/browser/lcov.info
           if-no-files-found: error
           overwrite: true
+          retention-days: 7
+
+  e2e:
+    name: End-to-end tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Playwright's image already holds Chromium and its system libraries, so nothing is downloaded or apt-installed.
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199 # v1.66.1-noble, bumped with the playwright package
+      options: --ipc=host
+    env:
+      HOME: /root
+    services:
+      postgres:
+        image: postgres:18@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b # 18.x, the same digest as compose.yaml
+        env:
+          POSTGRES_DB: agentic_test
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d agentic_test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      # Fetch the offline wheel cache before pnpm build, just like the checks job.
+      - run: pnpm run-code:fetch
+      - run: pnpm build
+      - run: DATABASE_URL=postgres://postgres:postgres@postgres:5432/agentic_test pnpm test:e2e --no-build
+      - name: Upload E2E traces on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-traces
+          path: .vitest/e2e-results
+          if-no-files-found: ignore
           retention-days: 7
 
   changed-lines:
@@ -314,7 +362,7 @@ jobs:
 
   publish-image:
     name: Publish the image
-    needs: [checks, integration, component, changed-lines, image, image-arm64]
+    needs: [checks, integration, component, e2e, changed-lines, image, image-arm64]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -358,7 +406,7 @@ jobs:
     name: Request the dev deploy
     # Last, after publish-image too: the poller refuses a request whose run failed, and a run that fails after the
     # request leaves it refused. Re-running a failed job re-runs this one after it, which asks again.
-    needs: [checks, integration, component, changed-lines, android, image, image-arm64, publish-image]
+    needs: [checks, integration, component, e2e, changed-lines, android, image, image-arm64, publish-image]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
