@@ -11,6 +11,8 @@ import { parse } from 'yaml'
 
 const DOCS = [
   'README.md',
+  'AGENTS.md',
+  'CODE_STANDARDS.md',
   'CONTRIBUTING.md',
   'TRANSLATING.md',
   'CODE_OF_CONDUCT.md',

@@ -13,7 +13,7 @@ reaches the app at once. The app itself changes only for its icon, name, links, 
 
 ## How to work through this
 
-1. Read [CLAUDE.md](../CLAUDE.md) and [CODE_STANDARDS.md](../CODE_STANDARDS.md), then this whole file.
+1. Read [AGENTS.md](../AGENTS.md) and [CODE_STANDARDS.md](../CODE_STANDARDS.md), then this whole file.
 2. Do the tasks in order. Tasks 6 to 9 don't depend on tasks 2 to 5 and may be done first if those are waiting.
 3. After each task, update the [status](#status) table in the same commit, so a new session can pick up from here.
 4. Test first, as the code standards say. Android project files are configuration: their test is the repo check in
@@ -417,7 +417,7 @@ and no secret in any message.
 - [ ] `README.md`: a section "Android app": what it is, building it, the two flavours, `ANDROID_APPS`, publishing, and
       how a self-hoster makes their own (change the flavour's host, label and `applicationId`, use their own key, and set
       `ANDROID_APPS` on their server).
-- [ ] `CLAUDE.md`: `android/` and `scripts/android/` under Layout, and the Gradle and publish commands.
+- [ ] `AGENTS.md`: `android/` and `scripts/android/` under Layout, and the Gradle and publish commands.
 - [ ] `CONTRIBUTING.md`: the build needs a JDK 21 or newer and the Android SDK; nothing else in the repository does.
 
 `tests/repo/docs.test.ts` allows no billing words in these files, so write "free" and avoid the words it lists.
