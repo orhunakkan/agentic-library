@@ -158,4 +158,70 @@ describe('startStubServer', () => {
       await stub.close()
     }
   })
+
+  it('isolates concurrent OIDC claims per caller cookie so parallel tests do not clobber each other', async () => {
+    const stub = await startStubServer()
+    try {
+      const firstClaimsRes = await fetch(`${stub.url}/__stub/oidc/claims`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ sub: 'sub-worker-a', email: 'a@e2e.test', email_verified: true }),
+      })
+      expect(firstClaimsRes.status).toBe(200)
+      const firstCookie = firstClaimsRes.headers.get('set-cookie')?.split(';')[0] ?? ''
+      expect(firstCookie).toContain('__e2e_oidc_claims=')
+
+      /** A second caller overwrites the default claims before the first caller authorizes. */
+      const secondClaimsRes = await fetch(`${stub.url}/__stub/oidc/claims`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ sub: 'sub-worker-b', email: 'b@e2e.test', email_verified: true }),
+      })
+      expect(secondClaimsRes.status).toBe(200)
+
+      /** First caller sends its cookie on /oidc/authorize and must still receive sub-worker-a in its ID token. */
+      const verifier = 'e2e-parallel-verifier-012345678901234567890123'
+      const { createHash } = await import('node:crypto')
+      const challenge = createHash('sha256').update(verifier).digest('base64url')
+      const authParams = new URLSearchParams({
+        client_id: 'folio-test',
+        response_type: 'code',
+        scope: 'openid email profile',
+        redirect_uri: 'http://127.0.0.1:9999/oidc/callback',
+        code_challenge: challenge,
+        code_challenge_method: 'S256',
+        state: 'state-a',
+        nonce: 'nonce-a',
+      })
+      const authRes = await fetch(`${stub.url}/oidc/authorize?${authParams.toString()}`, {
+        redirect: 'manual',
+        headers: { cookie: firstCookie },
+      })
+      expect(authRes.status).toBe(302)
+      const code = new URL(authRes.headers.get('location') ?? '').searchParams.get('code') ?? ''
+      expect(code).not.toBe('')
+
+      const tokenRes = await fetch(`${stub.url}/oidc/token`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          authorization: `Basic ${Buffer.from('folio-test:folio-test-secret').toString('base64')}`,
+        },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          code,
+          redirect_uri: 'http://127.0.0.1:9999/oidc/callback',
+          code_verifier: verifier,
+        }),
+      })
+      expect(tokenRes.status).toBe(200)
+      const tokenBody: unknown = await tokenRes.json()
+      expect(typeof tokenBody === 'object' && tokenBody !== null && 'id_token' in tokenBody).toBe(true)
+      const idToken = (tokenBody as { id_token: string }).id_token
+      const payload: unknown = JSON.parse(Buffer.from(idToken.split('.')[1] ?? '', 'base64url').toString('utf8'))
+      expect(payload).toMatchObject({ sub: 'sub-worker-a', email: 'a@e2e.test' })
+    } finally {
+      await stub.close()
+    }
+  })
 })

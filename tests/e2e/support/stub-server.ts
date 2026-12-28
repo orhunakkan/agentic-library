@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -19,6 +20,7 @@ const ARTICLES_DIR = join(FIXTURES_DIR, 'articles')
 const FEEDS_DIR = join(FIXTURES_DIR, 'feeds')
 
 export const DEFAULT_OIDC_CLIENT_SECRET = 'folio-test-secret'
+const OIDC_CLAIMS_COOKIE = '__e2e_oidc_claims'
 
 export interface StubServer {
   url: string
@@ -85,10 +87,26 @@ function serveFixtureFile(dir: string, subPath: string, contentType: string): Re
   return new Response(readFileSync(filePath), { headers: { 'content-type': contentType } })
 }
 
-async function handleOidcControl(request: Request, pathname: string, defaultSecret: string): Promise<Response> {
+function readNamedCookie(header: string | null, name: string): string | null {
+  if (!header) return null
+  for (const part of header.split(';')) {
+    const trimmed = part.trim()
+    const separator = trimmed.indexOf('=')
+    if (separator > 0 && trimmed.slice(0, separator) === name) return trimmed.slice(separator + 1)
+  }
+  return null
+}
+
+async function handleOidcControl(
+  request: Request,
+  pathname: string,
+  defaultSecret: string,
+  scopedClaims: Map<string, StubClaims>,
+): Promise<Response> {
   if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 })
   if (pathname === '/__stub/oidc/reset') {
     resetOidcStub()
+    scopedClaims.clear()
     oidcStubState.clientSecret = defaultSecret
     return new Response(null, { status: 204 })
   }
@@ -112,7 +130,12 @@ async function handleOidcControl(request: Request, pathname: string, defaultSecr
     if (parsed.fault === null || isStubFault(parsed.fault)) oidcStubState.fault = parsed.fault
     if (parsed.clientSecret === null || typeof parsed.clientSecret === 'string')
       oidcStubState.clientSecret = parsed.clientSecret
-    return Response.json({ ok: true })
+    const token = randomBytes(16).toString('base64url')
+    scopedClaims.set(token, claims)
+    return Response.json(
+      { ok: true },
+      { headers: { 'set-cookie': `${OIDC_CLAIMS_COOKIE}=${token}; Path=/oidc; HttpOnly; SameSite=Lax` } },
+    )
   }
   return new Response('Not found', { status: 404 })
 }
@@ -131,6 +154,7 @@ export async function startStubServer(options: StubServerOptions = {}): Promise<
   const defaultOidcSecret = options.oidcClientSecret ?? DEFAULT_OIDC_CLIENT_SECRET
   resetOidcStub()
   oidcStubState.clientSecret = defaultOidcSecret
+  const scopedClaims = new Map<string, StubClaims>()
 
   let baseUrl = ''
 
@@ -142,7 +166,7 @@ export async function startStubServer(options: StubServerOptions = {}): Promise<
       const url = new URL(request.url)
       const { pathname } = url
 
-      if (pathname.startsWith('/__stub/')) return handleOidcControl(request, pathname, defaultOidcSecret)
+      if (pathname.startsWith('/__stub/')) return handleOidcControl(request, pathname, defaultOidcSecret, scopedClaims)
 
       const anthropicPath = stripPrefix(pathname, '/anthropic')
       if (anthropicPath !== null) return anthropicStub(await rewriteRequest(request, anthropicPath))
@@ -153,7 +177,19 @@ export async function startStubServer(options: StubServerOptions = {}): Promise<
       const elevenLabsPath = stripPrefix(pathname, '/elevenlabs')
       if (elevenLabsPath !== null) return elevenLabsStub(await rewriteRequest(request, elevenLabsPath))
 
-      if (pathname === '/oidc' || pathname.startsWith('/oidc/')) return oidcStub(request, `${baseUrl}/oidc`)
+      if (pathname === '/oidc' || pathname.startsWith('/oidc/')) {
+        const claimsToken = readNamedCookie(request.headers.get('cookie'), OIDC_CLAIMS_COOKIE)
+        const scoped = claimsToken ? scopedClaims.get(claimsToken) : undefined
+        const previousClaims = oidcStubState.claims
+        if (scoped) oidcStubState.claims = scoped
+        let responsePromise: Promise<Response>
+        try {
+          responsePromise = oidcStub(request, `${baseUrl}/oidc`)
+        } finally {
+          if (scoped) oidcStubState.claims = previousClaims
+        }
+        return await responsePromise
+      }
 
       const openLibraryPath = stripPrefix(pathname, '/open-library')
       if (openLibraryPath !== null) return openLibraryStub(await rewriteRequest(request, `/api${openLibraryPath}`))
