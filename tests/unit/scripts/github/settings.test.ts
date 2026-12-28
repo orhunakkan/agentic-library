@@ -209,6 +209,7 @@ describe('the desired state', () => {
       'Lint, types, unit tests, build, audit',
       'Integration tests',
       'Component tests',
+      'End-to-end tests',
       'Changed-line coverage',
       'Container image',
       'Container image (arm64)',
