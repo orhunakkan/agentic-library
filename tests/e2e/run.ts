@@ -4,6 +4,7 @@ import { connect, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { CONTENT_DIR } from '../content-folders.ts'
 import { testDatabaseUrl } from '../test-databases.ts'
 import { e2eDatabaseUrl, prepareE2eDatabase } from './support/global-setup.ts'
 import { DEFAULT_OIDC_CLIENT_SECRET, startStubServer } from './support/stub-server.ts'
@@ -222,6 +223,7 @@ async function main(): Promise<void> {
       APP_ORIGIN: appOrigin,
       COOKIE_SECURE: 'false',
       DATABASE_URL: e2eDbUrl,
+      CONTENT_DIR,
       KEK: TEST_KEK,
       SIGNUP: 'open',
       MAIL_TRANSPORT: 'capture',

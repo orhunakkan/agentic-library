@@ -244,6 +244,9 @@ export async function startStubServer(options: StubServerOptions = {}): Promise<
       const articlePath = stripPrefix(pathname, '/articles')
       if (articlePath !== null) return serveFixtureFile(ARTICLES_DIR, articlePath, 'text/html; charset=utf-8')
 
+      /** Serves the relative `/posts/tea` link from `tests/fixtures/feeds/rss2.xml` as a distinct local article. */
+      if (pathname === '/posts/tea') return serveFixtureFile(ARTICLES_DIR, 'news.html', 'text/html; charset=utf-8')
+
       const feedPath = stripPrefix(pathname, '/feeds')
       if (feedPath !== null) return serveFixtureFile(FEEDS_DIR, feedPath, 'application/xml; charset=utf-8')
 

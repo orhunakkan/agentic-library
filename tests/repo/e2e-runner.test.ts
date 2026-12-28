@@ -152,6 +152,10 @@ describe('startStubServer', () => {
       expect(feedRes.status).toBe(200)
       expect(feedRes.headers.get('content-type')).toBe('application/xml; charset=utf-8')
 
+      const feedPostRes = await fetch(`${stub.url}/posts/tea`)
+      expect(feedPostRes.status).toBe(200)
+      expect(feedPostRes.headers.get('content-type')).toBe('text/html; charset=utf-8')
+
       const traversalRes = await fetch(`${stub.url}/articles/..%2F..%2Fpackage.json`)
       expect(traversalRes.status).toBe(404)
     } finally {
