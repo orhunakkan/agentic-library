@@ -13,6 +13,7 @@ pnpm dev                Dev server
 pnpm check              Lint, typecheck and unit tests (run before calling a change done)
 pnpm test:integration   Integration tests (*.integration.test.ts), against Postgres
 pnpm test:browser       Component tests (*.browser.test.tsx) in headless Chromium
+pnpm spec:check         TLC model-checking of formal TLA+ specifications in tests/specs/
 pnpm test:all           Unit, integration and component tests, one after another (needs Postgres)
 pnpm lint:fix           Apply Biome fixes and formatting
 pnpm i18n:extract       Write marked messages into the catalogues in src/locales/
@@ -59,6 +60,7 @@ module's path without `src/`, in the folder for its kind:
 - `tests/component/`: `*.browser.test.tsx`, run in Chromium, as in
   `tests/component/client/features/ask/AskPanel.browser.test.tsx`.
 - `tests/repo/`: checks on the repo as a whole, not on one module.
+- `tests/specs/`: TLA+ formal specifications (`<name>/<Module>.tla` + `<Module>.cfg`), model-checked via `pnpm spec:check`.
 - `tests/support/` for helpers only tests import, `tests/fixtures/` for test data, and `tests/stubs/` for stand-ins
   for outside services.
 
@@ -72,7 +74,7 @@ Import app code as `~/…`, not by a relative path. Run Vitest through the `pnpm
 - `src/client/`: browser code (components, features, lib, styles)
 - `src/server/`: server-only code
 - `src/shared/`: code used by both client and server
-- `tests/`: every test, in `unit/`, `integration/`, `component/` and `repo/`, with the helpers only tests use
+- `tests/`: every test and formal specification, in `unit/`, `integration/`, `component/`, `repo/` and `specs/`, with the helpers only tests use
   (`support/`), test fixtures (`fixtures/`), stand-ins for outside services (`stubs/`) and the three Vitest configs
 - `db/migrations/`: SQL migrations, applied with `pnpm db:migrate`
 - `android/`: the Android app, a Trusted Web Activity that opens the site (Gradle, its own build). Its share types,

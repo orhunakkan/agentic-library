@@ -210,6 +210,7 @@ describe('the desired state', () => {
       'Integration tests',
       'Component tests',
       'End-to-end tests',
+      'Formal specs',
       'Changed-line coverage',
       'Container image',
       'Container image (arm64)',

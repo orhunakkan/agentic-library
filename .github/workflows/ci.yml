@@ -9,8 +9,8 @@ name: CI
 # three at once, since a line one suite doesn't run may be one another suite does. Beside them, the two container image
 # jobs build the production image for amd64 and arm64 and smoke-test it through selfhost/compose.yaml, and the Android
 # job builds and lints the app. The other jobs' names (Lint, types, unit tests, build, audit; Integration tests;
-# Component tests; End-to-end tests; Changed-line coverage; Container image; Container image (arm64)) are the required
-# checks in .github/rulesets/main-changes.json, so rename them together.
+# Component tests; End-to-end tests; Formal specs; Changed-line coverage; Container image; Container image (arm64)) are
+# the required checks in .github/rulesets/main-changes.json, so rename them together.
 
 on:
   push:
@@ -205,6 +205,29 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  specs:
+    name: Formal specs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/tla
+          key: tla-${{ hashFiles('tests/specs/check.ts') }}
+          restore-keys: tla-
+      - name: Model-check TLA+ specifications
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          pnpm spec:check
+
   changed-lines:
     name: Changed-line coverage
     needs: [checks, integration, component]
@@ -362,7 +385,7 @@ jobs:
 
   publish-image:
     name: Publish the image
-    needs: [checks, integration, component, e2e, changed-lines, image, image-arm64]
+    needs: [checks, integration, component, e2e, specs, changed-lines, image, image-arm64]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -406,7 +429,7 @@ jobs:
     name: Request the dev deploy
     # Last, after publish-image too: the poller refuses a request whose run failed, and a run that fails after the
     # request leaves it refused. Re-running a failed job re-runs this one after it, which asks again.
-    needs: [checks, integration, component, e2e, changed-lines, android, image, image-arm64, publish-image]
+    needs: [checks, integration, component, e2e, specs, changed-lines, android, image, image-arm64, publish-image]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
