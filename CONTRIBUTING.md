@@ -33,9 +33,9 @@ and merged.
    [Android app in the README](README.md#android-app).
 5. Optionally, turn on the git hooks. The pre-commit hook scans the staged changes for secrets, then runs Biome, the
    typecheck, the repo checks in `tests/repo/`, and the unit tests related to the staged `.ts` and `.tsx` files (a
-   second or two; a commit of docs alone runs none). The pre-push hook runs `pnpm check`, `pnpm test:integration` and
-   `pnpm test:browser` in full, then `pnpm coverage:changed`, so it needs Postgres running and a working tree with no
-   uncommitted changes to tracked files. `git push --no-verify` skips it.
+   second or two; a commit of docs alone runs none). The pre-push hook runs `pnpm check`, `pnpm test:integration`,
+   `pnpm test:browser`, `pnpm test:e2e:smoke`, and then `pnpm coverage:changed`, so it needs Postgres running and a
+   working tree with no uncommitted changes to tracked files. `git push --no-verify` skips it.
 
    ```sh
    git config core.hooksPath .githooks
@@ -69,6 +69,9 @@ integration tests run eight files at once, each against its own `agentic_w<n>_te
 | `pnpm check` | Lint, typecheck and unit tests |
 | `pnpm test:browser` | Component tests, in headless Chromium |
 | `pnpm test:integration` | Integration tests, against `agentic_test` |
+| `pnpm test:e2e` | Full Playwright end-to-end journeys against the built app, Postgres and local stubs |
+| `pnpm test:e2e:smoke` | Fast `@smoke` subset of Playwright end-to-end journeys |
+| `pnpm spec:check` | TLC model-checking of formal TLA+ specifications in `tests/specs/` |
 | `pnpm test:all` | Unit, integration and component tests, one after another |
 | `pnpm coverage:changed` | Check that tests run 80% of the lines your change adds or edits, after the three suites |
 | `pnpm lint:fix` | Apply Biome’s fixes and formatting |
@@ -98,10 +101,12 @@ code in `src/` or `scripts/`, at its module’s path without `src/`, in the fold
 
 - **Unit tests** are `*.test.ts` (or `*.test.tsx`) in `tests/unit/`, and need neither Postgres nor a browser. The test
   for `src/server/passwords.ts` is `tests/unit/server/passwords.test.ts`, and the one for `scripts/coverage/ratchet.ts`
-  is `tests/unit/scripts/coverage/ratchet.test.ts`. `pnpm check` runs them. `pnpm test:integration` runs the ones in
-  `tests/unit/server/` again, so that they count towards the server’s coverage.
+  is `tests/unit/scripts/coverage/ratchet.test.ts`. Property-based suites (`*.property.test.ts`, written with
+  `fast-check`) live alongside them to check invariants across arbitrary generated inputs. `pnpm check` runs them.
+  `pnpm test:integration` runs the ones in `tests/unit/server/` again, so that they count towards the server’s coverage.
 - **Integration tests** are `*.integration.test.ts` in `tests/integration/`, as in
-  `tests/integration/server/books/books.integration.test.ts`, run by `pnpm test:integration` against a real Postgres.
+  `tests/integration/server/books/books.integration.test.ts` (including Postgres-backed property suites such as
+  `*.property.integration.test.ts`), run by `pnpm test:integration` against a real Postgres.
   Files run in parallel, each worker against a database of its own whose schema the run drops and re-creates once.
   Write them with `it` and `raw` from `tests/support/server/db-test.ts`, which starts every test with every table
   empty, so don’t truncate tables or migrate in a test file.
@@ -109,6 +114,15 @@ code in `src/` or `scripts/`, at its module’s path without `src/`, in the fold
   `tests/component/client/features/ask/AskPanel.browser.test.tsx`, run by `pnpm test:browser` in headless Chromium.
   Render with `mount` from `tests/support/client/mount.ts`, or `mountAt` from `tests/support/client/router.tsx` inside
   a router; test a React hook with `mountHook` (or `mountHookAt`), which hands back its latest result.
+- **End-to-end tests** are `*.e2e.test.ts` in `tests/e2e/`, run by Playwright via `pnpm test:e2e` (or the fast
+  `@smoke` subset via `pnpm test:e2e:smoke`). `tests/e2e/run.ts` builds `dist/` only when stale, starts the production
+  server against an isolated `*_e2e_test` Postgres database, and routes all external services (AI providers, OIDC,
+  Readwise, metadata, feeds) to hermetic local stubs so no test hits the network. Each test seeds its own isolated user
+  rather than sharing accounts, locates elements by ARIA role or label (`getByRole`, `getByLabel`), and uses Playwright
+  auto-waiting assertions with zero `waitForTimeout` calls. On failure, Playwright keeps traces under
+  `.vitest/e2e-results/`; open one with `pnpm exec playwright show-trace <path>`.
+- **Formal specifications** live in `tests/specs/` (`<name>/<Module>.tla` + `<Module>.cfg`), model-checked with TLC via
+  `pnpm spec:check` (requiring JDK 21; downloads and SHA-256-verifies the pinned `tla2tools.jar` into `.cache/tla/`).
 - **Repo checks** in `tests/repo/` check the repo as a whole rather than one module, such as the comment rule and the
   import boundaries. `pnpm check` runs them with the unit tests, and so does the pre-commit hook.
 
@@ -182,8 +196,8 @@ Each command measures coverage on its own side: `pnpm check` the shared and clie
 `pnpm test:integration` the server and the routes' `.ts` files (`coverage/server`), and `pnpm test:browser` the
 components, React hooks and route pages (`coverage/browser`). Coverage floors only go up: `pnpm coverage:ratchet`
 raises the floors in all three configs to the coverage the last runs measured, and never lowers one. CI runs every suite on every pull request, so before you push, run all
-three and then `pnpm coverage:changed`. With the hooks turned on, the pre-push hook runs all four for you, and
-`git push --no-verify` skips it.
+three and then `pnpm coverage:changed`. With the hooks turned on, the pre-push hook runs all five gates (including
+`pnpm test:e2e:smoke`) for you, and `git push --no-verify` skips it.
 
 The floors are suite-wide, so new code is also held to its own measure: tests must run at least 80% of the `.ts` and
 `.tsx` lines a change adds or edits. A line counts as covered when any suite runs it. `pnpm coverage:changed` checks

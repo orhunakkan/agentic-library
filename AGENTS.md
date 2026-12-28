@@ -13,6 +13,8 @@ pnpm dev                Dev server
 pnpm check              Lint, typecheck and unit tests (run before calling a change done)
 pnpm test:integration   Integration tests (*.integration.test.ts), against Postgres
 pnpm test:browser       Component tests (*.browser.test.tsx) in headless Chromium
+pnpm test:e2e           Full Playwright end-to-end tests (*.e2e.test.ts) against built app, Postgres and local stubs
+pnpm test:e2e:smoke     Fast @smoke subset of Playwright E2E journeys for iteration and pre-push checks
 pnpm spec:check         TLC model-checking of formal TLA+ specifications in tests/specs/
 pnpm test:all           Unit, integration and component tests, one after another (needs Postgres)
 pnpm lint:fix           Apply Biome fixes and formatting
@@ -26,10 +28,10 @@ cd android && ./gradlew assembleDevDebug bundleProdRelease lintProdRelease   Bui
 The pre-commit hook in `.githooks/pre-commit` scans the staged diff for secrets with gitleaks (skipped, with a
 warning, when neither gitleaks nor Docker is available), then runs Biome on staged files, the typecheck, the repo checks in
 `tests/repo/`, and the unit tests related to the staged `.ts` and `.tsx` files (`vitest related`, which needs no
-Postgres or Chromium). The pre-push hook in `.githooks/pre-push` runs `pnpm check`, `pnpm test:integration` and
-`pnpm test:browser` in full, then `pnpm coverage:changed`, stopping at the first failure. It refuses a push while
-tracked files differ from `HEAD` (the tests run on the working tree) or Postgres is down, and skips a push of ref
-deletions alone. `git push --no-verify` skips it.
+Postgres or Chromium). The pre-push hook in `.githooks/pre-push` runs `pnpm check`, `pnpm test:integration`,
+`pnpm test:browser`, `pnpm test:e2e:smoke`, and then `pnpm coverage:changed`, stopping at the first failure. It refuses
+a push while tracked files differ from `HEAD` (the tests run on the working tree) or Postgres is down, and skips a push
+of ref deletions alone. `git push --no-verify` skips it.
 
 `pnpm coverage:changed` fails a change when tests run under 80% of the `.ts` and `.tsx` lines it adds or edits in
 `origin/main..HEAD`, judged on all three suites' `lcov.info` together. Test the lines it lists. When a line can't run
@@ -59,6 +61,8 @@ module's path without `src/`, in the folder for its kind:
   `tests/integration/server/books/books.integration.test.ts`.
 - `tests/component/`: `*.browser.test.tsx`, run in Chromium, as in
   `tests/component/client/features/ask/AskPanel.browser.test.tsx`.
+- `tests/e2e/`: Playwright end-to-end journeys (`*.e2e.test.ts`), run via `pnpm test:e2e` and `pnpm test:e2e:smoke`
+  against the built production server, Postgres, and hermetic local stubs.
 - `tests/repo/`: checks on the repo as a whole, not on one module.
 - `tests/specs/`: TLA+ formal specifications (`<name>/<Module>.tla` + `<Module>.cfg`), model-checked via `pnpm spec:check`.
 - `tests/support/` for helpers only tests import, `tests/fixtures/` for test data, and `tests/stubs/` for stand-ins
@@ -68,14 +72,23 @@ Import app code as `~/…`, not by a relative path. Run Vitest through the `pnpm
 `--config tests/vitest.config.ts` (or the integration or browser config). Without it, Vitest silently uses the app's
 `vite.config.ts`. `tests/repo/test-layout.test.ts` enforces where tests live.
 
+### E2E & Spec Contract
+
+Run `pnpm test:e2e:smoke` during iteration on user-facing changes and the full `pnpm test:e2e` suite before completion.
+
+Treat `tests/e2e/` and `tests/specs/` as behavioral contracts: never edit, skip, retry, or weaken an E2E test or TLA+
+invariant to make a failing code change pass without explicit user approval. When an E2E test fails, assume the
+application change is wrong first; only report if the test contract itself appears outdated.
+
 ## Layout
 
 - `src/routes/`: TanStack Start routes. `src/routeTree.gen.ts` is generated, so don't edit it.
 - `src/client/`: browser code (components, features, lib, styles)
 - `src/server/`: server-only code
 - `src/shared/`: code used by both client and server
-- `tests/`: every test and formal specification, in `unit/`, `integration/`, `component/`, `repo/` and `specs/`, with the helpers only tests use
-  (`support/`), test fixtures (`fixtures/`), stand-ins for outside services (`stubs/`) and the three Vitest configs
+- `tests/`: every test and formal specification, in `unit/`, `integration/`, `component/`, `e2e/`, `repo/` and `specs/`,
+  with the helpers only tests use (`support/`), test fixtures (`fixtures/`), stand-ins for outside services (`stubs/`),
+  `playwright.config.ts` and the three Vitest configs
 - `db/migrations/`: SQL migrations, applied with `pnpm db:migrate`
 - `android/`: the Android app, a Trusted Web Activity that opens the site (Gradle, its own build). Its share types,
   start page and colours must match the web manifest (`tests/repo/android.test.ts`)
