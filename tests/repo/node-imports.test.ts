@@ -25,12 +25,17 @@ function problemWith(specifier: string): string | null {
   return null
 }
 
-/** Every file Node is started on: the scripts, the E2E runner, and the child process `readPage` forks. */
+/** Every file Node is started on: the scripts, the E2E and spec runners, and the child process `readPage` forks. */
 function entries(): string[] {
   const scripts = readdirSync(join(ROOT, 'scripts'), { recursive: true, encoding: 'utf8' })
     .filter((name) => /\.ts$/.test(name) && !/\.test\.ts$/.test(name))
     .map((name) => join(ROOT, 'scripts', name))
-  return [...scripts, join(ROOT, 'src/server/articles/read-child.ts'), join(ROOT, 'tests/e2e/run.ts')]
+  return [
+    ...scripts,
+    join(ROOT, 'src/server/articles/read-child.ts'),
+    join(ROOT, 'tests/e2e/run.ts'),
+    join(ROOT, 'tests/specs/check.ts'),
+  ]
 }
 
 function nodeImportProblems(): string[] {

@@ -20,6 +20,7 @@
     "test:browser": "vitest run --config tests/vitest.browser.config.ts --coverage",
     "test:e2e": "node tests/e2e/run.ts",
     "test:e2e:smoke": "node tests/e2e/run.ts --grep @smoke",
+    "spec:check": "node tests/specs/check.ts",
     "test:all": "pnpm test && pnpm test:integration && pnpm test:browser",
     "typecheck": "tsc --noEmit",
     "lint": "biome check --error-on-warnings .",
