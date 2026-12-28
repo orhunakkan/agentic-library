@@ -10,8 +10,8 @@ import type { Db, Pool } from '../db.ts'
 import { readCapped } from '../json-body.ts'
 import { folioUserAgent } from '../outbound.ts'
 import { publicResolve } from '../outbound-address.ts'
-import { retryAfterSeconds } from '../readwise/client.ts'
 import { logError } from '../redact.ts'
+import { ALL_TRIES, GONE, retryDelaySeconds } from './backoff.ts'
 import { signature } from './sign.ts'
 import { openSecret, pauseWebhook, type SealedSecret } from './store.ts'
 
@@ -32,19 +32,8 @@ const LEASE_SECONDS = 5 * 60
 const MAX_ANSWER_BYTES = 64 * 1024
 
 const MINUTE = 60
-const HOUR = 60 * MINUTE
-/** How long after each failed try the next one comes: eight tries over about two days. */
-const RETRY_AFTER = [MINUTE, 5 * MINUTE, 30 * MINUTE, 2 * HOUR, 6 * HOUR, 12 * HOUR, 24 * HOUR]
-
-/** How long the tries of one delivery last, at least. */
-const ALL_TRIES = RETRY_AFTER.reduce((sum, wait) => sum + wait, 0)
-
 /** How long the rest of a webhook's due deliveries wait once its address didn't answer one. */
 const PUT_OFF = MINUTE
-
-const GONE = 410
-/** The answers whose `Retry-After` is honoured: too many requests, and down for now. */
-const BUSY = new Set([429, 503])
 
 export interface DeliverOptions {
   /** The time to send as of; the database's clock when absent. Tests move it on. */
@@ -298,13 +287,17 @@ function record(
       await tx`update webhooks set last_success_at = ${clock} where id = ${delivery.webhook_id}`
       return true
     }
-    const wait = RETRY_AFTER[tried.attempts - 1]
     const gone = answer.status === GONE
-    if (delivery.event !== 'ping' && !gone && wait !== undefined) {
-      const asked = answer.status !== null && BUSY.has(answer.status)
-      const seconds = asked
-        ? Math.max(wait, retryAfterSeconds(answer.retryAfter, options.now?.getTime() ?? Date.now()))
-        : wait
+    const seconds =
+      delivery.event === 'ping'
+        ? null
+        : retryDelaySeconds(
+            tried.attempts,
+            answer.status,
+            answer.status === null ? null : answer.retryAfter,
+            options.now?.getTime() ?? Date.now(),
+          )
+    if (seconds !== null) {
       await tx`
         update webhook_deliveries set next_attempt_at = ${clock} + make_interval(secs => ${seconds})
         where id = ${delivery.id}`
