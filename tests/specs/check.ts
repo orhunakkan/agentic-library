@@ -159,6 +159,7 @@ export function runTlc(spec: SpecEntry, jarPath: string, metadir: string): Promi
       '-workers',
       'auto',
       '-cleanup',
+      '-noGenerateSpecTE',
       '-metadir',
       metadir,
       '-config',
