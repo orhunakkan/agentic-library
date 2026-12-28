@@ -9,7 +9,14 @@
   "css": { "parser": { "tailwindDirectives": true } },
   "linter": {
     "enabled": true,
+    "domains": { "playwright": "none" },
     "rules": { "preset": "recommended" }
   },
+  "overrides": [
+    {
+      "includes": ["tests/e2e/**/*.ts"],
+      "linter": { "domains": { "playwright": "recommended" } }
+    }
+  ],
   "assist": { "actions": { "source": { "organizeImports": "on" } } }
 }
