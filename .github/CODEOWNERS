@@ -1,0 +1,5 @@
+# E2E journeys and TLA+ formal specifications are behavioral contracts.
+# Changes to these files require explicit maintainer review.
+/tests/e2e/ @orhunakkan
+/tests/playwright.config.ts @orhunakkan
+/tests/specs/ @orhunakkan

@@ -218,6 +218,7 @@ describe('the desired state', () => {
       expect(ci, name).toContain(`name: ${name}\n`)
       expect(changes, name).toContain(`{"context":"${name}","integration_id":15368}`)
     }
+    expect(changes).toContain('"require_code_owner_review":true')
     expect(changes).toContain('"bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"always"}]')
     expect(JSON.stringify(RULESETS['main-history'])).toContain('"bypass_actors":[]')
   })
