@@ -97,12 +97,26 @@ function readNamedCookie(header: string | null, name: string): string | null {
   return null
 }
 
-async function handleOidcControl(
+async function handleStubEndpoint(
   request: Request,
   pathname: string,
+  baseUrl: string,
   defaultSecret: string,
   scopedClaims: Map<string, StubClaims>,
 ): Promise<Response> {
+  if (pathname === '/__stub/mcp-client.json' && request.method === 'GET') {
+    return Response.json({
+      client_id: `${baseUrl}/__stub/mcp-client.json`,
+      client_name: 'Stub MCP Client',
+      redirect_uris: [`${baseUrl}/__stub/mcp-callback`],
+      token_endpoint_auth_method: 'none',
+    })
+  }
+  if (pathname === '/__stub/mcp-callback' && request.method === 'GET') {
+    return new Response('<!doctype html><title>MCP OAuth Callback</title><p>MCP OAuth callback received.</p>', {
+      headers: { 'content-type': 'text/html; charset=utf-8' },
+    })
+  }
   if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 })
   if (pathname === '/__stub/oidc/reset') {
     resetOidcStub()
@@ -166,7 +180,8 @@ export async function startStubServer(options: StubServerOptions = {}): Promise<
       const url = new URL(request.url)
       const { pathname } = url
 
-      if (pathname.startsWith('/__stub/')) return handleOidcControl(request, pathname, defaultOidcSecret, scopedClaims)
+      if (pathname.startsWith('/__stub/'))
+        return handleStubEndpoint(request, pathname, baseUrl, defaultOidcSecret, scopedClaims)
 
       const anthropicPath = stripPrefix(pathname, '/anthropic')
       if (anthropicPath !== null) return anthropicStub(await rewriteRequest(request, anthropicPath))

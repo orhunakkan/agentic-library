@@ -4,7 +4,7 @@ import { guardedFetch } from '../ai-endpoint/guarded-fetch.ts'
 import { getConfig } from '../config.ts'
 import { readCapped } from '../json-body.ts'
 import { answerCache, folioUserAgent } from '../outbound.ts'
-import { publicResolve } from '../outbound-address.ts'
+import { publicResolve, systemResolve } from '../outbound-address.ts'
 import { logError } from '../redact.ts'
 
 /**
@@ -44,12 +44,22 @@ const hasCredentials = (url: URL) => url.username !== '' || url.password !== ''
 const UNPRINTABLE = /[^\x21-\x7e]/
 const DOT_SEGMENT = /\/(?:\.|%2e){1,2}(?:[/?]|$)/i
 
-/** Whether `clientId` can name a document: an https address with a path, and nothing a reader could misread. */
-function namesDocument(clientId: string): boolean {
+/** Whether `url` is a plain-http local test host explicitly configured via `ARTICLE_TEST_HOSTS` (localhost only). */
+function isTestHost(url: URL, testHosts: readonly string[]): boolean {
+  return url.protocol === 'http:' && testHosts.includes(url.host.toLowerCase())
+}
+
+/** Whether `clientId` can name a document: an https address with a path (or a configured localhost test host). */
+function namesDocument(clientId: string, testHosts: readonly string[]): boolean {
   if (clientId.length > MAX_CLIENT_ID || UNPRINTABLE.test(clientId) || clientId.includes('#')) return false
   if (DOT_SEGMENT.test(clientId)) return false
   const url = URL.parse(clientId)
-  return url !== null && url.protocol === 'https:' && url.pathname !== '/' && !hasCredentials(url)
+  return (
+    url !== null &&
+    (url.protocol === 'https:' || isTestHost(url, testHosts)) &&
+    url.pathname !== '/' &&
+    !hasCredentials(url)
+  )
 }
 
 /** Whether an app may be sent back to `address`: https, or http on the reader's own computer. */
@@ -86,13 +96,13 @@ function readDocument(clientId: string, document: unknown): OauthClient | null {
 /** JSON by its type too, so a file someone put on a site that serves files as text can't speak for the site. */
 const IS_JSON = /^application\/(?:[\w.-]+\+)?json\s*(?:;|$)/i
 
-/** The fetch documents are read with: public https addresses alone, whatever this server allows elsewhere. */
-const documentFetch = (): typeof fetch =>
+/** The fetch documents are read with: public https addresses alone, or a configured localhost test host. */
+const documentFetch = (allowTestHost: boolean): typeof fetch =>
   guardedFetch({
-    allowPrivate: false,
+    allowPrivate: allowTestHost,
     ownHosts: [new URL(getConfig().appOrigin).host],
     what: 'an app’s document',
-    resolve: publicResolve,
+    resolve: allowTestHost ? systemResolve : publicResolve,
   })
 
 /** The app `clientId` names, or null when it names none Folio can take. `fetch` stands in for the web in tests. */
@@ -100,11 +110,14 @@ export async function readClient(
   clientId: string,
   options: { fetch?: typeof fetch } = {},
 ): Promise<OauthClient | null> {
-  if (!namesDocument(clientId)) return null
+  const testHosts = getConfig().articleTestHosts
+  if (!namesDocument(clientId, testHosts)) return null
   const kept = clients.get(clientId)
   if (kept) return kept.value as OauthClient
+  const parsed = URL.parse(clientId)
+  const allowTestHost = parsed !== null && isTestHost(parsed, testHosts)
   try {
-    const response = await (options.fetch ?? documentFetch())(clientId, {
+    const response = await (options.fetch ?? documentFetch(allowTestHost))(clientId, {
       headers: { accept: 'application/json', 'user-agent': folioUserAgent() },
       redirect: 'manual',
       signal: AbortSignal.timeout(TIMEOUT_MS),

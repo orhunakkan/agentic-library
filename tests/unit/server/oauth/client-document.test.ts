@@ -1,4 +1,7 @@
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as config from '~/server/config'
 import { forgetClients, matchRedirect, readClient } from '~/server/oauth/client-document'
 import { CLIENT_ID, REDIRECT_URI } from '../../../support/server/oauth'
 
@@ -129,6 +132,45 @@ describe('readClient', () => {
     const timeout = vi.spyOn(AbortSignal, 'timeout')
     await served(DOCUMENT).read()
     expect(timeout).toHaveBeenCalledWith(5_000)
+  })
+
+  it('fetches an http loopback document only when its host is listed in ARTICLE_TEST_HOSTS', async () => {
+    const server = createServer((req, res) => {
+      if (req.url !== '/__stub/mcp-client.json') return void res.writeHead(404).end()
+      const address = server.address() as AddressInfo
+      const base = `http://127.0.0.1:${address.port}`
+      res.writeHead(200, { 'content-type': 'application/json' }).end(
+        JSON.stringify({
+          client_id: `${base}/__stub/mcp-client.json`,
+          client_name: 'Stub MCP Client',
+          redirect_uris: [`${base}/__stub/mcp-callback`],
+          token_endpoint_auth_method: 'none',
+        }),
+      )
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    try {
+      const { port } = server.address() as AddressInfo
+      const clientId = `http://127.0.0.1:${port}/__stub/mcp-client.json`
+      const baseConfig = config.getConfig()
+      const spy = vi.spyOn(config, 'getConfig').mockReturnValue({
+        ...baseConfig,
+        appOrigin: 'http://127.0.0.1:3000',
+        articleTestHosts: [`127.0.0.1:${port}`],
+      })
+      try {
+        expect(await readClient(clientId)).toEqual({
+          clientId,
+          name: 'Stub MCP Client',
+          redirectUris: [`http://127.0.0.1:${port}/__stub/mcp-callback`],
+        })
+        expect(await readClient(`http://127.0.0.1:${port + 1}/__stub/mcp-client.json`)).toBeNull()
+      } finally {
+        spy.mockRestore()
+      }
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+    }
   })
 })
 

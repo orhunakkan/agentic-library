@@ -156,6 +156,19 @@ describe('startStubServer', () => {
       expect(feedPostRes.status).toBe(200)
       expect(feedPostRes.headers.get('content-type')).toBe('text/html; charset=utf-8')
 
+      const mcpClientRes = await fetch(`${stub.url}/__stub/mcp-client.json`)
+      expect(mcpClientRes.status).toBe(200)
+      expect(await mcpClientRes.json()).toEqual({
+        client_id: `${stub.url}/__stub/mcp-client.json`,
+        client_name: 'Stub MCP Client',
+        redirect_uris: [`${stub.url}/__stub/mcp-callback`],
+        token_endpoint_auth_method: 'none',
+      })
+
+      const mcpCallbackRes = await fetch(`${stub.url}/__stub/mcp-callback?code=abc`)
+      expect(mcpCallbackRes.status).toBe(200)
+      expect(mcpCallbackRes.headers.get('content-type')).toBe('text/html; charset=utf-8')
+
       const traversalRes = await fetch(`${stub.url}/articles/..%2F..%2Fpackage.json`)
       expect(traversalRes.status).toBe(404)
     } finally {
