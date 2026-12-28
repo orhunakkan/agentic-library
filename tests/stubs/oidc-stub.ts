@@ -99,27 +99,33 @@ interface Grant {
 const grants = new Map<string, Grant>()
 const accessTokens = new Map<string, StubClaims>()
 
-const DISCOVERY = {
-  issuer: STUB_ISSUER,
-  authorization_endpoint: `${STUB_ISSUER}/authorize`,
-  token_endpoint: `${STUB_ISSUER}/token`,
-  userinfo_endpoint: `${STUB_ISSUER}/userinfo`,
-  jwks_uri: `${STUB_ISSUER}/jwks`,
-  response_types_supported: ['code'],
-  subject_types_supported: ['public'],
-  id_token_signing_alg_values_supported: ['ES256'],
-  code_challenge_methods_supported: ['S256'],
-  token_endpoint_auth_methods_supported: ['client_secret_basic', 'none'],
+function discoveryFor(issuer: string) {
+  return {
+    issuer,
+    authorization_endpoint: `${issuer}/authorize`,
+    token_endpoint: `${issuer}/token`,
+    userinfo_endpoint: `${issuer}/userinfo`,
+    jwks_uri: `${issuer}/jwks`,
+    response_types_supported: ['code'],
+    subject_types_supported: ['public'],
+    id_token_signing_alg_values_supported: ['ES256'],
+    code_challenge_methods_supported: ['S256'],
+    token_endpoint_auth_methods_supported: ['client_secret_basic', 'none'],
+  }
 }
 
 /**
  * The provider's half of the authorization request: checks what Folio asked for and answers with the code it sends
  * back, for `oidcStubState.claims`. Throws on a request a real provider would refuse, so a test fails loudly.
  */
-export function authorize(location: string): { code: string; state: string; params: URLSearchParams } {
+export function authorize(
+  location: string,
+  issuer = STUB_ISSUER,
+): { code: string; state: string; params: URLSearchParams } {
   const url = new URL(location)
   const params = url.searchParams
-  if (`${url.origin}${url.pathname}` !== DISCOVERY.authorization_endpoint) throw new Error(`not the stub: ${location}`)
+  const authorizationEndpoint = `${issuer.replace(/\/+$/, '')}/authorize`
+  if (`${url.origin}${url.pathname}` !== authorizationEndpoint) throw new Error(`not the stub: ${location}`)
   if (params.get('client_id') !== STUB_CLIENT_ID) throw new Error('wrong client_id')
   if (params.get('response_type') !== 'code') throw new Error('wrong response_type')
   if (params.get('code_challenge_method') !== 'S256') throw new Error('no S256 code challenge')
@@ -149,7 +155,7 @@ function clientAuthenticated(request: Request, form: URLSearchParams): boolean {
   return id === STUB_CLIENT_ID && secret === oidcStubState.clientSecret
 }
 
-async function token(request: Request): Promise<Response> {
+async function token(request: Request, issuer: string): Promise<Response> {
   const form = new URLSearchParams(await request.text())
   if (!clientAuthenticated(request, form)) return tokenError('invalid_client', 401)
   if (oidcStubState.fault === 'error') return tokenError('invalid_grant')
@@ -168,7 +174,7 @@ async function token(request: Request): Promise<Response> {
   accessTokens.set(accessToken, grant.claims)
   const idToken = signIdToken(
     {
-      iss: STUB_ISSUER,
+      iss: issuer,
       aud: fault === 'wrong-audience' ? 'someone-else' : STUB_CLIENT_ID,
       iat: fault === 'expired' ? now - 7200 : now,
       exp: fault === 'expired' ? now - 3600 : now + 300,
@@ -189,17 +195,40 @@ function userinfo(request: Request): Response {
   return Response.json({ ...claims, ...oidcStubState.userinfo, sub: claims.sub })
 }
 
-export async function oidcStub(request: Request): Promise<Response> {
+export async function oidcStub(request: Request, issuer = STUB_ISSUER): Promise<Response> {
+  const normalizedIssuer = issuer.replace(/\/+$/, '')
+  const base = new URL(normalizedIssuer)
+  const prefix = base.pathname === '/' ? '' : base.pathname
   const url = new URL(request.url)
-  oidcStubState.requests.push(`${request.method} ${url.pathname}`)
-  if (url.origin !== STUB_ISSUER) return new Response('Not found', { status: 404 })
-  switch (`${request.method} ${url.pathname}`) {
+  if (url.origin !== base.origin) {
+    oidcStubState.requests.push(`${request.method} ${url.pathname}`)
+    return new Response('Not found', { status: 404 })
+  }
+  if (prefix && url.pathname !== prefix && !url.pathname.startsWith(`${prefix}/`)) {
+    oidcStubState.requests.push(`${request.method} ${url.pathname}`)
+    return new Response('Not found', { status: 404 })
+  }
+  const routePath = prefix ? url.pathname.slice(prefix.length) || '/' : url.pathname
+  oidcStubState.requests.push(`${request.method} ${routePath}`)
+  switch (`${request.method} ${routePath}`) {
     case 'GET /.well-known/openid-configuration':
-      return Response.json(DISCOVERY)
+      return Response.json(discoveryFor(normalizedIssuer))
+    case 'GET /authorize': {
+      try {
+        const { code, state, params } = authorize(request.url, normalizedIssuer)
+        const redirect = new URL(params.get('redirect_uri') ?? '')
+        redirect.searchParams.set('code', code)
+        if (state) redirect.searchParams.set('state', state)
+        return Response.redirect(redirect.toString(), 302)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'invalid authorization request'
+        return new Response(message, { status: 400 })
+      }
+    }
     case 'GET /jwks':
       return Response.json({ keys: [JWK] })
     case 'POST /token':
-      return token(request)
+      return token(request, normalizedIssuer)
     case 'GET /userinfo':
       return userinfo(request)
     default:

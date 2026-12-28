@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { makeEpub } from '../fixtures/zip'
+import { makeEpub } from '../fixtures/zip.ts'
 
 /** A stand-in for Project Gutenberg's search feed and EPUB downloads, at the paths Folio asks for. */
 

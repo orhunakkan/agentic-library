@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import postgres from 'postgres'
-import { migrate } from '../../../scripts/db/migrate'
+import { migrate } from '../../../scripts/db/migrate.ts'
 
 /** `url`, if it names a PostgreSQL database whose name ends in `_test`; the integration tests refuse any other. */
 export function checkedTestDatabaseUrl(url: string | undefined): string {

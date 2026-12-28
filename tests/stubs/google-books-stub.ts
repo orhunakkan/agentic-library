@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { STUB_ISBNS } from './open-library-stub'
+import { STUB_ISBNS } from './open-library-stub.ts'
 
 /**
  * Google Books, as the Books API documents its volumes, for the ISBNs of the Open Library stub. Written by hand, as the
