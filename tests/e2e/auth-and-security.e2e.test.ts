@@ -290,6 +290,8 @@ test.describe('auth and account security', () => {
 
     /** First SSO sign-in provisions the account and redirects to /account?status=welcome. */
     await page.goto('/login')
+    /** Wait for PasskeySignIn to finish mounting above the SSO button so a layout shift does not swallow the click. */
+    await expect(page.getByRole('button', { name: 'Sign in with a passkey' })).toBeVisible()
     await page.getByRole('button', { name: /Stub SSO/ }).click()
     await expect(page).toHaveURL(/\/account\?status=welcome/)
     await expect(page.getByText(`Welcome to Folio, ${preferredUsername}. Your account is ready.`)).toBeVisible()
@@ -298,6 +300,7 @@ test.describe('auth and account security', () => {
     await signOutFromAccount(page)
 
     await page.goto('/login')
+    await expect(page.getByRole('button', { name: 'Sign in with a passkey' })).toBeVisible()
     await page.getByRole('button', { name: /Stub SSO/ }).click()
     await expectSignedInOnLibrary(page, preferredUsername)
   })
