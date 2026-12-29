@@ -8,6 +8,7 @@ export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.e2e.test.ts',
   fullyParallel: true,
+  workers: process.env.CI ? 2 : 4,
   forbidOnly: true,
   retries: 0,
   timeout: 30_000,

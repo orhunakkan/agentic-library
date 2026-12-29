@@ -1,7 +1,6 @@
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { connect, createServer } from 'node:net'
-import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CONTENT_DIR } from '../content-folders.ts'
@@ -195,6 +194,16 @@ function runPlaywright(args: readonly string[], env: NodeJS.ProcessEnv): Promise
   })
 }
 
+/**
+ * Creates a per-run scratch directory under `<root>/.vitest/e2e-tmp/` rather than `os.tmpdir()`, because `/tmp` on
+ * Linux dev machines is often a small `tmpfs` with less than `MIN_FREE_BYTES` (10 GB) free for audiobook uploads.
+ */
+export function createE2eTempRoot(root = ROOT): string {
+  const parent = join(root, '.vitest', 'e2e-tmp')
+  mkdirSync(parent, { recursive: true })
+  return mkdtempSync(join(parent, 'run-'))
+}
+
 async function main(): Promise<void> {
   const { buildMode, playwrightArgs } = splitRunnerArgs(process.argv.slice(2))
   const baseDatabaseUrl = testDatabaseUrl()
@@ -202,7 +211,7 @@ async function main(): Promise<void> {
   ensureBuild(buildMode)
 
   const e2eDbUrl = await prepareE2eDatabase(baseDatabaseUrl)
-  const tempRoot = mkdtempSync(join(tmpdir(), 'folio-e2e-'))
+  const tempRoot = createE2eTempRoot(ROOT)
   const mailDir = join(tempRoot, 'mail')
   const audiobooksDir = join(tempRoot, 'audiobooks')
   mkdirSync(mailDir, { recursive: true })

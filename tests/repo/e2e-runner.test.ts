@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { e2eDatabaseUrl, isBuildStale, splitRunnerArgs } from '../e2e/run.ts'
+import { createE2eTempRoot, e2eDatabaseUrl, isBuildStale, splitRunnerArgs } from '../e2e/run.ts'
 import { startStubServer } from '../e2e/support/stub-server.ts'
 import { anthropicKey } from '../stubs/anthropic-stub.ts'
 import { readwiseKey } from '../stubs/readwise-stub.ts'
@@ -108,6 +108,23 @@ describe('isBuildStale', () => {
     utimesSync(distFile, older, older)
     utimesSync(sourceFile, newer, newer)
     expect(isBuildStale(distFile, [src])).toBe(true)
+  })
+})
+
+describe('createE2eTempRoot', () => {
+  const dirs: string[] = []
+  afterEach(() => {
+    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('creates an isolated per-run directory under <root>/.vitest/e2e-tmp', () => {
+    const root = mkdtempSync(join(tmpdir(), 'folio-e2e-root-test-'))
+    dirs.push(root)
+    const first = createE2eTempRoot(root)
+    const second = createE2eTempRoot(root)
+    expect(first.startsWith(join(root, '.vitest', 'e2e-tmp', 'run-'))).toBe(true)
+    expect(second.startsWith(join(root, '.vitest', 'e2e-tmp', 'run-'))).toBe(true)
+    expect(first).not.toBe(second)
   })
 })
 
