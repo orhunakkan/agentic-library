@@ -290,16 +290,39 @@ function parseMail(env: Env, credential: (name: string) => string | null, appOri
   }
 }
 
-function parseArticleTestHosts(value: string | undefined, appOrigin: string): string[] {
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
+
+function isValidArticleTestHost(entry: string): boolean {
+  const url = URL.parse(`http://${entry}`)
+  const portMatch = /:(\d+)$/.exec(entry)
+  if (!url || !portMatch) return false
+  const port = Number(portMatch[1])
+  return (
+    LOOPBACK_HOSTS.has(url.hostname) &&
+    port >= 1 &&
+    port <= 65535 &&
+    url.username === '' &&
+    url.password === '' &&
+    url.pathname === '/' &&
+    url.search === '' &&
+    url.hash === '' &&
+    entry === `${url.hostname}:${port}`
+  )
+}
+
+function parseArticleTestHosts(value: string | undefined, appOrigin: string, production: boolean): string[] {
   const hosts = (value ?? '')
     .split(',')
     .map((h) => h.trim().toLowerCase())
     .filter(Boolean)
   if (!hosts.length) return []
+  if (production) throw new ConfigError('ARTICLE_TEST_HOSTS is not allowed in production')
   requireLocalhost(appOrigin, 'ARTICLE_TEST_HOSTS')
   for (const entry of hosts)
-    if (!/^[a-z0-9.-]+:\d{1,5}$/.test(entry))
-      throw new ConfigError(`ARTICLE_TEST_HOSTS must be host:port pairs, such as 127.0.0.1:3100, got "${entry}"`)
+    if (!isValidArticleTestHost(entry))
+      throw new ConfigError(
+        `ARTICLE_TEST_HOSTS must be loopback host:port pairs (localhost, 127.0.0.1, or [::1]), got "${entry}"`,
+      )
   return hosts
 }
 
@@ -473,7 +496,7 @@ export function parseConfig(env: Env, readFile: ReadFile = readOptionalFile): Co
     voicesDir: voicesDirOf(env),
     audiobooksDir: parseAbsoluteDir(env.AUDIOBOOKS_DIR, 'AUDIOBOOKS_DIR'),
     backupStatusDir: parseAbsoluteDir(env.BACKUP_STATUS_DIR, 'BACKUP_STATUS_DIR'),
-    articleTestHosts: parseArticleTestHosts(env.ARTICLE_TEST_HOSTS, appOrigin),
+    articleTestHosts: parseArticleTestHosts(env.ARTICLE_TEST_HOSTS, appOrigin, production),
     aiEndpointPrivate: parsePrivateAddresses(env.AI_ENDPOINT_PRIVATE_ADDRESSES, 'AI_ENDPOINT_PRIVATE_ADDRESSES'),
     webhookPrivate: parsePrivateAddresses(env.WEBHOOK_PRIVATE_ADDRESSES, 'WEBHOOK_PRIVATE_ADDRESSES'),
     transcription: parseTranscription(env),

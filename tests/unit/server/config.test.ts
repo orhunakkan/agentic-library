@@ -485,25 +485,57 @@ describe('leftover billing settings', () => {
 
 describe('ARTICLE_TEST_HOSTS', () => {
   it('is empty unless set', () => expect(parseConfig({}, noFiles).articleTestHosts).toEqual([]))
-  it('reads host:port pairs on localhost', () => {
+  it('accepts loopback host:port pairs outside production on localhost', () => {
     const config = parseConfig(
-      { APP_ORIGIN: 'http://localhost:3100', ARTICLE_TEST_HOSTS: ' 127.0.0.1:3100, A.test:80 ,' },
+      {
+        NODE_ENV: 'test',
+        APP_ORIGIN: 'http://127.0.0.1:3000',
+        ARTICLE_TEST_HOSTS: ' 127.0.0.1:3100, LOCALHOST:3200, [::1]:3300 ,',
+      },
       noFiles,
     )
-    expect(config.articleTestHosts).toEqual(['127.0.0.1:3100', 'a.test:80'])
-    expect(
-      parseConfig({ APP_ORIGIN: 'http://127.0.0.1:3000', ARTICLE_TEST_HOSTS: 'x:1' }, noFiles).articleTestHosts,
-    ).toEqual(['x:1'])
+    expect(config.articleTestHosts).toEqual(['127.0.0.1:3100', 'localhost:3200', '[::1]:3300'])
   })
-  it('stops a server that isn’t on localhost, and a malformed entry', () => {
-    expect(() => parseConfig({ ...PROD, ARTICLE_TEST_HOSTS: '127.0.0.1:3100' }, noFiles)).toThrow(
-      /only runs on localhost/,
-    )
+  it('refuses ARTICLE_TEST_HOSTS in production even on localhost', () => {
+    expect(() =>
+      parseConfig(
+        {
+          ...PROD,
+          NODE_ENV: 'production',
+          APP_ORIGIN: 'http://127.0.0.1:3000',
+          ARTICLE_TEST_HOSTS: '127.0.0.1:3100',
+        },
+        noFiles,
+      ),
+    ).toThrow(new ConfigError('ARTICLE_TEST_HOSTS is not allowed in production'))
+  })
+  it('refuses non-localhost APP_ORIGIN, non-loopback hosts, missing ports, and extra URL parts', () => {
     expect(() =>
       parseConfig({ APP_ORIGIN: 'https://dev.agenticlibrary.app', ARTICLE_TEST_HOSTS: '127.0.0.1:1' }, noFiles),
     ).toThrow(/only runs on localhost/)
-    expect(() => parseConfig({ ARTICLE_TEST_HOSTS: '127.0.0.1' }, noFiles)).toThrow(/host:port/)
-    expect(() => parseConfig({ ARTICLE_TEST_HOSTS: 'http://a:1' }, noFiles)).toThrow(/host:port/)
+    for (const invalid of [
+      'example.com:80',
+      '127.0.0.1',
+      '[::1]',
+      '127.0.0.1:0',
+      '127.0.0.1:65536',
+      'http://127.0.0.1:3100',
+      '127.0.0.1:3100/path',
+      '127.0.0.1:3100/foo:80',
+      '127.0.0.1:3100?q=:80',
+      '127.0.0.1:3100#:80',
+      'user:pass@127.0.0.1:3100',
+    ]) {
+      expect(() => parseConfig({ NODE_ENV: 'test', ARTICLE_TEST_HOSTS: invalid }, noFiles), invalid).toThrow(
+        ConfigError,
+      )
+      expect(() => parseConfig({ NODE_ENV: 'test', ARTICLE_TEST_HOSTS: invalid }, noFiles), invalid).toThrow(
+        'ARTICLE_TEST_HOSTS',
+      )
+      expect(() => parseConfig({ NODE_ENV: 'test', ARTICLE_TEST_HOSTS: invalid }, noFiles), invalid).toThrow(
+        invalid.toLowerCase(),
+      )
+    }
   })
 })
 
