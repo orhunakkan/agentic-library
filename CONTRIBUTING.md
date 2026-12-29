@@ -33,9 +33,10 @@ and merged.
    [Android app in the README](README.md#android-app).
 5. Optionally, turn on the git hooks. The pre-commit hook scans the staged changes for secrets, then runs Biome, the
    typecheck, the repo checks in `tests/repo/`, and the unit tests related to the staged `.ts` and `.tsx` files (a
-   second or two; a commit of docs alone runs none). The pre-push hook runs `pnpm check`, `pnpm test:integration`,
-   `pnpm test:browser`, `pnpm test:e2e:smoke`, and then `pnpm coverage:changed`, so it needs Postgres running and a
-   working tree with no uncommitted changes to tracked files. `git push --no-verify` skips it.
+   second or two; a commit of docs alone runs none). The pre-push hook runs `pnpm check`, `pnpm spec:check` (when Java is
+   available), `pnpm test:integration`, `pnpm test:browser`, `pnpm test:e2e:smoke`, and then `pnpm coverage:changed`, so
+   it needs Postgres running and a working tree with no uncommitted changes to tracked files. `git push --no-verify`
+   skips it.
 
    ```sh
    git config core.hooksPath .githooks

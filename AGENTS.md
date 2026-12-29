@@ -28,8 +28,9 @@ cd android && ./gradlew assembleDevDebug bundleProdRelease lintProdRelease   Bui
 The pre-commit hook in `.githooks/pre-commit` scans the staged diff for secrets with gitleaks (skipped, with a
 warning, when neither gitleaks nor Docker is available), then runs Biome on staged files, the typecheck, the repo checks in
 `tests/repo/`, and the unit tests related to the staged `.ts` and `.tsx` files (`vitest related`, which needs no
-Postgres or Chromium). The pre-push hook in `.githooks/pre-push` runs `pnpm check`, `pnpm test:integration`,
-`pnpm test:browser`, `pnpm test:e2e:smoke`, and then `pnpm coverage:changed`, stopping at the first failure. It refuses
+Postgres or Chromium). The pre-push hook in `.githooks/pre-push` runs `pnpm check`, `pnpm spec:check` (skipped with a
+warning when Java is unavailable), `pnpm test:integration`, `pnpm test:browser`, `pnpm test:e2e:smoke`, and then
+`pnpm coverage:changed`, stopping at the first failure. It refuses
 a push while tracked files differ from `HEAD` (the tests run on the working tree) or Postgres is down, and skips a push
 of ref deletions alone. `git push --no-verify` skips it.
 

@@ -1,9 +1,9 @@
 #!/bin/sh
 set -e
 
-# Runs the gates CI runs, before the push leaves this machine: pnpm check, then the integration tests, then the
-# component tests, then the E2E smoke tests, then changed-line coverage, stopping at the first failure. Each suite runs
-# as its pnpm script, with its own reporters and coverage, so the coverage floors hold and the reports in
+# Runs the gates CI runs, before the push leaves this machine: pnpm check, formal specs (when Java is available),
+# integration tests, component tests, E2E smoke tests, then changed-line coverage, stopping at the first failure. Each
+# suite runs as its pnpm script, with its own reporters and coverage, so the coverage floors hold and the reports in
 # .vitest/reports/ are refreshed. Skip it with git push --no-verify.
 
 # Git passes one line per ref on stdin: <local ref> <local sha> <remote ref> <remote sha>. A deleted ref has a local
@@ -54,6 +54,11 @@ check_postgres() {
 }
 
 run_step "pnpm check" pnpm check
+if command -v java >/dev/null 2>&1; then
+  run_step "pnpm spec:check" pnpm spec:check
+else
+  echo "pre-push: formal spec check skipped (no java on PATH); CI still runs pnpm spec:check" >&2
+fi
 check_postgres
 run_step "pnpm test:integration" pnpm test:integration
 run_step "pnpm test:browser" pnpm test:browser
@@ -62,4 +67,4 @@ run_step "pnpm test:e2e:smoke" pnpm test:e2e:smoke
 # origin/main..HEAD changes on all three together, as the Changed-line coverage job in CI does.
 run_step "pnpm coverage:changed" pnpm -s coverage:changed
 
-echo "pre-push: all five gates passed.$timings"
+echo "pre-push: all gates passed.$timings"
