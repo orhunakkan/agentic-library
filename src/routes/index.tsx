@@ -3,6 +3,7 @@ import { createFileRoute, useLoaderData } from '@tanstack/react-router'
 import { HERO_LINE } from '~/client/features/home/Hero'
 import { HomePage } from '~/client/features/home/HomePage'
 import { pageI18n } from '~/shared/i18n/catalogs'
+import { canonicalLinks } from '~/shared/lib/site'
 
 export const Route = createFileRoute('/')({
   head: ({ match }) => {
@@ -18,7 +19,7 @@ export const Route = createFileRoute('/')({
         { property: 'og:type', content: 'website' },
         { property: 'og:image', content: '/og/library.png' },
       ],
-      links: [{ rel: 'canonical', href: '/' }],
+      links: canonicalLinks(match.context.appOrigin, '/'),
     }
   },
   component: Home,

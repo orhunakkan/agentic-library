@@ -17,7 +17,12 @@ export const Route = createFileRoute('/delete-account')({
   loader: () => getSiteContact(),
   head: ({ match }) => {
     const i18n = pageI18n(match.context)
-    return legalHead(i18n._(msg`Delete your Folio account`), '/delete-account', i18n._(DESCRIPTION))
+    return legalHead(
+      i18n._(msg`Delete your Folio account`),
+      '/delete-account',
+      i18n._(DESCRIPTION),
+      match.context.appOrigin,
+    )
   },
   component: DeleteAccountPage,
 })

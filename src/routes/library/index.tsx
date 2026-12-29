@@ -53,7 +53,7 @@ import { getLibrary } from '~/server/functions'
 import type { Shelf, ShelfBook } from '~/shared/content/library'
 import { pageI18n } from '~/shared/i18n/catalogs'
 import { formatCount } from '~/shared/i18n/intl-format'
-import { SITE_NAME } from '~/shared/lib/site'
+import { canonicalLinks, SITE_NAME } from '~/shared/lib/site'
 import type { ReadingStatus } from '~/shared/reading-status/status'
 import { isSmartShelf, type ShelfView } from '~/shared/shelves/contract'
 import { shelfFilter, shelfIdOf } from '~/shared/shelves/shelves'
@@ -86,7 +86,7 @@ export const Route = createFileRoute('/library/')({
         { property: 'og:type', content: 'website' },
         { property: 'og:image', content: '/og/library.png' },
       ],
-      links: [{ rel: 'canonical', href: '/library' }],
+      links: canonicalLinks(match.context.appOrigin, '/library'),
     }
   },
   component: LibraryPage,

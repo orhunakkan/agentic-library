@@ -22,7 +22,7 @@ export const Route = createFileRoute('/terms')({
   loader: () => getSiteContact(),
   head: ({ match }) => {
     const i18n = pageI18n(match.context)
-    return legalHead(i18n._(msg`Terms`), '/terms', i18n._(TERMS_LEAD))
+    return legalHead(i18n._(msg`Terms`), '/terms', i18n._(TERMS_LEAD), match.context.appOrigin)
   },
   component: TermsPage,
 })

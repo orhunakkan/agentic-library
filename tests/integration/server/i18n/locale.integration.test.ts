@@ -32,9 +32,19 @@ describe('rootContextFor', () => {
     expect(await rootContextFor(page({ 'accept-language': 'en-GB, de;q=0.8' }))).toEqual({
       viewer: null,
       locale: 'en',
+      appOrigin: origin,
     })
     expect((await rootContextFor(page({ 'accept-language': 'ja' }))).locale).toBe('en')
     expect((await rootContextFor(page({}))).locale).toBe('en')
+  })
+
+  it('omits appOrigin while prerendering the offline shell so localhost is never baked in', async () => {
+    vi.stubEnv('TSS_PRERENDERING', 'true')
+    try {
+      expect((await rootContextFor(page({}))).appOrigin).toBeUndefined()
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it('picks Spanish and German from any region of them, and English for a language Folio lacks', async () => {
@@ -56,6 +66,7 @@ describe('rootContextFor', () => {
     expect(await rootContextFor(page({ cookie, 'accept-language': 'ja' }))).toEqual({
       viewer: { username: 'reader', role: 'member' },
       locale: 'en',
+      appOrigin: origin,
     })
   })
 

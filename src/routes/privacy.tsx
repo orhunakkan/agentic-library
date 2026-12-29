@@ -22,7 +22,7 @@ export const Route = createFileRoute('/privacy')({
   loader: () => getSiteContact(),
   head: ({ match }) => {
     const i18n = pageI18n(match.context)
-    return legalHead(i18n._(msg`Privacy`), '/privacy', i18n._(DESCRIPTION))
+    return legalHead(i18n._(msg`Privacy`), '/privacy', i18n._(DESCRIPTION), match.context.appOrigin)
   },
   component: PrivacyPage,
 })

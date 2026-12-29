@@ -67,14 +67,15 @@ export const Route = createRootRouteWithContext<RouterContext>()({
    */
   beforeLoad: async () => {
     try {
-      const { viewer, locale } = await getRootContext()
+      const { viewer, locale, appOrigin } = await getRootContext()
       await loadMessages(locale)
-      return { viewer, offline: false, shell: prerendering(), locale }
+      return { viewer, offline: false, shell: prerendering(), locale, appOrigin }
     } catch (error) {
       if (!offlineFallback(error)) throw error
       const shown = typeof document === 'undefined' ? undefined : document.documentElement.lang
       const locale = await offlinePage(rememberedPageLocale() ?? shown)
-      return { viewer: null, offline: true, shell: false, locale }
+      const appOrigin = typeof window !== 'undefined' ? window.location.origin : undefined
+      return { viewer: null, offline: true, shell: false, locale, appOrigin }
     }
   },
   loader: async () => {

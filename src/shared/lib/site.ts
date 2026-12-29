@@ -13,3 +13,22 @@ export function shortDate(when: Date | string): string {
   const date = typeof when === 'string' ? new Date(when.length === 10 ? `${when}T00:00:00Z` : when) : when
   return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`
 }
+
+/**
+ * Joins the site's origin and a root-relative path into an absolute canonical URL, returning undefined when no valid
+ * origin is available (such as while prerendering the offline shell).
+ */
+export function canonicalUrl(origin: string | undefined, path: string): string | undefined {
+  if (!origin) return undefined
+  try {
+    return new URL(path, origin).toString()
+  } catch {
+    return undefined
+  }
+}
+
+/** The `<link rel="canonical">` list for a route's `head()`, empty when no origin is available. */
+export function canonicalLinks(origin: string | undefined, path: string): { rel: 'canonical'; href: string }[] {
+  const href = canonicalUrl(origin, path)
+  return href ? [{ rel: 'canonical', href }] : []
+}

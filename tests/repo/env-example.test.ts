@@ -17,9 +17,10 @@ const LISTED = /^#?\s*([A-Z][A-Z0-9_]*)=(.*)$/gm
 /**
  * Not settings: `USER` and `USERNAME` are operating-system variables that the scripts write to the audit log, and
  * systemd sets `CREDENTIALS_DIRECTORY` for its credentials, which the Encryption group's comment explains. Vite sets
- * `import.meta.env.MODE` itself: `development` under `pnpm dev`, `production` in a build.
+ * `import.meta.env.MODE` itself (`development` under `pnpm dev`, `production` in a build), and TanStack Start sets
+ * `TSS_PRERENDERING` while prerendering `/_shell.html`.
  */
-const NOT_SETTINGS = new Set(['USER', 'USERNAME', 'CREDENTIALS_DIRECTORY', 'MODE'])
+const NOT_SETTINGS = new Set(['USER', 'USERNAME', 'CREDENTIALS_DIRECTORY', 'MODE', 'TSS_PRERENDERING'])
 const SECRETS = [
   'KEK',
   'KEK_PREVIOUS',

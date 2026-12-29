@@ -20,7 +20,7 @@ const DESCRIPTION = msg`Who made the Folio voice: each voice’s dataset and lic
 export const Route = createFileRoute('/credits')({
   head: ({ match }) => {
     const i18n = pageI18n(match.context)
-    return legalHead(i18n._(msg`Credits`), '/credits', i18n._(DESCRIPTION))
+    return legalHead(i18n._(msg`Credits`), '/credits', i18n._(DESCRIPTION), match.context.appOrigin)
   },
   component: CreditsPage,
 })

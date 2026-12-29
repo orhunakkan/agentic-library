@@ -14,6 +14,7 @@ import { Reader } from '~/client/features/reader/Reader'
 import { getReaderPage } from '~/server/functions'
 import { isPrivateBookSlug } from '~/shared/content/book-slug'
 import { pageI18n } from '~/shared/i18n/catalogs'
+import { canonicalLinks } from '~/shared/lib/site'
 
 const compared = new Set<string>()
 
@@ -52,7 +53,7 @@ export const Route = createFileRoute('/read/$book/$part/{-$n}')({
         { property: 'og:type', content: 'book' },
         { property: 'og:image', content: `/og/book/${view.book.slug}.png` },
       ],
-      links: [{ rel: 'canonical', href: view.canonicalPath }],
+      links: canonicalLinks(match.context.appOrigin, view.canonicalPath),
     }
   },
   component: ReaderRoute,

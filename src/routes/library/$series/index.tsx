@@ -9,11 +9,11 @@ import { cn } from '~/client/lib/cn'
 import { HUE_CLASSES } from '~/client/lib/hue-classes'
 import { getSeriesPage } from '~/server/functions'
 import { formatCount } from '~/shared/i18n/intl-format'
-import { SITE_NAME } from '~/shared/lib/site'
+import { canonicalLinks, SITE_NAME } from '~/shared/lib/site'
 
 export const Route = createFileRoute('/library/$series/')({
   loader: ({ params }) => getSeriesPage({ data: { series: params.series } }),
-  head: ({ loaderData }) => {
+  head: ({ loaderData, match }) => {
     if (!loaderData) return { meta: [], links: [] }
     const { series } = loaderData
     return {
@@ -24,7 +24,7 @@ export const Route = createFileRoute('/library/$series/')({
         { property: 'og:description', content: series.description },
         { property: 'og:image', content: `/og/series/${series.slug}.png` },
       ],
-      links: [{ rel: 'canonical', href: `/library/${series.slug}` }],
+      links: canonicalLinks(match.context.appOrigin, `/library/${series.slug}`),
     }
   },
   component: SeriesPage,

@@ -4,7 +4,7 @@ import { loadMessages, pageI18n, readerLocales } from '../../shared/i18n/catalog
 import { pickLocale } from '../../shared/i18n/locales.ts'
 import { can } from '../../shared/permissions.ts'
 import { sessionForRequest, type Viewer } from '../auth.ts'
-import type { SiteContact } from '../config.ts'
+import { getConfig, type SiteContact } from '../config.ts'
 import type { Role } from '../users.ts'
 
 /**
@@ -55,14 +55,18 @@ export async function i18nFor(request: Request, account: LocaleAccount): Promise
 }
 
 /**
- * What every page needs before it renders: who is signed in, and the locale to show it in, from the account's choice,
- * then the request's Accept-Language, then English. The root route asks for it on the server and on each navigation.
+ * What every page needs before it renders: who is signed in, the locale to show it in (from the account's choice, then
+ * the request's Accept-Language, then English), and the site's origin for absolute canonical links. The origin is left
+ * undefined while prerendering `/_shell.html` so localhost is never baked into the static offline shell.
  */
-export async function rootContextFor(request: Request): Promise<{ viewer: Viewer | null; locale: string }> {
+export async function rootContextFor(
+  request: Request,
+): Promise<{ viewer: Viewer | null; locale: string; appOrigin: string | undefined }> {
   /** The session's lookup reads the account's language too, so a page asks the database once. */
   const session = await sessionForRequest(request)
   return {
     viewer: session && { username: session.username, role: session.role },
     locale: localeFor(request, session),
+    appOrigin: process.env.TSS_PRERENDERING === 'true' ? undefined : getConfig().appOrigin,
   }
 }

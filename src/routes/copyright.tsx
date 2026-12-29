@@ -23,7 +23,7 @@ export const Route = createFileRoute('/copyright')({
   loader: () => getSiteContact(),
   head: ({ match }) => {
     const i18n = pageI18n(match.context)
-    return legalHead(i18n._(msg`Copyright`), '/copyright', i18n._(COPYRIGHT_LEAD))
+    return legalHead(i18n._(msg`Copyright`), '/copyright', i18n._(COPYRIGHT_LEAD), match.context.appOrigin)
   },
   component: CopyrightPage,
 })

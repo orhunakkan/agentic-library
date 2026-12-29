@@ -30,13 +30,13 @@ import { formatCount, inPage } from '~/shared/i18n/intl-format'
 import { intlLocale } from '~/shared/i18n/intl-locale'
 import { SOURCE_LOCALE } from '~/shared/i18n/locales'
 import { matchesQuery } from '~/shared/lib/search'
-import { SITE_NAME } from '~/shared/lib/site'
+import { canonicalLinks, SITE_NAME } from '~/shared/lib/site'
 import { englishName } from '~/shared/lookup/languages'
 
 export const Route = createFileRoute('/library/$series/$book')({
   validateSearch: bookTab,
   loader: ({ params }) => getBookPage({ data: { series: params.series, book: params.book } }),
-  head: ({ loaderData }) => {
+  head: ({ loaderData, match }) => {
     if (!loaderData) return {}
     const { meta } = loaderData
     return {
@@ -48,7 +48,7 @@ export const Route = createFileRoute('/library/$series/$book')({
         { property: 'og:type', content: 'book' },
         { property: 'og:image', content: `/og/book/${meta.slug}.png` },
       ],
-      links: [{ rel: 'canonical', href: `/library/${meta.seriesSlug}/${meta.slug}` }],
+      links: canonicalLinks(match.context.appOrigin, `/library/${meta.seriesSlug}/${meta.slug}`),
     }
   },
   component: BookPage,
