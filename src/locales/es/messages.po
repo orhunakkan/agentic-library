@@ -8402,6 +8402,7 @@ msgid "Optional"
 msgstr "Opcional"
 
 #: src/client/features/passkeys/PasskeySignIn.tsx
+#: src/routes/login.tsx
 msgid "or"
 msgstr "o"
 

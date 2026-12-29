@@ -111,17 +111,24 @@ function LoginPage() {
           <Trans>Sign in</Trans>
         </Button>
       </form>
-      {available && <PasskeySignIn next={next} />}
       {available && sso && (
-        <form method="post" action="/oidc/start" className="mt-4 max-w-[420px]">
-          <input type="hidden" name="intent" value="sign-in" />
-          <input type="hidden" name="next" value={next ?? ''} />
-          <Button variant="secondary" data-testid="sign-in-sso" className="w-full sm:w-auto">
-            <LogIn className="size-4" aria-hidden />
-            <Trans>Sign in with {ssoName}</Trans>
-          </Button>
-        </form>
+        <div className="mt-6 max-w-[420px]">
+          <div className="flex items-center gap-3 text-[13px] text-muted">
+            <span className="h-px flex-1 bg-line" />
+            <Trans>or</Trans>
+            <span className="h-px flex-1 bg-line" />
+          </div>
+          <form method="post" action="/oidc/start" className="mt-6">
+            <input type="hidden" name="intent" value="sign-in" />
+            <input type="hidden" name="next" value={next ?? ''} />
+            <Button variant="secondary" data-testid="sign-in-sso" className="w-full sm:w-auto">
+              <LogIn className="size-4" aria-hidden />
+              <Trans>Sign in with {ssoName}</Trans>
+            </Button>
+          </form>
+        </div>
       )}
+      {available && <PasskeySignIn next={next} showDivider={!sso} />}
       <p className="mt-8 text-[14px] text-muted">
         {t(footer.text)}
         {footer.link && (

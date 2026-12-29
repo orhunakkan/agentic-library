@@ -126,6 +126,15 @@ describe('single sign-on on the sign-in page', () => {
     expect(page.getByTestId('sign-in-sso').query()).toBeNull()
   })
 
+  it('renders SSO above the passkey button with a single divider so hydration never shifts SSO', async () => {
+    await openLogin('', { ...OPEN, sso: { name: 'Authentik' } })
+    const passkeyButton = page.getByRole('button', { name: 'Sign in with a passkey' })
+    await expect.element(ssoButton).toBeVisible()
+    await expect.element(passkeyButton).toBeVisible()
+    expect(ssoButton.element().compareDocumentPosition(passkeyButton.element())).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(page.getByText('or', { exact: true }).elements()).toHaveLength(1)
+  })
+
   it('posts to the provider’s start, with where to go after', async () => {
     await openLogin('?next=%2Faccount%2Fbooks', { ...OPEN, sso: { name: 'Authentik' } })
     await expect.element(ssoButton).toBeVisible()

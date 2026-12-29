@@ -2,12 +2,13 @@ import type { MessageDescriptor } from '@lingui/core'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { KeyRound } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { cn } from '~/client/lib/cn'
 import { Button, Notice } from '../account/ui'
 import { signInProblemMessage } from './passkey-problems'
 import { signInWithPasskey } from './passkeys-client'
 import { canUsePasskeys } from './support'
 
-export function PasskeySignIn({ next }: { next?: string }) {
+export function PasskeySignIn({ next, showDivider = true }: { next?: string; showDivider?: boolean }) {
   const { t } = useLingui()
   const [supported, setSupported] = useState(false)
   const [waiting, setWaiting] = useState(false)
@@ -28,12 +29,14 @@ export function PasskeySignIn({ next }: { next?: string }) {
   }
 
   return (
-    <div className="mt-6 max-w-[420px]">
-      <div className="flex items-center gap-3 text-[13px] text-muted">
-        <span className="h-px flex-1 bg-line" />
-        <Trans>or</Trans>
-        <span className="h-px flex-1 bg-line" />
-      </div>
+    <div className={cn(showDivider ? 'mt-6' : 'mt-4', 'max-w-[420px]')}>
+      {showDivider && (
+        <div className="flex items-center gap-3 text-[13px] text-muted">
+          <span className="h-px flex-1 bg-line" />
+          <Trans>or</Trans>
+          <span className="h-px flex-1 bg-line" />
+        </div>
+      )}
       {problem && (
         <Notice kind="error" id="passkey-error" data-testid="passkey-sign-in-error">
           {t(problem)}
@@ -43,7 +46,7 @@ export function PasskeySignIn({ next }: { next?: string }) {
         type="button"
         variant="secondary"
         data-testid="passkey-sign-in"
-        className="mt-6 w-full sm:w-auto"
+        className={cn((showDivider || problem) && 'mt-6', 'w-full sm:w-auto')}
         disabled={waiting}
         aria-describedby={problem ? 'passkey-error' : undefined}
         onClick={signIn}
