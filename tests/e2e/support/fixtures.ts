@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { test as base, expect, type Page } from '@playwright/test'
+import { type BrowserContext, type BrowserContextOptions, test as base, expect, type Page } from '@playwright/test'
 import postgres, { type Sql } from 'postgres'
 import type { CapturedMail } from '../../../src/server/mail/capture.ts'
 import { generatePassword, hashPassword } from '../../../src/server/passwords.ts'
@@ -45,9 +45,22 @@ export interface E2eFixtures {
   seedUser: (options?: SeedUserOptions) => Promise<SeededUser>
   /** Polls `E2E_MAIL_DIR` for a captured JSON mail addressed to `recipient` without fixed sleeps. */
   waitForMail: (recipient: string, match?: MailMatch) => Promise<ReceivedMail>
+  /** Creates an additional browser context protected by the non-loopback network guard. */
+  newContext: (options?: BrowserContextOptions) => Promise<BrowserContext>
+  /** Auto-fixture that aborts non-loopback browser requests and fails the test in teardown if any occurred. */
+  loopbackGuard: undefined
 }
 
 const LOOPBACK_URL = /http:\/\/127\.0\.0\.1(?::\d+)?\/[^\s<>"')]+/
+/** Matches any HTTP(S) or WebSocket URL whose host is not loopback (`127.0.0.1`, `localhost`, or `[::1]`). */
+const NON_LOOPBACK_NETWORK_URL = /^(?:https?|wss?):\/\/(?!(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(?:[/?#]|$))/i
+
+async function guardContextNetwork(context: BrowserContext, blockedUrls: string[]): Promise<void> {
+  await context.route(NON_LOOPBACK_NETWORK_URL, async (route) => {
+    blockedUrls.push(route.request().url())
+    await route.abort('blockedbyclient')
+  })
+}
 
 function requiredEnv(name: string): string {
   const value = process.env[name]?.trim()
@@ -166,6 +179,37 @@ export async function selectPassage(page: Page, text: string): Promise<void> {
  * loopback stub router URL.
  */
 export const test = base.extend<E2eFixtures>({
+  loopbackGuard: [
+    async ({ context }, use) => {
+      const blockedUrls: string[] = []
+      await guardContextNetwork(context, blockedUrls)
+      try {
+        await use(undefined)
+      } finally {
+        expect(blockedUrls, `Blocked non-loopback browser request(s): ${blockedUrls.join(', ')}`).toEqual([])
+      }
+    },
+    { auto: true },
+  ],
+
+  newContext: async ({ browser }, use) => {
+    const blockedUrls: string[] = []
+    const created: BrowserContext[] = []
+    await use(async (options = {}) => {
+      const ctx = await browser.newContext(options)
+      await guardContextNetwork(ctx, blockedUrls)
+      created.push(ctx)
+      return ctx
+    })
+    for (const ctx of created) {
+      await ctx.close().catch(() => {})
+    }
+    expect(
+      blockedUrls,
+      `Blocked non-loopback browser request(s) in secondary context: ${blockedUrls.join(', ')}`,
+    ).toEqual([])
+  },
+
   // biome-ignore lint/correctness/noEmptyPattern: Playwright inspects fixture dependencies via object destructuring
   db: async ({}, use) => {
     const sql = postgres(requiredEnv('E2E_DATABASE_URL'), { max: 2, onnotice: () => {} })

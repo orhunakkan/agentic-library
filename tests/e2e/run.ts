@@ -25,6 +25,26 @@ export interface RunnerOptions {
   playwrightArgs: string[]
 }
 
+const ENV_ALLOWLIST = ['PATH', 'HOME', 'TZ', 'LANG', 'LC_ALL', 'NODE_OPTIONS', 'CI'] as const
+
+/** Builds the Folio server process env from a strict allowlist of parent keys plus explicit E2E overrides. */
+export function buildServerEnv(parentEnv: NodeJS.ProcessEnv, overrides: Record<string, string>): NodeJS.ProcessEnv {
+  const result: NodeJS.ProcessEnv = {}
+  for (const key of ENV_ALLOWLIST) {
+    if (parentEnv[key] !== undefined) result[key] = parentEnv[key]
+  }
+  return { ...result, ...overrides }
+}
+
+/** Builds the Playwright runner process env from the allowlist, `PLAYWRIGHT_*` keys, and explicit E2E overrides. */
+export function buildPlaywrightEnv(parentEnv: NodeJS.ProcessEnv, overrides: Record<string, string>): NodeJS.ProcessEnv {
+  const result = buildServerEnv(parentEnv, {})
+  for (const [key, value] of Object.entries(parentEnv)) {
+    if (key.startsWith('PLAYWRIGHT_') && value !== undefined) result[key] = value
+  }
+  return { ...result, ...overrides }
+}
+
 /** Splits E2E runner flags (`--no-build`, `--build`) from arguments forwarded verbatim to `playwright test`. */
 export function splitRunnerArgs(argv: readonly string[]): RunnerOptions {
   let buildMode: BuildMode = 'auto'
@@ -137,7 +157,7 @@ function ensureBuild(buildMode: BuildMode): void {
   const shouldBuild = buildMode === 'force' || isBuildStale(DIST_SERVER_ENTRY, BUILD_WATCHED_PATHS)
   if (!shouldBuild) return
   console.log('e2e: building production bundle with pnpm build ...')
-  const built = spawnSync('pnpm', ['build'], { cwd: ROOT, stdio: 'inherit' })
+  const built = spawnSync('pnpm', ['build'], { cwd: ROOT, env: buildServerEnv(process.env, {}), stdio: 'inherit' })
   if (built.status !== 0) throw new Error(`pnpm build failed with exit code ${built.status ?? 1}`)
 }
 
@@ -224,8 +244,7 @@ async function main(): Promise<void> {
     const appPort = await freeLoopbackPort()
     const appOrigin = `http://127.0.0.1:${appPort}`
     const stubUrl = stubServer.url
-    const serverEnv: NodeJS.ProcessEnv = {
-      ...process.env,
+    const serverEnv = buildServerEnv(process.env, {
       NODE_ENV: 'test',
       HOST: '127.0.0.1',
       PORT: String(appPort),
@@ -261,7 +280,7 @@ async function main(): Promise<void> {
       WIKIPEDIA_BASE: `${stubUrl}/wikipedia/{lang}`,
       GITHUB_API_BASE: `${stubUrl}/github-api`,
       GITHUB_RAW_BASE: `${stubUrl}/github-raw`,
-    }
+    })
 
     const stderrChunks: string[] = []
     serverChild = spawn(process.execPath, [resolve(ROOT, 'scripts/serve.ts')], {
@@ -273,14 +292,13 @@ async function main(): Promise<void> {
 
     await waitForHealth(`${appOrigin}/healthz`, serverChild, stderrChunks)
 
-    const playwrightEnv: NodeJS.ProcessEnv = {
-      ...process.env,
+    const playwrightEnv = buildPlaywrightEnv(process.env, {
       E2E_BASE_URL: appOrigin,
       E2E_DATABASE_URL: e2eDbUrl,
       E2E_STUB_URL: stubUrl,
       E2E_MAIL_DIR: mailDir,
       E2E_DB_PREPARED: '1',
-    }
+    })
     const exitCode = await runPlaywright(playwrightArgs, playwrightEnv)
     process.exitCode = exitCode
   } finally {

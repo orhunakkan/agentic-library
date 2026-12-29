@@ -2,7 +2,14 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createE2eTempRoot, e2eDatabaseUrl, isBuildStale, splitRunnerArgs } from '../e2e/run.ts'
+import {
+  buildPlaywrightEnv,
+  buildServerEnv,
+  createE2eTempRoot,
+  e2eDatabaseUrl,
+  isBuildStale,
+  splitRunnerArgs,
+} from '../e2e/run.ts'
 import { startStubServer } from '../e2e/support/stub-server.ts'
 import { anthropicKey } from '../stubs/anthropic-stub.ts'
 import { readwiseKey } from '../stubs/readwise-stub.ts'
@@ -108,6 +115,47 @@ describe('isBuildStale', () => {
     utimesSync(distFile, older, older)
     utimesSync(sourceFile, newer, newer)
     expect(isBuildStale(distFile, [src])).toBe(true)
+  })
+})
+
+describe('buildServerEnv and buildPlaywrightEnv', () => {
+  it('filters out non-allowlisted parent env vars such as ERROR_REPORTING_DSN and TRANSCRIPTION_URL', () => {
+    const parentEnv: NodeJS.ProcessEnv = {
+      PATH: '/usr/bin',
+      HOME: '/home/tester',
+      TZ: 'UTC',
+      CI: 'true',
+      PLAYWRIGHT_BROWSERS_PATH: '/opt/pw',
+      ERROR_REPORTING_DSN: 'https://sentry.invalid',
+      TRANSCRIPTION_URL: 'https://tx.invalid',
+      OPENAI_API_BASE: 'https://evil.invalid',
+    }
+
+    const serverEnv = buildServerEnv(parentEnv, { NODE_ENV: 'test', PORT: '4000' })
+    expect(serverEnv).toEqual({
+      PATH: '/usr/bin',
+      HOME: '/home/tester',
+      TZ: 'UTC',
+      CI: 'true',
+      NODE_ENV: 'test',
+      PORT: '4000',
+    })
+    expect(serverEnv.ERROR_REPORTING_DSN).toBeUndefined()
+    expect(serverEnv.TRANSCRIPTION_URL).toBeUndefined()
+    expect(serverEnv.OPENAI_API_BASE).toBeUndefined()
+    expect(serverEnv.PLAYWRIGHT_BROWSERS_PATH).toBeUndefined()
+
+    const playwrightEnv = buildPlaywrightEnv(parentEnv, { E2E_BASE_URL: 'http://127.0.0.1:4000' })
+    expect(playwrightEnv).toEqual({
+      PATH: '/usr/bin',
+      HOME: '/home/tester',
+      TZ: 'UTC',
+      CI: 'true',
+      PLAYWRIGHT_BROWSERS_PATH: '/opt/pw',
+      E2E_BASE_URL: 'http://127.0.0.1:4000',
+    })
+    expect(playwrightEnv.ERROR_REPORTING_DSN).toBeUndefined()
+    expect(playwrightEnv.TRANSCRIPTION_URL).toBeUndefined()
   })
 })
 
