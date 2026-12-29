@@ -271,18 +271,17 @@ test.describe('auth and account security', () => {
     await expect(page.getByText('That code is incorrect, or was already used.')).toBeVisible()
   })
 
-  test('signs in via OIDC stub single sign-on and lands signed in on /library', async ({ page, stubUrl }) => {
+  test('signs in via OIDC stub single sign-on and lands signed in on /library', async ({ page, oidcStub }) => {
     const suffix = randomBytes(6).toString('hex')
     const preferredUsername = `sso-${suffix}`
-    const claimsResponse = await page.request.post(`${stubUrl}/__stub/oidc/claims`, {
-      data: {
+    await oidcStub.configure({
+      claims: {
         sub: `oidc-${suffix}`,
         email: `${preferredUsername}@e2e.test`,
         email_verified: true,
         preferred_username: preferredUsername,
       },
     })
-    expect(claimsResponse.status(), 'OIDC stub claims configuration must return 200').toBe(200)
 
     /** First SSO sign-in provisions the account and redirects to /account?status=welcome. */
     await page.goto('/login')

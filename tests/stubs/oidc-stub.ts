@@ -46,7 +46,7 @@ export type StubFault =
   | 'no-email-in-token'
   | 'userinfo-down'
 
-interface StubState {
+export interface OidcStubState {
   /** The ID token's claims for the next sign-in. */
   claims: StubClaims
   /** Claims UserInfo adds; it always answers `sub` too. */
@@ -58,7 +58,7 @@ interface StubState {
   requests: string[]
 }
 
-export const oidcStubState: StubState = {
+export const oidcStubState: OidcStubState = {
   claims: { sub: 'sub-1' },
   userinfo: {},
   fault: null,
@@ -94,10 +94,16 @@ interface Grant {
   nonce: string
   redirectUri: string
   claims: StubClaims
+  state: OidcStubState
+}
+
+interface AccessTokenEntry {
+  claims: StubClaims
+  state: OidcStubState
 }
 
 const grants = new Map<string, Grant>()
-const accessTokens = new Map<string, StubClaims>()
+const accessTokens = new Map<string, AccessTokenEntry>()
 
 function discoveryFor(issuer: string) {
   return {
@@ -116,11 +122,12 @@ function discoveryFor(issuer: string) {
 
 /**
  * The provider's half of the authorization request: checks what Folio asked for and answers with the code it sends
- * back, for `oidcStubState.claims`. Throws on a request a real provider would refuse, so a test fails loudly.
+ * back, for `state.claims`. Throws on a request a real provider would refuse, so a test fails loudly.
  */
 export function authorize(
   location: string,
   issuer = STUB_ISSUER,
+  state: OidcStubState = oidcStubState,
 ): { code: string; state: string; params: URLSearchParams } {
   const url = new URL(location)
   const params = url.searchParams
@@ -136,42 +143,48 @@ export function authorize(
     challenge: params.get('code_challenge') ?? '',
     nonce: params.get('nonce') ?? '',
     redirectUri: params.get('redirect_uri') ?? '',
-    claims: { ...oidcStubState.claims },
+    claims: { ...state.claims },
+    state,
   })
   return { code, state: params.get('state') ?? '', params }
 }
 
 const tokenError = (error: string, status = 400) => Response.json({ error }, { status })
 
-function clientAuthenticated(request: Request, form: URLSearchParams): boolean {
+function clientAuthenticated(request: Request, form: URLSearchParams, state: OidcStubState): boolean {
   const header = request.headers.get('authorization')
-  if (oidcStubState.clientSecret === null) return header === null && form.get('client_id') === STUB_CLIENT_ID
+  if (state.clientSecret === null) return header === null && form.get('client_id') === STUB_CLIENT_ID
   if (!header?.startsWith('Basic ')) return false
   /** RFC 6749 2.3.1: each half is form-encoded before it is joined and put in base64. */
   const [id = '', secret = ''] = Buffer.from(header.slice('Basic '.length), 'base64')
     .toString()
     .split(':')
     .map((half) => decodeURIComponent(half.replaceAll('+', ' ')))
-  return id === STUB_CLIENT_ID && secret === oidcStubState.clientSecret
+  return id === STUB_CLIENT_ID && secret === state.clientSecret
 }
 
-async function token(request: Request, issuer: string): Promise<Response> {
+async function token(request: Request, issuer: string, fallbackState: OidcStubState): Promise<Response> {
   const form = new URLSearchParams(await request.text())
-  if (!clientAuthenticated(request, form)) return tokenError('invalid_client', 401)
-  if (oidcStubState.fault === 'error') return tokenError('invalid_grant')
-  const grant = grants.get(form.get('code') ?? '')
-  grants.delete(form.get('code') ?? '')
+  const code = form.get('code') ?? ''
+  const grant = grants.get(code)
+  const effectiveState = grant?.state ?? fallbackState
+  if (!clientAuthenticated(request, form, effectiveState)) return tokenError('invalid_client', 401)
+  if (effectiveState.fault === 'error') {
+    grants.delete(code)
+    return tokenError('invalid_grant')
+  }
+  grants.delete(code)
   if (!grant || form.get('grant_type') !== 'authorization_code') return tokenError('invalid_grant')
   if (form.get('redirect_uri') !== grant.redirectUri) return tokenError('invalid_grant')
   const verifier = form.get('code_verifier') ?? ''
   if (createHash('sha256').update(verifier).digest('base64url') !== grant.challenge) return tokenError('invalid_grant')
 
   const now = Math.floor(Date.now() / 1000)
-  const fault = oidcStubState.fault
+  const fault = effectiveState.fault
   const claims =
     fault === 'no-email-in-token' ? { ...grant.claims, email: undefined, email_verified: undefined } : grant.claims
   const accessToken = randomBytes(16).toString('base64url')
-  accessTokens.set(accessToken, grant.claims)
+  accessTokens.set(accessToken, { claims: grant.claims, state: effectiveState })
   const idToken = signIdToken(
     {
       iss: issuer,
@@ -187,38 +200,43 @@ async function token(request: Request, issuer: string): Promise<Response> {
   return Response.json({ access_token: accessToken, token_type: 'Bearer', expires_in: 300, id_token: idToken })
 }
 
-function userinfo(request: Request): Response {
-  if (oidcStubState.fault === 'userinfo-down') return new Response('down', { status: 503 })
-  const claims = accessTokens.get((request.headers.get('authorization') ?? '').replace(/^Bearer /, ''))
-  if (!claims)
+function userinfo(request: Request, fallbackState: OidcStubState): Response {
+  const entry = accessTokens.get((request.headers.get('authorization') ?? '').replace(/^Bearer /, ''))
+  const effectiveState = entry?.state ?? fallbackState
+  if (effectiveState.fault === 'userinfo-down') return new Response('down', { status: 503 })
+  if (!entry)
     return new Response(null, { status: 401, headers: { 'www-authenticate': 'Bearer error="invalid_token"' } })
-  return Response.json({ ...claims, ...oidcStubState.userinfo, sub: claims.sub })
+  return Response.json({ ...entry.claims, ...effectiveState.userinfo, sub: entry.claims.sub })
 }
 
-export async function oidcStub(request: Request, issuer = STUB_ISSUER): Promise<Response> {
+export async function oidcStub(
+  request: Request,
+  issuer = STUB_ISSUER,
+  state: OidcStubState = oidcStubState,
+): Promise<Response> {
   const normalizedIssuer = issuer.replace(/\/+$/, '')
   const base = new URL(normalizedIssuer)
   const prefix = base.pathname === '/' ? '' : base.pathname
   const url = new URL(request.url)
   if (url.origin !== base.origin) {
-    oidcStubState.requests.push(`${request.method} ${url.pathname}`)
+    state.requests.push(`${request.method} ${url.pathname}`)
     return new Response('Not found', { status: 404 })
   }
   if (prefix && url.pathname !== prefix && !url.pathname.startsWith(`${prefix}/`)) {
-    oidcStubState.requests.push(`${request.method} ${url.pathname}`)
+    state.requests.push(`${request.method} ${url.pathname}`)
     return new Response('Not found', { status: 404 })
   }
   const routePath = prefix ? url.pathname.slice(prefix.length) || '/' : url.pathname
-  oidcStubState.requests.push(`${request.method} ${routePath}`)
+  state.requests.push(`${request.method} ${routePath}`)
   switch (`${request.method} ${routePath}`) {
     case 'GET /.well-known/openid-configuration':
       return Response.json(discoveryFor(normalizedIssuer))
     case 'GET /authorize': {
       try {
-        const { code, state, params } = authorize(request.url, normalizedIssuer)
+        const { code, state: oidcState, params } = authorize(request.url, normalizedIssuer, state)
         const redirect = new URL(params.get('redirect_uri') ?? '')
         redirect.searchParams.set('code', code)
-        if (state) redirect.searchParams.set('state', state)
+        if (oidcState) redirect.searchParams.set('state', oidcState)
         return Response.redirect(redirect.toString(), 302)
       } catch (error) {
         const message = error instanceof Error ? error.message : 'invalid authorization request'
@@ -228,9 +246,9 @@ export async function oidcStub(request: Request, issuer = STUB_ISSUER): Promise<
     case 'GET /jwks':
       return Response.json({ keys: [JWK] })
     case 'POST /token':
-      return token(request, normalizedIssuer)
+      return token(request, normalizedIssuer, state)
     case 'GET /userinfo':
-      return userinfo(request)
+      return userinfo(request, state)
     default:
       return new Response('Not found', { status: 404 })
   }

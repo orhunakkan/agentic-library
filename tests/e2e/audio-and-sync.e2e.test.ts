@@ -165,13 +165,13 @@ test.describe('audiobooks, listening queue and cross-session sync', () => {
   })
 
   test('syncs reading progress across two independent browser contexts and offers Go there', async ({
-    browser,
+    newContext,
     seedUser,
     db,
   }) => {
     const user = await seedUser()
-    const contextA = await browser.newContext()
-    const contextB = await browser.newContext()
+    const contextA = await newContext()
+    const contextB = await newContext()
 
     try {
       const pageA = await contextA.newPage()

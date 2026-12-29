@@ -5,6 +5,7 @@ import { type BrowserContext, type BrowserContextOptions, test as base, expect, 
 import postgres, { type Sql } from 'postgres'
 import type { CapturedMail } from '../../../src/server/mail/capture.ts'
 import { generatePassword, hashPassword } from '../../../src/server/passwords.ts'
+import type { StubClaims, StubFault } from '../../stubs/oidc-stub.ts'
 
 export { expect }
 
@@ -36,20 +37,38 @@ export interface ReceivedMail extends CapturedMail {
   extractLink: () => string
 }
 
+export interface OidcStubConfigureOptions {
+  claims: StubClaims
+  userinfo?: Record<string, unknown>
+  fault?: StubFault | null
+  clientSecret?: string | null
+}
+
+export interface OidcStubFixture {
+  /** Configures per-context OIDC stub claims, userinfo, and fault via `__e2e_oidc_scope` cookie. */
+  configure: (options: OidcStubConfigureOptions) => Promise<void>
+}
+
 export interface E2eFixtures {
   /** Scoped PostgreSQL client connected to `E2E_DATABASE_URL`, closed automatically after the test. */
   db: Sql
   /** Base URL of the loopback stub router started by `tests/e2e/run.ts`. */
   stubUrl: string
+  /** Unique RFC 1918 IPv4 address injected as `x-real-ip` so parallel tests have independent rate-limit buckets. */
+  testIp: string
+  /** Configures an isolated per-test OIDC stub scope tied to the current browser context. */
+  oidcStub: OidcStubFixture
   /** Inserts an isolated user directly into Postgres using the app's real Argon2id password hashing. */
   seedUser: (options?: SeedUserOptions) => Promise<SeededUser>
   /** Polls `E2E_MAIL_DIR` for a captured JSON mail addressed to `recipient` without fixed sleeps. */
   waitForMail: (recipient: string, match?: MailMatch) => Promise<ReceivedMail>
-  /** Creates an additional browser context protected by the non-loopback network guard. */
+  /** Creates an additional browser context inheriting the test's `x-real-ip` header and non-loopback guard. */
   newContext: (options?: BrowserContextOptions) => Promise<BrowserContext>
   /** Auto-fixture that aborts non-loopback browser requests and fails the test in teardown if any occurred. */
   loopbackGuard: undefined
 }
+
+let testIpSeq = 0
 
 const LOOPBACK_URL = /http:\/\/127\.0\.0\.1(?::\d+)?\/[^\s<>"')]+/
 /** Matches any HTTP(S) or WebSocket URL whose host is not loopback (`127.0.0.1`, `localhost`, or `[::1]`). */
@@ -179,6 +198,19 @@ export async function selectPassage(page: Page, text: string): Promise<void> {
  * loopback stub router URL.
  */
 export const test = base.extend<E2eFixtures>({
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright inspects fixture dependencies via object destructuring
+  testIp: async ({}, use, testInfo) => {
+    const seq = ++testIpSeq
+    const octet2 = testInfo.workerIndex % 256
+    const octet3 = (seq >> 8) & 255
+    const octet4 = seq & 255 || 1
+    await use(`10.${octet2}.${octet3}.${octet4}`)
+  },
+
+  extraHTTPHeaders: async ({ extraHTTPHeaders, testIp }, use) => {
+    await use({ ...extraHTTPHeaders, 'x-real-ip': testIp })
+  },
+
   loopbackGuard: [
     async ({ context }, use) => {
       const blockedUrls: string[] = []
@@ -192,11 +224,26 @@ export const test = base.extend<E2eFixtures>({
     { auto: true },
   ],
 
-  newContext: async ({ browser }, use) => {
+  oidcStub: async ({ context, stubUrl }, use) => {
+    await use({
+      configure: async (options) => {
+        const response = await context.request.post(`${stubUrl}/__stub/oidc/claims`, {
+          data: options,
+        })
+        expect(response.status(), 'OIDC stub scope configuration must succeed with 200').toBe(200)
+      },
+    })
+  },
+
+  newContext: async ({ browser, baseURL, testIp }, use) => {
     const blockedUrls: string[] = []
     const created: BrowserContext[] = []
     await use(async (options = {}) => {
-      const ctx = await browser.newContext(options)
+      const ctx = await browser.newContext({
+        baseURL,
+        ...options,
+        extraHTTPHeaders: { 'x-real-ip': testIp, ...options.extraHTTPHeaders },
+      })
       await guardContextNetwork(ctx, blockedUrls)
       created.push(ctx)
       return ctx

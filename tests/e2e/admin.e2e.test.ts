@@ -41,7 +41,7 @@ async function replayMutation(
 test.describe('admin invites and role boundaries', () => {
   test('admin creates an invite link and invitee creates a member account in a separate browser context', async ({
     page,
-    browser,
+    newContext,
     seedUser,
     db,
   }) => {
@@ -69,7 +69,7 @@ test.describe('admin invites and role boundaries', () => {
 
     /** Open the invite link in a separate browser context and create the invited member account. */
     const appOrigin = new URL(page.url()).origin
-    const inviteeContext = await browser.newContext({ baseURL: appOrigin })
+    const inviteeContext = await newContext({ baseURL: appOrigin })
     try {
       const inviteePage = await inviteeContext.newPage()
       await inviteePage.goto(inviteLink)
@@ -105,7 +105,7 @@ test.describe('admin invites and role boundaries', () => {
   })
 
   test('proves admin mutations succeed while identical captured requests fail with 404 for members and auditors', async ({
-    browser,
+    newContext,
     seedUser,
     db,
   }) => {
@@ -116,9 +116,9 @@ test.describe('admin invites and role boundaries', () => {
     const disposableTarget = await seedUser({ role: 'member' })
     const protectedTarget = await seedUser({ role: 'member' })
 
-    const adminContext = await browser.newContext()
-    const memberContext = await browser.newContext()
-    const auditorContext = await browser.newContext()
+    const adminContext = await newContext()
+    const memberContext = await newContext()
+    const auditorContext = await newContext()
 
     try {
       const adminPage = await adminContext.newPage()

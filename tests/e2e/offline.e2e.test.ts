@@ -7,7 +7,7 @@ test.describe('offline reading @smoke', () => {
   test('downloads a book for offline reading, reloads and turns pages offline, then flushes offline progress online', async ({
     page,
     context,
-    browser,
+    newContext,
     seedUser,
     db,
   }) => {
@@ -85,7 +85,7 @@ test.describe('offline reading @smoke', () => {
     }
 
     /** Open a second fresh browser context, sign in, open Chapter 1, and verify the sync offer navigates to Chapter 3. */
-    const secondContext = await browser.newContext()
+    const secondContext = await newContext()
     try {
       const secondPage = await secondContext.newPage()
       await user.signIn(secondPage)

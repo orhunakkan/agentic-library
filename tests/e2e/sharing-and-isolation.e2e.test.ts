@@ -60,7 +60,7 @@ async function createReadToken(page: Page, name: string, password: string): Prom
 
 test.describe('multi-tenant isolation and public sharing', () => {
   test('isolates private books, reader URLs, covers, highlights and API endpoints between two users', async ({
-    browser,
+    newContext,
     request,
     seedUser,
     db,
@@ -68,8 +68,8 @@ test.describe('multi-tenant isolation and public sharing', () => {
     const alice = await seedUser()
     const bob = await seedUser()
 
-    const aliceContext = await browser.newContext()
-    const bobContext = await browser.newContext()
+    const aliceContext = await newContext()
+    const bobContext = await newContext()
 
     try {
       const alicePage = await aliceContext.newPage()
@@ -161,13 +161,13 @@ test.describe('multi-tenant isolation and public sharing', () => {
   })
 
   test('renders highlight quote card for its owner and public catalogue shares for visitors without leaking private data', async ({
-    browser,
+    newContext,
     seedUser,
     db,
   }) => {
     const alice = await seedUser()
-    const aliceContext = await browser.newContext()
-    const visitorContext = await browser.newContext()
+    const aliceContext = await newContext()
+    const visitorContext = await newContext()
 
     try {
       const alicePage = await aliceContext.newPage()

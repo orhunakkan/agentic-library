@@ -241,67 +241,102 @@ describe('startStubServer', () => {
     }
   })
 
-  it('isolates concurrent OIDC claims per caller cookie so parallel tests do not clobber each other', async () => {
+  it('isolates concurrent OIDC scopes (claims, userinfo, and fault) per caller cookie', async () => {
     const stub = await startStubServer()
     try {
-      const firstClaimsRes = await fetch(`${stub.url}/__stub/oidc/claims`, {
+      const firstScopeRes = await fetch(`${stub.url}/__stub/oidc/claims`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ sub: 'sub-worker-a', email: 'a@e2e.test', email_verified: true }),
-      })
-      expect(firstClaimsRes.status).toBe(200)
-      const firstCookie = firstClaimsRes.headers.get('set-cookie')?.split(';')[0] ?? ''
-      expect(firstCookie).toContain('__e2e_oidc_claims=')
-
-      /** A second caller overwrites the default claims before the first caller authorizes. */
-      const secondClaimsRes = await fetch(`${stub.url}/__stub/oidc/claims`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ sub: 'sub-worker-b', email: 'b@e2e.test', email_verified: true }),
-      })
-      expect(secondClaimsRes.status).toBe(200)
-
-      /** First caller sends its cookie on /oidc/authorize and must still receive sub-worker-a in its ID token. */
-      const verifier = 'e2e-parallel-verifier-012345678901234567890123'
-      const { createHash } = await import('node:crypto')
-      const challenge = createHash('sha256').update(verifier).digest('base64url')
-      const authParams = new URLSearchParams({
-        client_id: 'folio-test',
-        response_type: 'code',
-        scope: 'openid email profile',
-        redirect_uri: 'http://127.0.0.1:9999/oidc/callback',
-        code_challenge: challenge,
-        code_challenge_method: 'S256',
-        state: 'state-a',
-        nonce: 'nonce-a',
-      })
-      const authRes = await fetch(`${stub.url}/oidc/authorize?${authParams.toString()}`, {
-        redirect: 'manual',
-        headers: { cookie: firstCookie },
-      })
-      expect(authRes.status).toBe(302)
-      const code = new URL(authRes.headers.get('location') ?? '').searchParams.get('code') ?? ''
-      expect(code).not.toBe('')
-
-      const tokenRes = await fetch(`${stub.url}/oidc/token`, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/x-www-form-urlencoded',
-          authorization: `Basic ${Buffer.from('folio-test:folio-test-secret').toString('base64')}`,
-        },
-        body: new URLSearchParams({
-          grant_type: 'authorization_code',
-          code,
-          redirect_uri: 'http://127.0.0.1:9999/oidc/callback',
-          code_verifier: verifier,
+        body: JSON.stringify({
+          claims: { sub: 'sub-worker-a', email: 'a@e2e.test', email_verified: true },
+          userinfo: { name: 'Worker A' },
+          fault: null,
         }),
       })
-      expect(tokenRes.status).toBe(200)
-      const tokenBody: unknown = await tokenRes.json()
-      expect(typeof tokenBody === 'object' && tokenBody !== null && 'id_token' in tokenBody).toBe(true)
-      const idToken = (tokenBody as { id_token: string }).id_token
-      const payload: unknown = JSON.parse(Buffer.from(idToken.split('.')[1] ?? '', 'base64url').toString('utf8'))
-      expect(payload).toMatchObject({ sub: 'sub-worker-a', email: 'a@e2e.test' })
+      expect(firstScopeRes.status).toBe(200)
+      const firstCookie = firstScopeRes.headers.get('set-cookie')?.split(';')[0] ?? ''
+      expect(firstCookie).toContain('__e2e_oidc_scope=')
+
+      /** A second concurrent caller sets a failing fault and different claims before the first caller authorizes. */
+      const secondScopeRes = await fetch(`${stub.url}/__stub/oidc/claims`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          claims: { sub: 'sub-worker-b', email: 'b@e2e.test', email_verified: true },
+          userinfo: { name: 'Worker B' },
+          fault: 'error',
+        }),
+      })
+      expect(secondScopeRes.status).toBe(200)
+      const secondCookie = secondScopeRes.headers.get('set-cookie')?.split(';')[0] ?? ''
+      expect(secondCookie).toContain('__e2e_oidc_scope=')
+      expect(secondCookie).not.toBe(firstCookie)
+
+      const { createHash } = await import('node:crypto')
+      const startAuth = async (cookie: string, verifier: string, state: string, nonce: string) => {
+        const challenge = createHash('sha256').update(verifier).digest('base64url')
+        const authParams = new URLSearchParams({
+          client_id: 'folio-test',
+          response_type: 'code',
+          scope: 'openid email profile',
+          redirect_uri: 'http://127.0.0.1:9999/oidc/callback',
+          code_challenge: challenge,
+          code_challenge_method: 'S256',
+          state,
+          nonce,
+        })
+        const authRes = await fetch(`${stub.url}/oidc/authorize?${authParams.toString()}`, {
+          redirect: 'manual',
+          headers: { cookie },
+        })
+        expect(authRes.status).toBe(302)
+        const code = new URL(authRes.headers.get('location') ?? '').searchParams.get('code') ?? ''
+        expect(code).not.toBe('')
+        return code
+      }
+
+      const verifierA = 'e2e-parallel-verifier-a-012345678901234567890123'
+      const verifierB = 'e2e-parallel-verifier-b-012345678901234567890123'
+      const [codeA, codeB] = await Promise.all([
+        startAuth(firstCookie, verifierA, 'state-a', 'nonce-a'),
+        startAuth(secondCookie, verifierB, 'state-b', 'nonce-b'),
+      ])
+
+      const exchange = (code: string, verifier: string) =>
+        fetch(`${stub.url}/oidc/token`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/x-www-form-urlencoded',
+            authorization: `Basic ${Buffer.from('folio-test:folio-test-secret').toString('base64')}`,
+          },
+          body: new URLSearchParams({
+            grant_type: 'authorization_code',
+            code,
+            redirect_uri: 'http://127.0.0.1:9999/oidc/callback',
+            code_verifier: verifier,
+          }),
+        })
+
+      /** Scope B's fault:'error' fails only Scope B's token exchange while Scope A succeeds with its own claims & userinfo. */
+      const [tokenResA, tokenResB] = await Promise.all([exchange(codeA, verifierA), exchange(codeB, verifierB)])
+      expect(tokenResB.status).toBe(400)
+      expect(await tokenResB.json()).toEqual({ error: 'invalid_grant' })
+
+      expect(tokenResA.status).toBe(200)
+      const tokenBodyA: unknown = await tokenResA.json()
+      expect(tokenBodyA).toMatchObject({ id_token: expect.any(String), access_token: expect.any(String) })
+      const { id_token: idTokenA, access_token: accessTokenA } = tokenBodyA as {
+        id_token: string
+        access_token: string
+      }
+      const payloadA: unknown = JSON.parse(Buffer.from(idTokenA.split('.')[1] ?? '', 'base64url').toString('utf8'))
+      expect(payloadA).toMatchObject({ sub: 'sub-worker-a', email: 'a@e2e.test', nonce: 'nonce-a' })
+
+      const userinfoResA = await fetch(`${stub.url}/oidc/userinfo`, {
+        headers: { authorization: `Bearer ${accessTokenA}` },
+      })
+      expect(userinfoResA.status).toBe(200)
+      expect(await userinfoResA.json()).toMatchObject({ sub: 'sub-worker-a', name: 'Worker A' })
     } finally {
       await stub.close()
     }

@@ -9,7 +9,7 @@ import { githubStub } from '../../stubs/github-stub.ts'
 import { googleBooksStub } from '../../stubs/google-books-stub.ts'
 import { gutenbergStub } from '../../stubs/gutenberg-stub.ts'
 import { librivoxStub } from '../../stubs/librivox-stub.ts'
-import { oidcStub, oidcStubState, resetOidcStub, type StubClaims, type StubFault } from '../../stubs/oidc-stub.ts'
+import { type OidcStubState, oidcStub, type StubClaims, type StubFault } from '../../stubs/oidc-stub.ts'
 import { openLibraryStub } from '../../stubs/open-library-stub.ts'
 import { openAiStub } from '../../stubs/openai-stub.ts'
 import { readwiseStub } from '../../stubs/readwise-stub.ts'
@@ -20,7 +20,7 @@ const ARTICLES_DIR = join(FIXTURES_DIR, 'articles')
 const FEEDS_DIR = join(FIXTURES_DIR, 'feeds')
 
 export const DEFAULT_OIDC_CLIENT_SECRET = 'folio-test-secret'
-const OIDC_CLAIMS_COOKIE = '__e2e_oidc_claims'
+const OIDC_SCOPE_COOKIE = '__e2e_oidc_scope'
 
 export interface StubServer {
   url: string
@@ -97,12 +97,23 @@ function readNamedCookie(header: string | null, name: string): string | null {
   return null
 }
 
+function defaultOidcScope(clientSecret: string): OidcStubState {
+  return {
+    claims: { sub: 'sub-1' },
+    userinfo: {},
+    fault: null,
+    clientSecret,
+    requests: [],
+  }
+}
+
 async function handleStubEndpoint(
   request: Request,
   pathname: string,
   baseUrl: string,
   defaultSecret: string,
-  scopedClaims: Map<string, StubClaims>,
+  defaultScope: { current: OidcStubState },
+  scopedOidc: Map<string, OidcStubState>,
 ): Promise<Response> {
   if (pathname === '/__stub/mcp-client.json' && request.method === 'GET') {
     return Response.json({
@@ -119,9 +130,8 @@ async function handleStubEndpoint(
   }
   if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 })
   if (pathname === '/__stub/oidc/reset') {
-    resetOidcStub()
-    scopedClaims.clear()
-    oidcStubState.clientSecret = defaultSecret
+    scopedOidc.clear()
+    defaultScope.current = defaultOidcScope(defaultSecret)
     return new Response(null, { status: 204 })
   }
   if (pathname === '/__stub/oidc/claims') {
@@ -139,16 +149,17 @@ async function handleStubEndpoint(
       ...(rawClaims.groups !== undefined ? { groups: rawClaims.groups } : {}),
       ...(typeof rawClaims.auth_time === 'number' ? { auth_time: rawClaims.auth_time } : {}),
     }
-    oidcStubState.claims = claims
-    if (isRecord(parsed.userinfo)) oidcStubState.userinfo = parsed.userinfo
-    if (parsed.fault === null || isStubFault(parsed.fault)) oidcStubState.fault = parsed.fault
-    if (parsed.clientSecret === null || typeof parsed.clientSecret === 'string')
-      oidcStubState.clientSecret = parsed.clientSecret
+    const userinfo = isRecord(parsed.userinfo) ? { ...parsed.userinfo } : {}
+    const fault = parsed.fault === null || isStubFault(parsed.fault) ? parsed.fault : null
+    const clientSecret =
+      parsed.clientSecret === null || typeof parsed.clientSecret === 'string' ? parsed.clientSecret : defaultSecret
+
+    const scope: OidcStubState = { claims, userinfo, fault, clientSecret, requests: [] }
     const token = randomBytes(16).toString('base64url')
-    scopedClaims.set(token, claims)
+    scopedOidc.set(token, scope)
     return Response.json(
       { ok: true },
-      { headers: { 'set-cookie': `${OIDC_CLAIMS_COOKIE}=${token}; Path=/oidc; HttpOnly; SameSite=Lax` } },
+      { headers: { 'set-cookie': `${OIDC_SCOPE_COOKIE}=${token}; Path=/oidc; HttpOnly; SameSite=Lax` } },
     )
   }
   return new Response('Not found', { status: 404 })
@@ -166,9 +177,8 @@ function stripPrefix(pathname: string, prefix: string): string | null {
  */
 export async function startStubServer(options: StubServerOptions = {}): Promise<StubServer> {
   const defaultOidcSecret = options.oidcClientSecret ?? DEFAULT_OIDC_CLIENT_SECRET
-  resetOidcStub()
-  oidcStubState.clientSecret = defaultOidcSecret
-  const scopedClaims = new Map<string, StubClaims>()
+  const defaultScope = { current: defaultOidcScope(defaultOidcSecret) }
+  const scopedOidc = new Map<string, OidcStubState>()
 
   let baseUrl = ''
 
@@ -181,7 +191,7 @@ export async function startStubServer(options: StubServerOptions = {}): Promise<
       const { pathname } = url
 
       if (pathname.startsWith('/__stub/'))
-        return handleStubEndpoint(request, pathname, baseUrl, defaultOidcSecret, scopedClaims)
+        return handleStubEndpoint(request, pathname, baseUrl, defaultOidcSecret, defaultScope, scopedOidc)
 
       const anthropicPath = stripPrefix(pathname, '/anthropic')
       if (anthropicPath !== null) return anthropicStub(await rewriteRequest(request, anthropicPath))
@@ -193,17 +203,9 @@ export async function startStubServer(options: StubServerOptions = {}): Promise<
       if (elevenLabsPath !== null) return elevenLabsStub(await rewriteRequest(request, elevenLabsPath))
 
       if (pathname === '/oidc' || pathname.startsWith('/oidc/')) {
-        const claimsToken = readNamedCookie(request.headers.get('cookie'), OIDC_CLAIMS_COOKIE)
-        const scoped = claimsToken ? scopedClaims.get(claimsToken) : undefined
-        const previousClaims = oidcStubState.claims
-        if (scoped) oidcStubState.claims = scoped
-        let responsePromise: Promise<Response>
-        try {
-          responsePromise = oidcStub(request, `${baseUrl}/oidc`)
-        } finally {
-          if (scoped) oidcStubState.claims = previousClaims
-        }
-        return await responsePromise
+        const scopeToken = readNamedCookie(request.headers.get('cookie'), OIDC_SCOPE_COOKIE)
+        const state = (scopeToken ? scopedOidc.get(scopeToken) : undefined) ?? defaultScope.current
+        return await oidcStub(request, `${baseUrl}/oidc`, state)
       }
 
       const openLibraryPath = stripPrefix(pathname, '/open-library')
