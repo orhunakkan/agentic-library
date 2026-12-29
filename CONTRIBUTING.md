@@ -72,6 +72,7 @@ integration tests run eight files at once, each against its own `agentic_w<n>_te
 | `pnpm test:integration` | Integration tests, against `agentic_test` |
 | `pnpm test:e2e` | Full Playwright end-to-end journeys against the built app, Postgres and local stubs |
 | `pnpm test:e2e:smoke` | Fast `@smoke` subset of Playwright end-to-end journeys |
+| `pnpm test:properties:explore` | Explore unit property-based suites with `FC_SEED=random` and 2,000 runs per property |
 | `pnpm spec:check` | TLC model-checking of formal TLA+ specifications in `tests/specs/` |
 | `pnpm test:all` | Unit, integration and component tests, one after another |
 | `pnpm coverage:changed` | Check that tests run 80% of the lines your change adds or edits, after the three suites |
@@ -103,7 +104,13 @@ code in `src/` or `scripts/`, at its module’s path without `src/`, in the fold
 - **Unit tests** are `*.test.ts` (or `*.test.tsx`) in `tests/unit/`, and need neither Postgres nor a browser. The test
   for `src/server/passwords.ts` is `tests/unit/server/passwords.test.ts`, and the one for `scripts/coverage/ratchet.ts`
   is `tests/unit/scripts/coverage/ratchet.test.ts`. Property-based suites (`*.property.test.ts`, written with
-  `fast-check`) live alongside them to check invariants across arbitrary generated inputs. `pnpm check` runs them.
+  `fast-check`) live alongside them to check invariants across arbitrary generated inputs. All property assertions go
+  through `assertProperty` (`tests/support/shared/arbitraries.ts`) with a fixed default seed
+  (`DEFAULT_FC_SEED = 20261228` in `tests/support/shared/fast-check-setup.ts`) so runs are deterministic; failures print
+  a copy-pasteable `FC_SEED=... FC_PATH="..."` replay command, and `pnpm test:properties:explore` runs all unit
+  property suites with `FC_SEED=random` and `FC_NUM_RUNS=2000`. **A property failure is never a flake — replay the
+  printed seed, fix the bug, and add the shrunk counterexample to the property's `examples` array so it is checked on
+  every run.** `pnpm check` runs them.
   `pnpm test:integration` runs the ones in `tests/unit/server/` again, so that they count towards the server’s coverage.
 - **Integration tests** are `*.integration.test.ts` in `tests/integration/`, as in
   `tests/integration/server/books/books.integration.test.ts` (including Postgres-backed property suites such as

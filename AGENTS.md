@@ -15,6 +15,7 @@ pnpm test:integration   Integration tests (*.integration.test.ts), against Postg
 pnpm test:browser       Component tests (*.browser.test.tsx) in headless Chromium
 pnpm test:e2e           Full Playwright end-to-end tests (*.e2e.test.ts) against built app, Postgres and local stubs
 pnpm test:e2e:smoke     Fast @smoke subset of Playwright E2E journeys for iteration and pre-push checks
+pnpm test:properties:explore  Explore unit property suites with a random seed and 2,000 runs per property
 pnpm spec:check         TLC model-checking of formal TLA+ specifications in tests/specs/
 pnpm test:all           Unit, integration and component tests, one after another (needs Postgres)
 pnpm lint:fix           Apply Biome fixes and formatting
@@ -72,6 +73,12 @@ module's path without `src/`, in the folder for its kind:
 Import app code as `~/…`, not by a relative path. Run Vitest through the `pnpm` scripts, or pass
 `--config tests/vitest.config.ts` (or the integration or browser config). Without it, Vitest silently uses the app's
 `vite.config.ts`. `tests/repo/test-layout.test.ts` enforces where tests live.
+
+Property-based tests run through `assertProperty` (`tests/support/shared/arbitraries.ts`) with a fixed default seed
+(`DEFAULT_FC_SEED = 20261228` in `tests/support/shared/fast-check-setup.ts`), so runs are deterministic. Override with
+`FC_SEED` (`random` or an integer), `FC_NUM_RUNS`, and `FC_PATH`, or run `pnpm test:properties:explore` for wider
+randomized exploration. **A property failure is never a flake — replay the printed `FC_SEED`/`FC_PATH` command, fix the
+bug, and add the shrunk counterexample to the property's `examples` array so it is checked on every run.**
 
 ### E2E & Spec Contract
 

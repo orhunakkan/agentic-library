@@ -20,6 +20,7 @@
     "test:browser": "vitest run --config tests/vitest.browser.config.ts --coverage",
     "test:e2e": "node tests/e2e/run.ts",
     "test:e2e:smoke": "node tests/e2e/run.ts --grep @smoke",
+    "test:properties:explore": "FC_SEED=random FC_NUM_RUNS=2000 vitest run --config tests/vitest.config.ts --reporter=default .property.test.ts",
     "spec:check": "node tests/specs/check.ts",
     "test:all": "pnpm test && pnpm test:integration && pnpm test:browser",
     "typecheck": "tsc --noEmit",
