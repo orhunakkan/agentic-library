@@ -47,9 +47,14 @@ export const REPRESENTATIVE_IANA_ZONES = [
   'America/Chicago',
   'America/New_York',
   'America/St_Johns',
+  'America/Santiago',
+  'America/Havana',
+  'America/Asuncion',
   'Europe/Berlin',
   'Asia/Kolkata',
   'Pacific/Auckland',
+  'Pacific/Chatham',
+  'Pacific/Kiritimati',
   'Australia/Lord_Howe',
 ] as const
 

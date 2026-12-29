@@ -48,12 +48,29 @@ function wallClock(ms: number, zone: string): number {
   return Date.UTC(part('year'), part('month') - 1, part('day'), part('hour'), part('minute'), part('second'))
 }
 
-/** The first instant of a local day in the zone: its midnight, found by correcting a UTC guess by the zone's offset. */
+const HOUR_MS = 3_600_000
+
+/**
+ * The first instant of a local day in the zone: its midnight, found by correcting a UTC guess by the zone's offset.
+ * When a DST transition skips or repeats local midnight (e.g. `America/Santiago` spring-forward), binary-searches for
+ * the exact first millisecond whose local date is at least `day`.
+ */
 export function dayStartIn(day: Day, zone: string): Date {
   const midnight = utcOf(day)
   let guess = midnight
   for (let i = 0; i < 2; i++) guess += midnight - wallClock(guess, zone)
-  return new Date(guess)
+  if (dayIn(new Date(guess), zone) >= day && dayIn(new Date(guess - 1), zone) < day) return new Date(guess)
+
+  let low = guess
+  let high = guess
+  while (dayIn(new Date(low), zone) >= day) low -= HOUR_MS
+  while (dayIn(new Date(high), zone) < day) high += HOUR_MS
+  while (low + 1 < high) {
+    const mid = Math.floor((low + high) / 2)
+    if (dayIn(new Date(mid), zone) < day) low = mid
+    else high = mid
+  }
+  return new Date(high)
 }
 
 const utcOf = (day: Day) => Date.parse(`${day}T00:00:00Z`)

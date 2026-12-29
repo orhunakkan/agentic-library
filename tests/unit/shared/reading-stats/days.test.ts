@@ -31,6 +31,12 @@ describe('dayStartIn', () => {
     expect(dayStartIn('2026-03-09', 'America/New_York').toISOString()).toBe('2026-03-09T04:00:00.000Z')
     expect(dayStartIn('2026-10-25', 'Europe/London').toISOString()).toBe('2026-10-24T23:00:00.000Z')
   })
+
+  it('finds the first existing instant when local midnight is skipped or repeated on DST transitions', () => {
+    expect(dayStartIn('2024-09-08', 'America/Santiago').toISOString()).toBe('2024-09-08T04:00:00.000Z')
+    expect(dayStartIn('2024-03-10', 'America/Havana').toISOString()).toBe('2024-03-10T05:00:00.000Z')
+    expect(dayStartIn('2020-10-30', 'Asia/Amman').toISOString()).toBe('2020-10-29T21:00:00.000Z')
+  })
 })
 
 describe('addDays and daysBetween', () => {

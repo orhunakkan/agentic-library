@@ -22,12 +22,14 @@ describe('reading-stats days properties', () => {
   it('dayStartIn and dayIn round-trip across representative IANA timezones and DST transitions', async () => {
     await assertProperty(
       fc.property(dayArb, ianaZoneArb, (day, zone) => {
+        /** Kiribati moved across the International Date Line, skipping 1994-12-31 completely. */
+        fc.pre(!(zone === 'Pacific/Kiritimati' && day === '1994-12-31'))
         expect(isDay(day)).toBe(true)
         expect(isTimeZone(zone)).toBe(true)
 
         const start = dayStartIn(day, zone)
         expect(dayIn(start, zone)).toBe(day)
-        expect(dayIn(new Date(start.getTime() - 1000), zone)).toBe(addDays(day, -1))
+        expect(dayIn(new Date(start.getTime() - 1), zone)).toBe(addDays(day, -1))
 
         const weekday = weekdayOf(day)
         expect(Number.isInteger(weekday)).toBe(true)
@@ -35,6 +37,12 @@ describe('reading-stats days properties', () => {
         expect(weekday).toBeLessThanOrEqual(6)
         expect(weekdayOf(addDays(day, 1))).toBe((weekday + 1) % 7)
       }),
+      {
+        examples: [
+          ['2024-09-08', 'America/Santiago'],
+          ['2024-03-10', 'America/Havana'],
+        ],
+      },
     )
   })
 
