@@ -49,6 +49,35 @@ export interface OidcStubFixture {
   configure: (options: OidcStubConfigureOptions) => Promise<void>
 }
 
+export interface ReadingPlaceRecord {
+  chapter: string | null
+  page: number
+}
+
+export interface HighlightRecord {
+  id: string
+  exact: string
+  note: string | null
+}
+
+export interface FlashcardStateRecord {
+  cards: { front: string; dueAt: Date; reviewedAt: Date | null; fsrs: unknown }[]
+  reviews: { grade: number }[]
+}
+
+export interface ListenQueueRecord {
+  position: number
+  bookSlug: string | null
+  userBookId: string | null
+}
+
+export interface AuditEventRecord {
+  event: string
+  ip: string | null
+  at: Date
+  detail: unknown
+}
+
 export interface E2eFixtures {
   /** Scoped PostgreSQL client connected to `E2E_DATABASE_URL`, closed automatically after the test. */
   db: Sql
@@ -66,6 +95,26 @@ export interface E2eFixtures {
   newContext: (options?: BrowserContextOptions) => Promise<BrowserContext>
   /** Auto-fixture that aborts non-loopback browser requests and fails the test in teardown if any occurred. */
   loopbackGuard: undefined
+  /** Reads the user's most recent synced reading place row, or null if absent. */
+  readingPlaceOf: (userId: number) => Promise<ReadingPlaceRecord | null>
+  /** Reads the user's persisted highlights (id, exact passage, note). */
+  highlightsOf: (userId: number) => Promise<HighlightRecord[]>
+  /** Reads the user's persisted flashcards and review history. */
+  flashcardStateOf: (userId: number) => Promise<FlashcardStateRecord>
+  /** Reads the user's persisted listening queue ordered by position. */
+  listenQueueOf: (userId: number) => Promise<ListenQueueRecord[]>
+  /** Reads the user's persisted Ask conversation threads. */
+  askThreadsOf: (userId: number) => Promise<{ title: string }[]>
+  /** Reads the user's persisted graded quiz results. */
+  quizResultsOf: (userId: number) => Promise<{ correct: number; total: number }[]>
+  /** Reads the user's persisted study guides. */
+  studyGuidesOf: (userId: number) => Promise<{ id: string }[]>
+  /** Reads the user's persisted audit events in chronological order. */
+  auditEventsOf: (userId: number) => Promise<AuditEventRecord[]>
+  /** Looks up a user's persisted username and role, or null if not found. */
+  userOf: (username: string) => Promise<{ username: string; role: string } | null>
+  /** Reads persisted invite tokens created by any user ID in `userIds`. */
+  invitesCreatedBy: (userIds: readonly number[]) => Promise<{ id: string }[]>
 }
 
 let testIpSeq = 0
@@ -124,6 +173,11 @@ function readCapturedMails(mailDir: string): CapturedMail[] {
     }
   }
   return mails
+}
+
+/** Waits for the root React tree to finish hydrating (`data-hydrated="true"`) before clicking client-only controls. */
+export async function waitForHydrated(page: Page): Promise<void> {
+  await page.waitForFunction(() => document.documentElement.dataset.hydrated === 'true')
 }
 
 /**
@@ -270,6 +324,95 @@ export const test = base.extend<E2eFixtures>({
   // biome-ignore lint/correctness/noEmptyPattern: Playwright inspects fixture dependencies via object destructuring
   stubUrl: async ({}, use) => {
     await use(requiredEnv('E2E_STUB_URL'))
+  },
+
+  readingPlaceOf: async ({ db }, use) => {
+    await use(async (userId) => {
+      const rows = await db<ReadingPlaceRecord[]>`
+        select chapter, page from reading_places where user_id = ${userId} order by at desc limit 1`
+      return rows[0] ?? null
+    })
+  },
+
+  highlightsOf: async ({ db }, use) => {
+    await use(async (userId) => {
+      return db<HighlightRecord[]>`
+        select id, exact, note from highlights where user_id = ${userId} order by created_at asc`
+    })
+  },
+
+  flashcardStateOf: async ({ db }, use) => {
+    await use(async (userId) => {
+      const cards = await db<{ front: string; due_at: Date; reviewed_at: Date | null; fsrs: unknown }[]>`
+        select front, due_at, reviewed_at, fsrs from flashcards where user_id = ${userId} order by created_at asc`
+      const reviews = await db<{ grade: number }[]>`
+        select grade from flashcard_reviews where user_id = ${userId} order by reviewed_at asc`
+      return {
+        cards: cards.map((card) => ({
+          front: card.front,
+          dueAt: card.due_at,
+          reviewedAt: card.reviewed_at,
+          fsrs: card.fsrs,
+        })),
+        reviews,
+      }
+    })
+  },
+
+  listenQueueOf: async ({ db }, use) => {
+    await use(async (userId) => {
+      const rows = await db<{ position: number; book_slug: string | null; user_book_id: string | null }[]>`
+        select position, book_slug, user_book_id from listen_queue where user_id = ${userId} order by position asc`
+      return rows.map((row) => ({
+        position: row.position,
+        bookSlug: row.book_slug,
+        userBookId: row.user_book_id,
+      }))
+    })
+  },
+
+  askThreadsOf: async ({ db }, use) => {
+    await use(async (userId) => {
+      return db<{ title: string }[]>`
+        select title from ask_threads where user_id = ${userId} order by updated_at desc`
+    })
+  },
+
+  quizResultsOf: async ({ db }, use) => {
+    await use(async (userId) => {
+      return db<{ correct: number; total: number }[]>`
+        select correct, total from quiz_results where user_id = ${userId} order by created_at asc`
+    })
+  },
+
+  studyGuidesOf: async ({ db }, use) => {
+    await use(async (userId) => {
+      return db<{ id: string }[]>`
+        select id from study_guides where user_id = ${userId} order by created_at asc`
+    })
+  },
+
+  auditEventsOf: async ({ db }, use) => {
+    await use(async (userId) => {
+      return db<AuditEventRecord[]>`
+        select event, ip::text as ip, at, detail from audit_events where user_id = ${userId} order by at asc`
+    })
+  },
+
+  userOf: async ({ db }, use) => {
+    await use(async (username) => {
+      const rows = await db<{ username: string; role: string }[]>`
+        select username, role from users where username = ${username}`
+      return rows[0] ?? null
+    })
+  },
+
+  invitesCreatedBy: async ({ db }, use) => {
+    await use(async (userIds) => {
+      if (userIds.length === 0) return []
+      return db<{ id: string }[]>`
+        select id from signup_tokens where kind = 'invite' and created_by in ${db(userIds)}`
+    })
   },
 
   seedUser: async ({ db }, use) => {

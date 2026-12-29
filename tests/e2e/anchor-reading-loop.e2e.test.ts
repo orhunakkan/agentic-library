@@ -9,7 +9,8 @@ test.describe('anchor reading loop @smoke', () => {
   test('signs in, imports an EPUB, persists reading position and highlight, asks Claude, and lists highlights', async ({
     page,
     seedUser,
-    db,
+    highlightsOf,
+    readingPlaceOf,
   }) => {
     const user = await seedUser()
     await user.signIn(page)
@@ -48,11 +49,7 @@ test.describe('anchor reading loop @smoke', () => {
     await page.getByRole('button', { name: 'Save', exact: true }).click()
 
     await expect
-      .poll(async () => {
-        const rows = await db<{ exact: string; note: string | null }[]>`
-          select exact, note from highlights where user_id = ${user.id}`
-        return rows
-      })
+      .poll(() => highlightsOf(user.id))
       .toEqual([expect.objectContaining({ exact: selectedText, note: HIGHLIGHT_NOTE })])
 
     /** Reload the reader page (flushing the sync outbox on pagehide) and assert both position and highlight persisted. */
@@ -60,17 +57,11 @@ test.describe('anchor reading loop @smoke', () => {
     await expect(page).toHaveURL(advancedUrl)
     await expect(page.getByRole('heading', { level: 1, name: 'Second Thoughts' })).toBeVisible()
 
-    await expect
-      .poll(async () => {
-        const rows = await db<{ chapter: string | null; page: number }[]>`
-          select chapter, page from reading_places where user_id = ${user.id}`
-        return rows[0] ?? null
-      })
-      .toMatchObject({ chapter: advancedChapter, page: 1 })
+    await expect.poll(() => readingPlaceOf(user.id)).toMatchObject({ chapter: advancedChapter, page: 1 })
 
-    const savedHighlights = await db<{ exact: string; note: string | null }[]>`
-      select exact, note from highlights where user_id = ${user.id}`
-    expect(savedHighlights).toEqual([expect.objectContaining({ exact: selectedText, note: HIGHLIGHT_NOTE })])
+    expect(await highlightsOf(user.id)).toEqual([
+      expect.objectContaining({ exact: selectedText, note: HIGHLIGHT_NOTE }),
+    ])
 
     await page.getByRole('tab', { name: 'Highlights' }).click()
     const highlightsTabPanel = page.getByRole('tabpanel', { name: 'Highlights' })

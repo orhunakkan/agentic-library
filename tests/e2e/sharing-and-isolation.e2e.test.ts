@@ -63,7 +63,7 @@ test.describe('multi-tenant isolation and public sharing', () => {
     newContext,
     request,
     seedUser,
-    db,
+    highlightsOf,
   }) => {
     const alice = await seedUser()
     const bob = await seedUser()
@@ -88,8 +88,7 @@ test.describe('multi-tenant isolation and public sharing', () => {
       let highlightId = ''
       await expect
         .poll(async () => {
-          const rows = await db<{ id: string }[]>`
-            select id from highlights where user_id = ${alice.id}`
+          const rows = await highlightsOf(alice.id)
           highlightId = rows[0]?.id ?? ''
           return highlightId
         })
@@ -163,7 +162,7 @@ test.describe('multi-tenant isolation and public sharing', () => {
   test('renders highlight quote card for its owner and public catalogue shares for visitors without leaking private data', async ({
     newContext,
     seedUser,
-    db,
+    highlightsOf,
   }) => {
     const alice = await seedUser()
     const aliceContext = await newContext()
@@ -185,8 +184,7 @@ test.describe('multi-tenant isolation and public sharing', () => {
       let highlightId = ''
       await expect
         .poll(async () => {
-          const rows = await db<{ id: string }[]>`
-            select id from highlights where user_id = ${alice.id}`
+          const rows = await highlightsOf(alice.id)
           highlightId = rows[0]?.id ?? ''
           return highlightId
         })

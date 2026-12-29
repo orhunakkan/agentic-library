@@ -24,7 +24,8 @@ test.describe('highlights, notes, flashcards and exports', () => {
   test('creates a highlight and flashcard, reviews it as Good, and persists FSRS state across reload', async ({
     page,
     seedUser,
-    db,
+    highlightsOf,
+    flashcardStateOf,
   }) => {
     const user = await seedUser()
     await user.signIn(page)
@@ -40,11 +41,7 @@ test.describe('highlights, notes, flashcards and exports', () => {
     await page.getByRole('button', { name: 'Save', exact: true }).click()
 
     await expect
-      .poll(async () => {
-        const rows = await db<{ exact: string; note: string | null }[]>`
-          select exact, note from highlights where user_id = ${user.id}`
-        return rows
-      })
+      .poll(() => highlightsOf(user.id))
       .toEqual([expect.objectContaining({ exact: HIGHLIGHT_PHRASE, note: HIGHLIGHT_NOTE })])
 
     /** Make a flashcard directly from the highlight in the reader's Highlights tab. */
@@ -82,27 +79,24 @@ test.describe('highlights, notes, flashcards and exports', () => {
     await expect(reviewSection.getByText(/Nothing due\. Next card due on /)).toBeVisible()
     await expect(reviewSection.getByRole('button', { name: /^Start review/ })).toHaveCount(0)
 
-    const cardRows = await db<{ front: string; due_at: Date; reviewed_at: Date | null; fsrs: unknown }[]>`
-      select front, due_at, reviewed_at, fsrs from flashcards where user_id = ${user.id}`
+    const { cards: cardRows, reviews: reviewRows } = await flashcardStateOf(user.id)
     expect(cardRows).toHaveLength(1)
     const savedCard = cardRows[0]
     expect(savedCard?.front).toBe(CARD_FRONT)
-    expect(savedCard?.reviewed_at).not.toBeNull()
+    expect(savedCard?.reviewedAt).not.toBeNull()
     expect(savedCard?.fsrs).not.toBeNull()
     expect(
-      savedCard?.due_at.getTime(),
+      savedCard?.dueAt.getTime(),
       'reviewed flashcard due_at must be scheduled after the review timestamp',
     ).toBeGreaterThan(beforeReviewMs)
 
-    const reviewRows = await db<{ grade: number }[]>`
-      select grade from flashcard_reviews where user_id = ${user.id}`
     expect(reviewRows).toEqual([{ grade: 3 }])
   })
 
   test('persists book journal entries and book note across reload and exports highlights as Markdown and CSV', async ({
     page,
     seedUser,
-    db,
+    highlightsOf,
   }) => {
     const user = await seedUser()
     await user.signIn(page)
@@ -143,13 +137,7 @@ test.describe('highlights, notes, flashcards and exports', () => {
     await page.getByRole('textbox', { name: 'Note', exact: true }).fill(HIGHLIGHT_NOTE)
     await page.getByRole('button', { name: 'Save', exact: true }).click()
 
-    await expect
-      .poll(async () => {
-        const rows = await db<{ exact: string }[]>`
-          select exact from highlights where user_id = ${user.id}`
-        return rows
-      })
-      .toEqual([{ exact: HIGHLIGHT_PHRASE }])
+    await expect.poll(() => highlightsOf(user.id)).toEqual([expect.objectContaining({ exact: HIGHLIGHT_PHRASE })])
 
     await page.goto('/account/highlights')
     await expect(page.getByRole('link', { name: 'Field Notes' })).toBeVisible()

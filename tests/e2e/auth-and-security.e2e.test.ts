@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { Page } from '@playwright/test'
 import { generatePassword } from '../../src/server/passwords.ts'
-import { expect, selectPassage, test } from './support/fixtures.ts'
+import { expect, selectPassage, test, waitForHydrated } from './support/fixtures.ts'
 
 const FIELD_NOTES_EPUB = fileURLToPath(new URL('../fixtures/imports/field-notes.epub', import.meta.url))
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
@@ -59,6 +59,7 @@ function invalidTotpCode(secret: Buffer, baseStep: number): string {
 /** Signs out from `/account` and waits until the browser leaves `/account`. */
 async function signOutFromAccount(page: Page): Promise<void> {
   if (!/\/account(?:[?#]|$)/.test(page.url())) await page.goto('/account')
+  await waitForHydrated(page)
   await page.getByRole('main').getByRole('button', { name: 'Sign out', exact: true }).click()
   await expect(page).not.toHaveURL(/\/account(?:[?#]|$)/)
 }
@@ -217,8 +218,9 @@ test.describe('auth and account security', () => {
     const firstRecoveryCode = recoveryCodes[0]
     if (!firstRecoveryCode) throw new Error('Expected at least one recovery code')
 
+    await waitForHydrated(page)
     await codesRegion.getByRole('link', { name: 'I’ve saved them' }).click()
-    await expect(page).toHaveURL(/\/account/)
+    await expect(page).toHaveURL(/\/account(?:[?#]|$)/)
     await expect(twoStepSection.getByText('10', { exact: true })).toBeVisible()
 
     /** Sign out, then verify /login-code rejects an invalid 6-digit code and accepts the next valid step. */
@@ -303,7 +305,7 @@ test.describe('auth and account security', () => {
   test('exports account data with imported book and highlight, then deletes the account', async ({
     page,
     seedUser,
-    db,
+    highlightsOf,
   }) => {
     const user = await seedUser()
     await user.signIn(page)
@@ -335,11 +337,7 @@ test.describe('auth and account security', () => {
     await page.getByRole('button', { name: 'Save', exact: true }).click()
 
     await expect
-      .poll(async () => {
-        const rows = await db<{ exact: string; note: string | null }[]>`
-          select exact, note from highlights where user_id = ${user.id}`
-        return rows
-      })
+      .poll(() => highlightsOf(user.id))
       .toEqual([expect.objectContaining({ exact: EXPORT_HIGHLIGHT_TEXT, note: EXPORT_HIGHLIGHT_NOTE })])
 
     /** Trigger account data export on /account and verify the downloaded JSON archive. */

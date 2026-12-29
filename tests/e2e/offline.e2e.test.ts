@@ -9,7 +9,7 @@ test.describe('offline reading @smoke', () => {
     context,
     newContext,
     seedUser,
-    db,
+    readingPlaceOf,
   }) => {
     const user = await seedUser()
     await user.signIn(page)
@@ -77,14 +77,7 @@ test.describe('offline reading @smoke', () => {
       await context.setOffline(false)
 
       await expect
-        .poll(
-          async () => {
-            const rows = await db<{ chapter: string | null; page: number }[]>`
-              select chapter, page from reading_places where user_id = ${user.id}`
-            return rows[0] ?? null
-          },
-          { timeout: 25_000 },
-        )
+        .poll(() => readingPlaceOf(user.id), { timeout: 25_000 })
         .toMatchObject({ chapter: thirdChapterSlug, page: 1 })
     } finally {
       await context.setOffline(false)

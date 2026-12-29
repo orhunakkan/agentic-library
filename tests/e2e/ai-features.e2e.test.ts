@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url'
 import type { Locator, Page } from '@playwright/test'
 import { anthropicKey, STUB_KEYS, STUB_RIGHT_ANSWER } from '../stubs/anthropic-stub.ts'
 import { openAiKey } from '../stubs/openai-stub.ts'
-import { expect, test } from './support/fixtures.ts'
+import { expect, test, waitForHydrated } from './support/fixtures.ts'
 
 const FIELD_NOTES_EPUB = fileURLToPath(new URL('../fixtures/imports/field-notes.epub', import.meta.url))
 
@@ -39,6 +39,7 @@ async function saveAnthropicKey(page: Page, key: string, replace = false): Promi
 
 /** Ensures the reader's Ask panel is open and returns its complementary landmark locator. */
 async function openAskPanel(page: Page): Promise<Locator> {
+  await waitForHydrated(page)
   const askButton = page.getByRole('button', { name: 'Ask', exact: true })
   await expect(askButton).toBeVisible()
   if ((await askButton.getAttribute('aria-expanded')) !== 'true') await askButton.click()
@@ -51,7 +52,7 @@ test.describe('AI Ask, citations, error states and quizzes', () => {
   test('streams Ask with Anthropic and OpenAI stub keys, navigates citations, and persists history @smoke', async ({
     page,
     seedUser,
-    db,
+    askThreadsOf,
   }) => {
     const user = await seedUser()
     await user.signIn(page)
@@ -121,13 +122,7 @@ test.describe('AI Ask, citations, error states and quizzes', () => {
     await expect(reopenedPanel.getByText(/Your page says so, on chapter 1/)).toBeVisible()
 
     /** Wait for the debounced account thread save to land in Postgres before reloading. */
-    await expect
-      .poll(async () => {
-        const rows = await db<{ title: string }[]>`
-          select title from ask_threads where user_id = ${user.id}`
-        return rows.length
-      })
-      .toBe(1)
+    await expect.poll(async () => (await askThreadsOf(user.id)).length).toBe(1)
 
     await page.reload()
     await expect(page.getByRole('heading', { level: 1, name: 'Final Words' })).toBeVisible()
@@ -185,7 +180,8 @@ test.describe('AI Ask, citations, error states and quizzes', () => {
   test('generates a mixed quiz, grades answers, writes a study guide, and persists both across reload', async ({
     page,
     seedUser,
-    db,
+    quizResultsOf,
+    studyGuidesOf,
   }) => {
     const user = await seedUser()
     await user.signIn(page)
@@ -239,13 +235,10 @@ test.describe('AI Ask, citations, error states and quizzes', () => {
     await expect(askPanel.getByText(/Request: guide\./)).toBeVisible()
 
     await expect
-      .poll(async () => {
-        const results = await db<{ correct: number; total: number }[]>`
-          select correct, total from quiz_results where user_id = ${user.id}`
-        const guides = await db<{ id: string }[]>`
-          select id from study_guides where user_id = ${user.id}`
-        return { results: results.length, guides: guides.length }
-      })
+      .poll(async () => ({
+        results: (await quizResultsOf(user.id)).length,
+        guides: (await studyGuidesOf(user.id)).length,
+      }))
       .toEqual({ results: 1, guides: 1 })
 
     /** Reload, confirm the graded quiz and guide persist, and confirm saved results load from Postgres on a fresh thread. */

@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import type { Locator, Page } from '@playwright/test'
-import { expect, test } from './support/fixtures.ts'
+import { expect, test, waitForHydrated } from './support/fixtures.ts'
 
 const THREE_CHAPTERS_M4B = fileURLToPath(new URL('../fixtures/audio/three-chapters.m4b', import.meta.url))
 const READ_ALONG_EPUB = fileURLToPath(new URL('../fixtures/imports/read-along.epub', import.meta.url))
@@ -41,14 +41,16 @@ test.describe('audiobooks, listening queue and cross-session sync', () => {
   test('imports an M4B audiobook, pairs it with read-along EPUB, plays chapters with byte ranges, and persists listening queue changes', async ({
     page,
     seedUser,
-    db,
+    listenQueueOf,
   }) => {
     const user = await seedUser()
     await user.signIn(page)
 
     /** Import read-along.epub (text only) so it can be paired with three-chapters.m4b, plus Field Notes for queueing. */
     const narratedBookUrl = await importEpub(page, READ_ALONG_EPUB, { skipNarration: true })
+    const narratedBookId = new URL(narratedBookUrl).pathname.split('/').at(-1) ?? ''
     const fieldNotesBookUrl = await importEpub(page, FIELD_NOTES_EPUB)
+    const fieldNotesBookId = new URL(fieldNotesBookUrl).pathname.split('/').at(-1) ?? ''
 
     /** Upload three-chapters.m4b through My Books and verify its chapters render on the audiobook page. */
     await page.goto('/account/books')
@@ -75,6 +77,7 @@ test.describe('audiobooks, listening queue and cross-session sync', () => {
     await expect(pairSection.getByRole('link', { name: 'Read The Narrated Harbour' })).toBeVisible()
 
     /** Start Chapter 1 playback and verify audio byte-range serving succeeds with 206 or 200. */
+    await waitForHydrated(page)
     const audioResponsePromise = page.waitForResponse((response) =>
       /\/account\/books\/[^/]+\/audio\/1(?:\?|$)/.test(response.url()),
     )
@@ -115,17 +118,13 @@ test.describe('audiobooks, listening queue and cross-session sync', () => {
     await expect(queueItems.nth(0)).toContainText('Field Notes')
     await expect(queueItems.nth(1)).toContainText('The Narrated Harbour')
 
-    const reorderResponse = page.waitForResponse(
-      (response) =>
-        response.url().endsWith('/account/listen-queue') &&
-        response.request().method() === 'POST' &&
-        response.status() === 200,
-    )
     await upNext.getByRole('button', { name: 'Move up The Narrated Harbour' }).click()
-    await reorderResponse
 
     await expect(queueItems.nth(0)).toContainText('The Narrated Harbour')
     await expect(queueItems.nth(1)).toContainText('Field Notes')
+    await expect
+      .poll(async () => (await listenQueueOf(user.id)).map((entry) => entry.userBookId))
+      .toEqual([narratedBookId, fieldNotesBookId])
 
     /** Reload the page and confirm the reordered queue loads back from Postgres. */
     await page.reload()
@@ -136,14 +135,7 @@ test.describe('audiobooks, listening queue and cross-session sync', () => {
     await expect(reloadedItems.nth(1)).toContainText('Field Notes')
 
     /** Advance the queue by playing the first queued item, reload, and confirm the remaining queue persists. */
-    const advanceResponse = page.waitForResponse(
-      (response) =>
-        response.url().endsWith('/account/listen-queue') &&
-        response.request().method() === 'POST' &&
-        response.status() === 200,
-    )
     await reloadedUpNext.getByRole('button', { name: 'Play The Narrated Harbour now' }).click()
-    await advanceResponse
 
     /** Playing the queued book switches the player to it; reopen the sheet from the dock and verify only Field Notes remains. */
     const readAloudDock = page.getByRole('region', { name: 'Read aloud' })
@@ -156,18 +148,14 @@ test.describe('audiobooks, listening queue and cross-session sync', () => {
     await expect(afterAdvanceItems.nth(0)).toContainText('Field Notes')
 
     await expect
-      .poll(async () => {
-        const rows = await db<{ position: number }[]>`
-          select position from listen_queue where user_id = ${user.id} order by position`
-        return rows.length
-      })
-      .toBe(1)
+      .poll(async () => (await listenQueueOf(user.id)).map((entry) => entry.userBookId))
+      .toEqual([fieldNotesBookId])
   })
 
   test('syncs reading progress across two independent browser contexts and offers Go there', async ({
     newContext,
     seedUser,
-    db,
+    readingPlaceOf,
   }) => {
     const user = await seedUser()
     const contextA = await newContext()
@@ -188,16 +176,7 @@ test.describe('audiobooks, listening queue and cross-session sync', () => {
       await expect(pageB.getByRole('heading', { level: 1, name: 'Getting Started' })).toBeVisible()
       const chapterOneUrl = pageB.url()
 
-      /** Open the same book in Context A, advance two chapters to Chapter 3, and wait for POST /account/sync 200. */
-      const syncWritePromise = pageA.waitForResponse(
-        (response) =>
-          response.url().endsWith('/account/sync') &&
-          response.request().method() === 'POST' &&
-          response.status() === 200 &&
-          (response.request().postData() ?? '').includes('a-short-interlude'),
-        { timeout: 15_000 },
-      )
-
+      /** Open the same book in Context A, advance two chapters to Chapter 3, and wait for synced progress to persist. */
       await pageA.goto(chapterOneUrl)
       await expect(pageA.getByRole('heading', { level: 1, name: 'Getting Started' })).toBeVisible()
 
@@ -214,14 +193,8 @@ test.describe('audiobooks, listening queue and cross-session sync', () => {
       await expect(pageA.getByRole('heading', { level: 1, name: 'A Short Interlude' })).toBeVisible()
       const chapterThreeUrl = pageA.url()
 
-      await syncWritePromise
-
       await expect
-        .poll(async () => {
-          const rows = await db<{ chapter: string | null; page: number }[]>`
-            select chapter, page from reading_places where user_id = ${user.id}`
-          return rows[0] ?? null
-        })
+        .poll(() => readingPlaceOf(user.id), { timeout: 15_000 })
         .toMatchObject({ chapter: 'a-short-interlude', page: 1 })
 
       /** Reload Context B on Chapter 1 and assert the Read elsewhere offer jumps to Context A's Chapter 3. */

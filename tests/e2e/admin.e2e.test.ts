@@ -43,7 +43,7 @@ test.describe('admin invites and role boundaries', () => {
     page,
     newContext,
     seedUser,
-    db,
+    userOf,
   }) => {
     const admin = await seedUser({ role: 'admin' })
     const suffix = randomBytes(6).toString('hex')
@@ -96,9 +96,7 @@ test.describe('admin invites and role boundaries', () => {
           .getByLabel(`Account menu, signed in as ${inviteeUsername}`),
       ).toBeVisible()
 
-      const rows = await db<{ username: string; role: string }[]>`
-        select username, role from users where username = ${inviteeUsername}`
-      expect(rows).toEqual([{ username: inviteeUsername, role: 'member' }])
+      expect(await userOf(inviteeUsername)).toEqual({ username: inviteeUsername, role: 'member' })
     } finally {
       await inviteeContext.close()
     }
@@ -107,7 +105,8 @@ test.describe('admin invites and role boundaries', () => {
   test('proves admin mutations succeed while identical captured requests fail with 404 for members and auditors', async ({
     newContext,
     seedUser,
-    db,
+    userOf,
+    invitesCreatedBy,
   }) => {
     const admin = await seedUser({ role: 'admin' })
     const member = await seedUser({ role: 'member' })
@@ -255,21 +254,19 @@ test.describe('admin invites and role boundaries', () => {
       await expect(auditorPage.getByRole('heading', { level: 2, name: 'Scheduled tasks' })).toBeVisible()
 
       /** Verify in Postgres that none of the rejected replays created an invite or mutated protectedTarget. */
-      const nonAdminInvites = await db<{ id: string }[]>`
-        select id from signup_tokens
-        where kind = 'invite' and created_by in (${member.id}, ${auditor.id})`
+      const nonAdminInvites = await invitesCreatedBy([member.id, auditor.id])
       expect(nonAdminInvites, 'rejected member/auditor invite replays must not create invites').toEqual([])
 
-      const adminInvites = await db<{ id: string }[]>`
-        select id from signup_tokens
-        where kind = 'invite' and created_by = ${admin.id}`
+      const adminInvites = await invitesCreatedBy([admin.id])
       expect(adminInvites, 'only the admin positive control invite should exist').toHaveLength(1)
 
-      const protectedRows = await db<{ username: string; role: string }[]>`
-        select username, role from users where username = ${protectedTarget.username}`
-      expect(protectedRows, 'rejected member/auditor mutations must leave protectedTarget intact as member').toEqual([
-        { username: protectedTarget.username, role: 'member' },
-      ])
+      expect(
+        await userOf(protectedTarget.username),
+        'rejected member/auditor mutations must leave protectedTarget intact as member',
+      ).toEqual({
+        username: protectedTarget.username,
+        role: 'member',
+      })
     } finally {
       await adminContext.close()
       await memberContext.close()
