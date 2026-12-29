@@ -242,7 +242,8 @@ async function main(): Promise<void> {
 
   try {
     const appPort = await freeLoopbackPort()
-    const appOrigin = `http://127.0.0.1:${appPort}`
+    /** WebAuthn relying-party IDs require a hostname (like `localhost`) rather than a raw IP literal (`127.0.0.1`). */
+    const appOrigin = `http://localhost:${appPort}`
     const stubUrl = stubServer.url
     const serverEnv = buildServerEnv(process.env, {
       NODE_ENV: 'test',

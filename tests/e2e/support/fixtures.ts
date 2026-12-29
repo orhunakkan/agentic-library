@@ -31,9 +31,9 @@ export interface MailMatch {
 }
 
 export interface ReceivedMail extends CapturedMail {
-  /** First `http://127.0.0.1` URL found in the message text, or null if absent. */
+  /** First loopback (`http://127.0.0.1` or `http://localhost`) URL found in the message text, or null if absent. */
   firstLink: string | null
-  /** Returns the first `http://127.0.0.1` URL in the message text, throwing if none is present. */
+  /** Returns the first loopback URL in the message text, throwing if none is present. */
   extractLink: () => string
 }
 
@@ -115,11 +115,13 @@ export interface E2eFixtures {
   userOf: (username: string) => Promise<{ username: string; role: string } | null>
   /** Reads persisted invite tokens created by any user ID in `userIds`. */
   invitesCreatedBy: (userIds: readonly number[]) => Promise<{ id: string }[]>
+  /** Reads persisted passkeys for `userId`. */
+  passkeysOf: (userId: number) => Promise<{ id: string; name: string }[]>
 }
 
 let testIpSeq = 0
 
-const LOOPBACK_URL = /http:\/\/127\.0\.0\.1(?::\d+)?\/[^\s<>"')]+/
+const LOOPBACK_URL = /http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/[^\s<>"')]+/
 /** Matches any HTTP(S) or WebSocket URL whose host is not loopback (`127.0.0.1`, `localhost`, or `[::1]`). */
 const NON_LOOPBACK_NETWORK_URL = /^(?:https?|wss?):\/\/(?!(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(?:[/?#]|$))/i
 
@@ -152,9 +154,28 @@ function isCapturedMail(candidate: unknown): candidate is CapturedMail {
   )
 }
 
-/** Extracts the first loopback link (`http://127.0.0.1...`) from a captured mail's text body. */
+/** Extracts the first loopback link (`http://127.0.0.1...` or `http://localhost...`) from a captured mail's text body. */
 export function extractLoopbackLink(text: string): string | null {
   return LOOPBACK_URL.exec(text)?.[0] ?? null
+}
+
+/**
+ * Attaches a Chromium CDP WebAuthn virtual authenticator (CTAP2 internal platform authenticator with resident keys and
+ * user verification) to `page` so real WebAuthn registration and sign-in ceremonies run deterministically.
+ */
+export async function attachVirtualAuthenticator(page: Page): Promise<{ authenticatorId: string }> {
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('WebAuthn.enable')
+  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+    },
+  })
+  return { authenticatorId }
 }
 
 function readCapturedMails(mailDir: string): CapturedMail[] {
@@ -415,6 +436,13 @@ export const test = base.extend<E2eFixtures>({
     })
   },
 
+  passkeysOf: async ({ db }, use) => {
+    await use(async (userId) => {
+      return db<{ id: string; name: string }[]>`
+        select id, name from passkeys where user_id = ${userId} order by created_at desc, id`
+    })
+  },
+
   seedUser: async ({ db }, use) => {
     await use(async (options = {}) => {
       const role: SeedUserRole = options.role ?? 'member'
@@ -473,7 +501,7 @@ export const test = base.extend<E2eFixtures>({
         ...matched,
         firstLink,
         extractLink: () => {
-          if (!firstLink) throw new Error(`No http://127.0.0.1 link found in mail "${matched.subject}"`)
+          if (!firstLink) throw new Error(`No loopback link found in mail "${matched.subject}"`)
           return firstLink
         },
       }
