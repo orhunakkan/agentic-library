@@ -29,7 +29,9 @@ cd android && ./gradlew assembleDevDebug bundleProdRelease lintProdRelease   Bui
 The pre-commit hook in `.githooks/pre-commit` scans the staged diff for secrets with gitleaks (skipped, with a
 warning, when neither gitleaks nor Docker is available), then runs Biome on staged files, the typecheck, the repo checks in
 `tests/repo/`, and the unit tests related to the staged `.ts` and `.tsx` files (`vitest related`, which needs no
-Postgres or Chromium). The pre-push hook in `.githooks/pre-push` runs `pnpm check`, `pnpm spec:check` (skipped with a
+Postgres or Chromium). The commit-msg hook in `.githooks/commit-msg` runs `scripts/ci/contract-changes.ts --commit-msg`
+and rejects any commit staging a path protected by `.github/CODEOWNERS` unless the commit message includes a
+`Contract-change: <reason>` trailer. The pre-push hook in `.githooks/pre-push` runs `pnpm check`, `pnpm spec:check` (skipped with a
 warning when Java is unavailable), `pnpm test:integration`, `pnpm test:browser`, `pnpm test:e2e:smoke`, and then
 `pnpm coverage:changed`, stopping at the first failure. It refuses
 a push while tracked files differ from `HEAD` (the tests run on the working tree) or Postgres is down, and skips a push
@@ -80,6 +82,11 @@ Property-based tests run through `assertProperty` (`tests/support/shared/arbitra
 randomized exploration. **A property failure is never a flake — replay the printed `FC_SEED`/`FC_PATH` command, fix the
 bug, and add the shrunk counterexample to the property's `examples` array so it is checked on every run.**
 
+**Break-it (failing-first) verification:** for every new or changed test, verify that the test actually fails when the
+behavior it guards is broken (either by running the new test before implementing the change or by intentionally breaking
+the guarded line and confirming the test fails with the expected error). Record which line was broken, which test
+failed, and the failure message in the PR's `## Break-it check` section (or commit message).
+
 ### E2E & Spec Contract
 
 Run `pnpm test:e2e:smoke` during iteration on user-facing changes and the full `pnpm test:e2e` suite before completion.
@@ -88,11 +95,19 @@ Treat `tests/e2e/` and `tests/specs/` as behavioral contracts: never edit, skip,
 invariant to make a failing code change pass without explicit user approval. When an E2E test fails, assume the
 application change is wrong first; only report if the test contract itself appears outdated.
 
-Workspace hooks in [.agents/hooks.json](.agents/hooks.json) enforce this contract automatically: the `PreToolUse` hook
-(`scripts/agent-hooks/protect-contracts.ts`) requires explicit user approval before modifying paths protected by
-`.github/CODEOWNERS` (`/tests/e2e/`, `/tests/playwright.config.ts`, `/tests/specs/`), and the `Stop` hook
-(`scripts/agent-hooks/verify-before-stop.ts`) runs `pnpm check` (plus `pnpm test:e2e:smoke` when `src/` changed) before
-an agent finishes a turn.
+Contract changes are gated at three layers:
+
+- **Workspace hooks ([.agents/hooks.json](.agents/hooks.json)):** the `PreToolUse` hook
+  (`scripts/agent-hooks/protect-contracts.ts`) requires explicit user approval before modifying paths protected by
+  `.github/CODEOWNERS` (`/tests/e2e/`, `/tests/playwright.config.ts`, `/tests/specs/`) and before running commit-creating
+  git commands (`commit`, `commit-tree`, `merge`, `rebase`, `cherry-pick`) when any protected path is staged. The `Stop`
+  hook (`scripts/agent-hooks/verify-before-stop.ts`) runs `pnpm check` (plus `pnpm test:e2e:smoke` when `src/` changed)
+  before an agent finishes a turn.
+- **Commit-msg hook (`.githooks/commit-msg`):** refuses any commit touching a protected path unless the commit message
+  includes a `Contract-change: <reason>` trailer (matching `^Contract-change:\s+\S+`).
+- **CI gate (`Contract changes` in [.github/workflows/ci.yml](.github/workflows/ci.yml)):** runs
+  `scripts/ci/contract-changes.ts` across every commit in the push or PR range, fails if any commit touching a protected
+  path lacks `Contract-change: <reason>`, and writes a summary table to `GITHUB_STEP_SUMMARY`.
 
 ## Layout
 

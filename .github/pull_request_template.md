@@ -4,6 +4,11 @@
 
 ## How it was tested
 
+## Break-it check
+
+For new or changed tests: which line of code did you break on purpose,
+which test failed, and with what error message?
+
 ## Checklist
 
 - [ ] `pnpm check` passes

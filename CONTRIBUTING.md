@@ -33,10 +33,12 @@ and merged.
    [Android app in the README](README.md#android-app).
 5. Optionally, turn on the git hooks. The pre-commit hook scans the staged changes for secrets, then runs Biome, the
    typecheck, the repo checks in `tests/repo/`, and the unit tests related to the staged `.ts` and `.tsx` files (a
-   second or two; a commit of docs alone runs none). The pre-push hook runs `pnpm check`, `pnpm spec:check` (when Java is
-   available), `pnpm test:integration`, `pnpm test:browser`, `pnpm test:e2e:smoke`, and then `pnpm coverage:changed`, so
-   it needs Postgres running and a working tree with no uncommitted changes to tracked files. `git push --no-verify`
-   skips it.
+   second or two; a commit of docs alone runs none). The commit-msg hook (`.githooks/commit-msg`) checks staged files
+   against `.github/CODEOWNERS` and refuses commits touching protected contract paths (`/tests/e2e/`,
+   `/tests/playwright.config.ts`, `/tests/specs/`) without a `Contract-change: <reason>` trailer. The pre-push hook runs
+   `pnpm check`, `pnpm spec:check` (when Java is available), `pnpm test:integration`, `pnpm test:browser`,
+   `pnpm test:e2e:smoke`, and then `pnpm coverage:changed`, so it needs Postgres running and a working tree with no
+   uncommitted changes to tracked files. `git push --no-verify` skips it.
 
    ```sh
    git config core.hooksPath .githooks
@@ -96,7 +98,10 @@ Coding agents read [AGENTS.md](AGENTS.md), which points them to the same rules.
 ## Tests
 
 Write the test before the code, and start a bug fix with a test that reproduces the bug, as
-[CODE_STANDARDS.md](CODE_STANDARDS.md#tests) says.
+[CODE_STANDARDS.md](CODE_STANDARDS.md#tests) says. For every new or changed test, run a **break-it (failing-first)
+check**: verify the test fails when the line of code it guards is intentionally broken (or before the fix is applied),
+and record which line was broken, which test failed, and with what error message in the pull request’s **Break-it
+check** section.
 
 Vitest runs the unit, integration and component suites below. Every test lives in `tests/`, never beside the
 code in `src/` or `scripts/`, at its module’s path without `src/`, in the folder for its kind:
@@ -274,10 +279,13 @@ one release, then drop it in a later one.
 
 - Every pull request, from a fork or not, runs [CI](.github/workflows/ci.yml) on GitHub-hosted runners, with no
   secrets and a read-only token. A first-time contributor’s run waits until the maintainer approves it.
-- The required checks are its three gate jobs, which run side by side: Lint, types, unit tests, build, audit;
-  Integration tests; and Component tests. Then a fourth, Changed-line coverage, judges the lines your change adds or
-  edits on their three coverage reports. Run `pnpm check`, `pnpm test:integration`, `pnpm test:browser` and
-  `pnpm coverage:changed` first, and they pass.
+- The required checks are the parallel CI gate jobs (`Lint, types, unit tests, build, audit`, `Integration tests`,
+  `Component tests`, `End-to-end tests`, `Formal specs`, `Contract changes`, `Container image`, and
+  `Container image (arm64)`) plus `Changed-line coverage`, which judges the lines your change adds or edits on the three
+  coverage reports. Any commit touching a path in `.github/CODEOWNERS` (`/tests/e2e/`, `/tests/playwright.config.ts`,
+  `/tests/specs/`) must carry a `Contract-change: <reason>` trailer, enforced locally by `.githooks/commit-msg` and in
+  CI by `Contract changes`. Run `pnpm check`, `pnpm test:integration`, `pnpm test:browser` and `pnpm coverage:changed`
+  first, and they pass.
 - Only the maintainer merges, as a squash.
 
 ## AI-assisted pull requests
@@ -286,9 +294,11 @@ They’re welcome, and you don’t need to say a tool helped. Whoever opens the 
 change in it, and must be able to answer review questions about it. Coding agents get their instructions from
 [AGENTS.md](AGENTS.md).
 
-Workspace hooks in [.agents/hooks.json](.agents/hooks.json) enforce contract-test approval (`PreToolUse`) and
-end-of-turn verification (`Stop`). During authorized updates to `tests/e2e/`, `tests/playwright.config.ts`, or
-`tests/specs/`, you can temporarily disable a hook by setting `"enabled": false` on its entry in `.agents/hooks.json`
+Workspace hooks in [.agents/hooks.json](.agents/hooks.json) enforce contract-test approval (`PreToolUse`, covering
+both file edits and git commits with staged contract paths) and end-of-turn verification (`Stop`), while
+`.githooks/commit-msg` and the `Contract changes` CI check require a `Contract-change: <reason>` trailer on any commit
+touching `/tests/e2e/`, `/tests/playwright.config.ts`, or `/tests/specs/`. During authorized updates to those paths,
+you can temporarily disable a workspace hook by setting `"enabled": false` on its entry in `.agents/hooks.json`
 (for example under `"protect-contracts"`). Always re-enable the hook by removing `"enabled": false` before committing.
 
 ## Licence of contributions
