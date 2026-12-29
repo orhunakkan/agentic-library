@@ -123,7 +123,7 @@ function RootComponent() {
   const { viewer, offline, shell: fromShell, locale } = Route.useRouteContext()
   const { t } = useLingui()
   const username = viewer?.username ?? null
-  useSync(username)
+  useSync(username, offline)
   useReadingTime(username)
   /**
    * The offline shell is prerendered as the home page, so a page opened from it is drawn that way until React has taken

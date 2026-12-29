@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { ACCOUNT_KEY } from '~/client/features/sync/local'
 import { syncOutbox } from '~/client/features/sync/outbox'
 import { useSync } from '~/client/features/sync/use-sync'
+import { writeItem } from '~/client/lib/storage-keys'
 import { mountHook } from '../../../../support/client/mount'
 
 /**
@@ -32,6 +34,7 @@ function setVisibility(state: DocumentVisibilityState) {
 
 describe('useSync', () => {
   beforeEach(() => {
+    localStorage.clear()
     for (const call of Object.values(engine)) call.mockClear()
     vi.spyOn(syncOutbox, 'flush').mockResolvedValue()
   })
@@ -103,11 +106,40 @@ describe('useSync', () => {
     expect(engine.pullIfStale).toHaveBeenCalledExactlyOnceWith(STALE_MS)
   })
 
+  it('flushes the outbox when the browser comes back online', () => {
+    mountHook(useSync, 'ada')
+    window.dispatchEvent(new Event('online'))
+    expect(syncOutbox.flush).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the remembered account active when loaded offline so queued writes flush on reconnect', () => {
+    writeItem(localStorage, ACCOUNT_KEY, 'ada')
+    mountHook((props: { username: string | null; offline: boolean }) => useSync(props.username, props.offline), {
+      username: null,
+      offline: true,
+    })
+    expect(engine.start).toHaveBeenCalledExactlyOnceWith('ada')
+    expect(engine.stop).not.toHaveBeenCalled()
+    window.dispatchEvent(new Event('online'))
+    expect(syncOutbox.flush).toHaveBeenCalledOnce()
+  })
+
+  it('stops syncing when signed out online even if localStorage still remembers an account', () => {
+    writeItem(localStorage, ACCOUNT_KEY, 'ada')
+    mountHook((props: { username: string | null; offline: boolean }) => useSync(props.username, props.offline), {
+      username: null,
+      offline: false,
+    })
+    expect(engine.stop).toHaveBeenCalledOnce()
+    expect(engine.start).not.toHaveBeenCalled()
+  })
+
   it('stops listening to the page when it unmounts', () => {
     const hook = mountHook(useSync, 'ada')
     hook.unmount()
     window.dispatchEvent(new Event('focus'))
     window.dispatchEvent(new Event('pagehide'))
+    window.dispatchEvent(new Event('online'))
     setVisibility('hidden')
     expect(engine.pullIfStale).not.toHaveBeenCalled()
     expect(syncOutbox.flush).not.toHaveBeenCalled()

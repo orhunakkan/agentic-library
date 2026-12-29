@@ -1,9 +1,10 @@
 import { useEffect } from 'react'
 import { siteLook } from '~/client/features/reader/prefs'
 import { isEmbedded } from '~/client/lib/embed'
-import { browserStorage } from '~/client/lib/storage-keys'
+import { browserStorage, readItem } from '~/client/lib/storage-keys'
 import { getSyncState } from '~/server/account-functions'
 import { createSync, type Sync } from './engine'
+import { ACCOUNT_KEY } from './local'
 import { syncOutbox } from './outbox'
 import { readState } from './sync-client'
 
@@ -22,14 +23,15 @@ function appSync(): Sync {
   return app
 }
 
-export function useSync(username: string | null): void {
+export function useSync(username: string | null, offline = false): void {
   useEffect(() => {
     const sync = appSync()
-    if (username === null || isEmbedded()) {
+    const account = username ?? (offline ? readItem(browserStorage(), ACCOUNT_KEY) : null)
+    if (account === null || isEmbedded()) {
       sync.stop()
       return
     }
-    void sync.start(username)
+    void sync.start(account)
     let hiddenAt: number | null = null
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') {
@@ -42,13 +44,16 @@ export function useSync(username: string | null): void {
     }
     const onFocus = () => void sync.pullIfStale(STALE_MS)
     const onPageHide = () => void syncOutbox.flush({ keepalive: true })
+    const onOnline = () => void syncOutbox.flush()
     document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('focus', onFocus)
     window.addEventListener('pagehide', onPageHide)
+    window.addEventListener('online', onOnline)
     return () => {
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('focus', onFocus)
       window.removeEventListener('pagehide', onPageHide)
+      window.removeEventListener('online', onOnline)
     }
-  }, [username])
+  }, [username, offline])
 }

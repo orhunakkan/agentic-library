@@ -4,9 +4,10 @@ import { expect, test } from './support/fixtures.ts'
 const FIELD_NOTES_EPUB = fileURLToPath(new URL('../fixtures/imports/field-notes.epub', import.meta.url))
 
 test.describe('offline reading @smoke', () => {
-  test('downloads a book for offline reading, reloads and turns pages offline, then syncs progress online', async ({
+  test('downloads a book for offline reading, reloads and turns pages offline, then flushes offline progress online', async ({
     page,
     context,
+    browser,
     seedUser,
     db,
   }) => {
@@ -41,11 +42,16 @@ test.describe('offline reading @smoke', () => {
     await page.getByRole('link', { name: 'Start reading' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Getting Started' })).toBeVisible()
     await expect(page.getByText(/Lighthouse keepers begin here/)).toBeVisible()
+    const firstChapterUrl = page.url()
+
+    let thirdChapterUrl = ''
+    let thirdChapterSlug = ''
 
     try {
-      /** Go offline, reload the reader page, and verify prose rendering and page turning still work. */
+      /** Go offline, reload the reader page, verify the Offline badge, and turn two pages while offline. */
       await context.setOffline(true)
       await page.reload()
+      await expect(page.getByText('Offline', { exact: true }).filter({ visible: true })).toBeVisible()
       await expect(page.getByRole('heading', { level: 1, name: 'Getting Started' })).toBeVisible()
       await expect(page.getByText(/Lighthouse keepers begin here/)).toBeVisible()
 
@@ -53,19 +59,16 @@ test.describe('offline reading @smoke', () => {
       await expect(page.getByRole('heading', { level: 1, name: 'Second Thoughts' })).toBeVisible()
       await expect(page.getByText(/Second thoughts arrive/)).toBeVisible()
 
-      /** Restore connectivity, turn a page, reload, and verify reading progress syncs back to Postgres. */
-      await context.setOffline(false)
       await page.getByRole('navigation', { name: 'Page navigation' }).locator('a[rel="next"]').click()
       await expect(page.getByRole('heading', { level: 1, name: 'A Short Interlude' })).toBeVisible()
       await expect(page.getByText(/An interlude of rain/)).toBeVisible()
 
-      const thirdChapterUrl = page.url()
-      const thirdChapterSlug = new URL(thirdChapterUrl).pathname.split('/').at(-1) ?? ''
+      thirdChapterUrl = page.url()
+      thirdChapterSlug = new URL(thirdChapterUrl).pathname.split('/').at(-1) ?? ''
       expect(thirdChapterSlug).toBe('a-short-interlude')
 
-      await page.reload()
-      await expect(page).toHaveURL(thirdChapterUrl)
-      await expect(page.getByRole('heading', { level: 1, name: 'A Short Interlude' })).toBeVisible()
+      /** Restore connectivity without turning any further page and wait for the offline outbox flush to land in Postgres. */
+      await context.setOffline(false)
 
       await expect
         .poll(
@@ -74,11 +77,30 @@ test.describe('offline reading @smoke', () => {
               select chapter, page from reading_places where user_id = ${user.id}`
             return rows[0] ?? null
           },
-          { timeout: 15_000 },
+          { timeout: 25_000 },
         )
         .toMatchObject({ chapter: thirdChapterSlug, page: 1 })
     } finally {
       await context.setOffline(false)
+    }
+
+    /** Open a second fresh browser context, sign in, open Chapter 1, and verify the sync offer navigates to Chapter 3. */
+    const secondContext = await browser.newContext()
+    try {
+      const secondPage = await secondContext.newPage()
+      await user.signIn(secondPage)
+      await secondPage.goto(firstChapterUrl)
+      await expect(secondPage.getByRole('heading', { level: 1, name: 'Getting Started' })).toBeVisible()
+
+      const goThereLink = secondPage.getByRole('link', { name: 'Go there' })
+      await expect(goThereLink).toBeVisible()
+      await expect(secondPage.getByText(/You were on Ch\. 3 · p\. 1/)).toBeVisible()
+
+      await goThereLink.click()
+      await expect(secondPage).toHaveURL(thirdChapterUrl)
+      await expect(secondPage.getByRole('heading', { level: 1, name: 'A Short Interlude' })).toBeVisible()
+    } finally {
+      await secondContext.close()
     }
   })
 })
