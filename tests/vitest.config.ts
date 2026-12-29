@@ -14,6 +14,7 @@ export default defineConfig({
     exclude: ['**/node_modules/**', '**/*.integration.test.ts', '**/*.browser.test.tsx'],
     environment: 'node',
     env: { CONTENT_DIR },
+    setupFiles: ['tests/support/shared/fast-check-setup.ts'],
     /**
      * Besides the terminal output, each run writes a report to open in a browser: `.vitest/reports/unit/index.html`,
      * one self-contained file, with this run's coverage beside it. The pre-commit hook passes `--reporter=default`, so

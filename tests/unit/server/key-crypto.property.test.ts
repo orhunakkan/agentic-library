@@ -69,7 +69,8 @@ describe('key-crypto properties', () => {
         const second = seal(plaintext, kek, aad)
         expect(first.iv.equals(second.iv)).toBe(false)
         expect(first.authTag.equals(second.authTag)).toBe(false)
-        if (plaintext.length > 0) {
+        /** Short ciphertexts (e.g. 1 byte) legitimately collide with probability 2^(-8n); check distinctness at >= 16 bytes. */
+        if (first.ciphertext.length >= 16) {
           expect(first.ciphertext.equals(second.ciphertext)).toBe(false)
         }
       }),

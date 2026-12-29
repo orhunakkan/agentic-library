@@ -19,6 +19,7 @@ import { LEADINGS, MEASURES, READER_FONTS, READER_THEMES } from '~/shared/sync/s
 import { it } from '../../../support/server/db-test'
 import { privateRef } from '../../../support/server/refs'
 import { newReader } from '../../../support/server/users'
+import { assertProperty } from '../../../support/shared/arbitraries'
 
 const db = () => getDb()
 
@@ -186,7 +187,7 @@ describe('saveBatch Postgres idempotence and convergence properties', () => {
         })),
     )
 
-    await fc.assert(
+    await assertProperty(
       fc.asyncProperty(scenarioArb, async ({ calls, permKeys, dupIndices }) => {
         await sql`delete from reading_places where user_id = ${user.id}`
         await sql`delete from listening_places where user_id = ${user.id}`
@@ -300,7 +301,7 @@ describe('saveBatch Postgres idempotence and convergence properties', () => {
       secondDevice: fc.constantFrom(...DEVICES),
     })
 
-    await fc.assert(
+    await assertProperty(
       fc.asyncProperty(tieScenarioArb, async (scenario) => {
         await sql`delete from reading_places where user_id = ${user.id}`
         await sql`delete from listening_places where user_id = ${user.id}`
@@ -434,7 +435,7 @@ describe('saveBatch Postgres idempotence and convergence properties', () => {
       )
       .map((entries) => entries.map(({ builder, slot }) => builder(BASE_TS + slot * 10_000, refs)))
 
-    await fc.assert(
+    await assertProperty(
       fc.asyncProperty(interleavedTieArb, async (calls) => {
         await sql`delete from reading_places where user_id = ${user.id}`
         await sql`delete from listening_places where user_id = ${user.id}`

@@ -26,7 +26,7 @@ export default defineConfig({
      */
     maxWorkers: DATABASE_WORKERS,
     globalSetup: ['tests/support/server/db-global-setup.ts'],
-    setupFiles: ['tests/support/server/db-worker.ts'],
+    setupFiles: ['tests/support/server/db-worker.ts', 'tests/support/shared/fast-check-setup.ts'],
     /**
      * Besides the terminal output, each run writes a report to open in a browser: `.vitest/reports/integration/index.html`,
      * one self-contained file, with this run's coverage beside it. The pre-commit hook passes `--reporter=default`, so

@@ -1,4 +1,6 @@
+import path from 'node:path'
 import * as fc from 'fast-check'
+import { expect } from 'vitest'
 import { type Block, escapeHtml } from '~/shared/import/render'
 import type { Day } from '~/shared/reading-stats/days'
 
@@ -203,10 +205,43 @@ export const unicodeTextArb: fc.Arbitrary<string> = fc.oneof(
   { weight: 1, arbitrary: fc.string({ maxLength: 40 }) },
 )
 
+const FC_SEED_RE = /\bseed:\s*(-?\d+)/
+const FC_PATH_RE = /\bpath:\s*"([^"]+)"/
+
+function buildReplayLine(errorMessage: string): string | null {
+  const seedMatch = FC_SEED_RE.exec(errorMessage)
+  const pathMatch = FC_PATH_RE.exec(errorMessage)
+  if (!seedMatch || !pathMatch) return null
+
+  const rawTestPath = expect.getState().testPath
+  const relativeTestFile = rawTestPath ? path.relative(process.cwd(), rawTestPath).replaceAll('\\', '/') : '<test-file>'
+  const config = relativeTestFile.startsWith('tests/integration/')
+    ? 'tests/vitest.integration.config.ts'
+    : 'tests/vitest.config.ts'
+  return `Replay: FC_SEED=${seedMatch[1]} FC_PATH="${pathMatch[1]}" pnpm exec vitest run --config ${config} --reporter=default ${relativeTestFile}`
+}
+
 /**
- * Runs a fast-check property with `DEFAULT_NUM_RUNS` (150) by default so failing runs report the seed and minimal
- * shrunk counterexample cleanly.
+ * Runs a fast-check property with global `FC_SEED`/`FC_NUM_RUNS` settings (defaulting to `DEFAULT_NUM_RUNS` = 150)
+ * and `FC_PATH` replay support, appending a copy-pasteable replay command on failure.
  */
 export async function assertProperty<T>(property: fc.Property<T>, params?: fc.Parameters<T>): Promise<void> {
-  await fc.assert(property, { numRuns: DEFAULT_NUM_RUNS, ...params })
+  const globalConfig = fc.readConfigureGlobal()
+  const numRuns = params?.numRuns ?? globalConfig.numRuns ?? DEFAULT_NUM_RUNS
+  const envPath = process.env.FC_PATH?.trim()
+  const effectiveParams: fc.Parameters<T> = {
+    ...params,
+    numRuns,
+    ...(params?.path === undefined && envPath ? { path: envPath } : {}),
+  }
+
+  try {
+    await fc.assert(property, effectiveParams)
+  } catch (error) {
+    if (error instanceof Error) {
+      const replayLine = buildReplayLine(error.message)
+      if (replayLine) error.message = `${error.message}\n${replayLine}`
+    }
+    throw error
+  }
 }
