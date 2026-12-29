@@ -65,6 +65,50 @@ describe('slugify and uniqueSlug properties', () => {
     )
   })
 
+  it('preserves ASCII alphanumerics in order, folds case, distinguishes different characters, and pins titleFileBase', async () => {
+    const asciiArb = fc.string({
+      unit: fc.integer({ min: 0x20, max: 0x7e }).map((code) => String.fromCharCode(code)),
+      maxLength: 100,
+    })
+    const asciiAlnumArb = fc.constantFrom(...'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789')
+
+    await assertProperty(
+      fc.property(asciiArb, (text) => {
+        const slug = slugify(text)
+        expect(slug.replaceAll('-', '')).toBe(text.toLowerCase().replace(/[^a-z0-9]/g, ''))
+        expect(slugify(text.toUpperCase())).toBe(slugify(text.toLowerCase()))
+
+        const fileBase = titleFileBase(text)
+        if (slug === '') {
+          expect(fileBase).toBe('book')
+        } else {
+          if (slug.length <= 80) expect(fileBase).toBe(slug)
+          if (slug !== 'book') expect(fileBase === 'book').toBe(false)
+        }
+      }),
+    )
+
+    await assertProperty(
+      fc.property(asciiArb, asciiArb, asciiAlnumArb, asciiAlnumArb, (prefix, suffix, firstChar, secondChar) => {
+        fc.pre(firstChar.toLowerCase() !== secondChar.toLowerCase())
+        expect(slugify(`${prefix}${firstChar}${suffix}`)).not.toBe(slugify(`${prefix}${secondChar}${suffix}`))
+      }),
+    )
+
+    await assertProperty(
+      fc.property(unicodeTextArb, (title) => {
+        const slug = slugify(title)
+        const fileBase = titleFileBase(title)
+        if (slug.length >= 1 && slug.length <= 80) {
+          expect(fileBase).toBe(slug)
+        }
+        if (slug === '') {
+          expect(fileBase).toBe('book')
+        }
+      }),
+    )
+  })
+
   it('uniqueSlug never collides with used slugs or RESERVED_CHAPTER_SLUGS and records each result', async () => {
     await assertProperty(
       fc.property(slugBaseArb, fc.array(slugBaseArb, { maxLength: 20 }), (base, existing) => {
@@ -94,7 +138,27 @@ describe('slugify and uniqueSlug properties', () => {
 })
 
 describe('joinPath, dirname and decodePath properties', () => {
-  it('decodePath never throws on arbitrary or malformed percent-encoded sequences', async () => {
+  it('decodePath round-trips encodeURIComponent for surrogate-free strings and returns malformed escapes verbatim', async () => {
+    const malformedPercentArb = fc
+      .tuple(
+        fc.string({ unit: fc.constantFrom(...'ghijklmnopqrstuvwxyz/_-'), maxLength: 16 }),
+        fc.constantFrom('%', '%2', '%ZZ', '%G0', '%E0%A4%A', '%C0%AF'),
+        fc.string({ unit: fc.constantFrom(...'ghijklmnopqrstuvwxyz/_-'), maxLength: 16 }),
+      )
+      .map(([prefix, broken, suffix]) => `${prefix}${broken}${suffix}`)
+
+    await assertProperty(
+      fc.property(unicodeTextArb, (text) => {
+        expect(decodePath(encodeURIComponent(text))).toBe(text)
+      }),
+    )
+
+    await assertProperty(
+      fc.property(malformedPercentArb, (malformed) => {
+        expect(decodePath(malformed)).toBe(malformed)
+      }),
+    )
+
     await assertProperty(
       fc.property(fc.array(malformedPathSegmentArb, { maxLength: 8 }), (segments) => {
         const rawPath = segments.join('/')

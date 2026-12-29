@@ -1,13 +1,14 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { type Anchor, contextAt, contextBounds, isHigh, resolve } from '~/shared/highlights/anchor'
-import { CITATION_STYLES, type CitationStyle } from '~/shared/highlights/citation'
+import { CITATION_STYLES, type CitationStyle, citation } from '~/shared/highlights/citation'
 import { HIGHLIGHT_COLORS } from '~/shared/highlights/colors'
 import { toCsv } from '~/shared/highlights/csv'
+import { escapeInline } from '~/shared/highlights/escape'
 import { findPassage, MAX_CONTEXT } from '~/shared/highlights/find-passage'
 import { type HighlightView, inReadingOrder } from '~/shared/highlights/group'
 import { type HighlightsExport, toJson } from '~/shared/highlights/json'
-import { type ExportAllBook, inTitleOrder, toMarkdown, toMarkdownAll } from '~/shared/highlights/markdown'
+import { citingOf, type ExportAllBook, inTitleOrder, toMarkdown, toMarkdownAll } from '~/shared/highlights/markdown'
 import type { BookPage } from '~/shared/highlights/page-text'
 import { HIGHLIGHT_STYLES } from '~/shared/highlights/styles'
 import { assertProperty, unicodeTextArb } from '../../../support/shared/arbitraries'
@@ -202,11 +203,79 @@ describe('highlight anchoring and passage lookup properties', () => {
   })
 })
 
+const FORMULA_START_RE = /^[=+\-@\t\r]/
+const INLINE_SYNTAX_CHARS = new Set([...'\\`*_[]<>&#$%=~|^'])
+const LEADING_BLOCK_MARKER_RE = /^\s*(?:[#>*+-]|\d+[.)])/
+
+/** Independent RFC 4180 CSV parser (strict CRLF line endings, quoted fields with doubled-quote escapes). */
+function parseRfc4180(input: string): string[][] {
+  const rows: string[][] = []
+  let row: string[] = []
+  let index = 0
+
+  while (index < input.length) {
+    let field = ''
+    if (input[index] === '"') {
+      index++
+      let closed = false
+      while (index < input.length) {
+        if (input[index] === '"') {
+          if (input[index + 1] === '"') {
+            field += '"'
+            index += 2
+          } else {
+            index++
+            closed = true
+            break
+          }
+        } else {
+          field += input[index]
+          index++
+        }
+      }
+      if (!closed) throw new Error('unterminated quoted CSV field')
+    } else {
+      while (index < input.length && input[index] !== ',' && input[index] !== '\r') {
+        field += input[index]
+        index++
+      }
+    }
+
+    row.push(field)
+    if (input[index] === ',') {
+      index++
+      continue
+    }
+    if (input[index] === '\r' && input[index + 1] === '\n') {
+      rows.push(row)
+      row = []
+      index += 2
+      continue
+    }
+    throw new Error(`unexpected CSV delimiter at offset ${index}`)
+  }
+
+  if (row.length > 0) throw new Error('CSV ended without CRLF')
+  return rows
+}
+
+/** True when `line` contains no unescaped Markdown/Obsidian inline syntax character. */
+function hasNoUnescapedInlineSyntax(line: string): boolean {
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === '\\') {
+      i++
+      continue
+    }
+    if (INLINE_SYNTAX_CHARS.has(line[i] as string)) return false
+  }
+  return true
+}
+
 describe('highlight exporter properties', () => {
   const origin = 'https://folio.example'
   const now = new Date('2026-06-15T12:00:00.000Z')
 
-  it('CSV, Markdown and JSON exporters never throw on quotes, newlines, commas, formula prefixes or Unicode', async () => {
+  it('produces valid RFC 4180 CSV with exact dimensions, formula-injection neutralisation, and exact cell values', async () => {
     await assertProperty(
       fc.property(fc.array(exportBookArb, { maxLength: 4 }), citeArb, (books, cite) => {
         const options = { origin, now, cite }
@@ -214,18 +283,142 @@ describe('highlight exporter properties', () => {
         expect(csv.startsWith('\uFEFF')).toBe(true)
         expect(csv.endsWith('\r\n')).toBe(true)
 
-        const markdownAll = toMarkdownAll(books, options)
-        expect(markdownAll.startsWith('---\n')).toBe(true)
-        expect(markdownAll.endsWith('\n')).toBe(true)
+        const rows = parseRfc4180(csv.slice(1))
+        const expectedColCount = cite ? 14 : 13
+        const totalHighlights = books.reduce((sum, book) => sum + book.highlights.length, 0)
+        expect(rows).toHaveLength(1 + totalHighlights)
 
-        for (const book of books) {
-          const markdownSingle = toMarkdown(book, book.highlights, options)
-          expect(markdownSingle.startsWith('---\n')).toBe(true)
-          expect(markdownSingle.endsWith('\n')).toBe(true)
+        for (const row of rows) {
+          expect(row).toHaveLength(expectedColCount)
+          for (const cell of row) {
+            expect(FORMULA_START_RE.test(cell)).toBe(false)
+          }
         }
 
-        const json = toJson(books, options)
-        expect(() => JSON.parse(json) as unknown).not.toThrow()
+        const expectedRows: string[][] = []
+        for (const book of inTitleOrder(books)) {
+          const citing = citingOf(book, cite)
+          for (const highlight of inReadingOrder(book.highlights)) {
+            const rawValues = [
+              book.title,
+              book.author,
+              highlight.place?.chapterTitle ?? '',
+              highlight.place?.label ?? '',
+              highlight.text,
+              highlight.note ?? '',
+              highlight.tags.join(' '),
+              highlight.color,
+              highlight.style,
+              highlight.createdAt,
+              highlight.updatedAt,
+              highlight.place ? `${origin}${highlight.place.href}` : '',
+              book.slug,
+            ]
+            if (cite) rawValues.push(citing ? citation(citing.style, citing.source, highlight.place).text : '')
+            expectedRows.push(rawValues)
+          }
+        }
+
+        for (let rowIndex = 0; rowIndex < expectedRows.length; rowIndex++) {
+          const parsedRow = rows[rowIndex + 1] as string[]
+          const rawRow = expectedRows[rowIndex] as string[]
+          for (let col = 0; col < rawRow.length; col++) {
+            const raw = rawRow[col] as string
+            const expectedCell = FORMULA_START_RE.test(raw) ? `'${raw}` : raw
+            expect(parsedRow[col]).toBe(expectedCell)
+          }
+        }
+      }),
+    )
+  })
+
+  it('escapes inline Markdown losslessly, prefixes and escapes every quote line, and preserves notes verbatim', async () => {
+    const markdownTextArb = fc.oneof(
+      nastyFieldArb.filter((value) => value.length > 0),
+      fc
+        .array(
+          fc.oneof(
+            fc.constantFrom(
+              '# heading',
+              '> quote',
+              '- item',
+              '* bullet',
+              '+ plus',
+              '1. ordered',
+              '2) paren',
+              '  - nested',
+            ),
+            nastyFieldArb,
+          ),
+          { minLength: 1, maxLength: 5 },
+        )
+        .map((lines) => lines.join('\n'))
+        .filter((value) => value.length > 0),
+    )
+
+    await assertProperty(
+      fc.property(nastyFieldArb, (text) => {
+        const escaped = escapeInline(text)
+        expect(escaped.replace(/\\([\\`*_[\]<>&#$%=~|^])/g, '$1')).toBe(text)
+        expect(hasNoUnescapedInlineSyntax(escaped)).toBe(true)
+      }),
+    )
+
+    await assertProperty(
+      fc.property(highlightViewArb, markdownTextArb, citeArb, (baseHighlight, quoteText, cite) => {
+        const highlight: HighlightView = {
+          ...baseHighlight,
+          text: quoteText,
+          place: baseHighlight.place ? { ...baseHighlight.place, chapterTitle: 'Chapter One' } : null,
+        }
+        const book: ExportAllBook = {
+          slug: 'demo-book',
+          title: 'Demo Book',
+          author: 'Ada Lovelace',
+          removed: false,
+          highlights: [highlight],
+        }
+        const options = { origin, now, cite }
+
+        const rendered = toMarkdown(book, [highlight], options)
+        expect(rendered.startsWith('---\n')).toBe(true)
+        expect(rendered.endsWith('\n')).toBe(true)
+
+        const renderedAll = toMarkdownAll([book], options)
+        expect(renderedAll.startsWith('---\n')).toBe(true)
+        expect(renderedAll.endsWith('\n')).toBe(true)
+
+        /** Locate the rendered blockquote immediately after the section heading (`## ...`). */
+        const bodyAfterFrontMatter = rendered.slice(rendered.indexOf('\n---\n\n') + '\n---\n\n'.length)
+        const sectionHeadingMarker = '\n\n## '
+        const headingIndex = bodyAfterFrontMatter.indexOf(sectionHeadingMarker)
+        expect(headingIndex).toBeGreaterThan(-1)
+        const afterHeadingLine = bodyAfterFrontMatter.indexOf('\n\n', headingIndex + sectionHeadingMarker.length)
+        const afterHeading = bodyAfterFrontMatter.slice(afterHeadingLine + 2)
+        const quoteEnd = afterHeading.indexOf('\n\n')
+        const renderedQuote = quoteEnd === -1 ? afterHeading.replace(/\n$/, '') : afterHeading.slice(0, quoteEnd)
+
+        const quoteLines = renderedQuote.split('\n')
+        const sourceLines = quoteText.split('\n')
+        expect(quoteLines).toHaveLength(sourceLines.length)
+
+        for (let i = 0; i < quoteLines.length; i++) {
+          const renderedLine = quoteLines[i] as string
+          const sourceLine = sourceLines[i] as string
+          expect(renderedLine.startsWith('>')).toBe(true)
+          if (sourceLine === '') {
+            expect(renderedLine).toBe('>')
+          } else {
+            expect(renderedLine.startsWith('> ')).toBe(true)
+            const content = renderedLine.slice(2)
+            expect(LEADING_BLOCK_MARKER_RE.test(content)).toBe(false)
+            expect(hasNoUnescapedInlineSyntax(content)).toBe(true)
+          }
+        }
+
+        if (highlight.note) {
+          expect(rendered).toContain(`\n\n${highlight.note}`)
+        }
       }),
     )
   })

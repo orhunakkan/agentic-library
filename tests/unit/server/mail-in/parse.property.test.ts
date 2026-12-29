@@ -11,6 +11,7 @@ import {
   MAX_SUBJECT,
   readMessage,
 } from '~/server/mail-in/parse'
+import { BOOK_FILE_EXTENSIONS } from '~/shared/import/book-files'
 import { assertProperty } from '../../../support/shared/arbitraries'
 
 // biome-ignore lint/suspicious/noControlCharactersInRegex: asserts headers were stripped of ASCII control characters.
@@ -102,7 +103,140 @@ const malformedMimeArb: fc.Arbitrary<Uint8Array> = fc
     return new TextEncoder().encode(parts)
   })
 
+const localPartArb: fc.Arbitrary<string> = fc.string({
+  unit: fc.constantFrom(...'abcdefghijklmnopqrstuvwxyz0123456789._-'),
+  minLength: 1,
+  maxLength: 16,
+})
+
+const domainLabelArb: fc.Arbitrary<string> = fc.string({
+  unit: fc.constantFrom(...'abcdefghijklmnopqrstuvwxyz0123456789'),
+  minLength: 1,
+  maxLength: 12,
+})
+
+const validEmailAddressArb: fc.Arbitrary<string> = fc
+  .tuple(localPartArb, domainLabelArb, fc.constantFrom('example.com', 'example.org', 'folio.test'))
+  .map(([local, sub, tld]) => `${local}@${sub}.${tld}`)
+
+const validSubjectWordArb: fc.Arbitrary<string> = fc.string({
+  unit: fc.constantFrom(...'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_,.!'),
+  minLength: 1,
+  maxLength: 14,
+})
+
+const validSubjectArb: fc.Arbitrary<string> = fc
+  .array(validSubjectWordArb, { minLength: 1, maxLength: 6 })
+  .map((words) => words.join('  '))
+
+const validMessageIdArb: fc.Arbitrary<string> = fc
+  .tuple(domainLabelArb, domainLabelArb)
+  .map(([left, right]) => `${left}.${right}@mx.folio.localhost`)
+
+const validAttachmentArb = fc.record({
+  stem: fc.string({ unit: fc.constantFrom(...'abcdefghijklmnopqrstuvwxyz0123456789_-'), minLength: 1, maxLength: 12 }),
+  extension: fc.constantFrom(...BOOK_FILE_EXTENSIONS),
+  payload: fc.uint8Array({ minLength: 1, maxLength: 128 }),
+})
+
+const validBodyArb = fc.record({
+  kind: fc.constantFrom<'text' | 'html'>('text', 'html'),
+  words: fc.array(validSubjectWordArb, { minLength: 1, maxLength: 12 }),
+})
+
+const validMailScenarioArb = fc.record({
+  senderAddress: validEmailAddressArb,
+  subject: validSubjectArb,
+  messageId: validMessageIdArb,
+  mode: fc.oneof(
+    validBodyArb.map((body) => ({ kind: 'body' as const, body })),
+    fc
+      .array(validAttachmentArb, { minLength: 1, maxLength: MAX_MAIL_FILES })
+      .map((attachments) => ({ kind: 'attachments' as const, attachments })),
+  ),
+})
+
+function buildValidMime(scenario: {
+  senderAddress: string
+  subject: string
+  messageId: string
+  mode:
+    | { kind: 'body'; body: { kind: 'text' | 'html'; words: string[] } }
+    | { kind: 'attachments'; attachments: { stem: string; extension: string; payload: Uint8Array }[] }
+}): { raw: Uint8Array; expectedFiles: { name: string; bytes: Uint8Array }[] } {
+  const baseHeaders = [
+    'Authentication-Results: mx.folio.localhost; dmarc=pass',
+    `From: Reader <${scenario.senderAddress}>`,
+    `Subject: ${scenario.subject}`,
+    `Message-ID: <${scenario.messageId}>`,
+    'MIME-Version: 1.0',
+  ]
+
+  if (scenario.mode.kind === 'body') {
+    const text = scenario.mode.body.words.join(' ')
+    const isHtml = scenario.mode.body.kind === 'html'
+    const mime = [
+      ...baseHeaders,
+      `Content-Type: ${isHtml ? 'text/html' : 'text/plain'}; charset="utf-8"`,
+      '',
+      isHtml ? `<article><p>${text}</p></article>` : text,
+    ].join('\r\n')
+    return { raw: new TextEncoder().encode(mime), expectedFiles: [] }
+  }
+
+  const boundary = 'folio-prop-boundary-987654321'
+  const expectedFiles = scenario.mode.attachments.map((attachment, index) => ({
+    name: `${attachment.stem}-${index}${attachment.extension}`,
+    bytes: attachment.payload,
+  }))
+  const parts = expectedFiles.flatMap((file) => [
+    `--${boundary}`,
+    'Content-Type: application/octet-stream',
+    `Content-Disposition: attachment; filename="${file.name}"`,
+    'Content-Transfer-Encoding: base64',
+    '',
+    Buffer.from(file.bytes).toString('base64'),
+  ])
+  const mime = [
+    ...baseHeaders,
+    `Content-Type: multipart/mixed; boundary="${boundary}"`,
+    '',
+    ...parts,
+    `--${boundary}--`,
+  ].join('\r\n')
+  return { raw: new TextEncoder().encode(mime), expectedFiles }
+}
+
 describe('mail-in parser fuzz properties', () => {
+  it('parses valid RFC 5322 messages with verified DMARC, sender, normalised subject, and exact body or book files', async () => {
+    await assertProperty(
+      fc.asyncProperty(validMailScenarioArb, async (scenario) => {
+        const { raw, expectedFiles } = buildValidMime(scenario)
+        const mail = await readMessage(raw, 'mx.folio.localhost')
+        expect(mail).not.toBeNull()
+        assertWellTypedMail(mail, 'mx.folio.localhost')
+
+        const parsed = mail as IncomingMail
+        expect(parsed.senderVerified).toBe(true)
+        expect(parsed.sender.address).toBe(scenario.senderAddress)
+        expect(parsed.subject).toBe(scenario.subject.replace(/\s+/g, ' ').trim())
+        expect(parsed.messageId).toBe(scenario.messageId)
+        expect(parsed.files).toHaveLength(expectedFiles.length)
+
+        if (expectedFiles.length > 0) {
+          expect(parsed.html).toBeNull()
+          for (let i = 0; i < expectedFiles.length; i++) {
+            expect(parsed.files[i]?.name).toBe(expectedFiles[i]?.name)
+            expect(Array.from(parsed.files[i]?.bytes ?? [])).toEqual(Array.from(expectedFiles[i]?.bytes ?? []))
+          }
+        } else {
+          expect(typeof parsed.html).toBe('string')
+          expect((parsed.html as string).length).toBeGreaterThan(0)
+        }
+      }),
+    )
+  })
+
   it('never throws on arbitrary byte buffers and always returns null or a well-typed IncomingMail', async () => {
     await assertProperty(
       fc.asyncProperty(
