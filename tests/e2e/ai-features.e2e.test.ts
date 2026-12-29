@@ -26,7 +26,7 @@ async function saveAnthropicKey(page: Page, key: string, replace = false): Promi
   await page.getByRole('link', { name: 'API keys' }).first().click()
   await expect(page).toHaveURL(/\/account\/api-keys/)
 
-  const section = page.locator('#anthropic')
+  const section = page.getByRole('region', { name: 'Anthropic' })
   if (replace) {
     await section.getByText('Replace').click()
     await page.getByLabel('New Anthropic API key').fill(key)
@@ -34,7 +34,7 @@ async function saveAnthropicKey(page: Page, key: string, replace = false): Promi
     await page.getByLabel('Anthropic API key').fill(key)
   }
   await section.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(section.getByText('Key saved.')).toBeVisible()
+  await expect(section.getByText('Key saved.', { exact: true })).toBeVisible()
 }
 
 /** Ensures the reader's Ask panel is open and returns its complementary landmark locator. */
@@ -90,15 +90,15 @@ test.describe('AI Ask, citations, error states and quizzes', () => {
     await expect(page).toHaveURL(/\/account\/api-keys/)
 
     await page.getByLabel('OpenAI API key').fill(openAiKey())
-    const openAiSection = page.locator('#openai')
+    const openAiSection = page.getByRole('region', { name: 'OpenAI' })
     await openAiSection.getByRole('button', { name: 'Save', exact: true }).click()
-    await expect(openAiSection.getByText('Key saved.')).toBeVisible()
+    await expect(openAiSection.getByText('Key saved.', { exact: true })).toBeVisible()
 
     const gptModel = page.getByRole('radio', { name: /GPT-6\.2 Astra/ })
     await gptModel.check()
     await expect(gptModel).toBeChecked()
     await page.getByRole('button', { name: 'Save model', exact: true }).click()
-    await expect(page.getByText(/saved/i).first()).toBeVisible()
+    await expect(page.getByText('Model saved.', { exact: true })).toBeVisible()
 
     /** Return to the cited page, opt into account history, ask a GPT follow-up, and verify persistence across reload. */
     await page.goto(citedPageUrl)

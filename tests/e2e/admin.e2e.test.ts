@@ -153,6 +153,7 @@ test.describe('admin invites and role boundaries', () => {
 
       /** 2. Positive control: admin promotes roleTarget to auditor via POST /account/users/$username. */
       await adminPage.getByRole('button', { name: `Actions for ${roleTarget.username}` }).click()
+      const roleMenu = adminPage.getByRole('menu', { name: `Actions for ${roleTarget.username}` })
       const [roleReq, roleRes] = await Promise.all([
         adminPage.waitForRequest(
           (req) => req.method() === 'POST' && new URL(req.url()).pathname === `/account/users/${roleTarget.username}`,
@@ -162,7 +163,7 @@ test.describe('admin invites and role boundaries', () => {
             res.request().method() === 'POST' &&
             new URL(res.url()).pathname === `/account/users/${roleTarget.username}`,
         ),
-        adminPage.getByRole('menuitem', { name: 'Make auditor' }).click(),
+        roleMenu.getByRole('menuitem', { name: 'Make auditor' }).click(),
       ])
       expect(roleRes.status(), 'admin role change must succeed with 200').toBe(200)
       await expect(adminPage.getByText(`${roleTarget.username} is now an auditor.`)).toBeVisible()
@@ -172,7 +173,10 @@ test.describe('admin invites and role boundaries', () => {
 
       /** 3. Positive control: admin deletes disposableTarget via POST /account/users/$username. */
       await adminPage.getByRole('button', { name: `Actions for ${disposableTarget.username}` }).click()
-      await adminPage.getByRole('menuitem', { name: 'Delete…' }).click()
+      await adminPage
+        .getByRole('menu', { name: `Actions for ${disposableTarget.username}` })
+        .getByRole('menuitem', { name: 'Delete…' })
+        .click()
       const deleteDialog = adminPage.getByRole('dialog')
       await deleteDialog.getByLabel(`Type ${disposableTarget.username} to confirm`).fill(disposableTarget.username)
       const [deleteReq, deleteRes] = await Promise.all([

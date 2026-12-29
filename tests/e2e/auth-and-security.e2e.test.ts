@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { Page } from '@playwright/test'
 import { generatePassword } from '../../src/server/passwords.ts'
-import { expect, test } from './support/fixtures.ts'
+import { expect, selectPassage, test } from './support/fixtures.ts'
 
 const FIELD_NOTES_EPUB = fileURLToPath(new URL('../fixtures/imports/field-notes.epub', import.meta.url))
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
@@ -54,10 +54,6 @@ function invalidTotpCode(secret: Buffer, baseStep: number): string {
     if (!accepted.has(candidate)) return candidate
   }
   throw new Error('Could not find an invalid 6-digit TOTP code')
-}
-
-function isRecord(candidate: unknown): candidate is Record<string, unknown> {
-  return typeof candidate === 'object' && candidate !== null && !Array.isArray(candidate)
 }
 
 /** Signs out from `/account` and waits until the browser leaves `/account`. */
@@ -286,7 +282,7 @@ test.describe('auth and account security', () => {
         preferred_username: preferredUsername,
       },
     })
-    expect(claimsResponse.ok()).toBe(true)
+    expect(claimsResponse.status(), 'OIDC stub claims configuration must return 200').toBe(200)
 
     /** First SSO sign-in provisions the account and redirects to /account?status=welcome. */
     await page.goto('/login')
@@ -330,29 +326,7 @@ test.describe('auth and account security', () => {
     await page.getByRole('navigation', { name: 'Page navigation' }).locator('a[rel="next"]').click()
     await expect(page.getByRole('heading', { level: 1, name: 'Second Thoughts' })).toBeVisible()
 
-    await page.evaluate((phrase) => {
-      const paragraphs = [...document.querySelectorAll('article p')]
-      for (const paragraph of paragraphs) {
-        const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT)
-        let node = walker.nextNode()
-        while (node) {
-          const text = node.textContent ?? ''
-          const index = text.indexOf(phrase)
-          if (index >= 0) {
-            const range = document.createRange()
-            range.setStart(node, index)
-            range.setEnd(node, index + phrase.length)
-            const selection = window.getSelection()
-            selection?.removeAllRanges()
-            selection?.addRange(range)
-            document.dispatchEvent(new Event('selectionchange'))
-            return
-          }
-          node = walker.nextNode()
-        }
-      }
-      throw new Error(`Could not find "${phrase}" on the current reader page`)
-    }, EXPORT_HIGHLIGHT_TEXT)
+    await selectPassage(page, EXPORT_HIGHLIGHT_TEXT)
 
     await page.getByRole('button', { name: 'Note', exact: true }).click()
     await page.getByRole('textbox', { name: 'Note', exact: true }).fill(EXPORT_HIGHLIGHT_NOTE)
@@ -382,16 +356,17 @@ test.describe('auth and account security', () => {
     expect(rawExport.length).toBeGreaterThan(0)
 
     const parsedExport: unknown = JSON.parse(rawExport)
-    expect(isRecord(parsedExport)).toBe(true)
-    if (!isRecord(parsedExport)) throw new Error('Export payload must be a JSON object')
-    expect(parsedExport.format).toBe('folio-account')
-    expect(parsedExport.account).toMatchObject({ username: user.username })
-    expect(parsedExport.privateBooks).toEqual(
-      expect.arrayContaining([expect.objectContaining({ title: 'Field Notes' })]),
-    )
-    expect(parsedExport.highlights).toEqual(
-      expect.arrayContaining([expect.objectContaining({ text: EXPORT_HIGHLIGHT_TEXT, note: EXPORT_HIGHLIGHT_NOTE })]),
-    )
+    expect(
+      parsedExport,
+      'account export download must be a folio-account JSON object with privateBooks and highlights',
+    ).toMatchObject({
+      format: 'folio-account',
+      account: { username: user.username },
+      privateBooks: expect.arrayContaining([expect.objectContaining({ title: 'Field Notes' })]),
+      highlights: expect.arrayContaining([
+        expect.objectContaining({ text: EXPORT_HIGHLIGHT_TEXT, note: EXPORT_HIGHLIGHT_NOTE }),
+      ]),
+    })
 
     /** Follow /delete-account to /account#delete, confirm password, and delete the account. */
     await page.goto('/delete-account')

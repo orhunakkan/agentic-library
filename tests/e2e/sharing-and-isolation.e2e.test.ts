@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import type { Page } from '@playwright/test'
-import { expect, test } from './support/fixtures.ts'
+import { expect, selectPassage, test } from './support/fixtures.ts'
 
 const FIELD_NOTES_EPUB = fileURLToPath(new URL('../fixtures/imports/field-notes.epub', import.meta.url))
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
@@ -31,29 +31,7 @@ async function importFieldNotesAndHighlight(
   const bookSlug = new URL(readerUrl).pathname.split('/')[2] ?? ''
   expect(bookSlug).not.toBe('')
 
-  await page.evaluate((phrase) => {
-    const paragraphs = [...document.querySelectorAll('article p')]
-    for (const paragraph of paragraphs) {
-      const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT)
-      let node = walker.nextNode()
-      while (node) {
-        const text = node.textContent ?? ''
-        const index = text.indexOf(phrase)
-        if (index >= 0) {
-          const range = document.createRange()
-          range.setStart(node, index)
-          range.setEnd(node, index + phrase.length)
-          const selection = window.getSelection()
-          selection?.removeAllRanges()
-          selection?.addRange(range)
-          document.dispatchEvent(new Event('selectionchange'))
-          return
-        }
-        node = walker.nextNode()
-      }
-    }
-    throw new Error(`Could not find "${phrase}" on the current reader page`)
-  }, options.phrase)
+  await selectPassage(page, options.phrase)
 
   await page.getByRole('button', { name: 'Note', exact: true }).click()
   await page.getByRole('textbox', { name: 'Note', exact: true }).fill(options.note)
@@ -135,18 +113,20 @@ test.describe('multi-tenant isolation and public sharing', () => {
       expect((await request.get(`/api/v1/highlights/${highlightId}`, { headers: bobAuth })).status()).toBe(404)
 
       const bobBooksRes = await request.get('/api/v1/books', { headers: bobAuth })
-      expect(bobBooksRes.status()).toBe(200)
+      expect(bobBooksRes.status(), 'Bob GET /api/v1/books must succeed with 200').toBe(200)
       const bobBooksBody: unknown = await bobBooksRes.json()
       const bobBooks = isRecord(bobBooksBody) && Array.isArray(bobBooksBody.items) ? bobBooksBody.items : []
-      expect(bobBooks.some((entry) => isRecord(entry) && entry.title === 'Field Notes')).toBe(false)
+      const bobBookTitles = bobBooks
+        .filter((entry): entry is Record<string, unknown> => isRecord(entry))
+        .map((entry) => entry.title)
+      expect(bobBookTitles, 'Bob must not see Alice’s private book in GET /api/v1/books').not.toContain('Field Notes')
 
       const bobHighlightsRes = await request.get('/api/v1/highlights', { headers: bobAuth })
-      expect(bobHighlightsRes.status()).toBe(200)
+      expect(bobHighlightsRes.status(), 'Bob GET /api/v1/highlights must succeed with 200').toBe(200)
       const bobHighlightsBody: unknown = await bobHighlightsRes.json()
-      expect(isRecord(bobHighlightsBody) && Array.isArray(bobHighlightsBody.items)).toBe(true)
-      expect(
-        isRecord(bobHighlightsBody) && Array.isArray(bobHighlightsBody.items) ? bobHighlightsBody.items : [],
-      ).toEqual([])
+      expect(bobHighlightsBody, 'Bob GET /api/v1/highlights must return an empty items array').toMatchObject({
+        items: [],
+      })
 
       /** Bob's browser visits to Alice's book page and reader URL are refused without leaking Alice's content. */
       const bookNav = await bobPage.goto(`/account/books/${bookId}`)
@@ -227,7 +207,10 @@ test.describe('multi-tenant isolation and public sharing', () => {
       expect(quoteCardResponse.status()).toBe(200)
       expect(quoteCardResponse.headers()['content-type']).toBe('image/png')
       const quoteCardBytes = await quoteCardResponse.body()
-      expect(quoteCardBytes.subarray(0, 8).equals(PNG_MAGIC)).toBe(true)
+      expect(
+        quoteCardBytes.subarray(0, 8).toString('hex'),
+        'quote card response body must start with PNG magic bytes',
+      ).toBe(PNG_MAGIC.toString('hex'))
       await expect(alicePage.getByText('Image saved')).toBeVisible()
 
       /** Alice opens a public catalogue book page to obtain a publicly shareable reader link and OG card URL. */
@@ -252,9 +235,12 @@ test.describe('multi-tenant isolation and public sharing', () => {
       await expect(visitorPage.getByText(/It is a truth universally acknowledged/)).toBeVisible()
 
       const ogResponse = await visitorPage.request.get(ogImageUrl ?? '')
-      expect(ogResponse.status()).toBe(200)
+      expect(ogResponse.status(), 'public OG image must respond with 200').toBe(200)
       expect(ogResponse.headers()['content-type']).toBe('image/png')
-      expect((await ogResponse.body()).subarray(0, 8).equals(PNG_MAGIC)).toBe(true)
+      expect(
+        (await ogResponse.body()).subarray(0, 8).toString('hex'),
+        'public OG image response body must start with PNG magic bytes',
+      ).toBe(PNG_MAGIC.toString('hex'))
 
       /** Unauthenticated visitors cannot reach Alice's private quote card, book, reader URL, or account routes. */
       await visitorPage.goto(`/account/highlights/image/${highlightId}`)

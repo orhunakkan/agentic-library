@@ -95,6 +95,73 @@ function readCapturedMails(mailDir: string): CapturedMail[] {
 }
 
 /**
+ * Selects `text` inside the reader's prose using a real Chromium mouse drag so native `selectionchange` opens
+ * `SelectionToolbar`, then waits for the toolbar's `"Highlight"` button to become visible.
+ */
+export async function selectPassage(page: Page, text: string): Promise<void> {
+  const coords = await page.evaluate(async (phrase) => {
+    const locate = () => {
+      const paragraphs = [...document.querySelectorAll('article p')]
+      for (const paragraph of paragraphs) {
+        const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT)
+        let node = walker.nextNode()
+        while (node) {
+          const content = node.textContent ?? ''
+          const index = content.indexOf(phrase)
+          if (index >= 0) return { paragraph, node, index }
+          node = walker.nextNode()
+        }
+      }
+      throw new Error(`Could not find "${phrase}" on the current reader page`)
+    }
+
+    const measure = () => {
+      const { paragraph, node, index } = locate()
+      paragraph.scrollIntoView({ block: 'center', inline: 'nearest' })
+      const range = document.createRange()
+      range.setStart(node, index)
+      range.setEnd(node, index + phrase.length)
+      const rects = [...range.getClientRects()].filter((rect) => rect.width > 0 && rect.height > 0)
+      const first = rects[0]
+      const last = rects[rects.length - 1]
+      if (!first || !last) throw new Error(`Could not measure client rects for "${phrase}"`)
+      return {
+        startX: first.left + Math.min(1, first.width * 0.25),
+        startY: first.top + first.height / 2,
+        endX: last.right - Math.min(1, last.width * 0.25),
+        endY: last.top + last.height / 2,
+      }
+    }
+
+    /** Wait for any page-turn slide animation to settle so pointer coordinates stay locked on the target text. */
+    let prev = measure()
+    let stableFrames = 0
+    for (let frame = 0; frame < 60; frame++) {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+      const next = measure()
+      const moved =
+        Math.abs(next.startX - prev.startX) > 0.25 ||
+        Math.abs(next.startY - prev.startY) > 0.25 ||
+        Math.abs(next.endX - prev.endX) > 0.25 ||
+        Math.abs(next.endY - prev.endY) > 0.25
+      prev = next
+      if (moved) {
+        stableFrames = 0
+      } else if (++stableFrames >= 4) {
+        return next
+      }
+    }
+    return prev
+  }, text)
+
+  await page.mouse.move(coords.startX, coords.startY)
+  await page.mouse.down()
+  await page.mouse.move(coords.endX, coords.endY, { steps: 8 })
+  await page.mouse.up()
+  await expect(page.getByRole('button', { name: 'Highlight', exact: true })).toBeVisible()
+}
+
+/**
  * Extended Playwright `test` with per-test isolated user seeding, captured-mail polling, database access and the
  * loopback stub router URL.
  */

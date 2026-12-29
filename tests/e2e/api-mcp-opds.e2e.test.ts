@@ -98,14 +98,19 @@ test.describe('public API tokens, MCP OAuth and OPDS', () => {
     const booksResponse = await request.get('/api/v1/books', {
       headers: { authorization: `Bearer ${readOnlyToken}` },
     })
-    expect(booksResponse.status()).toBe(200)
+    expect(booksResponse.status(), 'read-only PAT must be allowed to read GET /api/v1/books').toBe(200)
     const booksBody: unknown = await booksResponse.json()
-    expect(isRecord(booksBody) && Array.isArray(booksBody.items)).toBe(true)
+    expect(booksBody, 'GET /api/v1/books must return an object with an items array').toMatchObject({
+      items: expect.any(Array),
+    })
     const items = isRecord(booksBody) && Array.isArray(booksBody.items) ? booksBody.items : []
     const fieldNotes = items.find((item) => isRecord(item) && item.title === 'Field Notes')
-    expect(fieldNotes).toBeDefined()
+    expect(fieldNotes, 'Field Notes must appear in GET /api/v1/books items').toMatchObject({
+      title: 'Field Notes',
+      book: expect.any(String),
+    })
     const fieldNotesSlug = isRecord(fieldNotes) && typeof fieldNotes.book === 'string' ? fieldNotes.book : ''
-    expect(fieldNotesSlug).not.toBe('')
+    expect(fieldNotesSlug, 'Field Notes entry must have a non-empty book slug').not.toBe('')
 
     const highlightNote = 'Saved via read-and-write PAT'
     const highlightText = 'Lighthouse keepers begin here'
@@ -114,13 +119,13 @@ test.describe('public API tokens, MCP OAuth and OPDS', () => {
       headers: { authorization: `Bearer ${readOnlyToken}` },
       data: { book: fieldNotesSlug, text: highlightText, note: highlightNote },
     })
-    expect(refusedHighlight.status()).toBe(403)
+    expect(refusedHighlight.status(), 'read-only PAT must be refused when creating a highlight').toBe(403)
 
     const refusedShelf = await request.post('/api/v1/shelves', {
       headers: { authorization: `Bearer ${readOnlyToken}` },
       data: { name: 'Blocked Shelf' },
     })
-    expect(refusedShelf.status()).toBe(403)
+    expect(refusedShelf.status(), 'read-only PAT must be refused when creating a shelf').toBe(403)
 
     /** Read-and-write token creates a highlight that renders on /account/highlights. */
     const createdHighlight = await request.post('/api/v1/highlights', {
@@ -203,12 +208,15 @@ test.describe('public API tokens, MCP OAuth and OPDS', () => {
         resource: mcpResource,
       },
     })
-    expect(tokenResponse.status()).toBe(200)
+    expect(tokenResponse.status(), 'POST /oauth/token must succeed with 200').toBe(200)
     const tokenPayload: unknown = await tokenResponse.json()
-    expect(isRecord(tokenPayload) && tokenPayload.token_type === 'Bearer').toBe(true)
+    expect(tokenPayload, 'POST /oauth/token must return a Bearer access_token').toMatchObject({
+      token_type: 'Bearer',
+      access_token: expect.any(String),
+    })
     const accessToken =
       isRecord(tokenPayload) && typeof tokenPayload.access_token === 'string' ? tokenPayload.access_token : ''
-    expect(accessToken).not.toBe('')
+    expect(accessToken, 'OAuth access_token must be non-empty').not.toBe('')
 
     /** Verify MCP initialize, tools/list, and search_library succeed with the issued Bearer token. */
     const initReply = await postMcp(
@@ -221,9 +229,11 @@ test.describe('public API tokens, MCP OAuth and OPDS', () => {
       },
       accessToken,
     )
-    expect(initReply.status).toBe(200)
+    expect(initReply.status, 'MCP initialize must succeed with 200').toBe(200)
     const initMessage = parseMcpBody(initReply.text)
-    expect(isRecord(initMessage.result) && isRecord(initMessage.result.serverInfo)).toBe(true)
+    expect(initMessage, 'MCP initialize response must contain result.serverInfo').toMatchObject({
+      result: { serverInfo: expect.any(Object) },
+    })
 
     const listReply = await postMcp(request, { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }, accessToken)
     expect(listReply.status).toBe(200)

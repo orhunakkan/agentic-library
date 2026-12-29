@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { Page } from '@playwright/test'
-import { expect, test } from './support/fixtures.ts'
+import { expect, selectPassage, test } from './support/fixtures.ts'
 
 const FIELD_NOTES_EPUB = fileURLToPath(new URL('../fixtures/imports/field-notes.epub', import.meta.url))
 const HIGHLIGHT_PHRASE = 'Lighthouse keepers begin here'
@@ -20,33 +20,6 @@ async function importFieldNotes(page: Page): Promise<void> {
   await expect(page.getByText('Book imported. It’s on your shelf.')).toBeVisible()
 }
 
-/** Selects `phrase` inside the reader prose and triggers `selectionchange` to open the highlight toolbar. */
-async function selectReaderPhrase(page: Page, phrase: string): Promise<void> {
-  await page.evaluate((targetPhrase) => {
-    const paragraphs = [...document.querySelectorAll('article p')]
-    for (const paragraph of paragraphs) {
-      const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT)
-      let node = walker.nextNode()
-      while (node) {
-        const text = node.textContent ?? ''
-        const index = text.indexOf(targetPhrase)
-        if (index >= 0) {
-          const range = document.createRange()
-          range.setStart(node, index)
-          range.setEnd(node, index + targetPhrase.length)
-          const selection = window.getSelection()
-          selection?.removeAllRanges()
-          selection?.addRange(range)
-          document.dispatchEvent(new Event('selectionchange'))
-          return
-        }
-        node = walker.nextNode()
-      }
-    }
-    throw new Error(`Could not find "${targetPhrase}" on the current reader page`)
-  }, phrase)
-}
-
 test.describe('highlights, notes, flashcards and exports', () => {
   test('creates a highlight and flashcard, reviews it as Good, and persists FSRS state across reload', async ({
     page,
@@ -61,7 +34,7 @@ test.describe('highlights, notes, flashcards and exports', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Getting Started' })).toBeVisible()
 
     /** Create a highlight with a note on the opening passage. */
-    await selectReaderPhrase(page, HIGHLIGHT_PHRASE)
+    await selectPassage(page, HIGHLIGHT_PHRASE)
     await page.getByRole('button', { name: 'Note', exact: true }).click()
     await page.getByRole('textbox', { name: 'Note', exact: true }).fill(HIGHLIGHT_NOTE)
     await page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -116,7 +89,10 @@ test.describe('highlights, notes, flashcards and exports', () => {
     expect(savedCard?.front).toBe(CARD_FRONT)
     expect(savedCard?.reviewed_at).not.toBeNull()
     expect(savedCard?.fsrs).not.toBeNull()
-    expect((savedCard?.due_at.getTime() ?? 0) > beforeReviewMs).toBe(true)
+    expect(
+      savedCard?.due_at.getTime(),
+      'reviewed flashcard due_at must be scheduled after the review timestamp',
+    ).toBeGreaterThan(beforeReviewMs)
 
     const reviewRows = await db<{ grade: number }[]>`
       select grade from flashcard_reviews where user_id = ${user.id}`
@@ -162,7 +138,7 @@ test.describe('highlights, notes, flashcards and exports', () => {
     await page.getByRole('link', { name: 'Start reading' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Getting Started' })).toBeVisible()
 
-    await selectReaderPhrase(page, HIGHLIGHT_PHRASE)
+    await selectPassage(page, HIGHLIGHT_PHRASE)
     await page.getByRole('button', { name: 'Note', exact: true }).click()
     await page.getByRole('textbox', { name: 'Note', exact: true }).fill(HIGHLIGHT_NOTE)
     await page.getByRole('button', { name: 'Save', exact: true }).click()

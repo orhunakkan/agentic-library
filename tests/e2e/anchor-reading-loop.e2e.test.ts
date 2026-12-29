@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { anthropicKey, STUB_RIGHT_ANSWER } from '../stubs/anthropic-stub.ts'
-import { expect, test } from './support/fixtures.ts'
+import { expect, selectPassage, test } from './support/fixtures.ts'
 
 const FIELD_NOTES_EPUB = fileURLToPath(new URL('../fixtures/imports/field-notes.epub', import.meta.url))
 const HIGHLIGHT_NOTE = 'Remember this lighthouse detail'
@@ -36,31 +36,9 @@ test.describe('anchor reading loop @smoke', () => {
     const advancedUrl = page.url()
     const advancedChapter = new URL(advancedUrl).pathname.split('/').at(-1) ?? ''
 
-    /** Select a phrase in the reader prose, create a highlight with a note, and verify Postgres persistence. */
+    /** Select a phrase in the reader prose via pointer drag, create a highlight with a note, and verify Postgres persistence. */
     const selectedText = 'Second thoughts arrive'
-    await page.evaluate((phrase) => {
-      const paragraphs = [...document.querySelectorAll('article p')]
-      for (const paragraph of paragraphs) {
-        const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT)
-        let node = walker.nextNode()
-        while (node) {
-          const text = node.textContent ?? ''
-          const index = text.indexOf(phrase)
-          if (index >= 0) {
-            const range = document.createRange()
-            range.setStart(node, index)
-            range.setEnd(node, index + phrase.length)
-            const selection = window.getSelection()
-            selection?.removeAllRanges()
-            selection?.addRange(range)
-            document.dispatchEvent(new Event('selectionchange'))
-            return
-          }
-          node = walker.nextNode()
-        }
-      }
-      throw new Error(`Could not find "${phrase}" on the current reader page`)
-    }, selectedText)
+    await selectPassage(page, selectedText)
 
     await page.getByRole('button', { name: 'Note', exact: true }).click()
     await page.getByRole('textbox', { name: 'Note', exact: true }).fill(HIGHLIGHT_NOTE)
@@ -101,9 +79,10 @@ test.describe('anchor reading loop @smoke', () => {
     await page.getByRole('link', { name: 'API keys' }).first().click()
     await expect(page).toHaveURL(/\/account\/api-keys/)
 
+    const anthropicSection = page.getByRole('region', { name: 'Anthropic' })
     await page.getByLabel('Anthropic API key').fill(anthropicKey())
-    await page.locator('#anthropic').getByRole('button', { name: 'Save', exact: true }).click()
-    await expect(page.getByText(/saved/i).first()).toBeVisible()
+    await anthropicSection.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(anthropicSection.getByText('Key saved.', { exact: true })).toBeVisible()
 
     await page.goto(advancedUrl)
     await page.getByRole('button', { name: /^Ask/ }).click()
