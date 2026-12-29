@@ -22,10 +22,12 @@ let base: string
  * read, or 413 when it couldn't.
  */
 async function standInApp(request: Request): Promise<Response> {
-  if (new URL(request.url).pathname === '/whoami')
+  const pathname = new URL(request.url).pathname
+  if (pathname === '/whoami')
     return new Response(String((request as Request & { ip?: string }).ip), {
       headers: { 'content-type': 'text/plain' },
     })
+  if (pathname.startsWith('/assets/')) return new Response('Not found', { status: 404 })
   if (request.method !== 'POST')
     return new Response('<!doctype html><p>Library</p>', { headers: { 'content-type': 'text/html' } })
   const size = await request.arrayBuffer().then(
@@ -80,8 +82,19 @@ describe('the production server’s security headers', () => {
     expect(fresh.headers.get('x-request-id')).toMatch(/^[0-9a-f-]{36}$/)
   })
 
-  it('serves the static file itself, not the app', async () => {
-    expect(await (await fetch(`${base}/assets/app-1234.js`)).text()).toBe('console.log("hello")')
+  it('serves the static file itself, not the app, with an immutable cache header', async () => {
+    const response = await fetch(`${base}/assets/app-1234.js`)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('public, max-age=31536000, immutable')
+    expect(await response.text()).toBe('console.log("hello")')
+  })
+
+  it('never marks a missing /assets/* 404 response as immutable', async () => {
+    const response = await fetch(`${base}/assets/does-not-exist.js`)
+    expect(response.status).toBe(404)
+    const cacheControl = response.headers.get('cache-control') ?? ''
+    expect(cacheControl).not.toContain('immutable')
+    expect(cacheControl).not.toContain('31536000')
   })
 })
 

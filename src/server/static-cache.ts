@@ -5,8 +5,12 @@ export const IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable'
 
 const NO_CACHE = new Set(['/sw.js', '/offline.html', '/_shell.html', '/app-files.json'])
 
+const ASSETS_PREFIX = '/assets/'
+
 export function cacheControlFor(pathname: string): string | null {
-  return NO_CACHE.has(pathname) ? 'no-cache' : null
+  if (NO_CACHE.has(pathname)) return 'no-cache'
+  if (pathname.startsWith(ASSETS_PREFIX)) return IMMUTABLE_CACHE_CONTROL
+  return null
 }
 
 export function headersFor(pathname: string): Record<string, string> | null {

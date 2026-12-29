@@ -8,12 +8,21 @@ describe('cacheControlFor', () => {
     }
   })
 
+  it('marks Vite’s content-hashed /assets/* files immutable for a year', () => {
+    for (const path of ['/assets/app-DZTT9y6M.css', '/assets/index-uxw4Kcab.js', '/assets/literata-latin-400.woff2']) {
+      expect(cacheControlFor(path), path).toBe('public, max-age=31536000, immutable')
+    }
+  })
+
   it('leaves every other path alone', () => {
     for (const path of [
+      '/assets',
+      '/assets-extra/file.js',
       '/sw.js.map',
       '/offline.html/x',
       '/favicon.svg',
       '/icons/icon-192.png',
+      '/home/hero.webp',
       '/',
       '/offline',
       '/_shell',

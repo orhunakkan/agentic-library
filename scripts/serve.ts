@@ -26,7 +26,12 @@ const responseHeaders =
     const response = await next()
     const pathname = new URL(request.url).pathname
     const cache = cacheControlFor(pathname)
-    const own = { ...(cache ? { 'cache-control': cache } : {}), ...(response.ok ? (headersFor(pathname) ?? {}) : {}) }
+    /** Never mark a 404 or error response under `/assets/*` as immutable; `no-cache` is safe on any status. */
+    const applyCache = cache !== null && (response.ok || cache === 'no-cache')
+    const own = {
+      ...(applyCache ? { 'cache-control': cache } : {}),
+      ...(response.ok ? (headersFor(pathname) ?? {}) : {}),
+    }
     /** The app's answers carry their request id already; the static files and voices get one here. */
     const requestId = { 'x-request-id': requestIdFrom(request.headers.get('x-request-id')) }
     return withHeaders(withHeaders(response, own, true), { ...securityHeaders(config.appOrigin), ...requestId })
