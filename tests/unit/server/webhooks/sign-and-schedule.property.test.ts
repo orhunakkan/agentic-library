@@ -1,4 +1,3 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
 import * as fc from 'fast-check'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -7,6 +6,7 @@ vi.mock('~/server/webhooks/deliver', () => deliverMock)
 vi.mock('~/server/db', () => ({ getDb: () => 'property-pool' }))
 
 import type { Pool } from '~/server/db'
+import { verifySvixSignature } from '~/server/mail/signature'
 import { RETRY_AFTER, retryDelaySeconds } from '~/server/webhooks/backoff'
 import { deliverWebhooks, NUDGE_DELAY_MS, nudgeWebhooks } from '~/server/webhooks/schedule'
 import { SECRET_PREFIX, signature } from '~/server/webhooks/sign'
@@ -28,16 +28,33 @@ const payloadArb: fc.Arbitrary<string> = fc.oneof(
   { weight: 2, arbitrary: fc.json() },
 )
 
+/** Known-answer vectors computed externally with Python's `hmac.new(key, f"{id}.{ts}.{body}", sha256)`. */
+const KNOWN_SIGNATURE_VECTORS = [
+  {
+    keyBytes: Uint8Array.from(Buffer.from('test-signing-key-01', 'utf8')),
+    messageId: 'msg_01',
+    timestamp: 1_700_000_000,
+    body: '{"event":"book.added"}',
+    expected: 'v1,/aS+P4alfjkdvgwbHqkNuSJG4eYqX6eagp/iAFP62xU=',
+  },
+  {
+    keyBytes: Uint8Array.from({ length: 16 }, (_, index) => index),
+    messageId: 'msg_empty',
+    timestamp: 0,
+    body: '',
+    expected: 'v1,6ksQOCN/OpPSWzUrgUr/q+d06D2gDH3nws8Dp0FMiGU=',
+  },
+  {
+    keyBytes: Uint8Array.from(Buffer.from('another-secret-key-with-32-bytes', 'utf8')),
+    messageId: 'msg_unicode-42',
+    timestamp: 1_767_000_123,
+    body: '{"text":"café 📖"}',
+    expected: 'v1,LaCja9RpKaTSXmS8KP9buvHWNFJLyxtxJq9t26SaKTU=',
+  },
+] as const
+
 function secretFromBytes(bytes: Uint8Array): string {
   return `${SECRET_PREFIX}${Buffer.from(bytes).toString('base64')}`
-}
-
-function verifySignature(secret: string, messageId: string, timestamp: number, body: string, header: string): boolean {
-  if (!header.startsWith('v1,')) return false
-  const key = Buffer.from(secret.slice(SECRET_PREFIX.length), 'base64')
-  const expected = createHmac('sha256', key).update(`${messageId}.${timestamp}.${body}`).digest()
-  const actual = Buffer.from(header.slice(3), 'base64')
-  return actual.length === expected.length && timingSafeEqual(actual, expected)
 }
 
 function flipKeyBit(bytes: Uint8Array, rawBit: number): Uint8Array {
@@ -56,20 +73,40 @@ function mutateStringByte(text: string, position: number): string {
   return `${text.slice(0, index)}${replacement}${text.slice(index + 1)}`
 }
 
+/** Independent reference model for HTTP `Retry-After` parsing (delta-seconds or HTTP-date, clamped to 60..86400s). */
+function refRetryAfterSeconds(header: string | null, nowMs: number): number {
+  const text = (header ?? '').trim()
+  const parsed = /^\d+$/.test(text) ? Number(text) : Math.ceil((Date.parse(text) - nowMs) / 1000)
+  if (!Number.isFinite(parsed) || parsed <= 0) return 60
+  return Math.min(parsed, 86_400)
+}
+
 describe('webhook HMAC signing properties', () => {
-  it('verifies cleanly with matching secret, messageId, timestamp and payload', async () => {
+  it('matches externally computed Standard Webhooks known-answer vectors', () => {
+    for (const vector of KNOWN_SIGNATURE_VECTORS) {
+      const secret = secretFromBytes(vector.keyBytes)
+      expect(signature(secret, vector.messageId, vector.timestamp, vector.body)).toBe(vector.expected)
+    }
+  })
+
+  it('verifies cleanly through verifySvixSignature with matching secret, messageId, timestamp and payload', async () => {
     await assertProperty(
       fc.property(keyBytesArb, messageIdArb, timestampArb, payloadArb, (keyBytes, messageId, timestamp, body) => {
         const secret = secretFromBytes(keyBytes)
         const signed = signature(secret, messageId, timestamp, body)
+        const key = Buffer.from(keyBytes)
+        const now = new Date(timestamp * 1000)
+
         expect(signed.startsWith('v1,')).toBe(true)
-        expect(verifySignature(secret, messageId, timestamp, body, signed)).toBe(true)
+        expect(
+          verifySvixSignature({ id: messageId, timestamp: String(timestamp), signature: signed, body, key, now }),
+        ).toBe('ok')
         expect(signature(secret, messageId, timestamp, body)).toBe(signed)
       }),
     )
   })
 
-  it('fails verification when any byte changes in payload, timestamp, messageId or secret', async () => {
+  it('fails verifySvixSignature when any byte changes in payload, timestamp, messageId or secret', async () => {
     await assertProperty(
       fc.property(
         keyBytesArb,
@@ -81,18 +118,56 @@ describe('webhook HMAC signing properties', () => {
         (keyBytes, messageId, timestamp, body, rawIndex, tsDelta) => {
           const secret = secretFromBytes(keyBytes)
           const signed = signature(secret, messageId, timestamp, body)
+          const key = Buffer.from(keyBytes)
+          const now = new Date(timestamp * 1000)
 
           const tamperedBody = mutateStringByte(body, rawIndex)
-          expect(verifySignature(secret, messageId, timestamp, tamperedBody, signed)).toBe(false)
+          expect(
+            verifySvixSignature({
+              id: messageId,
+              timestamp: String(timestamp),
+              signature: signed,
+              body: tamperedBody,
+              key,
+              now,
+            }),
+          ).toBe('bad-signature')
 
           const tamperedTimestamp = timestamp + tsDelta
-          expect(verifySignature(secret, messageId, tamperedTimestamp, body, signed)).toBe(false)
+          expect(
+            verifySvixSignature({
+              id: messageId,
+              timestamp: String(tamperedTimestamp),
+              signature: signed,
+              body,
+              key,
+              now: new Date(tamperedTimestamp * 1000),
+            }),
+          ).toBe('bad-signature')
 
           const tamperedMessageId = mutateStringByte(messageId, rawIndex)
-          expect(verifySignature(secret, tamperedMessageId, timestamp, body, signed)).toBe(false)
+          expect(
+            verifySvixSignature({
+              id: tamperedMessageId,
+              timestamp: String(timestamp),
+              signature: signed,
+              body,
+              key,
+              now,
+            }),
+          ).toBe('bad-signature')
 
-          const tamperedSecret = secretFromBytes(flipKeyBit(keyBytes, rawIndex))
-          expect(verifySignature(tamperedSecret, messageId, timestamp, body, signed)).toBe(false)
+          const tamperedKey = Buffer.from(flipKeyBit(keyBytes, rawIndex))
+          expect(
+            verifySvixSignature({
+              id: messageId,
+              timestamp: String(timestamp),
+              signature: signed,
+              body,
+              key: tamperedKey,
+              now,
+            }),
+          ).toBe('bad-signature')
         },
       ),
     )
@@ -102,60 +177,72 @@ describe('webhook HMAC signing properties', () => {
 describe('webhook retry backoff scheduling properties', () => {
   const nonBusyStatusArb: fc.Arbitrary<number | null> = fc.oneof(
     fc.constant(null),
-    fc.constantFrom(400, 404, 408, 422, 500, 502, 504),
+    fc.constantFrom(400, 404, 500, 502, 504),
   )
 
-  const retryAfterHeaderArb: fc.Arbitrary<string | null> = fc.oneof(
-    fc.constant(null),
-    fc.integer({ min: -60, max: 200_000 }).map((seconds) => String(seconds)),
-    fc.constant('not-a-date'),
+  const nowMsArb: fc.Arbitrary<number> = fc.integer({
+    min: Date.UTC(2020, 0, 1),
+    max: Date.UTC(2035, 0, 1),
+  })
+
+  const nonIntegerAttemptArb: fc.Arbitrary<number> = fc.oneof(
+    fc
+      .double({ min: 0.01, max: RETRY_AFTER.length, noNaN: true, noDefaultInfinity: true })
+      .filter((n) => !Number.isInteger(n)),
+    fc.constant(Number.NaN),
+    fc.constant(Number.POSITIVE_INFINITY),
+    fc.constant(Number.NEGATIVE_INFINITY),
   )
 
-  it('is strictly positive, non-decreasing across attempt counts, and terminates cleanly at max attempts', async () => {
+  it('pins every valid attempt and non-busy status to RETRY_AFTER and returns null for invalid attempts or 410 Gone', async () => {
     const maxRetries = RETRY_AFTER.length
     await assertProperty(
       fc.property(
         nonBusyStatusArb,
         fc.integer({ min: 1, max: maxRetries }),
-        fc.integer({ min: 1, max: maxRetries }),
-        fc.integer({ min: maxRetries + 1, max: maxRetries + 20 }),
-        fc.integer({ min: 1_000_000, max: 2_000_000_000_000 }),
-        (status, attemptA, attemptB, beyondMax, nowMs) => {
-          const earlier = Math.min(attemptA, attemptB)
-          const later = Math.max(attemptA, attemptB)
-          const delayEarlier = retryDelaySeconds(earlier, status, null, nowMs)
-          const delayLater = retryDelaySeconds(later, status, null, nowMs)
-
-          expect(delayEarlier).not.toBeNull()
-          expect(delayLater).not.toBeNull()
-          expect(delayEarlier as number).toBeGreaterThan(0)
-          expect(delayLater as number).toBeGreaterThanOrEqual(delayEarlier as number)
-
+        fc.integer({ min: -50, max: 0 }),
+        fc.integer({ min: maxRetries + 1, max: maxRetries + 50 }),
+        nonIntegerAttemptArb,
+        nowMsArb,
+        (status, attempt, nonPositiveAttempt, beyondMax, nonIntegerAttempt, nowMs) => {
+          expect(retryDelaySeconds(attempt, status, null, nowMs)).toBe(RETRY_AFTER[attempt - 1])
+          expect(retryDelaySeconds(nonPositiveAttempt, status, null, nowMs)).toBeNull()
+          expect(retryDelaySeconds(nonIntegerAttempt, status, null, nowMs)).toBeNull()
           expect(retryDelaySeconds(beyondMax, status, null, nowMs)).toBeNull()
-          expect(retryDelaySeconds(earlier, 410, null, nowMs)).toBeNull()
-          expect(retryDelaySeconds(0, status, null, nowMs)).toBeNull()
+          expect(retryDelaySeconds(attempt, 410, null, nowMs)).toBeNull()
         },
       ),
     )
   })
 
-  it('respects Retry-After on 429 and 503 without ever dropping below the base backoff or exceeding one day', async () => {
+  it('matches max(RETRY_AFTER[attempts - 1], refRetryAfterSeconds) on 429 and 503 across delta-seconds, HTTP-dates, and garbage', async () => {
     const maxRetries = RETRY_AFTER.length
+    const busyCaseArb = nowMsArb.chain((nowMs) =>
+      fc.record({
+        nowMs: fc.constant(nowMs),
+        busyStatus: fc.constantFrom(429, 503),
+        attempt: fc.integer({ min: 1, max: maxRetries }),
+        header: fc.oneof(
+          fc.constant(null),
+          fc.constant('0'),
+          fc.integer({ min: -3_600, max: -1 }).map((seconds) => String(seconds)),
+          fc.integer({ min: 1, max: 86_400 }).map((seconds) => String(seconds)),
+          fc.integer({ min: 86_401, max: 250_000 }).map((seconds) => String(seconds)),
+          fc.integer({ min: 1, max: 86_400 }).map((seconds) => `  ${seconds}  `),
+          fc
+            .integer({ min: -3_600, max: 180_000 })
+            .map((deltaSeconds) => new Date(nowMs + deltaSeconds * 1000).toUTCString()),
+          fc.constantFrom('', '   ', 'not-a-date', '12.5', '120s', 'Infinity', 'NaN'),
+        ),
+      }),
+    )
+
     await assertProperty(
-      fc.property(
-        fc.constantFrom(429, 503),
-        fc.integer({ min: 1, max: maxRetries }),
-        retryAfterHeaderArb,
-        fc.integer({ min: 1_000_000, max: 2_000_000_000_000 }),
-        (busyStatus, attempt, header, nowMs) => {
-          const base = retryDelaySeconds(attempt, 500, null, nowMs) as number
-          const busy = retryDelaySeconds(attempt, busyStatus, header, nowMs)
-          expect(busy).not.toBeNull()
-          expect(busy as number).toBeGreaterThanOrEqual(base)
-          expect(busy as number).toBeLessThanOrEqual(24 * 60 * 60)
-          expect(retryDelaySeconds(maxRetries + 1, busyStatus, header, nowMs)).toBeNull()
-        },
-      ),
+      fc.property(busyCaseArb, ({ nowMs, busyStatus, attempt, header }) => {
+        const expected = Math.max(RETRY_AFTER[attempt - 1] as number, refRetryAfterSeconds(header, nowMs))
+        expect(retryDelaySeconds(attempt, busyStatus, header, nowMs)).toBe(expected)
+        expect(retryDelaySeconds(maxRetries + 1, busyStatus, header, nowMs)).toBeNull()
+      }),
     )
   })
 })
