@@ -292,6 +292,8 @@ describe('saveBatch Postgres idempotence and convergence properties', () => {
       secondPage: fc.integer({ min: 1, max: 25 }),
       firstMs: fc.integer({ min: 0, max: 3_600_000 }),
       secondMs: fc.integer({ min: 0, max: 3_600_000 }),
+      firstVoiceOffset: fc.integer({ min: 0, max: 500 }),
+      secondVoiceOffset: fc.integer({ min: 0, max: 500 }),
       firstTheme: fc.constantFrom(...PLAIN_THEMES),
       secondTheme: fc.constantFrom(...PLAIN_THEMES),
       firstDevice: fc.constantFrom(...DEVICES),
@@ -308,7 +310,20 @@ describe('saveBatch Postgres idempotence and convergence properties', () => {
           reading: [
             { ref, chapter: `chapter-${scenario.firstChapter}`, page: scenario.firstPage, at: scenario.sharedAt },
           ],
-          listening: [{ ref, kind: 'episode', episode: 'ep_1', positionMs: scenario.firstMs, at: scenario.sharedAt }],
+          listening: [
+            { ref, kind: 'episode', episode: 'ep_1', positionMs: scenario.firstMs, at: scenario.sharedAt },
+            {
+              ref,
+              kind: 'voice',
+              place: {
+                chapterIndex: 0,
+                chapter: `chapter-${scenario.firstChapter}`,
+                page: scenario.firstPage,
+                offset: scenario.firstVoiceOffset,
+              },
+              at: scenario.sharedAt,
+            },
+          ],
           settings: {
             values: { theme: scenario.firstTheme, font: 'serif', leading: 'normal', measure: 'medium' },
             at: scenario.sharedAt,
@@ -318,18 +333,27 @@ describe('saveBatch Postgres idempotence and convergence properties', () => {
           reading: [
             { ref, chapter: `chapter-${scenario.secondChapter}`, page: scenario.secondPage, at: scenario.sharedAt },
           ],
-          listening: [{ ref, kind: 'episode', episode: 'ep_1', positionMs: scenario.secondMs, at: scenario.sharedAt }],
+          listening: [
+            { ref, kind: 'episode', episode: 'ep_1', positionMs: scenario.secondMs, at: scenario.sharedAt },
+            {
+              ref,
+              kind: 'voice',
+              place: {
+                chapterIndex: 1,
+                chapter: `chapter-${scenario.secondChapter}`,
+                page: scenario.secondPage,
+                offset: scenario.secondVoiceOffset,
+              },
+              at: scenario.sharedAt,
+            },
+          ],
           settings: {
             values: { theme: scenario.secondTheme, font: 'sans', leading: 'wide', measure: 'narrow' },
             at: scenario.sharedAt,
           },
         }
 
-        await saveBatch(db(), user.id, scenario.firstDevice, firstBatch)
-        await saveBatch(db(), user.id, scenario.secondDevice, competingTieBatch)
-        await saveBatch(db(), user.id, scenario.firstDevice, firstBatch)
-
-        expect(await listReading(db(), user.id, 10)).toEqual([
+        const expectedReading = [
           {
             ref,
             chapter: `chapter-${scenario.firstChapter}`,
@@ -337,22 +361,159 @@ describe('saveBatch Postgres idempotence and convergence properties', () => {
             at: new Date(scenario.sharedAt),
             device: scenario.firstDevice,
           },
+        ]
+        const expectedListeningByKey = new Map([
+          [
+            listeningKey({ ref, kind: 'episode', episode: 'ep_1' }),
+            {
+              ref,
+              kind: 'episode' as const,
+              episode: 'ep_1',
+              positionMs: scenario.firstMs,
+              at: new Date(scenario.sharedAt),
+              device: scenario.firstDevice,
+            },
+          ],
+          [
+            listeningKey({ ref, kind: 'voice' }),
+            {
+              ref,
+              kind: 'voice' as const,
+              chapterIndex: 0,
+              chapter: `chapter-${scenario.firstChapter}`,
+              page: scenario.firstPage,
+              offset: scenario.firstVoiceOffset,
+              at: new Date(scenario.sharedAt),
+              device: scenario.firstDevice,
+            },
+          ],
         ])
-        expect(await listListening(db(), user.id, 10)).toEqual([
-          {
-            ref,
-            kind: 'episode',
-            episode: 'ep_1',
-            positionMs: scenario.firstMs,
-            at: new Date(scenario.sharedAt),
-            device: scenario.firstDevice,
-          },
-        ])
-        expect(await getSettings(db(), user.id)).toEqual({
+        const expectedSettings = {
           settings: { theme: scenario.firstTheme, font: 'serif', leading: 'normal', measure: 'medium' },
           at: new Date(scenario.sharedAt),
           device: scenario.firstDevice,
-        })
+        }
+
+        const assertFirstWon = async () => {
+          expect(await listReading(db(), user.id, 10)).toEqual(expectedReading)
+          const listeningRows = await listListening(db(), user.id, 10)
+          expect(listeningRows).toHaveLength(expectedListeningByKey.size)
+          for (const row of listeningRows) {
+            expect(row).toEqual(expectedListeningByKey.get(listeningKey(row)))
+          }
+          expect(await getSettings(db(), user.id)).toEqual(expectedSettings)
+        }
+
+        await saveBatch(db(), user.id, scenario.firstDevice, firstBatch)
+        await saveBatch(db(), user.id, scenario.secondDevice, competingTieBatch)
+        /** Assert immediately after the competing equal-`at` write, before any duplicate replay can mask last-write-wins. */
+        await assertFirstWon()
+
+        await saveBatch(db(), user.id, scenario.firstDevice, firstBatch)
+        await assertFirstWon()
+      }),
+      { numRuns: 20 },
+    )
+  })
+
+  it('keeps whichever write at the maximum timestamp reached saveBatch first across random equal-at interleavings', async ({
+    sql,
+  }) => {
+    const user = await newReader(db())
+    const privateBook = await seedPrivateBook(user.id)
+    const refs: readonly BookRef[] = [...CATALOGUE_BOOKS, privateBook]
+
+    /** Deliberately small timestamp pool so equal-at collisions occur frequently across devices. */
+    const interleavedTieArb = fc
+      .array(
+        fc.record({
+          builder: opBuilderArb,
+          slot: fc.integer({ min: 1, max: 3 }),
+        }),
+        { minLength: 4, maxLength: 16 },
+      )
+      .map((entries) => entries.map(({ builder, slot }) => builder(BASE_TS + slot * 10_000, refs)))
+
+    await fc.assert(
+      fc.asyncProperty(interleavedTieArb, async (calls) => {
+        await sql`delete from reading_places where user_id = ${user.id}`
+        await sql`delete from listening_places where user_id = ${user.id}`
+        await sql`delete from reader_settings where user_id = ${user.id}`
+
+        const expectedReading = new Map<string, { item: ReadingItem; device: string }>()
+        const expectedListening = new Map<string, { item: ListeningItem; device: string }>()
+        let expectedSettings: { item: SettingsItem; device: string } | null = null
+
+        for (const call of calls) {
+          await saveBatch(db(), user.id, call.device, call.items)
+
+          for (const item of call.items.reading) {
+            const key = slugOf(item.ref)
+            const prev = expectedReading.get(key)
+            if (!prev || item.at > prev.item.at) expectedReading.set(key, { item, device: call.device })
+          }
+          for (const item of call.items.listening) {
+            const key = listeningKey(item)
+            const prev = expectedListening.get(key)
+            if (!prev || item.at > prev.item.at) expectedListening.set(key, { item, device: call.device })
+          }
+          if (call.items.settings) {
+            if (!expectedSettings || call.items.settings.at > expectedSettings.item.at) {
+              expectedSettings = { item: call.items.settings, device: call.device }
+            }
+          }
+        }
+
+        const actualReading = await listReading(db(), user.id, 100)
+        expect(actualReading).toHaveLength(expectedReading.size)
+        for (const row of actualReading) {
+          const expected = expectedReading.get(slugOf(row.ref))
+          expect(row).toEqual({
+            ref: expected?.item.ref,
+            chapter: expected?.item.chapter,
+            page: expected?.item.page,
+            at: new Date(expected?.item.at as number),
+            device: expected?.device,
+          })
+        }
+
+        const actualListening = await listListening(db(), user.id, 100)
+        expect(actualListening).toHaveLength(expectedListening.size)
+        for (const row of actualListening) {
+          const expected = expectedListening.get(listeningKey(row))
+          if (expected?.item.kind === 'episode') {
+            expect(row).toEqual({
+              ref: expected.item.ref,
+              kind: 'episode',
+              episode: expected.item.episode,
+              positionMs: expected.item.positionMs,
+              at: new Date(expected.item.at),
+              device: expected.device,
+            })
+          } else if (expected?.item.kind === 'voice') {
+            expect(row).toEqual({
+              ref: expected.item.ref,
+              kind: 'voice',
+              chapterIndex: expected.item.place?.chapterIndex ?? null,
+              chapter: expected.item.place?.chapter ?? null,
+              page: expected.item.place?.page ?? null,
+              offset: expected.item.place?.offset ?? null,
+              at: new Date(expected.item.at),
+              device: expected.device,
+            })
+          }
+        }
+
+        const actualSettings = await getSettings(db(), user.id)
+        if (expectedSettings === null) {
+          expect(actualSettings).toBeNull()
+        } else {
+          expect(actualSettings).toEqual({
+            settings: expectedSettings.item.values,
+            at: new Date(expectedSettings.item.at),
+            device: expectedSettings.device,
+          })
+        }
       }),
       { numRuns: 20 },
     )

@@ -1,6 +1,15 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { can, isPrivileged, PERMISSIONS, type Permission, ROLES, type Role, rolesWith } from '~/shared/permissions'
+import {
+  can,
+  isPrivileged,
+  PERMISSIONS,
+  type Permission,
+  ROLE_PERMISSIONS,
+  ROLES,
+  type Role,
+  rolesWith,
+} from '~/shared/permissions'
 import { assertProperty } from '../../support/shared/arbitraries'
 
 const PROTOTYPE_POLLUTION_KEYS = [
@@ -46,6 +55,32 @@ describe('permissions properties', () => {
 
         const hasPrivilegeOverMember = PERMISSIONS.some((perm) => can(role, perm) && !can('member', perm))
         expect(isPrivileged(role)).toBe(hasPrivilegeOverMember)
+      }),
+    )
+  })
+
+  it('constrains auditor to read-only .view permissions and keeps member ⊂ auditor ⊂ admin strictly monotone', async () => {
+    const memberSet = new Set<Permission>(ROLE_PERMISSIONS.member)
+    const auditorSet = new Set<Permission>(ROLE_PERMISSIONS.auditor)
+    const adminSet = new Set<Permission>(ROLE_PERMISSIONS.admin)
+
+    expect(isPrivileged('auditor')).toBe(true)
+    expect(auditorSet.size).toBeGreaterThan(memberSet.size)
+    expect(adminSet.size).toBeGreaterThan(auditorSet.size)
+    for (const memberPerm of memberSet) expect(auditorSet.has(memberPerm)).toBe(true)
+    for (const auditorPerm of auditorSet) expect(adminSet.has(auditorPerm)).toBe(true)
+
+    await assertProperty(
+      fc.property(permissionArb, (permission) => {
+        if (can('auditor', permission)) {
+          expect(permission.endsWith('.view')).toBe(true)
+        }
+        if (can('member', permission)) {
+          expect(can('auditor', permission)).toBe(true)
+        }
+        if (can('auditor', permission)) {
+          expect(can('admin', permission)).toBe(true)
+        }
       }),
     )
   })

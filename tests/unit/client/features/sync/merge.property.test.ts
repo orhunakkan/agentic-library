@@ -397,64 +397,142 @@ describe('client sync merge properties', () => {
     )
   })
 
-  it('resolves equal-timestamp ties deterministically in favour of the server without pushing local back', async () => {
+  it('resolves equal-timestamp ties in favour of the server, writing locally iff values differ and never pushing local', async () => {
     const tieTimestampArb = fc.integer({ min: 1_000, max: 1_000_000 })
+    const tieArb = fc.record({
+      book: fc.constantFrom(...BOOKS),
+      localCh: fc.integer({ min: 1, max: 20 }),
+      localPage: fc.integer({ min: 1, max: 30 }),
+      remoteCh: fc.integer({ min: 1, max: 20 }),
+      remotePage: fc.integer({ min: 1, max: 30 }),
+      localDevice: fc.constantFrom(...DEVICES),
+      remoteDevice: fc.constantFrom(...DEVICES),
+      localMs: fc.option(fc.integer({ min: 0, max: 3_600_000 }), { nil: null }),
+      remoteMs: fc.option(fc.integer({ min: 0, max: 3_600_000 }), { nil: null }),
+      localVoiceOffset: fc.integer({ min: 0, max: 500 }),
+      remoteVoiceOffset: fc.integer({ min: 0, max: 500 }),
+      localValues: syncedSettingsArb,
+      remoteValues: syncedSettingsArb,
+      sharedAt: tieTimestampArb,
+    })
+
     await assertProperty(
-      fc.property(
-        fc.constantFrom(...BOOKS),
-        fc.integer({ min: 1, max: 20 }),
-        fc.integer({ min: 1, max: 30 }),
-        fc.integer({ min: 1, max: 20 }),
-        fc.integer({ min: 1, max: 30 }),
-        syncedSettingsArb,
-        syncedSettingsArb,
-        tieTimestampArb,
-        (book, localCh, localPage, remoteCh, remotePage, localValues, remoteValues, sharedAt) => {
-          const localPlace = readingPlaceOf(book, localCh, localPage, sharedAt, 'Firefox on Linux')
-          const remotePlace = readingPlaceOf(book, remoteCh, remotePage, sharedAt, 'Safari on iPhone')
+      fc.property(tieArb, (scenario) => {
+        const localPlace = readingPlaceOf(
+          scenario.book,
+          scenario.localCh,
+          scenario.localPage,
+          scenario.sharedAt,
+          scenario.localDevice,
+        )
+        const remotePlace = readingPlaceOf(
+          scenario.book,
+          scenario.remoteCh,
+          scenario.remotePage,
+          scenario.sharedAt,
+          scenario.remoteDevice,
+        )
+        const remoteVoice: ListeningPlace = {
+          book: scenario.book,
+          kind: 'voice',
+          chapter: scenario.remoteCh - 1,
+          position: { chapter: `chapter-${scenario.remoteCh}`, page: scenario.remotePage },
+          offset: scenario.remoteVoiceOffset,
+          at: scenario.sharedAt,
+          device: scenario.remoteDevice,
+        }
 
-          const localState: LocalState = {
-            account: ACCOUNT,
-            reading: [
-              {
-                bookSlug: localPlace.book,
-                bookTitle: localPlace.bookTitle,
-                chapterTitle: localPlace.chapterTitle,
-                href: localPlace.href,
-                at: sharedAt,
-                position: localPlace.position,
-                label: localPlace.label,
-                device: localPlace.device,
+        const localState: LocalState = {
+          account: ACCOUNT,
+          reading: [
+            {
+              bookSlug: localPlace.book,
+              bookTitle: localPlace.bookTitle,
+              chapterTitle: localPlace.chapterTitle,
+              href: localPlace.href,
+              at: scenario.sharedAt,
+              position: localPlace.position,
+              label: localPlace.label,
+              device: localPlace.device,
+            },
+          ],
+          listening: [
+            { kind: 'episode', book: scenario.book, episode: 'ep_1', ms: scenario.localMs, at: scenario.sharedAt },
+            {
+              kind: 'voice',
+              book: scenario.book,
+              saved: {
+                v: 1,
+                chapter: scenario.localCh - 1,
+                position: { chapter: `chapter-${scenario.localCh}`, page: scenario.localPage },
+                offset: scenario.localVoiceOffset,
+                at: scenario.sharedAt,
               },
-            ],
-            listening: [{ kind: 'episode', book, episode: 'ep_1', ms: 1000, at: sharedAt }],
-            settings: { values: localValues, at: sharedAt },
-          }
-          const remoteState: Ready = {
-            state: 'ready',
-            reading: [remotePlace],
-            listening: [
-              { book, kind: 'episode', episode: 'ep_1', positionMs: 2500, at: sharedAt, device: 'Safari on iPhone' },
-            ],
-            settings: { values: remoteValues, at: sharedAt, device: 'Safari on iPhone' },
-          }
+              at: scenario.sharedAt,
+            },
+          ],
+          settings: { values: scenario.localValues, at: scenario.sharedAt },
+        }
+        const remoteState: Ready = {
+          state: 'ready',
+          reading: [remotePlace],
+          listening: [
+            {
+              book: scenario.book,
+              kind: 'episode',
+              episode: 'ep_1',
+              positionMs: scenario.remoteMs,
+              at: scenario.sharedAt,
+              device: scenario.remoteDevice,
+            },
+            remoteVoice,
+          ],
+          settings: { values: scenario.remoteValues, at: scenario.sharedAt, device: scenario.remoteDevice },
+        }
 
-          const merged = merge(localState, remoteState, ACCOUNT)
-          expect(merged.push).toEqual({})
+        const merged = merge(localState, remoteState, ACCOUNT)
+        expect(merged.push).toEqual({})
 
-          const after = normalizeLocal(applyLocalChanges(localState, merged.write))
-          expect(after.reading[book]?.href).toBe(remotePlace.href)
-          expect(after.reading[book]?.device).toBe(remotePlace.device)
-          expect(after.listening[itemKey({ kind: 'episode', book, episode: 'ep_1' })]).toEqual({
-            kind: 'episode',
-            book,
-            episode: 'ep_1',
-            ms: 2500,
-            at: sharedAt,
-          })
-          expect(after.settings).toEqual({ values: remoteValues, at: sharedAt })
-        },
-      ),
+        const readingDiffers =
+          localPlace.href !== remotePlace.href ||
+          localPlace.chapterTitle !== remotePlace.chapterTitle ||
+          localPlace.label !== remotePlace.label ||
+          localPlace.device !== remotePlace.device
+        const episodeDiffers = scenario.localMs !== scenario.remoteMs
+        const voiceDiffers =
+          scenario.localCh !== scenario.remoteCh ||
+          scenario.localPage !== scenario.remotePage ||
+          scenario.localVoiceOffset !== scenario.remoteVoiceOffset
+        const settingsDiffer =
+          scenario.localValues.theme !== scenario.remoteValues.theme ||
+          scenario.localValues.font !== scenario.remoteValues.font ||
+          scenario.localValues.leading !== scenario.remoteValues.leading ||
+          scenario.localValues.measure !== scenario.remoteValues.measure
+
+        expect(merged.changed.includes('reading')).toBe(readingDiffers)
+        expect(Boolean(merged.write.reading)).toBe(readingDiffers)
+
+        expect(merged.changed.includes('listening')).toBe(episodeDiffers || voiceDiffers)
+        expect(Boolean(merged.write.listening)).toBe(episodeDiffers || voiceDiffers)
+
+        expect(merged.changed.includes('settings')).toBe(settingsDiffer)
+        expect(Boolean(merged.write.settings)).toBe(settingsDiffer)
+
+        const after = normalizeLocal(applyLocalChanges(localState, merged.write))
+        expect(after.reading[scenario.book]?.href).toBe(remotePlace.href)
+        expect(after.reading[scenario.book]?.device).toBe(remotePlace.device)
+        expect(after.listening[itemKey({ kind: 'episode', book: scenario.book, episode: 'ep_1' })]).toEqual({
+          kind: 'episode',
+          book: scenario.book,
+          episode: 'ep_1',
+          ms: scenario.remoteMs,
+          at: scenario.sharedAt,
+        })
+        expect(after.listening[itemKey({ kind: 'voice', book: scenario.book })]).toEqual(
+          localListeningFromRemote(remoteVoice),
+        )
+        expect(after.settings).toEqual({ values: scenario.remoteValues, at: scenario.sharedAt })
+      }),
     )
   })
 })
