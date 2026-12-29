@@ -17,6 +17,9 @@ const HEALTH_TIMEOUT_MS = 30_000
 const HEALTH_INTERVAL_MS = 200
 /** Deterministic 32-byte test key, derived at runtime so no secret-looking literal lives in source. */
 const TEST_KEK = Buffer.alloc(32, 0x42).toString('base64')
+const E2E_MAIL_IN_DOMAIN = 'in.folio.localhost'
+const E2E_MAIL_IN_SECRET = 'e2e-mail-in-secret-at-least-32-chars-0001'
+const E2E_MAIL_IN_AUTHSERV_ID = 'mx.folio.localhost'
 
 export type BuildMode = 'auto' | 'skip' | 'force'
 
@@ -258,6 +261,9 @@ async function main(): Promise<void> {
       MAIL_TRANSPORT: 'capture',
       MAIL_FROM: 'folio@folio.localhost',
       MAIL_CAPTURE_DIR: mailDir,
+      MAIL_IN_DOMAIN: E2E_MAIL_IN_DOMAIN,
+      MAIL_IN_SECRET: E2E_MAIL_IN_SECRET,
+      MAIL_IN_AUTHSERV_ID: E2E_MAIL_IN_AUTHSERV_ID,
       AUDIOBOOKS_DIR: audiobooksDir,
       FETCH_VOICES: 'false',
       ARTICLE_TEST_HOSTS: `127.0.0.1:${stubServer.port}`,
@@ -298,6 +304,8 @@ async function main(): Promise<void> {
       E2E_DATABASE_URL: e2eDbUrl,
       E2E_STUB_URL: stubUrl,
       E2E_MAIL_DIR: mailDir,
+      E2E_MAIL_IN_DOMAIN,
+      E2E_MAIL_IN_SECRET,
       E2E_DB_PREPARED: '1',
     })
     const exitCode = await runPlaywright(playwrightArgs, playwrightEnv)
