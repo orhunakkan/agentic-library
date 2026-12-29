@@ -20,6 +20,7 @@ import { type StubEvent, sseResponse } from './sse-stub.ts'
 export const STUB_KEYS = {
   rejected: 'reject',
   billing: 'nobill',
+  serverError: 'fail500',
   overloaded: 'busy',
   rateLimited: 'limit',
   tooLong: 'toolong',
@@ -450,6 +451,8 @@ async function messages(request: Request): Promise<Response> {
       return apiError(401, 'authentication_error', 'invalid x-api-key')
     case STUB_KEYS.billing:
       return apiError(402, 'billing_error', 'credit balance too low')
+    case STUB_KEYS.serverError:
+      return apiError(500, 'api_error', 'Internal server error')
     case STUB_KEYS.overloaded:
       return apiError(529, 'overloaded_error', 'Overloaded')
     case STUB_KEYS.rateLimited:
