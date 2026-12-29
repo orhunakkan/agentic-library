@@ -88,6 +88,12 @@ Treat `tests/e2e/` and `tests/specs/` as behavioral contracts: never edit, skip,
 invariant to make a failing code change pass without explicit user approval. When an E2E test fails, assume the
 application change is wrong first; only report if the test contract itself appears outdated.
 
+Workspace hooks in [.agents/hooks.json](.agents/hooks.json) enforce this contract automatically: the `PreToolUse` hook
+(`scripts/agent-hooks/protect-contracts.ts`) requires explicit user approval before modifying paths protected by
+`.github/CODEOWNERS` (`/tests/e2e/`, `/tests/playwright.config.ts`, `/tests/specs/`), and the `Stop` hook
+(`scripts/agent-hooks/verify-before-stop.ts`) runs `pnpm check` (plus `pnpm test:e2e:smoke` when `src/` changed) before
+an agent finishes a turn.
+
 ## Layout
 
 - `src/routes/`: TanStack Start routes. `src/routeTree.gen.ts` is generated, so don't edit it.
@@ -100,5 +106,5 @@ application change is wrong first; only report if the test contract itself appea
 - `db/migrations/`: SQL migrations, applied with `pnpm db:migrate`
 - `android/`: the Android app, a Trusted Web Activity that opens the site (Gradle, its own build). Its share types,
   start page and colours must match the web manifest (`tests/repo/android.test.ts`)
-- `scripts/`: the production server (`serve.ts`) and tooling for the Android app's releases, the build, CI, coverage, the database, deploys, the
+- `scripts/`: the production server (`serve.ts`) and tooling for agent hooks, the Android app's releases, the build, CI, coverage, the database, deploys, the
   GitHub repo settings, icons, book ingest, offline files, code running and voices

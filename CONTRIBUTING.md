@@ -286,6 +286,11 @@ They’re welcome, and you don’t need to say a tool helped. Whoever opens the 
 change in it, and must be able to answer review questions about it. Coding agents get their instructions from
 [AGENTS.md](AGENTS.md).
 
+Workspace hooks in [.agents/hooks.json](.agents/hooks.json) enforce contract-test approval (`PreToolUse`) and
+end-of-turn verification (`Stop`). During authorized updates to `tests/e2e/`, `tests/playwright.config.ts`, or
+`tests/specs/`, you can temporarily disable a hook by setting `"enabled": false` on its entry in `.agents/hooks.json`
+(for example under `"protect-contracts"`). Always re-enable the hook by removing `"enabled": false` before committing.
+
 ## Licence of contributions
 
 A contribution is made under the project’s [MIT licence](LICENSE). There’s no contributor licence agreement and no
