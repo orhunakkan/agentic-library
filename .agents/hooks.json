@@ -12,5 +12,14 @@
         ]
       }
     ]
+  },
+  "verify-before-stop": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ../scripts/agent-hooks/verify-before-stop.ts",
+        "timeout": 600
+      }
+    ]
   }
 }
