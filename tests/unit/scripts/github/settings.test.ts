@@ -212,6 +212,7 @@ describe('the desired state', () => {
       'End-to-end tests',
       'Formal specs',
       'Changed-line coverage',
+      'Contract changes',
       'Container image',
       'Container image (arm64)',
     ]) {
