@@ -78,6 +78,16 @@ export interface AuditEventRecord {
   detail: unknown
 }
 
+export interface WebhookDeliveryRecord {
+  id: string
+  event: string
+  attempts: number
+  done: string | null
+  lastStatus: number | null
+  occurredAt: Date
+  nextAttemptAt: Date
+}
+
 export interface E2eFixtures {
   /** Scoped PostgreSQL client connected to `E2E_DATABASE_URL`, closed automatically after the test. */
   db: Sql
@@ -121,6 +131,10 @@ export interface E2eFixtures {
   oidcIdentityOf: (subject: string) => Promise<{ userId: number; subject: string; email: string | null } | null>
   /** Backdates all email tokens for `userId` to 1 hour in the past so expiry handling can be verified. */
   expireEmailTokens: (userId: number) => Promise<void>
+  /** Reads persisted webhook deliveries for `userId` ordered oldest first. */
+  webhookDeliveriesOf: (userId: number) => Promise<WebhookDeliveryRecord[]>
+  /** Resets `next_attempt_at` to `now()` on all pending webhook deliveries for `userId` so retries run immediately. */
+  makeWebhookRetryDue: (userId: number) => Promise<void>
 }
 
 let testIpSeq = 0
@@ -459,6 +473,42 @@ export const test = base.extend<E2eFixtures>({
   expireEmailTokens: async ({ db }, use) => {
     await use(async (userId) => {
       await db`update email_tokens set expires_at = now() - interval '1 hour' where user_id = ${userId}`
+    })
+  },
+
+  webhookDeliveriesOf: async ({ db }, use) => {
+    await use(async (userId) => {
+      const rows = await db<
+        {
+          id: string
+          event: string
+          attempts: number
+          done: string | null
+          last_status: number | null
+          occurred_at: Date
+          next_attempt_at: Date
+        }[]
+      >`
+        select d.id, d.event, d.attempts, d.done, d.last_status, d.occurred_at, d.next_attempt_at
+        from webhook_deliveries d join webhooks w on w.id = d.webhook_id
+        where w.user_id = ${userId} order by d.id asc`
+      return rows.map((row) => ({
+        id: row.id,
+        event: row.event,
+        attempts: row.attempts,
+        done: row.done,
+        lastStatus: row.last_status,
+        occurredAt: row.occurred_at,
+        nextAttemptAt: row.next_attempt_at,
+      }))
+    })
+  },
+
+  makeWebhookRetryDue: async ({ db }, use) => {
+    await use(async (userId) => {
+      await db`
+        update webhook_deliveries set next_attempt_at = now()
+        where done is null and webhook_id in (select id from webhooks where user_id = ${userId})`
     })
   },
 

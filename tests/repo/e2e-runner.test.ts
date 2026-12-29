@@ -341,4 +341,59 @@ describe('startStubServer', () => {
       await stub.close()
     }
   })
+
+  it('records webhook deliveries per id and applies queued failure modes until exhausted', async () => {
+    const stub = await startStubServer()
+    try {
+      const emptyRes = await fetch(`${stub.url}/__stub/webhooks/hook-1`)
+      expect(emptyRes.status).toBe(200)
+      expect(await emptyRes.json()).toEqual([])
+
+      const modeRes = await fetch(`${stub.url}/__stub/webhooks/hook-1/mode`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ status: 503, retryAfter: '90', count: 1 }),
+      })
+      expect(modeRes.status).toBe(200)
+
+      const firstPost = await fetch(`${stub.url}/__stub/webhooks/hook-1`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'webhook-id': 'msg_1' },
+        body: JSON.stringify({ type: 'highlight.created', attempt: 1 }),
+      })
+      expect(firstPost.status).toBe(503)
+      expect(firstPost.headers.get('retry-after')).toBe('90')
+
+      /** After count reaches zero, subsequent deliveries succeed with 200 without retry-after. */
+      const secondPost = await fetch(`${stub.url}/__stub/webhooks/hook-1`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'webhook-id': 'msg_1' },
+        body: JSON.stringify({ type: 'highlight.created', attempt: 2 }),
+      })
+      expect(secondPost.status).toBe(200)
+      expect(secondPost.headers.get('retry-after')).toBeNull()
+
+      /** Deliveries to another hook ID stay isolated. */
+      const otherHookRes = await fetch(`${stub.url}/__stub/webhooks/hook-2`)
+      expect(await otherHookRes.json()).toEqual([])
+
+      const recordedRes = await fetch(`${stub.url}/__stub/webhooks/hook-1`)
+      expect(recordedRes.status).toBe(200)
+      const recorded: unknown = await recordedRes.json()
+      expect(recorded).toEqual([
+        {
+          headers: expect.objectContaining({ 'webhook-id': 'msg_1' }),
+          body: JSON.stringify({ type: 'highlight.created', attempt: 1 }),
+          receivedAt: expect.any(Number),
+        },
+        {
+          headers: expect.objectContaining({ 'webhook-id': 'msg_1' }),
+          body: JSON.stringify({ type: 'highlight.created', attempt: 2 }),
+          receivedAt: expect.any(Number),
+        },
+      ])
+    } finally {
+      await stub.close()
+    }
+  })
 })

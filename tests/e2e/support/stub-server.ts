@@ -33,6 +33,18 @@ export interface StubServerOptions {
   oidcClientSecret?: string
 }
 
+export interface RecordedWebhookDelivery {
+  headers: Record<string, string>
+  body: string
+  receivedAt: number
+}
+
+interface QueuedWebhookMode {
+  status: number
+  retryAfter?: string
+  remaining: number
+}
+
 const VALID_OIDC_FAULTS: readonly StubFault[] = [
   'error',
   'wrong-nonce',
@@ -107,6 +119,62 @@ function defaultOidcScope(clientSecret: string): OidcStubState {
   }
 }
 
+async function handleWebhookStubEndpoint(
+  request: Request,
+  pathname: string,
+  webhookDeliveries: Map<string, RecordedWebhookDelivery[]>,
+  webhookModes: Map<string, QueuedWebhookMode>,
+): Promise<Response> {
+  const rest = pathname.slice('/__stub/webhooks/'.length)
+  const segments = rest.split('/')
+  const hookId = segments[0]
+  if (!hookId || segments.length > 2 || (segments.length === 2 && segments[1] !== 'mode'))
+    return new Response('Not found', { status: 404 })
+
+  if (segments.length === 2) {
+    if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 })
+    const parsed: unknown = await request.json().catch(() => null)
+    if (!isRecord(parsed) || typeof parsed.status !== 'number' || !Number.isInteger(parsed.status))
+      return Response.json({ error: 'status must be an integer HTTP status code' }, { status: 400 })
+    const count = typeof parsed.count === 'number' && Number.isInteger(parsed.count) ? parsed.count : 1
+    const retryAfter = typeof parsed.retryAfter === 'string' ? parsed.retryAfter : undefined
+    if (count <= 0) webhookModes.delete(hookId)
+    else webhookModes.set(hookId, { status: parsed.status, retryAfter, remaining: count })
+    return Response.json({ ok: true })
+  }
+
+  if (request.method === 'GET') {
+    return Response.json(webhookDeliveries.get(hookId) ?? [])
+  }
+
+  if (request.method === 'POST') {
+    const body = await request.text()
+    const headers: Record<string, string> = {}
+    request.headers.forEach((value, key) => {
+      headers[key.toLowerCase()] = value
+    })
+    const recorded = webhookDeliveries.get(hookId) ?? []
+    recorded.push({ headers, body, receivedAt: Date.now() })
+    webhookDeliveries.set(hookId, recorded)
+
+    const mode = webhookModes.get(hookId)
+    if (mode && mode.remaining > 0) {
+      mode.remaining -= 1
+      if (mode.remaining <= 0) webhookModes.delete(hookId)
+      const responseHeaders = new Headers({ 'content-type': 'application/json' })
+      if (mode.retryAfter !== undefined) responseHeaders.set('retry-after', mode.retryAfter)
+      return new Response(JSON.stringify({ ok: false, status: mode.status }), {
+        status: mode.status,
+        headers: responseHeaders,
+      })
+    }
+
+    return Response.json({ ok: true })
+  }
+
+  return new Response('Method not allowed', { status: 405 })
+}
+
 async function handleStubEndpoint(
   request: Request,
   pathname: string,
@@ -114,7 +182,11 @@ async function handleStubEndpoint(
   defaultSecret: string,
   defaultScope: { current: OidcStubState },
   scopedOidc: Map<string, OidcStubState>,
+  webhookDeliveries: Map<string, RecordedWebhookDelivery[]>,
+  webhookModes: Map<string, QueuedWebhookMode>,
 ): Promise<Response> {
+  if (pathname.startsWith('/__stub/webhooks/'))
+    return handleWebhookStubEndpoint(request, pathname, webhookDeliveries, webhookModes)
   if (pathname === '/__stub/mcp-client.json' && request.method === 'GET') {
     return Response.json({
       client_id: `${baseUrl}/__stub/mcp-client.json`,
@@ -179,6 +251,8 @@ export async function startStubServer(options: StubServerOptions = {}): Promise<
   const defaultOidcSecret = options.oidcClientSecret ?? DEFAULT_OIDC_CLIENT_SECRET
   const defaultScope = { current: defaultOidcScope(defaultOidcSecret) }
   const scopedOidc = new Map<string, OidcStubState>()
+  const webhookDeliveries = new Map<string, RecordedWebhookDelivery[]>()
+  const webhookModes = new Map<string, QueuedWebhookMode>()
 
   let baseUrl = ''
 
@@ -191,7 +265,16 @@ export async function startStubServer(options: StubServerOptions = {}): Promise<
       const { pathname } = url
 
       if (pathname.startsWith('/__stub/'))
-        return handleStubEndpoint(request, pathname, baseUrl, defaultOidcSecret, defaultScope, scopedOidc)
+        return handleStubEndpoint(
+          request,
+          pathname,
+          baseUrl,
+          defaultOidcSecret,
+          defaultScope,
+          scopedOidc,
+          webhookDeliveries,
+          webhookModes,
+        )
 
       const anthropicPath = stripPrefix(pathname, '/anthropic')
       if (anthropicPath !== null) return anthropicStub(await rewriteRequest(request, anthropicPath))
