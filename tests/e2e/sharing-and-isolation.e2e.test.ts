@@ -220,6 +220,7 @@ test.describe('multi-tenant isolation and public sharing', () => {
         .first()
         .click()
       await expect(alicePage).toHaveURL(/\/library\/jane-austen\/pride-and-prejudice/)
+      /** e2e-selector-ok: <meta> tags in <head> have no ARIA role or visible text */
       const ogImageMeta = alicePage.locator('meta[property="og:image"]')
       await expect(ogImageMeta).toHaveAttribute('content', '/og/book/pride-and-prejudice.png')
       const ogImageUrl = '/og/book/pride-and-prejudice.png'

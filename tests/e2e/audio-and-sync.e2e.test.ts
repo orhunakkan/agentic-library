@@ -201,10 +201,16 @@ test.describe('audiobooks, listening queue and cross-session sync', () => {
       await pageA.goto(chapterOneUrl)
       await expect(pageA.getByRole('heading', { level: 1, name: 'Getting Started' })).toBeVisible()
 
-      await pageA.getByRole('navigation', { name: 'Page navigation' }).locator('a[rel="next"]').click()
+      await pageA
+        .getByRole('navigation', { name: 'Page navigation' })
+        .getByRole('link', { name: 'Second Thoughts' })
+        .click()
       await expect(pageA.getByRole('heading', { level: 1, name: 'Second Thoughts' })).toBeVisible()
 
-      await pageA.getByRole('navigation', { name: 'Page navigation' }).locator('a[rel="next"]').click()
+      await pageA
+        .getByRole('navigation', { name: 'Page navigation' })
+        .getByRole('link', { name: 'A Short Interlude' })
+        .click()
       await expect(pageA.getByRole('heading', { level: 1, name: 'A Short Interlude' })).toBeVisible()
       const chapterThreeUrl = pageA.url()
 

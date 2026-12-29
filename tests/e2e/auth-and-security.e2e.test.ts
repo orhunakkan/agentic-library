@@ -201,7 +201,7 @@ test.describe('auth and account security', () => {
 
     const setupRegion = page.getByRole('region', { name: 'Connect your authenticator app' })
     await expect(setupRegion).toBeVisible()
-    const displayedSecret = (await setupRegion.locator('code').textContent()) ?? ''
+    const displayedSecret = (await setupRegion.getByText(/^[A-Z2-7]{4}(?: [A-Z2-7]{4})+$/).textContent()) ?? ''
     const secretBytes = decodeBase32(displayedSecret)
 
     const setupStep = Math.floor(Date.now() / (TOTP_STEP_SECONDS * 1000))
@@ -322,7 +322,10 @@ test.describe('auth and account security', () => {
       .click()
     await page.getByRole('link', { name: 'Start reading' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Getting Started' })).toBeVisible()
-    await page.getByRole('navigation', { name: 'Page navigation' }).locator('a[rel="next"]').click()
+    await page
+      .getByRole('navigation', { name: 'Page navigation' })
+      .getByRole('link', { name: 'Second Thoughts' })
+      .click()
     await expect(page.getByRole('heading', { level: 1, name: 'Second Thoughts' })).toBeVisible()
 
     await selectPassage(page, EXPORT_HIGHLIGHT_TEXT)

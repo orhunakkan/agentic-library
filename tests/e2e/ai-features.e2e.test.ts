@@ -194,7 +194,10 @@ test.describe('AI Ask, citations, error states and quizzes', () => {
     await saveAnthropicKey(page, anthropicKey())
 
     await page.goto(readerUrl)
-    await page.getByRole('navigation', { name: 'Page navigation' }).locator('a[rel="next"]').click()
+    await page
+      .getByRole('navigation', { name: 'Page navigation' })
+      .getByRole('link', { name: 'Second Thoughts' })
+      .click()
     await expect(page.getByRole('heading', { level: 1, name: 'Second Thoughts' })).toBeVisible()
 
     const askPanel = await openAskPanel(page)
@@ -258,7 +261,7 @@ test.describe('AI Ask, citations, error states and quizzes', () => {
     await expect(savedResultsRegion).toBeVisible()
     await expect(savedResultsRegion.getByText('4 of 5 right')).toBeVisible()
 
-    const studyGuideSummary = savedResultsRegion.locator('summary', { hasText: /Study guide/ })
+    const studyGuideSummary = savedResultsRegion.getByText(/^Study guide, /)
     await expect(studyGuideSummary).toBeVisible()
     await studyGuideSummary.click()
     await expect(savedResultsRegion.getByText(/Request: guide\./)).toBeVisible()

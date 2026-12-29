@@ -30,7 +30,10 @@ test.describe('anchor reading loop @smoke', () => {
     /** Advance from the first page to the next page. */
     await expect(page.getByRole('heading', { level: 1, name: 'Getting Started' })).toBeVisible()
     const firstPageUrl = page.url()
-    await page.getByRole('navigation', { name: 'Page navigation' }).locator('a[rel="next"]').click()
+    await page
+      .getByRole('navigation', { name: 'Page navigation' })
+      .getByRole('link', { name: 'Second Thoughts' })
+      .click()
     await expect(page).not.toHaveURL(firstPageUrl)
     await expect(page.getByRole('heading', { level: 1, name: 'Second Thoughts' })).toBeVisible()
     const advancedUrl = page.url()

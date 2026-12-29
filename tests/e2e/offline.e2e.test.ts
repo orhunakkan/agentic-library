@@ -55,11 +55,17 @@ test.describe('offline reading @smoke', () => {
       await expect(page.getByRole('heading', { level: 1, name: 'Getting Started' })).toBeVisible()
       await expect(page.getByText(/Lighthouse keepers begin here/)).toBeVisible()
 
-      await page.getByRole('navigation', { name: 'Page navigation' }).locator('a[rel="next"]').click()
+      await page
+        .getByRole('navigation', { name: 'Page navigation' })
+        .getByRole('link', { name: 'Second Thoughts' })
+        .click()
       await expect(page.getByRole('heading', { level: 1, name: 'Second Thoughts' })).toBeVisible()
       await expect(page.getByText(/Second thoughts arrive/)).toBeVisible()
 
-      await page.getByRole('navigation', { name: 'Page navigation' }).locator('a[rel="next"]').click()
+      await page
+        .getByRole('navigation', { name: 'Page navigation' })
+        .getByRole('link', { name: 'A Short Interlude' })
+        .click()
       await expect(page.getByRole('heading', { level: 1, name: 'A Short Interlude' })).toBeVisible()
       await expect(page.getByText(/An interlude of rain/)).toBeVisible()
 
