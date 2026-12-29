@@ -2,7 +2,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import { Check, Flag } from 'lucide-react'
-import { createContext, type FormEvent, useContext, useEffect, useId, useRef, useState } from 'react'
+import { type FormEvent, useContext, useEffect, useId, useRef, useState } from 'react'
 import { useToast } from '~/client/components/Toast'
 import { Button, Notice } from '~/client/features/account/ui'
 import { DialogTitle, Modal } from '~/client/features/admin/ConfirmDialog'
@@ -18,11 +18,9 @@ import {
   REPORT_COMMENT_MAX,
 } from '~/shared/ai-reports/contract'
 import { cutAtWord } from '~/shared/lib/cut-at-word'
+import { AiReportsContext, AiReportsProvider } from './context'
 
-const AiReportsContext = createContext(false)
-
-/** Whether this site can take reports of AI answers: the root sets it, and without it no Report button shows. */
-export const AiReportsProvider = AiReportsContext.Provider
+export { AiReportsProvider }
 
 const REASON_TEXT: Record<AiReportReason, MessageDescriptor> = {
   harmful: msg`Harmful or dangerous`,

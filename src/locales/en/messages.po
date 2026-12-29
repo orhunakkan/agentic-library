@@ -164,7 +164,7 @@ msgstr "{0, plural, one {Start takes the newest one. Press it again later for mo
 
 #. placeholder {0}: hit.chapterTitle
 #. placeholder {1}: hit.page
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "{0} · p. {1}"
 msgstr "{0} · p. {1}"
 
@@ -212,7 +212,7 @@ msgstr "{author} · {chapters, plural, one {{chapterCount} chapter} other {{chap
 msgid "{best, plural, one {Best: # day} other {Best: # days}}"
 msgstr "{best, plural, one {Best: # day} other {Best: # days}}"
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "{bookCount, plural, one {# book} other {# books}}"
 msgstr "{bookCount, plural, one {# book} other {# books}}"
 
@@ -429,7 +429,7 @@ msgstr "{count, plural, one {# highlight made offline couldn’t be saved: you�
 msgid "{count, plural, one {# match} other {# matches}}"
 msgstr "{count, plural, one {# match} other {# matches}}"
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "{count, plural, one {# page found in the text of your books} other {# pages found in the text of your books}}"
 msgstr "{count, plural, one {# page found in the text of your books} other {# pages found in the text of your books}}"
 
@@ -2456,7 +2456,7 @@ msgstr "Body text"
 msgid "Bold"
 msgstr "Bold"
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 #: src/client/features/offline/DeviceDownloads.tsx
 msgid "Book"
 msgstr "Book"
@@ -2643,7 +2643,7 @@ msgstr "Books you finished"
 msgid "Books you imported. Only you can see them."
 msgstr "Books you imported. Only you can see them."
 
-#: src/client/components/SiteFooter.tsx
+#: src/client/components/site-credit.ts
 msgid "Books you upload stay private to your account. A book without its own cover gets a generated one."
 msgstr "Books you upload stay private to your account. A book without its own cover gets a generated one."
 
@@ -2825,7 +2825,7 @@ msgstr "Changes what progress shows: the page, the percentage or the time left"
 msgid "Changing it signs out every other session."
 msgstr "Changing it signs out every other session."
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "Chapter"
 msgstr "Chapter"
 
@@ -4755,7 +4755,7 @@ msgstr "Error:"
 msgid "Errors in the examples above"
 msgstr "Errors in the examples above"
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "Esc"
 msgstr "Esc"
 
@@ -6294,7 +6294,7 @@ msgstr "In the text · {count, plural, one {# match} other {# matches}}"
 msgid "In the text · {limit}+ matches"
 msgstr "In the text · {limit}+ matches"
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "In the text of your books"
 msgstr "In the text of your books"
 
@@ -6819,7 +6819,7 @@ msgstr "Loading page"
 msgid "Loading the audiobook importer…"
 msgstr "Loading the audiobook importer…"
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "Loading the catalogue…"
 msgstr "Loading the catalogue…"
 
@@ -7690,7 +7690,7 @@ msgstr "No repository is downloaded on this device."
 msgid "No results for “{searched}”. Try another word."
 msgstr "No results for “{searched}”. Try another word."
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "No results for “{shownQuery}”. Try another word."
 msgstr "No results for “{shownQuery}”. Try another word."
 
@@ -7949,7 +7949,7 @@ msgstr "Nothing delivered yet"
 msgid "Nothing due. Next card due on {day}."
 msgstr "Nothing due. Next card due on {day}."
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "Nothing found in the text of your books"
 msgstr "Nothing found in the text of your books"
 
@@ -9685,7 +9685,7 @@ msgstr "Restore one below to put it back."
 msgid "Restore to library"
 msgstr "Restore to library"
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "Results"
 msgstr "Results"
 
@@ -10148,7 +10148,7 @@ msgstr "Search"
 msgid "Search books"
 msgstr "Search books"
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "Search books, series and chapters"
 msgstr "Search books, series and chapters"
 
@@ -10182,7 +10182,7 @@ msgstr "Search notes"
 msgid "Search Project Gutenberg’s free public-domain books and import one into your library. Like any book you import, it’s private to your account."
 msgstr "Search Project Gutenberg’s free public-domain books and import one into your library. Like any book you import, it’s private to your account."
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "Search the library"
 msgstr "Search the library"
 
@@ -10198,7 +10198,7 @@ msgstr "Search titles and the text of pages"
 msgid "Search Wikipedia"
 msgstr "Search Wikipedia"
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "Search your books, series and chapters"
 msgstr "Search your books, series and chapters"
 
@@ -10210,7 +10210,7 @@ msgstr "Search your notes"
 msgid "Searching needs JavaScript."
 msgstr "Searching needs JavaScript."
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "Searching the text of your books…"
 msgstr "Searching the text of your books…"
 
@@ -10400,7 +10400,7 @@ msgstr "Separated by commas, such as af_heart, am_michael. Leave it empty to use
 msgid "Sepia"
 msgstr "Sepia"
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 #: src/client/features/book-details/book-facts.ts
 #: src/client/features/book-details/PrivateBookPage.tsx
 #: src/client/features/import/BookImporter.tsx

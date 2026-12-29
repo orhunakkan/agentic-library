@@ -1258,6 +1258,36 @@
  * layers are cleared, as its rings, which show focus and what is chosen, are box-shadows too and stay. Being outside
  * Tailwind's layers, these rules win over its classes at any specificity.
  */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes toast-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+.toast-enter {
+  animation: toast-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.toast-leave {
+  animation: toast-out 180ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
 :root[data-reader-eink="on"],
 :root[data-reader-eink="on"] *,
 :root[data-reader-eink="on"] *::before,

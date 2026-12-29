@@ -2,10 +2,11 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { LegalPage, legalHead, legalLink, Part } from '~/client/components/LegalPage'
+import { LegalPage, legalLink, Part } from '~/client/components/LegalPage'
 import { pageI18n } from '~/shared/i18n/catalogs'
 import { intlLocale } from '~/shared/i18n/intl-locale'
 import { SOURCE_LOCALE } from '~/shared/i18n/locales'
+import { legalHead } from '~/shared/lib/site'
 import {
   BASES,
   ENGINE_SOFTWARE,

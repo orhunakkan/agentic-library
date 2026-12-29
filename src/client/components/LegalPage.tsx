@@ -2,21 +2,11 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import type { ReactNode } from 'react'
 import { intlLocale } from '~/shared/i18n/intl-locale'
 import { SOURCE_LOCALE } from '~/shared/i18n/locales'
-import { canonicalLinks, SITE_NAME } from '~/shared/lib/site'
+import { legalHead, SITE_NAME } from '~/shared/lib/site'
 import { PageFrame } from './PageFrame'
 
+export { legalHead }
 export const legalLink = 'font-medium text-accent underline-offset-2 hover:underline'
-
-/** A legal page's head: the title and description for the tab, search results and link previews, and its canonical. */
-export const legalHead = (title: string, path: string, description: string, origin: string | undefined) => ({
-  meta: [
-    { title: `${title} | ${SITE_NAME}` },
-    { name: 'description', content: description },
-    { property: 'og:title', content: `${title} | ${SITE_NAME}` },
-    { property: 'og:description', content: description },
-  ],
-  links: canonicalLinks(origin, path),
-})
 
 /**
  * A legal page: its title, date and, on a page in another language, a note that the page is in English, are in the

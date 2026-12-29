@@ -7,9 +7,10 @@ import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { Contact } from '~/client/components/Contact'
-import { LegalPage, legalHead, legalLink, Part } from '~/client/components/LegalPage'
+import { LegalPage, legalLink, Part } from '~/client/components/LegalPage'
 import { getSiteContact } from '~/server/functions'
 import { pageI18n } from '~/shared/i18n/catalogs'
+import { legalHead } from '~/shared/lib/site'
 
 const DESCRIPTION = msg`How to delete your Folio account, what goes with it, and what stays for a while.`
 

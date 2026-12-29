@@ -33,8 +33,43 @@ export default defineConfig(({ command }) => {
     resolve: { tsconfigPaths: true },
     optimizeDeps: { exclude: ['@resvg/resvg-js', 'onnxruntime-web'] },
     worker: { format: 'es', plugins: () => [notices.worker()] },
+    environments: {
+      client: {
+        build: {
+          rolldownOptions: {
+            output: {
+              /**
+               * Coalesce tiny shared modules into three clean tiers:
+               * 1. `shared`: static dependencies of the client entry (`$initial`).
+               * 2. `home`: the homepage route and its icons/theme toggle, keeping `/` to a handful of requests and
+               *    preventing `app-shell` from capturing anything `/` imports.
+               * 3. `app-shell`: the lazy non-home chrome and player host, preloaded on non-home SSR pages as one chunk.
+               */
+              codeSplitting: {
+                groups: [
+                  { name: 'shared', tags: ['$initial'], priority: 20 },
+                  {
+                    name: 'home',
+                    test: /\/src\/(?:routes\/index\.tsx|client\/features\/home\/)/,
+                    includeDependenciesRecursively: true,
+                    priority: 15,
+                  },
+                  {
+                    name: 'app-shell',
+                    test: /\/src\/client\/lib\/non-home-shell\.tsx$/,
+                    includeDependenciesRecursively: true,
+                    priority: 5,
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
     plugins: [
       notices.client,
+      startupPreloads(),
       folioVoices(),
       runCodeEngines(),
       tailwindcss(),
@@ -43,6 +78,12 @@ export default defineConfig(({ command }) => {
       tanstackStart({
         /** Loads the page's catalogue before hydrating; `src/client` is a folder, so the entry is named. */
         client: { entry: 'client-entry.tsx' },
+        /** Split each route's loader with its component so non-visited routes' offline/reader loaders stay off `/`. */
+        router: {
+          codeSplittingOptions: {
+            defaultBehavior: [['loader', 'component'], ['pendingComponent'], ['errorComponent'], ['notFoundComponent']],
+          },
+        },
         spa: { enabled: true, maskPath: '/', prerender: { outputPath: '/_shell', crawlLinks: false } },
         prerender: { autoStaticPathsDiscovery: false },
       }),
@@ -50,6 +91,60 @@ export default defineConfig(({ command }) => {
     ],
   }
 })
+
+/**
+ * Records the client bundle's `non-home-shell` chunk closure and per-locale message catalogue chunks during the client
+ * build and injects them into `src/shared/lib/non-home-preloads.ts` during the SSR build so SSR HTML emits
+ * `<link rel="modulepreload">` tags and eliminates sequential hydration waterfalls.
+ */
+function startupPreloads(): Plugin {
+  const preloads = new Set<string>()
+  const localeCatalogs: Record<string, string> = {}
+  const targetSuffix = '/src/shared/lib/non-home-preloads.ts'
+  const shellModuleSuffix = '/src/client/lib/non-home-shell.tsx'
+  const localePattern = /\/src\/locales\/([^/]+)\/messages\.po$/
+  return {
+    name: 'folio-startup-preloads',
+    generateBundle(_options, bundle) {
+      if (this.environment.name !== 'client') return
+      preloads.clear()
+      for (const key of Object.keys(localeCatalogs)) delete localeCatalogs[key]
+      for (const item of Object.values(bundle)) {
+        if (item.type !== 'chunk') continue
+        const facade = item.facadeModuleId?.replaceAll('\\', '/') ?? ''
+        const localeMatch = localePattern.exec(facade)
+        if (localeMatch?.[1]) localeCatalogs[localeMatch[1]] = `/${item.fileName}`
+      }
+      const entry = Object.values(bundle).find(
+        (item) =>
+          item.type === 'chunk' &&
+          (item.facadeModuleId?.replaceAll('\\', '/').endsWith(shellModuleSuffix) ||
+            item.moduleIds.some((id) => id.replaceAll('\\', '/').endsWith(shellModuleSuffix))),
+      )
+      if (entry?.type !== 'chunk') return
+      const queue = [entry.fileName]
+      const visited = new Set<string>()
+      while (queue.length > 0) {
+        const fileName = queue.shift()
+        if (!fileName || visited.has(fileName)) continue
+        visited.add(fileName)
+        const chunk = bundle[fileName]
+        if (chunk?.type !== 'chunk') continue
+        /** The main entry chunk is already loaded on every page. */
+        if (!chunk.isEntry) preloads.add(`/${chunk.fileName}`)
+        for (const imported of chunk.imports) queue.push(imported)
+      }
+    },
+    load(id) {
+      if (this.environment.name !== 'ssr') return null
+      if (!id.replaceAll('\\', '/').endsWith(targetSuffix)) return null
+      return [
+        `export const NON_HOME_SHELL_PRELOADS = ${JSON.stringify([...preloads])};`,
+        `export const LOCALE_CATALOG_PRELOADS = ${JSON.stringify(localeCatalogs)};`,
+      ].join('\n')
+    },
+  }
+}
 
 function folioVoices(): Plugin {
   return {

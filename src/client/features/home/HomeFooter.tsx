@@ -2,7 +2,7 @@ import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { Logo } from '~/client/components/Logo'
-import { SITE_CREDIT } from '~/client/components/SiteFooter'
+import { SITE_CREDIT } from '~/client/components/site-credit'
 import type { Viewer } from '~/server/auth'
 import { SITE_NAME } from '~/shared/lib/site'
 

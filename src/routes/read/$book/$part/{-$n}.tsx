@@ -4,26 +4,16 @@ import { createFileRoute, type ErrorComponentProps } from '@tanstack/react-route
 import { useEffect } from 'react'
 import { RouteError } from '~/client/components/ErrorPage'
 import { NotFound } from '~/client/components/NotFound'
-import { refreshCopy } from '~/client/features/offline/download'
+import { refreshIfOld } from '~/client/features/offline/download'
 import { offlineFallback } from '~/client/features/offline/network'
 import { OfflineMissingPage } from '~/client/features/offline/OfflineMissingPage'
 import { isOfflineMissing, readerPageFromCopy } from '~/client/features/offline/offline-reader'
 import { forgetGoneCopy } from '~/client/features/offline/reconcile'
-import { readCopy } from '~/client/features/offline/store'
 import { Reader } from '~/client/features/reader/Reader'
 import { getReaderPage } from '~/server/functions'
 import { isPrivateBookSlug } from '~/shared/content/book-slug'
 import { pageI18n } from '~/shared/i18n/catalogs'
 import { canonicalLinks } from '~/shared/lib/site'
-
-const compared = new Set<string>()
-
-async function refreshIfOld(slug: string, version: string) {
-  if (compared.has(slug) || !version) return
-  compared.add(slug)
-  const copy = await readCopy(slug).catch(() => null)
-  if (copy && copy.version !== version) await refreshCopy(slug)
-}
 
 export const Route = createFileRoute('/read/$book/$part/{-$n}')({
   loader: async ({ params }) => {

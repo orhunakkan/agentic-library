@@ -5,14 +5,12 @@ import { removeDownload } from '~/client/features/offline/store'
 import {
   canKeepFont,
   createOwnFont,
-  HIDE_MS,
-  OWN_FONT_CACHE,
-  OWN_FONT_KEY,
   OWN_FONT_MAX_BYTES,
   type OwnFontDeps,
   ownFont as pageFont,
   parseOwnFont,
 } from '~/client/features/reader/own-font'
+import { HIDE_MS, OWN_FONT_CACHE, OWN_FONT_KEY } from '~/client/features/reader/own-font-constants'
 import { FakeCacheStorage, memoryStorage } from '../../../../fixtures/cache-storage'
 import { FakeFontFace, facesIn, fontBytes, STATIC_FONT, UNUSABLE, VARIABLE_FONT } from '../../../../fixtures/font-files'
 

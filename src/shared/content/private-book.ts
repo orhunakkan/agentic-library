@@ -9,7 +9,7 @@ import { type BookDetails, paragraphs } from '../import/details'
 import { shortHash } from '../import/image'
 import { seriesNumberText } from '../import/series'
 import { type PlayerBook, type PlayerEpisode, playerEpisodes } from './book-page'
-import { MY_BOOKS_HREF, privateBookHref, privateBookSlug } from './book-slug'
+import { ARTICLES_HREF, MY_ARTICLES, MY_BOOKS_HREF, MY_SHELF, privateBookHref, privateBookSlug } from './book-slug'
 import { renderCoverSvg } from './cover'
 import { isVertical, type TextDirection } from './direction'
 import { PRIVATE_SHELF_HUE } from './hues'
@@ -17,20 +17,7 @@ import type { CoverImage, Shelf, ShelfBook } from './library'
 import type { ReaderContext } from './reader-view'
 import type { BookMeta, ChapterBook, CoverStyle } from './schema'
 
-export { MY_BOOKS_HREF, privateBookHref }
-export const MY_SHELF = {
-  slug: 'my-shelf',
-  title: 'My shelf',
-  description: 'Books you imported. Only you can see them.',
-} as const
-
-export const ARTICLES_HREF = '/account/articles'
-
-export const MY_ARTICLES = {
-  slug: 'articles',
-  title: 'Articles',
-  description: 'Web articles you saved. Only you can see them.',
-} as const
+export { ARTICLES_HREF, MY_ARTICLES, MY_BOOKS_HREF, MY_SHELF, privateBookHref }
 
 /** A private shelf's fields as a series, filed under a collection with the shelf's own slug. */
 const shelfSeries = (shelf: typeof MY_SHELF | typeof MY_ARTICLES) => ({

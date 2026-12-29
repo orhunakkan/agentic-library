@@ -11,7 +11,8 @@ import {
   type SyncedSettings,
   sameCustomColors,
 } from '~/shared/sync/sync'
-import { OWN_FONT_FAMILY, type OwnFont } from './own-font'
+import type { OwnFont } from './own-font'
+import { OWN_FONT_FAMILY } from './own-font-constants'
 
 export type ReaderTheme = (typeof READER_THEMES)[number]
 export type Leading = (typeof LEADINGS)[number]

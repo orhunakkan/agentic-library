@@ -7,7 +7,7 @@ import {
   OWN_FONT_FAMILY,
   OWN_FONT_KEY,
   OWN_FONT_PATHS,
-} from '~/client/features/reader/own-font'
+} from '~/client/features/reader/own-font-constants'
 import {
   CUSTOM_TOKENS_KEY,
   DEFAULT_PREFS,

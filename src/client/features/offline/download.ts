@@ -1,7 +1,7 @@
 import { type OfflineBook, offlineBookUrl, parseOfflineBook } from '~/shared/offline/book'
 import { planAppCache, refreshAppCache } from './app-cache'
 import { type MarksLoaders, snapshotMarks } from './marks-store'
-import { bookFiles, type OfflineEnv, offlineEnv, saveBook, saveNav, sweepOrphans } from './store'
+import { bookFiles, type OfflineEnv, offlineEnv, readCopy, saveBook, saveNav, sweepOrphans } from './store'
 
 export const PERSIST_ASKED_KEY = 'offline-persist-asked'
 const ROOM_MARGIN = 1.2
@@ -111,4 +111,14 @@ export async function refreshCopy(
   } catch {
     return false
   }
+}
+
+const comparedVersions = new Set<string>()
+
+/** Refreshes a downloaded copy once per session when the server serves a newer version of the book. */
+export async function refreshIfOld(slug: string, version: string): Promise<void> {
+  if (comparedVersions.has(slug) || !version) return
+  comparedVersions.add(slug)
+  const copy = await readCopy(slug).catch(() => null)
+  if (copy && copy.version !== version) await refreshCopy(slug)
 }

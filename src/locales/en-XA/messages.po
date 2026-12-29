@@ -164,7 +164,7 @@ msgstr ""
 
 #. placeholder {0}: hit.chapterTitle
 #. placeholder {1}: hit.page
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "{0} · p. {1}"
 msgstr ""
 
@@ -212,7 +212,7 @@ msgstr ""
 msgid "{best, plural, one {Best: # day} other {Best: # days}}"
 msgstr ""
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "{bookCount, plural, one {# book} other {# books}}"
 msgstr ""
 
@@ -429,7 +429,7 @@ msgstr ""
 msgid "{count, plural, one {# match} other {# matches}}"
 msgstr ""
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "{count, plural, one {# page found in the text of your books} other {# pages found in the text of your books}}"
 msgstr ""
 
@@ -2456,7 +2456,7 @@ msgstr ""
 msgid "Bold"
 msgstr ""
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 #: src/client/features/offline/DeviceDownloads.tsx
 msgid "Book"
 msgstr ""
@@ -2643,7 +2643,7 @@ msgstr ""
 msgid "Books you imported. Only you can see them."
 msgstr ""
 
-#: src/client/components/SiteFooter.tsx
+#: src/client/components/site-credit.ts
 msgid "Books you upload stay private to your account. A book without its own cover gets a generated one."
 msgstr ""
 
@@ -2825,7 +2825,7 @@ msgstr ""
 msgid "Changing it signs out every other session."
 msgstr ""
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "Chapter"
 msgstr ""
 
@@ -4755,7 +4755,7 @@ msgstr ""
 msgid "Errors in the examples above"
 msgstr ""
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "Esc"
 msgstr ""
 
@@ -6294,7 +6294,7 @@ msgstr ""
 msgid "In the text · {limit}+ matches"
 msgstr ""
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "In the text of your books"
 msgstr ""
 
@@ -6819,7 +6819,7 @@ msgstr ""
 msgid "Loading the audiobook importer…"
 msgstr ""
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "Loading the catalogue…"
 msgstr ""
 
@@ -7690,7 +7690,7 @@ msgstr ""
 msgid "No results for “{searched}”. Try another word."
 msgstr ""
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "No results for “{shownQuery}”. Try another word."
 msgstr ""
 
@@ -7949,7 +7949,7 @@ msgstr ""
 msgid "Nothing due. Next card due on {day}."
 msgstr ""
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "Nothing found in the text of your books"
 msgstr ""
 
@@ -9685,7 +9685,7 @@ msgstr ""
 msgid "Restore to library"
 msgstr ""
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "Results"
 msgstr ""
 
@@ -10148,7 +10148,7 @@ msgstr ""
 msgid "Search books"
 msgstr ""
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "Search books, series and chapters"
 msgstr ""
 
@@ -10182,7 +10182,7 @@ msgstr ""
 msgid "Search Project Gutenberg’s free public-domain books and import one into your library. Like any book you import, it’s private to your account."
 msgstr ""
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "Search the library"
 msgstr ""
 
@@ -10198,7 +10198,7 @@ msgstr ""
 msgid "Search Wikipedia"
 msgstr ""
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "Search your books, series and chapters"
 msgstr ""
 
@@ -10210,7 +10210,7 @@ msgstr ""
 msgid "Searching needs JavaScript."
 msgstr ""
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 msgid "Searching the text of your books…"
 msgstr ""
 
@@ -10400,7 +10400,7 @@ msgstr ""
 msgid "Sepia"
 msgstr ""
 
-#: src/client/components/CommandPalette.tsx
+#: src/client/components/CommandPaletteDialog.tsx
 #: src/client/features/book-details/book-facts.ts
 #: src/client/features/book-details/PrivateBookPage.tsx
 #: src/client/features/import/BookImporter.tsx

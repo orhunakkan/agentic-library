@@ -41,5 +41,20 @@ export const slugOf = (ref: BookRef): string => ref.slug ?? privateBookSlug(ref.
 /** Where the reader's own books are listed, and so where each one's page sits under. */
 export const MY_BOOKS_HREF = '/account/books'
 
+/** Where the reader's saved articles are listed. */
+export const ARTICLES_HREF = '/account/articles'
+
 /** A private book's page. */
 export const privateBookHref = (id: string) => `${MY_BOOKS_HREF}/${id}`
+
+export const MY_SHELF = {
+  slug: 'my-shelf',
+  title: 'My shelf',
+  description: 'Books you imported. Only you can see them.',
+} as const
+
+export const MY_ARTICLES = {
+  slug: 'articles',
+  title: 'Articles',
+  description: 'Web articles you saved. Only you can see them.',
+} as const

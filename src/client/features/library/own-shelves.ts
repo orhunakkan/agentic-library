@@ -1,6 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
-import { MY_ARTICLES, MY_SHELF } from '~/shared/content/private-book'
+import { MY_ARTICLES, MY_SHELF } from '~/shared/content/book-slug'
 
 /**
  * The title and description of one of the reader's own shelves, My shelf or Articles, which the server names in

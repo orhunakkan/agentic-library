@@ -32,3 +32,14 @@ export function canonicalLinks(origin: string | undefined, path: string): { rel:
   const href = canonicalUrl(origin, path)
   return href ? [{ rel: 'canonical', href }] : []
 }
+
+/** A legal page's head: the title and description for the tab, search results and link previews, and its canonical. */
+export const legalHead = (title: string, path: string, description: string, origin: string | undefined) => ({
+  meta: [
+    { title: `${title} | ${SITE_NAME}` },
+    { name: 'description', content: description },
+    { property: 'og:title', content: `${title} | ${SITE_NAME}` },
+    { property: 'og:description', content: description },
+  ],
+  links: canonicalLinks(origin, path),
+})

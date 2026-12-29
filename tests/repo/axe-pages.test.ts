@@ -105,6 +105,10 @@ const PLAYER_MENUS: PopupCheck = {
  * are paths under src/client/.
  */
 const POPUP_TESTS: Record<string, PopupCheck> = {
+  'components/CommandPaletteDialog.tsx': {
+    test: 'tests/component/client/components/CommandPalette.browser.test.tsx',
+    title: 'has no accessibility problems open with results',
+  },
   'components/NavDrawer.tsx': {
     test: 'tests/component/client/components/TopBar.browser.test.tsx',
     title: 'has no accessibility problems with the menu open',

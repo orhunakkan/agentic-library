@@ -1,13 +1,12 @@
-import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import { Link, useRouterState } from '@tanstack/react-router'
 import { Globe } from 'lucide-react'
 import { localeName } from '~/shared/i18n/locales'
 import { SITE_NAME } from '~/shared/lib/site'
 import { Logo } from './Logo'
+import { SITE_CREDIT } from './site-credit'
 
-/** The line every footer gives about uploads and covers, the home page's included. */
-export const SITE_CREDIT = msg`Books you upload stay private to your account. A book without its own cover gets a generated one.`
+export { SITE_CREDIT }
 
 const footerLink = 'font-medium whitespace-nowrap text-accent hover:text-accent-strong hover:underline'
 

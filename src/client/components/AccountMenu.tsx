@@ -19,10 +19,18 @@ import {
   UserRound,
   Webhook,
 } from 'lucide-react'
-import { type RefObject, useEffect, useRef, useState } from 'react'
-import { signOutSubmit } from '~/client/features/account/sign-out'
+import { type FormEvent, type RefObject, useEffect, useRef, useState } from 'react'
 import { cn } from '~/client/lib/cn'
 import type { Viewer } from '~/server/auth'
+
+/** Loads the sign-out cleanup handler on demand so AppShell doesn't pull reader/offline stores onto every page. */
+function submitSignOut(event: FormEvent<HTMLFormElement>): void {
+  event.preventDefault()
+  const form = event.currentTarget
+  void import('~/client/features/account/sign-out')
+    .then(({ signOutSubmit }) => signOutSubmit({ preventDefault: () => {}, currentTarget: form }))
+    .catch(() => form.submit())
+}
 
 export function SignInLink({ className, onClick }: { className?: string; onClick?: () => void }) {
   const location = useRouterState({ select: (s) => s.location })
@@ -137,7 +145,7 @@ export function AccountMenu({
             {t(label)}
           </Link>
         ))}
-        <form method="post" action="/logout" className="mt-1 border-t border-line pt-1" onSubmit={signOutSubmit}>
+        <form method="post" action="/logout" className="mt-1 border-t border-line pt-1" onSubmit={submitSignOut}>
           <button type="submit" className={MENU_ITEM_CLASS} data-testid="account-sign-out">
             <LogOut className="size-4" aria-hidden />
             <Trans>Sign out</Trans>

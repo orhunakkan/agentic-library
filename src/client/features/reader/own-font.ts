@@ -7,23 +7,25 @@ import {
 import { browserStorage, readItem, removeItem, writeItem } from '~/client/lib/storage-keys'
 import { isObject } from '~/shared/lib/json-shape'
 import { fontName, readFontFile } from './font-file'
+import {
+  faceDescriptors,
+  HIDE_ATTRIBUTE,
+  HIDE_MS,
+  OWN_FONT_CACHE,
+  OWN_FONT_FAMILY,
+  OWN_FONT_KEY,
+  OWN_FONT_PATHS,
+} from './own-font-constants'
+
+export { faceDescriptors, HIDE_ATTRIBUTE, HIDE_MS, OWN_FONT_CACHE, OWN_FONT_FAMILY, OWN_FONT_KEY, OWN_FONT_PATHS }
 
 /**
  * The reader's own font: one file, with an italic one if they have it, kept in this browser's Cache Storage and never
  * sent to Folio. It stays when the reader signs out, as the type size does, until they remove it. The boot script loads
- * it too, before the first paint, from the names below.
+ * it too, before the first paint, from the names in `./own-font-constants`.
  */
-export const OWN_FONT_CACHE = 'folio-font-v1'
-/** Where each file is kept in the cache, at addresses the server never answers. */
-export const OWN_FONT_PATHS = { regular: '/reader-font/regular', italic: '/reader-font/italic' } as const
-export const OWN_FONT_KEY = 'reader-own-font'
-export const OWN_FONT_FAMILY = 'Folio Own'
 /** Room for a full Japanese font; a larger one would slow every page load. */
 export const OWN_FONT_MAX_BYTES = 20 * 1024 * 1024
-/** Set to `loading` on the page while its text is hidden, so that it first shows in its own font. */
-export const HIDE_ATTRIBUTE = 'data-own-font'
-/** The longest the text stays hidden for a font that is slow to load. */
-export const HIDE_MS = 400
 
 export type OwnFontSlot = keyof typeof OWN_FONT_PATHS
 export type OwnFontProblem = 'too-large' | 'collection' | 'not-a-font' | 'no-room' | 'failed'
@@ -75,12 +77,6 @@ export function parseOwnFont(raw: string | null): OwnFont | null {
 }
 
 export const readOwnFont = (storage: Storage | null) => parseOwnFont(readItem(storage, OWN_FONT_KEY))
-
-/** How a file is declared to the browser: without a range, a variable font would draw every weight alike. */
-export const faceDescriptors = (variable: boolean, style: 'normal' | 'italic') => ({
-  weight: variable ? '1 1000' : '400',
-  style,
-})
 
 const STYLES = { regular: 'normal', italic: 'italic' } as const
 

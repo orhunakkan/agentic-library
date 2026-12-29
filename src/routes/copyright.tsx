@@ -7,11 +7,11 @@ import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { createFileRoute, Link, useLoaderData } from '@tanstack/react-router'
 import { Contact } from '~/client/components/Contact'
-import { LegalPage, legalHead, legalLink, Part } from '~/client/components/LegalPage'
+import { LegalPage, legalLink, Part } from '~/client/components/LegalPage'
 import { SourceLink } from '~/client/features/legal/SourceLink'
 import { getSiteContact } from '~/server/functions'
 import { pageI18n } from '~/shared/i18n/catalogs'
-import { COPYRIGHT_UPDATED } from '~/shared/lib/site'
+import { COPYRIGHT_UPDATED, legalHead } from '~/shared/lib/site'
 
 /**
  * Translations of this page aren't published as they come: the site's owner reviews a translated copyright page before it goes
