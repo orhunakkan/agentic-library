@@ -117,6 +117,10 @@ export interface E2eFixtures {
   invitesCreatedBy: (userIds: readonly number[]) => Promise<{ id: string }[]>
   /** Reads persisted passkeys for `userId`. */
   passkeysOf: (userId: number) => Promise<{ id: string; name: string }[]>
+  /** Looks up an OIDC identity by provider subject (`sub`), or null if no user is linked to it. */
+  oidcIdentityOf: (subject: string) => Promise<{ userId: number; subject: string; email: string | null } | null>
+  /** Backdates all email tokens for `userId` to 1 hour in the past so expiry handling can be verified. */
+  expireEmailTokens: (userId: number) => Promise<void>
 }
 
 let testIpSeq = 0
@@ -440,6 +444,21 @@ export const test = base.extend<E2eFixtures>({
     await use(async (userId) => {
       return db<{ id: string; name: string }[]>`
         select id, name from passkeys where user_id = ${userId} order by created_at desc, id`
+    })
+  },
+
+  oidcIdentityOf: async ({ db }, use) => {
+    await use(async (subject) => {
+      const rows = await db<{ user_id: string; subject: string; email: string | null }[]>`
+        select user_id, subject, email from user_identities where subject = ${subject}`
+      const row = rows[0]
+      return row ? { userId: Number(row.user_id), subject: row.subject, email: row.email } : null
+    })
+  },
+
+  expireEmailTokens: async ({ db }, use) => {
+    await use(async (userId) => {
+      await db`update email_tokens set expires_at = now() - interval '1 hour' where user_id = ${userId}`
     })
   },
 
