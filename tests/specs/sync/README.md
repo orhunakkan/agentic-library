@@ -8,7 +8,7 @@
 | --- | --- |
 | `local[d]` | Browser local storage reading/listening places ([local.ts](../../../src/client/features/sync/local.ts)) |
 | `outbox[d]` | Per-key latest-write held entry in `createOutbox` ([outbox.ts](../../../src/client/features/sync/outbox.ts)) |
-| `LocalEdit(d, p)` | `outbox.add(item)` replacing any older held write for the same key ([outbox.ts](../../../src/client/features/sync/outbox.ts)) |
+| `LocalEdit(d, p, t)` | `outbox.add(item)` with per-device monotonic timestamps (allowing equal-timestamp ties across devices) replacing any older held write for the same key ([outbox.ts](../../../src/client/features/sync/outbox.ts)) |
 | `SendFromOutbox(d)` / `DropInFlight(m)` | `drain()` batch flushing and failed-send retention for retry ([outbox.ts](../../../src/client/features/sync/outbox.ts)) |
 | `DeliverToServer(m, keepInFlight)` | `saveBatch` upsert guarded by `where reading_places.at < excluded.at` / `listening_places.at < excluded.at` ([store.ts](../../../src/server/sync/store.ts)), followed by `dropUnchanged` ([outbox.ts](../../../src/client/features/sync/outbox.ts)) |
 | `Poll(d)` | `merge(local, remote, username)` adopting remote when `~isNewer(local.at, remote.at)` and pushing local when `isNewer(local.at, remote.at)` ([merge.ts](../../../src/client/features/sync/merge.ts)) |

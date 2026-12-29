@@ -11,7 +11,7 @@
 | `ClaimSucceed(p)` / `ClaimBusyOrError(p)` | `pg_try_advisory_lock(hashtext('folio.task.' || name))` and `store.started(name)` incrementing `task_runs.runs` ([store.ts](../../../src/server/tasks/store.ts)) |
 | `FinishSuccess(p)` / `FinishFailure(p)` | `store.finished(name, null)` / `store.finished(name, error)` ([scheduler.ts](../../../src/server/tasks/scheduler.ts), [store.ts](../../../src/server/tasks/store.ts)) |
 | `UnlockOk(p)` | `pg_advisory_unlock(...)` followed by `connection.release()` ([store.ts](../../../src/server/tasks/store.ts)) |
-| `UnlockErrorTerminate(p)` | `catch` path calling `pg_terminate_backend(pg_backend_pid())` before `connection.release()` so a still-locked connection never returns to the pool ([store.ts](../../../src/server/tasks/store.ts)) |
+| `UnlockRpcFail(p)` / `TerminateBackend(p)` | `pg_advisory_unlock` error entering `catch`, then `pg_terminate_backend(pg_backend_pid())` tearing down the backend session before `finally { connection.release() }` returns the pool slot ([store.ts](../../../src/server/tasks/store.ts)) |
 | `Crash(p)` | Process death mid-claim/run/unlock dropping the TCP socket so Postgres releases the session advisory lock |
 
 ## Checked Invariants

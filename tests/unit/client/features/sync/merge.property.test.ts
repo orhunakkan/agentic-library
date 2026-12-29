@@ -396,6 +396,67 @@ describe('client sync merge properties', () => {
       ),
     )
   })
+
+  it('resolves equal-timestamp ties deterministically in favour of the server without pushing local back', async () => {
+    const tieTimestampArb = fc.integer({ min: 1_000, max: 1_000_000 })
+    await assertProperty(
+      fc.property(
+        fc.constantFrom(...BOOKS),
+        fc.integer({ min: 1, max: 20 }),
+        fc.integer({ min: 1, max: 30 }),
+        fc.integer({ min: 1, max: 20 }),
+        fc.integer({ min: 1, max: 30 }),
+        syncedSettingsArb,
+        syncedSettingsArb,
+        tieTimestampArb,
+        (book, localCh, localPage, remoteCh, remotePage, localValues, remoteValues, sharedAt) => {
+          const localPlace = readingPlaceOf(book, localCh, localPage, sharedAt, 'Firefox on Linux')
+          const remotePlace = readingPlaceOf(book, remoteCh, remotePage, sharedAt, 'Safari on iPhone')
+
+          const localState: LocalState = {
+            account: ACCOUNT,
+            reading: [
+              {
+                bookSlug: localPlace.book,
+                bookTitle: localPlace.bookTitle,
+                chapterTitle: localPlace.chapterTitle,
+                href: localPlace.href,
+                at: sharedAt,
+                position: localPlace.position,
+                label: localPlace.label,
+                device: localPlace.device,
+              },
+            ],
+            listening: [{ kind: 'episode', book, episode: 'ep_1', ms: 1000, at: sharedAt }],
+            settings: { values: localValues, at: sharedAt },
+          }
+          const remoteState: Ready = {
+            state: 'ready',
+            reading: [remotePlace],
+            listening: [
+              { book, kind: 'episode', episode: 'ep_1', positionMs: 2500, at: sharedAt, device: 'Safari on iPhone' },
+            ],
+            settings: { values: remoteValues, at: sharedAt, device: 'Safari on iPhone' },
+          }
+
+          const merged = merge(localState, remoteState, ACCOUNT)
+          expect(merged.push).toEqual({})
+
+          const after = normalizeLocal(applyLocalChanges(localState, merged.write))
+          expect(after.reading[book]?.href).toBe(remotePlace.href)
+          expect(after.reading[book]?.device).toBe(remotePlace.device)
+          expect(after.listening[itemKey({ kind: 'episode', book, episode: 'ep_1' })]).toEqual({
+            kind: 'episode',
+            book,
+            episode: 'ep_1',
+            ms: 2500,
+            at: sharedAt,
+          })
+          expect(after.settings).toEqual({ values: remoteValues, at: sharedAt })
+        },
+      ),
+    )
+  })
 })
 
 describe('client sync outbox properties', () => {

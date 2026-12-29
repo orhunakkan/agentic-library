@@ -12,7 +12,7 @@ CONSTANTS
     MaxRuns     \* Upper bound on total started runs for finite model checking (e.g. 3)
 
 VARIABLES
-    procState,      \* [Procs -> {"idle", "claiming", "running", "unlocking", "crashed"}]
+    procState,      \* [Procs -> {"idle", "claiming", "running", "unlocking", "terminating", "crashed"}]
     procConn,       \* [Procs -> Conns \cup {NoConn}]: reserved lock-pool connection
     connOwner,      \* [Conns -> Procs \cup {Pooled}]: who currently holds each connection
     lockConn,       \* Conns \cup {NoConn}: Postgres backend session holding the advisory lock
@@ -27,7 +27,7 @@ vars == <<procState, procConn, connOwner, lockConn, runs, succeeded, failed, sta
 NoConn == "none"
 Pooled == "pooled"
 
-States == {"idle", "claiming", "running", "unlocking", "crashed"}
+States == {"idle", "claiming", "running", "unlocking", "terminating", "crashed"}
 
 TypeOK ==
     /\ procState \in [Procs -> States]
@@ -112,10 +112,18 @@ UnlockOk(p) ==
           /\ procState' = [procState EXCEPT ![p] = "idle"]
           /\ UNCHANGED <<runs, succeeded, failed, startedRun, crashedMidRun>>
 
-\* Unlock RPC error: catch block executes pg_terminate_backend(pg_backend_pid()) so the backend session
-\* (and its advisory lock) is torn down rather than returning a still-locked connection to the pool.
-UnlockErrorTerminate(p) ==
+\* Unlock RPC error: pg_advisory_unlock throws while the backend may still hold the lock;
+\* the catch block enters "terminating" before running pg_terminate_backend(pg_backend_pid()).
+UnlockRpcFail(p) ==
     /\ procState[p] = "unlocking"
+    /\ procConn[p] # NoConn
+    /\ procState' = [procState EXCEPT ![p] = "terminating"]
+    /\ UNCHANGED <<procConn, connOwner, lockConn, runs, succeeded, failed, startedRun, crashedMidRun>>
+
+\* Catch block executes pg_terminate_backend(pg_backend_pid()) to destroy the backend session
+\* (dropping the advisory lock) before finally { connection.release() } returns the slot to the pool.
+TerminateBackend(p) ==
+    /\ procState[p] = "terminating"
     /\ procConn[p] # NoConn
     /\ LET c == procConn[p]
        IN /\ lockConn' = IF lockConn = c THEN NoConn ELSE lockConn
@@ -124,10 +132,10 @@ UnlockErrorTerminate(p) ==
           /\ procState' = [procState EXCEPT ![p] = "idle"]
           /\ UNCHANGED <<runs, succeeded, failed, startedRun, crashedMidRun>>
 
-\* Process crashes mid-claim, mid-run, or mid-unlock: its TCP connection closes and Postgres drops the session
-\* advisory lock held by that connection.
+\* Process crashes mid-claim, mid-run, mid-unlock, or mid-terminate: its TCP connection closes and Postgres drops
+\* the session advisory lock held by that connection.
 Crash(p) ==
-    /\ procState[p] \in {"claiming", "running", "unlocking"}
+    /\ procState[p] \in {"claiming", "running", "unlocking", "terminating"}
     /\ LET c == procConn[p]
        IN /\ lockConn' = IF c # NoConn /\ lockConn = c THEN NoConn ELSE lockConn
           /\ connOwner' = IF c # NoConn THEN [connOwner EXCEPT ![c] = Pooled] ELSE connOwner
@@ -156,7 +164,8 @@ Next ==
     \/ \E p \in Procs : FinishSuccess(p)
     \/ \E p \in Procs : FinishFailure(p)
     \/ \E p \in Procs : UnlockOk(p)
-    \/ \E p \in Procs : UnlockErrorTerminate(p)
+    \/ \E p \in Procs : UnlockRpcFail(p)
+    \/ \E p \in Procs : TerminateBackend(p)
     \/ \E p \in Procs : Crash(p)
     \/ \E p \in Procs : Restart(p)
     \/ BudgetReachedIdle
@@ -181,7 +190,7 @@ LockMatchesRunner ==
         connOwner[c] = Pooled => lockConn # c
 
 \* A crashed process never owns a connection or holds the advisory lock, and any active
-\* advisory lock belongs to a live running or unlocking process.
+\* advisory lock belongs to a live running, unlocking, or terminating process.
 NoOrphanedLockAfterCrash ==
     /\ \A p \in Procs :
         procState[p] = "crashed" =>
@@ -189,7 +198,7 @@ NoOrphanedLockAfterCrash ==
             /\ \A c \in Conns : connOwner[c] # p
     /\ lockConn # NoConn =>
         /\ connOwner[lockConn] \in Procs
-        /\ procState[connOwner[lockConn]] \in {"running", "unlocking"}
+        /\ procState[connOwner[lockConn]] \in {"running", "unlocking", "terminating"}
 
 \* Accounting bound: runs >= succeeded + failed, and in-flight/crashed-mid-run executions
 \* account for every run not yet recorded as succeeded or failed.

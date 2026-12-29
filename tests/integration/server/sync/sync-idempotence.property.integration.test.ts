@@ -277,4 +277,84 @@ describe('saveBatch Postgres idempotence and convergence properties', () => {
       { numRuns: 25 },
     )
   })
+
+  it('keeps the first-arriving write and ignores subsequent equal-timestamp ties across reading, listening and settings', async ({
+    sql,
+  }) => {
+    const user = await newReader(db())
+    const ref = CATALOGUE_BOOKS[0] as BookRef
+
+    const tieScenarioArb = fc.record({
+      sharedAt: fc.integer({ min: 1_000, max: 1_000_000 }).map((offset) => BASE_TS + offset),
+      firstChapter: fc.integer({ min: 1, max: 12 }),
+      firstPage: fc.integer({ min: 1, max: 25 }),
+      secondChapter: fc.integer({ min: 1, max: 12 }),
+      secondPage: fc.integer({ min: 1, max: 25 }),
+      firstMs: fc.integer({ min: 0, max: 3_600_000 }),
+      secondMs: fc.integer({ min: 0, max: 3_600_000 }),
+      firstTheme: fc.constantFrom(...PLAIN_THEMES),
+      secondTheme: fc.constantFrom(...PLAIN_THEMES),
+      firstDevice: fc.constantFrom(...DEVICES),
+      secondDevice: fc.constantFrom(...DEVICES),
+    })
+
+    await fc.assert(
+      fc.asyncProperty(tieScenarioArb, async (scenario) => {
+        await sql`delete from reading_places where user_id = ${user.id}`
+        await sql`delete from listening_places where user_id = ${user.id}`
+        await sql`delete from reader_settings where user_id = ${user.id}`
+
+        const firstBatch: SyncItems = {
+          reading: [
+            { ref, chapter: `chapter-${scenario.firstChapter}`, page: scenario.firstPage, at: scenario.sharedAt },
+          ],
+          listening: [{ ref, kind: 'episode', episode: 'ep_1', positionMs: scenario.firstMs, at: scenario.sharedAt }],
+          settings: {
+            values: { theme: scenario.firstTheme, font: 'serif', leading: 'normal', measure: 'medium' },
+            at: scenario.sharedAt,
+          },
+        }
+        const competingTieBatch: SyncItems = {
+          reading: [
+            { ref, chapter: `chapter-${scenario.secondChapter}`, page: scenario.secondPage, at: scenario.sharedAt },
+          ],
+          listening: [{ ref, kind: 'episode', episode: 'ep_1', positionMs: scenario.secondMs, at: scenario.sharedAt }],
+          settings: {
+            values: { theme: scenario.secondTheme, font: 'sans', leading: 'wide', measure: 'narrow' },
+            at: scenario.sharedAt,
+          },
+        }
+
+        await saveBatch(db(), user.id, scenario.firstDevice, firstBatch)
+        await saveBatch(db(), user.id, scenario.secondDevice, competingTieBatch)
+        await saveBatch(db(), user.id, scenario.firstDevice, firstBatch)
+
+        expect(await listReading(db(), user.id, 10)).toEqual([
+          {
+            ref,
+            chapter: `chapter-${scenario.firstChapter}`,
+            page: scenario.firstPage,
+            at: new Date(scenario.sharedAt),
+            device: scenario.firstDevice,
+          },
+        ])
+        expect(await listListening(db(), user.id, 10)).toEqual([
+          {
+            ref,
+            kind: 'episode',
+            episode: 'ep_1',
+            positionMs: scenario.firstMs,
+            at: new Date(scenario.sharedAt),
+            device: scenario.firstDevice,
+          },
+        ])
+        expect(await getSettings(db(), user.id)).toEqual({
+          settings: { theme: scenario.firstTheme, font: 'serif', leading: 'normal', measure: 'medium' },
+          at: new Date(scenario.sharedAt),
+          device: scenario.firstDevice,
+        })
+      }),
+      { numRuns: 20 },
+    )
+  })
 })
