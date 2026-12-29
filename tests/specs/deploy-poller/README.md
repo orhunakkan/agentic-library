@@ -21,14 +21,16 @@
 
 ## Checked Invariants and Temporal Properties
 
-- **`TypeOK`**: Every state variable stays in its modeled domain.
-- **`OnlyGreenMainDeploys`**: Every commit deployed to `dev` or `production` is on `main` and has `ci = "passed"`.
-- **`NoDeployOfCommitNotGreenAtDecideTime`**: Every deployed commit had `ci[sha] = "passed"` at the `Decide` step that authorized the deploy.
-- **`ProdRequiresDevRecord`**: Every commit deployed to `production` already has a valid `dev` entry in `deployed.jsonl` (ignoring torn lines).
-- **`SingleActiveDeploy`**: At most one deploy runs at a time, and only while `flock` is held.
-- **`NoStaleSupersedeDeploy`**: An older waiting request superseded at `ReadRequests` snapshot time is never deployed.
-- **`EventuallyProcessed`** (liveness): Under weak fairness on CI completion and poller steps, every queued request—including one queued mid-pass between `ReadRequests` and `RunDeploy`—is eventually processed out of `"waiting"`.
-- **Deadlock freedom**: Enabled by default in TLC (`CHECK_DEADLOCK TRUE`).
+| Invariant / Property | Verified by |
+| --- | --- |
+| `TypeOK` | TLC model check (`pnpm spec:check`) |
+| `OnlyGreenMainDeploys` | [decide.property.test.ts](../../unit/scripts/deploy/decide.property.test.ts), [decide.test.ts](../../unit/scripts/deploy/decide.test.ts), [mutants.json](mutants.json) (`ignore-ci-failed`) |
+| `NoDeployOfCommitNotGreenAtDecideTime` | [decide.property.test.ts](../../unit/scripts/deploy/decide.property.test.ts), [decide.test.ts](../../unit/scripts/deploy/decide.test.ts) |
+| `ProdRequiresDevRecord` | [decide.property.test.ts](../../unit/scripts/deploy/decide.property.test.ts), [decide.test.ts](../../unit/scripts/deploy/decide.test.ts), [mutants.json](mutants.json) (`prod-skips-dev-record`) |
+| `SingleActiveDeploy` | [poll-lock.test.ts](../../unit/scripts/deploy/poll-lock.test.ts) |
+| `NoStaleSupersedeDeploy` | [decide.property.test.ts](../../unit/scripts/deploy/decide.property.test.ts), [decide.test.ts](../../unit/scripts/deploy/decide.test.ts), [mutants.json](mutants.json) (`deploy-superseded-request`) |
+| `EventuallyProcessed` (liveness) | [decide.property.test.ts](../../unit/scripts/deploy/decide.property.test.ts), TLC liveness check (`pnpm spec:check`) |
+| Deadlock freedom | TLC default `CHECK_DEADLOCK TRUE` |
 
 ## Running
 

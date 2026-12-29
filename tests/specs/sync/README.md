@@ -17,12 +17,14 @@
 
 ## Checked Invariants and Temporal Properties
 
-- **`TypeOK`**: Every variable remains within its modeled domain.
-- **`MonotonicServerTimestamp`**: `server.at` never decreases across any transition.
-- **`NoOlderOverwrite`**: Once a write with timestamp `t` is accepted by the server, no older write (`< t`) can ever replace it.
-- **`ConvergenceWhenQuiescent`**: Once all outboxes and in-flight messages drain and every device has polled the server, every device agrees with the server on the winning highest-timestamp place.
-- **`EventuallyConverges`** (liveness): Under weak fairness on `SendFromOutbox`, `DeliverToServer(m, FALSE)`, and `Poll` (with bounded `MaxDrops = 1`), `<>[](\A d \in Devices : local[d] = server /\ outbox[d] = None /\ inFlight = {})`.
-- **Deadlock freedom**: Enabled by default in TLC (`CHECK_DEADLOCK TRUE`), genuinely non-vacuous because `Poll(d)` is guarded and `QuiescentStutter` is enabled only in true quiescent convergence.
+| Invariant / Property | Verified by |
+| --- | --- |
+| `TypeOK` | TLC model check (`pnpm spec:check`) |
+| `MonotonicServerTimestamp` | [sync-idempotence.property.integration.test.ts](../../integration/server/sync/sync-idempotence.property.integration.test.ts), [mutants.json](mutants.json) (`drop-monotonic-server-guard`) |
+| `NoOlderOverwrite` | [sync-idempotence.property.integration.test.ts](../../integration/server/sync/sync-idempotence.property.integration.test.ts), [merge.property.test.ts](../../unit/client/features/sync/merge.property.test.ts), [mutants.json](mutants.json) (`allow-equal-timestamp-overwrite`) |
+| `ConvergenceWhenQuiescent` | [convergence.property.integration.test.ts](../../integration/server/sync/convergence.property.integration.test.ts), [sync-idempotence.property.integration.test.ts](../../integration/server/sync/sync-idempotence.property.integration.test.ts), [merge.property.test.ts](../../unit/client/features/sync/merge.property.test.ts) |
+| `EventuallyConverges` (liveness) | [convergence.property.integration.test.ts](../../integration/server/sync/convergence.property.integration.test.ts), [mutants.json](mutants.json) (`drop-deliver-fairness`) |
+| Deadlock freedom | TLC default `CHECK_DEADLOCK TRUE` (non-vacuous via guarded `Poll(d)` and `QuiescentStutter`) |
 
 ## Running
 

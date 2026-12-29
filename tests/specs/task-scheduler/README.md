@@ -31,13 +31,15 @@ Per-task concurrency audit of `TASKS` ([tasks.ts:96-123](../../../src/server/tas
 
 ## Checked Invariants and Temporal Properties
 
-- **`TypeOK`**: Every state variable stays in its modeled domain and each process only reserves connections from its own `getLockDb()` pool.
-- **`MutualExclusionWhileLockHeld`**: At most one process with `lockHeld[p] = TRUE` is in `"starting"` or `"running"` at any state.
-- **`LockMatchesRunner`**: Every process with `lockHeld[p] = TRUE` owns the connection in `lockConn`, and no `pooled` idle connection holds a lock.
-- **`NoOrphanedLockAfterCrash`**: A `crashed` process never holds a connection or advisory lock; any held lock belongs to a live `starting`, `running`, `unlocking`, or `terminating` process.
-- **`AccountingBound`**: `runs >= succeeded + failed + finishFailed` and `runs - (succeeded + failed + finishFailed) = Cardinality({p \in Procs : startedRun[p]}) + crashedMidRun`.
-- **`EventuallyProgresses`** (liveness): As long as at least one process stays alive (`~(\A p \in Procs : procState[p] = "crashed")`), under fairness on live process steps `runs` eventually reaches `MaxRuns` and all processes settle into `"idle"` or `"crashed"`.
-- **Deadlock freedom**: Enabled by default in TLC (`CHECK_DEADLOCK TRUE`).
+| Invariant / Property | Verified by |
+| --- | --- |
+| `TypeOK` | TLC model check (`pnpm spec:check`) |
+| `MutualExclusionWhileLockHeld` | [scheduler.property.integration.test.ts](../../integration/server/tasks/scheduler.property.integration.test.ts), [store.integration.test.ts](../../integration/server/tasks/store.integration.test.ts), [mutants.json](mutants.json) (`claim-ignores-held-lock`) |
+| `LockMatchesRunner` | [scheduler.property.integration.test.ts](../../integration/server/tasks/scheduler.property.integration.test.ts), [mutants.json](mutants.json) (`crash-keeps-lock-conn`) |
+| `NoOrphanedLockAfterCrash` | [scheduler.property.integration.test.ts](../../integration/server/tasks/scheduler.property.integration.test.ts), [store.integration.test.ts](../../integration/server/tasks/store.integration.test.ts) |
+| `AccountingBound` | [scheduler.property.integration.test.ts](../../integration/server/tasks/scheduler.property.integration.test.ts), [store.integration.test.ts](../../integration/server/tasks/store.integration.test.ts), [mutants.json](mutants.json) (`record-started-fail-increments-runs`) |
+| `EventuallyProgresses` (liveness) | [scheduler.property.integration.test.ts](../../integration/server/tasks/scheduler.property.integration.test.ts), [scheduler.test.ts](../../unit/server/tasks/scheduler.test.ts) |
+| Deadlock freedom | TLC default `CHECK_DEADLOCK TRUE` |
 
 ## Running
 
