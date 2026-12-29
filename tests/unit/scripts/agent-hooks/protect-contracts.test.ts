@@ -1,14 +1,61 @@
-import { join, resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   CONTRACT_REASON,
   evaluatePreToolUse,
   handlePreToolUseInput,
+  readStagedFiles,
 } from '../../../../scripts/agent-hooks/protect-contracts.ts'
 import { loadProtectedPaths } from '../../../../scripts/agent-hooks/protected-paths.ts'
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../..')
 const PATTERNS = loadProtectedPaths(REPO_ROOT)
+
+const scratchRepos: string[] = []
+afterAll(() => {
+  for (const dir of scratchRepos) rmSync(dir, { recursive: true, force: true })
+})
+
+/** Clear git hook env vars so tests invoking git in a temp repo stay isolated from pre-commit. */
+beforeEach(() => {
+  for (const key of Object.keys(process.env)) if (key.startsWith('GIT_')) vi.stubEnv(key, undefined)
+})
+
+function makeScratchRepo() {
+  const root = mkdtempSync(join(tmpdir(), 'folio-protect-contracts-'))
+  scratchRepos.push(root)
+  const git = (...args: string[]) =>
+    execFileSync(
+      'git',
+      [
+        '-c',
+        'user.name=Test',
+        '-c',
+        'user.email=test@example.com',
+        '-c',
+        'commit.gpgsign=false',
+        '-c',
+        'core.hooksPath=/dev/null',
+        ...args,
+      ],
+      { cwd: root, encoding: 'utf8' },
+    ).trim()
+  const write = (relPath: string, text: string) => {
+    mkdirSync(dirname(join(root, relPath)), { recursive: true })
+    writeFileSync(join(root, relPath), text)
+  }
+  git('init', '-q', '-b', 'main')
+  write(
+    '.github/CODEOWNERS',
+    '/tests/e2e/ @orhunakkan\n/tests/playwright.config.ts @orhunakkan\n/tests/specs/ @orhunakkan\n',
+  )
+  git('add', '-A')
+  git('commit', '-q', '-m', 'init')
+  return { root, git, write }
+}
 
 describe('evaluatePreToolUse', () => {
   const fileTools = [
@@ -182,6 +229,67 @@ describe('evaluatePreToolUse', () => {
         PATTERNS,
       ),
     ).toEqual({ decision: 'allow' })
+  })
+
+  it('forces ask when git commit-like commands run with staged protected files and lists them', () => {
+    const commitCommands = [
+      'git commit -m "chore: update"',
+      'git -c commit.gpgsign=false commit -m "chore: update"',
+      'git -C . commit --amend --no-edit',
+      'git commit-tree HEAD^{tree} -m "raw commit"',
+      'git merge feature-branch',
+      'git rebase main',
+      'git cherry-pick abc1234',
+      'echo ok && git commit -m "chained"',
+    ]
+    const staged = ['src/server/auth.ts', 'tests/e2e/auth.e2e.test.ts', 'tests/specs/sync/Sync.tla']
+
+    for (const command of commitCommands) {
+      const result = evaluatePreToolUse(
+        {
+          toolCall: { name: 'run_command', args: { CommandLine: command } },
+          cwd: REPO_ROOT,
+        },
+        REPO_ROOT,
+        PATTERNS,
+        () => staged,
+      )
+      expect(result.decision, command).toBe('force_ask')
+      expect(result.reason, command).toContain('tests/e2e/auth.e2e.test.ts')
+      expect(result.reason, command).toContain('tests/specs/sync/Sync.tla')
+      expect(result.reason, command).not.toContain('src/server/auth.ts')
+    }
+  })
+
+  it('allows git commit-like commands when only unprotected files are staged', () => {
+    const result = evaluatePreToolUse(
+      {
+        toolCall: { name: 'run_command', args: { CommandLine: 'git commit -m "feat: normal change"' } },
+        cwd: REPO_ROOT,
+      },
+      REPO_ROOT,
+      PATTERNS,
+      () => ['src/server/auth.ts', 'tests/unit/server/auth.test.ts'],
+    )
+    expect(result).toEqual({ decision: 'allow' })
+  })
+
+  it('inspects real staged files in cwd when handlePreToolUseInput sees git commit', () => {
+    const repo = makeScratchRepo()
+    repo.write('tests/e2e/login.e2e.test.ts', 'export {}\n')
+    repo.git('add', 'tests/e2e/login.e2e.test.ts')
+
+    expect(readStagedFiles(repo.root)).toEqual(['tests/e2e/login.e2e.test.ts'])
+
+    const payload = JSON.stringify({
+      toolCall: { name: 'run_command', args: { CommandLine: 'git commit -m "test: edit e2e"' } },
+      cwd: repo.root,
+    })
+    const errors: string[] = []
+    const result = handlePreToolUseInput(payload, (message) => errors.push(message))
+    expect(result.decision).toBe('force_ask')
+    expect(result.reason).toContain('tests/e2e/login.e2e.test.ts')
+    expect(errors).toEqual([])
   })
 })
 

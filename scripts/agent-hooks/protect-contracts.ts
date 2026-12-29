@@ -1,13 +1,14 @@
 /**
  * Antigravity `PreToolUse` hook that guards behavioural contract files (`tests/e2e/`,
  * `tests/playwright.config.ts`, `tests/specs/` — sourced from `.github/CODEOWNERS`) from
- * unapproved mid-session edits.
+ * unapproved mid-session edits and commits.
  *
- * File-writing tool calls and mutating `run_command` invocations targeting a protected path
- * emit `force_ask` so the user must explicitly approve the change. Indirect shell writes
- * (for example constructing paths dynamically or running a helper script that writes a
- * protected file) are caught by the commit-time and CI gate tracked in #231.
+ * File-writing tool calls, mutating `run_command` invocations targeting a protected path,
+ * and commit-creating git commands (`commit`, `commit-tree`, `merge`, `rebase`,
+ * `cherry-pick`) with staged protected paths emit `force_ask` so the user must explicitly
+ * approve the change.
  */
+import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { findRepoRoot, isProtectedPath, loadProtectedPaths } from './protected-paths.ts'
@@ -40,6 +41,9 @@ const MUTATING_SHELL_PATTERNS: readonly RegExp[] = [
   /\bpython3?\b[^|;&\n]*\s-c\b/,
 ]
 
+const COMMIT_COMMAND_PATTERN =
+  /(?:^|[\s;&|(`])git(?:\s+(?:-[A-Za-z](?:\s+\S+)?|--[a-z-]+(?:=\S+)?))*\s+(?:commit-tree|commit|merge|rebase|cherry-pick)(?:\s|$|[;&|)])/
+
 const FALLBACK_REPO_ROOT = resolve(import.meta.dirname, '../..')
 
 export interface PreToolUseInput {
@@ -55,6 +59,8 @@ export interface PreToolUseOutput {
   reason?: string
 }
 
+export type StagedFilesReader = (cwd: string) => string[]
+
 function isRecord(candidate: unknown): candidate is Record<string, unknown> {
   return typeof candidate === 'object' && candidate !== null && !Array.isArray(candidate)
 }
@@ -69,6 +75,21 @@ function stringArg(args: Record<string, unknown>, keys: readonly string[]): stri
 
 function isMutatingShellCommand(commandLine: string): boolean {
   return MUTATING_SHELL_PATTERNS.some((pattern) => pattern.test(commandLine))
+}
+
+function isCommitShellCommand(commandLine: string): boolean {
+  return COMMIT_COMMAND_PATTERN.test(commandLine)
+}
+
+/** Lists repository-relative staged file paths in `cwd`, returning an empty list if git fails. */
+export function readStagedFiles(cwd: string): string[] {
+  const result = spawnSync('git', ['diff', '--cached', '--name-only', '-z'], {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  if (result.status !== 0 || !result.stdout) return []
+  return result.stdout.split('\0').filter((filePath) => filePath.length > 0)
 }
 
 function extractCommandTokens(commandLine: string): string[] {
@@ -102,6 +123,7 @@ export function evaluatePreToolUse(
   input: PreToolUseInput,
   repoRoot: string,
   patterns: readonly string[],
+  getStagedFiles: StagedFilesReader = readStagedFiles,
 ): PreToolUseOutput {
   const toolName = input.toolCall?.name
   const args = input.toolCall?.args
@@ -128,6 +150,17 @@ export function evaluatePreToolUse(
         return {
           decision: 'force_ask',
           reason: `Command targets protected contract path "${matchedPath}". ${CONTRACT_REASON}`,
+        }
+      }
+    }
+    if (commandLine && isCommitShellCommand(commandLine)) {
+      const stagedProtected = getStagedFiles(effectiveCwd).filter((filePath) =>
+        isProtectedPath(filePath, repoRoot, patterns),
+      )
+      if (stagedProtected.length > 0) {
+        return {
+          decision: 'force_ask',
+          reason: `Staged commit includes protected contract path(s): ${stagedProtected.join(', ')}. ${CONTRACT_REASON}`,
         }
       }
     }

@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+
+# Requires a `Contract-change: <reason>` trailer whenever a commit stages a protected contract path
+# listed in `.github/CODEOWNERS` (`/tests/e2e/`, `/tests/playwright.config.ts`, `/tests/specs/`).
+repo=$(git rev-parse --show-toplevel)
+if [ -f "$repo/scripts/ci/contract-changes.ts" ]; then
+  script="$repo/scripts/ci/contract-changes.ts"
+else
+  hook_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+  script="$hook_dir/../scripts/ci/contract-changes.ts"
+fi
+
+exec node "$script" --commit-msg "$1"
