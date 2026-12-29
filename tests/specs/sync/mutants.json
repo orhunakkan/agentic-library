@@ -1,0 +1,23 @@
+[
+  {
+    "name": "drop-monotonic-server-guard",
+    "file": "Sync.tla",
+    "find": "wins  == server.at < m.at",
+    "replace": "wins  == server.at # m.at",
+    "expectViolation": "MonotonicServerTimestamp"
+  },
+  {
+    "name": "allow-equal-timestamp-overwrite",
+    "file": "Sync.tla",
+    "find": "wins  == server.at < m.at",
+    "replace": "wins  == server.at <= m.at",
+    "expectViolation": "NoOlderOverwrite"
+  },
+  {
+    "name": "drop-deliver-fairness",
+    "file": "Sync.tla",
+    "find": "    /\\ WF_vars(\\E m \\in inFlight : DeliverToServer(m, FALSE))\n",
+    "replace": "",
+    "expectViolation": "EventuallyConverges"
+  }
+]

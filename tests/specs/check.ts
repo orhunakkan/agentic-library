@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -25,6 +26,14 @@ export interface SpecEntry {
   name: string
   tlaPath: string
   cfgPath: string
+}
+
+export interface SpecMutant {
+  name: string
+  file: string
+  find: string
+  replace: string
+  expectViolation: string
 }
 
 export interface EnsureJarOptions {
@@ -183,7 +192,91 @@ export function runTlc(spec: SpecEntry, jarPath: string, metadir: string): Promi
   })
 }
 
-/** Verifies the pinned TLC jar, discovers all specs, runs TLC on each, and returns a non-zero exit code on failure. */
+function isRecord(candidate: unknown): candidate is Record<string, unknown> {
+  return typeof candidate === 'object' && candidate !== null && !Array.isArray(candidate)
+}
+
+function isNonEmptyString(candidate: unknown): candidate is string {
+  return typeof candidate === 'string' && candidate.length > 0
+}
+
+/**
+ * Loads and validates the required `mutants.json` for a spec directory. Fails when the file is missing, empty, or
+ * contains malformed entries.
+ */
+export function loadMutants(specDir: string): SpecMutant[] {
+  const mutantsPath = join(specDir, 'mutants.json')
+  if (!existsSync(mutantsPath)) {
+    throw new Error(`Spec directory ${specDir} is missing required mutants.json`)
+  }
+  const parsed: unknown = JSON.parse(readFileSync(mutantsPath, 'utf8'))
+  if (!Array.isArray(parsed) || parsed.length === 0) {
+    throw new Error(`${mutantsPath} must be a non-empty array of mutants`)
+  }
+
+  const seenNames = new Set<string>()
+  const mutants: SpecMutant[] = []
+  for (const [index, entry] of parsed.entries()) {
+    if (
+      !isRecord(entry) ||
+      !isNonEmptyString(entry.name) ||
+      !isNonEmptyString(entry.file) ||
+      !isNonEmptyString(entry.find) ||
+      typeof entry.replace !== 'string' ||
+      !isNonEmptyString(entry.expectViolation)
+    ) {
+      throw new Error(`Invalid mutant entry at index ${index} in ${mutantsPath}`)
+    }
+    if (basename(entry.file) !== entry.file) {
+      throw new Error(`Mutant "${entry.name}" in ${mutantsPath} must reference a sibling filename, got ${entry.file}`)
+    }
+    if (seenNames.has(entry.name)) {
+      throw new Error(`Duplicate mutant name "${entry.name}" in ${mutantsPath}`)
+    }
+    seenNames.add(entry.name)
+    mutants.push({
+      name: entry.name,
+      file: entry.file,
+      find: entry.find,
+      replace: entry.replace,
+      expectViolation: entry.expectViolation,
+    })
+  }
+  return mutants
+}
+
+/**
+ * Copies a spec's sibling files into `targetDir` and applies `mutant` to `mutant.file`. Fails immediately if
+ * `mutant.find` does not appear verbatim in the target file.
+ */
+export function applyMutant(spec: SpecEntry, mutant: SpecMutant, targetDir: string): SpecEntry {
+  const sourceDir = dirname(spec.tlaPath)
+  for (const entry of readdirSync(sourceDir, { withFileTypes: true })) {
+    if (!entry.isFile()) continue
+    copyFileSync(join(sourceDir, entry.name), join(targetDir, entry.name))
+  }
+
+  const targetFile = join(targetDir, mutant.file)
+  if (!existsSync(targetFile)) {
+    throw new Error(`Mutant "${mutant.name}" targets missing file ${mutant.file} in ${sourceDir}`)
+  }
+
+  const original = readFileSync(targetFile, 'utf8')
+  if (!original.includes(mutant.find)) {
+    throw new Error(`Mutant "${mutant.name}": find substring does not appear verbatim in ${mutant.file}`)
+  }
+
+  const mutated = original.replace(mutant.find, () => mutant.replace)
+  writeFileSync(targetFile, mutated, 'utf8')
+
+  return {
+    name: `${spec.name} [mutant:${mutant.name}]`,
+    tlaPath: join(targetDir, basename(spec.tlaPath)),
+    cfgPath: join(targetDir, basename(spec.cfgPath)),
+  }
+}
+
+/** Verifies the pinned TLC jar, discovers all specs, runs TLC on each spec and its mutants, and returns a non-zero exit code on failure. */
 export async function checkSpecs(options: CheckSpecsOptions = {}): Promise<number> {
   const log = options.log ?? ((line: string) => console.log(line))
   const errorLog = options.errorLog ?? ((line: string) => console.error(line))
@@ -196,10 +289,12 @@ export async function checkSpecs(options: CheckSpecsOptions = {}): Promise<numbe
   for (const spec of specs) {
     const metadir = mkdtempSync(join(tmpdir(), 'folio-tlc-'))
     const startedAt = Date.now()
+    let realSpecPassed = false
     try {
       const result = await runTlcImpl(spec, jarPath, metadir)
       const elapsedMs = Date.now() - startedAt
       if (result.exitCode === 0) {
+        realSpecPassed = true
         const states = extractStateCount(result.output)
         const details = states ? `${states}, ${elapsedMs}ms` : `${elapsedMs}ms`
         log(`PASS ${spec.name} (${details})`)
@@ -210,6 +305,32 @@ export async function checkSpecs(options: CheckSpecsOptions = {}): Promise<numbe
       }
     } finally {
       rmSync(metadir, { recursive: true, force: true })
+    }
+
+    if (!realSpecPassed) continue
+
+    const mutants = loadMutants(dirname(spec.tlaPath))
+    for (const mutant of mutants) {
+      const mutantDir = mkdtempSync(join(tmpdir(), 'folio-tlc-mutant-'))
+      const mutantMetadir = mkdtempSync(join(tmpdir(), 'folio-tlc-'))
+      const mutantStartedAt = Date.now()
+      try {
+        const mutatedSpec = applyMutant(spec, mutant, mutantDir)
+        const mutantResult = await runTlcImpl(mutatedSpec, jarPath, mutantMetadir)
+        const mutantElapsedMs = Date.now() - mutantStartedAt
+        if (mutantResult.exitCode !== 0 && mutantResult.output.includes(mutant.expectViolation)) {
+          log(`CAUGHT ${spec.name} mutant "${mutant.name}" (${mutant.expectViolation}, ${mutantElapsedMs}ms)`)
+        } else {
+          if (failedExitCode === 0) failedExitCode = 1
+          errorLog(
+            `FAIL ${spec.name}: mutant "${mutant.name}" was not caught: expected TLC to report ${mutant.expectViolation}`,
+          )
+          if (mutantResult.output.trim().length > 0) errorLog(mutantResult.output.trimEnd())
+        }
+      } finally {
+        rmSync(mutantDir, { recursive: true, force: true })
+        rmSync(mutantMetadir, { recursive: true, force: true })
+      }
     }
   }
 

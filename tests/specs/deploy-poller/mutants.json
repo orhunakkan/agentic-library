@@ -1,0 +1,23 @@
+[
+  {
+    "name": "prod-skips-dev-record",
+    "file": "DeployPoller.tla",
+    "find": "               ELSE IF e = \"production\" /\\ ~devSucceeded THEN \"refuse\"\n",
+    "replace": "",
+    "expectViolation": "ProdRequiresDevRecord"
+  },
+  {
+    "name": "deploy-superseded-request",
+    "file": "DeployPoller.tla",
+    "find": "                /\\ pass' = [phase |-> \"read\", env |-> e, target |-> newestId, older |-> older]",
+    "replace": "                /\\ pass' = [phase |-> \"read\", env |-> e, target |-> IF older # {} THEN CHOOSE id \\in older : TRUE ELSE newestId, older |-> older]",
+    "expectViolation": "NoStaleSupersedeDeploy"
+  },
+  {
+    "name": "ignore-ci-failed",
+    "file": "DeployPoller.tla",
+    "find": "               ELSE IF ci[c] = \"failed\" THEN \"refuse\"\n",
+    "replace": "",
+    "expectViolation": "OnlyGreenMainDeploys"
+  }
+]

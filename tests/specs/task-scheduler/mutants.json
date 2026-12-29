@@ -1,0 +1,23 @@
+[
+  {
+    "name": "crash-keeps-lock-conn",
+    "file": "TaskScheduler.tla",
+    "find": "IN /\\ lockConn' = IF c # NoConn /\\ lockConn = c THEN NoConn ELSE lockConn",
+    "replace": "IN /\\ lockConn' = lockConn",
+    "expectViolation": "LockMatchesRunner"
+  },
+  {
+    "name": "claim-ignores-held-lock",
+    "file": "TaskScheduler.tla",
+    "find": "    /\\ lockConn = NoConn\n    /\\ runs < MaxRuns",
+    "replace": "    /\\ runs < MaxRuns",
+    "expectViolation": "MutualExclusionWhileLockHeld"
+  },
+  {
+    "name": "record-started-fail-increments-runs",
+    "file": "TaskScheduler.tla",
+    "find": "RecordStartedFail(p) ==\n    /\\ procState[p] = \"starting\"\n    /\\ procState' = [procState EXCEPT ![p] = \"unlocking\"]\n    /\\ UNCHANGED <<procConn, connOwner, lockConn, lockHeld, runs, succeeded, failed, finishFailed, startedRun, crashedMidRun>>",
+    "replace": "RecordStartedFail(p) ==\n    /\\ procState[p] = \"starting\"\n    /\\ runs < MaxRuns\n    /\\ runs' = runs + 1\n    /\\ procState' = [procState EXCEPT ![p] = \"unlocking\"]\n    /\\ UNCHANGED <<procConn, connOwner, lockConn, lockHeld, succeeded, failed, finishFailed, startedRun, crashedMidRun>>",
+    "expectViolation": "AccountingBound"
+  }
+]

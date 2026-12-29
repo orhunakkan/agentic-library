@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -9,6 +9,7 @@ import {
   ensureTlaJar,
   extractStateCount,
   type RunTlcFn,
+  type SpecMutant,
   sha256File,
 } from '../specs/check.ts'
 
@@ -138,22 +139,41 @@ describe('tests/specs/check.ts', () => {
   })
 
   describe('checkSpecs execution and exit propagation', () => {
-    it('extracts TLC state counts, prints pass summaries, and cleans up metadirs', async () => {
+    const sampleMutants: SpecMutant[] = [
+      {
+        name: 'break-guard',
+        file: 'Sync.tla',
+        find: 'Guard == TRUE',
+        replace: 'Guard == FALSE',
+        expectViolation: 'NoOlderOverwrite',
+      },
+    ]
+
+    it('extracts TLC state counts, prints pass summaries, checks mutants, and cleans up temp dirs', async () => {
       const dir = tempDir()
       const specsDir = join(dir, 'specs')
       const syncDir = join(specsDir, 'sync')
       mkdirSync(syncDir, { recursive: true })
-      writeFileSync(join(syncDir, 'Sync.tla'), '---- MODULE Sync ----\n====\n')
+      writeFileSync(join(syncDir, 'Sync.tla'), '---- MODULE Sync ----\nGuard == TRUE\n====\n')
       writeFileSync(join(syncDir, 'Sync.cfg'), 'SPECIFICATION Spec\n')
+      writeFileSync(join(syncDir, 'mutants.json'), JSON.stringify(sampleMutants))
 
       const jarPath = join(dir, 'tla2tools.jar')
       const jarBytes = Buffer.from('jar-content')
       writeFileSync(jarPath, jarBytes)
 
       const seenMetadirs: string[] = []
-      const runTlcImpl: RunTlcFn = async (_spec, _jar, metadir) => {
+      const seenMutantContents: string[] = []
+      const runTlcImpl: RunTlcFn = async (spec, _jar, metadir) => {
         seenMetadirs.push(metadir)
         expect(existsSync(metadir)).toBe(true)
+        if (spec.name.includes('[mutant:')) {
+          seenMutantContents.push(readFileSync(spec.tlaPath, 'utf8'))
+          return {
+            exitCode: 12,
+            output: 'Error: Invariant NoOlderOverwrite is violated.\n',
+          }
+        }
         return {
           exitCode: 0,
           output:
@@ -176,9 +196,13 @@ describe('tests/specs/check.ts', () => {
       expect(errors).toEqual([])
       expect(logs).toEqual([
         expect.stringMatching(/^PASS sync\/Sync \(420 states generated, 128 distinct states found/),
+        expect.stringMatching(/^CAUGHT sync\/Sync mutant "break-guard" \(NoOlderOverwrite, /),
       ])
-      expect(seenMetadirs).toHaveLength(1)
-      expect(existsSync(seenMetadirs[0] as string)).toBe(false)
+      expect(seenMutantContents).toEqual(['---- MODULE Sync ----\nGuard == FALSE\n====\n'])
+      /** Original spec file on disk must remain untouched. */
+      expect(readFileSync(join(syncDir, 'Sync.tla'), 'utf8')).toContain('Guard == TRUE')
+      expect(seenMetadirs).toHaveLength(2)
+      for (const metadir of seenMetadirs) expect(existsSync(metadir)).toBe(false)
       expect(extractStateCount('no match')).toBeNull()
     })
 
@@ -191,8 +215,20 @@ describe('tests/specs/check.ts', () => {
       ] as const) {
         const folderPath = join(specsDir, folder)
         mkdirSync(folderPath, { recursive: true })
-        writeFileSync(join(folderPath, `${moduleName}.tla`), `---- MODULE ${moduleName} ----\n====\n`)
+        writeFileSync(join(folderPath, `${moduleName}.tla`), `---- MODULE ${moduleName} ----\nGuard == TRUE\n====\n`)
         writeFileSync(join(folderPath, `${moduleName}.cfg`), 'SPECIFICATION Spec\n')
+        writeFileSync(
+          join(folderPath, 'mutants.json'),
+          JSON.stringify([
+            {
+              name: 'drop-guard',
+              file: `${moduleName}.tla`,
+              find: 'Guard == TRUE',
+              replace: 'Guard == FALSE',
+              expectViolation: 'Safety',
+            },
+          ]),
+        )
       }
 
       const jarPath = join(dir, 'tla2tools.jar')
@@ -204,6 +240,12 @@ describe('tests/specs/check.ts', () => {
           return {
             exitCode: 12,
             output: 'Error: Invariant NoOlderOverwrite is violated.\nState 1: <Initial predicate>\n',
+          }
+        }
+        if (spec.name.includes('[mutant:')) {
+          return {
+            exitCode: 12,
+            output: 'Error: Invariant Safety is violated.\n',
           }
         }
         return {
@@ -226,7 +268,142 @@ describe('tests/specs/check.ts', () => {
       expect(exitCode).toBe(12)
       expect(errors.join('\n')).toContain('FAIL alpha/Alpha (exit 12')
       expect(errors.join('\n')).toContain('Invariant NoOlderOverwrite is violated.')
-      expect(logs).toEqual([expect.stringMatching(/^PASS beta\/Beta/)])
+      expect(logs).toEqual([
+        expect.stringMatching(/^PASS beta\/Beta/),
+        expect.stringMatching(/^CAUGHT beta\/Beta mutant "drop-guard"/),
+      ])
+    })
+
+    it('fails when a mutant is not caught by TLC (exits 0)', async () => {
+      const dir = tempDir()
+      const specsDir = join(dir, 'specs')
+      const syncDir = join(specsDir, 'sync')
+      mkdirSync(syncDir, { recursive: true })
+      writeFileSync(join(syncDir, 'Sync.tla'), '---- MODULE Sync ----\nGuard == TRUE\n====\n')
+      writeFileSync(join(syncDir, 'Sync.cfg'), 'SPECIFICATION Spec\n')
+      writeFileSync(join(syncDir, 'mutants.json'), JSON.stringify(sampleMutants))
+
+      const jarPath = join(dir, 'tla2tools.jar')
+      const jarBytes = Buffer.from('jar-content')
+      writeFileSync(jarPath, jarBytes)
+
+      const errors: string[] = []
+      const exitCode = await checkSpecs({
+        specsDir,
+        jarPath,
+        expectedSha256: sha256Hex(jarBytes),
+        runTlcImpl: async () => ({ exitCode: 0, output: 'Model checking completed. No error has been found.\n' }),
+        log: () => {},
+        errorLog: (line) => errors.push(line),
+      })
+
+      expect(exitCode).toBe(1)
+      expect(errors.join('\n')).toContain(
+        'mutant "break-guard" was not caught: expected TLC to report NoOlderOverwrite',
+      )
+    })
+
+    it('fails when TLC rejects a mutant with a different violation name than expected', async () => {
+      const dir = tempDir()
+      const specsDir = join(dir, 'specs')
+      const syncDir = join(specsDir, 'sync')
+      mkdirSync(syncDir, { recursive: true })
+      writeFileSync(join(syncDir, 'Sync.tla'), '---- MODULE Sync ----\nGuard == TRUE\n====\n')
+      writeFileSync(join(syncDir, 'Sync.cfg'), 'SPECIFICATION Spec\n')
+      writeFileSync(join(syncDir, 'mutants.json'), JSON.stringify(sampleMutants))
+
+      const jarPath = join(dir, 'tla2tools.jar')
+      const jarBytes = Buffer.from('jar-content')
+      writeFileSync(jarPath, jarBytes)
+
+      const errors: string[] = []
+      const exitCode = await checkSpecs({
+        specsDir,
+        jarPath,
+        expectedSha256: sha256Hex(jarBytes),
+        runTlcImpl: async (spec) => {
+          if (spec.name.includes('[mutant:')) {
+            return { exitCode: 12, output: 'Error: Invariant TypeOK is violated.\n' }
+          }
+          return { exitCode: 0, output: '10 states generated, 5 distinct states found, 0 states left on queue.\n' }
+        },
+        log: () => {},
+        errorLog: (line) => errors.push(line),
+      })
+
+      expect(exitCode).toBe(1)
+      expect(errors.join('\n')).toContain(
+        'mutant "break-guard" was not caught: expected TLC to report NoOlderOverwrite',
+      )
+    })
+
+    it('fails immediately without invoking TLC on the mutant when find does not appear verbatim in file', async () => {
+      const dir = tempDir()
+      const specsDir = join(dir, 'specs')
+      const syncDir = join(specsDir, 'sync')
+      mkdirSync(syncDir, { recursive: true })
+      writeFileSync(join(syncDir, 'Sync.tla'), '---- MODULE Sync ----\nGuard == TRUE\n====\n')
+      writeFileSync(join(syncDir, 'Sync.cfg'), 'SPECIFICATION Spec\n')
+      writeFileSync(
+        join(syncDir, 'mutants.json'),
+        JSON.stringify([
+          {
+            name: 'stale-mutant',
+            file: 'Sync.tla',
+            find: 'DOES_NOT_EXIST',
+            replace: 'FALSE',
+            expectViolation: 'NoOlderOverwrite',
+          },
+        ]),
+      )
+
+      const jarPath = join(dir, 'tla2tools.jar')
+      const jarBytes = Buffer.from('jar-content')
+      writeFileSync(jarPath, jarBytes)
+
+      let mutantInvocations = 0
+      await expect(
+        checkSpecs({
+          specsDir,
+          jarPath,
+          expectedSha256: sha256Hex(jarBytes),
+          runTlcImpl: async (spec) => {
+            if (spec.name.includes('[mutant:')) mutantInvocations++
+            return { exitCode: 0, output: '' }
+          },
+          log: () => {},
+          errorLog: () => {},
+        }),
+      ).rejects.toThrow(/stale-mutant.*does not appear verbatim/i)
+
+      expect(mutantInvocations).toBe(0)
+    })
+
+    it('fails when mutants.json is missing or empty', async () => {
+      const dir = tempDir()
+      const specsDir = join(dir, 'specs')
+      const syncDir = join(specsDir, 'sync')
+      mkdirSync(syncDir, { recursive: true })
+      writeFileSync(join(syncDir, 'Sync.tla'), '---- MODULE Sync ----\nGuard == TRUE\n====\n')
+      writeFileSync(join(syncDir, 'Sync.cfg'), 'SPECIFICATION Spec\n')
+
+      const jarPath = join(dir, 'tla2tools.jar')
+      const jarBytes = Buffer.from('jar-content')
+      writeFileSync(jarPath, jarBytes)
+
+      const runArgs = {
+        specsDir,
+        jarPath,
+        expectedSha256: sha256Hex(jarBytes),
+        runTlcImpl: async () => ({ exitCode: 0, output: '' }),
+        log: () => {},
+        errorLog: () => {},
+      }
+
+      await expect(checkSpecs(runArgs)).rejects.toThrow(/missing required mutants\.json/i)
+
+      writeFileSync(join(syncDir, 'mutants.json'), '[]')
+      await expect(checkSpecs(runArgs)).rejects.toThrow(/non-empty array/i)
     })
   })
 })
