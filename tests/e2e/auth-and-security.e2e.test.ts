@@ -285,20 +285,117 @@ test.describe('auth and account security', () => {
       },
     })
 
-    /** First SSO sign-in provisions the account and redirects to /account?status=welcome. */
+    await page.addInitScript(() => {
+      interface ShiftSource {
+        node?: Node | null
+        previousRect?: DOMRectReadOnly
+        currentRect?: DOMRectReadOnly
+      }
+      interface ShiftEntry extends PerformanceEntry {
+        value: number
+        hadRecentInput: boolean
+        sources?: ShiftSource[]
+      }
+      const win = window as unknown as {
+        __e2eSsoDownwardCls?: number
+        __e2eSsoDownwardShifts?: { value: number; fromY: number; toY: number }[]
+        __e2eInitialSsoY?: number | null
+        __e2ePrePasskeyPostFontSsoY?: number | null
+      }
+      win.__e2eSsoDownwardCls = 0
+      win.__e2eSsoDownwardShifts = []
+      win.__e2eInitialSsoY = null
+      win.__e2ePrePasskeyPostFontSsoY = null
+
+      const findButton = (pattern: RegExp) =>
+        Array.from(document.getElementsByTagName('button')).find((button) => pattern.test(button.textContent ?? '')) ??
+        null
+
+      document.addEventListener('DOMContentLoaded', () => {
+        const ssoButton = findButton(/Stub SSO/)
+        if (ssoButton) win.__e2eInitialSsoY = ssoButton.getBoundingClientRect().y
+        void document.fonts?.ready.then(() => {
+          if (findButton(/Sign in with a passkey/)) return
+          const button = findButton(/Stub SSO/)
+          if (button) win.__e2ePrePasskeyPostFontSsoY = button.getBoundingClientRect().y
+        })
+      })
+
+      try {
+        const observer = new PerformanceObserver((list) => {
+          const ssoButton = findButton(/Stub SSO/)
+          if (!ssoButton) return
+          for (const rawEntry of list.getEntries()) {
+            const entry = rawEntry as ShiftEntry
+            if (entry.hadRecentInput) continue
+            for (const source of entry.sources ?? []) {
+              const node = source.node
+              if (!node) continue
+              const touchesSso = node === ssoButton || node.contains(ssoButton) || ssoButton.contains(node)
+              const fromY = source.previousRect?.y
+              const toY = source.currentRect?.y
+              if (touchesSso && fromY !== undefined && toY !== undefined && toY > fromY + 0.5) {
+                win.__e2eSsoDownwardCls = (win.__e2eSsoDownwardCls ?? 0) + entry.value
+                win.__e2eSsoDownwardShifts?.push({ value: entry.value, fromY, toY })
+              }
+            }
+          }
+        })
+        observer.observe({ type: 'layout-shift', buffered: true })
+      } catch {
+        /** Layout-shift observation unsupported. */
+      }
+    })
+
+    /** First SSO sign-in clicks SSO as soon as it is visible without waiting for PasskeySignIn. */
     await page.goto('/login')
-    /** Wait for PasskeySignIn to finish mounting above the SSO button so a layout shift does not swallow the click. */
-    await expect(page.getByRole('button', { name: 'Sign in with a passkey' })).toBeVisible()
     await page.getByRole('button', { name: /Stub SSO/ }).click()
     await expect(page).toHaveURL(/\/account\?status=welcome/)
     await expect(page.getByText(`Welcome to Folio, ${preferredUsername}. Your account is ready.`)).toBeVisible()
 
-    /** Sign out and sign in through Stub SSO again to verify returning SSO users land directly on /library. */
+    /** Sign out, return to /login, verify SSO does not shift as PasskeySignIn mounts, then sign in again. */
     await signOutFromAccount(page)
 
     await page.goto('/login')
+    const ssoButton = page.getByRole('button', { name: /Stub SSO/ })
+    await expect(ssoButton).toBeVisible()
     await expect(page.getByRole('button', { name: 'Sign in with a passkey' })).toBeVisible()
-    await page.getByRole('button', { name: /Stub SSO/ }).click()
+
+    const metrics = await page.evaluate(async () => {
+      await document.fonts.ready
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+      const win = window as unknown as {
+        __e2eSsoDownwardCls?: number
+        __e2eSsoDownwardShifts?: { value: number; fromY: number; toY: number }[]
+        __e2eInitialSsoY?: number | null
+        __e2ePrePasskeyPostFontSsoY?: number | null
+      }
+      return {
+        ssoDownwardCls: win.__e2eSsoDownwardCls ?? 0,
+        ssoDownwardShifts: win.__e2eSsoDownwardShifts ?? [],
+        initialSsoY: win.__e2eInitialSsoY ?? null,
+        prePasskeyPostFontSsoY: win.__e2ePrePasskeyPostFontSsoY ?? null,
+      }
+    })
+    const afterBox = await ssoButton.boundingBox()
+    expect(metrics.initialSsoY, 'SSO button must be present in SSR HTML before hydration').not.toBeNull()
+    expect(afterBox, 'SSO button must have a bounding box after PasskeySignIn mounts').not.toBeNull()
+    expect(
+      metrics.ssoDownwardCls,
+      `SSO button must have 0 downward layout shift when PasskeySignIn mounts (shifts: ${JSON.stringify(metrics.ssoDownwardShifts)})`,
+    ).toBe(0)
+    expect(
+      afterBox?.y,
+      'SSO button y-coordinate must not move downward after PasskeySignIn mounts',
+    ).toBeLessThanOrEqual((metrics.initialSsoY as number) + 0.5)
+    if (metrics.prePasskeyPostFontSsoY !== null) {
+      expect(
+        afterBox?.y,
+        'SSO button y-coordinate must stay fixed once fonts settle and PasskeySignIn mounts',
+      ).toBeCloseTo(metrics.prePasskeyPostFontSsoY, 0)
+    }
+
+    await ssoButton.click()
     await expectSignedInOnLibrary(page, preferredUsername)
   })
 
