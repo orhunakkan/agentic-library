@@ -44,19 +44,24 @@ const hasCredentials = (url: URL) => url.username !== '' || url.password !== ''
 const UNPRINTABLE = /[^\x21-\x7e]/
 const DOT_SEGMENT = /\/(?:\.|%2e){1,2}(?:[/?]|$)/i
 
-/** Whether `url` is a plain-http local test host explicitly configured via `ARTICLE_TEST_HOSTS` (localhost only). */
-function isTestHost(url: URL, testHosts: readonly string[]): boolean {
-  return url.protocol === 'http:' && testHosts.includes(url.host.toLowerCase())
+/** Runtime `NODE_ENV` check without the literal `process.env.NODE_ENV` expression that Vite inlines at build time. */
+function isRuntimeProduction(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.NODE_ENV === 'production'
+}
+
+/** Whether `url` is a plain-http loopback test host allowed outside production via `ARTICLE_TEST_HOSTS`. */
+function isAllowedTestHost(url: URL, testHosts: readonly string[], production: boolean): boolean {
+  return !production && !isRuntimeProduction() && isLoopback(url) && testHosts.includes(url.host.toLowerCase())
 }
 
 /** Whether `clientId` can name a document: an https address with a path (or a configured localhost test host). */
-function namesDocument(clientId: string, testHosts: readonly string[]): boolean {
+function namesDocument(clientId: string, testHosts: readonly string[], production: boolean): boolean {
   if (clientId.length > MAX_CLIENT_ID || UNPRINTABLE.test(clientId) || clientId.includes('#')) return false
   if (DOT_SEGMENT.test(clientId)) return false
   const url = URL.parse(clientId)
   return (
     url !== null &&
-    (url.protocol === 'https:' || isTestHost(url, testHosts)) &&
+    (url.protocol === 'https:' || isAllowedTestHost(url, testHosts, production)) &&
     url.pathname !== '/' &&
     !hasCredentials(url)
   )
@@ -110,12 +115,12 @@ export async function readClient(
   clientId: string,
   options: { fetch?: typeof fetch } = {},
 ): Promise<OauthClient | null> {
-  const testHosts = getConfig().articleTestHosts
-  if (!namesDocument(clientId, testHosts)) return null
+  const { articleTestHosts: testHosts, production } = getConfig()
+  if (!namesDocument(clientId, testHosts, production)) return null
   const kept = clients.get(clientId)
   if (kept) return kept.value as OauthClient
   const parsed = URL.parse(clientId)
-  const allowTestHost = parsed !== null && isTestHost(parsed, testHosts)
+  const allowTestHost = parsed !== null && isAllowedTestHost(parsed, testHosts, production)
   try {
     const response = await (options.fetch ?? documentFetch(allowTestHost))(clientId, {
       headers: { accept: 'application/json', 'user-agent': folioUserAgent() },

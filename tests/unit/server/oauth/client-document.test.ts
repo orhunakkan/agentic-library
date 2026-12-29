@@ -134,7 +134,7 @@ describe('readClient', () => {
     expect(timeout).toHaveBeenCalledWith(5_000)
   })
 
-  it('fetches an http loopback document only when its host is listed in ARTICLE_TEST_HOSTS', async () => {
+  it('fetches an http loopback document only when its host is listed in ARTICLE_TEST_HOSTS outside production', async () => {
     const server = createServer((req, res) => {
       if (req.url !== '/__stub/mcp-client.json') return void res.writeHead(404).end()
       const address = server.address() as AddressInfo
@@ -156,7 +156,7 @@ describe('readClient', () => {
       const spy = vi.spyOn(config, 'getConfig').mockReturnValue({
         ...baseConfig,
         appOrigin: 'http://127.0.0.1:3000',
-        articleTestHosts: [`127.0.0.1:${port}`],
+        articleTestHosts: [`127.0.0.1:${port}`, 'example.com:3100'],
       })
       try {
         expect(await readClient(clientId)).toEqual({
@@ -165,6 +165,31 @@ describe('readClient', () => {
           redirectUris: [`http://127.0.0.1:${port}/__stub/mcp-callback`],
         })
         expect(await readClient(`http://127.0.0.1:${port + 1}/__stub/mcp-client.json`)).toBeNull()
+
+        /** Non-loopback http hosts are rejected even if injected into articleTestHosts. */
+        const nonLoopbackId = 'http://example.com:3100/client.json'
+        const nonLoopback = served({
+          client_id: nonLoopbackId,
+          client_name: 'Non-loopback',
+          redirect_uris: [REDIRECT_URI],
+        })
+        expect(await nonLoopback.read(nonLoopbackId)).toBeNull()
+        expect(nonLoopback.fetch).not.toHaveBeenCalled()
+
+        /** Even configured loopback hosts are rejected when NODE_ENV=production. */
+        forgetClients()
+        vi.stubEnv('NODE_ENV', 'production')
+        try {
+          const prodLoopback = served({
+            client_id: clientId,
+            client_name: 'Stub MCP Client',
+            redirect_uris: [`http://127.0.0.1:${port}/__stub/mcp-callback`],
+          })
+          expect(await prodLoopback.read(clientId)).toBeNull()
+          expect(prodLoopback.fetch).not.toHaveBeenCalled()
+        } finally {
+          vi.unstubAllEnvs()
+        }
       } finally {
         spy.mockRestore()
       }
